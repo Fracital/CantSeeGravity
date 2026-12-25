@@ -207,6 +207,25 @@ void csg_vdom_on(csg_vdom_t *v, uint16_t id, csg_dom_event_type_t ev, uint16_t h
 	n->event_mask |= (uint8_t)(1u << (uint8_t)ev);
 }
 
+void csg_vdom_mount_surface(csg_vdom_t *v, const csg_uikit_surface_t *surface) {
+	if (!v || !surface || !surface->nodes) return;
+	for (size_t i = 0; i < surface->node_count; i++) {
+		const csg_uikit_node_t *sn = &surface->nodes[i];
+		uint16_t nid = csg_vdom_elem(v, sn->id, sn->parent_id, sn->tag ? sn->tag : "div");
+		if (nid == 0) break;
+		if (sn->dom_id && sn->dom_id[0]) csg_vdom_attr(v, nid, "id", sn->dom_id);
+		if (sn->classes && sn->classes[0]) csg_vdom_attr(v, nid, "class", sn->classes);
+		if (sn->text && sn->text[0]) csg_vdom_text(v, nid, sn->text);
+		if (sn->event_id != 0 && sn->event_mask != 0) {
+			csg_vdom_node_t *dn = find_node(back_tree(v), nid);
+			if (dn) {
+				dn->handler_id = sn->event_id;
+				dn->event_mask = sn->event_mask;
+			}
+		}
+	}
+}
+
 static const char *find_kv(const csg_vdom_kv_t *arr, uint8_t count, const char *key) {
 	for (uint8_t i = 0; i < count; i++) {
 		if (str_eq(arr[i].key, key)) return arr[i].val;

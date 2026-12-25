@@ -48,7 +48,9 @@ release:
 	cmake --build cmake-build-release
 
 wasm:
-	mkdir -p dist/web
+	mkdir -p dist/web $(BUILD_DIR)/zig-cache
+	ZIG_LOCAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache \
+	ZIG_GLOBAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache \
 	$(ZIG) cc -target wasm32-wasi -mexec-model=reactor -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic \
 		-DCSG_WASM=1 -Isrc $(WASM_EXPORTS) \
 		-o $(WASM_OUT) $(WASM_SOURCES)

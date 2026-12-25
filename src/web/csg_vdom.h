@@ -1,6 +1,8 @@
 #ifndef CSG_VDOM_H
 #define CSG_VDOM_H
 
+#include "csg_uikit.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -86,6 +88,7 @@ void     csg_vdom_text(csg_vdom_t *v, uint16_t id, const char *text);
 void     csg_vdom_attr(csg_vdom_t *v, uint16_t id, const char *key, const char *val);
 void     csg_vdom_style(csg_vdom_t *v, uint16_t id, const char *prop, const char *val);
 void     csg_vdom_on(csg_vdom_t *v, uint16_t id, csg_dom_event_type_t ev, uint16_t handler_id);
+void     csg_vdom_mount_surface(csg_vdom_t *v, const csg_uikit_surface_t *surface);
 
 /* Diff back against front, emit compact binary patches, swap buffers */
 uint32_t csg_vdom_commit(csg_vdom_t *v);
