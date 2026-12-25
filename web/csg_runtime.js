@@ -550,6 +550,13 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
             Promise.resolve(loader("composer/composer")).catch(() => {});
             Promise.resolve(loader("chat/chat_renderer")).catch(() => {});
             Promise.resolve(loader("ports/shortcut-runtime/shortcut_runtime")).catch(() => {});
+            Promise.resolve(loader("remote/remote_surface"))
+              .then(() => {
+                if (typeof window.csgRemoteHub?.hydrateDevboxRemote === "function") {
+                  Promise.resolve(window.csgRemoteHub.hydrateDevboxRemote("devbox")).catch(() => {});
+                }
+              })
+              .catch(() => {});
           }
         })
         .catch(() => {});

@@ -595,7 +595,7 @@ async function main() {
   console.log(`Properties/Settings Audit (${targetLabel}): opened=${propAudit.opened} tabs=${propAudit.tabsClicked}/${propAudit.tabCount} controls_changed=${propAudit.controlsChanged}/${propAudit.controlsTested} escape_closed=${propAudit.escapedClosed} exceptions=${propAudit.exceptions}`);
 }
 
-main().catch((err) => {
+main().then(() => process.exit(0)).catch((err) => {
   console.error(err);
   process.exit(1);
 });
