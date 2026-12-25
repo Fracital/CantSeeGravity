@@ -143,7 +143,7 @@ const ICON_MD_BADGE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill=
 const ICON_CODE_FILE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8ab4f8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>';
 
 export function formatWorkedForLabel({ seconds = null, toolCount = 0, hasTools = false, hasThinking = false, isRunning = false } = {}) {
-  if (isRunning) return hasTools ? "Working..." : "Thinking...";
+  if (isRunning) return "Exploring";
   const rawSec = typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0
     ? Math.round(seconds)
     : Math.max(1, Number(toolCount) || 1);
@@ -327,7 +327,36 @@ function renderInlineMarkdown(text) {
       `</a>`
     );
   });
-  out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-link hover:underline">$1</a>');
+  /* Wave 34d: auto-link bare https:// and http:// URLs outside inline code and existing tags/anchors */
+  const segments = out.split(/(<[^>]+>)/g);
+  let anchorDepth = 0;
+  for (let si = 0; si < segments.length; si++) {
+    const seg = segments[si];
+    if (!seg) continue;
+    if (seg.startsWith("<")) {
+      if (/^<a[\s>]/i.test(seg)) anchorDepth++;
+      else if (/^<\/a\s*>/i.test(seg)) anchorDepth = Math.max(0, anchorDepth - 1);
+      continue;
+    }
+    if (anchorDepth > 0) continue;
+    segments[si] = seg.replace(/\b(https?:\/\/[^\s<>"'`]+)/g, (rawUrl) => {
+      let url = rawUrl;
+      let trail = "";
+      while (url.length > 0 && /[.,;:!?)]$/.test(url)) {
+        if (url.endsWith(")")) {
+          const opens = (url.match(/\(/g) || []).length;
+          const closes = (url.match(/\)/g) || []).length;
+          if (closes <= opens) break;
+        }
+        trail = url.slice(-1) + trail;
+        url = url.slice(0, -1);
+      }
+      if (!/^https?:\/\/\S+$/i.test(url)) return rawUrl;
+      return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="text-link hover:underline">${url}</a>${trail}`;
+    });
+  }
+  out = segments.join("");
   out = out.replace(/\x00CODE(\d+)\x00/g, (_, idx) => codeSlots[Number(idx)] || "");
   return out;
 }
@@ -1759,12 +1788,6 @@ export class ChatSurfaceController {
         } else {
           bubble.textContent = turn.content;
         }
-        if (turn.queued) {
-          const qBadge = document.createElement("span");
-          qBadge.className = "csg-queued-badge";
-          qBadge.textContent = "Queued";
-          bubble.appendChild(qBadge);
-        }
         art.appendChild(bubble);
 
         if (turn.error) {
@@ -3124,6 +3147,7 @@ export async function mountChangedFilesCard(containerEl, conversationId, opts = 
 }
 
 if (typeof window !== "undefined") {
+  window.CSGChatHighlightCode = highlightCode;
   window.CSGChatRenderer = {
     renderMarkdownToNodes,
     renderInlineMarkdown,

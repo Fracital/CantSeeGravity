@@ -41,18 +41,18 @@ export const TABSTRIP_WIN_GLYPHS = Object.freeze({
 
 export function getOpenEditorButtonHtml() {
   return (
-    '<button id="titlebar-open-editor" type="button" data-testid="open-editor-single" aria-label="Open Editor" title="Open Editor" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-full bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">' +
-    `<svg width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none">${TABSTRIP_WIN_GLYPHS.openEditor}</svg>` +
+    '<button id="titlebar-open-editor" type="button" data-testid="open-editor-single" aria-label="Open Editor" title="Open Editor" data-no-drag="" style="app-region: no-drag;" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary">' +
+    `<span class="relative flex items-center justify-center" style="width: 18px; height: 18px;"><span class="absolute inset-0 flex items-center justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none">${TABSTRIP_WIN_GLYPHS.openEditor}</svg></span></span>` +
     "</button>"
   );
 }
 
 export function getNavArrowsHtml() {
   return (
-    '<button id="nav-back-button" type="button" data-testid="header-nav-back" aria-label="Back" disabled aria-disabled="true" class="inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-full bg-transparent text-muted-foreground opacity-40 cursor-default">' +
+    '<button id="nav-back-button" type="button" data-testid="header-nav-back" aria-label="Back" disabled aria-disabled="true" data-no-drag="" style="app-region: no-drag;" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none justify-center disabled:opacity-50 h-7 w-7 shrink-0 rounded-lg group bg-transparent text-muted-foreground opacity-40 cursor-default">' +
     `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TABSTRIP_WIN_GLYPHS.arrowBack}</svg>` +
     "</button>" +
-    '<button id="nav-forward-button" type="button" data-testid="header-nav-forward" aria-label="Forward" disabled aria-disabled="true" class="inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-full bg-transparent text-muted-foreground opacity-40 cursor-default">' +
+    '<button id="nav-forward-button" type="button" data-testid="header-nav-forward" aria-label="Forward" disabled aria-disabled="true" data-no-drag="" style="app-region: no-drag;" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none justify-center disabled:opacity-50 h-7 w-7 shrink-0 rounded-lg group bg-transparent text-muted-foreground opacity-40 cursor-default">' +
     `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TABSTRIP_WIN_GLYPHS.arrowForward}</svg>` +
     "</button>"
   );
@@ -167,7 +167,6 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
   height: calc(100dvh - var(--agy-tabstrip-h, 36px)) !important;
   max-height: calc(100dvh - var(--agy-tabstrip-h, 36px)) !important;
 }
-#agy-browser-tabstrip.csg-top-tabstrip,
 #agy-browser-tabstrip.agy-tabstrip--top {
   position: fixed;
   top: 0;
