@@ -11,220 +11,435 @@
  */
 
 static const csg_uikit_node_t k_shell_nodes[] = {
-	/* geom[0] root / viewport / theme / shell chrome */
 	{
-		CSG_SHELL_NODE_ROOT, 0, "div", "root", "", "",
-		0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
+		CSG_SHELL_NODE_ROOT, 0, "div", "root",
+		"", "",
+		0.00f, 36.00f, 1829.00f, 947.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_VIEWPORT, CSG_SHELL_NODE_ROOT, "div", "csg-viewport",
-		"relative w-screen h-[100dvh] overflow-hidden", "",
-		0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
+		"relative w-screen h-[100dvh] overflow-hidden flex flex-col", "",
+		0.00f, 36.00f, 1829.00f, 947.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_THEME_ROOT, CSG_SHELL_NODE_VIEWPORT, "div", "csg-theme-root",
 		"h-full w-full dark", "",
-		0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
+		0.00f, 36.00f, 1829.00f, 947.00f, 0, 0
 	},
-	/* geom[5] agy-shell */
 	{
 		CSG_SHELL_NODE_AGY_SHELL, CSG_SHELL_NODE_THEME_ROOT, "div", "agy-shell",
 		"agy-shell self-start h-full w-full flex flex-col bg-background", "",
-		0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
+		0.00f, 36.00f, 1829.00f, 947.00f, 0, 0
 	},
-	/* geom[6] agy-inset-shell */
 	{
 		CSG_SHELL_NODE_INSET_SHELL, CSG_SHELL_NODE_AGY_SHELL, "div", "agy-inset-shell",
 		"flex-1 flex min-w-0 min-h-0 relative agy-inset-shell", "",
-		0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
+		0.00f, 36.00f, 1829.00f, 947.00f, 0, 0
 	},
-	/* geom[7] data-testid=sidebar-split */
 	{
 		CSG_SHELL_NODE_SIDEBAR_SPLIT, CSG_SHELL_NODE_INSET_SHELL, "div", "sidebar-split",
 		"relative flex w-full h-full outline-none", "",
-		0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
+		0.00f, 36.00f, 1829.00f, 947.00f, 0, 0
 	},
-	/* geom[10] left sidebar pane (256x983) */
 	{
 		CSG_SHELL_NODE_SIDEBAR_PANE, CSG_SHELL_NODE_SIDEBAR_SPLIT, "aside", "sidebar-pane",
 		"h-full w-full flex flex-col pb-2 bg-sidebar", "",
-		0.0f, 0.0f, 256.0f, 983.0f, 0, 0
+		0.00f, 36.00f, 256.00f, 947.00f, 0, 0
 	},
-	/* geom[11] sidebar top drag/titlebar spacer (256x40) */
 	{
 		CSG_SHELL_NODE_SIDEBAR_TOP_SPACER, CSG_SHELL_NODE_SIDEBAR_PANE, "div", "sidebar-top-spacer",
 		"shrink-0 flex items-center pr-2", "",
-		0.0f, 0.0f, 256.0f, 40.0f, 0, 0
+		0.00f, 36.00f, 256.00f, 40.00f, 0, 0
 	},
-	/* geom[13] data-testid=sidebar-navigation-items */
 	{
 		CSG_SHELL_NODE_SIDEBAR_NAV, CSG_SHELL_NODE_SIDEBAR_PANE, "nav", "sidebar-navigation-items",
 		"flex flex-col gap-1 px-2", "",
-		8.0f, 40.0f, 240.0f, 104.0f, 0, 0
+		8.00f, 76.00f, 240.00f, 104.00f, 0, 0
 	},
-	/* geom[14] data-testid=new-conversation-button */
 	{
 		CSG_SHELL_NODE_BTN_NEW_CONV, CSG_SHELL_NODE_SIDEBAR_NAV, "a", "new-conversation-button",
-		"agy-button agy-button-custom agy-sidebar-raised bg-background text-foreground",
-		"New Conversation",
-		8.0f, 40.0f, 240.0f, 32.0f, CSG_SHELL_EV_NEW_CONVERSATION, CSG_SHELL_EVMASK_CLICK
+		"agy-button agy-button-custom csg-nav-accent", "New Conversation",
+		8.00f, 76.00f, 240.00f, 32.00f, CSG_SHELL_EV_NEW_CONVERSATION, CSG_SHELL_EVMASK_CLICK
 	},
-	/* geom[20] data-testid=automations-button */
 	{
 		CSG_SHELL_NODE_BTN_AUTOMATIONS, CSG_SHELL_NODE_SIDEBAR_NAV, "button", "automations-button",
-		"agy-button agy-button-custom bg-transparent text-foreground",
-		"Automations",
-		8.0f, 76.0f, 240.0f, 32.0f, CSG_SHELL_EV_NAV_AUTOMATIONS, CSG_SHELL_EVMASK_CLICK
+		"agy-button agy-button-custom bg-transparent text-foreground", "Automations",
+		8.00f, 112.00f, 240.00f, 32.00f, CSG_SHELL_EV_NAV_AUTOMATIONS, CSG_SHELL_EVMASK_CLICK
 	},
-	/* geom[27] data-testid=plugins-button */
 	{
 		CSG_SHELL_NODE_BTN_PLUGINS, CSG_SHELL_NODE_SIDEBAR_NAV, "a", "plugins-button",
-		"agy-button agy-button-custom bg-transparent text-foreground",
-		"Plugins",
-		8.0f, 112.0f, 240.0f, 32.0f, CSG_SHELL_EV_NAV_PLUGINS, CSG_SHELL_EVMASK_CLICK
+		"agy-button agy-button-custom csg-nav-accent", "Plugins",
+		8.00f, 148.00f, 240.00f, 32.00f, CSG_SHELL_EV_NAV_PLUGINS, CSG_SHELL_EVMASK_CLICK
 	},
-	/* geom[33] sidebar divider */
 	{
 		CSG_SHELL_NODE_SIDEBAR_DIVIDER, CSG_SHELL_NODE_SIDEBAR_PANE, "div", "sidebar-divider",
 		"mt-3 h-px shrink-0", "",
-		0.0f, 156.0f, 256.0f, 1.0f, 0, 0
+		0.00f, 192.00f, 256.00f, 1.00f, 0, 0
 	},
-	/* geom[37] data-testid=conversation-list-sidebar */
 	{
 		CSG_SHELL_NODE_SIDEBAR_LIST, CSG_SHELL_NODE_SIDEBAR_PANE, "div", "conversation-list-sidebar",
 		"relative w-full h-full overflow-y-auto overscroll-none outline-none px-2", "",
-		0.0f, 169.0f, 256.0f, 753.0f, 0, 0
+		0.00f, 201.00f, 256.00f, 725.00f, 0, 0
 	},
-	/* Projects section header (parity/dom/geometry.json[45] slot) */
 	{
 		CSG_SHELL_NODE_SECTION_PROJECTS, CSG_SHELL_NODE_SIDEBAR_LIST, "h2", "projects-section-header",
-		"text-xs select-none m-0 text-muted-foreground font-medium",
-		"Projects",
-		16.0f, 173.0f, 57.9f, 16.0f, CSG_SHELL_EV_TOGGLE_PROJECTS, CSG_SHELL_EVMASK_CLICK
+		"text-xs select-none m-0 text-muted-foreground font-medium", "Projects",
+		16.00f, 205.00f, 43.41f, 16.00f, CSG_SHELL_EV_TOGGLE_PROJECTS, CSG_SHELL_EVMASK_CLICK
 	},
-	/* Conversations section header (parity/dom/geometry.json[334] slot) */
 	{
 		CSG_SHELL_NODE_SECTION_CONVS, CSG_SHELL_NODE_SIDEBAR_LIST, "h2", "conversations-section-header",
-		"text-xs select-none m-0 text-muted-foreground font-medium",
-		"Conversations",
-		16.0f, 640.0f, 60.0f, 16.0f, CSG_SHELL_EV_TOGGLE_CONVS, CSG_SHELL_EVMASK_CLICK
+		"text-xs select-none m-0 text-muted-foreground font-medium", "Conversations",
+		16.00f, 625.00f, 76.52f, 16.00f, CSG_SHELL_EV_TOGGLE_CONVS, CSG_SHELL_EVMASK_CLICK
 	},
-	/* Sidebar Account footer container */
 	{
 		CSG_SHELL_NODE_SIDEBAR_FOOTER, CSG_SHELL_NODE_SIDEBAR_PANE, "div", "sidebar-footer",
 		"flex flex-col gap-px pt-2 px-2", "",
-		0.0f, 935.0f, 256.0f, 40.0f, 0, 0
+		0.00f, 934.00f, 256.00f, 41.00f, 0, 0
 	},
-	/* Sidebar Darcy Reed Ultra profile footer (rect 8,943 240x32) */
 	{
 		CSG_SHELL_NODE_BTN_ACCOUNT_FOOTER, CSG_SHELL_NODE_SIDEBAR_FOOTER, "button", "sidebar-account-footer-button",
-		"agy-button agy-button-custom bg-transparent text-foreground",
-		"Darcy Reed",
-		8.0f, 943.0f, 240.0f, 32.0f, CSG_SHELL_EV_OPEN_SETTINGS, CSG_SHELL_EVMASK_CLICK
+		"agy-button agy-button-custom bg-transparent text-foreground", "Darcy Reed",
+		8.00f, 943.00f, 240.00f, 32.00f, CSG_SHELL_EV_OPEN_SETTINGS, CSG_SHELL_EVMASK_CLICK
 	},
-	/* geom[756] agy-sheet main stage */
 	{
 		CSG_SHELL_NODE_MAIN_SHEET, CSG_SHELL_NODE_SIDEBAR_SPLIT, "div", "main-sheet",
-		"agy-sheet relative z-0 flex-1 flex min-w-0 min-h-0 overflow-x-clip h-full bg-transparent",
-		"",
-		257.0f, 0.0f, 1572.0f, 983.0f, 0, 0
+		"agy-sheet relative z-0 flex-1 flex flex-col min-w-0 min-h-0 overflow-x-clip h-full bg-transparent", "",
+		257.00f, 36.00f, 1572.00f, 947.00f, 0, 0
 	},
-	/* live_dom data-testid=pane-titlebar-toolbar */
 	{
 		CSG_SHELL_NODE_TITLEBAR_TOOLBAR, CSG_SHELL_NODE_MAIN_SHEET, "div", "pane-titlebar-toolbar",
-		"agy-layout-vars flex items-center justify-end shrink-0", "",
-		1729.0f, 6.0f, 100.0f, 28.0f, 0, 0
+		"agy-layout-vars flex items-center justify-end shrink-0 gap-1", "",
+		1693.00f, 42.00f, 124.00f, 28.00f, 0, 0
 	},
-	/* live_dom data-testid=titlebar-more-actions */
 	{
 		CSG_SHELL_NODE_BTN_MORE_ACTIONS, CSG_SHELL_NODE_TITLEBAR_TOOLBAR, "button", "titlebar-more-actions",
 		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
-		1729.0f, 6.0f, 28.0f, 28.0f, CSG_SHELL_EV_MORE_ACTIONS, CSG_SHELL_EVMASK_CLICK
+		1693.00f, 42.00f, 28.00f, 28.00f, CSG_SHELL_EV_MORE_ACTIONS, CSG_SHELL_EVMASK_CLICK
 	},
-	/* geom[784] agy-home surface */
 	{
 		CSG_SHELL_NODE_HOME_SURFACE, CSG_SHELL_NODE_MAIN_SHEET, "main", "agy-home",
-		"agy-home relative isolate w-full h-full flex", "",
-		257.0f, 40.0f, 1564.0f, 935.0f, 0, 0
+		"agy-home relative isolate w-full flex-1 min-h-0 flex flex-col items-center overflow-hidden rounded-xl border border-border", "",
+		257.00f, 76.00f, 1564.00f, 899.00f, 0, 0
 	},
-	/* geom[786] home scroll stage */
 	{
 		CSG_SHELL_NODE_HOME_SCROLL, CSG_SHELL_NODE_HOME_SURFACE, "div", "home-scroll",
-		"w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center px-4 gap-6 pt-6 pb-4", "",
-		257.0f, 40.0f, 1564.0f, 793.0f, 0, 0
+		"relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4", "",
+		258.00f, 77.00f, 1562.00f, 725.00f, 0, 0
 	},
-	/* geom[788] data-testid=home-greeting */
 	{
 		CSG_SHELL_NODE_HOME_GREETING, CSG_SHELL_NODE_HOME_SCROLL, "div", "home-greeting",
 		"flex flex-col items-center select-none", "",
-		835.1f, 312.5f, 407.9f, 168.0f, 0, 0
+		787.33f, 359.50f, 503.33f, 168.00f, 0, 0
 	},
-	/* geom[789] svg.home-greeting-mark (svg_icons.json[72]) */
 	{
 		CSG_SHELL_NODE_HOME_GREETING_MARK, CSG_SHELL_NODE_HOME_GREETING, "svg", "home-greeting-mark",
 		"home-greeting-mark text-foreground transition-all", "",
-		983.0f, 312.5f, 112.0f, 112.0f, 0, 0
+		982.98f, 359.50f, 112.00f, 112.00f, 0, 0
 	},
-	/* geom[791] h1.home-greeting-title (i18n 2438941963566848969, Darcy) */
 	{
 		CSG_SHELL_NODE_HOME_GREETING_TITLE, CSG_SHELL_NODE_HOME_GREETING, "h1", "home-greeting-title",
-		"home-greeting-title text-3xl font-normal tracking-tight text-center text-foreground",
-		"Welcome back, Darcy. Where should we pick up?",
-		835.1f, 448.5f, 407.9f, 32.0f, 0, 0
+		"home-greeting-title text-3xl font-normal tracking-tight text-center text-foreground", "Welcome back, Darcy. Where should we pick up?",
+		787.33f, 495.50f, 503.33f, 32.00f, 0, 0
 	},
-	/* geom[795] NewRun composer dock mount slot */
 	{
 		CSG_SHELL_NODE_COMPOSER_DOCK, CSG_SHELL_NODE_HOME_SURFACE, "div", "csg-slot-composer",
-		"z-[1] shrink-0 w-full flex flex-col items-center px-4 pb-6", "",
-		257.0f, 833.0f, 1564.0f, 142.0f, 0, 0
+		"relative z-[2] shrink-0 w-full flex flex-col items-center px-4 pb-6", "",
+		258.00f, 802.00f, 1562.00f, 172.00f, 0, 0
 	},
-	/* geom[799] data-testid=agent-input-box */
 	{
 		CSG_SHELL_NODE_COMPOSER_BOX, CSG_SHELL_NODE_COMPOSER_DOCK, "div", "agent-input-box",
-		"flex flex-col w-full shrink-0", "",
-		655.0f, 833.0f, 768.0f, 118.0f, 0, 0
+		"csg-composer-frame flex flex-col", "",
+		655.00f, 832.00f, 768.00f, 118.00f, 0, 0
 	},
-	/* geom[888] collapsed aux right panel (0px wide when collapsed) */
 	{
 		CSG_SHELL_NODE_AUX_PANEL, CSG_SHELL_NODE_SIDEBAR_SPLIT, "aside", "aux-side-panel",
-		"h-full w-full flex flex-col browser-hole-ancestor", "",
-		1829.0f, 36.0f, 0.0f, 947.0f, 0, 0
+		"h-full w-full flex flex-col bg-sidebar browser-hole-ancestor", "",
+		1829.00f, 36.00f, 0.00f, 947.00f, 0, 0
 	},
-	/* geom[894] top-left chrome cluster (Row 2 below 36px tab strip) */
 	{
 		CSG_SHELL_NODE_TOP_LEFT_CLUSTER, CSG_SHELL_NODE_INSET_SHELL, "div", "top-left-cluster",
 		"absolute left-0 top-0 flex items-center shrink-0 z-50", "",
-		0.0f, 36.0f, 180.0f, 40.0f, 0, 0
+		0.00f, 36.00f, 180.00f, 40.00f, 0, 0
 	},
-	/* Antigravity logo mark + dropdown trigger */
 	{
 		CSG_SHELL_NODE_APP_LOGO_TRIGGER, CSG_SHELL_NODE_TOP_LEFT_CLUSTER, "button", "app-logo-menu-trigger",
 		"agy-button inline-flex items-center gap-0.5 px-1.5 h-7 rounded-lg", "",
-		8.0f, 42.0f, 44.0f, 28.0f, 0, 0
+		8.00f, 42.00f, 44.00f, 28.00f, 0, 0
 	},
-	/* geom[899] data-testid=sidebar-toggle */
 	{
 		CSG_SHELL_NODE_BTN_SIDEBAR_TOGGLE, CSG_SHELL_NODE_TOP_LEFT_CLUSTER, "button", "sidebar-toggle",
 		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
-		56.0f, 42.0f, 28.0f, 28.0f, CSG_SHELL_EV_TOGGLE_SIDEBAR, CSG_SHELL_EVMASK_CLICK
+		56.00f, 42.00f, 28.00f, 28.00f, CSG_SHELL_EV_TOGGLE_SIDEBAR, CSG_SHELL_EVMASK_CLICK
 	},
-	/* geom[904] data-testid=sidebar-search-button */
 	{
 		CSG_SHELL_NODE_BTN_SEARCH, CSG_SHELL_NODE_TOP_LEFT_CLUSTER, "button", "sidebar-search-button",
 		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
-		152.0f, 42.0f, 28.0f, 28.0f, CSG_SHELL_EV_OPEN_SEARCH, CSG_SHELL_EVMASK_CLICK
+		152.00f, 42.00f, 28.00f, 28.00f, CSG_SHELL_EV_OPEN_SEARCH, CSG_SHELL_EVMASK_CLICK
 	},
-	/* Top browser pill tab strip (Row 1, 1829x36) */
 	{
 		CSG_SHELL_NODE_TOP_TABSTRIP, CSG_SHELL_NODE_VIEWPORT, "div", "agy-browser-tabstrip",
 		"csg-top-tabstrip", "",
-		0.0f, 0.0f, 1829.0f, 36.0f, 0, 0
+		0.00f, 0.00f, 1829.00f, 36.00f, 0, 0
 	},
-	/* geom[911] data-testid=toggle-aux-sidebar */
 	{
 		CSG_SHELL_NODE_BTN_AUX_TOGGLE, CSG_SHELL_NODE_TITLEBAR_TOOLBAR, "button", "toggle-aux-sidebar",
 		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
-		1793.0f, 42.0f, 28.0f, 28.0f, CSG_SHELL_EV_TOGGLE_AUX_PANEL, CSG_SHELL_EVMASK_CLICK
+		1789.00f, 42.00f, 28.00f, 28.00f, CSG_SHELL_EV_TOGGLE_AUX_PANEL, CSG_SHELL_EVMASK_CLICK
+	},
+	{
+		36u, CSG_SHELL_NODE_ROOT, "style", "agy-theme-style",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		37u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-72",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		38u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-70",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		39u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-33",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		40u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-00",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		41u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-01",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		42u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-02",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		43u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-04",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		44u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-05",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		45u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-76",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		46u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-77",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		47u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-78",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		48u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-82",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		49u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-84",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		50u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-85",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		51u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-86",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		52u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-87",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		53u, CSG_SHELL_NODE_ROOT, "button", "tabstrip-new-tab",
+		"", "",
+		976.27f, 5.50f, 24.00f, 24.00f, 0, 0
+	},
+	{
+		54u, CSG_SHELL_NODE_ROOT, "div", "custom-window-controls",
+		"", "",
+		1726.00f, 5.50f, 95.00f, 24.00f, 0, 0
+	},
+	{
+		55u, CSG_SHELL_NODE_ROOT, "button", "window-control-minimize",
+		"", "",
+		1733.00f, 5.50f, 28.00f, 24.00f, 0, 0
+	},
+	{
+		56u, CSG_SHELL_NODE_ROOT, "button", "window-control-maximize",
+		"", "",
+		1763.00f, 5.50f, 28.00f, 24.00f, 0, 0
+	},
+	{
+		57u, CSG_SHELL_NODE_ROOT, "button", "window-control-close",
+		"", "",
+		1793.00f, 5.50f, 28.00f, 24.00f, 0, 0
+	},
+	{
+		58u, CSG_SHELL_NODE_ROOT, "button", "nav-back-button",
+		"", "",
+		88.00f, 42.00f, 28.00f, 28.00f, 0, 0
+	},
+	{
+		59u, CSG_SHELL_NODE_ROOT, "button", "nav-forward-button",
+		"", "",
+		120.00f, 42.00f, 28.00f, 28.00f, 0, 0
+	},
+	{
+		60u, CSG_SHELL_NODE_ROOT, "div", "sidebar-pane-wrap",
+		"", "",
+		0.00f, 36.00f, 256.00f, 947.00f, 0, 0
+	},
+	{
+		61u, CSG_SHELL_NODE_ROOT, "kbd", "new-conversation-shortcut",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		62u, CSG_SHELL_NODE_ROOT, "div", "csg-projects-list",
+		"", "",
+		8.00f, 225.00f, 240.00f, 382.00f, 0, 0
+	},
+	{
+		63u, CSG_SHELL_NODE_ROOT, "div", "csg-conversations-list",
+		"", "",
+		8.00f, 647.00f, 240.00f, 30.00f, 0, 0
+	},
+	{
+		64u, CSG_SHELL_NODE_ROOT, "span", "sidebar-account-avatar",
+		"", "",
+		16.00f, 947.00f, 24.00f, 24.00f, 0, 0
+	},
+	{
+		65u, CSG_SHELL_NODE_ROOT, "span", "sidebar-account-name",
+		"", "",
+		48.00f, 949.00f, 69.58f, 20.00f, 0, 0
+	},
+	{
+		66u, CSG_SHELL_NODE_ROOT, "span", "sidebar-account-tier",
+		"", "",
+		121.58f, 949.00f, 35.92f, 20.00f, 0, 0
+	},
+	{
+		67u, CSG_SHELL_NODE_ROOT, "span", "sidebar-account-chevron",
+		"", "",
+		226.00f, 952.00f, 14.00f, 14.00f, 0, 0
+	},
+	{
+		68u, CSG_SHELL_NODE_ROOT, "button", "titlebar-edit-button",
+		"", "",
+		1725.00f, 42.00f, 28.00f, 28.00f, 0, 0
+	},
+	{
+		69u, CSG_SHELL_NODE_ROOT, "button", "titlebar-history-button",
+		"", "",
+		1757.00f, 42.00f, 28.00f, 28.00f, 0, 0
+	},
+	{
+		70u, CSG_SHELL_NODE_ROOT, "div", "csg-slot-chat",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		71u, CSG_SHELL_NODE_ROOT, "div", "holiday-snow-overlay",
+		"", "",
+		655.00f, 802.00f, 768.00f, 148.00f, 0, 0
+	},
+	{
+		72u, CSG_SHELL_NODE_ROOT, "canvas", "csg-snow-canvas",
+		"", "",
+		639.00f, 731.00f, 800.00f, 124.00f, 0, 0
+	},
+	{
+		73u, CSG_SHELL_NODE_ROOT, "div", "holiday-frost-overlay",
+		"", "",
+		656.00f, 833.00f, 766.00f, 116.00f, 0, 0
+	},
+	{
+		74u, CSG_SHELL_NODE_ROOT, "canvas", "csg-frost-canvas",
+		"", "",
+		656.00f, 833.00f, 766.00f, 116.00f, 0, 0
+	},
+	{
+		75u, CSG_SHELL_NODE_ROOT, "input", "csg-shell-prompt",
+		"", "",
+		656.00f, 833.00f, 766.00f, 40.00f, 0, 0
+	},
+	{
+		76u, CSG_SHELL_NODE_ROOT, "lineargradient", "shell-chip-agy-gem-base",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		77u, CSG_SHELL_NODE_ROOT, "radialgradient", "shell-chip-agy-gem-r",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		78u, CSG_SHELL_NODE_ROOT, "radialgradient", "shell-chip-agy-gem-y",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		79u, CSG_SHELL_NODE_ROOT, "radialgradient", "shell-chip-agy-gem-g",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		80u, CSG_SHELL_NODE_ROOT, "radialgradient", "shell-chip-agy-gem-b",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		81u, CSG_SHELL_NODE_ROOT, "button", "csg-shell-mic",
+		"", "",
+		1350.00f, 911.00f, 28.00f, 28.00f, 0, 0
+	},
+	{
+		82u, CSG_SHELL_NODE_ROOT, "button", "csg-shell-send",
+		"", "",
+		1384.00f, 911.00f, 28.00f, 28.00f, 0, 0
+	},
+	{
+		83u, CSG_SHELL_NODE_ROOT, "div", "aux-side-panel-wrap",
+		"", "",
+		1829.00f, 36.00f, 0.00f, 947.00f, 0, 0
+	},
+	{
+		84u, CSG_SHELL_NODE_ROOT, "div", "csg-slot-aux",
+		"", "",
+		1829.00f, 76.00f, 0.00f, 907.00f, 0, 0
+	},
+	{
+		85u, CSG_SHELL_NODE_ROOT, "div", "csg-slot-menus",
+		"", "",
+		0.00f, 983.00f, 1829.00f, 0.00f, 0, 0
+	},
+	{
+		86u, CSG_SHELL_NODE_ROOT, "div", "csg-slot-settings",
+		"", "",
+		0.00f, 983.00f, 1829.00f, 0.00f, 0, 0
 	}
 };
 

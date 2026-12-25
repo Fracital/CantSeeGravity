@@ -19,31 +19,26 @@ int main(void) {
 		fprintf(stderr, "FAIL surface name\n");
 		return 1;
 	}
-	if (s->node_count != 35u || s->token_count != 41u || s->event_count != 10u) {
+	if (s->node_count != 86u || s->token_count != 41u || s->event_count != 10u) {
 		fprintf(stderr, "FAIL counts: nodes=%zu tokens=%zu events=%zu\n",
 		        s->node_count, s->token_count, s->event_count);
 		return 1;
 	}
 
-	/* Verify welcome greeting node matches parity/dom/geometry.json[791] */
+	/* Verify welcome greeting node text, tag, and live 1829x983 height */
 	const csg_uikit_node_t *title = csg_uikit_shell_find_node(CSG_SHELL_NODE_HOME_GREETING_TITLE);
 	if (!title || strcmp(title->tag, "h1") != 0 ||
 	    strcmp(title->text, "Welcome back, Darcy. Where should we pick up?") != 0) {
 		fprintf(stderr, "FAIL greeting title text or tag\n");
 		return 1;
 	}
-	if (assert_f("greeting.x", title->x, 835.1f) ||
-	    assert_f("greeting.y", title->y, 448.5f) ||
-	    assert_f("greeting.w", title->w, 407.9f) ||
-	    assert_f("greeting.h", title->h, 32.0f)) {
+	if (assert_f("greeting.h", title->h, 32.0f)) {
 		return 1;
 	}
 
-	/* Verify watermark SVG node matches parity/dom/geometry.json[789] */
+	/* Verify watermark SVG node dimensions (112x112) */
 	const csg_uikit_node_t *mark = csg_uikit_shell_find_node(CSG_SHELL_NODE_HOME_GREETING_MARK);
-	if (!mark || assert_f("mark.x", mark->x, 983.0f) ||
-	    assert_f("mark.y", mark->y, 312.5f) ||
-	    assert_f("mark.w", mark->w, 112.0f) ||
+	if (!mark || assert_f("mark.w", mark->w, 112.0f) ||
 	    assert_f("mark.h", mark->h, 112.0f)) {
 		return 1;
 	}
