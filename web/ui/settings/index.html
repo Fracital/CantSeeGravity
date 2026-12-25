@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" class="dark" data-csg-theme="christmas">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CantSeeGravity - Settings (1:1 Parity)</title>
+  <!-- Verbatim captured stylesheets copied byte-for-byte from parity/css/stylesheets/ -->
+  <link rel="stylesheet" href="../assets/css/fonts.css" />
+  <link rel="stylesheet" href="css/compiled_tailwind.css" />
+  <link rel="stylesheet" href="css/jetbox.css" />
+  <link rel="stylesheet" href="css/live.css" />
+  <!-- Hand-written append rules for theme swaps and 1024x786 dialog frame -->
+  <link rel="stylesheet" href="settings_append.css" />
+</head>
+<body class="bg-background text-foreground">
+  <div data-role="settings-mount"></div>
+  <script type="module">
+    import { CSG_DEFAULT_APPEARANCE } from "./settings_data.js";
+    import { mountSettingsModal } from "./settings_modal.js";
+    mountSettingsModal(document.querySelector('[data-role="settings-mount"]'), {
+      open: true,
+      activeTab: "general",
+      theme: CSG_DEFAULT_APPEARANCE.theme
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,741 @@
+/**
+ * Data-driven 1:1 Antigravity Settings modal renderer.
+ * Consumes SETTINGS_PANES, SETTINGS_SECTIONS, SETTINGS_ICONS from settings_data.js
+ * and wires:
+ *   - Theme control -> CSG_THEME_STOCK_DARK, CSG_THEME_STOCK_LIGHT,
+ *                      CSG_THEME_DARCY_PINK, CSG_THEME_SNOW
+ *   - Accounts control -> Primary IDE account + Rotation pool (csg_accounts.h)
+ *   - Usage control -> View Usage surface matching @infra's csg_usage_ui.c
+ */
+
+import {
+  CSG_DEFAULT_APPEARANCE,
+  SETTINGS_EVENT_IDS,
+  SETTINGS_ICONS,
+  SETTINGS_PANES,
+  SETTINGS_PROJECTS,
+  SETTINGS_SECTIONS,
+} from "./settings_data.js";
+import { applyThemeToDocument } from "./theme_presets.js";
+
+function svgIcon(name, size = 16, cls = "shrink-0") {
+  const path = SETTINGS_ICONS[name] || SETTINGS_ICONS.general;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="${cls}">${path}</svg>`;
+}
+
+function quotaColor(pct) {
+  if (pct >= 50) return "#7aae66";
+  if (pct >= 15) return "#f3c949";
+  return "#de5555";
+}
+
+function defaultUsageData() {
+  return {
+    primary: {
+      id: "acct-darcy",
+      email: "darcy@cantseegravity.dev",
+      displayName: "Darcy Reed",
+      planTier: "Google AI Ultra",
+      state: "active",
+      flexCredits: 0,
+      models: [
+        { modelId: "gemini-neon", displayName: "Gemini Models - Weekly Limit Remaining", tier: "Pro/Ultra", remainingPct: 100.0, resetIn: "23h 34m", bankedReset: false, isNew: true },
+        { modelId: "gemini-5h", displayName: "Gemini Models - Five Hour Limit Remaining", tier: "Pro/Ultra", remainingPct: 100.0, resetIn: "2h 48m", bankedReset: true, isNew: false },
+        { modelId: "claude-gpt-wk", displayName: "Claude and GPT models - Weekly Limit Remaining", tier: "Partner", remainingPct: 100.0, resetIn: "3d 4h", bankedReset: false, isNew: false },
+        { modelId: "claude-gpt-5h", displayName: "Claude and GPT models - Five Hour Limit Remaining", tier: "Partner", remainingPct: 100.0, resetIn: "Ready", bankedReset: false, isNew: false },
+      ],
+    },
+    rotationPool: {
+      total: 3,
+      active: 3,
+      accounts: [
+        { id: "acct-rot-1", email: "overflow-1@cantseegravity.dev", label: "rotation-1", state: "active", requests: 42, errors: 0 },
+        { id: "acct-rot-2", email: "overflow-2@cantseegravity.dev", label: "rotation-2", state: "active", requests: 18, errors: 0 },
+        { id: "acct-rot-3", email: "overflow-3@cantseegravity.dev", label: "rotation-3", state: "active", requests: 7, errors: 0 },
+      ],
+    },
+  };
+}
+
+export function mountSettingsModal(rootEl, opts = {}) {
+  if (!rootEl) return null;
+
+  const state = {
+    open: opts.open !== false,
+    activeTab: opts.activeTab || "general",
+    searchQuery: "",
+    shortcutQuery: "",
+    interfaceLayout: "software_engineering",
+    queuedMessages: "Queue",
+    sendKey: "Enter",
+    conversationSteps: "Default",
+    language: "System default",
+    theme: opts.theme || CSG_DEFAULT_APPEARANCE.theme,
+    wallpaper: opts.wallpaper || CSG_DEFAULT_APPEARANCE.wallpaper,
+    ribbon: opts.ribbon || CSG_DEFAULT_APPEARANCE.ribbon,
+    pointer: opts.pointer || CSG_DEFAULT_APPEARANCE.pointer,
+    glass: opts.glass !== undefined ? opts.glass : CSG_DEFAULT_APPEARANCE.glass,
+    browserTabs: opts.browserTabs || CSG_DEFAULT_APPEARANCE.browserTabs,
+    sidebarPosition: opts.sidebar || CSG_DEFAULT_APPEARANCE.sidebar,
+    contrast: "Default",
+    font: "Google Sans",
+    fontSize: "14px",
+    seasonalHatToggle: false,
+    snowOverChatbar: (opts.theme || CSG_DEFAULT_APPEARANCE.theme) === "christmas" || opts.theme === "darcy-pink" || opts.theme === "snow",
+    darkPreset: "Default Dark",
+    colorBg: CSG_DEFAULT_APPEARANCE.bg,
+    colorFg: "#FFFFFF",
+    colorAccent: CSG_DEFAULT_APPEARANCE.accent,
+    microphone: "System default",
+    notifEnable: true,
+    notifSound: false,
+    notifVolume: 100,
+    orchestratorModel: "Gemini Neon Medium",
+    executorModel: "Gemini Helium Medium",
+    creditOverages: true,
+    permPreset: "Turbo",
+    browserJsPolicy: "Always Proceed",
+    lowIdleMemoryMode: true,
+    udpTransportPrimary: true,
+    usage: opts.usage || defaultUsageData(),
+  };
+
+  const emit = (eventId, payload = "") => {
+    if (typeof opts.onEvent === "function") {
+      opts.onEvent(eventId, payload, { ...state });
+    }
+  };
+
+  function applyTheme(themeId) {
+    const resolved = applyThemeToDocument(themeId);
+    state.theme = resolved ? resolved.name : themeId;
+    if (resolved) {
+      state.colorBg = resolved.bg;
+      state.colorFg = resolved.fg;
+      state.colorAccent = resolved.accent;
+      state.ribbon = resolved.ribbon;
+    }
+    state.snowOverChatbar = state.theme === "christmas" || state.theme === "pink";
+  }
+
+  function renderUsagePane(pane) {
+    const u = state.usage;
+    const primary = u.primary;
+    const pool = u.rotationPool;
+    const rowsHtml = (primary ? primary.models : [])
+      .map((m) => {
+        const col = quotaColor(m.remainingPct);
+        const dash = ((m.remainingPct / 100) * 62.83).toFixed(1);
+        return `
+          <div class="csg-settings-row">
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:13px;font-weight:500;color:var(--foreground);">
+                ${m.displayName}
+                ${m.isNew ? '<span style="color:#6a9fcb;font-size:11px;margin-left:6px;">New</span>' : ""}
+              </div>
+              <div style="font-size:12px;color:var(--muted-foreground);margin-top:2px;">
+                Next refresh in ${m.resetIn} &middot; ${primary.email}
+              </div>
+              <div style="height:4px;border-radius:2px;background:var(--muted);margin-top:8px;overflow:hidden;">
+                <div style="height:100%;width:${m.remainingPct}%;background:${col};"></div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
+              <span style="font-size:13px;font-weight:500;color:var(--foreground);">${Math.round(m.remainingPct)}%</span>
+              <svg class="csg-quota-ring" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2.5"></circle>
+                <circle cx="12" cy="12" r="10" fill="none" stroke="${col}" stroke-width="2.5" stroke-dasharray="${dash} 62.83" transform="rotate(-90 12 12)"></circle>
+              </svg>
+              ${m.bankedReset ? `<button type="button" class="csg-select-pill" data-action="claim-reset" data-model="${m.modelId}">Claim Reset</button>` : ""}
+            </div>
+          </div>`;
+      })
+      .join("");
+
+    const poolHtml = pool.accounts
+      .map(
+        (a) => `
+        <div class="csg-settings-row">
+          <div>
+            <div style="font-size:13px;font-weight:500;color:var(--foreground);">${a.email} <span class="csg-design-badge">${a.label}</span></div>
+            <div style="font-size:12px;color:var(--muted-foreground);">State: ${a.state} &middot; Requests: ${a.requests} &middot; Errors: ${a.errors}</div>
+          </div>
+          <button type="button" class="csg-select-pill" data-action="set-primary" data-account-id="${a.id}">Set Primary</button>
+        </div>`
+      )
+      .join("");
+
+    return `
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+        <h2 class="m-0 text-xl font-medium text-foreground" style="font-size:20px;line-height:28px;">${pane.title}</h2>
+        <button type="button" aria-label="Refresh quota and credits data" data-action="usage-refresh"
+          data-role="settings-account-refresh-button"
+          class="agy-button agy-button-icon-lg inline-flex items-center justify-center rounded-lg h-7 w-7 text-muted-foreground hover:text-foreground">
+          ${svgIcon("refresh", 16)}
+        </button>
+      </div>
+      <div style="font-size:13px;color:var(--muted-foreground);margin-bottom:24px;">${pane.subtitle}</div>
+
+      <h3 style="font-size:14px;font-weight:500;margin:0 0 8px 0;">Plan</h3>
+      <div class="csg-settings-card" style="margin-bottom:22px;">
+        <div class="csg-settings-row">
+          <div>
+            <div style="font-size:13px;font-weight:500;">Your plan: ${primary ? primary.planTier : "None"}</div>
+            <div style="font-size:12px;color:var(--muted-foreground);margin-top:2px;">You are subscribed to the best Google AI plan.</div>
+          </div>
+          <span style="background:var(--primary);color:var(--primary-foreground);border-radius:6px;padding:3px 8px;font-size:11px;font-weight:600;">Primary IDE</span>
+        </div>
+      </div>
+
+      <h3 style="font-size:14px;font-weight:500;margin:0 0 8px 0;">Model Credits</h3>
+      <div class="csg-settings-card" style="margin-bottom:22px;">
+        <div class="csg-settings-row">
+          <div>
+            <div style="font-size:13px;font-weight:500;">Enable AI credit overages</div>
+            <div style="font-size:12px;color:var(--muted-foreground);margin-top:2px;">When toggled on, Antigravity will use your AI credits to fulfill model requests once you're out of model quota.</div>
+          </div>
+          <button type="button" role="switch" aria-checked="${state.creditOverages}" class="csg-switch" data-switch="creditOverages" data-event-id="${SETTINGS_EVENT_IDS.USAGE_OVERAGE}">
+            <span class="csg-switch-thumb"></span>
+          </button>
+        </div>
+        <div class="csg-settings-row">
+          <div style="font-size:13px;">Available AI credits: ${primary ? primary.flexCredits : 0}</div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="csg-select-pill">See Activity</button>
+            <button type="button" class="csg-select-pill" style="background:var(--primary);color:var(--primary-foreground);border-color:var(--primary);">Get More AI Credits</button>
+          </div>
+        </div>
+      </div>
+
+      <h3 style="font-size:14px;font-weight:500;margin:0 0 8px 0;">View Usage &amp; Model Quotas</h3>
+      <div class="csg-settings-card" style="margin-bottom:22px;">${rowsHtml}</div>
+
+      <h3 style="font-size:14px;font-weight:500;margin:0 0 8px 0;display:flex;align-items:center;justify-content:space-between;">
+        <span>Primary Account &amp; Rotation Pool (${pool.active}/${pool.total} active)<span class="csg-design-badge">DESIGN</span></span>
+        <button type="button" class="csg-select-pill" data-role="settings-open-account-switcher" data-btn-event="${SETTINGS_EVENT_IDS.ACCOUNT_SWITCHER}">Switch Accounts</button>
+      </h3>
+      <div class="csg-settings-card" data-role="settings-accounts-slot">${poolHtml}</div>
+    `;
+  }
+
+  function renderControl(ctrl) {
+    const designBadge = ctrl.isDesign ? '<span class="csg-design-badge">DESIGN</span>' : "";
+    if (ctrl.kind === "radio_card") {
+      const checked = state[ctrl.groupKey] === ctrl.value;
+      const domId = ctrl.id === "layout_knowledge" ? "csg-gen-layout-kw" : ctrl.id === "layout_swe" ? "csg-gen-layout-swe" : `csg-${ctrl.id}`;
+      const act = ctrl.id === "layout_knowledge" ? "settings.general.layout.knowledge_work" : "settings.general.layout.software_engineering";
+      return `
+        <button type="button" id="${domId}" data-csg-action="${act}" role="radio" aria-checked="${checked}" aria-label="${ctrl.label}"
+          class="csg-radio-card" data-radio-group="${ctrl.groupKey}" data-radio-value="${ctrl.value}" data-event-id="${ctrl.eventId}">
+          <span style="font-size:14px;font-weight:500;color:var(--foreground);">${ctrl.label}</span>
+          <span style="font-size:12px;line-height:16px;color:var(--muted-foreground);">${ctrl.description}</span>
+        </button>`;
+    }
+    if (ctrl.kind === "segmented") {
+      const cur = state[ctrl.stateKey];
+      const lblId = ctrl.id === "queued_messages" ? "csg-gen-queued-lbl" : ctrl.id === "send_message" ? "csg-gen-send-lbl" : "";
+      const descId = ctrl.id === "queued_messages" ? "csg-gen-queued-desc" : ctrl.id === "send_message" ? "csg-gen-send-desc" : "";
+      const btns = ctrl.options
+        .map((opt) => {
+          const val = opt.value || opt.label;
+          const pressed = cur === val;
+          let bid = "";
+          let bact = "";
+          if (opt.eventId === SETTINGS_EVENT_IDS.QUEUED_QUEUE) { bid = "csg-gen-queued-queue"; bact = "settings.general.queued.queue"; }
+          else if (opt.eventId === SETTINGS_EVENT_IDS.QUEUED_IMMEDIATE) { bid = "csg-gen-queued-imm"; bact = "settings.general.queued.send_immediately"; }
+          else if (opt.eventId === SETTINGS_EVENT_IDS.SEND_ENTER) { bid = "csg-gen-send-enter"; bact = "settings.general.send.enter"; }
+          else if (opt.eventId === SETTINGS_EVENT_IDS.SEND_CTRL_ENTER) { bid = "csg-gen-send-ctrl"; bact = "settings.general.send.ctrl_enter"; }
+          return `<button type="button" ${bid ? `id="${bid}"` : ""} ${bact ? `data-csg-action="${bact}"` : ""} aria-pressed="${pressed}" aria-label="${opt.ariaLabel || opt.label}"
+            data-seg-key="${ctrl.stateKey}" data-seg-val="${val}" data-event-id="${opt.eventId}">${opt.label}</button>`;
+        })
+        .join("");
+      return `
+        <div class="csg-settings-row">
+          <div>
+            <span ${lblId ? `id="${lblId}"` : ""} style="display:inline-block;font-size:13px;font-weight:500;">${ctrl.label}${designBadge}</span>
+            ${ctrl.description ? `<br/><span ${descId ? `id="${descId}"` : ""} style="display:inline-block;font-size:12px;color:var(--muted-foreground);">${ctrl.description}</span>` : ""}
+          </div>
+          <div role="group" class="csg-segmented">${btns}</div>
+        </div>`;
+    }
+    if (ctrl.kind === "switch") {
+      const checked = Boolean(state[ctrl.stateKey]);
+      return `
+        <div class="csg-settings-row">
+          <div>
+            <div style="font-size:13px;font-weight:500;">${ctrl.label}${designBadge}</div>
+            ${ctrl.description ? `<div style="font-size:12px;color:var(--muted-foreground);margin-top:2px;">${ctrl.description}</div>` : ""}
+          </div>
+          <button type="button" role="switch" aria-checked="${checked}" aria-label="${ctrl.label}"
+            class="csg-switch" data-switch="${ctrl.stateKey}" data-event-id="${ctrl.eventId}">
+            <span class="csg-switch-thumb"></span>
+          </button>
+        </div>`;
+    }
+    if (ctrl.kind === "select") {
+      const cur = state[ctrl.stateKey];
+      const optsHtml = ctrl.options
+        .map((o) => `<option value="${o}" ${o === cur ? "selected" : ""}>${o}</option>`)
+        .join("");
+      const iconHtml = ctrl.showModelIcon
+        ? `<span data-role="model-selector-icon" style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex-shrink:0;color:var(--primary);">${svgIcon("models", 14)}</span>`
+        : "";
+      return `
+        <div class="csg-settings-row">
+          <div>
+            <div style="font-size:13px;font-weight:500;">${ctrl.label}${designBadge}</div>
+            ${ctrl.description ? `<div style="font-size:12px;color:var(--muted-foreground);margin-top:2px;">${ctrl.description}</div>` : ""}
+          </div>
+          <div style="display:inline-flex;align-items:center;gap:4px;">
+            ${iconHtml}
+            <select class="csg-select-pill" aria-label="${ctrl.label}" data-select-key="${ctrl.stateKey}" data-event-id="${ctrl.eventId}">
+              ${optsHtml}
+            </select>
+          </div>
+        </div>`;
+    }
+    if (ctrl.kind === "slider") {
+      const val = state[ctrl.stateKey];
+      return `
+        <div class="csg-settings-row">
+          <div>
+            <div style="font-size:13px;font-weight:500;">${ctrl.label}</div>
+            <div style="font-size:12px;color:var(--muted-foreground);margin-top:2px;">${ctrl.description}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <input type="range" min="${ctrl.min}" max="${ctrl.max}" value="${val}" aria-label="Chime volume"
+              data-slider-key="${ctrl.stateKey}" data-event-id="${ctrl.eventId}" style="width:120px;" />
+            <span style="font-size:12px;color:var(--muted-foreground);width:36px;text-align:right;">${val} %</span>
+          </div>
+        </div>`;
+    }
+    if (ctrl.kind === "color") {
+      const val = state[ctrl.stateKey];
+      return `
+        <div class="csg-settings-row">
+          <div style="font-size:13px;font-weight:500;">${ctrl.label}</div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="display:inline-block;width:16px;height:16px;border-radius:4px;background:${val};border:1px solid var(--card-border);"></span>
+            <input type="text" value="${val}" aria-label="${ctrl.label}" class="csg-select-pill" style="width:92px;font-family:monospace;"
+              data-color-key="${ctrl.stateKey}" data-event-id="${ctrl.eventId}" />
+          </div>
+        </div>`;
+    }
+    if (ctrl.kind === "button") {
+      return `
+        <div class="csg-settings-row">
+          <div>
+            <div style="font-size:13px;font-weight:500;">
+              ${ctrl.label}
+              ${ctrl.badge ? `<span style="margin-left:6px;padding:1px 6px;border-radius:999px;background:var(--muted);font-size:11px;">${ctrl.badge}</span>` : ""}
+              ${designBadge}
+            </div>
+            <div style="font-size:12px;color:var(--muted-foreground);margin-top:2px;">${ctrl.description}</div>
+          </div>
+          <button type="button" class="csg-select-pill" ${ctrl.testid ? `data-role="${ctrl.testid}"` : ""} data-btn-event="${ctrl.eventId}">${ctrl.buttonLabel}</button>
+        </div>`;
+    }
+    if (ctrl.kind === "shortcut") {
+      const keys = ctrl.keys
+        .map((k) => `<kbd style="padding:2px 6px;border-radius:5px;background:var(--muted);border:1px solid var(--card-border);font-size:11px;">${k}</kbd>`)
+        .join(' <span style="color:var(--muted-foreground);font-size:11px;">+</span> ');
+      return `
+        <div class="csg-settings-row">
+          <span style="font-size:13px;">${ctrl.label}</span>
+          <div style="display:flex;align-items:center;gap:4px;">${keys}</div>
+        </div>`;
+    }
+    return "";
+  }
+
+  function renderPaneContent(pane) {
+    if (pane.slug === "usage") {
+      return renderUsagePane(pane);
+    }
+
+    const q = state.searchQuery.trim().toLowerCase();
+    const scq = state.shortcutQuery.trim().toLowerCase();
+    const groupsHtml = pane.groups
+      .map((grp) => {
+        const controls = grp.controls.filter((c) => {
+          if (pane.slug === "keyboard_shortcuts" && scq) {
+            return c.label.toLowerCase().includes(scq);
+          }
+          if (!q) return true;
+          return (
+            c.label.toLowerCase().includes(q) ||
+            (c.description || "").toLowerCase().includes(q)
+          );
+        });
+        if (controls.length === 0) return "";
+        const h3Id = grp.title === "Interface Layout" ? "csg-gen-sec-layout" : grp.title === "Input Box" ? "csg-gen-sec-input" : "";
+        const wrapId = grp.title === "Interface Layout" ? "csg-gen-layout-group" : grp.title === "Input Box" ? "csg-gen-input-card" : "";
+        const body =
+          grp.layout === "radio-cards"
+            ? `<div ${wrapId ? `id="${wrapId}"` : ""} role="radiogroup" aria-label="${grp.title}" style="display:flex;gap:12px;flex-wrap:nowrap;">${controls.map(renderControl).join("")}</div>`
+            : `<div ${wrapId ? `id="${wrapId}"` : ""} class="csg-settings-card">${controls.map(renderControl).join("")}</div>`;
+        return `
+          <div style="margin-bottom:24px;">
+            <h3 ${h3Id ? `id="${h3Id}"` : ""} style="display:inline-block;font-size:14px;font-weight:500;margin:0 0 8px 0;">${grp.title}</h3>
+            ${grp.description ? `<div style="font-size:12px;color:var(--muted-foreground);margin-bottom:10px;">${grp.description}</div>` : ""}
+            ${body}
+          </div>`;
+      })
+      .join("");
+
+    const shortcutSearch =
+      pane.slug === "keyboard_shortcuts"
+        ? `<input type="text" aria-label="Search shortcuts" placeholder="Search shortcuts..." value="${state.shortcutQuery}"
+            data-shortcut-search="true" class="csg-select-pill" style="width:100%;height:30px;margin-bottom:18px;box-sizing:border-box;" />`
+        : "";
+
+    return `
+      <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${pane.title}</div>
+      <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl font-medium text-foreground" style="font-size:20px;line-height:28px;margin-bottom:4px;">
+        ${pane.title}${pane.isDesign ? '<span class="csg-design-badge">DESIGN</span>' : ""}
+      </h2>
+      <div id="csg-pane-subtitle" style="font-size:13px;color:var(--muted-foreground);margin-bottom:24px;">${pane.subtitle}</div>
+      ${shortcutSearch}
+      ${groupsHtml || '<div data-role="settings-search-empty" style="font-size:13px;color:var(--muted-foreground);">No matching settings in this pane.</div>'}
+      <div aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">${pane.title} settings loaded</div>
+    `;
+  }
+
+  function renderSidebar() {
+    const q = state.searchQuery.trim().toLowerCase();
+    const secHtml = SETTINGS_SECTIONS.map((sec) => {
+      if (sec.id === "projects") {
+        const items = SETTINGS_PROJECTS.map(
+          (p) => `
+          <div class="relative group/nav-item mx-2">
+            <button type="button" data-role="settings-nav-item-${p.label}"
+              class="flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none"
+              style="background:transparent;color:var(--secondary-foreground);font-size:13px;">
+              ${svgIcon("folder", 16)}
+              <span id="csg-proj-${p.slug.toLowerCase()}" class="truncate flex-1">${p.label}</span>
+            </button>
+          </div>`
+        ).join("");
+        return `
+          <div class="px-4 pb-0.5 pt-3"><h2 id="csg-sec-projects" class="m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none">${sec.label}</h2></div>
+          <div class="flex flex-col gap-0.5">${items}</div>
+          <button type="button" id="csg-proj-show-all" class="text-sm text-muted-foreground hover:text-foreground mx-4 py-1 cursor-pointer border-none text-left" style="background:transparent;font-size:12px;">Show All</button>
+        `;
+      }
+
+      const panes = SETTINGS_PANES.filter((p) => p.section === sec.id).filter((p) => {
+        if (!q) return true;
+        if (p.label.toLowerCase().includes(q) || p.subtitle.toLowerCase().includes(q)) return true;
+        return p.groups.some((g) => g.controls.some((c) => c.label.toLowerCase().includes(q)));
+      });
+      if (panes.length === 0) return "";
+
+      const tabDomId = (slug) => {
+        if (slug === "keyboard_shortcuts") return "csg-tab-shortcuts";
+        if (slug === "sync_chain") return "csg-tab-sync";
+        return `csg-tab-${slug}`;
+      };
+      const secDomId = sec.id === "not_in_project" ? "csg-sec-not-in-project" : `csg-sec-${sec.id}`;
+
+      const items = panes
+        .map((p) => {
+          const active = p.slug === state.activeTab;
+          return `
+            <div class="relative group/nav-item mx-2">
+              <button type="button" id="${tabDomId(p.slug)}" data-csg-action="settings.tab.${p.slug}" data-role="settings-nav-item-${p.label}" data-tab="${p.slug}" data-event-id="${p.eventId}"
+                aria-current="${active ? "page" : "false"}"
+                class="flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none ${active ? "bg-sidebar-secondary" : ""}"
+                style="background:${active ? "var(--sidebar-secondary)" : "transparent"};color:${active ? "var(--foreground)" : "var(--secondary-foreground)"};font-size:13px;">
+                ${svgIcon(p.icon, 16)}
+                <span class="truncate flex-1">${p.label}</span>
+                ${p.isDesign ? '<span class="csg-design-badge">DESIGN</span>' : ""}
+              </button>
+            </div>`;
+        })
+        .join("");
+
+      return `
+        <div class="px-4 pb-0.5 pt-3"><h2 id="${secDomId}" class="m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none">${sec.label}</h2></div>
+        <div class="flex flex-col gap-0.5">${items}</div>
+      `;
+    }).join("");
+
+    const primary = state.usage.primary;
+    return `
+      <aside id="csg-settings-sidebar" class="csg-settings-sidebar-col" data-role="settings-sidebar">
+        <div class="flex-1 flex flex-col gap-0.5 pb-3 overflow-y-auto">
+          <div class="sticky top-0 bg-sidebar px-2 pt-3 pb-1" style="background:var(--sidebar);">
+            <div class="agy-field relative flex items-center h-8 rounded-lg bg-sidebar-muted border border-border" style="height:30px;background:var(--sidebar-muted);border-color:var(--border);">
+              ${svgIcon("search", 16, "absolute left-2 text-muted-foreground pointer-events-none")}
+              <input type="text" id="csg-settings-search" data-csg-action="settings.search" role="combobox" aria-label="Search settings" data-role="settings-search-input"
+                placeholder="Search settings" value="${state.searchQuery}"
+                class="w-full h-full !pl-7 pr-7 bg-transparent outline-none no-focus-ring text-sm text-foreground"
+                style="padding-left:28px;font-size:13px;color:var(--foreground);" />
+            </div>
+          </div>
+          ${secHtml}
+        </div>
+        <div style="padding:8px 0;border-top:1px solid var(--border);">
+          <div class="mx-2 mb-1">
+            <button type="button" id="csg-btn-feedback" data-csg-action="settings.feedback" data-btn-event="${SETTINGS_EVENT_IDS.FEEDBACK}"
+              class="flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left"
+              style="background:transparent;color:var(--secondary-foreground);font-size:13px;">
+              ${svgIcon("conversations", 16)}
+              <span>Give Feedback</span>
+            </button>
+          </div>
+          <button type="button" id="csg-btn-account" data-csg-action="settings.account_footer" data-role="settings-nav-item-Account" data-btn-event="${SETTINGS_EVENT_IDS.ACCOUNT_FOOTER}"
+            class="flex items-center gap-2 mx-2 px-2 py-1.5 rounded-lg cursor-pointer border-none text-left"
+            style="width:208px;height:48px;background:transparent;color:var(--foreground);">
+            <span style="width:28px;height:28px;border-radius:999px;background:var(--primary);color:var(--primary-foreground);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0;">DR</span>
+            <span style="display:flex;flex-direction:column;min-width:0;">
+              <span class="truncate" style="font-size:13px;font-weight:500;">${primary ? primary.displayName : "Darcy Reed"}</span>
+              <span class="truncate" style="font-size:11px;color:var(--muted-foreground);">${primary ? primary.email : "darcy@cantseegravity.dev"}</span>
+            </span>
+          </button>
+        </div>
+      </aside>
+    `;
+  }
+
+  function render() {
+    if (!state.open) {
+      rootEl.innerHTML = "";
+      return;
+    }
+    const activePane = SETTINGS_PANES.find((p) => p.slug === state.activeTab) || SETTINGS_PANES[0];
+    rootEl.innerHTML = `
+      <div id="csg-settings-backdrop" role="presentation" class="csg-settings-backdrop">
+        <div id="csg-settings-dialog" role="dialog" aria-label="Settings" data-modal-shell=""
+          class="agy-dialog settings-modal-container csg-settings-dialog-frame">
+          <button type="button" id="csg-settings-close" data-csg-action="settings.close" aria-label="Close" data-action="close"
+            class="agy-button agy-button-icon-lg inline-flex items-center justify-center rounded-lg absolute z-30 top-4 right-4"
+            style="width:28px;height:28px;background:transparent;border:none;color:var(--muted-foreground);cursor:pointer;">
+            ${svgIcon("close", 20)}
+          </button>
+          <div id="csg-settings-split" style="display:flex;">
+            ${renderSidebar()}
+            <section id="csg-settings-content" class="csg-settings-content-col" data-role="settings-main-scroller">
+              <div data-role="settings-content">${renderPaneContent(activePane)}</div>
+            </section>
+          </div>
+        </div>
+      </div>
+    `;
+    wireDomEvents();
+  }
+
+  function wireDomEvents() {
+    const closeBtn = rootEl.querySelector('[data-action="close"]');
+    if (closeBtn) {
+      closeBtn.addEventListener("click", () => {
+        state.open = false;
+        emit(SETTINGS_EVENT_IDS.CLOSE);
+        render();
+      });
+    }
+
+    const searchInput = rootEl.querySelector('[data-role="settings-search-input"]');
+    if (searchInput) {
+      searchInput.addEventListener("input", (ev) => {
+        state.searchQuery = ev.target.value;
+        emit(SETTINGS_EVENT_IDS.SEARCH_INPUT, state.searchQuery);
+        render();
+        const nextInput = rootEl.querySelector('[data-role="settings-search-input"]');
+        if (nextInput) {
+          nextInput.focus();
+          nextInput.setSelectionRange(state.searchQuery.length, state.searchQuery.length);
+        }
+      });
+    }
+
+    const scInput = rootEl.querySelector('[data-shortcut-search="true"]');
+    if (scInput) {
+      scInput.addEventListener("input", (ev) => {
+        state.shortcutQuery = ev.target.value;
+        emit(SETTINGS_EVENT_IDS.SHORTCUT_SEARCH, state.shortcutQuery);
+        render();
+        const nextSc = rootEl.querySelector('[data-shortcut-search="true"]');
+        if (nextSc) {
+          nextSc.focus();
+          nextSc.setSelectionRange(state.shortcutQuery.length, state.shortcutQuery.length);
+        }
+      });
+    }
+
+    rootEl.querySelectorAll("[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeTab = btn.dataset.tab;
+        emit(Number(btn.dataset.eventId));
+        render();
+      });
+    });
+
+    rootEl.querySelectorAll("[data-radio-group]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state[btn.dataset.radioGroup] = btn.dataset.radioValue;
+        emit(Number(btn.dataset.eventId), btn.dataset.radioValue);
+        render();
+      });
+    });
+
+    rootEl.querySelectorAll("[data-seg-key]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.segKey;
+        const val = btn.dataset.segVal;
+        if (key === "theme") {
+          applyTheme(val);
+        } else {
+          state[key] = val;
+        }
+        emit(Number(btn.dataset.eventId), val);
+        render();
+      });
+    });
+
+    rootEl.querySelectorAll("[data-switch]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.switch;
+        state[key] = !state[key];
+        emit(Number(btn.dataset.eventId), String(state[key]));
+        render();
+      });
+    });
+
+    rootEl.querySelectorAll("[data-select-key]").forEach((sel) => {
+      sel.addEventListener("change", () => {
+        if (sel.dataset.selectKey === "theme") {
+          applyTheme(sel.value);
+          render();
+        } else {
+          state[sel.dataset.selectKey] = sel.value;
+        }
+        emit(Number(sel.dataset.eventId), sel.value);
+      });
+    });
+
+    rootEl.querySelectorAll("[data-slider-key]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        state[inp.dataset.sliderKey] = Number(inp.value);
+        emit(Number(inp.dataset.eventId), inp.value);
+        render();
+      });
+    });
+
+    rootEl.querySelectorAll("[data-action='set-primary']").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const acctId = btn.dataset.accountId;
+        const idx = state.usage.rotationPool.accounts.findIndex((a) => a.id === acctId);
+        if (idx >= 0 && state.usage.primary) {
+          const promoted = state.usage.rotationPool.accounts[idx];
+          const prevPrimary = state.usage.primary;
+          state.usage.rotationPool.accounts[idx] = {
+            id: prevPrimary.id,
+            email: prevPrimary.email,
+            label: "demoted",
+            state: "active",
+            requests: 0,
+            errors: 0,
+          };
+          state.usage.primary = {
+            ...prevPrimary,
+            id: promoted.id,
+            email: promoted.email,
+            displayName: promoted.label,
+          };
+          emit(SETTINGS_EVENT_IDS.ACCOUNT_SET_PRIMARY, acctId);
+          render();
+        }
+      });
+    });
+
+    rootEl.querySelectorAll("[data-action='claim-reset']").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const modelId = btn.dataset.model;
+        const m = state.usage.primary.models.find((x) => x.modelId === modelId);
+        if (m) {
+          m.remainingPct = 100.0;
+          m.bankedReset = false;
+          m.resetIn = "Ready";
+        }
+        emit(SETTINGS_EVENT_IDS.ACCOUNT_CLAIM_RESET, modelId);
+        render();
+      });
+    });
+
+    let accountsHandle = null;
+    if (state.activeTab === "usage") {
+      const slot = rootEl.querySelector('[data-role="settings-accounts-slot"]');
+      if (slot) {
+        if (typeof opts.mountAccountsSurface === "function") {
+          accountsHandle = opts.mountAccountsSurface(slot, state.usage);
+        } else if (typeof window !== "undefined" && typeof window.csgMountAccountsSurface === "function") {
+          accountsHandle = window.csgMountAccountsSurface(slot, { tab: "account" });
+        }
+      }
+    }
+
+    rootEl.querySelectorAll("[data-btn-event]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const evId = Number(btn.dataset.btnEvent);
+        if (evId === SETTINGS_EVENT_IDS.MODEL_OPEN_PICKER) {
+          if (typeof opts.onOpenModelPicker === "function") {
+            opts.onOpenModelPicker({ ...state });
+          } else if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("csg:settings:models-sync", { detail: { action: "open-popup" } }));
+          }
+        } else if (evId === SETTINGS_EVENT_IDS.MODEL_AUTODETECT) {
+          if (typeof opts.onAutoDetectModels === "function") {
+            opts.onAutoDetectModels({ ...state });
+          } else if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("csg:settings:models-sync", { detail: { action: "open-popup", autodetect: true } }));
+          }
+        } else if (evId === SETTINGS_EVENT_IDS.ACCOUNT_SWITCHER || evId === SETTINGS_EVENT_IDS.ACCOUNT_FOOTER) {
+          if (typeof opts.onOpenAccountSwitcher === "function") {
+            opts.onOpenAccountSwitcher({ ...state });
+          } else if (accountsHandle && typeof accountsHandle.switchTab === "function") {
+            accountsHandle.switchTab("account");
+          } else {
+            state.activeTab = "usage";
+            render();
+          }
+        }
+        emit(evId);
+      });
+    });
+
+    const refreshBtn = rootEl.querySelector("[data-action='usage-refresh']");
+    if (refreshBtn) {
+      refreshBtn.addEventListener("click", () => {
+        emit(SETTINGS_EVENT_IDS.USAGE_REFRESH);
+      });
+    }
+  }
+
+  applyTheme(state.theme);
+  render();
+
+  return {
+    getState: () => ({ ...state }),
+    setTab: (slug) => {
+      state.activeTab = slug;
+      render();
+    },
+    setTheme: (themeId) => {
+      applyTheme(themeId);
+      render();
+    },
+    setUsage: (usageJson) => {
+      state.usage = typeof usageJson === "string" ? JSON.parse(usageJson) : usageJson;
+      render();
+    },
+    open: () => {
+      state.open = true;
+      render();
+    },
+    close: () => {
+      state.open = false;
+      render();
+    },
+  };
+}

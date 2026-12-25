@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CantSeeGravity - Model Picker &amp; Custom API Popup</title>
+  <link rel="stylesheet" href="./modelpop.css" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 1829px;
+      height: 983px;
+      background: #0a0a0d;
+      color: #ffffff;
+      font-family: var(--font-sans);
+      overflow: hidden;
+    }
+    #csg-modelpop-root {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 1829px;
+      height: 983px;
+      box-sizing: border-box;
+    }
+    #csg-model-selector-trigger {
+      position: absolute;
+      left: 690px;
+      top: 916px;
+      width: 227.7px;
+      height: 28px;
+      box-sizing: border-box;
+    }
+    #csg-exec-mode-trigger {
+      position: absolute;
+      left: 1307.3px;
+      top: 916px;
+      width: 78.7px;
+      height: 28px;
+      box-sizing: border-box;
+    }
+    #csg-model-selector-panel {
+      position: absolute;
+      left: 690px;
+      top: 690px;
+      width: 354px;
+      height: 222px;
+      padding: 4px;
+      box-sizing: border-box;
+    }
+    #csg-model-selector-header {
+      position: absolute;
+      left: 4px;
+      top: 4px;
+      width: 344px;
+      height: 24px;
+      padding: 0 8px;
+      box-sizing: border-box;
+    }
+    #csg-model-selector-refresh {
+      position: absolute;
+      left: 316px;
+      top: 0;
+      width: 20px;
+      height: 20px;
+    }
+    #csg-model-selector-scroll {
+      position: absolute;
+      left: 4px;
+      top: 29px;
+      width: 344px;
+      height: 124px;
+      overflow-y: auto;
+      scrollbar-width: none;
+      gap: 1px;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    #csg-model-selector-scroll > button {
+      height: 24px;
+      min-height: 24px;
+      width: 344px;
+      flex-shrink: 0;
+    }
+    #csg-model-selector-sep {
+      position: absolute;
+      left: 0;
+      top: 161px;
+      width: 352px;
+      height: 1px;
+      margin: 0;
+    }
+    #csg-model-selector-view-usage {
+      position: absolute;
+      left: 4px;
+      top: 166px;
+      width: 344px;
+      height: 24px;
+    }
+    #csg-model-selector-add-custom {
+      position: absolute;
+      left: 4px;
+      top: 192px;
+      width: 344px;
+      height: 24px;
+    }
+    #csg-effort-submenu {
+      position: absolute;
+      left: 1048px;
+      top: 720px;
+      width: 176px;
+      height: 124px;
+      padding: 3px;
+      box-sizing: border-box;
+    }
+    #csg-effort-header {
+      height: 24px;
+      width: 168px;
+      padding: 0 8px;
+      box-sizing: border-box;
+    }
+    #csg-effort-submenu > button {
+      height: 22px;
+      min-height: 22px;
+      width: 168px;
+      padding: 0 8px;
+      box-sizing: border-box;
+    }
+    #csg-exec-mode-menu {
+      position: absolute;
+      left: 980px;
+      top: 737px;
+      width: 406px;
+      height: 173px;
+      padding: 4px;
+      gap: 0;
+      box-sizing: border-box;
+    }
+    #csg-exec-mode-menu > .csg-model-picker-header {
+      height: 22px;
+      padding: 0 8px;
+      box-sizing: border-box;
+    }
+    #csg-exec-mode-menu > button {
+      width: 396px;
+      height: 47px;
+      min-height: 47px;
+      box-sizing: border-box;
+    }
+    #csg-custom-model-popup {
+      position: absolute;
+      left: 595px;
+      top: 246px;
+      width: 640px;
+      height: 480px;
+      box-sizing: border-box;
+    }
+  </style>
+</head>
+<body>
+  <div class="csg-modelpop-layer" id="csg-modelpop-root">
+    <div data-role="modelpop-overlays"></div>
+    <button type="button" class="csg-modelpop-trigger" id="csg-model-selector-trigger"
+      data-testid="model-selector-trigger-label" data-action="modelpop.picker.toggle" aria-label="Select model">
+      <span data-role="model-trigger-text">Orchestrator Gemini Neon Medium</span>
+      <span aria-hidden="true">&#9662;</span>
+    </button>
+    <button type="button" class="csg-modelpop-trigger" id="csg-exec-mode-trigger"
+      data-action="modelpop.exec.toggle" aria-label="Agent permissions preset selector">
+      <span data-role="exec-trigger-text">Turbo</span>
+      <span aria-hidden="true">&#9662;</span>
+    </button>
+  </div>
+
+  <script src="./brand_family_svgs.js"></script>
+  <script src="./modelpop.js"></script>
+  <script>
+    (function () {
+      const api = window.CSGModelPop;
+      const store = api.createStore();
+      const overlaysEl = document.querySelector('[data-role="modelpop-overlays"]');
+      const modelBtn = document.getElementById("csg-model-selector-trigger");
+      const modelTxt = document.querySelector('[data-role="model-trigger-text"]');
+      const execBtn = document.getElementById("csg-exec-mode-trigger");
+      const execTxt = document.querySelector('[data-role="exec-trigger-text"]');
+
+      function labelForSelected(snap) {
+        const b = api.BUILTIN_MODELS.find(function (x) { return x.id === snap.selectedModelId; });
+        if (b) return b.isOrchestrator ? (b.displayName + " " + b.effortLabel) : (b.displayName + " " + snap.effort);
+        const c = snap.detectedModels.find(function (x) { return x.modelName === snap.selectedModelId; });
+        return c ? c.displayName : snap.selectedModelId;
+      }
+
+      function render() {
+        const snap = store.getState();
+        modelTxt.textContent = labelForSelected(snap);
+        modelBtn.setAttribute("aria-expanded", snap.pickerOpen ? "true" : "false");
+        const modeObj = api.EXEC_MODES.find(function (m) { return m.id === snap.execMode; });
+        execTxt.textContent = modeObj ? modeObj.label : "Turbo";
+        execBtn.setAttribute("aria-expanded", snap.execMenuOpen ? "true" : "false");
+
+        let html = "";
+        if (snap.pickerOpen) {
+          html += api.renderModelPickerHtml(snap);
+          html += api.renderEffortSubmenuHtml(snap);
+        }
+        if (snap.execMenuOpen) {
+          html += api.renderExecModeMenuHtml(snap);
+        }
+        if (snap.customPopupOpen) {
+          html += api.renderCustomPopupHtml(store);
+        }
+        overlaysEl.innerHTML = html;
+      }
+
+      modelBtn.addEventListener("click", function () { store.togglePicker(); });
+      execBtn.addEventListener("click", function () { store.toggleExecMenu(); });
+
+      overlaysEl.addEventListener("click", function (ev) {
+        const btn = ev.target.closest("button");
+        if (!btn) return;
+        const action = btn.getAttribute("data-action");
+        const modelId = btn.getAttribute("data-model-id");
+        const effort = btn.getAttribute("data-effort");
+        const execMode = btn.getAttribute("data-exec-mode");
+        const provFilter = btn.getAttribute("data-provider-filter");
+        const rowAction = btn.getAttribute("data-row-action");
+        const modelName = btn.getAttribute("data-model-name");
+
+        if (btn.id === "csg-model-selector-add-custom" || action === "open-custom-popup") { store.openCustomPopup(); return; }
+        if (action === "modelpop.popup.close" || action === "close-popup") { store.closeAll(); return; }
+        if (btn.id === "csg-custom-model-add" || action === "enable-all") {
+          store.getState().detectedModels.forEach(function (m) { store.addModel(m.modelName); });
+          return;
+        }
+        if (btn.id === "csg-custom-model-remove" || action === "disable-all") {
+          store.getState().detectedModels.forEach(function (m) { store.removeModel(m.modelName); });
+          return;
+        }
+        if (provFilter) { store.setFilter(undefined, provFilter); return; }
+        if (rowAction === "add" && modelName) { store.addModel(modelName); return; }
+        if (rowAction === "remove" && modelName) { store.removeModel(modelName); return; }
+        if (modelId) { store.selectModel(modelId); return; }
+        if (effort) { store.setEffort(effort); return; }
+        if (execMode) { store.setExecMode(execMode); return; }
+      });
+
+      overlaysEl.addEventListener("change", function (ev) {
+        const cb = ev.target.closest("input[data-toggle-model]");
+        if (!cb) return;
+        store.setModelEnabled(cb.getAttribute("data-toggle-model"), cb.checked);
+      });
+
+      overlaysEl.addEventListener("input", function (ev) {
+        const inp = ev.target.closest('input[data-testid="provider-resource-filter"]');
+        if (!inp) return;
+        store.setFilter(inp.value);
+      });
+
+      store.subscribe(render);
+      /* Initial mount shows picker + effort + exec menu at exact 1829x983 captured rects */
+      store.togglePicker();
+      overlaysEl.innerHTML =
+        api.renderModelPickerHtml(store.getState()) +
+        api.renderEffortSubmenuHtml(store.getState()) +
+        api.renderExecModeMenuHtml(store.getState());
+    })();
+  </script>
+</body>
+</html>

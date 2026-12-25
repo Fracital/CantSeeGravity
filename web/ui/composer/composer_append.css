@@ -1,0 +1,425 @@
+/*
+ * Hand-written append stylesheet for web/ui/composer/.
+ * The three captured Antigravity stylesheets (compiled_tailwind.css, jetbox.css, live.css)
+ * are shipped verbatim without modification. This small append file only supplies:
+ *   1. Captured :root CSS custom properties from parity/css/custom_properties.json
+ *   2. Theme token swap for CSG_THEME_SNOW (src/ui/csg_theme.c)
+ *   3. Exact captured overlay/menu anchoring (parity/dom/geometry.json & diffs/*.json)
+ *   4. Interactive open/closed states, attachment chips, and optional seasonal hat (off by default)
+ *
+ * NOTE: Zero CSS snow animations. Snow particles and drift are driven strictly by
+ * the real C snow engine (src/snow/csg_snow.c -> csg_snow_pack_vertices()).
+ */
+
+:root,
+[data-theme="stock-dark"] {
+  --border: rgb(255 255 255 / 0.06);
+  --card: #131317;
+  --card-border: rgb(255 255 255 / 0.08);
+  --foreground: #FFFFFF;
+  --secondary: rgb(255 255 255 / 0.075);
+  --secondary-foreground: #BCBDC6;
+  --muted: rgb(255 255 255 / 0.042);
+  --muted-foreground: #87888F;
+  --glass: #131317;
+  --glass-border: rgb(255 255 255 / 0.085);
+  --glass-highlight: rgb(255 255 255 / 0.085);
+  --cta-foreground: #ffffff;
+  --accent: #e23a3a;
+  --focus-ring-color: rgb(0 0 0 / 0.10);
+  --snow-ridge-top: -8px;
+  --snow-dismiss-top: -97px;
+  --shell-canvas: #0b0b0e;
+  --composer-outer-bg: rgb(13, 13, 17);
+  --composer-shadow:
+    rgba(0, 0, 0, 0.275) 0px 1px 2px 0px inset,
+    rgb(13, 13, 17) 0px 0px 0px 4px,
+    rgba(255, 255, 255, 0.067) 0px 0px 0px 5px,
+    rgba(0, 0, 0, 0.36) 0px 18px 40px -12px,
+    rgba(0, 0, 0, 0.25) 0px 2px 8px -2px;
+}
+
+/* CSG_THEME_SNOW tokens (src/ui/csg_theme.c, snow_default_on = 1) */
+[data-theme="snow"] {
+  --border: rgba(203, 231, 255, 0.20);
+  --card: #15243b;
+  --card-border: rgba(224, 242, 254, 0.24);
+  --foreground: #f0f9ff;
+  --secondary: rgba(203, 231, 255, 0.12);
+  --secondary-foreground: #bae6fd;
+  --muted: rgba(125, 211, 252, 0.08);
+  --muted-foreground: rgba(125, 211, 252, 0.73);
+  --glass: #15243b;
+  --glass-border: rgba(224, 242, 254, 0.22);
+  --shell-canvas: #0e1726;
+  --composer-outer-bg: #192a44;
+  --composer-shadow:
+    rgba(0, 0, 0, 0.275) 0px 1px 2px 0px inset,
+    #192a44 0px 0px 0px 4px,
+    rgba(203, 231, 255, 0.18) 0px 0px 0px 5px,
+    rgba(0, 0, 0, 0.42) 0px 18px 40px -12px,
+    rgba(0, 0, 0, 0.28) 0px 2px 8px -2px;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--shell-canvas);
+  color: var(--foreground);
+  font-family: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+body {
+  font-size: 14px;
+  font-weight: 350;
+  line-height: 20px;
+}
+
+.csg-composer-standalone {
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* Pin standalone dock to exact captured 1829x983 stage rect (parity/dom/geometry.json[795]) */
+.csg-composer-standalone #csg-composer-dock {
+  position: fixed;
+  left: 257px;
+  top: 833px;
+  width: 1564px;
+  height: 142px;
+  padding: 0 16px 24px 16px;
+  box-sizing: border-box;
+}
+
+/* Exact captured composer container geometry (parity/dom/geometry.json idx 796, 817) */
+#csg-composer-shell {
+  max-width: 768px;
+  width: 100%;
+}
+
+#csg-composer-root {
+  min-height: 118px;
+  padding: 1px !important;
+  box-sizing: border-box;
+  border-radius: 21px;
+  background-color: var(--composer-outer-bg);
+  box-shadow: var(--composer-shadow);
+}
+
+#csg-composer-card {
+  border-radius: 20px;
+  background-color: var(--card);
+}
+
+/* Snow canvas geometry: (639, 732, 800x124) relative to .surface-composer (655, 833, 768x118) */
+#csg-composer-snow-canvas {
+  left: -16px;
+  top: -101px;
+  width: 800px;
+  height: 124px;
+}
+
+#csg-composer-snow-drift {
+  top: var(--snow-ridge-top, -8px);
+}
+
+/* Dismiss button geometry: (1415, 736, 20x20) relative to .surface-composer (655, 833, 768x118) */
+#csg-composer-snow-dismiss {
+  right: -12px;
+  top: var(--snow-dismiss-top, -97px);
+}
+
+[data-snow-active="false"] #csg-composer-snow-canvas,
+[data-snow-active="false"] #csg-composer-snow-drift,
+[data-snow-active="false"] #csg-composer-snow-dismiss,
+[data-snow-active="false"] #csg-composer-frost-canvas {
+  display: none;
+}
+
+/* Optional seasonal Santa hat toggle: OFF by default, invisible & non-interactive */
+#csg-composer-seasonal-hat[data-seasonal-hat="false"] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#csg-composer-seasonal-hat {
+  left: -34px;
+  top: -42px;
+  width: 70px;
+  height: 54.4px;
+}
+
+/* Verbatim focus-ring neutralization from parity/css/stylesheets/live.css:2287-2316:
+   no red accent outline on chat bar click; caret + captured border only. */
+.surface-composer:focus,
+.surface-composer:focus-within,
+.surface-composer-card:focus,
+.surface-composer-card:focus-within {
+  outline: none !important;
+  outline-color: transparent !important;
+  --tw-ring-color: transparent !important;
+}
+
+.surface-composer-card [contenteditable],
+.surface-composer-card [contenteditable]:focus,
+.surface-composer-card [contenteditable]:focus-visible,
+.surface-composer-card [role="combobox"],
+.surface-composer-card [role="combobox"]:focus,
+.surface-composer-card [role="combobox"]:focus-visible,
+.surface-composer-card textarea,
+.surface-composer-card textarea:focus,
+.surface-composer-card textarea:focus-visible,
+.surface-composer-card input,
+.surface-composer-card input:focus,
+.surface-composer-card input:focus-visible {
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  caret-color: var(--foreground, #ffffff);
+}
+
+/* Message input placeholder visibility */
+#csg-composer-placeholder[data-hidden="true"] {
+  display: none;
+}
+
+/* Default Christmas appearance tokens (#316: accent #e23a3a, bg #0c1f17) */
+[data-theme="christmas"] {
+  --border: rgba(255, 255, 255, 0.08);
+  --card: #101f19;
+  --card-border: rgba(255, 255, 255, 0.10);
+  --foreground: #ffffff;
+  --secondary: rgba(255, 255, 255, 0.08);
+  --secondary-foreground: #bcbdc6;
+  --muted: rgba(255, 255, 255, 0.045);
+  --muted-foreground: #87888f;
+  --glass: #101f19;
+  --glass-border: rgba(255, 255, 255, 0.10);
+  --accent: #e23a3a;
+  --shell-canvas: #0c1f17;
+  --composer-outer-bg: #12241c;
+}
+
+/* Filled red circular send button with white arrow (#316 item 6) */
+#csg-composer-send-btn {
+  background-color: var(--accent, #e23a3a);
+  color: #ffffff;
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+#csg-composer-send-btn svg {
+  color: #ffffff;
+}
+
+#csg-composer-send-btn[data-ready="true"] {
+  background-color: var(--accent, #e23a3a);
+  color: #ffffff;
+  opacity: 1;
+  cursor: pointer;
+}
+
+#csg-composer-send-btn[data-ready="true"] svg {
+  color: #ffffff;
+}
+
+#csg-composer-mic-btn[data-recording="true"] {
+  color: var(--accent, #e23a3a);
+  background-color: var(--secondary);
+}
+
+/* Unified 14x14 model family icon box, baseline, and 6px gap (#366 @ui-brand contract, live.css:1471-1515) */
+.csg-family-icon,
+.agy-model-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  min-height: 14px;
+  flex-shrink: 0;
+  vertical-align: middle;
+  line-height: 1;
+}
+
+.csg-family-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Attachment chips (empty -> 0px tall in-flow so rect stays 758x0) */
+#chat-composer-attachments:empty {
+  height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+}
+
+.csg-attachment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  background-color: var(--secondary);
+  border: 1px solid var(--border);
+  color: var(--secondary-foreground);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.csg-attachment-chip button {
+  background: transparent;
+  border: 0;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}
+
+.csg-attachment-chip button:hover {
+  color: var(--foreground);
+}
+
+/* Captured composer menus positioned relative to #csg-composer-root (655, 833) */
+.csg-composer-menu {
+  position: absolute;
+  z-index: 50;
+  background-color: var(--glass);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  color: var(--foreground);
+  padding: 4px;
+  box-sizing: border-box;
+}
+
+.csg-composer-menu[hidden] {
+  display: none !important;
+}
+
+/* 09_composer_plus_menu: panel (662, 717, 160x195) -> left: 7px, bottom: 100% + 4px */
+[data-composer-menu="composer_plus_menu"] {
+  left: 7px;
+  bottom: calc(100% + 4px);
+  width: 160px;
+}
+
+/* 05_model_picker: panel (690, 716, 354x196) -> left: 35px, bottom: 100% + 5px */
+[data-composer-menu="model_picker"] {
+  left: 35px;
+  bottom: calc(100% + 5px);
+  width: 354px;
+}
+
+/* 10_execution_mode_menu: panel (980, 737, 406x173) -> left: 325px, bottom: 100% + 6px */
+[data-composer-menu="execution_mode_menu"] {
+  left: 325px;
+  bottom: calc(100% + 6px);
+  width: 406px;
+}
+
+/* 11_workspace_picker: panel (662, 456, 248x378) -> left: 7px, bottom: calc(100% + 4px) */
+[data-composer-menu="workspace_picker"] {
+  left: 7px;
+  bottom: calc(100% + 4px);
+  width: 248px;
+  max-height: 378px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* DESIGN: checkout_picker (12_checkout_picker was not_found in capture) */
+[data-composer-menu="checkout_picker"] {
+  left: 150.7px;
+  bottom: calc(100% + 4px);
+  width: 220px;
+}
+
+.csg-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.csg-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 19px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.csg-menu-item:hover,
+.csg-menu-item:focus-visible {
+  background-color: var(--secondary);
+  outline: none;
+}
+
+.csg-menu-item-desc {
+  display: block;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--muted-foreground);
+}
+
+.csg-menu-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background-color: var(--secondary);
+  color: var(--secondary-foreground);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.csg-menu-badge-warn {
+  color: #f59e0b;
+  background: transparent;
+  font-size: 12px;
+}
+
+.csg-menu-sep {
+  height: 1px;
+  background-color: var(--border);
+  margin: 4px 0;
+}
+
+.csg-menu-search {
+  width: 100%;
+  height: 28px;
+  padding: 2px 8px;
+  margin-bottom: 4px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background-color: var(--muted);
+  color: var(--foreground);
+  font-size: 13px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.csg-menu-scroll {
+  overflow-y: auto;
+  max-height: 256px;
+}

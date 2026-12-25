@@ -1,0 +1,122 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const api = require("./modelpop.js");
+
+/* 1. Verify exact captured rects */
+assert.equal(api.CAPTURED_RECTS.viewport.w, 1829);
+assert.equal(api.CAPTURED_RECTS.viewport.h, 983);
+assert.equal(api.CAPTURED_RECTS.modelTrigger.x, 690);
+assert.equal(api.CAPTURED_RECTS.modelTrigger.y, 916);
+assert.equal(api.CAPTURED_RECTS.modelPickerPanel.w, 354);
+assert.equal(api.CAPTURED_RECTS.modelPickerPanel.h, 222);
+assert.equal(api.CAPTURED_RECTS.execModeMenu.x, 980);
+assert.equal(api.CAPTURED_RECTS.execModeMenu.y, 737);
+assert.equal(api.CAPTURED_RECTS.execModeMenu.w, 406);
+assert.equal(api.CAPTURED_RECTS.execModeMenu.h, 173);
+
+/* 2. Verify model family inline SVG contract (14x14 box, 6px gap, .agy-model-logo, verbatim brand SVGs, zero text fallback) */
+assert.equal(api.ICON_METRICS.boxPx, 14);
+assert.equal(api.ICON_METRICS.gapPx, 6);
+assert.equal(api.MODEL_FAMILIES.antigravity.status, "PARITY");
+assert.equal(api.MODEL_FAMILIES.antigravity.spriteIconId, "csg-icon-72");
+for (const [k, v] of Object.entries(api.MODEL_FAMILIES)) {
+  assert.ok(v.viewBox && v.viewBox.length > 0, `Family ${k} missing viewBox`);
+  assert.ok(v.svgPath && v.svgPath.startsWith("M"), `Family ${k} missing verbatim SVG path`);
+  const svgHtml = api.renderFamilyIconHtml(k);
+  assert.ok(svgHtml.includes("<svg ") && svgHtml.includes("agy-model-logo"), `Family ${k} must render inline svg with agy-model-logo`);
+  assert.ok(svgHtml.includes('width="14"') && svgHtml.includes('height="14"'), `Family ${k} must use shared 14x14 box`);
+  assert.ok(/<(path|rect|circle|polygon|polyline|line)\b/.test(svgHtml), `Family ${k} must embed inline SVG geometry`);
+  assert.ok(!svgHtml.includes("<img"), `Family ${k} must not use external img`);
+  if (k !== "antigravity") {
+    assert.equal(v.status, "DESIGN", `Family ${k} must be DESIGN without captured sprite SVG`);
+    assert.equal(v.spriteIconId, null, `Family ${k} must not invent a sprite icon id`);
+  }
+}
+/* Verify Gemini 4-stop gradient SVG is verbatim from web/ui/brand/svg/family-gemini.svg */
+const gemSvg = api.renderFamilyIconHtml("google", "t1_");
+assert.ok(gemSvg.includes("linearGradient") && gemSvg.includes('id="t1_'), "Gemini icon must carry verbatim gradient with prefixed defs ID");
+
+/* 3. Verify 7 real providers & 16 imported custom models */
+assert.equal(api.PROVIDERS.length, 7);
+assert.equal(api.ADAPTER_DETECTED_SEED.length, 16);
+
+const store = api.createStore();
+const init = store.getState();
+assert.equal(init.detectedModels.length, 16);
+assert.equal(init.detectedModels.filter((m) => m.providerId === "minimax-code").length, 11);
+assert.equal(init.detectedModels.filter((m) => m.providerId === "opencode").length, 1);
+assert.equal(init.detectedModels.filter((m) => m.providerId === "antigravity").length, 4);
+
+/* 4. Verify add/remove, select, fallback, effort, execution mode, and filter */
+assert.equal(store.selectModel("persona:raw@minimax:MiniMax-M4"), true);
+assert.equal(store.getState().selectedModelId, "persona:raw@minimax:MiniMax-M4");
+
+assert.equal(store.removeModel("persona:raw@minimax:MiniMax-M4"), true);
+assert.equal(store.getState().selectedModelId, "orchestrator-gemini-neon-medium");
+assert.equal(store.selectModel("persona:raw@minimax:MiniMax-M4"), false);
+
+assert.equal(store.addModel("persona:raw@minimax:MiniMax-M4"), true);
+assert.equal(store.selectModel("persona:raw@minimax:MiniMax-M4"), true);
+
+assert.equal(store.setEffort("High"), true);
+assert.equal(store.getState().effort, "High");
+
+assert.equal(store.setExecMode("auto"), true);
+assert.equal(store.getState().execMode, "auto");
+
+/* 5. Verify live adapter sync appends newly detected models and preserves enabled flags */
+store.removeModel("persona:raw@chatgpt:gpt-6-luna");
+const countAfterSync = store.syncFromAdapter([
+  { modelName: "persona:raw@chatgpt:gpt-6-luna", displayName: "GPT-6 Luna", providerId: "antigravity" },
+  { modelName: "custom:qwen3-coder-32b", displayName: "Qwen 3 Coder 32B", providerId: "opencode" }
+]);
+assert.equal(countAfterSync, 17);
+const snap = store.getState();
+assert.equal(snap.detectedModels.find((m) => m.modelName === "persona:raw@chatgpt:gpt-6-luna").enabled, false);
+const qwen = snap.detectedModels.find((m) => m.modelName === "custom:qwen3-coder-32b");
+assert.ok(qwen);
+assert.equal(qwen.familyId, "qwen");
+assert.equal(qwen.iconStatus, "DESIGN");
+assert.equal(qwen.enabled, true);
+
+/* 6. Verify rendered HTML anchors + inline SVG on Orchestrator row */
+const pickerHtml = api.renderModelPickerHtml(snap);
+const orchMatch = pickerHtml.match(/data-testid="model-selector-orchestrator"[\s\S]*?<\/button>/);
+assert.ok(orchMatch && orchMatch[0].includes("<svg ") && orchMatch[0].includes("agy-model-logo"), "Orchestrator row must render real inline SVG family icon");
+for (const tid of [
+  "model-selector-panel",
+  "model-selector-header",
+  "model-selector-header-refresh",
+  "model-selector-scroll-container",
+  "model-selector-effort-group-row",
+  "model-selector-orchestrator",
+  "model-selector-custom-item",
+  "model-selector-view-usage",
+  "model-selector-add-custom-model"
+]) {
+  assert.ok(pickerHtml.includes(`data-testid="${tid}"`), `Missing picker data-testid=${tid}`);
+}
+
+const effortHtml = api.renderEffortSubmenuHtml(snap);
+assert.ok(effortHtml.includes('data-testid="model-selector-effort-header"'));
+assert.ok(effortHtml.includes('data-testid="model-selector-effort-option"'));
+
+const execHtml = api.renderExecModeMenuHtml(snap);
+assert.ok(execHtml.includes("Request Review"));
+assert.ok(execHtml.includes("From settings"));
+
+const popupHtml = api.renderCustomPopupHtml(store);
+for (const tid of [
+  "custom-api-model-popup",
+  "provider-resource-list",
+  "provider-resource-filter",
+  "api-keys-form",
+  "api-keys-status-badge",
+  "model-selector-api-key-note"
+]) {
+  assert.ok(popupHtml.includes(`data-testid="${tid}"`), `Missing popup data-testid=${tid}`);
+}
+
+console.log("[PASS] test_modelpop.mjs (7 providers, 14 families, 16+1 detected models, all DOM anchors verified)");

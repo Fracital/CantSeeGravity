@@ -1,0 +1,229 @@
+#include "uikit/accounts/csg_uikit_accounts.h"
+#include "web/csg_vdom.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define CHECK(cond) do { \
+	if (!(cond)) { \
+		fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+		exit(1); \
+	} \
+} while (0)
+
+static bool feq(float a, float b) {
+	return fabsf(a - b) < 0.01f;
+}
+
+static const csg_uikit_node_t *find_node(const csg_uikit_surface_t *s, uint16_t id) {
+	for (size_t i = 0; i < s->node_count; ++i) {
+		if (s->nodes[i].id == id) {
+			return &s->nodes[i];
+		}
+	}
+	return NULL;
+}
+
+static const char *find_token(const csg_uikit_surface_t *s, const char *var_name) {
+	for (size_t i = 0; i < s->token_count; ++i) {
+		if (strcmp(s->tokens[i].css_var, var_name) == 0) {
+			return s->tokens[i].value;
+		}
+	}
+	return NULL;
+}
+
+static void test_surface_geometry_and_tokens(void) {
+	const csg_uikit_surface_t *s = csg_uikit_accounts_surface();
+	CHECK(s != NULL);
+	CHECK(strcmp(s->name, "accounts") == 0);
+	CHECK(s->node_count == 63);
+	CHECK(s->node_count < CSG_VDOM_MAX_NODES);
+	CHECK(s->token_count == 22);
+	CHECK(s->event_count == 28);
+
+	/* Verify exact captured rects from geometry.json & 08_settings_modal.json */
+	const csg_uikit_node_t *root = find_node(s, CSG_ACCT_NODE_ROOT);
+	CHECK(root && feq(root->w, 1829.0f) && feq(root->h, 983.0f));
+
+	const csg_uikit_node_t *dlg = find_node(s, CSG_ACCT_NODE_DIALOG);
+	CHECK(dlg && feq(dlg->x, 403.0f) && feq(dlg->y, 98.0f) &&
+	      feq(dlg->w, 1024.0f) && feq(dlg->h, 786.0f));
+
+	const csg_uikit_node_t *cls = find_node(s, CSG_ACCT_NODE_BTN_CLOSE);
+	CHECK(cls && feq(cls->x, 1382.0f) && feq(cls->y, 115.0f) &&
+	      feq(cls->w, 28.0f) && feq(cls->h, 28.0f));
+
+	const csg_uikit_node_t *prof = find_node(s, CSG_ACCT_NODE_PROFILE_BTN);
+	CHECK(prof && feq(prof->x, 412.0f) && feq(prof->y, 828.0f) &&
+	      feq(prof->w, 208.0f) && feq(prof->h, 48.0f));
+
+	const csg_uikit_node_t *pname = find_node(s, CSG_ACCT_NODE_PROFILE_NAME);
+	CHECK(pname && feq(pname->x, 456.0f) && feq(pname->y, 834.0f) &&
+	      feq(pname->w, 156.0f) && feq(pname->h, 20.0f));
+
+	const csg_uikit_node_t *pemail = find_node(s, CSG_ACCT_NODE_PROFILE_EMAIL);
+	CHECK(pemail && feq(pemail->x, 456.0f) && feq(pemail->y, 854.0f) &&
+	      feq(pemail->w, 156.0f) && feq(pemail->h, 16.0f));
+
+	const csg_uikit_node_t *nav_usage = find_node(s, CSG_ACCT_NODE_NAV_USAGE);
+	CHECK(nav_usage && feq(nav_usage->x, 442.0f) && feq(nav_usage->y, 401.0f) &&
+	      feq(nav_usage->w, 170.0f) && feq(nav_usage->h, 20.0f));
+
+	/* Verify sidebar footer account row (replaces Settings gear: Darcy Reed · Ultra + chevron) */
+	const csg_uikit_node_t *sfoot = find_node(s, CSG_ACCT_NODE_SIDEBAR_FOOTER_ROW);
+	CHECK(sfoot && feq(sfoot->x, 8.0f) && feq(sfoot->y, 943.0f) &&
+	      feq(sfoot->w, 240.0f) && feq(sfoot->h, 32.0f));
+	const csg_uikit_node_t *sfname = find_node(s, CSG_ACCT_NODE_SIDEBAR_FOOTER_NAME);
+	CHECK(sfname && sfname->text && strcmp(sfname->text, "Darcy Reed") == 0);
+	const csg_uikit_node_t *sftier = find_node(s, CSG_ACCT_NODE_SIDEBAR_FOOTER_TIER);
+	CHECK(sftier && sftier->text && strstr(sftier->text, "Ultra") != NULL);
+
+	/* Verify DAG parent integrity */
+	for (size_t i = 0; i < s->node_count; ++i) {
+		const csg_uikit_node_t *n = &s->nodes[i];
+		CHECK(n->id > 0);
+		if (n->parent_id != 0) {
+			const csg_uikit_node_t *parent = find_node(s, n->parent_id);
+			CHECK(parent != NULL);
+			CHECK(parent->id < n->id);
+		}
+	}
+
+	/* Verify exact tokens from parity/css/custom_properties.json */
+	CHECK(strcmp(find_token(s, "--background"), "#070708") == 0);
+	CHECK(strcmp(find_token(s, "--primary"), "#2F71E3") == 0);
+	CHECK(strcmp(find_token(s, "--card"), "#131317") == 0);
+	CHECK(strcmp(find_token(s, "--sidebar"), "#111114") == 0);
+	CHECK(strcmp(find_token(s, "--success"), "#7aae66") == 0);
+	CHECK(strcmp(find_token(s, "--warning"), "#f3c949") == 0);
+	CHECK(strcmp(find_token(s, "--error"), "#de5555") == 0);
+}
+
+static void test_vdom_mount_zero_alloc(void) {
+	csg_vdom_t vdom;
+	csg_vdom_init(&vdom, NULL, NULL);
+	csg_vdom_begin_frame(&vdom);
+	csg_vdom_mount_surface(&vdom, csg_uikit_accounts_surface());
+	uint32_t patch_bytes = csg_vdom_commit(&vdom);
+
+	CHECK(patch_bytes > 0);
+	CHECK(vdom.alloc_count == 0);
+	CHECK(csg_vdom_idle_tick(&vdom) == 0);
+	CHECK(vdom.alloc_count == 0);
+
+	printf("vdom_mount: nodes=%zu patch_bytes=%u allocs=%llu\n",
+	       csg_uikit_accounts_surface()->node_count,
+	       patch_bytes,
+	       (unsigned long long)vdom.alloc_count);
+}
+
+static void test_real_account_store_and_oauth_dispatch(void) {
+	csg_account_store_t store;
+	csg_accounts_init(&store);
+
+	int idx0 = -1, idx1 = -1;
+	CHECK(csg_accounts_add(&store, "acct-primary", "tickletickets@outlook.com",
+	                       "Tickle Tipson", "primary", "antigravity",
+	                       CSG_ROLE_PRIMARY, &idx0));
+	CHECK(csg_accounts_add(&store, "acct-rot-1", "dingallen47@gmail.com",
+	                       "Ding Allen", "rotation-1", "antigravity",
+	                       CSG_ROLE_ROTATION, &idx1));
+
+	int64_t now = 1766620800;
+	csg_account_seed_default_models(&store.accounts[idx0], now + 7200);
+	csg_account_seed_default_models(&store.accounts[idx1], now + 7200);
+
+	/* 1. IDE selection must return primary */
+	csg_uikit_accounts_action_result_t res;
+	CHECK(csg_uikit_accounts_dispatch_event(&store, CSG_ACCT_EV_SELECT_FOR_IDE, NULL, now, &res));
+	CHECK(res.selection.account != NULL);
+	CHECK(strcmp(res.selection.account->id, "acct-primary") == 0);
+	CHECK(strcmp(res.selection.account->provider, "antigravity") == 0);
+	CHECK(!res.selection.used_rotation);
+
+	/* 2. Exhaust primary quota & verify inference rotates while IDE stays on primary */
+	csg_model_quota_t *pq = csg_account_find_quota(&store.accounts[idx0], "gemini-neon-medium");
+	CHECK(pq != NULL);
+	pq->remaining_pct = 0.0;
+	pq->banked_reset_available = true;
+
+	CHECK(csg_uikit_accounts_dispatch_event(&store, CSG_ACCT_EV_SELECT_FOR_INFERENCE,
+	                                        "gemini-neon-medium", now, &res));
+	CHECK(res.selection.account != NULL);
+	CHECK(strcmp(res.selection.account->id, "acct-rot-1") == 0);
+	CHECK(res.selection.used_rotation);
+	CHECK(csg_accounts_select_for_ide(&store) == &store.accounts[idx0]);
+
+	/* 3. Claim banked reset on primary via real csg_accounts_claim_banked_reset() */
+	CHECK(csg_uikit_accounts_dispatch_event(&store, CSG_ACCT_EV_CLAIM_BANKED_RESET,
+	                                        "acct-primary|gemini-neon-medium", now, &res));
+	CHECK(pq->remaining_pct >= 99.0);
+	CHECK(!pq->banked_reset_available);
+
+	/* 4. Promote rotation account to primary via real csg_accounts_set_primary() */
+	CHECK(csg_uikit_accounts_dispatch_event(&store, CSG_ACCT_EV_SET_PRIMARY,
+	                                        "acct-rot-1", now, &res));
+	CHECK(store.accounts[idx1].role == CSG_ROLE_PRIMARY);
+	CHECK(store.accounts[idx0].role == CSG_ROLE_ROTATION);
+	CHECK(csg_accounts_select_for_ide(&store) == &store.accounts[idx1]);
+
+	/* 5. Verify live usage JSON rendering */
+	CHECK(csg_uikit_accounts_dispatch_event(&store, CSG_ACCT_EV_REFRESH_USAGE,
+	                                        NULL, now, &res));
+
+	/* 6. Verify provider catalog & real @oauth PKCE S256 auth requests */
+	size_t pcount = 0;
+	const csg_uikit_account_provider_t *provs = csg_uikit_accounts_providers(&pcount);
+	CHECK(provs != NULL && pcount == 8);
+
+	for (size_t i = 0; i < pcount; ++i) {
+		CHECK(provs[i].icon_name != NULL && provs[i].icon_name[0] != '\0');
+		CHECK(provs[i].icon_viewbox != NULL && provs[i].icon_viewbox[0] != '\0');
+		CHECK(provs[i].icon_path != NULL && strlen(provs[i].icon_path) > 40);
+		if (provs[i].provider_id >= 0) {
+			const csg_provider_spec_t *spec = csg_provider_get((csg_provider_id_t)provs[i].provider_id);
+			CHECK(spec != NULL);
+			CHECK(strcmp(spec->slug, provs[i].slug) == 0);
+		}
+	}
+
+	CHECK(csg_uikit_accounts_dispatch_event(&store, CSG_ACCT_EV_SIGN_IN_ANTIGRAVITY, NULL, now, &res));
+	CHECK(res.has_oauth_req);
+	CHECK(strstr(res.oauth_req.auth_url, "accounts.google.com/o/oauth2/v2/auth") != NULL);
+	CHECK(strstr(res.oauth_req.auth_url, "code_challenge_method=S256") != NULL);
+
+	CHECK(csg_uikit_accounts_dispatch_event(&store, CSG_ACCT_EV_SIGN_IN_CLAUDE, NULL, now, &res));
+	CHECK(res.has_oauth_req);
+	CHECK(strstr(res.oauth_req.auth_url, "claude.com/cai/oauth/authorize") != NULL);
+
+	CHECK(csg_uikit_accounts_dispatch_event(&store, CSG_ACCT_EV_SIGN_IN_AI_STUDIO, NULL, now, &res));
+	CHECK(csg_uikit_accounts_dispatch_event(&store, CSG_ACCT_EV_SIGN_IN_CHATGPT, NULL, now, &res));
+	CHECK(csg_uikit_accounts_dispatch_event(&store, CSG_ACCT_EV_SIGN_IN_MINIMAX, NULL, now, &res));
+	CHECK(res.has_oauth_req);
+
+	/* 7. Verify BeyondCorp PAC, WebAuthn/caBLEv2 constants, and sidebar footer formatter */
+	CHECK(strcmp(csg_uikit_accounts_pac_extension_id(0), "aihpiglmnhnhijdnjghpfnlledckkhja") == 0);
+	CHECK(strcmp(csg_uikit_accounts_pac_filename(), "beyondcorp_bundled.pac.js") == 0);
+	CHECK(strcmp(csg_uikit_accounts_cable_qr_prefix(), "FIDO:/") == 0);
+
+	char fname[64], ftier[32];
+	CHECK(csg_uikit_accounts_format_footer_label(&store, fname, sizeof(fname), ftier, sizeof(ftier)));
+	CHECK(strcmp(fname, "Ding Allen") == 0);
+	CHECK(strcmp(ftier, "Ultra") == 0);
+	CHECK(csg_uikit_accounts_dispatch_event(&store, CSG_ACCT_EV_OPEN_PROFILE_MENU, NULL, now, &res));
+	CHECK(res.selection.account == &store.accounts[idx1]);
+}
+
+int main(void) {
+	test_surface_geometry_and_tokens();
+	test_vdom_mount_zero_alloc();
+	test_real_account_store_and_oauth_dispatch();
+	printf("PASS test_uikit_accounts nodes=%zu tokens=%zu events=%zu providers=8\n",
+	       csg_uikit_accounts_surface()->node_count,
+	       csg_uikit_accounts_surface()->token_count,
+	       csg_uikit_accounts_surface()->event_count);
+	return 0;
+}

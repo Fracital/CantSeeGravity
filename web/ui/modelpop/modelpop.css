@@ -1,0 +1,502 @@
+/*
+ * CantSeeGravity Model Picker, Execution Modes, Reasoning Effort &
+ * Custom API Auto-Detect Popup styles.
+ *
+ * Hand-written CSS (zero npm/npx, zero Tailwind CLI).
+ * Exact tokens from parity/css/computed_styles.json and
+ * parity/css/stylesheets/live.css (.agy-overlay, .surface-glass, .agy-opencode-*).
+ */
+
+:root {
+  --card: #131317;
+  --foreground: #ffffff;
+  --secondary: rgb(255 255 255 / 0.075);
+  --secondary-foreground: #bcbdc6;
+  --muted: rgb(255 255 255 / 0.042);
+  --muted-foreground: #87888f;
+  --border: rgb(255 255 255 / 0.06);
+  --primary: #2f71e3;
+  --primary-foreground: #ffffff;
+  --warning: #f3c949;
+  --error: #de5555;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --overlay-radius: 12px;
+  --overlay-backdrop: blur(20px) saturate(1.6);
+  --overlay-shadow: rgba(255, 255, 255, 0.086) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.376) 0px 20px 44px -12px, rgba(0, 0, 0, 0.275) 0px 3px 10px -2px;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-compact: 13px;
+  --font-sans: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.csg-modelpop-layer {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 350;
+  line-height: 20px;
+  color: var(--foreground);
+}
+
+.csg-modelpop-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 6px 0 8px;
+  border-radius: 9999px;
+  border: 0;
+  background: transparent;
+  color: var(--secondary-foreground);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.csg-modelpop-trigger:hover,
+.csg-modelpop-trigger[aria-expanded="true"] {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+
+.csg-modelpop-trigger-muted {
+  opacity: 0.7;
+}
+
+.agy-overlay.surface-glass {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  color: var(--foreground);
+  box-shadow: rgba(255, 255, 255, 0.086) 0px 1px 0px 0px inset,
+              rgba(0, 0, 0, 0.376) 0px 20px 44px -12px,
+              rgba(0, 0, 0, 0.275) 0px 3px 10px -2px;
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  box-sizing: border-box;
+  z-index: 2147482000;
+}
+
+.csg-model-picker-panel {
+  width: 354px;
+  max-width: min(24rem, calc(100vw - 16px));
+  max-height: min(560px, calc(100dvh - 16px));
+}
+
+.csg-model-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 24px;
+  padding: 0 8px 4px 8px;
+  font-size: var(--text-sm);
+  font-weight: 450;
+  color: var(--muted-foreground);
+}
+
+.csg-model-picker-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.csg-model-picker-icon-btn:hover {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+
+.csg-model-picker-search-wrap {
+  padding: 2px 4px 4px 4px;
+}
+
+.csg-model-picker-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow-y: auto;
+  max-height: 320px;
+  padding-bottom: 4px;
+}
+
+.csg-model-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 2px 8px;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--muted-foreground);
+  user-select: none;
+}
+
+.agy-overlay-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-height: 24px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--secondary-foreground);
+  font-family: var(--font-sans);
+  font-size: var(--text-compact);
+  font-weight: 350;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  user-select: none;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.agy-overlay-item:hover,
+.agy-overlay-item[data-highlighted="true"] {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+
+.agy-overlay-item[data-selected="true"] {
+  color: var(--foreground);
+}
+
+.csg-model-row-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.csg-model-row-label {
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.csg-model-row-effort {
+  font-size: var(--text-sm);
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+
+.csg-model-row-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  font-size: var(--text-xs);
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+.csg-model-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  opacity: 0.65;
+}
+
+.csg-model-row-check {
+  color: var(--foreground);
+  font-size: 12px;
+  line-height: 1;
+}
+
+/* Shared family icon contract (matches live.css:1471-1515, brand.css:192-207, append.css:37-65):
+ * 14px x 14px box, inline-flex centered, 6px row gap, .agy-model-logo safe against live.css. */
+.csg-family-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.csg-family-icon,
+.agy-model-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  vertical-align: middle;
+  line-height: 1;
+  user-select: none;
+}
+
+.csg-family-icon svg,
+svg.agy-model-logo {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.csg-model-sep {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.06);
+  margin: 4px -4px;
+}
+
+/* Reasoning effort submenu */
+.csg-effort-submenu {
+  width: 176px;
+  min-width: 160px;
+}
+
+/* Execution mode (Local Permissions) menu: exact 406x173 capture */
+.csg-exec-mode-menu {
+  width: 406px;
+}
+
+.csg-exec-mode-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 47px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+  box-sizing: border-box;
+  transition: background-color 120ms ease;
+}
+
+.csg-exec-mode-row:hover {
+  background: var(--secondary);
+}
+
+.csg-exec-mode-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 19px;
+}
+
+.csg-exec-mode-desc {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  line-height: 16px;
+}
+
+/* VSCode-style Custom API Auto-Detect Add/Remove Popup (reuses live.css .agy-opencode-* tokens) */
+.csg-custom-popup {
+  width: 640px;
+  max-width: calc(100vw - 32px);
+  padding: 14px 16px;
+  gap: 10px;
+}
+
+.csg-custom-popup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.csg-custom-popup-title {
+  font-size: 15px;
+  font-weight: 500;
+  margin: 0;
+}
+
+.csg-custom-popup-sub {
+  font-size: var(--text-sm);
+  color: var(--muted-foreground);
+  margin: 2px 0 0 0;
+}
+
+.csg-provider-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.agy-opencode-free-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  border: 1px solid var(--border);
+  color: var(--muted-foreground);
+  background: var(--secondary);
+  cursor: pointer;
+}
+
+.agy-opencode-free-status[data-enabled="true"] {
+  color: var(--primary);
+  border-color: color-mix(in oklab, var(--primary) 42%, transparent);
+  background: color-mix(in oklab, var(--primary) 14%, transparent);
+}
+
+.agy-opencode-filter-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-compact);
+  line-height: 1.3;
+  border: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--foreground);
+  outline: none;
+  transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.agy-opencode-filter-input:focus {
+  box-shadow: 0 0 0 2px var(--primary);
+}
+
+.agy-opencode-checklist {
+  display: flex;
+  flex-direction: column;
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--muted);
+}
+
+.agy-opencode-model-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  color: var(--foreground);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.agy-opencode-model-row:last-child {
+  border-bottom: 0;
+}
+
+.agy-opencode-model-row:hover {
+  background: var(--secondary);
+}
+
+.agy-opencode-model-row[data-checked="true"] {
+  background: color-mix(in oklab, var(--primary) 10%, transparent);
+}
+
+.agy-opencode-model-check {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--muted-foreground);
+  background: transparent;
+  color: var(--primary-foreground);
+  cursor: pointer;
+}
+
+.agy-opencode-model-check:checked {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.agy-opencode-model-check:checked::after {
+  content: "";
+  width: 4px;
+  height: 8px;
+  border: solid var(--primary-foreground);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-0.5px, -0.5px);
+}
+
+.agy-opencode-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.agy-opencode-action-btn {
+  height: 26px;
+  padding: 0 10px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--secondary);
+  color: var(--foreground);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.agy-opencode-action-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.agy-opencode-action-btn[data-variant="primary"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: transparent;
+}
+
+.csg-api-key-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--muted);
+}
+
+.csg-custom-popup-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

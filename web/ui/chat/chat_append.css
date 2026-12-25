@@ -1,0 +1,606 @@
+/*
+ * CantSeeGravity Chat Surface Append CSS (web/ui/chat/chat_append.css).
+ * Loaded strictly AFTER the verbatim captured stylesheets:
+ *   1. compiled_tailwind.css (480,591 B, sha256 b631f49d...)
+ *   2. jetbox.css            ( 90,462 B, sha256 4374f81b...)
+ *   3. live.css              (264,663 B, sha256 3c09bc48...)
+ * Uses exact CSS custom properties from parity/css/custom_properties.json.
+ */
+
+:root {
+  --background: #070708;
+  --foreground: #FFFFFF;
+  --primary: #2F71E3;
+  --primary-foreground: #FFFFFF;
+  --error: #de5555;
+  --warning: #f3c949;
+  --link: #6a9fcb;
+  --success: #7aae66;
+  --code-foreground: color-mix(in oklab, #BCBDC6 65%, #2F71E3);
+  --secondary: rgb(255 255 255 / 0.075);
+  --secondary-foreground: #BCBDC6;
+  --muted: rgb(255 255 255 / 0.042);
+  --muted-foreground: #87888F;
+  --placeholder: #636470;
+  --border: rgb(255 255 255 / 0.06);
+  --card: #131317;
+  --card-border: rgb(255 255 255 / 0.08);
+  --glass: #131317;
+  --glass-border: rgb(255 255 255 / 0.085);
+  --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --max-conversation-width: 48rem;
+  --max-artifact-width: 56rem;
+  --md-table-end-reserve: 0px;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.csg-chat-shell {
+  position: fixed;
+  left: 257px;
+  top: 40px;
+  width: 1564px;
+  height: 935px;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  color: var(--foreground);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.csg-chat-shell .animate-shimmer-text,
+.csg-chat-shell .shimmer-text-mask,
+.csg-chat-shell .shimmer-text-track,
+.csg-chat-shell .shimmer-text-content {
+  display: inline-block !important;
+  width: 84px !important;
+  height: 20px !important;
+  overflow: hidden;
+  transform: none !important;
+  animation: none !important;
+}
+
+.csg-chat-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 40px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+  flex-shrink: 0;
+}
+
+.csg-chat-topbar-left,
+.csg-chat-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.csg-chat-select {
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 13px;
+  max-width: 340px;
+  outline: none;
+}
+
+.csg-chat-tab {
+  background: transparent;
+  color: var(--muted-foreground);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 140ms var(--ease-cubic-out), color 140ms var(--ease-cubic-out);
+}
+
+.csg-chat-tab:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.csg-chat-tab.is-active {
+  background: var(--secondary);
+  color: var(--foreground);
+  border-color: var(--card-border);
+}
+
+.csg-chat-scroller {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 16px 32px;
+  scroll-behavior: smooth;
+}
+
+.csg-chat-thread {
+  width: 100%;
+  max-width: max(30vw, var(--max-conversation-width, 48rem));
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* Left-edge turn timeline rail (visual truth: 00_live_antigravity_main.png) */
+.csg-chat-timeline {
+  position: fixed;
+  left: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 5;
+}
+
+.csg-timeline-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  border: 0;
+  padding: 0;
+  background: rgb(255 255 255 / 0.22);
+  cursor: pointer;
+  transition: transform 140ms var(--ease-expo-out), background 140ms var(--ease-expo-out);
+}
+
+.csg-timeline-dot:hover,
+.csg-timeline-dot.is-active {
+  background: var(--foreground);
+  transform: scale(1.35);
+}
+
+/* Assistant and user message turns */
+.csg-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.csg-msg-user {
+  align-items: flex-end;
+}
+
+.csg-user-bubble {
+  max-width: 78%;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  padding: 12px 16px;
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.csg-msg-body {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.csg-msg-body p {
+  margin: 0 0 10px;
+}
+
+.csg-msg-body p:last-child {
+  margin-bottom: 0;
+}
+
+.csg-msg-body h1,
+.csg-msg-body h2,
+.csg-msg-body h3,
+.csg-msg-body h4 {
+  margin: 14px 0 6px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--foreground);
+}
+
+.csg-msg-body a {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.csg-msg-body ul,
+.csg-msg-body ol {
+  margin: 6px 0 10px;
+  padding-left: 20px;
+}
+
+.csg-msg-body blockquote {
+  margin: 8px 0;
+  padding: 6px 12px;
+  border-left: 2px solid var(--primary);
+  background: var(--muted);
+  color: var(--secondary-foreground);
+  border-radius: 0 8px 8px 0;
+}
+
+.csg-inline-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  color: var(--code-foreground);
+  background: var(--secondary);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+
+/* Fenced code blocks with language chip and copy control */
+.csg-codeblock {
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  overflow: hidden;
+  margin: 8px 0;
+}
+
+.csg-codeblock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: rgb(255 255 255 / 0.02);
+}
+
+.csg-code-lang {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  color: var(--muted-foreground);
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1px 7px;
+  text-transform: lowercase;
+}
+
+.csg-code-copy {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--secondary-foreground);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.csg-code-copy:hover {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+
+.csg-code-pre {
+  margin: 0;
+  padding: 12px;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--secondary-foreground);
+}
+
+/* Thinking disclosure and tool call pills */
+.csg-thinking-box {
+  border-left: 2px solid var(--border);
+  padding-left: 10px;
+}
+
+.csg-thinking-toggle {
+  background: transparent;
+  border: 0;
+  padding: 2px 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.csg-thinking-body {
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+  white-space: pre-wrap;
+}
+
+.csg-tool-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.csg-tool-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  font-size: 11.5px;
+  color: var(--secondary-foreground);
+}
+
+.csg-tool-pill-name {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: var(--code-foreground);
+}
+
+/* Artifact and file cards */
+.csg-artifact-card {
+  width: 100%;
+  max-width: var(--max-artifact-width, 56rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+  text-align: left;
+}
+
+.csg-artifact-card:hover {
+  border-color: rgb(255 255 255 / 0.16);
+}
+
+/* Message action bar */
+.csg-msg-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.csg-action-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted-foreground);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.csg-action-btn:hover,
+.csg-action-btn.is-active {
+  background: var(--muted);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+
+/* Context menu surface (dispatches to ctx-chat when mounted, built-in fallback otherwise) */
+.csg-ctx-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 204px;
+  padding: 5px;
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.csg-ctx-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 10px;
+  color: var(--foreground);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.csg-ctx-item:hover {
+  background: var(--secondary);
+}
+
+.csg-ctx-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}
+
+/* Streaming status banner (00_live_antigravity_main.png) */
+.csg-status-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  border: 1px solid rgb(243 201 73 / 0.35);
+  background: rgb(243 201 73 / 0.08);
+  color: var(--foreground);
+  font-size: 13px;
+}
+
+/* Floating scroll-to-bottom anchor */
+.csg-scroll-bottom-btn {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 12.5px;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+  z-index: 20;
+}
+
+.csg-scroll-bottom-btn.is-visible {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* TurnDiff and ConversationFiles surfaces */
+.csg-surface-wide {
+  width: 100%;
+  max-width: var(--max-artifact-width, 56rem);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.csg-diff-file {
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.csg-diff-file-hdr {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: rgb(255 255 255 / 0.02);
+  color: var(--foreground);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.csg-diff-add {
+  color: var(--success);
+}
+
+.csg-diff-del {
+  color: var(--error);
+}
+
+.csg-diff-hunk {
+  margin: 0;
+  padding: 8px 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+
+.csg-diff-line {
+  display: flex;
+  gap: 12px;
+  padding: 0 12px;
+  white-space: pre;
+}
+
+.csg-diff-line.is-add {
+  background: var(--editor-diff-inserted-line-background, #1e863829);
+  color: #d8f5cc;
+}
+
+.csg-diff-line.is-del {
+  background: var(--editor-diff-removed-line-background, #ff00001f);
+  color: #ffd5d5;
+}
+
+.csg-diff-line.is-hunk {
+  color: var(--link);
+  background: rgb(106 159 203 / 0.08);
+}
+
+.csg-diff-ln {
+  min-width: 34px;
+  text-align: right;
+  color: var(--editor-line-number-foreground, #636D83);
+  user-select: none;
+}
+
+/* Markdown tables using captured --md-table-end-reserve */
+.csg-msg-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0;
+  font-size: 13px;
+}
+
+.csg-msg-body th,
+.csg-msg-body td {
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.csg-msg-body th {
+  background: var(--muted);
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+/* Empty state (captured geometry.json[788..791] + computed_styles.json[791]) */
+.csg-empty-wrap {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+}
+
+.csg-empty-title {
+  margin-top: 24px;
+  font-size: 24px;
+  font-weight: 350;
+  line-height: 32px;
+  letter-spacing: -0.36px;
+  color: rgb(255 255 255);
+  text-align: center;
+}

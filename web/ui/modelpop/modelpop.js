@@ -1,0 +1,924 @@
+/*
+ * CantSeeGravity Model Picker, Execution Modes, Reasoning Effort &
+ * VSCode-style Custom API Auto-Detect Add/Remove Popup.
+ *
+ * Data-driven from:
+ *   - parity/dom/menus/05_model_picker.json & 10_execution_mode_menu.json
+ *   - parity/dom/geometry.json (viewport 1829x983)
+ *   - parity/reverse/bundles/main.js (J.ModelProvider, data-testid="model-selector-*")
+ *   - src/providers/csg_provider_table.c (7 providers)
+ *   - src/adapter/csg_tool_adapter.h (16 imported custom models)
+ *
+ * Integration contract:
+ *   - Settings Models pane (@ui-settings):
+ *       window.CSGModelPop.openCustomPopup({ providerId })
+ *       window.CSGModelPop.getState() -> { selectedModelId, effort, execMode, detectedModels[] }
+ *       window.CSGModelPop.setModelEnabled(modelName, enabled)
+ *       Events: 'csg:modelpop:change' and 'csg:settings:models-sync'
+ *   - Orchestrator runtime:
+ *       selectedModelId matches exact adapter model_name (or built-in id) passed to provider.
+ */
+
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) {
+    module.exports = api;
+  }
+  if (typeof window !== "undefined") {
+    window.CSGModelPop = api;
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  const SPRITE_URL = "../assets/sprite.svg";
+
+  /* Exact captured rects from parity/dom/geometry.json & menu captures (1829x983) */
+  const CAPTURED_RECTS = Object.freeze({
+    viewport: { w: 1829, h: 983 },
+    modelTrigger: { x: 690, y: 916, w: 227.7, h: 28, centerX: 804, centerY: 930 },
+    modelPickerPanel: { x: 690, y: 690, w: 354, h: 222 },
+    modelPickerCompact: { x: 690, y: 716, w: 354, h: 196 },
+    modelHeader: { x: 695, y: 695, w: 344, h: 24 },
+    modelHeaderRefresh: { x: 1011, y: 695, w: 20, h: 20 },
+    effortSubmenu: { x: 1048, y: 720, w: 176, h: 124 },
+    execTrigger: { x: 1307.3, y: 916, w: 78.7, h: 28, centerX: 1347, centerY: 930 },
+    execModeMenu: { x: 980, y: 737, w: 406, h: 173 },
+    customPopup: { x: 595, y: 246, w: 640, h: 480 }
+  });
+
+  const ICON_METRICS = Object.freeze({ boxPx: 14, gapPx: 6 });
+
+  let BRAND_SVGS = null;
+  if (typeof window !== "undefined" && window.CSGBrandFamilySvgs) {
+    BRAND_SVGS = window.CSGBrandFamilySvgs;
+  } else if (typeof require === "function") {
+    try { BRAND_SVGS = require("./brand_family_svgs.js"); } catch (_) { BRAND_SVGS = null; }
+  }
+  let svgInstanceSeq = 0;
+
+  /*
+   * Model family icon registry.
+   * Every family carries a real inline SVG path extracted verbatim from
+   * parity/reverse/bundles/main.js (never a text fallback, never an external img).
+   * Shared box: 16x16px, 6px gap (.csg-family-icon.agy-model-logo).
+   */
+  const MODEL_FAMILIES = Object.freeze({
+    antigravity: {
+      familyId: "antigravity",
+      displayName: "Antigravity",
+      spriteIconId: "csg-icon-72",
+      status: "PARITY",
+      viewBox: "0 0 180 180",
+      svgPath: "M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z",
+      accent: "#909bf5"
+    },
+    google: {
+      familyId: "google",
+      displayName: "Google Gemini",
+      spriteIconId: null,
+      status: "DESIGN",
+      viewBox: "0 -960 960 960",
+      svgPath: "M480-100q-5.62,0-10.23-3.81t-6.62-9.81q-16.62-63.54-48.88-119.65T335.69-335.69T233.27-414.27T113.23-463.15q-5.62-2-9.42-6.62T100-480t3.81-10.23t9.42-6.62q63.92-16.62 120.04-48.88t102.42-78.58t78.58-102.42t48.88-120.04q2-5.62 6.42-9.42T480-860t10.12,3.81t6.12,9.42q17.23,63.92 49.5,120.04t78.58,102.42t102.42,78.58t120.04,48.88q5.62,2 9.42,6.62T860-480t-3.81,10.23t-9.42,6.62q-63.92,16.62-120.04,48.88T624.31-335.69T545.73-233.27T496.85-113.62q-2,6-6.62,9.81T480-100Z",
+      accent: "#4285f4"
+    },
+    anthropic: {
+      familyId: "anthropic",
+      displayName: "Anthropic Claude",
+      spriteIconId: null,
+      status: "DESIGN",
+      viewBox: "0 -960 960 960",
+      svgPath: "M740-616.16L697.69-710l-93.84-42.31l93.84-42.31L740-888.46l42.31,93.84l93.84,42.31L782.31-710L740-616.16Zm0,544.61l-42.31-93.84l-93.84-42.31L697.69-250L740-343.84L782.31-250l93.84,42.31l-93.84,42.31L740-71.54ZM355.38-208.47L270.77-395.39L83.85-480l186.92-84.61l84.61-186.92L440-564.61L626.92-480L440-395.39L355.38-208.47Zm0-145.53l40-86l86-40l-86-40l-40-86l-40,86l-86,40l86,40l40,86Zm0-126Z",
+      accent: "#d97757"
+    },
+    openai: {
+      familyId: "openai",
+      displayName: "OpenAI GPT",
+      spriteIconId: null,
+      status: "DESIGN",
+      viewBox: "0 -960 960 960",
+      svgPath: "M162.12-82.12Q130-114.23 130-160t32.12-77.88T240-270q12.85,0 25.23,3.19t23.38,8.58l79.31-98.69Q343-384.08 333.54-417.69t-3.85-67.61L214.46-523.46q-15.08,24.23-39.73,38.85T120-470q-45.77,0-77.88-32.12T10-580t32.12-77.88T120-690t77.88,32.12T230-580q0,3.54-0.19,5.92t-0.19,4.77l114.85,39.92Q361-560 389.89-581.92t66.27-28.15V-732.85q-38.62-9.08-62.38-39.04T370-840q0-45.77 32.12-77.88T480-950t77.88,32.12T590-840q0,38.15-24.08,68.11t-62.08,39.04v122.77q37.38,6.23 66.08,28.15t45.61,52.54l114.85-39.92q-0.38-2.77-0.38-4.96t0-5.73q0-45.77 32.12-77.88T840-690t77.88,32.12T950-580t-32.12,77.88T840-470q-30.08,0-55.04-14.62t-39.42-38.85L630.31-485.31q5.62,34-3.85,67.31t-34.38,60.69l79.31,98.08q11-5 23.38-7.88T720-270q45.77,0 77.88,32.12T830-160T797.88-82.12T720-50T642.12-82.12T610-160q0-18.85 6.12-36.38t18.27-32.15L555.08-328Q521-307.69 479.88-307.69T404.31-328l-78.69,99.46q11.77,14.62 18.08,32.15T350-160q0,45.77-32.12,77.88T240-50T162.12-82.12Z",
+      accent: "#10a37f"
+    },
+    deepseek: {
+      familyId: "deepseek",
+      displayName: "DeepSeek",
+      spriteIconId: null,
+      status: "DESIGN",
+      viewBox: "0 -960 960 960",
+      svgPath: "M200-140q-38.27,0-54.4-34.15t7.79-63.54L380-513.08V-760H332.31q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T332.31-820H627.69q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37T627.69-760H580v246.92L806.61-237.69q23.92,29.38 7.79,63.54T760-140H200Zm0-60H760L520-492V-760H440v268L200-200ZM480-480Z",
+      accent: "#4d6bfe"
+    },
+    glm: {
+      familyId: "glm",
+      displayName: "GLM",
+      spriteIconId: null,
+      status: "DESIGN",
+      viewBox: "0 -960 960 960",
+      svgPath: "M332.5-129.96q-69.35-29.96-120.96-81.58T129.96-332.5T100-480.31t29.96-147.5t81.58-120.65T332.5-830.04T480.31-860t147.5,29.96t120.65,81.58t81.58,120.65T860-480.31T830.04-332.5T748.46-211.54T627.81-129.96T480.31-100T332.5-129.96Z",
+      accent: "#3b82f6"
+    },
+    kimi: {
+      familyId: "kimi",
+      displayName: "Kimi",
+      spriteIconId: null,
+      status: "DESIGN",
+      viewBox: "0 -960 960 960",
+      svgPath: "M263-161.54l57.31-246.77L128.85-574.23l252.61-21.92L480-828.84l98.54,232.69l252.61,21.92L639.69-408.31L697-161.54L480-292.46L263-161.54Z",
+      accent: "#a855f7"
+    },
+    xai: {
+      familyId: "xai",
+      displayName: "xAI Grok",
+      spriteIconId: null,
+      status: "DESIGN",
+      viewBox: "0 -960 960 960",
+      svgPath: "M422-232L629-480H469l29-227L313-440H452L422-232ZM343.08-102.31l40-277.69h-185L527.69-855.77h49.23L537.31-540h220l-365,437.69H343.08ZM471-470Z",
+      accent: "#e5e7eb"
+    },
+    minimax: {
+      familyId: "minimax",
+      displayName: "MiniMax",
+      spriteIconId: null,
+      status: "DESIGN",
+      viewBox: "0 -960 960 960",
+      svgPath: "M390-136.16q-47.92,0-82.42-33.19t-37.96-80.5q-55-8.38-91.54-50.31t-36.54-98.31q0-19.69 5.12-38.91T162-473.46q-12.15-17.62-18.23-38.11t-6.08-43.04q0-57.56 37.88-99.55T269.39-703q-0.38-1.54-0.38-3.08t0-3.46q1.85-48.31 36.96-81.69T390-824.61q27.54,0 49.08,10.77T480-783.38q19.15-19.69 40.62-30.46T570-824.61q48.38,0 83.27,33.27T690-710.15q0,1.92 0,3.46t-0.38,3.08q55.92,6.85 94.31,48.96t38.38,100.04q0,22.55-6.27,43.04t-18.42,38.11q10.23,16.85 15.54,36.07t5.31,38.93q0,57.38-36.85,99t-92.23,49.62q-3.46,47.31-37.46,80.5T570-136.16q-27.69,0-49.27-10.46T480-177.16q-19.77,20.08-41.23,30.54T390-136.16Z",
+      accent: "#f97316"
+    },
+    opencode: {
+      familyId: "opencode",
+      displayName: "OpenCode",
+      spriteIconId: null,
+      status: "DESIGN",
+      viewBox: "0 -960 960 960",
+      svgPath: "M240-294.23L54.23-480L240-665.77L282.15-624L138.77-480L282.15-336L240-294.23ZM411.46-160.69l-56.77-17.85L548.54-799.31l57.15,17.85L411.46-160.69ZM720-294.23L677.85-336L821.23-480L677.85-624L720-665.77L905.77-480L720-294.23Z",
+      accent: "#22c55e"
+    },
+    freebuff: {
+      familyId: "freebuff",
+      displayName: "Freebuff",
+      spriteIconId: null,
+      status: "DESIGN",
+      viewBox: "0 -960 960 960",
+      svgPath: "M216.77-535.15l88,37.23q16.31-32.62 34.77-63.04t40.69-59.89l-58.69-11.38q-3.08-0.77-5.96,0.19t-5.19,3.27l-93.62,93.62Zm135.85,74.92l113.62,113q44.69-18.69 92.69-51.69t91.15-76.15q67.31-67.31 104.11-146.65T790.61-785q-83.92-0.38-163.39,36.42T480.46-644.46q-43.15,43.15-76.15,91.35t-51.69,92.88Z",
+      accent: "#eab308"
+    },
+    qwen: {
+      familyId: "qwen",
+      displayName: "Qwen",
+      spriteIconId: null,
+      status: "DESIGN",
+      viewBox: "0 -960 960 960",
+      svgPath: "M450-177.23V-462.77L200-607.54v278.62q0,3.08 1.54,5.77t4.62,4.62L450-177.23Zm60,0L753.85-318.54q3.08-1.92 4.62-4.62t1.54-5.77V-607.54L510-462.77v285.54ZM480-514.46L727-657.23L486.15-796.54q-3.08-1.92-6.15-1.92t-6.15,1.92L233-657.23L480-514.46Z",
+      accent: "#6366f1"
+    },
+    mistral: {
+      familyId: "mistral",
+      displayName: "Mistral",
+      spriteIconId: null,
+      status: "DESIGN",
+      viewBox: "0 -960 960 960",
+      svgPath: "M260-180q-82.92,0-141.46-57.61T60-378.15q0-73.38 47-130.54t119.92-67.61Q246.15-666 317.12-723T480-780q108.54,0 184.27,75.73T740-520v20h12.31q63.23,4.92 105.46,50.85T900-340q0,66.92-46.54,113.46T740-180H260Z",
+      accent: "#f59e0b"
+    },
+    llama: {
+      familyId: "llama",
+      displayName: "Meta Llama",
+      spriteIconId: null,
+      status: "DESIGN",
+      viewBox: "0 -960 960 960",
+      svgPath: "M180-140V-320.85q0-29.84 21.24-51.03t51.07-21.19H707.69q29.83,0 51.07,21.24T780-320.77V-140H180ZM365.77-448.46q-77.09,0-131.43-54.34T180-634.23t54.34-131.43T365.77-820H594.23q77.09,0 131.43,54.34T780-634.23T725.66-502.8T594.23-448.46H365.77Z",
+      accent: "#0ea5e9"
+    }
+  });
+
+  /* 7 real providers from src/providers/csg_provider_table.c (@oauth) */
+  const PROVIDERS = Object.freeze([
+    {
+      id: "antigravity",
+      displayName: "Google Antigravity",
+      baseUrl: "https://daily-cloudcode-pa.googleapis.com",
+      modelsPath: "/v1internal:fetchAvailableModels",
+      wire: "google-cloud-code",
+      role: "primary"
+    },
+    {
+      id: "gemini-cli",
+      displayName: "Gemini CLI",
+      baseUrl: "https://cloudcode-pa.googleapis.com",
+      modelsPath: "/v1internal:fetchAvailableModels",
+      wire: "google-cloud-code",
+      role: "primary"
+    },
+    {
+      id: "ai-studio",
+      displayName: "Google AI Studio",
+      baseUrl: "https://generativelanguage.googleapis.com",
+      modelsPath: "/v1beta/models",
+      wire: "google-genai",
+      role: "rotation"
+    },
+    {
+      id: "claude-code",
+      displayName: "Claude Code",
+      baseUrl: "https://api.anthropic.com",
+      modelsPath: "/v1/models",
+      wire: "anthropic-messages",
+      role: "rotation"
+    },
+    {
+      id: "minimax-code",
+      displayName: "MiniMax Agent",
+      baseUrl: "https://agent.minimax.io",
+      modelsPath: "/mavis/api/v1/llm/v1/models",
+      wire: "anthropic-messages",
+      role: "rotation"
+    },
+    {
+      id: "opencode",
+      displayName: "OpenCode",
+      baseUrl: "https://opencode.ai",
+      modelsPath: "/inference/openai/v1/models",
+      wire: "openai-chat",
+      role: "rotation"
+    },
+    {
+      id: "freebuff",
+      displayName: "Freebuff",
+      baseUrl: "https://api.codebuff.com",
+      modelsPath: "/v1/models",
+      wire: "openai-chat",
+      role: "rotation"
+    }
+  ]);
+
+  /* 5 captured built-in model rows from 05_model_picker.json & 05_model_picker_submenu.json */
+  const BUILTIN_MODELS = Object.freeze([
+    {
+      id: "gemini-neon",
+      displayName: "Gemini Neon",
+      effortLabel: "Medium",
+      badge: "New",
+      familyId: "google",
+      providerId: "antigravity",
+      isOrchestrator: false,
+      rect: { x: 695, y: 720, w: 344, h: 24 }
+    },
+    {
+      id: "orchestrator-gemini-neon-medium",
+      displayName: "Orchestrator",
+      effortLabel: "Gemini Neon Medium",
+      badge: "New",
+      familyId: "antigravity",
+      providerId: "antigravity",
+      isOrchestrator: true,
+      rect: { x: 695, y: 745, w: 344, h: 24 }
+    },
+    {
+      id: "claude-sonnet-5-5",
+      displayName: "Claude Sonnet 5.5",
+      effortLabel: "Medium",
+      badge: null,
+      familyId: "anthropic",
+      providerId: "claude-code",
+      isOrchestrator: false,
+      rect: { x: 695, y: 770, w: 344, h: 24 }
+    },
+    {
+      id: "gemini-helium",
+      displayName: "Gemini Helium",
+      effortLabel: "Medium",
+      badge: "New",
+      familyId: "google",
+      providerId: "antigravity",
+      isOrchestrator: false,
+      rect: { x: 695, y: 795, w: 344, h: 24 }
+    },
+    {
+      id: "gemini-hydrogen",
+      displayName: "Gemini Hydrogen",
+      effortLabel: "Medium",
+      badge: null,
+      familyId: "google",
+      providerId: "antigravity",
+      isOrchestrator: false,
+      rect: { x: 695, y: 820, w: 344, h: 24 }
+    }
+  ]);
+
+  const EFFORT_LEVELS = Object.freeze(["Low", "Medium", "High", "Max"]);
+
+  /* 3 captured execution modes from 10_execution_mode_menu.json */
+  const EXEC_MODES = Object.freeze([
+    {
+      id: "request-review",
+      label: "Request Review",
+      description: "Run commands in sandbox; ask before sensitive operations.",
+      badge: null,
+      rect: { x: 985, y: 764, w: 396, h: 47 }
+    },
+    {
+      id: "auto",
+      label: "Auto",
+      description: "Automatically decide if commands run.",
+      badge: null,
+      rect: { x: 985, y: 811, w: 396, h: 47 }
+    },
+    {
+      id: "turbo",
+      label: "Turbo",
+      description: "Run all commands without restrictions.",
+      badge: "From settings",
+      rect: { x: 985, y: 858, w: 396, h: 47 }
+    }
+  ]);
+
+  /*
+   * 16 imported custom models matching csg_adapter_register_imported_models():
+   * 11 minimax-code, 1 opencode, 4 antigravity primary entries.
+   */
+  const ADAPTER_DETECTED_SEED = Object.freeze([
+    { modelName: "persona:kali-beta@minimax:MiniMax-M3.1-Flash", displayName: "Kali Beta (MiniMax M3.1 Flash)", providerId: "minimax-code", familyId: "minimax", enabled: true },
+    { modelName: "persona:kali-epsilon@minimax:MiniMax-M3.1-Flash", displayName: "Kali Epsilon (MiniMax M3.1 Flash)", providerId: "minimax-code", familyId: "minimax", enabled: true },
+    { modelName: "persona:kali-gamma@minimax:MiniMax-M3.1-Flash", displayName: "Kali Gamma (MiniMax M3.1 Flash)", providerId: "minimax-code", familyId: "minimax", enabled: true },
+    { modelName: "persona:kali-helium@minimax:MiniMax-M3.1-Flash", displayName: "Kali Helium (MiniMax M3.1 Flash)", providerId: "minimax-code", familyId: "minimax", enabled: true },
+    { modelName: "persona:kali-neon@minimax:MiniMax-M3.1-Flash", displayName: "Kali Neon (MiniMax M3.1 Flash)", providerId: "minimax-code", familyId: "minimax", enabled: true },
+    { modelName: "persona:raw@chatgpt:gpt-6-luna", displayName: "GPT-6 Luna", providerId: "antigravity", familyId: "openai", enabled: true },
+    { modelName: "persona:raw@chatgpt:gpt-6.1-terra", displayName: "GPT-6.1 Terra", providerId: "antigravity", familyId: "openai", enabled: true },
+    { modelName: "persona:raw@chatgpt:gpt-6.2-sol", displayName: "GPT-6.2 Sol", providerId: "antigravity", familyId: "openai", enabled: true },
+    { modelName: "persona:raw@chatgpt:gpt-6.3-astra", displayName: "GPT-6.3 Astra", providerId: "antigravity", familyId: "openai", enabled: true },
+    { modelName: "persona:raw@minimax:DeepSeek-Flash", displayName: "DeepSeek Flash", providerId: "minimax-code", familyId: "deepseek", enabled: true },
+    { modelName: "persona:raw@minimax:MiniMax-M2.5", displayName: "MiniMax M2.5", providerId: "minimax-code", familyId: "minimax", enabled: true },
+    { modelName: "persona:raw@minimax:MiniMax-M2.7", displayName: "MiniMax M2.7", providerId: "minimax-code", familyId: "minimax", enabled: true },
+    { modelName: "persona:raw@minimax:MiniMax-M3", displayName: "MiniMax M3", providerId: "minimax-code", familyId: "minimax", enabled: true },
+    { modelName: "persona:raw@minimax:MiniMax-M3.1-Flash", displayName: "MiniMax M3.1 Flash", providerId: "minimax-code", familyId: "minimax", enabled: true },
+    { modelName: "persona:raw@minimax:MiniMax-M4", displayName: "MiniMax M4", providerId: "minimax-code", familyId: "minimax", enabled: true },
+    { modelName: "persona:raw@opencode:deepseek-v4.1-flash-free", displayName: "DeepSeek V4.1 Flash 1214 Free", providerId: "opencode", familyId: "deepseek", enabled: true }
+  ]);
+
+  function classifyFamily(modelName, displayName, providerId) {
+    const s = ((modelName || "") + " " + (displayName || "")).toLowerCase();
+    if (s.includes("deepseek")) return "deepseek";
+    if (s.includes("minimax")) return "minimax";
+    if (s.includes("claude") || s.includes("anthropic")) return "anthropic";
+    if (s.includes("gemini")) return "google";
+    if (s.includes("gpt") || s.includes("chatgpt") || s.includes("openai")) return "openai";
+    if (s.includes("kimi") || s.includes("moonshot")) return "kimi";
+    if (s.includes("glm") || s.includes("zhipu")) return "glm";
+    if (s.includes("grok") || s.includes("xai")) return "xai";
+    if (s.includes("qwen")) return "qwen";
+    if (s.includes("mistral") || s.includes("codestral")) return "mistral";
+    if (s.includes("llama")) return "llama";
+    if (s.includes("orchestrator") || s.includes("antigravity")) return "antigravity";
+    if (providerId === "minimax-code") return "minimax";
+    if (providerId === "claude-code") return "anthropic";
+    if (providerId === "gemini-cli" || providerId === "ai-studio") return "google";
+    if (providerId === "opencode") return "opencode";
+    if (providerId === "freebuff") return "freebuff";
+    return "antigravity";
+  }
+
+  function getFamilyIcon(familyId) {
+    return MODEL_FAMILIES[familyId] || MODEL_FAMILIES.antigravity;
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function prefixSvgDefs(svg, prefix) {
+    const ids = new Set();
+    const re = /\bid="([^"]+)"/g;
+    let m;
+    while ((m = re.exec(svg)) !== null) ids.add(m[1]);
+    let out = svg;
+    ids.forEach(function (id) {
+      out = out.split('id="' + id + '"').join('id="' + prefix + id + '"');
+      out = out.split("url(#" + id + ")").join("url(#" + prefix + id + ")");
+    });
+    return out;
+  }
+
+  function renderFamilyIconHtml(familyId, idPrefix) {
+    const info = getFamilyIcon(familyId);
+    const key = String(familyId || "antigravity").toLowerCase();
+    const verbatim = BRAND_SVGS && (BRAND_SVGS[key] || BRAND_SVGS[info.familyId]);
+    let innerSvg;
+    if (verbatim) {
+      const pfx = idPrefix || ("grad_" + (++svgInstanceSeq) + "_");
+      innerSvg = prefixSvgDefs(verbatim, pfx);
+    } else {
+      innerSvg =
+        '<svg class="agy-model-logo csg-family-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" ' +
+        'viewBox="' + escapeHtml(info.viewBox) + '" fill="currentColor" aria-hidden="true">' +
+        '<path d="' + escapeHtml(info.svgPath) + '"></path></svg>';
+    }
+    return (
+      '<span class="csg-family-icon agy-model-logo" data-icon="" data-testid="model-selector-icon" ' +
+      'data-family="' + escapeHtml(info.familyId) + '" data-icon-status="' + escapeHtml(info.status) + '" ' +
+      'style="color:' + escapeHtml(info.accent) + ';" ' +
+      'title="' + escapeHtml(info.displayName) + '">' +
+      innerSvg +
+      "</span>"
+    );
+  }
+
+  function createStore(initialAdapterModels) {
+    const seed = Array.isArray(initialAdapterModels) ? initialAdapterModels : ADAPTER_DETECTED_SEED;
+    const state = {
+      selectedModelId: "orchestrator-gemini-neon-medium",
+      effort: "Medium",
+      execMode: "turbo",
+      pickerOpen: false,
+      effortOpenFor: null,
+      execMenuOpen: false,
+      customPopupOpen: false,
+      filterText: "",
+      providerFilter: "all",
+      customEndpoint: "https://api.openai.com/v1/models",
+      customApiKeyStatus: "Not configured",
+      syncGeneration: 0,
+      detectedModels: seed.map(function (m) {
+        const fam = m.familyId || classifyFamily(m.modelName, m.displayName, m.providerId);
+        const iconInfo = getFamilyIcon(fam);
+        return {
+          modelName: m.modelName,
+          displayName: m.displayName || m.modelName,
+          providerId: m.providerId || "antigravity",
+          familyId: fam,
+          iconId: iconInfo.spriteIconId,
+          iconStatus: iconInfo.status,
+          enabled: m.enabled !== false
+        };
+      })
+    };
+
+    const listeners = [];
+
+    function notify(reason) {
+      state.syncGeneration += 1;
+      const snap = getState();
+      for (let i = 0; i < listeners.length; i++) {
+        listeners[i](snap, reason);
+      }
+      if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("csg:modelpop:change", {
+          detail: { reason: reason, state: snap }
+        }));
+      }
+    }
+
+    function getState() {
+      return {
+        selectedModelId: state.selectedModelId,
+        effort: state.effort,
+        execMode: state.execMode,
+        pickerOpen: state.pickerOpen,
+        effortOpenFor: state.effortOpenFor,
+        execMenuOpen: state.execMenuOpen,
+        customPopupOpen: state.customPopupOpen,
+        filterText: state.filterText,
+        providerFilter: state.providerFilter,
+        customEndpoint: state.customEndpoint,
+        customApiKeyStatus: state.customApiKeyStatus,
+        syncGeneration: state.syncGeneration,
+        detectedModels: state.detectedModels.map(function (m) { return Object.assign({}, m); })
+      };
+    }
+
+    function syncFromAdapter(adapterModels) {
+      if (!Array.isArray(adapterModels)) return state.detectedModels.length;
+      for (let i = 0; i < adapterModels.length; i++) {
+        const src = adapterModels[i];
+        if (!src || !src.modelName) continue;
+        const existing = state.detectedModels.find(function (x) { return x.modelName === src.modelName; });
+        const fam = src.familyId || classifyFamily(src.modelName, src.displayName, src.providerId);
+        const iconInfo = getFamilyIcon(fam);
+        if (existing) {
+          existing.displayName = src.displayName || existing.displayName;
+          existing.providerId = src.providerId || existing.providerId;
+          existing.familyId = fam;
+          existing.iconId = iconInfo.spriteIconId;
+          existing.iconStatus = iconInfo.status;
+        } else {
+          state.detectedModels.push({
+            modelName: src.modelName,
+            displayName: src.displayName || src.modelName,
+            providerId: src.providerId || "antigravity",
+            familyId: fam,
+            iconId: iconInfo.spriteIconId,
+            iconStatus: iconInfo.status,
+            enabled: src.enabled !== false
+          });
+        }
+      }
+      notify("adapter-sync");
+      return state.detectedModels.length;
+    }
+
+    function setModelEnabled(modelName, enabled) {
+      const target = state.detectedModels.find(function (x) { return x.modelName === modelName; });
+      if (!target) return false;
+      target.enabled = Boolean(enabled);
+      if (!target.enabled && state.selectedModelId === modelName) {
+        state.selectedModelId = "orchestrator-gemini-neon-medium";
+      }
+      notify(target.enabled ? "model-added" : "model-removed");
+      return true;
+    }
+
+    function addModel(modelName) {
+      return setModelEnabled(modelName, true);
+    }
+
+    function removeModel(modelName) {
+      return setModelEnabled(modelName, false);
+    }
+
+    function selectModel(modelId) {
+      const isBuiltin = BUILTIN_MODELS.some(function (b) { return b.id === modelId; });
+      const custom = state.detectedModels.find(function (d) { return d.modelName === modelId && d.enabled; });
+      if (!isBuiltin && !custom) return false;
+      state.selectedModelId = modelId;
+      state.pickerOpen = false;
+      state.effortOpenFor = null;
+      notify("model-selected");
+      return true;
+    }
+
+    function setEffort(effort) {
+      if (EFFORT_LEVELS.indexOf(effort) === -1) return false;
+      state.effort = effort;
+      state.effortOpenFor = null;
+      notify("effort-changed");
+      return true;
+    }
+
+    function setExecMode(modeId) {
+      if (!EXEC_MODES.some(function (m) { return m.id === modeId; })) return false;
+      state.execMode = modeId;
+      state.execMenuOpen = false;
+      notify("exec-mode-changed");
+      return true;
+    }
+
+    function setFilter(text, providerId) {
+      if (typeof text === "string") state.filterText = text;
+      if (typeof providerId === "string") state.providerFilter = providerId;
+      notify("filter-changed");
+    }
+
+    function openCustomPopup(opts) {
+      state.customPopupOpen = true;
+      state.pickerOpen = false;
+      if (opts && opts.providerId) {
+        state.providerFilter = opts.providerId;
+      }
+      notify("custom-popup-open");
+    }
+
+    function closeAll() {
+      state.pickerOpen = false;
+      state.effortOpenFor = null;
+      state.execMenuOpen = false;
+      state.customPopupOpen = false;
+      notify("close-all");
+    }
+
+    function togglePicker() {
+      state.pickerOpen = !state.pickerOpen;
+      state.execMenuOpen = false;
+      if (!state.pickerOpen) state.effortOpenFor = null;
+      notify("picker-toggle");
+    }
+
+    function toggleExecMenu() {
+      state.execMenuOpen = !state.execMenuOpen;
+      state.pickerOpen = false;
+      state.effortOpenFor = null;
+      notify("exec-toggle");
+    }
+
+    function filteredDetectedModels() {
+      const q = state.filterText.trim().toLowerCase();
+      return state.detectedModels.filter(function (m) {
+        if (state.providerFilter !== "all" && m.providerId !== state.providerFilter) {
+          return false;
+        }
+        if (!q) return true;
+        return (
+          m.displayName.toLowerCase().includes(q) ||
+          m.modelName.toLowerCase().includes(q) ||
+          m.familyId.toLowerCase().includes(q) ||
+          m.providerId.toLowerCase().includes(q)
+        );
+      });
+    }
+
+    function subscribe(fn) {
+      listeners.push(fn);
+      return function () {
+        const idx = listeners.indexOf(fn);
+        if (idx >= 0) listeners.splice(idx, 1);
+      };
+    }
+
+    /* Listen for bidirectional sync from @ui-settings Models pane */
+    if (typeof window !== "undefined") {
+      window.addEventListener("csg:settings:models-sync", function (ev) {
+        const detail = ev && ev.detail;
+        if (!detail) return;
+        if (detail.action === "open-popup") {
+          openCustomPopup({ providerId: detail.providerId || "all" });
+        } else if (detail.action === "set-enabled" && detail.modelName) {
+          setModelEnabled(detail.modelName, detail.enabled);
+        } else if (detail.action === "sync-adapter" && Array.isArray(detail.models)) {
+          syncFromAdapter(detail.models);
+        }
+      });
+    }
+
+    return {
+      getState: getState,
+      syncFromAdapter: syncFromAdapter,
+      setModelEnabled: setModelEnabled,
+      addModel: addModel,
+      removeModel: removeModel,
+      selectModel: selectModel,
+      setEffort: setEffort,
+      setExecMode: setExecMode,
+      setFilter: setFilter,
+      openCustomPopup: openCustomPopup,
+      closeAll: closeAll,
+      togglePicker: togglePicker,
+      toggleExecMenu: toggleExecMenu,
+      filteredDetectedModels: filteredDetectedModels,
+      subscribe: subscribe
+    };
+  }
+
+  function renderModelPickerHtml(snap) {
+    const enabledCustom = snap.detectedModels.filter(function (m) { return m.enabled; });
+    const groupsByProvider = {};
+    for (let i = 0; i < enabledCustom.length; i++) {
+      const m = enabledCustom[i];
+      if (!groupsByProvider[m.providerId]) groupsByProvider[m.providerId] = [];
+      groupsByProvider[m.providerId].push(m);
+    }
+
+    const builtinDomMap = {
+      "gemini-neon": { domId: "csg-model-row-gemini-neon", action: "modelpop.select.gemini-neon" },
+      "orchestrator-gemini-neon-medium": { domId: "csg-model-row-orchestrator", action: "modelpop.select.orchestrator" },
+      "claude-sonnet-5-5": { domId: "csg-model-row-claude-sonnet", action: "modelpop.select.claude-sonnet-5-5" },
+      "gemini-helium": { domId: "csg-model-row-gemini-helium", action: "modelpop.select.gemini-helium" },
+      "gemini-hydrogen": { domId: "csg-model-row-gemini-hydrogen", action: "modelpop.select.gemini-hydrogen" }
+    };
+
+    let builtinRows = "";
+    for (let i = 0; i < BUILTIN_MODELS.length; i++) {
+      const b = BUILTIN_MODELS[i];
+      const selected = snap.selectedModelId === b.id;
+      const testid = b.isOrchestrator ? "model-selector-orchestrator" : "model-selector-effort-group-row";
+      const meta = builtinDomMap[b.id] || { domId: "csg-model-row-" + b.id, action: "modelpop.select." + b.id };
+      builtinRows +=
+        '<button type="button" role="menuitem" id="' + meta.domId + '" class="agy-overlay-item" ' +
+        'data-testid="' + testid + '" data-model-id="' + escapeHtml(b.id) + '" ' +
+        'data-action="' + meta.action + '" ' +
+        'data-selected="' + (selected ? "true" : "false") + '">' +
+        '<span class="csg-model-row-main csg-family-row">' +
+        renderFamilyIconHtml(b.familyId) +
+        '<span class="csg-model-row-label" data-testid="model-selector-row-label">' + escapeHtml(b.displayName) + "</span>" +
+        '<span class="csg-model-row-effort">' + escapeHtml(b.isOrchestrator ? b.effortLabel : snap.effort) + "</span>" +
+        (b.badge ? '<span class="csg-model-row-badge">' + escapeHtml(b.badge) + "</span>" : "") +
+        "</span>" +
+        '<span class="csg-model-row-right">' +
+        (selected ? '<span class="csg-model-row-check" aria-label="Selected">&#10003;</span>' : "") +
+        '<span aria-hidden="true">&#8250;</span>' +
+        "</span></button>";
+    }
+
+    let customGroupsHtml = "";
+    const providerOrder = PROVIDERS.map(function (p) { return p.id; });
+    for (let p = 0; p < providerOrder.length; p++) {
+      const pid = providerOrder[p];
+      const list = groupsByProvider[pid];
+      if (!list || list.length === 0) continue;
+      const pspec = PROVIDERS.find(function (x) { return x.id === pid; });
+      customGroupsHtml +=
+        '<div class="csg-model-group-header" data-provider="' + escapeHtml(pid) + '">' +
+        "<span>" + escapeHtml(pspec ? pspec.displayName : pid) + " (" + list.length + ")</span>" +
+        "</div>";
+      for (let j = 0; j < list.length; j++) {
+        const cm = list[j];
+        const selected = snap.selectedModelId === cm.modelName;
+        customGroupsHtml +=
+          '<button type="button" role="menuitem" class="agy-overlay-item" ' +
+          'data-testid="model-selector-custom-item" data-model-id="' + escapeHtml(cm.modelName) + '" ' +
+          'data-provider-id="' + escapeHtml(cm.providerId) + '" ' +
+          'data-selected="' + (selected ? "true" : "false") + '">' +
+          '<span class="csg-model-row-main">' +
+          renderFamilyIconHtml(cm.familyId) +
+          '<span class="csg-model-row-label" data-testid="model-selector-row-label">' + escapeHtml(cm.displayName) + "</span>" +
+          "</span>" +
+          '<span class="csg-model-row-right">' +
+          (selected ? '<span class="csg-model-row-check" aria-label="Selected">&#10003;</span>' : "") +
+          "</span></button>";
+      }
+    }
+
+    return (
+      '<div role="menu" id="csg-model-selector-panel" class="agy-overlay surface-glass csg-model-picker-panel" data-testid="model-selector-panel">' +
+      '<div id="csg-model-selector-header" class="csg-model-picker-header" data-testid="model-selector-header">' +
+      "<span>Model</span>" +
+      '<button type="button" id="csg-model-selector-refresh" class="csg-model-picker-icon-btn" data-testid="model-selector-header-refresh" ' +
+      'data-action="modelpop.quota.refresh" aria-label="Refresh plan and quota" title="Refresh plan and quota">&#8635;</button>' +
+      "</div>" +
+      '<div id="csg-model-selector-scroll" class="csg-model-picker-scroll" data-testid="model-selector-scroll-container">' +
+      builtinRows +
+      (customGroupsHtml ? '<div class="csg-model-sep" role="separator"></div>' + customGroupsHtml : "") +
+      "</div>" +
+      '<div id="csg-model-selector-sep" class="csg-model-sep" role="separator"></div>' +
+      '<button type="button" role="menuitem" id="csg-model-selector-view-usage" class="agy-overlay-item" data-testid="model-selector-view-usage" data-action="modelpop.usage.open">' +
+      '<span class="csg-model-row-main"><span class="csg-model-row-label">View Usage</span></span>' +
+      '<span class="csg-model-row-right">&#8250;</span>' +
+      "</button>" +
+      '<button type="button" role="menuitem" id="csg-model-selector-add-custom" class="agy-overlay-item" data-testid="model-selector-add-custom-model" data-action="modelpop.custom.add">' +
+      '<span class="csg-model-row-main"><span class="csg-model-row-label">Add / Remove Custom API Models (' + enabledCustom.length + "/" + snap.detectedModels.length + ")</span></span>" +
+      '<span class="csg-model-row-right">+</span>' +
+      "</button>" +
+      "</div>"
+    );
+  }
+
+  const EFFORT_DOM_IDS = Object.freeze({
+    Low: "csg-effort-low",
+    Medium: "csg-effort-medium",
+    High: "csg-effort-high",
+    Max: "csg-effort-max"
+  });
+
+  const EFFORT_ACTIONS = Object.freeze({
+    Low: "modelpop.effort.low",
+    Medium: "modelpop.effort.medium",
+    High: "modelpop.effort.high",
+    Max: "modelpop.effort.max"
+  });
+
+  const CUSTOM_ACTIONS = Object.freeze({
+    edit: "modelpop.custom.edit",
+    sync: "modelpop.settings.sync"
+  });
+
+  function renderEffortSubmenuHtml(snap) {
+    let rows = "";
+    for (let i = 0; i < EFFORT_LEVELS.length; i++) {
+      const lv = EFFORT_LEVELS[i];
+      const active = snap.effort === lv;
+      const domId = EFFORT_DOM_IDS[lv];
+      const actionName = EFFORT_ACTIONS[lv];
+      rows +=
+        '<button type="button" role="menuitemradio" id="' + domId + '" class="agy-overlay-item" ' +
+        'data-testid="model-selector-effort-option" data-effort="' + escapeHtml(lv) + '" ' +
+        'data-action="' + actionName + '" ' +
+        'data-selected="' + (active ? "true" : "false") + '">' +
+        '<span class="csg-model-row-label">' + escapeHtml(lv) + "</span>" +
+        '<span class="csg-model-row-right">' + (active ? "&#10003;" : "") + "</span>" +
+        "</button>";
+    }
+    return (
+      '<div role="menu" id="csg-effort-submenu" class="agy-overlay surface-glass csg-effort-submenu" data-testid="model-selector-effort-group">' +
+      '<div id="csg-effort-header" class="csg-model-picker-header" data-testid="model-selector-effort-header" data-action="modelpop.effort.info">' +
+      "<span>Thinking Effort</span>" +
+      '<span data-testid="model-selector-effort-info" title="Controls reasoning budget per turn">i</span>' +
+      "</div>" +
+      rows +
+      "</div>"
+    );
+  }
+
+  function renderExecModeMenuHtml(snap) {
+    const execDomMap = {
+      "request-review": { domId: "csg-exec-request-review", action: "modelpop.exec.request_review" },
+      "auto": { domId: "csg-exec-auto", action: "modelpop.exec.auto" },
+      "turbo": { domId: "csg-exec-turbo", action: "modelpop.exec.turbo" }
+    };
+    let rows = "";
+    for (let i = 0; i < EXEC_MODES.length; i++) {
+      const m = EXEC_MODES[i];
+      const checked = snap.execMode === m.id;
+      const meta = execDomMap[m.id] || { domId: "csg-exec-" + m.id, action: "modelpop.exec." + m.id };
+      rows +=
+        '<button type="button" role="menuitem" id="' + meta.domId + '" class="csg-exec-mode-row" ' +
+        'data-exec-mode="' + escapeHtml(m.id) + '" data-action="' + meta.action + '" data-selected="' + (checked ? "true" : "false") + '">' +
+        "<div>" +
+        '<div class="csg-exec-mode-title"><span>' + escapeHtml(m.label) + "</span>" +
+        (m.badge ? '<span class="csg-model-row-badge">' + escapeHtml(m.badge) + "</span>" : "") +
+        "</div>" +
+        '<div class="csg-exec-mode-desc">' + escapeHtml(m.description) + "</div>" +
+        "</div>" +
+        '<span class="csg-model-row-right">' + (checked ? "&#10003;" : "") + "</span>" +
+        "</button>";
+    }
+    return (
+      '<div role="menu" id="csg-exec-mode-menu" class="agy-overlay surface-glass csg-exec-mode-menu" data-testid="execution-mode-menu">' +
+      '<div class="csg-model-picker-header" role="presentation"><span>Local Permissions</span></div>' +
+      rows +
+      "</div>"
+    );
+  }
+
+  function renderCustomPopupHtml(store) {
+    const snap = store.getState();
+    const list = store.filteredDetectedModels();
+    const enabledCount = snap.detectedModels.filter(function (m) { return m.enabled; }).length;
+
+    let pills =
+      '<button type="button" class="agy-opencode-free-status" data-provider-filter="all" data-enabled="' +
+      (snap.providerFilter === "all" ? "true" : "false") + '">All (' + snap.detectedModels.length + ")</button>";
+
+    for (let i = 0; i < PROVIDERS.length; i++) {
+      const p = PROVIDERS[i];
+      const cnt = snap.detectedModels.filter(function (m) { return m.providerId === p.id; }).length;
+      pills +=
+        '<button type="button" class="agy-opencode-free-status" data-provider-filter="' + escapeHtml(p.id) + '" ' +
+        'data-enabled="' + (snap.providerFilter === p.id ? "true" : "false") + '">' +
+        escapeHtml(p.displayName) + " (" + cnt + ")</button>";
+    }
+
+    let rows = "";
+    for (let i = 0; i < list.length; i++) {
+      const m = list[i];
+      rows +=
+        '<label class="agy-opencode-model-row" data-checked="' + (m.enabled ? "true" : "false") + '" ' +
+        'data-model-name="' + escapeHtml(m.modelName) + '">' +
+        '<span class="csg-model-row-main">' +
+        '<input type="checkbox" class="agy-opencode-model-check" data-toggle-model="' + escapeHtml(m.modelName) + '" ' +
+        (m.enabled ? "checked" : "") + "/>" +
+        renderFamilyIconHtml(m.familyId) +
+        '<span class="csg-model-row-label">' + escapeHtml(m.displayName) + "</span>" +
+        '<span class="csg-model-row-badge">' + escapeHtml(m.providerId) + "</span>" +
+        "</span>" +
+        '<span class="agy-opencode-actions">' +
+        '<button type="button" class="agy-opencode-action-btn" data-row-action="' + (m.enabled ? "remove" : "add") + '" ' +
+        'data-model-name="' + escapeHtml(m.modelName) + '">' + (m.enabled ? "Remove" : "Add") + "</button>" +
+        "</span></label>";
+    }
+
+    if (!rows) {
+      rows = '<div style="padding:14px;font-size:12px;color:var(--muted-foreground);" data-testid="model-selector-empty">No detected models match your filter.</div>';
+    }
+
+    return (
+      '<div role="dialog" id="csg-custom-model-popup" aria-label="Custom API Models" class="agy-overlay surface-glass csg-custom-popup" data-testid="custom-api-model-popup">' +
+      '<div class="csg-custom-popup-head">' +
+      "<div>" +
+      '<h2 class="csg-custom-popup-title">Custom API Models</h2>' +
+      '<p class="csg-custom-popup-sub">Auto-detected from adapter provider table (' + enabledCount + " enabled / " + snap.detectedModels.length + " detected)</p>" +
+      "</div>" +
+      '<button type="button" id="csg-custom-model-close" class="csg-model-picker-icon-btn" data-action="modelpop.popup.close" aria-label="Close">&times;</button>' +
+      "</div>" +
+      '<div class="csg-provider-pills" data-testid="provider-resource-list">' + pills + "</div>" +
+      '<input type="text" id="csg-custom-model-filter" class="agy-opencode-filter-input" data-testid="provider-resource-filter" data-action="modelpop.custom.filter" ' +
+      'placeholder="Filter detected models by name, family, or provider..." value="' + escapeHtml(snap.filterText) + '"/>' +
+      '<div id="csg-custom-model-checklist" class="agy-opencode-checklist">' + rows + "</div>" +
+      '<form id="csg-api-keys-form" class="csg-api-key-form" data-testid="api-keys-form" data-action="modelpop.apikey.save">' +
+      '<input type="text" class="agy-opencode-filter-input" name="endpoint" placeholder="Custom OpenAI/Anthropic/Gemini base URL" value="' + escapeHtml(snap.customEndpoint) + '"/>' +
+      '<button type="submit" id="csg-custom-model-detect" class="agy-opencode-action-btn" data-variant="primary" data-action="modelpop.custom.detect_all">Auto-Detect</button>' +
+      '<span class="agy-opencode-free-status" data-testid="api-keys-status-badge">' + escapeHtml(snap.customApiKeyStatus) + "</span>" +
+      "</form>" +
+      '<div class="csg-custom-popup-footer">' +
+      '<span style="font-size:11px;color:var(--muted-foreground);" data-testid="model-selector-api-key-note">Synced 1:1 with Settings Models pane and csg_tool_adapter registry.</span>' +
+      '<span class="agy-opencode-actions">' +
+      '<button type="button" id="csg-custom-model-add" class="agy-opencode-action-btn" data-action="modelpop.custom.add">Add All</button>' +
+      '<button type="button" id="csg-custom-model-remove" class="agy-opencode-action-btn" data-action="modelpop.custom.remove">Remove All</button>' +
+      '<button type="button" class="agy-opencode-action-btn" data-variant="primary" data-action="modelpop.popup.close">Done</button>' +
+      "</span>" +
+      "</div>" +
+      "</div>"
+    );
+  }
+
+  return {
+    ICON_METRICS: ICON_METRICS,
+    EFFORT_ACTIONS: EFFORT_ACTIONS,
+    CUSTOM_ACTIONS: CUSTOM_ACTIONS,
+    CAPTURED_RECTS: CAPTURED_RECTS,
+    MODEL_FAMILIES: MODEL_FAMILIES,
+    PROVIDERS: PROVIDERS,
+    BUILTIN_MODELS: BUILTIN_MODELS,
+    EFFORT_LEVELS: EFFORT_LEVELS,
+    EXEC_MODES: EXEC_MODES,
+    ADAPTER_DETECTED_SEED: ADAPTER_DETECTED_SEED,
+    classifyFamily: classifyFamily,
+    getFamilyIcon: getFamilyIcon,
+    renderFamilyIconHtml: renderFamilyIconHtml,
+    createStore: createStore,
+    renderModelPickerHtml: renderModelPickerHtml,
+    renderEffortSubmenuHtml: renderEffortSubmenuHtml,
+    renderExecModeMenuHtml: renderExecModeMenuHtml,
+    renderCustomPopupHtml: renderCustomPopupHtml
+  };
+});

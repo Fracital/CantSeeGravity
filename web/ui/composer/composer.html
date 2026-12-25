@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en" data-theme="christmas">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CantSeeGravity - Composer</title>
+  <!-- Verbatim captured Antigravity stylesheets (byte-for-byte from parity/css/stylesheets/) -->
+  <link rel="stylesheet" href="css/compiled_tailwind.css" />
+  <link rel="stylesheet" href="css/jetbox.css" />
+  <link rel="stylesheet" href="css/live.css" />
+  <link rel="stylesheet" href="composer_append.css" />
+</head>
+<body class="csg-composer-standalone" data-theme="christmas" data-agy-theme="christmas">
+  <!-- Composer Dock (parity/dom/geometry.json idx 795, 796) -->
+  <div id="csg-composer-dock" class="z-[1] shrink-0 w-full flex flex-col items-center px-4 pb-6">
+    <div id="csg-composer-shell" class="flex flex-col gap-2 w-full">
+      <div class="relative w-full">
+        <div class="relative z-10 flex flex-col gap-1 min-h-0 transition-opacity">
+          <div class="flex flex-col w-full shrink-0">
+
+            <!-- Outer Composer Surface (parity/dom/geometry.json idx 817: 655, 833, 768x118, radius 21px) -->
+            <div id="csg-composer-root"
+                 class="surface-composer relative flex flex-col p-px rounded-2xl bg-card-border"
+                 data-snow-active="true">
+
+              <!-- Optional Seasonal Santa Hat Toggle (OFF by default, never hardcoded visible; geom[801], controls[71]) -->
+              <button id="csg-composer-seasonal-hat"
+                      type="button"
+                      aria-label="Holiday gift"
+                      data-seasonal-hat="false"
+                      class="absolute left-0 top-0 cursor-pointer select-none rounded-xl border-0 bg-transparent p-0 z-[5]">
+              </button>
+
+              <!-- Optional Seasonal Reset Notice (OFF/hidden by default; geom[803..816], controls[72..73]) -->
+              <div data-role="csg-composer-holiday-notice"
+                   role="region"
+                   aria-label="Holiday reset gift"
+                   class="relative overflow-hidden"
+                   hidden>
+                <div class="rounded-t-2xl border border-border border-b-0 bg-card text-foreground p-4">
+                  <div class="flex items-start gap-3">
+                    <div class="min-w-0 flex-1">
+                      <div class="text-sm font-medium text-foreground">A holiday reset, on us</div>
+                      <div class="mt-0.5 text-xs text-muted-foreground">Your Gemini usage limits have been reset!</div>
+                    </div>
+                    <button data-role="csg-composer-hide-hat-btn"
+                            type="button"
+                            aria-label="Hide holiday hat"
+                            class="agy-button agy-button-icon-sm inline-flex items-center justify-center h-5 w-5 rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg>
+                    </button>
+                  </div>
+                  <div class="mt-3 flex flex-wrap items-center gap-2 ps-10">
+                    <button data-role="csg-composer-holiday-got-it"
+                            type="button"
+                            class="agy-button agy-button-xs inline-flex items-center font-medium transition-colors rounded-lg px-2.5 h-6 bg-secondary text-foreground hover:bg-secondary/80 cursor-pointer">Got it</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Real C Snow Engine Layer (parity/dom/live_dom.json holiday-snow-overlay, geom[818..821]) -->
+              <div id="csg-composer-snow-overlay"
+                   data-role="holiday-snow-overlay"
+                   data-context-fraction="0.00"
+                   class="pointer-events-none absolute inset-0 z-[2]"
+                   style="contain: layout; --snow-ridge-top: -8px; --snow-dismiss-top: -97px;">
+                <!-- Snow particle + drift canvas driven by src/snow/csg_snow.c csg_snow_pack_vertices() (geom[819]: 639, 732, 800x124) -->
+                <canvas id="csg-composer-snow-canvas"
+                        class="pointer-events-none absolute block"
+                        width="800"
+                        height="124"
+                        aria-hidden="true"></canvas>
+                <!-- Snowdrift rim hit zone (geom[820]: 671, 825, 736x8) -->
+                <div id="csg-composer-snow-drift"
+                     class="pointer-events-auto absolute left-4 right-4 h-[8px]"></div>
+                <!-- Hide Seasonal Touches button (geom[821], controls[74]: 1415, 736, 20x20, svg[75]) -->
+                <button id="csg-composer-snow-dismiss"
+                        type="button"
+                        aria-label="Hide Seasonal Touches"
+                        title="Hide Seasonal Touches"
+                        class="absolute z-[3] flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-sm transition-[opacity,background-color] duration-150 hover:bg-secondary hover:text-foreground">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg>
+                </button>
+              </div>
+
+              <!-- Top Row: Workspace Picker + Environment Picker (geom[824..846]: 656, 834, 766x36) -->
+              <div id="csg-composer-header-grid"
+                   class="grid transition-[grid-template-rows] ease-expo-out motion-reduce:transition-none"
+                   style="grid-template-rows: 1fr; transition-duration: 300ms;">
+                <div class="min-h-0 overflow-hidden">
+                  <div class="h-fit">
+                    <div id="csg-composer-header-bar"
+                         class="relative z-[1] flex w-full items-center justify-between py-1 gap-2 text-sm pl-1 pr-2">
+                      <div id="csg-composer-header-left" class="flex items-center gap-0.5 min-w-0 flex-1">
+                        <div class="no-focus-agent-input min-w-0">
+                          <div class="flex items-center gap-0.5 flex-wrap min-w-0">
+
+                            <!-- Workspace Picker Trigger (geom[832], controls[75]: 660, 838, 143.7x28, svg[76..77]) -->
+                            <div id="csg-composer-workspace-wrap" class="flex items-center gap-0.5 min-w-0">
+                              <button id="csg-composer-workspace-btn"
+                                      type="button"
+                                      aria-haspopup="menu"
+                                      aria-expanded="false"
+                                      aria-label="Select project, current: cantseegravity"
+                                      data-menu-target="workspace_picker"
+                                      class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary py-1 text-base rounded-full gap-1 pl-2 pr-1.5 max-w-[300px] w-fit min-w-0 select-none font-normal text-foreground hover:text-foreground">
+                                <span class="relative inline-flex shrink-0">
+                                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 w-4 h-4" data-project-icon="folder"><path d="M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H362q14.46,0 27.81,5.62T413-758.92L471.92-700H787.69Q818-700 839-679t21,51.31v375.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-627.69q0-5.39-3.46-8.85T787.69-640H447.38l-76.54-76.54q-1.92-1.92-4.04-2.69T362.38-720H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,5.39 3.46,8.85t8.85,3.46ZM160-240q0,0 0-3.46t0-8.85V-707.69q0-5.39 0-8.85t0-3.46t0,0.77t0,2.69V-640q0,0 0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z"></path></svg>
+                                </span>
+                                <span id="csg-composer-workspace-label" class="truncate flex-1 min-w-0">cantseegravity</span>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 -ml-0.5"><path d="M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.92-605.08q8.31-8.31 20.88-8.5t21.27,8.5T693.77-584t-8.69,21.08L505.31-383.15q-5.62,5.62-11.85,7.92T480-372.92t-13.46-2.31Z"></path></svg>
+                              </button>
+                            </div>
+
+                            <!-- Branch Picker Trigger (geom[841], controls[76]: 805.7, 838, 138.5x28; real chip shows "main ⌄") -->
+                            <div id="csg-composer-env-wrap" class="flex items-center gap-1 min-w-0">
+                              <div class="flex items-center gap-0.5 min-w-0">
+                                <button id="csg-composer-env-btn"
+                                        type="button"
+                                        aria-haspopup="menu"
+                                        aria-expanded="false"
+                                        aria-label="Select branch, current: main"
+                                        data-menu-target="checkout_picker"
+                                        data-action="composer.environment.toggle"
+                                        class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary w-fit min-w-0 h-6 px-1 gap-0.5 font-normal hover:!bg-transparent rounded-full flex items-center text-sm text-muted-foreground hover:text-foreground cursor-pointer popover-trigger-element">
+                                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0"><circle cx="4.5" cy="3.5" r="1.5"></circle><circle cx="4.5" cy="12.5" r="1.5"></circle><circle cx="11.5" cy="5.5" r="1.5"></circle><path d="M4.5 5v6M11.5 7c0 2.5-1.8 3.5-7 3.5"></path></svg>
+                                  <span id="csg-composer-env-label" class="select-none truncate min-w-0 max-w-36">main</span>
+                                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="ml-auto shrink-0"><path d="M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.92-605.08q8.31-8.31 20.88-8.5t21.27,8.5T693.77-584t-8.69,21.08L505.31-383.15q-5.62,5.62-11.85,7.92T480-372.92t-13.46-2.31Z"></path></svg>
+                                </button>
+                              </div>
+                            </div>
+
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Inner Composer Card (geom[847]: 656, 870, 766x80) -->
+              <div id="csg-composer-card"
+                   class="surface-composer-card relative z-[1] flex flex-col gap-0 p-1 rounded-[calc(theme(borderRadius.2xl)-1px)] bg-card">
+
+                <!-- Inner Frost Canvas (geom[848..849]: 656, 870, 766x80) -->
+                <div id="csg-composer-frost-wrap"
+                     class="pointer-events-none absolute inset-0 -z-[1] overflow-hidden rounded-[inherit]">
+                  <canvas id="csg-composer-frost-canvas"
+                          class="absolute left-0 top-0 block"
+                          width="766"
+                          height="80"
+                          aria-hidden="true"></canvas>
+                </div>
+
+                <!-- Attachment Chips Bar (parity/reverse/bundles/main.js:7645 chat-composer-attachments) -->
+                <div id="chat-composer-attachments"
+                     data-action="composer.attachment.remove"
+                     class="flex flex-wrap items-center gap-1 border-b border-border p-1"
+                     aria-label="Attachments"></div>
+
+                <!-- Message Input Area (geom[850..855], controls[77]: 660, 874, 758x40) -->
+                <div id="csg-composer-input-wrap" class="relative w-full">
+                  <div class="relative w-full rounded-lg transition-all duration-10">
+                    <div class="relative w-full">
+                      <div id="csg-composer-input"
+                           role="combobox"
+                           aria-label="Message input"
+                           aria-multiline="true"
+                           contenteditable="true"
+                           spellcheck="true"
+                           data-action="composer.input.keydown"
+                           class="max-h-[300px] rounded-md cursor-text overflow-x-hidden overflow-y-auto leading-6 p-2 outline-none transition-all duration-100"></div>
+                      <p id="csg-composer-placeholder"
+                         class="pointer-events-none absolute left-2 right-2 top-2 z-0 select-none overflow-hidden text-ellipsis whitespace-nowrap leading-6 text-foreground opacity-60">Ask anything, @ to mention, / for actions</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Composer Footer (geom[856..881]: 660, 914, 758x32) -->
+                <div id="csg-composer-footer"
+                     class="agy-composer-footer @container/input-footer flex w-full items-center justify-between gap-1 p-0.5">
+
+                  <!-- Left Controls: Add Context (+) & Model Picker -->
+                  <div id="csg-composer-footer-left" class="flex min-w-0 flex-1 items-center gap-0">
+                    <!-- Add Context Button (geom[858], controls[78]: 662, 916, 28x28, svg[80]; main.js:7640) -->
+                    <span data-role="chat-composer-attach-wrapper" class="inline-flex rounded-full">
+                      <button id="csg-composer-plus-btn"
+                              type="button"
+                              data-role="chat-composer-attach"
+                              aria-haspopup="menu"
+                              aria-expanded="false"
+                              aria-label="Add Context"
+                              data-menu-target="composer_plus_menu"
+                              data-action="composer.context.toggle"
+                              class="p-1.5 rounded-full text-secondary-foreground hover:bg-secondary cursor-pointer">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="w-4 h-4"><path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z"></path></svg>
+                      </button>
+                    </span>
+
+                    <!-- Hidden File & Folder Attachment Inputs (controls[79]; main.js:7640 chat-composer-folder-input) -->
+                    <input id="csg-composer-file-input" type="file" multiple class="hidden" aria-hidden="true" />
+                    <input id="chat-composer-folder-input" type="file" multiple webkitdirectory class="hidden" aria-hidden="true" />
+
+                    <!-- Model Picker Trigger (geom[865], controls[80]: 690, 916, 227.7x28, svg[81]) -->
+                    <div id="csg-composer-model-wrap" class="flex items-center gap-0 min-w-0">
+                      <div class="flex items-center gap-1 min-w-0">
+                        <div class="min-w-0 no-focus-agent-input">
+                          <div class="min-w-0">
+                            <button id="csg-composer-model-btn"
+                                    type="button"
+                                    data-role="model-selector-trigger"
+                                    aria-haspopup="menu"
+                                    aria-expanded="false"
+                                    aria-label="Select model, current: Orchestrator Gemini Neon Medium"
+                                    data-menu-target="model_picker"
+                                    class="flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors min-w-0 max-w-full">
+                              <svg id="csg-composer-model-icon" data-role="model-selector-icon" data-agy-model-logo="gemini" data-model-family="gemini" class="csg-family-icon agy-model-logo agy-gemini-logo shrink-0 select-none" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="agy-gem-base" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#EA4335"/><stop offset="35%" stop-color="#FBBC04"/><stop offset="68%" stop-color="#34A853"/><stop offset="100%" stop-color="#4285F4"/></linearGradient><radialGradient id="agy-gem-r" cx="50%" cy="6%" r="46%"><stop offset="0%" stop-color="#EA4335"/><stop offset="45%" stop-color="#EA4335" stop-opacity="0.85"/><stop offset="100%" stop-color="#EA4335" stop-opacity="0"/></radialGradient><radialGradient id="agy-gem-y" cx="6%" cy="50%" r="46%"><stop offset="0%" stop-color="#FBBC04"/><stop offset="45%" stop-color="#FBBC04" stop-opacity="0.85"/><stop offset="100%" stop-color="#FBBC04" stop-opacity="0"/></radialGradient><radialGradient id="agy-gem-g" cx="50%" cy="94%" r="46%"><stop offset="0%" stop-color="#34A853"/><stop offset="45%" stop-color="#34A853" stop-opacity="0.85"/><stop offset="100%" stop-color="#34A853" stop-opacity="0"/></radialGradient><radialGradient id="agy-gem-b" cx="94%" cy="50%" r="46%"><stop offset="0%" stop-color="#4285F4"/><stop offset="45%" stop-color="#4285F4" stop-opacity="0.85"/><stop offset="100%" stop-color="#4285F4" stop-opacity="0"/></radialGradient></defs><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-base)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-b)"/></svg>
+                              <span id="csg-composer-model-label" data-role="model-selector-trigger-label" class="min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap">Orchestrator <span id="csg-composer-model-sublabel" class="opacity-70">Gemini Neon Medium</span></span>
+                              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.92-605.08q8.31-8.31 20.88-8.5t21.27,8.5T693.77-584t-8.69,21.08L505.31-383.15q-5.62,5.62-11.85,7.92T480-372.92t-13.46-2.31Z"></path></svg>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Right Controls: Execution Mode (Turbo) & Send Button -->
+                  <div id="csg-composer-footer-right" class="shrink-0 flex items-center gap-0.5">
+                    <!-- Execution Mode Trigger (geom[871], controls[81]: 1307.3, 916, 78.7x28, svg[82..83]) -->
+                    <button id="csg-composer-mode-btn"
+                            type="button"
+                            aria-haspopup="menu"
+                            aria-expanded="false"
+                            aria-label="Agent permissions preset selector, current: Turbo"
+                            data-menu-target="execution_mode_menu"
+                            class="flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors shrink-0 whitespace-nowrap">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M502.92-344.77q9.38-9.38 9.38-22.92t-9.38-22.92T480-400t-22.92,9.38t-9.38,22.92t9.38,22.92T480-335.39t22.92-9.38ZM450-471.54h60V-664.61H450v193.08Zm30,370.77Q350.23-136.16 265.12-253.54T180-516V-746.15L480-858.46L780-746.15V-516q0,145.08-85.11,262.46T480-100.77ZM480-164q104-33 172-132t68-220V-705L480-794.62L240-705v189q0,121 68,220T480-164Zm0-315.62Z"></path></svg>
+                      <span id="csg-composer-mode-label">Turbo</span>
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.92-605.08q8.31-8.31 20.88-8.5t21.27,8.5T693.77-584t-8.69,21.08L505.31-383.15q-5.62,5.62-11.85,7.92T480-372.92t-13.46-2.31Z"></path></svg>
+                    </button>
+
+                    <!-- Mic Button (verbatim MicIcon from main.js offset 3061934) -->
+                    <button id="csg-composer-mic-btn"
+                            type="button"
+                            data-role="chat-composer-mic"
+                            data-recording="false"
+                            aria-label="Voice input"
+                            aria-pressed="false"
+                            class="flex items-center justify-center w-7 h-7 p-1.5 rounded-full text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer transition-colors">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="w-4 h-4"><path d="M409.04-449.04Q380-478.08 380-520V-760q0-41.92 29.04-70.96T480-860t70.96,29.04T580-760v240q0,41.92-29.04,70.96T480-420t-70.96-29.04ZM480-640ZM450-130V-261.85q-99-11.31-164.5-84.92T220-520h60q0,83 58.5,141.5T480-320t141.5-58.5T680-520h60q0,99.61-65.5,173.23T510-261.85V-130H450Zm58.5-361.5Q520-503 520-520V-760q0-17-11.5-28.5T480-800t-28.5,11.5T440-760v240q0,17 11.5,28.5T480-480t28.5-11.5Z"></path></svg>
+                    </button>
+
+                    <!-- Send Button (geom[879], controls[82]: 1388, 916, 28x28, svg[84]; filled accent red with white arrow) -->
+                    <div id="csg-composer-send-wrap" class="flex items-center gap-1.5">
+                      <div class="flex">
+                        <button id="csg-composer-send-btn"
+                                type="button"
+                                aria-label="Send message"
+                                data-ready="false"
+                                class="agy-send-button flex items-center justify-center w-7 h-7 p-1.5 rounded-full transition-all duration-150">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="w-4 h-4"><path d="M665.08-450H180v-60H665.08L437.23-737.85L480-780L780-480L480-180l-42.77-42.15L665.08-450Z"></path></svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ============================================================ -->
+              <!-- Captured Composer Menus (coordinated with @ui-menus)          -->
+              <!-- ============================================================ -->
+
+              <!-- 1. Add Context Menu (parity/dom/menus/diffs/09_composer_plus_menu.json: 662, 717, 160x195) -->
+              <div data-composer-menu="composer_plus_menu" class="csg-composer-menu agy-overlay surface-glass" role="menu" hidden>
+                <div class="csg-menu-header" role="presentation">Add Context</div>
+                <button type="button" class="csg-menu-item" role="menuitem" data-role="chat-composer-context-files" data-context-action="files"><span>Files</span></button>
+                <button type="button" class="csg-menu-item" role="menuitem" data-role="chat-composer-context-folder" data-context-action="folder"><span>Folder</span></button>
+                <button type="button" class="csg-menu-item" role="menuitem" data-role="chat-composer-context-mentions" data-context-action="mentions"><span>Mentions</span></button>
+                <button type="button" class="csg-menu-item" role="menuitem" data-context-action="actions"><span>Actions</span></button>
+                <button type="button" class="csg-menu-item" role="menuitem" data-context-action="browser"><span>Browser</span></button>
+                <button type="button" class="csg-menu-item" role="menuitem" data-context-action="drive">
+                  <span>Drive</span>
+                  <span class="csg-menu-badge-warn">Log in</span>
+                </button>
+              </div>
+
+              <!-- 2. Model Picker Menu (parity/dom/menus/05_model_picker.json: 690, 716, 354x196) -->
+              <div data-composer-menu="model_picker" class="csg-composer-menu agy-overlay surface-glass" role="menu" hidden>
+                <div class="csg-menu-header" role="presentation">
+                  <span>Model</span>
+                  <button type="button" class="cursor-pointer bg-transparent border-0 text-muted-foreground hover:text-foreground" aria-label="Refresh plan and quota" title="Refresh plan and quota">&#x21bb;</button>
+                </div>
+                <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-model-family="gemini" data-model-name="Gemini Neon" data-model-sub="Medium">
+                  <span class="csg-family-row"><svg data-agy-model-logo="gemini" class="csg-family-icon agy-model-logo agy-gemini-logo shrink-0 select-none" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-base)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-b)"/></svg><span>Gemini Neon <span class="opacity-70">Medium</span> <span class="csg-menu-badge">New</span></span></span>
+                  <span class="csg-check" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="true" data-role="model-selector-orchestrator" data-model-family="gemini" data-model-name="Orchestrator" data-model-sub="Gemini Neon Medium">
+                  <span class="csg-family-row"><svg data-agy-model-logo="gemini" data-agy-orch-family-icon="1" class="csg-family-icon agy-model-logo agy-gemini-logo shrink-0 select-none" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-base)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-b)"/></svg><span>Orchestrator <span class="opacity-70">Gemini Neon Medium</span> <span class="csg-menu-badge">New</span></span></span>
+                  <span class="csg-check" aria-hidden="true">&#x2713;</span>
+                </button>
+                <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-model-family="claude" data-model-name="Claude Sonnet 5.5" data-model-sub="Medium">
+                  <span class="csg-family-row"><svg data-agy-model-logo="claude" class="csg-family-icon agy-model-logo agy-claude-logo shrink-0 select-none" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="#d97757" aria-hidden="true"><path d="M4.71 15.96l4.72-2.65.08-.23-.08-.13h-.23l-.79-.05-2.69-.07-2.34-.1-2.26-.12-.57-.12-.53-.71.05-.35.48-.32.69.06 1.52.1 2.28.16 1.65.1 2.45.25h.39l.05-.16-.13-.1-.1-.09L7.2 9.48 4.65 7.79l-1.33-.97-.72-.49-.36-.46-.16-1 .65-.72.88.06.22.06.89.68 1.9 1.47 2.48 1.83.36.3.15-.1-.02-.08-.16-.27-1.35-2.44-1.44-2.48-.64-1.03-.17-.62c-.06-.25-.1-.47-.1-.73l.75-1.01.41-.13.99.13.42.36.62 1.41 1 2.22 1.55 3.02.45.9.24.83.09.25h.16v-.15l.13-1.7.24-2.1.23-2.69.08-.76.37-.9.74-.49.58.28.48.68-.07.44-.28 1.85-.56 2.9-.36 1.94h.21l.24-.24.98-1.3 1.65-2.06.73-.82.85-.9.54-.43h1.03l.76 1.13-.34 1.16-1.06 1.35-.88 1.14-1.26 1.7-.79 1.36.07.11.19-.02 2.85-.61 1.54-.28 1.84-.31.83.39.09.4-.33.81-1.97.48-2.31.46-3.44.81-.04.03.05.06 1.55.15.66.03h1.62l3.02.22.79.52.47.64-.08.48-1.21.62-1.64-.39-3.82-.91-1.31-.33h-.18v.11l1.09 1.07 2 1.81 2.51 2.33.13.58-.32.45-.34-.05-2.2-1.66-.85-.74-1.93-1.62h-.13v.17l.44.65 2.35 3.53.12 1.08-.17.35-.61.21-.67-.12-1.37-1.93-1.42-2.17-1.14-1.95-.14.08-.68 7.26-.32.37-.73.28-.61-.46-.32-.75.32-1.48.39-1.93.32-1.53.28-1.9.17-.63-.01-.04-.14.02-1.44 1.98-2.19 2.96-1.73 1.85-.41.17-.72-.37.07-.66.4-.59 2.4-3.05 1.44-1.89.94-1.09-.01-.16h-.06L6.3 18.23l-1.14.15-.49-.46.06-.75.23-.24 1.92-1.32z"/></svg><span>Claude Sonnet 5.5 <span class="opacity-70">Medium</span></span></span>
+                  <span class="csg-check" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-model-family="gemini" data-model-name="Gemini Helium" data-model-sub="Medium">
+                  <span class="csg-family-row"><svg data-agy-model-logo="gemini" class="csg-family-icon agy-model-logo agy-gemini-logo shrink-0 select-none" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-base)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-b)"/></svg><span>Gemini Helium <span class="opacity-70">Medium</span> <span class="csg-menu-badge">New</span></span></span>
+                  <span class="csg-check" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-model-family="gemini" data-model-name="Gemini Hydrogen" data-model-sub="Medium">
+                  <span class="csg-family-row"><svg data-agy-model-logo="gemini" class="csg-family-icon agy-model-logo agy-gemini-logo shrink-0 select-none" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-base)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-b)"/></svg><span>Gemini Hydrogen <span class="opacity-70">Medium</span></span></span>
+                  <span class="csg-check" aria-hidden="true"></span>
+                </button>
+                <div class="csg-menu-sep" role="separator"></div>
+                <button type="button" class="csg-menu-item" role="menuitem" data-model-action="view_usage">
+                  <span>View Usage</span>
+                  <span aria-hidden="true">&#x203a;</span>
+                </button>
+              </div>
+
+              <!-- 3. Execution Mode Menu (parity/dom/menus/diffs/10_execution_mode_menu.json: 980, 737, 406x173) -->
+              <div data-composer-menu="execution_mode_menu" class="csg-composer-menu agy-overlay surface-glass" role="menu" hidden>
+                <div class="csg-menu-header" role="presentation">Local Permissions</div>
+                <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-mode-value="Request Review">
+                  <div>
+                    <span>Request Review</span>
+                    <span class="csg-menu-item-desc">Run commands in sandbox; ask before sensitive operations.</span>
+                  </div>
+                  <span class="csg-check" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-mode-value="Auto">
+                  <div>
+                    <span>Auto</span>
+                    <span class="csg-menu-item-desc">Automatically decide if commands run.</span>
+                  </div>
+                  <span class="csg-check" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="true" data-mode-value="Turbo">
+                  <div>
+                    <span>Turbo <span class="csg-menu-badge">From settings</span></span>
+                    <span class="csg-menu-item-desc">Run all commands without restrictions.</span>
+                  </div>
+                  <span class="csg-check" aria-hidden="true">&#x2713;</span>
+                </button>
+              </div>
+
+              <!-- 4. Workspace Picker Menu (parity/dom/menus/diffs/11_workspace_picker.json: 662, 456, 248x378) -->
+              <div data-composer-menu="workspace_picker" class="csg-composer-menu agy-overlay surface-glass" role="menu" hidden>
+                <input data-role="csg-workspace-search" class="csg-menu-search" type="search" aria-label="Search Projects" placeholder="Search Projects" />
+                <div data-role="csg-workspace-list" class="csg-menu-scroll" role="group">
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="true" data-workspace="cantseegravity"><span>cantseegravity</span><span class="csg-check">&#x2713;</span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="vibeos"><span>vibeos</span><span class="csg-check"></span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="holyWisp"><span>holyWisp</span><span class="csg-check"></span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="KrunkNative"><span>KrunkNative</span><span class="csg-check"></span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="powerMouse"><span>powerMouse</span><span class="csg-check"></span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="infra"><span>infra</span><span class="csg-check"></span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="holt"><span>holt</span><span class="csg-check"></span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="fracital"><span>fracital</span><span class="csg-check"></span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="kewl"><span>kewl</span><span class="csg-check"></span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="poppytroppy"><span>poppytroppy</span><span class="csg-check"></span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="estrogen"><span>estrogen</span><span class="csg-check"></span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="wisp.baby"><span>wisp.baby</span><span class="csg-check"></span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="FlyingGorilla"><span>FlyingGorilla</span><span class="csg-check"></span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="abstractv2"><span>abstractv2</span><span class="csg-check"></span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="website2"><span>website2</span><span class="csg-check"></span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="SystemYA"><span>SystemYA</span><span class="csg-check"></span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="home"><span>home</span><span class="csg-check"></span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="stompV1"><span>stompV1</span><span class="csg-check"></span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="cloaks-fracital"><span>cloaks-fracital</span><span class="csg-check"></span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="specifications"><span>specifications</span><span class="csg-check"></span></button>
+                  <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-workspace="CLI Project"><span>CLI Project</span><span class="csg-check"></span></button>
+                </div>
+                <div class="csg-menu-sep" role="separator"></div>
+                <button type="button" class="csg-menu-item" role="menuitem" aria-label="Select a folder." data-workspace-action="new"><span>New Project</span></button>
+                <button type="button" class="csg-menu-item" role="menuitem" data-workspace="No Project"><span>No Project</span></button>
+              </div>
+
+              <!-- 5. DESIGN: Branch Picker (12_checkout_picker returned not_found in capture) -->
+              <div data-composer-menu="checkout_picker" class="csg-composer-menu agy-overlay surface-glass" role="menu" data-design="true" hidden>
+                <div class="csg-menu-header" role="presentation">Branch (DESIGN)</div>
+                <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="true" data-env-value="main">
+                  <span>main</span>
+                  <span class="csg-check">&#x2713;</span>
+                </button>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="composer.js"></script>
+</body>
+</html>
