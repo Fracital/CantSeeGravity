@@ -2,7 +2,7 @@
 
 Glyphs: total=12 pass=12 fail=0
 Selections: total=3 pass=3 fail=0
-Properties/Settings: opened=true tabs=11/11 controls_changed=2/2 escape_closed=true exceptions=0
+Properties/Settings: opened=false tabs=0/0 controls_changed=0/0 escape_closed=false exceptions=0
 
 | Menu | Item Label | Size | Stroke | Path Hash | Status |
 | --- | --- | --- | --- | --- | --- |

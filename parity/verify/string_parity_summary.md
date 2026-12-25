@@ -1,4 +1,4 @@
-# Literal String Parity Audit (dist/web/index.html)
+# Literal String Parity Audit (https://cantseegravity.int.eli.gift/)
 
 Captured: total=62 static=20 dynamic_excluded=42
 Static Literal Match (zero normalization): match=20/20 mismatch=0

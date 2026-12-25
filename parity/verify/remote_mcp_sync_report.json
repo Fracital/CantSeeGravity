@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T07:53:50.937Z",
+  "generated_at": "2026-12-25T08:16:20.105Z",
   "target": "https://cantseegravity.int.eli.gift/",
   "viewport": {
     "width": 1829,
@@ -70,7 +70,7 @@
       "name": "holywisp_mcp_live_e2e",
       "seat": "@orchestrator @infra",
       "status": "PASS",
-      "detail": "server=holywisp-mcp/2.0.0-c11 tools=120 hw_ci=true callOk=true disc=true prefix={\"ok\":false,\"run\":{\"id\":\"6b2e20f9-408d\",\"repo\":\"e9x/cantseegravity\",\"slug\":\"cantseegravity"
+      "detail": "server=holywisp-mcp/2.0.0-c11 tools=120 hw_ci=true callOk=true disc=true prefix={\"ok\":true,\"run\":{\"id\":\"6b2e2557-ff46\",\"repo\":\"e9x/cantseegravity\",\"slug\":\"cantseegravity\""
     }
   ],
   "mcp_e2e": {
@@ -89,7 +89,7 @@
       "action": "latest",
       "repo": "cantseegravity"
     },
-    "callResultPrefix": "{\"ok\":false,\"run\":{\"id\":\"6b2e20f9-408d\",\"repo\":\"e9x/cantseegravity\",\"slug\":\"cantseegravity\",\"branch\":\"main\",\"sha\":\"4768a334c28d69ccb7b02df2fc7e795f61680036\",\"event\":\"push\",\"state\":",
+    "callResultPrefix": "{\"ok\":true,\"run\":{\"id\":\"6b2e2557-ff46\",\"repo\":\"e9x/cantseegravity\",\"slug\":\"cantseegravity\",\"branch\":\"main\",\"sha\":\"cf0d1a195de0208a75d0a356158ffdac70162707\",\"event\":\"push\",\"state\":\"",
     "disconnected": true,
     "error": null
   }

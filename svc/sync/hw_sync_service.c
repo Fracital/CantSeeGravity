@@ -933,10 +933,71 @@ static void *agy_sync_init(const hw_app_host_ctx *host, char *err, size_t err_ca
     return st;
 }
 
+static int verify_device_cookie_only(
+    agy_sync_state *st,
+    const hw_app_http_req *req,
+    char out_dev[CSG_TRUST_ID_LEN]
+) {
+    /* Security gate: reject ?token= query parameter outright. */
+    if (req->query && strstr(req->query, "token=") != NULL) {
+        return 401;
+    }
+    if (!st->enforce_device_trust || st->trust_store_path[0] == '\0') {
+        return 401;
+    }
+    const char *cookie_hdr = find_header(req, "Cookie");
+    char cookie_tok[128];
+    if (!extract_cookie_value(cookie_hdr, "__Host-csg_device", cookie_tok, sizeof(cookie_tok))) {
+        return 401;
+    }
+    (void)csg_trust_load_file(&st->trust_store, st->trust_store_path);
+    uint64_t now_sec = (uint64_t)(now_wall_ms() / 1000LL);
+
+    /* If X-CSG-Device-Id is provided, verify that specific device; otherwise scan trusted devices. */
+    const char *dev_hdr = find_header(req, "X-CSG-Device-Id");
+    if (dev_hdr && dev_hdr[0] != '\0') {
+        char dev_trunc[CSG_TRUST_ID_LEN];
+        snprintf(dev_trunc, sizeof(dev_trunc), "%.63s", dev_hdr);
+        if (csg_trust_verify_request(&st->trust_store, dev_trunc, cookie_tok, now_sec)) {
+            if (out_dev) snprintf(out_dev, CSG_TRUST_ID_LEN, "%s", dev_trunc);
+            return 200;
+        }
+        return 401;
+    }
+    for (size_t i = 0; i < st->trust_store.device_count; ++i) {
+        const char *did = st->trust_store.devices[i].device_id;
+        if (did[0] != '\0' && csg_trust_verify_request(&st->trust_store, did, cookie_tok, now_sec)) {
+            if (out_dev) snprintf(out_dev, CSG_TRUST_ID_LEN, "%s", did);
+            return 200;
+        }
+    }
+    return 401;
+}
+
 static int agy_sync_on_http(void *state, const hw_app_http_req *req, hw_app_http_resp *resp) {
     agy_sync_state *st = (agy_sync_state *)state;
     if (!st || !req || !req->path || !resp) {
         return 0;
+    }
+
+    /*
+     * Enforce __Host-csg_device trust gate on /api/mcp/holywisp/ routes before
+     * proxy_pass forwards to devbox: return 401 if cookie is absent, forged,
+     * expired, or revoked; return 0 (pass through to proxy_pass) when trusted.
+     */
+    if (strncmp(req->path, "/api/mcp/holywisp/", 18u) == 0) {
+        pthread_mutex_lock(&st->mu);
+        char dev_id[CSG_TRUST_ID_LEN] = {0};
+        int code = verify_device_cookie_only(st, req, dev_id);
+        if (code != 200) {
+            audit_append(st, "mcp_gate_deny", dev_id, dev_id, req->client_ip, "denied");
+            pthread_mutex_unlock(&st->mu);
+            (void)hw_app_http_resp_set_json(resp, 401, "{\"ok\":false,\"error\":\"untrusted device\"}");
+            return 1;
+        }
+        audit_append(st, "mcp_gate_allow", dev_id, dev_id, req->client_ip, "ok");
+        pthread_mutex_unlock(&st->mu);
+        return 0; /* Pass through to cantseegravity.conf proxy_pass */
     }
     if (strcmp(req->path, "/v1/sync/health") == 0 || strcmp(req->path, "/_hw/health") == 0) {
         char out[256];
@@ -1023,8 +1084,8 @@ int hw_app_health_v1(void *state, char *detail, size_t detail_cap) {
 static const hw_app_module g_agy_sync_mod = {
     .abi_version = HW_APP_ABI_VERSION,
     .name = "agy_sync",
-    .default_mounts = {"/v1/sync/", "/v1/trust/", "/_hw/health"},
-    .default_mount_count = 3,
+    .default_mounts = {"/v1/sync/", "/v1/trust/", "/api/mcp/holywisp/", "/_hw/health"},
+    .default_mount_count = 4,
     .init = agy_sync_init,
     .on_http = agy_sync_on_http,
     .on_ws = NULL,

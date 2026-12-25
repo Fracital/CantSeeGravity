@@ -13,4 +13,4 @@ Summary: total=9 pass=9 fail=0
 | sync_state_click | @ui-shell @sync | PASS | text="Sync Chain (holyWisp Identity, E2EE Opaque): synced Sync Now" events=1 |
 | disconnect_revoke_and_escape_close | @ui-shell @infra | PASS | afterDisconnect=Disconnected afterRevoke=REVOKED/Disconnected escClosed=true |
 | zero_secrets_and_zero_exceptions | @oauth @infra @ui-shell | PASS | urlHit=false domHit=false lsHit=false ssHit=false exceptions=0 |
-| holywisp_mcp_live_e2e | @orchestrator @infra | PASS | server=holywisp-mcp/2.0.0-c11 tools=120 hw_ci=true callOk=true disc=true prefix={"ok":false,"run":{"id":"6b2e20f9-408d","repo":"e9x/cantseegravity","slug":"cantseegravity |
+| holywisp_mcp_live_e2e | @orchestrator @infra | PASS | server=holywisp-mcp/2.0.0-c11 tools=120 hw_ci=true callOk=true disc=true prefix={"ok":true,"run":{"id":"6b2e2557-ff46","repo":"e9x/cantseegravity","slug":"cantseegravity" |

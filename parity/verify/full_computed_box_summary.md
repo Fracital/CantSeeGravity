@@ -1,7 +1,7 @@
 # Full Computed Box & Style Audit (https://cantseegravity.int.eli.gift/)
 
-Visible live nodes: 137 | Matched vs parity/css/computed_styles.json: 73
-Result: pass=66 theme_diff=7 fail=0
+Visible live nodes: 154 | Matched vs parity/css/computed_styles.json: 81
+Result: pass=69 theme_diff=7 fail=5
 
 | Node | Match | Cap idx | Icon | Status | Real Diffs | Theme Diffs |
 | --- | --- | ---: | --- | --- | --- | --- |
@@ -21,8 +21,8 @@ Result: pass=66 theme_diff=7 fail=0
 | #sidebar-pane | aria | 10 | - | THEME_DIFF | 0 | bg-alpha(sidebar_frosted_glass(parity/css/stylesheets/live.css:2252-2257)) |
 | #sidebar-top-spacer | tag+text | 894 | - | PASS | 0 | - |
 | #sidebar-header-wordmark | tag+text | 896 | - | PASS | 0 | - |
-| div("New Conversation Automat") | tag+text | 12 | - | PASS | 0 | - |
-| #new-conversation-button | tag+text | 14 | 16x16 | THEME_DIFF | 0 | bg-alpha(nav_link_transparent_over_glass(parity/css/stylesheets/live.css:2252-2257 + media_1798176681725_5f272aaf.png)) |
+| div("New Conversation Ctrl+Sh") | tag+rect | 12 | - | PASS | 0 | - |
+| #new-conversation-button | id+rect | 14 | 16x16 | THEME_DIFF | 0 | bg-alpha(nav_link_transparent_over_glass(parity/css/stylesheets/live.css:2252-2257 + media_1798176681725_5f272aaf.png)) |
 | span("") | tag+rect | 15 | 16x16 | PASS | 0 | - |
 | svg("") | tag+rect | 23 | - | PASS | 0 | - |
 | span("New Conversation") | tag+text | 19 | - | PASS | 0 | - |
@@ -34,8 +34,10 @@ Result: pass=66 theme_diff=7 fail=0
 | span("") | tag+rect | 28 | 16x16 | PASS | 0 | - |
 | span("Plugins") | tag+text | 32 | - | PASS | 0 | - |
 | #sidebar-divider | id+rect | 33 | - | PASS | 0 | - |
-| div("Projects Conversations") | tag+rect | 34 | - | PASS | 0 | - |
+| div("Pinned Unread Projects C") | tag+rect | 34 | - | PASS | 0 | - |
 | #conversation-list-sidebar | id+rect | 35 | - | PASS | 0 | - |
+| span("Pinned") | tag+text | 47 | - | FAIL | line-height: 20px vs 16px; overflow-x: visible vs hidden; overflow-y: visible vs hidden | - |
+| span("Unread") | tag+text | 336 | - | FAIL | line-height: 20px vs 16px; overflow-x: visible vs hidden; overflow-y: visible vs hidden | - |
 | div("Projects") | tag+rect | 39 | - | THEME_DIFF | 0 | bg-alpha(sidebar_section_header_glass(parity/css/stylesheets/live.css:2252-2257 (bg-sidebar translucent in Christmas glass))) |
 | #projects-section-header | id+rect | 45 | - | PASS | 0 | - |
 | [data-testid="sidebar-add-project-button"] | aria | 342 | 14x14 | PASS | 0 | - |
@@ -56,7 +58,13 @@ Result: pass=66 theme_diff=7 fail=0
 | svg("") | tag+rect | 914 | - | PASS | 0 | - |
 | #home-scroll | id+rect | 786 | - | PASS | 0 | - |
 | #csg-slot-composer | id+rect | 795 | - | PASS | 0 | - |
-| div("cantseegravity main Orch") | tag+rect | 796 | - | PASS | 0 | - |
+| div("cantseegravity main This") | tag+rect | 796 | - | PASS | 0 | - |
+| #csg-composer-workspace-bar | id+rect | 824 | - | FAIL | line-height: 16px vs 20px | - |
+| #csg-workspace-picker | tag+text | 832 | 14x14 | FAIL | line-height: 16px vs 20px | - |
+| svg("") | tag+rect | 834 | - | PASS | 0 | - |
+| #csg-workspace-label | tag+text | 132 | - | FAIL | line-height: 16px vs 20px; overflow-x: visible vs hidden; overflow-y: visible vs hidden | - |
+| svg("") | tag+rect | 837 | - | PASS | 0 | - |
+| svg("") | tag+rect | 842 | - | PASS | 0 | - |
 | #antigravity.agentSidePanelInputBox | tag+text | 856 | - | PASS | 0 | - |
 | [data-testid="holiday-snow-overlay"] | tag+rect | 797 | - | PASS | 0 | - |
 | #csg-snow-canvas | id+rect | 819 | - | PASS | 0 | - |

@@ -153,12 +153,12 @@
     ]
   },
   "properties": {
-    "opened": true,
-    "tabCount": 11,
-    "tabsClicked": 11,
-    "controlsTested": 2,
-    "controlsChanged": 2,
-    "escapedClosed": true,
+    "opened": false,
+    "tabCount": 0,
+    "tabsClicked": 0,
+    "controlsTested": 0,
+    "controlsChanged": 0,
+    "escapedClosed": false,
     "exceptions": 0
   }
 }

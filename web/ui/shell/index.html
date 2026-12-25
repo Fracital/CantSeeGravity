@@ -257,10 +257,10 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                     <div class="relative flex-1 min-h-0 overflow-y-auto outline-none flex flex-col py-3" style="gap: 14px;">
                       <div id="conversation-list-sidebar" data-testid="conversation-list-sidebar" class="relative w-full h-full overflow-visible overscroll-none outline-none px-2">
                         <div class="sr-only" aria-hidden="false">
-                          <span>Pinned</span>
+                          <span class="text-xs leading-4 overflow-hidden">Pinned</span>
                           <button type="button" aria-label="Pinned Actions"></button>
                           <button type="button" aria-label="Customize Sidebar"></button>
-                          <span>Unread</span>
+                          <span class="text-xs leading-4 overflow-hidden">Unread</span>
                         </div>
                         <div class="flex items-center justify-between select-none pl-2 py-1 pr-1 z-10 bg-sidebar">
                           <h2 id="projects-section-header" class="text-xs select-none m-0 text-muted-foreground font-medium">Projects</h2>
@@ -403,10 +403,10 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                       <div class="csg-composer-wrap">
                         <button id="csg-composer-seasonal-hat" type="button" aria-label="Holiday gift" data-seasonal-hat="false" hidden class="absolute left-0 top-0 cursor-pointer select-none rounded-xl border-0 bg-transparent p-0 z-[5]"></button>
                         <div data-role="csg-composer-holiday-notice" role="region" aria-label="Holiday reset gift" class="relative overflow-hidden" hidden></div>
-                        <div id="csg-composer-workspace-bar" data-only-destination="NewRun" class="csg-workspace-bar flex items-center gap-1 px-2 pb-0 text-xs text-secondary-foreground">
-                          <button id="csg-workspace-picker" type="button" data-testid="project-selector-trigger" aria-label="Select project" aria-haspopup="menu" aria-expanded="false" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer">
+                        <div id="csg-composer-workspace-bar" data-only-destination="NewRun" class="csg-workspace-bar flex items-center gap-1 px-2 pb-0 text-xs leading-5 text-secondary-foreground">
+                          <button id="csg-workspace-picker" type="button" data-testid="project-selector-trigger" aria-label="Select project" aria-haspopup="menu" aria-expanded="false" class="inline-flex items-center gap-1.5 px-2 py-1 leading-5 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer">
                             <svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-76" /></svg>
-                            <span id="csg-workspace-label">cantseegravity</span>
+                            <span id="csg-workspace-label" class="leading-5 overflow-hidden">cantseegravity</span>
                             <svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-77" /></svg>
                           </button>
                           <button id="csg-branch-picker" type="button" aria-label="Select branch" aria-haspopup="menu" aria-expanded="false" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer">

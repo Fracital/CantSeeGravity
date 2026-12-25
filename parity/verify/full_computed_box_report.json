@@ -4,11 +4,11 @@
     "width": 1829,
     "height": 983
   },
-  "visible_live_nodes": 137,
-  "matched": 73,
-  "pass": 66,
+  "visible_live_nodes": 154,
+  "matched": 81,
+  "pass": 69,
   "theme_diff": 7,
-  "fail": 0,
+  "fail": 5,
   "results": [
     {
       "node": "#root",
@@ -167,8 +167,8 @@
       "theme_diffs": []
     },
     {
-      "node": "div(\"New Conversation Automat\")",
-      "matchBy": "tag+text",
+      "node": "div(\"New Conversation Ctrl+Sh\")",
+      "matchBy": "tag+rect",
       "cap_idx": 12,
       "iconSize": null,
       "status": "PASS",
@@ -177,7 +177,7 @@
     },
     {
       "node": "#new-conversation-button",
-      "matchBy": "tag+text",
+      "matchBy": "id+rect",
       "cap_idx": 14,
       "iconSize": [
         16,
@@ -304,7 +304,7 @@
       "theme_diffs": []
     },
     {
-      "node": "div(\"Projects Conversations\")",
+      "node": "div(\"Pinned Unread Projects C\")",
       "matchBy": "tag+rect",
       "cap_idx": 34,
       "iconSize": null,
@@ -319,6 +319,32 @@
       "iconSize": null,
       "status": "PASS",
       "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "span(\"Pinned\")",
+      "matchBy": "tag+text",
+      "cap_idx": 47,
+      "iconSize": null,
+      "status": "FAIL",
+      "diffs": [
+        "line-height: 20px vs 16px",
+        "overflow-x: visible vs hidden",
+        "overflow-y: visible vs hidden"
+      ],
+      "theme_diffs": []
+    },
+    {
+      "node": "span(\"Unread\")",
+      "matchBy": "tag+text",
+      "cap_idx": 336,
+      "iconSize": null,
+      "status": "FAIL",
+      "diffs": [
+        "line-height: 20px vs 16px",
+        "overflow-x: visible vs hidden",
+        "overflow-y: visible vs hidden"
+      ],
       "theme_diffs": []
     },
     {
@@ -516,9 +542,74 @@
       "theme_diffs": []
     },
     {
-      "node": "div(\"cantseegravity main Orch\")",
+      "node": "div(\"cantseegravity main This\")",
       "matchBy": "tag+rect",
       "cap_idx": 796,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#csg-composer-workspace-bar",
+      "matchBy": "id+rect",
+      "cap_idx": 824,
+      "iconSize": null,
+      "status": "FAIL",
+      "diffs": [
+        "line-height: 16px vs 20px"
+      ],
+      "theme_diffs": []
+    },
+    {
+      "node": "#csg-workspace-picker",
+      "matchBy": "tag+text",
+      "cap_idx": 832,
+      "iconSize": [
+        14,
+        14
+      ],
+      "status": "FAIL",
+      "diffs": [
+        "line-height: 16px vs 20px"
+      ],
+      "theme_diffs": []
+    },
+    {
+      "node": "svg(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 834,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#csg-workspace-label",
+      "matchBy": "tag+text",
+      "cap_idx": 132,
+      "iconSize": null,
+      "status": "FAIL",
+      "diffs": [
+        "line-height: 16px vs 20px",
+        "overflow-x: visible vs hidden",
+        "overflow-y: visible vs hidden"
+      ],
+      "theme_diffs": []
+    },
+    {
+      "node": "svg(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 837,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "svg(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 842,
       "iconSize": null,
       "status": "PASS",
       "diffs": [],
