@@ -55,8 +55,9 @@ int main(void) {
 	}
 
 	/* Spot-check key reference actions from menu.js, tray.js, and main.js */
-	CHECK(strcmp(csg_uikit_context_menus_resolve_action("app_logo_menu", "app_zoom_in"), "ipc:hub-zoom-in") == 0);
-	CHECK(strcmp(csg_uikit_context_menus_resolve_action("app_logo_menu", "app_docs"), "url:https://antigravity.google/docs") == 0);
+	CHECK(strcmp(csg_uikit_context_menus_resolve_action("app_logo_menu", "app_file"), "menu:app_file") == 0);
+	CHECK(strcmp(csg_uikit_context_menus_resolve_action("app_logo_menu", "app_zoom"), "menu:app_zoom") == 0);
+	CHECK(csg_uikit_context_menus_resolve_action("app_logo_menu", "app_version") == NULL);
 	CHECK(csg_uikit_context_menus_resolve_action("tray_context_menu", "tray_running_agents") == NULL);
 	CHECK(strcmp(csg_uikit_context_menus_resolve_action("tray_context_menu", "tray_quit"), "ipc:app.quit") == 0);
 	CHECK(strcmp(csg_uikit_context_menus_resolve_action("chat_message_context_menu", "msg_copy"), "chat:copy_message") == 0);

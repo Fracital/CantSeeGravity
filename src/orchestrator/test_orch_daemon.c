@@ -1,0 +1,147 @@
+#define _XOPEN_SOURCE 700
+#define main csg_orch_daemon_main
+#include "csg_orch_daemon.c"
+#undef main
+
+#include <assert.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <unistd.h>
+
+static int http_get_local(uint16_t port, const char *path, char *resp, size_t cap) {
+	int fd = socket(AF_INET, SOCK_STREAM, 0);
+	if (fd < 0) return -1;
+	struct sockaddr_in sa;
+	memset(&sa, 0, sizeof(sa));
+	sa.sin_family = AF_INET;
+	sa.sin_port = htons(port);
+	sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	if (connect(fd, (struct sockaddr *)&sa, sizeof(sa)) != 0) {
+		close(fd);
+		return -1;
+	}
+	char req[512];
+	int rlen = snprintf(
+		req, sizeof(req),
+		"GET %s HTTP/1.1\r\nHost: 127.0.0.1:%u\r\nConnection: close\r\n\r\n",
+		path, (unsigned)port
+	);
+	ssize_t wr = write(fd, req, (size_t)rlen);
+	if (wr != rlen) {
+		close(fd);
+		return -1;
+	}
+	size_t tot = 0u;
+	while (tot + 1u < cap) {
+		ssize_t rd = read(fd, resp + tot, cap - 1u - tot);
+		if (rd <= 0) break;
+		tot += (size_t)rd;
+	}
+	resp[tot] = '\0';
+	close(fd);
+	int code = 0;
+	if (sscanf(resp, "HTTP/1.%*d %d", &code) != 1) return -1;
+	return code;
+}
+
+static uint16_t pick_free_port(void) {
+	int fd = socket(AF_INET, SOCK_STREAM, 0);
+	assert(fd >= 0);
+	struct sockaddr_in sa;
+	memset(&sa, 0, sizeof(sa));
+	sa.sin_family = AF_INET;
+	sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	sa.sin_port = 0;
+	assert(bind(fd, (struct sockaddr *)&sa, sizeof(sa)) == 0);
+	socklen_t slen = sizeof(sa);
+	assert(getsockname(fd, (struct sockaddr *)&sa, &slen) == 0);
+	uint16_t port = ntohs(sa.sin_port);
+	close(fd);
+	return port;
+}
+
+int main(void) {
+	uint16_t port = pick_free_port();
+	char port_str[16];
+	snprintf(port_str, sizeof(port_str), "%u", (unsigned)port);
+
+	pid_t child = fork();
+	assert(child >= 0);
+	if (child == 0) {
+		int dn = open("/dev/null", O_WRONLY);
+		if (dn >= 0) {
+			dup2(dn, STDOUT_FILENO);
+			dup2(dn, STDERR_FILENO);
+			close(dn);
+		}
+		char *argv_d[6];
+		argv_d[0] = "csg_orch_daemon";
+		argv_d[1] = "--bind";
+		argv_d[2] = "127.0.0.1";
+		argv_d[3] = "--port";
+		argv_d[4] = port_str;
+		argv_d[5] = NULL;
+		_exit(csg_orch_daemon_main(5, argv_d));
+	}
+
+	static char resp[131072];
+	int ready = 0;
+	for (int i = 0; i < 40; i++) {
+		if (http_get_local(port, "/health", resp, sizeof(resp)) == 200) {
+			ready = 1;
+			break;
+		}
+		struct timespec ts = {0, 50000000};
+		nanosleep(&ts, NULL);
+	}
+	assert(ready == 1);
+
+	/* 1. GET /api/files?q=AGENTS&limit=20 */
+	int c_files = http_get_local(port, "/api/files?q=AGENTS&limit=20", resp, sizeof(resp));
+	assert(c_files == 200);
+	assert(strstr(resp, "\"ok\":true") != NULL);
+	assert(strstr(resp, "\"files\":[") != NULL);
+	assert(strstr(resp, "\"path\":\"AGENTS.md\"") != NULL);
+	assert(strstr(resp, "\"name\":\"AGENTS.md\"") != NULL);
+	assert(strstr(resp, "\"ext\":\"md\"") != NULL);
+
+	/* 2. GET /api/file?path=AGENTS.md (valid read) */
+	int c_file = http_get_local(port, "/api/file?path=AGENTS.md", resp, sizeof(resp));
+	assert(c_file == 200);
+	assert(strstr(resp, "\"ok\":true") != NULL);
+	assert(strstr(resp, "\"rel_path\":\"AGENTS.md\"") != NULL);
+	assert(strstr(resp, "\"name\":\"AGENTS.md\"") != NULL);
+	assert(strstr(resp, "\"truncated\":false") != NULL);
+	assert(strstr(resp, "\"binary\":false") != NULL);
+	assert(strstr(resp, "CantSeeGravity") != NULL);
+
+	/* 3. Traversal rejection -> 403 */
+	int c_trav = http_get_local(port, "/api/file?path=../../etc/passwd", resp, sizeof(resp));
+	assert(c_trav == 403);
+
+	/* 4. Sensitive paths -> 403 (.ssh, .env, *secret*, *token*, *.pem, id_*) */
+	assert(http_get_local(port, "/api/file?path=/home/dev/.ssh/id_ed25519", resp, sizeof(resp)) == 403);
+	assert(http_get_local(port, "/api/file?path=.env", resp, sizeof(resp)) == 403);
+	assert(http_get_local(port, "/api/file?path=my_secret.txt", resp, sizeof(resp)) == 403);
+	assert(http_get_local(port, "/api/file?path=api_token.json", resp, sizeof(resp)) == 403);
+	assert(http_get_local(port, "/api/file?path=cert.pem", resp, sizeof(resp)) == 403);
+
+	/* 5. Missing file -> 404 */
+	assert(http_get_local(port, "/api/file?path=does_not_exist_wave34d.txt", resp, sizeof(resp)) == 404);
+
+	/* 6. ?token= query param -> 401 */
+	assert(http_get_local(port, "/api/files?token=leak", resp, sizeof(resp)) == 401);
+
+	kill(child, SIGTERM);
+	int st = 0;
+	waitpid(child, &st, 0);
+
+	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401\n");
+	return 0;
+}

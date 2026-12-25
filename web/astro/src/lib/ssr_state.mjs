@@ -50,8 +50,8 @@ export function sanitizeSsrValue(val) {
   return val;
 }
 
-export async function verifyRequestAuth(reqOrHeaders, verifyBaseUrl = process.env.CSG_AUTH_VERIFY_URL || "http://127.0.0.1:23103") {
-  if (!reqOrHeaders) return false;
+function extractForwardAuthHeaders(reqOrHeaders) {
+  if (!reqOrHeaders) return {};
   let cookie = "";
   let auth = "";
   if (typeof reqOrHeaders.get === "function") {
@@ -62,16 +62,24 @@ export async function verifyRequestAuth(reqOrHeaders, verifyBaseUrl = process.en
     cookie = String(h.cookie || h.Cookie || "");
     auth = String(h.authorization || h.Authorization || "");
   }
+  const fwdHeaders = {};
+  if (cookie) fwdHeaders.Cookie = cookie;
+  if (auth) fwdHeaders.Authorization = auth;
+  return fwdHeaders;
+}
+
+export async function verifyRequestAuth(reqOrHeaders, verifyBaseUrl = process.env.CSG_AUTH_VERIFY_URL || "http://127.0.0.1:23103") {
+  if (!reqOrHeaders) return false;
+  const fwdHeaders = extractForwardAuthHeaders(reqOrHeaders);
+  const cookie = fwdHeaders.Cookie || "";
+  const auth = fwdHeaders.Authorization || "";
   const hasCookie = /\b(csg_session|csg_device_trust|__Host-csg_session)=[A-Za-z0-9._-]{16,}/.test(cookie);
   const hasBearer = /^Bearer\s+[A-Za-z0-9._-]{16,}$/i.test(auth.trim());
   if (!hasCookie && !hasBearer) return false;
 
   const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), 350);
+  const timer = setTimeout(() => ac.abort(), 800);
   try {
-    const fwdHeaders = {};
-    if (cookie) fwdHeaders.Cookie = cookie;
-    if (auth) fwdHeaders.Authorization = auth;
     const res = await fetch(`${verifyBaseUrl}/api/mcp/holywisp/tools`, {
       method: "GET",
       headers: fwdHeaders,
@@ -163,11 +171,15 @@ export function formatRelativeAge(raw) {
   return `${Math.floor(diffSec / 86400)}d`;
 }
 
-async function fetchJsonFast(url, timeoutMs = 400) {
+async function fetchJsonFast(url, timeoutMs = 1200, fwdHeaders = null) {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { signal: ac.signal });
+    const fetchOpts = { signal: ac.signal };
+    if (fwdHeaders && Object.keys(fwdHeaders).length > 0) {
+      fetchOpts.headers = fwdHeaders;
+    }
+    const res = await fetch(url, fetchOpts);
     if (!res.ok) return null;
     return await res.json();
   } catch {
@@ -177,14 +189,18 @@ async function fetchJsonFast(url, timeoutMs = 400) {
   }
 }
 
-async function fetchActiveTurns(baseUrl, convId, limit = 20, timeoutMs = 600) {
+async function fetchActiveTurns(baseUrl, convId, limit = 120, timeoutMs = 1500, fwdHeaders = null) {
   if (!convId || !/^[a-zA-Z0-9_-]+$/.test(convId)) return { turns: [], status: "idle", last_seq: 0 };
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), timeoutMs);
   try {
+    const fetchOpts = { signal: ac.signal };
+    if (fwdHeaders && Object.keys(fwdHeaders).length > 0) {
+      fetchOpts.headers = fwdHeaders;
+    }
     const res = await fetch(
       `${baseUrl}/api/conversations/stream?id=${encodeURIComponent(convId)}&limit=${limit}`,
-      { signal: ac.signal }
+      fetchOpts
     );
     if (!res.ok) return { turns: [], status: "idle", last_seq: 0 };
     const text = await res.text();
@@ -217,26 +233,30 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
     return anonymousSsrState();
   }
   const t0 = performance.now();
-  const [pinnedRes, projRes, convRes, modelsRes] = await Promise.all([
-    fetchJsonFast(`${baseUrl}/api/pinned`),
-    fetchJsonFast(`${baseUrl}/api/projects`),
-    fetchJsonFast(`${baseUrl}/api/conversations`),
-    fetchJsonFast(`${baseUrl}/api/models`),
+  const fwdHeaders = extractForwardAuthHeaders(opts.headers || opts.req);
+  const lastConvCookie = opts.lastConvCookie && /^[0-9a-f-]{8,64}$/i.test(opts.lastConvCookie)
+    ? opts.lastConvCookie
+    : "";
+  const knownConvId =
+    (activeConvId && /^[0-9a-f-]{8,64}$/i.test(activeConvId) ? activeConvId : "") ||
+    lastConvCookie;
+
+  const [pinnedRes, projRes, convRes, modelsRes, parallelActiveRes] = await Promise.all([
+    fetchJsonFast(`${baseUrl}/api/pinned`, 1200, fwdHeaders),
+    fetchJsonFast(`${baseUrl}/api/projects`, 1200, fwdHeaders),
+    fetchJsonFast(`${baseUrl}/api/conversations`, 1200, fwdHeaders),
+    fetchJsonFast(`${baseUrl}/api/models`, 1200, fwdHeaders),
+    knownConvId ? fetchActiveTurns(baseUrl, knownConvId, 120, 1500, fwdHeaders) : Promise.resolve(null),
   ]);
   const pinned = Array.isArray(pinnedRes?.pinned) ? pinnedRes.pinned : [];
   const projects = Array.isArray(projRes?.projects) ? projRes.projects : [];
   const conversations = Array.isArray(convRes?.conversations) ? convRes.conversations : [];
   const models = Array.isArray(modelsRes?.models) ? modelsRes.models : [];
 
-  const lastConvCookie = opts.lastConvCookie && /^[0-9a-f-]{8,64}$/i.test(opts.lastConvCookie)
-    ? opts.lastConvCookie
-    : "";
-  const resolvedConvId =
-    (activeConvId && /^[0-9a-f-]{8,64}$/i.test(activeConvId) ? activeConvId : "") ||
-    lastConvCookie ||
-    (pinned[0]?.conversation_id || pinned[0]?.id || "");
-
-  const activeRes = resolvedConvId ? await fetchActiveTurns(baseUrl, resolvedConvId, 20) : null;
+  const resolvedConvId = knownConvId || (pinned[0]?.conversation_id || pinned[0]?.id || "");
+  const activeRes = knownConvId
+    ? parallelActiveRes
+    : (resolvedConvId ? await fetchActiveTurns(baseUrl, resolvedConvId, 120, 1500, fwdHeaders) : null);
   const elapsedMs = Number((performance.now() - t0).toFixed(2));
   return sanitizeSsrValue({
     ssr: true,

@@ -29,7 +29,7 @@ import {
 } from "./context_menus.js";
 
 const TRIGGER_MAP = Object.freeze([
-  { selector: "[aria-label='Antigravity menu']", menuId: "app_logo_menu", side: "bottom", align: "start" },
+  { selector: "[aria-label='Antigravity menu']", menuId: "app_logo_menu", side: "bottom", align: "start", verbatimCtx: true },
   { selector: "[aria-label='More actions']", menuId: "titlebar_more_menu", side: "bottom", align: "end", verbatimCtx: true },
   { selector: "[aria-label^='Select project']", menuId: "workspace_picker", side: "top", align: "start" },
   { selector: "[aria-label='Select branch'], [aria-label='Select Environment']", menuId: "jj_worktree_menu", side: "top", align: "start" },
@@ -259,6 +259,7 @@ export function openMenuForTrigger(menuId, triggerEl, side, align) {
 
   let panel = null;
   if (
+    menuId === "app_logo_menu" ||
     menuId === "conversation_context_menu" ||
     menuId === "titlebar_more_menu" ||
     def === CONVERSATION_CONTEXT_MENU ||

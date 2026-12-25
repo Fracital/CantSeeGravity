@@ -8,29 +8,12 @@
  * parity/reverse/bundles/main.js. Zero heap allocs, zero idle timers.
  */
 
-/* 1. Application / Logo Chevron Menu (menu.js + main.js @12056265 app-logo-menu) */
+/* 1. Application / Logo Chevron Menu (compact 3-item menu + Version 2.43.1) */
 static const csg_ctx_menu_item_t k_ctx_app_logo[] = {
-	{ "app_new_window",    "New Window",              "Ctrl+Shift+N", "open_new_tab", "menuitem", NULL, "ipc:window.new",            1401u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "app_open_folder",   "Open Folder...",          "Ctrl+O",       "folder",       "menuitem", NULL, "ipc:dialog.open_folder",    1402u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "app_cmd_palette",   "Command Palette",         "Ctrl+Shift+P", "search",       "menuitem", NULL, "cmd:openCommandPalette",    1403u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "app_wsl_connect",   "Connect to WSL",          NULL,           NULL,           "menuitem", "wsl_distros_submenu", "ipc:wsl.list_distros", 1404u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_HAS_SUBMENU },
-	{ "app_reopen_local",  "Reopen Locally",          NULL,           NULL,           "menuitem", NULL, "ipc:wsl.reopen_locally",    1405u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "app_sep_1",         NULL,                      NULL,           NULL,           "separator",NULL, NULL,                        0u,    CSG_MENU_ITEM_SEPARATOR, CSG_MENU_FLAG_NONE },
-	{ "app_undo",          "Undo",                    "Ctrl+Z",       NULL,           "menuitem", NULL, "page:undo",                 1406u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "app_redo",          "Redo",                    "Ctrl+Shift+Z", NULL,           "menuitem", NULL, "page:redo",                 1407u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "app_cut",           "Cut",                     "Ctrl+X",       NULL,           "menuitem", NULL, "page:cut",                  1408u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "app_copy",          "Copy",                    "Ctrl+C",       "copy",         "menuitem", NULL, "page:copy",                 1409u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "app_paste",         "Paste",                   "Ctrl+V",       NULL,           "menuitem", NULL, "page:paste",                1410u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "app_select_all",    "Select All",              "Ctrl+A",       NULL,           "menuitem", NULL, "page:selectAll",            1411u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "app_sep_2",         NULL,                      NULL,           NULL,           "separator",NULL, NULL,                        0u,    CSG_MENU_ITEM_SEPARATOR, CSG_MENU_FLAG_NONE },
-	{ "app_zoom_in",       "Zoom In",                 "Ctrl+=",       NULL,           "menuitem", NULL, "ipc:hub-zoom-in",           1412u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "app_zoom_out",      "Zoom Out",                "Ctrl+-",       NULL,           "menuitem", NULL, "ipc:hub-zoom-out",          1413u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "app_reset_zoom",    "Actual Size",             "Ctrl+0",       NULL,           "menuitem", NULL, "ipc:hub-reset-zoom",        1414u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "app_reload",        "Reload",                  "Ctrl+R",       "refresh",      "menuitem", NULL, "page:reload",               1415u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "app_devtools",      "Toggle Developer Tools",  "Ctrl+Shift+I", NULL,           "menuitem", NULL, "ipc:hub-toggle-devtools",   1416u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "app_sep_3",         NULL,                      NULL,           NULL,           "separator",NULL, NULL,                        0u,    CSG_MENU_ITEM_SEPARATOR, CSG_MENU_FLAG_NONE },
-	{ "app_updates",       "Check for Updates",       NULL,           "refresh",      "menuitem", NULL, "ipc:updater.check",         1417u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "app_docs",          "Docs",                    NULL,           "globe",        "menuitem", NULL, "url:https://antigravity.google/docs", 1418u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE }
+	{ "app_file",    "File",           NULL, NULL, "menuitem",     "app_logo_file_submenu", "menu:app_file", 1401u, CSG_MENU_ITEM_ACTION,    CSG_MENU_FLAG_HAS_SUBMENU },
+	{ "app_zoom",    "Zoom",           NULL, NULL, "menuitem",     "app_logo_zoom_submenu", "menu:app_zoom", 1412u, CSG_MENU_ITEM_ACTION,    CSG_MENU_FLAG_HAS_SUBMENU },
+	{ "app_sep_1",   NULL,             NULL, NULL, "separator",    NULL,                    NULL,            0u,    CSG_MENU_ITEM_SEPARATOR, CSG_MENU_FLAG_NONE },
+	{ "app_version", "Version 2.43.1", NULL, NULL, "presentation", NULL,                    NULL,            0u,    CSG_MENU_ITEM_HEADER,    CSG_MENU_FLAG_NONE }
 };
 
 /* 2. System Tray Context Menu (asar/dist/tray.js + asar/dist/main.js) */
@@ -50,9 +33,7 @@ static const csg_ctx_menu_item_t k_ctx_chat_message[] = {
 	{ "msg_sep_1",         NULL,                    NULL,     NULL,         "separator",NULL, NULL,                    0u,    CSG_MENU_ITEM_SEPARATOR, CSG_MENU_FLAG_NONE },
 	{ "msg_retry",         "Retry from Here",       NULL,     "refresh",    "menuitem", NULL, "chat:retry_step",       1433u, CSG_MENU_ITEM_ACTION,    CSG_MENU_FLAG_NONE },
 	{ "msg_revert",        "Revert to Here",        NULL,     "unpin",      "menuitem", NULL, "chat:revert_step",      1434u, CSG_MENU_ITEM_ACTION,    CSG_MENU_FLAG_NONE },
-	{ "msg_fork",          "Fork Conversation",     NULL,     "git_fork",   "menuitem", "conversation_fork_submenu", "chat:fork_step", 1435u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_HAS_SUBMENU },
-	{ "msg_sep_2",         NULL,                    NULL,     NULL,         "separator",NULL, NULL,                    0u,    CSG_MENU_ITEM_SEPARATOR, CSG_MENU_FLAG_NONE },
-	{ "msg_raw_step",      "Inspect Step JSON",     NULL,     "info",       "menuitem", NULL, "chat:inspect_step",     1436u, CSG_MENU_ITEM_ACTION,    CSG_MENU_FLAG_NONE }
+	{ "msg_fork",          "Fork Conversation",     NULL,     "git_fork",   "menuitem", "conversation_fork_submenu", "chat:fork_step", 1435u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_HAS_SUBMENU }
 };
 
 /* 4. Link Context Menu (main.js ILb / link-context-menu-default-hint) */

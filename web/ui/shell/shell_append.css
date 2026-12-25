@@ -174,16 +174,31 @@ body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-
   display: none;
 }
 
+#csg-conversations-list {
+  margin-top: 2px !important;
+  padding-top: 0 !important;
+}
+
+#csg-conversations-list > :first-child {
+  margin-top: 0 !important;
+}
+
+#conversation-list-sidebar .group\/section-header {
+  padding-top: 4px !important;
+  padding-bottom: 2px !important;
+  margin-bottom: 0 !important;
+}
+
 #csg-slot-chat {
   scrollbar-gutter: stable;
 }
 
-/* Hide conversation-only top-right titlebar icons on Plugins and Automations views (#2018 item 1) */
-body[data-csg-destination="Plugins"] #titlebar-edit-button,
-body[data-csg-destination="Plugins"] #titlebar-more-actions,
+/* Hide conversation-only top-right titlebar icons & Overview whenever destination !== Conversation (#2018, #2105 item 2) */
+body:not([data-csg-destination="Conversation"]) #titlebar-edit-button,
+body:not([data-csg-destination="Conversation"]) #titlebar-more-actions,
+body:not([data-csg-destination="Conversation"]) #titlebar-artifacts-button,
+body:not([data-csg-destination="Conversation"]) #csg-floating-overview-host,
 body[data-csg-destination="Plugins"] #toggle-aux-sidebar,
-body[data-csg-destination="Automations"] #titlebar-edit-button,
-body[data-csg-destination="Automations"] #titlebar-more-actions,
 body[data-csg-destination="Automations"] #toggle-aux-sidebar {
   display: none !important;
 }
@@ -295,6 +310,28 @@ main#agy-home {
 
 #csg-slot-composer {
   padding-bottom: 12px !important;
+}
+
+body[data-csg-destination="NewRun"] #csg-slot-composer {
+  padding-bottom: 24px !important;
+}
+
+body[data-csg-destination="NewRun"] #home-scroll {
+  min-height: 0;
+  flex: 1 1 0%;
+  padding-top: 16px;
+  padding-bottom: 8px;
+  gap: 12px;
+}
+
+@media (max-height: 840px) {
+  body[data-csg-destination="NewRun"] #home-greeting-mark {
+    width: 80px;
+    height: 80px;
+  }
+  body[data-csg-destination="NewRun"] #home-greeting-title {
+    font-size: 26px;
+  }
 }
 
 /* Exact left titlebar button margins (#1584 E) */
@@ -487,6 +524,10 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
   border-left: 1px solid var(--border);
 }
 
+body[data-aux-open="true"][data-aux-maximized="true"] #aux-side-panel-wrap {
+  width: min(920px, 68vw);
+}
+
 /* Composer shell with snow ridge + subtle frost highlight + glass backdrop */
 .csg-composer-wrap {
   position: relative;
@@ -495,6 +536,13 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
   gap: 8px;
   width: min(768px, calc(100% - 16px));
   max-width: 100%;
+}
+
+.csg-snow-ridge,
+[data-testid="holiday-snow-ridge-hit"],
+[data-testid="holiday-snow-overlay"],
+[data-testid="holiday-frost-overlay"] {
+  pointer-events: none !important;
 }
 
 .csg-snow-ridge {
@@ -646,7 +694,7 @@ body[data-agy-theme] #agent-input-box,
   justify-content: center;
   width: 28px;
   height: 28px;
-  background: #e23a3a;
+  background: var(--primary);
   color: #ffffff;
   border: 0;
   padding: 6px;
@@ -656,7 +704,7 @@ body[data-agy-theme] #agent-input-box,
 
 [data-testid="add-context-button"]:hover,
 .csg-add-context-btn:hover {
-  background: #f13941;
+  background: var(--accent);
 }
 
 #csg-shell-send,
@@ -945,6 +993,12 @@ body[data-agy-theme] #sidebar-account-footer-button:focus-visible,
 body[data-agy-theme] [data-agy-account-anchor="1"]:focus-visible {
   outline: 2px solid var(--agy-m3-accent, #8ab4f8) !important;
   outline-offset: 2px !important;
+}
+
+#sidebar-account-footer-button:focus:not(:focus-visible),
+#csg-sidebar-ssh-footer:focus:not(:focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 body[data-agy-theme] .csg-conv-row:focus-visible,

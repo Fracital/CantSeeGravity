@@ -733,10 +733,12 @@
     "category": "navigation",
     "scope": "window",
     "winLinux": [
-      "Ctrl+["
+      "Ctrl+[",
+      "Alt+ArrowLeft"
     ],
     "macOS": [
-      "⌘["
+      "⌘[",
+      "⌥ArrowLeft"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -748,10 +750,12 @@
     "category": "navigation",
     "scope": "window",
     "winLinux": [
-      "Ctrl+]"
+      "Ctrl+]",
+      "Alt+ArrowRight"
     ],
     "macOS": [
-      "⌘]"
+      "⌘]",
+      "⌥ArrowRight"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -1635,6 +1639,18 @@
     return false;
   }
 
+  function isBrowserReservedKey(ev) {
+    if (!ev) return false;
+    if (typeof global !== "undefined" && global.electron) return false;
+    var k = (ev.key || "").toLowerCase();
+    var c = ev.code || "";
+    var mod = Boolean(ev.ctrlKey || ev.metaKey);
+    if (k === "f5" || c === "F5" || k === "f12" || c === "F12") return true;
+    if (mod && !ev.altKey && (k === "r" || c === "KeyR")) return true;
+    if (mod && ev.shiftKey && !ev.altKey && (k === "i" || c === "KeyI")) return true;
+    return false;
+  }
+
   function isTextInput(el) {
     if (!el) return false;
     var tag = (el.tagName || "").toLowerCase();
@@ -1815,9 +1831,15 @@
       global.csgBridge.dispatchAction(actionId, payload || {});
     }
 
-    var detail = { actionId: actionId, target: target, payload: payload || null, timestamp: Date.now() };
-    if (typeof CustomEvent === "function" && typeof document !== "undefined") {
-      document.dispatchEvent(new CustomEvent("csg:shortcut-action", { detail: detail }));
+    var matchedShortcut = (payload && payload.shortcut) || (entry ? displayHint(entry) : "");
+    var detail = { actionId: actionId, shortcut: matchedShortcut, target: target, payload: payload || null, timestamp: Date.now() };
+    if (typeof CustomEvent === "function") {
+      if (typeof global.dispatchEvent === "function") {
+        global.dispatchEvent(new CustomEvent("csg:shortcut", { detail: { actionId: actionId, shortcut: matchedShortcut, target: target } }));
+      }
+      if (typeof document !== "undefined") {
+        document.dispatchEvent(new CustomEvent("csg:shortcut-action", { detail: detail }));
+      }
     }
     if (typeof this.onAction === "function") {
       this.onAction(detail);
@@ -1908,26 +1930,28 @@
       });
     }
 
-    /* Global keydown + modifier-held sidebar hint tracking */
-    document.addEventListener("keydown", function (e) {
-      if ((IS_MAC && e.key === "Meta") || (!IS_MAC && e.key === "Control")) {
-        document.documentElement.setAttribute("data-sidebar-modifier-held", "true");
+    CsgShortcutsController.prototype.handleGlobalKeydown = function (e) {
+      if (isBrowserReservedKey(e)) return null;
+      if (typeof document !== "undefined" && document.documentElement) {
+        if ((IS_MAC && e.key === "Meta") || (!IS_MAC && e.key === "Control")) {
+          document.documentElement.setAttribute("data-sidebar-modifier-held", "true");
+        }
       }
-      if (self.overlayOpen && e.key === "Escape") {
-        e.preventDefault();
-        self.closeShortcutsOverlay();
-        return;
+      if (this.overlayOpen && e.key === "Escape") {
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        this.closeShortcutsOverlay();
+        return null;
       }
-      if (self.paletteOpen && e.key === "Escape") {
-        e.preventDefault();
-        self.closePalette();
-        return;
+      if (this.paletteOpen && e.key === "Escape") {
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        this.closePalette();
+        return null;
       }
 
       /* Match against registered shortcuts */
       var inInput = isTextInput(e.target);
-      for (var i = 0; i < self.shortcuts.length; i++) {
-        var entry = self.shortcuts[i];
+      for (var i = 0; i < this.shortcuts.length; i++) {
+        var entry = this.shortcuts[i];
         var combos = IS_MAC ? entry.macOS : entry.winLinux;
         if (!combos || combos.length === 0) continue;
         for (var j = 0; j < combos.length; j++) {
@@ -1935,12 +1959,17 @@
           if (!matchesEvent(e, spec)) continue;
           /* Allow modifier shortcuts inside inputs; block bare-key shortcuts inside inputs */
           if (inInput && !spec.ctrl && !spec.meta && !spec.alt) continue;
-          e.preventDefault();
-          e.stopPropagation();
-          self.dispatchAction(entry.actionId);
-          return;
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          if (typeof e.stopPropagation === "function") e.stopPropagation();
+          return this.dispatchAction(entry.actionId, { shortcut: combos[j] });
         }
       }
+      return null;
+    };
+
+    /* Global keydown + modifier-held sidebar hint tracking */
+    document.addEventListener("keydown", function (e) {
+      self.handleGlobalKeydown(e);
     }, true);
 
     document.addEventListener("keyup", function (e) {

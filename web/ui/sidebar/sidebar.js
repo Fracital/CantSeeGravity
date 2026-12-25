@@ -272,9 +272,9 @@ export function mountSidebar(container, initialData = {}) {
         const active = row.id === state.activeId ? ' data-active="true"' : "";
         const statusIndicator = row.taskRunning || row.status === "task_running"
           ? `<div class="${AGY_ROW_STATUS}">${AGY_STATUS_TASK_RUNNING_SVG}</div>`
-          : row.loading
+          : row.loading || row.is_running
             ? `<div class="${AGY_ROW_STATUS}">${AGY_STATUS_LOADING_SPINNER_HTML}</div>`
-            : row.unread
+            : row.has_unread === true && !row.pinned && !row.loading && !row.is_running
               ? `<div class="${AGY_ROW_STATUS}"><div data-testid="status-unread-dot" data-tone="${state.badgeTone}" class="relative flex items-center justify-center" style="width:16px;height:16px;"><div class="absolute h-3.5 w-3.5 bg-primary rounded-full opacity-10"></div><div class="h-1.5 w-1.5 bg-primary rounded-full"></div></div></div>`
               : row.timestamp
                 ? `<div class="${AGY_ROW_STATUS}"><span data-screenshot-volatile="true"${row.tsMs ? ` data-csg-ts="${escapeHtml(String(row.tsMs))}"` : ""} class="text-sm text-foreground opacity-60 min-w-4 shrink-0 text-right tabular-nums">${escapeHtml(row.timestamp)}</span></div>`
@@ -1196,6 +1196,17 @@ if (typeof document !== "undefined") {
         const id = String(c.conversation_id || c.id || "").trim();
         const title = String(c.title || c.name || "").trim();
         if (!title || UUID_TITLE_RE.test(title)) return null;
+        const extractProjectName = (rec) => {
+          const direct = String(rec.project || rec.project_name || rec.project_id || "").trim();
+          if (direct && !direct.includes("/")) return direct;
+          const rawWs = String(rec.workspace || rec.workspace_uris || "").trim();
+          if (!rawWs) return "";
+          const first = rawWs.split(/[,\s]+/)[0].replace(/^file:\/\//i, "").replace(/\/+$/, "");
+          const m = first.match(/\/(?:home\/[^/]+\/src|src|workspace)\/([^/]+)$/);
+          if (m && m[1]) return m[1];
+          return "";
+        };
+
         const rawTs = c.last_modified_time ?? c.updated_at ?? c.updated ?? c.timestamp ?? "";
         const tsMs = parseEpochMs(rawTs);
         const stStr = String(c.status || c.run_status || "").toLowerCase();
@@ -1206,27 +1217,25 @@ if (typeof document !== "undefined") {
             Number(c.running_tasks || c.active_tasks || 0) > 0
         );
         const loading = Boolean(
-          c.loading ||
-            c.running ||
-            c.is_running ||
+          c.is_running === true ||
+            c.loading === true ||
+            c.running === true ||
             (!taskRunning && /running|active|in_progress|working/.test(stStr))
         );
-        const unread = Boolean(
-          c.unread ||
-            c.is_unread ||
-            c.has_unread ||
-            Number(c.unread_count || 0) > 0
-        );
+        const pinned = Boolean(c.pinned);
+        const hasUnread = c.has_unread === true;
         return {
           id: id || title,
           title,
           href: c.href || `/c/${encodeURIComponent(id || title)}`,
           age: formatRelativeAge(rawTs),
           tsMs,
-          unread,
+          hasUnread,
+          unread: hasUnread,
           loading,
           taskRunning,
-          pinned: Boolean(c.pinned),
+          pinned,
+          project: extractProjectName(c),
         };
       };
 
@@ -1248,20 +1257,25 @@ if (typeof document !== "undefined") {
 
       let activeConvId = "";
       let activeProjId = "";
-      const collapsedProjects = new Set();
+      let cachedProjects = [];
+      let cachedConversations = [];
+      const expandedProjects = new Set();
+      const expandedProjectShowAll = new Set();
       try {
         activeConvId = new URLSearchParams(window.location.search).get("c") || "";
       } catch (_) {}
 
       const syncActiveRowHighlight = (convId) => {
         activeConvId = String(convId || "");
-        if (!shellConvList) return;
-        shellConvList.querySelectorAll('[data-testid="conversation-row-sidebar"]').forEach((el) => {
-          const isSel = Boolean(activeConvId && el.dataset.cascadeId === activeConvId);
-          el.dataset.selected = isSel ? "true" : "false";
-          el.style.setProperty("--row-bg", isSel ? "var(--sidebar-secondary)" : "var(--sidebar)");
-          el.style.backgroundColor = isSel ? "var(--sidebar-secondary)" : "";
-          el.style.color = isSel ? "var(--foreground)" : "";
+        const roots = [shellConvList, shellProjList].filter(Boolean);
+        roots.forEach((rootEl) => {
+          rootEl.querySelectorAll('[data-testid="conversation-row-sidebar"]').forEach((el) => {
+            const isSel = Boolean(activeConvId && el.dataset.cascadeId === activeConvId);
+            el.dataset.selected = isSel ? "true" : "false";
+            el.style.setProperty("--row-bg", isSel ? "var(--sidebar-secondary)" : "var(--sidebar)");
+            el.style.backgroundColor = isSel ? "var(--sidebar-secondary)" : "";
+            el.style.color = isSel ? "var(--foreground)" : "";
+          });
         });
       };
 
@@ -1324,35 +1338,129 @@ if (typeof document !== "undefined") {
       };
       hydrateShellSidebarAnchors();
 
+      const renderConversationRowHtml = (row) => {
+        const isSel = Boolean(activeConvId && row.id === activeConvId);
+        const selStyle = isSel
+          ? "--row-bg: var(--sidebar-secondary); background-color: var(--sidebar-secondary); color: var(--foreground);"
+          : "--row-bg: var(--sidebar);";
+        const statusParts = [];
+        if (row.taskRunning) statusParts.push(AGY_STATUS_TASK_RUNNING_SVG);
+        if (row.loading) statusParts.push(AGY_STATUS_LOADING_SPINNER_HTML);
+        if (!statusParts.length && row.hasUnread && !row.pinned && !row.loading) {
+          statusParts.push(AGY_STATUS_UNREAD_DOT_HTML);
+        }
+        if (!statusParts.length && row.age) {
+          statusParts.push(
+            `<span data-screenshot-volatile="true"${row.tsMs ? ` data-csg-ts="${escapeHtml(String(row.tsMs))}"` : ""} class="text-sm text-foreground opacity-60 min-w-4 shrink-0 text-right tabular-nums">${escapeHtml(row.age)}</span>`
+          );
+        }
+        const statusHtml = statusParts.length
+          ? `<div class="${AGY_ROW_STATUS}">${statusParts.join("")}</div>`
+          : "";
+        return `
+          <div class="pb-[1px]">
+            <div draggable="true" data-testid="conversation-row-sidebar" data-cascade-id="${escapeHtml(row.id)}" data-row-id="${escapeHtml(row.id)}" data-pinned="${row.pinned ? "true" : "false"}" data-subtext="" data-selected="${isSel ? "true" : "false"}" class="${AGY_SIDEBAR_ROW}" style="${selStyle}">
+              <a href="${escapeHtml(row.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(row.title)}" draggable="false"></a>
+              <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
+                <div class="flex flex-col items-start min-w-0 transition-opacity w-full text-secondary-foreground group-hover:text-foreground">
+                  <div class="flex items-center gap-1.5 min-w-0 w-full">
+                    <span class="truncate inline-block truncate text-left w-full">${escapeHtml(row.title)}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="relative flex items-center shrink-0 ml-2 pointer-events-none">
+                <div class="relative flex items-center min-h-[1lh]">
+                  <div class="${AGY_ROW_ACTIONS}" style="background: linear-gradient(to right, transparent 0%, var(--row-bg) 25%);">
+                    <button type="button" class="${AGY_ICON_BTN_MD}" data-testid="conversation-archive-button" data-action="archive" data-row-id="${escapeHtml(row.id)}" aria-label="Archive conversation">${svgHtml("archive", 16)}</button>
+                    <button type="button" class="${AGY_ICON_BTN_MD}" data-testid="conversation-kebab" data-action="kebab" data-row-id="${escapeHtml(row.id)}" aria-label="More options" aria-haspopup="menu" aria-expanded="false">${svgHtml("moreVert", 16)}</button>
+                  </div>
+                  ${statusHtml}
+                </div>
+              </div>
+            </div>
+          </div>`;
+      };
+
+      const bindConversationRowActions = (rootEl) => {
+        if (!rootEl) return;
+        rootEl.querySelectorAll('[data-testid="conversation-row-sidebar"] a').forEach((a) => {
+          a.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            const rid = a.closest("[data-row-id]").dataset.rowId;
+            const row = cachedConversations.find((x) => x.id === rid) || null;
+            syncActiveRowHighlight(rid);
+            notifyCore(SIDEBAR_EVENTS.selectRow, rid);
+            window.dispatchEvent(new CustomEvent("csg:open-conversation", { detail: { conversationId: rid, row } }));
+          });
+        });
+        rootEl.querySelectorAll('[data-testid="conversation-archive-button"]').forEach((btn) => {
+          btn.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const rid = btn.dataset.rowId;
+            notifyCore(SIDEBAR_EVENTS.archiveRow, rid);
+            cachedConversations = cachedConversations.filter((x) => x.id !== rid);
+            renderIntoShell(cachedConversations);
+          });
+        });
+      };
+
       const renderProjectsIntoShell = (projects = []) => {
         if (!shellProjList || !Array.isArray(projects)) return;
         const norm = projects.map(normalizeProject).filter(Boolean);
+        cachedProjects = norm;
         if (norm.length === 0) return;
         shellProjList.innerHTML = norm
           .map((proj) => {
             const isSel = activeProjId === proj.id;
+            const isExpanded = expandedProjects.has(proj.id);
             const selStyle = isSel
               ? "--row-bg: var(--sidebar-secondary); background-color: var(--sidebar-secondary); color: var(--foreground);"
               : "--row-bg: var(--sidebar);";
+            let childrenHtml = "";
+            if (isExpanded) {
+              const pnameLower = proj.name.toLowerCase();
+              const projConvs = cachedConversations.filter(
+                (r) => r.project && r.project.toLowerCase() === pnameLower
+              );
+              const unpinned = projConvs.filter((r) => !r.pinned);
+              const pinnedCount = projConvs.length - unpinned.length;
+              if (unpinned.length > 0) {
+                const showAll = expandedProjectShowAll.has(proj.id);
+                const visible = showAll ? unpinned : unpinned.slice(0, 5);
+                const extra = unpinned.length - visible.length;
+                const moreBtn =
+                  extra > 0
+                    ? `<button type="button" data-project-show-more="${escapeHtml(proj.id)}" class="w-full text-left px-2 py-1 text-xs text-muted-foreground hover:text-foreground cursor-pointer border-0 bg-transparent">Show ${extra} more</button>`
+                    : "";
+                childrenHtml = `<div class="pl-5 flex flex-col gap-px" data-project-children="${escapeHtml(proj.id)}">${visible.map(renderConversationRowHtml).join("")}${moreBtn}</div>`;
+              } else if (pinnedCount > 0) {
+                const label = `${pinnedCount} pinned conversation${pinnedCount === 1 ? "" : "s"}`;
+                childrenHtml = `<div class="pl-7 py-1 text-xs text-muted-foreground select-none" data-project-children="${escapeHtml(proj.id)}">${escapeHtml(label)}</div>`;
+              } else {
+                childrenHtml = `<div class="pl-7 py-1 text-xs text-muted-foreground select-none" data-project-children="${escapeHtml(proj.id)}">No conversations</div>`;
+              }
+            }
             return `
               <div class="pb-[1px]" data-project-id="${escapeHtml(proj.id)}">
-                <div class="${AGY_SIDEBAR_ROW}" data-selected="${isSel ? "true" : "false"}" style="${selStyle}">
-                  <a href="${escapeHtml(proj.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}" draggable="false"></a>
+                <div class="${AGY_SIDEBAR_ROW}" data-selected="${isSel ? "true" : "false"}" data-expanded="${isExpanded ? "true" : "false"}" style="${selStyle}">
+                  <a href="${escapeHtml(proj.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}" aria-expanded="${isExpanded ? "true" : "false"}" draggable="false"></a>
                   <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
                     <span class="shrink-0 flex items-center text-muted-foreground opacity-72">${svgHtml("folder", 14)}</span>
                     <span class="truncate text-secondary-foreground group-hover:text-foreground flex-1 min-w-0">${escapeHtml(proj.name)}</span>
                   </div>
                 </div>
+                ${childrenHtml}
               </div>`;
           })
           .join("");
-        shellProjList.querySelectorAll("[data-project-id] a").forEach((a) => {
+        shellProjList.querySelectorAll("[data-project-id] > .agy-sidebar-row > a").forEach((a) => {
           a.addEventListener("click", (ev) => {
             ev.preventDefault();
             const wrap = a.closest("[data-project-id]");
             const pid = wrap.dataset.projectId;
-            if (collapsedProjects.has(pid)) collapsedProjects.delete(pid);
-            else collapsedProjects.add(pid);
+            if (expandedProjects.has(pid)) expandedProjects.delete(pid);
+            else expandedProjects.add(pid);
             activeProjId = pid;
             const proj = norm.find((x) => x.id === pid) || null;
             renderProjectsIntoShell(norm);
@@ -1360,77 +1468,27 @@ if (typeof document !== "undefined") {
             window.dispatchEvent(new CustomEvent("csg:open-project", { detail: { projectId: pid, project: proj } }));
           });
         });
+        shellProjList.querySelectorAll("[data-project-show-more]").forEach((btn) => {
+          btn.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            expandedProjectShowAll.add(btn.dataset.projectShowMore);
+            renderProjectsIntoShell(norm);
+          });
+        });
+        bindConversationRowActions(shellProjList);
       };
 
       const renderIntoShell = (rows = []) => {
         if (!shellConvList || !Array.isArray(rows)) return;
         const norm = rows.map(normalizeRow).filter(Boolean);
-        if (norm.length === 0) return;
-        shellConvList.innerHTML = norm
-          .map((row) => {
-            const isSel = Boolean(activeConvId && row.id === activeConvId);
-            const selStyle = isSel
-              ? "--row-bg: var(--sidebar-secondary); background-color: var(--sidebar-secondary); color: var(--foreground);"
-              : "--row-bg: var(--sidebar);";
-            const statusParts = [];
-            if (row.taskRunning) statusParts.push(AGY_STATUS_TASK_RUNNING_SVG);
-            if (row.loading) statusParts.push(AGY_STATUS_LOADING_SPINNER_HTML);
-            if (!statusParts.length && row.unread) statusParts.push(AGY_STATUS_UNREAD_DOT_HTML);
-            if (!statusParts.length && row.age) {
-              statusParts.push(
-                `<span data-screenshot-volatile="true"${row.tsMs ? ` data-csg-ts="${escapeHtml(String(row.tsMs))}"` : ""} class="text-sm text-foreground opacity-60 min-w-4 shrink-0 text-right tabular-nums">${escapeHtml(row.age)}</span>`
-              );
-            }
-            const statusHtml = statusParts.length
-              ? `<div class="${AGY_ROW_STATUS}">${statusParts.join("")}</div>`
-              : "";
-            return `
-              <div class="pb-[1px]">
-                <div draggable="true" data-testid="conversation-row-sidebar" data-cascade-id="${escapeHtml(row.id)}" data-row-id="${escapeHtml(row.id)}" data-pinned="${row.pinned ? "true" : "false"}" data-subtext="" data-selected="${isSel ? "true" : "false"}" class="${AGY_SIDEBAR_ROW}" style="${selStyle}">
-                  <a href="${escapeHtml(row.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(row.title)}" draggable="false"></a>
-                  <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
-                    <div class="flex flex-col items-start min-w-0 transition-opacity w-full text-secondary-foreground group-hover:text-foreground">
-                      <div class="flex items-center gap-1.5 min-w-0 w-full">
-                        <span class="truncate inline-block truncate text-left w-full">${escapeHtml(row.title)}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="relative flex items-center shrink-0 ml-2 pointer-events-none">
-                    <div class="relative flex items-center min-h-[1lh]">
-                      <div class="${AGY_ROW_ACTIONS}" style="background: linear-gradient(to right, transparent 0%, var(--row-bg) 25%);">
-                        <button type="button" class="${AGY_ICON_BTN_MD}" data-testid="conversation-archive-button" data-action="archive" data-row-id="${escapeHtml(row.id)}" aria-label="Archive conversation">${svgHtml("archive", 16)}</button>
-                        <button type="button" class="${AGY_ICON_BTN_MD}" data-testid="conversation-kebab" data-action="kebab" data-row-id="${escapeHtml(row.id)}" aria-label="More options" aria-haspopup="menu" aria-expanded="false">${svgHtml("moreVert", 16)}</button>
-                      </div>
-                      ${statusHtml}
-                    </div>
-                  </div>
-                </div>
-              </div>`;
-          })
-          .join("");
-        shellConvList.querySelectorAll("[data-row-id] a").forEach((a) => {
-          a.addEventListener("click", (ev) => {
-            ev.preventDefault();
-            const rid = a.closest("[data-row-id]").dataset.rowId;
-            const row = norm.find((x) => x.id === rid) || null;
-            syncActiveRowHighlight(rid);
-            notifyCore(SIDEBAR_EVENTS.selectRow, rid);
-            window.dispatchEvent(new CustomEvent("csg:open-conversation", { detail: { conversationId: rid, row } }));
-          });
-        });
-        shellConvList.querySelectorAll('[data-testid="conversation-archive-button"]').forEach((btn) => {
-          btn.addEventListener("click", (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            const rid = btn.dataset.rowId;
-            notifyCore(SIDEBAR_EVENTS.archiveRow, rid);
-            const idx = norm.findIndex((x) => x.id === rid);
-            if (idx !== -1) {
-              norm.splice(idx, 1);
-              renderIntoShell(norm);
-            }
-          });
-        });
+        cachedConversations = norm;
+        const nonProjectUnpinned = norm.filter((r) => !r.project && !r.pinned);
+        shellConvList.innerHTML = nonProjectUnpinned.map(renderConversationRowHtml).join("");
+        bindConversationRowActions(shellConvList);
+        if (cachedProjects.length > 0 && expandedProjects.size > 0) {
+          renderProjectsIntoShell(cachedProjects);
+        }
       };
 
       window.addEventListener("csg:open-conversation", (ev) => {

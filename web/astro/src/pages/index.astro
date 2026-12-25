@@ -15,7 +15,11 @@ const apiBase = process.env.CSG_ORCH_URL || "http://127.0.0.1:23103";
 const authBase = process.env.CSG_AUTH_VERIFY_URL || apiBase;
 const authenticated = await verifyRequestAuth(Astro.request.headers, authBase);
 const lastConvCookie = authenticated ? parseLastConvCookie(Astro.request.headers) : "";
-const state = await fetchSsrState(convId, apiBase, { authenticated, lastConvCookie });
+const state = await fetchSsrState(convId, apiBase, {
+  authenticated,
+  lastConvCookie,
+  headers: Astro.request.headers,
+});
 const html = injectSsrIntoShellHtml(state);
 ---
 <Fragment set:html={html} />

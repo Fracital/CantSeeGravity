@@ -77,6 +77,22 @@ export const CONVERSATION_CONTEXT_MENU = Object.freeze({
   ])
 });
 
+export const TABSTRIP_FOLDER_GROUPS_SUBMENU = Object.freeze({
+  id: "tabstrip_folder_groups_submenu",
+  title: "Folder Groups",
+  targetAttr: "tabstrip-folder-groups-sub",
+  role: "menu",
+  testid: SUBMENU_POPUP_TESTID,
+  cls: CLS_CTX_PANEL,
+  itemCls: CLS_DROPDOWN_ITEM,
+  dropdownStyle: true,
+  panelRect: Object.freeze({ x: 0, y: 0, w: 196, h: 36 }),
+  zIndex: MENU_Z_INDEX,
+  items: Object.freeze([
+    { id: "tab_new_folder_group", kind: "action", label: "New Folder Group...", iconId: "folder_plus", action: "tab:new_folder_group", eventId: 1559 }
+  ])
+});
+
 export const TABSTRIP_CONTEXT_MENU = Object.freeze({
   id: "tabstrip_context_menu",
   title: "Tab Actions",
@@ -84,20 +100,41 @@ export const TABSTRIP_CONTEXT_MENU = Object.freeze({
   role: "menu",
   testid: POPUP_TESTID,
   cls: CLS_CTX_PANEL,
-  panelRect: Object.freeze({ x: 0, y: 36, w: 180, h: 276 }),
+  itemCls: CLS_DROPDOWN_ITEM,
+  submenuTriggerCls: CLS_DROPDOWN_SUBMENU_TRIGGER,
+  sepCls: "h-px bg-border my-1 -mx-1",
+  dropdownStyle: true,
+  panelRect: Object.freeze({ x: 0, y: 36, w: 276, h: 288 }),
   zIndex: MENU_Z_INDEX,
   items: Object.freeze([
     { id: "tab_rename", testid: "conversation-rename-menu-item", kind: "action", label: "Rename", iconId: "pencil", action: "tab:rename", eventId: 1550 },
     { id: "tab_unpin", testid: "conversation-pin-menu-item", kind: "action", label: "Unpin", iconId: "unpin", action: "tab:toggle_pin", eventId: 1551 },
+    { id: "tab_archive", testid: "conversation-archive-menu-item", kind: "action", label: "Archive", iconId: "archive", action: "tab:archive", eventId: 1552 },
+    { id: "tab_open_split_pane", kind: "action", label: "Open in Split Pane", iconId: "split_pane", action: "tab:open_split_pane", eventId: 1553 },
     { id: "tab_sep_1", kind: "separator" },
-    { id: "tab_open_new", testid: "conversation-open-in-new-tab-menu-item", kind: "action", label: "Open in New Tab", iconId: "open_new_tab", action: "tab:open_new", eventId: 1552 },
-    { id: "tab_copy", testid: "conversation-copy-submenu", kind: "action", label: "Copy", iconId: "copy", hasSubmenu: true, submenuId: "conversation_copy_submenu", action: "tab:copy_submenu", eventId: 1553 },
-    { id: "tab_fork", kind: "action", label: "Fork", iconId: "git_fork", hasSubmenu: true, submenuId: "conversation_fork_submenu", action: "tab:fork_submenu", eventId: 1554 },
-    { id: "tab_split", testid: "conversation-split-submenu", kind: "action", label: "Split", iconId: "split_pane", hasSubmenu: true, submenuId: "conversation_split_submenu", action: "tab:split_submenu", eventId: 1555 },
+    { id: "tab_open_all_split", kind: "action", label: "Open All Pinned in Split View (0)", iconId: "split_pane", action: "tab:open_all_split", eventId: 1554 },
+    { id: "tab_open_all_monitors", kind: "action", label: "Open All Pinned Across 2 Monitors (0)", iconId: "open_new_tab", action: "tab:open_all_monitors", eventId: 1555 },
+    { id: "tab_move_active_first", kind: "checkbox", role: "menuitemcheckbox", label: "Move Active Session First on Type", checked: false, action: "tab:toggle_move_active_first", eventId: 1556 },
     { id: "tab_sep_2", kind: "separator" },
-    { id: "tab_close", kind: "action", label: "Close Tab", shortcut: "Ctrl+W", action: "tab:close", eventId: 1556 },
-    { id: "tab_close_others", kind: "action", label: "Close Other Tabs", action: "tab:close_others", eventId: 1557 },
-    { id: "tab_close_right", kind: "action", label: "Close Tabs to the Right", action: "tab:close_right", eventId: 1558 }
+    { id: "tab_folder_groups", kind: "action", label: "Folder Groups", iconId: "folder", hasSubmenu: true, submenuId: "tabstrip_folder_groups_submenu", action: "tab:folder_groups", eventId: 1557 },
+    { id: "tab_sep_3", kind: "separator" },
+    { id: "tab_delete", testid: "conversation-delete-menu-item", kind: "action", label: "Delete", iconId: "trash", destructive: true, action: "tab:delete", eventId: 1558 }
+  ])
+});
+
+export const FILE_LINK_CONTEXT_MENU = Object.freeze({
+  id: "file_link_context_menu",
+  title: "File Link Actions",
+  targetAttr: "file-link",
+  role: "menu",
+  testid: POPUP_TESTID,
+  cls: CLS_CTX_PANEL,
+  panelRect: Object.freeze({ x: 0, y: 0, w: 196, h: 92 }),
+  zIndex: MENU_Z_INDEX,
+  items: Object.freeze([
+    { id: "flink_open", kind: "action", label: "Open File", iconId: "open_new_tab", action: "file_link:open", eventId: 1567 },
+    { id: "flink_copy_path", kind: "action", label: "Copy Path", iconId: "copy", action: "file_link:copy_path", eventId: 1568 },
+    { id: "flink_copy_rel", kind: "action", label: "Copy Relative Path", iconId: "copy", action: "file_link:copy_rel_path", eventId: 1569 }
   ])
 });
 
@@ -169,6 +206,43 @@ export const TITLEBAR_MORE_MENU = Object.freeze({
   ])
 });
 
+export const APP_LOGO_FILE_SUBMENU = Object.freeze({
+  id: "app_logo_file_submenu",
+  title: "File",
+  targetAttr: "app-logo-file-sub",
+  role: "menu",
+  testid: SUBMENU_POPUP_TESTID,
+  cls: CLS_CTX_PANEL,
+  itemCls: CLS_DROPDOWN_ITEM,
+  dropdownStyle: true,
+  panelRect: Object.freeze({ x: 192, y: 38, w: 210, h: 120 }),
+  zIndex: MENU_Z_INDEX,
+  items: Object.freeze([
+    { id: "app_new_conv", kind: "action", label: "New Conversation", shortcut: "Ctrl+N", action: "conv:new", eventId: 1401 },
+    { id: "app_new_window", kind: "action", label: "New Window", shortcut: "Ctrl+Shift+N", action: "ipc:window.new", eventId: 1402 },
+    { id: "app_open_folder", kind: "action", label: "Open Folder...", shortcut: "Ctrl+O", action: "ipc:dialog.open_folder", eventId: 1403 },
+    { id: "app_settings", kind: "action", label: "Settings", shortcut: "Ctrl+,", action: "route:/settings", eventId: 1404 }
+  ])
+});
+
+export const APP_LOGO_ZOOM_SUBMENU = Object.freeze({
+  id: "app_logo_zoom_submenu",
+  title: "Zoom",
+  targetAttr: "app-logo-zoom-sub",
+  role: "menu",
+  testid: SUBMENU_POPUP_TESTID,
+  cls: CLS_CTX_PANEL,
+  itemCls: CLS_DROPDOWN_ITEM,
+  dropdownStyle: true,
+  panelRect: Object.freeze({ x: 192, y: 66, w: 180, h: 92 }),
+  zIndex: MENU_Z_INDEX,
+  items: Object.freeze([
+    { id: "app_zoom_in", kind: "action", label: "Zoom In", shortcut: "Ctrl+=", action: "ipc:hub-zoom-in", eventId: 1412 },
+    { id: "app_zoom_out", kind: "action", label: "Zoom Out", shortcut: "Ctrl+-", action: "ipc:hub-zoom-out", eventId: 1413 },
+    { id: "app_reset_zoom", kind: "action", label: "Actual Size", shortcut: "Ctrl+0", action: "ipc:hub-reset-zoom", eventId: 1414 }
+  ])
+});
+
 export const CONTEXT_MENU_REGISTRY = Object.freeze([
   Object.freeze({
     id: "app_logo_menu",
@@ -176,31 +250,21 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     targetAttr: "app-logo",
     role: "menu",
     testid: POPUP_TESTID,
-    cls: CLS_CTX_PANEL,
-    panelRect: Object.freeze({ x: 8, y: 38, w: 240, h: 540 }),
+    cls:
+      "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border " +
+      "shadow-md outline-none no-focus-ring min-w-[160px] scrollbar-none flex flex-col " +
+      "animate-slideIn origin-[var(--transform-origin)] p-1 gap-px min-w-[180px]",
+    itemCls: CLS_DROPDOWN_ITEM,
+    submenuTriggerCls: CLS_DROPDOWN_SUBMENU_TRIGGER,
+    sepCls: "h-px bg-border my-1 -mx-1",
+    dropdownStyle: true,
+    panelRect: Object.freeze({ x: 8, y: 38, w: 180, h: 100 }),
     zIndex: MENU_Z_INDEX,
     items: Object.freeze([
-      { id: "app_new_window", kind: "action", label: "New Window", shortcut: "Ctrl+Shift+N", iconId: "open_new_tab", action: "ipc:window.new", eventId: 1401 },
-      { id: "app_open_folder", kind: "action", label: "Open Folder...", shortcut: "Ctrl+O", iconId: "folder", action: "ipc:dialog.open_folder", eventId: 1402 },
-      { id: "app_cmd_palette", kind: "action", label: "Command Palette", shortcut: "Ctrl+Shift+P", iconId: "search", action: "cmd:openCommandPalette", eventId: 1403 },
-      { id: "app_wsl_connect", kind: "action", label: "Connect to WSL", hasSubmenu: true, submenuId: "wsl_distros_submenu", action: "ipc:wsl.list_distros", eventId: 1404 },
-      { id: "app_reopen_local", kind: "action", label: "Reopen Locally", action: "ipc:wsl.reopen_locally", eventId: 1405 },
+      { id: "app_file", kind: "action", label: "File", hasSubmenu: true, submenuId: "app_logo_file_submenu", action: "menu:app_file", eventId: 1401 },
+      { id: "app_zoom", kind: "action", label: "Zoom", hasSubmenu: true, submenuId: "app_logo_zoom_submenu", action: "menu:app_zoom", eventId: 1412 },
       { id: "app_sep_1", kind: "separator" },
-      { id: "app_undo", kind: "action", label: "Undo", shortcut: "Ctrl+Z", action: "page:undo", eventId: 1406 },
-      { id: "app_redo", kind: "action", label: "Redo", shortcut: "Ctrl+Shift+Z", action: "page:redo", eventId: 1407 },
-      { id: "app_cut", kind: "action", label: "Cut", shortcut: "Ctrl+X", action: "page:cut", eventId: 1408 },
-      { id: "app_copy", kind: "action", label: "Copy", shortcut: "Ctrl+C", iconId: "copy", action: "page:copy", eventId: 1409 },
-      { id: "app_paste", kind: "action", label: "Paste", shortcut: "Ctrl+V", action: "page:paste", eventId: 1410 },
-      { id: "app_select_all", kind: "action", label: "Select All", shortcut: "Ctrl+A", action: "page:selectAll", eventId: 1411 },
-      { id: "app_sep_2", kind: "separator" },
-      { id: "app_zoom_in", kind: "action", label: "Zoom In", shortcut: "Ctrl+=", action: "ipc:hub-zoom-in", eventId: 1412 },
-      { id: "app_zoom_out", kind: "action", label: "Zoom Out", shortcut: "Ctrl+-", action: "ipc:hub-zoom-out", eventId: 1413 },
-      { id: "app_reset_zoom", kind: "action", label: "Actual Size", shortcut: "Ctrl+0", action: "ipc:hub-reset-zoom", eventId: 1414 },
-      { id: "app_reload", kind: "action", label: "Reload", shortcut: "Ctrl+R", iconId: "refresh", action: "page:reload", eventId: 1415 },
-      { id: "app_devtools", kind: "action", label: "Toggle Developer Tools", shortcut: "Ctrl+Shift+I", action: "ipc:hub-toggle-devtools", eventId: 1416 },
-      { id: "app_sep_3", kind: "separator" },
-      { id: "app_updates", kind: "action", label: "Check for Updates", iconId: "refresh", action: "ipc:updater.check", eventId: 1417 },
-      { id: "app_docs", kind: "action", label: "Docs", iconId: "globe", action: "url:https://antigravity.google/docs", eventId: 1418 }
+      { id: "app_version", kind: "header", label: "Version 2.43.1" }
     ])
   }),
 
@@ -238,9 +302,7 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
       { id: "msg_sep_1", kind: "separator" },
       { id: "msg_retry", kind: "action", label: "Retry from Here", iconId: "refresh", action: "chat:retry_step", eventId: 1433 },
       { id: "msg_revert", kind: "action", label: "Revert to Here", iconId: "unpin", action: "chat:revert_step", eventId: 1434 },
-      { id: "msg_fork", kind: "action", label: "Fork Conversation", iconId: "git_fork", hasSubmenu: true, submenuId: "conversation_fork_submenu", action: "chat:fork_step", eventId: 1435 },
-      { id: "msg_sep_2", kind: "separator" },
-      { id: "msg_raw_step", kind: "action", label: "Inspect Step JSON", iconId: "info", action: "chat:inspect_step", eventId: 1436 }
+      { id: "msg_fork", kind: "action", label: "Fork Conversation", iconId: "git_fork", hasSubmenu: true, submenuId: "conversation_fork_submenu", action: "chat:fork_step", eventId: 1435 }
     ])
   }),
 
@@ -489,9 +551,13 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
 const EXTRA_CONTEXT_MENUS = Object.freeze([
   CONVERSATION_CONTEXT_MENU,
   TABSTRIP_CONTEXT_MENU,
+  TABSTRIP_FOLDER_GROUPS_SUBMENU,
+  FILE_LINK_CONTEXT_MENU,
   FILES_CONTEXT_MENU,
   PLUGINS_SUBMENU,
-  TITLEBAR_MORE_MENU
+  TITLEBAR_MORE_MENU,
+  APP_LOGO_FILE_SUBMENU,
+  APP_LOGO_ZOOM_SUBMENU
 ]);
 
 export const ALL_MENUS = Object.freeze([
@@ -516,9 +582,78 @@ export function findContextMenuByTarget(targetAttr) {
   );
 }
 
+const TABSTRIP_MOVE_FIRST_KEY = "csg.tabstrip.moveActiveFirstOnType";
+
+export function getPinnedTabCount() {
+  if (typeof document === "undefined") return 0;
+  return document.querySelectorAll("#agy-browser-tabstrip .agy-tab").length;
+}
+
+export function getMoveActiveFirstOnType() {
+  try {
+    return typeof window !== "undefined" && window.localStorage?.getItem(TABSTRIP_MOVE_FIRST_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function toggleMoveActiveFirstOnType() {
+  const next = !getMoveActiveFirstOnType();
+  try {
+    if (typeof window !== "undefined") {
+      window.localStorage?.setItem(TABSTRIP_MOVE_FIRST_KEY, next ? "1" : "0");
+    }
+  } catch {
+    /* ignore storage errors */
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("csg:tabstrip-move-first-changed", { detail: { enabled: next } }));
+  }
+  return next;
+}
+
+function parseFileLinkTarget(el) {
+  if (!(el instanceof Element)) return { fileUri: "", filePath: "", fileRelPath: "" };
+  const rawUri = el.getAttribute("data-file-uri") || el.getAttribute("href") || "";
+  const noHash = rawUri.split("#")[0];
+  let filePath = noHash.startsWith("file://") ? noHash.slice(7) : noHash;
+  try {
+    filePath = decodeURIComponent(filePath);
+  } catch {
+    /* keep raw */
+  }
+  const relMatch = filePath.match(/\/home\/dev\/src\/[^/]+\/(.+)$/);
+  const fileRelPath = relMatch ? relMatch[1] : filePath;
+  return { fileUri: rawUri, filePath, fileRelPath };
+}
+
 export function executeMenuAction(action, detail = {}) {
   if (!action) return false;
-  if (action.startsWith("route:")) {
+  if (action === "file_link:open") {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("csg:open-file", {
+          detail: {
+            path: detail.filePath || "",
+            uri: detail.fileUri || "",
+            relPath: detail.fileRelPath || ""
+          }
+        })
+      );
+    }
+  } else if (action === "file_link:copy_path") {
+    const text = detail.filePath || detail.fileUri || "";
+    if (text && typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(text).catch(() => {});
+    }
+  } else if (action === "file_link:copy_rel_path") {
+    const text = detail.fileRelPath || detail.filePath || "";
+    if (text && typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(text).catch(() => {});
+    }
+  } else if (action === "tab:toggle_move_active_first") {
+    toggleMoveActiveFirstOnType();
+  } else if (action.startsWith("route:")) {
     const path = action.slice(6);
     if (typeof window !== "undefined" && window.history?.pushState) {
       window.history.pushState({}, "", path);
@@ -589,11 +724,19 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       entry.wrap.removeAttribute("data-open");
       entry.wrap.style.opacity = "0";
       entry.wrap.style.pointerEvents = "none";
+      entry.wrap.style.left = "0px";
+      entry.wrap.style.top = "0px";
+      entry.wrap.style.transform = "translate(0px, 0px)";
       entry.subPopup.setAttribute("data-closed", "");
       entry.subPopup.removeAttribute("data-open");
+      if (entry.wrap.parentElement !== popup && entry.anchorSibling) {
+        popup.insertBefore(entry.wrap, entry.anchorSibling);
+      }
     }
   };
 
+  const pinnedCount = def.id === "tabstrip_context_menu" ? getPinnedTabCount() : 0;
+  const moveFirstEnabled = def.id === "tabstrip_context_menu" ? getMoveActiveFirstOnType() : false;
   const focusableItems = [];
 
   for (const item of def.items || []) {
@@ -616,6 +759,18 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       continue;
     }
 
+    let resolvedLabel = item.label || "";
+    let resolvedChecked = !!item.checked;
+    if (def.id === "tabstrip_context_menu") {
+      if (item.id === "tab_open_all_split") {
+        resolvedLabel = `Open All Pinned in Split View (${pinnedCount})`;
+      } else if (item.id === "tab_open_all_monitors") {
+        resolvedLabel = `Open All Pinned Across 2 Monitors (${pinnedCount})`;
+      } else if (item.id === "tab_move_active_first") {
+        resolvedChecked = moveFirstEnabled;
+      }
+    }
+
     const row = document.createElement("div");
     row.setAttribute("role", item.role || "menuitem");
     row.setAttribute("tabindex", "-1");
@@ -629,7 +784,7 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       row.setAttribute("data-disabled", "");
     }
     if (item.kind === "checkbox" || item.kind === "radio") {
-      row.setAttribute("aria-checked", item.checked ? "true" : "false");
+      row.setAttribute("aria-checked", resolvedChecked ? "true" : "false");
     }
 
     if (item.hasSubmenu) {
@@ -642,7 +797,7 @@ function buildVerbatimMenuPopup(def, opts = {}) {
           left.insertAdjacentHTML("beforeend", MENU_ICONS[item.iconId]);
         }
         const lbl = document.createElement("span");
-        lbl.textContent = item.label || "";
+        lbl.textContent = resolvedLabel;
         left.appendChild(lbl);
         row.appendChild(left);
         if (MENU_ICONS.chevron_right) {
@@ -658,7 +813,7 @@ function buildVerbatimMenuPopup(def, opts = {}) {
         if (ic) left.appendChild(ic);
         const lbl = document.createElement("span");
         lbl.className = "truncate";
-        lbl.textContent = item.label || "";
+        lbl.textContent = resolvedLabel;
         left.appendChild(lbl);
         row.appendChild(left);
         if (MENU_ICONS.chevron_right_16) {
@@ -676,7 +831,7 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       }
       const lbl = document.createElement("span");
       lbl.className = "truncate";
-      lbl.textContent = item.label || "";
+      lbl.textContent = resolvedLabel;
       row.appendChild(lbl);
       if (item.shortcut) {
         const sc = document.createElement("span");
@@ -684,7 +839,7 @@ function buildVerbatimMenuPopup(def, opts = {}) {
         sc.textContent = item.shortcut;
         row.appendChild(sc);
       }
-      if (item.checked && MENU_ICONS.check) {
+      if (resolvedChecked && MENU_ICONS.check) {
         const ck = document.createElement("span");
         ck.className = "shrink-0 flex items-center ml-auto";
         ck.innerHTML = MENU_ICONS.check;
@@ -720,27 +875,42 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       wrap.appendChild(subPopup);
       popup.appendChild(wrap);
 
-      const entry = { trigger: row, wrap, subPopup };
+      const entry = { trigger: row, wrap, subPopup, anchorSibling: null };
       openSubmenus.push(entry);
 
       const openThisSubmenu = () => {
         closeAllSubmenus();
-        const r = row.getBoundingClientRect();
+        const parentRect = popup.getBoundingClientRect();
+        const rowRect = row.getBoundingClientRect();
         const vw = typeof window !== "undefined" ? window.innerWidth : 1829;
         const vh = typeof window !== "undefined" ? window.innerHeight : 983;
-        const subW = subDef.panelRect?.w || 160;
-        const subH = subDef.panelRect?.h || 90;
-        let sx = Math.round(r.right + 2);
-        if (sx + subW > vw - 8) sx = Math.max(8, Math.round(r.left - subW - 2));
-        const sy = Math.max(8, Math.min(vh - subH - 8, Math.round(r.top - 4)));
+        if (!entry.anchorSibling) entry.anchorSibling = wrap.nextSibling;
+        const host = popup.parentElement;
+        if (host && wrap.parentElement !== host) {
+          host.appendChild(wrap);
+        }
         wrap.removeAttribute("hidden");
         wrap.removeAttribute("data-closed");
         wrap.setAttribute("data-open", "");
         wrap.style.opacity = "1";
         wrap.style.pointerEvents = "auto";
-        wrap.style.transform = `translate(${sx}px, ${sy}px)`;
+        wrap.style.transform = "none";
         subPopup.removeAttribute("data-closed");
         subPopup.setAttribute("data-open", "");
+        const subRect = subPopup.getBoundingClientRect();
+        const subW = subRect.width || subDef.panelRect?.w || 160;
+        const subH = subRect.height || subDef.panelRect?.h || 90;
+        let sx = Math.round(parentRect.right + 2);
+        let side = "right";
+        if (sx + subW > vw - 8) {
+          sx = Math.max(8, Math.round(parentRect.left - subW - 2));
+          side = "left";
+        }
+        const sy = Math.max(8, Math.min(vh - subH - 8, Math.round(rowRect.top - 4)));
+        wrap.setAttribute("data-side", side);
+        subPopup.setAttribute("data-side", side);
+        wrap.style.left = `${sx}px`;
+        wrap.style.top = `${sy}px`;
         row.setAttribute("aria-expanded", "true");
       };
 
@@ -831,6 +1001,15 @@ function resolveContextMenuForElement(el) {
 
   let cur = el;
   while (cur && cur !== document.body) {
+    if (cur.tagName === "A") {
+      const href = cur.getAttribute("href") || "";
+      if (cur.classList.contains("csg-file-link") || cur.hasAttribute("data-file-uri") || href.startsWith("file://")) {
+        return { def: FILE_LINK_CONTEXT_MENU, host: cur };
+      }
+      if (/^https?:\/\//i.test(href)) {
+        return null;
+      }
+    }
     const tid = cur.getAttribute(TESTID_ATTR) || "";
     if (tid === "conversation-row-sidebar" || cur.classList.contains("agy-sidebar-row") || cur.classList.contains("csg-sidebar-row")) {
       return { def: CONVERSATION_CONTEXT_MENU, host: cur };
@@ -868,9 +1047,6 @@ function resolveContextMenuForElement(el) {
     if (cur.tagName === "IMG" && (cur.classList.contains("csg-att-thumb") || cur.hasAttribute("data-media"))) {
       return { def: findContextMenuById("media_overflow_menu"), host: cur };
     }
-    if (cur.tagName === "A" && cur.hasAttribute("href")) {
-      return { def: findContextMenuById("link_context_menu"), host: cur };
-    }
     cur = cur.parentElement;
   }
 
@@ -900,9 +1076,11 @@ export function bindContextMenus(rootEl = document.body) {
     const resolved = resolveContextMenuForElement(ev.target);
     if (!resolved || !resolved.def) return;
     ev.preventDefault();
+    const fileInfo = resolved.def === FILE_LINK_CONTEXT_MENU ? parseFileLinkTarget(resolved.host) : {};
     open(resolved.def, ev.clientX, ev.clientY, {
       targetText: (resolved.host.textContent || "").trim().slice(0, 120),
-      conversationId: resolved.host.getAttribute("data-conversation-id") || resolved.host.getAttribute("data-id") || ""
+      conversationId: resolved.host.getAttribute("data-conversation-id") || resolved.host.getAttribute("data-id") || "",
+      ...fileInfo
     });
   });
 
@@ -920,12 +1098,19 @@ export function bindContextMenus(rootEl = document.body) {
       renderContextMenu,
       findContextMenuById,
       findContextMenuByTarget,
+      getPinnedTabCount,
+      getMoveActiveFirstOnType,
+      toggleMoveActiveFirstOnType,
       CONTEXT_MENU_REGISTRY,
       CONVERSATION_CONTEXT_MENU,
       TABSTRIP_CONTEXT_MENU,
+      TABSTRIP_FOLDER_GROUPS_SUBMENU,
+      FILE_LINK_CONTEXT_MENU,
       FILES_CONTEXT_MENU,
       PLUGINS_SUBMENU,
-      TITLEBAR_MORE_MENU
+      TITLEBAR_MORE_MENU,
+      APP_LOGO_FILE_SUBMENU,
+      APP_LOGO_ZOOM_SUBMENU
     };
   }
 

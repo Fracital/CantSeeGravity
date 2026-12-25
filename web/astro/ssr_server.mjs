@@ -34,7 +34,11 @@ const server = http.createServer(async (req, res) => {
       }
       const authenticated = await verifyRequestAuth(req, AUTH_VERIFY_URL);
       const lastConvCookie = authenticated ? parseLastConvCookie(req) : "";
-      const state = await fetchSsrState(convId, ORCH_URL, { authenticated, lastConvCookie });
+      const state = await fetchSsrState(convId, ORCH_URL, {
+        authenticated,
+        lastConvCookie,
+        headers: req.headers,
+      });
       const html = injectSsrIntoShellHtml(state);
       const buf = Buffer.from(html, "utf8");
       res.writeHead(200, {

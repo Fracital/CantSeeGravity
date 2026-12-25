@@ -813,7 +813,41 @@ static bool lookup_conv_live_info(const char *conv_id, conv_live_info_t *info) {
 	return true;
 }
 
-static size_t render_conversations_json(char *out, size_t cap) {
+static void extract_project_from_workspace(
+	const char *ws_uris,
+	char *out_proj,
+	size_t proj_cap,
+	char *out_ws,
+	size_t ws_cap
+) {
+	if (out_proj && proj_cap > 0u) out_proj[0] = '\0';
+	if (out_ws && ws_cap > 0u) out_ws[0] = '\0';
+	if (!ws_uris || ws_uris[0] == '\0') return;
+
+	const char *marker = "/home/dev/src/";
+	const char *p = strstr(ws_uris, marker);
+	if (!p) return;
+	const char *name_start = p + strlen(marker);
+	const char *q = name_start;
+	while (*q && *q != '"' && *q != '/' && *q != ']' && *q != ',' && *q != ' ' && *q != '\t' && *q != '\n') {
+		q++;
+	}
+	size_t nlen = (size_t)(q - name_start);
+	if (nlen == 0u || nlen >= 80u) return;
+	if (out_proj && proj_cap > 0u) {
+		size_t copy_n = nlen < (proj_cap - 1u) ? nlen : (proj_cap - 1u);
+		memcpy(out_proj, name_start, copy_n);
+		out_proj[copy_n] = '\0';
+	}
+	if (out_ws && ws_cap > 0u) {
+		snprintf(out_ws, ws_cap, "/home/dev/src/%.*s", (int)nlen, name_start);
+	}
+}
+
+static size_t render_conversations_json(char *out, size_t cap, int req_limit) {
+	if (req_limit <= 0) req_limit = 60;
+	if (req_limit > 180) req_limit = 180;
+	int64_t now_sec = (int64_t)time(NULL);
 	const char *db_path = "/home/dev/.gemini/antigravity/conversation_summaries.db";
 	sqlite3 *db = NULL;
 	if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
@@ -828,26 +862,42 @@ static size_t render_conversations_json(char *out, size_t cap) {
 			"   AND (c.status LIKE '%RUNNING%' OR COALESCE(c.not_fully_idle, 0) = 1)) "
 			"FROM conversation_summaries "
 			"WHERE (parent_conversation_id IS NULL OR parent_conversation_id = '') "
-			"ORDER BY last_modified_time DESC LIMIT 80";
+			"ORDER BY last_modified_time DESC LIMIT 250";
+		const char *sql_nonproj =
+			"SELECT conversation_id, title, workspace_uris, status, step_count, last_modified_time, project_id, "
+			"CAST(strftime('%s', substr(last_modified_time, 1, 19)) AS INTEGER), "
+			"COALESCE(not_fully_idle, 0), COALESCE(killed, 0), "
+			"(SELECT COUNT(*) FROM conversation_summaries c "
+			" WHERE c.parent_conversation_id = conversation_summaries.conversation_id "
+			"   AND COALESCE(c.killed, 0) = 0 "
+			"   AND (c.status LIKE '%RUNNING%' OR COALESCE(c.not_fully_idle, 0) = 1)) "
+			"FROM conversation_summaries "
+			"WHERE (parent_conversation_id IS NULL OR parent_conversation_id = '') "
+			"  AND (workspace_uris IS NULL OR workspace_uris = '' OR workspace_uris NOT LIKE '%/home/dev/src/%') "
+			"ORDER BY last_modified_time DESC LIMIT 12";
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
 			typedef struct {
 				char id[80];
 				char title[160];
 				char project_id[80];
+				char project[96];
 				char workspace[192];
+				char workspace_uris[192];
 				char updated_at[64];
 				int steps;
 				int64_t mod_sec;
 				int64_t view_sec;
 				bool pinned;
 				bool is_running;
-				bool unread;
+				bool has_unread;
 				int group_rank; /* 0=Pinned, 1=Unread, 2=Idle */
 			} conv_row_t;
-			static conv_row_t rows[48];
+			static conv_row_t rows[200];
 			size_t n = 0u;
-			while (sqlite3_step(stmt) == SQLITE_ROW && n < 40u) {
+			size_t max_primary = (size_t)req_limit;
+			if (max_primary > 180u) max_primary = 180u;
+			while (sqlite3_step(stmt) == SQLITE_ROW && n < max_primary) {
 				const char *cid = (const char *)sqlite3_column_text(stmt, 0);
 				const char *db_title = (const char *)sqlite3_column_text(stmt, 1);
 				const char *ws = (const char *)sqlite3_column_text(stmt, 2);
@@ -884,23 +934,92 @@ static size_t render_conversations_json(char *out, size_t cap) {
 					inspect_transcript_live(cid, &recent_active, NULL, NULL, 0u, NULL, 0u);
 				}
 				bool is_run = !killed && (status_is_running(st) || not_idle != 0 || active_children > 0 || recent_active);
-				bool is_unread = (mod_sec > 0 && view_sec > 0 && mod_sec > view_sec);
+				bool is_unread = (!is_pinned && !is_run && mod_sec > 0 && view_sec > 0 &&
+				                  (mod_sec - view_sec) > 60 && (now_sec - mod_sec) <= 86400);
 				conv_row_t *r = &rows[n++];
 				memset(r, 0, sizeof(*r));
 				snprintf(r->id, sizeof(r->id), "%.79s", cid);
 				snprintf(r->title, sizeof(r->title), "%.159s", resolved_title);
 				if (proj_id) snprintf(r->project_id, sizeof(r->project_id), "%.79s", proj_id);
-				if (ws) snprintf(r->workspace, sizeof(r->workspace), "%.191s", ws);
+				if (ws) snprintf(r->workspace_uris, sizeof(r->workspace_uris), "%.191s", ws);
+				extract_project_from_workspace(ws, r->project, sizeof(r->project), r->workspace, sizeof(r->workspace));
 				if (mtime) snprintf(r->updated_at, sizeof(r->updated_at), "%.63s", mtime);
 				r->steps = steps;
 				r->mod_sec = mod_sec;
 				r->view_sec = view_sec;
 				r->pinned = is_pinned;
 				r->is_running = is_run;
-				r->unread = is_unread;
+				r->has_unread = is_unread;
 				r->group_rank = is_pinned ? 0 : (is_unread ? 1 : 2);
 			}
 			sqlite3_finalize(stmt);
+
+			/* Ensure non-project conversations (e.g. outside-of-project) are never starved */
+			sqlite3_stmt *np_stmt = NULL;
+			if (sqlite3_prepare_v2(db, sql_nonproj, -1, &np_stmt, NULL) == SQLITE_OK && np_stmt) {
+				while (sqlite3_step(np_stmt) == SQLITE_ROW && n < 200u) {
+					const char *cid = (const char *)sqlite3_column_text(np_stmt, 0);
+					const char *db_title = (const char *)sqlite3_column_text(np_stmt, 1);
+					const char *ws = (const char *)sqlite3_column_text(np_stmt, 2);
+					const char *st = (const char *)sqlite3_column_text(np_stmt, 3);
+					int steps = sqlite3_column_int(np_stmt, 4);
+					const char *mtime = (const char *)sqlite3_column_text(np_stmt, 5);
+					const char *proj_id = (const char *)sqlite3_column_text(np_stmt, 6);
+					int64_t mod_sec = (int64_t)sqlite3_column_int64(np_stmt, 7);
+					int not_idle = sqlite3_column_int(np_stmt, 8);
+					int killed = sqlite3_column_int(np_stmt, 9);
+					int active_children = sqlite3_column_int(np_stmt, 10);
+					if (!cid || cid[0] == '\0') continue;
+
+					bool dup = false;
+					for (size_t k = 0u; k < n; k++) {
+						if (strcmp(rows[k].id, cid) == 0) {
+							dup = true;
+							break;
+						}
+					}
+					if (dup) continue;
+
+					bool is_pinned = false;
+					char ann_title[160] = "";
+					int64_t view_sec = 0;
+					parse_annotation_pbtxt(cid, &is_pinned, ann_title, sizeof(ann_title), &view_sec);
+
+					char resolved_title[160] = "";
+					if (ann_title[0] != '\0' && !is_uuid_like(ann_title)) {
+						snprintf(resolved_title, sizeof(resolved_title), "%.159s", ann_title);
+					} else if (db_title && db_title[0] != '\0' && !is_uuid_like(db_title)) {
+						snprintf(resolved_title, sizeof(resolved_title), "%.159s", db_title);
+					} else {
+						extract_first_user_snippet(cid, resolved_title, sizeof(resolved_title));
+					}
+					if (resolved_title[0] == '\0' || is_uuid_like(resolved_title)) continue;
+
+					bool recent_active = false;
+					if (!killed && !status_is_running(st) && not_idle == 0 && active_children == 0) {
+						inspect_transcript_live(cid, &recent_active, NULL, NULL, 0u, NULL, 0u);
+					}
+					bool is_run = !killed && (status_is_running(st) || not_idle != 0 || active_children > 0 || recent_active);
+					bool is_unread = (!is_pinned && !is_run && mod_sec > 0 && view_sec > 0 &&
+					                  (mod_sec - view_sec) > 60 && (now_sec - mod_sec) <= 86400);
+					conv_row_t *r = &rows[n++];
+					memset(r, 0, sizeof(*r));
+					snprintf(r->id, sizeof(r->id), "%.79s", cid);
+					snprintf(r->title, sizeof(r->title), "%.159s", resolved_title);
+					if (proj_id) snprintf(r->project_id, sizeof(r->project_id), "%.79s", proj_id);
+					if (ws) snprintf(r->workspace_uris, sizeof(r->workspace_uris), "%.191s", ws);
+					extract_project_from_workspace(ws, r->project, sizeof(r->project), r->workspace, sizeof(r->workspace));
+					if (mtime) snprintf(r->updated_at, sizeof(r->updated_at), "%.63s", mtime);
+					r->steps = steps;
+					r->mod_sec = mod_sec;
+					r->view_sec = view_sec;
+					r->pinned = is_pinned;
+					r->is_running = is_run;
+					r->has_unread = is_unread;
+					r->group_rank = is_pinned ? 0 : (is_unread ? 1 : 2);
+				}
+				sqlite3_finalize(np_stmt);
+			}
 			sqlite3_close(db);
 
 			/* Stable sort by group_rank asc (Pinned -> Unread -> Idle), then mod_sec desc */
@@ -917,24 +1036,27 @@ static size_t render_conversations_json(char *out, size_t cap) {
 
 			size_t pos = (size_t)snprintf(out, cap, "{\"ok\":true,\"source\":\"sqlite\",\"conversations\":[");
 			uint32_t count = 0u;
-			for (size_t i = 0u; i < n && pos + 640u < cap; i++) {
+			for (size_t i = 0u; i < n && pos + 800u < cap; i++) {
 				const conv_row_t *r = &rows[i];
 				const char *grp = r->group_rank == 0 ? "Pinned" : (r->group_rank == 1 ? "Unread" : "Idle");
-				char ecid[96], etitle[224], ews[256], emtime[80], epid[96];
+				char ecid[96], etitle[224], eproj[128], ews[256], ewsu[256], emtime[80], epid[96];
 				json_escape_into(r->id, ecid, sizeof(ecid));
 				json_escape_into(r->title, etitle, sizeof(etitle));
+				json_escape_into(r->project, eproj, sizeof(eproj));
 				json_escape_into(r->workspace, ews, sizeof(ews));
+				json_escape_into(r->workspace_uris, ewsu, sizeof(ewsu));
 				json_escape_into(r->updated_at, emtime, sizeof(emtime));
 				json_escape_into(r->project_id, epid, sizeof(epid));
 				pos += (size_t)snprintf(
 					out + pos, cap - pos,
 					"%s{\"id\":\"%s\",\"title\":\"%s\",\"pinned\":%s,\"group\":\"%s\","
-					"\"project_id\":\"%s\",\"workspace\":\"%s\","
-					"\"status\":\"%s\",\"is_running\":%s,\"unread\":%s,"
+					"\"project_id\":\"%s\",\"project\":\"%s\",\"workspace\":\"%s\",\"workspace_uris\":\"%s\","
+					"\"status\":\"%s\",\"is_running\":%s,\"has_unread\":%s,\"unread\":%s,"
 					"\"step_count\":%d,\"updated_at\":\"%s\",\"last_user_view_time\":%lld}",
 					count ? "," : "", ecid, etitle, r->pinned ? "true" : "false", grp,
-					epid, ews, r->is_running ? "running" : "idle",
-					r->is_running ? "true" : "false", r->unread ? "true" : "false",
+					epid, eproj, ews, ewsu, r->is_running ? "running" : "idle",
+					r->is_running ? "true" : "false",
+					r->has_unread ? "true" : "false", r->has_unread ? "true" : "false",
 					r->steps, emtime, (long long)r->view_sec
 				);
 				count++;
@@ -2707,6 +2829,308 @@ static size_t run_git_capture(const char *const argv_list[], char *out, size_t c
 	return tot;
 }
 
+static bool str_icontains(const char *hay, const char *needle) {
+	if (!needle || needle[0] == '\0') return true;
+	if (!hay || hay[0] == '\0') return false;
+	size_t nlen = strlen(needle);
+	for (const char *p = hay; *p; p++) {
+		size_t i = 0u;
+		while (i < nlen && p[i] &&
+		       tolower((unsigned char)p[i]) == tolower((unsigned char)needle[i])) {
+			i++;
+		}
+		if (i == nlen) return true;
+	}
+	return false;
+}
+
+static bool is_sensitive_file_path(const char *path) {
+	if (!path || path[0] == '\0') return true;
+	/* Check sensitive path segments (.ssh, .gnupg, .env*) */
+	const char *seg = path;
+	while (*seg) {
+		while (*seg == '/') seg++;
+		if (*seg == '\0') break;
+		const char *slash = strchr(seg, '/');
+		size_t slen = slash ? (size_t)(slash - seg) : strlen(seg);
+		if ((slen == 4u && strncasecmp(seg, ".ssh", 4u) == 0) ||
+		    (slen == 6u && strncasecmp(seg, ".gnupg", 6u) == 0) ||
+		    (slen >= 4u && strncasecmp(seg, ".env", 4u) == 0)) {
+			return true;
+		}
+		if (!slash) break;
+		seg = slash + 1;
+	}
+	const char *base = strrchr(path, '/');
+	base = base ? (base + 1) : path;
+	size_t blen = strlen(base);
+	if (blen == 0u) return true;
+	if (blen >= 3u && strncasecmp(base, "id_", 3u) == 0) return true;
+	if (blen >= 4u && strncasecmp(base + blen - 4u, ".pem", 4u) == 0) return true;
+	if (str_icontains(base, "secret") ||
+	    str_icontains(base, "token") ||
+	    str_icontains(base, "key")) {
+		return true;
+	}
+	return false;
+}
+
+static void walk_dir_files_rec(
+	const char *root,
+	const char *rel_prefix,
+	int depth,
+	char *out,
+	size_t cap,
+	size_t *pos
+) {
+	if (depth > 6 || !out || !pos || *pos + 256u >= cap) return;
+	char full_dir[512];
+	if (rel_prefix && rel_prefix[0] != '\0') {
+		snprintf(full_dir, sizeof(full_dir), "%s/%s", root, rel_prefix);
+	} else {
+		snprintf(full_dir, sizeof(full_dir), "%s", root);
+	}
+	DIR *d = opendir(full_dir);
+	if (!d) return;
+	struct dirent *ent;
+	while ((ent = readdir(d)) != NULL && *pos + 256u < cap) {
+		const char *nm = ent->d_name;
+		if (nm[0] == '.' && (nm[1] == '\0' || (nm[1] == '.' && nm[2] == '\0'))) continue;
+		if (strcmp(nm, ".git") == 0 || strcmp(nm, "node_modules") == 0 ||
+		    strcmp(nm, "target") == 0 || strcmp(nm, "dist") == 0 ||
+		    strcmp(nm, "build") == 0 || strcmp(nm, ".ssh") == 0 ||
+		    strcmp(nm, ".gnupg") == 0) {
+			continue;
+		}
+		char rel[384];
+		if (rel_prefix && rel_prefix[0] != '\0') {
+			snprintf(rel, sizeof(rel), "%s/%s", rel_prefix, nm);
+		} else {
+			snprintf(rel, sizeof(rel), "%s", nm);
+		}
+		char full[512];
+		snprintf(full, sizeof(full), "%s/%s", root, rel);
+		struct stat st;
+		if (lstat(full, &st) != 0) continue;
+		if (S_ISDIR(st.st_mode)) {
+			walk_dir_files_rec(root, rel, depth + 1, out, cap, pos);
+		} else if (S_ISREG(st.st_mode)) {
+			int w = snprintf(out + *pos, cap - *pos, "%s\n", rel);
+			if (w > 0 && (size_t)w < cap - *pos) *pos += (size_t)w;
+		}
+	}
+	closedir(d);
+}
+
+static size_t render_files_json(
+	const char *conv_id_in,
+	const char *q_filter,
+	int req_limit,
+	char *out,
+	size_t cap
+) {
+	if (req_limit <= 0) req_limit = 200;
+	if (req_limit > 500) req_limit = 500;
+	char conv_id[80] = "";
+	if (conv_id_in && is_safe_conv_id(conv_id_in)) {
+		snprintf(conv_id, sizeof(conv_id), "%.79s", conv_id_in);
+	}
+	char repo_dir[256] = "";
+	resolve_conv_workspace_dir(conv_id, repo_dir, sizeof(repo_dir));
+
+	static char ls_buf[262144];
+	ls_buf[0] = '\0';
+	const char *argv_ls[6] = {"/usr/bin/git", "-C", repo_dir, "ls-files", NULL, NULL};
+	size_t ls_len = run_git_capture(argv_ls, ls_buf, sizeof(ls_buf));
+	if (ls_len == 0u) {
+		size_t wpos = 0u;
+		walk_dir_files_rec(repo_dir, "", 0, ls_buf, sizeof(ls_buf), &wpos);
+		ls_buf[wpos] = '\0';
+	}
+
+	char ews[320];
+	json_escape_into(repo_dir, ews, sizeof(ews));
+	size_t pos = (size_t)snprintf(out, cap, "{\"ok\":true,\"workspace\":\"%s\",\"files\":[", ews);
+	int count = 0;
+	const char *p = ls_buf;
+	while (*p && count < req_limit && pos + 512u < cap) {
+		const char *eol = strchr(p, '\n');
+		size_t llen = eol ? (size_t)(eol - p) : strlen(p);
+		if (llen > 0u && llen < 320u) {
+			char fpath[320];
+			memcpy(fpath, p, llen);
+			fpath[llen] = '\0';
+			while (llen > 0u && (fpath[llen - 1u] == '\r' || fpath[llen - 1u] == ' ')) {
+				fpath[--llen] = '\0';
+			}
+			if (llen > 0u && !is_sensitive_file_path(fpath) && str_icontains(fpath, q_filter)) {
+				const char *name = strrchr(fpath, '/');
+				name = name ? (name + 1) : fpath;
+				const char *dot = strrchr(name, '.');
+				const char *ext = (dot && dot > name && dot[1] != '\0') ? (dot + 1) : "";
+				char epath[400], ename[160], eext[48];
+				json_escape_into(fpath, epath, sizeof(epath));
+				json_escape_into(name, ename, sizeof(ename));
+				json_escape_into(ext, eext, sizeof(eext));
+				pos += (size_t)snprintf(
+					out + pos, cap - pos,
+					"%s{\"path\":\"%s\",\"name\":\"%s\",\"ext\":\"%s\"}",
+					count ? "," : "", epath, ename, eext
+				);
+				count++;
+			}
+		}
+		if (!eol) break;
+		p = eol + 1;
+	}
+	pos += (size_t)snprintf(out + pos, cap - pos, "]}");
+	return pos;
+}
+
+static size_t json_escape_bytes_into(const uint8_t *src, size_t slen, char *dst, size_t cap) {
+	if (!dst || cap == 0u) return 0u;
+	size_t w = 0u;
+	for (size_t i = 0u; i < slen && w + 7u < cap; i++) {
+		unsigned char c = src[i];
+		if (c == '"' || c == '\\') {
+			dst[w++] = '\\';
+			dst[w++] = (char)c;
+		} else if (c == '\n') {
+			dst[w++] = '\\';
+			dst[w++] = 'n';
+		} else if (c == '\r') {
+			dst[w++] = '\\';
+			dst[w++] = 'r';
+		} else if (c == '\t') {
+			dst[w++] = '\\';
+			dst[w++] = 't';
+		} else if (c < 0x20u) {
+			w += (size_t)snprintf(dst + w, cap - w, "\\u%04x", (unsigned)c);
+		} else {
+			dst[w++] = (char)c;
+		}
+	}
+	dst[w] = '\0';
+	return w;
+}
+
+static void handle_api_file(int cfd, const char *conv_id_in, const char *req_path) {
+	if (!req_path || req_path[0] == '\0') {
+		send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_path\"}");
+		return;
+	}
+	if (strstr(req_path, "..") != NULL) {
+		send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"path_traversal_forbidden\"}");
+		return;
+	}
+	for (size_t i = 0u; req_path[i]; i++) {
+		unsigned char c = (unsigned char)req_path[i];
+		if (c < 0x20u || c == 0x7Fu) {
+			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"invalid_path_char\"}");
+			return;
+		}
+	}
+	if (is_sensitive_file_path(req_path)) {
+		send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"sensitive_path_forbidden\"}");
+		return;
+	}
+
+	char conv_id[80] = "";
+	if (conv_id_in && is_safe_conv_id(conv_id_in)) {
+		snprintf(conv_id, sizeof(conv_id), "%.79s", conv_id_in);
+	}
+	char repo_dir[256] = "";
+	resolve_conv_workspace_dir(conv_id, repo_dir, sizeof(repo_dir));
+
+	char cand[1024];
+	if (req_path[0] == '/') {
+		snprintf(cand, sizeof(cand), "%.1023s", req_path);
+	} else {
+		snprintf(cand, sizeof(cand), "%.255s/%.760s", repo_dir, req_path);
+	}
+
+	char resolved[PATH_MAX];
+	if (!realpath(cand, resolved)) {
+		if (errno == ENOENT || errno == ENOTDIR) {
+			send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"file_not_found\"}");
+		} else {
+			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"path_unresolvable\"}");
+		}
+		return;
+	}
+	if (strncmp(resolved, "/home/dev/", 10) != 0) {
+		send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"outside_home_forbidden\"}");
+		return;
+	}
+	if (is_sensitive_file_path(resolved)) {
+		send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"sensitive_path_forbidden\"}");
+		return;
+	}
+
+	struct stat st;
+	if (stat(resolved, &st) != 0) {
+		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"file_not_found\"}");
+		return;
+	}
+	if (!S_ISREG(st.st_mode)) {
+		send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"not_regular_file\"}");
+		return;
+	}
+
+	static uint8_t file_raw_buf[262144];
+	static char file_json_buf[655360];
+	FILE *f = fopen(resolved, "rb");
+	if (!f) {
+		send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"file_unreadable\"}");
+		return;
+	}
+	size_t rd = fread(file_raw_buf, 1u, sizeof(file_raw_buf), f);
+	fclose(f);
+
+	bool truncated = ((size_t)st.st_size > sizeof(file_raw_buf));
+	bool binary = false;
+	size_t lines = 0u;
+	if (rd > 0u) {
+		lines = 1u;
+		for (size_t i = 0u; i < rd; i++) {
+			if (file_raw_buf[i] == 0u) {
+				binary = true;
+				break;
+			}
+			if (file_raw_buf[i] == '\n' && i + 1u < rd) {
+				lines++;
+			}
+		}
+		if (binary) lines = 0u;
+	}
+
+	const char *rel_path = resolved + 10;
+	size_t rlen = strlen(repo_dir);
+	if (rlen > 0u && strncmp(resolved, repo_dir, rlen) == 0 && resolved[rlen] == '/') {
+		rel_path = resolved + rlen + 1u;
+	}
+	const char *name = strrchr(resolved, '/');
+	name = name ? (name + 1) : resolved;
+
+	char epath[1280], erel[1024], ename[256];
+	json_escape_into(resolved, epath, sizeof(epath));
+	json_escape_into(rel_path, erel, sizeof(erel));
+	json_escape_into(name, ename, sizeof(ename));
+
+	size_t pos = (size_t)snprintf(
+		file_json_buf, sizeof(file_json_buf),
+		"{\"ok\":true,\"path\":\"%s\",\"rel_path\":\"%s\",\"name\":\"%s\","
+		"\"size\":%lld,\"lines\":%zu,\"truncated\":%s,\"binary\":%s,\"content\":\"",
+		epath, erel, ename, (long long)st.st_size, lines,
+		truncated ? "true" : "false", binary ? "true" : "false"
+	);
+	if (!binary && rd > 0u && pos + 8u < sizeof(file_json_buf)) {
+		pos += json_escape_bytes_into(file_raw_buf, rd, file_json_buf + pos, sizeof(file_json_buf) - pos - 4u);
+	}
+	snprintf(file_json_buf + pos, sizeof(file_json_buf) - pos, "\"}");
+	send_json(cfd, 200, "OK", file_json_buf);
+}
+
 static size_t render_diff_json(const char *conv_id_in, const char *file_filter, char *out, size_t cap) {
 	char conv_id[80] = "";
 	if (conv_id_in && is_safe_conv_id(conv_id_in)) {
@@ -3282,7 +3706,7 @@ int main(int argc, char **argv) {
 
 	static char req_buf[12 * 1024 * 1024];
 	static uint8_t att_bin[8 * 1024 * 1024];
-	static char out_buf[65536];
+	static char out_buf[131072];
 	static char tool_res[4096];
 	static char escaped_res[8192];
 	static uint8_t rpc_resp[8192];
@@ -3391,7 +3815,10 @@ int main(int argc, char **argv) {
 			render_projects_json(out_buf, sizeof(out_buf));
 			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/conversations") == 0) {
-			render_conversations_json(out_buf, sizeof(out_buf));
+			char lim_s[16] = "";
+			extract_query_param(query_str, "limit", lim_s, sizeof(lim_s));
+			int lim = lim_s[0] ? atoi(lim_s) : 60;
+			render_conversations_json(out_buf, sizeof(out_buf), lim);
 			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/conversations/stream") == 0) {
 			char cid[80] = "", lim_s[16] = "", bef_s[32] = "", since_s[32] = "";
@@ -4149,6 +4576,23 @@ int main(int argc, char **argv) {
 			extract_query_param(query_str, "id", cid, sizeof(cid));
 			render_overview_json(cid, out_buf, sizeof(out_buf));
 			send_json(cfd, 200, "OK", out_buf);
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/files") == 0) {
+			char cid[80] = "", q_raw[256] = "", q_dec[256] = "", lim_s[16] = "";
+			extract_query_param(query_str, "id", cid, sizeof(cid));
+			if (extract_query_param(query_str, "q", q_raw, sizeof(q_raw))) {
+				url_decode_into(q_raw, q_dec, sizeof(q_dec));
+			}
+			extract_query_param(query_str, "limit", lim_s, sizeof(lim_s));
+			int lim = lim_s[0] ? atoi(lim_s) : 200;
+			render_files_json(cid, q_dec, lim, out_buf, sizeof(out_buf));
+			send_json(cfd, 200, "OK", out_buf);
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/file") == 0) {
+			char cid[80] = "", p_raw[512] = "", p_dec[512] = "";
+			extract_query_param(query_str, "id", cid, sizeof(cid));
+			if (extract_query_param(query_str, "path", p_raw, sizeof(p_raw))) {
+				url_decode_into(p_raw, p_dec, sizeof(p_dec));
+			}
+			handle_api_file(cfd, cid, p_dec);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/diff") == 0) {
 			char cid[80] = "", f_raw[256] = "", f_dec[256] = "";
 			extract_query_param(query_str, "id", cid, sizeof(cid));

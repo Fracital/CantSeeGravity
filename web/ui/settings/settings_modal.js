@@ -99,8 +99,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
     ribbon: opts.ribbon || saved.ribbon || CSG_DEFAULT_APPEARANCE.ribbon,
     pointer: opts.pointer || saved.pointer || CSG_DEFAULT_APPEARANCE.pointer,
     glass: opts.glass !== undefined ? opts.glass : (saved.glass !== undefined ? saved.glass : CSG_DEFAULT_APPEARANCE.glass),
+    showBrowserTabBar: saved.showBrowserTabBar !== undefined ? Boolean(saved.showBrowserTabBar) : true,
     browserTabs: opts.browserTabs || saved.browserTabs || CSG_DEFAULT_APPEARANCE.browserTabs,
     sidebarPosition: opts.sidebar || saved.sidebarPosition || CSG_DEFAULT_APPEARANCE.sidebar,
+    moveActiveSessionFirstOnType: saved.moveActiveSessionFirstOnType !== undefined
+      ? Boolean(saved.moveActiveSessionFirstOnType)
+      : (typeof window !== "undefined" && window.localStorage && window.localStorage.getItem("csg.tabstrip.moveActiveFirstOnType") === "1"),
     contrast: saved.contrast || "Default",
     font: saved.font || "Google Sans",
     fontSize: saved.fontSize || "14px",
@@ -359,6 +363,40 @@ export function mountSettingsModal(rootEl, opts = {}) {
     }
   };
 
+  function applyLayoutPrefsToDocument() {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    if (root && root.dataset) {
+      root.dataset.csgTabBarVisible = state.showBrowserTabBar ? "true" : "false";
+      root.dataset.csgBrowserTabs = String(state.browserTabs || "top");
+      root.dataset.csgSidebarPosition = String(state.sidebarPosition || "left");
+      root.dataset.csgMoveActiveFirstOnType = state.moveActiveSessionFirstOnType ? "true" : "false";
+    }
+    const tabstrip = document.getElementById("agy-browser-tabstrip");
+    if (tabstrip) {
+      tabstrip.dataset.position = String(state.browserTabs || "top");
+      tabstrip.style.display = state.showBrowserTabBar ? "" : "none";
+    }
+    try {
+      if (typeof window !== "undefined" && window.localStorage) {
+        window.localStorage.setItem("csg.tabstrip.moveActiveFirstOnType", state.moveActiveSessionFirstOnType ? "1" : "0");
+        window.localStorage.setItem("csg.tabstrip.position", String(state.browserTabs || "top"));
+        window.localStorage.setItem("csg.tabstrip.visible", state.showBrowserTabBar ? "1" : "0");
+        window.localStorage.setItem("csg.sidebar.side", String(state.sidebarPosition || "left"));
+      }
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("csg:appearance-layout-changed", {
+          detail: {
+            showBrowserTabBar: state.showBrowserTabBar,
+            browserTabs: state.browserTabs,
+            sidebarPosition: state.sidebarPosition,
+            moveActiveSessionFirstOnType: state.moveActiveSessionFirstOnType,
+          },
+        }));
+      }
+    } catch {}
+  }
+
   function applyTheme(themeId) {
     const resolved = applyThemeToDocument(themeId);
     state.theme = resolved ? resolved.name : themeId;
@@ -542,7 +580,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
   }
 
   function renderControl(ctrl) {
-    const designBadge = ctrl.isDesign ? '<span class="csg-design-badge">DESIGN</span>' : "";
+    const designBadge = "";
     if (ctrl.kind === "radio_card") {
       const checked = state[ctrl.groupKey] === ctrl.value;
       const domId = ctrl.id === "layout_knowledge" ? "csg-gen-layout-kw" : ctrl.id === "layout_swe" ? "csg-gen-layout-swe" : `csg-${ctrl.id}`;
@@ -758,7 +796,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     return `
       <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${pane.title}</div>
       <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl font-medium text-foreground" style="font-size:20px;line-height:28px;margin-bottom:4px;">
-        ${pane.title}${pane.isDesign ? '<span class="csg-design-badge">DESIGN</span>' : ""}
+        ${pane.title}
       </h2>
       <div id="csg-pane-subtitle" style="font-size:13px;color:var(--muted-foreground);margin-bottom:24px;">${pane.subtitle}</div>
       ${shortcutSearch}
@@ -1082,6 +1120,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
           applyTheme(val);
         } else {
           state[key] = val;
+          if (key === "browserTabs" || key === "sidebarPosition") applyLayoutPrefsToDocument();
         }
         emit(Number(btn.dataset.eventId), val);
         render();
@@ -1092,6 +1131,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       btn.addEventListener("click", () => {
         const key = btn.dataset.switch;
         state[key] = !state[key];
+        if (key === "showBrowserTabBar" || key === "moveActiveSessionFirstOnType") applyLayoutPrefsToDocument();
         emit(Number(btn.dataset.eventId), String(state[key]));
         render();
       });
@@ -1285,6 +1325,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
   }
 
   applyTheme(state.theme);
+  applyLayoutPrefsToDocument();
   render();
   fetchLiveProjects();
 

@@ -150,7 +150,7 @@
       ".agy-usage-bar{width:100%;height:6px;border-radius:999px;background:var(--agy-m3-track,rgba(128,128,140,0.24));overflow:hidden;}" +
       ".agy-usage-bar-fill{height:100%;border-radius:999px;background:var(--agy-theme-accent,var(--agy-m3-accent,#8ab4f8));transition:width 180ms ease;}" +
       ".agy-usage-reset{font-size:11px;color:var(--agy-theme-fg-muted,var(--muted-foreground,#87888F));}" +
-      "[data-agy-usage-popover='1']{position:fixed;z-index:2147482010;min-width:300px;max-width:min(420px,calc(100vw - 24px));padding:8px;border-radius:12px;background:var(--card,var(--agy-theme-card,#131317));color:var(--agy-theme-fg,var(--foreground,#f3f4f6));border:1px solid var(--border,rgba(255,255,255,0.08));box-shadow:0 12px 36px rgba(0,0,0,0.36);font-family:'Google Sans','Roboto',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;box-sizing:border-box;}" +
+      "[data-agy-usage-popover='1']{position:fixed;z-index:2147482010;width:320px;max-width:calc(100vw - 16px);max-height:calc(100vh - 24px);overflow-y:auto;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--card,var(--agy-theme-card,#131317)) 84%,transparent);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);color:var(--agy-theme-fg,var(--foreground,#f3f4f6));border:1px solid var(--border,rgba(255,255,255,0.08));box-shadow:0 12px 32px rgba(0,0,0,0.34),0 2px 8px rgba(0,0,0,0.18);font-family:'Google Sans','Roboto',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;box-sizing:border-box;}" +
       "[data-agy-usage-popover='1'][hidden]{display:none !important;}";
     document.head.appendChild(style);
   }
@@ -267,6 +267,7 @@
     let pop = document.querySelector('[data-agy-usage-popover="1"]');
     if (!pop) {
       pop = document.createElement("div");
+      pop.className = "rounded-xl border border-border bg-card surface-glass shadow-md";
       pop.setAttribute("data-agy-usage-popover", "1");
       pop.setAttribute("role", "dialog");
       pop.setAttribute("aria-label", "Model Usage");
@@ -282,11 +283,48 @@
     }
 
     function positionPop() {
+      const vw = document.documentElement.clientWidth || window.innerWidth;
+      const vh = document.documentElement.clientHeight || window.innerHeight;
+      const ov = document.getElementById("csg-floating-overview-host");
+      const ovRect = ov ? ov.getBoundingClientRect() : null;
+      const ovVisible = Boolean(
+        ov &&
+        !ov.hidden &&
+        getComputedStyle(ov).display !== "none" &&
+        getComputedStyle(ov).visibility !== "hidden" &&
+        ovRect &&
+        ovRect.width > 0 &&
+        ovRect.height > 0
+      );
+      if (ovVisible) {
+        const rightPx = Math.max(8, Math.round(vw - ovRect.right));
+        const topPx = Math.max(8, Math.round(ovRect.bottom + 8));
+        pop.style.top = topPx + "px";
+        pop.style.right = rightPx + "px";
+        pop.style.left = "auto";
+        pop.style.maxHeight = Math.max(140, Math.round(vh - topPx - 12)) + "px";
+        return;
+      }
+      const mainHome = document.querySelector("main#agy-home");
+      const mr = mainHome ? mainHome.getBoundingClientRect() : null;
+      if (mr && mr.width > 0 && mr.height > 0) {
+        const topPx = Math.max(8, Math.round(mr.top + 8));
+        const rightPx = Math.max(8, Math.round(vw - mr.right + 8));
+        pop.style.top = topPx + "px";
+        pop.style.right = rightPx + "px";
+        pop.style.left = "auto";
+        pop.style.maxHeight = Math.max(160, Math.round(vh - topPx - 12)) + "px";
+        return;
+      }
       const r = clockBtn.getBoundingClientRect();
       pop.style.top = Math.max(8, Math.round(r.bottom + 6)) + "px";
-      pop.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + "px";
+      pop.style.right = Math.max(8, Math.round(vw - r.right)) + "px";
       pop.style.left = "auto";
     }
+
+    window.addEventListener("resize", () => {
+      if (!pop.hidden) positionPop();
+    });
 
     clockBtn.addEventListener("click", (ev) => {
       ev.preventDefault();

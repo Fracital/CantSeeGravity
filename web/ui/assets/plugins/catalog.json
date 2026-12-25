@@ -18,42 +18,42 @@
         {
           "id": "google-docs",
           "name": "Google Docs",
-          "description": "",
+          "description": "Read, draft, and edit docs.",
           "badge": null,
           "icon": "/assets/plugins/google-docs-1776a343a2.svg"
         },
         {
           "id": "google-sheets",
           "name": "Google Sheets",
-          "description": "",
+          "description": "Read, write, and format spreadsheets.",
           "badge": null,
           "icon": "/assets/plugins/google-sheets-b8bb9ebe4a.svg"
         },
         {
           "id": "google-slides",
           "name": "Google Slides",
-          "description": "",
+          "description": "Read, edit, and export presentations.",
           "badge": null,
           "icon": "/assets/plugins/google-slides-70dda24bb9.svg"
         },
         {
           "id": "google-drive",
           "name": "Google Drive",
-          "description": "",
+          "description": "Search, upload, download, and share files.",
           "badge": null,
           "icon": "/assets/plugins/google-drive-54781dd911.svg"
         },
         {
           "id": "google-calendar",
           "name": "Google Calendar",
-          "description": "",
+          "description": "Check availability, schedule events, and RSVP.",
           "badge": null,
           "icon": "/assets/plugins/google-calendar-ed077fc37f.svg"
         },
         {
           "id": "gmail",
           "name": "Gmail",
-          "description": "",
+          "description": "Search, read, draft, and send emails in Gmail.",
           "badge": null,
           "icon": "/assets/plugins/gmail-6d1c562e58.svg"
         }
@@ -66,42 +66,42 @@
         {
           "id": "gemini-api",
           "name": "Gemini API",
-          "description": "",
+          "description": "Build applications and shell workflows with the Gemini Interactions API, Decisions API, Live API, Embeddings and File Search RAG, Genie 4 interactive worlds, and Gemini API CLI, including text, image, video, speech, and music generation, managed agents, and real-time multimodal streaming.",
           "badge": null,
           "icon": "/assets/plugins/gemini-api-b3be9f0dee.png"
         },
         {
           "id": "chrome-devtools",
           "name": "Chrome DevTools",
-          "description": "",
+          "description": "Reliable automation, in-depth debugging, and performance analysis in Chrome using Chrome DevTools and Puppeteer",
           "badge": null,
           "icon": "/assets/plugins/chrome-devtools-436fb1eb56.svg"
         },
         {
           "id": "android-cli",
           "name": "Android CLI",
-          "description": "",
+          "description": "Core tools and knowledge required to develop for Android.",
           "badge": null,
           "icon": "/assets/plugins/android-cli-18f80fdfd1.png"
         },
         {
           "id": "firebase",
           "name": "Firebase",
-          "description": "",
+          "description": "Prototype, build & run modern apps that users love with Firebase's backend, AI, and operational infrastructure.",
           "badge": null,
           "icon": "/assets/plugins/firebase-4e2c1dfed0.svg"
         },
         {
           "id": "google-antigravity-sdk",
           "name": "Google Antigravity SDK",
-          "description": "",
+          "description": "Using the Google Antigravity Python SDK to build AI agents",
           "badge": null,
           "icon": "/assets/plugins/google-antigravity-sdk-4a83ae6b02.png"
         },
         {
           "id": "google-developer-knowledge",
           "name": "Google Developer Knowledge",
-          "description": "",
+          "description": "Search and retrieve official documentation across Google Cloud, Gemini, Android, Firebase, Flutter, and Web. Requires Google Cloud credentials (ADC) or an API key.",
           "badge": null,
           "icon": "/assets/plugins/google-developer-knowledge-d5c2169284.svg"
         }
@@ -114,42 +114,42 @@
         {
           "id": "blender",
           "name": "Blender",
-          "description": "",
+          "description": "Connect to the official Blender Lab MCP server to inspect, create, and edit 3D scenes in Blender.",
           "badge": null,
           "icon": "/assets/plugins/blender-e6a50bce44.svg"
         },
         {
           "id": "canva",
           "name": "Canva",
-          "description": "",
+          "description": "Create, edit, review, resize, and brand-check Canva designs with the Canva MCP server.",
           "badge": null,
           "icon": "/assets/plugins/canva-a7c5c31404.svg"
         },
         {
           "id": "figma",
           "name": "Figma",
-          "description": "",
+          "description": "Turn Figma designs into production code, map components with Code Connect, and create or edit Figma files in Antigravity.",
           "badge": null,
           "icon": "/assets/plugins/figma-f6c22aed87.svg"
         },
         {
           "id": "invideo",
           "name": "invideo",
-          "description": "",
+          "description": "Connect your agent to invideo's AI-native video editor. It trims, grades and mixes on a real timeline while you watch every change land.",
           "badge": null,
           "icon": "/assets/plugins/invideo-b6621666ff.png"
         },
         {
           "id": "kling-ai",
           "name": "Kling AI",
-          "description": "",
+          "description": "Create and edit images with Kling Image 4.0, generate Kling 4.0 and Flash videos with supported HDR settings, reuse Elements, and track tasks.",
           "badge": null,
           "icon": "/assets/plugins/kling-ai-218d77e629.png"
         },
         {
           "id": "mobbin",
           "name": "Mobbin",
-          "description": "",
+          "description": "Give your AI agent 600,000+ real app screens, and the skills to use them. Includes the Mobbin MCP and a skill that redesigns your screen from patterns real apps ship, in your own design system, with the references behind every change.",
           "badge": null,
           "icon": "/assets/plugins/mobbin-30466983ba.svg"
         }
@@ -162,42 +162,42 @@
         {
           "id": "robotics-overview",
           "name": "Robotics Overview",
-          "description": "",
+          "description": "Overview and routing guide for the Antigravity Robotics plugin suite and companion CAD and Simulation plugin, plus a skill for packaging and sharing robotics demos.",
           "badge": null,
           "icon": "/assets/plugins/robotics-overview-7bb5f9432a.svg"
         },
         {
           "id": "cad-and-simulation",
           "name": "CAD and Simulation",
-          "description": "",
+          "description": "Build 3D CAD models, PCBs & physics sims with a live 3D viewer — parametric parts, 2D DXF/DWG, schematics, FEA/CFD/SPICE, 3D printing & renders. Runs free local open-source tools or connects to licensed workstation & cloud CAD/ECAD/CAE/BIM.",
           "badge": null,
           "icon": "/assets/plugins/cad-and-simulation-c211ca8e04.svg"
         },
         {
           "id": "robotics-planning-control",
           "name": "Robotics Planning & Control",
-          "description": "",
+          "description": "Bring up, calibrate, perceive, plan, and control real and simulated robots: 3D localization, IK, collision-free motion planning, visual servoing, pick-and-place, live REPL, and safety rules.",
           "badge": null,
           "icon": "/assets/plugins/robotics-planning-control-a890d573e4.svg"
         },
         {
           "id": "robotics-simulation-mujoco",
           "name": "Robotics Simulation (MuJoCo)",
-          "description": "",
+          "description": "Build and inspect live MuJoCo Studio simulations, author and audit 3D assets in Blender, run system identification, train GPU RL policies, and stress-test sim-to-real controllers.",
           "badge": null,
           "icon": "/assets/plugins/robotics-simulation-mujoco-6cdc94bb59.svg"
         },
         {
           "id": "human-robot-interaction",
           "name": "Human-Robot Interaction",
-          "description": "",
+          "description": "Human-robot interaction (HRI) skills for expressive robot gestures, video-guided gesture imitation in MuJoCo, and social robotics workflows.",
           "badge": null,
           "icon": "/assets/plugins/human-robot-interaction-0b17e5aefa.svg"
         },
         {
           "id": "robotics-hardware-design",
           "name": "Robotics Hardware Design",
-          "description": "",
+          "description": "Design, verify, and build 3D-printable robot tools, fixtures, scenes, and articulated desktop robots in MuJoCo with fail-early checks and hobbyist build packs.",
           "badge": null,
           "icon": "/assets/plugins/robotics-hardware-design-6a7ed5697c.svg"
         }
@@ -210,42 +210,42 @@
         {
           "id": "science-overview",
           "name": "Science Overview",
-          "description": "",
+          "description": "Antigravity for science highlights, and an overview of the main science plugins.",
           "badge": null,
           "icon": "/assets/plugins/science-overview-04475590af.svg"
         },
         {
           "id": "scientific-literature",
           "name": "Scientific Literature",
-          "description": "",
+          "description": "Search, synthesize, and review scientific literature, clinical trials, and preprints.",
           "badge": null,
           "icon": "/assets/plugins/scientific-literature-4e0ea8f481.svg"
         },
         {
           "id": "structural-biology",
           "name": "Structural Biology",
-          "description": "",
+          "description": "Tools to analyze protein sequence, structure, function, interactions, and pathways.",
           "badge": null,
           "icon": "/assets/plugins/structural-biology-16c219724b.svg"
         },
         {
           "id": "genomics",
           "name": "Genomics",
-          "description": "",
+          "description": "AlphaGenome and major genetics databases to analyze DNA variants, gene regulation, and links between genes and disease.",
           "badge": null,
           "icon": "/assets/plugins/genomics-172629cdb6.svg"
         },
         {
           "id": "chemistry",
           "name": "Chemistry",
-          "description": "",
+          "description": "Tools to work with molecules, their properties, and the data associated with them.",
           "badge": null,
           "icon": "/assets/plugins/chemistry-2a1647c41b.svg"
         },
         {
           "id": "mass-spectrometry",
           "name": "Mass Spectrometry",
-          "description": "",
+          "description": "Collection of tools for tandem mass spectrometry (MS/MS) analysis, including spectrum preprocessing, GNPS and MoNA spectral library search, SIRIUS formula prediction, and MetFrag and MAGMa fragment annotation.",
           "badge": null,
           "icon": "/assets/plugins/mass-spectrometry-d100010ce3.svg"
         }
@@ -258,42 +258,42 @@
         {
           "id": "any-do",
           "name": "Any.do",
-          "description": "",
+          "description": "Manage Any.do personal tasks, workspace boards and sections, subtasks, reminders, and connected calendar events from your agent.",
           "badge": null,
           "icon": "/assets/plugins/any-do-6c9bc109df.png"
         },
         {
           "id": "atlassian-teamwork-graph-cli",
           "name": "Atlassian Teamwork Graph CLI",
-          "description": "",
+          "description": "Teamwork Graph CLI is Atlassian's agent-first interface to your entire work context: Jira issues, Confluence pages, Bitbucket PRs, along with your connected third-party data sources. Purpose-built for coding agents like Antigravity (terminal or desktop), and powered by Atlassian's context graph. Try: \"draft a Jira issue from this PR and link it to the epic.\" Run /twg-setup after install to connect Atlassian Teamwork Graph CLI to Antigravity.",
           "badge": null,
           "icon": "/assets/plugins/atlassian-teamwork-graph-cli-02f2ebb3d6.png"
         },
         {
           "id": "clickup",
           "name": "ClickUp",
-          "description": "",
+          "description": "Connect Antigravity to your ClickUp workspace — manage tasks, track time, and collaborate with your team without switching context.",
           "badge": null,
           "icon": "/assets/plugins/clickup-ddb5e9e60f.svg"
         },
         {
           "id": "docusign",
           "name": "Docusign",
-          "description": "",
+          "description": "Build, test, and debug Docusign integrations with developer skills for authentication, template-based signing, envelope status, and troubleshooting.",
           "badge": null,
           "icon": "/assets/plugins/docusign-a5b5b60c7b.svg"
         },
         {
           "id": "dropbox",
           "name": "Dropbox",
-          "description": "",
+          "description": "Connect Antigravity to Dropbox to search, inspect, summarize, share, collect uploads, organize folders, and clean up files with confirmation for write actions.",
           "badge": null,
           "icon": "/assets/plugins/dropbox-0ee0f6d1d6.png"
         },
         {
           "id": "granola",
           "name": "Granola",
-          "description": "",
+          "description": "The AI notepad for meetings. Connect to your meeting history and use your conversation context to get things done.",
           "badge": null,
           "icon": "/assets/plugins/granola-dde150ae7f.svg"
         }
@@ -306,42 +306,42 @@
         {
           "id": "cloudflare",
           "name": "Cloudflare",
-          "description": "",
+          "description": "Build, deploy and manage apps on Cloudflare Workers, storage and AI, with platform skills and the Cloudflare API through one MCP server.",
           "badge": null,
           "icon": "/assets/plugins/cloudflare-e9fbc9125d.png"
         },
         {
           "id": "netlify",
           "name": "Netlify",
-          "description": "",
+          "description": "Build and deploy on Netlify: functions, edge functions, blobs, database, identity, forms, image CDN, caching, and AI Gateway, plus the Netlify MCP server.",
           "badge": null,
           "icon": "/assets/plugins/netlify-c6075790fe.svg"
         },
         {
           "id": "railway",
           "name": "Railway",
-          "description": "",
+          "description": "Deploy, configure, monitor, and troubleshoot apps, databases, and infrastructure on Railway from Antigravity with Railway's agent skill and hosted MCP server.",
           "badge": null,
           "icon": "/assets/plugins/railway-32a0128738.svg"
         },
         {
           "id": "spacefast",
           "name": "Spacefast",
-          "description": "",
+          "description": "Turn an idea into a website, dashboard, report, or small web tool you can share. Build it in chat or bring your own work, and publish it with Spacefast.",
           "badge": null,
           "icon": "/assets/plugins/spacefast-2989ceea36.svg"
         },
         {
           "id": "vercel",
           "name": "Vercel",
-          "description": "",
+          "description": "Build and deploy web apps and AI agents on Vercel with skills for Next.js, AI SDK, and cloud services, plus the official Vercel MCP server.",
           "badge": null,
           "icon": "/assets/plugins/vercel-f1f64405bc.svg"
         },
         {
           "id": "wix",
           "name": "Wix",
-          "description": "",
+          "description": "Build Wix apps and headless sites, and manage Wix stores, bookings, CMS and more, with Wix CLI skills and the official Wix MCP server.",
           "badge": null,
           "icon": "/assets/plugins/wix-99bffe50bc.svg"
         }
@@ -354,42 +354,42 @@
         {
           "id": "arize-ax",
           "name": "Arize AX",
-          "description": "",
+          "description": "Query Arize AX projects, traces, datasets, and experiments from Antigravity, with skills for tracing, evals, and prompt optimization.",
           "badge": null,
           "icon": "/assets/plugins/arize-ax-df51dd9ae3.svg"
         },
         {
           "id": "auth0",
           "name": "Auth0",
-          "description": "",
+          "description": "Add Auth0 authentication to any app: login, MFA, SSO, Organizations, RBAC, custom domains, and branding. Debug auth errors and migrate from other providers.",
           "badge": null,
           "icon": "/assets/plugins/auth0-73e8092674.png"
         },
         {
           "id": "base44",
           "name": "Base44",
-          "description": "",
+          "description": "Build and deploy Base44 full-stack apps: CLI project management, JavaScript/TypeScript SDK development, and production troubleshooting skills.",
           "badge": null,
           "icon": "/assets/plugins/base44-b913f10627.svg"
         },
         {
           "id": "better-stack",
           "name": "Better Stack",
-          "description": "",
+          "description": "Investigate incidents, check who's on call, and query logs, metrics, traces, errors and RUM in Better Stack. Build dashboards and manage uptime monitors.",
           "badge": null,
           "icon": "/assets/plugins/better-stack-a8cde38fae.svg"
         },
         {
           "id": "browserbase",
           "name": "Browserbase",
-          "description": "",
+          "description": "Give your agent a real browser: navigate, click, type, screenshot, and extract data from any site, locally or on Browserbase cloud browsers.",
           "badge": null,
           "icon": "/assets/plugins/browserbase-99c40a27c5.svg"
         },
         {
           "id": "clerk",
           "name": "Clerk",
-          "description": "",
+          "description": "Add authentication and user management with Clerk. Skills for setup, frameworks, organizations, billing, webhooks, and testing, plus the Clerk MCP server.",
           "badge": null,
           "icon": "/assets/plugins/clerk-2ffe3265db.svg"
         }
@@ -402,42 +402,42 @@
         {
           "id": "bigin",
           "name": "Bigin",
-          "description": "",
+          "description": "Manage your Bigin CRM from Antigravity: review pipelines, find contacts and deals, log calls, plan follow-ups, and email customers.",
           "badge": null,
           "icon": "/assets/plugins/bigin-c8cc883255.svg"
         },
         {
           "id": "databricks",
           "name": "Databricks",
-          "description": "",
+          "description": "Databricks skills for the CLI, Apps, Lakebase, Model Serving, Lakeflow Jobs, Spark Declarative Pipelines, Declarative Automation Bundles (DABs), and classic-to-serverless migration. On CLI v1.27.0+, the skills tag CLI requests with loaded skill names in the User-Agent, sent to your Databricks workspace or account and, for some auth types, the token provider. Opt out with DATABRICKS_CLI_DISABLE_TELEMETRY=1.",
           "badge": null,
           "icon": "/assets/plugins/databricks-6d61007cab.png"
         },
         {
           "id": "intercom",
           "name": "Intercom",
-          "description": "",
+          "description": "Search Intercom conversations, contacts, and companies, spot support trends, and install the Intercom Messenger with secure identity verification.",
           "badge": null,
           "icon": "/assets/plugins/intercom-683a78fdd6.svg"
         },
         {
           "id": "levels-fyi",
           "name": "Levels.fyi",
-          "description": "",
+          "description": "Salaries, jobs & career advice. Levels.fyi is your career companion to ensure you get paid fairly and find jobs you'll love.",
           "badge": null,
           "icon": "/assets/plugins/levels-fyi-64d5c3a563.png"
         },
         {
           "id": "semrush",
           "name": "Semrush",
-          "description": "",
+          "description": "SEO workflows on live Semrush data: keyword research, site audits, backlinks, competitor, traffic and market analytics, PPC, and AI brand visibility.",
           "badge": null,
           "icon": "/assets/plugins/semrush-ad44319d0c.png"
         },
         {
           "id": "stripe",
           "name": "Stripe",
-          "description": "",
+          "description": "Accept payments and grow your business. Stripe's official MCP server enables AI agents to manage customers, products, prices, payment links, invoices, subscriptions, and refunds, as well as search Stripe documentation.",
           "badge": null,
           "icon": "/assets/plugins/stripe-f9bdc72d25.svg"
         }
@@ -450,42 +450,42 @@
         {
           "id": "github",
           "name": "GitHub",
-          "description": "",
+          "description": "Review pull requests, triage issues, debug GitHub Actions runs, and call the GitHub API from your AI tools. Sets up the official gh CLI for you.",
           "badge": null,
           "icon": "/assets/plugins/github-d01c2b8fc5.svg"
         },
         {
           "id": "boost",
           "name": "Boost",
-          "description": "",
+          "description": "High-rigor Solve-Verify Loop (SVL) for complex engineering, scientific computing, data analysis, and document deliverables. Pairs an implementation Solver with an adversarial Breaker, an independent courtroom Judge, deterministic evidence gates, and blind confirmation.",
           "badge": null,
           "icon": "/assets/plugins/boost-91a9107cb2.svg"
         },
         {
           "id": "deep-review",
           "name": "Deep Review",
-          "description": "",
+          "description": "Interactive Deep Review manuscript and margin-comments viewer inside Antigravity with PDF bounding-box highlights, citation repair, live chat follow-up, and safe manuscript revisions.",
           "badge": null,
           "icon": null
         },
         {
           "id": "looker",
           "name": "Looker",
-          "description": "",
+          "description": "Connect to your managed Looker MCP server to explore data, run saved Looks, build dashboards, and validate LookML.",
           "badge": null,
           "icon": "/assets/plugins/looker-b0f002b973.svg"
         },
         {
           "id": "harvey",
           "name": "Harvey",
-          "description": "",
+          "description": "Connect Harvey's legal AI to Antigravity for general legal Q&A, Vault project document analysis, and specialized knowledge source research.",
           "badge": null,
           "icon": "/assets/plugins/harvey-e0956a1eb9.svg"
         },
         {
           "id": "n8n",
           "name": "n8n",
-          "description": "See more Google does not control the availability or functionality of third party developer tools. Your data from third party developer tools connected to your Antigravity instance may be shared with Google. Google will protect any such data in accordance with the Google Privacy Policy, found here: https://policies.google.com/privacy",
+          "description": "Build, test, and manage n8n workflows and Agents through your instance MCP server. Use official skills for node setup, credentials, and debugging.",
           "badge": null,
           "icon": "/assets/plugins/n8n-3b6c5e05f1.svg"
         }

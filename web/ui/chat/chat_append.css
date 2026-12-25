@@ -1162,3 +1162,19 @@ strong .csg-inline-code,
 .csg-live-chat-thread .csg-file-link:hover {
   background-color: var(--secondary, rgb(255 255 255 / 0.08));
 }
+
+/* Wave 34f (#2144 item 4): tight ~6px Antigravity vertical rhythm inside chat thread */
+.csg-live-chat-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.csg-live-chat-thread [data-testid="agent-response"],
+.csg-live-chat-thread [data-testid="worked-for-collapsible"],
+.csg-live-chat-thread [data-testid="cascade-system-message-toolbar"] {
+  margin-top: 0;
+  margin-bottom: 0;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}

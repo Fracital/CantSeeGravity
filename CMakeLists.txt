@@ -381,4 +381,27 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       add_test(NAME csg_test_boot_snapshot COMMAND csg_test_boot_snapshot WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     endif()
   endif()
+
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/orchestrator/test_orch_daemon.c" AND UNIX AND NOT EMSCRIPTEN AND NOT CSG_WASM)
+    add_executable(csg_test_orch_daemon
+      src/orchestrator/test_orch_daemon.c
+      src/orchestrator/csg_orch_mcp.c
+      src/orchestrator/csg_orch_connectrpc.c
+      src/orchestrator/csg_orch_ls_batch1.c
+      src/orchestrator/csg_orchestrator.c
+      src/orchestrator/csg_orchestrator_proto.c
+      src/orchestrator/csg_orch_adapter_bridge.c
+      src/net/csg_socket.c
+      src/net/csg_transport.c
+      src/accounts/csg_accounts.c
+      src/providers/csg_provider_table.c
+      src/providers/csg_harness.c
+      src/adapter/csg_tool_adapter.c
+      src/sync/csg_sync.c
+    )
+    target_include_directories(csg_test_orch_daemon PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(csg_test_orch_daemon PRIVATE -UNDEBUG)
+    target_link_libraries(csg_test_orch_daemon PRIVATE sqlite3 m)
+    add_test(NAME csg_test_orch_daemon COMMAND csg_test_orch_daemon WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  endif()
 endif()
