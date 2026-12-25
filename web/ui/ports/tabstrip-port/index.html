@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en" data-agy-tabbar-enabled="1" data-agy-tabbar-pos="top">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tabstrip 1:1 Port</title>
+  <link rel="stylesheet" href="./tabstrip_port.css" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #131317;
+      color: #f3f4f6;
+      font-family: "Google Sans", "Inter", system-ui, -apple-system, sans-serif;
+    }
+    .header-slot-demo {
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 13px;
+      color: rgba(243, 244, 246, 0.72);
+    }
+  </style>
+</head>
+<body>
+  <div data-role="tabstrip-mount"></div>
+  <div data-role="root">
+    <div class="header-slot-demo" data-role="header-row-below">
+      <span>Header glyph group (y=36..76, h=40px, separate from top window controls)</span>
+      <span data-role="event-status">Ready</span>
+    </div>
+  </div>
+  <script type="module">
+    import { mountTabstripPort } from './tabstrip_port.mjs';
+    const mount = document.querySelector('[data-role="tabstrip-mount"]');
+    const status = document.querySelector('[data-role="event-status"]');
+    window.CsgTabstripPort = mountTabstripPort(mount, {
+      onAction(action, detail) {
+        status.textContent = `${action} ${JSON.stringify(detail)}`;
+      }
+    });
+  </script>
+</body>
+</html>

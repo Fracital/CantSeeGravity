@@ -1,0 +1,486 @@
+/*
+ * 1:1 port of the captured browser tab strip CSS from:
+ *   parity/css/stylesheets/live.css:L4642-5725 and L7459-7472
+ *
+ * Drop-in stylesheet for #agy-browser-tabstrip.agy-tabstrip--top.
+ * Plain ASCII punctuation only.
+ */
+
+:root {
+  --agy-tabstrip-h: 36px;
+  --agy-tabstrip-w: 248px;
+  --agy-tabstrip-bg: color-mix(in srgb, var(--agy-theme-bg, #131317) 86%, #0b0d14);
+  --agy-tabstrip-surface: rgba(255, 255, 255, 0.08);
+  --agy-tabstrip-surface-hover: rgba(255, 255, 255, 0.14);
+  --agy-tabstrip-active-bg: color-mix(in srgb, var(--agy-theme-bg, #1a1a22) 64%, #0b0d14);
+  --agy-tabstrip-border: rgba(255, 255, 255, 0.16);
+  --agy-tabstrip-fg: var(--agy-theme-fg, #f3f4f6);
+  --agy-tabstrip-muted: color-mix(in srgb, var(--agy-theme-fg, #f3f4f6) 76%, transparent);
+  --agy-tabstrip-accent: var(--agy-theme-accent, #8ab4f8);
+  --agy-tabstrip-activity-dot: #ef4444;
+  --agy-tabstrip-close-hover: #e81123;
+}
+
+html.agy-theme-light {
+  --agy-tabstrip-bg: color-mix(in srgb, var(--agy-theme-bg, #f4f5f7) 90%, #e6e8ec);
+  --agy-tabstrip-surface: rgba(15, 23, 42, 0.05);
+  --agy-tabstrip-surface-hover: rgba(15, 23, 42, 0.09);
+  --agy-tabstrip-active-bg: #ffffff;
+  --agy-tabstrip-border: rgba(15, 23, 42, 0.12);
+  --agy-tabstrip-fg: #1f1f24;
+  --agy-tabstrip-muted: rgba(31, 31, 36, 0.6);
+}
+
+#agy-browser-tabstrip {
+  position: fixed;
+  z-index: 99980;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  box-sizing: border-box;
+  background: var(--agy-tabstrip-bg);
+  color: var(--agy-tabstrip-fg);
+  border: 0 solid var(--agy-tabstrip-border);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  font-family: "Google Sans", "Inter", system-ui, -apple-system, sans-serif;
+  user-select: none;
+}
+
+#agy-browser-tabstrip.agy-tabstrip--top {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--agy-tabstrip-h);
+  border-bottom-width: 1px;
+  flex-direction: row;
+  -webkit-app-region: drag;
+}
+
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-viewport,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-tabs,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-pinned,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab-group,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab-group-members,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab *,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab-group-pill,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-action,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-actions,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-scroll-btn,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-new,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-profile,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-profile *,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-winbtn,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close {
+  -webkit-app-region: no-drag;
+}
+
+#agy-browser-tabstrip.agy-tabstrip--dragging,
+#agy-browser-tabstrip.agy-tabstrip--dragging * {
+  -webkit-app-region: no-drag !important;
+  user-select: none !important;
+  cursor: grabbing !important;
+}
+
+#agy-browser-tabstrip .agy-tab {
+  touch-action: none;
+  user-select: none;
+}
+
+/* Offset app shell cleanly when top tab strip is enabled (live.css:L4966-4994) */
+html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] body {
+  padding-top: var(--agy-tabstrip-h) !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #root,
+html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #root > div:first-child,
+html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
+  height: calc(100vh - var(--agy-tabstrip-h)) !important;
+  height: calc(100dvh - var(--agy-tabstrip-h)) !important;
+  max-height: calc(100vh - var(--agy-tabstrip-h)) !important;
+  max-height: calc(100dvh - var(--agy-tabstrip-h)) !important;
+  min-height: 0 !important;
+}
+
+html[data-agy-tabbar-enabled="0"] #agy-browser-tabstrip {
+  display: none !important;
+}
+
+html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] [data-testid="window-controls-reserve"],
+html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] [data-testid="legacy-window-controls-reserve"] {
+  display: none !important;
+  width: 0 !important;
+}
+
+/* Chromium-style viewport wrapping the scrolling tab track + chevrons + circular New Tab button */
+.agy-tabstrip-viewport {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  align-items: center;
+  gap: 3px;
+}
+
+.agy-tabstrip-scroll-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--agy-tabstrip-border);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--agy-tabstrip-bg) 82%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--agy-tabstrip-fg);
+  cursor: pointer;
+  flex: 0 0 auto;
+  opacity: 0;
+  pointer-events: none;
+  transition: background 120ms ease, opacity 120ms ease;
+}
+
+.agy-tabstrip-scroll-btn--left {
+  left: 0;
+}
+
+.agy-tabstrip-scroll-btn--right {
+  right: 30px;
+}
+
+.agy-tabstrip-scroll-btn:hover {
+  background: var(--agy-tabstrip-surface-hover);
+}
+
+.agy-tabstrip-viewport[data-can-scroll-left="1"] .agy-tabstrip-scroll-btn--left,
+.agy-tabstrip-viewport[data-can-scroll-right="1"] .agy-tabstrip-scroll-btn--right {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Tab track: flex 0 1 auto on top so circular + stays directly beside the last tab */
+.agy-tabstrip-tabs {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.agy-tabstrip--top .agy-tabstrip-tabs,
+.agy-tabstrip--bottom .agy-tabstrip-tabs {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+.agy-tabstrip-tabs::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.agy-tabstrip--top .agy-tabstrip-viewport[data-can-scroll-left="1"] .agy-tabstrip-tabs {
+  mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 100%);
+}
+
+.agy-tabstrip--top .agy-tabstrip-viewport[data-can-scroll-right="1"] .agy-tabstrip-tabs {
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent 100%);
+}
+
+.agy-tabstrip--top .agy-tabstrip-viewport[data-can-scroll-left="1"][data-can-scroll-right="1"] .agy-tabstrip-tabs {
+  mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+}
+
+/* Individual browser tabs (live.css:L5266-5543) */
+.agy-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  gap: 4px;
+  height: 24px;
+  min-width: 0;
+  max-width: 132px;
+  padding: 0 22px 0 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--agy-tabstrip-surface);
+  color: var(--agy-tabstrip-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: 0 1 auto;
+  overflow: hidden;
+  -webkit-user-drag: none;
+  touch-action: none;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.agy-tab[data-running="1"],
+.agy-tab[data-unread="1"] {
+  color: var(--agy-tabstrip-fg);
+  font-weight: 600;
+}
+
+.agy-tab:hover {
+  background: var(--agy-tabstrip-surface-hover);
+  color: var(--agy-tabstrip-fg);
+}
+
+.agy-tab[data-active="1"] {
+  background: var(--agy-tabstrip-active-bg);
+  color: var(--agy-tabstrip-fg);
+  border-color: color-mix(in srgb, var(--agy-tabstrip-accent) 42%, var(--agy-tabstrip-border));
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.22);
+}
+
+/* Active tab red activity dot */
+.agy-tab-activity-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--agy-tabstrip-activity-dot, #ef4444);
+  flex: 0 0 auto;
+  display: none;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--agy-tabstrip-activity-dot, #ef4444) 60%, transparent);
+}
+
+.agy-tab[data-active="1"] .agy-tab-activity-dot {
+  display: inline-block;
+}
+
+.agy-tab-title {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.25;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+}
+
+.agy-tab-status {
+  width: 11px;
+  height: 11px;
+  flex: 0 0 auto;
+  margin-left: 5px;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 120ms ease;
+}
+
+.agy-tab-status--working {
+  color: var(--agy-tabstrip-accent, #8ab4f8);
+  animation: agy-tab-spin 0.9s linear infinite;
+}
+
+.agy-tab-status--unread {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--agy-tabstrip-accent, #8ab4f8);
+}
+
+.agy-tab-age {
+  flex: 0 0 auto;
+  margin-left: 5px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--agy-tabstrip-muted);
+  opacity: 0.72;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.agy-tab:hover .agy-tab-status,
+.agy-tab[data-active="1"] .agy-tab-status,
+.agy-tab:hover .agy-tab-age,
+.agy-tab[data-active="1"] .agy-tab-age {
+  opacity: 0;
+}
+
+@keyframes agy-tab-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.agy-tab-close {
+  position: absolute;
+  right: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--agy-tabstrip-muted);
+  line-height: 0;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease, background 120ms ease;
+  flex: 0 0 auto;
+}
+
+.agy-tab-close svg {
+  width: 10px;
+  height: 10px;
+  display: block;
+}
+
+.agy-tab:hover .agy-tab-close,
+.agy-tab[data-active="1"] .agy-tab-close {
+  opacity: 0.85;
+  pointer-events: auto;
+}
+
+.agy-tab-close:hover {
+  opacity: 1 !important;
+  background: color-mix(in srgb, var(--agy-tabstrip-fg) 16%, transparent);
+  color: var(--agy-tabstrip-fg);
+}
+
+/* Circular New Tab (+) button (live.css:L5545-5591) */
+.agy-tabstrip-new {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--agy-tabstrip-surface);
+  color: var(--agy-tabstrip-fg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.agy-tabstrip-new svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+  flex: 0 0 auto;
+}
+
+.agy-tabstrip-new:hover {
+  background: var(--agy-tabstrip-surface-hover);
+  color: var(--agy-tabstrip-fg);
+}
+
+/* Hard-right window management action group, separate from header glyph group */
+.agy-tabstrip-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-left: 8px;
+  border-left: 1px solid var(--agy-tabstrip-border);
+}
+
+.agy-tabstrip-actions:empty {
+  display: none;
+}
+
+.agy-tabstrip-actions:has(> .agy-tabstrip-wincontrols:first-child) {
+  border-left: 0;
+  padding-left: 0;
+}
+
+.agy-tabstrip-wincontrols {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  padding-left: 6px;
+  border-left: 1px solid var(--agy-tabstrip-border);
+}
+
+.agy-tabstrip-winbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  line-height: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--agy-tabstrip-fg);
+  opacity: 0.82;
+  cursor: pointer;
+  transition: background 120ms ease, opacity 120ms ease;
+}
+
+.agy-tabstrip-winbtn svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.agy-tabstrip-winbtn:hover {
+  opacity: 1;
+  background: var(--agy-tabstrip-surface-hover);
+}
+
+.agy-tabstrip-winbtn--close:hover {
+  opacity: 1;
+  background: #e81123;
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agy-tab-status--working {
+    animation: none !important;
+    transition: none !important;
+  }
+}
