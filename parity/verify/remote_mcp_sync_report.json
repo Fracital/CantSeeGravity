@@ -1,0 +1,96 @@
+{
+  "generated_at": "2026-12-25T07:49:18.560Z",
+  "target": "https://cantseegravity.int.eli.gift/",
+  "viewport": {
+    "width": 1829,
+    "height": 983
+  },
+  "reference_grounding": {
+    "classification": "DESIGN_MODAL_GROUNDED",
+    "captured_reference_nodes_for_remote_trust_mcp_sync": 0,
+    "grounded_in_captured_modal": "parity/dom/menus/07_search_modal.json (640px centered dialog)",
+    "grounded_in_captured_glyphs": "web/ui/menus/menu_icons.js (5 verbatim Material Symbols hashes)",
+    "note": "These 4 surfaces have 0 nodes in parity/dom/live_dom.json; checks below are shape, interaction, glyph-hash, modal-geometry, zero-secret, and live MCP E2E assertions, not captured-node computed-box comparisons."
+  },
+  "summary": {
+    "total": 9,
+    "pass": 9,
+    "fail": 0
+  },
+  "checks": [
+    {
+      "name": "remote_dialog_computed_box",
+      "seat": "@ui-shell",
+      "status": "PASS",
+      "detail": "clickOpen=true rect=[595,167,640,650] rad=12px bd=1px blur=blur(10px) sections=4/4"
+    },
+    {
+      "name": "remote_dialog_glyph_hashes",
+      "seat": "@ui-shell @ui-menus",
+      "status": "PASS",
+      "detail": "svgCount=10 uniqueHashes=[\"efff5134bd\",\"922cf84aa9\",\"8c0754e8a0\",\"8bf8fd6e03\"] unmatched=[]"
+    },
+    {
+      "name": "untrusted_device_denied",
+      "seat": "@ui-shell @infra @oauth",
+      "status": "PASS",
+      "detail": "badge=PENDING conn=Disconnected err=\"Untrusted device denied: approve device trust before connecting.\""
+    },
+    {
+      "name": "device_approve_and_connect",
+      "seat": "@ui-shell @infra @oauth",
+      "status": "PASS",
+      "detail": "badge=TRUSTED conn=Connected headerIconHash=ba61fa4a37"
+    },
+    {
+      "name": "mcp_panel_list_and_run_click",
+      "seat": "@ui-shell @orchestrator",
+      "status": "PASS",
+      "detail": "rows=4 hwCi=\"hw_ci done Run\" events=1"
+    },
+    {
+      "name": "sync_state_click",
+      "seat": "@ui-shell @sync",
+      "status": "PASS",
+      "detail": "text=\"Sync Chain (holyWisp Identity, E2EE Opaque): synced Sync Now\" events=1"
+    },
+    {
+      "name": "disconnect_revoke_and_escape_close",
+      "seat": "@ui-shell @infra",
+      "status": "PASS",
+      "detail": "afterDisconnect=Disconnected afterRevoke=REVOKED/Disconnected escClosed=true"
+    },
+    {
+      "name": "zero_secrets_and_zero_exceptions",
+      "seat": "@oauth @infra @ui-shell",
+      "status": "PASS",
+      "detail": "urlHit=false domHit=false lsHit=false ssHit=false exceptions=0"
+    },
+    {
+      "name": "holywisp_mcp_live_e2e",
+      "seat": "@orchestrator @infra",
+      "status": "PASS",
+      "detail": "server=holywisp-mcp/2.0.0-c11 tools=120 hw_ci=true callOk=true disc=true prefix={\"ok\":true,\"run\":{\"id\":\"6b2e1ed6-7171\",\"repo\":\"e9x/cantseegravity\",\"slug\":\"cantseegravity\""
+    }
+  ],
+  "mcp_e2e": {
+    "binary": "/home/dev/.local/bin/holywisp-mcp",
+    "available": true,
+    "connected": true,
+    "serverInfo": {
+      "name": "holywisp-mcp",
+      "version": "2.0.0-c11"
+    },
+    "toolCount": 120,
+    "hasHwCi": true,
+    "callOk": true,
+    "callTool": "hw_ci",
+    "callArgs": {
+      "action": "latest",
+      "repo": "cantseegravity"
+    },
+    "callResultPrefix": "{\"ok\":true,\"run\":{\"id\":\"6b2e1ed6-7171\",\"repo\":\"e9x/cantseegravity\",\"slug\":\"cantseegravity\",\"branch\":\"main\",\"sha\":\"396688eddf0c9972bdc34087d3900b1e6a979891\",\"event\":\"push\",\"state\":\"",
+    "disconnected": true,
+    "error": null
+  }
+}

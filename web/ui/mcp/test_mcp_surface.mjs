@@ -177,6 +177,9 @@ await new Promise((r) => setTimeout(r, 300));
 
 const evalJs = async (expression) => {
   const r = await send("Runtime.evaluate", { expression, returnByValue: true });
+  if (r.exceptionDetails) {
+    throw new Error("evalJs exception: " + JSON.stringify(r.exceptionDetails));
+  }
   return r.result.value;
 };
 
@@ -201,9 +204,18 @@ const flow = await evalJs(`(() => {
   out.sidePaneBtnText = document.querySelector('[data-testid="mcp-app-open-in-side-pane"]').textContent.trim();
   document.querySelector('[data-action="close-detail"]').click();
 
-  // 4. MCP Servers tab: 8 servers, configure modal, elicitation submit
+  // 4. MCP Servers tab: 9 servers (incl. holywisp-mcp), toggle enable/disable, configure modal, elicitation submit
   document.querySelector('[data-action="tab"][data-tab="servers"]').click();
   out.serverRows = document.querySelectorAll('[data-testid="mcp-server-row"]').length;
+  const hwRow = document.querySelector('[data-testid="mcp-server-row"][data-server-id="8"]');
+  out.hwPresent = !!hwRow && hwRow.textContent.includes("holyWisp Edge MCP") && hwRow.textContent.includes("hw_deploy");
+  out.hwStatusBefore = hwRow ? hwRow.querySelector('.csg-badge').textContent.trim() : "";
+  if (hwRow) hwRow.querySelector('[data-action="server-toggle"]').click();
+  const hwRowAfterDisable = document.querySelector('[data-testid="mcp-server-row"][data-server-id="8"]');
+  out.hwStatusDisabled = hwRowAfterDisable ? hwRowAfterDisable.querySelector('.csg-badge').textContent.trim() : "";
+  if (hwRowAfterDisable) hwRowAfterDisable.querySelector('[data-action="server-toggle"]').click();
+  const hwRowAfterEnable = document.querySelector('[data-testid="mcp-server-row"][data-server-id="8"]');
+  out.hwStatusReenabled = hwRowAfterEnable ? hwRowAfterEnable.querySelector('.csg-badge').textContent.trim() : "";
   document.querySelector('[data-testid="mcp-server-configure"]').click();
   out.configModalOpen = !!document.querySelector('[data-testid="mcp-config-modal"]');
   document.querySelector('[data-testid="mcp-config-confirm"]').click();
@@ -226,9 +238,11 @@ const flow = await evalJs(`(() => {
   document.querySelector('[data-testid="confirm-revoke-all"]').click();
   out.revokeModalClosed = !document.querySelector('[data-testid="plugin-permission-revoke-all-modal"]');
 
-  // 7. Updates popover
+  // 7. Updates popover & frosted glass computed check
   document.querySelector('[data-testid="plugin-updates-trigger"]').click();
-  out.updatesVisible = !document.querySelector('[data-testid="plugin-updates-popover"]').classList.contains("csg-hidden");
+  const popEl = document.querySelector('[data-testid="plugin-updates-popover"]');
+  out.updatesVisible = !popEl.classList.contains("csg-hidden");
+  out.popoverBackdrop = getComputedStyle(popEl).backdropFilter;
 
   // 8. Pane lifecycle: resize, scroll persistence, close, reopen
   const api = window.__csgMcpSurface;
@@ -264,13 +278,21 @@ assert(flow.hasFeatured === true, "featured banner missing");
 assert(flow.featuredAddedText.includes("Added"), `expected Added, got ${flow.featuredAddedText}`);
 assert(flow.detailOpen === true && flow.hasMcpAppSlot === true, "plugin detail/mcp-app-slot failed");
 assert(flow.sidePaneBtnText === "Close Side Pane", `unexpected sidePaneBtnText=${flow.sidePaneBtnText}`);
-assert(flow.serverRows === 8, `expected 8 servers, got ${flow.serverRows}`);
+assert(flow.serverRows === 9, `expected 9 servers, got ${flow.serverRows}`);
+assert(flow.hwPresent === true, "holywisp-mcp server/tools missing");
+assert(
+  flow.hwStatusBefore === "connected" &&
+    flow.hwStatusDisabled === "disabled" &&
+    flow.hwStatusReenabled === "connected",
+  `holywisp toggle failed: ${flow.hwStatusBefore}->${flow.hwStatusDisabled}->${flow.hwStatusReenabled}`
+);
 assert(flow.configModalOpen === true && flow.configModalClosed === true, "config modal failed");
 assert(flow.elicitSubmitted === true, "elicitation submit failed");
 assert(flow.skillsAll === 5 && flow.skillsLocal === 4, `skills counts wrong: ${flow.skillsAll}/${flow.skillsLocal}`);
 assert(flow.permAllowedBefore === 4 && flow.permIncluded === 2, `perm counts wrong: ${flow.permAllowedBefore}/${flow.permIncluded}`);
 assert(flow.revokeModalOpen === true && flow.revokeModalClosed === true, "revoke-all modal failed");
 assert(flow.updatesVisible === true, "updates popover failed");
+assert(flow.popoverBackdrop && flow.popoverBackdrop.includes("blur(12px)"), `popover glass missing: ${flow.popoverBackdrop}`);
 assert(flow.hasApi === true, "missing __csgMcpSurface API");
 assert(flow.mainRectBefore[0] === 256 && flow.mainRectBefore[2] === 1573, `bad mainRectBefore=${flow.mainRectBefore}`);
 assert(flow.mainRectResized[2] === 960, `resize failed: ${flow.mainRectResized}`);
@@ -279,6 +301,6 @@ assert(flow.closedDisplay === "none" && flow.reopenedDisplay === "", `open/close
 assert(flow.persisted.paneWidth === 960 && flow.persisted.scrollTop === 120, `persistence failed: ${JSON.stringify(flow.persisted)}`);
 
 console.log(
-  `PASS test_mcp_surface: rows=130/130 css_sha256=3/3 store=10 servers=8 skills=5/4 perms=4+2 modals=ok bridge_guard=ok pane_rect=${flow.mainRectBefore.join(",")} resized=${flow.mainRectResized.join(",")} scroll=${flow.scrollTopSaved} persist=ok http_errors=0 page_errors=0`
+  `PASS test_mcp_surface: rows=130/130 css_sha256=3/3 store=10 servers=9 holywisp_toggle=${flow.hwStatusBefore}->${flow.hwStatusDisabled}->${flow.hwStatusReenabled} skills=5/4 perms=4+2 modals=ok bridge_guard=ok pane_rect=${flow.mainRectBefore.join(",")} resized=${flow.mainRectResized.join(",")} scroll=${flow.scrollTopSaved} persist=ok http_errors=0 page_errors=0`
 );
 process.exit(0);

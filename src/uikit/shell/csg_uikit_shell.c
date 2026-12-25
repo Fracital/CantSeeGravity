@@ -590,6 +590,91 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		117u, CSG_SHELL_NODE_SIDEBAR_LIST, "button", "conversation-row-sidebar",
 		"csg-conv-row w-full text-left truncate", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		118u, CSG_SHELL_NODE_AUX_PANEL, "div", "side-panel-strip",
+		"agy-layout-vars shrink-0 flex items-center gap-0.5 border-b pl-1.5", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		119u, 118u, "div", "side-panel-tab-strip-scroller",
+		"flex items-center overflow-x-auto", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		120u, CSG_SHELL_NODE_ROOT, "div", "csg-remote-trust-dialog",
+		"agy-overlay csg-modal", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		121u, 120u, "div", "remote-trust-dialog",
+		"agy-overlay csg-modal", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		122u, 120u, "section", "device-trust-prompt",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		123u, 122u, "span", "device-trust-badge",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		124u, 122u, "button", "device-trust-approve",
+		"csg-popover-item", "Approve & Trust Device",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		125u, 122u, "button", "device-trust-deny",
+		"csg-popover-item", "Deny",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		126u, 122u, "button", "device-trust-revoke",
+		"csg-popover-item", "Revoke",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		127u, 122u, "div", "device-trust-error",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		128u, 120u, "section", "remote-host-picker",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		129u, 128u, "span", "remote-connection-status",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		130u, 128u, "button", "remote-connect-btn",
+		"csg-popover-item", "Connect",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		131u, 120u, "section", "mcp-panel",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		132u, 131u, "div", "mcp-tool-row",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		133u, 120u, "section", "sync-state",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		134u, 133u, "button", "sync-now-btn",
+		"csg-popover-item", "Sync Now",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	}
 };
 

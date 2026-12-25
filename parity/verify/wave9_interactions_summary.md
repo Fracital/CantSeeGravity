@@ -6,16 +6,16 @@ Box Model: total=13 pass=13 fail=0
 ## Click Audit
 | Trigger | Seat | Status | Reason | Details |
 | --- | --- | --- | --- | --- |
-| create_new_project | @ui-sidebar @ui-shell | PASS | OK | popups=[menu] exp=null->true sbW=256->256 auxW=0->0 domDelta=463 exc=0 |
+| create_new_project | @ui-sidebar @ui-shell | PASS | OK | popups=[menu] exp=null->true sbW=256->256 auxW=0->0 domDelta=2727 exc=0 |
 | composer_add_context | @ui-composer @ui-menus @ui-shell | PASS | OK | popups=[menu] exp=null->true sbW=256->256 auxW=0->0 domDelta=1266 exc=0 |
 | composer_model_picker | @ui-menus @ui-modelpop @ui-shell | PASS | OK | popups=[menu] exp=null->true sbW=256->256 auxW=0->0 domDelta=691 exc=0 |
-| composer_mode_turbo | @ui-menus @ui-composer @ui-shell | PASS | OK | popups=[menu] exp=null->true sbW=256->256 auxW=0->0 domDelta=1433 exc=0 |
+| composer_mode_turbo | @ui-menus @ui-composer @ui-shell | PASS | OK | popups=[menu] exp=null->true sbW=256->256 auxW=0->0 domDelta=1411 exc=0 |
 | app_logo_menu | @ui-menus @ctx-app @ui-shell | PASS | OK | popups=[menu] exp=null->true sbW=256->256 auxW=0->0 domDelta=809 exc=0 |
-| titlebar_more_actions | @ui-menus @ui-header @ui-shell | PASS | OK | popups=[menu] exp=false->true sbW=256->256 auxW=0->0 domDelta=820 exc=0 |
+| titlebar_more_actions | @ui-menus @ui-header @ui-shell | PASS | OK | popups=[menu] exp=false->true sbW=256->256 auxW=0->0 domDelta=798 exc=0 |
 | sidebar_search | @ui-shortcuts @ui-shell | PASS | OK | popups=[csg-search-dialog] exp=null->null sbW=256->256 auxW=0->0 domDelta=1347 exc=0 |
 | sidebar_toggle | @ui-sidebar @ui-shell | PASS | OK | popups=[] exp=true->false sbW=256->256 auxW=0->0 domDelta=1 exc=0 |
-| aux_panel_toggle | @ui-grid @ui-shell | PASS | OK | popups=[] exp=false->true sbW=256->256 auxW=0->1 domDelta=2263 exc=0 |
-| pfp_account_dropdown | @ui-accounts @ui-sidebar | PASS | OK | popups=[agy-account-menu] exp=false->true sbW=256->256 auxW=0->0 domDelta=5191 exc=0 |
+| aux_panel_toggle | @ui-grid @ui-shell | PASS | OK | popups=[] exp=false->true sbW=256->256 auxW=0->1 domDelta=-1 exc=0 |
+| pfp_account_dropdown | @ui-accounts @ui-sidebar | PASS | OK | popups=[agy-account-menu] exp=false->true sbW=256->256 auxW=0->0 domDelta=7541 exc=0 |
 
 ## Box-Model Audit
 | Element | Seat | Ref | Status | Diffs |

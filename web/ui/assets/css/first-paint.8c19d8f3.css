@@ -27818,9 +27818,27 @@ svg.agy-model-logo {
  */
 :root {
   --agy-panel-blur: 10px;
+  --csg-glass-blur: min(var(--agy-panel-blur, 10px), 12px);
+  --csg-glass-blur-tabstrip: 22px;
+  --csg-glass-blur-menu: 20px;
+  --csg-glass-saturate-tabstrip: 145%;
+  --csg-glass-saturate-menu: 160%;
+  --csg-glass-surface-sidebar: color-mix(in srgb, var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) 60%, transparent);
+  --csg-glass-surface-composer: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 72%, transparent);
+  --csg-glass-surface-dialog: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 74%, transparent);
+  --csg-glass-surface-tabstrip: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 82%, transparent);
+  --csg-glass-surface-menu: color-mix(in srgb, var(--agy-theme-card, var(--agy-theme-surface, #131317)) 84%, transparent);
   --glass-border: rgb(255 255 255 / 0.085);
   --glass-highlight: rgb(255 255 255 / 0.085);
   --glass-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.6), 0 2px 8px -2px rgb(0 0 0 / 0.4);
+  /* Captured z-index ladder (parity/css/stylesheets/live.css:2083,2104,2113,2143,4671,6190) */
+  --csg-z-bg-host: 0;
+  --csg-z-composer-card: 1;
+  --csg-z-snow-overlay: 2;
+  --csg-z-tabstrip: 99980;
+  --csg-z-modal: 99999;
+  --csg-z-menu: 2147482000;
+  --csg-z-ctx-menu: 2147483000;
 }
 
 /* Transparent parent chain (live.css:2197-2228): backdrop-filter is invisible over an opaque parent */

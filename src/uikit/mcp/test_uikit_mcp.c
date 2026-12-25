@@ -55,9 +55,10 @@ int main(void) {
 	CHECK(csg_uikit_mcp_find_plugin("google-drive")->installed_by_default == true);
 	CHECK(csg_uikit_mcp_find_plugin("nonexistent") == NULL);
 
-	CHECK(desc->server_count == 8u);
+	CHECK(desc->server_count == 9u);
 	CHECK(csg_uikit_mcp_find_server("gemini-cli-mcp")->provider_id == CSG_PROVIDER_GEMINI_CLI);
 	CHECK(csg_uikit_mcp_find_server("chrome-devtools-mcp")->provider_id == CSG_PROVIDER_CLAUDE_CODE);
+	CHECK(csg_uikit_mcp_find_server("holywisp-mcp")->provider_id == CSG_PROVIDER_ANTIGRAVITY);
 	CHECK(desc->skill_count == 5u);
 	CHECK(desc->permission_count == 7u);
 

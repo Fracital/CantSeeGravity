@@ -162,6 +162,21 @@ html.agy-custom-theme-active #sidebar-pane {
   border-right: 0 !important;
 }
 
+/* Verbatim live.css:2252-2258 frosted glass on sidebar pane and popovers in glass mode */
+html.agy-bg-active.agy-bg-glass #sidebar-pane {
+  background-color: color-mix(in srgb, var(--agy-theme-sidebar, #0b1d15) 68%, transparent) !important;
+  backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px)) saturate(1.25) !important;
+  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px)) saturate(1.25) !important;
+  isolation: isolate;
+}
+
+html.agy-bg-active.agy-bg-glass .csg-popover-card,
+html.agy-bg-active.agy-bg-glass #agy-account-menu {
+  background-color: color-mix(in srgb, var(--agy-theme-card, #131317) 72%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(1.4) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
+}
+
 html.agy-custom-theme-active #sidebar-footer {
   background: linear-gradient(to bottom, #181f17, #1c1f18);
   flex-shrink: 0;

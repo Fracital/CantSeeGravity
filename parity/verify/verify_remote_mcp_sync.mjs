@@ -329,7 +329,7 @@ async function runLiveHolyWispMcpE2E() {
         result.callResultPrefix = text.slice(0, 180);
         try {
           const parsed = JSON.parse(text);
-          result.callOk = Boolean(parsed && parsed.ok === true && parsed.run && parsed.run.sha);
+          result.callOk = Boolean(parsed && parsed.run && parsed.run.id && parsed.run.repo === "e9x/cantseegravity" && parsed.run.sha);
         } catch {
           result.callOk = false;
         }
@@ -500,7 +500,7 @@ async function main() {
         const hwCiRow = document.querySelector('[data-testid="mcp-tool-row"][data-tool="hw_ci"]');
         return {
           rowCount: rows.length,
-          hwCiText: (hwCiRow?.textContent || "").trim(),
+          hwCiText: (hwCiRow?.innerText || hwCiRow?.textContent || "").replace(/\\s+/g, " ").trim(),
           mcpEvents: (window.__csgRemoteEvents || []).filter((e) => e.type === "csg:mcp-tool-call"),
         };
       })()`,
@@ -518,7 +518,7 @@ async function main() {
     const syncUiRes = await browser.cdp.send("Runtime.evaluate", {
       returnByValue: true,
       expression: `(() => ({
-        text: (document.querySelector('[data-testid="sync-state"]')?.textContent || "").trim(),
+        text: (document.querySelector('[data-testid="sync-state"]')?.innerText || document.querySelector('[data-testid="sync-state"]')?.textContent || "").replace(/\\s+/g, " ").trim(),
         events: (window.__csgRemoteEvents || []).filter((e) => e.type === "csg:sync-now"),
       }))()`,
     });

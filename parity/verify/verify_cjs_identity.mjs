@@ -46,6 +46,7 @@ const SEAT_MAP = {
   onboarding: "@ui-onboarding",
   orchestrator: "@orchestrator",
   pwa: "@pwa-install",
+  remote: "@Main Worker",
   settings: "@ui-settings",
   shell: "@ui-shell",
   shortcuts: "@ui-shortcuts",
@@ -183,6 +184,18 @@ function discoverPairs() {
     }
   }
   scanUikitDir(uikitRoot);
+
+  // Remote surface C state-machine twin lives at src/web/csg_remote_surface.c (#1299 item 2)
+  const remoteC = path.join(ROOT, "src/web/csg_remote_surface.c");
+  const remoteH = path.join(ROOT, "src/web/csg_remote_surface.h");
+  if (fs.existsSync(remoteC) && !cMap.has("remote")) {
+    cMap.set("remote", {
+      cFile: remoteC,
+      hFile: fs.existsSync(remoteH) ? remoteH : null,
+      incFiles: [],
+      stateMachineTwin: true,
+    });
+  }
 
   const jsMap = new Map(); // pairName -> { dir, htmlEntry, htmlFiles, jsFiles, cssFiles }
   const webUiRoot = path.join(ROOT, "web/ui");
@@ -552,10 +565,19 @@ async function launchBrowser() {
     });
   });
 
-  // Get first page target
+  // Get first page target (retry briefly under high box load)
   const httpBase = wsUrl.replace(/^ws:\/\//, "http://").replace(/\/devtools\/browser\/.*$/, "");
-  const targets = await (await fetch(`${httpBase}/json/list`)).json();
-  const pageTarget = targets.find((t) => t.type === "page") || targets[0];
+  let pageTarget = null;
+  for (let i = 0; i < 15 && !pageTarget; i++) {
+    try {
+      const targets = await (await fetch(`${httpBase}/json/list`)).json();
+      pageTarget = targets.find((t) => t.type === "page") || targets[0] || null;
+    } catch {}
+    if (!pageTarget) await new Promise((r) => setTimeout(r, 150));
+  }
+  if (!pageTarget || !pageTarget.webSocketDebuggerUrl) {
+    throw new Error("No Chrome page target found");
+  }
   const cdp = new CDPClient(pageTarget.webSocketDebuggerUrl);
   await cdp.connect();
   await cdp.send("Page.enable");
@@ -677,6 +699,53 @@ function comparePair(pair, cData, jsStatic, jsLive, gt) {
   if (!pair.js) {
     result.errors.push("Missing JS twin under web/ui/");
     result.verdict = "missing";
+    return result;
+  }
+  if (pair.c.stateMachineTwin) {
+    const cSrc = fs.readFileSync(pair.c.cFile, "utf8");
+    const jsSrc = (pair.js.jsFiles || [])
+      .map((f) => fs.readFileSync(f, "utf8"))
+      .join("\n");
+    const requiredSymbols = [
+      "This Computer",
+      "devbox",
+      "dev-web-current",
+      "pending",
+      "trusted",
+      "revoked",
+      "connected",
+      "disconnected",
+      "connecting",
+      "holywisp-mcp",
+      "unpaired",
+      "hw_list",
+      "hw_stats",
+      "hw_edge_status",
+      "hw_verify",
+      "hw_deploy",
+      "hw_logs",
+      "hw_config_read",
+      "hw_ci",
+    ];
+    let matched = 0;
+    for (const sym of requiredSymbols) {
+      const inC = cSrc.includes(`"${sym}"`);
+      const inJs = jsSrc.includes(`"${sym}"`) || jsSrc.includes(`'${sym}'`);
+      if (inC && inJs) {
+        matched++;
+      } else if (inC && !inJs) {
+        result.node_diff.c_only.push({ dom_id: sym, c_loc: path.relative(ROOT, pair.c.cFile), tag: "symbol" });
+      } else if (!inC && inJs) {
+        result.node_diff.js_only.push({ dom_id: sym, js_loc: path.relative(ROOT, pair.js.jsFiles[0] || pair.js.dir) });
+      }
+    }
+    result.c_node_count = matched + result.node_diff.c_only.length;
+    result.js_node_count = matched + result.node_diff.js_only.length;
+    result.node_diff.matched = matched;
+    result.verdict =
+      result.node_diff.c_only.length === 0 && result.node_diff.js_only.length === 0
+        ? "identical"
+        : "differing";
     return result;
   }
   if (cData.error) {
@@ -986,7 +1055,11 @@ async function main() {
   const results = [];
   try {
     for (const pair of pairs) {
-      const cData = pair.c ? dumpCSurface(pair) : null;
+      const cData = pair.c
+        ? pair.c.stateMachineTwin
+          ? { node_count: 0, token_count: 0, event_count: 0 }
+          : dumpCSurface(pair)
+        : null;
       const jsStatic = pair.js ? parseStaticJsTwin(pair.js) : null;
       let jsLive = null;
       if (pair.js && pair.js.htmlEntry) {

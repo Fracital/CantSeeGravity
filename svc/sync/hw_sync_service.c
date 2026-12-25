@@ -147,18 +147,28 @@ static void audit_append(
     if (!f) {
         return;
     }
+    time_t epoch = (time_t)(now_wall_ms() / 1000LL);
+    struct tm gm;
+    char iso[32] = "1970-01-01T00:00:00Z";
+    if (gmtime_r(&epoch, &gm) != NULL) {
+        (void)strftime(iso, sizeof(iso), "%Y-%m-%dT%H:%M:%SZ", &gm);
+    }
     char chain_short[17];
     char dev_short[17];
     snprintf(chain_short, sizeof(chain_short), "%.16s", chain_hex ? chain_hex : "");
     snprintf(dev_short, sizeof(dev_short), "%.16s", device_hex ? device_hex : "");
+    bool ok = status && strcmp(status, "ok") == 0;
     fprintf(
         f,
-        "{\"ts\":%lld,\"action\":\"%s\",\"target\":\"agy_sync\",\"chain\":\"%s\",\"device\":\"%s\",\"requestIp\":\"%s\",\"status\":\"%s\"}\n",
-        (long long)(now_wall_ms() / 1000LL),
-        action ? action : "unknown",
-        chain_short,
-        dev_short,
+        "{\"ts\":\"%s\",\"epoch\":%lld,\"requestIp\":\"%s\",\"principal\":\"agy_sync\",\"role\":\"sync\",\"user\":\"agy_sync\",\"action\":\"%s\",\"target\":\"agy_sync:%s\",\"ok\":%s,\"summary\":\"%s dev=%s status=%s\"}\n",
+        iso,
+        (long long)epoch,
         client_ip ? client_ip : "local",
+        action ? action : "sync_unknown",
+        chain_short,
+        ok ? "true" : "false",
+        action ? action : "sync_unknown",
+        dev_short,
         status ? status : "ok"
     );
     (void)fclose(f);

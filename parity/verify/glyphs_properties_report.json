@@ -117,8 +117,8 @@
   },
   "selections": {
     "total": 3,
-    "pass": 2,
-    "fail": 1,
+    "pass": 3,
+    "fail": 0,
     "items": [
       {
         "control": "account_menu_radio",
@@ -144,20 +144,20 @@
         "control": "dark_focus_visible_m3_accent",
         "seat": "@ui-accounts @ui-assets @ui-shell",
         "selBg": "m3Accent=#8ab4f8",
-        "selBorder": "2px solid color(srgb 0.886275 0.227451 0.227451 / 0.55) off=2px",
+        "selBorder": "2px solid rgb(138, 180, 248) off=2px",
         "unselBg": "expected rgb(138, 180, 248) / #8ab4f8",
         "orangeRedBleed": false,
-        "switchedOnClick": false,
-        "status": "FAIL"
+        "switchedOnClick": true,
+        "status": "PASS"
       }
     ]
   },
   "properties": {
     "opened": true,
-    "tabCount": 0,
-    "tabsClicked": 0,
-    "controlsTested": 0,
-    "controlsChanged": 0,
+    "tabCount": 11,
+    "tabsClicked": 11,
+    "controlsTested": 2,
+    "controlsChanged": 2,
     "escapedClosed": true,
     "exceptions": 0
   }

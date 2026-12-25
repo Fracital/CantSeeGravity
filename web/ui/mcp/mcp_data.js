@@ -396,6 +396,22 @@ export const MCP_SERVERS = [
     tools: ["read_file", "edit_file", "run_command"],
     isDesign: true,
   },
+  {
+    id: 8,
+    name: "holywisp-mcp",
+    displayName: "holyWisp Edge MCP",
+    providerSlug: "antigravity",
+    providerName: "Google Antigravity",
+    pluginSlug: "firebase",
+    transport: "https",
+    origin: "https://holywisp-mcp.int.eli.gift",
+    status: "connected",
+    enabled: true,
+    requiresOAuth: false,
+    configVar: { name: "HOLYWISP_MCP_URL", title: "holyWisp MCP Endpoint", secret: false, value: "https://holywisp-mcp.int.eli.gift" },
+    tools: ["hw_deploy", "hw_edge_reload", "hw_ci_latest", "hw_dns_list", "hw_tls_check", "hw_site_status"],
+    isDesign: true,
+  },
 ];
 
 export const SKILLS_CATALOGUE = [

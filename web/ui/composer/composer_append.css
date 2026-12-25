@@ -214,6 +214,9 @@ body {
   --glass: #101f19;
   --glass-border: rgba(255, 255, 255, 0.10);
   --accent: #e23a3a;
+  --agy-theme-bg: #0c1f17;
+  --agy-theme-border: rgba(255, 255, 255, 0.14);
+  --agy-panel-blur: 10px;
   --agy-theme-accent: #e23a3a;
   --agy-theme-accent-fg: #ffffff;
   --shell-canvas: #0c1f17;
