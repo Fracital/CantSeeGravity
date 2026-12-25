@@ -48,6 +48,28 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "POST" && (url.pathname === "/api/ssr/session" || url.pathname === "/_ssr/session")) {
+      const csrfHdr = String(req.headers["x-csg-csrf"] || "").trim();
+      if (csrfHdr !== "1") {
+        const errBody = JSON.stringify({ ok: false, error: "csrf_header_required" });
+        res.writeHead(403, {
+          ...NO_STORE_HEADERS,
+          "Content-Type": "application/json; charset=utf-8",
+          "Content-Length": String(Buffer.byteLength(errBody)),
+        });
+        res.end(errBody);
+        return;
+      }
+      const secFetchSite = String(req.headers["sec-fetch-site"] || "").trim().toLowerCase();
+      if (secFetchSite === "cross-site") {
+        const errBody = JSON.stringify({ ok: false, error: "cross_site_rejected" });
+        res.writeHead(403, {
+          ...NO_STORE_HEADERS,
+          "Content-Type": "application/json; charset=utf-8",
+          "Content-Length": String(Buffer.byteLength(errBody)),
+        });
+        res.end(errBody);
+        return;
+      }
       if (!isOriginAllowedForSession(req)) {
         const errBody = JSON.stringify({ ok: false, error: "origin_mismatch" });
         res.writeHead(403, {

@@ -123,32 +123,72 @@ static bool send_all(int fd, const uint8_t *buf, size_t len) {
 
 static char g_cors_origin[128] = "https://cantseegravity.int.eli.gift";
 
+static bool extract_http_header(const char *req_buf, const char *hdr_name, char *out, size_t cap) {
+	if (!out || cap == 0u) return false;
+	out[0] = '\0';
+	if (!req_buf || !hdr_name || hdr_name[0] == '\0') return false;
+	size_t nlen = strlen(hdr_name);
+	const char *p = req_buf;
+	while (*p) {
+		if (p[0] == '\r' && p[1] == '\n' && p[2] == '\r' && p[3] == '\n') break;
+		if ((p == req_buf || p[-1] == '\n') &&
+		    strncasecmp(p, hdr_name, nlen) == 0 && p[nlen] == ':') {
+			p += nlen + 1u;
+			while (*p == ' ' || *p == '\t') p++;
+			size_t w = 0u;
+			while (*p && *p != '\r' && *p != '\n' && w + 1u < cap) {
+				out[w++] = *p++;
+			}
+			while (w > 0u && (out[w - 1u] == ' ' || out[w - 1u] == '\t')) w--;
+			out[w] = '\0';
+			return true;
+		}
+		p++;
+	}
+	return false;
+}
+
+static bool is_digits_port(const char *s) {
+	if (!s || s[0] == '\0') return false;
+	size_t len = 0u;
+	for (const char *p = s; *p; p++) {
+		if (!isdigit((unsigned char)*p)) return false;
+		len++;
+		if (len > 5u) return false;
+	}
+	return true;
+}
+
+static bool is_allowed_host(const char *host) {
+	if (!host || host[0] == '\0') return false;
+	const char *colon = strchr(host, ':');
+	char name[128];
+	size_t nlen = colon ? (size_t)(colon - host) : strlen(host);
+	if (nlen == 0u || nlen >= sizeof(name)) return false;
+	memcpy(name, host, nlen);
+	name[nlen] = '\0';
+	if (colon && !is_digits_port(colon + 1)) return false;
+	return strcasecmp(name, "cantseegravity.env.int.eli.gift") == 0 ||
+	       strcasecmp(name, "cantseegravity.int.eli.gift") == 0 ||
+	       strcmp(name, "127.0.0.1") == 0 ||
+	       strcasecmp(name, "localhost") == 0;
+}
+
+static bool is_allowed_origin(const char *origin) {
+	if (!origin || origin[0] == '\0') return false;
+	if (strcmp(origin, "https://cantseegravity.int.eli.gift") == 0) return true;
+	if (strcmp(origin, "http://127.0.0.1") == 0 || strcmp(origin, "http://localhost") == 0) return true;
+	if (strncmp(origin, "http://127.0.0.1:", 17) == 0 && is_digits_port(origin + 17)) return true;
+	if (strncmp(origin, "http://localhost:", 17) == 0 && is_digits_port(origin + 17)) return true;
+	return false;
+}
+
 static void set_cors_origin_from_req(const char *req_buf) {
 	snprintf(g_cors_origin, sizeof(g_cors_origin), "https://cantseegravity.int.eli.gift");
 	if (!req_buf) return;
-	const char *p = req_buf;
-	while (*p) {
-		if ((p == req_buf || p[-1] == '\n') &&
-		    (strncasecmp(p, "Origin:", 7) == 0)) {
-			p += 7;
-			while (*p == ' ' || *p == '\t') p++;
-			char cand[128];
-			size_t w = 0u;
-			while (*p && *p != '\r' && *p != '\n' && w + 1u < sizeof(cand)) {
-				cand[w++] = *p++;
-			}
-			cand[w] = '\0';
-			if (strcmp(cand, "https://cantseegravity.int.eli.gift") == 0 ||
-			    strncmp(cand, "http://127.0.0.1:", 17) == 0 ||
-			    strncmp(cand, "http://localhost:", 17) == 0 ||
-			    strcmp(cand, "http://127.0.0.1") == 0 ||
-			    strcmp(cand, "http://localhost") == 0) {
-				snprintf(g_cors_origin, sizeof(g_cors_origin), "%s", cand);
-			}
-			return;
-		}
-		if (p[0] == '\r' && p[1] == '\n' && p[2] == '\r' && p[3] == '\n') break;
-		p++;
+	char cand[128] = "";
+	if (extract_http_header(req_buf, "Origin", cand, sizeof(cand)) && is_allowed_origin(cand)) {
+		snprintf(g_cors_origin, sizeof(g_cors_origin), "%s", cand);
 	}
 }
 
@@ -169,13 +209,14 @@ static void send_http(
 		"Access-Control-Allow-Origin: %s\r\n"
 		"Access-Control-Allow-Credentials: true\r\n"
 		"Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
-		"Access-Control-Allow-Headers: Content-Type, Authorization\r\n"
+		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF\r\n"
 		"Vary: Origin, Cookie, Authorization\r\n"
 		"Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0\r\n"
 		"Pragma: no-cache\r\n"
 		"Expires: 0\r\n"
 		"Surrogate-Control: no-store\r\n"
 		"CDN-Cache-Control: no-store\r\n"
+		"X-Content-Type-Options: nosniff\r\n"
 		"Connection: close\r\n"
 		"\r\n",
 		code, status_text, content_type, body_len, g_cors_origin
@@ -196,8 +237,9 @@ static void send_options_204(int fd) {
 		"Access-Control-Allow-Origin: %s\r\n"
 		"Access-Control-Allow-Credentials: true\r\n"
 		"Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
-		"Access-Control-Allow-Headers: Content-Type, Authorization\r\n"
+		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF\r\n"
 		"Vary: Origin\r\n"
+		"X-Content-Type-Options: nosniff\r\n"
 		"Content-Length: 0\r\n"
 		"Connection: close\r\n"
 		"\r\n",
@@ -235,6 +277,7 @@ static void send_http_public_cached(
 		"Access-Control-Allow-Credentials: true\r\n"
 		"Vary: Origin\r\n"
 		"Cache-Control: public, max-age=86400\r\n"
+		"X-Content-Type-Options: nosniff\r\n"
 		"Connection: close\r\n"
 		"\r\n",
 		content_type, body_len, g_cors_origin
@@ -638,10 +681,20 @@ static void inspect_transcript_live(
 
 	static char live_tail[65536];
 	long fsize = (long)st.st_size;
+	if (fsize <= 0) {
+		fclose(f);
+		return;
+	}
 	long win = (long)(sizeof(live_tail) - 1u);
 	long start_off = (fsize > win) ? (fsize - win) : 0;
-	if (start_off > 0) fseek(f, start_off, SEEK_SET);
-	size_t got = fread(live_tail, 1u, (size_t)(fsize - start_off), f);
+	if (start_off > 0 && fseek(f, start_off, SEEK_SET) != 0) {
+		fclose(f);
+		return;
+	}
+	long diff = fsize - start_off;
+	size_t to_read = (diff > 0) ? (size_t)diff : 0u;
+	if (to_read >= sizeof(live_tail)) to_read = sizeof(live_tail) - 1u;
+	size_t got = (to_read > 0u) ? fread(live_tail, 1u, to_read, f) : 0u;
 	live_tail[got] = '\0';
 	fclose(f);
 
@@ -752,6 +805,7 @@ static void inspect_transcript_live(
 
 typedef struct {
 	bool is_running;
+	int subagents_running;
 	int64_t turn_started_at_ms;
 	char focus[192];
 	char status_message[192];
@@ -766,6 +820,7 @@ static bool lookup_conv_live_info(const char *conv_id, conv_live_info_t *info) {
 	bool db_not_idle = false;
 	bool db_killed = false;
 	int active_children = 0;
+	int running_children = 0;
 
 	sqlite3 *db = NULL;
 	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
@@ -777,7 +832,11 @@ static bool lookup_conv_live_info(const char *conv_id, conv_live_info_t *info) {
 			"(SELECT COUNT(*) FROM conversation_summaries c "
 			" WHERE c.parent_conversation_id = conversation_summaries.conversation_id "
 			"   AND COALESCE(c.killed,0) = 0 "
-			"   AND (c.status LIKE '%RUNNING%' OR COALESCE(c.not_fully_idle,0) = 1)) "
+			"   AND (c.status LIKE '%RUNNING%' OR COALESCE(c.not_fully_idle,0) = 1)), "
+			"(SELECT COUNT(*) FROM conversation_summaries c "
+			" WHERE c.parent_conversation_id = conversation_summaries.conversation_id "
+			"   AND COALESCE(c.killed,0) = 0 "
+			"   AND c.status LIKE '%RUNNING%') "
 			"FROM conversation_summaries WHERE conversation_id = ? LIMIT 1;";
 		if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
 			sqlite3_bind_text(stmt, 1, conv_id, -1, SQLITE_STATIC);
@@ -787,6 +846,7 @@ static bool lookup_conv_live_info(const char *conv_id, conv_live_info_t *info) {
 				db_not_idle = (sqlite3_column_int(stmt, 1) != 0);
 				db_killed = (sqlite3_column_int(stmt, 2) != 0);
 				active_children = sqlite3_column_int(stmt, 3);
+				running_children = sqlite3_column_int(stmt, 4);
 			}
 			sqlite3_finalize(stmt);
 		}
@@ -804,6 +864,7 @@ static bool lookup_conv_live_info(const char *conv_id, conv_live_info_t *info) {
 		sizeof(info->status_message)
 	);
 
+	info->subagents_running = running_children > 0 ? running_children : 0;
 	info->is_running = !db_killed && (db_running || db_not_idle || active_children > 0 || recent_active);
 	if (info->is_running && info->status_message[0] == '\0') {
 		snprintf(info->status_message, sizeof(info->status_message), "Working");
@@ -2004,13 +2065,14 @@ static void send_sse_headers(int fd) {
 		"Access-Control-Allow-Origin: %s\r\n"
 		"Access-Control-Allow-Credentials: true\r\n"
 		"Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
-		"Access-Control-Allow-Headers: Content-Type, Authorization\r\n"
+		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF\r\n"
 		"Vary: Origin, Cookie, Authorization\r\n"
 		"Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0\r\n"
 		"Pragma: no-cache\r\n"
 		"Expires: 0\r\n"
 		"Surrogate-Control: no-store\r\n"
 		"CDN-Cache-Control: no-store\r\n"
+		"X-Content-Type-Options: nosniff\r\n"
 		"X-Accel-Buffering: no\r\n"
 		"Transfer-Encoding: chunked\r\n"
 		"Connection: close\r\n"
@@ -2311,10 +2373,10 @@ static void stream_conversation_sse(
 	snprintf(meta_json, sizeof(meta_json),
 	         "{\"ok\":true,\"conversation_id\":\"%s\",\"limit\":%d,\"before\":%ld,"
 	         "\"since_seq\":%ld,\"order\":\"chronological\",\"status\":\"%s\","
-	         "\"is_running\":%s,\"focus\":\"%s\",\"status_message\":\"%s\","
+	         "\"is_running\":%s,\"subagents_running\":%d,\"focus\":\"%s\",\"status_message\":\"%s\","
 	         "\"turn_started_at_ms\":%lld}",
 	         conv_id, limit, before_off, since_seq, live_status,
-	         live_info.is_running ? "true" : "false", efocus, esmsg,
+	         live_info.is_running ? "true" : "false", live_info.subagents_running, efocus, esmsg,
 	         (long long)live_info.turn_started_at_ms);
 	send_sse_event(fd, "meta", meta_json);
 
@@ -2329,8 +2391,11 @@ static void stream_conversation_sse(
 	long last_seq = since_seq;
 
 	if (f) {
-		fseek(f, 0, SEEK_END);
-		long fsize = ftell(f);
+		long fsize = -1;
+		if (fseek(f, 0, SEEK_END) == 0) {
+			fsize = ftell(f);
+		}
+		if (fsize < 0) fsize = 0;
 		/* Fast path: ?since_seq= tailing when file has not grown past since_seq */
 		if (since_seq > 0 && fsize <= since_seq) {
 			fclose(f);
@@ -2338,10 +2403,10 @@ static void stream_conversation_sse(
 			snprintf(done_fast, sizeof(done_fast),
 			         "{\"ok\":true,\"conversation_id\":\"%s\",\"count\":0,"
 			         "\"has_more\":false,\"next_before\":0,\"last_seq\":%ld,\"status\":\"%s\","
-			         "\"is_running\":%s,\"focus\":\"%s\",\"status_message\":\"%s\","
+			         "\"is_running\":%s,\"subagents_running\":%d,\"focus\":\"%s\",\"status_message\":\"%s\","
 			         "\"turn_started_at_ms\":%lld}",
 			         conv_id, fsize, live_status,
-			         live_info.is_running ? "true" : "false", efocus, esmsg,
+			         live_info.is_running ? "true" : "false", live_info.subagents_running, efocus, esmsg,
 			         (long long)live_info.turn_started_at_ms);
 			send_sse_event(fd, "done", done_fast);
 			send_sse_end(fd);
@@ -2355,8 +2420,15 @@ static void stream_conversation_sse(
 		if (since_seq > 0 && since_seq > start_off && since_seq < end_off) {
 			start_off = since_seq;
 		}
-		fseek(f, start_off, SEEK_SET);
-		size_t got = fread(tail_buf, 1u, (size_t)(end_off - start_off), f);
+		size_t got = 0u;
+		if (end_off > start_off && fseek(f, start_off, SEEK_SET) == 0) {
+			long diff = end_off - start_off;
+			size_t to_read = (diff > 0) ? (size_t)diff : 0u;
+			if (to_read >= sizeof(tail_buf)) to_read = sizeof(tail_buf) - 1u;
+			if (to_read > 0u) {
+				got = fread(tail_buf, 1u, to_read, f);
+			}
+		}
 		tail_buf[got] = '\0';
 		fclose(f);
 
@@ -2515,10 +2587,10 @@ static void stream_conversation_sse(
 	snprintf(done_json, sizeof(done_json),
 	         "{\"ok\":true,\"conversation_id\":\"%s\",\"count\":%d,\"has_more\":%s,"
 	         "\"oldest_seq\":%ld,\"next_before\":%ld,\"last_seq\":%ld,\"status\":\"%s\","
-	         "\"is_running\":%s,\"focus\":\"%s\",\"status_message\":\"%s\","
+	         "\"is_running\":%s,\"subagents_running\":%d,\"focus\":\"%s\",\"status_message\":\"%s\","
 	         "\"turn_started_at_ms\":%lld}",
 	         conv_id, streamed, has_more ? "true" : "false", next_before, next_before, last_seq, live_status,
-	         live_info.is_running ? "true" : "false", efocus, esmsg,
+	         live_info.is_running ? "true" : "false", live_info.subagents_running, efocus, esmsg,
 	         (long long)live_info.turn_started_at_ms);
 	send_sse_event(fd, "done", done_json);
 	send_sse_end(fd);
@@ -3697,13 +3769,23 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 	         conv_id);
 	FILE *f = fopen(tpath, "rb");
 	if (f) {
-		fseek(f, 0, SEEK_END);
-		long fsize = ftell(f);
+		long fsize = -1;
+		if (fseek(f, 0, SEEK_END) == 0) {
+			fsize = ftell(f);
+		}
+		if (fsize < 0) fsize = 0;
 		last_seq = fsize;
 		long win = (long)(sizeof(snap_tail) - 1u);
 		long start_off = (fsize > win) ? (fsize - win) : 0;
-		fseek(f, start_off, SEEK_SET);
-		size_t got = fread(snap_tail, 1u, (size_t)(fsize - start_off), f);
+		size_t got = 0u;
+		if (fsize > start_off && fseek(f, start_off, SEEK_SET) == 0) {
+			long diff = fsize - start_off;
+			size_t to_read = (diff > 0) ? (size_t)diff : 0u;
+			if (to_read >= sizeof(snap_tail)) to_read = sizeof(snap_tail) - 1u;
+			if (to_read > 0u) {
+				got = fread(snap_tail, 1u, to_read, f);
+			}
+		}
 		snap_tail[got] = '\0';
 		fclose(f);
 
@@ -3766,19 +3848,53 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		if (oldest_seq > 0) has_more = true;
 	}
 
+	/* Reserve tail budget for metadata sections so turns never crowd them out,
+	 * and walk from newest (index 0) backwards so MOST RECENT turns are always kept. */
 	size_t cap = sizeof(snap_out);
+	const size_t meta_reserve = 393216u;
+	size_t turns_budget = (cap > meta_reserve + 2048u) ? (cap - meta_reserve - 2048u) : 0u;
+	int keep_count = 0;
+	size_t est_bytes = 0u;
+	for (int i = 0; i < turn_count; i++) {
+		const snap_turn_t *ct = &turns[i];
+		json_escape_into(ct->text, etext, sizeof(etext));
+		json_escape_into(ct->thinking, ethink, sizeof(ethink));
+		size_t tbytes = strlen(etext) + strlen(ethink) + strlen(ct->tool_calls) +
+		                strlen(ct->attachments) + 256u;
+		if (est_bytes + tbytes > turns_budget && keep_count > 0) {
+			break;
+		}
+		est_bytes += tbytes;
+		keep_count++;
+	}
+	bool truncated = (keep_count < turn_count);
+	if (truncated) {
+		has_more = true;
+		if (keep_count > 0) {
+			oldest_seq = turns[keep_count - 1].seq;
+		}
+	}
+
+	int sub_running_top = live_info.subagents_running;
+	for (size_t i = 0u; i < g_subagent_len; i++) {
+		if (g_subagents[i].active && strcmp(g_subagents[i].status, "running") == 0) {
+			sub_running_top++;
+		}
+	}
+
 	size_t pos = (size_t)snprintf(
 		snap_out, cap,
 		"{\"ok\":true,\"conversation_id\":\"%s\",\"status\":\"%s\",\"is_running\":%s,"
-		"\"focus\":\"%s\",\"status_message\":\"%s\",\"turn_started_at_ms\":%lld,"
-		"\"has_more\":%s,\"oldest_seq\":%ld,\"last_seq\":%ld,\"turn_count\":%d,\"turns\":[",
+		"\"subagents_running\":%d,\"focus\":\"%s\",\"status_message\":\"%s\",\"turn_started_at_ms\":%lld,"
+		"\"has_more\":%s,\"truncated\":%s,\"oldest_seq\":%ld,\"last_seq\":%ld,\"turn_count\":%d,\"turns\":[",
 		ecid, live_status, live_info.is_running ? "true" : "false",
-		efocus, esmsg, (long long)live_info.turn_started_at_ms,
-		has_more ? "true" : "false", oldest_seq, last_seq, turn_count
+		sub_running_top, efocus, esmsg, (long long)live_info.turn_started_at_ms,
+		has_more ? "true" : "false", truncated ? "true" : "false",
+		oldest_seq, last_seq, keep_count
 	);
 
 	int emitted = 0;
-	for (int i = turn_count - 1; i >= 0 && pos + 36864u < cap; i--) {
+	for (int i = keep_count - 1; i >= 0 && pos + 36864u < cap; i--) {
 		const snap_turn_t *ct = &turns[i];
 		json_escape_into(ct->text, etext, sizeof(etext));
 		json_escape_into(ct->thinking, ethink, sizeof(ethink));
@@ -4039,7 +4155,16 @@ int main(int argc, char **argv) {
 		}
 		set_cors_origin_from_req(req_buf);
 
-		/* Security gate: reject ?token= query parameters */
+		/* Security gate 1: Host allowlist (anti-DNS-rebinding) */
+		char req_host[160] = "";
+		if (!extract_http_header(req_buf, "Host", req_host, sizeof(req_host)) ||
+		    !is_allowed_host(req_host)) {
+			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"invalid_host\"}");
+			close(cfd);
+			continue;
+		}
+
+		/* Security gate 2: reject ?token= query parameters */
 		char query_str[512] = "";
 		char *q = strchr(raw_path, '?');
 		if (q) {
@@ -4057,6 +4182,36 @@ int main(int argc, char **argv) {
 			send_options_204(cfd);
 			close(cfd);
 			continue;
+		}
+
+		/* Security gate 3: strict Origin & Sec-Fetch-Site enforcement (anti-CSRF) */
+		char req_origin[160] = "";
+		char req_sfs[64] = "";
+		bool has_origin = extract_http_header(req_buf, "Origin", req_origin, sizeof(req_origin));
+		bool has_sfs = extract_http_header(req_buf, "Sec-Fetch-Site", req_sfs, sizeof(req_sfs));
+		bool is_mutating = (strcmp(method, "POST") == 0 ||
+		                    strcmp(method, "PUT") == 0 ||
+		                    strcmp(method, "DELETE") == 0);
+		if (is_mutating) {
+			if (has_origin && !is_allowed_origin(req_origin)) {
+				send_json(cfd, 403, "Forbidden",
+				          "{\"ok\":false,\"error\":\"cross_origin_rejected\"}");
+				close(cfd);
+				continue;
+			}
+			if (has_sfs && strcasecmp(req_sfs, "cross-site") == 0) {
+				send_json(cfd, 403, "Forbidden",
+				          "{\"ok\":false,\"error\":\"cross_site_rejected\"}");
+				close(cfd);
+				continue;
+			}
+		} else if (strcmp(method, "GET") == 0 && has_sfs && strcasecmp(req_sfs, "cross-site") == 0) {
+			if (!has_origin || !is_allowed_origin(req_origin)) {
+				send_json(cfd, 403, "Forbidden",
+				          "{\"ok\":false,\"error\":\"cross_site_rejected\"}");
+				close(cfd);
+				continue;
+			}
 		}
 
 		const char *body = strstr(req_buf, "\r\n\r\n");

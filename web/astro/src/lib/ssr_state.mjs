@@ -19,6 +19,9 @@ export const NO_STORE_HEADERS = Object.freeze({
   "Vary": "Cookie, Authorization",
   "Surrogate-Control": "no-store",
   "CDN-Cache-Control": "no-store",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+  "X-Content-Type-Options": "nosniff",
 });
 
 const SECRET_KEY_RE = /(token|secret|cookie|password|passwd|api[_-]?key|csrf|sync[_-]?words?|oauth|credential|private[_-]?key|session[_-]?id|^authorization$)/i;

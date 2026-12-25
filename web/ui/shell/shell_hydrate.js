@@ -2900,8 +2900,29 @@ function setupShellDropdownsAndProjects() {
 
   let activeStatusLabelText = "Exploring";
   let activeSubagentsRunning = 0;
+  let activeCoordRunning = false;
+  let lastOverviewReconcileAt = 0;
+
+  const resetActiveStatusState = () => {
+    stopStatusTick();
+    if (activeStatusEl) {
+      activeStatusEl.remove();
+      activeStatusEl = null;
+    }
+    const staleInline = document.getElementById("csg-inline-subagents-status");
+    if (staleInline) staleInline.remove();
+    activeStatusStartedAt = 0;
+    activeStatusLabelText = "Exploring";
+    activeSubagentsRunning = 0;
+    activeIdleMisses = 0;
+    activeCoordRunning = false;
+    lastOverviewReconcileAt = 0;
+  };
+
   const renderSubagentsRunningButton = (thread, count) => {
     if (!thread || !count || count <= 0) return;
+    const staleInline = document.getElementById("csg-inline-subagents-status");
+    if (staleInline) staleInline.remove();
     if (activeStatusEl && thread.contains(activeStatusEl) && activeStatusEl.getAttribute("data-csg-subagents-btn") === "1") {
       activeStatusEl.textContent = `${count} subagent${count === 1 ? "" : "s"} running`;
       if (thread.lastElementChild !== activeStatusEl) thread.appendChild(activeStatusEl);
@@ -2923,9 +2944,15 @@ function setupShellDropdownsAndProjects() {
   };
 
   const updateChatStatusPill = (status, opts = {}) => {
-    const running = String(status || "").toLowerCase() === "running" || String(status || "").toLowerCase() === "streaming";
-    const subCount = Number(opts && opts.subagentsRunning != null ? opts.subagentsRunning : activeSubagentsRunning) || 0;
-    if (opts && opts.subagentsRunning != null) activeSubagentsRunning = subCount;
+    const running =
+      opts.isRunning === true ||
+      String(status || "").toLowerCase() === "running" ||
+      String(status || "").toLowerCase() === "streaming";
+    activeCoordRunning = running;
+    if (opts && opts.subagentsRunning != null) {
+      activeSubagentsRunning = Math.max(0, Number(opts.subagentsRunning) || 0);
+    }
+    const subCount = activeSubagentsRunning;
     const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
     if (!running) {
       stopStatusTick();
@@ -2939,6 +2966,8 @@ function setupShellDropdownsAndProjects() {
         activeStatusEl.remove();
         activeStatusEl = null;
       }
+      const staleInline = document.getElementById("csg-inline-subagents-status");
+      if (staleInline) staleInline.remove();
       return;
     }
     if (!thread) return;
@@ -3095,29 +3124,45 @@ function setupShellDropdownsAndProjects() {
   window.addEventListener("csg:conversations-status-updated", (ev) => rememberConvMeta(ev?.detail?.conversations));
 
   let activeIdleMisses = 0;
+  const extractPayloadSubagentsRunning = (payload) => {
+    if (!payload || typeof payload !== "object") return null;
+    if (payload.subagents_running != null) return Math.max(0, Number(payload.subagents_running) || 0);
+    if (payload.subagents && payload.subagents.running != null) return Math.max(0, Number(payload.subagents.running) || 0);
+    return null;
+  };
   const applyStatusWithHysteresis = (payload, isExplicitDone) => {
-    if (!payload || !payload.status) return;
-    const st = String(payload.status).toLowerCase();
-    const isRun = st === "running" || st === "streaming";
+    if (!payload) return;
+    const subRunning = extractPayloadSubagentsRunning(payload);
+    if (subRunning !== null) activeSubagentsRunning = subRunning;
+    if (!payload.status && payload.is_running == null) {
+      if (subRunning !== null && !activeCoordRunning) {
+        updateChatStatusPill("idle", { isRunning: false, subagentsRunning: subRunning });
+      }
+      return;
+    }
+    const st = String(payload.status || "").toLowerCase();
+    const isRun = payload.is_running === true || st === "running" || st === "streaming";
     const opts = {
+      isRunning: isRun,
       startedAtMs: payload.turn_started_at_ms || payload.started_at_ms || 0,
       focus: payload.focus || "",
       statusMessage: payload.status_message || "",
+      subagentsRunning: subRunning !== null ? subRunning : activeSubagentsRunning,
     };
     if (isRun) {
       activeIdleMisses = 0;
-      updateChatStatusPill(payload.status, opts);
-    } else if (isExplicitDone && st === "idle") {
+      updateChatStatusPill(payload.status || "running", opts);
+    } else if (isExplicitDone && (st === "idle" || payload.is_running === false)) {
       activeIdleMisses = 0;
       updateChatStatusPill("idle", opts);
-    } else if (activeStatusEl) {
+    } else if (activeCoordRunning && activeStatusEl) {
       activeIdleMisses++;
       if (activeIdleMisses >= 2) {
         activeIdleMisses = 0;
-        updateChatStatusPill(payload.status, opts);
+        updateChatStatusPill("idle", opts);
       }
     } else {
-      updateChatStatusPill(payload.status, opts);
+      updateChatStatusPill("idle", opts);
     }
   };
 
@@ -3130,6 +3175,21 @@ function setupShellDropdownsAndProjects() {
     const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
     if (!thread) return;
     activeTailInFlight = true;
+    const now = Date.now();
+    if (now - lastOverviewReconcileAt >= 3000) {
+      lastOverviewReconcileAt = now;
+      fetch(`${ENV_API_BASE}/api/overview?id=${encodeURIComponent(cid)}`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!data || gen !== activeOpenGen || cid !== activeConversationId) return;
+          const ovSub = Math.max(0, Number(data?.subagents?.running ?? data?.runningSubagents ?? 0) || 0);
+          activeSubagentsRunning = ovSub;
+          if (!activeCoordRunning) {
+            updateChatStatusPill("idle", { isRunning: false, subagentsRunning: ovSub });
+          }
+        })
+        .catch(() => {});
+    }
     fetch(`${ENV_API_BASE}/api/conversations/stream?id=${encodeURIComponent(cid)}&limit=30&since_seq=${activeLastSeq}`, {
       credentials: "include",
       headers: { Accept: "text/event-stream" },
@@ -3142,13 +3202,11 @@ function setupShellDropdownsAndProjects() {
           if (evName === "turn" && payload) {
             appendStructuredTurn(thread, payload, thread.children.length);
             appendedAny = true;
-            if (payload.status) applyStatusWithHysteresis(payload, false);
+            if (payload.status || payload.is_running != null) applyStatusWithHysteresis(payload, false);
             notifyStreamAutoscroll();
           } else if (evName === "meta" && payload) {
-            if (payload.subagents_running != null) activeSubagentsRunning = Number(payload.subagents_running) || 0;
             applyStatusWithHysteresis(payload, false);
           } else if (evName === "done" && payload) {
-            if (payload.subagents_running != null) activeSubagentsRunning = Number(payload.subagents_running) || 0;
             applyStatusWithHysteresis(payload, true);
           }
         }).then(() => {
@@ -3203,11 +3261,10 @@ function setupShellDropdownsAndProjects() {
     activeOpenGen++;
     stopConversationTail();
     abortActiveStream();
-    stopStatusTick();
+    resetActiveStatusState();
     disposeScrollCtrl();
     activeConversationId = "";
     activeLastSeq = 0;
-    activeStatusEl = null;
     persistActiveConversation("");
     updateConversationBreadcrumb("", "");
     renderChatTimeline(null);
@@ -3260,11 +3317,10 @@ function setupShellDropdownsAndProjects() {
     const gen = ++activeOpenGen;
     stopConversationTail();
     abortActiveStream();
-    stopStatusTick();
+    resetActiveStatusState();
     disposeScrollCtrl();
     activeConversationId = cid;
     activeLastSeq = 0;
-    activeStatusEl = null;
     persistActiveConversation(cid);
     try {
       window.history.replaceState(null, "", "/?c=" + encodeURIComponent(cid));
@@ -4607,7 +4663,7 @@ function setupShellDropdownsAndProjects() {
       return;
     }
     ssrSessionBootstrapped = true;
-    fetch("/api/ssr/session", { method: "POST", credentials: "include" }).catch(() => {});
+    fetch("/api/ssr/session", { method: "POST", credentials: "include", headers: { "X-CSG-CSRF": "1" } }).catch(() => {});
   };
   const syncSignedInGreetingAndFooter = () => {
     bootstrapSsrSessionOnce();

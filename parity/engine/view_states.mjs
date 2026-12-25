@@ -21,6 +21,7 @@ import { extractDomTree } from "./dom_probe.mjs";
 
 export const ROOT = "/home/dev/src/cantseegravity";
 export const SNAPSHOT_ROOT = path.join(ROOT, "parity", "engine", "snapshots");
+export const DAEMON_DIR = "/home/dev/.gemini/antigravity/daemon";
 export const DEFAULT_REF_URL = "http://127.0.0.1:36279";
 export const DEFAULT_LIVE_URL = "https://cantseegravity.int.eli.gift/";
 export const DEFAULT_CHAT_ID = "c83b9aa3-e36d-495d-989c-24b829f94229";
@@ -88,6 +89,100 @@ function httpGetJson(urlStr, timeoutMs = 4000) {
     });
     req.on("error", reject);
   });
+}
+
+function httpRequest(urlStr, opts = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(urlStr);
+    const req = http.request(
+      {
+        hostname: u.hostname,
+        port: u.port,
+        path: u.pathname + u.search,
+        method: opts.method || "GET",
+        headers: opts.headers || {},
+        timeout: opts.timeout || 10000,
+      },
+      (res) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+      }
+    );
+    req.on("error", reject);
+    req.on("timeout", () => req.destroy(new Error("timeout")));
+    if (opts.body) req.write(opts.body);
+    req.end();
+  });
+}
+
+function findLiveLanguageServer(preferredPort = null) {
+  if (!fs.existsSync(DAEMON_DIR)) return null;
+  const files = fs
+    .readdirSync(DAEMON_DIR)
+    .filter((f) => /^ls_[0-9a-f]+\.json$/.test(f))
+    .map((f) => path.join(DAEMON_DIR, f))
+    .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+  const candidates = [];
+  for (const fp of files) {
+    try {
+      const d = JSON.parse(fs.readFileSync(fp, "utf8"));
+      if (d.httpPort && d.csrfToken) {
+        candidates.push({
+          file: fp,
+          pid: d.pid,
+          httpPort: Number(d.httpPort),
+          csrfToken: d.csrfToken,
+          lsVersion: d.lsVersion || "",
+        });
+      }
+    } catch {
+      /* ignore malformed */
+    }
+  }
+  if (preferredPort) {
+    const exact = candidates.find((c) => c.httpPort === Number(preferredPort));
+    if (exact) return exact;
+  }
+  return candidates[0] || null;
+}
+
+async function mintBootstrapToken(port, csrfToken) {
+  try {
+    const res = await httpRequest(`http://127.0.0.1:${port}/auth/mint`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-codeium-csrf-token": csrfToken,
+        "Content-Length": "2",
+      },
+      body: "{}",
+    });
+    if (res.status !== 200) return null;
+    const j = JSON.parse(res.body.toString("utf8"));
+    return j.token || j.bootstrapToken || j.bootstrap_token || null;
+  } catch {
+    return null;
+  }
+}
+
+async function resolveRefNavigationUrl(inputUrl) {
+  const base = buildBaseUrl(inputUrl);
+  try {
+    const u = new URL(base);
+    if (u.hash && u.hash.includes("t=")) return base;
+    if (u.hostname !== "127.0.0.1" && u.hostname !== "localhost") return base;
+    const reqPort = u.port ? Number(u.port) : null;
+    const ls = findLiveLanguageServer(reqPort);
+    if (!ls) return base;
+    const port = ls.httpPort || reqPort;
+    const token = await mintBootstrapToken(port, ls.csrfToken);
+    return token
+      ? `http://127.0.0.1:${port}/?hostTheme=dark#t=${encodeURIComponent(token)}`
+      : `http://127.0.0.1:${port}/?hostTheme=dark`;
+  } catch {
+    return base;
+  }
 }
 
 async function waitForCdp(port) {
@@ -272,9 +367,27 @@ async function dismissTransientOverlays(cdp) {
 
 async function ensureModsIfRef(cdp, target) {
   if (target !== "ref") return null;
-  const res = await injectAntigravityMods(cdp);
-  await sleep(300);
+  const res = await injectAntigravityMods(cdp, { includeJs: true });
+  await sleep(600);
   return res;
+}
+
+async function waitForAppMount(cdp) {
+  let last = { count: 0, buttons: 0 };
+  for (let i = 0; i < 40; i++) {
+    await sleep(400);
+    const st = await cdp.evalJson(`
+      const root = document.getElementById("root");
+      return {
+        count: root ? root.querySelectorAll("*").length : 0,
+        buttons: document.querySelectorAll("button").length,
+      };
+    `);
+    if (st) last = st;
+    if (st && st.count > 80 && st.buttons > 5) break;
+  }
+  await sleep(1200);
+  return last;
 }
 
 async function waitForShellHydration(cdp, wantChat = false) {
@@ -296,12 +409,42 @@ async function waitForShellHydration(cdp, wantChat = false) {
 
 async function openChatThread(cdp, ctx) {
   if (ctx.target === "ref") {
-    await cdp.evalJson(`
+    const clicked = await cdp.evalJson(`
+      const wantId = ${JSON.stringify(ctx.chatId || null)};
       const rows = [...document.querySelectorAll("[data-testid='conversation-row-sidebar']")];
-      const preferred = rows.find((el) => /cantseegravity/i.test(el.textContent || "")) || rows[0];
-      if (preferred) preferred.click();
-      return Boolean(preferred);
+      let target = null;
+      if (wantId) {
+        target = rows.find((el) => (el.innerHTML || "").includes(wantId) || (el.getAttribute("data-conversation-id") || "") === wantId) || null;
+      }
+      if (!target) {
+        target = rows.find((el) => {
+          const r = el.getBoundingClientRect();
+          const t = (el.innerText || "").trim();
+          return r.width > 40 && r.height > 16 && /cantseegravity/i.test(t);
+        }) || rows.find((el) => {
+          const r = el.getBoundingClientRect();
+          const t = (el.innerText || "").trim();
+          return r.width > 40 && r.height > 16 && t.length > 0 && !/new conversation/i.test(t);
+        }) || null;
+      }
+      if (target) {
+        const innerBtn = target.querySelector("button:not([data-testid='conversation-archive-button']):not([data-testid='conversation-kebab']), a");
+        const clickEl = innerBtn || target;
+        clickEl.click();
+        return { clicked: true, rowCount: rows.length };
+      }
+      return { clicked: false, rowCount: rows.length };
     `);
+    if (clicked && clicked.clicked) {
+      for (let i = 0; i < 20; i++) {
+        await sleep(400);
+        const turnCount = await cdp.evalJson(`
+          return document.querySelectorAll("[data-testid='worked-for-collapsible'], [data-testid='user-message'], [data-testid='agent-response'], .inline-pill, [data-quotable-inline], .prose, .markdown-body").length;
+        `);
+        if (turnCount > 2) break;
+      }
+      await sleep(600);
+    }
     await waitForShellHydration(cdp, true);
   } else {
     const chatUrl = buildChatUrl(ctx.url, ctx.chatId, ctx.target);
@@ -323,8 +466,12 @@ async function ensureHome(cdp, ctx) {
     return false;
   `);
   if (!clicked) {
-    await cdp.send("Page.navigate", { url: buildBaseUrl(ctx.url) });
-    await sleep(2000);
+    await cdp.send("Page.navigate", { url: ctx.navUrl || buildBaseUrl(ctx.url) });
+    if (ctx.target === "ref") {
+      await waitForAppMount(cdp);
+    } else {
+      await sleep(2000);
+    }
     await ensureModsIfRef(cdp, ctx.target);
   }
   await waitForShellHydration(cdp, false);
@@ -663,32 +810,34 @@ export async function captureAllStates({
   const userDataDir = `/tmp/csg-eng-${process.pid}-${Date.now()}`;
   fs.mkdirSync(userDataDir, { recursive: true });
 
-  const browserProc = spawn(
-    bin,
-    [
-      "--headless=new",
-      "--disable-gpu",
-      "--disable-gpu-sandbox",
-      "--disable-webgl",
-      "--no-sandbox",
-      "--disable-dev-shm-usage",
-      "--no-first-run",
-      "--no-default-browser-check",
-      "--js-flags=--max-old-space-size=160",
-      `--window-size=${viewport.width},${viewport.height}`,
-      `--remote-debugging-port=${port}`,
-      "--remote-allow-origins=*",
-      `--user-data-dir=${userDataDir}`,
-      "about:blank",
-    ],
-    { stdio: "ignore" }
-  );
+  const chromeFlags = [
+    "--headless=new",
+    "--disable-gpu",
+    "--no-sandbox",
+    "--disable-dev-shm-usage",
+    "--no-first-run",
+    "--no-default-browser-check",
+    `--window-size=${viewport.width},${viewport.height}`,
+    `--remote-debugging-port=${port}`,
+    "--remote-allow-origins=*",
+    `--user-data-dir=${userDataDir}`,
+  ];
+  if (normalizedTarget !== "ref") {
+    chromeFlags.push("--disable-gpu-sandbox", "--disable-webgl");
+  }
+  chromeFlags.push("about:blank");
+
+  const browserProc = spawn(bin, chromeFlags, { stdio: "ignore" });
 
   let cdp = null;
   const results = {};
+  const navUrl = normalizedTarget === "ref"
+    ? await resolveRefNavigationUrl(resolvedUrl)
+    : buildBaseUrl(resolvedUrl);
   const ctx = {
     target: normalizedTarget,
-    url: resolvedUrl,
+    url: buildBaseUrl(resolvedUrl).replace(/#.*$/, ""),
+    navUrl,
     chatId,
     viewport,
     inChat: false,
@@ -701,8 +850,8 @@ export async function captureAllStates({
     await cdp.send("Runtime.enable");
     await setViewport(cdp, viewport);
 
-    await cdp.send("Page.navigate", { url: buildBaseUrl(resolvedUrl) });
-    await sleep(2200);
+    await cdp.send("Page.navigate", { url: navUrl });
+    await waitForAppMount(cdp);
     await ensureModsIfRef(cdp, normalizedTarget);
     await waitForShellHydration(cdp, false);
 
@@ -715,23 +864,28 @@ export async function captureAllStates({
           target: normalizedTarget,
           viewport: activeVp,
         });
+        const treePayload = tree && typeof tree === "object" && !Array.isArray(tree) ? tree : { elements: tree || [] };
+        const capturedCount = Array.isArray(treePayload.elements) ? treePayload.elements.length : 0;
+        const captureComplete = capturedCount >= 25;
         const snapshot = {
           capturedAt: new Date().toISOString(),
           target: normalizedTarget,
-          url: resolvedUrl,
+          url: ctx.url,
           chatId,
           state: stateName,
           viewport: activeVp,
           durationMs: Date.now() - startedAt,
+          captureComplete,
           diag,
-          ...(tree && typeof tree === "object" && !Array.isArray(tree) ? tree : { elements: tree || [] }),
+          ...treePayload,
         };
         const outPath = path.join(outDir, `${stateName}.json`);
         fs.writeFileSync(outPath, JSON.stringify(snapshot, null, 2));
         results[stateName] = {
           ok: true,
+          captureComplete,
           path: outPath,
-          elementCount: Array.isArray(snapshot.elements) ? snapshot.elements.length : 0,
+          elementCount: capturedCount,
           durationMs: snapshot.durationMs,
         };
       } catch (err) {

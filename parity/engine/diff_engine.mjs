@@ -29,6 +29,7 @@ export const DEFAULT_SUMMARY_MD = path.join(__dirname, "latest_summary.md");
 export const DEFAULT_REF_URL = "http://127.0.0.1:36279";
 export const DEFAULT_LIVE_URL = "https://cantseegravity.int.eli.gift/";
 export const DEFAULT_CHAT_ID = "c83b9aa3-e36d-495d-989c-24b829f94229";
+export const MIN_CAPTURE_ELEMENTS = 20;
 
 export const ALL_VIEW_STATES = Object.freeze([
   "home",
@@ -487,15 +488,71 @@ function elementDescriptor(el) {
 }
 
 /**
+ * Check whether a snapshot pair represents an incomplete capture.
+ * Returns null if complete, or a structured reason object if incomplete.
+ */
+export function checkIncompleteCapture(refSnap, liveSnap, minElements = MIN_CAPTURE_ELEMENTS) {
+  const refEls = getSnapshotElements(refSnap);
+  const liveEls = getSnapshotElements(liveSnap);
+  const reasons = [];
+  if (refSnap?.captureComplete === false) {
+    reasons.push("ref.captureComplete===false");
+  }
+  if (liveSnap?.captureComplete === false) {
+    reasons.push("live.captureComplete===false");
+  }
+  if (refEls.length < minElements) {
+    reasons.push(`ref.elements(${refEls.length})<${minElements}`);
+  }
+  if (liveEls.length < minElements) {
+    reasons.push(`live.elements(${liveEls.length})<${minElements}`);
+  }
+  if (reasons.length === 0) return null;
+  return {
+    refCount: refEls.length,
+    liveCount: liveEls.length,
+    refCaptureComplete: refSnap?.captureComplete ?? null,
+    liveCaptureComplete: liveSnap?.captureComplete ?? null,
+    reasons,
+  };
+}
+
+/**
  * Diff a single state's ref snapshot against its live snapshot.
  */
 export function diffStateSnapshots(refSnap, liveSnap, opts = {}) {
   const stateName = opts.state || refSnap?.state || liveSnap?.state || "unknown";
   const geomTol = typeof opts.geometryTolerancePx === "number" ? opts.geometryTolerancePx : 1;
   const stylePxTol = typeof opts.stylePxTolerance === "number" ? opts.stylePxTolerance : 0.5;
+  const minElements = typeof opts.minElements === "number" ? opts.minElements : MIN_CAPTURE_ELEMENTS;
 
   const refEls = getSnapshotElements(refSnap);
   const liveEls = getSnapshotElements(liveSnap);
+
+  if (opts.allowIncomplete !== true) {
+    const incomplete = checkIncompleteCapture(refSnap, liveSnap, minElements);
+    if (incomplete) {
+      const zeroCounts = {};
+      for (const k of Object.keys(SEVERITY_ORDER)) zeroCounts[k] = 0;
+      return {
+        state: stateName,
+        status: "INCOMPLETE_CAPTURE",
+        incompleteReason: incomplete.reasons.join("; "),
+        refCount: refEls.length,
+        liveCount: liveEls.length,
+        matchedCount: 0,
+        missingCount: 0,
+        inventedCount: 0,
+        discrepancyCount: 0,
+        score: null,
+        countsBySeverity: zeroCounts,
+        countsByOwner: {},
+        discrepancies: [],
+        matchedElements: [],
+      };
+    }
+  }
+
   const { matched, missing, invented } = matchElements(refEls, liveEls);
 
   const discrepancies = [];
@@ -676,6 +733,7 @@ export function diffStateSnapshots(refSnap, liveSnap, opts = {}) {
 
   return {
     state: stateName,
+    status: "OK",
     refCount: refEls.length,
     liveCount: liveEls.length,
     matchedCount: matched.length,
@@ -721,6 +779,7 @@ export function diffAllStates(opts = {}) {
   }
 
   const stateReports = [];
+  const incompleteStates = [];
   const totalBySeverity = {};
   for (const k of Object.keys(SEVERITY_ORDER)) totalBySeverity[k] = 0;
   const totalByOwner = {};
@@ -735,6 +794,8 @@ export function diffAllStates(opts = {}) {
     const liveSnap = readJsonIfExists(livePath);
 
     if (!refSnap && !liveSnap) {
+      const zeroSev = {};
+      for (const k of Object.keys(SEVERITY_ORDER)) zeroSev[k] = 0;
       stateReports.push({
         state,
         status: "NO_SNAPSHOT",
@@ -745,7 +806,7 @@ export function diffAllStates(opts = {}) {
         inventedCount: 0,
         discrepancyCount: 0,
         score: null,
-        countsBySeverity: { ...totalBySeverity },
+        countsBySeverity: zeroSev,
         countsByOwner: {},
         discrepancies: [],
         matchedElements: [],
@@ -753,13 +814,57 @@ export function diffAllStates(opts = {}) {
       continue;
     }
 
-    const res = diffStateSnapshots(refSnap || { state, elements: [] }, liveSnap || { state, elements: [] }, {
+    if (!refSnap || !liveSnap) {
+      const zeroSev = {};
+      for (const k of Object.keys(SEVERITY_ORDER)) zeroSev[k] = 0;
+      const status = !refSnap ? "MISSING_REF" : "MISSING_LIVE";
+      const refCount = getSnapshotElements(refSnap).length;
+      const liveCount = getSnapshotElements(liveSnap).length;
+      incompleteStates.push({
+        state,
+        status,
+        reason: !refSnap ? "missing ref snapshot" : "missing live snapshot",
+        refCount,
+        liveCount,
+      });
+      stateReports.push({
+        state,
+        status,
+        incompleteReason: !refSnap ? "missing ref snapshot" : "missing live snapshot",
+        refCount,
+        liveCount,
+        matchedCount: 0,
+        missingCount: 0,
+        inventedCount: 0,
+        discrepancyCount: 0,
+        score: null,
+        countsBySeverity: zeroSev,
+        countsByOwner: {},
+        discrepancies: [],
+        matchedElements: [],
+      });
+      continue;
+    }
+
+    const res = diffStateSnapshots(refSnap, liveSnap, {
       state,
       geometryTolerancePx: opts.geometryTolerancePx,
       stylePxTolerance: opts.stylePxTolerance,
+      minElements: opts.minElements,
+      allowIncomplete: opts.allowIncomplete,
     });
-    res.status = !refSnap ? "MISSING_REF" : !liveSnap ? "MISSING_LIVE" : "OK";
     stateReports.push(res);
+
+    if (res.status === "INCOMPLETE_CAPTURE") {
+      incompleteStates.push({
+        state,
+        status: res.status,
+        reason: res.incompleteReason || "incomplete capture",
+        refCount: res.refCount,
+        liveCount: res.liveCount,
+      });
+      continue;
+    }
 
     totalDiscrepancies += res.discrepancyCount;
     for (const [k, v] of Object.entries(res.countsBySeverity)) {
@@ -782,6 +887,9 @@ export function diffAllStates(opts = {}) {
     snapshotsDir,
     stateCount: stateReports.length,
     scoredStates,
+    incompleteCount: incompleteStates.length,
+    incompleteStates,
+    allIncomplete: stateReports.length > 0 && scoredStates === 0 && incompleteStates.length > 0,
     overallScore,
     totalDiscrepancies,
     countsBySeverity: totalBySeverity,
@@ -809,9 +917,23 @@ export function formatSummaryMarkdown(report) {
   lines.push("");
   lines.push(`- Generated: ${report.generatedAt}`);
   lines.push(`- States evaluated: ${report.scoredStates}/${report.stateCount}`);
+  lines.push(`- Incomplete captures: ${report.incompleteCount || 0}`);
   lines.push(`- Overall score: ${report.overallScore !== null ? `${report.overallScore}%` : "N/A"}`);
   lines.push(`- Total discrepancies: ${report.totalDiscrepancies}`);
   lines.push("");
+
+  if (Array.isArray(report.incompleteStates) && report.incompleteStates.length > 0) {
+    lines.push("## Incomplete Captures (Excluded from Score)");
+    lines.push("");
+    lines.push("| State | Status | Ref | Live | Reason |");
+    lines.push("| --- | --- | ---: | ---: | --- |");
+    for (const inc of report.incompleteStates) {
+      lines.push(
+        `| ${inc.state} | ${inc.status} | ${inc.refCount} | ${inc.liveCount} | \`${escapeMd(inc.reason || "")}\` |`
+      );
+    }
+    lines.push("");
+  }
 
   lines.push("## Discrepancies by Severity");
   lines.push("");
@@ -961,12 +1083,19 @@ async function main() {
   });
 
   console.log(
-    `[diff_engine] states=${report.scoredStates}/${report.stateCount} score=${report.overallScore ?? "N/A"}% discrepancies=${report.totalDiscrepancies} ` +
+    `[diff_engine] states=${report.scoredStates}/${report.stateCount} incomplete=${report.incompleteCount} score=${report.overallScore ?? "N/A"}% discrepancies=${report.totalDiscrepancies} ` +
     `P0_MISSING=${report.countsBySeverity.P0_MISSING} P0_INVENTED=${report.countsBySeverity.P0_INVENTED} ` +
     `P1_GEOMETRY=${report.countsBySeverity.P1_GEOMETRY} P1_COLOR=${report.countsBySeverity.P1_COLOR} P1_TYPOGRAPHY=${report.countsBySeverity.P1_TYPOGRAPHY} ` +
     `P2_SPACING=${report.countsBySeverity.P2_SPACING} P2_BORDER=${report.countsBySeverity.P2_BORDER} P2_INTERACTION=${report.countsBySeverity.P2_INTERACTION}`
   );
   console.log(`[diff_engine] wrote ${args.reportPath} and ${args.summaryPath}`);
+
+  if (report.allIncomplete) {
+    console.error(
+      `[diff_engine] FAIL-CLOSED: all ${report.incompleteCount}/${report.stateCount} captured states are INCOMPLETE_CAPTURE (ref or live < ${MIN_CAPTURE_ELEMENTS} elements or captureComplete=false).`
+    );
+    process.exit(2);
+  }
 }
 
 const isCli =

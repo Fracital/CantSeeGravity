@@ -14,7 +14,16 @@
 #include <arpa/inet.h>
 #include <unistd.h>
 
-static int http_get_local(uint16_t port, const char *path, char *resp, size_t cap) {
+static int http_req_local(
+	uint16_t port,
+	const char *method,
+	const char *path,
+	const char *host_hdr,
+	const char *extra_hdrs,
+	const char *body,
+	char *resp,
+	size_t cap
+) {
 	int fd = socket(AF_INET, SOCK_STREAM, 0);
 	if (fd < 0) return -1;
 	struct sockaddr_in sa;
@@ -26,11 +35,23 @@ static int http_get_local(uint16_t port, const char *path, char *resp, size_t ca
 		close(fd);
 		return -1;
 	}
-	char req[512];
+	char host_buf[128];
+	if (host_hdr && host_hdr[0]) {
+		snprintf(host_buf, sizeof(host_buf), "%s", host_hdr);
+	} else {
+		snprintf(host_buf, sizeof(host_buf), "127.0.0.1:%u", (unsigned)port);
+	}
+	size_t blen = body ? strlen(body) : 0u;
+	char req[1024];
 	int rlen = snprintf(
 		req, sizeof(req),
-		"GET %s HTTP/1.1\r\nHost: 127.0.0.1:%u\r\nConnection: close\r\n\r\n",
-		path, (unsigned)port
+		"%s %s HTTP/1.1\r\n"
+		"Host: %s\r\n"
+		"%s"
+		"Content-Length: %zu\r\n"
+		"Connection: close\r\n\r\n%s",
+		method, path, host_buf, extra_hdrs ? extra_hdrs : "",
+		blen, body ? body : ""
 	);
 	ssize_t wr = write(fd, req, (size_t)rlen);
 	if (wr != rlen) {
@@ -48,6 +69,10 @@ static int http_get_local(uint16_t port, const char *path, char *resp, size_t ca
 	int code = 0;
 	if (sscanf(resp, "HTTP/1.%*d %d", &code) != 1) return -1;
 	return code;
+}
+
+static int http_get_local(uint16_t port, const char *path, char *resp, size_t cap) {
+	return http_req_local(port, "GET", path, NULL, NULL, NULL, resp, cap);
 }
 
 static uint16_t pick_free_port(void) {
@@ -138,7 +163,7 @@ int main(void) {
 	/* 6. ?token= query param -> 401 */
 	assert(http_get_local(port, "/api/files?token=leak", resp, sizeof(resp)) == 401);
 
-	/* 7. GET /api/thread/snapshot -> 200 with unified fields */
+	/* 7. GET /api/thread/snapshot -> 200 with unified fields + subagents_running + truncated */
 	static char snap_resp[524288];
 	int c_snap = http_get_local(port, "/api/thread/snapshot?id=c83b9aa3-e36d-495d-989c-24b829f94229&limit=5", snap_resp, sizeof(snap_resp));
 	assert(c_snap == 200);
@@ -147,6 +172,8 @@ int main(void) {
 	assert(strstr(snap_resp, "\"turns\":[") != NULL);
 	assert(strstr(snap_resp, "\"status\":") != NULL);
 	assert(strstr(snap_resp, "\"is_running\":") != NULL);
+	assert(strstr(snap_resp, "\"subagents_running\":") != NULL);
+	assert(strstr(snap_resp, "\"truncated\":") != NULL);
 	assert(strstr(snap_resp, "\"focus\":") != NULL);
 	assert(strstr(snap_resp, "\"subagents\":{") != NULL);
 	assert(strstr(snap_resp, "\"background_tasks\":{") != NULL);
@@ -157,10 +184,56 @@ int main(void) {
 	assert(strstr(snap_resp, "\"conversations\":[") != NULL);
 	assert(strstr(snap_resp, "\"models\":[") != NULL);
 
+	/* 8. GET /api/conversations/stream done event includes subagents_running */
+	int c_sse = http_get_local(port, "/api/conversations/stream?id=c83b9aa3-e36d-495d-989c-24b829f94229&since_seq=999999999", resp, sizeof(resp));
+	assert(c_sse == 200);
+	assert(strstr(resp, "event: done") != NULL);
+	assert(strstr(resp, "\"subagents_running\":") != NULL);
+	assert(strstr(resp, "X-Content-Type-Options: nosniff") != NULL);
+
+	/* 9. Wave 37b security hardening: Host allowlist, Origin & Sec-Fetch-Site CSRF gates */
+	int c_evil_origin = http_req_local(
+		port, "POST", "/api/goals/cancel", NULL,
+		"Origin: https://evil.example\r\nContent-Type: application/json\r\n",
+		"{}", resp, sizeof(resp));
+	assert(c_evil_origin == 403);
+	assert(strstr(resp, "cross_origin_rejected") != NULL);
+
+	int c_evil_sfs = http_req_local(
+		port, "POST", "/api/goals/cancel", NULL,
+		"Sec-Fetch-Site: cross-site\r\nContent-Type: application/json\r\n",
+		"{}", resp, sizeof(resp));
+	assert(c_evil_sfs == 403);
+	assert(strstr(resp, "cross_site_rejected") != NULL);
+
+	int c_evil_host = http_req_local(
+		port, "GET", "/api/remote/info", "evil.example", NULL, NULL, resp, sizeof(resp));
+	assert(c_evil_host == 403);
+	assert(strstr(resp, "invalid_host") != NULL);
+
+	int c_get_sfs = http_req_local(
+		port, "GET", "/api/remote/info", NULL,
+		"Sec-Fetch-Site: cross-site\r\n", NULL, resp, sizeof(resp));
+	assert(c_get_sfs == 403);
+	assert(strstr(resp, "cross_site_rejected") != NULL);
+
+	int c_ok_info = http_req_local(
+		port, "GET", "/api/remote/info", NULL,
+		"Origin: https://cantseegravity.int.eli.gift\r\n", NULL, resp, sizeof(resp));
+	assert(c_ok_info == 200);
+	assert(strstr(resp, "X-Content-Type-Options: nosniff") != NULL);
+	assert(strstr(resp, "X-CSG-CSRF") != NULL);
+
+	int c_ok_post = http_req_local(
+		port, "POST", "/api/goals/cancel", NULL,
+		"Origin: https://cantseegravity.int.eli.gift\r\nContent-Type: application/json\r\n",
+		"{}", resp, sizeof(resp));
+	assert(c_ok_post == 200);
+
 	kill(child, SIGTERM);
 	int st = 0;
 	waitpid(child, &st, 0);
 
-	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200\n");
+	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok\n");
 	return 0;
 }
