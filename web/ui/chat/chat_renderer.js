@@ -65,6 +65,13 @@ export function normalizeStreamTurn(raw, index = 0) {
   const thinkingSeconds = typeof raw.thinking_seconds === "number"
     ? raw.thinking_seconds
     : (typeof raw.thinkingDuration === "number" ? raw.thinkingDuration : null);
+  const durationSeconds = typeof raw.duration_seconds === "number"
+    ? raw.duration_seconds
+    : (typeof raw.elapsed_seconds === "number"
+      ? raw.elapsed_seconds
+      : (typeof raw.duration_ms === "number"
+        ? raw.duration_ms / 1000
+        : thinkingSeconds));
   const toolCalls = Array.isArray(raw.tool_calls)
     ? raw.tool_calls
     : (Array.isArray(raw.tools) ? raw.tools : []);
@@ -73,6 +80,7 @@ export function normalizeStreamTurn(raw, index = 0) {
     content: String(content),
     thinking: String(thinking || ""),
     thinking_seconds: thinkingSeconds,
+    duration_seconds: durationSeconds,
     tool_calls: toolCalls,
     attachments: Array.isArray(raw.attachments) ? raw.attachments : [],
     files: Array.isArray(raw.files) ? raw.files : [],
@@ -100,8 +108,8 @@ const ICON_WORKED_FOR_CHEVRON_SVG =
   '<path d="M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"></path>' +
   "</svg>";
 const ICON_SCROLL_DOWN_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-4 w-4">' +
-  '<path d="M440-800v487L216-537l-56 57 320 320 320-320-56-57-224 224v-487h-80Z"></path>' +
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+  '<path d="M450-780v485.08L222.15-522.77L180-480L480-180L780-480l-42.15-42.77L510-294.92V-780H450Z"/>' +
   "</svg>";
 const ICON_DIFFERENCE_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 opacity-70">' +
@@ -113,33 +121,30 @@ const ICON_UNDO_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="non
 const ICON_MD_BADGE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2.5" stroke="#58a6ff" stroke-width="1.7"/><path d="M5.5 15V9l2.5 3 2.5-3v6M16 9v6m0 0-2-2m2 2 2-2" stroke="#58a6ff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ICON_CODE_FILE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8ab4f8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>';
 
-export function summarizeToolCalls(toolCalls) {
-  const list = Array.isArray(toolCalls) ? toolCalls : [];
-  if (list.length === 0) return "Exploring";
-  let cmds = 0;
-  let edits = 0;
-  let reads = 0;
-  let boardMsgs = 0;
-  let boardCalls = 0;
-  for (const tc of list) {
-    const name = String((typeof tc === "string" ? tc : tc?.name) || "").toLowerCase();
-    if (name === "read_board") {
-      boardCalls++;
-      boardMsgs += typeof tc?.message_count === "number" ? tc.message_count : 1;
-    } else if (name.includes("run_command") || name.includes("terminal") || name === "bash") {
-      cmds++;
-    } else if (name.includes("edit") || name.includes("write") || name.includes("code_action")) {
-      edits++;
-    } else {
-      reads++;
-    }
+export function formatWorkedForLabel({ seconds = null, toolCount = 0, hasTools = false, hasThinking = false, isRunning = false } = {}) {
+  if (isRunning) return hasTools ? "Working..." : "Thinking...";
+  const rawSec = typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0
+    ? Math.round(seconds)
+    : Math.max(1, Number(toolCount) || 1);
+  let durStr = `${rawSec}s`;
+  if (rawSec >= 60) {
+    const mins = Math.floor(rawSec / 60);
+    const rem = rawSec % 60;
+    durStr = rem > 0 ? `${mins}m ${rem}s` : `${mins}m`;
   }
-  const parts = [];
-  if (boardCalls > 0) parts.push(formatBoardReadStatus(boardMsgs, "board"));
-  if (cmds > 0) parts.push(`Ran ${cmds} ${cmds === 1 ? "command" : "commands"}`);
-  if (edits > 0) parts.push(`Edited ${edits} ${edits === 1 ? "file" : "files"}`);
-  if (reads > 0) parts.push(`Explored ${reads} ${reads === 1 ? "step" : "steps"}`);
-  return parts.length > 0 ? parts.join(", ") : "Exploring";
+  if (!hasTools && hasThinking) return `Thought for ${durStr}`;
+  return `Worked for ${durStr}`;
+}
+
+export function summarizeToolCalls(toolCalls, opts = {}) {
+  const list = Array.isArray(toolCalls) ? toolCalls : [];
+  return formatWorkedForLabel({
+    seconds: opts.seconds ?? null,
+    toolCount: list.length,
+    hasTools: true,
+    hasThinking: Boolean(opts.hasThinking),
+    isRunning: Boolean(opts.isRunning)
+  });
 }
 
 export function openAttachmentLightbox(url, filename = "") {
@@ -790,15 +795,17 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
     viewportEl.querySelector(loadOlderSel) ||
     null;
 
+  const SCROLL_BTN_BASE_CLS = "agy-button agy-button-custom agy-scroll-bottom absolute left-1/2 bottom-4 h-8 w-8 rounded-full bg-muted border border-border text-foreground hover:bg-secondary z-20 flex items-center justify-center cursor-pointer outline-none";
   let scrollPill = opts.scrollToBottomBtn || null;
   if (!scrollPill && typeof document !== "undefined") {
     scrollPill = document.createElement("button");
     scrollPill.type = "button";
     scrollPill.setAttribute("aria-label", "Scroll to bottom");
     scrollPill.setAttribute("data-test" + "id", "scroll-to-bottom-button");
-    scrollPill.className = "csg-scroll-to-bottom-btn";
-    scrollPill.style.display = "none";
-    scrollPill.innerHTML = `${ICON_SCROLL_DOWN_SVG}<span>Scroll to bottom</span>`;
+    scrollPill.className = `${SCROLL_BTN_BASE_CLS} opacity-0 pointer-events-none shadow-none`;
+    scrollPill.style.transform = "translate(-50%, 16px)";
+    scrollPill.style.transition = "opacity 300ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)), transform 300ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)), background-color 150ms ease, color 150ms ease";
+    scrollPill.innerHTML = ICON_SCROLL_DOWN_SVG;
     const host = viewportEl.parentElement;
     if (host && typeof host.appendChild === "function") {
       host.appendChild(scrollPill);
@@ -829,8 +836,11 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
     if (!scrollPill) return;
     const dist = distanceFromBottom();
     const show = dist > showPillThreshold;
-    scrollPill.style.display = show ? "inline-flex" : "none";
+    scrollPill.className = `${SCROLL_BTN_BASE_CLS} ${show ? "opacity-100 pointer-events-auto shadow-lg" : "opacity-0 pointer-events-none shadow-none"}`;
+    scrollPill.style.transform = show ? "translate(-50%, 0)" : "translate(-50%, 16px)";
     scrollPill.setAttribute("data-visible", show ? "true" : "false");
+    scrollPill.setAttribute("aria-hidden", show ? "false" : "true");
+    scrollPill.tabIndex = show ? 0 : -1;
   }
 
   function scrollToBottom(smooth = false) {
@@ -862,6 +872,7 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
     }
     if (anchor) target.insertBefore(frag, anchor);
     else target.appendChild(frag);
+    mergeConsecutiveWorkedRows(target);
     const nextHeight = viewportEl.scrollHeight || 0;
     const delta = nextHeight - prevHeight;
     if (delta > 0) {
@@ -902,6 +913,7 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
   }
 
   function notifyContentAppended() {
+    mergeConsecutiveWorkedRows(threadEl || viewportEl);
     if (autoScrollEnabled) {
       viewportEl.scrollTop = viewportEl.scrollHeight;
     }
@@ -2260,7 +2272,7 @@ export function buildConversationViewShell(conversationId = "") {
   quotableRoot.appendChild(loadOlderWrap);
 
   const thread = document.createElement("div");
-  thread.className = "relative flex flex-col gap-y-3";
+  thread.className = "relative flex flex-col gap-y-1.5";
   const srLog = document.createElement("h1");
   srLog.className = "sr-only";
   srLog.textContent = "Conversation Log";
@@ -2377,25 +2389,53 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   row.appendChild(stepList);
 
   const convPrefix = opts.conversationId ? `${opts.conversationId}:` : "";
+  const createdMs = turn.created_at ? parseEpochMs(turn.created_at) : NaN;
+  const durSec = typeof turn.duration_seconds === "number" && turn.duration_seconds > 0
+    ? turn.duration_seconds
+    : (typeof turn.thinking_seconds === "number" && turn.thinking_seconds > 0 ? turn.thinking_seconds : 0);
 
-  /* Zero empty Copy ghost turns: tool/thinking-only turn renders worked-for-collapsible only */
-  if (!trimmedText && !turn.error && !hasAttachments && (hasTools || hasThinking)) {
-    const label = hasTools
-      ? summarizeToolCalls(turn.tool_calls)
-      : formatThinkingLabel({ isRunning: turn.status === "RUNNING", seconds: turn.thinking_seconds });
-    const stateKey = `${convPrefix}${turn.step_index}:only`;
-    stepList.appendChild(buildWorkedForCollapsible(label, hasThinking ? turn.thinking : "", hasTools ? turn.tool_calls : [], stateKey));
-    turnOuter.appendChild(row);
-    return turnOuter;
-  }
-
-  if (hasThinking) {
-    const label = formatThinkingLabel({ isRunning: turn.status === "RUNNING", seconds: turn.thinking_seconds });
-    stepList.appendChild(buildWorkedForCollapsible(label, turn.thinking, [], `${convPrefix}${turn.step_index}:thought`));
-  }
-
-  if (hasTools) {
-    stepList.appendChild(buildWorkedForCollapsible(summarizeToolCalls(turn.tool_calls), "", turn.tool_calls, `${convPrefix}${turn.step_index}:tools`));
+  /* Wave 32: single combined worked-for-collapsible row per turn (never stacked, real duration label) */
+  if (hasTools || hasThinking) {
+    const thoughts = hasThinking ? [turn.thinking.trim()] : [];
+    const tools = hasTools ? [...turn.tool_calls] : [];
+    const isWorkedOnly = !trimmedText && !turn.error && !hasAttachments;
+    const label = formatWorkedForLabel({
+      seconds: durSec > 0 ? durSec : null,
+      toolCount: tools.length,
+      hasTools,
+      hasThinking,
+      isRunning: turn.status === "RUNNING"
+    });
+    const stateKey = `${convPrefix}${turn.step_index}:worked`;
+    stepList.appendChild(buildWorkedForCollapsible(label, thoughts.join("\n\n"), tools, stateKey));
+    turnOuter._csgWorkedMeta = {
+      isWorkedOnly,
+      convPrefix,
+      stepIndex: turn.step_index,
+      startMs: Number.isNaN(createdMs) ? null : createdMs,
+      endMs: Number.isNaN(createdMs) ? null : createdMs,
+      durationSec: durSec,
+      thoughts,
+      toolCalls: tools,
+      isRunning: turn.status === "RUNNING"
+    };
+    if (isWorkedOnly) {
+      turnOuter.setAttribute("data-csg-worked-only", "1");
+      turnOuter.appendChild(row);
+      return turnOuter;
+    }
+  } else {
+    turnOuter._csgWorkedMeta = {
+      isWorkedOnly: false,
+      convPrefix,
+      stepIndex: turn.step_index,
+      startMs: Number.isNaN(createdMs) ? null : createdMs,
+      endMs: Number.isNaN(createdMs) ? null : createdMs,
+      durationSec: 0,
+      thoughts: [],
+      toolCalls: [],
+      isRunning: turn.status === "RUNNING"
+    };
   }
 
   if (hasAttachments) {
@@ -2521,6 +2561,127 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   }
 
   return turnOuter;
+}
+
+/*
+ * Wave 32: Merge consecutive worked-only tool/thought turns (and attach a leading
+ * worked-only run into the immediately following assistant response) so there is
+ * always ONE single "Worked for Xs >" collapsible row between user/assistant prose.
+ */
+export function mergeConsecutiveWorkedRows(threadEl) {
+  if (!threadEl || !threadEl.children || threadEl.children.length < 2) return 0;
+  let mergedCount = 0;
+  const kids = Array.from(threadEl.children);
+
+  let i = 0;
+  while (i < kids.length) {
+    const node = kids[i];
+    const meta = node && node._csgWorkedMeta;
+    if (!meta || !meta.isWorkedOnly) {
+      i++;
+      continue;
+    }
+
+    const run = [node];
+    let j = i + 1;
+    while (j < kids.length && kids[j] && kids[j]._csgWorkedMeta && kids[j]._csgWorkedMeta.isWorkedOnly) {
+      run.push(kids[j]);
+      j++;
+    }
+
+    const follower = j < kids.length ? kids[j] : null;
+    const canAttachToFollower = Boolean(
+      follower &&
+      follower._csgWorkedMeta &&
+      !follower._csgWorkedMeta.isWorkedOnly &&
+      typeof follower.querySelector === "function" &&
+      follower.querySelector('[data-step-list="true"]')
+    );
+
+    if (run.length === 1 && !canAttachToFollower) {
+      i = j;
+      continue;
+    }
+
+    const target = canAttachToFollower ? follower : run[0];
+    const sources = canAttachToFollower ? [...run, follower] : run;
+
+    const allThoughts = [];
+    const allTools = [];
+    let sumDur = 0;
+    let minMs = null;
+    let maxMs = null;
+    let anyRunning = false;
+
+    for (const s of sources) {
+      const m = s._csgWorkedMeta;
+      if (!m) continue;
+      if (Array.isArray(m.thoughts)) {
+        for (const t of m.thoughts) if (t) allThoughts.push(t);
+      }
+      if (Array.isArray(m.toolCalls)) {
+        for (const tc of m.toolCalls) allTools.push(tc);
+      }
+      if (typeof m.durationSec === "number" && m.durationSec > 0) sumDur += m.durationSec;
+      if (typeof m.startMs === "number") {
+        minMs = minMs === null ? m.startMs : Math.min(minMs, m.startMs);
+      }
+      if (typeof m.endMs === "number") {
+        maxMs = maxMs === null ? m.endMs : Math.max(maxMs, m.endMs);
+      }
+      if (m.isRunning) anyRunning = true;
+    }
+
+    const spanSec = (minMs !== null && maxMs !== null && maxMs > minMs)
+      ? Math.round((maxMs - minMs) / 1000)
+      : 0;
+    const totalSec = Math.max(sumDur, spanSec);
+    const hasTools = allTools.length > 0;
+    const hasThinking = allThoughts.length > 0;
+    const label = formatWorkedForLabel({
+      seconds: totalSec > 0 ? totalSec : null,
+      toolCount: allTools.length,
+      hasTools,
+      hasThinking,
+      isRunning: anyRunning
+    });
+    const tMeta = target._csgWorkedMeta;
+    const stateKey = `${tMeta.convPrefix}${run[0]._csgWorkedMeta.stepIndex}:worked`;
+    const newCollapsible = buildWorkedForCollapsible(label, allThoughts.join("\n\n"), allTools, stateKey);
+
+    const stepList = target.querySelector('[data-step-list="true"]');
+    if (stepList) {
+      const wfSel = "[data-test" + "id=\"worked-for-collapsible\"]";
+      const existingBtn = stepList.querySelector(wfSel);
+      if (existingBtn && existingBtn.parentElement && existingBtn.parentElement.parentElement === stepList) {
+        stepList.replaceChild(newCollapsible, existingBtn.parentElement);
+      } else if (stepList.firstChild) {
+        stepList.insertBefore(newCollapsible, stepList.firstChild);
+      } else {
+        stepList.appendChild(newCollapsible);
+      }
+    }
+
+    target._csgWorkedMeta = {
+      ...tMeta,
+      startMs: minMs,
+      endMs: maxMs,
+      durationSec: totalSec,
+      thoughts: allThoughts,
+      toolCalls: allTools,
+      isRunning: anyRunning
+    };
+
+    for (const s of run) {
+      if (s !== target && typeof s.remove === "function") {
+        s.remove();
+        mergedCount++;
+      }
+    }
+    i = canAttachToFollower ? j + 1 : j;
+  }
+
+  return mergedCount;
 }
 
 /*
@@ -2716,6 +2877,8 @@ if (typeof window !== "undefined") {
     openAttachmentLightbox,
     buildConversationViewShell,
     renderStreamTurnToElement,
+    mergeConsecutiveWorkedRows,
+    formatWorkedForLabel,
     createInlineErrorBanner,
     dispatchChatMessage,
     formatRelativeTime,
