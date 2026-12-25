@@ -66,23 +66,22 @@ Body checks on strict `curl -sS https://cantseegravity.int.eli.gift/`:
 - `cantseegravity.env.int.eli.gift`: `CN=cantseegravity.env.int.eli.gift`, `ZeroSSL ECC DV SSL CA 3`, `Dec 25 2026 - Mar 25 2027`, `Verify return code: 0 (ok)`, `Alt-Svc: clear`.
 - `/.well-known/acme-challenge/` remains exempt from server-level `allow`/`deny` (`404 Not Found` from ACME handler).
 
-## 5. Wave 25b (`c6445e7`) & Zero-Leak SSR Verification (`2026-12-25 19:29 UTC`)
+## 5. Wave 25c (`69ad0d6`) & Zero-Leak SSR Verification (`2026-12-25 19:35 UTC`)
 
 Verified over strict HTTPS (NO `-k`) with all `ANTIGRAVITY_*` environment variables unset (`env -u ANTIGRAVITY_API_URL -u ANTIGRAVITY_TOKEN -u ANTIGRAVITY_LS_PORT -u ANTIGRAVITY_LS_CSRF_TOKEN`) and zero Antigravity runtime dependencies:
 
 ### Zero-Leak SSR Route Checks (`X-CSG-SSR: 1`, `X-CSG-SSR-Auth: 0`, `Alt-Svc: clear`)
 - `HEAD /`: `HTTP/1.1 200 OK`, `Content-Length: 61526`, all 6 required headers present (`Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0`, `Pragma: no-cache`, `Expires: 0`, `Vary: Cookie, Authorization`, `Surrogate-Control: no-store`, `CDN-Cache-Control: no-store`).
-- `GET /`: `HTTP/1.1 200 OK`, `61526 B`, `FP468=1`, `HMR=0`, `SECRETS=0`, `CONVO_LEAK=0`.
 - `GET /?c=c83b9aa3-e36d-495d-989c-24b829f94229`: `HTTP/1.1 200 OK`, `61526 B`, `FP468=1`, `HMR=0`, `SECRETS=0`, `CONVO_LEAK=0`.
-- `GET /?token=leak`: `HTTP/1.1 401 Unauthorized`, `43 B`, `no-store`.
+- `GET /?token=leak`: `HTTP/1.1 401 Unauthorized`.
 
-### Wave 25b (`c6445e7`) Static Assets (`Accept-Encoding: br`, `Alt-Svc: clear`)
-- `/assets/css/first-paint.468476dc.css`: `200 OK`, `78864 B`, `br`
-- `/shell_hydrate.js`: `200 OK`, `27980 B`, `br`
-- `/shell_append.css`: `200 OK`, `5775 B`, `br`
-- `/ui/sidebar/sidebar.js`: `200 OK`, `79146 B`
-- `/ui/sidebar/sidebar_append.css`: `200 OK`, `8789 B`
-- `/sw.js`: `200 OK`, `1377 B`, `br`
+### Wave 25c (`69ad0d6`) Static Assets (`Accept-Encoding: br`, `Alt-Svc: clear`)
+- `/shell_append.css`: `200 OK`, `5848 B`, `br`
+- `/shell_hydrate.js`: `200 OK`, `28096 B`, `br`
+- `/csg_runtime.js`: `200 OK`, `6941 B`, `br`
+- `/ui/chat/chat_append.css`: `200 OK`, `21802 B`
+- `/ui/sidebar/sidebar_append.css`: `200 OK`, `9119 B`
+- `/sw.js`: `200 OK`, `1380 B`, `br`
 
 ### Standalone Devbox Endpoints (Gaps A, B, C + QR + Wave 23 Attachments -- ALL CLOSED `2026-12-25 18:22 UTC`)
 - **Gap A (`https://cantseegravity.int.eli.gift/api/mcp/holywisp/*`, `__Host-csg_device` gate ENGAGED on edge via `holyWisp` `conn.c` pre-auth ordering + `libhw_agy_sync.so` `f7c31d35...`)**:

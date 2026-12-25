@@ -762,10 +762,11 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   text-align: left;
 }
 
-/* Left vertical turn timeline dots on main pane (#1740 item 3) */
+/* Left vertical turn timeline dots inside main#agy-home pane (#1740 item 3, #1795) */
+main#agy-home > .csg-chat-timeline,
 .csg-chat-timeline {
-  position: absolute;
-  left: 14px;
+  position: absolute !important;
+  left: 14px !important;
   top: 50%;
   transform: translateY(-50%);
   z-index: 5;
