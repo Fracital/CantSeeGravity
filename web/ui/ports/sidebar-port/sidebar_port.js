@@ -808,3 +808,28 @@ export {
   SIDEBAR_PORT_GLYPHS,
   SIDEBAR_PORT_CAPTURED_ROWS
 };
+
+if (typeof window !== "undefined") {
+  window.CsgSidebarPort = Object.freeze({
+    SIDEBAR_PORT_SURFACE_ID,
+    SIDEBAR_PORT_EVENT_BASE,
+    SIDEBAR_PORT_VIEWPORT,
+    SIDEBAR_PORT_CONSTANTS,
+    SIDEBAR_PORT_NODES,
+    SIDEBAR_PORT_TOKENS,
+    SIDEBAR_PORT_EVENTS,
+    SIDEBAR_PORT_GLYPHS,
+    SIDEBAR_PORT_CAPTURED_ROWS,
+    SIDEBAR_PORT_EVENT_IDS,
+    mountSidebarPort,
+    clampSidebarWidth,
+    tagNativeSidebarShell,
+    getNativeSidebarElements,
+    syncNativeSidebarPinnedVisibility,
+    loadSidebarOrder,
+    saveSidebarOrder,
+    querySidebarRows,
+    applySidebarOrderToRows,
+    bindNativeSidebarDragReorder
+  });
+}
