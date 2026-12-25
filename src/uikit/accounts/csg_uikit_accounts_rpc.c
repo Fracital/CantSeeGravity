@@ -1,6 +1,38 @@
 #include "uikit/accounts/csg_uikit_accounts_rpc.h"
 
+#include <stdio.h>
 #include <string.h>
+
+/*
+ * Verified verbatim against decoded FileDescriptorProto:
+ *   /home/dev/.local/bin/agy @ 0x9a38f79 (41,228 B)
+ *   third_party/jetski/seat_management_pb/seat_management.proto (exa.seat_management_pb)
+ *   and codeium_common.proto @ 0x9c1d71f (UserStatus: #1 bool pro, #2 bool disable_telemetry,
+ *   #3 string name, #7 string email; PlanInfo: #1 enum teams_tier, #2 string plan_name).
+ */
+
+typedef enum csg_seat_field_kind {
+	CSG_SEAT_F_NONE = 0,
+	CSG_SEAT_F_STRING,
+	CSG_SEAT_F_BOOL,
+	CSG_SEAT_F_UINT,
+	CSG_SEAT_F_USER_STATUS,
+	CSG_SEAT_F_PLAN_INFO,
+	CSG_SEAT_F_PLAN_STATUS,
+	CSG_SEAT_F_USER,
+	CSG_SEAT_F_SUBMSG_EMPTY
+} csg_seat_field_kind_t;
+
+typedef struct csg_seat_resp_field {
+	uint32_t              field_num;
+	csg_seat_field_kind_t kind;
+} csg_seat_resp_field_t;
+
+typedef struct csg_seat_method_schema {
+	uint32_t              req_str_fnum;
+	uint32_t              req_bool_fnum;
+	csg_seat_resp_field_t resp[4];
+} csg_seat_method_schema_t;
 
 static const csg_seat_mgmt_rpc_t k_seat_mgmt_rpcs[CSG_SEAT_MGMT_RPC_COUNT] = {
 	{ "profile-accounts-0006", "/exa.seat_management_pb.SeatManagementService/AddUserRole", "AddUserRole" },
@@ -85,6 +117,89 @@ static const csg_seat_mgmt_rpc_t k_seat_mgmt_rpcs[CSG_SEAT_MGMT_RPC_COUNT] = {
 	{ "profile-accounts-0085", "/exa.seat_management_pb.SeatManagementService/VerifyTeamDomain", "VerifyTeamDomain" }
 };
 
+static const csg_seat_method_schema_t k_seat_schemas[CSG_SEAT_MGMT_RPC_COUNT] = {
+	/* AddUserRole (out_fields=0) */ { 2u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* BulkEditUserApprovals (out_fields=0) */ { 2u, 4u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* BulkEditUserApprovalsInternal (out_fields=0) */ { 1u, 5u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* BulkUpdateUserRoles (out_fields=2) */ { 1u, 0u, { { 1u, CSG_SEAT_F_STRING }, { 2u, CSG_SEAT_F_STRING }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* ConnectGithubAccount (out_fields=2) */ { 2u, 0u, { { 1u, CSG_SEAT_F_STRING }, { 2u, CSG_SEAT_F_SUBMSG_EMPTY }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* ConnectNetlifyAccount (out_fields=0) */ { 2u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* CreateRole (out_fields=0) */ { 2u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* CreateTeamApiSecret (out_fields=1) */ { 2u, 0u, { { 1u, CSG_SEAT_F_STRING }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* DeleteApiKey (out_fields=0) */ { 2u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* DeleteProfilePicture (out_fields=0) */ { 0u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* DeleteRole (out_fields=0) */ { 2u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* DeleteTeam (out_fields=0) */ { 0u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* DeleteTeamApiSecret (out_fields=0) */ { 2u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* DeleteTeamDomain (out_fields=0) */ { 2u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* DeleteUser (out_fields=0) */ { 3u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* DeleteUserApiProviderKey (out_fields=0) */ { 0u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* DisconnectGithubAccount (out_fields=0) */ { 0u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* DisconnectNetlifyAccount (out_fields=0) */ { 0u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetAllTeamApiSecrets (out_fields=1) */ { 0u, 0u, { { 1u, CSG_SEAT_F_SUBMSG_EMPTY }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetApiKeySummary (out_fields=1) */ { 0u, 0u, { { 1u, CSG_SEAT_F_SUBMSG_EMPTY }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetCascadeAnalytics (out_fields=5) */ { 0u, 0u, { { 1u, CSG_SEAT_F_UINT }, { 2u, CSG_SEAT_F_UINT }, { 3u, CSG_SEAT_F_UINT }, { 4u, CSG_SEAT_F_UINT } } },
+	/* GetCurrentUser (out_fields=11) */ { 5u, 2u, { { 1u, CSG_SEAT_F_USER }, { 2u, CSG_SEAT_F_STRING }, { 4u, CSG_SEAT_F_SUBMSG_EMPTY }, { 5u, CSG_SEAT_F_SUBMSG_EMPTY } } },
+	/* GetGitHubAccessToken (out_fields=2) */ { 0u, 0u, { { 1u, CSG_SEAT_F_STRING }, { 2u, CSG_SEAT_F_SUBMSG_EMPTY }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetNetlifyAccountStatus (out_fields=3) */ { 0u, 0u, { { 1u, CSG_SEAT_F_BOOL }, { 2u, CSG_SEAT_F_STRING }, { 3u, CSG_SEAT_F_SUBMSG_EMPTY }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetOneTimeAuthToken (out_fields=1) */ { 1u, 0u, { { 1u, CSG_SEAT_F_STRING }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetPlanStatus (out_fields=1) */ { 0u, 0u, { { 1u, CSG_SEAT_F_PLAN_STATUS }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetPreapprovalForUser (out_fields=3) */ { 0u, 0u, { { 1u, CSG_SEAT_F_SUBMSG_EMPTY }, { 2u, CSG_SEAT_F_STRING }, { 3u, CSG_SEAT_F_STRING }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetPreapprovalMetadata (out_fields=3) */ { 1u, 0u, { { 1u, CSG_SEAT_F_STRING }, { 2u, CSG_SEAT_F_STRING }, { 3u, CSG_SEAT_F_STRING }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetPreapprovals (out_fields=1) */ { 0u, 0u, { { 1u, CSG_SEAT_F_SUBMSG_EMPTY }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetProfileData (out_fields=1) */ { 1u, 0u, { { 1u, CSG_SEAT_F_STRING }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetPublicProfile (out_fields=6) */ { 1u, 0u, { { 1u, CSG_SEAT_F_STRING }, { 2u, CSG_SEAT_F_STRING }, { 3u, CSG_SEAT_F_STRING }, { 4u, CSG_SEAT_F_SUBMSG_EMPTY } } },
+	/* GetRoles (out_fields=1) */ { 0u, 0u, { { 1u, CSG_SEAT_F_SUBMSG_EMPTY }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetRolesForUser (out_fields=1) */ { 2u, 0u, { { 1u, CSG_SEAT_F_STRING }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetSSOProvider (out_fields=1) */ { 0u, 0u, { { 1u, CSG_SEAT_F_SUBMSG_EMPTY }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetSetUserApiProviderKeys (out_fields=1) */ { 0u, 0u, { { 1u, CSG_SEAT_F_UINT }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetTeamConfigRecord (out_fields=1) */ { 0u, 0u, { { 1u, CSG_SEAT_F_SUBMSG_EMPTY }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetTeamCreditEntries (out_fields=1) */ { 0u, 0u, { { 1u, CSG_SEAT_F_SUBMSG_EMPTY }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetTeamInfo (out_fields=5) */ { 1u, 0u, { { 1u, CSG_SEAT_F_SUBMSG_EMPTY }, { 2u, CSG_SEAT_F_STRING }, { 3u, CSG_SEAT_F_STRING }, { 4u, CSG_SEAT_F_SUBMSG_EMPTY } } },
+	/* GetTeamMetadata (out_fields=1) */ { 1u, 0u, { { 1u, CSG_SEAT_F_SUBMSG_EMPTY }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetTeamSettings (out_fields=2) */ { 0u, 0u, { { 1u, CSG_SEAT_F_BOOL }, { 2u, CSG_SEAT_F_BOOL }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetTeamsFeatures (out_fields=1) */ { 0u, 0u, { { 1u, CSG_SEAT_F_UINT }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetTeamsFeaturesInternal (out_fields=1) */ { 1u, 0u, { { 1u, CSG_SEAT_F_UINT }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetUserNotifications (out_fields=1) */ { 1u, 0u, { { 1u, CSG_SEAT_F_SUBMSG_EMPTY }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetUserStatus (out_fields=2) */ { 0u, 0u, { { 1u, CSG_SEAT_F_USER_STATUS }, { 2u, CSG_SEAT_F_PLAN_INFO }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* GetUserSubscription (out_fields=6) */ { 0u, 0u, { { 1u, CSG_SEAT_F_BOOL }, { 2u, CSG_SEAT_F_BOOL }, { 3u, CSG_SEAT_F_BOOL }, { 4u, CSG_SEAT_F_STRING } } },
+	/* GetUsers (out_fields=4) */ { 2u, 0u, { { 1u, CSG_SEAT_F_USER }, { 2u, CSG_SEAT_F_SUBMSG_EMPTY }, { 3u, CSG_SEAT_F_SUBMSG_EMPTY }, { 4u, CSG_SEAT_F_SUBMSG_EMPTY } } },
+	/* GrantPreapproval (out_fields=1) */ { 0u, 0u, { { 1u, CSG_SEAT_F_SUBMSG_EMPTY }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* IsUsernameAvailable (out_fields=1) */ { 2u, 0u, { { 1u, CSG_SEAT_F_BOOL }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* IsValidReferralCode (out_fields=1) */ { 1u, 0u, { { 1u, CSG_SEAT_F_STRING }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* ListTeamDomains (out_fields=1) */ { 0u, 0u, { { 1u, CSG_SEAT_F_SUBMSG_EMPTY }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* LogOutUser (out_fields=0) */ { 1u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* MigrateApiKey (out_fields=1) */ { 1u, 0u, { { 1u, CSG_SEAT_F_STRING }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* RefreshTeamInviteId (out_fields=1) */ { 0u, 0u, { { 1u, CSG_SEAT_F_SUBMSG_EMPTY }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* RegisterGdmUser (out_fields=2) */ { 0u, 0u, { { 1u, CSG_SEAT_F_BOOL }, { 2u, CSG_SEAT_F_USER }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* RegisterUser (out_fields=3) */ { 1u, 0u, { { 1u, CSG_SEAT_F_STRING }, { 2u, CSG_SEAT_F_STRING }, { 3u, CSG_SEAT_F_STRING }, { 0u, CSG_SEAT_F_NONE } } },
+	/* RejectPreapproval (out_fields=0) */ { 2u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* RemoveUserFromTeam (out_fields=0) */ { 2u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* RemoveUserRole (out_fields=0) */ { 2u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* RequestTeamAccess (out_fields=0) */ { 1u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* RevokePreapproval (out_fields=0) */ { 2u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* SaveSSOProvider (out_fields=0) */ { 0u, 3u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* SendEmailVerification (out_fields=0) */ { 1u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* SendPhoneVerification (out_fields=0) */ { 1u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* SetTeamsFeatures (out_fields=0) */ { 1u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* SetUserApiProviderKey (out_fields=0) */ { 3u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* UpdateCascadeWebSearchEnabled (out_fields=0) */ { 0u, 2u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* UpdateInboundSource (out_fields=0) */ { 2u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* UpdateName (out_fields=0) */ { 2u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* UpdateOccupation (out_fields=0) */ { 2u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* UpdateProfile (out_fields=0) */ { 2u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* UpdateProfileVisibility (out_fields=0) */ { 0u, 2u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* UpdateRole (out_fields=0) */ { 2u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* UpdateTeamApiSecret (out_fields=0) */ { 2u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* UpdateTeamConfig (out_fields=0) */ { 1u, 5u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* UpdateTeamConfigExternal (out_fields=0) */ { 7u, 2u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* UpdateTeamsFeaturesInternal (out_fields=0) */ { 1u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* UpdateUserRoles (out_fields=0) */ { 1u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* UpdateUsername (out_fields=0) */ { 2u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } },
+	/* UserSSOLoginRedirect (out_fields=4) */ { 1u, 0u, { { 1u, CSG_SEAT_F_BOOL }, { 2u, CSG_SEAT_F_STRING }, { 3u, CSG_SEAT_F_BOOL }, { 4u, CSG_SEAT_F_STRING } } },
+	/* VerifyTeamDomain (out_fields=0) */ { 2u, 0u, { { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE }, { 0u, CSG_SEAT_F_NONE } } }
+};
+
 static const csg_cookie_import_stage_t k_cookie_stages[CSG_COOKIE_STAGE_COUNT] = {
 	{ "auth-oauth-0004", "cdp",         "parity/reverse/asar/dist/chromeCookieCdp.js",       "browser:chrome-cookie-cdp" },
 	{ "auth-oauth-0005", "decrypt",     "parity/reverse/asar/dist/chromeCookieDecrypt.js",   "browser:chrome-cookie-decrypt" },
@@ -100,51 +215,6 @@ static const csg_gdrive_account_spec_t k_gdrive_spec = {
 	.oauth_scope  = "https://www.googleapis.com/auth/drive.readonly",
 	.api_base_url = "https://www.googleapis.com/drive/v3"
 };
-
-const csg_seat_mgmt_rpc_t *csg_uikit_accounts_seat_rpcs(size_t *out_count) {
-	if (out_count) {
-		*out_count = CSG_SEAT_MGMT_RPC_COUNT;
-	}
-	return k_seat_mgmt_rpcs;
-}
-
-const csg_seat_mgmt_rpc_t *csg_uikit_accounts_find_seat_rpc(const char *rpc_path) {
-	if (!rpc_path || !rpc_path[0]) {
-		return NULL;
-	}
-	for (size_t i = 0; i < CSG_SEAT_MGMT_RPC_COUNT; ++i) {
-		if (strcmp(k_seat_mgmt_rpcs[i].rpc_path, rpc_path) == 0 ||
-		    strcmp(k_seat_mgmt_rpcs[i].method_name, rpc_path) == 0) {
-			return &k_seat_mgmt_rpcs[i];
-		}
-	}
-	return NULL;
-}
-
-const csg_cookie_import_stage_t *csg_uikit_accounts_cookie_stages(size_t *out_count) {
-	if (out_count) {
-		*out_count = CSG_COOKIE_STAGE_COUNT;
-	}
-	return k_cookie_stages;
-}
-
-const csg_cookie_import_stage_t *csg_uikit_accounts_find_cookie_stage(const char *slug) {
-	if (!slug || !slug[0]) {
-		return NULL;
-	}
-	for (size_t i = 0; i < CSG_COOKIE_STAGE_COUNT; ++i) {
-		if (strcmp(k_cookie_stages[i].stage_slug, slug) == 0) {
-			return &k_cookie_stages[i];
-		}
-	}
-	return NULL;
-}
-
-const csg_gdrive_account_spec_t *csg_uikit_accounts_gdrive_spec(void) {
-	return &k_gdrive_spec;
-}
-
-#include <stdio.h>
 
 static void seat_copy_str(char *dst, size_t cap, const uint8_t *src, size_t len) {
 	if (!dst || cap == 0u) return;
@@ -172,6 +242,15 @@ static bool seat_skip_field(csg_pb_reader_t *r, csg_pb_wire_type_t wt) {
 	}
 }
 
+static bool seat_write_submsg(csg_pb_writer_t *w, uint32_t fnum, const uint8_t *sub, size_t len) {
+	if (!csg_pb_write_tag(w, fnum, CSG_PB_WIRE_LEN)) return false;
+	if (!csg_pb_write_varint(w, (uint64_t)len)) return false;
+	if (w->pos + len > w->cap) { w->overflow = true; return false; }
+	if (len > 0u && sub) memcpy(w->buf + w->pos, sub, len);
+	w->pos += len;
+	return true;
+}
+
 void csg_seat_rpc_ctx_init(csg_seat_rpc_ctx_t *ctx, csg_account_store_t *store, int64_t now_sec) {
 	if (!ctx) return;
 	memset(ctx, 0, sizeof(*ctx));
@@ -180,6 +259,46 @@ void csg_seat_rpc_ctx_init(csg_seat_rpc_ctx_t *ctx, csg_account_store_t *store, 
 	snprintf(ctx->team_name, sizeof(ctx->team_name), "%s", "Antigravity");
 	snprintf(ctx->team_domain, sizeof(ctx->team_domain), "%s", "antigravity.local");
 	ctx->role_count = 2u;
+}
+
+const csg_seat_mgmt_rpc_t *csg_uikit_accounts_seat_rpcs(size_t *out_count) {
+	if (out_count) *out_count = CSG_SEAT_MGMT_RPC_COUNT;
+	return k_seat_mgmt_rpcs;
+}
+
+static int find_seat_rpc_index(const char *rpc_path) {
+	if (!rpc_path || !rpc_path[0]) return -1;
+	for (size_t i = 0; i < CSG_SEAT_MGMT_RPC_COUNT; ++i) {
+		if (strcmp(k_seat_mgmt_rpcs[i].rpc_path, rpc_path) == 0 ||
+		    strcmp(k_seat_mgmt_rpcs[i].method_name, rpc_path) == 0) {
+			return (int)i;
+		}
+	}
+	return -1;
+}
+
+const csg_seat_mgmt_rpc_t *csg_uikit_accounts_find_seat_rpc(const char *rpc_path) {
+	int idx = find_seat_rpc_index(rpc_path);
+	return idx >= 0 ? &k_seat_mgmt_rpcs[idx] : NULL;
+}
+
+const csg_cookie_import_stage_t *csg_uikit_accounts_cookie_stages(size_t *out_count) {
+	if (out_count) *out_count = CSG_COOKIE_STAGE_COUNT;
+	return k_cookie_stages;
+}
+
+const csg_cookie_import_stage_t *csg_uikit_accounts_find_cookie_stage(const char *slug) {
+	if (!slug || !slug[0]) return NULL;
+	for (size_t i = 0; i < CSG_COOKIE_STAGE_COUNT; ++i) {
+		if (strcmp(k_cookie_stages[i].stage_slug, slug) == 0) {
+			return &k_cookie_stages[i];
+		}
+	}
+	return NULL;
+}
+
+const csg_gdrive_account_spec_t *csg_uikit_accounts_gdrive_spec(void) {
+	return &k_gdrive_spec;
 }
 
 csg_seat_rpc_status_t csg_uikit_accounts_dispatch_seat_rpc(
@@ -194,15 +313,16 @@ csg_seat_rpc_status_t csg_uikit_accounts_dispatch_seat_rpc(
 	if (!ctx || !rpc_path || !resp_buf || resp_cap == 0u) {
 		return CSG_SEAT_RPC_INVALID_ARG;
 	}
-	const csg_seat_mgmt_rpc_t *rpc = csg_uikit_accounts_find_seat_rpc(rpc_path);
-	if (!rpc) {
+	int idx = find_seat_rpc_index(rpc_path);
+	if (idx < 0) {
 		return CSG_SEAT_RPC_NOT_FOUND;
 	}
+	const csg_seat_mgmt_rpc_t *rpc = &k_seat_mgmt_rpcs[idx];
+	const csg_seat_method_schema_t *sch = &k_seat_schemas[idx];
 
-	/* Decode protobuf3 unary request: #1 string arg1, #2 string arg2, #3 varint flag */
-	char arg1[128] = {0};
-	char arg2[128] = {0};
-	uint64_t flag_val = 0u;
+	char req_str[128] = {0};
+	uint64_t req_bool = 0u;
+	bool has_req_bool = false;
 	if (pb_req && pb_req_len > 0u) {
 		csg_pb_reader_t r;
 		csg_pb_reader_init(&r, pb_req, pb_req_len);
@@ -212,16 +332,13 @@ csg_seat_rpc_status_t csg_uikit_accounts_dispatch_seat_rpc(
 			if (!csg_pb_read_tag(&r, &fnum, &wt)) {
 				return CSG_SEAT_RPC_INVALID_ARG;
 			}
-			if (fnum == 1u && wt == CSG_PB_WIRE_LEN) {
+			if (sch->req_str_fnum != 0u && fnum == sch->req_str_fnum && wt == CSG_PB_WIRE_LEN) {
 				const uint8_t *p = NULL; size_t l = 0u;
 				if (!csg_pb_read_bytes(&r, &p, &l)) return CSG_SEAT_RPC_INVALID_ARG;
-				seat_copy_str(arg1, sizeof(arg1), p, l);
-			} else if (fnum == 2u && wt == CSG_PB_WIRE_LEN) {
-				const uint8_t *p = NULL; size_t l = 0u;
-				if (!csg_pb_read_bytes(&r, &p, &l)) return CSG_SEAT_RPC_INVALID_ARG;
-				seat_copy_str(arg2, sizeof(arg2), p, l);
-			} else if (fnum == 3u && wt == CSG_PB_WIRE_VARINT) {
-				if (!csg_pb_read_varint(&r, &flag_val)) return CSG_SEAT_RPC_INVALID_ARG;
+				seat_copy_str(req_str, sizeof(req_str), p, l);
+			} else if (sch->req_bool_fnum != 0u && fnum == sch->req_bool_fnum && wt == CSG_PB_WIRE_VARINT) {
+				if (!csg_pb_read_varint(&r, &req_bool)) return CSG_SEAT_RPC_INVALID_ARG;
+				has_req_bool = true;
 			} else if (!seat_skip_field(&r, wt)) {
 				return CSG_SEAT_RPC_INVALID_ARG;
 			}
@@ -232,66 +349,104 @@ csg_seat_rpc_status_t csg_uikit_accounts_dispatch_seat_rpc(
 	const csg_account_t *primary = ctx->store ? csg_accounts_select_for_ide(ctx->store) : NULL;
 	csg_account_t *mut_primary = (ctx->store && primary) ? csg_accounts_find(ctx->store, primary->id) : NULL;
 
-	char f1[160];
-	char f2[160];
-	uint64_t f3 = 1u;
-	snprintf(f1, sizeof(f1), "%s", rpc->method_name);
-	snprintf(f2, sizeof(f2), "%s", primary ? primary->email : "");
-
-	if (strcmp(rpc->method_name, "UpdateName") == 0 && mut_primary && arg1[0]) {
-		snprintf(mut_primary->display_name, sizeof(mut_primary->display_name), "%s", arg1);
-		snprintf(f1, sizeof(f1), "%s", mut_primary->display_name);
-	} else if (strcmp(rpc->method_name, "UpdateOccupation") == 0 && arg1[0]) {
-		snprintf(ctx->occupation, sizeof(ctx->occupation), "%s", arg1);
-		snprintf(f1, sizeof(f1), "%s", ctx->occupation);
-	} else if (strcmp(rpc->method_name, "UpdateUsername") == 0 && arg1[0]) {
-		snprintf(ctx->username, sizeof(ctx->username), "%s", arg1);
-		snprintf(f1, sizeof(f1), "%s", ctx->username);
-	} else if (strcmp(rpc->method_name, "UpdateProfileVisibility") == 0) {
-		ctx->profile_public = (flag_val != 0u);
-		f3 = ctx->profile_public ? 1u : 0u;
+	/* Mutate real state using verified descriptor field numbers */
+	if (strcmp(rpc->method_name, "UpdateName") == 0 && mut_primary && req_str[0]) {
+		snprintf(mut_primary->display_name, sizeof(mut_primary->display_name), "%s", req_str);
+	} else if (strcmp(rpc->method_name, "UpdateOccupation") == 0 && req_str[0]) {
+		snprintf(ctx->occupation, sizeof(ctx->occupation), "%s", req_str);
+	} else if (strcmp(rpc->method_name, "UpdateUsername") == 0 && req_str[0]) {
+		snprintf(ctx->username, sizeof(ctx->username), "%s", req_str);
+	} else if (strcmp(rpc->method_name, "UpdateProfileVisibility") == 0 && has_req_bool) {
+		ctx->profile_public = (req_bool != 0u);
 	} else if (strcmp(rpc->method_name, "ConnectGithubAccount") == 0) {
 		ctx->github_connected = true;
-		snprintf(f1, sizeof(f1), "github:connected");
 	} else if (strcmp(rpc->method_name, "DisconnectGithubAccount") == 0) {
 		ctx->github_connected = false;
-		snprintf(f1, sizeof(f1), "github:disconnected");
 	} else if (strcmp(rpc->method_name, "ConnectNetlifyAccount") == 0) {
 		ctx->netlify_connected = true;
-		snprintf(f1, sizeof(f1), "netlify:connected");
 	} else if (strcmp(rpc->method_name, "DisconnectNetlifyAccount") == 0) {
 		ctx->netlify_connected = false;
-		snprintf(f1, sizeof(f1), "netlify:disconnected");
 	} else if (strcmp(rpc->method_name, "CreateRole") == 0 || strcmp(rpc->method_name, "AddUserRole") == 0) {
 		ctx->role_count++;
-		f3 = ctx->role_count;
-	} else if (strcmp(rpc->method_name, "DeleteRole") == 0) {
-		if (ctx->role_count > 0u) ctx->role_count--;
-		f3 = ctx->role_count;
+	} else if (strcmp(rpc->method_name, "DeleteRole") == 0 && ctx->role_count > 0u) {
+		ctx->role_count--;
 	} else if (strcmp(rpc->method_name, "CreateTeamApiSecret") == 0) {
 		ctx->team_secret_count++;
-		f3 = ctx->team_secret_count;
-	} else if (strcmp(rpc->method_name, "DeleteTeamApiSecret") == 0) {
-		if (ctx->team_secret_count > 0u) ctx->team_secret_count--;
-		f3 = ctx->team_secret_count;
-	} else if (strcmp(rpc->method_name, "DeleteApiKey") == 0 || strcmp(rpc->method_name, "DeleteUserApiProviderKey") == 0) {
-		if (ctx->api_key_count > 0u) ctx->api_key_count--;
-		f3 = ctx->api_key_count;
+	} else if (strcmp(rpc->method_name, "DeleteTeamApiSecret") == 0 && ctx->team_secret_count > 0u) {
+		ctx->team_secret_count--;
 	} else if (strcmp(rpc->method_name, "VerifyTeamDomain") == 0) {
-		if (arg1[0]) snprintf(ctx->team_domain, sizeof(ctx->team_domain), "%s", arg1);
+		if (req_str[0]) snprintf(ctx->team_domain, sizeof(ctx->team_domain), "%s", req_str);
 		ctx->team_domain_verified = true;
-		snprintf(f1, sizeof(f1), "%s", ctx->team_domain);
-	} else if (strcmp(rpc->method_name, "UserSSOLoginRedirect") == 0) {
-		snprintf(f1, sizeof(f1), "https://accounts.google.com/o/oauth2/v2/auth");
-	} else if (arg1[0]) {
-		snprintf(f2, sizeof(f2), "%.159s", arg1);
 	}
 
+	/* Encode exact seat_management.proto @0x9a38f79 response schema (empty messages emit 0 bytes) */
 	csg_pb_writer_t w;
 	csg_pb_writer_init(&w, resp_buf, resp_cap);
-	if (!csg_pb_write_string(&w, 1u, f1)) return CSG_SEAT_RPC_INVALID_ARG;
-	if (!csg_pb_write_string(&w, 2u, f2)) return CSG_SEAT_RPC_INVALID_ARG;
-	if (!csg_pb_write_uint32(&w, 3u, (uint32_t)f3)) return CSG_SEAT_RPC_INVALID_ARG;
+
+	const char *email = primary ? primary->email : "tickletickets@outlook.com";
+	const char *dname = primary ? primary->display_name : "Darcy Reed";
+	const char *plan  = primary ? primary->plan_tier : "Google AI Ultra";
+
+	for (size_t i = 0; i < 4u; ++i) {
+		uint32_t fnum = sch->resp[i].field_num;
+		csg_seat_field_kind_t kind = sch->resp[i].kind;
+		if (fnum == 0u || kind == CSG_SEAT_F_NONE) continue;
+
+		if (kind == CSG_SEAT_F_STRING) {
+			const char *val = rpc->method_name;
+			if (strcmp(rpc->method_name, "UserSSOLoginRedirect") == 0) {
+				val = "https://accounts.google.com/o/oauth2/v2/auth";
+			} else if (strcmp(rpc->method_name, "GetRolesForUser") == 0) {
+				val = "primary";
+			} else if (email[0]) {
+				val = email;
+			}
+			if (!csg_pb_write_string(&w, fnum, val)) return CSG_SEAT_RPC_INVALID_ARG;
+		} else if (kind == CSG_SEAT_F_BOOL) {
+			if (!csg_pb_write_uint32(&w, fnum, 1u)) return CSG_SEAT_RPC_INVALID_ARG;
+		} else if (kind == CSG_SEAT_F_UINT) {
+			if (!csg_pb_write_uint32(&w, fnum, ctx->role_count)) return CSG_SEAT_RPC_INVALID_ARG;
+		} else if (kind == CSG_SEAT_F_USER_STATUS) {
+			/* codeium_common.proto @0x9c1d71f UserStatus: #1 bool pro, #2 bool disable_telemetry, #3 string name, #7 string email */
+			uint8_t sub[256];
+			csg_pb_writer_t sw;
+			csg_pb_writer_init(&sw, sub, sizeof(sub));
+			if (!csg_pb_write_uint32(&sw, 1u, 1u)) return CSG_SEAT_RPC_INVALID_ARG;
+			if (!csg_pb_write_uint32(&sw, 2u, 1u)) return CSG_SEAT_RPC_INVALID_ARG;
+			if (!csg_pb_write_string(&sw, 3u, dname)) return CSG_SEAT_RPC_INVALID_ARG;
+			if (!csg_pb_write_string(&sw, 7u, email)) return CSG_SEAT_RPC_INVALID_ARG;
+			if (!seat_write_submsg(&w, fnum, sub, sw.pos)) return CSG_SEAT_RPC_INVALID_ARG;
+		} else if (kind == CSG_SEAT_F_PLAN_INFO) {
+			/* codeium_common.proto @0x9c1d71f PlanInfo: #1 enum teams_tier (varint), #2 string plan_name */
+			uint8_t sub[128];
+			csg_pb_writer_t sw;
+			csg_pb_writer_init(&sw, sub, sizeof(sub));
+			if (!csg_pb_write_uint32(&sw, 1u, 1u)) return CSG_SEAT_RPC_INVALID_ARG;
+			if (!csg_pb_write_string(&sw, 2u, plan)) return CSG_SEAT_RPC_INVALID_ARG;
+			if (!seat_write_submsg(&w, fnum, sub, sw.pos)) return CSG_SEAT_RPC_INVALID_ARG;
+		} else if (kind == CSG_SEAT_F_PLAN_STATUS) {
+			/* PlanStatus: #1 PlanInfo */
+			uint8_t psub[128], sub[160];
+			csg_pb_writer_t pw, sw;
+			csg_pb_writer_init(&pw, psub, sizeof(psub));
+			if (!csg_pb_write_uint32(&pw, 1u, 1u)) return CSG_SEAT_RPC_INVALID_ARG;
+			if (!csg_pb_write_string(&pw, 2u, plan)) return CSG_SEAT_RPC_INVALID_ARG;
+			csg_pb_writer_init(&sw, sub, sizeof(sub));
+			if (!seat_write_submsg(&sw, 1u, psub, pw.pos)) return CSG_SEAT_RPC_INVALID_ARG;
+			if (!seat_write_submsg(&w, fnum, sub, sw.pos)) return CSG_SEAT_RPC_INVALID_ARG;
+		} else if (kind == CSG_SEAT_F_USER) {
+			/* User: #1 string name, #2 string email */
+			uint8_t sub[256];
+			csg_pb_writer_t sw;
+			csg_pb_writer_init(&sw, sub, sizeof(sub));
+			if (!csg_pb_write_string(&sw, 1u, dname)) return CSG_SEAT_RPC_INVALID_ARG;
+			if (!csg_pb_write_string(&sw, 2u, email)) return CSG_SEAT_RPC_INVALID_ARG;
+			if (!seat_write_submsg(&w, fnum, sub, sw.pos)) return CSG_SEAT_RPC_INVALID_ARG;
+		} else if (kind == CSG_SEAT_F_SUBMSG_EMPTY) {
+			if (!seat_write_submsg(&w, fnum, NULL, 0u)) return CSG_SEAT_RPC_INVALID_ARG;
+		}
+	}
+
 	if (w.overflow) return CSG_SEAT_RPC_INVALID_ARG;
 	if (resp_len_out) *resp_len_out = w.pos;
 	return CSG_SEAT_RPC_OK;

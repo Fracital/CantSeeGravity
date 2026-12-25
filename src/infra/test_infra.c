@@ -1,6 +1,7 @@
 #include "infra/csg_infra_rpc.h"
 #include "infra/csg_infra_runtime.h"
 #include "infra/csg_infra_ssh.h"
+#include "net/csg_pb.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -63,7 +64,6 @@ int main(void) {
     CHECK(parsed == 2);
     bool flag_val = false;
     CHECK(csg_infra_mendel_get_bool(&rt, "fastTabs", &flag_val) == 1 && flag_val == true);
-    /* customFlagOverrides overrides remoteBrowser=false -> true */
     CHECK(csg_infra_mendel_get_bool(&rt, "remoteBrowser", &flag_val) == 1 && flag_val == true);
 
     /* 5. languageServer.js & hostBridgeServer.js */
@@ -105,19 +105,70 @@ int main(void) {
     CHECK(csg_ssh_stop_server(&ssh));
     CHECK(csg_ssh_open_local_window(&ssh));
 
-    /* 7. 498 ConnectRPC routes */
+    /* 7. Exact protobuf3 wire verification on the 6 local ConnectRPC handlers */
+    csg_infra_rpc_response_t r_mendel, r_status, r_hb, r_kb, r_idx, r_batch;
+    CHECK(csg_infra_rpc_dispatch(&rt, "/exa.language_server_pb.LanguageServerService/GetMendelFlags", NULL, 0, &r_mendel));
+    CHECK(r_mendel.http_status == 200 && r_mendel.is_protobuf && r_mendel.body_len > 0);
+    {
+        csg_pb_reader_t rd;
+        csg_pb_reader_init(&rd, r_mendel.body, r_mendel.body_len);
+        uint32_t f1 = 0, f2 = 0;
+        csg_pb_wire_type_t w1 = 0, w2 = 0;
+        const uint8_t *ptr = NULL;
+        size_t len = 0;
+        uint64_t v2 = 0;
+        CHECK(csg_pb_read_tag(&rd, &f1, &w1) && f1 == 1u && w1 == CSG_PB_WIRE_LEN);
+        CHECK(csg_pb_read_bytes(&rd, &ptr, &len) && len > 0);
+        CHECK(csg_pb_read_tag(&rd, &f2, &w2) && f2 == 2u && w2 == CSG_PB_WIRE_VARINT);
+        CHECK(csg_pb_read_varint(&rd, &v2) && v2 == 1u);
+    }
+
+    CHECK(csg_infra_rpc_dispatch(&rt, "/exa.language_server_pb.LanguageServerService/GetStatus", NULL, 0, &r_status));
+    CHECK(r_status.http_status == 200 && r_status.is_protobuf && r_status.body_len > 0);
+    {
+        csg_pb_reader_t rd;
+        csg_pb_reader_init(&rd, r_status.body, r_status.body_len);
+        uint32_t f1 = 0;
+        csg_pb_wire_type_t w1 = 0;
+        const uint8_t *ptr = NULL;
+        size_t len = 0;
+        CHECK(csg_pb_read_tag(&rd, &f1, &w1) && f1 == 1u && w1 == CSG_PB_WIRE_LEN);
+        CHECK(csg_pb_read_bytes(&rd, &ptr, &len) && len > 0);
+    }
+
+    CHECK(csg_infra_rpc_dispatch(&rt, "/exa.language_server_pb.LanguageServerService/Heartbeat", NULL, 0, &r_hb));
+    CHECK(r_hb.http_status == 200 && r_hb.is_protobuf && r_hb.body_len > 0);
+    {
+        csg_pb_reader_t rd;
+        csg_pb_reader_init(&rd, r_hb.body, r_hb.body_len);
+        uint32_t f1 = 0;
+        csg_pb_wire_type_t w1 = 0;
+        const uint8_t *ptr = NULL;
+        size_t len = 0;
+        CHECK(csg_pb_read_tag(&rd, &f1, &w1) && f1 == 1u && w1 == CSG_PB_WIRE_LEN);
+        CHECK(csg_pb_read_bytes(&rd, &ptr, &len) && len > 0);
+    }
+
+    CHECK(csg_infra_rpc_dispatch(&rt, "/exa.opensearch_clients_pb.KnowledgeBaseService/KnowledgeBaseSearch", NULL, 0, &r_kb));
+    CHECK(r_kb.http_status == 200 && r_kb.is_protobuf && r_kb.body_len == 0u);
+    CHECK(csg_infra_rpc_dispatch(&rt, "/exa.index_pb.IndexManagementService/GetIndexes", NULL, 0, &r_idx));
+    CHECK(r_idx.http_status == 200 && r_idx.is_protobuf && r_idx.body_len == 0u);
+    CHECK(csg_infra_rpc_dispatch(&rt, "/exa.api_server_pb.ApiServerService/BatchRecordChatRequestRecords", NULL, 0, &r_batch));
+    CHECK(r_batch.http_status == 200 && r_batch.is_protobuf && r_batch.body_len == 0u);
+
+    /* 8. Full 498-route table check (7 local protobuf3 handlers incl. ApiServerService/GetStatus, 491 typed-501 without delegate) */
     size_t rcount = csg_infra_rpc_route_count();
     CHECK(rcount == 498u);
-    size_t ok_200 = 0, typed_501 = 0;
+    size_t ok_pb = 0, typed_501 = 0;
     for (size_t i = 0; i < rcount; ++i) {
         const csg_infra_rpc_route_t *r = csg_infra_rpc_route_at(i);
         CHECK(r && csg_infra_rpc_find(r->path) == r);
         csg_infra_rpc_response_t resp;
         CHECK(csg_infra_rpc_dispatch(&rt, r->path, NULL, 0, &resp));
-        if (resp.http_status == 200) ok_200++;
+        if (resp.http_status == 200 && resp.is_protobuf) ok_pb++;
         else if (resp.http_status == 501) typed_501++;
     }
-    CHECK(ok_200 + typed_501 == 498u);
+    CHECK(ok_pb == 6u && ok_pb + typed_501 == 498u);
     csg_infra_rpc_response_t unknown;
     CHECK(!csg_infra_rpc_dispatch(&rt, "/exa.invalid/NoSuch", NULL, 0, &unknown));
     CHECK(unknown.http_status == 404);
@@ -125,7 +176,7 @@ int main(void) {
     csg_infra_ls_stop(&rt, true);
     CHECK(rt.ls.state == CSG_LS_STATE_STOPPED);
 
-    printf("[PASS] test_infra: prefs=3 schemes=4 mendel=2 ssh_channels=10 rpcs=%zu(local_200=%zu,typed_501=%zu) allocs=0\n",
-           rcount, ok_200, typed_501);
+    printf("[PASS] test_infra: prefs=3 schemes=4 mendel=2 ssh_channels=10 rpcs=%zu(pb3_200=%zu,typed_501=%zu) allocs=0\n",
+           rcount, ok_pb, typed_501);
     return 0;
 }

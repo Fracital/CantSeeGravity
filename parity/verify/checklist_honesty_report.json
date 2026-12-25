@@ -1,0 +1,287 @@
+{
+  "totals": {
+    "total": 4054,
+    "owners": 34,
+    "closed_impl": 3556,
+    "closed_routed": 0,
+    "open": 52,
+    "blocked": 446,
+    "reopen_honesty": 0,
+    "schema_violations": 4054
+  },
+  "per_owner": {
+    "ui-automations": {
+      "total": 37,
+      "closed_impl": 37,
+      "closed_routed": 0,
+      "open": 0,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-sidebar": {
+      "total": 61,
+      "closed_impl": 61,
+      "closed_routed": 0,
+      "open": 0,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-composer": {
+      "total": 212,
+      "closed_impl": 212,
+      "closed_routed": 0,
+      "open": 0,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-grid-a": {
+      "total": 568,
+      "closed_impl": 568,
+      "closed_routed": 0,
+      "open": 0,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-settings": {
+      "total": 110,
+      "closed_impl": 109,
+      "closed_routed": 0,
+      "open": 1,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-mods": {
+      "total": 35,
+      "closed_impl": 33,
+      "closed_routed": 0,
+      "open": 2,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-modelpop": {
+      "total": 26,
+      "closed_impl": 26,
+      "closed_routed": 0,
+      "open": 0,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-grid-b": {
+      "total": 333,
+      "closed_impl": 333,
+      "closed_routed": 0,
+      "open": 0,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-shortcuts": {
+      "total": 19,
+      "closed_impl": 19,
+      "closed_routed": 0,
+      "open": 0,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-mcp": {
+      "total": 130,
+      "closed_impl": 128,
+      "closed_routed": 0,
+      "open": 2,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-menus": {
+      "total": 47,
+      "closed_impl": 47,
+      "closed_routed": 0,
+      "open": 0,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-accounts": {
+      "total": 102,
+      "closed_impl": 90,
+      "closed_routed": 0,
+      "open": 12,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-header": {
+      "total": 43,
+      "closed_impl": 43,
+      "closed_routed": 0,
+      "open": 0,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "Main Worker": {
+      "total": 20,
+      "closed_impl": 20,
+      "closed_routed": 0,
+      "open": 0,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-onboarding": {
+      "total": 42,
+      "closed_impl": 40,
+      "closed_routed": 0,
+      "open": 2,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "infra": {
+      "total": 524,
+      "closed_impl": 78,
+      "closed_routed": 0,
+      "open": 0,
+      "blocked": 446,
+      "reopen_honesty": 0
+    },
+    "ui-assets": {
+      "total": 255,
+      "closed_impl": 251,
+      "closed_routed": 0,
+      "open": 4,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-ipc": {
+      "total": 120,
+      "closed_impl": 120,
+      "closed_routed": 0,
+      "open": 0,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-terminal": {
+      "total": 20,
+      "closed_impl": 17,
+      "closed_routed": 0,
+      "open": 3,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-browser": {
+      "total": 283,
+      "closed_impl": 275,
+      "closed_routed": 0,
+      "open": 8,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "sync": {
+      "total": 9,
+      "closed_impl": 6,
+      "closed_routed": 0,
+      "open": 3,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-chrome": {
+      "total": 72,
+      "closed_impl": 69,
+      "closed_routed": 0,
+      "open": 3,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "web": {
+      "total": 13,
+      "closed_impl": 12,
+      "closed_routed": 0,
+      "open": 1,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-editor": {
+      "total": 31,
+      "closed_impl": 31,
+      "closed_routed": 0,
+      "open": 0,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-brand": {
+      "total": 91,
+      "closed_impl": 91,
+      "closed_routed": 0,
+      "open": 0,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-motion": {
+      "total": 672,
+      "closed_impl": 669,
+      "closed_routed": 0,
+      "open": 3,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-agents": {
+      "total": 37,
+      "closed_impl": 37,
+      "closed_routed": 0,
+      "open": 0,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-footer": {
+      "total": 85,
+      "closed_impl": 84,
+      "closed_routed": 0,
+      "open": 1,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "mobile": {
+      "total": 23,
+      "closed_impl": 20,
+      "closed_routed": 0,
+      "open": 3,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-dialogs": {
+      "total": 18,
+      "closed_impl": 18,
+      "closed_routed": 0,
+      "open": 0,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-shell": {
+      "total": 2,
+      "closed_impl": 2,
+      "closed_routed": 0,
+      "open": 0,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "ui-kali": {
+      "total": 4,
+      "closed_impl": 4,
+      "closed_routed": 0,
+      "open": 0,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "orchestrator": {
+      "total": 5,
+      "closed_impl": 2,
+      "closed_routed": 0,
+      "open": 3,
+      "blocked": 0,
+      "reopen_honesty": 0
+    },
+    "perf": {
+      "total": 5,
+      "closed_impl": 4,
+      "closed_routed": 0,
+      "open": 1,
+      "blocked": 0,
+      "reopen_honesty": 0
+    }
+  },
+  "reopen_rows": []
+}

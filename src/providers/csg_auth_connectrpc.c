@@ -204,13 +204,13 @@ static void encode_quota_summary_inner(const csg_account_t *pri, csg_pb_writer_t
 csg_auth_rpc_status_t csg_auth_rpc_dispatch(
     csg_auth_rpc_state_t *st,
     const char *rpc_path,
-    const uint8_t *req_env,
-    size_t req_env_len,
-    uint8_t *resp_env,
-    size_t resp_env_cap,
-    size_t *out_resp_env_len
+    const uint8_t *req_pb,
+    size_t req_pb_len,
+    uint8_t *resp_pb,
+    size_t resp_pb_cap,
+    size_t *out_resp_pb_len
 ) {
-    if (!st || !rpc_path || !req_env || !resp_env || !out_resp_env_len) {
+    if (!st || !rpc_path || (!req_pb && req_pb_len > 0u) || !resp_pb || !out_resp_pb_len) {
         return CSG_AUTH_RPC_INVALID_ARG;
     }
     int idx = find_rpc_index(rpc_path);
@@ -218,20 +218,12 @@ csg_auth_rpc_status_t csg_auth_rpc_dispatch(
         return CSG_AUTH_RPC_NOT_FOUND;
     }
 
-    uint8_t flags = 0;
-    const uint8_t *payload = NULL;
-    size_t payload_len = 0;
-    if (!csg_connect_decode_envelope(req_env, req_env_len, &flags, &payload, &payload_len)) {
-        return CSG_AUTH_RPC_INVALID_ARG;
-    }
-    (void)flags;
-
+    /* All 27 RPCs are unary (server_streaming=false): raw protobuf3 bytes on the wire. */
     csg_pb_reader_t r;
-    csg_pb_reader_init(&r, payload, payload_len);
+    csg_pb_reader_init(&r, req_pb, req_pb_len);
 
-    uint8_t resp_pb[4096];
     csg_pb_writer_t w;
-    csg_pb_writer_init(&w, resp_pb, sizeof(resp_pb));
+    csg_pb_writer_init(&w, resp_pb, resp_pb_cap);
 
     const csg_account_t *pri = st->accounts ? csg_accounts_select_for_ide(st->accounts) : NULL;
     uint32_t fnum = 0;
@@ -379,33 +371,34 @@ csg_auth_rpc_status_t csg_auth_rpc_dispatch(
             pb_write_varint_field(&w, 8u, 16000u);
             break;
 
-        case 10: { /* GetUserQuotaSummary: resp #1 summary (RetrieveUserQuotaSummaryResponse) */
-            uint8_t sum[1024];
-            csg_pb_writer_t sw;
-            csg_pb_writer_init(&sw, sum, sizeof(sum));
+        case 10: { /* GetUserQuotaSummary: resp #1 summary (exa.language_server_pb.RetrieveUserQuotaSummaryResponse) */
             uint8_t inner[1024];
             csg_pb_writer_t iw;
             csg_pb_writer_init(&iw, inner, sizeof(inner));
             encode_quota_summary_inner(pri, &iw);
-            pb_write_bytes(&sw, 1u, inner, iw.pos);
-            pb_write_bytes(&w, 1u, sum, sw.pos);
+            pb_write_bytes(&w, 1u, inner, iw.pos);
             break;
         }
 
-        case 11: { /* GetUserStatus: resp #1 user_status, #2 plan_info */
+        case 11: { /* GetUserStatus: resp #1 user_status (codeium_common.proto @0x9c1d71f), #2 plan_info */
             uint8_t us[256];
             csg_pb_writer_t uw;
             csg_pb_writer_init(&uw, us, sizeof(us));
             if (pri) {
-                csg_pb_write_string(&uw, 1u, pri->display_name);
-                csg_pb_write_string(&uw, 2u, pri->email);
-                csg_pb_write_string(&uw, 3u, pri->plan_tier);
+                /* UserStatus: #1 bool pro (varint), #2 bool disable_telemetry (varint),
+                   #3 string name (LEN), #7 string email (LEN) */
+                pb_write_varint_field(&uw, 1u, 1u);                /* #1 pro */
+                pb_write_varint_field(&uw, 2u, 0u);                /* #2 disable_telemetry */
+                csg_pb_write_string(&uw, 3u, pri->display_name);   /* #3 name */
+                csg_pb_write_string(&uw, 7u, pri->email);          /* #7 email */
             }
             pb_write_bytes(&w, 1u, us, uw.pos);
             uint8_t pi[128];
             csg_pb_writer_t pw;
             csg_pb_writer_init(&pw, pi, sizeof(pi));
-            csg_pb_write_string(&pw, 1u, pri ? pri->plan_tier : "free");
+            /* PlanInfo: #1 enum teams_tier (varint), #2 string plan_name (LEN) */
+            pb_write_varint_field(&pw, 1u, 1u);                    /* #1 teams_tier */
+            csg_pb_write_string(&pw, 2u, pri ? pri->plan_tier : "free"); /* #2 plan_name */
             pb_write_bytes(&w, 2u, pi, pw.pos);
             break;
         }
@@ -552,7 +545,7 @@ csg_auth_rpc_status_t csg_auth_rpc_dispatch(
                 st->has_gemini_api_key = true;
                 st->gemini_api_key_len = (int32_t)klen;
                 const char *tail = klen > 4u ? (key + klen - 4u) : key;
-                snprintf(st->gemini_api_key_suffix, sizeof(st->gemini_api_key_suffix), "%s", tail);
+                snprintf(st->gemini_api_key_suffix, sizeof(st->gemini_api_key_suffix), "%.7s", tail);
             }
             break;
         }
@@ -726,11 +719,7 @@ csg_auth_rpc_status_t csg_auth_rpc_dispatch(
     if (w.overflow) {
         return CSG_AUTH_RPC_INVALID_ARG;
     }
-    size_t env_len = csg_connect_encode_envelope(resp_env, resp_env_cap, 0x00u, resp_pb, w.pos);
-    if (env_len == 0u) {
-        return CSG_AUTH_RPC_INVALID_ARG;
-    }
     st->requests_handled += 1u;
-    *out_resp_env_len = env_len;
+    *out_resp_pb_len = w.pos;
     return CSG_AUTH_RPC_OK;
 }

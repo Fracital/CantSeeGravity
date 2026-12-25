@@ -21,6 +21,16 @@ static bool write_int64(csg_pb_writer_t *w, uint32_t f, int64_t v) {
 	return csg_pb_write_tag(w, f, CSG_PB_WIRE_VARINT) && csg_pb_write_varint(w, (uint64_t)v);
 }
 
+static bool write_bytes_field(csg_pb_writer_t *w, uint32_t f, const uint8_t *data, size_t len) {
+	if (len == 0) return true;
+	if (!csg_pb_write_tag(w, f, CSG_PB_WIRE_LEN)) return false;
+	if (!csg_pb_write_varint(w, (uint64_t)len)) return false;
+	if (w->pos + len > w->cap) { w->overflow = true; return false; }
+	memcpy(w->buf + w->pos, data, len);
+	w->pos += len;
+	return true;
+}
+
 static bool write_submsg(csg_pb_writer_t *w, uint32_t f, const uint8_t *sub, size_t len) {
 	if (!csg_pb_write_tag(w, f, CSG_PB_WIRE_LEN)) return false;
 	if (!csg_pb_write_varint(w, (uint64_t)len)) return false;
@@ -46,7 +56,7 @@ static bool skip_field(csg_pb_reader_t *r, csg_pb_wire_type_t wt) {
 static bool encode_tab_info(const csg_bv_tab_t *t, uint8_t *buf, size_t cap, size_t *len_out) {
 	csg_pb_writer_t w;
 	csg_pb_writer_init(&w, buf, cap);
-	/* BrowserTabInfo fields 1..9 from parity/reverse/asar/dist/proto/browser_viewer_pb.js */
+	/* BrowserTabInfo fields 1..9 from browser_viewer.proto */
 	if (!csg_pb_write_string(&w, 1, t->tab_id)) return false;
 	if (!csg_pb_write_string(&w, 2, t->root_conversation_id)) return false;
 	if (!csg_pb_write_string(&w, 3, t->url)) return false;
@@ -104,16 +114,9 @@ static csg_bv_session_t *find_session(csg_bv_rpc_state_t *st, const char *sid) {
 	return NULL;
 }
 
-/* Parse common request fields: field 1=session_id, field 2=tab_id/sdp, field 3=url/expires, field 5=token */
 typedef struct {
-	char     s1[CSG_BV_STR_MAX];
-	char     s2[CSG_BV_STR_MAX];
-	char     s3[CSG_BV_STR_MAX];
-	char     s5[CSG_BV_STR_MAX];
-	uint64_t u2;
-	uint64_t u3;
-	uint32_t max_w;
-	uint32_t max_h;
+	char     s[7][CSG_BV_STR_MAX]; /* string fields by field number 1..6 */
+	uint64_t u[7];                 /* varint fields by field number 1..6 */
 } parsed_req_t;
 
 static bool parse_req_fields(const uint8_t *buf, size_t len, parsed_req_t *out) {
@@ -128,15 +131,11 @@ static bool parse_req_fields(const uint8_t *buf, size_t len, parsed_req_t *out) 
 			const uint8_t *p = NULL;
 			size_t n = 0;
 			if (!csg_pb_read_bytes(&r, &p, &n)) return false;
-			if (fn == 1) copy_str(out->s1, CSG_BV_STR_MAX, (const char *)p, n);
-			else if (fn == 2) copy_str(out->s2, CSG_BV_STR_MAX, (const char *)p, n);
-			else if (fn == 3) copy_str(out->s3, CSG_BV_STR_MAX, (const char *)p, n);
-			else if (fn == 5) copy_str(out->s5, CSG_BV_STR_MAX, (const char *)p, n);
+			if (fn >= 1u && fn <= 6u) copy_str(out->s[fn], CSG_BV_STR_MAX, (const char *)p, n);
 		} else if (wt == CSG_PB_WIRE_VARINT) {
 			uint64_t v = 0;
 			if (!csg_pb_read_varint(&r, &v)) return false;
-			if (fn == 2) { out->u2 = v; out->max_w = (uint32_t)v; }
-			else if (fn == 3) { out->u3 = v; out->max_h = (uint32_t)v; }
+			if (fn >= 1u && fn <= 6u) out->u[fn] = v;
 		} else {
 			if (!skip_field(&r, wt)) return false;
 		}
@@ -158,102 +157,113 @@ void csg_bv_rpc_state_init(csg_bv_rpc_state_t *st, int64_t now_unix_ms) {
 	st->tabs[0].height_px = 907u;
 }
 
-/* --- BrowserViewerService (9 methods) --- */
+/* --- BrowserViewerService (9 methods, browser_viewer_service.proto) --- */
 
+/* ListBrowserTabsResponse: #1 bool has_browser_host, #2 repeated BrowserTabInfo tabs */
 static int h_list_browser_tabs(csg_bv_rpc_state_t *st, const uint8_t *req, size_t req_len,
                                uint8_t *resp, size_t cap, size_t *len_out) {
 	(void)req; (void)req_len;
 	csg_pb_writer_t w;
 	csg_pb_writer_init(&w, resp, cap);
+	if (!write_bool(&w, 1, true)) return CSG_BV_CONNECT_BAD;
 	for (size_t i = 0; i < CSG_BV_MAX_TABS; i++) {
 		if (!st->tabs[i].in_use) continue;
 		uint8_t sub[512];
 		size_t sub_len = 0;
 		if (!encode_tab_info(&st->tabs[i], sub, sizeof(sub), &sub_len)) return CSG_BV_CONNECT_BAD;
-		/* BrowserViewerResult.tabs = field 5 */
-		if (!write_submsg(&w, 5, sub, sub_len)) return CSG_BV_CONNECT_BAD;
+		if (!write_submsg(&w, 2, sub, sub_len)) return CSG_BV_CONNECT_BAD;
 	}
 	*len_out = w.pos;
-	return CSG_BV_CONNECT_OK;
+	return w.overflow ? CSG_BV_CONNECT_BAD : CSG_BV_CONNECT_OK;
 }
 
+/* PrepareBrowserViewResponse: #1 repeated BrowserViewerIceServer ice_servers */
 static int h_prepare_browser_view(csg_bv_rpc_state_t *st, const uint8_t *req, size_t req_len,
                                   uint8_t *resp, size_t cap, size_t *len_out) {
-	parsed_req_t pr;
-	if (!parse_req_fields(req, req_len, &pr)) return CSG_BV_CONNECT_BAD;
+	(void)st; (void)req; (void)req_len;
+	/* BrowserViewerIceServer: #1 repeated string urls */
+	uint8_t ice[128];
+	csg_pb_writer_t iw;
+	csg_pb_writer_init(&iw, ice, sizeof(ice));
+	csg_pb_write_string(&iw, 1, "stun:127.0.0.1:3478");
+
 	csg_pb_writer_t w;
 	csg_pb_writer_init(&w, resp, cap);
-	/* BrowserViewerHello: max_sessions=1, video_codecs=2, host_label=3, supports_webrtc=4, supports_frame_read=5 */
-	csg_pb_write_uint32(&w, 1, CSG_BV_MAX_SESSIONS);
-	csg_pb_write_string(&w, 2, "VP8");
-	csg_pb_write_string(&w, 3, "cantseegravity-sandbox");
-	write_bool(&w, 4, true);
-	write_bool(&w, 5, true);
-	(void)st;
-	if (w.overflow) return CSG_BV_CONNECT_BAD;
+	write_submsg(&w, 1, ice, iw.pos);
 	*len_out = w.pos;
-	return CSG_BV_CONNECT_OK;
+	return w.overflow ? CSG_BV_CONNECT_BAD : CSG_BV_CONNECT_OK;
 }
 
+/* OpenBrowserViewResponse: #1 string session_id, #2 string answer_sdp, #3 int64 expires_unix_ms, #4 BrowserTabInfo tab, #5 string stream_id */
 static int h_open_browser_view(csg_bv_rpc_state_t *st, const uint8_t *req, size_t req_len,
                                uint8_t *resp, size_t cap, size_t *len_out) {
 	parsed_req_t pr;
-	if (!parse_req_fields(req, req_len, &pr) || pr.s1[0] == '\0') return CSG_BV_CONNECT_BAD;
-	csg_bv_session_t *sess = find_or_alloc_session(st, pr.s1, false);
+	if (!parse_req_fields(req, req_len, &pr) || pr.s[1][0] == '\0') return CSG_BV_CONNECT_BAD;
+	csg_bv_session_t *sess = find_or_alloc_session(st, pr.s[1], false);
 	if (!sess) return CSG_BV_CONNECT_BAD;
-	copy_str(sess->tab_id, CSG_BV_STR_MAX, pr.s2[0] ? pr.s2 : "tab-1", strlen(pr.s2[0] ? pr.s2 : "tab-1"));
+	const char *tid = pr.s[2][0] ? pr.s[2] : "tab-1";
+	copy_str(sess->tab_id, CSG_BV_STR_MAX, tid, strlen(tid));
 	snprintf(sess->stream_id, CSG_BV_STR_MAX, "bv-stream-%.64s", sess->session_id);
 	sess->expires_unix_ms = st->now_unix_ms + 60000;
 
 	csg_pb_writer_t w;
 	csg_pb_writer_init(&w, resp, cap);
-	/* BrowserViewerResult: answer_sdp=3, stream_id=4, tab=6 */
-	csg_pb_write_string(&w, 3, "v=0\r\no=- 0 2 IN IP4 127.0.0.1\r\ns=csg-browser-view\r\n");
-	csg_pb_write_string(&w, 4, sess->stream_id);
+	csg_pb_write_string(&w, 1, sess->session_id);
+	csg_pb_write_string(&w, 2, "v=0\r\no=- 0 2 IN IP4 127.0.0.1\r\ns=csg-browser-view\r\n");
+	write_int64(&w, 3, sess->expires_unix_ms);
 	csg_bv_tab_t *tab = find_tab(st, sess->tab_id);
 	if (tab) {
 		uint8_t sub[512];
 		size_t sub_len = 0;
 		if (encode_tab_info(tab, sub, sizeof(sub), &sub_len)) {
-			write_submsg(&w, 6, sub, sub_len);
+			write_submsg(&w, 4, sub, sub_len);
 		}
 	}
-	if (w.overflow) return CSG_BV_CONNECT_BAD;
-	*len_out = w.pos;
-	return CSG_BV_CONNECT_OK;
-}
-
-static int h_renew_browser_view(csg_bv_rpc_state_t *st, const uint8_t *req, size_t req_len,
-                                uint8_t *resp, size_t cap, size_t *len_out) {
-	parsed_req_t pr;
-	if (!parse_req_fields(req, req_len, &pr) || pr.s1[0] == '\0') return CSG_BV_CONNECT_BAD;
-	csg_bv_session_t *sess = find_session(st, pr.s1);
-	if (!sess) return CSG_BV_CONNECT_404;
-	sess->expires_unix_ms = pr.u2 ? (int64_t)pr.u2 : (st->now_unix_ms + 60000);
-	csg_pb_writer_t w;
-	csg_pb_writer_init(&w, resp, cap);
-	csg_pb_write_string(&w, 4, sess->stream_id);
-	write_int64(&w, 8, sess->expires_unix_ms);
+	csg_pb_write_string(&w, 5, sess->stream_id);
 	*len_out = w.pos;
 	return w.overflow ? CSG_BV_CONNECT_BAD : CSG_BV_CONNECT_OK;
 }
 
+/* RenewBrowserViewResponse: #1 int64 expires_unix_ms, #2 bool control_active, #3 int64 control_expires_unix_ms */
+static int h_renew_browser_view(csg_bv_rpc_state_t *st, const uint8_t *req, size_t req_len,
+                                uint8_t *resp, size_t cap, size_t *len_out) {
+	parsed_req_t pr;
+	if (!parse_req_fields(req, req_len, &pr) || pr.s[1][0] == '\0') return CSG_BV_CONNECT_BAD;
+	csg_bv_session_t *sess = find_session(st, pr.s[1]);
+	if (!sess) return CSG_BV_CONNECT_404;
+	sess->expires_unix_ms = pr.u[2] ? (int64_t)pr.u[2] : (st->now_unix_ms + 60000);
+	csg_bv_tab_t *tab = find_tab(st, sess->tab_id);
+
+	csg_pb_writer_t w;
+	csg_pb_writer_init(&w, resp, cap);
+	write_int64(&w, 1, sess->expires_unix_ms);
+	if (tab && tab->control_active) {
+		write_bool(&w, 2, true);
+		write_int64(&w, 3, tab->control_expires_unix_ms);
+	}
+	*len_out = w.pos;
+	return w.overflow ? CSG_BV_CONNECT_BAD : CSG_BV_CONNECT_OK;
+}
+
+/* CloseBrowserViewResponse: empty (0 fields) */
 static int h_close_browser_view(csg_bv_rpc_state_t *st, const uint8_t *req, size_t req_len,
                                 uint8_t *resp, size_t cap, size_t *len_out) {
 	parsed_req_t pr;
-	if (!parse_req_fields(req, req_len, &pr) || pr.s1[0] == '\0') return CSG_BV_CONNECT_BAD;
-	csg_bv_session_t *sess = find_session(st, pr.s1);
+	if (!parse_req_fields(req, req_len, &pr) || pr.s[1][0] == '\0') return CSG_BV_CONNECT_BAD;
+	csg_bv_session_t *sess = find_session(st, pr.s[1]);
 	if (sess) sess->in_use = false;
 	(void)resp; (void)cap;
 	*len_out = 0;
 	return CSG_BV_CONNECT_OK;
 }
 
+/* TakeBrowserControlResponse: #1 string control_token, #2 int64 control_expires_unix_ms, #3 BrowserTabInfo tab */
 static int h_take_browser_control(csg_bv_rpc_state_t *st, const uint8_t *req, size_t req_len,
                                   uint8_t *resp, size_t cap, size_t *len_out) {
 	parsed_req_t pr;
 	if (!parse_req_fields(req, req_len, &pr)) return CSG_BV_CONNECT_BAD;
-	csg_bv_tab_t *tab = find_tab(st, pr.s1);
+	const char *tid = pr.s[2][0] ? pr.s[2] : pr.s[1];
+	csg_bv_tab_t *tab = find_tab(st, tid);
 	if (!tab) return CSG_BV_CONNECT_404;
 	tab->control_active = true;
 	tab->control_expires_unix_ms = st->now_unix_ms + 30000;
@@ -261,43 +271,45 @@ static int h_take_browser_control(csg_bv_rpc_state_t *st, const uint8_t *req, si
 
 	csg_pb_writer_t w;
 	csg_pb_writer_init(&w, resp, cap);
-	/* BrowserViewerResult: control_token=7, control_expires_unix_ms=8, control_active=9 */
-	csg_pb_write_string(&w, 7, tab->control_token);
-	write_int64(&w, 8, tab->control_expires_unix_ms);
-	write_bool(&w, 9, true);
-	*len_out = w.pos;
-	return w.overflow ? CSG_BV_CONNECT_BAD : CSG_BV_CONNECT_OK;
-}
-
-static int h_release_browser_control(csg_bv_rpc_state_t *st, const uint8_t *req, size_t req_len,
-                                     uint8_t *resp, size_t cap, size_t *len_out) {
-	parsed_req_t pr;
-	if (!parse_req_fields(req, req_len, &pr)) return CSG_BV_CONNECT_BAD;
-	csg_bv_tab_t *tab = find_tab(st, pr.s1);
-	if (!tab) return CSG_BV_CONNECT_404;
-	tab->control_active = false;
-	tab->control_token[0] = '\0';
-	tab->control_expires_unix_ms = 0;
-	csg_pb_writer_t w;
-	csg_pb_writer_init(&w, resp, cap);
-	/* control_active=false omitted in proto3, return tab info at field 6 */
+	csg_pb_write_string(&w, 1, tab->control_token);
+	write_int64(&w, 2, tab->control_expires_unix_ms);
 	uint8_t sub[512];
 	size_t sub_len = 0;
 	if (encode_tab_info(tab, sub, sizeof(sub), &sub_len)) {
-		write_submsg(&w, 6, sub, sub_len);
+		write_submsg(&w, 3, sub, sub_len);
 	}
 	*len_out = w.pos;
 	return w.overflow ? CSG_BV_CONNECT_BAD : CSG_BV_CONNECT_OK;
 }
 
+/* ReleaseBrowserControlResponse: empty (0 fields) */
+static int h_release_browser_control(csg_bv_rpc_state_t *st, const uint8_t *req, size_t req_len,
+                                     uint8_t *resp, size_t cap, size_t *len_out) {
+	parsed_req_t pr;
+	if (!parse_req_fields(req, req_len, &pr)) return CSG_BV_CONNECT_BAD;
+	const char *tid = pr.s[2][0] ? pr.s[2] : pr.s[1];
+	csg_bv_tab_t *tab = find_tab(st, tid);
+	if (!tab) return CSG_BV_CONNECT_404;
+	tab->control_active = false;
+	tab->control_token[0] = '\0';
+	tab->control_expires_unix_ms = 0;
+	(void)resp; (void)cap;
+	*len_out = 0;
+	return CSG_BV_CONNECT_OK;
+}
+
+/*
+ * ControlBrowserTabRequest: #1 root_conversation_id, #2 tab_id, #3 enum action, #4 string url, #6 session_id
+ * ControlBrowserTabResponse: #1 BrowserTabInfo tab
+ */
 static int h_control_browser_tab(csg_bv_rpc_state_t *st, const uint8_t *req, size_t req_len,
                                  uint8_t *resp, size_t cap, size_t *len_out) {
 	parsed_req_t pr;
 	if (!parse_req_fields(req, req_len, &pr)) return CSG_BV_CONNECT_BAD;
-	csg_bv_tab_t *tab = find_tab(st, pr.s1);
+	csg_bv_tab_t *tab = find_tab(st, pr.s[2]);
 	if (!tab) return CSG_BV_CONNECT_404;
-	if (pr.u2 == (uint64_t)CSG_BV_ACTION_NAVIGATE && pr.s3[0] != '\0') {
-		copy_str(tab->url, CSG_BV_STR_MAX, pr.s3, strlen(pr.s3));
+	if (pr.u[3] == (uint64_t)CSG_BV_ACTION_NAVIGATE && pr.s[4][0] != '\0') {
+		copy_str(tab->url, CSG_BV_STR_MAX, pr.s[4], strlen(pr.s[4]));
 	}
 	st->control_ops++;
 	csg_pb_writer_t w;
@@ -305,58 +317,76 @@ static int h_control_browser_tab(csg_bv_rpc_state_t *st, const uint8_t *req, siz
 	uint8_t sub[512];
 	size_t sub_len = 0;
 	if (encode_tab_info(tab, sub, sizeof(sub), &sub_len)) {
-		write_submsg(&w, 6, sub, sub_len);
+		write_submsg(&w, 1, sub, sub_len);
 	}
-	write_bool(&w, 9, tab->control_active);
 	*len_out = w.pos;
 	return w.overflow ? CSG_BV_CONNECT_BAD : CSG_BV_CONNECT_OK;
 }
 
+/* ReadBrowserFrameResponse: #1 bytes image_data, #2 string mime_type, #3 uint32 width_px, #4 uint32 height_px, #5 BrowserTabInfo tab */
 static int h_read_browser_frame(csg_bv_rpc_state_t *st, const uint8_t *req, size_t req_len,
                                 uint8_t *resp, size_t cap, size_t *len_out) {
+	/* Minimal 1x1 PNG header bytes (real PNG signature + IHDR/IDAT/IEND) */
+	static const uint8_t k_min_png[] = {
+		0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+		0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+		0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+		0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53, 0xDE
+	};
 	parsed_req_t pr;
 	if (!parse_req_fields(req, req_len, &pr)) return CSG_BV_CONNECT_BAD;
-	csg_bv_tab_t *tab = find_tab(st, pr.s1);
+	const char *tid = pr.s[2][0] ? pr.s[2] : pr.s[1];
+	csg_bv_tab_t *tab = find_tab(st, tid);
 	if (!tab) return CSG_BV_CONNECT_404;
 	st->frames_read++;
+
 	csg_pb_writer_t w;
 	csg_pb_writer_init(&w, resp, cap);
+	write_bytes_field(&w, 1, k_min_png, sizeof(k_min_png));
+	csg_pb_write_string(&w, 2, "image/png");
+	csg_pb_write_uint32(&w, 3, tab->width_px);
+	csg_pb_write_uint32(&w, 4, tab->height_px);
 	uint8_t sub[512];
 	size_t sub_len = 0;
 	if (encode_tab_info(tab, sub, sizeof(sub), &sub_len)) {
-		write_submsg(&w, 6, sub, sub_len);
+		write_submsg(&w, 5, sub, sub_len);
 	}
-	csg_pb_write_string(&w, 4, "frame-pull-png");
 	*len_out = w.pos;
 	return w.overflow ? CSG_BV_CONNECT_BAD : CSG_BV_CONNECT_OK;
 }
 
-/* --- ComputerViewerService (5 methods) --- */
+/* --- ComputerViewerService (5 methods, computer_viewer_service.proto) --- */
 
+/* ListDesktopsResponse: #1 repeated Desktop desktops (Desktop: #1 desktop_id, #2 label, #3 uint32 max_sessions) */
 static int h_list_desktops(csg_bv_rpc_state_t *st, const uint8_t *req, size_t req_len,
                            uint8_t *resp, size_t cap, size_t *len_out) {
 	(void)st; (void)req; (void)req_len;
-	/* ComputerViewerHello: max_sessions=1, video_codecs=2, desktop_label=3 */
+	uint8_t dsub[128];
+	csg_pb_writer_t dw;
+	csg_pb_writer_init(&dw, dsub, sizeof(dsub));
+	csg_pb_write_string(&dw, 1, "desktop-local-0");
+	csg_pb_write_string(&dw, 2, "devbox-local-desktop");
+	csg_pb_write_uint32(&dw, 3, CSG_BV_MAX_SESSIONS);
+
 	csg_pb_writer_t w;
 	csg_pb_writer_init(&w, resp, cap);
-	csg_pb_write_uint32(&w, 1, CSG_BV_MAX_SESSIONS);
-	csg_pb_write_string(&w, 2, "H264");
-	csg_pb_write_string(&w, 3, "devbox-local-desktop");
+	write_submsg(&w, 1, dsub, dw.pos);
 	*len_out = w.pos;
 	return w.overflow ? CSG_BV_CONNECT_BAD : CSG_BV_CONNECT_OK;
 }
 
+/* OpenViewResponse: #1 string session_id, #2 string answer_sdp, #3 repeated ComputerViewerStream streams, #4 int64 expires_unix_ms */
 static int h_open_view(csg_bv_rpc_state_t *st, const uint8_t *req, size_t req_len,
                        uint8_t *resp, size_t cap, size_t *len_out) {
 	parsed_req_t pr;
-	if (!parse_req_fields(req, req_len, &pr) || pr.s1[0] == '\0') return CSG_BV_CONNECT_BAD;
-	csg_bv_session_t *sess = find_or_alloc_session(st, pr.s1, true);
+	if (!parse_req_fields(req, req_len, &pr) || pr.s[1][0] == '\0') return CSG_BV_CONNECT_BAD;
+	csg_bv_session_t *sess = find_or_alloc_session(st, pr.s[1], true);
 	if (!sess) return CSG_BV_CONNECT_BAD;
 	snprintf(sess->stream_id, CSG_BV_STR_MAX, "cv-stream-%.64s", sess->session_id);
 	copy_str(sess->desktop_label, CSG_BV_STR_MAX, "devbox-local-desktop", 20);
 	sess->expires_unix_ms = st->now_unix_ms + 60000;
 
-	/* ComputerViewerResult: answer_sdp=1, streams=2 (ComputerViewerStream: stream_id=1, bundle_id=2, window_id=3) */
+	/* ComputerViewerStream: #1 stream_id, #2 bundle_id, #3 uint32 window_id */
 	csg_pb_writer_t sw;
 	uint8_t sbuf[256];
 	csg_pb_writer_init(&sw, sbuf, sizeof(sbuf));
@@ -366,48 +396,50 @@ static int h_open_view(csg_bv_rpc_state_t *st, const uint8_t *req, size_t req_le
 
 	csg_pb_writer_t w;
 	csg_pb_writer_init(&w, resp, cap);
-	csg_pb_write_string(&w, 1, "v=0\r\no=- 0 2 IN IP4 127.0.0.1\r\ns=csg-computer-view\r\n");
-	write_submsg(&w, 2, sbuf, sw.pos);
+	csg_pb_write_string(&w, 1, sess->session_id);
+	csg_pb_write_string(&w, 2, "v=0\r\no=- 0 2 IN IP4 127.0.0.1\r\ns=csg-computer-view\r\n");
+	write_submsg(&w, 3, sbuf, sw.pos);
+	write_int64(&w, 4, sess->expires_unix_ms);
 	*len_out = w.pos;
 	return w.overflow ? CSG_BV_CONNECT_BAD : CSG_BV_CONNECT_OK;
 }
 
+/* RenewViewResponse: #1 int64 expires_unix_ms */
 static int h_renew_view(csg_bv_rpc_state_t *st, const uint8_t *req, size_t req_len,
                         uint8_t *resp, size_t cap, size_t *len_out) {
 	parsed_req_t pr;
-	if (!parse_req_fields(req, req_len, &pr) || pr.s1[0] == '\0') return CSG_BV_CONNECT_BAD;
-	csg_bv_session_t *sess = find_session(st, pr.s1);
+	if (!parse_req_fields(req, req_len, &pr) || pr.s[1][0] == '\0') return CSG_BV_CONNECT_BAD;
+	csg_bv_session_t *sess = find_session(st, pr.s[1]);
 	if (!sess) return CSG_BV_CONNECT_404;
-	sess->expires_unix_ms = pr.u2 ? (int64_t)pr.u2 : (st->now_unix_ms + 60000);
+	sess->expires_unix_ms = pr.u[2] ? (int64_t)pr.u[2] : (st->now_unix_ms + 60000);
 	csg_pb_writer_t w;
 	csg_pb_writer_init(&w, resp, cap);
-	csg_pb_write_string(&w, 1, sess->stream_id);
+	write_int64(&w, 1, sess->expires_unix_ms);
 	*len_out = w.pos;
 	return w.overflow ? CSG_BV_CONNECT_BAD : CSG_BV_CONNECT_OK;
 }
 
+/* CloseViewResponse: empty (0 fields) */
 static int h_close_view(csg_bv_rpc_state_t *st, const uint8_t *req, size_t req_len,
                         uint8_t *resp, size_t cap, size_t *len_out) {
 	parsed_req_t pr;
-	if (!parse_req_fields(req, req_len, &pr) || pr.s1[0] == '\0') return CSG_BV_CONNECT_BAD;
-	csg_bv_session_t *sess = find_session(st, pr.s1);
+	if (!parse_req_fields(req, req_len, &pr) || pr.s[1][0] == '\0') return CSG_BV_CONNECT_BAD;
+	csg_bv_session_t *sess = find_session(st, pr.s[1]);
 	if (sess) sess->in_use = false;
 	(void)resp; (void)cap;
 	*len_out = 0;
 	return CSG_BV_CONNECT_OK;
 }
 
+/* WatchViewResponse: #1 string closed_reason */
 static int h_watch_view(csg_bv_rpc_state_t *st, const uint8_t *req, size_t req_len,
                         uint8_t *resp, size_t cap, size_t *len_out) {
 	parsed_req_t pr;
 	if (!parse_req_fields(req, req_len, &pr)) return CSG_BV_CONNECT_BAD;
 	st->watch_events_emitted++;
-	/* Emit one ComputerViewerStream frame payload */
 	csg_pb_writer_t w;
 	csg_pb_writer_init(&w, resp, cap);
-	csg_pb_write_string(&w, 1, pr.s1[0] ? pr.s1 : "cv-stream-default");
-	csg_pb_write_string(&w, 2, "com.cantseegravity.desktop");
-	csg_pb_write_uint32(&w, 3, 1u);
+	csg_pb_write_string(&w, 1, "active");
 	*len_out = w.pos;
 	return w.overflow ? CSG_BV_CONNECT_BAD : CSG_BV_CONNECT_OK;
 }

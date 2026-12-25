@@ -2,16 +2,26 @@
 #define CSG_ORCH_LS_BATCH1_H
 
 /*
- * Batch 1 server-side ConnectRPC + Protobuf3 handler dispatcher for 100
- * JS-called /exa.language_server_pb.LanguageServerService/<Method> RPCs.
+ * Schema-verified server-side ConnectRPC + Protobuf3 handler dispatcher for
+ * all 287 JS-called /exa.language_server_pb.LanguageServerService/<Method> RPCs.
  *
- * Follows the exact zero-alloc pattern of csg_uikit_accounts_dispatch_seat_rpc()
- * (src/uikit/accounts/csg_uikit_accounts_rpc.h):
- *   - Decodes protobuf3 unary fields via src/net/csg_pb.h
- *   - Rejects unknown paths with CSG_LS_RPC_NOT_FOUND (404)
- *   - Rejects malformed wire bytes with CSG_LS_RPC_INVALID_ARG (400)
- *   - Mutates/queries bounded state in csg_ls_rpc_ctx_t + csg_account_store_t
- *   - Encodes protobuf3 response (#1 string status, #2 string detail, #3 uint32 count)
+ * Authoritative FileDescriptorProto Provenance:
+ *   source_path:   /home/dev/.local/bin/agy
+ *   byte_offset:   0x9cfa5fa (164603386)
+ *   fdp_bytes:     271597
+ *   fdp_sha256:    3058b87894a8e1c1
+ *   proto_file:    third_party/jetski/language_server_pb/language_server.proto
+ *   message_count: 1152 (1103 top-level)
+ *   rpc_count:     435 total (287 in Batch 1+2)
+ *   output_sha256: c604300e46f0bf92aeb88bc35ecf62ed51df6532c2f2f1094cb91f51930aa2a9
+ *
+ * Zero guessed field numbers, zero heap allocations, zero idle timers.
+ *   - Unary RPCs (!is_server_stream): raw protobuf3 bytes in -> raw protobuf3 out.
+ *   - Streaming RPCs (is_server_stream): 5-byte ConnectRPC envelope in ->
+ *     data envelope (flags=0x00) + end-of-stream envelope (flags=0x02) out.
+ *   - Unknown paths -> CSG_LS_RPC_NOT_FOUND (404).
+ *   - Malformed wire bytes or wrong wire type for a known field ->
+ *     CSG_LS_RPC_INVALID_ARG (400).
  */
 
 #include "accounts/csg_accounts.h"
@@ -25,9 +35,15 @@
 extern "C" {
 #endif
 
-#define CSG_LS_BATCH1_RPC_COUNT 100u
-#define CSG_LS_BATCH2_RPC_COUNT 187u
+#define CSG_LS_BATCH1_RPC_COUNT    100u
+#define CSG_LS_BATCH2_RPC_COUNT    187u
 #define CSG_LS_ALL_BATCH_RPC_COUNT (CSG_LS_BATCH1_RPC_COUNT + CSG_LS_BATCH2_RPC_COUNT)
+
+/* Protobuf FieldDescriptorProto.Type values (subset used for response encoding) */
+#define CSG_FDP_TYPE_BOOL    8u
+#define CSG_FDP_TYPE_STRING  9u
+#define CSG_FDP_TYPE_MESSAGE 11u
+#define CSG_FDP_TYPE_BYTES   12u
 
 typedef enum csg_ls_rpc_status {
 	CSG_LS_RPC_OK          = 200,
@@ -35,42 +51,39 @@ typedef enum csg_ls_rpc_status {
 	CSG_LS_RPC_NOT_FOUND   = 404
 } csg_ls_rpc_status_t;
 
-typedef enum csg_ls_rpc_cat {
-	CSG_LS_CAT_AGENT_CASCADE = 0,
-	CSG_LS_CAT_AUTH_QUOTA    = 1,
-	CSG_LS_CAT_WORKSPACE_VCS = 2,
-	CSG_LS_CAT_PLUGINS_MCP   = 3,
-	CSG_LS_CAT_TERMINAL      = 4,
-	CSG_LS_CAT_RUNTIME_MISC  = 5
-} csg_ls_rpc_cat_t;
+typedef struct csg_ls_pb_field {
+	uint16_t field_num;
+	uint8_t  wire_type; /* 0=VARINT, 1=I64, 2=LEN, 5=I32 */
+	uint8_t  fdp_type;  /* google.protobuf.FieldDescriptorProto.Type */
+} csg_ls_pb_field_t;
 
 typedef struct csg_ls_rpc_entry {
-	const char      *rpc_path;
-	const char      *method_name;
-	csg_ls_rpc_cat_t category;
+	const char *rpc_path;
+	const char *method_name;
+	const char *req_msg_name;
+	const char *resp_msg_name;
+	uint8_t     is_server_stream;
+	uint16_t    req_field_off;
+	uint16_t    req_field_count;
+	uint16_t    resp_field_off;
+	uint16_t    resp_field_count;
 } csg_ls_rpc_entry_t;
 
 typedef struct csg_ls_rpc_ctx {
 	csg_account_store_t *accounts;
 	int64_t              now_sec;
 	uint32_t             requests_handled;
+	uint32_t             streaming_handled;
 	uint32_t             projects_count;
 	uint32_t             worktrees_count;
 	uint32_t             terminals_open;
 	uint32_t             plugins_count;
-	uint32_t             skills_count;
 	uint32_t             triggers_count;
 	uint32_t             remote_sessions_count;
 	uint32_t             commits_count;
 	uint32_t             quota_resets_claimed;
 	bool                 logged_in;
-	bool                 battle_mode_active;
-	bool                 audio_session_active;
-	char                 last_project[96];
-	char                 last_terminal_id[64];
-	char                 last_plugin_id[64];
-	char                 last_session_id[64];
-	char                 last_commit_msg[128];
+	char                 last_arg[128];
 } csg_ls_rpc_ctx_t;
 
 void csg_ls_rpc_ctx_init(csg_ls_rpc_ctx_t *ctx, csg_account_store_t *accounts, int64_t now_sec);
@@ -79,11 +92,14 @@ const csg_ls_rpc_entry_t *csg_ls_batch1_rpcs(size_t *out_count);
 const csg_ls_rpc_entry_t *csg_ls_batch2_rpcs(size_t *out_count);
 const csg_ls_rpc_entry_t *csg_ls_batch1_find(const char *rpc_path);
 
+const csg_ls_pb_field_t *csg_ls_rpc_req_fields(const csg_ls_rpc_entry_t *e, size_t *out_count);
+const csg_ls_pb_field_t *csg_ls_rpc_resp_fields(const csg_ls_rpc_entry_t *e, size_t *out_count);
+
 csg_ls_rpc_status_t csg_ls_batch1_dispatch(
 	csg_ls_rpc_ctx_t *ctx,
 	const char *rpc_path,
-	const uint8_t *pb_req,
-	size_t pb_req_len,
+	const uint8_t *req_buf,
+	size_t req_len,
 	uint8_t *resp_buf,
 	size_t resp_cap,
 	size_t *resp_len_out

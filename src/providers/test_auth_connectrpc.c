@@ -15,10 +15,26 @@ static bool test_pb_skip(csg_pb_reader_t *r, csg_pb_wire_type_t wt) {
     return false;
 }
 
-static size_t frame_pb(uint8_t *out, size_t cap, const uint8_t *pb, size_t pb_len) {
-    size_t n = csg_connect_encode_envelope(out, cap, 0x00u, pb, pb_len);
-    assert(n > 0u);
-    return n;
+/* Asserts that a unary ConnectRPC raw protobuf3 response contains the exact field number and wire type. */
+static void assert_resp_has_field(
+    const uint8_t *resp_pb,
+    size_t resp_len,
+    uint32_t want_field,
+    csg_pb_wire_type_t want_wt
+) {
+    csg_pb_reader_t r;
+    csg_pb_reader_init(&r, resp_pb, resp_len);
+    uint32_t fnum = 0;
+    csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
+    bool found = false;
+    while (csg_pb_read_tag(&r, &fnum, &wt)) {
+        if (fnum == want_field) {
+            assert(wt == want_wt);
+            found = true;
+        }
+        assert(test_pb_skip(&r, wt));
+    }
+    assert(found);
 }
 
 int main(void) {
@@ -47,33 +63,28 @@ int main(void) {
     csg_auth_rpc_state_init(&st, &accounts, &models);
     st.now_sec = 1700000000;
 
-    uint8_t req_pb[256], req_env[300], resp_env[4200];
+    uint8_t req_pb[256], resp_pb[4096];
     size_t resp_len = 0;
 
     /* 1. Unknown path must fail with 404 */
-    uint8_t empty_env[16];
-    size_t empty_req_len = frame_pb(empty_env, sizeof(empty_env), NULL, 0u);
     assert(csg_auth_rpc_dispatch(
                &st, "/exa.language_server_pb.LanguageServerService/DoesNotExist",
-               empty_env, empty_req_len, resp_env, sizeof(resp_env), &resp_len) == CSG_AUTH_RPC_NOT_FOUND);
+               NULL, 0u, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_NOT_FOUND);
 
-    /* 2. SetGeminiApiKey + GetGeminiApiKeyStatus round-trip */
+    /* 2. SetGeminiApiKey + GetGeminiApiKeyStatus round-trip (unary raw protobuf3) */
     csg_pb_writer_t w;
     csg_pb_writer_init(&w, req_pb, sizeof(req_pb));
     csg_pb_write_string(&w, 1u, "AIzaSyTestKey9876");
-    size_t rlen = frame_pb(req_env, sizeof(req_env), req_pb, w.pos);
     assert(csg_auth_rpc_dispatch(
                &st, "/exa.language_server_pb.LanguageServerService/SetGeminiApiKey",
-               req_env, rlen, resp_env, sizeof(resp_env), &resp_len) == CSG_AUTH_RPC_OK);
+               req_pb, w.pos, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert(resp_len == 0u); /* Empty response must emit 0 bytes */
+
     assert(csg_auth_rpc_dispatch(
                &st, "/exa.language_server_pb.LanguageServerService/GetGeminiApiKeyStatus",
-               empty_env, empty_req_len, resp_env, sizeof(resp_env), &resp_len) == CSG_AUTH_RPC_OK);
-    uint8_t flags = 0;
-    const uint8_t *pb = NULL;
-    size_t pb_len = 0;
-    assert(csg_connect_decode_envelope(resp_env, resp_len, &flags, &pb, &pb_len));
+               NULL, 0u, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
     csg_pb_reader_t r;
-    csg_pb_reader_init(&r, pb, pb_len);
+    csg_pb_reader_init(&r, resp_pb, resp_len);
     uint32_t fnum = 0;
     csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
     bool got_has = false, got_suffix = false;
@@ -95,103 +106,208 @@ int main(void) {
     }
     assert(got_has && got_suffix);
 
-    /* 3. SwitchLoginToAuthCode -> GetLoginSession -> SubmitLoginAuthCode (invalid then valid) */
+    /* 3. SwitchLoginToAuthCode -> SubmitLoginAuthCode (invalid then valid) */
     assert(csg_auth_rpc_dispatch(
                &st, "/exa.language_server_pb.LanguageServerService/SwitchLoginToAuthCode",
-               empty_env, empty_req_len, resp_env, sizeof(resp_env), &resp_len) == CSG_AUTH_RPC_OK);
+               NULL, 0u, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert_resp_has_field(resp_pb, resp_len, 1u, CSG_PB_WIRE_VARINT); /* #1 active */
+    assert_resp_has_field(resp_pb, resp_len, 2u, CSG_PB_WIRE_LEN);    /* #2 auth_url */
+    assert_resp_has_field(resp_pb, resp_len, 3u, CSG_PB_WIRE_VARINT); /* #3 mode */
     assert(st.login_active == true && st.login_mode == 2u);
     assert(strstr(st.login_auth_url, "accounts.google.com/o/oauth2/v2/auth") != NULL);
 
     csg_pb_writer_init(&w, req_pb, sizeof(req_pb));
-    csg_pb_write_string(&w, 1u, "x"); /* too short -> accepted=false */
-    rlen = frame_pb(req_env, sizeof(req_env), req_pb, w.pos);
+    csg_pb_write_string(&w, 1u, "x");
     assert(csg_auth_rpc_dispatch(
                &st, "/exa.language_server_pb.LanguageServerService/SubmitLoginAuthCode",
-               req_env, rlen, resp_env, sizeof(resp_env), &resp_len) == CSG_AUTH_RPC_OK);
+               req_pb, w.pos, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert_resp_has_field(resp_pb, resp_len, 2u, CSG_PB_WIRE_LEN); /* #2 retry_error */
     assert(st.login_active == true);
 
     csg_pb_writer_init(&w, req_pb, sizeof(req_pb));
     csg_pb_write_string(&w, 1u, "4/0AeanS0validcode");
-    rlen = frame_pb(req_env, sizeof(req_env), req_pb, w.pos);
     assert(csg_auth_rpc_dispatch(
                &st, "/exa.language_server_pb.LanguageServerService/SubmitLoginAuthCode",
-               req_env, rlen, resp_env, sizeof(resp_env), &resp_len) == CSG_AUTH_RPC_OK);
+               req_pb, w.pos, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert_resp_has_field(resp_pb, resp_len, 1u, CSG_PB_WIRE_VARINT); /* #1 accepted */
     assert(st.login_active == false);
 
-    /* 4. SignInPluginAuthProvider -> SetPluginAuthAccountLabel -> SetDefaultPluginAuthAccount -> ListPluginAuthProviders -> SignOut */
+    /* 4. Plugin auth lifecycle */
     csg_pb_writer_init(&w, req_pb, sizeof(req_pb));
     csg_pb_write_string(&w, 1u, "github");
     csg_pb_write_string(&w, 2u, "oauth");
     csg_pb_write_string(&w, 4u, "gh-acct-1");
-    rlen = frame_pb(req_env, sizeof(req_env), req_pb, w.pos);
     assert(csg_auth_rpc_dispatch(
                &st, "/exa.language_server_pb.LanguageServerService/SignInPluginAuthProvider",
-               req_env, rlen, resp_env, sizeof(resp_env), &resp_len) == CSG_AUTH_RPC_OK);
+               req_pb, w.pos, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert_resp_has_field(resp_pb, resp_len, 1u, CSG_PB_WIRE_VARINT);
+    assert_resp_has_field(resp_pb, resp_len, 2u, CSG_PB_WIRE_LEN);
 
     csg_pb_writer_init(&w, req_pb, sizeof(req_pb));
     csg_pb_write_string(&w, 1u, "github");
     csg_pb_write_string(&w, 2u, "oauth");
     csg_pb_write_string(&w, 3u, "gh-acct-1");
     csg_pb_write_string(&w, 4u, "work");
-    rlen = frame_pb(req_env, sizeof(req_env), req_pb, w.pos);
     assert(csg_auth_rpc_dispatch(
                &st, "/exa.language_server_pb.LanguageServerService/SetPluginAuthAccountLabel",
-               req_env, rlen, resp_env, sizeof(resp_env), &resp_len) == CSG_AUTH_RPC_OK);
+               req_pb, w.pos, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert(resp_len == 0u);
     assert(csg_auth_rpc_dispatch(
                &st, "/exa.language_server_pb.LanguageServerService/SetDefaultPluginAuthAccount",
-               req_env, rlen, resp_env, sizeof(resp_env), &resp_len) == CSG_AUTH_RPC_OK);
+               req_pb, w.pos, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert(resp_len == 0u);
     assert(csg_auth_rpc_dispatch(
                &st, "/exa.language_server_pb.LanguageServerService/ListPluginAuthProviders",
-               empty_env, empty_req_len, resp_env, sizeof(resp_env), &resp_len) == CSG_AUTH_RPC_OK);
+               NULL, 0u, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert_resp_has_field(resp_pb, resp_len, 1u, CSG_PB_WIRE_LEN);
     assert(csg_auth_rpc_dispatch(
                &st, "/exa.language_server_pb.LanguageServerService/StartPluginAuthSignIn",
-               req_env, rlen, resp_env, sizeof(resp_env), &resp_len) == CSG_AUTH_RPC_OK);
+               req_pb, w.pos, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert_resp_has_field(resp_pb, resp_len, 1u, CSG_PB_WIRE_LEN);
+    assert_resp_has_field(resp_pb, resp_len, 2u, CSG_PB_WIRE_LEN);
+    assert_resp_has_field(resp_pb, resp_len, 3u, CSG_PB_WIRE_VARINT);
     assert(csg_auth_rpc_dispatch(
                &st, "/exa.language_server_pb.LanguageServerService/SignOutPluginAuthProvider",
-               req_env, rlen, resp_env, sizeof(resp_env), &resp_len) == CSG_AUTH_RPC_OK);
+               req_pb, w.pos, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert(resp_len == 0u);
 
     /* 5. MCP OAuth sign-in -> complete -> disconnect */
     csg_pb_writer_init(&w, req_pb, sizeof(req_pb));
     csg_pb_write_string(&w, 1u, "linear-mcp");
     csg_pb_write_string(&w, 2u, "mcp-code-123");
-    rlen = frame_pb(req_env, sizeof(req_env), req_pb, w.pos);
     assert(csg_auth_rpc_dispatch(
                &st, "/exa.language_server_pb.LanguageServerService/StartMcpOAuthSignIn",
-               req_env, rlen, resp_env, sizeof(resp_env), &resp_len) == CSG_AUTH_RPC_OK);
+               req_pb, w.pos, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert_resp_has_field(resp_pb, resp_len, 1u, CSG_PB_WIRE_LEN);
+    assert_resp_has_field(resp_pb, resp_len, 2u, CSG_PB_WIRE_VARINT);
     assert(csg_auth_rpc_dispatch(
                &st, "/exa.language_server_pb.LanguageServerService/CompleteMcpOAuth",
-               req_env, rlen, resp_env, sizeof(resp_env), &resp_len) == CSG_AUTH_RPC_OK);
+               req_pb, w.pos, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert(resp_len == 0u);
     assert(csg_auth_rpc_dispatch(
                &st, "/exa.language_server_pb.LanguageServerService/DisconnectMcpOAuth",
-               req_env, rlen, resp_env, sizeof(resp_env), &resp_len) == CSG_AUTH_RPC_OK);
+               req_pb, w.pos, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert(resp_len == 0u);
 
-    /* 6. Remaining query/quota/logout RPCs */
-    const char *extra_rpcs[] = {
-        "/exa.language_server_pb.LanguageServerService/GetAuthStatus",
-        "/exa.language_server_pb.LanguageServerService/HasAuthToken",
-        "/exa.language_server_pb.LanguageServerService/GetUserStatus",
-        "/exa.language_server_pb.LanguageServerService/GetLoginSession",
-        "/exa.language_server_pb.LanguageServerService/GetAvailableModels",
-        "/exa.language_server_pb.LanguageServerService/ListAvailableModels",
-        "/exa.language_server_pb.LanguageServerService/ListContextProviders",
-        "/exa.language_server_pb.LanguageServerService/ListResourceProviders",
-        "/exa.language_server_pb.LanguageServerService/GetTokenBase",
-        "/exa.language_server_pb.LanguageServerService/GetUserQuotaSummary",
-        "/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary",
-        "/exa.language_server_pb.LanguageServerService/ClaimBankedQuotaReset",
-        "/exa.language_server_pb.LanguageServerService/CancelLogin",
-        "/exa.language_server_pb.LanguageServerService/AuthLogout",
-    };
-    for (size_t i = 0; i < sizeof(extra_rpcs) / sizeof(extra_rpcs[0]); ++i) {
-        assert(csg_auth_rpc_handles_path(extra_rpcs[i]));
-        assert(csg_auth_rpc_dispatch(
-                   &st, extra_rpcs[i], empty_env, empty_req_len,
-                   resp_env, sizeof(resp_env), &resp_len) == CSG_AUTH_RPC_OK);
-        assert(resp_len >= 5u);
+    /* 6. Remaining query/quota/logout RPCs with per-field-number wire assertions */
+    assert(csg_auth_rpc_dispatch(
+               &st, "/exa.language_server_pb.LanguageServerService/GetAuthStatus",
+               NULL, 0u, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert_resp_has_field(resp_pb, resp_len, 1u, CSG_PB_WIRE_LEN);
+
+    assert(csg_auth_rpc_dispatch(
+               &st, "/exa.language_server_pb.LanguageServerService/HasAuthToken",
+               NULL, 0u, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert_resp_has_field(resp_pb, resp_len, 1u, CSG_PB_WIRE_VARINT);
+    assert_resp_has_field(resp_pb, resp_len, 8u, CSG_PB_WIRE_VARINT);
+    assert_resp_has_field(resp_pb, resp_len, 9u, CSG_PB_WIRE_VARINT);
+    assert_resp_has_field(resp_pb, resp_len, 11u, CSG_PB_WIRE_VARINT);
+
+    assert(csg_auth_rpc_dispatch(
+               &st, "/exa.language_server_pb.LanguageServerService/GetUserStatus",
+               NULL, 0u, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert_resp_has_field(resp_pb, resp_len, 1u, CSG_PB_WIRE_LEN);
+    assert_resp_has_field(resp_pb, resp_len, 2u, CSG_PB_WIRE_LEN);
+    {
+        csg_pb_reader_t ur;
+        csg_pb_reader_init(&ur, resp_pb, resp_len);
+        uint32_t uf = 0;
+        csg_pb_wire_type_t uwt = CSG_PB_WIRE_VARINT;
+        bool checked_us = false, checked_pi = false;
+        while (csg_pb_read_tag(&ur, &uf, &uwt)) {
+            const uint8_t *sub = NULL;
+            size_t sub_len = 0;
+            assert(uwt == CSG_PB_WIRE_LEN && csg_pb_read_bytes(&ur, &sub, &sub_len));
+            csg_pb_reader_t sr;
+            csg_pb_reader_init(&sr, sub, sub_len);
+            uint32_t sf = 0;
+            csg_pb_wire_type_t swt = CSG_PB_WIRE_VARINT;
+            if (uf == 1u) {
+                bool got_pro = false, got_name = false, got_email = false;
+                while (csg_pb_read_tag(&sr, &sf, &swt)) {
+                    if (sf == 1u) { assert(swt == CSG_PB_WIRE_VARINT); got_pro = true; }
+                    else if (sf == 3u) { assert(swt == CSG_PB_WIRE_LEN); got_name = true; }
+                    else if (sf == 7u) { assert(swt == CSG_PB_WIRE_LEN); got_email = true; }
+                    assert(test_pb_skip(&sr, swt));
+                }
+                assert(got_pro && got_name && got_email);
+                checked_us = true;
+            } else if (uf == 2u) {
+                bool got_tier = false, got_plan = false;
+                while (csg_pb_read_tag(&sr, &sf, &swt)) {
+                    if (sf == 1u) { assert(swt == CSG_PB_WIRE_VARINT); got_tier = true; }
+                    else if (sf == 2u) { assert(swt == CSG_PB_WIRE_LEN); got_plan = true; }
+                    assert(test_pb_skip(&sr, swt));
+                }
+                assert(got_tier && got_plan);
+                checked_pi = true;
+            }
+        }
+        assert(checked_us && checked_pi);
     }
 
+    assert(csg_auth_rpc_dispatch(
+               &st, "/exa.language_server_pb.LanguageServerService/GetLoginSession",
+               NULL, 0u, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert_resp_has_field(resp_pb, resp_len, 3u, CSG_PB_WIRE_VARINT);
+
+    assert(csg_auth_rpc_dispatch(
+               &st, "/exa.language_server_pb.LanguageServerService/GetAvailableModels",
+               NULL, 0u, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert_resp_has_field(resp_pb, resp_len, 1u, CSG_PB_WIRE_LEN);
+
+    assert(csg_auth_rpc_dispatch(
+               &st, "/exa.language_server_pb.LanguageServerService/ListAvailableModels",
+               NULL, 0u, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert_resp_has_field(resp_pb, resp_len, 1u, CSG_PB_WIRE_LEN);
+    assert_resp_has_field(resp_pb, resp_len, 4u, CSG_PB_WIRE_LEN);
+    assert_resp_has_field(resp_pb, resp_len, 5u, CSG_PB_WIRE_LEN);
+
+    assert(csg_auth_rpc_dispatch(
+               &st, "/exa.language_server_pb.LanguageServerService/ListContextProviders",
+               NULL, 0u, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert_resp_has_field(resp_pb, resp_len, 1u, CSG_PB_WIRE_LEN);
+
+    assert(csg_auth_rpc_dispatch(
+               &st, "/exa.language_server_pb.LanguageServerService/ListResourceProviders",
+               NULL, 0u, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert_resp_has_field(resp_pb, resp_len, 1u, CSG_PB_WIRE_LEN);
+
+    assert(csg_auth_rpc_dispatch(
+               &st, "/exa.language_server_pb.LanguageServerService/GetTokenBase",
+               NULL, 0u, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert_resp_has_field(resp_pb, resp_len, 2u, CSG_PB_WIRE_VARINT);
+    assert_resp_has_field(resp_pb, resp_len, 4u, CSG_PB_WIRE_VARINT);
+    assert_resp_has_field(resp_pb, resp_len, 5u, CSG_PB_WIRE_VARINT);
+    assert_resp_has_field(resp_pb, resp_len, 7u, CSG_PB_WIRE_VARINT);
+    assert_resp_has_field(resp_pb, resp_len, 8u, CSG_PB_WIRE_VARINT);
+
+    assert(csg_auth_rpc_dispatch(
+               &st, "/exa.language_server_pb.LanguageServerService/GetUserQuotaSummary",
+               NULL, 0u, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert_resp_has_field(resp_pb, resp_len, 1u, CSG_PB_WIRE_LEN);
+
+    assert(csg_auth_rpc_dispatch(
+               &st, "/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary",
+               NULL, 0u, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert_resp_has_field(resp_pb, resp_len, 1u, CSG_PB_WIRE_LEN);
+
+    assert(csg_auth_rpc_dispatch(
+               &st, "/exa.language_server_pb.LanguageServerService/ClaimBankedQuotaReset",
+               NULL, 0u, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert_resp_has_field(resp_pb, resp_len, 1u, CSG_PB_WIRE_LEN);
+
+    assert(csg_auth_rpc_dispatch(
+               &st, "/exa.language_server_pb.LanguageServerService/CancelLogin",
+               NULL, 0u, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert(resp_len == 0u);
+    assert(csg_auth_rpc_dispatch(
+               &st, "/exa.language_server_pb.LanguageServerService/AuthLogout",
+               NULL, 0u, resp_pb, sizeof(resp_pb), &resp_len) == CSG_AUTH_RPC_OK);
+    assert(resp_len == 0u);
+
     assert(st.requests_handled == 28u);
-    printf("PASS test_auth_connectrpc handlers=%u handled=%u allocs=0\n",
+    printf("PASS test_auth_connectrpc handlers=%u handled=%u unary_raw_pb3=1 allocs=0\n",
            CSG_AUTH_RPC_COUNT, st.requests_handled);
     return 0;
 }

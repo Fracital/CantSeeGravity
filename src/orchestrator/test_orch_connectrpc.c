@@ -190,40 +190,63 @@ int main(void) {
 	csg_orch_rpc_set_seat_delegate(&rctx, seat_rpc_adapter, &seat_ctx);
 
 	csg_pb_writer_init(&w, pb_req, sizeof(pb_req));
-	csg_pb_write_string(&w, 1u, "darcy-reed");
+	csg_pb_write_string(&w, 2u, "darcy-reed"); /* UpdateUsernameRequest: #2 string username */
 	assert(csg_orch_connectrpc_dispatch(&rctx,
 	       "/exa.seat_management_pb.SeatManagementService/UpdateUsername",
 	       pb_req, w.pos, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
 	assert(rctx.seat_delegated_handled == 1u);
 	assert(strcmp(seat_ctx.username, "darcy-reed") == 0);
 
-	/* 9. LanguageServerService Batch 1 delegation (all 100 JS-called RPCs + 400 malformed rejection) */
+	/* 9. Schema-verified LanguageServerService Batch 1 + Batch 2 (all 287 FDP-derived RPCs) */
 	static csg_ls_rpc_ctx_t ls_ctx;
 	csg_ls_rpc_ctx_init(&ls_ctx, &seat_store, 1700000000);
 	csg_orch_rpc_set_ls_batch_delegate(&rctx, ls_batch1_adapter, &ls_ctx);
 
-	size_t b1_count = 0u;
+	size_t b1_count = 0u, b2_count = 0u;
 	const csg_ls_rpc_entry_t *b1 = csg_ls_batch1_rpcs(&b1_count);
-	assert(b1 != NULL && b1_count == 100u);
-	for (size_t i = 0u; i < b1_count; i++) {
-		csg_pb_writer_init(&w, pb_req, sizeof(pb_req));
-		csg_pb_write_string(&w, 1u, "arg-value");
-		assert(csg_orch_connectrpc_dispatch(&rctx, b1[i].rpc_path,
-		       pb_req, w.pos, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
-		assert(resp_len > 0u);
-	}
-
-	size_t b2_count = 0u;
 	const csg_ls_rpc_entry_t *b2 = csg_ls_batch2_rpcs(&b2_count);
-	assert(b2 != NULL && b2_count == 187u);
-	for (size_t i = 0u; i < b2_count; i++) {
-		csg_pb_writer_init(&w, pb_req, sizeof(pb_req));
-		csg_pb_write_string(&w, 1u, "arg-value");
-		assert(csg_orch_connectrpc_dispatch(&rctx, b2[i].rpc_path,
-		       pb_req, w.pos, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
-		assert(resp_len > 0u);
+	assert(b1 != NULL && b1_count == 100u && b2 != NULL && b2_count == 187u);
+
+	uint32_t empty_resp_verified = 0u;
+	uint32_t stream_verified = 0u;
+	for (size_t pass = 0u; pass < 2u; pass++) {
+		const csg_ls_rpc_entry_t *arr = (pass == 0u) ? b1 : b2;
+		size_t cnt = (pass == 0u) ? b1_count : b2_count;
+		for (size_t i = 0u; i < cnt; i++) {
+			size_t rf_cnt = 0u;
+			const csg_ls_pb_field_t *rf = csg_ls_rpc_req_fields(&arr[i], &rf_cnt);
+			csg_pb_writer_init(&w, pb_req, sizeof(pb_req));
+			for (size_t j = 0u; j < rf_cnt; j++) {
+				if (rf[j].fdp_type == CSG_FDP_TYPE_STRING && rf[j].wire_type == CSG_PB_WIRE_LEN) {
+					csg_pb_write_string(&w, rf[j].field_num, "verified-arg");
+					break;
+				}
+			}
+			if (arr[i].is_server_stream) {
+				size_t el = csg_connect_encode_envelope(env_req, sizeof(env_req), 0x00u, pb_req, w.pos);
+				assert(csg_orch_connectrpc_dispatch(&rctx, arr[i].rpc_path,
+				       env_req, el, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+				assert(resp_len >= 2u * CSG_CONNECT_ENVELOPE_SIZE);
+				stream_verified++;
+			} else {
+				assert(csg_orch_connectrpc_dispatch(&rctx, arr[i].rpc_path,
+				       pb_req, w.pos, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+				if (arr[i].resp_field_count == 0u) {
+					assert(resp_len == 0u);
+					empty_resp_verified++;
+				}
+			}
+		}
 	}
 	assert(rctx.ls_batch_delegated_handled == 287u);
+	assert(stream_verified == 19u);
+	assert(empty_resp_verified == 66u);
+
+	/* Wire-type mismatch against FDP schema (e.g. varint on string field #1 of AddEnvironmentToProject) -> 400 */
+	csg_pb_writer_init(&w, pb_req, sizeof(pb_req));
+	csg_pb_write_uint32(&w, 1u, 999u);
+	assert(csg_orch_connectrpc_dispatch(&rctx, b1[0].rpc_path,
+	       pb_req, w.pos, resp, sizeof(resp), &resp_len) == CSG_CONNECT_INVALID_ARG);
 
 	/* Malformed protobuf3 wire bytes (truncated varint) -> 400 INVALID_ARG */
 	static const uint8_t bad_pb[2] = { 0x0Au, 0x7Fu };
@@ -235,8 +258,8 @@ int main(void) {
 	       "/exa.language_server_pb.LanguageServerService/NonExistentRpc",
 	       NULL, 0u, resp, sizeof(resp), &resp_len) == CSG_CONNECT_UNIMPLEMENTED);
 
-	printf("PASS test_orch_connectrpc core=%zu seat_delegated=%u ls_batches=%zu+%zu total_handled=%u stream_frames=%u proto_v1=ok allocs=0\n",
+	printf("PASS test_orch_connectrpc core=%zu seat_delegated=%u fdp_verified=%zu+%zu streams=%u empty_resps=%u proto_v1=ok allocs=0\n",
 	       route_count, rctx.seat_delegated_handled, b1_count, b2_count,
-	       rctx.requests_handled, rctx.streaming_frames_emitted);
+	       stream_verified, empty_resp_verified);
 	return 0;
 }

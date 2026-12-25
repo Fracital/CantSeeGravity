@@ -6,11 +6,23 @@ import { CSG_ROUTES, createWasiImports, decodePatchStream, resolveRoute } from "
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const wasmPath = path.resolve(__dirname, "../dist/web/cantseegravity.wasm");
+const entrySrcPath = path.resolve(__dirname, "../src/web/csg_wasm_entry.c");
+
+const entrySrc = fs.readFileSync(entrySrcPath, "utf8");
+const expectedExports = [
+  ...new Set(
+    [...entrySrc.matchAll(/\b(csg_wasm_[a-z0-9_]+)\s*\(/g)].map((m) => m[1])
+  ),
+];
+assert.ok(expectedExports.length >= 15, `expected >=15 exports in src/web/csg_wasm_entry.c, got ${expectedExports.length}`);
 
 const bytes = fs.readFileSync(wasmPath);
 const { instance } = await WebAssembly.instantiate(bytes, createWasiImports());
 if (typeof instance.exports._initialize === "function") instance.exports._initialize();
 const ex = instance.exports;
+for (const name of expectedExports) {
+  assert.equal(typeof ex[name], "function", `missing WASM export ${name} declared in src/web/csg_wasm_entry.c`);
+}
 const mem = ex.memory;
 
 const initPatchLen = ex.csg_wasm_init(1280, 720);

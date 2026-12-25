@@ -120,13 +120,17 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
   if(TARGET csg_accounts AND
      EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/adapter/csg_tool_adapter.c" AND
      EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/providers/csg_provider_table.c")
-    add_library(csg_providers STATIC
+    set(CSG_PROVIDERS_SOURCES
       src/adapter/csg_tool_adapter.c
       src/providers/csg_harness.c
       src/providers/csg_oauth.c
       src/providers/csg_provider_table.c
       src/providers/csg_request_builder.c
     )
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/providers/csg_auth_connectrpc.c")
+      list(APPEND CSG_PROVIDERS_SOURCES src/providers/csg_auth_connectrpc.c)
+    endif()
+    add_library(csg_providers STATIC ${CSG_PROVIDERS_SOURCES})
     target_include_directories(csg_providers PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(csg_providers PUBLIC csg_accounts)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/providers/test_providers_adapter.c")
@@ -134,6 +138,12 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       target_compile_options(csg_test_providers_adapter PRIVATE -UNDEBUG)
       target_link_libraries(csg_test_providers_adapter PRIVATE csg_providers)
       add_test(NAME csg_test_providers_adapter COMMAND csg_test_providers_adapter WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    endif()
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/providers/test_auth_connectrpc.c")
+      add_executable(csg_test_auth_connectrpc src/providers/test_auth_connectrpc.c)
+      target_compile_options(csg_test_auth_connectrpc PRIVATE -UNDEBUG)
+      target_link_libraries(csg_test_auth_connectrpc PRIVATE csg_providers)
+      add_test(NAME csg_test_auth_connectrpc COMMAND csg_test_auth_connectrpc WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     endif()
   endif()
 

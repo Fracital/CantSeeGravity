@@ -92,19 +92,19 @@ bool csg_auth_rpc_handles_path(const char *rpc_path);
 const char *csg_auth_rpc_path_at(size_t idx);
 
 /*
- * Handles a framed ConnectRPC request (5-byte [flags][u32_be len][pb_payload])
- * and writes a framed ConnectRPC response into resp_buf.
- * Returns CSG_AUTH_RPC_OK (200) on success, CSG_AUTH_RPC_INVALID_ARG (400) on
- * malformed frame/args, or CSG_AUTH_RPC_NOT_FOUND (404) for unknown path.
+ * Handles a unary ConnectRPC request (raw protobuf3 bytes per Connect-Protocol-Version: 1;
+ * all 27 handled methods have server_streaming=false) and writes raw protobuf3
+ * response bytes into resp_pb. Also accepts a 5-byte Connect envelope only via
+ * csg_auth_rpc_dispatch_framed() for callers that wrap unary payloads.
  */
 csg_auth_rpc_status_t csg_auth_rpc_dispatch(
     csg_auth_rpc_state_t *st,
     const char *rpc_path,
-    const uint8_t *req_env,
-    size_t req_env_len,
-    uint8_t *resp_env,
-    size_t resp_env_cap,
-    size_t *out_resp_env_len
+    const uint8_t *req_pb,
+    size_t req_pb_len,
+    uint8_t *resp_pb,
+    size_t resp_pb_cap,
+    size_t *out_resp_pb_len
 );
 
 #ifdef __cplusplus

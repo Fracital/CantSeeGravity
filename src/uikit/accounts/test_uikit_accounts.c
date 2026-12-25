@@ -217,7 +217,7 @@ static void test_real_account_store_and_oauth_dispatch(void) {
 	CHECK(csg_uikit_accounts_dispatch_event(&store, CSG_ACCT_EV_OPEN_PROFILE_MENU, NULL, now, &res));
 	CHECK(res.selection.account == &store.accounts[idx1]);
 
-	/* 8. Verify all 80 SeatManagementService ConnectRPC handlers + protobuf3 codecs */
+	/* 8. Verify all 80 SeatManagementService ConnectRPC handlers against seat_management.proto @0x9a38f79 */
 	size_t rpc_count = 0;
 	const csg_seat_mgmt_rpc_t *rpcs = csg_uikit_accounts_seat_rpcs(&rpc_count);
 	CHECK(rpcs != NULL && rpc_count == CSG_SEAT_MGMT_RPC_COUNT);
@@ -229,27 +229,71 @@ static void test_real_account_store_and_oauth_dispatch(void) {
 		CHECK(csg_uikit_accounts_find_seat_rpc(rpcs[i].rpc_path) == &rpcs[i]);
 		CHECK(csg_uikit_accounts_find_seat_rpc(rpcs[i].method_name) == &rpcs[i]);
 
-		uint8_t req_buf[128], resp_buf[512];
-		csg_pb_writer_t rw;
-		csg_pb_writer_init(&rw, req_buf, sizeof(req_buf));
-		CHECK(csg_pb_write_string(&rw, 1u, i == 0 ? "Darcy Reed" : rpcs[i].method_name));
-		CHECK(csg_pb_write_uint32(&rw, 3u, 1u));
+		uint8_t resp_buf[512];
 		size_t resp_len = 0u;
 		CHECK(csg_uikit_accounts_dispatch_seat_rpc(
-			&rctx, rpcs[i].rpc_path, req_buf, rw.pos,
+			&rctx, rpcs[i].rpc_path, NULL, 0u,
 			resp_buf, sizeof(resp_buf), &resp_len) == CSG_SEAT_RPC_OK);
-		CHECK(resp_len > 0u);
-
-		/* Decode protobuf3 response & assert non-empty field #1 */
-		csg_pb_reader_t rr;
-		csg_pb_reader_init(&rr, resp_buf, resp_len);
-		uint32_t fnum = 0u;
-		csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
-		CHECK(csg_pb_read_tag(&rr, &fnum, &wt) && fnum == 1u && wt == CSG_PB_WIRE_LEN);
-		const uint8_t *p = NULL; size_t l = 0u;
-		CHECK(csg_pb_read_bytes(&rr, &p, &l) && l > 0u);
 	}
 	CHECK(rctx.requests_handled == CSG_SEAT_MGMT_RPC_COUNT);
+
+	/* Per-method exact descriptor field-number assertions (seat_management.proto @0x9a38f79) */
+	{
+		/* UpdateNameRequest: #1 auth_token, #2 full_name -> UpdateNameResponse: empty (0 bytes) */
+		uint8_t req[128], resp[128];
+		csg_pb_writer_t rw;
+		csg_pb_writer_init(&rw, req, sizeof(req));
+		CHECK(csg_pb_write_string(&rw, 1u, "tok-abc"));
+		CHECK(csg_pb_write_string(&rw, 2u, "Darcy Reed"));
+		size_t rlen = 999u;
+		CHECK(csg_uikit_accounts_dispatch_seat_rpc(
+			&rctx, "/exa.seat_management_pb.SeatManagementService/UpdateName",
+			req, rw.pos, resp, sizeof(resp), &rlen) == CSG_SEAT_RPC_OK);
+		CHECK(rlen == 0u);
+		CHECK(strcmp(csg_accounts_select_for_ide(&store)->display_name, "Darcy Reed") == 0);
+
+		/* UpdateProfileVisibilityRequest: #1 auth_token, #2 bool public_profile_enabled */
+		csg_pb_writer_init(&rw, req, sizeof(req));
+		CHECK(csg_pb_write_string(&rw, 1u, "tok-abc"));
+		CHECK(csg_pb_write_uint32(&rw, 2u, 1u));
+		CHECK(csg_uikit_accounts_dispatch_seat_rpc(
+			&rctx, "/exa.seat_management_pb.SeatManagementService/UpdateProfileVisibility",
+			req, rw.pos, resp, sizeof(resp), &rlen) == CSG_SEAT_RPC_OK);
+		CHECK(rctx.profile_public == true);
+
+		/* GetUserStatusResponse: #1 UserStatus (#1 varint pro, #2 varint disable_telemetry, #3 string name, #7 string email), #2 PlanInfo (#1 varint teams_tier, #2 string plan_name) */
+		CHECK(csg_uikit_accounts_dispatch_seat_rpc(
+			&rctx, "/exa.seat_management_pb.SeatManagementService/GetUserStatus",
+			NULL, 0u, resp, sizeof(resp), &rlen) == CSG_SEAT_RPC_OK);
+		CHECK(rlen > 0u);
+		csg_pb_reader_t rr;
+		csg_pb_reader_init(&rr, resp, rlen);
+		uint32_t fnum = 0u;
+		csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
+		const uint8_t *us_bytes = NULL, *pi_bytes = NULL;
+		size_t us_len = 0u, pi_len = 0u;
+		CHECK(csg_pb_read_tag(&rr, &fnum, &wt) && fnum == 1u && wt == CSG_PB_WIRE_LEN);
+		CHECK(csg_pb_read_bytes(&rr, &us_bytes, &us_len) && us_len > 0u);
+		CHECK(csg_pb_read_tag(&rr, &fnum, &wt) && fnum == 2u && wt == CSG_PB_WIRE_LEN);
+		CHECK(csg_pb_read_bytes(&rr, &pi_bytes, &pi_len) && pi_len > 0u);
+
+		/* Verify UserStatus submessage field #1 is VARINT, #2 is VARINT, #3 is LEN, #7 is LEN */
+		csg_pb_reader_t usr;
+		csg_pb_reader_init(&usr, us_bytes, us_len);
+		uint64_t uv = 0u;
+		const uint8_t *sp = NULL; size_t sl = 0u;
+		CHECK(csg_pb_read_tag(&usr, &fnum, &wt) && fnum == 1u && wt == CSG_PB_WIRE_VARINT && csg_pb_read_varint(&usr, &uv));
+		CHECK(csg_pb_read_tag(&usr, &fnum, &wt) && fnum == 2u && wt == CSG_PB_WIRE_VARINT && csg_pb_read_varint(&usr, &uv));
+		CHECK(csg_pb_read_tag(&usr, &fnum, &wt) && fnum == 3u && wt == CSG_PB_WIRE_LEN && csg_pb_read_bytes(&usr, &sp, &sl));
+		CHECK(csg_pb_read_tag(&usr, &fnum, &wt) && fnum == 7u && wt == CSG_PB_WIRE_LEN && csg_pb_read_bytes(&usr, &sp, &sl));
+
+		/* Verify PlanInfo submessage field #1 is VARINT, #2 is LEN */
+		csg_pb_reader_t pir;
+		csg_pb_reader_init(&pir, pi_bytes, pi_len);
+		CHECK(csg_pb_read_tag(&pir, &fnum, &wt) && fnum == 1u && wt == CSG_PB_WIRE_VARINT && csg_pb_read_varint(&pir, &uv));
+		CHECK(csg_pb_read_tag(&pir, &fnum, &wt) && fnum == 2u && wt == CSG_PB_WIRE_LEN && csg_pb_read_bytes(&pir, &sp, &sl));
+	}
+
 	/* Reject unknown RPC path with 404 and malformed wire bytes with 400 */
 	uint8_t bad_wire[2] = { 0xFFu, 0xFFu };
 	uint8_t tmp_resp[64];

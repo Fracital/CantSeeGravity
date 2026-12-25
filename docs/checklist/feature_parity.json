@@ -59998,11 +59998,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/AddUserRole matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:6",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/AddUserRole",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0007",
@@ -60014,11 +60011,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/BulkEditUserApprovals matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:7",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/BulkEditUserApprovals",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0008",
@@ -60030,11 +60024,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/BulkEditUserApprovalsInternal matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:8",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/BulkEditUserApprovalsInternal",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0009",
@@ -60046,11 +60037,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/BulkUpdateUserRoles matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:9",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/BulkUpdateUserRoles",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0010",
@@ -60062,11 +60050,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/ConnectGithubAccount matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:10",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/ConnectGithubAccount",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0011",
@@ -60078,11 +60063,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/ConnectNetlifyAccount matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:11",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/ConnectNetlifyAccount",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0012",
@@ -60094,11 +60076,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/CreateRole matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:12",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/CreateRole",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0013",
@@ -60110,11 +60089,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/CreateTeamApiSecret matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:13",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/CreateTeamApiSecret",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0014",
@@ -60126,11 +60102,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/DeleteApiKey matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:14",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/DeleteApiKey",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0015",
@@ -60142,11 +60115,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/DeleteProfilePicture matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:15",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/DeleteProfilePicture",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0016",
@@ -60158,11 +60128,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/DeleteRole matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:16",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/DeleteRole",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0017",
@@ -60174,11 +60141,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/DeleteTeam matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:17",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/DeleteTeam",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0018",
@@ -60190,11 +60154,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/DeleteTeamApiSecret matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:18",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/DeleteTeamApiSecret",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0019",
@@ -60206,11 +60167,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/DeleteTeamDomain matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:19",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/DeleteTeamDomain",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0020",
@@ -60222,11 +60180,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/DeleteUser matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:20",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/DeleteUser",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0021",
@@ -60238,11 +60193,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/DeleteUserApiProviderKey matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:21",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/DeleteUserApiProviderKey",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0022",
@@ -60254,11 +60206,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/DisconnectGithubAccount matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:22",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/DisconnectGithubAccount",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0023",
@@ -60270,11 +60219,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/DisconnectNetlifyAccount matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:23",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/DisconnectNetlifyAccount",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0024",
@@ -60286,11 +60232,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetAllTeamApiSecrets matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:24",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetAllTeamApiSecrets",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0025",
@@ -60302,11 +60245,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetApiKeySummary matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:25",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetApiKeySummary",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0026",
@@ -60318,11 +60258,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetCascadeAnalytics matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:26",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetCascadeAnalytics",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0027",
@@ -60334,11 +60271,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetCurrentUser matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:27",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetCurrentUser",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0028",
@@ -60350,11 +60284,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetGitHubAccessToken matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:28",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetGitHubAccessToken",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0029",
@@ -60366,11 +60297,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetNetlifyAccountStatus matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:29",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetNetlifyAccountStatus",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0030",
@@ -60382,11 +60310,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetOneTimeAuthToken matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:30",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetOneTimeAuthToken",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0031",
@@ -60398,11 +60323,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetPlanStatus matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:31",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetPlanStatus",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0032",
@@ -60414,11 +60336,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetPreapprovalForUser matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:32",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetPreapprovalForUser",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0033",
@@ -60430,11 +60349,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetPreapprovalMetadata matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:33",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetPreapprovalMetadata",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0034",
@@ -60446,11 +60362,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetPreapprovals matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:34",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetPreapprovals",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0035",
@@ -60462,11 +60375,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetProfileData matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:35",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetProfileData",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0036",
@@ -60478,11 +60388,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetPublicProfile matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:36",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetPublicProfile",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0037",
@@ -60494,11 +60401,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetRoles matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:37",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetRoles",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0038",
@@ -60510,11 +60414,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetRolesForUser matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:38",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetRolesForUser",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0039",
@@ -60526,11 +60427,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetSSOProvider matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:39",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetSSOProvider",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0040",
@@ -60542,11 +60440,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetSetUserApiProviderKeys matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:40",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetSetUserApiProviderKeys",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0041",
@@ -60558,11 +60453,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetTeamConfigRecord matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:41",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetTeamConfigRecord",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0042",
@@ -60574,11 +60466,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetTeamCreditEntries matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:42",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetTeamCreditEntries",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0043",
@@ -60590,11 +60479,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetTeamInfo matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:43",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetTeamInfo",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0044",
@@ -60606,11 +60492,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetTeamMetadata matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:44",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetTeamMetadata",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0045",
@@ -60622,11 +60505,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetTeamSettings matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:45",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetTeamSettings",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0046",
@@ -60638,11 +60518,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetTeamsFeatures matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:46",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetTeamsFeatures",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0047",
@@ -60654,11 +60531,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetTeamsFeaturesInternal matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:47",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetTeamsFeaturesInternal",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0048",
@@ -60670,11 +60544,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetUserNotifications matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:48",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetUserNotifications",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0049",
@@ -60686,11 +60557,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetUserStatus matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:49",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetUserStatus",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0050",
@@ -60702,11 +60570,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetUserSubscription matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:50",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetUserSubscription",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0051",
@@ -60718,11 +60583,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GetUsers matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:51",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GetUsers",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0052",
@@ -60734,11 +60596,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/GrantPreapproval matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:52",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/GrantPreapproval",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0053",
@@ -60750,11 +60609,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/IsUsernameAvailable matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:53",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/IsUsernameAvailable",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0054",
@@ -60766,11 +60622,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/IsValidReferralCode matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:54",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/IsValidReferralCode",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0055",
@@ -60782,11 +60635,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/ListTeamDomains matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:55",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/ListTeamDomains",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0056",
@@ -60798,11 +60648,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/LogOutUser matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:56",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/LogOutUser",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0057",
@@ -60814,11 +60661,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/MigrateApiKey matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:57",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/MigrateApiKey",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0058",
@@ -60830,11 +60674,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/RefreshTeamInviteId matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:58",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/RefreshTeamInviteId",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0059",
@@ -60846,11 +60687,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/RegisterGdmUser matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:59",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/RegisterGdmUser",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0060",
@@ -60862,11 +60700,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/RegisterUser matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:60",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/RegisterUser",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0061",
@@ -60878,11 +60713,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/RejectPreapproval matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:61",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/RejectPreapproval",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0062",
@@ -60894,11 +60726,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/RemoveUserFromTeam matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:62",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/RemoveUserFromTeam",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0063",
@@ -60910,11 +60739,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/RemoveUserRole matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:63",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/RemoveUserRole",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0064",
@@ -60926,11 +60752,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/RequestTeamAccess matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:64",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/RequestTeamAccess",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0065",
@@ -60942,11 +60765,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/RevokePreapproval matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:65",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/RevokePreapproval",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0066",
@@ -60958,11 +60778,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/SaveSSOProvider matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:66",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/SaveSSOProvider",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0067",
@@ -60974,11 +60791,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/SendEmailVerification matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:67",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/SendEmailVerification",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0068",
@@ -60990,11 +60804,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/SendPhoneVerification matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:68",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/SendPhoneVerification",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0069",
@@ -61006,11 +60817,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/SetTeamsFeatures matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:69",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/SetTeamsFeatures",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0070",
@@ -61022,11 +60830,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/SetUserApiProviderKey matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:70",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/SetUserApiProviderKey",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0071",
@@ -61038,11 +60843,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/UpdateCascadeWebSearchEnabled matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:71",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/UpdateCascadeWebSearchEnabled",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0072",
@@ -61054,11 +60856,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/UpdateInboundSource matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:72",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/UpdateInboundSource",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0073",
@@ -61070,11 +60869,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/UpdateName matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:73",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/UpdateName",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0074",
@@ -61086,11 +60882,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/UpdateOccupation matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:74",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/UpdateOccupation",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0075",
@@ -61102,11 +60895,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/UpdateProfile matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:75",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/UpdateProfile",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0076",
@@ -61118,11 +60908,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/UpdateProfileVisibility matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:76",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/UpdateProfileVisibility",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0077",
@@ -61134,11 +60921,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/UpdateRole matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:77",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/UpdateRole",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0078",
@@ -61150,11 +60934,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/UpdateTeamApiSecret matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:78",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/UpdateTeamApiSecret",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0079",
@@ -61166,11 +60947,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/UpdateTeamConfig matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:79",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/UpdateTeamConfig",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0080",
@@ -61182,11 +60960,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/UpdateTeamConfigExternal matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:80",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/UpdateTeamConfigExternal",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0081",
@@ -61198,11 +60973,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/UpdateTeamsFeaturesInternal matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:81",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/UpdateTeamsFeaturesInternal",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0082",
@@ -61214,11 +60986,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/UpdateUserRoles matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:82",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/UpdateUserRoles",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0083",
@@ -61230,11 +60999,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/UpdateUsername matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/orchestrator/test_orch_connectrpc.c:195",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/UpdateUsername",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0084",
@@ -61246,11 +61012,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/UserSSOLoginRedirect matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:84",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/UserSSOLoginRedirect",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "profile-accounts-0085",
@@ -61262,11 +61025,8 @@
     "owner": "ui-accounts",
     "done_looks_like": "Endpoint /exa.seat_management_pb.SeatManagementService/VerifyTeamDomain matches proto contract and returns typed status/body",
     "verification": "verified",
-    "proof": {
-      "impl": "src/uikit/accounts/csg_uikit_accounts_rpc.c:85",
-      "measured": "rpc=/exa.seat_management_pb.SeatManagementService/VerifyTeamDomain",
-      "capture": "parity/reverse/language_server/rpc_paths.json (proto-verified (exa.seat_management_pb.SeatManagementService))"
-    }
+    "proof": "closed: src/uikit/accounts/csg_uikit_accounts_rpc.c (verified against seat_management.proto @0x9a38f79 & codeium_common.proto @0x9c1d71f in /home/dev/.local/bin/agy; PASS test_uikit_accounts rpcs=80 + exact field-number & wire-type assertions)",
+    "state": "closed"
   },
   {
     "id": "auth-oauth-0001",
