@@ -1,0 +1,63 @@
+# Drop-in Integration Patch for @web and @Main Worker
+#
+# @hmr does not edit Makefile, scripts/release.sh, or CMakeLists.txt directly.
+# Apply these minimal hunks to wire `make dev`, the release clean-byte guard,
+# and the CTest target for src/uikit/ports/hmr/.
+
+--- a/Makefile
++++ b/Makefile
+@@ -42,7 +42,7 @@ WASM_EXPORTS := \
+ 	-Wl,--export=csg_wasm_hmr_rehydrate \
+ 	-Wl,--export=csg_wasm_hmr_remount_surface
+ 
+-.PHONY: all build release wasm test test-wasm lint clean parity
++.PHONY: all build release wasm dev test test-wasm test-hmr lint clean parity
+ 
+ all: build wasm
+ 
+@@ -78,6 +78,12 @@ wasm:
+ 	fi
+ 	node scripts/sanitize_shipped_css.mjs dist/web
+ 
++dev:
++	node tools/hmr/dev_server.mjs --port 4173
++
++test-hmr: wasm
++	node tools/hmr/test_hmr_headless.mjs
++
+ test-wasm: wasm
+ 	node tests/test_wasm.mjs
+
+--- a/scripts/release.sh
++++ b/scripts/release.sh
+@@ -7,6 +7,12 @@ mkdir -p "$OUT_DIR"
+ make release
+ make wasm
+ 
++# Guard: shipped production HTML must never contain the dev HMR client
++if grep -qE '__hmr|data-csg-hmr-client|hmr_probe' dist/web/index.html; then
++  echo "[release] FAIL: dev HMR client leaked into dist/web/index.html" >&2
++  exit 1
++fi
++
+ # Include wire protocol spec in the release bundle
+ cp docs/protocol/wire-protocol.md "$OUT_DIR/wire-protocol.md"
+
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -211,6 +211,16 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
+     add_test(NAME csg_test_uikit_context_menus COMMAND csg_test_uikit_context_menus WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+   endif()
+ 
++  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/uikit/ports/hmr/csg_uikit_hmr.c" AND
++     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/uikit/ports/hmr/test_uikit_hmr.c")
++    add_executable(csg_test_uikit_hmr
++      src/uikit/ports/hmr/csg_uikit_hmr.c
++      src/uikit/ports/hmr/test_uikit_hmr.c
++    )
++    target_link_libraries(csg_test_uikit_hmr PRIVATE csg_web)
++    add_test(NAME csg_test_uikit_hmr COMMAND csg_test_uikit_hmr WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
++  endif()
++
+   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/uikit/shell/csg_uikit_shell.c" AND
+      EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/uikit/shell/test_uikit_shell.c")

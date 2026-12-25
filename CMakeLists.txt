@@ -212,6 +212,17 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
     endif()
   endif()
 
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/uikit/ports/hmr/csg_uikit_hmr.c" AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/uikit/ports/hmr/test_uikit_hmr.c")
+    add_executable(csg_test_uikit_hmr
+      src/uikit/ports/hmr/csg_uikit_hmr.c
+      src/uikit/ports/hmr/test_uikit_hmr.c
+    )
+    target_compile_options(csg_test_uikit_hmr PRIVATE -UNDEBUG)
+    target_link_libraries(csg_test_uikit_hmr PRIVATE csg_web)
+    add_test(NAME csg_test_uikit_hmr COMMAND csg_test_uikit_hmr WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  endif()
+
   if(TARGET csg_accounts AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/uikit/settings/csg_uikit_settings.c")
     add_library(csg_uikit_settings STATIC src/uikit/settings/csg_uikit_settings.c)
     target_include_directories(csg_uikit_settings PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)

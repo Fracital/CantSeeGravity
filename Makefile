@@ -40,7 +40,7 @@ WASM_EXPORTS := \
 	-Wl,--export=csg_wasm_hmr_rehydrate \
 	-Wl,--export=csg_wasm_hmr_remount_surface
 
-.PHONY: all build release wasm test test-wasm lint clean parity
+.PHONY: all build release wasm dev test test-wasm test-hmr lint clean parity
 
 all: build wasm
 
@@ -77,6 +77,12 @@ wasm:
 		if [ -d web/ui/assets/images ]; then cp -r web/ui/assets/images dist/web/assets/; fi; \
 	fi
 	node scripts/sanitize_shipped_css.mjs dist/web
+
+dev:
+	node tools/hmr/dev_server.mjs --port 4173
+
+test-hmr: wasm
+	node tools/hmr/test_hmr_headless.mjs
 
 test-wasm: wasm
 	node tests/test_wasm.mjs
