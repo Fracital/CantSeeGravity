@@ -5,6 +5,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 
 const distDir = path.resolve(process.argv[2] || "dist/web");
 const outPath = path.join(distDir, "dist_manifest.json");
@@ -49,10 +50,26 @@ if (fs.existsSync(swPath)) {
     fs.writeFileSync(swPath, stamped, "utf8");
     const newBuf = Buffer.from(stamped, "utf8");
     const newSha = crypto.createHash("sha256").update(newBuf).digest("hex");
+    const brBuf = zlib.brotliCompressSync(newBuf, {
+      params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 },
+    });
+    const gzBuf = zlib.gzipSync(newBuf, { level: 9 });
+    const brPath = `${swPath}.br`;
+    const gzPath = `${swPath}.gz`;
+    if (fs.existsSync(brPath)) fs.writeFileSync(brPath, brBuf);
+    if (fs.existsSync(gzPath)) fs.writeFileSync(gzPath, gzBuf);
+    const brSha = crypto.createHash("sha256").update(brBuf).digest("hex");
+    const gzSha = crypto.createHash("sha256").update(gzBuf).digest("hex");
     for (const f of files) {
       if (f.path === "/sw.js") {
         f.bytes = newBuf.length;
         f.sha256 = newSha;
+      } else if (f.path === "/sw.js.br") {
+        f.bytes = brBuf.length;
+        f.sha256 = brSha;
+      } else if (f.path === "/sw.js.gz") {
+        f.bytes = gzBuf.length;
+        f.sha256 = gzSha;
       }
     }
   }

@@ -167,7 +167,7 @@
       "seat": "@ui-composer @ui-shell",
       "ref": "parity/css/stylesheets/live.css:2262-2318 + master #759",
       "expected": "hitIsInput=true activeElement=composer input",
-      "actual": "found=true pt=(780,901) hit=input#csg-shell-prompt hitIsInput=true active=input#csg-shell-prompt activeIsInput=true stack=[input#csg-shell-prompt.csg-composer-input.no-focus-ring(pe=auto,z=1),div#agent-input-box.surface-composer-card.csg-composer-frame(pe=auto,z=1),div#antigravity.agentSidePanelInputBox.relative.w-full(pe=auto,z=auto)]",
+      "actual": "found=true pt=(780,901) hit=div#csg-shell-prompt hitIsInput=true active=div#csg-shell-prompt activeIsInput=true stack=[div#csg-shell-prompt.csg-composer-input.no-focus-ring(pe=auto,z=1),div#agent-input-box.surface-composer-card.csg-composer-frame(pe=auto,z=1),div#antigravity.agentSidePanelInputBox.relative.w-full(pe=auto,z=auto)]",
       "status": "PASS"
     },
     {
@@ -383,7 +383,7 @@
       "cls": "text-xs select-none m-0 text-muted-foreground font-medium",
       "rect": [
         16,
-        207,
+        211,
         43.4,
         16
       ],
@@ -400,7 +400,7 @@
       "cls": "text-xs select-none m-0 text-muted-foreground font-medium",
       "rect": [
         16,
-        247,
+        251,
         76.5,
         16
       ],
@@ -438,22 +438,22 @@
       ],
       "cx": 780,
       "cy": 901,
-      "hitTag": "input",
+      "hitTag": "div",
       "hitId": "csg-shell-prompt",
       "hitIsInput": true,
       "hitStack": [
-        "input#csg-shell-prompt.csg-composer-input.no-focus-ring(pe=auto,z=1)",
+        "div#csg-shell-prompt.csg-composer-input.no-focus-ring(pe=auto,z=1)",
         "div#agent-input-box.surface-composer-card.csg-composer-frame(pe=auto,z=1)",
         "div#antigravity.agentSidePanelInputBox.relative.w-full(pe=auto,z=auto)",
         "div.csg-composer-wrap(pe=auto,z=auto)",
-        "div#csg-slot-composer.relative.z-[2](pe=auto,z=2)",
+        "div#csg-slot-composer.relative.z-[1](pe=auto,z=1)",
         "main#agy-home.agy-home.relative(pe=auto,z=auto)"
       ],
       "hasCard": true,
       "hasOuter": true
     },
     "post": {
-      "activeTag": "input",
+      "activeTag": "div",
       "activeId": "csg-shell-prompt",
       "activeIsInput": true,
       "inputStyle": {

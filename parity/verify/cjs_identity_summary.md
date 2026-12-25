@@ -1,8 +1,8 @@
 # C vs JS Mechanical Identity Verification Report
 
 Viewport: 1829x983
-Pairs checked: 41
-Verdicts: identical=40, differing=1, missing=0
+Pairs checked: 42
+Verdicts: identical=40, differing=1, missing=1
 
 ## Summary Table
 
@@ -41,8 +41,9 @@ Verdicts: identical=40, differing=1, missing=0
 | onboarding | @ui-onboarding | 57 | 57 | 0 / 0 | 0 / 26 | 0 / 0 / 0 | 0 | identical |
 | orchestrator | @orchestrator | 20 | 20 | 0 / 0 | 0 / 4 | 0 / 0 / 0 | 0.64 | identical |
 | pwa | @pwa-install | 4 | 4 | 0 / 0 | 0 / 1 | 0 / 0 / 0 | 0 | identical |
+| remote | @ui-remote | 0 | 0 | 0 / 0 | 0 / 0 | 0 / 0 / 0 | n/a | missing |
 | settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 1 | identical |
-| shell | @ui-shell | 116 | 116 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 13 | differing |
+| shell | @ui-shell | 116 | 116 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 10 | differing |
 | shortcut-runtime | @shortcut-runtime | 1 | 1 | 0 / 0 | 0 / 126 | 0 / 0 / 0 | 0 | identical |
 | shortcuts | @ui-shortcuts | 16 | 16 | 0 / 0 | 0 / 114 | 0 / 0 / 0 | 1 | identical |
 | sidebar | @ui-sidebar | 97 | 97 | 0 / 0 | 0 / 30 | 0 / 0 / 0 | 0 | identical |
@@ -52,7 +53,10 @@ Verdicts: identical=40, differing=1, missing=0
 
 ## Per-Pair Mismatch Details
 
+### remote (@ui-remote) - missing
+- Error: Missing C surface under src/uikit/
+
 ### shell (@ui-shell) - differing
-- Worst geometry delta (114/116 nodes matched in live DOM): sidebar-header-wordmark (src/uikit/shell/csg_uikit_shell.c:560) C=[0,55,1,1] JS=[-1,50,14,12] max_delta=13px
+- Worst geometry delta (114/116 nodes matched in live DOM): csg-projects-list (src/uikit/shell/csg_uikit_shell.c:320) C=[8,229,230,0] JS=[8,233,240,0] max_delta=10px
 - Capture geometry deltas (1): antigravity.agentSidePanelInputBox (src/uikit/shell/csg_uikit_shell.c:550) C=[655,868,768,82] cap[817]=[655,833,768,118] delta=36px
 
