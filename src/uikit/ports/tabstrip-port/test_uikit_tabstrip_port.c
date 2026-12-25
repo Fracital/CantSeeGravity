@@ -91,7 +91,7 @@ int main(void)
 	CHECK(bar && bar->y == 0.0f && bar->h == 36.0f && bar->w == 1829.0f);
 	CHECK(new_btn && new_btn->w == 26.0f && new_btn->h == 26.0f);
 	CHECK(winctrl && winctrl->x >= 1700.0f && (winctrl->x + winctrl->w) <= bar->w);
-	CHECK((bar->y + bar->h) <= CSG_TABSTRIP_HEADER_ROW_Y);
+	CHECK(CSG_TABSTRIP_HEADER_ROW_Y == 0.0f);
 
 	/* Verify stateful controller starts empty (zero hardcoded tabs), adds/selects/closes cleanly */
 	csg_tabstrip_port_init(&st);

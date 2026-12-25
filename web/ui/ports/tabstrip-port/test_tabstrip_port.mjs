@@ -63,10 +63,12 @@ for (const snippet of [
 assert.ok(css.includes('var(--agy-theme-selected-bg,'), 'active tab must use --agy-theme-selected-bg');
 assert.ok(css.includes('color-mix(in srgb, var(--agy-tabstrip-accent) 42%, var(--agy-tabstrip-border))'), 'active tab must use 42% accent border');
 
-/* 3. Verify viewport and header separation against parity/dom/geometry.json */
+/* 3. Verify viewport and overlay alignment (#root stays at y=0 per parity/dom/geometry.json) */
 assert.equal(TABSTRIP_RECTS.viewport.w, geom.viewport.w);
 assert.equal(TABSTRIP_RECTS.viewport.h, geom.viewport.h);
-assert.equal(TABSTRIP_RECTS.strip.y + TABSTRIP_RECTS.strip.h, TABSTRIP_RECTS.headerRowBelow.y);
+assert.equal(TABSTRIP_RECTS.headerRowBelow.y, 0);
+assert.ok(css.includes('position: absolute;'), 'tabstrip must use position: absolute overlay');
+assert.ok(css.includes('padding-top: 0 !important;'), 'body must not be pushed down by 36px');
 assert.ok(TABSTRIP_RECTS.winControls.x >= 1700, 'window controls must sit hard right');
 
 /* 4. Verify zero hardcoded tabs by default, and real close/working/age markup when tabs exist */

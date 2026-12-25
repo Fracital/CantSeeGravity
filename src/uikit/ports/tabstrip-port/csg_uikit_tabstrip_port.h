@@ -61,7 +61,7 @@ extern "C" {
 #define CSG_TABSTRIP_WINCTRL_X           1724.0f
 #define CSG_TABSTRIP_WINCTRL_Y           6.0f
 
-#define CSG_TABSTRIP_HEADER_ROW_Y        36.0f
+#define CSG_TABSTRIP_HEADER_ROW_Y        0.0f
 #define CSG_TABSTRIP_HEADER_ROW_H        40.0f
 #define CSG_TABSTRIP_MAX_TABS            24u
 
