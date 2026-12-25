@@ -1,0 +1,784 @@
+/*
+ * Antigravity Workbench Window Chrome & Traffic Lights
+ * Recycled verbatim tokens and layout rules from:
+ *   - parity/css/custom_properties.json (Stock Dark)
+ *   - parity/css/stylesheets/compiled_tailwind.css (--color-window-close, @container/titlebar)
+ *   - parity/css/stylesheets/live.css (drag regions, layout-vars, pane-titlebar-toolbar)
+ *   - parity/reverse/asar/dist/customWindowControls.js (frameless button geometry)
+ *   - parity/reverse/bundles/main.js:L19240-19247, L22126-22140, L23559-23591
+ * Hand-written CSS: zero Tailwind CLI, zero PostCSS, zero bundler.
+ */
+
+:root,
+.dark {
+  --background: #070708;
+  --color-background: #070708;
+  --foreground: #ffffff;
+  --primary: #2f71e3;
+  --primary-foreground: #ffffff;
+  --secondary: rgb(255 255 255 / 0.075);
+  --secondary-foreground: #bcbdc6;
+  --muted: rgb(255 255 255 / 0.042);
+  --muted-foreground: #87888f;
+  --placeholder: #636470;
+  --border: rgb(255 255 255 / 0.06);
+  --card: #131317;
+  --card-border: rgb(255 255 255 / 0.08);
+  --sidebar: #111114;
+  --color-sidebar: #111114;
+  --shell: #111114;
+  --shell-canvas: #111114;
+  --color-window-close: #c42b1c;
+  --color-window-close-fallback: #e81123;
+  --error: #de5555;
+  --warning: #f3c949;
+  --success: #7aae66;
+  --link: #6a9fcb;
+  --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --app-font-scale: 1;
+  --app-mobile-font-offset: 0rem;
+  --titlebar-row-height: 40px;
+  --titlebar-row-top-padding: 0px;
+  --pane-titlebar-top-padding: 0px;
+  --sidebar-width: 256px;
+  --aux-pane-width: 0px;
+  --right-cluster-width: 44px;
+  --card-gap-right: 0px;
+  --static-cluster-width: 168px;
+  --agy-tabstrip-h: 36px;
+  --agy-tabstrip-border: rgba(255, 255, 255, 0.16);
+  --agy-tabstrip-surface-hover: rgba(255, 255, 255, 0.14);
+  --agy-tabstrip-fg: var(--agy-theme-fg, #f3f4f6);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Shell container hierarchy matching parity/dom/geometry.json[0..7] */
+.agy-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100dvh;
+  background: var(--background);
+  color: var(--foreground);
+  overflow: hidden;
+}
+
+.agy-inset-shell {
+  position: relative;
+  display: flex;
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  background: var(--shell-canvas);
+}
+
+/* Top-left floating chrome cluster: geom[894] (0, 0, 159.6, 40) */
+.chrome-top-left-cluster {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: var(--titlebar-row-height);
+  padding-top: var(--titlebar-row-top-padding);
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  z-index: 50;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.chrome-top-left-inner {
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+  height: 28px;
+}
+
+/* macOS traffic light reserve: main.js:L23591 (width: 96px) */
+[data-testid="window-controls-reserve"],
+[data-testid="legacy-window-controls-reserve"] {
+  display: none;
+  flex-shrink: 0;
+  width: 96px;
+  height: 100%;
+  background: var(--sidebar);
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+body[data-chrome-platform="macos"] [data-testid="window-controls-reserve"] {
+  display: flex;
+  align-items: center;
+  padding-left: 14px;
+  gap: 8px;
+}
+
+body[data-chrome-platform="macos"] [data-testid="custom-window-controls"] {
+  display: none;
+}
+
+/* macOS traffic-light placeholder visual (reserve indicator only; native AppKit renders on macOS) */
+.macos-traffic-lights {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.macos-traffic-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  border: 0.5px solid rgb(0 0 0 / 0.28);
+  padding: 0;
+  cursor: default;
+}
+
+.macos-traffic-dot--close { background: #ff5f57; }
+.macos-traffic-dot--minimize { background: #febc2e; }
+.macos-traffic-dot--zoom { background: #28c840; }
+
+/* Brand title / App Logo Menu trigger: geom[896..897] (x=16, y=10, w=73.6, h=20) */
+.chrome-brand-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 0 6px 0 8px;
+  margin-right: 4px;
+  height: 28px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: calc(0.9375rem * var(--app-font-scale, 1) + var(--app-mobile-font-offset, 0rem));
+  font-weight: 600;
+  line-height: 20px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+  transition: background-color 120ms ease-out;
+}
+
+.chrome-brand-trigger:hover,
+.chrome-brand-trigger[aria-expanded="true"] {
+  background: var(--secondary);
+}
+
+.chrome-cluster-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Shared icon button matching parity/dom/live_dom.json (.agy-button.agy-button-icon-lg) */
+.agy-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 500;
+  user-select: none;
+  outline: none;
+  cursor: pointer;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--secondary-foreground);
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+  -webkit-user-drag: none;
+}
+
+.agy-button-icon-lg {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.agy-button-icon-lg:hover,
+.agy-button-icon-lg:focus-visible {
+  color: var(--foreground);
+  background: var(--secondary);
+}
+
+.agy-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.agy-icon-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}
+
+/* Sidebar split and main stage */
+.chrome-sidebar-split {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+}
+
+.chrome-sidebar-pane {
+  width: 256px;
+  flex-shrink: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+  transition: width 220ms var(--ease-expo-out);
+}
+
+body[data-sidebar-collapsed="true"] .chrome-sidebar-pane {
+  width: 0;
+  border-right-width: 0;
+  overflow: hidden;
+}
+
+/* Sidebar top drag spacer: geom[11] (0, 0, 256, 40) */
+.chrome-sidebar-top-spacer {
+  flex-shrink: 0;
+  height: var(--titlebar-row-height);
+  display: flex;
+  align-items: center;
+  padding-right: 8px;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.chrome-main-sheet {
+  position: relative;
+  z-index: 0;
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+}
+
+/* Main pane titlebar: geom[761..765] (257, 0, 1572, 40) */
+.chrome-titlebar-wrap {
+  flex-shrink: 0;
+  height: var(--titlebar-row-height);
+  padding-top: var(--pane-titlebar-top-padding, 0px);
+  display: flex;
+  width: 100%;
+}
+
+.chrome-titlebar {
+  container-type: inline-size;
+  container-name: titlebar;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  user-select: none;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+/* Titlebar left slot: geom[763] */
+.chrome-titlebar-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding-left: 8px;
+  color: var(--secondary-foreground);
+  transition: padding-left 220ms var(--ease-expo-out);
+}
+
+body[data-sidebar-collapsed="true"] .chrome-titlebar-left {
+  padding-left: max(8px, var(--static-cluster-width, 168px));
+}
+
+/* Titlebar center drag / announcement slot: geom[764], main.js:L22140 */
+[data-testid="titlebar-service-announcement-slot"] {
+  flex: 1 1 0%;
+  min-width: 0;
+  padding: 2px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+/* Titlebar cloud icon: main.js:L21985 */
+[data-testid="titlebar-cloud-icon"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--secondary-foreground);
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+/* Pane titlebar toolbar: geom[765], main.js:L22127, live.css:4928 */
+[data-testid="pane-titlebar-toolbar"] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  margin-left: auto;
+  height: 28px;
+  padding-right: max(8px, calc(var(--right-cluster-width, 44px) - 4px - var(--aux-pane-width, 0px) - var(--card-gap-right, 0px)));
+  transition: padding-right 500ms var(--ease-expo-out), opacity 80ms ease-out;
+}
+
+body[data-chrome-platform="windows"] [data-testid="pane-titlebar-toolbar"],
+body[data-chrome-platform="linux"] [data-testid="pane-titlebar-toolbar"] {
+  padding-right: 140px;
+}
+
+.chrome-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Custom controls divider: main.js:L22126 */
+[data-testid="titlebar-custom-controls-divider"] {
+  margin-inline-end: 8px;
+  height: 16px;
+  width: 1px;
+  flex-shrink: 0;
+  background: var(--border);
+}
+
+/* Top-right chrome cluster: geom[909..911] (1793, 0, 36, 40) */
+.chrome-top-right-cluster {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: var(--titlebar-row-height);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+body[data-chrome-platform="windows"] .chrome-top-right-cluster,
+body[data-chrome-platform="linux"] .chrome-top-right-cluster {
+  right: 98px;
+}
+
+.chrome-top-right-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 8px;
+  height: 28px;
+}
+
+/*
+ * Custom frameless window controls (Windows / Linux):
+ * Verbatim from parity/reverse/bundles/main.js:L19240-19247 and
+ * parity/reverse/asar/dist/customWindowControls.js:L48-81
+ */
+[data-testid="custom-window-controls"] {
+  position: fixed;
+  top: 0;
+  right: 0;
+  height: var(--titlebar-row-height);
+  padding-top: var(--titlebar-row-top-padding);
+  padding-right: 8px;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+body[data-window-maximized="true"] [data-testid="custom-window-controls"] {
+  padding-right: 0;
+}
+
+.window-control-btn {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--secondary-foreground);
+  cursor: default;
+  outline: none;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+  -webkit-user-drag: none;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+
+.window-control-btn:hover {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+
+.window-control-btn:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+/* Close button wrapper supports maximized Fitts-law corner hit target (w-9 = 36px) */
+[data-testid="window-control-close"] {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: default;
+  outline: none;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+body[data-window-maximized="true"] [data-testid="window-control-close"] {
+  align-self: flex-start;
+  width: 36px;
+  height: 34px;
+  padding-top: 6px;
+  padding-right: 8px;
+}
+
+.window-control-close-inner {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: var(--secondary-foreground);
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+
+[data-testid="window-control-close"]:hover .window-control-close-inner {
+  background: var(--color-window-close);
+  color: #ffffff;
+}
+
+[data-testid="window-control-close"]:focus-visible .window-control-close-inner {
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+/* Context menu & app logo menu popups: main.js:L6016, L6136, L23559 (z-index: 8000) */
+.agy-overlay {
+  position: fixed;
+  z-index: 8000;
+  background: var(--card);
+  color: var(--foreground);
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  min-width: 180px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  outline: none;
+}
+
+.agy-overlay[hidden] {
+  display: none;
+}
+
+.agy-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agy-menu-item:hover,
+.agy-menu-item:focus-visible {
+  background: var(--secondary);
+  outline: none;
+}
+
+.agy-menu-shortcut {
+  margin-left: auto;
+  padding-left: 16px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.agy-menu-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 2px;
+}
+
+[data-testid="link-context-menu-default-hint"] {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  padding: 4px 8px;
+}
+
+/* Media / Modal / Toolbar Zoom Controls: main.js:L6256, L17132, L30843 */
+[data-testid="media-zoom-controls"],
+[data-testid="media-modal-zoom-controls"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 4px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+}
+
+.zoom-controls-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 2px 6px;
+}
+
+.zoom-input-field {
+  width: 52px;
+  background: transparent;
+  border: none;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  text-align: center;
+  outline: none;
+}
+
+/* SSH Machine Switcher: main.js:L29956-29957 */
+[data-testid="ssh-machine-switcher-status"] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+/* URL Security Chrome Import Panel: main.js:L13550-13559 */
+[data-testid="url-security-chrome-import"] {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Stage & Aux panel for standalone interactive harness */
+.chrome-stage {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+  align-content: start;
+}
+
+.chrome-card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chrome-card h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.chrome-card p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.chrome-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chrome-pill-btn {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--secondary);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.chrome-pill-btn:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+
+.chrome-pill-btn[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: rgb(47 113 227 / 0.22);
+}
+
+.chrome-aux-panel {
+  width: 0;
+  overflow: hidden;
+  background: var(--sidebar);
+  border-left: 0 solid var(--border);
+  transition: width 220ms var(--ease-expo-out);
+  display: flex;
+  flex-direction: column;
+}
+
+body[data-aux-open="true"] .chrome-aux-panel {
+  width: 320px;
+  border-left-width: 1px;
+}
+
+.chrome-status-log {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: var(--secondary-foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  max-height: 140px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+[data-testid="detached-window-spacer"] {
+  width: 100%;
+  flex-shrink: 0;
+}
+
+/* Verbatim top-tabstrip window controls from parity/css/stylesheets/live.css:L4787-4829 */
+.agy-tabstrip-wincontrols {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  padding-left: 6px;
+  border-left: 1px solid var(--agy-tabstrip-border, rgba(255, 255, 255, 0.16));
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.agy-tabstrip-winbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  line-height: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--agy-tabstrip-fg, var(--agy-theme-fg, #f3f4f6));
+  opacity: 0.82;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+  transition: background 120ms ease, opacity 120ms ease;
+}
+
+.agy-tabstrip-winbtn svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.agy-tabstrip-winbtn:hover {
+  opacity: 1;
+  background: var(--agy-tabstrip-surface-hover, rgba(255, 255, 255, 0.14));
+}
+
+.agy-tabstrip-winbtn--close:hover {
+  opacity: 1;
+  background: #e81123;
+  color: #ffffff;
+}
+
+@container titlebar (width < 880px) {
+  .titlebar-hide-narrow {
+    display: none;
+  }
+}

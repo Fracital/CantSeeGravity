@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Antigravity - Workbench Window Chrome &amp; Traffic Lights</title>
+  <link rel="stylesheet" href="./chrome.css">
+</head>
+<body class="dark" data-chrome-platform="linux" data-sidebar-collapsed="false" data-aux-open="false" data-window-maximized="false">
+  <div id="csg-chrome-root">
+    <div id="agy-shell" class="agy-shell">
+      <div id="agy-inset-shell" class="agy-inset-shell">
+
+        <!-- Top-left floating chrome cluster: parity/dom/geometry.json[894..908] -->
+        <div id="top-left-cluster" class="chrome-top-left-cluster">
+          <!-- macOS native traffic light reserve: parity/reverse/bundles/main.js:L23591 -->
+          <div aria-hidden="true" data-testid="window-controls-reserve">
+            <div class="macos-traffic-lights" aria-label="macOS traffic lights reserve">
+              <button type="button" class="macos-traffic-dot macos-traffic-dot--close" aria-label="Close"></button>
+              <button type="button" class="macos-traffic-dot macos-traffic-dot--minimize" aria-label="Minimize"></button>
+              <button type="button" class="macos-traffic-dot macos-traffic-dot--zoom" aria-label="Fullscreen"></button>
+            </div>
+          </div>
+          <div aria-hidden="true" data-testid="legacy-window-controls-reserve"></div>
+
+          <div class="chrome-top-left-inner">
+            <button type="button" id="app-logo-menu-trigger" class="chrome-brand-trigger" aria-haspopup="menu" aria-expanded="false">
+              <span>Antigravity</span>
+            </button>
+
+            <div class="chrome-cluster-actions">
+              <!-- sidebar-toggle: parity/dom/geometry.json[899], unclipped SVG path from main.js -->
+              <button type="button" id="sidebar-toggle" data-testid="sidebar-toggle" aria-label="Toggle Sidebar" aria-expanded="true" class="agy-button agy-button-icon-lg">
+                <span class="agy-icon-box">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">
+                    <path d="M212.31-140q-29.92,0-51.11-21.19T140-212.31V-747.69q0-29.92 21.19-51.11T212.31-820H747.69q29.92,0 51.11,21.19T820-747.69v535.38q0,29.92-21.19,51.11T747.69-140H212.31ZM380-200H747.69q4.62,0 8.46-3.85t3.85-8.46V-747.69q0-4.62-3.85-8.46T747.69-760H380v560Z"/>
+                  </svg>
+                </span>
+              </button>
+
+              <!-- sidebar-search-button: parity/dom/geometry.json[904], unclipped SVG path from main.js -->
+              <button type="button" id="sidebar-search-button" data-testid="sidebar-search-button" aria-label="Search Conversations" class="agy-button agy-button-icon-lg">
+                <span class="agy-icon-box">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">
+                    <path d="M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z"/>
+                  </svg>
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sidebar split -->
+        <div id="sidebar-split" class="chrome-sidebar-split">
+          <aside id="sidebar-pane" class="chrome-sidebar-pane">
+            <!-- Sidebar top drag spacer: parity/dom/geometry.json[11] (0, 0, 256, 40) -->
+            <div id="sidebar-top-spacer" class="chrome-sidebar-top-spacer"></div>
+            <div style="padding: 8px 12px; display: flex; flex-direction: column; gap: 8px;">
+              <!-- SSH Machine Switcher: parity/reverse/bundles/main.js:L29956-29957 -->
+              <div role="presentation" data-testid="ssh-machine-switcher-status">
+                <span>Local Machine</span>
+              </div>
+              <button type="button" data-testid="ssh-machine-switcher-this-computer" class="chrome-pill-btn">
+                This Computer
+              </button>
+            </div>
+          </aside>
+
+          <!-- Main stage: parity/dom/geometry.json[756] -->
+          <div id="main-sheet" class="chrome-main-sheet">
+            <!-- Titlebar wrapper: parity/dom/geometry.json[761..767] -->
+            <div id="titlebar-wrap" class="chrome-titlebar-wrap">
+              <div id="pane-titlebar" class="chrome-titlebar">
+                <div id="titlebar-left-slot" class="chrome-titlebar-left agy-layout-vars">
+                  <span data-testid="titlebar-cloud-icon" title="Local / Cloud status" aria-label="Cloud status">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                      <path d="M6.5 19h11a4.5 4.5 0 0 0 .9-8.9A6 6 0 0 0 6.8 8.2 4 4 0 0 0 6.5 19Z"/>
+                    </svg>
+                  </span>
+                </div>
+
+                <!-- Center drag / service announcement slot: geom[764], main.js:L22140 -->
+                <div data-testid="titlebar-service-announcement-slot"></div>
+
+                <!-- Pane titlebar toolbar: geom[765..772], main.js:L22127 -->
+                <div id="pane-titlebar-toolbar" data-testid="pane-titlebar-toolbar" class="agy-layout-vars">
+                  <div class="chrome-toolbar-group">
+                    <button type="button" id="titlebar-more-actions" data-testid="titlebar-more-actions" aria-label="More actions" aria-haspopup="menu" aria-expanded="false" data-no-drag="" class="agy-button agy-button-icon-lg">
+                      <span class="agy-icon-box">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">
+                          <path d="M480-189.23q-24.75,0-42.37-17.62T420-249.23t17.62-42.37T480-309.23t42.37,17.62T540-249.23t-17.62,42.37T480-189.23ZM480-420q-24.75,0-42.37-17.62T420-480t17.62-42.37T480-540t42.37,17.62T540-480t-17.62,42.37T480-420Zm0-230.77q-24.75,0-42.37-17.62T420-710.77t17.62-42.37T480-770.77t42.37,17.62T540-710.77t-17.62,42.37T480-650.77Z"/>
+                        </svg>
+                      </span>
+                    </button>
+                    <button type="button" id="titlebar-hotbox" aria-label="Hotbox" title="Hotbox" class="agy-button agy-button-icon-lg">
+                      <span class="agy-icon-box">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                          <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                        </svg>
+                      </span>
+                    </button>
+                    <span data-testid="titlebar-custom-controls-divider" aria-hidden="true"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Interactive Chrome Verification Stage -->
+            <main class="chrome-stage">
+              <section class="chrome-card">
+                <h2>Platform Chrome Mode</h2>
+                <p>Switch between Windows/Linux custom frameless controls (main.js:L19243) and macOS traffic-light reserve (main.js:L23591).</p>
+                <div class="chrome-row">
+                  <button type="button" class="chrome-pill-btn" data-set-platform="linux" aria-pressed="true">Linux / Custom</button>
+                  <button type="button" class="chrome-pill-btn" data-set-platform="windows" aria-pressed="false">Windows / Custom</button>
+                  <button type="button" class="chrome-pill-btn" data-set-platform="macos" aria-pressed="false">macOS / Reserve</button>
+                </div>
+              </section>
+
+              <section class="chrome-card">
+                <h2>Multi-Monitor Snapping &amp; Rebalancing</h2>
+                <p>Backed by window.agyMultiMonitorBridge (preload.js:L2454-2486).</p>
+                <div id="mm-state-readout" class="chrome-status-log"></div>
+                <div class="chrome-row">
+                  <button type="button" id="mm-toggle-btn" class="chrome-pill-btn">Toggle Multi-Monitor</button>
+                  <button type="button" id="mm-swap-btn" class="chrome-pill-btn">Swap Monitors</button>
+                  <button type="button" id="mm-resnap-btn" class="chrome-pill-btn">Resnap Windows</button>
+                  <button type="button" id="mm-rebalance-btn" class="chrome-pill-btn">Rebalance Now</button>
+                </div>
+              </section>
+
+              <section class="chrome-card">
+                <h2>Media, Modal &amp; Toolbar Zoom Controls</h2>
+                <p>DOM anchors from main.js:L6256, L17132, L30843.</p>
+                <div class="chrome-row">
+                  <div role="group" aria-label="Media zoom" data-testid="media-zoom-controls">
+                    <button type="button" class="agy-button agy-button-icon-lg" data-testid="media-zoom-out" aria-label="Zoom out">-</button>
+                    <button type="button" class="agy-button" style="padding: 0 8px; height: 28px;" data-testid="media-zoom-reset" aria-label="Reset zoom">
+                      <span data-testid="media-zoom-percent">100%</span>
+                    </button>
+                    <button type="button" class="agy-button agy-button-icon-lg" data-testid="media-zoom-in" aria-label="Zoom in">+</button>
+                  </div>
+
+                  <div role="toolbar" aria-label="Media modal zoom" data-testid="media-modal-zoom-controls">
+                    <button type="button" class="agy-button agy-button-icon-lg" data-testid="media-modal-zoom-out" aria-label="Modal zoom out">-</button>
+                    <button type="button" class="agy-button" style="padding: 0 8px; height: 28px;" data-testid="media-modal-zoom-reset" aria-label="Modal reset zoom">100%</button>
+                    <button type="button" class="agy-button agy-button-icon-lg" data-testid="media-modal-zoom-in" aria-label="Modal zoom in">+</button>
+                  </div>
+
+                  <div id="toolbar-zoom-group" class="zoom-controls-group">
+                    <button type="button" class="agy-button agy-button-icon-lg" data-testid="toolbar-zoom-out" aria-label="Toolbar zoom out">-</button>
+                    <input type="text" class="zoom-input-field" data-testid="toolbar-zoom-level" value="100%" aria-label="Zoom level">
+                    <button type="button" class="agy-button agy-button-icon-lg" data-testid="toolbar-zoom-in" aria-label="Toolbar zoom in">+</button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="chrome-card">
+                <h2>URL Security Chrome Profile Import Anchors</h2>
+                <p>DOM contract from main.js:L13550-13559 (native OS cookie decryption marked DESIGN in browser runtime).</p>
+                <div data-testid="url-security-chrome-import">
+                  <select data-testid="url-security-chrome-profile-select" class="chrome-pill-btn" aria-label="Chrome profile">
+                    <option value="Default">Default Profile</option>
+                  </select>
+                  <button type="button" data-testid="url-security-chrome-import-button" class="chrome-pill-btn">Import Chrome Cookies</button>
+                  <span data-testid="url-security-chrome-import-loading" hidden>Loading profiles...</span>
+                  <span data-testid="url-security-chrome-import-excluded" hidden>Excluded domain</span>
+                  <span data-testid="url-security-chrome-import-success" hidden>Import succeeded</span>
+                  <span data-testid="url-security-chrome-import-remote-debugging" hidden>Remote debugging active</span>
+                  <button type="button" data-testid="url-security-chrome-import-copy-debug-url" class="chrome-pill-btn" hidden>Copy debug URL</button>
+                  <span data-testid="url-security-chrome-import-profile-ineligible" hidden>Profile ineligible</span>
+                </div>
+              </section>
+
+              <section class="chrome-card">
+                <h2>IPC &amp; Event Log (Right-click anywhere for context menu)</h2>
+                <div id="chrome-log" class="chrome-status-log">Ready.</div>
+              </section>
+
+              <div data-testid="detached-window-spacer" aria-hidden="true"></div>
+            </main>
+          </div>
+
+          <!-- Aux panel for toggle-aux-sidebar -->
+          <aside id="aux-side-panel" class="chrome-aux-panel" aria-label="Side Panel">
+            <div style="height: 40px; border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 12px; font-weight: 500;">
+              Side Panel
+            </div>
+          </aside>
+        </div>
+
+        <!-- Top-right floating chrome cluster: parity/dom/geometry.json[909..915] -->
+        <div id="top-right-cluster" class="chrome-top-right-cluster">
+          <div class="chrome-top-right-inner">
+            <!-- toggle-aux-sidebar: parity/dom/geometry.json[911], unclipped SVG path from main.js -->
+            <button type="button" id="toggle-aux-sidebar" data-testid="toggle-aux-sidebar" aria-label="Toggle Side Panel" aria-expanded="false" class="agy-button agy-button-icon-lg">
+              <span class="agy-icon-box">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">
+                  <path d="M212.31-140q-29.92,0-51.11-21.19T140-212.31V-747.69q0-29.92 21.19-51.11T212.31-820H747.69q29.92,0 51.11,21.19T820-747.69v535.38q0,29.92-21.19,51.11T747.69-140H212.31ZM640-200H747.69q4.62,0 8.46,0t3.85,0V-747.69q0-4.62-3.85-8.46T747.69-760H640v560Zm-60,0V-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85H580Zm60,0H747.69q4.62,0 8.46,0t3.85,0t-3.85,0t-8.46,0H640Z"/>
+                </svg>
+              </span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- App Logo Menu & Zoom Submenu: parity/reverse/bundles/main.js:L23559, menu.js:L212-343 -->
+  <div id="app-logo-menu" class="agy-overlay" role="menu" style="top: 40px; left: 8px;" hidden>
+    <button type="button" id="app-menu-relaunch" class="agy-menu-item" role="menuitem">
+      <span>New Window</span><span class="agy-menu-shortcut">Ctrl+Shift+N</span>
+    </button>
+    <button type="button" class="agy-menu-item" role="menuitem" data-testid="app-logo-menu-zoom-trigger" aria-haspopup="menu">
+      <span>Zoom</span><span class="agy-menu-shortcut">&gt;</span>
+    </button>
+    <div class="agy-menu-sep" role="separator"></div>
+    <button type="button" class="agy-menu-item" role="menuitem"><span>Connect to WSL</span></button>
+    <button type="button" class="agy-menu-item" role="menuitem"><span>Reopen Locally</span></button>
+    <button type="button" class="agy-menu-item" role="menuitem"><span>Docs</span></button>
+    <div class="agy-menu-sep" role="separator"></div>
+    <button type="button" id="app-menu-devtools" class="agy-menu-item" role="menuitem">
+      <span>Toggle Developer Tools</span>
+    </button>
+  </div>
+
+  <div class="agy-overlay" role="menu" data-testid="app-logo-menu-zoom-submenu" style="top: 68px; left: 192px;" hidden>
+    <button type="button" id="app-menu-zoom-in" class="agy-menu-item" role="menuitem">
+      <span>Zoom In</span><span class="agy-menu-shortcut">Ctrl++</span>
+    </button>
+    <button type="button" id="app-menu-zoom-out" class="agy-menu-item" role="menuitem">
+      <span>Zoom Out</span><span class="agy-menu-shortcut">Ctrl+-</span>
+    </button>
+    <button type="button" id="app-menu-zoom-reset" class="agy-menu-item" role="menuitem">
+      <span>Actual Size</span><span class="agy-menu-shortcut">Ctrl+0</span>
+    </button>
+  </div>
+
+  <!-- Header More Menu: parity/dom/menus/diffs/13_header_more_menu.json (1577, 38, 180, 37) -->
+  <div id="titlebar-more-menu" class="agy-overlay" role="menu" style="top: 38px; right: 72px;" hidden>
+    <button type="button" class="agy-menu-item" role="menuitem" data-testid="title-bar-copy-link-menu-item">
+      <span>Copy Link</span>
+    </button>
+  </div>
+
+  <!-- Context Menu Popup & Submenu Popup: main.js:L6016, L6136, L7071 (z-index: 8000) -->
+  <div class="agy-overlay" role="menu" data-testid="context-menu-popup" hidden>
+    <button type="button" class="agy-menu-item" role="menuitem" id="context-menu-submenu-trigger">
+      <span>Window Actions</span><span class="agy-menu-shortcut">&gt;</span>
+    </button>
+    <span data-testid="link-context-menu-default-hint">Open link in default browser</span>
+  </div>
+  <div class="agy-overlay" role="menu" data-testid="context-menu-submenu-popup" hidden>
+    <button type="button" class="agy-menu-item" role="menuitem" onclick="window.electronNativeAPI?.resetZoom()">
+      <span>Reset Zoom</span>
+    </button>
+  </div>
+
+  <!--
+    Custom Frameless Window Controls Portal (z-index: 9000):
+    Copied verbatim from parity/reverse/bundles/main.js:L19240-19247 and
+    parity/reverse/asar/dist/customWindowControls.js:L22-26
+  -->
+  <div data-testid="custom-window-controls" data-window-controls="">
+    <button type="button" class="window-control-btn" data-testid="window-control-minimize" aria-label="Minimize" title="Minimize">
+      <svg aria-hidden="true" width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M1.5 6.5h10"/>
+      </svg>
+    </button>
+    <button type="button" class="window-control-btn" data-testid="window-control-maximize" aria-label="Maximize" title="Maximize">
+      <svg aria-hidden="true" width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="1.5" y="1.5" width="10" height="10" rx="1.6"/>
+      </svg>
+    </button>
+    <button type="button" data-testid="window-control-close" aria-label="Close" title="Close">
+      <span class="window-control-close-inner">
+        <svg aria-hidden="true" width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 2l9 9M11 2l-9 9"/>
+        </svg>
+      </span>
+    </button>
+  </div>
+
+  <script type="module" src="./chrome_controller.js"></script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Antigravity</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#070708" />
+    <!-- Verbatim favicon from parity/reverse/bundles/index.html:44-48 -->
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>"
+    />
+    <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon.png" />
+    <link rel="shortcut icon" href="./icons/icon.ico" />
+    <!-- DESIGN: Electron app ships no PWA webmanifest -->
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./brand.css" />
+  </head>
+  <body style="margin:0;background:#070708;color:#FFFFFF;">
+    <div id="csg-brand-root" class="csg-brand-root">
+      <!--
+        Surface 1: Header Logo Mark + Chevron Dropdown Trigger (replaces "Antigravity" text wordmark)
+        Source: parity/reverse/bundles/main.js @12054538 (function EIe) + en.json[1050172562459147002]
+        Coordinated dom_id with @ui-header / @ui-chrome / @ui-grid-a: "app-logo-menu-trigger"
+      -->
+      <button
+        type="button"
+        id="app-logo-menu-trigger"
+        data-testid="app-logo-menu-trigger"
+        data-action="brand.open_app_logo_menu"
+        aria-label="Application Menu"
+        aria-haspopup="menu"
+        aria-expanded="false"
+        class="csg-app-logo-menu-trigger shrink-0 ml-1 mr-1 pl-1 pr-0.5 h-7 flex items-center rounded-lg text-secondary-foreground cursor-pointer outline-none"
+      >
+        <svg
+          id="app-logo-menu-mark"
+          class="csg-brand-mark-header"
+          viewBox="0 0 180 180"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          width="22"
+          height="22"
+          aria-hidden="true"
+        >
+          <path
+            d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z"
+            fill="currentColor"
+          />
+        </svg>
+        <svg
+          id="app-logo-menu-chevron"
+          class="csg-brand-chevron-header"
+          xmlns="http://www.w3.org/2000/svg"
+          width="14"
+          height="14"
+          viewBox="0 -960 960 960"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path d="M480-357.85L253.85-584L296-626.15l184,184l184-184L706.15-584L480-357.85Z" />
+        </svg>
+      </button>
+
+      <!--
+        Surface 2: Welcome Hero Watermark Mark
+        Captured rect: parity/dom/geometry.json[788] (835.1, 312.5, 407.9x168)
+        Mark rect: parity/dom/geometry.json[789] (983, 312.5, 112x112)
+        SVG source: parity/assets/svg_icons.json[72] (sprite symbol #csg-brand-mark / #csg-icon-72)
+      -->
+      <div id="home-greeting" data-testid="home-greeting" data-geom-idx="788" class="flex flex-col items-center select-none">
+        <svg
+          id="home-greeting-mark"
+          data-geom-idx="789"
+          data-svg-idx="72"
+          viewBox="0 0 180 180"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          width="112"
+          height="112"
+          aria-hidden="true"
+          class="home-greeting-mark text-foreground transition-all"
+        >
+          <path
+            d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z"
+            fill="currentColor"
+          ></path>
+        </svg>
+      </div>
+
+      <!--
+        Surface 3: Full-Color 18x18 Titlebar Mark
+        Source: parity/reverse/bundles/main.js @3300179 (P$a) & @11338877
+      -->
+      <svg
+        id="brand-titlebar-color-mark"
+        data-action="brand.new_conversation"
+        class="csg-brand-mark-color-18"
+        width="18"
+        height="18"
+        viewBox="0 0 96 96"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        role="button"
+        aria-label="New Conversation"
+      >
+        <path
+          d="M85.9734 89.3438C91.2234 93.2812 99.0984 90.6562 91.8796 83.4375C70.2234 62.4375 74.8171 4.6875 47.9109 4.6875C21.0046 4.6875 25.5984 62.4375 3.94213 83.4375C-3.93287 91.3125 4.59838 93.2812 9.84838 89.3438C30.1921 75.5625 28.8796 51.2812 47.9109 51.2812C66.9421 51.2812 65.6296 75.5625 85.9734 89.3438Z"
+          fill="#3186FF"
+        />
+      </svg>
+
+      <!--
+        Surface 4: Initial Loading Overlay Splash
+        Source: parity/reverse/asar/dist/loadingOverlay.js:84-126
+      -->
+      <div id="brand-loading-splash" class="csg-loading-splash" aria-hidden="true">
+        <svg
+          id="brand-loading-splash-logo"
+          class="csg-loading-splash-logo"
+          viewBox="0 0 180 180"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          width="64"
+          height="64"
+          aria-hidden="true"
+        >
+          <path
+            d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z"
+            fill="currentColor"
+          />
+        </svg>
+      </div>
+
+      <!--
+        Surface 5: WSL Provisioning Splash
+        Source: parity/reverse/asar/dist/provisionSplash.js:18-77 (380x150)
+      -->
+      <div id="brand-provision-splash" class="csg-provision-splash" aria-hidden="true">
+        <div class="csg-provision-splash-stack">
+          <div id="brand-provision-spinner" class="csg-provision-spinner" aria-hidden="true"></div>
+          <div>Setting up WSL</div>
+        </div>
+      </div>
+    </div>
+    <script src="./brand_surfaces.js"></script>
+  </body>
+</html>

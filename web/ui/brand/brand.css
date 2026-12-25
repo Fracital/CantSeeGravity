@@ -1,0 +1,339 @@
+/*
+ * CantSeeGravity brand & identity surface styles.
+ * Hand-written verbatim from captured Antigravity 2.43.1 sources:
+ * - parity/reverse/bundles/main.js @11481593-11484371 (.home-greeting-mark, .home-greeting-title)
+ * - parity/css/computed_styles.json [788, 789, 791, 896, 897]
+ * - parity/reverse/asar/dist/loadingOverlay.js:84-112 (.csg-loading-splash)
+ * - parity/reverse/asar/dist/provisionSplash.js:32-69 (.csg-provision-splash)
+ *
+ * NOTE: Keyframe animations (@keyframes logo-pulse, @keyframes rotate) belong
+ * to @ui-motion and are intentionally omitted here; surfaces remain crisp
+ * static marks until @ui-motion attaches motion classes.
+ */
+
+:root {
+  --background: #070708;
+  --foreground: #FFFFFF;
+  --sidebar: #111114;
+  --brand-mark-opacity-dark: 0.15;
+  --brand-mark-opacity-light: 0.2;
+  --brand-mark-mask: linear-gradient(rgb(0, 0, 0) 35%, transparent 100%);
+  --brand-mark-size: 112px;
+  --brand-mark-size-compact: 64px;
+  --brand-splash-logo-size: 64px;
+  --csg-family-icon-size: 14px;
+  --csg-family-icon-gap: 6px;
+  --brand-provision-bg-dark: #131313;
+  --brand-provision-fg-dark: #FAFAFA;
+  --brand-provision-sub-dark: #9A9A9A;
+  --brand-provision-bg-light: #FAFAFA;
+  --brand-provision-fg-light: #383A42;
+  --brand-provision-sub-light: #6B6E76;
+  --font-sans: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Exact 1829x983 surface layout matching src/uikit/brand/csg_uikit_brand.c */
+#csg-brand-root {
+  position: relative;
+  width: 1829px;
+  height: 983px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+#app-logo-menu-trigger {
+  position: absolute;
+  left: 12px;
+  top: 6px;
+  width: 42px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+#app-logo-menu-mark {
+  position: absolute;
+  left: 4px;
+  top: 3px;
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+#app-logo-menu-chevron {
+  position: absolute;
+  left: 26px;
+  top: 7px;
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+#home-greeting {
+  position: absolute;
+  left: 835.1px;
+  top: 312.5px;
+  width: 407.9px;
+  height: 168px;
+}
+
+#home-greeting-mark {
+  position: absolute;
+  left: 147.9px;
+  top: 0;
+  width: 112px;
+  height: 112px;
+}
+
+#brand-titlebar-color-mark {
+  position: absolute;
+  left: 8px;
+  top: 11px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+#brand-loading-splash {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1829px;
+  height: 983px;
+  pointer-events: none;
+  opacity: 0;
+}
+
+#brand-loading-splash-logo {
+  position: absolute;
+  left: 882.5px;
+  top: 459.5px;
+  width: 64px;
+  height: 64px;
+}
+
+#brand-provision-splash {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 380px;
+  height: 150px;
+  pointer-events: none;
+  opacity: 0;
+}
+
+#brand-provision-spinner {
+  position: absolute;
+  left: 179px;
+  top: 40px;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+}
+
+/* Welcome hero watermark mark - main.js @11481593, computed_styles.json[789] */
+.home-greeting-mark {
+  display: block;
+  width: 112px;
+  height: 112px;
+  color: var(--foreground, #FFFFFF);
+  opacity: 0.2;
+  -webkit-mask-image: linear-gradient(rgb(0, 0, 0) 35%, transparent 100%);
+  mask-image: linear-gradient(rgb(0, 0, 0) 35%, transparent 100%);
+  overflow: hidden;
+}
+
+.dark .home-greeting-mark {
+  opacity: 0.15;
+}
+
+.home-greeting-title {
+  margin-top: 24px;
+  font-family: var(--font-sans, "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+  font-size: 24px;
+  font-weight: 350;
+  line-height: 32px;
+  letter-spacing: -0.36px;
+  color: var(--foreground, #FFFFFF);
+}
+
+.home-greeting-title.home-greeting-frosted {
+  margin-top: 0;
+  background-color: color-mix(in srgb, var(--card) 52%, transparent);
+  border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--card) 65%, transparent),
+    var(--glass-shadow, 0 8px 24px -8px rgb(0 0 0 / 0.14));
+}
+
+.dark .home-greeting-title.home-greeting-frosted {
+  background-color: color-mix(in srgb, var(--background) 42%, transparent);
+  border-color: color-mix(in srgb, var(--foreground) 16%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--foreground) 10%, transparent),
+    var(--glass-shadow, 0 12px 32px -10px rgb(0 0 0 / 0.45));
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .home-greeting-title.home-greeting-frosted,
+  .dark .home-greeting-title.home-greeting-frosted {
+    background-color: var(--card);
+    border-color: var(--border);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .home-greeting-title.home-greeting-frosted,
+  .dark .home-greeting-title.home-greeting-frosted {
+    background-color: var(--card);
+    border-color: var(--border);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (max-height: 560px) {
+  .home-greeting-mark {
+    display: none !important;
+  }
+  .home-greeting-title {
+    margin-top: 0;
+  }
+}
+
+@media (max-height: 720px) and (min-height: 561px) {
+  .home-greeting-mark {
+    width: auto !important;
+    height: 64px !important;
+  }
+}
+
+/* Header logo mark + chevron dropdown trigger - main.js @12054538 (function EIe) */
+.csg-app-logo-menu-trigger,
+[data-testid="app-logo-menu-trigger"] {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 28px;
+  margin-left: 4px;
+  margin-right: 4px;
+  padding-left: 4px;
+  padding-right: 2px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--secondary-foreground, #BCBDC6);
+  cursor: pointer;
+  outline: none;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.csg-app-logo-menu-trigger:hover,
+.csg-app-logo-menu-trigger:focus-visible,
+.csg-app-logo-menu-trigger[data-popup-open],
+[data-testid="app-logo-menu-trigger"]:hover,
+[data-testid="app-logo-menu-trigger"]:focus-visible,
+[data-testid="app-logo-menu-trigger"][data-popup-open] {
+  background-color: var(--secondary, rgb(255 255 255 / 0.075));
+  color: var(--foreground, #FFFFFF);
+}
+
+/* Titlebar full-color 18x18 mark - main.js @11338877 */
+.csg-brand-mark-color-18 {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-left: 8px;
+  margin-right: 8px;
+}
+
+/* Initial loading overlay splash - parity/reverse/asar/dist/loadingOverlay.js:84-112 */
+.csg-loading-splash {
+  margin: 0;
+  padding: 0;
+  background: var(--background, #070708);
+  color: var(--foreground, #FFFFFF);
+  font-family: system-ui, -apple-system, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  user-select: none;
+}
+
+.csg-loading-splash-logo {
+  width: 64px;
+  height: 64px;
+  color: var(--foreground, #FFFFFF);
+  opacity: 0.35; /* Static fallback; @ui-motion owns logo-pulse (0.25 <-> 0.5, 2.2s) */
+}
+
+/* WSL provisioning splash - parity/reverse/asar/dist/provisionSplash.js:32-69 (380x150) */
+.csg-provision-splash {
+  width: 380px;
+  height: 150px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #131313;
+  color: #FAFAFA;
+  font: 500 13px system-ui, sans-serif;
+  user-select: none;
+  cursor: default;
+}
+
+.csg-provision-splash-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.csg-provision-spinner {
+  width: 22px;
+  height: 22px;
+  border: 2px solid #9A9A9A;
+  border-top-color: #FAFAFA;
+  border-radius: 50%;
+  /* @ui-motion owns @keyframes rotate 1s linear infinite */
+}
+
+.csg-provision-status {
+  color: #9A9A9A;
+  font-weight: 400;
+  font-size: 12px;
+}
+
+/* Unified model family & orchestrator icon box - parity/css/stylesheets/live.css:1471-1525 & main.js @7488660 (zX size=14) */
+.csg-family-icon,
+.agy-model-logo {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  min-height: 14px;
+  flex-shrink: 0;
+  vertical-align: middle;
+  user-select: none;
+}
+
+.csg-family-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.agy-claude-logo { color: #d97757; }
+.agy-gemini-logo { color: #4b8bf5; }
+.agy-deepseek-logo { color: #4d6bfe; }
+.agy-qwen-logo { color: #7c5cff; }
+.agy-glm-logo { color: #3b82f6; }

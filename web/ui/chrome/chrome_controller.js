@@ -1,0 +1,836 @@
+/*
+ * Antigravity Workbench Window Chrome, Frameless Controls, Zoom, Window State,
+ * Context Menu, Machine Switcher, and Multi-Monitor Bridge Controller.
+ *
+ * Grounded in:
+ *   - parity/reverse/asar/dist/preload.js:L86-204, L2454-2486
+ *   - parity/reverse/asar/dist/ipcHandlers.js:L487-631
+ *   - parity/reverse/asar/dist/customWindowControls.js
+ *   - parity/reverse/asar/dist/windowState.js
+ *   - parity/reverse/asar/dist/hubZoom.js
+ *   - parity/reverse/asar/dist/menu.js:L212-343
+ *   - parity/reverse/asar/dist/customPatches.js:L690-705, L1751-1797
+ *   - parity/reverse/bundles/main.js:L6016, L6136, L6256, L7071, L13550-13559,
+ *     L17132-17136, L19240-19247, L21985, L22117-22140, L22218, L23559-23591,
+ *     L29956-29957, L30843-30844
+ *
+ * Zero bundler, zero idle timers.
+ */
+
+export const CHROME_CONSTANTS = Object.freeze({
+  DEFAULT_WINDOW_WIDTH: 1400,
+  DEFAULT_WINDOW_HEIGHT: 900,
+  MIN_WINDOW_WIDTH: 500,
+  MIN_WINDOW_HEIGHT: 400,
+  MIN_VISIBLE_PX: 64,
+  CASCADE_OFFSET_PX: 28,
+  SAVE_DEBOUNCE_MS: 250,
+  ZOOM_STEP: 0.5,
+  MIN_REMOTE_ZOOM_LEVEL: Math.log(0.25) / Math.log(1.2),
+  MAX_REMOTE_ZOOM_LEVEL: Math.log(5) / Math.log(1.2),
+  TITLEBAR_HEIGHT_PX: 40,
+  WINDOW_CONTROLS_RESERVE_W: 96,
+});
+
+/* Exact 13x13 SVG glyph paths from main.js:L19240-19241 and customWindowControls.js:L22-26 */
+export const WINDOW_CONTROL_GLYPHS = Object.freeze({
+  minimize: '<path d="M1.5 6.5h10"/>',
+  maximize: '<rect x="1.5" y="1.5" width="10" height="10" rx="1.6"/>',
+  restore:
+    '<rect x="1.5" y="3.5" width="8" height="8" rx="1.3"/>' +
+    '<path d="M3.5 3.5V2.7A1.2 1.2 0 0 1 4.7 1.5H10.3A1.2 1.2 0 0 1 11.5 2.7V8.3A1.2 1.2 0 0 1 10.3 9.5H9.5"/>',
+  close: '<path d="M2 2l9 9M11 2l-9 9"/>',
+});
+
+/* Shared event IDs coordinated with @ui-shell (1007..1010) and chrome surface (1701..1724) */
+export const CHROME_EVENTS = Object.freeze({
+  SHELL_MORE_ACTIONS: 1007,
+  SHELL_TOGGLE_SIDEBAR: 1008,
+  SHELL_OPEN_SEARCH: 1009,
+  SHELL_TOGGLE_AUX_PANEL: 1010,
+  WINDOW_MINIMIZE: 1701,
+  WINDOW_MAXIMIZE_TOGGLE: 1702,
+  WINDOW_CLOSE: 1703,
+  APP_LOGO_MENU: 1704,
+  ZOOM_IN: 1705,
+  ZOOM_OUT: 1706,
+  ZOOM_RESET: 1707,
+  TOGGLE_DEVTOOLS: 1708,
+  RELAUNCH_APP: 1709,
+  CONTEXT_MENU_OPEN: 1710,
+  CONTEXT_MENU_CLOSE: 1711,
+  COPY_TITLEBAR_LINK: 1712,
+  MEDIA_ZOOM_IN: 1713,
+  MEDIA_ZOOM_OUT: 1714,
+  MEDIA_ZOOM_RESET: 1715,
+  MODAL_ZOOM_IN: 1716,
+  MODAL_ZOOM_OUT: 1717,
+  MODAL_ZOOM_RESET: 1718,
+  TOOLBAR_ZOOM_CHANGE: 1719,
+  MM_TOGGLE_ENABLED: 1720,
+  MM_SWAP_MONITORS: 1721,
+  MM_RESNAP: 1722,
+  MM_REBALANCE: 1723,
+  SSH_SWITCH_LOCAL: 1724,
+});
+
+function notifyCore(eventId, detail = "") {
+  if (typeof window === "undefined") return;
+  const rt = window.csgRuntime;
+  if (rt && typeof rt.dispatchEvent === "function") {
+    rt.dispatchEvent(eventId, 1, String(detail));
+  }
+  window.dispatchEvent(
+    new CustomEvent("csg:chrome-action", { detail: { eventId, detail } })
+  );
+}
+
+/*
+ * Window bounds & state persistence matching parity/reverse/asar/dist/windowState.js
+ */
+export function parseWindowState(raw) {
+  if (!raw || typeof raw !== "object") {
+    return {
+      width: CHROME_CONSTANTS.DEFAULT_WINDOW_WIDTH,
+      height: CHROME_CONSTANTS.DEFAULT_WINDOW_HEIGHT,
+      isMaximized: false,
+      isFullScreen: false,
+    };
+  }
+  const width =
+    typeof raw.width === "number" &&
+    Number.isFinite(raw.width) &&
+    raw.width >= CHROME_CONSTANTS.MIN_WINDOW_WIDTH
+      ? Math.round(raw.width)
+      : CHROME_CONSTANTS.DEFAULT_WINDOW_WIDTH;
+  const height =
+    typeof raw.height === "number" &&
+    Number.isFinite(raw.height) &&
+    raw.height >= CHROME_CONSTANTS.MIN_WINDOW_HEIGHT
+      ? Math.round(raw.height)
+      : CHROME_CONSTANTS.DEFAULT_WINDOW_HEIGHT;
+  const hasCoords =
+    typeof raw.x === "number" &&
+    Number.isFinite(raw.x) &&
+    typeof raw.y === "number" &&
+    Number.isFinite(raw.y);
+  return {
+    ...(hasCoords ? { x: Math.round(raw.x), y: Math.round(raw.y) } : {}),
+    width,
+    height,
+    isMaximized: Boolean(raw.isMaximized),
+    isFullScreen: Boolean(raw.isFullScreen),
+  };
+}
+
+function clampDim(value, minVal, maxAvail) {
+  const rounded = Math.max(minVal, Math.round(value));
+  if (maxAvail >= minVal) return Math.min(rounded, Math.round(maxAvail));
+  return rounded;
+}
+
+export function resolveWindowStateForDisplays(state, displays, primaryDisplay) {
+  const norm = parseWindowState(state);
+  if (!Array.isArray(displays) || displays.length === 0) return norm;
+  const fallback = primaryDisplay || displays[0];
+  const fallbackArea = fallback.workArea || fallback.bounds;
+  if (norm.x === undefined || norm.y === undefined) {
+    return {
+      width: clampDim(norm.width, CHROME_CONSTANTS.MIN_WINDOW_WIDTH, fallbackArea.width),
+      height: clampDim(norm.height, CHROME_CONSTANTS.MIN_WINDOW_HEIGHT, fallbackArea.height),
+      isMaximized: norm.isMaximized,
+      isFullScreen: norm.isFullScreen,
+    };
+  }
+  let best = null;
+  let bestArea = 0;
+  for (const d of displays) {
+    const a = d.workArea || d.bounds;
+    const ow = Math.min(norm.x + norm.width, a.x + a.width) - Math.max(norm.x, a.x);
+    const oh = Math.min(norm.y + norm.height, a.y + a.height) - Math.max(norm.y, a.y);
+    if (ow >= CHROME_CONSTANTS.MIN_VISIBLE_PX && oh >= CHROME_CONSTANTS.MIN_VISIBLE_PX) {
+      const area = ow * oh;
+      if (area > bestArea) {
+        bestArea = area;
+        best = d;
+      }
+    }
+  }
+  if (!best) {
+    return {
+      width: clampDim(norm.width, CHROME_CONSTANTS.MIN_WINDOW_WIDTH, fallbackArea.width),
+      height: clampDim(norm.height, CHROME_CONSTANTS.MIN_WINDOW_HEIGHT, fallbackArea.height),
+      isMaximized: norm.isMaximized,
+      isFullScreen: norm.isFullScreen,
+    };
+  }
+  const area = best.workArea || best.bounds;
+  const width = clampDim(norm.width, CHROME_CONSTANTS.MIN_WINDOW_WIDTH, area.width);
+  const height = clampDim(norm.height, CHROME_CONSTANTS.MIN_WINDOW_HEIGHT, area.height);
+  const minX = area.x + CHROME_CONSTANTS.MIN_VISIBLE_PX - width;
+  const maxX = area.x + area.width - CHROME_CONSTANTS.MIN_VISIBLE_PX;
+  const x = Math.max(minX, Math.min(norm.x, maxX));
+  const maxY = Math.max(area.y, area.y + area.height - CHROME_CONSTANTS.MIN_VISIBLE_PX);
+  const y = Math.max(area.y, Math.min(norm.y, maxY));
+  return {
+    x,
+    y,
+    width,
+    height,
+    isMaximized: norm.isMaximized,
+    isFullScreen: norm.isFullScreen,
+  };
+}
+
+export function cascadeWindowState(baseState, displays) {
+  const norm = parseWindowState(baseState);
+  if (norm.x === undefined || norm.y === undefined) {
+    return { width: norm.width, height: norm.height, isMaximized: false, isFullScreen: false };
+  }
+  let nextX = norm.x + CHROME_CONSTANTS.CASCADE_OFFSET_PX;
+  let nextY = norm.y + CHROME_CONSTANTS.CASCADE_OFFSET_PX;
+  if (Array.isArray(displays) && displays.length > 0) {
+    const area = (displays[0].workArea || displays[0].bounds);
+    if (nextX + norm.width > area.x + area.width || nextY + norm.height > area.y + area.height) {
+      nextX = area.x + CHROME_CONSTANTS.CASCADE_OFFSET_PX;
+      nextY = area.y + CHROME_CONSTANTS.CASCADE_OFFSET_PX;
+    }
+    nextX = Math.max(area.x, Math.min(nextX, area.x + area.width - norm.width));
+    nextY = Math.max(area.y, Math.min(nextY, area.y + area.height - norm.height));
+  }
+  return {
+    x: nextX,
+    y: nextY,
+    width: norm.width,
+    height: norm.height,
+    isMaximized: false,
+    isFullScreen: false,
+  };
+}
+
+/*
+ * Hub Zoom Controller matching parity/reverse/asar/dist/hubZoom.js
+ */
+export function resolveHubZoomShortcutAction(input) {
+  const keyLower = (input.key || "").toLowerCase();
+  const code = input.code || "";
+  if (keyLower === "+" || keyLower === "=" || code === "NumpadAdd") return "in";
+  if (keyLower === "-" || keyLower === "_" || code === "NumpadSubtract") return "out";
+  if (!input.shift && (keyLower === "0" || code === "Digit0" || code === "Numpad0")) {
+    return "reset";
+  }
+  return null;
+}
+
+export function stepHubZoomLevel(currentLevel, action, clampRemote = false) {
+  const base = typeof currentLevel === "number" && Number.isFinite(currentLevel) ? currentLevel : 0;
+  let next = 0;
+  if (action === "in") next = base + CHROME_CONSTANTS.ZOOM_STEP;
+  else if (action === "out") next = base - CHROME_CONSTANTS.ZOOM_STEP;
+  else if (action === "reset") next = 0;
+  else throw new TypeError(`Invalid zoom action: ${String(action)}`);
+  if (clampRemote) {
+    next = Math.min(
+      CHROME_CONSTANTS.MAX_REMOTE_ZOOM_LEVEL,
+      Math.max(CHROME_CONSTANTS.MIN_REMOTE_ZOOM_LEVEL, next)
+    );
+  }
+  return next;
+}
+
+/*
+ * IPC Router with typed validation for all 13 shell-chrome IPC channels
+ * (shell-chrome-0001..shell-chrome-0026)
+ */
+export function createChromeIpcBridge(onLog = () => {}) {
+  const state = {
+    isMaximized: false,
+    isMinimized: false,
+    isClosed: false,
+    devToolsOpen: false,
+    zoomLevel: 0,
+    activeContextMenu: null,
+    relaunchCount: 0,
+    titleBarOverlay: null,
+    maximizedListeners: new Set(),
+  };
+
+  function emitMaximized() {
+    for (const cb of state.maximizedListeners) {
+      try {
+        cb(state.isMaximized === true);
+      } catch (_e) {}
+    }
+  }
+
+  const handlers = {
+    "window:set-title-bar-overlay": async (options) => {
+      if (options !== undefined && (typeof options !== "object" || options === null)) {
+        throw new TypeError("window:set-title-bar-overlay expects an object or undefined");
+      }
+      state.titleBarOverlay = options || null;
+      onLog("ipc window:set-title-bar-overlay (no-op compatibility)");
+      return true;
+    },
+    "window:minimize": async () => {
+      state.isMinimized = true;
+      notifyCore(CHROME_EVENTS.WINDOW_MINIMIZE, "minimize");
+      onLog("ipc window:minimize");
+      return true;
+    },
+    "window:maximize": async () => {
+      state.isMaximized = true;
+      state.isMinimized = false;
+      emitMaximized();
+      notifyCore(CHROME_EVENTS.WINDOW_MAXIMIZE_TOGGLE, "maximize");
+      onLog("ipc window:maximize");
+      return true;
+    },
+    "window:unmaximize": async () => {
+      state.isMaximized = false;
+      emitMaximized();
+      notifyCore(CHROME_EVENTS.WINDOW_MAXIMIZE_TOGGLE, "unmaximize");
+      onLog("ipc window:unmaximize");
+      return true;
+    },
+    "window:is-maximized": async () => state.isMaximized === true,
+    "window:close": async () => {
+      state.isClosed = true;
+      notifyCore(CHROME_EVENTS.WINDOW_CLOSE, "close");
+      onLog("ipc window:close");
+      return true;
+    },
+    "window:toggle-devtools": async () => {
+      state.devToolsOpen = !state.devToolsOpen;
+      notifyCore(CHROME_EVENTS.TOGGLE_DEVTOOLS, String(state.devToolsOpen));
+      onLog(`ipc window:toggle-devtools -> ${state.devToolsOpen}`);
+      return state.devToolsOpen;
+    },
+    "window:show-context-menu": async (items) => {
+      if (!Array.isArray(items) || items.length === 0) return null;
+      state.activeContextMenu = items;
+      notifyCore(CHROME_EVENTS.CONTEXT_MENU_OPEN, String(items.length));
+      onLog(`ipc window:show-context-menu (${items.length} items)`);
+      return items[0]?.id ?? null;
+    },
+    "window:close-context-menu": async () => {
+      state.activeContextMenu = null;
+      notifyCore(CHROME_EVENTS.CONTEXT_MENU_CLOSE, "close");
+      onLog("ipc window:close-context-menu");
+      return true;
+    },
+    "window:zoom-in": async () => {
+      state.zoomLevel = stepHubZoomLevel(state.zoomLevel, "in", true);
+      notifyCore(CHROME_EVENTS.ZOOM_IN, String(state.zoomLevel));
+      onLog(`ipc window:zoom-in -> level=${state.zoomLevel.toFixed(2)}`);
+      return state.zoomLevel;
+    },
+    "window:zoom-out": async () => {
+      state.zoomLevel = stepHubZoomLevel(state.zoomLevel, "out", true);
+      notifyCore(CHROME_EVENTS.ZOOM_OUT, String(state.zoomLevel));
+      onLog(`ipc window:zoom-out -> level=${state.zoomLevel.toFixed(2)}`);
+      return state.zoomLevel;
+    },
+    "window:reset-zoom": async () => {
+      state.zoomLevel = stepHubZoomLevel(state.zoomLevel, "reset", true);
+      notifyCore(CHROME_EVENTS.ZOOM_RESET, "0");
+      onLog("ipc window:reset-zoom -> level=0");
+      return state.zoomLevel;
+    },
+    "app:relaunch": async () => {
+      state.relaunchCount += 1;
+      notifyCore(CHROME_EVENTS.RELAUNCH_APP, String(state.relaunchCount));
+      onLog(`ipc app:relaunch (count=${state.relaunchCount})`);
+      return true;
+    },
+  };
+
+  async function invoke(channel, ...args) {
+    const fn = handlers[channel];
+    if (!fn) throw new Error(`Unknown chrome IPC channel: ${String(channel)}`);
+    return fn(...args);
+  }
+
+  const electronNativeAPI = {
+    customWindowControls: true,
+    getZoomLevel: () => Math.pow(1.2, state.zoomLevel),
+    setTitleBarOverlay: (opts) => invoke("window:set-title-bar-overlay", opts),
+    minimize: () => invoke("window:minimize"),
+    maximize: () => invoke("window:maximize"),
+    unmaximize: () => invoke("window:unmaximize"),
+    isMaximized: () => invoke("window:is-maximized"),
+    close: () => invoke("window:close"),
+    toggleDevTools: () => invoke("window:toggle-devtools"),
+    showContextMenu: (items) => invoke("window:show-context-menu", items),
+    closeContextMenu: () => invoke("window:close-context-menu"),
+    zoomIn: () => {
+      void invoke("window:zoom-in");
+    },
+    zoomOut: () => {
+      void invoke("window:zoom-out");
+    },
+    resetZoom: () => {
+      void invoke("window:reset-zoom");
+    },
+    relaunchApp: () => invoke("app:relaunch"),
+    onMaximizedChange: (cb) => {
+      if (typeof cb !== "function") return () => {};
+      state.maximizedListeners.add(cb);
+      return () => state.maximizedListeners.delete(cb);
+    },
+  };
+
+  return { state, handlers, invoke, electronNativeAPI };
+}
+
+/*
+ * Multi-monitor bridge matching parity/reverse/asar/dist/preload.js:2454-2486
+ * and parity/reverse/asar/dist/customPatches.js:1751-1797 (shell-grid-0016..0028)
+ */
+export function createMultiMonitorBridge(onLog = () => {}) {
+  const state = {
+    enabled: false,
+    windowRole: "primary",
+    config: {
+      primaryMonitorId: "display-1",
+      secondaryMonitorId: "display-2",
+      autoRebalance: true,
+      maxPanesPerWindow: 2,
+    },
+    panes: {
+      primary: ["conv-alpha", "conv-beta"],
+      secondary: ["conv-gamma"],
+    },
+    pinned: {},
+    lastActivity: {},
+    resnapCount: 0,
+    rebalanceCount: 0,
+  };
+
+  const stateListeners = new Set();
+  const applyPanesListeners = new Set();
+
+  function emitState() {
+    const snap = structuredClone(state);
+    for (const cb of stateListeners) {
+      try {
+        cb(snap);
+      } catch (_e) {}
+    }
+  }
+
+  function emitApplyPanes() {
+    const payload = {
+      primary: [...state.panes.primary],
+      secondary: [...state.panes.secondary],
+      pinned: { ...state.pinned },
+    };
+    for (const cb of applyPanesListeners) {
+      try {
+        cb(payload);
+      } catch (_e) {}
+    }
+  }
+
+  const bridge = {
+    getState: async () => structuredClone(state),
+    setEnabled: async (enabled) => {
+      state.enabled = Boolean(enabled);
+      emitState();
+      notifyCore(CHROME_EVENTS.MM_TOGGLE_ENABLED, String(state.enabled));
+      onLog(`agy-multimonitor:set-enabled -> ${state.enabled}`);
+      return structuredClone(state);
+    },
+    updateConfig: async (partial) => {
+      if (!partial || typeof partial !== "object") {
+        throw new TypeError("updateConfig expects an object");
+      }
+      state.config = { ...state.config, ...partial };
+      emitState();
+      onLog("agy-multimonitor:update-config");
+      return structuredClone(state);
+    },
+    swapMonitors: async () => {
+      const tmp = state.config.primaryMonitorId;
+      state.config.primaryMonitorId = state.config.secondaryMonitorId;
+      state.config.secondaryMonitorId = tmp;
+      emitState();
+      notifyCore(CHROME_EVENTS.MM_SWAP_MONITORS, state.config.primaryMonitorId);
+      onLog(
+        `agy-multimonitor:swap -> primary=${state.config.primaryMonitorId}, secondary=${state.config.secondaryMonitorId}`
+      );
+      return structuredClone(state);
+    },
+    resnapWindows: async () => {
+      state.resnapCount += 1;
+      emitState();
+      notifyCore(CHROME_EVENTS.MM_RESNAP, String(state.resnapCount));
+      onLog(`agy-multimonitor:resnap (count=${state.resnapCount})`);
+      return structuredClone(state);
+    },
+    reportActivity: async (payload) => {
+      if (payload && typeof payload === "object" && payload.conversationId) {
+        state.lastActivity[payload.conversationId] = payload.timestamp || Date.now();
+      }
+      return { ok: true };
+    },
+    reportWindowPanes: async (payload) => {
+      if (payload && typeof payload === "object") {
+        const side = payload.side === "secondary" ? "secondary" : "primary";
+        if (Array.isArray(payload.panes)) {
+          state.panes[side] = payload.panes.map(String);
+        }
+      }
+      emitState();
+      return { ok: true };
+    },
+    pinConversation: async (conversationId, side) => {
+      if (typeof conversationId !== "string" || !conversationId) {
+        throw new TypeError("pinConversation expects a non-empty conversationId");
+      }
+      if (side === null || side === undefined) {
+        delete state.pinned[conversationId];
+      } else {
+        const target = side === "secondary" ? "secondary" : "primary";
+        state.pinned[conversationId] = target;
+      }
+      emitState();
+      onLog(`agy-multimonitor:pin ${conversationId} -> ${String(side)}`);
+      return structuredClone(state);
+    },
+    moveConversation: async (conversationId, targetSide) => {
+      if (typeof conversationId !== "string" || !conversationId) {
+        throw new TypeError("moveConversation expects a non-empty conversationId");
+      }
+      const dst = targetSide === "secondary" ? "secondary" : "primary";
+      const src = dst === "secondary" ? "primary" : "secondary";
+      state.panes[src] = state.panes[src].filter((id) => id !== conversationId);
+      if (!state.panes[dst].includes(conversationId)) {
+        state.panes[dst].push(conversationId);
+      }
+      emitApplyPanes();
+      emitState();
+      onLog(`agy-multimonitor:move ${conversationId} -> ${dst}`);
+      return structuredClone(state);
+    },
+    rebalanceNow: async () => {
+      const all = [...new Set([...state.panes.primary, ...state.panes.secondary])];
+      const primary = [];
+      const secondary = [];
+      for (const id of all) {
+        if (state.pinned[id] === "primary") primary.push(id);
+        else if (state.pinned[id] === "secondary") secondary.push(id);
+      }
+      for (const id of all) {
+        if (state.pinned[id]) continue;
+        if (primary.length <= secondary.length) primary.push(id);
+        else secondary.push(id);
+      }
+      state.panes.primary = primary;
+      state.panes.secondary = secondary;
+      state.rebalanceCount += 1;
+      emitApplyPanes();
+      emitState();
+      notifyCore(CHROME_EVENTS.MM_REBALANCE, `${primary.length}:${secondary.length}`);
+      onLog(`agy-multimonitor:rebalance -> primary=${primary.length}, secondary=${secondary.length}`);
+      return structuredClone(state);
+    },
+    onStateChange: (callback) => {
+      if (typeof callback !== "function") return () => {};
+      stateListeners.add(callback);
+      return () => stateListeners.delete(callback);
+    },
+    onApplyPanes: (callback) => {
+      if (typeof callback !== "function") return () => {};
+      applyPanesListeners.add(callback);
+      return () => applyPanesListeners.delete(callback);
+    },
+  };
+
+  return { state, bridge };
+}
+
+/*
+ * DOM hydration for web/ui/chrome/index.html
+ */
+export function hydrateChrome() {
+  if (typeof document === "undefined") return null;
+  const body = document.body;
+  const logEl = document.getElementById("chrome-log");
+  const appendLog = (msg) => {
+    if (!logEl) return;
+    logEl.textContent = `[chrome] ${msg}\n${logEl.textContent}`.slice(0, 2400);
+  };
+
+  const ipc = createChromeIpcBridge(appendLog);
+  const mm = createMultiMonitorBridge(appendLog);
+  window.electronNativeAPI = ipc.electronNativeAPI;
+  window.agyMultiMonitorBridge = mm.bridge;
+
+  const setGlyph = (btn, kind) => {
+    const svg = btn?.querySelector("svg");
+    if (svg) svg.innerHTML = WINDOW_CONTROL_GLYPHS[kind];
+  };
+
+  const btnMin = document.querySelector('[data-testid="window-control-minimize"]');
+  const btnMax = document.querySelector('[data-testid="window-control-maximize"]');
+  const btnClose = document.querySelector('[data-testid="window-control-close"]');
+
+  ipc.electronNativeAPI.onMaximizedChange((isMax) => {
+    body.dataset.windowMaximized = isMax ? "true" : "false";
+    if (btnMax) {
+      btnMax.setAttribute("aria-label", isMax ? "Restore" : "Maximize");
+      btnMax.setAttribute("title", isMax ? "Restore" : "Maximize");
+      setGlyph(btnMax, isMax ? "restore" : "maximize");
+    }
+  });
+
+  if (btnMin) {
+    btnMin.addEventListener("mousedown", (e) => e.preventDefault());
+    btnMin.addEventListener("click", () => ipc.electronNativeAPI.minimize());
+  }
+  if (btnMax) {
+    btnMax.addEventListener("mousedown", (e) => e.preventDefault());
+    btnMax.addEventListener("click", async () => {
+      const isMax = await ipc.electronNativeAPI.isMaximized();
+      if (isMax) await ipc.electronNativeAPI.unmaximize();
+      else await ipc.electronNativeAPI.maximize();
+    });
+  }
+  if (btnClose) {
+    btnClose.addEventListener("mousedown", (e) => e.preventDefault());
+    btnClose.addEventListener("click", () => ipc.electronNativeAPI.close());
+  }
+
+  /* Sidebar & aux panel toggles coordinated with @ui-shell */
+  const sidebarToggle = document.querySelector('[data-testid="sidebar-toggle"]');
+  if (sidebarToggle) {
+    sidebarToggle.addEventListener("click", () => {
+      const collapsed = body.dataset.sidebarCollapsed === "true";
+      body.dataset.sidebarCollapsed = collapsed ? "false" : "true";
+      sidebarToggle.setAttribute("aria-expanded", collapsed ? "true" : "false");
+      notifyCore(CHROME_EVENTS.SHELL_TOGGLE_SIDEBAR, body.dataset.sidebarCollapsed);
+      appendLog(`sidebar-toggle collapsed=${body.dataset.sidebarCollapsed}`);
+    });
+  }
+
+  const searchBtn = document.querySelector('[data-testid="sidebar-search-button"]');
+  if (searchBtn) {
+    searchBtn.addEventListener("click", () => {
+      notifyCore(CHROME_EVENTS.SHELL_OPEN_SEARCH, "search");
+      appendLog("sidebar-search-button clicked");
+    });
+  }
+
+  document.getElementById("app-menu-zoom-in")?.addEventListener("click", () => {
+    ipc.electronNativeAPI.zoomIn();
+  });
+  document.getElementById("app-menu-zoom-out")?.addEventListener("click", () => {
+    ipc.electronNativeAPI.zoomOut();
+  });
+  document.getElementById("app-menu-zoom-reset")?.addEventListener("click", () => {
+    ipc.electronNativeAPI.resetZoom();
+  });
+  document.getElementById("app-menu-devtools")?.addEventListener("click", () => {
+    void ipc.electronNativeAPI.toggleDevTools();
+  });
+  document.getElementById("app-menu-relaunch")?.addEventListener("click", () => {
+    void ipc.electronNativeAPI.relaunchApp();
+  });
+
+  const auxToggle = document.querySelector('[data-testid="toggle-aux-sidebar"]');
+  if (auxToggle) {
+    auxToggle.addEventListener("click", () => {
+      const open = body.dataset.auxOpen === "true";
+      body.dataset.auxOpen = open ? "false" : "true";
+      auxToggle.setAttribute("aria-expanded", open ? "false" : "true");
+      notifyCore(CHROME_EVENTS.SHELL_TOGGLE_AUX_PANEL, body.dataset.auxOpen);
+      appendLog(`toggle-aux-sidebar open=${body.dataset.auxOpen}`);
+    });
+  }
+
+  /* Platform switcher for testing Windows/Linux custom controls vs macOS traffic lights reserve */
+  document.querySelectorAll("[data-set-platform]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const plat = btn.getAttribute("data-set-platform");
+      body.dataset.chromePlatform = plat;
+      document.querySelectorAll("[data-set-platform]").forEach((b) => {
+        b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+      });
+      appendLog(`platform=${plat}`);
+    });
+  });
+
+  /* App Logo Menu & Zoom Submenu (shell-chrome-0027..0033) */
+  const brandTrigger = document.getElementById("app-logo-menu-trigger");
+  const appMenu = document.getElementById("app-logo-menu");
+  const zoomTrigger = document.querySelector('[data-testid="app-logo-menu-zoom-trigger"]');
+  const zoomSubmenu = document.querySelector('[data-testid="app-logo-menu-zoom-submenu"]');
+  const moreBtn = document.querySelector('[data-testid="titlebar-more-actions"]');
+  const moreMenu = document.getElementById("titlebar-more-menu");
+  const ctxPopup = document.querySelector('[data-testid="context-menu-popup"]');
+  const ctxSubPopup = document.querySelector('[data-testid="context-menu-submenu-popup"]');
+
+  const closeAllMenus = () => {
+    [appMenu, zoomSubmenu, moreMenu, ctxPopup, ctxSubPopup].forEach((m) => {
+      if (m) m.hidden = true;
+    });
+    if (brandTrigger) brandTrigger.setAttribute("aria-expanded", "false");
+    if (moreBtn) moreBtn.setAttribute("aria-expanded", "false");
+  };
+
+  if (brandTrigger && appMenu) {
+    brandTrigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = appMenu.hidden;
+      closeAllMenus();
+      appMenu.hidden = !willOpen;
+      brandTrigger.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      notifyCore(CHROME_EVENTS.APP_LOGO_MENU, String(willOpen));
+    });
+  }
+
+  if (zoomTrigger && zoomSubmenu) {
+    zoomTrigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      zoomSubmenu.hidden = !zoomSubmenu.hidden;
+    });
+  }
+
+  if (moreBtn && moreMenu) {
+    moreBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = moreMenu.hidden;
+      closeAllMenus();
+      moreMenu.hidden = !willOpen;
+      moreBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      notifyCore(CHROME_EVENTS.SHELL_MORE_ACTIONS, String(willOpen));
+    });
+  }
+
+  const copyLinkItem = document.querySelector('[data-testid="title-bar-copy-link-menu-item"]');
+  if (copyLinkItem) {
+    copyLinkItem.addEventListener("click", () => {
+      notifyCore(CHROME_EVENTS.COPY_TITLEBAR_LINK, "copy");
+      appendLog("title-bar-copy-link-menu-item clicked");
+      closeAllMenus();
+    });
+  }
+
+  /* Context menu & submenu demo trigger */
+  const shellEl = document.getElementById("agy-shell") || document;
+  shellEl.addEventListener("contextmenu", (e) => {
+    if (!ctxPopup) return;
+    e.preventDefault();
+    closeAllMenus();
+    ctxPopup.style.left = `${Math.min(e.clientX, window.innerWidth - 200)}px`;
+    ctxPopup.style.top = `${Math.min(e.clientY, window.innerHeight - 160)}px`;
+    ctxPopup.hidden = false;
+    void ipc.electronNativeAPI.showContextMenu([{ id: "copy", label: "Copy" }]);
+  });
+
+  const ctxSubTrigger = document.getElementById("context-menu-submenu-trigger");
+  if (ctxPopup) {
+    ctxPopup.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeAllMenus();
+        void ipc.electronNativeAPI.closeContextMenu();
+      }
+    });
+  }
+  if (ctxSubTrigger && ctxSubPopup && ctxPopup) {
+    ctxSubTrigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const r = ctxPopup.getBoundingClientRect();
+      ctxSubPopup.style.left = `${Math.min(r.right - 4, window.innerWidth - 180)}px`;
+      ctxSubPopup.style.top = `${r.top + 32}px`;
+      ctxSubPopup.hidden = !ctxSubPopup.hidden;
+    });
+  }
+
+  document.addEventListener("click", closeAllMenus);
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeAllMenus();
+      void ipc.electronNativeAPI.closeContextMenu();
+    }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      const action = resolveHubZoomShortcutAction({
+        key: e.key,
+        code: e.code,
+        shift: e.shiftKey,
+      });
+      if (action === "in") {
+        e.preventDefault();
+        ipc.electronNativeAPI.zoomIn();
+      } else if (action === "out") {
+        e.preventDefault();
+        ipc.electronNativeAPI.zoomOut();
+      } else if (action === "reset") {
+        e.preventDefault();
+        ipc.electronNativeAPI.resetZoom();
+      }
+    }
+  });
+
+  /* Media, modal, and toolbar zoom controls (shell-chrome-0040..0048, 0054..0056) */
+  let mediaPct = 100;
+  const mediaPctEl = document.querySelector('[data-testid="media-zoom-percent"]');
+  const toolbarZoomInput = document.querySelector('[data-testid="toolbar-zoom-level"]');
+  const updateZoomReadout = (pct) => {
+    mediaPct = Math.max(25, Math.min(500, Math.round(pct)));
+    if (mediaPctEl) mediaPctEl.textContent = `${mediaPct}%`;
+    if (toolbarZoomInput) toolbarZoomInput.value = `${mediaPct}%`;
+  };
+
+  document.querySelector('[data-testid="media-zoom-in"]')?.addEventListener("click", () => updateZoomReadout(mediaPct + 25));
+  document.querySelector('[data-testid="media-zoom-out"]')?.addEventListener("click", () => updateZoomReadout(mediaPct - 25));
+  document.querySelector('[data-testid="media-zoom-reset"]')?.addEventListener("click", () => updateZoomReadout(100));
+  document.querySelector('[data-testid="media-modal-zoom-in"]')?.addEventListener("click", () => updateZoomReadout(mediaPct + 25));
+  document.querySelector('[data-testid="media-modal-zoom-out"]')?.addEventListener("click", () => updateZoomReadout(mediaPct - 25));
+  document.querySelector('[data-testid="media-modal-zoom-reset"]')?.addEventListener("click", () => updateZoomReadout(100));
+  document.querySelector('[data-testid="toolbar-zoom-in"]')?.addEventListener("click", () => updateZoomReadout(mediaPct + 25));
+  document.querySelector('[data-testid="toolbar-zoom-out"]')?.addEventListener("click", () => updateZoomReadout(mediaPct - 25));
+
+  /* Multi-monitor UI bindings (shell-grid-0016..0028) */
+  const mmStatusEl = document.getElementById("mm-state-readout");
+  const renderMm = (st) => {
+    if (!mmStatusEl) return;
+    mmStatusEl.textContent =
+      `enabled=${st.enabled} role=${st.windowRole} ` +
+      `primary=[${st.panes.primary.join(",")}] secondary=[${st.panes.secondary.join(",")}] ` +
+      `resnaps=${st.resnapCount} rebalances=${st.rebalanceCount}`;
+  };
+  mm.bridge.onStateChange(renderMm);
+  renderMm(mm.state);
+
+  document.getElementById("mm-toggle-btn")?.addEventListener("click", () => {
+    void mm.bridge.setEnabled(!mm.state.enabled);
+  });
+  document.getElementById("mm-swap-btn")?.addEventListener("click", () => {
+    void mm.bridge.swapMonitors();
+  });
+  document.getElementById("mm-resnap-btn")?.addEventListener("click", () => {
+    void mm.bridge.resnapWindows();
+  });
+  document.getElementById("mm-rebalance-btn")?.addEventListener("click", () => {
+    void mm.bridge.rebalanceNow();
+  });
+
+  /* SSH Machine Switcher (ui-shell-0001..0002) */
+  document.querySelector('[data-testid="ssh-machine-switcher-this-computer"]')?.addEventListener("click", () => {
+    notifyCore(CHROME_EVENTS.SSH_SWITCH_LOCAL, "this-computer");
+    appendLog("sshRemote.switchToThisComputer");
+  });
+
+  body.dataset.csgChromeHydrated = "true";
+  return { ipc, mm };
+}
+
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", hydrateChrome, { once: true });
+  } else {
+    hydrateChrome();
+  }
+}
