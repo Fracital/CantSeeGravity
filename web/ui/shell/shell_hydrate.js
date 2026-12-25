@@ -172,8 +172,124 @@ function renderComposerFrost() {
   drawFrostCorner(ctx, 0, h, 1, -1, 0.36 * scale, 23, 1, 21);
 }
 
-/* Exact 1:1 verbatim port of Antigravity's holiday-snow-overlay (main.js:20745-20767: hde, jde, kde, fde) */
+/* Exact 1:1 verbatim port of Antigravity's holiday-snow-overlay (main.js:20745-20768: hde, jde, kde, fde + dismiss X) */
+const SNOW_DISMISSED_KEY = "csg_snow_dismissed";
+
+function isSnowDismissed() {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem(SNOW_DISMISSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function wireSnowDismissControl(stopFn) {
+  const overlay = document.querySelector('[data-testid="holiday-snow-overlay"]');
+  const dismissBtn = document.querySelector('[data-testid="holiday-frost-dismiss-button"]');
+  if (!overlay || !dismissBtn) return;
+
+  if (isSnowDismissed()) {
+    dismissBtn.style.display = "none";
+    return;
+  }
+
+  let hoverRaf = 0;
+  let px = -1;
+  let py = -1;
+  let dismissed = false;
+
+  const setHovered = (on) => {
+    if (dismissed) return;
+    if (on) {
+      dismissBtn.setAttribute("data-hovered", "1");
+      dismissBtn.classList.remove("pointer-events-none", "opacity-0");
+      dismissBtn.classList.add("pointer-events-auto", "opacity-100");
+    } else {
+      dismissBtn.removeAttribute("data-hovered");
+      dismissBtn.classList.remove("pointer-events-auto", "opacity-100");
+      dismissBtn.classList.add("pointer-events-none", "opacity-0");
+    }
+  };
+
+  const onPointerMove = (ev) => {
+    if (dismissed || ev.buttons !== 0 || document.hidden) return;
+    px = ev.clientX;
+    py = ev.clientY;
+    if (!hoverRaf) {
+      hoverRaf = window.requestAnimationFrame(() => {
+        hoverRaf = 0;
+        if (dismissed || document.hidden) {
+          setHovered(false);
+          return;
+        }
+        const ea = document.body.hasAttribute("data-agy-theme") ? 5 : 0;
+        const r = overlay.getBoundingClientRect();
+        const topBound = r.top - ea - 96;
+        const inside = r.width > 0 && px >= r.left - 16 && px <= r.right + 16 && py >= topBound && py <= r.top + 8;
+        setHovered(inside);
+      });
+    }
+  };
+
+  const onLeave = () => {
+    if (hoverRaf) {
+      window.cancelAnimationFrame(hoverRaf);
+      hoverRaf = 0;
+    }
+    setHovered(false);
+  };
+
+  window.addEventListener("pointermove", onPointerMove, { passive: true });
+  window.addEventListener("blur", onLeave);
+  document.documentElement.addEventListener("pointerleave", onLeave);
+
+  dismissBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    dismissed = true;
+    try {
+      localStorage.setItem(SNOW_DISMISSED_KEY, "1");
+    } catch {}
+    if (typeof stopFn === "function") stopFn();
+    const snowC = document.getElementById("csg-snow-canvas");
+    if (snowC) {
+      if (snowC.getContext) {
+        const sctx = snowC.getContext("2d");
+        if (sctx) {
+          sctx.setTransform(1, 0, 0, 1, 0, 0);
+          sctx.clearRect(0, 0, snowC.width, snowC.height);
+        }
+      }
+      snowC.style.display = "none";
+      snowC.hidden = true;
+    }
+    const frostC = document.getElementById("csg-frost-canvas");
+    if (frostC) {
+      if (frostC.getContext) {
+        const fctx = frostC.getContext("2d");
+        if (fctx) {
+          fctx.setTransform(1, 0, 0, 1, 0, 0);
+          fctx.clearRect(0, 0, frostC.width, frostC.height);
+        }
+      }
+      frostC.style.display = "none";
+      frostC.hidden = true;
+    }
+    const overlayEl = document.querySelector('[data-testid="holiday-snow-overlay"]');
+    if (overlayEl) {
+      overlayEl.setAttribute("data-snow-off", "1");
+    }
+    dismissBtn.style.display = "none";
+    window.removeEventListener("pointermove", onPointerMove);
+    window.removeEventListener("blur", onLeave);
+    document.documentElement.removeEventListener("pointerleave", onLeave);
+  });
+}
+
 function startChristmasSnow() {
+  if (isSnowDismissed()) {
+    wireSnowDismissControl(null);
+    return;
+  }
   renderComposerFrost();
   const canvas = document.getElementById("csg-snow-canvas");
   if (!canvas || !canvas.getContext) return;
@@ -267,8 +383,22 @@ function startChristmasSnow() {
       });
     }
 
+    let stoppedLib = false;
+    const stopSnowLib = () => {
+      stoppedLib = true;
+      if (rafIdLib) {
+        window.cancelAnimationFrame(rafIdLib);
+        rafIdLib = 0;
+      }
+      if (timerIdLib !== null) {
+        window.clearTimeout(timerIdLib);
+        timerIdLib = null;
+      }
+    };
+    wireSnowDismissControl(stopSnowLib);
+
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && !rafIdLib && timerIdLib === null) {
+      if (!stoppedLib && !document.hidden && !rafIdLib && timerIdLib === null) {
         lastTsLib = 0;
         rafIdLib = window.requestAnimationFrame(stepLib);
       }
@@ -507,8 +637,17 @@ function startChristmasSnow() {
     rafId = window.requestAnimationFrame(step);
   };
 
+  let stoppedFallback = false;
+  wireSnowDismissControl(() => {
+    stoppedFallback = true;
+    if (rafId) {
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  });
+
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && !rafId) {
+    if (!stoppedFallback && !document.hidden && !rafId) {
       lastTs = 0;
       rafId = window.requestAnimationFrame(step);
     }
@@ -732,11 +871,43 @@ function startThreadsWallpaper() {
   draw(startMs);
 }
 
+function setupPwaInstall() {
+  if (typeof window === "undefined") return;
+  if (window.isSecureContext && typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+  let deferredPrompt = null;
+  window.addEventListener("beforeinstallprompt", (ev) => {
+    ev.preventDefault();
+    deferredPrompt = ev;
+  });
+  const installBtn = document.querySelector('#csg-pwa-install-btn, [data-testid="window-control-install"]');
+  if (installBtn) {
+    installBtn.addEventListener("click", () => {
+      if (window.CSGPwa && typeof window.CSGPwa.promptInstall === "function") {
+        window.CSGPwa.promptInstall();
+        return;
+      }
+      if (typeof window.csgTriggerPwaInstall === "function") {
+        window.csgTriggerPwaInstall();
+        return;
+      }
+      if (deferredPrompt && typeof deferredPrompt.prompt === "function") {
+        deferredPrompt.prompt();
+        deferredPrompt = null;
+        return;
+      }
+      window.dispatchEvent(new CustomEvent("csg:pwa-install-request"));
+    });
+  }
+}
+
 export function hydrateShell() {
   const body = document.body;
   trackGoogleSansFlex();
   startThreadsWallpaper();
   startChristmasSnow();
+  setupPwaInstall();
 
   const sidebarToggle = document.getElementById("sidebar-toggle");
   if (sidebarToggle) {
@@ -788,7 +959,6 @@ export function hydrateShell() {
   bindClick("projects-section-header", SHELL_EVENTS.togglePinned, "Projects");
   bindClick("conversations-section-header", SHELL_EVENTS.toggleUnread, "Conversations");
   bindClick("settings-button", SHELL_EVENTS.openSettings, "Settings");
-  bindClick("sidebar-account-footer-button", SHELL_EVENTS.openSettings, "Profile");
   bindClick("sidebar-search-button", SHELL_EVENTS.openSearch, "Search");
   bindClick("titlebar-more-actions", SHELL_EVENTS.moreActions, "MoreActions");
 

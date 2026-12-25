@@ -19,9 +19,9 @@ int main(void) {
 	const csg_uikit_surface_t *s = csg_uikit_chrome_surface();
 	assert(s != NULL);
 	assert(strcmp(s->name, "chrome") == 0);
-	assert(s->node_count == 82u);
+	assert(s->node_count == 86u);
 	assert(s->token_count == 25u);
-	assert(s->event_count == 21u);
+	assert(s->event_count == 22u);
 
 	/* Verify exact live 1829x983 rects aligned 1:1 with web/ui/chrome/index.html */
 	const csg_uikit_node_t *tl = csg_uikit_chrome_find_node(CSG_CHROME_NODE_TOP_LEFT_CLUSTER);
@@ -51,6 +51,16 @@ int main(void) {
 	assert(win_ctrl != NULL);
 	assert(!assert_f("custom_window_controls.x", win_ctrl->x, 1733.0f));
 	assert(!assert_f("custom_window_controls.w", win_ctrl->w, 96.0f));
+
+	/* Verify circular PWA install button sits immediately left of window controls without shifting them */
+	const csg_uikit_node_t *pwa_btn = csg_uikit_chrome_find_node(CSG_CHROME_NODE_PWA_INSTALL_BTN);
+	assert(pwa_btn != NULL);
+	assert(!assert_f("pwa_install.x", pwa_btn->x, 1697.0f));
+	assert(!assert_f("pwa_install.y", pwa_btn->y, 5.0f));
+	assert(!assert_f("pwa_install.w", pwa_btn->w, 30.0f));
+	assert(!assert_f("pwa_install.h", pwa_btn->h, 30.0f));
+	assert(pwa_btn->x + pwa_btn->w < win_ctrl->x);
+	assert(pwa_btn->event_id == CSG_CHROME_EV_PWA_INSTALL);
 
 	/* Verify tokens match parity/css/custom_properties.json & compiled_tailwind.css */
 	const char *close_tok = csg_uikit_chrome_find_token("--color-window-close");

@@ -32,6 +32,8 @@ export const SIDEBAR_EVENTS = {
   toggleOverview: 2124,
   selectProject: 2125,
   conversationsAdd: 2126,
+  toggleProfileMenu: 2127,
+  switchAccount: 2128,
 };
 
 /* Complete untruncated SVG paths extracted verbatim from parity/reverse/bundles/main.js */
@@ -155,6 +157,13 @@ export function mountSidebar(container, initialData = {}) {
     rows: (initialData.rows || DEFAULT_SIDEBAR_ROWS).map((r) => ({ ...r })),
     agents: (initialData.agents || DEFAULT_AGENT_ROWS).map((a) => ({ ...a })),
     folders: (initialData.folders || DEFAULT_TRUST_FOLDERS).map((f) => ({ ...f })),
+    accounts: Array.isArray(initialData.accounts)
+      ? initialData.accounts.map((a) => ({ ...a }))
+      : (typeof window !== "undefined" && window.csgAccountsApi && typeof window.csgAccountsApi.list === "function"
+          ? window.csgAccountsApi.list().map((a) => ({ ...a }))
+          : []),
+    activeAccountId: initialData.activeAccountId || null,
+    profileMenuOpen: false,
     activeId: initialData.activeId || null,
     activeProjectId: initialData.activeProjectId || null,
     projectsOpen: true,
@@ -348,8 +357,10 @@ export function mountSidebar(container, initialData = {}) {
             </div>
 
             <div id="sidebar-divider-bottom" class="mx-2 h-px shrink-0" style="background:var(--border);"></div>
-            <div id="sidebar-footer" class="flex flex-col gap-px pt-2 px-2">
+            <div id="sidebar-footer" class="flex flex-col gap-px pt-2 px-2 relative">
+              ${renderProfileBar()}
               <button type="button" id="settings-button" data-testid="settings-button" class="csg-sidebar-nav-btn">${svgHtml("settings", 16)}<span class="truncate">Settings</span></button>
+              ${renderAccountMenu()}
             </div>
           </aside>
         </div>
@@ -449,6 +460,65 @@ export function mountSidebar(container, initialData = {}) {
     bindEvents();
   }
 
+  function getActiveAccount() {
+    if (!state.accounts.length) return null;
+    if (state.activeAccountId) {
+      const found = state.accounts.find((a) => a.id === state.activeAccountId);
+      if (found) return found;
+    }
+    return state.accounts.find((a) => a.primary || a.active) || state.accounts[0];
+  }
+
+  function renderProfileBar() {
+    const acc = getActiveAccount();
+    const name = acc ? (acc.name || acc.email || "Account") : "Sign in";
+    const plan = acc && acc.plan ? acc.plan : "";
+    const avatarHtml = acc && acc.avatar
+      ? `<img class="agy-sidebar-profile-avatar" src="${escapeHtml(acc.avatar)}" alt="${escapeHtml(name)}" draggable="false" />`
+      : `<span class="agy-sidebar-profile-avatar" aria-hidden="true">${escapeHtml(name.slice(0, 1).toUpperCase())}</span>`;
+    return `
+      <button type="button" id="agy-sidebar-profile-bar" data-testid="agy-sidebar-profile-bar" aria-label="Account menu" aria-haspopup="menu" aria-expanded="${state.profileMenuOpen ? "true" : "false"}">
+        <span class="agy-sidebar-profile-left">
+          ${avatarHtml}
+          <span class="agy-sidebar-profile-text">
+            <span class="agy-sidebar-profile-name">${escapeHtml(name)}</span>
+            ${plan ? `<span class="agy-sidebar-profile-plan">&middot; ${escapeHtml(plan)}</span>` : ""}
+          </span>
+          <span class="agy-sidebar-profile-chevron" aria-hidden="true">${svgHtml("chevronDown", 12)}</span>
+        </span>
+      </button>
+    `;
+  }
+
+  function renderAccountMenu() {
+    const active = getActiveAccount();
+    const itemsHtml = state.accounts.length
+      ? state.accounts
+          .map((acc) => {
+            const isCurrent = active && acc.id === active.id;
+            const avatar = acc.avatar
+              ? `<img class="agy-sidebar-profile-avatar" src="${escapeHtml(acc.avatar)}" alt="${escapeHtml(acc.name || acc.email || "")}" draggable="false" />`
+              : `<span class="agy-sidebar-profile-avatar" aria-hidden="true">${escapeHtml((acc.name || acc.email || "A").slice(0, 1).toUpperCase())}</span>`;
+            return `
+              <button type="button" class="agy-account-menu-item" role="menuitemradio" aria-checked="${isCurrent ? "true" : "false"}" data-account-id="${escapeHtml(acc.id)}">
+                ${avatar}
+                <span class="min-w-0 flex-1 truncate">
+                  <span class="block truncate text-foreground">${escapeHtml(acc.name || acc.email || "Account")}</span>
+                  ${acc.email && acc.name ? `<span class="block truncate text-xs text-muted-foreground">${escapeHtml(acc.email)}</span>` : ""}
+                </span>
+                ${acc.plan ? `<span class="text-xs text-muted-foreground shrink-0">${escapeHtml(acc.plan)}</span>` : ""}
+              </button>
+            `;
+          })
+          .join("")
+      : `<div class="px-2 py-2 text-xs text-muted-foreground select-none">No accounts connected</div>`;
+    return `
+      <div id="agy-account-menu" data-testid="agy-account-menu" role="menu" aria-label="Accounts" class="${state.profileMenuOpen ? "" : "csg-hidden"}">
+        ${itemsHtml}
+      </div>
+    `;
+  }
+
   function renderContextMenu() {
     if (!state.contextMenu) return "";
     const { kind, id, x, y } = state.contextMenu;
@@ -512,6 +582,32 @@ export function mountSidebar(container, initialData = {}) {
     bindClick('[data-testid="plugins-button"]', SIDEBAR_EVENTS.navPlugins, "Plugins");
     bindClick('[data-testid="settings-button"]', SIDEBAR_EVENTS.openSettings, "Settings");
     bindClick('[data-testid="sidebar-search-button"]', SIDEBAR_EVENTS.openSearch, "Search");
+
+    const profileBar = container.querySelector("#agy-sidebar-profile-bar");
+    if (profileBar) {
+      profileBar.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        state.profileMenuOpen = !state.profileMenuOpen;
+        notifyCore(SIDEBAR_EVENTS.toggleProfileMenu, String(state.profileMenuOpen));
+        render();
+      });
+    }
+
+    container.querySelectorAll("#agy-account-menu [data-account-id]").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const accountId = btn.dataset.accountId;
+        state.activeAccountId = accountId;
+        state.profileMenuOpen = false;
+        if (window.csgAccountsApi && typeof window.csgAccountsApi.selectForIde === "function") {
+          window.csgAccountsApi.selectForIde(accountId);
+        }
+        const acc = getActiveAccount();
+        notifyCore(SIDEBAR_EVENTS.switchAccount, accountId);
+        window.dispatchEvent(new CustomEvent("csg:account-switch", { detail: { accountId, account: acc } }));
+        render();
+      });
+    });
 
     const projectsBtn = container.querySelector('[data-action="toggle-projects"]');
     if (projectsBtn) {
@@ -748,10 +844,16 @@ export function mountSidebar(container, initialData = {}) {
   }
 
   window.addEventListener("click", (ev) => {
+    let changed = false;
     if (state.contextMenu && !ev.target.closest('[role="menu"]')) {
       state.contextMenu = null;
-      render();
+      changed = true;
     }
+    if (state.profileMenuOpen && !ev.target.closest("#agy-account-menu") && !ev.target.closest("#agy-sidebar-profile-bar")) {
+      state.profileMenuOpen = false;
+      changed = true;
+    }
+    if (changed) render();
   });
 
   window.addEventListener("keydown", (ev) => {
@@ -815,6 +917,15 @@ export function mountSidebar(container, initialData = {}) {
     if (Array.isArray(d.rows)) state.rows = d.rows.map((r) => ({ ...r }));
     if (Array.isArray(d.agents)) state.agents = d.agents.map((a) => ({ ...a }));
     if (Array.isArray(d.folders)) state.folders = d.folders.map((f) => ({ ...f }));
+    if (Array.isArray(d.accounts)) state.accounts = d.accounts.map((a) => ({ ...a }));
+    if (typeof d.activeAccountId === "string") state.activeAccountId = d.activeAccountId;
+    render();
+  });
+
+  window.addEventListener("csg:accounts-updated", (ev) => {
+    const d = ev.detail || {};
+    if (Array.isArray(d.accounts)) state.accounts = d.accounts.map((a) => ({ ...a }));
+    if (typeof d.activeAccountId === "string") state.activeAccountId = d.activeAccountId;
     render();
   });
 
@@ -828,6 +939,11 @@ export function mountSidebar(container, initialData = {}) {
     },
     setConversations(rows) {
       state.rows = Array.isArray(rows) ? rows.map((r) => ({ ...r })) : [];
+      render();
+    },
+    setAccounts(accounts, activeAccountId = null) {
+      state.accounts = Array.isArray(accounts) ? accounts.map((a) => ({ ...a })) : [];
+      if (activeAccountId) state.activeAccountId = activeAccountId;
       render();
     },
   };

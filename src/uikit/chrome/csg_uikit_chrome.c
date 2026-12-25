@@ -213,7 +213,21 @@ static const csg_uikit_node_t k_chrome_nodes[] = {
 	{ CSG_CHROME_NODE_FX_BG_CANVAS, CSG_CHROME_NODE_FX_BG_HOST, "canvas",
 	  "agy-fx-bg-canvas", "agy-fx-bg-canvas", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	{ CSG_CHROME_NODE_FX_BG_DIM, CSG_CHROME_NODE_FX_BG_HOST, "div",
-	  "agy-fx-bg-dim", "", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 }
+	  "agy-fx-bg-dim", "", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	/* Circular PWA install/download button left of window controls (1697,5,30,30; traffic lights unshifted at 1733) */
+	{ CSG_CHROME_NODE_PWA_INSTALL_BTN, CSG_CHROME_NODE_ROOT, "button",
+	  "window-control-install", "agy-tabstrip-action agy-tabstrip-install-btn", "",
+	  1697.0f, 5.0f, 30.0f, 30.0f, CSG_CHROME_EV_PWA_INSTALL, CSG_CHROME_EVMASK_CLICK },
+	{ CSG_CHROME_NODE_PWA_INSTALL_ID, CSG_CHROME_NODE_ROOT, "button",
+	  "csg-pwa-install-btn", "agy-tabstrip-action agy-tabstrip-install-btn", "",
+	  1697.0f, 5.0f, 30.0f, 30.0f, 0, 0 },
+	/* 5th top-right utility icon: Open Editor (main.js open-editor-single, 28x28 rounded-full) */
+	{ CSG_CHROME_NODE_OPEN_EDITOR_BTN, CSG_CHROME_NODE_PANE_TOOLBAR, "button",
+	  "open-editor-single", "agy-button agy-button-icon-lg", "",
+	  0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_CHROME_NODE_OPEN_EDITOR_ID, CSG_CHROME_NODE_PANE_TOOLBAR, "button",
+	  "titlebar-open-editor", "agy-button agy-button-icon-lg", "",
+	  0.0f, 0.0f, 0.0f, 0.0f, 0, 0 }
 };
 
 /*
@@ -266,6 +280,7 @@ static const csg_uikit_event_binding_t k_chrome_events[] = {
 	{ CSG_CHROME_EV_MM_RESNAP,          "click",       "chrome.multimonitor.resnap" },
 	{ CSG_CHROME_EV_MM_REBALANCE,       "click",       "chrome.multimonitor.rebalance" },
 	{ CSG_CHROME_EV_SSH_SWITCH_LOCAL,   "click",       "chrome.ssh.switch_local" },
+	{ CSG_CHROME_EV_PWA_INSTALL,        "click",       "chrome.pwa.install" },
 	{ CSG_CHROME_EV_TOGGLE_SIDEBAR,     "click",       "shell.toggle_sidebar" },
 	{ CSG_CHROME_EV_OPEN_SEARCH,        "click",       "shell.open_search" },
 	{ CSG_CHROME_EV_TOGGLE_AUX_PANEL,   "click",       "shell.toggle_aux_panel" },

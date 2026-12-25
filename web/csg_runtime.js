@@ -364,7 +364,98 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
   return rt;
 }
 
+function initPwa() {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  if (window.CSGPwa && window.CSGPwa._initialized) return;
+
+  let deferredPrompt = null;
+  let installed = Boolean(
+    window.matchMedia?.("(display-mode: standalone)")?.matches ||
+    window.navigator?.standalone === true
+  );
+  let swRegPromise = null;
+
+  function emitState() {
+    const detail = {
+      canInstall: Boolean(deferredPrompt) && !installed,
+      installed,
+    };
+    window.dispatchEvent(new CustomEvent("csg:pwa-state", { detail }));
+    const btns = document.querySelectorAll(
+      '[data-csg-action="pwa.install"], [data-testid="pwa-install-btn"], [data-testid="window-control-install"], #csg-pwa-install-btn'
+    );
+    for (const btn of btns) {
+      btn.dataset.pwaCanInstall = detail.canInstall ? "1" : "0";
+      btn.dataset.pwaInstalled = detail.installed ? "1" : "0";
+    }
+  }
+
+  window.addEventListener("beforeinstallprompt", (ev) => {
+    ev.preventDefault();
+    deferredPrompt = ev;
+    emitState();
+  });
+
+  window.addEventListener("appinstalled", () => {
+    deferredPrompt = null;
+    installed = true;
+    emitState();
+  });
+
+  const canRegisterSw =
+    "serviceWorker" in navigator &&
+    (window.location.protocol === "https:" ||
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1");
+  if (canRegisterSw) {
+    swRegPromise = navigator.serviceWorker
+      .register("/sw.js", { scope: "/" })
+      .catch((err) => {
+        console.warn("[csg-pwa] service worker registration failed:", err);
+        return null;
+      });
+  }
+
+  window.CSGPwa = {
+    _initialized: true,
+    canInstall: () => Boolean(deferredPrompt) && !installed,
+    isInstalled: () => installed,
+    getRegistration: () => swRegPromise,
+    async install() {
+      if (deferredPrompt) {
+        const promptEv = deferredPrompt;
+        deferredPrompt = null;
+        await promptEv.prompt();
+        const choice = await promptEv.userChoice;
+        if (choice?.outcome === "accepted") installed = true;
+        emitState();
+        return choice || { outcome: "accepted" };
+      }
+      window.dispatchEvent(
+        new CustomEvent("csg:pwa-install-fallback", {
+          detail: { installed, canInstall: false },
+        })
+      );
+      return { outcome: installed ? "installed" : "unsupported" };
+    },
+  };
+
+  document.addEventListener("click", (ev) => {
+    const target = ev.target?.closest?.(
+      '[data-csg-action="pwa.install"], [data-testid="pwa-install-btn"], [data-testid="window-control-install"], #csg-pwa-install-btn'
+    );
+    if (!target) return;
+    ev.preventDefault();
+    window.CSGPwa.install().catch((err) =>
+      console.warn("[csg-pwa] install prompt failed:", err)
+    );
+  });
+
+  emitState();
+}
+
 if (typeof window !== "undefined" && typeof document !== "undefined") {
+  initPwa();
   window.addEventListener("DOMContentLoaded", () => {
     bootBrowser().catch((err) => console.error("[csg-web]", err));
   });

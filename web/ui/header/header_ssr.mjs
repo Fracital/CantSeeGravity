@@ -10,7 +10,7 @@
  *   - parity/assets/svg_icons.json ([0], [2], [71], [72], [85], [86], [87])
  */
 
-import { getTabstripWinControlsHtml } from '../chrome/tabstrip_wincontrols.mjs';
+import { getTabstripWinControlsHtml, getOpenEditorButtonHtml } from '../chrome/tabstrip_wincontrols.mjs';
 import { getJointIconSvg } from '../brand/delivery.mjs';
 
 /* Runtime-driven tab list: zero hardcoded project or conversation tabs. */
@@ -78,6 +78,7 @@ export function renderHeaderRowHtml() {
     '  <div class="csg-header-center-drag" data-testid="titlebar-service-announcement-slot"></div>',
     '  <div class="csg-pane-titlebar-toolbar csg-no-drag" data-testid="pane-titlebar-toolbar">',
     `    <button type="button" class="csg-icon-btn" data-testid="titlebar-more-actions" aria-label="More actions" aria-haspopup="menu" aria-expanded="false">${SVG_MORE_VERT}</button>`,
+    `    ${getOpenEditorButtonHtml()}`,
     `    <button type="button" class="csg-icon-btn" data-testid="titlebar-extension-shortcut" aria-label="Hotbox" title="Hotbox">${SVG_HOTBOX_JOINT}</button>`,
     `    <button type="button" class="csg-icon-btn" data-testid="header-history-button" aria-label="History" title="History">${SVG_HISTORY}</button>`,
     `    <button type="button" class="csg-icon-btn" data-testid="toggle-aux-sidebar" aria-label="Toggle Side Panel" aria-expanded="false">${SVG_AUX_TOGGLE}</button>`,

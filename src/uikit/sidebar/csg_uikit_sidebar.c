@@ -91,7 +91,7 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 	{
 		CSG_SIDEBAR_NODE_LIST_SCROLL, CSG_SIDEBAR_NODE_PANE, "div", "conversation-list-sidebar",
 		"relative w-full h-full overflow-y-auto overscroll-none outline-none px-2", "",
-		0.0f, 165.0f, 256.0f, 760.5f, 0, 0
+		0.0f, 165.0f, 256.0f, 723.5f, 0, 0
 	},
 	/* geom[43] data-testid=pinned-section-header (hidden unless inboxMode=true) */
 	{
@@ -183,13 +183,13 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 	{
 		CSG_SIDEBAR_NODE_DIVIDER_BOTTOM, CSG_SIDEBAR_NODE_PANE, "div", "sidebar-divider-bottom",
 		"mx-2 h-px shrink-0", "",
-		7.0f, 936.0f, 242.0f, 1.0f, 0, 0
+		7.0f, 899.0f, 242.0f, 1.0f, 0, 0
 	},
 	/* geom[743] sidebar footer container */
 	{
 		CSG_SIDEBAR_NODE_FOOTER, CSG_SIDEBAR_NODE_PANE, "div", "sidebar-footer",
 		"flex flex-col gap-px pt-2 px-2", "",
-		0.0f, 937.0f, 256.0f, 39.0f, 0, 0
+		0.0f, 900.0f, 256.0f, 76.0f, 0, 0
 	},
 	/* geom[744] controls[68] data-testid=settings-button */
 	{
@@ -393,7 +393,10 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 	{ CSG_SIDEBAR_NODE_AGENT_BACKLOG_BADGE, CSG_SIDEBAR_NODE_AGENT_ROW_TRAILING, "span", "sidebar-agent-backlog-badge", "rounded-full bg-sidebar-secondary px-1.5 text-[11px] text-muted-foreground", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_AGENT_PROV_SPINNER, CSG_SIDEBAR_NODE_AGENT_ROW_TRAILING, "span", "sidebar-agent-provisioning-spinner", "text-xs text-muted-foreground", "...", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_PROJECT_CTX_MENU, CSG_SIDEBAR_NODE_SPLIT, "div", "sidebar-project-context-menu", "csg-popover-card", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
-	{ CSG_SIDEBAR_NODE_CONVERSATION_CTX_MENU, CSG_SIDEBAR_NODE_SPLIT, "div", "sidebar-conversation-context-menu", "csg-popover-card", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 }
+	{ CSG_SIDEBAR_NODE_CONVERSATION_CTX_MENU, CSG_SIDEBAR_NODE_SPLIT, "div", "sidebar-conversation-context-menu", "csg-popover-card", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	/* live.css:4000-4160 #agy-sidebar-profile-bar and #agy-account-menu */
+	{ CSG_SIDEBAR_NODE_PROFILE_BAR, CSG_SIDEBAR_NODE_FOOTER, "button", "agy-sidebar-profile-bar", "agy-sidebar-profile-bar", "", 7.0f, 907.0f, 242.0f, 36.0f, CSG_SIDEBAR_EV_TOGGLE_PROFILE_MENU, CSG_SIDEBAR_EVMASK_CLICK },
+	{ CSG_SIDEBAR_NODE_ACCOUNT_MENU, CSG_SIDEBAR_NODE_FOOTER, "div", "agy-account-menu", "csg-hidden", "", 0.0f, 0.0f, 0.0f, 0.0f, CSG_SIDEBAR_EV_SWITCH_ACCOUNT, CSG_SIDEBAR_EVMASK_CLICK }
 };
 
 /*
@@ -470,7 +473,9 @@ static const csg_uikit_event_binding_t k_sidebar_events[] = {
 	{ CSG_SIDEBAR_EV_DISMISS_OVERLAY,    "click", "sidebar.dismiss_overlay" },
 	{ CSG_SIDEBAR_EV_TOGGLE_OVERVIEW,    "click", "sidebar.toggle_overview" },
 	{ CSG_SIDEBAR_EV_SELECT_PROJECT,     "click", "sidebar.select_project" },
-	{ CSG_SIDEBAR_EV_CONVERSATIONS_ADD,  "click", "sidebar.conversations_add" }
+	{ CSG_SIDEBAR_EV_CONVERSATIONS_ADD,  "click", "sidebar.conversations_add" },
+	{ CSG_SIDEBAR_EV_TOGGLE_PROFILE_MENU,"click", "sidebar.toggle_profile_menu" },
+	{ CSG_SIDEBAR_EV_SWITCH_ACCOUNT,     "click", "sidebar.switch_account" }
 };
 
 /* No hardcoded projects or conversations; populated dynamically from runtime state */

@@ -27,11 +27,16 @@ static const csg_uikit_node_t k_motion_nodes[] = {
 		1003u, 1000u, "button", "csg-seasonal-hat-toggle", "csg-seasonal-hat-control",
 		"", 612.0f, 832.0f, 70.0f, 42.0f, 1001u, (uint8_t)(1u << 1) /* CSG_EV_CLICK */
 	},
+	{
+		1004u, 1001u, "button", "csg-snow-dismiss-btn", "csg-snow-dismiss-btn",
+		"", 1424.0f, 681.0f, 20.0f, 20.0f, 1003u, (uint8_t)(1u << 1) /* CSG_EV_CLICK */
+	},
 };
 
 static const csg_uikit_event_binding_t k_motion_events[] = {
 	{ 1001u, "click", "motion.toggle_seasonal_hat" },
 	{ 1002u, "change", "motion.set_reduced_motion" },
+	{ 1003u, "click", "motion.dismiss_snow" },
 };
 
 static const csg_uikit_surface_t k_motion_surface = {

@@ -101,6 +101,22 @@ typedef struct csg_menu_def {
 	const csg_menu_item_t *items;
 } csg_menu_def_t;
 
+typedef struct csg_menu_metrics {
+	float panel_border_px;    /* 1.0px (compiled_tailwind.css:14969 --glass-border) */
+	float panel_padding_px;   /* 4.0px (p-1, captures/09_composer_plus_menu.json) */
+	float panel_gap_px;       /* 1.0px (gap-px) */
+	float panel_radius_px;    /* 12.0px (compiled_tailwind.css:15000 --nux-radius-md) */
+	float overlay_inset_px;   /* 5.0px (compiled_tailwind.css:15109 --nux-overlay-inset) */
+	float item_radius_px;     /* 7.0px (calc(12px - 5px), compiled_tailwind.css:15113) */
+	float item_row_h_px;      /* 26.5625px single-line row (captures/09_composer_plus_menu.json) */
+	float item_two_line_h_px; /* 46.5625px two-line row (captures/10_execution_mode_menu.json) */
+	float item_pad_y_px;      /* 4.0px */
+	float item_pad_r_px;      /* 8.0px */
+	float item_pad_l_icon_px; /* 6.0px ([&:has(>svg:first-child)]:pl-1.5) */
+	float item_gap_px;        /* 6.0px (gap-1.5) */
+	float icon_btn_radius_px; /* 9999.0px (compiled_tailwind.css:15004 --nux-radius-pill, 74/74 computed_styles.json) */
+} csg_menu_metrics_t;
+
 typedef struct csg_uikit_menus_desc {
 	uint32_t                   abi_version;
 	float                      viewport_w;
@@ -108,6 +124,7 @@ typedef struct csg_uikit_menus_desc {
 	const csg_uikit_surface_t *surface;
 	uint16_t                   menu_count;
 	const csg_menu_def_t      *menus;
+	const csg_menu_metrics_t  *metrics;
 } csg_uikit_menus_desc_t;
 
 /* Shared VDOM surface descriptor consumed directly by csg_vdom_mount_surface() */

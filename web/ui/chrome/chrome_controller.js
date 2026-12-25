@@ -72,6 +72,7 @@ export const CHROME_EVENTS = Object.freeze({
   MM_RESNAP: 1722,
   MM_REBALANCE: 1723,
   SSH_SWITCH_LOCAL: 1724,
+  PWA_INSTALL: 1718,
 });
 
 function notifyCore(eventId, detail = "") {
@@ -816,6 +817,38 @@ export function hydrateChrome() {
   document.getElementById("mm-rebalance-btn")?.addEventListener("click", () => {
     void mm.bridge.rebalanceNow();
   });
+
+  /* PWA Install button immediately left of window controls (#786 item 6) */
+  let deferredInstallPrompt = null;
+  window.addEventListener("beforeinstallprompt", (ev) => {
+    ev.preventDefault();
+    deferredInstallPrompt = ev;
+    const installBtn = document.querySelector('[data-testid="window-control-install"]');
+    if (installBtn) installBtn.dataset.installReady = "1";
+    appendLog("pwa beforeinstallprompt captured");
+  });
+
+  const triggerPwaInstall = async () => {
+    notifyCore(CHROME_EVENTS.PWA_INSTALL, "install");
+    if (deferredInstallPrompt && typeof deferredInstallPrompt.prompt === "function") {
+      await deferredInstallPrompt.prompt();
+      deferredInstallPrompt = null;
+      appendLog("pwa install prompt shown");
+      return true;
+    }
+    window.dispatchEvent(new CustomEvent("csg:pwa-install-request"));
+    appendLog("pwa install requested");
+    return false;
+  };
+  window.csgTriggerPwaInstall = triggerPwaInstall;
+
+  const installBtn = document.querySelector('[data-testid="window-control-install"]');
+  if (installBtn) {
+    installBtn.addEventListener("mousedown", (e) => e.preventDefault());
+    installBtn.addEventListener("click", () => {
+      void triggerPwaInstall();
+    });
+  }
 
   /* SSH Machine Switcher (ui-shell-0001..0002) */
   document.querySelector('[data-testid="ssh-machine-switcher-this-computer"]')?.addEventListener("click", () => {

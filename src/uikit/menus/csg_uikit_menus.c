@@ -518,13 +518,30 @@ static const csg_uikit_surface_t k_menus_surface = {
 	sizeof(k_menu_events) / sizeof(k_menu_events[0])
 };
 
+static const csg_menu_metrics_t k_menu_metrics = {
+	1.0f,       /* panel_border_px */
+	4.0f,       /* panel_padding_px */
+	1.0f,       /* panel_gap_px */
+	12.0f,      /* panel_radius_px */
+	5.0f,       /* overlay_inset_px */
+	7.0f,       /* item_radius_px */
+	26.5625f,   /* item_row_h_px */
+	46.5625f,   /* item_two_line_h_px */
+	4.0f,       /* item_pad_y_px */
+	8.0f,       /* item_pad_r_px */
+	6.0f,       /* item_pad_l_icon_px */
+	6.0f,       /* item_gap_px */
+	9999.0f     /* icon_btn_radius_px */
+};
+
 static const csg_uikit_menus_desc_t k_menus_desc = {
 	CSG_UIKIT_MENUS_ABI_VERSION,
 	1829.0f,
 	983.0f,
 	&k_menus_surface,
 	(uint16_t)(sizeof(k_menus) / sizeof(k_menus[0])),
-	k_menus
+	k_menus,
+	&k_menu_metrics
 };
 
 const csg_uikit_surface_t *csg_uikit_menus_surface(void) {

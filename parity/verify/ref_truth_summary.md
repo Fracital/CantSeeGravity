@@ -1,7 +1,7 @@
 # Reference-Truth Audit (Shipped dist/web/index.html vs Captured Antigravity)
 
 Viewport: 1829x983
-Result: total=21 pass=21 fail=0
+Result: total=27 pass=27 fail=0
 
 | Check | Seat | Reference Anchor | Expected | Actual | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -26,3 +26,9 @@ Result: total=21 pass=21 fail=0
 | tabstrip_container_and_states | @tabstrip-port @ui-motion | parity/css/stylesheets/live.css:4669-4694,5459-5502 | h=36px pad=5px/10px gap=8px spin=true age=true | h=36px pad=5px/10px gap=8px spin=true age=true | PASS |
 | composer_click_to_focus | @ui-composer @ui-shell | parity/css/stylesheets/live.css:2262-2318 + master #759 | hitIsInput=true activeElement=composer input | found=true pt=(776,853) hit=input#csg-shell-prompt hitIsInput=true active=input#csg-shell-prompt activeIsInput=true stack=[input#csg-shell-prompt.csg-composer-input.no-focus-ring(pe=auto,z=1),div#agent-input-box.surface-composer-card.csg-composer-frame(pe=auto,z=auto),div.relative.w-full(pe=auto,z=auto)] | PASS |
 | composer_focus_ring | @ui-composer @ui-assets @ui-motion | parity/css/stylesheets/live.css:2262-2318 + compiled_tailwind.css:14131-14134 | input(outline=none border=0px shadow=none) card(outline=none border=1px) outer(outline=none border=0px shadow=none) ringToken!=red | input(ol=none/3px bd=0px sh=none) card(ol=none/3px bd=1px/rgb(48, 63, 54) sh=rgba(0, 0, 0, 0.16) 0px 8px 28px 0px) outer(ol=none/3px bd=0px sh=none) ring=(rgb(255 255 255 / 0.10) / rgb(255 255 255 / 0.25)) | PASS |
+| snow_hover_dismiss | @ui-motion @ui-shell | parity/css/stylesheets/live.css:2110-2115 + master #786 item 1 | btn found, pe=auto, hitIsBtn=true, click dismisses snow | found=true pe=auto hitIsBtn=true dismissed=true | PASS |
+| pfp_dropdown_open_switch | @ui-sidebar @ui-accounts | parity/css/stylesheets/live.css:245-305,4011-4015 + master #786 item 2 | menu open=true itemCount>=1 | pfpFound=true open=true id= items=3 size=236x92 | PASS |
+| menu_dropdown_thickness | @ui-menus | parity/css/stylesheets/live.css:245-261 | border=1px pad=4-6px radius=8-12px shadow!=none | open=true bd=1px pad=4px rad=12px itemH=27px shadow=true | PASS |
+| pwa_manifest_and_sw | @ui-brand @web | master #786 item 5 | manifest=200 standalone=true 192+512+maskable iconsOk=true appleIcon=true sw>=1 | link=true status=200 standalone=true 192=true 512=true maskable=true iconsOk=true apple=true sw=1 | PASS |
+| header_install_download_icon | @ui-chrome @ui-brand @web | master #786 item 6 | found=true hasSvg=true leftOfWinBtns=true | found=true id=csg-pwa-install-btn rect=[1683,3,30,30] hasSvg=true leftOfWin=true | PASS |
+| icon_buttons_circular | @ui-assets @ui-brand @ui-composer @ui-menus | parity/css/stylesheets/compiled_tailwind.css:15047-15048 + master #786 item 7 | squareIconBtns=0 (radius>=12px) | total=8 square=0 [] | PASS |

@@ -109,8 +109,14 @@ body {
 }
 
 #csg-composer-card {
+  padding: 3px !important;
+  box-sizing: border-box;
   border-radius: 20px;
   background-color: var(--card);
+}
+
+#csg-composer-frost-wrap {
+  inset: -1px !important;
 }
 
 /* Snow canvas geometry: (639, 732, 800x124) relative to .surface-composer (655, 833, 768x118) */
@@ -230,6 +236,20 @@ body {
 #csg-composer-mic-btn[data-recording="true"] {
   color: var(--accent, #e23a3a);
   background-color: var(--secondary);
+}
+
+/* Add Context (+) filled coral-red circular button in Christmas theme (#800/#813, 5c832def.jpg) */
+[data-theme="christmas"] #csg-composer-plus-btn,
+body[data-agy-theme="christmas"] #csg-composer-plus-btn {
+  background-color: #f13941;
+  color: #ffffff;
+  border-radius: 9999px;
+}
+
+[data-theme="christmas"] #csg-composer-plus-btn:hover,
+body[data-agy-theme="christmas"] #csg-composer-plus-btn:hover {
+  background-color: #e23a3a;
+  color: #ffffff;
 }
 
 /* Unified 14x14 model family icon box, baseline, and 6px gap (#366 @ui-brand contract, live.css:1471-1515) */

@@ -145,6 +145,12 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
 
 html.agy-custom-theme-active #sidebar-pane {
   background-color: var(--agy-theme-sidebar, #0b1d15);
+  border-right: 0 !important;
+}
+
+html.agy-custom-theme-active #sidebar-footer {
+  background: linear-gradient(to bottom, #181f17, #1c1f18);
+  flex-shrink: 0;
 }
 
 html.agy-custom-theme-active a#new-conversation-button,
@@ -196,7 +202,7 @@ html.agy-custom-theme-active a#plugins-button {
   color: var(--muted-foreground);
   cursor: pointer;
   padding: 0;
-  border-radius: 6px;
+  border-radius: 9999px;
 }
 
 .csg-icon-btn:hover {
@@ -345,4 +351,144 @@ body[data-aux-open="true"] .csg-aux-panel {
 
 .csg-hidden {
   display: none !important;
+}
+
+/* Verbatim sidebar profile bar and account menu from parity/css/stylesheets/live.css:4000-4160 */
+#agy-sidebar-profile-bar {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--agy-theme-fg, var(--foreground));
+  cursor: pointer;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+#agy-sidebar-profile-bar:hover,
+#agy-sidebar-profile-bar[aria-expanded="true"] {
+  background: var(--sidebar-muted);
+}
+
+#agy-sidebar-profile-bar:focus,
+#agy-sidebar-profile-bar:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.agy-sidebar-profile-left {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.agy-sidebar-profile-avatar {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: 9999px;
+  object-fit: cover;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--sidebar-secondary);
+  color: var(--foreground);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.agy-sidebar-profile-text {
+  display: inline-flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  line-height: 1.25;
+}
+
+.agy-sidebar-profile-name {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--agy-theme-fg, var(--foreground));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.agy-sidebar-profile-plan {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--agy-theme-fg-muted, var(--muted-foreground));
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: 5px;
+}
+
+.agy-sidebar-profile-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  margin-left: 4px;
+  flex-shrink: 0;
+  color: var(--agy-theme-fg-muted, #a7a39a);
+  opacity: 0.85;
+  transition: transform 140ms ease, opacity 140ms ease;
+}
+
+#agy-sidebar-profile-bar[aria-expanded="true"] .agy-sidebar-profile-chevron {
+  transform: rotate(180deg);
+  opacity: 1;
+}
+
+#agy-account-menu {
+  position: absolute;
+  bottom: 76px;
+  left: 8px;
+  z-index: 8000;
+  min-width: 248px;
+  max-width: 290px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.55);
+}
+
+.agy-account-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agy-account-menu-item:hover,
+.agy-account-menu-item[aria-checked="true"] {
+  background: var(--sidebar-secondary);
 }

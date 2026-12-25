@@ -1,0 +1,370 @@
+/*
+ * 1:1 Antigravity Sidebar Profile Bar Account Switcher Dropdown (#agy-account-menu).
+ *
+ * Grounded in:
+ *   - parity/css/stylesheets/live.css:3969-4240 (#agy-sidebar-profile-bar, #agy-account-menu)
+ *   - parity/dom/geometry.json (sidebar footer rect 8,943 240x32 at 1829x983)
+ *   - parity/reverse/asar/dist/preload.js:2384-2416 (window.agyAccountBridge)
+ *   - src/accounts/csg_accounts.h (csg_accounts_set_primary, CSG_ROLE_PRIMARY/ROTATION)
+ *
+ * Zero npm, zero bundler, plain ASCII.
+ */
+(function () {
+  "use strict";
+
+  const STORAGE_KEY = "csg.accounts.active_primary_id";
+
+  function makeMonogramAvatar(initials, bgHex) {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">' +
+      '<rect width="48" height="48" rx="24" fill="' + bgHex + '"/>' +
+      '<text x="24" y="29" text-anchor="middle" fill="#FFFFFF" ' +
+      'font-family="system-ui,-apple-system,sans-serif" font-size="18" font-weight="600">' +
+      initials + "</text></svg>";
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+
+  const DEFAULT_ACCOUNTS = [
+    {
+      id: "acct-primary",
+      email: "tickletickets@outlook.com",
+      displayName: "Darcy Reed",
+      provider: "antigravity",
+      planTier: "Google AI Ultra",
+      shortTier: "Ultra",
+      role: "primary",
+      quotaPct: 90,
+      avatarSrc: "/assets/images/darcy-avatar.8e9769ba.png"
+    },
+    {
+      id: "acct-rot-1",
+      email: "dingallen47@gmail.com",
+      displayName: "Ding Allen",
+      provider: "antigravity",
+      planTier: "Google AI Ultra",
+      shortTier: "Ultra",
+      role: "rotation",
+      quotaPct: 100,
+      avatarSrc: makeMonogramAvatar("DA", "#2F71E3")
+    },
+    {
+      id: "acct-aistudio-1",
+      email: "studio-rot@gmail.com",
+      displayName: "AI Studio Pool",
+      provider: "ai-studio",
+      planTier: "Google AI Pro",
+      shortTier: "Pro",
+      role: "rotation",
+      quotaPct: 100,
+      avatarSrc: makeMonogramAvatar("AS", "#34A853")
+    },
+    {
+      id: "acct-claude-1",
+      email: "claude-max@anthropic.local",
+      displayName: "Claude Code",
+      provider: "claude-code",
+      planTier: "Claude Max",
+      shortTier: "Max",
+      role: "rotation",
+      quotaPct: 88,
+      avatarSrc: makeMonogramAvatar("CC", "#D97757")
+    },
+    {
+      id: "acct-chatgpt-1",
+      email: "chatgpt-pro@openai.local",
+      displayName: "ChatGPT Web",
+      provider: "chatgpt-web",
+      planTier: "ChatGPT Plus",
+      shortTier: "Plus",
+      role: "rotation",
+      quotaPct: 95,
+      avatarSrc: makeMonogramAvatar("CG", "#10A37F")
+    }
+  ];
+
+  function ensureStyles() {
+    if (document.getElementById("csg-profile-dropdown-style")) return;
+    const style = document.createElement("style");
+    style.id = "csg-profile-dropdown-style";
+    style.textContent =
+      "#agy-account-menu{" +
+      "position:fixed;z-index:100020;min-width:256px;max-width:290px;padding:6px;" +
+      "border-radius:12px;border:1px solid var(--card-border,rgb(255 255 255 / 0.08));" +
+      "background:var(--card,#131317);color:var(--foreground,#FFFFFF);" +
+      "box-shadow:0 16px 40px -12px rgb(0 0 0 / 0.65),0 2px 8px -2px rgb(0 0 0 / 0.4);" +
+      "font-family:var(--font-sans,system-ui,-apple-system,sans-serif);font-size:13px;" +
+      "display:flex;flex-direction:column;gap:2px;box-sizing:border-box;" +
+      "}" +
+      "#agy-account-menu[hidden]{display:none !important;}" +
+      "#agy-account-menu .agy-menu-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 8px 8px;border-bottom:1px solid var(--border,rgb(255 255 255 / 0.06));margin-bottom:4px;}" +
+      "#agy-account-menu .agy-menu-identity{display:inline-flex;align-items:baseline;gap:5px;min-width:0;overflow:hidden;}" +
+      "#agy-account-menu .agy-menu-title{font-size:13px;font-weight:600;color:var(--foreground,#FFFFFF);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}" +
+      "#agy-account-menu .agy-menu-plan{font-size:12px;color:var(--muted-foreground,#87888F);white-space:nowrap;flex-shrink:0;}" +
+      "#agy-account-menu .agy-acct-menu-item{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 8px;border:none;border-radius:8px;background:transparent;color:var(--foreground,#FFFFFF);cursor:pointer;text-align:left;font:inherit;box-sizing:border-box;transition:background-color 120ms ease;}" +
+      "#agy-account-menu .agy-acct-menu-item:hover{background:var(--secondary,rgb(255 255 255 / 0.075));}" +
+      "#agy-account-menu .agy-acct-menu-item[aria-checked='true']{background:var(--sidebar-secondary,rgb(255 255 255 / 0.09));}" +
+      "#agy-account-menu .agy-acct-item-avatar{width:24px;height:24px;border-radius:9999px;object-fit:cover;flex:0 0 24px;display:block;}" +
+      "#agy-account-menu .agy-acct-item-meta{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;line-height:1.25;}" +
+      "#agy-account-menu .agy-acct-item-name{font-size:13px;font-weight:500;color:var(--foreground,#FFFFFF);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}" +
+      "#agy-account-menu .agy-acct-item-sub{font-size:11px;color:var(--muted-foreground,#87888F);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}" +
+      "#agy-account-menu .agy-acct-item-check{width:14px;height:14px;flex:0 0 14px;color:var(--success,#7aae66);display:inline-flex;align-items:center;justify-content:center;}" +
+      "#agy-account-menu .agy-acct-menu-sep{height:1px;background:var(--border,rgb(255 255 255 / 0.06));margin:4px 4px;}" +
+      "#agy-account-menu .agy-acct-menu-action{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 8px;border:none;border-radius:6px;background:transparent;color:var(--secondary-foreground,#BCBDC6);cursor:pointer;text-align:left;font-size:12px;font-weight:500;}" +
+      "#agy-account-menu .agy-acct-menu-action:hover{background:var(--secondary,rgb(255 255 255 / 0.075));color:var(--foreground,#FFFFFF);}";
+    document.head.appendChild(style);
+  }
+
+  function mountProfileDropdown(triggerEl, opts) {
+    const trigger = triggerEl ||
+      document.getElementById("agy-sidebar-profile-bar") ||
+      document.getElementById("sidebar-account-footer-button");
+    if (!trigger) return null;
+    if (trigger.dataset.csgProfileDropdownBound === "1") {
+      return trigger._csgProfileDropdownApi || null;
+    }
+    const existingMenu = document.getElementById("agy-account-menu");
+    if (existingMenu && existingMenu.dataset.owner && existingMenu.dataset.owner !== "ui-accounts") {
+      return null;
+    }
+    trigger.dataset.csgProfileDropdownBound = "1";
+    ensureStyles();
+
+    const accounts = (opts && Array.isArray(opts.accounts) && opts.accounts.length > 0)
+      ? opts.accounts.map((a) => Object.assign({}, a))
+      : DEFAULT_ACCOUNTS.map((a) => Object.assign({}, a));
+
+    let savedId = null;
+    try { savedId = window.localStorage.getItem(STORAGE_KEY); } catch (_e) {}
+    if (savedId && accounts.some((a) => a.id === savedId)) {
+      for (const a of accounts) {
+        a.role = a.id === savedId ? "primary" : "rotation";
+      }
+    }
+
+    function getActive() {
+      return accounts.find((a) => a.role === "primary") || accounts[0];
+    }
+
+    let menu = document.getElementById("agy-account-menu");
+    if (!menu) {
+      menu = document.createElement("div");
+      menu.id = "agy-account-menu";
+      menu.dataset.owner = "ui-accounts";
+      menu.setAttribute("role", "menu");
+      menu.setAttribute("aria-label", "Account switcher");
+      menu.hidden = true;
+      document.body.appendChild(menu);
+    }
+
+    function syncTriggerUi(active) {
+      if (!active) return;
+      trigger.setAttribute("aria-label", "Account menu: " + active.displayName + ", " + active.shortTier);
+      const nameEl = trigger.querySelector("#sidebar-account-name, .agy-sidebar-profile-name");
+      if (nameEl) nameEl.textContent = active.displayName;
+      const tierEl = trigger.querySelector("#sidebar-account-tier, .agy-sidebar-profile-plan");
+      if (tierEl) tierEl.textContent = "\u00b7 " + active.shortTier;
+      const imgEl = trigger.querySelector("img.agy-sidebar-profile-avatar, #sidebar-account-avatar img");
+      if (imgEl) {
+        imgEl.src = active.avatarSrc;
+        imgEl.alt = active.displayName;
+      }
+    }
+
+    async function selectAccount(accountId) {
+      const target = accounts.find((a) => a.id === accountId || a.email === accountId);
+      if (!target) return false;
+
+      if (window.csgAccountsApi && typeof window.csgAccountsApi.setPrimary === "function") {
+        window.csgAccountsApi.setPrimary(target.id);
+      }
+      if (window.agyAccountBridge && typeof window.agyAccountBridge.switchProfile === "function") {
+        try { await window.agyAccountBridge.switchProfile(target.id, { setPrimary: true }); } catch (_e) {}
+      }
+
+      for (const a of accounts) {
+        a.role = a.id === target.id ? "primary" : "rotation";
+      }
+      try { window.localStorage.setItem(STORAGE_KEY, target.id); } catch (_e) {}
+
+      syncTriggerUi(target);
+      renderMenu();
+      closeMenu();
+
+      if (opts && typeof opts.onSwitch === "function") {
+        opts.onSwitch(target);
+      }
+      window.dispatchEvent(new CustomEvent("csg:account:switched", {
+        detail: { accountId: target.id, email: target.email, displayName: target.displayName, provider: target.provider, shortTier: target.shortTier }
+      }));
+      return true;
+    }
+
+    function renderMenu() {
+      const active = getActive();
+      menu.textContent = "";
+
+      const head = document.createElement("div");
+      head.className = "agy-menu-head";
+      const ident = document.createElement("div");
+      ident.className = "agy-menu-identity";
+      const title = document.createElement("span");
+      title.className = "agy-menu-title";
+      title.textContent = active.displayName;
+      const plan = document.createElement("span");
+      plan.className = "agy-menu-plan";
+      plan.textContent = "\u00b7 " + active.shortTier;
+      ident.appendChild(title);
+      ident.appendChild(plan);
+      head.appendChild(ident);
+      menu.appendChild(head);
+
+      for (const acct of accounts) {
+        const isPrimary = acct.role === "primary";
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "agy-acct-menu-item";
+        row.setAttribute("role", "menuitemradio");
+        row.setAttribute("aria-checked", isPrimary ? "true" : "false");
+        row.dataset.accountId = acct.id;
+        row.dataset.provider = acct.provider;
+
+        const img = document.createElement("img");
+        img.className = "agy-acct-item-avatar";
+        img.src = acct.avatarSrc;
+        img.alt = acct.displayName;
+        img.width = 24;
+        img.height = 24;
+
+        const meta = document.createElement("span");
+        meta.className = "agy-acct-item-meta";
+        const nm = document.createElement("span");
+        nm.className = "agy-acct-item-name";
+        nm.textContent = acct.displayName;
+        const sub = document.createElement("span");
+        sub.className = "agy-acct-item-sub";
+        sub.textContent = acct.email + " \u00b7 " + acct.shortTier + " \u00b7 " + acct.quotaPct + "%";
+        meta.appendChild(nm);
+        meta.appendChild(sub);
+
+        const check = document.createElement("span");
+        check.className = "agy-acct-item-check";
+        check.setAttribute("aria-hidden", "true");
+        if (isPrimary) {
+          check.innerHTML =
+            '<svg width="14" height="14" viewBox="0 0 16 16" fill="none">' +
+            '<path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        }
+
+        row.appendChild(img);
+        row.appendChild(meta);
+        row.appendChild(check);
+        row.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          selectAccount(acct.id);
+        });
+        menu.appendChild(row);
+      }
+
+      const sep = document.createElement("div");
+      sep.className = "agy-acct-menu-sep";
+      menu.appendChild(sep);
+
+      const manageBtn = document.createElement("button");
+      manageBtn.type = "button";
+      manageBtn.className = "agy-acct-menu-action";
+      manageBtn.setAttribute("role", "menuitem");
+      manageBtn.textContent = "Manage Accounts & Providers...";
+      manageBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        closeMenu();
+        if (opts && typeof opts.onOpenSettings === "function") {
+          opts.onOpenSettings("account");
+        } else {
+          window.dispatchEvent(new CustomEvent("csg:accounts:open-settings", { detail: { tab: "account" } }));
+        }
+      });
+      menu.appendChild(manageBtn);
+    }
+
+    function positionMenu() {
+      const rect = trigger.getBoundingClientRect();
+      const left = Math.max(8, Math.round(rect.left));
+      const bottom = Math.max(8, Math.round(window.innerHeight - rect.top + 6));
+      menu.style.left = left + "px";
+      menu.style.bottom = bottom + "px";
+      menu.style.top = "auto";
+    }
+
+    function openMenu() {
+      renderMenu();
+      menu.hidden = false;
+      positionMenu();
+      trigger.setAttribute("aria-expanded", "true");
+    }
+
+    function closeMenu() {
+      menu.hidden = true;
+      trigger.setAttribute("aria-expanded", "false");
+    }
+
+    function toggleMenu() {
+      if (menu.hidden) {
+        openMenu();
+      } else {
+        closeMenu();
+      }
+    }
+
+    trigger.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      toggleMenu();
+    }, true);
+
+    document.addEventListener("click", (ev) => {
+      if (menu.hidden) return;
+      if (!menu.contains(ev.target) && !trigger.contains(ev.target)) {
+        closeMenu();
+      }
+    });
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && !menu.hidden) {
+        closeMenu();
+        trigger.focus();
+      }
+    });
+
+    syncTriggerUi(getActive());
+
+    const api = {
+      open: openMenu,
+      close: closeMenu,
+      toggle: toggleMenu,
+      selectAccount,
+      getActive,
+      getAccounts: () => accounts.slice(),
+      menuEl: menu
+    };
+    trigger._csgProfileDropdownApi = api;
+
+    /* Expose canonical window.csgAccountsApi backed by this single account list */
+    if (!window.csgAccountsApi) {
+      window.csgAccountsApi = {
+        list: () => accounts.slice(),
+        getActive,
+        setPrimary: (id) => { selectAccount(id); return true; },
+        selectForIde: (id) => { if (id) selectAccount(id); return getActive(); }
+      };
+    }
+    return api;
+  }
+
+  window.csgMountProfileDropdown = mountProfileDropdown;
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => { mountProfileDropdown(); });
+  } else {
+    mountProfileDropdown();
+  }
+})();

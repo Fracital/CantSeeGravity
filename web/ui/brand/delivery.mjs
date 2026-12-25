@@ -51,6 +51,36 @@ if (ROUTE_TABLE.has("/brand/svg/favicon.svg")) {
 if (ROUTE_TABLE.has("/brand/manifest.webmanifest")) {
   ROUTE_TABLE.set("/manifest.webmanifest", ROUTE_TABLE.get("/brand/manifest.webmanifest"));
 }
+if (ROUTE_TABLE.has("/brand/icons/apple-touch-icon.png")) {
+  ROUTE_TABLE.set("/apple-touch-icon.png", ROUTE_TABLE.get("/brand/icons/apple-touch-icon.png"));
+}
+
+const SW_PATH = path.join(__dirname, "sw.js");
+if (fs.existsSync(SW_PATH)) {
+  const swRoute = {
+    filePath: SW_PATH,
+    contentType: "application/javascript; charset=utf-8",
+    cacheControl: "no-cache",
+    serviceWorkerAllowed: "/",
+    sha256: "",
+    immutable: false
+  };
+  ROUTE_TABLE.set("/sw.js", swRoute);
+  ROUTE_TABLE.set("/brand/sw.js", swRoute);
+}
+
+const PWA_INSTALL_PATH = path.join(__dirname, "pwa_install.js");
+if (fs.existsSync(PWA_INSTALL_PATH)) {
+  const pwaRoute = {
+    filePath: PWA_INSTALL_PATH,
+    contentType: "application/javascript; charset=utf-8",
+    cacheControl: "public, max-age=3600, must-revalidate",
+    sha256: "",
+    immutable: false
+  };
+  ROUTE_TABLE.set("/pwa_install.js", pwaRoute);
+  ROUTE_TABLE.set("/brand/pwa_install.js", pwaRoute);
+}
 
 ROUTE_TABLE.set("/brand/manifest.json", {
   filePath: MANIFEST_PATH,
@@ -81,13 +111,15 @@ export function getBrandHeadTags(options = {}) {
   const includeBrandCss = options.includeBrandCss !== false;
   const lines = [
     `  <title>${MANIFEST.productName || "Antigravity"}</title>`,
-    `  <meta name="theme-color" content="#070708" />`,
+    `  <meta name="theme-color" content="#0c1f17" />`,
     `  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>" />`,
-    `  <link rel="icon" type="image/png" sizes="512x512" href="/brand/icons/icon.png" />`,
-    `  <link rel="shortcut icon" href="/brand/icons/icon.ico" />`
+    `  <link rel="icon" type="image/png" sizes="192x192" href="/brand/icons/antigravity-192x192.png" />`,
+    `  <link rel="icon" type="image/png" sizes="512x512" href="/brand/icons/antigravity-512x512.png" />`,
+    `  <link rel="apple-touch-icon" sizes="180x180" href="/brand/icons/apple-touch-icon.png" />`,
+    `  <link rel="shortcut icon" href="/favicon.ico" />`
   ];
   if (includeManifest) {
-    lines.push(`  <link rel="manifest" href="/brand/manifest.webmanifest" />`);
+    lines.push(`  <link rel="manifest" href="/manifest.webmanifest" />`);
   }
   if (includeBrandCss) {
     lines.push(`  <link rel="stylesheet" href="/brand/brand.css" />`);
@@ -97,6 +129,16 @@ export function getBrandHeadTags(options = {}) {
 
 export function getBrandSpriteMarkup() {
   return fs.readFileSync(path.join(__dirname, "brand-sprite.svg"), "utf8");
+}
+
+/*
+ * Returns the verbatim DownloadIcon SVG from parity/reverse/bundles/main.js@2992731 (b_a)
+ * for the top-right PWA install/download button next to window controls.
+ */
+export function getDownloadIconSvg(options = {}) {
+  const size = options.size || 14;
+  const raw = fs.readFileSync(path.join(__dirname, "svg/download-icon.svg"), "utf8");
+  return raw.replace('width="16" height="16"', `width="${size}" height="${size}" aria-hidden="true"`);
 }
 
 /*
@@ -206,6 +248,7 @@ export function serveBrandAsset(req, res) {
   };
   if (etag) headers.ETag = etag;
   if (encoding) headers["Content-Encoding"] = encoding;
+  if (route.serviceWorkerAllowed) headers["Service-Worker-Allowed"] = route.serviceWorkerAllowed;
 
   res.writeHead(200, headers);
   if (req.method === "HEAD") {

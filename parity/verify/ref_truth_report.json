@@ -5,8 +5,8 @@
   },
   "target": "dist/web/index.html",
   "summary": {
-    "total": 21,
-    "pass": 21,
+    "total": 27,
+    "pass": 27,
     "fail": 0
   },
   "checks": [
@@ -176,6 +176,54 @@
       "ref": "parity/css/stylesheets/live.css:2262-2318 + compiled_tailwind.css:14131-14134",
       "expected": "input(outline=none border=0px shadow=none) card(outline=none border=1px) outer(outline=none border=0px shadow=none) ringToken!=red",
       "actual": "input(ol=none/3px bd=0px sh=none) card(ol=none/3px bd=1px/rgb(48, 63, 54) sh=rgba(0, 0, 0, 0.16) 0px 8px 28px 0px) outer(ol=none/3px bd=0px sh=none) ring=(rgb(255 255 255 / 0.10) / rgb(255 255 255 / 0.25))",
+      "status": "PASS"
+    },
+    {
+      "id": "snow_hover_dismiss",
+      "seat": "@ui-motion @ui-shell",
+      "ref": "parity/css/stylesheets/live.css:2110-2115 + master #786 item 1",
+      "expected": "btn found, pe=auto, hitIsBtn=true, click dismisses snow",
+      "actual": "found=true pe=auto hitIsBtn=true dismissed=true",
+      "status": "PASS"
+    },
+    {
+      "id": "pfp_dropdown_open_switch",
+      "seat": "@ui-sidebar @ui-accounts",
+      "ref": "parity/css/stylesheets/live.css:245-305,4011-4015 + master #786 item 2",
+      "expected": "menu open=true itemCount>=1",
+      "actual": "pfpFound=true open=true id= items=3 size=236x92",
+      "status": "PASS"
+    },
+    {
+      "id": "menu_dropdown_thickness",
+      "seat": "@ui-menus",
+      "ref": "parity/css/stylesheets/live.css:245-261",
+      "expected": "border=1px pad=4-6px radius=8-12px shadow!=none",
+      "actual": "open=true bd=1px pad=4px rad=12px itemH=27px shadow=true",
+      "status": "PASS"
+    },
+    {
+      "id": "pwa_manifest_and_sw",
+      "seat": "@ui-brand @web",
+      "ref": "master #786 item 5",
+      "expected": "manifest=200 standalone=true 192+512+maskable iconsOk=true appleIcon=true sw>=1",
+      "actual": "link=true status=200 standalone=true 192=true 512=true maskable=true iconsOk=true apple=true sw=1",
+      "status": "PASS"
+    },
+    {
+      "id": "header_install_download_icon",
+      "seat": "@ui-chrome @ui-brand @web",
+      "ref": "master #786 item 6",
+      "expected": "found=true hasSvg=true leftOfWinBtns=true",
+      "actual": "found=true id=csg-pwa-install-btn rect=[1683,3,30,30] hasSvg=true leftOfWin=true",
+      "status": "PASS"
+    },
+    {
+      "id": "icon_buttons_circular",
+      "seat": "@ui-assets @ui-brand @ui-composer @ui-menus",
+      "ref": "parity/css/stylesheets/compiled_tailwind.css:15047-15048 + master #786 item 7",
+      "expected": "squareIconBtns=0 (radius>=12px)",
+      "actual": "total=8 square=0 []",
       "status": "PASS"
     }
   ],
@@ -440,6 +488,69 @@
       },
       "focusRingColor": "rgb(255 255 255 / 0.10)",
       "focusRingOffsetColor": "rgb(255 255 255 / 0.25)"
+    },
+    "wave7": {
+      "snowPre": {
+        "found": true,
+        "x": 1039,
+        "y": 828,
+        "w": 768,
+        "h": 118
+      },
+      "snowBtn": {
+        "found": true,
+        "cx": 1425,
+        "cy": 745,
+        "w": 20,
+        "h": 20,
+        "pe": "auto",
+        "opacity": "0",
+        "hitIsBtn": true,
+        "hitTag": "path"
+      },
+      "snowDismissed": true,
+      "pfpPre": {
+        "found": true,
+        "cx": 128,
+        "cy": 955
+      },
+      "menuInfo": {
+        "open": true,
+        "id": "",
+        "w": 236,
+        "h": 92,
+        "itemCount": 3,
+        "borderWidth": "1px",
+        "paddingTop": "4px",
+        "radius": "12px",
+        "shadow": "rgba(0, 0, 0, 0.36) 0px 12px 32px 0px",
+        "itemH": 27
+      },
+      "manifestInfo": {
+        "linkFound": true,
+        "appleIcon": true,
+        "status": 200,
+        "standalone": true,
+        "has192": true,
+        "has512": true,
+        "hasMaskable": true,
+        "iconsOk": true,
+        "swCount": 1
+      },
+      "installInfo": {
+        "found": true,
+        "id": "csg-pwa-install-btn",
+        "rect": [
+          1683,
+          3,
+          30,
+          30
+        ],
+        "hasSvg": true,
+        "leftOfWinBtns": true
+      },
+      "iconBtnTotal": 8,
+      "squareIconBtns": []
     }
   }
 }

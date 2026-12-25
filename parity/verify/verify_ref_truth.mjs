@@ -409,6 +409,173 @@ async function main() {
       })()`,
     });
     clickProbe = { pre, post: postClickRes.result.value };
+
+    // Wave 7 probes (#786): snow hover dismiss, pfp dropdown, menu thickness, PWA manifest/SW, install icon, circular buttons
+    // 1) Hover snow overlay & check dismiss X button
+    const snowPreRes = await browser.cdp.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `(() => {
+        const ridge = document.querySelector('[data-testid="holiday-snow-ridge"], .csg-snow-ridge');
+        const ov = document.querySelector('[data-testid="holiday-snow-overlay"]');
+        const card = document.querySelector("#agent-input-box");
+        const cv = document.querySelector("#csg-snow-canvas");
+        if (ridge) {
+          const r = ridge.getBoundingClientRect();
+          return { found: true, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), w: Math.round(r.width), h: Math.round(r.height) };
+        }
+        if (card) {
+          const r = card.getBoundingClientRect();
+          return { found: true, x: Math.round(r.left + r.width / 2), y: Math.round(r.top - 4), w: Math.round(r.width), h: Math.round(r.height) };
+        }
+        const box = (ov || cv) ? (ov || cv).getBoundingClientRect() : null;
+        return box ? { found: true, x: Math.round(box.left + box.width - 20), y: Math.round(box.top + 20), w: Math.round(box.width), h: Math.round(box.height) } : { found: false };
+      })()`,
+    });
+    const snowPre = snowPreRes.result.value;
+    if (snowPre && snowPre.found) {
+      await browser.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: snowPre.x, y: snowPre.y, button: "none", clickCount: 0 });
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    const snowBtnRes = await browser.cdp.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `(() => {
+        const btn = document.querySelector('#csg-snow-dismiss-btn, [data-testid="holiday-frost-dismiss-button"], [data-testid="holiday-snow-dismiss"], #csg-snow-dismiss, .csg-snow-dismiss, [aria-label*="snow" i][aria-label*="off" i], [aria-label*="snow" i][aria-label*="dismiss" i], [aria-label*="snow" i][aria-label*="hide" i], [aria-label*="snow" i][aria-label*="close" i]');
+        if (!btn) return { found: false };
+        const r = btn.getBoundingClientRect();
+        const cs = getComputedStyle(btn);
+        const cx = Math.round(r.left + r.width / 2);
+        const cy = Math.round(r.top + r.height / 2);
+        const hit = r.width > 0 && r.height > 0 ? document.elementFromPoint(cx, cy) : null;
+        return {
+          found: true,
+          cx, cy,
+          w: Math.round(r.width), h: Math.round(r.height),
+          pe: cs.pointerEvents,
+          opacity: cs.opacity,
+          hitIsBtn: Boolean(hit && (hit === btn || btn.contains(hit))),
+          hitTag: hit ? (hit.tagName.toLowerCase() + (hit.id ? "#" + hit.id : "")) : null,
+        };
+      })()`,
+    });
+    const snowBtn = snowBtnRes.result.value;
+    let snowDismissed = false;
+    if (snowBtn && snowBtn.found && snowBtn.hitIsBtn) {
+      await browser.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: snowBtn.cx, y: snowBtn.cy, button: "left", clickCount: 1 });
+      await browser.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: snowBtn.cx, y: snowBtn.cy, button: "left", clickCount: 1 });
+      await new Promise((r) => setTimeout(r, 120));
+      const snowAfter = await browser.cdp.send("Runtime.evaluate", {
+        returnByValue: true,
+        expression: `(() => {
+          const cv = document.querySelector("#csg-snow-canvas");
+          const ov = document.querySelector('[data-testid="holiday-snow-overlay"]');
+          const cvHidden = !cv || getComputedStyle(cv).display === "none" || getComputedStyle(cv).opacity === "0" || cv.hidden;
+          const ovHidden = !ov || getComputedStyle(ov).display === "none" || ov.hidden || ov.getAttribute("data-snow-off") === "1";
+          return { cvHidden, ovHidden };
+        })()`,
+      });
+      snowDismissed = Boolean(snowAfter.result.value?.cvHidden || snowAfter.result.value?.ovHidden);
+    }
+
+    // 2) Click sidebar profile bar & inspect account dropdown + menu thickness
+    const pfpPreRes = await browser.cdp.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `(() => {
+        const el = document.querySelector('#sidebar-account-footer-button, #agy-sidebar-profile-bar, [data-agy-account-anchor="1"]');
+        if (!el) return { found: false };
+        const r = el.getBoundingClientRect();
+        return { found: true, cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2) };
+      })()`,
+    });
+    const pfpPre = pfpPreRes.result.value;
+    if (pfpPre && pfpPre.found) {
+      await browser.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: pfpPre.cx, y: pfpPre.cy, button: "none", clickCount: 0 });
+      await browser.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: pfpPre.cx, y: pfpPre.cy, button: "left", clickCount: 1 });
+      await browser.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: pfpPre.cx, y: pfpPre.cy, button: "left", clickCount: 1 });
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    const wave7Res = await browser.cdp.send("Runtime.evaluate", {
+      awaitPromise: true,
+      returnByValue: true,
+      expression: `(async () => {
+        const menu = document.querySelector('#agy-account-menu:not([hidden]), [role="menu"]:not([hidden]), [data-agy-account-menu]:not([hidden])');
+        let menuInfo = { open: false };
+        if (menu) {
+          const r = menu.getBoundingClientRect();
+          const cs = getComputedStyle(menu);
+          const items = Array.from(menu.querySelectorAll('.agy-m3-account-item, .agy-account-menu-item, [role="menuitem"], [role="menuitemradio"], button'));
+          const firstItemRect = items[0] ? items[0].getBoundingClientRect() : null;
+          menuInfo = {
+            open: r.width > 0 && r.height > 0 && cs.display !== "none" && cs.visibility !== "hidden",
+            id: menu.id || "",
+            w: Math.round(r.width),
+            h: Math.round(r.height),
+            itemCount: items.length,
+            borderWidth: cs.borderTopWidth,
+            paddingTop: cs.paddingTop,
+            radius: cs.borderTopLeftRadius,
+            shadow: cs.boxShadow,
+            itemH: firstItemRect ? Math.round(firstItemRect.height) : 0,
+          };
+        }
+
+        // PWA manifest + apple-touch-icon + SW check
+        const manifestLink = document.querySelector('link[rel="manifest"]');
+        const appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+        let manifestInfo = { linkFound: Boolean(manifestLink), appleIcon: Boolean(appleIcon), status: 0, standalone: false, has192: false, has512: false, hasMaskable: false, iconsOk: false, swCount: 0 };
+        if (manifestLink && manifestLink.href) {
+          try {
+            const resp = await fetch(manifestLink.href);
+            manifestInfo.status = resp.status;
+            if (resp.ok) {
+              const j = await resp.json();
+              manifestInfo.standalone = j.display === "standalone";
+              const icons = Array.isArray(j.icons) ? j.icons : [];
+              manifestInfo.has192 = icons.some((i) => String(i.sizes || "").includes("192"));
+              manifestInfo.has512 = icons.some((i) => String(i.sizes || "").includes("512"));
+              manifestInfo.hasMaskable = icons.some((i) => String(i.purpose || "").includes("maskable"));
+              let allOk = icons.length > 0;
+              for (const ic of icons) {
+                const ir = await fetch(new URL(ic.src, manifestLink.href).toString());
+                if (!ir.ok) allOk = false;
+              }
+              manifestInfo.iconsOk = allOk;
+            }
+          } catch {}
+        }
+        try {
+          if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            manifestInfo.swCount = regs.length;
+          }
+        } catch {}
+
+        // Install / download icon next to window controls
+        const installBtn = document.querySelector('#agy-install-btn, #csg-install-btn, [data-testid="pwa-install-btn"], [data-testid="install-pwa-button"], #agy-browser-tabstrip [aria-label*="Install" i], #agy-browser-tabstrip [aria-label*="Download" i]');
+        const winBtns = Array.from(document.querySelectorAll('#agy-browser-tabstrip .agy-tabstrip-winbtn, #agy-browser-tabstrip .csg-win-btn'));
+        const minWinLeft = winBtns.length ? Math.min(...winBtns.map((b) => b.getBoundingClientRect().left)) : 9999;
+        let installInfo = { found: false };
+        if (installBtn) {
+          const r = installBtn.getBoundingClientRect();
+          installInfo = {
+            found: r.width > 0 && r.height > 0,
+            id: installBtn.id || "",
+            rect: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)],
+            hasSvg: Boolean(installBtn.querySelector("svg")),
+            leftOfWinBtns: r.right <= minWinLeft + 4,
+          };
+        }
+
+        // Circular icon-only buttons across header, sidebar, and composer footer (#786 item 7)
+        const iconSel = '#nav-back-button, #nav-forward-button, #sidebar-toggle, #sidebar-search-button, #csg-shell-mic, #csg-shell-send, #agent-input-box button, [data-testid="input-box-bottom-toolbar"] button, button[aria-label="New conversation in section"]';
+        const candBtns = Array.from(new Set(Array.from(document.querySelectorAll(iconSel))));
+        const iconOnly = candBtns.filter((b) => b.querySelector("svg") && (b.textContent || "").trim() === "");
+        const squareIconBtns = iconOnly.filter((b) => parseFloat(getComputedStyle(b).borderTopLeftRadius || "0") < 12).map((b) => (b.id || b.getAttribute("aria-label") || "btn") + ":" + getComputedStyle(b).borderTopLeftRadius);
+
+        return { menuInfo, manifestInfo, installInfo, iconBtnTotal: iconOnly.length, squareIconBtns };
+      })()`,
+    });
+    const wave7 = { snowPre, snowBtn, snowDismissed, pfpPre, ...(wave7Res.result.value || {}) };
+    clickProbe.wave7 = wave7;
   } finally {
     browser.close();
     if (distSrv) distSrv.server.close();
@@ -693,6 +860,81 @@ async function main() {
     "input(outline=none border=0px shadow=none) card(outline=none border=1px) outer(outline=none border=0px shadow=none) ringToken!=red",
     `input(ol=${inSt.outlineStyle}/${inSt.outlineWidth} bd=${inSt.borderTopWidth} sh=${inSt.boxShadow}) card(ol=${cdSt.outlineStyle}/${cdSt.outlineWidth} bd=${cdSt.borderTopWidth}/${cdSt.borderTopColor} sh=${cdSt.boxShadow}) outer(ol=${outSt.outlineStyle}/${outSt.outlineWidth} bd=${outSt.borderTopWidth} sh=${outSt.boxShadow}) ring=(${ringToken} / ${ringOffsetToken})`,
     focusRingOk
+  );
+
+  // 22. Snow hover dismiss X button (#786 item 1)
+  const w7 = clickProbe?.wave7 || {};
+  const sb = w7.snowBtn || {};
+  addCheck(
+    "snow_hover_dismiss",
+    "@ui-motion @ui-shell",
+    "parity/css/stylesheets/live.css:2110-2115 + master #786 item 1",
+    "btn found, pe=auto, hitIsBtn=true, click dismisses snow",
+    `found=${Boolean(sb.found)} pe=${sb.pe} hitIsBtn=${Boolean(sb.hitIsBtn)} dismissed=${Boolean(w7.snowDismissed)}`,
+    Boolean(sb.found && sb.pe === "auto" && sb.hitIsBtn && w7.snowDismissed)
+  );
+
+  // 23. Sidebar PFP dropdown opens on real CDP click (#786 item 2)
+  const mi = w7.menuInfo || {};
+  addCheck(
+    "pfp_dropdown_open_switch",
+    "@ui-sidebar @ui-accounts",
+    "parity/css/stylesheets/live.css:245-305,4011-4015 + master #786 item 2",
+    "menu open=true itemCount>=1",
+    `pfpFound=${Boolean(w7.pfpPre?.found)} open=${Boolean(mi.open)} id=${mi.id || ""} items=${mi.itemCount || 0} size=${mi.w || 0}x${mi.h || 0}`,
+    Boolean(mi.open && mi.itemCount >= 1)
+  );
+
+  // 24. Menu dropdown thickness parity (#786 item 3)
+  const padPx = parseFloat(mi.paddingTop || "0");
+  const radMenuPx = parseFloat(mi.radius || "0");
+  const menuThickOk = Boolean(
+    mi.open &&
+    mi.borderWidth === "1px" &&
+    padPx >= 4 && padPx <= 6 &&
+    radMenuPx >= 8 && radMenuPx <= 12 &&
+    mi.shadow && mi.shadow !== "none"
+  );
+  addCheck(
+    "menu_dropdown_thickness",
+    "@ui-menus",
+    "parity/css/stylesheets/live.css:245-261",
+    "border=1px pad=4-6px radius=8-12px shadow!=none",
+    `open=${Boolean(mi.open)} bd=${mi.borderWidth || "none"} pad=${mi.paddingTop || "none"} rad=${mi.radius || "none"} itemH=${mi.itemH || 0}px shadow=${Boolean(mi.shadow && mi.shadow !== "none")}`,
+    menuThickOk
+  );
+
+  // 25. PWA manifest + icons + service worker (#786 item 5)
+  const mf = w7.manifestInfo || {};
+  addCheck(
+    "pwa_manifest_and_sw",
+    "@ui-brand @web",
+    "master #786 item 5",
+    "manifest=200 standalone=true 192+512+maskable iconsOk=true appleIcon=true sw>=1",
+    `link=${Boolean(mf.linkFound)} status=${mf.status || 0} standalone=${Boolean(mf.standalone)} 192=${Boolean(mf.has192)} 512=${Boolean(mf.has512)} maskable=${Boolean(mf.hasMaskable)} iconsOk=${Boolean(mf.iconsOk)} apple=${Boolean(mf.appleIcon)} sw=${mf.swCount || 0}`,
+    Boolean(mf.linkFound && mf.status === 200 && mf.standalone && mf.has192 && mf.has512 && mf.hasMaskable && mf.iconsOk && mf.appleIcon && mf.swCount >= 1)
+  );
+
+  // 26. Download/install icon next to window controls (#786 item 6)
+  const inst = w7.installInfo || {};
+  addCheck(
+    "header_install_download_icon",
+    "@ui-chrome @ui-brand @web",
+    "master #786 item 6",
+    "found=true hasSvg=true leftOfWinBtns=true",
+    `found=${Boolean(inst.found)} id=${inst.id || ""} rect=${JSON.stringify(inst.rect || [])} hasSvg=${Boolean(inst.hasSvg)} leftOfWin=${Boolean(inst.leftOfWinBtns)}`,
+    Boolean(inst.found && inst.hasSvg && inst.leftOfWinBtns)
+  );
+
+  // 27. Circular icon-only buttons (#786 item 7)
+  const sqBtns = w7.squareIconBtns || [];
+  addCheck(
+    "icon_buttons_circular",
+    "@ui-assets @ui-brand @ui-composer @ui-menus",
+    "parity/css/stylesheets/compiled_tailwind.css:15047-15048 + master #786 item 7",
+    "squareIconBtns=0 (radius>=12px)",
+    `total=${w7.iconBtnTotal || 0} square=${sqBtns.length} [${sqBtns.slice(0, 6).join(",")}]`,
+    Boolean((w7.iconBtnTotal || 0) > 0 && sqBtns.length === 0)
   );
 
   const passed = checks.filter((c) => c.status === "PASS").length;

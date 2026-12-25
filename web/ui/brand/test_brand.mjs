@@ -15,6 +15,7 @@ import {
   getBrandHeadTags,
   getBrandManifest,
   getBrandSpriteMarkup,
+  getDownloadIconSvg,
   getFamilyIconSvg,
   getHeaderLogoTriggerMarkup,
   getJointIconSvg,
@@ -45,6 +46,7 @@ for (const [id, vb] of [
   ["csg-brand-google-g", "0 0 512 512"],
   ["csg-brand-chrome-product", "0 -960 960 960"],
   ["csg-brand-chevron-down", "0 -960 960 960"],
+  ["csg-brand-download", "0 -960 960 960"],
   ["csg-brand-joint", "0 0 24 24"],
   ["csg-brand-favicon", "0 0 100 100"]
 ]) {
@@ -56,9 +58,10 @@ for (const [id, vb] of [
 
 const headTags = getBrandHeadTags();
 assert.ok(headTags.includes("<title>Antigravity</title>"));
-assert.ok(headTags.includes("/brand/icons/icon.png"));
-assert.ok(headTags.includes("/brand/icons/icon.ico"));
-assert.ok(headTags.includes("/brand/manifest.webmanifest"));
+assert.ok(headTags.includes("/brand/icons/antigravity-192x192.png"));
+assert.ok(headTags.includes("/brand/icons/antigravity-512x512.png"));
+assert.ok(headTags.includes("/brand/icons/apple-touch-icon.png"));
+assert.ok(headTags.includes("/manifest.webmanifest"));
 
 // Mock HTTP response check
 function mockReq(url, headers = {}) {
@@ -96,6 +99,24 @@ assert.equal(r3.body.length, 184271);
 const r4 = mockReq("/manifest.webmanifest");
 assert.equal(r4.handled, true);
 assert.equal(r4.status, 200);
+const parsedManifest = JSON.parse(r4.body.toString("utf8"));
+assert.equal(parsedManifest.display, "standalone");
+assert.ok(parsedManifest.icons.some((i) => i.sizes === "192x192"));
+assert.ok(parsedManifest.icons.some((i) => i.sizes === "512x512" && i.purpose === "any"));
+assert.ok(parsedManifest.icons.some((i) => i.sizes === "512x512" && i.purpose === "maskable"));
+for (const ic of parsedManifest.icons) {
+  const ir = mockReq(ic.src);
+  assert.equal(ir.status, 200, `PWA icon ${ic.src} must return 200`);
+}
+const rSw = mockReq("/sw.js");
+assert.equal(rSw.handled, true);
+assert.equal(rSw.status, 200);
+assert.equal(rSw.headers["Service-Worker-Allowed"], "/");
+const rApple = mockReq("/apple-touch-icon.png");
+assert.equal(rApple.handled, true);
+assert.equal(rApple.status, 200);
+const dlSvg = getDownloadIconSvg({ size: 14 });
+assert.ok(dlSvg.includes('width="14" height="14"') && dlSvg.includes("M466.54-345.85"));
 assert.ok(resolveBrandAsset("/brand/svg/antigravity-mark.svg") !== null);
 
 const headerBtn = getHeaderLogoTriggerMarkup();
@@ -120,5 +141,5 @@ assert.ok(jointSvg.includes("jb-cone") && jointSvg.includes("jb-filter") && join
 console.log(
   `[PASS] test_brand.mjs: assets=${manifest.count} verified=${manifest.verifiedCount} ` +
     `design=${manifest.designCount} icon72CrossVerified=${manifest.crossVerifiedWithUiAssetsIcon72} ` +
-    `spriteSymbols=30 familyIcons=22 jointSvg=ok headerLogoTrigger=ok http=200/304`
+    `spriteSymbols=31 familyIcons=22 pwa=manifest+sw+192+512+maskable+apple downloadSvg=ok jointSvg=ok headerLogoTrigger=ok http=200/304`
 );

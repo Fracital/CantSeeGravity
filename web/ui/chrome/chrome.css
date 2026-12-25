@@ -777,6 +777,33 @@ body[data-aux-open="true"] .chrome-aux-panel {
   color: #ffffff;
 }
 
+/* Circular PWA install/download button immediately left of window controls (live.css:L5624-5645) */
+[data-testid="window-control-install"] {
+  position: fixed;
+  top: 5px;
+  right: 102px;
+  z-index: 9000;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--secondary-foreground);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+  transition: background 130ms ease, color 130ms ease, border-color 130ms ease;
+}
+
+[data-testid="window-control-install"]:hover {
+  background: var(--agy-tabstrip-surface-hover, rgba(255, 255, 255, 0.14));
+  color: var(--foreground);
+}
+
 @container titlebar (width < 880px) {
   .titlebar-hide-narrow {
     display: none;

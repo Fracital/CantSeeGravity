@@ -4,9 +4,10 @@
   "description": "Antigravity - Agentic Desktop Application",
   "id": "/",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#070708",
-  "theme_color": "#070708",
+  "background_color": "#0c1f17",
+  "theme_color": "#0c1f17",
   "icons": [
     {
       "src": "/brand/icons/antigravity-32x32.png",
@@ -24,6 +25,12 @@
       "type": "image/png"
     },
     {
+      "src": "/brand/icons/antigravity-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "/brand/icons/antigravity-256x256.png",
       "sizes": "256x256",
       "type": "image/png"
@@ -33,6 +40,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/brand/icons/antigravity-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

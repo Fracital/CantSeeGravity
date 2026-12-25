@@ -73,7 +73,43 @@ wasm:
 		-DCSG_WASM=1 -Isrc $(WASM_EXPORTS) \
 		-o $(WASM_OUT) $(WASM_SOURCES)
 	cp web/styles.css web/csg_runtime.js dist/web/
+	if [ -f web/ui/pwa/sw.js ]; then cp web/ui/pwa/sw.js dist/web/sw.js; \
+	elif [ -f web/ui/brand/sw.js ]; then cp web/ui/brand/sw.js dist/web/sw.js; \
+	elif [ -f web/sw.js ]; then cp web/sw.js dist/web/sw.js; fi
 	if [ -f web/ui/motion/holiday_snow.js ]; then cp web/ui/motion/holiday_snow.js dist/web/; fi
+	if [ -f web/ui/accounts/profile_dropdown.js ]; then cp web/ui/accounts/profile_dropdown.js dist/web/; fi
+	if [ -f web/ui/brand/pwa_install.js ]; then cp web/ui/brand/pwa_install.js dist/web/; fi
+	if [ -f web/ui/pwa/manifest.webmanifest ]; then \
+		mkdir -p dist/web/brand dist/web/pwa; \
+		cp web/ui/pwa/manifest.webmanifest dist/web/manifest.webmanifest; \
+		cp web/ui/pwa/manifest.webmanifest dist/web/brand/manifest.webmanifest; \
+		cp web/ui/pwa/manifest.webmanifest dist/web/pwa/manifest.webmanifest; \
+	elif [ -f web/ui/brand/manifest.webmanifest ]; then \
+		mkdir -p dist/web/brand; \
+		cp web/ui/brand/manifest.webmanifest dist/web/manifest.webmanifest; \
+		cp web/ui/brand/manifest.webmanifest dist/web/brand/manifest.webmanifest; \
+	fi
+	if [ -d web/ui/pwa/icons ]; then \
+		mkdir -p dist/web/pwa/icons dist/web/brand/icons; \
+		cp -r web/ui/pwa/icons/. dist/web/pwa/icons/; \
+		cp -r web/ui/pwa/icons/. dist/web/brand/icons/; \
+	fi
+	if [ -d web/ui/brand/icons ]; then \
+		mkdir -p dist/web/brand/icons; \
+		cp -r web/ui/brand/icons/. dist/web/brand/icons/; \
+		if [ -f web/ui/brand/icons/icon.ico ]; then cp web/ui/brand/icons/icon.ico dist/web/favicon.ico; fi; \
+		if [ -f web/ui/brand/icons/apple-touch-icon.png ]; then \
+			cp web/ui/brand/icons/apple-touch-icon.png dist/web/apple-touch-icon.png; \
+		elif [ -f web/ui/brand/icons/antigravity-192x192.png ]; then \
+			cp web/ui/brand/icons/antigravity-192x192.png dist/web/apple-touch-icon.png; \
+		elif [ -f web/ui/brand/icons/icon.png ]; then \
+			cp web/ui/brand/icons/icon.png dist/web/apple-touch-icon.png; \
+		fi; \
+	fi
+	if [ -f web/ui/brand/brand-sprite.svg ]; then \
+		mkdir -p dist/web/brand; \
+		cp web/ui/brand/brand-sprite*.svg dist/web/brand/; \
+	fi
 	if [ -f web/ui/shell/build_shell.mjs ] && [ -f web/ui/assets/manifest.json ]; then \
 		node web/ui/shell/build_shell.mjs >/dev/null; \
 	fi

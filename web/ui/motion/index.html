@@ -48,7 +48,9 @@
 </head>
 <body class="dark" data-agy-theme="christmas">
   <div id="csg-motion-root" class="overlay-scrollbars">
-    <div id="csg-holiday-snow-overlay" class="csg-snow-ambient"></div>
+    <div id="csg-holiday-snow-overlay" class="csg-snow-ambient">
+      <button id="csg-snow-dismiss-btn" type="button" class="csg-snow-dismiss-btn" aria-label="Hide seasonal touches"></button>
+    </div>
     <div id="csg-holiday-frost-overlay" class="csg-frost-ambient"></div>
     <button id="csg-seasonal-hat-toggle" type="button" class="csg-seasonal-hat-control" aria-label="Toggle seasonal hat"></button>
   </div>
@@ -65,8 +67,11 @@
           root.setAttribute("data-csg-seasonal-hat", on ? "off" : "on");
         } else if (actionName === "motion.set_reduced_motion" && root) {
           root.classList.toggle("no-animations", !!(payload && payload.reduced));
+        } else if (actionName === "motion.dismiss_snow" && snowHandle) {
+          snowHandle.dismiss();
         }
       }
+      var snowHandle = null;
       if (hatBtn) {
         hatBtn.addEventListener("click", function () {
           dispatchMotionAction("motion.toggle_seasonal_hat", null);
@@ -78,7 +83,7 @@
         });
       }
       if (snowHost && window.CSGHolidaySnow) {
-        window.CSGHolidaySnow.mountHolidaySnow(snowHost, { contextFraction: 0.25 });
+        snowHandle = window.CSGHolidaySnow.mountHolidaySnow(snowHost, { contextFraction: 0.25 });
       }
       if (frostHost && window.CSGHolidaySnow) {
         window.CSGHolidaySnow.mountHolidayFrost(frostHost, { grow: 1 });

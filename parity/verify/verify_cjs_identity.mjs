@@ -581,6 +581,11 @@ async function launchBrowser() {
 async function measureJsPage(cdp, url) {
   await cdp.send("Page.navigate", { url });
   await new Promise((r) => setTimeout(r, 350));
+  await cdp.send("Runtime.evaluate", {
+    awaitPromise: true,
+    returnByValue: true,
+    expression: `Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), new Promise((r) => setTimeout(r, 1200))])`,
+  });
 
   const evalRes = await cdp.send("Runtime.evaluate", {
     returnByValue: true,

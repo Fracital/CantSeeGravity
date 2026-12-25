@@ -27,7 +27,21 @@ export const TABSTRIP_WIN_GLYPHS = Object.freeze({
   /* Full-stem arrow_back and arrow_forward matching real screenshot & header_ssr.mjs:33-34 */
   arrowBack: '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
   arrowForward: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  /* Verbatim Material Symbols download path from parity/reverse/bundles/main.js */
+  pwaDownload:
+    '<path d="M480-328.46L309.23-499.23l42.15-43.38L450-444V-780h60v336l98.61-98.61l42.15,43.38L480-328.46ZM252.31-180Q222-180 201-201t-21-51.31V-360.77h60v108.46q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-360.77h60v108.46Q780-222 759-201t-51.31,21H252.31Z"/>',
+  /* Verbatim Material Symbols article/open-editor path from parity/reverse/bundles/main.js */
+  openEditor:
+    '<path d="M290-290H550v-60H290v60Zm0-160H670v-60H290v60Zm0-160H670v-60H290v60ZM212.31-140Q182-140 161-161t-21-51.31V-747.69Q140-778 161-799t51.31-21H747.69Q778-820 799-799t21,51.31v535.38Q820-182 799-161t-51.31,21H212.31Zm0-60H747.69q4.62,0 8.46-3.85t3.85-8.46V-747.69q0-4.62-3.85-8.46T747.69-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85ZM200-760q0,0 0,3.46t0,8.85v535.38q0,5.39 0,8.85t0,3.46t0-3.46t0-8.85V-747.69q0-5.39 0-8.85t0-3.46Z"/>',
 });
+
+export function getOpenEditorButtonHtml() {
+  return (
+    '<button id="titlebar-open-editor" type="button" data-testid="open-editor-single" aria-label="Open Editor" title="Open Editor" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-full bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">' +
+    `<svg width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none">${TABSTRIP_WIN_GLYPHS.openEditor}</svg>` +
+    "</button>"
+  );
+}
 
 export function getNavArrowsHtml() {
   return (
@@ -164,11 +178,55 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
   opacity: 1;
   background: #e81123;
   color: #ffffff;
+}
+/* Verbatim from parity/css/stylesheets/live.css:L5595-5645 */
+.agy-tabstrip-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+.agy-tabstrip-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--agy-tabstrip-muted, rgba(243, 244, 246, 0.76));
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+  transition: background 130ms ease, color 130ms ease, border-color 130ms ease;
+}
+.agy-tabstrip-action svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+.agy-tabstrip-action:hover {
+  background: var(--agy-tabstrip-surface-hover, rgba(255, 255, 255, 0.14));
+  color: var(--agy-tabstrip-fg, var(--agy-theme-fg, #f3f4f6));
 }`;
+}
+
+export function getTabstripInstallButtonHtml() {
+  return (
+    '<button type="button" id="csg-pwa-install-btn" class="agy-tabstrip-action agy-tabstrip-install-btn" data-testid="window-control-install" aria-label="Install Antigravity App" title="Install Antigravity App">' +
+    `<svg aria-hidden="true" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor">${TABSTRIP_WIN_GLYPHS.pwaDownload}</svg>` +
+    "</button>"
+  );
 }
 
 export function getTabstripWinControlsHtml() {
   return (
+    '<div class="agy-tabstrip-actions">' +
+    getTabstripInstallButtonHtml() +
     '<div class="agy-tabstrip-wincontrols" data-testid="custom-window-controls" data-window-controls="">' +
     '<button type="button" class="agy-tabstrip-winbtn agy-tabstrip-winbtn--min" data-testid="window-control-minimize" aria-label="Minimize" title="Minimize">' +
     `<svg aria-hidden="true" width="12" height="12" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${TABSTRIP_WIN_GLYPHS.minimize}</svg>` +
@@ -179,6 +237,7 @@ export function getTabstripWinControlsHtml() {
     '<button type="button" class="agy-tabstrip-winbtn agy-tabstrip-winbtn--close" data-testid="window-control-close" aria-label="Close" title="Close">' +
     `<svg aria-hidden="true" width="12" height="12" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${TABSTRIP_WIN_GLYPHS.close}</svg>` +
     "</button>" +
+    "</div>" +
     "</div>"
   );
 }

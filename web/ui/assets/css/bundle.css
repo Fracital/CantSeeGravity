@@ -31299,6 +31299,38 @@ html.agy-custom-theme-active body[data-agy-theme] {
   pointer-events: none !important;
 }
 
+/*
+ * Captured NUX radius tokens (parity/css/custom_properties.json) and circular/pill
+ * icon-only button radii (parity/css/computed_styles.json[52,55,70,73,767,772,812,
+ * 821,858,865,871,879,899,904,911] and compiled_tailwind.css:15060-15062).
+ */
+:root,
+body[data-agy-theme] {
+  --nux-radius-md: 12px;
+  --nux-radius-lg: 16px;
+  --nux-radius-xl: 20px;
+  --nux-radius-2xl: 24px;
+  --nux-radius-pill: 9999px;
+}
+
+.agy-button-icon-sm,
+.agy-button-icon,
+.agy-button-icon-lg,
+#nav-back-button,
+#nav-forward-button,
+#csg-shell-mic,
+#csg-shell-send,
+#tabstrip-new-tab,
+.agy-tabstrip-new,
+.agy-tab-close,
+button[aria-label="Add Context"],
+button[aria-label="New conversation in section"],
+button[aria-label^="Select model"],
+button[aria-label^="Agent permissions preset selector"] {
+  border-radius: var(--nux-radius-pill, 9999px) !important;
+}
+
+
 
 
 

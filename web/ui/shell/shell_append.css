@@ -406,6 +406,42 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
   color: var(--foreground);
 }
 
+/* Prevent sidebar footer clipping below 36px top tabstrip (live.css:4966-4994) */
+#root,
+#csg-viewport {
+  height: calc(100dvh - var(--agy-tabstrip-h, 36px)) !important;
+  max-height: calc(100dvh - var(--agy-tabstrip-h, 36px)) !important;
+}
+
+/* Sidebar profile footer surface matching #800 sampled chrome (#181f17 -> #1c1f18, chevron #a7a39a) */
+#sidebar-footer {
+  background: linear-gradient(180deg, #181f17 0%, #1c1f18 100%);
+  padding-bottom: 4px;
+}
+
+#sidebar-account-chevron {
+  color: #a7a39a !important;
+}
+
+/* Circular icon-only buttons matching computed_styles.json (9999px) */
+#nav-back-button,
+#nav-forward-button,
+#sidebar-toggle,
+#sidebar-search-button,
+#titlebar-more-actions,
+#titlebar-edit-button,
+#titlebar-history-button,
+#toggle-aux-sidebar,
+#csg-shell-mic {
+  border-radius: 9999px !important;
+}
+
+/* Snow dismiss X button hover state (verbatim main.js:20767-20768) */
+.csg-snow-dismiss-btn[data-hovered="1"] {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
 /* Sidebar Darcy Reed Ultra profile footer */
 .csg-profile-bar {
   display: flex;

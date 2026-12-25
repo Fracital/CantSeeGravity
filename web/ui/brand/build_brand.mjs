@@ -244,6 +244,31 @@ function main() {
     });
   }
 
+  for (const pwaIcon of [
+    { id: "pwa-icon-192", rel: "icons/antigravity-192x192.png", sz: 192, note: "192x192 Lanczos resample of antigravity-512x512.png" },
+    { id: "pwa-icon-maskable-512", rel: "icons/antigravity-maskable-512x512.png", sz: 512, note: "512x512 maskable safe-zone (80% antigravity-512x512.png on #0c1f17)" },
+    { id: "apple-touch-icon", rel: "icons/apple-touch-icon.png", sz: 180, note: "180x180 apple-touch-icon (antigravity-512x512.png on #0c1f17)" }
+  ]) {
+    const p = path.join(OUT_DIR, pwaIcon.rel);
+    if (fs.existsSync(p)) {
+      binarySources.push({
+        id: pwaIcon.id,
+        assetClass: "pwa-icon",
+        src: p,
+        destRel: pwaIcon.rel,
+        url: `/brand/${pwaIcon.rel}`,
+        contentType: "image/png",
+        asarPath: null,
+        sourceArtifact: pwaIcon.note,
+        width: pwaIcon.sz,
+        height: pwaIcon.sz,
+        viewBox: "",
+        spriteId: "",
+        design: false
+      });
+    }
+  }
+
   for (const item of binarySources) {
     const srcBuf = fs.readFileSync(item.src);
     const expectedSha = sha256Buf(srcBuf);
@@ -363,6 +388,12 @@ function main() {
     `<path d="M480-357.85L253.85-584L296-626.15l184,184l184-184L706.15-584L480-357.85Z"/>` +
     `</svg>`;
 
+  // Verbatim DownloadIcon from parity/reverse/bundles/main.js @2992731 (b_a)
+  const downloadIconSvg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor">` +
+    `<path d="M466.54-345.85q-6.23-2.31-11.85-7.92L330.31-478.15q-8.92-8.92-8.81-20.88t8.81-21.27q9.31-9.31 21.38-9.62t21.38,9L450-444V-750q0-12.77 8.62-21.38T480-780t21.38,8.62T510-750v306l76.92-76.92q8.92-8.92 21.19-8.81t21.58,9.42q8.69,9.31 9,21.08t-9,21.08L505.31-353.77q-5.62,5.62-11.85,7.92T480-343.54t-13.46-2.31ZM252.31-180Q222-180 201-201t-21-51.31v-78.46q0-12.77 8.62-21.38T210-360.77t21.38,8.62T240-330.77v78.46q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46v-78.46q0-12.77 8.62-21.38T750-360.77t21.38,8.62T780-330.77v78.46Q780-222 759-201t-51.31,21H252.31Z"/>` +
+    `</svg>`;
+
   // Extract verbatim John Book / Blunt Rotation joint SVG from parity/dom/live_dom.json
   // (rect 1766, 11, 18x18 inside right titlebar toolbar, data:image/svg+xml;charset=utf-8,...)
   const liveDom = JSON.parse(fs.readFileSync(path.join(PARITY_DIR, "dom/live_dom.json"), "utf8"));
@@ -462,6 +493,18 @@ function main() {
       spriteId: "csg-brand-chevron-down",
       sourceArtifact:
         "parity/reverse/bundles/main.js@12054538 (EIe/app-logo-menu-trigger, p0a/KeyboardArrowDownIcon size=14)"
+    },
+    {
+      id: "download-icon",
+      assetClass: "brand-mark",
+      destRel: "svg/download-icon.svg",
+      url: "/brand/svg/download-icon.svg",
+      content: downloadIconSvg,
+      width: 16,
+      height: 16,
+      viewBox: "0 -960 960 960",
+      spriteId: "csg-brand-download",
+      sourceArtifact: "parity/reverse/bundles/main.js@2992731 (b_a/DownloadIcon)"
     },
     {
       id: "john-book-joint",
@@ -583,22 +626,25 @@ function main() {
     sourceArtifact: `Compiled verbatim from web/ui/brand/svg/*.svg (${svgItems.length} brand & model-family symbols)`
   });
 
-  // 5. Generate manifest.webmanifest (DESIGN - Electron app has no PWA manifest)
+  // 5. Generate manifest.webmanifest (PWA manifest with real 192, 512, and maskable 512 PNGs)
   const webmanifest = {
     name: asarPkg.productName || "Antigravity",
     short_name: asarPkg.productName || "Antigravity",
     description: asarPkg.description || "Antigravity - Agentic Desktop Application",
     id: "/",
     start_url: "/",
+    scope: "/",
     display: "standalone",
-    background_color: "#070708",
-    theme_color: "#070708",
+    background_color: "#0c1f17",
+    theme_color: "#0c1f17",
     icons: [
       { src: "/brand/icons/antigravity-32x32.png", sizes: "32x32", type: "image/png" },
       { src: "/brand/icons/antigravity-48x48.png", sizes: "48x48", type: "image/png" },
       { src: "/brand/icons/antigravity-128x128.png", sizes: "128x128", type: "image/png" },
+      { src: "/brand/icons/antigravity-192x192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/brand/icons/antigravity-256x256.png", sizes: "256x256", type: "image/png" },
-      { src: "/brand/icons/antigravity-512x512.png", sizes: "512x512", type: "image/png", purpose: "any" }
+      { src: "/brand/icons/antigravity-512x512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/brand/icons/antigravity-maskable-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
     ]
   };
   const webmanifestStr = JSON.stringify(webmanifest, null, 2) + "\n";

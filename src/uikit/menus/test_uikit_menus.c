@@ -43,6 +43,14 @@ int main(void) {
 	CHECK(surf->node_count == 92u);
 	CHECK(surf->token_count == 18u);
 	CHECK(surf->event_count == 52u);
+	CHECK(desc->metrics != NULL);
+	CHECK(feq(desc->metrics->panel_border_px, 1.0f));
+	CHECK(feq(desc->metrics->panel_padding_px, 4.0f));
+	CHECK(feq(desc->metrics->panel_radius_px, 12.0f));
+	CHECK(feq(desc->metrics->item_radius_px, 7.0f));
+	CHECK(feq(desc->metrics->item_row_h_px, 26.5625f));
+	CHECK(feq(desc->metrics->item_two_line_h_px, 46.5625f));
+	CHECK(feq(desc->metrics->icon_btn_radius_px, 9999.0f));
 
 	/* 12_checkout_picker was not_found and must NOT be invented */
 	CHECK(csg_uikit_menu_find("12_checkout_picker") == NULL);
