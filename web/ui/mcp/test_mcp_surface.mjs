@@ -230,6 +230,25 @@ const flow = await evalJs(`(() => {
   document.querySelector('[data-testid="plugin-updates-trigger"]').click();
   out.updatesVisible = !document.querySelector('[data-testid="plugin-updates-popover"]').classList.contains("csg-hidden");
 
+  // 8. Pane lifecycle: resize, scroll persistence, close, reopen
+  const api = window.__csgMcpSurface;
+  out.hasApi = !!api;
+  const beforeMain = document.querySelector(".csg-mcp-main").getBoundingClientRect();
+  out.mainRectBefore = [Math.round(beforeMain.x), Math.round(beforeMain.y), Math.round(beforeMain.width), Math.round(beforeMain.height)];
+  api.resize(960);
+  const afterResize = document.querySelector(".csg-mcp-main").getBoundingClientRect();
+  out.mainRectResized = [Math.round(afterResize.x), Math.round(afterResize.y), Math.round(afterResize.width), Math.round(afterResize.height)];
+  document.querySelector('[data-action="tab"][data-tab="marketplace"]').click();
+  api.setScrollTop(120);
+  out.scrollTopSaved = document.querySelector(".csg-mcp-main").scrollTop;
+  api.close();
+  out.closedDisplay = document.getElementById("csg-mcp-mount").style.display;
+  api.open("marketplace");
+  out.reopenedDisplay = document.getElementById("csg-mcp-mount").style.display;
+  out.persisted = JSON.parse(localStorage.getItem("csg.mcp.pane.state.v1") || "{}");
+  api.resize(1573);
+  api.setScrollTop(0);
+
   return out;
 })()`);
 
@@ -252,8 +271,14 @@ assert(flow.skillsAll === 5 && flow.skillsLocal === 4, `skills counts wrong: ${f
 assert(flow.permAllowedBefore === 4 && flow.permIncluded === 2, `perm counts wrong: ${flow.permAllowedBefore}/${flow.permIncluded}`);
 assert(flow.revokeModalOpen === true && flow.revokeModalClosed === true, "revoke-all modal failed");
 assert(flow.updatesVisible === true, "updates popover failed");
+assert(flow.hasApi === true, "missing __csgMcpSurface API");
+assert(flow.mainRectBefore[0] === 256 && flow.mainRectBefore[2] === 1573, `bad mainRectBefore=${flow.mainRectBefore}`);
+assert(flow.mainRectResized[2] === 960, `resize failed: ${flow.mainRectResized}`);
+assert(flow.scrollTopSaved === 120, `scrollTop failed: ${flow.scrollTopSaved}`);
+assert(flow.closedDisplay === "none" && flow.reopenedDisplay === "", `open/close failed`);
+assert(flow.persisted.paneWidth === 960 && flow.persisted.scrollTop === 120, `persistence failed: ${JSON.stringify(flow.persisted)}`);
 
 console.log(
-  `PASS test_mcp_surface: rows=130/130 css_sha256=3/3 store=10 servers=8 skills=5/4 perms=4+2 modals=ok bridge_guard=ok http_errors=0 page_errors=0`
+  `PASS test_mcp_surface: rows=130/130 css_sha256=3/3 store=10 servers=8 skills=5/4 perms=4+2 modals=ok bridge_guard=ok pane_rect=${flow.mainRectBefore.join(",")} resized=${flow.mainRectResized.join(",")} scroll=${flow.scrollTopSaved} persist=ok http_errors=0 page_errors=0`
 );
 process.exit(0);

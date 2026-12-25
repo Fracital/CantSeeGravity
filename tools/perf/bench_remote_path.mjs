@@ -34,6 +34,7 @@ function benchCurlHttps(url, runs = 3) {
     const out = execFileSync(
       "curl",
       [
+        "-4",
         "-sS",
         "--max-time", "5",
         "-H", "Accept-Encoding: br",

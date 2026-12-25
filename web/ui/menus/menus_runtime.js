@@ -152,24 +152,83 @@ function positionMenu(panel, triggerEl, side, align) {
   panel.style.top = `${Math.round(top)}px`;
 }
 
+const STORAGE_KEY = "csg_menus_state_v1";
+
+function loadPersistedState() {
+  try {
+    const raw = window.localStorage?.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function savePersistedState(patch) {
+  try {
+    const next = { ...loadPersistedState(), ...patch };
+    window.localStorage?.setItem(STORAGE_KEY, JSON.stringify(next));
+    return next;
+  } catch {
+    return patch;
+  }
+}
+
+function restorePersistedState(root = document) {
+  const st = loadPersistedState();
+  if (st.workspace) {
+    const el = root.querySelector("[aria-label^='Select project']");
+    if (el) {
+      const lbl = el.querySelector("span") || el;
+      lbl.textContent = st.workspace;
+      el.setAttribute("aria-label", `Select project, current: ${st.workspace}`);
+    }
+  }
+  if (st.executionMode) {
+    const el = root.querySelector("[aria-label^='Agent permissions']");
+    if (el) {
+      const lbl = el.querySelector("span") || el;
+      lbl.textContent = st.executionMode;
+      el.setAttribute("aria-label", `Agent permissions preset selector, current: ${st.executionMode}`);
+    }
+  }
+  if (st.model) {
+    const el = root.querySelector("[aria-label^='Select model']");
+    if (el) {
+      const lbl = el.querySelector("span") || el;
+      lbl.textContent = st.model;
+      el.setAttribute("aria-label", `Select model, current: ${st.model}`);
+    }
+  }
+  return st;
+}
+
 function applySelectionToTrigger(menuId, item, triggerEl) {
   if (!triggerEl || !item || !item.label) return;
   if (menuId === "workspace_picker" && item.id !== "ws_new_project" && item.id !== "ws_no_project") {
     const lbl = triggerEl.querySelector("span") || triggerEl;
     lbl.textContent = item.label;
     triggerEl.setAttribute("aria-label", `Select project, current: ${item.label}`);
+    savePersistedState({ workspace: item.label });
   } else if (menuId === "execution_mode_menu") {
     const lbl = triggerEl.querySelector("span") || triggerEl;
     lbl.textContent = item.label;
     triggerEl.setAttribute("aria-label", `Agent permissions preset selector, current: ${item.label}`);
+    savePersistedState({ executionMode: item.label });
   } else if (menuId === "model_picker" && item.id.startsWith("model_") && item.id !== "model_view_usage") {
     const full = item.inlineSub ? `${item.label} ${item.inlineSub}` : item.label;
     const lbl = triggerEl.querySelector("span") || triggerEl;
     lbl.textContent = full;
     triggerEl.setAttribute("aria-label", `Select model, current: ${full}`);
+    savePersistedState({ model: full });
   } else if (menuId === "jj_worktree_menu" && item.id === "wt_local") {
     const lbl = triggerEl.querySelector("span") || triggerEl;
     lbl.textContent = "main";
+    savePersistedState({ worktree: "main" });
+  } else if (menuId === "pinned_actions") {
+    savePersistedState({ pinnedSort: item.id });
+  } else if (menuId === "customize_sidebar" && item.id === "sb_archived") {
+    const prev = loadPersistedState();
+    savePersistedState({ archivedOnly: !prev.archivedOnly });
   }
 }
 
@@ -199,6 +258,7 @@ export function installMenusRuntime(root = document) {
   if (typeof window === "undefined" || window.__csgMenusRuntimeInstalled) return;
   window.__csgMenusRuntimeInstalled = true;
   ensureMenuStyles();
+  restorePersistedState(root);
 
   const prevDispatch = window.CsgMenuDispatch;
   window.CsgMenuDispatch = (ev) => {
@@ -242,7 +302,7 @@ export function installMenusRuntime(root = document) {
   });
 
   bindContextMenus(document.body);
-  window.CsgMenusRuntime = { openMenuForTrigger, closeActiveMenu, TRIGGER_MAP, MENU_REGISTRY, CONTEXT_MENU_REGISTRY };
+  window.CsgMenusRuntime = { openMenuForTrigger, closeActiveMenu, loadPersistedState, restorePersistedState, TRIGGER_MAP, MENU_REGISTRY, CONTEXT_MENU_REGISTRY };
 }
 
 if (typeof document !== "undefined") {

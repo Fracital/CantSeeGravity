@@ -789,6 +789,12 @@
         stopSubagent: (id) => { const n = findSubagentById(state.subagents, id); if (n) { n.status = "killed"; n.needsAttention = false; renderAuxPanel(); } }
       });
     }
+
+    /* When loaded as a module inside the main shell (no standalone #agy-agents-root), expose API cleanly without DOM throws. */
+    if (!document.getElementById("agy-agents-root")) {
+      return;
+    }
+
     const providerSelect = document.querySelector('[data-role="agy-provider-select"]');
     providerSelect.innerHTML = Object.keys(PROVIDER_TOOLS).map((slug) =>
       '<option value="' + slug + '">' + PROVIDER_TOOLS[slug].label + " (" + slug + ")</option>"

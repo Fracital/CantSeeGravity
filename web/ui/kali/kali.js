@@ -161,6 +161,7 @@ function initDom() {
   if (typeof document === 'undefined') return;
 
   const targetInput = document.getElementById('kali-target-input');
+  if (!targetInput) return;
   const scopeInput = document.getElementById('kali-scope-input');
   const authRefInput = document.getElementById('kali-auth-ref-input');
   const stateBadge = document.getElementById('kali-gate-state-badge');
@@ -295,6 +296,125 @@ function initDom() {
   });
 
   updatePreview();
+}
+
+/*
+ * Side-pane lifecycle controller (open, close, resize, persisted width and
+ * scroll position) for integration into the main shell aux side pane.
+ * Reference aux pane geometry from parity/dom/geometry.json[884]: 628.8x983.
+ */
+const KALI_PANE_STORAGE_KEY = 'csg.kali.pane.v1';
+
+export function createKaliPaneController(options = {}) {
+  const storage = options.storage || (typeof localStorage !== 'undefined' ? localStorage : null);
+  const minW = options.minWidth || 320;
+  const maxW = options.maxWidth || 960;
+  const defaultW = options.defaultWidth || 628.8;
+
+  const state = {
+    open: false,
+    width: defaultW,
+    scrollTop: 0,
+    activeTab: 'scope-gate',
+    tabs: ['scope-gate', 'routing', 'sandbox', 'output', 'diff']
+  };
+
+  if (storage && typeof storage.getItem === 'function') {
+    try {
+      const saved = JSON.parse(storage.getItem(KALI_PANE_STORAGE_KEY) || 'null');
+      if (saved && typeof saved === 'object') {
+        if (typeof saved.width === 'number' && saved.width >= minW && saved.width <= maxW) {
+          state.width = saved.width;
+        }
+        if (typeof saved.scrollTop === 'number' && saved.scrollTop >= 0) {
+          state.scrollTop = saved.scrollTop;
+        }
+        if (typeof saved.activeTab === 'string' && state.tabs.includes(saved.activeTab)) {
+          state.activeTab = saved.activeTab;
+        }
+      }
+    } catch (_) {
+      /* ignore malformed storage */
+    }
+  }
+
+  function persist() {
+    if (storage && typeof storage.setItem === 'function') {
+      try {
+        storage.setItem(KALI_PANE_STORAGE_KEY, JSON.stringify({
+          width: state.width,
+          scrollTop: state.scrollTop,
+          activeTab: state.activeTab
+        }));
+      } catch (_) {
+        /* ignore storage quota errors */
+      }
+    }
+  }
+
+  function open(containerEl) {
+    state.open = true;
+    if (containerEl) {
+      containerEl.hidden = false;
+      containerEl.style.width = `${state.width}px`;
+      containerEl.scrollTop = state.scrollTop;
+    }
+    return { ...state };
+  }
+
+  function close(containerEl) {
+    if (containerEl) {
+      state.scrollTop = containerEl.scrollTop || state.scrollTop;
+      containerEl.hidden = true;
+    }
+    state.open = false;
+    persist();
+    return { ...state };
+  }
+
+  function resize(nextWidth, containerEl) {
+    const clamped = Math.max(minW, Math.min(maxW, Number(nextWidth) || defaultW));
+    state.width = clamped;
+    if (containerEl) {
+      containerEl.style.width = `${clamped}px`;
+    }
+    persist();
+    return clamped;
+  }
+
+  function setScrollTop(y, containerEl) {
+    const clamped = Math.max(0, Number(y) || 0);
+    state.scrollTop = clamped;
+    if (containerEl) {
+      containerEl.scrollTop = clamped;
+    }
+    persist();
+    return clamped;
+  }
+
+  function selectTab(tabId) {
+    if (state.tabs.includes(tabId)) {
+      state.activeTab = tabId;
+      persist();
+    }
+    return state.activeTab;
+  }
+
+  function getState() {
+    return { ...state };
+  }
+
+  return { open, close, resize, setScrollTop, selectTab, getState };
+}
+
+if (typeof window !== 'undefined') {
+  window.CSGKaliSurface = {
+    PROVIDERS,
+    TOOL_BINDINGS,
+    verifyTargetScope,
+    translateAuditToolCall,
+    createKaliPaneController
+  };
 }
 
 initDom();

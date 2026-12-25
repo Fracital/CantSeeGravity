@@ -92,7 +92,55 @@ int main(void) {
     CHECK(strstr(red_log, "Bearer REDACTED") != NULL);
     CHECK(strstr(red_log, "x-codeium-csrf-token: REDACTED") != NULL);
 
+    /* 6. End-to-end @infra device trust gate -> @oauth credential path -> request builder */
+    csg_device_trust_store_t tstore;
+    csg_trust_store_init(&tstore, "cantseegravity.int.eli.gift", "https://holywisp-mcp.int.eli.gift/mcp", "/sandbox/");
+    CHECK(csg_trust_enroll_device(
+              &tstore,
+              "dev-trusted",
+              "Darcy Desktop",
+              "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+              1000ULL) >= 0);
+    CHECK(csg_cred_trust_device(&store, "dev-trusted", "Darcy Desktop", pk_a, 1000) == CSG_CRED_OK);
+    CHECK(csg_cred_put_token(
+              &store, CSG_PROVIDER_CLAUDE_CODE, "acct-1", "dev-trusted",
+              "sk-ant-oat01-device-bound-tok", "ref-1", "user:inference", 1000, 3600) == CSG_CRED_OK);
+
+    csg_built_request_t built;
+    /* Step 1: PENDING device must be rejected */
+    CHECK(csg_cred_build_trusted_provider_request(
+              &tstore, &store, "dev-trusted", "bad-cookie",
+              CSG_PROVIDER_CLAUDE_CODE, "acct-1", NULL, 1100, &built) == CSG_CRED_ERR_DEVICE_UNTRUSTED);
+
+    /* Approve device and mint __Host-csg_device cookie token */
+    char dev_cookie_tok[128];
+    CHECK(csg_trust_approve_device(&tstore, "dev-trusted", 1000ULL, 3600ULL, dev_cookie_tok, sizeof(dev_cookie_tok)));
+
+    /* Wrong cookie fails Step 3 */
+    CHECK(csg_cred_build_trusted_provider_request(
+              &tstore, &store, "dev-trusted", "wrong-cookie",
+              CSG_PROVIDER_CLAUDE_CODE, "acct-1", NULL, 1100, &built) == CSG_CRED_ERR_DEVICE_UNTRUSTED);
+
+    /* Valid TRUSTED + non-expired + valid cookie + valid provider token succeeds Step 5 */
+    CHECK(csg_cred_build_trusted_provider_request(
+              &tstore, &store, "dev-trusted", dev_cookie_tok,
+              CSG_PROVIDER_CLAUDE_CODE, "acct-1", NULL, 1100, &built) == CSG_CRED_OK);
+    CHECK(built.is_oauth == true);
+    CHECK(strcmp(csg_header_list_find_exact(&built.headers, "authorization"),
+                 "Bearer sk-ant-oat01-device-bound-tok") == 0);
+
+    /* Expired device trust fails Step 2 */
+    CHECK(csg_cred_build_trusted_provider_request(
+              &tstore, &store, "dev-trusted", dev_cookie_tok,
+              CSG_PROVIDER_CLAUDE_CODE, "acct-1", NULL, 5000, &built) == CSG_CRED_ERR_TOKEN_EXPIRED);
+
+    /* Revoked device fails Step 1 immediately */
+    CHECK(csg_trust_revoke_device(&tstore, "dev-trusted", "user_revoked", 1200ULL));
+    CHECK(csg_cred_build_trusted_provider_request(
+              &tstore, &store, "dev-trusted", dev_cookie_tok,
+              CSG_PROVIDER_CLAUDE_CODE, "acct-1", NULL, 1201, &built) == CSG_CRED_ERR_DEVICE_REVOKED);
+
     csg_cred_store_wipe(&store);
-    printf("PASS test_cred_store device_bind=ok expiry=ok revoke_wipe=ok cookie=ok redact=ok allocs=0\n");
+    printf("PASS test_cred_store device_bind=ok trust_gate=ok expiry=ok revoke_wipe=ok cookie=ok redact=ok allocs=0\n");
     return 0;
 }

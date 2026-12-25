@@ -115,6 +115,9 @@ try {
     document.querySelector('button[data-action="prio-up"][data-slot="1"]').click();
     const firstAfterMove = document.querySelector("[data-mod-key]")?.dataset.modKey || "";
 
+    // Verify localStorage persistence before reset
+    const persisted = JSON.parse(localStorage.getItem("csg.known_mods.state.v1") || "{}");
+
     // Reset to stock
     document.getElementById("csg-mods-reset").click();
     const pillAfterReset = document.querySelector(".csg-pill.is-stock")?.textContent?.trim() || "";
@@ -128,6 +131,8 @@ try {
       pillModded,
       conflicts,
       firstAfterMove,
+      persistedNeon: persisted?.mods?.neonModelLock === true,
+      persistedOrder0: persisted?.order?.[0] || "",
       pillAfterReset,
       checkedAfterReset
     };
@@ -140,6 +145,8 @@ try {
   assert.equal(modsCheck.pillModded, "MODDED (2/15)");
   assert.ok(modsCheck.conflicts >= 2, "neonModelLock + personaMod must flag active conflict");
   assert.equal(modsCheck.firstAfterMove, "neonModelLock", "Priority move up must reorder slot 1 -> slot 0");
+  assert.equal(modsCheck.persistedNeon, true, "Enabled mod state must persist to localStorage");
+  assert.equal(modsCheck.persistedOrder0, "neonModelLock", "Priority order must persist to localStorage");
   assert.equal(modsCheck.pillAfterReset, "STOCK MODE");
   assert.equal(modsCheck.checkedAfterReset, 0);
 

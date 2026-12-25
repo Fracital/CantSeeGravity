@@ -184,29 +184,72 @@ export function createElectronUpdaterBridge() {
   return api;
 }
 
+const CSG_ONB_STORAGE_KEY = "csg_onboarding_state_v1";
+
+function loadPersistedState() {
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(CSG_ONB_STORAGE_KEY) : null;
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function savePersistedState(state) {
+  try {
+    if (typeof localStorage === "undefined") return;
+    localStorage.setItem(CSG_ONB_STORAGE_KEY, JSON.stringify({
+      theme: state.theme,
+      layout: state.layout,
+      telemetryEnabled: state.telemetryEnabled,
+      marketingEmailsEnabled: state.marketingEmailsEnabled,
+      holidayBannerDismissed: state.holidayBannerDismissed,
+      bankedResetsRemaining: state.bankedResetsRemaining,
+      primaryAccountId: (state.accounts.find(a => a.role === "primary") || state.accounts[0]).id,
+      prefs: state.prefs
+    }));
+  } catch {
+    /* ignore storage quota errors */
+  }
+}
+
 export function createOnboardingController(mountEl, bridge = {}) {
   const updater = createElectronUpdaterBridge();
+  const saved = loadPersistedState();
   const prefs = Object.create(null);
   for (const k of ONBOARDING_PREF_KEYS) prefs[k] = "false";
   prefs["agy.onboarding.lastLoginStrategy"] = "consumer";
   prefs["agy.onboarding.lastLoginUsername"] = "";
   prefs["agy.onboarding.lastWifProvider"] = "";
+  if (saved && saved.prefs && typeof saved.prefs === "object") {
+    for (const k of ONBOARDING_PREF_KEYS) {
+      if (typeof saved.prefs[k] === "string") prefs[k] = saved.prefs[k];
+    }
+  }
+
+  const accounts = DEFAULT_ACCOUNTS.map(a => ({ ...a }));
+  if (saved && saved.primaryAccountId) {
+    for (const a of accounts) {
+      a.role = a.id === saved.primaryAccountId ? "primary" : "rotation";
+    }
+  }
 
   const state = {
-    theme: "stock-dark",
-    layout: "software-engineering",
+    open: true,
+    theme: (saved && saved.theme) || "stock-dark",
+    layout: (saved && saved.layout) || "software-engineering",
     ssoExpanded: true,
-    ssoUrl: "",
+    ssoUrl: prefs["agy.onboarding.lastWifProvider"] || "",
     authCode: "",
     authCodeError: "",
-    telemetryEnabled: true,
-    marketingEmailsEnabled: false,
+    telemetryEnabled: saved && typeof saved.telemetryEnabled === "boolean" ? saved.telemetryEnabled : true,
+    marketingEmailsEnabled: saved && typeof saved.marketingEmailsEnabled === "boolean" ? saved.marketingEmailsEnabled : false,
     isUpdating: false,
-    holidayBannerDismissed: false,
-    bankedResetsRemaining: 1,
+    holidayBannerDismissed: Boolean(saved && saved.holidayBannerDismissed),
+    bankedResetsRemaining: saved && typeof saved.bankedResetsRemaining === "number" ? saved.bankedResetsRemaining : 1,
     provisionDistro: "Ubuntu",
     provisionStatus: "Ready",
-    accounts: DEFAULT_ACCOUNTS.map(a => ({ ...a })),
+    accounts,
     prefs,
     updater,
     analyticsLog: [],
@@ -231,6 +274,7 @@ export function createOnboardingController(mountEl, bridge = {}) {
     const cur = state.accounts.find(a => a.role === "primary");
     if (cur) state.prefs["agy.onboarding.lastLoginUsername"] = cur.email;
     state.statusNote = `Primary IDE account set via csg_accounts_set_primary("${accountId}")`;
+    savePersistedState(state);
     render();
   }
 
@@ -242,7 +286,21 @@ export function createOnboardingController(mountEl, bridge = {}) {
       bridge.claimBankedReset(primary.id, "gemini-neon-medium");
     }
     state.statusNote = "Gemini quota restored to 100%! Your banked reset was applied.";
+    savePersistedState(state);
     render();
+  }
+
+  function openSurface() {
+    state.open = true;
+    mountEl.hidden = false;
+    mountEl.style.display = "block";
+    render();
+  }
+
+  function closeSurface() {
+    state.open = false;
+    mountEl.hidden = true;
+    mountEl.style.display = "none";
   }
 
   function render() {
@@ -356,6 +414,7 @@ export function createOnboardingController(mountEl, bridge = {}) {
     if (act === "onboarding.signin.sso_url") {
       state.ssoUrl = el.value;
       state.prefs["agy.onboarding.lastWifProvider"] = el.value;
+      savePersistedState(state);
     } else if (act === "onboarding.signin.auth_code_input") {
       state.authCode = el.value;
       state.authCodeError = "";
@@ -369,9 +428,9 @@ export function createOnboardingController(mountEl, bridge = {}) {
     const val = btn.getAttribute("data-val");
     recordCommandUsage(action);
     switch (action) {
-      case "onboarding.signin.google": state.prefs["agy.onboarding.lastLoginStrategy"] = "consumer"; render(); break;
+      case "onboarding.signin.google": state.prefs["agy.onboarding.lastLoginStrategy"] = "consumer"; savePersistedState(state); render(); break;
       case "onboarding.signin.sso_toggle": state.ssoExpanded = !state.ssoExpanded; render(); break;
-      case "onboarding.signin.sso_submit": state.prefs["agy.onboarding.lastLoginStrategy"] = "wif"; render(); break;
+      case "onboarding.signin.sso_submit": state.prefs["agy.onboarding.lastLoginStrategy"] = "wif"; savePersistedState(state); render(); break;
       case "onboarding.signin.copy_link": state.statusNote = "Copied sign-in link"; render(); break;
       case "onboarding.signin.other_options": state.statusNote = "Expanded other sign-in options"; render(); break;
       case "onboarding.signin.switch_auth_code": state.statusNote = "Switched to auth code"; render(); break;
@@ -381,24 +440,26 @@ export function createOnboardingController(mountEl, bridge = {}) {
         break;
       case "onboarding.signin.cancel": state.statusNote = "Sign-in cancelled"; render(); break;
       case "onboarding.nav.back": state.statusNote = "Navigated back"; render(); break;
-      case "onboarding.layout.knowledge_work": state.layout = "knowledge-work"; render(); break;
-      case "onboarding.layout.software_engineering": state.layout = "software-engineering"; render(); break;
+      case "onboarding.layout.knowledge_work": state.layout = "knowledge-work"; savePersistedState(state); render(); break;
+      case "onboarding.layout.software_engineering": state.layout = "software-engineering"; savePersistedState(state); render(); break;
       case "telemetry.toggle_enabled":
       case "telemetry.switch_anchor":
         state.telemetryEnabled = !state.telemetryEnabled;
+        savePersistedState(state);
         render();
         break;
-      case "account.toggle_marketing_emails": state.marketingEmailsEnabled = !state.marketingEmailsEnabled; render(); break;
+      case "account.toggle_marketing_emails": state.marketingEmailsEnabled = !state.marketingEmailsEnabled; savePersistedState(state); render(); break;
       case "onboarding.complete_to_home":
         state.prefs["agy.onboarding"] = "true";
         state.prefs["agy.onboarding.welcomeModalSeen"] = "true";
         state.prefs["jetski.onboarding"] = "true";
+        savePersistedState(state);
         recordCortexTrajectory("onboarding-flow", 7, true);
         document.body.setAttribute("data-csg-destination", "Home");
         if (typeof bridge.onOnboardingComplete === "function") bridge.onOnboardingComplete();
         render();
         break;
-      case "usage.dismiss_holiday_gift": state.holidayBannerDismissed = true; render(); break;
+      case "usage.dismiss_holiday_gift": state.holidayBannerDismissed = true; savePersistedState(state); render(); break;
       case "accounts.claim_banked_reset": claimBankedReset(); break;
       case "accounts.set_primary": setPrimaryAccount(val); break;
       case "usage.open_view": state.statusNote = "Opened View Usage"; render(); break;
@@ -411,5 +472,34 @@ export function createOnboardingController(mountEl, bridge = {}) {
   });
 
   render();
-  return { state, render, setPrimaryAccount, claimBankedReset, recordCommandUsage, recordCortexTrajectory };
+  return {
+    state,
+    render,
+    openSurface,
+    closeSurface,
+    setPrimaryAccount,
+    claimBankedReset,
+    recordCommandUsage,
+    recordCortexTrajectory
+  };
+}
+
+export function initOnboardingSurface(options = {}) {
+  if (typeof document === "undefined") return null;
+  let mountEl = options.mountEl || document.getElementById("csg-onboarding-root");
+  if (!mountEl) {
+    mountEl = document.createElement("div");
+    mountEl.id = "csg-onboarding-root";
+    mountEl.hidden = true;
+    mountEl.style.display = "none";
+    document.body.appendChild(mountEl);
+  }
+  const ctrl = createOnboardingController(mountEl, options.bridge || {});
+  if (options.startHidden) {
+    ctrl.closeSurface();
+  }
+  if (typeof window !== "undefined") {
+    window.csgOnboarding = ctrl;
+  }
+  return ctrl;
 }

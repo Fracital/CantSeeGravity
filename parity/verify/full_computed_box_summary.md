@@ -1,7 +1,7 @@
-# Full Computed Box & Style Audit (dist/web/index.html)
+# Full Computed Box & Style Audit (https://cantseegravity.int.eli.gift/)
 
-Visible live nodes: 137 | Matched vs parity/css/computed_styles.json: 72
-Result: pass=64 theme_diff=5 fail=3
+Visible live nodes: 137 | Matched vs parity/css/computed_styles.json: 73
+Result: pass=65 theme_diff=6 fail=2
 
 | Node | Match | Cap idx | Icon | Status | Real Diffs | Theme Diffs |
 | --- | --- | ---: | --- | --- | --- | --- |
@@ -10,7 +10,7 @@ Result: pass=64 theme_diff=5 fail=3
 | div("Antigravity New Conversa") | tag+rect | 2 | - | PASS | 0 | - |
 | #csg-theme-root | id+rect | 3 | - | PASS | 0 | - |
 | #agy-shell | id+rect | 4 | - | PASS | 0 | - |
-| #agy-inset-shell | id+rect | 5 | - | FAIL | bg-alpha: transparent(rgba(0, 0, 0, 0)) vs opaque(rgb(17, 17, 20)) | - |
+| #agy-inset-shell | id+rect | 5 | - | THEME_DIFF | 0 | bg-alpha(shell_transparent_for_webgl_ribbons(parity/css/stylesheets/live.css:2078-2230)) |
 | svg("") | tag+rect | 17 | - | PASS | 0 | - |
 | #sidebar-toggle | aria | 899 | 17x17 | PASS | 0 | - |
 | svg("") | tag+rect | 902 | - | PASS | 0 | - |
@@ -53,6 +53,7 @@ Result: pass=64 theme_diff=5 fail=3
 | #titlebar-edit-button | aria | 772 | 18x18 | PASS | 0 | - |
 | svg("") | tag+rect | 770 | - | PASS | 0 | - |
 | #toggle-aux-sidebar | aria | 911 | 17x17 | PASS | 0 | - |
+| svg("") | tag+rect | 914 | - | PASS | 0 | - |
 | #home-scroll | id+rect | 786 | - | PASS | 0 | - |
 | #csg-slot-composer | id+rect | 795 | - | PASS | 0 | - |
 | div("cantseegravity main Orch") | tag+rect | 796 | - | PASS | 0 | - |

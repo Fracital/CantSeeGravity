@@ -2,7 +2,7 @@
 
 Viewport: 1829x983
 Pairs checked: 42
-Verdicts: identical=40, differing=1, missing=1
+Verdicts: identical=39, differing=2, missing=1
 
 ## Summary Table
 
@@ -43,11 +43,11 @@ Verdicts: identical=40, differing=1, missing=1
 | pwa | @pwa-install | 4 | 4 | 0 / 0 | 0 / 1 | 0 / 0 / 0 | 0 | identical |
 | remote | @ui-remote | 0 | 0 | 0 / 0 | 0 / 0 | 0 / 0 / 0 | n/a | missing |
 | settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 1 | identical |
-| shell | @ui-shell | 116 | 116 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 10 | differing |
+| shell | @ui-shell | 116 | 133 | 0 / 17 | 0 / 11 | 0 / 0 / 0 | 10 | differing |
 | shortcut-runtime | @shortcut-runtime | 1 | 1 | 0 / 0 | 0 / 126 | 0 / 0 / 0 | 0 | identical |
 | shortcuts | @ui-shortcuts | 16 | 16 | 0 / 0 | 0 / 114 | 0 / 0 / 0 | 1 | identical |
 | sidebar | @ui-sidebar | 97 | 97 | 0 / 0 | 0 / 30 | 0 / 0 / 0 | 0 | identical |
-| sidebar-port | @sidebar-port | 60 | 60 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0.01 | identical |
+| sidebar-port | @sidebar-port | 60 | 63 | 0 / 3 | 0 / 16 | 0 / 0 / 0 | 0.01 | differing |
 | tabstrip-port | @tabstrip-port | 11 | 11 | 0 / 0 | 0 / 8 | 0 / 0 / 0 | 0 | identical |
 | terminal | @ui-terminal | 39 | 39 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
 
@@ -57,6 +57,11 @@ Verdicts: identical=40, differing=1, missing=1
 - Error: Missing C surface under src/uikit/
 
 ### shell (@ui-shell) - differing
+- JS-only nodes (17): side-panel-strip (web/ui/shell/index.html:450), side-panel-tab-strip-scroller (web/ui/shell/index.html:450), csg-remote-trust-dialog (web/ui/shell/shell_hydrate.js:1484), remote-trust-dialog (web/ui/shell/shell_hydrate.js:1488), mcp-tool-row (web/ui/shell/shell_hydrate.js:1506), device-trust-prompt (web/ui/shell/shell_hydrate.js:1517) ...
 - Worst geometry delta (114/116 nodes matched in live DOM): csg-projects-list (src/uikit/shell/csg_uikit_shell.c:320) C=[8,229,230,0] JS=[8,233,240,0] max_delta=10px
 - Capture geometry deltas (1): antigravity.agentSidePanelInputBox (src/uikit/shell/csg_uikit_shell.c:550) C=[655,868,768,82] cap[817]=[655,833,768,118] delta=36px
+
+### sidebar-port (@sidebar-port) - differing
+- JS-only nodes (3): sidebar-file-row (web/ui/ports/sidebar-port/sidebar_files_review.mjs:58), review-diff-file (web/ui/ports/sidebar-port/sidebar_files_review.mjs:77), review-diff-hunk (web/ui/ports/sidebar-port/sidebar_files_review.mjs:85)
+- Worst geometry delta (60/60 nodes matched in live DOM): automations-label (src/uikit/ports/sidebar-port/csg_sidebar_port.c:95) C=[42,82,81.6,20] JS=[42,82,81.59,20] max_delta=0.01px
 

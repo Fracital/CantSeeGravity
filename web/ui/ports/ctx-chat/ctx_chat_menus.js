@@ -964,6 +964,40 @@ export function dispatchChatContextAction(eventId, context = {}) {
 let activePortal = null;
 let activeSubmenu = null;
 let activeTargetEl = null;
+let activeMenu = null;
+
+function parseAccelerator(shortcut) {
+  if (!shortcut || typeof shortcut !== "string") return null;
+  const parts = shortcut.split("+").map((p) => p.trim()).filter(Boolean);
+  const spec = { ctrl: false, shift: false, alt: false, key: "" };
+  for (const p of parts) {
+    const low = p.toLowerCase();
+    if (low === "ctrl" || low === "cmdorctrl" || low === "control") spec.ctrl = true;
+    else if (low === "shift") spec.shift = true;
+    else if (low === "alt") spec.alt = true;
+    else spec.key = low;
+  }
+  return spec.key ? spec : null;
+}
+
+function matchAccelerator(ev, shortcut) {
+  const spec = parseAccelerator(shortcut);
+  if (!spec || !ev || typeof ev.key !== "string") return false;
+  const modCtrl = !!(ev.ctrlKey || ev.metaKey);
+  return modCtrl === spec.ctrl && !!ev.shiftKey === spec.shift && !!ev.altKey === spec.alt && ev.key.toLowerCase() === spec.key;
+}
+
+function findItemByAccelerator(items, ev) {
+  for (const item of items || []) {
+    if (item.kind === "submenu" && Array.isArray(item.items)) {
+      const hit = findItemByAccelerator(item.items, ev);
+      if (hit) return hit;
+    } else if (item.eventId && item.shortcut && matchAccelerator(ev, item.shortcut)) {
+      return item;
+    }
+  }
+  return null;
+}
 
 export function closeChatContextMenu() {
   if (activeSubmenu && activeSubmenu.parentNode) {
@@ -975,6 +1009,7 @@ export function closeChatContextMenu() {
   }
   activePortal = null;
   activeTargetEl = null;
+  activeMenu = null;
 }
 
 function clampPosition(x, y, width, height) {
@@ -1090,6 +1125,7 @@ export function openChatContextMenu(targetOrName, x = 0, y = 0, options = {}) {
 
   closeChatContextMenu();
   activeTargetEl = options.element || null;
+  activeMenu = menu;
 
   const portal = doc.createElement("div");
   portal.id = "csg-ctx-chat-portal";
@@ -1139,6 +1175,16 @@ export function installChatContextMenus(root = typeof document !== "undefined" ?
     if (ev.key === "Escape") {
       if (typeof ev.preventDefault === "function") ev.preventDefault();
       closeChatContextMenu();
+      return;
+    }
+    if (activeMenu) {
+      const hit = findItemByAccelerator(activeMenu.items, ev);
+      if (hit) {
+        if (typeof ev.preventDefault === "function") ev.preventDefault();
+        if (typeof ev.stopPropagation === "function") ev.stopPropagation();
+        dispatchChatContextAction(hit.eventId, { element: activeTargetEl });
+        closeChatContextMenu();
+      }
     }
   };
 
@@ -1174,4 +1220,13 @@ if (typeof window !== "undefined") {
     getMenuByName: getChatMenuByName,
     getState: getChatContextState,
   });
+  if (typeof document !== "undefined" && !window.__csgCtxChatInstalled) {
+    window.__csgCtxChatInstalled = true;
+    const boot = () => installChatContextMenus(document);
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot, { once: true });
+    } else {
+      boot();
+    }
+  }
 }

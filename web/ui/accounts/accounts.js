@@ -894,7 +894,9 @@
   window.csgRenderSidebarAccountFooter = renderSidebarAccountFooter;
 
   document.addEventListener("DOMContentLoaded", () => {
-    bindEvents();
-    renderAll();
+    if (document.getElementById("agy-accounts-dialog")) {
+      bindEvents();
+      renderAll();
+    }
   });
 })();

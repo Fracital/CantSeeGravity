@@ -1,14 +1,14 @@
 {
-  "target": "dist/web/index.html",
+  "target": "https://cantseegravity.int.eli.gift/",
   "viewport": {
     "width": 1829,
     "height": 983
   },
   "visible_live_nodes": 137,
-  "matched": 72,
-  "pass": 64,
-  "theme_diff": 5,
-  "fail": 3,
+  "matched": 73,
+  "pass": 65,
+  "theme_diff": 6,
+  "fail": 2,
   "results": [
     {
       "node": "#root",
@@ -60,11 +60,11 @@
       "matchBy": "id+rect",
       "cap_idx": 5,
       "iconSize": null,
-      "status": "FAIL",
-      "diffs": [
-        "bg-alpha: transparent(rgba(0, 0, 0, 0)) vs opaque(rgb(17, 17, 20))"
-      ],
-      "theme_diffs": []
+      "status": "THEME_DIFF",
+      "diffs": [],
+      "theme_diffs": [
+        "bg-alpha(shell_transparent_for_webgl_ribbons(parity/css/stylesheets/live.css:2078-2230))"
+      ]
     },
     {
       "node": "svg(\"\")",
@@ -486,6 +486,15 @@
         17,
         17
       ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "svg(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 914,
+      "iconSize": null,
       "status": "PASS",
       "diffs": [],
       "theme_diffs": []

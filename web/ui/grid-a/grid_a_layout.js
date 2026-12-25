@@ -21,8 +21,17 @@
   var VIRTUAL_ROW_H = 33;
   var VIRTUAL_OVERSCAN = 10;
 
+  var ROTATION_LAYOUTS = [
+    { id: "default-left",  sidebarSide: "left",  sidebarOpen: true,  auxOpen: false, sidebarWidth: 256, auxWidth: 0 },
+    { id: "docked-aux",    sidebarSide: "left",  sidebarOpen: true,  auxOpen: true,  sidebarWidth: 256, auxWidth: 628.8 },
+    { id: "right-sidebar", sidebarSide: "right", sidebarOpen: true,  auxOpen: false, sidebarWidth: 256, auxWidth: 0 },
+    { id: "focus-sheet",   sidebarSide: "left",  sidebarOpen: false, auxOpen: false, sidebarWidth: 0,   auxWidth: 0 }
+  ];
+
   var state = {
     route: "home",
+    rotationIndex: 0,
+    sidebarSide: "left",
     sidebarOpen: true,
     sidebarWidth: SIDEBAR_DEFAULT_W,
     auxOpen: false,
@@ -62,6 +71,7 @@
     var settledW = Math.max(0, vw - sbW - auxW - (state.sidebarOpen ? 1 : 0));
 
     document.documentElement.setAttribute("data-agy-sidebar-visible", state.sidebarOpen ? "1" : "0");
+    document.documentElement.setAttribute("data-agy-sidebar-side", state.sidebarSide);
     if (rootEl) {
       rootEl.setAttribute("data-route", state.route);
       rootEl.style.setProperty("--sidebar-width", sbW + "px");
@@ -223,7 +233,48 @@
   }
   window.addEventListener("resize", syncLayoutVars);
 
+  function applyRotation(index) {
+    var idx = ((index % ROTATION_LAYOUTS.length) + ROTATION_LAYOUTS.length) % ROTATION_LAYOUTS.length;
+    var preset = ROTATION_LAYOUTS[idx];
+    state.rotationIndex = idx;
+    state.sidebarSide = preset.sidebarSide;
+    state.sidebarOpen = preset.sidebarOpen;
+    state.auxOpen = preset.auxOpen;
+    if (preset.sidebarWidth > 0) state.sidebarWidth = preset.sidebarWidth;
+    if (preset.auxWidth > 0) state.auxWidth = preset.auxWidth;
+    syncLayoutVars();
+    dispatchAction("grid_a.layout_rotate", { index: idx, id: preset.id });
+    return preset;
+  }
+
+  function cycleRotation() {
+    return applyRotation(state.rotationIndex + 1);
+  }
+
+  function measureRegions() {
+    var ids = [
+      "agy-shell", "agy-inset-shell", "sidebar-split", "sidebar-pane",
+      "sidebar-sash", "agy-sheet", "aux-pane-split", "pane-titlebar",
+      "main-content-body", "composer-dock", "aux-pane-container",
+      "top-left-cluster", "top-right-cluster"
+    ];
+    var out = {};
+    for (var i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (!el) continue;
+      var r = el.getBoundingClientRect();
+      out[ids[i]] = [
+        Math.round(r.x * 10) / 10,
+        Math.round(r.y * 10) / 10,
+        Math.round(r.width * 10) / 10,
+        Math.round(r.height * 10) / 10
+      ];
+    }
+    return out;
+  }
+
   window.CsgGridALayout = {
+    ROTATION_LAYOUTS: ROTATION_LAYOUTS,
     setRoute: function (route) {
       state.route = route || "home";
       syncLayoutVars();
@@ -236,6 +287,9 @@
       state.rows = Array.isArray(rows) ? rows.slice() : [];
       renderVirtualList();
     },
+    applyRotation: applyRotation,
+    cycleRotation: cycleRotation,
+    measureRegions: measureRegions,
     openProject: openProject,
     openConversation: openConversation,
     createNewConversation: createNewConversation

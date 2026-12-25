@@ -52,17 +52,64 @@ function validateScope(target, scope) {
 export function mountModsSurface(rootEl, initialOpts = {}) {
   if (!rootEl) return null;
 
+  const STORAGE_KEY = "csg.known_mods.state.v1";
+
+  function loadPersistedState() {
+    try {
+      const raw = typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function persistState() {
+    try {
+      if (typeof localStorage === "undefined") return;
+      const payload = {
+        patchesEnabled: state.patchesEnabled,
+        mods: Object.fromEntries(KNOWN_MODS.map((m) => [m.key, state.enabledSet.has(m.key)])),
+        order: state.order,
+        seasonalTouchesEnabled: state.seasonalTouchesEnabled,
+        resetCount: state.resetCount
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      if (typeof window !== "undefined" && window.agyAccountBridge?.saveConfig) {
+        void Promise.resolve(window.agyAccountBridge.saveConfig({
+          patchesEnabled: payload.patchesEnabled,
+          mods: payload.mods
+        })).catch(() => {});
+      }
+      if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("csg:mods:state-changed", { detail: payload }));
+      }
+    } catch {}
+  }
+
+  const saved = loadPersistedState();
+  const validKeys = new Set(KNOWN_MODS.map((m) => m.key));
+  const initialOrder = Array.isArray(saved?.order) && saved.order.length === KNOWN_MODS.length && saved.order.every((k) => validKeys.has(k))
+    ? saved.order.slice()
+    : KNOWN_MODS.map((m) => m.key);
+  const initialEnabled = new Set(
+    saved?.mods && typeof saved.mods === "object"
+      ? KNOWN_MODS.filter((m) => saved.mods[m.key] === true).map((m) => m.key)
+      : []
+  );
+
   const state = {
     activeTab: initialOpts.activeTab || "mods",
-    patchesEnabled: true,
-    enabledSet: new Set(),
-    order: KNOWN_MODS.map((m) => m.key),
+    patchesEnabled: typeof saved?.patchesEnabled === "boolean" ? saved.patchesEnabled : true,
+    enabledSet: initialEnabled,
+    order: initialOrder,
     filter: "all",
     query: "",
-    resetCount: 0,
-    seasonalTouchesEnabled: false,
-    holidayHatOpen: false,
-    holidayFrostDismissed: true,
+    resetCount: Number.isFinite(saved?.resetCount) ? saved.resetCount : 0,
+    seasonalTouchesEnabled: Boolean(saved?.seasonalTouchesEnabled),
+    holidayHatOpen: Boolean(saved?.seasonalTouchesEnabled),
+    holidayFrostDismissed: !Boolean(saved?.seasonalTouchesEnabled),
     selectedProvider: "antigravity",
     kaliTarget: "127.0.0.1",
     kaliScope: "127.0.0.1",
@@ -346,6 +393,7 @@ export function mountModsSurface(rootEl, initialOpts = {}) {
       render();
     } else if (action === "toggle-master") {
       state.patchesEnabled = !state.patchesEnabled;
+      persistState();
       render();
     } else if (action === "reset-stock") {
       state.patchesEnabled = false;
@@ -355,6 +403,7 @@ export function mountModsSurface(rootEl, initialOpts = {}) {
       state.holidayHatOpen = false;
       state.holidayFrostDismissed = true;
       state.resetCount += 1;
+      persistState();
       render();
     } else if (action === "set-filter") {
       state.filter = btn.dataset.filter;
@@ -366,6 +415,7 @@ export function mountModsSurface(rootEl, initialOpts = {}) {
         const tmp = state.order[slot];
         state.order[slot] = state.order[next];
         state.order[next] = tmp;
+        persistState();
         render();
       }
     } else if (action === "toggle-hat") {
@@ -400,11 +450,13 @@ export function mountModsSurface(rootEl, initialOpts = {}) {
       const key = el.dataset.mod;
       if (el.checked) state.enabledSet.add(key);
       else state.enabledSet.delete(key);
+      persistState();
       render();
     } else if (el.dataset.action === "toggle-seasonal") {
       state.seasonalTouchesEnabled = el.checked;
       state.holidayHatOpen = el.checked;
       state.holidayFrostDismissed = !el.checked;
+      persistState();
       render();
     }
   });

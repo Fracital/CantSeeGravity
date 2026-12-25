@@ -6,6 +6,7 @@ import {
   CTX_CHAT_MENUS,
   CTX_CHAT_SURFACE_DESC,
   CTX_CHAT_TOKENS,
+  installChatContextMenus,
   openChatContextMenu,
   closeChatContextMenu,
   dispatchChatContextAction,
@@ -141,6 +142,68 @@ assert.equal(firedCount, 97);
 assert.equal(submenuCount, 8);
 assert.equal(getChatContextState().dispatchLog.length, 97);
 
+/* 3. Verify real contextmenu -> submenu click -> accelerator keydown dispatch */
+const rootListeners = new Map();
+const mockRoot = {
+  addEventListener(type, fn) {
+    if (!rootListeners.has(type)) rootListeners.set(type, []);
+    rootListeners.get(type).push(fn);
+  },
+  removeEventListener(type, fn) {
+    const arr = rootListeners.get(type) || [];
+    const idx = arr.indexOf(fn);
+    if (idx >= 0) arr.splice(idx, 1);
+  },
+};
+const handle = installChatContextMenus(mockRoot);
+
+let submenusOpened = 0;
+let acceleratorsFired = 0;
+for (const menu of CTX_CHAT_MENUS) {
+  const opened = openChatContextMenu(menu.name, 662, 320, {
+    document: mockDoc,
+    preserveDom: true,
+    meta: { text: "live test", cascadeId: "conv-live-1", agentId: "agent-live-1", command: "make test" },
+  });
+  assert.ok(opened && opened.panel);
+
+  /* Click every submenu trigger button and verify submenu mounts in portal */
+  const subBtns = opened.panel.querySelectorAll((el) => el.getAttribute("aria-haspopup") === "menu");
+  for (const sb of subBtns) {
+    sb.click();
+    const subs = opened.portal.querySelectorAll((el) => el.getAttribute("data-testid") === "context-submenu");
+    assert.ok(subs.length >= 1, `Submenu failed to open on ${menu.name}`);
+    submenusOpened++;
+  }
+
+  /* Fire every keyboard accelerator bound in this menu via keydown */
+  const accItems = [];
+  const walkAcc = (items) => {
+    for (const it of items) {
+      if (it.kind === "submenu" && it.items) walkAcc(it.items);
+      else if (it.shortcut && it.eventId && !/^\d+[hm]$|AM|PM/.test(it.shortcut)) accItems.push(it);
+    }
+  };
+  walkAcc(menu.items);
+  for (const it of accItems) {
+    openChatContextMenu(menu.name, 662, 320, { document: mockDoc, preserveDom: true });
+    const parts = it.shortcut.split("+");
+    const ev = {
+      key: parts[parts.length - 1],
+      ctrlKey: parts.includes("Ctrl"),
+      shiftKey: parts.includes("Shift"),
+      altKey: parts.includes("Alt"),
+      preventDefault() {},
+      stopPropagation() {},
+    };
+    for (const fn of rootListeners.get("keydown") || []) fn(ev);
+    assert.equal(getChatContextState().lastDispatched.action, it.action, `Accelerator ${it.shortcut} failed for ${it.action}`);
+    acceleratorsFired++;
+  }
+  closeChatContextMenu();
+}
+handle.uninstall();
+
 console.log(
-  `PASS test_ctx_chat_js menus=${CTX_CHAT_MENUS.length} submenus=${submenuCount} nodes=${jsNodeIds.length} tokens=${jsTokenVars.length} events=${jsEvents.length} fired=${firedCount} c_js_identity=EXACT`
+  `PASS test_ctx_chat_js menus=${CTX_CHAT_MENUS.length} submenus=${submenuCount} submenus_opened=${submenusOpened} accelerators_fired=${acceleratorsFired} nodes=${jsNodeIds.length} tokens=${jsTokenVars.length} events=${jsEvents.length} fired=${firedCount} c_js_identity=EXACT`
 );

@@ -98,6 +98,36 @@ int main(void) {
 		return 1;
 	}
 
+	/* Verify multimonitor layout rotation cycle across all 4 modes at 1829x983 */
+	csg_grid_layout_mode_t mode = CSG_GRID_LAYOUT_SINGLE;
+	csg_grid_layout_rects_t lr;
+	csg_grid_compute_layout_rects(1829.0f, 983.0f, 256.0f, mode, 50.0f, &lr);
+	if (assert_f("rot0.pw", lr.primary_w, 1572.0f) || assert_f("rot0.aw", lr.aux_w, 0.0f)) {
+		return 1;
+	}
+	mode = csg_grid_rotate_layout(mode);
+	csg_grid_compute_layout_rects(1829.0f, 983.0f, 256.0f, mode, 50.0f, &lr);
+	if (mode != CSG_GRID_LAYOUT_SPLIT_H || assert_f("rot1.pw", lr.primary_w, 784.0f) ||
+	    assert_f("rot1.sw", lr.secondary_w, 784.0f)) {
+		return 1;
+	}
+	mode = csg_grid_rotate_layout(mode);
+	csg_grid_compute_layout_rects(1829.0f, 983.0f, 256.0f, mode, 50.0f, &lr);
+	if (mode != CSG_GRID_LAYOUT_SPLIT_V || assert_f("rot2.ph", lr.primary_h, 489.5f) ||
+	    assert_f("rot2.sh", lr.secondary_h, 489.5f)) {
+		return 1;
+	}
+	mode = csg_grid_rotate_layout(mode);
+	csg_grid_compute_layout_rects(1829.0f, 983.0f, 256.0f, mode, 50.0f, &lr);
+	if (mode != CSG_GRID_LAYOUT_AUX_DOCKED || assert_f("rot3.pw", lr.primary_w, 1152.0f) ||
+	    assert_f("rot3.aw", lr.aux_w, 420.0f)) {
+		return 1;
+	}
+	if (csg_grid_rotate_layout(mode) != CSG_GRID_LAYOUT_SINGLE) {
+		fprintf(stderr, "FAIL rotation wrap\n");
+		return 1;
+	}
+
 	/* Verify every node parent_id exists earlier in the tree */
 	for (size_t i = 0; i < s->node_count; i++) {
 		uint16_t pid = s->nodes[i].parent_id;

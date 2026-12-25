@@ -5,6 +5,7 @@
  * All SVG paths extracted unclipped from parity/assets/fetched/main.js.
  */
 
+(function () {
 const ICONS = {
   schedule: "M510-492.15V-650q0-12.75-8.63-21.37T479.99-680t-21.37,8.62T450-650v167.08q0,7.06 2.62,13.69T460.85-457l137,137q8.31,8.31 20.88,8.5T640-320t8.69-21.08T640-362.15l-130-130ZM480.07-100q-78.84,0-148.2-29.92T211.18-211.13T129.93-331.76T100-479.93t29.92-148.2t81.21-120.68t120.63-81.25T479.93-860t148.2,29.92t120.68,81.21t81.25,120.63T860-480.07t-29.92,148.2T748.87-211.18T628.24-129.93T480.07-100ZM480-480Zm0,320q133,0 226.5-93.5T800-480T706.5-706.5T480-800T253.5-706.5T160-480t93.5,226.5T480-160Z",
   add: "M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z",
@@ -705,8 +706,14 @@ function renderCreateView() {
   `;
 }
 
+let mountContainer = null;
+
+function resolveMount() {
+  return mountContainer || document.querySelector('[data-role="automations-mount"]');
+}
+
 function render() {
-  const root = document.querySelector('[data-role="automations-mount"]');
+  const root = resolveMount();
   if (!root) return;
 
   const hasExpiring = state.automations.some(a => a.credentialStatus === "expiring_soon" || a.credentialStatus === "expired");
@@ -734,8 +741,10 @@ function getScheduleRef(scope) {
 }
 
 document.addEventListener("click", (ev) => {
+  const mount = resolveMount();
   const target = ev.target.closest("[data-action]");
   if (!target) return;
+  if (mount && !mount.contains(target) && !target.closest("#csg-automations-sidebar")) return;
   const action = target.dataset.action;
   const id = target.dataset.id;
 
@@ -1021,6 +1030,13 @@ document.addEventListener("keydown", (ev) => {
 /* Host / Orchestrator integration hook */
 window.CSGAutomations = {
   actions: CSG_ACTIONS,
+  mount: (el) => {
+    mountContainer = el || null;
+    render();
+  },
+  unmount: () => {
+    mountContainer = null;
+  },
   getState: () => state,
   setAutomations: (list) => {
     state.automations = Array.isArray(list) ? list : [];
@@ -1038,3 +1054,4 @@ window.CSGAutomations = {
 };
 
 render();
+})();

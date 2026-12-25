@@ -13,6 +13,12 @@
   var AUX_MIN = 308;
   var AUX_MAIN_MIN = 300;
   var PRESETS = ["Turbo", "Auto", "Ask", "Safe"];
+  var LAYOUT_ROTATIONS = [
+    { id: "default", sidebarOpen: true, auxOpen: false, sidebarW: 256, auxW: 628.8 },
+    { id: "aux-docked", sidebarOpen: true, auxOpen: true, sidebarW: 256, auxW: 628.8 },
+    { id: "aux-focus", sidebarOpen: false, auxOpen: true, sidebarW: 256, auxW: 731.6 },
+    { id: "zen", sidebarOpen: false, auxOpen: false, sidebarW: 256, auxW: 628.8 }
+  ];
 
   function clampSidebar(viewportW, desired) {
     var maxByVp = Math.max(0, viewportW - MAIN_MIN - 1);
@@ -62,6 +68,7 @@
       sidebarW: 256,
       auxOpen: false,
       auxW: 628.8,
+      rotationIdx: 0,
       presetIdx: 0,
       zoomScale: 1.0,
       sideQHeight: 132,
@@ -273,6 +280,29 @@
       newConversation: function () {
         state.activeConversationId = null;
         emitGridEvent("csg:grid-b:new-conversation", { projectId: state.activeProjectId });
+      },
+      rotateLayout: function (step) {
+        var delta = typeof step === "number" ? step : 1;
+        state.rotationIdx = (state.rotationIdx + delta + LAYOUT_ROTATIONS.length) % LAYOUT_ROTATIONS.length;
+        var rot = LAYOUT_ROTATIONS[state.rotationIdx];
+        state.sidebarOpen = rot.sidebarOpen;
+        state.auxOpen = rot.auxOpen;
+        state.sidebarW = rot.sidebarW;
+        state.auxW = rot.auxW;
+        applyLayout();
+        var rects = {};
+        ["sidebar-sized", "agy-sheet", "main-content-body", "aux-pane-sized", "side-panel-body"].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) {
+            var r = el.getBoundingClientRect();
+            rects[id] = { x: Math.round(r.x * 10) / 10, y: Math.round(r.y * 10) / 10, w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10 };
+          }
+        });
+        emitGridEvent("csg:grid-b:layout-rotate", { rotation: rot.id, index: state.rotationIdx, rects: rects });
+        return { rotation: rot.id, index: state.rotationIdx, rects: rects };
+      },
+      getRotations: function () {
+        return LAYOUT_ROTATIONS.map(function (r) { return Object.assign({}, r); });
       }
     };
 

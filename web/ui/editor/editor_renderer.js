@@ -713,9 +713,12 @@
     return { render: render, state: state };
   }
 
-  /* Public API (also consumable by @ui-chat for inline message diffs) */
+  /* Public API (also consumable by @ui-chat for inline message diffs and shell Review/Files pane) */
   root.CsgEditorSurface = {
     mount: mountEditorApp,
+    mountFromRealFiles: function (container, filePairs) {
+      return mountEditorApp(container, filePairs);
+    },
     renderDiffCardHtml: renderDiffCardHtml,
     renderCodeViewerHtml: renderCodeViewerHtml,
     SAMPLE_TURN_DIFFS: SAMPLE_TURN_DIFFS
@@ -724,7 +727,12 @@
   if (typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', function () {
       var el = document.getElementById('csg-editor-diff-panel');
-      if (el) mountEditorApp(el, SAMPLE_TURN_DIFFS);
+      if (el) {
+        var initial = (root.__CSG_EDITOR_FILES__ && Array.isArray(root.__CSG_EDITOR_FILES__))
+          ? root.__CSG_EDITOR_FILES__
+          : SAMPLE_TURN_DIFFS;
+        mountEditorApp(el, initial);
+      }
     });
   }
 }(typeof globalThis !== 'undefined' ? globalThis : this));

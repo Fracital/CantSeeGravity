@@ -322,13 +322,13 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                 <div class="relative z-30 w-px shrink-0 h-full"></div>
 
                 <!-- Aux Pane Split Wrapper (#aux-pane-split) -->
-                <div id="aux-pane-split" class="relative flex flex-1 min-w-0 h-full">
+                <div id="aux-pane-split" data-testid="aux-pane-split" class="relative flex flex-1 min-w-0 h-full">
 
                 <!-- Main Sheet -->
                 <div id="main-sheet" class="agy-sheet browser-hole-ancestor relative z-0 flex-1 flex flex-col min-w-0 min-h-0 overflow-x-clip h-full bg-transparent" style="margin-right: 8px; margin-bottom: 8px;">
                   <!-- 2b. Right Header Controls: service announcement slot + 5 utility icons -->
                   <div class="relative shrink-0 flex items-center justify-end" style="height: 40px;">
-                    <div id="titlebar-service-announcement-slot" class="flex-1 min-w-0 h-1"></div>
+                    <div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 h-1"></div>
                     <div id="pane-titlebar-toolbar" data-testid="pane-titlebar-toolbar" class="agy-layout-vars flex items-center justify-end shrink-0 gap-1 pr-10">
                       <button id="titlebar-more-actions" type="button" data-testid="titlebar-more-actions" aria-label="More actions" aria-haspopup="menu" aria-expanded="false" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-full bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
                         <svg width="17" height="17" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><use href="#csg-icon-04" /></svg>
@@ -447,7 +447,7 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                 <!-- Aux Right Side Panel -->
                 <div id="aux-side-panel-wrap" class="flex">
                   <aside id="aux-side-panel" class="h-full w-full flex flex-col bg-sidebar browser-hole-ancestor">
-                    <div class="agy-layout-vars shrink-0 flex items-center gap-0.5 border-b pl-1.5" style="height: 40px; border-color: var(--border);"></div>
+                    <div id="side-panel-strip" class="agy-layout-vars shrink-0 flex items-center gap-0.5 border-b pl-1.5" style="height: 40px; border-color: var(--border);"><div id="side-panel-tab-strip-scroller" data-testid="side-panel-tab-strip-scroller" class="flex items-center overflow-x-auto"></div></div>
                     <div id="csg-slot-aux" class="flex-grow basis-0 overflow-hidden"></div>
                   </aside>
                 </div>
@@ -477,9 +477,10 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
   </div>
   <div id="csg-slot-settings"></div>
 
-  <!-- 1:1 holiday snow + frost engine, single @ui-accounts PFP dropdown, and post-paint hydration bridge -->
+  <!-- 1:1 holiday snow + frost engine, single @ui-accounts PFP dropdown, WASM runtime, and post-paint hydration bridge -->
   <script defer src="holiday_snow.js"></script>
   <script defer src="/profile_dropdown.js"></script>
+  <script type="module" defer src="csg_runtime.js"></script>
   <script type="module" defer src="shell_hydrate.js"></script>
 </body>
 </html>

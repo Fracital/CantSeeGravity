@@ -333,6 +333,22 @@
       sep.className = "agy-acct-menu-sep";
       menu.appendChild(sep);
 
+      const usageBtn = document.createElement("button");
+      usageBtn.type = "button";
+      usageBtn.className = "agy-acct-menu-action";
+      usageBtn.setAttribute("role", "menuitem");
+      usageBtn.textContent = "View Usage";
+      usageBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        closeMenu();
+        if (opts && typeof opts.onOpenSettings === "function") {
+          opts.onOpenSettings("usage");
+        } else {
+          window.dispatchEvent(new CustomEvent("csg:accounts:open-settings", { detail: { tab: "usage" } }));
+        }
+      });
+      menu.appendChild(usageBtn);
+
       const settingsBtn = document.createElement("button");
       settingsBtn.type = "button";
       settingsBtn.className = "agy-acct-menu-action";

@@ -87,6 +87,17 @@ const evalRes = await send("Runtime.evaluate", {
     const jailRes = await window.agyWcvBrowser.runScriptInJail('return 21 * 2;');
     const navBad = await window.agyWcvBrowser.navigate('tab-1', 'javascript:alert(1)');
     const compRes = window.agyComputerPreview.getPermissions();
+    const panelEl = document.getElementById('browser-panel-root');
+    const preRect = panelEl.getBoundingClientRect();
+    window.agyWcvBrowser.resizePane(720);
+    const resizedRect = panelEl.getBoundingClientRect();
+    window.agyWcvBrowser.setPaneOpen(false);
+    const closedHidden = panelEl.hidden === true;
+    window.agyWcvBrowser.setPaneOpen(true);
+    const reopenedVisible = panelEl.hidden === false;
+    window.agyWcvBrowser.setTabStripScroll(48);
+    const savedState = JSON.parse(localStorage.getItem('csg.browser.paneState') || '{}');
+    window.agyWcvBrowser.resizePane(628.8);
     return {
       clickOk: clickRes.ok && clickText === 'Clicks: 1',
       scrollOk: scrollRes.ok,
@@ -98,6 +109,10 @@ const evalRes = await send("Runtime.evaluate", {
       jailOk: jailRes.ok && jailRes.result === 42,
       navBadBlocked: !navBad.ok && navBad.blocked === true,
       compDesignHonest: compRes.impl === 'DESIGN' && compRes.outcome === 'not_found',
+      paneLifecycleOk: Math.abs(preRect.width - 628.8) < 0.5 && Math.abs(resizedRect.width - 720) < 0.5 &&
+        closedHidden && reopenedVisible && savedState.widthPx === 720 && savedState.tabStripScrollLeft === 48,
+      preRect: [Math.round(preRect.x * 10)/10, Math.round(preRect.y * 10)/10, Math.round(preRect.width * 10)/10, Math.round(preRect.height * 10)/10],
+      resizedWidth: Math.round(resizedRect.width * 10)/10,
     };
   })()`,
 });
@@ -109,11 +124,11 @@ server.close();
 
 const checks = [
   "clickOk", "scrollOk", "typeOk", "keyOk", "blockedPasteOk",
-  "shotOk", "jailOk", "navBadBlocked", "compDesignHonest",
+  "shotOk", "jailOk", "navBadBlocked", "compDesignHonest", "paneLifecycleOk",
 ];
 const failed = checks.filter((k) => !v || !v[k]);
 if (failed.length) {
   console.error("FAIL test_browser_actuator:", JSON.stringify(v), "failed=", failed);
   process.exit(1);
 }
-console.log(`PASS test_browser_actuator click=1 scroll=ok type=ok key=ok paste_blocked=ok png_bytes=${v.shotBytes} jail=42 dangerous_scheme_blocked=ok computer_design=honest`);
+console.log(`PASS test_browser_actuator click=1 scroll=ok type=ok key=ok paste_blocked=ok png_bytes=${v.shotBytes} jail=42 dangerous_scheme_blocked=ok computer_design=honest pane_rect=${JSON.stringify(v.preRect)} resize_w=${v.resizedWidth} persist=ok`);

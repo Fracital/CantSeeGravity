@@ -454,3 +454,97 @@ void csg_grid_virtual_range(float scroll_top, float viewport_h, size_t item_coun
 	*out_start = start;
 	*out_end   = end;
 }
+
+csg_grid_layout_mode_t csg_grid_rotate_layout(csg_grid_layout_mode_t current) {
+	return (csg_grid_layout_mode_t)(((unsigned)current + 1u) % (unsigned)CSG_GRID_LAYOUT_COUNT);
+}
+
+void csg_grid_compute_layout_rects(float viewport_w, float viewport_h, float sidebar_w,
+                                   csg_grid_layout_mode_t mode, float split_pct,
+                                   csg_grid_layout_rects_t *out) {
+	if (!out) {
+		return;
+	}
+	memset(out, 0, sizeof(*out));
+	float sheet_x = sidebar_w > 0.0f ? (sidebar_w + CSG_GRID_SASH_LINE_W) : 0.0f;
+	float sheet_w = viewport_w - sheet_x;
+	if (sheet_w < 0.0f) {
+		sheet_w = 0.0f;
+	}
+
+	if (mode == CSG_GRID_LAYOUT_SINGLE) {
+		out->primary_x   = sheet_x;
+		out->primary_y   = 0.0f;
+		out->primary_w   = sheet_w;
+		out->primary_h   = viewport_h;
+		out->splitter_x  = sheet_x + sheet_w * 0.5f;
+		out->splitter_h  = viewport_h;
+		out->secondary_x = viewport_w;
+		out->secondary_h = viewport_h;
+		out->aux_x       = viewport_w;
+		out->aux_h       = viewport_h;
+	} else if (mode == CSG_GRID_LAYOUT_SPLIT_H) {
+		float pct = csg_grid_clamp_tiling_pct(sheet_w, 0, split_pct);
+		float sp_w = 4.0f;
+		float w1 = (sheet_w - sp_w) * (pct / 100.0f);
+		float w2 = (sheet_w - sp_w) - w1;
+		out->primary_x   = sheet_x;
+		out->primary_y   = 0.0f;
+		out->primary_w   = w1;
+		out->primary_h   = viewport_h;
+		out->splitter_x  = sheet_x + w1;
+		out->splitter_y  = 0.0f;
+		out->splitter_w  = sp_w;
+		out->splitter_h  = viewport_h;
+		out->secondary_x = sheet_x + w1 + sp_w;
+		out->secondary_y = 0.0f;
+		out->secondary_w = w2;
+		out->secondary_h = viewport_h;
+		out->aux_x       = viewport_w;
+		out->aux_h       = viewport_h;
+	} else if (mode == CSG_GRID_LAYOUT_SPLIT_V) {
+		float pct = csg_grid_clamp_tiling_pct(viewport_h, 1, split_pct);
+		float sp_h = 4.0f;
+		float h1 = (viewport_h - sp_h) * (pct / 100.0f);
+		float h2 = (viewport_h - sp_h) - h1;
+		out->primary_x   = sheet_x;
+		out->primary_y   = 0.0f;
+		out->primary_w   = sheet_w;
+		out->primary_h   = h1;
+		out->splitter_x  = sheet_x;
+		out->splitter_y  = h1;
+		out->splitter_w  = sheet_w;
+		out->splitter_h  = sp_h;
+		out->secondary_x = sheet_x;
+		out->secondary_y = h1 + sp_h;
+		out->secondary_w = sheet_w;
+		out->secondary_h = h2;
+		out->aux_x       = viewport_w;
+		out->aux_h       = viewport_h;
+	} else {
+		/* CSG_GRID_LAYOUT_AUX_DOCKED: aux pane = min(420px, 34vw) */
+		float aux_w = viewport_w * 0.34f;
+		if (aux_w > 420.0f) {
+			aux_w = 420.0f;
+		}
+		if (aux_w > sheet_w - 309.0f) {
+			aux_w = sheet_w - 309.0f;
+		}
+		if (aux_w < 0.0f) {
+			aux_w = 0.0f;
+		}
+		float main_w = sheet_w - aux_w;
+		out->primary_x   = sheet_x;
+		out->primary_y   = 0.0f;
+		out->primary_w   = main_w;
+		out->primary_h   = viewport_h;
+		out->splitter_x  = sheet_x + main_w * 0.5f;
+		out->splitter_h  = viewport_h;
+		out->secondary_x = sheet_x + main_w;
+		out->secondary_h = viewport_h;
+		out->aux_x       = sheet_x + main_w;
+		out->aux_y       = 0.0f;
+		out->aux_w       = aux_w;
+		out->aux_h       = viewport_h;
+	}
+}

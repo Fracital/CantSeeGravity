@@ -18,6 +18,18 @@ export const GRID_CONSTANTS = Object.freeze({
   OVERSCAN: 10
 });
 
+export const GRID_LAYOUT_MODES = Object.freeze([
+  "single",
+  "split-horizontal",
+  "split-vertical",
+  "aux-docked"
+]);
+
+export function rotateLayoutMode(current) {
+  const idx = GRID_LAYOUT_MODES.indexOf(current);
+  return GRID_LAYOUT_MODES[(idx + 1) % GRID_LAYOUT_MODES.length];
+}
+
 export function clampSidebarWidth(viewportW, requestedW, collapsed) {
   if (collapsed) return 0;
   const fillLimit = Math.max(0, viewportW - GRID_CONSTANTS.SIDEBAR_MIN_FILL_W);
@@ -425,6 +437,21 @@ export function bootWorkbenchGrid() {
 
   const multiMonitor = createMultiMonitorAdapter();
 
+  /* Safe no-throw guard when imported into a host shell without standalone grid DOM */
+  if (!scrollEl || !tilingGridEl || !tilingSplitterEl || !paneA || !paneB || !sashEl || !sidebarOuterEl) {
+    const api = {
+      tree: null,
+      sash: null,
+      tiling: null,
+      multiMonitor,
+      setRows: () => {}
+    };
+    if (typeof window !== "undefined") {
+      window.CSGGrid = api;
+    }
+    return api;
+  }
+
   const tree = new ConversationTreeController(scrollEl, emptyEl, {
     onOpenConversation: (row) => {
       multiMonitor.reportActivity({ conversationId: row.id });
@@ -456,9 +483,34 @@ export function bootWorkbenchGrid() {
     });
   }
 
+  let layoutMode = "single";
+  const applyLayoutMode = (nextMode) => {
+    layoutMode = GRID_LAYOUT_MODES.includes(nextMode) ? nextMode : "single";
+    if (layoutMode === "single") {
+      tiling.setSplit(false, "horizontal");
+      document.body.dataset.auxOpen = "false";
+    } else if (layoutMode === "split-horizontal") {
+      tiling.setSplit(true, "horizontal");
+      document.body.dataset.auxOpen = "false";
+    } else if (layoutMode === "split-vertical") {
+      tiling.setSplit(true, "vertical");
+      document.body.dataset.auxOpen = "false";
+    } else if (layoutMode === "aux-docked") {
+      tiling.setSplit(false, "horizontal");
+      document.body.dataset.auxOpen = "true";
+    }
+    if (auxBtn) {
+      auxBtn.setAttribute("aria-expanded", String(document.body.dataset.auxOpen === "true"));
+    }
+    multiMonitor.reportWindowPanes({ mode: layoutMode });
+    return layoutMode;
+  };
+
   if (hotboxBtn) {
     hotboxBtn.addEventListener("click", () => {
-      hotboxBtn.dataset.open = String(hotboxBtn.dataset.open !== "true");
+      const next = rotateLayoutMode(layoutMode);
+      applyLayoutMode(next);
+      hotboxBtn.dataset.layoutMode = next;
     });
   }
 
@@ -481,7 +533,9 @@ export function bootWorkbenchGrid() {
     sash,
     tiling,
     multiMonitor,
-    setRows: (rows) => tree.setRows(rows)
+    setRows: (rows) => tree.setRows(rows),
+    rotateLayout: () => applyLayoutMode(rotateLayoutMode(layoutMode)),
+    getLayoutMode: () => layoutMode
   };
   if (typeof window !== "undefined") {
     window.CSGGrid = api;

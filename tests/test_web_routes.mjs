@@ -132,7 +132,8 @@ try {
   await send("Runtime.enable");
 
   async function readState() {
-    for (let i = 0; i < 40; i++) {
+    let lastVal = null;
+    for (let i = 0; i < 120; i++) {
       const res = await send("Runtime.evaluate", {
         returnByValue: true,
         expression: `(() => ({
@@ -142,14 +143,18 @@ try {
           panel: document.documentElement.dataset.csgPanel || "",
           hydrated: document.getElementById("root")?.dataset?.csgHydrated || "",
           theme: document.body?.dataset?.agyTheme || "",
+          wasmRoot: window.CSGRuntime?.rootEl?.id || "",
+          wasmNodes: window.CSGRuntime?.nodes?.size || 0,
+          uiModules: window.CSGUiModules?.count || 0,
           allocs: window.CSGRuntime ? window.CSGRuntime.exports.csg_wasm_alloc_count() : -1
         }))()`,
       });
       const v = res.result?.value;
-      if (v && v.hydrated === "1" && v.allocs === 0) return v;
+      lastVal = v;
+      if (v && v.hydrated === "1" && v.allocs === 0 && v.wasmNodes > 0) return v;
       await new Promise((r) => setTimeout(r, 100));
     }
-    throw new Error("timed out waiting for route + WASM hydration");
+    throw new Error(`timed out waiting for route + WASM hydration: ${JSON.stringify(lastVal)} exceptions=${JSON.stringify(exceptions)}`);
   }
 
   for (const tc of ROUTE_CASES) {

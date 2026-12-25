@@ -99,8 +99,23 @@ assert.equal(assistantTurn.tool_calls[0].name, "run_command");
 assert.ok(assistantTurn.content.includes("Orchestrator wired over **CSG1** transport."));
 assert.ok(assistantTurn.thinking.includes("Planning build verification"));
 
+/* Verify interactive subagent select/expand/stop + holyWisp MCP catalog & call */
+const firstSubId = Array.from(bridge.state.subagents.keys())[0];
+assert.equal(bridge.selectSubagent(firstSubId), true);
+assert.equal(bridge.state.selectedSubagentId, firstSubId);
+assert.equal(bridge.toggleSubagentExpanded(firstSubId), true);
+assert.equal(bridge.toggleSubagentExpanded(firstSubId), false);
+const stopRes = bridge.stopSubagent(firstSubId);
+assert.ok(stopRes && stopRes.packetBytes > 28);
+
+bridge.setMcpCatalog({ name: "holywisp-mcp", version: "2.0.0-c11", connected: true, tools: ["hw_ci", "hw_edge_status", "hw_verify"] });
+assert.equal(bridge.state.mcpServer.connected, true);
+assert.equal(bridge.state.mcpServer.tools.length, 3);
+const mcpCallRes = bridge.callMcpTool("hw_ci", { action: "latest", repo: "cantseegravity" });
+assert.ok(mcpCallRes.packetBytes > 28);
+
 console.log(
   `PASS test_orchestrator_web csg1_crc=ok ingested=${ingested} turns=${chatData.chats[0].turns.length} ` +
   `diffs=${chatData.diffs.length} subagents=${bridge.state.subagents.size} ` +
-  `renders=${mockChatController.renderCalls} account=${bridge.state.account}`
+  `mcp_tools=${bridge.state.mcpServer.tools.length} renders=${mockChatController.renderCalls} account=${bridge.state.account}`
 );

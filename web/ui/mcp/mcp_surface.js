@@ -987,6 +987,176 @@ export function mountMcpSurface(root, initialOptions = {}) {
     }
   });
 
+  const STORAGE_KEY = "csg.mcp.pane.state.v1";
+
+  function loadPersistedPaneState() {
+    try {
+      const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function savePersistedPaneState() {
+    try {
+      globalThis.localStorage?.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          paneWidth: state.paneWidth,
+          scrollTop: state.scrollTop,
+          tabScrollLeft: state.tabScrollLeft,
+          activeTab: state.activeTab,
+          open: state.open,
+        })
+      );
+    } catch {
+      // ignore storage quota / private mode
+    }
+  }
+
+  const persisted = loadPersistedPaneState();
+  state.open = initialOptions.open !== undefined ? !!initialOptions.open : (persisted?.open ?? true);
+  state.paneWidth = Math.max(420, Math.min(1573, Number(persisted?.paneWidth) || 1573));
+  state.scrollTop = Math.max(0, Number(persisted?.scrollTop) || 0);
+  state.tabScrollLeft = Math.max(0, Number(persisted?.tabScrollLeft) || 0);
+  if (persisted?.activeTab && !initialOptions.activeTab) {
+    state.activeTab = persisted.activeTab;
+  }
+
+  function applyPaneMetrics() {
+    const mainEl = root.querySelector(".csg-mcp-main");
+    if (mainEl) {
+      if (state.paneWidth && state.paneWidth !== 1573) {
+        mainEl.style.flex = "0 0 auto";
+        mainEl.style.width = `${state.paneWidth}px`;
+      } else {
+        mainEl.style.flex = "";
+        mainEl.style.width = "";
+      }
+      mainEl.scrollTop = state.scrollTop;
+      mainEl.onscroll = () => {
+        state.scrollTop = mainEl.scrollTop;
+        savePersistedPaneState();
+      };
+    }
+    const tabsEl = root.querySelector('[data-testid="plugins-tabs"]');
+    if (tabsEl) {
+      tabsEl.style.overflowX = "auto";
+      tabsEl.style.whiteSpace = "nowrap";
+      tabsEl.scrollLeft = state.tabScrollLeft;
+      tabsEl.onscroll = () => {
+        state.tabScrollLeft = tabsEl.scrollLeft;
+        savePersistedPaneState();
+      };
+    }
+    root.style.display = state.open ? "" : "none";
+  }
+
+  const baseRender = render;
+  render = function renderWithPersistence() {
+    baseRender();
+    applyPaneMetrics();
+  };
+
+  function openPane(tab) {
+    state.open = true;
+    if (tab) state.activeTab = tab;
+    savePersistedPaneState();
+    render();
+  }
+
+  function closePane() {
+    state.open = false;
+    savePersistedPaneState();
+    applyPaneMetrics();
+  }
+
+  function resizePane(widthPx) {
+    const w = Math.max(420, Math.min(1573, Math.round(Number(widthPx) || 1573)));
+    state.paneWidth = w;
+    savePersistedPaneState();
+    applyPaneMetrics();
+    return w;
+  }
+
+  function setScrollTop(y) {
+    state.scrollTop = Math.max(0, Math.round(Number(y) || 0));
+    const mainEl = root.querySelector(".csg-mcp-main");
+    if (mainEl) mainEl.scrollTop = state.scrollTop;
+    savePersistedPaneState();
+    return state.scrollTop;
+  }
+
+  function setTabScrollLeft(x) {
+    state.tabScrollLeft = Math.max(0, Math.round(Number(x) || 0));
+    const tabsEl = root.querySelector('[data-testid="plugins-tabs"]');
+    if (tabsEl) tabsEl.scrollLeft = state.tabScrollLeft;
+    savePersistedPaneState();
+    return state.tabScrollLeft;
+  }
+
   render();
-  return { state, render };
+  const api = {
+    state,
+    render,
+    open: openPane,
+    close: closePane,
+    resize: resizePane,
+    setScrollTop,
+    setTabScrollLeft,
+  };
+  if (typeof globalThis !== "undefined") {
+    globalThis.__csgMcpSurface = api;
+  }
+  return api;
+}
+
+/**
+ * Shell-safe guarded bootstrap: if loaded into the main shell document (where
+ * #csg-mcp-mount is absent), registers window.CsgMcpSurface without touching
+ * the shell DOM, and binds clicks on [data-testid="plugins-button"] to open
+ * the Plugins/MCP surface in a dedicated overlay host on demand.
+ */
+export function bootMcpSurface() {
+  if (typeof document === "undefined") return null;
+  const standaloneMount = document.getElementById("csg-mcp-mount");
+  if (standaloneMount) {
+    return mountMcpSurface(standaloneMount, { activeTab: "marketplace" });
+  }
+  let hostApi = null;
+  const openOverlay = (tab = "marketplace") => {
+    if (!hostApi) {
+      const overlay = document.createElement("div");
+      overlay.setAttribute("data-csg-mcp-overlay", "true");
+      overlay.style.cssText =
+        "position:fixed;inset:0;z-index:60;background:#070708;";
+      document.body.appendChild(overlay);
+      hostApi = mountMcpSurface(overlay, { activeTab: tab, open: true });
+    } else {
+      hostApi.open(tab);
+    }
+    return hostApi;
+  };
+  const closeOverlay = () => {
+    if (hostApi) hostApi.close();
+  };
+  const api = {
+    mountMcpSurface,
+    open: openOverlay,
+    close: closeOverlay,
+    get instance() {
+      return hostApi;
+    },
+  };
+  if (typeof globalThis !== "undefined") {
+    globalThis.CsgMcpSurface = api;
+  }
+  return api;
+}
+
+if (typeof document !== "undefined" && !document.getElementById("csg-mcp-mount")) {
+  bootMcpSurface();
 }

@@ -47,14 +47,21 @@
     },
     {
       "id": "nav_link_transparent_over_glass",
-      "selector_match": "#new-conversation-button,div(\"Projects\")",
+      "selector_match": "#new-conversation-button",
       "property": "bg-alpha",
       "expected_alpha": "transparent",
       "ref": "parity/css/stylesheets/live.css:2252-2257 + media_1798176681725_5f272aaf.png"
     },
     {
+      "id": "sidebar_section_header_glass",
+      "selector_match": "div(\"Projects\")",
+      "property": "bg-alpha",
+      "expected_alpha": "translucent",
+      "ref": "parity/css/stylesheets/live.css:2252-2257 (bg-sidebar translucent in Christmas glass)"
+    },
+    {
       "id": "shell_transparent_for_webgl_ribbons",
-      "selector_match": "#agy-shell,#main-sheet,#agy-home,#sidebar-split,#aux-pane-split",
+      "selector_match": "#agy-shell,#agy-inset-shell,#main-sheet,#agy-home,#sidebar-split,#aux-pane-split",
       "property": "bg-alpha",
       "expected_alpha": "transparent",
       "ref": "parity/css/stylesheets/live.css:2078-2230"

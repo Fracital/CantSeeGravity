@@ -159,11 +159,30 @@ int  csg_grid_tree_push_row(csg_grid_tree_state_t *state, const char *id,
                             csg_grid_section_t section, csg_grid_row_status_t status);
 int  csg_grid_tree_select(csg_grid_tree_state_t *state, const char *id);
 
-/* Pure layout math matching parity/reverse/bundles/main.js */
+typedef enum {
+	CSG_GRID_LAYOUT_SINGLE     = 0,
+	CSG_GRID_LAYOUT_SPLIT_H    = 1,
+	CSG_GRID_LAYOUT_SPLIT_V    = 2,
+	CSG_GRID_LAYOUT_AUX_DOCKED = 3,
+	CSG_GRID_LAYOUT_COUNT      = 4
+} csg_grid_layout_mode_t;
+
+typedef struct csg_grid_layout_rects {
+	float primary_x, primary_y, primary_w, primary_h;
+	float splitter_x, splitter_y, splitter_w, splitter_h;
+	float secondary_x, secondary_y, secondary_w, secondary_h;
+	float aux_x, aux_y, aux_w, aux_h;
+} csg_grid_layout_rects_t;
+
+/* Pure layout math & multimonitor rotation matching parity/reverse/bundles/main.js */
 float csg_grid_clamp_sidebar_w(float viewport_w, float requested_w, int collapsed);
 float csg_grid_clamp_tiling_pct(float container_px, int is_vertical, float requested_pct);
 void  csg_grid_virtual_range(float scroll_top, float viewport_h, size_t item_count,
                              size_t *out_start, size_t *out_end);
+csg_grid_layout_mode_t csg_grid_rotate_layout(csg_grid_layout_mode_t current);
+void csg_grid_compute_layout_rects(float viewport_w, float viewport_h, float sidebar_w,
+                                   csg_grid_layout_mode_t mode, float split_pct,
+                                   csg_grid_layout_rects_t *out);
 
 #ifdef __cplusplus
 }

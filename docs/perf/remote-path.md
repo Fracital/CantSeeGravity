@@ -30,3 +30,21 @@ Reproducible command: `node tools/perf/bench_remote_path.mjs`
 
 2. **P1: Uncompressed JS/CSS Subresources on Live Edge (`@web`)**:
    - Measured in Chrome `PerformanceResourceTiming`: `profile_dropdown.js` `4,822 B`, `holiday_snow.js` `8,854 B`, `shell_hydrate.js` `12,828 B` (each taking `124-143 ms` under load). Verify `scripts/compress_dist_web.mjs` covers all shipped top-level `.js` files (`holiday_snow.js`, `profile_dropdown.js`, `sw.js`, `manifest.webmanifest`) with `.br` sidecars.
+
+---
+
+## 3. Post-rAF Deferral Delta (`f1a9d02`, 2026-12-25T07:35:47Z)
+
+Host: `devbox`, load average at capture: `114.28, 94.91, 80.01`.
+Command: `node tools/perf/bench_remote_path.mjs` after `@ui-shell` `#1192` (`web/ui/shell/shell_hydrate.js:906-918` rAF deferral) and `@web` `#1218` deploy (`f1a9d02`):
+
+| Phase | Before (`#1187`, load 83) | After (`f1a9d02`, load 114) | Delta | New Standing Budget |
+| --- | ---: | ---: | --- | ---: |
+| Live HTTPS `GET /` (median, br, strict TLS) | 41.495 ms | **28.685 ms** (`wire=10,705 B`) | **-12.81 ms** | <= 100 ms |
+| Live HTTPS `GET /cantseegravity.wasm` | 46.183 ms | **70.848 ms** (`wire=30,686 B`, min `21.53 ms`) | +24.67 ms (load 114) | <= 100 ms |
+| Live `domInteractive` (`1829x983`) | 135.17 ms | **82.25 ms** | **-52.92 ms (1.64x faster)** | <= 150 ms |
+| Live `DOMContentLoaded` (`1829x983`) | 2,055.78 ms | **517.87 ms** | **-1,537.91 ms (3.97x faster)** | <= 250 ms (idle) / <= 600 ms (load > 80) |
+| Live `First Paint / FCP` (`1829x983`) | 342.76 ms | **356.20 ms** (`failedRequests=0`) | +13.44 ms (load 114) | <= 250 ms (idle) / <= 400 ms (load > 80) |
+| holyWisp MCP `tools/list` (120 tools) | 26.690 ms | **0.982 ms** | **-25.71 ms (27.2x faster)** | <= 50 ms |
+| holyWisp MCP `tools/call` (`hw_ci`) | 39.334 ms | **112.750 ms** (`ok=true`) | +73.42 ms (load 114) | <= 250 ms |
+| C11 Sync handshake + bind suite (median 5 runs) | 10.743 ms | **10.405 ms** (`min=7.927 ms`) | -0.34 ms | <= 25 ms |

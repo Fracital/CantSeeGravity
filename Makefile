@@ -75,9 +75,7 @@ wasm:
 		-DCSG_WASM=1 -Isrc $(WASM_EXPORTS) \
 		-o $(WASM_OUT) $(WASM_SOURCES)
 	cp web/styles.css web/csg_runtime.js dist/web/
-	if [ -f web/ui/pwa/sw.js ]; then cp web/ui/pwa/sw.js dist/web/sw.js; \
-	elif [ -f web/ui/brand/sw.js ]; then cp web/ui/brand/sw.js dist/web/sw.js; \
-	elif [ -f web/sw.js ]; then cp web/sw.js dist/web/sw.js; fi
+	cp web/ui/pwa/sw.js dist/web/sw.js
 	if [ -f web/ui/motion/holiday_snow.js ]; then cp web/ui/motion/holiday_snow.js dist/web/; fi
 	if [ -f web/ui/accounts/profile_dropdown.js ]; then cp web/ui/accounts/profile_dropdown.js dist/web/; fi
 	if [ -f web/ui/sidebar/sidebar_projects.js ]; then cp web/ui/sidebar/sidebar_projects.js dist/web/; fi
@@ -149,6 +147,7 @@ wasm:
 		cp -r web/ui/assets/css web/ui/assets/fonts web/ui/assets/icons web/ui/assets/sprite*.svg web/ui/assets/manifest.json web/ui/assets/delivery.mjs dist/web/assets/; \
 		if [ -d web/ui/assets/images ]; then cp -r web/ui/assets/images dist/web/assets/; fi; \
 	fi
+	node scripts/stage_ui_modules.mjs dist/web
 	node scripts/sanitize_shipped_css.mjs dist/web
 	node scripts/emit_spa_routes.mjs dist/web
 	node scripts/compress_dist_web.mjs dist/web

@@ -5,8 +5,8 @@
   },
   "summary": {
     "total_pairs": 42,
-    "identical": 40,
-    "differing": 1,
+    "identical": 39,
+    "differing": 2,
     "missing": 1
   },
   "pairs": [
@@ -28,7 +28,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 33,
+        "js_listener_count": 34,
         "matched": 28
       },
       "token_diff": {
@@ -793,7 +793,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 9,
+        "js_listener_count": 6,
         "matched": 2
       },
       "token_diff": {
@@ -1036,7 +1036,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 46,
+        "js_listener_count": 47,
         "matched": 31
       },
       "token_diff": {
@@ -2251,7 +2251,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 7,
+        "js_listener_count": 12,
         "matched": 65
       },
       "token_diff": {
@@ -2494,7 +2494,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 7,
+        "js_listener_count": 8,
         "matched": 97
       },
       "token_diff": {
@@ -2980,7 +2980,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 7,
+        "js_listener_count": 9,
         "matched": 100
       },
       "token_diff": {
@@ -3223,7 +3223,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 7,
+        "js_listener_count": 8,
         "matched": 20
       },
       "token_diff": {
@@ -4459,13 +4459,13 @@
             28
           ],
           "js_rect": [
-            1307.3,
+            1307.31,
             916,
             78.69,
             28
           ],
           "delta": [
-            0,
+            0.01,
             0,
             -0.01,
             0
@@ -4483,13 +4483,13 @@
               28
             ],
             "js_rect": [
-              1307.3,
+              1307.31,
               916,
               78.69,
               28
             ],
             "delta": [
-              0,
+              0.01,
               0,
               -0.01,
               0
@@ -7857,18 +7857,87 @@
       "js_dir": "web/ui/shell",
       "js_entry": "web/ui/shell/index.html",
       "c_node_count": 116,
-      "js_node_count": 116,
+      "js_node_count": 133,
       "c_token_count": 41,
       "js_token_count": 435,
       "c_event_count": 11,
       "node_diff": {
         "c_only": [],
-        "js_only": [],
+        "js_only": [
+          {
+            "dom_id": "side-panel-strip",
+            "js_loc": "web/ui/shell/index.html:450"
+          },
+          {
+            "dom_id": "side-panel-tab-strip-scroller",
+            "js_loc": "web/ui/shell/index.html:450"
+          },
+          {
+            "dom_id": "csg-remote-trust-dialog",
+            "js_loc": "web/ui/shell/shell_hydrate.js:1484"
+          },
+          {
+            "dom_id": "remote-trust-dialog",
+            "js_loc": "web/ui/shell/shell_hydrate.js:1488"
+          },
+          {
+            "dom_id": "mcp-tool-row",
+            "js_loc": "web/ui/shell/shell_hydrate.js:1506"
+          },
+          {
+            "dom_id": "device-trust-prompt",
+            "js_loc": "web/ui/shell/shell_hydrate.js:1517"
+          },
+          {
+            "dom_id": "device-trust-badge",
+            "js_loc": "web/ui/shell/shell_hydrate.js:1520"
+          },
+          {
+            "dom_id": "device-trust-approve",
+            "js_loc": "web/ui/shell/shell_hydrate.js:1523"
+          },
+          {
+            "dom_id": "device-trust-deny",
+            "js_loc": "web/ui/shell/shell_hydrate.js:1524"
+          },
+          {
+            "dom_id": "device-trust-revoke",
+            "js_loc": "web/ui/shell/shell_hydrate.js:1525"
+          },
+          {
+            "dom_id": "device-trust-error",
+            "js_loc": "web/ui/shell/shell_hydrate.js:1526"
+          },
+          {
+            "dom_id": "remote-host-picker",
+            "js_loc": "web/ui/shell/shell_hydrate.js:1527"
+          },
+          {
+            "dom_id": "remote-connection-status",
+            "js_loc": "web/ui/shell/shell_hydrate.js:1529"
+          },
+          {
+            "dom_id": "remote-connect-btn",
+            "js_loc": "web/ui/shell/shell_hydrate.js:1534"
+          },
+          {
+            "dom_id": "mcp-panel",
+            "js_loc": "web/ui/shell/shell_hydrate.js:1535"
+          },
+          {
+            "dom_id": "sync-state",
+            "js_loc": "web/ui/shell/shell_hydrate.js:1538"
+          },
+          {
+            "dom_id": "sync-now-btn",
+            "js_loc": "web/ui/shell/shell_hydrate.js:1540"
+          }
+        ],
         "matched": 116
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 39,
+        "js_listener_count": 51,
         "matched": 11
       },
       "token_diff": {
@@ -8687,18 +8756,31 @@
       "js_dir": "web/ui/ports/sidebar-port",
       "js_entry": "web/ui/ports/sidebar-port/index.html",
       "c_node_count": 60,
-      "js_node_count": 60,
+      "js_node_count": 63,
       "c_token_count": 20,
       "js_token_count": 23,
       "c_event_count": 16,
       "node_diff": {
         "c_only": [],
-        "js_only": [],
+        "js_only": [
+          {
+            "dom_id": "sidebar-file-row",
+            "js_loc": "web/ui/ports/sidebar-port/sidebar_files_review.mjs:58"
+          },
+          {
+            "dom_id": "review-diff-file",
+            "js_loc": "web/ui/ports/sidebar-port/sidebar_files_review.mjs:77"
+          },
+          {
+            "dom_id": "review-diff-hunk",
+            "js_loc": "web/ui/ports/sidebar-port/sidebar_files_review.mjs:85"
+          }
+        ],
         "matched": 60
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 15,
+        "js_listener_count": 16,
         "matched": 16
       },
       "token_diff": {
@@ -8920,7 +9002,7 @@
         ],
         "capture_deltas": []
       },
-      "verdict": "identical",
+      "verdict": "differing",
       "errors": []
     },
     {

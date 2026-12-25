@@ -278,6 +278,8 @@ export const OVERLAY_REGISTRY = Object.freeze([
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+const STORAGE_KEY = "csg:dialogs:state:v1";
+
 export class OverlayController {
   constructor(registry = OVERLAY_REGISTRY) {
     this.registry = new Map(registry.map((def) => [def.id, def]));
@@ -288,11 +290,44 @@ export class OverlayController {
     this.toastExpanded = false;
     this.tooltipTimer = null;
     this.activeTooltipEl = null;
+    this.persisted = this._loadState();
 
     this._onKeyDown = this._onKeyDown.bind(this);
     this._onPointerDown = this._onPointerDown.bind(this);
-    document.addEventListener("keydown", this._onKeyDown, true);
-    document.addEventListener("pointerdown", this._onPointerDown, true);
+    if (typeof document !== "undefined") {
+      document.addEventListener("keydown", this._onKeyDown, true);
+      document.addEventListener("pointerdown", this._onPointerDown, true);
+    }
+  }
+
+  _loadState() {
+    try {
+      const raw = typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_KEY) : null;
+      return raw ? JSON.parse(raw) : { dismissedBanners: [], sshConfigFile: "~/.ssh/config", sshLastHost: "" };
+    } catch {
+      return { dismissedBanners: [], sshConfigFile: "~/.ssh/config", sshLastHost: "" };
+    }
+  }
+
+  _saveState() {
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.persisted));
+      }
+    } catch {}
+  }
+
+  restorePersistedState() {
+    if (typeof document === "undefined") return;
+    if (Array.isArray(this.persisted.dismissedBanners)) {
+      for (const bid of this.persisted.dismissedBanners) {
+        document.getElementById(bid)?.classList.add("agy-overlay-hidden");
+      }
+    }
+    const cfgName = document.getElementById("ssh-config-file-name");
+    if (cfgName && this.persisted.sshConfigFile) cfgName.textContent = this.persisted.sshConfigFile;
+    const hostInput = document.getElementById("ssh-connect-host-input");
+    if (hostInput && this.persisted.sshLastHost) hostInput.value = this.persisted.sshLastHost;
   }
 
   open(id, openerEl = document.activeElement) {
@@ -546,16 +581,56 @@ export function installGlobalDialogBridge(controller) {
         controller.close("mobile-sidebar-drawer");
       } else if (actionName === "overlay.banner.dismiss") {
         document.getElementById("agent-input-banner")?.classList.add("agy-overlay-hidden");
+        if (!controller.persisted.dismissedBanners.includes("agent-input-banner")) {
+          controller.persisted.dismissedBanners.push("agent-input-banner");
+          controller._saveState();
+        }
       } else if (actionName === "overlay.toast.dismiss") {
         document.getElementById("toast-item-0")?.classList.add("agy-overlay-hidden");
       } else if (actionName === "browser:text") {
         ev.preventDefault();
         controller.close("webview-prompt-card");
+      } else if (actionName === "ssh:validate-host") {
+        const val = (el.value || "").trim();
+        controller.persisted.sshLastHost = val;
+        controller._saveState();
+        const err = document.getElementById("ssh-connect-validation");
+        if (err) err.textContent = val && /\s/.test(val) ? "Host must not contain whitespace" : "";
+      } else if (actionName === "ssh:use-default-config") {
+        controller.persisted.sshConfigFile = "~/.ssh/config";
+        controller._saveState();
+        const cfgName = document.getElementById("ssh-config-file-name");
+        if (cfgName) cfgName.textContent = "~/.ssh/config";
+      } else if (actionName === "ssh:toggle-hidden-hosts") {
+        const expanded = el.getAttribute("aria-expanded") === "true";
+        el.setAttribute("aria-expanded", expanded ? "false" : "true");
+      } else if (actionName === "ssh:select-host" || actionName === "ssh:open-host-project") {
+        const host = el.getAttribute("data-ssh-host") || "devbox";
+        controller.persisted.sshLastHost = host;
+        controller._saveState();
+        const hostInput = document.getElementById("ssh-connect-host-input");
+        if (hostInput) hostInput.value = host;
       }
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("csg:overlay-action", { detail: { domId, evType, actionName } }));
       }
     });
   }
+  controller.restorePersistedState();
   return controller;
+}
+
+if (typeof window !== "undefined" && typeof document !== "undefined" && !window.__csgDialogsBooted) {
+  window.__csgDialogsBooted = true;
+  const boot = () => {
+    if (!window.csgDialogs) {
+      const ctrl = installGlobalDialogBridge(new OverlayController(OVERLAY_REGISTRY));
+      ctrl.bindTooltips();
+    }
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot, { once: true });
+  } else {
+    boot();
+  }
 }

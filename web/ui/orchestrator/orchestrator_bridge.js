@@ -202,6 +202,9 @@ export class OrchestratorChatBridge {
       quotaPct: 100,
       pendingApproval: null,
       subagents: new Map(),
+      selectedSubagentId: null,
+      expandedSubagents: new Set(),
+      mcpServer: { name: "holywisp-mcp", version: "", connected: false, tools: [] },
       turns: [],
       diffs: [],
       files: [],
@@ -300,6 +303,73 @@ export class OrchestratorChatBridge {
       });
     }
     return { packetBytes: pkt.byteLength };
+  }
+
+  /* Subagent view interactions (select, expand/collapse, stop individual subagent) */
+  selectSubagent(cascadeId) {
+    if (!this.state.subagents.has(cascadeId)) return false;
+    this.state.selectedSubagentId = cascadeId;
+    this._syncChatSurface();
+    return true;
+  }
+
+  toggleSubagentExpanded(cascadeId) {
+    if (!this.state.subagents.has(cascadeId)) return false;
+    if (this.state.expandedSubagents.has(cascadeId)) {
+      this.state.expandedSubagents.delete(cascadeId);
+    } else {
+      this.state.expandedSubagents.add(cascadeId);
+    }
+    this._syncChatSurface();
+    return this.state.expandedSubagents.has(cascadeId);
+  }
+
+  stopSubagent(cascadeId) {
+    if (!this.state.subagents.has(cascadeId)) return null;
+    const orchFrame = encodeCancelFrame({ cascadeId, forceStopTree: true });
+    const pkt = encodeCsg1Packet(orchFrame, { seq: ++this.seq });
+    if (typeof this.transportSend === "function") {
+      this.transportSend(pkt, { rpc: "forceStopCascadeTree", cascadeId });
+    }
+    const sub = this.state.subagents.get(cascadeId);
+    if (sub) sub.status = CASCADE_RUN_STATUS.IDLE;
+    this._syncChatSurface();
+    return { cascadeId, packetBytes: pkt.byteLength };
+  }
+
+  /* Live holyWisp MCP tool catalog & invocation state */
+  setMcpCatalog({ name = "holywisp-mcp", version = "2.0.0-c11", connected = true, tools = [] } = {}) {
+    this.state.mcpServer = {
+      name,
+      version,
+      connected: Boolean(connected),
+      tools: Array.isArray(tools) ? tools.slice() : []
+    };
+    this._syncChatSurface();
+  }
+
+  callMcpTool(toolName, argsObj = {}) {
+    const argsJson = typeof argsObj === "string" ? argsObj : JSON.stringify(argsObj || {});
+    const turnId = ++this.turnCounter;
+    const orchFrame = encodeSendUserMessageFrame({
+      cascadeId: this.conversationId,
+      modelId: this.modelId,
+      text: `mcp:${toolName} ${argsJson}`,
+      turnId,
+      providerId: this.providerId,
+      permPreset: this.permPreset
+    });
+    const pkt = encodeCsg1Packet(orchFrame, { seq: ++this.seq });
+    if (typeof this.transportSend === "function") {
+      this.transportSend(pkt, {
+        rpc: "CallMcpAppTool",
+        serverName: this.state.mcpServer.name,
+        toolName,
+        argumentsJson: argsJson,
+        cascadeId: this.conversationId
+      });
+    }
+    return { turnId, toolName, packetBytes: pkt.byteLength };
   }
 
   _ensureAssistantTurn(ev) {

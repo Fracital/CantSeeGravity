@@ -64,7 +64,7 @@ void csg_cred_store_wipe(csg_cred_store_t *store) {
     csg_secure_zero(store, sizeof(*store));
 }
 
-static csg_trusted_device_t *find_device(csg_cred_store_t *store, const char *device_id) {
+static csg_cred_device_rec_t *find_device(csg_cred_store_t *store, const char *device_id) {
     if (!store || !device_id || !device_id[0]) {
         return NULL;
     }
@@ -76,7 +76,7 @@ static csg_trusted_device_t *find_device(csg_cred_store_t *store, const char *de
     return NULL;
 }
 
-static const csg_trusted_device_t *find_device_const(const csg_cred_store_t *store, const char *device_id) {
+static const csg_cred_device_rec_t *find_device_const(const csg_cred_store_t *store, const char *device_id) {
     if (!store || !device_id || !device_id[0]) {
         return NULL;
     }
@@ -98,7 +98,7 @@ csg_cred_err_t csg_cred_trust_device(
     if (!store || !device_id || !device_id[0] || !pubkey_sha256 || has_ctrl_or_space(device_id)) {
         return CSG_CRED_ERR_INVALID_ARG;
     }
-    csg_trusted_device_t *slot = find_device(store, device_id);
+    csg_cred_device_rec_t *slot = find_device(store, device_id);
     if (!slot) {
         for (size_t i = 0; i < CSG_CRED_MAX_DEVICES; ++i) {
             if (!store->devices[i].in_use) {
@@ -128,7 +128,7 @@ csg_cred_err_t csg_cred_revoke_device(
     if (!store || !device_id || !device_id[0]) {
         return CSG_CRED_ERR_INVALID_ARG;
     }
-    csg_trusted_device_t *dev = find_device(store, device_id);
+    csg_cred_device_rec_t *dev = find_device(store, device_id);
     if (!dev) {
         return CSG_CRED_ERR_NOT_FOUND;
     }
@@ -148,7 +148,7 @@ csg_cred_err_t csg_cred_revoke_device(
 }
 
 bool csg_cred_is_device_trusted(const csg_cred_store_t *store, const char *device_id) {
-    const csg_trusted_device_t *dev = find_device_const(store, device_id);
+    const csg_cred_device_rec_t *dev = find_device_const(store, device_id);
     return dev != NULL && !dev->revoked;
 }
 
@@ -169,7 +169,7 @@ csg_cred_err_t csg_cred_put_token(
         has_ctrl_or_space(access_token)) {
         return CSG_CRED_ERR_INVALID_ARG;
     }
-    const csg_trusted_device_t *dev = find_device_const(store, device_id);
+    const csg_cred_device_rec_t *dev = find_device_const(store, device_id);
     if (!dev) {
         return CSG_CRED_ERR_DEVICE_UNTRUSTED;
     }
@@ -233,7 +233,7 @@ csg_cred_err_t csg_cred_get_active_token(
     }
     out_token[0] = '\0';
 
-    const csg_trusted_device_t *dev = find_device_const(store, device_id);
+    const csg_cred_device_rec_t *dev = find_device_const(store, device_id);
     if (!dev) {
         return CSG_CRED_ERR_DEVICE_UNTRUSTED;
     }
@@ -556,4 +556,73 @@ int csg_cred_redact_log_line(const char *line, char *out_buf, size_t out_cap) {
     }
     out_buf[pos] = '\0';
     return (int)pos;
+}
+
+csg_cred_err_t csg_cred_build_trusted_provider_request(
+    csg_device_trust_store_t *trust_store,
+    const csg_cred_store_t *cred_store,
+    const char *device_id,
+    const char *cookie_token,
+    csg_provider_id_t provider,
+    const char *account_id,
+    const csg_request_ctx_t *base_ctx,
+    int64_t now_sec,
+    csg_built_request_t *out_req
+) {
+    if (!trust_store || !cred_store || !device_id || !device_id[0] ||
+        !cookie_token || !cookie_token[0] || !account_id || !account_id[0] ||
+        !out_req || now_sec < 0) {
+        return CSG_CRED_ERR_INVALID_ARG;
+    }
+
+    /* Step 1 & 2: Inspect device trust state and expiry before touching credentials. */
+    const csg_trusted_device_t *tdev = csg_trust_find(trust_store, device_id);
+    if (!tdev) {
+        return CSG_CRED_ERR_DEVICE_UNTRUSTED;
+    }
+    if (tdev->state == CSG_DEVICE_STATE_REVOKED) {
+        return CSG_CRED_ERR_DEVICE_REVOKED;
+    }
+    if (tdev->state != CSG_DEVICE_STATE_TRUSTED) {
+        return CSG_CRED_ERR_DEVICE_UNTRUSTED;
+    }
+    if ((uint64_t)now_sec >= tdev->expires_at) {
+        return CSG_CRED_ERR_TOKEN_EXPIRED;
+    }
+
+    /* Step 3: Constant-time __Host-csg_device cookie verification against trust store. */
+    if (!csg_trust_verify_request(trust_store, device_id, cookie_token, (uint64_t)now_sec)) {
+        return CSG_CRED_ERR_DEVICE_UNTRUSTED;
+    }
+
+    /* Step 4: Retrieve active device-bound provider OAuth token (checks expiry/revocation/binding). */
+    char token_buf[CSG_CRED_TOKEN_LEN];
+    csg_cred_err_t err = csg_cred_get_active_token(
+        cred_store, provider, account_id, device_id, now_sec, token_buf, sizeof(token_buf));
+    if (err != CSG_CRED_OK) {
+        csg_secure_zero(token_buf, sizeof(token_buf));
+        return err;
+    }
+
+    /* Step 5: Build exact first-party wire headers, verify URL safety, wipe stack token. */
+    csg_request_ctx_t eff_ctx;
+    if (base_ctx) {
+        eff_ctx = *base_ctx;
+    } else {
+        memset(&eff_ctx, 0, sizeof(eff_ctx));
+    }
+    eff_ctx.access_token = token_buf;
+    eff_ctx.auth_mode = CSG_AUTH_OAUTH;
+
+    int rc = csg_build_request(provider, &eff_ctx, out_req);
+    csg_secure_zero(token_buf, sizeof(token_buf));
+    if (rc != 0) {
+        csg_secure_zero(out_req, sizeof(*out_req));
+        return CSG_CRED_ERR_INVALID_ARG;
+    }
+    if (!csg_cred_url_is_safe(out_req->url)) {
+        csg_secure_zero(out_req, sizeof(*out_req));
+        return CSG_CRED_ERR_UNSAFE_URL;
+    }
+    return CSG_CRED_OK;
 }

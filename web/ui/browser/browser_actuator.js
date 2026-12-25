@@ -114,7 +114,7 @@ export class BrowserActuatorController {
 
     this.tabs = new Map();
     this.activeTabKey = 'tab-1';
-    this.tabs.set(this.activeTabKey, {
+      this.tabs.set(this.activeTabKey, {
       url: 'about:srcdoc',
       history: ['about:srcdoc'],
       historyIndex: 0,
@@ -122,6 +122,81 @@ export class BrowserActuatorController {
       muted: false,
     });
     this.activeJailWorker = null;
+    this.panelEl = opts.panelEl || null;
+    this.tabStripEl = opts.tabStripEl || null;
+    this.paneState = {
+      open: true,
+      widthPx: 628.8,
+      tabStripScrollLeft: 0,
+      stageScrollTop: 0,
+    };
+    this._restorePaneState();
+  }
+
+  _restorePaneState() {
+    try {
+      const raw = globalThis.localStorage?.getItem('csg.browser.paneState');
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (typeof parsed.open === 'boolean') this.paneState.open = parsed.open;
+      if (typeof parsed.widthPx === 'number' && parsed.widthPx >= 360 && parsed.widthPx <= 1400) {
+        this.paneState.widthPx = Math.round(parsed.widthPx * 10) / 10;
+      }
+      if (typeof parsed.tabStripScrollLeft === 'number' && parsed.tabStripScrollLeft >= 0) {
+        this.paneState.tabStripScrollLeft = parsed.tabStripScrollLeft;
+      }
+      if (typeof parsed.stageScrollTop === 'number' && parsed.stageScrollTop >= 0) {
+        this.paneState.stageScrollTop = parsed.stageScrollTop;
+      }
+    } catch {
+      /* ignore storage errors */
+    }
+    this._applyPaneState();
+  }
+
+  _persistPaneState() {
+    try {
+      globalThis.localStorage?.setItem('csg.browser.paneState', JSON.stringify(this.paneState));
+    } catch {
+      /* ignore storage errors */
+    }
+  }
+
+  _applyPaneState() {
+    if (this.panelEl) {
+      this.panelEl.hidden = !this.paneState.open;
+      this.panelEl.style.width = `${this.paneState.widthPx}px`;
+      this.panelEl.style.flexBasis = `${this.paneState.widthPx}px`;
+    }
+    if (this.tabStripEl) {
+      this.tabStripEl.scrollLeft = this.paneState.tabStripScrollLeft;
+    }
+  }
+
+  setPaneOpen(open) {
+    this.paneState.open = Boolean(open);
+    this._applyPaneState();
+    this._persistPaneState();
+    this._log('browser:pane-open', { open: this.paneState.open });
+    return { ok: true, open: this.paneState.open };
+  }
+
+  resizePane(widthPx) {
+    const clamped = Math.max(360, Math.min(1400, Math.round(Number(widthPx) * 10) / 10));
+    if (!Number.isFinite(clamped)) return { ok: false };
+    this.paneState.widthPx = clamped;
+    this._applyPaneState();
+    this._persistPaneState();
+    this._log('browser:pane-resize', { widthPx: clamped });
+    return { ok: true, widthPx: clamped };
+  }
+
+  setTabStripScroll(scrollLeft) {
+    const val = Math.max(0, Math.round(Number(scrollLeft) || 0));
+    this.paneState.tabStripScrollLeft = val;
+    if (this.tabStripEl) this.tabStripEl.scrollLeft = val;
+    this._persistPaneState();
+    return { ok: true, scrollLeft: val };
   }
 
   _log(channel, detail) {
@@ -428,6 +503,7 @@ export class BrowserActuatorController {
 function init() {
   const byId = (id) => document.getElementById(id);
   const iframe = byId('browser-webview-frame');
+  if (!iframe) return;
   const urlInput = byId('browser-url-input');
   const dangerousSchemeEl = byId('browser-url-dangerous-scheme');
   const securityBadgeEl = document.querySelector('[data-security-badge]');
@@ -454,11 +530,18 @@ function init() {
     cursorPointer,
     cursorRipple,
     cursorPillLabel,
+    panelEl: byId('browser-panel-root'),
+    tabStripEl: byId('agy-browser-tabstrip'),
     onLog: (line) => {
       if (!logEl) return;
       logEl.textContent += line + '\n';
       logEl.scrollTop = logEl.scrollHeight;
     },
+  });
+
+  byId('agy-browser-tabstrip')?.addEventListener('scroll', (ev) => {
+    ctrl.paneState.tabStripScrollLeft = Math.round(ev.currentTarget.scrollLeft);
+    ctrl._persistPaneState();
   });
 
   window.agyWcvBrowser = {
@@ -470,6 +553,10 @@ function init() {
     capturePage: (tabKey) => ctrl.capturePage(tabKey),
     runScriptInJail: (code) => ctrl.runScriptInJail(code),
     abortScriptJail: () => ctrl.abortScriptJail(),
+    setPaneOpen: (open) => ctrl.setPaneOpen(open),
+    resizePane: (widthPx) => ctrl.resizePane(widthPx),
+    setTabStripScroll: (scrollLeft) => ctrl.setTabStripScroll(scrollLeft),
+    getPaneState: () => ({ ...ctrl.paneState }),
   };
 
   window.agyComputerPreview = {

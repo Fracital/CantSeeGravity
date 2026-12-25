@@ -91,8 +91,17 @@ if (table.checklist_total_rows !== 120 || table.unique_electron_ipc_channels !==
   throw new Error(`Unexpected table counts: rows=${table.checklist_total_rows} channels=${table.unique_electron_ipc_channels}`);
 }
 
+const opened = await w.CsgIpcBridge.openPane();
+const resized = await w.CsgIpcBridge.resizePane(512);
+const scrolled = await w.CsgIpcBridge.setScroll(140, 48);
+const closed = await w.CsgIpcBridge.closePane();
+const restored = await w.CsgIpcBridge.readPaneState();
+if (!opened.open || resized.width !== 512 || scrolled.scrollTop !== 140 || scrolled.tabScrollLeft !== 48 || closed.open || restored.width !== 512) {
+  throw new Error("CsgIpcBridge pane open/resize/scroll/close persistence failed");
+}
+
 console.log(
   `PASS test_ipc_bridge globals=${requiredGlobals.length} rows=${table.checklist_total_rows} ` +
   `channels=${table.unique_electron_ipc_channels} dangling=${table.dangling_preload_channels_without_electron_main_handler.length} ` +
-  `bundle49=${table.bundle_ipc_channels_json_total} routes=${table.routes_total}`
+  `bundle49=${table.bundle_ipc_channels_json_total} routes=${table.routes_total} pane_persist=ok`
 );

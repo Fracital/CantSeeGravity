@@ -271,8 +271,11 @@ async function main() {
       { name: "pfp_account_dropdown", sel: "#sidebar-account-footer-button" },
     ];
 
+    await navWait(browser.cdp, targetUrl);
     for (const trig of menuTriggers) {
-      await navWait(browser.cdp, targetUrl);
+      await browser.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await browser.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await new Promise((r) => setTimeout(r, 80));
       await clickCenter(browser.cdp, trig.sel);
       const gRes = await browser.cdp.send("Runtime.evaluate", {
         returnByValue: true,
@@ -340,7 +343,7 @@ async function main() {
     // Open via Ctrl+, (Control = 2) or Account Menu -> Settings
     await browser.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", modifiers: 2, key: ",", code: "Comma", windowsVirtualKeyCode: 188 });
     await browser.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", modifiers: 2, key: ",", code: "Comma", windowsVirtualKeyCode: 188 });
-    await new Promise((r) => setTimeout(r, 250));
+    await new Promise((r) => setTimeout(r, 450));
 
     let opened = await browser.cdp.send("Runtime.evaluate", {
       returnByValue: true,

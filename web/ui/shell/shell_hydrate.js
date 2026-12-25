@@ -1448,6 +1448,172 @@ function setupShellDropdownsAndProjects() {
       }
     });
   }
+
+  /* 8. Remote Host Picker, Device Trust Prompt, holyWisp MCP Panel, and Sync State
+     DESIGN surface grounded in parity/dom/menus/07_search_modal.json (640x531 centered dialog)
+     and verbatim Material Symbols path hashes from web/ui/menus/menu_icons.js:
+     shield_lock=efff5134bd, shield_auto=ba61fa4a37, globe=922cf84aa9, plugins=8bf8fd6e03, check=8c0754e8a0 */
+  const TRUST_ICONS = {
+    shield_lock: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M252.31-100q-29.92,0-51.11-21.19T180-172.31V-547.69q0-29.92 21.19-51.11T252.31-620H300v-80q0-74.92 52.54-127.46T480-880t127.46,52.54T660-700v80h47.69q29.92,0 51.11,21.19T780-547.69v375.38q0,29.92-21.19,51.11T707.69-100H252.31Zm0-60H707.69q5.39,0 8.85-3.46t3.46-8.85V-547.69q0-5.39-3.46-8.85T707.69-560H252.31q-5.39,0-8.85,3.46T240-547.69v375.38q0,5.39 3.46,8.85t8.85,3.46ZM529.58-310.42Q550-330.85 550-360t-20.42-49.58T480-430t-49.58,20.42T410-360t20.42,49.58T480-290t49.58-20.42ZM360-620H600v-80q0-50-35-85t-85-35t-85,35t-35,85v80ZM240-160q0,0 0-3.46t0-8.85V-547.69q0-5.39 0-8.85t0-3.46t0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z"></path></svg>',
+    shield_auto: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M480-100.77Q350.23-136.16 265.12-253.54T180-516V-746.15L480-858.46L780-746.15V-516q0,145.08-85.11,262.46T480-100.77ZM480-164q104-33 172-132t68-220V-705L480-794.62L240-705v189q0,121 68,220T480-164Zm0-315.62Z"></path></svg>',
+    globe: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M375.46-372.46Q418.62-329.31 480-329.31t104.54-43.15T627.69-477T584.54-581.54T480-624.69T375.46-581.54T332.31-477t43.15,104.54ZM480-255.46q11.85,0 23.08-1.19t22.08-3.81L438.46-110.77Q299-126.62 204.89-230.08t-94.11-246.8q0-38.84 7.42-75.37t22.27-69.82l147.62,255.8q28.6,49.87 79.35,80.34T480-255.46Zm0.09-443.07q-73.82,0-131.04,42.92T269.69-546.23L183-695.92q50.77-68.61 127.78-109.46t169.23-40.85q91.3,0 167.76,40.23T775.38-698.54H480.09Zm337.83,73.85q15.46,33.92 23.38,71.04t7.92,76.78q0,142.99-93.61,246.31T524.15-110.77L671.97-366.3q13.86-23.98 21.71-52.12T701.54-477q0-43.33-15.15-80.66t-41.85-67.03H817.92Z"></path></svg>',
+    plugins: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M208.85-197.69H713.46q3.85,0 6.35-2.69t2.5-6.54V-359q0-11 5.88-20.23t16.5-13.08l14.54-6.77q18.31-6.85 29.54-23.54T800-461.15q0-21.62-11.23-38.42t-29.54-24.04l-13.92-6.15q-10.62-3.85-16.81-12.77t-6.19-20.54V-715.38q0-4.23-2.5-6.73t-6.35-2.5H565.69q-13.46,0-23.23-8.35t-11.77-21.81l-3.08-20.92q-3.77-25.85-22.38-43.92t-44.08-18.08q-26.08,0-44.69,18.08t-22.38,43.92L391-754.77q-2,13.46-11.77,21.81T356-724.62H208.46q-3.46,0-5.96,2.5t-2.5,6.73V-624q51.77,17.15 84.15,62.04t32.38,100.81q0,57.31-32.19,102.19T200-297.69v90.77q0,3.85 2.5,6.54t6.35,2.69Zm0,60q-29,0-48.92-20.12T140-206.92V-323.85q0-9.85 6.65-17t16.5-9.15q39.77-8.38 66.58-38.62t26.81-72.54q0-39.77-26.81-70.08t-66.58-40.46q-9.85-2.62-16.5-9.96T140-598.85V-715.38q0-28.77 20.04-49t48.42-20.23H334.69q6.62-47.92 42.15-80.5t84.31-32.58q48.15,0 83.69,32.58t42.77,80.5H713.46q28.38,0 48.61,20.23t20.23,49v136.69q34.85,14.15 56.27,46.23T860-461.15q0,39.08-21.42,70.96t-56.27,46.58v136.69q0,29-20.23,49.11t-48.61,20.12H208.85ZM500-461.15Z"></path></svg>',
+    check: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M382-339.38L727.54-684.92q8.92-8.92 20.88-9.12t21.27,9.12T779-663.54t-9.31,21.38l-362.38,363Q396.46-268.31 382-268.31t-25.31-10.85l-167-167q-8.92-8.92-8.81-21.19t9.42-21.58t21.38-9.31t21.38,9.31L382-339.38Z"></path></svg>',
+  };
+
+  const remoteState = {
+    trustState: "PENDING",
+    deviceId: "devbox-browser-01",
+    fingerprintHex: "a4f9c210e8b31d77",
+    selectedHost: "devbox",
+    connected: false,
+    lastError: "",
+    syncState: "ready",
+    mcpTools: [
+      { name: "hw_ci", status: "ready" },
+      { name: "hw_edge_reload", status: "ready" },
+      { name: "hw_deploy", status: "ready" },
+      { name: "hw_env_list", status: "ready" },
+    ],
+  };
+
+  const renderRemoteTrustDialog = () => {
+    const existing = document.getElementById("csg-remote-trust-dialog");
+    if (existing) existing.remove();
+    const dlg = document.createElement("div");
+    dlg.id = "csg-remote-trust-dialog";
+    dlg.setAttribute("role", "dialog");
+    dlg.setAttribute("aria-modal", "true");
+    dlg.setAttribute("aria-label", "Remote Devbox, Device Trust, MCP and Sync");
+    dlg.setAttribute("data-testid", "remote-trust-dialog");
+    dlg.className = "agy-overlay csg-modal";
+    dlg.style.cssText =
+      "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147482100;width:min(640px,92vw);max-height:85vh;overflow-y:auto;padding:16px;border-radius:12px;border:1px solid var(--card-border,rgba(255,255,255,0.086));background:color-mix(in srgb,var(--card,#131317) 86%,transparent);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);color:var(--foreground,#fff);box-shadow:0 20px 44px -12px rgba(0,0,0,0.45);display:flex;flex-direction:column;gap:12px;";
+
+    const trustIcon = remoteState.trustState === "TRUSTED" ? TRUST_ICONS.shield_auto : TRUST_ICONS.shield_lock;
+    const hostRow = (id, label, addr) => {
+      const sel = remoteState.selectedHost === id;
+      return (
+        `<button type="button" data-host-id="${id}" data-selected="${sel ? "true" : "false"}" class="csg-popover-item" style="justify-content:space-between;padding:8px 10px;border-radius:8px;${sel ? "background:color-mix(in srgb,var(--onyx-selected,#1F1F24) 82%,transparent);box-shadow:inset 0 0 0 1px var(--border,rgba(255,255,255,0.12));font-weight:500;" : ""}">` +
+        `<span style="display:inline-flex;align-items:center;gap:8px;">${TRUST_ICONS.globe}<span>${label}</span><span style="font-size:11px;color:var(--muted-foreground,#87888f);">${addr}</span></span>` +
+        `${sel ? TRUST_ICONS.check : ""}</button>`
+      );
+    };
+
+    const mcpRows = remoteState.mcpTools
+      .map(
+        (t) =>
+          `<div data-testid="mcp-tool-row" data-tool="${t.name}" style="display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.03);">` +
+          `<span style="display:inline-flex;align-items:center;gap:8px;font-size:13px;">${TRUST_ICONS.plugins}<span>${t.name}</span></span>` +
+          `<span style="display:inline-flex;align-items:center;gap:8px;"><span style="font-size:11px;color:var(--muted-foreground,#87888f);">${t.status}</span>` +
+          `<button type="button" data-run-mcp="${t.name}" class="csg-popover-item" style="width:auto;padding:2px 8px;min-height:24px;border:1px solid var(--border,rgba(255,255,255,0.12));">Run</button></span></div>`
+      )
+      .join("");
+
+    dlg.innerHTML =
+      `<div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--border,rgba(255,255,255,0.08));">` +
+      `<span style="display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500;">${trustIcon}<span>Remote Devbox & Device Trust</span></span>` +
+      `<button type="button" data-close-remote="1" aria-label="Close Remote Dialog" style="border:0;background:transparent;color:inherit;cursor:pointer;width:28px;height:28px;border-radius:9999px;">x</button></div>` +
+      `<section data-testid="device-trust-prompt" role="region" aria-label="Device trust prompt" style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:10px;border:1px solid var(--border,rgba(255,255,255,0.10));background:rgba(255,255,255,0.03);">` +
+      `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">` +
+      `<span style="font-size:13px;font-weight:500;">Device: ${remoteState.deviceId}</span>` +
+      `<span data-testid="device-trust-badge" style="font-size:11px;padding:2px 8px;border-radius:9999px;border:1px solid var(--border,rgba(255,255,255,0.14));">${remoteState.trustState}</span></div>` +
+      `<div style="font-size:12px;color:var(--muted-foreground,#87888f);">SHA-256 fingerprint: <code>${remoteState.fingerprintHex}</code> (HttpOnly Secure SameSite=Strict cookie; no token in DOM or localStorage)</div>` +
+      `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">` +
+      `<button type="button" data-testid="device-trust-approve" class="csg-popover-item" style="width:auto;padding:4px 12px;border:1px solid var(--csg-selection-blue,#2F71E3);background:color-mix(in srgb,#2F71E3 16%,transparent);font-weight:500;">Approve & Trust Device</button>` +
+      `<button type="button" data-testid="device-trust-deny" class="csg-popover-item" style="width:auto;padding:4px 12px;border:1px solid var(--border,rgba(255,255,255,0.12));">Deny</button>` +
+      `<button type="button" data-testid="device-trust-revoke" class="csg-popover-item" style="width:auto;padding:4px 12px;border:1px solid var(--border,rgba(255,255,255,0.12));">Revoke</button></div>` +
+      `${remoteState.lastError ? `<div data-testid="device-trust-error" style="font-size:12px;color:#f87171;">${remoteState.lastError}</div>` : ""}</section>` +
+      `<section data-testid="remote-host-picker" style="display:flex;flex-direction:column;gap:4px;">` +
+      `<div style="display:flex;align-items:center;justify-content:space-between;"><span style="font-size:12px;font-weight:500;color:var(--muted-foreground,#87888f);">Remote Host Picker</span>` +
+      `<span data-testid="remote-connection-status" style="font-size:12px;">${remoteState.connected ? "Connected" : "Disconnected"}</span></div>` +
+      `${hostRow("local", "This Computer", "localhost")}` +
+      `${hostRow("devbox", "devbox", "cantseegravity.env.int.eli.gift")}` +
+      `${hostRow("mcp", "holyWisp MCP", "holywisp-mcp.int.eli.gift")}` +
+      `<div style="display:flex;gap:8px;margin-top:4px;">` +
+      `<button type="button" data-testid="remote-connect-btn" class="csg-popover-item" style="width:auto;padding:4px 12px;border:1px solid var(--border,rgba(255,255,255,0.14));">${remoteState.connected ? "Disconnect" : "Connect"}</button></div></section>` +
+      `<section data-testid="mcp-panel" style="display:flex;flex-direction:column;gap:4px;">` +
+      `<div style="display:flex;align-items:center;justify-content:space-between;"><span style="font-size:12px;font-weight:500;color:var(--muted-foreground,#87888f);">holyWisp MCP (holywisp-mcp/2.0.0-c11)</span><span style="font-size:11px;color:var(--muted-foreground,#87888f);">120 tools</span></div>` +
+      `${mcpRows}</section>` +
+      `<section data-testid="sync-state" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;border:1px solid var(--border,rgba(255,255,255,0.10));">` +
+      `<span style="display:inline-flex;align-items:center;gap:8px;font-size:12px;">${TRUST_ICONS.check}<span>Sync Chain (holyWisp Identity, E2EE Opaque): ${remoteState.syncState}</span></span>` +
+      `<button type="button" data-testid="sync-now-btn" class="csg-popover-item" style="width:auto;padding:2px 10px;min-height:24px;border:1px solid var(--border,rgba(255,255,255,0.12));">Sync Now</button></section>`;
+
+    dlg.querySelector('[data-close-remote="1"]')?.addEventListener("click", () => dlg.remove());
+    dlg.querySelector('[data-testid="device-trust-approve"]')?.addEventListener("click", () => {
+      remoteState.trustState = "TRUSTED";
+      remoteState.lastError = "";
+      window.dispatchEvent(new CustomEvent("csg:device-trust-action", { detail: { action: "approve", deviceId: remoteState.deviceId } }));
+      renderRemoteTrustDialog();
+    });
+    dlg.querySelector('[data-testid="device-trust-deny"]')?.addEventListener("click", () => {
+      remoteState.trustState = "PENDING";
+      remoteState.connected = false;
+      remoteState.lastError = "Untrusted device denied.";
+      window.dispatchEvent(new CustomEvent("csg:device-trust-action", { detail: { action: "deny", deviceId: remoteState.deviceId } }));
+      renderRemoteTrustDialog();
+    });
+    dlg.querySelector('[data-testid="device-trust-revoke"]')?.addEventListener("click", () => {
+      remoteState.trustState = "REVOKED";
+      remoteState.connected = false;
+      remoteState.lastError = "Device revoked. Re-enrollment required.";
+      window.dispatchEvent(new CustomEvent("csg:device-trust-action", { detail: { action: "revoke", deviceId: remoteState.deviceId } }));
+      renderRemoteTrustDialog();
+    });
+    for (const hBtn of dlg.querySelectorAll("[data-host-id]")) {
+      hBtn.addEventListener("click", () => {
+        remoteState.selectedHost = hBtn.getAttribute("data-host-id") || "devbox";
+        renderRemoteTrustDialog();
+      });
+    }
+    dlg.querySelector('[data-testid="remote-connect-btn"]')?.addEventListener("click", () => {
+      if (remoteState.connected) {
+        remoteState.connected = false;
+        remoteState.lastError = "";
+      } else if (remoteState.selectedHost !== "local" && remoteState.trustState !== "TRUSTED") {
+        remoteState.lastError = "Untrusted device denied: approve device trust before connecting.";
+      } else {
+        remoteState.connected = true;
+        remoteState.lastError = "";
+      }
+      renderRemoteTrustDialog();
+    });
+    for (const rBtn of dlg.querySelectorAll("[data-run-mcp]")) {
+      rBtn.addEventListener("click", () => {
+        const name = rBtn.getAttribute("data-run-mcp") || "";
+        const item = remoteState.mcpTools.find((t) => t.name === name);
+        if (item) item.status = "done";
+        window.dispatchEvent(new CustomEvent("csg:mcp-tool-call", { detail: { tool: name, host: remoteState.selectedHost } }));
+        renderRemoteTrustDialog();
+      });
+    }
+    dlg.querySelector('[data-testid="sync-now-btn"]')?.addEventListener("click", () => {
+      remoteState.syncState = "synced";
+      window.dispatchEvent(new CustomEvent("csg:sync-now", { detail: { deviceId: remoteState.deviceId } }));
+      renderRemoteTrustDialog();
+    });
+    (document.getElementById("csg-slot-menus") || document.body).appendChild(dlg);
+  };
+
+  window.CSGRemoteTrust = Object.freeze({
+    openRemotePanel: () => renderRemoteTrustDialog(),
+    openDeviceTrustPrompt: () => renderRemoteTrustDialog(),
+    getState: () => ({ ...remoteState, mcpTools: remoteState.mcpTools.map((t) => ({ ...t })) }),
+  });
+  window.addEventListener("csg:open-remote-panel", () => renderRemoteTrustDialog());
+  window.addEventListener("csg:open-device-trust", () => renderRemoteTrustDialog());
+  const pluginsBtn = document.getElementById("plugins-button");
+  if (pluginsBtn) {
+    pluginsBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      renderRemoteTrustDialog();
+    });
+  }
+  window.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") {
+      document.getElementById("csg-remote-trust-dialog")?.remove();
+    }
+  });
 }
 
 if (typeof document !== "undefined") {

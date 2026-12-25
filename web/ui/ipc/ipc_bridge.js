@@ -282,13 +282,62 @@
   var btnStorageRefresh = document.getElementById("btn-storage-refresh");
   var kvList = document.getElementById("storage-kv-list");
   var quotaBadge = document.getElementById("storage-quota-badge");
+  function renderStorageRows(items) {
+    if (!kvList || !quotaBadge) return;
+    var keys = Object.keys(items).sort();
+    var bytes = JSON.stringify(items).length;
+    quotaBadge.textContent = "app_storage.json \u00b7 " + bytes + " B (" + keys.length + " keys)";
+    if (keys.length === 0) return;
+    kvList.innerHTML = keys.map(function (k) {
+      return '<div class="ipc-kv-row"><span class="ipc-kv-key">' +
+        String(k).replace(/&/g, "&amp;").replace(/</g, "&lt;") +
+        '</span><span class="ipc-kv-val">' +
+        String(items[k]).replace(/&/g, "&amp;").replace(/</g, "&lt;") +
+        '</span></div>';
+    }).join("");
+  }
   if (btnStorageRefresh && kvList && quotaBadge) {
     btnStorageRefresh.addEventListener("click", function () {
-      window.nativeStorage.getItems().then(function (items) {
-        var keys = Object.keys(items);
-        var bytes = JSON.stringify(items).length;
-        quotaBadge.textContent = "app_storage.json \u00b7 " + bytes + " B (" + keys.length + " keys)";
-      });
+      window.nativeStorage.getItems().then(renderStorageRows);
     });
   }
+
+  /* Side-pane geometry & scroll persistence helper backed by window.nativeStorage */
+  var PANE_STATE_KEY = "csg.sidePane.state";
+  function readPaneState() {
+    return window.nativeStorage.getItems().then(function (items) {
+      try {
+        var raw = items[PANE_STATE_KEY];
+        var parsed = raw ? JSON.parse(raw) : null;
+        if (parsed && typeof parsed === "object") return parsed;
+      } catch (_e) {}
+      return { open: false, width: 628.8, scrollTop: 0, tabScrollLeft: 0, activeTab: "ipc" };
+    });
+  }
+  function savePaneState(partial) {
+    return readPaneState().then(function (cur) {
+      var next = Object.assign({}, cur, partial);
+      if (typeof next.width === "number") {
+        next.width = Math.max(280, Math.min(960, next.width));
+      }
+      var patch = {};
+      patch[PANE_STATE_KEY] = JSON.stringify(next);
+      return window.nativeStorage.updateItems(patch).then(function () { return next; });
+    });
+  }
+
+  window.CsgIpcBridge = {
+    readPaneState: readPaneState,
+    savePaneState: savePaneState,
+    openPane: function () { return savePaneState({ open: true }); },
+    closePane: function () { return savePaneState({ open: false }); },
+    resizePane: function (width) { return savePaneState({ width: Number(width) }); },
+    setScroll: function (scrollTop, tabScrollLeft) {
+      return savePaneState({
+        scrollTop: Math.max(0, Number(scrollTop) || 0),
+        tabScrollLeft: Math.max(0, Number(tabScrollLeft) || 0),
+      });
+    },
+    selectTab: function (tabId) { return savePaneState({ activeTab: String(tabId || "ipc") }); },
+  };
 })();

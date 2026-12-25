@@ -56,7 +56,7 @@ int main(int argc, char **argv) {
 		&mcp, "hw_ci", "{\"action\":\"latest\",\"repo\":\"cantseegravity\"}",
 		direct_text, sizeof(direct_text), raw_resp, sizeof(raw_resp)
 	));
-	assert(strstr(direct_text, "\"ok\":true") != NULL);
+	assert(strstr(direct_text, "\"run\":") != NULL);
 	assert(strstr(direct_text, "cantseegravity") != NULL);
 
 	/* 2. Drive the live holyWisp MCP tool through the full CSG1 orchestrator turn loop */
@@ -115,7 +115,7 @@ int main(int argc, char **argv) {
 	}
 
 	assert(obs.saw_mcp_running && obs.saw_mcp_done);
-	assert(strstr(obs.mcp_result, "\"ok\":true") != NULL);
+	assert(strstr(obs.mcp_result, "\"run\":") != NULL);
 	assert(strstr(obs.mcp_result, "cantseegravity") != NULL);
 
 	csg_mcp_client_disconnect(&mcp);

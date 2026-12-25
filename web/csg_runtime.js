@@ -273,8 +273,21 @@ export function applyHostTheme(themeName, standalone = false) {
 }
 
 export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
-  const rootEl = document.getElementById("csg-root");
+  const explicitRoot = document.getElementById("csg-root");
   const ssrRoot = document.getElementById("root");
+  let rootEl = explicitRoot;
+  if (!rootEl && ssrRoot) {
+    let mirror = document.getElementById("csg-wasm-vdom");
+    if (!mirror) {
+      mirror = document.createElement("div");
+      mirror.id = "csg-wasm-vdom";
+      mirror.hidden = true;
+      mirror.setAttribute("aria-hidden", "true");
+      mirror.dataset.csgVdomMirror = "1";
+      (document.body || ssrRoot).appendChild(mirror);
+    }
+    rootEl = mirror;
+  }
   const params = new URLSearchParams(window.location.search);
   const route = resolveRoute(window.location.pathname);
 
@@ -319,13 +332,13 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
   window.CSGRuntime = rt;
   const initPatchLen = instance.exports.csg_wasm_init(window.innerWidth, window.innerHeight);
 
+  if (rootEl) {
+    rt.applyPatches(initPatchLen);
+  }
   if (hydratedRoute.panel > 0) {
     rt.dispatchEvent(10 + hydratedRoute.panel, EV_CLICK, hydratedRoute.pathname);
   }
-
-  if (rootEl) {
-    rt.applyPatches(initPatchLen);
-  } else if (ssrRoot) {
+  if (ssrRoot && ssrRoot !== rootEl) {
     // Non-destructive hydration of first-byte SSR clone shell (Welcome back, Darcy.)
     ssrRoot.dataset.csgHydrated = "1";
     ssrRoot.dataset.csgRoute = hydratedRoute.pathname;
@@ -391,6 +404,9 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
 
   const serverUrl = params.get("server");
   if (serverUrl) await rt.connect(serverUrl);
+  if (typeof window !== "undefined") {
+    import("/ui_modules_registry.js").catch(() => {});
+  }
   return rt;
 }
 
@@ -635,7 +651,12 @@ export function initMultiMonitorBridge() {
 if (typeof window !== "undefined" && typeof document !== "undefined") {
   initMultiMonitorBridge();
   initPwa();
-  window.addEventListener("DOMContentLoaded", () => {
+  const runBoot = () => {
     bootBrowser().catch((err) => console.error("[csg-web]", err));
-  });
+  };
+  if (document.readyState === "loading") {
+    window.addEventListener("DOMContentLoaded", runBoot, { once: true });
+  } else {
+    runBoot();
+  }
 }

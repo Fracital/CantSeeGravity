@@ -55,7 +55,7 @@ if (ROUTE_TABLE.has("/brand/icons/apple-touch-icon.png")) {
   ROUTE_TABLE.set("/apple-touch-icon.png", ROUTE_TABLE.get("/brand/icons/apple-touch-icon.png"));
 }
 
-const SW_PATH = path.join(__dirname, "sw.js");
+const SW_PATH = path.resolve(__dirname, "../pwa/sw.js");
 if (fs.existsSync(SW_PATH)) {
   const swRoute = {
     filePath: SW_PATH,

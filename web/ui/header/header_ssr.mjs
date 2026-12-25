@@ -75,7 +75,7 @@ export function renderHeaderRowHtml() {
     `    <button type="button" class="csg-icon-btn" data-testid="header-nav-forward" aria-label="Forward" disabled aria-disabled="true">${SVG_FORWARD}</button>`,
     `    <button type="button" class="csg-icon-btn" data-testid="sidebar-search-button" aria-label="Search Conversations">${SVG_SEARCH}</button>`,
     '  </div>',
-    '  <div class="csg-header-center-drag" data-testid="titlebar-service-announcement-slot"></div>',
+    '  <div id="titlebar-service-announcement-slot" class="csg-header-center-drag" data-testid="titlebar-service-announcement-slot"></div>',
     '  <div class="csg-pane-titlebar-toolbar csg-no-drag" data-testid="pane-titlebar-toolbar">',
     `    <button type="button" class="csg-icon-btn" data-testid="titlebar-more-actions" aria-label="More actions" aria-haspopup="menu" aria-expanded="false">${SVG_MORE_VERT}</button>`,
     `    ${getOpenEditorButtonHtml()}`,
@@ -83,6 +83,7 @@ export function renderHeaderRowHtml() {
     `    <button type="button" class="csg-icon-btn" data-testid="header-history-button" aria-label="History" title="History">${SVG_HISTORY}</button>`,
     `    <button type="button" class="csg-icon-btn" data-testid="toggle-aux-sidebar" aria-label="Toggle Side Panel" aria-expanded="false">${SVG_AUX_TOGGLE}</button>`,
     '  </div>',
+    '  <div id="side-panel-strip" data-side-panel-strip="true" class="agy-layout-vars shrink-0 flex items-center gap-0.5 border-b pl-1.5" style="position:fixed;left:1829px;top:0;width:628.8px;height:40px;"><div id="side-panel-tab-strip-scroller" data-testid="side-panel-tab-strip-scroller" class="flex items-center overflow-x-auto select-none scrollbar-none min-w-0 gap-px py-1"></div></div>',
     '</header>'
   ].join('\n');
 }

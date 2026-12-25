@@ -19,7 +19,9 @@
  * 5. Never stores raw secrets in localStorage or unredacted JSON.
  */
 
+#include "infra/csg_device_trust.h"
 #include "providers/csg_provider.h"
+#include "providers/csg_request_builder.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -49,7 +51,7 @@ typedef enum csg_cred_err {
     CSG_CRED_ERR_UNSAFE_URL = -9
 } csg_cred_err_t;
 
-typedef struct csg_trusted_device {
+typedef struct csg_cred_device_rec {
     bool in_use;
     char device_id[CSG_CRED_DEVICE_ID_LEN];
     char label[64];
@@ -57,7 +59,7 @@ typedef struct csg_trusted_device {
     int64_t trusted_at_sec;
     int64_t revoked_at_sec;
     bool revoked;
-} csg_trusted_device_t;
+} csg_cred_device_rec_t;
 
 typedef struct csg_cred_slot {
     bool in_use;
@@ -74,7 +76,7 @@ typedef struct csg_cred_slot {
 } csg_cred_slot_t;
 
 typedef struct csg_cred_store {
-    csg_trusted_device_t devices[CSG_CRED_MAX_DEVICES];
+    csg_cred_device_rec_t devices[CSG_CRED_MAX_DEVICES];
     csg_cred_slot_t slots[CSG_CRED_MAX_SLOTS];
 } csg_cred_store_t;
 
@@ -187,6 +189,35 @@ int csg_cred_redact_url(const char *url, char *out_buf, size_t out_cap);
  * values from any log line before emission.
  */
 int csg_cred_redact_log_line(const char *line, char *out_buf, size_t out_cap);
+
+/*
+ * End-to-end gated credential path binding @infra's device trust store
+ * (csg_device_trust_store_t) directly to @oauth's credential store and
+ * first-party request builder.
+ *
+ * Strict check order (fails closed on first failure; zero secrets leaked):
+ *   1. Device exists in trust_store and state == CSG_DEVICE_STATE_TRUSTED
+ *      (PENDING -> CSG_CRED_ERR_DEVICE_UNTRUSTED, REVOKED -> CSG_CRED_ERR_DEVICE_REVOKED)
+ *   2. Device trust entry is not expired (now_sec < expires_at)
+ *   3. Constant-time __Host-csg_device cookie verification via
+ *      csg_trust_verify_request(trust_store, device_id, cookie_token, now_sec)
+ *   4. Device-bound provider OAuth token is active, non-revoked, non-expired
+ *      for (provider, account_id, device_id)
+ *   5. Build exact first-party request headers via csg_build_request() and
+ *      confirm the resulting URL carries zero secret query/fragment params,
+ *      then wipe the temporary stack token copy via csg_secure_zero().
+ */
+csg_cred_err_t csg_cred_build_trusted_provider_request(
+    csg_device_trust_store_t *trust_store,
+    const csg_cred_store_t *cred_store,
+    const char *device_id,
+    const char *cookie_token,
+    csg_provider_id_t provider,
+    const char *account_id,
+    const csg_request_ctx_t *base_ctx,
+    int64_t now_sec,
+    csg_built_request_t *out_req
+);
 
 #ifdef __cplusplus
 }

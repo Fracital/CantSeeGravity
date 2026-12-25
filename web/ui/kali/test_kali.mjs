@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PROVIDERS, translateAuditToolCall, verifyTargetScope } from './kali.js';
+import { PROVIDERS, translateAuditToolCall, verifyTargetScope, createKaliPaneController } from './kali.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../../..');
@@ -47,4 +47,28 @@ for (const [name, text] of [['index.html', html], ['kali.css', css], ['kali.js',
   assert.ok(!proseRe.test(text), `prose hygiene violation in ${name}`);
 }
 
-console.log('PASS test_kali.mjs: 7 providers, real tool routing, fail-closed scope gate, token parity, 0 prose violations');
+/* 6. Side-pane controller: open, close, resize, scroll persistence */
+const memStore = new Map();
+const fakeStorage = {
+  getItem: (k) => (memStore.has(k) ? memStore.get(k) : null),
+  setItem: (k, v) => memStore.set(k, String(v))
+};
+const fakeEl = { hidden: true, style: {}, scrollTop: 0 };
+const pane1 = createKaliPaneController({ storage: fakeStorage });
+assert.equal(pane1.open(fakeEl).open, true);
+assert.equal(fakeEl.hidden, false);
+assert.equal(pane1.resize(512, fakeEl), 512);
+assert.equal(fakeEl.style.width, '512px');
+assert.equal(pane1.setScrollTop(148, fakeEl), 148);
+assert.equal(pane1.selectTab('routing'), 'routing');
+assert.equal(pane1.close(fakeEl).open, false);
+assert.equal(fakeEl.hidden, true);
+/* Reload from persisted storage */
+const pane2 = createKaliPaneController({ storage: fakeStorage });
+const restored = pane2.open(fakeEl);
+assert.equal(restored.width, 512);
+assert.equal(restored.scrollTop, 148);
+assert.equal(restored.activeTab, 'routing');
+assert.equal(fakeEl.scrollTop, 148);
+
+console.log('PASS test_kali.mjs: 7 providers, real tool routing, fail-closed scope gate, pane open/close/resize/scroll persist, token parity, 0 prose violations');

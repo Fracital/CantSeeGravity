@@ -24,8 +24,8 @@
       "status": "PASS",
       "reason": "OK",
       "pt": [
-        224,
-        215
+        234,
+        219
       ],
       "popupsAfter": [
         "menu"
@@ -33,7 +33,7 @@
       "expanded": "null->true",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 485,
+      "domDelta": 463,
       "exceptions": 0
     },
     {
@@ -44,7 +44,7 @@
       "reason": "OK",
       "pt": [
         676,
-        929
+        937
       ],
       "popupsAfter": [
         "menu"
@@ -52,7 +52,7 @@
       "expanded": "null->true",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 561,
+      "domDelta": 1266,
       "exceptions": 0
     },
     {
@@ -62,8 +62,8 @@
       "status": "PASS",
       "reason": "OK",
       "pt": [
-        809,
-        929
+        818,
+        937
       ],
       "popupsAfter": [
         "menu"
@@ -71,7 +71,7 @@
       "expanded": "null->true",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 626,
+      "domDelta": 691,
       "exceptions": 0
     },
     {
@@ -82,7 +82,7 @@
       "reason": "OK",
       "pt": [
         1315,
-        929
+        937
       ],
       "popupsAfter": [
         "menu"
@@ -90,7 +90,7 @@
       "expanded": "null->true",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 1289,
+      "domDelta": 1411,
       "exceptions": 0
     },
     {
@@ -109,7 +109,7 @@
       "expanded": "null->true",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 386,
+      "domDelta": 809,
       "exceptions": 0
     },
     {
@@ -119,7 +119,7 @@
       "status": "PASS",
       "reason": "OK",
       "pt": [
-        1679,
+        1671,
         56
       ],
       "popupsAfter": [
@@ -128,7 +128,7 @@
       "expanded": "false->true",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 375,
+      "domDelta": 798,
       "exceptions": 0
     },
     {
@@ -147,7 +147,7 @@
       "expanded": "null->null",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 1369,
+      "domDelta": 1347,
       "exceptions": 0
     },
     {
@@ -164,7 +164,7 @@
       "expanded": "true->false",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 23,
+      "domDelta": 1,
       "exceptions": 0
     },
     {
@@ -200,7 +200,7 @@
       "expanded": "false->true",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 5032,
+      "domDelta": 5191,
       "exceptions": 0
     }
   ],
@@ -373,7 +373,7 @@
       "status": "PASS",
       "diffs": [],
       "actual": {
-        "w": 230.88,
+        "w": 248.88,
         "h": 28,
         "pad": [
           0,

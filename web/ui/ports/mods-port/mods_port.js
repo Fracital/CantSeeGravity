@@ -561,9 +561,29 @@ export function mountModsPort(rootEl, opts = {}) {
   const doc = opts.document || rootEl.ownerDocument;
   const restorer = createStockAuthRestorer();
 
+  const storage = opts.storage || (typeof window !== "undefined" ? window.localStorage : null);
+
+  function loadPersistedMods() {
+    if (opts.mods) return sanitizeModsObject(opts.mods);
+    try {
+      const raw = storage?.getItem?.(MODS_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return sanitizeModsObject(parsed);
+      }
+    } catch {}
+    return sanitizeModsObject(DEFAULT_MODS);
+  }
+
+  function persistMods(nextMods) {
+    try {
+      storage?.setItem?.(MODS_CACHE_KEY, JSON.stringify(sanitizeModsObject(nextMods)));
+    } catch {}
+  }
+
   const state = {
     patchesEnabled: opts.patchesEnabled !== false,
-    mods: sanitizeModsObject(opts.mods || DEFAULT_MODS),
+    mods: loadPersistedMods(),
     activeTab: opts.activeTab || "mods",
     seasonalTouchesEnabled: opts.seasonalTouchesEnabled !== false,
     holidayHatOpen: false,
@@ -695,6 +715,7 @@ export function mountModsPort(rootEl, opts = {}) {
     } else if (evId === 2202) {
       state.patchesEnabled = false;
       for (const k of KNOWN_MODS) state.mods[k] = false;
+      persistMods(state.mods);
       state.seasonalTouchesEnabled = false;
       state.holidayHatDismissed = true;
       state.holidayFrostDismissed = true;
@@ -738,12 +759,23 @@ export function mountModsPort(rootEl, opts = {}) {
     const key = el.dataset.mod;
     if (KNOWN_MODS.includes(key)) {
       state.mods[key] = Boolean(el.checked);
+      persistMods(state.mods);
       render();
     }
   });
 
   render();
   return { getState: () => state, getGate: currentGate, render };
+}
+
+export function initModsPort(opts = {}) {
+  const doc = opts.document || (typeof document !== "undefined" ? document : null);
+  if (!doc) return null;
+  const target = opts.rootEl || doc.getElementById("agy-settings-mods-view") || doc.getElementById("mods-port-host");
+  if (!target) {
+    return { mounted: false, surfaceId: SURFACE_ID, knownMods: KNOWN_MODS.length };
+  }
+  return mountModsPort(target, { ...opts, document: doc });
 }
 
 if (typeof window !== "undefined") {
@@ -772,6 +804,7 @@ if (typeof window !== "undefined") {
     decodeSeasonalTouchesEnabled,
     validateKaliScope,
     applySnowEffectModState,
-    mountModsPort
+    mountModsPort,
+    initModsPort
   });
 }

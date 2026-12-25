@@ -521,13 +521,79 @@ export function dispatchCtxFilesAction(state, eventId, payload = "") {
 export function attachCtxFilesMenus(rootEl, state = createCtxFilesState()) {
   if (typeof document === "undefined" || !rootEl) return () => {};
   let activePanel = null;
+  let activeSubPanel = null;
+
+  const SUBMENU_ITEMS = {
+    conv_copy_submenu: [2629, 2630, 2631, 2632, 2633],
+    conv_fork_submenu: [2634, 2635, 2636],
+    conv_split_submenu: [2637, 2638, 2639, 2640],
+    conv_group_submenu: [2641, 2642],
+    conv_project_submenu: [2643, 2644],
+    conv_snooze_submenu: [2645, 2646, 2647, 2648],
+    sb_group_by_sub: [2685],
+    sb_sort_by_sub: [2686],
+    sb_filters_sub: [2687],
+    sb_advanced_sub: [2689],
+    wsl_distros: [2697, 2698]
+  };
+
+  function closeSubPanel() {
+    if (activeSubPanel) {
+      activeSubPanel.remove();
+      activeSubPanel = null;
+    }
+    state.openSubmenuId = null;
+  }
 
   function closePanel() {
+    closeSubPanel();
     if (activePanel) {
       activePanel.remove();
       activePanel = null;
     }
     state.openMenuId = null;
+  }
+
+  function openSubmenu(submenuId, anchorBtn) {
+    closeSubPanel();
+    const ids = SUBMENU_ITEMS[submenuId];
+    if (!ids || !ids.length) return;
+    state.openSubmenuId = submenuId;
+    const sub = document.createElement("div");
+    sub.className = "csg-ctx-files-panel csg-ctx-files-submenu agy-overlay surface-glass";
+    sub.setAttribute("role", "menu");
+    sub.setAttribute("data-submenu-id", submenuId);
+    const r = anchorBtn.getBoundingClientRect();
+    sub.style.left = `${Math.max(4, Math.min(r.right + 4, (window.innerWidth || 1280) - 216))}px`;
+    sub.style.top = `${Math.max(4, Math.min(r.top - 4, (window.innerHeight || 720) - 180))}px`;
+
+    for (const evId of ids) {
+      const it = findCtxFilesItem(evId);
+      if (!it) continue;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "csg-ctx-files-item";
+      b.setAttribute("role", "menuitem");
+      if (it.testId) b.setAttribute("data-testid", it.testId);
+      const lbl = document.createElement("span");
+      lbl.className = "csg-ctx-files-item-label";
+      lbl.textContent = it.label;
+      b.appendChild(lbl);
+      if (it.shortcut) {
+        const sc = document.createElement("span");
+        sc.className = "csg-ctx-files-item-hint";
+        sc.textContent = it.shortcut;
+        b.appendChild(sc);
+      }
+      b.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        dispatchCtxFilesAction(state, it.eventId, state.activeTargetId);
+        closePanel();
+      });
+      sub.appendChild(b);
+    }
+    document.body.appendChild(sub);
+    activeSubPanel = sub;
   }
 
   function openMenu(menuDef, x, y, targetId) {
@@ -608,10 +674,20 @@ export function attachCtxFilesMenus(rootEl, state = createCtxFilesState()) {
         btn.appendChild(ch);
       }
 
+      if (item.hasSubmenu && item.submenuId) {
+        btn.addEventListener("pointerenter", () => {
+          openSubmenu(item.submenuId, btn);
+        });
+      }
+
       btn.addEventListener("click", (ev) => {
         ev.stopPropagation();
         dispatchCtxFilesAction(state, item.eventId, state.activeTargetId);
-        if (!item.hasSubmenu) closePanel();
+        if (item.hasSubmenu && item.submenuId) {
+          openSubmenu(item.submenuId, btn);
+        } else {
+          closePanel();
+        }
       });
       panel.appendChild(btn);
     }
@@ -637,14 +713,35 @@ export function attachCtxFilesMenus(rootEl, state = createCtxFilesState()) {
   }
 
   function onDocPointerDown(ev) {
-    if (activePanel && !(ev.target instanceof Node && activePanel.contains(ev.target))) {
+    const insideMain = activePanel && ev.target instanceof Node && activePanel.contains(ev.target);
+    const insideSub = activeSubPanel && ev.target instanceof Node && activeSubPanel.contains(ev.target);
+    if (activePanel && !insideMain && !insideSub) {
       closePanel();
     }
+  }
+
+  function matchAccelerator(ev) {
+    const mod = ev.ctrlKey || ev.metaKey;
+    const key = (ev.key || "").toLowerCase();
+    if (ev.altKey && ev.shiftKey && !mod && key === "p") return 2611;
+    if (mod && ev.shiftKey && !ev.altKey && key === "a") return 2623;
+    if (mod && !ev.shiftKey && !ev.altKey && (ev.key === "\\" || ev.code === "Backslash")) return 2637;
+    if (mod && ev.shiftKey && !ev.altKey && (ev.key === "|" || ev.key === "\\" || ev.code === "Backslash")) return 2638;
+    if (mod && !ev.shiftKey && !ev.altKey && key === "w") return 2652;
+    if (mod && ev.shiftKey && !ev.altKey && key === "n") return 2696;
+    return 0;
   }
 
   function onDocKeyDown(ev) {
     if (ev.key === "Escape" && activePanel) {
       closePanel();
+      return;
+    }
+    const accelEventId = matchAccelerator(ev);
+    if (accelEventId) {
+      ev.preventDefault();
+      dispatchCtxFilesAction(state, accelEventId, state.activeTargetId || "accelerator");
+      if (activePanel) closePanel();
     }
   }
 

@@ -708,6 +708,11 @@ export function installCtxAppMenus(win = typeof window !== "undefined" ? window 
       ev.stopPropagation();
       renderPanel("app_logo_menu", logoTrigger.getBoundingClientRect(), false, logoTrigger);
     });
+    logoTrigger.addEventListener("contextmenu", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      renderPanel("app_logo_menu", { left: ev.clientX, bottom: ev.clientY }, false, logoTrigger);
+    });
   }
 
   const moreMenu = getCtxAppMenu("header_more_menu");
@@ -720,7 +725,38 @@ export function installCtxAppMenus(win = typeof window !== "undefined" ? window 
       const r = moreTrigger.getBoundingClientRect();
       renderPanel("header_more_menu", { left: r.right - 180, bottom: r.bottom }, false, moreTrigger);
     });
+    moreTrigger.addEventListener("contextmenu", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      renderPanel("header_more_menu", { left: ev.clientX - 180, bottom: ev.clientY }, false, moreTrigger);
+    });
   }
+
+  const trayMenu = getCtxAppMenu("tray_menu");
+  const trayTrigger = trayMenu ? doc.getElementById(trayMenu.anchorDomId) : null;
+  if (trayTrigger) {
+    const openTray = (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const r = trayTrigger.getBoundingClientRect();
+      renderPanel("tray_menu", { left: r.right - 248, bottom: r.bottom }, false, trayTrigger);
+    };
+    trayTrigger.addEventListener("click", openTray);
+    trayTrigger.addEventListener("contextmenu", openTray);
+  }
+
+  const onContextMenu = (ev) => {
+    const t = ev.target && ev.target.closest
+      ? ev.target.closest("[data-ctx-app-menu]")
+      : null;
+    if (!t) return;
+    const menuId = t.getAttribute("data-ctx-app-menu");
+    if (!menuId || !getCtxAppMenu(menuId)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    renderPanel(menuId, { left: ev.clientX, bottom: ev.clientY }, false, t);
+  };
+  doc.addEventListener("contextmenu", onContextMenu);
 
   const api = Object.freeze({
     __installed: true,
@@ -737,6 +773,7 @@ export function installCtxAppMenus(win = typeof window !== "undefined" ? window 
       closeAll();
       doc.removeEventListener("click", onClickOutside);
       doc.removeEventListener("keydown", onKeyDown);
+      doc.removeEventListener("contextmenu", onContextMenu);
     }
   });
   win.CsgCtxAppMenus = api;
