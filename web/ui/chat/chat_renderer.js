@@ -317,8 +317,77 @@ export function renderAttachmentsStrip(attachments) {
   return strip;
 }
 
+function stripHtmlCommentsOutsideCode(mdText) {
+  const src = String(mdText || "").replace(/\r\n/g, "\n");
+  const lines = src.split("\n");
+  const out = [];
+  let inFence = false;
+  let fenceChar = "";
+  let fenceLen = 0;
+  let inComment = false;
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li];
+    const fenceMatch = !inComment ? line.match(/^\s*(`{3,}|~{3,})/) : null;
+    if (fenceMatch) {
+      const ch = fenceMatch[1][0];
+      const len = fenceMatch[1].length;
+      if (!inFence) {
+        inFence = true;
+        fenceChar = ch;
+        fenceLen = len;
+      } else if (ch === fenceChar && len >= fenceLen && /^\s*(`{3,}|~{3,})\s*$/.test(line)) {
+        inFence = false;
+      }
+      out.push(line);
+      continue;
+    }
+    if (inFence) {
+      out.push(line);
+      continue;
+    }
+    /* Strip <!-- ... --> outside inline backtick spans */
+    let res = "";
+    let pos = 0;
+    let inInlineCode = false;
+    while (pos < line.length) {
+      if (inComment) {
+        const endIdx = line.indexOf("-->", pos);
+        if (endIdx < 0) {
+          pos = line.length;
+          break;
+        }
+        inComment = false;
+        pos = endIdx + 3;
+        continue;
+      }
+      if (line[pos] === "`") {
+        inInlineCode = !inInlineCode;
+        res += "`";
+        pos++;
+        continue;
+      }
+      if (!inInlineCode && line.startsWith("<!--", pos)) {
+        const endIdx = line.indexOf("-->", pos + 4);
+        if (endIdx >= 0) {
+          pos = endIdx + 3;
+          continue;
+        }
+        inComment = true;
+        pos = line.length;
+        break;
+      }
+      res += line[pos];
+      pos++;
+    }
+    /* Skip lines that contained ONLY a stripped comment */
+    if (res.trim() === "" && line.trim() !== "") continue;
+    out.push(res);
+  }
+  return out.join("\n");
+}
+
 function renderInlineMarkdown(text) {
-  let out = escapeHtml(text);
+  let out = escapeHtml(stripHtmlCommentsOutsideCode(text));
   /* Protect inline code spans first so ** inside or around backticks never corrupts bold matching */
   const codeSlots = [];
   out = out.replace(/`([^`]+)`/g, (_, inner) => {
@@ -1207,7 +1276,7 @@ export function createInlineErrorBanner({ kind = "connection", message = "", det
 
 export function renderMarkdownToNodes(mdText) {
   const frag = document.createDocumentFragment();
-  const lines = String(mdText || "").replace(/\r\n/g, "\n").split("\n");
+  const lines = stripHtmlCommentsOutsideCode(mdText).split("\n");
   let i = 0;
 
   while (i < lines.length) {

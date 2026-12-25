@@ -802,17 +802,20 @@ strong .csg-inline-code,
 .csg-md-alert-caution { border-left-color: var(--error, #de5555); background: rgb(222 85 85 / 0.08); }
 .csg-md-alert-title { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; margin-bottom: 4px; }
 .csg-task-item { list-style: none; display: flex; align-items: center; gap: 6px; }
-.csg-file-link { color: var(--primary, #e23a3a); text-decoration: none; }
+.csg-file-link { color: var(--agy-theme-link, #d8716c); text-decoration: none; }
 .csg-file-link:hover { text-decoration: none; background: var(--secondary, rgb(255 255 255 / 0.075)); }
 .csg-math-inline, .csg-math-block { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: #e5c07b; }
 .csg-math-block { display: block; padding: 8px 12px; margin: 6px 0; background: var(--muted, rgb(255 255 255 / 0.042)); border-radius: 8px; }
 
-/* Wave 20b: inline [sticker:0..26] animated card + verbatim GIF pill fallback */
+/* Wave 36: standalone 96x96 block [sticker:0..26] with zero border/clipping */
 .csg-sticker-card {
-  display: inline-flex;
-  align-items: center;
-  vertical-align: middle;
-  margin: 4px 2px;
+  display: block;
+  width: 96px;
+  height: 96px;
+  margin: 6px 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .csg-sticker-img {
@@ -820,9 +823,9 @@ strong .csg-inline-code,
   width: 96px;
   height: 96px;
   object-fit: contain;
-  border-radius: 12px;
-  border: 1px solid var(--card-border, rgb(255 255 255 / 0.08));
-  background: var(--card, #131317);
+  border-radius: 0;
+  border: 0;
+  background: transparent;
 }
 
 .csg-sticker-pill {
