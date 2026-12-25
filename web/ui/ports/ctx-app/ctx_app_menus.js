@@ -731,10 +731,19 @@ export function installCtxAppMenus(win = typeof window !== "undefined" ? window 
     const norm = normalizeKeyboardEvent(ev);
     const match = matchCtxAppAccelerator(norm);
     if (match) {
+      const ch = match.item.channel;
       if (win.CSGZoom &&
-          (match.item.channel === "window:zoom-in" ||
-           match.item.channel === "window:zoom-out" ||
-           match.item.channel === "window:reset-zoom")) {
+          (ch === "window:zoom-in" ||
+           ch === "window:zoom-out" ||
+           ch === "window:reset-zoom")) {
+        return;
+      }
+      /* Never intercept browser-reserved reload/devtools shortcuts in web mode. */
+      const isElectron = Boolean(win.electron || win.electronAPI || win.electronNative);
+      if (!isElectron &&
+          (ch === "page:reload" ||
+           ch === "page:reloadIgnoringCache" ||
+           ch === "window:toggle-devtools")) {
         return;
       }
       ev.preventDefault();

@@ -222,7 +222,13 @@ static bool extract_json_str(const char *json, const char *key, char *out, size_
 	size_t w = 0u;
 	while (*p && *p != '"') {
 		char c = *p++;
-		if (c == '\\' && *p) c = *p++;
+		if (c == '\\' && *p) {
+			char esc = *p++;
+			if (esc == 'n') c = '\n';
+			else if (esc == 'r') c = '\r';
+			else if (esc == 't') c = '\t';
+			else c = esc;
+		}
 		if (w + 1u < cap) out[w++] = c;
 	}
 	out[w] = '\0';
@@ -1457,12 +1463,111 @@ static bool is_safe_conv_id(const char *id) {
 	return true;
 }
 
+static void strip_user_request_xml(const char *in, char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	out[0] = '\0';
+	if (!in || in[0] == '\0') return;
+	const char *start = in;
+	const char *open_tag = strstr(in, "<USER_REQUEST>");
+	if (open_tag) {
+		start = open_tag + 14;
+		while (*start == '\n' || *start == '\r' || *start == ' ') start++;
+	}
+	const char *end = start + strlen(start);
+	const char *close_tag = strstr(start, "</USER_REQUEST>");
+	if (close_tag && close_tag < end) end = close_tag;
+	const char *meta_tag = strstr(start, "<ADDITIONAL_METADATA>");
+	if (meta_tag && meta_tag < end) end = meta_tag;
+	while (end > start && (end[-1] == '\n' || end[-1] == '\r' || end[-1] == ' ' || end[-1] == '\t')) {
+		end--;
+	}
+	size_t n = (size_t)(end - start);
+	if (n >= cap) n = cap - 1u;
+	if (n > 0u) memcpy(out, start, n);
+	out[n] = '\0';
+}
+
+static void extract_tool_call_names_json(const char *line, char *out, size_t cap) {
+	if (!out || cap < 3u) return;
+	out[0] = '[';
+	out[1] = ']';
+	out[2] = '\0';
+	if (!line) return;
+	const char *tc = strstr(line, "\"tool_calls\"");
+	if (!tc) return;
+	const char *lb = strchr(tc, '[');
+	if (!lb) return;
+	/* Find matching closing bracket of tool_calls array */
+	int depth = 0;
+	bool in_str = false;
+	const char *end = lb;
+	for (; *end; end++) {
+		if (*end == '"' && (end == lb || end[-1] != '\\')) in_str = !in_str;
+		else if (!in_str) {
+			if (*end == '[') depth++;
+			else if (*end == ']') {
+				depth--;
+				if (depth == 0) break;
+			}
+		}
+	}
+	size_t pos = 0u;
+	out[pos++] = '[';
+	uint32_t count = 0u;
+	const char *p = lb;
+	while (p < end && count < 16u && pos + 80u < cap) {
+		const char *nk = strstr(p, "\"name\"");
+		if (!nk || nk >= end) break;
+		char tname[64] = "";
+		if (extract_json_str(nk, "name", tname, sizeof(tname)) && tname[0] != '\0') {
+			char et[96];
+			json_escape_into(tname, et, sizeof(et));
+			pos += (size_t)snprintf(out + pos, cap - pos, "%s\"%s\"", count ? "," : "", et);
+			count++;
+		}
+		p = nk + 6;
+	}
+	if (pos + 2u <= cap) {
+		out[pos++] = ']';
+		out[pos] = '\0';
+	}
+}
+
+static bool lookup_conv_live_status(const char *conv_id, char *out_status, size_t cap) {
+	if (!out_status || cap == 0u) return false;
+	snprintf(out_status, cap, "idle");
+	if (!conv_id || conv_id[0] == '\0') return false;
+	sqlite3 *db = NULL;
+	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
+	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
+		sqlite3_busy_timeout(db, 50);
+		sqlite3_stmt *stmt = NULL;
+		if (sqlite3_prepare_v2(
+			db,
+			"SELECT COALESCE(status,'') FROM conversation_summaries WHERE conversation_id = ? LIMIT 1;",
+			-1, &stmt, NULL) == SQLITE_OK && stmt) {
+			sqlite3_bind_text(stmt, 1, conv_id, -1, SQLITE_STATIC);
+			if (sqlite3_step(stmt) == SQLITE_ROW) {
+				const char *st = (const char *)sqlite3_column_text(stmt, 0);
+				if (st && strstr(st, "RUNNING") != NULL) {
+					snprintf(out_status, cap, "running");
+				}
+			}
+			sqlite3_finalize(stmt);
+		}
+		sqlite3_close(db);
+		return true;
+	}
+	return false;
+}
+
 static void stream_conversation_sse(
 	int fd,
 	csg_orch_rpc_ctx_t *rpc_ctx,
 	const char *conv_id_in,
 	int limit,
-	long before_off
+	long before_off,
+	long since_seq
 ) {
 	char conv_id[80] = "";
 	if (conv_id_in && is_safe_conv_id(conv_id_in)) {
@@ -1489,18 +1594,21 @@ static void stream_conversation_sse(
 		if (conv_id[0] == '\0') snprintf(conv_id, sizeof(conv_id), "active");
 	}
 	if (limit <= 0) limit = 20;
-	if (limit > 100) limit = 100;
+	if (limit > 50) limit = 50;
+
+	char live_status[16] = "idle";
+	lookup_conv_live_status(conv_id, live_status, sizeof(live_status));
 
 	send_sse_headers(fd);
 
 	/* Flush initial meta event immediately (<1ms TTFB) */
 	char meta_json[512];
 	snprintf(meta_json, sizeof(meta_json),
-	         "{\"ok\":true,\"conversation_id\":\"%s\",\"limit\":%d,\"before\":%ld,\"order\":\"tail-first\"}",
-	         conv_id, limit, before_off);
+	         "{\"ok\":true,\"conversation_id\":\"%s\",\"limit\":%d,\"before\":%ld,"
+	         "\"since_seq\":%ld,\"order\":\"chronological\",\"status\":\"%s\"}",
+	         conv_id, limit, before_off, since_seq, live_status);
 	send_sse_event(fd, "meta", meta_json);
 
-	/* Tail-first read from brain/<id>/.system_generated/logs/transcript.jsonl */
 	char tpath[384];
 	snprintf(tpath, sizeof(tpath),
 	         "/home/dev/.gemini/antigravity/brain/%s/.system_generated/logs/transcript.jsonl",
@@ -1509,60 +1617,132 @@ static void stream_conversation_sse(
 	int streamed = 0;
 	bool has_more = false;
 	long next_before = 0;
+	long last_seq = since_seq;
 
 	if (f) {
 		fseek(f, 0, SEEK_END);
 		long fsize = ftell(f);
+		/* Fast path: ?since_seq= tailing when file has not grown past since_seq */
+		if (since_seq > 0 && fsize <= since_seq) {
+			fclose(f);
+			char done_fast[256];
+			snprintf(done_fast, sizeof(done_fast),
+			         "{\"ok\":true,\"conversation_id\":\"%s\",\"count\":0,"
+			         "\"has_more\":false,\"next_before\":0,\"last_seq\":%ld,\"status\":\"%s\"}",
+			         conv_id, fsize, live_status);
+			send_sse_event(fd, "done", done_fast);
+			send_sse_end(fd);
+			return;
+		}
+
 		long end_off = (before_off > 0 && before_off < fsize) ? before_off : fsize;
-		static char tail_buf[131072];
+		static char tail_buf[262144];
 		long win = (long)(sizeof(tail_buf) - 1u);
 		long start_off = (end_off > win) ? (end_off - win) : 0;
+		if (since_seq > 0 && since_seq > start_off && since_seq < end_off) {
+			start_off = since_seq;
+		}
 		fseek(f, start_off, SEEK_SET);
 		size_t got = fread(tail_buf, 1u, (size_t)(end_off - start_off), f);
 		tail_buf[got] = '\0';
 		fclose(f);
 
+		typedef struct {
+			long seq;
+			int step_index;
+			char role[16];
+			char text[2048];
+			char thinking[512];
+			char tool_calls[512];
+			char created_at[48];
+		} clean_turn_t;
+		static clean_turn_t turns[50];
+		int turn_count = 0;
+
+		/* Scan backwards from end of tail_buf to collect up to `limit` clean turns */
 		size_t cursor = got;
 		while (cursor > 0u && (tail_buf[cursor - 1u] == '\n' || tail_buf[cursor - 1u] == '\r')) {
 			cursor--;
 		}
-		static char ev_data[8192];
-		static char escaped_line[4096];
-		while (cursor > 0u && streamed < limit) {
+		static char raw_line[16384];
+		while (cursor > 0u && turn_count < limit) {
 			size_t line_end = cursor;
 			size_t line_start = cursor;
 			while (line_start > 0u && tail_buf[line_start - 1u] != '\n') {
 				line_start--;
 			}
-			if (line_start == 0u && start_off > 0) {
+			if (line_start == 0u && start_off > 0 && since_seq == 0) {
 				has_more = true;
 				next_before = start_off + (long)line_end;
 				break;
 			}
+			long abs_end = start_off + (long)line_end;
+			if (since_seq > 0 && abs_end <= since_seq) {
+				break;
+			}
 			size_t llen = line_end - line_start;
-			if (llen > 0u) {
-				char raw_line[2048];
+			if (llen > 2u) {
 				size_t copy_n = llen < (sizeof(raw_line) - 1u) ? llen : (sizeof(raw_line) - 1u);
 				memcpy(raw_line, tail_buf + line_start, copy_n);
 				raw_line[copy_n] = '\0';
-				long abs_off = start_off + (long)line_start;
-				if (raw_line[0] == '{' && copy_n == llen && raw_line[copy_n - 1u] == '}') {
-					snprintf(ev_data, sizeof(ev_data),
-					         "{\"seq\":%ld,\"conversation_id\":\"%s\",\"turn\":%s}",
-					         abs_off, conv_id, raw_line);
-				} else {
-					json_escape_into(raw_line, escaped_line, sizeof(escaped_line));
-					snprintf(ev_data, sizeof(ev_data),
-					         "{\"seq\":%ld,\"conversation_id\":\"%s\",\"raw\":\"%s\"}",
-					         abs_off, conv_id, escaped_line);
+
+				char ttype[32] = "";
+				extract_json_str(raw_line, "type", ttype, sizeof(ttype));
+				if (strcmp(ttype, "USER_INPUT") == 0 || strcmp(ttype, "PLANNER_RESPONSE") == 0) {
+					clean_turn_t *ct = &turns[turn_count];
+					memset(ct, 0, sizeof(*ct));
+					ct->seq = abs_end;
+					ct->step_index = 0;
+					extract_json_int(raw_line, "step_index", &ct->step_index);
+					extract_json_str(raw_line, "created_at", ct->created_at, sizeof(ct->created_at));
+					snprintf(ct->tool_calls, sizeof(ct->tool_calls), "[]");
+
+					if (strcmp(ttype, "USER_INPUT") == 0) {
+						char raw_content[2048] = "";
+						extract_json_str(raw_line, "content", raw_content, sizeof(raw_content));
+						strip_user_request_xml(raw_content, ct->text, sizeof(ct->text));
+						snprintf(ct->role, sizeof(ct->role), "user");
+						if (ct->text[0] != '\0') {
+							turn_count++;
+							next_before = start_off + (long)line_start;
+						}
+					} else {
+						snprintf(ct->role, sizeof(ct->role), "assistant");
+						extract_json_str(raw_line, "content", ct->text, sizeof(ct->text));
+						extract_json_str(raw_line, "thinking", ct->thinking, sizeof(ct->thinking));
+						extract_tool_call_names_json(raw_line, ct->tool_calls, sizeof(ct->tool_calls));
+						if (ct->text[0] != '\0' || ct->thinking[0] != '\0' || strcmp(ct->tool_calls, "[]") != 0) {
+							turn_count++;
+							next_before = start_off + (long)line_start;
+						}
+					}
 				}
-				send_sse_event(fd, "turn", ev_data);
-				streamed++;
-				next_before = abs_off;
 			}
 			cursor = (line_start > 0u) ? (line_start - 1u) : 0u;
 		}
-		if (next_before > 0) has_more = true;
+		if (next_before > 0 && since_seq == 0) has_more = true;
+
+		/* Emit in chronological order (oldest -> newest) */
+		static char ev_data[8192];
+		static char etext[4096];
+		static char ethink[1024];
+		for (int i = turn_count - 1; i >= 0; i--) {
+			const clean_turn_t *ct = &turns[i];
+			json_escape_into(ct->text, etext, sizeof(etext));
+			json_escape_into(ct->thinking, ethink, sizeof(ethink));
+			char ecat[80];
+			json_escape_into(ct->created_at, ecat, sizeof(ecat));
+			snprintf(ev_data, sizeof(ev_data),
+			         "{\"seq\":%ld,\"step_index\":%d,\"conversation_id\":\"%s\","
+			         "\"role\":\"%s\",\"text\":\"%s\",\"thinking\":\"%s\","
+			         "\"tool_calls\":%s,\"created_at\":\"%s\",\"status\":\"%s\"}",
+			         ct->seq, ct->step_index, conv_id, ct->role, etext, ethink,
+			         ct->tool_calls, ecat, live_status);
+			send_sse_event(fd, "turn", ev_data);
+			if (ct->seq > last_seq) last_seq = ct->seq;
+			streamed++;
+		}
+		if (fsize > last_seq) last_seq = fsize;
 	} else {
 		sqlite3 *db = NULL;
 		if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
@@ -1583,11 +1763,13 @@ static void stream_conversation_sse(
 					json_escape_into(preview ? preview : "", eprev, sizeof(eprev));
 					json_escape_into(status ? status : "", estat, sizeof(estat));
 					snprintf(ev_data, sizeof(ev_data),
-					         "{\"seq\":1,\"conversation_id\":\"%s\",\"source\":\"sqlite\","
-					         "\"title\":\"%s\",\"preview\":\"%s\",\"status\":\"%s\",\"step_count\":%d}",
-					         conv_id, etitle, eprev, estat, steps);
+					         "{\"seq\":1,\"step_index\":%d,\"conversation_id\":\"%s\",\"role\":\"assistant\","
+					         "\"source\":\"sqlite\",\"title\":\"%s\",\"text\":\"%s\",\"thinking\":\"\","
+					         "\"tool_calls\":[],\"status\":\"%s\"}",
+					         steps, conv_id, etitle, eprev, live_status);
 					send_sse_event(fd, "turn", ev_data);
 					streamed = 1;
+					last_seq = 1;
 				}
 				sqlite3_finalize(stmt);
 			}
@@ -1614,8 +1796,9 @@ static void stream_conversation_sse(
 
 	char done_json[256];
 	snprintf(done_json, sizeof(done_json),
-	         "{\"ok\":true,\"conversation_id\":\"%s\",\"count\":%d,\"has_more\":%s,\"next_before\":%ld}",
-	         conv_id, streamed, has_more ? "true" : "false", next_before);
+	         "{\"ok\":true,\"conversation_id\":\"%s\",\"count\":%d,\"has_more\":%s,"
+	         "\"next_before\":%ld,\"last_seq\":%ld,\"status\":\"%s\"}",
+	         conv_id, streamed, has_more ? "true" : "false", next_before, last_seq, live_status);
 	send_sse_event(fd, "done", done_json);
 	send_sse_end(fd);
 }
@@ -2093,13 +2276,15 @@ int main(int argc, char **argv) {
 			render_conversations_json(out_buf, sizeof(out_buf));
 			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/conversations/stream") == 0) {
-			char cid[80] = "", lim_s[16] = "", bef_s[32] = "";
+			char cid[80] = "", lim_s[16] = "", bef_s[32] = "", since_s[32] = "";
 			extract_query_param(query_str, "id", cid, sizeof(cid));
 			extract_query_param(query_str, "limit", lim_s, sizeof(lim_s));
 			extract_query_param(query_str, "before", bef_s, sizeof(bef_s));
+			extract_query_param(query_str, "since_seq", since_s, sizeof(since_s));
 			int lim = lim_s[0] ? atoi(lim_s) : 20;
 			long bef = bef_s[0] ? atol(bef_s) : 0L;
-			stream_conversation_sse(cfd, &rpc_ctx, cid, lim, bef);
+			long sseq = since_s[0] ? atol(since_s) : 0L;
+			stream_conversation_sse(cfd, &rpc_ctx, cid, lim, bef, sseq);
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/messages/stream") == 0) {
 			char conv_id[64] = "", text[512] = "", model[64] = "";
 			extract_json_str(body, "conversation_id", conv_id, sizeof(conv_id));
@@ -2132,29 +2317,50 @@ int main(int argc, char **argv) {
 					pb_req, pb_len, rpc_resp, sizeof(rpc_resp), &rlen
 				);
 
+				/* If conversation_id exists under brain/<id>, inject directly via agy-agents send */
+				bool injected_devbox = false;
+				if (is_safe_conv_id(conv_id) && strcmp(conv_id, "active") != 0) {
+					char bdir[320];
+					snprintf(bdir, sizeof(bdir), "/home/dev/.gemini/antigravity/brain/%s", conv_id);
+					struct stat bst;
+					if (stat(bdir, &bst) == 0 && S_ISDIR(bst.st_mode)) {
+						tool_res[0] = '\0';
+						int arc = run_agy_agents_send(conv_id, text, NULL, NULL, tool_res, sizeof(tool_res));
+						if (arc == 0) {
+							snprintf(ev_json, sizeof(ev_json),
+							         "{\"ok\":true,\"conversation_id\":\"%s\",\"transport\":\"agy-agents\"}",
+							         ecid);
+							send_sse_event(cfd, "injected", ev_json);
+							injected_devbox = true;
+						}
+					}
+				}
+
 				/* Never echo user input back: stream real upstream tokens if configured, else fallback to Puter.com */
-				const char *gem_key = getenv("GEMINI_API_KEY");
-				const char *oai_key = getenv("OPENAI_API_KEY");
-				const char *up_prov = (gem_key && gem_key[0]) ? "gemini" :
-				                      (oai_key && oai_key[0]) ? "openai" : NULL;
-				const char *up_key  = (gem_key && gem_key[0]) ? gem_key :
-				                      (oai_key && oai_key[0]) ? oai_key : NULL;
-				bool streamed_real = false;
-				if (up_prov && up_key) {
-					tool_res[0] = '\0';
-					int rc = run_upstream_ai_completion(
-						up_prov, up_key, model[0] ? model : "orchestrator",
-						text, tool_res, sizeof(tool_res)
-					);
-					char reply_txt[1536] = "";
-					if (rc == 0 && extract_upstream_reply_text(up_prov, tool_res, reply_txt, sizeof(reply_txt))) {
-						char ereply[1792];
-						json_escape_into(reply_txt, ereply, sizeof(ereply));
-						snprintf(ev_json, sizeof(ev_json),
-						         "{\"conversation_id\":\"%s\",\"seq\":1,\"provider\":\"%s\",\"delta\":\"%s\"}",
-						         ecid, up_prov, ereply);
-						send_sse_event(cfd, "delta", ev_json);
-						streamed_real = true;
+				bool streamed_real = injected_devbox;
+				if (!streamed_real) {
+					const char *gem_key = getenv("GEMINI_API_KEY");
+					const char *oai_key = getenv("OPENAI_API_KEY");
+					const char *up_prov = (gem_key && gem_key[0]) ? "gemini" :
+					                      (oai_key && oai_key[0]) ? "openai" : NULL;
+					const char *up_key  = (gem_key && gem_key[0]) ? gem_key :
+					                      (oai_key && oai_key[0]) ? oai_key : NULL;
+					if (up_prov && up_key) {
+						tool_res[0] = '\0';
+						int rc = run_upstream_ai_completion(
+							up_prov, up_key, model[0] ? model : "orchestrator",
+							text, tool_res, sizeof(tool_res)
+						);
+						char reply_txt[1536] = "";
+						if (rc == 0 && extract_upstream_reply_text(up_prov, tool_res, reply_txt, sizeof(reply_txt))) {
+							char ereply[1792];
+							json_escape_into(reply_txt, ereply, sizeof(ereply));
+							snprintf(ev_json, sizeof(ev_json),
+							         "{\"conversation_id\":\"%s\",\"seq\":1,\"provider\":\"%s\",\"delta\":\"%s\"}",
+							         ecid, up_prov, ereply);
+							send_sse_event(cfd, "delta", ev_json);
+							streamed_real = true;
+						}
 					}
 				}
 
@@ -2171,7 +2377,7 @@ int main(int argc, char **argv) {
 				         "\"rpc_status\":%d,\"streamed_upstream\":%s,\"transport\":\"%s\"}",
 				         ecid, emod, (int)st,
 				         streamed_real ? "true" : "false",
-				         streamed_real ? "upstream-sse" : "puter-fallback");
+				         injected_devbox ? "agy-agents" : (streamed_real ? "upstream-sse" : "puter-fallback"));
 				send_sse_event(cfd, "done", ev_json);
 				send_sse_end(cfd);
 			}

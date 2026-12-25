@@ -161,6 +161,29 @@ if (rt.surfaceId !== 16) {
     process.exit(1);
   }
 
+  /* Wave 22 #1638: Browser-reserved reload & DevTools shortcuts must NOT call preventDefault() in web mode */
+  {
+    const reserved = [
+      makeKeyEvent("keydown", MOD_CTRL, "r", "KeyR"),
+      makeKeyEvent("keydown", MOD_CTRL | MOD_SHIFT, "R", "KeyR"),
+      makeKeyEvent("keydown", MOD_META, "r", "KeyR"),
+      makeKeyEvent("keydown", MOD_META | MOD_SHIFT, "R", "KeyR"),
+      makeKeyEvent("keydown", 0, "F5", "F5"),
+      makeKeyEvent("keydown", MOD_CTRL, "F5", "F5"),
+      makeKeyEvent("keydown", MOD_SHIFT, "F5", "F5"),
+      makeKeyEvent("keydown", 0, "F12", "F12"),
+      makeKeyEvent("keydown", MOD_CTRL | MOD_SHIFT, "I", "KeyI"),
+      makeKeyEvent("keydown", MOD_CTRL | MOD_SHIFT, "J", "KeyJ")
+    ];
+    for (const ev of reserved) {
+      const res = rt.dispatchEvent(ev, { isMacOS: false, scope: "window" });
+      if (res !== null || ev.prevented || ev.stopped) {
+        console.error("FAIL: browser-reserved key was intercepted in web mode:", ev.key, ev.code, res);
+        process.exit(1);
+      }
+    }
+  }
+
   /* Wave 19 #1511: Alt+1..Alt+9 and Alt+0 tab switching in bubble phase */
   {
     const fakeTabs = Array.from({ length: 12 }, (_, idx) => {

@@ -84,10 +84,8 @@ function iconUse(id, size, cls = "") {
   return `<svg width="${size}" height="${size}" fill="currentColor" aria-hidden="true"${c}><use href="#${canonical}" /></svg>`;
 }
 
-/* State-driven tab list: byte-1 renders only the active session tab with real .agy-tab-close; runtime populates additional tabs from real state. */
-const INITIAL_TABS = [
-  { label: "New Conversation", active: true, running: false },
-];
+/* Tabstrip is strictly reserved for real pinned conversations from GET /api/pinned (#1638 item 3). */
+const INITIAL_TABS = [];
 
 const tabsHtml = INITIAL_TABS.map((t) => {
   return `      <div class="agy-tab" role="tab" tabindex="0" data-active="${t.active ? "1" : "0"}" data-running="${t.running ? "1" : "0"}" aria-selected="${t.active ? "true" : "false"}"><span class="agy-tab-title">${t.label}</span><button type="button" class="agy-tab-close" aria-label="Close tab"><svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6" /></svg></button></div>`;

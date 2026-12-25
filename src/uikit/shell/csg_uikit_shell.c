@@ -279,7 +279,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		54u, CSG_SHELL_NODE_ROOT, "button", "tabstrip-new-tab",
 		"", "",
-		146.00f, 4.50f, 26.00f, 26.00f, 0, 0
+		14.00f, 4.50f, 26.00f, 26.00f, 0, 0
 	},
 	{
 		55u, CSG_SHELL_NODE_ROOT, "div", "custom-window-controls",

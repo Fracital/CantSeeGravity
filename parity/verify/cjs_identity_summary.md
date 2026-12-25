@@ -2,7 +2,7 @@
 
 Viewport: 1829x983
 Pairs checked: 43
-Verdicts: identical=42, differing=1, missing=0
+Verdicts: identical=43, differing=0, missing=0
 
 ## Summary Table
 
@@ -14,7 +14,7 @@ Verdicts: identical=42, differing=1, missing=0
 | automations | @ui-automations | 77 | 77 | 0 / 0 | 0 / 22 | 0 / 0 / 0 | 0 | identical |
 | brand | @ui-brand | 11 | 11 | 0 / 0 | 0 / 2 | 0 / 0 / 0 | 0.02 | identical |
 | browser | @ui-browser | 72 | 72 | 0 / 0 | 0 / 31 | 0 / 0 / 0 | 0 | identical |
-| chat | @ui-chat | 39 | 36 | 3 / 0 | 0 / 14 | 0 / 0 / 0 | no-match | differing |
+| chat | @ui-chat | 39 | 39 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 0 | identical |
 | chat-runtime | @chat-runtime | 36 | 36 | 0 / 0 | 0 / 26 | 0 / 0 / 0 | 0.01 | identical |
 | chrome | @ui-chrome | 86 | 86 | 0 / 0 | 0 / 22 | 0 / 0 / 0 | 0 | identical |
 | composer | @ui-composer | 40 | 45 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 1 | identical |
@@ -53,8 +53,4 @@ Verdicts: identical=42, differing=1, missing=0
 | terminal | @ui-terminal | 39 | 39 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
 
 ## Per-Pair Mismatch Details
-
-### chat (@ui-chat) - differing
-- C-only nodes (3): csg-chat-tab-conv (src/uikit/chat/csg_uikit_chat.c:102), csg-chat-tab-diff (src/uikit/chat/csg_uikit_chat.c:106), csg-chat-tab-files (src/uikit/chat/csg_uikit_chat.c:110)
-- Geometry: 0/39 C dom_ids found in live JS DOM (web/ui/chat/index.html)
 

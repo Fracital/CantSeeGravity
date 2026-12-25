@@ -5,8 +5,8 @@
   },
   "summary": {
     "total_pairs": 43,
-    "identical": 42,
-    "differing": 1,
+    "identical": 43,
+    "differing": 0,
     "missing": 0
   },
   "pairs": [
@@ -1268,30 +1268,14 @@
       "js_dir": "web/ui/chat",
       "js_entry": "web/ui/chat/index.html",
       "c_node_count": 39,
-      "js_node_count": 36,
+      "js_node_count": 39,
       "c_token_count": 25,
       "js_token_count": 392,
       "c_event_count": 14,
       "node_diff": {
-        "c_only": [
-          {
-            "dom_id": "csg-chat-tab-conv",
-            "c_loc": "src/uikit/chat/csg_uikit_chat.c:102",
-            "tag": "button"
-          },
-          {
-            "dom_id": "csg-chat-tab-diff",
-            "c_loc": "src/uikit/chat/csg_uikit_chat.c:106",
-            "tag": "button"
-          },
-          {
-            "dom_id": "csg-chat-tab-files",
-            "c_loc": "src/uikit/chat/csg_uikit_chat.c:110",
-            "tag": "button"
-          }
-        ],
+        "c_only": [],
         "js_only": [],
-        "matched": 36
+        "matched": 39
       },
       "event_diff": {
         "c_unmatched": [],
@@ -1304,13 +1288,220 @@
         "gt_mismatch": []
       },
       "geometry_diff": {
-        "matched_nodes": 0,
-        "worst_delta": null,
-        "worst_node": null,
-        "top_deltas": [],
+        "matched_nodes": 29,
+        "worst_delta": 0,
+        "worst_node": {
+          "dom_id": "csg-chat-pane",
+          "c_loc": "src/uikit/chat/csg_uikit_chat.c:81",
+          "c_rect": [
+            257,
+            40,
+            1564,
+            935
+          ],
+          "js_rect": [
+            257,
+            40,
+            1564,
+            935
+          ],
+          "delta": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "max_delta": 0
+        },
+        "top_deltas": [
+          {
+            "dom_id": "csg-chat-pane",
+            "c_loc": "src/uikit/chat/csg_uikit_chat.c:81",
+            "c_rect": [
+              257,
+              40,
+              1564,
+              935
+            ],
+            "js_rect": [
+              257,
+              40,
+              1564,
+              935
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_delta": 0
+          },
+          {
+            "dom_id": "csg-chat-scroller",
+            "c_loc": "src/uikit/chat/csg_uikit_chat.c:84",
+            "c_rect": [
+              257,
+              80,
+              1564,
+              895
+            ],
+            "js_rect": [
+              257,
+              80,
+              1564,
+              895
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_delta": 0
+          },
+          {
+            "dom_id": "csg-chat-timeline",
+            "c_loc": "src/uikit/chat/csg_uikit_chat.c:89",
+            "c_rect": [
+              18,
+              425.5,
+              6,
+              132
+            ],
+            "js_rect": [
+              18,
+              425.5,
+              6,
+              132
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_delta": 0
+          },
+          {
+            "dom_id": "csg-chat-thread",
+            "c_loc": "src/uikit/chat/csg_uikit_chat.c:94",
+            "c_rect": [
+              647.5,
+              104,
+              768,
+              3430.66
+            ],
+            "js_rect": [
+              647.5,
+              104,
+              768,
+              3430.66
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_delta": 0
+          },
+          {
+            "dom_id": "csg-chat-viewbar",
+            "c_loc": "src/uikit/chat/csg_uikit_chat.c:99",
+            "c_rect": [
+              257,
+              40,
+              1564,
+              40
+            ],
+            "js_rect": [
+              257,
+              40,
+              1564,
+              40
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_delta": 0
+          },
+          {
+            "dom_id": "csg-chat-tab-conv",
+            "c_loc": "src/uikit/chat/csg_uikit_chat.c:102",
+            "c_rect": [
+              1317.47,
+              45.22,
+              107.95,
+              28.56
+            ],
+            "js_rect": [
+              1317.47,
+              45.22,
+              107.95,
+              28.56
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_delta": 0
+          },
+          {
+            "dom_id": "csg-chat-tab-diff",
+            "c_loc": "src/uikit/chat/csg_uikit_chat.c:106",
+            "c_rect": [
+              1433.42,
+              45.22,
+              72.14,
+              28.56
+            ],
+            "js_rect": [
+              1433.42,
+              45.22,
+              72.14,
+              28.56
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_delta": 0
+          },
+          {
+            "dom_id": "csg-chat-tab-files",
+            "c_loc": "src/uikit/chat/csg_uikit_chat.c:110",
+            "c_rect": [
+              1513.56,
+              45.22,
+              136.48,
+              28.56
+            ],
+            "js_rect": [
+              1513.56,
+              45.22,
+              136.48,
+              28.56
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_delta": 0
+          }
+        ],
         "capture_deltas": []
       },
-      "verdict": "differing",
+      "verdict": "identical",
       "errors": []
     },
     {
@@ -8056,7 +8247,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 69,
+        "js_listener_count": 73,
         "matched": 11
       },
       "token_diff": {

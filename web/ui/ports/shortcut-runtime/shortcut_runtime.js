@@ -423,7 +423,21 @@
       return hits.length > 0 ? hits[0] : null;
     }
 
+    function isBrowserReservedKey(ev) {
+      if (!ev) return false;
+      if (typeof window !== "undefined" && window.electron) return false;
+      var k = normalizeEventKey(ev.key);
+      var c = ev.code || "";
+      var mod = Boolean(ev.ctrlKey || ev.metaKey);
+      /* Never block browser reload (Ctrl/Cmd+R, Ctrl/Cmd+Shift+R, F5, Ctrl/Shift+F5) or DevTools (F12, Ctrl/Cmd+Shift+I/J) in web mode */
+      if (k === "f5" || c === "F5" || k === "f12" || c === "F12") return true;
+      if (mod && !ev.altKey && (k === "r" || c === "KeyR")) return true;
+      if (mod && ev.shiftKey && !ev.altKey && (k === "i" || c === "KeyI" || k === "j" || c === "KeyJ")) return true;
+      return false;
+    }
+
     function dispatchEvent(ev, matchOpts) {
+      if (isBrowserReservedKey(ev)) return null;
       var hit = matchEvent(ev, matchOpts);
       if (!hit) return null;
       if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
@@ -461,6 +475,9 @@
           }
         }
         if (ev && ev.defaultPrevented) {
+          return;
+        }
+        if (isBrowserReservedKey(ev)) {
           return;
         }
         var altDigit = resolveAltTabDigit(ev);

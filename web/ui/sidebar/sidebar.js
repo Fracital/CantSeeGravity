@@ -1070,7 +1070,7 @@ if (typeof document !== "undefined") {
         if (!c || typeof c !== "object") return null;
         const id = String(c.conversation_id || c.id || "").trim();
         const title = String(c.title || c.name || id || "Conversation").trim();
-        const rawTs = c.last_modified_time ?? c.updated ?? c.timestamp ?? "";
+        const rawTs = c.last_modified_time ?? c.updated_at ?? c.updated ?? c.timestamp ?? "";
         return {
           id: id || title,
           title,
