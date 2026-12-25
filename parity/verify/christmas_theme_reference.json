@@ -46,11 +46,11 @@
       "ref": "parity/css/stylesheets/live.css:4680-4681"
     },
     {
-      "id": "nav_link_transparent_over_glass",
+      "id": "nav_link_translucent_over_glass",
       "selector_match": "#new-conversation-button",
       "property": "bg-alpha",
-      "expected_alpha": "transparent",
-      "ref": "parity/css/stylesheets/live.css:2252-2257 + media_1798176681725_5f272aaf.png"
+      "expected_alpha": "translucent",
+      "ref": "parity/css/stylesheets/live.css:2252-2257 + Wave 19 #1511 item 1e (82% rgb(21,21,26) glass)"
     },
     {
       "id": "sidebar_section_header_glass",

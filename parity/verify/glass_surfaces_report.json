@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T09:02:18.173Z",
+  "generated_at": "2026-12-25T10:07:24.300Z",
   "target": "https://cantseegravity.int.eli.gift/",
   "viewport": {
     "width": 1829,
@@ -7,8 +7,8 @@
   },
   "summary": {
     "total": 6,
-    "pass": 6,
-    "fail": 0
+    "pass": 5,
+    "fail": 1
   },
   "checks": [
     {
@@ -19,7 +19,7 @@
       "measured": {
         "rect": [
           655,
-          876,
+          877,
           766,
           82
         ],
@@ -48,16 +48,16 @@
           947
         ],
         "backdrop": "blur(12px) saturate(1.25)",
-        "bg": "color(srgb 0.0862745 0.152941 0.121569 / 0.6)",
+        "bg": "color(srgb 0.0862745 0.152941 0.121569 / 0.58)",
         "borderColor": "rgb(251, 243, 228)",
         "borderWidth": "0px",
         "radius": "0px",
         "shadow": "rgba(255, 255, 255, 0.14) -1px 0px 0px 0px inset",
         "blurPx": 12,
-        "bgAlpha": 0.6,
+        "bgAlpha": 0.58,
         "bdAlpha": 1
       },
-      "detail": "backdrop=blur(12px) saturate(1.25) bgAlpha=0.6 bdW=0px bdAlpha=1 rad=0px shadow=true"
+      "detail": "backdrop=blur(12px) saturate(1.25) bgAlpha=0.58 bdW=0px bdAlpha=1 rad=0px shadow=true"
     },
     {
       "name": "tabstrip_frosted_glass",
@@ -91,9 +91,9 @@
       "measured": {
         "rect": [
           8,
-          565,
-          290,
-          368
+          738,
+          248,
+          195
         ],
         "backdrop": "blur(20px) saturate(1.6)",
         "bg": "color(srgb 0.113725 0.180392 0.145098 / 0.84)",
@@ -135,25 +135,8 @@
       "name": "remote_trust_dialog_glass",
       "seat": "@ui-shell @Main Worker",
       "ref": "parity/dom/menus/07_search_modal.json + live.css:2273-2285",
-      "status": "PASS",
-      "measured": {
-        "rect": [
-          595,
-          167,
-          640,
-          650
-        ],
-        "backdrop": "blur(10px)",
-        "bg": "color(srgb 0.0470588 0.121569 0.0901961 / 0.74)",
-        "borderColor": "rgb(48, 63, 54)",
-        "borderWidth": "1px",
-        "radius": "12px",
-        "shadow": "rgba(0, 0, 0, 0.45) 0px 20px 44px -12px",
-        "blurPx": 10,
-        "bgAlpha": 0.74,
-        "bdAlpha": 1
-      },
-      "detail": "backdrop=blur(10px) bgAlpha=0.74 bdW=1px bdAlpha=1 rad=12px shadow=true"
+      "status": "FAIL",
+      "detail": "selector not found: [data-testid=\"remote-trust-dialog\"]"
     }
   ]
 }

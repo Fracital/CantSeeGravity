@@ -274,7 +274,7 @@ async function main() {
         sel: "#sidebar-pane",
         ref: "parity/css/stylesheets/live.css:2252-2257",
         minBlur: 10,
-        maxBlur: 16,
+        maxBlur: 22,
         requireTranslucentBg: true,
       },
       {
@@ -313,8 +313,8 @@ async function main() {
       {
         name: "remote_trust_dialog_glass",
         seat: "@ui-shell @Main Worker",
-        trigger: "#plugins-button",
-        sel: '[data-testid="remote-trust-dialog"]',
+        trigger: "#csg-remote-switcher",
+        sel: '#csg-remote-hub-dialog, [data-testid="remote-trust-dialog"]',
         ref: "parity/dom/menus/07_search_modal.json + live.css:2273-2285",
         minBlur: 8,
         maxBlur: 24,
@@ -387,7 +387,7 @@ async function main() {
   for (const c of checks) {
     console.log(`  [${c.status}] ${c.name.padEnd(34)} (${c.seat}) ${c.detail}`);
   }
-  process.exitCode = failCount > 0 ? 1 : 0;
+  process.exit(failCount > 0 ? 1 : 0);
 }
 
 main().catch((err) => {

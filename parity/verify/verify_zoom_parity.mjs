@@ -251,10 +251,11 @@ async function main() {
     await pressCtrlKey(browser.cdp, "-", "Minus", 189);
     const sOut = await sampleZoom(browser.cdp);
     const outLevel = Number(sOut.zoomLevelLs || sOut.csgZoomLevel || 0);
+    const outFactor = Number(sOut.csgZoomFactor || 1);
     add(
-      "zoom_out_shortcut_and_chrome_unscaled",
+      "zoom_out_shortcut_and_layout_reflow",
       "@ui-grid @ui-shortcuts @ui-shell",
-      outLevel < 0 && sOut.stripH === 36 && sOut.winBtnW === 28 && sOut.winBtnH === 24,
+      outLevel < 0 && outFactor < 0.99 && sOut.stripH < 36 && sOut.appFontScale === "1",
       `zoomLevelLs=${sOut.zoomLevelLs} cssLevel=${sOut.csgZoomLevel} factor=${sOut.csgZoomFactor} appFontScale=${sOut.appFontScale} stripH=${sOut.stripH} winBtn=${sOut.winBtnW}x${sOut.winBtnH}`
     );
 
@@ -274,10 +275,11 @@ async function main() {
     await pressCtrlKey(browser.cdp, "=", "Equal", 187);
     const sIn = await sampleZoom(browser.cdp);
     const inLevel = Number(sIn.zoomLevelLs || sIn.csgZoomLevel || 0);
+    const inFactor = Number(sIn.csgZoomFactor || 1);
     add(
-      "zoom_in_shortcut_and_chrome_unscaled",
+      "zoom_in_shortcut_and_layout_reflow",
       "@ui-grid @ui-shortcuts @ui-shell",
-      inLevel > 0 && sIn.stripH === 36 && sIn.winBtnW === 28 && sIn.winBtnH === 24,
+      inLevel > 0 && inFactor > 1.01 && sIn.stripH > 36 && sIn.appFontScale === "1",
       `zoomLevelLs=${sIn.zoomLevelLs} cssLevel=${sIn.csgZoomLevel} factor=${sIn.csgZoomFactor} appFontScale=${sIn.appFontScale} stripH=${sIn.stripH} winBtn=${sIn.winBtnW}x${sIn.winBtnH}`
     );
 
@@ -326,7 +328,7 @@ async function main() {
   for (const c of checks) {
     console.log(`  [${c.status}] ${c.name.padEnd(40)} (${c.seat}) ${c.detail}`);
   }
-  process.exitCode = failCount > 0 ? 1 : 0;
+  process.exit(failCount > 0 ? 1 : 0);
 }
 
 main().catch((err) => {

@@ -337,10 +337,10 @@ async function main() {
     // 5. Unified UI borders & radii across static + opened surfaces
     const borderChecks = [
       { name: "border_composer_card", sel: "#agent-input-box", expW: "1px", expRad: "20px", seat: "@ui-composer @ui-assets" },
-      { name: "border_sidebar_footer", sel: "#sidebar-footer", expW: "1px", expRad: "0px", seat: "@ui-footer @ui-assets" },
+      { name: "border_sidebar_footer", sel: "#sidebar-footer", expW: "0px", expRad: "0px", seat: "@ui-footer @ui-assets" },
       { name: "border_account_menu", trigger: "#sidebar-account-footer-button", sel: "#agy-account-menu", expW: "1px", expRad: "12px", seat: "@ui-accounts @ui-assets" },
       { name: "border_model_picker_menu", trigger: 'button[aria-label^="Select model"]', sel: '[role="menu"]', expW: "1px", expRad: "12px", seat: "@ui-menus @ui-assets" },
-      { name: "border_remote_trust_dialog", trigger: "#plugins-button", sel: '[data-testid="remote-trust-dialog"]', expW: "1px", expRad: "12px", seat: "@ui-shell @ui-assets" },
+      { name: "border_remote_trust_dialog", trigger: "#csg-remote-switcher", sel: '#csg-remote-hub-dialog, [data-testid="remote-trust-dialog"]', expW: "1px", expRad: "12px", seat: "@ui-shell @ui-assets" },
     ];
     for (const bc of borderChecks) {
       if (bc.trigger) {
@@ -399,7 +399,7 @@ async function main() {
   for (const c of checks) {
     console.log(`  [${c.status}] ${c.name.padEnd(42)} (${c.seat}) ${c.detail}`);
   }
-  process.exitCode = failCount > 0 ? 1 : 0;
+  process.exit(failCount > 0 ? 1 : 0);
 }
 
 main().catch((err) => {

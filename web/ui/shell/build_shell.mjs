@@ -109,7 +109,8 @@ ${headTags}
   <style>${winControlsCss}</style>
 </head>
 <body class="dark" data-agy-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-csg-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-agy-font="google-sans" data-csg-destination="NewRun">
-  <!-- Full-viewport 1:1 WebGL threads ribbon shader canvas (backgrounds.js:709-815) behind frosted glass panels -->
+  <!-- Full-viewport byte-1 wallpaper + WebGL threads ribbon shader canvas behind frosted glass panels (#1564) -->
+  <div class="csg-threads-wallpaper" aria-hidden="true"></div>
   <canvas id="agy-bg-canvas" aria-hidden="true"></canvas>
 
   <!-- Deduplicated inline SVG sprite (${uniqueSymbolCount} unique canonical symbols, zero duplicate paths) -->
@@ -192,13 +193,13 @@ ${tabsHtml}
                           <button type="button" aria-label="Customize Sidebar"></button>
                           <span class="text-xs leading-4 overflow-hidden">Unread</span>
                         </div>
-                        <div class="flex items-center justify-between select-none pl-2 py-1 pr-1 z-10 bg-sidebar">
+                        <div class="flex items-center justify-between select-none pl-2 py-1 pr-1 z-10">
                           <h2 id="projects-section-header" class="text-xs select-none m-0 text-muted-foreground font-medium">Projects</h2>
                           <button type="button" data-testid="sidebar-add-project-button" aria-label="Create New Project" class="inline-flex items-center justify-center w-5 h-5 rounded-full text-muted-foreground hover:text-foreground hover:bg-sidebar-muted cursor-pointer">${iconUse("csg-icon-00", 14)}</button>
                         </div>
                         <div id="csg-projects-list" data-state-driven="1" class="relative z-[1] flex flex-col gap-0.5 mb-3"></div>
 
-                        <div class="flex items-center justify-between select-none pl-2 py-1 pr-1 bg-sidebar">
+                        <div class="flex items-center justify-between select-none pl-2 py-1 pr-1">
                           <h2 id="conversations-section-header" class="text-xs select-none m-0 text-muted-foreground font-medium">Conversations</h2>
                           <button type="button" aria-label="New conversation in section" class="inline-flex items-center justify-center w-5 h-5 rounded-full text-muted-foreground hover:text-foreground hover:bg-sidebar-muted cursor-pointer">${iconUse("csg-icon-00", 14)}</button>
                         </div>
@@ -273,10 +274,6 @@ ${tabsHtml}
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-480H160v480Zm0 0v-480 480Z"/></svg>
                             <span id="csg-remote-label">This Computer</span>
                             ${iconUse("csg-icon-77", 14)}
-                          </button>
-                          <button id="csg-remote-ssh-badge" type="button" data-testid="remote-ssh-indicator" aria-label="Remote SSH environment: SSH: devbox" title="SSH: devbox" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium cursor-pointer csg-remote-ssh-badge">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true"></span>
-                            <span>SSH: devbox</span>
                           </button>
                         </div>
                         <div id="antigravity.agentSidePanelInputBox" class="relative w-full surface-composer">

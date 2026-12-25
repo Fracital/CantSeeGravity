@@ -1,7 +1,7 @@
 # Full Computed Box & Style Audit (https://cantseegravity.int.eli.gift/)
 
-Visible live nodes: 154 | Matched vs parity/css/computed_styles.json: 81
-Result: pass=74 theme_diff=7 fail=0
+Visible live nodes: 165 | Matched vs parity/css/computed_styles.json: 82
+Result: pass=76 theme_diff=6 fail=0
 
 | Node | Match | Cap idx | Icon | Status | Real Diffs | Theme Diffs |
 | --- | --- | ---: | --- | --- | --- | --- |
@@ -22,7 +22,7 @@ Result: pass=74 theme_diff=7 fail=0
 | #sidebar-top-spacer | tag+text | 894 | - | PASS | 0 | - |
 | #sidebar-header-wordmark | tag+text | 896 | - | PASS | 0 | - |
 | div("New Conversation Ctrl+Sh") | tag+rect | 12 | - | PASS | 0 | - |
-| #new-conversation-button | id+rect | 14 | 16x16 | THEME_DIFF | 0 | bg-alpha(nav_link_transparent_over_glass(parity/css/stylesheets/live.css:2252-2257 + media_1798176681725_5f272aaf.png)) |
+| #new-conversation-button | id+rect | 14 | 16x16 | THEME_DIFF | 0 | bg-alpha(nav_link_translucent_over_glass(parity/css/stylesheets/live.css:2252-2257 + Wave 19 #1511 item 1e (82% rgb(21,21,26) glass))) |
 | span("") | tag+rect | 15 | 16x16 | PASS | 0 | - |
 | svg("") | tag+rect | 23 | - | PASS | 0 | - |
 | span("New Conversation") | tag+text | 19 | - | PASS | 0 | - |
@@ -43,6 +43,7 @@ Result: pass=74 theme_diff=7 fail=0
 | [data-testid="sidebar-add-project-button"] | aria | 342 | 14x14 | PASS | 0 | - |
 | svg("") | tag+rect | 56 | - | PASS | 0 | - |
 | #csg-projects-list | id+rect | 58 | - | PASS | 0 | - |
+| svg("") | tag+rect | 74 | - | PASS | 0 | - |
 | #csg-conversations-list | id+rect | 78 | - | PASS | 0 | - |
 | #sidebar-footer | id+rect | 743 | - | PASS | 0 | - |
 | #sidebar-sash | id+rect | 752 | - | PASS | 0 | - |
@@ -83,6 +84,6 @@ Result: pass=74 theme_diff=7 fail=0
 | button[aria-label="Agent permissions preset selector, current: Turbo"] | aria | 871 | 14x14 | PASS | 0 | - |
 | span("Turbo") | tag+text | 874 | - | PASS | 0 | - |
 | svg("") | tag+rect | 875 | - | PASS | 0 | - |
-| #csg-shell-send | aria | 879 | 16x16 | THEME_DIFF | 0 | bg-alpha(composer_accent_red_buttons(parity/css/stylesheets/live.css:2319-2335)) |
+| #csg-shell-send | aria | 879 | 16x16 | PASS | 0 | - |
 | svg("") | tag+rect | 880 | - | PASS | 0 | - |
 | #aux-side-panel-wrap | id+rect | 882 | - | PASS | 0 | - |

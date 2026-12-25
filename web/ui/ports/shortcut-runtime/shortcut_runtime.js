@@ -515,7 +515,7 @@
     };
   }
 
-  return {
+  var exported = {
     SURFACE_ID: SURFACE_ID,
     EVENT_BASE: EVENT_BASE,
     EVENT_MAX: EVENT_MAX,
@@ -536,4 +536,34 @@
     applyHubZoomAction: applyHubZoomAction,
     createShortcutRuntime: createShortcutRuntime
   };
+
+  /* Auto-install in browser environments when not already installed by the host shell */
+  if (typeof window !== "undefined" && typeof document !== "undefined" && !window.__csgShortcutRuntimeAutoInstalled) {
+    window.__csgShortcutRuntimeAutoInstalled = true;
+    var autoBoot = function () {
+      if (window.__csgShortcutRuntimeInstance) return;
+      var activeRt = createShortcutRuntime([], { bindWebDisabled: true });
+      var activeUninstall = activeRt.install(window);
+      window.__csgShortcutRuntimeInstance = activeRt;
+      if (typeof fetch === "function") {
+        fetch("/ui/ports/shortcut-runtime/shortcut_registry.json", { credentials: "same-origin" })
+          .then(function (resp) { return resp && resp.ok ? resp.json() : null; })
+          .then(function (reg) {
+            if (!reg || !Array.isArray(reg.rows)) return;
+            if (typeof activeUninstall === "function") activeUninstall();
+            var hydrated = createShortcutRuntime(reg, { bindWebDisabled: true });
+            hydrated.install(window);
+            window.__csgShortcutRuntimeInstance = hydrated;
+          })
+          .catch(function () {});
+      }
+    };
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", autoBoot, { once: true });
+    } else {
+      autoBoot();
+    }
+  }
+
+  return exported;
 });

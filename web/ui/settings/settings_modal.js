@@ -572,8 +572,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const primary = state.usage.primary;
     return `
       <aside id="csg-settings-sidebar" class="csg-settings-sidebar-col" data-role="settings-sidebar">
-        <div class="flex-1 flex flex-col gap-0.5 pb-3 overflow-y-auto">
-          <div class="sticky top-0 bg-sidebar px-2 pt-3 pb-1" style="background:var(--sidebar);">
+        <div class="csg-settings-sidebar-scroll">
+          <div class="sticky top-0 bg-sidebar px-2 pt-3 pb-1" style="background:var(--sidebar);z-index:6;">
             <div class="agy-field relative flex items-center h-8 rounded-lg bg-sidebar-muted border border-border" style="height:30px;background:var(--sidebar-muted);border-color:var(--border);">
               ${svgIcon("search", 16, "absolute left-2 text-muted-foreground pointer-events-none")}
               <input type="text" id="csg-settings-search" data-csg-action="settings.search" role="combobox" aria-label="Search settings" data-role="settings-search-input"

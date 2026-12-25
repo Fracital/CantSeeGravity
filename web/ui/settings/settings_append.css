@@ -222,10 +222,20 @@ html, body {
   display: flex;
   flex-direction: column;
   height: 100%;
-  overflow-y: auto;
+  overflow: hidden;
   padding: 12px 8px;
   gap: 2px;
   box-sizing: border-box;
+}
+
+.csg-settings-sidebar-scroll {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 12px;
 }
 
 .csg-settings-content-col,
@@ -450,6 +460,11 @@ html, body {
 /* Normal interactive styling for sidebar tabs and project rows */
 #csg-settings-sidebar button[data-tab] {
   z-index: 5;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px;
+  gap: 8px;
+  box-sizing: border-box;
 }
 
 #csg-settings-sidebar button[data-project-row] {

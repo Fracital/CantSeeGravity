@@ -549,6 +549,7 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
             Promise.resolve(loader("sidebar/sidebar_projects")).catch(() => {});
             Promise.resolve(loader("composer/composer")).catch(() => {});
             Promise.resolve(loader("chat/chat_renderer")).catch(() => {});
+            Promise.resolve(loader("ports/shortcut-runtime/shortcut_runtime")).catch(() => {});
           }
         })
         .catch(() => {});

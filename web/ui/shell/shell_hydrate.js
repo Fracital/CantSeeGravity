@@ -1356,9 +1356,13 @@ function setupShellDropdownsAndProjects() {
       link.href = "/ui/settings/settings_append.css";
       document.head.appendChild(link);
     }
-    if (settingsCtrl) {
+    if (settingsCtrl && document.getElementById("csg-settings-dialog")) {
       settingsCtrl.open();
       return;
+    }
+    if (settingsCtrl && !document.getElementById("csg-settings-dialog")) {
+      settingsCtrl = null;
+      settingsLoading = null;
     }
     if (!settingsLoading) {
       settingsLoading = import("/ui/settings/settings_modal.js")
@@ -1383,11 +1387,12 @@ function setupShellDropdownsAndProjects() {
     });
   }
 
-  document.addEventListener(
+  window.addEventListener(
     "keydown",
     (ev) => {
       if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && (ev.key === "," || ev.code === "Comma")) {
         ev.preventDefault();
+        ev.stopImmediatePropagation();
         openRealSettingsModal();
       }
     },
@@ -1530,8 +1535,6 @@ function setupShellDropdownsAndProjects() {
     remoteState.selectedHost = hostId;
     const remoteLabelEl = document.getElementById("csg-remote-label");
     if (remoteLabelEl) remoteLabelEl.textContent = label || hostId;
-    const sshBadgeSpan = document.querySelector("#csg-remote-ssh-badge span:last-child");
-    if (sshBadgeSpan && hostId !== "local") sshBadgeSpan.textContent = label.startsWith("SSH:") ? label : `SSH: ${hostId}`;
     try {
       window.localStorage.setItem("csg_active_remote", hostId);
     } catch (_) {}
@@ -1887,18 +1890,6 @@ function setupShellDropdownsAndProjects() {
         ],
         { above: true }
       );
-    });
-  }
-
-  const remoteSshBadge = document.getElementById("csg-remote-ssh-badge");
-  if (remoteSshBadge) {
-    remoteSshBadge.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      if (typeof window.csgOpenRemoteHub === "function") {
-        window.csgOpenRemoteHub();
-      } else {
-        renderRemoteTrustDialog();
-      }
     });
   }
 

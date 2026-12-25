@@ -189,7 +189,23 @@ body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-
 
 /* Sidebar nav buttons inherit verbatim theme foreground colors from #agy-theme-style */
 
-/* Keep shell containers transparent when agy-bg-active + agy-bg-glass are active so live WebGL threads shine through */
+/* Keep shell containers transparent so full-viewport wallpaper + WebGL threads shine through (#1564) */
+html,
+body {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+html {
+  background-color: var(--background);
+}
+
+body,
+#root,
+#agy-inset-shell,
+#agy-home,
 html.agy-bg-active.agy-bg-glass #root,
 html.agy-bg-active.agy-bg-glass #csg-viewport,
 html.agy-bg-active.agy-bg-glass #agy-shell,
@@ -226,10 +242,12 @@ html.agy-custom-theme-active #conversations-section-header {
 }
 
 html.agy-bg-active.agy-bg-glass #sidebar-pane {
-  background: color-mix(in srgb, var(--agy-theme-sidebar, #0c1f17) 58%, transparent) !important;
-  backdrop-filter: blur(12px) saturate(1.25) !important;
-  -webkit-backdrop-filter: blur(12px) saturate(1.25) !important;
-  border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
+  --border: rgba(255, 255, 255, 0.05);
+  background: color-mix(in srgb, #0c1f17 48%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(1.3) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.3) !important;
+  border-right: none !important;
+  box-shadow: none !important;
 }
 
 .csg-threads-wallpaper,
@@ -240,7 +258,12 @@ html.agy-bg-active.agy-bg-glass #sidebar-pane {
   height: 100vh;
   z-index: 0;
   pointer-events: none;
+  overflow: hidden;
   display: block;
+}
+
+.csg-threads-wallpaper {
+  background: radial-gradient(ellipse 85% 75% at 55% 45%, #102a1f 0%, #0c1f17 55%, #07130e 100%);
 }
 
 #root {
@@ -270,18 +293,6 @@ html.agy-bg-active.agy-bg-glass #sidebar-pane {
 body[data-font-loaded="google-sans-flex"] .home-greeting-title {
   font-weight: 350;
   letter-spacing: -0.36px;
-}
-
-/* Full-bleed threads wallpaper behind canvas (zero JS, byte-1 paint) */
-.csg-threads-wallpaper {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 0;
-  overflow: hidden;
-  background: radial-gradient(ellipse 85% 75% at 55% 45%, #102a1f 0%, #0c1f17 55%, #07130e 100%);
 }
 
 #agy-inset-shell {
@@ -320,8 +331,8 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: 100%;
-  max-width: 768px;
+  width: min(768px, calc(100% - 16px));
+  max-width: 100%;
 }
 
 .csg-snow-ridge {
@@ -348,7 +359,7 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
   min-height: 80px;
   padding: 4px;
   background: var(--card);
-  border: 1px solid var(--card-border);
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
   border-radius: 20px;
   box-shadow: rgba(0, 0, 0, 0.275) 0px 1px 2px 0px inset, rgba(0, 0, 0, 0.36) 0px 18px 40px -12px, rgba(0, 0, 0, 0.25) 0px 2px 8px -2px;
   backdrop-filter: blur(12px) saturate(1.25);
@@ -358,16 +369,13 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
   --focus-ring-color: transparent;
 }
 
-/* Official Antigravity SSH: devbox remote indicator badge (Wave 19) */
-.csg-remote-ssh-badge {
-  background: color-mix(in srgb, #142b22 80%, transparent);
-  color: var(--foreground, #fbf3e4);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  line-height: 18px;
-}
-
-.csg-remote-ssh-badge:hover {
-  background: color-mix(in srgb, #1c3a2e 88%, transparent);
+/* Soften shell borders to prevent harsh #303f36 outlines (#1565, #1566) */
+html.agy-custom-theme-active #agent-input-box.csg-composer-frame,
+body[data-agy-theme] #agent-input-box.csg-composer-frame,
+#agent-input-box.csg-composer-frame,
+#side-panel-strip,
+[data-testid="holiday-frost-dismiss-button"] {
+  border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 /* Real Antigravity composer has no red focus ring on click/focus (live.css:2275,2314 + compiled_tailwind.css:14131-14153) */
@@ -376,7 +384,7 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
 .csg-composer-frame:focus,
 .csg-composer-frame:focus-within {
   outline: none !important;
-  border-color: var(--card-border) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 .csg-composer-input:focus,
@@ -457,19 +465,21 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
   color: #FFFFFF;
   cursor: pointer;
   box-shadow: none !important;
-  transition: opacity 150ms ease;
+  transition: opacity 150ms ease !important;
 }
 
-/* Empty-state vs active send button fill (computed_styles.json idx=879, #1502 item 7) */
+/* Empty-state vs active send button fill (computed_styles.json idx=879, #1502 item 7, #1566 item 2) */
+.surface-composer-card #csg-shell-send.csg-send-btn[data-empty="1"],
 body[data-agy-theme] #csg-shell-send.csg-send-btn[data-empty="1"],
-#csg-shell-send.csg-send-btn[data-empty="1"] {
+#csg-shell-send[data-empty="1"] {
   background: rgba(255, 255, 255, 0.075) !important;
   background-color: rgba(255, 255, 255, 0.075) !important;
   color: var(--muted-foreground, #87888f) !important;
 }
 
+.surface-composer-card #csg-shell-send.csg-send-btn[data-empty="0"],
 body[data-agy-theme] #csg-shell-send.csg-send-btn[data-empty="0"],
-#csg-shell-send.csg-send-btn[data-empty="0"] {
+#csg-shell-send[data-empty="0"] {
   background: #e23a3a !important;
   background-color: #e23a3a !important;
   color: #ffffff !important;
@@ -611,6 +621,8 @@ body[data-agy-theme] .csg-conv-row:focus-visible,
 /* Prevent sidebar footer clipping below 36px top tabstrip (live.css:4966-4994) + zoom height compensation */
 #root,
 #csg-viewport {
+  width: 100%;
+  max-width: 100%;
   height: calc((100dvh / var(--csg-zoom-factor, 1)) - var(--agy-tabstrip-h, 36px)) !important;
   max-height: calc((100dvh / var(--csg-zoom-factor, 1)) - var(--agy-tabstrip-h, 36px)) !important;
 }

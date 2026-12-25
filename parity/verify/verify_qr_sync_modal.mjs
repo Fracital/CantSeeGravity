@@ -314,7 +314,7 @@ async function main() {
   for (const c of checks) {
     console.log(`  [${c.status}] ${c.name.padEnd(36)} (${c.seat}) ${c.detail}`);
   }
-  process.exitCode = failCount > 0 ? 1 : 0;
+  process.exit(failCount > 0 ? 1 : 0);
 }
 
 main().catch((err) => {

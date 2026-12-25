@@ -47,6 +47,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -117,6 +118,37 @@ static bool send_all(int fd, const uint8_t *buf, size_t len) {
 	return true;
 }
 
+static char g_cors_origin[128] = "https://cantseegravity.int.eli.gift";
+
+static void set_cors_origin_from_req(const char *req_buf) {
+	snprintf(g_cors_origin, sizeof(g_cors_origin), "https://cantseegravity.int.eli.gift");
+	if (!req_buf) return;
+	const char *p = req_buf;
+	while (*p) {
+		if ((p == req_buf || p[-1] == '\n') &&
+		    (strncasecmp(p, "Origin:", 7) == 0)) {
+			p += 7;
+			while (*p == ' ' || *p == '\t') p++;
+			char cand[128];
+			size_t w = 0u;
+			while (*p && *p != '\r' && *p != '\n' && w + 1u < sizeof(cand)) {
+				cand[w++] = *p++;
+			}
+			cand[w] = '\0';
+			if (strcmp(cand, "https://cantseegravity.int.eli.gift") == 0 ||
+			    strncmp(cand, "http://127.0.0.1:", 17) == 0 ||
+			    strncmp(cand, "http://localhost:", 17) == 0 ||
+			    strcmp(cand, "http://127.0.0.1") == 0 ||
+			    strcmp(cand, "http://localhost") == 0) {
+				snprintf(g_cors_origin, sizeof(g_cors_origin), "%s", cand);
+			}
+			return;
+		}
+		if (p[0] == '\r' && p[1] == '\n' && p[2] == '\r' && p[3] == '\n') break;
+		p++;
+	}
+}
+
 static void send_http(
 	int fd,
 	int code,
@@ -125,22 +157,47 @@ static void send_http(
 	const uint8_t *body,
 	size_t body_len
 ) {
-	char hdr[512];
+	char hdr[1024];
 	int hlen = snprintf(
 		hdr, sizeof(hdr),
 		"HTTP/1.1 %d %s\r\n"
 		"Content-Type: %s\r\n"
 		"Content-Length: %zu\r\n"
+		"Access-Control-Allow-Origin: %s\r\n"
+		"Access-Control-Allow-Credentials: true\r\n"
+		"Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+		"Access-Control-Allow-Headers: Content-Type, Authorization\r\n"
+		"Vary: Origin\r\n"
 		"Cache-Control: no-store\r\n"
 		"Connection: close\r\n"
 		"\r\n",
-		code, status_text, content_type, body_len
+		code, status_text, content_type, body_len, g_cors_origin
 	);
 	if (hlen > 0) {
 		send_all(fd, (const uint8_t *)hdr, (size_t)hlen);
 		if (body && body_len > 0u) {
 			send_all(fd, body, body_len);
 		}
+	}
+}
+
+static void send_options_204(int fd) {
+	char hdr[768];
+	int hlen = snprintf(
+		hdr, sizeof(hdr),
+		"HTTP/1.1 204 No Content\r\n"
+		"Access-Control-Allow-Origin: %s\r\n"
+		"Access-Control-Allow-Credentials: true\r\n"
+		"Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+		"Access-Control-Allow-Headers: Content-Type, Authorization\r\n"
+		"Vary: Origin\r\n"
+		"Content-Length: 0\r\n"
+		"Connection: close\r\n"
+		"\r\n",
+		g_cors_origin
+	);
+	if (hlen > 0) {
+		send_all(fd, (const uint8_t *)hdr, (size_t)hlen);
 	}
 }
 
@@ -1099,15 +1156,26 @@ static int run_agy_agents_send(
 }
 
 static void send_sse_headers(int fd) {
-	static const char hdr[] =
+	char hdr[768];
+	int hlen = snprintf(
+		hdr, sizeof(hdr),
 		"HTTP/1.1 200 OK\r\n"
 		"Content-Type: text/event-stream; charset=utf-8\r\n"
+		"Access-Control-Allow-Origin: %s\r\n"
+		"Access-Control-Allow-Credentials: true\r\n"
+		"Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+		"Access-Control-Allow-Headers: Content-Type, Authorization\r\n"
+		"Vary: Origin\r\n"
 		"Cache-Control: no-cache\r\n"
 		"X-Accel-Buffering: no\r\n"
 		"Transfer-Encoding: chunked\r\n"
 		"Connection: close\r\n"
-		"\r\n";
-	send_all(fd, (const uint8_t *)hdr, sizeof(hdr) - 1u);
+		"\r\n",
+		g_cors_origin
+	);
+	if (hlen > 0) {
+		send_all(fd, (const uint8_t *)hdr, (size_t)hlen);
+	}
 }
 
 static void send_sse_chunk(int fd, const char *data, size_t len) {
@@ -1431,10 +1499,12 @@ int main(int argc, char **argv) {
 		char method[16] = "";
 		char raw_path[256] = "";
 		if (sscanf(req_buf, "%15s %255s", method, raw_path) != 2) {
+			set_cors_origin_from_req(req_buf);
 			send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"bad_request\"}");
 			close(cfd);
 			continue;
 		}
+		set_cors_origin_from_req(req_buf);
 
 		/* Security gate: reject ?token= query parameters */
 		char query_str[256] = "";
@@ -1448,6 +1518,12 @@ int main(int argc, char **argv) {
 			}
 			snprintf(query_str, sizeof(query_str), "%s", q + 1);
 			*q = '\0';
+		}
+
+		if (strcmp(method, "OPTIONS") == 0) {
+			send_options_204(cfd);
+			close(cfd);
+			continue;
 		}
 
 		const char *body = strstr(req_buf, "\r\n\r\n");

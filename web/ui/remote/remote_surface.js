@@ -7,6 +7,17 @@
  * - Matches captured frosted-glass overlay styling (parity/css/stylesheets/live.css:2252-2285).
  */
 
+const REMOTE_HUB_ICONS = Object.freeze({
+  monitor:
+    '<svg width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" style="flex-shrink:0;"><path d="M55.39-150.77v-60H904.61v60H55.39Zm116.92-100q-30.31,0-51.31-21t-21-51.31V-738.46q0-30.31 21-51.31t51.31-21H787.69q30.31,0 51.31,21t21,51.31v415.38q0,30.31-21,51.31t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-738.46q0-4.62-3.85-8.46t-8.46-3.85H172.31q-4.62,0-8.46,3.85T160-738.46v415.38q0,4.62 3.85,8.46t8.46,3.85Zm-12.31,0q0,0 0-3.85t0-8.46V-738.46q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v415.38q0,4.62 0,8.46t0,3.85Z"/></svg>',
+  terminal:
+    '<svg width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" style="flex-shrink:0;"><path d="M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H787.69Q818-780 839-759t21,51.31v455.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-640H160v387.69q0,4.62 3.85,8.46t8.46,3.85ZM300-294.23L258.23-336l103-104l-104-104L300-585.77L445.77-440L300-294.23ZM490-290v-60H710v60H490Z"/></svg>',
+  cloud:
+    '<svg width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" style="flex-shrink:0;"><path d="M260-180q-82.92,0-141.46-57.61T60-378.15q0-73.38 47-130.54t119.92-67.61Q246.15-666 317.12-723T480-780q108.54,0 184.27,75.73T740-520v20h12.31q63.23,4.92 105.46,50.85T900-340q0,66.92-46.54,113.46T740-180H260Zm0-60H740q42,0 71-29t29-71t-29-71t-71-29H680v-80q0-83-58.5-141.5T480-720T338.5-661.5T280-520H260q-58,0-99,41t-41,99t41,99t99,41ZM480-480Z"/></svg>',
+  shieldLock:
+    '<svg width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" style="flex-shrink:0;"><path d="M480-100.77Q350.23-136.16 265.12-253.54T180-516V-746.15L480-858.46L780-746.15V-516q0,145.08-85.11,262.46T480-100.77ZM480-164q104-33 172-132t68-220V-705L480-794.62L240-705v189q0,121 68,220T480-164Zm0-315.62ZM400.77-326.92H559.23q15.37,0 25.76-10.39t10.39-25.76V-481.54q0-15.37-10.39-25.76t-25.76-10.39h-3.46v-40q0-31.46-21.96-53.42t-53.42-21.96t-53.42,21.96T405-557.69v40h-4.23q-15.37,0-25.76,10.39t-10.39,25.76v118.46q0,15.37 10.39,25.76t25.76,10.39Zm39.62-190.77v-40q0-17 11.5-28.5t28.5-11.5t28.5,11.5t11.5,28.5v40h-80Z"/></svg>',
+});
+
 export function createRemoteHubController(options = {}) {
   const apiBase = options.apiBase || "";
   const remoteEnvBase = options.remoteEnvBase || "https://cantseegravity.env.int.eli.gift";
@@ -536,7 +547,7 @@ export function createRemoteHubController(options = {}) {
           const active = state.activeHost === h.alias;
           return (
             `<button type="button" data-ssh-host="${h.alias}" data-selected="${active ? "1" : "0"}" style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:6px 8px;border-radius:6px;border:1px solid ${active ? "rgba(47,113,227,0.55)" : "rgba(255,255,255,0.08)"};background:${active ? "rgba(47,113,227,0.14)" : "rgba(255,255,255,0.03)"};color:inherit;cursor:pointer;text-align:left;font-size:12px;">` +
-            `<span>${h.label}</span><span style="opacity:0.75;font-size:11px;">${active ? state.connState : "SSH"}</span>` +
+            `<span style="display:inline-flex;align-items:center;gap:6px;">${REMOTE_HUB_ICONS.terminal}<span>${h.label}</span></span><span style="opacity:0.75;font-size:11px;">${active ? state.connState : "SSH"}</span>` +
             `</button>`
           );
         })
@@ -550,17 +561,17 @@ export function createRemoteHubController(options = {}) {
         `<div style="display:flex;flex-direction:column;gap:12px;padding-top:10px;">` +
         `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">` +
         `<div><strong>Current Host:</strong> ${state.activeHost} <span style="opacity:0.75;">(${state.connState})</span></div>` +
-        `<button type="button" data-remote-action="switch-local" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:transparent;color:inherit;cursor:pointer;">This Computer</button>` +
+        `<button type="button" data-remote-action="switch-local" style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:transparent;color:inherit;cursor:pointer;">${REMOTE_HUB_ICONS.monitor}<span>This Computer</span></button>` +
         `</div>` +
         `<div data-role="ssh-hosts-section" style="display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.18);">` +
         `<div style="display:flex;align-items:center;justify-content:space-between;">` +
-        `<strong>SSH Hosts</strong><span style="font-size:11px;opacity:0.7;">${state.sshHosts.length} configured</span>` +
+        `<span style="display:inline-flex;align-items:center;gap:6px;">${REMOTE_HUB_ICONS.terminal}<strong>SSH Hosts</strong></span><span style="font-size:11px;opacity:0.7;">${state.sshHosts.length} configured</span>` +
         `</div>` +
         `<div style="display:flex;flex-direction:column;gap:4px;">${sshHostsHtml}</div>` +
         `</div>` +
         `<div id="csg-holywisp-mcp-tools" data-role="holywisp-env-section" style="display:flex;flex-direction:column;gap:8px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.18);">` +
         `<button type="button" data-env-submenu-trigger="1" aria-expanded="${state.envSubmenuOpen ? "true" : "false"}" style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:2px 0;border:0;background:transparent;color:inherit;cursor:pointer;font:inherit;text-align:left;">` +
-        `<span><strong>holyWisp Environment</strong>${state.activeEnv ? ` <span style="opacity:0.75;">(${state.activeEnv})</span>` : ""}</span>` +
+        `<span style="display:inline-flex;align-items:center;gap:6px;">${REMOTE_HUB_ICONS.cloud}<strong>holyWisp Environment</strong>${state.activeEnv ? ` <span style="opacity:0.75;">(${state.activeEnv})</span>` : ""}</span>` +
         `<span style="opacity:0.75;">${state.envSubmenuOpen ? "v" : ">"}</span>` +
         `</button>` +
         `<div data-env-submenu="1"${state.envSubmenuOpen ? "" : " hidden"} style="display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);">` +
@@ -573,8 +584,8 @@ export function createRemoteHubController(options = {}) {
         `</div>` +
         `<div id="csg-device-trust-bar" style="display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">` +
         `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">` +
-        `<strong>Device &amp; Trust</strong>` +
-        `<button type="button" data-qr-pair="1" style="padding:4px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.08);color:inherit;cursor:pointer;font-size:12px;">Pair Device (QR)</button>` +
+        `<span style="display:inline-flex;align-items:center;gap:6px;">${REMOTE_HUB_ICONS.shieldLock}<strong>Device &amp; Trust</strong></span>` +
+        `<button type="button" data-qr-pair="1" style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.08);color:inherit;cursor:pointer;font-size:12px;">${REMOTE_HUB_ICONS.shieldLock}<span>Pair Device (QR)</span></button>` +
         `</div>` +
         `<div style="display:flex;flex-direction:column;gap:4px;">${devicesHtml}</div>` +
         `</div>` +

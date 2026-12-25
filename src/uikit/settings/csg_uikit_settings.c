@@ -55,32 +55,32 @@ static const csg_uikit_node_t k_settings_nodes[] = {
 
 	/* Section: Preferences */
 	{ 106, 104, "h2",     "csg-sec-preferences",   "m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none", "Preferences", 427.5f, 171.5f, 160.0f, 16.0f, 0, 0 },
-	{ 107, 104, "button", "csg-tab-general",       "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none bg-sidebar-secondary", "General", 419.5f, 191.5f, 176.0f, 26.56f, CSG_SET_EV_TAB_GENERAL, EV_MASK_CLICK },
-	{ 108, 104, "button", "csg-tab-appearance",    "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Appearance", 419.5f, 220.06f, 176.0f, 26.56f, CSG_SET_EV_TAB_APPEARANCE, EV_MASK_CLICK },
-	{ 109, 104, "button", "csg-tab-voice",         "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Voice", 419.5f, 248.63f, 176.0f, 26.56f, CSG_SET_EV_TAB_VOICE, EV_MASK_CLICK },
-	{ 110, 104, "button", "csg-tab-shortcuts",     "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Keyboard Shortcuts", 419.5f, 277.19f, 176.0f, 26.56f, CSG_SET_EV_TAB_SHORTCUTS, EV_MASK_CLICK },
-	{ 111, 104, "button", "csg-tab-notifications", "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Notifications", 419.5f, 305.75f, 176.0f, 26.56f, CSG_SET_EV_TAB_NOTIFICATIONS, EV_MASK_CLICK },
+	{ 107, 104, "button", "csg-tab-general",       "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none bg-sidebar-secondary", "General", 419.5f, 191.5f, 176.0f, 32.0f, CSG_SET_EV_TAB_GENERAL, EV_MASK_CLICK },
+	{ 108, 104, "button", "csg-tab-appearance",    "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Appearance", 419.5f, 225.5f, 176.0f, 32.0f, CSG_SET_EV_TAB_APPEARANCE, EV_MASK_CLICK },
+	{ 109, 104, "button", "csg-tab-voice",         "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Voice", 419.5f, 259.5f, 176.0f, 32.0f, CSG_SET_EV_TAB_VOICE, EV_MASK_CLICK },
+	{ 110, 104, "button", "csg-tab-shortcuts",     "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Keyboard Shortcuts", 419.5f, 293.5f, 176.0f, 32.0f, CSG_SET_EV_TAB_SHORTCUTS, EV_MASK_CLICK },
+	{ 111, 104, "button", "csg-tab-notifications", "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Notifications", 419.5f, 327.5f, 176.0f, 32.0f, CSG_SET_EV_TAB_NOTIFICATIONS, EV_MASK_CLICK },
 
 	/* Section: Agent */
-	{ 112, 104, "h2",     "csg-sec-agent",         "m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none", "Agent", 427.5f, 460.56f, 160.0f, 16.0f, 0, 0 },
-	{ 113, 104, "button", "csg-tab-models",        "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Models", 419.5f, 480.56f, 176.0f, 26.56f, CSG_SET_EV_TAB_MODELS, EV_MASK_CLICK },
-	{ 114, 104, "button", "csg-tab-usage",         "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Usage", 419.5f, 509.13f, 176.0f, 26.56f, CSG_SET_EV_TAB_USAGE, EV_MASK_CLICK },
-	{ 115, 104, "button", "csg-tab-permissions",   "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Permissions", 419.5f, 537.69f, 176.0f, 26.56f, CSG_SET_EV_TAB_PERMISSIONS, EV_MASK_CLICK },
-	{ 116, 104, "button", "csg-tab-browser",       "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Browser", 419.5f, 566.25f, 176.0f, 26.56f, CSG_SET_EV_TAB_BROWSER, EV_MASK_CLICK },
+	{ 112, 104, "h2",     "csg-sec-agent",         "m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none", "Agent", 427.5f, 509.5f, 160.0f, 16.0f, 0, 0 },
+	{ 113, 104, "button", "csg-tab-models",        "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Models", 419.5f, 529.5f, 176.0f, 32.0f, CSG_SET_EV_TAB_MODELS, EV_MASK_CLICK },
+	{ 114, 104, "button", "csg-tab-usage",         "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Usage", 419.5f, 563.5f, 176.0f, 32.0f, CSG_SET_EV_TAB_USAGE, EV_MASK_CLICK },
+	{ 115, 104, "button", "csg-tab-permissions",   "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Permissions", 419.5f, 597.5f, 176.0f, 32.0f, CSG_SET_EV_TAB_PERMISSIONS, EV_MASK_CLICK },
+	{ 116, 104, "button", "csg-tab-browser",       "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Browser", 419.5f, 631.5f, 176.0f, 32.0f, CSG_SET_EV_TAB_BROWSER, EV_MASK_CLICK },
 
 	/* Section: Projects */
-	{ 117, 104, "h2",     "csg-sec-projects",      "m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none", "Projects", 427.5f, 695.94f, 160.0f, 16.0f, 0, 0 },
-	{ 118, 104, "span",   "csg-proj-cantseegravity","transition-colors select-none truncate flex-1 text-secondary-foreground", "cantseegravity", 453.5f, 722.66f, 132.0f, 18.56f, 0, 0 },
-	{ 119, 104, "span",   "csg-proj-vibeos",       "transition-colors select-none truncate flex-1 text-secondary-foreground", "vibeos", 453.5f, 756.66f, 132.0f, 18.56f, 0, 0 },
-	{ 120, 104, "span",   "csg-proj-holywisp",     "transition-colors select-none truncate flex-1 text-secondary-foreground", "holyWisp", 453.5f, 790.66f, 132.0f, 18.56f, 0, 0 },
-	{ 121, 104, "button", "csg-proj-show-all",     "text-sm text-muted-foreground hover:text-foreground mx-4 py-1 cursor-pointer border-none", "Show All", 427.5f, 817.94f, 160.0f, 24.0f, 0, 0 },
+	{ 117, 104, "h2",     "csg-sec-projects",      "m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none", "Projects", 427.5f, 777.5f, 160.0f, 16.0f, 0, 0 },
+	{ 118, 104, "span",   "csg-proj-cantseegravity","transition-colors select-none truncate flex-1 text-secondary-foreground", "cantseegravity", 453.5f, 804.22f, 132.0f, 18.56f, 0, 0 },
+	{ 119, 104, "span",   "csg-proj-vibeos",       "transition-colors select-none truncate flex-1 text-secondary-foreground", "vibeos", 453.5f, 838.22f, 132.0f, 18.56f, 0, 0 },
+	{ 120, 104, "span",   "csg-proj-holywisp",     "transition-colors select-none truncate flex-1 text-secondary-foreground", "holyWisp", 453.5f, 872.22f, 132.0f, 18.56f, 0, 0 },
+	{ 121, 104, "button", "csg-proj-show-all",     "text-sm text-muted-foreground hover:text-foreground mx-4 py-1 cursor-pointer border-none", "Show All", 427.5f, 899.5f, 160.0f, 24.0f, 0, 0 },
 
 	/* Section: Not in Project */
-	{ 122, 104, "h2",     "csg-sec-not-in-project","m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none", "Not in Project", 427.5f, 855.94f, 160.0f, 16.0f, 0, 0 },
-	{ 123, 104, "button", "csg-tab-conversations", "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Conversations", 419.5f, 875.94f, 176.0f, 26.56f, CSG_SET_EV_TAB_CONVERSATIONS, EV_MASK_CLICK },
+	{ 122, 104, "h2",     "csg-sec-not-in-project","m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none", "Not in Project", 427.5f, 937.5f, 160.0f, 16.0f, 0, 0 },
+	{ 123, 104, "button", "csg-tab-conversations", "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Conversations", 419.5f, 957.5f, 176.0f, 32.0f, CSG_SET_EV_TAB_CONVERSATIONS, EV_MASK_CLICK },
 
 	/* DESIGN tab: Sync Chain (not in live Antigravity capture) */
-	{ 124, 104, "button", "csg-tab-sync",          "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Sync Chain", 419.5f, 655.38f, 176.0f, 26.56f, CSG_SET_EV_TAB_SYNC, EV_MASK_CLICK },
+	{ 124, 104, "button", "csg-tab-sync",          "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Sync Chain", 419.5f, 731.5f, 176.0f, 32.0f, CSG_SET_EV_TAB_SYNC, EV_MASK_CLICK },
 
 	/* Sidebar Footer: Give Feedback + Account */
 	{ 125, 104, "button", "csg-btn-feedback",      "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none", "Give Feedback", 411.5f, 792.94f, 207.0f, 26.56f, CSG_SET_EV_FEEDBACK, EV_MASK_CLICK },

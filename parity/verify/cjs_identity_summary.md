@@ -2,7 +2,7 @@
 
 Viewport: 1829x983
 Pairs checked: 43
-Verdicts: identical=43, differing=0, missing=0
+Verdicts: identical=42, differing=1, missing=0
 
 ## Summary Table
 
@@ -44,7 +44,7 @@ Verdicts: identical=43, differing=0, missing=0
 | qr | @orchestrator | 8 | 8 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
 | remote | @Main Worker | 5 | 5 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
 | settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 0.95 | identical |
-| shell | @ui-shell | 135 | 135 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 0 | identical |
+| shell | @ui-shell | 133 | 133 | 0 / 0 | 0 / 11 | 0 / 3 / 0 | 1836 | differing |
 | shortcut-runtime | @shortcut-runtime | 1 | 1 | 0 / 0 | 0 / 126 | 0 / 0 / 0 | 0 | identical |
 | shortcuts | @ui-shortcuts | 16 | 16 | 0 / 0 | 0 / 114 | 0 / 0 / 0 | 1 | identical |
 | sidebar | @ui-sidebar | 97 | 97 | 0 / 0 | 0 / 30 | 0 / 0 / 0 | 0 | identical |
@@ -53,4 +53,9 @@ Verdicts: identical=43, differing=0, missing=0
 | terminal | @ui-terminal | 39 | 39 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
 
 ## Per-Pair Mismatch Details
+
+### shell (@ui-shell) - differing
+- Token value mismatches vs JS (3): --border: C=rgb(255 255 255 / 0.06) (src/uikit/shell/csg_uikit_shell.c:696) vs JS=rgba(255, 255, 255, 0.05) (web/ui/shell/shell_append.css:34); --card-border: C=rgb(255 255 255 / 0.08) (src/uikit/shell/csg_uikit_shell.c:698) vs JS=rgba(255, 255, 255, 0.08) (web/ui/shell/shell_append.css:36); --sidebar-width: C=0px (src/uikit/shell/csg_uikit_shell.c:723) vs JS=256px (web/ui/shell/shell_append.css:64)
+- Worst geometry delta (122/133 nodes matched in live DOM): side-panel-tab-strip-scroller (src/uikit/shell/csg_uikit_shell.c:600) C=[1836,40.5,0,30] JS=[0,891.77,0,126] max_delta=1836px
+- Capture geometry deltas (1): antigravity.agentSidePanelInputBox (src/uikit/shell/csg_uikit_shell.c:550) C=[655,877,768,82] cap[817]=[655,833,768,118] delta=44px
 

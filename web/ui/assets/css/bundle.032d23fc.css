@@ -31226,7 +31226,7 @@ html.agy-bg-active.agy-bg-glass #main-sheet {
   background-color: transparent !important;
 }
 
-/* 1. Sidebar pane (live.css:2236, 2252-2257): 60% alpha + blur(10px) */
+/* 1. Sidebar pane (live.css:2236, 2252-2257): 60% alpha + blur(10px), zero right-edge seam */
 html.agy-bg-active.agy-bg-glass .bg-sidebar,
 html.agy-bg-active.agy-bg-glass #sidebar-pane,
 html.agy-bg-active[data-agy-glass="on"] .bg-sidebar,
@@ -31236,8 +31236,20 @@ html.agy-bg-active body[data-agy-glass="on"] #sidebar-pane {
   background-color: color-mix(in srgb, var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) 60%, transparent) !important;
   backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
   -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
-  box-shadow: inset -1px 0 0 var(--glass-border, rgb(255 255 255 / 0.085));
+  box-shadow: none;
   isolation: isolate;
+}
+
+/* Soften custom-theme opaque #303f36 outlines on composer, remote dialog, side strip, and frost dismiss */
+html.agy-custom-theme-active,
+body[data-agy-theme] {
+  --card-border: rgba(255, 255, 255, 0.08);
+}
+#agent-input-box,
+#csg-remote-hub-dialog,
+#side-panel-strip,
+[data-testid="holiday-frost-dismiss-button"] {
+  border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 /* 2. Aux side panel (live.css:2252-2257): 60% alpha + blur(10px) */

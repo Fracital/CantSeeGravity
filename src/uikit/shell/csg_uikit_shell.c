@@ -49,37 +49,37 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		CSG_SHELL_NODE_SIDEBAR_TOP_SPACER, CSG_SHELL_NODE_SIDEBAR_PANE, "div", "sidebar-top-spacer",
 		"shrink-0 flex items-center pr-2", "",
-		0.00f, 36.00f, 255.00f, 40.00f, 0, 0
+		0.00f, 36.00f, 256.00f, 40.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_SIDEBAR_NAV, CSG_SHELL_NODE_SIDEBAR_PANE, "nav", "sidebar-navigation-items",
 		"flex flex-col gap-1 px-2", "",
-		8.00f, 76.00f, 239.00f, 104.00f, 0, 0
+		8.00f, 76.00f, 240.00f, 104.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_BTN_NEW_CONV, CSG_SHELL_NODE_SIDEBAR_NAV, "a", "new-conversation-button",
 		"agy-button agy-button-custom bg-transparent text-foreground", "New Conversation",
-		8.00f, 76.00f, 239.00f, 32.00f, CSG_SHELL_EV_NEW_CONVERSATION, CSG_SHELL_EVMASK_CLICK
+		8.00f, 76.00f, 240.00f, 32.00f, CSG_SHELL_EV_NEW_CONVERSATION, CSG_SHELL_EVMASK_CLICK
 	},
 	{
 		CSG_SHELL_NODE_BTN_AUTOMATIONS, CSG_SHELL_NODE_SIDEBAR_NAV, "button", "automations-button",
 		"agy-button agy-button-custom bg-transparent text-foreground", "Automations",
-		8.00f, 112.00f, 239.00f, 32.00f, CSG_SHELL_EV_NAV_AUTOMATIONS, CSG_SHELL_EVMASK_CLICK
+		8.00f, 112.00f, 240.00f, 32.00f, CSG_SHELL_EV_NAV_AUTOMATIONS, CSG_SHELL_EVMASK_CLICK
 	},
 	{
 		CSG_SHELL_NODE_BTN_PLUGINS, CSG_SHELL_NODE_SIDEBAR_NAV, "a", "plugins-button",
 		"agy-button agy-button-custom bg-transparent text-foreground", "Plugins",
-		8.00f, 148.00f, 239.00f, 32.00f, CSG_SHELL_EV_NAV_PLUGINS, CSG_SHELL_EVMASK_CLICK
+		8.00f, 148.00f, 240.00f, 32.00f, CSG_SHELL_EV_NAV_PLUGINS, CSG_SHELL_EVMASK_CLICK
 	},
 	{
 		CSG_SHELL_NODE_SIDEBAR_DIVIDER, CSG_SHELL_NODE_SIDEBAR_PANE, "div", "sidebar-divider",
 		"mt-3 h-px shrink-0", "",
-		0.00f, 192.00f, 255.00f, 0.00f, 0, 0
+		0.00f, 192.00f, 256.00f, 0.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_SIDEBAR_LIST, CSG_SHELL_NODE_SIDEBAR_PANE, "div", "conversation-list-sidebar",
 		"relative w-full h-full overflow-y-auto overscroll-none outline-none px-2", "",
-		0.00f, 204.00f, 255.00f, 715.00f, 0, 0
+		0.00f, 204.00f, 256.00f, 715.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_SECTION_PROJECTS, CSG_SHELL_NODE_SIDEBAR_LIST, "h2", "projects-section-header",
@@ -94,12 +94,12 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		CSG_SHELL_NODE_SIDEBAR_FOOTER, CSG_SHELL_NODE_SIDEBAR_PANE, "div", "sidebar-footer",
 		"flex flex-col gap-px pt-2 px-2", "",
-		0.00f, 931.00f, 255.00f, 44.00f, 0, 0
+		0.00f, 931.00f, 256.00f, 44.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_BTN_ACCOUNT_FOOTER, CSG_SHELL_NODE_SIDEBAR_FOOTER, "button", "sidebar-account-footer-button",
 		"agy-button agy-button-custom bg-transparent text-foreground", "Darcy Reed",
-		8.00f, 939.00f, 239.00f, 36.00f, 0, 0
+		8.00f, 939.00f, 240.00f, 36.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_MAIN_SHEET, CSG_SHELL_NODE_SIDEBAR_SPLIT, "div", "main-sheet",
@@ -319,12 +319,12 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		63u, CSG_SHELL_NODE_ROOT, "div", "csg-projects-list",
 		"", "",
-		8.00f, 232.00f, 239.00f, 0.00f, 0, 0
+		8.00f, 232.00f, 240.00f, 0.00f, 0, 0
 	},
 	{
 		64u, CSG_SHELL_NODE_ROOT, "div", "csg-conversations-list",
 		"", "",
-		8.00f, 272.00f, 239.00f, 0.00f, 0, 0
+		8.00f, 272.00f, 240.00f, 0.00f, 0, 0
 	},
 	{
 		65u, CSG_SHELL_NODE_ROOT, "span", "sidebar-account-avatar",
@@ -344,7 +344,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		68u, CSG_SHELL_NODE_ROOT, "span", "sidebar-account-chevron",
 		"", "",
-		225.00f, 951.00f, 12.00f, 12.00f, 0, 0
+		226.00f, 951.00f, 12.00f, 12.00f, 0, 0
 	},
 	{
 		69u, CSG_SHELL_NODE_ROOT, "button", "titlebar-edit-button",
@@ -529,7 +529,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		105u, CSG_SHELL_NODE_ROOT, "button", "sidebar-add-project-button",
 		"", "",
-		223.00f, 208.00f, 20.00f, 20.00f, 0, 0
+		224.00f, 208.00f, 20.00f, 20.00f, 0, 0
 	},
 	{
 		106u, CSG_SHELL_NODE_ROOT, "div", "sidebar-sash",
@@ -675,16 +675,6 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		134u, CSG_SHELL_NODE_BTN_NEW_CONV, "kbd", "new-conversation-shortcut",
 		"sr-only", "Ctrl+Shift+O",
 		17.00f, 91.50f, 1.00f, 1.00f, 0, 0
-	},
-	{
-		135u, CSG_SHELL_NODE_COMPOSER_DOCK, "button", "csg-remote-ssh-badge",
-		"inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium cursor-pointer csg-remote-ssh-badge", "SSH: devbox",
-		1025.58f, 831.00f, 95.95f, 24.00f, 0, 0
-	},
-	{
-		136u, 135u, "button", "remote-ssh-indicator",
-		"inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium cursor-pointer csg-remote-ssh-badge", "SSH: devbox",
-		1025.58f, 831.00f, 95.95f, 24.00f, 0, 0
 	}
 };
 

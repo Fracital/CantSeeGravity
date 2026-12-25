@@ -1,0 +1,41 @@
+{
+  "generated_at": "2026-12-25T10:02:27.221Z",
+  "target_url": "https://cantseegravity.int.eli.gift/",
+  "summary": {
+    "total": 5,
+    "pass": 5,
+    "fail": 0
+  },
+  "checks": [
+    {
+      "name": "viewport_1280x720_zero_overflow_overlap",
+      "seat": "@ui-shell @ui-composer",
+      "status": "PASS",
+      "detail": "clientW=1280 scrollW=1280 overflowX=0 headerOverlaps=[] sidebarOverlaps=[] composer=[381,614,766,82]"
+    },
+    {
+      "name": "viewport_1440x900_zero_overflow_overlap",
+      "seat": "@ui-shell @ui-composer",
+      "status": "PASS",
+      "detail": "clientW=1440 scrollW=1440 overflowX=0 headerOverlaps=[] sidebarOverlaps=[] composer=[461,794,766,82]"
+    },
+    {
+      "name": "viewport_1829x983_zero_overflow_overlap",
+      "seat": "@ui-shell @ui-composer",
+      "status": "PASS",
+      "detail": "clientW=1829 scrollW=1829 overflowX=0 headerOverlaps=[] sidebarOverlaps=[] composer=[655,877,766,82]"
+    },
+    {
+      "name": "true_layout_reflow_style_zoom",
+      "seat": "@ui-shell @shortcut-runtime @web",
+      "status": "PASS",
+      "detail": "z(-2)=0.833333 z(0)=\"\" z(+1)=1.09545 z(+2)=1.2 fontScale=1"
+    },
+    {
+      "name": "zoom_sweep_zero_overflow_and_exceptions",
+      "seat": "@ui-shell @shortcut-runtime",
+      "status": "PASS",
+      "detail": "overflowX=[0,0,0,0] exc=0"
+    }
+  ]
+}

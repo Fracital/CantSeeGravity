@@ -4,10 +4,10 @@
     "width": 1829,
     "height": 983
   },
-  "visible_live_nodes": 154,
-  "matched": 81,
-  "pass": 74,
-  "theme_diff": 7,
+  "visible_live_nodes": 165,
+  "matched": 82,
+  "pass": 76,
+  "theme_diff": 6,
   "fail": 0,
   "results": [
     {
@@ -186,7 +186,7 @@
       "status": "THEME_DIFF",
       "diffs": [],
       "theme_diffs": [
-        "bg-alpha(nav_link_transparent_over_glass(parity/css/stylesheets/live.css:2252-2257 + media_1798176681725_5f272aaf.png))"
+        "bg-alpha(nav_link_translucent_over_glass(parity/css/stylesheets/live.css:2252-2257 + Wave 19 #1511 item 1e (82% rgb(21,21,26) glass)))"
       ]
     },
     {
@@ -384,6 +384,15 @@
       "node": "#csg-projects-list",
       "matchBy": "id+rect",
       "cap_idx": 58,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "svg(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 74,
       "iconSize": null,
       "status": "PASS",
       "diffs": [],
@@ -780,11 +789,9 @@
         16,
         16
       ],
-      "status": "THEME_DIFF",
+      "status": "PASS",
       "diffs": [],
-      "theme_diffs": [
-        "bg-alpha(composer_accent_red_buttons(parity/css/stylesheets/live.css:2319-2335))"
-      ]
+      "theme_diffs": []
     },
     {
       "node": "svg(\"\")",
