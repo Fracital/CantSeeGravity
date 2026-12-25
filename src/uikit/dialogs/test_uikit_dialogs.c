@@ -53,7 +53,11 @@ int main(void) {
 
 	assert(csg_vdom_dispatch_event(&vdom, CSG_DIALOGS_NODE_TOAST_DISMISS, CSG_EV_CLICK, NULL, 0));
 	assert(ev_ctx.last_handler == CSG_DIALOGS_EV_TOAST_DISMISS);
-	assert(ev_ctx.count == 2);
+	assert(csg_vdom_dispatch_event(&vdom, CSG_DIALOGS_NODE_SSH_CONNECT_BTN, CSG_EV_CLICK, NULL, 0));
+	assert(ev_ctx.last_handler == CSG_DIALOGS_EV_SSH_CONNECT);
+	assert(ev_ctx.count == 3);
+	assert(csg_uikit_dialogs_find_node(CSG_DIALOGS_NODE_SSH_DIALOG) != NULL);
+	assert(csg_uikit_dialogs_find_node(CSG_DIALOGS_NODE_SSH_PROJECT_ITEM) != NULL);
 
 	/* 4. Verify data-driven overlay registry and z-index layer ordering */
 	size_t reg_count = 0;

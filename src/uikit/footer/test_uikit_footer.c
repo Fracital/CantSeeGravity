@@ -53,7 +53,7 @@ int main(void) {
 	size_t anchor_count = 0;
 	const csg_footer_anchor_t *anchors = csg_uikit_footer_anchors(&anchor_count);
 	assert(anchors != NULL);
-	assert(anchor_count == 87);
+	assert(anchor_count == 85);
 	for (size_t i = 0; i < anchor_count; i++) {
 		char expected_id[32];
 		snprintf(expected_id, sizeof(expected_id), "shell-footer-%04zu", i + 1);

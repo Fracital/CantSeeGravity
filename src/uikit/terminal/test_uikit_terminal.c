@@ -1,4 +1,5 @@
 #include "uikit/terminal/csg_uikit_terminal.h"
+#include "uikit/terminal/csg_terminal_shell_env.h"
 #include "web/csg_vdom.h"
 #include "net/csg_transport.h"
 
@@ -20,7 +21,7 @@ int main(void) {
 		fprintf(stderr, "FAIL surface name\n");
 		return 1;
 	}
-	if (s->node_count != 30u || s->token_count != 21u || s->event_count != 14u) {
+	if (s->node_count != 39u || s->token_count != 21u || s->event_count != 16u) {
 		fprintf(stderr, "FAIL counts: nodes=%zu tokens=%zu events=%zu\n",
 		        s->node_count, s->token_count, s->event_count);
 		return 1;
@@ -158,7 +159,67 @@ int main(void) {
 		return 1;
 	}
 
-	printf("PASS test_uikit_terminal nodes=%zu tokens=%zu events=%zu patch_bytes=%u allocs=%llu csg1_roundtrip=ok\n",
+	/* Verify Wave 8 native loginShellPolicy / loginShellEnv / wsl parity (terminal-0018..0020) */
+	size_t inj_n = 0, drop_n = 0, stdin_n = 0;
+	if (!csg_login_shell_injected_env(&inj_n) || inj_n != 4u ||
+	    !csg_login_shell_dropped_vars(&drop_n) || drop_n != 11u ||
+	    !csg_login_shells_reading_stdin(&stdin_n) || stdin_n != 2u ||
+	    !csg_login_shell_is_skipped_var("SSH_CLIENT") ||
+	    !csg_login_shell_is_skipped_var("ANTIGRAVITY_RESOLVING_ENVIRONMENT") ||
+	    csg_login_shell_is_skipped_var("PATH") ||
+	    !csg_login_shell_reads_stdin("/bin/tcsh") ||
+	    csg_login_shell_reads_stdin("/bin/bash")) {
+		fprintf(stderr, "FAIL loginShellPolicy parity\n");
+		return 1;
+	}
+
+	const char *sample_env =
+		"motd noise\n"
+		"_AGY_SHELL_ENV_DELIMITER_\n"
+		"\x1b[32mPATH=/usr/local/bin:/usr/bin\x1b[0m\n"
+		"SSH_CLIENT=1.2.3.4 1 2\n"
+		"ANTIGRAVITY_RESOLVING_ENVIRONMENT=1\n"
+		"CUSTOM_KEY=hello'world\n"
+		"_AGY_SHELL_ENV_DELIMITER_\n";
+	csg_shell_env_result_t env_res;
+	if (!csg_parse_shell_env_output(sample_env, strlen(sample_env), &env_res) ||
+	    !env_res.valid || env_res.count != 2u ||
+	    strcmp(env_res.entries[0].key, "PATH") != 0 ||
+	    strcmp(env_res.entries[0].val, "/usr/local/bin:/usr/bin") != 0 ||
+	    strcmp(env_res.entries[1].key, "CUSTOM_KEY") != 0) {
+		fprintf(stderr, "FAIL parseShellEnvOutput parity: count=%zu\n", env_res.count);
+		return 1;
+	}
+
+	const char *wsl_raw = "  NAME            STATE           VERSION\r\n* Ubuntu-24.04    Running         2\r\n  docker-desktop  Stopped         2\r\n";
+	csg_wsl_list_t wlist;
+	if (csg_wsl_parse_list_output(wsl_raw, strlen(wsl_raw), &wlist) != 2u ||
+	    strcmp(wlist.distros[0].name, "Ubuntu-24.04") != 0 || !wlist.distros[0].is_default || !wlist.distros[0].supported ||
+	    strcmp(wlist.distros[1].name, "docker-desktop") != 0 || wlist.distros[1].supported) {
+		fprintf(stderr, "FAIL parseWslListOutput parity\n");
+		return 1;
+	}
+
+	char path_buf[128];
+	if (!csg_wsl_windows_to_distro_path("C:\\Users\\dev\\proj", path_buf, sizeof(path_buf)) ||
+	    strcmp(path_buf, "/mnt/c/Users/dev/proj") != 0) {
+		fprintf(stderr, "FAIL windowsToDistroPath parity\n");
+		return 1;
+	}
+	if (!csg_wsl_distro_to_windows_path("Ubuntu-24.04", "/home/dev/proj", path_buf, sizeof(path_buf)) ||
+	    strcmp(path_buf, "\\\\wsl.localhost\\Ubuntu-24.04\\home\\dev\\proj") != 0) {
+		fprintf(stderr, "FAIL distroToWindowsPath parity\n");
+		return 1;
+	}
+
+	char exp_buf[512];
+	size_t exp_len = csg_wsl_build_env_exports(env_res.entries, env_res.count, exp_buf, sizeof(exp_buf));
+	if (exp_len == 0u || strstr(exp_buf, "export CUSTOM_KEY='hello'\\''world'\n") == NULL) {
+		fprintf(stderr, "FAIL buildWslEnvExports parity\n");
+		return 1;
+	}
+
+	printf("PASS test_uikit_terminal nodes=%zu tokens=%zu events=%zu patch_bytes=%u allocs=%llu csg1_roundtrip=ok shell_env_wsl=ok\n",
 	       s->node_count, s->token_count, s->event_count, patch_bytes,
 	       (unsigned long long)vdom.alloc_count);
 	return 0;

@@ -65,12 +65,18 @@ function startStaticServer() {
         "Cache-Control": "no-cache"
       };
       if (ae.includes("br") && raw.length >= 1024 && !full.endsWith(".woff2")) {
-        body = zlib.brotliCompressSync(raw, {
-          params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 }
-        });
+        const brSidecar = `${full}.br`;
+        body = fs.existsSync(brSidecar)
+          ? fs.readFileSync(brSidecar)
+          : zlib.brotliCompressSync(raw, {
+              params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 }
+            });
         headers["Content-Encoding"] = "br";
       } else if (ae.includes("gzip") && raw.length >= 1024 && !full.endsWith(".woff2")) {
-        body = zlib.gzipSync(raw, { level: 6 });
+        const gzSidecar = `${full}.gz`;
+        body = fs.existsSync(gzSidecar)
+          ? fs.readFileSync(gzSidecar)
+          : zlib.gzipSync(raw, { level: 6 });
         headers["Content-Encoding"] = "gzip";
       }
       headers["Content-Length"] = String(body.length);

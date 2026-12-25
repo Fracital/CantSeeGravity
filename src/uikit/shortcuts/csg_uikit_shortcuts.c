@@ -318,6 +318,28 @@ static bool key_eq_ci(const char *a, const char *b) {
 	return *a == *b;
 }
 
+/*
+ * Static-const stock DOM anchor catalog for all 14 ui-shortcuts data-testid
+ * checklist rows (docs/checklist/feature_parity.json, grounded verbatim in
+ * parity/reverse/bundles/main.js).
+ */
+static const csg_shortcut_anchor_t g_shortcut_anchors[] = {
+	{ "ui-shortcuts-keys-0003", "ask-question-shortcut-badge", "div", "rounded bg-border shrink-0 select-none w-4 h-4 flex items-center justify-center", "parity/reverse/bundles/main.js:L17723" },
+	{ "ui-shortcuts-keys-0004", "ask-question-writein-shortcut-badge", "div", "rounded bg-border shrink-0 select-none w-4 h-4 flex items-center justify-center", "parity/reverse/bundles/main.js:L17727" },
+	{ "search-nav-0004", "breadcrumb-collapsible-label", "span", "ml-1.5 flex min-w-0 items-center overflow-hidden @max-[880px]/titlebar:hidden", "parity/reverse/bundles/main.js:L20076" },
+	{ "search-nav-0005", "breadcrumb-name-skeleton", "span", "inline-block h-3.5 w-20 rounded bg-muted animate-pulse", "parity/reverse/bundles/main.js:L21978" },
+	{ "search-nav-0006", "breadcrumb-segment", "a", "no-underline focus-visible:![--tw-ring-inset:inset]", "parity/reverse/bundles/main.js:L20077" },
+	{ "ui-shortcuts-keys-0005", "empty-file-open-shortcut", "span", "shrink-0 whitespace-nowrap text-sm text-muted-foreground", "parity/reverse/bundles/main.js:L23139" },
+	{ "search-nav-0007", "palette-conversation-icon", "svg", "shrink-0", "parity/reverse/bundles/main.js:L19969" },
+	{ "search-nav-0008", "palette-delete-button", "button", "agy-fastpick-delete-btn", "parity/reverse/bundles/main.js:L19953" },
+	{ "search-nav-0009", "palette-filter-archived", "span", "agy-fastpick-filter-opt", "parity/reverse/bundles/main.js:L19987" },
+	{ "search-nav-0010", "palette-filter-scheduled", "span", "agy-fastpick-filter-opt", "parity/reverse/bundles/main.js:L19988" },
+	{ "search-nav-0011", "palette-filter-unread", "span", "agy-fastpick-filter-opt", "parity/reverse/bundles/main.js:L19987" },
+	{ "search-nav-0012", "palette-sort-last_updated", "span", "agy-fastpick-sort-opt", "parity/reverse/bundles/main.js:L19986" },
+	{ "search-nav-0013", "palette-sort-last_user_prompt", "span", "agy-fastpick-sort-opt", "parity/reverse/bundles/main.js:L19986" },
+	{ "ui-shortcuts-keys-0006", "sidebar-row-shortcut-badge", "div", "agy-row-shortcut-badge absolute top-0 bottom-0 right-0 pl-7 flex items-center justify-end z-20 opacity-0 pointer-events-none", "parity/reverse/bundles/main.js:L20197" }
+};
+
 const csg_uikit_surface_t *csg_uikit_shortcuts_surface(void) {
 	return &g_shortcuts_surface;
 }
@@ -327,6 +349,24 @@ const csg_shortcut_binding_t *csg_uikit_shortcuts_table(size_t *out_count) {
 		*out_count = sizeof(g_shortcut_bindings) / sizeof(g_shortcut_bindings[0]);
 	}
 	return g_shortcut_bindings;
+}
+
+const csg_shortcut_anchor_t *csg_uikit_shortcuts_anchors(size_t *out_count) {
+	if (out_count) {
+		*out_count = sizeof(g_shortcut_anchors) / sizeof(g_shortcut_anchors[0]);
+	}
+	return g_shortcut_anchors;
+}
+
+const csg_shortcut_anchor_t *csg_uikit_shortcuts_find_anchor(const char *test_id) {
+	if (!test_id) return NULL;
+	const size_t n = sizeof(g_shortcut_anchors) / sizeof(g_shortcut_anchors[0]);
+	for (size_t i = 0; i < n; i++) {
+		if (strcmp(g_shortcut_anchors[i].test_id, test_id) == 0) {
+			return &g_shortcut_anchors[i];
+		}
+	}
+	return NULL;
 }
 
 const csg_shortcut_binding_t *csg_uikit_shortcuts_match(uint8_t mods, const char *key,

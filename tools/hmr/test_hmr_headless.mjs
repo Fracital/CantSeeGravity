@@ -221,7 +221,7 @@ async function main() {
       sidebarCollapsed: document.body.dataset.sidebarCollapsed,
       moreExpanded: document.getElementById("titlebar-more-actions")?.getAttribute("aria-expanded"),
       promptValue: document.getElementById("csg-shell-prompt")?.value,
-      lastPatch: window.__csgHmr.history[window.__csgHmr.history.length - 1],
+      lastPatch: [...window.__csgHmr.history].reverse().find((h) => h.type === "js" && h.moduleId === "web/ui/ports/hmr/hmr_probe_surface.js"),
     })`);
 
     assert.equal(case1.badgeText, "CSG HMR Hot Patched v2");
@@ -240,7 +240,7 @@ async function main() {
       dockBg: getComputedStyle(document.querySelector('[data-hmr-role="probe-dock"]')).backgroundColor,
       navToken: window.__csgHmr.navToken,
       navCount: performance.getEntriesByType("navigation").length,
-      lastPatch: window.__csgHmr.history[window.__csgHmr.history.length - 1],
+      lastPatch: [...window.__csgHmr.history].reverse().find((h) => h.type === "css" && h.moduleId === "web/ui/ports/hmr/hmr_probe.css"),
     })`);
 
     assert.equal(case2.dockBg, "rgb(46, 204, 113)");
@@ -264,7 +264,7 @@ async function main() {
         navCount: performance.getEntriesByType("navigation").length,
         sidebarCollapsed: document.body.dataset.sidebarCollapsed,
         promptValue: document.getElementById("csg-shell-prompt")?.value,
-        lastPatch: window.__csgHmr.history[window.__csgHmr.history.length - 1],
+        lastPatch: [...window.__csgHmr.history].reverse().find((h) => h.type === "wasm" && h.target === "hmr-surface"),
       };
     })()`);
 

@@ -111,6 +111,27 @@
 
     <!-- 9. Compact Tooltip (UI / REb / OEb @4061853, z-index: 8000) -->
     <div id="compact-tooltip" class="compact-tooltip surface-glass agy-overlay-hidden" role="tooltip"></div>
+
+    <!-- 10. SSH & Remote Connection Dialog (main.js:L19542..19559, L20274; ui-dialogs-0001..0018) -->
+    <div id="ssh-connect-dialog" class="agy-dialog agy-overlay-hidden" role="dialog" aria-modal="true" aria-label="Connect via SSH" data-testid="ssh-connect-dialog" tabindex="-1">
+      <input id="ssh-connect-host-input" type="text" class="agy-webview-prompt-input" data-autofocus="true" data-testid="ssh-connect-host-input" placeholder="user@host:port" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="SSH host" />
+      <button id="ssh-connect-button" type="button" class="agy-btn agy-btn--primary" data-testid="ssh-connect-button">Connect</button>
+      <p id="ssh-connect-validation" class="agy-ssh-validation" data-testid="ssh-connect-validation"></p>
+      <div id="ssh-connect-progress" class="agy-ssh-progress" data-testid="ssh-connect-progress">Connecting to SSH host...</div>
+      <div id="ssh-connect-error" class="agy-ssh-error" data-testid="ssh-connect-error"></div>
+      <div id="ssh-config-file" role="group" class="agy-ssh-config-file" data-testid="ssh-config-file">
+        <span id="ssh-config-file-name" class="agy-ssh-config-name" data-testid="ssh-config-file-name">~/.ssh/config</span>
+        <button id="ssh-config-file-choose" type="button" class="agy-btn agy-btn--secondary agy-btn--xs" data-testid="ssh-config-file-choose">Choose</button>
+        <button id="ssh-config-file-use-default" type="button" class="agy-btn agy-btn--secondary agy-btn--xs" data-testid="ssh-config-file-use-default">Use Default</button>
+      </div>
+      <div id="ssh-connect-host-group-label" class="agy-popover-heading" data-testid="ssh-connect-host-group-label">SSH Config Hosts</div>
+      <button id="ssh-connect-host-option" type="button" class="agy-popover-item" data-testid="ssh-connect-host-option" data-ssh-host="devbox"><span id="ssh-connect-host-option-icon" class="agy-ssh-host-icon" data-testid="ssh-connect-host-option-icon"></span>devbox</button>
+      <button id="ssh-connect-host-action" type="button" class="agy-dialog-close" data-testid="ssh-connect-host-action" data-ssh-host="devbox" data-ssh-host-action="hide" aria-label="Hide host">Hide</button>
+      <button id="ssh-connect-hidden-hosts-toggle" type="button" class="agy-btn agy-btn--secondary agy-btn--xs" data-testid="ssh-connect-hidden-hosts-toggle" aria-expanded="false">Show hidden hosts</button>
+      <span id="ssh-host-label" class="agy-ssh-host-label" data-testid="ssh-host-label">SSH: devbox</span>
+      <span id="ssh-sign-in-subtitle" class="agy-ssh-signin-sub" data-testid="ssh-sign-in-subtitle">Sign in on devbox</span>
+      <button id="ssh-host-project-item" type="button" class="agy-popover-item" data-testid="ssh-host-project-item" data-ssh-host="devbox">devbox (~/src/cantseegravity)</button>
+    </div>
   </div>
 
   <script type="module">

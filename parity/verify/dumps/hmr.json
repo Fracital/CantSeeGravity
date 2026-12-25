@@ -1,0 +1,183 @@
+{
+  "surface": "hmr",
+  "viewport": {
+    "width": 1829,
+    "height": 983
+  },
+  "source": {
+    "c_file": "src/uikit/ports/hmr/csg_hmr_wasm_entry.c",
+    "js_dir": "web/ui/ports/hmr",
+    "js_entry": "web/ui/ports/hmr/index.html"
+  },
+  "element_count": 4,
+  "testid_count": 0,
+  "css_rules_count": 12,
+  "css_custom_properties": {
+    "--csg-hmr-accent": "#e23a3a",
+    "--csg-hmr-bg": "#0c1f17",
+    "--csg-hmr-fg": "#fbf3e4"
+  },
+  "css_var_sources": {
+    "--csg-hmr-accent": "web/ui/ports/hmr/hmr_probe.css:3",
+    "--csg-hmr-bg": "web/ui/ports/hmr/hmr_probe.css:4",
+    "--csg-hmr-fg": "web/ui/ports/hmr/hmr_probe.css:5"
+  },
+  "elements": [
+    {
+      "selector": "#csg-hmr-surface",
+      "tag": "section",
+      "id": "csg-hmr-surface",
+      "testid": "",
+      "role": "",
+      "aria_label": "",
+      "text": "HMR Surface v1 Ping HMR rehydrated:0",
+      "rect": [
+        0,
+        0,
+        320,
+        48
+      ],
+      "computed": {
+        "display": "block",
+        "position": "fixed",
+        "color": "rgb(251, 243, 228)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderTopWidth": "0px",
+        "borderTopColor": "rgb(251, 243, 228)",
+        "borderTopLeftRadius": "0px",
+        "paddingTop": "0px",
+        "paddingRight": "0px",
+        "paddingBottom": "0px",
+        "paddingLeft": "0px",
+        "fontSize": "16px",
+        "fontWeight": "400",
+        "opacity": "1",
+        "pointerEvents": "auto",
+        "zIndex": "auto",
+        "boxShadow": "none",
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "backdropFilter": "none",
+        "scrollbarWidth": "auto"
+      },
+      "source_loc": "web/ui/ports/hmr/index.html:65"
+    },
+    {
+      "selector": "#csg-hmr-surface-label",
+      "tag": "span",
+      "id": "csg-hmr-surface-label",
+      "testid": "",
+      "role": "",
+      "aria_label": "",
+      "text": "HMR Surface v1",
+      "rect": [
+        8,
+        8,
+        160,
+        24
+      ],
+      "computed": {
+        "display": "block",
+        "position": "absolute",
+        "color": "rgb(251, 243, 228)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderTopWidth": "0px",
+        "borderTopColor": "rgb(251, 243, 228)",
+        "borderTopLeftRadius": "0px",
+        "paddingTop": "0px",
+        "paddingRight": "0px",
+        "paddingBottom": "0px",
+        "paddingLeft": "0px",
+        "fontSize": "16px",
+        "fontWeight": "400",
+        "opacity": "1",
+        "pointerEvents": "auto",
+        "zIndex": "auto",
+        "boxShadow": "none",
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "backdropFilter": "none",
+        "scrollbarWidth": "auto"
+      },
+      "source_loc": "web/ui/ports/hmr/index.html:66"
+    },
+    {
+      "selector": "#csg-hmr-surface-ping",
+      "tag": "button",
+      "id": "csg-hmr-surface-ping",
+      "testid": "",
+      "role": "",
+      "aria_label": "",
+      "text": "Ping HMR",
+      "rect": [
+        176,
+        8,
+        96,
+        24
+      ],
+      "computed": {
+        "display": "block",
+        "position": "absolute",
+        "color": "rgb(251, 243, 228)",
+        "backgroundColor": "rgba(12, 31, 23, 0.75)",
+        "borderTopWidth": "0px",
+        "borderTopColor": "rgb(251, 243, 228)",
+        "borderTopLeftRadius": "6px",
+        "paddingTop": "0px",
+        "paddingRight": "0px",
+        "paddingBottom": "0px",
+        "paddingLeft": "0px",
+        "fontSize": "13.3333px",
+        "fontWeight": "400",
+        "opacity": "1",
+        "pointerEvents": "auto",
+        "zIndex": "auto",
+        "boxShadow": "none",
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "backdropFilter": "none",
+        "scrollbarWidth": "auto"
+      },
+      "source_loc": "web/ui/ports/hmr/index.html:67"
+    },
+    {
+      "selector": "#csg-hmr-surface-status",
+      "tag": "span",
+      "id": "csg-hmr-surface-status",
+      "testid": "",
+      "role": "",
+      "aria_label": "",
+      "text": "rehydrated:0",
+      "rect": [
+        280,
+        8,
+        120,
+        24
+      ],
+      "computed": {
+        "display": "block",
+        "position": "absolute",
+        "color": "rgb(251, 243, 228)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderTopWidth": "0px",
+        "borderTopColor": "rgb(251, 243, 228)",
+        "borderTopLeftRadius": "0px",
+        "paddingTop": "0px",
+        "paddingRight": "0px",
+        "paddingBottom": "0px",
+        "paddingLeft": "0px",
+        "fontSize": "16px",
+        "fontWeight": "400",
+        "opacity": "1",
+        "pointerEvents": "auto",
+        "zIndex": "auto",
+        "boxShadow": "none",
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "backdropFilter": "none",
+        "scrollbarWidth": "auto"
+      },
+      "source_loc": "web/ui/ports/hmr/index.html:68"
+    }
+  ]
+}

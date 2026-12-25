@@ -168,6 +168,26 @@
 
 #compact-tooltip { position: fixed; left: 0; top: 0; width: 180px; height: 28px; padding: 0; }
 
+/* 10. SSH & Remote Connection Dialog (main.js:L19542..19559, L20274; ui-dialogs-0001..0018) */
+#ssh-connect-dialog { position: fixed; left: 658px; top: 311px; width: 512px; height: 360px; padding: 0; transform: none; }
+#ssh-connect-host-input { position: fixed; left: 674px; top: 355px; width: 392px; height: 32px; }
+#ssh-connect-button { position: fixed; left: 1074px; top: 355px; width: 80px; height: 32px; }
+#ssh-connect-validation { position: fixed; left: 674px; top: 391px; width: 480px; height: 18px; margin: 0; font-size: 12px; color: var(--error); }
+#ssh-connect-progress { position: fixed; left: 674px; top: 413px; width: 480px; height: 22px; font-size: 13px; color: var(--secondary-foreground); }
+#ssh-connect-error { position: fixed; left: 674px; top: 439px; width: 480px; height: 36px; border-radius: 6px; border: 1px solid var(--border); font-size: 12px; color: var(--error); }
+#ssh-config-file { position: fixed; left: 674px; top: 481px; width: 480px; height: 24px; font-size: 12px; color: var(--muted-foreground); }
+#ssh-config-file-name { position: fixed; left: 730px; top: 483px; width: 160px; height: 20px; color: var(--foreground); }
+#ssh-config-file-choose { position: fixed; left: 980px; top: 481px; width: 76px; height: 24px; padding: 0; }
+#ssh-config-file-use-default { position: fixed; left: 1064px; top: 481px; width: 90px; height: 24px; padding: 0; }
+#ssh-connect-host-group-label { position: fixed; left: 674px; top: 513px; width: 480px; height: 20px; padding: 0; }
+#ssh-connect-host-option { position: fixed; left: 674px; top: 537px; width: 444px; height: 28px; padding: 0 8px 0 28px; }
+#ssh-connect-host-option-icon { position: fixed; left: 682px; top: 543px; width: 16px; height: 16px; display: inline-flex; }
+#ssh-connect-host-action { position: fixed; left: 1126px; top: 537px; width: 28px; height: 28px; }
+#ssh-connect-hidden-hosts-toggle { position: fixed; left: 674px; top: 571px; width: 160px; height: 24px; padding: 0; }
+#ssh-host-label { position: fixed; left: 674px; top: 603px; width: 120px; height: 22px; border-radius: 9999px; border: 1px solid var(--border); font-size: 12px; }
+#ssh-sign-in-subtitle { position: fixed; left: 802px; top: 605px; width: 180px; height: 18px; font-size: 12px; color: var(--muted-foreground); }
+#ssh-host-project-item { position: fixed; left: 674px; top: 631px; width: 480px; height: 28px; padding: 0 8px; }
+
 /* --- Modal Backdrop & Shell (YI / ZI, z-[5000]) --- */
 .agy-modal-backdrop {
   position: fixed;

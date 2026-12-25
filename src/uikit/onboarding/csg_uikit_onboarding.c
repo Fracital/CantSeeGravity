@@ -1,20 +1,29 @@
 #include "uikit/onboarding/csg_uikit_onboarding.h"
 
+#include <stdio.h>
 #include <string.h>
 
 /*
- * Static-const onboarding, account setup, update/changelog, telemetry opt-in,
- * and usage/banked-reset surface descriptor.
- *
- * Captured rects are taken verbatim from:
- *   - parity/dom/geometry.json (el[803..816] Holiday reset gift)
- *   - parity/dom/menus/diffs/08_settings_modal.json (Interface Layout & Account card)
- *   - parity/dom/menus/05_model_picker.json (View Usage & Refresh plan and quota)
- * DESIGN nodes (signed-out onboarding steps & update nudge) carry 0.0f rects
- * and are grounded in parity/reverse/bundles/main.js + parity/assets/fetched/i18n/en.json.
- *
+ * Static-const onboarding, account setup, auto-updater, provisioning splash,
+ * telemetry opt-in, and usage/banked-reset surface descriptor.
  * Zero heap allocation, zero idle timers, static const data only.
  */
+
+static void copy_cstr(char *dst, size_t cap, const char *src) {
+	if (!dst || cap == 0u) {
+		return;
+	}
+	if (!src) {
+		dst[0] = '\0';
+		return;
+	}
+	size_t i = 0u;
+	while (src[i] != '\0' && i + 1u < cap) {
+		dst[i] = src[i];
+		i++;
+	}
+	dst[i] = '\0';
+}
 
 static const csg_onboarding_step_t k_onboarding_steps[] = {
 	{
@@ -24,7 +33,7 @@ static const csg_onboarding_step_t k_onboarding_steps[] = {
 		"onboarding-unified-sign-in",
 		CSG_ONB_PROVENANCE_DESIGN,
 		"parity/reverse/bundles/main.js@10854520; en.json 6866807950042985882",
-		0.0f, 0.0f, 0.0f, 0.0f
+		48.0f, 144.0f, 260.0f, 36.0f
 	},
 	{
 		1u, "theme-picker", "Theme",
@@ -51,7 +60,7 @@ static const csg_onboarding_step_t k_onboarding_steps[] = {
 		"post-onboarding-terms-body",
 		CSG_ONB_PROVENANCE_DESIGN,
 		"parity/reverse/bundles/main.js@10201300 (A5d); en.json 1275456133117002870",
-		0.0f, 0.0f, 0.0f, 0.0f
+		715.0f, 368.0f, 624.0f, 152.0f
 	},
 	{
 		8u, "starter-plugins", "Starter Plugins",
@@ -75,11 +84,38 @@ static const csg_onboarding_step_t k_onboarding_steps[] = {
 		4u, "complete", "Done",
 		"You're all set",
 		"Hands off to @ui-shell Home surface (CSG_DEST_HOME).",
-		"onboarding-complete",
+		"onboarding-complete-btn",
 		CSG_ONB_PROVENANCE_DESIGN,
 		"parity/reverse/bundles/main.js@10882542 (Ub===4 -> CSG_DEST_HOME)",
-		0.0f, 0.0f, 0.0f, 0.0f
+		48.0f, 348.0f, 200.0f, 32.0f
 	}
+};
+
+/* 8 preference keys grounded in parity/reverse/bundles/main.js (updater-onboarding-0001..0008) */
+static const csg_onb_pref_spec_t k_onb_pref_specs[CSG_ONB_PREF_COUNT] = {
+	{ CSG_ONB_PREF_AGY_ONBOARDING,            "agy.onboarding",                               "false",    "parity/reverse/bundles/main.js:L20036" },
+	{ CSG_ONB_PREF_LAST_LOGIN_IS_GCP_TOS,     "agy.onboarding.lastLoginIsGcpTos",             "false",    "parity/reverse/bundles/main.js:L20037" },
+	{ CSG_ONB_PREF_LAST_LOGIN_STRATEGY,       "agy.onboarding.lastLoginStrategy",             "consumer", "parity/reverse/bundles/main.js:L20036" },
+	{ CSG_ONB_PREF_LAST_LOGIN_USERNAME,       "agy.onboarding.lastLoginUsername",             "",         "parity/reverse/bundles/main.js:L20037" },
+	{ CSG_ONB_PREF_LAST_WIF_PROVIDER,         "agy.onboarding.lastWifProvider",               "",         "parity/reverse/bundles/main.js:L21270" },
+	{ CSG_ONB_PREF_WELCOME_MODAL_SEEN,        "agy.onboarding.welcomeModalSeen",              "false",    "parity/reverse/bundles/main.js:L20055" },
+	{ CSG_ONB_PREF_JETSKI_ONBOARDING,         "jetski.onboarding",                            "false",    "parity/reverse/bundles/main.js:L15681" },
+	{ CSG_ONB_PREF_CLOUD_RESOURCE_DISCLOSURE, "jetski.onboarding.cloudResourceDisclosureSeen","false",    "parity/reverse/bundles/main.js:L15681" }
+};
+
+/* 5 updater:* IPC channels grounded in parity/reverse/asar/dist/preload.js (updater-onboarding-0009..0014) */
+static const csg_updater_ipc_spec_t k_updater_ipc_specs[] = {
+	{ "updater:apply",             "applyUpdate",     "renderer->main" },
+	{ "updater:check-for-updates", "checkForUpdates", "renderer->main" },
+	{ "updater:get-state",         "getState",        "renderer->main" },
+	{ "updater:quit-and-install",  "quitAndInstall",  "renderer->main" },
+	{ "updater:state-changed",     "onStateChanged",  "main->renderer" }
+};
+
+/* 2 AnalyticsService RPCs (updater-onboarding-0039..0040) */
+static const csg_analytics_rpc_spec_t k_analytics_rpcs[] = {
+	{ "/exa.analytics_pb.AnalyticsService/RecordCommandUsage",     "exa.analytics_pb.AnalyticsService", "RecordCommandUsage" },
+	{ "/exa.analytics_pb.AnalyticsService/RecordCortexTrajectory", "exa.analytics_pb.AnalyticsService", "RecordCortexTrajectory" }
 };
 
 static const csg_uikit_node_t k_onboarding_nodes[] = {
@@ -93,7 +129,7 @@ static const csg_uikit_node_t k_onboarding_nodes[] = {
 		"onboarding-shell flex flex-col items-center", "",
 		0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
 	},
-	/* Step 2: Welcome & Account Sign-In (DESIGN, main.js@10854520) */
+	/* Step 2: Welcome & Account Sign-In */
 	{
 		CSG_ONB_NODE_ENTRANCE_TITLE, CSG_ONB_NODE_SHELL, "h1", "entrance-title",
 		"entrance-title text-3xl font-normal text-center",
@@ -179,7 +215,7 @@ static const csg_uikit_node_t k_onboarding_nodes[] = {
 		"Full interface for coding, developer tools, and managing agents.",
 		1048.0f, 291.0f, 276.0f, 33.0f, 0, 0
 	},
-	/* Step 7: Terms & Telemetry Opt-In (DESIGN, main.js@10201300 & @7121123) */
+	/* Step 7: Terms & Telemetry Opt-In */
 	{
 		CSG_ONB_NODE_TERMS_BODY, CSG_ONB_NODE_SHELL, "div", "post-onboarding-terms-body",
 		"flex-1 min-h-0 overflow-y-auto", "Terms of Service & Data Use",
@@ -269,7 +305,7 @@ static const csg_uikit_node_t k_onboarding_nodes[] = {
 		"banked-vault-card", "Banked Resets",
 		1440.0f, 227.0f, 340.0f, 96.0f, CSG_ONB_EV_CLAIM_BANKED_RESET, CSG_ONB_EVMASK_CLICK
 	},
-	/* Update Nudge & Changelog (DESIGN, main.js@11292293 & @14060918) */
+	/* Update Nudge & Changelog */
 	{
 		CSG_ONB_NODE_UPDATE_NUDGE_BTN, CSG_ONB_NODE_ROOT, "button", "manual-update-button",
 		"csg-update-pill bg-primary text-primary-foreground rounded-full",
@@ -287,6 +323,107 @@ static const csg_uikit_node_t k_onboarding_nodes[] = {
 		"csg-btn-primary",
 		"Open Antigravity Home",
 		48.0f, 348.0f, 200.0f, 32.0f, CSG_ONB_EV_COMPLETE_TO_HOME, CSG_ONB_EVMASK_CLICK
+	},
+	/* Stock onboarding brand/auth-code/telemetry/update-modal/splash anchors (0015..0038, 0042) */
+	{
+		CSG_ONB_NODE_BRAND_SHELL, CSG_ONB_NODE_SHELL, "div", "onboarding-brand-shell",
+		"flex flex-col items-center", "",
+		48.0f, 12.0f, 332.0f, 40.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_BRAND_GLOW, CSG_ONB_NODE_BRAND_SHELL, "div", "onboarding-brand-glow",
+		"pointer-events-none", "",
+		48.0f, 12.0f, 332.0f, 40.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_LOGO, CSG_ONB_NODE_BRAND_SHELL, "div", "onboarding-logo",
+		"flex items-center justify-center", "Antigravity",
+		48.0f, 14.0f, 120.0f, 20.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_LOGO_CAPTION, CSG_ONB_NODE_BRAND_SHELL, "span", "onboarding-logo-caption",
+		"text-xs text-muted-foreground", "Google Antigravity",
+		176.0f, 16.0f, 140.0f, 16.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_LAST_USED_BADGE, CSG_ONB_NODE_AUTH_PANEL, "span", "onboarding-last-used-badge",
+		"px-1.5 py-0.5 rounded-full bg-background border border-border text-[10px]", "Last used",
+		314.0f, 152.0f, 64.0f, 18.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_OTHER_OPTIONS_TOGGLE, CSG_ONB_NODE_AUTH_PANEL, "button", "onboarding-other-options-toggle",
+		"text-sm text-muted-foreground hover:text-foreground", "Other sign-in options",
+		48.0f, 392.0f, 200.0f, 24.0f, CSG_ONB_EV_OTHER_OPTIONS_TOGGLE, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_SWITCH_AUTH_CODE, CSG_ONB_NODE_AUTH_PANEL, "button", "onboarding-switch-to-auth-code",
+		"text-sm text-muted-foreground hover:text-foreground underline", "Enter auth code",
+		48.0f, 424.0f, 140.0f, 20.0f, CSG_ONB_EV_SWITCH_AUTH_CODE, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_AUTH_CODE_PANEL, CSG_ONB_NODE_SHELL, "div", "onboarding-auth-code-panel",
+		"flex flex-col gap-2", "",
+		48.0f, 456.0f, 332.0f, 112.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_AUTH_CODE_INPUT, CSG_ONB_NODE_AUTH_CODE_PANEL, "input", "onboarding-auth-code-input",
+		"w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground", "",
+		48.0f, 456.0f, 260.0f, 36.0f, CSG_ONB_EV_AUTH_CODE_INPUT, CSG_ONB_EVMASK_INPUT
+	},
+	{
+		CSG_ONB_NODE_AUTH_CODE_ERROR, CSG_ONB_NODE_AUTH_CODE_PANEL, "div", "onboarding-auth-code-error",
+		"text-xs text-error", "",
+		48.0f, 496.0f, 260.0f, 16.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_AUTH_CODE_SUBMIT, CSG_ONB_NODE_AUTH_CODE_PANEL, "button", "onboarding-auth-code-submit",
+		"csg-btn-primary", "Submit code",
+		48.0f, 516.0f, 140.0f, 32.0f, CSG_ONB_EV_AUTH_CODE_SUBMIT, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_CANCEL_SIGN_IN, CSG_ONB_NODE_AUTH_PANEL, "button", "onboarding-cancel-sign-in",
+		"text-sm text-muted-foreground", "Cancel sign-in",
+		48.0f, 576.0f, 120.0f, 24.0f, CSG_ONB_EV_CANCEL_SIGN_IN, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_BACK, CSG_ONB_NODE_SHELL, "button", "onboarding-back",
+		"csg-btn-secondary", "Back",
+		176.0f, 576.0f, 80.0f, 24.0f, CSG_ONB_EV_BACK, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_TELEMETRY_ROW_ANCHOR, CSG_ONB_NODE_TERMS_BODY, "div", "telemetry-setting-row",
+		"csg-setting-row", "Enable telemetry",
+		715.0f, 532.0f, 624.0f, 48.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_TELEMETRY_SW_ANCHOR, CSG_ONB_NODE_TELEMETRY_ROW_ANCHOR, "button", "telemetry-switch",
+		"csg-switch", "",
+		1289.0f, 546.0f, 36.0f, 20.0f, CSG_ONB_EV_TELEMETRY_SWITCH_ANCHOR, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_TELEMETRY_TOOLTIP, CSG_ONB_NODE_TELEMETRY_ROW_ANCHOR, "span", "telemetry-switch-tooltip-anchor",
+		"text-xs text-muted-foreground", "Telemetry preference",
+		1120.0f, 548.0f, 156.0f, 16.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_UPDATE_MODAL_CANCEL, CSG_ONB_NODE_ROOT, "button", "update-confirm-modal-cancel",
+		"csg-btn-secondary", "Cancel",
+		1440.0f, 408.0f, 96.0f, 32.0f, CSG_ONB_EV_UPDATE_CONFIRM_CANCEL, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_UPDATE_MODAL_CONFIRM, CSG_ONB_NODE_ROOT, "button", "update-confirm-modal-confirm",
+		"csg-btn-primary", "Restart to Update",
+		1548.0f, 408.0f, 148.0f, 32.0f, CSG_ONB_EV_UPDATE_CONFIRM_APPLY, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_PROVISION_SPLASH, CSG_ONB_NODE_ROOT, "div", "provision-splash-overlay",
+		"csg-provision-splash", "Setting up WSL: Ubuntu",
+		1420.0f, 464.0f, 380.0f, 150.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_PROVISION_STATUS, CSG_ONB_NODE_PROVISION_SPLASH, "div", "provision-splash-status",
+		"text-xs text-muted-foreground", "Ready",
+		1440.0f, 554.0f, 340.0f, 20.0f, 0, 0
 	}
 };
 
@@ -332,7 +469,16 @@ static const csg_uikit_event_binding_t k_onboarding_events[] = {
 	{ CSG_ONB_EV_OPEN_VIEW_USAGE,         "click", "usage.open_view" },
 	{ CSG_ONB_EV_REFRESH_PLAN_QUOTA,      "click", "usage.refresh_plan_and_quota" },
 	{ CSG_ONB_EV_TRIGGER_UPDATE,          "click", "updates.trigger_manual_update" },
-	{ CSG_ONB_EV_OPEN_CHANGELOG,          "click", "updates.open_changelog" }
+	{ CSG_ONB_EV_OPEN_CHANGELOG,          "click", "updates.open_changelog" },
+	{ CSG_ONB_EV_OTHER_OPTIONS_TOGGLE,    "click", "onboarding.signin.other_options" },
+	{ CSG_ONB_EV_SWITCH_AUTH_CODE,        "click", "onboarding.signin.switch_auth_code" },
+	{ CSG_ONB_EV_AUTH_CODE_INPUT,         "input", "onboarding.signin.auth_code_input" },
+	{ CSG_ONB_EV_AUTH_CODE_SUBMIT,        "click", "onboarding.signin.auth_code_submit" },
+	{ CSG_ONB_EV_CANCEL_SIGN_IN,          "click", "onboarding.signin.cancel" },
+	{ CSG_ONB_EV_BACK,                    "click", "onboarding.nav.back" },
+	{ CSG_ONB_EV_TELEMETRY_SWITCH_ANCHOR, "click", "telemetry.switch_anchor" },
+	{ CSG_ONB_EV_UPDATE_CONFIRM_CANCEL,   "click", "updates.confirm_cancel" },
+	{ CSG_ONB_EV_UPDATE_CONFIRM_APPLY,    "click", "updates.confirm_apply" }
 };
 
 static const csg_uikit_surface_t k_onboarding_surface = {
@@ -377,9 +523,223 @@ const csg_onboarding_step_t *csg_uikit_onboarding_steps(size_t *out_count) {
 	return k_onboarding_steps;
 }
 
+const csg_onb_pref_spec_t *csg_uikit_onboarding_pref_specs(size_t *out_count) {
+	if (out_count) {
+		*out_count = CSG_ONB_PREF_COUNT;
+	}
+	return k_onb_pref_specs;
+}
+
+const csg_updater_ipc_spec_t *csg_uikit_onboarding_updater_ipc_specs(size_t *out_count) {
+	if (out_count) {
+		*out_count = sizeof(k_updater_ipc_specs) / sizeof(k_updater_ipc_specs[0]);
+	}
+	return k_updater_ipc_specs;
+}
+
+const csg_analytics_rpc_spec_t *csg_uikit_onboarding_analytics_rpcs(size_t *out_count) {
+	if (out_count) {
+		*out_count = sizeof(k_analytics_rpcs) / sizeof(k_analytics_rpcs[0]);
+	}
+	return k_analytics_rpcs;
+}
+
 const char *csg_uikit_onboarding_changelog_url(void) {
-	/* Grounded in parity/reverse/bundles/main.js@14060918 */
 	return "https://antigravity.google/docs/changelog";
+}
+
+/* --- Onboarding Preferences (updater-onboarding-0001..0008) --- */
+
+void csg_onb_prefs_init(csg_onb_prefs_t *prefs) {
+	if (!prefs) {
+		return;
+	}
+	for (size_t i = 0; i < CSG_ONB_PREF_COUNT; i++) {
+		copy_cstr(prefs->values[i], sizeof(prefs->values[i]), k_onb_pref_specs[i].default_val);
+	}
+}
+
+bool csg_onb_prefs_set(csg_onb_prefs_t *prefs, const char *key, const char *value) {
+	if (!prefs || !key) {
+		return false;
+	}
+	for (size_t i = 0; i < CSG_ONB_PREF_COUNT; i++) {
+		if (strcmp(k_onb_pref_specs[i].key, key) == 0) {
+			copy_cstr(prefs->values[i], sizeof(prefs->values[i]), value ? value : "");
+			return true;
+		}
+	}
+	return false;
+}
+
+const char *csg_onb_prefs_get(const csg_onb_prefs_t *prefs, const char *key) {
+	if (!prefs || !key) {
+		return NULL;
+	}
+	for (size_t i = 0; i < CSG_ONB_PREF_COUNT; i++) {
+		if (strcmp(k_onb_pref_specs[i].key, key) == 0) {
+			return prefs->values[i];
+		}
+	}
+	return NULL;
+}
+
+/* --- Auto-Updater State Machine (updater-onboarding-0009..0014, 0041) --- */
+
+void csg_updater_init(csg_updater_machine_t *u, const char *current_version) {
+	if (!u) {
+		return;
+	}
+	memset(u, 0, sizeof(*u));
+	u->state = CSG_UPDATER_IDLE;
+	u->auto_check_enabled = true;
+	copy_cstr(u->current_version, sizeof(u->current_version),
+	          current_version ? current_version : "2026.12.18.1048586977");
+}
+
+const char *csg_updater_state_name(csg_updater_state_t state) {
+	switch (state) {
+		case CSG_UPDATER_IDLE:                   return "idle";
+		case CSG_UPDATER_CHECKING:               return "checking";
+		case CSG_UPDATER_AVAILABLE_FOR_DOWNLOAD: return "available";
+		case CSG_UPDATER_DOWNLOADING:            return "downloading";
+		case CSG_UPDATER_READY:                  return "ready";
+		case CSG_UPDATER_ERROR:                  return "error";
+		default:                                 return "idle";
+	}
+}
+
+const char *csg_updater_menu_label(csg_updater_state_t state) {
+	switch (state) {
+		case CSG_UPDATER_CHECKING:    return "Checking for Updates...";
+		case CSG_UPDATER_DOWNLOADING: return "Downloading Update...";
+		case CSG_UPDATER_READY:       return "Restart to Update";
+		default:                      return "Check for Updates";
+	}
+}
+
+bool csg_updater_check_for_updates(csg_updater_machine_t *u, bool manual, const char *available_version) {
+	if (!u || u->installing) {
+		return false;
+	}
+	u->is_manual_check = manual;
+	u->state = CSG_UPDATER_CHECKING;
+	u->state_change_seq++;
+	if (available_version && available_version[0] != '\0' &&
+	    strcmp(available_version, u->current_version) != 0) {
+		copy_cstr(u->available_version, sizeof(u->available_version), available_version);
+		u->state = CSG_UPDATER_AVAILABLE_FOR_DOWNLOAD;
+		u->state_change_seq++;
+		return true;
+	}
+	u->state = CSG_UPDATER_IDLE;
+	u->state_change_seq++;
+	return false;
+}
+
+bool csg_updater_apply(csg_updater_machine_t *u) {
+	if (!u || u->state != CSG_UPDATER_AVAILABLE_FOR_DOWNLOAD) {
+		return false;
+	}
+	u->state = CSG_UPDATER_DOWNLOADING;
+	u->state_change_seq++;
+	u->state = CSG_UPDATER_READY;
+	u->state_change_seq++;
+	return true;
+}
+
+bool csg_updater_quit_and_install(csg_updater_machine_t *u) {
+	if (!u || u->state != CSG_UPDATER_READY) {
+		return false;
+	}
+	u->installing = true;
+	copy_cstr(u->current_version, sizeof(u->current_version), u->available_version);
+	u->available_version[0] = '\0';
+	u->state = CSG_UPDATER_IDLE;
+	u->state_change_seq++;
+	return true;
+}
+
+/* --- AnalyticsService RPC Encoders (updater-onboarding-0039..0040) --- */
+
+size_t csg_analytics_encode_command_usage(
+	const char *command_name,
+	uint32_t count,
+	char *out_buf,
+	size_t out_cap
+) {
+	if (!out_buf || out_cap == 0u) {
+		return 0u;
+	}
+	int n = snprintf(out_buf, out_cap,
+	                 "{\"rpc\":\"/exa.analytics_pb.AnalyticsService/RecordCommandUsage\","
+	                 "\"command\":\"%s\",\"count\":%u}",
+	                 command_name ? command_name : "", count);
+	return n > 0 ? (size_t)n : 0u;
+}
+
+size_t csg_analytics_encode_cortex_trajectory(
+	const char *trajectory_id,
+	uint32_t step_count,
+	bool completed,
+	char *out_buf,
+	size_t out_cap
+) {
+	if (!out_buf || out_cap == 0u) {
+		return 0u;
+	}
+	int n = snprintf(out_buf, out_cap,
+	                 "{\"rpc\":\"/exa.analytics_pb.AnalyticsService/RecordCortexTrajectory\","
+	                 "\"trajectoryId\":\"%s\",\"steps\":%u,\"completed\":%s}",
+	                 trajectory_id ? trajectory_id : "", step_count,
+	                 completed ? "true" : "false");
+	return n > 0 ? (size_t)n : 0u;
+}
+
+/* --- First-Run Provisioning Splash (updater-onboarding-0042, dist/provisionSplash.js) --- */
+
+void csg_provision_splash_init(csg_provision_splash_t *s, const char *distro, bool dark_theme) {
+	if (!s) {
+		return;
+	}
+	memset(s, 0, sizeof(*s));
+	s->visible = true;
+	s->dark_theme = dark_theme;
+	s->width = 380u;
+	s->height = 150u;
+	copy_cstr(s->distro, sizeof(s->distro), distro ? distro : "Ubuntu");
+	copy_cstr(s->status, sizeof(s->status), "Preparing language server...");
+}
+
+void csg_provision_splash_set_status(csg_provision_splash_t *s, const char *status) {
+	if (!s || !s->visible) {
+		return;
+	}
+	copy_cstr(s->status, sizeof(s->status), status ? status : "");
+}
+
+void csg_provision_splash_close(csg_provision_splash_t *s) {
+	if (!s) {
+		return;
+	}
+	s->visible = false;
+}
+
+size_t csg_provision_splash_render_html(const csg_provision_splash_t *s, char *out_buf, size_t out_cap) {
+	if (!s || !out_buf || out_cap == 0u) {
+		return 0u;
+	}
+	const char *bg  = s->dark_theme ? "#131313" : "#FAFAFA";
+	const char *fg  = s->dark_theme ? "#FAFAFA" : "#383A42";
+	const char *sub = s->dark_theme ? "#9A9A9A" : "#6B6E76";
+	int n = snprintf(out_buf, out_cap,
+	                 "<div id=\"provision-splash-overlay\" style=\"width:%upx;height:%upx;background:%s;color:%s;\">"
+	                 "<div>Setting up WSL: %s</div>"
+	                 "<div id=\"provision-splash-status\" style=\"color:%s;\">%s</div>"
+	                 "</div>",
+	                 (unsigned)s->width, (unsigned)s->height, bg, fg,
+	                 s->distro, sub, s->status);
+	return n > 0 ? (size_t)n : 0u;
 }
 
 /* --- Thin zero-alloc bindings to @infra src/accounts/ --- */

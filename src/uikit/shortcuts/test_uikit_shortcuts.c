@@ -164,8 +164,39 @@ int main(void) {
 		return 1;
 	}
 
-	printf("PASS test_uikit_shortcuts nodes=%zu tokens=%zu events=%zu bindings=%zu win_fired=%zu mac_fired=%zu route_ipc=%zu patch_bytes=%u allocs=%llu\n",
-	       s->node_count, s->token_count, s->event_count, kb_count, win_fired, mac_fired,
+	/* Verify all 14 stock DOM data-testid anchors from feature_parity.json */
+	size_t anchor_count = 0;
+	const csg_shortcut_anchor_t *anchors = csg_uikit_shortcuts_anchors(&anchor_count);
+	if (!anchors || anchor_count != 14u) {
+		fprintf(stderr, "FAIL anchor_count=%zu want 14\n", anchor_count);
+		return 1;
+	}
+	static const char *const k_expected_anchors[14] = {
+		"ask-question-shortcut-badge",
+		"ask-question-writein-shortcut-badge",
+		"breadcrumb-collapsible-label",
+		"breadcrumb-name-skeleton",
+		"breadcrumb-segment",
+		"empty-file-open-shortcut",
+		"palette-conversation-icon",
+		"palette-delete-button",
+		"palette-filter-archived",
+		"palette-filter-scheduled",
+		"palette-filter-unread",
+		"palette-sort-last_updated",
+		"palette-sort-last_user_prompt",
+		"sidebar-row-shortcut-badge"
+	};
+	for (size_t i = 0; i < 14u; i++) {
+		const csg_shortcut_anchor_t *a = csg_uikit_shortcuts_find_anchor(k_expected_anchors[i]);
+		if (!a || !a->checklist_id || !a->stock_classes || !a->source_locator) {
+			fprintf(stderr, "FAIL missing anchor %s\n", k_expected_anchors[i]);
+			return 1;
+		}
+	}
+
+	printf("PASS test_uikit_shortcuts nodes=%zu tokens=%zu events=%zu bindings=%zu anchors=%zu win_fired=%zu mac_fired=%zu route_ipc=%zu patch_bytes=%u allocs=%llu\n",
+	       s->node_count, s->token_count, s->event_count, kb_count, anchor_count, win_fired, mac_fired,
 	       route_or_ipc, patch_bytes, (unsigned long long)vdom.alloc_count);
 	return 0;
 }

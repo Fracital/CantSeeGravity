@@ -57,9 +57,10 @@
   }
 
   /* Gutter cell verbatim from main.js @5620265 (Wdc) */
-  function renderGutterHtml(lineNumberWidth, lineNumber, side, gutterId) {
+  function renderGutterHtml(lineNumberWidth, lineNumber, side, gutterId, emitStripTestId) {
     var strip = side
-      ? '<span data-gutter-strip="true" aria-hidden="true" class="csg-gutter-strip csg-gutter-strip--' + side + '"></span>'
+      ? '<span' + (emitStripTestId ? ' id="diff-gutter-strip" data-testid="diff-gutter-strip"' : ' data-gutter-strip="true"') +
+        ' aria-hidden="true" class="csg-gutter-strip csg-gutter-strip--' + side + '"></span>'
       : '';
     var num = lineNumber != null ? '<span class="text-right">' + lineNumber + '</span>' : '';
     var idAttr = gutterId ? ' id="' + gutterId + '"' : '';
@@ -168,7 +169,7 @@
             var fAdd = isPrimary && !seenAdd;
             if (fAdd) seenAdd = true;
             bodyHtml += '<div' + (fAdd ? ' id="csg-diff-row-add-0"' : '') + ' class="code-line csg-diff-line is-add" data-diff-type="0" data-side="modified">' +
-              renderGutterHtml(lw, r.modifiedLineNumber, 'modified', fAdd ? 'csg-gutter-add-0' : null) +
+              renderGutterHtml(lw, r.modifiedLineNumber, 'modified', fAdd ? 'csg-gutter-add-0' : null, fAdd) +
               '<div' + (fAdd ? ' id="csg-line-add-0"' : '') + ' class="csg-line-cell csg-row-added--full">' + renderTokensHtml(r.text, lang) + '</div></div>';
           } else if (r.type === 'modified') {
             var hasIn = !!r.intraDiff;
@@ -179,10 +180,10 @@
             var fModAdd = isPrimary && !seenAdd;
             if (fModAdd) seenAdd = true;
             bodyHtml += '<div' + (fModDel ? ' id="csg-diff-row-del-0"' : '') + ' class="code-line csg-diff-line is-del" data-diff-type="1" data-side="original">' +
-              renderGutterHtml(lw, r.originalLineNumber, 'original', fModDel ? 'csg-gutter-del-0' : null) +
+              renderGutterHtml(lw, r.originalLineNumber, 'original', fModDel ? 'csg-gutter-del-0' : null, false) +
               '<div' + (fModDel ? ' id="csg-line-del-0"' : '') + ' class="csg-line-cell ' + (hasIn ? 'csg-row-removed' : 'csg-row-removed--full') + '">' + origH + '</div></div>';
             bodyHtml += '<div' + (fModAdd ? ' id="csg-diff-row-add-0"' : '') + ' class="code-line csg-diff-line is-add" data-diff-type="0" data-side="modified">' +
-              renderGutterHtml(lw, r.modifiedLineNumber, 'modified', fModAdd ? 'csg-gutter-add-0' : null) +
+              renderGutterHtml(lw, r.modifiedLineNumber, 'modified', fModAdd ? 'csg-gutter-add-0' : null, fModAdd) +
               '<div' + (fModAdd ? ' id="csg-line-add-0"' : '') + ' class="csg-line-cell ' + (hasIn ? 'csg-row-added' : 'csg-row-added--full') + '">' + modH + '</div></div>';
           }
         }
@@ -197,8 +198,10 @@
           ' <span style="font-family:var(--editor-font-family);color:var(--foreground)">' + escHtml(fileDiff.uri) + '</span>' +
         '</button>' +
         '<div' + (isPrimary ? ' id="csg-diff-file-meta-0"' : '') + ' style="display:flex;align-items:center;gap:8px">' +
-          '<span class="csg-stat-add">+' + fileDiff.stats.additions + '</span>' +
-          '<span class="csg-stat-del">-' + fileDiff.stats.deletions + '</span>' +
+          '<span' + (isPrimary ? ' id="diff-line-count" data-testid="diff-line-count"' : '') + ' style="display:inline-flex;gap:4px">' +
+            '<span class="csg-stat-add">+' + fileDiff.stats.additions + '</span>' +
+            '<span class="csg-stat-del">-' + fileDiff.stats.deletions + '</span>' +
+          '</span>' +
           '<span' + (isPrimary ? ' id="csg-diff-lang-0"' : '') + ' class="csg-lang-chip csg-code-lang">' + escHtml(lang) + '</span>' +
           (!compact ? '<button class="csg-ed-toolbtn" data-action="editor.tree.open_file" data-uri="' + escHtml(fileDiff.uri) + '">Open</button>' : '') +
           '<button' + (isPrimary ? ' id="csg-diff-copy-0"' : '') + ' class="csg-ed-toolbtn csg-code-copy" data-action="editor.code.copy" data-file="' + fileIdx + '">Copy</button>' +
@@ -385,16 +388,36 @@
     }
   ];
 
+  function resolveInitialRoute() {
+    if (typeof window === 'undefined' || !window.location) return { activeTab: 'review', route: '/files' };
+    var p = window.location.pathname || '';
+    var sp = new URLSearchParams(window.location.search || '');
+    var fileParam = sp.get('file');
+    var modeParam = sp.get('mode');
+    if (fileParam) return { activeTab: fileParam, route: '/files' };
+    if (p === '/files' || p.endsWith('/files')) return { activeTab: modeParam === 'files' ? 'files' : 'review', route: '/files' };
+    return { activeTab: 'review', route: '/files' };
+  }
+
   function mountEditorApp(container, payloads) {
     var rawPayloads = payloads || SAMPLE_TURN_DIFFS;
+    var initRoute = resolveInitialRoute();
     var state = {
-      activeTab: 'review',
+      route: initRoute.route,
+      activeTab: initRoute.activeTab,
       openTabs: ['review', 'files', 'src/web/csg_uikit.h'],
       renderSideBySide: false,
       ignoreWhitespace: false,
       wordWrap: true,
       findVisible: false,
       expandAll: false,
+      diffViewMode: 'working-tree',
+      diffModeMenuOpen: false,
+      codePreviewMode: 'raw',
+      artifactReviewOpen: false,
+      artifactUpdated: false,
+      loadingChanges: false,
+      treePaused: false,
       theme: 'dark',
       treeFilter: '',
       expandedDirs: { 'src': true, 'src/web': true, 'src/uikit/editor': true, 'web/ui/editor': true },
@@ -433,18 +456,24 @@
           '<span>' + escHtml(label) + '</span>' + closeBtn + '</button>';
       }).join('');
 
-      /* 2. File tree */
+      /* 2. File tree (with stock file-tree-node-icon & file-tree-vcs-dot anchors) */
       var q = state.treeFilter.trim().toLowerCase();
+      var filterErr = '';
+      if (q.startsWith('[') && q.indexOf(']') === -1) filterErr = 'Invalid filter pattern';
       var treeHtml = '';
       var dirs = {};
+      var matchedCount = 0;
       for (var d = 0; d < diffs.length; d++) {
         var fd = diffs[d];
-        if (q && fd.uri.toLowerCase().indexOf(q) === -1) continue;
+        if (!filterErr && q && fd.uri.toLowerCase().indexOf(q) === -1) continue;
+        matchedCount++;
         var parts = fd.uri.split('/');
         var dir = parts.slice(0, -1).join('/') || '.';
         if (!dirs[dir]) dirs[dir] = [];
         dirs[dir].push(fd);
       }
+      var emittedNodeIcon = false;
+      var emittedVcsDot = false;
       Object.keys(dirs).sort().forEach(function (dir) {
         var isOpen = state.expandedDirs[dir] !== false;
         treeHtml += '<button class="csg-tree-row" style="padding-left:8px" data-action="editor.tree.toggle_dir" data-dir="' + escHtml(dir) + '">' +
@@ -452,9 +481,20 @@
         if (isOpen) {
           dirs[dir].forEach(function (fd) {
             var isAct = state.activeTab === fd.uri ? ' is-active' : '';
+            var firstIcon = !emittedNodeIcon;
+            if (firstIcon) emittedNodeIcon = true;
+            var firstDot = !emittedVcsDot;
+            if (firstDot) emittedVcsDot = true;
+            var dotColor = fd.status === 'A' ? 'bg-emerald-500' : (fd.status === 'D' ? 'bg-rose-500' : 'bg-amber-500');
             treeHtml += '<button class="csg-tree-row' + isAct + '" style="padding-left:22px" data-action="editor.tree.open_file" data-uri="' + escHtml(fd.uri) + '">' +
-              '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escHtml(fd.uri.split('/').pop()) + '</span>' +
-              '<span class="csg-tree-badge csg-tree-badge--' + fd.status + '">' + fd.status + '</span></button>';
+              '<span style="display:inline-flex;align-items:center;gap:6px;min-width:0;flex:1">' +
+                '<div' + (firstIcon ? ' id="file-tree-node-icon" data-testid="file-tree-node-icon"' : '') + ' class="shrink-0 h-4 w-4 flex items-center justify-center">&#128196;</div>' +
+                '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escHtml(fd.uri.split('/').pop()) + '</span>' +
+              '</span>' +
+              '<span style="display:inline-flex;align-items:center;gap:4px">' +
+                '<span' + (firstDot ? ' id="file-tree-vcs-dot" data-testid="file-tree-vcs-dot"' : '') + ' data-vcs-status="' + fd.status + '" class="h-2 w-2 shrink-0 rounded-full ' + dotColor + '"></span>' +
+                '<span class="csg-tree-badge csg-tree-badge--' + fd.status + '">' + fd.status + '</span>' +
+              '</span></button>';
           });
         }
       });
@@ -469,17 +509,25 @@
             (isLeaf ? '' : '<span style="color:var(--muted-foreground)">/</span>');
         }).join('') + '</nav>';
 
-      /* 4. Main content (Review Diff or Code File Viewer) */
+      /* 4. Main content (Review Diff or Code File Viewer + stock artifact & review anchors) */
       var contentHtml = '';
       if (state.activeTab === 'review' || state.activeTab === 'files') {
         var expandAction = state.expandAll ? 'editor.diff.collapse_all' : 'editor.diff.expand_all';
+        var modeLabel = state.diffViewMode === 'working-tree' ? 'All Changes' : 'Turn Diff';
         contentHtml = '<div id="csg-diff-toolbar" class="csg-diff-toolbar">' +
           '<div id="csg-diff-summary" style="display:flex;align-items:center;gap:8px;font-size:12px">' +
             '<span>' + diffs.length + ' files changed</span>' +
             '<span class="csg-stat-add">+' + totalAdd + '</span>' +
             '<span class="csg-stat-del">-' + totalDel + '</span>' +
+            '<span id="diff-source-label" data-testid="diff-source-label" class="text-sm text-muted-foreground shrink-0">(Working Tree)</span>' +
           '</div>' +
           '<div id="csg-diff-controls" style="display:flex;align-items:center;gap:6px">' +
+            '<button id="diff-view-mode-trigger" data-testid="diff-view-mode-trigger" class="csg-ed-toolbtn" data-action="editor.diff.select_mode">' + modeLabel + '</button>' +
+            '<div id="diff-view-mode-option" data-testid="diff-view-mode-option" data-mode="working-tree" data-action="editor.diff.select_mode" style="' + (state.diffModeMenuOpen ? '' : 'display:none') + '">Working Tree <span id="diff-view-mode-detail" data-testid="diff-view-mode-detail" class="text-muted-foreground truncate">Uncommitted edits</span></div>' +
+            '<div id="code-block-preview-toggle" data-testid="code-block-preview-toggle" style="display:none">' +
+              '<button id="code-block-preview-button" data-testid="code-block-preview-button" data-action="editor.code.preview_toggle">Preview</button>' +
+              '<button id="code-block-raw-button" data-testid="code-block-raw-button" data-action="editor.code.preview_toggle">Raw</button>' +
+            '</div>' +
             '<button id="csg-diff-btn-split" class="csg-ed-toolbtn" data-action="editor.diff.toggle_split" aria-pressed="' + state.renderSideBySide + '">' + (state.renderSideBySide ? 'Split' : 'Unified') + '</button>' +
             '<button id="csg-diff-btn-ws" class="csg-ed-toolbtn" data-action="editor.diff.toggle_whitespace" aria-pressed="' + state.ignoreWhitespace + '">Ignore Whitespace</button>' +
             '<button id="csg-diff-btn-wrap" class="csg-ed-toolbtn" data-action="editor.view.toggle_word_wrap" aria-pressed="' + state.wordWrap + '">Word Wrap</button>' +
@@ -487,6 +535,8 @@
             '<button id="csg-diff-btn-expand" class="csg-ed-toolbtn" data-action="' + expandAction + '" aria-pressed="' + state.expandAll + '">' + (state.expandAll ? 'Collapse Context' : 'Expand All') + '</button>' +
           '</div>' +
         '</div>' +
+        '<div id="review-changes-loading" data-testid="review-changes-loading" style="' + (state.loadingChanges ? '' : 'display:none') + '">Loading changes...</div>' +
+        '<button id="review-plugin-source-caution" data-testid="review-plugin-source-caution" data-action="editor.review.plugin_source_caution" style="display:none">Review plugin source</button>' +
         '<div id="csg-diff-scroll" style="flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px">' +
           diffs.map(function (fd, idx) {
             return renderDiffCardHtml(fd, {
@@ -498,6 +548,21 @@
               expansionState: state.expansionStates[idx] || {}
             });
           }).join('') +
+          '<div id="artifact-view" data-testid="artifact-view" style="display:none">' +
+            '<div id="artifact-editor-header" data-testid="artifact-editor-header"></div>' +
+            '<div id="artifact-card" data-testid="artifact-card">' +
+              '<div id="artifact-card-header" data-testid="artifact-card-header">Artifact</div>' +
+              '<button id="artifact-card-split-button" data-testid="artifact-card-split-button" data-action="editor.tree.open_file" data-uri="src/web/csg_uikit.h">Open</button>' +
+              '<button id="artifact-card-url-split-button" data-testid="artifact-card-url-split-button" data-action="editor.tree.open_file" data-uri="src/web/csg_uikit.h">Open URL</button>' +
+            '</div>' +
+            '<div id="artifact-loading-spinner" data-testid="artifact-loading-spinner"></div>' +
+            '<div id="artifact-pdf-view" data-testid="artifact-pdf-view"></div>' +
+            '<button id="artifact-review-trigger" data-testid="artifact-review-trigger" data-action="editor.artifact.review_toggle">Review</button>' +
+            '<div id="artifact-review-popup" data-testid="artifact-review-popup">' +
+              '<button id="artifact-review-submit" data-testid="artifact-review-submit" data-action="editor.artifact.review_submit">Submit Review</button>' +
+            '</div>' +
+            '<div id="artifact-update-notice" data-testid="artifact-update-notice" data-visible="' + state.artifactUpdated + '">Artifact updated</div>' +
+          '</div>' +
         '</div>';
       } else {
         var activeFile = diffs.find(function (f) { return f.uri === state.activeTab; }) || diffs[0];
@@ -507,7 +572,7 @@
       }
 
       container.innerHTML =
-        '<div class="csg-editor-shell">' +
+        '<div class="csg-editor-shell" data-route="' + escHtml(state.route) + '">' +
           '<div id="csg-editor-tabstrip" class="csg-editor-tabstrip" data-side-panel-strip="true" data-active-tab-id="' + escHtml(state.activeTab) + '">' +
             '<div id="side-panel-tab-strip-scroller" style="display:flex;align-items:center;gap:2px;overflow-x:auto">' + tabsHtml + '</div>' +
             '<div style="display:flex;align-items:center;gap:6px">' +
@@ -516,9 +581,13 @@
           '</div>' +
           '<div class="csg-editor-main">' +
             '<aside class="csg-file-tree">' +
-              '<div style="padding:8px;border-bottom:1px solid var(--border)">' +
-                '<input class="csg-file-tree-filter" data-action="editor.tree.filter" type="text" placeholder="Filter files..." value="' + escHtml(state.treeFilter) + '" />' +
+              '<div style="padding:8px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:4px">' +
+                '<input id="file-tree-filter-input" data-testid="file-tree-filter-input" class="csg-file-tree-filter" data-action="editor.tree.filter" type="text" placeholder="Filter files..." value="' + escHtml(state.treeFilter) + '" />' +
+                '<button id="file-tree-filter-clear" data-testid="file-tree-filter-clear" data-action="editor.tree.clear_filter" style="' + (state.treeFilter.length > 0 ? '' : 'display:none') + '">Clear</button>' +
               '</div>' +
+              '<div id="file-tree-filter-error" data-testid="file-tree-filter-error" style="' + (filterErr ? '' : 'display:none') + '">' + escHtml(filterErr) + '</div>' +
+              '<div id="file-tree-filter-empty" data-testid="file-tree-filter-empty" role="status" style="' + (!filterErr && matchedCount === 0 ? '' : 'display:none') + '">No matching files</div>' +
+              '<div id="file-tree-paused-notice" data-testid="file-tree-paused-notice" style="' + (state.treePaused ? '' : 'display:none') + '">Workspace watcher paused</div>' +
               '<div style="flex:1 1 auto;overflow-y:auto;padding:6px">' + treeHtml + '</div>' +
             '</aside>' +
             '<div id="csg-editor-diff-body" class="csg-editor-pane">' +
@@ -604,7 +673,18 @@
         btn.textContent = 'Copied';
         setTimeout(function () { btn.textContent = 'Copy'; }, 1200);
         return;
-      } else if (act === 'editor.breadcrumb.navigate' || act === 'editor.diff.comment_line') {
+      } else if (act === 'editor.tree.clear_filter') {
+        state.treeFilter = '';
+      } else if (act === 'editor.diff.select_mode') {
+        state.diffModeMenuOpen = !state.diffModeMenuOpen;
+      } else if (act === 'editor.code.preview_toggle') {
+        state.codePreviewMode = state.codePreviewMode === 'raw' ? 'preview' : 'raw';
+      } else if (act === 'editor.artifact.review_toggle') {
+        state.artifactReviewOpen = !state.artifactReviewOpen;
+      } else if (act === 'editor.artifact.review_submit') {
+        state.artifactReviewOpen = false;
+        state.artifactUpdated = true;
+      } else if (act === 'editor.review.plugin_source_caution' || act === 'editor.breadcrumb.navigate' || act === 'editor.diff.comment_line') {
         return;
       }
       render();

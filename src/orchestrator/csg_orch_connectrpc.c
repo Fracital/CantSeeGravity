@@ -586,6 +586,26 @@ void csg_orch_rpc_ctx_init(
 	ctx->now_ms = 2000000u;
 }
 
+void csg_orch_rpc_set_seat_delegate(
+	csg_orch_rpc_ctx_t *ctx,
+	csg_orch_delegate_fn fn,
+	void *delegate_ctx
+) {
+	if (!ctx) return;
+	ctx->seat_delegate = fn;
+	ctx->seat_delegate_ctx = delegate_ctx;
+}
+
+void csg_orch_rpc_set_ls_batch_delegate(
+	csg_orch_rpc_ctx_t *ctx,
+	csg_orch_delegate_fn fn,
+	void *delegate_ctx
+) {
+	if (!ctx) return;
+	ctx->ls_batch_delegate = fn;
+	ctx->ls_batch_delegate_ctx = delegate_ctx;
+}
+
 const csg_orch_rpc_route_t *csg_orch_connectrpc_routes(size_t *count_out) {
 	if (count_out) *count_out = sizeof(k_routes) / sizeof(k_routes[0]);
 	return k_routes;
@@ -615,7 +635,28 @@ csg_connect_status_t csg_orch_connectrpc_dispatch(
 		return CSG_CONNECT_INVALID_ARG;
 	}
 	const csg_orch_rpc_route_t *route = csg_orch_connectrpc_find(rpc_path);
-	if (!route) return CSG_CONNECT_UNIMPLEMENTED;
+	if (!route) {
+		static const char k_seat_prefix[] = "/exa.seat_management_pb.SeatManagementService/";
+		static const char k_ls_prefix[] = "/exa.language_server_pb.LanguageServerService/";
+		if (ctx->seat_delegate && strncmp(rpc_path, k_seat_prefix, sizeof(k_seat_prefix) - 1u) == 0) {
+			ctx->requests_handled++;
+			ctx->seat_delegated_handled++;
+			return ctx->seat_delegate(
+				ctx->seat_delegate_ctx, rpc_path, req_buf, req_len, resp_buf, resp_cap, resp_len_out
+			);
+		}
+		if (ctx->ls_batch_delegate && strncmp(rpc_path, k_ls_prefix, sizeof(k_ls_prefix) - 1u) == 0) {
+			csg_connect_status_t st = ctx->ls_batch_delegate(
+				ctx->ls_batch_delegate_ctx, rpc_path, req_buf, req_len, resp_buf, resp_cap, resp_len_out
+			);
+			if (st != CSG_CONNECT_NOT_FOUND) {
+				ctx->requests_handled++;
+				ctx->ls_batch_delegated_handled++;
+				return st;
+			}
+		}
+		return CSG_CONNECT_UNIMPLEMENTED;
+	}
 
 	const uint8_t *pb_req = req_buf;
 	size_t pb_req_len = req_len;

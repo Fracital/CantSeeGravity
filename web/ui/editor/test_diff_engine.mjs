@@ -76,4 +76,23 @@ const E = require('./diff_engine.js');
   assert.ok(toks.some((t) => t.type === 'token comment'));
 }
 
-console.log('test_diff_engine.mjs PASS: myers=ok ignoreWhitespace=ok >4000lines=ok collapse+10=ok intraline=ok turnDiffPayload=ok tokenizer=ok');
+/* 7. Verify all 30 stock data-testid anchors + /files route handler exist in editor_renderer.js */
+import fs from 'node:fs';
+const rendererSrc = fs.readFileSync(new URL('./editor_renderer.js', import.meta.url), 'utf8');
+const requiredAnchors = [
+  'artifact-card', 'artifact-card-header', 'artifact-card-split-button', 'artifact-card-url-split-button',
+  'artifact-editor-header', 'artifact-loading-spinner', 'artifact-pdf-view', 'artifact-review-popup',
+  'artifact-review-submit', 'artifact-review-trigger', 'artifact-update-notice', 'artifact-view',
+  'code-block-preview-button', 'code-block-preview-toggle', 'code-block-raw-button',
+  'diff-gutter-strip', 'diff-line-count', 'diff-source-label',
+  'diff-view-mode-detail', 'diff-view-mode-option', 'diff-view-mode-trigger',
+  'file-tree-filter-clear', 'file-tree-filter-empty', 'file-tree-filter-error', 'file-tree-filter-input',
+  'file-tree-node-icon', 'file-tree-paused-notice', 'file-tree-vcs-dot',
+  'review-changes-loading', 'review-plugin-source-caution'
+];
+for (const a of requiredAnchors) {
+  assert.ok(rendererSrc.includes(`data-testid="${a}"`), `missing stock anchor: ${a}`);
+}
+assert.ok(rendererSrc.includes("route: '/files'"), 'missing /files route hydration');
+
+console.log('test_diff_engine.mjs PASS: myers=ok ignoreWhitespace=ok >4000lines=ok collapse+10=ok intraline=ok turnDiffPayload=ok tokenizer=ok anchors=30/30 route=/files');

@@ -82,6 +82,14 @@
     if (backBtn) {
       backBtn.classList.toggle("hidden", (snap.navDepth || 1) <= 1);
     }
+    const depthDots = document.getElementById("back-depth-dots");
+    if (depthDots) {
+      depthDots.dataset.depth = String(Math.max(0, (snap.navDepth || 1) - 1));
+    }
+    const layerCur = document.getElementById("layer-jump-current");
+    if (layerCur) {
+      layerCur.textContent = destTitles[dest] || "Google Antigravity";
+    }
     const meshBadge = document.getElementById("mesh-badge");
     if (meshBadge) {
       const st = snap.meshState || "disconnected";
@@ -136,6 +144,21 @@
 
   const backBtn = document.getElementById("btn-back");
   if (backBtn) backBtn.addEventListener("click", () => dispatchNative("nav.pop", ""));
+
+  const layerTrigger = document.getElementById("btn-layer-jump");
+  const layerBackdrop = document.getElementById("layer-jump-backdrop");
+  const layerViewport = document.getElementById("layer-jump-viewport");
+  const toggleLayerJump = (open) => {
+    if (layerBackdrop) layerBackdrop.classList.toggle("hidden", !open);
+    if (layerViewport) layerViewport.classList.toggle("hidden", !open);
+  };
+  if (layerTrigger) {
+    layerTrigger.addEventListener("click", () => {
+      const isClosed = layerViewport ? layerViewport.classList.contains("hidden") : true;
+      toggleLayerJump(isClosed);
+    });
+  }
+  if (layerBackdrop) layerBackdrop.addEventListener("click", () => toggleLayerJump(false));
 
   const sendComment = document.getElementById("btn-send-comment");
   if (sendComment) {

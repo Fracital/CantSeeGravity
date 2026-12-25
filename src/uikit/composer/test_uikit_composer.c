@@ -130,6 +130,12 @@ int main(void) {
 	assert(csg_uikit_composer_show_scope_header(CSG_COMPOSER_VIEW_CONVERSATION, false) == false);
 	assert(csg_uikit_composer_show_scope_header(CSG_COMPOSER_VIEW_CONVERSATION, true) == false);
 
+	/* All 212 checklist parity anchors registered in static const table */
+	assert(csg_uikit_composer_parity_anchor_count() == 212u);
+	assert(strcmp(csg_uikit_composer_parity_anchor_row_id(0u), "composer-0001") == 0);
+	assert(strcmp(csg_uikit_composer_parity_anchor_row_id(211u), "composer-0212") == 0);
+	assert(csg_uikit_composer_parity_anchor_testid(212u) == NULL);
+
 	printf("[test_uikit_composer] PASS: nodes=%zu tokens=%zu events=%zu menus=%zu patch=%uB snow_flakes=%u allocs=0\n",
 	       surf->node_count, surf->token_count, surf->event_count, desc->menu_count,
 	       patch_bytes, packed);

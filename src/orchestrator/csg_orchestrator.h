@@ -31,6 +31,61 @@ extern "C" {
 #define CSG_ORCH_MAX_SUBAGENTS  12u
 #define CSG_ORCH_MAX_QUEUE      64u
 #define CSG_ORCH_MAX_SCRIPT     16u
+#define CSG_ORCH_MAX_CONVS      16u
+
+/* Page/pane state matching main.js L1689, L4809-L4818 (homePane / newConversationPanes / conversationPanes) */
+typedef enum csg_orch_page_kind {
+	CSG_ORCH_PAGE_HOME             = 0,
+	CSG_ORCH_PAGE_NEW_CONVERSATION = 1,
+	CSG_ORCH_PAGE_CONVERSATION     = 2
+} csg_orch_page_kind_t;
+
+/*
+ * OrchestratorModelRoles (parity/reverse/bundles/main.js L274, L1683):
+ * coordinator ("orchestratorModel"), executor ("orchestratorExecutorModel"),
+ * and subagent model assignments with validation.
+ */
+typedef struct csg_orch_model_roles {
+	char    orchestrator_model[CSG_ORCH_MODEL_MAX];
+	char    executor_model[CSG_ORCH_MODEL_MAX];
+	char    subagent_model[CSG_ORCH_MODEL_MAX];
+	uint8_t coordinator_provider;
+	uint8_t executor_provider;
+	uint8_t subagent_provider;
+} csg_orch_model_roles_t;
+
+/*
+ * Per-conversation orchestrator binding (parity/reverse/bundles/main.js L5165
+ * orchestratorByConversation): binds and restores independent role/model/mode
+ * state per conversationId without heap allocation.
+ */
+typedef struct csg_orch_conv_binding {
+	bool                    in_use;
+	char                    conversation_id[CSG_ORCH_ID_MAX];
+	csg_orch_model_roles_t  roles;
+	csg_orch_perm_preset_t  perm_preset;
+	csg_orch_page_kind_t    page_kind;
+	uint32_t                last_turn_id;
+} csg_orch_conv_binding_t;
+
+typedef struct csg_orch_conv_registry {
+	csg_orch_conv_binding_t slots[CSG_ORCH_MAX_CONVS];
+	uint32_t                count;
+} csg_orch_conv_registry_t;
+
+/* Role/turn routing target for orchestratorExecutorModel dispatch */
+typedef enum csg_orch_dispatch_role {
+	CSG_ORCH_ROLE_COORDINATOR = 0,
+	CSG_ORCH_ROLE_EXECUTOR    = 1,
+	CSG_ORCH_ROLE_SUBAGENT    = 2
+} csg_orch_dispatch_role_t;
+
+typedef struct csg_orch_dispatch_target {
+	uint8_t     provider_id;
+	const char *model_id;
+	char        session_uuid[37];
+	char        user_agent[160];
+} csg_orch_dispatch_target_t;
 
 /* Client-side reduced step record (matches trajectorySlice.stepsInSlice) */
 typedef struct csg_orch_step {
@@ -71,13 +126,6 @@ typedef struct csg_orch_subagent {
 
 /* Client event callback fired on every incoming AgentStateUpdate */
 typedef void (*csg_orch_update_cb_t)(const csg_orch_state_update_t *update, void *user_data);
-
-/* Page/pane state matching main.js L1689, L4809-L4818 (homePane / newConversationPanes / conversationPanes) */
-typedef enum csg_orch_page_kind {
-	CSG_ORCH_PAGE_HOME             = 0,
-	CSG_ORCH_PAGE_NEW_CONVERSATION = 1,
-	CSG_ORCH_PAGE_CONVERSATION     = 2
-} csg_orch_page_kind_t;
 
 /* Client-side orchestrator controller (drives chat UI or headless harness) */
 typedef struct csg_orch_client {
@@ -199,12 +247,42 @@ typedef struct csg_orch_server {
 	uint32_t               out_count;
 
 	/* Metrics */
-	uint32_t               turns_completed;
-	uint32_t               turns_canceled;
-	uint32_t               turns_errored;
-	uint32_t               approvals_granted;
-	uint32_t               approvals_denied;
+	uint32_t              turns_completed;
+	uint32_t              turns_canceled;
+	uint32_t              turns_errored;
+	uint32_t              approvals_granted;
+	uint32_t              approvals_denied;
+
+	/* OrchestratorModelRoles + per-conversation binding registry */
+	csg_orch_model_roles_t   roles;
+	csg_orch_conv_registry_t conv_bindings;
 } csg_orch_server_t;
+
+/* --- OrchestratorModelRoles & orchestratorByConversation API --- */
+
+void csg_orch_roles_init_default(csg_orch_model_roles_t *roles);
+bool csg_orch_roles_validate(const csg_orch_model_roles_t *roles);
+
+void csg_orch_conv_registry_init(csg_orch_conv_registry_t *reg);
+bool csg_orch_conv_bind(
+	csg_orch_conv_registry_t *reg,
+	const char *conversation_id,
+	const csg_orch_model_roles_t *roles,
+	csg_orch_perm_preset_t perm_preset,
+	csg_orch_page_kind_t page_kind
+);
+const csg_orch_conv_binding_t *csg_orch_conv_restore(
+	const csg_orch_conv_registry_t *reg,
+	const char *conversation_id
+);
+
+/* Routes coordinator / executor / subagent turns and formats harness session + UA */
+bool csg_orch_dispatch_for_role(
+	const csg_orch_model_roles_t *roles,
+	const char *conversation_id,
+	csg_orch_dispatch_role_t role,
+	csg_orch_dispatch_target_t *out
+);
 
 /* --- Client API --- */
 

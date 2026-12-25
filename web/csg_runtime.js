@@ -278,21 +278,49 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
   const params = new URLSearchParams(window.location.search);
   const route = resolveRoute(window.location.pathname);
 
-  if (route.redirect && typeof window.history?.replaceState === "function") {
-    window.history.replaceState(null, "", route.redirect + window.location.search);
+  function applyRouteState(r, doReplace = false) {
+    const targetPath = r.redirect || r.pathname;
+    if (doReplace && r.redirect && typeof window.history?.replaceState === "function") {
+      window.history.replaceState(null, "", r.redirect + window.location.search);
+    }
+    const resolved = r.redirect ? resolveRoute(r.redirect) : r;
+    const html = document.documentElement;
+    html.dataset.csgRoute = targetPath;
+    html.dataset.csgRouteKind = resolved.kind;
+    html.dataset.csgPanel = String(resolved.panel);
+    if (ssrRoot) {
+      ssrRoot.dataset.csgRoute = targetPath;
+      ssrRoot.dataset.csgRouteKind = resolved.kind;
+      ssrRoot.dataset.csgPanel = String(resolved.panel);
+    }
+    return resolved;
   }
-  const initialTheme = params.get("hostTheme") || document.documentElement.dataset.csgTheme || "darcy-pink";
-  applyHostTheme(initialTheme, route.kind === "standalone");
+
+  const hydratedRoute = applyRouteState(route, true);
+  const initialTheme =
+    params.get("hostTheme") ||
+    document.body?.dataset?.agyTheme ||
+    document.documentElement.dataset.csgTheme ||
+    "christmas";
+  if (params.get("hostTheme") || !ssrRoot) {
+    applyHostTheme(initialTheme, hydratedRoute.kind === "standalone");
+  } else {
+    document.documentElement.dataset.csgTheme = initialTheme;
+    if (document.body && hydratedRoute.kind === "standalone") {
+      document.body.classList.add("theme-standalone");
+    }
+  }
 
   const resp = await fetch(wasmUrl);
   const bytes = await resp.arrayBuffer();
   const { instance } = await WebAssembly.instantiate(bytes, createWasiImports());
   if (typeof instance.exports._initialize === "function") instance.exports._initialize();
   const rt = new CsgWebRuntime(instance, rootEl);
+  window.CSGRuntime = rt;
   const initPatchLen = instance.exports.csg_wasm_init(window.innerWidth, window.innerHeight);
 
-  if (route.panel > 0) {
-    rt.dispatchEvent(10 + route.panel, EV_CLICK, route.pathname);
+  if (hydratedRoute.panel > 0) {
+    rt.dispatchEvent(10 + hydratedRoute.panel, EV_CLICK, hydratedRoute.pathname);
   }
 
   if (rootEl) {
@@ -300,7 +328,9 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
   } else if (ssrRoot) {
     // Non-destructive hydration of first-byte SSR clone shell (Welcome back, Darcy.)
     ssrRoot.dataset.csgHydrated = "1";
-    ssrRoot.dataset.csgRoute = route.pathname;
+    ssrRoot.dataset.csgRoute = hydratedRoute.pathname;
+    ssrRoot.dataset.csgRouteKind = hydratedRoute.kind;
+    ssrRoot.dataset.csgPanel = String(hydratedRoute.panel);
     for (const btn of ssrRoot.querySelectorAll("[data-csg-theme-pick]")) {
       btn.addEventListener("click", () => {
         applyHostTheme(btn.dataset.csgThemePick || "darcy-pink", route.kind === "standalone");
@@ -355,7 +385,7 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
   });
 
   window.addEventListener("popstate", () => {
-    const next = resolveRoute(window.location.pathname);
+    const next = applyRouteState(resolveRoute(window.location.pathname), false);
     rt.dispatchEvent(10 + next.panel, EV_CLICK, next.pathname);
   });
 
@@ -457,7 +487,153 @@ function initPwa() {
   emitState();
 }
 
+export function initMultiMonitorBridge() {
+  if (typeof window === "undefined") return null;
+  if (window.agyMultiMonitorBridge && window.agyMultiMonitorBridge._csgNative) {
+    return window.agyMultiMonitorBridge;
+  }
+
+  const state = {
+    enabled: false,
+    swapped: false,
+    config: { autoRebalance: true, snapOnFocus: true, maxPanesPerMonitor: 4, gapPx: 8 },
+    resnapCount: 0,
+    rebalanceCount: 0,
+    lastActivity: null,
+    pins: {},
+    panes: [],
+  };
+  const stateListeners = new Set();
+  const applyListeners = new Set();
+
+  const snapshot = () => ({
+    enabled: state.enabled,
+    swapped: state.swapped,
+    config: { ...state.config },
+    resnapCount: state.resnapCount,
+    rebalanceCount: state.rebalanceCount,
+    lastActivity: state.lastActivity,
+    pins: { ...state.pins },
+    panes: state.panes.map((p) => ({ ...p })),
+  });
+
+  const emitState = () => {
+    const snap = snapshot();
+    for (const cb of stateListeners) {
+      try { cb(snap); } catch (_) {}
+    }
+    window.dispatchEvent(new CustomEvent("agy-multimonitor:state", { detail: snap }));
+    return snap;
+  };
+
+  const emitApplyPanes = () => {
+    const copy = state.panes.map((p) => ({ ...p }));
+    for (const cb of applyListeners) {
+      try { cb(copy); } catch (_) {}
+    }
+    window.dispatchEvent(new CustomEvent("agy-multimonitor:apply-panes", { detail: copy }));
+    return copy;
+  };
+
+  const bridge = {
+    _csgNative: true,
+    _channels: [
+      "agy-multimonitor:apply-panes",
+      "agy-multimonitor:get-state",
+      "agy-multimonitor:move",
+      "agy-multimonitor:pin",
+      "agy-multimonitor:rebalance",
+      "agy-multimonitor:report-activity",
+      "agy-multimonitor:report-panes",
+      "agy-multimonitor:resnap",
+      "agy-multimonitor:set-enabled",
+      "agy-multimonitor:state",
+      "agy-multimonitor:swap",
+      "agy-multimonitor:update-config",
+    ],
+    getState: async () => snapshot(),
+    setEnabled: async (enabled) => {
+      state.enabled = Boolean(enabled);
+      return emitState();
+    },
+    updateConfig: async (partial) => {
+      if (partial && typeof partial === "object") {
+        Object.assign(state.config, partial);
+      }
+      return emitState();
+    },
+    swapMonitors: async () => {
+      state.swapped = !state.swapped;
+      state.panes = state.panes.map((p) => ({
+        ...p,
+        side: p.side === "secondary" ? "primary" : "secondary",
+      }));
+      emitState();
+      emitApplyPanes();
+      return snapshot();
+    },
+    resnapWindows: async () => {
+      state.resnapCount += 1;
+      emitState();
+      emitApplyPanes();
+      return snapshot();
+    },
+    reportActivity: async (payload) => {
+      state.lastActivity = payload || null;
+      return { ok: true };
+    },
+    reportWindowPanes: async (payload) => {
+      state.panes = Array.isArray(payload) ? payload.map((p) => ({ ...p })) : [];
+      return emitState();
+    },
+    pinConversation: async (conversationId, side) => {
+      if (conversationId) state.pins[String(conversationId)] = side || "primary";
+      return emitState();
+    },
+    moveConversation: async (conversationId, targetSide) => {
+      if (conversationId) {
+        let found = false;
+        state.panes = state.panes.map((p) => {
+          if (p.conversationId === conversationId) {
+            found = true;
+            return { ...p, side: targetSide || "primary" };
+          }
+          return p;
+        });
+        if (!found) state.panes.push({ conversationId: String(conversationId), side: targetSide || "primary" });
+      }
+      emitState();
+      emitApplyPanes();
+      return snapshot();
+    },
+    rebalanceNow: async () => {
+      state.rebalanceCount += 1;
+      state.panes = state.panes.map((p, idx) => ({
+        ...p,
+        side: state.pins[p.conversationId] || (idx % 2 === 0 ? "primary" : "secondary"),
+      }));
+      emitState();
+      emitApplyPanes();
+      return snapshot();
+    },
+    onStateChange: (callback) => {
+      if (typeof callback !== "function") return () => {};
+      stateListeners.add(callback);
+      return () => { stateListeners.delete(callback); };
+    },
+    onApplyPanes: (callback) => {
+      if (typeof callback !== "function") return () => {};
+      applyListeners.add(callback);
+      return () => { applyListeners.delete(callback); };
+    },
+  };
+
+  window.agyMultiMonitorBridge = bridge;
+  return bridge;
+}
+
 if (typeof window !== "undefined" && typeof document !== "undefined") {
+  initMultiMonitorBridge();
   initPwa();
   window.addEventListener("DOMContentLoaded", () => {
     bootBrowser().catch((err) => console.error("[csg-web]", err));

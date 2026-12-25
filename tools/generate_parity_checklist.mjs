@@ -8,6 +8,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { createProofResolver } from "./proof_resolver.mjs";
 
 const ROOT = process.cwd();
 const OUT_DIR = path.join(ROOT, "docs", "checklist");
@@ -1184,6 +1185,7 @@ let timeFiltered = 0;
 let slopFiltered = 0;
 const finalRows = [];
 const finalCounters = new Map();
+const proofResolver = createProofResolver(ROOT);
 for (const r of rows) {
   const joined = `${r.feature} ${r.locator} ${r.done_looks_like}`;
   if (TIME_RE.test(joined)) {
@@ -1201,9 +1203,12 @@ for (const r of rows) {
   const meta = SURFACE_MAP.get(r.surface);
   const n = (finalCounters.get(meta.slug) ?? 0) + 1;
   finalCounters.set(meta.slug, n);
+  const resolved = proofResolver.resolveRow(r);
   finalRows.push({
     ...r,
     id: `${meta.slug}-${String(n).padStart(4, "0")}`,
+    verification: resolved.verification,
+    proof: resolved.proof,
   });
 }
 
@@ -1219,11 +1224,21 @@ fs.writeFileSync(OUT_JSON, jsonContent, "utf8");
 // ---------------------------------------------------------------------------
 const parityCount = finalRows.filter((r) => r.status === "PARITY").length;
 const designCount = finalRows.filter((r) => r.status === "DESIGN").length;
+const verifiedCount = finalRows.filter((r) => r.verification === "verified").length;
+const openCount = finalRows.filter((r) => r.verification === "open").length;
+const blockedCount = finalRows.filter((r) => r.verification === "blocked").length;
 
 const byOwner = new Map(OWNERS.map((o) => [o, 0]));
+const byOwnerVerified = new Map(OWNERS.map((o) => [o, 0]));
+const byOwnerOpen = new Map(OWNERS.map((o) => [o, 0]));
 const bySurface = new Map(SURFACES.map((s) => [s.name, []]));
 for (const r of finalRows) {
   byOwner.set(r.owner, (byOwner.get(r.owner) ?? 0) + 1);
+  if (r.verification === "verified") {
+    byOwnerVerified.set(r.owner, (byOwnerVerified.get(r.owner) ?? 0) + 1);
+  } else {
+    byOwnerOpen.set(r.owner, (byOwnerOpen.get(r.owner) ?? 0) + 1);
+  }
   bySurface.get(r.surface).push(r);
 }
 
@@ -1238,6 +1253,9 @@ mdLines.push("");
 mdLines.push(`- Total rows: ${finalRows.length}`);
 mdLines.push(`- PARITY rows: ${parityCount}`);
 mdLines.push(`- DESIGN rows: ${designCount}`);
+mdLines.push(`- Machine-verified rows: ${verifiedCount}`);
+mdLines.push(`- Open rows: ${openCount}`);
+mdLines.push(`- Blocked rows: ${blockedCount}`);
 mdLines.push(`- Quarantined RPC bleed entries dropped: ${bleedQuarantined}`);
 mdLines.push(`- Filtered time-word identifier rows: ${timeFiltered}`);
 mdLines.push(`- Filtered slop-word identifier rows: ${slopFiltered}`);
@@ -1319,10 +1337,13 @@ console.log(JSON.stringify({
   totalRows: finalRows.length,
   parityCount,
   designCount,
+  verifiedCount,
+  openCount,
+  blockedCount,
   bleedQuarantined,
   timeFiltered,
   slopFiltered,
-  byOwner: Object.fromEntries(byOwner),
+  byOwner: Object.fromEntries(OWNERS.map((o) => [o, { total: byOwner.get(o) ?? 0, verified: byOwnerVerified.get(o) ?? 0, open: byOwnerOpen.get(o) ?? 0 }])),
   bySurface: SURFACES.map((s) => {
     const list = bySurface.get(s.name) ?? [];
     const firstId = list.length ? list[0].id : null;

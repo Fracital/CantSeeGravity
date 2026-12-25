@@ -45,6 +45,7 @@ const SEAT_MAP = {
   motion: "@ui-motion",
   onboarding: "@ui-onboarding",
   orchestrator: "@orchestrator",
+  pwa: "@pwa-install",
   settings: "@ui-settings",
   shell: "@ui-shell",
   shortcuts: "@ui-shortcuts",

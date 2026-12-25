@@ -27,6 +27,10 @@
         <div class="agy-header-left">
           <span class="agy-breadcrumb" data-role="agy-breadcrumb">workspace / cantseegravity</span>
           <span class="agy-pill primary" id="agy-account-quota-pill">PRIMARY · 84% quota</span>
+          <span id="agent-status-dot" data-testid="agent-status-dot" data-status="running" role="img" aria-label="Running" style="width:6px;height:6px;border-radius:9999px;background:var(--primary);display:inline-block;flex-shrink:0"></span>
+          <span class="agy-pill success" id="agent-status-done" data-testid="agent-status-done">Done</span>
+          <span class="agy-pill" id="agent-status-canceled" data-testid="agent-status-canceled">Canceled</span>
+          <span class="agy-pill error" id="agent-status-killed" data-testid="agent-status-killed">Killed</span>
         </div>
         <div class="agy-header-right">
           <label style="font-size:12px;color:var(--muted-foreground)">Provider:</label>
@@ -40,11 +44,26 @@
           <!-- Streaming & Progress Phase Bar (CAPTURED: ipc_channels.json phase:*, 00_live_antigravity_main.png) -->
           <div class="agy-phase-bar">
             <div class="agy-phase-left" data-role="agy-phase-indicator"></div>
+            <div id="agent-loading" data-testid="agent-loading" style="font-size:12px;color:var(--muted-foreground)">Loading</div>
             <div class="agy-phase-tabs" role="tablist" aria-label="Streaming phase preview">
               <button type="button" class="agy-phase-tab" data-phase-btn="phase:loading">loading</button>
               <button type="button" class="agy-phase-tab" data-phase-btn="phase:thinking">thinking</button>
               <button type="button" class="agy-phase-tab" data-phase-btn="phase:working">working</button>
               <button type="button" class="agy-phase-tab" data-phase-btn="idle">idle</button>
+            </div>
+          </div>
+
+          <!-- Cross-window browser agent banner & agent response/embed slots (agents-swarm-0001..0010) -->
+          <div id="agent-browser-cross-window-banner" data-testid="agent-browser-cross-window-banner" role="status" class="agy-card" style="padding:8px 12px;flex-direction:row;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--secondary-foreground)">
+            <span>Browser agent active in another window</span>
+          </div>
+          <div id="agent-message-bubble" data-testid="agent-message-bubble" class="agy-card" style="gap:6px">
+            <div id="agent-response" data-testid="agent-response" data-quotable="true" style="font-size:13px;color:var(--foreground)">Agent response stream ready.</div>
+            <div id="agent-inline-card-slot" data-testid="agent-inline-card-slot" style="display:flex;flex-direction:column;gap:4px"></div>
+            <div id="agent-media-slot" data-testid="agent-media-slot" style="display:flex;flex-direction:column;gap:4px"></div>
+            <div id="agent-embed" data-testid="agent-embed" style="position:relative;border:1px dashed var(--border);border-radius:10px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+              <div id="agent-embed-fallback" data-testid="agent-embed-fallback" style="font-size:12px;color:var(--muted-foreground)">Embedded artifact preview</div>
+              <button type="button" class="agy-btn-secondary" id="agent-embed-open-button" data-testid="agent-embed-open-button">Open</button>
             </div>
           </div>
 
@@ -75,7 +94,7 @@
 
       <!-- Composer Footer: Orchestrator Model Picker & Local Permissions (CAPTURED: geo#847, #856, #865, #871) -->
       <div class="agy-composer-dock">
-        <div class="agy-composer-card">
+        <div class="agy-composer-card" id="agent-input-box" data-testid="agent-input-box">
           <input type="text" class="agy-composer-input" placeholder="Ask anything, @ to mention, / for actions" aria-label="Agent prompt input" />
           <div class="agy-composer-footer" id="agy-composer-footer">
             <button type="button" class="agy-footer-pill-btn csg-family-row" id="agy-btn-orchestrator-model" aria-label="Select model, current: Orchestrator Gemini Neon Medium">
@@ -130,9 +149,22 @@
               <span class="subagent-node-label">Goal Command Clear Researcher</span>
             </div>
           </div>
+          <button type="button" class="subagent-see-all" id="subagents-see-more-toggle" data-testid="subagents-see-more-toggle">See all</button>
         </section>
 
-        <!-- Background Tasks (CAPTURED: 00_live_antigravity_main.png, main.js aux-pane-background-tasks-section) -->
+        <!-- Subagent Tab View (SavedDestination$Subagent, agents-swarm-0031..0036) -->
+        <section class="agy-overview-card" id="subagent-tab-content" data-testid="subagent-tab-content" style="gap:6px">
+          <div id="subagent-tab-sidebar" data-testid="subagent-tab-sidebar" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:2px 4px">
+            <span id="subagent-tab-header-title" data-testid="subagent-tab-header-title" class="subagent-node-label" style="font-weight:500;color:var(--foreground)">Goal Command Clear Researcher</span>
+            <button type="button" class="agy-btn-secondary" id="subagent-tab-open-full-view" data-testid="subagent-tab-open-full-view" style="font-size:11px;padding:2px 8px">Open full view</button>
+          </div>
+          <div id="subagent-tab-conversation" data-testid="subagent-tab-conversation" style="font-size:12px;color:var(--secondary-foreground);padding:4px 6px;border-radius:8px;background:var(--muted)">Subagent conversation stream</div>
+          <div id="subagent-tab-composer" data-testid="subagent-tab-composer" style="display:flex;gap:4px">
+            <input type="text" class="agy-composer-input" style="font-size:12px;padding:4px 8px;border:1px solid var(--border);border-radius:8px" placeholder="Message subagent..." aria-label="Subagent composer" />
+          </div>
+        </section>
+
+        <!-- Background Tasks (CAPTURED: 00_live_antigravity_main.png, main.js aux-pane-background-tasks-section, agents-swarm-0018..0020) -->
         <section class="agy-overview-card" id="aux-pane-background-tasks-section" data-testid="aux-pane-background-tasks-section">
           <div class="agy-overview-row" data-role="aux-pane-background-tasks-toggle">
             <span style="display:inline-flex;align-items:center;gap:6px">
@@ -140,6 +172,11 @@
               <span class="agy-count-pill" data-role="bg-tasks-count-pill">2</span>
             </span>
             <span>›</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:4px;padding:4px 6px">
+            <code id="background-task-command" data-testid="background-task-command" style="flex:1;min-width:0;font-family:var(--font-mono);font-size:11.5px;color:var(--secondary-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">csg_vdom zero-alloc soak check</code>
+            <button type="button" class="subagent-mini-btn" id="background-task-command-copy" data-testid="background-task-command-copy" title="Copy command">⧉</button>
+            <button type="button" class="subagent-mini-btn" id="background-task-command-expand-toggle" data-testid="background-task-command-expand-toggle" title="Expand command">▾</button>
           </div>
           <div data-role="bg-tasks-list" style="display:none;flex-direction:column;gap:2px;padding-left:4px"></div>
         </section>

@@ -1635,9 +1635,43 @@
     return list[0];
   }
 
+  /* Exact stock DOM anchor builders for all 14 ui-shortcuts data-testid checklist rows (main.js) */
+  var SHORTCUT_ANCHOR_SPECS = [
+    { checklistId: "ui-shortcuts-keys-0003", testId: "ask-question-shortcut-badge",         tag: "div",    cls: "rounded bg-border shrink-0 select-none w-4 h-4 flex items-center justify-center", locator: "parity/reverse/bundles/main.js:L17723" },
+    { checklistId: "ui-shortcuts-keys-0004", testId: "ask-question-writein-shortcut-badge", tag: "div",    cls: "rounded bg-border shrink-0 select-none w-4 h-4 flex items-center justify-center", locator: "parity/reverse/bundles/main.js:L17727" },
+    { checklistId: "search-nav-0004",        testId: "breadcrumb-collapsible-label",        tag: "span",   cls: "ml-1.5 flex min-w-0 items-center overflow-hidden @max-[880px]/titlebar:hidden", locator: "parity/reverse/bundles/main.js:L20076" },
+    { checklistId: "search-nav-0005",        testId: "breadcrumb-name-skeleton",            tag: "span",   cls: "inline-block h-3.5 w-20 rounded bg-muted animate-pulse", locator: "parity/reverse/bundles/main.js:L21978" },
+    { checklistId: "search-nav-0006",        testId: "breadcrumb-segment",                  tag: "a",      cls: "no-underline focus-visible:![--tw-ring-inset:inset]", locator: "parity/reverse/bundles/main.js:L20077" },
+    { checklistId: "ui-shortcuts-keys-0005", testId: "empty-file-open-shortcut",            tag: "span",   cls: "shrink-0 whitespace-nowrap text-sm text-muted-foreground", locator: "parity/reverse/bundles/main.js:L23139" },
+    { checklistId: "search-nav-0007",        testId: "palette-conversation-icon",           tag: "svg",    cls: "shrink-0", locator: "parity/reverse/bundles/main.js:L19969" },
+    { checklistId: "search-nav-0008",        testId: "palette-delete-button",               tag: "button", cls: "agy-fastpick-delete-btn", locator: "parity/reverse/bundles/main.js:L19953" },
+    { checklistId: "search-nav-0009",        testId: "palette-filter-archived",             tag: "span",   cls: "agy-fastpick-filter-opt", locator: "parity/reverse/bundles/main.js:L19987" },
+    { checklistId: "search-nav-0010",        testId: "palette-filter-scheduled",            tag: "span",   cls: "agy-fastpick-filter-opt", locator: "parity/reverse/bundles/main.js:L19988" },
+    { checklistId: "search-nav-0011",        testId: "palette-filter-unread",               tag: "span",   cls: "agy-fastpick-filter-opt", locator: "parity/reverse/bundles/main.js:L19987" },
+    { checklistId: "search-nav-0012",        testId: "palette-sort-last_updated",           tag: "span",   cls: "agy-fastpick-sort-opt", locator: "parity/reverse/bundles/main.js:L19986" },
+    { checklistId: "search-nav-0013",        testId: "palette-sort-last_user_prompt",       tag: "span",   cls: "agy-fastpick-sort-opt", locator: "parity/reverse/bundles/main.js:L19986" },
+    { checklistId: "ui-shortcuts-keys-0006", testId: "sidebar-row-shortcut-badge",          tag: "div",    cls: "agy-row-shortcut-badge absolute top-0 bottom-0 right-0 pl-7 flex items-center justify-end z-20 opacity-0 pointer-events-none", locator: "parity/reverse/bundles/main.js:L20197" }
+  ];
+
+  function createStockAnchorElement(doc, testId, text) {
+    var spec = SHORTCUT_ANCHOR_SPECS.find(function (a) { return a.testId === testId; });
+    if (!spec || !doc) return null;
+    var el = doc.createElement(spec.tag);
+    el.setAttribute("data-testid", spec.testId);
+    el.className = spec.cls;
+    if (text != null) el.textContent = String(text);
+    return el;
+  }
+
   function CsgShortcutsController(opts) {
     opts = opts || {};
     this.shortcuts = opts.shortcuts || DEFAULT_SHORTCUTS.slice();
+    this.conversations = (opts.conversations || CAPTURED_CONVERSATIONS).map(function (c, i) {
+      return Object.assign({ updatedRank: i, promptRank: i, unread: i % 3 === 0, archived: false, scheduled: false }, c);
+    });
+    this.sortBy = "last_updated";
+    this.activeFilters = [];
+    this.filterMenuOpen = false;
     this.onAction = opts.onAction || null;
     this.paletteOpen = false;
     this.overlayOpen = false;
@@ -1650,13 +1684,48 @@
     this.els = {};
   }
 
+  CsgShortcutsController.prototype.setSortBy = function (sortKey) {
+    if (sortKey !== "last_updated" && sortKey !== "last_user_prompt") return false;
+    this.sortBy = sortKey;
+    this.filterMenuOpen = false;
+    this.renderResults();
+    return true;
+  };
+
+  CsgShortcutsController.prototype.toggleFilter = function (filterKey) {
+    if (filterKey !== "unread" && filterKey !== "archived" && filterKey !== "scheduled") return false;
+    var idx = this.activeFilters.indexOf(filterKey);
+    if (idx === -1) this.activeFilters.push(filterKey);
+    else this.activeFilters.splice(idx, 1);
+    this.filterMenuOpen = false;
+    this.renderResults();
+    return true;
+  };
+
+  CsgShortcutsController.prototype.deleteConversation = function (convId) {
+    var before = this.conversations.length;
+    this.conversations = this.conversations.filter(function (c) { return c.id !== convId; });
+    if (this.conversations.length !== before) {
+      this.renderResults();
+      return true;
+    }
+    return false;
+  };
+
   CsgShortcutsController.prototype.dispatchAction = function (actionId, payload) {
     /* Palette & overlay DOM actions matching g_shortcuts_events[] in csg_uikit_shortcuts.c */
     if (actionId === "palette.close") { this.closePalette(); return { actionId: actionId, target: "palette:close", payload: payload || null, timestamp: Date.now() }; }
     if (actionId === "palette.togglePrefixMenu") { if (this.els.prefixMenu) this.els.prefixMenu.hidden = !this.els.prefixMenu.hidden; return { actionId: actionId, target: "palette:togglePrefixMenu", payload: payload || null, timestamp: Date.now() }; }
     if (actionId === "palette.updateQuery") { this.query = (payload && payload.query) || ""; this.highlightedIndex = 0; this.renderResults(); return { actionId: actionId, target: "palette:updateQuery", payload: payload || null, timestamp: Date.now() }; }
     if (actionId === "palette.executeSelected") { this.activateIndex(this.highlightedIndex); return { actionId: actionId, target: "palette:executeSelected", payload: payload || null, timestamp: Date.now() }; }
-    if (actionId === "palette.toggleSortFilter") { return { actionId: actionId, target: "palette:toggleSortFilter", payload: payload || null, timestamp: Date.now() }; }
+    if (actionId === "palette.toggleSortFilter") {
+      this.filterMenuOpen = !this.filterMenuOpen;
+      return { actionId: actionId, target: "palette:toggleSortFilter", payload: { open: this.filterMenuOpen, sortBy: this.sortBy, filters: this.activeFilters.slice() }, timestamp: Date.now() };
+    }
+    if (actionId === "palette.deleteConversation" && payload && payload.id) {
+      var removed = this.deleteConversation(payload.id);
+      return { actionId: actionId, target: "palette:deleteConversation", payload: { id: payload.id, removed: removed }, timestamp: Date.now() };
+    }
     if (actionId === "palette.expandGroup") { this.expandedGroups[(payload && payload.groupId) || "conversations"] = true; this.renderResults(); return { actionId: actionId, target: "palette:expandGroup", payload: payload || null, timestamp: Date.now() }; }
     if (actionId === "overlay.closeShortcuts") { this.closeShortcutsOverlay(); return { actionId: actionId, target: "overlay:closeShortcuts", payload: payload || null, timestamp: Date.now() }; }
 
@@ -1878,8 +1947,15 @@
     var filterFn = function (text) { return !q || (text || "").toLowerCase().indexOf(q) !== -1; };
 
     if (this.mode.id === "Conversations") {
-      var convs = CAPTURED_CONVERSATIONS.filter(function (c) {
-        return filterFn(c.title + " " + c.subtitle);
+      var self = this;
+      var convs = this.conversations.filter(function (c) {
+        if (!filterFn(c.title + " " + c.subtitle)) return false;
+        if (self.activeFilters.indexOf("unread") !== -1 && !c.unread) return false;
+        if (self.activeFilters.indexOf("archived") !== -1 && !c.archived) return false;
+        if (self.activeFilters.indexOf("scheduled") !== -1 && !c.scheduled) return false;
+        return true;
+      }).sort(function (a, b) {
+        return self.sortBy === "last_user_prompt" ? (b.promptRank - a.promptRank) : (a.updatedRank - b.updatedRank);
       }).map(function (c) {
         return {
           id: c.id,
@@ -2174,4 +2250,6 @@
   global.CsgShortcutsController = CsgShortcutsController;
   global.CSG_FASTPICK_MODES = FASTPICK_MODES;
   global.CSG_DEFAULT_SHORTCUTS = DEFAULT_SHORTCUTS;
+  global.CSG_SHORTCUT_ANCHOR_SPECS = SHORTCUT_ANCHOR_SPECS;
+  global.csgCreateShortcutAnchor = createStockAnchorElement;
 })(typeof window !== "undefined" ? window : globalThis);

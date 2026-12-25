@@ -1,4 +1,5 @@
 #include "csg_mobile.h"
+#include "csg_qr.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -211,10 +212,32 @@ static void test_mobile_lifecycle_nav_and_budget(void) {
     csg_mobile_destroy(&g_app);
 }
 
+static void test_qr_encoder_fido_uri(void) {
+    const char *uri = "FIDO:/0123456789012345678901234567890123456789";
+    csg_qr_matrix_t mat;
+    CHECK(csg_qr_generate_matrix(uri, CSG_QR_EC_M, 5, -1, &mat));
+    CHECK(mat.version == 5u);
+    CHECK(mat.size == 37u);
+
+    csg_qr_svg_options_t opts = {240, 0, 5, CSG_QR_EC_M, true};
+    char svg[65536];
+    size_t n = csg_qr_render_svg(uri, &opts, svg, sizeof(svg));
+    CHECK(n > 1000u);
+    CHECK(strstr(svg, "viewBox=\"0 0 37 37\"") != NULL);
+    CHECK(strstr(svg, "role=\"img\" aria-label=\"Passkey QR code\"") != NULL);
+    CHECK(strstr(svg, "rx=\"1\" ry=\"1\"") != NULL);
+    CHECK(strstr(svg, "scale(0.416667)") != NULL);
+
+    /* Center passkey icon must reject EC level L (matches qrEncoder.js security boundary) */
+    csg_qr_svg_options_t bad = {240, 0, 5, CSG_QR_EC_L, true};
+    CHECK(csg_qr_render_svg(uri, &bad, svg, sizeof(svg)) == 0u);
+}
+
 int main(void) {
     test_hkdf_rfc5869_and_channel_binding();
     test_mesh_codec_and_auth_strip();
     test_mobile_lifecycle_nav_and_budget();
+    test_qr_encoder_fido_uri();
 #if defined(__linux__)
     long rss_kib = read_vm_rss_kib();
     printf("csg_mobile tests passed (idle VmRSS=%ld KiB, sizeof(csg_mobile_app_t)=%zu bytes)\n",

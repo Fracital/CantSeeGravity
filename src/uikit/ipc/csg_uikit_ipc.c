@@ -1,5 +1,7 @@
 #include "uikit/ipc/csg_uikit_ipc.h"
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /*
@@ -332,4 +334,162 @@ size_t csg_uikit_ipc_count_dangling_preload(void) {
 		if (!k_ipc_channels[i].electron_has_handler) hits++;
 	}
 	return hits;
+}
+
+static void ipc_copy_str(char *dst, size_t cap, const char *src) {
+	if (!dst || cap == 0u) return;
+	if (!src) {
+		dst[0] = '\0';
+		return;
+	}
+	size_t i = 0u;
+	while (src[i] != '\0' && i + 1u < cap) {
+		dst[i] = src[i];
+		i++;
+	}
+	dst[i] = '\0';
+}
+
+void csg_ipc_runtime_init(csg_ipc_runtime_t *rt) {
+	if (!rt) return;
+	memset(rt, 0, sizeof(*rt));
+	ipc_copy_str(rt->mic_status, sizeof(rt->mic_status), "unknown");
+	ipc_copy_str(rt->electron_logs, sizeof(rt->electron_logs), "[csg-ipc] runtime initialized\n");
+}
+
+csg_ipc_dispatch_rc_t csg_ipc_storage_set(csg_ipc_runtime_t *rt, const char *key, const char *val) {
+	if (!rt || !key || key[0] == '\0') return CSG_IPC_RC_ERR_ARG;
+	for (size_t i = 0u; i < CSG_IPC_STORAGE_MAX_ITEMS; i++) {
+		if (rt->storage[i].in_use && strcmp(rt->storage[i].key, key) == 0) {
+			if (!val) {
+				rt->storage[i].in_use = false;
+				rt->storage[i].key[0] = '\0';
+				rt->storage[i].val[0] = '\0';
+				if (rt->storage_count > 0u) rt->storage_count--;
+				return CSG_IPC_RC_OK;
+			}
+			ipc_copy_str(rt->storage[i].val, sizeof(rt->storage[i].val), val);
+			return CSG_IPC_RC_OK;
+		}
+	}
+	if (!val) return CSG_IPC_RC_OK;
+	for (size_t i = 0u; i < CSG_IPC_STORAGE_MAX_ITEMS; i++) {
+		if (!rt->storage[i].in_use) {
+			rt->storage[i].in_use = true;
+			ipc_copy_str(rt->storage[i].key, sizeof(rt->storage[i].key), key);
+			ipc_copy_str(rt->storage[i].val, sizeof(rt->storage[i].val), val);
+			rt->storage_count++;
+			return CSG_IPC_RC_OK;
+		}
+	}
+	return CSG_IPC_RC_ERR_STORAGE_FULL;
+}
+
+const char *csg_ipc_storage_get(const csg_ipc_runtime_t *rt, const char *key) {
+	if (!rt || !key) return NULL;
+	for (size_t i = 0u; i < CSG_IPC_STORAGE_MAX_ITEMS; i++) {
+		if (rt->storage[i].in_use && strcmp(rt->storage[i].key, key) == 0) {
+			return rt->storage[i].val;
+		}
+	}
+	return NULL;
+}
+
+csg_ipc_dispatch_rc_t csg_ipc_dispatch(csg_ipc_runtime_t *rt, const char *channel,
+                                       const char *arg_key, const char *arg_val,
+                                       char *out_buf, size_t out_cap) {
+	if (!rt || !channel) return CSG_IPC_RC_ERR_ARG;
+	if (out_buf && out_cap > 0u) out_buf[0] = '\0';
+
+	const csg_ipc_channel_desc_t *desc = csg_uikit_ipc_find_channel(channel);
+	if (!desc) return CSG_IPC_RC_ERR_UNKNOWN_CH;
+
+	rt->dispatched_count++;
+	if (!desc->electron_has_handler) {
+		if (out_buf && out_cap > 0u) {
+			snprintf(out_buf, out_cap, "{\"ok\":false,\"error\":\"dangling_preload_channel\",\"channel\":\"%s\"}", channel);
+		}
+		return CSG_IPC_RC_ERR_DANGLING;
+	}
+
+	if (strcmp(channel, "notification:send") == 0) {
+		size_t slot = rt->notification_count < CSG_IPC_NOTIF_MAX_QUEUE
+			? rt->notification_count++
+			: (CSG_IPC_NOTIF_MAX_QUEUE - 1u);
+		ipc_copy_str(rt->notifications[slot].title, sizeof(rt->notifications[slot].title), arg_key ? arg_key : "Antigravity");
+		ipc_copy_str(rt->notifications[slot].body, sizeof(rt->notifications[slot].body), arg_val ? arg_val : "");
+		rt->notifications[slot].silent = false;
+		if (out_buf && out_cap > 0u) {
+			snprintf(out_buf, out_cap, "{\"ok\":true,\"queued\":%zu}", rt->notification_count);
+		}
+		return CSG_IPC_RC_OK;
+	}
+	if (strcmp(channel, "notification:open-system-preferences") == 0) {
+		rt->prefs_notif_opened++;
+		if (out_buf && out_cap > 0u) snprintf(out_buf, out_cap, "{\"ok\":true,\"opened\":%u}", rt->prefs_notif_opened);
+		return CSG_IPC_RC_OK;
+	}
+	if (strcmp(channel, "notification:clicked") == 0) {
+		if (out_buf && out_cap > 0u) snprintf(out_buf, out_cap, "{\"ok\":true,\"event\":\"notification:clicked\"}");
+		return CSG_IPC_RC_OK;
+	}
+	if (strcmp(channel, "mic:get-access-status") == 0) {
+		if (out_buf && out_cap > 0u) ipc_copy_str(out_buf, out_cap, rt->mic_status);
+		return CSG_IPC_RC_OK;
+	}
+	if (strcmp(channel, "mic:request-access") == 0) {
+		ipc_copy_str(rt->mic_status, sizeof(rt->mic_status), arg_val ? arg_val : "granted");
+		if (out_buf && out_cap > 0u) ipc_copy_str(out_buf, out_cap, rt->mic_status);
+		return CSG_IPC_RC_OK;
+	}
+	if (strcmp(channel, "mic:open-system-preferences") == 0) {
+		rt->prefs_mic_opened++;
+		if (out_buf && out_cap > 0u) snprintf(out_buf, out_cap, "{\"ok\":true,\"opened\":%u}", rt->prefs_mic_opened);
+		return CSG_IPC_RC_OK;
+	}
+	if (strcmp(channel, "storage:get-items") == 0 || strcmp(channel, "storage:get-items-sync") == 0) {
+		if (out_buf && out_cap > 0u) {
+			snprintf(out_buf, out_cap, "{\"count\":%zu}", rt->storage_count);
+		}
+		return CSG_IPC_RC_OK;
+	}
+	if (strcmp(channel, "storage:update-items") == 0) {
+		csg_ipc_dispatch_rc_t rc = csg_ipc_storage_set(rt, arg_key, arg_val);
+		if (out_buf && out_cap > 0u) {
+			snprintf(out_buf, out_cap, "{\"ok\":%s,\"count\":%zu}", rc == CSG_IPC_RC_OK ? "true" : "false", rt->storage_count);
+		}
+		return rc;
+	}
+	if (strcmp(channel, "storage:changed") == 0) {
+		if (out_buf && out_cap > 0u) snprintf(out_buf, out_cap, "{\"ok\":true,\"count\":%zu}", rt->storage_count);
+		return CSG_IPC_RC_OK;
+	}
+	if (strcmp(channel, "agent:update-active-count") == 0) {
+		rt->active_agent_count = arg_val ? (uint32_t)strtoul(arg_val, NULL, 10) : 0u;
+		if (out_buf && out_cap > 0u) snprintf(out_buf, out_cap, "{\"active\":%u}", rt->active_agent_count);
+		return CSG_IPC_RC_OK;
+	}
+	if (strcmp(channel, "logs:electron") == 0) {
+		if (out_buf && out_cap > 0u) ipc_copy_str(out_buf, out_cap, rt->electron_logs);
+		return CSG_IPC_RC_OK;
+	}
+	if (strcmp(channel, "deep-link") == 0) {
+		if (arg_val) ipc_copy_str(rt->stored_deep_link, sizeof(rt->stored_deep_link), arg_val);
+		if (out_buf && out_cap > 0u) ipc_copy_str(out_buf, out_cap, rt->stored_deep_link);
+		return CSG_IPC_RC_OK;
+	}
+	if (strcmp(channel, "deep-link:get-stored") == 0) {
+		if (out_buf && out_cap > 0u) ipc_copy_str(out_buf, out_cap, rt->stored_deep_link);
+		return CSG_IPC_RC_OK;
+	}
+	if (strcmp(channel, "shell:open-external") == 0) {
+		rt->external_opened++;
+		if (out_buf && out_cap > 0u) snprintf(out_buf, out_cap, "{\"ok\":true,\"opened\":%u}", rt->external_opened);
+		return CSG_IPC_RC_OK;
+	}
+
+	if (out_buf && out_cap > 0u) {
+		snprintf(out_buf, out_cap, "{\"ok\":false,\"error\":\"electron_host_required\",\"channel\":\"%s\"}", channel);
+	}
+	return CSG_IPC_RC_ERR_HOST_ONLY;
 }

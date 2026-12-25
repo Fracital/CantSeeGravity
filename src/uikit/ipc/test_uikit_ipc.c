@@ -107,9 +107,62 @@ int main(void) {
 		return 1;
 	}
 
+	/* Exercise zero-alloc C11 IPC runtime dispatcher across core + dangling + host-only channels */
+	csg_ipc_runtime_t rt;
+	csg_ipc_runtime_init(&rt);
+	char out[256];
+	if (csg_ipc_dispatch(&rt, "storage:update-items", "jetski.developer.customFlagOverrides", "{\"a\":1}", out, sizeof(out)) != CSG_IPC_RC_OK) {
+		fprintf(stderr, "FAIL storage:update-items\n");
+		return 1;
+	}
+	const char *sv = csg_ipc_storage_get(&rt, "jetski.developer.customFlagOverrides");
+	if (!sv || strcmp(sv, "{\"a\":1}") != 0) {
+		fprintf(stderr, "FAIL storage_get\n");
+		return 1;
+	}
+	if (csg_ipc_dispatch(&rt, "notification:send", "Build", "Done", out, sizeof(out)) != CSG_IPC_RC_OK ||
+	    rt.notification_count != 1u) {
+		fprintf(stderr, "FAIL notification:send\n");
+		return 1;
+	}
+	if (csg_ipc_dispatch(&rt, "mic:request-access", NULL, "granted", out, sizeof(out)) != CSG_IPC_RC_OK ||
+	    strcmp(out, "granted") != 0) {
+		fprintf(stderr, "FAIL mic:request-access\n");
+		return 1;
+	}
+	if (csg_ipc_dispatch(&rt, "agent:update-active-count", NULL, "3", out, sizeof(out)) != CSG_IPC_RC_OK ||
+	    rt.active_agent_count != 3u) {
+		fprintf(stderr, "FAIL agent:update-active-count\n");
+		return 1;
+	}
+	if (csg_ipc_dispatch(&rt, "deep-link", NULL, "antigravity://open?id=1", out, sizeof(out)) != CSG_IPC_RC_OK ||
+	    csg_ipc_dispatch(&rt, "deep-link:get-stored", NULL, NULL, out, sizeof(out)) != CSG_IPC_RC_OK ||
+	    strcmp(out, "antigravity://open?id=1") != 0) {
+		fprintf(stderr, "FAIL deep-link\n");
+		return 1;
+	}
+	if (csg_ipc_dispatch(&rt, "shell:open-external", NULL, "https://antigravity.google", out, sizeof(out)) != CSG_IPC_RC_OK ||
+	    rt.external_opened != 1u) {
+		fprintf(stderr, "FAIL shell:open-external\n");
+		return 1;
+	}
+	if (csg_ipc_dispatch(&rt, "agy-browser:open", NULL, NULL, out, sizeof(out)) != CSG_IPC_RC_ERR_DANGLING) {
+		fprintf(stderr, "FAIL dangling channel detection\n");
+		return 1;
+	}
+	if (csg_ipc_dispatch(&rt, "webview:get-memory-usage", NULL, NULL, out, sizeof(out)) != CSG_IPC_RC_ERR_HOST_ONLY) {
+		fprintf(stderr, "FAIL host-only channel detection\n");
+		return 1;
+	}
+	if (csg_ipc_dispatch(&rt, "nonexistent:channel", NULL, NULL, out, sizeof(out)) != CSG_IPC_RC_ERR_UNKNOWN_CH) {
+		fprintf(stderr, "FAIL unknown channel detection\n");
+		return 1;
+	}
+
 	printf("PASS test_uikit_ipc nodes=%zu tokens=%zu events=%zu channels=%zu dangling=%zu "
-	       "bundle49=%zu routes=%zu patch_bytes=%u allocs=%llu\n",
+	       "bundle49=%zu routes=%zu dispatched=%u patch_bytes=%u allocs=%llu\n",
 	       s->node_count, s->token_count, s->event_count, ch_count, dangling,
-	       b49_count, route_count, patch_bytes, (unsigned long long)vdom.alloc_count);
+	       b49_count, route_count, rt.dispatched_count, patch_bytes,
+	       (unsigned long long)vdom.alloc_count);
 	return 0;
 }

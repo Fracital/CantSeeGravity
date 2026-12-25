@@ -68,6 +68,7 @@
         <span>Running...</span>
       </span>
       <span id="terminal-exit-code" data-testid="terminal-exit-code" class="ml-2 text-xs font-mono text-muted-foreground"></span>
+      <span id="terminal-password-warning" data-testid="terminal-password-warning" role="note" aria-label="Password prompts are blocked" class="csg-term-hidden ml-2 inline-flex items-center text-xs text-muted-foreground"></span>
 
       <div id="bottom-terminal-panel-spacer" data-testid="bottom-terminal-panel-spacer" class="flex-1"></div>
 
@@ -131,14 +132,22 @@
       </button>
     </header>
 
-    <!-- Verbatim SCe body: split terminal container + optional w-48 process sidebar -->
+    <!-- Verbatim SCe body: terminal-tab-surface + split terminal container + optional w-48 process sidebar -->
     <div id="bottom-terminal-panel-body" data-testid="bottom-terminal-panel-body" class="flex-1 min-h-0 min-w-0 flex flex-row relative">
-      <div id="terminal-split-container" data-testid="terminal-split-container" class="flex flex-row w-full h-full min-w-0 min-h-0 flex-1"></div>
+      <div id="terminal-tab-surface" data-testid="terminal-tab-surface" class="w-full h-full relative min-h-0 min-w-0 overflow-hidden flex-1">
+        <div id="terminal-split-container" data-testid="terminal-split-container" class="flex flex-row w-full h-full min-w-0 min-h-0 flex-1"></div>
+        <div id="terminal-tab-connecting" data-testid="terminal-tab-connecting" class="csg-term-hidden absolute inset-0 flex items-center justify-center h-full opacity-50 bg-background">Connecting...</div>
+      </div>
 
-      <!-- Verbatim XBe @11744366: process list sidebar (shown when >=2 groups) -->
+      <!-- Verbatim XBe @11744366 + terminals-and-tasks-sidebar (main.js L23175) -->
       <aside id="bottom-terminal-panel-sidebar" data-testid="bottom-terminal-panel-sidebar" data-find-ignore="true" class="csg-term-hidden w-48 shrink-0 h-full border-l border-border bg-background flex flex-col min-h-0">
-        <div data-csg-role="sidebar-list" class="flex-1 overflow-y-auto py-1.5 flex flex-col gap-0.5"></div>
+        <div id="terminals-and-tasks-sidebar" data-testid="terminals-and-tasks-sidebar" class="flex flex-col gap-px overflow-y-auto h-full w-full bg-background px-1 py-2">
+          <div data-csg-role="sidebar-list" class="flex-1 overflow-y-auto py-1.5 flex flex-col gap-0.5"></div>
+        </div>
       </aside>
+
+      <!-- Verbatim rLe @12212831: /terminal-standalone route host -->
+      <div id="standalone-terminal-view" data-testid="standalone-terminal-view" class="csg-term-hidden flex h-[100dvh] w-screen flex-col overflow-hidden bg-background"></div>
 
       <!-- Verbatim SCe empty state -->
       <div data-csg-role="empty-state" class="csg-term-hidden absolute inset-0 flex flex-col items-center justify-center gap-3 text-muted-foreground bg-background">

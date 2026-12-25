@@ -40,7 +40,7 @@ int main(void) {
 	CHECK(feq(desc->viewport_w, 1829.0f) && feq(desc->viewport_h, 983.0f));
 	CHECK(desc->menu_count == 10u);
 	CHECK(surf->node_count <= CSG_VDOM_MAX_NODES);
-	CHECK(surf->node_count == 92u);
+	CHECK(surf->node_count == 128u);
 	CHECK(surf->token_count == 18u);
 	CHECK(surf->event_count == 52u);
 	CHECK(desc->metrics != NULL);

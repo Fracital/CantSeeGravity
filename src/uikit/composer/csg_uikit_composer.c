@@ -1,4 +1,5 @@
 #include "csg_uikit_composer.h"
+#include "csg_uikit_composer_anchors.inc"
 
 /*
  * Static-const Antigravity Composer UI surface descriptor.
@@ -629,6 +630,24 @@ const csg_uikit_composer_desc_t *csg_uikit_composer_descriptor(void) {
 
 bool csg_uikit_composer_show_scope_header(csg_composer_view_kind_t view, bool has_active_conversation) {
 	return (view == CSG_COMPOSER_VIEW_NEW_CONVERSATION) && !has_active_conversation;
+}
+
+size_t csg_uikit_composer_parity_anchor_count(void) {
+	return CSG_COMPOSER_PARITY_ANCHOR_COUNT;
+}
+
+const char *csg_uikit_composer_parity_anchor_testid(size_t index) {
+	if (index >= CSG_COMPOSER_PARITY_ANCHOR_COUNT) {
+		return NULL;
+	}
+	return k_composer_parity_anchors[index].testid;
+}
+
+const char *csg_uikit_composer_parity_anchor_row_id(size_t index) {
+	if (index >= CSG_COMPOSER_PARITY_ANCHOR_COUNT) {
+		return NULL;
+	}
+	return k_composer_parity_anchors[index].row_id;
 }
 
 void csg_uikit_composer_snow_bind(csg_snow_state_t *snow, csg_theme_id_t theme, uint32_t seed) {

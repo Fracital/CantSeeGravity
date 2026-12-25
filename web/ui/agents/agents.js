@@ -35,7 +35,14 @@
     7017: "agents.stop_subagent",
     7018: "agents.toggle_subagent_children",
     7019: "agents.toggle_background_tasks",
-    7020: "agents.toggle_kali_panel"
+    7020: "agents.toggle_kali_panel",
+    7021: "agents.open_embed",
+    7022: "agents.background_task_copy",
+    7023: "agents.background_task_expand",
+    7024: "agents.subagent_permission_source",
+    7025: "agents.subagent_steps_toggle",
+    7026: "agents.subagent_open_full_view",
+    7027: "agents.subagents_see_more"
   });
 
   /* Exact provider native tool tables from src/adapter/csg_tool_adapter.c */
@@ -459,6 +466,7 @@
         '<div class="agy-approval-actions">' +
         '<button type="button" class="agy-btn-primary" id="subagent-approve" data-testid="subagent-approve" data-ap-id="' + ap.id + '">Approve</button>' +
         '<button type="button" class="agy-btn-secondary" id="subagent-deny" data-testid="subagent-deny" data-ap-id="' + ap.id + '">Deny</button>' +
+        '<button type="button" class="agy-btn-secondary" id="subagent-permission-source" data-testid="subagent-permission-source">Local Permissions</button>' +
         "</div></div>"
       );
     }).join("");
@@ -497,6 +505,9 @@
       '<span class="subagent-node-label">' + node.title + "</span>" +
       (hasChildren
         ? '<button type="button" class="subagent-mini-btn" data-testid="subagent-expand" data-subagent-expand="' + node.id + '">' + (node.expanded ? "▾" : "▸") + "</button>"
+        : "") +
+      (node.id === "sa-1"
+        ? '<button type="button" class="subagent-mini-btn" id="subagent-steps-toggle" data-testid="subagent-steps-toggle" title="Toggle steps">⋯</button>'
         : "") +
       (node.status === "running"
         ? '<button type="button" class="subagent-mini-btn" data-testid="subagent-stop" data-subagent-stop="' + node.id + '" title="Stop Subagent">◉</button>'
@@ -613,8 +624,13 @@
       '<div class="agy-menu-heading"><span>Model</span>' +
       '<button type="button" class="agy-phase-tab" data-testid="orchestrator-mode" id="orchestrator-mode">' +
       "Orchestrator: " + state.orchestratorMode + "</button></div>" +
+      '<div id="agent-selector-submenu" data-testid="agent-selector-submenu" style="display:flex;align-items:center;justify-content:space-between;padding:4px 10px;font-size:12px">' +
+      '<span id="agent-selector-label" data-testid="agent-selector-label" style="color:var(--muted-foreground)">Agent</span>' +
+      '<span id="agent-selector-option" data-testid="agent-selector-option" style="color:var(--foreground)">Antigravity Orchestrator</span></div>' +
+      '<button type="button" class="agy-menu-item" id="orchestrator-picker-default" data-testid="orchestrator-picker-default">' +
+      '<span>Default</span><span class="agy-pill" id="orchestrator-picker-effort" data-testid="orchestrator-picker-effort">Medium</span></button>' +
       MODELS.map((m) => {
-        const rowId = m.id === "orchestrator-gemini-neon-medium" ? ' id="orchestrator-picker-row-neon"' : (m.id === "claude-sonnet-5-5-medium" ? ' id="orchestrator-picker-row-sonnet"' : "");
+        const rowId = m.id === "gemini-neon-medium" ? ' id="orchestrator-picker-row"' : (m.id === "orchestrator-gemini-neon-medium" ? ' id="orchestrator-picker-row-neon"' : (m.id === "claude-sonnet-5-5-medium" ? ' id="orchestrator-picker-row-sonnet"' : ""));
         return '<button type="button" class="agy-menu-item"' + rowId + ' data-model-id="' + m.id + '" aria-selected="' + (m.id === state.selectedModelId) + '">' +
         '<div class="csg-family-row">' + familyIconHTML(m.family) +
         '<div><div>' + m.label + ' <span style="color:var(--muted-foreground)">' + m.tier + "</span>" +
@@ -836,6 +852,35 @@
       kaliPanel.addEventListener("click", () => {
         kaliPanel.classList.toggle("collapsed");
       });
+    }
+
+    const embedBtn = document.getElementById("agent-embed-open-button");
+    if (embedBtn) {
+      embedBtn.setAttribute("data-csg-action", AGENTS_ACTIONS[7021]);
+      embedBtn.addEventListener("click", () => { embedBtn.textContent = "Opened"; });
+    }
+    const bgCopy = document.getElementById("background-task-command-copy");
+    if (bgCopy) {
+      bgCopy.setAttribute("data-csg-action", AGENTS_ACTIONS[7022]);
+      bgCopy.addEventListener("click", () => {
+        const cmd = document.getElementById("background-task-command");
+        if (cmd && navigator.clipboard) navigator.clipboard.writeText(cmd.textContent).catch(() => {});
+      });
+    }
+    const bgExpand = document.getElementById("background-task-command-expand-toggle");
+    if (bgExpand) {
+      bgExpand.setAttribute("data-csg-action", AGENTS_ACTIONS[7023]);
+      bgExpand.addEventListener("click", () => { state.showBgTasks = !state.showBgTasks; renderAuxPanel(); });
+    }
+    const openFull = document.getElementById("subagent-tab-open-full-view");
+    if (openFull) {
+      openFull.setAttribute("data-csg-action", AGENTS_ACTIONS[7026]);
+      openFull.addEventListener("click", () => { openFull.textContent = "Full view"; });
+    }
+    const seeMore = document.getElementById("subagents-see-more-toggle");
+    if (seeMore) {
+      seeMore.setAttribute("data-csg-action", AGENTS_ACTIONS[7027]);
+      seeMore.addEventListener("click", () => { state.showAllSubagents = !state.showAllSubagents; renderAuxPanel(); });
     }
 
     renderAll();

@@ -137,8 +137,18 @@ enum {
 	CSG_SHORTCUTS_EV_SSH_LOCAL_WINDOW     = 6034
 };
 
+typedef struct csg_shortcut_anchor {
+	const char *checklist_id;
+	const char *test_id;
+	const char *tag;
+	const char *stock_classes;
+	const char *source_locator;
+} csg_shortcut_anchor_t;
+
 const csg_uikit_surface_t    *csg_uikit_shortcuts_surface(void);
 const csg_shortcut_binding_t *csg_uikit_shortcuts_table(size_t *out_count);
+const csg_shortcut_anchor_t  *csg_uikit_shortcuts_anchors(size_t *out_count);
+const csg_shortcut_anchor_t  *csg_uikit_shortcuts_find_anchor(const char *test_id);
 const csg_shortcut_binding_t *csg_uikit_shortcuts_match(uint8_t mods, const char *key,
                                                         bool is_macos,
                                                         csg_shortcut_scope_t scope);

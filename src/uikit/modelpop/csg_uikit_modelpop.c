@@ -589,7 +589,18 @@ static const csg_uikit_node_t k_modelpop_nodes[] = {
 	{ 653u, 625u, "form", "api-keys-form", "csg-api-key-form", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u },
 	{ 654u, 625u, "span", "api-keys-status-badge", "agy-opencode-free-status", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u },
 	{ 655u, 625u, "span", "model-selector-api-key-note", "csg-api-key-note", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u },
-	{ 656u, 625u, "div", "model-selector-empty", "csg-model-empty", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u }
+	{ 656u, 625u, "div", "model-selector-empty", "csg-model-empty", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u },
+	/* 657..666: Remaining Wave 8 PARITY anchors (models-modes-0003, 0005..0011, 0014..0015) */
+	{ 657u, 625u, "section", "api-keys-section", "csg-api-keys-section", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u },
+	{ 658u, 600u, "button", "context-usage-indicator", "csg-context-usage-indicator", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u },
+	{ 659u, 600u, "div", "context-usage-popover", "agy-overlay surface-glass", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u },
+	{ 660u, 659u, "div", "context-usage-panel", "csg-context-usage-panel", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u },
+	{ 661u, 602u, "div", "model-quota-panel", "csg-model-quota-panel", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u },
+	{ 662u, 661u, "span", "model-quota-refreshing", "csg-model-quota-refreshing", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u },
+	{ 663u, 605u, "span", "model-warning-icon", "csg-model-warning-icon", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u },
+	{ 664u, 661u, "div", "models-quota-section", "csg-models-quota-section", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u },
+	{ 665u, 664u, "circle", "quota-progress-circle", "csg-quota-progress-circle", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u },
+	{ 666u, 614u, "div", "thinking-collapsible-content", "csg-thinking-collapsible-content", NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0u, 0u }
 };
 
 /*

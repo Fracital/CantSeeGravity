@@ -179,16 +179,28 @@ async function main() {
     assert.equal(rAv.body.length, 10256);
     assert.equal(sha256(rAv.body), "8e9769ba334120be8307370fe36d0fce84b458534779d2f4e1636f287e21d3bf");
 
-    // Self-hosted WOFF2 font slice check
+    // Self-hosted WOFF2 font slices check (all 100/100 slices verified)
     assert.equal(manifest.fonts.length, 100, "must have 100 self-hosted WOFF2 slices");
-    const font0 = manifest.fonts[0];
-    const rFont = await httpGet(port, font0.url, { "Accept-Encoding": "br, gzip" });
-    assert.equal(rFont.status, 200);
-    assert.equal(rFont.headers["content-type"], "font/woff2");
-    assert.equal(rFont.headers["cache-control"], "public, max-age=31536000, immutable");
-    assert.equal(rFont.headers["content-encoding"], undefined, "woff2 must not be double-compressed");
-    assert.equal(rFont.body.toString("ascii", 0, 4), "wOF2");
-    assert.equal(sha256(rFont.body), font0.sha256);
+    const fontsCss = fs.readFileSync(path.join(__dirname, "css/fonts.css"), "utf8");
+    assert.equal((fontsCss.match(/@font-face\s*\{/g) || []).length, 100, "fonts.css must declare 100 @font-face rules");
+    let woff2Verified = 0;
+    for (const f of manifest.fonts) {
+      const rFont = await httpGet(port, f.url, { "Accept-Encoding": "br, gzip" });
+      assert.equal(rFont.status, 200, `woff2 HTTP 200 failed for ${f.url}`);
+      assert.equal(rFont.headers["content-type"], "font/woff2");
+      assert.equal(rFont.headers["cache-control"], "public, max-age=31536000, immutable");
+      assert.equal(rFont.headers["content-encoding"], undefined, "woff2 must not be double-compressed");
+      assert.equal(rFont.body.toString("ascii", 0, 4), "wOF2", `invalid wOF2 magic for ${f.url}`);
+      assert.equal(sha256(rFont.body), f.sha256, `woff2 sha256 mismatch for ${f.url}`);
+      assert.ok(fontsCss.includes(f.url), `fonts.css missing url ${f.url}`);
+      woff2Verified++;
+    }
+    assert.equal(woff2Verified, 100);
+
+    // Verify web/ui/assets/tokens.css declares all 155 custom properties
+    const tokensCss = fs.readFileSync(path.join(__dirname, "tokens.css"), "utf8");
+    const tokensCssCount = (tokensCss.match(/^\s*--[a-zA-Z0-9_-]+\s*:/gm) || []).length;
+    assert.equal(tokensCssCount, 155, "tokens.css must declare all 155 custom properties");
 
     // First-paint bundle + deferred jetbox head tags (no external Google Fonts CDN)
     const headTags = getHeadTags({ deferJetbox: true });

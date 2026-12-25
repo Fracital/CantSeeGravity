@@ -1,6 +1,7 @@
 #include "../src/ide/csg_family_icons.h"
 #include "../src/ide/csg_geometry.h"
 #include "../src/ide/csg_ide.h"
+#include "../src/ide/csg_multimonitor.h"
 #include "../src/render/csg_krunk_frontend.h"
 #include "../src/render/csg_painter.h"
 #include "../src/sync/csg_sync.h"
@@ -286,6 +287,83 @@ static void test_shell_core_design_rows_and_geometry(void) {
            anchor_count);
 }
 
+typedef struct mm_cb_tally {
+    uint32_t state_calls;
+    uint32_t apply_calls;
+    uint32_t last_pane_count;
+} mm_cb_tally_t;
+
+static void on_mm_state_cb(const csg_mm_state_t *st, void *user) {
+    mm_cb_tally_t *t = (mm_cb_tally_t *)user;
+    if (st && t) t->state_calls++;
+}
+
+static void on_mm_apply_cb(const csg_mm_pane_t *panes, uint32_t count, void *user) {
+    mm_cb_tally_t *t = (mm_cb_tally_t *)user;
+    if (t) {
+        (void)panes;
+        t->apply_calls++;
+        t->last_pane_count = count;
+    }
+}
+
+static void test_multimonitor_bridge_and_ipc(void) {
+    csg_mm_bridge_t br;
+    mm_cb_tally_t tally = {0, 0, 0};
+    csg_mm_init(&br);
+    csg_mm_set_on_state_change(&br, on_mm_state_cb, &tally);
+    csg_mm_set_on_apply_panes(&br, on_mm_apply_cb, &tally);
+
+    size_t ch_count = 0;
+    const char *const *ch = csg_mm_ipc_channels(&ch_count);
+    CHECK(ch != NULL && ch_count == CSG_MM_IPC_CHANNELS);
+    CHECK(csg_mm_has_ipc_channel("agy-multimonitor:apply-panes"));
+    CHECK(csg_mm_has_ipc_channel("agy-multimonitor:get-state"));
+    CHECK(csg_mm_has_ipc_channel("agy-multimonitor:move"));
+    CHECK(csg_mm_has_ipc_channel("agy-multimonitor:pin"));
+    CHECK(csg_mm_has_ipc_channel("agy-multimonitor:rebalance"));
+    CHECK(csg_mm_has_ipc_channel("agy-multimonitor:report-activity"));
+    CHECK(csg_mm_has_ipc_channel("agy-multimonitor:report-panes"));
+    CHECK(csg_mm_has_ipc_channel("agy-multimonitor:resnap"));
+    CHECK(csg_mm_has_ipc_channel("agy-multimonitor:set-enabled"));
+    CHECK(csg_mm_has_ipc_channel("agy-multimonitor:state"));
+    CHECK(csg_mm_has_ipc_channel("agy-multimonitor:swap"));
+    CHECK(csg_mm_has_ipc_channel("agy-multimonitor:update-config"));
+    CHECK(!csg_mm_has_ipc_channel("agy-multimonitor:nonexistent"));
+
+    CHECK(csg_mm_set_enabled(&br, true));
+    CHECK(csg_mm_get_state(&br)->enabled);
+    csg_mm_config_t cfg = { .auto_rebalance = true, .snap_on_focus = false, .max_panes_per_monitor = 3u, .gap_px = 12u };
+    CHECK(csg_mm_update_config(&br, &cfg));
+    CHECK(csg_mm_get_state(&br)->config.max_panes_per_monitor == 3u);
+
+    csg_mm_pane_t panes[2];
+    memset(panes, 0, sizeof(panes));
+    strcpy(panes[0].conversation_id, "conv-a");
+    panes[0].side = CSG_MM_SIDE_PRIMARY;
+    panes[0].w = 900; panes[0].h = 983;
+    strcpy(panes[1].conversation_id, "conv-b");
+    panes[1].side = CSG_MM_SIDE_SECONDARY;
+    panes[1].w = 900; panes[1].h = 983;
+
+    CHECK(csg_mm_report_window_panes(&br, panes, 2u));
+    CHECK(csg_mm_report_activity(&br, "conv-a", 123456789ULL));
+    CHECK(strcmp(csg_mm_get_state(&br)->last_active_conversation, "conv-a") == 0);
+    CHECK(csg_mm_pin_conversation(&br, "conv-a", CSG_MM_SIDE_SECONDARY));
+    CHECK(csg_mm_move_conversation(&br, "conv-b", CSG_MM_SIDE_PRIMARY));
+    CHECK(csg_mm_swap_monitors(&br));
+    CHECK(csg_mm_get_state(&br)->swapped);
+    CHECK(csg_mm_resnap_windows(&br));
+    CHECK(csg_mm_get_state(&br)->resnap_count == 1u);
+    CHECK(csg_mm_rebalance_now(&br));
+    CHECK(csg_mm_get_state(&br)->rebalance_count == 1u);
+    CHECK(csg_mm_get_state(&br)->panes[0].side == CSG_MM_SIDE_SECONDARY);
+    CHECK(tally.state_calls >= 8u && tally.apply_calls >= 4u && tally.last_pane_count == 2u);
+
+    printf("[pass] test_multimonitor_bridge_and_ipc (12/12 channels, state_cb=%u, apply_cb=%u)\n",
+           tally.state_calls, tally.apply_calls);
+}
+
 int main(void) {
     test_arena_and_budget();
     test_ide_idle_zero_work_and_snow();
@@ -293,6 +371,7 @@ int main(void) {
     test_mobile_platform_and_sync();
     test_parity_metrics_themes_and_painter();
     test_shell_core_design_rows_and_geometry();
+    test_multimonitor_bridge_and_ipc();
     printf("ALL IDE CORE TESTS PASSED\n");
     return 0;
 }

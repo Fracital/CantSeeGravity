@@ -884,11 +884,13 @@
       '<input type="text" id="csg-custom-model-filter" class="agy-opencode-filter-input" data-testid="provider-resource-filter" data-action="modelpop.custom.filter" ' +
       'placeholder="Filter detected models by name, family, or provider..." value="' + escapeHtml(snap.filterText) + '"/>' +
       '<div id="csg-custom-model-checklist" class="agy-opencode-checklist">' + rows + "</div>" +
+      '<section data-testid="api-keys-section">' +
       '<form id="csg-api-keys-form" class="csg-api-key-form" data-testid="api-keys-form" data-action="modelpop.apikey.save">' +
       '<input type="text" class="agy-opencode-filter-input" name="endpoint" placeholder="Custom OpenAI/Anthropic/Gemini base URL" value="' + escapeHtml(snap.customEndpoint) + '"/>' +
       '<button type="submit" id="csg-custom-model-detect" class="agy-opencode-action-btn" data-variant="primary" data-action="modelpop.custom.detect_all">Auto-Detect</button>' +
       '<span class="agy-opencode-free-status" data-testid="api-keys-status-badge">' + escapeHtml(snap.customApiKeyStatus) + "</span>" +
       "</form>" +
+      "</section>" +
       '<div class="csg-custom-popup-footer">' +
       '<span style="font-size:11px;color:var(--muted-foreground);" data-testid="model-selector-api-key-note">Synced 1:1 with Settings Models pane and csg_tool_adapter registry.</span>' +
       '<span class="agy-opencode-actions">' +
@@ -897,6 +899,39 @@
       '<button type="button" class="agy-opencode-action-btn" data-variant="primary" data-action="modelpop.popup.close">Done</button>' +
       "</span>" +
       "</div>" +
+      "</div>"
+    );
+  }
+
+  /*
+   * Renders stock quota panel, context usage popover, warning indicator,
+   * and thinking collapsible content (main.js L14905, L14907, L15192, L17336, L17996, L20376-20380).
+   */
+  function renderQuotaAndContextHtml(snap) {
+    const pct = typeof snap.quotaRemainingPct === "number" ? Math.max(0, Math.min(100, snap.quotaRemainingPct)) : 100;
+    const isRefreshing = snap.quotaRefreshing === true;
+    const isLow = pct < 25;
+    const ctxPct = typeof snap.contextUsagePct === "number" ? Math.max(0, Math.min(100, snap.contextUsagePct)) : 12;
+    const r = 13;
+    const circ = 2 * Math.PI * r;
+    const offset = circ * (1 - pct / 100);
+    return (
+      '<div data-testid="model-quota-panel" class="csg-model-quota-panel">' +
+      '<div data-testid="models-quota-section" class="csg-models-quota-section">' +
+      '<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">' +
+      '<circle data-testid="quota-progress-circle" cx="16" cy="16" r="13" fill="transparent" stroke="currentColor" stroke-width="2.5" ' +
+      'stroke-dasharray="' + circ.toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '"></circle>' +
+      "</svg>" +
+      '<span data-testid="model-quota-refreshing" role="status" aria-live="polite" data-active="' + (isRefreshing ? "true" : "false") + '">' +
+      (isRefreshing ? "Refreshing quota..." : (pct + "% remaining")) +
+      "</span>" +
+      '<span data-testid="model-warning-icon" data-low-quota="' + (isLow ? "true" : "false") + '" aria-label="Model quota warning"></span>' +
+      "</div>" +
+      '<button type="button" data-testid="context-usage-indicator" aria-label="Context usage">' + ctxPct + "%</button>" +
+      '<div data-testid="context-usage-popover" class="agy-overlay surface-glass">' +
+      '<div data-testid="context-usage-panel">Context window: ' + ctxPct + "% used</div>" +
+      "</div>" +
+      '<div data-testid="thinking-collapsible-content">Reasoning effort: ' + escapeHtml(snap.effort) + "</div>" +
       "</div>"
     );
   }
@@ -919,6 +954,7 @@
     renderModelPickerHtml: renderModelPickerHtml,
     renderEffortSubmenuHtml: renderEffortSubmenuHtml,
     renderExecModeMenuHtml: renderExecModeMenuHtml,
-    renderCustomPopupHtml: renderCustomPopupHtml
+    renderCustomPopupHtml: renderCustomPopupHtml,
+    renderQuotaAndContextHtml: renderQuotaAndContextHtml
   };
 });

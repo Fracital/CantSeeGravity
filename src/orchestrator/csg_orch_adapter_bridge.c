@@ -1,6 +1,7 @@
 #include "orchestrator/csg_orch_adapter_bridge.h"
 
 #include "adapter/csg_tool_adapter.h"
+#include "providers/csg_harness.h"
 #include "providers/csg_provider.h"
 
 #include <string.h>
@@ -73,4 +74,26 @@ bool csg_orch_translate_tool_call(
 		out->has_param = true;
 	}
 	return true;
+}
+
+bool csg_orch_harness_prepare(
+	uint8_t provider_id,
+	const char *conversation_id,
+	const char *model_id,
+	char out_uuid[37],
+	char *out_ua,
+	size_t out_ua_cap
+) {
+	if (!out_uuid || !out_ua || out_ua_cap == 0u) return false;
+	csg_harness_deterministic_uuid(
+		(conversation_id && conversation_id[0] != '\0') ? conversation_id : "cascade-default",
+		out_uuid
+	);
+	csg_request_ctx_t rctx;
+	memset(&rctx, 0, sizeof(rctx));
+	rctx.conversation_id = conversation_id;
+	rctx.model_id = model_id;
+	rctx.is_stream = true;
+	int n = csg_harness_format_user_agent((csg_provider_id_t)provider_id, &rctx, out_ua, out_ua_cap);
+	return n > 0;
 }

@@ -1,0 +1,66 @@
+{
+  "surface": "shortcut-runtime",
+  "viewport": {
+    "width": 1829,
+    "height": 983
+  },
+  "source": {
+    "c_file": "src/uikit/ports/shortcut-runtime/csg_shortcut_runtime.c",
+    "js_dir": "web/ui/ports/shortcut-runtime",
+    "js_entry": "web/ui/ports/shortcut-runtime/index.html"
+  },
+  "element_count": 1,
+  "testid_count": 0,
+  "css_rules_count": 2,
+  "css_custom_properties": {
+    "--shortcut-surface-id": "16",
+    "--shortcut-event-base": "2700",
+    "--shortcut-event-max": "2899"
+  },
+  "css_var_sources": {
+    "--shortcut-surface-id": "web/ui/ports/shortcut-runtime/shortcut_runtime.css:2",
+    "--shortcut-event-base": "web/ui/ports/shortcut-runtime/shortcut_runtime.css:3",
+    "--shortcut-event-max": "web/ui/ports/shortcut-runtime/shortcut_runtime.css:4"
+  },
+  "elements": [
+    {
+      "selector": "#csg-shortcut-runtime",
+      "tag": "div",
+      "id": "csg-shortcut-runtime",
+      "testid": "",
+      "role": "",
+      "aria_label": "",
+      "text": "",
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "computed": {
+        "display": "block",
+        "position": "fixed",
+        "color": "rgb(0, 0, 0)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderTopWidth": "0px",
+        "borderTopColor": "rgb(0, 0, 0)",
+        "borderTopLeftRadius": "0px",
+        "paddingTop": "0px",
+        "paddingRight": "0px",
+        "paddingBottom": "0px",
+        "paddingLeft": "0px",
+        "fontSize": "16px",
+        "fontWeight": "400",
+        "opacity": "1",
+        "pointerEvents": "none",
+        "zIndex": "auto",
+        "boxShadow": "none",
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "backdropFilter": "none",
+        "scrollbarWidth": "auto"
+      },
+      "source_loc": "web/ui/ports/shortcut-runtime/index.html:9"
+    }
+  ]
+}

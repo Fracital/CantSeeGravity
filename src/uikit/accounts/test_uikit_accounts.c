@@ -1,4 +1,5 @@
 #include "uikit/accounts/csg_uikit_accounts.h"
+#include "uikit/accounts/csg_uikit_accounts_rpc.h"
 #include "web/csg_vdom.h"
 
 #include <math.h>
@@ -215,15 +216,72 @@ static void test_real_account_store_and_oauth_dispatch(void) {
 	CHECK(strcmp(ftier, "Ultra") == 0);
 	CHECK(csg_uikit_accounts_dispatch_event(&store, CSG_ACCT_EV_OPEN_PROFILE_MENU, NULL, now, &res));
 	CHECK(res.selection.account == &store.accounts[idx1]);
+
+	/* 8. Verify all 80 SeatManagementService ConnectRPC handlers + protobuf3 codecs */
+	size_t rpc_count = 0;
+	const csg_seat_mgmt_rpc_t *rpcs = csg_uikit_accounts_seat_rpcs(&rpc_count);
+	CHECK(rpcs != NULL && rpc_count == CSG_SEAT_MGMT_RPC_COUNT);
+
+	csg_seat_rpc_ctx_t rctx;
+	csg_seat_rpc_ctx_init(&rctx, &store, now);
+	for (size_t i = 0; i < rpc_count; ++i) {
+		CHECK(rpcs[i].checklist_id && rpcs[i].rpc_path && rpcs[i].method_name);
+		CHECK(csg_uikit_accounts_find_seat_rpc(rpcs[i].rpc_path) == &rpcs[i]);
+		CHECK(csg_uikit_accounts_find_seat_rpc(rpcs[i].method_name) == &rpcs[i]);
+
+		uint8_t req_buf[128], resp_buf[512];
+		csg_pb_writer_t rw;
+		csg_pb_writer_init(&rw, req_buf, sizeof(req_buf));
+		CHECK(csg_pb_write_string(&rw, 1u, i == 0 ? "Darcy Reed" : rpcs[i].method_name));
+		CHECK(csg_pb_write_uint32(&rw, 3u, 1u));
+		size_t resp_len = 0u;
+		CHECK(csg_uikit_accounts_dispatch_seat_rpc(
+			&rctx, rpcs[i].rpc_path, req_buf, rw.pos,
+			resp_buf, sizeof(resp_buf), &resp_len) == CSG_SEAT_RPC_OK);
+		CHECK(resp_len > 0u);
+
+		/* Decode protobuf3 response & assert non-empty field #1 */
+		csg_pb_reader_t rr;
+		csg_pb_reader_init(&rr, resp_buf, resp_len);
+		uint32_t fnum = 0u;
+		csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
+		CHECK(csg_pb_read_tag(&rr, &fnum, &wt) && fnum == 1u && wt == CSG_PB_WIRE_LEN);
+		const uint8_t *p = NULL; size_t l = 0u;
+		CHECK(csg_pb_read_bytes(&rr, &p, &l) && l > 0u);
+	}
+	CHECK(rctx.requests_handled == CSG_SEAT_MGMT_RPC_COUNT);
+	/* Reject unknown RPC path with 404 and malformed wire bytes with 400 */
+	uint8_t bad_wire[2] = { 0xFFu, 0xFFu };
+	uint8_t tmp_resp[64];
+	size_t tmp_len = 0u;
+	CHECK(csg_uikit_accounts_dispatch_seat_rpc(
+		&rctx, "/exa.seat_management_pb.SeatManagementService/DoesNotExist",
+		NULL, 0u, tmp_resp, sizeof(tmp_resp), &tmp_len) == CSG_SEAT_RPC_NOT_FOUND);
+	CHECK(csg_uikit_accounts_dispatch_seat_rpc(
+		&rctx, "/exa.seat_management_pb.SeatManagementService/UpdateName",
+		bad_wire, sizeof(bad_wire), tmp_resp, sizeof(tmp_resp), &tmp_len) == CSG_SEAT_RPC_INVALID_ARG);
+
+	size_t ck_count = 0;
+	const csg_cookie_import_stage_t *stages = csg_uikit_accounts_cookie_stages(&ck_count);
+	CHECK(stages != NULL && ck_count == CSG_COOKIE_STAGE_COUNT);
+	for (size_t i = 0; i < ck_count; ++i) {
+		CHECK(csg_uikit_accounts_find_cookie_stage(stages[i].stage_slug) == &stages[i]);
+	}
+
+	const csg_gdrive_account_spec_t *gd = csg_uikit_accounts_gdrive_spec();
+	CHECK(gd != NULL && strcmp(gd->checklist_id, "profile-accounts-0004") == 0);
+	CHECK(strcmp(gd->tab_label, "Google Drive") == 0);
 }
 
 int main(void) {
 	test_surface_geometry_and_tokens();
 	test_vdom_mount_zero_alloc();
 	test_real_account_store_and_oauth_dispatch();
-	printf("PASS test_uikit_accounts nodes=%zu tokens=%zu events=%zu providers=8\n",
+	printf("PASS test_uikit_accounts nodes=%zu tokens=%zu events=%zu providers=8 rpcs=%u cookie_stages=%u\n",
 	       csg_uikit_accounts_surface()->node_count,
 	       csg_uikit_accounts_surface()->token_count,
-	       csg_uikit_accounts_surface()->event_count);
+	       csg_uikit_accounts_surface()->event_count,
+	       CSG_SEAT_MGMT_RPC_COUNT,
+	       CSG_COOKIE_STAGE_COUNT);
 	return 0;
 }

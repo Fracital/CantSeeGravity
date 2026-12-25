@@ -8,15 +8,37 @@
   <link rel="stylesheet" href="mobile.css">
 </head>
 <body>
-  <div id="app" class="mobile-shell">
-    <header class="top-bar">
-      <button id="btn-back" class="icon-btn hidden" aria-label="Navigate up">&#x2190;</button>
-      <div class="top-title-group">
-        <span id="dest-title" class="top-title">Google Antigravity</span>
-        <span id="mesh-badge" class="mesh-pill" data-state="disconnected">Mesh offline</span>
+  <div id="app" class="mobile-shell" data-testid="mobile-layout">
+    <header class="top-bar" data-testid="mobile-title-bar">
+      <div class="back-stack-header" data-testid="mobile-back-stack-header">
+        <button id="btn-back" class="icon-btn hidden" aria-label="Navigate up">&#x2190;
+          <span id="back-depth-dots" class="depth-dots" aria-hidden="true" data-testid="mobile-back-depth-dots" data-depth="0"></span>
+        </button>
+        <button id="btn-layer-jump" class="back-stack-trigger" type="button" data-testid="mobile-back-stack-trigger">
+          <span class="back-stack-avatar" data-testid="mobile-back-stack-avatar">AG</span>
+          <span class="back-stack-meta">
+            <span id="dest-eyebrow" class="back-stack-eyebrow" data-testid="mobile-back-stack-eyebrow">cantseegravity</span>
+            <span id="dest-title" class="top-title" data-testid="mobile-back-stack-title">Google Antigravity</span>
+          </span>
+        </button>
       </div>
-      <button id="btn-new-run" class="accent-btn" data-action="nav.new_run">+ Run</button>
+      <div class="top-controls">
+        <button id="btn-env-switcher" class="chip-btn" type="button" data-testid="mobile-environment-switcher">
+          <span data-testid="mobile-deployment-name">cantseegravity</span>
+        </button>
+        <span id="plugin-view-title" class="muted hidden" data-testid="mobile-plugin-view-title">Plugin</span>
+        <span id="mesh-badge" class="mesh-pill" data-state="disconnected">Mesh offline</span>
+        <button id="btn-new-run" class="accent-btn" data-action="nav.new_run">+ Run</button>
+        <span class="avatar-spacer" aria-hidden="true" data-testid="mobile-avatar-spacer"></span>
+      </div>
     </header>
+
+    <div id="layer-jump-backdrop" class="layer-backdrop hidden" data-testid="mobile-layer-jump-backdrop"></div>
+    <div id="layer-jump-viewport" class="layer-viewport hidden" data-testid="mobile-layer-jump-viewport">
+      <div id="layer-jump-sheet" class="layer-sheet" role="dialog" aria-label="Navigation layers" data-testid="mobile-layer-jump-sheet">
+        <button id="layer-jump-current" class="file-row" type="button" data-testid="mobile-layer-jump-current">Google Antigravity</button>
+      </div>
+    </div>
 
     <main id="screen-host" class="screen-host">
       <!-- SavedDestination$Home -->

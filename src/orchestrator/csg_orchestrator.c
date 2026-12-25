@@ -907,6 +907,109 @@ void csg_orch_server_init(
 	s->status = CSG_ORCH_RUN_IDLE;
 	s->phase = CSG_ORCH_PHASE_IDLE;
 	s->fully_idle = true;
+	csg_orch_roles_init_default(&s->roles);
+	csg_orch_conv_registry_init(&s->conv_bindings);
+}
+
+void csg_orch_roles_init_default(csg_orch_model_roles_t *roles) {
+	if (!roles) return;
+	memset(roles, 0, sizeof(*roles));
+	copy_str(roles->orchestrator_model, sizeof(roles->orchestrator_model), "gemini-2.5-pro");
+	copy_str(roles->executor_model, sizeof(roles->executor_model), "gemini-2.5-flash");
+	copy_str(roles->subagent_model, sizeof(roles->subagent_model), "gemini-2.5-flash");
+	roles->coordinator_provider = CSG_ORCH_PROV_ANTIGRAVITY;
+	roles->executor_provider = CSG_ORCH_PROV_ANTIGRAVITY;
+	roles->subagent_provider = CSG_ORCH_PROV_ANTIGRAVITY;
+}
+
+bool csg_orch_roles_validate(const csg_orch_model_roles_t *roles) {
+	if (!roles) return false;
+	if (roles->orchestrator_model[0] == '\0') return false;
+	if (roles->executor_model[0] == '\0') return false;
+	if (roles->subagent_model[0] == '\0') return false;
+	if (roles->coordinator_provider > CSG_ORCH_PROV_FREEBUFF) return false;
+	if (roles->executor_provider > CSG_ORCH_PROV_FREEBUFF) return false;
+	if (roles->subagent_provider > CSG_ORCH_PROV_FREEBUFF) return false;
+	return true;
+}
+
+void csg_orch_conv_registry_init(csg_orch_conv_registry_t *reg) {
+	if (!reg) return;
+	memset(reg, 0, sizeof(*reg));
+}
+
+bool csg_orch_conv_bind(
+	csg_orch_conv_registry_t *reg,
+	const char *conversation_id,
+	const csg_orch_model_roles_t *roles,
+	csg_orch_perm_preset_t perm_preset,
+	csg_orch_page_kind_t page_kind
+) {
+	if (!reg || !conversation_id || conversation_id[0] == '\0' || !csg_orch_roles_validate(roles)) {
+		return false;
+	}
+	for (uint32_t i = 0u; i < CSG_ORCH_MAX_CONVS; i++) {
+		if (reg->slots[i].in_use && strcmp(reg->slots[i].conversation_id, conversation_id) == 0) {
+			reg->slots[i].roles = *roles;
+			reg->slots[i].perm_preset = perm_preset;
+			reg->slots[i].page_kind = page_kind;
+			return true;
+		}
+	}
+	for (uint32_t i = 0u; i < CSG_ORCH_MAX_CONVS; i++) {
+		if (!reg->slots[i].in_use) {
+			reg->slots[i].in_use = true;
+			copy_str(reg->slots[i].conversation_id, sizeof(reg->slots[i].conversation_id), conversation_id);
+			reg->slots[i].roles = *roles;
+			reg->slots[i].perm_preset = perm_preset;
+			reg->slots[i].page_kind = page_kind;
+			reg->slots[i].last_turn_id = 0u;
+			reg->count++;
+			return true;
+		}
+	}
+	return false;
+}
+
+const csg_orch_conv_binding_t *csg_orch_conv_restore(
+	const csg_orch_conv_registry_t *reg,
+	const char *conversation_id
+) {
+	if (!reg || !conversation_id || conversation_id[0] == '\0') return NULL;
+	for (uint32_t i = 0u; i < CSG_ORCH_MAX_CONVS; i++) {
+		if (reg->slots[i].in_use && strcmp(reg->slots[i].conversation_id, conversation_id) == 0) {
+			return &reg->slots[i];
+		}
+	}
+	return NULL;
+}
+
+bool csg_orch_dispatch_for_role(
+	const csg_orch_model_roles_t *roles,
+	const char *conversation_id,
+	csg_orch_dispatch_role_t role,
+	csg_orch_dispatch_target_t *out
+) {
+	if (!roles || !out || !csg_orch_roles_validate(roles)) return false;
+	memset(out, 0, sizeof(*out));
+	if (role == CSG_ORCH_ROLE_EXECUTOR) {
+		out->provider_id = roles->executor_provider;
+		out->model_id = roles->executor_model;
+	} else if (role == CSG_ORCH_ROLE_SUBAGENT) {
+		out->provider_id = roles->subagent_provider;
+		out->model_id = roles->subagent_model;
+	} else {
+		out->provider_id = roles->coordinator_provider;
+		out->model_id = roles->orchestrator_model;
+	}
+	return csg_orch_harness_prepare(
+		out->provider_id,
+		conversation_id,
+		out->model_id,
+		out->session_uuid,
+		out->user_agent,
+		sizeof(out->user_agent)
+	);
 }
 
 void csg_orch_server_set_turn_script(

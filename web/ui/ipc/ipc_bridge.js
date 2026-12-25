@@ -109,6 +109,89 @@
     };
   }
 
+  /* ipc-storage-0003: window.agent (preload.js L77-L79, L1967) */
+  var activeAgentCount = 0;
+  if (!window.agent) {
+    window.agent = {
+      updateActiveAgentCount: function (count) {
+        activeAgentCount = Number(count) || 0;
+        return Promise.resolve(activeAgentCount);
+      },
+      getActiveAgentCount: function () {
+        return activeAgentCount;
+      },
+    };
+  }
+
+  /* ipc-storage-0004: window.extensions (preload.js L62-L64, L1971) */
+  var extensionAuthorities = {};
+  if (!window.extensions) {
+    window.extensions = {
+      sendAuthorities: function (authoritiesMap) {
+        extensionAuthorities = authoritiesMap && typeof authoritiesMap === "object"
+          ? Object.assign({}, authoritiesMap)
+          : {};
+        return Promise.resolve();
+      },
+    };
+  }
+
+  /* ipc-storage-0005: window.electronNative (preload.js L152-L328) */
+  if (!window.electronNative) {
+    window.electronNative = {
+      getZoomLevel: function () { return 1; },
+      openExternal: function (url) {
+        if (typeof url === "string" && /^https?:\/\//i.test(url)) {
+          if (typeof window.open === "function") window.open(url, "_blank", "noopener,noreferrer");
+        }
+        return Promise.resolve();
+      },
+      revealInFilePicker: function () { return Promise.resolve(); },
+      minimize: function () { return Promise.resolve(); },
+      maximize: function () { return Promise.resolve(); },
+      unmaximize: function () { return Promise.resolve(); },
+      isMaximized: function () { return Promise.resolve(false); },
+      close: function () { return Promise.resolve(); },
+      zoomIn: function () {},
+      zoomOut: function () {},
+      resetZoom: function () {},
+      onMaximizedChange: function () { return function () {}; },
+    };
+  }
+
+  /* ipc-storage-0007: window.dialog (preload.js L29-L32, L2009) */
+  if (!window.dialog) {
+    window.dialog = {
+      showOpenDialog: function () { return Promise.resolve(null); },
+      showOpenMultipleFolderDialog: function () { return Promise.resolve([]); },
+    };
+  }
+
+  /* ipc-storage-0008: window.logs (preload.js L59-L61, L2010) */
+  var logBuffer = ["[csg-ipc] web preload bridge initialized"];
+  if (!window.logs) {
+    window.logs = {
+      getElectronLogs: function () { return Promise.resolve(logBuffer.join("\n")); },
+    };
+  }
+
+  /* ipc-storage-0009: window.deepLink (preload.js L65-L76, L2011) */
+  var storedDeepLink = null;
+  var deepLinkListeners = new Set();
+  if (!window.deepLink) {
+    window.deepLink = {
+      onDeepLink: function (callback) {
+        deepLinkListeners.add(callback);
+        return function () { deepLinkListeners.delete(callback); };
+      },
+      getStoredDeepLink: function () { return Promise.resolve(storedDeepLink); },
+      _deliver: function (url) {
+        storedDeepLink = url;
+        deepLinkListeners.forEach(function (cb) { cb(url); });
+      },
+    };
+  }
+
   /* Wire preview controls when loaded as standalone HTML */
   var viewport = document.getElementById("toast-viewport");
   if (viewport) {

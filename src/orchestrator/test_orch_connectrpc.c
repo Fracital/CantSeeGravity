@@ -1,9 +1,26 @@
 #undef NDEBUG
 #include "orchestrator/csg_orch_connectrpc.h"
+#include "orchestrator/csg_orch_ls_batch1.h"
+#include "uikit/accounts/csg_uikit_accounts_rpc.h"
 
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+
+static csg_connect_status_t seat_rpc_adapter(
+	void *delegate_ctx,
+	const char *rpc_path,
+	const uint8_t *req_buf,
+	size_t req_len,
+	uint8_t *resp_buf,
+	size_t resp_cap,
+	size_t *resp_len_out
+) {
+	csg_seat_rpc_status_t st = csg_uikit_accounts_dispatch_seat_rpc(
+		(csg_seat_rpc_ctx_t *)delegate_ctx, rpc_path, req_buf, req_len, resp_buf, resp_cap, resp_len_out
+	);
+	return (csg_connect_status_t)st;
+}
 
 static bool write_sub(csg_pb_writer_t *w, uint32_t fnum, const uint8_t *b, size_t len) {
 	if (!csg_pb_write_tag(w, fnum, CSG_PB_WIRE_LEN)) return false;
@@ -12,6 +29,21 @@ static bool write_sub(csg_pb_writer_t *w, uint32_t fnum, const uint8_t *b, size_
 	if (len > 0u) memcpy(w->buf + w->pos, b, len);
 	w->pos += len;
 	return true;
+}
+
+static csg_connect_status_t ls_batch1_adapter(
+	void *delegate_ctx,
+	const char *rpc_path,
+	const uint8_t *req_buf,
+	size_t req_len,
+	uint8_t *resp_buf,
+	size_t resp_cap,
+	size_t *resp_len_out
+) {
+	csg_ls_rpc_status_t st = csg_ls_batch1_dispatch(
+		(csg_ls_rpc_ctx_t *)delegate_ctx, rpc_path, req_buf, req_len, resp_buf, resp_cap, resp_len_out
+	);
+	return (csg_connect_status_t)st;
 }
 
 int main(void) {
@@ -148,12 +180,63 @@ int main(void) {
 	       "/exa.language_server_pb.LanguageServerService/ConvertTrajectoryToMarkdown",
 	       NULL, 0u, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK && resp_len > 16u);
 
-	/* 8. Unknown RPC -> 501 UNIMPLEMENTED */
+	/* 8. SeatManagementService delegation to @ui-accounts (80 RPCs) */
+	static csg_account_store_t seat_store;
+	static csg_seat_rpc_ctx_t seat_ctx;
+	csg_accounts_init(&seat_store);
+	csg_accounts_add(&seat_store, "acct-1", "darcy@cantseegravity.dev",
+	                 "Darcy", "primary", "antigravity", CSG_ROLE_PRIMARY, NULL);
+	csg_seat_rpc_ctx_init(&seat_ctx, &seat_store, 1700000000);
+	csg_orch_rpc_set_seat_delegate(&rctx, seat_rpc_adapter, &seat_ctx);
+
+	csg_pb_writer_init(&w, pb_req, sizeof(pb_req));
+	csg_pb_write_string(&w, 1u, "darcy-reed");
+	assert(csg_orch_connectrpc_dispatch(&rctx,
+	       "/exa.seat_management_pb.SeatManagementService/UpdateUsername",
+	       pb_req, w.pos, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+	assert(rctx.seat_delegated_handled == 1u);
+	assert(strcmp(seat_ctx.username, "darcy-reed") == 0);
+
+	/* 9. LanguageServerService Batch 1 delegation (all 100 JS-called RPCs + 400 malformed rejection) */
+	static csg_ls_rpc_ctx_t ls_ctx;
+	csg_ls_rpc_ctx_init(&ls_ctx, &seat_store, 1700000000);
+	csg_orch_rpc_set_ls_batch_delegate(&rctx, ls_batch1_adapter, &ls_ctx);
+
+	size_t b1_count = 0u;
+	const csg_ls_rpc_entry_t *b1 = csg_ls_batch1_rpcs(&b1_count);
+	assert(b1 != NULL && b1_count == 100u);
+	for (size_t i = 0u; i < b1_count; i++) {
+		csg_pb_writer_init(&w, pb_req, sizeof(pb_req));
+		csg_pb_write_string(&w, 1u, "arg-value");
+		assert(csg_orch_connectrpc_dispatch(&rctx, b1[i].rpc_path,
+		       pb_req, w.pos, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+		assert(resp_len > 0u);
+	}
+
+	size_t b2_count = 0u;
+	const csg_ls_rpc_entry_t *b2 = csg_ls_batch2_rpcs(&b2_count);
+	assert(b2 != NULL && b2_count == 187u);
+	for (size_t i = 0u; i < b2_count; i++) {
+		csg_pb_writer_init(&w, pb_req, sizeof(pb_req));
+		csg_pb_write_string(&w, 1u, "arg-value");
+		assert(csg_orch_connectrpc_dispatch(&rctx, b2[i].rpc_path,
+		       pb_req, w.pos, resp, sizeof(resp), &resp_len) == CSG_CONNECT_OK);
+		assert(resp_len > 0u);
+	}
+	assert(rctx.ls_batch_delegated_handled == 287u);
+
+	/* Malformed protobuf3 wire bytes (truncated varint) -> 400 INVALID_ARG */
+	static const uint8_t bad_pb[2] = { 0x0Au, 0x7Fu };
+	assert(csg_orch_connectrpc_dispatch(&rctx, b1[0].rpc_path,
+	       bad_pb, sizeof(bad_pb), resp, sizeof(resp), &resp_len) == CSG_CONNECT_INVALID_ARG);
+
+	/* 10. Unknown RPC -> 501 UNIMPLEMENTED */
 	assert(csg_orch_connectrpc_dispatch(&rctx,
 	       "/exa.language_server_pb.LanguageServerService/NonExistentRpc",
 	       NULL, 0u, resp, sizeof(resp), &resp_len) == CSG_CONNECT_UNIMPLEMENTED);
 
-	printf("PASS test_orch_connectrpc routes=%zu handled=%u stream_frames=%u proto_v1=ok allocs=0\n",
-	       route_count, rctx.requests_handled, rctx.streaming_frames_emitted);
+	printf("PASS test_orch_connectrpc core=%zu seat_delegated=%u ls_batches=%zu+%zu total_handled=%u stream_frames=%u proto_v1=ok allocs=0\n",
+	       route_count, rctx.seat_delegated_handled, b1_count, b2_count,
+	       rctx.requests_handled, rctx.streaming_frames_emitted);
 	return 0;
 }

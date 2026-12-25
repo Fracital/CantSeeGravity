@@ -467,6 +467,141 @@ static const csg_uikit_node_t k_terminal_nodes[] = {
 		.h          = 0.0f,
 		.event_id   = CSG_TERM_EV_SIDE_QUESTION,
 		.event_mask = CSG_TERM_EVMASK_CLICK
+	},
+	/* 31: Standalone terminal view route - rLe @12212831 (/terminal-standalone) */
+	{
+		.id         = CSG_TERM_NODE_STANDALONE_VIEW,
+		.parent_id  = CSG_TERM_NODE_ROOT,
+		.tag        = "div",
+		.dom_id     = "standalone-terminal-view",
+		.classes    = "flex h-[100dvh] w-screen flex-col overflow-hidden bg-background csg-term-hidden",
+		.text       = "",
+		.x          = 0.0f,
+		.y          = 0.0f,
+		.w          = 0.0f,
+		.h          = 0.0f,
+		.event_id   = 0,
+		.event_mask = 0
+	},
+	/* 32: Terminal tab surface - QCe main.js L23047 */
+	{
+		.id         = CSG_TERM_NODE_TAB_SURFACE,
+		.parent_id  = CSG_TERM_NODE_BODY,
+		.tag        = "div",
+		.dom_id     = "terminal-tab-surface",
+		.classes    = "w-full h-full relative min-h-0 min-w-0 overflow-hidden flex-1",
+		.text       = "",
+		.x          = 0.0f,
+		.y          = 700.0f,
+		.w          = 1829.0f,
+		.h          = 283.0f,
+		.event_id   = 0,
+		.event_mask = 0
+	},
+	/* 33: Terminal tab connecting state - RCe main.js L23050 */
+	{
+		.id         = CSG_TERM_NODE_TAB_CONNECTING,
+		.parent_id  = CSG_TERM_NODE_TAB_SURFACE,
+		.tag        = "div",
+		.dom_id     = "terminal-tab-connecting",
+		.classes    = "flex items-center justify-center h-full opacity-50 csg-term-hidden",
+		.text       = "Connecting...",
+		.x          = 0.0f,
+		.y          = 0.0f,
+		.w          = 0.0f,
+		.h          = 0.0f,
+		.event_id   = 0,
+		.event_mask = 0
+	},
+	/* 34: Active terminal wrapper - NCe main.js L23037 */
+	{
+		.id         = CSG_TERM_NODE_ACTIVE,
+		.parent_id  = CSG_TERM_NODE_PANE_PRIMARY,
+		.tag        = "div",
+		.dom_id     = "terminal-active",
+		.classes    = "w-full h-full relative",
+		.text       = "",
+		.x          = 0.0f,
+		.y          = 700.0f,
+		.w          = 1829.0f,
+		.h          = 283.0f,
+		.event_id   = 0,
+		.event_mask = 0
+	},
+	/* 35: Password prompt blocked alert - NCe main.js L23038 */
+	{
+		.id         = CSG_TERM_NODE_PW_BLOCKED,
+		.parent_id  = CSG_TERM_NODE_ACTIVE,
+		.tag        = "div",
+		.dom_id     = "terminal-password-prompt-blocked",
+		.classes    = "absolute inset-x-3 top-2 z-20 rounded-lg border bg-card p-3 shadow-lg flex flex-col gap-2 text-sm text-foreground csg-term-hidden",
+		.text       = "Password prompt blocked",
+		.x          = 0.0f,
+		.y          = 0.0f,
+		.w          = 0.0f,
+		.h          = 0.0f,
+		.event_id   = 0,
+		.event_mask = 0
+	},
+	/* 36: Allow next non-corp password button - NCe main.js L23040 */
+	{
+		.id         = CSG_TERM_NODE_PW_ALLOW_NON_CORP,
+		.parent_id  = CSG_TERM_NODE_PW_BLOCKED,
+		.tag        = "button",
+		.dom_id     = "terminal-allow-non-corp-password",
+		.classes    = "px-2.5 py-1 rounded-md bg-secondary text-foreground text-sm",
+		.text       = "Allow Next Non-Corp Prompt",
+		.x          = 0.0f,
+		.y          = 0.0f,
+		.w          = 0.0f,
+		.h          = 0.0f,
+		.event_id   = CSG_TERM_EV_ALLOW_NON_CORP_PW,
+		.event_mask = CSG_TERM_EVMASK_CLICK
+	},
+	/* 37: Dismiss password warning button - NCe main.js L23041 */
+	{
+		.id         = CSG_TERM_NODE_PW_DISMISS,
+		.parent_id  = CSG_TERM_NODE_PW_BLOCKED,
+		.tag        = "button",
+		.dom_id     = "terminal-dismiss-password-warning",
+		.classes    = "px-2.5 py-1 rounded-md text-muted-foreground hover:text-foreground transition-colors",
+		.text       = "Dismiss",
+		.x          = 0.0f,
+		.y          = 0.0f,
+		.w          = 0.0f,
+		.h          = 0.0f,
+		.event_id   = CSG_TERM_EV_DISMISS_PW_WARN,
+		.event_mask = CSG_TERM_EVMASK_CLICK
+	},
+	/* 38: Password warning note indicator - GFe main.js L23228 */
+	{
+		.id         = CSG_TERM_NODE_PW_WARNING,
+		.parent_id  = CSG_TERM_NODE_HEADER,
+		.tag        = "span",
+		.dom_id     = "terminal-password-warning",
+		.classes    = "csg-term-hidden inline-flex items-center text-xs text-muted-foreground",
+		.text       = "",
+		.x          = 0.0f,
+		.y          = 0.0f,
+		.w          = 0.0f,
+		.h          = 0.0f,
+		.event_id   = 0,
+		.event_mask = 0
+	},
+	/* 39: Terminals and tasks sidebar - main.js L23175 */
+	{
+		.id         = CSG_TERM_NODE_TASKS_SIDEBAR,
+		.parent_id  = CSG_TERM_NODE_SIDEBAR,
+		.tag        = "div",
+		.dom_id     = "terminals-and-tasks-sidebar",
+		.classes    = "flex flex-col gap-px overflow-y-auto h-full w-full bg-background px-1 py-2",
+		.text       = "",
+		.x          = 0.0f,
+		.y          = 0.0f,
+		.w          = 0.0f,
+		.h          = 0.0f,
+		.event_id   = 0,
+		.event_mask = 0
 	}
 };
 
@@ -509,7 +644,9 @@ static const csg_uikit_event_binding_t k_terminal_events[] = {
 	{ CSG_TERM_EV_COPY_COMMAND,     "click",   "terminal.copy_command" },
 	{ CSG_TERM_EV_QUOTE_SELECTION,  "click",   "terminal.send_selection_to_agent" },
 	{ CSG_TERM_EV_SIDE_QUESTION,    "click",   "terminal.side_question_selection" },
-	{ CSG_TERM_EV_RESIZE_PANEL,     "click",   "terminal.resize_panel" }
+	{ CSG_TERM_EV_RESIZE_PANEL,     "click",   "terminal.resize_panel" },
+	{ CSG_TERM_EV_ALLOW_NON_CORP_PW,"click",   "terminal.allow_non_corp_password" },
+	{ CSG_TERM_EV_DISMISS_PW_WARN,  "click",   "terminal.dismiss_password_warning" }
 };
 
 static const csg_uikit_surface_t k_terminal_surface = {

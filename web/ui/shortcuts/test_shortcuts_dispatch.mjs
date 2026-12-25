@@ -69,6 +69,59 @@ if (ipcs.length !== ipcHit) {
   throw new Error(`Expected ${ipcHit} IPC invocations, got ${ipcs.length}`);
 }
 
+/* Verify all 14 stock DOM anchor specs & palette sort/filter/delete semantics */
+const expectedAnchors = [
+  "ask-question-shortcut-badge",
+  "ask-question-writein-shortcut-badge",
+  "breadcrumb-collapsible-label",
+  "breadcrumb-name-skeleton",
+  "breadcrumb-segment",
+  "empty-file-open-shortcut",
+  "palette-conversation-icon",
+  "palette-delete-button",
+  "palette-filter-archived",
+  "palette-filter-scheduled",
+  "palette-filter-unread",
+  "palette-sort-last_updated",
+  "palette-sort-last_user_prompt",
+  "sidebar-row-shortcut-badge"
+];
+if (!Array.isArray(sandbox.CSG_SHORTCUT_ANCHOR_SPECS) || sandbox.CSG_SHORTCUT_ANCHOR_SPECS.length !== 14) {
+  throw new Error(`Expected 14 CSG_SHORTCUT_ANCHOR_SPECS, got ${sandbox.CSG_SHORTCUT_ANCHOR_SPECS && sandbox.CSG_SHORTCUT_ANCHOR_SPECS.length}`);
+}
+for (const tid of expectedAnchors) {
+  const spec = sandbox.CSG_SHORTCUT_ANCHOR_SPECS.find((a) => a.testId === tid);
+  if (!spec || !spec.checklistId || !spec.cls) {
+    throw new Error(`Missing anchor spec for ${tid}`);
+  }
+}
+
+/* Verify palette sort (last_updated vs last_user_prompt), filter (unread/archived/scheduled), and delete */
+ctrl.setMode("Conversations");
+const beforeSortFirst = ctrl.buildGroups()[0].items[0].id;
+if (!ctrl.setSortBy("last_user_prompt")) throw new Error("setSortBy(last_user_prompt) failed");
+const afterSortFirst = ctrl.buildGroups()[0].items[0].id;
+if (beforeSortFirst === afterSortFirst) throw new Error(`Sort order did not change: ${beforeSortFirst} vs ${afterSortFirst}`);
+ctrl.setSortBy("last_updated");
+
+if (!ctrl.toggleFilter("unread")) throw new Error("toggleFilter(unread) failed");
+const unreadCount = ctrl.buildGroups()[0].items.length;
+if (unreadCount === 0 || unreadCount >= 13) throw new Error(`Unexpected unread filtered count: ${unreadCount}`);
+ctrl.toggleFilter("unread");
+
+if (!ctrl.toggleFilter("archived")) throw new Error("toggleFilter(archived) failed");
+if (ctrl.buildGroups().length !== 0) throw new Error("Expected 0 archived conversations initially");
+ctrl.toggleFilter("archived");
+
+if (!ctrl.toggleFilter("scheduled")) throw new Error("toggleFilter(scheduled) failed");
+if (ctrl.buildGroups().length !== 0) throw new Error("Expected 0 scheduled conversations initially");
+ctrl.toggleFilter("scheduled");
+
+const delRes = ctrl.dispatchAction("palette.deleteConversation", { id: "conv:kewl" });
+if (!delRes || !delRes.payload || !delRes.payload.removed) {
+  throw new Error("palette.deleteConversation did not remove conv:kewl");
+}
+
 console.log(
-  `PASS test_shortcuts_dispatch total=${fired.length} routes=${routesHit} ipc=${ipcHit} palette=${paletteHit} overlay=${overlayHit} actions=${actionHit} unique_routes=${[...new Set(routed)].join(",")}`
+  `PASS test_shortcuts_dispatch total=${fired.length} anchors=14 sort_filter_delete=ok routes=${routesHit} ipc=${ipcHit} palette=${paletteHit} overlay=${overlayHit} actions=${actionHit} unique_routes=${[...new Set(routed)].join(",")}`
 );

@@ -112,6 +112,7 @@ for (const tid of [
   "custom-api-model-popup",
   "provider-resource-list",
   "provider-resource-filter",
+  "api-keys-section",
   "api-keys-form",
   "api-keys-status-badge",
   "model-selector-api-key-note"
@@ -119,4 +120,19 @@ for (const tid of [
   assert.ok(popupHtml.includes(`data-testid="${tid}"`), `Missing popup data-testid=${tid}`);
 }
 
-console.log("[PASS] test_modelpop.mjs (7 providers, 14 families, 16+1 detected models, all DOM anchors verified)");
+const quotaCtxHtml = api.renderQuotaAndContextHtml(snap);
+for (const tid of [
+  "model-quota-panel",
+  "models-quota-section",
+  "quota-progress-circle",
+  "model-quota-refreshing",
+  "model-warning-icon",
+  "context-usage-indicator",
+  "context-usage-popover",
+  "context-usage-panel",
+  "thinking-collapsible-content"
+]) {
+  assert.ok(quotaCtxHtml.includes(`data-testid="${tid}"`), `Missing quota/context data-testid=${tid}`);
+}
+
+console.log("[PASS] test_modelpop.mjs (7 providers, 14 families, 16+1 detected models, all 26 checklist anchors verified)");

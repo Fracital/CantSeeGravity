@@ -43,7 +43,7 @@ static void test_descriptor_and_rects(void) {
 	CHECK(desc->abi_version == CSG_UIKIT_MODELPOP_ABI_VERSION);
 	CHECK(feq(desc->viewport_w, 1829.0f) && feq(desc->viewport_h, 983.0f));
 	CHECK(strcmp(surf->name, "modelpop") == 0);
-	CHECK(surf->node_count == 57u);
+	CHECK(surf->node_count == 67u);
 	CHECK(surf->token_count == 16u);
 	CHECK(surf->event_count == 25u);
 

@@ -79,7 +79,8 @@ enum {
 	CSG_SHELL_EV_MORE_ACTIONS     = 1007,
 	CSG_SHELL_EV_TOGGLE_SIDEBAR   = 1008,
 	CSG_SHELL_EV_OPEN_SEARCH      = 1009,
-	CSG_SHELL_EV_TOGGLE_AUX_PANEL = 1010
+	CSG_SHELL_EV_TOGGLE_AUX_PANEL = 1010,
+	CSG_SHELL_EV_SSH_SWITCH_LOCAL = 1011
 };
 
 /* Event bitmask matching 1 << csg_dom_event_type_t in src/web/csg_vdom.h */

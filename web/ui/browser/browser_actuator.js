@@ -318,27 +318,52 @@ export class BrowserActuatorController {
     const serialized = new XMLSerializer().serializeToString(doc.documentElement);
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">` +
       `<foreignObject width="100%" height="100%">${serialized}</foreignObject></svg>`;
-    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
+    const dataSvgUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, w, h);
     try {
       const img = new Image();
+      img.crossOrigin = 'anonymous';
       await new Promise((resolve, reject) => {
         img.onload = resolve;
         img.onerror = reject;
-        img.src = url;
+        img.src = dataSvgUrl;
       });
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, w, h);
       ctx.drawImage(img, 0, 0);
       const dataUrl = canvas.toDataURL('image/png');
       this._log('wcv:capture-page', { impl: 'REAL', tabKey, width: w, height: h, bytes: dataUrl.length });
       return { ok: true, impl: 'REAL', width: w, height: h, dataUrl };
-    } finally {
-      URL.revokeObjectURL(url);
+    } catch {
+      // Fallback: rasterize visible DOM boxes & text directly onto clean Canvas (never tainted)
+      const rootRect = doc.documentElement.getBoundingClientRect();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, w, h);
+      const els = doc.querySelectorAll('h1,h2,h3,p,button,input,div');
+      for (const el of els) {
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        const rx = r.left - rootRect.left;
+        const ry = r.top - rootRect.top;
+        const cs = doc.defaultView?.getComputedStyle(el);
+        if (cs && cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)') {
+          ctx.fillStyle = cs.backgroundColor;
+          ctx.fillRect(rx, ry, r.width, r.height);
+        }
+        const label = el.tagName === 'INPUT' ? (el.value || el.placeholder || '') :
+          (el.children.length === 0 ? (el.textContent || '').trim() : '');
+        if (label) {
+          ctx.fillStyle = (cs && cs.color) || '#111111';
+          ctx.font = (cs && cs.font) || '14px sans-serif';
+          ctx.fillText(label.slice(0, 80), rx + 4, ry + Math.min(r.height - 4, 18));
+        }
+      }
+      const dataUrl = canvas.toDataURL('image/png');
+      this._log('wcv:capture-page', { impl: 'REAL', mode: 'dom-canvas', tabKey, width: w, height: h, bytes: dataUrl.length });
+      return { ok: true, impl: 'REAL', mode: 'dom-canvas', width: w, height: h, dataUrl };
     }
   }
 

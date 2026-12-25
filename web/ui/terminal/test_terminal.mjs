@@ -82,4 +82,38 @@ assert.equal(new TextDecoder().decode(decodedTerm.data), "ls -la\n");
 pkt[30] ^= 0xFF;
 assert.equal(mod.decodeCsgPacket(pkt), null, "CRC-32 should reject corrupted packet");
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok");
+/* 3. Verify Wave 8 parity: terminal-0001..0006, 0007..0011, 0015..0020 */
+const envMod = await import(path.join(__dirname, "terminal_shell_env.js"));
+assert.equal(envMod.LOGIN_SHELL_ENV_WAIT_SEC, 10);
+assert.deepEqual(envMod.LOGIN_SHELLS_READING_STDIN, ["csh", "tcsh"]);
+assert.equal(envMod.LOGIN_SHELL_DROPPED_VARS.length, 11);
+
+const parsedEnv = envMod.parseShellEnvOutput(
+  "noise\n_AGY_SHELL_ENV_DELIMITER_\n\x1b[32mPATH=/usr/bin\x1b[0m\nSSH_CLIENT=1 2 3\nCUSTOM=a'b\n_AGY_SHELL_ENV_DELIMITER_\n"
+);
+assert.deepEqual(parsedEnv, { PATH: "/usr/bin", CUSTOM: "a'b" });
+
+const distros = envMod.parseWslListOutput("  NAME STATE VERSION\r\n* Ubuntu-24.04 Running 2\r\n  docker-desktop Stopped 2\r\n");
+assert.equal(distros.length, 2);
+assert.equal(distros[0].isDefault, true);
+assert.equal(distros[0].supported, true);
+assert.equal(distros[1].supported, false);
+assert.equal(envMod.windowsToDistroPath("C:\\Users\\dev"), "/mnt/c/Users/dev");
+assert.equal(envMod.distroToWindowsPath("Ubuntu-24.04", "/home/dev"), "\\\\wsl.localhost\\Ubuntu-24.04\\home\\dev");
+assert.ok(envMod.buildWslEnvExports({ PATH: "/usr/bin", CUSTOM: "a'b", HOME: "/root" }).includes("export CUSTOM='a'\\''b'"));
+
+/* window.ide & window.wsl bridges (terminal-0001..0005) */
+assert.ok(globalThis.ide && typeof globalThis.ide.isInstalled === "function");
+assert.ok(globalThis.wsl && typeof globalThis.wsl.getState === "function" && typeof globalThis.wsl.connect === "function");
+const ideRes = await globalThis.ide.isInstalled();
+assert.equal(typeof ideRes.installed, "boolean");
+const wslState = await globalThis.wsl.getState();
+assert.equal(Array.isArray(wslState.distros), true);
+await assert.rejects(() => globalThis.wsl.connect(""), TypeError);
+
+/* /terminal-standalone route hydration (terminal-0006) */
+const stRoute = mod.resolveStandaloneRoute({ pathname: "/terminal-standalone", search: "?conversationId=c1&stepIndex=4" });
+assert.deepEqual(stRoute, { route: "/terminal-standalone", conversationId: "c1", stepIndex: 4 });
+assert.ok(mod.PASSWORD_PROMPT_RE.test("Password for user:"));
+
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok");

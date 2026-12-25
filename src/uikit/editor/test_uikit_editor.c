@@ -29,7 +29,7 @@ static void verify_surface(const csg_uikit_surface_t *s) {
 	CHECK(s->name != NULL);
 	CHECK(s->nodes != NULL && s->node_count > 0 && s->node_count <= CSG_VDOM_MAX_NODES);
 	CHECK(s->tokens != NULL && s->token_count == 34u);
-	CHECK(s->events != NULL && s->event_count == 18u);
+	CHECK(s->events != NULL && s->event_count == 24u);
 
 	/* Validate every node fits VDOM fixed buffers and references an earlier parent */
 	for (size_t i = 0; i < s->node_count; i++) {

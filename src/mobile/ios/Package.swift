@@ -22,6 +22,7 @@ let package = Package(
                 "../../../../snow/csg_snow.c",
                 "../../../../sync/csg_sync.c",
                 "../../../csg_mesh.c",
+                "../../../csg_qr.c",
                 "../../../csg_mobile.c"
             ],
             publicHeadersPath: "include",

@@ -259,20 +259,20 @@
       "c_file": "src/uikit/agents/csg_uikit_agents.c",
       "js_dir": "web/ui/agents",
       "js_entry": "web/ui/agents/index.html",
-      "c_node_count": 52,
-      "js_node_count": 57,
+      "c_node_count": 84,
+      "js_node_count": 89,
       "c_token_count": 28,
       "js_token_count": 32,
-      "c_event_count": 20,
+      "c_event_count": 27,
       "node_diff": {
         "c_only": [],
         "js_only": [],
-        "matched": 52
+        "matched": 84
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 30,
-        "matched": 20
+        "js_listener_count": 35,
+        "matched": 27
       },
       "token_diff": {
         "c_only_vs_js": [],
@@ -280,7 +280,7 @@
         "gt_mismatch": []
       },
       "geometry_diff": {
-        "matched_nodes": 52,
+        "matched_nodes": 84,
         "worst_delta": 0,
         "worst_node": {
           "dom_id": "agy-agents-root",
@@ -2021,7 +2021,7 @@
         "worst_delta": 1,
         "worst_node": {
           "dom_id": "csg-composer-workspace-wrap",
-          "c_loc": "src/uikit/composer/csg_uikit_composer.c:147",
+          "c_loc": "src/uikit/composer/csg_uikit_composer.c:148",
           "c_rect": [
             659,
             837,
@@ -2045,7 +2045,7 @@
         "top_deltas": [
           {
             "dom_id": "csg-composer-workspace-wrap",
-            "c_loc": "src/uikit/composer/csg_uikit_composer.c:147",
+            "c_loc": "src/uikit/composer/csg_uikit_composer.c:148",
             "c_rect": [
               659,
               837,
@@ -2068,7 +2068,7 @@
           },
           {
             "dom_id": "csg-composer-workspace-btn",
-            "c_loc": "src/uikit/composer/csg_uikit_composer.c:158",
+            "c_loc": "src/uikit/composer/csg_uikit_composer.c:159",
             "c_rect": [
               659,
               837,
@@ -2091,7 +2091,7 @@
           },
           {
             "dom_id": "csg-composer-workspace-label",
-            "c_loc": "src/uikit/composer/csg_uikit_composer.c:169",
+            "c_loc": "src/uikit/composer/csg_uikit_composer.c:170",
             "c_rect": [
               687,
               841,
@@ -2114,7 +2114,7 @@
           },
           {
             "dom_id": "csg-composer-env-wrap",
-            "c_loc": "src/uikit/composer/csg_uikit_composer.c:180",
+            "c_loc": "src/uikit/composer/csg_uikit_composer.c:181",
             "c_rect": [
               815.34,
               839,
@@ -2137,7 +2137,7 @@
           },
           {
             "dom_id": "csg-composer-env-btn",
-            "c_loc": "src/uikit/composer/csg_uikit_composer.c:191",
+            "c_loc": "src/uikit/composer/csg_uikit_composer.c:192",
             "c_rect": [
               815.34,
               839,
@@ -2160,7 +2160,7 @@
           },
           {
             "dom_id": "csg-composer-env-label",
-            "c_loc": "src/uikit/composer/csg_uikit_composer.c:202",
+            "c_loc": "src/uikit/composer/csg_uikit_composer.c:203",
             "c_rect": [
               835.34,
               843,
@@ -2183,7 +2183,7 @@
           },
           {
             "dom_id": "csg-composer-model-wrap",
-            "c_loc": "src/uikit/composer/csg_uikit_composer.c:349",
+            "c_loc": "src/uikit/composer/csg_uikit_composer.c:350",
             "c_rect": [
               689,
               915,
@@ -2206,7 +2206,7 @@
           },
           {
             "dom_id": "csg-composer-model-btn",
-            "c_loc": "src/uikit/composer/csg_uikit_composer.c:360",
+            "c_loc": "src/uikit/composer/csg_uikit_composer.c:361",
             "c_rect": [
               689,
               915,
@@ -3211,20 +3211,20 @@
       "c_file": "src/uikit/dialogs/csg_uikit_dialogs.c",
       "js_dir": "web/ui/dialogs",
       "js_entry": "web/ui/dialogs/index.html",
-      "c_node_count": 39,
-      "js_node_count": 39,
+      "c_node_count": 57,
+      "js_node_count": 57,
       "c_token_count": 25,
       "js_token_count": 44,
-      "c_event_count": 12,
+      "c_event_count": 20,
       "node_diff": {
         "c_only": [],
         "js_only": [],
-        "matched": 39
+        "matched": 57
       },
       "event_diff": {
         "c_unmatched": [],
         "js_listener_count": 7,
-        "matched": 12
+        "matched": 20
       },
       "token_diff": {
         "c_only_vs_js": [],
@@ -3232,7 +3232,7 @@
         "gt_mismatch": []
       },
       "geometry_diff": {
-        "matched_nodes": 39,
+        "matched_nodes": 57,
         "worst_delta": 0,
         "worst_node": {
           "dom_id": "agy-overlay-root",
@@ -3454,20 +3454,20 @@
       "c_file": "src/uikit/editor/csg_uikit_editor.c",
       "js_dir": "web/ui/editor",
       "js_entry": "web/ui/editor/index.html",
-      "c_node_count": 34,
-      "js_node_count": 34,
+      "c_node_count": 64,
+      "js_node_count": 64,
       "c_token_count": 34,
       "js_token_count": 405,
-      "c_event_count": 18,
+      "c_event_count": 24,
       "node_diff": {
         "c_only": [],
         "js_only": [],
-        "matched": 34
+        "matched": 64
       },
       "event_diff": {
         "c_unmatched": [],
         "js_listener_count": 3,
-        "matched": 18
+        "matched": 24
       },
       "token_diff": {
         "c_only_vs_js": [],
@@ -3475,11 +3475,11 @@
         "gt_mismatch": []
       },
       "geometry_diff": {
-        "matched_nodes": 34,
+        "matched_nodes": 64,
         "worst_delta": 0.05,
         "worst_node": {
           "dom_id": "csg-diff-copy-0",
-          "c_loc": "src/uikit/editor/csg_uikit_editor.c:172",
+          "c_loc": "src/uikit/editor/csg_uikit_editor.c:178",
           "c_rect": [
             1755.5,
             125,
@@ -3503,7 +3503,7 @@
         "top_deltas": [
           {
             "dom_id": "csg-diff-copy-0",
-            "c_loc": "src/uikit/editor/csg_uikit_editor.c:172",
+            "c_loc": "src/uikit/editor/csg_uikit_editor.c:178",
             "c_rect": [
               1755.5,
               125,
@@ -3526,7 +3526,7 @@
           },
           {
             "dom_id": "side-panel-tab-strip-scroller",
-            "c_loc": "src/uikit/editor/csg_uikit_editor.c:100",
+            "c_loc": "src/uikit/editor/csg_uikit_editor.c:106",
             "c_rect": [
               6,
               5.5,
@@ -3549,7 +3549,7 @@
           },
           {
             "dom_id": "csg-tab-file-0",
-            "c_loc": "src/uikit/editor/csg_uikit_editor.c:111",
+            "c_loc": "src/uikit/editor/csg_uikit_editor.c:117",
             "c_rect": [
               196,
               5.5,
@@ -3571,31 +3571,8 @@
             "max_delta": 0.04
           },
           {
-            "dom_id": "csg-diff-summary",
-            "c_loc": "src/uikit/editor/csg_uikit_editor.c:125",
-            "c_rect": [
-              260,
-              80.9,
-              150.8,
-              17.1
-            ],
-            "js_rect": [
-              260,
-              80.92,
-              150.8,
-              17.14
-            ],
-            "delta": [
-              0,
-              0.02,
-              0,
-              0.04
-            ],
-            "max_delta": 0.04
-          },
-          {
             "dom_id": "csg-diff-btn-ws",
-            "c_loc": "src/uikit/editor/csg_uikit_editor.c:135",
+            "c_loc": "src/uikit/editor/csg_uikit_editor.c:141",
             "c_rect": [
               1452.9,
               76.5,
@@ -3618,7 +3595,7 @@
           },
           {
             "dom_id": "csg-diff-btn-wrap",
-            "c_loc": "src/uikit/editor/csg_uikit_editor.c:139",
+            "c_loc": "src/uikit/editor/csg_uikit_editor.c:145",
             "c_rect": [
               1590.9,
               76.5,
@@ -3640,31 +3617,8 @@
             "max_delta": 0.04
           },
           {
-            "dom_id": "csg-diff-file-meta-0",
-            "c_loc": "src/uikit/editor/csg_uikit_editor.c:166",
-            "c_rect": [
-              1606.8,
-              125,
-              199.2,
-              26
-            ],
-            "js_rect": [
-              1606.84,
-              125,
-              199.16,
-              26
-            ],
-            "delta": [
-              0.04,
-              0,
-              -0.04,
-              0
-            ],
-            "max_delta": 0.04
-          },
-          {
             "dom_id": "csg-diff-row-del-0",
-            "c_loc": "src/uikit/editor/csg_uikit_editor.c:201",
+            "c_loc": "src/uikit/editor/csg_uikit_editor.c:207",
             "c_rect": [
               261,
               242.1,
@@ -3681,6 +3635,52 @@
               0,
               -0.04,
               0,
+              -0.01
+            ],
+            "max_delta": 0.04
+          },
+          {
+            "dom_id": "csg-gutter-del-0",
+            "c_loc": "src/uikit/editor/csg_uikit_editor.c:210",
+            "c_rect": [
+              261,
+              242.1,
+              27.4,
+              19.2
+            ],
+            "js_rect": [
+              261,
+              242.06,
+              27.39,
+              19.19
+            ],
+            "delta": [
+              0,
+              -0.04,
+              -0.01,
+              -0.01
+            ],
+            "max_delta": 0.04
+          },
+          {
+            "dom_id": "csg-line-del-0",
+            "c_loc": "src/uikit/editor/csg_uikit_editor.c:214",
+            "c_rect": [
+              288.4,
+              242.1,
+              1527.6,
+              19.2
+            ],
+            "js_rect": [
+              288.39,
+              242.06,
+              1527.61,
+              19.19
+            ],
+            "delta": [
+              -0.01,
+              -0.04,
+              0.01,
               -0.01
             ],
             "max_delta": 0.04
@@ -5088,7 +5088,7 @@
         "worst_delta": 0,
         "worst_node": {
           "dom_id": "ipc-surfaces-root",
-          "c_loc": "src/uikit/ipc/csg_uikit_ipc.c:16",
+          "c_loc": "src/uikit/ipc/csg_uikit_ipc.c:18",
           "c_rect": [
             434.5,
             0,
@@ -5112,7 +5112,7 @@
         "top_deltas": [
           {
             "dom_id": "ipc-surfaces-root",
-            "c_loc": "src/uikit/ipc/csg_uikit_ipc.c:16",
+            "c_loc": "src/uikit/ipc/csg_uikit_ipc.c:18",
             "c_rect": [
               434.5,
               0,
@@ -5135,7 +5135,7 @@
           },
           {
             "dom_id": "toast-viewport",
-            "c_loc": "src/uikit/ipc/csg_uikit_ipc.c:17",
+            "c_loc": "src/uikit/ipc/csg_uikit_ipc.c:19",
             "c_rect": [
               1481,
               971,
@@ -5158,7 +5158,7 @@
           },
           {
             "dom_id": "toast-notification",
-            "c_loc": "src/uikit/ipc/csg_uikit_ipc.c:18",
+            "c_loc": "src/uikit/ipc/csg_uikit_ipc.c:20",
             "c_rect": [
               1481,
               879,
@@ -5181,7 +5181,7 @@
           },
           {
             "dom_id": "toast-notification-content",
-            "c_loc": "src/uikit/ipc/csg_uikit_ipc.c:19",
+            "c_loc": "src/uikit/ipc/csg_uikit_ipc.c:21",
             "c_rect": [
               1482,
               880,
@@ -5204,7 +5204,7 @@
           },
           {
             "dom_id": "toast-notification-agent-avatar",
-            "c_loc": "src/uikit/ipc/csg_uikit_ipc.c:20",
+            "c_loc": "src/uikit/ipc/csg_uikit_ipc.c:22",
             "c_rect": [
               1494,
               894,
@@ -5227,7 +5227,7 @@
           },
           {
             "dom_id": "toast-notification-title",
-            "c_loc": "src/uikit/ipc/csg_uikit_ipc.c:21",
+            "c_loc": "src/uikit/ipc/csg_uikit_ipc.c:23",
             "c_rect": [
               1536,
               892,
@@ -5250,7 +5250,7 @@
           },
           {
             "dom_id": "toast-notification-dismiss",
-            "c_loc": "src/uikit/ipc/csg_uikit_ipc.c:22",
+            "c_loc": "src/uikit/ipc/csg_uikit_ipc.c:24",
             "c_rect": [
               1784,
               892,
@@ -5273,7 +5273,7 @@
           },
           {
             "dom_id": "toast-notification-desc",
-            "c_loc": "src/uikit/ipc/csg_uikit_ipc.c:23",
+            "c_loc": "src/uikit/ipc/csg_uikit_ipc.c:25",
             "c_rect": [
               1536,
               916,
@@ -5792,15 +5792,15 @@
       "c_file": "src/uikit/menus/csg_uikit_menus.c",
       "js_dir": "web/ui/menus",
       "js_entry": "web/ui/menus/index.html",
-      "c_node_count": 92,
-      "js_node_count": 92,
+      "c_node_count": 128,
+      "js_node_count": 128,
       "c_token_count": 18,
       "js_token_count": 389,
       "c_event_count": 52,
       "node_diff": {
         "c_only": [],
         "js_only": [],
-        "matched": 92
+        "matched": 128
       },
       "event_diff": {
         "c_unmatched": [],
@@ -6035,15 +6035,15 @@
       "c_file": "src/uikit/modelpop/csg_uikit_modelpop.c",
       "js_dir": "web/ui/modelpop",
       "js_entry": "web/ui/modelpop/index.html",
-      "c_node_count": 57,
-      "js_node_count": 82,
+      "c_node_count": 67,
+      "js_node_count": 92,
       "c_token_count": 16,
       "js_token_count": 20,
       "c_event_count": 25,
       "node_diff": {
         "c_only": [],
         "js_only": [],
-        "matched": 57
+        "matched": 67
       },
       "event_diff": {
         "c_unmatched": [],
@@ -6938,20 +6938,20 @@
       "c_file": "src/uikit/onboarding/csg_uikit_onboarding.c",
       "js_dir": "web/ui/onboarding",
       "js_entry": "web/ui/onboarding/index.html",
-      "c_node_count": 37,
-      "js_node_count": 37,
+      "c_node_count": 57,
+      "js_node_count": 57,
       "c_token_count": 21,
       "js_token_count": 393,
-      "c_event_count": 17,
+      "c_event_count": 26,
       "node_diff": {
         "c_only": [],
         "js_only": [],
-        "matched": 37
+        "matched": 57
       },
       "event_diff": {
         "c_unmatched": [],
         "js_listener_count": 2,
-        "matched": 17
+        "matched": 26
       },
       "token_diff": {
         "c_only_vs_js": [],
@@ -6959,11 +6959,11 @@
         "gt_mismatch": []
       },
       "geometry_diff": {
-        "matched_nodes": 37,
+        "matched_nodes": 57,
         "worst_delta": 0,
         "worst_node": {
           "dom_id": "csg-onboarding-root",
-          "c_loc": "src/uikit/onboarding/csg_uikit_onboarding.c:87",
+          "c_loc": "src/uikit/onboarding/csg_uikit_onboarding.c:123",
           "c_rect": [
             0,
             0,
@@ -6987,7 +6987,7 @@
         "top_deltas": [
           {
             "dom_id": "csg-onboarding-root",
-            "c_loc": "src/uikit/onboarding/csg_uikit_onboarding.c:87",
+            "c_loc": "src/uikit/onboarding/csg_uikit_onboarding.c:123",
             "c_rect": [
               0,
               0,
@@ -7010,7 +7010,7 @@
           },
           {
             "dom_id": "onboarding-shell",
-            "c_loc": "src/uikit/onboarding/csg_uikit_onboarding.c:92",
+            "c_loc": "src/uikit/onboarding/csg_uikit_onboarding.c:128",
             "c_rect": [
               0,
               0,
@@ -7033,7 +7033,7 @@
           },
           {
             "dom_id": "entrance-title",
-            "c_loc": "src/uikit/onboarding/csg_uikit_onboarding.c:98",
+            "c_loc": "src/uikit/onboarding/csg_uikit_onboarding.c:134",
             "c_rect": [
               48,
               56,
@@ -7056,7 +7056,7 @@
           },
           {
             "dom_id": "onboarding-welcome-subtitle",
-            "c_loc": "src/uikit/onboarding/csg_uikit_onboarding.c:104",
+            "c_loc": "src/uikit/onboarding/csg_uikit_onboarding.c:140",
             "c_rect": [
               48,
               98,
@@ -7079,7 +7079,7 @@
           },
           {
             "dom_id": "entrance-auth-panel",
-            "c_loc": "src/uikit/onboarding/csg_uikit_onboarding.c:110",
+            "c_loc": "src/uikit/onboarding/csg_uikit_onboarding.c:146",
             "c_rect": [
               48,
               144,
@@ -7102,7 +7102,7 @@
           },
           {
             "dom_id": "onboarding-unified-sign-in",
-            "c_loc": "src/uikit/onboarding/csg_uikit_onboarding.c:24",
+            "c_loc": "src/uikit/onboarding/csg_uikit_onboarding.c:33",
             "c_rect": [
               48,
               144,
@@ -7125,7 +7125,7 @@
           },
           {
             "dom_id": "onboarding-enterprise-sso-toggle",
-            "c_loc": "src/uikit/onboarding/csg_uikit_onboarding.c:121",
+            "c_loc": "src/uikit/onboarding/csg_uikit_onboarding.c:157",
             "c_rect": [
               48,
               188,
@@ -7148,7 +7148,7 @@
           },
           {
             "dom_id": "onboarding-sso-input",
-            "c_loc": "src/uikit/onboarding/csg_uikit_onboarding.c:127",
+            "c_loc": "src/uikit/onboarding/csg_uikit_onboarding.c:163",
             "c_rect": [
               48,
               232,
@@ -7420,7 +7420,7 @@
     },
     {
       "pair": "pwa",
-      "seat": "@ui-pwa",
+      "seat": "@pwa-install",
       "c_file": "src/uikit/pwa/csg_uikit_pwa.c",
       "js_dir": "web/ui/pwa",
       "js_entry": "web/ui/pwa/index.html",
@@ -7818,20 +7818,20 @@
       "c_file": "src/uikit/shell/csg_uikit_shell.c",
       "js_dir": "web/ui/shell",
       "js_entry": "web/ui/shell/index.html",
-      "c_node_count": 112,
-      "js_node_count": 112,
+      "c_node_count": 115,
+      "js_node_count": 115,
       "c_token_count": 41,
       "js_token_count": 414,
-      "c_event_count": 10,
+      "c_event_count": 11,
       "node_diff": {
         "c_only": [],
         "js_only": [],
-        "matched": 112
+        "matched": 115
       },
       "event_diff": {
         "c_unmatched": [],
         "js_listener_count": 19,
-        "matched": 10
+        "matched": 11
       },
       "token_diff": {
         "c_only_vs_js": [],
@@ -7839,7 +7839,7 @@
         "gt_mismatch": []
       },
       "geometry_diff": {
-        "matched_nodes": 112,
+        "matched_nodes": 115,
         "worst_delta": 1,
         "worst_node": {
           "dom_id": "sidebar-account-tier",
@@ -9115,20 +9115,20 @@
       "c_file": "src/uikit/terminal/csg_uikit_terminal.c",
       "js_dir": "web/ui/terminal",
       "js_entry": "web/ui/terminal/index.html",
-      "c_node_count": 30,
-      "js_node_count": 30,
+      "c_node_count": 39,
+      "js_node_count": 39,
       "c_token_count": 21,
       "js_token_count": 394,
-      "c_event_count": 14,
+      "c_event_count": 16,
       "node_diff": {
         "c_only": [],
         "js_only": [],
-        "matched": 30
+        "matched": 39
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 29,
-        "matched": 14
+        "js_listener_count": 32,
+        "matched": 16
       },
       "token_diff": {
         "c_only_vs_js": [],
@@ -9136,7 +9136,7 @@
         "gt_mismatch": []
       },
       "geometry_diff": {
-        "matched_nodes": 30,
+        "matched_nodes": 39,
         "worst_delta": 0,
         "worst_node": {
           "dom_id": "bottom-terminal-panel",

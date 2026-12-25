@@ -17,6 +17,7 @@ const SHELL_EVENTS = {
   toggleSidebar: 1008,
   openSearch: 1009,
   toggleAuxPanel: 1010,
+  sshSwitchToThisComputer: 1011,
 };
 
 function notifyCore(eventId, detail = "") {
@@ -961,6 +962,7 @@ export function hydrateShell() {
   bindClick("settings-button", SHELL_EVENTS.openSettings, "Settings");
   bindClick("sidebar-search-button", SHELL_EVENTS.openSearch, "Search");
   bindClick("titlebar-more-actions", SHELL_EVENTS.moreActions, "MoreActions");
+  bindClick("ssh-machine-switcher-this-computer", SHELL_EVENTS.sshSwitchToThisComputer, "sshRemote.switchToThisComputer");
 
   window.addEventListener("keydown", (ev) => {
     if (ev.ctrlKey && ev.shiftKey && (ev.key === "O" || ev.key === "o")) {

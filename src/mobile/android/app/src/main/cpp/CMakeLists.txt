@@ -15,6 +15,7 @@ add_library(csg_mobile SHARED
   "${CSG_ROOT}/src/snow/csg_snow.c"
   "${CSG_ROOT}/src/sync/csg_sync.c"
   "${CSG_ROOT}/src/mobile/csg_mesh.c"
+  "${CSG_ROOT}/src/mobile/csg_qr.c"
   "${CSG_ROOT}/src/mobile/csg_mobile.c"
   "${CSG_ROOT}/src/mobile/csg_mobile_jni.c"
 )

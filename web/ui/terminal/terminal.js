@@ -6,6 +6,8 @@
  * Terminal payload framing: src/uikit/terminal/csg_uikit_terminal.h (magic 0x5452 "TR", 8-byte header)
  */
 
+import { installTerminalHostBridges } from "./terminal_shell_env.js";
+
 const CSG_MAGIC = 0x43534731;
 const CSG_VERSION = 1;
 const CSG_HEADER_SIZE = 28;
@@ -49,8 +51,13 @@ export const CSG_TERM_ACTIONS = Object.freeze({
   COPY_COMMAND: "terminal.copy_command",
   QUOTE_SELECTION: "terminal.send_selection_to_agent",
   SIDE_QUESTION: "terminal.side_question_selection",
-  RESIZE_PANEL: "terminal.resize_panel"
+  RESIZE_PANEL: "terminal.resize_panel",
+  ALLOW_NON_CORP_PW: "terminal.allow_non_corp_password",
+  DISMISS_PW_WARN: "terminal.dismiss_password_warning"
 });
+
+/* Password prompt regex verbatim from main.js JCe @11776900 */
+export const PASSWORD_PROMPT_RE = /^\s*(?:(?:\$\s+)?\[[^\]]+\]\s*|(?:[a-z/-]+\s+)*)(?:password|passphrase)(?:\s+for\b.+|\s+again)?(?:\s*\([^)]*\))?:\s*$/i;
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder("utf-8", { fatal: false });
@@ -339,7 +346,10 @@ const els = {
   cardOutputBody: qRole("card-output-body"),
   selPopup: qRole("selection-popup"),
   btnSelQuote: document.getElementById("terminal-selection-popup-quote-button"),
-  btnSelSideQ: document.getElementById("terminal-selection-popup-side-question-button")
+  btnSelSideQ: document.getElementById("terminal-selection-popup-side-question-button"),
+  standaloneView: document.getElementById("standalone-terminal-view"),
+  tabConnecting: document.getElementById("terminal-tab-connecting"),
+  pwWarningNote: document.getElementById("terminal-password-warning")
 };
 
 const transport = new CsgTerminalTransport(handleRemoteTermMsg, (status) => {
@@ -649,7 +659,60 @@ function render() {
     promptForm.append(cwdSpan, input);
     screen.appendChild(promptForm);
     viewport.appendChild(screen);
-    paneEl.appendChild(viewport);
+
+    if (idx === 0) {
+      const activeWrap = document.createElement("div");
+      activeWrap.id = "terminal-active";
+      activeWrap.dataset.testid = "terminal-active";
+      activeWrap.className = "w-full h-full relative";
+
+      const pwAlert = document.createElement("div");
+      pwAlert.id = "terminal-password-prompt-blocked";
+      pwAlert.dataset.testid = "terminal-password-prompt-blocked";
+      pwAlert.setAttribute("role", "alert");
+      pwAlert.className = `absolute inset-x-3 top-2 z-20 rounded-lg border bg-card p-3 shadow-lg flex flex-col gap-2 text-sm text-foreground ${pane.passwordBlocked ? "" : "csg-term-hidden"}`;
+      pwAlert.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape") {
+          ev.stopPropagation();
+          pane.passwordBlocked = false;
+          render();
+        }
+      });
+
+      const pwBtnRow = document.createElement("div");
+      pwBtnRow.className = "flex flex-wrap items-center gap-2";
+
+      const allowBtn = document.createElement("button");
+      allowBtn.type = "button";
+      allowBtn.id = "terminal-allow-non-corp-password";
+      allowBtn.dataset.testid = "terminal-allow-non-corp-password";
+      allowBtn.className = "px-2.5 py-1 rounded-md bg-secondary text-foreground text-sm cursor-pointer border-0";
+      allowBtn.textContent = "Allow Next Non-Corp Prompt";
+      allowBtn.addEventListener("click", () => {
+        pane.allowNextPasswordPrompt = true;
+        pane.passwordBlocked = false;
+        render();
+      });
+
+      const dismissBtn = document.createElement("button");
+      dismissBtn.type = "button";
+      dismissBtn.id = "terminal-dismiss-password-warning";
+      dismissBtn.dataset.testid = "terminal-dismiss-password-warning";
+      dismissBtn.className = "px-2.5 py-1 rounded-md text-muted-foreground hover:text-foreground transition-colors cursor-pointer border-0 bg-transparent";
+      dismissBtn.textContent = "Dismiss";
+      dismissBtn.addEventListener("click", () => {
+        pane.passwordBlocked = false;
+        render();
+      });
+
+      pwBtnRow.append(allowBtn, dismissBtn);
+      pwAlert.appendChild(pwBtnRow);
+      activeWrap.append(viewport, pwAlert);
+      paneEl.appendChild(activeWrap);
+    } else {
+      paneEl.appendChild(viewport);
+    }
+
     paneEl.addEventListener("click", () => {
       const sel = window.getSelection();
       if (!sel || sel.isCollapsed) input.focus();
@@ -772,8 +835,28 @@ els.btnSelSideQ?.addEventListener("click", () => {
   els.selPopup.classList.add("csg-term-hidden");
 });
 
-/* Boot: create initial shell and connect optional ?server= CSG1 endpoint when DOM is present */
+/* /terminal-standalone route hydration (terminal-0006, main.js rLe @12212831) */
+export function resolveStandaloneRoute(locationLike = window.location) {
+  const pathname = String(locationLike?.pathname || "");
+  const params = new URLSearchParams(locationLike?.search || "");
+  const isStandalone = pathname.endsWith("/terminal-standalone") || params.get("route") === "/terminal-standalone";
+  if (!isStandalone) return null;
+  const conversationId = params.get("conversationId") || "";
+  const stepIndex = Number(params.get("stepIndex"));
+  if (!conversationId) return { error: "conversationId is required" };
+  if (Number.isNaN(stepIndex)) return { error: "stepIndex is required" };
+  return { route: "/terminal-standalone", conversationId, stepIndex };
+}
+
+/* Boot: install window.ide / window.wsl bridges, resolve /terminal-standalone, and mount shell */
+installTerminalHostBridges(globalThis);
 if (els.panel && els.splitContainer) {
+  const standalone = resolveStandaloneRoute(window.location);
+  if (standalone && els.standaloneView) {
+    els.standaloneView.classList.remove("csg-term-hidden");
+    els.standaloneView.dataset.conversationId = standalone.conversationId || "";
+    els.standaloneView.dataset.stepIndex = standalone.stepIndex !== undefined ? String(standalone.stepIndex) : "";
+  }
   addNewGroup();
   const serverUrl = new URLSearchParams(window.location.search).get("server");
   transport.connect(serverUrl);

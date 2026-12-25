@@ -8,6 +8,7 @@ WASM_SOURCES := \
 	src/ide/csg_family_icons.c \
 	src/ide/csg_geometry.c \
 	src/ide/csg_ide.c \
+	src/ide/csg_multimonitor.c \
 	src/ui/csg_theme.c \
 	src/ui/csg_settings.c \
 	src/render/csg_render.c \
@@ -118,7 +119,9 @@ wasm:
 		if [ -d web/ui/assets/images ]; then cp -r web/ui/assets/images dist/web/assets/; fi; \
 	fi
 	node scripts/sanitize_shipped_css.mjs dist/web
+	node scripts/emit_spa_routes.mjs dist/web
 	node scripts/compress_dist_web.mjs dist/web
+	node scripts/emit_dist_manifest.mjs dist/web
 
 dev:
 	node tools/hmr/dev_server.mjs --port 4173

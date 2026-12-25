@@ -69,6 +69,16 @@ bool csg_orch_translate_tool_call(
 	csg_orch_native_tool_t *out
 );
 
+/* Delegates to @oauth csg_harness (deterministic UUID + first-party User-Agent) */
+bool csg_orch_harness_prepare(
+	uint8_t provider_id,
+	const char *conversation_id,
+	const char *model_id,
+	char out_uuid[37],
+	char *out_ua,
+	size_t out_ua_cap
+);
+
 #ifdef __cplusplus
 }
 #endif

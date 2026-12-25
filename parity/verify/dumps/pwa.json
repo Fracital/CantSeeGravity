@@ -1,0 +1,139 @@
+{
+  "surface": "pwa",
+  "viewport": {
+    "width": 1829,
+    "height": 983
+  },
+  "source": {
+    "c_file": "src/uikit/pwa/csg_uikit_pwa.c",
+    "js_dir": "web/ui/pwa",
+    "js_entry": "web/ui/pwa/index.html"
+  },
+  "element_count": 3,
+  "testid_count": 1,
+  "css_rules_count": 10,
+  "css_custom_properties": {
+    "--agy-tabstrip-h": "36px",
+    "--agy-tabstrip-surface-hover": "rgba(255, 255, 255, 0.14)"
+  },
+  "css_var_sources": {},
+  "elements": [
+    {
+      "selector": "#csg-pwa-root",
+      "tag": "div",
+      "id": "csg-pwa-root",
+      "testid": "",
+      "role": "",
+      "aria_label": "",
+      "text": "",
+      "rect": [
+        0,
+        0,
+        1829,
+        983
+      ],
+      "computed": {
+        "display": "block",
+        "position": "relative",
+        "color": "rgb(251, 243, 228)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderTopWidth": "0px",
+        "borderTopColor": "rgb(251, 243, 228)",
+        "borderTopLeftRadius": "0px",
+        "paddingTop": "0px",
+        "paddingRight": "0px",
+        "paddingBottom": "0px",
+        "paddingLeft": "0px",
+        "fontSize": "16px",
+        "fontWeight": "400",
+        "opacity": "1",
+        "pointerEvents": "auto",
+        "zIndex": "auto",
+        "boxShadow": "none",
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "backdropFilter": "none",
+        "scrollbarWidth": "auto"
+      },
+      "source_loc": "web/ui/pwa/index.html:42"
+    },
+    {
+      "selector": "#csg-pwa-install-btn",
+      "tag": "button",
+      "id": "csg-pwa-install-btn",
+      "testid": "window-control-install",
+      "role": "",
+      "aria_label": "Install Antigravity App",
+      "text": "",
+      "rect": [
+        1683,
+        3,
+        30,
+        30
+      ],
+      "computed": {
+        "display": "flex",
+        "position": "absolute",
+        "color": "rgba(243, 244, 246, 0.76)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderTopWidth": "1px",
+        "borderTopColor": "rgba(0, 0, 0, 0)",
+        "borderTopLeftRadius": "50%",
+        "paddingTop": "0px",
+        "paddingRight": "0px",
+        "paddingBottom": "0px",
+        "paddingLeft": "0px",
+        "fontSize": "13.3333px",
+        "fontWeight": "400",
+        "opacity": "1",
+        "pointerEvents": "auto",
+        "zIndex": "auto",
+        "boxShadow": "none",
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "backdropFilter": "none",
+        "scrollbarWidth": "auto"
+      },
+      "source_loc": "web/ui/pwa/index.html:43"
+    },
+    {
+      "selector": "#csg-pwa-install-glyph",
+      "tag": "svg",
+      "id": "csg-pwa-install-glyph",
+      "testid": "",
+      "role": "",
+      "aria_label": "",
+      "text": "",
+      "rect": [
+        1690,
+        10,
+        16,
+        16
+      ],
+      "computed": {
+        "display": "block",
+        "position": "static",
+        "color": "rgba(243, 244, 246, 0.76)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "borderTopWidth": "0px",
+        "borderTopColor": "rgba(243, 244, 246, 0.76)",
+        "borderTopLeftRadius": "0px",
+        "paddingTop": "0px",
+        "paddingRight": "0px",
+        "paddingBottom": "0px",
+        "paddingLeft": "0px",
+        "fontSize": "13.3333px",
+        "fontWeight": "400",
+        "opacity": "1",
+        "pointerEvents": "none",
+        "zIndex": "auto",
+        "boxShadow": "none",
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "backdropFilter": "none",
+        "scrollbarWidth": "auto"
+      },
+      "source_loc": "web/ui/pwa/index.html:44"
+    }
+  ]
+}

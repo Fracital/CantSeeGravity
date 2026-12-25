@@ -32,15 +32,31 @@ typedef enum csg_connect_status {
 	CSG_CONNECT_UNIMPLEMENTED   = 501
 } csg_connect_status_t;
 
+typedef csg_connect_status_t (*csg_orch_delegate_fn)(
+	void *delegate_ctx,
+	const char *rpc_path,
+	const uint8_t *req_buf,
+	size_t req_len,
+	uint8_t *resp_buf,
+	size_t resp_cap,
+	size_t *resp_len_out
+);
+
 typedef struct csg_orch_rpc_ctx {
-	csg_orch_server_t *server;
-	csg_orch_client_t *client;
-	uint64_t           now_ms;
-	uint32_t           requests_handled;
-	uint32_t           streaming_frames_emitted;
-	uint32_t           heartbeats_acked;
-	uint32_t           code_edits_acked;
-	uint32_t           trajectories_deleted;
+	csg_orch_server_t   *server;
+	csg_orch_client_t   *client;
+	csg_orch_delegate_fn seat_delegate;
+	void                *seat_delegate_ctx;
+	csg_orch_delegate_fn ls_batch_delegate;
+	void                *ls_batch_delegate_ctx;
+	uint64_t             now_ms;
+	uint32_t             requests_handled;
+	uint32_t             seat_delegated_handled;
+	uint32_t             ls_batch_delegated_handled;
+	uint32_t             streaming_frames_emitted;
+	uint32_t             heartbeats_acked;
+	uint32_t             code_edits_acked;
+	uint32_t             trajectories_deleted;
 } csg_orch_rpc_ctx_t;
 
 typedef csg_connect_status_t (*csg_orch_rpc_handler_fn)(
@@ -62,6 +78,20 @@ void csg_orch_rpc_ctx_init(
 	csg_orch_rpc_ctx_t *ctx,
 	csg_orch_server_t *server,
 	csg_orch_client_t *client
+);
+
+/* Optional: register /exa.seat_management_pb.SeatManagementService/ delegate */
+void csg_orch_rpc_set_seat_delegate(
+	csg_orch_rpc_ctx_t *ctx,
+	csg_orch_delegate_fn fn,
+	void *delegate_ctx
+);
+
+/* Optional: register extended /exa.language_server_pb.LanguageServerService/ batch delegate */
+void csg_orch_rpc_set_ls_batch_delegate(
+	csg_orch_rpc_ctx_t *ctx,
+	csg_orch_delegate_fn fn,
+	void *delegate_ctx
 );
 
 /* Returns the static table of registered server-side ConnectRPC handlers */

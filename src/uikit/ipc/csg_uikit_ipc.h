@@ -142,6 +142,63 @@ const char *const              *csg_uikit_ipc_routes(size_t *out_count);
 size_t csg_uikit_ipc_count_by_status(csg_ipc_port_status_t status);
 size_t csg_uikit_ipc_count_dangling_preload(void);
 
+/*
+ * Zero-heap-allocation, zero-idle-timer C11 runtime state & IPC dispatcher
+ * for storage, notifications, mic, active agent count, logs, deep-link,
+ * and channel routing across all 99 preload/main IPC channels.
+ */
+#define CSG_IPC_STORAGE_MAX_ITEMS 32u
+#define CSG_IPC_STORAGE_KEY_MAX   64u
+#define CSG_IPC_STORAGE_VAL_MAX   192u
+#define CSG_IPC_NOTIF_MAX_QUEUE   8u
+#define CSG_IPC_NOTIF_TITLE_MAX   96u
+#define CSG_IPC_NOTIF_BODY_MAX    192u
+#define CSG_IPC_LOG_BUF_MAX       512u
+#define CSG_IPC_DEEPLINK_MAX      256u
+
+typedef enum csg_ipc_dispatch_rc {
+	CSG_IPC_RC_OK               = 0,
+	CSG_IPC_RC_ERR_ARG          = -1,
+	CSG_IPC_RC_ERR_UNKNOWN_CH   = -2,
+	CSG_IPC_RC_ERR_DANGLING     = -3,
+	CSG_IPC_RC_ERR_HOST_ONLY    = -4,
+	CSG_IPC_RC_ERR_STORAGE_FULL = -5
+} csg_ipc_dispatch_rc_t;
+
+typedef struct csg_ipc_storage_item {
+	bool in_use;
+	char key[CSG_IPC_STORAGE_KEY_MAX];
+	char val[CSG_IPC_STORAGE_VAL_MAX];
+} csg_ipc_storage_item_t;
+
+typedef struct csg_ipc_notification {
+	char title[CSG_IPC_NOTIF_TITLE_MAX];
+	char body[CSG_IPC_NOTIF_BODY_MAX];
+	bool silent;
+} csg_ipc_notification_t;
+
+typedef struct csg_ipc_runtime {
+	csg_ipc_storage_item_t storage[CSG_IPC_STORAGE_MAX_ITEMS];
+	size_t                 storage_count;
+	csg_ipc_notification_t notifications[CSG_IPC_NOTIF_MAX_QUEUE];
+	size_t                 notification_count;
+	uint32_t               active_agent_count;
+	char                   mic_status[24];
+	char                   stored_deep_link[CSG_IPC_DEEPLINK_MAX];
+	char                   electron_logs[CSG_IPC_LOG_BUF_MAX];
+	uint32_t               prefs_notif_opened;
+	uint32_t               prefs_mic_opened;
+	uint32_t               external_opened;
+	uint32_t               dispatched_count;
+} csg_ipc_runtime_t;
+
+void csg_ipc_runtime_init(csg_ipc_runtime_t *rt);
+csg_ipc_dispatch_rc_t csg_ipc_storage_set(csg_ipc_runtime_t *rt, const char *key, const char *val);
+const char *csg_ipc_storage_get(const csg_ipc_runtime_t *rt, const char *key);
+csg_ipc_dispatch_rc_t csg_ipc_dispatch(csg_ipc_runtime_t *rt, const char *channel,
+                                       const char *arg_key, const char *arg_val,
+                                       char *out_buf, size_t out_cap);
+
 #ifdef __cplusplus
 }
 #endif

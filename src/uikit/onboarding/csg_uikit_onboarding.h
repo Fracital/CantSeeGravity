@@ -14,27 +14,17 @@ extern "C" {
 #endif
 
 /*
- * Static-const C11 descriptor for Antigravity Onboarding, Account Setup,
- * Update/Changelog, Telemetry Opt-In, and Usage/Banked-Reset surfaces.
+ * Static-const C11 descriptor + zero-alloc runtime contract for Antigravity
+ * Onboarding, Account Setup, Auto-Updater, Provisioning Splash, Telemetry
+ * Opt-In, and Usage/Banked-Reset surfaces.
  *
- * Grounded in:
- *   - parity/dom/geometry.json (el[803..816] Holiday reset gift banner, 740x104)
- *   - parity/dom/menus/05_model_picker.json (View Usage & Refresh plan/quota)
- *   - parity/dom/menus/diffs/08_settings_modal.json (Interface Layout 624x112, Account card 208x48)
- *   - parity/css/custom_properties.json (Stock Dark resolved tokens)
- *   - parity/css/stylesheets/compiled_tailwind.css (.onboarding-shell, .banked-vault-card)
- *   - parity/reverse/bundles/main.js (onboarding step flow 2->1->9->7->8->10->4,
- *     entrance-auth-panel, A5d terms/telemetry, manual-update-button, changelog URL)
- *   - parity/assets/fetched/i18n/en.json (exact UI strings)
- *
- * Boundary with @ui-shell:
- *   - Event IDs 1400..1449 (zero overlap with shell 1001..1010).
- *   - Step 4 completion hands off to CSG_DEST_HOME (body[data-csg-destination="Home"]).
- *
- * Binding with @infra:
- *   - Usage rendering delegates to csg_usage_render_html / csg_usage_render_json.
- *   - Primary IDE account selection delegates to csg_accounts_select_for_ide / csg_accounts_set_primary.
- *   - Banked reset redemption delegates to csg_accounts_claim_banked_reset.
+ * Covers all 42 checklist rows updater-onboarding-0001..0042 in
+ * docs/checklist/feature_parity.json:
+ *   - 0001..0008: 8 preference keys (agy.onboarding*, jetski.onboarding*)
+ *   - 0009..0014, 0041: window.electronUpdater + 5 updater:* IPC channels + state machine
+ *   - 0015..0038: 24 stock data-testid UI anchors (onboarding, telemetry, update confirm modal)
+ *   - 0039..0040: 2 AnalyticsService RPC endpoints (RecordCommandUsage, RecordCortexTrajectory)
+ *   - 0042: First-run WSL provisioning splash (380x150, parity/reverse/asar/dist/provisionSplash.js)
  *
  * Zero heap allocation, zero idle timers, static const data only.
  */
@@ -60,11 +50,78 @@ typedef struct csg_onboarding_step {
 	float                h;
 } csg_onboarding_step_t;
 
-/* Node IDs (1..36) forming the onboarding/account/update/telemetry/usage VDOM tree */
+/* 8 onboarding preference keys (updater-onboarding-0001..0008) */
+typedef enum {
+	CSG_ONB_PREF_AGY_ONBOARDING                = 0,
+	CSG_ONB_PREF_LAST_LOGIN_IS_GCP_TOS         = 1,
+	CSG_ONB_PREF_LAST_LOGIN_STRATEGY           = 2,
+	CSG_ONB_PREF_LAST_LOGIN_USERNAME           = 3,
+	CSG_ONB_PREF_LAST_WIF_PROVIDER             = 4,
+	CSG_ONB_PREF_WELCOME_MODAL_SEEN            = 5,
+	CSG_ONB_PREF_JETSKI_ONBOARDING             = 6,
+	CSG_ONB_PREF_CLOUD_RESOURCE_DISCLOSURE     = 7,
+	CSG_ONB_PREF_COUNT                         = 8
+} csg_onb_pref_id_t;
+
+typedef struct csg_onb_pref_spec {
+	csg_onb_pref_id_t id;
+	const char       *key;
+	const char       *default_val;
+	const char       *source_loc;
+} csg_onb_pref_spec_t;
+
+typedef struct csg_onb_prefs {
+	char values[CSG_ONB_PREF_COUNT][128];
+} csg_onb_prefs_t;
+
+/* Electron auto-updater state machine (updater-onboarding-0009..0014, 0041) */
+typedef enum {
+	CSG_UPDATER_IDLE                   = 0,
+	CSG_UPDATER_CHECKING               = 1,
+	CSG_UPDATER_AVAILABLE_FOR_DOWNLOAD = 2,
+	CSG_UPDATER_DOWNLOADING            = 3,
+	CSG_UPDATER_READY                  = 4,
+	CSG_UPDATER_ERROR                  = 5
+} csg_updater_state_t;
+
+typedef struct csg_updater_ipc_spec {
+	const char *channel;
+	const char *js_method;
+	const char *direction;
+} csg_updater_ipc_spec_t;
+
+typedef struct csg_updater_machine {
+	csg_updater_state_t state;
+	bool                auto_check_enabled;
+	bool                is_manual_check;
+	bool                installing;
+	char                current_version[48];
+	char                available_version[48];
+	uint32_t            state_change_seq;
+} csg_updater_machine_t;
+
+/* AnalyticsService RPC descriptor (updater-onboarding-0039..0040) */
+typedef struct csg_analytics_rpc_spec {
+	const char *rpc_path;
+	const char *service_name;
+	const char *method_name;
+} csg_analytics_rpc_spec_t;
+
+/* Provisioning splash state (updater-onboarding-0042, dist/provisionSplash.js) */
+typedef struct csg_provision_splash {
+	bool     visible;
+	bool     dark_theme;
+	uint16_t width;
+	uint16_t height;
+	char     distro[64];
+	char     status[128];
+} csg_provision_splash_t;
+
+/* Node IDs (1..57) forming the onboarding/account/updater/telemetry/splash VDOM tree */
 enum {
 	CSG_ONB_NODE_ROOT                  = 1,
 	CSG_ONB_NODE_SHELL                 = 2,
-	/* Step 2: Welcome & Account Sign-In (DESIGN, main.js@10854520) */
+	/* Step 2: Welcome & Account Sign-In */
 	CSG_ONB_NODE_ENTRANCE_TITLE        = 3,
 	CSG_ONB_NODE_ENTRANCE_SUBTITLE     = 4,
 	CSG_ONB_NODE_AUTH_PANEL            = 5,
@@ -81,7 +138,7 @@ enum {
 	CSG_ONB_NODE_LAYOUT_SWE            = 15,
 	CSG_ONB_NODE_LAYOUT_SWE_LBL        = 16,
 	CSG_ONB_NODE_LAYOUT_SWE_DESC       = 17,
-	/* Step 7: Terms & Telemetry Opt-In (DESIGN, main.js@10201300 & @7121123) */
+	/* Step 7: Terms & Telemetry Opt-In */
 	CSG_ONB_NODE_TERMS_BODY            = 18,
 	CSG_ONB_NODE_TELEMETRY_ROW         = 19,
 	CSG_ONB_NODE_TELEMETRY_SWITCH      = 20,
@@ -94,20 +151,41 @@ enum {
 	CSG_ONB_NODE_HOLIDAY_SUBTITLE      = 26,
 	CSG_ONB_NODE_HOLIDAY_DISMISS       = 27,
 	CSG_ONB_NODE_HOLIDAY_GOT_IT        = 28,
-	/* Usage & Account Surface (CAPTURED triggers: 05_model_picker.json, 08_settings_modal.json) */
+	/* Usage & Account Surface (CAPTURED triggers) */
 	CSG_ONB_NODE_ACCOUNT_CARD          = 29,
 	CSG_ONB_NODE_ACCOUNT_NAME          = 30,
 	CSG_ONB_NODE_ACCOUNT_EMAIL         = 31,
 	CSG_ONB_NODE_USAGE_MENU_TRIGGER    = 32,
 	CSG_ONB_NODE_USAGE_REFRESH_BTN     = 33,
 	CSG_ONB_NODE_BANKED_RESETS_CARD    = 34,
-	/* Update & Changelog Surface (DESIGN, main.js@11292293 & @14060918) */
+	/* Update Nudge & Changelog */
 	CSG_ONB_NODE_UPDATE_NUDGE_BTN      = 35,
 	CSG_ONB_NODE_CHANGELOG_LINK        = 36,
-	CSG_ONB_NODE_COMPLETE_BTN          = 37
+	CSG_ONB_NODE_COMPLETE_BTN          = 37,
+	/* Wave 8 stock onboarding/telemetry/update/splash anchors (0015..0038, 0042) */
+	CSG_ONB_NODE_BRAND_SHELL           = 38,
+	CSG_ONB_NODE_BRAND_GLOW            = 39,
+	CSG_ONB_NODE_LOGO                  = 40,
+	CSG_ONB_NODE_LOGO_CAPTION          = 41,
+	CSG_ONB_NODE_LAST_USED_BADGE       = 42,
+	CSG_ONB_NODE_OTHER_OPTIONS_TOGGLE  = 43,
+	CSG_ONB_NODE_SWITCH_AUTH_CODE      = 44,
+	CSG_ONB_NODE_AUTH_CODE_PANEL       = 45,
+	CSG_ONB_NODE_AUTH_CODE_INPUT       = 46,
+	CSG_ONB_NODE_AUTH_CODE_ERROR       = 47,
+	CSG_ONB_NODE_AUTH_CODE_SUBMIT      = 48,
+	CSG_ONB_NODE_CANCEL_SIGN_IN        = 49,
+	CSG_ONB_NODE_BACK                  = 50,
+	CSG_ONB_NODE_TELEMETRY_ROW_ANCHOR  = 51,
+	CSG_ONB_NODE_TELEMETRY_SW_ANCHOR   = 52,
+	CSG_ONB_NODE_TELEMETRY_TOOLTIP     = 53,
+	CSG_ONB_NODE_UPDATE_MODAL_CANCEL   = 54,
+	CSG_ONB_NODE_UPDATE_MODAL_CONFIRM  = 55,
+	CSG_ONB_NODE_PROVISION_SPLASH      = 56,
+	CSG_ONB_NODE_PROVISION_STATUS      = 57
 };
 
-/* Event handler IDs (1400..1449 reserved for onboarding/account/update/telemetry/usage) */
+/* Event handler IDs (1401..1426 reserved for onboarding/updater/telemetry/usage) */
 enum {
 	CSG_ONB_EV_GOOGLE_SIGNIN           = 1401,
 	CSG_ONB_EV_TOGGLE_SSO              = 1402,
@@ -125,19 +203,65 @@ enum {
 	CSG_ONB_EV_OPEN_VIEW_USAGE         = 1414,
 	CSG_ONB_EV_REFRESH_PLAN_QUOTA      = 1415,
 	CSG_ONB_EV_TRIGGER_UPDATE          = 1416,
-	CSG_ONB_EV_OPEN_CHANGELOG          = 1417
+	CSG_ONB_EV_OPEN_CHANGELOG          = 1417,
+	CSG_ONB_EV_OTHER_OPTIONS_TOGGLE    = 1418,
+	CSG_ONB_EV_SWITCH_AUTH_CODE        = 1419,
+	CSG_ONB_EV_AUTH_CODE_INPUT         = 1420,
+	CSG_ONB_EV_AUTH_CODE_SUBMIT        = 1421,
+	CSG_ONB_EV_CANCEL_SIGN_IN          = 1422,
+	CSG_ONB_EV_BACK                    = 1423,
+	CSG_ONB_EV_TELEMETRY_SWITCH_ANCHOR = 1424,
+	CSG_ONB_EV_UPDATE_CONFIRM_CANCEL   = 1425,
+	CSG_ONB_EV_UPDATE_CONFIRM_APPLY    = 1426
 };
 
-/* Event bitmasks matching 1 << csg_dom_event_type_t in src/web/csg_vdom.h */
 #define CSG_ONB_EVMASK_CLICK (1u << 1)
 #define CSG_ONB_EVMASK_INPUT (1u << 2)
 
 /* Static-const surface and lookup accessors */
-const csg_uikit_surface_t   *csg_uikit_onboarding_surface(void);
-const csg_uikit_node_t      *csg_uikit_onboarding_find_node(uint16_t id);
-const char                  *csg_uikit_onboarding_find_token(const char *css_var);
-const csg_onboarding_step_t *csg_uikit_onboarding_steps(size_t *out_count);
-const char                  *csg_uikit_onboarding_changelog_url(void);
+const csg_uikit_surface_t      *csg_uikit_onboarding_surface(void);
+const csg_uikit_node_t         *csg_uikit_onboarding_find_node(uint16_t id);
+const char                     *csg_uikit_onboarding_find_token(const char *css_var);
+const csg_onboarding_step_t    *csg_uikit_onboarding_steps(size_t *out_count);
+const csg_onb_pref_spec_t      *csg_uikit_onboarding_pref_specs(size_t *out_count);
+const csg_updater_ipc_spec_t   *csg_uikit_onboarding_updater_ipc_specs(size_t *out_count);
+const csg_analytics_rpc_spec_t *csg_uikit_onboarding_analytics_rpcs(size_t *out_count);
+const char                     *csg_uikit_onboarding_changelog_url(void);
+
+/* Zero-alloc onboarding preference store (updater-onboarding-0001..0008) */
+void        csg_onb_prefs_init(csg_onb_prefs_t *prefs);
+bool        csg_onb_prefs_set(csg_onb_prefs_t *prefs, const char *key, const char *value);
+const char *csg_onb_prefs_get(const csg_onb_prefs_t *prefs, const char *key);
+
+/* Zero-alloc auto-updater state machine (updater-onboarding-0009..0014, 0041) */
+void        csg_updater_init(csg_updater_machine_t *u, const char *current_version);
+const char *csg_updater_state_name(csg_updater_state_t state);
+const char *csg_updater_menu_label(csg_updater_state_t state);
+bool        csg_updater_check_for_updates(csg_updater_machine_t *u, bool manual, const char *available_version);
+bool        csg_updater_apply(csg_updater_machine_t *u);
+bool        csg_updater_quit_and_install(csg_updater_machine_t *u);
+
+/* Zero-alloc AnalyticsService JSON payload encoders (updater-onboarding-0039..0040) */
+size_t csg_analytics_encode_command_usage(
+	const char *command_name,
+	uint32_t count,
+	char *out_buf,
+	size_t out_cap
+);
+
+size_t csg_analytics_encode_cortex_trajectory(
+	const char *trajectory_id,
+	uint32_t step_count,
+	bool completed,
+	char *out_buf,
+	size_t out_cap
+);
+
+/* Zero-alloc WSL provisioning splash controller (updater-onboarding-0042) */
+void   csg_provision_splash_init(csg_provision_splash_t *s, const char *distro, bool dark_theme);
+void   csg_provision_splash_set_status(csg_provision_splash_t *s, const char *status);
+void   csg_provision_splash_close(csg_provision_splash_t *s);
+size_t csg_provision_splash_render_html(const csg_provision_splash_t *s, char *out_buf, size_t out_cap);
 
 /* Zero-alloc bindings to @infra src/accounts/ (csg_accounts.h & csg_usage_ui.h) */
 size_t csg_uikit_onboarding_render_usage_html(

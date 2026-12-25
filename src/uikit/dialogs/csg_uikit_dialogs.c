@@ -336,7 +336,45 @@ static const csg_uikit_node_t k_dialog_nodes[] = {
 
 	/* 9. Compact Tooltip (UI / REb / OEb @4061853, z-index: 8000) */
 	{ CSG_DIALOGS_NODE_TOOLTIP, CSG_DIALOGS_NODE_ROOT, "div", "compact-tooltip", "compact-tooltip surface-glass agy-overlay-hidden", NULL,
-	  0.0f, 0.0f, 180.0f, 28.0f, 0, 0 }
+	  0.0f, 0.0f, 180.0f, 28.0f, 0, 0 },
+
+	/* 10. SSH & Remote Connection Dialog (main.js:L19542..19559, L20274; ui-dialogs-0001..0018) */
+	{ CSG_DIALOGS_NODE_SSH_DIALOG, CSG_DIALOGS_NODE_ROOT, "div", "ssh-connect-dialog", "agy-dialog agy-overlay-hidden", NULL,
+	  658.0f, 311.0f, 512.0f, 360.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_SSH_HOST_INPUT, CSG_DIALOGS_NODE_SSH_DIALOG, "input", "ssh-connect-host-input", "agy-webview-prompt-input", NULL,
+	  674.0f, 355.0f, 392.0f, 32.0f, CSG_DIALOGS_EV_SSH_HOST_INPUT, CSG_DIALOGS_EVMASK_INPUT | CSG_DIALOGS_EVMASK_KEYDOWN },
+	{ CSG_DIALOGS_NODE_SSH_CONNECT_BTN, CSG_DIALOGS_NODE_SSH_DIALOG, "button", "ssh-connect-button", "agy-btn agy-btn--primary", "Connect",
+	  1074.0f, 355.0f, 80.0f, 32.0f, CSG_DIALOGS_EV_SSH_CONNECT, CSG_DIALOGS_EVMASK_CLICK },
+	{ CSG_DIALOGS_NODE_SSH_VALIDATION, CSG_DIALOGS_NODE_SSH_DIALOG, "p", "ssh-connect-validation", "agy-ssh-validation", NULL,
+	  674.0f, 391.0f, 480.0f, 18.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_SSH_PROGRESS, CSG_DIALOGS_NODE_SSH_DIALOG, "div", "ssh-connect-progress", "agy-ssh-progress", "Connecting to SSH host...",
+	  674.0f, 413.0f, 480.0f, 22.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_SSH_ERROR, CSG_DIALOGS_NODE_SSH_DIALOG, "div", "ssh-connect-error", "agy-ssh-error", NULL,
+	  674.0f, 439.0f, 480.0f, 36.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_SSH_CONFIG_FILE, CSG_DIALOGS_NODE_SSH_DIALOG, "div", "ssh-config-file", "agy-ssh-config-file", NULL,
+	  674.0f, 481.0f, 480.0f, 24.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_SSH_CONFIG_NAME, CSG_DIALOGS_NODE_SSH_CONFIG_FILE, "span", "ssh-config-file-name", "agy-ssh-config-name", "~/.ssh/config",
+	  730.0f, 483.0f, 160.0f, 20.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_SSH_CONFIG_CHOOSE, CSG_DIALOGS_NODE_SSH_CONFIG_FILE, "button", "ssh-config-file-choose", "agy-btn agy-btn--secondary agy-btn--xs", "Choose",
+	  980.0f, 481.0f, 76.0f, 24.0f, CSG_DIALOGS_EV_SSH_CONFIG_CHOOSE, CSG_DIALOGS_EVMASK_CLICK },
+	{ CSG_DIALOGS_NODE_SSH_CONFIG_DEF, CSG_DIALOGS_NODE_SSH_CONFIG_FILE, "button", "ssh-config-file-use-default", "agy-btn agy-btn--secondary agy-btn--xs", "Use Default",
+	  1064.0f, 481.0f, 90.0f, 24.0f, CSG_DIALOGS_EV_SSH_CONFIG_DEFAULT, CSG_DIALOGS_EVMASK_CLICK },
+	{ CSG_DIALOGS_NODE_SSH_GROUP_LABEL, CSG_DIALOGS_NODE_SSH_DIALOG, "div", "ssh-connect-host-group-label", "agy-popover-heading", "SSH Config Hosts",
+	  674.0f, 513.0f, 480.0f, 20.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_SSH_HOST_OPTION, CSG_DIALOGS_NODE_SSH_DIALOG, "button", "ssh-connect-host-option", "agy-popover-item", "devbox",
+	  674.0f, 537.0f, 444.0f, 28.0f, CSG_DIALOGS_EV_SSH_HOST_SELECT, CSG_DIALOGS_EVMASK_CLICK },
+	{ CSG_DIALOGS_NODE_SSH_HOST_ICON, CSG_DIALOGS_NODE_SSH_HOST_OPTION, "span", "ssh-connect-host-option-icon", "agy-ssh-host-icon", NULL,
+	  682.0f, 543.0f, 16.0f, 16.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_SSH_HOST_ACTION, CSG_DIALOGS_NODE_SSH_DIALOG, "button", "ssh-connect-host-action", "agy-dialog-close", "Hide",
+	  1126.0f, 537.0f, 28.0f, 28.0f, CSG_DIALOGS_EV_SSH_HOST_ACTION, CSG_DIALOGS_EVMASK_CLICK },
+	{ CSG_DIALOGS_NODE_SSH_HIDDEN_TOGGLE, CSG_DIALOGS_NODE_SSH_DIALOG, "button", "ssh-connect-hidden-hosts-toggle", "agy-btn agy-btn--secondary agy-btn--xs", "Show hidden hosts",
+	  674.0f, 571.0f, 160.0f, 24.0f, CSG_DIALOGS_EV_SSH_HIDDEN_TOGGLE, CSG_DIALOGS_EVMASK_CLICK },
+	{ CSG_DIALOGS_NODE_SSH_HOST_LABEL, CSG_DIALOGS_NODE_SSH_DIALOG, "span", "ssh-host-label", "agy-ssh-host-label", "SSH: devbox",
+	  674.0f, 603.0f, 120.0f, 22.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_SSH_SIGNIN_SUB, CSG_DIALOGS_NODE_SSH_DIALOG, "span", "ssh-sign-in-subtitle", "agy-ssh-signin-sub", "Sign in on devbox",
+	  802.0f, 605.0f, 180.0f, 18.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_SSH_PROJECT_ITEM, CSG_DIALOGS_NODE_SSH_DIALOG, "button", "ssh-host-project-item", "agy-popover-item", "devbox (~/src/cantseegravity)",
+	  674.0f, 631.0f, 480.0f, 28.0f, CSG_DIALOGS_EV_SSH_PROJECT_SELECT, CSG_DIALOGS_EVMASK_CLICK }
 };
 
 static const csg_uikit_token_t k_dialog_tokens[] = {
@@ -379,7 +417,15 @@ static const csg_uikit_event_binding_t k_dialog_events[] = {
 	{ CSG_DIALOGS_EV_DRAWER_DISMISS,     "click",   "overlay.drawer.dismiss" },
 	{ CSG_DIALOGS_EV_WEBVIEW_SUBMIT,     "submit",  "browser:text" },
 	{ CSG_DIALOGS_EV_BANNER_DISMISS,     "click",   "overlay.banner.dismiss" },
-	{ CSG_DIALOGS_EV_TOAST_DISMISS,      "click",   "overlay.toast.dismiss" }
+	{ CSG_DIALOGS_EV_TOAST_DISMISS,      "click",   "overlay.toast.dismiss" },
+	{ CSG_DIALOGS_EV_SSH_HOST_INPUT,     "input",   "ssh:validate-host" },
+	{ CSG_DIALOGS_EV_SSH_CONNECT,        "click",   "ssh:connect" },
+	{ CSG_DIALOGS_EV_SSH_CONFIG_CHOOSE,  "click",   "ssh:choose-config-file" },
+	{ CSG_DIALOGS_EV_SSH_CONFIG_DEFAULT, "click",   "ssh:use-default-config" },
+	{ CSG_DIALOGS_EV_SSH_HOST_SELECT,    "click",   "ssh:select-host" },
+	{ CSG_DIALOGS_EV_SSH_HOST_ACTION,    "click",   "ssh:host-row-action" },
+	{ CSG_DIALOGS_EV_SSH_HIDDEN_TOGGLE,  "click",   "ssh:toggle-hidden-hosts" },
+	{ CSG_DIALOGS_EV_SSH_PROJECT_SELECT, "click",   "ssh:open-host-project" }
 };
 
 static const csg_uikit_surface_t k_dialogs_surface = {

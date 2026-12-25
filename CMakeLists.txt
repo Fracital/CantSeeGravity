@@ -15,6 +15,7 @@ set(CSG_IDE_SOURCES
   src/ide/csg_family_icons.c
   src/ide/csg_geometry.c
   src/ide/csg_ide.c
+  src/ide/csg_multimonitor.c
   src/ui/csg_theme.c
   src/ui/csg_settings.c
   src/render/csg_render.c
@@ -150,10 +151,14 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
 
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/mobile/csg_mobile.c" AND
      EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/mobile/csg_mesh.c")
-    add_library(csg_mobile STATIC
+    set(CSG_MOBILE_SOURCES
       src/mobile/csg_mesh.c
       src/mobile/csg_mobile.c
     )
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/mobile/csg_qr.c")
+      list(APPEND CSG_MOBILE_SOURCES src/mobile/csg_qr.c)
+    endif()
+    add_library(csg_mobile STATIC ${CSG_MOBILE_SOURCES})
     target_include_directories(csg_mobile PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(csg_mobile PUBLIC csg_ide)
     if(NOT WIN32)
@@ -269,7 +274,11 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
   endif()
 
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/uikit/terminal/csg_uikit_terminal.c")
-    add_library(csg_uikit_terminal STATIC src/uikit/terminal/csg_uikit_terminal.c)
+    set(CSG_TERMINAL_SOURCES src/uikit/terminal/csg_uikit_terminal.c)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/uikit/terminal/csg_terminal_shell_env.c")
+      list(APPEND CSG_TERMINAL_SOURCES src/uikit/terminal/csg_terminal_shell_env.c)
+    endif()
+    add_library(csg_uikit_terminal STATIC ${CSG_TERMINAL_SOURCES})
     target_include_directories(csg_uikit_terminal PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(csg_uikit_terminal PUBLIC csg_net)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/uikit/terminal/test_uikit_terminal.c")

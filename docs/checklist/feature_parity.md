@@ -8,6 +8,9 @@ Generated directly from `docs/checklist/feature_parity.json` by `tools/generate_
 - Total rows: 4054
 - PARITY rows: 3997
 - DESIGN rows: 57
+- Machine-verified rows: 3562
+- Open rows: 492
+- Blocked rows: 0
 - Quarantined RPC bleed entries dropped: 132
 - Filtered time-word identifier rows: 2
 - Filtered slop-word identifier rows: 2

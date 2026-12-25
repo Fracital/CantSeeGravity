@@ -45,4 +45,4 @@ Grounded strictly in `/home/dev/src/cantseegravity/parity/`. Every item cites it
 
 ## 4. Checklist Coverage
 
-All 87 rows `shell-footer-0001..shell-footer-0087` in `docs/checklist/feature_parity.json` are registered in both `src/uikit/footer/csg_uikit_footer.c` (`k_footer_anchors[87]`) and `web/ui/footer/footer.js` (`FOOTER_CHECKLIST_ANCHORS`), with `CAPTURED` vs `DESIGN` provenance explicitly recorded.
+All 85 rows `shell-footer-0001..shell-footer-0085` in `docs/checklist/feature_parity.json` are registered in both `src/uikit/footer/csg_uikit_footer.c` (`k_footer_anchors[85]`) and `web/ui/footer/footer.js` (`FOOTER_CHECKLIST_ANCHORS`), with `CAPTURED` vs `DESIGN` provenance explicitly recorded.

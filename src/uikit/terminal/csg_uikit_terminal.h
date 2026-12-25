@@ -80,10 +80,20 @@ enum {
 	CSG_TERM_NODE_CARD_COPY          = 27, /* RQd / BId Copy Command button */
 	CSG_TERM_NODE_CARD_PRE           = 28, /* SQd output <pre> max-h-[300px] */
 	CSG_TERM_NODE_SEL_POPUP_QUOTE    = 29, /* terminal-selection-popup-quote-button */
-	CSG_TERM_NODE_SEL_POPUP_SIDE_Q   = 30  /* terminal-selection-popup-side-question-button */
+	CSG_TERM_NODE_SEL_POPUP_SIDE_Q   = 30, /* terminal-selection-popup-side-question-button */
+	/* Wave 8 parity anchors (terminal-0006..0011, 0015..0017) */
+	CSG_TERM_NODE_STANDALONE_VIEW    = 31, /* standalone-terminal-view (/terminal-standalone) */
+	CSG_TERM_NODE_TAB_SURFACE        = 32, /* terminal-tab-surface (main.js L23047) */
+	CSG_TERM_NODE_TAB_CONNECTING     = 33, /* terminal-tab-connecting (main.js L23050) */
+	CSG_TERM_NODE_ACTIVE             = 34, /* terminal-active (main.js L23037) */
+	CSG_TERM_NODE_PW_BLOCKED         = 35, /* terminal-password-prompt-blocked (main.js L23038) */
+	CSG_TERM_NODE_PW_ALLOW_NON_CORP  = 36, /* terminal-allow-non-corp-password (main.js L23040) */
+	CSG_TERM_NODE_PW_DISMISS         = 37, /* terminal-dismiss-password-warning (main.js L23041) */
+	CSG_TERM_NODE_PW_WARNING         = 38, /* terminal-password-warning (main.js L23228) */
+	CSG_TERM_NODE_TASKS_SIDEBAR      = 39  /* terminals-and-tasks-sidebar (main.js L23175) */
 };
 
-/* Event handler IDs (5001..5014 reserved for terminal surface) */
+/* Event handler IDs (5001..5016 reserved for terminal surface) */
 enum {
 	CSG_TERM_EV_NEW_TERMINAL      = 5001,
 	CSG_TERM_EV_SPLIT_TERMINAL    = 5002,
@@ -98,7 +108,9 @@ enum {
 	CSG_TERM_EV_COPY_COMMAND      = 5011,
 	CSG_TERM_EV_QUOTE_SELECTION   = 5012,
 	CSG_TERM_EV_SIDE_QUESTION     = 5013,
-	CSG_TERM_EV_RESIZE_PANEL      = 5014
+	CSG_TERM_EV_RESIZE_PANEL      = 5014,
+	CSG_TERM_EV_ALLOW_NON_CORP_PW = 5015,
+	CSG_TERM_EV_DISMISS_PW_WARN   = 5016
 };
 
 /* Event bitmasks matching 1 << csg_dom_event_type_t in src/web/csg_vdom.h */

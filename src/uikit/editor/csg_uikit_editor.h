@@ -41,6 +41,7 @@ extern "C" {
 #define CSG_EDITOR_DIFF_EXPAND_STEP             10u
 #define CSG_EDITOR_DIFF_MAX_LINES             4000u
 #define CSG_EDITOR_DIFF_MAX_BYTES          2097152u
+#define CSG_EDITOR_PARITY_ROW_COUNT             31u
 
 /* Event IDs bound on editor/diff/file-tree surface nodes (disjoint from chat 400..440) */
 enum {
@@ -61,7 +62,13 @@ enum {
 	CSG_EDITOR_EV_TOGGLE_DIR        = 514,
 	CSG_EDITOR_EV_OPEN_FILE         = 515,
 	CSG_EDITOR_EV_FILTER_TREE       = 516,
-	CSG_EDITOR_EV_ADD_LINE_COMMENT  = 517
+	CSG_EDITOR_EV_ADD_LINE_COMMENT  = 517,
+	CSG_EDITOR_EV_CLEAR_FILTER      = 518,
+	CSG_EDITOR_EV_SELECT_DIFF_MODE  = 519,
+	CSG_EDITOR_EV_CODE_PREVIEW_MODE = 520,
+	CSG_EDITOR_EV_ARTIFACT_REVIEW   = 521,
+	CSG_EDITOR_EV_ARTIFACT_SUBMIT   = 522,
+	CSG_EDITOR_EV_REVIEW_PLUGIN_SRC = 523
 };
 
 /* Primary default editor surface (Diff viewer / Review tab). */
@@ -72,6 +79,7 @@ const csg_uikit_surface_t *csg_uikit_editor_diff_surface(void);
 const csg_uikit_surface_t *csg_uikit_editor_code_surface(void);
 const csg_uikit_surface_t *csg_uikit_editor_file_tree_surface(void);
 const csg_uikit_surface_t *csg_uikit_editor_inline_diff_surface(void);
+const csg_uikit_surface_t *csg_uikit_editor_artifact_surface(void);
 
 #ifdef __cplusplus
 }

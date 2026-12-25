@@ -1,0 +1,399 @@
+{
+  "viewport": {
+    "width": 1829,
+    "height": 983
+  },
+  "surface_count": 41,
+  "dump_count": 43,
+  "total_surface_elements": 2203,
+  "total_surface_testids": 604,
+  "dumps": [
+    {
+      "surface": "accounts",
+      "dump_file": "parity/verify/dumps/accounts.json",
+      "c_file": "src/uikit/accounts/csg_uikit_accounts.c",
+      "js_entry": "web/ui/accounts/index.html",
+      "element_count": 97,
+      "testid_count": 4,
+      "css_var_count": 23
+    },
+    {
+      "surface": "agents",
+      "dump_file": "parity/verify/dumps/agents.json",
+      "c_file": "src/uikit/agents/csg_uikit_agents.c",
+      "js_entry": "web/ui/agents/index.html",
+      "element_count": 174,
+      "testid_count": 44,
+      "css_var_count": 32
+    },
+    {
+      "surface": "assets",
+      "dump_file": "parity/verify/dumps/assets.json",
+      "c_file": "src/uikit/assets/csg_uikit_assets.c",
+      "js_entry": null,
+      "element_count": 0,
+      "testid_count": 0,
+      "css_var_count": 0
+    },
+    {
+      "surface": "automations",
+      "dump_file": "parity/verify/dumps/automations.json",
+      "c_file": "src/uikit/automations/csg_uikit_automations.c",
+      "js_entry": "web/ui/automations/index.html",
+      "element_count": 48,
+      "testid_count": 22,
+      "css_var_count": 25
+    },
+    {
+      "surface": "brand",
+      "dump_file": "parity/verify/dumps/brand.json",
+      "c_file": "src/uikit/brand/csg_uikit_brand.c",
+      "js_entry": "web/ui/brand/surfaces.html",
+      "element_count": 11,
+      "testid_count": 2,
+      "css_var_count": 18
+    },
+    {
+      "surface": "browser",
+      "dump_file": "parity/verify/dumps/browser.json",
+      "c_file": "src/uikit/browser/csg_uikit_browser.c",
+      "js_entry": "web/ui/browser/index.html",
+      "element_count": 87,
+      "testid_count": 66,
+      "css_var_count": 26
+    },
+    {
+      "surface": "chat",
+      "dump_file": "parity/verify/dumps/chat.json",
+      "c_file": "src/uikit/chat/csg_uikit_chat.c",
+      "js_entry": "web/ui/chat/index.html",
+      "element_count": 73,
+      "testid_count": 0,
+      "css_var_count": 191
+    },
+    {
+      "surface": "chat-runtime",
+      "dump_file": "parity/verify/dumps/chat-runtime.json",
+      "c_file": "src/uikit/ports/chat-runtime/csg_chat_runtime_wasm.c",
+      "js_entry": "web/ui/ports/chat-runtime/index.html",
+      "element_count": 36,
+      "testid_count": 0,
+      "css_var_count": 16
+    },
+    {
+      "surface": "chrome",
+      "dump_file": "parity/verify/dumps/chrome.json",
+      "c_file": "src/uikit/chrome/csg_uikit_chrome.c",
+      "js_entry": "web/ui/chrome/index.html",
+      "element_count": 89,
+      "testid_count": 45,
+      "css_var_count": 40
+    },
+    {
+      "surface": "composer",
+      "dump_file": "parity/verify/dumps/composer.json",
+      "c_file": "src/uikit/composer/csg_uikit_composer.c",
+      "js_entry": "web/ui/composer/composer.html",
+      "element_count": 80,
+      "testid_count": 0,
+      "css_var_count": 193
+    },
+    {
+      "surface": "ctx-app",
+      "dump_file": "parity/verify/dumps/ctx-app.json",
+      "c_file": "src/uikit/ports/ctx-app/csg_uikit_ctx_app.c",
+      "js_entry": "web/ui/ports/ctx-app/index.html",
+      "element_count": 86,
+      "testid_count": 0,
+      "css_var_count": 18
+    },
+    {
+      "surface": "ctx-chat",
+      "dump_file": "parity/verify/dumps/ctx-chat.json",
+      "c_file": "src/uikit/ports/ctx-chat/csg_uikit_ctx_chat.c",
+      "js_entry": "web/ui/ports/ctx-chat/index.html",
+      "element_count": 25,
+      "testid_count": 0,
+      "css_var_count": 25
+    },
+    {
+      "surface": "ctx-editor",
+      "dump_file": "parity/verify/dumps/ctx-editor.json",
+      "c_file": "src/uikit/ports/ctx-editor/csg_uikit_ctx_editor.c",
+      "js_entry": "web/ui/ports/ctx-editor/index.html",
+      "element_count": 11,
+      "testid_count": 0,
+      "css_var_count": 9
+    },
+    {
+      "surface": "ctx-files",
+      "dump_file": "parity/verify/dumps/ctx-files.json",
+      "c_file": "src/uikit/ports/ctx-files/csg_uikit_ctx_files.c",
+      "js_entry": "web/ui/ports/ctx-files/index.html",
+      "element_count": 13,
+      "testid_count": 0,
+      "css_var_count": 10
+    },
+    {
+      "surface": "dialogs",
+      "dump_file": "parity/verify/dumps/dialogs.json",
+      "c_file": "src/uikit/dialogs/csg_uikit_dialogs.c",
+      "js_entry": "web/ui/dialogs/index.html",
+      "element_count": 64,
+      "testid_count": 24,
+      "css_var_count": 44
+    },
+    {
+      "surface": "editor",
+      "dump_file": "parity/verify/dumps/editor.json",
+      "c_file": "src/uikit/editor/csg_uikit_editor.c",
+      "js_entry": "web/ui/editor/index.html",
+      "element_count": 87,
+      "testid_count": 30,
+      "css_var_count": 210
+    },
+    {
+      "surface": "footer",
+      "dump_file": "parity/verify/dumps/footer.json",
+      "c_file": "src/uikit/footer/csg_uikit_footer.c",
+      "js_entry": "web/ui/footer/index.html",
+      "element_count": 50,
+      "testid_count": 0,
+      "css_var_count": 188
+    },
+    {
+      "surface": "grid",
+      "dump_file": "parity/verify/dumps/grid.json",
+      "c_file": "src/uikit/grid/csg_uikit_grid.c",
+      "js_entry": "web/ui/grid/index.html",
+      "element_count": 37,
+      "testid_count": 0,
+      "css_var_count": 28
+    },
+    {
+      "surface": "grid-a",
+      "dump_file": "parity/verify/dumps/grid-a.json",
+      "c_file": "src/uikit/grid/csg_uikit_grid_a.c",
+      "js_entry": "web/ui/grid-a/index.html",
+      "element_count": 68,
+      "testid_count": 30,
+      "css_var_count": 46
+    },
+    {
+      "surface": "grid-b",
+      "dump_file": "parity/verify/dumps/grid-b.json",
+      "c_file": "src/uikit/grid/csg_uikit_grid_b.c",
+      "js_entry": "web/ui/grid-b/index.html",
+      "element_count": 48,
+      "testid_count": 28,
+      "css_var_count": 46
+    },
+    {
+      "surface": "header",
+      "dump_file": "parity/verify/dumps/header.json",
+      "c_file": "src/uikit/header/csg_uikit_header.c",
+      "js_entry": "web/ui/header/index.html",
+      "element_count": 36,
+      "testid_count": 19,
+      "css_var_count": 193
+    },
+    {
+      "surface": "hmr",
+      "dump_file": "parity/verify/dumps/hmr.json",
+      "c_file": "src/uikit/ports/hmr/csg_hmr_wasm_entry.c",
+      "js_entry": "web/ui/ports/hmr/index.html",
+      "element_count": 4,
+      "testid_count": 0,
+      "css_var_count": 3
+    },
+    {
+      "surface": "ipc",
+      "dump_file": "parity/verify/dumps/ipc.json",
+      "c_file": "src/uikit/ipc/csg_uikit_ipc.c",
+      "js_entry": "web/ui/ipc/index.html",
+      "element_count": 26,
+      "testid_count": 11,
+      "css_var_count": 34
+    },
+    {
+      "surface": "kali",
+      "dump_file": "parity/verify/dumps/kali.json",
+      "c_file": "src/uikit/kali/csg_uikit_kali.c",
+      "js_entry": "web/ui/kali/index.html",
+      "element_count": 41,
+      "testid_count": 27,
+      "css_var_count": 23
+    },
+    {
+      "surface": "mcp",
+      "dump_file": "parity/verify/dumps/mcp.json",
+      "c_file": "src/uikit/mcp/csg_uikit_mcp.c",
+      "js_entry": "web/ui/mcp/index.html",
+      "element_count": 117,
+      "testid_count": 67,
+      "css_var_count": 188
+    },
+    {
+      "surface": "menus",
+      "dump_file": "parity/verify/dumps/menus.json",
+      "c_file": "src/uikit/menus/csg_uikit_menus.c",
+      "js_entry": "web/ui/menus/index.html",
+      "element_count": 93,
+      "testid_count": 0,
+      "css_var_count": 188
+    },
+    {
+      "surface": "modelpop",
+      "dump_file": "parity/verify/dumps/modelpop.json",
+      "c_file": "src/uikit/modelpop/csg_uikit_modelpop.c",
+      "js_entry": "web/ui/modelpop/index.html",
+      "element_count": 112,
+      "testid_count": 17,
+      "css_var_count": 20
+    },
+    {
+      "surface": "mods",
+      "dump_file": "parity/verify/dumps/mods.json",
+      "c_file": "src/uikit/mods/csg_uikit_mods.c",
+      "js_entry": "web/ui/mods/index.html",
+      "element_count": 77,
+      "testid_count": 0,
+      "css_var_count": 21
+    },
+    {
+      "surface": "mods-port",
+      "dump_file": "parity/verify/dumps/mods-port.json",
+      "c_file": "src/uikit/ports/mods-port/csg_mods_port.c",
+      "js_entry": "web/ui/ports/mods-port/index.html",
+      "element_count": 46,
+      "testid_count": 13,
+      "css_var_count": 10
+    },
+    {
+      "surface": "motion",
+      "dump_file": "parity/verify/dumps/motion.json",
+      "c_file": "src/uikit/motion/csg_uikit_motion.c",
+      "js_entry": "web/ui/motion/index.html",
+      "element_count": 5,
+      "testid_count": 0,
+      "css_var_count": 43
+    },
+    {
+      "surface": "onboarding",
+      "dump_file": "parity/verify/dumps/onboarding.json",
+      "c_file": "src/uikit/onboarding/csg_uikit_onboarding.c",
+      "js_entry": "web/ui/onboarding/index.html",
+      "element_count": 37,
+      "testid_count": 11,
+      "css_var_count": 192
+    },
+    {
+      "surface": "orchestrator",
+      "dump_file": "parity/verify/dumps/orchestrator.json",
+      "c_file": "src/uikit/orchestrator/csg_uikit_orchestrator.c",
+      "js_entry": "web/ui/orchestrator/index.html",
+      "element_count": 20,
+      "testid_count": 7,
+      "css_var_count": 9
+    },
+    {
+      "surface": "pwa",
+      "dump_file": "parity/verify/dumps/pwa.json",
+      "c_file": "src/uikit/pwa/csg_uikit_pwa.c",
+      "js_entry": "web/ui/pwa/index.html",
+      "element_count": 3,
+      "testid_count": 1,
+      "css_var_count": 2
+    },
+    {
+      "surface": "settings",
+      "dump_file": "parity/verify/dumps/settings.json",
+      "c_file": "src/uikit/settings/csg_uikit_settings.c",
+      "js_entry": "web/ui/settings/index.html",
+      "element_count": 49,
+      "testid_count": 0,
+      "css_var_count": 207
+    },
+    {
+      "surface": "shell",
+      "dump_file": "parity/verify/dumps/shell.json",
+      "c_file": "src/uikit/shell/csg_uikit_shell.c",
+      "js_entry": "web/ui/shell/index.html",
+      "element_count": 117,
+      "testid_count": 34,
+      "css_var_count": 213
+    },
+    {
+      "surface": "shortcut-runtime",
+      "dump_file": "parity/verify/dumps/shortcut-runtime.json",
+      "c_file": "src/uikit/ports/shortcut-runtime/csg_shortcut_runtime.c",
+      "js_entry": "web/ui/ports/shortcut-runtime/index.html",
+      "element_count": 1,
+      "testid_count": 0,
+      "css_var_count": 3
+    },
+    {
+      "surface": "shortcuts",
+      "dump_file": "parity/verify/dumps/shortcuts.json",
+      "c_file": "src/uikit/shortcuts/csg_uikit_shortcuts.c",
+      "js_entry": "web/ui/shortcuts/index.html",
+      "element_count": 41,
+      "testid_count": 0,
+      "css_var_count": 25
+    },
+    {
+      "surface": "sidebar",
+      "dump_file": "parity/verify/dumps/sidebar.json",
+      "c_file": "src/uikit/sidebar/csg_uikit_sidebar.c",
+      "js_entry": "web/ui/sidebar/index.html",
+      "element_count": 76,
+      "testid_count": 63,
+      "css_var_count": 193
+    },
+    {
+      "surface": "sidebar-port",
+      "dump_file": "parity/verify/dumps/sidebar-port.json",
+      "c_file": "src/uikit/ports/sidebar-port/csg_sidebar_port.c",
+      "js_entry": "web/ui/ports/sidebar-port/index.html",
+      "element_count": 60,
+      "testid_count": 0,
+      "css_var_count": 23
+    },
+    {
+      "surface": "tabstrip-port",
+      "dump_file": "parity/verify/dumps/tabstrip-port.json",
+      "c_file": "src/uikit/ports/tabstrip-port/csg_uikit_tabstrip_port.c",
+      "js_entry": "web/ui/ports/tabstrip-port/index.html",
+      "element_count": 11,
+      "testid_count": 0,
+      "css_var_count": 11
+    },
+    {
+      "surface": "terminal",
+      "dump_file": "parity/verify/dumps/terminal.json",
+      "c_file": "src/uikit/terminal/csg_uikit_terminal.c",
+      "js_entry": "web/ui/terminal/index.html",
+      "element_count": 47,
+      "testid_count": 39,
+      "css_var_count": 194
+    },
+    {
+      "surface": "_dist_shell",
+      "dump_file": "parity/verify/dumps/_dist_shell.json",
+      "c_file": "src/uikit/shell/csg_uikit_shell.c",
+      "js_entry": "dist/web/index.html",
+      "element_count": 117,
+      "testid_count": 34,
+      "css_var_count": 213
+    },
+    {
+      "surface": "_live_shell",
+      "dump_file": "parity/verify/dumps/_live_shell.json",
+      "c_file": "src/uikit/shell/csg_uikit_shell.c",
+      "js_entry": "https://cantseegravity.int.eli.gift/",
+      "element_count": 114,
+      "testid_count": 32,
+      "css_var_count": 67
+    }
+  ]
+}

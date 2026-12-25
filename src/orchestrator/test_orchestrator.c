@@ -306,10 +306,58 @@ static void test_udp_transport_and_cancel(void) {
 	s_srv.close(&s_srv);
 }
 
+static void test_roles_bindings_and_harness_dispatch(void) {
+	csg_orch_model_roles_t roles;
+	csg_orch_roles_init_default(&roles);
+	assert(csg_orch_roles_validate(&roles));
+
+	/* Customize coordinator / executor / subagent assignments */
+	snprintf(roles.orchestrator_model, sizeof(roles.orchestrator_model), "gemini-2.5-pro");
+	snprintf(roles.executor_model, sizeof(roles.executor_model), "claude-sonnet-4-5");
+	snprintf(roles.subagent_model, sizeof(roles.subagent_model), "gemini-2.5-flash");
+	roles.coordinator_provider = CSG_ORCH_PROV_ANTIGRAVITY;
+	roles.executor_provider = CSG_ORCH_PROV_CLAUDE_CODE;
+	roles.subagent_provider = CSG_ORCH_PROV_GEMINI_CLI;
+	assert(csg_orch_roles_validate(&roles));
+
+	/* Invalid empty executor must fail validation */
+	csg_orch_model_roles_t bad = roles;
+	bad.executor_model[0] = '\0';
+	assert(!csg_orch_roles_validate(&bad));
+
+	/* orchestratorByConversation: independent per-conversation bind & restore */
+	static csg_orch_conv_registry_t reg;
+	csg_orch_conv_registry_init(&reg);
+	csg_orch_model_roles_t roles_b;
+	csg_orch_roles_init_default(&roles_b);
+	assert(csg_orch_conv_bind(&reg, "conv-alpha", &roles, CSG_ORCH_PERM_REQUEST_REVIEW, CSG_ORCH_PAGE_NEW_CONVERSATION));
+	assert(csg_orch_conv_bind(&reg, "conv-beta", &roles_b, CSG_ORCH_PERM_TURBO, CSG_ORCH_PAGE_CONVERSATION));
+	assert(reg.count == 2u);
+
+	const csg_orch_conv_binding_t *a = csg_orch_conv_restore(&reg, "conv-alpha");
+	const csg_orch_conv_binding_t *b = csg_orch_conv_restore(&reg, "conv-beta");
+	assert(a != NULL && b != NULL);
+	assert(strcmp(a->roles.executor_model, "claude-sonnet-4-5") == 0);
+	assert(strcmp(b->roles.executor_model, "gemini-2.5-flash") == 0);
+	assert(a->perm_preset == CSG_ORCH_PERM_REQUEST_REVIEW && b->perm_preset == CSG_ORCH_PERM_TURBO);
+
+	/* orchestratorExecutorModel + csg_harness dispatch */
+	csg_orch_dispatch_target_t t_coord, t_exec, t_sub;
+	assert(csg_orch_dispatch_for_role(&a->roles, "conv-alpha", CSG_ORCH_ROLE_COORDINATOR, &t_coord));
+	assert(csg_orch_dispatch_for_role(&a->roles, "conv-alpha", CSG_ORCH_ROLE_EXECUTOR, &t_exec));
+	assert(csg_orch_dispatch_for_role(&a->roles, "conv-alpha", CSG_ORCH_ROLE_SUBAGENT, &t_sub));
+	assert(t_coord.provider_id == CSG_ORCH_PROV_ANTIGRAVITY && strcmp(t_coord.model_id, "gemini-2.5-pro") == 0);
+	assert(t_exec.provider_id == CSG_ORCH_PROV_CLAUDE_CODE && strcmp(t_exec.model_id, "claude-sonnet-4-5") == 0);
+	assert(t_sub.provider_id == CSG_ORCH_PROV_GEMINI_CLI && strcmp(t_sub.model_id, "gemini-2.5-flash") == 0);
+	assert(strlen(t_exec.session_uuid) == 36u);
+	assert(t_exec.user_agent[0] != '\0');
+}
+
 int main(void) {
 	test_wire_codec();
 	test_lifecycle_mem_and_rotation();
 	test_udp_transport_and_cancel();
-	printf("PASS test_orchestrator wire=ok mem_lifecycle=ok rotation=ok udp_cancel=ok allocs=0\n");
+	test_roles_bindings_and_harness_dispatch();
+	printf("PASS test_orchestrator wire=ok mem_lifecycle=ok rotation=ok udp_cancel=ok roles_bind_harness=ok allocs=0\n");
 	return 0;
 }

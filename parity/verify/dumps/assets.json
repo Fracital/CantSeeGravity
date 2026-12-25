@@ -1,0 +1,18 @@
+{
+  "surface": "assets",
+  "viewport": {
+    "width": 1829,
+    "height": 983
+  },
+  "source": {
+    "c_file": "src/uikit/assets/csg_uikit_assets.c",
+    "js_dir": "web/ui/assets",
+    "js_entry": null
+  },
+  "element_count": 0,
+  "testid_count": 0,
+  "css_rules_count": 0,
+  "css_custom_properties": {},
+  "css_var_sources": {},
+  "elements": []
+}

@@ -524,6 +524,14 @@ export function installGlobalDialogBridge(controller) {
     ["banner-cta", "click", "overlay.banner.dismiss"],
     ["banner-close", "click", "overlay.banner.dismiss"],
     ["toast-dismiss-0", "click", "overlay.toast.dismiss"],
+    ["ssh-connect-host-input", "input", "ssh:validate-host"],
+    ["ssh-connect-button", "click", "ssh:connect"],
+    ["ssh-config-file-choose", "click", "ssh:choose-config-file"],
+    ["ssh-config-file-use-default", "click", "ssh:use-default-config"],
+    ["ssh-connect-host-option", "click", "ssh:select-host"],
+    ["ssh-connect-host-action", "click", "ssh:host-row-action"],
+    ["ssh-connect-hidden-hosts-toggle", "click", "ssh:toggle-hidden-hosts"],
+    ["ssh-host-project-item", "click", "ssh:open-host-project"],
   ];
   for (const [domId, evType, actionName] of bindings) {
     const el = typeof document !== "undefined" ? document.getElementById(domId) : null;

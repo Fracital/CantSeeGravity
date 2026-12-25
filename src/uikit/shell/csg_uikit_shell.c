@@ -570,6 +570,21 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		112u, CSG_SHELL_NODE_COMPOSER_DOCK, "button", "csg-composer-seasonal-hat",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		113u, CSG_SHELL_NODE_ROOT, "div", "ssh-machine-switcher-menu",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		114u, CSG_SHELL_NODE_ROOT, "div", "ssh-machine-switcher-status",
+		"flex items-center gap-1.5 px-2 py-1 text-sm text-muted-foreground contain-inline-size", "Connected",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		115u, CSG_SHELL_NODE_ROOT, "button", "ssh-machine-switcher-this-computer",
+		"flex items-center gap-1.5 w-full px-2 py-1 text-sm text-foreground rounded-md hover:bg-secondary cursor-pointer", "This Computer",
+		0.00f, 0.00f, 0.00f, 0.00f, CSG_SHELL_EV_SSH_SWITCH_LOCAL, CSG_SHELL_EVMASK_CLICK
 	}
 };
 
@@ -631,7 +646,8 @@ static const csg_uikit_event_binding_t k_shell_events[] = {
 	{ CSG_SHELL_EV_MORE_ACTIONS,     "click", "shell.more_actions" },
 	{ CSG_SHELL_EV_TOGGLE_SIDEBAR,   "click", "shell.toggle_sidebar" },
 	{ CSG_SHELL_EV_OPEN_SEARCH,      "click", "shell.open_search" },
-	{ CSG_SHELL_EV_TOGGLE_AUX_PANEL, "click", "shell.toggle_aux_panel" }
+	{ CSG_SHELL_EV_TOGGLE_AUX_PANEL, "click", "shell.toggle_aux_panel" },
+	{ CSG_SHELL_EV_SSH_SWITCH_LOCAL, "click", "sshRemote.switchToThisComputer" }
 };
 
 static const char *const k_destination_names[8] = {
