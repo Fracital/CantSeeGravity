@@ -812,7 +812,7 @@ export const SIDEBAR_PORT_TOKENS = Object.freeze([
   },
   {
     "cssVar": "--shell-canvas",
-    "value": "#111114"
+    "value": "var(--sidebar)"
   },
   {
     "cssVar": "--sidebar-muted",
@@ -868,7 +868,7 @@ export const SIDEBAR_PORT_TOKENS = Object.freeze([
   },
   {
     "cssVar": "--sidebar-width",
-    "value": "256px"
+    "value": "min(256px, max(0px, 100vw - 309px))"
   }
 ]);
 export const SIDEBAR_PORT_EVENTS = Object.freeze([

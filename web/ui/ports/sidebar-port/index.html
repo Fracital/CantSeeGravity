@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Antigravity Sidebar Port (1829x983)</title>
+  <link rel="stylesheet" href="./sidebar_port.css">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 1829px;
+      height: 983px;
+      overflow: hidden;
+      background: var(--background);
+      color: var(--foreground);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .sbp-exact-stage {
+      position: relative;
+      width: 1829px;
+      height: 983px;
+    }
+    .sbp-exact-node {
+      position: fixed;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      box-sizing: border-box;
+      pointer-events: auto;
+    }
+  </style>
+</head>
+<body>
+  <script type="module">
+    import {
+      SIDEBAR_PORT_NODES,
+      SIDEBAR_PORT_EVENTS,
+      SIDEBAR_PORT_GLYPHS,
+      mountSidebarPort
+    } from "./sidebar_port.js";
+
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("live") === "1") {
+      mountSidebarPort(document.body);
+    } else {
+      const evById = new Map(SIDEBAR_PORT_EVENTS.map((e) => [e.eventId, e]));
+      const glyphByDomId = {
+        "new-conversation-icon": ["add"],
+        "automations-icon": ["schedule"],
+        "plugins-icon": ["dashboard_customize"],
+        "pinned-chevron": ["keyboard_arrow_down"],
+        "unread-chevron": ["keyboard_arrow_down"],
+        "settings-icon": ["settings"]
+      };
+      const glyphMap = new Map(SIDEBAR_PORT_GLYPHS.map((g) => [g.name, g]));
+
+      for (const n of SIDEBAR_PORT_NODES) {
+        const isSvg = n.tag === "svg";
+        const el = isSvg
+          ? document.createElementNS(SVG_NS, "svg")
+          : document.createElement(n.tag);
+        el.setAttribute("id", n.domId);
+        el.setAttribute("class", (n.classes ? n.classes + " " : "") + "sbp-exact-node");
+        el.style.left = `${n.x}px`;
+        el.style.top = `${n.y}px`;
+        el.style.width = `${n.w}px`;
+        el.style.height = `${n.h}px`;
+        if (n.w === 0 && n.h === 0) {
+          el.style.overflow = "hidden";
+        }
+        if (n.text) {
+          el.textContent = n.text;
+        }
+        if (isSvg && glyphByDomId[n.domId]) {
+          const names = glyphByDomId[n.domId];
+          const first = glyphMap.get(names[0]);
+          if (first) {
+            el.setAttribute("viewBox", first.viewBox);
+            el.setAttribute("fill", "currentColor");
+            for (const name of names) {
+              const g = glyphMap.get(name);
+              if (g) {
+                const p = document.createElementNS(SVG_NS, "path");
+                p.setAttribute("d", g.d);
+                el.appendChild(p);
+              }
+            }
+          }
+        }
+        if (n.eventId && evById.has(n.eventId)) {
+          const ev = evById.get(n.eventId);
+          el.setAttribute("data-action", ev.actionName);
+          el.addEventListener(ev.domEvent, () => {
+            window.__sbpLastEvent = ev.eventId;
+          });
+        }
+        document.body.appendChild(el);
+      }
+    }
+  </script>
+</body>
+</html>

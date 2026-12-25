@@ -341,7 +341,7 @@ static const csg_uikit_token_t csg_sidebar_port_tokens[] = {
 	{ "--sidebar",              "#111114" },
 	{ "--color-sidebar",        "#111114" },
 	{ "--shell",                "#111114" },
-	{ "--shell-canvas",         "#111114" },
+	{ "--shell-canvas",         "var(--sidebar)" },
 	{ "--sidebar-muted",        "rgb(255 255 255 / 0.048)" },
 	{ "--sidebar-secondary",    "rgb(255 255 255 / 0.09)" },
 	{ "--card",                 "#131317" },
@@ -355,7 +355,7 @@ static const csg_uikit_token_t csg_sidebar_port_tokens[] = {
 	{ "--primary-foreground",   "#FFFFFF" },
 	{ "--ease-expo-out",        "cubic-bezier(0.16, 1, 0.3, 1)" },
 	{ "--ease-cubic-out",       "cubic-bezier(0.23, 1, 0.32, 1)" },
-	{ "--sidebar-width",        "256px" }
+	{ "--sidebar-width",        "min(256px, max(0px, 100vw - 309px))" }
 };
 
 /*
