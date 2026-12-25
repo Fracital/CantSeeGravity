@@ -643,7 +643,8 @@ export function installCtxAppMenus(win = typeof window !== "undefined" ? window 
   doc.addEventListener("click", onClickOutside);
   doc.addEventListener("keydown", onKeyDown);
 
-  const logoTrigger = doc.querySelector('#app-logo-menu-trigger, [data-testid="app-logo-menu-trigger"]');
+  const logoMenu = getCtxAppMenu("app_logo_menu");
+  const logoTrigger = logoMenu ? doc.getElementById(logoMenu.anchorDomId) : null;
   if (logoTrigger) {
     logoTrigger.addEventListener("click", (ev) => {
       ev.stopPropagation();
@@ -651,7 +652,8 @@ export function installCtxAppMenus(win = typeof window !== "undefined" ? window 
     });
   }
 
-  const moreTrigger = doc.querySelector('#csg-header-more-btn, [aria-label="More actions"]');
+  const moreMenu = getCtxAppMenu("header_more_menu");
+  const moreTrigger = moreMenu ? doc.getElementById(moreMenu.anchorDomId) : null;
   if (moreTrigger) {
     moreTrigger.addEventListener("click", (ev) => {
       ev.stopPropagation();
@@ -676,4 +678,72 @@ export function installCtxAppMenus(win = typeof window !== "undefined" ? window 
   });
   win.CsgCtxAppMenus = api;
   return api;
+}
+
+/**
+ * Mounts the full 86-node ctx-app VDOM surface at 1829x983 with exact 1:1
+ * DOM IDs, tags, rects, and event bindings matching src/uikit/ports/ctx-app/csg_uikit_ctx_app.c.
+ */
+export function mountCtxAppSurface(container) {
+  const doc = container.ownerDocument;
+  const root = doc.createElement("div");
+  root.id = "csg-ctx-app-root";
+  root.className = "fixed inset-0 pointer-events-none";
+  root.style.position = "fixed";
+  root.style.left = "0px";
+  root.style.top = "0px";
+  root.style.width = "1829px";
+  root.style.height = "983px";
+
+  for (const menu of CTX_APP_MENUS) {
+    const panel = doc.createElement("div");
+    panel.id = menu.panelDomId;
+    panel.setAttribute("role", menu.role);
+    panel.setAttribute("data-event-id", String(menu.triggerEventId));
+    panel.className = menu.id === "title_menu_bar"
+      ? "flex items-center gap-0.5 pl-[11px] pr-1.5 h-full w-full"
+      : CTX_APP_CLS_OVERLAY;
+    panel.style.position = "fixed";
+    panel.style.left = menu.panelRect.x + "px";
+    panel.style.top = menu.panelRect.y + "px";
+    panel.style.width = menu.panelRect.w + "px";
+    panel.style.height = menu.panelRect.h + "px";
+
+    for (const item of menu.items) {
+      const tag = menu.id === "title_menu_bar" ? "button" : "div";
+      const el = doc.createElement(tag);
+      el.id = item.id;
+      el.setAttribute("role", item.role);
+      if (item.eventId > 0) {
+        el.setAttribute("data-event-id", String(item.eventId));
+      }
+      if (item.hiddenAccel) {
+        el.className = "hidden";
+      } else if (item.kind === "separator") {
+        el.className = CTX_APP_CLS_SEP;
+      } else if (item.kind === "header") {
+        el.className = CTX_APP_CLS_HDR;
+      } else {
+        el.className = CTX_APP_CLS_ITEM;
+      }
+      el.style.position = "fixed";
+      el.style.left = item.rect.x + "px";
+      el.style.top = item.rect.y + "px";
+      el.style.width = item.rect.w + "px";
+      el.style.height = item.rect.h + "px";
+      if (item.label) {
+        el.textContent = item.label;
+      }
+      if (item.dispatchKind !== "none") {
+        el.addEventListener("click", () => {
+          dispatchCtxAppAction(item, { window: doc.defaultView, menu });
+        });
+      }
+      panel.appendChild(el);
+    }
+    root.appendChild(panel);
+  }
+
+  container.appendChild(root);
+  return root;
 }

@@ -1,0 +1,71 @@
+:root {
+  --background: #070708;
+  --foreground: #FFFFFF;
+  --secondary-foreground: #BCBDC6;
+  --muted-foreground: #87888F;
+  --card: #131317;
+  --card-border: rgb(255 255 255 / 0.08);
+  --border: rgb(255 255 255 / 0.06);
+  --glass-border: rgb(255 255 255 / 0.085);
+  --muted: rgb(255 255 255 / 0.042);
+  --sidebar-muted: rgb(255 255 255 / 0.048);
+  --focus-ring-color: rgb(0 0 0 / 0.10);
+  --focus-ring-offset-color: rgb(0 0 0 / 0.20);
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --nux-overlay-inset: 5px;
+  --nux-radius-md: 12px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 1829px;
+  height: 983px;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+#csg-ctx-app-root {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1829px;
+  height: 983px;
+  pointer-events: none;
+}
+
+.agy-overlay {
+  position: fixed;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  pointer-events: auto;
+}
+
+.agy-overlay-item {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--secondary-foreground);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.agy-overlay-item:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
