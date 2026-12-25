@@ -498,13 +498,19 @@ static size_t render_projects_json(char *out, size_t cap) {
 	return pos;
 }
 
+static bool status_is_running(const char *st) {
+	if (!st || st[0] == '\0') return false;
+	return strstr(st, "RUNNING") != NULL || strstr(st, "running") != NULL;
+}
+
 static size_t render_conversations_json(char *out, size_t cap) {
 	const char *db_path = "/home/dev/.gemini/antigravity/conversation_summaries.db";
 	sqlite3 *db = NULL;
 	if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
 		sqlite3_busy_timeout(db, 100);
 		const char *sql =
-			"SELECT conversation_id, title, workspace_uris, status, step_count, last_modified_time, project_id "
+			"SELECT conversation_id, title, workspace_uris, status, step_count, last_modified_time, project_id, "
+			"CAST(strftime('%s', substr(last_modified_time, 1, 19)) AS INTEGER) "
 			"FROM conversation_summaries "
 			"WHERE parent_conversation_id = '' "
 			"ORDER BY last_modified_time DESC LIMIT 40";
@@ -520,25 +526,30 @@ static size_t render_conversations_json(char *out, size_t cap) {
 				int steps = sqlite3_column_int(stmt, 4);
 				const char *mtime = (const char *)sqlite3_column_text(stmt, 5);
 				const char *proj_id = (const char *)sqlite3_column_text(stmt, 6);
+				int64_t mod_sec = (int64_t)sqlite3_column_int64(stmt, 7);
 				bool is_pinned = false;
 				char ann_title[160] = "";
 				int64_t view_sec = 0;
 				parse_annotation_pbtxt(cid, &is_pinned, ann_title, sizeof(ann_title), &view_sec);
+				bool is_run = status_is_running(st);
+				bool is_unread = (mod_sec > 0 && view_sec > 0 && mod_sec > view_sec);
 				const char *final_title = ann_title[0] ? ann_title : (db_title ? db_title : "");
-				char ecid[96], etitle[224], ews[192], est[64], emtime[64], epid[96];
+				char ecid[96], etitle[224], ews[192], emtime[64], epid[96];
 				json_escape_into(cid ? cid : "", ecid, sizeof(ecid));
 				json_escape_into(final_title, etitle, sizeof(etitle));
 				json_escape_into(ws ? ws : "", ews, sizeof(ews));
-				json_escape_into(st ? st : "", est, sizeof(est));
 				json_escape_into(mtime ? mtime : "", emtime, sizeof(emtime));
 				json_escape_into(proj_id ? proj_id : "", epid, sizeof(epid));
 				pos += (size_t)snprintf(
 					out + pos, cap - pos,
 					"%s{\"id\":\"%s\",\"title\":\"%s\",\"pinned\":%s,"
 					"\"project_id\":\"%s\",\"workspace\":\"%s\","
-					"\"status\":\"%s\",\"step_count\":%d,\"updated_at\":\"%s\"}",
+					"\"status\":\"%s\",\"is_running\":%s,\"unread\":%s,"
+					"\"step_count\":%d,\"updated_at\":\"%s\",\"last_user_view_time\":%lld}",
 					count ? "," : "", ecid, etitle, is_pinned ? "true" : "false",
-					epid, ews, est, steps, emtime
+					epid, ews, is_run ? "running" : "idle",
+					is_run ? "true" : "false", is_unread ? "true" : "false",
+					steps, emtime, (long long)view_sec
 				);
 				count++;
 			}
@@ -630,6 +641,7 @@ static size_t render_pinned_json(char *out, size_t cap) {
 		char status[48];
 		char last_modified_time[64];
 		int64_t view_sec;
+		int64_t mod_sec;
 	} pinned_row_t;
 
 	static pinned_row_t rows[64];
@@ -668,7 +680,8 @@ static size_t render_pinned_json(char *out, size_t cap) {
 	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
 		sqlite3_busy_timeout(db, 100);
 		const char *sql =
-			"SELECT title, project_id, workspace_uris, status, last_modified_time "
+			"SELECT title, project_id, workspace_uris, status, last_modified_time, "
+			"CAST(strftime('%s', substr(last_modified_time, 1, 19)) AS INTEGER) "
 			"FROM conversation_summaries WHERE conversation_id = ? LIMIT 1";
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
@@ -681,6 +694,7 @@ static size_t render_pinned_json(char *out, size_t cap) {
 					const char *ws = (const char *)sqlite3_column_text(stmt, 2);
 					const char *st = (const char *)sqlite3_column_text(stmt, 3);
 					const char *mt = (const char *)sqlite3_column_text(stmt, 4);
+					rows[i].mod_sec = (int64_t)sqlite3_column_int64(stmt, 5);
 					if (rows[i].title[0] == '\0' && db_t) {
 						snprintf(rows[i].title, sizeof(rows[i].title), "%.159s", db_t);
 					}
@@ -709,19 +723,23 @@ static size_t render_pinned_json(char *out, size_t cap) {
 	size_t pos = (size_t)snprintf(out, cap, "{\"ok\":true,\"source\":\"annotations_pbtxt\",\"pinned\":[");
 	uint32_t count = 0u;
 	for (size_t i = 0u; i < n && pos + 640u < cap; i++) {
-		char ecid[112], etitle[224], epid[112], ews[256], est[64], emtime[80];
+		bool is_run = status_is_running(rows[i].status);
+		bool is_unread = (rows[i].mod_sec > 0 && rows[i].view_sec > 0 && rows[i].mod_sec > rows[i].view_sec);
+		char ecid[112], etitle[224], epid[112], ews[256], emtime[80];
 		json_escape_into(rows[i].id, ecid, sizeof(ecid));
 		json_escape_into(rows[i].title[0] ? rows[i].title : rows[i].id, etitle, sizeof(etitle));
 		json_escape_into(rows[i].project_id, epid, sizeof(epid));
 		json_escape_into(rows[i].workspace_uris, ews, sizeof(ews));
-		json_escape_into(rows[i].status, est, sizeof(est));
 		json_escape_into(rows[i].last_modified_time, emtime, sizeof(emtime));
 		pos += (size_t)snprintf(
 			out + pos, cap - pos,
 			"%s{\"id\":\"%s\",\"title\":\"%s\",\"pinned\":true,\"project_id\":\"%s\","
 			"\"workspace_uris\":\"%s\",\"workspace\":\"%s\",\"status\":\"%s\","
+			"\"is_running\":%s,\"unread\":%s,"
 			"\"last_modified_time\":\"%s\",\"updated_at\":\"%s\",\"last_user_view_time\":%lld}",
-			count ? "," : "", ecid, etitle, epid, ews, ews, est, emtime, emtime,
+			count ? "," : "", ecid, etitle, epid, ews, ews,
+			is_run ? "running" : "idle", is_run ? "true" : "false",
+			is_unread ? "true" : "false", emtime, emtime,
 			(long long)rows[i].view_sec
 		);
 		count++;
@@ -3600,10 +3618,12 @@ int main(int argc, char **argv) {
 				         "{\"ok\":true,\"id\":\"%s\",\"status\":\"canceled\"}", g->id);
 				send_json(cfd, 200, "OK", out_buf);
 			}
-		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/schedules") == 0) {
+		} else if (strcmp(method, "GET") == 0 &&
+		           (strcmp(raw_path, "/api/schedules") == 0 || strcmp(raw_path, "/api/automations") == 0)) {
 			render_schedules_json(out_buf, sizeof(out_buf));
 			send_json(cfd, 200, "OK", out_buf);
-		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/schedules") == 0) {
+		} else if (strcmp(method, "POST") == 0 &&
+		           (strcmp(raw_path, "/api/schedules") == 0 || strcmp(raw_path, "/api/automations") == 0)) {
 			char cron[64] = "", prompt[256] = "";
 			int dur = 0;
 			extract_json_str(body, "cron", cron, sizeof(cron));

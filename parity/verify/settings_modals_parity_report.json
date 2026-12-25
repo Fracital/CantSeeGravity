@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T20:03:31.897Z",
+  "generated_at": "2026-12-25T20:18:45.025Z",
   "target_url": "https://cantseegravity.int.eli.gift/",
   "viewport": {
     "width": 1829,
@@ -27,7 +27,7 @@
       "name": "settings_darcy_avatar_footer",
       "seat": "@ui-settings",
       "status": "PASS",
-      "detail": "found=true hasImg=true text=\"Darcy Reed darcy@cantseegravity.dev\""
+      "detail": "found=true hasImg=true text=\"Darcy Reed tickletickets@outlook.com\""
     },
     {
       "name": "settings_circular_32px_close_button",

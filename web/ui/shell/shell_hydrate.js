@@ -2623,15 +2623,34 @@ function setupShellDropdownsAndProjects() {
     (document.getElementById("csg-slot-menus") || document.body).appendChild(dlg);
   };
 
-  /* Verbatim Antigravity 2.43.1 Plugins view (parity/dom/live_rip/plugins.html, #1806) */
+  /* Verbatim Antigravity 2.43.1 Plugins view with self-hosted catalog.json & Featured hero (#1806, #1900) */
   let pluginsActiveTab = "browse";
   let pluginsQuery = "";
+  let pluginsCatalog = null;
   const BUILTIN_MARKETPLACE_PLUGINS = [
     { id: "gdocs", name: "Google Docs", desc: "Read, draft, and edit docs.", installed: false },
     { id: "gsheets", name: "Google Sheets", desc: "Analyze and update spreadsheets.", installed: false },
     { id: "github", name: "GitHub", desc: "Inspect pull requests, issues, and repositories.", installed: true },
     { id: "holywisp-mcp", name: "holyWisp MCP", desc: "Deploy, inspect logs, and manage cloud environments.", installed: true },
   ];
+  const renderPluginCard = (p) => {
+    const iconSrc = p.icon && typeof p.icon === "string" && p.icon.startsWith("/") ? p.icon : "";
+    const iconHtml = iconSrc
+      ? `<img src="${escapeChatHtml(iconSrc)}" alt="" class="w-full h-full rounded-[inherit] object-contain" loading="lazy" />`
+      : TRUST_ICONS.plugins;
+    const desc = p.desc || p.description || "";
+    const installed = Boolean(p.installed);
+    return (
+      `<div class="agy-card relative isolate rounded-xl hover:bg-muted/70 transition-colors" data-testid="customization-card" data-card-name="${escapeChatHtml(p.name)}">` +
+      `<div class="flex items-center gap-3 p-3 min-h-[72px]">` +
+      `<div class="flex items-center justify-center flex-shrink-0 overflow-hidden w-12 h-12 rounded-xl ${iconSrc ? "" : "bg-secondary/40 text-foreground"}">${iconHtml}</div>` +
+      `<div class="flex-1 min-w-0 flex flex-col gap-0.5 pr-4">` +
+      `<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0"><div title="${escapeChatHtml(p.name)}" class="font-medium text-foreground truncate min-w-0 max-w-full"><a href="#plugins" class="rounded-sm after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary text-left">${escapeChatHtml(p.name)}</a></div></div>` +
+      `<div class="text-sm text-muted-foreground truncate">${escapeChatHtml(desc)}</div></div>` +
+      `<div class="relative z-10 flex-shrink-0 flex items-center"><button type="button" class="agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md" aria-label="${installed ? "Installed" : "Install"} ${escapeChatHtml(p.name)}">${installed ? TRUST_ICONS.check : '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710V-510H710q12.75,0 21.37,8.63T740-480.01t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T480.01-220t-21.37-8.62T450-250V-450Z"/></svg>'}</button></div>` +
+      `</div></div>`
+    );
+  };
   const renderPluginsView = () => {
     const homeMain = document.getElementById("agy-home");
     if (!homeMain) return;
@@ -2661,27 +2680,51 @@ function setupShellDropdownsAndProjects() {
       desc: String(s.description || s.source || "Installed skill"),
       installed: true,
     }));
-    const allItems = pluginsActiveTab === "installed"
-      ? [...liveSkills, ...BUILTIN_MARKETPLACE_PLUGINS.filter((p) => p.installed)]
-      : [...BUILTIN_MARKETPLACE_PLUGINS, ...liveSkills];
     const q = pluginsQuery.trim().toLowerCase();
-    const filtered = q ? allItems.filter((p) => p.name.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q)) : allItems;
+    const filterItem = (p) => !q || String(p.name || "").toLowerCase().includes(q) || String(p.desc || p.description || "").toLowerCase().includes(q);
 
-    const cardsHtml = filtered.length
-      ? filtered
-          .map(
-            (p) =>
-              `<div class="agy-card relative isolate rounded-xl hover:bg-muted/70 transition-colors" data-testid="customization-card" data-card-name="${escapeChatHtml(p.name)}">` +
-              `<div class="flex items-center gap-3 p-3 min-h-[72px]">` +
-              `<div class="flex items-center justify-center flex-shrink-0 overflow-hidden w-12 h-12 rounded-xl bg-secondary/40 text-foreground">${TRUST_ICONS.plugins}</div>` +
-              `<div class="flex-1 min-w-0 flex flex-col gap-0.5 pr-4">` +
-              `<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0"><div title="${escapeChatHtml(p.name)}" class="font-medium text-foreground truncate min-w-0 max-w-full"><a href="#plugins" class="rounded-sm after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary text-left">${escapeChatHtml(p.name)}</a></div></div>` +
-              `<div class="text-sm text-muted-foreground truncate">${escapeChatHtml(p.desc)}</div></div>` +
-              `<div class="relative z-10 flex-shrink-0 flex items-center"><button type="button" class="agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md" aria-label="${p.installed ? "Installed" : "Install"} ${escapeChatHtml(p.name)}">${p.installed ? TRUST_ICONS.check : '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710V-510H710q12.75,0 21.37,8.63T740-480.01t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T480.01-220t-21.37-8.62T450-250V-450Z"/></svg>'}</button></div>` +
-              `</div></div>`
-          )
-          .join("")
-      : `<div class="text-sm text-muted-foreground px-3 py-6">No matching plugins.</div>`;
+    let bodyHtml = "";
+    if (pluginsActiveTab === "browse" && pluginsCatalog && Array.isArray(pluginsCatalog.sections) && pluginsCatalog.sections.length) {
+      const hero = !q ? (Array.isArray(pluginsCatalog.featured) ? pluginsCatalog.featured[0] : pluginsCatalog.featured) : null;
+      if (hero) {
+        const heroIcon = hero.icon && hero.icon.startsWith("/")
+          ? `<img src="${escapeChatHtml(hero.icon)}" alt="" class="w-14 h-14 rounded-xl object-contain shrink-0" />`
+          : `<div class="w-14 h-14 rounded-xl bg-secondary/40 flex items-center justify-center shrink-0">${TRUST_ICONS.plugins}</div>`;
+        bodyHtml +=
+          `<section aria-label="Featured" data-testid="featured-carousel" class="rounded-2xl border border-border bg-card/60 p-5 flex items-center justify-between gap-4">` +
+          `<div class="flex items-center gap-4 min-w-0">${heroIcon}<div class="min-w-0">` +
+          `<div data-testid="featured-carousel-eyebrow" class="text-xs font-medium uppercase tracking-wider text-muted-foreground">${escapeChatHtml(hero.eyebrow || "Featured")}</div>` +
+          `<h2 data-testid="featured-carousel-headline" class="text-lg font-medium text-foreground m-0 mt-0.5">${escapeChatHtml(hero.headline || hero.name || hero.title || "Firebase")}</h2>` +
+          `<p data-testid="featured-carousel-description" class="text-sm text-muted-foreground m-0 mt-1 truncate">${escapeChatHtml(hero.description || "")}</p>` +
+          `</div></div>` +
+          `<div data-testid="featured-carousel-actions" class="shrink-0"><button type="button" data-testid="featured-carousel-primary-action" class="agy-button inline-flex items-center justify-center h-8 px-3 rounded-lg bg-primary text-primary-foreground text-sm font-medium cursor-pointer border-0">${escapeChatHtml(hero.action || "Add")}</button></div>` +
+          `</section>`;
+      }
+      for (const sec of pluginsCatalog.sections) {
+        const items = (sec.items || sec.cards || []).filter(filterItem);
+        if (!items.length) continue;
+        bodyHtml +=
+          `<section class="flex flex-col gap-3">` +
+          `<div class="px-1"><h2 class="text-base font-medium text-foreground m-0">${escapeChatHtml(sec.title || sec.name || "Plugins")}</h2>` +
+          (sec.description ? `<p class="text-xs text-muted-foreground m-0 mt-0.5">${escapeChatHtml(sec.description)}</p>` : "") +
+          `</div><div class="grid gap-2 grid-cols-1 sm:grid-cols-2">${items.map(renderPluginCard).join("")}</div></section>`;
+      }
+      const matchedSkills = liveSkills.filter(filterItem);
+      if (matchedSkills.length) {
+        bodyHtml +=
+          `<section class="flex flex-col gap-3"><div class="px-1"><h2 class="text-base font-medium text-foreground m-0">Local Skills</h2></div>` +
+          `<div class="grid gap-2 grid-cols-1 sm:grid-cols-2">${matchedSkills.map(renderPluginCard).join("")}</div></section>`;
+      }
+      if (!bodyHtml) bodyHtml = `<div class="text-sm text-muted-foreground px-3 py-6">No matching plugins.</div>`;
+    } else {
+      const allItems = pluginsActiveTab === "installed"
+        ? [...liveSkills, ...BUILTIN_MARKETPLACE_PLUGINS.filter((p) => p.installed)]
+        : [...BUILTIN_MARKETPLACE_PLUGINS, ...liveSkills];
+      const filtered = allItems.filter(filterItem);
+      bodyHtml = filtered.length
+        ? `<div class="grid gap-2 grid-cols-1 sm:grid-cols-2">${filtered.map(renderPluginCard).join("")}</div>`
+        : `<div class="text-sm text-muted-foreground px-3 py-6">No matching plugins.</div>`;
+    }
 
     const browseCls = pluginsActiveTab === "browse"
       ? "agy-pill inline-flex items-center justify-center h-full px-2 rounded-md shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary bg-secondary text-foreground active"
@@ -2706,8 +2749,8 @@ function setupShellDropdownsAndProjects() {
       `</div></div></div>` +
       `<button class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 bg-muted border border-border text-secondary-foreground hover:text-foreground agy-pill h-8 w-8 shrink-0 flex items-center justify-center rounded-lg" aria-label="Filter plugins" data-testid="marketplace-filter-button" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M441.15-260q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T441.15-320h77.31q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37T518.46-260H441.15Zm-155-190q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T286.15-510H673.46q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37T673.46-450H286.15ZM170-640q-12.75,0-21.37-8.63T140-670.01t8.62-21.37T170-700H790q12.75,0 21.37,8.63T820-669.99t-8.62,21.37T790-640H170Z"/></svg></button>` +
       `</div></div></div></div>` +
-      `<div class="w-full max-w-4xl mx-auto px-4 sm:px-8 pt-2 pb-6"><div class="flex flex-col gap-4" data-testid="customizations-marketplace">` +
-      `<div class="grid gap-2 grid-cols-1 sm:grid-cols-2">${cardsHtml}</div>` +
+      `<div class="w-full max-w-4xl mx-auto px-4 sm:px-8 pt-2 pb-6"><div class="flex flex-col gap-6" data-testid="customizations-marketplace">` +
+      bodyHtml +
       `</div></div></div>`;
 
     host.querySelector('[data-testid="plugins-tab-browse"]')?.addEventListener("click", (ev) => {
@@ -2739,6 +2782,17 @@ function setupShellDropdownsAndProjects() {
 
   const openPluginsAndSkillsView = () => {
     renderPluginsView();
+    if (!pluginsCatalog) {
+      fetch("/assets/plugins/catalog.json", { credentials: "same-origin" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((cat) => {
+          if (cat) {
+            pluginsCatalog = cat;
+            if (document.body.dataset.csgDestination === "Plugins") renderPluginsView();
+          }
+        })
+        .catch(() => null);
+    }
     fetch("/api/skills", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -2749,6 +2803,40 @@ function setupShellDropdownsAndProjects() {
       })
       .catch(() => null);
   };
+
+  /* Automations 1:1 full-pane mount (#1900 item 2) */
+  const openAutomationsView = () => {
+    const homeScroll = document.getElementById("home-scroll");
+    const chatSlot = document.getElementById("csg-slot-chat");
+    const composerSlot = document.getElementById("csg-slot-composer");
+    const pluginsHost = document.getElementById("csg-plugins-view");
+    if (homeScroll) homeScroll.classList.add("hidden");
+    if (pluginsHost) pluginsHost.classList.add("hidden");
+    if (composerSlot) composerSlot.classList.add("hidden");
+    document.body.dataset.csgDestination = "Automations";
+    updateConversationBreadcrumb("", "");
+    renderChatTimeline(null);
+    mountFloatingOverviewCard("");
+    if (!chatSlot) return;
+    chatSlot.classList.remove("hidden");
+    const doMount = () => {
+      if (window.CSGAutomations && typeof window.CSGAutomations.mount === "function") {
+        window.CSGAutomations.mount(chatSlot);
+      }
+    };
+    if (window.CSGAutomations && typeof window.CSGAutomations.mount === "function") {
+      doMount();
+    } else {
+      import("/ui/automations/automations.js").then(() => doMount()).catch(() => {});
+    }
+  };
+  const automationsNavBtn = document.getElementById("automations-button");
+  if (automationsNavBtn) {
+    automationsNavBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      openAutomationsView();
+    });
+  }
   window.addEventListener("csg:skills-updated", (ev) => {
     const list = ev?.detail?.skills || ev?.detail;
     if (Array.isArray(list)) remoteState.skills = list;
@@ -2863,6 +2951,9 @@ function setupShellDropdownsAndProjects() {
       }
     }
 
+    const isTabRunning = (t) => Boolean(t && (t.is_running === true || t.status === "running" || /running/i.test(String(t.status || ""))));
+    const WORKING_RING_HTML = `<span class="agy-tab-status agy-tab-status--working" aria-label="Working"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5" opacity="0.25" /><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5" /></svg></span>`;
+
     for (const t of pinnedOnly) {
       const cid = String(t.conversation_id || t.id || "").trim();
       const title = String(t.title || t.name || cid || "").trim();
@@ -2871,6 +2962,7 @@ function setupShellDropdownsAndProjects() {
       const tsMs = parseTimestampMs(t.last_user_view_time || t.last_modified_time || t.updated_at || t.timestamp);
       const age = tsMs ? formatTabAge(tsMs) : "";
       const isActive = Boolean(currentCid && currentCid === cid);
+      const running = isTabRunning(t);
       if (!tabEl) {
         tabEl = document.createElement("div");
         tabEl.id = domId;
@@ -2878,17 +2970,16 @@ function setupShellDropdownsAndProjects() {
         tabEl.setAttribute("role", "tab");
         tabEl.setAttribute("tabindex", "0");
         tabEl.setAttribute("data-active", isActive ? "1" : "0");
-        tabEl.setAttribute("data-running", t.status === "running" ? "1" : "0");
+        tabEl.setAttribute("data-running", running ? "1" : "0");
         tabEl.setAttribute("aria-selected", isActive ? "true" : "false");
         tabEl.setAttribute("data-tab-id", domId);
         tabEl.setAttribute("data-conversation-id", cid);
         tabEl.title = title;
-        const statusHtml =
-          t.status === "running"
-            ? `<span class="agy-tab-status agy-tab-status--working" aria-label="Working"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5" opacity="0.25" /><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5" /></svg></span>`
-            : age
-              ? `<span class="agy-tab-age" data-csg-ts="${tsMs}" data-screenshot-volatile="true">${escapeChatHtml(age)}</span>`
-              : "";
+        const statusHtml = running
+          ? WORKING_RING_HTML
+          : age
+            ? `<span class="agy-tab-age" data-csg-ts="${tsMs}" data-screenshot-volatile="true">${escapeChatHtml(age)}</span>`
+            : "";
         tabEl.innerHTML =
           `<span class="agy-tab-title">${escapeChatHtml(title)}</span>` +
           statusHtml +
@@ -2896,18 +2987,75 @@ function setupShellDropdownsAndProjects() {
         strip.appendChild(tabEl);
       } else {
         tabEl.setAttribute("data-active", isActive ? "1" : "0");
+        tabEl.setAttribute("data-running", running ? "1" : "0");
         tabEl.setAttribute("aria-selected", isActive ? "true" : "false");
         const titleSpan = tabEl.querySelector(".agy-tab-title");
         if (titleSpan && titleSpan.textContent !== title) titleSpan.textContent = title;
-        const ageSpan = tabEl.querySelector(".agy-tab-age");
-        if (ageSpan && tsMs) {
-          ageSpan.setAttribute("data-csg-ts", String(tsMs));
-          if (age && ageSpan.textContent !== age) ageSpan.textContent = age;
+        const existingRing = tabEl.querySelector(".agy-tab-status--working");
+        const existingAge = tabEl.querySelector(".agy-tab-age");
+        const closeBtn = tabEl.querySelector(".agy-tab-close");
+        if (running) {
+          if (existingAge) existingAge.remove();
+          if (!existingRing && closeBtn) closeBtn.insertAdjacentHTML("beforebegin", WORKING_RING_HTML);
+        } else {
+          if (existingRing) existingRing.remove();
+          if (existingAge) {
+            if (tsMs) existingAge.setAttribute("data-csg-ts", String(tsMs));
+            if (age && existingAge.textContent !== age) existingAge.textContent = age;
+          } else if (age && closeBtn) {
+            closeBtn.insertAdjacentHTML("beforebegin", `<span class="agy-tab-age" data-csg-ts="${tsMs}" data-screenshot-volatile="true">${escapeChatHtml(age)}</span>`);
+          }
         }
       }
       bindTabInteractions(tabEl, strip, cid, title);
     }
   };
+
+  /* Visibility-aware 5s live session status refresh for spinning tab wheels & sidebar indicators (#1900 item 3) */
+  let statusRefreshTimer = null;
+  let statusRefreshInFlight = false;
+  const pollLiveSessionStatus = () => {
+    if (document.hidden || statusRefreshInFlight) return;
+    statusRefreshInFlight = true;
+    Promise.all([
+      fetch(`${ENV_API_BASE}/api/pinned`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch(`${ENV_API_BASE}/api/conversations?limit=40`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ])
+      .then(([pinnedRes, convRes]) => {
+        const pinned = pinnedRes?.pinned || pinnedRes?.tabs || (Array.isArray(pinnedRes) ? pinnedRes : null);
+        if (Array.isArray(pinned) && pinned.length) renderPinnedTabs(pinned);
+        const convs = convRes?.conversations || (Array.isArray(convRes) ? convRes : null);
+        if (Array.isArray(convs) && convs.length) {
+          window.dispatchEvent(new CustomEvent("csg:conversations-status-updated", { detail: { conversations: convs } }));
+        }
+      })
+      .finally(() => {
+        statusRefreshInFlight = false;
+        scheduleLiveStatusRefresh();
+      });
+  };
+  const scheduleLiveStatusRefresh = () => {
+    if (statusRefreshTimer !== null) {
+      window.clearTimeout(statusRefreshTimer);
+      statusRefreshTimer = null;
+    }
+    if (document.hidden) return;
+    statusRefreshTimer = window.setTimeout(() => {
+      statusRefreshTimer = null;
+      pollLiveSessionStatus();
+    }, 5000);
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      if (statusRefreshTimer !== null) {
+        window.clearTimeout(statusRefreshTimer);
+        statusRefreshTimer = null;
+      }
+    } else {
+      scheduleLiveStatusRefresh();
+    }
+  });
+  scheduleLiveStatusRefresh();
 
   /* Hydrate immediately from SSR state (__CSG_SSR_STATE__) with zero re-render flash (#1681 item 1) */
   const readSsrState = () => {
@@ -3152,10 +3300,15 @@ function setupShellDropdownsAndProjects() {
     const doMount = () => {
       if (!window.CSGOverviewPanel || typeof window.CSGOverviewPanel.mountOverviewPanel !== "function") return;
       if (overviewHandle && typeof overviewHandle.destroy === "function") overviewHandle.destroy();
+      let ovOpen = true;
+      try {
+        const saved = window.localStorage.getItem("csg.overview.open");
+        if (saved === "0" || saved === "false") ovOpen = false;
+      } catch (_) {}
       overviewHandle = window.CSGOverviewPanel.mountOverviewPanel(host, {
         conversationId: cid,
         remoteBase: ENV_API_BASE,
-        open: true,
+        open: ovOpen,
       });
       fetch(`${ENV_API_BASE}/api/overview?id=${encodeURIComponent(cid)}`, { credentials: "include" })
         .then((r) => (r.ok ? r.json() : null))

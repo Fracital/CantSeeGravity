@@ -245,37 +245,70 @@ async function fetchLiveGoals() {
 
 async function fetchLiveSchedules() {
   try {
-    const res = await fetch(apiUrl("/api/schedules"), { credentials: "include" });
+    const res = await fetch(apiUrl("/api/automations"), { credentials: "include" });
     if (!res.ok) return state.schedules;
     const data = await res.json();
-    state.schedules = Array.isArray(data.schedules) ? data.schedules : (Array.isArray(data) ? data : []);
-    for (const s of state.schedules) {
-      const sid = s.id || s.schedule_id;
-      if (!sid || state.automations.some(a => a.id === sid)) continue;
-      state.automations.push({
-        id: sid,
-        name: s.title || s.name || s.prompt || sid,
-        kind: "local",
-        mode: "agent",
-        triggerType: "cron",
-        enabled: s.status !== "paused" && s.status !== "cancelled",
-        status: s.status === "failed" ? "ERRORED" : "RUNNING",
-        projectName: "devbox",
-        model: "Gemini Neon Medium",
-        modelUnavailable: "",
-        conversationMode: "new",
-        untrusted: false,
-        reads: [],
-        readOnly: false,
-        schedule: { repeat: "daily", hour: 9, minute: 0, everyHours: 2, days: [1], dayOfMonth: 1, timeZone: "UTC" },
-        nextRunLabel: s.cron || (s.duration_seconds ? `In ${s.duration_seconds}s` : "Scheduled"),
-        prompt: s.prompt || "",
-        commandArgs: [],
-        rawArgs: [],
-        lastError: "",
-        retryCount: 0,
-        runs: []
+    const raw = Array.isArray(data.schedules) ? data.schedules : (Array.isArray(data.automations) ? data.automations : (Array.isArray(data) ? data : []));
+    state.schedules = raw;
+    if (mountContainer) {
+      /* Mounted inside live shell: render ONLY real devbox automations (zero demo rows) */
+      state.automations = raw.map(s => {
+        const sid = s.id || s.schedule_id || `sched-${Date.now()}`;
+        return {
+          id: sid,
+          name: s.title || s.name || s.prompt || sid,
+          kind: "local",
+          mode: "agent",
+          triggerType: "cron",
+          enabled: s.status !== "paused" && s.status !== "cancelled" && s.status !== "canceled",
+          status: s.status === "failed" ? "ERRORED" : "RUNNING",
+          projectName: "devbox",
+          model: "Gemini Neon Medium",
+          modelUnavailable: "",
+          conversationMode: "new",
+          untrusted: false,
+          reads: [],
+          readOnly: false,
+          schedule: { repeat: "daily", hour: 9, minute: 0, everyHours: 2, days: [1], dayOfMonth: 1, timeZone: "UTC" },
+          nextRunLabel: s.cron || (s.duration_seconds ? `In ${s.duration_seconds}s` : "Scheduled"),
+          prompt: s.prompt || "",
+          commandArgs: [],
+          rawArgs: [],
+          lastError: "",
+          retryCount: 0,
+          runs: []
+        };
       });
+      state.viewMode = state.automations.length ? "list" : "empty";
+    } else {
+      for (const s of raw) {
+        const sid = s.id || s.schedule_id;
+        if (!sid || state.automations.some(a => a.id === sid)) continue;
+        state.automations.push({
+          id: sid,
+          name: s.title || s.name || s.prompt || sid,
+          kind: "local",
+          mode: "agent",
+          triggerType: "cron",
+          enabled: s.status !== "paused" && s.status !== "cancelled" && s.status !== "canceled",
+          status: s.status === "failed" ? "ERRORED" : "RUNNING",
+          projectName: "devbox",
+          model: "Gemini Neon Medium",
+          modelUnavailable: "",
+          conversationMode: "new",
+          untrusted: false,
+          reads: [],
+          readOnly: false,
+          schedule: { repeat: "daily", hour: 9, minute: 0, everyHours: 2, days: [1], dayOfMonth: 1, timeZone: "UTC" },
+          nextRunLabel: s.cron || (s.duration_seconds ? `In ${s.duration_seconds}s` : "Scheduled"),
+          prompt: s.prompt || "",
+          commandArgs: [],
+          rawArgs: [],
+          lastError: "",
+          retryCount: 0,
+          runs: []
+        });
+      }
     }
     render();
   } catch (_) {}
@@ -1223,11 +1256,26 @@ document.addEventListener("keydown", (ev) => {
   }
 });
 
+function ensureStylesheetLoaded() {
+  if (typeof document === "undefined" || !document.head) return;
+  if (document.querySelector('link[href*="automations.css"]')) return;
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = "/ui/automations/automations.css";
+  document.head.appendChild(link);
+}
+
 /* Host / Orchestrator integration hook */
 window.CSGAutomations = {
   actions: CSG_ACTIONS,
   mount: (el) => {
     mountContainer = el || null;
+    if (mountContainer) {
+      ensureStylesheetLoaded();
+      /* Match live_rip/automations.html empty state until live /api/automations responds */
+      state.automations = [];
+      state.viewMode = "empty";
+    }
     render();
     fetchLiveGoals();
     fetchLiveSchedules();

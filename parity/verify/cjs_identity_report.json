@@ -5,8 +5,8 @@
   },
   "summary": {
     "total_pairs": 43,
-    "identical": 43,
-    "differing": 0,
+    "identical": 42,
+    "differing": 1,
     "missing": 0
   },
   "pairs": [
@@ -8236,18 +8236,43 @@
       "js_dir": "web/ui/shell",
       "js_entry": "web/ui/shell/index.html",
       "c_node_count": 170,
-      "js_node_count": 170,
+      "js_node_count": 176,
       "c_token_count": 41,
       "js_token_count": 466,
       "c_event_count": 11,
       "node_diff": {
         "c_only": [],
-        "js_only": [],
+        "js_only": [
+          {
+            "dom_id": "featured-carousel",
+            "js_loc": "web/ui/shell/shell_hydrate.js:2694"
+          },
+          {
+            "dom_id": "featured-carousel-eyebrow",
+            "js_loc": "web/ui/shell/shell_hydrate.js:2696"
+          },
+          {
+            "dom_id": "featured-carousel-headline",
+            "js_loc": "web/ui/shell/shell_hydrate.js:2697"
+          },
+          {
+            "dom_id": "featured-carousel-description",
+            "js_loc": "web/ui/shell/shell_hydrate.js:2698"
+          },
+          {
+            "dom_id": "featured-carousel-actions",
+            "js_loc": "web/ui/shell/shell_hydrate.js:2700"
+          },
+          {
+            "dom_id": "featured-carousel-primary-action",
+            "js_loc": "web/ui/shell/shell_hydrate.js:2700"
+          }
+        ],
         "matched": 170
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 96,
+        "js_listener_count": 98,
         "matched": 11
       },
       "token_diff": {
@@ -8488,7 +8513,7 @@
           }
         ]
       },
-      "verdict": "identical",
+      "verdict": "differing",
       "errors": []
     },
     {
@@ -8834,7 +8859,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 49,
+        "js_listener_count": 50,
         "matched": 30
       },
       "token_diff": {
@@ -9563,7 +9588,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 38,
+        "js_listener_count": 39,
         "matched": 16
       },
       "token_diff": {

@@ -860,6 +860,36 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		171u, CSG_SHELL_NODE_HOME_SURFACE, "div", "csg-inline-subagents-status",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		172u, 169u, "section", "featured-carousel",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		173u, 172u, "div", "featured-carousel-eyebrow",
+		"", "Featured",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		174u, 172u, "h2", "featured-carousel-headline",
+		"", "Firebase",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		175u, 172u, "p", "featured-carousel-description",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		176u, 172u, "div", "featured-carousel-actions",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		177u, 176u, "button", "featured-carousel-primary-action",
+		"", "Add",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	}
 };
 

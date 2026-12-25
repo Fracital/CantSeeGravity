@@ -1,0 +1,503 @@
+{
+  "generatedAt": "2026-12-25T20:31:40.289Z",
+  "source": "parity/dom/live_rip/plugins.html",
+  "featured": [
+    {
+      "eyebrow": "Featured",
+      "name": "Firebase",
+      "description": "Prototype, build & run modern apps that users love with Firebase's backend, AI, and operational infrastructure.",
+      "action": "Add",
+      "icon": "/assets/plugins/firebase-4e2c1dfed0.svg"
+    }
+  ],
+  "sections": [
+    {
+      "id": "google-workspace",
+      "title": "Google Workspace",
+      "cards": [
+        {
+          "id": "google-docs",
+          "name": "Google Docs",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/google-docs-1776a343a2.svg"
+        },
+        {
+          "id": "google-sheets",
+          "name": "Google Sheets",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/google-sheets-b8bb9ebe4a.svg"
+        },
+        {
+          "id": "google-slides",
+          "name": "Google Slides",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/google-slides-70dda24bb9.svg"
+        },
+        {
+          "id": "google-drive",
+          "name": "Google Drive",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/google-drive-54781dd911.svg"
+        },
+        {
+          "id": "google-calendar",
+          "name": "Google Calendar",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/google-calendar-ed077fc37f.svg"
+        },
+        {
+          "id": "gmail",
+          "name": "Gmail",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/gmail-6d1c562e58.svg"
+        }
+      ]
+    },
+    {
+      "id": "build-with-google",
+      "title": "Build with Google",
+      "cards": [
+        {
+          "id": "gemini-api",
+          "name": "Gemini API",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/gemini-api-b3be9f0dee.png"
+        },
+        {
+          "id": "chrome-devtools",
+          "name": "Chrome DevTools",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/chrome-devtools-436fb1eb56.svg"
+        },
+        {
+          "id": "android-cli",
+          "name": "Android CLI",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/android-cli-18f80fdfd1.png"
+        },
+        {
+          "id": "firebase",
+          "name": "Firebase",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/firebase-4e2c1dfed0.svg"
+        },
+        {
+          "id": "google-antigravity-sdk",
+          "name": "Google Antigravity SDK",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/google-antigravity-sdk-4a83ae6b02.png"
+        },
+        {
+          "id": "google-developer-knowledge",
+          "name": "Google Developer Knowledge",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/google-developer-knowledge-d5c2169284.svg"
+        }
+      ]
+    },
+    {
+      "id": "design-creative-media",
+      "title": "Design, Creative & Media",
+      "cards": [
+        {
+          "id": "blender",
+          "name": "Blender",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/blender-e6a50bce44.svg"
+        },
+        {
+          "id": "canva",
+          "name": "Canva",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/canva-a7c5c31404.svg"
+        },
+        {
+          "id": "figma",
+          "name": "Figma",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/figma-f6c22aed87.svg"
+        },
+        {
+          "id": "invideo",
+          "name": "invideo",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/invideo-b6621666ff.png"
+        },
+        {
+          "id": "kling-ai",
+          "name": "Kling AI",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/kling-ai-218d77e629.png"
+        },
+        {
+          "id": "mobbin",
+          "name": "Mobbin",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/mobbin-30466983ba.svg"
+        }
+      ]
+    },
+    {
+      "id": "robotics-hardware-engineering",
+      "title": "Robotics & Hardware Engineering",
+      "cards": [
+        {
+          "id": "robotics-overview",
+          "name": "Robotics Overview",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/robotics-overview-7bb5f9432a.svg"
+        },
+        {
+          "id": "cad-and-simulation",
+          "name": "CAD and Simulation",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/cad-and-simulation-c211ca8e04.svg"
+        },
+        {
+          "id": "robotics-planning-control",
+          "name": "Robotics Planning & Control",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/robotics-planning-control-a890d573e4.svg"
+        },
+        {
+          "id": "robotics-simulation-mujoco",
+          "name": "Robotics Simulation (MuJoCo)",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/robotics-simulation-mujoco-6cdc94bb59.svg"
+        },
+        {
+          "id": "human-robot-interaction",
+          "name": "Human-Robot Interaction",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/human-robot-interaction-0b17e5aefa.svg"
+        },
+        {
+          "id": "robotics-hardware-design",
+          "name": "Robotics Hardware Design",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/robotics-hardware-design-6a7ed5697c.svg"
+        }
+      ]
+    },
+    {
+      "id": "science",
+      "title": "Science",
+      "cards": [
+        {
+          "id": "science-overview",
+          "name": "Science Overview",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/science-overview-04475590af.svg"
+        },
+        {
+          "id": "scientific-literature",
+          "name": "Scientific Literature",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/scientific-literature-4e0ea8f481.svg"
+        },
+        {
+          "id": "structural-biology",
+          "name": "Structural Biology",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/structural-biology-16c219724b.svg"
+        },
+        {
+          "id": "genomics",
+          "name": "Genomics",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/genomics-172629cdb6.svg"
+        },
+        {
+          "id": "chemistry",
+          "name": "Chemistry",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/chemistry-2a1647c41b.svg"
+        },
+        {
+          "id": "mass-spectrometry",
+          "name": "Mass Spectrometry",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/mass-spectrometry-d100010ce3.svg"
+        }
+      ]
+    },
+    {
+      "id": "productivity-project-management",
+      "title": "Productivity & Project Management",
+      "cards": [
+        {
+          "id": "any-do",
+          "name": "Any.do",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/any-do-6c9bc109df.png"
+        },
+        {
+          "id": "atlassian-teamwork-graph-cli",
+          "name": "Atlassian Teamwork Graph CLI",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/atlassian-teamwork-graph-cli-02f2ebb3d6.png"
+        },
+        {
+          "id": "clickup",
+          "name": "ClickUp",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/clickup-ddb5e9e60f.svg"
+        },
+        {
+          "id": "docusign",
+          "name": "Docusign",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/docusign-a5b5b60c7b.svg"
+        },
+        {
+          "id": "dropbox",
+          "name": "Dropbox",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/dropbox-0ee0f6d1d6.png"
+        },
+        {
+          "id": "granola",
+          "name": "Granola",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/granola-dde150ae7f.svg"
+        }
+      ]
+    },
+    {
+      "id": "cloud-hosting-deployment",
+      "title": "Cloud Hosting & Deployment",
+      "cards": [
+        {
+          "id": "cloudflare",
+          "name": "Cloudflare",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/cloudflare-e9fbc9125d.png"
+        },
+        {
+          "id": "netlify",
+          "name": "Netlify",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/netlify-c6075790fe.svg"
+        },
+        {
+          "id": "railway",
+          "name": "Railway",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/railway-32a0128738.svg"
+        },
+        {
+          "id": "spacefast",
+          "name": "Spacefast",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/spacefast-2989ceea36.svg"
+        },
+        {
+          "id": "vercel",
+          "name": "Vercel",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/vercel-f1f64405bc.svg"
+        },
+        {
+          "id": "wix",
+          "name": "Wix",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/wix-99bffe50bc.svg"
+        }
+      ]
+    },
+    {
+      "id": "developer-tools",
+      "title": "Developer Tools",
+      "cards": [
+        {
+          "id": "arize-ax",
+          "name": "Arize AX",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/arize-ax-df51dd9ae3.svg"
+        },
+        {
+          "id": "auth0",
+          "name": "Auth0",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/auth0-73e8092674.png"
+        },
+        {
+          "id": "base44",
+          "name": "Base44",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/base44-b913f10627.svg"
+        },
+        {
+          "id": "better-stack",
+          "name": "Better Stack",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/better-stack-a8cde38fae.svg"
+        },
+        {
+          "id": "browserbase",
+          "name": "Browserbase",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/browserbase-99c40a27c5.svg"
+        },
+        {
+          "id": "clerk",
+          "name": "Clerk",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/clerk-2ffe3265db.svg"
+        }
+      ]
+    },
+    {
+      "id": "business",
+      "title": "Business",
+      "cards": [
+        {
+          "id": "bigin",
+          "name": "Bigin",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/bigin-c8cc883255.svg"
+        },
+        {
+          "id": "databricks",
+          "name": "Databricks",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/databricks-6d61007cab.png"
+        },
+        {
+          "id": "intercom",
+          "name": "Intercom",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/intercom-683a78fdd6.svg"
+        },
+        {
+          "id": "levels-fyi",
+          "name": "Levels.fyi",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/levels-fyi-64d5c3a563.png"
+        },
+        {
+          "id": "semrush",
+          "name": "Semrush",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/semrush-ad44319d0c.png"
+        },
+        {
+          "id": "stripe",
+          "name": "Stripe",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/stripe-f9bdc72d25.svg"
+        }
+      ]
+    },
+    {
+      "id": "more-plugins",
+      "title": "More Plugins",
+      "cards": [
+        {
+          "id": "github",
+          "name": "GitHub",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/github-d01c2b8fc5.svg"
+        },
+        {
+          "id": "boost",
+          "name": "Boost",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/boost-91a9107cb2.svg"
+        },
+        {
+          "id": "deep-review",
+          "name": "Deep Review",
+          "description": "",
+          "badge": null,
+          "icon": null
+        },
+        {
+          "id": "looker",
+          "name": "Looker",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/looker-b0f002b973.svg"
+        },
+        {
+          "id": "harvey",
+          "name": "Harvey",
+          "description": "",
+          "badge": null,
+          "icon": "/assets/plugins/harvey-e0956a1eb9.svg"
+        },
+        {
+          "id": "n8n",
+          "name": "n8n",
+          "description": "See more Google does not control the availability or functionality of third party developer tools. Your data from third party developer tools connected to your Antigravity instance may be shared with Google. Google will protect any such data in accordance with the Google Privacy Policy, found here: https://policies.google.com/privacy",
+          "badge": null,
+          "icon": "/assets/plugins/n8n-3b6c5e05f1.svg"
+        }
+      ]
+    }
+  ],
+  "stats": {
+    "featuredCount": 1,
+    "sectionCount": 10,
+    "cardCount": 60,
+    "iconsDownloaded": 59,
+    "iconsFailed": 0,
+    "totalIconBytes": 463410
+  }
+}

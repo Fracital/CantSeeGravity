@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-25T19:57:17.331Z",
+  "capturedAt": "2026-12-25T20:32:00.080Z",
   "source": {
     "mode": "local_language_server",
     "lsVersion": "2.43.1",
@@ -15,9 +15,9 @@
     {
       "surface": "header",
       "matchedRoots": 2,
-      "nodes": 15,
+      "nodes": 14,
       "testids": 4,
-      "htmlBytes": 6235,
+      "htmlBytes": 3897,
       "jsonPath": "parity/dom/live_rip/header.json",
       "htmlPath": "parity/dom/live_rip/header.html"
     },
@@ -33,36 +33,36 @@
     {
       "surface": "sidebar",
       "matchedRoots": 2,
-      "nodes": 371,
+      "nodes": 275,
       "testids": 17,
-      "htmlBytes": 164222,
+      "htmlBytes": 60893,
       "jsonPath": "parity/dom/live_rip/sidebar.json",
       "htmlPath": "parity/dom/live_rip/sidebar.html"
     },
     {
       "surface": "composer",
       "matchedRoots": 2,
-      "nodes": 151,
-      "testids": 21,
-      "htmlBytes": 51100,
+      "nodes": 127,
+      "testids": 19,
+      "htmlBytes": 44346,
       "jsonPath": "parity/dom/live_rip/composer.json",
       "htmlPath": "parity/dom/live_rip/composer.html"
     },
     {
       "surface": "aux_panel",
       "matchedRoots": 2,
-      "nodes": 146,
-      "testids": 29,
-      "htmlBytes": 52253,
+      "nodes": 127,
+      "testids": 26,
+      "htmlBytes": 42832,
       "jsonPath": "parity/dom/live_rip/aux_panel.json",
       "htmlPath": "parity/dom/live_rip/aux_panel.html"
     },
     {
       "surface": "chat_thread",
-      "matchedRoots": 20,
-      "nodes": 1853,
-      "testids": 56,
-      "htmlBytes": 502966,
+      "matchedRoots": 2,
+      "nodes": 341,
+      "testids": 36,
+      "htmlBytes": 107664,
       "jsonPath": "parity/dom/live_rip/chat_thread.json",
       "htmlPath": "parity/dom/live_rip/chat_thread.html"
     },
@@ -71,7 +71,7 @@
       "matchedRoots": 6,
       "nodes": 18,
       "testids": 1,
-      "htmlBytes": 4509,
+      "htmlBytes": 4512,
       "jsonPath": "parity/dom/live_rip/dropdowns.json",
       "htmlPath": "parity/dom/live_rip/dropdowns.html"
     },
@@ -80,27 +80,36 @@
       "matchedRoots": 4,
       "nodes": 95,
       "testids": 17,
-      "htmlBytes": 23417,
+      "htmlBytes": 23397,
       "jsonPath": "parity/dom/live_rip/context_menus.json",
       "htmlPath": "parity/dom/live_rip/context_menus.html"
     },
     {
       "surface": "settings",
-      "matchedRoots": 27,
-      "nodes": 1130,
-      "testids": 34,
-      "htmlBytes": 748300,
+      "matchedRoots": 26,
+      "nodes": 1122,
+      "testids": 30,
+      "htmlBytes": 567672,
       "jsonPath": "parity/dom/live_rip/settings.json",
       "htmlPath": "parity/dom/live_rip/settings.html"
     },
     {
       "surface": "plugins",
-      "matchedRoots": 67,
-      "nodes": 2396,
-      "testids": 18,
-      "htmlBytes": 482930,
+      "matchedRoots": 7,
+      "nodes": 219,
+      "testids": 10,
+      "htmlBytes": 20588,
       "jsonPath": "parity/dom/live_rip/plugins.json",
       "htmlPath": "parity/dom/live_rip/plugins.html"
+    },
+    {
+      "surface": "automations",
+      "matchedRoots": 2,
+      "nodes": 40,
+      "testids": 7,
+      "htmlBytes": 5550,
+      "jsonPath": "parity/dom/live_rip/automations.json",
+      "htmlPath": "parity/dom/live_rip/automations.html"
     },
     {
       "surface": "profile_dropdown",
@@ -113,28 +122,28 @@
     },
     {
       "surface": "titlebar_more_menu",
-      "matchedRoots": 5,
-      "nodes": 103,
+      "matchedRoots": 1,
+      "nodes": 54,
       "testids": 2,
-      "htmlBytes": 17869,
+      "htmlBytes": 15205,
       "jsonPath": "parity/dom/live_rip/titlebar_more_menu.json",
       "htmlPath": "parity/dom/live_rip/titlebar_more_menu.html"
     },
     {
       "surface": "logo_dropdown",
-      "matchedRoots": 4,
-      "nodes": 49,
+      "matchedRoots": 0,
+      "nodes": 0,
       "testids": 0,
-      "htmlBytes": 2640,
+      "htmlBytes": 0,
       "jsonPath": "parity/dom/live_rip/logo_dropdown.json",
       "htmlPath": "parity/dom/live_rip/logo_dropdown.html"
     },
     {
       "surface": "ssh_footer",
       "matchedRoots": 3,
-      "nodes": 421,
+      "nodes": 434,
       "testids": 22,
-      "htmlBytes": 307323,
+      "htmlBytes": 219986,
       "jsonPath": "parity/dom/live_rip/ssh_footer.json",
       "htmlPath": "parity/dom/live_rip/ssh_footer.html"
     }

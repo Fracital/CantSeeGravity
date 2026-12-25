@@ -29,7 +29,7 @@
       "matchedSelector": "[role='menu']",
       "root": {
         "tag": "div",
-        "id": ":rv:",
+        "id": ":r3c:",
         "testid": "context-menu-popup",
         "role": "menu",
         "ariaLabel": null,
@@ -54,9 +54,9 @@
         ],
         "rect": [
           22,
-          209,
+          208.99,
           160,
-          304.63
+          304.6
         ],
         "visible": true,
         "text": "Rename Unpin Mark Unread Open in New Tab Copy Fork Split Stop Archive Delete",
@@ -66,11 +66,11 @@
           "data-open": "",
           "tabindex": "-1",
           "data-base-ui-focusable": "",
-          "id": ":rv:",
+          "id": ":r3c:",
           "role": "menu",
           "aria-orientation": "vertical",
           "data-testid": "context-menu-popup",
-          "data-rootownerid": ":rt:",
+          "data-rootownerid": ":r3a:",
           "class": "agy-overlay bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col gap-px scrollbar-none animate-slideIn origin-[var(--transform-origin)]",
           "style": ""
         },
@@ -100,7 +100,7 @@
           "fontSize": "14px",
           "fontWeight": "350",
           "lineHeight": "20px",
-          "opacity": "1",
+          "opacity": "0.998432",
           "overflow": "visible",
           "zIndex": "2147482000"
         }
@@ -110,7 +110,7 @@
       "nodes": [
         {
           "tag": "div",
-          "id": ":rv:",
+          "id": ":r3c:",
           "testid": "context-menu-popup",
           "role": "menu",
           "ariaLabel": null,
@@ -135,9 +135,9 @@
           ],
           "rect": [
             22,
-            209,
+            208.99,
             160,
-            304.63
+            304.6
           ],
           "visible": true,
           "text": "Rename Unpin Mark Unread Open in New Tab Copy Fork Split Stop Archive Delete",
@@ -147,11 +147,11 @@
             "data-open": "",
             "tabindex": "-1",
             "data-base-ui-focusable": "",
-            "id": ":rv:",
+            "id": ":r3c:",
             "role": "menu",
             "aria-orientation": "vertical",
             "data-testid": "context-menu-popup",
-            "data-rootownerid": ":rt:",
+            "data-rootownerid": ":r3a:",
             "class": "agy-overlay bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col gap-px scrollbar-none animate-slideIn origin-[var(--transform-origin)]",
             "style": ""
           },
@@ -181,14 +181,14 @@
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "1",
+            "opacity": "0.998432",
             "overflow": "visible",
             "zIndex": "2147482000"
           }
         },
         {
           "tag": "div",
-          "id": "base-ui-:r17m:",
+          "id": "base-ui-:rtc:",
           "testid": "conversation-rename-menu-item",
           "role": "menuitem",
           "ariaLabel": null,
@@ -218,7 +218,7 @@
           ],
           "rect": [
             27,
-            214,
+            213.99,
             150,
             26.56
           ],
@@ -226,7 +226,7 @@
           "text": "Rename",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r17m:",
+            "id": "base-ui-:rtc:",
             "tabindex": "-1",
             "data-testid": "conversation-rename-menu-item",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground"
@@ -275,7 +275,7 @@
           ],
           "rect": [
             35,
-            219.28,
+            219.27,
             16,
             16
           ],
@@ -324,7 +324,7 @@
           "classList": [],
           "rect": [
             35,
-            219.28,
+            219.27,
             16,
             16
           ],
@@ -379,7 +379,7 @@
           "classList": [],
           "rect": [
             37.33,
-            221.61,
+            221.6,
             11.33,
             11.33
           ],
@@ -430,7 +430,7 @@
           ],
           "rect": [
             57,
-            218,
+            217.99,
             48.89,
             18.56
           ],
@@ -472,7 +472,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r17n:",
+          "id": "base-ui-:rtd:",
           "testid": "conversation-pin-menu-item",
           "role": "menuitem",
           "ariaLabel": null,
@@ -502,7 +502,7 @@
           ],
           "rect": [
             27,
-            241.56,
+            241.55,
             150,
             26.56
           ],
@@ -510,7 +510,7 @@
           "text": "Unpin",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r17n:",
+            "id": "base-ui-:rtd:",
             "tabindex": "-1",
             "data-testid": "conversation-pin-menu-item",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground"
@@ -559,7 +559,7 @@
           ],
           "rect": [
             35,
-            246.84,
+            246.83,
             16,
             16
           ],
@@ -608,7 +608,7 @@
           "classList": [],
           "rect": [
             35,
-            246.84,
+            246.83,
             16,
             16
           ],
@@ -663,7 +663,7 @@
           "classList": [],
           "rect": [
             36.42,
-            248.97,
+            248.95,
             12.2,
             12.38
           ],
@@ -714,7 +714,7 @@
           ],
           "rect": [
             57,
-            245.56,
+            245.55,
             34.91,
             18.56
           ],
@@ -756,7 +756,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r17o:",
+          "id": "base-ui-:rte:",
           "testid": "conversation-mark-read-menu-item",
           "role": "menuitem",
           "ariaLabel": null,
@@ -786,7 +786,7 @@
           ],
           "rect": [
             27,
-            269.13,
+            269.11,
             150,
             26.56
           ],
@@ -794,7 +794,7 @@
           "text": "Mark Unread",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r17o:",
+            "id": "base-ui-:rte:",
             "tabindex": "-1",
             "data-testid": "conversation-mark-read-menu-item",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground"
@@ -843,7 +843,7 @@
           ],
           "rect": [
             35,
-            274.41,
+            274.39,
             16,
             16
           ],
@@ -892,7 +892,7 @@
           "classList": [],
           "rect": [
             35,
-            274.41,
+            274.39,
             16,
             16
           ],
@@ -947,7 +947,7 @@
           "classList": [],
           "rect": [
             36.67,
-            274.89,
+            274.88,
             12.83,
             13.54
           ],
@@ -998,7 +998,7 @@
           ],
           "rect": [
             57,
-            273.13,
+            273.11,
             76.81,
             18.56
           ],
@@ -1052,7 +1052,7 @@
           ],
           "rect": [
             23,
-            300.69,
+            300.67,
             158,
             1
           ],
@@ -1097,7 +1097,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r17p:",
+          "id": "base-ui-:rtf:",
           "testid": "conversation-open-in-new-tab-menu-item",
           "role": "menuitem",
           "ariaLabel": null,
@@ -1127,7 +1127,7 @@
           ],
           "rect": [
             27,
-            306.69,
+            306.67,
             150,
             26.56
           ],
@@ -1135,7 +1135,7 @@
           "text": "Open in New Tab",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r17p:",
+            "id": "base-ui-:rtf:",
             "tabindex": "-1",
             "data-testid": "conversation-open-in-new-tab-menu-item",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground"
@@ -1184,7 +1184,7 @@
           ],
           "rect": [
             35,
-            311.97,
+            311.95,
             16,
             16
           ],
@@ -1233,7 +1233,7 @@
           "classList": [],
           "rect": [
             35,
-            311.97,
+            311.95,
             16,
             16
           ],
@@ -1288,7 +1288,7 @@
           "classList": [],
           "rect": [
             37.33,
-            314.3,
+            314.28,
             11.33,
             11.33
           ],
@@ -1339,7 +1339,7 @@
           ],
           "rect": [
             57,
-            310.69,
+            310.67,
             101.28,
             18.56
           ],
@@ -1381,7 +1381,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r17t:",
+          "id": "base-ui-:rtj:",
           "testid": "conversation-copy-submenu",
           "role": "menuitem",
           "ariaLabel": null,
@@ -1412,7 +1412,7 @@
           ],
           "rect": [
             27,
-            334.25,
+            334.23,
             150,
             26.56
           ],
@@ -1420,7 +1420,7 @@
           "text": "Copy",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r17t:",
+            "id": "base-ui-:rtj:",
             "tabindex": "-1",
             "data-testid": "conversation-copy-submenu",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground justify-between",
@@ -1472,7 +1472,7 @@
           ],
           "rect": [
             35,
-            338.25,
+            338.23,
             53.53,
             18.56
           ],
@@ -1525,7 +1525,7 @@
           ],
           "rect": [
             35,
-            339.53,
+            339.51,
             16,
             16
           ],
@@ -1574,7 +1574,7 @@
           "classList": [],
           "rect": [
             35,
-            339.53,
+            339.51,
             16,
             16
           ],
@@ -1629,7 +1629,7 @@
           "classList": [],
           "rect": [
             37.5,
-            341.2,
+            341.17,
             10.33,
             12.33
           ],
@@ -1680,7 +1680,7 @@
           ],
           "rect": [
             57,
-            338.25,
+            338.23,
             31.53,
             18.56
           ],
@@ -1729,7 +1729,7 @@
           "classList": [],
           "rect": [
             153,
-            339.53,
+            339.51,
             16,
             16
           ],
@@ -1784,7 +1784,7 @@
           "classList": [],
           "rect": [
             158.77,
-            343.97,
+            343.94,
             4.01,
             7.12
           ],
@@ -1884,7 +1884,7 @@
         },
         {
           "tag": "div",
-          "id": ":r17r:",
+          "id": ":rth:",
           "testid": "context-menu-submenu-popup",
           "role": "menu",
           "ariaLabel": null,
@@ -1921,11 +1921,11 @@
             "data-closed": "",
             "data-nested": "",
             "data-testid": "context-menu-submenu-popup",
-            "data-rootownerid": ":rt:",
+            "data-rootownerid": ":r3a:",
             "class": "agy-overlay bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col gap-px scrollbar-none animate-slideIn origin-[var(--transform-origin)]",
             "tabindex": "-1",
             "data-base-ui-focusable": "",
-            "id": ":r17r:",
+            "id": ":rth:",
             "role": "menu",
             "aria-orientation": "vertical"
           },
@@ -1962,7 +1962,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r17v:",
+          "id": "base-ui-:rtl:",
           "testid": "conversation-copy-conversation-name",
           "role": "menuitem",
           "ariaLabel": null,
@@ -2000,7 +2000,7 @@
           "text": "Conversation Name",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r17v:",
+            "id": "base-ui-:rtl:",
             "tabindex": "-1",
             "data-testid": "conversation-copy-conversation-name",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground"
@@ -2089,7 +2089,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r180:",
+          "id": "base-ui-:rtm:",
           "testid": "conversation-copy-conversation-id",
           "role": "menuitem",
           "ariaLabel": null,
@@ -2127,7 +2127,7 @@
           "text": "Conversation ID",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r180:",
+            "id": "base-ui-:rtm:",
             "tabindex": "-1",
             "data-testid": "conversation-copy-conversation-id",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground"
@@ -2216,7 +2216,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r181:",
+          "id": "base-ui-:rtn:",
           "testid": "conversation-copy-project-name",
           "role": "menuitem",
           "ariaLabel": null,
@@ -2254,7 +2254,7 @@
           "text": "Project Name",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r181:",
+            "id": "base-ui-:rtn:",
             "tabindex": "-1",
             "data-testid": "conversation-copy-project-name",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground"
@@ -2343,7 +2343,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r185:",
+          "id": "base-ui-:rtr:",
           "testid": null,
           "role": "menuitem",
           "ariaLabel": null,
@@ -2374,7 +2374,7 @@
           ],
           "rect": [
             27,
-            361.81,
+            361.79,
             150,
             26.56
           ],
@@ -2382,7 +2382,7 @@
           "text": "Fork",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r185:",
+            "id": "base-ui-:rtr:",
             "tabindex": "-1",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground justify-between",
             "aria-haspopup": "menu",
@@ -2433,7 +2433,7 @@
           ],
           "rect": [
             35,
-            365.81,
+            365.79,
             48.17,
             18.56
           ],
@@ -2486,7 +2486,7 @@
           ],
           "rect": [
             35,
-            367.09,
+            367.07,
             16,
             16
           ],
@@ -2535,7 +2535,7 @@
           "classList": [],
           "rect": [
             35,
-            367.09,
+            367.07,
             16,
             16
           ],
@@ -2590,7 +2590,7 @@
           "classList": [],
           "rect": [
             38,
-            369.43,
+            369.41,
             8.77,
             11.33
           ],
@@ -2641,7 +2641,7 @@
           ],
           "rect": [
             57,
-            365.81,
+            365.79,
             26.17,
             18.56
           ],
@@ -2690,7 +2690,7 @@
           "classList": [],
           "rect": [
             153,
-            367.09,
+            367.07,
             16,
             16
           ],
@@ -2745,7 +2745,7 @@
           "classList": [],
           "rect": [
             158.77,
-            371.53,
+            371.51,
             4.01,
             7.12
           ],
@@ -2845,7 +2845,7 @@
         },
         {
           "tag": "div",
-          "id": ":r183:",
+          "id": ":rtp:",
           "testid": "context-menu-submenu-popup",
           "role": "menu",
           "ariaLabel": null,
@@ -2882,11 +2882,11 @@
             "data-closed": "",
             "data-nested": "",
             "data-testid": "context-menu-submenu-popup",
-            "data-rootownerid": ":rt:",
+            "data-rootownerid": ":r3a:",
             "class": "agy-overlay bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col gap-px scrollbar-none animate-slideIn origin-[var(--transform-origin)]",
             "tabindex": "-1",
             "data-base-ui-focusable": "",
-            "id": ":r183:",
+            "id": ":rtp:",
             "role": "menu",
             "aria-orientation": "vertical"
           },
@@ -2923,7 +2923,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r187:",
+          "id": "base-ui-:rtt:",
           "testid": "conversation-fork-fork-in-current-folder",
           "role": "menuitem",
           "ariaLabel": null,
@@ -2961,7 +2961,7 @@
           "text": "Fork in Current Folder",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r187:",
+            "id": "base-ui-:rtt:",
             "tabindex": "-1",
             "data-testid": "conversation-fork-fork-in-current-folder",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground"
@@ -3050,7 +3050,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r18b:",
+          "id": "base-ui-:ru1:",
           "testid": "conversation-split-submenu",
           "role": "menuitem",
           "ariaLabel": null,
@@ -3081,7 +3081,7 @@
           ],
           "rect": [
             27,
-            389.38,
+            389.35,
             150,
             26.56
           ],
@@ -3089,7 +3089,7 @@
           "text": "Split",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r18b:",
+            "id": "base-ui-:ru1:",
             "tabindex": "-1",
             "data-testid": "conversation-split-submenu",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground justify-between",
@@ -3141,7 +3141,7 @@
           ],
           "rect": [
             35,
-            393.38,
+            393.35,
             48.38,
             18.56
           ],
@@ -3194,7 +3194,7 @@
           ],
           "rect": [
             35,
-            394.66,
+            394.63,
             16,
             16
           ],
@@ -3243,7 +3243,7 @@
           "classList": [],
           "rect": [
             35,
-            394.66,
+            394.63,
             16,
             16
           ],
@@ -3298,7 +3298,7 @@
           "classList": [],
           "rect": [
             37.33,
-            396.99,
+            396.96,
             12.74,
             12.74
           ],
@@ -3349,7 +3349,7 @@
           ],
           "rect": [
             57,
-            393.38,
+            393.35,
             26.38,
             18.56
           ],
@@ -3398,7 +3398,7 @@
           "classList": [],
           "rect": [
             153,
-            394.66,
+            394.63,
             16,
             16
           ],
@@ -3453,7 +3453,7 @@
           "classList": [],
           "rect": [
             158.77,
-            399.09,
+            399.07,
             4.01,
             7.12
           ],
@@ -3553,7 +3553,7 @@
         },
         {
           "tag": "div",
-          "id": ":r189:",
+          "id": ":rtv:",
           "testid": "context-menu-submenu-popup",
           "role": "menu",
           "ariaLabel": null,
@@ -3590,11 +3590,11 @@
             "data-closed": "",
             "data-nested": "",
             "data-testid": "context-menu-submenu-popup",
-            "data-rootownerid": ":rt:",
+            "data-rootownerid": ":r3a:",
             "class": "agy-overlay bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col gap-px scrollbar-none animate-slideIn origin-[var(--transform-origin)]",
             "tabindex": "-1",
             "data-base-ui-focusable": "",
-            "id": ":r189:",
+            "id": ":rtv:",
             "role": "menu",
             "aria-orientation": "vertical"
           },
@@ -3631,7 +3631,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r18d:",
+          "id": "base-ui-:ru3:",
           "testid": "conversation-split-split-right",
           "role": "menuitem",
           "ariaLabel": null,
@@ -3669,7 +3669,7 @@
           "text": "Split Right",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r18d:",
+            "id": "base-ui-:ru3:",
             "tabindex": "-1",
             "data-testid": "conversation-split-split-right",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground"
@@ -3758,7 +3758,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r18e:",
+          "id": "base-ui-:ru4:",
           "testid": "conversation-split-split-down",
           "role": "menuitem",
           "ariaLabel": null,
@@ -3796,7 +3796,7 @@
           "text": "Split Down",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r18e:",
+            "id": "base-ui-:ru4:",
             "tabindex": "-1",
             "data-testid": "conversation-split-split-down",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground"
@@ -3897,7 +3897,7 @@
           ],
           "rect": [
             23,
-            420.94,
+            420.91,
             158,
             1
           ],
@@ -3942,7 +3942,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r18f:",
+          "id": "base-ui-:ru5:",
           "testid": "conversation-stop-menu-item",
           "role": "menuitem",
           "ariaLabel": null,
@@ -3972,7 +3972,7 @@
           ],
           "rect": [
             27,
-            426.94,
+            426.91,
             150,
             26.56
           ],
@@ -3980,7 +3980,7 @@
           "text": "Stop",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r18f:",
+            "id": "base-ui-:ru5:",
             "tabindex": "-1",
             "data-testid": "conversation-stop-menu-item",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground"
@@ -4029,7 +4029,7 @@
           ],
           "rect": [
             35,
-            432.22,
+            432.19,
             16,
             16
           ],
@@ -4078,7 +4078,7 @@
           "classList": [],
           "rect": [
             35,
-            432.22,
+            432.19,
             16,
             16
           ],
@@ -4133,7 +4133,7 @@
           "classList": [],
           "rect": [
             36.67,
-            433.89,
+            433.85,
             12.67,
             12.67
           ],
@@ -4184,7 +4184,7 @@
           ],
           "rect": [
             57,
-            430.94,
+            430.91,
             28.14,
             18.56
           ],
@@ -4226,7 +4226,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r18g:",
+          "id": "base-ui-:ru6:",
           "testid": "conversation-archive-menu-item",
           "role": "menuitem",
           "ariaLabel": null,
@@ -4256,7 +4256,7 @@
           ],
           "rect": [
             27,
-            454.5,
+            454.47,
             150,
             26.56
           ],
@@ -4264,7 +4264,7 @@
           "text": "Archive",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r18g:",
+            "id": "base-ui-:ru6:",
             "tabindex": "-1",
             "data-testid": "conversation-archive-menu-item",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground"
@@ -4313,7 +4313,7 @@
           ],
           "rect": [
             35,
-            459.78,
+            459.75,
             16,
             16
           ],
@@ -4362,7 +4362,7 @@
           "classList": [],
           "rect": [
             35,
-            459.78,
+            459.75,
             16,
             16
           ],
@@ -4417,7 +4417,7 @@
           "classList": [],
           "rect": [
             37.33,
-            462.11,
+            462.08,
             11.33,
             11.33
           ],
@@ -4468,7 +4468,7 @@
           ],
           "rect": [
             57,
-            458.5,
+            458.47,
             44.78,
             18.56
           ],
@@ -4510,7 +4510,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r18h:",
+          "id": "base-ui-:ru7:",
           "testid": "conversation-delete-menu-item",
           "role": "menuitem",
           "ariaLabel": null,
@@ -4540,7 +4540,7 @@
           ],
           "rect": [
             27,
-            482.06,
+            482.03,
             150,
             26.56
           ],
@@ -4548,7 +4548,7 @@
           "text": "Delete",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r18h:",
+            "id": "base-ui-:ru7:",
             "tabindex": "-1",
             "data-testid": "conversation-delete-menu-item",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground"
@@ -4597,7 +4597,7 @@
           ],
           "rect": [
             35,
-            487.34,
+            487.31,
             16,
             16
           ],
@@ -4646,7 +4646,7 @@
           "classList": [],
           "rect": [
             35,
-            487.34,
+            487.31,
             16,
             16
           ],
@@ -4701,7 +4701,7 @@
           "classList": [],
           "rect": [
             38,
-            489.75,
+            489.72,
             10,
             11.26
           ],
@@ -4752,7 +4752,7 @@
           ],
           "rect": [
             57,
-            486.06,
+            486.03,
             39.38,
             18.56
           ],
@@ -4798,7 +4798,7 @@
       "matchedSelector": "[role='menu']",
       "root": {
         "tag": "div",
-        "id": ":r17r:",
+        "id": ":rth:",
         "testid": "context-menu-submenu-popup",
         "role": "menu",
         "ariaLabel": null,
@@ -4835,11 +4835,11 @@
           "data-closed": "",
           "data-nested": "",
           "data-testid": "context-menu-submenu-popup",
-          "data-rootownerid": ":rt:",
+          "data-rootownerid": ":r3a:",
           "class": "agy-overlay bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col gap-px scrollbar-none animate-slideIn origin-[var(--transform-origin)]",
           "tabindex": "-1",
           "data-base-ui-focusable": "",
-          "id": ":r17r:",
+          "id": ":rth:",
           "role": "menu",
           "aria-orientation": "vertical"
         },
@@ -4879,7 +4879,7 @@
       "nodes": [
         {
           "tag": "div",
-          "id": ":r17r:",
+          "id": ":rth:",
           "testid": "context-menu-submenu-popup",
           "role": "menu",
           "ariaLabel": null,
@@ -4916,11 +4916,11 @@
             "data-closed": "",
             "data-nested": "",
             "data-testid": "context-menu-submenu-popup",
-            "data-rootownerid": ":rt:",
+            "data-rootownerid": ":r3a:",
             "class": "agy-overlay bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col gap-px scrollbar-none animate-slideIn origin-[var(--transform-origin)]",
             "tabindex": "-1",
             "data-base-ui-focusable": "",
-            "id": ":r17r:",
+            "id": ":rth:",
             "role": "menu",
             "aria-orientation": "vertical"
           },
@@ -4957,7 +4957,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r17v:",
+          "id": "base-ui-:rtl:",
           "testid": "conversation-copy-conversation-name",
           "role": "menuitem",
           "ariaLabel": null,
@@ -4995,7 +4995,7 @@
           "text": "Conversation Name",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r17v:",
+            "id": "base-ui-:rtl:",
             "tabindex": "-1",
             "data-testid": "conversation-copy-conversation-name",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground"
@@ -5084,7 +5084,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r180:",
+          "id": "base-ui-:rtm:",
           "testid": "conversation-copy-conversation-id",
           "role": "menuitem",
           "ariaLabel": null,
@@ -5122,7 +5122,7 @@
           "text": "Conversation ID",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r180:",
+            "id": "base-ui-:rtm:",
             "tabindex": "-1",
             "data-testid": "conversation-copy-conversation-id",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground"
@@ -5211,7 +5211,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r181:",
+          "id": "base-ui-:rtn:",
           "testid": "conversation-copy-project-name",
           "role": "menuitem",
           "ariaLabel": null,
@@ -5249,7 +5249,7 @@
           "text": "Project Name",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r181:",
+            "id": "base-ui-:rtn:",
             "tabindex": "-1",
             "data-testid": "conversation-copy-project-name",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground"
@@ -5342,7 +5342,7 @@
       "matchedSelector": "[role='menu']",
       "root": {
         "tag": "div",
-        "id": ":r183:",
+        "id": ":rtp:",
         "testid": "context-menu-submenu-popup",
         "role": "menu",
         "ariaLabel": null,
@@ -5379,11 +5379,11 @@
           "data-closed": "",
           "data-nested": "",
           "data-testid": "context-menu-submenu-popup",
-          "data-rootownerid": ":rt:",
+          "data-rootownerid": ":r3a:",
           "class": "agy-overlay bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col gap-px scrollbar-none animate-slideIn origin-[var(--transform-origin)]",
           "tabindex": "-1",
           "data-base-ui-focusable": "",
-          "id": ":r183:",
+          "id": ":rtp:",
           "role": "menu",
           "aria-orientation": "vertical"
         },
@@ -5423,7 +5423,7 @@
       "nodes": [
         {
           "tag": "div",
-          "id": ":r183:",
+          "id": ":rtp:",
           "testid": "context-menu-submenu-popup",
           "role": "menu",
           "ariaLabel": null,
@@ -5460,11 +5460,11 @@
             "data-closed": "",
             "data-nested": "",
             "data-testid": "context-menu-submenu-popup",
-            "data-rootownerid": ":rt:",
+            "data-rootownerid": ":r3a:",
             "class": "agy-overlay bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col gap-px scrollbar-none animate-slideIn origin-[var(--transform-origin)]",
             "tabindex": "-1",
             "data-base-ui-focusable": "",
-            "id": ":r183:",
+            "id": ":rtp:",
             "role": "menu",
             "aria-orientation": "vertical"
           },
@@ -5501,7 +5501,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r187:",
+          "id": "base-ui-:rtt:",
           "testid": "conversation-fork-fork-in-current-folder",
           "role": "menuitem",
           "ariaLabel": null,
@@ -5539,7 +5539,7 @@
           "text": "Fork in Current Folder",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r187:",
+            "id": "base-ui-:rtt:",
             "tabindex": "-1",
             "data-testid": "conversation-fork-fork-in-current-folder",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground"
@@ -5632,7 +5632,7 @@
       "matchedSelector": "[role='menu']",
       "root": {
         "tag": "div",
-        "id": ":r189:",
+        "id": ":rtv:",
         "testid": "context-menu-submenu-popup",
         "role": "menu",
         "ariaLabel": null,
@@ -5669,11 +5669,11 @@
           "data-closed": "",
           "data-nested": "",
           "data-testid": "context-menu-submenu-popup",
-          "data-rootownerid": ":rt:",
+          "data-rootownerid": ":r3a:",
           "class": "agy-overlay bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col gap-px scrollbar-none animate-slideIn origin-[var(--transform-origin)]",
           "tabindex": "-1",
           "data-base-ui-focusable": "",
-          "id": ":r189:",
+          "id": ":rtv:",
           "role": "menu",
           "aria-orientation": "vertical"
         },
@@ -5713,7 +5713,7 @@
       "nodes": [
         {
           "tag": "div",
-          "id": ":r189:",
+          "id": ":rtv:",
           "testid": "context-menu-submenu-popup",
           "role": "menu",
           "ariaLabel": null,
@@ -5750,11 +5750,11 @@
             "data-closed": "",
             "data-nested": "",
             "data-testid": "context-menu-submenu-popup",
-            "data-rootownerid": ":rt:",
+            "data-rootownerid": ":r3a:",
             "class": "agy-overlay bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col gap-px scrollbar-none animate-slideIn origin-[var(--transform-origin)]",
             "tabindex": "-1",
             "data-base-ui-focusable": "",
-            "id": ":r189:",
+            "id": ":rtv:",
             "role": "menu",
             "aria-orientation": "vertical"
           },
@@ -5791,7 +5791,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r18d:",
+          "id": "base-ui-:ru3:",
           "testid": "conversation-split-split-right",
           "role": "menuitem",
           "ariaLabel": null,
@@ -5829,7 +5829,7 @@
           "text": "Split Right",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r18d:",
+            "id": "base-ui-:ru3:",
             "tabindex": "-1",
             "data-testid": "conversation-split-split-right",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground"
@@ -5918,7 +5918,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r18e:",
+          "id": "base-ui-:ru4:",
           "testid": "conversation-split-split-down",
           "role": "menuitem",
           "ariaLabel": null,
@@ -5956,7 +5956,7 @@
           "text": "Split Down",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r18e:",
+            "id": "base-ui-:ru4:",
             "tabindex": "-1",
             "data-testid": "conversation-split-split-down",
             "class": "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md focus:bg-secondary focus:text-foreground"

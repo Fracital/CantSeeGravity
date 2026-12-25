@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Boost">
+  <defs>
+    <linearGradient id="boostBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1A73E8"/>
+      <stop offset="100%" stop-color="#0D47A1"/>
+    </linearGradient>
+    <linearGradient id="boostBolt" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE082"/>
+      <stop offset="100%" stop-color="#FFB300"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#boostBg)"/>
+  <path d="M64 20 L98 34 V62 C98 85 83 102 64 110 C45 102 30 85 30 62 V34 Z" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-opacity="0.92" stroke-linejoin="round"/>
+  <path d="M70 33 L46 68 H63 L58 95 L82 60 H65 Z" fill="url(#boostBolt)" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+</svg>

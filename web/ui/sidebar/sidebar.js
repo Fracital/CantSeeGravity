@@ -1166,15 +1166,34 @@ if (typeof document !== "undefined") {
         const title = String(c.title || c.name || id || "Conversation").trim();
         const rawTs = c.last_modified_time ?? c.updated_at ?? c.updated ?? c.timestamp ?? "";
         const tsMs = parseEpochMs(rawTs);
+        const stStr = String(c.status || c.run_status || "").toLowerCase();
+        const taskRunning = Boolean(
+          c.taskRunning ||
+            c.task_running ||
+            /task[_-]?running|background/.test(stStr) ||
+            Number(c.running_tasks || c.active_tasks || 0) > 0
+        );
+        const loading = Boolean(
+          c.loading ||
+            c.running ||
+            c.is_running ||
+            (!taskRunning && /running|active|in_progress|working/.test(stStr))
+        );
+        const unread = Boolean(
+          c.unread ||
+            c.is_unread ||
+            c.has_unread ||
+            Number(c.unread_count || 0) > 0
+        );
         return {
           id: id || title,
           title,
           href: c.href || `/c/${encodeURIComponent(id || title)}`,
           age: formatRelativeAge(rawTs),
           tsMs,
-          unread: Boolean(c.unread),
-          loading: Boolean(c.loading || c.status === "running"),
-          taskRunning: Boolean(c.taskRunning || c.task_running || c.status === "task_running"),
+          unread,
+          loading,
+          taskRunning,
           pinned: Boolean(c.pinned),
         };
       };
@@ -1316,15 +1335,18 @@ if (typeof document !== "undefined") {
             const rowCls = isSel
               ? `${AGY_SIDEBAR_ROW} bg-sidebar-secondary text-foreground`
               : AGY_SIDEBAR_ROW;
-            const statusHtml = row.taskRunning || row.status === "task_running"
-              ? `<div class="${AGY_ROW_STATUS}">${AGY_STATUS_TASK_RUNNING_SVG}</div>`
-              : row.loading
-                ? `<div class="${AGY_ROW_STATUS}">${AGY_STATUS_LOADING_SPINNER_HTML}</div>`
-                : row.unread
-                  ? `<div class="${AGY_ROW_STATUS}">${AGY_STATUS_UNREAD_DOT_HTML}</div>`
-                  : row.age
-                    ? `<div class="${AGY_ROW_STATUS}"><span data-screenshot-volatile="true"${row.tsMs ? ` data-csg-ts="${escapeHtml(String(row.tsMs))}"` : ""} class="text-sm text-foreground opacity-60 min-w-4 shrink-0 text-right tabular-nums">${escapeHtml(row.age)}</span></div>`
-                    : "";
+            const statusParts = [];
+            if (row.taskRunning) statusParts.push(AGY_STATUS_TASK_RUNNING_SVG);
+            if (row.loading) statusParts.push(AGY_STATUS_LOADING_SPINNER_HTML);
+            if (!statusParts.length && row.unread) statusParts.push(AGY_STATUS_UNREAD_DOT_HTML);
+            if (!statusParts.length && row.age) {
+              statusParts.push(
+                `<span data-screenshot-volatile="true"${row.tsMs ? ` data-csg-ts="${escapeHtml(String(row.tsMs))}"` : ""} class="text-sm text-foreground opacity-60 min-w-4 shrink-0 text-right tabular-nums">${escapeHtml(row.age)}</span>`
+              );
+            }
+            const statusHtml = statusParts.length
+              ? `<div class="${AGY_ROW_STATUS}">${statusParts.join("")}</div>`
+              : "";
             return `
               <div class="pb-[1px]">
                 <div draggable="true" data-testid="conversation-row-sidebar" data-cascade-id="${escapeHtml(row.id)}" data-row-id="${escapeHtml(row.id)}" data-pinned="${row.pinned ? "true" : "false"}" data-subtext="" data-selected="${isSel ? "true" : "false"}" class="${rowCls}" style="--row-bg: var(--sidebar);">
@@ -1397,6 +1419,7 @@ if (typeof document !== "undefined") {
         else applyPayload(d);
       });
       window.addEventListener("csg:remote-hydrated", (ev) => applyPayload(ev.detail));
+      window.addEventListener("csg:conversations-status-updated", (ev) => applyPayload(ev.detail));
 
       /* Immediately render any already-hydrated remote state (zero race with remote_surface.js) */
       try {

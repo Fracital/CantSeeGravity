@@ -626,6 +626,34 @@ async function main() {
     pluginsData.clickedPlugins = clickedPlugins;
     summary.push(saveSurface(args.out, pluginsData));
 
+    // 6b. Automations page ([data-testid="automations-button"])
+    const clickedAutomations = await cdp.evalJson(`
+      const btn = document.querySelector("[data-testid='automations-button']");
+      if (btn) {
+        btn.click();
+        return { clicked: true, text: (btn.innerText || "").trim() };
+      }
+      return { clicked: false };
+    `);
+    if (clickedAutomations && clickedAutomations.clicked) {
+      await new Promise((r) => setTimeout(r, 1200));
+    }
+    const automationsData = await cdp.evalJson(
+      buildRipExpression(
+        "automations",
+        [
+          "[data-testid='aux-pane-split'] > div:first-child",
+          "main",
+          "[data-testid*='automation']",
+          "[data-testid*='schedule']",
+          "[data-testid*='trigger']",
+        ],
+        800
+      )
+    );
+    automationsData.clickedAutomations = clickedAutomations;
+    summary.push(saveSurface(args.out, automationsData));
+
     // 7. Darcy Reed profile dropdown (#agy-sidebar-profile-bar + #agy-account-menu from antigravity-patch live.js + live.css)
     const clickedProfile = await cdp.evalJson(`
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));

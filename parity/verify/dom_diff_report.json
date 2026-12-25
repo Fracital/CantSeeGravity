@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-25T20:04:31.337Z",
+  "checkedAt": "2026-12-25T20:18:09.726Z",
   "liveUrl": "https://cantseegravity.int.eli.gift/",
   "chatUrl": "https://cantseegravity.int.eli.gift/?c=c83b9aa3-e36d-495d-989c-24b829f94229",
   "openSurfaces": true,
@@ -45,7 +45,7 @@
     "plugins": {
       "clicked": true,
       "hasView": true,
-      "testidsCaptured": 79
+      "testidsCaptured": 77
     }
   },
   "ripDir": "parity/dom/live_rip",

@@ -40,8 +40,28 @@ const SVG_TERMINAL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none
 const SVG_PLUGINS = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M208.85-197.69H713.46q3.85,0 6.35-2.69t2.5-6.54V-359q0-11 5.88-20.23t16.5-13.08l14.54-6.77q18.31-6.85 29.54-23.54T800-461.15q0-21.62-11.23-38.42t-29.54-24.04l-13.92-6.15q-10.62-3.85-16.81-12.77t-6.19-20.54V-715.38q0-4.23-2.5-6.73t-6.35-2.5H565.69q-13.46,0-23.23-8.35t-11.77-21.81l-3.08-20.92q-3.77-25.85-22.38-43.92t-44.08-18.08q-26.08,0-44.69,18.08t-22.38,43.92L391-754.77q-2,13.46-11.77,21.81T356-724.62H208.46q-3.46,0-5.96,2.5t-2.5,6.73V-624q51.77,17.15 84.15,62.04t32.38,100.81q0,57.31-32.19,102.19T200-297.69v90.77q0,3.85 2.5,6.54t6.35,2.69Zm0,60q-29,0-48.92-20.12T140-206.92V-323.85q0-9.85 6.65-17t16.5-9.15q39.77-8.38 66.58-38.62t26.81-72.54q0-39.77-26.81-70.08t-66.58-40.46q-9.85-2.62-16.5-9.96T140-598.85V-715.38q0-28.77 20.04-49t48.42-20.23H334.69q6.62-47.92 42.15-80.5t84.31-32.58q48.15,0 83.69,32.58t42.77,80.5H713.46q28.38,0 48.61,20.23t20.23,49v136.69q34.85,14.15 56.27,46.23T860-461.15q0,39.08-21.42,70.96t-56.27,46.58v136.69q0,29-20.23,49.11t-48.61,20.12H208.85ZM500-461.15Z"></path></svg>';
 const SVG_STOP = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M330-330H630V-630H330v300ZM480.07-100q-78.84,0-148.2-29.92T211.18-211.13T129.93-331.76T100-479.93t29.92-148.2t81.21-120.68t120.63-81.25T479.93-860t148.2,29.92t120.68,81.21t81.25,120.63T860-480.07t-29.92,148.2T748.87-211.18T628.24-129.93T480.07-100ZM480-160q134,0 227-93t93-227T707-707T480-800T253-707T160-480t93,227t227,93Zm0-320Z"></path></svg>';
 
+const OVERVIEW_STORAGE_KEY = "csg.overview.open";
 const ROW_CLASS = "flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none focus-visible:ring-1 focus-visible:ring-ring py-1.5 min-h-[calc(1lh+0.75rem)] group relative px-2 select-none bg-transparent text-secondary-foreground hover:bg-secondary hover:text-foreground focus-visible:bg-secondary focus-visible:text-foreground has-[:focus-visible]:bg-secondary has-[:focus-visible]:text-foreground cursor-pointer";
-const FLOAT_CARD_STYLE = "width: 320px; max-width: calc(100% - 16px); background: color-mix(in srgb, var(--card, #131317) 78%, transparent); backdrop-filter: blur(20px) saturate(1.5); -webkit-backdrop-filter: blur(20px) saturate(1.5); border: 1px solid var(--glass-border, rgba(255,255,255,0.085)); box-shadow: inset 0 1px 0 var(--glass-highlight, rgba(255,255,255,0.085)), 0 12px 32px rgba(0,0,0,0.42);";
+const FLOAT_CARD_STYLE = "right: 12px; top: 12px; width: 280px; max-width: calc(100% - 24px); max-height: calc(100% - 140px); overflow-y: auto; z-index: 20; background: color-mix(in srgb, var(--card, #131317) 78%, transparent); backdrop-filter: blur(20px) saturate(1.5); -webkit-backdrop-filter: blur(20px) saturate(1.5); border: 1px solid var(--glass-border, rgba(255,255,255,0.085)); box-shadow: inset 0 1px 0 var(--glass-highlight, rgba(255,255,255,0.085)), 0 12px 32px rgba(0,0,0,0.42);";
+
+function readOverviewOpenPref(fallback = true) {
+  try {
+    if (typeof localStorage !== "undefined") {
+      const v = localStorage.getItem(OVERVIEW_STORAGE_KEY);
+      if (v === "0" || v === "false") return false;
+      if (v === "1" || v === "true") return true;
+    }
+  } catch {}
+  return fallback;
+}
+
+function writeOverviewOpenPref(open) {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(OVERVIEW_STORAGE_KEY, open ? "true" : "false");
+    }
+  } catch {}
+}
 
 function escapeHtml(s) {
   return String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -116,8 +136,8 @@ export function renderOverviewPanelHtml({
 
   const detailHtml = review ? renderReviewDetailHtml(review) : escapeHtml(reviewDetail);
   const gutterClass = floating
-    ? "animate-overview-panel origin-top-right absolute top-2 right-2 flex flex-col overflow-hidden max-h-[calc(100%-1rem)] rounded-xl border border-border z-30 shadow-md surface-glass"
-    : "animate-overview-panel origin-top-right flex flex-col overflow-hidden w-full h-full rounded-xl border border-border z-30 shadow-md surface-glass";
+    ? "animate-overview-panel origin-top-right absolute flex flex-col rounded-xl border border-border shadow-md surface-glass"
+    : "animate-overview-panel origin-top-right flex flex-col overflow-hidden w-full h-full rounded-xl border border-border z-20 shadow-md surface-glass";
 
   return (
     `<div data-testid="overview-panel-host" tabindex="-1" class="relative flex h-full w-full min-h-0 min-w-0 outline-none">` +
@@ -159,8 +179,11 @@ export function renderOverviewPanelHtml({
 export function mountOverviewPanel(containerEl, options = {}) {
   if (!containerEl) return null;
   const remoteBase = options.remoteBase || "https://cantseegravity.env.int.eli.gift";
+  const initialOpen = typeof options.open === "boolean"
+    ? options.open
+    : readOverviewOpenPref(true);
   const state = {
-    open: options.open !== false,
+    open: initialOpen,
     floating: options.floating !== false,
     conversationId: options.conversationId || "",
     review: options.review || null,
@@ -175,6 +198,23 @@ export function mountOverviewPanel(containerEl, options = {}) {
 
   let refreshTimer = null;
 
+  const syncExternalToggles = () => {
+    if (typeof document === "undefined") return;
+    for (const el of document.querySelectorAll('[data-testid="toggle-overview-panel"]')) {
+      el.setAttribute("aria-pressed", state.open ? "true" : "false");
+    }
+  };
+
+  const setOpen = (next) => {
+    state.open = !!next;
+    writeOverviewOpenPref(state.open);
+    paint();
+    syncExternalToggles();
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("csg:overview-toggle", { detail: { open: state.open } }));
+    }
+  };
+
   const paint = () => {
     containerEl.innerHTML = renderOverviewPanelHtml(state);
     for (const btn of containerEl.querySelectorAll("button[data-overview-nav]")) {
@@ -187,10 +227,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
     }
     const toggleBtn = containerEl.querySelector('[data-testid="toggle-overview-panel"]');
     if (toggleBtn) {
-      toggleBtn.addEventListener("click", () => {
-        state.open = !state.open;
-        paint();
-      });
+      toggleBtn.addEventListener("click", () => setOpen(!state.open));
     }
     const seeAllBtn = containerEl.querySelector('[data-overview-see-all="true"]');
     if (seeAllBtn) {
@@ -260,19 +297,33 @@ export function mountOverviewPanel(containerEl, options = {}) {
   };
 
   paint();
+  syncExternalToggles();
   fetchOverview();
   scheduleRefresh();
+  const onDocToggle = (ev) => {
+    const t = ev.target?.closest?.('[data-testid="toggle-overview-panel"]');
+    if (t && !containerEl.contains(t)) {
+      setOpen(!state.open);
+    }
+  };
   if (typeof document !== "undefined") {
     document.addEventListener("visibilitychange", onVisChange);
+    document.addEventListener("click", onDocToggle);
   }
 
   return {
     el: containerEl,
+    isOpen: () => state.open,
+    setOpen,
+    toggle: () => setOpen(!state.open),
     refresh: fetchOverview,
     setConversationId: (cid) => { state.conversationId = cid || ""; fetchOverview(); },
     destroy: () => {
       if (refreshTimer) clearInterval(refreshTimer);
-      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisChange);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisChange);
+        document.removeEventListener("click", onDocToggle);
+      }
     }
   };
 }

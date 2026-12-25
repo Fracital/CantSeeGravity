@@ -23,6 +23,7 @@ const ALL_SURFACES = [
   "home",
   "chat_thread",
   "plugins",
+  "automations",
   "profile_dropdown",
   "settings",
   "aux_panel",
@@ -365,6 +366,13 @@ async function captureRefSurfaces(cdp, args, tmpDir) {
         return Boolean(btn);
       `);
       await sleep(1000);
+    } else if (surf === "automations") {
+      await cdp.evalJson(`
+        const btn = document.querySelector("[data-testid='automations-button']");
+        if (btn) btn.click();
+        return Boolean(btn);
+      `);
+      await sleep(1000);
     } else if (surf === "profile_dropdown") {
       await cdp.evalJson(`
         const btn = document.querySelector("[data-testid='new-conversation-button']");
@@ -459,6 +467,13 @@ async function captureLiveSurfaces(cdp, args, tmpDir) {
         return Boolean(btn);
       `);
       await sleep(800);
+    } else if (surf === "automations") {
+      await cdp.evalJson(`
+        const btn = document.querySelector("#automations-button, [data-testid='automations-button']");
+        if (btn) btn.click();
+        return Boolean(btn);
+      `);
+      await sleep(900);
     } else if (surf === "profile_dropdown") {
       await cdp.evalJson(`
         const btn = document.querySelector("#new-conversation-button");

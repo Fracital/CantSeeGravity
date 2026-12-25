@@ -193,6 +193,12 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
   z-index: 1;
 }
 
+/* Cap Projects list height so Conversations (+) always stays visible above footer */
+#csg-projects-list {
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
 /* Active state for selected sidebar row (base row/hover/actions/status come verbatim from compiled_tailwind.css + live.css:4084-4115) */
 .agy-sidebar-row[data-active="true"] {
   background: var(--sidebar-muted);
