@@ -5,9 +5,9 @@
   },
   "target": "dist/web/index.html",
   "summary": {
-    "total": 14,
-    "pass": 14,
-    "fail": 0
+    "total": 19,
+    "pass": 18,
+    "fail": 1
   },
   "checks": [
     {
@@ -69,9 +69,9 @@
     {
       "id": "sidebar_text_coloring",
       "seat": "@Main Worker @ui-shell @ui-assets",
-      "ref": "parity/css/computed_styles.json[14,27] + ref screenshot",
-      "expected": "no invented .csg-nav-accent / raw rgb(226, 58, 58) on nav buttons",
-      "actual": "newConv=rgb(251, 243, 228) plugins=rgb(251, 243, 228) .csg-nav-accent=0",
+      "ref": "parity/css/computed_styles.json[14,20,27]",
+      "expected": "newConv/auto/plugins match ref 255,255,255 within <=28 and equal each other; no red nav/breadcrumb",
+      "actual": "newConv=251,243,228 (d=27) auto=251,243,228 (d=27) plugins=251,243,228 (d=27) spread=0 .csg-nav-accent=0 breadcrumbRed=false",
       "status": "PASS"
     },
     {
@@ -121,6 +121,46 @@
       "expected": "bakedConvHits=[]",
       "actual": "hits=[]",
       "status": "PASS"
+    },
+    {
+      "id": "focused_tab_active_style",
+      "seat": "@tabstrip-port @ui-header @ui-shell",
+      "ref": "parity/css/stylesheets/live.css:4652,5331-5336",
+      "expected": "dark neutral/pine fill (R<=G+10) + accent border + box-shadow",
+      "actual": "bg=59,32,30 border=color(srgb 0.899496 0.317265 0.317265 / 0.622353) shadow=rgba(0, 0, 0, 0.22) 0px 1px 6px 0px",
+      "status": "FAIL"
+    },
+    {
+      "id": "focused_tab_geometry",
+      "seat": "@tabstrip-port @ui-header",
+      "ref": "parity/css/stylesheets/live.css:5271-5276",
+      "expected": "pad=0px 22px 0px 8px max-w=132px gap=4px",
+      "actual": "pad=0px 22px 0px 8px max-w=132px gap=4px",
+      "status": "PASS"
+    },
+    {
+      "id": "focused_tab_close_state",
+      "seat": "@tabstrip-port @ui-motion",
+      "ref": "parity/css/stylesheets/live.css:5504-5538",
+      "expected": "16pxx16px opacity>=0.85 pointer-events=auto",
+      "actual": "size=16pxx16px opacity=0.85 pe=auto",
+      "status": "PASS"
+    },
+    {
+      "id": "focused_tab_title_truncation",
+      "seat": "@tabstrip-port @ui-header",
+      "ref": "parity/css/stylesheets/live.css:5423-5435",
+      "expected": "12px ellipsis nowrap",
+      "actual": "12px ellipsis nowrap",
+      "status": "PASS"
+    },
+    {
+      "id": "tabstrip_container_and_states",
+      "seat": "@tabstrip-port @ui-motion",
+      "ref": "parity/css/stylesheets/live.css:4669-4694,5459-5502",
+      "expected": "h=36px pad=5px/10px gap=8px spin=true age=true",
+      "actual": "h=36px pad=5px/10px gap=8px spin=true age=true",
+      "status": "PASS"
     }
   ],
   "snapshot": {
@@ -158,8 +198,19 @@
     "winBtnCount": 3,
     "firstTabRadius": "6px",
     "firstTabHeight": 24,
-    "activeTabBg": null,
-    "activeTabBorder": null,
+    "activeTabBg": "color(srgb 0.230585 0.125042 0.117089)",
+    "activeTabBorder": "color(srgb 0.899496 0.317265 0.317265 / 0.622353)",
+    "activeTabShadow": "rgba(0, 0, 0, 0.22) 0px 1px 6px 0px",
+    "activeTabPadding": "0px 22px 0px 8px",
+    "activeTabMaxWidth": "132px",
+    "activeTabGap": "4px",
+    "activeCloseOpacity": "0.85",
+    "activeClosePointerEvents": "auto",
+    "activeCloseSize": "16pxx16px",
+    "activeTitleFont": "12px ellipsis nowrap",
+    "tabstripLayout": "h=36px pad=5px/10px gap=8px",
+    "hasSpinKeyframe": true,
+    "hasTabAgeRule": true,
     "sidebar": {
       "tag": "aside",
       "id": "sidebar-pane",
@@ -262,6 +313,41 @@
       "radius": "8px",
       "backdrop": "none"
     },
+    "projectsHdr": {
+      "tag": "h2",
+      "id": "projects-section-header",
+      "cls": "text-xs select-none m-0 text-muted-foreground font-medium",
+      "rect": [
+        16,
+        205,
+        43.4,
+        16
+      ],
+      "color": "rgb(203, 201, 187)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "bgImage": "none",
+      "border": "rgb(203, 201, 187)",
+      "radius": "0px",
+      "backdrop": "none"
+    },
+    "convsHdr": {
+      "tag": "h2",
+      "id": "conversations-section-header",
+      "cls": "text-xs select-none m-0 text-muted-foreground font-medium",
+      "rect": [
+        16,
+        243,
+        76.5,
+        16
+      ],
+      "color": "rgb(203, 201, 187)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "bgImage": "none",
+      "border": "rgb(203, 201, 187)",
+      "radius": "0px",
+      "backdrop": "none"
+    },
+    "breadcrumb": null,
     "navAccentCount": 0,
     "fakeThreadsSvg": 0,
     "realThreadsCanvas": 1,

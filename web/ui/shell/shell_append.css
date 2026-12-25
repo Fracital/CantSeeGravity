@@ -160,16 +160,16 @@ body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-
   display: none !important;
 }
 
-/* Focused/active chat tab matching real Antigravity christmas theme (soft-red tinted glass + crisp red border + x close) */
+/* Focused/active chat tab: exact captured live.css:5331-5336 & 5538 values */
 #agy-browser-tabstrip .agy-tab[data-active="1"] {
-  background: color-mix(in srgb, var(--agy-theme-accent, #e23a3a) 22%, var(--agy-tabstrip-active-bg, #101b16)) !important;
-  border-color: color-mix(in srgb, var(--agy-theme-accent, #e23a3a) 55%, var(--agy-tabstrip-border, rgba(255, 255, 255, 0.16))) !important;
+  background: color(srgb 0.230585 0.125042 0.117089) !important;
+  border-color: color(srgb 0.899496 0.317265 0.317265 / 0.622353) !important;
   color: var(--agy-tabstrip-fg, #fbf3e4) !important;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.22) !important;
+  box-shadow: rgba(0, 0, 0, 0.22) 0px 1px 6px 0px !important;
 }
 
 #agy-browser-tabstrip .agy-tab[data-active="1"] .agy-tab-close {
-  opacity: 0.82;
+  opacity: 0.85;
 }
 
 #agy-browser-tabstrip .agy-tab[data-active="1"] .agy-tab-close:hover {

@@ -1,7 +1,7 @@
 # Reference-Truth Audit (Shipped dist/web/index.html vs Captured Antigravity)
 
 Viewport: 1829x983
-Result: total=14 pass=14 fail=0
+Result: total=19 pass=18 fail=1
 
 | Check | Seat | Reference Anchor | Expected | Actual | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -12,10 +12,15 @@ Result: total=14 pass=14 fail=0
 | tabstrip_real_classes | @tabstrip-port @ui-shell @ui-header | parity/css/stylesheets/live.css:4686-4725 | agy-tabstrip--top=true, .agy-tab>0, .csg-tab-pill=0 | top=true agy-tab=1 invented-pill=0 | PASS |
 | tab_shape_not_pill | @tabstrip-port @ui-header | parity/css/stylesheets/live.css:4644-5359 + ref screenshot | border-radius <= 10px, height <= 26px | radius=6px height=24px | PASS |
 | tab_close_buttons | @tabstrip-port @ui-header | parity/css/stylesheets/live.css:4711 + ref screenshot | .agy-tab-close count > 0 | count=1 | PASS |
-| sidebar_text_coloring | @Main Worker @ui-shell @ui-assets | parity/css/computed_styles.json[14,27] + ref screenshot | no invented .csg-nav-accent / raw rgb(226, 58, 58) on nav buttons | newConv=rgb(251, 243, 228) plugins=rgb(251, 243, 228) .csg-nav-accent=0 | PASS |
+| sidebar_text_coloring | @Main Worker @ui-shell @ui-assets | parity/css/computed_styles.json[14,20,27] | newConv/auto/plugins match ref 255,255,255 within <=28 and equal each other; no red nav/breadcrumb | newConv=251,243,228 (d=27) auto=251,243,228 (d=27) plugins=251,243,228 (d=27) spread=0 .csg-nav-accent=0 breadcrumbRed=false | PASS |
 | agy_theme_css_vars | @Main Worker @ui-assets | parity/css/stylesheets/live.css:109-260,2240-2285 | --agy-theme-bg, --agy-theme-fg, --agy-theme-accent all set | {"bg":"#0c1f17","fg":"#fbf3e4","accent":"#e23a3a","panelBlur":"10px"} | PASS |
 | real_threads_ribbon_canvas | @ui-shell @ui-chrome @ui-motion | parity/css/stylesheets/live.css:2078-2230 + antigravity-patch/live.js:2486 | fakeSvg=0, realCanvas>0 | fakeSvg=0 realCanvas=1 | PASS |
 | verbatim_joint_icon | @ui-brand @ui-header @ui-shell | parity/dom/live_dom.json (1766,11,18x18) | hasJointSvg=true | hasJointSvg=true | PASS |
 | real_nav_arrows | @ui-header @ui-shell | media_1798176094459_39abf7c7.png + parity/reverse/bundles/main.js | hasFakeChevrons=false | hasFakeChevrons=false | PASS |
 | no_hardcoded_projects | @ui-shell @ui-sidebar | master #659 no-hardcoding rule | bakedProjectRows=0, bakedProjectHits=[] | rows=0 hits=[] | PASS |
 | no_hardcoded_conversations | @ui-shell @ui-sidebar | master #659 no-hardcoding rule | bakedConvHits=[] | hits=[] | PASS |
+| focused_tab_active_style | @tabstrip-port @ui-header @ui-shell | parity/css/stylesheets/live.css:4652,5331-5336 | dark neutral/pine fill (R<=G+10) + accent border + box-shadow | bg=59,32,30 border=color(srgb 0.899496 0.317265 0.317265 / 0.622353) shadow=rgba(0, 0, 0, 0.22) 0px 1px 6px 0px | FAIL |
+| focused_tab_geometry | @tabstrip-port @ui-header | parity/css/stylesheets/live.css:5271-5276 | pad=0px 22px 0px 8px max-w=132px gap=4px | pad=0px 22px 0px 8px max-w=132px gap=4px | PASS |
+| focused_tab_close_state | @tabstrip-port @ui-motion | parity/css/stylesheets/live.css:5504-5538 | 16pxx16px opacity>=0.85 pointer-events=auto | size=16pxx16px opacity=0.85 pe=auto | PASS |
+| focused_tab_title_truncation | @tabstrip-port @ui-header | parity/css/stylesheets/live.css:5423-5435 | 12px ellipsis nowrap | 12px ellipsis nowrap | PASS |
+| tabstrip_container_and_states | @tabstrip-port @ui-motion | parity/css/stylesheets/live.css:4669-4694,5459-5502 | h=36px pad=5px/10px gap=8px spin=true age=true | h=36px pad=5px/10px gap=8px spin=true age=true | PASS |
