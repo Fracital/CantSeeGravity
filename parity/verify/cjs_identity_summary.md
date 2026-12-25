@@ -1,8 +1,8 @@
 # C vs JS Mechanical Identity Verification Report
 
 Viewport: 1829x983
-Pairs checked: 42
-Verdicts: identical=42, differing=0, missing=0
+Pairs checked: 43
+Verdicts: identical=43, differing=0, missing=0
 
 ## Summary Table
 
@@ -22,7 +22,7 @@ Verdicts: identical=42, differing=0, missing=0
 | ctx-chat | @ctx-chat | 25 | 25 | 0 / 0 | 0 / 97 | 0 / 0 / 0 | 0 | identical |
 | ctx-editor | @ctx-editor | 11 | 11 | 0 / 0 | 0 / 77 | 0 / 0 / 0 | 0 | identical |
 | ctx-files | @ctx-files | 13 | 13 | 0 / 0 | 0 / 100 | 0 / 0 / 0 | 0 | identical |
-| dialogs | @ui-dialogs | 57 | 57 | 0 / 0 | 0 / 20 | 0 / 0 / 0 | 0 | identical |
+| dialogs | @ui-dialogs | 75 | 75 | 0 / 0 | 0 / 26 | 0 / 0 / 0 | 0 | identical |
 | editor | @ui-editor | 64 | 64 | 0 / 0 | 0 / 24 | 0 / 0 / 0 | 0.04 | identical |
 | footer | @ui-footer | 48 | 48 | 0 / 0 | 0 / 21 | 0 / 0 / 0 | 0.01 | identical |
 | grid | @ui-grid | 37 | 37 | 0 / 0 | 0 / 10 | 0 / 0 / 0 | 0 | identical |
@@ -41,6 +41,7 @@ Verdicts: identical=42, differing=0, missing=0
 | onboarding | @ui-onboarding | 57 | 57 | 0 / 0 | 0 / 26 | 0 / 0 / 0 | 0 | identical |
 | orchestrator | @orchestrator | 20 | 20 | 0 / 0 | 0 / 4 | 0 / 0 / 0 | 0.64 | identical |
 | pwa | @pwa-install | 4 | 4 | 0 / 0 | 0 / 1 | 0 / 0 / 0 | 0 | identical |
+| qr | @orchestrator | 8 | 8 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
 | remote | @Main Worker | 5 | 5 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
 | settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 1 | identical |
 | shell | @ui-shell | 138 | 138 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 0 | identical |

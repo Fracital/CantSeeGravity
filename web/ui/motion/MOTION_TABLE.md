@@ -294,6 +294,9 @@ Full 330-entry transition list is stored verbatim in `web/ui/motion/motion_inven
 | `send-button-shadow` | `body[data-agy-theme] .agy-send-button` | `box-shadow, background-color` | `150ms` | `cubic-bezier(0.22, 1, 0.36, 1) / ease` | `compiled_tailwind.css:15658` |
 | `media-modal-zoom` | `.csg-media-modal-zoom` | `transform` | `150ms` | `cubic-bezier(0, 0, 0.2, 1)` | `parity/reverse/bundles/main.js:6256 (transition-transform duration-150 ease-out)` |
 | `hub-window-zoom` | `html[data-csg-zoom-level]` | `none` | `0ms` | `none` | `parity/reverse/asar/dist/hubZoom.js:78 (hubContents.setZoomLevel instant)` |
+| `qr-modal-backdrop-out` | `.csg-qr-backdrop[data-closing="1"]` | `opacity` | `150ms` | `cubic-bezier(0.16, 1, 0.3, 1)` | `live.css:3022 (--ease-expo-out)` |
+| `qr-modal-dialog-out` | `.csg-qr-modal[data-closing="1"]` | `opacity, transform` | `180ms` | `cubic-bezier(0.16, 1, 0.3, 1)` | `live.css:3038 (--ease-expo-out)` |
+| `qr-word-copy-btn` | `.csg-qr-word-chip, .csg-qr-copy-all` | `background-color, border-color, color` | `120ms` | `ease` | `live.css:1393,1669` |
 
 ## 7. Interaction States, Cursors & Scrollbars
 

@@ -160,6 +160,9 @@ static const csg_motion_transition_t k_motion_transitions[] = {
 	{ "send-button-shadow", "body[data-agy-theme] .agy-send-button", "box-shadow, background-color", 150, 0, "cubic-bezier(0.22, 1, 0.36, 1) / ease", "compiled_tailwind.css:15658" },
 	{ "media-modal-zoom", ".csg-media-modal-zoom", "transform", 150, 0, "cubic-bezier(0, 0, 0.2, 1)", "parity/reverse/bundles/main.js:6256 (transition-transform duration-150 ease-out)" },
 	{ "hub-window-zoom", "html[data-csg-zoom-level]", "none", 0, 0, "none", "parity/reverse/asar/dist/hubZoom.js:78 (hubContents.setZoomLevel instant)" },
+	{ "qr-modal-backdrop-out", ".csg-qr-backdrop[data-closing=\"1\"]", "opacity", 150, 0, "cubic-bezier(0.16, 1, 0.3, 1)", "live.css:3022 (--ease-expo-out)" },
+	{ "qr-modal-dialog-out", ".csg-qr-modal[data-closing=\"1\"]", "opacity, transform", 180, 0, "cubic-bezier(0.16, 1, 0.3, 1)", "live.css:3038 (--ease-expo-out)" },
+	{ "qr-word-copy-btn", ".csg-qr-word-chip, .csg-qr-copy-all", "background-color, border-color, color", 120, 0, "ease", "live.css:1393,1669" },
 };
 
 static const csg_motion_animation_t k_motion_animations[] = {
@@ -188,6 +191,11 @@ static const csg_motion_animation_t k_motion_animations[] = {
 	{ "brand-logo-pulse", ".csg-loading-logo", "logo-pulse", 2200, 0, "ease-in-out", "infinite", "loadingOverlay.js:101-108 (via @ui-brand #175)" },
 	{ "brand-provision-rotate", ".csg-provision-spinner", "rotate", 1000, 0, "linear", "infinite", "provisionSplash.js:54-68 (via @ui-brand #175)" },
 	{ "holiday-snow-canvas", "[data-testid=\"holiday-snow-overlay\"] > canvas", "canvas-2d-jde", 70, 0, "linear", "infinite", "parity/reverse/bundles/main.js:20746-20767 (web/ui/motion/holiday_snow.js)" },
+	{ "qr-modal-backdrop-in", ".csg-qr-backdrop", "agy-fade-in", 150, 0, "cubic-bezier(0.16, 1, 0.3, 1)", "1", "live.css:3022,3042" },
+	{ "qr-modal-dialog-in", ".csg-qr-modal", "agy-dialog-in", 200, 0, "cubic-bezier(0.16, 1, 0.3, 1)", "1", "live.css:3038,3051" },
+	{ "qr-generating-shimmer", ".csg-qr-modal[data-state=\"generating\"] .csg-qr-skeleton", "skeleton-shimmer", 1500, 0, "ease-in-out", "infinite", "compiled_tailwind.css:152,13267" },
+	{ "qr-scan-sweep", ".csg-qr-modal[data-state=\"scanning\"] .csg-qr-scan-line", "csg-qr-scan-sweep", 1800, 0, "ease-in-out", "infinite", "DESIGN: #1459 QR scanner laser sweep" },
+	{ "qr-copy-flash", ".csg-qr-word-chip[data-copied=\"1\"], .csg-qr-copy-all[data-copied=\"1\"]", "message-highlight-ring", 650, 0, "cubic-bezier(0.22, 1, 0.36, 1)", "1", "compiled_tailwind.css:13166; DESIGN duration" },
 };
 
 static const csg_motion_interaction_state_t k_motion_states[] = {

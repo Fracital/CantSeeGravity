@@ -42,6 +42,15 @@
 #define AGY_SYNC_MAX_PULL      128
 #define AGY_SYNC_MAX_BODY      (4u * 1024u * 1024u)
 #define AGY_SYNC_REPLAY_MS     (86400LL * 1000LL)
+#define AGY_SYNC_QR_SLOTS      32u
+#define AGY_SYNC_QR_DEFAULT_TTL 1800LL
+#define AGY_SYNC_QR_MAX_TTL    3600LL
+
+typedef struct agy_qr_challenge {
+    bool active;
+    uint8_t code_hash[32];
+    int64_t expires_sec;
+} agy_qr_challenge;
 
 const hw_app_module *hw_app_module_v1(void);
 int hw_app_health_v1(void *state, char *detail, size_t detail_cap);
@@ -55,6 +64,7 @@ typedef struct agy_sync_state {
     char owner_token[128];
     csg_device_trust_store_t trust_store;
     bool enforce_device_trust;
+    agy_qr_challenge qr_challenges[AGY_SYNC_QR_SLOTS];
     uint64_t total_pushes;
     uint64_t total_pulls;
     uint64_t total_conflicts;
@@ -849,6 +859,147 @@ static int handle_trust_approve(agy_sync_state *st, const hw_app_http_req *req, 
     return hw_app_http_resp_set_json(resp, 200, out);
 }
 
+static bool consume_qr_enroll_code(agy_sync_state *st, const char *code_hex, int64_t now_sec) {
+    if (!st || !code_hex || strlen(code_hex) != 32u) return false;
+    uint8_t h[32];
+    hw_sha256(code_hex, 32u, h);
+    for (size_t i = 0; i < AGY_SYNC_QR_SLOTS; ++i) {
+        if (st->qr_challenges[i].active) {
+            if (st->qr_challenges[i].expires_sec < now_sec) {
+                st->qr_challenges[i].active = false;
+                continue;
+            }
+            if (ct_eq_bytes(st->qr_challenges[i].code_hash, h, 32u)) {
+                memset(&st->qr_challenges[i], 0, sizeof(st->qr_challenges[i]));
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static int handle_trust_qr_code(agy_sync_state *st, const hw_app_http_req *req, hw_app_http_resp *resp) {
+    if (!st->enforce_device_trust || st->trust_store_path[0] == '\0') {
+        return hw_app_http_resp_set_json(resp, 503, "{\"ok\":false,\"error\":\"trust store not configured\"}");
+    }
+    if (!verify_owner_bearer(st, req)) {
+        return hw_app_http_resp_set_json(resp, 401, "{\"ok\":false,\"error\":\"unauthorized\"}");
+    }
+    int64_t ttl_sec = AGY_SYNC_QR_DEFAULT_TTL;
+    char chain_seed[65] = {0};
+    if (req->body && req->body_len > 0u && req->body_len <= 2048u) {
+        char body[2049];
+        memcpy(body, req->body, req->body_len);
+        body[req->body_len] = '\0';
+        (void)json_find_i64(body, body + req->body_len, "ttl_sec", &ttl_sec);
+        (void)json_find_str(body, body + req->body_len, "chain_seed", chain_seed, sizeof(chain_seed));
+    }
+    if (ttl_sec <= 0 || ttl_sec > AGY_SYNC_QR_MAX_TTL) ttl_sec = AGY_SYNC_QR_DEFAULT_TTL;
+
+    uint8_t raw[16];
+    FILE *ur = fopen("/dev/urandom", "rb");
+    if (!ur || fread(raw, 1u, sizeof(raw), ur) != sizeof(raw)) {
+        if (ur) (void)fclose(ur);
+        return hw_app_http_resp_set_json(resp, 500, "{\"ok\":false,\"error\":\"rng failed\"}");
+    }
+    (void)fclose(ur);
+
+    char enroll_code[33];
+    bytes_to_hex(raw, sizeof(raw), enroll_code);
+    int64_t now_sec = now_wall_ms() / 1000LL;
+    int64_t exp_sec = now_sec + ttl_sec;
+
+    size_t slot = 0u;
+    for (size_t i = 0; i < AGY_SYNC_QR_SLOTS; ++i) {
+        if (!st->qr_challenges[i].active || st->qr_challenges[i].expires_sec < now_sec) {
+            slot = i;
+            break;
+        }
+        slot = i;
+    }
+    st->qr_challenges[slot].active = true;
+    hw_sha256(enroll_code, 32u, st->qr_challenges[slot].code_hash);
+    st->qr_challenges[slot].expires_sec = exp_sec;
+
+    audit_append(st, "trust_qr_mint", enroll_code, "qr", req->client_ip, "ok");
+
+    char out[512];
+    if (is_valid_hex64(chain_seed)) {
+        snprintf(
+            out, sizeof(out),
+            "{\"ok\":true,\"v\":2,\"host\":\"cantseegravity.int.eli.gift\",\"chain_seed\":\"%s\",\"enroll_code\":\"%s\",\"exp\":%lld,\"ttl_sec\":%lld}",
+            chain_seed, enroll_code, (long long)exp_sec, (long long)ttl_sec
+        );
+    } else {
+        snprintf(
+            out, sizeof(out),
+            "{\"ok\":true,\"v\":2,\"host\":\"cantseegravity.int.eli.gift\",\"enroll_code\":\"%s\",\"exp\":%lld,\"ttl_sec\":%lld}",
+            enroll_code, (long long)exp_sec, (long long)ttl_sec
+        );
+    }
+    return hw_app_http_resp_set_json(resp, 200, out);
+}
+
+static int handle_trust_qr_redeem(agy_sync_state *st, const hw_app_http_req *req, hw_app_http_resp *resp) {
+    if (!st->enforce_device_trust || st->trust_store_path[0] == '\0') {
+        return hw_app_http_resp_set_json(resp, 503, "{\"ok\":false,\"error\":\"trust store not configured\"}");
+    }
+    if (req->query && strstr(req->query, "token=") != NULL) {
+        return hw_app_http_resp_set_json(resp, 401, "{\"ok\":false,\"error\":\"unauthorized\"}");
+    }
+    if (!req->body || req->body_len == 0u || req->body_len > 2048u) {
+        return hw_app_http_resp_set_json(resp, 400, "{\"ok\":false,\"error\":\"invalid body\"}");
+    }
+    char body[2049];
+    memcpy(body, req->body, req->body_len);
+    body[req->body_len] = '\0';
+
+    char enroll_code[64] = {0};
+    char raw_dev[128] = {0};
+    char label[CSG_TRUST_LABEL_LEN] = "qr-device";
+    char pubkey[CSG_TRUST_PUBKEY_HEX_LEN] = {0};
+    if (!json_find_str(body, body + req->body_len, "enroll_code", enroll_code, sizeof(enroll_code)) ||
+        !json_find_str(body, body + req->body_len, "device_id", raw_dev, sizeof(raw_dev))) {
+        return hw_app_http_resp_set_json(resp, 400, "{\"ok\":false,\"error\":\"missing enroll_code or device_id\"}");
+    }
+    (void)json_find_str(body, body + req->body_len, "label", label, sizeof(label));
+    if (!json_find_str(body, body + req->body_len, "pubkey_hex", pubkey, sizeof(pubkey))) {
+        snprintf(pubkey, sizeof(pubkey), "%.64s", raw_dev);
+    }
+    int64_t now_sec = now_wall_ms() / 1000LL;
+    if (!consume_qr_enroll_code(st, enroll_code, now_sec)) {
+        audit_append(st, "trust_qr_redeem", raw_dev, raw_dev, req->client_ip, "denied");
+        return hw_app_http_resp_set_json(resp, 401, "{\"ok\":false,\"error\":\"invalid or expired enroll_code\"}");
+    }
+    char dev_id[CSG_TRUST_ID_LEN];
+    snprintf(dev_id, sizeof(dev_id), "%.63s", raw_dev);
+
+    (void)csg_trust_load_file(&st->trust_store, st->trust_store_path);
+    if (csg_trust_enroll_device(&st->trust_store, dev_id, label, pubkey, (uint64_t)now_sec) < 0) {
+        return hw_app_http_resp_set_json(resp, 500, "{\"ok\":false,\"error\":\"enroll failed\"}");
+    }
+    char cookie_tok[128] = {0};
+    if (!csg_trust_approve_device(&st->trust_store, dev_id, (uint64_t)now_sec, CSG_TRUST_DEFAULT_TTL_SEC, cookie_tok, sizeof(cookie_tok)) ||
+        !csg_trust_save_file(&st->trust_store, st->trust_store_path)) {
+        return hw_app_http_resp_set_json(resp, 500, "{\"ok\":false,\"error\":\"approve failed\"}");
+    }
+    char set_cookie[256] = {0};
+    if (csg_trust_format_set_cookie(cookie_tok, CSG_TRUST_DEFAULT_TTL_SEC, set_cookie, sizeof(set_cookie)) > 0 &&
+        resp->extra_header_count < HW_APP_MAX_HEADERS) {
+        if (strncasecmp(set_cookie, "Set-Cookie:", 11u) == 0) {
+            snprintf(resp->extra_headers[resp->extra_header_count++], HW_APP_MAX_HDR_LINE, "%s", set_cookie);
+        } else {
+            snprintf(resp->extra_headers[resp->extra_header_count++], HW_APP_MAX_HDR_LINE, "Set-Cookie: %s", set_cookie);
+        }
+    }
+    audit_append(st, "trust_enroll", dev_id, dev_id, req->client_ip, "ok");
+    audit_append(st, "trust_approve", dev_id, dev_id, req->client_ip, "ok");
+    char out[256];
+    snprintf(out, sizeof(out), "{\"ok\":true,\"device_id\":\"%s\",\"state\":\"trusted\",\"ttl_sec\":%llu}",
+             dev_id, (unsigned long long)CSG_TRUST_DEFAULT_TTL_SEC);
+    return hw_app_http_resp_set_json(resp, 200, out);
+}
+
 static int handle_trust_revoke(agy_sync_state *st, const hw_app_http_req *req, hw_app_http_resp *resp) {
     if (!st->enforce_device_trust || st->trust_store_path[0] == '\0') {
         return hw_app_http_resp_set_json(resp, 503, "{\"ok\":false,\"error\":\"trust store not configured\"}");
@@ -1059,6 +1210,10 @@ static int agy_sync_on_http(void *state, const hw_app_http_req *req, hw_app_http
             (void)handle_trust_approve(st, req, resp);
         } else if (strcmp(req->path, "/v1/trust/revoke") == 0 && strcmp(req->method, "POST") == 0) {
             (void)handle_trust_revoke(st, req, resp);
+        } else if (strcmp(req->path, "/v1/trust/qr-code") == 0 && strcmp(req->method, "POST") == 0) {
+            (void)handle_trust_qr_code(st, req, resp);
+        } else if (strcmp(req->path, "/v1/trust/qr-redeem") == 0 && strcmp(req->method, "POST") == 0) {
+            (void)handle_trust_qr_redeem(st, req, resp);
         } else {
             (void)hw_app_http_resp_set_json(resp, 404, "{\"ok\":false,\"error\":\"not found\"}");
         }

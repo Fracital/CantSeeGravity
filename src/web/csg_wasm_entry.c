@@ -7,6 +7,7 @@
 #include "../ide/csg_ide.h"
 #include "../net/csg_socket.h"
 #include "../net/csg_transport.h"
+#include "../qr/csg_qr_core.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -24,6 +25,7 @@ static csg_socket_t     g_sock;
 static csg_transport_t  g_transport;
 static csg_web_app_t    g_app;
 static uint8_t          g_scratch[4096u];
+static csg_qr_matrix_t  g_qr_matrix;
 static bool             g_initialized = false;
 
 CSG_EXPORT uint32_t csg_wasm_init(float viewport_w, float viewport_h) {
@@ -128,4 +130,33 @@ CSG_EXPORT uint32_t csg_wasm_mount_port(uint16_t surface_id) {
 	csg_vdom_begin_frame(&g_app.vdom);
 	if (!csg_vdom_mount_registered(&g_app.vdom, (csg_uikit_surface_id_t)surface_id)) return 0;
 	return csg_vdom_commit(&g_app.vdom);
+}
+
+CSG_EXPORT uint32_t csg_wasm_qr_encode(uint32_t payload_len, uint8_t ecc, uint8_t center_brand_hole) {
+	if (payload_len == 0u || payload_len > sizeof(g_scratch)) return 0u;
+	csg_qr_ecc_t level = (ecc <= (uint8_t)CSG_QR_ECC_H) ? (csg_qr_ecc_t)ecc : CSG_QR_ECC_H;
+	if (!csg_qr_core_encode(g_scratch, (size_t)payload_len, level, center_brand_hole != 0u, &g_qr_matrix)) {
+		return 0u;
+	}
+	return (uint32_t)g_qr_matrix.size;
+}
+
+CSG_EXPORT const uint8_t *csg_wasm_qr_modules_ptr(void) {
+	return g_qr_matrix.modules;
+}
+
+CSG_EXPORT uint32_t csg_wasm_qr_version(void) {
+	return (uint32_t)g_qr_matrix.version;
+}
+
+CSG_EXPORT uint32_t csg_wasm_qr_mask(void) {
+	return (uint32_t)g_qr_matrix.mask;
+}
+
+CSG_EXPORT uint32_t csg_wasm_qr_has_mark(void) {
+	return g_qr_matrix.has_center_hole ? 1u : 0u;
+}
+
+CSG_EXPORT uint32_t csg_wasm_qr_hole_size(void) {
+	return (uint32_t)g_qr_matrix.hole_size;
 }

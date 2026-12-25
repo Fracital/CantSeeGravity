@@ -394,6 +394,57 @@ function main() {
     `<path d="M466.54-345.85q-6.23-2.31-11.85-7.92L330.31-478.15q-8.92-8.92-8.81-20.88t8.81-21.27q9.31-9.31 21.38-9.62t21.38,9L450-444V-750q0-12.77 8.62-21.38T480-780t21.38,8.62T510-750v306l76.92-76.92q8.92-8.92 21.19-8.81t21.58,9.42q8.69,9.31 9,21.08t-9,21.08L505.31-353.77q-5.62,5.62-11.85,7.92T480-343.54t-13.46-2.31ZM252.31-180Q222-180 201-201t-21-51.31v-78.46q0-12.77 8.62-21.38T210-360.77t21.38,8.62T240-330.77v78.46q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46v-78.46q0-12.77 8.62-21.38T750-360.77t21.38,8.62T780-330.77v78.46Q780-222 759-201t-51.31,21H252.31Z"/>` +
     `</svg>`;
 
+  // Extract verbatim QR & Sync modal glyphs directly from parity/reverse/bundles/main.js
+  const mainJsSrc = fs.readFileSync(path.join(PARITY_DIR, "reverse/bundles/main.js"), "utf8");
+  function extractMainGlyphSvg(displayName, size = 16) {
+    const idx = mainJsSrc.indexOf(`.displayName="${displayName}"`);
+    if (idx === -1) throw new Error(`Missing ${displayName} in main.js`);
+    const block = mainJsSrc.slice(Math.max(0, idx - 1400), idx);
+    const start = block.lastIndexOf('createElement("svg"');
+    const sub = start >= 0 ? block.slice(start) : block;
+    const vb = (sub.match(/viewBox:"([^"]+)"/) || [])[1] || "0 -960 960 960";
+    const paths = [...sub.matchAll(/d:"([^"]+)"/g)].map((m) => `<path d="${m[1]}"/>`).join("");
+    return {
+      svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${vb}" fill="currentColor">${paths}</svg>`,
+      viewBox: vb,
+      offset: idx
+    };
+  }
+
+  const qrGlyphDefs = [
+    ["qr-copy", "ContentCopyIcon", "csg-qr-copy"],
+    ["qr-check", "CheckIcon", "csg-qr-check"],
+    ["qr-check-circle", "CheckCircleIcon", "csg-qr-check-circle"],
+    ["qr-camera", "PhotoCameraIcon", "csg-qr-camera"],
+    ["qr-key", "KeyIcon", "csg-qr-key"],
+    ["qr-refresh", "RefreshIcon", "csg-qr-refresh"],
+    ["qr-error", "ErrorIcon", "csg-qr-error"],
+    ["qr-shield-lock", "ShieldLockIcon", "csg-qr-shield-lock"],
+    ["qr-close", "CloseIcon", "csg-qr-close"],
+    ["qr-link", "LinkIcon", "csg-qr-link"]
+  ].map(([id, displayName, spriteId]) => {
+    const g = extractMainGlyphSvg(displayName, 16);
+    return {
+      id,
+      assetClass: "qr-glyph",
+      destRel: `svg/${id}.svg`,
+      url: `/brand/svg/${id}.svg`,
+      content: g.svg,
+      width: 16,
+      height: 16,
+      viewBox: g.viewBox,
+      spriteId,
+      sourceArtifact: `parity/reverse/bundles/main.js@${g.offset} (${displayName})`
+    };
+  });
+
+  // QR center brand badge (high-contrast Antigravity A mark on white rounded plate for ECC H center hole)
+  const qrCenterBadgeSvg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 180 180" fill="none">` +
+    `<rect x="4" y="4" width="172" height="172" rx="34" fill="#FFFFFF" stroke="#0c1f17" stroke-width="6"/>` +
+    `<path d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z" fill="#0c1f17"/>` +
+    `</svg>`;
+
   // Extract verbatim John Book / Blunt Rotation joint SVG from parity/dom/live_dom.json
   // (rect 1766, 11, 18x18 inside right titlebar toolbar, data:image/svg+xml;charset=utf-8,...)
   const liveDom = JSON.parse(fs.readFileSync(path.join(PARITY_DIR, "dom/live_dom.json"), "utf8"));
@@ -518,6 +569,19 @@ function main() {
       spriteId: "csg-brand-joint",
       sourceArtifact: "parity/dom/live_dom.json (img data:image/svg+xml jb-cone, rect 1766,11,18x18)"
     },
+    {
+      id: "qr-center-badge",
+      assetClass: "qr-glyph",
+      destRel: "svg/qr-center-badge.svg",
+      url: "/brand/svg/qr-center-badge.svg",
+      content: qrCenterBadgeSvg,
+      width: 44,
+      height: 44,
+      viewBox: "0 0 180 180",
+      spriteId: "csg-qr-center-badge",
+      sourceArtifact: "Verbatim AntigravityIcon path (svg_icons.json[72]) on high-contrast ECC-H center plate"
+    },
+    ...qrGlyphDefs,
     {
       id: "favicon-svg",
       assetClass: "favicon",

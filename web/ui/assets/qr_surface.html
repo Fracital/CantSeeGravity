@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CantSeeGravity QR Sync Surface</title>
+  <link rel="stylesheet" href="./tokens.css" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 1829px;
+      height: 983px;
+      overflow: hidden;
+      background: var(--background, #070708);
+      color: var(--foreground, #FFFFFF);
+      font-family: "Google Sans Flex", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    #csg-qr-surface-root {
+      position: fixed;
+      left: 674px;
+      top: 191px;
+      width: 480px;
+      height: 600px;
+      border-radius: 12px;
+      border: 1px solid var(--border, rgb(255 255 255 / 0.06));
+      background: var(--card, #131317);
+    }
+    #csg-qr-status-badge {
+      position: fixed;
+      left: 698px;
+      top: 215px;
+      width: 96px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted-foreground, #87888F);
+    }
+    #csg-qr-frame {
+      position: fixed;
+      left: 794px;
+      top: 255px;
+      width: 240px;
+      height: 240px;
+      border-radius: 12px;
+      background: #ffffff;
+      color: #0d0d11;
+    }
+    #csg-qr-svg-host {
+      position: fixed;
+      left: 806px;
+      top: 267px;
+      width: 216px;
+      height: 216px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #csg-qr-word-grid {
+      position: fixed;
+      left: 698px;
+      top: 515px;
+      width: 432px;
+      height: 180px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+    }
+    #csg-qr-copy-all {
+      position: fixed;
+      left: 698px;
+      top: 715px;
+      width: 136px;
+      height: 36px;
+      border: 1px solid var(--border, rgb(255 255 255 / 0.06));
+      border-radius: 8px;
+      background: var(--primary, #2F71E3);
+      color: var(--foreground, #FFFFFF);
+      cursor: pointer;
+    }
+    #csg-qr-scan-btn {
+      position: fixed;
+      left: 846px;
+      top: 715px;
+      width: 136px;
+      height: 36px;
+      border: 1px solid var(--border, rgb(255 255 255 / 0.06));
+      border-radius: 8px;
+      background: var(--card, #131317);
+      color: var(--foreground, #FFFFFF);
+      cursor: pointer;
+    }
+    #csg-qr-refresh-btn {
+      position: fixed;
+      left: 994px;
+      top: 715px;
+      width: 136px;
+      height: 36px;
+      border: 1px solid var(--border, rgb(255 255 255 / 0.06));
+      border-radius: 8px;
+      background: var(--card, #131317);
+      color: var(--foreground, #FFFFFF);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div data-role="csg-qr-mount"></div>
+  <script type="module">
+    import { renderQrSurfaceHtml } from "./qr_render.mjs";
+    const mount = document.querySelector('[data-role="csg-qr-mount"]');
+    if (mount) {
+      mount.innerHTML = renderQrSurfaceHtml("ready", {});
+    }
+  </script>
+</body>
+</html>

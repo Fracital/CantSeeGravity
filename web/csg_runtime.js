@@ -207,6 +207,41 @@ export class CsgWebRuntime {
     if (patchLen > 0) this.applyPatches(patchLen);
     this.flushOutboundPackets();
   }
+
+  encodeQr(payload, opts = {}) {
+    if (typeof this.exports.csg_wasm_qr_encode !== "function") {
+      throw new Error("csg_wasm_qr_encode not exported");
+    }
+    const bytes = typeof payload === "string"
+      ? new TextEncoder().encode(payload)
+      : new Uint8Array(payload);
+    const cap = this.exports.csg_wasm_scratch_cap();
+    if (bytes.length === 0 || bytes.length > cap) {
+      throw new Error(`QR payload length ${bytes.length} out of range (1..${cap})`);
+    }
+    const scratchPtr = this.exports.csg_wasm_scratch_ptr();
+    new Uint8Array(this.exports.memory.buffer, scratchPtr, bytes.length).set(bytes);
+    const ecc = typeof opts.ecc === "number" ? opts.ecc : 3;
+    const centerBrandHole = opts.centerBrandHole !== false ? 1 : 0;
+    const size = this.exports.csg_wasm_qr_encode(bytes.length, ecc, centerBrandHole);
+    if (!size) return null;
+    const modPtr = this.exports.csg_wasm_qr_modules_ptr();
+    const modules = new Uint8Array(size * size);
+    modules.set(new Uint8Array(this.exports.memory.buffer, modPtr, size * size));
+    const hasCenterHole = this.exports.csg_wasm_qr_has_mark() === 1;
+    const holeSize = typeof this.exports.csg_wasm_qr_hole_size === "function"
+      ? this.exports.csg_wasm_qr_hole_size()
+      : (hasCenterHole ? 7 : 0);
+    return {
+      size,
+      version: this.exports.csg_wasm_qr_version(),
+      mask: this.exports.csg_wasm_qr_mask(),
+      hasCenterHole,
+      has_center_hole: hasCenterHole,
+      hole_size: holeSize,
+      modules,
+    };
+  }
 }
 
 export function createWasiImports() {
@@ -457,7 +492,15 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
   const serverUrl = params.get("server");
   if (serverUrl) await rt.connect(serverUrl);
   if (typeof window !== "undefined") {
-    import("/ui_modules_registry.js").catch(() => {});
+    import("/ui_modules_registry.js")
+      .then((reg) => {
+        const loader = reg?.loadUiModule || window.CSGUiModules?.load;
+        if (typeof loader === "function") {
+          Promise.resolve(loader("sidebar/sidebar")).catch(() => {});
+          Promise.resolve(loader("sidebar/sidebar_projects")).catch(() => {});
+        }
+      })
+      .catch(() => {});
   }
   return rt;
 }

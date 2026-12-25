@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T05:44:27.048Z",
+  "generatedAt": "2026-12-25T08:38:38.583Z",
   "productName": "Antigravity",
   "appVersion": "2.43.1",
   "desktopName": "antigravity-app.desktop",
@@ -49,8 +49,8 @@
       "verified": true
     }
   ],
-  "count": 46,
-  "verifiedCount": 46,
+  "count": 57,
+  "verifiedCount": 57,
   "mismatchCount": 0,
   "designCount": 1,
   "assets": [
@@ -395,6 +395,193 @@
       "sourceArtifact": "parity/dom/live_dom.json (img data:image/svg+xml jb-cone, rect 1766,11,18x18)"
     },
     {
+      "id": "qr-center-badge",
+      "assetClass": "qr-glyph",
+      "path": "svg/qr-center-badge.svg",
+      "url": "/brand/svg/qr-center-badge.svg",
+      "contentType": "image/svg+xml; charset=utf-8",
+      "bytes": 531,
+      "sha256": "29740a20b534e14b475de286bf2c005307f138a68d99201643dcd0dd1bfcf66a",
+      "expectedSha256": "29740a20b534e14b475de286bf2c005307f138a68d99201643dcd0dd1bfcf66a",
+      "verified": true,
+      "design": false,
+      "width": 44,
+      "height": 44,
+      "viewBox": "0 0 180 180",
+      "spriteId": "csg-qr-center-badge",
+      "sourceArtifact": "Verbatim AntigravityIcon path (svg_icons.json[72]) on high-contrast ECC-H center plate"
+    },
+    {
+      "id": "qr-copy",
+      "assetClass": "qr-glyph",
+      "path": "svg/qr-copy.svg",
+      "url": "/brand/svg/qr-copy.svg",
+      "contentType": "image/svg+xml; charset=utf-8",
+      "bytes": 710,
+      "sha256": "3db97c90ff456a68d90ac417c2fcbb4dc123f4a4259fedd7fad26ec6e9becf95",
+      "expectedSha256": "3db97c90ff456a68d90ac417c2fcbb4dc123f4a4259fedd7fad26ec6e9becf95",
+      "verified": true,
+      "design": false,
+      "width": 16,
+      "height": 16,
+      "viewBox": "0 -960 960 960",
+      "spriteId": "csg-qr-copy",
+      "sourceArtifact": "parity/reverse/bundles/main.js@2976964 (ContentCopyIcon)"
+    },
+    {
+      "id": "qr-check",
+      "assetClass": "qr-glyph",
+      "path": "svg/qr-check.svg",
+      "url": "/brand/svg/qr-check.svg",
+      "contentType": "image/svg+xml; charset=utf-8",
+      "bytes": 332,
+      "sha256": "94992d93d9e23aeecdc385b74519ca22d6bc4711e7ff6df32dc3bcd41f5a88eb",
+      "expectedSha256": "94992d93d9e23aeecdc385b74519ca22d6bc4711e7ff6df32dc3bcd41f5a88eb",
+      "verified": true,
+      "design": false,
+      "width": 16,
+      "height": 16,
+      "viewBox": "0 -960 960 960",
+      "spriteId": "csg-qr-check",
+      "sourceArtifact": "parity/reverse/bundles/main.js@2965540 (CheckIcon)"
+    },
+    {
+      "id": "qr-check-circle",
+      "assetClass": "qr-glyph",
+      "path": "svg/qr-check-circle.svg",
+      "url": "/brand/svg/qr-check-circle.svg",
+      "contentType": "image/svg+xml; charset=utf-8",
+      "bytes": 518,
+      "sha256": "d569dc8867f088c24a628262873b017209ceb38724255e992268853f6f912b34",
+      "expectedSha256": "d569dc8867f088c24a628262873b017209ceb38724255e992268853f6f912b34",
+      "verified": true,
+      "design": false,
+      "width": 16,
+      "height": 16,
+      "viewBox": "0 -960 960 960",
+      "spriteId": "csg-qr-check-circle",
+      "sourceArtifact": "parity/reverse/bundles/main.js@2966744 (CheckCircleIcon)"
+    },
+    {
+      "id": "qr-camera",
+      "assetClass": "qr-glyph",
+      "path": "svg/qr-camera.svg",
+      "url": "/brand/svg/qr-camera.svg",
+      "contentType": "image/svg+xml; charset=utf-8",
+      "bytes": 710,
+      "sha256": "7ffe301dd4da35469e9b032eed2e8593a4304f3b5a3bff077720e39725b8eaf7",
+      "expectedSha256": "7ffe301dd4da35469e9b032eed2e8593a4304f3b5a3bff077720e39725b8eaf7",
+      "verified": true,
+      "design": false,
+      "width": 16,
+      "height": 16,
+      "viewBox": "0 -960 960 960",
+      "spriteId": "csg-qr-camera",
+      "sourceArtifact": "parity/reverse/bundles/main.js@3079299 (PhotoCameraIcon)"
+    },
+    {
+      "id": "qr-key",
+      "assetClass": "qr-glyph",
+      "path": "svg/qr-key.svg",
+      "url": "/brand/svg/qr-key.svg",
+      "contentType": "image/svg+xml; charset=utf-8",
+      "bytes": 616,
+      "sha256": "468f4a319b78ee65feb0503f9243061f31788742b0bc3833a8ef76d132d65def",
+      "expectedSha256": "468f4a319b78ee65feb0503f9243061f31788742b0bc3833a8ef76d132d65def",
+      "verified": true,
+      "design": false,
+      "width": 16,
+      "height": 16,
+      "viewBox": "0 -960 960 960",
+      "spriteId": "csg-qr-key",
+      "sourceArtifact": "parity/reverse/bundles/main.js@3041596 (KeyIcon)"
+    },
+    {
+      "id": "qr-refresh",
+      "assetClass": "qr-glyph",
+      "path": "svg/qr-refresh.svg",
+      "url": "/brand/svg/qr-refresh.svg",
+      "contentType": "image/svg+xml; charset=utf-8",
+      "bytes": 398,
+      "sha256": "2f53365cc16533cb45053d7dba5bc5f7653c96e108dd8d713c3de195e3a359cf",
+      "expectedSha256": "2f53365cc16533cb45053d7dba5bc5f7653c96e108dd8d713c3de195e3a359cf",
+      "verified": true,
+      "design": false,
+      "width": 16,
+      "height": 16,
+      "viewBox": "0 -960 960 960",
+      "spriteId": "csg-qr-refresh",
+      "sourceArtifact": "parity/reverse/bundles/main.js@3085393 (RefreshIcon)"
+    },
+    {
+      "id": "qr-error",
+      "assetClass": "qr-glyph",
+      "path": "svg/qr-error.svg",
+      "url": "/brand/svg/qr-error.svg",
+      "contentType": "image/svg+xml; charset=utf-8",
+      "bytes": 572,
+      "sha256": "6d92ea1b57c8932e8abf62273971c5c2d1b59b7ef87d406bac5f3da9bb3f2c42",
+      "expectedSha256": "6d92ea1b57c8932e8abf62273971c5c2d1b59b7ef87d406bac5f3da9bb3f2c42",
+      "verified": true,
+      "design": false,
+      "width": 16,
+      "height": 16,
+      "viewBox": "0 -960 960 960",
+      "spriteId": "csg-qr-error",
+      "sourceArtifact": "parity/reverse/bundles/main.js@3001768 (ErrorIcon)"
+    },
+    {
+      "id": "qr-shield-lock",
+      "assetClass": "qr-glyph",
+      "path": "svg/qr-shield-lock.svg",
+      "url": "/brand/svg/qr-shield-lock.svg",
+      "contentType": "image/svg+xml; charset=utf-8",
+      "bytes": 646,
+      "sha256": "3d9ac9387c964bd7707cf5849c9804bba491b19e13f005f3652febac728985f1",
+      "expectedSha256": "3d9ac9387c964bd7707cf5849c9804bba491b19e13f005f3652febac728985f1",
+      "verified": true,
+      "design": false,
+      "width": 16,
+      "height": 16,
+      "viewBox": "0 -960 960 960",
+      "spriteId": "csg-qr-shield-lock",
+      "sourceArtifact": "parity/reverse/bundles/main.js@3104302 (ShieldLockIcon)"
+    },
+    {
+      "id": "qr-close",
+      "assetClass": "qr-glyph",
+      "path": "svg/qr-close.svg",
+      "url": "/brand/svg/qr-close.svg",
+      "contentType": "image/svg+xml; charset=utf-8",
+      "bytes": 452,
+      "sha256": "0d8a69e7816b38672bcff2efcddc36b9ed7fbb728e70eb438321de23d351948a",
+      "expectedSha256": "0d8a69e7816b38672bcff2efcddc36b9ed7fbb728e70eb438321de23d351948a",
+      "verified": true,
+      "design": false,
+      "width": 16,
+      "height": 16,
+      "viewBox": "0 -960 960 960",
+      "spriteId": "csg-qr-close",
+      "sourceArtifact": "parity/reverse/bundles/main.js@2970995 (CloseIcon)"
+    },
+    {
+      "id": "qr-link",
+      "assetClass": "qr-glyph",
+      "path": "svg/qr-link.svg",
+      "url": "/brand/svg/qr-link.svg",
+      "contentType": "image/svg+xml; charset=utf-8",
+      "bytes": 474,
+      "sha256": "9af72d9c2e88d26ce3e82a744adf423e0d8ef6a71d8ec7ca3037ba2b8d935309",
+      "expectedSha256": "9af72d9c2e88d26ce3e82a744adf423e0d8ef6a71d8ec7ca3037ba2b8d935309",
+      "verified": true,
+      "design": false,
+      "width": 16,
+      "height": 16,
+      "viewBox": "0 -960 960 960",
+      "spriteId": "csg-qr-link",
+      "sourceArtifact": "parity/reverse/bundles/main.js@3050405 (LinkIcon)"
+    },
+    {
       "id": "favicon-svg",
       "assetClass": "favicon",
       "path": "svg/favicon.svg",
@@ -426,7 +613,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-gemini",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1214306 (GEMINI_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1214425 (GEMINI_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-claude",
@@ -443,7 +630,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-claude",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1194277 (CLAUDE_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1194396 (CLAUDE_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-openai",
@@ -460,7 +647,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-openai",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1196866 (OPENAI_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1196985 (OPENAI_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-opencode",
@@ -477,7 +664,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-opencode",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1196462 (OPENCODE_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1196581 (OPENCODE_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-aistudio",
@@ -494,7 +681,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-aistudio",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1195834 (AISTUDIO_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1195953 (AISTUDIO_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-freebuff",
@@ -511,7 +698,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-freebuff",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1217192 (FREEBUFF_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1217311 (FREEBUFF_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-minimax",
@@ -528,7 +715,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-minimax",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1190805 (MINIMAX_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1190924 (MINIMAX_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-kali",
@@ -545,7 +732,7 @@
       "height": 14,
       "viewBox": "0 0 14 14",
       "spriteId": "csg-family-kali",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1191820 (KALI_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1191939 (KALI_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-deepseek",
@@ -562,7 +749,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-deepseek",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1198468 (DEEPSEEK_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1198587 (DEEPSEEK_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-qwen",
@@ -579,7 +766,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-qwen",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1199398 (QWEN_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1199517 (QWEN_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-glm",
@@ -596,7 +783,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-glm",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1200592 (GLM_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1200711 (GLM_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-mistral",
@@ -613,7 +800,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-mistral",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1203245 (MISTRAL_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1203364 (MISTRAL_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-nemotron",
@@ -630,7 +817,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-nemotron",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1204103 (NEMOTRON_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1204222 (NEMOTRON_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-mimo",
@@ -647,7 +834,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-mimo",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1205318 (MIMO_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1205437 (MIMO_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-hunyuan",
@@ -664,7 +851,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-hunyuan",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1206444 (HUNYUAN_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1206563 (HUNYUAN_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-kimi",
@@ -681,7 +868,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-kimi",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1207763 (KIMI_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1207882 (KIMI_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-llama",
@@ -698,7 +885,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-llama",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1208721 (LLAMA_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1208840 (LLAMA_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-grok",
@@ -715,7 +902,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-grok",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1210620 (GROK_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1210739 (GROK_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-step",
@@ -732,7 +919,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-step",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1211537 (STEP_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1211656 (STEP_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-yi",
@@ -749,7 +936,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-yi",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1212386 (YI_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1212505 (YI_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-cohere",
@@ -766,7 +953,7 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-cohere",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1213339 (COHERE_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1213458 (COHERE_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "family-tokenmaxxing",
@@ -783,26 +970,26 @@
       "height": 14,
       "viewBox": "0 0 24 24",
       "spriteId": "csg-family-tokenmaxxing",
-      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1010067 (TOKENMAXXING_LOGO_SVG, unified 14x14 box)"
+      "sourceArtifact": "~/.local/share/antigravity-patch/live.js@1010186 (TOKENMAXXING_LOGO_SVG, unified 14x14 box)"
     },
     {
       "id": "brand-sprite",
       "assetClass": "sprite",
       "path": "brand-sprite.svg",
-      "hashedPath": "brand-sprite.e3a8b9ec.svg",
+      "hashedPath": "brand-sprite.0d6d80c9.svg",
       "url": "/brand/brand-sprite.svg",
-      "hashedUrl": "/brand/brand-sprite.e3a8b9ec.svg",
+      "hashedUrl": "/brand/brand-sprite.0d6d80c9.svg",
       "contentType": "image/svg+xml; charset=utf-8",
-      "bytes": 33506,
-      "sha256": "e3a8b9ecf00ee6ad306a0cd441caa3b0c3f9da1c81f51b2b31c44cf77c3044f6",
-      "expectedSha256": "e3a8b9ecf00ee6ad306a0cd441caa3b0c3f9da1c81f51b2b31c44cf77c3044f6",
+      "bytes": 38943,
+      "sha256": "0d6d80c99c64a35815deb5162c984f500ba6f893a43be84ab05b008e22d177f8",
+      "expectedSha256": "0d6d80c99c64a35815deb5162c984f500ba6f893a43be84ab05b008e22d177f8",
       "verified": true,
       "design": false,
       "width": 0,
       "height": 0,
       "viewBox": "",
       "spriteId": "",
-      "sourceArtifact": "Compiled verbatim from web/ui/brand/svg/*.svg (31 brand & model-family symbols)"
+      "sourceArtifact": "Compiled verbatim from web/ui/brand/svg/*.svg (42 brand & model-family symbols)"
     },
     {
       "id": "pwa-manifest",

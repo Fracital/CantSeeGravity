@@ -99,10 +99,22 @@ int main(void) {
 	CHECK(tr != NULL && tr->duration_ms == 150);
 	tr = csg_uikit_motion_find_transition("hub-window-zoom");
 	CHECK(tr != NULL && tr->duration_ms == 0);
+	tr = csg_uikit_motion_find_transition("qr-modal-dialog-out");
+	CHECK(tr != NULL && tr->duration_ms == 180);
+	tr = csg_uikit_motion_find_transition("qr-word-copy-btn");
+	CHECK(tr != NULL && tr->duration_ms == 120);
 	an = csg_uikit_motion_find_animation("agent-state-dot-1");
 	CHECK(an != NULL && an->duration_ms == 1400 && an->delay_ms == -1050);
 	an = csg_uikit_motion_find_animation("holiday-snow-canvas");
 	CHECK(an != NULL && an->duration_ms == 70);
+	an = csg_uikit_motion_find_animation("qr-modal-dialog-in");
+	CHECK(an != NULL && an->duration_ms == 200);
+	an = csg_uikit_motion_find_animation("qr-generating-shimmer");
+	CHECK(an != NULL && an->duration_ms == 1500);
+	an = csg_uikit_motion_find_animation("qr-scan-sweep");
+	CHECK(an != NULL && an->duration_ms == 1800);
+	an = csg_uikit_motion_find_animation("qr-copy-flash");
+	CHECK(an != NULL && an->duration_ms == 650);
 
 	/* Verify interaction states */
 	st = csg_uikit_motion_find_state("focus-visible");

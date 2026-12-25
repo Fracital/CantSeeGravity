@@ -226,8 +226,93 @@ async function main() {
     assert.ok(!headTags.includes("fonts.googleapis.com"), "self-hosted default must not hit external CDN");
     assert.ok(getInlineSpriteMarkup().includes('id="csg-icon-72"'));
 
+    // QR renderer module HTTP delivery + functional verification (C11 matrix/path -> SVG, 25 words, 7 states)
+    const qrAsset = manifest.assets.find((a) => a.assetClass === "qr-renderer-module");
+    assert.ok(qrAsset, "qr-renderer-module entry must exist in manifest");
+    const rQr = await httpGet(port, qrAsset.hashedUrl, { "Accept-Encoding": "br" });
+    assert.equal(rQr.status, 200);
+    assert.equal(rQr.headers["content-type"], "text/javascript; charset=utf-8");
+    assert.equal(rQr.headers["cache-control"], "public, max-age=31536000, immutable");
+    assert.equal(rQr.headers["content-encoding"], "br");
+    assert.equal(sha256(zlib.brotliDecompressSync(rQr.body)), qrAsset.sha256);
+
+    const qrMod = await import("./qr_render.mjs");
+    assert.deepEqual(qrMod.QR_STATES, [
+      "generating", "ready", "copied", "expired", "scanning", "scanned", "failed"
+    ]);
+    // Simulate a 45x45 (Version 7-H) C11 module matrix
+    const matSize = 45;
+    const modules = new Uint8Array(matSize * matSize);
+    for (let i = 0; i < matSize; i++) {
+      modules[i] = 1;
+      modules[i * matSize + i] = 1;
+    }
+    const svgFromMatrix = qrMod.renderQrSvg({ size: matSize, modules });
+    assert.ok(svgFromMatrix.includes('width="240" height="240"'));
+    assert.ok(svgFromMatrix.includes('viewBox="0 0 53 53"'), "45 + 2*4 quiet zone = 53");
+    assert.ok(svgFromMatrix.includes('shape-rendering="crispEdges"'));
+    assert.ok(svgFromMatrix.includes('fill="#ffffff"'));
+    assert.ok(svgFromMatrix.includes('fill="#0d0d11"'));
+    assert.ok(svgFromMatrix.includes('data-qr-center-mark="0"'), "center mark off until verified");
+    assert.ok(!svgFromMatrix.includes("csg-qr-center-badge"));
+
+    // Verify center mark renders when centerMarkVerified === true or C11 csg_qr_matrix_t.has_center_hole === true
+    const svgWithMark = qrMod.renderQrSvg({
+      size: 73,
+      modules: new Uint8Array(73 * 73),
+      has_center_hole: true,
+      hole_size: 7
+    });
+    assert.ok(svgWithMark.includes('viewBox="0 0 81 81"'), "73 + 2*4 quiet zone = 81");
+    assert.ok(svgWithMark.includes('data-qr-center-mark="1"'));
+    assert.ok(svgWithMark.includes("csg-qr-center-badge"));
+
+    // Verify C11 svgPath pass-through mode
+    const svgFromPath = qrMod.renderQrSvg({ size: 49, svgPath: "M0 0h7v1h-7z" });
+    assert.ok(svgFromPath.includes('viewBox="0 0 57 57"'), "49 + 2*4 quiet zone = 57");
+    assert.ok(svgFromPath.includes('transform="translate(4 4)"'));
+
+    // Verify 25-word 5x5 numbered grid + clipboard formatting
+    const sampleWords = [
+      "abandon", "ability", "able", "about", "above",
+      "absent", "absorb", "abstract", "absurd", "abuse",
+      "access", "accident", "account", "accuse", "achieve",
+      "acid", "acoustic", "acquire", "across", "act",
+      "action", "actor", "actress", "actual", "adapt"
+    ];
+    assert.equal(qrMod.formatWordsClipboardText(sampleWords), sampleWords.join(" "));
+    const gridHtml = qrMod.renderWordGridHtml(sampleWords);
+    assert.equal((gridHtml.match(/data-word-index="/g) || []).length, 25);
+    assert.ok(gridHtml.includes('data-word-index="1"'));
+    assert.ok(gridHtml.includes('data-word-index="25"'));
+    assert.ok(gridHtml.includes("Copy all 25 words"));
+
+    // Verify all 7 state views render cleanly
+    for (const st of qrMod.QR_STATES) {
+      const html = qrMod.renderQrStateHtml(st, { svgMarkup: svgFromMatrix, words: sampleWords });
+      assert.ok(html.includes(`data-state="${st}"`), `state ${st} must render data-state`);
+    }
+
+    // Verify 8-node C11 surface parity helper (matches src/uikit/qr/csg_uikit_qr.c 1:1)
+    const surfaceHtml = qrMod.renderQrSurfaceHtml("ready", { svgMarkup: svgWithMark, words: sampleWords });
+    for (const id of [
+      "csg-qr-surface-root",
+      "csg-qr-frame",
+      "csg-qr-svg-host",
+      "csg-qr-status-badge",
+      "csg-qr-word-grid",
+      "csg-qr-copy-all",
+      "csg-qr-scan-btn",
+      "csg-qr-refresh-btn"
+    ]) {
+      assert.ok(surfaceHtml.includes(`id="${id}"`), `surface must contain id=${id}`);
+    }
+    for (const act of ["qr.copy_all_words", "qr.start_scan", "qr.refresh_code"]) {
+      assert.ok(surfaceHtml.includes(`data-action="${act}"`), `surface must contain action=${act}`);
+    }
+
     console.log(
-      `[PASS] HTTP delivery layer: 200/304/br/gzip/MIME/immutable/woff2 verified (tw=${rTw.body.length}B br, sprite=${rSp.body.length}B gz, 88 symbols, 100 woff2)`
+      `[PASS] HTTP delivery layer: 200/304/br/gzip/MIME/immutable/woff2/qr verified (tw=${rTw.body.length}B br, sprite=${rSp.body.length}B gz, qr=${rQr.body.length}B br, 88 symbols, 100 woff2, 7 qr states)`
     );
   } finally {
     server.close();

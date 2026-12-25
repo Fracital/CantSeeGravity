@@ -1026,8 +1026,54 @@ export function mountSidebar(container, initialData = {}) {
 
 if (typeof document !== "undefined") {
   const boot = () => {
-    const root = document.getElementById("sidebar-root");
-    if (root) mountSidebar(root);
+    const standaloneRoot = document.getElementById("sidebar-root");
+    if (standaloneRoot) {
+      window.csgSidebarController = mountSidebar(standaloneRoot);
+      return;
+    }
+    /* When loaded inside the live shell (web/ui/shell/index.html), hydrate the real
+     * #conversation-list-sidebar / #csg-conversations-list container without clobbering
+     * the shell's #sidebar-pane chrome or injecting hardcoded fake rows. */
+    const shellConvList =
+      document.getElementById("csg-conversations-list") ||
+      document.querySelector('[data-testid="conversation-list-sidebar"]');
+    if (shellConvList && shellConvList.dataset.csgSidebarHydrated !== "1") {
+      shellConvList.dataset.csgSidebarHydrated = "1";
+      const renderIntoShell = (rows = []) => {
+        if (!Array.isArray(rows) || rows.length === 0) return;
+        shellConvList.innerHTML = rows
+          .map((row) => {
+            const statusHtml = row.loading
+              ? `<div class="agy-row-status flex items-center gap-1.5"><span data-testid="status-loading-spinner" class="inline-block h-4 w-4 rounded-full border-2 border-muted-foreground border-t-transparent animate-spin" aria-label="Running"></span></div>`
+              : row.unread
+                ? `<div class="agy-row-status flex items-center gap-1.5"><div data-testid="status-unread-dot" data-tone="primary" class="relative flex items-center justify-center" style="width:16px;height:16px;"><div class="absolute h-3.5 w-3.5 bg-primary rounded-full opacity-10"></div><div class="h-1.5 w-1.5 bg-primary rounded-full"></div></div></div>`
+                : row.timestamp
+                  ? `<span class="agy-row-status text-xs text-muted-foreground shrink-0">${escapeHtml(row.timestamp)}</span>`
+                  : "";
+            return `
+              <div class="pb-[1px]" draggable="true" data-testid="conversation-row-sidebar" data-row-id="${escapeHtml(row.id)}">
+                <a href="${escapeHtml(row.href || "/c/" + encodeURIComponent(row.id))}" class="csg-sidebar-row flex items-center gap-2 h-8 px-2 rounded-lg text-[13px] text-secondary-foreground hover:bg-sidebar-muted hover:text-foreground" aria-label="${escapeHtml(row.title)}">
+                  <span class="truncate flex-1 min-w-0">${escapeHtml(row.title)}</span>
+                  ${statusHtml}
+                  <div class="csg-sidebar-row-actions flex items-center gap-0.5">
+                    <button type="button" class="csg-icon-btn h-6 w-6" data-testid="conversation-archive-button" data-action="archive" data-row-id="${escapeHtml(row.id)}" aria-label="Archive conversation">${svgHtml("archive", 16)}</button>
+                    <button type="button" class="csg-icon-btn h-6 w-6" data-testid="conversation-kebab" data-action="kebab" data-row-id="${escapeHtml(row.id)}" aria-label="More options">${svgHtml("moreVert", 16)}</button>
+                  </div>
+                </a>
+              </div>`;
+          })
+          .join("");
+      };
+      window.addEventListener("csg:sidebar-set-data", (ev) => {
+        const d = ev.detail || {};
+        if (Array.isArray(d.rows)) renderIntoShell(d.rows);
+      });
+      try {
+        const saved = JSON.parse(localStorage.getItem("csg_sidebar_conversations") || "[]");
+        if (Array.isArray(saved) && saved.length > 0) renderIntoShell(saved);
+      } catch (_) {}
+      window.csgSidebarController = { renderRows: renderIntoShell };
+    }
   };
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot, { once: true });

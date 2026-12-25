@@ -46,6 +46,7 @@ const SEAT_MAP = {
   onboarding: "@ui-onboarding",
   orchestrator: "@orchestrator",
   pwa: "@pwa-install",
+  qr: "@orchestrator",
   remote: "@Main Worker",
   settings: "@ui-settings",
   shell: "@ui-shell",
@@ -212,10 +213,12 @@ function discoverPairs() {
       const files = fs.readdirSync(full);
       const htmlFiles = files
         .filter((f) => f.endsWith(".html"))
+        .filter((f) => !(ent.name === "assets" && f === "qr_surface.html"))
         .map((f) => path.join(full, f));
       const jsFiles = files
         .filter((f) => f.endsWith(".js") || f.endsWith(".mjs"))
         .filter((f) => !f.startsWith("test_") && !f.startsWith("build_") && !f.startsWith("fetch_") && !f.startsWith("capture_") && !f.startsWith("export_"))
+        .filter((f) => !(ent.name === "assets" && (f === "qr_render.mjs" || /^qr_render\.[0-9a-f]+\.mjs$/.test(f))))
         .map((f) => path.join(full, f));
       const cssFiles = files
         .filter((f) => f.endsWith(".css"))
@@ -241,6 +244,21 @@ function discoverPairs() {
     }
   }
   scanWebDir(webUiRoot);
+
+  // QR surface JS twin lives at web/ui/assets/qr_render.mjs + qr_surface.html + tokens.css (#1487, #1490, #1493)
+  const qrJs = path.join(ROOT, "web/ui/assets/qr_render.mjs");
+  const qrCss = path.join(ROOT, "web/ui/assets/tokens.css");
+  const qrHtml = path.join(ROOT, "web/ui/assets/qr_surface.html");
+  if (fs.existsSync(qrJs) && !jsMap.has("qr")) {
+    const hasHtml = fs.existsSync(qrHtml);
+    jsMap.set("qr", {
+      dir: path.dirname(qrJs),
+      htmlEntry: hasHtml ? qrHtml : null,
+      htmlFiles: hasHtml ? [qrHtml] : [],
+      jsFiles: [qrJs],
+      cssFiles: fs.existsSync(qrCss) ? [qrCss] : [],
+    });
+  }
 
   const allNames = Array.from(new Set([...cMap.keys(), ...jsMap.keys()])).sort();
   return allNames.map((name) => ({

@@ -617,6 +617,193 @@ html.agy-bg-active.agy-bg-glass [data-agy-provider-model][aria-selected="true"]:
   background-color: transparent !important;
 }
 
+/*
+ * QR Sync Enrollment & Scanner token and glass delivery layer.
+ * Grounded in docs/sync/qr-enrollment-spec.md, parity/dom/menus/07_search_modal.json,
+ * and parity/css/stylesheets/live.css:2255,2273,2539.
+ */
+:root {
+  --csg-qr-modal-w: 560px;
+  --csg-qr-modal-radius: 12px;
+  --csg-qr-modal-blur: var(--agy-panel-blur, 10px);
+  --csg-qr-size: 240px;
+  --csg-qr-bg: #ffffff;
+  --csg-qr-fg: #0d0d11;
+  --csg-qr-quiet-zone: 4;
+  --csg-qr-mark-size: 44px;
+  --csg-qr-word-font: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.csg-qr-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--csg-z-modal, 99999);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(7, 7, 8, 0.56);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.csg-qr-modal,
+#qr-sync-frame {
+  width: var(--csg-qr-modal-w, 560px);
+  max-width: calc(100vw - 32px);
+  border-radius: var(--csg-qr-modal-radius, 12px);
+  border: 1px solid var(--glass-border);
+  background: color-mix(in srgb, var(--glass, #131317) 88%, transparent);
+  backdrop-filter: blur(var(--csg-qr-modal-blur, 10px));
+  -webkit-backdrop-filter: blur(var(--csg-qr-modal-blur, 10px));
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.48), inset 0 1px 0 var(--glass-highlight);
+}
+
+.csg-qr-frame,
+#qr-sync-svg-slot {
+  width: var(--csg-qr-size, 240px);
+  height: var(--csg-qr-size, 240px);
+  background-color: var(--csg-qr-bg, #ffffff);
+  color: var(--csg-qr-fg, #0d0d11);
+  border-radius: 8px;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.csg-qr-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  shape-rendering: crispEdges;
+}
+
+.csg-qr-skeleton {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(13, 13, 17, 0.06) 25%,
+    rgba(13, 13, 17, 0.14) 50%,
+    rgba(13, 13, 17, 0.06) 75%
+  );
+  background-size: 200% 100%;
+}
+
+.csg-qr-words-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.csg-qr-word-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: color-mix(in srgb, var(--card, #131317) 72%, transparent);
+  color: var(--foreground);
+  font-family: var(--csg-qr-word-font);
+  font-size: 12px;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.csg-qr-word-chip:hover {
+  border-color: var(--glass-border);
+  background-color: var(--secondary);
+}
+
+.csg-qr-word-chip[data-copied="1"],
+.csg-qr-copy-all[data-copied="1"] {
+  border-color: var(--csg-selection-blue, #2F71E3);
+  background-color: var(--csg-selection-tint, rgba(47, 113, 227, 0.10));
+}
+
+.csg-qr-word-idx {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+  min-width: 14px;
+}
+
+.csg-qr-copy-all {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: color-mix(in srgb, var(--card, #131317) 80%, transparent);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.csg-qr-frame-expired .csg-qr-svg {
+  opacity: 0.25;
+  filter: grayscale(1);
+}
+
+.csg-qr-expired-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(7, 7, 8, 0.68);
+  color: #ffffff;
+  font-size: 13px;
+}
+
+.csg-qr-scan-viewport {
+  position: relative;
+  width: var(--csg-qr-size, 240px);
+  height: var(--csg-qr-size, 240px);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #000000;
+  border: 1px solid var(--glass-border);
+}
+
+.csg-qr-scan-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.csg-qr-scan-line {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 14px;
+  height: 2px;
+  border-radius: 9999px;
+  background: var(--csg-selection-blue, #2F71E3);
+  box-shadow: 0 0 12px var(--csg-selection-ring, rgba(47, 113, 227, 0.35));
+}
+
+.csg-qr-status-copied,
+.csg-qr-status-scanned {
+  color: #34d399;
+}
+
+.csg-qr-status-failed {
+  color: #f87171;
+}
+
+
 
 
 

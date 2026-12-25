@@ -108,6 +108,19 @@ static const csg_overlay_def_t k_overlay_registry[] = {
 		.source_artifact = "parity/reverse/bundles/main.js@9923334 (ssh-connect-dialog)"
 	},
 	{
+		.id              = "qr-sync-modal",
+		.kind            = CSG_OVERLAY_DIALOG,
+		.trigger_id      = "trigger-qr-sync-modal",
+		.z_index         = CSG_OVERLAY_Z_MODAL,
+		.backdrop_z      = CSG_OVERLAY_Z_MODAL,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_OUTSIDE_PRESS | CSG_DISMISS_CLOSE_BUTTON,
+		.modal           = true,
+		.focus_trap      = true,
+		.x               = 634.5f, .y = 161.5f, .w = 560.0f, .h = 660.0f,
+		.route_or_action = "/v1/trust/qr-code",
+		.source_artifact = "docs/sync/qr-enrollment-spec.md (560x660 dead-center glass modal, 240x240 SVG QR, 25 words)"
+	},
+	{
 		.id              = "permissions-form-dialog",
 		.kind            = CSG_OVERLAY_DIALOG,
 		.trigger_id      = "trigger-permissions-dialog",
@@ -374,7 +387,45 @@ static const csg_uikit_node_t k_dialog_nodes[] = {
 	{ CSG_DIALOGS_NODE_SSH_SIGNIN_SUB, CSG_DIALOGS_NODE_SSH_DIALOG, "span", "ssh-sign-in-subtitle", "agy-ssh-signin-sub", "Sign in on devbox",
 	  802.0f, 605.0f, 180.0f, 18.0f, 0, 0 },
 	{ CSG_DIALOGS_NODE_SSH_PROJECT_ITEM, CSG_DIALOGS_NODE_SSH_DIALOG, "button", "ssh-host-project-item", "agy-popover-item", "devbox (~/src/cantseegravity)",
-	  674.0f, 631.0f, 480.0f, 28.0f, CSG_DIALOGS_EV_SSH_PROJECT_SELECT, CSG_DIALOGS_EVMASK_CLICK }
+	  674.0f, 631.0f, 480.0f, 28.0f, CSG_DIALOGS_EV_SSH_PROJECT_SELECT, CSG_DIALOGS_EVMASK_CLICK },
+
+	/* 11. QR Sync Enrollment & Scanner Modal (docs/sync/qr-enrollment-spec.md, 560x660 dead-center @ 1829x983) */
+	{ CSG_DIALOGS_NODE_QR_MODAL, CSG_DIALOGS_NODE_ROOT, "div", "qr-sync-modal", "agy-overlay-hidden", NULL,
+	  0.0f, 0.0f, 1829.0f, 983.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_QR_BACKDROP, CSG_DIALOGS_NODE_QR_MODAL, "div", "qr-sync-backdrop", "agy-modal-backdrop agy-modal-backdrop--blur", NULL,
+	  0.0f, 0.0f, 1829.0f, 983.0f, CSG_DIALOGS_EV_QR_CLOSE, CSG_DIALOGS_EVMASK_CLICK },
+	{ CSG_DIALOGS_NODE_QR_FRAME, CSG_DIALOGS_NODE_QR_MODAL, "div", "qr-sync-frame", "agy-dialog agy-qr-modal surface-glass", NULL,
+	  634.5f, 161.5f, 560.0f, 660.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_QR_HEADER, CSG_DIALOGS_NODE_QR_FRAME, "div", "qr-sync-header", "agy-dialog-header", NULL,
+	  654.5f, 181.5f, 520.0f, 28.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_QR_TITLE, CSG_DIALOGS_NODE_QR_HEADER, "h2", "qr-sync-title", "agy-dialog-title", "Link Device with Sync Chain",
+	  654.5f, 183.5f, 480.0f, 24.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_QR_CLOSE, CSG_DIALOGS_NODE_QR_HEADER, "button", "qr-sync-close", "agy-dialog-close", "Close",
+	  1146.5f, 181.5f, 28.0f, 28.0f, CSG_DIALOGS_EV_QR_CLOSE, CSG_DIALOGS_EVMASK_CLICK },
+	{ CSG_DIALOGS_NODE_QR_TAB_PRESENT, CSG_DIALOGS_NODE_QR_FRAME, "button", "qr-tab-present", "agy-btn agy-btn--secondary", "Show QR & Words",
+	  654.5f, 221.5f, 150.0f, 32.0f, CSG_DIALOGS_EV_QR_TAB_PRESENT, CSG_DIALOGS_EVMASK_CLICK },
+	{ CSG_DIALOGS_NODE_QR_TAB_SCAN, CSG_DIALOGS_NODE_QR_FRAME, "button", "qr-tab-scan", "agy-btn agy-btn--secondary", "Scan / Paste Code",
+	  812.5f, 221.5f, 150.0f, 32.0f, CSG_DIALOGS_EV_QR_TAB_SCAN, CSG_DIALOGS_EVMASK_CLICK },
+	{ CSG_DIALOGS_NODE_QR_STATUS_BADGE, CSG_DIALOGS_NODE_QR_FRAME, "div", "qr-sync-status-badge", "agy-qr-status-badge", "Generating enrollment code...",
+	  974.5f, 225.5f, 200.0f, 24.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_QR_SVG_SLOT, CSG_DIALOGS_NODE_QR_FRAME, "div", "qr-sync-svg-slot", "agy-qr-svg-slot", NULL,
+	  794.5f, 265.5f, 240.0f, 240.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_QR_TTL, CSG_DIALOGS_NODE_QR_FRAME, "div", "qr-sync-ttl", "agy-qr-ttl", "Expires in 30:00",
+	  794.5f, 513.5f, 240.0f, 18.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_QR_WORDS_GRID, CSG_DIALOGS_NODE_QR_FRAME, "div", "qr-sync-words-grid", "agy-qr-words-grid", NULL,
+	  654.5f, 539.5f, 520.0f, 210.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_QR_COPY_ALL, CSG_DIALOGS_NODE_QR_FRAME, "button", "qr-copy-all-words", "agy-btn agy-btn--primary", "Copy all 25 words",
+	  654.5f, 765.5f, 180.0f, 32.0f, CSG_DIALOGS_EV_QR_COPY_ALL, CSG_DIALOGS_EVMASK_CLICK },
+	{ CSG_DIALOGS_NODE_QR_REGENERATE, CSG_DIALOGS_NODE_QR_FRAME, "button", "qr-sync-regenerate", "agy-btn agy-btn--secondary", "Regenerate",
+	  846.5f, 765.5f, 120.0f, 32.0f, CSG_DIALOGS_EV_QR_REGENERATE, CSG_DIALOGS_EVMASK_CLICK },
+	{ CSG_DIALOGS_NODE_QR_SCAN_VIDEO, CSG_DIALOGS_NODE_QR_FRAME, "video", "qr-scan-video", "agy-qr-scan-video", NULL,
+	  794.5f, 265.5f, 240.0f, 240.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_QR_SCAN_STATUS, CSG_DIALOGS_NODE_QR_FRAME, "div", "qr-scan-camera-status", "agy-qr-scan-status", "Point camera at the Antigravity enrollment QR code",
+	  654.5f, 513.5f, 520.0f, 22.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_QR_MANUAL_INPUT, CSG_DIALOGS_NODE_QR_FRAME, "textarea", "qr-scan-manual-input", "agy-qr-manual-input", NULL,
+	  654.5f, 543.5f, 520.0f, 96.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_QR_MANUAL_SUBMIT, CSG_DIALOGS_NODE_QR_FRAME, "button", "qr-scan-manual-submit", "agy-btn agy-btn--primary", "Approve Device",
+	  1034.5f, 651.5f, 140.0f, 32.0f, CSG_DIALOGS_EV_QR_MANUAL_SUBMIT, CSG_DIALOGS_EVMASK_CLICK }
 };
 
 static const csg_uikit_token_t k_dialog_tokens[] = {
@@ -425,7 +476,13 @@ static const csg_uikit_event_binding_t k_dialog_events[] = {
 	{ CSG_DIALOGS_EV_SSH_HOST_SELECT,    "click",   "ssh:select-host" },
 	{ CSG_DIALOGS_EV_SSH_HOST_ACTION,    "click",   "ssh:host-row-action" },
 	{ CSG_DIALOGS_EV_SSH_HIDDEN_TOGGLE,  "click",   "ssh:toggle-hidden-hosts" },
-	{ CSG_DIALOGS_EV_SSH_PROJECT_SELECT, "click",   "ssh:open-host-project" }
+	{ CSG_DIALOGS_EV_SSH_PROJECT_SELECT, "click",   "ssh:open-host-project" },
+	{ CSG_DIALOGS_EV_QR_CLOSE,           "click",   "qr.modal.close" },
+	{ CSG_DIALOGS_EV_QR_TAB_PRESENT,     "click",   "qr.mode.present" },
+	{ CSG_DIALOGS_EV_QR_TAB_SCAN,        "click",   "qr.mode.scan" },
+	{ CSG_DIALOGS_EV_QR_COPY_ALL,        "click",   "qr.words.copy_all" },
+	{ CSG_DIALOGS_EV_QR_REGENERATE,      "click",   "qr.enroll.regenerate" },
+	{ CSG_DIALOGS_EV_QR_MANUAL_SUBMIT,   "click",   "qr.enroll.approve" }
 };
 
 static const csg_uikit_surface_t k_dialogs_surface = {

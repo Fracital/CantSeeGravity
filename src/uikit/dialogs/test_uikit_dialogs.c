@@ -62,7 +62,11 @@ int main(void) {
 	/* 4. Verify data-driven overlay registry and z-index layer ordering */
 	size_t reg_count = 0;
 	const csg_overlay_def_t *reg = csg_uikit_dialogs_registry(&reg_count);
-	assert(reg != NULL && reg_count == 17);
+	assert(reg != NULL && reg_count == 18);
+	assert(csg_uikit_dialogs_find_overlay("qr-sync-modal") != NULL);
+	assert(csg_uikit_dialogs_find_node(CSG_DIALOGS_NODE_QR_FRAME) != NULL);
+	assert(csg_uikit_dialogs_find_node(CSG_DIALOGS_NODE_QR_SVG_SLOT) != NULL);
+	assert(csg_uikit_dialogs_find_node(CSG_DIALOGS_NODE_QR_WORDS_GRID) != NULL);
 	assert(csg_uikit_dialogs_find_overlay("ssh-connect-dialog") != NULL);
 	assert(csg_uikit_dialogs_find_overlay("confirm-delete-conversation") != NULL);
 	assert(csg_uikit_dialogs_find_overlay("confirm-archive-conversation") != NULL);

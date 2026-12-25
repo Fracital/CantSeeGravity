@@ -34,8 +34,8 @@ extern "C" {
 #define CSG_UIKIT_MOTION_KEYFRAME_COUNT          45u
 #define CSG_UIKIT_MOTION_CURVE_COUNT             18u
 #define CSG_UIKIT_MOTION_TOKEN_COUNT             38u
-#define CSG_UIKIT_MOTION_TRANSITION_COUNT        48u
-#define CSG_UIKIT_MOTION_ANIMATION_COUNT         25u
+#define CSG_UIKIT_MOTION_TRANSITION_COUNT        51u
+#define CSG_UIKIT_MOTION_ANIMATION_COUNT         30u
 #define CSG_UIKIT_MOTION_STATE_COUNT             10u
 
 /* Capture-wide totals reported in web/ui/motion/motion_inventory.json */

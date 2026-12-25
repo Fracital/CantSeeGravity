@@ -19,6 +19,7 @@ import {
   getFamilyIconSvg,
   getHeaderLogoTriggerMarkup,
   getJointIconSvg,
+  getQrGlyphSvg,
   resolveBrandAsset,
   serveBrandAsset
 } from "./delivery.mjs";
@@ -138,8 +139,13 @@ assert.ok(gemSvg.includes("#EA4335") && gemSvg.includes("#FBBC04") && gemSvg.inc
 const jointSvg = getJointIconSvg();
 assert.ok(jointSvg.includes("jb-cone") && jointSvg.includes("jb-filter") && jointSvg.includes("jb-ember"));
 
+for (const qrName of ["copy", "check", "check-circle", "camera", "key", "refresh", "error", "shield-lock", "close", "link", "center-badge"]) {
+  const qSvg = getQrGlyphSvg(qrName);
+  assert.ok(qSvg && qSvg.includes("<svg"), `Missing QR glyph ${qrName}`);
+}
+
 console.log(
   `[PASS] test_brand.mjs: assets=${manifest.count} verified=${manifest.verifiedCount} ` +
     `design=${manifest.designCount} icon72CrossVerified=${manifest.crossVerifiedWithUiAssetsIcon72} ` +
-    `spriteSymbols=31 familyIcons=22 pwa=manifest+sw+192+512+maskable+apple downloadSvg=ok jointSvg=ok headerLogoTrigger=ok http=200/304`
+    `spriteSymbols=42 familyIcons=22 qrGlyphs=11 pwa=manifest+sw+192+512+maskable+apple downloadSvg=ok jointSvg=ok headerLogoTrigger=ok http=200/304`
 );

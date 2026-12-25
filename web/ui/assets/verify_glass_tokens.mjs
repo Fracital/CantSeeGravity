@@ -43,7 +43,13 @@ const REQUIRED_TOKENS = {
   "--csg-z-tabstrip": "99980",
   "--csg-z-modal": "99999",
   "--csg-z-menu": "2147482000",
-  "--csg-z-ctx-menu": "2147483000"
+  "--csg-z-ctx-menu": "2147483000",
+  "--csg-qr-modal-w": "560px",
+  "--csg-qr-modal-radius": "12px",
+  "--csg-qr-size": "240px",
+  "--csg-qr-bg": "#ffffff",
+  "--csg-qr-fg": "#0d0d11",
+  "--csg-qr-quiet-zone": "4"
 };
 
 let checked = 0;

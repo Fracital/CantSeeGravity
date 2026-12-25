@@ -1,0 +1,45 @@
+{
+  "generated_at": "2026-12-25T08:43:46.997Z",
+  "viewport": {
+    "width": 1829,
+    "height": 983
+  },
+  "spec": "docs/sync/qr-enrollment-spec.md",
+  "summary": {
+    "total": 5,
+    "pass": 5,
+    "fail": 0
+  },
+  "checks": [
+    {
+      "name": "qr_modal_dead_center_560px",
+      "seat": "@ui-dialogs",
+      "status": "PASS",
+      "detail": "dlgRect=[634.5,161.5,560,660] center=(915,492) viewportCenter=(914.5,491.5)"
+    },
+    {
+      "name": "qr_svg_square_and_quiet_zone",
+      "seat": "@ui-dialogs @ui-assets @orchestrator",
+      "status": "PASS",
+      "detail": "qrRect=[794.5,265.5,240,240] hasSvg=true"
+    },
+    {
+      "name": "qr_25_words_order_and_grid",
+      "seat": "@ui-dialogs @sync",
+      "status": "PASS",
+      "detail": "wordCount=25 exactOrder=true"
+    },
+    {
+      "name": "qr_7_states_and_copy_transition",
+      "seat": "@ui-dialogs @ui-motion",
+      "status": "PASS",
+      "detail": "definedStates=7 seen=[\"ready\",\"copied\"]"
+    },
+    {
+      "name": "qr_payload_contract_and_roundtrip",
+      "seat": "@sync @orchestrator @ui-dialogs",
+      "status": "PASS",
+      "detail": "payloadValid=true encodedMatches=true exceptions=0"
+    }
+  ]
+}

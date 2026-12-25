@@ -129,31 +129,19 @@ export function createRemoteHubController(options = {}) {
 
   async function approveQrPayload(scanned) {
     const enrollCode = scanned && typeof scanned.enroll_code === "string" ? scanned.enroll_code : "";
-    const enrollBody = {
+    const redeemBody = {
       device_id: state.deviceId,
       label: "cantseegravity-web",
       ...(enrollCode ? { enroll_code: enrollCode } : {}),
       ...(scanned && Array.isArray(scanned.words) ? { words: scanned.words } : {}),
     };
-    const enrollRes = await secureFetchJson("/v1/trust/enroll", {
+    const redeemRes = await secureFetchJson("/v1/trust/qr-redeem", {
       method: "POST",
-      body: JSON.stringify(enrollBody),
+      body: JSON.stringify(redeemBody),
     });
-    if (!enrollRes.ok) {
-      const msg = (enrollRes.data && enrollRes.data.error) || `HTTP ${enrollRes.status}`;
-      throw new Error(`Device enroll failed: ${msg}`);
-    }
-    const approveRes = await secureFetchJson("/v1/trust/approve", {
-      method: "POST",
-      body: JSON.stringify({
-        device_id: state.deviceId,
-        ...(enrollCode ? { enroll_code: enrollCode } : {}),
-        ttl_sec: 86400,
-      }),
-    });
-    if (!approveRes.ok) {
-      const msg = (approveRes.data && approveRes.data.error) || `HTTP ${approveRes.status}`;
-      throw new Error(`Device approve failed: ${msg}`);
+    if (!redeemRes.ok) {
+      const msg = (redeemRes.data && redeemRes.data.error) || `HTTP ${redeemRes.status}`;
+      throw new Error(`QR redeem failed: ${msg}`);
     }
     state.deviceTrust = "trusted";
     state.sync.joined = true;
@@ -165,13 +153,24 @@ export function createRemoteHubController(options = {}) {
     if (!qrModalCtrl) {
       const [modalMod, renderMod] = await Promise.all([
         import("/ui/dialogs/qr_sync_modal.js").catch(() => null),
-        import("/ui/assets/qr_renderer.js").catch(() => null),
+        import("/assets/qr_render.mjs").catch(() => null),
       ]);
       if (modalMod && typeof modalMod.wireQrSyncModal === "function") {
-        const onRenderQrSvg =
-          renderMod && typeof renderMod.renderQrSvg === "function"
-            ? (payload) => renderMod.renderQrSvg(payload)
-            : null;
+        let onRenderQrSvg = null;
+        if (
+          renderMod &&
+          typeof renderMod.createC11QrSvgRenderer === "function" &&
+          typeof window !== "undefined" &&
+          window.CSGRuntime &&
+          typeof window.CSGRuntime.encodeQr === "function"
+        ) {
+          onRenderQrSvg = renderMod.createC11QrSvgRenderer(
+            (payloadJson) => window.CSGRuntime.encodeQr(payloadJson, { ecc: 3, centerBrandHole: true }),
+            { centerMarkVerified: true }
+          );
+        } else if (renderMod && typeof renderMod.renderQrSvg === "function") {
+          onRenderQrSvg = (payload) => renderMod.renderQrSvg(payload);
+        }
         qrModalCtrl = modalMod.wireQrSyncModal({
           onMintEnrollment: mintQrEnrollment,
           onRenderQrSvg,

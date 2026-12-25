@@ -132,13 +132,38 @@
       <span id="ssh-sign-in-subtitle" class="agy-ssh-signin-sub" data-testid="ssh-sign-in-subtitle">Sign in on devbox</span>
       <button id="ssh-host-project-item" type="button" class="agy-popover-item" data-testid="ssh-host-project-item" data-ssh-host="devbox">devbox (~/src/cantseegravity)</button>
     </div>
+
+    <!-- 11. QR Sync Enrollment & Scanner Modal (docs/sync/qr-enrollment-spec.md, 560x660 dead-center) -->
+    <div id="qr-sync-modal" class="agy-overlay-hidden" data-modal-shell="" data-qr-state="generating" data-qr-mode="present" aria-hidden="true">
+      <div id="qr-sync-backdrop" class="agy-modal-backdrop agy-modal-backdrop--blur"></div>
+      <div id="qr-sync-frame" class="agy-dialog agy-qr-modal surface-glass" role="dialog" aria-modal="true" aria-labelledby="qr-sync-title" tabindex="-1">
+        <div id="qr-sync-header" class="agy-dialog-header">
+          <h2 id="qr-sync-title" class="agy-dialog-title">Link Device with Sync Chain</h2>
+          <button id="qr-sync-close" type="button" class="agy-dialog-close" aria-label="Close">Close</button>
+        </div>
+        <button id="qr-tab-present" type="button" class="agy-btn agy-btn--secondary" role="tab" aria-selected="true" data-autofocus="true">Show QR &amp; Words</button>
+        <button id="qr-tab-scan" type="button" class="agy-btn agy-btn--secondary" role="tab" aria-selected="false">Scan / Paste Code</button>
+        <div id="qr-sync-status-badge" class="agy-qr-status-badge" role="status" aria-live="polite">Generating enrollment code...</div>
+        <div id="qr-sync-svg-slot" class="agy-qr-svg-slot" aria-label="Enrollment QR code"></div>
+        <div id="qr-sync-ttl" class="agy-qr-ttl">Expires in 30:00</div>
+        <div id="qr-sync-words-grid" class="agy-qr-words-grid" aria-label="25 sync chain words"></div>
+        <button id="qr-copy-all-words" type="button" class="agy-btn agy-btn--primary">Copy all 25 words</button>
+        <button id="qr-sync-regenerate" type="button" class="agy-btn agy-btn--secondary">Regenerate</button>
+        <video id="qr-scan-video" class="agy-qr-scan-video" playsinline muted></video>
+        <div id="qr-scan-camera-status" class="agy-qr-scan-status">Point camera at the Antigravity enrollment QR code</div>
+        <textarea id="qr-scan-manual-input" class="agy-qr-manual-input" placeholder="Paste QR JSON payload or 25 space-separated sync chain words..." aria-label="Manual sync code or 25 words"></textarea>
+        <button id="qr-scan-manual-submit" type="button" class="agy-btn agy-btn--primary">Approve Device</button>
+      </div>
+    </div>
   </div>
 
   <script type="module">
     import { OverlayController, OVERLAY_REGISTRY, installGlobalDialogBridge } from "./dialogs_registry.js";
+    import { wireQrSyncModal } from "./qr_sync_modal.js";
 
     const ctrl = installGlobalDialogBridge(new OverlayController(OVERLAY_REGISTRY));
     ctrl.bindTooltips();
+    wireQrSyncModal();
 
     document.querySelectorAll("[data-open-overlay]").forEach((btn) => {
       btn.addEventListener("click", () => {

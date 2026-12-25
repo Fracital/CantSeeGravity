@@ -588,6 +588,31 @@ function main() {
     deferAfterFirstPaint: true
   });
 
+  // 4d. Web QR renderer module (reads C11 QR matrix/path; zero JS QR encoder duplication)
+  const qrRenderPath = path.join(OUT_DIR, "qr_render.mjs");
+  if (fs.existsSync(qrRenderPath)) {
+    const qrBuf = fs.readFileSync(qrRenderPath);
+    const qrSha = sha256(qrBuf);
+    const qrHashed = `qr_render.${qrSha.slice(0, 8)}.mjs`;
+    fs.writeFileSync(path.join(OUT_DIR, qrHashed), qrBuf);
+    const qrComp = compressSizes(qrBuf);
+    servedAssets.push({
+      assetClass: "qr-renderer-module",
+      path: "qr_render.mjs",
+      hashedPath: qrHashed,
+      url: "/assets/qr_render.mjs",
+      hashedUrl: `/assets/${qrHashed}`,
+      contentType: "text/javascript; charset=utf-8",
+      cacheControl: "public, max-age=31536000, immutable",
+      bytes: qrBuf.length,
+      gzipBytes: qrComp.gzipBytes,
+      brotliBytes: qrComp.brotliBytes,
+      sha256: qrSha,
+      manifestMatch: true,
+      deferAfterFirstPaint: true
+    });
+  }
+
   // 5. Payload budget calculation
   const payloadBudget = {
     allThreeVerbatimRaw: twBuf.length + jbBuf.length + liveBuf.length,

@@ -33,6 +33,7 @@ WASM_SOURCES := \
 	src/uikit/ports/sidebar-port/csg_sidebar_port.c \
 	src/uikit/ports/chat-runtime/csg_uikit_chat_runtime.c \
 	src/uikit/ports/hmr/csg_uikit_hmr.c \
+	src/qr/csg_qr_core.c \
 	src/web/csg_wasm_entry.c
 
 WASM_EXPORTS := \
@@ -54,7 +55,13 @@ WASM_EXPORTS := \
 	-Wl,--export=csg_wasm_hmr_rehydrate \
 	-Wl,--export=csg_wasm_hmr_remount_surface \
 	-Wl,--export=csg_wasm_registered_port_count \
-	-Wl,--export=csg_wasm_mount_port
+	-Wl,--export=csg_wasm_mount_port \
+	-Wl,--export=csg_wasm_qr_encode \
+	-Wl,--export=csg_wasm_qr_modules_ptr \
+	-Wl,--export=csg_wasm_qr_version \
+	-Wl,--export=csg_wasm_qr_mask \
+	-Wl,--export=csg_wasm_qr_has_mark \
+	-Wl,--export=csg_wasm_qr_hole_size
 
 .PHONY: all build release wasm dev test test-wasm test-hmr lint clean parity
 
@@ -146,6 +153,7 @@ wasm:
 	if [ -d web/ui/assets ]; then \
 		rm -rf dist/web/assets && mkdir -p dist/web/assets; \
 		cp -r web/ui/assets/css web/ui/assets/fonts web/ui/assets/icons web/ui/assets/sprite*.svg web/ui/assets/manifest.json web/ui/assets/delivery.mjs dist/web/assets/; \
+		if [ -f web/ui/assets/qr_render.mjs ]; then cp web/ui/assets/qr_render*.mjs dist/web/assets/; fi; \
 		if [ -d web/ui/assets/images ]; then cp -r web/ui/assets/images dist/web/assets/; fi; \
 		if [ -d web/ui/assets/i18n ]; then cp -r web/ui/assets/i18n dist/web/assets/; fi; \
 	fi

@@ -142,6 +142,23 @@ export function getDownloadIconSvg(options = {}) {
 }
 
 /*
+ * Returns verbatim QR & Sync modal glyphs extracted from parity/reverse/bundles/main.js:
+ * copy, check, check-circle, camera, key, refresh, error, shield-lock, close, link,
+ * plus center-badge (high-contrast Antigravity A mark for ECC-H QR center hole).
+ */
+export function getQrGlyphSvg(name, options = {}) {
+  const slug = String(name || "").toLowerCase().replace(/^qr-/, "");
+  const filePath = path.join(__dirname, "svg", `qr-${slug}.svg`);
+  if (!fs.existsSync(filePath)) return null;
+  let raw = fs.readFileSync(filePath, "utf8");
+  if (options && options.size) {
+    const s = Number(options.size);
+    raw = raw.replace(/width="\d+" height="\d+"/, `width="${s}" height="${s}" aria-hidden="true"`);
+  }
+  return raw;
+}
+
+/*
  * Returns the verbatim 24x24 (rendered 18x18) lit rolled joint SVG extracted
  * byte-for-byte from parity/dom/live_dom.json (rect 1766, 11, 18x18).
  */

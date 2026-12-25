@@ -1229,6 +1229,47 @@ body[data-agy-theme].dark .agy-send-button:not(:disabled) {
 .csg-provision-spinner { animation: rotate 1s linear infinite; }
 
 /* --------------------------------------------------------------------------
+ * 5c. Sync QR Modal & Scanner Motion Rules (#1459 / #1460)
+ * Open/close, shimmer, and copy ring grounded in live.css:3022-3060 and
+ * compiled_tailwind.css:152,13166,13267. Scan sweep marked DESIGN.
+ * -------------------------------------------------------------------------- */
+@keyframes csg-qr-scan-sweep {
+  0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.9; }
+  50% { transform: translate3d(0, 212px, 0); opacity: 1; }
+}
+.csg-qr-backdrop {
+  animation: agy-fade-in 150ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1));
+  transition: opacity 150ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.csg-qr-backdrop[data-closing="1"] {
+  opacity: 0;
+  pointer-events: none;
+}
+.csg-qr-modal {
+  animation: agy-dialog-in 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1));
+  transition: opacity 180ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)), transform 180ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.csg-qr-modal[data-closing="1"] {
+  opacity: 0;
+  transform: translateY(8px) scale(0.97);
+}
+.csg-qr-modal[data-state="generating"] .csg-qr-skeleton {
+  animation: var(--animate-shimmer, skeleton-shimmer 1.5s ease-in-out infinite);
+}
+.csg-qr-modal[data-state="scanning"] .csg-qr-scan-line {
+  will-change: transform, opacity;
+  animation: csg-qr-scan-sweep 1.8s ease-in-out infinite;
+}
+.csg-qr-word-chip,
+.csg-qr-copy-all {
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.csg-qr-word-chip[data-copied="1"],
+.csg-qr-copy-all[data-copied="1"] {
+  animation: message-highlight-ring 650ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+/* --------------------------------------------------------------------------
  * 6. Reduced-Motion & .no-animations Overrides
  * Sources: compiled_tailwind.css:10337-10352,14197-14201,15965-15970,16474-16479; live.css:7470
  * -------------------------------------------------------------------------- */
@@ -1246,7 +1287,13 @@ body[data-agy-theme].dark .agy-send-button:not(:disabled) {
   .animate-pulse-strong,
   .agy-collab-typing-dot,
   .agy-mm-mini-dot,
-  .csg-loading-logo {
+  .csg-loading-logo,
+  .csg-qr-backdrop,
+  .csg-qr-modal,
+  .csg-qr-skeleton,
+  .csg-qr-scan-line,
+  .csg-qr-word-chip,
+  .csg-qr-copy-all {
     animation: none !important;
   }
 }

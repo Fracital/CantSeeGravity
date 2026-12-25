@@ -50,7 +50,18 @@ function main() {
     ["app-logo-menu-chevron", "KeyboardArrowDownIcon", "web/ui/brand/svg/keyboard-arrow-down.svg"],
     ["header-install-download", "DownloadIcon", "web/ui/brand/svg/download-icon.svg"],
     ["google-g-logo", "GoogleGLogo", "web/ui/brand/svg/google-g-logo.svg"],
-    ["chrome-product-icon", "ChromeProductIcon", "web/ui/brand/svg/chrome-product-icon.svg"]
+    ["chrome-product-icon", "ChromeProductIcon", "web/ui/brand/svg/chrome-product-icon.svg"],
+    ["qr-copy", "ContentCopyIcon", "web/ui/brand/svg/qr-copy.svg"],
+    ["qr-check", "CheckIcon", "web/ui/brand/svg/qr-check.svg"],
+    ["qr-check-circle", "CheckCircleIcon", "web/ui/brand/svg/qr-check-circle.svg"],
+    ["qr-camera", "PhotoCameraIcon", "web/ui/brand/svg/qr-camera.svg"],
+    ["qr-key", "KeyIcon", "web/ui/brand/svg/qr-key.svg"],
+    ["qr-refresh", "RefreshIcon", "web/ui/brand/svg/qr-refresh.svg"],
+    ["qr-error", "ErrorIcon", "web/ui/brand/svg/qr-error.svg"],
+    ["qr-shield-lock", "ShieldLockIcon", "web/ui/brand/svg/qr-shield-lock.svg"],
+    ["qr-close", "CloseIcon", "web/ui/brand/svg/qr-close.svg"],
+    ["qr-link", "LinkIcon", "web/ui/brand/svg/qr-link.svg"],
+    ["qr-center-badge", "AntigravityIcon", "web/ui/brand/svg/qr-center-badge.svg"]
   ];
 
   for (const [name, displayName, relPath] of mainChecks) {
@@ -119,7 +130,7 @@ function main() {
     process.exit(1);
   }
   console.log(
-    `[PASS] verify_glyph_hashes.mjs: checked=${checked} mismatches=0 mainJs=5 liveDom=1 familyIcons=${famAssets.length} liveJsCrossCheck=${hasLiveJs}`
+    `[PASS] verify_glyph_hashes.mjs: checked=${checked} mismatches=0 mainJs=${mainChecks.length} liveDom=1 familyIcons=${famAssets.length} liveJsCrossCheck=${hasLiveJs}`
   );
 }
 
