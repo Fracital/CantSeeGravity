@@ -1,0 +1,280 @@
+{
+  "viewport": {
+    "width": 1829,
+    "height": 983
+  },
+  "target": "dist/web/index.html",
+  "summary": {
+    "total": 14,
+    "pass": 14,
+    "fail": 0
+  },
+  "checks": [
+    {
+      "id": "html_glass_classes",
+      "seat": "@Main Worker @ui-shell",
+      "ref": "parity/css/stylesheets/live.css:2252-2285",
+      "expected": "html.agy-bg-active.agy-bg-glass",
+      "actual": "dark agy-bg-active agy-bg-glass agy-custom-theme-active",
+      "status": "PASS"
+    },
+    {
+      "id": "sidebar_frosted_glass",
+      "seat": "@Main Worker @ui-assets @ui-shell",
+      "ref": "parity/css/stylesheets/live.css:2252-2257",
+      "expected": "backdrop-filter contains blur(",
+      "actual": "blur(12px) saturate(1.25)",
+      "status": "PASS"
+    },
+    {
+      "id": "composer_frosted_glass",
+      "seat": "@Main Worker @ui-assets @ui-composer",
+      "ref": "parity/css/stylesheets/live.css:2273-2285",
+      "expected": "backdrop-filter contains blur(",
+      "actual": "blur(10px)",
+      "status": "PASS"
+    },
+    {
+      "id": "tabstrip_frosted_glass",
+      "seat": "@tabstrip-port @ui-chrome",
+      "ref": "parity/css/stylesheets/live.css:4680-4681",
+      "expected": "blur(22px) saturate(145%)",
+      "actual": "blur(22px) saturate(1.45)",
+      "status": "PASS"
+    },
+    {
+      "id": "tabstrip_real_classes",
+      "seat": "@tabstrip-port @ui-shell @ui-header",
+      "ref": "parity/css/stylesheets/live.css:4686-4725",
+      "expected": "agy-tabstrip--top=true, .agy-tab>0, .csg-tab-pill=0",
+      "actual": "top=true agy-tab=1 invented-pill=0",
+      "status": "PASS"
+    },
+    {
+      "id": "tab_shape_not_pill",
+      "seat": "@tabstrip-port @ui-header",
+      "ref": "parity/css/stylesheets/live.css:4644-5359 + ref screenshot",
+      "expected": "border-radius <= 10px, height <= 26px",
+      "actual": "radius=6px height=24px",
+      "status": "PASS"
+    },
+    {
+      "id": "tab_close_buttons",
+      "seat": "@tabstrip-port @ui-header",
+      "ref": "parity/css/stylesheets/live.css:4711 + ref screenshot",
+      "expected": ".agy-tab-close count > 0",
+      "actual": "count=1",
+      "status": "PASS"
+    },
+    {
+      "id": "sidebar_text_coloring",
+      "seat": "@Main Worker @ui-shell @ui-assets",
+      "ref": "parity/css/computed_styles.json[14,27] + ref screenshot",
+      "expected": "no invented .csg-nav-accent / raw rgb(226, 58, 58) on nav buttons",
+      "actual": "newConv=rgb(251, 243, 228) plugins=rgb(251, 243, 228) .csg-nav-accent=0",
+      "status": "PASS"
+    },
+    {
+      "id": "agy_theme_css_vars",
+      "seat": "@Main Worker @ui-assets",
+      "ref": "parity/css/stylesheets/live.css:109-260,2240-2285",
+      "expected": "--agy-theme-bg, --agy-theme-fg, --agy-theme-accent all set",
+      "actual": "{\"bg\":\"#0c1f17\",\"fg\":\"#fbf3e4\",\"accent\":\"#e23a3a\",\"panelBlur\":\"10px\"}",
+      "status": "PASS"
+    },
+    {
+      "id": "real_threads_ribbon_canvas",
+      "seat": "@ui-shell @ui-chrome @ui-motion",
+      "ref": "parity/css/stylesheets/live.css:2078-2230 + antigravity-patch/live.js:2486",
+      "expected": "fakeSvg=0, realCanvas>0",
+      "actual": "fakeSvg=0 realCanvas=1",
+      "status": "PASS"
+    },
+    {
+      "id": "verbatim_joint_icon",
+      "seat": "@ui-brand @ui-header @ui-shell",
+      "ref": "parity/dom/live_dom.json (1766,11,18x18)",
+      "expected": "hasJointSvg=true",
+      "actual": "hasJointSvg=true",
+      "status": "PASS"
+    },
+    {
+      "id": "real_nav_arrows",
+      "seat": "@ui-header @ui-shell",
+      "ref": "media_1798176094459_39abf7c7.png + parity/reverse/bundles/main.js",
+      "expected": "hasFakeChevrons=false",
+      "actual": "hasFakeChevrons=false",
+      "status": "PASS"
+    },
+    {
+      "id": "no_hardcoded_projects",
+      "seat": "@ui-shell @ui-sidebar",
+      "ref": "master #659 no-hardcoding rule",
+      "expected": "bakedProjectRows=0, bakedProjectHits=[]",
+      "actual": "rows=0 hits=[]",
+      "status": "PASS"
+    },
+    {
+      "id": "no_hardcoded_conversations",
+      "seat": "@ui-shell @ui-sidebar",
+      "ref": "master #659 no-hardcoding rule",
+      "expected": "bakedConvHits=[]",
+      "actual": "hits=[]",
+      "status": "PASS"
+    }
+  ],
+  "snapshot": {
+    "htmlClasses": [
+      "dark",
+      "agy-bg-active",
+      "agy-bg-glass",
+      "agy-custom-theme-active"
+    ],
+    "bodyTheme": "christmas",
+    "bodyClasses": [
+      "dark"
+    ],
+    "tabstrip": {
+      "tag": "div",
+      "id": "agy-browser-tabstrip",
+      "cls": "agy-tabstrip--top",
+      "rect": [
+        0,
+        0,
+        1829,
+        36
+      ],
+      "color": "rgb(251, 243, 228)",
+      "bg": "color(srgb 0.0465098 0.111686 0.088549)",
+      "bgImage": "none",
+      "border": "rgba(255, 255, 255, 0.16)",
+      "radius": "0px",
+      "backdrop": "blur(22px) saturate(1.45)"
+    },
+    "tabstripHasTopClass": true,
+    "realTabCount": 1,
+    "inventedPillCount": 0,
+    "closeBtnCount": 1,
+    "winBtnCount": 3,
+    "firstTabRadius": "6px",
+    "firstTabHeight": 24,
+    "activeTabBg": null,
+    "activeTabBorder": null,
+    "sidebar": {
+      "tag": "aside",
+      "id": "sidebar-pane",
+      "cls": "h-full w-full flex flex-col pb-2 bg-sidebar",
+      "rect": [
+        0,
+        36,
+        256,
+        947
+      ],
+      "color": "rgb(251, 243, 228)",
+      "bg": "color(srgb 0.0470588 0.121569 0.0901961 / 0.74)",
+      "bgImage": "none",
+      "border": "rgb(251, 243, 228)",
+      "radius": "0px",
+      "backdrop": "blur(12px) saturate(1.25)"
+    },
+    "composer": {
+      "tag": "div",
+      "id": "agent-input-box",
+      "cls": "surface-composer-card csg-composer-frame flex flex-col",
+      "rect": [
+        655,
+        832,
+        768,
+        118
+      ],
+      "color": "rgb(251, 243, 228)",
+      "bg": "color(srgb 0.0470588 0.121569 0.0901961 / 0.72)",
+      "bgImage": "none",
+      "border": "rgb(48, 63, 54)",
+      "radius": "20px",
+      "backdrop": "blur(10px)"
+    },
+    "shell": {
+      "tag": "div",
+      "id": "agy-shell",
+      "cls": "agy-shell self-start h-full w-full flex flex-col bg-background browser-hole-ancestor",
+      "rect": [
+        0,
+        36,
+        1829,
+        947
+      ],
+      "color": "rgb(251, 243, 228)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "bgImage": "none",
+      "border": "rgb(251, 243, 228)",
+      "radius": "0px",
+      "backdrop": "none"
+    },
+    "newConv": {
+      "tag": "a",
+      "id": "new-conversation-button",
+      "cls": "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer group/sidebar-button font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground ring-1 ring-inset ring-border",
+      "rect": [
+        8,
+        76,
+        240,
+        32
+      ],
+      "color": "rgb(251, 243, 228)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "bgImage": "none",
+      "border": "rgb(251, 243, 228)",
+      "radius": "8px",
+      "backdrop": "none"
+    },
+    "automations": {
+      "tag": "button",
+      "id": "automations-button",
+      "cls": "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted",
+      "rect": [
+        8,
+        112,
+        240,
+        32
+      ],
+      "color": "rgb(251, 243, 228)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "bgImage": "none",
+      "border": "rgb(251, 243, 228)",
+      "radius": "8px",
+      "backdrop": "none"
+    },
+    "plugins": {
+      "tag": "a",
+      "id": "plugins-button",
+      "cls": "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted",
+      "rect": [
+        8,
+        148,
+        240,
+        32
+      ],
+      "color": "rgb(251, 243, 228)",
+      "bg": "rgba(0, 0, 0, 0)",
+      "bgImage": "none",
+      "border": "rgb(251, 243, 228)",
+      "radius": "8px",
+      "backdrop": "none"
+    },
+    "navAccentCount": 0,
+    "fakeThreadsSvg": 0,
+    "realThreadsCanvas": 1,
+    "hasJointSvg": true,
+    "hasFakeChevrons": false,
+    "bakedProjectRows": 0,
+    "bakedProjectHits": [],
+    "bakedConvHits": [],
+    "cssVars": {
+      "bg": "#0c1f17",
+      "fg": "#fbf3e4",
+      "accent": "#e23a3a",
+      "panelBlur": "10px"
+    }
+  }
+}

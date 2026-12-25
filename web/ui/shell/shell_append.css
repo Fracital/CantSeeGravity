@@ -160,14 +160,7 @@ body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-
   display: none !important;
 }
 
-/* Muted coral-salmon accent on New Conversation and Plugins matching real screenshot */
-.csg-nav-accent {
-  color: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 62%, var(--agy-theme-fg, var(--foreground))) !important;
-}
-
-.csg-nav-accent:hover {
-  background: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 12%, transparent) !important;
-}
+/* Sidebar nav buttons inherit verbatim theme foreground colors from #agy-theme-style */
 
 /* Keep shell containers transparent when agy-bg-active + agy-bg-glass are active so live WebGL threads shine through */
 html.agy-bg-active.agy-bg-glass #root,

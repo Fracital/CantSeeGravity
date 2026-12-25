@@ -16,7 +16,7 @@ import { getHeadTags, getInlineSpriteMarkup } from "../assets/delivery.mjs";
 import { CSG_DEFAULT_APPEARANCE } from "../settings/settings_data.js";
 import { buildThemeCss } from "../settings/theme_presets.js";
 import { getTabstripWinControlsHtml, getTabstripWinControlsCss } from "../chrome/tabstrip_wincontrols.mjs";
-import { getFamilyIconSvg } from "../brand/delivery.mjs";
+import { getFamilyIconSvg, getJointIconSvg } from "../brand/delivery.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -27,6 +27,7 @@ const winControlsHtml = getTabstripWinControlsHtml();
 const winControlsCss = getTabstripWinControlsCss();
 const defaultThemeCss = buildThemeCss(CSG_DEFAULT_APPEARANCE.theme);
 const orchestratorFamilySvg = getFamilyIconSvg("orchestrator", { idPrefix: "shell-chip-" });
+const jointIconSvg = getJointIconSvg({ size: 18 });
 const sidebarFooterHtml = fs
   .readFileSync(path.join(__dirname, "../accounts/sidebar_footer.html"), "utf8")
   .replace(/<!--[\s\S]*?-->\s*/g, "")
@@ -160,7 +161,7 @@ ${tabsHtml}
 
                     <div class="px-2">
                       <nav id="sidebar-navigation-items" data-testid="sidebar-navigation-items" class="flex flex-col gap-1">
-                        <a id="new-conversation-button" href="/" data-testid="new-conversation-button" class="agy-button agy-button-custom csg-nav-accent inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer group/sidebar-button font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent ring-1 ring-inset ring-border" style="height: 32px;">
+                        <a id="new-conversation-button" href="/" data-testid="new-conversation-button" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer group/sidebar-button font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground ring-1 ring-inset ring-border" style="height: 32px;">
                           <span class="shrink-0 flex items-center">${iconUse("csg-icon-00", 16)}</span>
                           <span class="truncate">New Conversation</span>
                           <kbd data-testid="new-conversation-shortcut" aria-hidden="true" class="agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans ml-auto -mr-0.5 shrink-0 items-center justify-center hidden group-hover/sidebar-button:inline-flex">Ctrl+Shift+O</kbd>
@@ -171,7 +172,7 @@ ${tabsHtml}
                           <span class="truncate">Automations</span>
                         </button>
 
-                        <a id="plugins-button" href="#plugins" data-testid="plugins-button" class="agy-button agy-button-custom csg-nav-accent inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent hover:bg-sidebar-muted" style="height: 32px;">
+                        <a id="plugins-button" href="#plugins" data-testid="plugins-button" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted" style="height: 32px;">
                           <span class="shrink-0 flex items-center">${iconUse("csg-icon-02", 16)}</span>
                           <span class="truncate">Plugins</span>
                         </a>
@@ -213,8 +214,8 @@ ${tabsHtml}
                       <button id="titlebar-more-actions" type="button" data-testid="titlebar-more-actions" aria-label="More actions" aria-haspopup="menu" aria-expanded="false" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
                         ${iconUse("csg-icon-71", 17, "pointer-events-none outline-none")}
                       </button>
-                      <button id="titlebar-edit-button" type="button" aria-label="Quick edit" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 2.5l2 2L5 13H3v-2l8.5-8.5z" /></svg>
+                      <button id="titlebar-edit-button" type="button" data-testid="blunt-rotation-button" aria-label="Blunt Rotation" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                        ${jointIconSvg}
                       </button>
                       <button id="titlebar-history-button" type="button" aria-label="History" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
                         ${iconUse("csg-icon-01", 16, "pointer-events-none outline-none")}

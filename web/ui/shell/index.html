@@ -196,7 +196,7 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
 
                     <div class="px-2">
                       <nav id="sidebar-navigation-items" data-testid="sidebar-navigation-items" class="flex flex-col gap-1">
-                        <a id="new-conversation-button" href="/" data-testid="new-conversation-button" class="agy-button agy-button-custom csg-nav-accent inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer group/sidebar-button font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent ring-1 ring-inset ring-border" style="height: 32px;">
+                        <a id="new-conversation-button" href="/" data-testid="new-conversation-button" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer group/sidebar-button font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground ring-1 ring-inset ring-border" style="height: 32px;">
                           <span class="shrink-0 flex items-center"><svg width="16" height="16" fill="currentColor" aria-hidden="true"><use href="#csg-icon-00" /></svg></span>
                           <span class="truncate">New Conversation</span>
                           <kbd data-testid="new-conversation-shortcut" aria-hidden="true" class="agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans ml-auto -mr-0.5 shrink-0 items-center justify-center hidden group-hover/sidebar-button:inline-flex">Ctrl+Shift+O</kbd>
@@ -207,7 +207,7 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                           <span class="truncate">Automations</span>
                         </button>
 
-                        <a id="plugins-button" href="#plugins" data-testid="plugins-button" class="agy-button agy-button-custom csg-nav-accent inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent hover:bg-sidebar-muted" style="height: 32px;">
+                        <a id="plugins-button" href="#plugins" data-testid="plugins-button" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted" style="height: 32px;">
                           <span class="shrink-0 flex items-center"><svg width="16" height="16" fill="currentColor" aria-hidden="true"><use href="#csg-icon-02" /></svg></span>
                           <span class="truncate">Plugins</span>
                         </a>
@@ -273,8 +273,39 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                       <button id="titlebar-more-actions" type="button" data-testid="titlebar-more-actions" aria-label="More actions" aria-haspopup="menu" aria-expanded="false" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
                         <svg width="17" height="17" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><use href="#csg-icon-04" /></svg>
                       </button>
-                      <button id="titlebar-edit-button" type="button" aria-label="Quick edit" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 2.5l2 2L5 13H3v-2l8.5-8.5z" /></svg>
+                      <button id="titlebar-edit-button" type="button" data-testid="blunt-rotation-button" aria-label="Blunt Rotation" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" class="w-[18px] h-[18px] shrink-0 object-contain" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="jb-cone" x1="5" y1="19" x2="18" y2="6" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e5dac6"/>
+      <stop offset="100%" stop-color="#fbf7ee"/>
+    </linearGradient>
+    <linearGradient id="jb-filter" x1="3" y1="21" x2="7.5" y2="16.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#b88146"/>
+      <stop offset="100%" stop-color="#dfb178"/>
+    </linearGradient>
+    <radialGradient id="jb-ember" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#fff4b8"/>
+      <stop offset="50%" stop-color="#ff8a24"/>
+      <stop offset="100%" stop-color="#e0311d"/>
+    </radialGradient>
+  </defs>
+  <!-- Subtle smoke wisps -->
+  <path d="M18.4 5.2 C18.1 3.7, 19.6 3.1, 19.2 1.7" stroke="#9ca3af" stroke-width="1.25" stroke-linecap="round" opacity="0.7"/>
+  <path d="M20.6 6.4 C21.4 5.2, 20.5 4.2, 21.3 3.1" stroke="#9ca3af" stroke-width="1.05" stroke-linecap="round" opacity="0.5"/>
+  <!-- Rolled cone body -->
+  <path d="M6.2 15.6 L15.9 5.5 L18.7 8.3 L8.6 18.0 Z" fill="url(#jb-cone)" stroke="#a3947c" stroke-width="0.9" stroke-linejoin="round"/>
+  <!-- Diagonal paper wrap creases -->
+  <path d="M9.6 12.1 L12.2 14.5 M12.8 8.8 L15.5 11.3" stroke="#cbbda5" stroke-width="0.7" stroke-linecap="round"/>
+  <!-- Tan filter tip -->
+  <path d="M3.2 18.7 L6.2 15.6 L8.6 18.0 L5.5 21.0 C4.9 21.5, 4.0 21.4, 3.5 20.8 C2.9 20.2, 2.8 19.3, 3.2 18.7 Z" fill="url(#jb-filter)" stroke="#8c5e2d" stroke-width="0.9" stroke-linejoin="round"/>
+  <!-- Ash collar -->
+  <path d="M15.6 5.8 L18.4 8.6 L19.4 7.6 L16.6 4.8 Z" fill="#52525b"/>
+  <!-- Glowing lit ember -->
+  <path d="M16.6 4.8 L19.4 7.6 C20.3 6.8, 20.2 5.4, 19.3 4.6 C18.5 3.8, 17.3 3.9, 16.6 4.8 Z" fill="url(#jb-ember)"/>
+  <circle cx="18.3" cy="5.8" r="0.9" fill="#fff7cc" opacity="0.95"/>
+</svg>
+
                       </button>
                       <button id="titlebar-history-button" type="button" aria-label="History" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
                         <svg width="16" height="16" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><use href="#csg-icon-01" /></svg>
