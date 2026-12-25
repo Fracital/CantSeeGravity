@@ -1,0 +1,117 @@
+/* CantSeeGravity SSR shell append rules (derived from CSG_DEFAULT_APPEARANCE). */
+:root[data-csg-theme="christmas"],
+body[data-agy-theme="christmas"] {
+  --csg-bg-app: #0c1f17;
+  --csg-bg-sidebar: #0c1f17;
+  --csg-bg-composer: rgba(12, 31, 23, 0.86);
+  --csg-bg-card: rgba(16, 38, 29, 0.82);
+  --csg-text-primary: #fbf3e4;
+  --csg-border-subtle: rgba(251, 243, 228, 0.10);
+  --accent: #e23a3a;
+  --ribbon: #e23a3a;
+  --snow-ridge-top: -8px;
+  --snow-dismiss-top: -97px;
+}
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--csg-bg-app, #0c1f17);
+  color: var(--csg-text-primary, #fbf3e4);
+  font-family: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+#agy-browser-tabstrip {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  background: rgba(8, 20, 15, 0.92);
+  border-bottom: 1px solid var(--csg-border-subtle);
+}
+.csg-tab-pill {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(251, 243, 228, 0.78);
+}
+.csg-tab-pill[aria-selected="true"] {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fbf3e4;
+}
+.csg-tab-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--accent, #e23a3a);
+}
+.csg-win-controls {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+#csg-sidebar {
+  width: 256px;
+  height: 100%;
+  background: var(--csg-bg-sidebar);
+  border-right: 1px solid var(--csg-border-subtle);
+}
+#csg-topbar {
+  height: 40px;
+  border-bottom: 1px solid var(--csg-border-subtle);
+}
+#csg-hero-mark {
+  opacity: 0.15;
+}
+#csg-welcome-heading {
+  margin-top: 24px;
+  font-size: 24px;
+  font-weight: 350;
+  line-height: 32px;
+  letter-spacing: -0.36px;
+  color: var(--csg-text-primary);
+}
+#agent-input-box,
+#csg-composer {
+  width: min(768px, calc(100% - 48px));
+  min-height: 118px;
+  margin-bottom: 32px;
+  border-radius: 21px;
+  background: var(--csg-bg-composer);
+  border: 1px solid var(--csg-border-subtle);
+}
+#agent-input-box:focus-within,
+#csg-shell-prompt:focus,
+#csg-shell-prompt:focus-visible,
+#csg-prompt-input:focus,
+#csg-prompt-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+  border-color: var(--csg-border-subtle);
+}
+#csg-shell-send {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: var(--accent, #e23a3a);
+  color: #ffffff;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#csg-snow-canvas {
+  position: absolute;
+  left: 0;
+  top: -128px;
+  width: 100%;
+  height: 140px;
+  pointer-events: none;
+  z-index: 4;
+}

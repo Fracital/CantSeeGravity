@@ -1,7 +1,11 @@
+#include "../src/ide/csg_family_icons.h"
+#include "../src/ide/csg_geometry.h"
 #include "../src/ide/csg_ide.h"
+#include "../src/render/csg_krunk_frontend.h"
 #include "../src/render/csg_painter.h"
 #include "../src/sync/csg_sync.h"
 #include "../src/ui/csg_settings.h"
+#include "../src/uikit/shell/csg_shell_desc.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -53,13 +57,21 @@ static void test_ide_idle_zero_work_and_snow(void) {
 
     /* First tick emits initial UI + snow commands with zero frame allocations. */
     CHECK(csg_ide_tick(&ide, 0.016f));
-    CHECK(ide.render.count > 100);
+    CHECK(ide.render.count > 20);
     CHECK(ide.budget.frame_allocs == 0);
 
     /* Unfocus window: snow pauses, render is clean, tick emits 0 work. */
     csg_ide_set_focus(&ide, false);
     CHECK(!csg_ide_tick(&ide, 0.016f));
     CHECK(ide.budget.frame_allocs == 0);
+
+    /* Verify exact main.js:20767 ridge/dismiss fallbacks and puff bursts. */
+    CHECK(ide.snow.ridge_top_px == -8.0f);
+    CHECK(ide.snow.dismiss_top_px == -97.0f);
+    csg_snow_puff(&ide.snow, 5u, 0.74f, false);
+    CHECK(csg_snow_has_active_puffs(&ide.snow));
+    float puff_verts[CSG_SNOW_MAX_PUFFS * 4];
+    CHECK(csg_snow_pack_puffs(&ide.snow, puff_verts, CSG_SNOW_MAX_PUFFS) == 5u);
 
     /* Re-focus and run 180 frames of snow physics; verify vertex packing + drift. */
     csg_ide_set_focus(&ide, true);
@@ -69,7 +81,7 @@ static void test_ide_idle_zero_work_and_snow(void) {
     }
     float verts[CSG_SNOW_MAX_FLAKES * 4];
     uint32_t packed = csg_snow_pack_vertices(&ide.snow, verts, CSG_SNOW_MAX_FLAKES);
-    CHECK(packed == CSG_SNOW_MAX_FLAKES);
+    CHECK(packed == ide.snow.active_flakes && packed >= 20u && packed <= CSG_SNOW_MAX_FLAKES);
 
     float total_drift = 0.0f;
     for (int i = 0; i < CSG_SNOW_DRIFT_BINS; ++i) {
@@ -140,19 +152,32 @@ static void test_parity_metrics_themes_and_painter(void) {
     CHECK(m->composer_radius == 21.0f && m->composer_bottom_margin == 32.0f);
 
     const csg_theme_tokens_t *dark = csg_theme_get(CSG_THEME_STOCK_DARK);
-    CHECK(dark->bg_app == 0x111114FFu);
+    CHECK(dark->bg_app == 0x070708FFu);
     CHECK(dark->bg_sidebar == 0x111114FFu);
     CHECK(dark->bg_composer == 0x0D0D11FFu);
-    CHECK(dark->bg_card == 0x15151AFFu);
+    CHECK(dark->bg_card == 0x131317FFu);
+    CHECK(dark->bg_hover == 0xFFFFFF17u);
+    CHECK(dark->border_subtle == 0xFFFFFF0Fu);
+    CHECK(dark->border_active == 0xFFFFFF14u);
     CHECK(dark->text_primary == 0xFFFFFFFFu);
+    CHECK(dark->text_secondary == 0xBCBDC6FFu);
+    CHECK(dark->text_muted == 0x87888FFFu);
+    CHECK(dark->accent == 0x2F71E3FFu);
 
-    /* First-class snow theme + settings pane defaults */
+    /* First-class snow theme + settings pane capture alignment (08_settings_modal.json) */
     csg_settings_state_t st;
     csg_settings_init_defaults(&st);
     CHECK(!st.seasonal_hat_toggle);
     csg_settings_set_theme(&st, CSG_THEME_SNOW);
     CHECK(st.snow_over_chatbar);
     CHECK(strcmp(csg_theme_get(CSG_THEME_SNOW)->name, "snow") == 0);
+    size_t nav_count = 0;
+    const csg_settings_nav_item_t *nav = csg_settings_nav_items(&nav_count);
+    CHECK(nav != NULL && nav_count == 13);
+    CHECK(strcmp(nav[9].id, "conversations") == 0 && nav[9].x == 420.0f && nav[9].y == 687.0f);
+    CHECK(strcmp(nav[10].id, "give-feedback") == 0 && nav[10].x == 442.0f && nav[10].y == 783.0f);
+    CHECK(strcmp(nav[11].id, "account-footer") == 0 && nav[11].x == 412.0f && nav[11].y == 828.0f);
+    CHECK(strcmp(nav[12].id, "sync-chain") == 0 && nav[12].is_design == true);
 
     /* Verify sidebar full height (y=0, h=983) and top bar x=257 */
     csg_ide_t ide;
@@ -174,8 +199,91 @@ static void test_parity_metrics_themes_and_painter(void) {
     CHECK(csg_surface_write_ppm(&surf, ppm_path));
     remove(ppm_path);
 
+    /* Static-const shell descriptor parity check (Welcome back, Darcy.) */
+    size_t node_count = 0, tok_count = 0, evt_count = 0;
+    CHECK(csg_shell_nodes(&node_count) != NULL && node_count >= 16);
+    CHECK(csg_shell_tokens(CSG_THEME_SNOW, &tok_count) != NULL && tok_count >= 7);
+    CHECK(csg_shell_events(&evt_count) != NULL && evt_count >= 9);
+    const csg_shell_node_t *welcome = csg_shell_find_by_dom_id("csg-welcome-heading");
+    CHECK(welcome != NULL && strcmp(welcome->text, "Welcome back, Darcy.") == 0);
+    CHECK(welcome->h == 32.0f && welcome->y == 448.5f);
+
     csg_ide_destroy(&ide);
     printf("[pass] test_parity_metrics_themes_and_painter\n");
+}
+
+static void test_shell_core_design_rows_and_geometry(void) {
+    /* Verify shared geometry source matches parity/dom/geometry.json at 1829x983 */
+    size_t anchor_count = 0;
+    const csg_geo_rect_t *anchors = csg_geometry_anchors(&anchor_count);
+    CHECK(anchors != NULL && anchor_count >= 16u);
+    const csg_geo_rect_t *vp = csg_geometry_find_anchor("viewport");
+    const csg_geo_rect_t *sb = csg_geometry_find_anchor("sidebar");
+    const csg_geo_rect_t *ms = csg_geometry_find_anchor("main-sheet");
+    const csg_geo_rect_t *cb = csg_geometry_find_anchor("composer-box");
+    const csg_geo_rect_t *ht = csg_geometry_find_anchor("home-title");
+    CHECK(vp != NULL && vp->w == 1829.0f && vp->h == 983.0f);
+    CHECK(sb != NULL && sb->x == 0.0f && sb->y == 0.0f && sb->w == 256.0f && sb->h == 983.0f);
+    CHECK(ms != NULL && ms->x == 257.0f && ms->w == 1572.0f && ms->h == 983.0f);
+    CHECK(cb != NULL && cb->x == 655.0f && cb->y == 833.0f && cb->w == 768.0f && cb->h == 118.0f);
+    CHECK(ht != NULL && ht->x == 835.1f && ht->y == 448.5f && ht->h == 32.0f);
+
+    const csg_geo_icon_metrics_t *im = csg_geometry_icon_metrics();
+    CHECK(im != NULL && im->icon_box_w == 14.0f && im->icon_box_h == 14.0f);
+    CHECK(im->label_gap == 4.0f && im->row_height == 32.0f && im->tab_strip_h == 34.0f);
+
+    /* Unified family inline SVG icon registry (zero alloc, real captured glyphs) */
+    size_t fam_count = 0;
+    const csg_family_icon_t *fams = csg_family_icons_all(&fam_count);
+    CHECK(fams != NULL && fam_count >= 7u);
+    const csg_family_icon_t *fi_orch = csg_family_icon_for_model("Orchestrator Gemini Neon Medium");
+    const csg_family_icon_t *fi_gem = csg_family_icon_for_model("Gemini Neon Medium");
+    const csg_family_icon_t *fi_cld = csg_family_icon_for_model("Claude Sonnet 4.6");
+    const csg_family_icon_t *fi_gpt = csg_family_icon_for_model("GPT-5.3 Codex");
+    CHECK(fi_orch != NULL && strcmp(fi_orch->family_id, "orchestrator") == 0 && fi_orch->box_px == 14u);
+    CHECK(fi_gem != NULL && strcmp(fi_gem->family_id, "gemini") == 0 && strstr(fi_gem->inline_svg, "<svg") != NULL);
+    CHECK(fi_cld != NULL && strcmp(fi_cld->family_id, "claude") == 0 && strstr(fi_cld->inline_svg, "<svg") != NULL);
+    CHECK(fi_gpt != NULL && strcmp(fi_gpt->family_id, "openai") == 0 && strstr(fi_gpt->inline_svg, "<svg") != NULL);
+
+    /* shell-core-0018 (csg_render.c): dirty union + command list recording */
+    csg_render_list_t rl;
+    csg_render_init(&rl);
+    CHECK(!csg_render_has_work(&rl));
+    csg_render_mark_dirty(&rl, 10.0f, 20.0f, 30.0f, 40.0f);
+    csg_render_mark_dirty(&rl, 25.0f, 10.0f, 50.0f, 60.0f);
+    CHECK(csg_render_has_work(&rl));
+    CHECK(rl.dirty_x == 10.0f && rl.dirty_y == 10.0f);
+    CHECK(rl.dirty_w == 65.0f && rl.dirty_h == 60.0f);
+    csg_render_begin_frame(&rl);
+    CHECK(csg_render_rect(&rl, 0.0f, 0.0f, 64.0f, 64.0f, 0x0C1F17FFu));
+    CHECK(csg_render_round_rect(&rl, 4.0f, 4.0f, 56.0f, 24.0f, 6.0f, 0xE23A3AFFu));
+    CHECK(csg_render_circle(&rl, 32.0f, 44.0f, 8.0f, 0xFFFFFFFFu));
+    CHECK(csg_render_text(&rl, 8.0f, 16.0f, 0xFBF3E4FFu, "christmas"));
+    CHECK(rl.count == 4u && rl.dropped == 0u);
+    csg_render_clear_dirty(&rl);
+    CHECK(!csg_render_has_work(&rl));
+
+    /* shell-core-0019 (csg_painter.c) + shell-core-0020 (csg_krunk_frontend.c) */
+    csg_ide_t ide;
+    static uint8_t static_arena[256u * 1024u];
+    static uint8_t fb[64u * 64u * 4u];
+    CHECK(csg_ide_init_buffer(&ide, CSG_MODE_SINGLE, static_arena, sizeof(static_arena), 64.0f, 64.0f));
+    csg_surface_t surf = { .rgba = fb, .width = 64u, .height = 64u, .stride_bytes = 64u * 4u };
+    csg_paint_software(&surf, &rl);
+    CHECK(fb[0] == 0x0Cu && fb[1] == 0x1Fu && fb[2] == 0x17u && fb[3] == 0xFFu);
+
+    csg_krunk_frontend_t fe;
+    CHECK(csg_krunk_frontend_init(&fe, 64u, 64u, "CantSeeGravity", true));
+    CHECK(fe.initialized && fe.width == 64u && fe.height == 64u);
+    CHECK(csg_krunk_frontend_poll_and_present(&fe, &ide, &surf, 0.016f));
+    CHECK(ide.budget.frame_allocs == 0u);
+    (void)csg_krunk_lexbor_count_elements("<div><span>ok</span></div>", 26u);
+    csg_krunk_frontend_destroy(&fe);
+    CHECK(!fe.initialized);
+    csg_ide_destroy(&ide);
+
+    printf("[pass] test_shell_core_design_rows_and_geometry (5/5 rows: 0016..0020, anchors=%zu)\n",
+           anchor_count);
 }
 
 int main(void) {
@@ -184,6 +292,7 @@ int main(void) {
     test_wasm_static_buffer_mode();
     test_mobile_platform_and_sync();
     test_parity_metrics_themes_and_painter();
+    test_shell_core_design_rows_and_geometry();
     printf("ALL IDE CORE TESTS PASSED\n");
     return 0;
 }

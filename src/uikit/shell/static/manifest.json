@@ -1,0 +1,32 @@
+{
+  "generatedAt": "2026-12-25T05:01:29.216Z",
+  "stylesheets": [
+    {
+      "file": "css/jetbox.css",
+      "upstreamBytes": 90462,
+      "upstreamSha256": "4374f81b09435b807be8b2cb0c9b4c89560cc4f0f6cd2387bf66adc4367c856c",
+      "shippedBytes": 90426,
+      "shippedSha256": "62282a14b0f4698e62d850bef0ca0734e03d6ce100258f5dcd90a4d91ad507e8",
+      "replacedEmDashes": 18,
+      "replacedEnDashes": 0
+    },
+    {
+      "file": "css/compiled_tailwind.css",
+      "upstreamBytes": 480591,
+      "upstreamSha256": "b631f49dbb32a820035643f67c276a6490a0d3c7f94cd7e61f611eff32512d37",
+      "shippedBytes": 480591,
+      "shippedSha256": "b631f49dbb32a820035643f67c276a6490a0d3c7f94cd7e61f611eff32512d37",
+      "replacedEmDashes": 0,
+      "replacedEnDashes": 0
+    },
+    {
+      "file": "css/live.css",
+      "upstreamBytes": 264663,
+      "upstreamSha256": "3c09bc482c76ad6e4d75937b0c7d7bb373c80691baacffadd70571f2c89d563e",
+      "shippedBytes": 264663,
+      "shippedSha256": "3c09bc482c76ad6e4d75937b0c7d7bb373c80691baacffadd70571f2c89d563e",
+      "replacedEmDashes": 0,
+      "replacedEnDashes": 0
+    }
+  ]
+}

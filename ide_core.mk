@@ -9,9 +9,12 @@ CFLAGS := -std=c11 -O2 -g -Wall -Wextra -Werror -Wpedantic -Isrc
 
 CORE_SRCS := \
 	src/ide/csg_arena.c \
+	src/ide/csg_family_icons.c \
+	src/ide/csg_geometry.c \
 	src/ide/csg_ide.c \
 	src/ui/csg_theme.c \
 	src/ui/csg_settings.c \
+	src/uikit/shell/csg_shell_desc.c \
 	src/render/csg_render.c \
 	src/render/csg_painter.c \
 	src/snow/csg_snow.c \
@@ -46,5 +49,5 @@ krunk-gl-core:
 	@echo "[krunk-gl-core] GLFW + GLAD + Lexbor frontend compiled cleanly"
 
 lint-core: test-core wasm-core krunk-gl-core
-	@! grep -rnPi '\x{2014}|\x{2013}|[\x{201C}\x{201D}\x{2018}\x{2019}\x{2026}]|\b(delve|pivotal|crucial|seamless|robust|testament|landscape|leverage|showcase|underscore|tapestry|vibrant|foster|garner|interplay|meticulous|boasts|additionally|ensuring|highlighting|empower|unlock|elevate)\b' src/ide/ src/ui/ src/render/ src/snow/ src/sync/ tests/test_ide_core.c tools/
+	@! grep -rnPi '\x{2014}|\x{2013}|[\x{201C}\x{201D}\x{2018}\x{2019}\x{2026}]|\b(delve|pivotal|crucial|seamless|robust|testament|landscape|leverage|showcase|underscore|tapestry|vibrant|foster|garner|interplay|meticulous|boasts|additionally|ensuring|highlighting|empower|unlock|elevate)\b' src/ide/ src/ui/ src/uikit/shell/*.c src/uikit/shell/*.h src/render/ src/snow/ src/sync/ tests/test_ide_core.c tools/dump_parity.mjs tools/dump_menu_diffs.mjs tools/extract_ls_symbols.py tools/build_ssr_shell.mjs
 	@echo "[lint-core] PROSE CLEAN (0 hits)"

@@ -71,6 +71,7 @@ wasm:
 	if [ -d web/ui/assets ]; then \
 		rm -rf dist/web/assets && mkdir -p dist/web/assets; \
 		cp -r web/ui/assets/css web/ui/assets/fonts web/ui/assets/icons web/ui/assets/sprite*.svg web/ui/assets/manifest.json web/ui/assets/delivery.mjs dist/web/assets/; \
+		if [ -d web/ui/assets/images ]; then cp -r web/ui/assets/images dist/web/assets/; fi; \
 	fi
 	node scripts/sanitize_shipped_css.mjs dist/web
 
