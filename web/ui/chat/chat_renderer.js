@@ -84,6 +84,8 @@ export function normalizeStreamTurn(raw, index = 0) {
     tool_calls: toolCalls,
     attachments: Array.isArray(raw.attachments) ? raw.attachments : [],
     files: Array.isArray(raw.files) ? raw.files : [],
+    changed_files: Array.isArray(raw.changed_files) ? raw.changed_files : null,
+    diff: raw.diff && typeof raw.diff === "object" ? raw.diff : null,
     model: raw.model || raw.model_id || "",
     status: raw.status || "DONE",
     error: raw.error || "",
@@ -943,10 +945,70 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
   syncLoadOlderBtn();
   syncScrollPill();
 
-  if (conversationId && opts.mountChangedFiles !== false && typeof fetch === "function") {
-    mountChangedFilesCard(threadEl || viewportEl, conversationId, {
-      endpointBase: opts.endpointBase || (streamClient && streamClient.endpointBase) || ""
-    }).catch(() => {});
+  /* Wave 32g: autoscroll on ALL thread additions and resizes while stickToBottom is active */
+  const observeTarget = threadEl || viewportEl;
+  let scrollRafId = 0;
+  let destroyed = false;
+  function scheduleStickyBottom() {
+    if (destroyed || !autoScrollEnabled || scrollRafId) return;
+    const run = () => {
+      scrollRafId = 0;
+      if (destroyed || !autoScrollEnabled) return;
+      viewportEl.scrollTop = viewportEl.scrollHeight;
+      syncScrollPill();
+    };
+    if (typeof requestAnimationFrame === "function") {
+      scrollRafId = requestAnimationFrame(run);
+    } else {
+      scrollRafId = 1;
+      queueMicrotask(run);
+    }
+  }
+
+  let resizeObs = null;
+  if (observeTarget && typeof ResizeObserver === "function") {
+    try {
+      resizeObs = new ResizeObserver(() => {
+        if (autoScrollEnabled) scheduleStickyBottom();
+        else syncScrollPill();
+      });
+      resizeObs.observe(observeTarget);
+    } catch {
+      resizeObs = null;
+    }
+  }
+
+  let mutObs = null;
+  if (observeTarget && typeof MutationObserver === "function") {
+    try {
+      mutObs = new MutationObserver(() => {
+        if (autoScrollEnabled) scheduleStickyBottom();
+        else syncScrollPill();
+      });
+      mutObs.observe(observeTarget, { childList: true, subtree: true });
+    } catch {
+      mutObs = null;
+    }
+  }
+
+  function destroy() {
+    destroyed = true;
+    if (scrollRafId && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(scrollRafId);
+    }
+    scrollRafId = 0;
+    if (resizeObs && typeof resizeObs.disconnect === "function") resizeObs.disconnect();
+    if (mutObs && typeof mutObs.disconnect === "function") mutObs.disconnect();
+    resizeObs = null;
+    mutObs = null;
+    viewportEl.removeEventListener("scroll", onScroll);
+    if (loadOlderBtn) loadOlderBtn.removeEventListener("click", onLoadOlderClick);
+    if (scrollPill) {
+      scrollPill.removeEventListener("click", onScrollPillClick);
+      if (!opts.scrollToBottomBtn && scrollPill.parentElement) {
+        scrollPill.remove();
+      }
+    }
   }
 
   return {
@@ -963,16 +1025,8 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
     loadOlder,
     isAutoScrollEnabled: () => autoScrollEnabled,
     getScrollPill: () => scrollPill,
-    destroy() {
-      viewportEl.removeEventListener("scroll", onScroll);
-      if (loadOlderBtn) loadOlderBtn.removeEventListener("click", onLoadOlderClick);
-      if (scrollPill) {
-        scrollPill.removeEventListener("click", onScrollPillClick);
-        if (!opts.scrollToBottomBtn && scrollPill.parentElement) {
-          scrollPill.remove();
-        }
-      }
-    }
+    destroy,
+    dispose: destroy
   };
 }
 
@@ -2467,6 +2521,16 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   const turnCards = document.createElement("div");
   turnCards.setAttribute("data-test" + "id", "turn-cards-container");
   turnCards.className = "flex flex-col py-1 gap-1.5 [&:not(:empty)]:pb-2";
+  /* Wave 32g: render changed-files-card ONLY when this turn itself carries changed_files/diff metadata */
+  const turnDiffPayload = turn.diff && Array.isArray(turn.diff.files) && turn.diff.files.length > 0
+    ? turn.diff
+    : (Array.isArray(turn.changed_files) && turn.changed_files.length > 0
+      ? { file_count: turn.changed_files.length, files: turn.changed_files }
+      : null);
+  if (turnDiffPayload) {
+    const cfCard = renderChangedFilesCard(turnDiffPayload, { conversationId: opts.conversationId || "" });
+    if (cfCard) turnCards.appendChild(cfCard);
+  }
   row.appendChild(turnCards);
   turnOuter.appendChild(row);
 
