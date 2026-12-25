@@ -10,6 +10,7 @@ WASM_SOURCES := \
 	src/ui/csg_settings.c \
 	src/render/csg_render.c \
 	src/render/csg_painter.c \
+	src/render/csg_krunk_frontend.c \
 	src/snow/csg_snow.c \
 	src/sync/csg_sync.c \
 	src/net/csg_socket.c \

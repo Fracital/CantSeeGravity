@@ -17,6 +17,7 @@ set(CSG_IDE_SOURCES
   src/ui/csg_settings.c
   src/render/csg_render.c
   src/render/csg_painter.c
+  src/render/csg_krunk_frontend.c
   src/snow/csg_snow.c
   src/sync/csg_sync.c
 )
@@ -58,6 +59,19 @@ if(CSG_WASM OR EMSCRIPTEN)
   target_compile_definitions(csg_web PUBLIC CSG_WASM=1)
 endif()
 
+if(NOT CSG_WASM AND NOT EMSCRIPTEN)
+  find_library(CSG_SQLITE3_LIB sqlite3)
+  if(CSG_SQLITE3_LIB AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/accounts/csg_accounts.c")
+    add_library(csg_accounts STATIC
+      src/accounts/csg_accounts.c
+      src/accounts/csg_usage_ui.c
+      src/import/csg_import.c
+    )
+    target_include_directories(csg_accounts PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(csg_accounts PUBLIC ${CSG_SQLITE3_LIB})
+  endif()
+endif()
+
 if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
   enable_testing()
 
@@ -79,7 +93,15 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
   endif()
   add_test(NAME csg_test_web COMMAND csg_test_web WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/adapter/csg_tool_adapter.c" AND
+  if(TARGET csg_accounts AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/accounts/test_accounts_import.c")
+    add_executable(csg_test_accounts_import src/accounts/test_accounts_import.c)
+    target_compile_options(csg_test_accounts_import PRIVATE -UNDEBUG)
+    target_link_libraries(csg_test_accounts_import PRIVATE csg_accounts)
+    add_test(NAME csg_test_accounts_import COMMAND csg_test_accounts_import WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  endif()
+
+  if(TARGET csg_accounts AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/adapter/csg_tool_adapter.c" AND
      EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/providers/csg_provider_table.c")
     add_library(csg_providers STATIC
       src/adapter/csg_tool_adapter.c
@@ -89,6 +111,7 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       src/providers/csg_request_builder.c
     )
     target_include_directories(csg_providers PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(csg_providers PUBLIC csg_accounts)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/providers/test_providers_adapter.c")
       add_executable(csg_test_providers_adapter src/providers/test_providers_adapter.c)
       target_compile_options(csg_test_providers_adapter PRIVATE -UNDEBUG)
@@ -97,10 +120,10 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
     endif()
   endif()
 
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/sync/csg_sync_bind.c")
+  if(TARGET csg_accounts AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/sync/csg_sync_bind.c")
     add_library(csg_sync_bind STATIC src/sync/csg_sync_bind.c)
     target_include_directories(csg_sync_bind PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_link_libraries(csg_sync_bind PUBLIC csg_ide)
+    target_link_libraries(csg_sync_bind PUBLIC csg_ide csg_accounts)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/sync/test_sync_bind.c")
       add_executable(csg_test_sync_bind src/sync/test_sync_bind.c)
       target_compile_options(csg_test_sync_bind PRIVATE -UNDEBUG)
@@ -108,23 +131,23 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       add_test(NAME csg_test_sync_bind COMMAND csg_test_sync_bind WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     endif()
   endif()
-endif()
 
-if(NOT CSG_WASM AND NOT EMSCRIPTEN)
-  find_library(CSG_SQLITE3_LIB sqlite3)
-  if(CSG_SQLITE3_LIB AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/accounts/csg_accounts.c")
-    add_library(csg_accounts STATIC
-      src/accounts/csg_accounts.c
-      src/accounts/csg_usage_ui.c
-      src/import/csg_import.c
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/mobile/csg_mobile.c" AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/mobile/csg_mesh.c")
+    add_library(csg_mobile STATIC
+      src/mobile/csg_mesh.c
+      src/mobile/csg_mobile.c
     )
-    target_include_directories(csg_accounts PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_link_libraries(csg_accounts PUBLIC ${CSG_SQLITE3_LIB})
-    if(CSG_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/accounts/test_accounts_import.c")
-      add_executable(csg_test_accounts_import src/accounts/test_accounts_import.c)
-      target_compile_options(csg_test_accounts_import PRIVATE -UNDEBUG)
-      target_link_libraries(csg_test_accounts_import PRIVATE csg_accounts)
-      add_test(NAME csg_test_accounts_import COMMAND csg_test_accounts_import WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    target_include_directories(csg_mobile PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(csg_mobile PUBLIC csg_ide)
+    if(NOT WIN32)
+      target_link_libraries(csg_mobile PUBLIC m)
+    endif()
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/mobile/test_mobile.c")
+      add_executable(csg_test_mobile src/mobile/test_mobile.c)
+      target_compile_options(csg_test_mobile PRIVATE -UNDEBUG)
+      target_link_libraries(csg_test_mobile PRIVATE csg_mobile)
+      add_test(NAME csg_test_mobile COMMAND csg_test_mobile WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     endif()
   endif()
 endif()

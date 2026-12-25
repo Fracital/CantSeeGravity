@@ -17,12 +17,21 @@
     "android-x86_64",
     "ios-arm64"
   ],
+  "toolchains": {
+    "androidNdkBin": "/home/dev/.local/opt/android-ndk-r27c/toolchains/llvm/prebuilt/linux-x86_64/bin",
+    "iosArm64": {
+      "status": "blocked_missing_sdk",
+      "requires": "macOS runner with Xcode 16+ or license-cleared iPhoneOS.sdk tarball"
+    }
+  },
   "defaultBranch": "main",
   "autoShip": false,
   "sandbox": true,
   "commands": {
     "lint": "make lint",
     "build": "make build",
-    "test": "make test"
+    "test": "make test",
+    "wasm": "make wasm",
+    "release": "bash scripts/release.sh dist/release"
   }
 }
