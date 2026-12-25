@@ -76,7 +76,7 @@ export function createRemoteHubController(options = {}) {
       state.connState = "revoked";
     }
     try {
-      const endpoint = trust === "revoked" ? "/v1/sync/revoke" : "/v1/trust/enroll";
+      const endpoint = trust === "revoked" ? "/v1/trust/revoke" : "/v1/trust/enroll";
       await secureFetchJson(endpoint, {
         method: "POST",
         body: JSON.stringify({ device_id: state.deviceId, label: "cantseegravity-web", trust }),
@@ -91,7 +91,7 @@ export function createRemoteHubController(options = {}) {
     try {
       const res = await secureFetchJson("/api/mcp/holywisp/call", {
         method: "POST",
-        body: JSON.stringify({ tool: toolName, arguments: args }),
+        body: JSON.stringify({ name: toolName, tool: toolName, arguments: args }),
       });
       if (entry) {
         entry.state = res.ok ? "ok" : "error";
