@@ -1079,15 +1079,16 @@ strong .csg-inline-code,
   background: var(--secondary, rgb(46 46 54 / 0.95));
 }
 
-/* Wave 31b: verbatim changed-files-card spacing */
+/* Wave 31b + Wave 32f: verbatim transparent glass changed-files-card */
 .csg-changed-files-card {
-  margin-top: 8px;
+  margin-top: 6px;
   margin-bottom: 4px;
+  background: transparent;
 }
 
 .csg-changed-files-card .files-changed-header {
-  border-color: var(--card-border, rgb(255 255 255 / 0.1));
-  background: var(--card, rgb(255 255 255 / 0.03));
+  border-color: var(--border, rgb(255 255 255 / 0.1));
+  background: transparent;
 }
 
 .csg-changed-files-card .review-button {

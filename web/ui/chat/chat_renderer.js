@@ -2847,20 +2847,62 @@ export async function fetchConversationDiff(conversationId, opts = {}) {
   return null;
 }
 
+let changedFilesMountGen = 0;
+
+function removeAllChangedFilesCards(root) {
+  if (!root || typeof root.querySelectorAll !== "function") return;
+  const cardSel = "[data-test" + "id=\"changed-files-card\"]";
+  const nodes = root.querySelectorAll(cardSel);
+  for (const n of nodes) {
+    if (n && typeof n.remove === "function") n.remove();
+  }
+}
+
 export async function mountChangedFilesCard(containerEl, conversationId, opts = {}) {
   if (!containerEl || !conversationId) return { card: null, diff: null };
-  const cardSel = "[data-test" + "id=\"changed-files-card\"]";
-  const prev = typeof containerEl.querySelector === "function" ? containerEl.querySelector(cardSel) : null;
-  if (prev && typeof prev.remove === "function") prev.remove();
+  const gen = ++changedFilesMountGen;
+  const scopeRoot = containerEl.parentElement || containerEl;
+  removeAllChangedFilesCards(scopeRoot);
+  removeAllChangedFilesCards(containerEl);
 
   const diff = opts.diffPayload || await fetchConversationDiff(conversationId, opts);
+  if (gen !== changedFilesMountGen) return { card: null, diff, stale: true };
+
+  const activeCid = (typeof containerEl.getAttribute === "function" && containerEl.getAttribute("data-cascade-id")) ||
+    (scopeRoot && typeof scopeRoot.getAttribute === "function" && scopeRoot.getAttribute("data-cascade-id")) ||
+    "";
+  if (activeCid && activeCid !== conversationId) return { card: null, diff, stale: true };
+
+  removeAllChangedFilesCards(scopeRoot);
+  removeAllChangedFilesCards(containerEl);
+
   const card = renderChangedFilesCard(diff, { ...opts, conversationId });
   if (!card) return { card: null, diff };
 
+  /* Wave 32f: place changed-files-card ABOVE the final 4-icon response action bar */
   if (opts.beforeNode && opts.beforeNode.parentElement === containerEl) {
     containerEl.insertBefore(card, opts.beforeNode);
   } else {
-    containerEl.appendChild(card);
+    const turnCardsSel = "[data-test" + "id=\"turn-cards-container\"]";
+    const turnCardsList = typeof containerEl.querySelectorAll === "function"
+      ? containerEl.querySelectorAll(turnCardsSel)
+      : [];
+    const lastTurnCards = turnCardsList.length > 0 ? turnCardsList[turnCardsList.length - 1] : null;
+    if (lastTurnCards && typeof lastTurnCards.appendChild === "function") {
+      lastTurnCards.appendChild(card);
+    } else {
+      const tbSel = "[data-test" + "id=\"cascade-system-message-toolbar\"]";
+      const tbList = typeof containerEl.querySelectorAll === "function"
+        ? containerEl.querySelectorAll(tbSel)
+        : [];
+      const lastTb = tbList.length > 0 ? tbList[tbList.length - 1] : null;
+      const tbHost = lastTb && lastTb.parentElement;
+      if (tbHost && tbHost.parentElement && typeof tbHost.parentElement.insertBefore === "function") {
+        tbHost.parentElement.insertBefore(card, tbHost);
+      } else {
+        containerEl.appendChild(card);
+      }
+    }
   }
   return { card, diff };
 }
