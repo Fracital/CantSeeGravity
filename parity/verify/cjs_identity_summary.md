@@ -2,7 +2,7 @@
 
 Viewport: 1829x983
 Pairs checked: 42
-Verdicts: identical=40, differing=2, missing=0
+Verdicts: identical=41, differing=1, missing=0
 
 ## Summary Table
 
@@ -47,7 +47,7 @@ Verdicts: identical=40, differing=2, missing=0
 | shortcut-runtime | @shortcut-runtime | 1 | 1 | 0 / 0 | 0 / 126 | 0 / 0 / 0 | 0 | identical |
 | shortcuts | @ui-shortcuts | 16 | 16 | 0 / 0 | 0 / 114 | 0 / 0 / 0 | 1 | identical |
 | sidebar | @ui-sidebar | 97 | 97 | 0 / 0 | 0 / 30 | 0 / 0 / 0 | 0 | identical |
-| sidebar-port | @sidebar-port | 60 | 63 | 0 / 3 | 0 / 16 | 0 / 0 / 0 | 0.01 | differing |
+| sidebar-port | @sidebar-port | 60 | 60 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0.01 | identical |
 | tabstrip-port | @tabstrip-port | 11 | 11 | 0 / 0 | 0 / 8 | 0 / 0 / 0 | 0 | identical |
 | terminal | @ui-terminal | 39 | 39 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
 
@@ -56,8 +56,4 @@ Verdicts: identical=40, differing=2, missing=0
 ### shell (@ui-shell) - differing
 - Worst geometry delta (116/133 nodes matched in live DOM): side-panel-tab-strip-scroller (src/uikit/shell/csg_uikit_shell.c:600) C=[0,0,0,0] JS=[1836,19.5,0,0] max_delta=1836px
 - Capture geometry deltas (1): antigravity.agentSidePanelInputBox (src/uikit/shell/csg_uikit_shell.c:550) C=[655,868,768,82] cap[817]=[655,833,768,118] delta=36px
-
-### sidebar-port (@sidebar-port) - differing
-- JS-only nodes (3): sidebar-file-row (web/ui/ports/sidebar-port/sidebar_files_review.mjs:58), review-diff-file (web/ui/ports/sidebar-port/sidebar_files_review.mjs:77), review-diff-hunk (web/ui/ports/sidebar-port/sidebar_files_review.mjs:85)
-- Worst geometry delta (60/60 nodes matched in live DOM): automations-label (src/uikit/ports/sidebar-port/csg_sidebar_port.c:95) C=[42,82,81.6,20] JS=[42,82,81.59,20] max_delta=0.01px
 

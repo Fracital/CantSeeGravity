@@ -38,7 +38,10 @@ int main(int argc, char **argv) {
     const char *trust_path = (argc >= 4 && argv[3][0]) ? argv[3] : NULL;
 
     uint8_t seed[32];
-    for (size_t i = 0; i < 32u; ++i) seed[i] = (uint8_t)(0x71u + i * 5u);
+    uint64_t nonce_seed = (uint64_t)time(NULL);
+    for (size_t i = 0; i < 32u; ++i) {
+        seed[i] = (uint8_t)((0x71u + i * 5u) ^ ((nonce_seed >> ((i % 8u) * 8u)) & 0xFFu));
+    }
     uint8_t chain_id[HW_SYNC_CHAIN_ID_LEN];
     uint8_t enc_key[HW_SYNC_KEY_LEN];
     CHECK(hw_sync_derive_chain_key(seed, sizeof(seed), chain_id, enc_key) == HW_SYNC_OK);
