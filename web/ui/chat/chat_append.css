@@ -785,29 +785,10 @@ body {
   letter-spacing: 0.04em;
 }
 
-/* Wave 23/23b: sidecar:// & conversation:// pills, tool-only collapsible, icon-only actions, attachments & lightbox */
-.csg-sidecar-pill,
-.csg-convo-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  margin: 2px 4px 2px 0;
+/* Wave 23/23b: verbatim main.js:9949 InlinePill (c$b/f$b/d$b), tool-group collapsible, icon actions, attachments & lightbox */
+.inline-pill {
   margin-left: 0;
   text-align: left;
-  border-radius: 9999px;
-  border: 1px solid rgb(255 255 255 / 0.12);
-  background: rgb(255 255 255 / 0.06);
-  color: var(--foreground, #ffffff);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.csg-sidecar-pill:hover,
-.csg-convo-pill:hover {
-  background: rgb(255 255 255 / 0.12);
-  border-color: rgb(255 255 255 / 0.22);
 }
 
 .csg-tool-group-collapsible {

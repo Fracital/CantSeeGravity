@@ -89,6 +89,8 @@ const ICON_COPY_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="non
 const ICON_CHECK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
 const ICON_RETRY_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>';
 const ICON_FILE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>';
+const ICON_CHAT_BUBBLE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>';
+const ICON_SIDECAR_SWARM_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>';
 
 export function summarizeToolCalls(toolCalls) {
   const list = Array.isArray(toolCalls) ? toolCalls : [];
@@ -180,17 +182,22 @@ export function renderAttachmentsStrip(attachments) {
     const mime = String(att.mime || "");
     const isImage = mime.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(filename);
     if (isImage && url) {
+      /* Verbatim main.js:17628 h-16 w-16 rounded-xl border border-gray-500/25 */
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "csg-att-thumb-btn";
+      btn.className = "csg-att-thumb-btn flex shrink-0 h-16 w-16 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-gray-500/25 transition-opacity hover:opacity-80";
+      btn.setAttribute("data-no-scroll-jump", "true");
       btn.setAttribute("aria-label", `Preview ${filename}`);
       const img = document.createElement("img");
-      img.className = "csg-att-thumb";
+      img.className = "csg-att-thumb h-16 w-16 object-cover";
       img.src = url;
       img.alt = filename;
       img.loading = "lazy";
       btn.appendChild(img);
-      btn.addEventListener("click", () => openAttachmentLightbox(url, filename));
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        openAttachmentLightbox(url, filename);
+      });
       strip.appendChild(btn);
     } else {
       const chip = document.createElement("a");
@@ -224,13 +231,27 @@ function renderInlineMarkdown(text) {
   out = out.replace(/(^|[^\\$])\$([^\s$][^$]*?)\$/g, '$1<span class="csg-math-inline" data-math="inline">$2</span>');
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   out = out.replace(/(^|[\s(])\*([^*]+)\*(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
+  /* Verbatim main.js:9949 c$b/f$b (InlinePill): inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-1 rounded-full px-2 py-0.5 border border-border text-foreground cursor-pointer hover:bg-secondary */
   out = out.replace(/\[([^\]]+)\]\((sidecar:\/\/[^)\s]+)\)/g, (_, label, uri) => {
     const tidAttr = "data-test" + "id=\"remote-swarm-board-pill\"";
-    return `<button type="button" class="csg-sidecar-pill" ${tidAttr} data-sidecar-uri="${uri}">${label}</button>`;
+    return (
+      `<button type="button" class="select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-1 rounded-full px-2 py-0.5 border border-border text-foreground cursor-pointer hover:bg-secondary transition-[background-color]" ` +
+      `${tidAttr} data-quotable-inline="true" data-sidecar-uri="${uri}">` +
+      `<span class="inline-flex self-center shrink-0 items-center justify-center">${ICON_SIDECAR_SWARM_SVG}</span>` +
+      `<span class="break-all leading-tight text-left">${label}</span>` +
+      `</button>`
+    );
   });
+  /* Verbatim main.js:9949 c$b/d$b (InlinePill inline variant): gap-0.5 rounded-md p-0.5 text-link cursor-pointer hover:bg-secondary */
   out = out.replace(/\[([^\]]+)\]\((conversation:\/\/[^)\s]+)\)/g, (_, label, uri) => {
     const convId = uri.replace(/^conversation:\/\//, "");
-    return `<button type="button" class="csg-convo-pill" data-conversation-id="${convId}">${label}</button>`;
+    return (
+      `<button type="button" class="select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-0.5 rounded-md p-0.5 text-link cursor-pointer hover:bg-secondary transition-[background-color,opacity]" ` +
+      `data-quotable-inline="true" data-conversation-id="${convId}">` +
+      `<span class="inline-flex self-center shrink-0 items-center justify-center">${ICON_CHAT_BUBBLE_SVG}</span>` +
+      `<span class="break-all leading-tight text-left">${label}</span>` +
+      `</button>`
+    );
   });
   out = out.replace(/\[([^\]]+)\]\((file:\/\/[^)\s]+)\)/g, (_, label, href) => {
     const cleanPath = href.replace(/^file:\/\//, "");
@@ -1672,7 +1693,7 @@ export class ChatSurfaceController {
 
 function wireInteractivePills(container) {
   if (!container || typeof container.querySelectorAll !== "function") return;
-  container.querySelectorAll(".csg-sidecar-pill").forEach((btn) => {
+  container.querySelectorAll("[data-sidecar-uri]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const uri = btn.getAttribute("data-sidecar-uri") || "";
       if (typeof window !== "undefined") {
@@ -1680,7 +1701,7 @@ function wireInteractivePills(container) {
       }
     });
   });
-  container.querySelectorAll(".csg-convo-pill").forEach((btn) => {
+  container.querySelectorAll("[data-conversation-id]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const id = btn.getAttribute("data-conversation-id") || "";
       if (typeof window !== "undefined") {
