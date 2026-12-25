@@ -2636,7 +2636,7 @@ function setupShellDropdownsAndProjects() {
   const renderPluginCard = (p) => {
     const iconSrc = p.icon && typeof p.icon === "string" && p.icon.startsWith("/") ? p.icon : "";
     const iconHtml = iconSrc
-      ? `<img src="${escapeChatHtml(iconSrc)}" alt="" class="w-full h-full rounded-[inherit] object-contain" loading="lazy" />`
+      ? `<img src="${escapeChatHtml(iconSrc)}" alt="" class="w-full h-full rounded-[inherit] object-contain" decoding="async" />`
       : TRUST_ICONS.plugins;
     const desc = p.desc || p.description || "";
     const installed = Boolean(p.installed);

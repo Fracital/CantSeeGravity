@@ -577,6 +577,26 @@ async function main() {
       const pluginsNodes = (await cdp.evalJson(SNAPSHOT_JS)) || {};
       liveBySurface.plugins = { ...baseNodes, ...pluginsNodes };
       openDiagnostics.plugins = { ...pluginsDiag, testidsCaptured: Object.keys(pluginsNodes).length };
+
+      // 8. automations: click [data-testid="automations-button"]
+      const autoDiag = await cdp.evalJson(`
+        const btn = document.querySelector("[data-testid='automations-button']");
+        if (btn) btn.click();
+        const deadline = Date.now() + 2500;
+        while (Date.now() < deadline) {
+          if (document.querySelector("[data-testid='sidecars-view']")) break;
+          await new Promise((r) => setTimeout(r, 150));
+        }
+        await new Promise((r) => setTimeout(r, 300));
+        return {
+          clicked: Boolean(btn),
+          hasSidecarsView: Boolean(document.querySelector("[data-testid='sidecars-view']")),
+          hasEmpty: Boolean(document.querySelector("[data-testid='sidecar-list-empty']")),
+        };
+      `);
+      const autoNodes = (await cdp.evalJson(SNAPSHOT_JS)) || {};
+      liveBySurface.automations = { ...baseNodes, ...autoNodes };
+      openDiagnostics.automations = { ...autoDiag, testidsCaptured: Object.keys(autoNodes).length };
     }
 
     const surfaceReports = [];

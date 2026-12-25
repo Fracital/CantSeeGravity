@@ -1122,6 +1122,10 @@ if (typeof document !== "undefined") {
       document.querySelector('[data-testid="sidebar-projects-rows"]');
     if ((shellConvList || shellProjList) && document.body.dataset.csgSidebarHydrated !== "1") {
       document.body.dataset.csgSidebarHydrated = "1";
+      if (shellProjList) {
+        shellProjList.style.maxHeight = "46vh";
+        shellProjList.style.overflowY = "auto";
+      }
 
       const formatRelativeAge = (raw) => {
         if (raw === null || raw === undefined || raw === "") return "";

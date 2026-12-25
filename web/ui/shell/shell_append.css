@@ -169,6 +169,12 @@ body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-
   display: none !important;
 }
 
+/* Cap Projects list height in live shell so Conversations stays above footer (#1919) */
+#csg-projects-list {
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
 /* Hide conversation timeline dots and floating Overview card outside active Conversation view (#1875, #1878) */
 body:not([data-csg-destination="Conversation"]) [data-testid="conversation-navigator"],
 body:not([data-csg-destination="Conversation"]) .csg-chat-timeline,
