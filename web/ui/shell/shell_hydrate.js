@@ -2700,10 +2700,14 @@ function setupShellDropdownsAndProjects() {
       );
     }
     if (ssrState.activeConversationId) {
-      activeConversationId = String(ssrState.activeConversationId);
       const chatSlot = document.getElementById("csg-slot-chat");
       if (chatSlot && chatSlot.querySelector(".csg-live-chat-thread")) {
+        activeConversationId = String(ssrState.activeConversationId);
         resumedInitialConv = true;
+        document.body.dataset.csgDestination = "Conversation";
+        const homeScroll = document.getElementById("home-scroll");
+        if (homeScroll) homeScroll.classList.add("hidden");
+        chatSlot.classList.remove("hidden");
         scheduleConversationTail();
       }
     }

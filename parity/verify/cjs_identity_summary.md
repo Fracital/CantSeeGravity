@@ -2,7 +2,7 @@
 
 Viewport: 1829x983
 Pairs checked: 43
-Verdicts: identical=40, differing=3, missing=0
+Verdicts: identical=43, differing=0, missing=0
 
 ## Summary Table
 
@@ -28,7 +28,7 @@ Verdicts: identical=40, differing=3, missing=0
 | grid | @ui-grid | 37 | 37 | 0 / 0 | 0 / 10 | 0 / 0 / 0 | 0 | identical |
 | grid-a | @ui-grid-a | 68 | 68 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0.01 | identical |
 | grid-b | @ui-grid-b | 48 | 48 | 0 / 0 | 0 / 20 | 0 / 0 / 0 | 0.01 | identical |
-| header | @ui-header | 36 | 36 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 7 | differing |
+| header | @ui-header | 36 | 36 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
 | hmr | @hmr | 4 | 4 | 0 / 0 | 0 / 1 | 0 / 0 / 0 | 0 | identical |
 | ipc | @ui-ipc | 26 | 26 | 0 / 0 | 0 / 10 | 0 / 0 / 0 | 0 | identical |
 | kali | @ui-kali | 41 | 41 | 0 / 0 | 0 / 12 | 0 / 0 / 0 | 0 | identical |
@@ -43,8 +43,8 @@ Verdicts: identical=40, differing=3, missing=0
 | pwa | @pwa-install | 4 | 4 | 0 / 0 | 0 / 1 | 0 / 0 / 0 | 0 | identical |
 | qr | @orchestrator | 8 | 8 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
 | remote | @Main Worker | 5 | 5 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
-| settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 2.88 | differing |
-| shell | @ui-shell | 153 | 153 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 1836 | differing |
+| settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 0 | identical |
+| shell | @ui-shell | 153 | 153 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 0 | identical |
 | shortcut-runtime | @shortcut-runtime | 1 | 1 | 0 / 0 | 0 / 126 | 0 / 0 / 0 | 0 | identical |
 | shortcuts | @ui-shortcuts | 16 | 16 | 0 / 0 | 0 / 114 | 0 / 0 / 0 | 1 | identical |
 | sidebar | @ui-sidebar | 100 | 100 | 0 / 0 | 0 / 30 | 0 / 0 / 0 | 0 | identical |
@@ -53,14 +53,4 @@ Verdicts: identical=40, differing=3, missing=0
 | terminal | @ui-terminal | 39 | 39 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
 
 ## Per-Pair Mismatch Details
-
-### header (@ui-header) - differing
-- Worst geometry delta (36/36 nodes matched in live DOM): header-history-button (src/uikit/header/csg_uikit_header.c:152) C=[1761,42,28,28] JS=[1754,42,28,28] max_delta=7px
-
-### settings (@ui-settings) - differing
-- Worst geometry delta (44/44 nodes matched in live DOM): csg-gen-send-lbl (src/uikit/settings/csg_uikit_settings.c:107) C=[706.5,482.06,483.05,16] JS=[706.5,482.06,480.17,16] max_delta=2.88px
-
-### shell (@ui-shell) - differing
-- Worst geometry delta (138/153 nodes matched in live DOM): side-panel-tab-strip-scroller (src/uikit/shell/csg_uikit_shell.c:600) C=[1836,39.5,0,32] JS=[0,907.2,0,147] max_delta=1836px
-- Capture geometry deltas (1): antigravity.agentSidePanelInputBox (src/uikit/shell/csg_uikit_shell.c:550) C=[655.5,877,768,82] cap[817]=[655,833,768,118] delta=44px
 

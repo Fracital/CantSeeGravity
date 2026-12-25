@@ -126,7 +126,11 @@ try {
     mobile: false,
   });
   await send("Page.navigate", { url: `http://127.0.0.1:${port}/index.html` });
-  await new Promise((r) => setTimeout(r, 400));
+  for (let i = 0; i < 40; i++) {
+    const ready = await evalVal(`Boolean(document.getElementById('sidebar-pane'))`);
+    if (ready) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
 
   // 1. Verify empty initial state (zero hardcoded rows)
   const emptyCheck = await evalVal(`({

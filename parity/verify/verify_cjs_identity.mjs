@@ -627,7 +627,18 @@ async function measureJsPage(cdp, url) {
   await cdp.send("Runtime.evaluate", {
     awaitPromise: true,
     returnByValue: true,
-    expression: `Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), new Promise((r) => setTimeout(r, 1200))])`,
+    expression: `(async () => {
+      const deadline = Date.now() + 2500;
+      while (document.readyState !== "complete" && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      if (location.pathname.includes("/chat/")) {
+        while (!document.getElementById("csg-chat-thread") && Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 50));
+        }
+      }
+      await Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), new Promise((r) => setTimeout(r, 1200))]);
+    })()`,
   });
 
   const evalRes = await cdp.send("Runtime.evaluate", {

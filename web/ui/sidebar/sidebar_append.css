@@ -104,15 +104,37 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
   display: none;
 }
 
-/* Captured scroll fade mask and thin scrollbar on data-testid="conversation-list-sidebar" */
+/* Captured scroll fade mask and subtle hover-only scrollbar on data-testid="conversation-list-sidebar" */
 [data-testid="conversation-list-sidebar"] {
   mask-image: linear-gradient(black calc(100% - 32px), transparent);
   -webkit-mask-image: linear-gradient(black calc(100% - 32px), transparent);
   scrollbar-width: thin;
   scrollbar-gutter: stable;
+  scrollbar-color: transparent transparent;
   padding-top: 12px;
   padding-bottom: 12px;
   gap: 14px;
+}
+
+#sidebar-pane [data-testid="conversation-list-sidebar"]:hover,
+#sidebar-pane .overflow-y-auto:hover {
+  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+}
+
+#sidebar-pane [data-testid="conversation-list-sidebar"]::-webkit-scrollbar-track,
+#sidebar-pane .overflow-y-auto::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#sidebar-pane [data-testid="conversation-list-sidebar"]::-webkit-scrollbar-thumb,
+#sidebar-pane .overflow-y-auto::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 9999px;
+}
+
+#sidebar-pane [data-testid="conversation-list-sidebar"]:hover::-webkit-scrollbar-thumb,
+#sidebar-pane .overflow-y-auto:hover::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
 }
 
 #csg-projects-list,

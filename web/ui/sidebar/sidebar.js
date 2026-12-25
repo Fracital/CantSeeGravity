@@ -1209,7 +1209,6 @@ if (typeof document !== "undefined") {
         if (norm.length === 0) return;
         shellProjList.innerHTML = norm
           .map((proj) => {
-            const isExpanded = !collapsedProjects.has(proj.id);
             const isSel = activeProjId === proj.id;
             const rowCls = isSel
               ? `${AGY_SIDEBAR_ROW} bg-sidebar-secondary text-foreground`
@@ -1219,7 +1218,6 @@ if (typeof document !== "undefined") {
                 <div class="${rowCls}" data-selected="${isSel ? "true" : "false"}" style="--row-bg: var(--sidebar);">
                   <a href="${escapeHtml(proj.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}" draggable="false"></a>
                   <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
-                    <span class="shrink-0 flex items-center text-muted-foreground transition-transform duration-150" data-project-chevron="1" style="${isExpanded ? "" : "transform:rotate(-90deg);"}">${svgHtml("chevronDown", 12)}</span>
                     <span class="shrink-0 flex items-center text-muted-foreground">${svgHtml("folder", 16)}</span>
                     <span class="truncate text-secondary-foreground group-hover:text-foreground flex-1 min-w-0">${escapeHtml(proj.name)}</span>
                   </div>

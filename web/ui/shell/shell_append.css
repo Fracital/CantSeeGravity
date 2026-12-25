@@ -477,6 +477,19 @@ body[data-agy-theme] #agent-input-box.csg-composer-frame,
 #side-panel-strip,
 [data-testid="holiday-frost-dismiss-button"] {
   border-color: rgba(255, 255, 255, 0.08) !important;
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-testid="holiday-snow-ridge-hit"]:hover ~ [data-testid="holiday-frost-dismiss-button"],
+#agent-input-box[data-ridge-hover="true"] [data-testid="holiday-frost-dismiss-button"],
+[id="antigravity.agentSidePanelInputBox"]:has(#agent-input-box[data-ridge-hover="true"]) [data-testid="holiday-frost-dismiss-button"],
+[data-testid="holiday-frost-overlay"]:hover [data-testid="holiday-frost-dismiss-button"],
+[data-testid="holiday-frost-dismiss-button"][data-hovered="1"],
+[data-testid="holiday-frost-dismiss-button"]:hover,
+[data-testid="holiday-frost-dismiss-button"]:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 /* Real Antigravity composer has no red focus ring on click/focus (live.css:2275,2314 + compiled_tailwind.css:14131-14153) */
