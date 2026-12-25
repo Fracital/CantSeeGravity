@@ -147,7 +147,7 @@ if (fs.existsSync(indexFile)) {
       continue;
     }
     const clean = ref.split("?")[0].split("#")[0];
-    if (clean === "/" || clean === "") continue;
+    if (clean === "/" || clean === "" || !path.extname(clean)) continue;
     const rel = clean.startsWith("/") ? clean.slice(1) : clean;
     const target = path.join(distDir, rel);
     if (!fs.existsSync(target)) {
