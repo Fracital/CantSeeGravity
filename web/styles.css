@@ -2,10 +2,13 @@
   --sidebar-width: 256px;
   --aux-pane-width: 320px;
   --max-conversation-width: 768px;
-  --snow-ridge-top: 0px;
-  --snow-dismiss-top: 0px;
-  --agc-bg: #15151a;
-  --agc-border: rgba(255, 255, 255, 0.12);
+  --snow-ridge-top: -8px;
+  --snow-dismiss-top: -97px;
+  --agc-fill: #15151a;
+  --agc-pill-bg: rgba(255, 255, 255, 0.08);
+  --agc-pill-border: rgba(255, 255, 255, 0.12);
+  --agc-accent: #2f71e3;
+  --agc-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
 * {

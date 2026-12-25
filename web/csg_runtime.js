@@ -235,8 +235,8 @@ export const CSG_ROUTES = {
   "/oauth-callback": { panel: 7, kind: "oauth-callback" },
   "/plugins": { panel: 2, kind: "panel", redirect: "/customizations" },
   "/plugins/": { panel: 2, kind: "panel", redirect: "/customizations" },
-  "/plugins/browse": { panel: 2, kind: "panel", redirect: "/customizations/browse" },
-  "/plugins/installed": { panel: 2, kind: "panel", redirect: "/customizations/installed" },
+  "/plugins/browse": { panel: 2, kind: "panel", redirect: "/customizations" },
+  "/plugins/installed": { panel: 2, kind: "panel", redirect: "/customizations" },
   "/customizations": { panel: 2, kind: "panel" },
   "/settings": { panel: 7, kind: "modal" },
   "/settings-standalone": { panel: 7, kind: "standalone" },
@@ -259,9 +259,10 @@ export function applyHostTheme(themeName, standalone = false) {
   const isLight = name === "stock-light" || name === "light";
   const root = document.documentElement;
   root.dataset.csgTheme = name;
-  root.dataset.agyTheme = name;
+  root.style.colorScheme = isLight ? "light" : "dark";
   root.classList.toggle("dark", !isLight);
   if (document.body) {
+    document.body.dataset.agyTheme = name;
     document.body.classList.toggle("dark", !isLight);
     document.body.classList.toggle("dark-theme", !isLight);
     document.body.classList.toggle("theme-dark", !isLight);

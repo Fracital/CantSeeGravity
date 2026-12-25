@@ -49,7 +49,7 @@ for (const p of [
 ]) {
   assert.ok(Object.prototype.hasOwnProperty.call(CSG_ROUTES, p), `missing route ${p}`);
 }
-assert.equal(resolveRoute("/plugins/browse").redirect, "/customizations/browse");
+assert.equal(resolveRoute("/plugins/browse").redirect, "/customizations");
 assert.equal(resolveRoute("/settings-standalone").kind, "standalone");
 
 console.log(

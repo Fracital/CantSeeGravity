@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 
+#include "net/csg_pb.h"
 #include "net/csg_proto.h"
 #include "net/csg_socket.h"
 #include "net/csg_transport.h"
@@ -370,7 +371,43 @@ static void test_split_process_udp(void) {
 }
 #endif
 
+static void test_pb_connect_wire(void) {
+	csg_pb_start_cascade_req_t req;
+	req.source = 1u;
+	req.cascade_id = "casc-001";
+	req.workspace_uri = "file:///home/dev/src/cantseegravity";
+	req.requested_model = 42u;
+
+	uint8_t pb[128];
+	size_t pb_len = csg_pb_encode_start_cascade_req(pb, sizeof(pb), &req);
+	assert(pb_len > 20u);
+
+	uint8_t env[140];
+	size_t env_len = csg_connect_encode_envelope(env, sizeof(env), 0x00u, pb, pb_len);
+	assert(env_len == pb_len + CSG_CONNECT_ENVELOPE_SIZE);
+
+	uint8_t flags = 0xFFu;
+	const uint8_t *payload = NULL;
+	size_t plen = 0;
+	assert(csg_connect_decode_envelope(env, env_len, &flags, &payload, &plen));
+	assert(flags == 0x00u && plen == pb_len);
+
+	csg_pb_reader_t r;
+	csg_pb_reader_init(&r, payload, plen);
+	uint32_t fnum = 0;
+	csg_pb_wire_type_t wt = CSG_PB_WIRE_VARINT;
+	uint64_t val = 0;
+	assert(csg_pb_read_tag(&r, &fnum, &wt) && fnum == 4u && wt == CSG_PB_WIRE_VARINT);
+	assert(csg_pb_read_varint(&r, &val) && val == 1u);
+	assert(csg_pb_read_tag(&r, &fnum, &wt) && fnum == 7u && wt == CSG_PB_WIRE_LEN);
+	const uint8_t *sptr = NULL;
+	size_t slen = 0;
+	assert(csg_pb_read_bytes(&r, &sptr, &slen) && slen == 8u && memcmp(sptr, "casc-001", 8u) == 0);
+	printf("[PASS] test_pb_connect_wire (pb=%zuB env=%zuB)\n", pb_len, env_len);
+}
+
 int main(void) {
+	test_pb_connect_wire();
 	test_single_process_reliable_and_loss();
 	test_udp_loopback();
 	test_web_transport_loopback();
