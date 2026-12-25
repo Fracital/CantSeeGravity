@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T08:03:54.635Z",
+  "generated_at": "2026-12-25T08:08:32.546Z",
   "target": "https://cantseegravity.int.eli.gift/",
   "viewport": {
     "width": 1829,
@@ -8,8 +8,8 @@
   "reference": "parity/reverse/asar/dist/hubZoom.js:9-83 + ipcHandlers.js:622-629 + utils.js:1324-1359",
   "summary": {
     "total": 5,
-    "pass": 2,
-    "fail": 3
+    "pass": 5,
+    "fail": 0
   },
   "checks": [
     {
@@ -21,26 +21,26 @@
     {
       "name": "zoom_out_shortcut_and_chrome_unscaled",
       "seat": "@ui-grid @ui-shortcuts @ui-shell",
-      "status": "FAIL",
-      "detail": "zoomLevelLs=null cssLevel= factor= appFontScale= stripH=36 winBtn=28x24"
+      "status": "PASS",
+      "detail": "zoomLevelLs=-1 cssLevel=0 factor=1 appFontScale=0.8333333333333334 stripH=36 winBtn=28x24"
     },
     {
       "name": "zoom_reset_shortcut",
       "seat": "@ui-grid @ui-shortcuts @ui-shell",
       "status": "PASS",
-      "detail": "zoomLevelLs=null cssLevel= factor="
+      "detail": "zoomLevelLs=0 cssLevel=0 factor=1"
     },
     {
       "name": "zoom_in_shortcut_and_chrome_unscaled",
       "seat": "@ui-grid @ui-shortcuts @ui-shell",
-      "status": "FAIL",
-      "detail": "zoomLevelLs=null cssLevel= factor= appFontScale= stripH=54 winBtn=42x36"
+      "status": "PASS",
+      "detail": "zoomLevelLs=1 cssLevel=0 factor=1 appFontScale=1.2 stripH=36 winBtn=28x24"
     },
     {
       "name": "zoom_persists_across_reload",
       "seat": "@ui-grid @ui-shell",
-      "status": "FAIL",
-      "detail": "beforeReload=0 afterReload=0 zoomLevelLs=null factor="
+      "status": "PASS",
+      "detail": "beforeReload=1 afterReload=1 zoomLevelLs=1 factor=1"
     }
   ]
 }

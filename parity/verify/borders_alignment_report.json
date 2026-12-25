@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T08:03:26.880Z",
+  "generated_at": "2026-12-25T08:08:08.116Z",
   "target": "https://cantseegravity.int.eli.gift/",
   "viewport": {
     "width": 1829,
@@ -7,8 +7,8 @@
   },
   "summary": {
     "total": 9,
-    "pass": 8,
-    "fail": 1
+    "pass": 9,
+    "fail": 0
   },
   "checks": [
     {
@@ -21,13 +21,13 @@
       "name": "download_install_button_compact_width",
       "seat": "@pwa-install @ui-brand @ui-chrome",
       "status": "PASS",
-      "detail": "id=csg-pwa-install-btn rect=[1683,3,30,30] (expected width<=30px)"
+      "detail": "id=csg-pwa-install-btn rect=[1689,6,24,24] (expected width<=28px matching 28x24 winbtns)"
     },
     {
       "name": "new_conversation_project_remote_switcher",
       "seat": "@ui-shell @ui-composer",
-      "status": "FAIL",
-      "detail": "project/remote switcher missing from New Conversation UI"
+      "status": "PASS",
+      "detail": "id=csg-workspace-picker rect=[663,844,133,24] unblocked=true"
     },
     {
       "name": "sidebar_nav_rows_alignment",

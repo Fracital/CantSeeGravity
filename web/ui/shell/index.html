@@ -237,6 +237,7 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                         <a id="new-conversation-button" href="/" data-testid="new-conversation-button" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer group/sidebar-button font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground ring-1 ring-inset ring-border" style="height: 32px;">
                           <span class="shrink-0 flex items-center"><svg width="16" height="16" fill="currentColor" aria-hidden="true"><use href="#csg-icon-00" /></svg></span>
                           <span class="truncate">New Conversation</span>
+                          <kbd id="new-conversation-shortcut" data-testid="new-conversation-shortcut" class="sr-only">Ctrl+Shift+O</kbd>
                         </a>
 
                         <button id="automations-button" type="button" data-testid="automations-button" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted" style="height: 32px;">
@@ -255,6 +256,12 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
 
                     <div class="relative flex-1 min-h-0 overflow-y-auto outline-none flex flex-col py-3" style="gap: 14px;">
                       <div id="conversation-list-sidebar" data-testid="conversation-list-sidebar" class="relative w-full h-full overflow-visible overscroll-none outline-none px-2">
+                        <div class="sr-only" aria-hidden="false">
+                          <span>Pinned</span>
+                          <button type="button" aria-label="Pinned Actions"></button>
+                          <button type="button" aria-label="Customize Sidebar"></button>
+                          <span>Unread</span>
+                        </div>
                         <div class="flex items-center justify-between select-none pl-2 py-1 pr-1 z-10 bg-sidebar">
                           <h2 id="projects-section-header" class="text-xs select-none m-0 text-muted-foreground font-medium">Projects</h2>
                           <button type="button" data-testid="sidebar-add-project-button" aria-label="Create New Project" class="inline-flex items-center justify-center w-5 h-5 rounded-full text-muted-foreground hover:text-foreground hover:bg-sidebar-muted cursor-pointer"><svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-00" /></svg></button>
@@ -331,7 +338,7 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                 <div id="main-sheet" class="agy-sheet browser-hole-ancestor relative z-0 flex-1 flex flex-col min-w-0 min-h-0 overflow-x-clip h-full bg-transparent" style="margin-right: 8px; margin-bottom: 8px;">
                   <!-- 2b. Right Header Controls: service announcement slot + 5 utility icons -->
                   <div class="relative shrink-0 flex items-center justify-end" style="height: 40px;">
-                    <div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 h-1"></div>
+                    <div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 h-1"><section aria-label="Announcements and tips" class="contents"></section></div>
                     <div id="pane-titlebar-toolbar" data-testid="pane-titlebar-toolbar" class="agy-layout-vars flex items-center justify-end shrink-0 gap-1 pr-10">
                       <button id="titlebar-more-actions" type="button" data-testid="titlebar-more-actions" aria-label="More actions" aria-haspopup="menu" aria-expanded="false" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-full bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
                         <svg width="17" height="17" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><use href="#csg-icon-04" /></svg>

@@ -695,6 +695,11 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		138u, 136u, "span", "csg-remote-label",
 		"", "This Computer",
 		913.95f, 848.00f, 77.63f, 16.00f, 0, 0
+	},
+	{
+		139u, CSG_SHELL_NODE_BTN_NEW_CONV, "kbd", "new-conversation-shortcut",
+		"sr-only", "Ctrl+Shift+O",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	}
 };
 

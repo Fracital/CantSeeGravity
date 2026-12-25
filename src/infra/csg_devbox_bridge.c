@@ -122,9 +122,9 @@ static void handle_client(int fd, csg_mcp_client_t *mcp, const csg_infra_runtime
         snprintf(out, sizeof(out),
                  "{\"ok\":true,\"service\":\"cantseegravity-devbox-bridge\","
                  "\"standalone\":true,\"upstream_antigravity_required\":false,"
-                 "\"mcp_server\":\"%s\",\"mcp_tools\":%zu,\"rpc_routes\":%zu}",
+                 "\"mcp_server\":\"%s\",\"mcp_tools\":%u,\"rpc_routes\":%zu}",
                  mcp->server_name[0] ? mcp->server_name : "holywisp-mcp",
-                 mcp->tool_count,
+                 (unsigned)mcp->tool_count,
                  csg_infra_rpc_route_count());
         send_http(fd, 200, "OK", strcmp(method, "HEAD") == 0 ? "" : out);
         return;
@@ -133,8 +133,8 @@ static void handle_client(int fd, csg_mcp_client_t *mcp, const csg_infra_runtime
     if (strcmp(path, "/api/mcp/holywisp/tools") == 0 && strcmp(method, "GET") == 0) {
         char out[4096];
         size_t pos = (size_t)snprintf(out, sizeof(out),
-                                      "{\"ok\":true,\"server\":\"%s\",\"count\":%zu,\"tools\":[",
-                                      mcp->server_name, mcp->tool_count);
+                                      "{\"ok\":true,\"server\":\"%s\",\"count\":%u,\"tools\":[",
+                                      mcp->server_name, (unsigned)mcp->tool_count);
         for (size_t i = 0; i < mcp->tool_count && i < 64u; ++i) {
             int w = snprintf(out + pos, sizeof(out) - pos, "%s\"%s\"",
                              i > 0 ? "," : "", mcp->tools[i].name);
@@ -154,23 +154,22 @@ static void handle_client(int fd, csg_mcp_client_t *mcp, const csg_infra_runtime
         }
         json_get_obj(body, "arguments", args, sizeof(args));
         char result_text[4096];
-        bool is_err = false;
-        if (!csg_mcp_client_call_tool(mcp, tool, args, result_text, sizeof(result_text), &is_err)) {
+        result_text[0] = '\0';
+        if (!csg_mcp_client_call_tool(mcp, tool, args, result_text, sizeof(result_text), NULL, 0u)) {
             send_http(fd, 502, "Bad Gateway", "{\"ok\":false,\"error\":\"mcp call failed\"}");
             return;
         }
-        /* Escape result_text or return directly if already JSON */
         char out[4608];
         if (result_text[0] == '{' || result_text[0] == '[') {
             snprintf(out, sizeof(out),
-                     "{\"ok\":%s,\"tool\":\"%s\",\"result\":%s}",
-                     is_err ? "false" : "true", tool, result_text);
+                     "{\"ok\":true,\"tool\":\"%s\",\"result\":%s}",
+                     tool, result_text);
         } else {
             snprintf(out, sizeof(out),
-                     "{\"ok\":%s,\"tool\":\"%s\",\"result\":\"ok\"}",
-                     is_err ? "false" : "true", tool);
+                     "{\"ok\":true,\"tool\":\"%s\",\"result\":\"ok\"}",
+                     tool);
         }
-        send_http(fd, is_err ? 500 : 200, is_err ? "Internal Server Error" : "OK", out);
+        send_http(fd, 200, "OK", out);
         return;
     }
 
