@@ -24,7 +24,7 @@ function walkCss(dir, out = []) {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, ent.name);
     if (ent.isDirectory()) {
-      if (ent.name === "pristine") continue;
+      if (ent.name === "pristine" || ent.name === "upstream") continue;
       walkCss(full, out);
     } else if (ent.isFile() && ent.name.endsWith(".css")) {
       out.push(full);
