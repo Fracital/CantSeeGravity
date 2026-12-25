@@ -1,0 +1,402 @@
+/*
+ * Hand-written append stylesheet for web/ui/shell/.
+ * Carries the captured inline styles from parity/dom/live_dom.json,
+ * parity/css/custom_properties.json, parity/assets/fetched/main.js, and
+ * the canonical default Christmas + threads appearance tokens from
+ * web/ui/settings/settings_data.js (CSG_DEFAULT_APPEARANCE).
+ */
+
+@property --sidebar-width {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 256px;
+}
+
+@property --aux-pane-width {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+:root,
+body[data-agy-theme="stock-dark"] {
+  color-scheme: dark;
+  --background: #070708;
+  --color-background: #070708;
+  --foreground: #FFFFFF;
+  --primary: #2F71E3;
+  --primary-foreground: #FFFFFF;
+  --secondary: rgb(255 255 255 / 0.075);
+  --secondary-foreground: #BCBDC6;
+  --muted: rgb(255 255 255 / 0.042);
+  --muted-foreground: #87888F;
+  --placeholder: #636470;
+  --border: rgb(255 255 255 / 0.06);
+  --card: #131317;
+  --card-border: rgb(255 255 255 / 0.08);
+  --sidebar: #111114;
+  --color-sidebar: #111114;
+  --sidebar-secondary: rgb(255 255 255 / 0.09);
+  --sidebar-muted: rgb(255 255 255 / 0.048);
+  --shell: #111114;
+  --shell-canvas: #111114;
+  --glass: #131317;
+  --glass-border: rgb(255 255 255 / 0.085);
+  --glass-highlight: rgb(255 255 255 / 0.085);
+  --cta: #007acc;
+  --cta-foreground: #ffffff;
+  --scrim: rgb(0 0 0 / 0.64);
+  --error: #de5555;
+  --warning: #f3c949;
+  --link: #6a9fcb;
+  --success: #7aae66;
+  --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-black: 900;
+  --max-conversation-width: 48rem;
+  --max-artifact-width: 56rem;
+  --sidebar-width: 0px;
+  --aux-pane-width: 0px;
+  --card-gap-left: 0px;
+  --card-gap-right: 0px;
+  --agy-tabstrip-h: 36px;
+}
+
+/* Canonical default appearance: Christmas + threads (single source: CSG_DEFAULT_APPEARANCE) */
+[data-csg-theme="christmas"],
+body[data-agy-theme="christmas"] {
+  --background: #0c1f17;
+  --color-background: #0c1f17;
+  --foreground: #F4FBF7;
+  --primary: #e23a3a;
+  --accent: #e23a3a;
+  --primary-foreground: #FFFFFF;
+  --ribbon: #e23a3a;
+  --secondary: rgb(255 255 255 / 0.075);
+  --secondary-foreground: #CFE3D8;
+  --muted: rgb(255 255 255 / 0.055);
+  --muted-foreground: #8FB3A0;
+  --placeholder: #7D988A;
+  --border: rgb(255 255 255 / 0.09);
+  --card: rgb(16 39 29 / 0.72);
+  --card-border: rgb(255 255 255 / 0.14);
+  --sidebar: #091711;
+  --color-sidebar: #091711;
+  --sidebar-secondary: rgb(226 58 58 / 0.22);
+  --sidebar-muted: rgb(255 255 255 / 0.06);
+  --shell: #091711;
+  --shell-canvas: #091711;
+  --glass: rgb(14 34 25 / 0.72);
+  --glass-border: rgb(255 255 255 / 0.14);
+  --agy-theme-bg: #0c1f17;
+  --agy-theme-fg: #F4FBF7;
+  --agy-theme-accent: #e23a3a;
+}
+
+html {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background-color: var(--background);
+  overscroll-behavior: none;
+}
+
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+body[data-font-loaded="google-sans-flex"] {
+  font-weight: 350;
+}
+
+.agy-layout-vars {
+  --sidebar-width: min(256px, max(0px, 100vw - 309px));
+  --aux-pane-width: 0px;
+  --settled-content-width: calc(100vw - var(--sidebar-width) - var(--aux-pane-width));
+}
+
+/* Real Antigravity tabstrip: let verbatim live.css:4669-5525 (.agy-tabstrip--top, .agy-tab, .agy-tab-close, .agy-tab-status) style everything */
+#agy-browser-tabstrip.agy-tabstrip--top {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  height: var(--agy-tabstrip-h, 36px) !important;
+  z-index: 99980 !important;
+}
+
+.agy-tab[data-active="1"] .agy-tab-close,
+.agy-tab:hover .agy-tab-close {
+  opacity: 0.75;
+  pointer-events: auto;
+}
+
+.agy-tab[data-active="1"] .agy-tab-close:hover,
+.agy-tab:hover .agy-tab-close:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--agy-tabstrip-fg);
+}
+
+/* Render gating: folder/branch selector only renders on NewRun (new conversation page) */
+body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-destination="NewRun"] {
+  display: none !important;
+}
+
+/* Muted coral-salmon accent on New Conversation and Plugins matching real screenshot */
+.csg-nav-accent {
+  color: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 62%, var(--agy-theme-fg, var(--foreground))) !important;
+}
+
+.csg-nav-accent:hover {
+  background: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 12%, transparent) !important;
+}
+
+/* Keep shell containers transparent when agy-bg-active + agy-bg-glass are active so live WebGL threads shine through */
+html.agy-bg-active.agy-bg-glass #root,
+html.agy-bg-active.agy-bg-glass #csg-viewport,
+html.agy-bg-active.agy-bg-glass #agy-shell,
+html.agy-bg-active.agy-bg-glass #agy-inset-shell,
+html.agy-bg-active.agy-bg-glass #main-sheet,
+html.agy-bg-active.agy-bg-glass #agy-home {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+html.agy-bg-active.agy-bg-glass #sidebar-pane {
+  background: color-mix(in srgb, var(--agy-theme-bg, #0c1f17) 74%, transparent) !important;
+  backdrop-filter: blur(12px) saturate(1.25) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.25) !important;
+}
+
+#agy-bg-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  pointer-events: none;
+  display: block;
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+/* Captured verbatim from parity/assets/fetched/main.js & parity/dom/live_dom.json */
+.home-greeting-mark {
+  opacity: 0.2;
+  -webkit-mask-image: linear-gradient(rgb(0, 0, 0) 35%, transparent 100%);
+  mask-image: linear-gradient(rgb(0, 0, 0) 35%, transparent 100%);
+}
+
+.dark .home-greeting-mark {
+  opacity: 0.18;
+}
+
+.home-greeting-title {
+  margin-top: 24px;
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 32px;
+  letter-spacing: -0.015em;
+}
+
+body[data-font-loaded="google-sans-flex"] .home-greeting-title {
+  font-weight: 350;
+  letter-spacing: -0.36px;
+}
+
+/* Full-bleed threads wallpaper behind canvas (zero JS, byte-1 paint) */
+.csg-threads-wallpaper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse 85% 75% at 55% 45%, #102a1f 0%, #0c1f17 55%, #07130e 100%);
+}
+
+#sidebar-pane-wrap {
+  width: 256px;
+  flex-shrink: 0;
+  transition: width 200ms var(--ease-expo-out);
+}
+
+body[data-sidebar-collapsed="true"] #sidebar-pane-wrap {
+  width: 0;
+  overflow: hidden;
+}
+
+#aux-side-panel-wrap {
+  width: 0;
+  flex-shrink: 0;
+  overflow: hidden;
+  transition: width 200ms var(--ease-expo-out);
+}
+
+body[data-aux-open="true"] #aux-side-panel-wrap {
+  width: min(420px, 34vw);
+  border-left: 1px solid var(--border);
+}
+
+/* Composer shell with snow ridge + subtle frost highlight + glass backdrop */
+.csg-composer-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 768px;
+}
+
+.csg-snow-ridge {
+  position: relative;
+  height: 5px;
+  margin: 0 18px 6px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.85) 14%, rgb(255 255 255 / 0.96) 50%, rgb(255 255 255 / 0.85) 86%, transparent 100%);
+  box-shadow: 0 0 10px rgb(255 255 255 / 0.35);
+  pointer-events: none;
+}
+
+.csg-composer-frame {
+  position: relative;
+  width: 100%;
+  max-width: 768px;
+  min-height: 118px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 21px;
+  box-shadow: 0 12px 36px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  overflow: hidden;
+  justify-content: space-between;
+  --focus-ring-color: transparent;
+}
+
+/* Real Antigravity composer has no red focus ring on click/focus (#358 item 1) */
+#agent-input-box:focus,
+#agent-input-box:focus-within,
+.csg-composer-frame:focus,
+.csg-composer-frame:focus-within {
+  outline: none !important;
+  border-color: var(--card-border) !important;
+  box-shadow: 0 12px 36px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.08) !important;
+}
+
+.csg-composer-input {
+  width: 100%;
+  background: transparent;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  color: var(--foreground);
+  caret-color: var(--foreground);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  padding: 10px 14px;
+  --focus-ring-color: transparent;
+}
+
+.csg-composer-input:focus,
+.csg-composer-input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+
+.csg-composer-input::placeholder {
+  color: var(--placeholder);
+}
+
+.csg-send-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 0;
+  background: var(--primary);
+  color: #FFFFFF;
+  cursor: pointer;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--primary) 45%, transparent);
+  transition: filter 120ms ease, transform 120ms ease;
+}
+
+.csg-send-btn:hover {
+  filter: brightness(1.1);
+}
+
+.csg-conv-row {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--secondary-foreground);
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+  gap: 8px;
+}
+
+.csg-conv-row:hover {
+  background: var(--sidebar-muted);
+  color: var(--foreground);
+}
+
+/* Sidebar Darcy Reed Ultra profile footer */
+.csg-profile-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.csg-profile-bar:hover {
+  background: var(--sidebar-muted);
+}
+
+.csg-profile-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 35%, #52d67a 0%, #1c6b3a 60%, #0d2b1a 100%);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}

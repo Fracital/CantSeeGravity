@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en" class="dark agy-bg-active agy-bg-glass agy-custom-theme-active" data-csg-theme="christmas" data-agy-wallpaper="threads" data-agy-browser-tabs="top" data-agy-tabbar-enabled="1" data-agy-tabbar-pos="top" data-agy-sidebar="left" data-agy-sidebar-visible="1" style="color-scheme: dark;">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, interactive-widget=resizes-content" />
+  <title>Antigravity</title>
+  <link rel="stylesheet" href="/assets/css/first-paint.a4a4bc00.css" />
+  <link rel="preload" as="style" href="/assets/css/jetbox.62282a14.css" onload="this.onload=null;this.rel='stylesheet'" />
+  <noscript><link rel="stylesheet" href="/assets/css/jetbox.62282a14.css" /></noscript>
+  <link rel="stylesheet" href="shell_append.css" />
+  <style id="agy-theme-style">:root, html.agy-custom-theme-active, body[data-agy-theme], [data-csg-theme="christmas"] {
+  --agy-theme-bg: #0c1f17;
+  --agy-theme-sidebar: #16271f;
+  --agy-theme-sidebar-active: #33241d;
+  --agy-theme-hover-bg: #37241e;
+  --agy-theme-hover-fg: #fbf3e4;
+  --agy-theme-selected-bg: #33241d;
+  --agy-theme-selected-fg: #fbf3e4;
+  --agy-theme-card: #1d2e25;
+  --agy-theme-secondary: #26362e;
+  --agy-theme-muted: #1f3027;
+  --agy-theme-border: #303f36;
+  --agy-theme-fg: #fbf3e4;
+  --agy-theme-fg-muted: #cbc9bb;
+  --agy-theme-accent: #e23a3a;
+  --agy-theme-accent-fg: #ffffff;
+  --agy-theme-ribbon: #e23a3a;
+  --background: #0c1f17;
+  --color-background: #0c1f17;
+  --shell: #0c1f17;
+  --shell-canvas: #0c1f17;
+  --sidebar: #16271f;
+  --color-sidebar: #16271f;
+  --sidebar-secondary: #33241d;
+  --sidebar-accent: #37241e;
+  --sidebar-muted: #1f3027;
+  --card: #1d2e25;
+  --card-border: #303f36;
+  --secondary: #26362e;
+  --secondary-foreground: #fbf3e4;
+  --muted: #1f3027;
+  --muted-foreground: #cbc9bb;
+  --foreground: #fbf3e4;
+  --border: #303f36;
+  --primary: #e23a3a;
+  --primary-foreground: #ffffff;
+  --accent: #e23a3a;
+  --ribbon: #e23a3a;
+}</style>
+  <style>/* Verbatim from parity/css/stylesheets/live.css:L4669-4829, L4966-4994 */
+html[data-agy-browser-tabs="top"] body,
+html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] body {
+  padding-top: var(--agy-tabstrip-h, 36px) !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+html[data-agy-browser-tabs="top"] #root,
+html[data-agy-browser-tabs="top"] #csg-viewport,
+html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #root,
+html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
+  height: calc(100dvh - var(--agy-tabstrip-h, 36px)) !important;
+  max-height: calc(100dvh - var(--agy-tabstrip-h, 36px)) !important;
+}
+#agy-browser-tabstrip.csg-top-tabstrip,
+#agy-browser-tabstrip.agy-tabstrip--top {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--agy-tabstrip-h, 36px);
+  z-index: 99980;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.agy-tabstrip-wincontrols {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  padding-left: 6px;
+  border-left: 1px solid var(--agy-tabstrip-border, rgba(255, 255, 255, 0.16));
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+.agy-tabstrip-winbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  line-height: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--agy-tabstrip-fg, var(--agy-theme-fg, #f3f4f6));
+  opacity: 0.82;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+  transition: background 120ms ease, opacity 120ms ease;
+}
+.agy-tabstrip-winbtn svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+  flex-shrink: 0;
+}
+.agy-tabstrip-winbtn:hover {
+  opacity: 1;
+  background: var(--agy-tabstrip-surface-hover, rgba(255, 255, 255, 0.14));
+}
+.agy-tabstrip-winbtn--close:hover {
+  opacity: 1;
+  background: #e81123;
+  color: #ffffff;
+}</style>
+</head>
+<body class="dark" data-agy-theme="christmas" data-csg-theme="christmas" data-agy-font="google-sans" data-csg-destination="Home">
+  <!-- Full-viewport 1:1 WebGL threads ribbon shader canvas (backgrounds.js:709-815) behind frosted glass panels -->
+  <canvas id="agy-bg-canvas" aria-hidden="true"></canvas>
+
+  <!-- Deduplicated inline SVG sprite (16 unique canonical symbols, zero duplicate paths) -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="csg-icon-72" viewBox="0 0 180 180" fill="currentColor"><path d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z" fill="currentColor"></path></symbol>
+  <symbol id="csg-icon-70" viewBox="0 -960 960 960" fill="currentColor"><path d="M435.69-100q-20.46,0-35.35-13.58T382.23-147l-9.77-74.85q-16.08-5.38-32.96-15.08t-30.19-20.77L240-228.23q-18.85,8.31-37.88,1.62t-29.58-24.31l-45.08-78.15q-10.54-17.61-6.08-37.27t20.46-32.42l59.92-45q-1.38-8.92-1.96-17.92t-0.58-17.92q0-8.54 0.58-17.35t1.96-19.27l-59.92-45q-16-12.77-20.27-32.61t6.27-37.46l44.69-77q10.54-17.23 29.58-24.11T240-731l68.92,29.08q14.46-11.46 30.89-20.96t32.27-15.27L382.23-813q3.23-19.85 18.11-33.42T435.69-860h88.61q20.46,0 35.35,13.58T577.77-813l9.77,75.23q18,6.54 32.58,15.27t29.42,20.58L720.39-731q18.85-8.31 37.88-1.42t29.58,24.11l44.69,77.38q10.54,17.61 6.08,37.27t-20.46,32.42l-61.46,46.15q2.15,9.69 2.35,18.12T759.23-480q0,8.15-0.38,16.58t-2.77,19.27l60.31,45.39q16,12.77 20.65,32.42t-5.88,37.27l-45.31,77.77Q775.31-233.69 756.08-227T718-228.62l-68.46-29.46q-14.85,11.85-30.31,20.96t-31.69,14.88L577.77-147q-3.23,19.85-18.11,33.42T524.31-100H435.69ZM440-160h78.62L533-267.15q30.62-8 55.96-22.73t48.88-37.88L737.23-286l39.38-68l-86.77-65.38q5-15.54 6.81-30.46T698.46-480q0-15.62-1.81-30.15t-6.81-29.69L777.38-606L738-674L637.46-631.62q-20.08-21.46-48.12-37.92t-56.73-23.31L520-800H440.62L427.38-693.23q-30.62,7.23-56.54,22.15t-49.46,38.46L222-674l-39.38,68L269-541.62q-5,14.23-7,29.62t-2,32.38Q260-464 262-449t6.62,29.62l-86,65.38L222-286l99-42q22.77,23.38 48.69,38.31T427-266.77L440-160Zm40.46-200q49.92,0 84.96-35.04T600.46-480t-35.04-84.96T480.46-600q-50.54,0-85.27,35.04T360.46-480t34.73,84.96T480.46-360ZM480-480Z"></path></symbol>
+  <symbol id="csg-icon-33" viewBox="0 0 24 24" fill="currentColor"><path d="M4 18V6V10.3672V10V18ZM4.30775 19.5C3.80258 19.5 3.375 19.325 3.025 18.975C2.675 18.625 2.5 18.1974 2.5 17.6922V6.30775C2.5 5.80258 2.675 5.375 3.025 5.025C3.375 4.675 3.80258 4.5 4.30775 4.5H9.05C9.291 4.5 9.52275 4.54683 9.74525 4.6405C9.96758 4.734 10.1608 4.86283 10.325 5.027L11.798 6.5H19.6923C20.1974 6.5 20.625 6.675 20.975 7.025C21.325 7.375 21.5 7.80258 21.5 8.30775V10.3172C21.5 10.5301 21.4282 10.7083 21.2845 10.852C21.141 10.9955 20.9628 11.0672 20.75 11.0672C20.5372 11.0672 20.359 10.9955 20.2155 10.852C20.0718 10.7083 20 10.5301 20 10.3172V8.30775C20 8.21792 19.9712 8.14417 19.9135 8.0865C19.8558 8.02883 19.7821 8 19.6923 8H11.1845L9.1845 6H4.30775C4.21792 6 4.14417 6.02883 4.0865 6.0865C4.02883 6.14417 4 6.21792 4 6.30775V17.6922C4 17.7821 4.02883 17.8558 4.0865 17.9135C4.14417 17.9712 4.21792 18 4.30775 18H11.3942C11.6071 18 11.7853 18.0718 11.9288 18.2155C12.0724 18.359 12.1442 18.5372 12.1442 18.75C12.1442 18.9628 12.0724 19.141 11.9288 19.2845C11.7853 19.4282 11.6071 19.5 11.3942 19.5H4.30775Z" fill="currentColor"></path><path d="M17.5 20V17.75H15.25C15.0372 17.75 14.859 17.6782 14.7155 17.5345C14.5718 17.391 14.5 17.2128 14.5 17C14.5 16.7872 14.5718 16.609 14.7155 16.4655C14.859 16.3218 15.0372 16.25 15.25 16.25H17.5V14C17.5 13.7872 17.5718 13.609 17.7155 13.4655C17.859 13.3218 18.0372 13.25 18.25 13.25C18.4628 13.25 18.641 13.3218 18.7845 13.4655C18.9282 13.609 19 13.7872 19 14V16.25H21.25C21.4628 16.25 21.641 16.3218 21.7845 16.4655C21.9282 16.609 22 16.7872 22 17C22 17.2128 21.9282 17.391 21.7845 17.5345C21.641 17.6782 21.4628 17.75 21.25 17.75H19V20C19 20.2128 18.9282 20.391 18.7845 20.5345C18.641 20.6782 18.4628 20.75 18.25 20.75C18.0372 20.75 17.859 20.6782 17.7155 20.5345C17.5718 20.391 17.5 20.2128 17.5 20Z" fill="currentColor"></path></symbol>
+  <symbol id="csg-icon-00" viewBox="0 -960 960 960" fill="currentColor"><path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z"></path></symbol>
+  <symbol id="csg-icon-01" viewBox="0 -960 960 960" fill="currentColor"><path d="M510-492.15V-650q0-12.75-8.63-21.37T479.99-680t-21.37,8.62T450-650v167.08q0,7.06 2.62,13.69T460.85-457l137,137q8.31,8.31 20.88,8.5T640-320t8.69-21.08T640-362.15l-130-130ZM480.07-100q-78.84,0-148.2-29.92T211.18-211.13T129.93-331.76T100-479.93t29.92-148.2t81.21-120.68t120.63-81.25T479.93-860t148.2,29.92t120.68,81.21t81.25,120.63T860-480.07t-29.92,148.2T748.87-211.18T628.24-129.93T480.07-100ZM480-480Zm0,320q133,0 226.5-93.5T800-480T706.5-706.5T480-800T253.5-706.5T160-480t93.5,226.5T480-160Z"></path></symbol>
+  <symbol id="csg-icon-02" viewBox="0 -960 960 960" fill="currentColor"><path d="M166.15-530q-15.37,0-25.76-10.39T130-566.15V-793.85q0-15.37 10.39-25.76T166.15-830H393.85q15.37,0 25.76,10.39T430-793.85v227.69q0,15.37-10.39,25.76T393.85-530H166.15ZM190-770v180V-770ZM566.15-530q-15.37,0-25.76-10.39T530-566.15V-793.85q0-15.37 10.39-25.76T566.15-830H793.85q15.37,0 25.76,10.39T830-793.85v227.69q0,15.37-10.39,25.76T793.85-530H566.15ZM590-770v180V-770ZM166.15-130q-15.37,0-25.76-10.39T130-166.15V-393.85q0-15.37 10.39-25.76T166.15-430H393.85q15.37,0 25.76,10.39T430-393.85v227.69q0,15.37-10.39,25.76T393.85-130H166.15ZM190-370v180V-370ZM679.99-130q-12.76,0-21.37-8.62T650-160v-90H559q-12.38,0-20.69-8.63T530-280.01t8.62-21.37T560-310h90v-91q0-12.38 8.63-20.69T680.01-430t21.37,8.62T710-400v90h91q12.38,0 20.69,8.63T830-279.99t-8.62,21.37T800-250H710v91q0,12.38-8.63,20.69T679.99-130ZM590-770v180H770V-770H590Zm-400,0v180H370V-770H190Zm0,400v180H370V-370H190Z"></path></symbol>
+  <symbol id="csg-icon-04" viewBox="0 -960 960 960" fill="currentColor"><path d="M480-189.23q-24.75,0-42.37-17.62T420-249.23t17.62-42.37T480-309.23t42.37,17.62T540-249.23t-17.62,42.37T480-189.23ZM480-420q-24.75,0-42.37-17.62T420-480t17.62-42.37T480-540t42.37,17.62T540-480t-17.62,42.37T480-420Zm0-230.77q-24.75,0-42.37-17.62T420-710.77t17.62-42.37T480-770.77t42.37,17.62T540-710.77t-17.62,42.37T480-650.77Z"></path></symbol>
+  <symbol id="csg-icon-05" viewBox="0 -960 960 960" fill="currentColor"><path d="M458.62-138.63Q450-147.25 450-160V-320q0-12.75 8.63-21.37T480.01-350t21.37,8.62T510-320v50H800q12.75,0 21.37,8.63T830-239.99t-8.62,21.37T800-210H510v50q0,12.75-8.63,21.37T479.99-130t-21.37-8.62ZM160-210q-12.75,0-21.37-8.63T130-240.01t8.62-21.37T160-270H320q12.75,0 21.37,8.63T350-239.99t-8.62,21.37T320-210H160ZM298.62-378.63Q290-387.25 290-400v-50H160q-12.75,0-21.37-8.63T130-480.01t8.62-21.37T160-510H290v-50q0-12.75 8.63-21.37T320.01-590t21.37,8.62T350-560v160q0,12.75-8.63,21.37T319.99-370t-21.37-8.62ZM480-450q-12.75,0-21.37-8.63T450-480.01t8.62-21.37T480-510H800q12.75,0 21.37,8.63T830-479.99t-8.62,21.37T800-450H480ZM618.62-618.63Q610-627.25 610-640V-800q0-12.75 8.63-21.37T640.01-830t21.37,8.62T670-800v50H800q12.75,0 21.37,8.63T830-719.99t-8.62,21.37T800-690H670v50q0,12.75-8.63,21.37T639.99-610t-21.37-8.62ZM160-690q-12.75,0-21.37-8.63T130-720.01t8.62-21.37T160-750H480q12.75,0 21.37,8.63T510-719.99t-8.62,21.37T480-690H160Z"></path></symbol>
+  <symbol id="csg-icon-76" viewBox="0 -960 960 960" fill="currentColor"><path d="M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H362q14.46,0 27.81,5.62T413-758.92L471.92-700H787.69Q818-700 839-679t21,51.31v375.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-627.69q0-5.39-3.46-8.85T787.69-640H447.38l-76.54-76.54q-1.92-1.92-4.04-2.69T362.38-720H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,5.39 3.46,8.85t8.85,3.46ZM160-240q0,0 0-3.46t0-8.85V-707.69q0-5.39 0-8.85t0-3.46t0,0.77t0,2.69V-640q0,0 0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z"></path></symbol>
+  <symbol id="csg-icon-77" viewBox="0 -960 960 960" fill="currentColor"><path d="M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.92-605.08q8.31-8.31 20.88-8.5t21.27,8.5T693.77-584t-8.69,21.08L505.31-383.15q-5.62,5.62-11.85,7.92T480-372.92t-13.46-2.31Z"></path></symbol>
+  <symbol id="csg-icon-78" viewBox="0 -960 960 960" fill="currentColor"><path d="M85.39-150.77q-12.77,0-21.38-8.62t-8.62-21.38T64-202.15t21.38-8.62H874.61q12.77,0 21.38,8.62t8.62,21.38T896-159.39t-21.38,8.62H85.39Zm86.92-100q-30.31,0-51.31-21t-21-51.31V-738.46q0-30.31 21-51.31t51.31-21H787.69q30.31,0 51.31,21t21,51.31v415.38q0,30.31-21,51.31t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-738.46q0-4.62-3.85-8.46t-8.46-3.85H172.31q-4.62,0-8.46,3.85T160-738.46v415.38q0,4.62 3.85,8.46t8.46,3.85Zm-12.31,0q0,0 0-3.85t0-8.46V-738.46q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v415.38q0,4.62 0,8.46t0,3.85Z"></path></symbol>
+  <symbol id="csg-icon-82" viewBox="0 -960 960 960" fill="currentColor"><path d="M502.92-344.77q9.38-9.38 9.38-22.92t-9.38-22.92T480-400t-22.92,9.38t-9.38,22.92t9.38,22.92T480-335.39t22.92-9.38ZM450-471.54h60V-664.61H450v193.08Zm30,370.77Q350.23-136.16 265.12-253.54T180-516V-746.15L480-858.46L780-746.15V-516q0,145.08-85.11,262.46T480-100.77ZM480-164q104-33 172-132t68-220V-705L480-794.62L240-705v189q0,121 68,220T480-164Zm0-315.62Z"></path></symbol>
+  <symbol id="csg-icon-84" viewBox="0 -960 960 960" fill="currentColor"><path d="M665.08-450H180v-60H665.08L437.23-737.85L480-780L780-480L480-180l-42.77-42.15L665.08-450Z"></path></symbol>
+  <symbol id="csg-icon-85" viewBox="0 -960 960 960" fill="currentColor"><path d="M212.31-140q-29.92,0-51.11-21.19T140-212.31V-747.69q0-29.92 21.19-51.11T212.31-820H747.69q29.92,0 51.11,21.19T820-747.69v535.38q0,29.92-21.19,51.11T747.69-140H212.31ZM380-200H747.69q4.62,0 8.46-3.85t3.85-8.46V-747.69q0-4.62-3.85-8.46T747.69-760H380v560Z"></path></symbol>
+  <symbol id="csg-icon-86" viewBox="0 -960 960 960" fill="currentColor"><path d="M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z"></path></symbol>
+  <symbol id="csg-icon-87" viewBox="0 -960 960 960" fill="currentColor"><path d="M212.31-140q-29.92,0-51.11-21.19T140-212.31V-747.69q0-29.92 21.19-51.11T212.31-820H747.69q29.92,0 51.11,21.19T820-747.69v535.38q0,29.92-21.19,51.11T747.69-140H212.31ZM640-200H747.69q4.62,0 8.46,0t3.85,0V-747.69q0-4.62-3.85-8.46T747.69-760H640v560Zm-60,0V-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85H580Zm60,0H747.69q4.62,0 8.46,0t3.85,0t-3.85,0t-8.46,0H640Z"></path></symbol>
+</svg>
+
+  <div id="root">
+    <div id="csg-viewport" class="relative w-screen h-[100dvh] overflow-hidden flex flex-col">
+
+      <!-- 1. Top Browser Tab Strip using verbatim live.css:4669-5525 .agy-tab classes + @ui-chrome window controls -->
+      <div id="agy-browser-tabstrip" class="agy-tabstrip--top" role="tablist" aria-label="Open conversations">
+        <div class="agy-tabstrip-viewport" style="display:flex;align-items:center;flex:1 1 auto;min-width:0;gap:4px;">
+          <div class="agy-tabstrip-tabs">
+      <div class="agy-tab" role="tab" tabindex="0" data-active="1" data-running="0" aria-selected="true"><span class="agy-tab-title">New Conversation</span><button type="button" class="agy-tab-close" aria-label="Close tab"><svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6" /></svg></button></div>
+          </div>
+          <button id="tabstrip-new-tab" type="button" class="agy-tabstrip-new" aria-label="New tab"><svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-00" /></svg></button>
+        </div>
+        <div class="agy-tabstrip-wincontrols" data-testid="custom-window-controls" data-window-controls=""><button type="button" class="agy-tabstrip-winbtn agy-tabstrip-winbtn--min" data-testid="window-control-minimize" aria-label="Minimize" title="Minimize"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 6.5h10"/></svg></button><button type="button" class="agy-tabstrip-winbtn agy-tabstrip-winbtn--max" data-testid="window-control-maximize" aria-label="Maximize" title="Maximize"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="1.5" width="10" height="10" rx="1.6"/></svg></button><button type="button" class="agy-tabstrip-winbtn agy-tabstrip-winbtn--close" data-testid="window-control-close" aria-label="Close" title="Close"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l9 9M11 2l-9 9"/></svg></button></div>
+      </div>
+
+      <!-- Main IDE Workbench Body -->
+      <div class="flex-1 min-h-0 w-full relative">
+        <div id="csg-theme-root" class="h-full w-full dark">
+          <div id="agy-shell" class="agy-shell self-start h-full w-full flex flex-col bg-background browser-hole-ancestor">
+            <div id="agy-inset-shell" class="flex-1 flex min-w-0 min-h-0 relative agy-inset-shell browser-hole-ancestor bg-[var(--shell-canvas)]">
+
+              <!-- 2. Top-left Header Cluster: Logo mark + dropdown, sidebar toggle, back/forward, search (#316 item 2) -->
+              <div id="top-left-cluster" class="absolute left-0 top-0 flex items-center shrink-0 z-50" style="height: 40px; padding-top: 0px;">
+                <div class="flex items-center gap-1 pl-2">
+                  <button id="app-logo-menu-trigger" type="button" data-testid="app-logo-menu-trigger" aria-label="Antigravity menu" aria-haspopup="menu" class="agy-button inline-flex items-center gap-0.5 px-1.5 h-7 rounded-lg bg-transparent text-foreground hover:bg-secondary cursor-pointer">
+                    <svg width="18" height="18" viewBox="0 0 180 180" fill="currentColor" aria-hidden="true"><use href="#csg-icon-72" /></svg>
+                    <svg width="12" height="12" fill="currentColor" aria-hidden="true" class="opacity-70"><use href="#csg-icon-77" /></svg>
+                  </button>
+                  <button id="sidebar-toggle" type="button" data-testid="sidebar-toggle" aria-label="Toggle Sidebar" aria-expanded="true" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                    <svg width="17" height="17" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><use href="#csg-icon-85" /></svg>
+                  </button>
+                  <button id="nav-back-button" type="button" aria-label="Back" disabled class="inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-muted-foreground opacity-40 cursor-default">
+                    <svg width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="m313-440 224 224-57 56-320-320 320-320 57 56-224 224h487v80H313Z"/></svg>
+                  </button>
+                  <button id="nav-forward-button" type="button" aria-label="Forward" disabled class="inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-muted-foreground opacity-40 cursor-default">
+                    <svg width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M647-440H160v-80h487L423-744l57-56 320 320-320 320-57-56 224-224Z"/></svg>
+                  </button>
+                  <button id="sidebar-search-button" type="button" data-testid="sidebar-search-button" aria-label="Search Conversations" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                    <svg width="17" height="17" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><use href="#csg-icon-86" /></svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Split layout: Left Sidebar + Main Sheet + Aux Panel -->
+              <div id="sidebar-split" data-testid="sidebar-split" class="relative flex w-full h-full outline-none">
+
+                <!-- 4. Left Sidebar: Nav + Projects + Conversations + Darcy Reed Ultra Footer (#316 items 4 & 5) -->
+                <div id="sidebar-pane-wrap" class="flex">
+                  <aside id="sidebar-pane" class="h-full w-full flex flex-col pb-2 bg-sidebar">
+                    <div id="sidebar-top-spacer" class="shrink-0 flex items-center pr-2" style="height: 40px;"></div>
+
+                    <div class="px-2">
+                      <nav id="sidebar-navigation-items" data-testid="sidebar-navigation-items" class="flex flex-col gap-1">
+                        <a id="new-conversation-button" href="/" data-testid="new-conversation-button" class="agy-button agy-button-custom csg-nav-accent inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer group/sidebar-button font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent ring-1 ring-inset ring-border" style="height: 32px;">
+                          <span class="shrink-0 flex items-center"><svg width="16" height="16" fill="currentColor" aria-hidden="true"><use href="#csg-icon-00" /></svg></span>
+                          <span class="truncate">New Conversation</span>
+                          <kbd data-testid="new-conversation-shortcut" aria-hidden="true" class="agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans ml-auto -mr-0.5 shrink-0 items-center justify-center hidden group-hover/sidebar-button:inline-flex">Ctrl+Shift+O</kbd>
+                        </a>
+
+                        <button id="automations-button" type="button" data-testid="automations-button" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted" style="height: 32px;">
+                          <span class="shrink-0 flex items-center"><svg width="16" height="16" fill="currentColor" aria-hidden="true"><use href="#csg-icon-01" /></svg></span>
+                          <span class="truncate">Automations</span>
+                        </button>
+
+                        <a id="plugins-button" href="#plugins" data-testid="plugins-button" class="agy-button agy-button-custom csg-nav-accent inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent hover:bg-sidebar-muted" style="height: 32px;">
+                          <span class="shrink-0 flex items-center"><svg width="16" height="16" fill="currentColor" aria-hidden="true"><use href="#csg-icon-02" /></svg></span>
+                          <span class="truncate">Plugins</span>
+                        </a>
+                      </nav>
+                    </div>
+
+                    <div id="sidebar-divider" class="mt-3 h-px shrink-0" style="background: var(--border);"></div>
+
+                    <div class="relative flex-1 min-h-0 overflow-y-auto outline-none flex flex-col py-2">
+                      <div id="conversation-list-sidebar" data-testid="conversation-list-sidebar" class="relative w-full h-full overflow-y-auto overscroll-none outline-none px-2">
+                        <div class="flex items-center justify-between select-none pl-2 py-1 pr-1">
+                          <h2 id="projects-section-header" class="text-xs select-none m-0 text-muted-foreground font-medium">Projects</h2>
+                        </div>
+                        <div id="csg-projects-list" data-state-driven="1" class="flex flex-col gap-0.5 mb-3"></div>
+
+                        <div class="flex items-center justify-between select-none pl-2 py-1 pr-1">
+                          <h2 id="conversations-section-header" class="text-xs select-none m-0 text-muted-foreground font-medium">Conversations</h2>
+                          <button type="button" aria-label="New conversation in section" class="inline-flex items-center justify-center w-5 h-5 rounded text-muted-foreground hover:text-foreground hover:bg-sidebar-muted cursor-pointer"><svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-00" /></svg></button>
+                        </div>
+                        <div id="csg-conversations-list" data-state-driven="1" class="flex flex-col gap-0.5"></div>
+                      </div>
+                    </div>
+
+                    <!-- 5. Sidebar Footer: @ui-accounts drop-in Darcy Reed Ultra profile row (#316 item 5, #325) -->
+                    <div id="sidebar-footer" class="flex flex-col gap-px pt-2 px-2" style="border-top: 1px solid var(--border);">
+                      <button
+  id="sidebar-account-footer-button"
+  type="button"
+  data-testid="sidebar-account-footer-button"
+  aria-label="Account menu: Darcy Reed, Ultra"
+  aria-haspopup="menu"
+  aria-expanded="false"
+  class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer group/sidebar-button rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted"
+  style="height: 32px;"
+>
+  <span
+    id="sidebar-account-avatar"
+    class="shrink-0 inline-flex items-center justify-center rounded-full overflow-hidden"
+    style="width: 24px; height: 24px;"
+  ><img class="agy-sidebar-profile-avatar h-full w-full object-cover" src="/assets/images/darcy-avatar.8e9769ba.png" alt="Darcy Reed" draggable="false" referrerpolicy="no-referrer" width="24" height="24" /></span>
+  <span class="min-w-0 flex-1 flex items-center gap-1 truncate text-left" style="font-size: 13px; line-height: 20px;">
+    <span id="sidebar-account-name" class="truncate font-medium text-foreground">Darcy Reed</span>
+    <span id="sidebar-account-tier" class="shrink-0 text-muted-foreground">&middot; Ultra</span>
+  </span>
+  <span id="sidebar-account-chevron" class="shrink-0 ml-auto flex items-center text-muted-foreground" aria-hidden="true">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+      <path d="M4.5 6.25L8 9.75L11.5 6.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+  </span>
+</button>
+                    </div>
+                  </aside>
+                </div>
+
+                <!-- 1px split divider -->
+                <div class="w-px shrink-0 h-full" style="background: var(--border);"></div>
+
+                <!-- Main Sheet -->
+                <div id="main-sheet" class="agy-sheet browser-hole-ancestor relative z-0 flex-1 flex flex-col min-w-0 min-h-0 overflow-x-clip h-full bg-transparent" style="padding-right: 8px; padding-bottom: 8px;">
+                  <!-- 2b. Right Header Controls: vertical dots, pencil, history clock, split panel (#316 item 2) -->
+                  <div class="shrink-0 flex items-center justify-end pr-1" style="height: 40px;">
+                    <div id="pane-titlebar-toolbar" data-testid="pane-titlebar-toolbar" class="agy-layout-vars flex items-center justify-end shrink-0 gap-1">
+                      <button id="titlebar-more-actions" type="button" data-testid="titlebar-more-actions" aria-label="More actions" aria-haspopup="menu" aria-expanded="false" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                        <svg width="17" height="17" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><use href="#csg-icon-04" /></svg>
+                      </button>
+                      <button id="titlebar-edit-button" type="button" aria-label="Quick edit" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 2.5l2 2L5 13H3v-2l8.5-8.5z" /></svg>
+                      </button>
+                      <button id="titlebar-history-button" type="button" aria-label="History" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                        <svg width="16" height="16" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><use href="#csg-icon-01" /></svg>
+                      </button>
+                      <button id="toggle-aux-sidebar" type="button" data-testid="toggle-aux-sidebar" aria-label="Toggle Side Panel" aria-expanded="false" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                        <svg width="17" height="17" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><use href="#csg-icon-87" /></svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- 7. Home / NewRun Canvas over full-viewport WebGL threads shader -->
+                  <main id="agy-home" class="agy-home relative isolate w-full flex-1 min-h-0 flex flex-col items-center overflow-hidden rounded-xl border border-border">
+                    <div id="home-scroll" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4">
+                      <div id="home-greeting" data-testid="home-greeting" class="flex flex-col items-center select-none">
+                        <svg id="home-greeting-mark" width="112" height="112" viewBox="0 0 180 180" fill="none" aria-hidden="true" class="home-greeting-mark text-foreground transition-all"><use href="#csg-icon-72" /></svg>
+                        <h1 id="home-greeting-title" class="home-greeting-title text-3xl font-normal tracking-tight text-center text-foreground">Welcome back, Darcy. Where should we pick up?</h1>
+                      </div>
+                    </div>
+
+                    <div id="csg-slot-chat" class="hidden relative z-[1] w-full flex-1 min-h-0"></div>
+
+                    <!-- 6. NewRun Composer Dock with 1:1 main.js snow + frost canvas, main branch chip, mic icon, red circular send button -->
+                    <div id="csg-slot-composer" class="relative z-[2] shrink-0 w-full flex flex-col items-center px-4 pb-6">
+                      <div class="csg-composer-wrap" data-testid="holiday-snow-overlay" data-context-fraction="0.50">
+                        <div id="csg-composer-workspace-bar" data-only-destination="NewRun" class="csg-workspace-bar flex items-center gap-1 px-2 pb-1.5 text-xs text-secondary-foreground">
+                          <button id="csg-workspace-picker" type="button" aria-label="Select project" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-secondary text-secondary-foreground cursor-pointer">
+                            <svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-76" /></svg>
+                            <span id="csg-workspace-label">cantseegravity</span>
+                            <svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-77" /></svg>
+                          </button>
+                          <button id="csg-branch-picker" type="button" aria-label="Select branch" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-secondary text-secondary-foreground cursor-pointer">
+                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.5" /><circle cx="4.5" cy="12.5" r="1.5" /><circle cx="11.5" cy="6.5" r="1.5" /><path d="M4.5 5v6M11.5 8c0 2.5-3 3-7 3" /></svg>
+                            <span id="csg-branch-label">main</span>
+                            <svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-77" /></svg>
+                          </button>
+                        </div>
+                        <div class="relative w-full surface-composer">
+                          <canvas id="csg-snow-canvas" width="800" height="124" aria-hidden="true" style="position: absolute; left: -16px; top: -101px; width: calc(100% + 32px); height: 124px; pointer-events: none; z-index: 4;"></canvas>
+                          <div id="agent-input-box" data-testid="agent-input-box" class="surface-composer-card csg-composer-frame flex flex-col">
+                          <div data-testid="holiday-frost-overlay" aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]" style="z-index: 0;">
+                            <canvas id="csg-frost-canvas" width="768" height="118" class="absolute left-0 top-0 block w-full h-full"></canvas>
+                          </div>
+                          <input id="csg-shell-prompt" type="text" role="combobox" aria-label="Message input" placeholder="Ask anything, @ to mention, / for actions" class="csg-composer-input relative z-[1]" />
+                          <div class="relative z-[1] flex items-center justify-between px-2.5 pb-2.5 pt-1">
+                            <div class="flex items-center gap-1">
+                              <button type="button" aria-label="Add Context" class="inline-flex items-center justify-center h-7 w-7 rounded-lg text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer"><svg width="16" height="16" fill="currentColor" aria-hidden="true"><use href="#csg-icon-00" /></svg></button>
+                              <button type="button" aria-label="Select model, current: Orchestrator Gemini Neon Medium" class="inline-flex items-center gap-1.5 px-2 h-7 rounded-lg text-xs text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                                <svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="gemini" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="shrink-0 select-none agy-gemini-logo" style="display:block;width:14px;height:14px;"><defs><linearGradient id="shell-chip-agy-gem-base" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#EA4335"/><stop offset="35%" stop-color="#FBBC04"/><stop offset="68%" stop-color="#34A853"/><stop offset="100%" stop-color="#4285F4"/></linearGradient><radialGradient id="shell-chip-agy-gem-r" cx="50%" cy="6%" r="46%"><stop offset="0%" stop-color="#EA4335"/><stop offset="45%" stop-color="#EA4335" stop-opacity="0.85"/><stop offset="100%" stop-color="#EA4335" stop-opacity="0"/></radialGradient><radialGradient id="shell-chip-agy-gem-y" cx="6%" cy="50%" r="46%"><stop offset="0%" stop-color="#FBBC04"/><stop offset="45%" stop-color="#FBBC04" stop-opacity="0.85"/><stop offset="100%" stop-color="#FBBC04" stop-opacity="0"/></radialGradient><radialGradient id="shell-chip-agy-gem-g" cx="50%" cy="94%" r="46%"><stop offset="0%" stop-color="#34A853"/><stop offset="45%" stop-color="#34A853" stop-opacity="0.85"/><stop offset="100%" stop-color="#34A853" stop-opacity="0"/></radialGradient><radialGradient id="shell-chip-agy-gem-b" cx="94%" cy="50%" r="46%"><stop offset="0%" stop-color="#4285F4"/><stop offset="45%" stop-color="#4285F4" stop-opacity="0.85"/><stop offset="100%" stop-color="#4285F4" stop-opacity="0"/></radialGradient></defs><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#shell-chip-agy-gem-base)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#shell-chip-agy-gem-r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#shell-chip-agy-gem-y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#shell-chip-agy-gem-g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#shell-chip-agy-gem-b)"/></svg>
+                                <span class="font-medium text-foreground">Orchestrator</span>
+                                <span>Gemini Neon Medium</span>
+                              </button>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                              <button type="button" aria-label="Agent permissions preset selector, current: Turbo" class="inline-flex items-center gap-1 px-2 h-7 rounded-lg text-xs text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                                <svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-82" /></svg>
+                                <span>Turbo</span>
+                                <svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-77" /></svg>
+                              </button>
+                              <button id="csg-shell-mic" type="button" aria-label="Voice input" class="inline-flex items-center justify-center h-7 w-7 rounded-lg text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5" /><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5M5.5 14.5h5" /></svg>
+                              </button>
+                              <button id="csg-shell-send" type="button" aria-label="Send message" class="csg-send-btn"><svg width="16" height="16" fill="currentColor" aria-hidden="true"><use href="#csg-icon-84" /></svg></button>
+                            </div>
+                          </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </main>
+                </div>
+
+                <!-- Aux Right Side Panel -->
+                <div id="aux-side-panel-wrap" class="flex">
+                  <aside id="aux-side-panel" class="h-full w-full flex flex-col bg-sidebar browser-hole-ancestor">
+                    <div class="agy-layout-vars shrink-0 flex items-center gap-0.5 border-b pl-1.5" style="height: 40px; border-color: var(--border);"></div>
+                    <div id="csg-slot-aux" class="flex-grow basis-0 overflow-hidden"></div>
+                  </aside>
+                </div>
+
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Overlay mount slots for peer surfaces (@ui-menus, @ui-settings) -->
+  <div id="csg-slot-menus"></div>
+  <div id="csg-slot-settings"></div>
+
+  <!-- Non-blocking post-paint hydration bridge (zero idle timers) -->
+  <script type="module" defer src="shell_hydrate.js"></script>
+</body>
+</html>

@@ -1,0 +1,334 @@
+/*
+ * First-byte SSR HTML generator for web/ui/shell/index.html.
+ * Pure Node.js standard library, zero npm dependencies.
+ * Consumes:
+ *   - getHeadTags({ deferJetbox: true }) and getInlineSpriteMarkup() from web/ui/assets/delivery.mjs
+ *   - CSG_DEFAULT_APPEARANCE from web/ui/settings/settings_data.js (single source of truth)
+ * Paints the complete Antigravity Christmas + threads shell on byte 1 with
+ * zero spinner, zero external font CDN calls, and deduplicated inline SVG symbols.
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import zlib from "node:zlib";
+import { fileURLToPath } from "node:url";
+import { getHeadTags, getInlineSpriteMarkup } from "../assets/delivery.mjs";
+import { CSG_DEFAULT_APPEARANCE } from "../settings/settings_data.js";
+import { buildThemeCss } from "../settings/theme_presets.js";
+import { getTabstripWinControlsHtml, getTabstripWinControlsCss } from "../chrome/tabstrip_wincontrols.mjs";
+import { getFamilyIconSvg } from "../brand/delivery.mjs";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const headTags = getHeadTags({ deferJetbox: true });
+const rawInlineSprite = getInlineSpriteMarkup();
+const winControlsHtml = getTabstripWinControlsHtml();
+const winControlsCss = getTabstripWinControlsCss();
+const defaultThemeCss = buildThemeCss(CSG_DEFAULT_APPEARANCE.theme);
+const orchestratorFamilySvg = getFamilyIconSvg("orchestrator", { idPrefix: "shell-chip-" });
+const sidebarFooterHtml = fs
+  .readFileSync(path.join(__dirname, "../accounts/sidebar_footer.html"), "utf8")
+  .replace(/<!--[\s\S]*?-->\s*/g, "")
+  .trim();
+
+function buildDedupedSprite(spriteMarkup, referencedIds) {
+  const symRe = /<symbol\s+id="([^"]+)"([^>]*)>([\s\S]*?)<\/symbol>/g;
+  const allSyms = new Map();
+  let m;
+  while ((m = symRe.exec(spriteMarkup)) !== null) {
+    allSyms.set(m[1], { attrs: m[2], body: m[3].trim() });
+  }
+  const preferredOrder = [
+    "csg-icon-72",
+    "csg-icon-70",
+    "csg-icon-33",
+    ...referencedIds,
+  ];
+  const bodyToCanonicalId = new Map();
+  const idAlias = new Map();
+  const keptSymbols = [];
+  for (const id of preferredOrder) {
+    if (idAlias.has(id) || !allSyms.has(id)) continue;
+    const sym = allSyms.get(id);
+    const key = `${sym.attrs}|${sym.body}`;
+    if (bodyToCanonicalId.has(key)) {
+      idAlias.set(id, bodyToCanonicalId.get(key));
+    } else {
+      bodyToCanonicalId.set(key, id);
+      idAlias.set(id, id);
+      keptSymbols.push(`  <symbol id="${id}"${sym.attrs}>${sym.body}</symbol>`);
+    }
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">\n${keptSymbols.join("\n")}\n</svg>`;
+  return { svg, idAlias, uniqueCount: keptSymbols.length };
+}
+
+const SHELL_ICON_IDS = [
+  "csg-icon-00", "csg-icon-01", "csg-icon-02", "csg-icon-04", "csg-icon-05",
+  "csg-icon-33", "csg-icon-70", "csg-icon-71", "csg-icon-72", "csg-icon-76",
+  "csg-icon-77", "csg-icon-78", "csg-icon-79", "csg-icon-80", "csg-icon-81",
+  "csg-icon-82", "csg-icon-83", "csg-icon-84", "csg-icon-85", "csg-icon-86",
+  "csg-icon-87",
+];
+
+const { svg: inlineSprite, idAlias, uniqueCount: uniqueSymbolCount } =
+  buildDedupedSprite(rawInlineSprite, SHELL_ICON_IDS);
+
+function iconUse(id, size, cls = "") {
+  const canonical = idAlias.get(id) || id;
+  const c = cls ? ` class="${cls}"` : "";
+  return `<svg width="${size}" height="${size}" fill="currentColor" aria-hidden="true"${c}><use href="#${canonical}" /></svg>`;
+}
+
+/* State-driven tab list: byte-1 renders only the active session tab with real .agy-tab-close; runtime populates additional tabs from real state. */
+const INITIAL_TABS = [
+  { label: "New Conversation", active: true, running: false },
+];
+
+const tabsHtml = INITIAL_TABS.map((t) => {
+  return `      <div class="agy-tab" role="tab" tabindex="0" data-active="${t.active ? "1" : "0"}" data-running="${t.running ? "1" : "0"}" aria-selected="${t.active ? "true" : "false"}"><span class="agy-tab-title">${t.label}</span><button type="button" class="agy-tab-close" aria-label="Close tab"><svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6" /></svg></button></div>`;
+}).join("\n");
+
+const html = `<!doctype html>
+<html lang="en" class="dark agy-bg-active agy-bg-glass agy-custom-theme-active" data-csg-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-agy-wallpaper="${CSG_DEFAULT_APPEARANCE.wallpaper}" data-agy-browser-tabs="${CSG_DEFAULT_APPEARANCE.browserTabs}" data-agy-tabbar-enabled="1" data-agy-tabbar-pos="${CSG_DEFAULT_APPEARANCE.browserTabs}" data-agy-sidebar="${CSG_DEFAULT_APPEARANCE.sidebar}" data-agy-sidebar-visible="1" style="color-scheme: dark;">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, interactive-widget=resizes-content" />
+  <title>Antigravity</title>
+${headTags}
+  <link rel="stylesheet" href="shell_append.css" />
+  <style id="agy-theme-style">${defaultThemeCss}</style>
+  <style>${winControlsCss}</style>
+</head>
+<body class="dark" data-agy-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-csg-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-agy-font="google-sans" data-csg-destination="Home">
+  <!-- Full-viewport 1:1 WebGL threads ribbon shader canvas (backgrounds.js:709-815) behind frosted glass panels -->
+  <canvas id="agy-bg-canvas" aria-hidden="true"></canvas>
+
+  <!-- Deduplicated inline SVG sprite (${uniqueSymbolCount} unique canonical symbols, zero duplicate paths) -->
+  ${inlineSprite}
+
+  <div id="root">
+    <div id="csg-viewport" class="relative w-screen h-[100dvh] overflow-hidden flex flex-col">
+
+      <!-- 1. Top Browser Tab Strip using verbatim live.css:4669-5525 .agy-tab classes + @ui-chrome window controls -->
+      <div id="agy-browser-tabstrip" class="agy-tabstrip--top" role="tablist" aria-label="Open conversations">
+        <div class="agy-tabstrip-viewport" style="display:flex;align-items:center;flex:1 1 auto;min-width:0;gap:4px;">
+          <div class="agy-tabstrip-tabs">
+${tabsHtml}
+          </div>
+          <button id="tabstrip-new-tab" type="button" class="agy-tabstrip-new" aria-label="New tab">${iconUse("csg-icon-00", 14)}</button>
+        </div>
+        ${winControlsHtml}
+      </div>
+
+      <!-- Main IDE Workbench Body -->
+      <div class="flex-1 min-h-0 w-full relative">
+        <div id="csg-theme-root" class="h-full w-full dark">
+          <div id="agy-shell" class="agy-shell self-start h-full w-full flex flex-col bg-background browser-hole-ancestor">
+            <div id="agy-inset-shell" class="flex-1 flex min-w-0 min-h-0 relative agy-inset-shell browser-hole-ancestor bg-[var(--shell-canvas)]">
+
+              <!-- 2. Top-left Header Cluster: Logo mark + dropdown, sidebar toggle, back/forward, search (#316 item 2) -->
+              <div id="top-left-cluster" class="absolute left-0 top-0 flex items-center shrink-0 z-50" style="height: 40px; padding-top: 0px;">
+                <div class="flex items-center gap-1 pl-2">
+                  <button id="app-logo-menu-trigger" type="button" data-testid="app-logo-menu-trigger" aria-label="Antigravity menu" aria-haspopup="menu" class="agy-button inline-flex items-center gap-0.5 px-1.5 h-7 rounded-lg bg-transparent text-foreground hover:bg-secondary cursor-pointer">
+                    <svg width="18" height="18" viewBox="0 0 180 180" fill="currentColor" aria-hidden="true"><use href="#csg-icon-72" /></svg>
+                    ${iconUse("csg-icon-77", 12, "opacity-70")}
+                  </button>
+                  <button id="sidebar-toggle" type="button" data-testid="sidebar-toggle" aria-label="Toggle Sidebar" aria-expanded="true" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                    ${iconUse("csg-icon-85", 17, "pointer-events-none outline-none")}
+                  </button>
+                  <button id="nav-back-button" type="button" aria-label="Back" disabled class="inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-muted-foreground opacity-40 cursor-default">
+                    <svg width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="m313-440 224 224-57 56-320-320 320-320 57 56-224 224h487v80H313Z"/></svg>
+                  </button>
+                  <button id="nav-forward-button" type="button" aria-label="Forward" disabled class="inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-muted-foreground opacity-40 cursor-default">
+                    <svg width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M647-440H160v-80h487L423-744l57-56 320 320-320 320-57-56 224-224Z"/></svg>
+                  </button>
+                  <button id="sidebar-search-button" type="button" data-testid="sidebar-search-button" aria-label="Search Conversations" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                    ${iconUse("csg-icon-86", 17, "pointer-events-none outline-none")}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Split layout: Left Sidebar + Main Sheet + Aux Panel -->
+              <div id="sidebar-split" data-testid="sidebar-split" class="relative flex w-full h-full outline-none">
+
+                <!-- 4. Left Sidebar: Nav + Projects + Conversations + Darcy Reed Ultra Footer (#316 items 4 & 5) -->
+                <div id="sidebar-pane-wrap" class="flex">
+                  <aside id="sidebar-pane" class="h-full w-full flex flex-col pb-2 bg-sidebar">
+                    <div id="sidebar-top-spacer" class="shrink-0 flex items-center pr-2" style="height: 40px;"></div>
+
+                    <div class="px-2">
+                      <nav id="sidebar-navigation-items" data-testid="sidebar-navigation-items" class="flex flex-col gap-1">
+                        <a id="new-conversation-button" href="/" data-testid="new-conversation-button" class="agy-button agy-button-custom csg-nav-accent inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer group/sidebar-button font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent ring-1 ring-inset ring-border" style="height: 32px;">
+                          <span class="shrink-0 flex items-center">${iconUse("csg-icon-00", 16)}</span>
+                          <span class="truncate">New Conversation</span>
+                          <kbd data-testid="new-conversation-shortcut" aria-hidden="true" class="agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans ml-auto -mr-0.5 shrink-0 items-center justify-center hidden group-hover/sidebar-button:inline-flex">Ctrl+Shift+O</kbd>
+                        </a>
+
+                        <button id="automations-button" type="button" data-testid="automations-button" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted" style="height: 32px;">
+                          <span class="shrink-0 flex items-center">${iconUse("csg-icon-01", 16)}</span>
+                          <span class="truncate">Automations</span>
+                        </button>
+
+                        <a id="plugins-button" href="#plugins" data-testid="plugins-button" class="agy-button agy-button-custom csg-nav-accent inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent hover:bg-sidebar-muted" style="height: 32px;">
+                          <span class="shrink-0 flex items-center">${iconUse("csg-icon-02", 16)}</span>
+                          <span class="truncate">Plugins</span>
+                        </a>
+                      </nav>
+                    </div>
+
+                    <div id="sidebar-divider" class="mt-3 h-px shrink-0" style="background: var(--border);"></div>
+
+                    <div class="relative flex-1 min-h-0 overflow-y-auto outline-none flex flex-col py-2">
+                      <div id="conversation-list-sidebar" data-testid="conversation-list-sidebar" class="relative w-full h-full overflow-y-auto overscroll-none outline-none px-2">
+                        <div class="flex items-center justify-between select-none pl-2 py-1 pr-1">
+                          <h2 id="projects-section-header" class="text-xs select-none m-0 text-muted-foreground font-medium">Projects</h2>
+                        </div>
+                        <div id="csg-projects-list" data-state-driven="1" class="flex flex-col gap-0.5 mb-3"></div>
+
+                        <div class="flex items-center justify-between select-none pl-2 py-1 pr-1">
+                          <h2 id="conversations-section-header" class="text-xs select-none m-0 text-muted-foreground font-medium">Conversations</h2>
+                          <button type="button" aria-label="New conversation in section" class="inline-flex items-center justify-center w-5 h-5 rounded text-muted-foreground hover:text-foreground hover:bg-sidebar-muted cursor-pointer">${iconUse("csg-icon-00", 14)}</button>
+                        </div>
+                        <div id="csg-conversations-list" data-state-driven="1" class="flex flex-col gap-0.5"></div>
+                      </div>
+                    </div>
+
+                    <!-- 5. Sidebar Footer: @ui-accounts drop-in Darcy Reed Ultra profile row (#316 item 5, #325) -->
+                    <div id="sidebar-footer" class="flex flex-col gap-px pt-2 px-2" style="border-top: 1px solid var(--border);">
+                      ${sidebarFooterHtml}
+                    </div>
+                  </aside>
+                </div>
+
+                <!-- 1px split divider -->
+                <div class="w-px shrink-0 h-full" style="background: var(--border);"></div>
+
+                <!-- Main Sheet -->
+                <div id="main-sheet" class="agy-sheet browser-hole-ancestor relative z-0 flex-1 flex flex-col min-w-0 min-h-0 overflow-x-clip h-full bg-transparent" style="padding-right: 8px; padding-bottom: 8px;">
+                  <!-- 2b. Right Header Controls: vertical dots, pencil, history clock, split panel (#316 item 2) -->
+                  <div class="shrink-0 flex items-center justify-end pr-1" style="height: 40px;">
+                    <div id="pane-titlebar-toolbar" data-testid="pane-titlebar-toolbar" class="agy-layout-vars flex items-center justify-end shrink-0 gap-1">
+                      <button id="titlebar-more-actions" type="button" data-testid="titlebar-more-actions" aria-label="More actions" aria-haspopup="menu" aria-expanded="false" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                        ${iconUse("csg-icon-71", 17, "pointer-events-none outline-none")}
+                      </button>
+                      <button id="titlebar-edit-button" type="button" aria-label="Quick edit" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 2.5l2 2L5 13H3v-2l8.5-8.5z" /></svg>
+                      </button>
+                      <button id="titlebar-history-button" type="button" aria-label="History" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                        ${iconUse("csg-icon-01", 16, "pointer-events-none outline-none")}
+                      </button>
+                      <button id="toggle-aux-sidebar" type="button" data-testid="toggle-aux-sidebar" aria-label="Toggle Side Panel" aria-expanded="false" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                        ${iconUse("csg-icon-87", 17, "pointer-events-none outline-none")}
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- 7. Home / NewRun Canvas over full-viewport WebGL threads shader -->
+                  <main id="agy-home" class="agy-home relative isolate w-full flex-1 min-h-0 flex flex-col items-center overflow-hidden rounded-xl border border-border">
+                    <div id="home-scroll" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4">
+                      <div id="home-greeting" data-testid="home-greeting" class="flex flex-col items-center select-none">
+                        <svg id="home-greeting-mark" width="112" height="112" viewBox="0 0 180 180" fill="none" aria-hidden="true" class="home-greeting-mark text-foreground transition-all"><use href="#csg-icon-72" /></svg>
+                        <h1 id="home-greeting-title" class="home-greeting-title text-3xl font-normal tracking-tight text-center text-foreground">Welcome back, Darcy. Where should we pick up?</h1>
+                      </div>
+                    </div>
+
+                    <div id="csg-slot-chat" class="hidden relative z-[1] w-full flex-1 min-h-0"></div>
+
+                    <!-- 6. NewRun Composer Dock with 1:1 main.js snow + frost canvas, main branch chip, mic icon, red circular send button -->
+                    <div id="csg-slot-composer" class="relative z-[2] shrink-0 w-full flex flex-col items-center px-4 pb-6">
+                      <div class="csg-composer-wrap" data-testid="holiday-snow-overlay" data-context-fraction="0.50">
+                        <div id="csg-composer-workspace-bar" data-only-destination="NewRun" class="csg-workspace-bar flex items-center gap-1 px-2 pb-1.5 text-xs text-secondary-foreground">
+                          <button id="csg-workspace-picker" type="button" aria-label="Select project" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-secondary text-secondary-foreground cursor-pointer">
+                            ${iconUse("csg-icon-76", 14)}
+                            <span id="csg-workspace-label">cantseegravity</span>
+                            ${iconUse("csg-icon-77", 14)}
+                          </button>
+                          <button id="csg-branch-picker" type="button" aria-label="Select branch" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-secondary text-secondary-foreground cursor-pointer">
+                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.5" /><circle cx="4.5" cy="12.5" r="1.5" /><circle cx="11.5" cy="6.5" r="1.5" /><path d="M4.5 5v6M11.5 8c0 2.5-3 3-7 3" /></svg>
+                            <span id="csg-branch-label">main</span>
+                            ${iconUse("csg-icon-79", 14)}
+                          </button>
+                        </div>
+                        <div class="relative w-full surface-composer">
+                          <canvas id="csg-snow-canvas" width="800" height="124" aria-hidden="true" style="position: absolute; left: -16px; top: -101px; width: calc(100% + 32px); height: 124px; pointer-events: none; z-index: 4;"></canvas>
+                          <div id="agent-input-box" data-testid="agent-input-box" class="surface-composer-card csg-composer-frame flex flex-col">
+                          <div data-testid="holiday-frost-overlay" aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]" style="z-index: 0;">
+                            <canvas id="csg-frost-canvas" width="768" height="118" class="absolute left-0 top-0 block w-full h-full"></canvas>
+                          </div>
+                          <input id="csg-shell-prompt" type="text" role="combobox" aria-label="Message input" placeholder="Ask anything, @ to mention, / for actions" class="csg-composer-input relative z-[1]" />
+                          <div class="relative z-[1] flex items-center justify-between px-2.5 pb-2.5 pt-1">
+                            <div class="flex items-center gap-1">
+                              <button type="button" aria-label="Add Context" class="inline-flex items-center justify-center h-7 w-7 rounded-lg text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">${iconUse("csg-icon-80", 16)}</button>
+                              <button type="button" aria-label="Select model, current: Orchestrator Gemini Neon Medium" class="inline-flex items-center gap-1.5 px-2 h-7 rounded-lg text-xs text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                                ${orchestratorFamilySvg}
+                                <span class="font-medium text-foreground">Orchestrator</span>
+                                <span>Gemini Neon Medium</span>
+                              </button>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                              <button type="button" aria-label="Agent permissions preset selector, current: Turbo" class="inline-flex items-center gap-1 px-2 h-7 rounded-lg text-xs text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                                ${iconUse("csg-icon-82", 14)}
+                                <span>Turbo</span>
+                                ${iconUse("csg-icon-83", 14)}
+                              </button>
+                              <button id="csg-shell-mic" type="button" aria-label="Voice input" class="inline-flex items-center justify-center h-7 w-7 rounded-lg text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5" /><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5M5.5 14.5h5" /></svg>
+                              </button>
+                              <button id="csg-shell-send" type="button" aria-label="Send message" class="csg-send-btn">${iconUse("csg-icon-84", 16)}</button>
+                            </div>
+                          </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </main>
+                </div>
+
+                <!-- Aux Right Side Panel -->
+                <div id="aux-side-panel-wrap" class="flex">
+                  <aside id="aux-side-panel" class="h-full w-full flex flex-col bg-sidebar browser-hole-ancestor">
+                    <div class="agy-layout-vars shrink-0 flex items-center gap-0.5 border-b pl-1.5" style="height: 40px; border-color: var(--border);"></div>
+                    <div id="csg-slot-aux" class="flex-grow basis-0 overflow-hidden"></div>
+                  </aside>
+                </div>
+
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Overlay mount slots for peer surfaces (@ui-menus, @ui-settings) -->
+  <div id="csg-slot-menus"></div>
+  <div id="csg-slot-settings"></div>
+
+  <!-- Non-blocking post-paint hydration bridge (zero idle timers) -->
+  <script type="module" defer src="shell_hydrate.js"></script>
+</body>
+</html>
+`;
+
+const outPath = path.join(__dirname, "index.html");
+fs.writeFileSync(outPath, html, "utf8");
+
+const rawBuf = Buffer.from(html, "utf8");
+const gzBuf = zlib.gzipSync(rawBuf, { level: 6 });
+const brBuf = zlib.brotliCompressSync(rawBuf);
+const appendBuf = fs.readFileSync(path.join(__dirname, "shell_append.css"));
+const appendGz = zlib.gzipSync(appendBuf, { level: 6 });
+const appendBr = zlib.brotliCompressSync(appendBuf);
+
+console.log(JSON.stringify({
+  outPath: "web/ui/shell/index.html",
+  appearance: CSG_DEFAULT_APPEARANCE,
+  htmlBytes: { raw: rawBuf.length, gzip: gzBuf.length, brotli: brBuf.length },
+  appendCssBytes: { raw: appendBuf.length, gzip: appendGz.length, brotli: appendBr.length },
+  uniqueSymbolCount,
+  containsWelcomeDarcy: html.includes("Welcome back, Darcy. Where should we pick up?"),
+  usesSpriteMark72: html.includes('href="#csg-icon-72"'),
+  defersJetbox: html.includes('rel="preload" as="style"')
+}, null, 2));
