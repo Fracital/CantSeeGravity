@@ -44,7 +44,7 @@ Verdicts: identical=40, differing=3, missing=0
 | qr | @orchestrator | 8 | 8 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
 | remote | @Main Worker | 5 | 5 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
 | settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 0 | identical |
-| shell | @ui-shell | 153 | 165 | 0 / 12 | 0 / 11 | 0 / 0 / 0 | 0 | differing |
+| shell | @ui-shell | 153 | 170 | 0 / 17 | 0 / 11 | 0 / 0 / 0 | 37 | differing |
 | shortcut-runtime | @shortcut-runtime | 1 | 1 | 0 / 0 | 0 / 126 | 0 / 0 / 0 | 0 | identical |
 | shortcuts | @ui-shortcuts | 16 | 16 | 0 / 0 | 0 / 114 | 0 / 0 / 0 | 1 | identical |
 | sidebar | @ui-sidebar | 101 | 101 | 0 / 0 | 0 / 30 | 0 / 0 / 0 | 0 | identical |
@@ -58,11 +58,11 @@ Verdicts: identical=40, differing=3, missing=0
 - Worst geometry delta (29/39 nodes matched in live DOM): csg-act-time-0 (src/uikit/chat/csg_uikit_chat.c:177) C=[1039.3,1108.58,214.64,17.14] JS=[1039.3,1108.91,201.52,17.14] max_delta=13.12px
 
 ### shell (@ui-shell) - differing
-- JS-only nodes (12): breadcrumb-segment (web/ui/shell/shell_hydrate.js:1995), conversation-navigator (web/ui/shell/shell_hydrate.js:2011), conversation-navigator-group (web/ui/shell/shell_hydrate.js:2018), conversation-navigator-turn (web/ui/shell/shell_hydrate.js:2024), csg-plugins-view (web/ui/shell/shell_hydrate.js:2584), customization-card (web/ui/shell/shell_hydrate.js:2606) ...
-- Worst geometry delta (138/153 nodes matched in live DOM): root (src/uikit/shell/csg_uikit_shell.c:15) C=[0,36,1829,947] JS=[0,36,1829,947] max_delta=0px
+- JS-only nodes (17): csg-sidebar-ssh-footer (web/ui/shell/shell_hydrate.js:3202), sidebar-ssh-host-button (web/ui/shell/shell_hydrate.js:3204), titlebar-more-menu (web/ui/shell/shell_hydrate.js:1484), breadcrumb-segment (web/ui/shell/shell_hydrate.js:2061), conversation-navigator (web/ui/shell/shell_hydrate.js:2077), conversation-navigator-group (web/ui/shell/shell_hydrate.js:2084) ...
+- Worst geometry delta (138/153 nodes matched in live DOM): conversation-list-sidebar (src/uikit/shell/csg_uikit_shell.c:80) C=[0,204,256,715] JS=[0,204,256,678] max_delta=37px
 - Capture geometry deltas (1): antigravity.agentSidePanelInputBox (src/uikit/shell/csg_uikit_shell.c:550) C=[655.5,873,768,86] cap[817]=[655,833,768,118] delta=40px
 
 ### terminal (@ui-terminal) - differing
-- JS-only nodes (14): status-loading-spinner (web/ui/terminal/overview_panel.js:51), subagent-node (web/ui/terminal/overview_panel.js:58), subagent-stop (web/ui/terminal/overview_panel.js:62), overview-panel-host (web/ui/terminal/overview_panel.js:71), overview-panel-settled-sentinel (web/ui/terminal/overview_panel.js:73), overview-panel-host-gutter (web/ui/terminal/overview_panel.js:74) ...
+- JS-only nodes (14): status-loading-spinner (web/ui/terminal/overview_panel.js:64), subagent-node (web/ui/terminal/overview_panel.js:71), subagent-stop (web/ui/terminal/overview_panel.js:75), overview-panel-host (web/ui/terminal/overview_panel.js:123), overview-panel-settled-sentinel (web/ui/terminal/overview_panel.js:125), overview-panel-host-gutter (web/ui/terminal/overview_panel.js:126) ...
 - Worst geometry delta (39/39 nodes matched in live DOM): bottom-terminal-panel (src/uikit/terminal/csg_uikit_terminal.c:26) C=[0,663,1829,320] JS=[0,663,1829,320] max_delta=0px
 

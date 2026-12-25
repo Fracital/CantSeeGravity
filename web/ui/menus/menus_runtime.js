@@ -22,6 +22,7 @@ import {
   ALL_MENUS,
   CONTEXT_MENU_REGISTRY,
   CONVERSATION_CONTEXT_MENU,
+  TITLEBAR_MORE_MENU,
   bindContextMenus,
   executeMenuAction,
   renderContextMenu
@@ -29,7 +30,7 @@ import {
 
 const TRIGGER_MAP = Object.freeze([
   { selector: "[aria-label='Antigravity menu']", menuId: "app_logo_menu", side: "bottom", align: "start" },
-  { selector: "[aria-label='More actions']", menuId: "header_more_menu", side: "bottom", align: "end" },
+  { selector: "[aria-label='More actions']", menuId: "titlebar_more_menu", side: "bottom", align: "end", verbatimCtx: true },
   { selector: "[aria-label^='Select project']", menuId: "workspace_picker", side: "top", align: "start" },
   { selector: "[aria-label='Select branch'], [aria-label='Select Environment']", menuId: "jj_worktree_menu", side: "top", align: "start" },
   { selector: "[aria-label='Add Context']", menuId: "composer_plus_menu", side: "top", align: "start" },
@@ -257,10 +258,17 @@ export function openMenuForTrigger(menuId, triggerEl, side, align) {
   if (!def) return null;
 
   let panel = null;
-  if (menuId === "conversation_context_menu" || def === CONVERSATION_CONTEXT_MENU) {
-    const tr = triggerEl ? triggerEl.getBoundingClientRect() : { left: 22, bottom: 205 };
+  if (
+    menuId === "conversation_context_menu" ||
+    menuId === "titlebar_more_menu" ||
+    def === CONVERSATION_CONTEXT_MENU ||
+    def === TITLEBAR_MORE_MENU
+  ) {
+    const tr = triggerEl ? triggerEl.getBoundingClientRect() : { left: 22, right: 202, bottom: 205 };
+    const menuW = def.panelRect?.w || 180;
+    const x = align === "end" ? tr.right - menuW : tr.left;
     panel = renderContextMenu(def, {
-      x: tr.left,
+      x,
       y: tr.bottom + 4,
       side: side || "bottom",
       align: align || "start",

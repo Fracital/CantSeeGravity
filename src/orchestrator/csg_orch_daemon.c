@@ -2057,6 +2057,177 @@ static size_t render_tools_catalog_json(const csg_mcp_client_t *mcp, char *out, 
 	return pos;
 }
 
+static void get_git_diff_shortstat(const char *repo_dir, int *out_files, int *out_added, int *out_removed) {
+	if (out_files) *out_files = 0;
+	if (out_added) *out_added = 0;
+	if (out_removed) *out_removed = 0;
+	if (!repo_dir || repo_dir[0] == '\0') return;
+
+	int pipefd[2];
+	if (pipe(pipefd) != 0) return;
+	pid_t pid = fork();
+	if (pid < 0) {
+		close(pipefd[0]);
+		close(pipefd[1]);
+		return;
+	}
+	if (pid == 0) {
+		close(pipefd[0]);
+		dup2(pipefd[1], STDOUT_FILENO);
+		int dn = open("/dev/null", O_WRONLY);
+		if (dn >= 0) {
+			dup2(dn, STDERR_FILENO);
+			close(dn);
+		}
+		close(pipefd[1]);
+		const char *argv_list[] = { "/usr/bin/git", "-C", repo_dir, "diff", "--shortstat", NULL };
+		execv("/usr/bin/git", (char *const *)argv_list);
+		_exit(127);
+	}
+	close(pipefd[1]);
+	char buf[256];
+	size_t tot = 0u;
+	while (tot + 1u < sizeof(buf)) {
+		ssize_t r = read(pipefd[0], buf + tot, sizeof(buf) - 1u - tot);
+		if (r <= 0) break;
+		tot += (size_t)r;
+	}
+	buf[tot] = '\0';
+	close(pipefd[0]);
+	int st = 0;
+	waitpid(pid, &st, 0);
+
+	/* Parse "N files changed, M insertions(+), K deletions(-)" */
+	const char *p = buf;
+	while (*p) {
+		while (*p && !isdigit((unsigned char)*p)) p++;
+		if (!*p) break;
+		int val = atoi(p);
+		while (*p && isdigit((unsigned char)*p)) p++;
+		while (*p == ' ') p++;
+		if (strncmp(p, "file", 4) == 0 && out_files) *out_files = val;
+		else if (strncmp(p, "insertion", 9) == 0 && out_added) *out_added = val;
+		else if (strncmp(p, "deletion", 8) == 0 && out_removed) *out_removed = val;
+		while (*p && *p != ',' && *p != '\n') p++;
+	}
+}
+
+static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap) {
+	char conv_id[80] = "";
+	if (conv_id_in && is_safe_conv_id(conv_id_in)) {
+		snprintf(conv_id, sizeof(conv_id), "%.79s", conv_id_in);
+	}
+	char repo_dir[256] = "/home/dev/src/cantseegravity";
+	int rev_files = 0, rev_added = 0, rev_removed = 0;
+	get_git_diff_shortstat(repo_dir, &rev_files, &rev_added, &rev_removed);
+
+	char ecid[112];
+	json_escape_into(conv_id, ecid, sizeof(ecid));
+	size_t pos = (size_t)snprintf(
+		out, cap,
+		"{\"ok\":true,\"conversation_id\":\"%s\","
+		"\"review\":{\"added\":%d,\"removed\":%d,\"files\":%d},"
+		"\"subagents\":{\"items\":[",
+		ecid, rev_added, rev_removed, rev_files
+	);
+
+	uint32_t sub_total = 0u, sub_running = 0u;
+	sqlite3 *db = NULL;
+	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
+	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
+		sqlite3_busy_timeout(db, 100);
+		const char *sql =
+			conv_id[0]
+			? "SELECT conversation_id, COALESCE(agent_name,''), COALESCE(title,''), COALESCE(status,'') "
+			  "FROM conversation_summaries WHERE parent_conversation_id = ? "
+			  "ORDER BY last_modified_time DESC LIMIT 64;"
+			: "SELECT conversation_id, COALESCE(agent_name,''), COALESCE(title,''), COALESCE(status,'') "
+			  "FROM conversation_summaries WHERE parent_conversation_id != '' "
+			  "ORDER BY last_modified_time DESC LIMIT 64;";
+		sqlite3_stmt *stmt = NULL;
+		if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
+			if (conv_id[0]) sqlite3_bind_text(stmt, 1, conv_id, -1, SQLITE_STATIC);
+			while (sqlite3_step(stmt) == SQLITE_ROW && pos + 384u < cap) {
+				const char *sid = (const char *)sqlite3_column_text(stmt, 0);
+				const char *aname = (const char *)sqlite3_column_text(stmt, 1);
+				const char *title = (const char *)sqlite3_column_text(stmt, 2);
+				const char *st = (const char *)sqlite3_column_text(stmt, 3);
+				bool is_run = (st && strstr(st, "RUNNING") != NULL);
+				if (is_run) sub_running++;
+				const char *disp = (aname && aname[0]) ? aname : ((title && title[0]) ? title : "worker");
+				char esid[96], ename[128], erole[128];
+				json_escape_into(sid ? sid : "", esid, sizeof(esid));
+				json_escape_into(disp, ename, sizeof(ename));
+				json_escape_into((aname && aname[0]) ? aname : "subagent", erole, sizeof(erole));
+				pos += (size_t)snprintf(
+					out + pos, cap - pos,
+					"%s{\"id\":\"%s\",\"name\":\"Swarm Worker (%s)\",\"role\":\"%s\",\"status\":\"%s\"}",
+					sub_total ? "," : "", esid, ename, erole, is_run ? "running" : "idle"
+				);
+				sub_total++;
+			}
+			sqlite3_finalize(stmt);
+		}
+		sqlite3_close(db);
+	}
+	/* Also include any in-memory daemon subagents */
+	for (size_t i = 0u; i < g_subagent_len && pos + 384u < cap; i++) {
+		if (!g_subagents[i].active) continue;
+		bool is_run = (strcmp(g_subagents[i].status, "running") == 0);
+		if (is_run) sub_running++;
+		char ename[96];
+		json_escape_into(g_subagents[i].name, ename, sizeof(ename));
+		pos += (size_t)snprintf(
+			out + pos, cap - pos,
+			"%s{\"id\":\"%s\",\"name\":\"%s\",\"role\":\"subagent\",\"status\":\"%s\"}",
+			sub_total ? "," : "", g_subagents[i].id, ename, g_subagents[i].status
+		);
+		sub_total++;
+	}
+
+	pos += (size_t)snprintf(
+		out + pos, cap - pos,
+		"],\"total\":%u,\"running\":%u},\"backgroundTasks\":{\"items\":[",
+		sub_total, sub_running
+	);
+
+	uint32_t task_total = 0u, task_running = 0u;
+	if (conv_id[0]) {
+		char tdir[384];
+		snprintf(tdir, sizeof(tdir),
+		         "/home/dev/.gemini/antigravity/brain/%s/.system_generated/tasks", conv_id);
+		DIR *td = opendir(tdir);
+		if (td) {
+			struct dirent *ent;
+			time_t now_s = time(NULL);
+			while ((ent = readdir(td)) != NULL && task_total < 24u && pos + 256u < cap) {
+				if (ent->d_name[0] == '.') continue;
+				char fpath[768];
+				snprintf(fpath, sizeof(fpath), "%s/%s", tdir, ent->d_name);
+				struct stat tst;
+				if (stat(fpath, &tst) != 0 || !S_ISREG(tst.st_mode)) continue;
+				bool recent = (now_s - tst.st_mtime) < 120;
+				if (recent) task_running++;
+				char etid[128];
+				json_escape_into(ent->d_name, etid, sizeof(etid));
+				pos += (size_t)snprintf(
+					out + pos, cap - pos,
+					"%s{\"id\":\"%s\",\"title\":\"%s\",\"status\":\"%s\"}",
+					task_total ? "," : "", etid, etid, recent ? "running" : "completed"
+				);
+				task_total++;
+			}
+			closedir(td);
+		}
+	}
+	pos += (size_t)snprintf(
+		out + pos, cap - pos,
+		"],\"total\":%u,\"running\":%u}}",
+		task_total, task_running
+	);
+	return pos;
+}
+
 static size_t render_subagents_json(char *out, size_t cap) {
 	char efocus[384];
 	json_escape_into(g_orch_focus, efocus, sizeof(efocus));
@@ -3190,6 +3361,11 @@ int main(int argc, char **argv) {
 			} else {
 				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"unknown_tool\"}");
 			}
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/overview") == 0) {
+			char cid[80] = "";
+			extract_query_param(query_str, "id", cid, sizeof(cid));
+			render_overview_json(cid, out_buf, sizeof(out_buf));
+			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/subagents") == 0) {
 			render_subagents_json(out_buf, sizeof(out_buf));
 			send_json(cfd, 200, "OK", out_buf);

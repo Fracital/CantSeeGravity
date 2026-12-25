@@ -1935,7 +1935,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r1on:",
+          "id": "base-ui-:r1ns:",
           "testid": "marketplace-filter-button",
           "role": null,
           "ariaLabel": "Filter plugins",
@@ -1979,7 +1979,7 @@
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:r1on:",
+            "id": "base-ui-:r1ns:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -2660,7 +2660,7 @@
         },
         {
           "tag": "button",
-          "id": ":r1or:-tab-0",
+          "id": ":r1o0:-tab-0",
           "testid": "featured-carousel-member-tile",
           "role": "tab",
           "ariaLabel": "Firebase",
@@ -2688,11 +2688,11 @@
           "attrs": {
             "type": "button",
             "role": "tab",
-            "id": ":r1or:-tab-0",
+            "id": ":r1o0:-tab-0",
             "data-testid": "featured-carousel-member-tile",
             "data-member-name": "Firebase",
             "aria-selected": "true",
-            "aria-controls": ":r1or:",
+            "aria-controls": ":r1o0:",
             "aria-label": "Firebase",
             "title": "Firebase",
             "tabindex": "0",
@@ -2750,10 +2750,10 @@
             "dark:shadow-[0_18px_40px_rgba(0,0,0,0.55)]"
           ],
           "rect": [
-            645.08,
-            224.76,
-            73.02,
-            73.02
+            645.02,
+            224.52,
+            73.15,
+            73.15
           ],
           "visible": true,
           "text": "",
@@ -2809,10 +2809,10 @@
             "rounded-[10px]"
           ],
           "rect": [
-            658.22,
-            237.9,
-            46.73,
-            46.73
+            658.18,
+            237.68,
+            46.81,
+            46.81
           ],
           "visible": true,
           "text": "",
@@ -2863,10 +2863,10 @@
             "object-contain"
           ],
           "rect": [
-            658.22,
-            237.9,
-            46.73,
-            46.73
+            658.18,
+            237.68,
+            46.81,
+            46.81
           ],
           "visible": true,
           "text": "",
@@ -2915,10 +2915,10 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            645.08,
-            224.76,
-            73.02,
-            73.02
+            645.02,
+            224.52,
+            73.15,
+            73.15
           ],
           "visible": true,
           "text": "",
@@ -2966,10 +2966,10 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            645.08,
-            224.76,
-            73.02,
-            73.02
+            645.02,
+            224.52,
+            73.15,
+            73.15
           ],
           "visible": true,
           "text": "",
@@ -3023,10 +3023,10 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            645.08,
-            224.76,
-            73.02,
-            73.02
+            645.02,
+            224.52,
+            73.15,
+            73.15
           ],
           "visible": true,
           "text": "",
@@ -3078,7 +3078,7 @@
         },
         {
           "tag": "button",
-          "id": ":r1or:-tab-1",
+          "id": ":r1o0:-tab-1",
           "testid": "featured-carousel-member-tile",
           "role": "tab",
           "ariaLabel": "Notion",
@@ -3106,11 +3106,11 @@
           "attrs": {
             "type": "button",
             "role": "tab",
-            "id": ":r1or:-tab-1",
+            "id": ":r1o0:-tab-1",
             "data-testid": "featured-carousel-member-tile",
             "data-member-name": "Notion",
             "aria-selected": "false",
-            "aria-controls": ":r1or:",
+            "aria-controls": ":r1o0:",
             "aria-label": "Notion",
             "title": "Notion",
             "tabindex": "-1",
@@ -3170,10 +3170,10 @@
             "dark:shadow-[0_12px_26px_rgba(0,0,0,0.40)]"
           ],
           "rect": [
-            719.61,
-            306.29,
-            67.87,
-            67.87
+            719.68,
+            306.19,
+            67.76,
+            67.76
           ],
           "visible": true,
           "text": "",
@@ -3229,10 +3229,10 @@
             "rounded-[10px]"
           ],
           "rect": [
-            731.83,
-            318.51,
-            43.43,
-            43.43
+            731.87,
+            318.38,
+            43.36,
+            43.36
           ],
           "visible": true,
           "text": "",
@@ -3283,10 +3283,10 @@
             "object-contain"
           ],
           "rect": [
-            731.83,
-            318.51,
-            43.43,
-            43.43
+            731.87,
+            318.38,
+            43.36,
+            43.36
           ],
           "visible": true,
           "text": "",
@@ -3329,7 +3329,7 @@
         },
         {
           "tag": "button",
-          "id": ":r1or:-tab-2",
+          "id": ":r1o0:-tab-2",
           "testid": "featured-carousel-member-tile",
           "role": "tab",
           "ariaLabel": "Context7",
@@ -3357,11 +3357,11 @@
           "attrs": {
             "type": "button",
             "role": "tab",
-            "id": ":r1or:-tab-2",
+            "id": ":r1o0:-tab-2",
             "data-testid": "featured-carousel-member-tile",
             "data-member-name": "Context7",
             "aria-selected": "false",
-            "aria-controls": ":r1or:",
+            "aria-controls": ":r1o0:",
             "aria-label": "Context7",
             "title": "Context7",
             "tabindex": "-1",
@@ -3421,10 +3421,10 @@
             "dark:shadow-[0_12px_26px_rgba(0,0,0,0.40)]"
           ],
           "rect": [
-            792.73,
-            223.43,
-            65.77,
-            65.77
+            792.64,
+            223.13,
+            65.93,
+            65.93
           ],
           "visible": true,
           "text": "",
@@ -3480,10 +3480,10 @@
             "rounded-[10px]"
           ],
           "rect": [
-            804.56,
-            235.26,
-            42.08,
-            42.08
+            804.51,
+            234.99,
+            42.19,
+            42.19
           ],
           "visible": true,
           "text": "",
@@ -3534,10 +3534,10 @@
             "object-contain"
           ],
           "rect": [
-            804.56,
-            235.26,
-            42.08,
-            42.08
+            804.51,
+            234.99,
+            42.19,
+            42.19
           ],
           "visible": true,
           "text": "",
@@ -3580,7 +3580,7 @@
         },
         {
           "tag": "button",
-          "id": ":r1or:-tab-3",
+          "id": ":r1o0:-tab-3",
           "testid": "featured-carousel-member-tile",
           "role": "tab",
           "ariaLabel": "Linear",
@@ -3608,11 +3608,11 @@
           "attrs": {
             "type": "button",
             "role": "tab",
-            "id": ":r1or:-tab-3",
+            "id": ":r1o0:-tab-3",
             "data-testid": "featured-carousel-member-tile",
             "data-member-name": "Linear",
             "aria-selected": "false",
-            "aria-controls": ":r1or:",
+            "aria-controls": ":r1o0:",
             "aria-label": "Linear",
             "title": "Linear",
             "tabindex": "-1",
@@ -3672,10 +3672,10 @@
             "dark:shadow-[0_12px_26px_rgba(0,0,0,0.40)]"
           ],
           "rect": [
-            867.38,
-            301.66,
-            69.74,
-            69.74
+            867.42,
+            301.59,
+            69.66,
+            69.66
           ],
           "visible": true,
           "text": "",
@@ -3731,10 +3731,10 @@
             "rounded-[10px]"
           ],
           "rect": [
-            879.93,
-            314.21,
-            44.62,
-            44.62
+            879.96,
+            314.12,
+            44.58,
+            44.58
           ],
           "visible": true,
           "text": "",
@@ -3785,10 +3785,10 @@
             "object-contain"
           ],
           "rect": [
-            879.93,
-            314.21,
-            44.62,
-            44.62
+            879.96,
+            314.12,
+            44.58,
+            44.58
           ],
           "visible": true,
           "text": "",
@@ -3831,7 +3831,7 @@
         },
         {
           "tag": "button",
-          "id": ":r1or:-tab-4",
+          "id": ":r1o0:-tab-4",
           "testid": "featured-carousel-member-tile",
           "role": "tab",
           "ariaLabel": "Dynatrace",
@@ -3859,11 +3859,11 @@
           "attrs": {
             "type": "button",
             "role": "tab",
-            "id": ":r1or:-tab-4",
+            "id": ":r1o0:-tab-4",
             "data-testid": "featured-carousel-member-tile",
             "data-member-name": "Dynatrace",
             "aria-selected": "false",
-            "aria-controls": ":r1or:",
+            "aria-controls": ":r1o0:",
             "aria-label": "Dynatrace",
             "title": "Dynatrace",
             "tabindex": "-1",
@@ -3923,10 +3923,10 @@
             "dark:shadow-[0_12px_26px_rgba(0,0,0,0.40)]"
           ],
           "rect": [
-            939.75,
-            223.57,
-            69.02,
-            69.02
+            939.71,
+            223.45,
+            69.09,
+            69.09
           ],
           "visible": true,
           "text": "",
@@ -3982,10 +3982,10 @@
             "rounded-[10px]"
           ],
           "rect": [
-            952.17,
-            235.99,
-            44.17,
-            44.17
+            952.14,
+            235.88,
+            44.21,
+            44.21
           ],
           "visible": true,
           "text": "",
@@ -4036,10 +4036,10 @@
             "object-contain"
           ],
           "rect": [
-            952.17,
-            235.99,
-            44.17,
-            44.17
+            952.14,
+            235.88,
+            44.21,
+            44.21
           ],
           "visible": true,
           "text": "",
@@ -4082,7 +4082,7 @@
         },
         {
           "tag": "button",
-          "id": ":r1or:-tab-5",
+          "id": ":r1o0:-tab-5",
           "testid": "featured-carousel-member-tile",
           "role": "tab",
           "ariaLabel": "Stripe",
@@ -4110,11 +4110,11 @@
           "attrs": {
             "type": "button",
             "role": "tab",
-            "id": ":r1or:-tab-5",
+            "id": ":r1o0:-tab-5",
             "data-testid": "featured-carousel-member-tile",
             "data-member-name": "Stripe",
             "aria-selected": "false",
-            "aria-controls": ":r1or:",
+            "aria-controls": ":r1o0:",
             "aria-label": "Stripe",
             "title": "Stripe",
             "tabindex": "-1",
@@ -4174,10 +4174,10 @@
             "dark:shadow-[0_12px_26px_rgba(0,0,0,0.40)]"
           ],
           "rect": [
-            1013.2,
-            299.02,
-            66.36,
-            66.36
+            1013.27,
+            298.91,
+            66.24,
+            66.24
           ],
           "visible": true,
           "text": "",
@@ -4233,10 +4233,10 @@
             "rounded-[10px]"
           ],
           "rect": [
-            1025.14,
-            310.96,
-            42.46,
-            42.46
+            1025.19,
+            310.83,
+            42.38,
+            42.38
           ],
           "visible": true,
           "text": "",
@@ -4287,10 +4287,10 @@
             "object-contain"
           ],
           "rect": [
-            1025.14,
-            310.96,
-            42.46,
-            42.46
+            1025.19,
+            310.83,
+            42.38,
+            42.38
           ],
           "visible": true,
           "text": "",
@@ -4333,7 +4333,7 @@
         },
         {
           "tag": "div",
-          "id": ":r1or:",
+          "id": ":r1o0:",
           "testid": null,
           "role": "tabpanel",
           "ariaLabel": null,
@@ -4349,9 +4349,9 @@
           "visible": true,
           "text": "Featured Firebase Prototype, build & run modern apps that users love with Firebase's backend, AI, and operational infrastructure. Add Details",
           "attrs": {
-            "id": ":r1or:",
+            "id": ":r1o0:",
             "role": "tabpanel",
-            "aria-labelledby": ":r1or:-tab-0",
+            "aria-labelledby": ":r1o0:-tab-0",
             "class": "agy-spotlight-panel"
           },
           "style": {
@@ -8948,7 +8948,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Google Docs",
-            "data-tooltip-id": ":r1pc:",
+            "data-tooltip-id": ":r1oh:",
             "title": ""
           },
           "style": {
@@ -9692,7 +9692,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Google Sheets",
-            "data-tooltip-id": ":r1pg:",
+            "data-tooltip-id": ":r1ol:",
             "title": ""
           },
           "style": {
@@ -10436,7 +10436,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Google Slides",
-            "data-tooltip-id": ":r1pk:",
+            "data-tooltip-id": ":r1op:",
             "title": ""
           },
           "style": {
@@ -11191,7 +11191,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r1pr:",
+          "id": "base-ui-:r1p0:",
           "testid": null,
           "role": null,
           "ariaLabel": "More actions for Google Drive",
@@ -11235,7 +11235,7 @@
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:r1pr:",
+            "id": "base-ui-:r1p0:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -11980,7 +11980,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Google Calendar",
-            "data-tooltip-id": ":r1q1:",
+            "data-tooltip-id": ":r1p6:",
             "title": ""
           },
           "style": {
@@ -12724,7 +12724,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Gmail",
-            "data-tooltip-id": ":r1q5:",
+            "data-tooltip-id": ":r1pa:",
             "title": ""
           },
           "style": {
@@ -13746,7 +13746,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r1qc:",
+          "id": "base-ui-:r1ph:",
           "testid": null,
           "role": null,
           "ariaLabel": "More actions for Gemini API",
@@ -13790,7 +13790,7 @@
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:r1qc:",
+            "id": "base-ui-:r1ph:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -14535,7 +14535,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Chrome DevTools",
-            "data-tooltip-id": ":r1qi:",
+            "data-tooltip-id": ":r1pn:",
             "title": ""
           },
           "style": {
@@ -15290,7 +15290,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r1qp:",
+          "id": "base-ui-:r1pu:",
           "testid": null,
           "role": null,
           "ariaLabel": "More actions for Android CLI",
@@ -15334,7 +15334,7 @@
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:r1qp:",
+            "id": "base-ui-:r1pu:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -16079,7 +16079,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Firebase",
-            "data-tooltip-id": ":r1qv:",
+            "data-tooltip-id": ":r1q4:",
             "title": ""
           },
           "style": {
@@ -16823,7 +16823,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Google Antigravity SDK",
-            "data-tooltip-id": ":r1r3:",
+            "data-tooltip-id": ":r1q8:",
             "title": ""
           },
           "style": {
@@ -17567,7 +17567,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Google Developer Knowledge",
-            "data-tooltip-id": ":r1r7:",
+            "data-tooltip-id": ":r1qc:",
             "title": ""
           },
           "style": {
@@ -18806,7 +18806,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Blender",
-            "data-tooltip-id": ":r1rc:",
+            "data-tooltip-id": ":r1qh:",
             "title": ""
           },
           "style": {
@@ -19550,7 +19550,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Canva",
-            "data-tooltip-id": ":r1rg:",
+            "data-tooltip-id": ":r1ql:",
             "title": ""
           },
           "style": {
@@ -20294,7 +20294,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Figma",
-            "data-tooltip-id": ":r1rk:",
+            "data-tooltip-id": ":r1qp:",
             "title": ""
           },
           "style": {
@@ -21038,7 +21038,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install invideo",
-            "data-tooltip-id": ":r1ro:",
+            "data-tooltip-id": ":r1qt:",
             "title": ""
           },
           "style": {
@@ -21782,7 +21782,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Kling AI",
-            "data-tooltip-id": ":r1rs:",
+            "data-tooltip-id": ":r1r1:",
             "title": ""
           },
           "style": {
@@ -22526,7 +22526,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Mobbin",
-            "data-tooltip-id": ":r1s0:",
+            "data-tooltip-id": ":r1r5:",
             "title": ""
           },
           "style": {
@@ -23537,7 +23537,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Robotics Overview",
-            "data-tooltip-id": ":r1s4:",
+            "data-tooltip-id": ":r1r9:",
             "title": ""
           },
           "style": {
@@ -24281,7 +24281,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install CAD and Simulation",
-            "data-tooltip-id": ":r1s8:",
+            "data-tooltip-id": ":r1rd:",
             "title": ""
           },
           "style": {
@@ -25025,7 +25025,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Robotics Planning & Control",
-            "data-tooltip-id": ":r1sc:",
+            "data-tooltip-id": ":r1rh:",
             "title": ""
           },
           "style": {
@@ -25769,7 +25769,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Robotics Simulation (MuJoCo)",
-            "data-tooltip-id": ":r1sg:",
+            "data-tooltip-id": ":r1rl:",
             "title": ""
           },
           "style": {
@@ -26513,7 +26513,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Human-Robot Interaction",
-            "data-tooltip-id": ":r1sk:",
+            "data-tooltip-id": ":r1rp:",
             "title": ""
           },
           "style": {
@@ -27257,7 +27257,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Robotics Hardware Design",
-            "data-tooltip-id": ":r1so:",
+            "data-tooltip-id": ":r1rt:",
             "title": ""
           },
           "style": {
@@ -28268,7 +28268,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Science Overview",
-            "data-tooltip-id": ":r1ss:",
+            "data-tooltip-id": ":r1s1:",
             "title": ""
           },
           "style": {
@@ -29012,7 +29012,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Scientific Literature",
-            "data-tooltip-id": ":r1t0:",
+            "data-tooltip-id": ":r1s5:",
             "title": ""
           },
           "style": {
@@ -29756,7 +29756,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Structural Biology",
-            "data-tooltip-id": ":r1t4:",
+            "data-tooltip-id": ":r1s9:",
             "title": ""
           },
           "style": {
@@ -30500,7 +30500,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Genomics",
-            "data-tooltip-id": ":r1t8:",
+            "data-tooltip-id": ":r1sd:",
             "title": ""
           },
           "style": {
@@ -31244,7 +31244,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Chemistry",
-            "data-tooltip-id": ":r1tc:",
+            "data-tooltip-id": ":r1sh:",
             "title": ""
           },
           "style": {
@@ -31988,7 +31988,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Mass Spectrometry",
-            "data-tooltip-id": ":r1tg:",
+            "data-tooltip-id": ":r1sl:",
             "title": ""
           },
           "style": {
@@ -33227,7 +33227,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Any.do",
-            "data-tooltip-id": ":r1tl:",
+            "data-tooltip-id": ":r1sq:",
             "title": ""
           },
           "style": {
@@ -33971,7 +33971,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Atlassian Teamwork Graph CLI",
-            "data-tooltip-id": ":r1tp:",
+            "data-tooltip-id": ":r1su:",
             "title": ""
           },
           "style": {
@@ -34715,7 +34715,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install ClickUp",
-            "data-tooltip-id": ":r1tt:",
+            "data-tooltip-id": ":r1t2:",
             "title": ""
           },
           "style": {
@@ -35459,7 +35459,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Docusign",
-            "data-tooltip-id": ":r1u1:",
+            "data-tooltip-id": ":r1t6:",
             "title": ""
           },
           "style": {
@@ -36203,7 +36203,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Dropbox",
-            "data-tooltip-id": ":r1u5:",
+            "data-tooltip-id": ":r1ta:",
             "title": ""
           },
           "style": {
@@ -36947,7 +36947,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Granola",
-            "data-tooltip-id": ":r1u9:",
+            "data-tooltip-id": ":r1te:",
             "title": ""
           },
           "style": {
@@ -38186,7 +38186,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Cloudflare",
-            "data-tooltip-id": ":r1ue:",
+            "data-tooltip-id": ":r1tj:",
             "title": ""
           },
           "style": {
@@ -38930,7 +38930,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Netlify",
-            "data-tooltip-id": ":r1ui:",
+            "data-tooltip-id": ":r1tn:",
             "title": ""
           },
           "style": {
@@ -39674,7 +39674,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Railway",
-            "data-tooltip-id": ":r1um:",
+            "data-tooltip-id": ":r1tr:",
             "title": ""
           },
           "style": {
@@ -40418,7 +40418,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Spacefast",
-            "data-tooltip-id": ":r1uq:",
+            "data-tooltip-id": ":r1tv:",
             "title": ""
           },
           "style": {
@@ -41162,7 +41162,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Vercel",
-            "data-tooltip-id": ":r1uu:",
+            "data-tooltip-id": ":r1u3:",
             "title": ""
           },
           "style": {
@@ -41906,7 +41906,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Wix",
-            "data-tooltip-id": ":r1v2:",
+            "data-tooltip-id": ":r1u7:",
             "title": ""
           },
           "style": {
@@ -43145,7 +43145,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Arize AX",
-            "data-tooltip-id": ":r1v7:",
+            "data-tooltip-id": ":r1uc:",
             "title": ""
           },
           "style": {
@@ -43889,7 +43889,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Auth0",
-            "data-tooltip-id": ":r1vb:",
+            "data-tooltip-id": ":r1ug:",
             "title": ""
           },
           "style": {
@@ -44633,7 +44633,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Base44",
-            "data-tooltip-id": ":r1vf:",
+            "data-tooltip-id": ":r1uk:",
             "title": ""
           },
           "style": {
@@ -45377,7 +45377,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Better Stack",
-            "data-tooltip-id": ":r1vj:",
+            "data-tooltip-id": ":r1uo:",
             "title": ""
           },
           "style": {
@@ -47527,7 +47527,7 @@
         },
         {
           "tag": "button",
-          "id": ":r1or:-tab-0",
+          "id": ":r1o0:-tab-0",
           "testid": "featured-carousel-member-tile",
           "role": "tab",
           "ariaLabel": "Firebase",
@@ -47555,11 +47555,11 @@
           "attrs": {
             "type": "button",
             "role": "tab",
-            "id": ":r1or:-tab-0",
+            "id": ":r1o0:-tab-0",
             "data-testid": "featured-carousel-member-tile",
             "data-member-name": "Firebase",
             "aria-selected": "true",
-            "aria-controls": ":r1or:",
+            "aria-controls": ":r1o0:",
             "aria-label": "Firebase",
             "title": "Firebase",
             "tabindex": "0",
@@ -47617,10 +47617,10 @@
             "dark:shadow-[0_18px_40px_rgba(0,0,0,0.55)]"
           ],
           "rect": [
-            645.08,
-            224.76,
-            73.02,
-            73.02
+            645.02,
+            224.52,
+            73.15,
+            73.15
           ],
           "visible": true,
           "text": "",
@@ -47676,10 +47676,10 @@
             "rounded-[10px]"
           ],
           "rect": [
-            658.22,
-            237.9,
-            46.73,
-            46.73
+            658.18,
+            237.68,
+            46.81,
+            46.81
           ],
           "visible": true,
           "text": "",
@@ -47730,10 +47730,10 @@
             "object-contain"
           ],
           "rect": [
-            658.22,
-            237.9,
-            46.73,
-            46.73
+            658.18,
+            237.68,
+            46.81,
+            46.81
           ],
           "visible": true,
           "text": "",
@@ -47782,10 +47782,10 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            645.08,
-            224.76,
-            73.02,
-            73.02
+            645.02,
+            224.52,
+            73.15,
+            73.15
           ],
           "visible": true,
           "text": "",
@@ -47833,10 +47833,10 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            645.08,
-            224.76,
-            73.02,
-            73.02
+            645.02,
+            224.52,
+            73.15,
+            73.15
           ],
           "visible": true,
           "text": "",
@@ -47890,10 +47890,10 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            645.08,
-            224.76,
-            73.02,
-            73.02
+            645.02,
+            224.52,
+            73.15,
+            73.15
           ],
           "visible": true,
           "text": "",
@@ -47945,7 +47945,7 @@
         },
         {
           "tag": "button",
-          "id": ":r1or:-tab-1",
+          "id": ":r1o0:-tab-1",
           "testid": "featured-carousel-member-tile",
           "role": "tab",
           "ariaLabel": "Notion",
@@ -47973,11 +47973,11 @@
           "attrs": {
             "type": "button",
             "role": "tab",
-            "id": ":r1or:-tab-1",
+            "id": ":r1o0:-tab-1",
             "data-testid": "featured-carousel-member-tile",
             "data-member-name": "Notion",
             "aria-selected": "false",
-            "aria-controls": ":r1or:",
+            "aria-controls": ":r1o0:",
             "aria-label": "Notion",
             "title": "Notion",
             "tabindex": "-1",
@@ -48037,10 +48037,10 @@
             "dark:shadow-[0_12px_26px_rgba(0,0,0,0.40)]"
           ],
           "rect": [
-            719.61,
-            306.29,
-            67.87,
-            67.87
+            719.68,
+            306.19,
+            67.76,
+            67.76
           ],
           "visible": true,
           "text": "",
@@ -48096,10 +48096,10 @@
             "rounded-[10px]"
           ],
           "rect": [
-            731.83,
-            318.51,
-            43.43,
-            43.43
+            731.87,
+            318.38,
+            43.36,
+            43.36
           ],
           "visible": true,
           "text": "",
@@ -48150,10 +48150,10 @@
             "object-contain"
           ],
           "rect": [
-            731.83,
-            318.51,
-            43.43,
-            43.43
+            731.87,
+            318.38,
+            43.36,
+            43.36
           ],
           "visible": true,
           "text": "",
@@ -48196,7 +48196,7 @@
         },
         {
           "tag": "button",
-          "id": ":r1or:-tab-2",
+          "id": ":r1o0:-tab-2",
           "testid": "featured-carousel-member-tile",
           "role": "tab",
           "ariaLabel": "Context7",
@@ -48224,11 +48224,11 @@
           "attrs": {
             "type": "button",
             "role": "tab",
-            "id": ":r1or:-tab-2",
+            "id": ":r1o0:-tab-2",
             "data-testid": "featured-carousel-member-tile",
             "data-member-name": "Context7",
             "aria-selected": "false",
-            "aria-controls": ":r1or:",
+            "aria-controls": ":r1o0:",
             "aria-label": "Context7",
             "title": "Context7",
             "tabindex": "-1",
@@ -48288,10 +48288,10 @@
             "dark:shadow-[0_12px_26px_rgba(0,0,0,0.40)]"
           ],
           "rect": [
-            792.73,
-            223.43,
-            65.77,
-            65.77
+            792.64,
+            223.13,
+            65.93,
+            65.93
           ],
           "visible": true,
           "text": "",
@@ -48347,10 +48347,10 @@
             "rounded-[10px]"
           ],
           "rect": [
-            804.56,
-            235.26,
-            42.08,
-            42.08
+            804.51,
+            234.99,
+            42.19,
+            42.19
           ],
           "visible": true,
           "text": "",
@@ -48401,10 +48401,10 @@
             "object-contain"
           ],
           "rect": [
-            804.56,
-            235.26,
-            42.08,
-            42.08
+            804.51,
+            234.99,
+            42.19,
+            42.19
           ],
           "visible": true,
           "text": "",
@@ -48447,7 +48447,7 @@
         },
         {
           "tag": "button",
-          "id": ":r1or:-tab-3",
+          "id": ":r1o0:-tab-3",
           "testid": "featured-carousel-member-tile",
           "role": "tab",
           "ariaLabel": "Linear",
@@ -48475,11 +48475,11 @@
           "attrs": {
             "type": "button",
             "role": "tab",
-            "id": ":r1or:-tab-3",
+            "id": ":r1o0:-tab-3",
             "data-testid": "featured-carousel-member-tile",
             "data-member-name": "Linear",
             "aria-selected": "false",
-            "aria-controls": ":r1or:",
+            "aria-controls": ":r1o0:",
             "aria-label": "Linear",
             "title": "Linear",
             "tabindex": "-1",
@@ -48539,10 +48539,10 @@
             "dark:shadow-[0_12px_26px_rgba(0,0,0,0.40)]"
           ],
           "rect": [
-            867.38,
-            301.66,
-            69.74,
-            69.74
+            867.42,
+            301.59,
+            69.66,
+            69.66
           ],
           "visible": true,
           "text": "",
@@ -48598,10 +48598,10 @@
             "rounded-[10px]"
           ],
           "rect": [
-            879.93,
-            314.21,
-            44.62,
-            44.62
+            879.96,
+            314.12,
+            44.58,
+            44.58
           ],
           "visible": true,
           "text": "",
@@ -48652,10 +48652,10 @@
             "object-contain"
           ],
           "rect": [
-            879.93,
-            314.21,
-            44.62,
-            44.62
+            879.96,
+            314.12,
+            44.58,
+            44.58
           ],
           "visible": true,
           "text": "",
@@ -48698,7 +48698,7 @@
         },
         {
           "tag": "button",
-          "id": ":r1or:-tab-4",
+          "id": ":r1o0:-tab-4",
           "testid": "featured-carousel-member-tile",
           "role": "tab",
           "ariaLabel": "Dynatrace",
@@ -48726,11 +48726,11 @@
           "attrs": {
             "type": "button",
             "role": "tab",
-            "id": ":r1or:-tab-4",
+            "id": ":r1o0:-tab-4",
             "data-testid": "featured-carousel-member-tile",
             "data-member-name": "Dynatrace",
             "aria-selected": "false",
-            "aria-controls": ":r1or:",
+            "aria-controls": ":r1o0:",
             "aria-label": "Dynatrace",
             "title": "Dynatrace",
             "tabindex": "-1",
@@ -48790,10 +48790,10 @@
             "dark:shadow-[0_12px_26px_rgba(0,0,0,0.40)]"
           ],
           "rect": [
-            939.75,
-            223.57,
-            69.02,
-            69.02
+            939.71,
+            223.45,
+            69.09,
+            69.09
           ],
           "visible": true,
           "text": "",
@@ -48849,10 +48849,10 @@
             "rounded-[10px]"
           ],
           "rect": [
-            952.17,
-            235.99,
-            44.17,
-            44.17
+            952.14,
+            235.88,
+            44.21,
+            44.21
           ],
           "visible": true,
           "text": "",
@@ -48903,10 +48903,10 @@
             "object-contain"
           ],
           "rect": [
-            952.17,
-            235.99,
-            44.17,
-            44.17
+            952.14,
+            235.88,
+            44.21,
+            44.21
           ],
           "visible": true,
           "text": "",
@@ -48949,7 +48949,7 @@
         },
         {
           "tag": "button",
-          "id": ":r1or:-tab-5",
+          "id": ":r1o0:-tab-5",
           "testid": "featured-carousel-member-tile",
           "role": "tab",
           "ariaLabel": "Stripe",
@@ -48977,11 +48977,11 @@
           "attrs": {
             "type": "button",
             "role": "tab",
-            "id": ":r1or:-tab-5",
+            "id": ":r1o0:-tab-5",
             "data-testid": "featured-carousel-member-tile",
             "data-member-name": "Stripe",
             "aria-selected": "false",
-            "aria-controls": ":r1or:",
+            "aria-controls": ":r1o0:",
             "aria-label": "Stripe",
             "title": "Stripe",
             "tabindex": "-1",
@@ -49041,10 +49041,10 @@
             "dark:shadow-[0_12px_26px_rgba(0,0,0,0.40)]"
           ],
           "rect": [
-            1013.2,
-            299.02,
-            66.36,
-            66.36
+            1013.27,
+            298.91,
+            66.24,
+            66.24
           ],
           "visible": true,
           "text": "",
@@ -49100,10 +49100,10 @@
             "rounded-[10px]"
           ],
           "rect": [
-            1025.14,
-            310.96,
-            42.46,
-            42.46
+            1025.19,
+            310.83,
+            42.38,
+            42.38
           ],
           "visible": true,
           "text": "",
@@ -49154,10 +49154,10 @@
             "object-contain"
           ],
           "rect": [
-            1025.14,
-            310.96,
-            42.46,
-            42.46
+            1025.19,
+            310.83,
+            42.38,
+            42.38
           ],
           "visible": true,
           "text": "",
@@ -49200,7 +49200,7 @@
         },
         {
           "tag": "div",
-          "id": ":r1or:",
+          "id": ":r1o0:",
           "testid": null,
           "role": "tabpanel",
           "ariaLabel": null,
@@ -49216,9 +49216,9 @@
           "visible": true,
           "text": "Featured Firebase Prototype, build & run modern apps that users love with Firebase's backend, AI, and operational infrastructure. Add Details",
           "attrs": {
-            "id": ":r1or:",
+            "id": ":r1o0:",
             "role": "tabpanel",
-            "aria-labelledby": ":r1or:-tab-0",
+            "aria-labelledby": ":r1o0:-tab-0",
             "class": "agy-spotlight-panel"
           },
           "style": {
@@ -53815,7 +53815,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Google Docs",
-            "data-tooltip-id": ":r1pc:",
+            "data-tooltip-id": ":r1oh:",
             "title": ""
           },
           "style": {
@@ -54559,7 +54559,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Google Sheets",
-            "data-tooltip-id": ":r1pg:",
+            "data-tooltip-id": ":r1ol:",
             "title": ""
           },
           "style": {
@@ -55303,7 +55303,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Google Slides",
-            "data-tooltip-id": ":r1pk:",
+            "data-tooltip-id": ":r1op:",
             "title": ""
           },
           "style": {
@@ -56058,7 +56058,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r1pr:",
+          "id": "base-ui-:r1p0:",
           "testid": null,
           "role": null,
           "ariaLabel": "More actions for Google Drive",
@@ -56102,7 +56102,7 @@
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:r1pr:",
+            "id": "base-ui-:r1p0:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -56847,7 +56847,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Google Calendar",
-            "data-tooltip-id": ":r1q1:",
+            "data-tooltip-id": ":r1p6:",
             "title": ""
           },
           "style": {
@@ -57591,7 +57591,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Gmail",
-            "data-tooltip-id": ":r1q5:",
+            "data-tooltip-id": ":r1pa:",
             "title": ""
           },
           "style": {
@@ -58613,7 +58613,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r1qc:",
+          "id": "base-ui-:r1ph:",
           "testid": null,
           "role": null,
           "ariaLabel": "More actions for Gemini API",
@@ -58657,7 +58657,7 @@
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:r1qc:",
+            "id": "base-ui-:r1ph:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -59402,7 +59402,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Chrome DevTools",
-            "data-tooltip-id": ":r1qi:",
+            "data-tooltip-id": ":r1pn:",
             "title": ""
           },
           "style": {
@@ -60157,7 +60157,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r1qp:",
+          "id": "base-ui-:r1pu:",
           "testid": null,
           "role": null,
           "ariaLabel": "More actions for Android CLI",
@@ -60201,7 +60201,7 @@
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:r1qp:",
+            "id": "base-ui-:r1pu:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -60946,7 +60946,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Firebase",
-            "data-tooltip-id": ":r1qv:",
+            "data-tooltip-id": ":r1q4:",
             "title": ""
           },
           "style": {
@@ -61690,7 +61690,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Google Antigravity SDK",
-            "data-tooltip-id": ":r1r3:",
+            "data-tooltip-id": ":r1q8:",
             "title": ""
           },
           "style": {
@@ -62434,7 +62434,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Google Developer Knowledge",
-            "data-tooltip-id": ":r1r7:",
+            "data-tooltip-id": ":r1qc:",
             "title": ""
           },
           "style": {
@@ -63673,7 +63673,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Blender",
-            "data-tooltip-id": ":r1rc:",
+            "data-tooltip-id": ":r1qh:",
             "title": ""
           },
           "style": {
@@ -64417,7 +64417,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Canva",
-            "data-tooltip-id": ":r1rg:",
+            "data-tooltip-id": ":r1ql:",
             "title": ""
           },
           "style": {
@@ -65161,7 +65161,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Figma",
-            "data-tooltip-id": ":r1rk:",
+            "data-tooltip-id": ":r1qp:",
             "title": ""
           },
           "style": {
@@ -65905,7 +65905,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install invideo",
-            "data-tooltip-id": ":r1ro:",
+            "data-tooltip-id": ":r1qt:",
             "title": ""
           },
           "style": {
@@ -66649,7 +66649,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Kling AI",
-            "data-tooltip-id": ":r1rs:",
+            "data-tooltip-id": ":r1r1:",
             "title": ""
           },
           "style": {
@@ -67393,7 +67393,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Mobbin",
-            "data-tooltip-id": ":r1s0:",
+            "data-tooltip-id": ":r1r5:",
             "title": ""
           },
           "style": {
@@ -68404,7 +68404,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Robotics Overview",
-            "data-tooltip-id": ":r1s4:",
+            "data-tooltip-id": ":r1r9:",
             "title": ""
           },
           "style": {
@@ -69148,7 +69148,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install CAD and Simulation",
-            "data-tooltip-id": ":r1s8:",
+            "data-tooltip-id": ":r1rd:",
             "title": ""
           },
           "style": {
@@ -69892,7 +69892,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Robotics Planning & Control",
-            "data-tooltip-id": ":r1sc:",
+            "data-tooltip-id": ":r1rh:",
             "title": ""
           },
           "style": {
@@ -70636,7 +70636,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Robotics Simulation (MuJoCo)",
-            "data-tooltip-id": ":r1sg:",
+            "data-tooltip-id": ":r1rl:",
             "title": ""
           },
           "style": {
@@ -71380,7 +71380,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Human-Robot Interaction",
-            "data-tooltip-id": ":r1sk:",
+            "data-tooltip-id": ":r1rp:",
             "title": ""
           },
           "style": {
@@ -72124,7 +72124,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Robotics Hardware Design",
-            "data-tooltip-id": ":r1so:",
+            "data-tooltip-id": ":r1rt:",
             "title": ""
           },
           "style": {
@@ -73135,7 +73135,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Science Overview",
-            "data-tooltip-id": ":r1ss:",
+            "data-tooltip-id": ":r1s1:",
             "title": ""
           },
           "style": {
@@ -73879,7 +73879,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Scientific Literature",
-            "data-tooltip-id": ":r1t0:",
+            "data-tooltip-id": ":r1s5:",
             "title": ""
           },
           "style": {
@@ -74623,7 +74623,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Structural Biology",
-            "data-tooltip-id": ":r1t4:",
+            "data-tooltip-id": ":r1s9:",
             "title": ""
           },
           "style": {
@@ -75367,7 +75367,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Genomics",
-            "data-tooltip-id": ":r1t8:",
+            "data-tooltip-id": ":r1sd:",
             "title": ""
           },
           "style": {
@@ -76111,7 +76111,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Chemistry",
-            "data-tooltip-id": ":r1tc:",
+            "data-tooltip-id": ":r1sh:",
             "title": ""
           },
           "style": {
@@ -76855,7 +76855,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Mass Spectrometry",
-            "data-tooltip-id": ":r1tg:",
+            "data-tooltip-id": ":r1sl:",
             "title": ""
           },
           "style": {
@@ -78094,7 +78094,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Any.do",
-            "data-tooltip-id": ":r1tl:",
+            "data-tooltip-id": ":r1sq:",
             "title": ""
           },
           "style": {
@@ -78838,7 +78838,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Atlassian Teamwork Graph CLI",
-            "data-tooltip-id": ":r1tp:",
+            "data-tooltip-id": ":r1su:",
             "title": ""
           },
           "style": {
@@ -79582,7 +79582,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install ClickUp",
-            "data-tooltip-id": ":r1tt:",
+            "data-tooltip-id": ":r1t2:",
             "title": ""
           },
           "style": {
@@ -80326,7 +80326,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Docusign",
-            "data-tooltip-id": ":r1u1:",
+            "data-tooltip-id": ":r1t6:",
             "title": ""
           },
           "style": {
@@ -81070,7 +81070,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Dropbox",
-            "data-tooltip-id": ":r1u5:",
+            "data-tooltip-id": ":r1ta:",
             "title": ""
           },
           "style": {
@@ -81814,7 +81814,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Granola",
-            "data-tooltip-id": ":r1u9:",
+            "data-tooltip-id": ":r1te:",
             "title": ""
           },
           "style": {
@@ -83053,7 +83053,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Cloudflare",
-            "data-tooltip-id": ":r1ue:",
+            "data-tooltip-id": ":r1tj:",
             "title": ""
           },
           "style": {
@@ -83797,7 +83797,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Netlify",
-            "data-tooltip-id": ":r1ui:",
+            "data-tooltip-id": ":r1tn:",
             "title": ""
           },
           "style": {
@@ -84541,7 +84541,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Railway",
-            "data-tooltip-id": ":r1um:",
+            "data-tooltip-id": ":r1tr:",
             "title": ""
           },
           "style": {
@@ -85285,7 +85285,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Spacefast",
-            "data-tooltip-id": ":r1uq:",
+            "data-tooltip-id": ":r1tv:",
             "title": ""
           },
           "style": {
@@ -86029,7 +86029,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Vercel",
-            "data-tooltip-id": ":r1uu:",
+            "data-tooltip-id": ":r1u3:",
             "title": ""
           },
           "style": {
@@ -86773,7 +86773,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Wix",
-            "data-tooltip-id": ":r1v2:",
+            "data-tooltip-id": ":r1u7:",
             "title": ""
           },
           "style": {
@@ -88012,7 +88012,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Arize AX",
-            "data-tooltip-id": ":r1v7:",
+            "data-tooltip-id": ":r1uc:",
             "title": ""
           },
           "style": {
@@ -88756,7 +88756,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Auth0",
-            "data-tooltip-id": ":r1vb:",
+            "data-tooltip-id": ":r1ug:",
             "title": ""
           },
           "style": {
@@ -89500,7 +89500,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Base44",
-            "data-tooltip-id": ":r1vf:",
+            "data-tooltip-id": ":r1uk:",
             "title": ""
           },
           "style": {
@@ -90244,7 +90244,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Better Stack",
-            "data-tooltip-id": ":r1vj:",
+            "data-tooltip-id": ":r1uo:",
             "title": ""
           },
           "style": {
@@ -90988,7 +90988,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Browserbase",
-            "data-tooltip-id": ":r1vn:",
+            "data-tooltip-id": ":r1us:",
             "title": ""
           },
           "style": {
@@ -91732,7 +91732,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Clerk",
-            "data-tooltip-id": ":r1vr:",
+            "data-tooltip-id": ":r1v0:",
             "title": ""
           },
           "style": {
@@ -93491,7 +93491,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Google Docs",
-            "data-tooltip-id": ":r1pc:",
+            "data-tooltip-id": ":r1oh:",
             "title": ""
           },
           "style": {
@@ -94300,7 +94300,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Google Sheets",
-            "data-tooltip-id": ":r1pg:",
+            "data-tooltip-id": ":r1ol:",
             "title": ""
           },
           "style": {
@@ -95109,7 +95109,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Google Slides",
-            "data-tooltip-id": ":r1pk:",
+            "data-tooltip-id": ":r1op:",
             "title": ""
           },
           "style": {
@@ -95929,7 +95929,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r1pr:",
+          "id": "base-ui-:r1p0:",
           "testid": null,
           "role": null,
           "ariaLabel": "More actions for Google Drive",
@@ -95973,7 +95973,7 @@
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:r1pr:",
+            "id": "base-ui-:r1p0:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -96783,7 +96783,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Google Calendar",
-            "data-tooltip-id": ":r1q1:",
+            "data-tooltip-id": ":r1p6:",
             "title": ""
           },
           "style": {
@@ -97592,7 +97592,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Gmail",
-            "data-tooltip-id": ":r1q5:",
+            "data-tooltip-id": ":r1pa:",
             "title": ""
           },
           "style": {
@@ -98412,7 +98412,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r1qc:",
+          "id": "base-ui-:r1ph:",
           "testid": null,
           "role": null,
           "ariaLabel": "More actions for Gemini API",
@@ -98456,7 +98456,7 @@
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:r1qc:",
+            "id": "base-ui-:r1ph:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -99266,7 +99266,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Chrome DevTools",
-            "data-tooltip-id": ":r1qi:",
+            "data-tooltip-id": ":r1pn:",
             "title": ""
           },
           "style": {
@@ -100086,7 +100086,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r1qp:",
+          "id": "base-ui-:r1pu:",
           "testid": null,
           "role": null,
           "ariaLabel": "More actions for Android CLI",
@@ -100130,7 +100130,7 @@
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:r1qp:",
+            "id": "base-ui-:r1pu:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -100940,7 +100940,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Firebase",
-            "data-tooltip-id": ":r1qv:",
+            "data-tooltip-id": ":r1q4:",
             "title": ""
           },
           "style": {
@@ -101749,7 +101749,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Google Antigravity SDK",
-            "data-tooltip-id": ":r1r3:",
+            "data-tooltip-id": ":r1q8:",
             "title": ""
           },
           "style": {
@@ -102558,7 +102558,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Google Developer Knowledge",
-            "data-tooltip-id": ":r1r7:",
+            "data-tooltip-id": ":r1qc:",
             "title": ""
           },
           "style": {
@@ -103367,7 +103367,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Blender",
-            "data-tooltip-id": ":r1rc:",
+            "data-tooltip-id": ":r1qh:",
             "title": ""
           },
           "style": {
@@ -104176,7 +104176,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Canva",
-            "data-tooltip-id": ":r1rg:",
+            "data-tooltip-id": ":r1ql:",
             "title": ""
           },
           "style": {
@@ -104985,7 +104985,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Figma",
-            "data-tooltip-id": ":r1rk:",
+            "data-tooltip-id": ":r1qp:",
             "title": ""
           },
           "style": {
@@ -105794,7 +105794,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install invideo",
-            "data-tooltip-id": ":r1ro:",
+            "data-tooltip-id": ":r1qt:",
             "title": ""
           },
           "style": {
@@ -106603,7 +106603,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Kling AI",
-            "data-tooltip-id": ":r1rs:",
+            "data-tooltip-id": ":r1r1:",
             "title": ""
           },
           "style": {
@@ -107412,7 +107412,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Mobbin",
-            "data-tooltip-id": ":r1s0:",
+            "data-tooltip-id": ":r1r5:",
             "title": ""
           },
           "style": {
@@ -108221,7 +108221,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Robotics Overview",
-            "data-tooltip-id": ":r1s4:",
+            "data-tooltip-id": ":r1r9:",
             "title": ""
           },
           "style": {
@@ -109030,7 +109030,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install CAD and Simulation",
-            "data-tooltip-id": ":r1s8:",
+            "data-tooltip-id": ":r1rd:",
             "title": ""
           },
           "style": {
@@ -109839,7 +109839,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Robotics Planning & Control",
-            "data-tooltip-id": ":r1sc:",
+            "data-tooltip-id": ":r1rh:",
             "title": ""
           },
           "style": {
@@ -110648,7 +110648,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Robotics Simulation (MuJoCo)",
-            "data-tooltip-id": ":r1sg:",
+            "data-tooltip-id": ":r1rl:",
             "title": ""
           },
           "style": {
@@ -111457,7 +111457,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Human-Robot Interaction",
-            "data-tooltip-id": ":r1sk:",
+            "data-tooltip-id": ":r1rp:",
             "title": ""
           },
           "style": {
@@ -112266,7 +112266,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Robotics Hardware Design",
-            "data-tooltip-id": ":r1so:",
+            "data-tooltip-id": ":r1rt:",
             "title": ""
           },
           "style": {
@@ -113075,7 +113075,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Science Overview",
-            "data-tooltip-id": ":r1ss:",
+            "data-tooltip-id": ":r1s1:",
             "title": ""
           },
           "style": {
@@ -113884,7 +113884,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Scientific Literature",
-            "data-tooltip-id": ":r1t0:",
+            "data-tooltip-id": ":r1s5:",
             "title": ""
           },
           "style": {
@@ -114693,7 +114693,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Structural Biology",
-            "data-tooltip-id": ":r1t4:",
+            "data-tooltip-id": ":r1s9:",
             "title": ""
           },
           "style": {
@@ -115502,7 +115502,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Genomics",
-            "data-tooltip-id": ":r1t8:",
+            "data-tooltip-id": ":r1sd:",
             "title": ""
           },
           "style": {
@@ -116311,7 +116311,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Chemistry",
-            "data-tooltip-id": ":r1tc:",
+            "data-tooltip-id": ":r1sh:",
             "title": ""
           },
           "style": {
@@ -117120,7 +117120,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Mass Spectrometry",
-            "data-tooltip-id": ":r1tg:",
+            "data-tooltip-id": ":r1sl:",
             "title": ""
           },
           "style": {
@@ -117929,7 +117929,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Any.do",
-            "data-tooltip-id": ":r1tl:",
+            "data-tooltip-id": ":r1sq:",
             "title": ""
           },
           "style": {
@@ -118738,7 +118738,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Atlassian Teamwork Graph CLI",
-            "data-tooltip-id": ":r1tp:",
+            "data-tooltip-id": ":r1su:",
             "title": ""
           },
           "style": {
@@ -119547,7 +119547,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install ClickUp",
-            "data-tooltip-id": ":r1tt:",
+            "data-tooltip-id": ":r1t2:",
             "title": ""
           },
           "style": {
@@ -120356,7 +120356,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Docusign",
-            "data-tooltip-id": ":r1u1:",
+            "data-tooltip-id": ":r1t6:",
             "title": ""
           },
           "style": {
@@ -121165,7 +121165,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Dropbox",
-            "data-tooltip-id": ":r1u5:",
+            "data-tooltip-id": ":r1ta:",
             "title": ""
           },
           "style": {
@@ -121974,7 +121974,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Granola",
-            "data-tooltip-id": ":r1u9:",
+            "data-tooltip-id": ":r1te:",
             "title": ""
           },
           "style": {
@@ -122783,7 +122783,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Cloudflare",
-            "data-tooltip-id": ":r1ue:",
+            "data-tooltip-id": ":r1tj:",
             "title": ""
           },
           "style": {
@@ -123592,7 +123592,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Netlify",
-            "data-tooltip-id": ":r1ui:",
+            "data-tooltip-id": ":r1tn:",
             "title": ""
           },
           "style": {
@@ -124401,7 +124401,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Railway",
-            "data-tooltip-id": ":r1um:",
+            "data-tooltip-id": ":r1tr:",
             "title": ""
           },
           "style": {
@@ -125210,7 +125210,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Spacefast",
-            "data-tooltip-id": ":r1uq:",
+            "data-tooltip-id": ":r1tv:",
             "title": ""
           },
           "style": {
@@ -126019,7 +126019,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Vercel",
-            "data-tooltip-id": ":r1uu:",
+            "data-tooltip-id": ":r1u3:",
             "title": ""
           },
           "style": {
@@ -126828,7 +126828,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Wix",
-            "data-tooltip-id": ":r1v2:",
+            "data-tooltip-id": ":r1u7:",
             "title": ""
           },
           "style": {
@@ -127637,7 +127637,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Arize AX",
-            "data-tooltip-id": ":r1v7:",
+            "data-tooltip-id": ":r1uc:",
             "title": ""
           },
           "style": {
@@ -128446,7 +128446,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Auth0",
-            "data-tooltip-id": ":r1vb:",
+            "data-tooltip-id": ":r1ug:",
             "title": ""
           },
           "style": {
@@ -129255,7 +129255,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Base44",
-            "data-tooltip-id": ":r1vf:",
+            "data-tooltip-id": ":r1uk:",
             "title": ""
           },
           "style": {
@@ -130064,7 +130064,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Better Stack",
-            "data-tooltip-id": ":r1vj:",
+            "data-tooltip-id": ":r1uo:",
             "title": ""
           },
           "style": {
@@ -130873,7 +130873,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Browserbase",
-            "data-tooltip-id": ":r1vn:",
+            "data-tooltip-id": ":r1us:",
             "title": ""
           },
           "style": {
@@ -131682,7 +131682,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Clerk",
-            "data-tooltip-id": ":r1vr:",
+            "data-tooltip-id": ":r1v0:",
             "title": ""
           },
           "style": {
@@ -132491,7 +132491,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Bigin",
-            "data-tooltip-id": ":r200:",
+            "data-tooltip-id": ":r1v5:",
             "title": ""
           },
           "style": {
@@ -133300,7 +133300,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Databricks",
-            "data-tooltip-id": ":r204:",
+            "data-tooltip-id": ":r1v9:",
             "title": ""
           },
           "style": {
@@ -134109,7 +134109,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Intercom",
-            "data-tooltip-id": ":r208:",
+            "data-tooltip-id": ":r1vd:",
             "title": ""
           },
           "style": {
@@ -134918,7 +134918,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Levels.fyi",
-            "data-tooltip-id": ":r20c:",
+            "data-tooltip-id": ":r1vh:",
             "title": ""
           },
           "style": {
@@ -135727,7 +135727,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Semrush",
-            "data-tooltip-id": ":r20g:",
+            "data-tooltip-id": ":r1vl:",
             "title": ""
           },
           "style": {
@@ -136536,7 +136536,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Stripe",
-            "data-tooltip-id": ":r20k:",
+            "data-tooltip-id": ":r1vp:",
             "title": ""
           },
           "style": {
@@ -137345,7 +137345,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install GitHub",
-            "data-tooltip-id": ":r20p:",
+            "data-tooltip-id": ":r1vu:",
             "title": ""
           },
           "style": {
@@ -138154,7 +138154,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Boost",
-            "data-tooltip-id": ":r20t:",
+            "data-tooltip-id": ":r202:",
             "title": ""
           },
           "style": {
@@ -139014,7 +139014,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Deep Review",
-            "data-tooltip-id": ":r211:",
+            "data-tooltip-id": ":r206:",
             "title": ""
           },
           "style": {
@@ -139823,7 +139823,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Looker",
-            "data-tooltip-id": ":r215:",
+            "data-tooltip-id": ":r20a:",
             "title": ""
           },
           "style": {
@@ -140632,7 +140632,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install Harvey",
-            "data-tooltip-id": ":r219:",
+            "data-tooltip-id": ":r20e:",
             "title": ""
           },
           "style": {
@@ -141441,7 +141441,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md disabled:opacity-100",
             "aria-label": "Install n8n",
-            "data-tooltip-id": ":r21d:",
+            "data-tooltip-id": ":r20i:",
             "title": ""
           },
           "style": {

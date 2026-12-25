@@ -729,7 +729,159 @@ async function main() {
     );
     profileDropdownData.clickedProfile = clickedProfile;
     summary.push(saveSurface(args.out, profileDropdownData));
+    await cdp.evalJson(`
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      document.getElementById("agy-account-menu")?.remove();
+      document.getElementById("agy-sidebar-profile-bar")?.remove();
+      return true;
+    `);
+    await new Promise((r) => setTimeout(r, 200));
+
+    // 8. Re-open cantseegravity conversation, then rip titlebar_more_menu, logo_dropdown, and ssh_footer
+    await cdp.evalJson(`
+      const rows = [...document.querySelectorAll("[data-testid='conversation-row-sidebar']")];
+      const target = rows.find((el) => /cantseegravity/i.test(el.innerText || "")) || rows[0] || null;
+      if (target) {
+        const innerBtn = target.querySelector("button:not([data-testid='conversation-archive-button']):not([data-testid='conversation-kebab']), a");
+        (innerBtn || target).click();
+      }
+      return Boolean(target);
+    `);
+    await new Promise((r) => setTimeout(r, 1000));
+
+    // 8a. Top-right three-dots menu ([data-testid="titlebar-more-actions"])
+    const clickedMore = await cdp.evalJson(`
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      const btn = document.querySelector("[data-testid='titlebar-more-actions']");
+      if (btn) {
+        btn.click();
+        return { clicked: true, ariaLabel: btn.getAttribute("aria-label") || null, rect: btn.getBoundingClientRect().toJSON() };
+      }
+      return { clicked: false };
+    `);
+    await new Promise((r) => setTimeout(r, 500));
+    const moreMenuData = await cdp.evalJson(
+      buildRipExpression(
+        "titlebar_more_menu",
+        [
+          "[role='menu']",
+          "[data-radix-popper-content-wrapper]",
+          "[data-state='open'][role='menu']",
+          "[data-radix-menu-content]",
+        ],
+        300
+      )
+    );
+    moreMenuData.clickedMore = clickedMore;
+    moreMenuData.menuItems = await cdp.evalJson(`
+      const menus = [...document.querySelectorAll("[role='menu'], [data-radix-menu-content], [data-radix-popper-content-wrapper]")];
+      const root = menus.find((m) => m.querySelectorAll("[role='menuitem'], [role='menuitemcheckbox'], button").length > 0) || menus[0];
+      if (!root) return [];
+      const out = [];
+      for (const el of root.querySelectorAll("[role='menuitem'], [role='menuitemcheckbox'], [role='separator'], button")) {
+        const role = el.getAttribute("role") || el.tagName.toLowerCase();
+        if (role === "separator") {
+          out.push({ type: "separator" });
+          continue;
+        }
+        const svgs = [...el.querySelectorAll("svg")].map((s) => (s.querySelector("path")?.getAttribute("d") || "").slice(0, 60));
+        const text = (el.innerText || "").replace(/\\s+/g, " ").trim();
+        out.push({
+          type: "item",
+          role,
+          testid: el.getAttribute("data-testid") || null,
+          text,
+          disabled: el.hasAttribute("disabled") || el.getAttribute("aria-disabled") === "true" || el.getAttribute("data-disabled") !== null,
+          checked: el.getAttribute("aria-checked") || el.getAttribute("data-state") || null,
+          classList: typeof el.className === "string" ? el.className.trim().split(/\\s+/).filter(Boolean) : [],
+          svgPaths: svgs,
+        });
+      }
+      return out;
+    `);
+    summary.push(saveSurface(args.out, moreMenuData));
     await cdp.evalJson(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true;`);
+    await new Promise((r) => setTimeout(r, 250));
+
+    // 8b. Top-left Antigravity logo dropdown (#header-logo-button / [aria-label*="Antigravity"] / sidebar header menu trigger)
+    const clickedLogo = await cdp.evalJson(`
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      const selList = [
+        "#header-logo-button",
+        "#app-logo-menu-trigger",
+        "[data-testid='app-logo-menu-trigger']",
+        "[aria-label*='Antigravity' i]",
+        "[data-testid='sidebar-header'] button",
+        "header button",
+      ];
+      let btn = null;
+      let matchedSel = null;
+      for (const s of selList) {
+        const el = document.querySelector(s);
+        if (el) { btn = el; matchedSel = s; break; }
+      }
+      if (btn) {
+        btn.click();
+        return { clicked: true, matchedSel, id: btn.id || null, testid: btn.getAttribute("data-testid") || null, ariaLabel: btn.getAttribute("aria-label") || null, text: (btn.innerText || "").replace(/\\s+/g, " ").trim().slice(0, 80) };
+      }
+      return { clicked: false };
+    `);
+    await new Promise((r) => setTimeout(r, 500));
+    const logoDropdownData = await cdp.evalJson(
+      buildRipExpression(
+        "logo_dropdown",
+        [
+          "[role='menu']",
+          "[data-radix-popper-content-wrapper]",
+          "[data-radix-menu-content]",
+          "[data-state='open']",
+        ],
+        300
+      )
+    );
+    logoDropdownData.clickedLogo = clickedLogo;
+    summary.push(saveSurface(args.out, logoDropdownData));
+    await cdp.evalJson(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true;`);
+    await new Promise((r) => setTimeout(r, 250));
+
+    // 8c. SSH: devbox sidebar footer switcher (above Darcy Reed / sidebar footer)
+    const sshFooterData = await cdp.evalJson(
+      buildRipExpression(
+        "ssh_footer",
+        [
+          "[data-testid='sidebar-footer']",
+          "[data-testid*='ssh']",
+          "[data-testid*='remote']",
+          "[data-testid*='host']",
+          "[data-testid*='environment']",
+          "[data-testid='settings-button']",
+        ],
+        300
+      )
+    );
+    sshFooterData.sshCandidates = await cdp.evalJson(`
+      const out = [];
+      for (const el of document.querySelectorAll("button, a, [role='button']")) {
+        const t = (el.innerText || "").replace(/\\s+/g, " ").trim();
+        if (/ssh|devbox|remote|host|settings/i.test(t) && t.length < 80) {
+          const r = el.getBoundingClientRect();
+          if (r.x < 300 && r.y > 700) {
+            out.push({
+              tag: el.tagName.toLowerCase(),
+              id: el.id || null,
+              testid: el.getAttribute("data-testid") || null,
+              ariaLabel: el.getAttribute("aria-label") || null,
+              text: t,
+              rect: [Math.round(r.x*100)/100, Math.round(r.y*100)/100, Math.round(r.width*100)/100, Math.round(r.height*100)/100],
+              classList: typeof el.className === "string" ? el.className.trim().split(/\\s+/).filter(Boolean) : [],
+              outerHtml: el.outerHTML.slice(0, 1200),
+            });
+          }
+        }
+      }
+      return out;
+    `);
+    summary.push(saveSurface(args.out, sshFooterData));
 
     const indexObj = {
       capturedAt: new Date().toISOString(),

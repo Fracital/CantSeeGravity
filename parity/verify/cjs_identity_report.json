@@ -8236,7 +8236,7 @@
       "js_dir": "web/ui/shell",
       "js_entry": "web/ui/shell/index.html",
       "c_node_count": 153,
-      "js_node_count": 165,
+      "js_node_count": 170,
       "c_token_count": 41,
       "js_token_count": 466,
       "c_event_count": 11,
@@ -8244,59 +8244,79 @@
         "c_only": [],
         "js_only": [
           {
+            "dom_id": "csg-sidebar-ssh-footer",
+            "js_loc": "web/ui/shell/shell_hydrate.js:3202"
+          },
+          {
+            "dom_id": "sidebar-ssh-host-button",
+            "js_loc": "web/ui/shell/shell_hydrate.js:3204"
+          },
+          {
+            "dom_id": "titlebar-more-menu",
+            "js_loc": "web/ui/shell/shell_hydrate.js:1484"
+          },
+          {
             "dom_id": "breadcrumb-segment",
-            "js_loc": "web/ui/shell/shell_hydrate.js:1995"
+            "js_loc": "web/ui/shell/shell_hydrate.js:2061"
           },
           {
             "dom_id": "conversation-navigator",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2011"
+            "js_loc": "web/ui/shell/shell_hydrate.js:2077"
           },
           {
             "dom_id": "conversation-navigator-group",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2018"
+            "js_loc": "web/ui/shell/shell_hydrate.js:2084"
           },
           {
             "dom_id": "conversation-navigator-turn",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2024"
+            "js_loc": "web/ui/shell/shell_hydrate.js:2090"
           },
           {
             "dom_id": "csg-plugins-view",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2584"
+            "js_loc": "web/ui/shell/shell_hydrate.js:2650"
           },
           {
             "dom_id": "customization-card",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2606"
+            "js_loc": "web/ui/shell/shell_hydrate.js:2672"
           },
           {
             "dom_id": "plugins-tabs",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2630"
+            "js_loc": "web/ui/shell/shell_hydrate.js:2696"
           },
           {
             "dom_id": "plugins-tab-browse",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2631"
+            "js_loc": "web/ui/shell/shell_hydrate.js:2697"
           },
           {
             "dom_id": "plugins-tab-installed",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2632"
+            "js_loc": "web/ui/shell/shell_hydrate.js:2698"
           },
           {
             "dom_id": "customizations-search",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2637"
+            "js_loc": "web/ui/shell/shell_hydrate.js:2703"
           },
           {
             "dom_id": "marketplace-filter-button",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2639"
+            "js_loc": "web/ui/shell/shell_hydrate.js:2705"
           },
           {
             "dom_id": "customizations-marketplace",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2641"
+            "js_loc": "web/ui/shell/shell_hydrate.js:2707"
+          },
+          {
+            "dom_id": "csg-floating-overview-host",
+            "js_loc": "web/ui/shell/shell_hydrate.js:3146"
+          },
+          {
+            "dom_id": "csg-inline-subagents-status",
+            "js_loc": "web/ui/shell/shell_hydrate.js:3167"
           }
         ],
         "matched": 153
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 92,
+        "js_listener_count": 96,
         "matched": 11
       },
       "token_diff": {
@@ -8306,31 +8326,77 @@
       },
       "geometry_diff": {
         "matched_nodes": 138,
-        "worst_delta": 0,
+        "worst_delta": 37,
         "worst_node": {
-          "dom_id": "root",
-          "c_loc": "src/uikit/shell/csg_uikit_shell.c:15",
+          "dom_id": "conversation-list-sidebar",
+          "c_loc": "src/uikit/shell/csg_uikit_shell.c:80",
           "c_rect": [
             0,
-            36,
-            1829,
-            947
+            204,
+            256,
+            715
           ],
           "js_rect": [
             0,
-            36,
-            1829,
-            947
+            204,
+            256,
+            678
           ],
           "delta": [
             0,
             0,
             0,
-            0
+            -37
           ],
-          "max_delta": 0
+          "max_delta": 37
         },
         "top_deltas": [
+          {
+            "dom_id": "conversation-list-sidebar",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:80",
+            "c_rect": [
+              0,
+              204,
+              256,
+              715
+            ],
+            "js_rect": [
+              0,
+              204,
+              256,
+              678
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              -37
+            ],
+            "max_delta": 37
+          },
+          {
+            "dom_id": "sidebar-footer",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:95",
+            "c_rect": [
+              0,
+              931,
+              256,
+              44
+            ],
+            "js_rect": [
+              0,
+              894,
+              256,
+              81
+            ],
+            "delta": [
+              0,
+              -37,
+              0,
+              37
+            ],
+            "max_delta": 37
+          },
           {
             "dom_id": "root",
             "c_loc": "src/uikit/shell/csg_uikit_shell.c:15",
@@ -8460,52 +8526,6 @@
               36,
               1829,
               947
-            ],
-            "delta": [
-              0,
-              0,
-              0,
-              0
-            ],
-            "max_delta": 0
-          },
-          {
-            "dom_id": "sidebar-pane",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:45",
-            "c_rect": [
-              0,
-              36,
-              256,
-              947
-            ],
-            "js_rect": [
-              0,
-              36,
-              256,
-              947
-            ],
-            "delta": [
-              0,
-              0,
-              0,
-              0
-            ],
-            "max_delta": 0
-          },
-          {
-            "dom_id": "sidebar-top-spacer",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:50",
-            "c_rect": [
-              0,
-              36,
-              256,
-              40
-            ],
-            "js_rect": [
-              0,
-              36,
-              256,
-              40
             ],
             "delta": [
               0,
@@ -9610,66 +9630,66 @@
         "js_only": [
           {
             "dom_id": "status-loading-spinner",
-            "js_loc": "web/ui/terminal/overview_panel.js:51"
+            "js_loc": "web/ui/terminal/overview_panel.js:64"
           },
           {
             "dom_id": "subagent-node",
-            "js_loc": "web/ui/terminal/overview_panel.js:58"
-          },
-          {
-            "dom_id": "subagent-stop",
-            "js_loc": "web/ui/terminal/overview_panel.js:62"
-          },
-          {
-            "dom_id": "overview-panel-host",
             "js_loc": "web/ui/terminal/overview_panel.js:71"
           },
           {
-            "dom_id": "overview-panel-settled-sentinel",
-            "js_loc": "web/ui/terminal/overview_panel.js:73"
-          },
-          {
-            "dom_id": "overview-panel-host-gutter",
-            "js_loc": "web/ui/terminal/overview_panel.js:74"
-          },
-          {
-            "dom_id": "overview-panel",
+            "dom_id": "subagent-stop",
             "js_loc": "web/ui/terminal/overview_panel.js:75"
           },
           {
+            "dom_id": "overview-panel-host",
+            "js_loc": "web/ui/terminal/overview_panel.js:123"
+          },
+          {
+            "dom_id": "overview-panel-settled-sentinel",
+            "js_loc": "web/ui/terminal/overview_panel.js:125"
+          },
+          {
+            "dom_id": "overview-panel-host-gutter",
+            "js_loc": "web/ui/terminal/overview_panel.js:126"
+          },
+          {
+            "dom_id": "overview-panel",
+            "js_loc": "web/ui/terminal/overview_panel.js:127"
+          },
+          {
             "dom_id": "toggle-overview-panel",
-            "js_loc": "web/ui/terminal/overview_panel.js:80"
+            "js_loc": "web/ui/terminal/overview_panel.js:132"
           },
           {
             "dom_id": "overview-panel-customize-trigger",
-            "js_loc": "web/ui/terminal/overview_panel.js:81"
+            "js_loc": "web/ui/terminal/overview_panel.js:133"
           },
           {
             "dom_id": "overview-panel-row-review",
-            "js_loc": "web/ui/terminal/overview_panel.js:85"
+            "js_loc": "web/ui/terminal/overview_panel.js:137"
           },
           {
             "dom_id": "overview-panel-row-review-detail",
-            "js_loc": "web/ui/terminal/overview_panel.js:85"
+            "js_loc": "web/ui/terminal/overview_panel.js:137"
           },
           {
             "dom_id": "overview-panel-row-files",
-            "js_loc": "web/ui/terminal/overview_panel.js:86"
+            "js_loc": "web/ui/terminal/overview_panel.js:138"
           },
           {
             "dom_id": "overview-panel-row-terminal",
-            "js_loc": "web/ui/terminal/overview_panel.js:87"
+            "js_loc": "web/ui/terminal/overview_panel.js:139"
           },
           {
             "dom_id": "overview-panel-row-plugins",
-            "js_loc": "web/ui/terminal/overview_panel.js:88"
+            "js_loc": "web/ui/terminal/overview_panel.js:140"
           }
         ],
         "matched": 39
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 35,
+        "js_listener_count": 38,
         "matched": 16
       },
       "token_diff": {

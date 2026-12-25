@@ -71,8 +71,8 @@
           "zIndex": "auto"
         }
       },
-      "nodeCount": 13,
-      "capturedNodes": 13,
+      "nodeCount": 14,
+      "capturedNodes": 14,
       "nodes": [
         {
           "tag": "div",
@@ -187,7 +187,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rec:",
+          "id": "base-ui-:rjc:",
           "testid": "titlebar-more-actions",
           "role": null,
           "ariaLabel": "More actions",
@@ -233,7 +233,7 @@
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rec:",
+            "id": "base-ui-:rjc:",
             "data-no-drag": "",
             "aria-expanded": "false",
             "style": "app-region: no-drag;"
@@ -527,7 +527,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary",
             "aria-label": "Hotbox",
-            "data-tooltip-id": "b070e4f2-449b-43c4-bf90-2a0d6f64b8e2",
+            "data-tooltip-id": "e875c40c-3c97-487d-bce7-f72f01c2f487",
             "data-testid": "titlebar-extension-shortcut",
             "data-sidecar-id": "john-book/john_book",
             "data-sidecar-path": "/",
@@ -789,7 +789,6 @@
           "role": null,
           "ariaLabel": null,
           "classList": [
-            "text-muted-foreground",
             "flex",
             "items-center",
             "justify-center",
@@ -808,7 +807,7 @@
           "visible": true,
           "text": "",
           "attrs": {
-            "class": "text-muted-foreground flex items-center justify-center flex-shrink-0 overflow-hidden w-full h-full rounded-sm"
+            "class": "flex items-center justify-center flex-shrink-0 overflow-hidden w-full h-full rounded-sm"
           },
           "style": {
             "display": "flex",
@@ -822,7 +821,7 @@
             "minHeight": "auto",
             "padding": "0px",
             "margin": "0px",
-            "color": "rgb(135, 136, 143)",
+            "color": "rgb(188, 189, 198)",
             "backgroundColor": "rgba(0, 0, 0, 0)",
             "backgroundImage": "none",
             "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
@@ -838,6 +837,63 @@
             "lineHeight": "20px",
             "opacity": "1",
             "overflow": "hidden",
+            "zIndex": "auto"
+          }
+        },
+        {
+          "tag": "img",
+          "id": null,
+          "testid": null,
+          "role": null,
+          "ariaLabel": null,
+          "classList": [
+            "w-full",
+            "h-full",
+            "rounded-[inherit]",
+            "object-contain"
+          ],
+          "rect": [
+            1766,
+            11,
+            18,
+            18
+          ],
+          "visible": true,
+          "text": "",
+          "attrs": {
+            "src": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%...",
+            "alt": "",
+            "class": "w-full h-full rounded-[inherit] object-contain",
+            "referrerpolicy": "no-referrer"
+          },
+          "style": {
+            "display": "block",
+            "position": "static",
+            "flexDirection": "row",
+            "alignItems": "normal",
+            "justifyContent": "normal",
+            "gap": "normal",
+            "width": "18px",
+            "height": "18px",
+            "minHeight": "auto",
+            "padding": "0px",
+            "margin": "0px",
+            "color": "rgb(188, 189, 198)",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "backgroundImage": "none",
+            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderRadius": "4px",
+            "boxShadow": "none",
+            "backdropFilter": "none",
+            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "fontSize": "14px",
+            "fontWeight": "450",
+            "lineHeight": "20px",
+            "opacity": "1",
+            "overflow": "clip",
             "zIndex": "auto"
           }
         }

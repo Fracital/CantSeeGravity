@@ -79,7 +79,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		CSG_SHELL_NODE_SIDEBAR_LIST, CSG_SHELL_NODE_SIDEBAR_PANE, "div", "conversation-list-sidebar",
 		"relative w-full h-full overflow-y-auto overscroll-none outline-none px-2", "",
-		0.00f, 204.00f, 256.00f, 715.00f, 0, 0
+		0.00f, 204.00f, 256.00f, 678.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_SECTION_PROJECTS, CSG_SHELL_NODE_SIDEBAR_LIST, "h2", "projects-section-header",
@@ -94,7 +94,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		CSG_SHELL_NODE_SIDEBAR_FOOTER, CSG_SHELL_NODE_SIDEBAR_PANE, "div", "sidebar-footer",
 		"flex flex-col gap-px pt-2 px-2", "",
-		0.00f, 931.00f, 256.00f, 44.00f, 0, 0
+		0.00f, 894.00f, 256.00f, 81.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_BTN_ACCOUNT_FOOTER, CSG_SHELL_NODE_SIDEBAR_FOOTER, "button", "sidebar-account-footer-button",
@@ -773,6 +773,91 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	},
 	{
 		154u, 93u, "div", "aux-pane-plugins",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		155u, CSG_SHELL_NODE_SIDEBAR_FOOTER, "button", "csg-sidebar-ssh-footer",
+		"", "SSH: devbox",
+		8.00f, 902.00f, 240.00f, 32.00f, 0, 0
+	},
+	{
+		156u, CSG_SHELL_NODE_SIDEBAR_FOOTER, "button", "sidebar-ssh-host-button",
+		"", "SSH: devbox",
+		8.00f, 902.00f, 240.00f, 32.00f, 0, 0
+	},
+	{
+		157u, CSG_SHELL_NODE_TITLEBAR_TOOLBAR, "div", "titlebar-more-menu",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		158u, CSG_SHELL_NODE_TITLEBAR_TOOLBAR, "span", "breadcrumb-segment",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		159u, CSG_SHELL_NODE_HOME_SURFACE, "nav", "conversation-navigator",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		160u, 159u, "div", "conversation-navigator-group",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		161u, 160u, "button", "conversation-navigator-turn",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		162u, CSG_SHELL_NODE_HOME_SURFACE, "div", "csg-plugins-view",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		163u, 162u, "div", "customization-card",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		164u, 162u, "nav", "plugins-tabs",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		165u, 164u, "a", "plugins-tab-browse",
+		"", "Marketplace",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		166u, 164u, "a", "plugins-tab-installed",
+		"", "Installed",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		167u, 162u, "input", "customizations-search",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		168u, 162u, "button", "marketplace-filter-button",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		169u, 162u, "div", "customizations-marketplace",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		170u, CSG_SHELL_NODE_HOME_SURFACE, "div", "csg-floating-overview-host",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		171u, CSG_SHELL_NODE_HOME_SURFACE, "div", "csg-inline-subagents-status",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	}

@@ -90,7 +90,22 @@ enum {
 	CSG_TERM_NODE_PW_ALLOW_NON_CORP  = 36, /* terminal-allow-non-corp-password (main.js L23040) */
 	CSG_TERM_NODE_PW_DISMISS         = 37, /* terminal-dismiss-password-warning (main.js L23041) */
 	CSG_TERM_NODE_PW_WARNING         = 38, /* terminal-password-warning (main.js L23228) */
-	CSG_TERM_NODE_TASKS_SIDEBAR      = 39  /* terminals-and-tasks-sidebar (main.js L23175) */
+	CSG_TERM_NODE_TASKS_SIDEBAR      = 39, /* terminals-and-tasks-sidebar (main.js L23175) */
+	/* Wave 26/27 floating Overview + Subagents card nodes (overview_panel.js) */
+	CSG_TERM_NODE_OV_TOGGLE          = 40, /* toggle-overview-panel */
+	CSG_TERM_NODE_OV_HOST            = 41, /* overview-panel-host */
+	CSG_TERM_NODE_OV_GUTTER          = 42, /* overview-panel-host-gutter */
+	CSG_TERM_NODE_OV_PANEL           = 43, /* overview-panel */
+	CSG_TERM_NODE_OV_SENTINEL        = 44, /* overview-panel-settled-sentinel */
+	CSG_TERM_NODE_OV_CUSTOMIZE       = 45, /* overview-panel-customize-trigger */
+	CSG_TERM_NODE_OV_ROW_REVIEW      = 46, /* overview-panel-row-review */
+	CSG_TERM_NODE_OV_ROW_REV_DETAIL  = 47, /* overview-panel-row-review-detail */
+	CSG_TERM_NODE_OV_ROW_FILES       = 48, /* overview-panel-row-files */
+	CSG_TERM_NODE_OV_ROW_TERMINAL    = 49, /* overview-panel-row-terminal */
+	CSG_TERM_NODE_OV_ROW_PLUGINS     = 50, /* overview-panel-row-plugins */
+	CSG_TERM_NODE_OV_SUBAGENT        = 51, /* subagent-node */
+	CSG_TERM_NODE_OV_SPINNER         = 52, /* status-loading-spinner */
+	CSG_TERM_NODE_OV_SUBAGENT_STOP   = 53  /* subagent-stop */
 };
 
 /* Event handler IDs (5001..5016 reserved for terminal surface) */

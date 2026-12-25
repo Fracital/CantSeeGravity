@@ -14,9 +14,10 @@
     "conversation-archive-button": 14,
     "conversation-kebab": 14,
     "status-loading-spinner": 5,
-    "status-unread-dot": 2,
+    "status-task-running": 1,
     "section-hover-reveal": 1,
     "sidebar-add-project-button": 1,
+    "status-unread-dot": 1,
     "sidebar-navigation-items": 1,
     "new-conversation-button": 1,
     "new-conversation-shortcut": 1,
@@ -87,7 +88,7 @@
           "zIndex": "auto"
         }
       },
-      "nodeCount": 589,
+      "nodeCount": 717,
       "capturedNodes": 350,
       "nodes": [
         {
@@ -165,13 +166,13 @@
             8,
             169,
             240,
-            957
+            3498
           ],
           "visible": true,
           "text": "Pinned powerMouse kruger holyWisp cantseegravity lil xan vibeOS estrogen 8h holt 1d fracital 2d poppytroppy 2d trolling 3d wisp.baby stuff 3d Flying Gorilla 3d ",
           "attrs": {
             "class": "w-full relative",
-            "style": "height: 957px;"
+            "style": "height: 3498px;"
           },
           "style": {
             "display": "block",
@@ -181,7 +182,7 @@
             "justifyContent": "normal",
             "gap": "normal",
             "width": "240px",
-            "height": "957px",
+            "height": "3498px",
             "minHeight": "0px",
             "padding": "0px",
             "margin": "0px",
@@ -1148,7 +1149,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-5 w-5 shrink-0 flex items-center justify-center rounded-md hover:bg-sidebar-secondary",
             "aria-label": "Customize Sidebar",
-            "data-tooltip-id": "fad19c1e-b1fa-4163-8ef9-83c84f5bb21f",
+            "data-tooltip-id": "ad5e3b1e-d13d-47b5-9b5e-5ffcb08fc618",
             "data-testid": "customize-sidebar-button",
             "type": "button",
             "tabindex": "0",
@@ -2041,7 +2042,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md",
             "aria-label": "Archive conversation",
-            "data-tooltip-id": "d19e5458-84b2-4342-87e4-bd55338e57b1",
+            "data-tooltip-id": "d7978048-828f-4786-8889-74c5e07071ac",
             "data-testid": "conversation-archive-button"
           },
           "style": {
@@ -2526,7 +2527,7 @@
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "0.2",
+            "opacity": "0.98",
             "overflow": "visible",
             "zIndex": "auto"
           }
@@ -2580,7 +2581,7 @@
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "0.39",
+            "opacity": "0.2",
             "overflow": "visible",
             "zIndex": "auto"
           }
@@ -2634,7 +2635,7 @@
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "0.98",
+            "opacity": "0.84",
             "overflow": "visible",
             "zIndex": "auto"
           }
@@ -2688,7 +2689,7 @@
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "0.84",
+            "opacity": "0.39",
             "overflow": "visible",
             "zIndex": "auto"
           }
@@ -3443,7 +3444,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md",
             "aria-label": "Archive conversation",
-            "data-tooltip-id": "d19e5458-84b2-4342-87e4-bd55338e57b1",
+            "data-tooltip-id": "d7978048-828f-4786-8889-74c5e07071ac",
             "data-testid": "conversation-archive-button"
           },
           "style": {
@@ -3823,16 +3824,16 @@
           }
         },
         {
-          "tag": "div",
+          "tag": "span",
           "id": null,
-          "testid": "status-unread-dot",
+          "testid": "status-loading-spinner",
           "role": null,
           "ariaLabel": null,
           "classList": [
-            "relative",
-            "flex",
-            "items-center",
-            "justify-center"
+            "grid",
+            "place-content-center",
+            "shrink-0",
+            "opacity-70"
           ],
           "rect": [
             224,
@@ -3843,18 +3844,18 @@
           "visible": true,
           "text": "",
           "attrs": {
-            "data-testid": "status-unread-dot",
-            "data-tone": "primary",
-            "class": "relative flex items-center justify-center",
-            "style": "width: 16px; height: 16px;"
+            "aria-hidden": "true",
+            "class": "grid place-content-center shrink-0 opacity-70",
+            "data-testid": "status-loading-spinner",
+            "style": "width: 16px; height: 16px; grid-template-columns: repeat(2, 4px); gap: 2px;"
           },
           "style": {
-            "display": "flex",
-            "position": "relative",
+            "display": "grid",
+            "position": "static",
             "flexDirection": "row",
-            "alignItems": "center",
+            "alignItems": "normal",
             "justifyContent": "center",
-            "gap": "normal",
+            "gap": "2px",
             "width": "16px",
             "height": "16px",
             "minHeight": "auto",
@@ -3874,89 +3875,33 @@
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "1",
+            "opacity": "0.7",
             "overflow": "visible",
             "zIndex": "auto"
           }
         },
         {
-          "tag": "div",
+          "tag": "span",
           "id": null,
           "testid": null,
           "role": null,
           "ariaLabel": null,
           "classList": [
-            "absolute",
-            "h-3.5",
-            "w-3.5",
-            "bg-primary",
             "rounded-full",
-            "opacity-10"
+            "bg-current"
           ],
           "rect": [
-            225,
-            235,
-            14,
-            14
+            227,
+            237,
+            4,
+            4
           ],
           "visible": true,
           "text": "",
           "attrs": {
-            "class": "absolute h-3.5 w-3.5 bg-primary rounded-full opacity-10"
-          },
-          "style": {
-            "display": "block",
-            "position": "absolute",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "14px",
-            "height": "14px",
-            "minHeight": "0px",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(255, 255, 255)",
-            "backgroundColor": "rgb(47, 113, 227)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "3.35544e+07px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "0.1",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "div",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [
-            "h-1.5",
-            "w-1.5",
-            "bg-primary",
-            "rounded-full"
-          ],
-          "rect": [
-            229,
-            239,
-            6,
-            6
-          ],
-          "visible": true,
-          "text": "",
-          "attrs": {
-            "class": "h-1.5 w-1.5 bg-primary rounded-full"
+            "data-agent-state-dot": "",
+            "class": "rounded-full bg-current",
+            "style": "width: 4px; height: 4px; animation: 1.4s ease-in-out 0s infinite normal none running agentStateDot;"
           },
           "style": {
             "display": "block",
@@ -3965,13 +3910,13 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "6px",
-            "height": "6px",
+            "width": "4px",
+            "height": "4px",
             "minHeight": "auto",
             "padding": "0px",
             "margin": "0px",
             "color": "rgb(255, 255, 255)",
-            "backgroundColor": "rgb(47, 113, 227)",
+            "backgroundColor": "rgb(255, 255, 255)",
             "backgroundImage": "none",
             "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
             "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
@@ -3984,7 +3929,169 @@
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "1",
+            "opacity": "0.98",
+            "overflow": "visible",
+            "zIndex": "auto"
+          }
+        },
+        {
+          "tag": "span",
+          "id": null,
+          "testid": null,
+          "role": null,
+          "ariaLabel": null,
+          "classList": [
+            "rounded-full",
+            "bg-current"
+          ],
+          "rect": [
+            233,
+            237,
+            4,
+            4
+          ],
+          "visible": true,
+          "text": "",
+          "attrs": {
+            "data-agent-state-dot": "",
+            "class": "rounded-full bg-current",
+            "style": "width: 4px; height: 4px; animation: 1.4s ease-in-out -1.05s infinite normal none running agentStateDot;"
+          },
+          "style": {
+            "display": "block",
+            "position": "static",
+            "flexDirection": "row",
+            "alignItems": "normal",
+            "justifyContent": "normal",
+            "gap": "normal",
+            "width": "4px",
+            "height": "4px",
+            "minHeight": "auto",
+            "padding": "0px",
+            "margin": "0px",
+            "color": "rgb(255, 255, 255)",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "backgroundImage": "none",
+            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderRadius": "3.35544e+07px",
+            "boxShadow": "none",
+            "backdropFilter": "none",
+            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "fontSize": "14px",
+            "fontWeight": "350",
+            "lineHeight": "20px",
+            "opacity": "0.2",
+            "overflow": "visible",
+            "zIndex": "auto"
+          }
+        },
+        {
+          "tag": "span",
+          "id": null,
+          "testid": null,
+          "role": null,
+          "ariaLabel": null,
+          "classList": [
+            "rounded-full",
+            "bg-current"
+          ],
+          "rect": [
+            227,
+            243,
+            4,
+            4
+          ],
+          "visible": true,
+          "text": "",
+          "attrs": {
+            "data-agent-state-dot": "",
+            "class": "rounded-full bg-current",
+            "style": "width: 4px; height: 4px; animation: 1.4s ease-in-out -0.35s infinite normal none running agentStateDot;"
+          },
+          "style": {
+            "display": "block",
+            "position": "static",
+            "flexDirection": "row",
+            "alignItems": "normal",
+            "justifyContent": "normal",
+            "gap": "normal",
+            "width": "4px",
+            "height": "4px",
+            "minHeight": "auto",
+            "padding": "0px",
+            "margin": "0px",
+            "color": "rgb(255, 255, 255)",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "backgroundImage": "none",
+            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderRadius": "3.35544e+07px",
+            "boxShadow": "none",
+            "backdropFilter": "none",
+            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "fontSize": "14px",
+            "fontWeight": "350",
+            "lineHeight": "20px",
+            "opacity": "0.84",
+            "overflow": "visible",
+            "zIndex": "auto"
+          }
+        },
+        {
+          "tag": "span",
+          "id": null,
+          "testid": null,
+          "role": null,
+          "ariaLabel": null,
+          "classList": [
+            "rounded-full",
+            "bg-current"
+          ],
+          "rect": [
+            233,
+            243,
+            4,
+            4
+          ],
+          "visible": true,
+          "text": "",
+          "attrs": {
+            "data-agent-state-dot": "",
+            "class": "rounded-full bg-current",
+            "style": "width: 4px; height: 4px; animation: 1.4s ease-in-out -0.7s infinite normal none running agentStateDot;"
+          },
+          "style": {
+            "display": "block",
+            "position": "static",
+            "flexDirection": "row",
+            "alignItems": "normal",
+            "justifyContent": "normal",
+            "gap": "normal",
+            "width": "4px",
+            "height": "4px",
+            "minHeight": "auto",
+            "padding": "0px",
+            "margin": "0px",
+            "color": "rgb(255, 255, 255)",
+            "backgroundColor": "rgb(255, 255, 255)",
+            "backgroundImage": "none",
+            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderRadius": "3.35544e+07px",
+            "boxShadow": "none",
+            "backdropFilter": "none",
+            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "fontSize": "14px",
+            "fontWeight": "350",
+            "lineHeight": "20px",
+            "opacity": "0.39",
             "overflow": "visible",
             "zIndex": "auto"
           }
@@ -4739,7 +4846,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md",
             "aria-label": "Archive conversation",
-            "data-tooltip-id": "d19e5458-84b2-4342-87e4-bd55338e57b1",
+            "data-tooltip-id": "d7978048-828f-4786-8889-74c5e07071ac",
             "data-testid": "conversation-archive-button"
           },
           "style": {
@@ -5224,7 +5331,7 @@
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "0.2",
+            "opacity": "0.98",
             "overflow": "visible",
             "zIndex": "auto"
           }
@@ -5278,7 +5385,7 @@
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "0.39",
+            "opacity": "0.2",
             "overflow": "visible",
             "zIndex": "auto"
           }
@@ -5332,7 +5439,7 @@
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "0.98",
+            "opacity": "0.84",
             "overflow": "visible",
             "zIndex": "auto"
           }
@@ -5386,7 +5493,7 @@
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "0.84",
+            "opacity": "0.39",
             "overflow": "visible",
             "zIndex": "auto"
           }
@@ -6141,7 +6248,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md",
             "aria-label": "Archive conversation",
-            "data-tooltip-id": "d19e5458-84b2-4342-87e4-bd55338e57b1",
+            "data-tooltip-id": "d7978048-828f-4786-8889-74c5e07071ac",
             "data-testid": "conversation-archive-button"
           },
           "style": {
@@ -6626,7 +6733,7 @@
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "0.2",
+            "opacity": "0.98",
             "overflow": "visible",
             "zIndex": "auto"
           }
@@ -6680,7 +6787,7 @@
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "0.39",
+            "opacity": "0.2",
             "overflow": "visible",
             "zIndex": "auto"
           }
@@ -6734,7 +6841,7 @@
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "0.98",
+            "opacity": "0.84",
             "overflow": "visible",
             "zIndex": "auto"
           }
@@ -6788,7 +6895,7 @@
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "0.84",
+            "opacity": "0.39",
             "overflow": "visible",
             "zIndex": "auto"
           }
@@ -7543,7 +7650,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md",
             "aria-label": "Archive conversation",
-            "data-tooltip-id": "d19e5458-84b2-4342-87e4-bd55338e57b1",
+            "data-tooltip-id": "d7978048-828f-4786-8889-74c5e07071ac",
             "data-testid": "conversation-archive-button"
           },
           "style": {
@@ -8028,7 +8135,7 @@
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "0.2",
+            "opacity": "0.98",
             "overflow": "visible",
             "zIndex": "auto"
           }
@@ -8082,7 +8189,7 @@
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "0.39",
+            "opacity": "0.2",
             "overflow": "visible",
             "zIndex": "auto"
           }
@@ -8136,7 +8243,7 @@
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "0.98",
+            "opacity": "0.84",
             "overflow": "visible",
             "zIndex": "auto"
           }
@@ -8190,7 +8297,7 @@
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "0.84",
+            "opacity": "0.39",
             "overflow": "visible",
             "zIndex": "auto"
           }
@@ -8945,7 +9052,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md",
             "aria-label": "Archive conversation",
-            "data-tooltip-id": "d19e5458-84b2-4342-87e4-bd55338e57b1",
+            "data-tooltip-id": "d7978048-828f-4786-8889-74c5e07071ac",
             "data-testid": "conversation-archive-button"
           },
           "style": {
@@ -9325,17 +9432,12 @@
           }
         },
         {
-          "tag": "span",
+          "tag": "svg",
           "id": null,
-          "testid": "status-loading-spinner",
+          "testid": "status-task-running",
           "role": null,
           "ariaLabel": null,
-          "classList": [
-            "grid",
-            "place-content-center",
-            "shrink-0",
-            "opacity-70"
-          ],
+          "classList": [],
           "rect": [
             224,
             366,
@@ -9346,17 +9448,24 @@
           "text": "",
           "attrs": {
             "aria-hidden": "true",
-            "class": "grid place-content-center shrink-0 opacity-70",
-            "data-testid": "status-loading-spinner",
-            "style": "width: 16px; height: 16px; grid-template-columns: repeat(2, 4px); gap: 2px;"
+            "viewBox": "0 0 16 16",
+            "width": "16",
+            "height": "16",
+            "fill": "none",
+            "stroke": "currentColor",
+            "stroke-width": "1.4",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+            "class": "shrink-0 opacity-70",
+            "data-testid": "status-task-running"
           },
           "style": {
-            "display": "grid",
+            "display": "block",
             "position": "static",
             "flexDirection": "row",
             "alignItems": "normal",
-            "justifyContent": "center",
-            "gap": "2px",
+            "justifyContent": "normal",
+            "gap": "normal",
             "width": "16px",
             "height": "16px",
             "minHeight": "auto",
@@ -9377,222 +9486,106 @@
             "fontWeight": "350",
             "lineHeight": "20px",
             "opacity": "0.7",
-            "overflow": "visible",
+            "overflow": "hidden",
             "zIndex": "auto"
           }
         },
         {
-          "tag": "span",
+          "tag": "path",
           "id": null,
           "testid": null,
           "role": null,
           "ariaLabel": null,
-          "classList": [
-            "rounded-full",
-            "bg-current"
-          ],
+          "classList": [],
           "rect": [
-            227,
-            369,
-            4,
-            4
+            227.7,
+            371.2,
+            3,
+            5.6
           ],
           "visible": true,
           "text": "",
           "attrs": {
-            "data-agent-state-dot": "",
-            "class": "rounded-full bg-current",
-            "style": "width: 4px; height: 4px; animation: 1.4s ease-in-out 0s infinite normal none running agentStateDot;"
+            "d": "M3.7 5.2L6.7 8L3.7 10.8"
           },
           "style": {
-            "display": "block",
+            "display": "inline",
             "position": "static",
             "flexDirection": "row",
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "4px",
-            "height": "4px",
-            "minHeight": "auto",
+            "width": "auto",
+            "height": "auto",
+            "minHeight": "0px",
             "padding": "0px",
             "margin": "0px",
             "color": "rgb(255, 255, 255)",
-            "backgroundColor": "rgb(255, 255, 255)",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
             "backgroundImage": "none",
             "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
             "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
             "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
             "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "3.35544e+07px",
+            "borderRadius": "0px",
             "boxShadow": "none",
             "backdropFilter": "none",
             "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "0.2",
+            "opacity": "1",
             "overflow": "visible",
             "zIndex": "auto"
           }
         },
         {
-          "tag": "span",
+          "tag": "path",
           "id": null,
           "testid": null,
           "role": null,
           "ariaLabel": null,
-          "classList": [
-            "rounded-full",
-            "bg-current"
-          ],
+          "classList": [],
           "rect": [
-            233,
-            369,
+            232.3,
+            376.8,
             4,
-            4
+            0
           ],
-          "visible": true,
+          "visible": false,
           "text": "",
           "attrs": {
-            "data-agent-state-dot": "",
-            "class": "rounded-full bg-current",
-            "style": "width: 4px; height: 4px; animation: 1.4s ease-in-out -1.05s infinite normal none running agentStateDot;"
+            "data-agent-state-caret": "",
+            "d": "M8.3 10.8H12.3",
+            "style": "animation: 2.8s ease-in-out 0s infinite normal none running agentStateCaret;"
           },
           "style": {
-            "display": "block",
+            "display": "inline",
             "position": "static",
             "flexDirection": "row",
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "4px",
-            "height": "4px",
-            "minHeight": "auto",
+            "width": "auto",
+            "height": "auto",
+            "minHeight": "0px",
             "padding": "0px",
             "margin": "0px",
             "color": "rgb(255, 255, 255)",
-            "backgroundColor": "rgb(255, 255, 255)",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
             "backgroundImage": "none",
             "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
             "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
             "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
             "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "3.35544e+07px",
+            "borderRadius": "0px",
             "boxShadow": "none",
             "backdropFilter": "none",
             "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
             "fontSize": "14px",
             "fontWeight": "350",
             "lineHeight": "20px",
-            "opacity": "0.39",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "span",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [
-            "rounded-full",
-            "bg-current"
-          ],
-          "rect": [
-            227,
-            375,
-            4,
-            4
-          ],
-          "visible": true,
-          "text": "",
-          "attrs": {
-            "data-agent-state-dot": "",
-            "class": "rounded-full bg-current",
-            "style": "width: 4px; height: 4px; animation: 1.4s ease-in-out -0.35s infinite normal none running agentStateDot;"
-          },
-          "style": {
-            "display": "block",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "4px",
-            "height": "4px",
-            "minHeight": "auto",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(255, 255, 255)",
-            "backgroundColor": "rgb(255, 255, 255)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "3.35544e+07px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "0.98",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "span",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [
-            "rounded-full",
-            "bg-current"
-          ],
-          "rect": [
-            233,
-            375,
-            4,
-            4
-          ],
-          "visible": true,
-          "text": "",
-          "attrs": {
-            "data-agent-state-dot": "",
-            "class": "rounded-full bg-current",
-            "style": "width: 4px; height: 4px; animation: 1.4s ease-in-out -0.7s infinite normal none running agentStateDot;"
-          },
-          "style": {
-            "display": "block",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "4px",
-            "height": "4px",
-            "minHeight": "auto",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(255, 255, 255)",
-            "backgroundColor": "rgb(255, 255, 255)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "3.35544e+07px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "0.84",
+            "opacity": "1",
             "overflow": "visible",
             "zIndex": "auto"
           }
@@ -10347,7 +10340,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md",
             "aria-label": "Archive conversation",
-            "data-tooltip-id": "d19e5458-84b2-4342-87e4-bd55338e57b1",
+            "data-tooltip-id": "d7978048-828f-4786-8889-74c5e07071ac",
             "data-testid": "conversation-archive-button"
           },
           "style": {
@@ -11534,7 +11527,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md",
             "aria-label": "Archive conversation",
-            "data-tooltip-id": "d19e5458-84b2-4342-87e4-bd55338e57b1",
+            "data-tooltip-id": "d7978048-828f-4786-8889-74c5e07071ac",
             "data-testid": "conversation-archive-button"
           },
           "style": {
@@ -12721,7 +12714,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md",
             "aria-label": "Archive conversation",
-            "data-tooltip-id": "d19e5458-84b2-4342-87e4-bd55338e57b1",
+            "data-tooltip-id": "d7978048-828f-4786-8889-74c5e07071ac",
             "data-testid": "conversation-archive-button"
           },
           "style": {
@@ -13908,7 +13901,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md",
             "aria-label": "Archive conversation",
-            "data-tooltip-id": "d19e5458-84b2-4342-87e4-bd55338e57b1",
+            "data-tooltip-id": "d7978048-828f-4786-8889-74c5e07071ac",
             "data-testid": "conversation-archive-button"
           },
           "style": {
@@ -15095,7 +15088,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md",
             "aria-label": "Archive conversation",
-            "data-tooltip-id": "d19e5458-84b2-4342-87e4-bd55338e57b1",
+            "data-tooltip-id": "d7978048-828f-4786-8889-74c5e07071ac",
             "data-testid": "conversation-archive-button"
           },
           "style": {
@@ -16282,7 +16275,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md",
             "aria-label": "Archive conversation",
-            "data-tooltip-id": "d19e5458-84b2-4342-87e4-bd55338e57b1",
+            "data-tooltip-id": "d7978048-828f-4786-8889-74c5e07071ac",
             "data-testid": "conversation-archive-button"
           },
           "style": {
@@ -17469,7 +17462,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md",
             "aria-label": "Archive conversation",
-            "data-tooltip-id": "d19e5458-84b2-4342-87e4-bd55338e57b1",
+            "data-tooltip-id": "d7978048-828f-4786-8889-74c5e07071ac",
             "data-testid": "conversation-archive-button"
           },
           "style": {
@@ -18719,7 +18712,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-5 w-5 shrink-0 flex items-center justify-center rounded-md hover:bg-sidebar-secondary",
             "aria-label": "Create New Project",
-            "data-tooltip-id": "53f2be84-2736-4bbb-937b-af9f0d91545f",
+            "data-tooltip-id": "5ab69ad5-d28a-4b1d-9242-8267ced2aa5c",
             "data-testid": "sidebar-add-project-button"
           },
           "style": {
@@ -19656,7 +19649,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md",
             "aria-label": "Archive conversation",
-            "data-tooltip-id": "d19e5458-84b2-4342-87e4-bd55338e57b1",
+            "data-tooltip-id": "d7978048-828f-4786-8889-74c5e07071ac",
             "data-testid": "conversation-archive-button"
           },
           "style": {

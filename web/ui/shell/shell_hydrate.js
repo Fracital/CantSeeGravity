@@ -1445,29 +1445,95 @@ function setupShellDropdownsAndProjects() {
     });
   }
 
+  /* Verbatim Antigravity 2.43.1 top-right three-dots menu (parity/dom/live_rip/titlebar_more_menu.html, #1845 item 1) */
   const moreBtn = document.getElementById("titlebar-more-actions");
   if (moreBtn) {
+    const CHEV_RIGHT_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"></path></svg>';
+    const MORE_MENU_ICONS = {
+      rename: "M200-200h50.46L659.92-609.46l-50.46-50.46L200-250.46V-200Zm-60,60V-275.38L667.62-802.77q9.07-8.24 20.04-12.74T710.65-820t23.31,4.27t19.97,13.58l48.85,49.46q9.31,8.69 13.27,20T820-710.07q0,12.07-4.12,23.03T802.77-667L275.38-140H140ZM760.38-710.15l-50.23-50.23l50.23,50.23Zm-126.13,75.9l-24.79-25.67l50.46,50.46l-25.67-24.79Z",
+      unpin: "M660-820v60H620v307l-60-60V-760H400v87l-64.31-64.31l-20.31-43H300V-820H660ZM480-90l-30-30V-340H268.46v-60L340-471.54v-62.92l-254.77-256l42.15-42.15L817.23-142.77l-43.38,42.15L534.46-340H510v220L480-90ZM354-400H475.23l-74-73.23L400-446l-46,46ZM480-593ZM401.23-473.23Z",
+      unread: "M100-118.46V-787.69Q100-818 121-839t51.31-21H574q-3.23,15-3.42,29.81T572.46-800H172.31q-4.62,0-8.46,3.85T160-787.69v523.08L216-320H787.69q4.62,0 8.46-3.85t3.85-8.46V-635.15Q817.23-639 832.04-645T860-660.77v328.46Q860-302 839-281t-51.31,21H241.54L100-118.46Zm60-669.23v455.38q0,5.39 0,8.85t0,3.46v27.69V-787.69q0-5.39 0-8.85t0-3.46q0,9.23 0,10.77t0,1.54Zm522.12,44.81Q650-775 650-820.77t32.12-77.88T760-930.77t77.88,32.12T870-820.77t-32.12,77.88T760-710.77t-77.88-32.12Z",
+      archive: "M480-256.16L626.15-402.31L584-444.46l-74,74v-178H450v178l-74-74l-42.15,42.15L480-256.16ZM200-643.85v431.54q0,5.39 3.46,8.85t8.85,3.46H747.69q5.39,0 8.85-3.46t3.46-8.85V-643.85H200ZM215.39-140q-29.92,0-52.65-22.73T140-215.39V-679.77q0-12.85 4.12-24.5t12.35-21.5l56.15-67.92q9.85-12.85 24.62-19.58T268.46-820h422.3q16.46,0 31.42,6.73T747-793.69L803.54-725q8.23,9.85 12.35,21.69T820-678.61v463.23q0,29.92-22.73,52.65T744.61-140H215.39Zm0.23-563.84H744l-43.62-51.92q-1.92-1.92-4.42-3.08T690.77-760H268.85q-2.69,0-5.19,1.15t-4.42,3.08l-43.62,51.92ZM480-421.92Z",
+      split: "M760-760h-0.62q-73.62,0-122.96,0t-49.35,0t0.92,0t2.15,0h-2.46q0,0 3.46,0t8.85,0H747.69q5.39,0 8.85,0t3.46,0ZM527.69-747.69q0-30.31 21-51.31T600-820H747.69Q778-820 799-799t21,51.31v375.38q-8.08,0-16.15,0t-16.15,0q-7.54,0-14.46,0t-13.23,0V-747.69q0-5.39-3.46-8.85T747.69-760H600q-5.39,0-8.85,3.46t-3.46,8.85v604.61q-25.69-3.08-42.85-22.73t-17.15-46.5V-747.69ZM212.31-140Q182-140 161-161t-21-51.31V-747.69Q140-778 161-799t51.31-21H360.38q30.31,0 51.31,21t21,51.31v535.38q0,30.31-21,51.31t-51.31,21H212.31ZM372.69-747.69q0-5.39-3.46-8.85T360.38-760H212.31q-5.39,0-8.85,3.46T200-747.69v535.38q0,5.39 3.46,8.85t8.85,3.46H360.38q5.39,0 8.85-3.46t3.46-8.85V-747.69Zm0-12.31q0,0-3.46,0t-8.85,0H212.31q-5.39,0-8.85,0T200-760t3.46,0t8.85,0H360.38q5.39,0 8.85,0t3.46,0ZM760-55.39V-140H675.38v-60H760v-84.62h60V-200h84.62v60H820v84.62H760Z",
+      copy: "M362.31-260Q332-260 311-281t-21-51.31V-787.69Q290-818 311-839t51.31-21H697.69Q728-860 749-839t21,51.31v455.38Q770-302 749-281t-51.31,21H362.31Zm0-60H697.69q4.62,0 8.46-3.85t3.85-8.46V-787.69q0-4.62-3.85-8.46T697.69-800H362.31q-4.62,0-8.46,3.85T350-787.69v455.38q0,4.62 3.85,8.46t8.46,3.85Zm-140,200Q192-120 171-141t-21-51.31V-677.69q0-12.77 8.62-21.38T180-707.69t21.38,8.62T210-677.69v485.38q0,4.62 3.85,8.46t8.46,3.85H587.69q12.77,0 21.38,8.62T617.69-150t-8.62,21.38T587.69-120H222.31ZM350-320q0,0 0-3.85t0-8.46V-787.69q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v455.38q0,4.62 0,8.46t0,3.85Z",
+      fork: "M530-140V-290.77q-18.77-68.62-66-101.81T360.85-425.77q-16.39,0-33.15,1.88t-32.77,4.65l73.39,74l-42.15,42.15L180-449.23L326.15-595.38l42.15,42.15l-73.39,74q14.77-2.77 30.54-4.15t32.92-1.38q49.39,0 93.96,18.69T530-407.54V-704.69l-74,74l-42.15-42.77L560-819.61L706.15-673.46L664-631.31l-74-73.39V-140H530Z",
+      plugins: "M208.85-197.69H713.46q3.85,0 6.35-2.69t2.5-6.54V-359q0-11 5.88-20.23t16.5-13.08l14.54-6.77q18.31-6.85 29.54-23.54T800-461.15q0-21.62-11.23-38.42t-29.54-24.04l-13.92-6.15q-10.62-3.85-16.81-12.77t-6.19-20.54V-715.38q0-4.23-2.5-6.73t-6.35-2.5H565.69q-13.46,0-23.23-8.35t-11.77-21.81l-3.08-20.92q-3.77-25.85-22.38-43.92t-44.08-18.08q-26.08,0-44.69,18.08t-22.38,43.92L391-754.77q-2,13.46-11.77,21.81T356-724.62H208.46q-3.46,0-5.96,2.5t-2.5,6.73V-624q51.77,17.15 84.15,62.04t32.38,100.81q0,57.31-32.19,102.19T200-297.69v90.77q0,3.85 2.5,6.54t6.35,2.69Zm0,60q-29,0-48.92-20.12T140-206.92V-323.85q0-9.85 6.65-17t16.5-9.15q39.77-8.38 66.58-38.62t26.81-72.54q0-39.77-26.81-70.08t-66.58-40.46q-9.85-2.62-16.5-9.96T140-598.85V-715.38q0-28.77 20.04-49t48.42-20.23H334.69q6.62-47.92 42.15-80.5t84.31-32.58q48.15,0 83.69,32.58t42.77,80.5H713.46q28.38,0 48.61,20.23t20.23,49v136.69q34.85,14.15 56.27,46.23T860-461.15q0,39.08-21.42,70.96t-56.27,46.58v136.69q0,29-20.23,49.11t-48.61,20.12H208.85ZM500-461.15Z",
+    };
+    const itemCls = "agy-overlay-item group w-full pr-2 pl-2 text-left text-compact cursor-pointer outline-none no-focus-ring transition-colors select-none flex items-center rounded-md py-1 gap-1.5 hover:bg-secondary hover:text-foreground focus:bg-secondary focus:text-foreground text-secondary-foreground";
+    const renderMoreItem = (action, label, iconKey, opts = {}) => {
+      const tid = opts.testid ? ` data-testid="${opts.testid}"` : "";
+      const subAttrs = opts.submenu ? ' aria-haspopup="menu" aria-expanded="false"' : "";
+      const extraCls = opts.submenu ? " justify-between" : "";
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="text-secondary-foreground shrink-0"><path d="${MORE_MENU_ICONS[iconKey]}"></path></svg>`;
+      if (opts.submenu) {
+        return `<div role="menuitem" tabindex="-1"${tid}${subAttrs} data-more-action="${action}" class="${itemCls}${extraCls}"><span class="flex items-center gap-1.5 min-w-0 flex-1 truncate">${svg}<span>${label}</span></span><span class="flex shrink-0 pl-1 opacity-50">${CHEV_RIGHT_SVG}</span></div>`;
+      }
+      return `<div role="menuitem" tabindex="-1"${tid} data-more-action="${action}" class="${itemCls}">${svg}<span>${label}</span></div>`;
+    };
+    const sepHtml = '<div data-orientation="horizontal" role="separator" aria-orientation="horizontal" class="h-px bg-border my-1 -mx-1"></div>';
+
     moreBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
-      openPopover(
-        moreBtn,
-        "titlebar-more-menu",
-        [
-          { label: "New Conversation", icon: "csg-icon-00", onSelect: () => document.getElementById("new-conversation-button")?.click() },
-          { label: "Settings", icon: "csg-icon-70", onSelect: () => document.getElementById("settings-button")?.click() },
-          { label: "View Usage", icon: "csg-icon-01", onSelect: () => window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "usage" } })) },
-          { label: "Toggle Side Panel", icon: "csg-icon-87", onSelect: () => document.getElementById("toggle-aux-sidebar")?.click() },
-          {
-            label: "Pair Device (QR)",
-            icon: "csg-icon-02",
-            onSelect: () => {
-              if (typeof window.csgOpenQrSync === "function") window.csgOpenQrSync();
-              else window.dispatchEvent(new CustomEvent("csg:open-qr-sync"));
-            },
-          },
-        ],
-        { alignRight: true }
-      );
+      const prev = document.getElementById("titlebar-more-menu");
+      if (prev) {
+        closePopover();
+        return;
+      }
+      closePopover();
+      const menu = document.createElement("div");
+      menu.id = "titlebar-more-menu";
+      menu.setAttribute("role", "menu");
+      menu.setAttribute("aria-orientation", "vertical");
+      menu.setAttribute("data-side", "bottom");
+      menu.setAttribute("data-align", "end");
+      menu.className = "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[180px] scrollbar-none flex flex-col animate-slideIn origin-[var(--transform-origin)] p-1 gap-px";
+      const isPinned = Boolean(document.querySelector('#agy-browser-tabstrip .agy-tab[data-active="1"]'));
+      menu.innerHTML =
+        `<div role="group" class="flex flex-col gap-px">` +
+        renderMoreItem("rename", "Rename", "rename") +
+        renderMoreItem("pin", isPinned ? "Unpin" : "Pin", "unpin") +
+        renderMoreItem("unread", "Mark Unread", "unread", { testid: "titlebar-mark-read-menu-item" }) +
+        renderMoreItem("archive", "Archive", "archive") +
+        `</div>` +
+        sepHtml +
+        `<div role="group" class="flex flex-col gap-px">` +
+        renderMoreItem("split", "Split", "split", { submenu: true }) +
+        `</div>` +
+        sepHtml +
+        `<div role="group" class="flex flex-col gap-px">` +
+        renderMoreItem("copy", "Copy", "copy", { submenu: true }) +
+        renderMoreItem("fork", "Fork", "fork", { submenu: true }) +
+        `</div>` +
+        sepHtml +
+        `<div role="group" class="flex flex-col gap-px">` +
+        renderMoreItem("plugins", "Plugins", "plugins", { testid: "plugins-submenu-trigger", submenu: true }) +
+        `</div>`;
+
+      const rect = moreBtn.getBoundingClientRect();
+      menu.style.position = "fixed";
+      menu.style.zIndex = "99992";
+      menu.style.top = `${Math.round(rect.bottom + 4)}px`;
+      menu.style.right = `${Math.max(8, Math.round(window.innerWidth - rect.right))}px`;
+
+      menu.addEventListener("click", (mev) => {
+        const item = mev.target && mev.target.closest("[data-more-action]");
+        if (!item) return;
+        const act = item.getAttribute("data-more-action");
+        closePopover();
+        if (act === "plugins") document.getElementById("plugins-button")?.click();
+        else if (act === "split") document.getElementById("toggle-aux-sidebar")?.click();
+        else if (act === "copy") {
+          const text = document.querySelector("#csg-slot-chat .csg-live-chat-thread")?.innerText || window.location.href;
+          navigator.clipboard?.writeText?.(text).catch(() => {});
+        } else {
+          window.dispatchEvent(new CustomEvent("csg:conversation-action", { detail: { action: act } }));
+        }
+      });
+
+      document.body.appendChild(menu);
+      moreBtn.setAttribute("aria-expanded", "true");
+      activePopover = menu;
+      activeTrigger = moreBtn;
     });
   }
 
@@ -3061,6 +3127,94 @@ function setupShellDropdownsAndProjects() {
   });
   window.addEventListener("csg:open-remote-panel", () => renderRemoteTrustDialog());
   window.addEventListener("csg:open-device-trust", () => renderRemoteTrustDialog());
+  /* Floating Overview card mount + inline subagent status + SSH: devbox sidebar footer (#1845 items 2 & 3) */
+  let overviewHandle = null;
+  const mountFloatingOverviewCard = (cid) => {
+    const homeMain = document.getElementById("agy-home");
+    if (!homeMain) return;
+    let host = document.getElementById("csg-floating-overview-host");
+    if (!cid || document.body.dataset.csgDestination !== "Conversation") {
+      if (overviewHandle && typeof overviewHandle.destroy === "function") {
+        overviewHandle.destroy();
+        overviewHandle = null;
+      }
+      if (host) host.innerHTML = "";
+      return;
+    }
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "csg-floating-overview-host";
+      host.className = "pointer-events-none absolute inset-0 z-20";
+      homeMain.appendChild(host);
+    }
+    const doMount = () => {
+      if (!window.CSGOverviewPanel || typeof window.CSGOverviewPanel.mountOverviewPanel !== "function") return;
+      if (overviewHandle && typeof overviewHandle.destroy === "function") overviewHandle.destroy();
+      overviewHandle = window.CSGOverviewPanel.mountOverviewPanel(host, {
+        conversationId: cid,
+        remoteBase: ENV_API_BASE,
+        open: true,
+      });
+      fetch(`${ENV_API_BASE}/api/overview?id=${encodeURIComponent(cid)}`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          const running = Number(data?.subagents?.running || 0);
+          let line = document.getElementById("csg-inline-subagents-status");
+          const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
+          if (running > 0 && thread) {
+            if (!line) {
+              line = document.createElement("div");
+              line.id = "csg-inline-subagents-status";
+              line.className = "text-xs text-muted-foreground py-1 select-none";
+              thread.appendChild(line);
+            }
+            line.textContent = `${running} subagent${running === 1 ? "" : "s"} running`;
+          } else if (line) {
+            line.remove();
+          }
+        })
+        .catch(() => {});
+    };
+    if (window.CSGOverviewPanel && typeof window.CSGOverviewPanel.mountOverviewPanel === "function") {
+      doMount();
+    } else {
+      import("/ui/terminal/overview_panel.js")
+        .then((mod) => {
+          if (mod && typeof mod.mountOverviewPanel === "function" && !window.CSGOverviewPanel) {
+            window.CSGOverviewPanel = mod;
+          }
+          doMount();
+        })
+        .catch(() => {});
+    }
+  };
+  window.addEventListener("csg:open-conversation", (ev) => {
+    const cid = ev?.detail?.id || ev?.detail?.conversation_id || activeConversationId;
+    if (cid) mountFloatingOverviewCard(cid);
+  });
+  window.addEventListener("csg:new-conversation", () => mountFloatingOverviewCard(""));
+
+  const mountSshFooterRow = () => {
+    const footer = document.getElementById("sidebar-footer");
+    const acctBtn = document.getElementById("sidebar-account-footer-button");
+    if (!footer || !acctBtn || document.getElementById("csg-sidebar-ssh-footer")) return;
+    const row = document.createElement("button");
+    row.id = "csg-sidebar-ssh-footer";
+    row.type = "button";
+    row.setAttribute("data-testid", "sidebar-ssh-host-button");
+    row.setAttribute("aria-label", "SSH: devbox");
+    row.className = "flex items-center justify-between w-full h-8 px-2 mb-1 rounded-lg text-xs text-secondary-foreground hover:bg-sidebar-muted hover:text-foreground transition-colors cursor-pointer bg-transparent border-0";
+    row.innerHTML =
+      `<span class="inline-flex items-center gap-2 min-w-0 truncate">${TRUST_ICONS.computer}<span class="truncate">SSH: devbox</span></span>` +
+      `<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:#34d399;"></span>`;
+    row.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      renderRemoteTrustDialog();
+    });
+    footer.insertBefore(row, acctBtn);
+  };
+  mountSshFooterRow();
+
   /* Verbatim Darcy Reed profile dropdown (parity/dom/live_rip/profile_dropdown.html, #1828 item 1) */
   const setupVerbatimProfileDropdown = () => {
     const trigger = document.getElementById("sidebar-account-footer-button") || document.getElementById("agy-sidebar-profile-bar");

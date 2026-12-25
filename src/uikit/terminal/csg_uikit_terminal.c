@@ -602,7 +602,22 @@ static const csg_uikit_node_t k_terminal_nodes[] = {
 		.h          = 0.0f,
 		.event_id   = 0,
 		.event_mask = 0
-	}
+	},
+	/* 40..53: Floating Overview + Subagents card (web/ui/terminal/overview_panel.js) */
+	{ .id = CSG_TERM_NODE_OV_HOST,           .parent_id = CSG_TERM_NODE_ROOT,        .tag = "div",    .dom_id = "overview-panel-host",              .classes = "relative flex h-full w-full min-h-0 min-w-0 outline-none", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
+	{ .id = CSG_TERM_NODE_OV_SENTINEL,       .parent_id = CSG_TERM_NODE_OV_HOST,     .tag = "div",    .dom_id = "overview-panel-settled-sentinel",  .classes = "agy-layout-vars invisible h-0", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
+	{ .id = CSG_TERM_NODE_OV_GUTTER,         .parent_id = CSG_TERM_NODE_OV_HOST,     .tag = "div",    .dom_id = "overview-panel-host-gutter",       .classes = "animate-overview-panel origin-top-right absolute top-2 right-2 flex flex-col overflow-hidden rounded-xl border border-border z-30 shadow-md surface-glass", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
+	{ .id = CSG_TERM_NODE_OV_PANEL,          .parent_id = CSG_TERM_NODE_OV_GUTTER,   .tag = "div",    .dom_id = "overview-panel",                   .classes = "flex flex-auto w-full min-h-0 flex-col", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
+	{ .id = CSG_TERM_NODE_OV_TOGGLE,         .parent_id = CSG_TERM_NODE_OV_PANEL,    .tag = "button", .dom_id = "toggle-overview-panel",            .classes = "agy-button agy-button-icon-lg inline-flex items-center justify-center h-5 w-5 rounded-lg", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
+	{ .id = CSG_TERM_NODE_OV_CUSTOMIZE,      .parent_id = CSG_TERM_NODE_OV_PANEL,    .tag = "button", .dom_id = "overview-panel-customize-trigger", .classes = "group flex items-center justify-center h-5 w-5 rounded-md", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
+	{ .id = CSG_TERM_NODE_OV_ROW_REVIEW,     .parent_id = CSG_TERM_NODE_OV_PANEL,    .tag = "button", .dom_id = "overview-panel-row-review",        .classes = "flex w-full items-center gap-1.5 rounded-lg py-1.5 px-2", .text = "Review", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
+	{ .id = CSG_TERM_NODE_OV_ROW_REV_DETAIL, .parent_id = CSG_TERM_NODE_OV_ROW_REVIEW,.tag = "span",  .dom_id = "overview-panel-row-review-detail", .classes = "empty:hidden min-w-0 flex-1 basis-0 truncate text-muted-foreground", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
+	{ .id = CSG_TERM_NODE_OV_ROW_FILES,      .parent_id = CSG_TERM_NODE_OV_PANEL,    .tag = "button", .dom_id = "overview-panel-row-files",         .classes = "flex w-full items-center gap-1.5 rounded-lg py-1.5 px-2", .text = "Files", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
+	{ .id = CSG_TERM_NODE_OV_ROW_TERMINAL,   .parent_id = CSG_TERM_NODE_OV_PANEL,    .tag = "button", .dom_id = "overview-panel-row-terminal",      .classes = "flex w-full items-center gap-1.5 rounded-lg py-1.5 px-2", .text = "Terminal", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
+	{ .id = CSG_TERM_NODE_OV_ROW_PLUGINS,    .parent_id = CSG_TERM_NODE_OV_PANEL,    .tag = "button", .dom_id = "overview-panel-row-plugins",       .classes = "flex w-full items-center gap-1.5 rounded-lg py-1.5 px-2", .text = "Plugins", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
+	{ .id = CSG_TERM_NODE_OV_SUBAGENT,       .parent_id = CSG_TERM_NODE_OV_PANEL,    .tag = "div",    .dom_id = "subagent-node",                    .classes = "flex w-full items-center gap-1.5 rounded-lg py-1.5 px-2 group agy-hover-row", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
+	{ .id = CSG_TERM_NODE_OV_SPINNER,        .parent_id = CSG_TERM_NODE_OV_SUBAGENT, .tag = "span",   .dom_id = "status-loading-spinner",           .classes = "grid place-content-center shrink-0 opacity-70", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
+	{ .id = CSG_TERM_NODE_OV_SUBAGENT_STOP,  .parent_id = CSG_TERM_NODE_OV_SUBAGENT, .tag = "button", .dom_id = "subagent-stop",                    .classes = "flex items-center justify-center cursor-pointer transition-colors rounded-md p-1", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 }
 };
 
 /* Exact CSS custom properties from parity/css/custom_properties.json & compiled_tailwind.css */

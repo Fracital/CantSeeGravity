@@ -19,7 +19,8 @@
     "holiday-frost-dismiss-button": 2,
     "input-box-bottom-toolbar": 2,
     "project-selector-trigger": 2,
-    "environment-selector-trigger": 2,
+    "branch-pill-trigger": 2,
+    "branch-pill-label": 2,
     "holiday-frost-overlay": 2,
     "add-context-button": 2,
     "model-selector-trigger": 2,
@@ -49,7 +50,7 @@
           116
         ],
         "visible": true,
-        "text": "A holiday reset, on us Your Gemini usage limits have been reset! Got it cantseegravity Local Checkout Ask anything, @ to mention, / for actions Orchestrator Gem",
+        "text": "A holiday reset, on us Your Gemini usage limits have been reset! Got it KrunkNative main Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medi",
         "attrs": {
           "data-testid": "agent-input-box",
           "class": "flex flex-col w-full shrink-0"
@@ -85,8 +86,8 @@
           "zIndex": "auto"
         }
       },
-      "nodeCount": 86,
-      "capturedNodes": 86,
+      "nodeCount": 85,
+      "capturedNodes": 85,
       "nodes": [
         {
           "tag": "div",
@@ -107,7 +108,7 @@
             116
           ],
           "visible": true,
-          "text": "A holiday reset, on us Your Gemini usage limits have been reset! Got it cantseegravity Local Checkout Ask anything, @ to mention, / for actions Orchestrator Gem",
+          "text": "A holiday reset, on us Your Gemini usage limits have been reset! Got it KrunkNative main Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medi",
           "attrs": {
             "data-testid": "agent-input-box",
             "class": "flex flex-col w-full shrink-0"
@@ -1215,7 +1216,7 @@
             116
           ],
           "visible": true,
-          "text": "cantseegravity Local Checkout Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medium Turbo",
+          "text": "KrunkNative main Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medium Turbo",
           "attrs": {
             "id": "antigravity.agentSidePanelInputBox",
             "class": "surface-composer relative flex flex-col p-px rounded-2xl bg-card-border"
@@ -1626,7 +1627,7 @@
             36
           ],
           "visible": true,
-          "text": "cantseegravity Local Checkout",
+          "text": "KrunkNative main",
           "attrs": {
             "aria-hidden": "false",
             "class": "grid transition-[grid-template-rows] ease-expo-out motion-reduce:transition-none",
@@ -1680,7 +1681,7 @@
             36
           ],
           "visible": true,
-          "text": "cantseegravity Local Checkout",
+          "text": "KrunkNative main",
           "attrs": {
             "class": "min-h-0 overflow-hidden"
           },
@@ -1731,7 +1732,7 @@
             36
           ],
           "visible": true,
-          "text": "cantseegravity Local Checkout",
+          "text": "KrunkNative main",
           "attrs": {
             "class": "h-fit"
           },
@@ -1792,7 +1793,7 @@
             36
           ],
           "visible": true,
-          "text": "cantseegravity Local Checkout",
+          "text": "KrunkNative main",
           "attrs": {
             "data-testid": "input-box-bottom-toolbar",
             "class": "relative z-[1] flex w-full items-center justify-between py-1 gap-2 text-sm pl-1 pr-2"
@@ -1848,7 +1849,7 @@
             28
           ],
           "visible": true,
-          "text": "cantseegravity Local Checkout",
+          "text": "KrunkNative main",
           "attrs": {
             "class": "flex items-center gap-0.5 min-w-0 flex-1"
           },
@@ -1896,11 +1897,11 @@
           "rect": [
             659,
             839,
-            284.13,
+            200.53,
             28
           ],
           "visible": true,
-          "text": "cantseegravity Local Checkout",
+          "text": "KrunkNative main",
           "attrs": {
             "class": "no-focus-agent-input min-w-0"
           },
@@ -1911,7 +1912,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "284.125px",
+            "width": "200.531px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -1951,11 +1952,11 @@
           "rect": [
             659,
             839,
-            284.13,
+            200.53,
             28
           ],
           "visible": true,
-          "text": "cantseegravity Local Checkout",
+          "text": "KrunkNative main",
           "attrs": {
             "class": "flex items-center gap-0.5 flex-wrap min-w-0"
           },
@@ -1966,7 +1967,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "2px",
-            "width": "284.125px",
+            "width": "200.531px",
             "height": "28px",
             "minHeight": "0px",
             "padding": "0px",
@@ -2005,11 +2006,11 @@
           "rect": [
             659,
             839,
-            143.66,
+            127.36,
             28
           ],
           "visible": true,
-          "text": "cantseegravity",
+          "text": "KrunkNative",
           "attrs": {
             "class": "flex items-center gap-0.5 min-w-0"
           },
@@ -2020,7 +2021,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "2px",
-            "width": "143.656px",
+            "width": "127.359px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -2049,7 +2050,7 @@
           "id": "base-ui-:rcq:",
           "testid": "project-selector-trigger",
           "role": null,
-          "ariaLabel": "Select project, current: cantseegravity",
+          "ariaLabel": "Select project, current: KrunkNative",
           "classList": [
             "agy-button",
             "agy-button-custom",
@@ -2085,14 +2086,14 @@
           "rect": [
             659,
             839,
-            143.66,
+            127.36,
             28
           ],
           "visible": true,
-          "text": "cantseegravity",
+          "text": "KrunkNative",
           "attrs": {
             "class": "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary py-1 text-base rounded-full gap-1 pl-2 pr-1.5 max-w-[300px] w-fit min-w-0 select-none font-normal text-foreground hover:text-foreground",
-            "aria-label": "Select project, current: cantseegravity",
+            "aria-label": "Select project, current: KrunkNative",
             "data-tooltip-id": ":rcm:",
             "data-testid": "project-selector-trigger",
             "data-project-selection": "project",
@@ -2110,7 +2111,7 @@
             "alignItems": "center",
             "justifyContent": "center",
             "gap": "4px",
-            "width": "143.656px",
+            "width": "127.359px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "4px 6px 4px 8px",
@@ -2306,11 +2307,11 @@
           "rect": [
             687,
             843,
-            93.66,
+            77.36,
             20
           ],
           "visible": true,
-          "text": "cantseegravity",
+          "text": "KrunkNative",
           "attrs": {
             "class": "truncate flex-1 min-w-0"
           },
@@ -2321,7 +2322,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "93.6562px",
+            "width": "77.3594px",
             "height": "20px",
             "minHeight": "auto",
             "padding": "0px",
@@ -2353,7 +2354,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            782.66,
+            766.36,
             846,
             14,
             14
@@ -2408,7 +2409,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            786.54,
+            770.24,
             851.05,
             6.23,
             3.51
@@ -2466,7 +2467,7 @@
             0
           ],
           "visible": false,
-          "text": "Local Checkout",
+          "text": "main",
           "attrs": {
             "class": "contents group/scope",
             "data-scope-size": "base"
@@ -2515,13 +2516,13 @@
             "min-w-0"
           ],
           "rect": [
-            804.66,
+            788.36,
             839,
-            138.47,
+            71.17,
             28
           ],
           "visible": true,
-          "text": "Local Checkout",
+          "text": "main",
           "attrs": {
             "class": "flex items-center gap-1 min-w-0"
           },
@@ -2532,61 +2533,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "4px",
-            "width": "138.469px",
-            "height": "28px",
-            "minHeight": "auto",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(255, 255, 255)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "12px",
-            "fontWeight": "350",
-            "lineHeight": "16px",
-            "opacity": "1",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "div",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [
-            "flex",
-            "items-center",
-            "gap-0.5",
-            "min-w-0"
-          ],
-          "rect": [
-            804.66,
-            839,
-            138.47,
-            28
-          ],
-          "visible": true,
-          "text": "Local Checkout",
-          "attrs": {
-            "class": "flex items-center gap-0.5 min-w-0"
-          },
-          "style": {
-            "display": "flex",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "center",
-            "justifyContent": "normal",
-            "gap": "2px",
-            "width": "138.469px",
+            "width": "71.1719px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -2612,10 +2559,10 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:re7:",
-          "testid": "environment-selector-trigger",
+          "id": "base-ui-:rj6:",
+          "testid": "branch-pill-trigger",
           "role": null,
-          "ariaLabel": "Select Environment",
+          "ariaLabel": "Branch, current: main",
           "classList": [
             "agy-button",
             "agy-button-custom",
@@ -2649,27 +2596,26 @@
             "group-data-[scope-size=base]/scope:text-base",
             "text-muted-foreground",
             "hover:text-foreground",
-            "cursor-pointer",
-            "popover-trigger-element"
+            "cursor-pointer"
           ],
           "rect": [
-            804.66,
+            788.36,
             839,
-            138.47,
+            71.17,
             28
           ],
           "visible": true,
-          "text": "Local Checkout",
+          "text": "main",
           "attrs": {
-            "class": "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary w-fit min-w-0 h-6 px-1 gap-0.5 font-normal hover:!bg-transparent rounded-full flex items-center text-sm group-data-[scope-size=base]/scope:h-7 group-data-[scope-size=base]/scope:text-base text-muted-foreground hover:text-foreground cursor-pointer popover-trigger-element",
-            "aria-label": "Select Environment",
-            "data-tooltip-id": ":re5:",
+            "class": "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary w-fit min-w-0 h-6 px-1 gap-0.5 font-normal hover:!bg-transparent rounded-full flex items-center text-sm group-data-[scope-size=base]/scope:h-7 group-data-[scope-size=base]/scope:text-base text-muted-foreground hover:text-foreground cursor-pointer",
+            "aria-label": "Branch, current: main",
             "type": "button",
-            "data-testid": "environment-selector-trigger",
+            "data-testid": "branch-pill-trigger",
             "tabindex": "0",
-            "data-base-ui-click-trigger": "",
-            "id": "base-ui-:re7:",
-            "aria-haspopup": "dialog",
+            "aria-haspopup": "menu",
+            "id": "base-ui-:rj6:",
+            "data-no-drag": "",
+            "title": "KrunkNative · main (Ctrl+.)",
             "aria-expanded": "false"
           },
           "style": {
@@ -2679,7 +2625,7 @@
             "alignItems": "center",
             "justifyContent": "center",
             "gap": "2px",
-            "width": "138.469px",
+            "width": "71.1719px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px 4px",
@@ -2711,7 +2657,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            808.66,
+            792.36,
             846,
             14,
             14
@@ -2766,15 +2712,15 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            809.46,
-            848.18,
-            12.38,
-            9.63
+            794.98,
+            847.46,
+            8.76,
+            11.08
           ],
           "visible": true,
           "text": "",
           "attrs": {
-            "d": "M85.39-150.77q-12.77,0-21.38-8.62t-8.62-21.38T64-202.15t21.38-8.62H874.61q12.77,0 21.38,8.62t8.62,21.38T896-159.39t-21.3..."
+            "d": "M286.99-100.39q-44.68,0-76.03-31.3t-31.35-76.01q0-36.31 21.92-64.81t55.38-37.81V-650.46q-33.46-9.31-55.38-37.81t-21.92-6..."
           },
           "style": {
             "display": "inline",
@@ -2810,25 +2756,26 @@
         {
           "tag": "span",
           "id": null,
-          "testid": null,
+          "testid": "branch-pill-label",
           "role": null,
           "ariaLabel": null,
           "classList": [
             "select-none",
             "truncate",
             "min-w-0",
-            "max-w-36"
+            "max-w-40"
           ],
           "rect": [
-            824.66,
+            808.36,
             843,
-            98.47,
+            31.17,
             20
           ],
           "visible": true,
-          "text": "Local Checkout",
+          "text": "main",
           "attrs": {
-            "class": "select-none truncate min-w-0 max-w-36"
+            "class": "select-none truncate min-w-0 max-w-40",
+            "data-testid": "branch-pill-label"
           },
           "style": {
             "display": "block",
@@ -2837,7 +2784,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "98.4688px",
+            "width": "31.1719px",
             "height": "20px",
             "minHeight": "auto",
             "padding": "0px",
@@ -2869,7 +2816,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            925.13,
+            841.53,
             846,
             14,
             14
@@ -2924,7 +2871,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            929.01,
+            845.42,
             851.05,
             6.23,
             3.51
@@ -3613,7 +3560,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rd6:",
+          "id": "base-ui-:rdc:",
           "testid": "add-context-button",
           "role": null,
           "ariaLabel": "Add Context",
@@ -3635,12 +3582,12 @@
           "attrs": {
             "aria-label": "Add Context",
             "data-testid": "add-context-button",
-            "data-tooltip-id": ":rd2:",
+            "data-tooltip-id": ":rd8:",
             "class": "p-1.5 rounded-full text-secondary-foreground hover:bg-secondary cursor-pointer",
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rd6:",
+            "id": "base-ui-:rdc:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -4045,7 +3992,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rdb:",
+          "id": "base-ui-:rdh:",
           "testid": "model-selector-trigger",
           "role": null,
           "ariaLabel": "Select model, current: Orchestrator Gemini Neon Medium",
@@ -4083,12 +4030,12 @@
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rdb:",
+            "id": "base-ui-:rdh:",
             "data-no-drag": "",
             "data-model-selected": "true",
             "data-testid": "model-selector-trigger",
             "data-model-label": "Orchestrator Gemini Neon Medium",
-            "data-tooltip-id": ":rde:",
+            "data-tooltip-id": ":rdk:",
             "aria-label": "Select model, current: Orchestrator Gemini Neon Medium",
             "class": "flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors min-w-0 max-w-full",
             "aria-expanded": "false"
@@ -4392,7 +4339,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rdp:",
+          "id": "base-ui-:rdv:",
           "testid": "permissions-selector-trigger",
           "role": null,
           "ariaLabel": "Agent permissions preset selector, current: Turbo",
@@ -4433,12 +4380,12 @@
           "attrs": {
             "type": "button",
             "data-testid": "permissions-selector-trigger",
-            "data-tooltip-id": ":rdj:",
+            "data-tooltip-id": ":rdp:",
             "aria-label": "Agent permissions preset selector, current: Turbo",
             "class": "flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors shrink-0 whitespace-nowrap @max-[400px]/input-footer:w-7 @max-[400px]/input-footer:pointer-coarse:w-9 @max-[400px]/input-footer:justify-center @max-[400px]/input-footer:!p-1.5",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rdp:",
+            "id": "base-ui-:rdv:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -5037,7 +4984,7 @@
           116
         ],
         "visible": true,
-        "text": "cantseegravity Local Checkout Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medium Turbo",
+        "text": "KrunkNative main Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medium Turbo",
         "attrs": {
           "id": "antigravity.agentSidePanelInputBox",
           "class": "surface-composer relative flex flex-col p-px rounded-2xl bg-card-border"
@@ -5073,8 +5020,8 @@
           "zIndex": "auto"
         }
       },
-      "nodeCount": 67,
-      "capturedNodes": 67,
+      "nodeCount": 66,
+      "capturedNodes": 66,
       "nodes": [
         {
           "tag": "div",
@@ -5098,7 +5045,7 @@
             116
           ],
           "visible": true,
-          "text": "cantseegravity Local Checkout Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medium Turbo",
+          "text": "KrunkNative main Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medium Turbo",
           "attrs": {
             "id": "antigravity.agentSidePanelInputBox",
             "class": "surface-composer relative flex flex-col p-px rounded-2xl bg-card-border"
@@ -5509,7 +5456,7 @@
             36
           ],
           "visible": true,
-          "text": "cantseegravity Local Checkout",
+          "text": "KrunkNative main",
           "attrs": {
             "aria-hidden": "false",
             "class": "grid transition-[grid-template-rows] ease-expo-out motion-reduce:transition-none",
@@ -5563,7 +5510,7 @@
             36
           ],
           "visible": true,
-          "text": "cantseegravity Local Checkout",
+          "text": "KrunkNative main",
           "attrs": {
             "class": "min-h-0 overflow-hidden"
           },
@@ -5614,7 +5561,7 @@
             36
           ],
           "visible": true,
-          "text": "cantseegravity Local Checkout",
+          "text": "KrunkNative main",
           "attrs": {
             "class": "h-fit"
           },
@@ -5675,7 +5622,7 @@
             36
           ],
           "visible": true,
-          "text": "cantseegravity Local Checkout",
+          "text": "KrunkNative main",
           "attrs": {
             "data-testid": "input-box-bottom-toolbar",
             "class": "relative z-[1] flex w-full items-center justify-between py-1 gap-2 text-sm pl-1 pr-2"
@@ -5731,7 +5678,7 @@
             28
           ],
           "visible": true,
-          "text": "cantseegravity Local Checkout",
+          "text": "KrunkNative main",
           "attrs": {
             "class": "flex items-center gap-0.5 min-w-0 flex-1"
           },
@@ -5779,11 +5726,11 @@
           "rect": [
             659,
             839,
-            284.13,
+            200.53,
             28
           ],
           "visible": true,
-          "text": "cantseegravity Local Checkout",
+          "text": "KrunkNative main",
           "attrs": {
             "class": "no-focus-agent-input min-w-0"
           },
@@ -5794,7 +5741,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "284.125px",
+            "width": "200.531px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -5834,11 +5781,11 @@
           "rect": [
             659,
             839,
-            284.13,
+            200.53,
             28
           ],
           "visible": true,
-          "text": "cantseegravity Local Checkout",
+          "text": "KrunkNative main",
           "attrs": {
             "class": "flex items-center gap-0.5 flex-wrap min-w-0"
           },
@@ -5849,7 +5796,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "2px",
-            "width": "284.125px",
+            "width": "200.531px",
             "height": "28px",
             "minHeight": "0px",
             "padding": "0px",
@@ -5888,11 +5835,11 @@
           "rect": [
             659,
             839,
-            143.66,
+            127.36,
             28
           ],
           "visible": true,
-          "text": "cantseegravity",
+          "text": "KrunkNative",
           "attrs": {
             "class": "flex items-center gap-0.5 min-w-0"
           },
@@ -5903,7 +5850,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "2px",
-            "width": "143.656px",
+            "width": "127.359px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -5932,7 +5879,7 @@
           "id": "base-ui-:rcq:",
           "testid": "project-selector-trigger",
           "role": null,
-          "ariaLabel": "Select project, current: cantseegravity",
+          "ariaLabel": "Select project, current: KrunkNative",
           "classList": [
             "agy-button",
             "agy-button-custom",
@@ -5968,14 +5915,14 @@
           "rect": [
             659,
             839,
-            143.66,
+            127.36,
             28
           ],
           "visible": true,
-          "text": "cantseegravity",
+          "text": "KrunkNative",
           "attrs": {
             "class": "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary py-1 text-base rounded-full gap-1 pl-2 pr-1.5 max-w-[300px] w-fit min-w-0 select-none font-normal text-foreground hover:text-foreground",
-            "aria-label": "Select project, current: cantseegravity",
+            "aria-label": "Select project, current: KrunkNative",
             "data-tooltip-id": ":rcm:",
             "data-testid": "project-selector-trigger",
             "data-project-selection": "project",
@@ -5993,7 +5940,7 @@
             "alignItems": "center",
             "justifyContent": "center",
             "gap": "4px",
-            "width": "143.656px",
+            "width": "127.359px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "4px 6px 4px 8px",
@@ -6189,11 +6136,11 @@
           "rect": [
             687,
             843,
-            93.66,
+            77.36,
             20
           ],
           "visible": true,
-          "text": "cantseegravity",
+          "text": "KrunkNative",
           "attrs": {
             "class": "truncate flex-1 min-w-0"
           },
@@ -6204,7 +6151,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "93.6562px",
+            "width": "77.3594px",
             "height": "20px",
             "minHeight": "auto",
             "padding": "0px",
@@ -6236,7 +6183,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            782.66,
+            766.36,
             846,
             14,
             14
@@ -6291,7 +6238,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            786.54,
+            770.24,
             851.05,
             6.23,
             3.51
@@ -6349,7 +6296,7 @@
             0
           ],
           "visible": false,
-          "text": "Local Checkout",
+          "text": "main",
           "attrs": {
             "class": "contents group/scope",
             "data-scope-size": "base"
@@ -6398,13 +6345,13 @@
             "min-w-0"
           ],
           "rect": [
-            804.66,
+            788.36,
             839,
-            138.47,
+            71.17,
             28
           ],
           "visible": true,
-          "text": "Local Checkout",
+          "text": "main",
           "attrs": {
             "class": "flex items-center gap-1 min-w-0"
           },
@@ -6415,61 +6362,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "4px",
-            "width": "138.469px",
-            "height": "28px",
-            "minHeight": "auto",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(255, 255, 255)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "12px",
-            "fontWeight": "350",
-            "lineHeight": "16px",
-            "opacity": "1",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "div",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [
-            "flex",
-            "items-center",
-            "gap-0.5",
-            "min-w-0"
-          ],
-          "rect": [
-            804.66,
-            839,
-            138.47,
-            28
-          ],
-          "visible": true,
-          "text": "Local Checkout",
-          "attrs": {
-            "class": "flex items-center gap-0.5 min-w-0"
-          },
-          "style": {
-            "display": "flex",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "center",
-            "justifyContent": "normal",
-            "gap": "2px",
-            "width": "138.469px",
+            "width": "71.1719px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -6495,10 +6388,10 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:re7:",
-          "testid": "environment-selector-trigger",
+          "id": "base-ui-:rj6:",
+          "testid": "branch-pill-trigger",
           "role": null,
-          "ariaLabel": "Select Environment",
+          "ariaLabel": "Branch, current: main",
           "classList": [
             "agy-button",
             "agy-button-custom",
@@ -6532,27 +6425,26 @@
             "group-data-[scope-size=base]/scope:text-base",
             "text-muted-foreground",
             "hover:text-foreground",
-            "cursor-pointer",
-            "popover-trigger-element"
+            "cursor-pointer"
           ],
           "rect": [
-            804.66,
+            788.36,
             839,
-            138.47,
+            71.17,
             28
           ],
           "visible": true,
-          "text": "Local Checkout",
+          "text": "main",
           "attrs": {
-            "class": "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary w-fit min-w-0 h-6 px-1 gap-0.5 font-normal hover:!bg-transparent rounded-full flex items-center text-sm group-data-[scope-size=base]/scope:h-7 group-data-[scope-size=base]/scope:text-base text-muted-foreground hover:text-foreground cursor-pointer popover-trigger-element",
-            "aria-label": "Select Environment",
-            "data-tooltip-id": ":re5:",
+            "class": "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary w-fit min-w-0 h-6 px-1 gap-0.5 font-normal hover:!bg-transparent rounded-full flex items-center text-sm group-data-[scope-size=base]/scope:h-7 group-data-[scope-size=base]/scope:text-base text-muted-foreground hover:text-foreground cursor-pointer",
+            "aria-label": "Branch, current: main",
             "type": "button",
-            "data-testid": "environment-selector-trigger",
+            "data-testid": "branch-pill-trigger",
             "tabindex": "0",
-            "data-base-ui-click-trigger": "",
-            "id": "base-ui-:re7:",
-            "aria-haspopup": "dialog",
+            "aria-haspopup": "menu",
+            "id": "base-ui-:rj6:",
+            "data-no-drag": "",
+            "title": "KrunkNative · main (Ctrl+.)",
             "aria-expanded": "false"
           },
           "style": {
@@ -6562,7 +6454,7 @@
             "alignItems": "center",
             "justifyContent": "center",
             "gap": "2px",
-            "width": "138.469px",
+            "width": "71.1719px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px 4px",
@@ -6594,7 +6486,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            808.66,
+            792.36,
             846,
             14,
             14
@@ -6649,15 +6541,15 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            809.46,
-            848.18,
-            12.38,
-            9.63
+            794.98,
+            847.46,
+            8.76,
+            11.08
           ],
           "visible": true,
           "text": "",
           "attrs": {
-            "d": "M85.39-150.77q-12.77,0-21.38-8.62t-8.62-21.38T64-202.15t21.38-8.62H874.61q12.77,0 21.38,8.62t8.62,21.38T896-159.39t-21.3..."
+            "d": "M286.99-100.39q-44.68,0-76.03-31.3t-31.35-76.01q0-36.31 21.92-64.81t55.38-37.81V-650.46q-33.46-9.31-55.38-37.81t-21.92-6..."
           },
           "style": {
             "display": "inline",
@@ -6693,25 +6585,26 @@
         {
           "tag": "span",
           "id": null,
-          "testid": null,
+          "testid": "branch-pill-label",
           "role": null,
           "ariaLabel": null,
           "classList": [
             "select-none",
             "truncate",
             "min-w-0",
-            "max-w-36"
+            "max-w-40"
           ],
           "rect": [
-            824.66,
+            808.36,
             843,
-            98.47,
+            31.17,
             20
           ],
           "visible": true,
-          "text": "Local Checkout",
+          "text": "main",
           "attrs": {
-            "class": "select-none truncate min-w-0 max-w-36"
+            "class": "select-none truncate min-w-0 max-w-40",
+            "data-testid": "branch-pill-label"
           },
           "style": {
             "display": "block",
@@ -6720,7 +6613,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "98.4688px",
+            "width": "31.1719px",
             "height": "20px",
             "minHeight": "auto",
             "padding": "0px",
@@ -6752,7 +6645,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            925.13,
+            841.53,
             846,
             14,
             14
@@ -6807,7 +6700,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            929.01,
+            845.42,
             851.05,
             6.23,
             3.51
@@ -7496,7 +7389,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rd6:",
+          "id": "base-ui-:rdc:",
           "testid": "add-context-button",
           "role": null,
           "ariaLabel": "Add Context",
@@ -7518,12 +7411,12 @@
           "attrs": {
             "aria-label": "Add Context",
             "data-testid": "add-context-button",
-            "data-tooltip-id": ":rd2:",
+            "data-tooltip-id": ":rd8:",
             "class": "p-1.5 rounded-full text-secondary-foreground hover:bg-secondary cursor-pointer",
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rd6:",
+            "id": "base-ui-:rdc:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -7928,7 +7821,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rdb:",
+          "id": "base-ui-:rdh:",
           "testid": "model-selector-trigger",
           "role": null,
           "ariaLabel": "Select model, current: Orchestrator Gemini Neon Medium",
@@ -7966,12 +7859,12 @@
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rdb:",
+            "id": "base-ui-:rdh:",
             "data-no-drag": "",
             "data-model-selected": "true",
             "data-testid": "model-selector-trigger",
             "data-model-label": "Orchestrator Gemini Neon Medium",
-            "data-tooltip-id": ":rde:",
+            "data-tooltip-id": ":rdk:",
             "aria-label": "Select model, current: Orchestrator Gemini Neon Medium",
             "class": "flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors min-w-0 max-w-full",
             "aria-expanded": "false"
@@ -8275,7 +8168,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rdp:",
+          "id": "base-ui-:rdv:",
           "testid": "permissions-selector-trigger",
           "role": null,
           "ariaLabel": "Agent permissions preset selector, current: Turbo",
@@ -8316,12 +8209,12 @@
           "attrs": {
             "type": "button",
             "data-testid": "permissions-selector-trigger",
-            "data-tooltip-id": ":rdj:",
+            "data-tooltip-id": ":rdp:",
             "aria-label": "Agent permissions preset selector, current: Turbo",
             "class": "flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors shrink-0 whitespace-nowrap @max-[400px]/input-footer:w-7 @max-[400px]/input-footer:pointer-coarse:w-9 @max-[400px]/input-footer:justify-center @max-[400px]/input-footer:!p-1.5",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rdp:",
+            "id": "base-ui-:rdv:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },

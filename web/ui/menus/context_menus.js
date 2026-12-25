@@ -98,6 +98,48 @@ export const FILES_CONTEXT_MENU = Object.freeze({
   ])
 });
 
+export const PLUGINS_SUBMENU = Object.freeze({
+  id: "plugins_submenu",
+  title: "Plugins",
+  targetAttr: "plugins-sub",
+  role: "menu",
+  testid: SUBMENU_POPUP_TESTID,
+  cls: CLS_CTX_PANEL,
+  panelRect: Object.freeze({ x: 0, y: 0, w: 180, h: 63 }),
+  zIndex: MENU_Z_INDEX,
+  items: Object.freeze([
+    { id: "plug_manage", kind: "action", label: "Manage Plugins", iconId: "plugins", action: "plugins:open", eventId: 1570 },
+    { id: "plug_browse", kind: "action", label: "Browse Marketplace", iconId: "search", action: "plugins:marketplace", eventId: 1571 }
+  ])
+});
+
+export const TITLEBAR_MORE_MENU = Object.freeze({
+  id: "titlebar_more_menu",
+  title: "More actions",
+  targetAttr: "titlebar-more",
+  role: "menu",
+  testid: POPUP_TESTID,
+  cls:
+    "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border " +
+    "shadow-md outline-none no-focus-ring min-w-[160px] scrollbar-none flex flex-col " +
+    "animate-slideIn origin-[var(--transform-origin)] p-1 gap-px min-w-[180px]",
+  panelRect: Object.freeze({ x: 1577, y: 38, w: 180, h: 256 }),
+  zIndex: MENU_Z_INDEX,
+  items: Object.freeze([
+    { id: "tb_rename", kind: "action", label: "Rename", iconId: "pencil", action: "conv:rename", eventId: 1580 },
+    { id: "tb_pin", kind: "action", label: "Unpin", iconId: "unpin", action: "conv:toggle_pin", eventId: 1581 },
+    { id: "tb_mark_read", testid: "titlebar-mark-read-menu-item", kind: "action", label: "Mark Unread", iconId: "mark_unread", action: "conv:mark_unread", eventId: 1582 },
+    { id: "tb_archive", kind: "action", label: "Archive", iconId: "archive", action: "conv:archive", eventId: 1583 },
+    { id: "tb_sep_1", kind: "separator" },
+    { id: "tb_split", kind: "action", label: "Split", iconId: "split_pane", hasSubmenu: true, submenuId: "conversation_split_submenu", action: "conv:split_submenu", eventId: 1584 },
+    { id: "tb_sep_2", kind: "separator" },
+    { id: "tb_copy", kind: "action", label: "Copy", iconId: "copy", hasSubmenu: true, submenuId: "conversation_copy_submenu", action: "conv:copy_submenu", eventId: 1585 },
+    { id: "tb_fork", kind: "action", label: "Fork", iconId: "git_fork", hasSubmenu: true, submenuId: "conversation_fork_submenu", action: "conv:fork_submenu", eventId: 1586 },
+    { id: "tb_sep_3", kind: "separator" },
+    { id: "tb_plugins", testid: "plugins-submenu-trigger", kind: "action", label: "Plugins", iconId: "plugins", hasSubmenu: true, submenuId: "plugins_submenu", action: "plugins:open", eventId: 1587 }
+  ])
+});
+
 export const CONTEXT_MENU_REGISTRY = Object.freeze([
   Object.freeze({
     id: "app_logo_menu",
@@ -418,7 +460,9 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
 const EXTRA_CONTEXT_MENUS = Object.freeze([
   CONVERSATION_CONTEXT_MENU,
   TABSTRIP_CONTEXT_MENU,
-  FILES_CONTEXT_MENU
+  FILES_CONTEXT_MENU,
+  PLUGINS_SUBMENU,
+  TITLEBAR_MORE_MENU
 ]);
 
 export const ALL_MENUS = Object.freeze([
@@ -824,7 +868,9 @@ export function bindContextMenus(rootEl = document.body) {
       CONTEXT_MENU_REGISTRY,
       CONVERSATION_CONTEXT_MENU,
       TABSTRIP_CONTEXT_MENU,
-      FILES_CONTEXT_MENU
+      FILES_CONTEXT_MENU,
+      PLUGINS_SUBMENU,
+      TITLEBAR_MORE_MENU
     };
   }
 
