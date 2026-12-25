@@ -74,6 +74,7 @@ export function normalizeStreamTurn(raw, index = 0) {
     thinking: String(thinking || ""),
     thinking_seconds: thinkingSeconds,
     tool_calls: toolCalls,
+    attachments: Array.isArray(raw.attachments) ? raw.attachments : [],
     files: Array.isArray(raw.files) ? raw.files : [],
     model: raw.model || raw.model_id || "",
     status: raw.status || "DONE",
@@ -82,6 +83,129 @@ export function normalizeStreamTurn(raw, index = 0) {
     step_index: typeof raw.step_index === "number" ? raw.step_index : (typeof raw.seq === "number" ? raw.seq : index),
     created_at: raw.created_at || raw.timestamp || ""
   };
+}
+
+const ICON_COPY_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+const ICON_CHECK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+const ICON_RETRY_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>';
+const ICON_FILE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>';
+
+export function summarizeToolCalls(toolCalls) {
+  const list = Array.isArray(toolCalls) ? toolCalls : [];
+  if (list.length === 0) return "Exploring";
+  let cmds = 0;
+  let edits = 0;
+  let reads = 0;
+  let boardMsgs = 0;
+  let boardCalls = 0;
+  for (const tc of list) {
+    const name = String((typeof tc === "string" ? tc : tc?.name) || "").toLowerCase();
+    if (name === "read_board") {
+      boardCalls++;
+      boardMsgs += typeof tc?.message_count === "number" ? tc.message_count : 1;
+    } else if (name.includes("run_command") || name.includes("terminal") || name === "bash") {
+      cmds++;
+    } else if (name.includes("edit") || name.includes("write") || name.includes("code_action")) {
+      edits++;
+    } else {
+      reads++;
+    }
+  }
+  const parts = [];
+  if (boardCalls > 0) parts.push(formatBoardReadStatus(boardMsgs, "board"));
+  if (cmds > 0) parts.push(`Ran ${cmds} ${cmds === 1 ? "command" : "commands"}`);
+  if (edits > 0) parts.push(`Edited ${edits} ${edits === 1 ? "file" : "files"}`);
+  if (reads > 0) parts.push(`Explored ${reads} ${reads === 1 ? "step" : "steps"}`);
+  return parts.length > 0 ? parts.join(", ") : "Exploring";
+}
+
+export function openAttachmentLightbox(url, filename = "") {
+  if (typeof document === "undefined") return null;
+  const existing = document.getElementById("csg-attachment-lightbox");
+  if (existing) existing.remove();
+  const overlay = document.createElement("div");
+  overlay.id = "csg-attachment-lightbox";
+  overlay.className = "csg-lightbox-overlay";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", filename || "Attachment preview");
+
+  const card = document.createElement("div");
+  card.className = "csg-lightbox-card";
+
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.className = "csg-lightbox-close";
+  closeBtn.setAttribute("aria-label", "Close preview");
+  closeBtn.textContent = "x";
+
+  const img = document.createElement("img");
+  img.className = "csg-lightbox-img";
+  img.src = url;
+  img.alt = filename || "Attachment";
+
+  const cap = document.createElement("div");
+  cap.className = "csg-lightbox-caption";
+  cap.textContent = filename || url;
+
+  const close = () => {
+    overlay.remove();
+    document.removeEventListener("keydown", onKey);
+  };
+  const onKey = (ev) => {
+    if (ev.key === "Escape") close();
+  };
+  closeBtn.addEventListener("click", close);
+  overlay.addEventListener("click", (ev) => {
+    if (ev.target === overlay) close();
+  });
+  document.addEventListener("keydown", onKey);
+
+  card.appendChild(closeBtn);
+  card.appendChild(img);
+  card.appendChild(cap);
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+  return overlay;
+}
+
+export function renderAttachmentsStrip(attachments) {
+  const list = Array.isArray(attachments) ? attachments : [];
+  if (list.length === 0) return null;
+  const strip = document.createElement("div");
+  strip.className = "csg-attachments-strip";
+  for (const att of list) {
+    if (!att) continue;
+    const url = String(att.url || att.dataUrl || "");
+    const filename = String(att.filename || att.name || (att.path ? String(att.path).split("/").pop() : "attachment"));
+    const mime = String(att.mime || "");
+    const isImage = mime.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(filename);
+    if (isImage && url) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "csg-att-thumb-btn";
+      btn.setAttribute("aria-label", `Preview ${filename}`);
+      const img = document.createElement("img");
+      img.className = "csg-att-thumb";
+      img.src = url;
+      img.alt = filename;
+      img.loading = "lazy";
+      btn.appendChild(img);
+      btn.addEventListener("click", () => openAttachmentLightbox(url, filename));
+      strip.appendChild(btn);
+    } else {
+      const chip = document.createElement("a");
+      chip.className = "csg-att-chip";
+      if (url) {
+        chip.href = url;
+        chip.target = "_blank";
+        chip.rel = "noopener noreferrer";
+      }
+      chip.innerHTML = `${ICON_FILE_SVG}<span class="csg-att-chip-name">${escapeHtml(filename)}</span>`;
+      strip.appendChild(chip);
+    }
+  }
+  return strip;
 }
 
 function renderInlineMarkdown(text) {
@@ -101,6 +225,13 @@ function renderInlineMarkdown(text) {
   out = out.replace(/(^|[^\\$])\$([^\s$][^$]*?)\$/g, '$1<span class="csg-math-inline" data-math="inline">$2</span>');
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   out = out.replace(/(^|[\s(])\*([^*]+)\*(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
+  out = out.replace(/\[([^\]]+)\]\((sidecar:\/\/[^)\s]+)\)/g, (_, label, uri) => {
+    return `<button type="button" class="csg-sidecar-pill" data-testid="remote-swarm-board-pill" data-sidecar-uri="${uri}">${label}</button>`;
+  });
+  out = out.replace(/\[([^\]]+)\]\((conversation:\/\/[^)\s]+)\)/g, (_, label, uri) => {
+    const convId = uri.replace(/^conversation:\/\//, "");
+    return `<button type="button" class="csg-convo-pill" data-conversation-id="${convId}">${label}</button>`;
+  });
   out = out.replace(/\[([^\]]+)\]\((file:\/\/[^)\s]+)\)/g, (_, label, href) => {
     const cleanPath = href.replace(/^file:\/\//, "");
     const base = label || cleanPath.split("/").pop() || cleanPath;
@@ -1539,21 +1670,89 @@ export class ChatSurfaceController {
   }
 }
 
+function wireInteractivePills(container) {
+  if (!container || typeof container.querySelectorAll !== "function") return;
+  container.querySelectorAll(".csg-sidecar-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const uri = btn.getAttribute("data-sidecar-uri") || "";
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("csg:open-sidecar", { detail: { uri } }));
+      }
+    });
+  });
+  container.querySelectorAll(".csg-convo-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-conversation-id") || "";
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("csg:open-conversation", { detail: { id, conversationId: id } }));
+      }
+    });
+  });
+}
+
 export function renderStreamTurnToElement(rawTurn, opts = {}) {
   const turn = normalizeStreamTurn(rawTurn, opts.index || 0);
+  const trimmedText = (turn.content || "").trim();
+  const hasAttachments = turn.attachments && turn.attachments.length > 0;
+  const hasTools = turn.tool_calls && turn.tool_calls.length > 0;
+  const hasThinking = Boolean(turn.thinking && turn.thinking.trim());
+
   const art = document.createElement("article");
   art.className = (turn.role === "user" ? "csg-msg csg-msg-user" : "csg-msg csg-msg-assistant") + " csg-stream-row";
   art.dataset.stepIndex = String(turn.step_index);
 
   if (turn.role === "user") {
-    const bubble = document.createElement("div");
-    bubble.className = "csg-user-bubble";
-    bubble.innerHTML = renderInlineMarkdown(turn.content);
-    art.appendChild(bubble);
+    if (hasAttachments) {
+      const strip = renderAttachmentsStrip(turn.attachments);
+      if (strip) art.appendChild(strip);
+    }
+    if (trimmedText) {
+      const bubble = document.createElement("div");
+      bubble.className = "csg-user-bubble";
+      bubble.innerHTML = renderInlineMarkdown(turn.content);
+      wireInteractivePills(bubble);
+      art.appendChild(bubble);
+    }
     return art;
   }
 
-  if (turn.thinking) {
+  /* Wave 23: zero empty Copy ghost turns when turn has only tool_calls or thinking */
+  if (!trimmedText && !turn.error && !hasAttachments && (hasTools || hasThinking)) {
+    art.classList.add("csg-msg-tool-only");
+    const det = document.createElement("details");
+    det.className = "csg-tool-group-collapsible";
+    const sum = document.createElement("summary");
+    sum.className = "csg-tool-group-summary";
+    sum.textContent = hasTools
+      ? `${summarizeToolCalls(turn.tool_calls)} >`
+      : `${formatThinkingLabel({ isRunning: turn.status === "RUNNING", seconds: turn.thinking_seconds })} >`;
+    det.appendChild(sum);
+    if (hasThinking) {
+      const tb = document.createElement("div");
+      tb.className = "csg-thinking-body";
+      tb.textContent = turn.thinking;
+      det.appendChild(tb);
+    }
+    if (hasTools) {
+      const pills = document.createElement("div");
+      pills.className = "csg-tool-pills";
+      for (const tc of turn.tool_calls) {
+        const name = typeof tc === "string" ? tc : (tc.name || "tool");
+        const p = document.createElement("span");
+        p.className = "csg-tool-pill";
+        const summaryText = name === "read_board" && typeof tc?.message_count === "number"
+          ? formatBoardReadStatus(tc.message_count, "board")
+          : (tc?.summary || "").slice(0, 80);
+        p.innerHTML = `<span class="csg-tool-pill-name">${escapeHtml(name)}</span>${summaryText ? `<span>${escapeHtml(summaryText)}</span>` : ""}`;
+        pills.appendChild(p);
+      }
+      det.appendChild(pills);
+    }
+    art.appendChild(det);
+    return art;
+  }
+
+  if (hasThinking) {
     const tbox = document.createElement("div");
     tbox.className = "csg-thinking-box";
     const tbtn = document.createElement("button");
@@ -1575,25 +1774,39 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     art.appendChild(tbox);
   }
 
-  if (turn.tool_calls && turn.tool_calls.length > 0) {
+  if (hasTools) {
+    const det = document.createElement("details");
+    det.className = "csg-tool-group-collapsible";
+    const sum = document.createElement("summary");
+    sum.className = "csg-tool-group-summary";
+    sum.textContent = `${summarizeToolCalls(turn.tool_calls)} >`;
+    det.appendChild(sum);
     const pills = document.createElement("div");
     pills.className = "csg-tool-pills";
     for (const tc of turn.tool_calls) {
+      const name = typeof tc === "string" ? tc : (tc.name || "tool");
       const p = document.createElement("span");
       p.className = "csg-tool-pill";
-      const summaryText = tc.name === "read_board" && typeof tc.message_count === "number"
+      const summaryText = name === "read_board" && typeof tc?.message_count === "number"
         ? formatBoardReadStatus(tc.message_count, "board")
-        : (tc.summary || "").slice(0, 80);
-      p.innerHTML = `<span class="csg-tool-pill-name">${escapeHtml(tc.name)}</span><span>${escapeHtml(summaryText)}</span>`;
+        : (tc?.summary || "").slice(0, 80);
+      p.innerHTML = `<span class="csg-tool-pill-name">${escapeHtml(name)}</span>${summaryText ? `<span>${escapeHtml(summaryText)}</span>` : ""}`;
       pills.appendChild(p);
     }
-    art.appendChild(pills);
+    det.appendChild(pills);
+    art.appendChild(det);
   }
 
-  if (turn.content) {
+  if (hasAttachments) {
+    const strip = renderAttachmentsStrip(turn.attachments);
+    if (strip) art.appendChild(strip);
+  }
+
+  if (trimmedText) {
     const body = document.createElement("div");
     body.className = "prose markdown csg-msg-body";
     body.appendChild(renderMarkdownToNodes(turn.content));
+    wireInteractivePills(body);
     art.appendChild(body);
   }
 
@@ -1605,21 +1818,41 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     }));
   }
 
-  const actions = document.createElement("div");
-  actions.className = "csg-msg-actions";
-  const copyBtn = document.createElement("button");
-  copyBtn.type = "button";
-  copyBtn.className = "csg-action-btn";
-  copyBtn.textContent = "Copy";
-  copyBtn.addEventListener("click", () => {
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(turn.content || "").catch(() => {});
+  /* Icon-only action bar rendered ONLY when the turn has real assistant text */
+  if (trimmedText) {
+    const actions = document.createElement("div");
+    actions.className = "csg-msg-actions csg-icon-actions";
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = "csg-icon-action-btn";
+    copyBtn.setAttribute("aria-label", "Copy");
+    copyBtn.title = "Copy";
+    copyBtn.innerHTML = ICON_COPY_SVG;
+    copyBtn.addEventListener("click", () => {
+      if (typeof navigator !== "undefined" && navigator.clipboard) {
+        navigator.clipboard.writeText(turn.content || "").catch(() => {});
+      }
+      copyBtn.innerHTML = ICON_CHECK_SVG;
+      copyBtn.setAttribute("aria-label", "Copied");
+      setTimeout(() => {
+        copyBtn.innerHTML = ICON_COPY_SVG;
+        copyBtn.setAttribute("aria-label", "Copy");
+      }, 2000);
+    });
+    actions.appendChild(copyBtn);
+
+    if (typeof opts.onRetry === "function") {
+      const retryBtn = document.createElement("button");
+      retryBtn.type = "button";
+      retryBtn.className = "csg-icon-action-btn";
+      retryBtn.setAttribute("aria-label", "Retry");
+      retryBtn.title = "Retry";
+      retryBtn.innerHTML = ICON_RETRY_SVG;
+      retryBtn.addEventListener("click", () => opts.onRetry(turn));
+      actions.appendChild(retryBtn);
     }
-    copyBtn.textContent = "Copied";
-    setTimeout(() => { copyBtn.textContent = "Copy"; }, 2000);
-  });
-  actions.appendChild(copyBtn);
-  art.appendChild(actions);
+    art.appendChild(actions);
+  }
 
   return art;
 }
@@ -1631,6 +1864,9 @@ if (typeof window !== "undefined") {
     renderStickerHtml,
     highlightCode,
     normalizeStreamTurn,
+    summarizeToolCalls,
+    renderAttachmentsStrip,
+    openAttachmentLightbox,
     renderStreamTurnToElement,
     createInlineErrorBanner,
     dispatchChatMessage,
