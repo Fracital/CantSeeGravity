@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ctx-files Context Menus</title>
+  <link rel="stylesheet" href="./ctx_files.css">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 1829px;
+      height: 983px;
+      overflow: hidden;
+      background: transparent;
+    }
+    #csg-ctx-files-root {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 1829px;
+      height: 983px;
+      box-sizing: border-box;
+    }
+    .csg-ctx-surface-panel {
+      position: fixed;
+      box-sizing: border-box;
+    }
+  </style>
+</head>
+<body>
+  <div id="csg-ctx-files-root" class="agy-ctx-files-layer"></div>
+  <script type="module">
+    import {
+      CTX_FILES_SURFACE_NODES,
+      CTX_FILES_MENUS,
+      createCtxFilesState,
+      dispatchCtxFilesAction,
+      attachCtxFilesMenus
+    } from "./ctx_files_menus.js";
+
+    const root = document.getElementById("csg-ctx-files-root");
+    const state = createCtxFilesState();
+
+    for (const node of CTX_FILES_SURFACE_NODES) {
+      if (node.id === 15000) continue;
+      const el = document.createElement(node.tag);
+      el.id = node.domId;
+      el.className = "csg-ctx-surface-panel agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md p-1";
+      el.setAttribute("role", "menu");
+      el.style.left = `${node.x}px`;
+      el.style.top = `${node.y}px`;
+      el.style.width = `${node.w}px`;
+      el.style.height = `${node.h}px`;
+      const menuDef = CTX_FILES_MENUS.find((m) => m.items.some((it) => it.eventId === node.eventId));
+      if (menuDef) {
+        el.setAttribute("data-menu-id", menuDef.id);
+        el.addEventListener("click", () => dispatchCtxFilesAction(state, node.eventId, menuDef.id));
+      }
+      root.appendChild(el);
+    }
+
+    attachCtxFilesMenus(root, state);
+  </script>
+</body>
+</html>

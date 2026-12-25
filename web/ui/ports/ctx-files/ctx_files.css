@@ -1,0 +1,109 @@
+/*
+ * Drop-in context menu styles for ctx-files navigation, sidebar, tab, pin,
+ * and workspace picker surfaces.
+ * Tokens match parity/css/stylesheets/live.css and csg_uikit_ctx_files.c 1:1.
+ */
+:root {
+  --ctx-overlay-bg: var(--card, #11261e);
+  --ctx-overlay-border: var(--border, #264036);
+  --ctx-overlay-fg: var(--foreground, #eef4f1);
+  --ctx-overlay-fg-muted: var(--muted-foreground, #9ab0a7);
+  --ctx-overlay-hover-bg: var(--secondary, #1b362b);
+  --ctx-overlay-destructive: var(--destructive, #e23a3a);
+  --ctx-overlay-radius: 10px;
+  --ctx-overlay-item-radius: 6px;
+  --ctx-overlay-min-width: 160px;
+  --ctx-overlay-z-index: 2147482000;
+}
+
+.csg-ctx-files-panel {
+  position: fixed;
+  z-index: var(--ctx-overlay-z-index);
+  min-width: var(--ctx-overlay-min-width);
+  background: var(--ctx-overlay-bg);
+  color: var(--ctx-overlay-fg);
+  border: 1px solid var(--ctx-overlay-border);
+  border-radius: var(--ctx-overlay-radius);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  outline: none;
+  user-select: none;
+}
+
+.csg-ctx-files-header {
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ctx-overlay-fg-muted);
+}
+
+.csg-ctx-files-sep {
+  height: 1px;
+  margin: 3px 4px;
+  background: var(--ctx-overlay-border);
+}
+
+.csg-ctx-files-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--ctx-overlay-border);
+  margin-bottom: 2px;
+}
+
+.csg-ctx-files-search input {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--ctx-overlay-fg);
+  font-size: 12px;
+}
+
+.csg-ctx-files-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--ctx-overlay-item-radius);
+  background: transparent;
+  color: var(--ctx-overlay-fg);
+  font-size: 12.5px;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.csg-ctx-files-item:hover,
+.csg-ctx-files-item[data-highlighted="true"] {
+  background: var(--ctx-overlay-hover-bg);
+}
+
+.csg-ctx-files-item[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.csg-ctx-files-item[data-destructive="true"] {
+  color: var(--ctx-overlay-destructive);
+}
+
+.csg-ctx-files-item-label {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csg-ctx-files-item-hint {
+  margin-left: auto;
+  padding-left: 12px;
+  font-size: 11px;
+  color: var(--ctx-overlay-fg-muted);
+}
