@@ -51,7 +51,8 @@ let totalReplaced = 0;
 
 for (const file of walkCss(distDir)) {
   const raw = fs.readFileSync(file, "utf8");
-  const rawSha = sha256(Buffer.from(raw, "utf8"));
+  const rawBuf = Buffer.from(raw, "utf8");
+  const rawSha = sha256(rawBuf);
   const matches = raw.match(/[\u2014\u2013]/g);
   const replaced = matches ? matches.length : 0;
   const sanitized = replaced > 0 ? raw.replace(/[\u2014\u2013]/g, "-") : raw;
@@ -67,7 +68,9 @@ for (const file of walkCss(distDir)) {
     path: path.relative(distDir, file),
     upstream_sha256: rawSha,
     shipped_sha256: sha256(shippedBuf),
-    bytes: shippedBuf.byteLength,
+    upstream_bytes: rawBuf.byteLength,
+    shipped_bytes: shippedBuf.byteLength,
+    byte_delta: shippedBuf.byteLength - rawBuf.byteLength,
     dashes_replaced: replaced
   });
 }
