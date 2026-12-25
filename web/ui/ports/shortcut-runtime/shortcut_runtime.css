@@ -1,0 +1,18 @@
+:root {
+  --shortcut-surface-id: 16;
+  --shortcut-event-base: 2700;
+  --shortcut-event-max: 2899;
+}
+
+#csg-shortcut-runtime {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
