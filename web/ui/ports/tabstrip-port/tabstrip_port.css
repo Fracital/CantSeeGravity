@@ -212,6 +212,77 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] [data-testid="legac
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
 }
 
+/* Folder tab groups with 2px inset bottom underline (live.css:L5177-5256) */
+.agy-tab-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 2px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--agy-group-color, #4285f4) 10%, transparent);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--agy-group-color, #4285f4) 72%, transparent);
+  flex: 0 0 auto;
+  transition: background 140ms ease;
+}
+
+.agy-tab-group-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--agy-group-color, #4285f4);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  transition: transform 120ms ease, filter 120ms ease;
+}
+
+.agy-tab-group-pill:hover {
+  filter: brightness(1.08);
+}
+
+.agy-tab-group-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  flex: 0 0 auto;
+}
+
+.agy-tab-group-name {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.agy-tab-group-count {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.22);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+}
+
+.agy-tab-group-members {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.agy-tab-group[data-collapsed="1"] .agy-tab-group-members {
+  display: none;
+}
+
 /* Individual browser tabs (live.css:L5266-5543) */
 .agy-tab {
   position: relative;
