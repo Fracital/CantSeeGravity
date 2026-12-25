@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ctx-chat Context Menus</title>
+  <link rel="stylesheet" href="./ctx_chat.css">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 1829px;
+      height: 983px;
+      overflow: hidden;
+      background: transparent;
+    }
+    .csg-ctx-node {
+      position: fixed;
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+  </style>
+</head>
+<body>
+  <script type="module">
+    import {
+      CTX_CHAT_SURFACE_DESC,
+      dispatchChatContextAction,
+      installChatContextMenus,
+    } from "./ctx_chat_menus.js";
+
+    const byId = new Map();
+    for (const node of CTX_CHAT_SURFACE_DESC.nodes) {
+      const el = document.createElement(node.tag);
+      el.id = node.domId;
+      el.className = "csg-ctx-node " + node.classes;
+      el.style.left = `${node.x}px`;
+      el.style.top = `${node.y}px`;
+      el.style.width = `${node.w}px`;
+      el.style.height = `${node.h}px`;
+      if (node.text) el.textContent = node.text;
+      if (node.eventId) {
+        el.setAttribute("data-event-id", String(node.eventId));
+        el.addEventListener("click", () => dispatchChatContextAction(node.eventId, { element: el, preserveDom: true }));
+      }
+      const parent = node.parentId ? byId.get(node.parentId) : document.body;
+      (parent || document.body).appendChild(el);
+      byId.set(node.id, el);
+    }
+
+    installChatContextMenus(document);
+  </script>
+</body>
+</html>

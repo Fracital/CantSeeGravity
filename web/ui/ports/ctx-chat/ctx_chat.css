@@ -1,0 +1,148 @@
+/*
+ * Chat surface context menu overlay styling ported 1:1 from
+ * parity/reverse/bundles/main.js:6136-6142 (wI / lDb / mDb) and
+ * parity/css/custom_properties.json.
+ */
+
+:root {
+  --background: #070708;
+  --foreground: #FFFFFF;
+  --primary: #2F71E3;
+  --primary-foreground: #FFFFFF;
+  --error: #de5555;
+  --warning: #f3c949;
+  --link: #6a9fcb;
+  --success: #7aae66;
+  --code-foreground: color-mix(in oklab, #BCBDC6 65%, #2F71E3);
+  --secondary: rgb(255 255 255 / 0.075);
+  --secondary-foreground: #BCBDC6;
+  --muted: rgb(255 255 255 / 0.042);
+  --muted-foreground: #87888F;
+  --placeholder: #636470;
+  --border: rgb(255 255 255 / 0.06);
+  --card: #131317;
+  --card-border: rgb(255 255 255 / 0.08);
+  --glass: #131317;
+  --glass-border: rgb(255 255 255 / 0.085);
+  --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --max-conversation-width: 48rem;
+  --max-artifact-width: 56rem;
+  --md-table-end-reserve: 0px;
+}
+
+.csg-ctx-chat-portal {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+.csg-ctx-chat-menu,
+.csg-ctx-chat-submenu {
+  position: fixed;
+  pointer-events: auto;
+  min-width: 160px;
+  max-width: 280px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border-radius: 10px;
+  background: var(--card, #131317);
+  color: var(--foreground, #ffffff);
+  border: 1px solid var(--border, rgb(255 255 255 / 0.06));
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+  font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+  font-size: 13px;
+  line-height: 18px;
+  outline: none;
+  user-select: none;
+}
+
+.csg-ctx-chat-submenu {
+  min-width: 210px;
+  z-index: 10000;
+}
+
+.csg-ctx-chat-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 120ms var(--ease-cubic-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+.csg-ctx-chat-item:hover,
+.csg-ctx-chat-item:focus-visible,
+.csg-ctx-chat-item[data-highlighted="true"] {
+  background: var(--secondary, rgb(255 255 255 / 0.075));
+}
+
+.csg-ctx-chat-item[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.csg-ctx-chat-item.is-destructive {
+  color: var(--error, #de5555);
+}
+
+.csg-ctx-chat-item-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--secondary-foreground, #bcbdc6);
+  font-size: 14px;
+}
+
+.csg-ctx-chat-item.is-destructive .csg-ctx-chat-item-icon {
+  color: var(--error, #de5555);
+}
+
+.csg-ctx-chat-item-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csg-ctx-chat-item-trailing {
+  margin-left: auto;
+  padding-left: 16px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted-foreground, #87888f);
+  font-variant-numeric: tabular-nums;
+}
+
+.csg-ctx-chat-sep {
+  height: 1px;
+  margin: 4px -4px;
+  background: var(--border, rgb(255 255 255 / 0.06));
+}
+
+.csg-ctx-chat-label {
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted-foreground, #87888f);
+  pointer-events: none;
+}
