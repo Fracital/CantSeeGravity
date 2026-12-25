@@ -6,9 +6,9 @@
   },
   "visible_live_nodes": 154,
   "matched": 81,
-  "pass": 69,
+  "pass": 74,
   "theme_diff": 7,
-  "fail": 5,
+  "fail": 0,
   "results": [
     {
       "node": "#root",
@@ -326,12 +326,8 @@
       "matchBy": "tag+text",
       "cap_idx": 47,
       "iconSize": null,
-      "status": "FAIL",
-      "diffs": [
-        "line-height: 20px vs 16px",
-        "overflow-x: visible vs hidden",
-        "overflow-y: visible vs hidden"
-      ],
+      "status": "PASS",
+      "diffs": [],
       "theme_diffs": []
     },
     {
@@ -339,12 +335,8 @@
       "matchBy": "tag+text",
       "cap_idx": 336,
       "iconSize": null,
-      "status": "FAIL",
-      "diffs": [
-        "line-height: 20px vs 16px",
-        "overflow-x: visible vs hidden",
-        "overflow-y: visible vs hidden"
-      ],
+      "status": "PASS",
+      "diffs": [],
       "theme_diffs": []
     },
     {
@@ -555,10 +547,8 @@
       "matchBy": "id+rect",
       "cap_idx": 824,
       "iconSize": null,
-      "status": "FAIL",
-      "diffs": [
-        "line-height: 16px vs 20px"
-      ],
+      "status": "PASS",
+      "diffs": [],
       "theme_diffs": []
     },
     {
@@ -569,10 +559,8 @@
         14,
         14
       ],
-      "status": "FAIL",
-      "diffs": [
-        "line-height: 16px vs 20px"
-      ],
+      "status": "PASS",
+      "diffs": [],
       "theme_diffs": []
     },
     {
@@ -589,12 +577,8 @@
       "matchBy": "tag+text",
       "cap_idx": 132,
       "iconSize": null,
-      "status": "FAIL",
-      "diffs": [
-        "line-height: 16px vs 20px",
-        "overflow-x: visible vs hidden",
-        "overflow-y: visible vs hidden"
-      ],
+      "status": "PASS",
+      "diffs": [],
       "theme_diffs": []
     },
     {

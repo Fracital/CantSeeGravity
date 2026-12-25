@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T08:15:16.262Z",
+  "generated_at": "2026-12-25T08:25:03.400Z",
   "target": "https://cantseegravity.int.eli.gift/",
   "viewport": {
     "width": 1829,
@@ -22,19 +22,19 @@
       "name": "zoom_out_shortcut_and_chrome_unscaled",
       "seat": "@ui-grid @ui-shortcuts @ui-shell",
       "status": "PASS",
-      "detail": "zoomLevelLs=-1 cssLevel=-0.5 factor=0.9128709291752769 appFontScale=0.8333333333333334 stripH=36 winBtn=28x24"
+      "detail": "zoomLevelLs=-1 cssLevel=0 factor=1 appFontScale=0.8333333333333334 stripH=36 winBtn=28x24"
     },
     {
       "name": "zoom_reset_shortcut",
       "seat": "@ui-grid @ui-shortcuts @ui-shell",
       "status": "PASS",
-      "detail": "zoomLevelLs=0 cssLevel=-0.5 factor=0.9128709291752769"
+      "detail": "zoomLevelLs=0 cssLevel=0 factor=1"
     },
     {
       "name": "zoom_in_shortcut_and_chrome_unscaled",
       "seat": "@ui-grid @ui-shortcuts @ui-shell",
       "status": "PASS",
-      "detail": "zoomLevelLs=1 cssLevel=-0.5 factor=0.9128709291752769 appFontScale=1.2 stripH=36 winBtn=28x24"
+      "detail": "zoomLevelLs=1 cssLevel=0 factor=1 appFontScale=1.2 stripH=36 winBtn=28x24"
     },
     {
       "name": "zoom_persists_across_reload",

@@ -66,25 +66,26 @@ Body checks on strict `curl -sS https://cantseegravity.int.eli.gift/`:
 - `cantseegravity.env.int.eli.gift`: `CN=cantseegravity.env.int.eli.gift`, `ZeroSSL ECC DV SSL CA 3`, `Dec 25 2026 - Mar 25 2027`, `Verify return code: 0 (ok)`, `Alt-Svc: clear`.
 - `/.well-known/acme-challenge/` remains exempt from server-level `allow`/`deny` (`404 Not Found` from ACME handler).
 
-## 5. Wave 15c (`cf0d1a1`) & Standalone Devbox Verification (`2026-12-25 08:18 UTC`)
+## 5. Wave 16 (`42c9bb9`) & Standalone Devbox Verification (`2026-12-25 08:21 UTC`)
 
 Verified over strict HTTPS (NO `-k`) with all `ANTIGRAVITY_*` environment variables unset (`env -u ANTIGRAVITY_API_URL -u ANTIGRAVITY_TOKEN -u ANTIGRAVITY_LS_PORT -u ANTIGRAVITY_LS_CSRF_TOKEN`) and zero Antigravity runtime dependencies:
 
-### Wave 15c (`cf0d1a1`) Live Wire (`Accept-Encoding: br`, `Alt-Svc: clear`)
-- `/`: `HTTP/1.1 200 OK`, `Content-Length: 11225`, `Content-Encoding: br`, `ETag: W/"2bd9-6b2e254a"`, `Last-Modified: Fri, 25 Dec 2026 08:11:54 GMT`, `HMR_COUNT=0`, `GREETING_COUNT=1` (`Welcome back, Darcy.`)
-- `/manifest.webmanifest`: `HTTP/1.1 200 OK`, `Content-Length: 227`, `br`, `ETag: W/"e3-6b2e254a"`
-- `/sw.js`: `HTTP/1.1 200 OK`, `Content-Length: 1417`, `br`, `ETag: W/"589-6b2e254a"`, `CSG_CACHE_NAME = "csg-pwa-463b11dcac27"`
-- `/profile_dropdown.js`: `HTTP/1.1 200 OK`, `Content-Length: 4587`, `br`, `ETag: W/"11eb-6b2e254a"`
-- `/cantseegravity.wasm`: `HTTP/1.1 200 OK`, `Content-Length: 30842`, `br`, `ETag: W/"787a-6b2e254a"`
-- `/csg_runtime.js`: `HTTP/1.1 200 OK`, `Content-Length: 5836`, `br`, `ETag: W/"16cc-6b2e254a"`
-- `/ui/ports/shortcut-runtime/shortcut_runtime.js`: `HTTP/1.1 200 OK`, `Content-Length: 15554`, `ETag: W/"3cc2-6b2e2549"`
+### Wave 16 (`42c9bb9`) Live Wire (`Accept-Encoding: br`, `Alt-Svc: clear`)
+- `/`: `HTTP/1.1 200 OK`, `Content-Length: 11259`, `Content-Encoding: br`, `ETag: W/"2bfb-6b2e2704"`, `Last-Modified: Fri, 25 Dec 2026 08:19:16 GMT`, `HMR_COUNT=0`, `GREETING_COUNT=1` (`Welcome back, Darcy.`)
+- `/manifest.webmanifest`: `HTTP/1.1 200 OK`, `Content-Length: 227`, `br`, `ETag: W/"e3-6b2e2704"`
+- `/sw.js`: `HTTP/1.1 200 OK`, `Content-Length: 1417`, `br`, `ETag: W/"589-6b2e2705"`, `CSG_CACHE_NAME = "csg-pwa-3454cacd7624"`
+- `/profile_dropdown.js`: `HTTP/1.1 200 OK`, `Content-Length: 4587`, `br`, `ETag: W/"11eb-6b2e2704"`
+- `/cantseegravity.wasm`: `HTTP/1.1 200 OK`, `Content-Length: 30842`, `br`, `ETag: W/"787a-6b2e2704"`
+- `/csg_runtime.js`: `HTTP/1.1 200 OK`, `Content-Length: 5836`, `br`, `ETag: W/"16cc-6b2e2704"`
 - `/sandbox/`: `HTTP/1.1 200 OK`, `Content-Length: 13169`, `ETag: W/"3371-6b2d9bfd"`
 
-### Standalone Devbox Endpoints (Gaps A, B, C)
-- **Gap A (`https://cantseegravity.int.eli.gift/api/mcp/holywisp/*`)**:
-  - `GET /api/mcp/holywisp/tools` -> `HTTP/1.1 200 OK`, `Alt-Svc: clear`, `{"ok":true,"server":"holywisp-mcp","version":"2.0.0-c11","count":120,"tools":["hw_ci",...]}`
-  - `GET /api/mcp/holywisp/tools?token=leak` -> `HTTP/1.1 401 Unauthorized`, `{"ok":false,"error":"query_token_rejected"}`
-  - Pending edge swap: `__Host-csg_device` enforcement (`libhw_agy_sync.so` sha256 `3f5b92303191abfb343660ebfff4db870d42a8eb25f06927fdaea71ab9524fc8`) not yet active on edge (no-cookie and forged-cookie currently return `200` from allowlisted devbox IP).
+### Standalone Devbox Endpoints (Gaps A, B, C -- ALL CLOSED `2026-12-25 08:25 UTC`)
+- **Gap A (`https://cantseegravity.int.eli.gift/api/mcp/holywisp/*`, `__Host-csg_device` gate ENGAGED on edge via `holyWisp` `conn.c` pre-auth ordering + `libhw_agy_sync.so` `3f5b9230...`)**:
+  - `GET /api/mcp/holywisp/tools` (no cookie) -> `HTTP/1.1 401 Unauthorized`, `{"ok":false,"error":"untrusted device"}`
+  - `GET /api/mcp/holywisp/tools` (forged `__Host-csg_device` cookie) -> `HTTP/1.1 401 Unauthorized`, `{"ok":false,"error":"untrusted device"}`
+  - `GET /api/mcp/holywisp/tools?token=leak` -> `HTTP/1.1 401 Unauthorized`, `{"ok":false,"error":"untrusted device"}`
+  - `POST /api/mcp/holywisp/call` (no cookie) -> `HTTP/1.1 401 Unauthorized`, `{"ok":false,"error":"untrusted device"}`
+  - Audit trail (`holywisp audit --action mcp_gate`): records `mcp_gate_deny` (`[ERR]`) for untrusted/missing/forged/query-token requests.
 - **Gap B (`https://cantseegravity.int.eli.gift/v1/sync/*` and `/v1/trust/*`)**:
   - `GET /v1/sync/health` -> `HTTP/1.1 200 OK`, `Alt-Svc: clear`, `{"ok":true,"service":"agy_sync","e2ee":true,"pushes":0,"pulls":0,"conflicts":0,"revoked":0}`
   - `GET /v1/sync/pull` (no `__Host-csg_device` cookie) -> `HTTP/1.1 401 Unauthorized`, `{"ok":false,"error":"unauthorized"}`

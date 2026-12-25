@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T08:14:49.339Z",
+  "generated_at": "2026-12-25T08:24:33.984Z",
   "target": "https://cantseegravity.int.eli.gift/",
   "viewport": {
     "width": 1829,
@@ -27,7 +27,7 @@
       "name": "new_conversation_project_remote_switcher",
       "seat": "@ui-shell @ui-composer",
       "status": "PASS",
-      "detail": "id=csg-workspace-picker rect=[663,844,133,24] unblocked=true"
+      "detail": "id=csg-workspace-picker rect=[663,840,133,28] unblocked=true"
     },
     {
       "name": "sidebar_nav_rows_alignment",

@@ -1,7 +1,7 @@
 # Full Computed Box & Style Audit (https://cantseegravity.int.eli.gift/)
 
 Visible live nodes: 154 | Matched vs parity/css/computed_styles.json: 81
-Result: pass=69 theme_diff=7 fail=5
+Result: pass=74 theme_diff=7 fail=0
 
 | Node | Match | Cap idx | Icon | Status | Real Diffs | Theme Diffs |
 | --- | --- | ---: | --- | --- | --- | --- |
@@ -36,8 +36,8 @@ Result: pass=69 theme_diff=7 fail=5
 | #sidebar-divider | id+rect | 33 | - | PASS | 0 | - |
 | div("Pinned Unread Projects C") | tag+rect | 34 | - | PASS | 0 | - |
 | #conversation-list-sidebar | id+rect | 35 | - | PASS | 0 | - |
-| span("Pinned") | tag+text | 47 | - | FAIL | line-height: 20px vs 16px; overflow-x: visible vs hidden; overflow-y: visible vs hidden | - |
-| span("Unread") | tag+text | 336 | - | FAIL | line-height: 20px vs 16px; overflow-x: visible vs hidden; overflow-y: visible vs hidden | - |
+| span("Pinned") | tag+text | 47 | - | PASS | 0 | - |
+| span("Unread") | tag+text | 336 | - | PASS | 0 | - |
 | div("Projects") | tag+rect | 39 | - | THEME_DIFF | 0 | bg-alpha(sidebar_section_header_glass(parity/css/stylesheets/live.css:2252-2257 (bg-sidebar translucent in Christmas glass))) |
 | #projects-section-header | id+rect | 45 | - | PASS | 0 | - |
 | [data-testid="sidebar-add-project-button"] | aria | 342 | 14x14 | PASS | 0 | - |
@@ -59,10 +59,10 @@ Result: pass=69 theme_diff=7 fail=5
 | #home-scroll | id+rect | 786 | - | PASS | 0 | - |
 | #csg-slot-composer | id+rect | 795 | - | PASS | 0 | - |
 | div("cantseegravity main This") | tag+rect | 796 | - | PASS | 0 | - |
-| #csg-composer-workspace-bar | id+rect | 824 | - | FAIL | line-height: 16px vs 20px | - |
-| #csg-workspace-picker | tag+text | 832 | 14x14 | FAIL | line-height: 16px vs 20px | - |
+| #csg-composer-workspace-bar | id+rect | 824 | - | PASS | 0 | - |
+| #csg-workspace-picker | tag+text | 832 | 14x14 | PASS | 0 | - |
 | svg("") | tag+rect | 834 | - | PASS | 0 | - |
-| #csg-workspace-label | tag+text | 132 | - | FAIL | line-height: 16px vs 20px; overflow-x: visible vs hidden; overflow-y: visible vs hidden | - |
+| #csg-workspace-label | tag+text | 132 | - | PASS | 0 | - |
 | svg("") | tag+rect | 837 | - | PASS | 0 | - |
 | svg("") | tag+rect | 842 | - | PASS | 0 | - |
 | #antigravity.agentSidePanelInputBox | tag+text | 856 | - | PASS | 0 | - |

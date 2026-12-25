@@ -849,6 +849,42 @@ static int handle_trust_approve(agy_sync_state *st, const hw_app_http_req *req, 
     return hw_app_http_resp_set_json(resp, 200, out);
 }
 
+static int handle_trust_revoke(agy_sync_state *st, const hw_app_http_req *req, hw_app_http_resp *resp) {
+    if (!st->enforce_device_trust || st->trust_store_path[0] == '\0') {
+        return hw_app_http_resp_set_json(resp, 503, "{\"ok\":false,\"error\":\"trust store not configured\"}");
+    }
+    if (!verify_owner_bearer(st, req)) {
+        return hw_app_http_resp_set_json(resp, 401, "{\"ok\":false,\"error\":\"unauthorized\"}");
+    }
+    if (!req->body || req->body_len == 0u || req->body_len > 2048u) {
+        return hw_app_http_resp_set_json(resp, 400, "{\"ok\":false,\"error\":\"invalid body\"}");
+    }
+    char body[2049];
+    memcpy(body, req->body, req->body_len);
+    body[req->body_len] = '\0';
+
+    char raw_dev[128] = {0};
+    char reason[64] = "owner_revoked";
+    if (!json_find_str(body, body + req->body_len, "device_id", raw_dev, sizeof(raw_dev))) {
+        return hw_app_http_resp_set_json(resp, 400, "{\"ok\":false,\"error\":\"missing device_id\"}");
+    }
+    (void)json_find_str(body, body + req->body_len, "reason", reason, sizeof(reason));
+    char dev_id[CSG_TRUST_ID_LEN];
+    snprintf(dev_id, sizeof(dev_id), "%.63s", raw_dev);
+
+    (void)csg_trust_load_file(&st->trust_store, st->trust_store_path);
+    uint64_t now_sec = (uint64_t)(now_wall_ms() / 1000LL);
+    if (!csg_trust_revoke_device(&st->trust_store, dev_id, reason, now_sec) ||
+        !csg_trust_save_file(&st->trust_store, st->trust_store_path)) {
+        return hw_app_http_resp_set_json(resp, 404, "{\"ok\":false,\"error\":\"revoke failed\"}");
+    }
+    st->total_revoked++;
+    audit_append(st, "trust_revoke", dev_id, dev_id, req->client_ip, "ok");
+    char out[256];
+    snprintf(out, sizeof(out), "{\"ok\":true,\"device_id\":\"%s\",\"state\":\"revoked\"}", dev_id);
+    return hw_app_http_resp_set_json(resp, 200, out);
+}
+
 static int handle_revoke(
     agy_sync_state *st,
     const hw_app_http_req *req,
@@ -1021,6 +1057,8 @@ static int agy_sync_on_http(void *state, const hw_app_http_req *req, hw_app_http
             (void)handle_trust_enroll(st, req, resp);
         } else if (strcmp(req->path, "/v1/trust/approve") == 0 && strcmp(req->method, "POST") == 0) {
             (void)handle_trust_approve(st, req, resp);
+        } else if (strcmp(req->path, "/v1/trust/revoke") == 0 && strcmp(req->method, "POST") == 0) {
+            (void)handle_trust_revoke(st, req, resp);
         } else {
             (void)hw_app_http_resp_set_json(resp, 404, "{\"ok\":false,\"error\":\"not found\"}");
         }

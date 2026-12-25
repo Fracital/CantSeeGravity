@@ -341,14 +341,17 @@ async function main() {
     await navWait(browser.cdp, targetUrl);
     const excBefore = browser.cdp.exceptions.length;
     // Open via Ctrl+, (Control = 2) or Account Menu -> Settings
-    await browser.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", modifiers: 2, key: ",", code: "Comma", windowsVirtualKeyCode: 188 });
+    await browser.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", modifiers: 2, key: ",", code: "Comma", text: ",", unmodifiedText: ",", windowsVirtualKeyCode: 188 });
     await browser.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", modifiers: 2, key: ",", code: "Comma", windowsVirtualKeyCode: 188 });
-    await new Promise((r) => setTimeout(r, 450));
-
-    let opened = await browser.cdp.send("Runtime.evaluate", {
-      returnByValue: true,
-      expression: `Boolean(document.querySelector('#csg-settings-dialog, [role="dialog"]'))`,
-    });
+    let opened = { result: { value: false } };
+    for (let w = 0; w < 20; w++) {
+      opened = await browser.cdp.send("Runtime.evaluate", {
+        returnByValue: true,
+        expression: `Boolean(document.querySelector('#csg-settings-dialog, [role="dialog"]'))`,
+      });
+      if (opened.result.value) break;
+      await new Promise((r) => setTimeout(r, 200));
+    }
     if (!opened.result.value) {
       await clickCenter(browser.cdp, "#sidebar-account-footer-button");
       await clickCenter(browser.cdp, '#agy-account-menu [data-action="settings"], #agy-account-menu button[aria-label*="Settings" i]');
