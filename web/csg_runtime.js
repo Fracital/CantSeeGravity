@@ -236,8 +236,9 @@ export const CSG_ROUTES = {
   "/plugins": { panel: 2, kind: "panel", redirect: "/customizations" },
   "/plugins/": { panel: 2, kind: "panel", redirect: "/customizations" },
   "/plugins/browse": { panel: 2, kind: "panel", redirect: "/customizations" },
-  "/plugins/installed": { panel: 2, kind: "panel", redirect: "/customizations" },
+  "/plugins/installed": { panel: 2, kind: "panel", redirect: "/customizations/installed" },
   "/customizations": { panel: 2, kind: "panel" },
+  "/customizations/installed": { panel: 2, kind: "panel" },
   "/settings": { panel: 7, kind: "modal" },
   "/settings-standalone": { panel: 7, kind: "standalone" },
   "/terminal-standalone": { panel: 5, kind: "standalone" }
