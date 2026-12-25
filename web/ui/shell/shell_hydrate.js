@@ -156,7 +156,7 @@ function renderComposerFrost() {
   drawFrostCorner(ctx, 0, h, 1, -1, 0.36 * scale, 23, 0.9, 21);
 }
 
-/* 1:1 port of snow + per-pixel Float32Array snowdrift from parity/reverse/bundles/main.js:20745-20767 */
+/* Exact 1:1 verbatim port of Antigravity's holiday-snow-overlay (main.js:20745-20767: hde, jde, kde, fde) */
 function startChristmasSnow() {
   renderComposerFrost();
   const canvas = document.getElementById("csg-snow-canvas");
@@ -165,70 +165,123 @@ function startChristmasSnow() {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
+  const palette = {
+    flakeRgb: "255,255,255",
+    flakeAlphaScale: 1,
+    puffRgb: "255,255,255",
+    puffAlphaScale: 0.85,
+    driftTopRgba: "rgba(255,255,255,0.98)",
+    driftBottomRgba: "rgba(206,224,246,0.95)",
+    driftStrokeRgba: null,
+  };
+
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const rect = canvas.getBoundingClientRect();
-  const W = Math.max(320, Math.round(rect.width || 800));
+  const host = canvas.parentElement;
+  const boxW = Math.max(320, Math.round((host && host.getBoundingClientRect().width) || 768));
+  const Ea = document.body.hasAttribute("data-agy-theme") ? 5 : 0;
+  const W = boxW + 32;
   const H = 124;
+  canvas.style.left = "-16px";
+  canvas.style.top = `${-Ea - 96}px`;
+  canvas.style.width = `${W}px`;
+  canvas.style.height = `${H}px`;
   canvas.width = Math.round(W * dpr);
   canvas.height = Math.round(H * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  const driftX = 16;
-  const driftY = 96;
-  const driftW = Math.max(64, W - 32);
-  const margin = 10;
-  const cornerR = 26;
-  const contextFraction = 0.5;
+  const g = { x: 16 - Ea, y: 96, w: boxW + Ea * 2 };
+  const k = 26;
+  const l = Math.min(16, Math.max(8, Math.round(k * 0.62)));
+  const F = Math.max(2, Math.round(g.w));
+  const h = 0.25;
   const rng = mulberry32(5);
 
-  /* Per-pixel corner curve p[i] and 3-harmonic sine target n[i] + live height m[i] */
-  const p = new Float32Array(driftW);
-  const n = new Float32Array(driftW);
-  const m = new Float32Array(driftW);
-  for (let i = 0; i < driftW; i++) {
-    const edge = Math.min(i, driftW - 1 - i);
-    if (edge < cornerR) {
-      const dx = cornerR - edge;
-      p[i] = cornerR - Math.sqrt(Math.max(0, cornerR * cornerR - dx * dx));
+  const m = new Float32Array(F);
+  const n = new Float32Array(F);
+  const p = new Float32Array(F);
+  const Bbase = 3.2 + 8.8 * Math.pow(clamp01(h), 1.8);
+  for (let D = 0; D < F; D++) {
+    n[D] =
+      Math.max(
+        0.3,
+        Bbase *
+          (0.72 +
+            0.16 * Math.sin(D * 0.045 + 1) +
+            0.08 * Math.sin(D * 0.13 + 4) +
+            0.04 * Math.sin(D * 0.31))
+      ) * clamp01((Math.min(D, F - 1 - D) - l) / 22);
+    m[D] = n[D];
+    const edge = Math.min(D, F - 1 - D);
+    if (edge >= k) {
+      p[D] = 0;
     } else {
-      p[i] = 0;
+      const dx = k - edge;
+      p[D] = k - Math.sqrt(Math.max(0, k * k - dx * dx));
     }
-    const taper = clamp01((edge - margin) / 22);
-    const wave =
-      2.6 +
-      0.95 * Math.sin((i / driftW) * Math.PI * 3.0 + 0.4) +
-      0.55 * Math.sin((i / driftW) * Math.PI * 7.0 + 1.2) +
-      0.3 * Math.sin((i / driftW) * Math.PI * 13.0 + 2.1);
-    n[i] = Math.max(0, wave * taper);
-    m[i] = n[i];
   }
 
-  const maxFlakes = 44;
-  const activeFlakes = Math.min(maxFlakes, Math.round(20 + 24 * Math.pow(clamp01(contextFraction), 1.5)));
-  const resetFlake = (f, fromTop) => {
-    f.x = rng() * W;
-    f.y = fromTop ? -4 - rng() * 18 : rng() * driftY;
-    f.r = 0.8 + rng() * 1.45;
-    f.vy = 16 + rng() * 18;
-    f.sw = 1.1 + rng() * 1.3;
-    f.ph = rng() * Math.PI * 2;
-    f.a = 0.35 + rng() * 0.55;
+  const resetFlake = (z, fromTop) => {
+    z.x = rng() * W;
+    z.y = fromTop ? -4 : rng() * Math.max(1, g.y);
+    z.vy = 13 + rng() * 16;
+    z.r = 0.6 + rng();
+    z.a = 0.35 + rng() * 0.5;
+    z.sw = 0.6 + rng() * 1.2;
+    z.ph = rng() * 6.28;
+    return z;
   };
-  const flakes = Array.from({ length: maxFlakes }, () => {
-    const f = { x: 0, y: 0, r: 1, vy: 20, sw: 1.5, ph: 0, a: 0.6 };
-    resetFlake(f, false);
-    return f;
-  });
+  const flakes = [];
+  for (let i = 0; i < 44; i++) {
+    flakes.push(resetFlake({ x: 0, y: 0, vy: 0, r: 0, a: 0, sw: 0, ph: 0 }, false));
+  }
+  const puffs = [];
+  const emitPuff = (count, retain) => {
+    if (F <= 24) return;
+    for (let i = 0; i < F; i++) {
+      const target = n[i];
+      if (m[i] > target) m[i] = target + (m[i] - target) * retain;
+    }
+    dirtyPath = true;
+    for (let i = 0; i < count; i++) {
+      const idx = 12 + Math.floor(rng() * (F - 24));
+      puffs.push({
+        x: g.x + idx,
+        y: g.y + p[idx] - m[idx] - 1,
+        vx: (rng() - 0.5) * 46,
+        vy: -(8 + rng() * 30),
+        life: 0,
+        max: 0.7 + rng() * 0.6,
+        r: 0.7 + rng() * 0.9,
+      });
+    }
+  };
 
-  const driftGrad = ctx.createLinearGradient(0, driftY - 14.4, 0, driftY + 3);
-  driftGrad.addColorStop(0, "rgba(255,255,255,0.98)");
-  driftGrad.addColorStop(1, "rgba(206,224,246,0.95)");
+  const driftGrad = ctx.createLinearGradient(0, g.y - 12 - 2.4, 0, g.y + 3);
+  driftGrad.addColorStop(0, palette.driftTopRgba);
+  driftGrad.addColorStop(1, palette.driftBottomRgba);
 
   let driftPath = null;
   let dirtyPath = true;
   let elapsed = 0;
   let lastTs = 0;
   let rafId = 0;
+  let lastPuffMs = 0;
+  let prevLen = 0;
+
+  const promptInput = document.getElementById("csg-shell-prompt");
+  if (promptInput) {
+    promptInput.addEventListener("input", () => {
+      const len = promptInput.value.length;
+      const now = performance.now();
+      if (len === 0 && prevLen >= 2) {
+        emitPuff(22, 0.04);
+      } else if (len > 0 && now - lastPuffMs > 90) {
+        lastPuffMs = now;
+        emitPuff(5, 0.74);
+      }
+      prevLen = len;
+    });
+  }
 
   const drawFrame = (dt) => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -237,51 +290,74 @@ function startChristmasSnow() {
 
     if (dt > 0) {
       const relax = Math.min(1, dt * 4);
-      for (let i = margin; i < driftW - margin; i++) {
-        const cap = n[i] + 2.4 * clamp01((Math.min(i, driftW - 1 - i) - margin) / 22);
-        if (m[i] < n[i] - 0.02) {
-          m[i] += (n[i] - m[i]) * relax;
+      for (let M = l; M < F - l; M++) {
+        const K = n[M];
+        const L = K + 2.4 * clamp01((Math.min(M, F - 1 - M) - l) / 22);
+        if (m[M] < K - 0.02) {
+          m[M] += (K - m[M]) * relax;
           dirtyPath = true;
-        } else if (m[i] > cap + 0.02) {
-          m[i] += (cap - m[i]) * relax;
+        } else if (m[M] > L + 0.02) {
+          m[M] += (L - m[M]) * relax;
           dirtyPath = true;
         }
       }
-      ctx.fillStyle = "rgb(255,255,255)";
-      for (let i = 0; i < activeFlakes; i++) {
-        const f = flakes[i];
-        const prevY = f.y;
-        f.y += f.vy * dt;
-        f.x += Math.sin(elapsed * f.sw + f.ph) * 7 * dt;
-        const idx = Math.round(f.x - driftX);
-        if (idx > 8 && idx < driftW - 8) {
-          const surfaceY = driftY + p[idx] - m[idx];
-          if (prevY < surfaceY && f.y >= surfaceY) {
+      const activeCount = Math.min(flakes.length, Math.round(20 + 24 * Math.pow(clamp01(h), 1.5)));
+      ctx.fillStyle = `rgb(${palette.flakeRgb})`;
+      for (let i = 0; i < activeCount; i++) {
+        const fl = flakes[i];
+        const prevY = fl.y;
+        fl.y += fl.vy * dt;
+        fl.x += Math.sin(elapsed * fl.sw + fl.ph) * 7 * dt;
+        const K = Math.round(fl.x - g.x);
+        if (K > 8 && K < F - 8) {
+          const O = g.y + p[K] - m[K];
+          if (prevY < O && fl.y >= O) {
             for (let off = -5; off <= 5; off++) {
-              const j = idx + off;
-              if (j >= 0 && j < driftW) {
-                const cap = n[j] + 2.4 * clamp01((Math.min(j, driftW - 1 - j) - margin) / 22);
-                const nextH = Math.min(cap, m[j] + 0.3 * f.r * Math.exp((-off * off) / 8));
-                if (nextH > m[j]) {
-                  m[j] = nextH;
+              const P = K + off;
+              if (P >= 0 && P < F) {
+                const Q = Math.min(
+                  n[P] + 2.4 * clamp01((Math.min(P, F - 1 - P) - l) / 22),
+                  m[P] + 0.3 * fl.r * Math.exp((-off * off) / 8)
+                );
+                if (Q > m[P]) {
+                  m[P] = Q;
                   dirtyPath = true;
                 }
               }
             }
-            resetFlake(f, true);
+            resetFlake(fl, true);
             continue;
           }
         }
-        if (f.y > H + 4) resetFlake(f, true);
+        if (fl.y > H + 4) resetFlake(fl, true);
         const alpha =
-          f.a *
-          clamp01(f.y / 22) *
-          (f.y > driftY + 4 ? clamp01(1 - (f.y - (driftY + 4)) / 18) : 1);
+          fl.a *
+          palette.flakeAlphaScale *
+          clamp01(fl.y / 22) *
+          (fl.y > g.y + 4 ? clamp01(1 - (fl.y - (g.y + 4)) / 18) : 1);
         if (alpha > 0.01) {
           ctx.globalAlpha = clamp01(alpha);
           ctx.beginPath();
-          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.arc(fl.x, fl.y, fl.r, 0, Math.PI * 2);
           ctx.fill();
+        }
+      }
+      if (puffs.length > 0) {
+        ctx.fillStyle = `rgb(${palette.puffRgb})`;
+        for (let i = puffs.length - 1; i >= 0; i--) {
+          const pf = puffs[i];
+          pf.life += dt;
+          if (pf.life > pf.max) {
+            puffs.splice(i, 1);
+          } else {
+            pf.vy += 70 * dt;
+            pf.x += pf.vx * dt;
+            pf.y += pf.vy * dt;
+            ctx.globalAlpha = clamp01(palette.puffAlphaScale * (1 - pf.life / pf.max));
+            ctx.beginPath();
+            ctx.arc(pf.x, pf.y, pf.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
       }
     }
@@ -289,12 +365,12 @@ function startChristmasSnow() {
     ctx.globalAlpha = 1;
     if (dirtyPath || !driftPath) {
       const path = new Path2D();
-      path.moveTo(driftX + margin, driftY + p[margin] + 0.6);
-      for (let i = margin; i < driftW - margin; i++) {
-        path.lineTo(driftX + i, driftY + p[i] - m[i]);
+      path.moveTo(g.x + l, g.y + p[l] + 0.6);
+      for (let i = l; i < F - l; i++) {
+        path.lineTo(g.x + i, g.y + p[i] - m[i]);
       }
-      for (let i = driftW - margin - 1; i >= margin; i--) {
-        path.lineTo(driftX + i, driftY + p[i] + 0.6);
+      for (let i = F - l - 1; i >= l; i--) {
+        path.lineTo(g.x + i, g.y + p[i] + 0.6);
       }
       path.closePath();
       driftPath = path;
