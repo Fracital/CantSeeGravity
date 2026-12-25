@@ -200,14 +200,16 @@ export function renderAttachmentsStrip(attachments) {
       });
       strip.appendChild(btn);
     } else {
+      /* Verbatim main.js:17625 user-message-document-chip */
       const chip = document.createElement("a");
-      chip.className = "csg-att-chip";
+      chip.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-secondary text-foreground text-xs no-underline";
+      chip.setAttribute("data-test" + "id", "user-message-document-chip");
       if (url) {
         chip.href = url;
         chip.target = "_blank";
         chip.rel = "noopener noreferrer";
       }
-      chip.innerHTML = `${ICON_FILE_SVG}<span class="csg-att-chip-name">${escapeHtml(filename)}</span>`;
+      chip.innerHTML = `${ICON_FILE_SVG}<span class="truncate">${escapeHtml(filename)}</span>`;
       strip.appendChild(chip);
     }
   }
@@ -1711,6 +1713,41 @@ function wireInteractivePills(container) {
   });
 }
 
+function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls) {
+  const det = document.createElement("details");
+  det.className = "flex flex-col gap-0.5 text-left";
+  det.setAttribute("data-test" + "id", "worked-for-collapsible");
+  const sum = document.createElement("summary");
+  sum.className = "flex items-center gap-1.5 py-1 text-sm text-muted-foreground cursor-pointer select-none list-none hover:text-foreground";
+  const lbl = document.createElement("span");
+  lbl.className = "text-muted-foreground truncate min-w-0";
+  lbl.textContent = summaryText;
+  sum.appendChild(lbl);
+  det.appendChild(sum);
+  if (thinkingText) {
+    const tb = document.createElement("div");
+    tb.className = "pl-2 py-1 text-xs text-muted-foreground whitespace-pre-wrap";
+    tb.textContent = thinkingText;
+    det.appendChild(tb);
+  }
+  if (Array.isArray(toolCalls) && toolCalls.length > 0) {
+    const list = document.createElement("div");
+    list.className = "flex flex-col gap-0.5 pl-2 py-1";
+    for (const tc of toolCalls) {
+      const name = typeof tc === "string" ? tc : (tc.name || "tool");
+      const row = document.createElement("div");
+      row.className = "flex items-center gap-1.5 text-xs text-muted-foreground";
+      const summaryLine = name === "read_board" && typeof tc?.message_count === "number"
+        ? formatBoardReadStatus(tc.message_count, "board")
+        : (tc?.summary || "").slice(0, 80);
+      row.innerHTML = `<span class="font-mono text-secondary-foreground">${escapeHtml(name)}</span>${summaryLine ? `<span class="truncate min-w-0">${escapeHtml(summaryLine)}</span>` : ""}`;
+      list.appendChild(row);
+    }
+    det.appendChild(list);
+  }
+  return det;
+}
+
 export function renderStreamTurnToElement(rawTurn, opts = {}) {
   const turn = normalizeStreamTurn(rawTurn, opts.index || 0);
   const trimmedText = (turn.content || "").trim();
@@ -1718,121 +1755,62 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   const hasTools = turn.tool_calls && turn.tool_calls.length > 0;
   const hasThinking = Boolean(turn.thinking && turn.thinking.trim());
 
-  const art = document.createElement("article");
-  art.className = (turn.role === "user" ? "csg-msg csg-msg-user" : "csg-msg csg-msg-assistant") + " csg-stream-row";
-  art.dataset.stepIndex = String(turn.step_index);
+  /* Verbatim main.js:17430 plain <div> wrapper with px-2 py-1 (no invented <article class="csg-msg">) */
+  const row = document.createElement("div");
+  row.className = turn.role === "user"
+    ? "flex flex-col items-end gap-1.5 w-full"
+    : "flex flex-col gap-1 px-2 py-1 w-full text-left";
+  row.dataset.stepIndex = String(turn.step_index);
 
   if (turn.role === "user") {
     if (hasAttachments) {
       const strip = renderAttachmentsStrip(turn.attachments);
-      if (strip) art.appendChild(strip);
+      if (strip) row.appendChild(strip);
     }
     if (trimmedText) {
       const bubble = document.createElement("div");
-      bubble.className = "csg-user-bubble";
+      bubble.className = "max-w-[80%] rounded-xl px-3 py-2 bg-card border border-border text-foreground text-sm text-left";
       bubble.innerHTML = renderInlineMarkdown(turn.content);
       wireInteractivePills(bubble);
-      art.appendChild(bubble);
+      row.appendChild(bubble);
     }
-    return art;
+    return row;
   }
 
-  /* Wave 23: zero empty Copy ghost turns when turn has only tool_calls or thinking */
+  /* Wave 23/23b: zero empty Copy ghost turns; verbatim main.js:17431 worked-for-collapsible */
   if (!trimmedText && !turn.error && !hasAttachments && (hasTools || hasThinking)) {
-    art.classList.add("csg-msg-tool-only");
-    const det = document.createElement("details");
-    det.className = "csg-tool-group-collapsible";
-    const sum = document.createElement("summary");
-    sum.className = "csg-tool-group-summary";
-    sum.textContent = hasTools
+    const label = hasTools
       ? `${summarizeToolCalls(turn.tool_calls)} >`
       : `${formatThinkingLabel({ isRunning: turn.status === "RUNNING", seconds: turn.thinking_seconds })} >`;
-    det.appendChild(sum);
-    if (hasThinking) {
-      const tb = document.createElement("div");
-      tb.className = "csg-thinking-body";
-      tb.textContent = turn.thinking;
-      det.appendChild(tb);
-    }
-    if (hasTools) {
-      const pills = document.createElement("div");
-      pills.className = "csg-tool-pills";
-      for (const tc of turn.tool_calls) {
-        const name = typeof tc === "string" ? tc : (tc.name || "tool");
-        const p = document.createElement("span");
-        p.className = "csg-tool-pill";
-        const summaryText = name === "read_board" && typeof tc?.message_count === "number"
-          ? formatBoardReadStatus(tc.message_count, "board")
-          : (tc?.summary || "").slice(0, 80);
-        p.innerHTML = `<span class="csg-tool-pill-name">${escapeHtml(name)}</span>${summaryText ? `<span>${escapeHtml(summaryText)}</span>` : ""}`;
-        pills.appendChild(p);
-      }
-      det.appendChild(pills);
-    }
-    art.appendChild(det);
-    return art;
+    row.appendChild(buildWorkedForCollapsible(label, hasThinking ? turn.thinking : "", hasTools ? turn.tool_calls : []));
+    return row;
   }
 
   if (hasThinking) {
-    const tbox = document.createElement("div");
-    tbox.className = "csg-thinking-box";
-    const tbtn = document.createElement("button");
-    tbtn.type = "button";
-    tbtn.className = "csg-thinking-toggle";
-    tbtn.textContent = formatThinkingLabel({
-      isRunning: turn.status === "RUNNING",
-      seconds: turn.thinking_seconds
-    });
-    const tbody = document.createElement("div");
-    tbody.className = "csg-thinking-body";
-    tbody.style.display = "none";
-    tbody.textContent = turn.thinking;
-    tbtn.addEventListener("click", () => {
-      tbody.style.display = tbody.style.display === "none" ? "block" : "none";
-    });
-    tbox.appendChild(tbtn);
-    tbox.appendChild(tbody);
-    art.appendChild(tbox);
+    const label = `${formatThinkingLabel({ isRunning: turn.status === "RUNNING", seconds: turn.thinking_seconds })} >`;
+    row.appendChild(buildWorkedForCollapsible(label, turn.thinking, []));
   }
 
   if (hasTools) {
-    const det = document.createElement("details");
-    det.className = "csg-tool-group-collapsible";
-    const sum = document.createElement("summary");
-    sum.className = "csg-tool-group-summary";
-    sum.textContent = `${summarizeToolCalls(turn.tool_calls)} >`;
-    det.appendChild(sum);
-    const pills = document.createElement("div");
-    pills.className = "csg-tool-pills";
-    for (const tc of turn.tool_calls) {
-      const name = typeof tc === "string" ? tc : (tc.name || "tool");
-      const p = document.createElement("span");
-      p.className = "csg-tool-pill";
-      const summaryText = name === "read_board" && typeof tc?.message_count === "number"
-        ? formatBoardReadStatus(tc.message_count, "board")
-        : (tc?.summary || "").slice(0, 80);
-      p.innerHTML = `<span class="csg-tool-pill-name">${escapeHtml(name)}</span>${summaryText ? `<span>${escapeHtml(summaryText)}</span>` : ""}`;
-      pills.appendChild(p);
-    }
-    det.appendChild(pills);
-    art.appendChild(det);
+    const label = `${summarizeToolCalls(turn.tool_calls)} >`;
+    row.appendChild(buildWorkedForCollapsible(label, "", turn.tool_calls));
   }
 
   if (hasAttachments) {
     const strip = renderAttachmentsStrip(turn.attachments);
-    if (strip) art.appendChild(strip);
+    if (strip) row.appendChild(strip);
   }
 
   if (trimmedText) {
     const body = document.createElement("div");
-    body.className = "prose markdown csg-msg-body";
+    body.className = "prose markdown text-left w-full";
     body.appendChild(renderMarkdownToNodes(turn.content));
     wireInteractivePills(body);
-    art.appendChild(body);
+    row.appendChild(body);
   }
 
   if (turn.error) {
-    art.appendChild(createInlineErrorBanner({
+    row.appendChild(createInlineErrorBanner({
       kind: /mcp/i.test(turn.error) ? "mcp" : /quota|rate|429/i.test(turn.error) ? "quota" : "connection",
       message: turn.error,
       onRetry: opts.onRetry || null
@@ -1842,10 +1820,10 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   /* Icon-only action bar rendered ONLY when the turn has real assistant text */
   if (trimmedText) {
     const actions = document.createElement("div");
-    actions.className = "csg-msg-actions csg-icon-actions";
+    actions.className = "flex items-center gap-1 mt-1 text-muted-foreground";
     const copyBtn = document.createElement("button");
     copyBtn.type = "button";
-    copyBtn.className = "csg-icon-action-btn";
+    copyBtn.className = "inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
     copyBtn.setAttribute("aria-label", "Copy");
     copyBtn.title = "Copy";
     copyBtn.innerHTML = ICON_COPY_SVG;
@@ -1865,17 +1843,17 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     if (typeof opts.onRetry === "function") {
       const retryBtn = document.createElement("button");
       retryBtn.type = "button";
-      retryBtn.className = "csg-icon-action-btn";
+      retryBtn.className = "inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
       retryBtn.setAttribute("aria-label", "Retry");
       retryBtn.title = "Retry";
       retryBtn.innerHTML = ICON_RETRY_SVG;
       retryBtn.addEventListener("click", () => opts.onRetry(turn));
       actions.appendChild(retryBtn);
     }
-    art.appendChild(actions);
+    row.appendChild(actions);
   }
 
-  return art;
+  return row;
 }
 
 if (typeof window !== "undefined") {
