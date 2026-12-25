@@ -30,11 +30,11 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 		"shrink-0 flex items-center pr-2", "",
 		0.0f, 0.0f, 256.0f, 40.0f, 0, 0
 	},
-	/* geom[897] data-testid=sidebar-header-wordmark */
+	/* geom[897] data-testid=sidebar-header-wordmark (visually hidden via clip-path:inset(50%) with cap[896] computed box) */
 	{
 		CSG_SIDEBAR_NODE_WORDMARK, CSG_SIDEBAR_NODE_TOP_SPACER, "span", "sidebar-header-wordmark",
-		"font-semibold truncate", "Antigravity",
-		14.0f, 10.0f, 94.73f, 20.0f, 0, 0
+		"sr-only", "Antigravity",
+		13.0f, 14.0f, 16.0f, 12.0f, 0, 0
 	},
 	/* geom[899] controls[83] data-testid=sidebar-toggle (shell-sidebar-0005) */
 	{

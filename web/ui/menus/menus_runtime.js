@@ -86,8 +86,8 @@ function ensureMenuStyles() {
 .csg-menu-surface .agy-overlay-item:has(.csg-menu-item-body > .csg-menu-item-sub) { min-height: 46.5625px; padding: 6px 8px; align-items: flex-start; }
 .csg-menu-surface .agy-overlay-item:hover:not([aria-disabled="true"]),
 .csg-menu-surface .agy-overlay-item[data-highlighted="true"]:not([aria-disabled="true"]) {
-  background-color: var(--agy-theme-hover-bg, color-mix(in srgb, var(--agy-theme-accent, #ffffff) 18%, transparent));
-  color: var(--agy-theme-hover-fg, #ffffff);
+  background-color: var(--secondary, rgba(255, 255, 255, 0.06)) !important;
+  color: var(--foreground, #ffffff) !important;
 }
 .csg-menu-surface .agy-overlay-item[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 .csg-menu-surface .csg-menu-header {
@@ -106,6 +106,7 @@ function ensureMenuStyles() {
 .csg-menu-surface .csg-menu-search-wrap input { background: transparent; border: 0; outline: none; color: #ffffff; font-size: 13px; width: 100%; }
 .csg-menu-surface .csg-menu-scroll-list { max-height: 252px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; scrollbar-width: none; }
 .csg-menu-surface .csg-menu-icon-btn { border-radius: 9999px; border: 0; background: transparent; color: rgb(135, 136, 143); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.csg-menu-surface .csg-menu-icon-btn:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--focus-ring-offset-color, rgb(255 255 255 / 0.25)), 0 0 0 3px var(--focus-ring-color, rgb(255 255 255 / 0.10)); }
 `;
   document.head.appendChild(st);
 }

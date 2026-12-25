@@ -293,7 +293,7 @@ export function mountSidebar(container, initialData = {}) {
           <div id="sidebar-pane" class="h-full w-full flex flex-col pb-2 bg-sidebar" role="navigation" aria-label="Sidebar">
             <div id="sidebar-top-spacer" class="shrink-0 flex items-center justify-between pl-4 pr-2" style="height:40px;">
               <div class="flex items-center gap-2 min-w-0">
-                <span data-testid="sidebar-header-wordmark" class="font-semibold truncate text-[15px]">Antigravity</span>
+                <span id="sidebar-header-wordmark" data-testid="sidebar-header-wordmark" class="sr-only">Antigravity</span>
                 ${wslBadge}
               </div>
               <div class="flex items-center gap-1 shrink-0">

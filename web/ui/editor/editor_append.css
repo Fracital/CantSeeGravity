@@ -511,6 +511,9 @@ body {
 }
 
 .csg-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   border: 1px solid var(--card-border);
   border-radius: 6px;
   background: var(--card);

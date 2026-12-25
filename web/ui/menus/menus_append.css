@@ -147,8 +147,8 @@ body {
 .csg-menu-surface .agy-overlay-item:hover:not([aria-disabled="true"]),
 .csg-menu-surface .agy-overlay-item[data-highlighted="true"]:not([aria-disabled="true"]),
 .csg-menu-surface .agy-overlay-item:focus-visible:not([aria-disabled="true"]) {
-  background-color: var(--agy-theme-hover-bg, color-mix(in srgb, var(--agy-theme-accent, #ffffff) 18%, transparent));
-  color: var(--agy-theme-hover-fg, #ffffff);
+  background-color: var(--secondary, rgba(255, 255, 255, 0.06)) !important;
+  color: var(--foreground, #ffffff) !important;
 }
 
 /* Circular icon-only buttons inside menus (computed_styles.json: 74/74 small buttons = 9999px) */
@@ -169,6 +169,12 @@ body {
 .csg-menu-surface .csg-menu-header > button:hover {
   background-color: rgba(255, 255, 255, 0.08);
   color: #ffffff;
+}
+
+.csg-menu-surface .csg-menu-icon-btn:focus-visible,
+.csg-menu-surface .csg-menu-header > button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--focus-ring-offset-color, rgb(255 255 255 / 0.25)), 0 0 0 3px var(--focus-ring-color, rgb(255 255 255 / 0.10));
 }
 
 .csg-menu-surface .agy-overlay-item[aria-disabled="true"] {

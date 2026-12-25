@@ -503,6 +503,76 @@ button[aria-label^="Agent permissions preset selector"] {
   border-radius: var(--nux-radius-pill, 9999px) !important;
 }
 
+/* Captured icon-button typography and Search Conversations SVG (computed_styles[904,907]) */
+.agy-button-icon-sm,
+.agy-button-icon,
+.agy-button-icon-lg,
+#sidebar-search-button,
+#sidebar-search-button svg {
+  font-weight: var(--font-weight-medium, 450);
+}
+
+#sidebar-search-button svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+/*
+ * Captured selection & focus-visible token layer (single source of truth).
+ * - --agy-m3-accent: #1a73e8 light (live.css:85) / #8ab4f8 dark (live.css:121)
+ * - --agy-m3-surface-active: rgba(26,115,232,0.10) light / rgba(138,180,248,0.14) dark (live.css:115)
+ * - --csg-selection-blue: #2F71E3 (custom_properties.json:34 --primary)
+ * - --onyx-selected: #1F1F24 dark (main.js:L20230), 82% glass mix in glass mode (live.css:2240)
+ */
+:root,
+html.light,
+[data-csg-theme="stock-light"] {
+  --agy-m3-accent: #1a73e8;
+  --agy-m3-surface-active: rgba(26, 115, 232, 0.10);
+  --csg-selection-blue: #2F71E3;
+  --csg-selection-ring: rgba(47, 113, 227, 0.35);
+  --csg-selection-tint: rgba(47, 113, 227, 0.10);
+  --onyx-selected: #ebecef;
+}
+
+html.dark,
+html.agy-theme-dark,
+html.agy-custom-theme-active,
+body.dark,
+body[data-agy-theme],
+[data-csg-theme="stock-dark"] {
+  --agy-m3-accent: #8ab4f8;
+  --agy-m3-surface-active: rgba(138, 180, 248, 0.14);
+  --csg-selection-blue: #2F71E3;
+  --csg-selection-ring: rgba(47, 113, 227, 0.35);
+  --csg-selection-tint: rgba(47, 113, 227, 0.10);
+  --onyx-selected: #1F1F24;
+}
+
+html.agy-bg-active.agy-bg-glass,
+html.agy-bg-active.agy-bg-glass body {
+  --onyx-selected: color-mix(in srgb, var(--agy-theme-selected-bg, #141418) 82%, transparent);
+}
+
+.agy-card[aria-checked="true"],
+.agy-card[data-selected="true"],
+.csg-preset-card[aria-checked="true"],
+.csg-preset-card[data-selected="true"],
+[role="dialog"] [role="radio"][aria-checked="true"].agy-card {
+  border-color: var(--csg-selection-blue, #2F71E3) !important;
+  box-shadow: 0 0 0 1px var(--csg-selection-ring, rgba(47, 113, 227, 0.35)) !important;
+  background-color: color-mix(in srgb, var(--csg-selection-blue, #2F71E3) 10%, transparent) !important;
+}
+
+html.agy-bg-active.agy-bg-glass [role="menu"] [role="menuitem"][aria-checked="true"]:not(:hover),
+html.agy-bg-active.agy-bg-glass [role="menu"] [role="menuitemradio"][aria-checked="true"]:not(:hover),
+html.agy-bg-active.agy-bg-glass [role="listbox"] [role="option"][aria-selected="true"]:not(:hover),
+html.agy-bg-active.agy-bg-glass [data-agy-provider-model][aria-selected="true"]:not(:hover) {
+  background-color: transparent !important;
+}
+
+
 
 
 

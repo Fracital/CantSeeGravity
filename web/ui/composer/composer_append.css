@@ -25,6 +25,14 @@
   --glass-border: rgb(255 255 255 / 0.085);
   --glass-highlight: rgb(255 255 255 / 0.085);
   --cta-foreground: #ffffff;
+  --primary: #2F71E3;
+  --primary-foreground: #FFFFFF;
+  --csg-selection-blue: #2F71E3;
+  --csg-selection-ring: rgba(47, 113, 227, 0.35);
+  --csg-selection-tint: rgba(47, 113, 227, 0.10);
+  --agy-m3-accent: #8ab4f8;
+  --agy-m3-surface-hover: rgba(232, 234, 237, 0.08);
+  --agy-m3-surface-active: rgba(138, 180, 248, 0.14);
   --accent: #e23a3a;
   --focus-ring-color: rgb(0 0 0 / 0.10);
   --snow-ridge-top: -8px;
@@ -319,6 +327,37 @@ body {
   box-shadow: none;
 }
 
+/* Selected / open state for composer model & mode chips (neutral tint + inset border ring, zero orange fill) */
+#csg-composer-model-btn[aria-expanded="true"],
+#csg-composer-model-btn[data-selected="true"],
+#csg-composer-mode-btn[aria-expanded="true"],
+#csg-composer-mode-btn[data-selected="true"] {
+  background-color: var(--secondary, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: inset 0 0 0 1px var(--border, rgb(255 255 255 / 0.08)) !important;
+  color: var(--foreground, #ffffff) !important;
+}
+
+/* Focus-visible neutral Tailwind ring for native button controls (compiled_tailwind.css:14131-14149) */
+#csg-composer-model-btn:focus-visible,
+#csg-composer-mode-btn:focus-visible,
+#csg-composer-workspace-btn:focus-visible,
+#csg-composer-env-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--focus-ring-offset-color, rgb(255 255 255 / 0.25)), 0 0 0 3px var(--focus-ring-color, rgb(255 255 255 / 0.10));
+}
+
+/* Captured cap[874] span("Turbo") vertical margin (computed_styles[874]: margin-top/bottom 3.7px) */
+#csg-composer-mode-label {
+  margin-top: 3.7px;
+  margin-bottom: 3.7px;
+}
+
+/* Captured cap[854] Message input overflow (computed_styles[854]: overflow-x: hidden, overflow-y: auto) */
+#csg-composer-input {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
 /* Unified 14x14 model family icon box, baseline, and 6px gap (#366 @ui-brand contract, live.css:1471-1515) */
 .csg-family-icon,
 .agy-model-logo {
@@ -457,10 +496,23 @@ body {
   cursor: pointer;
 }
 
-.csg-menu-item:hover,
+.csg-menu-item:hover {
+  background-color: var(--agy-m3-surface-hover, rgba(232, 234, 237, 0.08));
+  color: var(--foreground);
+}
+
 .csg-menu-item:focus-visible {
-  background-color: var(--secondary);
+  background-color: var(--agy-m3-surface-hover, rgba(232, 234, 237, 0.08));
   outline: none;
+  box-shadow: 0 0 0 1px var(--focus-ring-offset-color, rgb(255 255 255 / 0.25)), 0 0 0 3px var(--focus-ring-color, rgb(255 255 255 / 0.10));
+}
+
+.csg-menu-item[aria-checked="true"],
+.csg-menu-item[aria-selected="true"] {
+  background-color: var(--secondary, rgba(255, 255, 255, 0.06));
+  box-shadow: inset 0 0 0 1px var(--border, rgb(255 255 255 / 0.08));
+  color: var(--foreground, #ffffff);
+  font-weight: 500;
 }
 
 .csg-menu-item-desc {

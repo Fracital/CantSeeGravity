@@ -167,7 +167,7 @@
       "seat": "@ui-composer @ui-shell",
       "ref": "parity/css/stylesheets/live.css:2262-2318 + master #759",
       "expected": "hitIsInput=true activeElement=composer input",
-      "actual": "found=true pt=(780,893) hit=input#csg-shell-prompt hitIsInput=true active=input#csg-shell-prompt activeIsInput=true stack=[input#csg-shell-prompt.csg-composer-input.no-focus-ring(pe=auto,z=1),div#agent-input-box.surface-composer-card.csg-composer-frame(pe=auto,z=auto),div#antigravity.agentSidePanelInputBox.relative.w-full(pe=auto,z=auto)]",
+      "actual": "found=true pt=(780,901) hit=input#csg-shell-prompt hitIsInput=true active=input#csg-shell-prompt activeIsInput=true stack=[input#csg-shell-prompt.csg-composer-input.no-focus-ring(pe=auto,z=1),div#agent-input-box.surface-composer-card.csg-composer-frame(pe=auto,z=1),div#antigravity.agentSidePanelInputBox.relative.w-full(pe=auto,z=auto)]",
       "status": "PASS"
     },
     {
@@ -298,7 +298,7 @@
       "cls": "surface-composer-card csg-composer-frame flex flex-col gap-0 p-1",
       "rect": [
         655,
-        868,
+        876,
         766,
         82
       ],
@@ -432,18 +432,18 @@
       "found": true,
       "inputRect": [
         660,
-        873,
+        881,
         756,
         40
       ],
       "cx": 780,
-      "cy": 893,
+      "cy": 901,
       "hitTag": "input",
       "hitId": "csg-shell-prompt",
       "hitIsInput": true,
       "hitStack": [
         "input#csg-shell-prompt.csg-composer-input.no-focus-ring(pe=auto,z=1)",
-        "div#agent-input-box.surface-composer-card.csg-composer-frame(pe=auto,z=auto)",
+        "div#agent-input-box.surface-composer-card.csg-composer-frame(pe=auto,z=1)",
         "div#antigravity.agentSidePanelInputBox.relative.w-full(pe=auto,z=auto)",
         "div.csg-composer-wrap(pe=auto,z=auto)",
         "div#csg-slot-composer.relative.z-[2](pe=auto,z=2)",
@@ -493,14 +493,14 @@
       "snowPre": {
         "found": true,
         "x": 1038,
-        "y": 864,
+        "y": 872,
         "w": 766,
         "h": 82
       },
       "snowBtn": {
         "found": true,
         "cx": 1425,
-        "cy": 781,
+        "cy": 789,
         "w": 20,
         "h": 20,
         "pe": "auto",

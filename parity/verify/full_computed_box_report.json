@@ -1,0 +1,445 @@
+{
+  "target": "dist/web/index.html",
+  "viewport": {
+    "width": 1829,
+    "height": 983
+  },
+  "visible_live_nodes": 137,
+  "matched": 41,
+  "pass": 34,
+  "theme_diff": 4,
+  "fail": 3,
+  "results": [
+    {
+      "node": "svg(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 17,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#sidebar-toggle",
+      "matchBy": "aria",
+      "cap_idx": 899,
+      "iconSize": [
+        17,
+        17
+      ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#sidebar-search-button",
+      "matchBy": "aria",
+      "cap_idx": 904,
+      "iconSize": [
+        18,
+        18
+      ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#sidebar-pane",
+      "matchBy": "aria",
+      "cap_idx": 10,
+      "iconSize": null,
+      "status": "THEME_DIFF",
+      "diffs": [],
+      "theme_diffs": [
+        "bg-alpha(sidebar_frosted_glass(parity/css/stylesheets/live.css:2252-2257))"
+      ]
+    },
+    {
+      "node": "#sidebar-top-spacer",
+      "matchBy": "tag+text",
+      "cap_idx": 894,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#sidebar-header-wordmark",
+      "matchBy": "tag+text",
+      "cap_idx": 896,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "div(\"New Conversation Automat\")",
+      "matchBy": "tag+text",
+      "cap_idx": 12,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#new-conversation-button",
+      "matchBy": "tag+text",
+      "cap_idx": 14,
+      "iconSize": [
+        16,
+        16
+      ],
+      "status": "THEME_DIFF",
+      "diffs": [],
+      "theme_diffs": [
+        "bg-alpha(nav_link_transparent_over_glass(parity/css/stylesheets/live.css:2252-2257 + media_1798176681725_5f272aaf.png))"
+      ]
+    },
+    {
+      "node": "span(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 15,
+      "iconSize": [
+        16,
+        16
+      ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "svg(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 23,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "span(\"New Conversation\")",
+      "matchBy": "tag+text",
+      "cap_idx": 19,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#automations-button",
+      "matchBy": "tag+text",
+      "cap_idx": 20,
+      "iconSize": [
+        16,
+        16
+      ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "span(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 21,
+      "iconSize": [
+        16,
+        16
+      ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "svg(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 30,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "span(\"Automations\")",
+      "matchBy": "tag+text",
+      "cap_idx": 25,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#plugins-button",
+      "matchBy": "tag+text",
+      "cap_idx": 27,
+      "iconSize": [
+        16,
+        16
+      ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "span(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 28,
+      "iconSize": [
+        16,
+        16
+      ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "span(\"Plugins\")",
+      "matchBy": "tag+text",
+      "cap_idx": 32,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#sidebar-divider",
+      "matchBy": "id+rect",
+      "cap_idx": 33,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "div(\"Projects\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 39,
+      "iconSize": null,
+      "status": "FAIL",
+      "diffs": [
+        "bg-alpha: transparent(rgba(0, 0, 0, 0)) vs opaque(rgb(17, 17, 20))"
+      ],
+      "theme_diffs": []
+    },
+    {
+      "node": "[data-testid=\"sidebar-add-project-button\"]",
+      "matchBy": "aria",
+      "cap_idx": 342,
+      "iconSize": [
+        14,
+        14
+      ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#sidebar-footer",
+      "matchBy": "id+rect",
+      "cap_idx": 743,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#main-sheet",
+      "matchBy": "anchor",
+      "cap_idx": 756,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "div(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 761,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#pane-titlebar-toolbar",
+      "matchBy": "anchor",
+      "cap_idx": 765,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#titlebar-more-actions",
+      "matchBy": "aria",
+      "cap_idx": 767,
+      "iconSize": [
+        17,
+        17
+      ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#titlebar-edit-button",
+      "matchBy": "aria",
+      "cap_idx": 772,
+      "iconSize": [
+        18,
+        18
+      ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#toggle-aux-sidebar",
+      "matchBy": "aria",
+      "cap_idx": 911,
+      "iconSize": [
+        17,
+        17
+      ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#home-scroll",
+      "matchBy": "id+rect",
+      "cap_idx": 786,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#antigravity.agentSidePanelInputBox",
+      "matchBy": "tag+text",
+      "cap_idx": 856,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#agent-input-box",
+      "matchBy": "anchor",
+      "cap_idx": 847,
+      "iconSize": null,
+      "status": "THEME_DIFF",
+      "diffs": [],
+      "theme_diffs": [
+        "bg-alpha(composer_card_frosted_glass(parity/css/stylesheets/live.css:2273-2285))"
+      ]
+    },
+    {
+      "node": "[data-testid=\"holiday-frost-overlay\"]",
+      "matchBy": "anchor",
+      "cap_idx": 848,
+      "iconSize": null,
+      "status": "FAIL",
+      "diffs": [
+        "z-index: 0 vs -1"
+      ],
+      "theme_diffs": []
+    },
+    {
+      "node": "#csg-shell-prompt",
+      "matchBy": "aria",
+      "cap_idx": 854,
+      "iconSize": null,
+      "status": "FAIL",
+      "diffs": [
+        "overflow-x: clip vs hidden"
+      ],
+      "theme_diffs": []
+    },
+    {
+      "node": "div(\"Orchestrator Gemini Neon\")",
+      "matchBy": "tag+text",
+      "cap_idx": 857,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "button[aria-label=\"Add Context\"]",
+      "matchBy": "aria",
+      "cap_idx": 858,
+      "iconSize": [
+        16,
+        16
+      ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "button[aria-label=\"Select model, current: Orchestrator Gemini Neon Medium\"]",
+      "matchBy": "aria",
+      "cap_idx": 865,
+      "iconSize": [
+        14,
+        14
+      ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "span(\"Gemini Neon Medium\")",
+      "matchBy": "tag+text",
+      "cap_idx": 867,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "div(\"Turbo\")",
+      "matchBy": "tag+text",
+      "cap_idx": 870,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "button[aria-label=\"Agent permissions preset selector, current: Turbo\"]",
+      "matchBy": "aria",
+      "cap_idx": 871,
+      "iconSize": [
+        14,
+        14
+      ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "span(\"Turbo\")",
+      "matchBy": "tag+text",
+      "cap_idx": 874,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#csg-shell-send",
+      "matchBy": "aria",
+      "cap_idx": 879,
+      "iconSize": [
+        16,
+        16
+      ],
+      "status": "THEME_DIFF",
+      "diffs": [],
+      "theme_diffs": [
+        "bg-alpha(composer_accent_red_buttons(parity/css/stylesheets/live.css:2319-2335))"
+      ]
+    }
+  ]
+}

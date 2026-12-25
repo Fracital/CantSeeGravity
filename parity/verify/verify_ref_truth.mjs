@@ -157,8 +157,12 @@ async function launchBrowser() {
   });
 
   const httpBase = wsUrl.replace(/^ws:\/\//, "http://").replace(/\/devtools\/browser\/.*$/, "");
-  const targets = await (await fetch(`${httpBase}/json/list`)).json();
-  const pageTarget = targets.find((t) => t.type === "page") || targets[0];
+  let pageTarget = null;
+  for (let i = 0; i < 15 && !pageTarget; i++) {
+    const targets = await (await fetch(`${httpBase}/json/list`)).json();
+    pageTarget = targets.find((t) => t.type === "page") || targets[0];
+    if (!pageTarget) await new Promise((r) => setTimeout(r, 100));
+  }
   const cdp = new CDPClient(pageTarget.webSocketDebuggerUrl);
   await cdp.connect();
   await cdp.send("Page.enable");

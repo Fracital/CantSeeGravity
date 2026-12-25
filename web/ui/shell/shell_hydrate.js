@@ -1002,9 +1002,23 @@ function setupShellDropdownsAndProjects() {
         btn.className = "csg-popover-item";
         btn.setAttribute("role", "menuitem");
         if (it.active) btn.setAttribute("data-active", "1");
+        if (it.icon) {
+          const ico = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          ico.setAttribute("width", "16");
+          ico.setAttribute("height", "16");
+          ico.setAttribute("fill", "currentColor");
+          ico.setAttribute("aria-hidden", "true");
+          ico.style.flexShrink = "0";
+          const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+          use.setAttribute("href", "#" + it.icon);
+          ico.appendChild(use);
+          btn.appendChild(ico);
+        }
         if (it.desc) {
-          btn.style.flexDirection = "column";
-          btn.style.alignItems = "flex-start";
+          const wrap = document.createElement("span");
+          wrap.style.display = "flex";
+          wrap.style.flexDirection = "column";
+          wrap.style.alignItems = "flex-start";
           btn.style.minHeight = "46.5625px";
           btn.style.padding = "6px 8px";
           const title = document.createElement("span");
@@ -1012,10 +1026,13 @@ function setupShellDropdownsAndProjects() {
           const desc = document.createElement("span");
           desc.className = "csg-popover-item-desc";
           desc.textContent = it.desc;
-          btn.appendChild(title);
-          btn.appendChild(desc);
+          wrap.appendChild(title);
+          wrap.appendChild(desc);
+          btn.appendChild(wrap);
         } else {
-          btn.textContent = it.label;
+          const lbl = document.createElement("span");
+          lbl.textContent = it.label;
+          btn.appendChild(lbl);
         }
         btn.addEventListener("click", (ev) => {
           ev.stopPropagation();
@@ -1076,6 +1093,10 @@ function setupShellDropdownsAndProjects() {
       row.setAttribute("data-testid", "project-row-sidebar");
       row.textContent = proj.name;
       row.addEventListener("click", () => {
+        for (const el of listEl.querySelectorAll('[data-testid="project-row-sidebar"]')) {
+          el.removeAttribute("data-selected");
+        }
+        row.setAttribute("data-selected", "true");
         const wsLabel = document.getElementById("csg-workspace-label");
         if (wsLabel) wsLabel.textContent = proj.name;
         document.body.dataset.csgDestination = "NewRun";
@@ -1156,11 +1177,11 @@ function setupShellDropdownsAndProjects() {
         addCtxBtn,
         "add-context",
         [
-          { label: "Files & Folders", onSelect: () => insertToken("@file:") },
-          { label: "Code Selection", onSelect: () => insertToken("@code:") },
-          { label: "Terminal Output", onSelect: () => insertToken("@terminal") },
-          { label: "Web URL", onSelect: () => insertToken("@url:") },
-          { label: "MCP Resources", onSelect: () => insertToken("@mcp:") },
+          { label: "Files & Folders", icon: "csg-icon-76", onSelect: () => insertToken("@file:") },
+          { label: "Code Selection", icon: "csg-icon-00", onSelect: () => insertToken("@code:") },
+          { label: "Terminal Output", icon: "csg-icon-87", onSelect: () => insertToken("@terminal") },
+          { label: "Web URL", icon: "csg-icon-86", onSelect: () => insertToken("@url:") },
+          { label: "MCP Resources", icon: "csg-icon-02", onSelect: () => insertToken("@mcp:") },
         ],
         { above: true }
       );
@@ -1241,9 +1262,9 @@ function setupShellDropdownsAndProjects() {
     logoBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
       openPopover(logoBtn, "app-logo-menu", [
-        { label: "New Conversation", onSelect: () => document.getElementById("new-conversation-button")?.click() },
-        { label: "Toggle Sidebar", onSelect: () => document.getElementById("sidebar-toggle")?.click() },
-        { label: "Settings", onSelect: () => document.getElementById("settings-button")?.click() },
+        { label: "New Conversation", icon: "csg-icon-00", onSelect: () => document.getElementById("new-conversation-button")?.click() },
+        { label: "Toggle Sidebar", icon: "csg-icon-85", onSelect: () => document.getElementById("sidebar-toggle")?.click() },
+        { label: "Settings", icon: "csg-icon-70", onSelect: () => document.getElementById("settings-button")?.click() },
       ]);
     });
   }
@@ -1256,9 +1277,9 @@ function setupShellDropdownsAndProjects() {
         moreBtn,
         "titlebar-more-menu",
         [
-          { label: "New Conversation", onSelect: () => document.getElementById("new-conversation-button")?.click() },
-          { label: "Toggle Side Panel", onSelect: () => document.getElementById("toggle-aux-sidebar")?.click() },
-          { label: "Settings", onSelect: () => document.getElementById("settings-button")?.click() },
+          { label: "New Conversation", icon: "csg-icon-00", onSelect: () => document.getElementById("new-conversation-button")?.click() },
+          { label: "Toggle Side Panel", icon: "csg-icon-87", onSelect: () => document.getElementById("toggle-aux-sidebar")?.click() },
+          { label: "Settings", icon: "csg-icon-70", onSelect: () => document.getElementById("settings-button")?.click() },
         ],
         { alignRight: true }
       );
@@ -1291,21 +1312,51 @@ function setupShellDropdownsAndProjects() {
     if (inp) inp.focus();
   };
 
+  let settingsCtrl = null;
+  let settingsLoading = null;
+  const openRealSettingsModal = async () => {
+    const slot = document.getElementById("csg-slot-settings");
+    if (!slot) return;
+    if (!document.querySelector('link[data-csg-settings-css="1"]')) {
+      const link = document.createElement("link");
+      link.dataset.csgSettingsCss = "1";
+      link.rel = "stylesheet";
+      link.href = "/ui/settings/settings_append.css";
+      document.head.appendChild(link);
+    }
+    if (settingsCtrl) {
+      settingsCtrl.open();
+      return;
+    }
+    if (!settingsLoading) {
+      settingsLoading = import("/ui/settings/settings_modal.js")
+        .then((mod) => {
+          settingsCtrl = mod.mountSettingsModal(slot, { open: true });
+          return settingsCtrl;
+        })
+        .catch(() => null);
+    }
+    await settingsLoading;
+  };
+
   const settingsBtn = document.getElementById("settings-button");
   if (settingsBtn) {
     settingsBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
-      openModalDialog(
-        "csg-settings-dialog",
-        "Settings",
-        `<div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;"><span>Theme</span><span>Christmas</span></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;"><span>Wallpaper</span><span>Threads</span></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;"><span>Frosted glass</span><span>On</span></div>
-        </div>`
-      );
+      openRealSettingsModal();
     });
   }
+
+  window.addEventListener("keydown", (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && ev.key === ",") {
+      ev.preventDefault();
+      openRealSettingsModal();
+    }
+  });
+
+  window.addEventListener("csg:open-settings", () => {
+    openRealSettingsModal();
+  });
 
   const searchBtn = document.getElementById("sidebar-search-button");
   if (searchBtn) {
@@ -1344,6 +1395,16 @@ function setupShellDropdownsAndProjects() {
       row.type = "button";
       row.className = "csg-conv-row w-full text-left truncate";
       row.setAttribute("data-testid", "conversation-row-sidebar");
+      row.setAttribute("data-selected", "true");
+      for (const el of convList.querySelectorAll('[data-testid="conversation-row-sidebar"]')) {
+        el.removeAttribute("data-selected");
+      }
+      row.addEventListener("click", () => {
+        for (const el of convList.querySelectorAll('[data-testid="conversation-row-sidebar"]')) {
+          el.removeAttribute("data-selected");
+        }
+        row.setAttribute("data-selected", "true");
+      });
       row.textContent = text.slice(0, 40);
       convList.prepend(row);
     }

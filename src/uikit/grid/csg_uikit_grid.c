@@ -144,7 +144,7 @@ static const csg_uikit_node_t k_grid_nodes[] = {
 	/* geom[756] agy-sheet */
 	{
 		CSG_GRID_NODE_MAIN_SHEET, CSG_GRID_NODE_AUX_PANE_SPLIT, "main", "agy-sheet",
-		"agy-sheet browser-hole-ancestor relative z-0 flex-1 flex min-w-0 min-h-0 overflow-hidden", "",
+		"agy-sheet browser-hole-ancestor relative z-0 flex-1 flex min-w-0 min-h-0 overflow-x-clip h-full bg-transparent", "",
 		257.0f, 0.0f, 1572.0f, 983.0f, 0, 0
 	},
 	/* geom[757] Inner tiling split container (main.js L23634) */

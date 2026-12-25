@@ -57,50 +57,75 @@ function defaultUsageData() {
   };
 }
 
+const SETTINGS_STORAGE_KEY = "csg.settings.state.v1";
+
+function loadPersistedSettings() {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    }
+  } catch {}
+  return {};
+}
+
+function savePersistedSettings(state) {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      const { usage, open, searchQuery, shortcutQuery, ...persist } = state;
+      window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(persist));
+    }
+  } catch {}
+}
+
 export function mountSettingsModal(rootEl, opts = {}) {
   if (!rootEl) return null;
 
+  const saved = opts.disablePersist ? {} : loadPersistedSettings();
+  const scrollByTab = new Map();
+
   const state = {
     open: opts.open !== false,
-    activeTab: opts.activeTab || "general",
+    activeTab: opts.activeTab || saved.activeTab || "general",
     searchQuery: "",
     shortcutQuery: "",
-    interfaceLayout: "software_engineering",
-    queuedMessages: "Queue",
-    sendKey: "Enter",
-    conversationSteps: "Default",
-    language: "System default",
-    theme: opts.theme || CSG_DEFAULT_APPEARANCE.theme,
-    wallpaper: opts.wallpaper || CSG_DEFAULT_APPEARANCE.wallpaper,
-    ribbon: opts.ribbon || CSG_DEFAULT_APPEARANCE.ribbon,
-    pointer: opts.pointer || CSG_DEFAULT_APPEARANCE.pointer,
-    glass: opts.glass !== undefined ? opts.glass : CSG_DEFAULT_APPEARANCE.glass,
-    browserTabs: opts.browserTabs || CSG_DEFAULT_APPEARANCE.browserTabs,
-    sidebarPosition: opts.sidebar || CSG_DEFAULT_APPEARANCE.sidebar,
-    contrast: "Default",
-    font: "Google Sans",
-    fontSize: "14px",
-    seasonalHatToggle: false,
-    snowOverChatbar: (opts.theme || CSG_DEFAULT_APPEARANCE.theme) === "christmas" || opts.theme === "darcy-pink" || opts.theme === "snow",
-    darkPreset: "Default Dark",
-    colorBg: CSG_DEFAULT_APPEARANCE.bg,
-    colorFg: "#FFFFFF",
-    colorAccent: CSG_DEFAULT_APPEARANCE.accent,
-    microphone: "System default",
-    notifEnable: true,
-    notifSound: false,
-    notifVolume: 100,
-    orchestratorModel: "Gemini Neon Medium",
-    executorModel: "Gemini Helium Medium",
-    creditOverages: true,
-    permPreset: "Turbo",
-    browserJsPolicy: "Always Proceed",
-    lowIdleMemoryMode: true,
-    udpTransportPrimary: true,
+    interfaceLayout: saved.interfaceLayout || "software_engineering",
+    queuedMessages: saved.queuedMessages || "Queue",
+    sendKey: saved.sendKey || "Enter",
+    conversationSteps: saved.conversationSteps || "Default",
+    language: saved.language || "System default",
+    theme: saved.theme || opts.theme || CSG_DEFAULT_APPEARANCE.theme,
+    wallpaper: opts.wallpaper || saved.wallpaper || CSG_DEFAULT_APPEARANCE.wallpaper,
+    ribbon: opts.ribbon || saved.ribbon || CSG_DEFAULT_APPEARANCE.ribbon,
+    pointer: opts.pointer || saved.pointer || CSG_DEFAULT_APPEARANCE.pointer,
+    glass: opts.glass !== undefined ? opts.glass : (saved.glass !== undefined ? saved.glass : CSG_DEFAULT_APPEARANCE.glass),
+    browserTabs: opts.browserTabs || saved.browserTabs || CSG_DEFAULT_APPEARANCE.browserTabs,
+    sidebarPosition: opts.sidebar || saved.sidebarPosition || CSG_DEFAULT_APPEARANCE.sidebar,
+    contrast: saved.contrast || "Default",
+    font: saved.font || "Google Sans",
+    fontSize: saved.fontSize || "14px",
+    seasonalHatToggle: Boolean(saved.seasonalHatToggle),
+    snowOverChatbar: (opts.theme || saved.theme || CSG_DEFAULT_APPEARANCE.theme) === "christmas" || opts.theme === "darcy-pink" || opts.theme === "snow",
+    darkPreset: saved.darkPreset || "Default Dark",
+    colorBg: saved.colorBg || CSG_DEFAULT_APPEARANCE.bg,
+    colorFg: saved.colorFg || "#FFFFFF",
+    colorAccent: saved.colorAccent || CSG_DEFAULT_APPEARANCE.accent,
+    microphone: saved.microphone || "System default",
+    notifEnable: saved.notifEnable !== undefined ? saved.notifEnable : true,
+    notifSound: Boolean(saved.notifSound),
+    notifVolume: saved.notifVolume !== undefined ? saved.notifVolume : 100,
+    orchestratorModel: saved.orchestratorModel || "Gemini Neon Medium",
+    executorModel: saved.executorModel || "Gemini Helium Medium",
+    creditOverages: saved.creditOverages !== undefined ? saved.creditOverages : true,
+    permPreset: saved.permPreset || "Turbo",
+    browserJsPolicy: saved.browserJsPolicy || "Always Proceed",
+    lowIdleMemoryMode: saved.lowIdleMemoryMode !== undefined ? saved.lowIdleMemoryMode : true,
+    udpTransportPrimary: saved.udpTransportPrimary !== undefined ? saved.udpTransportPrimary : true,
     usage: opts.usage || defaultUsageData(),
   };
 
   const emit = (eventId, payload = "") => {
+    if (!opts.disablePersist) savePersistedSettings(state);
     if (typeof opts.onEvent === "function") {
       opts.onEvent(eventId, payload, { ...state });
     }
@@ -288,9 +313,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
           </div>
           <div style="display:inline-flex;align-items:center;gap:4px;">
             ${iconHtml}
-            <select class="csg-select-pill" aria-label="${ctrl.label}" data-select-key="${ctrl.stateKey}" data-event-id="${ctrl.eventId}">
-              ${optsHtml}
-            </select>
+            <span class="csg-select-wrap">
+              <select class="csg-select-pill" aria-label="${ctrl.label}" data-select-key="${ctrl.stateKey}" data-event-id="${ctrl.eventId}">
+                ${optsHtml}
+              </select>
+              ${svgIcon("chevron_down", 12, "csg-select-chevron")}
+            </span>
           </div>
         </div>`;
     }
@@ -445,7 +473,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
               <button type="button" id="${tabDomId(p.slug)}" data-csg-action="settings.tab.${p.slug}" data-role="settings-nav-item-${p.label}" data-tab="${p.slug}" data-event-id="${p.eventId}"
                 aria-current="${active ? "page" : "false"}"
                 class="flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none ${active ? "bg-sidebar-secondary" : ""}"
-                style="background:${active ? "var(--sidebar-secondary)" : "transparent"};color:${active ? "var(--foreground)" : "var(--secondary-foreground)"};font-size:13px;">
+                style="background:${active ? "var(--secondary, #262629)" : "transparent"};color:${active ? "var(--foreground)" : "var(--secondary-foreground)"};font-size:13px;">
                 ${svgIcon(p.icon, 16)}
                 <span class="truncate flex-1">${p.label}</span>
                 ${p.isDesign ? '<span class="csg-design-badge">DESIGN</span>' : ""}
@@ -565,9 +593,36 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
     rootEl.querySelectorAll("[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        const scroller = rootEl.querySelector("#csg-settings-content");
+        if (scroller) scrollByTab.set(state.activeTab, scroller.scrollTop);
         state.activeTab = btn.dataset.tab;
         emit(Number(btn.dataset.eventId));
         render();
+        const nextScroller = rootEl.querySelector("#csg-settings-content");
+        if (nextScroller) nextScroller.scrollTop = scrollByTab.get(state.activeTab) || 0;
+      });
+    });
+
+    const backdrop = rootEl.querySelector("#csg-settings-backdrop");
+    if (backdrop) {
+      backdrop.addEventListener("click", (ev) => {
+        if (ev.target === backdrop) {
+          state.open = false;
+          emit(SETTINGS_EVENT_IDS.CLOSE);
+          render();
+        }
+      });
+    }
+
+    rootEl.querySelectorAll("[data-color-key]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const valid = /^#[0-9a-fA-F]{6}$/.test(inp.value.trim());
+        inp.classList.toggle("csg-color-invalid", !valid);
+        inp.setAttribute("aria-invalid", valid ? "false" : "true");
+        if (valid) {
+          state[inp.dataset.colorKey] = inp.value.trim();
+          emit(Number(inp.dataset.eventId), inp.value.trim());
+        }
       });
     });
 
@@ -710,6 +765,19 @@ export function mountSettingsModal(rootEl, opts = {}) {
         emit(SETTINGS_EVENT_IDS.USAGE_REFRESH);
       });
     }
+  }
+
+  const onKeyDown = (ev) => {
+    if (!state.open) return;
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      state.open = false;
+      emit(SETTINGS_EVENT_IDS.CLOSE);
+      render();
+    }
+  };
+  if (typeof document !== "undefined") {
+    document.addEventListener("keydown", onKeyDown);
   }
 
   applyTheme(state.theme);

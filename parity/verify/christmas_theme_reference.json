@@ -1,0 +1,71 @@
+{
+  "theme": "christmas",
+  "sources": [
+    "parity/css/stylesheets/live.css:2252-2285",
+    "parity/css/stylesheets/live.css:2319-2335",
+    "parity/css/stylesheets/live.css:4649,4680-4681,5331-5336",
+    "media_1798176681725_5f272aaf.png (#735 PIL sample of real Antigravity RIGHT window)"
+  ],
+  "rules": [
+    {
+      "id": "sidebar_frosted_glass",
+      "selector_match": "#sidebar-pane",
+      "property": "bg-alpha",
+      "expected_alpha": "translucent",
+      "requires_blur": true,
+      "ref": "parity/css/stylesheets/live.css:2252-2257"
+    },
+    {
+      "id": "composer_card_frosted_glass",
+      "selector_match": "#agent-input-box",
+      "property": "bg-alpha",
+      "expected_alpha": "translucent",
+      "requires_blur": true,
+      "ref": "parity/css/stylesheets/live.css:2273-2285"
+    },
+    {
+      "id": "composer_card_glass_border",
+      "selector_match": "#agent-input-box",
+      "property": "border-top-width",
+      "expected_px": 1,
+      "ref": "parity/css/stylesheets/live.css:2282"
+    },
+    {
+      "id": "composer_card_glass_shadow",
+      "selector_match": "#agent-input-box",
+      "property": "box-shadow",
+      "expected_present": true,
+      "ref": "parity/css/stylesheets/live.css:2283"
+    },
+    {
+      "id": "tabstrip_frosted_glass",
+      "selector_match": "#agy-browser-tabstrip",
+      "property": "bg-alpha",
+      "expected_alpha": "translucent",
+      "requires_blur": true,
+      "ref": "parity/css/stylesheets/live.css:4680-4681"
+    },
+    {
+      "id": "nav_link_transparent_over_glass",
+      "selector_match": "#new-conversation-button,div(\"Projects\")",
+      "property": "bg-alpha",
+      "expected_alpha": "transparent",
+      "ref": "parity/css/stylesheets/live.css:2252-2257 + media_1798176681725_5f272aaf.png"
+    },
+    {
+      "id": "shell_transparent_for_webgl_ribbons",
+      "selector_match": "#agy-shell,#main-sheet,#agy-home,#sidebar-split,#aux-pane-split",
+      "property": "bg-alpha",
+      "expected_alpha": "transparent",
+      "ref": "parity/css/stylesheets/live.css:2078-2230"
+    },
+    {
+      "id": "composer_accent_red_buttons",
+      "selector_match": "#csg-shell-send,button[aria-label=\"Add Context\"]",
+      "property": "bg-alpha",
+      "expected_rgb_substr": "226, 58, 58",
+      "expected_alpha": "opaque",
+      "ref": "parity/css/stylesheets/live.css:2319-2335"
+    }
+  ]
+}

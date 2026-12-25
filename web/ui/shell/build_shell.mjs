@@ -158,7 +158,7 @@ ${tabsHtml}
                 <!-- 4. Left Sidebar: Nav + Projects + Conversations + Darcy Reed Ultra Footer (#316 items 4 & 5) -->
                 <div id="sidebar-pane-wrap" class="flex">
                   <aside id="sidebar-pane" role="navigation" aria-label="Sidebar" class="h-full w-full flex flex-col pb-2 bg-sidebar">
-                    <div id="sidebar-top-spacer" class="shrink-0 flex items-center pr-2" style="height: 40px;">
+                    <div id="sidebar-top-spacer" class="shrink-0 flex items-center pr-2 z-50" style="height: 40px;">
                       <span id="sidebar-header-wordmark" data-testid="sidebar-header-wordmark" class="sr-only font-semibold truncate text-[15px]">Antigravity</span>
                     </div>
 
@@ -185,7 +185,7 @@ ${tabsHtml}
 
                     <div class="relative flex-1 min-h-0 overflow-y-auto outline-none flex flex-col py-2">
                       <div id="conversation-list-sidebar" data-testid="conversation-list-sidebar" class="relative w-full h-full overflow-y-auto overscroll-none outline-none px-2">
-                        <div class="flex items-center justify-between select-none pl-2 py-1 pr-1">
+                        <div class="flex items-center justify-between select-none pl-2 py-1 pr-1 z-10">
                           <h2 id="projects-section-header" class="text-xs select-none m-0 text-muted-foreground font-medium">Projects</h2>
                           <button type="button" data-testid="sidebar-add-project-button" aria-label="Create New Project" class="inline-flex items-center justify-center w-5 h-5 rounded-full text-muted-foreground hover:text-foreground hover:bg-sidebar-muted cursor-pointer">${iconUse("csg-icon-00", 14)}</button>
                         </div>
@@ -214,7 +214,7 @@ ${tabsHtml}
                 <div id="aux-pane-split" class="relative flex flex-1 min-w-0 h-full">
 
                 <!-- Main Sheet -->
-                <div id="main-sheet" class="agy-sheet browser-hole-ancestor relative z-0 flex-1 flex flex-col min-w-0 min-h-0 overflow-x-clip h-full bg-transparent" style="padding-right: 8px; padding-bottom: 8px;">
+                <div id="main-sheet" class="agy-sheet browser-hole-ancestor relative z-0 flex-1 flex flex-col min-w-0 min-h-0 overflow-x-clip h-full bg-transparent" style="margin-right: 8px; margin-bottom: 8px;">
                   <!-- 2b. Right Header Controls: service announcement slot + 5 utility icons -->
                   <div class="shrink-0 flex items-center justify-end" style="height: 40px;">
                     <div id="titlebar-service-announcement-slot" class="flex-1 min-w-0 h-1"></div>
@@ -269,7 +269,7 @@ ${tabsHtml}
                             <button type="button" data-testid="holiday-frost-dismiss-button" aria-label="Turn off snow" style="top: var(--snow-dismiss-top, -97px); right: -12px;" class="csg-snow-dismiss-btn absolute z-[3] flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-sm transition-[opacity,background-color] duration-150 hover:bg-secondary hover:text-foreground focus:pointer-events-auto focus:opacity-100 focus-visible:outline-none pointer-events-none opacity-0"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg></button>
                           </div>
                           <div id="agent-input-box" data-testid="agent-input-box" class="surface-composer-card csg-composer-frame flex flex-col gap-0 p-1">
-                          <div data-testid="holiday-frost-overlay" aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]" style="z-index: 0;">
+                          <div data-testid="holiday-frost-overlay" aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]" style="z-index: -1;">
                             <canvas id="csg-frost-canvas" width="766" height="80" class="absolute left-0 top-0 block w-full h-full"></canvas>
                           </div>
                           <input id="csg-shell-prompt" type="text" role="combobox" aria-label="Message input" placeholder="Ask anything, @ to mention, / for actions" class="csg-composer-input no-focus-ring relative z-[1]" />
@@ -280,6 +280,7 @@ ${tabsHtml}
                                 ${orchestratorFamilySvg}
                                 <span class="font-medium text-foreground">Orchestrator</span>
                                 <span class="opacity-70">Gemini Neon Medium</span>
+                                ${iconUse("csg-icon-77", 14)}
                               </button>
                             </div>
                             <div class="shrink-0 flex items-center gap-0.5">

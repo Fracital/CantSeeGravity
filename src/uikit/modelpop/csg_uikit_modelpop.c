@@ -580,7 +580,7 @@ static const csg_uikit_node_t k_modelpop_nodes[] = {
 	{ 644u, 602u, "button", "model-selector-add-custom-model", "agy-overlay-item", NULL, 695.0f, 883.0f, 344.0f, 24.0f, 0u, 0u },
 	{ 645u, 600u, "div", "model-selector-effort-group", "agy-overlay surface-glass", NULL, 1048.0f, 720.0f, 176.0f, 124.0f, 0u, 0u },
 	{ 646u, 614u, "div", "model-selector-effort-header", "csg-model-picker-header", NULL, 1052.0f, 724.0f, 168.0f, 24.0f, 0u, 0u },
-	{ 647u, 615u, "span", "model-selector-effort-info", "csg-effort-info", NULL, 1209.0f, 726.0f, 3.0f, 20.0f, 0u, 0u },
+	{ 647u, 615u, "span", "model-selector-effort-info", "csg-effort-info", NULL, 1199.0f, 726.0f, 13.0f, 20.0f, 0u, 0u },
 	{ 648u, 614u, "button", "model-selector-effort-option", "agy-overlay-item", NULL, 1052.0f, 749.0f, 168.0f, 22.0f, 0u, 0u },
 	{ 649u, 600u, "div", "execution-mode-menu", "agy-overlay surface-glass", NULL, 980.0f, 737.0f, 406.0f, 173.0f, 0u, 0u },
 	{ 650u, 625u, "div", "custom-api-model-popup", "agy-overlay surface-glass", NULL, 595.0f, 246.0f, 640.0f, 480.0f, 0u, 0u },

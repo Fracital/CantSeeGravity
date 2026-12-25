@@ -135,4 +135,25 @@ for (const tid of [
   assert.ok(quotaCtxHtml.includes(`data-testid="${tid}"`), `Missing quota/context data-testid=${tid}`);
 }
 
-console.log("[PASS] test_modelpop.mjs (7 providers, 14 families, 16+1 detected models, all 26 checklist anchors verified)");
+/* 7. Verify verbatim captured SVG glyphs (no HTML character lookalikes) */
+for (const [name, expectedSha] of [
+  ["refresh", "3fc4d4c7"],
+  ["chevronRight", "26969a89"],
+  ["keyboardArrowDown", "154fe426"],
+  ["check", "8c0754e8"],
+  ["speed", "7c043b63"],
+  ["info", "1cb0d6b5"],
+  ["add", "9d9c3f55"],
+  ["close", "f6c0ab8e"]
+]) {
+  assert.equal(api.UI_GLYPHS[name].sha8, expectedSha, `Glyph ${name} path hash mismatch`);
+  assert.ok(api.renderGlyphSvg(name).includes(`data-glyph-sha="${expectedSha}"`));
+}
+assert.ok(pickerHtml.includes('data-glyph-sha="3fc4d4c7"'), "Picker refresh must use verbatim RefreshIcon SVG");
+assert.ok(pickerHtml.includes('data-glyph-sha="26969a89"'), "Picker rows must use verbatim ChevronRightRounded SVG");
+assert.ok(pickerHtml.includes('data-glyph-sha="7c043b63"'), "View Usage must use verbatim SpeedIcon SVG");
+assert.ok(pickerHtml.includes('data-glyph-sha="8c0754e8"'), "Selected row must use verbatim CheckIcon SVG");
+assert.ok(pickerHtml.includes('data-glyph-sha="9d9c3f55"'), "Add Custom must use verbatim AddIcon SVG");
+assert.ok(!pickerHtml.includes("&#8250;") && !pickerHtml.includes("&#8635;") && !pickerHtml.includes("&#10003;"), "No HTML entity lookalike glyphs allowed");
+
+console.log("[PASS] test_modelpop.mjs (7 providers, 14 families, 8 verbatim UI glyphs, 16+1 detected models, all 26 checklist anchors verified)");

@@ -17,6 +17,25 @@
 
   var E = root.CsgDiffEngine;
 
+  /* Verbatim Material Symbols SVG paths from parity/reverse/bundles/main.js & web/ui/assets/icons/svg_icons.json */
+  var GLYPHS = {
+    chevron_right: 'M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z',
+    keyboard_arrow_down: 'M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.92-605.08q8.31-8.31 20.88-8.5t21.27,8.5T693.77-584t-8.69,21.08L505.31-383.15q-5.62,5.62-11.85,7.92T480-372.92t-13.46-2.31Z',
+    keyboard_arrow_up: 'M480-541.85l-184,184L253.85-400L480-626.15L706.15-400L664-357.85l-184-184Z',
+    close: 'M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z',
+    folder: 'M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H362q14.46,0 27.81,5.62T413-758.92L471.92-700H787.69Q818-700 839-679t21,51.31v375.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-627.69q0-5.39-3.46-8.85T787.69-640H447.38l-76.54-76.54q-1.92-1.92-4.04-2.69T362.38-720H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,5.39 3.46,8.85t8.85,3.46ZM160-240q0,0 0-3.46t0-8.85V-707.69q0-5.39 0-8.85t0-3.46t0,0.77t0,2.69V-640q0,0 0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z',
+    draft: 'M252.31-100Q222-100 201-121t-21-51.31V-787.69Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM540-620V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-620H540ZM240-800v180V-800v180v447.69q0,4.62 0,8.46t0,3.85t0-3.85t0-8.46V-787.69q0-4.62 0-8.46t0-3.85Z',
+    content_copy: 'M362.31-260Q332-260 311-281t-21-51.31V-787.69Q290-818 311-839t51.31-21H697.69Q728-860 749-839t21,51.31v455.38Q770-302 749-281t-51.31,21H362.31Zm0-60H697.69q4.62,0 8.46-3.85t3.85-8.46V-787.69q0-4.62-3.85-8.46T697.69-800H362.31q-4.62,0-8.46,3.85T350-787.69v455.38q0,4.62 3.85,8.46t8.46,3.85Zm-140,200Q192-120 171-141t-21-51.31V-677.69q0-12.77 8.62-21.38T180-707.69t21.38,8.62T210-677.69v485.38q0,4.62 3.85,8.46t8.46,3.85H587.69q12.77,0 21.38,8.62T617.69-150t-8.62,21.38T587.69-120H222.31ZM350-320q0,0 0-3.85t0-8.46V-787.69q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v455.38q0,4.62 0,8.46t0,3.85Z'
+  };
+
+  function svgGlyph(name, size) {
+    var sz = size || 14;
+    var d = GLYPHS[name] || '';
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + sz + '" height="' + sz +
+      '" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" data-glyph="' + name +
+      '" style="flex-shrink:0"><path d="' + d + '"></path></svg>';
+  }
+
   function escHtml(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -106,8 +125,8 @@
             '<button' + (firstExp ? ' id="csg-diff-expand-all-0"' : '') + ' class="csg-expand-btn" data-action="editor.diff.expand_context_all" data-file="' + fileIdx + '" data-block="' + r.blockIndex + '">' +
             r.collapsedCount + ' hidden lines</button>' +
             (r.collapsedCount >= 10
-              ? '<button' + (firstExp ? ' id="csg-diff-expand-top-0"' : '') + ' class="csg-expand-btn" data-action="editor.diff.expand_context_top10" data-file="' + fileIdx + '" data-block="' + r.blockIndex + '">+10 &#9650;</button>' +
-                '<button class="csg-expand-btn" data-action="editor.diff.expand_context_bot10" data-file="' + fileIdx + '" data-block="' + r.blockIndex + '">+10 &#9660;</button>'
+              ? '<button' + (firstExp ? ' id="csg-diff-expand-top-0"' : '') + ' class="csg-expand-btn" data-action="editor.diff.expand_context_top10" data-file="' + fileIdx + '" data-block="' + r.blockIndex + '">+10 ' + svgGlyph('keyboard_arrow_up', 12) + '</button>' +
+                '<button class="csg-expand-btn" data-action="editor.diff.expand_context_bot10" data-file="' + fileIdx + '" data-block="' + r.blockIndex + '">+10 ' + svgGlyph('keyboard_arrow_down', 12) + '</button>'
               : '') +
             '</div></div>';
           continue;
@@ -194,7 +213,7 @@
     return '<article' + (isPrimary ? ' id="csg-diff-file-0"' : '') + ' class="csg-diff-card csg-diff-file ' + wrapCls + '" data-file-uri="' + escHtml(fileDiff.uri) + '">' +
       '<header' + (isPrimary ? ' id="csg-diff-file-hdr-0"' : '') + ' class="csg-diff-card-hdr csg-diff-file-hdr">' +
         '<button' + (isPrimary ? ' id="csg-diff-file-toggle-0"' : '') + ' class="csg-ed-toolbtn" style="border:0;padding-left:2px" data-action="editor.diff.toggle_file" data-file="' + fileIdx + '">' +
-          '<span>' + (collapsed ? '&#9656;' : '&#9662;') + '</span> ' + badge +
+          svgGlyph(collapsed ? 'chevron_right' : 'keyboard_arrow_down', 14) + ' ' + badge +
           ' <span style="font-family:var(--editor-font-family);color:var(--foreground)">' + escHtml(fileDiff.uri) + '</span>' +
         '</button>' +
         '<div' + (isPrimary ? ' id="csg-diff-file-meta-0"' : '') + ' style="display:flex;align-items:center;gap:8px">' +
@@ -451,7 +470,7 @@
           : (tabId === 'files' ? 'csg-tab-files' : (tabId === 'src/web/csg_uikit.h' ? 'csg-tab-file-0' : ''));
         var closeBtn = (tabId === 'review' || tabId === 'files')
           ? ''
-          : '<span class="csg-aux-tab-close" data-action="editor.tab.close" data-tab="' + escHtml(tabId) + '">&times;</span>';
+          : '<span class="csg-aux-tab-close" data-action="editor.tab.close" data-tab="' + escHtml(tabId) + '">' + svgGlyph('close', 12) + '</span>';
         return '<button' + (tabDomId ? ' id="' + tabDomId + '"' : '') + ' class="csg-aux-tab' + active + '" data-tab-id="' + escHtml(tabId) + '" data-action="editor.tab.select" data-tab="' + escHtml(tabId) + '">' +
           '<span>' + escHtml(label) + '</span>' + closeBtn + '</button>';
       }).join('');
@@ -477,7 +496,7 @@
       Object.keys(dirs).sort().forEach(function (dir) {
         var isOpen = state.expandedDirs[dir] !== false;
         treeHtml += '<button class="csg-tree-row" style="padding-left:8px" data-action="editor.tree.toggle_dir" data-dir="' + escHtml(dir) + '">' +
-          '<span>' + (isOpen ? '&#9662; ' : '&#9656; ') + escHtml(dir) + '</span></button>';
+          '<span style="display:inline-flex;align-items:center;gap:4px">' + svgGlyph(isOpen ? 'keyboard_arrow_down' : 'chevron_right', 14) + svgGlyph('folder', 14) + ' ' + escHtml(dir) + '</span></button>';
         if (isOpen) {
           dirs[dir].forEach(function (fd) {
             var isAct = state.activeTab === fd.uri ? ' is-active' : '';
@@ -488,7 +507,7 @@
             var dotColor = fd.status === 'A' ? 'bg-emerald-500' : (fd.status === 'D' ? 'bg-rose-500' : 'bg-amber-500');
             treeHtml += '<button class="csg-tree-row' + isAct + '" style="padding-left:22px" data-action="editor.tree.open_file" data-uri="' + escHtml(fd.uri) + '">' +
               '<span style="display:inline-flex;align-items:center;gap:6px;min-width:0;flex:1">' +
-                '<div' + (firstIcon ? ' id="file-tree-node-icon" data-testid="file-tree-node-icon"' : '') + ' class="shrink-0 h-4 w-4 flex items-center justify-center">&#128196;</div>' +
+                '<div' + (firstIcon ? ' id="file-tree-node-icon" data-testid="file-tree-node-icon"' : '') + ' class="shrink-0 h-4 w-4 flex items-center justify-center">' + svgGlyph('draft', 14) + '</div>' +
                 '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escHtml(fd.uri.split('/').pop()) + '</span>' +
               '</span>' +
               '<span style="display:inline-flex;align-items:center;gap:4px">' +
@@ -506,7 +525,7 @@
         segs.map(function (seg, idx) {
           var isLeaf = idx === segs.length - 1;
           return '<button class="csg-breadcrumb-seg' + (isLeaf ? ' is-leaf' : '') + '" data-action="editor.breadcrumb.navigate">' + escHtml(seg) + '</button>' +
-            (isLeaf ? '' : '<span style="color:var(--muted-foreground)">/</span>');
+            (isLeaf ? '' : '<span style="display:inline-flex;color:var(--muted-foreground)">' + svgGlyph('chevron_right', 14) + '</span>');
         }).join('') + '</nav>';
 
       /* 4. Main content (Review Diff or Code File Viewer + stock artifact & review anchors) */
@@ -522,7 +541,7 @@
             '<span id="diff-source-label" data-testid="diff-source-label" class="text-sm text-muted-foreground shrink-0">(Working Tree)</span>' +
           '</div>' +
           '<div id="csg-diff-controls" style="display:flex;align-items:center;gap:6px">' +
-            '<button id="diff-view-mode-trigger" data-testid="diff-view-mode-trigger" class="csg-ed-toolbtn" data-action="editor.diff.select_mode">' + modeLabel + '</button>' +
+            '<button id="diff-view-mode-trigger" data-testid="diff-view-mode-trigger" class="csg-ed-toolbtn" data-action="editor.diff.select_mode">' + modeLabel + ' ' + svgGlyph('keyboard_arrow_down', 12) + '</button>' +
             '<div id="diff-view-mode-option" data-testid="diff-view-mode-option" data-mode="working-tree" data-action="editor.diff.select_mode" style="' + (state.diffModeMenuOpen ? '' : 'display:none') + '">Working Tree <span id="diff-view-mode-detail" data-testid="diff-view-mode-detail" class="text-muted-foreground truncate">Uncommitted edits</span></div>' +
             '<div id="code-block-preview-toggle" data-testid="code-block-preview-toggle" style="display:none">' +
               '<button id="code-block-preview-button" data-testid="code-block-preview-button" data-action="editor.code.preview_toggle">Preview</button>' +

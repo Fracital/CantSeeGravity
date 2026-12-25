@@ -2,7 +2,7 @@
 
 Viewport: 1829x983
 Pairs checked: 41
-Verdicts: identical=41, differing=0, missing=0
+Verdicts: identical=40, differing=1, missing=0
 
 ## Summary Table
 
@@ -34,7 +34,7 @@ Verdicts: identical=41, differing=0, missing=0
 | kali | @ui-kali | 41 | 41 | 0 / 0 | 0 / 12 | 0 / 0 / 0 | 0 | identical |
 | mcp | @ui-mcp | 123 | 123 | 0 / 0 | 0 / 35 | 0 / 0 / 0 | 0 | identical |
 | menus | @ui-menus | 128 | 128 | 0 / 0 | 0 / 52 | 0 / 0 / 0 | 0 | identical |
-| modelpop | @ui-modelpop | 67 | 92 | 0 / 0 | 0 / 25 | 0 / 0 / 0 | 0.34 | identical |
+| modelpop | @ui-modelpop | 67 | 92 | 0 / 0 | 0 / 25 | 0 / 0 / 0 | 0.01 | identical |
 | mods | @ui-mods | 49 | 49 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
 | mods-port | @mods-port | 30 | 30 | 0 / 0 | 0 / 12 | 0 / 0 / 0 | 0 | identical |
 | motion | @ui-motion | 5 | 5 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
@@ -42,7 +42,7 @@ Verdicts: identical=41, differing=0, missing=0
 | orchestrator | @orchestrator | 20 | 20 | 0 / 0 | 0 / 4 | 0 / 0 / 0 | 0.64 | identical |
 | pwa | @pwa-install | 4 | 4 | 0 / 0 | 0 / 1 | 0 / 0 / 0 | 0 | identical |
 | settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 1 | identical |
-| shell | @ui-shell | 116 | 116 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 1 | identical |
+| shell | @ui-shell | 116 | 116 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 13 | differing |
 | shortcut-runtime | @shortcut-runtime | 1 | 1 | 0 / 0 | 0 / 126 | 0 / 0 / 0 | 0 | identical |
 | shortcuts | @ui-shortcuts | 16 | 16 | 0 / 0 | 0 / 114 | 0 / 0 / 0 | 1 | identical |
 | sidebar | @ui-sidebar | 97 | 97 | 0 / 0 | 0 / 30 | 0 / 0 / 0 | 0 | identical |
@@ -51,4 +51,8 @@ Verdicts: identical=41, differing=0, missing=0
 | terminal | @ui-terminal | 39 | 39 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
 
 ## Per-Pair Mismatch Details
+
+### shell (@ui-shell) - differing
+- Worst geometry delta (114/116 nodes matched in live DOM): sidebar-header-wordmark (src/uikit/shell/csg_uikit_shell.c:560) C=[0,55,1,1] JS=[-1,50,14,12] max_delta=13px
+- Capture geometry deltas (1): antigravity.agentSidePanelInputBox (src/uikit/shell/csg_uikit_shell.c:550) C=[655,868,768,82] cap[817]=[655,833,768,118] delta=36px
 

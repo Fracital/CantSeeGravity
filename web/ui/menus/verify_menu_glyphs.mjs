@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+/**
+ * Standing CI glyph path-hash verifier for web/ui/menus/menu_icons.js.
+ * Exits non-zero if any menu glyph path data diverges from the captured
+ * reference DOMs (web/ui/menus/captures/*.json) or verbatim brand family SVGs.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const CAP_DIR = path.join(ROOT, "web/ui/menus/captures");
+const ICONS_FILE = path.join(ROOT, "web/ui/menus/menu_icons.js");
+const BRAND_FILE = path.join(ROOT, "web/ui/modelpop/brand_family_svgs.js");
+
+function pathHash(svgHtml) {
+  const paths = [...svgHtml.matchAll(/<path[^>]*\bd="([^"]+)"/g)].map((m) => m[1]);
+  return crypto.createHash("sha256").update(paths.join("|")).digest("hex").slice(0, 12);
+}
+
+const refHashes = new Set();
+for (const f of fs.readdirSync(CAP_DIR)) {
+  if (!f.endsWith(".json") || f === "summary.json") continue;
+  const j = JSON.parse(fs.readFileSync(path.join(CAP_DIR, f), "utf8"));
+  (function walk(n) {
+    if (!n) return;
+    if (n.tag === "svg" && n.svgHtml) refHashes.add(pathHash(n.svgHtml));
+    for (const c of n.children || []) walk(c);
+  })(j.overlays?.[0]);
+}
+
+const globalObj = {};
+new Function("globalThis", "window", fs.readFileSync(BRAND_FILE, "utf8"))(globalObj, globalObj);
+const brandMap = globalObj.CSGBrandFamilySvgs || {};
+for (const v of Object.values(brandMap)) {
+  const svg = typeof v === "string" ? v : (v?.svg || v?.html || "");
+  if (svg) refHashes.add(pathHash(svg));
+}
+
+const src = fs.readFileSync(ICONS_FILE, "utf8");
+const icons = JSON.parse(src.slice(src.indexOf("{"), src.lastIndexOf("}") + 1));
+
+let checked = 0;
+let mismatches = 0;
+for (const [name, svg] of Object.entries(icons)) {
+  checked++;
+  const h = pathHash(svg);
+  if (!refHashes.has(h)) {
+    mismatches++;
+    console.error(`[FAIL] menu glyph mismatch: ${name} hash=${h}`);
+  }
+}
+
+if (mismatches > 0 || checked < 33) {
+  console.error(`[FAIL] verify_menu_glyphs.mjs: checked=${checked} mismatches=${mismatches}`);
+  process.exit(1);
+}
+console.log(`[PASS] verify_menu_glyphs.mjs: checked=${checked} mismatches=0 refHashes=${refHashes.size}`);

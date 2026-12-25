@@ -140,7 +140,9 @@
       "#agy-account-menu .agy-menu-plan{font-size:13px;font-weight:400;line-height:1.25;color:var(--muted-foreground,#87888F);white-space:nowrap;flex-shrink:0;}" +
       "#agy-account-menu .agy-acct-menu-item{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 8px;border:none;border-radius:8px;background:transparent;color:var(--foreground,#FFFFFF);cursor:pointer;text-align:left;font:inherit;box-sizing:border-box;transition:background-color 120ms ease;}" +
       "#agy-account-menu .agy-acct-menu-item:hover{background:var(--secondary,rgb(255 255 255 / 0.075));}" +
-      "#agy-account-menu .agy-acct-menu-item[aria-checked='true']{background:var(--sidebar-secondary,rgb(255 255 255 / 0.09));}" +
+      "#agy-account-menu .agy-acct-menu-item[aria-checked='true']{background:color-mix(in srgb,var(--onyx-selected,#1F1F24) 82%,transparent);box-shadow:inset 0 0 0 1px var(--border,rgb(255 255 255 / 0.06));color:var(--foreground,#FFFFFF);}" +
+      "#sidebar-account-footer-button:focus-visible{outline:2px solid var(--agy-m3-accent,#8ab4f8) !important;outline-offset:2px !important;}" +
+      "#agy-account-menu .agy-acct-menu-item:focus-visible,#agy-account-menu .agy-acct-menu-action:focus-visible{outline:none !important;box-shadow:0 0 0 1px var(--focus-ring-offset-color,rgb(255 255 255 / 0.25)),0 0 0 3px var(--focus-ring-color,rgb(255 255 255 / 0.10)) !important;}" +
       "#agy-account-menu .agy-acct-item-avatar{width:24px;height:24px;border-radius:9999px;object-fit:cover;flex:0 0 24px;display:block;}" +
       "#agy-account-menu .agy-acct-item-meta{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;line-height:1.25;}" +
       "#agy-account-menu .agy-acct-item-name{font-size:13px;font-weight:500;color:var(--foreground,#FFFFFF);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}" +
@@ -313,8 +315,8 @@
         check.setAttribute("aria-hidden", "true");
         if (isPrimary) {
           check.innerHTML =
-            '<svg width="14" height="14" viewBox="0 0 16 16" fill="none">' +
-            '<path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+            '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+            '<path d="M382-339.38L727.54-684.92q8.92-8.92 20.88-9.12t21.27,9.12T779-663.54t-9.31,21.38l-362.38,363Q396.46-268.31 382-268.31t-25.31-10.85l-167-167q-8.92-8.92-8.81-21.19t9.42-21.58t21.38-9.31t21.38,9.31L382-339.38Z"/></svg>';
         }
 
         row.appendChild(img);

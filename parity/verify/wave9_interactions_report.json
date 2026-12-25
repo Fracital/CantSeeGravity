@@ -3,7 +3,7 @@
     "width": 1829,
     "height": 983
   },
-  "target": "dist/web/index.html",
+  "target": "https://cantseegravity.int.eli.gift/",
   "summary": {
     "clicks": {
       "total": 10,
@@ -33,7 +33,7 @@
       "expanded": "null->true",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 463,
+      "domDelta": 485,
       "exceptions": 0
     },
     {
@@ -52,7 +52,7 @@
       "expanded": "null->true",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 583,
+      "domDelta": 561,
       "exceptions": 0
     },
     {
@@ -71,7 +71,7 @@
       "expanded": "null->true",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 648,
+      "domDelta": 626,
       "exceptions": 0
     },
     {
@@ -90,7 +90,7 @@
       "expanded": "null->true",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 1267,
+      "domDelta": 1289,
       "exceptions": 0
     },
     {
@@ -128,7 +128,7 @@
       "expanded": "false->true",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 397,
+      "domDelta": 375,
       "exceptions": 0
     },
     {

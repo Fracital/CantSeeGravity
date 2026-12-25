@@ -1,0 +1,164 @@
+{
+  "target": "dist/web/index.html",
+  "glyphs": {
+    "total": 12,
+    "pass": 12,
+    "fail": 0,
+    "items": [
+      {
+        "menu": "composer_add_context",
+        "label": "Files & Folders",
+        "size": "16x16",
+        "stroke": "1px",
+        "pathHash": "db23aa4924",
+        "pathCount": 1,
+        "status": "PASS"
+      },
+      {
+        "menu": "composer_add_context",
+        "label": "Code Selection",
+        "size": "16x16",
+        "stroke": "1px",
+        "pathHash": "9d9c3f559d",
+        "pathCount": 1,
+        "status": "PASS"
+      },
+      {
+        "menu": "composer_add_context",
+        "label": "Terminal Output",
+        "size": "16x16",
+        "stroke": "1px",
+        "pathHash": "fb61a900dd",
+        "pathCount": 1,
+        "status": "PASS"
+      },
+      {
+        "menu": "composer_add_context",
+        "label": "Web URL",
+        "size": "16x16",
+        "stroke": "1px",
+        "pathHash": "f8e569bfe8",
+        "pathCount": 1,
+        "status": "PASS"
+      },
+      {
+        "menu": "composer_add_context",
+        "label": "MCP Resources",
+        "size": "16x16",
+        "stroke": "1px",
+        "pathHash": "cbf24f20d7",
+        "pathCount": 1,
+        "status": "PASS"
+      },
+      {
+        "menu": "app_logo_menu",
+        "label": "New Conversation",
+        "size": "16x16",
+        "stroke": "1px",
+        "pathHash": "9d9c3f559d",
+        "pathCount": 1,
+        "status": "PASS"
+      },
+      {
+        "menu": "app_logo_menu",
+        "label": "Toggle Sidebar",
+        "size": "16x16",
+        "stroke": "1px",
+        "pathHash": "df6f99fd7e",
+        "pathCount": 1,
+        "status": "PASS"
+      },
+      {
+        "menu": "app_logo_menu",
+        "label": "Settings",
+        "size": "16x16",
+        "stroke": "1px",
+        "pathHash": "eb6280d11c",
+        "pathCount": 1,
+        "status": "PASS"
+      },
+      {
+        "menu": "titlebar_more_actions",
+        "label": "New Conversation",
+        "size": "16x16",
+        "stroke": "1px",
+        "pathHash": "9d9c3f559d",
+        "pathCount": 1,
+        "status": "PASS"
+      },
+      {
+        "menu": "titlebar_more_actions",
+        "label": "Toggle Side Panel",
+        "size": "16x16",
+        "stroke": "1px",
+        "pathHash": "fb61a900dd",
+        "pathCount": 1,
+        "status": "PASS"
+      },
+      {
+        "menu": "titlebar_more_actions",
+        "label": "Settings",
+        "size": "16x16",
+        "stroke": "1px",
+        "pathHash": "eb6280d11c",
+        "pathCount": 1,
+        "status": "PASS"
+      },
+      {
+        "menu": "pfp_account_dropdown",
+        "label": "Darcy Reedtickletickets@outlook.com · Ul",
+        "size": "14x14",
+        "stroke": "1px",
+        "pathHash": "8c0754e8a0",
+        "pathCount": 1,
+        "status": "PASS"
+      }
+    ]
+  },
+  "selections": {
+    "total": 3,
+    "pass": 3,
+    "fail": 0,
+    "items": [
+      {
+        "control": "account_menu_radio",
+        "seat": "@ui-accounts @ui-assets",
+        "selBg": "rgba(0, 0, 0, 0)",
+        "selBorder": "rgb(251, 243, 228)",
+        "unselBg": "rgba(0, 0, 0, 0)",
+        "orangeRedBleed": false,
+        "switchedOnClick": true,
+        "status": "PASS"
+      },
+      {
+        "control": "composer_mode_menu_row",
+        "seat": "@ui-menus @ui-assets",
+        "selBg": "rgba(0, 0, 0, 0)",
+        "selBorder": "rgb(251, 243, 228)",
+        "unselBg": "rgba(255, 255, 255, 0.06)",
+        "orangeRedBleed": false,
+        "switchedOnClick": true,
+        "status": "PASS"
+      },
+      {
+        "control": "dark_focus_visible_m3_accent",
+        "seat": "@ui-accounts @ui-assets @ui-shell",
+        "selBg": "m3Accent=#8ab4f8",
+        "selBorder": "2px solid color(srgb 0.886275 0.227451 0.227451 / 0.55) off=1px",
+        "unselBg": "expected rgb(138, 180, 248) / #8ab4f8",
+        "orangeRedBleed": false,
+        "switchedOnClick": true,
+        "status": "PASS"
+      }
+    ]
+  },
+  "properties": {
+    "opened": true,
+    "tabCount": 0,
+    "tabsClicked": 0,
+    "controlsTested": 0,
+    "controlsChanged": 0,
+    "escapedClosed": true,
+    "exceptions": 0
+  }
+}

@@ -141,11 +141,11 @@ export const MENU_REGISTRY = Object.freeze([
     zIndex: MENU_Z_INDEX,
     items: Object.freeze([
       { id: "model_header", domId: "csg-mi-model-header", kind: "header", label: "Model", actionDomId: "csg-mi-model-refresh", actionIconId: "refresh", actionAriaLabel: "Refresh plan and quota", actionRect: { x: 1011, y: 695, w: 20, h: 20 }, eventId: 1350, rect: { x: 703, y: 697, w: 36, h: 16 } },
-      { id: "model_gemini_neon", domId: "csg-mi-model-neon", kind: "action", label: "Gemini Neon", inlineSub: "Medium", badge: "New", infoIcon: true, hasSubmenu: true, role: "menuitem", eventId: 1351, rect: { x: 695, y: 720, w: 344, h: 24 } },
-      { id: "model_orchestrator", domId: "csg-mi-model-orch", kind: "action", label: "Orchestrator", inlineSub: "Gemini Neon Medium", badge: "New", infoIcon: true, checked: true, hasSubmenu: true, role: "menuitem", eventId: 1352, rect: { x: 695, y: 745, w: 344, h: 24 } },
-      { id: "model_claude_55", domId: "csg-mi-model-claude", kind: "action", label: "Claude Sonnet 5.5", inlineSub: "Medium", hasSubmenu: true, role: "menuitem", eventId: 1353, rect: { x: 695, y: 770, w: 344, h: 24 } },
-      { id: "model_helium", domId: "csg-mi-model-helium", kind: "action", label: "Gemini Helium", inlineSub: "Medium", badge: "New", infoIcon: true, hasSubmenu: true, role: "menuitem", eventId: 1354, rect: { x: 695, y: 795, w: 344, h: 24 } },
-      { id: "model_hydrogen", domId: "csg-mi-model-hydrogen", kind: "action", label: "Gemini Hydrogen", inlineSub: "Medium", infoIcon: true, hasSubmenu: true, role: "menuitem", eventId: 1355, rect: { x: 695, y: 820, w: 344, h: 24 } },
+      { id: "model_gemini_neon", domId: "csg-mi-model-neon", kind: "action", label: "Gemini Neon", iconId: "gemini_family", inlineSub: "Medium", badge: "New", infoIcon: true, hasSubmenu: true, role: "menuitem", eventId: 1351, rect: { x: 695, y: 720, w: 344, h: 24 } },
+      { id: "model_orchestrator", domId: "csg-mi-model-orch", kind: "action", label: "Orchestrator", iconId: "orchestrator_family", inlineSub: "Gemini Neon Medium", badge: "New", infoIcon: true, checked: true, hasSubmenu: true, role: "menuitem", eventId: 1352, rect: { x: 695, y: 745, w: 344, h: 24 } },
+      { id: "model_claude_55", domId: "csg-mi-model-claude", kind: "action", label: "Claude Sonnet 5.5", iconId: "claude_family", inlineSub: "Medium", hasSubmenu: true, role: "menuitem", eventId: 1353, rect: { x: 695, y: 770, w: 344, h: 24 } },
+      { id: "model_helium", domId: "csg-mi-model-helium", kind: "action", label: "Gemini Helium", iconId: "gemini_family", inlineSub: "Medium", badge: "New", infoIcon: true, hasSubmenu: true, role: "menuitem", eventId: 1354, rect: { x: 695, y: 795, w: 344, h: 24 } },
+      { id: "model_hydrogen", domId: "csg-mi-model-hydrogen", kind: "action", label: "Gemini Hydrogen", iconId: "gemini_family", inlineSub: "Medium", infoIcon: true, hasSubmenu: true, role: "menuitem", eventId: 1355, rect: { x: 695, y: 820, w: 344, h: 24 } },
       { id: "model_sep_1", domId: "csg-mi-model-sep-1", kind: "separator", rect: { x: 691, y: 852, w: 352, h: 1 } },
       { id: "model_view_usage", domId: "csg-mi-model-usage", kind: "action", label: "View Usage", iconId: "usage", hasSubmenu: true, role: "menuitem", eventId: 1356, rect: { x: 695, y: 857, w: 344, h: 24 } }
     ])

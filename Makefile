@@ -92,6 +92,7 @@ wasm:
 	if [ -f web/ui/settings/settings_modal.js ]; then \
 		mkdir -p dist/web/ui/settings; \
 		cp web/ui/settings/settings_modal.js dist/web/ui/settings/; \
+		if [ -f web/ui/settings/settings_data.js ]; then cp web/ui/settings/settings_data.js dist/web/ui/settings/; fi; \
 		if [ -f web/ui/settings/theme_presets.js ]; then cp web/ui/settings/theme_presets.js dist/web/ui/settings/; fi; \
 		if [ -f web/ui/settings/settings_append.css ]; then cp web/ui/settings/settings_append.css dist/web/ui/settings/; fi; \
 	fi
@@ -159,6 +160,8 @@ test-wasm: wasm
 
 test: build test-wasm
 	ctest --test-dir $(BUILD_DIR) --output-on-failure
+	if [ -f web/ui/menus/verify_menu_glyphs.mjs ]; then node web/ui/menus/verify_menu_glyphs.mjs; fi
+	if [ -f web/ui/brand/verify_glyph_hashes.mjs ] && [ -f parity/reverse/bundles/main.js ]; then node web/ui/brand/verify_glyph_hashes.mjs; fi
 
 lint:
 	@echo "[lint] checking C11 strict compile and prose hygiene"

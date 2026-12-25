@@ -660,6 +660,72 @@
     };
   }
 
+  /*
+   * Verbatim Material Symbols SVG paths extracted from 05_model_picker_submenu.json
+   * and parity/reverse/bundles/main.js (never HTML character lookalikes).
+   */
+  const UI_GLYPHS = Object.freeze({
+    refresh: {
+      sha8: "3fc4d4c7",
+      size: 14,
+      viewBox: "0 -960 960 960",
+      d: "M481.54-180q-125.62,0-212.81-87.17T181.54-479.94t87.19-212.83T481.54-780q70.15,0 132.77,31.19t104.15,88.04V-780h60v244.61H533.85v-60h158q-31.62-57.92-87.69-91.27T481.54-720q-100,0-170,70t-70,170t70,170t170,70q77,0 139-44t87-116h63.23Q743.54-302.08 663.5-241.04T481.54-180Z"
+    },
+    chevronRight: {
+      sha8: "26969a89",
+      size: 14,
+      viewBox: "0 -960 960 960",
+      d: "M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"
+    },
+    keyboardArrowDown: {
+      sha8: "154fe426",
+      size: 14,
+      viewBox: "0 -960 960 960",
+      d: "M480-357.85L253.85-584L296-626.15l184,184l184-184L706.15-584L480-357.85Z"
+    },
+    check: {
+      sha8: "8c0754e8",
+      size: 14,
+      viewBox: "0 -960 960 960",
+      d: "M382-339.38L727.54-684.92q8.92-8.92 20.88-9.12t21.27,9.12T779-663.54t-9.31,21.38l-362.38,363Q396.46-268.31 382-268.31t-25.31-10.85l-167-167q-8.92-8.92-8.81-21.19t9.42-21.58t21.38-9.31t21.38,9.31L382-339.38Z"
+    },
+    speed: {
+      sha8: "7c043b63",
+      size: 16,
+      viewBox: "0 -960 960 960",
+      d: "M479.04-325.92q33.58-1.08 49.27-24.23L689.64-583.84q8.59-12.93-1.95-23.47t-23.49-1.97L430.15-448.31q-23.54,15.69-25.42,48.27t19.42,53.88t54.88,20.23ZM480-780q39.46,0 75.42,7.15t70.12,22.08q12.15,4.85 24.19,17.31t6.15,23.61t-25.42,14.81t-32.31-1.19q-28.08-12.08-57.23-17.92T480-720q-133,0-226.5,93.5T160-400q0,42 11.5,83T204-240H756q23-38 33.5-79T800-404q0-28.31-5.65-58.12t-17.73-57.27q-4.85-12.77-2-24.92t13.46-20.13q9.85-7.25 21.51-4.02t16.5,14.15q17.31,37.69 25.31,74.19T860-405.23q0.62,54.31-12.23,102.65T809.08-208q-7.92,13-22.31,20.5T756-180H204q-16,0-30.19-7.69t-22.88-21.85Q128-249.54 114-296.77T100-400q0-78.38 29.74-147.37t81.19-120.85t120.99-81.82T480-780Zm4.31,295.69Z"
+    },
+    info: {
+      sha8: "1cb0d6b5",
+      size: 12,
+      viewBox: "0 -960 960 960",
+      d: "M450-290h60V-520H450v230Zm52.92-307.75q9.38-9.29 9.38-23.02t-9.29-23.02T480-653.07t-23.02,9.29t-9.29,23.02t9.38,23.02T480-588.46t22.92-9.29ZM480.07-100q-78.84,0-148.2-29.92T211.18-211.13T129.93-331.76T100-479.93t29.92-148.2t81.21-120.68t120.63-81.25T479.93-860t148.2,29.92t120.68,81.21t81.25,120.63T860-480.07t-29.92,148.2T748.87-211.18T628.24-129.93T480.07-100ZM480-160q134,0 227-93t93-227T707-707T480-800T253-707T160-480t93,227t227,93Zm0-320Z"
+    },
+    add: {
+      sha8: "9d9c3f55",
+      size: 14,
+      viewBox: "0 -960 960 960",
+      d: "M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z"
+    },
+    close: {
+      sha8: "f6c0ab8e",
+      size: 14,
+      viewBox: "0 -960 960 960",
+      d: "M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"
+    }
+  });
+
+  function renderGlyphSvg(name, sizeOverride) {
+    const g = UI_GLYPHS[name];
+    if (!g) return "";
+    const sz = sizeOverride || g.size;
+    return (
+      '<svg xmlns="http://www.w3.org/2000/svg" width="' + sz + '" height="' + sz + '" ' +
+      'viewBox="' + g.viewBox + '" fill="currentColor" aria-hidden="true" data-glyph="' + name + '" data-glyph-sha="' + g.sha8 + '">' +
+      '<path d="' + g.d + '"></path></svg>'
+    );
+  }
+
   function renderModelPickerHtml(snap) {
     const enabledCustom = snap.detectedModels.filter(function (m) { return m.enabled; });
     const groupsByProvider = {};
@@ -692,11 +758,11 @@
         renderFamilyIconHtml(b.familyId) +
         '<span class="csg-model-row-label" data-testid="model-selector-row-label">' + escapeHtml(b.displayName) + "</span>" +
         '<span class="csg-model-row-effort">' + escapeHtml(b.isOrchestrator ? b.effortLabel : snap.effort) + "</span>" +
-        (b.badge ? '<span class="csg-model-row-badge">' + escapeHtml(b.badge) + "</span>" : "") +
+        (b.badge ? '<span class="csg-model-row-badge">' + escapeHtml(b.badge) + renderGlyphSvg("info", 12) + "</span>" : "") +
         "</span>" +
         '<span class="csg-model-row-right">' +
-        (selected ? '<span class="csg-model-row-check" aria-label="Selected">&#10003;</span>' : "") +
-        '<span aria-hidden="true">&#8250;</span>' +
+        (selected ? '<span class="csg-model-row-check" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
+        renderGlyphSvg("chevronRight", 14) +
         "</span></button>";
     }
 
@@ -724,7 +790,7 @@
           '<span class="csg-model-row-label" data-testid="model-selector-row-label">' + escapeHtml(cm.displayName) + "</span>" +
           "</span>" +
           '<span class="csg-model-row-right">' +
-          (selected ? '<span class="csg-model-row-check" aria-label="Selected">&#10003;</span>' : "") +
+          (selected ? '<span class="csg-model-row-check" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
           "</span></button>";
       }
     }
@@ -734,7 +800,7 @@
       '<div id="csg-model-selector-header" class="csg-model-picker-header" data-testid="model-selector-header">' +
       "<span>Model</span>" +
       '<button type="button" id="csg-model-selector-refresh" class="csg-model-picker-icon-btn" data-testid="model-selector-header-refresh" ' +
-      'data-action="modelpop.quota.refresh" aria-label="Refresh plan and quota" title="Refresh plan and quota">&#8635;</button>' +
+      'data-action="modelpop.quota.refresh" aria-label="Refresh plan and quota" title="Refresh plan and quota">' + renderGlyphSvg("refresh", 14) + "</button>" +
       "</div>" +
       '<div id="csg-model-selector-scroll" class="csg-model-picker-scroll" data-testid="model-selector-scroll-container">' +
       builtinRows +
@@ -742,12 +808,12 @@
       "</div>" +
       '<div id="csg-model-selector-sep" class="csg-model-sep" role="separator"></div>' +
       '<button type="button" role="menuitem" id="csg-model-selector-view-usage" class="agy-overlay-item" data-testid="model-selector-view-usage" data-action="modelpop.usage.open">' +
-      '<span class="csg-model-row-main"><span class="csg-model-row-label">View Usage</span></span>' +
-      '<span class="csg-model-row-right">&#8250;</span>' +
+      '<span class="csg-model-row-main">' + renderGlyphSvg("speed", 16) + '<span class="csg-model-row-label">View Usage</span></span>' +
+      '<span class="csg-model-row-right">' + renderGlyphSvg("chevronRight", 14) + "</span>" +
       "</button>" +
       '<button type="button" role="menuitem" id="csg-model-selector-add-custom" class="agy-overlay-item" data-testid="model-selector-add-custom-model" data-action="modelpop.custom.add">' +
       '<span class="csg-model-row-main"><span class="csg-model-row-label">Add / Remove Custom API Models (' + enabledCustom.length + "/" + snap.detectedModels.length + ")</span></span>" +
-      '<span class="csg-model-row-right">+</span>' +
+      '<span class="csg-model-row-right">' + renderGlyphSvg("add", 14) + "</span>" +
       "</button>" +
       "</div>"
     );
@@ -785,14 +851,14 @@
         'data-action="' + actionName + '" ' +
         'data-selected="' + (active ? "true" : "false") + '">' +
         '<span class="csg-model-row-label">' + escapeHtml(lv) + "</span>" +
-        '<span class="csg-model-row-right">' + (active ? "&#10003;" : "") + "</span>" +
+        '<span class="csg-model-row-right">' + (active ? renderGlyphSvg("check", 14) : "") + "</span>" +
         "</button>";
     }
     return (
       '<div role="menu" id="csg-effort-submenu" class="agy-overlay surface-glass csg-effort-submenu" data-testid="model-selector-effort-group">' +
       '<div id="csg-effort-header" class="csg-model-picker-header" data-testid="model-selector-effort-header" data-action="modelpop.effort.info">' +
       "<span>Thinking Effort</span>" +
-      '<span data-testid="model-selector-effort-info" title="Controls reasoning budget per turn">i</span>' +
+      '<span data-testid="model-selector-effort-info" title="Controls reasoning budget per turn">' + renderGlyphSvg("info", 13) + "</span>" +
       "</div>" +
       rows +
       "</div>"
@@ -819,7 +885,7 @@
         "</div>" +
         '<div class="csg-exec-mode-desc">' + escapeHtml(m.description) + "</div>" +
         "</div>" +
-        '<span class="csg-model-row-right">' + (checked ? "&#10003;" : "") + "</span>" +
+        '<span class="csg-model-row-right">' + (checked ? renderGlyphSvg("check", 14) : "") + "</span>" +
         "</button>";
     }
     return (
@@ -878,7 +944,7 @@
       '<h2 class="csg-custom-popup-title">Custom API Models</h2>' +
       '<p class="csg-custom-popup-sub">Auto-detected from adapter provider table (' + enabledCount + " enabled / " + snap.detectedModels.length + " detected)</p>" +
       "</div>" +
-      '<button type="button" id="csg-custom-model-close" class="csg-model-picker-icon-btn" data-action="modelpop.popup.close" aria-label="Close">&times;</button>' +
+      '<button type="button" id="csg-custom-model-close" class="csg-model-picker-icon-btn" data-action="modelpop.popup.close" aria-label="Close">' + renderGlyphSvg("close", 14) + "</button>" +
       "</div>" +
       '<div class="csg-provider-pills" data-testid="provider-resource-list">' + pills + "</div>" +
       '<input type="text" id="csg-custom-model-filter" class="agy-opencode-filter-input" data-testid="provider-resource-filter" data-action="modelpop.custom.filter" ' +
@@ -938,6 +1004,8 @@
 
   return {
     ICON_METRICS: ICON_METRICS,
+    UI_GLYPHS: UI_GLYPHS,
+    renderGlyphSvg: renderGlyphSvg,
     EFFORT_ACTIONS: EFFORT_ACTIONS,
     CUSTOM_ACTIONS: CUSTOM_ACTIONS,
     CAPTURED_RECTS: CAPTURED_RECTS,

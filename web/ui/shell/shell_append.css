@@ -97,6 +97,8 @@ body[data-agy-theme="christmas"] {
   --agy-theme-bg: #0c1f17;
   --agy-theme-fg: #F4FBF7;
   --agy-theme-accent: #e23a3a;
+  --agy-m3-accent: #8ab4f8;
+  --csg-selection-blue: #2F71E3;
   --agy-theme-link: #d8716c;
   --link: #d8716c;
 }
@@ -309,6 +311,7 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
 
 .csg-composer-frame {
   position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 766px;
   min-height: 80px;
@@ -319,7 +322,7 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16);
   backdrop-filter: blur(12px) saturate(1.25);
   -webkit-backdrop-filter: blur(12px) saturate(1.25);
-  overflow: hidden;
+  overflow: visible;
   justify-content: space-between;
   --focus-ring-color: transparent;
 }
@@ -355,6 +358,8 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
   font-size: 14px;
   line-height: 24px;
   padding: 8px;
+  overflow-x: hidden !important;
+  overflow-y: hidden !important;
   --focus-ring-color: transparent;
 }
 
@@ -402,10 +407,14 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
   box-shadow: none !important;
 }
 
-.csg-send-btn:focus,
-.csg-send-btn:focus-visible {
+.csg-send-btn:focus:not(:focus-visible) {
   outline: none !important;
   box-shadow: none !important;
+}
+
+.csg-send-btn:focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 1px var(--focus-ring-offset-color, rgb(255 255 255 / 0.25)), 0 0 0 3px var(--focus-ring-color, rgb(255 255 255 / 0.10)) !important;
 }
 
 /* Captured dropdown menu surface (compiled_tailwind.css:14969-15113 + @ui-menus #801) */
@@ -445,9 +454,18 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
   cursor: pointer;
 }
 
-.csg-popover-item:hover,
+.csg-popover-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.csg-popover-item:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--focus-ring-offset-color, rgb(255 255 255 / 0.25)), 0 0 0 3px var(--focus-ring-color, rgb(255 255 255 / 0.10));
+}
+
 .csg-popover-item[data-active="1"] {
-  background: var(--agy-theme-hover-bg, rgba(226, 58, 58, 0.18));
+  background: rgba(255, 255, 255, 0.06);
+  font-weight: 500;
 }
 
 .csg-popover-item-desc {
@@ -470,7 +488,7 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
 }
 
 .csg-popover-input:focus {
-  border-color: var(--primary, #e23a3a);
+  border-color: var(--focus-ring-offset-color, rgb(255 255 255 / 0.25));
 }
 
 .csg-conv-row {
@@ -489,6 +507,17 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
 .csg-conv-row:hover {
   background: var(--sidebar-muted);
   color: var(--foreground);
+}
+
+.csg-conv-row[data-selected="true"] {
+  background: color-mix(in srgb, var(--onyx-selected, #1F1F24) 82%, transparent);
+  color: var(--foreground);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.csg-conv-row:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--focus-ring-offset-color, rgb(255 255 255 / 0.25)), 0 0 0 3px var(--focus-ring-color, rgb(255 255 255 / 0.10));
 }
 
 /* Prevent sidebar footer clipping below 36px top tabstrip (live.css:4966-4994) */
@@ -515,6 +544,37 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
 
 #home-scroll {
   scrollbar-width: thin;
+}
+
+/* Wave 10 micro-diffs grounded in parity/css/computed_styles.json (cap[19,854,856,874,894]) */
+#sidebar-top-spacer {
+  z-index: 50;
+}
+
+#sidebar-header-wordmark {
+  position: absolute !important;
+  font-weight: 350 !important;
+  padding: 6px 6px 6px 8px !important;
+  margin-right: 4px !important;
+  gap: 6px !important;
+  overflow: visible !important;
+  clip-path: inset(50%) !important;
+  pointer-events: none !important;
+}
+
+#antigravity\.agentSidePanelInputBox {
+  gap: 4px;
+}
+
+#new-conversation-button,
+#new-conversation-button > span.truncate {
+  font-weight: 350;
+  line-height: 20px;
+}
+
+button[aria-label^="Agent permissions"] > span {
+  margin-top: 3.7px;
+  margin-bottom: 3.7px;
 }
 
 /* Circular icon-only buttons matching computed_styles.json (9999px) */
