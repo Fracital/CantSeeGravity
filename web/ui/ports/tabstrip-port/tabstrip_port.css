@@ -47,6 +47,10 @@ html.agy-theme-light {
   user-select: none;
 }
 
+html.agy-bg-active.agy-bg-glass #agy-browser-tabstrip {
+  background: color-mix(in srgb, var(--agy-tabstrip-bg) 82%, transparent);
+}
+
 #agy-browser-tabstrip.agy-tabstrip--top {
   top: 0;
   left: 0;
