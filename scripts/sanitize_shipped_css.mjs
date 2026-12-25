@@ -75,14 +75,28 @@ for (const file of walkCss(distDir)) {
   });
 }
 
-const indexPath = path.join(distDir, "index.html");
+function walkText(dir, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) {
+      if (ent.name === "pristine" || ent.name === "upstream" || ent.name === "woff2") continue;
+      walkText(full, out);
+    } else if (ent.isFile() && /\.(html|css|js|mjs|svg)$/i.test(ent.name)) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+const scannedTextFiles = walkText(distDir);
 let externalFontRefs = 0;
-if (fs.existsSync(indexPath)) {
-  const html = fs.readFileSync(indexPath, "utf8");
-  const fontHits = html.match(/fonts\.googleapis\.com|fonts\.gstatic\.com/g);
-  externalFontRefs = fontHits ? fontHits.length : 0;
-  if (externalFontRefs > 0) {
-    throw new Error(`External Google Fonts CDN reference found in ${indexPath}`);
+for (const file of scannedTextFiles) {
+  const txt = fs.readFileSync(file, "utf8");
+  const fontHits = txt.match(/fonts\.googleapis\.com|fonts\.gstatic\.com/g);
+  if (fontHits && fontHits.length > 0) {
+    externalFontRefs += fontHits.length;
+    throw new Error(`External Google Fonts CDN reference found in ${file}`);
   }
 }
 
@@ -90,9 +104,10 @@ const report = {
   pristine_upstream: upstreamHashes,
   shipped_css: entries,
   total_dashes_replaced: totalReplaced,
-  external_font_refs: externalFontRefs
+  external_font_refs: externalFontRefs,
+  external_font_scanned_files: scannedTextFiles.length
 };
 fs.writeFileSync(path.join(distDir, "css_integrity.json"), JSON.stringify(report, null, 2) + "\n", "utf8");
 console.log(
-  `[sanitize-css] files=${entries.length} replaced=${totalReplaced} external_font_refs=${externalFontRefs} pristine=${Object.keys(upstreamHashes).length}`
+  `[sanitize-css] files=${entries.length} replaced=${totalReplaced} external_font_refs=${externalFontRefs} scanned=${scannedTextFiles.length} pristine=${Object.keys(upstreamHashes).length}`
 );
