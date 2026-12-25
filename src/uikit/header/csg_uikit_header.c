@@ -137,15 +137,15 @@ static const csg_uikit_node_t k_header_nodes[] = {
 		"flex items-center gap-1", "",
 		1697.0f, 42.0f, 124.0f, 28.0f, 0, 0
 	},
-	/* Right group order in Row 2: 1) vertical 3-dots, 2) pencil, 3) history clock, 4) split panel */
+	/* Right group order in Row 2: 1) vertical 3-dots, 2) Hotbox joint, 3) history clock, 4) split panel */
 	{
 		CSG_HEADER_NODE_BTN_MORE_ACTIONS, CSG_HEADER_NODE_PANE_TOOLBAR_GROUP, "button", "titlebar-more-actions",
-		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
+		"agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary", "",
 		1697.0f, 42.0f, 28.0f, 28.0f, CSG_HEADER_EV_MORE_ACTIONS, CSG_HEADER_EVMASK_CLICK
 	},
 	{
 		CSG_HEADER_NODE_BTN_HOTBOX, CSG_HEADER_NODE_PANE_TOOLBAR_GROUP, "button", "titlebar-extension-shortcut",
-		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
+		"agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary", "",
 		1729.0f, 42.0f, 28.0f, 28.0f, CSG_HEADER_EV_HOTBOX_SHORTCUT, CSG_HEADER_EVMASK_CLICK
 	},
 	{

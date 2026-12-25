@@ -1,14 +1,102 @@
 /*
- * Exhaustive context menu runtime mirroring src/uikit/menus/csg_uikit_context_menus.c.
- * Ported from parity/reverse/asar/dist/{menu,tray,main}.js and parity/reverse/bundles/main.js.
+ * Verbatim Antigravity context menu registry and renderer.
+ * Mirrors parity/dom/live_rip/context_menus.{html,json} verbatim (17 testids,
+ * exact Base UI markup and Tailwind classes) and src/uikit/menus/csg_uikit_context_menus.c
+ * across sidebar, chat, editor, files, and tabstrip surfaces.
  * Every actionable item dispatches a real action (clipboard, route, zoom, IPC, or CustomEvent).
  */
-import { MENU_REGISTRY, MENU_Z_INDEX, renderMenu } from "./menu_registry.js";
+import { MENU_ICONS } from "./menu_icons.js";
+import { MENU_REGISTRY, MENU_Z_INDEX } from "./menu_registry.js";
 
-const CLS_CTX_PANEL =
-  "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border " +
-  "shadow-md outline-none no-focus-ring min-w-[196px] scrollbar-none flex flex-col " +
-  "animate-slideIn p-1 gap-px";
+const TESTID_ATTR = "data-testid";
+const POPUP_TESTID = "context-menu-popup";
+const SUBMENU_POPUP_TESTID = "context-menu-submenu-popup";
+
+export const CLS_CTX_PANEL =
+  "agy-overlay bg-card text-foreground rounded-[10px] border border-border " +
+  "shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col " +
+  "gap-px scrollbar-none animate-slideIn origin-[var(--transform-origin)]";
+
+export const CLS_CTX_ITEM =
+  "agy-overlay-item w-full px-2 py-1 text-left text-compact " +
+  "pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base " +
+  "cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 " +
+  "outline-none no-focus-ring transition-colors select-none flex items-center " +
+  "gap-1.5 rounded-md focus:bg-secondary focus:text-foreground";
+
+export const CLS_CTX_SUBMENU_TRIGGER = CLS_CTX_ITEM + " justify-between";
+export const CLS_CTX_SEP = "h-px my-1 bg-border -mx-1";
+
+export const CONVERSATION_CONTEXT_MENU = Object.freeze({
+  id: "conversation_context_menu",
+  title: "Conversation Actions",
+  targetAttr: "conversation-row",
+  role: "menu",
+  testid: POPUP_TESTID,
+  cls: CLS_CTX_PANEL,
+  panelRect: Object.freeze({ x: 22, y: 209, w: 160, h: 305 }),
+  zIndex: MENU_Z_INDEX,
+  items: Object.freeze([
+    { id: "conv_rename", testid: "conversation-rename-menu-item", kind: "action", label: "Rename", iconId: "pencil", action: "conv:rename", eventId: 1390 },
+    { id: "conv_pin", testid: "conversation-pin-menu-item", kind: "action", label: "Unpin", iconId: "unpin", action: "conv:toggle_pin", eventId: 1391 },
+    { id: "conv_mark_read", testid: "conversation-mark-read-menu-item", kind: "action", label: "Mark Unread", iconId: "mark_unread", action: "conv:mark_unread", eventId: 1392 },
+    { id: "conv_sep_1", kind: "separator" },
+    { id: "conv_open_new_tab", testid: "conversation-open-in-new-tab-menu-item", kind: "action", label: "Open in New Tab", iconId: "open_new_tab", action: "conv:open_new_tab", eventId: 1393 },
+    { id: "conv_copy", testid: "conversation-copy-submenu", kind: "action", label: "Copy", iconId: "copy", hasSubmenu: true, submenuId: "conversation_copy_submenu", action: "conv:copy_submenu", eventId: 1394 },
+    { id: "conv_fork", kind: "action", label: "Fork", iconId: "git_fork", hasSubmenu: true, submenuId: "conversation_fork_submenu", action: "conv:fork_submenu", eventId: 1395 },
+    { id: "conv_split", testid: "conversation-split-submenu", kind: "action", label: "Split", iconId: "split_pane", hasSubmenu: true, submenuId: "conversation_split_submenu", action: "conv:split_submenu", eventId: 1396 },
+    { id: "conv_sep_2", kind: "separator" },
+    { id: "conv_stop", testid: "conversation-stop-menu-item", kind: "action", label: "Stop", iconId: "stop_circle", action: "conv:stop", eventId: 1399 },
+    { id: "conv_archive", testid: "conversation-archive-menu-item", kind: "action", label: "Archive", iconId: "archive", action: "conv:archive", eventId: 1397 },
+    { id: "conv_delete", testid: "conversation-delete-menu-item", kind: "action", label: "Delete", iconId: "trash", destructive: true, action: "conv:delete", eventId: 1398 }
+  ])
+});
+
+export const TABSTRIP_CONTEXT_MENU = Object.freeze({
+  id: "tabstrip_context_menu",
+  title: "Tab Actions",
+  targetAttr: "tabstrip-tab",
+  role: "menu",
+  testid: POPUP_TESTID,
+  cls: CLS_CTX_PANEL,
+  panelRect: Object.freeze({ x: 0, y: 36, w: 180, h: 276 }),
+  zIndex: MENU_Z_INDEX,
+  items: Object.freeze([
+    { id: "tab_rename", testid: "conversation-rename-menu-item", kind: "action", label: "Rename", iconId: "pencil", action: "tab:rename", eventId: 1550 },
+    { id: "tab_unpin", testid: "conversation-pin-menu-item", kind: "action", label: "Unpin", iconId: "unpin", action: "tab:toggle_pin", eventId: 1551 },
+    { id: "tab_sep_1", kind: "separator" },
+    { id: "tab_open_new", testid: "conversation-open-in-new-tab-menu-item", kind: "action", label: "Open in New Tab", iconId: "open_new_tab", action: "tab:open_new", eventId: 1552 },
+    { id: "tab_copy", testid: "conversation-copy-submenu", kind: "action", label: "Copy", iconId: "copy", hasSubmenu: true, submenuId: "conversation_copy_submenu", action: "tab:copy_submenu", eventId: 1553 },
+    { id: "tab_fork", kind: "action", label: "Fork", iconId: "git_fork", hasSubmenu: true, submenuId: "conversation_fork_submenu", action: "tab:fork_submenu", eventId: 1554 },
+    { id: "tab_split", testid: "conversation-split-submenu", kind: "action", label: "Split", iconId: "split_pane", hasSubmenu: true, submenuId: "conversation_split_submenu", action: "tab:split_submenu", eventId: 1555 },
+    { id: "tab_sep_2", kind: "separator" },
+    { id: "tab_close", kind: "action", label: "Close Tab", shortcut: "Ctrl+W", action: "tab:close", eventId: 1556 },
+    { id: "tab_close_others", kind: "action", label: "Close Other Tabs", action: "tab:close_others", eventId: 1557 },
+    { id: "tab_close_right", kind: "action", label: "Close Tabs to the Right", action: "tab:close_right", eventId: 1558 }
+  ])
+});
+
+export const FILES_CONTEXT_MENU = Object.freeze({
+  id: "files_context_menu",
+  title: "File Actions",
+  targetAttr: "files-row",
+  role: "menu",
+  testid: POPUP_TESTID,
+  cls: CLS_CTX_PANEL,
+  panelRect: Object.freeze({ x: 0, y: 0, w: 210, h: 224 }),
+  zIndex: MENU_Z_INDEX,
+  items: Object.freeze([
+    { id: "file_open", kind: "action", label: "Open File", iconId: "open_new_tab", action: "files:open", eventId: 1560 },
+    { id: "file_copy_rel", kind: "action", label: "Copy Relative Path", iconId: "copy", action: "files:copy_rel_path", eventId: 1561 },
+    { id: "file_copy_abs", kind: "action", label: "Copy Full Path", iconId: "copy", action: "files:copy_abs_path", eventId: 1562 },
+    { id: "file_sep_1", kind: "separator" },
+    { id: "file_ask_agent", kind: "action", label: "Ask Agent About File", iconId: "at_sign", action: "files:ask_agent", eventId: 1563 },
+    { id: "file_reveal", kind: "action", label: "Reveal in File Manager", iconId: "folder", action: "ipc:shell.reveal", eventId: 1564 },
+    { id: "file_sep_2", kind: "separator" },
+    { id: "file_rename", kind: "action", label: "Rename", iconId: "pencil", action: "files:rename", eventId: 1565 },
+    { id: "file_delete", kind: "action", label: "Delete", iconId: "trash", destructive: true, action: "files:delete", eventId: 1566 }
+  ])
+});
 
 export const CONTEXT_MENU_REGISTRY = Object.freeze([
   Object.freeze({
@@ -16,6 +104,7 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     title: "Application Menu",
     targetAttr: "app-logo",
     role: "menu",
+    testid: POPUP_TESTID,
     cls: CLS_CTX_PANEL,
     panelRect: Object.freeze({ x: 8, y: 38, w: 240, h: 540 }),
     zIndex: MENU_Z_INDEX,
@@ -49,6 +138,7 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     title: "System Tray",
     targetAttr: "tray",
     role: "menu",
+    testid: POPUP_TESTID,
     cls: CLS_CTX_PANEL,
     panelRect: Object.freeze({ x: 0, y: 0, w: 204, h: 132 }),
     zIndex: MENU_Z_INDEX,
@@ -66,6 +156,7 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     title: "Message Actions",
     targetAttr: "chat-message",
     role: "menu",
+    testid: POPUP_TESTID,
     cls: CLS_CTX_PANEL,
     panelRect: Object.freeze({ x: 0, y: 0, w: 216, h: 224 }),
     zIndex: MENU_Z_INDEX,
@@ -87,6 +178,7 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     title: "Link Actions",
     targetAttr: "link",
     role: "menu",
+    testid: POPUP_TESTID,
     cls: CLS_CTX_PANEL,
     panelRect: Object.freeze({ x: 0, y: 0, w: 224, h: 126 }),
     zIndex: MENU_Z_INDEX,
@@ -104,6 +196,7 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     title: "Table Actions",
     targetAttr: "markdown-table",
     role: "menu",
+    testid: POPUP_TESTID,
     cls: CLS_CTX_PANEL,
     panelRect: Object.freeze({ x: 0, y: 0, w: 196, h: 66 }),
     zIndex: MENU_Z_INDEX,
@@ -118,6 +211,7 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     title: "Media Actions",
     targetAttr: "media",
     role: "menu",
+    testid: POPUP_TESTID,
     cls: CLS_CTX_PANEL,
     panelRect: Object.freeze({ x: 0, y: 0, w: 204, h: 120 }),
     zIndex: MENU_Z_INDEX,
@@ -134,6 +228,7 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     title: "Project Actions",
     targetAttr: "project-row",
     role: "menu",
+    testid: POPUP_TESTID,
     cls: CLS_CTX_PANEL,
     panelRect: Object.freeze({ x: 0, y: 0, w: 224, h: 374 }),
     zIndex: MENU_Z_INDEX,
@@ -160,13 +255,14 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     title: "Copy",
     targetAttr: "conv-copy-sub",
     role: "menu",
+    testid: SUBMENU_POPUP_TESTID,
     cls: CLS_CTX_PANEL,
-    panelRect: Object.freeze({ x: 0, y: 0, w: 224, h: 92 }),
+    panelRect: Object.freeze({ x: 0, y: 0, w: 160, h: 90 }),
     zIndex: MENU_Z_INDEX,
     items: Object.freeze([
-      { id: "ccopy_link", kind: "action", label: "Copy Link", iconId: "copy", action: "conv:copy_link", eventId: 1475 },
-      { id: "ccopy_id", kind: "action", label: "Copy Conversation ID", iconId: "copy", action: "conv:copy_id", eventId: 1476 },
-      { id: "ccopy_transcript", kind: "action", label: "Copy Transcript as Markdown", iconId: "copy", action: "conv:copy_transcript", eventId: 1477 }
+      { id: "ccopy_name", testid: "conversation-copy-conversation-name", kind: "action", label: "Conversation Name", action: "conv:copy_name", eventId: 1475 },
+      { id: "ccopy_id", testid: "conversation-copy-conversation-id", kind: "action", label: "Conversation ID", action: "conv:copy_id", eventId: 1476 },
+      { id: "ccopy_project", testid: "conversation-copy-project-name", kind: "action", label: "Project Name", action: "conv:copy_project", eventId: 1477 }
     ])
   }),
 
@@ -175,13 +271,12 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     title: "Fork",
     targetAttr: "conv-fork-sub",
     role: "menu",
+    testid: SUBMENU_POPUP_TESTID,
     cls: CLS_CTX_PANEL,
-    panelRect: Object.freeze({ x: 0, y: 0, w: 204, h: 92 }),
+    panelRect: Object.freeze({ x: 0, y: 0, w: 160, h: 36 }),
     zIndex: MENU_Z_INDEX,
     items: Object.freeze([
-      { id: "cfork_here", kind: "action", label: "Fork Conversation", iconId: "git_fork", action: "conv:fork_here", eventId: 1480 },
-      { id: "cfork_worktree", kind: "action", label: "Fork in New Worktree", iconId: "git_fork", action: "conv:fork_worktree", eventId: 1481 },
-      { id: "cfork_new_tab", kind: "action", label: "Fork in New Tab", iconId: "open_new_tab", action: "conv:fork_new_tab", eventId: 1482 }
+      { id: "cfork_current", testid: "conversation-fork-fork-in-current-folder", kind: "action", label: "Fork in Current Folder", action: "conv:fork_current_folder", eventId: 1480 }
     ])
   }),
 
@@ -190,13 +285,13 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     title: "Split",
     targetAttr: "conv-split-sub",
     role: "menu",
+    testid: SUBMENU_POPUP_TESTID,
     cls: CLS_CTX_PANEL,
-    panelRect: Object.freeze({ x: 0, y: 0, w: 180, h: 92 }),
+    panelRect: Object.freeze({ x: 0, y: 0, w: 160, h: 63 }),
     zIndex: MENU_Z_INDEX,
     items: Object.freeze([
-      { id: "csplit_right", kind: "action", label: "Split Right", iconId: "split_pane", action: "conv:split_right", eventId: 1485 },
-      { id: "csplit_left", kind: "action", label: "Split Left", iconId: "split_pane", action: "conv:split_left", eventId: 1486 },
-      { id: "csplit_down", kind: "action", label: "Split Down", iconId: "split_pane", action: "conv:split_down", eventId: 1487 }
+      { id: "csplit_right", testid: "conversation-split-split-right", kind: "action", label: "Split Right", action: "conv:split_right", eventId: 1485 },
+      { id: "csplit_down", testid: "conversation-split-split-down", kind: "action", label: "Split Down", action: "conv:split_down", eventId: 1487 }
     ])
   }),
 
@@ -205,6 +300,7 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     title: "Editor Actions",
     targetAttr: "file-viewer",
     role: "menu",
+    testid: POPUP_TESTID,
     cls: CLS_CTX_PANEL,
     panelRect: Object.freeze({ x: 0, y: 0, w: 236, h: 224 }),
     zIndex: MENU_Z_INDEX,
@@ -226,6 +322,7 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     title: "Diff Actions",
     targetAttr: "diff-view",
     role: "menu",
+    testid: POPUP_TESTID,
     cls: CLS_CTX_PANEL,
     panelRect: Object.freeze({ x: 0, y: 0, w: 224, h: 196 }),
     zIndex: MENU_Z_INDEX,
@@ -245,6 +342,7 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     title: "Terminal Actions",
     targetAttr: "terminal",
     role: "menu",
+    testid: POPUP_TESTID,
     cls: CLS_CTX_PANEL,
     panelRect: Object.freeze({ x: 0, y: 0, w: 216, h: 196 }),
     zIndex: MENU_Z_INDEX,
@@ -264,6 +362,7 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     title: "Tool Call Actions",
     targetAttr: "tool-call-card",
     role: "menu",
+    testid: POPUP_TESTID,
     cls: CLS_CTX_PANEL,
     panelRect: Object.freeze({ x: 0, y: 0, w: 224, h: 196 }),
     zIndex: MENU_Z_INDEX,
@@ -283,6 +382,7 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     title: "Agent Actions",
     targetAttr: "agent-row",
     role: "menu",
+    testid: POPUP_TESTID,
     cls: CLS_CTX_PANEL,
     panelRect: Object.freeze({ x: 0, y: 0, w: 236, h: 196 }),
     zIndex: MENU_Z_INDEX,
@@ -302,6 +402,7 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     title: "Worktree Selector",
     targetAttr: "jj-worktree",
     role: "menu",
+    testid: POPUP_TESTID,
     cls: CLS_CTX_PANEL + " w-80",
     panelRect: Object.freeze({ x: 0, y: 0, w: 320, h: 108 }),
     zIndex: MENU_Z_INDEX,
@@ -314,10 +415,32 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
   })
 ]);
 
-export const ALL_MENUS = Object.freeze([...MENU_REGISTRY, ...CONTEXT_MENU_REGISTRY]);
+const EXTRA_CONTEXT_MENUS = Object.freeze([
+  CONVERSATION_CONTEXT_MENU,
+  TABSTRIP_CONTEXT_MENU,
+  FILES_CONTEXT_MENU
+]);
+
+export const ALL_MENUS = Object.freeze([
+  ...MENU_REGISTRY,
+  ...CONTEXT_MENU_REGISTRY,
+  ...EXTRA_CONTEXT_MENUS
+]);
+
+export function findContextMenuById(id) {
+  return (
+    EXTRA_CONTEXT_MENUS.find((m) => m.id === id) ||
+    CONTEXT_MENU_REGISTRY.find((m) => m.id === id) ||
+    null
+  );
+}
 
 export function findContextMenuByTarget(targetAttr) {
-  return CONTEXT_MENU_REGISTRY.find((m) => m.targetAttr === targetAttr) || null;
+  return (
+    EXTRA_CONTEXT_MENUS.find((m) => m.targetAttr === targetAttr) ||
+    CONTEXT_MENU_REGISTRY.find((m) => m.targetAttr === targetAttr) ||
+    null
+  );
 }
 
 export function executeMenuAction(action, detail = {}) {
@@ -330,7 +453,15 @@ export function executeMenuAction(action, detail = {}) {
     }
   } else if (action.startsWith("url:")) {
     if (typeof window !== "undefined") window.open(action.slice(4), "_blank", "noopener,noreferrer");
-  } else if (action === "page:copy" || action.endsWith(":copy") || action.endsWith(":copy_message") || action.endsWith(":copy_url")) {
+  } else if (
+    action === "page:copy" ||
+    action.endsWith(":copy") ||
+    action.endsWith(":copy_message") ||
+    action.endsWith(":copy_url") ||
+    action === "conv:copy_name" ||
+    action === "conv:copy_id" ||
+    action === "conv:copy_project"
+  ) {
     const text = detail.text || (typeof window !== "undefined" ? String(window.getSelection?.() || "") : "");
     if (text && typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(text).catch(() => {});
@@ -344,6 +475,309 @@ export function executeMenuAction(action, detail = {}) {
   return true;
 }
 
+function makeVerbatimIconSpan(iconId) {
+  const html = iconId ? MENU_ICONS[iconId] : null;
+  if (!html) return null;
+  const span = document.createElement("span");
+  span.className = "shrink-0 flex items-center";
+  span.innerHTML = html;
+  return span;
+}
+
+function buildVerbatimMenuPopup(def, opts = {}) {
+  const isNested = !!opts.nested;
+  const onClose = typeof opts.onClose === "function" ? opts.onClose : () => {};
+  const contextDetail = opts.context || {};
+
+  const popup = document.createElement("div");
+  popup.setAttribute("data-side", isNested ? "right" : (opts.side || "bottom"));
+  popup.setAttribute("data-align", opts.align || "start");
+  if (isNested) {
+    popup.setAttribute("data-closed", "");
+    popup.setAttribute("data-nested", "");
+  } else {
+    popup.setAttribute("data-open", "");
+  }
+  popup.setAttribute("tabindex", "-1");
+  popup.setAttribute("data-base-ui-focusable", "");
+  popup.setAttribute("role", def.role || "menu");
+  popup.setAttribute("aria-orientation", "vertical");
+  const tid = isNested ? SUBMENU_POPUP_TESTID : (def.testid || POPUP_TESTID);
+  if (tid) popup.setAttribute(TESTID_ATTR, tid);
+  popup.className = def.cls || CLS_CTX_PANEL;
+  popup.dataset.menuId = def.id;
+
+  const openSubmenus = [];
+  const closeAllSubmenus = () => {
+    for (const entry of openSubmenus) {
+      entry.trigger.setAttribute("aria-expanded", "false");
+      entry.wrap.setAttribute("hidden", "");
+      entry.wrap.setAttribute("data-closed", "");
+      entry.wrap.removeAttribute("data-open");
+      entry.wrap.style.opacity = "0";
+      entry.wrap.style.pointerEvents = "none";
+      entry.subPopup.setAttribute("data-closed", "");
+      entry.subPopup.removeAttribute("data-open");
+    }
+  };
+
+  const focusableItems = [];
+
+  for (const item of def.items || []) {
+    if (item.kind === "separator") {
+      const sep = document.createElement("div");
+      sep.setAttribute("data-orientation", "horizontal");
+      sep.setAttribute("role", "separator");
+      sep.setAttribute("aria-orientation", "horizontal");
+      sep.className = CLS_CTX_SEP;
+      popup.appendChild(sep);
+      continue;
+    }
+
+    if (item.kind === "header") {
+      const hdr = document.createElement("div");
+      hdr.setAttribute("role", "presentation");
+      hdr.className = "px-2 py-1 text-xs font-medium text-muted-foreground select-none";
+      hdr.textContent = item.label || "";
+      popup.appendChild(hdr);
+      continue;
+    }
+
+    const row = document.createElement("div");
+    row.setAttribute("role", item.role || "menuitem");
+    row.setAttribute("tabindex", "-1");
+    if (item.testid) row.setAttribute(TESTID_ATTR, item.testid);
+    row.className = item.hasSubmenu ? CLS_CTX_SUBMENU_TRIGGER : CLS_CTX_ITEM;
+    row.dataset.itemId = item.id;
+    if (item.disabled) {
+      row.setAttribute("aria-disabled", "true");
+      row.setAttribute("data-disabled", "");
+    }
+    if (item.kind === "checkbox" || item.kind === "radio") {
+      row.setAttribute("aria-checked", item.checked ? "true" : "false");
+    }
+
+    if (item.hasSubmenu) {
+      row.setAttribute("aria-haspopup", "menu");
+      row.setAttribute("aria-expanded", "false");
+      const left = document.createElement("div");
+      left.className = "flex items-center gap-1.5 min-w-0";
+      const ic = makeVerbatimIconSpan(item.iconId);
+      if (ic) left.appendChild(ic);
+      const lbl = document.createElement("span");
+      lbl.className = "truncate";
+      lbl.textContent = item.label || "";
+      left.appendChild(lbl);
+      row.appendChild(left);
+      if (MENU_ICONS.chevron_right_16) {
+        row.insertAdjacentHTML("beforeend", MENU_ICONS.chevron_right_16);
+      }
+    } else {
+      const ic = makeVerbatimIconSpan(item.iconId);
+      if (ic) row.appendChild(ic);
+      const lbl = document.createElement("span");
+      lbl.className = "truncate";
+      lbl.textContent = item.label || "";
+      row.appendChild(lbl);
+      if (item.shortcut) {
+        const sc = document.createElement("span");
+        sc.className = "ml-auto pl-4 text-xs text-muted-foreground";
+        sc.textContent = item.shortcut;
+        row.appendChild(sc);
+      }
+      if (item.checked && MENU_ICONS.check) {
+        const ck = document.createElement("span");
+        ck.className = "shrink-0 flex items-center ml-auto";
+        ck.innerHTML = MENU_ICONS.check;
+        row.appendChild(ck);
+      }
+    }
+
+    focusableItems.push(row);
+    popup.appendChild(row);
+
+    const subDef = item.hasSubmenu && item.submenuId ? findContextMenuById(item.submenuId) : null;
+    if (subDef) {
+      const wrap = document.createElement("div");
+      wrap.setAttribute("data-closed", "");
+      wrap.setAttribute("data-side", "right");
+      wrap.setAttribute("data-align", "start");
+      wrap.setAttribute("data-nested", "");
+      wrap.setAttribute("role", "presentation");
+      wrap.setAttribute("hidden", "");
+      wrap.className = "z-[8000]";
+      wrap.style.position = "fixed";
+      wrap.style.left = "0px";
+      wrap.style.top = "0px";
+      wrap.style.opacity = "0";
+      wrap.style.pointerEvents = "none";
+      wrap.style.transform = "translate(0px, 0px)";
+
+      const subPopup = buildVerbatimMenuPopup(subDef, {
+        nested: true,
+        onClose,
+        context: contextDetail
+      });
+      wrap.appendChild(subPopup);
+      popup.appendChild(wrap);
+
+      const entry = { trigger: row, wrap, subPopup };
+      openSubmenus.push(entry);
+
+      const openThisSubmenu = () => {
+        closeAllSubmenus();
+        const r = row.getBoundingClientRect();
+        const vw = typeof window !== "undefined" ? window.innerWidth : 1829;
+        const vh = typeof window !== "undefined" ? window.innerHeight : 983;
+        const subW = subDef.panelRect?.w || 160;
+        const subH = subDef.panelRect?.h || 90;
+        let sx = Math.round(r.right + 2);
+        if (sx + subW > vw - 8) sx = Math.max(8, Math.round(r.left - subW - 2));
+        const sy = Math.max(8, Math.min(vh - subH - 8, Math.round(r.top - 4)));
+        wrap.removeAttribute("hidden");
+        wrap.removeAttribute("data-closed");
+        wrap.setAttribute("data-open", "");
+        wrap.style.opacity = "1";
+        wrap.style.pointerEvents = "auto";
+        wrap.style.transform = `translate(${sx}px, ${sy}px)`;
+        subPopup.removeAttribute("data-closed");
+        subPopup.setAttribute("data-open", "");
+        row.setAttribute("aria-expanded", "true");
+      };
+
+      row.addEventListener("pointerenter", openThisSubmenu);
+      row.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        openThisSubmenu();
+      });
+    } else {
+      row.addEventListener("pointerenter", () => {
+        closeAllSubmenus();
+        if (!item.disabled) row.focus({ preventScroll: true });
+      });
+      row.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        if (item.disabled) return;
+        if (item.action) {
+          executeMenuAction(item.action, {
+            menuId: def.id,
+            itemId: item.id,
+            label: item.label || "",
+            eventId: item.eventId || 0,
+            ...contextDetail
+          });
+        }
+        onClose();
+      });
+    }
+  }
+
+  popup.addEventListener("keydown", (ev) => {
+    const enabled = focusableItems.filter((el) => el.getAttribute("aria-disabled") !== "true");
+    if (!enabled.length) return;
+    const cur = enabled.indexOf(document.activeElement);
+    if (ev.key === "ArrowDown") {
+      ev.preventDefault();
+      enabled[(cur + 1) % enabled.length].focus({ preventScroll: true });
+    } else if (ev.key === "ArrowUp") {
+      ev.preventDefault();
+      enabled[(cur - 1 + enabled.length) % enabled.length].focus({ preventScroll: true });
+    } else if (ev.key === "Enter" || ev.key === " ") {
+      if (cur >= 0) {
+        ev.preventDefault();
+        enabled[cur].click();
+      }
+    } else if (ev.key === "Escape") {
+      ev.preventDefault();
+      onClose();
+    }
+  });
+
+  return popup;
+}
+
+export function renderContextMenu(def, opts = {}) {
+  const positioner = document.createElement("div");
+  positioner.setAttribute("role", "presentation");
+  positioner.setAttribute("data-side", opts.side || "bottom");
+  positioner.setAttribute("data-align", opts.align || "start");
+  positioner.setAttribute("data-open", "");
+  positioner.style.position = "fixed";
+  positioner.style.zIndex = String(def.zIndex || MENU_Z_INDEX);
+
+  const vw = typeof window !== "undefined" ? window.innerWidth : 1829;
+  const vh = typeof window !== "undefined" ? window.innerHeight : 983;
+  const w = def.panelRect?.w || 160;
+  const h = def.panelRect?.h || 240;
+  const rawX = typeof opts.x === "number" ? opts.x : (def.panelRect?.x || 22);
+  const rawY = typeof opts.y === "number" ? opts.y : (def.panelRect?.y || 209);
+  const left = Math.max(8, Math.min(vw - w - 8, Math.round(rawX)));
+  const top = Math.max(8, Math.min(vh - h - 8, Math.round(rawY)));
+  positioner.style.left = `${left}px`;
+  positioner.style.top = `${top}px`;
+
+  const popup = buildVerbatimMenuPopup(def, opts);
+  positioner.appendChild(popup);
+  return positioner;
+}
+
+function resolveContextMenuForElement(el) {
+  if (!(el instanceof Element)) return null;
+
+  const explicit = el.closest("[data-ctx-target]");
+  if (explicit) {
+    const def = findContextMenuByTarget(explicit.getAttribute("data-ctx-target"));
+    if (def) return { def, host: explicit };
+  }
+
+  let cur = el;
+  while (cur && cur !== document.body) {
+    const tid = cur.getAttribute(TESTID_ATTR) || "";
+    if (tid === "conversation-row-sidebar" || cur.classList.contains("agy-sidebar-row") || cur.classList.contains("csg-sidebar-row")) {
+      return { def: CONVERSATION_CONTEXT_MENU, host: cur };
+    }
+    if (cur.classList.contains("agy-tab") && cur.closest("#agy-browser-tabstrip")) {
+      return { def: TABSTRIP_CONTEXT_MENU, host: cur };
+    }
+    if (cur.hasAttribute("data-project-row") || (cur.tagName === "BUTTON" && cur.closest("#csg-projects-list"))) {
+      return { def: findContextMenuById("project_row_context_menu"), host: cur };
+    }
+    if (cur.classList.contains("csg-msg") || cur.classList.contains("csg-msg-user") || cur.classList.contains("csg-msg-assistant")) {
+      return { def: findContextMenuById("chat_message_context_menu"), host: cur };
+    }
+    if (cur.classList.contains("csg-tool-group-collapsible") || cur.hasAttribute("data-tool-call")) {
+      return { def: findContextMenuById("tool_call_card_context_menu"), host: cur };
+    }
+    if (cur.classList.contains("csg-files-tree") || cur.getAttribute("data-surface") === "files") {
+      return { def: FILES_CONTEXT_MENU, host: cur };
+    }
+    if (cur.classList.contains("csg-diff-view") || cur.getAttribute("data-surface") === "diff") {
+      return { def: findContextMenuById("diff_view_context_menu"), host: cur };
+    }
+    if (cur.classList.contains("csg-file-viewer") || cur.classList.contains("monaco-editor") || cur.getAttribute("data-surface") === "editor") {
+      return { def: findContextMenuById("file_viewer_context_menu"), host: cur };
+    }
+    if (cur.classList.contains("csg-terminal") || cur.classList.contains("xterm") || cur.getAttribute("data-surface") === "terminal") {
+      return { def: findContextMenuById("terminal_context_menu"), host: cur };
+    }
+    if (cur.classList.contains("csg-agent-row") || cur.hasAttribute("data-agent-row")) {
+      return { def: findContextMenuById("agent_row_context_menu"), host: cur };
+    }
+    if (cur.tagName === "TABLE") {
+      return { def: findContextMenuById("markdown_table_menu"), host: cur };
+    }
+    if (cur.tagName === "IMG" && (cur.classList.contains("csg-att-thumb") || cur.hasAttribute("data-media"))) {
+      return { def: findContextMenuById("media_overflow_menu"), host: cur };
+    }
+    if (cur.tagName === "A" && cur.hasAttribute("href")) {
+      return { def: findContextMenuById("link_context_menu"), host: cur };
+    }
+    cur = cur.parentElement;
+  }
+
+  return null;
+}
+
 export function bindContextMenus(rootEl = document.body) {
   let activeEl = null;
   const close = () => {
@@ -352,27 +786,47 @@ export function bindContextMenus(rootEl = document.body) {
       activeEl = null;
     }
   };
-  rootEl.addEventListener("contextmenu", (ev) => {
-    const host = ev.target instanceof Element ? ev.target.closest("[data-ctx-target]") : null;
-    if (!host) return;
-    const def = findContextMenuByTarget(host.getAttribute("data-ctx-target"));
-    if (!def) return;
-    ev.preventDefault();
+
+  const open = (menuIdOrDef, x, y, context = {}) => {
+    const def = typeof menuIdOrDef === "string" ? findContextMenuById(menuIdOrDef) : menuIdOrDef;
+    if (!def) return null;
     close();
-    const menuEl = renderMenu(def, { absolute: true, open: true });
-    menuEl.style.position = "fixed";
-    const x = Math.min(ev.clientX, Math.max(8, window.innerWidth - def.panelRect.w - 8));
-    const y = Math.min(ev.clientY, Math.max(8, window.innerHeight - def.panelRect.h - 8));
-    menuEl.style.left = `${x}px`;
-    menuEl.style.top = `${y}px`;
-    document.body.appendChild(menuEl);
-    activeEl = menuEl;
+    const pos = renderContextMenu(def, { x, y, onClose: close, context });
+    document.body.appendChild(pos);
+    activeEl = pos;
+    return pos;
+  };
+
+  rootEl.addEventListener("contextmenu", (ev) => {
+    const resolved = resolveContextMenuForElement(ev.target);
+    if (!resolved || !resolved.def) return;
+    ev.preventDefault();
+    open(resolved.def, ev.clientX, ev.clientY, {
+      targetText: (resolved.host.textContent || "").trim().slice(0, 120),
+      conversationId: resolved.host.getAttribute("data-conversation-id") || resolved.host.getAttribute("data-id") || ""
+    });
   });
+
   document.addEventListener("pointerdown", (ev) => {
     if (activeEl && !activeEl.contains(ev.target)) close();
   });
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape") close();
   });
-  return { close };
+
+  if (typeof window !== "undefined") {
+    window.CsgContextMenus = {
+      open,
+      close,
+      renderContextMenu,
+      findContextMenuById,
+      findContextMenuByTarget,
+      CONTEXT_MENU_REGISTRY,
+      CONVERSATION_CONTEXT_MENU,
+      TABSTRIP_CONTEXT_MENU,
+      FILES_CONTEXT_MENU
+    };
+  }
+
+  return { open, close };
 }

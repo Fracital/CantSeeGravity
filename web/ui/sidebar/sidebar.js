@@ -214,11 +214,17 @@ export function mountSidebar(container, initialData = {}) {
     sidebarWidth: 256,
   };
 
+  function isValidWorkspaceProjectName(name) {
+    const s = String(name || "").trim();
+    return Boolean(s) && !s.includes("/");
+  }
+
   function renderProjectList() {
-    if (state.projects.length === 0) {
+    const visibleProjects = state.projects.filter((p) => p && isValidWorkspaceProjectName(p.name));
+    if (visibleProjects.length === 0) {
       return `<div class="px-2 py-2 text-xs text-muted-foreground select-none" data-empty-section="projects">No projects</div>`;
     }
-    return state.projects
+    return visibleProjects
       .map((proj) => {
         const active = proj.id === state.activeProjectId ? ' data-active="true"' : "";
         return `
@@ -1150,10 +1156,10 @@ if (typeof document !== "undefined") {
         if (!p) return null;
         if (typeof p === "string") {
           const name = p.trim();
-          return name ? { id: `proj-${name}`, name, path: "", href: `/p/${encodeURIComponent(name)}` } : null;
+          return name && !name.includes("/") ? { id: `proj-${name}`, name, path: "", href: `/p/${encodeURIComponent(name)}` } : null;
         }
         const name = String(p.name || p.id || "").trim();
-        if (!name) return null;
+        if (!name || name.includes("/")) return null;
         return {
           id: String(p.id || `proj-${name}`),
           name,
@@ -1162,29 +1168,75 @@ if (typeof document !== "undefined") {
         };
       };
 
+      let activeConvId = "";
+      let activeProjId = "";
+      const collapsedProjects = new Set();
+      try {
+        activeConvId = new URLSearchParams(window.location.search).get("c") || "";
+      } catch (_) {}
+
+      const syncActiveRowHighlight = (convId) => {
+        activeConvId = String(convId || "");
+        if (!shellConvList) return;
+        shellConvList.querySelectorAll('[data-testid="conversation-row-sidebar"]').forEach((el) => {
+          const isSel = Boolean(activeConvId && el.dataset.cascadeId === activeConvId);
+          el.dataset.selected = isSel ? "true" : "false";
+          el.classList.toggle("bg-sidebar-secondary", isSel);
+          el.classList.toggle("text-foreground", isSel);
+        });
+      };
+
+      const bindSectionToggle = (sectionKey, listEl) => {
+        if (!listEl) return;
+        const btn = document.querySelector(`[data-sidebar-section-toggle="${sectionKey}"]`);
+        if (!btn || btn.dataset.csgToggleBound === "1") return;
+        btn.dataset.csgToggleBound = "1";
+        btn.addEventListener("click", () => {
+          const expanded = btn.getAttribute("aria-expanded") !== "false";
+          const next = !expanded;
+          btn.setAttribute("aria-expanded", next ? "true" : "false");
+          listEl.style.display = next ? "" : "none";
+          const chev = btn.querySelector("svg");
+          if (chev) chev.style.transform = next ? "" : "rotate(-90deg)";
+        });
+      };
+      bindSectionToggle("projects", shellProjList);
+      bindSectionToggle("conversations", shellConvList);
+
       const renderProjectsIntoShell = (projects = []) => {
         if (!shellProjList || !Array.isArray(projects)) return;
         const norm = projects.map(normalizeProject).filter(Boolean);
         if (norm.length === 0) return;
         shellProjList.innerHTML = norm
-          .map(
-            (proj) => `
+          .map((proj) => {
+            const isExpanded = !collapsedProjects.has(proj.id);
+            const isSel = activeProjId === proj.id;
+            const rowCls = isSel
+              ? `${AGY_SIDEBAR_ROW} bg-sidebar-secondary text-foreground`
+              : AGY_SIDEBAR_ROW;
+            return `
               <div class="pb-[1px]" data-project-id="${escapeHtml(proj.id)}">
-                <div class="${AGY_SIDEBAR_ROW}" style="--row-bg: var(--sidebar);">
-                  <a href="${escapeHtml(proj.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}"></a>
+                <div class="${rowCls}" data-selected="${isSel ? "true" : "false"}" style="--row-bg: var(--sidebar);">
+                  <a href="${escapeHtml(proj.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}" draggable="false"></a>
                   <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
+                    <span class="shrink-0 flex items-center text-muted-foreground transition-transform duration-150" data-project-chevron="1" style="${isExpanded ? "" : "transform:rotate(-90deg);"}">${svgHtml("chevronDown", 12)}</span>
                     <span class="shrink-0 flex items-center text-muted-foreground">${svgHtml("folder", 16)}</span>
                     <span class="truncate text-secondary-foreground group-hover:text-foreground flex-1 min-w-0">${escapeHtml(proj.name)}</span>
                   </div>
                 </div>
-              </div>`
-          )
+              </div>`;
+          })
           .join("");
         shellProjList.querySelectorAll("[data-project-id] a").forEach((a) => {
           a.addEventListener("click", (ev) => {
             ev.preventDefault();
-            const pid = a.closest("[data-project-id]").dataset.projectId;
+            const wrap = a.closest("[data-project-id]");
+            const pid = wrap.dataset.projectId;
+            if (collapsedProjects.has(pid)) collapsedProjects.delete(pid);
+            else collapsedProjects.add(pid);
+            activeProjId = pid;
             const proj = norm.find((x) => x.id === pid) || null;
+            renderProjectsIntoShell(norm);
             notifyCore(SIDEBAR_EVENTS.selectProject, pid);
             window.dispatchEvent(new CustomEvent("csg:open-project", { detail: { projectId: pid, project: proj } }));
           });
@@ -1197,21 +1249,25 @@ if (typeof document !== "undefined") {
         if (norm.length === 0) return;
         shellConvList.innerHTML = norm
           .map((row) => {
+            const isSel = Boolean(activeConvId && row.id === activeConvId);
+            const rowCls = isSel
+              ? `${AGY_SIDEBAR_ROW} bg-sidebar-secondary text-foreground`
+              : AGY_SIDEBAR_ROW;
             const statusHtml = row.loading
-              ? `<div class="${AGY_ROW_STATUS}"><span data-testid="status-loading-spinner" class="grid place-content-center shrink-0 opacity-70" aria-label="Running"><span class="inline-block h-3.5 w-3.5 rounded-full border-2 border-muted-foreground border-t-transparent animate-spin"></span></span></div>`
+              ? `<div class="${AGY_ROW_STATUS}"><span aria-hidden="true" class="grid place-content-center shrink-0 opacity-70" data-testid="status-loading-spinner" style="width:16px;height:16px;grid-template-columns:repeat(2,4px);gap:2px;"><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out 0s infinite normal none running agentStateDot;"></span><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out -1.05s infinite normal none running agentStateDot;"></span><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out -0.35s infinite normal none running agentStateDot;"></span><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out -0.7s infinite normal none running agentStateDot;"></span></span></div>`
               : row.unread
-                ? `<div class="${AGY_ROW_STATUS}"><div data-testid="status-unread-dot" data-tone="primary" class="relative flex items-center justify-center" style="width:16px;height:16px;"><div class="absolute h-3.5 w-3.5 bg-primary rounded-full opacity-10"></div><div class="h-1.5 w-1.5 bg-primary rounded-full"></div></div></div>`
+                ? `<div class="${AGY_ROW_STATUS}"><div data-testid="status-unread-dot" class="relative flex items-center justify-center" style="width:16px;height:16px;"><div class="absolute h-3.5 w-3.5 bg-primary rounded-full opacity-10"></div><div class="h-1.5 w-1.5 bg-primary rounded-full"></div></div></div>`
                 : row.age
-                  ? `<div class="${AGY_ROW_STATUS}"><span class="text-sm text-foreground opacity-60 min-w-4 shrink-0 text-right tabular-nums">${escapeHtml(row.age)}</span></div>`
+                  ? `<div class="${AGY_ROW_STATUS}"><span data-screenshot-volatile="true" class="text-sm text-foreground opacity-60 min-w-4 shrink-0 text-right tabular-nums">${escapeHtml(row.age)}</span></div>`
                   : "";
             return `
               <div class="pb-[1px]">
-                <div draggable="true" data-testid="conversation-row-sidebar" data-row-id="${escapeHtml(row.id)}" class="${AGY_SIDEBAR_ROW}" style="--row-bg: var(--sidebar);">
-                  <a href="${escapeHtml(row.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(row.title)}"></a>
+                <div draggable="true" data-testid="conversation-row-sidebar" data-cascade-id="${escapeHtml(row.id)}" data-row-id="${escapeHtml(row.id)}" data-pinned="${row.pinned ? "true" : "false"}" data-subtext="" data-selected="${isSel ? "true" : "false"}" class="${rowCls}" style="--row-bg: var(--sidebar);">
+                  <a href="${escapeHtml(row.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(row.title)}" draggable="false"></a>
                   <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
                     <div class="flex flex-col items-start min-w-0 transition-opacity w-full text-secondary-foreground group-hover:text-foreground">
                       <div class="flex items-center gap-1.5 min-w-0 w-full">
-                        <span class="truncate inline-block text-left w-full">${escapeHtml(row.title)}</span>
+                        <span class="truncate inline-block truncate text-left w-full">${escapeHtml(row.title)}</span>
                       </div>
                     </div>
                   </div>
@@ -1219,7 +1275,7 @@ if (typeof document !== "undefined") {
                     <div class="relative flex items-center min-h-[1lh]">
                       <div class="${AGY_ROW_ACTIONS}" style="background: linear-gradient(to right, transparent 0%, var(--row-bg) 25%);">
                         <button type="button" class="${AGY_ICON_BTN_MD}" data-testid="conversation-archive-button" data-action="archive" data-row-id="${escapeHtml(row.id)}" aria-label="Archive conversation">${svgHtml("archive", 16)}</button>
-                        <button type="button" class="${AGY_ICON_BTN_MD}" data-testid="conversation-kebab" data-action="kebab" data-row-id="${escapeHtml(row.id)}" aria-label="More options">${svgHtml("moreVert", 16)}</button>
+                        <button type="button" class="${AGY_ICON_BTN_MD}" data-testid="conversation-kebab" data-action="kebab" data-row-id="${escapeHtml(row.id)}" aria-label="More options" aria-haspopup="menu" aria-expanded="false">${svgHtml("moreVert", 16)}</button>
                       </div>
                       ${statusHtml}
                     </div>
@@ -1233,11 +1289,30 @@ if (typeof document !== "undefined") {
             ev.preventDefault();
             const rid = a.closest("[data-row-id]").dataset.rowId;
             const row = norm.find((x) => x.id === rid) || null;
+            syncActiveRowHighlight(rid);
             notifyCore(SIDEBAR_EVENTS.selectRow, rid);
             window.dispatchEvent(new CustomEvent("csg:open-conversation", { detail: { conversationId: rid, row } }));
           });
         });
+        shellConvList.querySelectorAll('[data-testid="conversation-archive-button"]').forEach((btn) => {
+          btn.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const rid = btn.dataset.rowId;
+            notifyCore(SIDEBAR_EVENTS.archiveRow, rid);
+            const idx = norm.findIndex((x) => x.id === rid);
+            if (idx !== -1) {
+              norm.splice(idx, 1);
+              renderIntoShell(norm);
+            }
+          });
+        });
       };
+
+      window.addEventListener("csg:open-conversation", (ev) => {
+        const d = ev.detail || {};
+        if (d.conversationId) syncActiveRowHighlight(d.conversationId);
+      });
 
       const applyPayload = (d) => {
         if (!d || typeof d !== "object") return;

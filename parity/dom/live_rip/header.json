@@ -187,7 +187,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rfi:",
+          "id": "base-ui-:rq:",
           "testid": "titlebar-more-actions",
           "role": null,
           "ariaLabel": "More actions",
@@ -233,7 +233,7 @@
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rfi:",
+            "id": "base-ui-:rq:",
             "data-no-drag": "",
             "aria-expanded": "false",
             "style": "app-region: no-drag;"
@@ -527,7 +527,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary",
             "aria-label": "Hotbox",
-            "data-tooltip-id": "67b68975-d864-446e-85b4-f2598afa2186",
+            "data-tooltip-id": "585f426d-2461-4f84-a0b1-7ff3af5005df",
             "data-testid": "titlebar-extension-shortcut",
             "data-sidecar-id": "john-book/john_book",
             "data-sidecar-path": "/",
@@ -731,14 +731,12 @@
           }
         },
         {
-          "tag": "span",
+          "tag": "svg",
           "id": null,
           "testid": null,
           "role": null,
           "ariaLabel": null,
-          "classList": [
-            "flex"
-          ],
+          "classList": [],
           "rect": [
             1766,
             11,
@@ -748,11 +746,15 @@
           "visible": true,
           "text": "",
           "attrs": {
-            "class": "flex",
-            "style": "width: 18px; height: 18px;"
+            "xmlns": "http://www.w3.org/2000/svg",
+            "width": "18",
+            "height": "18",
+            "viewBox": "0 -960 960 960",
+            "fill": "currentColor",
+            "aria-hidden": "true"
           },
           "style": {
-            "display": "flex",
+            "display": "block",
             "position": "static",
             "flexDirection": "row",
             "alignItems": "normal",
@@ -778,58 +780,48 @@
             "fontWeight": "450",
             "lineHeight": "20px",
             "opacity": "1",
-            "overflow": "visible",
+            "overflow": "hidden",
             "zIndex": "auto"
           }
         },
         {
-          "tag": "div",
+          "tag": "path",
           "id": null,
           "testid": null,
           "role": null,
           "ariaLabel": null,
-          "classList": [
-            "text-muted-foreground",
-            "flex",
-            "items-center",
-            "justify-center",
-            "flex-shrink-0",
-            "overflow-hidden",
-            "w-full",
-            "h-full",
-            "rounded-sm"
-          ],
+          "classList": [],
           "rect": [
-            1766,
-            11,
-            18,
-            18
+            1768.63,
+            12.17,
+            13.5,
+            14.25
           ],
           "visible": true,
           "text": "",
           "attrs": {
-            "class": "text-muted-foreground flex items-center justify-center flex-shrink-0 overflow-hidden w-full h-full rounded-sm"
+            "d": "M208.85-197.69H713.46q3.85,0 6.35-2.69t2.5-6.54V-359q0-11 5.88-20.23t16.5-13.08l14.54-6.77q18.31-6.85 29.54-23.54T800-46..."
           },
           "style": {
-            "display": "flex",
+            "display": "inline",
             "position": "static",
             "flexDirection": "row",
-            "alignItems": "center",
-            "justifyContent": "center",
+            "alignItems": "normal",
+            "justifyContent": "normal",
             "gap": "normal",
-            "width": "18px",
-            "height": "18px",
-            "minHeight": "auto",
+            "width": "auto",
+            "height": "auto",
+            "minHeight": "0px",
             "padding": "0px",
             "margin": "0px",
-            "color": "rgb(135, 136, 143)",
+            "color": "rgb(188, 189, 198)",
             "backgroundColor": "rgba(0, 0, 0, 0)",
             "backgroundImage": "none",
             "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
             "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
             "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
             "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "4px",
+            "borderRadius": "0px",
             "boxShadow": "none",
             "backdropFilter": "none",
             "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
@@ -837,7 +829,7 @@
             "fontWeight": "450",
             "lineHeight": "20px",
             "opacity": "1",
-            "overflow": "hidden",
+            "overflow": "visible",
             "zIndex": "auto"
           }
         }

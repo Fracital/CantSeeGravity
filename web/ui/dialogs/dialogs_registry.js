@@ -32,6 +32,68 @@ export const SETTINGS_MODAL_REF = Object.freeze({
   source: "parity/dom/menus/diffs/08_settings_modal.json",
 });
 
+export const VERBATIM_DROPDOWN_CLASSES = Object.freeze({
+  menu: "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] scrollbar-none flex flex-col animate-slideIn origin-[var(--transform-origin)] overflow-y-auto max-h-[min(var(--available-height,calc(100dvh-16px)),calc(100dvh-16px))] p-1 gap-px",
+  group: "flex flex-col gap-px",
+  heading: "text-sm px-2 pb-1 text-muted-foreground font-medium select-none",
+  item: "agy-overlay-item group w-full pr-2 pl-2 text-left text-compact cursor-pointer data-[disabled]:cursor-not-allowed outline-none no-focus-ring transition-colors select-none flex items-center rounded-md pointer-coarse:min-h-11 data-[disabled]:opacity-50 py-1 gap-1.5 focus:bg-secondary focus:text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground text-secondary-foreground justify-between data-[checked]:text-foreground",
+  label: "min-w-0 truncate",
+  settingsSearchResults: "m-0 p-0 list-none flex flex-col gap-0.5",
+});
+
+export function buildVerbatimDropdownMenu({ ariaLabel, heading, items = [], extraMenuClasses = "" }) {
+  const menu = document.createElement("div");
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-orientation", "vertical");
+  if (ariaLabel) menu.setAttribute("aria-label", ariaLabel);
+  menu.setAttribute("tabindex", "-1");
+  menu.className = extraMenuClasses
+    ? `${VERBATIM_DROPDOWN_CLASSES.menu} ${extraMenuClasses}`
+    : VERBATIM_DROPDOWN_CLASSES.menu;
+
+  const group = document.createElement("div");
+  group.setAttribute("role", "group");
+  group.className = VERBATIM_DROPDOWN_CLASSES.group;
+
+  if (heading) {
+    const hdr = document.createElement("div");
+    hdr.setAttribute("role", "presentation");
+    hdr.className = VERBATIM_DROPDOWN_CLASSES.heading;
+    hdr.textContent = heading;
+    group.appendChild(hdr);
+  }
+
+  const listGroup = document.createElement("div");
+  listGroup.setAttribute("role", "group");
+  listGroup.className = VERBATIM_DROPDOWN_CLASSES.group;
+
+  for (const item of items) {
+    const row = document.createElement("div");
+    row.setAttribute("role", item.role || "menuitem");
+    row.setAttribute("tabindex", item.active ? "0" : "-1");
+    if (item.checked !== undefined) {
+      row.setAttribute("aria-checked", item.checked ? "true" : "false");
+      row.setAttribute(item.checked ? "data-checked" : "data-unchecked", "");
+    }
+    if (item.testid) row.setAttribute("data-testid", item.testid);
+    row.className = VERBATIM_DROPDOWN_CLASSES.item;
+
+    const span = document.createElement("span");
+    span.className = VERBATIM_DROPDOWN_CLASSES.label;
+    span.textContent = item.label || "";
+    row.appendChild(span);
+
+    if (typeof item.onSelect === "function") {
+      row.addEventListener("click", () => item.onSelect(item));
+    }
+    listGroup.appendChild(row);
+  }
+
+  group.appendChild(listGroup);
+  menu.appendChild(group);
+  return menu;
+}
+
 export const OVERLAY_REGISTRY = Object.freeze([
   Object.freeze({
     id: "modal-dialog-standard",

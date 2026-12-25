@@ -19,7 +19,7 @@ int main(void) {
 	const csg_uikit_surface_t *s = csg_uikit_chrome_surface();
 	assert(s != NULL);
 	assert(strcmp(s->name, "chrome") == 0);
-	assert(s->node_count == 86u);
+	assert(s->node_count == 87u);
 	assert(s->token_count == 25u);
 	assert(s->event_count == 22u);
 

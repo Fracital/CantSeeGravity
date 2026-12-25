@@ -227,6 +227,11 @@ static const csg_uikit_node_t k_chrome_nodes[] = {
 	  0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	{ CSG_CHROME_NODE_OPEN_EDITOR_ID, CSG_CHROME_NODE_PANE_TOOLBAR, "button",
 	  "titlebar-open-editor", "agy-button agy-button-icon-lg", "",
+	  0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	/* Verbatim parity/dom/live_rip/tabstrip.html side-panel-tab-strip-scroller */
+	{ CSG_CHROME_NODE_SIDE_PANEL_SCROLLER, CSG_CHROME_NODE_AUX_SIDE_PANEL, "div",
+	  "side-panel-tab-strip-scroller",
+	  "flex items-center overflow-x-auto select-none scrollbar-none min-w-0 gap-px py-1", "",
 	  0.0f, 0.0f, 0.0f, 0.0f, 0, 0 }
 };
 

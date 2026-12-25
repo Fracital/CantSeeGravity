@@ -468,41 +468,58 @@ async function main() {
       summary.push(saveSurface(args.out, data));
     }
 
-    // 2. Open an active conversation to rip verbatim chat_thread DOM
+    // 2. Open an active conversation to rip verbatim chat_thread DOM (not just #agent-input-box)
     const clickedConv = await cdp.evalJson(`
       const wantId = ${JSON.stringify(args.convId)};
+      const rows = [...document.querySelectorAll("[data-testid='conversation-row-sidebar']")];
       let target = null;
       if (wantId) {
-        target = document.querySelector(\`[data-conversation-id="\${wantId}"], [data-id="\${wantId}"]\`);
+        target = rows.find((el) => (el.innerHTML || "").includes(wantId) || (el.getAttribute("data-conversation-id") || "") === wantId) || null;
       }
       if (!target) {
-        const rows = [...document.querySelectorAll("[data-testid='conversation-row-sidebar'], [data-testid='conversation-list-sidebar'] button, [data-testid='conversation-list-sidebar'] a")];
         target = rows.find((el) => {
+          const r = el.getBoundingClientRect();
+          const t = (el.innerText || "").trim();
+          return r.width > 40 && r.height > 16 && /cantseegravity/i.test(t);
+        }) || rows.find((el) => {
           const r = el.getBoundingClientRect();
           const t = (el.innerText || "").trim();
           return r.width > 40 && r.height > 16 && t.length > 0 && !/new conversation/i.test(t);
         }) || null;
       }
       if (target) {
-        target.click();
-        return { clicked: true, text: (target.innerText || "").replace(/\\s+/g, " ").trim().slice(0, 80) };
+        const innerBtn = target.querySelector("button:not([data-testid='conversation-archive-button']):not([data-testid='conversation-kebab']), a");
+        const clickEl = innerBtn || target;
+        clickEl.click();
+        return { clicked: true, rowCount: rows.length, text: (target.innerText || "").replace(/\\s+/g, " ").trim().slice(0, 80) };
       }
-      return { clicked: false };
+      return { clicked: false, rowCount: rows.length };
     `);
     if (clickedConv && clickedConv.clicked) {
-      await new Promise((r) => setTimeout(r, 1500));
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 400));
+        const turnCount = await cdp.evalJson(`
+          return document.querySelectorAll("[data-testid='worked-for-collapsible'], [data-testid='user-message'], [data-testid='agent-response'], .inline-pill, [data-quotable-inline], .prose, .markdown-body").length;
+        `);
+        if (turnCount > 2) break;
+      }
+      await new Promise((r) => setTimeout(r, 800));
     }
     const chatData = await cdp.evalJson(
       buildRipExpression(
         "chat_thread",
         [
-          "main",
+          "[data-testid='aux-pane-split'] > div:first-child",
+          "[data-testid='worked-for-collapsible']",
+          "[data-testid='user-message']",
+          "[data-testid='agent-response']",
+          ".inline-pill",
+          ".animate-shimmer-text",
           "[data-testid='chat-scroll-container']",
           "[data-testid='conversation-view']",
-          "[data-testid='agent-input-box']",
           "[role='log']",
         ],
-        600
+        1200
       )
     );
     chatData.clickedConversation = clickedConv;

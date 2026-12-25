@@ -291,12 +291,12 @@ static const csg_uikit_node_t k_dialog_nodes[] = {
 	{ CSG_DIALOGS_NODE_QUICK_INPUT_LIST, CSG_DIALOGS_NODE_QUICK_INPUT_BOX, "div", "quick-input-list", "quick-input-list", NULL,
 	  600.0f, 294.0f, 628.0f, 440.0f, CSG_DIALOGS_EV_QUICK_INPUT_SUBMIT, CSG_DIALOGS_EVMASK_CLICK },
 
-	/* 3. Popover / Dropdown Panel (xU @6658461, z-[6000], 09_composer_plus_menu.json) */
+	/* 3. Popover / Dropdown Panel (verbatim live_rip/dropdowns.json, 09_composer_plus_menu.json) */
 	{ CSG_DIALOGS_NODE_POPOVER_POS, CSG_DIALOGS_NODE_ROOT, "div", "popover-dropdown-panel", "agy-overlay-hidden agy-popover-positioner", NULL,
 	  662.0f, 717.0f, 160.0f, 195.0f, 0, 0 },
-	{ CSG_DIALOGS_NODE_POPOVER_PANEL, CSG_DIALOGS_NODE_POPOVER_POS, "div", "popover-panel", "agy-overlay surface-glass animate-slideIn", NULL,
+	{ CSG_DIALOGS_NODE_POPOVER_PANEL, CSG_DIALOGS_NODE_POPOVER_POS, "div", "popover-panel", "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] scrollbar-none flex flex-col animate-slideIn origin-[var(--transform-origin)] overflow-y-auto p-1 gap-px", NULL,
 	  662.0f, 717.0f, 160.0f, 195.0f, CSG_DIALOGS_EV_POPOVER_DISMISS, CSG_DIALOGS_EVMASK_KEYDOWN },
-	{ CSG_DIALOGS_NODE_POPOVER_HEADING, CSG_DIALOGS_NODE_POPOVER_PANEL, "div", "popover-heading", "agy-popover-heading", "Add Context",
+	{ CSG_DIALOGS_NODE_POPOVER_HEADING, CSG_DIALOGS_NODE_POPOVER_PANEL, "div", "popover-heading", "agy-popover-heading text-sm px-2 pb-1 text-muted-foreground font-medium select-none", "Add Context",
 	  667.0f, 722.0f, 150.0f, 20.0f, 0, 0 },
 
 	/* 4. Bottom Sheet / Aux Drawer (JM @4588497, z-4000/4001) */

@@ -13,6 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
 const CAP_DIR = path.join(ROOT, "web/ui/menus/captures");
 const ICONS_FILE = path.join(ROOT, "web/ui/menus/menu_icons.js");
 const BRAND_FILE = path.join(ROOT, "web/ui/modelpop/brand_family_svgs.js");
+const LIVE_RIP_CTX = path.join(ROOT, "parity/dom/live_rip/context_menus.html");
 
 function pathHash(svgHtml) {
   const paths = [...svgHtml.matchAll(/<path[^>]*\bd="([^"]+)"/g)].map((m) => m[1]);
@@ -28,6 +29,13 @@ for (const f of fs.readdirSync(CAP_DIR)) {
     if (n.tag === "svg" && n.svgHtml) refHashes.add(pathHash(n.svgHtml));
     for (const c of n.children || []) walk(c);
   })(j.overlays?.[0]);
+}
+
+if (fs.existsSync(LIVE_RIP_CTX)) {
+  const ctxHtml = fs.readFileSync(LIVE_RIP_CTX, "utf8");
+  for (const m of ctxHtml.matchAll(/<svg[\s\S]*?<\/svg>/g)) {
+    refHashes.add(pathHash(m[0]));
+  }
 }
 
 const globalObj = {};

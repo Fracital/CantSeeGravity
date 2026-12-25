@@ -614,7 +614,9 @@ async function launchBrowser() {
       try {
         proc.kill("SIGKILL");
       } catch {}
-      fs.rmSync(userDataDir, { recursive: true, force: true });
+      try {
+        fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
+      } catch {}
     },
   };
 }

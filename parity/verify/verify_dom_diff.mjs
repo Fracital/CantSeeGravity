@@ -18,6 +18,7 @@ const ROOT = "/home/dev/src/cantseegravity";
 const RIP_DIR = path.join(ROOT, "parity", "dom", "live_rip");
 const REPORT_PATH = path.join(ROOT, "parity", "verify", "dom_diff_report.json");
 const DEFAULT_URL = "https://cantseegravity.int.eli.gift/";
+const DEFAULT_CHAT_ID = "c83b9aa3-e36d-495d-989c-24b829f94229";
 const VIEWPORT = { width: 1829, height: 983 };
 
 const CHECKED_STYLES = [
@@ -41,24 +42,33 @@ const CHECKED_STYLES = [
 ];
 
 function parseArgs(argv) {
-  const args = { url: DEFAULT_URL, ripDir: RIP_DIR, report: REPORT_PATH, maxMismatches: 200 };
+  const args = {
+    url: DEFAULT_URL,
+    chatId: DEFAULT_CHAT_ID,
+    ripDir: RIP_DIR,
+    report: REPORT_PATH,
+    maxMismatches: 200,
+    openSurfaces: true,
+  };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--url" && argv[i + 1]) args.url = argv[++i];
-    else if (a === "--rip-dir" && argv[i + 1]) args.ripDir = path.resolve(argv[++i]);
+    else if (a === "--chat" && argv[i + 1]) args.chatId = argv[++i];
+    else if ((a === "--rip-dir" || a === "--ref") && argv[i + 1]) args.ripDir = path.resolve(argv[++i]);
     else if (a === "--report" && argv[i + 1]) args.report = path.resolve(argv[++i]);
     else if (a === "--max" && argv[i + 1]) args.maxMismatches = Number(argv[++i]) || 200;
+    else if (a === "--no-open") args.openSurfaces = false;
   }
   return args;
 }
 
 function findBrowserBinary() {
   const candidates = [
+    "/usr/bin/google-chrome-stable",
+    "/home/dev/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome",
+    "/usr/bin/chromium",
     "/usr/bin/brave-browser-stable",
     "/opt/brave.com/brave/brave",
-    "/home/dev/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome",
-    "/usr/bin/google-chrome-stable",
-    "/usr/bin/chromium",
   ];
   for (const c of candidates) {
     if (fs.existsSync(c)) return c;
@@ -116,12 +126,33 @@ class CdpClient {
         else resolve(msg.result);
       }
     });
+    this.ws.addEventListener("close", () => {
+      for (const { reject } of this.pending.values()) {
+        reject(new Error("CDP WebSocket closed"));
+      }
+      this.pending.clear();
+    });
   }
-  async send(method, params = {}) {
+  async send(method, params = {}, timeoutMs = 15000) {
     await this.ready;
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        if (this.pending.has(id)) {
+          this.pending.delete(id);
+          reject(new Error(`CDP timeout (${timeoutMs}ms) on ${method}`));
+        }
+      }, timeoutMs);
+      this.pending.set(id, {
+        resolve: (v) => {
+          clearTimeout(timer);
+          resolve(v);
+        },
+        reject: (e) => {
+          clearTimeout(timer);
+          reject(e);
+        },
+      });
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }
@@ -240,12 +271,55 @@ function diffSurface(surfaceName, refTestidNodes, liveTestidNodes) {
   };
 }
 
+const SNAPSHOT_JS = `
+  const styleKeys = ${JSON.stringify(CHECKED_STYLES)};
+  function round2(n) { return Math.round(n * 100) / 100; }
+  const out = {};
+  for (const el of document.querySelectorAll("[data-testid]")) {
+    const tid = el.getAttribute("data-testid");
+    if (!tid || out[tid]) continue;
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    const style = {};
+    for (const k of styleKeys) style[k] = cs[k];
+    out[tid] = {
+      tag: el.tagName.toLowerCase(),
+      id: el.id || null,
+      testid: tid,
+      classList: typeof el.className === "string" ? el.className.trim().split(/\\s+/).filter(Boolean) : [],
+      rect: [round2(r.x), round2(r.y), round2(r.width), round2(r.height)],
+      style,
+    };
+  }
+  return out;
+`;
+
+function buildChatUrl(baseUrl, chatId) {
+  try {
+    const u = new URL(baseUrl);
+    if (!u.searchParams.get("c") && chatId) u.searchParams.set("c", chatId);
+    return u.toString();
+  } catch {
+    return baseUrl.includes("?") ? `${baseUrl}&c=${chatId}` : `${baseUrl}?c=${chatId}`;
+  }
+}
+
+function buildBaseUrl(inputUrl) {
+  try {
+    const u = new URL(inputUrl);
+    u.searchParams.delete("c");
+    return u.toString();
+  } catch {
+    return inputUrl;
+  }
+}
+
 async function main() {
   const args = parseArgs(process.argv);
   const { bySurface } = loadRefNodesByTestId(args.ripDir);
 
   const bin = findBrowserBinary();
-  const port = 9280 + Math.floor(Math.random() * 15);
+  const port = 9350 + (process.pid % 400);
   const userDataDir = `/tmp/csg-dom-diff-${process.pid}`;
   fs.mkdirSync(userDataDir, { recursive: true });
   const browserProc = spawn(
@@ -253,6 +327,8 @@ async function main() {
     [
       "--headless=new",
       "--disable-gpu",
+      "--disable-gpu-sandbox",
+      "--disable-webgl",
       "--no-sandbox",
       "--disable-dev-shm-usage",
       "--no-first-run",
@@ -279,31 +355,181 @@ async function main() {
       mobile: false,
     });
 
-    await cdp.send("Page.navigate", { url: args.url });
+    const baseUrl = buildBaseUrl(args.url);
+    const chatUrl = buildChatUrl(args.url, args.chatId);
+
+    await cdp.send("Page.navigate", { url: baseUrl });
     await new Promise((r) => setTimeout(r, 2500));
 
-    const liveNodes = await cdp.evalJson(`
-      const styleKeys = ${JSON.stringify(CHECKED_STYLES)};
-      function round2(n) { return Math.round(n * 100) / 100; }
-      const out = {};
-      for (const el of document.querySelectorAll("[data-testid]")) {
-        const tid = el.getAttribute("data-testid");
-        if (!tid || out[tid]) continue;
-        const r = el.getBoundingClientRect();
-        const cs = getComputedStyle(el);
-        const style = {};
-        for (const k of styleKeys) style[k] = cs[k];
-        out[tid] = {
-          tag: el.tagName.toLowerCase(),
-          id: el.id || null,
-          testid: tid,
-          classList: typeof el.className === "string" ? el.className.trim().split(/\\s+/).filter(Boolean) : [],
-          rect: [round2(r.x), round2(r.y), round2(r.width), round2(r.height)],
-          style,
+    const baseNodes = (await cdp.evalJson(SNAPSHOT_JS)) || {};
+    const liveBySurface = {};
+    const openDiagnostics = {};
+
+    for (const name of Object.keys(bySurface)) {
+      liveBySurface[name] = { ...baseNodes };
+    }
+
+    if (args.openSurfaces) {
+      // 1. chat_thread: open target conversation ?c=<chatId>
+      await cdp.send("Page.navigate", { url: chatUrl });
+      await new Promise((r) => setTimeout(r, 2500));
+      const chatNodes = (await cdp.evalJson(SNAPSHOT_JS)) || {};
+      liveBySurface.chat_thread = { ...baseNodes, ...chatNodes };
+      if (liveBySurface.sidebar) liveBySurface.sidebar = { ...baseNodes, ...chatNodes };
+      if (liveBySurface.composer) liveBySurface.composer = { ...baseNodes, ...chatNodes };
+      openDiagnostics.chat_thread = {
+        url: chatUrl,
+        testidsCaptured: Object.keys(chatNodes).length,
+      };
+
+      // 2. aux_panel: open right aux panel
+      const auxDiag = await cdp.evalJson(`
+        const btn = document.getElementById("toggle-aux-sidebar")
+          || document.querySelector("[data-testid='toggle-aux-sidebar']");
+        if (btn && document.body.dataset.auxOpen !== "true") btn.click();
+        await new Promise((r) => setTimeout(r, 700));
+        const panel = document.getElementById("aux-side-panel")
+          || document.querySelector("[data-testid='aux-pane-split']");
+        return {
+          clicked: Boolean(btn),
+          auxOpen: document.body.dataset.auxOpen || null,
+          panelVisible: Boolean(panel && panel.getBoundingClientRect().width > 0),
         };
+      `);
+      const auxNodes = (await cdp.evalJson(SNAPSHOT_JS)) || {};
+      liveBySurface.aux_panel = { ...baseNodes, ...chatNodes, ...auxNodes };
+      openDiagnostics.aux_panel = { ...auxDiag, testidsCaptured: Object.keys(auxNodes).length };
+
+      // 3. settings: focus inside aux panel first, test Ctrl+, and fall back to csg:open-settings
+      await cdp.evalJson(`
+        const auxFocus = document.querySelector("#aux-side-panel button, #aux-side-panel input, #aux-side-panel [tabindex]");
+        if (auxFocus) auxFocus.focus();
+        return document.activeElement ? (document.activeElement.id || document.activeElement.tagName) : null;
+      `);
+      await cdp.send("Input.dispatchKeyEvent", {
+        type: "keyDown",
+        modifiers: 2,
+        key: ",",
+        code: "Comma",
+        windowsVirtualKeyCode: 188,
+        nativeVirtualKeyCode: 188,
+      });
+      await cdp.send("Input.dispatchKeyEvent", {
+        type: "keyUp",
+        modifiers: 2,
+        key: ",",
+        code: "Comma",
+        windowsVirtualKeyCode: 188,
+        nativeVirtualKeyCode: 188,
+      });
+      await new Promise((r) => setTimeout(r, 900));
+
+      const settingsDiag = await cdp.evalJson(`
+        const isDialogOpen = () => {
+          const dlg = document.getElementById("csg-settings-dialog");
+          if (!dlg) return false;
+          const r = dlg.getBoundingClientRect();
+          const cs = getComputedStyle(dlg);
+          return r.width > 0 && r.height > 0 && cs.display !== "none" && cs.visibility !== "hidden";
+        };
+        const openedByCtrlComma = isDialogOpen();
+        let openedByFallback = false;
+        if (!openedByCtrlComma) {
+          window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "general" } }));
+          await new Promise((r) => setTimeout(r, 1200));
+          openedByFallback = isDialogOpen();
+        }
+        const searchInput = document.querySelector("[data-testid='settings-search-input'], #csg-settings-search");
+        if (searchInput) {
+          searchInput.focus();
+          searchInput.value = "a";
+          searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+          await new Promise((r) => setTimeout(r, 300));
+        }
+        return {
+          openedByCtrlComma,
+          openedByFallback,
+          open: isDialogOpen(),
+          activeTag: document.activeElement ? (document.activeElement.id || document.activeElement.tagName) : null,
+        };
+      `);
+      const settingsNodes = (await cdp.evalJson(SNAPSHOT_JS)) || {};
+      liveBySurface.settings = { ...baseNodes, ...settingsNodes };
+      openDiagnostics.settings = { ...settingsDiag, testidsCaptured: Object.keys(settingsNodes).length };
+
+      // Close settings before dropdowns/context_menus
+      await cdp.evalJson(`
+        const closeBtn = document.getElementById("csg-settings-close");
+        if (closeBtn) closeBtn.click();
+        await new Promise((r) => setTimeout(r, 300));
+      `);
+
+      // 4. dropdowns: open account popover, model picker, project/branch picker
+      const dropdownMerged = { ...baseNodes, ...settingsNodes };
+      const ddDiag = { opened: [] };
+      const dropdownTriggers = [
+        { name: "account", sel: "#sidebar-account-footer-button" },
+        { name: "model", sel: "[data-testid='model-selector-trigger'], [aria-label^='Select model']" },
+        { name: "project", sel: "[data-testid='project-selector-trigger'], #csg-workspace-picker" },
+        { name: "branch", sel: "[data-testid='branch-pill-trigger'], #csg-branch-picker" },
+      ];
+      for (const trig of dropdownTriggers) {
+        const clicked = await cdp.evalJson(`
+          const el = document.querySelector(${JSON.stringify(trig.sel)});
+          if (!el) return false;
+          el.click();
+          await new Promise((r) => setTimeout(r, 350));
+          return true;
+        `);
+        if (clicked) {
+          ddDiag.opened.push(trig.name);
+          const snap = (await cdp.evalJson(SNAPSHOT_JS)) || {};
+          Object.assign(dropdownMerged, snap);
+          await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+          await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+          await new Promise((r) => setTimeout(r, 200));
+        }
       }
-      return out;
-    `);
+      liveBySurface.dropdowns = dropdownMerged;
+      openDiagnostics.dropdowns = ddDiag;
+
+      // 5. context_menus: right-click sidebar conversation row or click kebab
+      const ctxDiag = await cdp.evalJson(`
+        const row = document.querySelector("[data-testid='conversation-row-sidebar']");
+        const kebab = document.querySelector("[data-testid='conversation-kebab']");
+        let method = "none";
+        if (row) {
+          const r = row.getBoundingClientRect();
+          row.dispatchEvent(new MouseEvent("contextmenu", {
+            bubbles: true,
+            cancelable: true,
+            button: 2,
+            clientX: Math.round(r.x + Math.min(40, r.width / 2)),
+            clientY: Math.round(r.y + r.height / 2),
+          }));
+          method = "contextmenu";
+        } else if (kebab) {
+          kebab.click();
+          method = "kebab";
+        }
+        await new Promise((r) => setTimeout(r, 450));
+        const hasPopup = Boolean(document.querySelector("[data-testid='context-menu-popup'], [role='menu']"));
+        if (!hasPopup && kebab && method !== "kebab") {
+          kebab.click();
+          method = "contextmenu+kebab";
+          await new Promise((r) => setTimeout(r, 450));
+        }
+        return {
+          method,
+          hasRow: Boolean(row),
+          hasKebab: Boolean(kebab),
+          hasPopup: Boolean(document.querySelector("[data-testid='context-menu-popup'], [role='menu']")),
+        };
+      `);
+      const ctxNodes = (await cdp.evalJson(SNAPSHOT_JS)) || {};
+      liveBySurface.context_menus = { ...baseNodes, ...ctxNodes };
+      openDiagnostics.context_menus = { ...ctxDiag, testidsCaptured: Object.keys(ctxNodes).length };
+    }
 
     const surfaceReports = [];
     let totalRef = 0;
@@ -314,7 +540,7 @@ async function main() {
     let totalStyleDiff = 0;
 
     for (const [surfaceName, refInfo] of Object.entries(bySurface)) {
-      const rep = diffSurface(surfaceName, refInfo.testidNodes, liveNodes || {});
+      const rep = diffSurface(surfaceName, refInfo.testidNodes, liveBySurface[surfaceName] || {});
       surfaceReports.push(rep);
       totalRef += rep.refTestids;
       totalMatched += rep.matchedCount;
@@ -327,6 +553,9 @@ async function main() {
     const report = {
       checkedAt: new Date().toISOString(),
       liveUrl: args.url,
+      chatUrl,
+      openSurfaces: args.openSurfaces,
+      openDiagnostics,
       ripDir: path.relative(ROOT, args.ripDir),
       totals: {
         surfaces: surfaceReports.length,
@@ -342,8 +571,16 @@ async function main() {
     fs.writeFileSync(args.report, JSON.stringify(report, null, 2));
 
     console.log(
-      `[verify_dom_diff] url=${args.url} surfaces=${report.totals.surfaces} ref_testids=${totalRef} matched=${totalMatched} missing=${totalMissing} tag_diff=${totalTagDiff} class_diff=${totalClassDiff} style_diff=${totalStyleDiff}`
+      `[verify_dom_diff] url=${args.url} open=${args.openSurfaces} surfaces=${report.totals.surfaces} ref_testids=${totalRef} matched=${totalMatched} missing=${totalMissing} tag_diff=${totalTagDiff} class_diff=${totalClassDiff} style_diff=${totalStyleDiff}`
     );
+    for (const rep of surfaceReports) {
+      console.log(
+        `  SURFACE ${rep.surface.padEnd(14)} ref=${String(rep.refTestids).padStart(2)} matched=${String(rep.matchedCount).padStart(2)} missing=${String(rep.missingTestids.length).padStart(2)} tag=${rep.tagMismatches.length} cls=${rep.classMismatches.length} sty=${rep.styleMismatches.length}`
+      );
+    }
+    if (args.openSurfaces) {
+      console.log(`  OPEN_DIAG ${JSON.stringify(openDiagnostics)}`);
+    }
     let printed = 0;
     for (const rep of surfaceReports) {
       for (const m of rep.missingTestids) {

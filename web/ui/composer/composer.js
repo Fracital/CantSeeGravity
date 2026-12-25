@@ -76,6 +76,10 @@ export class CsgComposerController {
     this.snowCssH = 124;
     this.attachments = [];
     this.openMenuId = null;
+    this.streaming = false;
+    this.history = [];
+    this.historyIndex = -1;
+    this.historyDraft = "";
 
     this.snowOverlay = this.rootEl.querySelector("#csg-composer-snow-overlay");
     this.headerGrid = this.rootEl.querySelector("#csg-composer-header-grid");
@@ -399,21 +403,88 @@ export class CsgComposerController {
       }
     });
 
-    /* Snow dismiss button */
+    /* Snow dismiss button + ridge hover reveal + persisted preference */
+    const snowDrift = this.rootEl.querySelector("#csg-composer-snow-drift");
+    if (snowDrift && this.snowDismissBtn) {
+      snowDrift.addEventListener("mouseenter", () => {
+        this.rootEl.dataset.ridgeHover = "true";
+      });
+      snowDrift.addEventListener("mouseleave", () => {
+        delete this.rootEl.dataset.ridgeHover;
+      });
+    }
     if (this.snowDismissBtn) {
-      this.snowDismissBtn.addEventListener("click", () => this.setSnowEnabled(false));
+      this.snowDismissBtn.addEventListener("click", () => {
+        this.setSnowEnabled(false);
+        try { localStorage.setItem("csg.seasonal.snow", "0"); } catch {}
+      });
     }
 
-    /* Message input + Enter to submit */
+    /* Click anywhere inside composer card focuses input cleanly */
+    const cardEl = this.rootEl.querySelector("#csg-composer-card");
+    if (cardEl && this.inputEl) {
+      cardEl.addEventListener("click", (ev) => {
+        if (ev.target.closest("button, a, input, [role='menu'], [role='listbox']")) return;
+        this.inputEl.focus();
+      });
+    }
+
+    /* Message input: auto-grow, Enter/Shift+Enter, Up/Down history, paste & drop */
     if (this.inputEl) {
-      this.inputEl.addEventListener("input", () => this._syncInputState());
+      this.inputEl.addEventListener("input", () => {
+        this.historyIndex = -1;
+        this._syncInputState();
+      });
       this.inputEl.addEventListener("keydown", (ev) => {
+        const pal = window.csgComposerPalette;
+        if (pal && pal.mode && pal.popoverEl && !pal.popoverEl.hidden) return;
         if (ev.key === "Enter" && !ev.shiftKey) {
           ev.preventDefault();
           this.submit();
+        } else if (ev.key === "ArrowUp" && this.history.length > 0) {
+          const cur = this.inputEl.textContent || "";
+          if (cur.length === 0 || this.historyIndex >= 0) {
+            ev.preventDefault();
+            if (this.historyIndex === -1) this.historyDraft = cur;
+            this.historyIndex = Math.min(this.historyIndex + 1, this.history.length - 1);
+            this.inputEl.textContent = this.history[this.history.length - 1 - this.historyIndex];
+            this._syncInputState();
+          }
+        } else if (ev.key === "ArrowDown" && this.historyIndex >= 0) {
+          ev.preventDefault();
+          this.historyIndex -= 1;
+          this.inputEl.textContent = this.historyIndex < 0
+            ? this.historyDraft
+            : this.history[this.history.length - 1 - this.historyIndex];
+          this._syncInputState();
+        }
+      });
+      this.inputEl.addEventListener("paste", (ev) => {
+        const items = ev.clipboardData?.items;
+        if (!items) return;
+        for (const item of items) {
+          if (item.kind === "file") {
+            const file = item.getAsFile();
+            if (file) {
+              ev.preventDefault();
+              this.addFileAttachment(file);
+            }
+          }
         }
       });
     }
+
+    this.rootEl.addEventListener("dragover", (ev) => {
+      if (ev.dataTransfer?.types?.includes("Files")) ev.preventDefault();
+    });
+    this.rootEl.addEventListener("drop", (ev) => {
+      const files = ev.dataTransfer?.files;
+      if (!files || files.length === 0) return;
+      ev.preventDefault();
+      for (const file of files) {
+        this.addFileAttachment(file);
+      }
+    });
 
     if (this.micBtn) {
       this.micBtn.addEventListener("click", () => {
@@ -424,7 +495,13 @@ export class CsgComposerController {
     }
 
     if (this.sendBtn) {
-      this.sendBtn.addEventListener("click", () => this.submit());
+      this.sendBtn.addEventListener("click", () => {
+        if (this.streaming) {
+          this.stopStreaming();
+        } else {
+          this.submit();
+        }
+      });
     }
 
     /* File & folder attachment pickers (main.js:7640 chat-composer-folder-input) */
@@ -579,11 +656,21 @@ export class CsgComposerController {
     });
   }
 
-  addAttachment(kind, name) {
-    const id = `${kind}:${name}:${Date.now()}`;
-    this.attachments.push({ id, kind, name });
+  addAttachment(kind, name, previewUrl = "") {
+    const id = `${kind}:${name}:${Date.now()}:${this.attachments.length}`;
+    this.attachments.push({ id, kind, name, previewUrl });
     this._renderAttachments();
     this._syncInputState();
+    return id;
+  }
+
+  addFileAttachment(file) {
+    if (!file) return null;
+    const isImg = Boolean(file.type && file.type.startsWith("image/"));
+    const previewUrl = isImg && typeof URL !== "undefined" && typeof URL.createObjectURL === "function"
+      ? URL.createObjectURL(file)
+      : "";
+    return this.addAttachment(isImg ? "image" : "file", file.name || "pasted-image.png", previewUrl);
   }
 
   _renderAttachments() {
@@ -593,6 +680,17 @@ export class CsgComposerController {
       /* Verbatim qTb attachment chip from parity/reverse/bundles/main.js:7645-7653 */
       const chip = document.createElement("div");
       chip.className = "relative inline-flex h-8 max-w-[180px] items-center gap-1.5 rounded-md border border-border bg-muted px-2 text-xs font-medium text-muted-foreground";
+      if (att.previewUrl) {
+        const thumbWrap = document.createElement("span");
+        thumbWrap.className = "relative block h-8 w-8 overflow-hidden rounded-md shrink-0";
+        const img = document.createElement("img");
+        img.src = att.previewUrl;
+        img.alt = att.name;
+        img.draggable = false;
+        img.className = "h-8 w-8 rounded-md object-cover";
+        thumbWrap.appendChild(img);
+        chip.appendChild(thumbWrap);
+      }
       const label = document.createElement("span");
       label.className = "truncate";
       label.textContent = att.name;
@@ -609,6 +707,23 @@ export class CsgComposerController {
       chip.append(label, rm);
       this.attachmentsEl.appendChild(chip);
     }
+  }
+
+  setStreaming(active) {
+    this.streaming = Boolean(active);
+    if (this.sendBtn) {
+      this.sendBtn.dataset.streaming = this.streaming ? "true" : "false";
+      this.sendBtn.setAttribute("aria-label", this.streaming ? "Stop" : "Send message");
+      this.sendBtn.innerHTML = this.streaming
+        ? '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2"></rect></svg>'
+        : '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="w-4 h-4"><path d="M665.08-450H180v-60H665.08L437.23-737.85L480-780L780-480L480-180l-42.77-42.15L665.08-450Z"></path></svg>';
+    }
+    this._syncInputState();
+  }
+
+  stopStreaming() {
+    this.setStreaming(false);
+    window.dispatchEvent(new CustomEvent("csg:composer:stop"));
   }
 
   _insertText(str) {
@@ -636,13 +751,28 @@ export class CsgComposerController {
       this.placeholderEl.dataset.hidden = len > 0 ? "true" : "false";
     }
     if (this.sendBtn) {
-      this.sendBtn.dataset.ready = hasContent ? "true" : "false";
+      const enabled = this.streaming || hasContent;
+      this.sendBtn.dataset.ready = enabled ? "true" : "false";
+      this.sendBtn.disabled = !enabled;
+      this.sendBtn.setAttribute("aria-disabled", String(!enabled));
     }
   }
 
   submit() {
     const text = (this.inputEl?.textContent || "").trim();
     if (!text && this.attachments.length === 0) return;
+    if (this.streaming && window.csgComposerPalette && window.csgComposerPalette.getQueueBehavior() === "queue") {
+      window.csgComposerPalette.enqueueMessage(text);
+      if (this.inputEl) this.inputEl.textContent = "";
+      this._syncInputState();
+      return;
+    }
+    if (text) {
+      this.history.push(text);
+      if (this.history.length > 50) this.history.shift();
+      this.historyIndex = -1;
+      this.historyDraft = "";
+    }
     const payload = {
       text,
       attachments: this.attachments.slice(),
@@ -722,6 +852,12 @@ export class CsgComposerPalette {
     this.queuedMessages = [];
     this.queuedCollapsed = false;
     this.errorState = null;
+    this.history = [];
+    this.historyIndex = -1;
+    this.historyDraft = "";
+    this.attachments = [];
+    this.streaming = false;
+    this.abortController = null;
     this.popoverEl = null;
     this.queuedEl = null;
     this.errorEl = null;
@@ -775,8 +911,40 @@ export class CsgComposerPalette {
     this.hostEl.parentElement?.insertBefore(this.queuedEl, this.hostEl);
     this.hostEl.appendChild(this.popoverEl);
 
-    this.inputEl.addEventListener("input", () => this._onInput());
+    this.inputEl.addEventListener("input", () => {
+      this.historyIndex = -1;
+      this._autoGrow();
+      this._onInput();
+    });
     this.inputEl.addEventListener("keydown", (ev) => this._onKeyDown(ev), true);
+    this.hostEl.addEventListener("click", (ev) => {
+      if (ev.target.closest("button, a, input, [role='menu'], [role='listbox']")) return;
+      if (this.inputEl) this.inputEl.focus();
+    });
+    this.inputEl.addEventListener("paste", (ev) => {
+      const items = ev.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.kind === "file") {
+          const file = item.getAsFile();
+          if (file) {
+            ev.preventDefault();
+            this.uploadAttachment(file).catch(() => {});
+          }
+        }
+      }
+    });
+    this.hostEl.addEventListener("dragover", (ev) => {
+      if (ev.dataTransfer?.types?.includes("Files")) ev.preventDefault();
+    });
+    this.hostEl.addEventListener("drop", (ev) => {
+      const files = ev.dataTransfer?.files;
+      if (!files || files.length === 0) return;
+      ev.preventDefault();
+      for (const file of files) {
+        this.uploadAttachment(file).catch(() => {});
+      }
+    });
     document.addEventListener("click", (ev) => {
       if (this.mode && !this.popoverEl.contains(ev.target) && ev.target !== this.inputEl) {
         this.close();
@@ -785,6 +953,85 @@ export class CsgComposerPalette {
 
     this.refreshSlashCommands().catch(() => {});
     return this;
+  }
+
+  _autoGrow() {
+    if (!this.inputEl || this.inputEl.tagName === "INPUT") return;
+    this.inputEl.style.height = "auto";
+    const nextH = Math.min(this.inputEl.scrollHeight || 40, 300);
+    this.inputEl.style.height = `${Math.max(40, nextH)}px`;
+    this.inputEl.style.overflowY = (this.inputEl.scrollHeight || 0) > 300 ? "auto" : "hidden";
+  }
+
+  pushHistory(text) {
+    const t = String(text || "").trim();
+    if (!t) return;
+    this.history.push(t);
+    if (this.history.length > 50) this.history.shift();
+    this.historyIndex = -1;
+    this.historyDraft = "";
+  }
+
+  setStreaming(active) {
+    this.streaming = Boolean(active);
+    const sendBtn = this.hostEl?.querySelector('#csg-shell-send, #csg-composer-send-btn, button[aria-label="Send message"], button[aria-label="Stop"]');
+    if (sendBtn) {
+      sendBtn.dataset.streaming = this.streaming ? "true" : "false";
+      sendBtn.setAttribute("aria-label", this.streaming ? "Stop" : "Send message");
+    }
+    if (!this.streaming && this.abortController) {
+      this.abortController = null;
+    }
+  }
+
+  stop() {
+    if (this.abortController) {
+      try { this.abortController.abort(); } catch {}
+      this.abortController = null;
+    }
+    this.setStreaming(false);
+    window.dispatchEvent(new CustomEvent("csg:composer:stop"));
+  }
+
+  async uploadAttachment(file, conversationId = "") {
+    if (!file) return null;
+    const isImg = Boolean(file.type && file.type.startsWith("image/"));
+    const previewUrl = isImg && typeof URL !== "undefined" && typeof URL.createObjectURL === "function"
+      ? URL.createObjectURL(file)
+      : "";
+    const entry = {
+      id: `att-${Date.now()}-${this.attachments.length}`,
+      name: file.name || "attachment",
+      mime: file.type || "application/octet-stream",
+      previewUrl,
+      url: "",
+      path: ""
+    };
+    this.attachments.push(entry);
+    window.dispatchEvent(new CustomEvent("csg:composer:attachments-changed", { detail: { attachments: this.attachments.slice() } }));
+    try {
+      const buf = await file.arrayBuffer();
+      let bin = "";
+      const bytes = new Uint8Array(buf);
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      const res = await fetch(`${this.apiBase}/api/attachments/upload`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conversation_id: conversationId,
+          filename: entry.name,
+          mime: entry.mime,
+          data_base64: btoa(bin)
+        })
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (data.url) entry.url = data.url;
+        if (data.path) entry.path = data.path;
+      }
+    } catch {}
+    return entry;
   }
 
   _getText() {
@@ -897,7 +1144,26 @@ export class CsgComposerPalette {
   }
 
   _onKeyDown(ev) {
-    if (!this.mode || !this.popoverEl || this.popoverEl.hidden) return;
+    if (!this.mode || !this.popoverEl || this.popoverEl.hidden) {
+      if (ev.key === "ArrowUp" && this.history.length > 0) {
+        const cur = this._getText();
+        if (cur.length === 0 || this.historyIndex >= 0) {
+          ev.preventDefault();
+          if (this.historyIndex === -1) this.historyDraft = cur;
+          this.historyIndex = Math.min(this.historyIndex + 1, this.history.length - 1);
+          this._setText(this.history[this.history.length - 1 - this.historyIndex]);
+        }
+      } else if (ev.key === "ArrowDown" && this.historyIndex >= 0) {
+        ev.preventDefault();
+        this.historyIndex -= 1;
+        this._setText(this.historyIndex < 0
+          ? this.historyDraft
+          : this.history[this.history.length - 1 - this.historyIndex]);
+      } else if (ev.key === "Escape") {
+        this.close();
+      }
+      return;
+    }
     if (ev.key === "ArrowDown") {
       ev.preventDefault();
       ev.stopPropagation();

@@ -56,13 +56,13 @@
       <div id="main-content-header" class="flex-1 min-w-0 flex items-center" data-main-content-header="true">
         <div id="titlebar-container" class="flex w-full min-w-0 select-none items-center justify-between overflow-hidden @container/titlebar">
           <div id="titlebar-leading" class="agy-layout-vars flex items-center gap-1 min-w-0 pl-2 text-secondary-foreground"></div>
-          <div id="titlebar-service-announcement-slot" class="csg-header-center-drag" data-testid="titlebar-service-announcement-slot"></div>
-          <div id="pane-titlebar-toolbar" class="csg-pane-titlebar-toolbar csg-no-drag" data-testid="pane-titlebar-toolbar">
-            <div id="pane-titlebar-toolbar-group" class="flex items-center gap-1">
-              <button type="button" id="titlebar-more-actions" class="csg-icon-btn" data-testid="titlebar-more-actions" aria-label="More actions" aria-haspopup="menu" aria-expanded="false">
+          <div id="titlebar-service-announcement-slot" class="flex-1 min-w-0 py-0.5" data-testid="titlebar-service-announcement-slot"></div>
+          <div id="pane-titlebar-toolbar" class="agy-layout-vars flex items-center justify-end shrink-0" data-testid="pane-titlebar-toolbar" style="app-region: no-drag;">
+            <div id="pane-titlebar-toolbar-group" class="flex items-center gap-1" style="app-region: no-drag;">
+              <button type="button" id="titlebar-more-actions" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary" data-testid="titlebar-more-actions" aria-label="More actions" aria-haspopup="menu" aria-expanded="false" style="app-region: no-drag;">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><path d="M480-189.23q-24.75,0-42.37-17.62T420-249.23t17.62-42.37T480-309.23t42.37,17.62T540-249.23t-17.62,42.37T480-189.23ZM480-420q-24.75,0-42.37-17.62T420-480t17.62-42.37T480-540t42.37,17.62T540-480t-17.62,42.37T480-420Zm0-230.77q-24.75,0-42.37-17.62T420-710.77t17.62-42.37T480-770.77t42.37,17.62T540-710.77t-17.62,42.37T480-650.77Z"></path></svg>
               </button>
-              <button type="button" id="titlebar-extension-shortcut" class="csg-icon-btn" data-testid="titlebar-extension-shortcut" aria-label="Hotbox" title="Hotbox">
+              <button type="button" id="titlebar-extension-shortcut" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary" data-testid="titlebar-extension-shortcut" aria-label="Hotbox" title="Hotbox" style="app-region: no-drag;">
                 <img src="../brand/svg/john-book-joint.svg" width="18" height="18" alt="" aria-hidden="true" class="w-full h-full rounded-[inherit] object-contain pointer-events-none" style="width:18px;height:18px;" />
               </button>
               <button type="button" id="header-history-button" class="csg-icon-btn" data-testid="header-history-button" aria-label="History" title="History">

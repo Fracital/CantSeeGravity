@@ -18,7 +18,14 @@
  *   - #sidebar-search-button             -> search_modal (07_search_modal.json)
  */
 import { MENU_REGISTRY, renderMenu } from "./menu_registry.js";
-import { ALL_MENUS, CONTEXT_MENU_REGISTRY, bindContextMenus, executeMenuAction } from "./context_menus.js";
+import {
+  ALL_MENUS,
+  CONTEXT_MENU_REGISTRY,
+  CONVERSATION_CONTEXT_MENU,
+  bindContextMenus,
+  executeMenuAction,
+  renderContextMenu
+} from "./context_menus.js";
 
 const TRIGGER_MAP = Object.freeze([
   { selector: "[aria-label='Antigravity menu']", menuId: "app_logo_menu", side: "bottom", align: "start" },
@@ -30,7 +37,7 @@ const TRIGGER_MAP = Object.freeze([
   { selector: "[aria-label^='Agent permissions']", menuId: "execution_mode_menu", side: "top", align: "end" },
   { selector: "[aria-label='Customize Sidebar']", menuId: "customize_sidebar", side: "bottom", align: "start" },
   { selector: "[aria-label='Pinned Actions']", menuId: "pinned_actions", side: "bottom", align: "start" },
-  { selector: "[aria-label='More options']", menuId: "conversation_more", side: "bottom", align: "start" },
+  { selector: "[aria-label='More options'], [aria-label='Conversation options'], .conversation-kebab", menuId: "conversation_context_menu", side: "bottom", align: "start", verbatimCtx: true },
   { selector: "[aria-label='Search Conversations']", menuId: "search_modal", side: "center", align: "center" }
 ]);
 
@@ -41,6 +48,13 @@ function ensureMenuStyles() {
   const st = document.createElement("style");
   st.id = STYLE_ID;
   st.textContent = `
+.agy-overlay .agy-overlay-item {
+  border-color: var(--border, rgba(255, 255, 255, 0.06));
+}
+.agy-overlay .agy-overlay-item:hover:not([aria-disabled="true"]) {
+  background-color: var(--secondary, rgba(255, 255, 255, 0.06));
+  color: var(--foreground, #ffffff);
+}
 .csg-menu-surface.agy-overlay {
   position: fixed;
   background-color: color-mix(in srgb, var(--agy-theme-card, var(--card, #131317)) 84%, transparent) !important;
@@ -242,15 +256,30 @@ export function openMenuForTrigger(menuId, triggerEl, side, align) {
   const def = ALL_MENUS.find((m) => m.id === menuId);
   if (!def) return null;
 
-  const panel = renderMenu(def, { open: true, autofocus: true });
-  document.body.appendChild(panel);
-  positionMenu(panel, triggerEl, side || def.anchorSide, align || def.anchorAlign);
+  let panel = null;
+  if (menuId === "conversation_context_menu" || def === CONVERSATION_CONTEXT_MENU) {
+    const tr = triggerEl ? triggerEl.getBoundingClientRect() : { left: 22, bottom: 205 };
+    panel = renderContextMenu(def, {
+      x: tr.left,
+      y: tr.bottom + 4,
+      side: side || "bottom",
+      align: align || "start",
+      onClose: closeActiveMenu
+    });
+    document.body.appendChild(panel);
+  } else {
+    panel = renderMenu(def, { open: true, autofocus: true });
+    document.body.appendChild(panel);
+    positionMenu(panel, triggerEl, side || def.anchorSide, align || def.anchorAlign);
+  }
 
   activeMenuEl = panel;
   activeMenuId = menuId;
   activeTriggerEl = triggerEl;
-  triggerEl.setAttribute("aria-expanded", "true");
-  triggerEl.setAttribute("data-popup-open", "");
+  if (triggerEl) {
+    triggerEl.setAttribute("aria-expanded", "true");
+    triggerEl.setAttribute("data-popup-open", "");
+  }
   return panel;
 }
 

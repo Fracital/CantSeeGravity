@@ -24,6 +24,10 @@ export const TABSTRIP_WIN_GLYPHS = Object.freeze({
   /* Verbatim makeCloseIcon() & makePlusIcon() from antigravity-patch/live.js:L7869-7883 */
   tabClose: '<path d="M2.75 2.75l6.5 6.5M9.25 2.75l-6.5 6.5"/>',
   tabPlus: '<path d="M7 2.5v9M2.5 7h9"/>',
+  /* Verbatim working spinner ring from antigravity-patch/live.js:L10343-10352 */
+  tabWorking:
+    '<circle cx="8" cy="8" r="6" opacity="0.25" stroke-width="2"/>' +
+    '<path d="M14 8a6 6 0 0 0-6-6" stroke-width="2"/>',
   /* Full-stem arrow_back and arrow_forward matching real screenshot & header_ssr.mjs:33-34 */
   arrowBack: '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
   arrowForward: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
@@ -104,6 +108,46 @@ export function getTabCloseButtonHtml(title = "tab") {
     `<svg aria-hidden="true" width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${TABSTRIP_WIN_GLYPHS.tabClose}</svg>` +
     "</button>"
   );
+}
+
+/*
+ * Verbatim pinned-only .agy-tab renderer matching live.js:L10470-10500 and
+ * parity/css/stylesheets/live.css:L5280-5546 (pinned-only, zero unpinned flash,
+ * active state, running spinner ring, relative age, 10x10 close button).
+ */
+export function renderPinnedTabHtml(tab) {
+  if (!tab || tab.pinned === false) return "";
+  const cid = String(tab.conversation_id || tab.id || "").trim();
+  const title = String(tab.title || tab.name || cid || "").trim();
+  if (!cid || !title) return "";
+  const esc = (v) =>
+    String(v).replace(/[&"<>]/g, (c) => ({ "&": "&amp;", '"': "&quot;", "<": "&lt;", ">": "&gt;" }[c]));
+  const isActive = Boolean(tab.active);
+  const isRunning = Boolean(tab.running || tab.status === "running");
+  const age = tab.age ? String(tab.age).trim() : "";
+  const domId = `pinned-tab-${cid}`;
+  const statusHtml = isRunning
+    ? '<span class="agy-tab-status agy-tab-status--working" data-status="working" aria-label="Working">' +
+      `<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TABSTRIP_WIN_GLYPHS.tabWorking}</svg>` +
+      "</span>"
+    : age
+      ? `<span class="agy-tab-age" aria-hidden="true">${esc(age)}</span>`
+      : "";
+  return (
+    `<div id="${esc(domId)}" class="agy-tab" role="tab" tabindex="0" draggable="false"` +
+    ` data-tab-id="${esc(domId)}" data-conversation-id="${esc(cid)}"` +
+    ` data-active="${isActive ? "1" : "0"}" data-running="${isRunning ? "1" : "0"}"` +
+    ` aria-selected="${isActive ? "true" : "false"}" title="${esc(title)}">` +
+    `<span class="agy-tab-title">${esc(title)}</span>` +
+    statusHtml +
+    getTabCloseButtonHtml(title) +
+    "</div>"
+  );
+}
+
+/* Verbatim side-panel-tab-strip-scroller markup from parity/dom/live_rip/tabstrip.html */
+export function getSidePanelTabScrollerHtml() {
+  return '<div id="side-panel-tab-strip-scroller" data-testid="side-panel-tab-strip-scroller" class="flex items-center overflow-x-auto select-none scrollbar-none min-w-0 gap-px py-1" style="scrollbar-width: none; overscroll-behavior-y: none;"></div>';
 }
 
 export function getTabstripWinControlsCss() {

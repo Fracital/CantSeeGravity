@@ -389,6 +389,16 @@
       .replace(/"/g, "&quot;");
   }
 
+  /* Verbatim Antigravity dropdown & menu item class strings from parity/dom/live_rip/dropdowns.html */
+  const AGY_OVERLAY_PANEL_CLASS =
+    "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] scrollbar-none flex flex-col animate-slideIn origin-[var(--transform-origin)] overflow-y-auto max-h-[min(var(--available-height,calc(100dvh-16px)),calc(100dvh-16px))] p-1 gap-px";
+
+  const AGY_OVERLAY_ITEM_CLASS =
+    "agy-overlay-item group w-full pr-2 pl-2 [&:has(>svg:first-child)]:pl-1.5 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>.material-symbols-outlined:first-child)]:pl-1.5 text-left text-compact cursor-pointer data-[disabled]:cursor-not-allowed outline-none no-focus-ring transition-colors select-none flex items-center rounded-md pointer-coarse:min-h-11 data-[disabled]:opacity-50 py-1 gap-1.5 focus:bg-secondary focus:text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground text-secondary-foreground justify-between data-[checked]:text-foreground";
+
+  const AGY_HEADER_CLASS =
+    "flex items-center justify-between gap-2 text-sm px-2 pb-1 text-muted-foreground font-medium select-none";
+
   function prefixSvgDefs(svg, prefix) {
     const ids = new Set();
     const re = /\bid="([^"]+)"/g;
@@ -416,10 +426,10 @@
         'viewBox="' + escapeHtml(info.viewBox) + '" fill="currentColor" aria-hidden="true">' +
         '<path d="' + escapeHtml(info.svgPath) + '"></path></svg>';
     }
+    const familyCls = "agy-" + escapeHtml(info.familyId) + "-logo";
     return (
-      '<span class="csg-family-icon agy-model-logo" data-icon="" data-testid="model-selector-icon" ' +
+      '<span class="csg-family-icon agy-model-logo ' + familyCls + ' shrink-0 inline-flex items-center justify-center" data-icon="" data-testid="model-selector-icon" ' +
       'data-family="' + escapeHtml(info.familyId) + '" data-icon-status="' + escapeHtml(info.status) + '" ' +
-      'style="color:' + escapeHtml(info.accent) + ';" ' +
       'title="' + escapeHtml(info.displayName) + '">' +
       innerSvg +
       "</span>"
@@ -750,18 +760,19 @@
       const testid = b.isOrchestrator ? "model-selector-orchestrator" : "model-selector-effort-group-row";
       const meta = builtinDomMap[b.id] || { domId: "csg-model-row-" + b.id, action: "modelpop.select." + b.id };
       builtinRows +=
-        '<button type="button" role="menuitem" id="' + meta.domId + '" class="agy-overlay-item" ' +
+        '<button type="button" role="menuitem" id="' + meta.domId + '" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
         'data-testid="' + testid + '" data-model-id="' + escapeHtml(b.id) + '" ' +
         'data-action="' + meta.action + '" ' +
+        (selected ? 'data-checked="" aria-checked="true" ' : 'data-unchecked="" aria-checked="false" ') +
         'data-selected="' + (selected ? "true" : "false") + '">' +
-        '<span class="csg-model-row-main csg-family-row">' +
+        '<span class="csg-model-row-main csg-family-row flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
         renderFamilyIconHtml(b.familyId) +
-        '<span class="csg-model-row-label" data-testid="model-selector-row-label">' + escapeHtml(b.displayName) + "</span>" +
-        '<span class="csg-model-row-effort">' + escapeHtml(b.isOrchestrator ? b.effortLabel : snap.effort) + "</span>" +
-        (b.badge ? '<span class="csg-model-row-badge">' + escapeHtml(b.badge) + renderGlyphSvg("info", 12) + "</span>" : "") +
+        '<span class="csg-model-row-label min-w-0 truncate text-sm text-left" data-testid="model-selector-row-label">' + escapeHtml(b.displayName) + "</span>" +
+        '<span class="csg-model-row-effort shrink-0 opacity-70 text-sm">' + escapeHtml(b.isOrchestrator ? b.effortLabel : snap.effort) + "</span>" +
+        (b.badge ? '<span class="csg-model-row-badge bg-secondary opacity-70 flex items-center gap-1 rounded-full px-1.5 text-sm">' + escapeHtml(b.badge) + renderGlyphSvg("info", 12) + "</span>" : "") +
         "</span>" +
-        '<span class="csg-model-row-right">' +
-        (selected ? '<span class="csg-model-row-check" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
+        '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-50">' +
+        (selected ? '<span class="csg-model-row-check" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
         renderGlyphSvg("chevronRight", 14) +
         "</span></button>";
     }
@@ -781,39 +792,40 @@
         const cm = list[j];
         const selected = snap.selectedModelId === cm.modelName;
         customGroupsHtml +=
-          '<button type="button" role="menuitem" class="agy-overlay-item" ' +
+          '<button type="button" role="menuitem" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
           'data-testid="model-selector-custom-item" data-model-id="' + escapeHtml(cm.modelName) + '" ' +
           'data-provider-id="' + escapeHtml(cm.providerId) + '" ' +
+          (selected ? 'data-checked="" aria-checked="true" ' : 'data-unchecked="" aria-checked="false" ') +
           'data-selected="' + (selected ? "true" : "false") + '">' +
-          '<span class="csg-model-row-main">' +
+          '<span class="csg-model-row-main flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
           renderFamilyIconHtml(cm.familyId) +
-          '<span class="csg-model-row-label" data-testid="model-selector-row-label">' + escapeHtml(cm.displayName) + "</span>" +
+          '<span class="csg-model-row-label min-w-0 truncate text-sm text-left" data-testid="model-selector-row-label">' + escapeHtml(cm.displayName) + "</span>" +
           "</span>" +
-          '<span class="csg-model-row-right">' +
-          (selected ? '<span class="csg-model-row-check" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
+          '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-50">' +
+          (selected ? '<span class="csg-model-row-check" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
           "</span></button>";
       }
     }
 
     return (
-      '<div role="menu" id="csg-model-selector-panel" class="agy-overlay surface-glass csg-model-picker-panel" data-testid="model-selector-panel">' +
-      '<div id="csg-model-selector-header" class="csg-model-picker-header" data-testid="model-selector-header">' +
+      '<div role="menu" id="csg-model-selector-panel" data-side="top" data-align="start" data-open="" aria-orientation="vertical" class="' + AGY_OVERLAY_PANEL_CLASS + ' csg-model-picker-panel min-w-64 max-w-[min(24rem,calc(100vw-16px))] !w-max" data-testid="model-selector-panel">' +
+      '<div id="csg-model-selector-header" class="csg-model-picker-header ' + AGY_HEADER_CLASS + '" data-testid="model-selector-header">' +
       "<span>Model</span>" +
-      '<button type="button" id="csg-model-selector-refresh" class="csg-model-picker-icon-btn" data-testid="model-selector-header-refresh" ' +
+      '<button type="button" id="csg-model-selector-refresh" class="csg-model-picker-icon-btn agy-button agy-button-icon-sm h-5 w-5 shrink-0 flex items-center justify-center rounded-md" data-testid="model-selector-header-refresh" ' +
       'data-action="modelpop.quota.refresh" aria-label="Refresh plan and quota" title="Refresh plan and quota">' + renderGlyphSvg("refresh", 14) + "</button>" +
       "</div>" +
-      '<div id="csg-model-selector-scroll" class="csg-model-picker-scroll" data-testid="model-selector-scroll-container">' +
+      '<div id="csg-model-selector-scroll" class="csg-model-picker-scroll flex min-h-0 flex-grow flex-col overflow-y-auto overscroll-y-none scrollbar-none gap-px pb-1 pt-0" data-testid="model-selector-scroll-container">' +
       builtinRows +
-      (customGroupsHtml ? '<div class="csg-model-sep" role="separator"></div>' + customGroupsHtml : "") +
+      (customGroupsHtml ? '<div class="csg-model-sep h-px bg-border my-1 -mx-1" role="separator" aria-orientation="horizontal"></div>' + customGroupsHtml : "") +
       "</div>" +
-      '<div id="csg-model-selector-sep" class="csg-model-sep" role="separator"></div>' +
-      '<button type="button" role="menuitem" id="csg-model-selector-view-usage" class="agy-overlay-item" data-testid="model-selector-view-usage" data-action="modelpop.usage.open">' +
-      '<span class="csg-model-row-main">' + renderGlyphSvg("speed", 16) + '<span class="csg-model-row-label">View Usage</span></span>' +
-      '<span class="csg-model-row-right">' + renderGlyphSvg("chevronRight", 14) + "</span>" +
+      '<div id="csg-model-selector-sep" class="csg-model-sep h-px bg-border my-1 -mx-1" role="separator" aria-orientation="horizontal"></div>' +
+      '<button type="button" role="menuitem" id="csg-model-selector-view-usage" class="' + AGY_OVERLAY_ITEM_CLASS + '" data-testid="model-selector-view-usage" data-action="modelpop.usage.open">' +
+      '<span class="csg-model-row-main flex items-center gap-1.5 min-w-0 flex-1 truncate">' + renderGlyphSvg("speed", 16) + '<span class="csg-model-row-label text-sm flex-1">View Usage</span></span>' +
+      '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-50">' + renderGlyphSvg("chevronRight", 14) + "</span>" +
       "</button>" +
-      '<button type="button" role="menuitem" id="csg-model-selector-add-custom" class="agy-overlay-item" data-testid="model-selector-add-custom-model" data-action="modelpop.custom.add">' +
-      '<span class="csg-model-row-main"><span class="csg-model-row-label">Add / Remove Custom API Models (' + enabledCustom.length + "/" + snap.detectedModels.length + ")</span></span>" +
-      '<span class="csg-model-row-right">' + renderGlyphSvg("add", 14) + "</span>" +
+      '<button type="button" role="menuitem" id="csg-model-selector-add-custom" class="' + AGY_OVERLAY_ITEM_CLASS + '" data-testid="model-selector-add-custom-model" data-action="modelpop.custom.add">' +
+      '<span class="csg-model-row-main flex items-center gap-1.5 min-w-0 flex-1 truncate"><span class="csg-model-row-label text-sm flex-1">Add / Remove Custom API Models (' + enabledCustom.length + "/" + snap.detectedModels.length + ")</span></span>" +
+      '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-50">' + renderGlyphSvg("add", 14) + "</span>" +
       "</button>" +
       "</div>"
     );
@@ -846,17 +858,18 @@
       const domId = EFFORT_DOM_IDS[lv];
       const actionName = EFFORT_ACTIONS[lv];
       rows +=
-        '<button type="button" role="menuitemradio" id="' + domId + '" class="agy-overlay-item" ' +
+        '<button type="button" role="menuitemradio" id="' + domId + '" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
         'data-testid="model-selector-effort-option" data-effort="' + escapeHtml(lv) + '" ' +
         'data-action="' + actionName + '" ' +
+        (active ? 'data-checked="" aria-checked="true" ' : 'data-unchecked="" aria-checked="false" ') +
         'data-selected="' + (active ? "true" : "false") + '">' +
-        '<span class="csg-model-row-label">' + escapeHtml(lv) + "</span>" +
-        '<span class="csg-model-row-right">' + (active ? renderGlyphSvg("check", 14) : "") + "</span>" +
+        '<span class="csg-model-row-label min-w-0 truncate">' + escapeHtml(lv) + "</span>" +
+        '<span class="csg-model-row-right" ' + (active ? 'data-checked="" ' : "") + 'aria-hidden="true">' + (active ? renderGlyphSvg("check", 14) : "") + "</span>" +
         "</button>";
     }
     return (
-      '<div role="menu" id="csg-effort-submenu" class="agy-overlay surface-glass csg-effort-submenu" data-testid="model-selector-effort-group">' +
-      '<div id="csg-effort-header" class="csg-model-picker-header" data-testid="model-selector-effort-header" data-action="modelpop.effort.info">' +
+      '<div role="menu" id="csg-effort-submenu" data-side="right" data-align="start" data-open="" aria-orientation="vertical" class="' + AGY_OVERLAY_PANEL_CLASS + ' csg-effort-submenu min-w-40 max-w-60" data-testid="model-selector-effort-group">' +
+      '<div id="csg-effort-header" class="csg-model-picker-header ' + AGY_HEADER_CLASS + '" data-testid="model-selector-effort-header" data-action="modelpop.effort.info">' +
       "<span>Thinking Effort</span>" +
       '<span data-testid="model-selector-effort-info" title="Controls reasoning budget per turn">' + renderGlyphSvg("info", 13) + "</span>" +
       "</div>" +
@@ -889,8 +902,8 @@
         "</button>";
     }
     return (
-      '<div role="menu" id="csg-exec-mode-menu" class="agy-overlay surface-glass csg-exec-mode-menu" data-testid="execution-mode-menu">' +
-      '<div class="csg-model-picker-header" role="presentation"><span>Local Permissions</span></div>' +
+      '<div role="menu" id="csg-exec-mode-menu" data-side="top" data-align="end" data-open="" aria-orientation="vertical" class="' + AGY_OVERLAY_PANEL_CLASS + ' csg-exec-mode-menu" data-testid="execution-mode-menu">' +
+      '<div class="csg-model-picker-header ' + AGY_HEADER_CLASS + '" role="presentation"><span>Local Permissions</span></div>' +
       rows +
       "</div>"
     );
@@ -934,11 +947,11 @@
     }
 
     if (!rows) {
-      rows = '<div style="padding:14px;font-size:12px;color:var(--muted-foreground);" data-testid="model-selector-empty">No detected models match your filter.</div>';
+      rows = '<div class="csg-model-empty px-3 py-3 text-sm text-muted-foreground" data-testid="model-selector-empty">No detected models match your filter.</div>';
     }
 
     return (
-      '<div role="dialog" id="csg-custom-model-popup" aria-label="Custom API Models" class="agy-overlay surface-glass csg-custom-popup" data-testid="custom-api-model-popup">' +
+      '<div role="dialog" id="csg-custom-model-popup" aria-label="Custom API Models" class="' + AGY_OVERLAY_PANEL_CLASS + ' csg-custom-popup" data-testid="custom-api-model-popup">' +
       '<div class="csg-custom-popup-head">' +
       "<div>" +
       '<h2 class="csg-custom-popup-title">Custom API Models</h2>' +
@@ -958,7 +971,7 @@
       "</form>" +
       "</section>" +
       '<div class="csg-custom-popup-footer">' +
-      '<span style="font-size:11px;color:var(--muted-foreground);" data-testid="model-selector-api-key-note">Synced 1:1 with Settings Models pane and csg_tool_adapter registry.</span>' +
+      '<span class="csg-api-key-note text-xs text-muted-foreground" data-testid="model-selector-api-key-note">Synced 1:1 with Settings Models pane and csg_tool_adapter registry.</span>' +
       '<span class="agy-opencode-actions">' +
       '<button type="button" id="csg-custom-model-add" class="agy-opencode-action-btn" data-action="modelpop.custom.add">Add All</button>' +
       '<button type="button" id="csg-custom-model-remove" class="agy-opencode-action-btn" data-action="modelpop.custom.remove">Remove All</button>' +

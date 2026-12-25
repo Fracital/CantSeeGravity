@@ -520,7 +520,7 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close:hover {
   color: var(--muted-foreground, #8e9e96);
 }
 
-.csg-header-center-drag {
+#titlebar-service-announcement-slot {
   position: fixed;
   left: 265px;
   top: 54px;
@@ -596,7 +596,15 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close:hover {
   gap: 4px;
 }
 
-/* Exact 28x28 rounded-full agy-button-icon-lg (computed_styles[767,772,899,904,911]) */
+/* Exact 28x28 agy-button-icon-lg (h-7 w-7 resolves to 24.5px under 14px html font-size unless sized explicitly) */
+#titlebar-more-actions,
+#titlebar-extension-shortcut {
+  width: 28px !important;
+  height: 28px !important;
+  flex-shrink: 0;
+  padding: 0;
+}
+
 .csg-icon-btn {
   display: inline-flex;
   align-items: center;

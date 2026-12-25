@@ -56,42 +56,42 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 	},
 	/* geom[13] data-testid=sidebar-navigation-items (shell-sidebar-0052) */
 	{
-		CSG_SIDEBAR_NODE_NAV_ITEMS, CSG_SIDEBAR_NODE_PANE, "nav", "sidebar-navigation-items",
-		"flex flex-col gap-1 px-2", "",
-		7.0f, 40.0f, 242.0f, 103.0f, 0, 0
+		CSG_SIDEBAR_NODE_NAV_ITEMS, CSG_SIDEBAR_NODE_PANE, "div", "sidebar-navigation-items",
+		"flex flex-col gap-1", "",
+		7.0f, 40.0f, 242.0f, 98.5f, 0, 0
 	},
 	/* geom[14] data-testid=new-conversation-button */
 	{
 		CSG_SIDEBAR_NODE_BTN_NEW_CONV, CSG_SIDEBAR_NODE_NAV_ITEMS, "a", "new-conversation-button",
-		"agy-button agy-button-custom agy-sidebar-raised bg-background text-foreground",
+		"agy-button agy-button-custom agy-sidebar-raised bg-background text-foreground shadow-sm",
 		"New Conversation",
-		7.0f, 40.0f, 242.0f, 32.0f, CSG_SIDEBAR_EV_NEW_CONVERSATION, CSG_SIDEBAR_EVMASK_CLICK
+		7.0f, 40.0f, 242.0f, 30.5f, CSG_SIDEBAR_EV_NEW_CONVERSATION, CSG_SIDEBAR_EVMASK_CLICK
 	},
 	/* geom[20] controls[0] data-testid=automations-button */
 	{
 		CSG_SIDEBAR_NODE_BTN_AUTOMATIONS, CSG_SIDEBAR_NODE_NAV_ITEMS, "button", "automations-button",
 		"agy-button agy-button-custom bg-transparent text-foreground",
 		"Automations",
-		7.0f, 75.5f, 242.0f, 32.0f, CSG_SIDEBAR_EV_NAV_AUTOMATIONS, CSG_SIDEBAR_EVMASK_CLICK
+		7.0f, 74.0f, 242.0f, 30.5f, CSG_SIDEBAR_EV_NAV_AUTOMATIONS, CSG_SIDEBAR_EVMASK_CLICK
 	},
 	/* geom[27] data-testid=plugins-button */
 	{
 		CSG_SIDEBAR_NODE_BTN_PLUGINS, CSG_SIDEBAR_NODE_NAV_ITEMS, "a", "plugins-button",
 		"agy-button agy-button-custom bg-transparent text-foreground",
 		"Plugins",
-		7.0f, 111.0f, 242.0f, 32.0f, CSG_SIDEBAR_EV_NAV_PLUGINS, CSG_SIDEBAR_EVMASK_CLICK
+		7.0f, 108.0f, 242.0f, 30.5f, CSG_SIDEBAR_EV_NAV_PLUGINS, CSG_SIDEBAR_EVMASK_CLICK
 	},
 	/* geom[33] top horizontal divider */
 	{
 		CSG_SIDEBAR_NODE_DIVIDER_TOP, CSG_SIDEBAR_NODE_PANE, "div", "sidebar-divider-top",
 		"mt-3 h-px shrink-0", "",
-		0.0f, 153.5f, 256.0f, 1.0f, 0, 0
+		0.0f, 149.0f, 256.0f, 1.0f, 0, 0
 	},
 	/* geom[37] data-testid=conversation-list-sidebar */
 	{
 		CSG_SIDEBAR_NODE_LIST_SCROLL, CSG_SIDEBAR_NODE_PANE, "div", "conversation-list-sidebar",
 		"relative w-full h-full overflow-y-auto overscroll-none outline-none px-2", "",
-		0.0f, 165.0f, 256.0f, 756.5f, 0, 0
+		0.0f, 160.5f, 256.0f, 761.0f, 0, 0
 	},
 	/* geom[43] data-testid=pinned-section-header (hidden unless inboxMode=true) */
 	{
@@ -116,7 +116,7 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 	{
 		CSG_SIDEBAR_NODE_CUSTOMIZE_BTN, CSG_SIDEBAR_NODE_PINNED_HEADER, "button", "customize-sidebar-button",
 		"agy-button agy-button-icon-sm h-5 w-5 shrink-0 rounded-md hover:bg-sidebar-secondary", "",
-		217.5f, 180.25f, 17.5f, 17.5f, CSG_SIDEBAR_EV_CUSTOMIZE_MENU, CSG_SIDEBAR_EVMASK_CLICK
+		218.0f, 174.25f, 17.5f, 17.5f, CSG_SIDEBAR_EV_CUSTOMIZE_MENU, CSG_SIDEBAR_EVMASK_CLICK
 	},
 	/* Pinned rows data container (hidden unless inboxMode=true) */
 	{
@@ -141,7 +141,7 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 	{
 		CSG_SIDEBAR_NODE_ADD_PROJECT_BTN, CSG_SIDEBAR_NODE_UNREAD_HEADER, "button", "sidebar-add-project-button",
 		"agy-button agy-button-icon-sm h-5 w-5 shrink-0 rounded-md hover:bg-sidebar-secondary", "",
-		196.5f, 180.25f, 17.5f, 17.5f, CSG_SIDEBAR_EV_ADD_PROJECT, CSG_SIDEBAR_EVMASK_CLICK
+		197.0f, 174.25f, 17.5f, 17.5f, CSG_SIDEBAR_EV_ADD_PROJECT, CSG_SIDEBAR_EVMASK_CLICK
 	},
 	/* Unread rows data container (hidden unless inboxMode=true) */
 	{
@@ -191,10 +191,10 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 		"flex items-center gap-1 pt-2 px-2 relative", "",
 		0.0f, 933.0f, 256.0f, 43.0f, 0, 0
 	},
-	/* geom[744] controls[68] data-testid=settings-button (trailing circular icon button) */
+	/* geom[744] controls[68] data-testid=settings-button (trailing icon button) */
 	{
 		CSG_SIDEBAR_NODE_BTN_SETTINGS, CSG_SIDEBAR_NODE_FOOTER, "button", "settings-button",
-		"csg-icon-btn h-7 w-7 shrink-0",
+		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg",
 		"",
 		224.5f, 945.75f, 24.5f, 24.5f, CSG_SIDEBAR_EV_OPEN_SETTINGS, CSG_SIDEBAR_EVMASK_CLICK
 	},
@@ -335,29 +335,29 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 		CSG_SIDEBAR_NODE_PROJECTS_HEADER, CSG_SIDEBAR_NODE_LIST_SCROLL, "div", "projects-section-header",
 		"group/section-header flex items-center justify-between select-none pl-2 py-1 pr-1 bg-sidebar",
 		"Projects",
-		7.0f, 177.0f, 232.0f, 24.0f, 0, 0
+		7.0f, 172.5f, 232.0f, 21.0f, 0, 0
 	},
 	{
 		CSG_SIDEBAR_NODE_PROJECTS_ROWS, CSG_SIDEBAR_NODE_LIST_SCROLL, "div", "sidebar-projects-rows",
 		"flex flex-col gap-px", "",
-		7.0f, 201.0f, 232.0f, 28.0f, CSG_SIDEBAR_EV_SELECT_PROJECT, CSG_SIDEBAR_EVMASK_CLICK
+		7.0f, 193.5f, 232.0f, 28.0f, CSG_SIDEBAR_EV_SELECT_PROJECT, CSG_SIDEBAR_EVMASK_CLICK
 	},
 	/* Real runtime Conversations section header + right "+" action + rows container */
 	{
 		CSG_SIDEBAR_NODE_CONVERSATIONS_HEADER, CSG_SIDEBAR_NODE_LIST_SCROLL, "div", "conversations-section-header",
 		"group/section-header flex items-center justify-between select-none pl-2 py-1 pr-1 bg-sidebar",
 		"Conversations",
-		7.0f, 239.5f, 232.0f, 24.0f, 0, 0
+		7.0f, 232.0f, 232.0f, 21.0f, 0, 0
 	},
 	{
 		CSG_SIDEBAR_NODE_CONVERSATIONS_ADD_BTN, CSG_SIDEBAR_NODE_CONVERSATIONS_HEADER, "button", "conversations-add-button",
 		"agy-button agy-button-icon-sm h-5 w-5 shrink-0 rounded-md hover:bg-sidebar-secondary", "",
-		217.5f, 242.75f, 17.5f, 17.5f, CSG_SIDEBAR_EV_CONVERSATIONS_ADD, CSG_SIDEBAR_EVMASK_CLICK
+		218.0f, 233.75f, 17.5f, 17.5f, CSG_SIDEBAR_EV_CONVERSATIONS_ADD, CSG_SIDEBAR_EVMASK_CLICK
 	},
 	{
 		CSG_SIDEBAR_NODE_CONVERSATIONS_ROWS, CSG_SIDEBAR_NODE_LIST_SCROLL, "div", "sidebar-conversations-rows",
 		"flex flex-col gap-px", "",
-		7.0f, 263.5f, 232.0f, 28.0f, CSG_SIDEBAR_EV_SELECT_ROW, CSG_SIDEBAR_EVMASK_CLICK
+		7.0f, 253.0f, 232.0f, 28.0f, CSG_SIDEBAR_EV_SELECT_ROW, CSG_SIDEBAR_EVMASK_CLICK
 	},
 	/* Additional parity DOM nodes (dynamic templates carry 0,0,0,0 rects in empty state) */
 	{ CSG_SIDEBAR_NODE_ROOT, 0, "div", "sidebar-root", "h-full w-full", "", 0.0f, 0.0f, 1829.0f, 983.0f, 0, 0 },
@@ -398,10 +398,13 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 	{ CSG_SIDEBAR_NODE_PROFILE_BAR, CSG_SIDEBAR_NODE_FOOTER, "button", "agy-sidebar-profile-bar", "agy-sidebar-profile-bar", "", 7.0f, 940.0f, 214.0f, 36.0f, CSG_SIDEBAR_EV_TOGGLE_PROFILE_MENU, CSG_SIDEBAR_EVMASK_CLICK },
 	{ CSG_SIDEBAR_NODE_ACCOUNT_MENU, CSG_SIDEBAR_NODE_FOOTER, "div", "agy-account-menu", "csg-hidden", "", 0.0f, 0.0f, 0.0f, 0.0f, CSG_SIDEBAR_EV_SWITCH_ACCOUNT, CSG_SIDEBAR_EVMASK_CLICK },
 	/* Dynamic row and running-spinner template nodes (0,0,0,0 in empty state) */
-	{ CSG_SIDEBAR_NODE_CONV_ROW_SIDEBAR, CSG_SIDEBAR_NODE_CONVERSATIONS_ROWS, "div", "conversation-row-sidebar", "pb-[1px]", "", 0.0f, 0.0f, 0.0f, 0.0f, CSG_SIDEBAR_EV_SELECT_ROW, CSG_SIDEBAR_EVMASK_CLICK },
-	{ CSG_SIDEBAR_NODE_STATUS_LOADING_SPINNER, CSG_SIDEBAR_NODE_CONV_ROW_SIDEBAR, "span", "status-loading-spinner", "inline-block h-4 w-4 rounded-full", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_SIDEBAR_NODE_CONV_ROW_SIDEBAR, CSG_SIDEBAR_NODE_CONVERSATIONS_ROWS, "div", "conversation-row-sidebar", "relative w-full select-none cursor-pointer flex flex-row justify-between rounded-lg agy-sidebar-row group rounded-[7px] px-2 py-1.5 items-center hover:bg-sidebar-muted", "", 0.0f, 0.0f, 0.0f, 0.0f, CSG_SIDEBAR_EV_SELECT_ROW, CSG_SIDEBAR_EVMASK_CLICK },
+	{ CSG_SIDEBAR_NODE_STATUS_LOADING_SPINNER, CSG_SIDEBAR_NODE_CONV_ROW_SIDEBAR, "span", "status-loading-spinner", "grid place-content-center shrink-0 opacity-70", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_PROJ_NAME_INPUT, CSG_SIDEBAR_NODE_PROJECT_FOLDER_STEP, "input", "project-folder-name-input", "w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground outline-none", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
-	{ CSG_SIDEBAR_NODE_PROJ_PATH_INPUT, CSG_SIDEBAR_NODE_PROJECT_FOLDER_STEP, "input", "project-folder-path-input", "w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground outline-none", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 }
+	{ CSG_SIDEBAR_NODE_PROJ_PATH_INPUT, CSG_SIDEBAR_NODE_PROJECT_FOLDER_STEP, "input", "project-folder-path-input", "w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground outline-none", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_SIDEBAR_NODE_NEW_CONV_SHORTCUT, CSG_SIDEBAR_NODE_BTN_NEW_CONV, "kbd", "new-conversation-shortcut", "agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans ml-auto -mr-0.5 shrink-0 items-center justify-center hidden", "Ctrl+N", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_SIDEBAR_NODE_SECTION_HEADER, CSG_SIDEBAR_NODE_LIST_SCROLL, "div", "section-header", "", "", 7.0f, 172.5f, 232.0f, 21.0f, 0, 0 },
+	{ CSG_SIDEBAR_NODE_SECTION_HOVER_REVEAL, CSG_SIDEBAR_NODE_PROJECTS_HEADER, "span", "section-hover-reveal", "flex items-center gap-1 transition-opacity duration-100 opacity-0", "", 197.0f, 174.25f, 17.5f, 17.5f, 0, 0 }
 };
 
 /*

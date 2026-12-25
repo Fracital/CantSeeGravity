@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T18:23:38.332Z",
+  "generated_at": "2026-12-25T18:39:33.366Z",
   "target_url": "https://cantseegravity.int.eli.gift/",
   "viewport": {
     "width": 1829,
@@ -39,7 +39,7 @@
       "name": "unified_frosted_modal_chrome",
       "seat": "@ui-settings @ui-dialogs @ui-shell",
       "status": "PASS",
-      "detail": "settings=(rad=12px,blur=blur(10px)) qr={\"rect\":[635,162,560,660],\"rad\":\"16px\",\"bg\":\"color(srgb 0.0470588 0.121569 0.0901961 / 0.74)\",\"blur\":\"blur(10px)\",\"bd\":\"1px rgb(48, 63, 54)\"} remote={\"rect\":[625,288,580,407],\"rad\":\"12px\",\"bg\":\"color(srgb 0.0470588 0.121569 0.0901961 / 0.74)\",\"blur\":\"blur(10px)\",\"bd\":\"1px rgba(255, 255, 255, 0.08)\"} exc=0"
+      "detail": "settings=(rad=12px,blur=blur(10px)) qr={\"rect\":[0,983,560,577],\"rad\":\"12px\",\"bg\":\"color(srgb 0.0470588 0.121569 0.0901961 / 0.74)\",\"blur\":\"blur(10px)\",\"bd\":\"1px rgb(48, 63, 54)\"} remote={\"rect\":[625,288,580,407],\"rad\":\"12px\",\"bg\":\"color(srgb 0.0470588 0.121569 0.0901961 / 0.74)\",\"blur\":\"blur(10px)\",\"bd\":\"1px rgba(255, 255, 255, 0.08)\"} exc=0"
     }
   ]
 }

@@ -19,8 +19,6 @@
     "holiday-frost-dismiss-button": 2,
     "input-box-bottom-toolbar": 2,
     "project-selector-trigger": 2,
-    "branch-pill-trigger": 2,
-    "branch-pill-label": 2,
     "holiday-frost-overlay": 2,
     "add-context-button": 2,
     "model-selector-trigger": 2,
@@ -50,7 +48,7 @@
           116
         ],
         "visible": true,
-        "text": "A holiday reset, on us Your Gemini usage limits have been reset! Got it KrunkNative main Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medi",
+        "text": "A holiday reset, on us Your Gemini usage limits have been reset! Got it No Project Ask anything, @ to mention, / for actions No Model Selected Turbo",
         "attrs": {
           "data-testid": "agent-input-box",
           "class": "flex flex-col w-full shrink-0"
@@ -86,8 +84,8 @@
           "zIndex": "auto"
         }
       },
-      "nodeCount": 85,
-      "capturedNodes": 85,
+      "nodeCount": 73,
+      "capturedNodes": 73,
       "nodes": [
         {
           "tag": "div",
@@ -108,7 +106,7 @@
             116
           ],
           "visible": true,
-          "text": "A holiday reset, on us Your Gemini usage limits have been reset! Got it KrunkNative main Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medi",
+          "text": "A holiday reset, on us Your Gemini usage limits have been reset! Got it No Project Ask anything, @ to mention, / for actions No Model Selected Turbo",
           "attrs": {
             "data-testid": "agent-input-box",
             "class": "flex flex-col w-full shrink-0"
@@ -289,7 +287,7 @@
             "data-testid": "holiday-hat-button",
             "aria-label": "Holiday gift",
             "aria-expanded": "false",
-            "aria-controls": ":rfq:",
+            "aria-controls": ":r12:",
             "class": "absolute left-0 top-0 cursor-pointer select-none rounded-xl border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring z-[5] [&_:not(.select-none,.select-none_*,img,video)]:[-webkit-touch-callout:default]",
             "style": "width: 70px; transform: translate(-34px, -42px); transform-origin: 62% 88%; filter: drop-shadow(rgba(0, 0, 0, 0.6) 0px 5px 7px); opacity: 1; pointer-events: auto; transition: opacity 300ms;"
           },
@@ -385,7 +383,7 @@
         },
         {
           "tag": "div",
-          "id": ":rfq:",
+          "id": ":r12:",
           "testid": "holiday-hat-card-wrapper",
           "role": "region",
           "ariaLabel": "Holiday reset gift",
@@ -402,7 +400,7 @@
           "visible": false,
           "text": "A holiday reset, on us Your Gemini usage limits have been reset! Got it",
           "attrs": {
-            "id": ":rfq:",
+            "id": ":r12:",
             "role": "region",
             "aria-label": "Holiday reset gift",
             "aria-hidden": "true",
@@ -1216,7 +1214,7 @@
             116
           ],
           "visible": true,
-          "text": "KrunkNative main Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medium Turbo",
+          "text": "No Project Ask anything, @ to mention, / for actions No Model Selected Turbo",
           "attrs": {
             "id": "antigravity.agentSidePanelInputBox",
             "class": "surface-composer relative flex flex-col p-px rounded-2xl bg-card-border"
@@ -1469,7 +1467,7 @@
           "attrs": {
             "type": "button",
             "data-testid": "holiday-frost-dismiss-button",
-            "data-tooltip-id": ":rg1:",
+            "data-tooltip-id": ":r19:",
             "aria-label": "Hide Seasonal Touches",
             "class": "absolute z-[3] flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-sm transition-[opacity,background-color] duration-150 hover:bg-secondary hover:text-foreground focus:pointer-events-auto focus:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring pointer-events-auto can-hover:pointer-events-none can-hover:opacity-0",
             "style": "top: var(--snow-dismiss-top, -97px); right: -12px;"
@@ -1627,7 +1625,7 @@
             36
           ],
           "visible": true,
-          "text": "KrunkNative main",
+          "text": "No Project",
           "attrs": {
             "aria-hidden": "false",
             "class": "grid transition-[grid-template-rows] ease-expo-out motion-reduce:transition-none",
@@ -1681,7 +1679,7 @@
             36
           ],
           "visible": true,
-          "text": "KrunkNative main",
+          "text": "No Project",
           "attrs": {
             "class": "min-h-0 overflow-hidden"
           },
@@ -1732,7 +1730,7 @@
             36
           ],
           "visible": true,
-          "text": "KrunkNative main",
+          "text": "No Project",
           "attrs": {
             "class": "h-fit"
           },
@@ -1793,7 +1791,7 @@
             36
           ],
           "visible": true,
-          "text": "KrunkNative main",
+          "text": "No Project",
           "attrs": {
             "data-testid": "input-box-bottom-toolbar",
             "class": "relative z-[1] flex w-full items-center justify-between py-1 gap-2 text-sm pl-1 pr-2"
@@ -1849,7 +1847,7 @@
             28
           ],
           "visible": true,
-          "text": "KrunkNative main",
+          "text": "No Project",
           "attrs": {
             "class": "flex items-center gap-0.5 min-w-0 flex-1"
           },
@@ -1897,11 +1895,11 @@
           "rect": [
             659,
             839,
-            200.53,
+            96.69,
             28
           ],
           "visible": true,
-          "text": "KrunkNative main",
+          "text": "No Project",
           "attrs": {
             "class": "no-focus-agent-input min-w-0"
           },
@@ -1912,7 +1910,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "200.531px",
+            "width": "96.6875px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -1952,11 +1950,11 @@
           "rect": [
             659,
             839,
-            200.53,
+            96.69,
             28
           ],
           "visible": true,
-          "text": "KrunkNative main",
+          "text": "No Project",
           "attrs": {
             "class": "flex items-center gap-0.5 flex-wrap min-w-0"
           },
@@ -1967,7 +1965,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "2px",
-            "width": "200.531px",
+            "width": "96.6875px",
             "height": "28px",
             "minHeight": "0px",
             "padding": "0px",
@@ -2006,11 +2004,11 @@
           "rect": [
             659,
             839,
-            127.36,
+            96.69,
             28
           ],
           "visible": true,
-          "text": "KrunkNative",
+          "text": "No Project",
           "attrs": {
             "class": "flex items-center gap-0.5 min-w-0"
           },
@@ -2021,7 +2019,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "2px",
-            "width": "127.359px",
+            "width": "96.6875px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -2047,10 +2045,10 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rga:",
+          "id": "base-ui-:r1i:",
           "testid": "project-selector-trigger",
           "role": null,
-          "ariaLabel": "Select project, current: KrunkNative",
+          "ariaLabel": "Select project, current: No Project",
           "classList": [
             "agy-button",
             "agy-button-custom",
@@ -2086,21 +2084,21 @@
           "rect": [
             659,
             839,
-            127.36,
+            96.69,
             28
           ],
           "visible": true,
-          "text": "KrunkNative",
+          "text": "No Project",
           "attrs": {
             "class": "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary py-1 text-base rounded-full gap-1 pl-2 pr-1.5 max-w-[300px] w-fit min-w-0 select-none font-normal text-foreground hover:text-foreground",
-            "aria-label": "Select project, current: KrunkNative",
-            "data-tooltip-id": ":rg6:",
+            "aria-label": "Select project, current: No Project",
+            "data-tooltip-id": ":r1e:",
             "data-testid": "project-selector-trigger",
-            "data-project-selection": "project",
+            "data-project-selection": "standalone",
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rga:",
+            "id": "base-ui-:r1i:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -2111,7 +2109,7 @@
             "alignItems": "center",
             "justifyContent": "center",
             "gap": "4px",
-            "width": "127.359px",
+            "width": "96.6875px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "4px 6px 4px 8px",
@@ -2142,176 +2140,18 @@
           "role": null,
           "ariaLabel": null,
           "classList": [
-            "relative",
-            "inline-flex",
-            "shrink-0"
-          ],
-          "rect": [
-            667,
-            845,
-            16,
-            16
-          ],
-          "visible": true,
-          "text": "",
-          "attrs": {
-            "class": "relative inline-flex shrink-0"
-          },
-          "style": {
-            "display": "flex",
-            "position": "relative",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "16px",
-            "height": "16px",
-            "minHeight": "auto",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(135, 136, 143)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "1",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "svg",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [],
-          "rect": [
-            667,
-            845,
-            16,
-            16
-          ],
-          "visible": true,
-          "text": "",
-          "attrs": {
-            "xmlns": "http://www.w3.org/2000/svg",
-            "width": "16",
-            "height": "16",
-            "viewBox": "0 -960 960 960",
-            "fill": "currentColor",
-            "aria-hidden": "true",
-            "class": "shrink-0 w-4 h-4",
-            "data-project-icon": "folder"
-          },
-          "style": {
-            "display": "block",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "16px",
-            "height": "16px",
-            "minHeight": "auto",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(135, 136, 143)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "1",
-            "overflow": "hidden",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "path",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [],
-          "rect": [
-            668.67,
-            848,
-            12.67,
-            10
-          ],
-          "visible": true,
-          "text": "",
-          "attrs": {
-            "d": "M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H362q14.46,0 27.81,5.62T413-758.92L471.92-700H787...."
-          },
-          "style": {
-            "display": "inline",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "auto",
-            "height": "auto",
-            "minHeight": "0px",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(135, 136, 143)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "1",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "span",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [
             "truncate",
             "flex-1",
             "min-w-0"
           ],
           "rect": [
-            687,
+            667,
             843,
-            77.36,
+            66.69,
             20
           ],
           "visible": true,
-          "text": "KrunkNative",
+          "text": "No Project",
           "attrs": {
             "class": "truncate flex-1 min-w-0"
           },
@@ -2322,7 +2162,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "77.3594px",
+            "width": "66.6875px",
             "height": "20px",
             "minHeight": "auto",
             "padding": "0px",
@@ -2354,7 +2194,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            766.36,
+            735.69,
             846,
             14,
             14
@@ -2409,469 +2249,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            770.24,
-            851.05,
-            6.23,
-            3.51
-          ],
-          "visible": true,
-          "text": "",
-          "attrs": {
-            "d": "M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.9..."
-          },
-          "style": {
-            "display": "inline",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "auto",
-            "height": "auto",
-            "minHeight": "0px",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(135, 136, 143)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "1",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "div",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [
-            "contents",
-            "group/scope"
-          ],
-          "rect": [
-            0,
-            0,
-            0,
-            0
-          ],
-          "visible": false,
-          "text": "main",
-          "attrs": {
-            "class": "contents group/scope",
-            "data-scope-size": "base"
-          },
-          "style": {
-            "display": "contents",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "auto",
-            "height": "auto",
-            "minHeight": "0px",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(255, 255, 255)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "12px",
-            "fontWeight": "350",
-            "lineHeight": "16px",
-            "opacity": "1",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "div",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [
-            "flex",
-            "items-center",
-            "gap-1",
-            "min-w-0"
-          ],
-          "rect": [
-            788.36,
-            839,
-            71.17,
-            28
-          ],
-          "visible": true,
-          "text": "main",
-          "attrs": {
-            "class": "flex items-center gap-1 min-w-0"
-          },
-          "style": {
-            "display": "flex",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "center",
-            "justifyContent": "normal",
-            "gap": "4px",
-            "width": "71.1719px",
-            "height": "28px",
-            "minHeight": "auto",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(255, 255, 255)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "12px",
-            "fontWeight": "350",
-            "lineHeight": "16px",
-            "opacity": "1",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "button",
-          "id": "base-ui-:rgj:",
-          "testid": "branch-pill-trigger",
-          "role": null,
-          "ariaLabel": "Branch, current: main",
-          "classList": [
-            "agy-button",
-            "agy-button-custom",
-            "inline-flex",
-            "items-center",
-            "font-medium",
-            "transition-colors",
-            "select-none",
-            "outline-none",
-            "cursor-pointer",
-            "justify-center",
-            "disabled:opacity-50",
-            "bg-transparent",
-            "text-muted-foreground",
-            "hover:text-foreground",
-            "hover:bg-secondary",
-            "focus-visible:text-foreground",
-            "focus-visible:bg-secondary",
-            "w-fit",
-            "min-w-0",
-            "h-6",
-            "px-1",
-            "gap-0.5",
-            "font-normal",
-            "hover:!bg-transparent",
-            "rounded-full",
-            "flex",
-            "items-center",
-            "text-sm",
-            "group-data-[scope-size=base]/scope:h-7",
-            "group-data-[scope-size=base]/scope:text-base",
-            "text-muted-foreground",
-            "hover:text-foreground",
-            "cursor-pointer"
-          ],
-          "rect": [
-            788.36,
-            839,
-            71.17,
-            28
-          ],
-          "visible": true,
-          "text": "main",
-          "attrs": {
-            "class": "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary w-fit min-w-0 h-6 px-1 gap-0.5 font-normal hover:!bg-transparent rounded-full flex items-center text-sm group-data-[scope-size=base]/scope:h-7 group-data-[scope-size=base]/scope:text-base text-muted-foreground hover:text-foreground cursor-pointer",
-            "aria-label": "Branch, current: main",
-            "type": "button",
-            "data-testid": "branch-pill-trigger",
-            "tabindex": "0",
-            "aria-haspopup": "menu",
-            "id": "base-ui-:rgj:",
-            "data-no-drag": "",
-            "title": "KrunkNative · main (Ctrl+.)",
-            "aria-expanded": "false"
-          },
-          "style": {
-            "display": "flex",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "center",
-            "justifyContent": "center",
-            "gap": "2px",
-            "width": "71.1719px",
-            "height": "28px",
-            "minHeight": "auto",
-            "padding": "0px 4px",
-            "margin": "0px",
-            "color": "rgb(135, 136, 143)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "9999px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "1",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "svg",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [],
-          "rect": [
-            792.36,
-            846,
-            14,
-            14
-          ],
-          "visible": true,
-          "text": "",
-          "attrs": {
-            "xmlns": "http://www.w3.org/2000/svg",
-            "width": "14",
-            "height": "14",
-            "viewBox": "0 -960 960 960",
-            "fill": "currentColor",
-            "aria-hidden": "true",
-            "class": "shrink-0"
-          },
-          "style": {
-            "display": "block",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "14px",
-            "height": "14px",
-            "minHeight": "auto",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(135, 136, 143)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "1",
-            "overflow": "hidden",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "path",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [],
-          "rect": [
-            794.98,
-            847.46,
-            8.76,
-            11.08
-          ],
-          "visible": true,
-          "text": "",
-          "attrs": {
-            "d": "M286.99-100.39q-44.68,0-76.03-31.3t-31.35-76.01q0-36.31 21.92-64.81t55.38-37.81V-650.46q-33.46-9.31-55.38-37.81t-21.92-6..."
-          },
-          "style": {
-            "display": "inline",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "auto",
-            "height": "auto",
-            "minHeight": "0px",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(135, 136, 143)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "1",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "span",
-          "id": null,
-          "testid": "branch-pill-label",
-          "role": null,
-          "ariaLabel": null,
-          "classList": [
-            "select-none",
-            "truncate",
-            "min-w-0",
-            "max-w-40"
-          ],
-          "rect": [
-            808.36,
-            843,
-            31.17,
-            20
-          ],
-          "visible": true,
-          "text": "main",
-          "attrs": {
-            "class": "select-none truncate min-w-0 max-w-40",
-            "data-testid": "branch-pill-label"
-          },
-          "style": {
-            "display": "block",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "31.1719px",
-            "height": "20px",
-            "minHeight": "auto",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(135, 136, 143)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "1",
-            "overflow": "hidden",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "svg",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [],
-          "rect": [
-            841.53,
-            846,
-            14,
-            14
-          ],
-          "visible": true,
-          "text": "",
-          "attrs": {
-            "xmlns": "http://www.w3.org/2000/svg",
-            "width": "14",
-            "height": "14",
-            "viewBox": "0 -960 960 960",
-            "fill": "currentColor",
-            "aria-hidden": "true",
-            "class": "ml-auto shrink-0"
-          },
-          "style": {
-            "display": "block",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "14px",
-            "height": "14px",
-            "minHeight": "auto",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(135, 136, 143)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "1",
-            "overflow": "hidden",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "path",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [],
-          "rect": [
-            845.42,
+            739.57,
             851.05,
             6.23,
             3.51
@@ -2936,7 +2314,7 @@
             80
           ],
           "visible": true,
-          "text": "Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medium Turbo",
+          "text": "Ask anything, @ to mention, / for actions No Model Selected Turbo",
           "attrs": {
             "data-chat-mention-drop-target": "",
             "class": "surface-composer-card relative z-[1] flex flex-col gap-0 p-1 rounded-[calc(theme(borderRadius.2xl)-1px)] bg-card"
@@ -3467,7 +2845,7 @@
             32
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium Turbo",
+          "text": "No Model Selected Turbo",
           "attrs": {
             "data-agent-composer-root": "",
             "class": "agy-composer-footer @container/input-footer flex w-full items-center justify-between gap-1 p-0.5"
@@ -3523,7 +2901,7 @@
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "flex min-w-0 flex-1 items-center gap-0"
           },
@@ -3560,7 +2938,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rgv:",
+          "id": "base-ui-:r1u:",
           "testid": "add-context-button",
           "role": null,
           "ariaLabel": "Add Context",
@@ -3582,12 +2960,12 @@
           "attrs": {
             "aria-label": "Add Context",
             "data-testid": "add-context-button",
-            "data-tooltip-id": ":rgr:",
+            "data-tooltip-id": ":r1q:",
             "class": "p-1.5 rounded-full text-secondary-foreground hover:bg-secondary cursor-pointer",
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rgv:",
+            "id": "base-ui-:r1u:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -3794,11 +3172,11 @@
           "rect": [
             689,
             917,
-            227.69,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "flex items-center gap-0 min-w-0"
           },
@@ -3809,7 +3187,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "0px",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -3848,11 +3226,11 @@
           "rect": [
             689,
             917,
-            227.69,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "flex items-center gap-1 min-w-0"
           },
@@ -3863,7 +3241,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "4px",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -3900,11 +3278,11 @@
           "rect": [
             689,
             917,
-            227.69,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "min-w-0 no-focus-agent-input"
           },
@@ -3915,7 +3293,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -3951,11 +3329,11 @@
           "rect": [
             689,
             917,
-            227.69,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "min-w-0"
           },
@@ -3966,7 +3344,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "0px",
             "padding": "0px",
@@ -3992,10 +3370,10 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rh4:",
+          "id": "base-ui-:r23:",
           "testid": "model-selector-trigger",
           "role": null,
-          "ariaLabel": "Select model, current: Orchestrator Gemini Neon Medium",
+          "ariaLabel": "Select model, current: No Model Selected",
           "classList": [
             "flex",
             "cursor-pointer",
@@ -4021,22 +3399,22 @@
           "rect": [
             689,
             917,
-            227.69,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rh4:",
+            "id": "base-ui-:r23:",
             "data-no-drag": "",
-            "data-model-selected": "true",
+            "data-model-selected": "false",
             "data-testid": "model-selector-trigger",
-            "data-model-label": "Orchestrator Gemini Neon Medium",
-            "data-tooltip-id": ":rh7:",
-            "aria-label": "Select model, current: Orchestrator Gemini Neon Medium",
+            "data-model-label": "No Model Selected",
+            "data-tooltip-id": ":r26:",
+            "aria-label": "Select model, current: No Model Selected",
             "class": "flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors min-w-0 max-w-full",
             "aria-expanded": "false"
           },
@@ -4047,7 +3425,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "4px",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "0px",
             "padding": "0px 4px 0px 8px",
@@ -4088,11 +3466,11 @@
           "rect": [
             697,
             926.7,
-            197.69,
+            106.34,
             8.59
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "data-testid": "model-selector-trigger-label",
             "class": "min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap supports-[text-box:trim-both_cap_alphabetic]:[text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:my-[max(0px,calc((1lh-1cap)/2))]"
@@ -4104,7 +3482,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "197.688px",
+            "width": "106.344px",
             "height": "8.59375px",
             "minHeight": "auto",
             "padding": "0px",
@@ -4129,57 +3507,6 @@
           }
         },
         {
-          "tag": "span",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [
-            "opacity-70"
-          ],
-          "rect": [
-            769.66,
-            923.3,
-            125.03,
-            15
-          ],
-          "visible": true,
-          "text": "Gemini Neon Medium",
-          "attrs": {
-            "class": "opacity-70"
-          },
-          "style": {
-            "display": "inline",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "auto",
-            "height": "auto",
-            "minHeight": "0px",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(188, 189, 198)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "12px",
-            "fontWeight": "350",
-            "lineHeight": "16px",
-            "opacity": "0.7",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
           "tag": "svg",
           "id": null,
           "testid": null,
@@ -4187,7 +3514,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            898.69,
+            807.34,
             924,
             14,
             14
@@ -4242,7 +3569,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            902.57,
+            811.23,
             929.05,
             6.23,
             3.51
@@ -4339,7 +3666,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rhi:",
+          "id": "base-ui-:r2h:",
           "testid": "permissions-selector-trigger",
           "role": null,
           "ariaLabel": "Agent permissions preset selector, current: Turbo",
@@ -4380,12 +3707,12 @@
           "attrs": {
             "type": "button",
             "data-testid": "permissions-selector-trigger",
-            "data-tooltip-id": ":rhc:",
+            "data-tooltip-id": ":r2b:",
             "aria-label": "Agent permissions preset selector, current: Turbo",
             "class": "flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors shrink-0 whitespace-nowrap @max-[400px]/input-footer:w-7 @max-[400px]/input-footer:pointer-coarse:w-9 @max-[400px]/input-footer:justify-center @max-[400px]/input-footer:!p-1.5",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rhi:",
+            "id": "base-ui-:r2h:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -4984,7 +4311,7 @@
           116
         ],
         "visible": true,
-        "text": "KrunkNative main Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medium Turbo",
+        "text": "No Project Ask anything, @ to mention, / for actions No Model Selected Turbo",
         "attrs": {
           "id": "antigravity.agentSidePanelInputBox",
           "class": "surface-composer relative flex flex-col p-px rounded-2xl bg-card-border"
@@ -5020,8 +4347,8 @@
           "zIndex": "auto"
         }
       },
-      "nodeCount": 66,
-      "capturedNodes": 66,
+      "nodeCount": 54,
+      "capturedNodes": 54,
       "nodes": [
         {
           "tag": "div",
@@ -5045,7 +4372,7 @@
             116
           ],
           "visible": true,
-          "text": "KrunkNative main Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medium Turbo",
+          "text": "No Project Ask anything, @ to mention, / for actions No Model Selected Turbo",
           "attrs": {
             "id": "antigravity.agentSidePanelInputBox",
             "class": "surface-composer relative flex flex-col p-px rounded-2xl bg-card-border"
@@ -5298,7 +4625,7 @@
           "attrs": {
             "type": "button",
             "data-testid": "holiday-frost-dismiss-button",
-            "data-tooltip-id": ":rg1:",
+            "data-tooltip-id": ":r19:",
             "aria-label": "Hide Seasonal Touches",
             "class": "absolute z-[3] flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-sm transition-[opacity,background-color] duration-150 hover:bg-secondary hover:text-foreground focus:pointer-events-auto focus:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring pointer-events-auto can-hover:pointer-events-none can-hover:opacity-0",
             "style": "top: var(--snow-dismiss-top, -97px); right: -12px;"
@@ -5456,7 +4783,7 @@
             36
           ],
           "visible": true,
-          "text": "KrunkNative main",
+          "text": "No Project",
           "attrs": {
             "aria-hidden": "false",
             "class": "grid transition-[grid-template-rows] ease-expo-out motion-reduce:transition-none",
@@ -5510,7 +4837,7 @@
             36
           ],
           "visible": true,
-          "text": "KrunkNative main",
+          "text": "No Project",
           "attrs": {
             "class": "min-h-0 overflow-hidden"
           },
@@ -5561,7 +4888,7 @@
             36
           ],
           "visible": true,
-          "text": "KrunkNative main",
+          "text": "No Project",
           "attrs": {
             "class": "h-fit"
           },
@@ -5622,7 +4949,7 @@
             36
           ],
           "visible": true,
-          "text": "KrunkNative main",
+          "text": "No Project",
           "attrs": {
             "data-testid": "input-box-bottom-toolbar",
             "class": "relative z-[1] flex w-full items-center justify-between py-1 gap-2 text-sm pl-1 pr-2"
@@ -5678,7 +5005,7 @@
             28
           ],
           "visible": true,
-          "text": "KrunkNative main",
+          "text": "No Project",
           "attrs": {
             "class": "flex items-center gap-0.5 min-w-0 flex-1"
           },
@@ -5726,11 +5053,11 @@
           "rect": [
             659,
             839,
-            200.53,
+            96.69,
             28
           ],
           "visible": true,
-          "text": "KrunkNative main",
+          "text": "No Project",
           "attrs": {
             "class": "no-focus-agent-input min-w-0"
           },
@@ -5741,7 +5068,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "200.531px",
+            "width": "96.6875px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -5781,11 +5108,11 @@
           "rect": [
             659,
             839,
-            200.53,
+            96.69,
             28
           ],
           "visible": true,
-          "text": "KrunkNative main",
+          "text": "No Project",
           "attrs": {
             "class": "flex items-center gap-0.5 flex-wrap min-w-0"
           },
@@ -5796,7 +5123,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "2px",
-            "width": "200.531px",
+            "width": "96.6875px",
             "height": "28px",
             "minHeight": "0px",
             "padding": "0px",
@@ -5835,11 +5162,11 @@
           "rect": [
             659,
             839,
-            127.36,
+            96.69,
             28
           ],
           "visible": true,
-          "text": "KrunkNative",
+          "text": "No Project",
           "attrs": {
             "class": "flex items-center gap-0.5 min-w-0"
           },
@@ -5850,7 +5177,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "2px",
-            "width": "127.359px",
+            "width": "96.6875px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -5876,10 +5203,10 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rga:",
+          "id": "base-ui-:r1i:",
           "testid": "project-selector-trigger",
           "role": null,
-          "ariaLabel": "Select project, current: KrunkNative",
+          "ariaLabel": "Select project, current: No Project",
           "classList": [
             "agy-button",
             "agy-button-custom",
@@ -5915,21 +5242,21 @@
           "rect": [
             659,
             839,
-            127.36,
+            96.69,
             28
           ],
           "visible": true,
-          "text": "KrunkNative",
+          "text": "No Project",
           "attrs": {
             "class": "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary py-1 text-base rounded-full gap-1 pl-2 pr-1.5 max-w-[300px] w-fit min-w-0 select-none font-normal text-foreground hover:text-foreground",
-            "aria-label": "Select project, current: KrunkNative",
-            "data-tooltip-id": ":rg6:",
+            "aria-label": "Select project, current: No Project",
+            "data-tooltip-id": ":r1e:",
             "data-testid": "project-selector-trigger",
-            "data-project-selection": "project",
+            "data-project-selection": "standalone",
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rga:",
+            "id": "base-ui-:r1i:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -5940,7 +5267,7 @@
             "alignItems": "center",
             "justifyContent": "center",
             "gap": "4px",
-            "width": "127.359px",
+            "width": "96.6875px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "4px 6px 4px 8px",
@@ -5971,176 +5298,18 @@
           "role": null,
           "ariaLabel": null,
           "classList": [
-            "relative",
-            "inline-flex",
-            "shrink-0"
-          ],
-          "rect": [
-            667,
-            845,
-            16,
-            16
-          ],
-          "visible": true,
-          "text": "",
-          "attrs": {
-            "class": "relative inline-flex shrink-0"
-          },
-          "style": {
-            "display": "flex",
-            "position": "relative",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "16px",
-            "height": "16px",
-            "minHeight": "auto",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(135, 136, 143)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "1",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "svg",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [],
-          "rect": [
-            667,
-            845,
-            16,
-            16
-          ],
-          "visible": true,
-          "text": "",
-          "attrs": {
-            "xmlns": "http://www.w3.org/2000/svg",
-            "width": "16",
-            "height": "16",
-            "viewBox": "0 -960 960 960",
-            "fill": "currentColor",
-            "aria-hidden": "true",
-            "class": "shrink-0 w-4 h-4",
-            "data-project-icon": "folder"
-          },
-          "style": {
-            "display": "block",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "16px",
-            "height": "16px",
-            "minHeight": "auto",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(135, 136, 143)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "1",
-            "overflow": "hidden",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "path",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [],
-          "rect": [
-            668.67,
-            848,
-            12.67,
-            10
-          ],
-          "visible": true,
-          "text": "",
-          "attrs": {
-            "d": "M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H362q14.46,0 27.81,5.62T413-758.92L471.92-700H787...."
-          },
-          "style": {
-            "display": "inline",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "auto",
-            "height": "auto",
-            "minHeight": "0px",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(135, 136, 143)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "1",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "span",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [
             "truncate",
             "flex-1",
             "min-w-0"
           ],
           "rect": [
-            687,
+            667,
             843,
-            77.36,
+            66.69,
             20
           ],
           "visible": true,
-          "text": "KrunkNative",
+          "text": "No Project",
           "attrs": {
             "class": "truncate flex-1 min-w-0"
           },
@@ -6151,7 +5320,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "77.3594px",
+            "width": "66.6875px",
             "height": "20px",
             "minHeight": "auto",
             "padding": "0px",
@@ -6183,7 +5352,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            766.36,
+            735.69,
             846,
             14,
             14
@@ -6238,469 +5407,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            770.24,
-            851.05,
-            6.23,
-            3.51
-          ],
-          "visible": true,
-          "text": "",
-          "attrs": {
-            "d": "M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.9..."
-          },
-          "style": {
-            "display": "inline",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "auto",
-            "height": "auto",
-            "minHeight": "0px",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(135, 136, 143)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "1",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "div",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [
-            "contents",
-            "group/scope"
-          ],
-          "rect": [
-            0,
-            0,
-            0,
-            0
-          ],
-          "visible": false,
-          "text": "main",
-          "attrs": {
-            "class": "contents group/scope",
-            "data-scope-size": "base"
-          },
-          "style": {
-            "display": "contents",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "auto",
-            "height": "auto",
-            "minHeight": "0px",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(255, 255, 255)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "12px",
-            "fontWeight": "350",
-            "lineHeight": "16px",
-            "opacity": "1",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "div",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [
-            "flex",
-            "items-center",
-            "gap-1",
-            "min-w-0"
-          ],
-          "rect": [
-            788.36,
-            839,
-            71.17,
-            28
-          ],
-          "visible": true,
-          "text": "main",
-          "attrs": {
-            "class": "flex items-center gap-1 min-w-0"
-          },
-          "style": {
-            "display": "flex",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "center",
-            "justifyContent": "normal",
-            "gap": "4px",
-            "width": "71.1719px",
-            "height": "28px",
-            "minHeight": "auto",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(255, 255, 255)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "12px",
-            "fontWeight": "350",
-            "lineHeight": "16px",
-            "opacity": "1",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "button",
-          "id": "base-ui-:rgj:",
-          "testid": "branch-pill-trigger",
-          "role": null,
-          "ariaLabel": "Branch, current: main",
-          "classList": [
-            "agy-button",
-            "agy-button-custom",
-            "inline-flex",
-            "items-center",
-            "font-medium",
-            "transition-colors",
-            "select-none",
-            "outline-none",
-            "cursor-pointer",
-            "justify-center",
-            "disabled:opacity-50",
-            "bg-transparent",
-            "text-muted-foreground",
-            "hover:text-foreground",
-            "hover:bg-secondary",
-            "focus-visible:text-foreground",
-            "focus-visible:bg-secondary",
-            "w-fit",
-            "min-w-0",
-            "h-6",
-            "px-1",
-            "gap-0.5",
-            "font-normal",
-            "hover:!bg-transparent",
-            "rounded-full",
-            "flex",
-            "items-center",
-            "text-sm",
-            "group-data-[scope-size=base]/scope:h-7",
-            "group-data-[scope-size=base]/scope:text-base",
-            "text-muted-foreground",
-            "hover:text-foreground",
-            "cursor-pointer"
-          ],
-          "rect": [
-            788.36,
-            839,
-            71.17,
-            28
-          ],
-          "visible": true,
-          "text": "main",
-          "attrs": {
-            "class": "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary w-fit min-w-0 h-6 px-1 gap-0.5 font-normal hover:!bg-transparent rounded-full flex items-center text-sm group-data-[scope-size=base]/scope:h-7 group-data-[scope-size=base]/scope:text-base text-muted-foreground hover:text-foreground cursor-pointer",
-            "aria-label": "Branch, current: main",
-            "type": "button",
-            "data-testid": "branch-pill-trigger",
-            "tabindex": "0",
-            "aria-haspopup": "menu",
-            "id": "base-ui-:rgj:",
-            "data-no-drag": "",
-            "title": "KrunkNative · main (Ctrl+.)",
-            "aria-expanded": "false"
-          },
-          "style": {
-            "display": "flex",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "center",
-            "justifyContent": "center",
-            "gap": "2px",
-            "width": "71.1719px",
-            "height": "28px",
-            "minHeight": "auto",
-            "padding": "0px 4px",
-            "margin": "0px",
-            "color": "rgb(135, 136, 143)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "9999px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "1",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "svg",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [],
-          "rect": [
-            792.36,
-            846,
-            14,
-            14
-          ],
-          "visible": true,
-          "text": "",
-          "attrs": {
-            "xmlns": "http://www.w3.org/2000/svg",
-            "width": "14",
-            "height": "14",
-            "viewBox": "0 -960 960 960",
-            "fill": "currentColor",
-            "aria-hidden": "true",
-            "class": "shrink-0"
-          },
-          "style": {
-            "display": "block",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "14px",
-            "height": "14px",
-            "minHeight": "auto",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(135, 136, 143)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "1",
-            "overflow": "hidden",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "path",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [],
-          "rect": [
-            794.98,
-            847.46,
-            8.76,
-            11.08
-          ],
-          "visible": true,
-          "text": "",
-          "attrs": {
-            "d": "M286.99-100.39q-44.68,0-76.03-31.3t-31.35-76.01q0-36.31 21.92-64.81t55.38-37.81V-650.46q-33.46-9.31-55.38-37.81t-21.92-6..."
-          },
-          "style": {
-            "display": "inline",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "auto",
-            "height": "auto",
-            "minHeight": "0px",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(135, 136, 143)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "1",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "span",
-          "id": null,
-          "testid": "branch-pill-label",
-          "role": null,
-          "ariaLabel": null,
-          "classList": [
-            "select-none",
-            "truncate",
-            "min-w-0",
-            "max-w-40"
-          ],
-          "rect": [
-            808.36,
-            843,
-            31.17,
-            20
-          ],
-          "visible": true,
-          "text": "main",
-          "attrs": {
-            "class": "select-none truncate min-w-0 max-w-40",
-            "data-testid": "branch-pill-label"
-          },
-          "style": {
-            "display": "block",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "31.1719px",
-            "height": "20px",
-            "minHeight": "auto",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(135, 136, 143)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "1",
-            "overflow": "hidden",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "svg",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [],
-          "rect": [
-            841.53,
-            846,
-            14,
-            14
-          ],
-          "visible": true,
-          "text": "",
-          "attrs": {
-            "xmlns": "http://www.w3.org/2000/svg",
-            "width": "14",
-            "height": "14",
-            "viewBox": "0 -960 960 960",
-            "fill": "currentColor",
-            "aria-hidden": "true",
-            "class": "ml-auto shrink-0"
-          },
-          "style": {
-            "display": "block",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "14px",
-            "height": "14px",
-            "minHeight": "auto",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(135, 136, 143)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "14px",
-            "fontWeight": "350",
-            "lineHeight": "20px",
-            "opacity": "1",
-            "overflow": "hidden",
-            "zIndex": "auto"
-          }
-        },
-        {
-          "tag": "path",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [],
-          "rect": [
-            845.42,
+            739.57,
             851.05,
             6.23,
             3.51
@@ -6765,7 +5472,7 @@
             80
           ],
           "visible": true,
-          "text": "Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medium Turbo",
+          "text": "Ask anything, @ to mention, / for actions No Model Selected Turbo",
           "attrs": {
             "data-chat-mention-drop-target": "",
             "class": "surface-composer-card relative z-[1] flex flex-col gap-0 p-1 rounded-[calc(theme(borderRadius.2xl)-1px)] bg-card"
@@ -7296,7 +6003,7 @@
             32
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium Turbo",
+          "text": "No Model Selected Turbo",
           "attrs": {
             "data-agent-composer-root": "",
             "class": "agy-composer-footer @container/input-footer flex w-full items-center justify-between gap-1 p-0.5"
@@ -7352,7 +6059,7 @@
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "flex min-w-0 flex-1 items-center gap-0"
           },
@@ -7389,7 +6096,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rgv:",
+          "id": "base-ui-:r1u:",
           "testid": "add-context-button",
           "role": null,
           "ariaLabel": "Add Context",
@@ -7411,12 +6118,12 @@
           "attrs": {
             "aria-label": "Add Context",
             "data-testid": "add-context-button",
-            "data-tooltip-id": ":rgr:",
+            "data-tooltip-id": ":r1q:",
             "class": "p-1.5 rounded-full text-secondary-foreground hover:bg-secondary cursor-pointer",
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rgv:",
+            "id": "base-ui-:r1u:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -7623,11 +6330,11 @@
           "rect": [
             689,
             917,
-            227.69,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "flex items-center gap-0 min-w-0"
           },
@@ -7638,7 +6345,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "0px",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -7677,11 +6384,11 @@
           "rect": [
             689,
             917,
-            227.69,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "flex items-center gap-1 min-w-0"
           },
@@ -7692,7 +6399,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "4px",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -7729,11 +6436,11 @@
           "rect": [
             689,
             917,
-            227.69,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "min-w-0 no-focus-agent-input"
           },
@@ -7744,7 +6451,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -7780,11 +6487,11 @@
           "rect": [
             689,
             917,
-            227.69,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "min-w-0"
           },
@@ -7795,7 +6502,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "0px",
             "padding": "0px",
@@ -7821,10 +6528,10 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rh4:",
+          "id": "base-ui-:r23:",
           "testid": "model-selector-trigger",
           "role": null,
-          "ariaLabel": "Select model, current: Orchestrator Gemini Neon Medium",
+          "ariaLabel": "Select model, current: No Model Selected",
           "classList": [
             "flex",
             "cursor-pointer",
@@ -7850,22 +6557,22 @@
           "rect": [
             689,
             917,
-            227.69,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rh4:",
+            "id": "base-ui-:r23:",
             "data-no-drag": "",
-            "data-model-selected": "true",
+            "data-model-selected": "false",
             "data-testid": "model-selector-trigger",
-            "data-model-label": "Orchestrator Gemini Neon Medium",
-            "data-tooltip-id": ":rh7:",
-            "aria-label": "Select model, current: Orchestrator Gemini Neon Medium",
+            "data-model-label": "No Model Selected",
+            "data-tooltip-id": ":r26:",
+            "aria-label": "Select model, current: No Model Selected",
             "class": "flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors min-w-0 max-w-full",
             "aria-expanded": "false"
           },
@@ -7876,7 +6583,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "4px",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "0px",
             "padding": "0px 4px 0px 8px",
@@ -7917,11 +6624,11 @@
           "rect": [
             697,
             926.7,
-            197.69,
+            106.34,
             8.59
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "data-testid": "model-selector-trigger-label",
             "class": "min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap supports-[text-box:trim-both_cap_alphabetic]:[text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:my-[max(0px,calc((1lh-1cap)/2))]"
@@ -7933,7 +6640,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "197.688px",
+            "width": "106.344px",
             "height": "8.59375px",
             "minHeight": "auto",
             "padding": "0px",
@@ -7958,57 +6665,6 @@
           }
         },
         {
-          "tag": "span",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [
-            "opacity-70"
-          ],
-          "rect": [
-            769.66,
-            923.3,
-            125.03,
-            15
-          ],
-          "visible": true,
-          "text": "Gemini Neon Medium",
-          "attrs": {
-            "class": "opacity-70"
-          },
-          "style": {
-            "display": "inline",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "auto",
-            "height": "auto",
-            "minHeight": "0px",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(188, 189, 198)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "12px",
-            "fontWeight": "350",
-            "lineHeight": "16px",
-            "opacity": "0.7",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
           "tag": "svg",
           "id": null,
           "testid": null,
@@ -8016,7 +6672,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            898.69,
+            807.34,
             924,
             14,
             14
@@ -8071,7 +6727,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            902.57,
+            811.23,
             929.05,
             6.23,
             3.51
@@ -8168,7 +6824,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rhi:",
+          "id": "base-ui-:r2h:",
           "testid": "permissions-selector-trigger",
           "role": null,
           "ariaLabel": "Agent permissions preset selector, current: Turbo",
@@ -8209,12 +6865,12 @@
           "attrs": {
             "type": "button",
             "data-testid": "permissions-selector-trigger",
-            "data-tooltip-id": ":rhc:",
+            "data-tooltip-id": ":r2b:",
             "aria-label": "Agent permissions preset selector, current: Turbo",
             "class": "flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors shrink-0 whitespace-nowrap @max-[400px]/input-footer:w-7 @max-[400px]/input-footer:pointer-coarse:w-9 @max-[400px]/input-footer:justify-center @max-[400px]/input-footer:!p-1.5",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rhi:",
+            "id": "base-ui-:r2h:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },

@@ -24,7 +24,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (
-      req.method === "GET" &&
+      (req.method === "GET" || req.method === "HEAD") &&
       (url.pathname === "/" || url.pathname === "/index.html" || url.pathname.startsWith("/c/"))
     ) {
       let convId = url.searchParams.get("c") || "";
@@ -43,16 +43,18 @@ const server = http.createServer(async (req, res) => {
         "X-CSG-SSR-Auth": authenticated ? "1" : "0",
         "X-CSG-SSR-Fetch-Ms": String(state.fetched_ms),
       });
-      res.end(buf);
+      res.end(req.method === "HEAD" ? undefined : buf);
       return;
     }
 
-    if (req.method === "GET" && url.pathname === "/health") {
+    if ((req.method === "GET" || req.method === "HEAD") && url.pathname === "/health") {
+      const payload = JSON.stringify({ ok: true, service: "csg_astro_ssr", port: PORT, orch_url: ORCH_URL });
       res.writeHead(200, {
         ...NO_STORE_HEADERS,
         "Content-Type": "application/json; charset=utf-8",
+        "Content-Length": String(Buffer.byteLength(payload)),
       });
-      res.end(JSON.stringify({ ok: true, service: "csg_astro_ssr", port: PORT, orch_url: ORCH_URL }));
+      res.end(req.method === "HEAD" ? undefined : payload);
       return;
     }
 

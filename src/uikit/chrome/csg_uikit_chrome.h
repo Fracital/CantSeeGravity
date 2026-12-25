@@ -133,7 +133,8 @@ enum {
 	CSG_CHROME_NODE_PWA_INSTALL_BTN         = 782,
 	CSG_CHROME_NODE_PWA_INSTALL_ID          = 783,
 	CSG_CHROME_NODE_OPEN_EDITOR_BTN         = 784,
-	CSG_CHROME_NODE_OPEN_EDITOR_ID          = 785
+	CSG_CHROME_NODE_OPEN_EDITOR_ID          = 785,
+	CSG_CHROME_NODE_SIDE_PANEL_SCROLLER     = 786
 };
 
 /* Event IDs (1701..1717 reserved for chrome surface; shell events 1007..1010 shared) */

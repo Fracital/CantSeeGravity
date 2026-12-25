@@ -1965,32 +1965,61 @@ function setupShellDropdownsAndProjects() {
     }
   };
 
-  const updateChatStatusPill = (status) => {
-    const chatSlot = document.getElementById("csg-slot-chat");
-    const thread = chatSlot?.querySelector(".csg-live-chat-thread");
-    if (!thread) return;
-    const isWorking = status === "running" || status === "working";
-    if (!isWorking) {
-      if (activeStatusEl) {
-        activeStatusEl.remove();
-        activeStatusEl = null;
-      }
-      activeStatusStartedAt = 0;
+  /* Top breadcrumb header (project / title) and left vertical turn timeline dots (#1740 items 2 & 3) */
+  const updateConversationBreadcrumb = (projectName, convTitle) => {
+    const slot = document.getElementById("titlebar-service-announcement-slot");
+    if (!slot) return;
+    if (!projectName && !convTitle) {
+      slot.innerHTML = `<section aria-label="Announcements and tips" class="contents"></section>`;
       return;
     }
-    if (!activeStatusStartedAt) activeStatusStartedAt = Date.now();
-    const elapsedSec = Math.max(1, Math.round((Date.now() - activeStatusStartedAt) / 1000));
-    if (!activeStatusEl || !thread.contains(activeStatusEl)) {
-      activeStatusEl = document.createElement("div");
-      activeStatusEl.className = "csg-exploring-status";
-      activeStatusEl.innerHTML =
-        `<span class="animate-shimmer-text text-muted-foreground text-sm"><span class="shimmer-text-mask"><span class="shimmer-text-track"><span class="shimmer-text-content"></span></span></span></span>`;
-      thread.appendChild(activeStatusEl);
-    } else {
-      thread.appendChild(activeStatusEl);
+    const proj = escapeChatHtml(projectName || "cantseegravity");
+    const title = escapeChatHtml(convTitle || projectName || "Conversation");
+    slot.innerHTML =
+      `<div class="flex items-center gap-1.5 pl-3 text-xs leading-5 truncate select-none">` +
+      `<span style="color:var(--primary,#e23a3a);font-weight:500;">${proj}</span>` +
+      `<span class="text-muted-foreground">/</span>` +
+      `<span class="text-foreground truncate">${title}</span></div>`;
+  };
+
+  const renderChatTimeline = (thread) => {
+    const homeMain = document.getElementById("agy-home");
+    if (!homeMain) return;
+    let rail = homeMain.querySelector(".csg-chat-timeline");
+    if (!thread || document.body.dataset.csgDestination !== "Conversation") {
+      if (rail) rail.innerHTML = "";
+      return;
     }
-    const contentSpan = activeStatusEl.querySelector(".shimmer-text-content");
-    if (contentSpan) contentSpan.textContent = `Exploring ${elapsedSec}s >`;
+    if (!rail) {
+      rail = document.createElement("nav");
+      rail.className = "csg-chat-timeline";
+      rail.setAttribute("aria-label", "Conversation timeline");
+      homeMain.appendChild(rail);
+    }
+    const turns = Array.from(thread.children).filter((el) => el.nodeType === 1);
+    rail.innerHTML = "";
+    turns.forEach((turnEl, idx) => {
+      const dot = document.createElement("button");
+      dot.type = "button";
+      dot.className = "csg-chat-timeline-dot";
+      dot.setAttribute("aria-label", `Jump to turn ${idx + 1}`);
+      if (idx === turns.length - 1) dot.setAttribute("data-active", "1");
+      dot.addEventListener("click", () => {
+        for (const d of rail.querySelectorAll(".csg-chat-timeline-dot")) d.removeAttribute("data-active");
+        dot.setAttribute("data-active", "1");
+        turnEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      rail.appendChild(dot);
+    });
+  };
+
+  /* Removed invented Exploring > status line (#1740 item 1) */
+  const updateChatStatusPill = () => {
+    if (activeStatusEl) {
+      activeStatusEl.remove();
+      activeStatusEl = null;
+    }
+    activeStatusStartedAt = 0;
   };
 
   const appendStructuredTurn = (thread, payload, index) => {
@@ -2002,6 +2031,7 @@ function setupShellDropdownsAndProjects() {
       const el = window.CSGChatRenderer.renderStreamTurnToElement(payload, { index });
       if (el) {
         thread.appendChild(el);
+        renderChatTimeline(thread);
         const chatSlot = document.getElementById("csg-slot-chat");
         if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
         return;
@@ -2024,6 +2054,7 @@ function setupShellDropdownsAndProjects() {
     bubble.className = role === "user" ? "csg-msg csg-msg-user" : "csg-msg csg-msg-assistant";
     bubble.innerHTML = parts.join("");
     thread.appendChild(bubble);
+    renderChatTimeline(thread);
     const chatSlot = document.getElementById("csg-slot-chat");
     if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
   };
@@ -2079,19 +2110,25 @@ function setupShellDropdownsAndProjects() {
     activeLastSeq = 0;
     activeStatusEl = null;
     persistActiveConversation("");
+    updateConversationBreadcrumb("", "");
+    renderChatTimeline(null);
     for (const tab of document.querySelectorAll("#agy-browser-tabstrip .agy-tab")) {
       tab.setAttribute("data-active", "0");
       tab.setAttribute("aria-selected", "false");
     }
   });
 
-  const openDevboxConversation = (cid) => {
+  const openDevboxConversation = (cid, optTitle = "", optProject = "") => {
     if (!cid) return;
     stopConversationTail();
     activeConversationId = cid;
     activeLastSeq = 0;
     activeStatusEl = null;
     persistActiveConversation(cid);
+
+    const activeProj = optProject || document.getElementById("csg-workspace-label")?.textContent?.trim() || "cantseegravity";
+    const tabTitle = optTitle || document.querySelector(`#agy-browser-tabstrip .agy-tab[data-conversation-id="${CSS.escape(cid)}"] .agy-tab-title`)?.textContent?.trim() || activeProj;
+    updateConversationBreadcrumb(activeProj, tabTitle);
 
     const strip = document.querySelector("#agy-browser-tabstrip .agy-tabstrip-tabs");
     if (strip) {
@@ -2270,7 +2307,9 @@ function setupShellDropdownsAndProjects() {
 
   window.addEventListener("csg:open-conversation", (ev) => {
     const cid = ev?.detail?.id || ev?.detail?.conversation_id || "";
-    if (cid) openDevboxConversation(cid);
+    const title = ev?.detail?.title || ev?.detail?.name || "";
+    const project = ev?.detail?.project || ev?.detail?.project_id || "";
+    if (cid) openDevboxConversation(cid, title, project);
   });
 
   let resumedInitialConv = false;
@@ -2299,17 +2338,30 @@ function setupShellDropdownsAndProjects() {
   const promptEl = document.getElementById("csg-shell-prompt");
   const syncSendBtnEmptyState = () => {
     if (!sendBtn || !promptEl) return;
-    const hasText = String(promptEl.value ?? promptEl.textContent ?? "").trim().length > 0;
+    const hasText = String(promptEl.value ?? promptEl.textContent ?? "").trim().length > 0 || pendingAttachments.length > 0;
     sendBtn.setAttribute("data-empty", hasText ? "0" : "1");
-    sendBtn.style.setProperty("background", hasText ? "#e23a3a" : "rgba(255, 255, 255, 0.075)", "important");
-    sendBtn.style.setProperty("background-color", hasText ? "#e23a3a" : "rgba(255, 255, 255, 0.075)", "important");
-    sendBtn.style.setProperty("color", hasText ? "#ffffff" : "var(--muted-foreground, #87888f)", "important");
+    sendBtn.style.setProperty("background", "var(--primary, #e23a3a)", "important");
+    sendBtn.style.setProperty("background-color", "var(--primary, #e23a3a)", "important");
+    sendBtn.style.setProperty("color", "#ffffff", "important");
+    /* Auto-grow multiline prompt smoothly (#1735) */
+    promptEl.style.height = "auto";
+    promptEl.style.height = `${Math.min(200, Math.max(40, promptEl.scrollHeight || 40))}px`;
   };
   syncSendBtnEmptyState();
+  if (composerBoxEl && promptEl) {
+    composerBoxEl.addEventListener("click", (ev) => {
+      if (ev.target && ev.target.closest("button, a, input, [role='menuitem']")) return;
+      promptEl.focus();
+    });
+  }
   if (promptEl) {
     promptEl.addEventListener("input", syncSendBtnEmptyState);
     promptEl.addEventListener("keydown", (ev) => {
+      if (ev.defaultPrevented) return;
       if (ev.key === "Enter" && !ev.shiftKey) {
+        if (window.csgComposerPalette && typeof window.csgComposerPalette.isMenuOpen === "function" && window.csgComposerPalette.isMenuOpen()) {
+          return;
+        }
         ev.preventDefault();
         sendPrompt();
       }
@@ -2586,10 +2638,16 @@ function setupShellDropdownsAndProjects() {
         tabEl.setAttribute("data-tab-id", domId);
         tabEl.setAttribute("data-conversation-id", cid);
         tabEl.title = title;
+        const statusHtml =
+          t.status === "running"
+            ? `<span class="agy-tab-status agy-tab-status--working" aria-label="Working"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5" opacity="0.25" /><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5" /></svg></span>`
+            : age
+              ? `<span class="agy-tab-age">${escapeChatHtml(age)}</span>`
+              : "";
         tabEl.innerHTML =
           `<span class="agy-tab-title">${escapeChatHtml(title)}</span>` +
-          (age ? `<span class="agy-tab-age">${escapeChatHtml(age)}</span>` : "") +
-          `<button type="button" class="agy-tab-close" aria-label="Close tab"><svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6" /></svg></button>`;
+          statusHtml +
+          `<button type="button" class="agy-tab-close" aria-label="Close tab"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.75 2.75l6.5 6.5M9.25 2.75l-6.5 6.5" /></svg></button>`;
         strip.appendChild(tabEl);
       } else {
         tabEl.setAttribute("data-active", isActive ? "1" : "0");
@@ -2673,20 +2731,108 @@ function setupShellDropdownsAndProjects() {
     }
   });
 
-  /* Aux Right Side Panel tabs: Overview, Files, Terminal, Plugins, Review, Browser (#1535 B.6) */
+  /* Aux Right Side Panel tabs: Overview, Swarms, Files, Terminal, Plugins, Review, Browser (#1708) */
   const auxScroller = document.getElementById("side-panel-tab-strip-scroller");
   const auxSlot = document.getElementById("csg-slot-aux");
+  const auxStrip = document.getElementById("side-panel-strip");
+  const auxOpenHost = document.querySelector("[data-aux-pane-open]");
   if (auxScroller && auxSlot && auxScroller.children.length === 0) {
-    const AUX_TABS = ["Overview", "Files", "Terminal", "Plugins", "Review", "Browser"];
+    const AUX_TABS = ["Overview", "Swarms", "Files", "Terminal", "Plugins", "Review", "Browser"];
     let activeAuxTab = "Overview";
+    const remoteBase = "https://cantseegravity.env.int.eli.gift";
+    const esc = (s) => String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+    const syncAuxOpenAttr = () => {
+      const open = document.body.dataset.auxOpen === "true" ? "true" : "false";
+      if (auxOpenHost) {
+        auxOpenHost.setAttribute("data-aux-pane-open", open);
+        auxOpenHost.setAttribute("data-side-panel-open", open);
+      }
+    };
+    new MutationObserver(syncAuxOpenAttr).observe(document.body, { attributes: true, attributeFilter: ["data-aux-open"] });
+    syncAuxOpenAttr();
+
     const renderAuxBody = (tab) => {
       activeAuxTab = tab;
+      if (auxStrip) auxStrip.setAttribute("data-active-tab-id", tab.toLowerCase());
       for (const b of auxScroller.querySelectorAll("button[data-aux-tab]")) {
         const on = b.getAttribute("data-aux-tab") === tab;
         b.setAttribute("aria-selected", on ? "true" : "false");
-        b.style.color = on ? "var(--foreground, #fbf3e4)" : "var(--muted-foreground, #87888f)";
+        b.style.color = on ? "var(--foreground, #ffffff)" : "var(--muted-foreground, #87888f)";
+        b.style.backgroundColor = on ? "var(--secondary, rgba(255,255,255,0.075))" : "transparent";
       }
-      if (tab === "Browser") {
+
+      if (tab === "Overview" || tab === "Swarms") {
+        auxSlot.innerHTML =
+          `<div data-testid="aux-pane-${tab.toLowerCase()}" class="flex flex-col h-full w-full overflow-y-auto p-3 gap-3 text-sm">` +
+          `<div class="flex items-center justify-between"><span class="font-medium text-foreground">${tab === "Swarms" ? "Active Swarms & Subagents" : "Overview & Subagents"}</span>` +
+          `<span class="text-xs text-muted-foreground" data-aux-status>Loading...</span></div>` +
+          `<div data-aux-list class="flex flex-col gap-1.5"></div></div>`;
+        const listEl = auxSlot.querySelector("[data-aux-list]");
+        const statusEl = auxSlot.querySelector("[data-aux-status]");
+        fetch(`${remoteBase}/api/swarms`, { credentials: "include" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (!listEl) return;
+            const members = Array.isArray(data?.members) ? data.members : Array.isArray(data?.swarms) ? data.swarms : [];
+            if (statusEl) statusEl.textContent = `${members.length} active`;
+            if (members.length === 0) {
+              listEl.innerHTML = `<div class="text-xs text-muted-foreground py-2">No active subagents reported.</div>`;
+              return;
+            }
+            listEl.innerHTML = members.slice(0, 40).map((m) =>
+              `<div class="flex items-center justify-between px-2 py-1.5 rounded-md bg-secondary/40 text-xs">` +
+              `<span class="truncate text-foreground font-medium">${esc(m.name || m.id || "agent")}</span>` +
+              `<span class="text-muted-foreground shrink-0 ml-2">${esc(m.state || m.status || "ready")}</span></div>`
+            ).join("");
+          })
+          .catch(() => {
+            if (statusEl) statusEl.textContent = "offline";
+          });
+      } else if (tab === "Terminal") {
+        auxSlot.innerHTML =
+          `<div data-testid="aux-pane-terminal" class="flex flex-col h-full w-full bg-background">` +
+          `<iframe src="/ui/terminal/index.html" title="Integrated Terminal" class="w-full h-full border-0 flex-1 min-h-0"></iframe></div>`;
+      } else if (tab === "Files") {
+        auxSlot.innerHTML =
+          `<div data-testid="aux-pane-files" class="flex flex-col h-full w-full overflow-y-auto p-3 gap-2 text-sm">` +
+          `<div class="flex items-center justify-between"><span class="font-medium text-foreground">Workspace Files</span><span class="text-xs text-muted-foreground" data-aux-status>Loading...</span></div>` +
+          `<div data-aux-list class="flex flex-col gap-1 font-mono text-xs"></div></div>`;
+        const listEl = auxSlot.querySelector("[data-aux-list]");
+        const statusEl = auxSlot.querySelector("[data-aux-status]");
+        fetch(`${remoteBase}/api/projects`, { credentials: "include" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            const projs = Array.isArray(data?.projects) ? data.projects : [];
+            if (statusEl) statusEl.textContent = `${projs.length} projects`;
+            if (listEl) {
+              listEl.innerHTML = projs.slice(0, 30).map((p) =>
+                `<div class="px-2 py-1 rounded hover:bg-secondary truncate text-secondary-foreground">${esc(p.name || p.id)}</div>`
+              ).join("") || `<div class="text-muted-foreground">No workspace files loaded.</div>`;
+            }
+          })
+          .catch(() => { if (statusEl) statusEl.textContent = "offline"; });
+      } else if (tab === "Plugins") {
+        auxSlot.innerHTML =
+          `<div data-testid="aux-pane-plugins" class="flex flex-col h-full w-full overflow-y-auto p-3 gap-2 text-sm">` +
+          `<div class="flex items-center justify-between"><span class="font-medium text-foreground">Plugins & Skills</span><span class="text-xs text-muted-foreground" data-aux-status>Loading...</span></div>` +
+          `<div data-aux-list class="flex flex-col gap-1.5 text-xs"></div></div>`;
+        const listEl = auxSlot.querySelector("[data-aux-list]");
+        const statusEl = auxSlot.querySelector("[data-aux-status]");
+        fetch(`${remoteBase}/api/skills`, { credentials: "include" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            const skills = Array.isArray(data?.skills) ? data.skills : [];
+            if (statusEl) statusEl.textContent = `${skills.length} installed`;
+            if (listEl) {
+              listEl.innerHTML = skills.slice(0, 40).map((s) =>
+                `<div class="px-2 py-1.5 rounded-md bg-secondary/40"><div class="text-foreground font-medium truncate">${esc(s.name || s.id)}</div>` +
+                `<div class="text-muted-foreground truncate">${esc(s.description || "")}</div></div>`
+              ).join("") || `<div class="text-muted-foreground">No skills found.</div>`;
+            }
+          })
+          .catch(() => { if (statusEl) statusEl.textContent = "offline"; });
+      } else if (tab === "Browser") {
         auxSlot.innerHTML =
           `<div data-testid="aux-browser-pane" style="display:flex;flex-direction:column;height:100%;padding:8px;gap:8px;">` +
           `<div style="display:flex;gap:6px;"><input type="url" aria-label="Browser URL" placeholder="https://cantseegravity.int.eli.gift/" style="flex:1;height:28px;padding:0 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.1);background:rgba(0,0,0,0.25);color:inherit;font-size:12px;" />` +

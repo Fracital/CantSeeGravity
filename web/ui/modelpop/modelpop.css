@@ -276,6 +276,33 @@ svg.agy-model-logo {
   display: block;
 }
 
+/* Verbatim family logo color classes (parity/css/stylesheets/live.css:1503-1525) */
+.agy-antigravity-logo { color: #909bf5; }
+.agy-google-logo, .agy-gemini-logo { color: #4b8bf5; }
+.agy-anthropic-logo, .agy-claude-logo { color: #d97757; }
+.agy-openai-logo { color: #10a37f; }
+.agy-deepseek-logo { color: #4d6bfe; }
+.agy-glm-logo { color: #3b82f6; }
+.agy-kimi-logo { color: #a855f7; }
+.agy-xai-logo { color: #e5e7eb; }
+.agy-minimax-logo { color: #f97316; }
+.agy-opencode-logo { color: var(--primary); }
+.agy-freebuff-logo { color: #eab308; }
+.agy-qwen-logo { color: #7c5cff; }
+.agy-mistral-logo { color: #f57c20; }
+.agy-llama-logo { color: #0ea5e9; }
+
+.csg-model-empty {
+  padding: 14px;
+  font-size: var(--text-sm);
+  color: var(--muted-foreground);
+}
+
+.csg-api-key-note {
+  font-size: var(--text-xs);
+  color: var(--muted-foreground);
+}
+
 .csg-model-sep {
   height: 1px;
   background: rgba(255, 255, 255, 0.06);

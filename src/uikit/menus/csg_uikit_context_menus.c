@@ -96,25 +96,22 @@ static const csg_ctx_menu_item_t k_ctx_project_row[] = {
 	{ "proj_delete",    "Delete",                 NULL, "trash",         "menuitem",      NULL, "project:delete",        1471u, CSG_MENU_ITEM_ACTION,    CSG_MENU_FLAG_DESTRUCTIVE }
 };
 
-/* 8. Conversation Copy Submenu (main.js @10256330 conversation-copy-submenu) */
+/* 8. Conversation Copy Submenu (parity/dom/live_rip/context_menus.html) */
 static const csg_ctx_menu_item_t k_ctx_conv_copy_sub[] = {
-	{ "ccopy_link",       "Copy Link",                   NULL, "copy", "menuitem", NULL, "conv:copy_link",       1475u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "ccopy_id",         "Copy Conversation ID",        NULL, "copy", "menuitem", NULL, "conv:copy_id",         1476u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "ccopy_transcript", "Copy Transcript as Markdown", NULL, "copy", "menuitem", NULL, "conv:copy_transcript", 1477u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE }
+	{ "ccopy_name",    "Conversation Name", NULL, NULL, "menuitem", NULL, "conv:copy_name",    1475u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
+	{ "ccopy_id",      "Conversation ID",   NULL, NULL, "menuitem", NULL, "conv:copy_id",      1476u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
+	{ "ccopy_project", "Project Name",      NULL, NULL, "menuitem", NULL, "conv:copy_project", 1477u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE }
 };
 
-/* 9. Conversation Fork Submenu (main.js @10256330) */
+/* 9. Conversation Fork Submenu (parity/dom/live_rip/context_menus.html) */
 static const csg_ctx_menu_item_t k_ctx_conv_fork_sub[] = {
-	{ "cfork_here",     "Fork Conversation",    NULL, "git_fork",     "menuitem", NULL, "conv:fork_here",     1480u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "cfork_worktree", "Fork in New Worktree", NULL, "git_fork",     "menuitem", NULL, "conv:fork_worktree", 1481u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "cfork_new_tab",  "Fork in New Tab",      NULL, "open_new_tab", "menuitem", NULL, "conv:fork_new_tab",  1482u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE }
+	{ "cfork_current", "Fork in Current Folder", NULL, NULL, "menuitem", NULL, "conv:fork_current_folder", 1480u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE }
 };
 
-/* 10. Conversation Split Submenu (main.js @10256330 conversation-split-submenu) */
+/* 10. Conversation Split Submenu (parity/dom/live_rip/context_menus.html) */
 static const csg_ctx_menu_item_t k_ctx_conv_split_sub[] = {
-	{ "csplit_right", "Split Right", NULL, "split_pane", "menuitem", NULL, "conv:split_right", 1485u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "csplit_left",  "Split Left",  NULL, "split_pane", "menuitem", NULL, "conv:split_left",  1486u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
-	{ "csplit_down",  "Split Down",  NULL, "split_pane", "menuitem", NULL, "conv:split_down",  1487u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE }
+	{ "csplit_right", "Split Right", NULL, NULL, "menuitem", NULL, "conv:split_right", 1485u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE },
+	{ "csplit_down",  "Split Down",  NULL, NULL, "menuitem", NULL, "conv:split_down",  1487u, CSG_MENU_ITEM_ACTION, CSG_MENU_FLAG_NONE }
 };
 
 /* 11. File Viewer / Editor Context Menu (main.js @8569642 file-viewer-root) */

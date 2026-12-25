@@ -18,9 +18,9 @@
     "settings-nav-item-Usage": 3,
     "settings-nav-item-Permissions": 3,
     "settings-nav-item-Browser": 3,
-    "settings-nav-item-cantseegravity": 3,
-    "settings-nav-item-vibeos": 3,
     "settings-nav-item-holyWisp": 3,
+    "settings-nav-item-cantseegravity": 3,
+    "settings-nav-item-KrunkNative": 3,
     "settings-nav-item-Conversations": 3,
     "settings-nav-item-Provide Feedback": 3,
     "settings-nav-item-Account": 3,
@@ -45,7 +45,7 @@
       "matchedSelector": "[role='dialog']",
       "root": {
         "tag": "div",
-        "id": ":rvq:",
+        "id": ":r174:",
         "testid": null,
         "role": "dialog",
         "ariaLabel": "Settings",
@@ -74,12 +74,12 @@
           786.39
         ],
         "visible": true,
-        "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS cantseegravity vibeos holyWisp Show All NO",
+        "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS holyWisp cantseegravity KrunkNative Show A",
         "attrs": {
           "data-open": "",
           "tabindex": "-1",
           "data-base-ui-focusable": "",
-          "id": ":rvq:",
+          "id": ":r174:",
           "role": "dialog",
           "data-modal-shell": "",
           "aria-label": "Settings",
@@ -122,7 +122,7 @@
       "nodes": [
         {
           "tag": "div",
-          "id": ":rvq:",
+          "id": ":r174:",
           "testid": null,
           "role": "dialog",
           "ariaLabel": "Settings",
@@ -151,12 +151,12 @@
             786.39
           ],
           "visible": true,
-          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS cantseegravity vibeos holyWisp Show All NO",
+          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS holyWisp cantseegravity KrunkNative Show A",
           "attrs": {
             "data-open": "",
             "tabindex": "-1",
             "data-base-ui-focusable": "",
-            "id": ":rvq:",
+            "id": ":r174:",
             "role": "dialog",
             "data-modal-shell": "",
             "aria-label": "Settings",
@@ -397,7 +397,7 @@
             784.39
           ],
           "visible": true,
-          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS cantseegravity vibeos holyWisp Show All NO",
+          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS holyWisp cantseegravity KrunkNative Show A",
           "attrs": {
             "class": "flex-1 overflow-hidden min-h-0"
           },
@@ -452,7 +452,7 @@
             784.39
           ],
           "visible": true,
-          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS cantseegravity vibeos holyWisp Show All NO",
+          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS holyWisp cantseegravity KrunkNative Show A",
           "attrs": {
             "class": "h-full w-full bg-background text-foreground overflow-hidden"
           },
@@ -508,7 +508,7 @@
             784.39
           ],
           "visible": true,
-          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS cantseegravity vibeos holyWisp Show All NO",
+          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS holyWisp cantseegravity KrunkNative Show A",
           "attrs": {
             "class": "relative w-full h-full flex flex-col overflow-hidden"
           },
@@ -562,7 +562,7 @@
             784.39
           ],
           "visible": true,
-          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS cantseegravity vibeos holyWisp Show All NO",
+          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS holyWisp cantseegravity KrunkNative Show A",
           "attrs": {
             "class": "flex-1 min-h-0 w-full relative"
           },
@@ -617,7 +617,7 @@
             784.39
           ],
           "visible": true,
-          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS cantseegravity vibeos holyWisp Show All NO",
+          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS holyWisp cantseegravity KrunkNative Show A",
           "attrs": {
             "data-split-root": "true",
             "class": "relative flex w-full h-full outline-none"
@@ -669,7 +669,7 @@
             784.39
           ],
           "visible": true,
-          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS cantseegravity vibeos holyWisp Show All NO",
+          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS holyWisp cantseegravity KrunkNative Show A",
           "attrs": {
             "class": "flex",
             "style": "position: relative; width: 224px; flex-shrink: 0; overflow: hidden;"
@@ -722,7 +722,7 @@
             784.39
           ],
           "visible": true,
-          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS cantseegravity vibeos holyWisp Show All NO",
+          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS holyWisp cantseegravity KrunkNative Show A",
           "attrs": {
             "class": "h-full w-full",
             "style": "display: flex; flex-direction: row; width: 100%; height: 100%;"
@@ -778,7 +778,7 @@
             784.39
           ],
           "visible": true,
-          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS cantseegravity vibeos holyWisp Show All NO",
+          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS holyWisp cantseegravity KrunkNative Show A",
           "attrs": {
             "class": "h-full w-full flex flex-col bg-sidebar",
             "data-testid": "settings-sidebar"
@@ -835,7 +835,7 @@
             719.39
           ],
           "visible": true,
-          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS cantseegravity vibeos holyWisp Show All NO",
+          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS holyWisp cantseegravity KrunkNative Show A",
           "attrs": {
             "class": "flex-1 flex flex-col gap-1 pb-3 overflow-y-auto"
           },
@@ -1175,7 +1175,7 @@
             "aria-label": "Search settings",
             "aria-autocomplete": "list",
             "aria-expanded": "false",
-            "aria-controls": ":rvu:",
+            "aria-controls": ":r178:",
             "data-settings-search": "true",
             "data-testid": "settings-search-input",
             "placeholder": "Search settings",
@@ -1215,7 +1215,7 @@
         },
         {
           "tag": "ul",
-          "id": ":rvu:",
+          "id": ":r178:",
           "testid": "settings-search-results",
           "role": "listbox",
           "ariaLabel": "Settings search results",
@@ -1236,7 +1236,7 @@
           "visible": false,
           "text": "",
           "attrs": {
-            "id": ":rvu:",
+            "id": ":r178:",
             "role": "listbox",
             "aria-label": "Settings search results",
             "data-testid": "settings-search-results",
@@ -4230,7 +4230,7 @@
             114
           ],
           "visible": true,
-          "text": "cantseegravity vibeos holyWisp Show All",
+          "text": "holyWisp cantseegravity KrunkNative Show All",
           "attrs": {
             "class": "flex flex-col gap-0.5"
           },
@@ -4283,7 +4283,7 @@
             28
           ],
           "visible": true,
-          "text": "cantseegravity",
+          "text": "holyWisp",
           "attrs": {
             "class": "relative group/nav-item mx-2"
           },
@@ -4321,7 +4321,7 @@
         {
           "tag": "button",
           "id": null,
-          "testid": "settings-nav-item-cantseegravity",
+          "testid": "settings-nav-item-holyWisp",
           "role": null,
           "ariaLabel": null,
           "classList": [
@@ -4346,10 +4346,10 @@
             28
           ],
           "visible": true,
-          "text": "cantseegravity",
+          "text": "holyWisp",
           "attrs": {
             "type": "button",
-            "data-testid": "settings-nav-item-cantseegravity",
+            "data-testid": "settings-nav-item-holyWisp",
             "class": "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"
           },
           "style": {
@@ -4508,7 +4508,7 @@
             20
           ],
           "visible": true,
-          "text": "cantseegravity",
+          "text": "holyWisp",
           "attrs": {
             "class": "transition-colors select-none truncate flex-1 text-secondary-foreground group-hover/nav-item:text-foreground"
           },
@@ -4561,7 +4561,7 @@
             28
           ],
           "visible": true,
-          "text": "vibeos",
+          "text": "cantseegravity",
           "attrs": {
             "class": "relative group/nav-item mx-2"
           },
@@ -4599,7 +4599,7 @@
         {
           "tag": "button",
           "id": null,
-          "testid": "settings-nav-item-vibeos",
+          "testid": "settings-nav-item-cantseegravity",
           "role": null,
           "ariaLabel": null,
           "classList": [
@@ -4624,10 +4624,10 @@
             28
           ],
           "visible": true,
-          "text": "vibeos",
+          "text": "cantseegravity",
           "attrs": {
             "type": "button",
-            "data-testid": "settings-nav-item-vibeos",
+            "data-testid": "settings-nav-item-cantseegravity",
             "class": "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"
           },
           "style": {
@@ -4786,7 +4786,7 @@
             20
           ],
           "visible": true,
-          "text": "vibeos",
+          "text": "cantseegravity",
           "attrs": {
             "class": "transition-colors select-none truncate flex-1 text-secondary-foreground group-hover/nav-item:text-foreground"
           },
@@ -4839,7 +4839,7 @@
             28
           ],
           "visible": true,
-          "text": "holyWisp",
+          "text": "KrunkNative",
           "attrs": {
             "class": "relative group/nav-item mx-2"
           },
@@ -4877,7 +4877,7 @@
         {
           "tag": "button",
           "id": null,
-          "testid": "settings-nav-item-holyWisp",
+          "testid": "settings-nav-item-KrunkNative",
           "role": null,
           "ariaLabel": null,
           "classList": [
@@ -4902,10 +4902,10 @@
             28
           ],
           "visible": true,
-          "text": "holyWisp",
+          "text": "KrunkNative",
           "attrs": {
             "type": "button",
-            "data-testid": "settings-nav-item-holyWisp",
+            "data-testid": "settings-nav-item-KrunkNative",
             "class": "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"
           },
           "style": {
@@ -5064,7 +5064,7 @@
             20
           ],
           "visible": true,
-          "text": "holyWisp",
+          "text": "KrunkNative",
           "attrs": {
             "class": "transition-colors select-none truncate flex-1 text-secondary-foreground group-hover/nav-item:text-foreground"
           },
@@ -6978,7 +6978,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-7 w-7 shrink-0 flex items-center justify-center rounded-lg",
             "aria-label": "Refresh plan and quota",
-            "data-tooltip-id": ":r100:",
+            "data-tooltip-id": ":r17a:",
             "data-testid": "settings-account-refresh-button",
             "title": ""
           },
@@ -7811,7 +7811,7 @@
         },
         {
           "tag": "span",
-          "id": ":r101:",
+          "id": ":r17b:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -7828,7 +7828,7 @@
           "text": "Enable telemetry",
           "attrs": {
             "class": "min-w-0",
-            "id": ":r101:"
+            "id": ":r17b:"
           },
           "style": {
             "display": "block",
@@ -7863,7 +7863,7 @@
         },
         {
           "tag": "span",
-          "id": ":r102:",
+          "id": ":r17c:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -7882,7 +7882,7 @@
           "text": "When toggled on, Antigravity collects usage data to help Google enhance performance and features.",
           "attrs": {
             "class": "text-sm text-muted-foreground whitespace-pre-wrap",
-            "id": ":r102:"
+            "id": ":r17c:"
           },
           "style": {
             "display": "block",
@@ -7985,7 +7985,7 @@
           "text": "",
           "attrs": {
             "data-testid": "telemetry-switch-tooltip-anchor",
-            "data-tooltip-id": ":r103:",
+            "data-tooltip-id": ":r17d:",
             "class": "inline-flex"
           },
           "style": {
@@ -8052,8 +8052,8 @@
             "role": "switch",
             "data-testid": "telemetry-switch",
             "aria-checked": "false",
-            "aria-labelledby": ":r101:",
-            "aria-describedby": ":r102:",
+            "aria-labelledby": ":r17b:",
+            "aria-describedby": ":r17c:",
             "class": "relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 bg-secondary cursor-pointer"
           },
           "style": {
@@ -8369,7 +8369,7 @@
         },
         {
           "tag": "span",
-          "id": ":r105:",
+          "id": ":r17f:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -8386,7 +8386,7 @@
           "text": "Marketing emails",
           "attrs": {
             "class": "min-w-0",
-            "id": ":r105:"
+            "id": ":r17f:"
           },
           "style": {
             "display": "block",
@@ -8421,7 +8421,7 @@
         },
         {
           "tag": "span",
-          "id": ":r106:",
+          "id": ":r17g:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -8440,7 +8440,7 @@
           "text": "Receive product updates, tips, and promotions from Google Antigravity via email.",
           "attrs": {
             "class": "text-sm text-muted-foreground whitespace-pre-wrap",
-            "id": ":r106:"
+            "id": ":r17g:"
           },
           "style": {
             "display": "block",
@@ -8556,8 +8556,8 @@
             "type": "button",
             "role": "switch",
             "aria-checked": "false",
-            "aria-labelledby": ":r105:",
-            "aria-describedby": ":r106:",
+            "aria-labelledby": ":r17f:",
+            "aria-describedby": ":r17g:",
             "class": "relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 bg-secondary cursor-pointer"
           },
           "style": {
@@ -8873,7 +8873,7 @@
         },
         {
           "tag": "span",
-          "id": ":r107:",
+          "id": ":r17h:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -8890,7 +8890,7 @@
           "text": "Hide name and email",
           "attrs": {
             "class": "min-w-0",
-            "id": ":r107:"
+            "id": ":r17h:"
           },
           "style": {
             "display": "block",
@@ -8925,7 +8925,7 @@
         },
         {
           "tag": "span",
-          "id": ":r108:",
+          "id": ":r17i:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -8944,7 +8944,7 @@
           "text": "Hide your name, email, and profile photo from the greeting, settings, and feedback screens.",
           "attrs": {
             "class": "text-sm text-muted-foreground whitespace-pre-wrap",
-            "id": ":r108:"
+            "id": ":r17i:"
           },
           "style": {
             "display": "block",
@@ -9060,8 +9060,8 @@
             "type": "button",
             "role": "switch",
             "aria-checked": "false",
-            "aria-labelledby": ":r107:",
-            "aria-describedby": ":r108:",
+            "aria-labelledby": ":r17h:",
+            "aria-describedby": ":r17i:",
             "class": "relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 bg-secondary cursor-pointer"
           },
           "style": {
@@ -10287,7 +10287,7 @@
           "visible": false,
           "text": "Sign Out",
           "attrs": {
-            "data-tooltip-id": ":rvv:"
+            "data-tooltip-id": ":r179:"
           },
           "style": {
             "display": "inline",
@@ -11411,7 +11411,7 @@
         },
         {
           "tag": "span",
-          "id": "base-ui-:r10d:",
+          "id": "base-ui-:r17n:",
           "testid": "mode-option-non-technical",
           "role": "radio",
           "ariaLabel": "Knowledge Work",
@@ -11446,9 +11446,9 @@
             "role": "radio",
             "tabindex": "-1",
             "aria-checked": "false",
-            "id": "base-ui-:r10d:",
+            "id": "base-ui-:r17n:",
             "aria-label": "Knowledge Work",
-            "aria-describedby": ":r10a:-mode-description-non-technical",
+            "aria-describedby": ":r17k:-mode-description-non-technical",
             "data-testid": "mode-option-non-technical",
             "class": "flex flex-col p-3.5 rounded-xl border text-left select-none cursor-pointer data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed transition-all duration-150 border-border bg-transparent hover:bg-secondary/60 data-[disabled]:hover:bg-transparent"
           },
@@ -11745,7 +11745,7 @@
         },
         {
           "tag": "div",
-          "id": ":r10a:-mode-description-non-technical",
+          "id": ":r17k:-mode-description-non-technical",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -11764,7 +11764,7 @@
           "visible": true,
           "text": "Simplified interface for research, writing, and everyday tasks.",
           "attrs": {
-            "id": ":r10a:-mode-description-non-technical",
+            "id": ":r17k:-mode-description-non-technical",
             "class": "text-sm text-muted-foreground mt-0.5 leading-snug"
           },
           "style": {
@@ -11800,7 +11800,7 @@
         },
         {
           "tag": "input",
-          "id": "base-ui-:r10e:",
+          "id": "base-ui-:r17o:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -11815,7 +11815,7 @@
           "text": "",
           "attrs": {
             "type": "radio",
-            "id": "base-ui-:r10e:",
+            "id": "base-ui-:r17o:",
             "tabindex": "-1",
             "aria-hidden": "true",
             "value": "2",
@@ -11854,7 +11854,7 @@
         },
         {
           "tag": "span",
-          "id": "base-ui-:r10g:",
+          "id": "base-ui-:r17q:",
           "testid": "mode-option-developer",
           "role": "radio",
           "ariaLabel": "Software Engineering",
@@ -11890,9 +11890,9 @@
             "tabindex": "0",
             "aria-checked": "true",
             "data-composite-item-active": "",
-            "id": "base-ui-:r10g:",
+            "id": "base-ui-:r17q:",
             "aria-label": "Software Engineering",
-            "aria-describedby": ":r10a:-mode-description-developer",
+            "aria-describedby": ":r17k:-mode-description-developer",
             "data-testid": "mode-option-developer",
             "class": "flex flex-col p-3.5 rounded-xl border text-left select-none cursor-pointer data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed transition-all duration-150 border-primary bg-primary/10 ring-1 ring-primary"
           },
@@ -12189,7 +12189,7 @@
         },
         {
           "tag": "div",
-          "id": ":r10a:-mode-description-developer",
+          "id": ":r17k:-mode-description-developer",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -12208,7 +12208,7 @@
           "visible": true,
           "text": "Full interface for coding, developer tools, and managing agents.",
           "attrs": {
-            "id": ":r10a:-mode-description-developer",
+            "id": ":r17k:-mode-description-developer",
             "class": "text-sm text-muted-foreground mt-0.5 leading-snug"
           },
           "style": {
@@ -12244,7 +12244,7 @@
         },
         {
           "tag": "input",
-          "id": "base-ui-:r10h:",
+          "id": "base-ui-:r17r:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -12259,7 +12259,7 @@
           "text": "",
           "attrs": {
             "type": "radio",
-            "id": "base-ui-:r10h:",
+            "id": "base-ui-:r17r:",
             "tabindex": "-1",
             "aria-hidden": "true",
             "value": "1",
@@ -13144,7 +13144,7 @@
             "aria-disabled": "false",
             "tabindex": "0",
             "aria-pressed": "true",
-            "data-tooltip-id": ":r10j:",
+            "data-tooltip-id": ":r17t:",
             "aria-label": "Queue until after the current turn.",
             "class": "inline-flex items-center justify-center transition-colors text-secondary-foreground outline-none cursor-pointer border-none shrink-0 select-none h-full hover:text-foreground data-[pressed]:bg-secondary data-[pressed]:text-foreground disabled:opacity-50 disabled:pointer-events-none text-base px-2 rounded-md gap-1.5"
           },
@@ -13220,7 +13220,7 @@
             "aria-disabled": "false",
             "tabindex": "-1",
             "aria-pressed": "false",
-            "data-tooltip-id": ":r10l:",
+            "data-tooltip-id": ":r17v:",
             "aria-label": "Send after the current tool call.",
             "class": "inline-flex items-center justify-center transition-colors text-secondary-foreground outline-none cursor-pointer border-none shrink-0 select-none h-full hover:text-foreground data-[pressed]:bg-secondary data-[pressed]:text-foreground disabled:opacity-50 disabled:pointer-events-none text-base px-2 rounded-md gap-1.5"
           },
@@ -13432,7 +13432,7 @@
           "visible": true,
           "text": "",
           "attrs": {
-            "data-tooltip-id": ":r10n:-2-false",
+            "data-tooltip-id": ":r181:-2-false",
             "class": "cursor-pointer inline-flex items-center hover:text-foreground"
           },
           "style": {
@@ -14050,7 +14050,7 @@
             "aria-disabled": "false",
             "tabindex": "0",
             "aria-pressed": "true",
-            "data-tooltip-id": ":r10o:",
+            "data-tooltip-id": ":r182:",
             "aria-label": "Press Enter to send, Shift+Enter for a new line.",
             "class": "inline-flex items-center justify-center transition-colors text-secondary-foreground outline-none cursor-pointer border-none shrink-0 select-none h-full hover:text-foreground data-[pressed]:bg-secondary data-[pressed]:text-foreground disabled:opacity-50 disabled:pointer-events-none text-base px-2 rounded-md gap-1.5"
           },
@@ -14126,7 +14126,7 @@
             "aria-disabled": "false",
             "tabindex": "-1",
             "aria-pressed": "false",
-            "data-tooltip-id": ":r10q:",
+            "data-tooltip-id": ":r184:",
             "aria-label": "Press Ctrl+Enter to send, Enter for a new line.",
             "class": "inline-flex items-center justify-center transition-colors text-secondary-foreground outline-none cursor-pointer border-none shrink-0 select-none h-full hover:text-foreground data-[pressed]:bg-secondary data-[pressed]:text-foreground disabled:opacity-50 disabled:pointer-events-none text-base px-2 rounded-md gap-1.5"
           },
@@ -16194,7 +16194,7 @@
         },
         {
           "tag": "span",
-          "id": "dropdown-label-323e7755-4505-43e1-b687-94356b93b878",
+          "id": "dropdown-label-6d52bd9f-e4a5-4cb8-ba95-2fa33495bd64",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -16211,7 +16211,7 @@
           "text": "Language",
           "attrs": {
             "class": "min-w-0",
-            "id": "dropdown-label-323e7755-4505-43e1-b687-94356b93b878"
+            "id": "dropdown-label-6d52bd9f-e4a5-4cb8-ba95-2fa33495bd64"
           },
           "style": {
             "display": "block",
@@ -16246,7 +16246,7 @@
         },
         {
           "tag": "span",
-          "id": "dropdown-description-323e7755-4505-43e1-b687-94356b93b878",
+          "id": "dropdown-description-6d52bd9f-e4a5-4cb8-ba95-2fa33495bd64",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -16265,7 +16265,7 @@
           "text": "Display language for the application interface",
           "attrs": {
             "class": "text-sm text-muted-foreground whitespace-pre-wrap",
-            "id": "dropdown-description-323e7755-4505-43e1-b687-94356b93b878"
+            "id": "dropdown-description-6d52bd9f-e4a5-4cb8-ba95-2fa33495bd64"
           },
           "style": {
             "display": "block",
@@ -16351,7 +16351,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r110:",
+          "id": "base-ui-:r18a:",
           "testid": null,
           "role": "combobox",
           "ariaLabel": null,
@@ -16383,12 +16383,12 @@
           "visible": false,
           "text": "System default",
           "attrs": {
-            "aria-labelledby": "dropdown-label-323e7755-4505-43e1-b687-94356b93b878 dropdown-value-2da64d1c-a03f-45d1-a955-65917fa5aade",
-            "aria-describedby": "dropdown-description-323e7755-4505-43e1-b687-94356b93b878",
+            "aria-labelledby": "dropdown-label-6d52bd9f-e4a5-4cb8-ba95-2fa33495bd64 dropdown-value-e58b8474-f33f-4202-914b-220f76b65447",
+            "aria-describedby": "dropdown-description-6d52bd9f-e4a5-4cb8-ba95-2fa33495bd64",
             "class": "agy-select-trigger capitalize appearance-none px-2 py-1 bg-secondary text-secondary-foreground hover:text-foreground rounded-md border-none cursor-pointer flex items-center gap-1 justify-between min-w-[120px] normal-case",
             "type": "button",
             "tabindex": "0",
-            "id": "base-ui-:r110:",
+            "id": "base-ui-:r18a:",
             "role": "combobox",
             "aria-expanded": "false",
             "aria-haspopup": "listbox"
@@ -16426,7 +16426,7 @@
         },
         {
           "tag": "span",
-          "id": "dropdown-value-2da64d1c-a03f-45d1-a955-65917fa5aade",
+          "id": "dropdown-value-e58b8474-f33f-4202-914b-220f76b65447",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -16443,7 +16443,7 @@
           "text": "System default",
           "attrs": {
             "class": "truncate",
-            "id": "dropdown-value-2da64d1c-a03f-45d1-a955-65917fa5aade"
+            "id": "dropdown-value-e58b8474-f33f-4202-914b-220f76b65447"
           },
           "style": {
             "display": "block",
@@ -16582,7 +16582,7 @@
         },
         {
           "tag": "input",
-          "id": "base-ui-:r110:-hidden-input",
+          "id": "base-ui-:r18a:-hidden-input",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -16596,7 +16596,7 @@
           "visible": false,
           "text": "",
           "attrs": {
-            "id": "base-ui-:r110:-hidden-input",
+            "id": "base-ui-:r18a:-hidden-input",
             "tabindex": "-1",
             "aria-hidden": "true",
             "value": "auto",
@@ -17054,7 +17054,7 @@
             "aria-disabled": "false",
             "tabindex": "0",
             "aria-pressed": "false",
-            "data-tooltip-id": ":r113:",
+            "data-tooltip-id": ":r18d:",
             "aria-label": "System",
             "class": "inline-flex items-center justify-center transition-colors text-secondary-foreground outline-none cursor-pointer border-none shrink-0 select-none h-full hover:text-foreground data-[pressed]:bg-secondary data-[pressed]:text-foreground disabled:opacity-50 disabled:pointer-events-none text-base px-2 rounded-md gap-1.5"
           },
@@ -17286,7 +17286,7 @@
             "aria-disabled": "false",
             "tabindex": "-1",
             "aria-pressed": "false",
-            "data-tooltip-id": ":r115:",
+            "data-tooltip-id": ":r18f:",
             "aria-label": "Light",
             "class": "inline-flex items-center justify-center transition-colors text-secondary-foreground outline-none cursor-pointer border-none shrink-0 select-none h-full hover:text-foreground data-[pressed]:bg-secondary data-[pressed]:text-foreground disabled:opacity-50 disabled:pointer-events-none text-base px-2 rounded-md gap-1.5"
           },
@@ -17519,7 +17519,7 @@
             "aria-disabled": "false",
             "tabindex": "-1",
             "aria-pressed": "true",
-            "data-tooltip-id": ":r117:",
+            "data-tooltip-id": ":r18h:",
             "aria-label": "Dark",
             "class": "inline-flex items-center justify-center transition-colors text-secondary-foreground outline-none cursor-pointer border-none shrink-0 select-none h-full hover:text-foreground data-[pressed]:bg-secondary data-[pressed]:text-foreground disabled:opacity-50 disabled:pointer-events-none text-base px-2 rounded-md gap-1.5"
           },
@@ -18459,7 +18459,7 @@
         },
         {
           "tag": "span",
-          "id": "dropdown-label-91939e85-a714-45ff-b7ae-c6d412bbf16c",
+          "id": "dropdown-label-81599176-3519-419b-8344-227b5286aff5",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -18476,7 +18476,7 @@
           "text": "Font",
           "attrs": {
             "class": "min-w-0",
-            "id": "dropdown-label-91939e85-a714-45ff-b7ae-c6d412bbf16c"
+            "id": "dropdown-label-81599176-3519-419b-8344-227b5286aff5"
           },
           "style": {
             "display": "block",
@@ -18562,7 +18562,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r11d:",
+          "id": "base-ui-:r18n:",
           "testid": null,
           "role": "combobox",
           "ariaLabel": null,
@@ -18593,11 +18593,11 @@
           "visible": false,
           "text": "Google Sans",
           "attrs": {
-            "aria-labelledby": "dropdown-label-91939e85-a714-45ff-b7ae-c6d412bbf16c dropdown-value-947d2f4d-0199-4fc5-8e07-b83a6b02e560",
+            "aria-labelledby": "dropdown-label-81599176-3519-419b-8344-227b5286aff5 dropdown-value-35694915-9d15-4ad6-bfe0-6cb453635f7f",
             "class": "agy-select-trigger capitalize appearance-none px-2 py-1 bg-secondary text-secondary-foreground hover:text-foreground rounded-md border-none cursor-pointer flex items-center gap-1 justify-between min-w-[120px]",
             "type": "button",
             "tabindex": "0",
-            "id": "base-ui-:r11d:",
+            "id": "base-ui-:r18n:",
             "role": "combobox",
             "aria-expanded": "false",
             "aria-haspopup": "listbox"
@@ -18635,7 +18635,7 @@
         },
         {
           "tag": "span",
-          "id": "dropdown-value-947d2f4d-0199-4fc5-8e07-b83a6b02e560",
+          "id": "dropdown-value-35694915-9d15-4ad6-bfe0-6cb453635f7f",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -18652,7 +18652,7 @@
           "text": "Google Sans",
           "attrs": {
             "class": "truncate",
-            "id": "dropdown-value-947d2f4d-0199-4fc5-8e07-b83a6b02e560"
+            "id": "dropdown-value-35694915-9d15-4ad6-bfe0-6cb453635f7f"
           },
           "style": {
             "display": "block",
@@ -18791,7 +18791,7 @@
         },
         {
           "tag": "input",
-          "id": "base-ui-:r11d:-hidden-input",
+          "id": "base-ui-:r18n:-hidden-input",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -18805,7 +18805,7 @@
           "visible": false,
           "text": "",
           "attrs": {
-            "id": "base-ui-:r11d:-hidden-input",
+            "id": "base-ui-:r18n:-hidden-input",
             "tabindex": "-1",
             "aria-hidden": "true",
             "value": "Google Sans",
@@ -19060,7 +19060,7 @@
         },
         {
           "tag": "span",
-          "id": "dropdown-label-6d477dc1-b0ef-440b-9ec7-524c1ba3776e",
+          "id": "dropdown-label-3256f4df-7324-4671-b194-8540ac835a1e",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -19077,7 +19077,7 @@
           "text": "Font size",
           "attrs": {
             "class": "min-w-0",
-            "id": "dropdown-label-6d477dc1-b0ef-440b-9ec7-524c1ba3776e"
+            "id": "dropdown-label-3256f4df-7324-4671-b194-8540ac835a1e"
           },
           "style": {
             "display": "block",
@@ -19163,7 +19163,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r11g:",
+          "id": "base-ui-:r18q:",
           "testid": null,
           "role": "combobox",
           "ariaLabel": null,
@@ -19194,11 +19194,11 @@
           "visible": false,
           "text": "14px",
           "attrs": {
-            "aria-labelledby": "dropdown-label-6d477dc1-b0ef-440b-9ec7-524c1ba3776e dropdown-value-86a3f28b-139b-4653-9a5d-d911ac0186d8",
+            "aria-labelledby": "dropdown-label-3256f4df-7324-4671-b194-8540ac835a1e dropdown-value-89f0d75a-24a4-4738-bf6e-8da40ab3a22d",
             "class": "agy-select-trigger capitalize appearance-none px-2 py-1 bg-secondary text-secondary-foreground hover:text-foreground rounded-md border-none cursor-pointer flex items-center gap-1 justify-between min-w-[120px]",
             "type": "button",
             "tabindex": "0",
-            "id": "base-ui-:r11g:",
+            "id": "base-ui-:r18q:",
             "role": "combobox",
             "aria-expanded": "false",
             "aria-haspopup": "listbox"
@@ -19236,7 +19236,7 @@
         },
         {
           "tag": "span",
-          "id": "dropdown-value-86a3f28b-139b-4653-9a5d-d911ac0186d8",
+          "id": "dropdown-value-89f0d75a-24a4-4738-bf6e-8da40ab3a22d",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -19253,7 +19253,7 @@
           "text": "14px",
           "attrs": {
             "class": "truncate",
-            "id": "dropdown-value-86a3f28b-139b-4653-9a5d-d911ac0186d8"
+            "id": "dropdown-value-89f0d75a-24a4-4738-bf6e-8da40ab3a22d"
           },
           "style": {
             "display": "block",
@@ -19392,7 +19392,7 @@
         },
         {
           "tag": "input",
-          "id": "base-ui-:r11g:-hidden-input",
+          "id": "base-ui-:r18q:-hidden-input",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -19406,7 +19406,7 @@
           "visible": false,
           "text": "",
           "attrs": {
-            "id": "base-ui-:r11g:-hidden-input",
+            "id": "base-ui-:r18q:-hidden-input",
             "tabindex": "-1",
             "aria-hidden": "true",
             "value": "14px",
@@ -19665,7 +19665,7 @@
         },
         {
           "tag": "span",
-          "id": ":r11j:",
+          "id": ":r18t:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -19682,7 +19682,7 @@
           "text": "Seasonal touches",
           "attrs": {
             "class": "min-w-0",
-            "id": ":r11j:"
+            "id": ":r18t:"
           },
           "style": {
             "display": "block",
@@ -19717,7 +19717,7 @@
         },
         {
           "tag": "span",
-          "id": ":r11k:",
+          "id": ":r18u:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -19736,7 +19736,7 @@
           "text": "Small holiday details through Jan 1",
           "attrs": {
             "class": "text-sm text-muted-foreground whitespace-pre-wrap",
-            "id": ":r11k:"
+            "id": ":r18u:"
           },
           "style": {
             "display": "block",
@@ -19838,7 +19838,7 @@
           "visible": false,
           "text": "",
           "attrs": {
-            "data-tooltip-id": ":r11l:",
+            "data-tooltip-id": ":r18v:",
             "class": "inline-flex"
           },
           "style": {
@@ -19904,8 +19904,8 @@
             "type": "button",
             "role": "switch",
             "aria-checked": "true",
-            "aria-labelledby": ":r11j:",
-            "aria-describedby": ":r11k:",
+            "aria-labelledby": ":r18t:",
+            "aria-describedby": ":r18u:",
             "class": "relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 bg-primary cursor-pointer"
           },
           "style": {
@@ -20588,7 +20588,7 @@
         },
         {
           "tag": "span",
-          "id": "theme-preset-label-f3331f1d-8246-440b-94c9-54b81f0511e9",
+          "id": "theme-preset-label-226c9edc-8664-4e95-a5b6-c8aebf1fad92",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -20605,7 +20605,7 @@
           "text": "Preset",
           "attrs": {
             "class": "min-w-0",
-            "id": "theme-preset-label-f3331f1d-8246-440b-94c9-54b81f0511e9"
+            "id": "theme-preset-label-226c9edc-8664-4e95-a5b6-c8aebf1fad92"
           },
           "style": {
             "display": "block",
@@ -20744,7 +20744,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r11n:",
+          "id": "base-ui-:r191:",
           "testid": null,
           "role": "combobox",
           "ariaLabel": null,
@@ -20775,11 +20775,11 @@
           "visible": false,
           "text": "Default Dark",
           "attrs": {
-            "aria-labelledby": "theme-preset-label-f3331f1d-8246-440b-94c9-54b81f0511e9 dropdown-value-5929347b-fbe9-4897-938d-d00b50dfacf1",
+            "aria-labelledby": "theme-preset-label-226c9edc-8664-4e95-a5b6-c8aebf1fad92 dropdown-value-fe77433c-c1a3-4d61-ae1b-434dde7fb0ab",
             "class": "agy-select-trigger capitalize appearance-none px-2 py-1 bg-secondary text-secondary-foreground hover:text-foreground rounded-md border-none cursor-pointer flex items-center gap-1 justify-between min-w-[120px]",
             "type": "button",
             "tabindex": "0",
-            "id": "base-ui-:r11n:",
+            "id": "base-ui-:r191:",
             "role": "combobox",
             "aria-expanded": "false",
             "aria-haspopup": "listbox"
@@ -20817,7 +20817,7 @@
         },
         {
           "tag": "span",
-          "id": "dropdown-value-5929347b-fbe9-4897-938d-d00b50dfacf1",
+          "id": "dropdown-value-fe77433c-c1a3-4d61-ae1b-434dde7fb0ab",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -20834,7 +20834,7 @@
           "text": "Default Dark",
           "attrs": {
             "class": "truncate",
-            "id": "dropdown-value-5929347b-fbe9-4897-938d-d00b50dfacf1"
+            "id": "dropdown-value-fe77433c-c1a3-4d61-ae1b-434dde7fb0ab"
           },
           "style": {
             "display": "block",
@@ -20973,7 +20973,7 @@
         },
         {
           "tag": "input",
-          "id": "base-ui-:r11n:-hidden-input",
+          "id": "base-ui-:r191:-hidden-input",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -20987,7 +20987,7 @@
           "visible": false,
           "text": "",
           "attrs": {
-            "id": "base-ui-:r11n:-hidden-input",
+            "id": "base-ui-:r191:-hidden-input",
             "tabindex": "-1",
             "aria-hidden": "true",
             "value": "Default Dark",
@@ -21453,7 +21453,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r11r:",
+          "id": "base-ui-:r195:",
           "testid": null,
           "role": null,
           "ariaLabel": "Background color picker",
@@ -21481,7 +21481,7 @@
             "type": "button",
             "tabindex": "0",
             "data-base-ui-click-trigger": "",
-            "id": "base-ui-:r11r:",
+            "id": "base-ui-:r195:",
             "aria-haspopup": "dialog",
             "aria-expanded": "false",
             "aria-label": "Background color picker",
@@ -22030,7 +22030,7 @@
           "text": "",
           "attrs": {
             "class": "text-yellow-500 invisible",
-            "data-tooltip-id": "35bf39bf-4ee1-4e42-a049-5fb12668bb1c"
+            "data-tooltip-id": "d733fbe9-d306-4865-a640-246cb0b6de44"
           },
           "style": {
             "display": "block",
@@ -22221,7 +22221,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r11t:",
+          "id": "base-ui-:r197:",
           "testid": null,
           "role": null,
           "ariaLabel": "Foreground color picker",
@@ -22249,7 +22249,7 @@
             "type": "button",
             "tabindex": "0",
             "data-base-ui-click-trigger": "",
-            "id": "base-ui-:r11t:",
+            "id": "base-ui-:r197:",
             "aria-haspopup": "dialog",
             "aria-expanded": "false",
             "aria-label": "Foreground color picker",
@@ -22833,7 +22833,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r11v:",
+          "id": "base-ui-:r199:",
           "testid": null,
           "role": null,
           "ariaLabel": "Accent color picker",
@@ -22861,7 +22861,7 @@
             "type": "button",
             "tabindex": "0",
             "data-base-ui-click-trigger": "",
-            "id": "base-ui-:r11v:",
+            "id": "base-ui-:r199:",
             "aria-haspopup": "dialog",
             "aria-expanded": "false",
             "aria-label": "Accent color picker",
@@ -24644,7 +24644,7 @@
         },
         {
           "tag": "span",
-          "id": ":r120:",
+          "id": ":r19a:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -24661,7 +24661,7 @@
           "text": "Enable notifications for agent",
           "attrs": {
             "class": "min-w-0",
-            "id": ":r120:"
+            "id": ":r19a:"
           },
           "style": {
             "display": "block",
@@ -24696,7 +24696,7 @@
         },
         {
           "tag": "span",
-          "id": ":r121:",
+          "id": ":r19b:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -24715,7 +24715,7 @@
           "text": "Show system notifications when your action is needed or the agent finishes.",
           "attrs": {
             "class": "text-sm text-muted-foreground whitespace-pre-wrap",
-            "id": ":r121:"
+            "id": ":r19b:"
           },
           "style": {
             "display": "block",
@@ -24831,8 +24831,8 @@
             "type": "button",
             "role": "switch",
             "aria-checked": "true",
-            "aria-labelledby": ":r120:",
-            "aria-describedby": ":r121:",
+            "aria-labelledby": ":r19a:",
+            "aria-describedby": ":r19b:",
             "class": "relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 bg-primary cursor-pointer"
           },
           "style": {
@@ -25079,7 +25079,7 @@
         "text": "Settings",
         "attrs": {
           "class": "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 group/sidebar-button @container/sidebar-button select-none font-normal rounded-lg py-1.5 flex-grow w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted",
-          "data-tooltip-id": ":rfd:",
+          "data-tooltip-id": ":rl:",
           "data-testid": "settings-button",
           "title": ""
         },
@@ -25161,7 +25161,7 @@
           "text": "Settings",
           "attrs": {
             "class": "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 group/sidebar-button @container/sidebar-button select-none font-normal rounded-lg py-1.5 flex-grow w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted",
-            "data-tooltip-id": ":rfd:",
+            "data-tooltip-id": ":rl:",
             "data-testid": "settings-button",
             "title": ""
           },
@@ -25480,7 +25480,7 @@
           784.39
         ],
         "visible": true,
-        "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS cantseegravity vibeos holyWisp Show All NO",
+        "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS holyWisp cantseegravity KrunkNative Show A",
         "attrs": {
           "class": "h-full w-full flex flex-col bg-sidebar",
           "data-testid": "settings-sidebar"
@@ -25539,7 +25539,7 @@
             784.39
           ],
           "visible": true,
-          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS cantseegravity vibeos holyWisp Show All NO",
+          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS holyWisp cantseegravity KrunkNative Show A",
           "attrs": {
             "class": "h-full w-full flex flex-col bg-sidebar",
             "data-testid": "settings-sidebar"
@@ -25596,7 +25596,7 @@
             719.39
           ],
           "visible": true,
-          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS cantseegravity vibeos holyWisp Show All NO",
+          "text": "PREFERENCES General Appearance Voice Keyboard Shortcuts Notifications AGENT Models Usage Permissions Browser PROJECTS holyWisp cantseegravity KrunkNative Show A",
           "attrs": {
             "class": "flex-1 flex flex-col gap-1 pb-3 overflow-y-auto"
           },
@@ -25936,7 +25936,7 @@
             "aria-label": "Search settings",
             "aria-autocomplete": "list",
             "aria-expanded": "false",
-            "aria-controls": ":rvu:",
+            "aria-controls": ":r178:",
             "data-settings-search": "true",
             "data-testid": "settings-search-input",
             "placeholder": "Search settings",
@@ -25976,7 +25976,7 @@
         },
         {
           "tag": "ul",
-          "id": ":rvu:",
+          "id": ":r178:",
           "testid": "settings-search-results",
           "role": "listbox",
           "ariaLabel": "Settings search results",
@@ -25997,7 +25997,7 @@
           "visible": false,
           "text": "",
           "attrs": {
-            "id": ":rvu:",
+            "id": ":r178:",
             "role": "listbox",
             "aria-label": "Settings search results",
             "data-testid": "settings-search-results",
@@ -28991,7 +28991,7 @@
             114
           ],
           "visible": true,
-          "text": "cantseegravity vibeos holyWisp Show All",
+          "text": "holyWisp cantseegravity KrunkNative Show All",
           "attrs": {
             "class": "flex flex-col gap-0.5"
           },
@@ -29044,7 +29044,7 @@
             28
           ],
           "visible": true,
-          "text": "cantseegravity",
+          "text": "holyWisp",
           "attrs": {
             "class": "relative group/nav-item mx-2"
           },
@@ -29082,7 +29082,7 @@
         {
           "tag": "button",
           "id": null,
-          "testid": "settings-nav-item-cantseegravity",
+          "testid": "settings-nav-item-holyWisp",
           "role": null,
           "ariaLabel": null,
           "classList": [
@@ -29107,10 +29107,10 @@
             28
           ],
           "visible": true,
-          "text": "cantseegravity",
+          "text": "holyWisp",
           "attrs": {
             "type": "button",
-            "data-testid": "settings-nav-item-cantseegravity",
+            "data-testid": "settings-nav-item-holyWisp",
             "class": "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"
           },
           "style": {
@@ -29269,7 +29269,7 @@
             20
           ],
           "visible": true,
-          "text": "cantseegravity",
+          "text": "holyWisp",
           "attrs": {
             "class": "transition-colors select-none truncate flex-1 text-secondary-foreground group-hover/nav-item:text-foreground"
           },
@@ -29322,7 +29322,7 @@
             28
           ],
           "visible": true,
-          "text": "vibeos",
+          "text": "cantseegravity",
           "attrs": {
             "class": "relative group/nav-item mx-2"
           },
@@ -29360,7 +29360,7 @@
         {
           "tag": "button",
           "id": null,
-          "testid": "settings-nav-item-vibeos",
+          "testid": "settings-nav-item-cantseegravity",
           "role": null,
           "ariaLabel": null,
           "classList": [
@@ -29385,10 +29385,10 @@
             28
           ],
           "visible": true,
-          "text": "vibeos",
+          "text": "cantseegravity",
           "attrs": {
             "type": "button",
-            "data-testid": "settings-nav-item-vibeos",
+            "data-testid": "settings-nav-item-cantseegravity",
             "class": "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"
           },
           "style": {
@@ -29547,7 +29547,7 @@
             20
           ],
           "visible": true,
-          "text": "vibeos",
+          "text": "cantseegravity",
           "attrs": {
             "class": "transition-colors select-none truncate flex-1 text-secondary-foreground group-hover/nav-item:text-foreground"
           },
@@ -29600,7 +29600,7 @@
             28
           ],
           "visible": true,
-          "text": "holyWisp",
+          "text": "KrunkNative",
           "attrs": {
             "class": "relative group/nav-item mx-2"
           },
@@ -29638,7 +29638,7 @@
         {
           "tag": "button",
           "id": null,
-          "testid": "settings-nav-item-holyWisp",
+          "testid": "settings-nav-item-KrunkNative",
           "role": null,
           "ariaLabel": null,
           "classList": [
@@ -29663,10 +29663,10 @@
             28
           ],
           "visible": true,
-          "text": "holyWisp",
+          "text": "KrunkNative",
           "attrs": {
             "type": "button",
-            "data-testid": "settings-nav-item-holyWisp",
+            "data-testid": "settings-nav-item-KrunkNative",
             "class": "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"
           },
           "style": {
@@ -29825,7 +29825,7 @@
             20
           ],
           "visible": true,
-          "text": "holyWisp",
+          "text": "KrunkNative",
           "attrs": {
             "class": "transition-colors select-none truncate flex-1 text-secondary-foreground group-hover/nav-item:text-foreground"
           },
@@ -31027,7 +31027,7 @@
           "aria-label": "Search settings",
           "aria-autocomplete": "list",
           "aria-expanded": "false",
-          "aria-controls": ":rvu:",
+          "aria-controls": ":r178:",
           "data-settings-search": "true",
           "data-testid": "settings-search-input",
           "placeholder": "Search settings",
@@ -31100,7 +31100,7 @@
             "aria-label": "Search settings",
             "aria-autocomplete": "list",
             "aria-expanded": "false",
-            "aria-controls": ":rvu:",
+            "aria-controls": ":r178:",
             "data-settings-search": "true",
             "data-testid": "settings-search-input",
             "placeholder": "Search settings",
@@ -31144,7 +31144,7 @@
       "matchedSelector": "[data-testid*='settings']",
       "root": {
         "tag": "ul",
-        "id": ":rvu:",
+        "id": ":r178:",
         "testid": "settings-search-results",
         "role": "listbox",
         "ariaLabel": "Settings search results",
@@ -31165,7 +31165,7 @@
         "visible": false,
         "text": "",
         "attrs": {
-          "id": ":rvu:",
+          "id": ":r178:",
           "role": "listbox",
           "aria-label": "Settings search results",
           "data-testid": "settings-search-results",
@@ -31208,7 +31208,7 @@
       "nodes": [
         {
           "tag": "ul",
-          "id": ":rvu:",
+          "id": ":r178:",
           "testid": "settings-search-results",
           "role": "listbox",
           "ariaLabel": "Settings search results",
@@ -31229,7 +31229,7 @@
           "visible": false,
           "text": "",
           "attrs": {
-            "id": ":rvu:",
+            "id": ":r178:",
             "role": "listbox",
             "aria-label": "Settings search results",
             "data-testid": "settings-search-results",
@@ -33948,7 +33948,7 @@
       "root": {
         "tag": "button",
         "id": null,
-        "testid": "settings-nav-item-cantseegravity",
+        "testid": "settings-nav-item-holyWisp",
         "role": null,
         "ariaLabel": null,
         "classList": [
@@ -33973,10 +33973,10 @@
           28
         ],
         "visible": true,
-        "text": "cantseegravity",
+        "text": "holyWisp",
         "attrs": {
           "type": "button",
-          "data-testid": "settings-nav-item-cantseegravity",
+          "data-testid": "settings-nav-item-holyWisp",
           "class": "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"
         },
         "style": {
@@ -34016,7 +34016,7 @@
         {
           "tag": "button",
           "id": null,
-          "testid": "settings-nav-item-cantseegravity",
+          "testid": "settings-nav-item-holyWisp",
           "role": null,
           "ariaLabel": null,
           "classList": [
@@ -34041,10 +34041,10 @@
             28
           ],
           "visible": true,
-          "text": "cantseegravity",
+          "text": "holyWisp",
           "attrs": {
             "type": "button",
-            "data-testid": "settings-nav-item-cantseegravity",
+            "data-testid": "settings-nav-item-holyWisp",
             "class": "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"
           },
           "style": {
@@ -34203,7 +34203,7 @@
             20
           ],
           "visible": true,
-          "text": "cantseegravity",
+          "text": "holyWisp",
           "attrs": {
             "class": "transition-colors select-none truncate flex-1 text-secondary-foreground group-hover/nav-item:text-foreground"
           },
@@ -34245,7 +34245,7 @@
       "root": {
         "tag": "button",
         "id": null,
-        "testid": "settings-nav-item-vibeos",
+        "testid": "settings-nav-item-cantseegravity",
         "role": null,
         "ariaLabel": null,
         "classList": [
@@ -34270,10 +34270,10 @@
           28
         ],
         "visible": true,
-        "text": "vibeos",
+        "text": "cantseegravity",
         "attrs": {
           "type": "button",
-          "data-testid": "settings-nav-item-vibeos",
+          "data-testid": "settings-nav-item-cantseegravity",
           "class": "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"
         },
         "style": {
@@ -34313,7 +34313,7 @@
         {
           "tag": "button",
           "id": null,
-          "testid": "settings-nav-item-vibeos",
+          "testid": "settings-nav-item-cantseegravity",
           "role": null,
           "ariaLabel": null,
           "classList": [
@@ -34338,10 +34338,10 @@
             28
           ],
           "visible": true,
-          "text": "vibeos",
+          "text": "cantseegravity",
           "attrs": {
             "type": "button",
-            "data-testid": "settings-nav-item-vibeos",
+            "data-testid": "settings-nav-item-cantseegravity",
             "class": "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"
           },
           "style": {
@@ -34500,7 +34500,7 @@
             20
           ],
           "visible": true,
-          "text": "vibeos",
+          "text": "cantseegravity",
           "attrs": {
             "class": "transition-colors select-none truncate flex-1 text-secondary-foreground group-hover/nav-item:text-foreground"
           },
@@ -34542,7 +34542,7 @@
       "root": {
         "tag": "button",
         "id": null,
-        "testid": "settings-nav-item-holyWisp",
+        "testid": "settings-nav-item-KrunkNative",
         "role": null,
         "ariaLabel": null,
         "classList": [
@@ -34567,10 +34567,10 @@
           28
         ],
         "visible": true,
-        "text": "holyWisp",
+        "text": "KrunkNative",
         "attrs": {
           "type": "button",
-          "data-testid": "settings-nav-item-holyWisp",
+          "data-testid": "settings-nav-item-KrunkNative",
           "class": "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"
         },
         "style": {
@@ -34610,7 +34610,7 @@
         {
           "tag": "button",
           "id": null,
-          "testid": "settings-nav-item-holyWisp",
+          "testid": "settings-nav-item-KrunkNative",
           "role": null,
           "ariaLabel": null,
           "classList": [
@@ -34635,10 +34635,10 @@
             28
           ],
           "visible": true,
-          "text": "holyWisp",
+          "text": "KrunkNative",
           "attrs": {
             "type": "button",
-            "data-testid": "settings-nav-item-holyWisp",
+            "data-testid": "settings-nav-item-KrunkNative",
             "class": "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"
           },
           "style": {
@@ -34797,7 +34797,7 @@
             20
           ],
           "visible": true,
-          "text": "holyWisp",
+          "text": "KrunkNative",
           "attrs": {
             "class": "transition-colors select-none truncate flex-1 text-secondary-foreground group-hover/nav-item:text-foreground"
           },
@@ -36443,7 +36443,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-7 w-7 shrink-0 flex items-center justify-center rounded-lg",
             "aria-label": "Refresh plan and quota",
-            "data-tooltip-id": ":r100:",
+            "data-tooltip-id": ":r17a:",
             "data-testid": "settings-account-refresh-button",
             "title": ""
           },
@@ -37276,7 +37276,7 @@
         },
         {
           "tag": "span",
-          "id": ":r101:",
+          "id": ":r17b:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -37293,7 +37293,7 @@
           "text": "Enable telemetry",
           "attrs": {
             "class": "min-w-0",
-            "id": ":r101:"
+            "id": ":r17b:"
           },
           "style": {
             "display": "block",
@@ -37328,7 +37328,7 @@
         },
         {
           "tag": "span",
-          "id": ":r102:",
+          "id": ":r17c:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -37347,7 +37347,7 @@
           "text": "When toggled on, Antigravity collects usage data to help Google enhance performance and features.",
           "attrs": {
             "class": "text-sm text-muted-foreground whitespace-pre-wrap",
-            "id": ":r102:"
+            "id": ":r17c:"
           },
           "style": {
             "display": "block",
@@ -37450,7 +37450,7 @@
           "text": "",
           "attrs": {
             "data-testid": "telemetry-switch-tooltip-anchor",
-            "data-tooltip-id": ":r103:",
+            "data-tooltip-id": ":r17d:",
             "class": "inline-flex"
           },
           "style": {
@@ -37517,8 +37517,8 @@
             "role": "switch",
             "data-testid": "telemetry-switch",
             "aria-checked": "false",
-            "aria-labelledby": ":r101:",
-            "aria-describedby": ":r102:",
+            "aria-labelledby": ":r17b:",
+            "aria-describedby": ":r17c:",
             "class": "relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 bg-secondary cursor-pointer"
           },
           "style": {
@@ -37834,7 +37834,7 @@
         },
         {
           "tag": "span",
-          "id": ":r105:",
+          "id": ":r17f:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -37851,7 +37851,7 @@
           "text": "Marketing emails",
           "attrs": {
             "class": "min-w-0",
-            "id": ":r105:"
+            "id": ":r17f:"
           },
           "style": {
             "display": "block",
@@ -37886,7 +37886,7 @@
         },
         {
           "tag": "span",
-          "id": ":r106:",
+          "id": ":r17g:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -37905,7 +37905,7 @@
           "text": "Receive product updates, tips, and promotions from Google Antigravity via email.",
           "attrs": {
             "class": "text-sm text-muted-foreground whitespace-pre-wrap",
-            "id": ":r106:"
+            "id": ":r17g:"
           },
           "style": {
             "display": "block",
@@ -38021,8 +38021,8 @@
             "type": "button",
             "role": "switch",
             "aria-checked": "false",
-            "aria-labelledby": ":r105:",
-            "aria-describedby": ":r106:",
+            "aria-labelledby": ":r17f:",
+            "aria-describedby": ":r17g:",
             "class": "relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 bg-secondary cursor-pointer"
           },
           "style": {
@@ -38338,7 +38338,7 @@
         },
         {
           "tag": "span",
-          "id": ":r107:",
+          "id": ":r17h:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -38355,7 +38355,7 @@
           "text": "Hide name and email",
           "attrs": {
             "class": "min-w-0",
-            "id": ":r107:"
+            "id": ":r17h:"
           },
           "style": {
             "display": "block",
@@ -38390,7 +38390,7 @@
         },
         {
           "tag": "span",
-          "id": ":r108:",
+          "id": ":r17i:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -38409,7 +38409,7 @@
           "text": "Hide your name, email, and profile photo from the greeting, settings, and feedback screens.",
           "attrs": {
             "class": "text-sm text-muted-foreground whitespace-pre-wrap",
-            "id": ":r108:"
+            "id": ":r17i:"
           },
           "style": {
             "display": "block",
@@ -38525,8 +38525,8 @@
             "type": "button",
             "role": "switch",
             "aria-checked": "false",
-            "aria-labelledby": ":r107:",
-            "aria-describedby": ":r108:",
+            "aria-labelledby": ":r17h:",
+            "aria-describedby": ":r17i:",
             "class": "relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 bg-secondary cursor-pointer"
           },
           "style": {
@@ -39752,7 +39752,7 @@
           "visible": false,
           "text": "Sign Out",
           "attrs": {
-            "data-tooltip-id": ":rvv:"
+            "data-tooltip-id": ":r179:"
           },
           "style": {
             "display": "inline",
@@ -40876,7 +40876,7 @@
         },
         {
           "tag": "span",
-          "id": "base-ui-:r10d:",
+          "id": "base-ui-:r17n:",
           "testid": "mode-option-non-technical",
           "role": "radio",
           "ariaLabel": "Knowledge Work",
@@ -40911,9 +40911,9 @@
             "role": "radio",
             "tabindex": "-1",
             "aria-checked": "false",
-            "id": "base-ui-:r10d:",
+            "id": "base-ui-:r17n:",
             "aria-label": "Knowledge Work",
-            "aria-describedby": ":r10a:-mode-description-non-technical",
+            "aria-describedby": ":r17k:-mode-description-non-technical",
             "data-testid": "mode-option-non-technical",
             "class": "flex flex-col p-3.5 rounded-xl border text-left select-none cursor-pointer data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed transition-all duration-150 border-border bg-transparent hover:bg-secondary/60 data-[disabled]:hover:bg-transparent"
           },
@@ -41210,7 +41210,7 @@
         },
         {
           "tag": "div",
-          "id": ":r10a:-mode-description-non-technical",
+          "id": ":r17k:-mode-description-non-technical",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -41229,7 +41229,7 @@
           "visible": true,
           "text": "Simplified interface for research, writing, and everyday tasks.",
           "attrs": {
-            "id": ":r10a:-mode-description-non-technical",
+            "id": ":r17k:-mode-description-non-technical",
             "class": "text-sm text-muted-foreground mt-0.5 leading-snug"
           },
           "style": {
@@ -41265,7 +41265,7 @@
         },
         {
           "tag": "input",
-          "id": "base-ui-:r10e:",
+          "id": "base-ui-:r17o:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -41280,7 +41280,7 @@
           "text": "",
           "attrs": {
             "type": "radio",
-            "id": "base-ui-:r10e:",
+            "id": "base-ui-:r17o:",
             "tabindex": "-1",
             "aria-hidden": "true",
             "value": "2",
@@ -41319,7 +41319,7 @@
         },
         {
           "tag": "span",
-          "id": "base-ui-:r10g:",
+          "id": "base-ui-:r17q:",
           "testid": "mode-option-developer",
           "role": "radio",
           "ariaLabel": "Software Engineering",
@@ -41355,9 +41355,9 @@
             "tabindex": "0",
             "aria-checked": "true",
             "data-composite-item-active": "",
-            "id": "base-ui-:r10g:",
+            "id": "base-ui-:r17q:",
             "aria-label": "Software Engineering",
-            "aria-describedby": ":r10a:-mode-description-developer",
+            "aria-describedby": ":r17k:-mode-description-developer",
             "data-testid": "mode-option-developer",
             "class": "flex flex-col p-3.5 rounded-xl border text-left select-none cursor-pointer data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed transition-all duration-150 border-primary bg-primary/10 ring-1 ring-primary"
           },
@@ -41654,7 +41654,7 @@
         },
         {
           "tag": "div",
-          "id": ":r10a:-mode-description-developer",
+          "id": ":r17k:-mode-description-developer",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -41673,7 +41673,7 @@
           "visible": true,
           "text": "Full interface for coding, developer tools, and managing agents.",
           "attrs": {
-            "id": ":r10a:-mode-description-developer",
+            "id": ":r17k:-mode-description-developer",
             "class": "text-sm text-muted-foreground mt-0.5 leading-snug"
           },
           "style": {
@@ -41709,7 +41709,7 @@
         },
         {
           "tag": "input",
-          "id": "base-ui-:r10h:",
+          "id": "base-ui-:r17r:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -41724,7 +41724,7 @@
           "text": "",
           "attrs": {
             "type": "radio",
-            "id": "base-ui-:r10h:",
+            "id": "base-ui-:r17r:",
             "tabindex": "-1",
             "aria-hidden": "true",
             "value": "1",
@@ -42609,7 +42609,7 @@
             "aria-disabled": "false",
             "tabindex": "0",
             "aria-pressed": "true",
-            "data-tooltip-id": ":r10j:",
+            "data-tooltip-id": ":r17t:",
             "aria-label": "Queue until after the current turn.",
             "class": "inline-flex items-center justify-center transition-colors text-secondary-foreground outline-none cursor-pointer border-none shrink-0 select-none h-full hover:text-foreground data-[pressed]:bg-secondary data-[pressed]:text-foreground disabled:opacity-50 disabled:pointer-events-none text-base px-2 rounded-md gap-1.5"
           },
@@ -42685,7 +42685,7 @@
             "aria-disabled": "false",
             "tabindex": "-1",
             "aria-pressed": "false",
-            "data-tooltip-id": ":r10l:",
+            "data-tooltip-id": ":r17v:",
             "aria-label": "Send after the current tool call.",
             "class": "inline-flex items-center justify-center transition-colors text-secondary-foreground outline-none cursor-pointer border-none shrink-0 select-none h-full hover:text-foreground data-[pressed]:bg-secondary data-[pressed]:text-foreground disabled:opacity-50 disabled:pointer-events-none text-base px-2 rounded-md gap-1.5"
           },
@@ -42897,7 +42897,7 @@
           "visible": true,
           "text": "",
           "attrs": {
-            "data-tooltip-id": ":r10n:-2-false",
+            "data-tooltip-id": ":r181:-2-false",
             "class": "cursor-pointer inline-flex items-center hover:text-foreground"
           },
           "style": {
@@ -43515,7 +43515,7 @@
             "aria-disabled": "false",
             "tabindex": "0",
             "aria-pressed": "true",
-            "data-tooltip-id": ":r10o:",
+            "data-tooltip-id": ":r182:",
             "aria-label": "Press Enter to send, Shift+Enter for a new line.",
             "class": "inline-flex items-center justify-center transition-colors text-secondary-foreground outline-none cursor-pointer border-none shrink-0 select-none h-full hover:text-foreground data-[pressed]:bg-secondary data-[pressed]:text-foreground disabled:opacity-50 disabled:pointer-events-none text-base px-2 rounded-md gap-1.5"
           },
@@ -43591,7 +43591,7 @@
             "aria-disabled": "false",
             "tabindex": "-1",
             "aria-pressed": "false",
-            "data-tooltip-id": ":r10q:",
+            "data-tooltip-id": ":r184:",
             "aria-label": "Press Ctrl+Enter to send, Enter for a new line.",
             "class": "inline-flex items-center justify-center transition-colors text-secondary-foreground outline-none cursor-pointer border-none shrink-0 select-none h-full hover:text-foreground data-[pressed]:bg-secondary data-[pressed]:text-foreground disabled:opacity-50 disabled:pointer-events-none text-base px-2 rounded-md gap-1.5"
           },
@@ -45659,7 +45659,7 @@
         },
         {
           "tag": "span",
-          "id": "dropdown-label-323e7755-4505-43e1-b687-94356b93b878",
+          "id": "dropdown-label-6d52bd9f-e4a5-4cb8-ba95-2fa33495bd64",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -45676,7 +45676,7 @@
           "text": "Language",
           "attrs": {
             "class": "min-w-0",
-            "id": "dropdown-label-323e7755-4505-43e1-b687-94356b93b878"
+            "id": "dropdown-label-6d52bd9f-e4a5-4cb8-ba95-2fa33495bd64"
           },
           "style": {
             "display": "block",
@@ -45711,7 +45711,7 @@
         },
         {
           "tag": "span",
-          "id": "dropdown-description-323e7755-4505-43e1-b687-94356b93b878",
+          "id": "dropdown-description-6d52bd9f-e4a5-4cb8-ba95-2fa33495bd64",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -45730,7 +45730,7 @@
           "text": "Display language for the application interface",
           "attrs": {
             "class": "text-sm text-muted-foreground whitespace-pre-wrap",
-            "id": "dropdown-description-323e7755-4505-43e1-b687-94356b93b878"
+            "id": "dropdown-description-6d52bd9f-e4a5-4cb8-ba95-2fa33495bd64"
           },
           "style": {
             "display": "block",
@@ -45816,7 +45816,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r110:",
+          "id": "base-ui-:r18a:",
           "testid": null,
           "role": "combobox",
           "ariaLabel": null,
@@ -45848,12 +45848,12 @@
           "visible": false,
           "text": "System default",
           "attrs": {
-            "aria-labelledby": "dropdown-label-323e7755-4505-43e1-b687-94356b93b878 dropdown-value-2da64d1c-a03f-45d1-a955-65917fa5aade",
-            "aria-describedby": "dropdown-description-323e7755-4505-43e1-b687-94356b93b878",
+            "aria-labelledby": "dropdown-label-6d52bd9f-e4a5-4cb8-ba95-2fa33495bd64 dropdown-value-e58b8474-f33f-4202-914b-220f76b65447",
+            "aria-describedby": "dropdown-description-6d52bd9f-e4a5-4cb8-ba95-2fa33495bd64",
             "class": "agy-select-trigger capitalize appearance-none px-2 py-1 bg-secondary text-secondary-foreground hover:text-foreground rounded-md border-none cursor-pointer flex items-center gap-1 justify-between min-w-[120px] normal-case",
             "type": "button",
             "tabindex": "0",
-            "id": "base-ui-:r110:",
+            "id": "base-ui-:r18a:",
             "role": "combobox",
             "aria-expanded": "false",
             "aria-haspopup": "listbox"
@@ -45891,7 +45891,7 @@
         },
         {
           "tag": "span",
-          "id": "dropdown-value-2da64d1c-a03f-45d1-a955-65917fa5aade",
+          "id": "dropdown-value-e58b8474-f33f-4202-914b-220f76b65447",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -45908,7 +45908,7 @@
           "text": "System default",
           "attrs": {
             "class": "truncate",
-            "id": "dropdown-value-2da64d1c-a03f-45d1-a955-65917fa5aade"
+            "id": "dropdown-value-e58b8474-f33f-4202-914b-220f76b65447"
           },
           "style": {
             "display": "block",
@@ -46047,7 +46047,7 @@
         },
         {
           "tag": "input",
-          "id": "base-ui-:r110:-hidden-input",
+          "id": "base-ui-:r18a:-hidden-input",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -46061,7 +46061,7 @@
           "visible": false,
           "text": "",
           "attrs": {
-            "id": "base-ui-:r110:-hidden-input",
+            "id": "base-ui-:r18a:-hidden-input",
             "tabindex": "-1",
             "aria-hidden": "true",
             "value": "auto",
@@ -46519,7 +46519,7 @@
             "aria-disabled": "false",
             "tabindex": "0",
             "aria-pressed": "false",
-            "data-tooltip-id": ":r113:",
+            "data-tooltip-id": ":r18d:",
             "aria-label": "System",
             "class": "inline-flex items-center justify-center transition-colors text-secondary-foreground outline-none cursor-pointer border-none shrink-0 select-none h-full hover:text-foreground data-[pressed]:bg-secondary data-[pressed]:text-foreground disabled:opacity-50 disabled:pointer-events-none text-base px-2 rounded-md gap-1.5"
           },
@@ -46751,7 +46751,7 @@
             "aria-disabled": "false",
             "tabindex": "-1",
             "aria-pressed": "false",
-            "data-tooltip-id": ":r115:",
+            "data-tooltip-id": ":r18f:",
             "aria-label": "Light",
             "class": "inline-flex items-center justify-center transition-colors text-secondary-foreground outline-none cursor-pointer border-none shrink-0 select-none h-full hover:text-foreground data-[pressed]:bg-secondary data-[pressed]:text-foreground disabled:opacity-50 disabled:pointer-events-none text-base px-2 rounded-md gap-1.5"
           },
@@ -46984,7 +46984,7 @@
             "aria-disabled": "false",
             "tabindex": "-1",
             "aria-pressed": "true",
-            "data-tooltip-id": ":r117:",
+            "data-tooltip-id": ":r18h:",
             "aria-label": "Dark",
             "class": "inline-flex items-center justify-center transition-colors text-secondary-foreground outline-none cursor-pointer border-none shrink-0 select-none h-full hover:text-foreground data-[pressed]:bg-secondary data-[pressed]:text-foreground disabled:opacity-50 disabled:pointer-events-none text-base px-2 rounded-md gap-1.5"
           },
@@ -47924,7 +47924,7 @@
         },
         {
           "tag": "span",
-          "id": "dropdown-label-91939e85-a714-45ff-b7ae-c6d412bbf16c",
+          "id": "dropdown-label-81599176-3519-419b-8344-227b5286aff5",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -47941,7 +47941,7 @@
           "text": "Font",
           "attrs": {
             "class": "min-w-0",
-            "id": "dropdown-label-91939e85-a714-45ff-b7ae-c6d412bbf16c"
+            "id": "dropdown-label-81599176-3519-419b-8344-227b5286aff5"
           },
           "style": {
             "display": "block",
@@ -48027,7 +48027,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r11d:",
+          "id": "base-ui-:r18n:",
           "testid": null,
           "role": "combobox",
           "ariaLabel": null,
@@ -48058,11 +48058,11 @@
           "visible": false,
           "text": "Google Sans",
           "attrs": {
-            "aria-labelledby": "dropdown-label-91939e85-a714-45ff-b7ae-c6d412bbf16c dropdown-value-947d2f4d-0199-4fc5-8e07-b83a6b02e560",
+            "aria-labelledby": "dropdown-label-81599176-3519-419b-8344-227b5286aff5 dropdown-value-35694915-9d15-4ad6-bfe0-6cb453635f7f",
             "class": "agy-select-trigger capitalize appearance-none px-2 py-1 bg-secondary text-secondary-foreground hover:text-foreground rounded-md border-none cursor-pointer flex items-center gap-1 justify-between min-w-[120px]",
             "type": "button",
             "tabindex": "0",
-            "id": "base-ui-:r11d:",
+            "id": "base-ui-:r18n:",
             "role": "combobox",
             "aria-expanded": "false",
             "aria-haspopup": "listbox"
@@ -48100,7 +48100,7 @@
         },
         {
           "tag": "span",
-          "id": "dropdown-value-947d2f4d-0199-4fc5-8e07-b83a6b02e560",
+          "id": "dropdown-value-35694915-9d15-4ad6-bfe0-6cb453635f7f",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -48117,7 +48117,7 @@
           "text": "Google Sans",
           "attrs": {
             "class": "truncate",
-            "id": "dropdown-value-947d2f4d-0199-4fc5-8e07-b83a6b02e560"
+            "id": "dropdown-value-35694915-9d15-4ad6-bfe0-6cb453635f7f"
           },
           "style": {
             "display": "block",
@@ -48256,7 +48256,7 @@
         },
         {
           "tag": "input",
-          "id": "base-ui-:r11d:-hidden-input",
+          "id": "base-ui-:r18n:-hidden-input",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -48270,7 +48270,7 @@
           "visible": false,
           "text": "",
           "attrs": {
-            "id": "base-ui-:r11d:-hidden-input",
+            "id": "base-ui-:r18n:-hidden-input",
             "tabindex": "-1",
             "aria-hidden": "true",
             "value": "Google Sans",
@@ -48525,7 +48525,7 @@
         },
         {
           "tag": "span",
-          "id": "dropdown-label-6d477dc1-b0ef-440b-9ec7-524c1ba3776e",
+          "id": "dropdown-label-3256f4df-7324-4671-b194-8540ac835a1e",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -48542,7 +48542,7 @@
           "text": "Font size",
           "attrs": {
             "class": "min-w-0",
-            "id": "dropdown-label-6d477dc1-b0ef-440b-9ec7-524c1ba3776e"
+            "id": "dropdown-label-3256f4df-7324-4671-b194-8540ac835a1e"
           },
           "style": {
             "display": "block",
@@ -48628,7 +48628,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r11g:",
+          "id": "base-ui-:r18q:",
           "testid": null,
           "role": "combobox",
           "ariaLabel": null,
@@ -48659,11 +48659,11 @@
           "visible": false,
           "text": "14px",
           "attrs": {
-            "aria-labelledby": "dropdown-label-6d477dc1-b0ef-440b-9ec7-524c1ba3776e dropdown-value-86a3f28b-139b-4653-9a5d-d911ac0186d8",
+            "aria-labelledby": "dropdown-label-3256f4df-7324-4671-b194-8540ac835a1e dropdown-value-89f0d75a-24a4-4738-bf6e-8da40ab3a22d",
             "class": "agy-select-trigger capitalize appearance-none px-2 py-1 bg-secondary text-secondary-foreground hover:text-foreground rounded-md border-none cursor-pointer flex items-center gap-1 justify-between min-w-[120px]",
             "type": "button",
             "tabindex": "0",
-            "id": "base-ui-:r11g:",
+            "id": "base-ui-:r18q:",
             "role": "combobox",
             "aria-expanded": "false",
             "aria-haspopup": "listbox"
@@ -48701,7 +48701,7 @@
         },
         {
           "tag": "span",
-          "id": "dropdown-value-86a3f28b-139b-4653-9a5d-d911ac0186d8",
+          "id": "dropdown-value-89f0d75a-24a4-4738-bf6e-8da40ab3a22d",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -48718,7 +48718,7 @@
           "text": "14px",
           "attrs": {
             "class": "truncate",
-            "id": "dropdown-value-86a3f28b-139b-4653-9a5d-d911ac0186d8"
+            "id": "dropdown-value-89f0d75a-24a4-4738-bf6e-8da40ab3a22d"
           },
           "style": {
             "display": "block",
@@ -48857,7 +48857,7 @@
         },
         {
           "tag": "input",
-          "id": "base-ui-:r11g:-hidden-input",
+          "id": "base-ui-:r18q:-hidden-input",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -48871,7 +48871,7 @@
           "visible": false,
           "text": "",
           "attrs": {
-            "id": "base-ui-:r11g:-hidden-input",
+            "id": "base-ui-:r18q:-hidden-input",
             "tabindex": "-1",
             "aria-hidden": "true",
             "value": "14px",
@@ -49130,7 +49130,7 @@
         },
         {
           "tag": "span",
-          "id": ":r11j:",
+          "id": ":r18t:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -49147,7 +49147,7 @@
           "text": "Seasonal touches",
           "attrs": {
             "class": "min-w-0",
-            "id": ":r11j:"
+            "id": ":r18t:"
           },
           "style": {
             "display": "block",
@@ -49182,7 +49182,7 @@
         },
         {
           "tag": "span",
-          "id": ":r11k:",
+          "id": ":r18u:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -49201,7 +49201,7 @@
           "text": "Small holiday details through Jan 1",
           "attrs": {
             "class": "text-sm text-muted-foreground whitespace-pre-wrap",
-            "id": ":r11k:"
+            "id": ":r18u:"
           },
           "style": {
             "display": "block",
@@ -49303,7 +49303,7 @@
           "visible": false,
           "text": "",
           "attrs": {
-            "data-tooltip-id": ":r11l:",
+            "data-tooltip-id": ":r18v:",
             "class": "inline-flex"
           },
           "style": {
@@ -49369,8 +49369,8 @@
             "type": "button",
             "role": "switch",
             "aria-checked": "true",
-            "aria-labelledby": ":r11j:",
-            "aria-describedby": ":r11k:",
+            "aria-labelledby": ":r18t:",
+            "aria-describedby": ":r18u:",
             "class": "relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 bg-primary cursor-pointer"
           },
           "style": {
@@ -50053,7 +50053,7 @@
         },
         {
           "tag": "span",
-          "id": "theme-preset-label-f3331f1d-8246-440b-94c9-54b81f0511e9",
+          "id": "theme-preset-label-226c9edc-8664-4e95-a5b6-c8aebf1fad92",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -50070,7 +50070,7 @@
           "text": "Preset",
           "attrs": {
             "class": "min-w-0",
-            "id": "theme-preset-label-f3331f1d-8246-440b-94c9-54b81f0511e9"
+            "id": "theme-preset-label-226c9edc-8664-4e95-a5b6-c8aebf1fad92"
           },
           "style": {
             "display": "block",
@@ -50209,7 +50209,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r11n:",
+          "id": "base-ui-:r191:",
           "testid": null,
           "role": "combobox",
           "ariaLabel": null,
@@ -50240,11 +50240,11 @@
           "visible": false,
           "text": "Default Dark",
           "attrs": {
-            "aria-labelledby": "theme-preset-label-f3331f1d-8246-440b-94c9-54b81f0511e9 dropdown-value-5929347b-fbe9-4897-938d-d00b50dfacf1",
+            "aria-labelledby": "theme-preset-label-226c9edc-8664-4e95-a5b6-c8aebf1fad92 dropdown-value-fe77433c-c1a3-4d61-ae1b-434dde7fb0ab",
             "class": "agy-select-trigger capitalize appearance-none px-2 py-1 bg-secondary text-secondary-foreground hover:text-foreground rounded-md border-none cursor-pointer flex items-center gap-1 justify-between min-w-[120px]",
             "type": "button",
             "tabindex": "0",
-            "id": "base-ui-:r11n:",
+            "id": "base-ui-:r191:",
             "role": "combobox",
             "aria-expanded": "false",
             "aria-haspopup": "listbox"
@@ -50282,7 +50282,7 @@
         },
         {
           "tag": "span",
-          "id": "dropdown-value-5929347b-fbe9-4897-938d-d00b50dfacf1",
+          "id": "dropdown-value-fe77433c-c1a3-4d61-ae1b-434dde7fb0ab",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -50299,7 +50299,7 @@
           "text": "Default Dark",
           "attrs": {
             "class": "truncate",
-            "id": "dropdown-value-5929347b-fbe9-4897-938d-d00b50dfacf1"
+            "id": "dropdown-value-fe77433c-c1a3-4d61-ae1b-434dde7fb0ab"
           },
           "style": {
             "display": "block",
@@ -50438,7 +50438,7 @@
         },
         {
           "tag": "input",
-          "id": "base-ui-:r11n:-hidden-input",
+          "id": "base-ui-:r191:-hidden-input",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -50452,7 +50452,7 @@
           "visible": false,
           "text": "",
           "attrs": {
-            "id": "base-ui-:r11n:-hidden-input",
+            "id": "base-ui-:r191:-hidden-input",
             "tabindex": "-1",
             "aria-hidden": "true",
             "value": "Default Dark",
@@ -50918,7 +50918,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r11r:",
+          "id": "base-ui-:r195:",
           "testid": null,
           "role": null,
           "ariaLabel": "Background color picker",
@@ -50946,7 +50946,7 @@
             "type": "button",
             "tabindex": "0",
             "data-base-ui-click-trigger": "",
-            "id": "base-ui-:r11r:",
+            "id": "base-ui-:r195:",
             "aria-haspopup": "dialog",
             "aria-expanded": "false",
             "aria-label": "Background color picker",
@@ -51495,7 +51495,7 @@
           "text": "",
           "attrs": {
             "class": "text-yellow-500 invisible",
-            "data-tooltip-id": "35bf39bf-4ee1-4e42-a049-5fb12668bb1c"
+            "data-tooltip-id": "d733fbe9-d306-4865-a640-246cb0b6de44"
           },
           "style": {
             "display": "block",
@@ -51686,7 +51686,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r11t:",
+          "id": "base-ui-:r197:",
           "testid": null,
           "role": null,
           "ariaLabel": "Foreground color picker",
@@ -51714,7 +51714,7 @@
             "type": "button",
             "tabindex": "0",
             "data-base-ui-click-trigger": "",
-            "id": "base-ui-:r11t:",
+            "id": "base-ui-:r197:",
             "aria-haspopup": "dialog",
             "aria-expanded": "false",
             "aria-label": "Foreground color picker",
@@ -52298,7 +52298,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r11v:",
+          "id": "base-ui-:r199:",
           "testid": null,
           "role": null,
           "ariaLabel": "Accent color picker",
@@ -52326,7 +52326,7 @@
             "type": "button",
             "tabindex": "0",
             "data-base-ui-click-trigger": "",
-            "id": "base-ui-:r11v:",
+            "id": "base-ui-:r199:",
             "aria-haspopup": "dialog",
             "aria-expanded": "false",
             "aria-label": "Accent color picker",
@@ -54109,7 +54109,7 @@
         },
         {
           "tag": "span",
-          "id": ":r120:",
+          "id": ":r19a:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -54126,7 +54126,7 @@
           "text": "Enable notifications for agent",
           "attrs": {
             "class": "min-w-0",
-            "id": ":r120:"
+            "id": ":r19a:"
           },
           "style": {
             "display": "block",
@@ -54161,7 +54161,7 @@
         },
         {
           "tag": "span",
-          "id": ":r121:",
+          "id": ":r19b:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -54180,7 +54180,7 @@
           "text": "Show system notifications when your action is needed or the agent finishes.",
           "attrs": {
             "class": "text-sm text-muted-foreground whitespace-pre-wrap",
-            "id": ":r121:"
+            "id": ":r19b:"
           },
           "style": {
             "display": "block",
@@ -54296,8 +54296,8 @@
             "type": "button",
             "role": "switch",
             "aria-checked": "true",
-            "aria-labelledby": ":r120:",
-            "aria-describedby": ":r121:",
+            "aria-labelledby": ":r19a:",
+            "aria-describedby": ":r19b:",
             "class": "relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 bg-primary cursor-pointer"
           },
           "style": {
@@ -54982,7 +54982,7 @@
         },
         {
           "tag": "span",
-          "id": ":r122:",
+          "id": ":r19c:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -54999,7 +54999,7 @@
           "text": "Enable sounds for agent",
           "attrs": {
             "class": "min-w-0",
-            "id": ":r122:"
+            "id": ":r19c:"
           },
           "style": {
             "display": "block",
@@ -55034,7 +55034,7 @@
         },
         {
           "tag": "span",
-          "id": ":r123:",
+          "id": ":r19d:",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -55053,7 +55053,7 @@
           "text": "Play a sound when your action is needed or the agent finishes.",
           "attrs": {
             "class": "text-sm text-muted-foreground whitespace-pre-wrap",
-            "id": ":r123:"
+            "id": ":r19d:"
           },
           "style": {
             "display": "block",
@@ -55169,8 +55169,8 @@
             "type": "button",
             "role": "switch",
             "aria-checked": "false",
-            "aria-labelledby": ":r122:",
-            "aria-describedby": ":r123:",
+            "aria-labelledby": ":r19c:",
+            "aria-describedby": ":r19d:",
             "class": "relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 bg-secondary cursor-pointer"
           },
           "style": {
@@ -59879,7 +59879,7 @@
           "text": "agy-customizations",
           "attrs": {
             "class": "font-medium truncate ",
-            "data-tooltip-id": ":r124:-name"
+            "data-tooltip-id": ":r19e:-name"
           },
           "style": {
             "display": "block",
@@ -60234,7 +60234,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-5 w-5 shrink-0 flex items-center justify-center rounded-md rounded opacity-20 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 hover:!text-foreground",
             "aria-label": "Copy Path",
-            "data-tooltip-id": ":r124:-copy"
+            "data-tooltip-id": ":r19e:-copy"
           },
           "style": {
             "display": "flex",
@@ -60586,7 +60586,7 @@
         "attrs": {
           "class": "agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-7 w-7 shrink-0 flex items-center justify-center rounded-lg",
           "aria-label": "Refresh plan and quota",
-          "data-tooltip-id": ":r100:",
+          "data-tooltip-id": ":r17a:",
           "data-testid": "settings-account-refresh-button",
           "title": ""
         },
@@ -60667,7 +60667,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-7 w-7 shrink-0 flex items-center justify-center rounded-lg",
             "aria-label": "Refresh plan and quota",
-            "data-tooltip-id": ":r100:",
+            "data-tooltip-id": ":r17a:",
             "data-testid": "settings-account-refresh-button",
             "title": ""
           },
@@ -61043,7 +61043,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:r14r:",
+          "id": "base-ui-:r1c5:",
           "testid": null,
           "role": "combobox",
           "ariaLabel": null,
@@ -61076,12 +61076,12 @@
           "visible": false,
           "text": "System default",
           "attrs": {
-            "aria-labelledby": "voice-microphone-label dropdown-value-4ed8f98b-91b8-4e6e-8ff4-c811b69a127f",
+            "aria-labelledby": "voice-microphone-label dropdown-value-a7641a2e-fc32-45ee-b211-94c1b4cf1f39",
             "aria-describedby": "voice-microphone-description",
             "class": "agy-select-trigger capitalize appearance-none px-2 py-1 bg-secondary text-secondary-foreground hover:text-foreground rounded-md border-none cursor-pointer flex items-center gap-1 justify-between min-w-[140px] max-w-[240px] normal-case",
             "type": "button",
             "tabindex": "0",
-            "id": "base-ui-:r14r:",
+            "id": "base-ui-:r1c5:",
             "role": "combobox",
             "aria-expanded": "false",
             "aria-haspopup": "listbox"
@@ -61119,7 +61119,7 @@
         },
         {
           "tag": "span",
-          "id": "dropdown-value-4ed8f98b-91b8-4e6e-8ff4-c811b69a127f",
+          "id": "dropdown-value-a7641a2e-fc32-45ee-b211-94c1b4cf1f39",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -61136,7 +61136,7 @@
           "text": "System default",
           "attrs": {
             "class": "truncate",
-            "id": "dropdown-value-4ed8f98b-91b8-4e6e-8ff4-c811b69a127f"
+            "id": "dropdown-value-a7641a2e-fc32-45ee-b211-94c1b4cf1f39"
           },
           "style": {
             "display": "block",
@@ -61275,7 +61275,7 @@
         },
         {
           "tag": "input",
-          "id": "base-ui-:r14r:-hidden-input",
+          "id": "base-ui-:r1c5:-hidden-input",
           "testid": null,
           "role": null,
           "ariaLabel": null,
@@ -61289,7 +61289,7 @@
           "visible": false,
           "text": "",
           "attrs": {
-            "id": "base-ui-:r14r:-hidden-input",
+            "id": "base-ui-:r1c5:-hidden-input",
             "tabindex": "-1",
             "aria-hidden": "true",
             "value": "System default",
@@ -62072,7 +62072,7 @@
           "attrs": {
             "class": "agy-button agy-button-xs inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 border border-border bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary h-6 text-sm rounded-md gap-1 px-2.5 font-normal cursor-pointer gap-1 px-2 text-foreground",
             "aria-label": "Shortcut Ctrl+, for Open Settings",
-            "data-tooltip-id": ":r17q:",
+            "data-tooltip-id": ":r1f4:",
             "title": ""
           },
           "style": {
@@ -62305,7 +62305,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground",
             "aria-label": "Remove shortcut Ctrl+, for Open Settings",
-            "data-tooltip-id": ":r17r:",
+            "data-tooltip-id": ":r1f5:",
             "title": ""
           },
           "style": {
@@ -62492,7 +62492,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground can-hover:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 transition-opacity",
             "aria-label": "Add shortcut for Open Settings",
-            "data-tooltip-id": ":r17s:",
+            "data-tooltip-id": ":r1f6:",
             "title": ""
           },
           "style": {
@@ -63375,7 +63375,7 @@
           "attrs": {
             "class": "agy-button agy-button-xs inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 border border-border bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary h-6 text-sm rounded-md gap-1 px-2.5 font-normal cursor-pointer gap-1 px-2 text-foreground",
             "aria-label": "Shortcut Ctrl+Alt+, for Search Settings",
-            "data-tooltip-id": ":r181:",
+            "data-tooltip-id": ":r1fb:",
             "title": ""
           },
           "style": {
@@ -63711,7 +63711,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground",
             "aria-label": "Remove shortcut Ctrl+Alt+, for Search Settings",
-            "data-tooltip-id": ":r182:",
+            "data-tooltip-id": ":r1fc:",
             "title": ""
           },
           "style": {
@@ -63898,7 +63898,7 @@
           "attrs": {
             "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground can-hover:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 transition-opacity",
             "aria-label": "Add shortcut for Search Settings",
-            "data-tooltip-id": ":r183:",
+            "data-tooltip-id": ":r1fd:",
             "title": ""
           },
           "style": {

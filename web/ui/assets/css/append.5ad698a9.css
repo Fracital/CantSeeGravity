@@ -543,9 +543,9 @@ body[data-agy-theme] {
   flex-shrink: 0;
 }
 
-.agy-button-icon-sm,
-.agy-button-icon,
-.agy-button-icon-lg,
+.agy-button-icon-sm:not(.rounded-lg),
+.agy-button-icon:not(.rounded-lg),
+.agy-button-icon-lg:not(.rounded-lg),
 #nav-back-button,
 #nav-forward-button,
 #csg-shell-mic,

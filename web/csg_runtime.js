@@ -571,6 +571,7 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
         const loader = reg?.loadUiModule || window.CSGUiModules?.load;
         if (typeof loader === "function") {
           Promise.resolve(loader("chat/chat_renderer")).catch(() => {});
+          Promise.resolve(loader("menus/menus_runtime")).catch(() => {});
           Promise.resolve(loader("ports/shortcut-runtime/shortcut_runtime")).catch(() => {});
         }
       });

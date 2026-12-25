@@ -476,7 +476,7 @@ static size_t render_projects_json(char *out, size_t cap) {
 			if (!extract_json_str(jbuf, "defaultBranch", branch, sizeof(branch)) || branch[0] == '\0') {
 				snprintf(branch, sizeof(branch), "main");
 			}
-			if (pname[0] == '\0') continue;
+			if (pname[0] == '\0' || strchr(pname, '/') != NULL) continue;
 			const char *fs_path = (strncmp(furi, "file://", 7) == 0) ? (furi + 7) : furi;
 			char epid[128], epname[192], efuri[320], epath[320], ebr[96];
 			json_escape_into(pid, epid, sizeof(epid));
@@ -1449,7 +1449,7 @@ static void send_sse_chunk(int fd, const char *data, size_t len) {
 }
 
 static void send_sse_event(int fd, const char *event_name, const char *json_data) {
-	static char ev_buf[16384];
+	static char ev_buf[81920];
 	int n = snprintf(ev_buf, sizeof(ev_buf), "event: %s\ndata: %s\n\n",
 	                 event_name ? event_name : "message",
 	                 json_data ? json_data : "{}");
@@ -1795,8 +1795,8 @@ static void stream_conversation_sse(
 			long seq;
 			int step_index;
 			char role[16];
-			char text[2048];
-			char thinking[512];
+			char text[32768];
+			char thinking[2048];
 			char tool_calls[512];
 			char attachments[1024];
 			char created_at[48];
@@ -1809,7 +1809,8 @@ static void stream_conversation_sse(
 		while (cursor > 0u && (tail_buf[cursor - 1u] == '\n' || tail_buf[cursor - 1u] == '\r')) {
 			cursor--;
 		}
-		static char raw_line[16384];
+		static char raw_line[65536];
+		static char raw_content[32768];
 		while (cursor > 0u && turn_count < limit) {
 			size_t line_end = cursor;
 			size_t line_start = cursor;
@@ -1844,7 +1845,7 @@ static void stream_conversation_sse(
 					snprintf(ct->attachments, sizeof(ct->attachments), "[]");
 
 					if (strcmp(ttype, "USER_INPUT") == 0) {
-						char raw_content[4096] = "";
+						raw_content[0] = '\0';
 						extract_json_str(raw_line, "content", raw_content, sizeof(raw_content));
 						extract_user_attachments_json(raw_content, ct->attachments, sizeof(ct->attachments));
 						strip_user_request_xml(raw_content, ct->text, sizeof(ct->text));
@@ -1870,9 +1871,9 @@ static void stream_conversation_sse(
 		if (next_before > 0 && since_seq == 0) has_more = true;
 
 		/* Emit in chronological order (oldest -> newest) */
-		static char ev_data[10240];
-		static char etext[4096];
-		static char ethink[1024];
+		static char ev_data[73728];
+		static char etext[65536];
+		static char ethink[4096];
 		for (int i = turn_count - 1; i >= 0; i--) {
 			const clean_turn_t *ct = &turns[i];
 			json_escape_into(ct->text, etext, sizeof(etext));
