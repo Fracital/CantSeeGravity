@@ -55,10 +55,10 @@ int main(void) {
 	/* Verify circular PWA install button sits immediately left of window controls without shifting them */
 	const csg_uikit_node_t *pwa_btn = csg_uikit_chrome_find_node(CSG_CHROME_NODE_PWA_INSTALL_BTN);
 	assert(pwa_btn != NULL);
-	assert(!assert_f("pwa_install.x", pwa_btn->x, 1697.0f));
-	assert(!assert_f("pwa_install.y", pwa_btn->y, 5.0f));
-	assert(!assert_f("pwa_install.w", pwa_btn->w, 30.0f));
-	assert(!assert_f("pwa_install.h", pwa_btn->h, 30.0f));
+	assert(!assert_f("pwa_install.x", pwa_btn->x, 1703.0f));
+	assert(!assert_f("pwa_install.y", pwa_btn->y, 8.0f));
+	assert(!assert_f("pwa_install.w", pwa_btn->w, 24.0f));
+	assert(!assert_f("pwa_install.h", pwa_btn->h, 24.0f));
 	assert(pwa_btn->x + pwa_btn->w < win_ctrl->x);
 	assert(pwa_btn->event_id == CSG_CHROME_EV_PWA_INSTALL);
 

@@ -214,13 +214,13 @@ static const csg_uikit_node_t k_chrome_nodes[] = {
 	  "agy-fx-bg-canvas", "agy-fx-bg-canvas", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	{ CSG_CHROME_NODE_FX_BG_DIM, CSG_CHROME_NODE_FX_BG_HOST, "div",
 	  "agy-fx-bg-dim", "", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
-	/* Circular PWA install/download button left of window controls (1697,5,30,30; traffic lights unshifted at 1733) */
+	/* Circular PWA install/download button left of window controls (1703,8,24,24; traffic lights unshifted at 1733) */
 	{ CSG_CHROME_NODE_PWA_INSTALL_BTN, CSG_CHROME_NODE_ROOT, "button",
 	  "window-control-install", "agy-tabstrip-action agy-tabstrip-install-btn", "",
-	  1697.0f, 5.0f, 30.0f, 30.0f, CSG_CHROME_EV_PWA_INSTALL, CSG_CHROME_EVMASK_CLICK },
+	  1703.0f, 8.0f, 24.0f, 24.0f, CSG_CHROME_EV_PWA_INSTALL, CSG_CHROME_EVMASK_CLICK },
 	{ CSG_CHROME_NODE_PWA_INSTALL_ID, CSG_CHROME_NODE_ROOT, "button",
 	  "csg-pwa-install-btn", "agy-tabstrip-action agy-tabstrip-install-btn", "",
-	  1697.0f, 5.0f, 30.0f, 30.0f, 0, 0 },
+	  1703.0f, 8.0f, 24.0f, 24.0f, 0, 0 },
 	/* 5th top-right utility icon: Open Editor (main.js open-editor-single, 28x28 rounded-full) */
 	{ CSG_CHROME_NODE_OPEN_EDITOR_BTN, CSG_CHROME_NODE_PANE_TOOLBAR, "button",
 	  "open-editor-single", "agy-button agy-button-icon-lg", "",

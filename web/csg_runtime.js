@@ -374,8 +374,8 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
   // zoomLevel in [-3.0, 3.0], step 0.5, factor = 1.2 ** zoomLevel, persisted under "zoomLevel",
   // applied via --app-font-scale so titlebar/traffic lights stay in device px).
   const ZOOM_STEP = 0.5;
-  const ZOOM_MIN = -3.0;
-  const ZOOM_MAX = 3.0;
+  const ZOOM_MIN = Math.log(0.25) / Math.log(1.2); /* 25%, parity/reverse/asar/dist/ipcHandlers.js:621-624 */
+  const ZOOM_MAX = Math.log(5.0) / Math.log(1.2);  /* 500%, parity/reverse/asar/dist/ipcHandlers.js:621-624 */
   const ZOOM_KEY = "zoomLevel";
 
   function readZoomLevel() {
@@ -407,6 +407,8 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
     const root = document.documentElement;
     if (root) {
       root.style.zoom = "";
+      root.style.setProperty("--csg-zoom-level", String(next));
+      root.style.setProperty("--csg-zoom-factor", String(factor));
       root.style.setProperty("--app-font-scale", String(factor));
       root.dataset.zoomLevel = String(next);
     }

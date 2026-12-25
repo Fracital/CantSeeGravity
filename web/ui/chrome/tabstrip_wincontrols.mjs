@@ -192,21 +192,24 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  max-width: 24px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 50%;
   background: transparent;
   color: var(--agy-tabstrip-muted, rgba(243, 244, 246, 0.76));
   cursor: pointer;
+  flex: 0 0 24px;
   -webkit-app-region: no-drag;
   app-region: no-drag;
   transition: background 130ms ease, color 130ms ease, border-color 130ms ease;
 }
 .agy-tabstrip-action svg {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   display: block;
 }
 .agy-tabstrip-action:hover {
@@ -218,7 +221,7 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
 export function getTabstripInstallButtonHtml() {
   return (
     '<button type="button" id="csg-pwa-install-btn" class="agy-tabstrip-action agy-tabstrip-install-btn" data-testid="window-control-install" aria-label="Install Antigravity App" title="Install Antigravity App">' +
-    `<svg aria-hidden="true" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor">${TABSTRIP_WIN_GLYPHS.pwaDownload}</svg>` +
+    `<svg aria-hidden="true" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor">${TABSTRIP_WIN_GLYPHS.pwaDownload}</svg>` +
     "</button>"
   );
 }

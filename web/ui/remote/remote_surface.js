@@ -54,14 +54,13 @@ export function createRemoteHubController(options = {}) {
     }
     state.connState = "connecting";
     try {
-      const res = await secureFetchJson("/api/remote/connect", {
-        method: "POST",
-        body: JSON.stringify({ host: alias, deviceId: state.deviceId }),
-      });
-      if (res.ok) {
+      const res = await secureFetchJson("/v1/sync/health", { method: "GET" });
+      if (res.ok && res.data && res.data.ok) {
         state.activeHost = alias;
         state.connState = "connected";
-        return { ok: true, host: alias, status: res.status };
+        state.sync.joined = true;
+        state.sync.cursorSeq = Number(res.data.pushes || state.sync.cursorSeq || 0);
+        return { ok: true, host: alias, status: res.status, service: res.data.service || "agy_sync" };
       }
       state.connState = "disconnected";
       return { ok: false, host: alias, status: res.status };
@@ -77,9 +76,10 @@ export function createRemoteHubController(options = {}) {
       state.connState = "revoked";
     }
     try {
-      await secureFetchJson("/api/remote/device-trust", {
+      const endpoint = trust === "revoked" ? "/v1/sync/revoke" : "/v1/trust/enroll";
+      await secureFetchJson(endpoint, {
         method: "POST",
-        body: JSON.stringify({ deviceId: state.deviceId, trust }),
+        body: JSON.stringify({ device_id: state.deviceId, label: "cantseegravity-web", trust }),
       });
     } catch (_) {}
     return { deviceId: state.deviceId, trust: state.deviceTrust };
@@ -109,11 +109,11 @@ export function createRemoteHubController(options = {}) {
 
   async function refreshSyncState() {
     try {
-      const res = await secureFetchJson("/api/sync/status", { method: "GET" });
+      const res = await secureFetchJson("/v1/sync/health", { method: "GET" });
       if (res.ok && res.data) {
-        state.sync.joined = Boolean(res.data.joined);
-        state.sync.cursorSeq = Number(res.data.cursorSeq || 0);
-        state.sync.chainPrefix = String(res.data.chainPrefix || "unpaired").slice(0, 16);
+        state.sync.joined = Boolean(res.data.ok);
+        state.sync.cursorSeq = Number(res.data.pushes || 0);
+        state.sync.chainPrefix = String(res.data.service || "agy_sync").slice(0, 16);
       }
     } catch (_) {}
     return { ...state.sync };

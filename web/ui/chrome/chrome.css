@@ -781,14 +781,16 @@ body[data-aux-open="true"] .chrome-aux-panel {
 /* Circular PWA install/download button immediately left of window controls (live.css:L5624-5645) */
 [data-testid="window-control-install"] {
   position: fixed;
-  top: 5px;
+  top: 8px;
   right: 102px;
   z-index: 9000;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  max-width: 24px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 50%;
