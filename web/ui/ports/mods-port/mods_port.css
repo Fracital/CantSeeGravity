@@ -1,0 +1,381 @@
+:root {
+  --background: #070708;
+  --card: #131317;
+  --foreground: #ffffff;
+  --muted-foreground: #87888f;
+  --border: rgb(255 255 255 / 0.06);
+  --primary: #2f71e3;
+  --destructive: #e23a3a;
+  --ours-badge-bg: #2a1d0f;
+  --ours-badge-fg: #f59e0b;
+  --stock-badge-fg: #22c55e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 1829px;
+  height: 983px;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Google Sans", system-ui, -apple-system, sans-serif;
+}
+
+#mods-port-root {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1829px;
+  height: 983px;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+#mods-port-header {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1829px;
+  height: 56px;
+  border-bottom: 1px solid var(--border);
+}
+
+#mods-port-title {
+  position: fixed;
+  left: 20px;
+  top: 14px;
+  width: 360px;
+  height: 28px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+#mods-port-gate-badge {
+  position: fixed;
+  left: 1000px;
+  top: 16px;
+  width: 180px;
+  height: 24px;
+  line-height: 18px;
+  text-align: center;
+}
+
+#mods-port-restore-auth {
+  position: fixed;
+  left: 1190px;
+  top: 14px;
+  width: 160px;
+  height: 28px;
+}
+
+#mods-port-gate-toggle {
+  position: fixed;
+  left: 1360px;
+  top: 14px;
+  width: 150px;
+  height: 28px;
+}
+
+#mods-port-reset-stock {
+  position: fixed;
+  left: 1520px;
+  top: 14px;
+  width: 139px;
+  height: 28px;
+}
+
+#mods-port-tabs {
+  position: fixed;
+  left: 0;
+  top: 56px;
+  width: 1829px;
+  height: 40px;
+}
+
+#mods-port-tab-mods {
+  position: fixed;
+  left: 20px;
+  top: 60px;
+  width: 160px;
+  height: 32px;
+}
+
+#mods-port-tab-hooks {
+  position: fixed;
+  left: 188px;
+  top: 60px;
+  width: 160px;
+  height: 32px;
+}
+
+#mods-port-tab-seasonal {
+  position: fixed;
+  left: 356px;
+  top: 60px;
+  width: 176px;
+  height: 32px;
+}
+
+#mods-port-tab-kali {
+  position: fixed;
+  left: 540px;
+  top: 60px;
+  width: 196px;
+  height: 32px;
+}
+
+#mods-port-mods-list,
+#mods-port-hooks-table {
+  position: fixed;
+  left: 20px;
+  top: 108px;
+  width: 1789px;
+  height: 440px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.is-hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#seasonal-touches-setting-row {
+  position: fixed;
+  left: 20px;
+  top: 560px;
+  width: 600px;
+  height: 44px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 12px;
+}
+
+#holiday-hat-button {
+  position: fixed;
+  left: 656px;
+  top: 818px;
+  width: 70px;
+  height: 54px;
+}
+
+#holiday-hat-close-button {
+  position: fixed;
+  left: 1382px;
+  top: 858px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+}
+
+#holiday-hat-card-wrapper,
+#holiday-hat-card {
+  position: fixed;
+  left: 656px;
+  top: 620px;
+  width: 420px;
+  height: 100px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+#holiday-hat-title {
+  position: fixed;
+  left: 672px;
+  top: 632px;
+  width: 300px;
+  height: 20px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#holiday-hat-subtitle {
+  position: fixed;
+  left: 672px;
+  top: 656px;
+  width: 300px;
+  height: 18px;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+#holiday-hat-celebrate-button {
+  position: fixed;
+  left: 672px;
+  top: 684px;
+  width: 100px;
+  height: 24px;
+}
+
+#holiday-hat-blog-link {
+  position: fixed;
+  left: 784px;
+  top: 684px;
+  width: 60px;
+  height: 24px;
+  color: var(--primary);
+  font-size: 12px;
+  line-height: 24px;
+}
+
+#holiday-hat-party-burst {
+  position: fixed;
+  left: 656px;
+  top: 620px;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+}
+
+#holiday-snow-overlay {
+  position: fixed;
+  left: 639px;
+  top: 732px;
+  width: 800px;
+  height: 124px;
+  contain: layout;
+  pointer-events: none;
+}
+
+#holiday-snow-ridge-hit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 800px;
+  height: 8px;
+}
+
+#holiday-frost-overlay {
+  position: fixed;
+  left: 656px;
+  top: 833px;
+  width: 766px;
+  height: 116px;
+  contain: layout paint;
+  pointer-events: none;
+}
+
+#mods-port-kali-section {
+  position: fixed;
+  left: 20px;
+  top: 620px;
+  width: 600px;
+  height: 320px;
+  overflow: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+#mods-port-kali-origin {
+  position: fixed;
+  left: 460px;
+  top: 632px;
+  width: 140px;
+  height: 22px;
+  text-align: center;
+}
+
+#mods-port-kali-verify {
+  position: fixed;
+  left: 36px;
+  top: 888px;
+  width: 130px;
+  height: 28px;
+}
+
+.csg-mp-btn,
+.csg-mp-tab {
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.csg-mp-tab.is-active {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.csg-mp-danger {
+  border-color: var(--destructive);
+  color: var(--destructive);
+}
+
+.csg-mp-badge,
+.csg-mp-ours-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+}
+
+.csg-mp-badge.is-stock {
+  color: var(--stock-badge-fg);
+  border-color: var(--stock-badge-fg);
+}
+
+.csg-mp-badge.is-modded {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+.csg-mp-ours-badge {
+  background: var(--ours-badge-bg);
+  color: var(--ours-badge-fg);
+  border-color: var(--ours-badge-fg);
+}
+
+.csg-mp-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.csg-mp-desc {
+  font-size: 12px;
+  margin: 4px 0;
+}
+
+.csg-mp-meta {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+.csg-mp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.csg-mp-table th,
+.csg-mp-table td {
+  border: 1px solid var(--border);
+  padding: 6px 8px;
+  text-align: left;
+}
