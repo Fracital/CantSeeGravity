@@ -99,7 +99,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		CSG_SHELL_NODE_BTN_ACCOUNT_FOOTER, CSG_SHELL_NODE_SIDEBAR_FOOTER, "button", "sidebar-account-footer-button",
 		"agy-button agy-button-custom bg-transparent text-foreground", "Darcy Reed",
-		8.00f, 943.00f, 240.00f, 32.00f, CSG_SHELL_EV_OPEN_SETTINGS, CSG_SHELL_EVMASK_CLICK
+		8.00f, 943.00f, 240.00f, 32.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_MAIN_SHEET, CSG_SHELL_NODE_SIDEBAR_SPLIT, "div", "main-sheet",
@@ -129,7 +129,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		CSG_SHELL_NODE_HOME_GREETING, CSG_SHELL_NODE_HOME_SCROLL, "div", "home-greeting",
 		"flex flex-col items-center select-none", "",
-		786.03f, 374.50f, 505.92f, 168.00f, 0, 0
+		787.33f, 374.50f, 503.33f, 168.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_HOME_GREETING_MARK, CSG_SHELL_NODE_HOME_GREETING, "svg", "home-greeting-mark",
@@ -139,7 +139,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		CSG_SHELL_NODE_HOME_GREETING_TITLE, CSG_SHELL_NODE_HOME_GREETING, "h1", "home-greeting-title",
 		"home-greeting-title text-3xl font-normal tracking-tight text-center text-foreground", "Welcome back, Darcy. Where should we pick up?",
-		786.03f, 510.50f, 505.92f, 32.00f, 0, 0
+		787.33f, 510.50f, 503.33f, 32.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_COMPOSER_DOCK, CSG_SHELL_NODE_HOME_SURFACE, "div", "csg-slot-composer",
@@ -339,17 +339,17 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		66u, CSG_SHELL_NODE_ROOT, "span", "sidebar-account-name",
 		"", "",
-		48.00f, 949.00f, 69.58f, 20.00f, 0, 0
+		48.00f, 950.88f, 68.69f, 16.25f, 0, 0
 	},
 	{
 		67u, CSG_SHELL_NODE_ROOT, "span", "sidebar-account-tier",
 		"", "",
-		121.58f, 949.00f, 35.92f, 20.00f, 0, 0
+		120.69f, 950.88f, 35.92f, 16.25f, 0, 0
 	},
 	{
 		68u, CSG_SHELL_NODE_ROOT, "span", "sidebar-account-chevron",
 		"", "",
-		226.00f, 952.00f, 14.00f, 14.00f, 0, 0
+		228.00f, 953.00f, 12.00f, 12.00f, 0, 0
 	},
 	{
 		69u, CSG_SHELL_NODE_ROOT, "button", "titlebar-edit-button",
@@ -525,6 +525,11 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		103u, CSG_SHELL_NODE_ROOT, "button", "holiday-frost-dismiss-button",
 		"", "",
 		1415.00f, 735.00f, 20.00f, 20.00f, 0, 0
+	},
+	{
+		104u, CSG_SHELL_NODE_ROOT, "div", "agy-account-menu",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	}
 };
 
@@ -582,7 +587,6 @@ static const csg_uikit_event_binding_t k_shell_events[] = {
 	{ CSG_SHELL_EV_NAV_PLUGINS,      "click", "shell.nav_plugins" },
 	{ CSG_SHELL_EV_TOGGLE_PROJECTS,  "click", "shell.toggle_projects" },
 	{ CSG_SHELL_EV_TOGGLE_CONVS,     "click", "shell.toggle_conversations" },
-	{ CSG_SHELL_EV_OPEN_SETTINGS,    "click", "shell.open_settings" },
 	{ CSG_SHELL_EV_MORE_ACTIONS,     "click", "shell.more_actions" },
 	{ CSG_SHELL_EV_TOGGLE_SIDEBAR,   "click", "shell.toggle_sidebar" },
 	{ CSG_SHELL_EV_OPEN_SEARCH,      "click", "shell.open_search" },

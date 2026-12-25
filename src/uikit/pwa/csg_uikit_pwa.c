@@ -2,6 +2,52 @@
 
 #include <stddef.h>
 
+static const csg_uikit_node_t k_pwa_nodes[] = {
+	{
+		CSG_PWA_NODE_ROOT, 0, "div", "csg-pwa-root",
+		"csg-pwa-root", "",
+		0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
+	},
+	{
+		CSG_PWA_NODE_INSTALL_BTN, CSG_PWA_NODE_ROOT, "button", "csg-pwa-install-btn",
+		"agy-tabstrip-action agy-tabstrip-install-btn", "",
+		1683.0f, 3.0f, 30.0f, 30.0f, CSG_PWA_EV_INSTALL, 1u
+	},
+	{
+		CSG_PWA_NODE_INSTALL_GLYPH, CSG_PWA_NODE_INSTALL_BTN, "svg", "csg-pwa-install-glyph",
+		"csg-pwa-install-glyph", "",
+		1690.0f, 10.0f, 16.0f, 16.0f, 0, 0
+	},
+	{
+		CSG_PWA_NODE_INSTALL_TESTID, CSG_PWA_NODE_ROOT, "button", "window-control-install",
+		"agy-tabstrip-action agy-tabstrip-install-btn", "",
+		1683.0f, 3.0f, 30.0f, 30.0f, CSG_PWA_EV_INSTALL, 1u
+	}
+};
+
+static const csg_uikit_token_t k_pwa_tokens[] = {
+	{ "--agy-tabstrip-h", "36px" },
+	{ "--agy-tabstrip-surface-hover", "rgba(255, 255, 255, 0.14)" }
+};
+
+static const csg_uikit_event_binding_t k_pwa_events[] = {
+	{ CSG_PWA_EV_INSTALL, "click", "chrome.pwa.install" }
+};
+
+static const csg_uikit_surface_t k_pwa_surface = {
+	"pwa",
+	k_pwa_nodes,
+	sizeof(k_pwa_nodes) / sizeof(k_pwa_nodes[0]),
+	k_pwa_tokens,
+	sizeof(k_pwa_tokens) / sizeof(k_pwa_tokens[0]),
+	k_pwa_events,
+	sizeof(k_pwa_events) / sizeof(k_pwa_events[0])
+};
+
+const csg_uikit_surface_t *csg_uikit_pwa_surface(void) {
+	return &k_pwa_surface;
+}
+
 static const csg_pwa_icon_spec_t CSG_PWA_ICONS[] = {
 	{ "/pwa/icons/icon-192x192.png", 192u, 192u, "image/png", "any" },
 	{ "/pwa/icons/icon-512x512.png", 512u, 512u, "image/png", "any" },

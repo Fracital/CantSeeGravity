@@ -266,7 +266,7 @@ ${tabsHtml}
                           <input id="csg-shell-prompt" type="text" role="combobox" aria-label="Message input" placeholder="Ask anything, @ to mention, / for actions" class="csg-composer-input no-focus-ring relative z-[1]" />
                           <div class="relative z-[1] flex items-center justify-between px-2.5 pb-2.5 pt-1">
                             <div class="flex items-center gap-1">
-                              <button type="button" aria-label="Add Context" class="inline-flex items-center justify-center h-7 w-7 rounded-full text-white hover:brightness-110 cursor-pointer" style="background: #f13941;">${iconUse("csg-icon-80", 16)}</button>
+                              <button type="button" aria-label="Add Context" class="inline-flex items-center justify-center h-7 w-7 rounded-full text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">${iconUse("csg-icon-80", 16)}</button>
                               <button type="button" aria-label="Select model, current: Orchestrator Gemini Neon Medium" class="inline-flex items-center gap-1.5 px-2 h-7 rounded-full text-xs text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
                                 ${orchestratorFamilySvg}
                                 <span class="font-medium text-foreground">Orchestrator</span>

@@ -39,6 +39,7 @@ const MIME = {
 function findBrowser() {
   const candidates = [
     process.env.CHROME_BIN,
+    "/home/dev/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome",
     "/usr/local/bin/brave-browser",
     "/usr/bin/brave-browser",
     "/usr/bin/google-chrome",
@@ -346,8 +347,8 @@ async function main() {
         btn: { x: Math.round(br.x), y: Math.round(br.y), w: Math.round(br.width), h: Math.round(br.height), right: Math.round(br.right) },
         min: { x: Math.round(mr.x), y: Math.round(mr.y), w: Math.round(mr.width), h: Math.round(mr.height) },
         borderRadius: cs.borderRadius,
-        cx: br.x + br.width / 2,
-        cy: br.y + br.height / 2,
+        cx: Math.round(br.x + br.width / 2),
+        cy: Math.round(br.y + br.height / 2),
       };
     })()`);
 
@@ -356,9 +357,11 @@ async function main() {
     assert(geom.btn.right < geom.min.x, `install button overlaps minimize (${geom.btn.right} >= ${geom.min.x})`);
 
     /* Real CDP click #1: no prompt available -> reports unavailable without throwing */
+    await cdp.send("Page.bringToFront");
     await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: geom.cx, y: geom.cy });
-    await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: geom.cx, y: geom.cy, button: "left", clickCount: 1 });
-    await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: geom.cx, y: geom.cy, button: "left", clickCount: 1 });
+    await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: geom.cx, y: geom.cy, button: "left", buttons: 1, clickCount: 1 });
+    await new Promise((r) => setTimeout(r, 40));
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: geom.cx, y: geom.cy, button: "left", buttons: 0, clickCount: 1 });
     await new Promise((r) => setTimeout(r, 200));
     const clickNoPrompt = await cdp.eval(`({
       last: window.CSGPwa ? window.CSGPwa.getLastResult() : "NO_CSGPWA",
@@ -375,8 +378,9 @@ async function main() {
       ev.userChoice = Promise.resolve({ outcome: 'accepted', platform: 'web' });
       window.dispatchEvent(ev);
     })()`);
-    await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: geom.cx, y: geom.cy, button: "left", clickCount: 1 });
-    await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: geom.cx, y: geom.cy, button: "left", clickCount: 1 });
+    await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: geom.cx, y: geom.cy, button: "left", buttons: 1, clickCount: 1 });
+    await new Promise((r) => setTimeout(r, 40));
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: geom.cx, y: geom.cy, button: "left", buttons: 0, clickCount: 1 });
     await new Promise((r) => setTimeout(r, 150));
     const clickWithPrompt = await cdp.eval(`({
       promptCalls: window.__csgPromptSpy.called,

@@ -11,7 +11,7 @@
   if (window.CSGPwa && window.CSGPwa._pwaInstallWired) return;
 
   const BTN_SELECTOR =
-    '#csg-pwa-install-btn, [data-testid="window-control-install"], [data-testid="pwa-install-btn"], [data-csg-action="pwa.install"]';
+    '#csg-pwa-install-btn, [data-testid="window-control-install"], [data-csg-action="pwa.install"]';
 
   let deferredPrompt = null;
   let installed = Boolean(

@@ -8,7 +8,7 @@
 
   function setInstallButtonsState(installable) {
     var btns = document.querySelectorAll(
-      '#window-control-install, #csg-pwa-install-btn, [data-testid="window-control-install"], [data-action="chrome.pwa_install"]'
+      '[data-action="chrome.pwa_install"], .csg-pwa-install-btn'
     );
     for (var i = 0; i < btns.length; i++) {
       btns[i].setAttribute("data-pwa-installable", installable ? "1" : "0");
@@ -42,7 +42,7 @@
 
   document.addEventListener("click", function (ev) {
     var target = ev.target && ev.target.closest
-      ? ev.target.closest('#window-control-install, #csg-pwa-install-btn, [data-testid="window-control-install"], [data-action="chrome.pwa_install"]')
+      ? ev.target.closest('[data-action="chrome.pwa_install"], .csg-pwa-install-btn')
       : null;
     if (target) {
       window.csgTriggerPwaInstall();

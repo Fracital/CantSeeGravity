@@ -83,9 +83,9 @@
   ];
 
   function ensureStyles() {
-    if (document.getElementById("csg-profile-dropdown-style")) return;
+    if (document.querySelector('style[data-csg-role="profile-dropdown-style"]')) return;
     const style = document.createElement("style");
-    style.id = "csg-profile-dropdown-style";
+    style.dataset.csgRole = "profile-dropdown-style";
     style.textContent =
       "#agy-account-menu{" +
       "position:fixed;z-index:100020;min-width:256px;max-width:290px;padding:6px;" +

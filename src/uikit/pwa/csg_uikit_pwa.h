@@ -1,6 +1,8 @@
 #ifndef CSG_UIKIT_PWA_H
 #define CSG_UIKIT_PWA_H
 
+#include "web/csg_uikit.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -8,6 +10,17 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+typedef enum csg_pwa_node_id {
+	CSG_PWA_NODE_ROOT           = 1800,
+	CSG_PWA_NODE_INSTALL_BTN    = 1801,
+	CSG_PWA_NODE_INSTALL_GLYPH  = 1802,
+	CSG_PWA_NODE_INSTALL_TESTID = 1803
+} csg_pwa_node_id_t;
+
+typedef enum csg_pwa_event_id {
+	CSG_PWA_EV_INSTALL = 1718
+} csg_pwa_event_id_t;
 
 typedef enum csg_pwa_outcome {
 	CSG_PWA_OUTCOME_NONE = 0,
@@ -65,6 +78,7 @@ void csg_pwa_on_before_install_prompt(csg_pwa_state_t *st);
 csg_pwa_outcome_t csg_pwa_trigger_install(csg_pwa_state_t *st, bool user_accepted);
 void csg_pwa_on_app_installed(csg_pwa_state_t *st);
 
+const csg_uikit_surface_t *csg_uikit_pwa_surface(void);
 const csg_pwa_manifest_spec_t *csg_pwa_manifest_spec(void);
 const char *csg_pwa_cache_name(void);
 const char *const *csg_pwa_precache_urls(size_t *out_count);

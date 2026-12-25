@@ -437,6 +437,12 @@ static const csg_uikit_node_t k_accounts_nodes[] = {
 		CSG_ACCT_NODE_SIDEBAR_FOOTER_CHEVRON, CSG_ACCT_NODE_SIDEBAR_FOOTER_ROW, "span", "sidebar-account-chevron",
 		"ml-auto text-muted-foreground shrink-0",
 		NULL, 226.0f, 952.0f, 14.0f, 14.0f, 0, 0
+	},
+	/* 64: Profile dropdown popup menu (CAPTURED: live.css:4144 #agy-account-menu, hidden until PFP clicked) */
+	{
+		CSG_ACCT_NODE_ACCOUNT_MENU, CSG_ACCT_NODE_ROOT, "div", "agy-account-menu",
+		"agy-account-menu rounded-xl border border-card-border bg-card",
+		NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0
 	}
 };
 

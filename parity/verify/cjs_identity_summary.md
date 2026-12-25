@@ -2,17 +2,17 @@
 
 Viewport: 1829x983
 Pairs checked: 41
-Verdicts: identical=37, differing=3, missing=1
+Verdicts: identical=41, differing=0, missing=0
 
 ## Summary Table
 
 | Pair | Seat | C Nodes | JS Nodes | Node Diff (C-only / JS-only) | Event Diff (unmatched/C) | Token Diff (missing/val/gt) | Worst Geom Delta (px) | Verdict |
 | --- | --- | ---: | ---: | --- | --- | --- | ---: | --- |
-| accounts | @ui-accounts | 63 | 72 | 0 / 2 | 0 / 28 | 0 / 0 / 0 | 0.5 | differing |
+| accounts | @ui-accounts | 64 | 71 | 0 / 0 | 0 / 28 | 0 / 0 / 0 | 0.5 | identical |
 | agents | @ui-agents | 52 | 57 | 0 / 0 | 0 / 20 | 0 / 0 / 0 | 0 | identical |
 | assets | @ui-assets | 0 | 0 | 0 / 0 | 0 / 0 | 0 / 0 / 0 | n/a | identical |
 | automations | @ui-automations | 77 | 77 | 0 / 0 | 0 / 22 | 0 / 0 / 0 | 0 | identical |
-| brand | @ui-brand | 11 | 12 | 0 / 1 | 0 / 2 | 0 / 0 / 0 | 0.02 | differing |
+| brand | @ui-brand | 11 | 11 | 0 / 0 | 0 / 2 | 0 / 0 / 0 | 0.02 | identical |
 | browser | @ui-browser | 72 | 72 | 0 / 0 | 0 / 31 | 0 / 0 / 0 | 0 | identical |
 | chat | @ui-chat | 39 | 39 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 0 | identical |
 | chat-runtime | @chat-runtime | 36 | 36 | 0 / 0 | 0 / 26 | 0 / 0 / 0 | 0.01 | identical |
@@ -40,9 +40,9 @@ Verdicts: identical=37, differing=3, missing=1
 | motion | @ui-motion | 5 | 5 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
 | onboarding | @ui-onboarding | 37 | 37 | 0 / 0 | 0 / 17 | 0 / 0 / 0 | 0 | identical |
 | orchestrator | @orchestrator | 20 | 20 | 0 / 0 | 0 / 4 | 0 / 0 / 0 | 0.64 | identical |
-| pwa | @ui-pwa | 0 | 0 | 0 / 0 | 0 / 0 | 0 / 0 / 0 | n/a | missing |
+| pwa | @ui-pwa | 4 | 4 | 0 / 0 | 0 / 1 | 0 / 0 / 0 | 0 | identical |
 | settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 0 | identical |
-| shell | @ui-shell | 103 | 105 | 0 / 2 | 1 / 10 | 0 / 0 / 0 | 3.75 | differing |
+| shell | @ui-shell | 104 | 104 | 0 / 0 | 0 / 9 | 0 / 0 / 0 | 1 | identical |
 | shortcut-runtime | @shortcut-runtime | 1 | 1 | 0 / 0 | 0 / 127 | 0 / 0 / 0 | 0 | identical |
 | shortcuts | @ui-shortcuts | 16 | 16 | 0 / 0 | 0 / 114 | 0 / 0 / 0 | 1 | identical |
 | sidebar | @ui-sidebar | 93 | 93 | 0 / 0 | 0 / 28 | 0 / 0 / 0 | 0 | identical |
@@ -51,20 +51,4 @@ Verdicts: identical=37, differing=3, missing=1
 | terminal | @ui-terminal | 30 | 30 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 0 | identical |
 
 ## Per-Pair Mismatch Details
-
-### accounts (@ui-accounts) - differing
-- JS-only nodes (2): csg-profile-dropdown-style (web/ui/accounts/profile_dropdown.js:88), agy-account-menu (web/ui/accounts/profile_dropdown.js:151)
-- Worst geometry delta (58/63 nodes matched in live DOM): account-plan (src/uikit/accounts/csg_uikit_accounts.c:147) C=[707.5,255.34,624,208.09] JS=[707.5,254.84,624,208.09] max_delta=0.5px
-
-### brand (@ui-brand) - differing
-- JS-only nodes (1): window-control-install (web/ui/brand/pwa_install.js:11)
-- Worst geometry delta (11/11 nodes matched in live DOM): home-greeting-mark (src/uikit/brand/csg_uikit_brand.c:48) C=[983,312.5,112,112] JS=[982.98,312.5,112,112] max_delta=0.02px
-
-### pwa (@ui-pwa) - missing
-- Error: Missing C surface under src/uikit/
-
-### shell (@ui-shell) - differing
-- JS-only nodes (2): csg-profile-dropdown-style (web/ui/shell/index.html), agy-account-menu (web/ui/shell/index.html)
-- Unmatched C events (1/10): shell.open_settings[click] (src/uikit/shell/csg_uikit_shell.c:585, no_target_or_action_in_js)
-- Worst geometry delta (103/103 nodes matched in live DOM): sidebar-account-name (src/uikit/shell/csg_uikit_shell.c:340) C=[48,949,69.58,20] JS=[48,950.88,68.69,16.25] max_delta=3.75px
 

@@ -6,6 +6,10 @@
 #include <string.h>
 
 int main(void) {
+	const csg_uikit_surface_t *s = csg_uikit_pwa_surface();
+	assert(s != NULL && strcmp(s->name, "pwa") == 0);
+	assert(s->node_count == 4u && s->token_count == 2u && s->event_count == 1u);
+
 	const csg_pwa_manifest_spec_t *m = csg_pwa_manifest_spec();
 	assert(m != NULL);
 	assert(strcmp(m->name, "Antigravity") == 0);
