@@ -1032,16 +1032,78 @@ if (typeof document !== "undefined") {
       return;
     }
     /* When loaded inside the live shell (web/ui/shell/index.html), hydrate the real
-     * #conversation-list-sidebar / #csg-conversations-list container without clobbering
+     * #csg-projects-list and #csg-conversations-list containers without clobbering
      * the shell's #sidebar-pane chrome or injecting hardcoded fake rows. */
     const shellConvList =
       document.getElementById("csg-conversations-list") ||
       document.querySelector('[data-testid="conversation-list-sidebar"]');
-    if (shellConvList && shellConvList.dataset.csgSidebarHydrated !== "1") {
-      shellConvList.dataset.csgSidebarHydrated = "1";
+    const shellProjList =
+      document.getElementById("csg-projects-list") ||
+      document.querySelector('[data-testid="sidebar-projects-rows"]');
+    if ((shellConvList || shellProjList) && document.body.dataset.csgSidebarHydrated !== "1") {
+      document.body.dataset.csgSidebarHydrated = "1";
+
+      const normalizeRow = (c) => {
+        if (!c || typeof c !== "object") return null;
+        const id = String(c.conversation_id || c.id || "").trim();
+        const title = String(c.title || c.name || id || "Conversation").trim();
+        return {
+          id: id || title,
+          title,
+          href: c.href || `/c/${encodeURIComponent(id || title)}`,
+          timestamp: String(c.timestamp || c.updated || c.last_modified_time || ""),
+          unread: Boolean(c.unread),
+          loading: Boolean(c.loading),
+        };
+      };
+
+      const normalizeProject = (p) => {
+        if (!p) return null;
+        if (typeof p === "string") {
+          const name = p.trim();
+          return name ? { id: `proj-${name}`, name, path: "", href: `/p/${encodeURIComponent(name)}` } : null;
+        }
+        const name = String(p.name || p.id || "").trim();
+        if (!name) return null;
+        return {
+          id: String(p.id || `proj-${name}`),
+          name,
+          path: String(p.path || ""),
+          href: p.href || `/p/${encodeURIComponent(name)}`,
+        };
+      };
+
+      const renderProjectsIntoShell = (projects = []) => {
+        if (!shellProjList || !Array.isArray(projects)) return;
+        const norm = projects.map(normalizeProject).filter(Boolean);
+        if (norm.length === 0) return;
+        shellProjList.innerHTML = norm
+          .map(
+            (proj) => `
+              <div class="pb-[1px]" data-project-id="${escapeHtml(proj.id)}">
+                <a href="${escapeHtml(proj.href)}" class="csg-sidebar-row flex items-center gap-2 h-8 px-2.5 rounded-lg text-[13px] leading-5 text-secondary-foreground hover:bg-sidebar-muted hover:text-foreground" aria-label="${escapeHtml(proj.name)}">
+                  <span class="shrink-0 flex items-center text-muted-foreground">${svgHtml("folder", 16)}</span>
+                  <span class="truncate flex-1 min-w-0">${escapeHtml(proj.name)}</span>
+                </a>
+              </div>`
+          )
+          .join("");
+        shellProjList.querySelectorAll("[data-project-id] a").forEach((a) => {
+          a.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            const pid = a.closest("[data-project-id]").dataset.projectId;
+            const proj = norm.find((x) => x.id === pid) || null;
+            notifyCore(SIDEBAR_EVENTS.selectProject, pid);
+            window.dispatchEvent(new CustomEvent("csg:open-project", { detail: { projectId: pid, project: proj } }));
+          });
+        });
+      };
+
       const renderIntoShell = (rows = []) => {
-        if (!Array.isArray(rows) || rows.length === 0) return;
-        shellConvList.innerHTML = rows
+        if (!shellConvList || !Array.isArray(rows)) return;
+        const norm = rows.map(normalizeRow).filter(Boolean);
+        if (norm.length === 0) return;
+        shellConvList.innerHTML = norm
           .map((row) => {
             const statusHtml = row.loading
               ? `<div class="agy-row-status flex items-center gap-1.5"><span data-testid="status-loading-spinner" class="inline-block h-4 w-4 rounded-full border-2 border-muted-foreground border-t-transparent animate-spin" aria-label="Running"></span></div>`
@@ -1052,7 +1114,7 @@ if (typeof document !== "undefined") {
                   : "";
             return `
               <div class="pb-[1px]" draggable="true" data-testid="conversation-row-sidebar" data-row-id="${escapeHtml(row.id)}">
-                <a href="${escapeHtml(row.href || "/c/" + encodeURIComponent(row.id))}" class="csg-sidebar-row flex items-center gap-2 h-8 px-2 rounded-lg text-[13px] text-secondary-foreground hover:bg-sidebar-muted hover:text-foreground" aria-label="${escapeHtml(row.title)}">
+                <a href="${escapeHtml(row.href)}" class="csg-sidebar-row flex items-center gap-2 h-8 px-2.5 rounded-lg text-[13px] leading-5 text-secondary-foreground hover:bg-sidebar-muted hover:text-foreground" aria-label="${escapeHtml(row.title)}">
                   <span class="truncate flex-1 min-w-0">${escapeHtml(row.title)}</span>
                   ${statusHtml}
                   <div class="csg-sidebar-row-actions flex items-center gap-0.5">
@@ -1063,16 +1125,62 @@ if (typeof document !== "undefined") {
               </div>`;
           })
           .join("");
+        shellConvList.querySelectorAll("[data-row-id] a").forEach((a) => {
+          a.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            const rid = a.closest("[data-row-id]").dataset.rowId;
+            const row = norm.find((x) => x.id === rid) || null;
+            notifyCore(SIDEBAR_EVENTS.selectRow, rid);
+            window.dispatchEvent(new CustomEvent("csg:open-conversation", { detail: { conversationId: rid, row } }));
+          });
+        });
       };
-      window.addEventListener("csg:sidebar-set-data", (ev) => {
-        const d = ev.detail || {};
-        if (Array.isArray(d.rows)) renderIntoShell(d.rows);
+
+      const applyPayload = (d) => {
+        if (!d || typeof d !== "object") return;
+        const convList = Array.isArray(d.rows)
+          ? d.rows
+          : Array.isArray(d.conversations)
+            ? d.conversations
+            : null;
+        if (convList) renderIntoShell(convList);
+        if (Array.isArray(d.projects)) renderProjectsIntoShell(d.projects);
+      };
+
+      window.addEventListener("csg:sidebar-set-data", (ev) => applyPayload(ev.detail));
+      window.addEventListener("csg:projects-updated", (ev) => {
+        const d = ev.detail;
+        if (Array.isArray(d)) renderProjectsIntoShell(d);
+        else applyPayload(d);
       });
+      window.addEventListener("csg:remote-hydrated", (ev) => applyPayload(ev.detail));
+
+      /* Immediately render any already-hydrated remote state (zero race with remote_surface.js) */
       try {
-        const saved = JSON.parse(localStorage.getItem("csg_sidebar_conversations") || "[]");
-        if (Array.isArray(saved) && saved.length > 0) renderIntoShell(saved);
+        const hubState = window.csgRemoteHub && typeof window.csgRemoteHub.getState === "function"
+          ? window.csgRemoteHub.getState()
+          : null;
+        if (hubState && hubState.hydrated) {
+          applyPayload(hubState);
+        }
       } catch (_) {}
-      window.csgSidebarController = { renderRows: renderIntoShell };
+
+      try {
+        const savedProj = JSON.parse(localStorage.getItem("csg_sidebar_projects") || "[]");
+        if (Array.isArray(savedProj) && savedProj.length > 0 && shellProjList && shellProjList.children.length === 0) {
+          renderProjectsIntoShell(savedProj);
+        }
+        const savedConv = JSON.parse(localStorage.getItem("csg_sidebar_conversations") || "[]");
+        if (Array.isArray(savedConv) && savedConv.length > 0 && shellConvList && shellConvList.children.length === 0) {
+          renderIntoShell(savedConv);
+        }
+      } catch (_) {}
+
+      window.csgSidebarController = {
+        renderRows: renderIntoShell,
+        renderProjects: renderProjectsIntoShell,
+        applyPayload,
+      };
     }
   };
   if (document.readyState === "loading") {

@@ -1015,7 +1015,14 @@ function setupShellDropdownsAndProjects() {
         btn.className = "csg-popover-item";
         btn.setAttribute("role", "menuitem");
         if (it.active) btn.setAttribute("data-active", "1");
-        if (it.icon) {
+        if (it.iconHtml) {
+          const holder = document.createElement("span");
+          holder.style.display = "inline-flex";
+          holder.style.alignItems = "center";
+          holder.style.flexShrink = "0";
+          holder.innerHTML = it.iconHtml;
+          btn.appendChild(holder);
+        } else if (it.icon) {
           const ico = document.createElementNS("http://www.w3.org/2000/svg", "svg");
           ico.setAttribute("width", "16");
           ico.setAttribute("height", "16");
@@ -1233,6 +1240,23 @@ function setupShellDropdownsAndProjects() {
       const list = ev?.detail?.models || ev?.detail || window.csgSyncedModels;
       syncModelsFromList(list);
     });
+    const getModelFamilyIconSvg = (family, label) => {
+      const key = `${family || ""} ${label || ""}`.toLowerCase();
+      if (key.includes("claude") || key.includes("anthropic")) {
+        return '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2" stroke="#D97757" stroke-width="1.6" stroke-linecap="round"/></svg>';
+      }
+      if (key.includes("openai") || key.includes("chatgpt") || key.includes("gpt-") || key.includes("codex") || key.includes("o3") || key.includes("o4")) {
+        return '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.5" stroke="#10A37F" stroke-width="1.5"/><path d="M5.5 6.5L8 4.8l2.5 1.7v3L8 11.2 5.5 9.5v-3Z" stroke="#10A37F" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+      }
+      if (key.includes("kali") || key.includes("minimax")) {
+        return '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.8l5.2 3v6.4L8 14.2l-5.2-3V4.8L8 1.8Z" stroke="#e23a3a" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="2" fill="#e23a3a"/></svg>';
+      }
+      if (key.includes("gemini") || key.includes("orchestrator") || key.includes("neon") || key.includes("carbon") || key.includes("hydrogen")) {
+        return '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.2C8.6 5.1 10.9 7.4 14.8 8c-3.9.6-6.2 2.9-6.8 6.8-.6-3.9-2.9-6.2-6.8-6.8 3.9-.6 6.2-2.9 6.8-6.8Z" fill="#8AB4F8"/></svg>';
+      }
+      return '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2.5" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="1.8" fill="currentColor"/></svg>';
+    };
+
     modelBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
       if (Array.isArray(window.csgSyncedModels) && window.csgSyncedModels.length) {
@@ -1243,11 +1267,19 @@ function setupShellDropdownsAndProjects() {
         "model-picker",
         models.map((m) => {
           const full = m.family && m.variant && m.family !== m.variant ? `${m.family} ${m.variant}` : (m.variant || m.family);
+          const famIcon = getModelFamilyIconSvg(m.family, full);
           return {
             label: full,
+            iconHtml: famIcon,
             active: full === currentModel,
             onSelect: () => {
               currentModel = full;
+              const leadingSvg = modelBtn.querySelector("svg");
+              if (leadingSvg) {
+                const tmp = document.createElement("span");
+                tmp.innerHTML = famIcon;
+                if (tmp.firstElementChild) leadingSvg.replaceWith(tmp.firstElementChild);
+              }
               const spans = modelBtn.querySelectorAll("span");
               if (spans[0]) spans[0].textContent = m.family;
               if (spans[1]) spans[1].textContent = m.variant;
@@ -1483,7 +1515,91 @@ function setupShellDropdownsAndProjects() {
     });
   }
 
-  /* 7. Send button + Enter submit */
+  /* 7. Send button + Enter submit + live SSE chat streaming (#1591 item 1) */
+  const ENV_API_BASE = "https://cantseegravity.env.int.eli.gift";
+  const escapeChatHtml = (s) =>
+    String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
+  const renderMarkdownFallback = (md) => {
+    if (window.CSGChatRenderer && typeof window.CSGChatRenderer.renderMarkdown === "function") {
+      return window.CSGChatRenderer.renderMarkdown(md);
+    }
+    const esc = escapeChatHtml(md);
+    return esc
+      .replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => `<pre style="padding:10px 12px;border-radius:8px;background:rgba(0,0,0,0.32);overflow-x:auto;font-size:12px;margin:8px 0;"><code>${code}</code></pre>`)
+      .replace(/`([^`]+)`/g, '<code style="padding:1px 5px;border-radius:4px;background:rgba(255,255,255,0.08);font-size:12.5px;">$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/\n/g, "<br />");
+  };
+
+  const ensureChatThreadContainer = () => {
+    const homeScroll = document.getElementById("home-scroll");
+    const chatSlot = document.getElementById("csg-slot-chat");
+    if (homeScroll) homeScroll.classList.add("hidden");
+    if (chatSlot) {
+      chatSlot.classList.remove("hidden");
+      chatSlot.style.overflowY = "auto";
+    }
+    document.body.dataset.csgDestination = "Conversation";
+    if (!chatSlot) return null;
+    let thread = chatSlot.querySelector(".csg-live-chat-thread");
+    if (!thread) {
+      thread = document.createElement("div");
+      thread.className = "csg-live-chat-thread mx-auto w-full max-w-[766px] px-4 py-6 flex flex-col gap-4";
+      chatSlot.appendChild(thread);
+    }
+    return thread;
+  };
+
+  const appendChatTurn = (thread, role, text) => {
+    if (!thread) return null;
+    const row = document.createElement("div");
+    row.className = role === "user" ? "flex justify-end" : "flex justify-start";
+    const bubble = document.createElement("div");
+    bubble.style.cssText =
+      role === "user"
+        ? "max-width:82%;padding:10px 14px;border-radius:16px;background:rgba(255,255,255,0.08);color:var(--foreground,#fbf3e4);font-size:14px;line-height:22px;word-break:break-word;"
+        : "width:100%;padding:8px 4px;color:var(--foreground,#fbf3e4);font-size:14px;line-height:22px;word-break:break-word;";
+    bubble.innerHTML = renderMarkdownFallback(text);
+    row.appendChild(bubble);
+    thread.appendChild(row);
+    const chatSlot = document.getElementById("csg-slot-chat");
+    if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
+    return bubble;
+  };
+
+  const readSseStream = async (resp, onEvent) => {
+    if (!resp.body) return;
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf("\n\n")) !== -1) {
+        const raw = buf.slice(0, idx);
+        buf = buf.slice(idx + 2);
+        let evName = "message";
+        const dataLines = [];
+        for (const line of raw.split("\n")) {
+          if (line.startsWith("event:")) evName = line.slice(6).trim();
+          else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+        }
+        const dataStr = dataLines.join("\n");
+        let parsed = dataStr;
+        try { parsed = JSON.parse(dataStr); } catch (_) {}
+        onEvent(evName, parsed);
+      }
+    }
+  };
+
+  let activeConversationId = "";
   const sendPrompt = () => {
     const prompt = document.getElementById("csg-shell-prompt");
     if (!prompt) return;
@@ -1492,16 +1608,10 @@ function setupShellDropdownsAndProjects() {
       prompt.focus();
       return;
     }
-    const homeScroll = document.getElementById("home-scroll");
-    const chatSlot = document.getElementById("csg-slot-chat");
-    if (homeScroll) homeScroll.classList.add("hidden");
-    if (chatSlot) {
-      chatSlot.classList.remove("hidden");
-      const msg = document.createElement("div");
-      msg.className = "mx-auto max-w-[766px] px-4 py-3 text-sm text-foreground";
-      msg.textContent = text;
-      chatSlot.appendChild(msg);
-    }
+    const thread = ensureChatThreadContainer();
+    appendChatTurn(thread, "user", text);
+    const assistantBubble = appendChatTurn(thread, "assistant", "Thinking...");
+
     const convList = document.getElementById("csg-conversations-list");
     if (convList) {
       const row = document.createElement("button");
@@ -1524,8 +1634,72 @@ function setupShellDropdownsAndProjects() {
     if ("value" in prompt && prompt.tagName !== "DIV") prompt.value = "";
     else prompt.textContent = "";
     prompt.dispatchEvent(new Event("input", { bubbles: true }));
-    window.dispatchEvent(new CustomEvent("csg:prompt-submit", { detail: { text } }));
+    window.dispatchEvent(new CustomEvent("csg:prompt-submit", { detail: { text, conversationId: activeConversationId } }));
+
+    let accum = "";
+    const streamUrl = `${ENV_API_BASE}/api/messages/stream`;
+    fetch(streamUrl, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify({ conversation_id: activeConversationId || undefined, text }),
+    })
+      .then((resp) => {
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        return readSseStream(resp, (evName, payload) => {
+          if (!assistantBubble) return;
+          if (evName === "thinking") {
+            if (!accum) assistantBubble.innerHTML = `<span style="color:var(--muted-foreground,#87888f);font-size:12.5px;">${escapeChatHtml(payload?.text || "Thinking...")}</span>`;
+          } else if (evName === "tool") {
+            const label = payload?.tool || payload?.rpc || "Running tool";
+            if (!accum) assistantBubble.innerHTML = `<span style="color:var(--muted-foreground,#87888f);font-size:12.5px;">${escapeChatHtml(label)}</span>`;
+          } else if (evName === "delta") {
+            const chunk = typeof payload === "string" ? payload : (payload?.text || payload?.delta || "");
+            accum += chunk;
+            assistantBubble.innerHTML = renderMarkdownFallback(accum);
+          } else if (evName === "done") {
+            if (payload?.conversation_id) activeConversationId = payload.conversation_id;
+            if (!accum) assistantBubble.innerHTML = renderMarkdownFallback(payload?.text || "Message delivered.");
+          } else if (evName === "error") {
+            assistantBubble.innerHTML = `<div style="padding:8px 10px;border-radius:8px;border:1px solid rgba(226,58,58,0.4);color:#f8b4b4;font-size:13px;">${escapeChatHtml(payload?.error || "Stream error")}</div>`;
+          }
+          const chatSlot = document.getElementById("csg-slot-chat");
+          if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
+        });
+      })
+      .catch((err) => {
+        if (assistantBubble && !accum) {
+          assistantBubble.innerHTML = `<div style="padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);color:var(--muted-foreground,#87888f);font-size:13px;">Message queued (${escapeChatHtml(err?.message || "offline")}).</div>`;
+        }
+      });
   };
+
+  window.addEventListener("csg:open-conversation", (ev) => {
+    const cid = ev?.detail?.id || ev?.detail?.conversation_id || "";
+    if (!cid) return;
+    activeConversationId = cid;
+    const thread = ensureChatThreadContainer();
+    if (!thread) return;
+    thread.innerHTML = `<div style="color:var(--muted-foreground,#87888f);font-size:12.5px;">Loading conversation...</div>`;
+    fetch(`${ENV_API_BASE}/api/conversations/stream?id=${encodeURIComponent(cid)}&limit=20`, {
+      credentials: "include",
+      headers: { Accept: "text/event-stream" },
+    })
+      .then((resp) => {
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        thread.innerHTML = "";
+        return readSseStream(resp, (evName, payload) => {
+          if (evName === "turn" && payload) {
+            appendChatTurn(thread, payload.role === "user" ? "user" : "assistant", payload.text || payload.content || "");
+          }
+        });
+      })
+      .catch(() => {
+        if (!thread.children.length) {
+          thread.innerHTML = `<div style="color:var(--muted-foreground,#87888f);font-size:12.5px;">Ready in conversation ${escapeChatHtml(cid)}.</div>`;
+        }
+      });
+  });
 
   const sendBtn = document.getElementById("csg-shell-send");
   if (sendBtn) sendBtn.addEventListener("click", sendPrompt);
@@ -1951,6 +2125,24 @@ function setupWorkbenchZoom() {
 
   const clampLevel = (v) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Number.isFinite(v) ? v : 0));
 
+  const syncZoomedViewport = (factor) => {
+    const body = document.body;
+    if (!body) return;
+    if (Math.abs(factor - 1) < 1e-6) {
+      body.style.removeProperty("width");
+      body.style.removeProperty("height");
+      body.style.removeProperty("max-width");
+      body.style.removeProperty("max-height");
+    } else {
+      const w = `${Math.floor((window.innerWidth / factor) * 100) / 100}px`;
+      const h = `${Math.floor((window.innerHeight / factor) * 100) / 100}px`;
+      body.style.setProperty("width", w, "important");
+      body.style.setProperty("height", h, "important");
+      body.style.setProperty("max-width", w, "important");
+      body.style.setProperty("max-height", h, "important");
+    }
+  };
+
   const applyZoomLevel = (nextLevel, persist = true) => {
     level = Math.round(clampLevel(nextLevel) * 10000) / 10000;
     const factor = Math.pow(1.2, level);
@@ -1961,11 +2153,13 @@ function setupWorkbenchZoom() {
       root.style.setProperty("--csg-zoom-factor", "1");
       root.style.setProperty("--app-font-scale", "1");
       root.style.removeProperty("--font-size");
+      syncZoomedViewport(1);
     } else {
       root.style.zoom = String(factor);
       root.style.setProperty("--csg-zoom-factor", String(factor));
       root.style.setProperty("--app-font-scale", "1");
       root.style.removeProperty("--font-size");
+      syncZoomedViewport(factor);
     }
     root.dataset.csgZoomLevel = String(level);
     root.dataset.csgZoomFactor = String(Math.round(factor * 10000) / 10000);
@@ -1976,6 +2170,7 @@ function setupWorkbenchZoom() {
     }
     return { level, factor };
   };
+  window.addEventListener("resize", () => syncZoomedViewport(Math.pow(1.2, level)));
 
   try {
     const saved = window.localStorage.getItem(ZOOM_KEY);

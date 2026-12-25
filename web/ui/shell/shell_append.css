@@ -189,19 +189,24 @@ body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-
 
 /* Sidebar nav buttons inherit verbatim theme foreground colors from #agy-theme-style */
 
-/* Keep shell containers transparent so full-viewport wallpaper + WebGL threads shine through (#1564, #1584 A) */
+/* Keep shell containers transparent so full-viewport wallpaper + WebGL threads shine through (#1564, #1584 A, #1588) */
 html {
   box-sizing: border-box;
-  width: 100%;
-  height: 100%;
+  width: calc(100vw / var(--csg-zoom-factor, 1));
+  height: calc(100dvh / var(--csg-zoom-factor, 1));
   overflow: hidden;
   background-color: var(--background);
 }
 
+html.agy-bg-active body.dark[data-agy-theme],
+body.dark,
 body {
   box-sizing: border-box;
-  width: 100%;
-  height: 100%;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
   margin: 0;
   padding-top: var(--agy-tabstrip-h, 36px);
   overflow: hidden;
@@ -230,10 +235,10 @@ main#agy-home {
   flex: 1 1 0%;
 }
 
-/* Subtle top/left inset hairline below top-right buttons (#1584 B) */
+/* Subtle top/left inset hairline below top-right buttons (#1584 B, #1589) */
 main#agy-home {
-  border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
-  border-left: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.10) !important;
+  border-left: 1px solid rgba(255, 255, 255, 0.10) !important;
   border-top-left-radius: 12px !important;
 }
 
@@ -245,23 +250,35 @@ main#agy-home {
   height: 40px;
 }
 
-/* Real Antigravity Projects & Conversations text sizing (#1584 D) */
+/* Real Antigravity Projects, Conversations & Nav typography + accent glow (#1584 D, #1591 item 3) */
 #csg-projects-list button,
 #csg-projects-list a,
 #csg-conversations-list button,
 #csg-conversations-list a {
-  font-size: 13px !important;
+  font-size: 13.5px !important;
   line-height: 20px !important;
   height: 32px;
   padding: 0 10px;
   gap: 8px;
 }
 
+#sidebar-navigation-items a,
+#sidebar-navigation-items button {
+  font-size: 13.5px !important;
+  line-height: 20px !important;
+}
+
 #projects-section-header,
 #conversations-section-header {
-  font-size: 12px !important;
+  font-size: 13px !important;
   font-weight: 500;
-  line-height: 16px;
+  line-height: 18px;
+}
+
+#new-conversation-button,
+#plugins-button,
+#agy-browser-tabstrip .agy-tab[data-active="1"] {
+  text-shadow: 0 0 10px color-mix(in srgb, var(--primary, #e23a3a) 32%, transparent);
 }
 
 /* Icon/text alignment on buttons above the chatbar (#1584 C) */
@@ -299,7 +316,7 @@ html.agy-custom-theme-active #sidebar-navigation-items a,
 html.agy-custom-theme-active #new-conversation-button,
 html.agy-custom-theme-active #plugins-button {
   color: #d8716c !important;
-  font-size: 13px !important;
+  font-size: 13.5px !important;
 }
 
 /* New Conversation button fill + 3-layer inset bevel shadow (parity/css/computed_styles.json idx=14, #1502 item 6) */
@@ -311,7 +328,7 @@ html.agy-custom-theme-active #plugins-button {
 
 html.agy-custom-theme-active #automations-button {
   color: #fbf3e4 !important;
-  font-size: 13px !important;
+  font-size: 13.5px !important;
 }
 
 html.agy-custom-theme-active #projects-section-header,
@@ -698,15 +715,17 @@ body[data-agy-theme] .csg-conv-row:focus-visible,
   box-shadow: 0 0 0 1px var(--focus-ring-offset-color, rgb(255 255 255 / 0.25)), 0 0 0 3px var(--focus-ring-color, rgb(255 255 255 / 0.10)) !important;
 }
 
-/* True responsive non-cropped viewport (#1584 A) */
+/* True responsive non-cropped viewport (#1584 A, #1588) */
+html.agy-bg-active body.dark[data-agy-theme] #root,
+html.agy-bg-active body.dark[data-agy-theme] #csg-viewport,
 #root,
 #csg-viewport {
-  width: 100%;
+  width: 100% !important;
   height: 100% !important;
-  max-width: 100%;
+  max-width: 100% !important;
   max-height: 100% !important;
-  min-width: 0;
-  min-height: 0;
+  min-width: 0 !important;
+  min-height: 0 !important;
 }
 
 /* Continuous transparent sidebar footer over frosted #sidebar-pane (#1535 B.2) */
