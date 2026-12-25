@@ -890,6 +890,11 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		177u, 176u, "button", "featured-carousel-primary-action",
 		"", "Add",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		178u, CSG_SHELL_NODE_HOME_SURFACE, "div", "csg-automations-view",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	}
 };
 

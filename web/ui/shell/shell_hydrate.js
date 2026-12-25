@@ -2665,7 +2665,10 @@ function setupShellDropdownsAndProjects() {
     renderChatTimeline(null);
     mountFloatingOverviewCard("");
 
-    let host = document.getElementById("csg-plugins-view");
+    const pluginsHost = document.getElementById("csg-plugins-view");
+    const autoHost = document.getElementById("csg-automations-view");
+    if (autoHost) autoHost.classList.add("hidden");
+    let host = pluginsHost;
     if (!host) {
       host = document.createElement("div");
       host.id = "csg-plugins-view";
@@ -2804,24 +2807,33 @@ function setupShellDropdownsAndProjects() {
       .catch(() => null);
   };
 
-  /* Automations 1:1 full-pane mount (#1900 item 2) */
+  /* Automations 1:1 full-pane mount (#1900 item 2, #1929 dedicated host prevents chat flash) */
   const openAutomationsView = () => {
+    const homeMain = document.getElementById("agy-home");
     const homeScroll = document.getElementById("home-scroll");
     const chatSlot = document.getElementById("csg-slot-chat");
     const composerSlot = document.getElementById("csg-slot-composer");
     const pluginsHost = document.getElementById("csg-plugins-view");
     if (homeScroll) homeScroll.classList.add("hidden");
+    if (chatSlot) chatSlot.classList.add("hidden");
     if (pluginsHost) pluginsHost.classList.add("hidden");
     if (composerSlot) composerSlot.classList.add("hidden");
     document.body.dataset.csgDestination = "Automations";
     updateConversationBreadcrumb("", "");
     renderChatTimeline(null);
     mountFloatingOverviewCard("");
-    if (!chatSlot) return;
-    chatSlot.classList.remove("hidden");
+    if (!homeMain) return;
+    let host = document.getElementById("csg-automations-view");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "csg-automations-view";
+      host.className = "flex-1 flex flex-col overflow-hidden h-full min-h-0 w-full bg-background";
+      homeMain.appendChild(host);
+    }
+    host.classList.remove("hidden");
     const doMount = () => {
       if (window.CSGAutomations && typeof window.CSGAutomations.mount === "function") {
-        window.CSGAutomations.mount(chatSlot);
+        window.CSGAutomations.mount(host);
       }
     };
     if (window.CSGAutomations && typeof window.CSGAutomations.mount === "function") {
@@ -2830,6 +2842,12 @@ function setupShellDropdownsAndProjects() {
       import("/ui/automations/automations.js").then(() => doMount()).catch(() => {});
     }
   };
+  const hideAutomationsView = () => {
+    const host = document.getElementById("csg-automations-view");
+    if (host) host.classList.add("hidden");
+  };
+  window.addEventListener("csg:new-conversation", hideAutomationsView);
+  window.addEventListener("csg:open-conversation", hideAutomationsView);
   const automationsNavBtn = document.getElementById("automations-button");
   if (automationsNavBtn) {
     automationsNavBtn.addEventListener("click", (ev) => {
