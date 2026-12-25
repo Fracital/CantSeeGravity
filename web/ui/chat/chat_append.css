@@ -270,7 +270,10 @@ body {
   border-radius: 0 8px 8px 0;
 }
 
+.csg-live-chat-thread code:not(pre code),
 .csg-inline-code {
+  display: inline;
+  width: auto;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: calc(12.5px * var(--app-font-scale, 1));
   color: var(--foreground, #fbf3e4);
@@ -278,6 +281,13 @@ body {
   border: 0;
   border-radius: 5px;
   padding: 1px 5px;
+}
+
+.csg-live-chat-thread pre code {
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: 0;
 }
 
 strong .csg-inline-code,
