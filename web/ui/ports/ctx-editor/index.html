@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ctx-editor Context Menus</title>
+  <link rel="stylesheet" href="./ctx_editor.css">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 1829px;
+      height: 983px;
+      overflow: hidden;
+      background: transparent;
+    }
+    #ctx-editor-portal {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 1829px;
+      height: 983px;
+      box-sizing: border-box;
+    }
+    .csg-ctx-ed-surface-node {
+      position: fixed;
+      box-sizing: border-box;
+    }
+  </style>
+</head>
+<body>
+  <div id="ctx-editor-portal" class="csg-ctx-editor-portal"></div>
+  <script type="module">
+    import { CTX_EDITOR_NODES } from "./ctx_editor_registry.js";
+    import { installCtxEditorMenus } from "./ctx_editor_helper.js";
+
+    const portal = document.getElementById("ctx-editor-portal");
+    const api = installCtxEditorMenus(portal);
+
+    for (const node of CTX_EDITOR_NODES) {
+      if (node.id === 1) continue;
+      const el = document.createElement(node.tag);
+      el.id = node.domId;
+      el.className = `${node.classes} csg-ctx-ed-surface-node`;
+      el.style.left = `${node.x}px`;
+      el.style.top = `${node.y}px`;
+      el.style.width = `${node.w}px`;
+      el.style.height = `${node.h}px`;
+      if (node.text) el.textContent = node.text;
+      if (node.eventId > 0) {
+        el.setAttribute("data-event-id", String(node.eventId));
+        el.addEventListener("click", () => api.dispatch(node.eventId, { hostEl: el }));
+      }
+      portal.appendChild(el);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+/*
+ * Styling for ctx-editor drop-in context menu overlays.
+ * Matches parity/css/stylesheets/live.css agy-overlay and agy-overlay-item tokens.
+ */
+
+:root {
+  --ctx-menu-bg: var(--card, #1c1d1f);
+  --ctx-menu-fg: var(--foreground, #e8e9ec);
+  --ctx-menu-border: var(--border, rgba(255, 255, 255, 0.12));
+  --ctx-menu-hover-bg: var(--secondary, rgba(255, 255, 255, 0.08));
+  --ctx-menu-muted-fg: var(--muted-foreground, #9aa0a6);
+  --ctx-menu-danger-fg: var(--destructive, #ef4444);
+  --ctx-menu-radius: 10px;
+  --ctx-menu-min-w: 160px;
+  --ctx-menu-z-index: 2147482000;
+}
+
+.csg-ctx-ed-popup {
+  position: fixed;
+  z-index: var(--ctx-menu-z-index);
+  min-width: var(--ctx-menu-min-w);
+  padding: 4px;
+  border-radius: var(--ctx-menu-radius);
+  background: var(--ctx-menu-bg);
+  color: var(--ctx-menu-fg);
+  border: 1px solid var(--ctx-menu-border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  outline: none;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.csg-ctx-ed-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.csg-ctx-ed-item:hover,
+.csg-ctx-ed-item:focus-visible {
+  background: var(--ctx-menu-hover-bg);
+  outline: none;
+}
+
+.csg-ctx-ed-item.csg-ctx-ed-destructive {
+  color: var(--ctx-menu-danger-fg);
+}
+
+.csg-ctx-ed-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.csg-ctx-ed-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csg-ctx-ed-trailing {
+  margin-left: auto;
+  padding-left: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.csg-ctx-ed-kbd {
+  font-size: 11px;
+  color: var(--ctx-menu-muted-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.csg-ctx-ed-sep {
+  height: 1px;
+  margin: 4px -4px;
+  background: var(--ctx-menu-border);
+}
