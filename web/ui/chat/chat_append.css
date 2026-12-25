@@ -775,7 +775,8 @@ strong .csg-inline-code,
 .csg-md-alert-caution { border-left-color: var(--error, #de5555); background: rgb(222 85 85 / 0.08); }
 .csg-md-alert-title { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; margin-bottom: 4px; }
 .csg-task-item { list-style: none; display: flex; align-items: center; gap: 6px; }
-.csg-file-link { color: var(--link, #6a9fcb); text-decoration: underline; text-underline-offset: 2px; }
+.csg-file-link { color: var(--primary, #e23a3a); text-decoration: none; }
+.csg-file-link:hover { text-decoration: none; background: var(--secondary, rgb(255 255 255 / 0.075)); }
 .csg-math-inline, .csg-math-block { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: #e5c07b; }
 .csg-math-block { display: block; padding: 8px 12px; margin: 6px 0; background: var(--muted, rgb(255 255 255 / 0.042)); border-radius: 8px; }
 
