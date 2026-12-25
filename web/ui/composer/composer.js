@@ -688,6 +688,7 @@ export const COMPOSER_ERROR_STRINGS = Object.freeze({
   collapseQueued: "Collapse queued messages",
   expandQueued: "Expand queued messages",
   sendNow: "Send Now",
+  sendAll: "Send all",
   moveUp: "Move Up",
   moveDown: "Move Down",
   edit: "Edit",
@@ -1066,6 +1067,19 @@ export class CsgComposerPalette {
     return this.sendOrQueue(item.text, { forceImmediate: true });
   }
 
+  async sendAllQueued() {
+    if (this.queuedMessages.length === 0) return [];
+    const items = this.queuedMessages.slice();
+    this.queuedMessages = [];
+    this._renderQueued();
+    this._syncQueueApi("send_all", { ids: items.map((i) => i.id) }).catch(() => {});
+    const results = [];
+    for (const item of items) {
+      results.push(await this.sendOrQueue(item.text, { forceImmediate: true }));
+    }
+    return results;
+  }
+
   async _syncQueueApi(action, payload) {
     return fetch(`${this.apiBase}/api/messages/queue`, {
       method: "POST",
@@ -1086,6 +1100,8 @@ export class CsgComposerPalette {
     hdr.className = "csg-queued-header";
     const lbl = document.createElement("span");
     lbl.textContent = `${COMPOSER_ERROR_STRINGS.queuedMessages} (${this.queuedMessages.length})`;
+    const hdrActions = document.createElement("div");
+    hdrActions.className = "csg-queued-header-actions";
     const toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "csg-queued-toggle";
@@ -1094,7 +1110,16 @@ export class CsgComposerPalette {
       this.queuedCollapsed = !this.queuedCollapsed;
       this._renderQueued();
     });
-    hdr.append(lbl, toggle);
+    const sendAllBtn = document.createElement("button");
+    sendAllBtn.type = "button";
+    sendAllBtn.className = "csg-queued-send-all";
+    sendAllBtn.dataset.action = "send-all-queued";
+    sendAllBtn.textContent = COMPOSER_ERROR_STRINGS.sendAll;
+    sendAllBtn.addEventListener("click", () => {
+      this.sendAllQueued().catch(() => {});
+    });
+    hdrActions.append(toggle, sendAllBtn);
+    hdr.append(lbl, hdrActions);
     this.queuedEl.appendChild(hdr);
 
     if (!this.queuedCollapsed) {
@@ -1214,7 +1239,45 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
     }
     const shellPrompt = document.getElementById("csg-shell-prompt");
     if (shellPrompt) {
-      const palette = new CsgComposerPalette();
+      if (!document.querySelector('style[data-csg-composer-palette="1"]')) {
+        const st = document.createElement("style");
+        st.dataset.csgComposerPalette = "1";
+        st.textContent = [
+          ".csg-queued-stack{display:flex;flex-direction:column;gap:4px;margin-bottom:6px;padding:6px 8px;border-radius:12px;border:1px solid var(--glass-border,rgba(255,255,255,0.10));background:color-mix(in srgb,var(--agy-theme-bg,var(--card,#131317)) 76%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--foreground,#fff)}",
+          ".csg-queued-stack[hidden],.csg-palette-popover[hidden],.csg-error-banner[hidden]{display:none!important}",
+          ".csg-queued-header{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted-foreground,#87888f)}",
+          ".csg-queued-header-actions{display:inline-flex;align-items:center;gap:6px}",
+          ".csg-queued-toggle{border:0;background:transparent;color:var(--muted-foreground,#87888f);font-size:12px;cursor:pointer;padding:2px 6px;border-radius:6px}",
+          ".csg-queued-toggle:hover{background:var(--secondary,rgba(255,255,255,0.08));color:var(--foreground,#fff)}",
+          ".csg-queued-send-all{background:var(--primary,#e23a3a);color:#fff;border:0;border-radius:6px;padding:3px 10px;font-size:12px;font-weight:500;cursor:pointer}",
+          ".csg-queued-send-all:hover{opacity:0.92}",
+          ".csg-queued-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:8px;background:var(--muted,rgba(255,255,255,0.04));border:1px solid var(--border,rgba(255,255,255,0.06));font-size:12px}",
+          ".csg-queued-text{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+          ".csg-queued-actions{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}",
+          ".csg-queued-btn{border:1px solid var(--border,rgba(255,255,255,0.08));background:transparent;color:var(--secondary-foreground,#bcbdc6);font-size:11px;line-height:16px;padding:2px 6px;border-radius:6px;cursor:pointer}",
+          ".csg-queued-btn:hover{background:var(--secondary,rgba(255,255,255,0.08));color:var(--foreground,#fff)}",
+          ".csg-palette-popover{position:absolute;left:0;bottom:calc(100% + 8px);width:min(440px,100%);max-height:280px;display:flex;flex-direction:column;padding:6px;border-radius:12px;border:1px solid var(--glass-border,rgba(255,255,255,0.14));background:color-mix(in srgb,var(--agy-theme-bg,var(--glass,#131317)) 86%,transparent);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);box-shadow:inset 0 1px 0 rgba(255,255,255,0.085),0 12px 32px rgba(0,0,0,0.45);color:var(--foreground,#fff);z-index:2147482000;box-sizing:border-box}",
+          ".csg-palette-header{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 6px;font-size:11px;font-weight:500;color:var(--muted-foreground,#87888f);border-bottom:1px solid var(--border,rgba(255,255,255,0.06));margin-bottom:4px}",
+          ".csg-palette-list{overflow-y:auto;display:flex;flex-direction:column;gap:2px}",
+          ".csg-palette-item{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:var(--foreground,#fff);font-size:13px;line-height:18px;text-align:left;cursor:pointer}",
+          ".csg-palette-item:hover,.csg-palette-item[aria-selected='true']{background:var(--secondary,rgba(255,255,255,0.08));box-shadow:inset 0 0 0 1px var(--border,rgba(255,255,255,0.08))}",
+          ".csg-palette-item-main{display:flex;flex-direction:column;min-width:0;flex:1}",
+          ".csg-palette-item-title{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+          ".csg-palette-item-desc{font-size:11px;line-height:15px;color:var(--muted-foreground,#87888f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+          ".csg-palette-item-kind{font-size:11px;padding:1px 6px;border-radius:9999px;background:var(--muted,rgba(255,255,255,0.06));color:var(--muted-foreground,#87888f);flex-shrink:0}",
+          ".csg-error-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;padding:8px 10px;border-radius:12px;border:1px solid rgba(234,67,53,0.35);background:color-mix(in srgb,#2a1215 84%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--foreground,#fff);font-size:12px;line-height:18px}",
+          ".csg-error-banner-body{min-width:0;flex:1}",
+          ".csg-error-banner-title{font-weight:500}",
+          ".csg-error-banner-msg{color:var(--secondary-foreground,#bcbdc6)}",
+          ".csg-error-banner-actions{display:inline-flex;align-items:center;gap:6px;flex-shrink:0}",
+          ".csg-error-btn{border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:var(--foreground,#fff);font-size:12px;padding:3px 8px;border-radius:8px;cursor:pointer}"
+        ].join("\n");
+        document.head.appendChild(st);
+      }
+      const apiBase = window.location.hostname === "cantseegravity.int.eli.gift"
+        ? "https://cantseegravity.env.int.eli.gift"
+        : "";
+      const palette = new CsgComposerPalette({ apiBase });
       palette.attach(shellPrompt, document.getElementById("agent-input-box") || shellPrompt.closest(".surface-composer"));
       window.csgComposerPalette = palette;
     }

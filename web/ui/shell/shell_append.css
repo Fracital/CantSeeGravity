@@ -702,25 +702,27 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   scrollbar-width: thin;
 }
 
-/* 1:1 chat thread margins & bubbles aligned with #agent-input-box (#1616 item 1) */
+/* 1:1 chat thread margins & bubbles aligned with #agent-input-box (#1616 item 1, #1658) */
 .csg-live-chat-thread {
-  max-width: 768px;
+  max-width: max(30vw, var(--max-conversation-width, 48rem));
   width: 100%;
   margin: 0 auto;
-  padding: 24px 16px 32px;
+  padding: 24px 0 32px;
   display: flex;
   flex-direction: column;
   gap: 16px;
+  text-align: left;
   box-sizing: border-box;
 }
 
 .csg-live-chat-thread .csg-msg-user {
   align-self: flex-end;
-  max-width: 82%;
-  padding: 10px 14px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  max-width: 80%;
+  text-align: left;
+  border-radius: 12px;
+  padding: 8px 12px;
+  background: var(--card, rgba(255, 255, 255, 0.06));
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.08));
   color: var(--foreground, #fbf3e4);
   font-size: 14px;
   line-height: 22px;
@@ -730,15 +732,24 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
 .csg-live-chat-thread .csg-msg-assistant {
   align-self: flex-start;
   width: 100%;
-  padding: 4px 2px;
+  padding: 0;
+  text-align: left;
   background: transparent;
   color: var(--foreground, #fbf3e4);
   font-size: 14px;
-  line-height: 22px;
+  line-height: 1.6;
   word-break: break-word;
 }
 
-/* Unboxed subtle shimmer status line (zero border/box, #1650 item 3) */
+.csg-live-chat-thread .csg-tool-group-collapsible,
+.csg-live-chat-thread .csg-tool-group-summary,
+.csg-live-chat-thread .csg-icon-actions {
+  margin-left: 0;
+  padding-left: 0;
+  text-align: left;
+}
+
+/* Unboxed subtle shimmer status line (zero border/box, #1650 item 3, #1658) */
 @keyframes csgExploringShimmer {
   0% { background-position: 120% 0; }
   100% { background-position: -120% 0; }
@@ -749,7 +760,9 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 0;
+  margin-left: 0;
+  padding: 2px 0 2px 0;
+  text-align: left;
   border: 0;
   background: transparent;
   font-size: 13px;
