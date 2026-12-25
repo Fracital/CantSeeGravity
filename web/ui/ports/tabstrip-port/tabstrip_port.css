@@ -17,7 +17,6 @@
   --agy-tabstrip-fg: var(--agy-theme-fg, #f3f4f6);
   --agy-tabstrip-muted: color-mix(in srgb, var(--agy-theme-fg, #f3f4f6) 76%, transparent);
   --agy-tabstrip-accent: var(--agy-theme-accent, #8ab4f8);
-  --agy-tabstrip-activity-dot: #ef4444;
   --agy-tabstrip-close-hover: #e81123;
 }
 
@@ -257,21 +256,6 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] [data-testid="legac
   color: var(--agy-tabstrip-fg);
   border-color: color-mix(in srgb, var(--agy-tabstrip-accent) 42%, var(--agy-tabstrip-border));
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.22);
-}
-
-/* Active tab red activity dot */
-.agy-tab-activity-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--agy-tabstrip-activity-dot, #ef4444);
-  flex: 0 0 auto;
-  display: none;
-  box-shadow: 0 0 6px color-mix(in srgb, var(--agy-tabstrip-activity-dot, #ef4444) 60%, transparent);
-}
-
-.agy-tab[data-active="1"] .agy-tab-activity-dot {
-  display: inline-block;
 }
 
 .agy-tab-title {

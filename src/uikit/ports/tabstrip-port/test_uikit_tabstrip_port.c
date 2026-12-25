@@ -61,7 +61,7 @@ int main(void)
 	CHECK(surf != NULL);
 	CHECK(strcmp(surf->name, "tabstrip-port") == 0);
 	CHECK(surf->node_count == 11u);
-	CHECK(surf->token_count == 12u);
+	CHECK(surf->token_count == 11u);
 	CHECK(surf->event_count == 8u);
 	CHECK(glyphs != NULL && glyph_count == 10u);
 	CHECK(rects != NULL && rect_count == 13u);
@@ -93,23 +93,23 @@ int main(void)
 	CHECK(winctrl && winctrl->x >= 1700.0f && (winctrl->x + winctrl->w) <= bar->w);
 	CHECK((bar->y + bar->h) <= CSG_TABSTRIP_HEADER_ROW_Y);
 
-	/* Verify stateful controller: active tab red dot, title + age, select/close/new, win controls */
+	/* Verify stateful controller: active tab, working spinner, title + age, select/close/new, win controls */
 	csg_tabstrip_port_init(&st);
 	CHECK(st.tab_count == 13u);
-	CHECK(st.active_index == 0u);
-	CHECK(st.tabs[0].active == 1u && st.tabs[0].has_activity_dot == 1u);
-	CHECK(st.tabs[1].active == 0u && st.tabs[1].has_activity_dot == 0u);
-	CHECK(strlen(st.tabs[1].age) > 0u);
+	CHECK(st.active_index == 1u);
+	CHECK(st.tabs[1].active == 1u);
+	CHECK(st.tabs[2].working == 1u);
+	CHECK(strlen(st.tabs[0].age) > 0u);
 
 	CHECK(csg_tabstrip_port_select(&st, 2u));
 	CHECK(st.active_index == 2u);
-	CHECK(st.tabs[2].active == 1u && st.tabs[2].has_activity_dot == 1u);
-	CHECK(st.tabs[0].active == 0u && st.tabs[0].has_activity_dot == 0u);
+	CHECK(st.tabs[2].active == 1u);
+	CHECK(st.tabs[1].active == 0u);
 
 	new_idx = csg_tabstrip_port_new_tab(&st, "cantseegravity", "now");
 	CHECK(new_idx == 13);
 	CHECK(st.tab_count == 14u);
-	CHECK(st.tabs[13].active == 1u && st.tabs[13].has_activity_dot == 1u);
+	CHECK(st.tabs[13].active == 1u);
 
 	CHECK(csg_tabstrip_port_close_tab(&st, 13u));
 	CHECK(st.tab_count == 13u);

@@ -58,26 +58,26 @@ export const TABSTRIP_RECTS = Object.freeze({
   tabViewport: Object.freeze({ x: 10, y: 5, w: 1706, h: 26 }),
   tab: Object.freeze({ h: 24, maxW: 132, padLeft: 8, padRight: 22, gap: 2, radius: 6 }),
   tabClose: Object.freeze({ w: 16, h: 16, right: 3 }),
-  activityDot: Object.freeze({ d: 6 }),
+  workingRing: Object.freeze({ w: 11, h: 11 }),
   newButton: Object.freeze({ w: 26, h: 26, radius: 13 }),
   winControls: Object.freeze({ x: 1724, y: 6, w: 95, h: 24, btnW: 28, btnH: 24, gap: 2 }),
   headerRowBelow: Object.freeze({ x: 0, y: 36, w: 1829, h: 40 })
 });
 
 export const DEFAULT_TABS = Object.freeze([
-  Object.freeze({ id: 'tab-lil-xan', title: 'lil xan', age: '6m', active: true, working: false }),
-  Object.freeze({ id: 'tab-kruger', title: 'kruger', age: '8h', active: false, working: false }),
+  Object.freeze({ id: 'tab-lil-xan', title: 'lil xan', age: '13m', active: false, working: false }),
+  Object.freeze({ id: 'tab-cantseegravity', title: 'cantseegravity', age: '', active: true, working: false }),
+  Object.freeze({ id: 'tab-vibeos', title: 'vibeOS', age: '', active: false, working: true }),
+  Object.freeze({ id: 'tab-kruger', title: 'kruger', age: '2m', active: false, working: false }),
+  Object.freeze({ id: 'tab-holywisp', title: 'holyWisp', age: '', active: false, working: true }),
+  Object.freeze({ id: 'tab-powermouse', title: 'powerMouse', age: '2h', active: false, working: false }),
+  Object.freeze({ id: 'tab-holt', title: 'holt', age: '21h', active: false, working: false }),
+  Object.freeze({ id: 'tab-fracital', title: 'fracital', age: '1d', active: false, working: false }),
+  Object.freeze({ id: 'tab-poppytroppy', title: 'poppytroppy', age: '1d', active: false, working: false }),
+  Object.freeze({ id: 'tab-trolling', title: 'trolling', age: '1d', active: false, working: false }),
+  Object.freeze({ id: 'tab-estrogen', title: 'estrogen', age: '2d', active: false, working: false }),
   Object.freeze({ id: 'tab-wisp-baby', title: 'wisp.baby stuff', age: '2d', active: false, working: false }),
-  Object.freeze({ id: 'tab-holt', title: 'holt', age: '20h', active: false, working: false }),
-  Object.freeze({ id: 'tab-vibeos', title: 'vibeOS', age: '8h', active: false, working: false }),
-  Object.freeze({ id: 'tab-trolling', title: 'trolling', age: '2d', active: false, working: false }),
-  Object.freeze({ id: 'tab-fracital', title: 'fracital', age: '2d', active: false, working: false }),
-  Object.freeze({ id: 'tab-holywisp', title: 'holyWisp', age: '1m', active: false, working: true }),
-  Object.freeze({ id: 'tab-kewl', title: 'kewl', age: '2d', active: false, working: false }),
-  Object.freeze({ id: 'tab-poppytroppy', title: 'poppytroppy', age: '2d', active: false, working: false }),
-  Object.freeze({ id: 'tab-flying-gorilla', title: 'Flying Gorilla', age: '2d', active: false, working: false }),
-  Object.freeze({ id: 'tab-abstract-v2', title: 'abstract v2', age: '2d', active: false, working: false }),
-  Object.freeze({ id: 'tab-estrogen', title: 'estrogen', age: '2d', active: false, working: false })
+  Object.freeze({ id: 'tab-flying-gorilla', title: 'Flying Gorilla', age: '2d', active: false, working: false })
 ]);
 
 function escapeHtml(s) {
@@ -91,21 +91,15 @@ function escapeHtml(s) {
 export function renderTabHtml(tab) {
   const activeAttr = tab.active ? '1' : '0';
   const runningAttr = tab.working ? '1' : '0';
-  const dotHtml = '<span class="agy-tab-activity-dot" aria-hidden="true"></span>';
   const statusHtml = tab.working
-    ? `<span class="agy-tab-status agy-tab-status--working" aria-label="Working">${TABSTRIP_GLYPHS.working.svg}</span>`
-    : '';
-  const ageHtml = tab.age
-    ? `<span class="agy-tab-age">${escapeHtml(tab.age)}</span>`
-    : '';
+    ? `<span class="agy-tab-status agy-tab-status--working" data-status="working" aria-label="Working">${TABSTRIP_GLYPHS.working.svg}</span>`
+    : (tab.age ? `<span class="agy-tab-age" aria-hidden="true">${escapeHtml(tab.age)}</span>` : '');
   return (
     `<div class="agy-tab" role="tab" tabindex="0" draggable="false" data-conv-id="${escapeHtml(tab.id)}" data-tab-id="${escapeHtml(tab.id)}"` +
     ` data-active="${activeAttr}" data-running="${runningAttr}"` +
     ` aria-selected="${tab.active ? 'true' : 'false'}" title="${escapeHtml(tab.title)}">` +
-    dotHtml +
     `<span class="agy-tab-title">${escapeHtml(tab.title)}</span>` +
     statusHtml +
-    ageHtml +
     `<button type="button" class="agy-tab-close" aria-label="Close ${escapeHtml(tab.title)}" title="Close tab (unpin)">${TABSTRIP_GLYPHS.tabClose.svg}</button>` +
     '</div>'
   );

@@ -35,7 +35,6 @@ static const csg_uikit_token_t g_tabstrip_tokens[] = {
 	{ "--agy-tabstrip-fg",            "var(--agy-theme-fg, #f3f4f6)" },
 	{ "--agy-tabstrip-muted",         "color-mix(in srgb, var(--agy-theme-fg, #f3f4f6) 76%, transparent)" },
 	{ "--agy-tabstrip-accent",        "var(--agy-theme-accent, #8ab4f8)" },
-	{ "--agy-tabstrip-activity-dot",  "#ef4444" },
 	{ "--agy-tabstrip-close-hover",   "#e81123" }
 };
 
@@ -146,7 +145,7 @@ static const csg_tabstrip_rect_t g_tabstrip_rects[] = {
 	{ ".agy-tabstrip-tabs",                      10.0f,   6.0f,  1326.0f, 24.0f, "live.css:5093-5112 (flex: 0 1 auto)" },
 	{ ".agy-tab (pill)",                         10.0f,   6.0f,  100.0f,  24.0f, "live.css:5266-5288 (h=24, max-w=132)" },
 	{ ".agy-tab-close",                          91.0f,   10.0f, 16.0f,   16.0f, "live.css:5504-5525 (right=3px, 16x16)" },
-	{ ".agy-tab-activity-dot",                   16.0f,   15.0f, 6.0f,    6.0f,  "live.css:5469-5474 (6x6 red active dot)" },
+	{ ".agy-tab-status--working",                86.0f,   12.0f, 11.0f,   11.0f, "live.css:5448-5462 + live.js:10343 (11x11 spinner)" },
 	{ ".agy-tabstrip-new",                       1339.0f, 5.0f,  26.0f,   26.0f, "live.css:5545-5563 (26x26 border-radius:50%)" },
 	{ ".agy-tabstrip-actions",                   1724.0f, 6.0f,  95.0f,   24.0f, "live.css:5593-5609 (hard right group)" },
 	{ ".agy-tabstrip-wincontrols",               1724.0f, 6.0f,  95.0f,   24.0f, "live.css:4787-4794 (border-left sep)" },
@@ -204,19 +203,19 @@ typedef struct default_tab_seed {
 } default_tab_seed_t;
 
 static const default_tab_seed_t g_default_tabs[] = {
-	{ "tab-lil-xan",        "lil xan",         "6m",  1u, 1u, 0u },
-	{ "tab-kruger",         "kruger",          "8h",  0u, 0u, 0u },
+	{ "tab-lil-xan",        "lil xan",         "13m", 0u, 0u, 0u },
+	{ "tab-cantseegravity", "cantseegravity",  "",    1u, 0u, 0u },
+	{ "tab-vibeos",         "vibeOS",          "",    0u, 0u, 1u },
+	{ "tab-kruger",         "kruger",          "2m",  0u, 0u, 0u },
+	{ "tab-holywisp",       "holyWisp",        "",    0u, 0u, 1u },
+	{ "tab-powermouse",     "powerMouse",      "2h",  0u, 0u, 0u },
+	{ "tab-holt",           "holt",            "21h", 0u, 0u, 0u },
+	{ "tab-fracital",       "fracital",        "1d",  0u, 0u, 0u },
+	{ "tab-poppytroppy",    "poppytroppy",     "1d",  0u, 0u, 0u },
+	{ "tab-trolling",       "trolling",        "1d",  0u, 0u, 0u },
+	{ "tab-estrogen",       "estrogen",        "2d",  0u, 0u, 0u },
 	{ "tab-wisp-baby",      "wisp.baby stuff", "2d",  0u, 0u, 0u },
-	{ "tab-holt",           "holt",            "20h", 0u, 0u, 0u },
-	{ "tab-vibeos",         "vibeOS",          "8h",  0u, 0u, 0u },
-	{ "tab-trolling",       "trolling",        "2d",  0u, 0u, 0u },
-	{ "tab-fracital",       "fracital",        "2d",  0u, 0u, 0u },
-	{ "tab-holywisp",       "holyWisp",        "1m",  0u, 0u, 1u },
-	{ "tab-kewl",           "kewl",            "2d",  0u, 0u, 0u },
-	{ "tab-poppytroppy",    "poppytroppy",     "2d",  0u, 0u, 0u },
-	{ "tab-flying-gorilla", "Flying Gorilla",  "2d",  0u, 0u, 0u },
-	{ "tab-abstract-v2",    "abstract v2",     "2d",  0u, 0u, 0u },
-	{ "tab-estrogen",       "estrogen",        "2d",  0u, 0u, 0u }
+	{ "tab-flying-gorilla", "Flying Gorilla",  "2d",  0u, 0u, 0u }
 };
 
 const csg_uikit_surface_t *csg_uikit_tabstrip_port_surface(void)

@@ -70,7 +70,8 @@ assert.ok(TABSTRIP_RECTS.winControls.x >= 1700, 'window controls must sit hard r
 const html = renderTabstripPortHtml();
 assert.ok(html.includes('id="agy-browser-tabstrip"'));
 assert.ok(html.includes('class="agy-tabstrip agy-tabstrip--top"'));
-assert.ok(html.includes('class="agy-tab-activity-dot"'));
+assert.ok(!html.includes('agy-tab-activity-dot'), 'real live.js tabs have no left dot');
+assert.ok(html.includes('class="agy-tab-status agy-tab-status--working"'));
 assert.ok(html.includes('class="agy-tab-title"'));
 assert.ok(html.includes('class="agy-tab-age"'));
 assert.ok(html.includes('class="agy-tab-close"'));
@@ -88,7 +89,7 @@ const activeTabs = DEFAULT_TABS.filter((t) => t.active);
 assert.equal(activeTabs.length, 1);
 for (const tab of DEFAULT_TABS) {
   assert.ok(tab.title.length > 0);
-  assert.ok(tab.age.length > 0);
+  assert.ok(tab.active || tab.working || tab.age.length > 0);
 }
 
 console.log(
