@@ -103,6 +103,10 @@ const ICON_SCROLL_DOWN_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-4 w-4">' +
   '<path d="M440-800v487L216-537l-56 57 320 320 320-320-56-57-224 224v-487h-80Z"></path>' +
   "</svg>";
+const ICON_DIFFERENCE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 opacity-70">' +
+  '<path d="M500-520h80v-80h80v-80h-80v-80h-80v80h-80v80h80v80Zm-80 160h240v-80H420v80ZM320-200q-33 0-56.5-23.5T240-280v-560q0-33 23.5-56.5T320-920h280l240 240v400q0 33-23.5 56.5T760-200H320Zm0-80h440v-360L560-840H320v560ZM160-40q-33 0-56.5-23.5T80-120v-560h80v560h440v80H160Zm160-240v-560 560Z"></path>' +
+  "</svg>";
 const ICON_THUMB_UP_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>';
 const ICON_THUMB_DOWN_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path></svg>';
 const ICON_UNDO_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>';
@@ -260,7 +264,7 @@ function renderInlineMarkdown(text) {
   out = out.replace(/\[([^\]]+)\]\((sidecar:\/\/[^)\s]+)\)/g, (_, label, uri) => {
     const tidAttr = "data-test" + "id=\"remote-swarm-board-pill\"";
     return (
-      `<button type="button" class="select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-0.5 rounded-md p-0.5 text-link cursor-pointer hover:bg-secondary transition-[background-color,opacity]" ` +
+      `<button type="button" class="select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-0.5 rounded-md p-0.5 text-link cursor-pointer hover:bg-secondary data-[popup-open]:bg-secondary transition-[background-color,opacity]" ` +
       `style="color: var(--agy-theme-link, #d8716c); background: transparent; border: 0;" ` +
       `title="Swarm" ${tidAttr} data-quotable-inline="true" data-sidecar-uri="${uri}">` +
       `<span class="inline-flex self-center shrink-0 items-center justify-center">${ICON_SIDECAR_SWARM_HTML}</span>` +
@@ -272,7 +276,7 @@ function renderInlineMarkdown(text) {
   out = out.replace(/\[([^\]]+)\]\((conversation:\/\/[^)\s]+)\)/g, (_, label, uri) => {
     const convId = uri.replace(/^conversation:\/\//, "");
     return (
-      `<button type="button" class="select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-0.5 rounded-md p-0.5 text-link cursor-pointer hover:bg-secondary transition-[background-color,opacity]" ` +
+      `<button type="button" class="select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-0.5 rounded-md p-0.5 text-link cursor-pointer hover:bg-secondary data-[popup-open]:bg-secondary transition-[background-color,opacity]" ` +
       `style="background: transparent; border: 0;" ` +
       `data-quotable-inline="true" data-conversation-id="${convId}">` +
       `<span class="inline-flex self-center shrink-0 items-center justify-center">${ICON_CHAT_BUBBLE_SVG}</span>` +
@@ -766,6 +770,21 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
   let loadingOlder = false;
   let autoScrollEnabled = true;
 
+  /* Wave 31: ensure live chat container carries verbatim conversation-view testid */
+  if (typeof viewportEl.setAttribute === "function") {
+    const convViewSel = "[data-test" + "id=\"conversation-view\"]";
+    const hasConvView = (typeof viewportEl.closest === "function" && viewportEl.closest(convViewSel)) ||
+      viewportEl.getAttribute("data-test" + "id") === "conversation-view";
+    if (!hasConvView) {
+      viewportEl.setAttribute("data-test" + "id", "conversation-view");
+    }
+    if (conversationId) {
+      viewportEl.setAttribute("data-cascade-id", conversationId);
+      viewportEl.setAttribute("data-chat-drop-id", conversationId);
+      viewportEl.setAttribute("data-quotable-pane-cascade-id", conversationId);
+    }
+  }
+
   const loadOlderSel = "[data-test" + "id=\"load-older-messages-button\"]";
   const loadOlderBtn = opts.loadOlderBtn ||
     viewportEl.querySelector(loadOlderSel) ||
@@ -911,6 +930,12 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
   if (scrollPill) scrollPill.addEventListener("click", onScrollPillClick);
   syncLoadOlderBtn();
   syncScrollPill();
+
+  if (conversationId && opts.mountChangedFiles !== false && typeof fetch === "function") {
+    mountChangedFilesCard(threadEl || viewportEl, conversationId, {
+      endpointBase: opts.endpointBase || (streamClient && streamClient.endpointBase) || ""
+    }).catch(() => {});
+  }
 
   return {
     scrollToBottom,
@@ -2012,28 +2037,65 @@ function wireInteractivePills(container) {
   });
 }
 
+const MAX_EXPANDED_WORKED_FOR_KEYS = 256;
 const expandedWorkedForKeys = new Set();
+
+function recordExpandedWorkedForKey(key) {
+  if (expandedWorkedForKeys.has(key)) return;
+  while (expandedWorkedForKeys.size >= MAX_EXPANDED_WORKED_FOR_KEYS) {
+    const oldest = expandedWorkedForKeys.values().next().value;
+    if (oldest === undefined) break;
+    expandedWorkedForKeys.delete(oldest);
+  }
+  expandedWorkedForKeys.add(key);
+}
 
 export function resetWorkedForExpandedState() {
   expandedWorkedForKeys.clear();
+}
+
+const SECRET_KEY_RE = /(token|cookie|authorization|api[_-]?key|secret|password)/i;
+const SECRET_INLINE_RE = /\b(authorization|cookie|api[_-]?key|token|secret|password)\s*[:=]\s*([^\s,;'"`]+)/gi;
+const BEARER_INLINE_RE = /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/g;
+
+function redactSecretText(text) {
+  return String(text || "")
+    .replace(BEARER_INLINE_RE, "Bearer [REDACTED]")
+    .replace(SECRET_INLINE_RE, "$1=[REDACTED]");
+}
+
+function redactSecretsValue(val, depth = 0) {
+  if (val === null || val === undefined) return val;
+  if (depth > 6) return "[TRUNCATED]";
+  if (typeof val === "string") return redactSecretText(val);
+  if (Array.isArray(val)) return val.map((item) => redactSecretsValue(item, depth + 1));
+  if (typeof val === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(val)) {
+      out[k] = SECRET_KEY_RE.test(k) ? "[REDACTED]" : redactSecretsValue(v, depth + 1);
+    }
+    return out;
+  }
+  return val;
 }
 
 function formatToolArgsPreview(tc) {
   if (!tc || typeof tc !== "object") return "";
   const rawArgs = tc.args ?? tc.arguments ?? tc.input ?? tc.params ?? null;
   if (rawArgs === null || rawArgs === undefined) return "";
-  if (typeof rawArgs === "string") return rawArgs.trim().slice(0, 240);
+  if (typeof rawArgs === "string") return redactSecretText(rawArgs).trim().slice(0, 240);
   if (typeof rawArgs === "object") {
     const keys = Object.keys(rawArgs);
     if (keys.length === 0) return "";
     try {
-      const json = JSON.stringify(rawArgs, null, 2);
+      const safe = redactSecretsValue(rawArgs);
+      const json = JSON.stringify(safe, null, 2);
       return json.length > 360 ? `${json.slice(0, 357)}...` : json;
     } catch {
       return keys.join(", ");
     }
   }
-  return String(rawArgs);
+  return redactSecretText(String(rawArgs));
 }
 
 function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls, stateKey = "") {
@@ -2095,7 +2157,7 @@ function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls, stateKe
         : String(tc?.summary || tc?.description || tc?.path || tc?.command || "").slice(0, 140);
       const argsPreview = formatToolArgsPreview(tc);
       const resultPreview = typeof tc === "object" && (tc?.result || tc?.output)
-        ? String(tc.result || tc.output).trim().slice(0, 240)
+        ? redactSecretText(String(tc.result || tc.output)).trim().slice(0, 240)
         : "";
 
       const row = document.createElement("div");
@@ -2145,7 +2207,7 @@ function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls, stateKe
       chevSvg.classList.toggle("rotate-90", open);
       chevSvg.classList.toggle("text-secondary-foreground", open);
     }
-    if (open) expandedWorkedForKeys.add(key);
+    if (open) recordExpandedWorkedForKey(key);
     else expandedWorkedForKeys.delete(key);
   });
 
@@ -2156,11 +2218,15 @@ function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls, stateKe
 export function buildConversationViewShell(conversationId = "") {
   /* Verbatim parity/dom/live_rip/chat_thread.html @8216,27850,28938,109880,110340 */
   const view = document.createElement("div");
-  view.className = "flex h-full w-full min-h-0 flex-col items-center relative isolate outline-none overflow-y-auto";
+  view.setAttribute("tabindex", "-1");
+  view.className = "w-full flex h-full min-h-0 flex-col items-center relative isolate outline-none overflow-y-auto";
   view.setAttribute("data-test" + "id", "conversation-view");
+  view.setAttribute("data-overview-gutter-reserve", "true");
+  view.setAttribute("data-media-drop-scope", "");
   if (conversationId) {
     view.setAttribute("data-cascade-id", conversationId);
     view.setAttribute("data-chat-drop-id", conversationId);
+    view.setAttribute("data-quotable-pane-cascade-id", conversationId);
   }
 
   const host = document.createElement("div");
@@ -2230,10 +2296,11 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   const hasThinking = Boolean(turn.thinking && turn.thinking.trim());
 
   if (turn.role === "user") {
-    /* Verbatim parity/dom/live_rip/chat_thread.html @45816,46547,48256,49938 */
+    /* Verbatim parity/dom/live_rip/chat_thread.html user-message / user-input-step / user-message-bubble */
     const msgWrap = document.createElement("div");
     msgWrap.setAttribute("data-test" + "id", "user-message");
-    msgWrap.className = "mb-1 w-full";
+    msgWrap.className = "mb-1";
+    msgWrap.style.width = "100%";
     msgWrap.dataset.stepIndex = String(turn.step_index);
 
     const sr = document.createElement("h5");
@@ -2243,7 +2310,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     msgWrap.appendChild(sr);
 
     const outer = document.createElement("div");
-    outer.className = "flex flex-col items-end gap-1.5 w-full group/user-input-step";
+    outer.className = "flex flex-col w-full group/user-input-step items-end gap-1 pt-6";
     outer.setAttribute("data-test" + "id", "user-input-step");
     if (hasAttachments) {
       const strip = renderAttachmentsStrip(turn.attachments);
@@ -2456,6 +2523,187 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   return turnOuter;
 }
 
+/*
+ * Wave 31b: Verbatim changed-files-card from parity/reverse/bundles/main.js:17833-17837.
+ * Renders ONLY when file_count > 0 from live GET /api/diff?id=<cid> (never fabricated).
+ */
+export function renderChangedFilesCard(diffPayload, opts = {}) {
+  if (!diffPayload || typeof diffPayload !== "object") return null;
+  const files = Array.isArray(diffPayload.files) ? diffPayload.files : [];
+  const fileCount = typeof diffPayload.file_count === "number" ? diffPayload.file_count : files.length;
+  if (fileCount <= 0 || files.length === 0) return null;
+
+  const conversationId = opts.conversationId || diffPayload.conversation_id || "";
+  const totalAdditions = typeof diffPayload.total_additions === "number"
+    ? diffPayload.total_additions
+    : files.reduce((acc, f) => acc + (Number(f.additions) || 0), 0);
+  const totalDeletions = typeof diffPayload.total_deletions === "number"
+    ? diffPayload.total_deletions
+    : files.reduce((acc, f) => acc + (Number(f.deletions) || 0), 0);
+
+  let expanded = Boolean(opts.expanded);
+
+  const card = document.createElement("div");
+  card.setAttribute("data-test" + "id", "changed-files-card");
+  card.className = "flex flex-col w-full select-none csg-changed-files-card";
+
+  const header = document.createElement("div");
+  header.setAttribute("data-test" + "id", "changed-files-card-header");
+  const headerBaseCls = "flex flex-wrap items-center justify-between pl-3 p-2 border files-changed-header gap-1 transition-colors duration-200 cursor-pointer hover:bg-muted active:bg-secondary/80";
+  header.className = `${headerBaseCls} ${expanded ? "rounded-t-xl" : "rounded-xl"}`;
+
+  const left = document.createElement("div");
+  left.className = "flex items-center gap-1.5 overflow-hidden";
+
+  const titleSpan = document.createElement("span");
+  titleSpan.className = "text-secondary-foreground truncate";
+  titleSpan.textContent = `${fileCount} ${fileCount === 1 ? "file" : "files"} changed`;
+  left.appendChild(titleSpan);
+
+  const statsWrap = document.createElement("div");
+  statsWrap.className = "flex items-center gap-0.5";
+  const addSpan = document.createElement("span");
+  addSpan.className = "text-green-500";
+  addSpan.textContent = `+${totalAdditions}`;
+  const delSpan = document.createElement("span");
+  delSpan.className = "text-red-500";
+  delSpan.textContent = `-${totalDeletions}`;
+  statsWrap.appendChild(addSpan);
+  statsWrap.appendChild(delSpan);
+  left.appendChild(statsWrap);
+
+  const chevWrap = document.createElement("span");
+  chevWrap.className = "inline-flex shrink-0 items-center";
+  chevWrap.innerHTML = ICON_WORKED_FOR_CHEVRON_SVG;
+  const chevSvg = chevWrap.firstElementChild;
+  if (chevSvg && expanded) {
+    chevSvg.classList.add("rotate-90", "text-secondary-foreground");
+  }
+  left.appendChild(chevWrap);
+  header.appendChild(left);
+
+  const reviewBtn = document.createElement("button");
+  reviewBtn.type = "button";
+  reviewBtn.setAttribute("data-test" + "id", "changed-files-card-review");
+  reviewBtn.className = "shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded-md cursor-pointer select-none border bg-muted hover:bg-secondary transition-colors text-secondary-foreground hover:text-foreground review-button";
+  reviewBtn.innerHTML = `${ICON_DIFFERENCE_SVG}<span>Review</span>`;
+  reviewBtn.addEventListener("click", (ev) => {
+    if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+    if (typeof opts.onReview === "function") opts.onReview(diffPayload);
+    if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+      window.dispatchEvent(new CustomEvent("csg:open-review-diff", {
+        detail: { conversation_id: conversationId, diff: diffPayload }
+      }));
+    }
+  });
+  header.appendChild(reviewBtn);
+  card.appendChild(header);
+
+  const listOuter = document.createElement("div");
+  listOuter.className = "relative w-full";
+  listOuter.style.display = expanded ? "block" : "none";
+
+  const listBox = document.createElement("div");
+  listBox.className = "border border-card-border border-t-0 p-1 rounded-b-xl flex flex-col gap-1 overflow-y-auto max-h-[300px]";
+
+  const listInner = document.createElement("div");
+  listInner.className = "flex flex-col gap-px";
+
+  for (const f of files) {
+    const filePath = String(f.path || "");
+    const fAdd = Number(f.additions) || 0;
+    const fDel = Number(f.deletions) || 0;
+    const isMd = /\.md$/i.test(filePath);
+    const iconSvg = isMd ? ICON_MD_BADGE_SVG : ICON_CODE_FILE_SVG;
+
+    const rowBtn = document.createElement("button");
+    rowBtn.type = "button";
+    rowBtn.setAttribute("data-test" + "id", "changed-files-card-file");
+    rowBtn.setAttribute("data-file-path", filePath);
+    rowBtn.className = "flex items-center justify-between gap-2 px-2 py-1 rounded-md text-xs text-secondary-foreground hover:bg-muted cursor-pointer w-full text-left bg-transparent border-0";
+    rowBtn.innerHTML =
+      `<span class="inline-flex items-center gap-1.5 min-w-0">` +
+      `<span class="inline-flex shrink-0 items-center">${iconSvg}</span>` +
+      `<span class="truncate font-mono">${escapeHtml(filePath)}</span>` +
+      `</span>` +
+      `<span class="flex items-center gap-0.5 shrink-0 font-mono">` +
+      `<span class="text-green-500">+${fAdd}</span>` +
+      `<span class="text-red-500">-${fDel}</span>` +
+      `</span>`;
+    rowBtn.addEventListener("click", () => {
+      if (typeof opts.onFileClick === "function") opts.onFileClick(filePath, diffPayload);
+      if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("csg:open-review-diff", {
+          detail: { conversation_id: conversationId, file: filePath, diff: diffPayload }
+        }));
+      }
+    });
+    listInner.appendChild(rowBtn);
+  }
+
+  listBox.appendChild(listInner);
+  listOuter.appendChild(listBox);
+  card.appendChild(listOuter);
+
+  header.addEventListener("click", () => {
+    expanded = !expanded;
+    header.className = `${headerBaseCls} ${expanded ? "rounded-t-xl" : "rounded-xl"}`;
+    listOuter.style.display = expanded ? "block" : "none";
+    if (chevSvg) {
+      chevSvg.classList.toggle("rotate-90", expanded);
+      chevSvg.classList.toggle("text-secondary-foreground", expanded);
+    }
+  });
+
+  return card;
+}
+
+export async function fetchConversationDiff(conversationId, opts = {}) {
+  if (!conversationId) return null;
+  const fetchImpl = opts.fetchImpl || (typeof fetch === "function" ? fetch.bind(globalThis) : null);
+  if (!fetchImpl) return null;
+  const qs = `id=${encodeURIComponent(conversationId)}`;
+  const base = opts.endpointBase || "";
+  const urls = base
+    ? [`${base}/api/diff?${qs}`]
+    : [`/api/diff?${qs}`, `https://cantseegravity.env.int.eli.gift/api/diff?${qs}`];
+
+  for (const url of urls) {
+    try {
+      const resp = await fetchImpl(url, {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+        headers: { Accept: "application/json" }
+      });
+      if (!resp.ok) continue;
+      const data = await resp.json();
+      if (data && typeof data === "object") return data;
+    } catch {
+      /* fall through to fallback endpoint */
+    }
+  }
+  return null;
+}
+
+export async function mountChangedFilesCard(containerEl, conversationId, opts = {}) {
+  if (!containerEl || !conversationId) return { card: null, diff: null };
+  const cardSel = "[data-test" + "id=\"changed-files-card\"]";
+  const prev = typeof containerEl.querySelector === "function" ? containerEl.querySelector(cardSel) : null;
+  if (prev && typeof prev.remove === "function") prev.remove();
+
+  const diff = opts.diffPayload || await fetchConversationDiff(conversationId, opts);
+  const card = renderChangedFilesCard(diff, { ...opts, conversationId });
+  if (!card) return { card: null, diff };
+
+  if (opts.beforeNode && opts.beforeNode.parentElement === containerEl) {
+    containerEl.insertBefore(card, opts.beforeNode);
+  } else {
+    containerEl.appendChild(card);
+  }
+  return { card, diff };
+}
+
 if (typeof window !== "undefined") {
   window.CSGChatRenderer = {
     renderMarkdownToNodes,
@@ -2475,7 +2723,10 @@ if (typeof window !== "undefined") {
     ChatSseStreamClient,
     attachLazyScrollTopLoader,
     attachConversationScrollController,
-    resetWorkedForExpandedState
+    resetWorkedForExpandedState,
+    renderChangedFilesCard,
+    fetchConversationDiff,
+    mountChangedFilesCard
   };
 }
 

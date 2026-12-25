@@ -1058,3 +1058,18 @@ strong .csg-inline-code,
 .csg-scroll-to-bottom-btn:hover {
   background: var(--secondary, rgb(42 42 48 / 0.95));
 }
+
+/* Wave 31b: verbatim changed-files-card spacing */
+.csg-changed-files-card {
+  margin-top: 8px;
+  margin-bottom: 4px;
+}
+
+.csg-changed-files-card .files-changed-header {
+  border-color: var(--card-border, rgb(255 255 255 / 0.1));
+  background: var(--card, rgb(255 255 255 / 0.03));
+}
+
+.csg-changed-files-card .review-button {
+  border-color: var(--border, rgb(255 255 255 / 0.12));
+}
