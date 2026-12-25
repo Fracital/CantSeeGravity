@@ -64,21 +64,8 @@ export const TABSTRIP_RECTS = Object.freeze({
   headerRowBelow: Object.freeze({ x: 0, y: 36, w: 1829, h: 40 })
 });
 
-export const DEFAULT_TABS = Object.freeze([
-  Object.freeze({ id: 'tab-lil-xan', title: 'lil xan', age: '13m', active: false, working: false }),
-  Object.freeze({ id: 'tab-cantseegravity', title: 'cantseegravity', age: '', active: true, working: false }),
-  Object.freeze({ id: 'tab-vibeos', title: 'vibeOS', age: '', active: false, working: true }),
-  Object.freeze({ id: 'tab-kruger', title: 'kruger', age: '2m', active: false, working: false }),
-  Object.freeze({ id: 'tab-holywisp', title: 'holyWisp', age: '', active: false, working: true }),
-  Object.freeze({ id: 'tab-powermouse', title: 'powerMouse', age: '2h', active: false, working: false }),
-  Object.freeze({ id: 'tab-holt', title: 'holt', age: '21h', active: false, working: false }),
-  Object.freeze({ id: 'tab-fracital', title: 'fracital', age: '1d', active: false, working: false }),
-  Object.freeze({ id: 'tab-poppytroppy', title: 'poppytroppy', age: '1d', active: false, working: false }),
-  Object.freeze({ id: 'tab-trolling', title: 'trolling', age: '1d', active: false, working: false }),
-  Object.freeze({ id: 'tab-estrogen', title: 'estrogen', age: '2d', active: false, working: false }),
-  Object.freeze({ id: 'tab-wisp-baby', title: 'wisp.baby stuff', age: '2d', active: false, working: false }),
-  Object.freeze({ id: 'tab-flying-gorilla', title: 'Flying Gorilla', age: '2d', active: false, working: false })
-]);
+/* Zero hardcoded conversations: tabs are populated strictly from live runtime state. */
+export const DEFAULT_TABS = Object.freeze([]);
 
 function escapeHtml(s) {
   return String(s)
@@ -188,11 +175,10 @@ export function mountTabstripPort(container, opts = {}) {
   }
 
   function closeTab(id) {
-    if (state.tabs.length <= 1) return;
     const idx = state.tabs.findIndex((t) => t.id === id);
     if (idx < 0) return;
     const [removed] = state.tabs.splice(idx, 1);
-    if (removed.active) {
+    if (removed.active && state.tabs.length > 0) {
       const nextIdx = Math.min(idx, state.tabs.length - 1);
       state.tabs[nextIdx].active = true;
     }

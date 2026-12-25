@@ -66,32 +66,34 @@ assert.equal(TABSTRIP_RECTS.viewport.h, geom.viewport.h);
 assert.equal(TABSTRIP_RECTS.strip.y + TABSTRIP_RECTS.strip.h, TABSTRIP_RECTS.headerRowBelow.y);
 assert.ok(TABSTRIP_RECTS.winControls.x >= 1700, 'window controls must sit hard right');
 
-/* 4. Verify rendered SSR HTML structure */
-const html = renderTabstripPortHtml();
-assert.ok(html.includes('id="agy-browser-tabstrip"'));
-assert.ok(html.includes('class="agy-tabstrip agy-tabstrip--top"'));
+/* 4. Verify zero hardcoded tabs by default, and real close/working/age markup when tabs exist */
+assert.equal(DEFAULT_TABS.length, 0, 'DEFAULT_TABS must be empty (no hardcoded conversations)');
+const emptyHtml = renderTabstripPortHtml();
+assert.ok(emptyHtml.includes('id="agy-browser-tabstrip"'));
+assert.ok(emptyHtml.includes('class="agy-tabstrip agy-tabstrip--top"'));
+assert.ok(!emptyHtml.includes('class="agy-tab"'), 'empty state must not emit hardcoded tabs');
+assert.ok(emptyHtml.includes('class="agy-tabstrip-new"'));
+assert.ok(emptyHtml.includes('class="agy-tabstrip-actions"'));
+assert.ok(emptyHtml.includes('class="agy-tabstrip-wincontrols"'));
+assert.ok(emptyHtml.includes('id="agy-tabstrip-winbtn-minimize"'));
+assert.ok(emptyHtml.includes('id="agy-tabstrip-winbtn-maximize"'));
+assert.ok(emptyHtml.includes('id="agy-tabstrip-winbtn-close"'));
+assert.ok(renderWindowControlsHtml(true).includes('aria-label="Restore"'));
+
+/* 5. Verify live-state tab rendering (truncated title, working spinner or age, real X close button, no left dot) */
+const liveTabs = [
+  { id: 'conv-1', title: 'Session Alpha', age: '5m', active: false, working: false },
+  { id: 'conv-2', title: 'Session Beta', age: '', active: true, working: false },
+  { id: 'conv-3', title: 'Session Gamma', age: '', active: false, working: true }
+];
+const html = renderTabstripPortHtml({ tabs: liveTabs });
 assert.ok(!html.includes('agy-tab-activity-dot'), 'real live.js tabs have no left dot');
 assert.ok(html.includes('class="agy-tab-status agy-tab-status--working"'));
 assert.ok(html.includes('class="agy-tab-title"'));
 assert.ok(html.includes('class="agy-tab-age"'));
 assert.ok(html.includes('class="agy-tab-close"'));
-assert.ok(html.includes('class="agy-tabstrip-new"'));
-assert.ok(html.includes('class="agy-tabstrip-actions"'));
-assert.ok(html.includes('class="agy-tabstrip-wincontrols"'));
-assert.ok(html.includes('id="agy-tabstrip-winbtn-minimize"'));
-assert.ok(html.includes('id="agy-tabstrip-winbtn-maximize"'));
-assert.ok(html.includes('id="agy-tabstrip-winbtn-close"'));
-assert.ok(renderWindowControlsHtml(true).includes('aria-label="Restore"'));
-
-/* 5. Verify every default tab has title + relative age and only active tab is marked active */
-assert.equal(DEFAULT_TABS.length, 13);
-const activeTabs = DEFAULT_TABS.filter((t) => t.active);
-assert.equal(activeTabs.length, 1);
-for (const tab of DEFAULT_TABS) {
-  assert.ok(tab.title.length > 0);
-  assert.ok(tab.active || tab.working || tab.age.length > 0);
-}
+assert.ok(html.includes('M2.75 2.75l6.5 6.5M9.25 2.75l-6.5 6.5'));
 
 console.log(
-  `PASS test_tabstrip_port tabs=${DEFAULT_TABS.length} glyphs=${verbatimChecks.length} viewport=${geom.viewport.w}x${geom.viewport.h} wincontrols_x=${TABSTRIP_RECTS.winControls.x}`
+  `PASS test_tabstrip_port default_tabs=${DEFAULT_TABS.length} live_tabs=${liveTabs.length} glyphs=${verbatimChecks.length} viewport=${geom.viewport.w}x${geom.viewport.h} wincontrols_x=${TABSTRIP_RECTS.winControls.x}`
 );

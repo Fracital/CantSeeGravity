@@ -93,26 +93,26 @@ int main(void)
 	CHECK(winctrl && winctrl->x >= 1700.0f && (winctrl->x + winctrl->w) <= bar->w);
 	CHECK((bar->y + bar->h) <= CSG_TABSTRIP_HEADER_ROW_Y);
 
-	/* Verify stateful controller: active tab, working spinner, title + age, select/close/new, win controls */
+	/* Verify stateful controller starts empty (zero hardcoded tabs), adds/selects/closes cleanly */
 	csg_tabstrip_port_init(&st);
-	CHECK(st.tab_count == 13u);
-	CHECK(st.active_index == 1u);
-	CHECK(st.tabs[1].active == 1u);
-	CHECK(st.tabs[2].working == 1u);
-	CHECK(strlen(st.tabs[0].age) > 0u);
+	CHECK(st.tab_count == 0u);
 
-	CHECK(csg_tabstrip_port_select(&st, 2u));
+	CHECK(csg_tabstrip_port_new_tab(&st, "Session 1", "5m") == 0);
+	CHECK(csg_tabstrip_port_new_tab(&st, "Session 2", "1m") == 1);
+	new_idx = csg_tabstrip_port_new_tab(&st, "Session 3", "now");
+	CHECK(new_idx == 2);
+	CHECK(st.tab_count == 3u);
 	CHECK(st.active_index == 2u);
 	CHECK(st.tabs[2].active == 1u);
-	CHECK(st.tabs[1].active == 0u);
+	CHECK(strlen(st.tabs[0].age) > 0u);
 
-	new_idx = csg_tabstrip_port_new_tab(&st, "cantseegravity", "now");
-	CHECK(new_idx == 13);
-	CHECK(st.tab_count == 14u);
-	CHECK(st.tabs[13].active == 1u);
+	CHECK(csg_tabstrip_port_select(&st, 0u));
+	CHECK(st.active_index == 0u);
+	CHECK(st.tabs[0].active == 1u);
+	CHECK(st.tabs[2].active == 0u);
 
-	CHECK(csg_tabstrip_port_close_tab(&st, 13u));
-	CHECK(st.tab_count == 13u);
+	CHECK(csg_tabstrip_port_close_tab(&st, 2u));
+	CHECK(st.tab_count == 2u);
 
 	csg_tabstrip_port_win_toggle_maximize(&st);
 	CHECK(st.maximized == 1u);

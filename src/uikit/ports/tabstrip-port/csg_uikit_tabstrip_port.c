@@ -162,9 +162,9 @@ static const csg_uikit_node_t g_tabstrip_nodes[] = {
 	{ CSG_TS_NODE_BAR,          0u,                      "div",    "agy-browser-tabstrip",        "agy-tabstrip agy-tabstrip--top", "", 0.0f,    0.0f,  1829.0f, 36.0f, 0u,                    0u },
 	{ CSG_TS_NODE_VIEWPORT,     CSG_TS_NODE_BAR,         "div",    "agy-tabstrip-viewport",       "agy-tabstrip-viewport",          "", 10.0f,   4.5f,  1700.0f, 26.0f, 0u,                    0u },
 	{ CSG_TS_NODE_SCROLL_LEFT,  CSG_TS_NODE_VIEWPORT,    "button", "agy-tabstrip-scroll-left",    "agy-tabstrip-scroll-btn agy-tabstrip-scroll-btn--left",  "", 10.0f, 6.5f, 22.0f, 22.0f, CSG_TS_EV_SCROLL_LEFT,  CSG_TS_EVMASK_CLICK },
-	{ CSG_TS_NODE_TABS_TRACK,   CSG_TS_NODE_VIEWPORT,    "div",    "agy-tabstrip-tabs",           "agy-tabstrip-tabs",              "", 10.0f,   5.5f,  1425.97f, 24.0f, 0u,                   0u },
+	{ CSG_TS_NODE_TABS_TRACK,   CSG_TS_NODE_VIEWPORT,    "div",    "agy-tabstrip-tabs",           "agy-tabstrip-tabs",              "", 10.0f,   5.5f,  0.0f,    24.0f, 0u,                    0u },
 	{ CSG_TS_NODE_SCROLL_RIGHT, CSG_TS_NODE_VIEWPORT,    "button", "agy-tabstrip-scroll-right",   "agy-tabstrip-scroll-btn agy-tabstrip-scroll-btn--right", "", 1658.0f, 6.5f, 22.0f, 22.0f, CSG_TS_EV_SCROLL_RIGHT, CSG_TS_EVMASK_CLICK },
-	{ CSG_TS_NODE_NEW_BTN,      CSG_TS_NODE_VIEWPORT,    "button", "agy-tabstrip-new-btn",        "agy-tabstrip-new",               "+", 1438.97f, 4.5f, 26.0f, 26.0f, CSG_TS_EV_NEW_TAB,      CSG_TS_EVMASK_CLICK },
+	{ CSG_TS_NODE_NEW_BTN,      CSG_TS_NODE_VIEWPORT,    "button", "agy-tabstrip-new-btn",        "agy-tabstrip-new",               "+", 13.0f,   4.5f,  26.0f,   26.0f, CSG_TS_EV_NEW_TAB,      CSG_TS_EVMASK_CLICK },
 	{ CSG_TS_NODE_ACTIONS,      CSG_TS_NODE_BAR,         "div",    "agy-tabstrip-actions",        "agy-tabstrip-actions",           "", 1718.0f, 5.5f,  101.0f,  24.0f, 0u,                    0u },
 	{ CSG_TS_NODE_WINCONTROLS,  CSG_TS_NODE_ACTIONS,     "div",    "agy-tabstrip-wincontrols",    "agy-tabstrip-wincontrols",       "", 1724.0f, 5.5f,  95.0f,   24.0f, 0u,                    0u },
 	{ CSG_TS_NODE_WIN_MINIMIZE, CSG_TS_NODE_WINCONTROLS, "button", "agy-tabstrip-winbtn-minimize","agy-tabstrip-winbtn agy-tabstrip-winbtn--minimize", "", 1731.0f, 5.5f, 28.0f, 24.0f, CSG_TS_EV_WIN_MINIMIZE, CSG_TS_EVMASK_CLICK },
@@ -193,30 +193,7 @@ static const csg_uikit_surface_t g_tabstrip_surface = {
 	sizeof(g_tabstrip_events) / sizeof(g_tabstrip_events[0])
 };
 
-typedef struct default_tab_seed {
-	const char *id;
-	const char *title;
-	const char *age;
-	uint8_t     active;
-	uint8_t     has_activity_dot;
-	uint8_t     working;
-} default_tab_seed_t;
-
-static const default_tab_seed_t g_default_tabs[] = {
-	{ "tab-lil-xan",        "lil xan",         "13m", 0u, 0u, 0u },
-	{ "tab-cantseegravity", "cantseegravity",  "",    1u, 0u, 0u },
-	{ "tab-vibeos",         "vibeOS",          "",    0u, 0u, 1u },
-	{ "tab-kruger",         "kruger",          "2m",  0u, 0u, 0u },
-	{ "tab-holywisp",       "holyWisp",        "",    0u, 0u, 1u },
-	{ "tab-powermouse",     "powerMouse",      "2h",  0u, 0u, 0u },
-	{ "tab-holt",           "holt",            "21h", 0u, 0u, 0u },
-	{ "tab-fracital",       "fracital",        "1d",  0u, 0u, 0u },
-	{ "tab-poppytroppy",    "poppytroppy",     "1d",  0u, 0u, 0u },
-	{ "tab-trolling",       "trolling",        "1d",  0u, 0u, 0u },
-	{ "tab-estrogen",       "estrogen",        "2d",  0u, 0u, 0u },
-	{ "tab-wisp-baby",      "wisp.baby stuff", "2d",  0u, 0u, 0u },
-	{ "tab-flying-gorilla", "Flying Gorilla",  "2d",  0u, 0u, 0u }
-};
+/* Zero hardcoded tabs: initialized empty, populated strictly from live runtime state. */
 
 const csg_uikit_surface_t *csg_uikit_tabstrip_port_surface(void)
 {
@@ -321,29 +298,13 @@ void csg_tabstrip_port_layout_rects(csg_tabstrip_port_state_t *st)
 
 void csg_tabstrip_port_init(csg_tabstrip_port_state_t *st)
 {
-	size_t i;
-	size_t seed_count = sizeof(g_default_tabs) / sizeof(g_default_tabs[0]);
 	if (!st) {
 		return;
 	}
 	memset(st, 0, sizeof(*st));
-	if (seed_count > CSG_TABSTRIP_MAX_TABS) {
-		seed_count = CSG_TABSTRIP_MAX_TABS;
-	}
-	for (i = 0u; i < seed_count; ++i) {
-		copy_str(st->tabs[i].id, sizeof(st->tabs[i].id), g_default_tabs[i].id);
-		copy_str(st->tabs[i].title, sizeof(st->tabs[i].title), g_default_tabs[i].title);
-		copy_str(st->tabs[i].age, sizeof(st->tabs[i].age), g_default_tabs[i].age);
-		st->tabs[i].active = g_default_tabs[i].active;
-		st->tabs[i].has_activity_dot = g_default_tabs[i].has_activity_dot;
-		st->tabs[i].working = g_default_tabs[i].working;
-		if (g_default_tabs[i].active) {
-			st->active_index = (uint8_t)i;
-		}
-	}
-	st->tab_count = (uint8_t)seed_count;
-	st->next_tab_seq = (uint16_t)(seed_count + 1u);
-	csg_tabstrip_port_layout_rects(st);
+	st->tab_count = 0u;
+	st->active_index = 0u;
+	st->next_tab_seq = 1u;
 }
 
 bool csg_tabstrip_port_select(csg_tabstrip_port_state_t *st, uint8_t index)
@@ -364,17 +325,21 @@ bool csg_tabstrip_port_select(csg_tabstrip_port_state_t *st, uint8_t index)
 bool csg_tabstrip_port_close_tab(csg_tabstrip_port_state_t *st, uint8_t index)
 {
 	uint8_t i;
-	if (!st || index >= st->tab_count || st->tab_count <= 1u) {
+	if (!st || index >= st->tab_count || st->tab_count == 0u) {
 		return false;
 	}
 	for (i = index; (uint8_t)(i + 1u) < st->tab_count; ++i) {
 		st->tabs[i] = st->tabs[i + 1u];
 	}
 	st->tab_count--;
-	if (st->active_index >= st->tab_count) {
-		st->active_index = (uint8_t)(st->tab_count - 1u);
+	if (st->tab_count > 0u) {
+		if (st->active_index >= st->tab_count) {
+			st->active_index = (uint8_t)(st->tab_count - 1u);
+		}
+		csg_tabstrip_port_select(st, st->active_index);
+	} else {
+		st->active_index = 0u;
 	}
-	csg_tabstrip_port_select(st, st->active_index);
 	csg_tabstrip_port_layout_rects(st);
 	return true;
 }
