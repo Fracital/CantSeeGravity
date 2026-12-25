@@ -1,0 +1,1155 @@
+/* ==========================================================================
+ * CantSeeGravity Motion & Interaction State Stylesheet (web/ui/motion/motion.css)
+ * Hand-wired from parity/css/stylesheets/{compiled_tailwind,jetbox,live}.css,
+ * parity/css/custom_properties.json, parity/css/computed_styles.json,
+ * and parity/dom/live_dom.json. Zero npm/PostCSS/Tailwind CLI.
+ * ========================================================================== */
+
+/* --------------------------------------------------------------------------
+ * 1. Motion Custom Property Tokens
+ * Sources: compiled_tailwind.css:134-153,13822-13823,13867-13874; jetbox.css:802-809
+ * -------------------------------------------------------------------------- */
+:root {
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  --animate-spin: spin 1s linear infinite;
+  --animate-pulse: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --animate-fade-in: fade-in 0.2s ease-in-out;
+  --animate-unread-ping: unread-ping 4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  --animate-download-drop: download-drop 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-download-halo: download-halo 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-shimmer: skeleton-shimmer 1.5s ease-in-out infinite;
+  --animate-pulse-strong: pulse-strong 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --sdk-transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --sdk-transition-normal: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --sdk-transition-slow: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --focus-ring-offset-color: rgb(0 0 0 / 0.20);
+  --focus-ring-color: rgb(0 0 0 / 0.10);
+  --snow-ridge-top: -8px;
+  --snow-dismiss-top: -97px;
+}
+
+.dark, .dark-theme, .vscode-dark {
+  --focus-ring-offset-color: rgb(255 255 255 / 0.25);
+  --focus-ring-color: rgb(255 255 255 / 0.10);
+}
+
+/* --------------------------------------------------------------------------
+ * 2. All 45 Captured @keyframes (Copied Verbatim with Source Line Citations)
+ * -------------------------------------------------------------------------- */
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13065-13072 */
+@keyframes fade-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13073-13086 */
+@keyframes unread-ping {
+  0% {
+    transform: scale(0.375);
+    opacity: 0.5;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(0.375);
+    opacity: 0;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13087-13100 */
+@keyframes download-drop {
+  0% {
+    transform: translateY(-6px) scale(0.92);
+    opacity: 0.45;
+  }
+  60% {
+    transform: translateY(1.5px) scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13101-13110 */
+@keyframes download-halo {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13111-13118 */
+@keyframes agentStateDot {
+  0%, 100% {
+    opacity: 0.2;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13119-13126 */
+@keyframes agentStateCaret {
+  0%, 50%, 100% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 0;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13127-13137 */
+@keyframes mention-glow {
+  0%, 20% {
+    box-shadow: 0 0 0 1px var(--card), 0 0 0 2.5px color-mix(in srgb, var(--primary) 82%, var(--primary-foreground)), 0 0 10px 2px color-mix(in srgb, var(--primary) 50%, transparent);
+  }
+  60% {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--card) 90%, transparent), 0 0 0 2px color-mix(in srgb, var(--primary) 70%, transparent), 0 0 8px 1px color-mix(in srgb, var(--primary) 34%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent, 0 0 0 0 transparent;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13138-13148 */
+@keyframes mention-row-glow {
+  0%, 20% {
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--primary) 65%, transparent), 0 0 0 2px color-mix(in srgb, var(--primary) 28%, transparent), 0 0 12px color-mix(in srgb, var(--primary) 24%, transparent);
+  }
+  60% {
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--primary) 50%, transparent), 0 0 0 1.5px color-mix(in srgb, var(--primary) 18%, transparent), 0 0 8px color-mix(in srgb, var(--primary) 16%, transparent);
+  }
+  100% {
+    box-shadow: inset 0 0 0 1px transparent, 0 0 0 0 transparent, 0 0 0 transparent;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13166-13176 */
+@keyframes message-highlight-ring {
+  0% {
+    opacity: 0;
+  }
+  8%, 68% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13267-13274 */
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13300-13307 */
+@keyframes shimmer-text-mask {
+  0% {
+    transform: translateX(-50%);
+  }
+  68.1818%, 100% {
+    transform: translateX(0);
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13308-13315 */
+@keyframes shimmer-text-content {
+  0% {
+    transform: translateX(50%);
+  }
+  68.1818%, 100% {
+    transform: translateX(0);
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13370-13470 */
+@keyframes agentStateDotTick {
+  0% {
+    opacity: 0.20;
+  }
+  3.125% {
+    opacity: 0.24;
+  }
+  6.25% {
+    opacity: 0.31;
+  }
+  9.375% {
+    opacity: 0.42;
+  }
+  12.5% {
+    opacity: 0.56;
+  }
+  15.625% {
+    opacity: 0.70;
+  }
+  18.75% {
+    opacity: 0.83;
+  }
+  21.875% {
+    opacity: 0.92;
+  }
+  25% {
+    opacity: 0.98;
+  }
+  28.125% {
+    opacity: 1.00;
+  }
+  31.25% {
+    opacity: 1.00;
+  }
+  34.375% {
+    opacity: 0.99;
+  }
+  37.5% {
+    opacity: 0.97;
+  }
+  40.625% {
+    opacity: 0.95;
+  }
+  43.75% {
+    opacity: 0.92;
+  }
+  46.875% {
+    opacity: 0.89;
+  }
+  50% {
+    opacity: 0.84;
+  }
+  53.125% {
+    opacity: 0.79;
+  }
+  56.25% {
+    opacity: 0.74;
+  }
+  59.375% {
+    opacity: 0.68;
+  }
+  62.5% {
+    opacity: 0.62;
+  }
+  65.625% {
+    opacity: 0.56;
+  }
+  68.75% {
+    opacity: 0.50;
+  }
+  71.875% {
+    opacity: 0.44;
+  }
+  75% {
+    opacity: 0.39;
+  }
+  78.125% {
+    opacity: 0.34;
+  }
+  81.25% {
+    opacity: 0.30;
+  }
+  84.375% {
+    opacity: 0.27;
+  }
+  87.5% {
+    opacity: 0.24;
+  }
+  90.625% {
+    opacity: 0.22;
+  }
+  93.75% {
+    opacity: 0.21;
+  }
+  96.875% {
+    opacity: 0.20;
+  }
+  100% {
+    opacity: 0.20;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13471-13571 */
+@keyframes agentStateDotTick-q1 {
+  0% {
+    opacity: 0.98;
+  }
+  3.125% {
+    opacity: 1.00;
+  }
+  6.25% {
+    opacity: 1.00;
+  }
+  9.375% {
+    opacity: 0.99;
+  }
+  12.5% {
+    opacity: 0.97;
+  }
+  15.625% {
+    opacity: 0.95;
+  }
+  18.75% {
+    opacity: 0.92;
+  }
+  21.875% {
+    opacity: 0.89;
+  }
+  25% {
+    opacity: 0.84;
+  }
+  28.125% {
+    opacity: 0.79;
+  }
+  31.25% {
+    opacity: 0.74;
+  }
+  34.375% {
+    opacity: 0.68;
+  }
+  37.5% {
+    opacity: 0.62;
+  }
+  40.625% {
+    opacity: 0.56;
+  }
+  43.75% {
+    opacity: 0.50;
+  }
+  46.875% {
+    opacity: 0.44;
+  }
+  50% {
+    opacity: 0.39;
+  }
+  53.125% {
+    opacity: 0.34;
+  }
+  56.25% {
+    opacity: 0.30;
+  }
+  59.375% {
+    opacity: 0.27;
+  }
+  62.5% {
+    opacity: 0.24;
+  }
+  65.625% {
+    opacity: 0.22;
+  }
+  68.75% {
+    opacity: 0.21;
+  }
+  71.875% {
+    opacity: 0.20;
+  }
+  75% {
+    opacity: 0.20;
+  }
+  78.125% {
+    opacity: 0.24;
+  }
+  81.25% {
+    opacity: 0.31;
+  }
+  84.375% {
+    opacity: 0.42;
+  }
+  87.5% {
+    opacity: 0.56;
+  }
+  90.625% {
+    opacity: 0.70;
+  }
+  93.75% {
+    opacity: 0.83;
+  }
+  96.875% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0.98;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13572-13672 */
+@keyframes agentStateDotTick-q2 {
+  0% {
+    opacity: 0.84;
+  }
+  3.125% {
+    opacity: 0.79;
+  }
+  6.25% {
+    opacity: 0.74;
+  }
+  9.375% {
+    opacity: 0.68;
+  }
+  12.5% {
+    opacity: 0.62;
+  }
+  15.625% {
+    opacity: 0.56;
+  }
+  18.75% {
+    opacity: 0.50;
+  }
+  21.875% {
+    opacity: 0.44;
+  }
+  25% {
+    opacity: 0.39;
+  }
+  28.125% {
+    opacity: 0.34;
+  }
+  31.25% {
+    opacity: 0.30;
+  }
+  34.375% {
+    opacity: 0.27;
+  }
+  37.5% {
+    opacity: 0.24;
+  }
+  40.625% {
+    opacity: 0.22;
+  }
+  43.75% {
+    opacity: 0.21;
+  }
+  46.875% {
+    opacity: 0.20;
+  }
+  50% {
+    opacity: 0.20;
+  }
+  53.125% {
+    opacity: 0.24;
+  }
+  56.25% {
+    opacity: 0.31;
+  }
+  59.375% {
+    opacity: 0.42;
+  }
+  62.5% {
+    opacity: 0.56;
+  }
+  65.625% {
+    opacity: 0.70;
+  }
+  68.75% {
+    opacity: 0.83;
+  }
+  71.875% {
+    opacity: 0.92;
+  }
+  75% {
+    opacity: 0.98;
+  }
+  78.125% {
+    opacity: 1.00;
+  }
+  81.25% {
+    opacity: 1.00;
+  }
+  84.375% {
+    opacity: 0.99;
+  }
+  87.5% {
+    opacity: 0.97;
+  }
+  90.625% {
+    opacity: 0.95;
+  }
+  93.75% {
+    opacity: 0.92;
+  }
+  96.875% {
+    opacity: 0.89;
+  }
+  100% {
+    opacity: 0.84;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13673-13773 */
+@keyframes agentStateDotTick-q3 {
+  0% {
+    opacity: 0.39;
+  }
+  3.125% {
+    opacity: 0.34;
+  }
+  6.25% {
+    opacity: 0.30;
+  }
+  9.375% {
+    opacity: 0.27;
+  }
+  12.5% {
+    opacity: 0.24;
+  }
+  15.625% {
+    opacity: 0.22;
+  }
+  18.75% {
+    opacity: 0.21;
+  }
+  21.875% {
+    opacity: 0.20;
+  }
+  25% {
+    opacity: 0.20;
+  }
+  28.125% {
+    opacity: 0.24;
+  }
+  31.25% {
+    opacity: 0.31;
+  }
+  34.375% {
+    opacity: 0.42;
+  }
+  37.5% {
+    opacity: 0.56;
+  }
+  40.625% {
+    opacity: 0.70;
+  }
+  43.75% {
+    opacity: 0.83;
+  }
+  46.875% {
+    opacity: 0.92;
+  }
+  50% {
+    opacity: 0.98;
+  }
+  53.125% {
+    opacity: 1.00;
+  }
+  56.25% {
+    opacity: 1.00;
+  }
+  59.375% {
+    opacity: 0.99;
+  }
+  62.5% {
+    opacity: 0.97;
+  }
+  65.625% {
+    opacity: 0.95;
+  }
+  68.75% {
+    opacity: 0.92;
+  }
+  71.875% {
+    opacity: 0.89;
+  }
+  75% {
+    opacity: 0.84;
+  }
+  78.125% {
+    opacity: 0.79;
+  }
+  81.25% {
+    opacity: 0.74;
+  }
+  84.375% {
+    opacity: 0.68;
+  }
+  87.5% {
+    opacity: 0.62;
+  }
+  90.625% {
+    opacity: 0.56;
+  }
+  93.75% {
+    opacity: 0.50;
+  }
+  96.875% {
+    opacity: 0.44;
+  }
+  100% {
+    opacity: 0.39;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13790-13794 */
+@keyframes pulse-strong {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13795-13807 */
+@keyframes working-count-flash {
+  0% {
+    opacity: 0;
+    animation-timing-function: ease-out;
+  }
+  16% {
+    opacity: 1;
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13875-13879 */
+@keyframes onboardingIntroFadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13880-13887 */
+@keyframes onboardingIntroUnblur {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13888-13892 */
+@keyframes onboardingIntroRise {
+  from {
+    transform: translate(var(--intro-dx), var(--intro-dy));
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13893-13897 */
+@keyframes onboardingIntroWait {
+  from, to {
+    opacity: 0;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13898-13904 */
+@keyframes onboardingContentExit {
+  to {
+    opacity: 0;
+    translate: 0 -12px;
+    filter: blur(3px);
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:13905-13910 */
+@keyframes onboardingContentEnter {
+  from {
+    opacity: 0;
+    translate: 0 var(--intro-content-dy, 12px);
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:15856-15863 */
+@keyframes imageGenBananaBob {
+  0%, 50%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  25%, 75% {
+    transform: translateY(-1px) rotate(-2.5deg);
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:15864-15873 */
+@keyframes imageGenSparkTwinkle {
+  0%, 50%, 100% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+  25%, 75% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:15874-15887 */
+@keyframes imageGenSparkMiniTwinkle {
+  0%, 50%, 100% {
+    opacity: 0.85;
+    transform: scale(1.04);
+  }
+  15%, 65% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+  40%, 90% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:15888-15895 */
+@keyframes imageGenPillSheen {
+  0%, 58% {
+    transform: translateX(-130%);
+  }
+  100% {
+    transform: translateX(130%);
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:16419-16426 */
+@keyframes banked-vault-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:16427-16436 */
+@keyframes banked-vault-ripple {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:16437-16447 */
+@keyframes banked-vault-star-1 {
+  0%, 100% {
+    transform: scale(0) rotate(-20deg);
+  }
+  40% {
+    transform: scale(1) rotate(20deg);
+  }
+  80% {
+    transform: scale(0) rotate(-20deg);
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:16448-16455 */
+@keyframes banked-vault-star-2 {
+  0%, 20%, 100% {
+    transform: scale(0) rotate(-20deg);
+  }
+  60% {
+    transform: scale(1) rotate(20deg);
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:16456-16463 */
+@keyframes banked-vault-star-3 {
+  0%, 35%, 100% {
+    transform: scale(0) rotate(-20deg);
+  }
+  75% {
+    transform: scale(1) rotate(20deg);
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:16464-16471 */
+@keyframes banked-vault-row-flash {
+  0%, 100% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:16840-16844 */
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Source: parity/css/stylesheets/compiled_tailwind.css:16845-16849 */
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Source: parity/css/stylesheets/jetbox.css:1258-1267 */
+@keyframes sdk-slide-in-left {
+  from {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* Source: parity/css/stylesheets/jetbox.css:1269-1278 */
+@keyframes sdk-slide-in-right {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* Source: parity/css/stylesheets/live.css:514-521 */
+@keyframes agy-acct-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Source: parity/css/stylesheets/live.css:2039-2049 */
+@keyframes agy-collab-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+/* Source: parity/css/stylesheets/live.css:3042-3049 */
+@keyframes agy-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Source: parity/css/stylesheets/live.css:3051-3060 */
+@keyframes agy-dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Source: parity/css/stylesheets/live.css:5495-5502 */
+@keyframes agy-tab-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Source: parity/css/stylesheets/live.css:6560-6570 */
+@keyframes agy-pulse-dot {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+/* Source: parity/css/stylesheets/live.css:7343-7346 */
+@keyframes agyVoicePulse {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}
+
+/* --------------------------------------------------------------------------
+ * 3. Wired Transition & Animation Rules for Captured Surfaces
+ * -------------------------------------------------------------------------- */
+
+/* Shell panes & header clusters (parity/dom/live_dom.json inline styles) */
+[data-csg-motion="pane-resize"] {
+  transition: width 500ms var(--ease-expo-out), height 500ms var(--ease-expo-out);
+}
+[data-csg-motion="pane-visibility"] {
+  transition: width 500ms var(--ease-expo-out), height 500ms var(--ease-expo-out), visibility 500ms step-end;
+}
+[data-csg-motion="header-left"] {
+  transition: padding-left 500ms var(--ease-expo-out);
+}
+[data-csg-motion="header-right"] {
+  transition: padding-right 500ms var(--ease-expo-out), opacity 80ms ease-out;
+}
+[data-csg-motion="sidebar-divider"] {
+  transition: background-color 150ms;
+}
+[data-csg-motion="composer-drawer"] {
+  transition: height 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-csg-motion="composer-grid"] {
+  transition-property: grid-template-rows;
+  transition-duration: 300ms;
+  transition-timing-function: var(--ease-expo-out);
+}
+
+/* Working agent 4-dot staggered indicator (live_dom.json inline + compiled_tailwind.css:13111) */
+[data-csg-motion="agent-dot-0"] { width: 4px; height: 4px; animation: 1.4s ease-in-out 0s infinite normal none running agentStateDot; }
+[data-csg-motion="agent-dot-1"] { width: 4px; height: 4px; animation: 1.4s ease-in-out -1.05s infinite normal none running agentStateDot; }
+[data-csg-motion="agent-dot-2"] { width: 4px; height: 4px; animation: 1.4s ease-in-out -0.35s infinite normal none running agentStateDot; }
+[data-csg-motion="agent-dot-3"] { width: 4px; height: 4px; animation: 1.4s ease-in-out -0.7s infinite normal none running agentStateDot; }
+
+/* Core animation utility classes (compiled_tailwind.css:137-153,14155) */
+.animate-spin { animation: var(--animate-spin); }
+.animate-pulse { animation: var(--animate-pulse); }
+.animate-fade-in { animation: var(--animate-fade-in); }
+.animate-unread-ping { animation: var(--animate-unread-ping); }
+.animate-download-drop { animation: var(--animate-download-drop); }
+.animate-download-halo { animation: var(--animate-download-halo); }
+.animate-shimmer { animation: var(--animate-shimmer); }
+.animate-pulse-strong { animation: var(--animate-pulse-strong); }
+.animate-slideIn { transition: opacity 150ms var(--ease-expo-out), transform 150ms var(--ease-expo-out); }
+.ease-expo-out { transition-timing-function: var(--ease-expo-out); }
+
+/* Component transitions & animations (live.css) */
+[data-agy-account-anchor="1"] { transition: background-color 140ms ease; }
+.agy-native-chevron { transition: transform 150ms ease, opacity 150ms ease; }
+.agy-m3-account-item, .agy-m3-pool-item, .agy-mod-row, .agy-provider-row, .agy-chatgpt-model-option, [data-agy-role="ssh-pill"] { transition: background-color 120ms ease; }
+.agy-m3-remove-btn, .agy-m3-refresh-btn { transition: background-color 100ms ease, color 100ms ease, opacity 100ms ease; }
+.agy-m3-action-row, .agy-opencode-action-btn, .agy-opencode-model-row { transition: background-color 120ms ease, color 120ms ease; }
+.agy-m3-switch, .agy-provider-switch-track { transition: background-color 200ms cubic-bezier(0.4, 0, 0.2, 1); }
+.agy-m3-switch-thumb, .agy-provider-switch-track::after { transition: transform 200ms cubic-bezier(0.4, 0, 0.2, 1), background-color 200ms cubic-bezier(0.4, 0, 0.2, 1); }
+.agy-usage-bar-fill { transition: width 180ms ease; }
+.agy-collab-typing-pill { transition: opacity 220ms ease, transform 220ms ease; }
+.agy-collab-typing-dot { animation: agy-collab-pulse 1.2s ease-in-out infinite; }
+.agy-m3-refresh-btn.is-spinning svg, .agy-geminiweb-spinner { animation: agy-acct-spin 700ms linear infinite; }
+.agy-tab-status--working { animation: agy-tab-spin 0.9s linear infinite; }
+.agy-mm-mini-pane[data-running="1"] .agy-mm-mini-dot { animation: agy-pulse-dot 1.3s ease-in-out infinite; }
+#agy-add-account-backdrop, #agy-sidebar-usage-backdrop { animation: agy-fade-in 150ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)); }
+#agy-add-account-modal, #agy-sidebar-usage-modal { animation: agy-dialog-in 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)); }
+html[data-agy-voice="recording"] button[aria-label*="dictate" i] { animation: agyVoicePulse 1.35s ease-in-out infinite; }
+.agy-voice-pill[data-state="recording"] .agy-voice-pill-dot { animation: agyVoicePulse 1.1s ease-in-out infinite; }
+
+/* --------------------------------------------------------------------------
+ * 4. Interaction States (hover, focus-visible, active, selected, dragging,
+ *    loading, disabled, cursor, scrollbar)
+ * Sources: compiled_tailwind.css:13911-13955,14118-14153; computed_styles.json;
+ *          live.css:1403,1537,1639-1640
+ * -------------------------------------------------------------------------- */
+
+/* Focus-visible ring (compiled_tailwind.css:14135-14153) */
+button, input, select, textarea, a, [tabindex], .focus-within-ring {
+  transition-property: box-shadow;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  --tw-ring-offset-width: 0px;
+  --tw-ring-offset-color: var(--focus-ring-offset-color);
+  --tw-ring-color: var(--focus-ring-color);
+}
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible, [tabindex="0"]:focus-visible, [tabindex]:focus-visible, .focus-within-ring:focus-within {
+  outline: none !important;
+  --tw-ring-inset: ;
+  --tw-ring-offset-width: 1px;
+  --tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
+  --tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);
+  box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000) !important;
+}
+body .no-focus-ring:focus, body .no-focus-ring:focus-visible {
+  outline: none !important;
+  --tw-ring-offset-shadow: 0 0 #0000 !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+}
+
+/* Hover & selected (live.css:1403,1537,1639-1640; live_dom.json) */
+[data-agy-provider-model], [role="menu"] [role="menuitem"] {
+  transition: background-color 100ms ease, color 100ms ease;
+  cursor: pointer;
+}
+.agy-chatgpt-model-chip.is-selected,
+.agy-chatgpt-model-option:hover,
+.agy-chatgpt-model-option[aria-selected="true"] {
+  background-color: var(--secondary);
+  color: var(--foreground);
+}
+
+/* Disabled state (computed_styles.json:idx=812,816,879-881; live_dom.json 105x disabled:opacity-50) */
+button:disabled, [disabled], [aria-disabled="true"] {
+  cursor: not-allowed;
+}
+.agy-button:disabled, .disabled\:opacity-50:disabled {
+  opacity: 0.5;
+}
+.agy-send-button:disabled {
+  cursor: not-allowed;
+  background-color: rgba(255, 255, 255, 0.075);
+}
+
+/* Dragging & resize handles (computed_styles.json:idx=752-754) */
+.cursor-col-resize { cursor: col-resize; }
+.cursor-grab { cursor: grab; }
+.cursor-grabbing { cursor: grabbing; }
+.cursor-text { cursor: text; }
+.cursor-pointer { cursor: pointer; }
+.cursor-not-allowed { cursor: not-allowed; }
+
+/* Scrollbar treatment (compiled_tailwind.css:13911-13955,14118-14123) */
+.overlay-scrollbars *:not(.md-table-scroll):not([data-native-scrollbar])::-webkit-scrollbar,
+.jetski-scrollable-element::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+.overlay-scrollbars *:not(.md-table-scroll):not([data-native-scrollbar]),
+.jetski-scrollable-element,
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  scrollbar-gutter: auto;
+}
+[data-native-scrollbar]::-webkit-scrollbar { width: 8px; height: 8px; }
+[data-native-scrollbar]::-webkit-scrollbar-track { background: transparent; }
+[data-native-scrollbar]::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--foreground) 22%, transparent);
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: 9999px;
+}
+[data-native-scrollbar]::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--foreground) 38%, transparent);
+}
+.scrollbar-muted::-webkit-scrollbar-thumb { background-color: var(--muted); border-radius: 9999px; }
+.scrollbar-muted::-webkit-scrollbar-thumb:hover { background-color: var(--secondary); }
+
+/* --------------------------------------------------------------------------
+ * 5. Snow Ambient Layer & Optional Seasonal Santa Hat Toggle
+ * Snow engine: src/snow/csg_snow.c (Main Worker)
+ * Ambient CSS: live.css:2107-2150 (verbatim)
+ * Santa hat:   parity/screenshots/05_model_picker.png + live_dom.json inline
+ *              Off by default (DESIGN toggle: [data-csg-seasonal-hat="on"])
+ * -------------------------------------------------------------------------- */
+[data-testid="holiday-snow-overlay"] {
+  contain: layout style !important;
+  isolation: isolate !important;
+  z-index: 2 !important;
+  pointer-events: none !important;
+}
+[data-testid="holiday-snow-overlay"] > canvas {
+  will-change: transform !important;
+  transform: translateZ(0) !important;
+  backface-visibility: hidden !important;
+}
+[data-testid="holiday-frost-overlay"] {
+  contain: strict !important;
+  isolation: isolate !important;
+  z-index: 0 !important;
+  pointer-events: none !important;
+  will-change: transform !important;
+  transform: translateZ(0) !important;
+}
+[data-testid="holiday-frost-overlay"] > canvas {
+  will-change: transform !important;
+  transform: translateZ(0) !important;
+  backface-visibility: hidden !important;
+}
+[role="tooltip"],
+[data-radix-popper-content-wrapper],
+[data-floating-ui-portal],
+.react-tooltip,
+[role="alert"]:not(#agy-setup-backdrop *),
+[role="dialog"],
+[role="alertdialog"],
+[role="menu"],
+[role="listbox"] {
+  z-index: 2147482000 !important;
+}
+
+/* DESIGN: Seasonal Santa hat is strictly opt-in and OFF by default (never hardcoded). */
+[data-csg-seasonal-hat-el] {
+  display: none;
+  width: 70px;
+  transform: translate(-34px, -42px);
+  transform-origin: 62% 88%;
+  filter: drop-shadow(rgba(0, 0, 0, 0.6) 0px 5px 7px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms;
+}
+[data-csg-seasonal-hat="on"] [data-csg-seasonal-hat-el] {
+  display: block;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* --------------------------------------------------------------------------
+ * 5b. Brand Splash Animations (@ui-brand #175: loadingOverlay.js, provisionSplash.js)
+ * Note: Falling snow is driven strictly by the 1:1 Antigravity canvas engine
+ * in web/ui/motion/holiday_snow.js (ported verbatim from main.js:20745-20767)
+ * and src/snow/csg_snow.c - zero fake CSS snow dots.
+ * -------------------------------------------------------------------------- */
+@keyframes logo-pulse {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.5; }
+}
+@keyframes rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.csg-loading-logo { animation: logo-pulse 2.2s ease-in-out infinite; }
+.csg-provision-spinner { animation: rotate 1s linear infinite; }
+
+/* --------------------------------------------------------------------------
+ * 6. Reduced-Motion & .no-animations Overrides
+ * Sources: compiled_tailwind.css:10337-10352,14197-14201,15965-15970,16474-16479; live.css:7470
+ * -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .motion-reduce\:transition-none { transition-property: none !important; }
+  .motion-reduce\:duration-0 { --tw-duration: 0ms; transition-duration: 0ms !important; }
+  [data-csg-motion="agent-dot-0"],
+  [data-csg-motion="agent-dot-1"],
+  [data-csg-motion="agent-dot-2"],
+  [data-csg-motion="agent-dot-3"],
+  .animate-fade-in,
+  .animate-unread-ping,
+  .animate-shimmer,
+  .animate-pulse,
+  .animate-pulse-strong,
+  .agy-collab-typing-dot,
+  .agy-mm-mini-dot,
+  .csg-loading-logo {
+    animation: none !important;
+  }
+}
+.no-animations *,
+.no-animations *::before,
+.no-animations *::after {
+  animation: none !important;
+}

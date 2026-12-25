@@ -1,0 +1,5624 @@
+{
+  "sources": {
+    "compiled_tailwind.css": {
+      "bytes": 480591,
+      "lines": 16936,
+      "sha256_prefix": "b631f49dbb32a820"
+    },
+    "jetbox.css": {
+      "bytes": 90462,
+      "lines": 3328,
+      "sha256_prefix": "4374f81b09435b80"
+    },
+    "live.css": {
+      "bytes": 264663,
+      "lines": 9992,
+      "sha256_prefix": "3c09bc482c76ad6e"
+    },
+    "custom_properties.json": {
+      "count": 155
+    },
+    "computed_styles.json": {
+      "count": 916,
+      "captured_keys": [
+        "align-items",
+        "background-color",
+        "border-radius",
+        "border-top-color",
+        "border-top-width",
+        "box-shadow",
+        "color",
+        "cursor",
+        "display",
+        "flex-direction",
+        "font-family",
+        "font-size",
+        "font-weight",
+        "gap",
+        "height",
+        "justify-content",
+        "letter-spacing",
+        "line-height",
+        "margin-bottom",
+        "margin-left",
+        "margin-right",
+        "margin-top",
+        "max-height",
+        "max-width",
+        "min-height",
+        "min-width",
+        "opacity",
+        "overflow-x",
+        "overflow-y",
+        "padding-bottom",
+        "padding-left",
+        "padding-right",
+        "padding-top",
+        "position",
+        "width",
+        "z-index"
+      ],
+      "note": "computed_styles.json captures 36 computed properties (including cursor, opacity, overflow-x/y, box-shadow, z-index); transition and animation keys were not sampled by the capture script."
+    },
+    "live_dom.json": {
+      "nodes": 784,
+      "inline_motion_count": 19,
+      "inline_virtual_translate_count": 33
+    },
+    "geometry.json": {
+      "rects": 916,
+      "viewport": {
+        "w": 1829,
+        "h": 983
+      }
+    },
+    "controls.json": {
+      "count": 86
+    }
+  },
+  "counts": {
+    "keyframes_total": 45,
+    "keyframes_by_stylesheet": {
+      "compiled_tailwind.css": 36,
+      "jetbox.css": 2,
+      "live.css": 7
+    },
+    "animation_decls_total": 78,
+    "animation_decls_by_stylesheet": {
+      "compiled_tailwind.css": 64,
+      "jetbox.css": 2,
+      "live.css": 12
+    },
+    "transition_decls_total": 330,
+    "transition_decls_by_stylesheet": {
+      "compiled_tailwind.css": 226,
+      "jetbox.css": 20,
+      "live.css": 84
+    },
+    "cubic_bezier_occurrences": 52,
+    "cubic_bezier_unique": 18,
+    "motion_tokens_in_stylesheets": 38,
+    "inline_motion_styles_in_dom": 19,
+    "inline_virtual_translate_in_dom": 33,
+    "cursor_decls_in_stylesheets": 166,
+    "scrollbar_decls_in_stylesheets": 201,
+    "reduced_motion_decls": 67,
+    "interaction_state_decls": {
+      "loading": 84,
+      "focus": 410,
+      "hover": 593,
+      "focus-visible": 271,
+      "active": 36,
+      "disabled": 138,
+      "selected": 41,
+      "dragging": 23
+    }
+  },
+  "keyframes": [
+    {
+      "name": "fade-in",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13065,
+      "end_line": 13072,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "0%",
+          "declarations": "opacity: 0;"
+        },
+        {
+          "selector": "100%",
+          "declarations": "opacity: 1;"
+        }
+      ]
+    },
+    {
+      "name": "unread-ping",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13073,
+      "end_line": 13086,
+      "step_count": 3,
+      "steps": [
+        {
+          "selector": "0%",
+          "declarations": "transform: scale(0.375); opacity: 0.5;"
+        },
+        {
+          "selector": "50%",
+          "declarations": "transform: scale(1.25); opacity: 0;"
+        },
+        {
+          "selector": "100%",
+          "declarations": "transform: scale(0.375); opacity: 0;"
+        }
+      ]
+    },
+    {
+      "name": "download-drop",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13087,
+      "end_line": 13100,
+      "step_count": 3,
+      "steps": [
+        {
+          "selector": "0%",
+          "declarations": "transform: translateY(-6px) scale(0.92); opacity: 0.45;"
+        },
+        {
+          "selector": "60%",
+          "declarations": "transform: translateY(1.5px) scale(1.06); opacity: 1;"
+        },
+        {
+          "selector": "100%",
+          "declarations": "transform: translateY(0) scale(1); opacity: 1;"
+        }
+      ]
+    },
+    {
+      "name": "download-halo",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13101,
+      "end_line": 13110,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "0%",
+          "declarations": "transform: scale(0.65); opacity: 0.75;"
+        },
+        {
+          "selector": "100%",
+          "declarations": "transform: scale(1.45); opacity: 0;"
+        }
+      ]
+    },
+    {
+      "name": "agentStateDot",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13111,
+      "end_line": 13118,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "0%, 100%",
+          "declarations": "opacity: 0.2;"
+        },
+        {
+          "selector": "30%",
+          "declarations": "opacity: 1;"
+        }
+      ]
+    },
+    {
+      "name": "agentStateCaret",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13119,
+      "end_line": 13126,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "0%, 50%, 100%",
+          "declarations": "opacity: 1;"
+        },
+        {
+          "selector": "75%",
+          "declarations": "opacity: 0;"
+        }
+      ]
+    },
+    {
+      "name": "mention-glow",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13127,
+      "end_line": 13137,
+      "step_count": 3,
+      "steps": [
+        {
+          "selector": "0%, 20%",
+          "declarations": "box-shadow: 0 0 0 1px var(--card), 0 0 0 2.5px color-mix(in srgb, var(--primary) 82%, var(--primary-foreground)), 0 0 10px 2px color-mix(in srgb, var(--primary) 50%, transparent);"
+        },
+        {
+          "selector": "60%",
+          "declarations": "box-shadow: 0 0 0 1px color-mix(in srgb, var(--card) 90%, transparent), 0 0 0 2px color-mix(in srgb, var(--primary) 70%, transparent), 0 0 8px 1px color-mix(in srgb, var(--primary) 34%, transparent);"
+        },
+        {
+          "selector": "100%",
+          "declarations": "box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent, 0 0 0 0 transparent;"
+        }
+      ]
+    },
+    {
+      "name": "mention-row-glow",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13138,
+      "end_line": 13148,
+      "step_count": 3,
+      "steps": [
+        {
+          "selector": "0%, 20%",
+          "declarations": "box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--primary) 65%, transparent), 0 0 0 2px color-mix(in srgb, var(--primary) 28%, transparent), 0 0 12px color-mix(in srgb, var(--primary) 24%, transparent);"
+        },
+        {
+          "selector": "60%",
+          "declarations": "box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--primary) 50%, transparent), 0 0 0 1.5px color-mix(in srgb, var(--primary) 18%, transparent), 0 0 8px color-mix(in srgb, var(--primary) 16%, transparent);"
+        },
+        {
+          "selector": "100%",
+          "declarations": "box-shadow: inset 0 0 0 1px transparent, 0 0 0 0 transparent, 0 0 0 transparent;"
+        }
+      ]
+    },
+    {
+      "name": "message-highlight-ring",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13166,
+      "end_line": 13176,
+      "step_count": 3,
+      "steps": [
+        {
+          "selector": "0%",
+          "declarations": "opacity: 0;"
+        },
+        {
+          "selector": "8%, 68%",
+          "declarations": "opacity: 1;"
+        },
+        {
+          "selector": "100%",
+          "declarations": "opacity: 0;"
+        }
+      ]
+    },
+    {
+      "name": "skeleton-shimmer",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13267,
+      "end_line": 13274,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "0%",
+          "declarations": "background-position: 200% 0;"
+        },
+        {
+          "selector": "100%",
+          "declarations": "background-position: -200% 0;"
+        }
+      ]
+    },
+    {
+      "name": "shimmer-text-mask",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13300,
+      "end_line": 13307,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "0%",
+          "declarations": "transform: translateX(-50%);"
+        },
+        {
+          "selector": "68.1818%, 100%",
+          "declarations": "transform: translateX(0);"
+        }
+      ]
+    },
+    {
+      "name": "shimmer-text-content",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13308,
+      "end_line": 13315,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "0%",
+          "declarations": "transform: translateX(50%);"
+        },
+        {
+          "selector": "68.1818%, 100%",
+          "declarations": "transform: translateX(0);"
+        }
+      ]
+    },
+    {
+      "name": "agentStateDotTick",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13370,
+      "end_line": 13470,
+      "step_count": 33,
+      "steps": [
+        {
+          "selector": "0%",
+          "declarations": "opacity: 0.20;"
+        },
+        {
+          "selector": "3.125%",
+          "declarations": "opacity: 0.24;"
+        },
+        {
+          "selector": "6.25%",
+          "declarations": "opacity: 0.31;"
+        },
+        {
+          "selector": "9.375%",
+          "declarations": "opacity: 0.42;"
+        },
+        {
+          "selector": "12.5%",
+          "declarations": "opacity: 0.56;"
+        },
+        {
+          "selector": "15.625%",
+          "declarations": "opacity: 0.70;"
+        },
+        {
+          "selector": "18.75%",
+          "declarations": "opacity: 0.83;"
+        },
+        {
+          "selector": "21.875%",
+          "declarations": "opacity: 0.92;"
+        },
+        {
+          "selector": "25%",
+          "declarations": "opacity: 0.98;"
+        },
+        {
+          "selector": "28.125%",
+          "declarations": "opacity: 1.00;"
+        },
+        {
+          "selector": "31.25%",
+          "declarations": "opacity: 1.00;"
+        },
+        {
+          "selector": "34.375%",
+          "declarations": "opacity: 0.99;"
+        },
+        {
+          "selector": "37.5%",
+          "declarations": "opacity: 0.97;"
+        },
+        {
+          "selector": "40.625%",
+          "declarations": "opacity: 0.95;"
+        },
+        {
+          "selector": "43.75%",
+          "declarations": "opacity: 0.92;"
+        },
+        {
+          "selector": "46.875%",
+          "declarations": "opacity: 0.89;"
+        },
+        {
+          "selector": "50%",
+          "declarations": "opacity: 0.84;"
+        },
+        {
+          "selector": "53.125%",
+          "declarations": "opacity: 0.79;"
+        },
+        {
+          "selector": "56.25%",
+          "declarations": "opacity: 0.74;"
+        },
+        {
+          "selector": "59.375%",
+          "declarations": "opacity: 0.68;"
+        },
+        {
+          "selector": "62.5%",
+          "declarations": "opacity: 0.62;"
+        },
+        {
+          "selector": "65.625%",
+          "declarations": "opacity: 0.56;"
+        },
+        {
+          "selector": "68.75%",
+          "declarations": "opacity: 0.50;"
+        },
+        {
+          "selector": "71.875%",
+          "declarations": "opacity: 0.44;"
+        },
+        {
+          "selector": "75%",
+          "declarations": "opacity: 0.39;"
+        },
+        {
+          "selector": "78.125%",
+          "declarations": "opacity: 0.34;"
+        },
+        {
+          "selector": "81.25%",
+          "declarations": "opacity: 0.30;"
+        },
+        {
+          "selector": "84.375%",
+          "declarations": "opacity: 0.27;"
+        },
+        {
+          "selector": "87.5%",
+          "declarations": "opacity: 0.24;"
+        },
+        {
+          "selector": "90.625%",
+          "declarations": "opacity: 0.22;"
+        },
+        {
+          "selector": "93.75%",
+          "declarations": "opacity: 0.21;"
+        },
+        {
+          "selector": "96.875%",
+          "declarations": "opacity: 0.20;"
+        },
+        {
+          "selector": "100%",
+          "declarations": "opacity: 0.20;"
+        }
+      ]
+    },
+    {
+      "name": "agentStateDotTick-q1",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13471,
+      "end_line": 13571,
+      "step_count": 33,
+      "steps": [
+        {
+          "selector": "0%",
+          "declarations": "opacity: 0.98;"
+        },
+        {
+          "selector": "3.125%",
+          "declarations": "opacity: 1.00;"
+        },
+        {
+          "selector": "6.25%",
+          "declarations": "opacity: 1.00;"
+        },
+        {
+          "selector": "9.375%",
+          "declarations": "opacity: 0.99;"
+        },
+        {
+          "selector": "12.5%",
+          "declarations": "opacity: 0.97;"
+        },
+        {
+          "selector": "15.625%",
+          "declarations": "opacity: 0.95;"
+        },
+        {
+          "selector": "18.75%",
+          "declarations": "opacity: 0.92;"
+        },
+        {
+          "selector": "21.875%",
+          "declarations": "opacity: 0.89;"
+        },
+        {
+          "selector": "25%",
+          "declarations": "opacity: 0.84;"
+        },
+        {
+          "selector": "28.125%",
+          "declarations": "opacity: 0.79;"
+        },
+        {
+          "selector": "31.25%",
+          "declarations": "opacity: 0.74;"
+        },
+        {
+          "selector": "34.375%",
+          "declarations": "opacity: 0.68;"
+        },
+        {
+          "selector": "37.5%",
+          "declarations": "opacity: 0.62;"
+        },
+        {
+          "selector": "40.625%",
+          "declarations": "opacity: 0.56;"
+        },
+        {
+          "selector": "43.75%",
+          "declarations": "opacity: 0.50;"
+        },
+        {
+          "selector": "46.875%",
+          "declarations": "opacity: 0.44;"
+        },
+        {
+          "selector": "50%",
+          "declarations": "opacity: 0.39;"
+        },
+        {
+          "selector": "53.125%",
+          "declarations": "opacity: 0.34;"
+        },
+        {
+          "selector": "56.25%",
+          "declarations": "opacity: 0.30;"
+        },
+        {
+          "selector": "59.375%",
+          "declarations": "opacity: 0.27;"
+        },
+        {
+          "selector": "62.5%",
+          "declarations": "opacity: 0.24;"
+        },
+        {
+          "selector": "65.625%",
+          "declarations": "opacity: 0.22;"
+        },
+        {
+          "selector": "68.75%",
+          "declarations": "opacity: 0.21;"
+        },
+        {
+          "selector": "71.875%",
+          "declarations": "opacity: 0.20;"
+        },
+        {
+          "selector": "75%",
+          "declarations": "opacity: 0.20;"
+        },
+        {
+          "selector": "78.125%",
+          "declarations": "opacity: 0.24;"
+        },
+        {
+          "selector": "81.25%",
+          "declarations": "opacity: 0.31;"
+        },
+        {
+          "selector": "84.375%",
+          "declarations": "opacity: 0.42;"
+        },
+        {
+          "selector": "87.5%",
+          "declarations": "opacity: 0.56;"
+        },
+        {
+          "selector": "90.625%",
+          "declarations": "opacity: 0.70;"
+        },
+        {
+          "selector": "93.75%",
+          "declarations": "opacity: 0.83;"
+        },
+        {
+          "selector": "96.875%",
+          "declarations": "opacity: 0.92;"
+        },
+        {
+          "selector": "100%",
+          "declarations": "opacity: 0.98;"
+        }
+      ]
+    },
+    {
+      "name": "agentStateDotTick-q2",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13572,
+      "end_line": 13672,
+      "step_count": 33,
+      "steps": [
+        {
+          "selector": "0%",
+          "declarations": "opacity: 0.84;"
+        },
+        {
+          "selector": "3.125%",
+          "declarations": "opacity: 0.79;"
+        },
+        {
+          "selector": "6.25%",
+          "declarations": "opacity: 0.74;"
+        },
+        {
+          "selector": "9.375%",
+          "declarations": "opacity: 0.68;"
+        },
+        {
+          "selector": "12.5%",
+          "declarations": "opacity: 0.62;"
+        },
+        {
+          "selector": "15.625%",
+          "declarations": "opacity: 0.56;"
+        },
+        {
+          "selector": "18.75%",
+          "declarations": "opacity: 0.50;"
+        },
+        {
+          "selector": "21.875%",
+          "declarations": "opacity: 0.44;"
+        },
+        {
+          "selector": "25%",
+          "declarations": "opacity: 0.39;"
+        },
+        {
+          "selector": "28.125%",
+          "declarations": "opacity: 0.34;"
+        },
+        {
+          "selector": "31.25%",
+          "declarations": "opacity: 0.30;"
+        },
+        {
+          "selector": "34.375%",
+          "declarations": "opacity: 0.27;"
+        },
+        {
+          "selector": "37.5%",
+          "declarations": "opacity: 0.24;"
+        },
+        {
+          "selector": "40.625%",
+          "declarations": "opacity: 0.22;"
+        },
+        {
+          "selector": "43.75%",
+          "declarations": "opacity: 0.21;"
+        },
+        {
+          "selector": "46.875%",
+          "declarations": "opacity: 0.20;"
+        },
+        {
+          "selector": "50%",
+          "declarations": "opacity: 0.20;"
+        },
+        {
+          "selector": "53.125%",
+          "declarations": "opacity: 0.24;"
+        },
+        {
+          "selector": "56.25%",
+          "declarations": "opacity: 0.31;"
+        },
+        {
+          "selector": "59.375%",
+          "declarations": "opacity: 0.42;"
+        },
+        {
+          "selector": "62.5%",
+          "declarations": "opacity: 0.56;"
+        },
+        {
+          "selector": "65.625%",
+          "declarations": "opacity: 0.70;"
+        },
+        {
+          "selector": "68.75%",
+          "declarations": "opacity: 0.83;"
+        },
+        {
+          "selector": "71.875%",
+          "declarations": "opacity: 0.92;"
+        },
+        {
+          "selector": "75%",
+          "declarations": "opacity: 0.98;"
+        },
+        {
+          "selector": "78.125%",
+          "declarations": "opacity: 1.00;"
+        },
+        {
+          "selector": "81.25%",
+          "declarations": "opacity: 1.00;"
+        },
+        {
+          "selector": "84.375%",
+          "declarations": "opacity: 0.99;"
+        },
+        {
+          "selector": "87.5%",
+          "declarations": "opacity: 0.97;"
+        },
+        {
+          "selector": "90.625%",
+          "declarations": "opacity: 0.95;"
+        },
+        {
+          "selector": "93.75%",
+          "declarations": "opacity: 0.92;"
+        },
+        {
+          "selector": "96.875%",
+          "declarations": "opacity: 0.89;"
+        },
+        {
+          "selector": "100%",
+          "declarations": "opacity: 0.84;"
+        }
+      ]
+    },
+    {
+      "name": "agentStateDotTick-q3",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13673,
+      "end_line": 13773,
+      "step_count": 33,
+      "steps": [
+        {
+          "selector": "0%",
+          "declarations": "opacity: 0.39;"
+        },
+        {
+          "selector": "3.125%",
+          "declarations": "opacity: 0.34;"
+        },
+        {
+          "selector": "6.25%",
+          "declarations": "opacity: 0.30;"
+        },
+        {
+          "selector": "9.375%",
+          "declarations": "opacity: 0.27;"
+        },
+        {
+          "selector": "12.5%",
+          "declarations": "opacity: 0.24;"
+        },
+        {
+          "selector": "15.625%",
+          "declarations": "opacity: 0.22;"
+        },
+        {
+          "selector": "18.75%",
+          "declarations": "opacity: 0.21;"
+        },
+        {
+          "selector": "21.875%",
+          "declarations": "opacity: 0.20;"
+        },
+        {
+          "selector": "25%",
+          "declarations": "opacity: 0.20;"
+        },
+        {
+          "selector": "28.125%",
+          "declarations": "opacity: 0.24;"
+        },
+        {
+          "selector": "31.25%",
+          "declarations": "opacity: 0.31;"
+        },
+        {
+          "selector": "34.375%",
+          "declarations": "opacity: 0.42;"
+        },
+        {
+          "selector": "37.5%",
+          "declarations": "opacity: 0.56;"
+        },
+        {
+          "selector": "40.625%",
+          "declarations": "opacity: 0.70;"
+        },
+        {
+          "selector": "43.75%",
+          "declarations": "opacity: 0.83;"
+        },
+        {
+          "selector": "46.875%",
+          "declarations": "opacity: 0.92;"
+        },
+        {
+          "selector": "50%",
+          "declarations": "opacity: 0.98;"
+        },
+        {
+          "selector": "53.125%",
+          "declarations": "opacity: 1.00;"
+        },
+        {
+          "selector": "56.25%",
+          "declarations": "opacity: 1.00;"
+        },
+        {
+          "selector": "59.375%",
+          "declarations": "opacity: 0.99;"
+        },
+        {
+          "selector": "62.5%",
+          "declarations": "opacity: 0.97;"
+        },
+        {
+          "selector": "65.625%",
+          "declarations": "opacity: 0.95;"
+        },
+        {
+          "selector": "68.75%",
+          "declarations": "opacity: 0.92;"
+        },
+        {
+          "selector": "71.875%",
+          "declarations": "opacity: 0.89;"
+        },
+        {
+          "selector": "75%",
+          "declarations": "opacity: 0.84;"
+        },
+        {
+          "selector": "78.125%",
+          "declarations": "opacity: 0.79;"
+        },
+        {
+          "selector": "81.25%",
+          "declarations": "opacity: 0.74;"
+        },
+        {
+          "selector": "84.375%",
+          "declarations": "opacity: 0.68;"
+        },
+        {
+          "selector": "87.5%",
+          "declarations": "opacity: 0.62;"
+        },
+        {
+          "selector": "90.625%",
+          "declarations": "opacity: 0.56;"
+        },
+        {
+          "selector": "93.75%",
+          "declarations": "opacity: 0.50;"
+        },
+        {
+          "selector": "96.875%",
+          "declarations": "opacity: 0.44;"
+        },
+        {
+          "selector": "100%",
+          "declarations": "opacity: 0.39;"
+        }
+      ]
+    },
+    {
+      "name": "pulse-strong",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13790,
+      "end_line": 13794,
+      "step_count": 1,
+      "steps": [
+        {
+          "selector": "50%",
+          "declarations": "opacity: 0.25;"
+        }
+      ]
+    },
+    {
+      "name": "working-count-flash",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13795,
+      "end_line": 13807,
+      "step_count": 3,
+      "steps": [
+        {
+          "selector": "0%",
+          "declarations": "opacity: 0; animation-timing-function: ease-out;"
+        },
+        {
+          "selector": "16%",
+          "declarations": "opacity: 1; animation-timing-function: ease-in-out;"
+        },
+        {
+          "selector": "100%",
+          "declarations": "opacity: 0;"
+        }
+      ]
+    },
+    {
+      "name": "onboardingIntroFadeIn",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13875,
+      "end_line": 13879,
+      "step_count": 1,
+      "steps": [
+        {
+          "selector": "from",
+          "declarations": "opacity: 0;"
+        }
+      ]
+    },
+    {
+      "name": "onboardingIntroUnblur",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13880,
+      "end_line": 13887,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "from",
+          "declarations": "opacity: 1;"
+        },
+        {
+          "selector": "to",
+          "declarations": "opacity: 0;"
+        }
+      ]
+    },
+    {
+      "name": "onboardingIntroRise",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13888,
+      "end_line": 13892,
+      "step_count": 1,
+      "steps": [
+        {
+          "selector": "from",
+          "declarations": "transform: translate(var(--intro-dx), var(--intro-dy));"
+        }
+      ]
+    },
+    {
+      "name": "onboardingIntroWait",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13893,
+      "end_line": 13897,
+      "step_count": 1,
+      "steps": [
+        {
+          "selector": "from, to",
+          "declarations": "opacity: 0;"
+        }
+      ]
+    },
+    {
+      "name": "onboardingContentExit",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13898,
+      "end_line": 13904,
+      "step_count": 1,
+      "steps": [
+        {
+          "selector": "to",
+          "declarations": "opacity: 0; translate: 0 -12px; filter: blur(3px);"
+        }
+      ]
+    },
+    {
+      "name": "onboardingContentEnter",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 13905,
+      "end_line": 13910,
+      "step_count": 1,
+      "steps": [
+        {
+          "selector": "from",
+          "declarations": "opacity: 0; translate: 0 var(--intro-content-dy, 12px);"
+        }
+      ]
+    },
+    {
+      "name": "imageGenBananaBob",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 15856,
+      "end_line": 15863,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "0%, 50%, 100%",
+          "declarations": "transform: translateY(0) rotate(0deg);"
+        },
+        {
+          "selector": "25%, 75%",
+          "declarations": "transform: translateY(-1px) rotate(-2.5deg);"
+        }
+      ]
+    },
+    {
+      "name": "imageGenSparkTwinkle",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 15864,
+      "end_line": 15873,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "0%, 50%, 100%",
+          "declarations": "opacity: 0.45; transform: scale(0.8);"
+        },
+        {
+          "selector": "25%, 75%",
+          "declarations": "opacity: 1; transform: scale(1.14);"
+        }
+      ]
+    },
+    {
+      "name": "imageGenSparkMiniTwinkle",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 15874,
+      "end_line": 15887,
+      "step_count": 3,
+      "steps": [
+        {
+          "selector": "0%, 50%, 100%",
+          "declarations": "opacity: 0.85; transform: scale(1.04);"
+        },
+        {
+          "selector": "15%, 65%",
+          "declarations": "opacity: 0.45; transform: scale(0.8);"
+        },
+        {
+          "selector": "40%, 90%",
+          "declarations": "opacity: 1; transform: scale(1.14);"
+        }
+      ]
+    },
+    {
+      "name": "imageGenPillSheen",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 15888,
+      "end_line": 15895,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "0%, 58%",
+          "declarations": "transform: translateX(-130%);"
+        },
+        {
+          "selector": "100%",
+          "declarations": "transform: translateX(130%);"
+        }
+      ]
+    },
+    {
+      "name": "banked-vault-float",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 16419,
+      "end_line": 16426,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "0%, 100%",
+          "declarations": "transform: translateY(0);"
+        },
+        {
+          "selector": "50%",
+          "declarations": "transform: translateY(-2.5px);"
+        }
+      ]
+    },
+    {
+      "name": "banked-vault-ripple",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 16427,
+      "end_line": 16436,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "0%",
+          "declarations": "opacity: 0.7; transform: scale(0.8);"
+        },
+        {
+          "selector": "100%",
+          "declarations": "opacity: 0; transform: scale(1.75);"
+        }
+      ]
+    },
+    {
+      "name": "banked-vault-star-1",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 16437,
+      "end_line": 16447,
+      "step_count": 3,
+      "steps": [
+        {
+          "selector": "0%, 100%",
+          "declarations": "transform: scale(0) rotate(-20deg);"
+        },
+        {
+          "selector": "40%",
+          "declarations": "transform: scale(1) rotate(20deg);"
+        },
+        {
+          "selector": "80%",
+          "declarations": "transform: scale(0) rotate(-20deg);"
+        }
+      ]
+    },
+    {
+      "name": "banked-vault-star-2",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 16448,
+      "end_line": 16455,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "0%, 20%, 100%",
+          "declarations": "transform: scale(0) rotate(-20deg);"
+        },
+        {
+          "selector": "60%",
+          "declarations": "transform: scale(1) rotate(20deg);"
+        }
+      ]
+    },
+    {
+      "name": "banked-vault-star-3",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 16456,
+      "end_line": 16463,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "0%, 35%, 100%",
+          "declarations": "transform: scale(0) rotate(-20deg);"
+        },
+        {
+          "selector": "75%",
+          "declarations": "transform: scale(1) rotate(20deg);"
+        }
+      ]
+    },
+    {
+      "name": "banked-vault-row-flash",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 16464,
+      "end_line": 16471,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "0%, 100%",
+          "declarations": "opacity: 0;"
+        },
+        {
+          "selector": "25%",
+          "declarations": "opacity: 1;"
+        }
+      ]
+    },
+    {
+      "name": "spin",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 16840,
+      "end_line": 16844,
+      "step_count": 1,
+      "steps": [
+        {
+          "selector": "to",
+          "declarations": "transform: rotate(360deg);"
+        }
+      ]
+    },
+    {
+      "name": "pulse",
+      "stylesheet": "compiled_tailwind.css",
+      "start_line": 16845,
+      "end_line": 16849,
+      "step_count": 1,
+      "steps": [
+        {
+          "selector": "50%",
+          "declarations": "opacity: 0.5;"
+        }
+      ]
+    },
+    {
+      "name": "sdk-slide-in-left",
+      "stylesheet": "jetbox.css",
+      "start_line": 1258,
+      "end_line": 1267,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "from",
+          "declarations": "transform: translateX(-100%); opacity: 0;"
+        },
+        {
+          "selector": "to",
+          "declarations": "transform: translateX(0); opacity: 1;"
+        }
+      ]
+    },
+    {
+      "name": "sdk-slide-in-right",
+      "stylesheet": "jetbox.css",
+      "start_line": 1269,
+      "end_line": 1278,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "from",
+          "declarations": "transform: translateX(100%); opacity: 0;"
+        },
+        {
+          "selector": "to",
+          "declarations": "transform: translateX(0); opacity: 1;"
+        }
+      ]
+    },
+    {
+      "name": "agy-acct-spin",
+      "stylesheet": "live.css",
+      "start_line": 514,
+      "end_line": 521,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "from",
+          "declarations": "transform: rotate(0deg);"
+        },
+        {
+          "selector": "to",
+          "declarations": "transform: rotate(360deg);"
+        }
+      ]
+    },
+    {
+      "name": "agy-collab-pulse",
+      "stylesheet": "live.css",
+      "start_line": 2039,
+      "end_line": 2049,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "0%, 100%",
+          "declarations": "opacity: 0.45; transform: scale(0.9);"
+        },
+        {
+          "selector": "50%",
+          "declarations": "opacity: 1; transform: scale(1.1);"
+        }
+      ]
+    },
+    {
+      "name": "agy-fade-in",
+      "stylesheet": "live.css",
+      "start_line": 3042,
+      "end_line": 3049,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "from",
+          "declarations": "opacity: 0;"
+        },
+        {
+          "selector": "to",
+          "declarations": "opacity: 1;"
+        }
+      ]
+    },
+    {
+      "name": "agy-dialog-in",
+      "stylesheet": "live.css",
+      "start_line": 3051,
+      "end_line": 3060,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "from",
+          "declarations": "opacity: 0; transform: scale(0.96) translateY(4px);"
+        },
+        {
+          "selector": "to",
+          "declarations": "opacity: 1; transform: scale(1) translateY(0);"
+        }
+      ]
+    },
+    {
+      "name": "agy-tab-spin",
+      "stylesheet": "live.css",
+      "start_line": 5495,
+      "end_line": 5502,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "from",
+          "declarations": "transform: rotate(0deg);"
+        },
+        {
+          "selector": "to",
+          "declarations": "transform: rotate(360deg);"
+        }
+      ]
+    },
+    {
+      "name": "agy-pulse-dot",
+      "stylesheet": "live.css",
+      "start_line": 6560,
+      "end_line": 6570,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "0%, 100%",
+          "declarations": "opacity: 0.5; transform: scale(0.9);"
+        },
+        {
+          "selector": "50%",
+          "declarations": "opacity: 1; transform: scale(1.15);"
+        }
+      ]
+    },
+    {
+      "name": "agyVoicePulse",
+      "stylesheet": "live.css",
+      "start_line": 7343,
+      "end_line": 7346,
+      "step_count": 2,
+      "steps": [
+        {
+          "selector": "0%, 100%",
+          "declarations": "opacity: 0.65;"
+        },
+        {
+          "selector": "50%",
+          "declarations": "opacity: 1;"
+        }
+      ]
+    }
+  ],
+  "cubic_beziers": [
+    {
+      "raw": "cubic-bezier(0.4, 0, 0.2, 1)",
+      "normalized": "cubic-bezier(0.4, 0, 0.2, 1)",
+      "p": [
+        0.4,
+        0.0,
+        0.2,
+        1.0
+      ],
+      "count": 16,
+      "locations": [
+        "compiled_tailwind.css:136",
+        "compiled_tailwind.css:145",
+        "compiled_tailwind.css:14070",
+        "compiled_tailwind.css:14137",
+        "compiled_tailwind.css:14351",
+        "compiled_tailwind.css:14356",
+        "compiled_tailwind.css:14361",
+        "jetbox.css:802",
+        "jetbox.css:808",
+        "jetbox.css:809",
+        "live.css:647",
+        "live.css:665",
+        "live.css:665",
+        "live.css:1707",
+        "live.css:1721",
+        "live.css:1721"
+      ],
+      "name": "ease-in-out-default"
+    },
+    {
+      "raw": "cubic-bezier(0.16, 1, 0.3, 1)",
+      "normalized": "cubic-bezier(0.16, 1, 0.3, 1)",
+      "p": [
+        0.16,
+        1.0,
+        0.3,
+        1.0
+      ],
+      "count": 9,
+      "locations": [
+        "compiled_tailwind.css:13822",
+        "live.css:3022",
+        "live.css:3038",
+        "live.css:6013",
+        "live.css:6029",
+        "live.css:7384",
+        "live.css:7384",
+        "live.css:7457",
+        "live.css:7457"
+      ],
+      "name": "ease-expo-out"
+    },
+    {
+      "raw": "cubic-bezier(0.22, 1, 0.36, 1)",
+      "normalized": "cubic-bezier(0.22, 1, 0.36, 1)",
+      "p": [
+        0.22,
+        1.0,
+        0.36,
+        1.0
+      ],
+      "count": 7,
+      "locations": [
+        "compiled_tailwind.css:149",
+        "compiled_tailwind.css:150",
+        "compiled_tailwind.css:151",
+        "compiled_tailwind.css:15496",
+        "compiled_tailwind.css:15507",
+        "compiled_tailwind.css:15657",
+        "compiled_tailwind.css:15684"
+      ],
+      "name": "ease-quint-out"
+    },
+    {
+      "raw": "cubic-bezier(0.2, 0, 0, 1)",
+      "normalized": "cubic-bezier(0.2, 0, 0, 1)",
+      "p": [
+        0.2,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "count": 2,
+      "locations": [
+        "jetbox.css:3218",
+        "jetbox.css:3218"
+      ],
+      "name": "ease-m3-standard"
+    },
+    {
+      "raw": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "normalized": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "p": [
+        0.2,
+        0.8,
+        0.2,
+        1.0
+      ],
+      "count": 2,
+      "locations": [
+        "live.css:5928",
+        "live.css:5928"
+      ],
+      "name": "ease-pill-slide"
+    },
+    {
+      "raw": "cubic-bezier(0.34,1.56,0.64,1)",
+      "normalized": "cubic-bezier(0.34, 1.56, 0.64, 1)",
+      "p": [
+        0.34,
+        1.56,
+        0.64,
+        1.0
+      ],
+      "count": 2,
+      "locations": [
+        "compiled_tailwind.css:6955",
+        "compiled_tailwind.css:6956"
+      ],
+      "name": "ease-back-out"
+    },
+    {
+      "raw": "cubic-bezier(0.4, 0, 0.6, 1)",
+      "normalized": "cubic-bezier(0.4, 0, 0.6, 1)",
+      "p": [
+        0.4,
+        0.0,
+        0.6,
+        1.0
+      ],
+      "count": 2,
+      "locations": [
+        "compiled_tailwind.css:138",
+        "compiled_tailwind.css:153"
+      ],
+      "name": "ease-pulse"
+    },
+    {
+      "raw": "cubic-bezier(0.5, 0, 0.3, 1)",
+      "normalized": "cubic-bezier(0.5, 0, 0.3, 1)",
+      "p": [
+        0.5,
+        0.0,
+        0.3,
+        1.0
+      ],
+      "count": 2,
+      "locations": [
+        "compiled_tailwind.css:16127",
+        "compiled_tailwind.css:16267"
+      ],
+      "name": "ease-switcher-tab"
+    },
+    {
+      "raw": "cubic-bezier(0, 0, 0.2, 1)",
+      "normalized": "cubic-bezier(0, 0, 0.2, 1)",
+      "p": [
+        0.0,
+        0.0,
+        0.2,
+        1.0
+      ],
+      "count": 1,
+      "locations": [
+        "compiled_tailwind.css:135"
+      ],
+      "name": "ease-out"
+    },
+    {
+      "raw": "cubic-bezier(0.11, 0, 0.5, 0)",
+      "normalized": "cubic-bezier(0.11, 0, 0.5, 0)",
+      "p": [
+        0.11,
+        0.0,
+        0.5,
+        0.0
+      ],
+      "count": 1,
+      "locations": [
+        "compiled_tailwind.css:14182"
+      ],
+      "name": "ease-quad-in"
+    },
+    {
+      "raw": "cubic-bezier(0.23, 1, 0.32, 1)",
+      "normalized": "cubic-bezier(0.23, 1, 0.32, 1)",
+      "p": [
+        0.23,
+        1.0,
+        0.32,
+        1.0
+      ],
+      "count": 1,
+      "locations": [
+        "compiled_tailwind.css:13823"
+      ],
+      "name": "ease-cubic-out"
+    },
+    {
+      "raw": "cubic-bezier(0.3, 1.2, 0.4, 1)",
+      "normalized": "cubic-bezier(0.3, 1.2, 0.4, 1)",
+      "p": [
+        0.3,
+        1.2,
+        0.4,
+        1.0
+      ],
+      "count": 1,
+      "locations": [
+        "compiled_tailwind.css:16372"
+      ],
+      "name": "ease-spring-soft"
+    },
+    {
+      "raw": "cubic-bezier(0.3, 1.25, 0.4, 1)",
+      "normalized": "cubic-bezier(0.3, 1.25, 0.4, 1)",
+      "p": [
+        0.3,
+        1.25,
+        0.4,
+        1.0
+      ],
+      "count": 1,
+      "locations": [
+        "compiled_tailwind.css:16380"
+      ],
+      "name": "ease-spring-med"
+    },
+    {
+      "raw": "cubic-bezier(0.3, 1.3, 0.5, 1)",
+      "normalized": "cubic-bezier(0.3, 1.3, 0.5, 1)",
+      "p": [
+        0.3,
+        1.3,
+        0.5,
+        1.0
+      ],
+      "count": 1,
+      "locations": [
+        "compiled_tailwind.css:16394"
+      ],
+      "name": "ease-spring-snappy"
+    },
+    {
+      "raw": "cubic-bezier(0.3, 1.55, 0.5, 1)",
+      "normalized": "cubic-bezier(0.3, 1.55, 0.5, 1)",
+      "p": [
+        0.3,
+        1.55,
+        0.5,
+        1.0
+      ],
+      "count": 1,
+      "locations": [
+        "compiled_tailwind.css:16389"
+      ],
+      "name": "ease-spring-pop"
+    },
+    {
+      "raw": "cubic-bezier(0.4, 0, 1, 1)",
+      "normalized": "cubic-bezier(0.4, 0, 1, 1)",
+      "p": [
+        0.4,
+        0.0,
+        1.0,
+        1.0
+      ],
+      "count": 1,
+      "locations": [
+        "compiled_tailwind.css:134"
+      ],
+      "name": "ease-in"
+    },
+    {
+      "raw": "cubic-bezier(0.5, 0, 0.2, 1)",
+      "normalized": "cubic-bezier(0.5, 0, 0.2, 1)",
+      "p": [
+        0.5,
+        0.0,
+        0.2,
+        1.0
+      ],
+      "count": 1,
+      "locations": [
+        "compiled_tailwind.css:16376"
+      ],
+      "name": "ease-smooth-out"
+    },
+    {
+      "raw": "cubic-bezier(0.5, 1, 0.89, 1)",
+      "normalized": "cubic-bezier(0.5, 1, 0.89, 1)",
+      "p": [
+        0.5,
+        1.0,
+        0.89,
+        1.0
+      ],
+      "count": 1,
+      "locations": [
+        "compiled_tailwind.css:14193"
+      ],
+      "name": "ease-quad-out"
+    }
+  ],
+  "motion_tokens": [
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 134,
+      "selector": "@layer theme > :root, :host",
+      "property": "--ease-in",
+      "value": "cubic-bezier(0.4, 0, 1, 1)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 135,
+      "selector": "@layer theme > :root, :host",
+      "property": "--ease-out",
+      "value": "cubic-bezier(0, 0, 0.2, 1)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 136,
+      "selector": "@layer theme > :root, :host",
+      "property": "--ease-in-out",
+      "value": "cubic-bezier(0.4, 0, 0.2, 1)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 137,
+      "selector": "@layer theme > :root, :host",
+      "property": "--animate-spin",
+      "value": "spin 1s linear infinite"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 138,
+      "selector": "@layer theme > :root, :host",
+      "property": "--animate-pulse",
+      "value": "pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 144,
+      "selector": "@layer theme > :root, :host",
+      "property": "--default-transition-duration",
+      "value": "150ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 145,
+      "selector": "@layer theme > :root, :host",
+      "property": "--default-transition-timing-function",
+      "value": "cubic-bezier(0.4, 0, 0.2, 1)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 148,
+      "selector": "@layer theme > :root, :host",
+      "property": "--animate-fade-in",
+      "value": "fade-in 0.2s ease-in-out"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 149,
+      "selector": "@layer theme > :root, :host",
+      "property": "--animate-unread-ping",
+      "value": "unread-ping 4s cubic-bezier(0.22, 1, 0.36, 1) infinite"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 150,
+      "selector": "@layer theme > :root, :host",
+      "property": "--animate-download-drop",
+      "value": "download-drop 0.55s cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 151,
+      "selector": "@layer theme > :root, :host",
+      "property": "--animate-download-halo",
+      "value": "download-halo 0.65s cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 152,
+      "selector": "@layer theme > :root, :host",
+      "property": "--animate-shimmer",
+      "value": "skeleton-shimmer 1.5s ease-in-out infinite"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 153,
+      "selector": "@layer theme > :root, :host",
+      "property": "--animate-pulse-strong",
+      "value": "pulse-strong 2s cubic-bezier(0.4, 0, 0.6, 1) infinite"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6907,
+      "selector": "@layer utilities > .\\!duration-150",
+      "property": "--tw-duration",
+      "value": "150ms !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6911,
+      "selector": "@layer utilities > .duration-10",
+      "property": "--tw-duration",
+      "value": "10ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6915,
+      "selector": "@layer utilities > .duration-50",
+      "property": "--tw-duration",
+      "value": "50ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6919,
+      "selector": "@layer utilities > .duration-100",
+      "property": "--tw-duration",
+      "value": "100ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6923,
+      "selector": "@layer utilities > .duration-150",
+      "property": "--tw-duration",
+      "value": "150ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6927,
+      "selector": "@layer utilities > .duration-200",
+      "property": "--tw-duration",
+      "value": "200ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6931,
+      "selector": "@layer utilities > .duration-240",
+      "property": "--tw-duration",
+      "value": "240ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6935,
+      "selector": "@layer utilities > .duration-300",
+      "property": "--tw-duration",
+      "value": "300ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6939,
+      "selector": "@layer utilities > .duration-500",
+      "property": "--tw-duration",
+      "value": "500ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6943,
+      "selector": "@layer utilities > .duration-700",
+      "property": "--tw-duration",
+      "value": "700ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6947,
+      "selector": "@layer utilities > .duration-\\[250ms\\]",
+      "property": "--tw-duration",
+      "value": "250ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6951,
+      "selector": "@layer utilities > .duration-\\[3000ms\\]",
+      "property": "--tw-duration",
+      "value": "3000ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6955,
+      "selector": "@layer utilities > .ease-\\[cubic-bezier\\(0\\.34\\,1\\.56\\,0\\.64\\,1\\)\\]",
+      "property": "--tw-ease",
+      "value": "cubic-bezier(0.34,1.56,0.64,1)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6959,
+      "selector": "@layer utilities > .ease-in",
+      "property": "--tw-ease",
+      "value": "var(--ease-in)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6963,
+      "selector": "@layer utilities > .ease-in-out",
+      "property": "--tw-ease",
+      "value": "var(--ease-in-out)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6967,
+      "selector": "@layer utilities > .ease-linear",
+      "property": "--tw-ease",
+      "value": "linear"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6971,
+      "selector": "@layer utilities > .ease-out",
+      "property": "--tw-ease",
+      "value": "var(--ease-out)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 10352,
+      "selector": "@layer utilities > .motion-reduce\\:duration-0 > @media (prefers-reduced-motion: reduce)",
+      "property": "--tw-duration",
+      "value": "0ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13822,
+      "selector": ":root",
+      "property": "--ease-expo-out",
+      "value": "cubic-bezier(0.16, 1, 0.3, 1)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13823,
+      "selector": ":root",
+      "property": "--ease-cubic-out",
+      "value": "cubic-bezier(0.23, 1, 0.32, 1)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16924,
+      "selector": "@layer properties > @supports ((-webkit-hyphens: none) and (not (margin-trim: inline))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) > *, ::before, ::after, ::backdrop",
+      "property": "--tw-duration",
+      "value": "initial"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16925,
+      "selector": "@layer properties > @supports ((-webkit-hyphens: none) and (not (margin-trim: inline))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) > *, ::before, ::after, ::backdrop",
+      "property": "--tw-ease",
+      "value": "initial"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 802,
+      "selector": "@scope (.pdf-sdk-root) > :scope",
+      "property": "--sdk-transition-fast",
+      "value": "150ms cubic-bezier(0.4, 0, 0.2, 1)"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 808,
+      "selector": "@scope (.pdf-sdk-root) > :scope",
+      "property": "--sdk-transition-normal",
+      "value": "150ms cubic-bezier(0.4, 0, 0.2, 1)"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 809,
+      "selector": "@scope (.pdf-sdk-root) > :scope",
+      "property": "--sdk-transition-slow",
+      "value": "250ms cubic-bezier(0.4, 0, 0.2, 1)"
+    }
+  ],
+  "animation_decls": [
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 2711,
+      "selector": "@layer utilities > .animate-\\[fade-in_200ms_var\\(--ease-expo-out\\)\\]",
+      "property": "animation",
+      "value": "fade-in 200ms var(--ease-expo-out)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 2714,
+      "selector": "@layer utilities > .animate-\\[fade-in_500ms_var\\(--ease-expo-out\\)\\]",
+      "property": "animation",
+      "value": "fade-in 500ms var(--ease-expo-out)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 2717,
+      "selector": "@layer utilities > .animate-\\[mediaFeedback_700ms_ease-out_forwards\\]",
+      "property": "animation",
+      "value": "mediaFeedback 700ms ease-out forwards"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 2720,
+      "selector": "@layer utilities > .animate-download-drop",
+      "property": "animation",
+      "value": "var(--animate-download-drop)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 2723,
+      "selector": "@layer utilities > .animate-download-halo",
+      "property": "animation",
+      "value": "var(--animate-download-halo)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 2726,
+      "selector": "@layer utilities > .animate-fade-in",
+      "property": "animation",
+      "value": "var(--animate-fade-in)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 2729,
+      "selector": "@layer utilities > .animate-pulse",
+      "property": "animation",
+      "value": "var(--animate-pulse)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 2732,
+      "selector": "@layer utilities > .animate-pulse-strong",
+      "property": "animation",
+      "value": "var(--animate-pulse-strong)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 2735,
+      "selector": "@layer utilities > .animate-spin",
+      "property": "animation",
+      "value": "var(--animate-spin)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 2738,
+      "selector": "@layer utilities > .animate-unread-ping",
+      "property": "animation",
+      "value": "var(--animate-unread-ping)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 10301,
+      "selector": "@layer utilities > .motion-safe\\:animate-pulse > @media (prefers-reduced-motion: no-preference)",
+      "property": "animation",
+      "value": "var(--animate-pulse)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 10337,
+      "selector": "@layer utilities > .motion-reduce\\:animate-none > @media (prefers-reduced-motion: reduce)",
+      "property": "animation",
+      "value": "none"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13155,
+      "selector": "[data-mention-highlighted=\"true\"] [data-mention-self=\"true\"]",
+      "property": "animation",
+      "value": "mention-glow 2.4s ease-out forwards"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13163,
+      "selector": "[data-mention-highlighted=\"true\"]:not(:has([data-mention-self=\"true\"]))",
+      "property": "animation",
+      "value": "mention-row-glow 2.4s ease-out forwards"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13228,
+      "selector": "[data-session-message-id][data-quote-highlighted=\"true\"]:not( [data-search-active=\"true\"] ):not([data-message-layout=\"compact-thread\"]):not([data-highlight-mode=\"row\"]) .agy-highlight-surface::after",
+      "property": "animation",
+      "value": "message-highlight-ring 2s ease-out forwards"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13238,
+      "selector": "@media (prefers-reduced-motion: reduce) > [data-agent-state-dot]",
+      "property": "animation",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13242,
+      "selector": "@media (prefers-reduced-motion: reduce) > [data-agent-state-caret]",
+      "property": "animation",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13249,
+      "selector": "@media (prefers-reduced-motion: reduce) > [data-mention-highlighted=\"true\"] [data-mention-self=\"true\"], [data-mention-highlighted=\"true\"]:not(:has([data-mention-self=\"true\"])), [data-session-message-id][data-quote-highlighted=\"true\"] .agy-highlight-surface::after",
+      "property": "animation",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13253,
+      "selector": ".no-animations [data-agent-state-dot]",
+      "property": "animation",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13257,
+      "selector": ".no-animations [data-agent-state-caret]",
+      "property": "animation",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13264,
+      "selector": ".no-animations [data-mention-highlighted=\"true\"] [data-mention-self=\"true\"], .no-animations [data-mention-highlighted=\"true\"]:not(:has([data-mention-self=\"true\"])), .no-animations [data-session-message-id][data-quote-highlighted=\"true\"] .agy-highlight-surface::after",
+      "property": "animation",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13281,
+      "selector": ".skeleton-shimmer",
+      "property": "animation",
+      "value": "var(--animate-shimmer)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13291,
+      "selector": "@media (prefers-reduced-motion: reduce) > .skeleton-shimmer",
+      "property": "animation",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13296,
+      "selector": ".no-animations .skeleton-shimmer",
+      "property": "animation",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13336,
+      "selector": ".animate-shimmer-text > .shimmer-text-mask",
+      "property": "animation",
+      "value": "shimmer-text-mask 1.925s steps(30) infinite"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13342,
+      "selector": ".animate-shimmer-text > .shimmer-text-mask > .shimmer-text-track",
+      "property": "animation",
+      "value": "shimmer-text-content 1.925s steps(30) infinite"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13361,
+      "selector": "@media (prefers-reduced-motion: reduce) > .animate-shimmer-text > .shimmer-text-mask, .animate-shimmer-text > .shimmer-text-mask > .shimmer-text-track, .animate-shimmer-text > .shimmer-text-mask > .shimmer-text-track > .shimmer-text-content",
+      "property": "animation",
+      "value": "none"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13775,
+      "selector": "@media (prefers-reduced-motion: no-preference) > [data-agent-state-dot]",
+      "property": "animation-name",
+      "value": "agentStateDotTick !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13776,
+      "selector": "@media (prefers-reduced-motion: no-preference) > [data-agent-state-dot]",
+      "property": "animation-timing-function",
+      "value": "step-end !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13777,
+      "selector": "@media (prefers-reduced-motion: no-preference) > [data-agent-state-dot]",
+      "property": "animation-delay",
+      "value": "0s !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13780,
+      "selector": "@media (prefers-reduced-motion: no-preference) > [data-agent-state-dot]:where(:nth-child(2))",
+      "property": "animation-name",
+      "value": "agentStateDotTick-q3 !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13783,
+      "selector": "@media (prefers-reduced-motion: no-preference) > [data-agent-state-dot]:where(:nth-child(3))",
+      "property": "animation-name",
+      "value": "agentStateDotTick-q1 !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13786,
+      "selector": "@media (prefers-reduced-motion: no-preference) > [data-agent-state-dot]:where(:nth-child(4))",
+      "property": "animation-name",
+      "value": "agentStateDotTick-q2 !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13809,
+      "selector": ".working-count-flash",
+      "property": "animation",
+      "value": "working-count-flash 1900ms forwards"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13814,
+      "selector": "@media (prefers-reduced-motion: reduce) > .working-count-flash",
+      "property": "animation",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13819,
+      "selector": ".no-animations .working-count-flash",
+      "property": "animation",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14159,
+      "selector": ".onboarding-intro-mark",
+      "property": "animation",
+      "value": "onboardingIntroFadeIn var(--intro-in) var(--intro-in-ease) var(--intro-in-at) both, onboardingIntroRise var(--intro-rise) var(--intro-rise-ease) var(--intro-rise-at) both"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14162,
+      "selector": ".onboarding-intro-mark .onboarding-intro-mark-sharp",
+      "property": "animation",
+      "value": "onboardingIntroFadeIn var(--intro-in) var(--intro-sharp-ease) var(--intro-in-at) both"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14167,
+      "selector": ".onboarding-intro-mark-blur",
+      "property": "animation",
+      "value": "onboardingIntroUnblur var(--intro-in) var(--intro-unblur-ease) var(--intro-in-at) both"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14170,
+      "selector": ".onboarding-shell[data-intro='logo'] :is(.entrance-title, .entrance-auth-panel, .entrance-body, .entrance-footer)",
+      "property": "animation",
+      "value": "onboardingIntroWait 60s"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14173,
+      "selector": ".onboarding-shell[data-intro='content'] :is(.entrance-title, .entrance-auth-panel, .entrance-body, .entrance-footer)",
+      "property": "animation",
+      "value": "onboardingContentEnter var(--intro-content) var(--intro-content-ease) both"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14176,
+      "selector": ".onboarding-shell[data-intro='content'] .entrance-auth-panel",
+      "property": "animation-delay",
+      "value": "var(--intro-card-at)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14179,
+      "selector": ".onboarding-shell[data-intro='content'] .entrance-footer",
+      "property": "animation-delay",
+      "value": "var(--intro-footer-at)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14182,
+      "selector": ".onboarding-shell[data-motion='up-exit'] :is(.entrance-title, .entrance-auth-panel, .entrance-footer)",
+      "property": "animation",
+      "value": "onboardingContentExit 350ms cubic-bezier(0.11, 0, 0.5, 0) both"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14185,
+      "selector": ".onboarding-shell[data-motion='up-exit'] .entrance-auth-panel",
+      "property": "animation-delay",
+      "value": "40ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14188,
+      "selector": ".onboarding-shell[data-motion='up-exit'] .entrance-footer",
+      "property": "animation-delay",
+      "value": "80ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14189,
+      "selector": ".onboarding-shell[data-motion='up-exit'] .entrance-footer",
+      "property": "animation-duration",
+      "value": "300ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14193,
+      "selector": ".onboarding-shell[data-motion='up-enter'] .entrance-step",
+      "property": "animation",
+      "value": "onboardingContentEnter 800ms cubic-bezier(0.5, 1, 0.89, 1) calc(var(--entrance-step) * 300ms) both"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14197,
+      "selector": "@media (prefers-reduced-motion: reduce) > .onboarding-shell[data-motion] :is(.entrance-title, .entrance-auth-panel, .entrance-footer, .entrance-step)",
+      "property": "animation",
+      "value": "none"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14201,
+      "selector": ".onboarding-shell[data-intro] .no-animations :is(.entrance-title, .entrance-auth-panel, .entrance-body)",
+      "property": "animation",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 15896,
+      "selector": ".image-gen-mascot-running",
+      "property": "animation",
+      "value": "imageGenBananaBob 3.8s ease-in-out infinite"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 15900,
+      "selector": ".image-gen-mascot-running .image-gen-mascot-spark",
+      "property": "animation",
+      "value": "imageGenSparkTwinkle 3.8s ease-in-out infinite"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 15904,
+      "selector": ".image-gen-mascot-running .image-gen-mascot-spark-mini",
+      "property": "animation",
+      "value": "imageGenSparkMiniTwinkle 3.8s ease-in-out infinite"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 15943,
+      "selector": ".image-gen-pair-pill-sheen",
+      "property": "animation",
+      "value": "imageGenPillSheen 3.8s ease-in-out infinite"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 15965,
+      "selector": ".no-animations .image-gen-mascot-running, .no-animations .image-gen-mascot-running .image-gen-mascot-spark, .no-animations .image-gen-mascot-running .image-gen-mascot-spark-mini, .no-animations .image-gen-pair-pill-sheen",
+      "property": "animation",
+      "value": "none"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 15970,
+      "selector": "@media (prefers-reduced-motion: reduce) > .image-gen-mascot-running, .image-gen-mascot-running .image-gen-mascot-spark, .image-gen-mascot-running .image-gen-mascot-spark-mini, .image-gen-pair-pill-sheen",
+      "property": "animation",
+      "value": "none"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16397,
+      "selector": ".banked-vault-card.is-open .banked-vault-float",
+      "property": "animation",
+      "value": "banked-vault-float 3.4s ease-in-out infinite"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16400,
+      "selector": ".banked-vault-card.is-open .banked-vault-ripple",
+      "property": "animation",
+      "value": "banked-vault-ripple 1s ease-out 1.3s both"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16407,
+      "selector": ".banked-vault-card.is-open .banked-vault-star-1",
+      "property": "animation",
+      "value": "banked-vault-star-1 3.4s ease-in-out infinite"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16410,
+      "selector": ".banked-vault-card.is-open .banked-vault-star-2",
+      "property": "animation",
+      "value": "banked-vault-star-2 3.4s ease-in-out infinite"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16413,
+      "selector": ".banked-vault-card.is-open .banked-vault-star-3",
+      "property": "animation",
+      "value": "banked-vault-star-3 3.4s ease-in-out infinite"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16416,
+      "selector": ".banked-vault-card.is-open .banked-vault-row-flash",
+      "property": "animation",
+      "value": "banked-vault-row-flash 1.8s ease-out 1.25s"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16474,
+      "selector": "@media (prefers-reduced-motion: reduce) > .banked-vault-card :is( .banked-vault-stage, .banked-vault-handle, .banked-vault-door3d, .banked-vault-glow, .banked-vault-coin, .banked-vault-coin2, .banked-vault-float, .banked-vault-ripple, .banked-vault-stars, .banked-vault-star, .banked-vault-row-flash )",
+      "property": "animation",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16479,
+      "selector": ".no-animations .banked-vault-card :is( .banked-vault-stage, .banked-vault-handle, .banked-vault-door3d, .banked-vault-glow, .banked-vault-coin, .banked-vault-coin2, .banked-vault-float, .banked-vault-ripple, .banked-vault-stars, .banked-vault-star, .banked-vault-row-flash )",
+      "property": "animation",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 1247,
+      "selector": "@scope (.pdf-sdk-root) > .pdf-panel-overlay--left",
+      "property": "animation",
+      "value": "sdk-slide-in-left 200ms ease forwards"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 1254,
+      "selector": "@scope (.pdf-sdk-root) > .pdf-panel-overlay--right",
+      "property": "animation",
+      "value": "sdk-slide-in-right 200ms ease forwards"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 524,
+      "selector": ".agy-m3-refresh-btn.is-spinning svg, .agy-provider-refresh-all-btn.is-spinning svg",
+      "property": "animation",
+      "value": "agy-acct-spin 700ms linear infinite"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 2020,
+      "selector": ".agy-collab-typing-dot",
+      "property": "animation",
+      "value": "agy-collab-pulse 1.2s ease-in-out infinite"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 3022,
+      "selector": "#agy-add-account-backdrop",
+      "property": "animation",
+      "value": "agy-fade-in 150ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1))"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 3038,
+      "selector": "#agy-add-account-modal",
+      "property": "animation",
+      "value": "agy-dialog-in 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1))"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 3157,
+      "selector": ".agy-geminiweb-spinner",
+      "property": "animation",
+      "value": "agy-acct-spin 700ms linear infinite"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 5460,
+      "selector": ".agy-tab-status--working",
+      "property": "animation",
+      "value": "agy-tab-spin 0.9s linear infinite"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 6013,
+      "selector": "#agy-sidebar-usage-backdrop",
+      "property": "animation",
+      "value": "agy-fade-in 150ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1))"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 6029,
+      "selector": "#agy-sidebar-usage-modal",
+      "property": "animation",
+      "value": "agy-dialog-in 200ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1))"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 6556,
+      "selector": ".agy-mm-mini-pane[data-running=\"1\"] .agy-mm-mini-dot",
+      "property": "animation",
+      "value": "agy-pulse-dot 1.3s ease-in-out infinite"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 7074,
+      "selector": "html[data-agy-voice=\"recording\"] button[aria-label*=\"dictat\" i], html[data-agy-voice=\"recording\"] button[aria-label*=\"voice\" i], html[data-agy-voice=\"recording\"] button[aria-label*=\"mic\" i]",
+      "property": "animation",
+      "value": "agyVoicePulse 1.35s ease-in-out infinite"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 7106,
+      "selector": ".agy-voice-pill[data-state=\"recording\"] .agy-voice-pill-dot, .agy-voice-pill[data-state=\"active\"] .agy-voice-pill-dot",
+      "property": "animation",
+      "value": "agyVoicePulse 1.1s ease-in-out infinite"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 7470,
+      "selector": "@media (prefers-reduced-motion: reduce) > .agy-effort-flyout, .agy-effort-flyout-item, #agy-add-account-backdrop, #agy-add-account-modal, #agy-sidebar-usage-backdrop, #agy-sidebar-usage-modal, .agy-collab-typing-dot, .agy-tab-status--working, .agy-mm-mini-dot",
+      "property": "animation",
+      "value": "none !important"
+    }
+  ],
+  "transition_decls": [
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6729,
+      "selector": "@layer utilities > .\\!transition",
+      "property": "transition-property",
+      "value": "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to, opacity, box-shadow, transform, translate, scale, rotate, filter, -webkit-backdrop-filter, backdrop-filter, display, content-visibility, overlay, pointer-events !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6730,
+      "selector": "@layer utilities > .\\!transition",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function)) !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6731,
+      "selector": "@layer utilities > .\\!transition",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration)) !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6734,
+      "selector": "@layer utilities > .\\!transition-\\[opacity\\,box-shadow\\]",
+      "property": "transition-property",
+      "value": "opacity,box-shadow !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6735,
+      "selector": "@layer utilities > .\\!transition-\\[opacity\\,box-shadow\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function)) !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6736,
+      "selector": "@layer utilities > .\\!transition-\\[opacity\\,box-shadow\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration)) !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6739,
+      "selector": "@layer utilities > .\\!transition-transform",
+      "property": "transition-property",
+      "value": "transform, translate, scale, rotate !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6740,
+      "selector": "@layer utilities > .\\!transition-transform",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function)) !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6741,
+      "selector": "@layer utilities > .\\!transition-transform",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration)) !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6744,
+      "selector": "@layer utilities > .transition",
+      "property": "transition-property",
+      "value": "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to, opacity, box-shadow, transform, translate, scale, rotate, filter, -webkit-backdrop-filter, backdrop-filter, display, content-visibility, overlay, pointer-events"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6745,
+      "selector": "@layer utilities > .transition",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6746,
+      "selector": "@layer utilities > .transition",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6749,
+      "selector": "@layer utilities > .transition-\\[\\.\\.\\.\\]",
+      "property": "transition-property",
+      "value": "..."
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6750,
+      "selector": "@layer utilities > .transition-\\[\\.\\.\\.\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6751,
+      "selector": "@layer utilities > .transition-\\[\\.\\.\\.\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6754,
+      "selector": "@layer utilities > .transition-\\[background-color\\,box-shadow\\,opacity\\]",
+      "property": "transition-property",
+      "value": "background-color,box-shadow,opacity"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6755,
+      "selector": "@layer utilities > .transition-\\[background-color\\,box-shadow\\,opacity\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6756,
+      "selector": "@layer utilities > .transition-\\[background-color\\,box-shadow\\,opacity\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6759,
+      "selector": "@layer utilities > .transition-\\[background-color\\,color\\]",
+      "property": "transition-property",
+      "value": "background-color,color"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6760,
+      "selector": "@layer utilities > .transition-\\[background-color\\,color\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6761,
+      "selector": "@layer utilities > .transition-\\[background-color\\,color\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6764,
+      "selector": "@layer utilities > .transition-\\[background-color\\,opacity\\]",
+      "property": "transition-property",
+      "value": "background-color,opacity"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6765,
+      "selector": "@layer utilities > .transition-\\[background-color\\,opacity\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6766,
+      "selector": "@layer utilities > .transition-\\[background-color\\,opacity\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6769,
+      "selector": "@layer utilities > .transition-\\[background-color\\,scale\\]",
+      "property": "transition-property",
+      "value": "background-color,scale"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6770,
+      "selector": "@layer utilities > .transition-\\[background-color\\,scale\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6771,
+      "selector": "@layer utilities > .transition-\\[background-color\\,scale\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6774,
+      "selector": "@layer utilities > .transition-\\[background-color\\]",
+      "property": "transition-property",
+      "value": "background-color"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6775,
+      "selector": "@layer utilities > .transition-\\[background-color\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6776,
+      "selector": "@layer utilities > .transition-\\[background-color\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6779,
+      "selector": "@layer utilities > .transition-\\[background\\]",
+      "property": "transition-property",
+      "value": "background"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6780,
+      "selector": "@layer utilities > .transition-\\[background\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6781,
+      "selector": "@layer utilities > .transition-\\[background\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6784,
+      "selector": "@layer utilities > .transition-\\[border-color\\,opacity\\]",
+      "property": "transition-property",
+      "value": "border-color,opacity"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6785,
+      "selector": "@layer utilities > .transition-\\[border-color\\,opacity\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6786,
+      "selector": "@layer utilities > .transition-\\[border-color\\,opacity\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6789,
+      "selector": "@layer utilities > .transition-\\[border-color\\,transform\\,box-shadow\\]",
+      "property": "transition-property",
+      "value": "border-color,transform,box-shadow"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6790,
+      "selector": "@layer utilities > .transition-\\[border-color\\,transform\\,box-shadow\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6791,
+      "selector": "@layer utilities > .transition-\\[border-color\\,transform\\,box-shadow\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6794,
+      "selector": "@layer utilities > .transition-\\[color\\,opacity\\,transform\\]",
+      "property": "transition-property",
+      "value": "color,opacity,transform"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6795,
+      "selector": "@layer utilities > .transition-\\[color\\,opacity\\,transform\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6796,
+      "selector": "@layer utilities > .transition-\\[color\\,opacity\\,transform\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6799,
+      "selector": "@layer utilities > .transition-\\[grid-template-columns\\]",
+      "property": "transition-property",
+      "value": "grid-template-columns"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6800,
+      "selector": "@layer utilities > .transition-\\[grid-template-columns\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6801,
+      "selector": "@layer utilities > .transition-\\[grid-template-columns\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6804,
+      "selector": "@layer utilities > .transition-\\[grid-template-rows\\,opacity\\]",
+      "property": "transition-property",
+      "value": "grid-template-rows,opacity"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6805,
+      "selector": "@layer utilities > .transition-\\[grid-template-rows\\,opacity\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6806,
+      "selector": "@layer utilities > .transition-\\[grid-template-rows\\,opacity\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6809,
+      "selector": "@layer utilities > .transition-\\[grid-template-rows\\,visibility\\]",
+      "property": "transition-property",
+      "value": "grid-template-rows,visibility"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6810,
+      "selector": "@layer utilities > .transition-\\[grid-template-rows\\,visibility\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6811,
+      "selector": "@layer utilities > .transition-\\[grid-template-rows\\,visibility\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6814,
+      "selector": "@layer utilities > .transition-\\[grid-template-rows\\]",
+      "property": "transition-property",
+      "value": "grid-template-rows"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6815,
+      "selector": "@layer utilities > .transition-\\[grid-template-rows\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6816,
+      "selector": "@layer utilities > .transition-\\[grid-template-rows\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6819,
+      "selector": "@layer utilities > .transition-\\[height\\,background-color\\]",
+      "property": "transition-property",
+      "value": "height,background-color"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6820,
+      "selector": "@layer utilities > .transition-\\[height\\,background-color\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6821,
+      "selector": "@layer utilities > .transition-\\[height\\,background-color\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6824,
+      "selector": "@layer utilities > .transition-\\[height\\]",
+      "property": "transition-property",
+      "value": "height"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6825,
+      "selector": "@layer utilities > .transition-\\[height\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6826,
+      "selector": "@layer utilities > .transition-\\[height\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6829,
+      "selector": "@layer utilities > .transition-\\[left\\]",
+      "property": "transition-property",
+      "value": "left"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6830,
+      "selector": "@layer utilities > .transition-\\[left\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6831,
+      "selector": "@layer utilities > .transition-\\[left\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6834,
+      "selector": "@layer utilities > .transition-\\[opacity\\,background-color\\]",
+      "property": "transition-property",
+      "value": "opacity,background-color"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6835,
+      "selector": "@layer utilities > .transition-\\[opacity\\,background-color\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6836,
+      "selector": "@layer utilities > .transition-\\[opacity\\,background-color\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6839,
+      "selector": "@layer utilities > .transition-\\[opacity\\,transform\\,background-color\\,color\\]",
+      "property": "transition-property",
+      "value": "opacity,transform,background-color,color"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6840,
+      "selector": "@layer utilities > .transition-\\[opacity\\,transform\\,background-color\\,color\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6841,
+      "selector": "@layer utilities > .transition-\\[opacity\\,transform\\,background-color\\,color\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6844,
+      "selector": "@layer utilities > .transition-\\[opacity\\,transform\\]",
+      "property": "transition-property",
+      "value": "opacity,transform"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6845,
+      "selector": "@layer utilities > .transition-\\[opacity\\,transform\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6846,
+      "selector": "@layer utilities > .transition-\\[opacity\\,transform\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6849,
+      "selector": "@layer utilities > .transition-\\[opacity\\]",
+      "property": "transition-property",
+      "value": "opacity"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6850,
+      "selector": "@layer utilities > .transition-\\[opacity\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6851,
+      "selector": "@layer utilities > .transition-\\[opacity\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6854,
+      "selector": "@layer utilities > .transition-\\[padding\\]",
+      "property": "transition-property",
+      "value": "padding"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6855,
+      "selector": "@layer utilities > .transition-\\[padding\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6856,
+      "selector": "@layer utilities > .transition-\\[padding\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6859,
+      "selector": "@layer utilities > .transition-\\[stroke-dashoffset\\]",
+      "property": "transition-property",
+      "value": "stroke-dashoffset"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6860,
+      "selector": "@layer utilities > .transition-\\[stroke-dashoffset\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6861,
+      "selector": "@layer utilities > .transition-\\[stroke-dashoffset\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6864,
+      "selector": "@layer utilities > .transition-\\[transform\\,opacity\\]",
+      "property": "transition-property",
+      "value": "transform,opacity"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6865,
+      "selector": "@layer utilities > .transition-\\[transform\\,opacity\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6866,
+      "selector": "@layer utilities > .transition-\\[transform\\,opacity\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6869,
+      "selector": "@layer utilities > .transition-\\[width\\,background-color\\]",
+      "property": "transition-property",
+      "value": "width,background-color"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6870,
+      "selector": "@layer utilities > .transition-\\[width\\,background-color\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6871,
+      "selector": "@layer utilities > .transition-\\[width\\,background-color\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6874,
+      "selector": "@layer utilities > .transition-\\[width\\]",
+      "property": "transition-property",
+      "value": "width"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6875,
+      "selector": "@layer utilities > .transition-\\[width\\]",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6876,
+      "selector": "@layer utilities > .transition-\\[width\\]",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6879,
+      "selector": "@layer utilities > .transition-all",
+      "property": "transition-property",
+      "value": "all"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6880,
+      "selector": "@layer utilities > .transition-all",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6881,
+      "selector": "@layer utilities > .transition-all",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6884,
+      "selector": "@layer utilities > .transition-colors",
+      "property": "transition-property",
+      "value": "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6885,
+      "selector": "@layer utilities > .transition-colors",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6886,
+      "selector": "@layer utilities > .transition-colors",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6889,
+      "selector": "@layer utilities > .transition-opacity",
+      "property": "transition-property",
+      "value": "opacity"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6890,
+      "selector": "@layer utilities > .transition-opacity",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6891,
+      "selector": "@layer utilities > .transition-opacity",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6894,
+      "selector": "@layer utilities > .transition-shadow",
+      "property": "transition-property",
+      "value": "box-shadow"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6895,
+      "selector": "@layer utilities > .transition-shadow",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6896,
+      "selector": "@layer utilities > .transition-shadow",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6899,
+      "selector": "@layer utilities > .transition-transform",
+      "property": "transition-property",
+      "value": "transform, translate, scale, rotate"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6900,
+      "selector": "@layer utilities > .transition-transform",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6901,
+      "selector": "@layer utilities > .transition-transform",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6904,
+      "selector": "@layer utilities > .delay-75",
+      "property": "transition-delay",
+      "value": "75ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6908,
+      "selector": "@layer utilities > .\\!duration-150",
+      "property": "transition-duration",
+      "value": "150ms !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6912,
+      "selector": "@layer utilities > .duration-10",
+      "property": "transition-duration",
+      "value": "10ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6916,
+      "selector": "@layer utilities > .duration-50",
+      "property": "transition-duration",
+      "value": "50ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6920,
+      "selector": "@layer utilities > .duration-100",
+      "property": "transition-duration",
+      "value": "100ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6924,
+      "selector": "@layer utilities > .duration-150",
+      "property": "transition-duration",
+      "value": "150ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6928,
+      "selector": "@layer utilities > .duration-200",
+      "property": "transition-duration",
+      "value": "200ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6932,
+      "selector": "@layer utilities > .duration-240",
+      "property": "transition-duration",
+      "value": "240ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6936,
+      "selector": "@layer utilities > .duration-300",
+      "property": "transition-duration",
+      "value": "300ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6940,
+      "selector": "@layer utilities > .duration-500",
+      "property": "transition-duration",
+      "value": "500ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6944,
+      "selector": "@layer utilities > .duration-700",
+      "property": "transition-duration",
+      "value": "700ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6948,
+      "selector": "@layer utilities > .duration-\\[250ms\\]",
+      "property": "transition-duration",
+      "value": "250ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6952,
+      "selector": "@layer utilities > .duration-\\[3000ms\\]",
+      "property": "transition-duration",
+      "value": "3000ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6956,
+      "selector": "@layer utilities > .ease-\\[cubic-bezier\\(0\\.34\\,1\\.56\\,0\\.64\\,1\\)\\]",
+      "property": "transition-timing-function",
+      "value": "cubic-bezier(0.34,1.56,0.64,1)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6960,
+      "selector": "@layer utilities > .ease-in",
+      "property": "transition-timing-function",
+      "value": "var(--ease-in)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6964,
+      "selector": "@layer utilities > .ease-in-out",
+      "property": "transition-timing-function",
+      "value": "var(--ease-in-out)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6968,
+      "selector": "@layer utilities > .ease-linear",
+      "property": "transition-timing-function",
+      "value": "linear"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 6972,
+      "selector": "@layer utilities > .ease-out",
+      "property": "transition-timing-function",
+      "value": "var(--ease-out)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 8055,
+      "selector": "@layer utilities > .group-data-\\[swiping\\]\\/bubble\\:transition-none > &:is(:where(.group\\/bubble)[data-swiping] *)",
+      "property": "transition-property",
+      "value": "none"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 9358,
+      "selector": "@layer utilities > .hover\\:transition-opacity > &:hover > @media (hover: hover)",
+      "property": "transition-property",
+      "value": "opacity"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 9359,
+      "selector": "@layer utilities > .hover\\:transition-opacity > &:hover > @media (hover: hover)",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 9360,
+      "selector": "@layer utilities > .hover\\:transition-opacity > &:hover > @media (hover: hover)",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 10306,
+      "selector": "@layer utilities > .motion-safe\\:transition-\\[opacity\\,translate\\] > @media (prefers-reduced-motion: no-preference)",
+      "property": "transition-property",
+      "value": "opacity,translate"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 10307,
+      "selector": "@layer utilities > .motion-safe\\:transition-\\[opacity\\,translate\\] > @media (prefers-reduced-motion: no-preference)",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 10308,
+      "selector": "@layer utilities > .motion-safe\\:transition-\\[opacity\\,translate\\] > @media (prefers-reduced-motion: no-preference)",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 10313,
+      "selector": "@layer utilities > .motion-safe\\:transition-\\[scale\\,background-color\\,color\\] > @media (prefers-reduced-motion: no-preference)",
+      "property": "transition-property",
+      "value": "scale,background-color,color"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 10314,
+      "selector": "@layer utilities > .motion-safe\\:transition-\\[scale\\,background-color\\,color\\] > @media (prefers-reduced-motion: no-preference)",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 10315,
+      "selector": "@layer utilities > .motion-safe\\:transition-\\[scale\\,background-color\\,color\\] > @media (prefers-reduced-motion: no-preference)",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 10320,
+      "selector": "@layer utilities > .motion-safe\\:transition-\\[translate\\] > @media (prefers-reduced-motion: no-preference)",
+      "property": "transition-property",
+      "value": "translate"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 10321,
+      "selector": "@layer utilities > .motion-safe\\:transition-\\[translate\\] > @media (prefers-reduced-motion: no-preference)",
+      "property": "transition-timing-function",
+      "value": "var(--tw-ease, var(--default-transition-timing-function))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 10322,
+      "selector": "@layer utilities > .motion-safe\\:transition-\\[translate\\] > @media (prefers-reduced-motion: no-preference)",
+      "property": "transition-duration",
+      "value": "var(--tw-duration, var(--default-transition-duration))"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 10342,
+      "selector": "@layer utilities > .motion-reduce\\:\\!transition-none > @media (prefers-reduced-motion: reduce)",
+      "property": "transition-property",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 10347,
+      "selector": "@layer utilities > .motion-reduce\\:transition-none > @media (prefers-reduced-motion: reduce)",
+      "property": "transition-property",
+      "value": "none"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 10353,
+      "selector": "@layer utilities > .motion-reduce\\:duration-0 > @media (prefers-reduced-motion: reduce)",
+      "property": "transition-duration",
+      "value": "0ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13246,
+      "selector": "@media (prefers-reduced-motion: reduce) > [data-mention-self=\"true\"]",
+      "property": "transition",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 13261,
+      "selector": ".no-animations [data-mention-self=\"true\"]",
+      "property": "transition",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14068,
+      "selector": ".\\[\\&\\:\\:-webkit-slider-thumb\\]\\:transition-all::-webkit-slider-thumb",
+      "property": "-webkit-transition-property",
+      "value": "all"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14069,
+      "selector": ".\\[\\&\\:\\:-webkit-slider-thumb\\]\\:transition-all::-webkit-slider-thumb",
+      "property": "transition-property",
+      "value": "all"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14070,
+      "selector": ".\\[\\&\\:\\:-webkit-slider-thumb\\]\\:transition-all::-webkit-slider-thumb",
+      "property": "transition-timing-function",
+      "value": "cubic-bezier(0.4, 0, 0.2, 1)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14071,
+      "selector": ".\\[\\&\\:\\:-webkit-slider-thumb\\]\\:transition-all::-webkit-slider-thumb",
+      "property": "transition-duration",
+      "value": "150ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14135,
+      "selector": "button, input, select, textarea, a, [tabindex], .focus-within-ring",
+      "property": "transition-property",
+      "value": "box-shadow"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14136,
+      "selector": "button, input, select, textarea, a, [tabindex], .focus-within-ring",
+      "property": "transition-duration",
+      "value": "150ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14137,
+      "selector": "button, input, select, textarea, a, [tabindex], .focus-within-ring",
+      "property": "transition-timing-function",
+      "value": "cubic-bezier(0.4, 0, 0.2, 1)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14156,
+      "selector": ".animate-slideIn",
+      "property": "transition",
+      "value": "opacity 150ms var(--ease-expo-out), transform 150ms var(--ease-expo-out)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14204,
+      "selector": ".ease-expo-out",
+      "property": "transition-timing-function",
+      "value": "var(--ease-expo-out)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14231,
+      "selector": ".toast-viewport",
+      "property": "transition",
+      "value": "transform 300ms var(--ease-expo-out)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14252,
+      "selector": ".toast-root",
+      "property": "transition",
+      "value": "transform 300ms var(--ease-expo-out), opacity 300ms var(--ease-expo-out), height 150ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14287,
+      "selector": ".aux-drawer-backdrop",
+      "property": "transition",
+      "value": "opacity 500ms var(--ease-cubic-out)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14293,
+      "selector": ".aux-drawer-backdrop[data-swiping]",
+      "property": "transition-duration",
+      "value": "0ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14296,
+      "selector": ".aux-drawer-backdrop[data-ending-style]",
+      "property": "transition-duration",
+      "value": "calc(var(--drawer-swipe-strength, 1) * 500ms)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14299,
+      "selector": ".aux-drawer-popup",
+      "property": "transition",
+      "value": "transform 500ms var(--ease-cubic-out)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14306,
+      "selector": ".aux-drawer-popup[data-swiping]",
+      "property": "transition-duration",
+      "value": "0ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14309,
+      "selector": ".aux-drawer-popup[data-ending-style]",
+      "property": "transition-duration",
+      "value": "calc(var(--drawer-swipe-strength, 1) * 500ms)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14316,
+      "selector": "@media (prefers-reduced-motion: reduce) > .aux-drawer-backdrop, .aux-drawer-popup",
+      "property": "transition-duration",
+      "value": "0ms !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14333,
+      "selector": ".animate-overview-panel",
+      "property": "transition",
+      "value": "opacity 400ms var(--ease-expo-out), transform 400ms var(--ease-expo-out)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14341,
+      "selector": ".animate-slideIn[data-instant], .animate-overview-panel[data-instant]",
+      "property": "transition",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14344,
+      "selector": ".ease-cubic-out",
+      "property": "transition-timing-function",
+      "value": "var(--ease-cubic-out)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14347,
+      "selector": ".no-transitions, .no-transitions *",
+      "property": "transition",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14350,
+      "selector": ".transition-\\[background-color\\2c opacity\\]",
+      "property": "transition-property",
+      "value": "background-color,opacity"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14351,
+      "selector": ".transition-\\[background-color\\2c opacity\\]",
+      "property": "transition-timing-function",
+      "value": "cubic-bezier(0.4, 0, 0.2, 1)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14352,
+      "selector": ".transition-\\[background-color\\2c opacity\\]",
+      "property": "transition-duration",
+      "value": "150ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14355,
+      "selector": ".transition-\\[opacity\\2c background-color\\]",
+      "property": "transition-property",
+      "value": "opacity,background-color"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14356,
+      "selector": ".transition-\\[opacity\\2c background-color\\]",
+      "property": "transition-timing-function",
+      "value": "cubic-bezier(0.4, 0, 0.2, 1)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14357,
+      "selector": ".transition-\\[opacity\\2c background-color\\]",
+      "property": "transition-duration",
+      "value": "150ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14360,
+      "selector": ".transition-\\[opacity\\2c transform\\]",
+      "property": "transition-property",
+      "value": "opacity,transform"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14361,
+      "selector": ".transition-\\[opacity\\2c transform\\]",
+      "property": "transition-timing-function",
+      "value": "cubic-bezier(0.4, 0, 0.2, 1)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14362,
+      "selector": ".transition-\\[opacity\\2c transform\\]",
+      "property": "transition-duration",
+      "value": "150ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14552,
+      "selector": ".agy-sheet[data-sheet-inset] > [data-split-root] > [data-split-sash] [data-sash-handle]::before",
+      "property": "transition",
+      "value": "transform 80ms ease-out, opacity 80ms ease-out"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14558,
+      "selector": ".agy-sheet[data-sheet-inset] > [data-split-root] > [data-split-sash] [data-sash-handle]:hover::before",
+      "property": "transition-duration",
+      "value": "120ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14559,
+      "selector": ".agy-sheet[data-sheet-inset] > [data-split-root] > [data-split-sash] [data-sash-handle]:hover::before",
+      "property": "transition-delay",
+      "value": "60ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14564,
+      "selector": ".agy-sheet[data-sheet-inset] > [data-split-root] > [data-split-sash] [data-sash-handle][data-dragging]::before",
+      "property": "transition-duration",
+      "value": "120ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14565,
+      "selector": ".agy-sheet[data-sheet-inset] > [data-split-root] > [data-split-sash] [data-sash-handle][data-dragging]::before",
+      "property": "transition-delay",
+      "value": "0ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14570,
+      "selector": "@media (prefers-reduced-motion: reduce) > .agy-sheet[data-sheet-inset] > [data-split-root] > [data-split-sash] [data-sash-handle]::before",
+      "property": "transition",
+      "value": "opacity 150ms linear"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14583,
+      "selector": ":is( .agy-sheet[data-sheet-inset] [data-main-content-body], [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane][data-edge-left], .agy-sheet[data-side-panel-maximized] [data-side-panel-body] )::before",
+      "property": "transition",
+      "value": "clip-path 80ms ease-out, opacity 80ms ease-out"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14589,
+      "selector": ".agy-inset-shell > [data-split-root] > [data-split-sash]:hover ~ * :is( .agy-sheet[data-sheet-inset] [data-main-content-body], [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane][data-edge-left], .agy-sheet[data-side-panel-maximized] [data-side-panel-body] )::before",
+      "property": "transition-duration",
+      "value": "120ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14590,
+      "selector": ".agy-inset-shell > [data-split-root] > [data-split-sash]:hover ~ * :is( .agy-sheet[data-sheet-inset] [data-main-content-body], [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane][data-edge-left], .agy-sheet[data-side-panel-maximized] [data-side-panel-body] )::before",
+      "property": "transition-delay",
+      "value": "60ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14595,
+      "selector": ".agy-inset-shell > [data-split-root] > [data-split-sash]:has([data-sash-handle][data-dragging]) ~ * :is( .agy-sheet[data-sheet-inset] [data-main-content-body], [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane][data-edge-left], .agy-sheet[data-side-panel-maximized] [data-side-panel-body] )::before",
+      "property": "transition-duration",
+      "value": "120ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14596,
+      "selector": ".agy-inset-shell > [data-split-root] > [data-split-sash]:has([data-sash-handle][data-dragging]) ~ * :is( .agy-sheet[data-sheet-inset] [data-main-content-body], [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane][data-edge-left], .agy-sheet[data-side-panel-maximized] [data-side-panel-body] )::before",
+      "property": "transition-delay",
+      "value": "0ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14601,
+      "selector": "@media (prefers-reduced-motion: reduce) > :is( .agy-sheet[data-sheet-inset] [data-main-content-body], [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane][data-edge-left], .agy-sheet[data-side-panel-maximized] [data-side-panel-body] )::before",
+      "property": "transition",
+      "value": "opacity 150ms linear"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14621,
+      "selector": ".agy-inset-shell [data-peek-surface]::before, .agy-inset-shell [data-peek-surface]::after",
+      "property": "transition",
+      "value": "opacity 500ms var(--ease-expo-out)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14628,
+      "selector": ".agy-inset-shell [data-peek-surface] > *, .agy-inset-shell [data-peek-surface]::after",
+      "property": "transition",
+      "value": "clip-path 100ms 330ms, opacity 100ms 330ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14631,
+      "selector": ".agy-inset-shell [data-peek-surface='closed'] > *, .agy-inset-shell [data-peek-surface='closed']::before, .agy-inset-shell [data-peek-surface='closed']::after",
+      "property": "transition-duration",
+      "value": "0s"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14632,
+      "selector": ".agy-inset-shell [data-peek-surface='closed'] > *, .agy-inset-shell [data-peek-surface='closed']::before, .agy-inset-shell [data-peek-surface='closed']::after",
+      "property": "transition-delay",
+      "value": "var(--peek-exit)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14637,
+      "selector": ".agy-inset-shell [data-peek-surface='open'] > *",
+      "property": "transition",
+      "value": "none"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14641,
+      "selector": ".agy-inset-shell [data-peek-surface='open']::before, .agy-inset-shell [data-peek-surface='open']::after",
+      "property": "transition",
+      "value": "none"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14644,
+      "selector": ".agy-sheet[data-sheet-inset] [data-main-content-body]",
+      "property": "transition",
+      "value": "margin-left 500ms var(--ease-expo-out), margin-right 500ms var(--ease-expo-out)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14652,
+      "selector": "@media (prefers-reduced-motion: reduce) > .agy-sheet[data-sheet-inset] [data-main-content-body], .agy-inset-shell [data-peek-surface] > *, .agy-inset-shell [data-peek-surface]::before, .agy-inset-shell [data-peek-surface]::after",
+      "property": "transition",
+      "value": "none"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14777,
+      "selector": "[data-split-panes] .agy-sheet[data-sheet-inset] [data-testid='tiling-splitter']::after",
+      "property": "transition",
+      "value": "transform 80ms ease-out, opacity 80ms ease-out"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14799,
+      "selector": "[data-split-panes] .agy-sheet[data-sheet-inset] [data-testid='tiling-splitter']:hover::after",
+      "property": "transition-duration",
+      "value": "120ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14800,
+      "selector": "[data-split-panes] .agy-sheet[data-sheet-inset] [data-testid='tiling-splitter']:hover::after",
+      "property": "transition-delay",
+      "value": "60ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14805,
+      "selector": "[data-split-panes] .agy-sheet[data-sheet-inset] [data-testid='tiling-splitter'][data-dragging]::after",
+      "property": "transition-duration",
+      "value": "120ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14806,
+      "selector": "[data-split-panes] .agy-sheet[data-sheet-inset] [data-testid='tiling-splitter'][data-dragging]::after",
+      "property": "transition-delay",
+      "value": "0ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 14811,
+      "selector": "@media (prefers-reduced-motion: reduce) > [data-split-panes] .agy-sheet[data-sheet-inset] [data-testid='tiling-splitter'][data-axis]::after",
+      "property": "transition",
+      "value": "opacity 150ms linear"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 15496,
+      "selector": "body[data-agy-theme] .surface-composer",
+      "property": "transition",
+      "value": "box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 15507,
+      "selector": "body[data-agy-theme] .surface-composer > .surface-composer-card",
+      "property": "transition",
+      "value": "box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 15537,
+      "selector": ".agy-floating-composer-presence",
+      "property": "transition",
+      "value": "opacity 100ms var(--ease-cubic-out), transform 120ms var(--ease-cubic-out), visibility 0s linear 120ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 15543,
+      "selector": ".agy-floating-composer-presence[data-visible='true']",
+      "property": "transition",
+      "value": "opacity 200ms var(--ease-cubic-out), transform 240ms var(--ease-cubic-out), visibility 0s linear 0ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 15548,
+      "selector": "@media (prefers-reduced-motion: reduce) > .agy-floating-composer-presence, .agy-floating-composer-presence[data-visible='true']",
+      "property": "transition",
+      "value": "opacity 150ms ease"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 15574,
+      "selector": ".agy-floating-composer-shelf-wrap",
+      "property": "transition",
+      "value": "opacity 180ms var(--ease-cubic-out), grid-template-rows 0s linear 180ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 15579,
+      "selector": ".agy-floating-composer-shelf-wrap[data-open='true']",
+      "property": "transition",
+      "value": "opacity 180ms var(--ease-cubic-out), grid-template-rows 0s linear 0ms"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 15585,
+      "selector": ".agy-floating-composer-shelf-inner",
+      "property": "transition",
+      "value": "transform 220ms var(--ease-cubic-out)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 15602,
+      "selector": ".agy-floating-composer-status",
+      "property": "transition",
+      "value": "color 140ms ease"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 15626,
+      "selector": "@media (prefers-reduced-motion: reduce) > .agy-floating-composer-shelf-wrap, .agy-floating-composer-shelf-wrap[data-open='true'], .agy-floating-composer-shelf-inner, .agy-floating-composer-status",
+      "property": "transition",
+      "value": "none"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 15657,
+      "selector": "body[data-agy-theme] .agy-send-button",
+      "property": "transition",
+      "value": "box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 15684,
+      "selector": "body[data-agy-theme] .agy-sidebar-raised",
+      "property": "transition",
+      "value": "box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 15732,
+      "selector": "body[data-has-browser-hole=\"true\"]:not([data-has-three-layer-browser-hole=\"true\"]) [data-split-root=\"true\"][data-has-browser-hole=\"true\"] > *, body[data-has-browser-hole=\"true\"] [data-split-root=\"true\"][data-has-browser-hole=\"true\"]:not([data-split-three-layer-slide=\"true\"]) > *",
+      "property": "transition",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16127,
+      "selector": ".banked-vault-stage",
+      "property": "transition",
+      "value": "transform 0.6s cubic-bezier(0.5, 0, 0.3, 1) 0.15s"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16166,
+      "selector": ".banked-vault-glow",
+      "property": "transition",
+      "value": "opacity 0.3s"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16267,
+      "selector": ".banked-vault-door3d",
+      "property": "transition",
+      "value": "transform 0.7s cubic-bezier(0.5, 0, 0.3, 1) 0.1s"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16271,
+      "selector": ".banked-vault-handle",
+      "property": "transition",
+      "value": "transform 0.5s ease-in-out 0.7s"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16310,
+      "selector": ".banked-vault-coin, .banked-vault-coin2",
+      "property": "transition",
+      "value": "transform 0.3s ease-in, filter 0.3s"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16336,
+      "selector": ".banked-vault-stars",
+      "property": "transition",
+      "value": "opacity 0.25s ease"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16372,
+      "selector": ".banked-vault-card.is-open .banked-vault-stage",
+      "property": "transition",
+      "value": "transform 0.9s cubic-bezier(0.3, 1.2, 0.4, 1) 0.55s"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16376,
+      "selector": ".banked-vault-card.is-open .banked-vault-handle",
+      "property": "transition",
+      "value": "transform 0.6s cubic-bezier(0.5, 0, 0.2, 1)"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16380,
+      "selector": ".banked-vault-card.is-open .banked-vault-door3d",
+      "property": "transition",
+      "value": "transform 1.05s cubic-bezier(0.3, 1.25, 0.4, 1) 0.55s"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16384,
+      "selector": ".banked-vault-card.is-open .banked-vault-glow",
+      "property": "transition",
+      "value": "opacity 0.6s 0.9s"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16389,
+      "selector": ".banked-vault-card.is-open .banked-vault-coin",
+      "property": "transition",
+      "value": "transform 0.75s cubic-bezier(0.3, 1.55, 0.5, 1) 1.15s, filter 0.4s 1.15s"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16394,
+      "selector": ".banked-vault-card.is-open .banked-vault-coin2",
+      "property": "transition",
+      "value": "transform 0.6s cubic-bezier(0.3, 1.3, 0.5, 1) 1.3s, filter 0.4s 1.3s"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16404,
+      "selector": ".banked-vault-card.is-open .banked-vault-stars",
+      "property": "transition",
+      "value": "opacity 0.4s ease 1.25s"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16473,
+      "selector": "@media (prefers-reduced-motion: reduce) > .banked-vault-card :is( .banked-vault-stage, .banked-vault-handle, .banked-vault-door3d, .banked-vault-glow, .banked-vault-coin, .banked-vault-coin2, .banked-vault-float, .banked-vault-ripple, .banked-vault-stars, .banked-vault-star, .banked-vault-row-flash )",
+      "property": "transition",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "compiled_tailwind.css",
+      "line": 16478,
+      "selector": ".no-animations .banked-vault-card :is( .banked-vault-stage, .banked-vault-handle, .banked-vault-door3d, .banked-vault-glow, .banked-vault-coin, .banked-vault-coin2, .banked-vault-float, .banked-vault-ripple, .banked-vault-stars, .banked-vault-star, .banked-vault-row-flash )",
+      "property": "transition",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 1410,
+      "selector": "@scope (.pdf-sdk-root) > .nav-button",
+      "property": "transition",
+      "value": "background-color var(--sdk-transition-fast), color var(--sdk-transition-fast), border-color var(--sdk-transition-fast)"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 1514,
+      "selector": "@scope (.pdf-sdk-root) > .zoom-button",
+      "property": "transition",
+      "value": "background-color var(--sdk-transition-fast), color var(--sdk-transition-fast), border-color var(--sdk-transition-fast)"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 1612,
+      "selector": "@scope (.pdf-sdk-root) > .search-controls > button",
+      "property": "transition",
+      "value": "background-color var(--sdk-transition-fast), color var(--sdk-transition-fast)"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 1646,
+      "selector": "@scope (.pdf-sdk-root) > .search-box",
+      "property": "transition",
+      "value": "background-color var(--sdk-transition-fast), border-color var(--sdk-transition-fast), box-shadow var(--sdk-transition-fast)"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 1693,
+      "selector": "@scope (.pdf-sdk-root) > .search-box .clear-search",
+      "property": "transition",
+      "value": "background-color var(--sdk-transition-fast), color var(--sdk-transition-fast)"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 1729,
+      "selector": "@scope (.pdf-sdk-root) > .search-box .search-nav-btn",
+      "property": "transition",
+      "value": "background-color var(--sdk-transition-fast), color var(--sdk-transition-fast)"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 1762,
+      "selector": "@scope (.pdf-sdk-root) > .action-button",
+      "property": "transition",
+      "value": "background-color var(--sdk-transition-fast), color var(--sdk-transition-fast), border-color var(--sdk-transition-fast)"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 1810,
+      "selector": "@scope (.pdf-sdk-root) > .fullscreen-button, .download-button",
+      "property": "transition",
+      "value": "background-color var(--sdk-transition-fast), color var(--sdk-transition-fast), border-color var(--sdk-transition-fast)"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 1848,
+      "selector": "@scope (.pdf-sdk-root) > .toolbar-controls > button:not(.nav-button):not(.action-button)",
+      "property": "transition",
+      "value": "background-color var(--sdk-transition-fast), color var(--sdk-transition-fast)"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 1960,
+      "selector": "@scope (.pdf-sdk-root) > .toolbar-overflow-dropdown-item",
+      "property": "transition",
+      "value": "background-color var(--sdk-transition-fast)"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 2100,
+      "selector": "@scope (.pdf-sdk-root) > .thumbnail",
+      "property": "transition",
+      "value": "background-color var(--sdk-transition-fast), border-color var(--sdk-transition-fast), box-shadow var(--sdk-transition-fast)"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 2392,
+      "selector": "@scope (.pdf-sdk-root) > .annotation-item",
+      "property": "transition",
+      "value": "background-color 0.15s ease"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 2471,
+      "selector": "@scope (.pdf-sdk-root) > .custom-scrollbar-button-inside",
+      "property": "transition",
+      "value": "background-color var(--sdk-transition-normal)"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 2508,
+      "selector": "@scope (.pdf-sdk-root) > .custom-scrollbar-thumb",
+      "property": "transition",
+      "value": "background-color var(--sdk-transition-normal)"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 2530,
+      "selector": "@scope (.pdf-sdk-root) > .custom-scrollbar-indicator",
+      "property": "transition",
+      "value": "background-color 0.15s ease"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 2574,
+      "selector": "@scope (.pdf-sdk-root) > .scrollbar-markers-popover-item",
+      "property": "transition",
+      "value": "background-color var(--sdk-transition-fast)"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 2633,
+      "selector": "@scope (.pdf-sdk-root) > .floating-comment-card",
+      "property": "transition",
+      "value": "top 0.2s ease-out, border-color var(--sdk-transition-normal), box-shadow var(--sdk-transition-normal)"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 2773,
+      "selector": "@scope (.pdf-sdk-root) > .search-highlight",
+      "property": "transition",
+      "value": "background-color 0.15s ease"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 3122,
+      "selector": "@scope (.pdf-sdk-root) > .sdk-btn",
+      "property": "transition",
+      "value": "all var(--sdk-transition-normal)"
+    },
+    {
+      "stylesheet": "jetbox.css",
+      "line": 3218,
+      "selector": "@scope (.pdf-sdk-root) > .pdf-sidebar",
+      "property": "transition",
+      "value": "margin-left 200ms cubic-bezier(0.2, 0, 0, 1), margin-right 200ms cubic-bezier(0.2, 0, 0, 1), opacity 150ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 19,
+      "selector": "img[data-agy-sticker=\"1\"], img[alt^=\"sticker\" i], img[src^=\"sticker://\" i], img[src*=\"/_agy/stickers/\" i], img[src*=\"file_4486\" i], img[src*=\"NekoWaifu\" i], img[src*=\"agentic-patches/stickers\" i], img[src*=\"/stickers/\" i], img[src*=\"/brain/\" i][src$=\".gif\" i]",
+      "property": "transition",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 55,
+      "selector": "[data-agy-sticker-wrap=\"1\"], :is(.prose, .markdown, article) :is(figure, div, button, a, p):has(> img:is([alt^=\"sticker\" i], [src*=\"/stickers/\" i], [src*=\"NekoWaifu\" i], [src*=\"file_4486\" i], [src*=\"/brain/\" i][src$=\".gif\" i]))",
+      "property": "transition",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 130,
+      "selector": "[data-agy-account-anchor=\"1\"]",
+      "property": "transition",
+      "value": "background-color 140ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 226,
+      "selector": ".agy-native-chevron",
+      "property": "transition",
+      "value": "transform 150ms ease, opacity 150ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 303,
+      "selector": ".agy-m3-account-item",
+      "property": "transition",
+      "value": "background-color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 408,
+      "selector": ".agy-m3-pool-item",
+      "property": "transition",
+      "value": "background-color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 467,
+      "selector": ".agy-m3-remove-btn",
+      "property": "transition",
+      "value": "background-color 100ms ease, color 100ms ease, opacity 100ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 495,
+      "selector": ".agy-m3-refresh-btn",
+      "property": "transition",
+      "value": "background-color 100ms ease, color 100ms ease, opacity 100ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 582,
+      "selector": ".agy-m3-action-row",
+      "property": "transition",
+      "value": "background-color 120ms ease, color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 647,
+      "selector": ".agy-m3-switch",
+      "property": "transition",
+      "value": "background-color 200ms cubic-bezier(0.4, 0, 0.2, 1)"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 665,
+      "selector": ".agy-m3-switch-thumb",
+      "property": "transition",
+      "value": "transform 200ms cubic-bezier(0.4, 0, 0.2, 1), background-color 200ms cubic-bezier(0.4, 0, 0.2, 1)"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 811,
+      "selector": ".agy-mods-search-row",
+      "property": "transition",
+      "value": "border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 958,
+      "selector": ".agy-opencode-action-btn",
+      "property": "transition",
+      "value": "background-color 120ms ease, color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 972,
+      "selector": ".agy-opencode-filter-input",
+      "property": "transition",
+      "value": "border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 1001,
+      "selector": ".agy-opencode-model-row",
+      "property": "transition",
+      "value": "background-color 120ms ease, color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 1120,
+      "selector": ".agy-mod-row",
+      "property": "transition",
+      "value": "background-color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 1210,
+      "selector": ".agy-card.agy-mod-row",
+      "property": "transition",
+      "value": "background-color 120ms ease, border-color 120ms ease, color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 1369,
+      "selector": ".agy-usage-bar-fill",
+      "property": "transition",
+      "value": "width 180ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 1393,
+      "selector": ".agy-chatgpt-model-chip",
+      "property": "transition",
+      "value": "background-color 120ms ease, border-color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 1537,
+      "selector": "[data-agy-provider-model], [role=\"menu\"] [role=\"menuitem\"], [role=\"listbox\"] [role=\"option\"]",
+      "property": "transition",
+      "value": "background-color 100ms ease, color 100ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 1635,
+      "selector": ".agy-chatgpt-model-option",
+      "property": "transition",
+      "value": "background-color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 1669,
+      "selector": ".agy-provider-add-btn",
+      "property": "transition",
+      "value": "background-color 120ms ease, color 120ms ease, border-color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 1707,
+      "selector": ".agy-provider-switch-track",
+      "property": "transition",
+      "value": "background-color 200ms cubic-bezier(0.4, 0, 0.2, 1)"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 1721,
+      "selector": ".agy-provider-switch-track::after",
+      "property": "transition",
+      "value": "transform 200ms cubic-bezier(0.4, 0, 0.2, 1), background-color 200ms cubic-bezier(0.4, 0, 0.2, 1)"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 1740,
+      "selector": ".agy-provider-list",
+      "property": "transition",
+      "value": "opacity 140ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 1754,
+      "selector": ".agy-provider-row",
+      "property": "transition",
+      "value": "background-color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 2004,
+      "selector": ".agy-collab-typing-pill",
+      "property": "transition",
+      "value": "opacity 220ms ease, transform 220ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 2090,
+      "selector": "#agy-fx-bg-host",
+      "property": "transition",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 2161,
+      "selector": ".agy-fx-bg-canvas, .agy-fx-bg-image, .agy-fx-bg-video, #agy-fx-bg-dim",
+      "property": "transition",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 2462,
+      "selector": "[data-agy-role=\"ssh-pill\"]",
+      "property": "transition",
+      "value": "background-color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 2674,
+      "selector": "[data-agy-role=\"settings-search\"]:not(.agy-card), [role=\"dialog\"] [data-agy-role=\"settings-search\"]:not(.agy-card)",
+      "property": "transition",
+      "value": "border-color 140ms ease, background-color 140ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 3082,
+      "selector": ".agy-add-modal-close",
+      "property": "transition",
+      "value": "background-color 120ms ease, border-color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 3218,
+      "selector": ".agy-add-type-card",
+      "property": "transition",
+      "value": "border-color 120ms ease, background-color 120ms ease, transform 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 3348,
+      "selector": "#agy-appearance-panel .agy-theme-card, .agy-theme-card",
+      "property": "transition",
+      "value": "border-color 120ms ease, background 120ms ease, box-shadow 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 3629,
+      "selector": ".agy-color-swatch-btn",
+      "property": "transition",
+      "value": "transform 110ms ease, border-color 110ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 3687,
+      "selector": ".agy-color-swatch, .agy-accent-swatch",
+      "property": "transition",
+      "value": "transform 110ms ease, box-shadow 110ms ease, border-color 110ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 3932,
+      "selector": ".agy-bg-card",
+      "property": "transition",
+      "value": "border-color 120ms ease, background 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 3992,
+      "selector": "#agy-sidebar-profile-bar",
+      "property": "transition",
+      "value": "background-color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 4084,
+      "selector": ".agy-sidebar-profile-chevron",
+      "property": "transition",
+      "value": "transform 140ms ease, opacity 140ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 4368,
+      "selector": ".agy-acct-tm-sync",
+      "property": "transition",
+      "value": "background-color 120ms ease, color 120ms ease, border-color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 4417,
+      "selector": ".agy-acct-edit-btn",
+      "property": "transition",
+      "value": "opacity 120ms ease, color 120ms ease, background-color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 4532,
+      "selector": ".agy-ring-arc",
+      "property": "transition",
+      "value": "stroke-dasharray 240ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 4809,
+      "selector": ".agy-tabstrip-winbtn",
+      "property": "transition",
+      "value": "background 120ms ease, opacity 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 4911,
+      "selector": "html[data-agy-sidebar-visible=\"0\"] [class*=\"container/titlebar\"] > .agy-layout-vars:first-child, html[data-agy-sidebar-visible=\"0\"] .agy-layout-vars:has(nav[aria-label=\"Breadcrumb\"]), html[data-agy-hide-secondary-sidebar=\"1\"] [class*=\"container/titlebar\"] > .agy-layout-vars:first-child, html[data-agy-hide-secondary-sidebar=\"1\"] .agy-layout-vars:has(nav[aria-label=\"Breadcrumb\"])",
+      "property": "transition",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 5020,
+      "selector": ".agy-tabstrip-sidebar-btn",
+      "property": "transition",
+      "value": "background 120ms ease, opacity 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 5075,
+      "selector": ".agy-tabstrip-scroll-btn",
+      "property": "transition",
+      "value": "background 120ms ease, opacity 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 5187,
+      "selector": ".agy-tab-group",
+      "property": "transition",
+      "value": "background 140ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 5216,
+      "selector": ".agy-tab-group-pill",
+      "property": "transition",
+      "value": "transform 120ms ease, filter 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 5289,
+      "selector": ".agy-tab",
+      "property": "transition",
+      "value": "background 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 5379,
+      "selector": ".agy-tab-drop-indicator",
+      "property": "transition",
+      "value": "opacity 90ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 5455,
+      "selector": ".agy-tab-status",
+      "property": "transition",
+      "value": "opacity 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 5484,
+      "selector": ".agy-tab-age",
+      "property": "transition",
+      "value": "opacity 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 5522,
+      "selector": ".agy-tab-close",
+      "property": "transition",
+      "value": "opacity 120ms ease, background 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 5561,
+      "selector": ".agy-tabstrip-new",
+      "property": "transition",
+      "value": "background 120ms ease, color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 5633,
+      "selector": ".agy-tabstrip-action",
+      "property": "transition",
+      "value": "background 130ms ease, color 130ms ease, border-color 130ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 5668,
+      "selector": ".agy-tabstrip-profile",
+      "property": "transition",
+      "value": "background 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 5763,
+      "selector": ".agy-menu-item",
+      "property": "transition",
+      "value": "background 110ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 5888,
+      "selector": "#agy-sidebar-usage-toggle-btn",
+      "property": "transition",
+      "value": "background-color 140ms ease, color 140ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 5928,
+      "selector": ".agy-sidebar-usage-collapse",
+      "property": "transition",
+      "value": "grid-template-rows 200ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 180ms ease, transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1)"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 6069,
+      "selector": "#agy-split-drop-overlay",
+      "property": "transition",
+      "value": "background 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 6082,
+      "selector": "#agy-split-drop-overlay::before",
+      "property": "transition",
+      "value": "left 100ms ease, right 100ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 6130,
+      "selector": ".agy-menu-tool-btn, .agy-menu-pos-btn",
+      "property": "transition",
+      "value": "background 120ms ease, border-color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 6231,
+      "selector": ".agy-ctx-item",
+      "property": "transition",
+      "value": "background-color 60ms ease, color 60ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 6317,
+      "selector": ".agy-ctx-swatch",
+      "property": "transition",
+      "value": "transform 110ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 6445,
+      "selector": ".agy-mm-btn",
+      "property": "transition",
+      "value": "background 120ms ease, border-color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 6634,
+      "selector": ".agy-mm-mode-card",
+      "property": "transition",
+      "value": "border-color 140ms ease, background 140ms ease, box-shadow 140ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 6820,
+      "selector": ".agy-mm-switch-track",
+      "property": "transition",
+      "value": "background 140ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 6832,
+      "selector": ".agy-mm-switch-thumb",
+      "property": "transition",
+      "value": "transform 140ms ease, background-color 140ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 7333,
+      "selector": ".agy-voice-meter-fill",
+      "property": "transition",
+      "value": "width 80ms linear"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 7384,
+      "selector": ".agy-effort-flyout",
+      "property": "transition",
+      "value": "opacity 150ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)), transform 150ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1))"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 7457,
+      "selector": ".agy-effort-flyout-item",
+      "property": "transition",
+      "value": "background-color 150ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)), color 150ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1))"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 7471,
+      "selector": "@media (prefers-reduced-motion: reduce) > .agy-effort-flyout, .agy-effort-flyout-item, #agy-add-account-backdrop, #agy-add-account-modal, #agy-sidebar-usage-backdrop, #agy-sidebar-usage-modal, .agy-collab-typing-dot, .agy-tab-status--working, .agy-mm-mini-dot",
+      "property": "transition",
+      "value": "none !important"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 7595,
+      "selector": ".agy-persona-mod-select",
+      "property": "transition",
+      "value": "border-color 120ms ease, background-color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 7762,
+      "selector": ".agy-usage-acct-row",
+      "property": "transition",
+      "value": "background-color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 7898,
+      "selector": "a[href^=\"sidecar://john-book\"]",
+      "property": "transition",
+      "value": "opacity 140ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 7937,
+      "selector": "[data-agy-blunt-slash=\"1\"]",
+      "property": "transition",
+      "value": "background-color 120ms ease, color 120ms ease, box-shadow 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 8103,
+      "selector": ".agy-sysprompt-tab",
+      "property": "transition",
+      "value": "background-color 120ms ease, border-color 120ms ease, color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 8159,
+      "selector": ".agy-sysprompt-btn",
+      "property": "transition",
+      "value": "background-color 120ms ease, border-color 120ms ease, opacity 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 8803,
+      "selector": ".agy-debug-btn",
+      "property": "transition",
+      "value": "background-color 120ms ease, color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 9418,
+      "selector": ".agy-env-picker-item",
+      "property": "transition",
+      "value": "background-color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 9475,
+      "selector": ".agy-env-picker-ssh-btn",
+      "property": "transition",
+      "value": "background-color 120ms ease, color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 9648,
+      "selector": "#agy-dev-envs-trigger",
+      "property": "transition",
+      "value": "background-color 120ms ease, color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 9921,
+      "selector": ".agy-dev-envs-btn",
+      "property": "transition",
+      "value": "background-color 120ms ease, border-color 120ms ease"
+    },
+    {
+      "stylesheet": "live.css",
+      "line": 9961,
+      "selector": ".agy-dev-envs-profile-btn",
+      "property": "transition",
+      "value": "background-color 120ms ease, border-color 120ms ease"
+    }
+  ],
+  "inline_motion_styles": [
+    {
+      "dom_path": "root/0/0/0/0/0/0/2/0/0",
+      "tag": "div",
+      "class": "flex",
+      "style": "position: relative; width: min(256px, min(456px, 100% - 309px)); flex-shrink: 0; overflow: hidden; transition: width 500ms var(--ease-expo-out), height 500ms var(--ease-expo-out);"
+    },
+    {
+      "dom_path": "root/0/0/0/0/0/0/2/0/0/0/0/0/3/0/0/0/0/2/0/0/0/2/0/1/0/0",
+      "tag": "span",
+      "class": "rounded-full bg-current",
+      "style": "width: 4px; height: 4px; animation: 1.4s ease-in-out 0s infinite normal none running agentStateDot;"
+    },
+    {
+      "dom_path": "root/0/0/0/0/0/0/2/0/0/0/0/0/3/0/0/0/0/2/0/0/0/2/0/1/0/1",
+      "tag": "span",
+      "class": "rounded-full bg-current",
+      "style": "width: 4px; height: 4px; animation: 1.4s ease-in-out -1.05s infinite normal none running agentStateDot;"
+    },
+    {
+      "dom_path": "root/0/0/0/0/0/0/2/0/0/0/0/0/3/0/0/0/0/2/0/0/0/2/0/1/0/2",
+      "tag": "span",
+      "class": "rounded-full bg-current",
+      "style": "width: 4px; height: 4px; animation: 1.4s ease-in-out -0.35s infinite normal none running agentStateDot;"
+    },
+    {
+      "dom_path": "root/0/0/0/0/0/0/2/0/0/0/0/0/3/0/0/0/0/2/0/0/0/2/0/1/0/3",
+      "tag": "span",
+      "class": "rounded-full bg-current",
+      "style": "width: 4px; height: 4px; animation: 1.4s ease-in-out -0.7s infinite normal none running agentStateDot;"
+    },
+    {
+      "dom_path": "root/0/0/0/0/0/0/2/0/0/0/0/0/3/0/0/0/0/4/0/0/0/2/0/1/0/0",
+      "tag": "span",
+      "class": "rounded-full bg-current",
+      "style": "width: 4px; height: 4px; animation: 1.4s ease-in-out 0s infinite normal none running agentStateDot;"
+    },
+    {
+      "dom_path": "root/0/0/0/0/0/0/2/0/0/0/0/0/3/0/0/0/0/4/0/0/0/2/0/1/0/1",
+      "tag": "span",
+      "class": "rounded-full bg-current",
+      "style": "width: 4px; height: 4px; animation: 1.4s ease-in-out -1.05s infinite normal none running agentStateDot;"
+    },
+    {
+      "dom_path": "root/0/0/0/0/0/0/2/0/0/0/0/0/3/0/0/0/0/4/0/0/0/2/0/1/0/2",
+      "tag": "span",
+      "class": "rounded-full bg-current",
+      "style": "width: 4px; height: 4px; animation: 1.4s ease-in-out -0.35s infinite normal none running agentStateDot;"
+    },
+    {
+      "dom_path": "root/0/0/0/0/0/0/2/0/0/0/0/0/3/0/0/0/0/4/0/0/0/2/0/1/0/3",
+      "tag": "span",
+      "class": "rounded-full bg-current",
+      "style": "width: 4px; height: 4px; animation: 1.4s ease-in-out -0.7s infinite normal none running agentStateDot;"
+    },
+    {
+      "dom_path": "root/0/0/0/0/0/0/2/0/0/0/0/0/4",
+      "tag": "div",
+      "class": "mx-2 h-px shrink-0",
+      "style": "background-color: transparent; transition: background-color 150ms;"
+    },
+    {
+      "dom_path": "root/0/0/0/0/0/0/2/0/2",
+      "tag": "div",
+      "class": "",
+      "style": "position: relative; flex-grow: 1; flex-basis: 0px; min-width: 308px; transition: width 500ms var(--ease-expo-out), height 500ms var(--ease-expo-out);"
+    },
+    {
+      "dom_path": "root/0/0/0/0/0/0/2/0/2/0/0/0",
+      "tag": "div",
+      "class": "flex",
+      "style": "position: relative; flex-grow: 1; flex-basis: 0px; min-width: 300px; transition: width 500ms var(--ease-expo-out), height 500ms var(--ease-expo-out), visibility 500ms step-end;"
+    },
+    {
+      "dom_path": "root/0/0/0/0/0/0/2/0/2/0/0/0/0/0/0/0/0",
+      "tag": "div",
+      "class": "agy-layout-vars flex items-center gap-1 min-w-0 pl-2 text-secondary-foreground",
+      "style": "transition: padding-left 500ms var(--ease-expo-out); padding-left: max(8px, calc(var(--static-cluster-width, 150px) - var(--sidebar-width) - var(--card-gap-left, 0px)));"
+    },
+    {
+      "dom_path": "root/0/0/0/0/0/0/2/0/2/0/0/0/0/0/0/0/2",
+      "tag": "div",
+      "class": "agy-layout-vars flex items-center justify-end shrink-0",
+      "style": "transition: padding-right 500ms var(--ease-expo-out), opacity 80ms ease-out; padding-right: max(8px, calc(var(--right-cluster-width, 44px) - 4px - var(--aux-pane-width) - var(--card-gap-right, 0px)));"
+    },
+    {
+      "dom_path": "root/0/0/0/0/0/0/2/0/2/0/0/0/0/0/1/1/0/0/0/0/1/0/0/0/0/0/1/0",
+      "tag": "button",
+      "class": "absolute left-0 top-0 cursor-pointer select-none rounded-xl border-0 bg-transpar",
+      "style": "width: 70px; transform: translate(-34px, -42px); transform-origin: 62% 88%; filter: drop-shadow(rgba(0, 0, 0, 0.6) 0px 5px 7px); opacity: 1; pointer-events: auto; transition: opacity 300ms;"
+    },
+    {
+      "dom_path": "root/0/0/0/0/0/0/2/0/2/0/0/0/0/0/1/1/0/0/0/0/1/0/0/0/0/0/1/1",
+      "tag": "div",
+      "class": "relative overflow-hidden",
+      "style": "height: 0px; margin-inline: 14px; transition: height 460ms cubic-bezier(0.22, 1, 0.36, 1);"
+    },
+    {
+      "dom_path": "root/0/0/0/0/0/0/2/0/2/0/0/0/0/0/1/1/0/0/0/0/1/0/0/0/0/0/2/1",
+      "tag": "div",
+      "class": "grid transition-[grid-template-rows] ease-expo-out motion-reduce:transition-none",
+      "style": "grid-template-rows: 1fr; transition-duration: 300ms;"
+    },
+    {
+      "dom_path": "root/0/0/0/0/0/0/2/0/2/0/0/2",
+      "tag": "div",
+      "class": "",
+      "style": "position: relative; width: 0px; flex-shrink: 0; overflow: hidden; visibility: hidden; transition: width 500ms var(--ease-expo-out), height 500ms var(--ease-expo-out), visibility 500ms step-end;"
+    },
+    {
+      "dom_path": "root/0/0/0/0/0/0/2/0/2/0/0/2/0/0/0/0/0/0",
+      "tag": "div",
+      "class": "agy-layout-vars shrink-0 flex items-center gap-0.5 border-b pl-1.5",
+      "style": "height: 40px; padding-top: 0px; --strip-top-padding: 0px; --strip-row-height: 40px; transition: padding-left 500ms var(--ease-expo-out); padding-right: max(8px, var(--right-cluster-width, 76px));"
+    }
+  ],
+  "computed_cursors": {
+    "pointer": 678,
+    "": 231,
+    "col-resize": 3,
+    "not-allowed": 3,
+    "text": 1
+  },
+  "interaction_states": [
+    {
+      "state": "hover",
+      "selector": ".agy-button:hover, [role=\"menuitem\"]:hover, .hover\\:bg-secondary:hover",
+      "properties": "background-color: var(--secondary); color: var(--foreground)",
+      "cursor": "pointer",
+      "opacity": "1",
+      "transition": "transition-colors 150ms cubic-bezier(0.4, 0, 0.2, 1)",
+      "capture_ref": "computed_styles.json:idx=14 (678x cursor:pointer); live_dom.json (70x hover:bg-secondary, 34x hover:bg-sidebar-muted); live.css:1537"
+    },
+    {
+      "state": "focus-visible",
+      "selector": "button:focus-visible, input:focus-visible, a:focus-visible, [tabindex]:focus-visible",
+      "properties": "outline: none; box-shadow: 0 0 0 1px var(--focus-ring-offset-color), 0 0 0 3px var(--focus-ring-color)",
+      "cursor": "pointer",
+      "opacity": "1",
+      "transition": "box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1)",
+      "capture_ref": "compiled_tailwind.css:14135-14149; custom_properties.json:--focus-ring-color"
+    },
+    {
+      "state": "active",
+      "selector": ".agy-button:active, .agy-add-type-card:active, .agy-color-swatch-btn:active",
+      "properties": "transform: scale(0.98); background-color: var(--secondary)",
+      "cursor": "pointer",
+      "opacity": "1",
+      "transition": "transform 110ms-120ms ease",
+      "capture_ref": "compiled_tailwind.css (36 active rules); live.css:3218; live.css:3629"
+    },
+    {
+      "state": "selected",
+      "selector": "[aria-selected=\"true\"], .is-selected, [data-selected=\"true\"]",
+      "properties": "background-color: var(--secondary); color: var(--foreground)",
+      "cursor": "pointer",
+      "opacity": "1",
+      "transition": "background-color 120ms ease, border-color 120ms ease",
+      "capture_ref": "compiled_tailwind.css (41 selected rules); live.css:1403; live.css:1640"
+    },
+    {
+      "state": "dragging",
+      "selector": ".cursor-col-resize (sidebar split handle idx=752-754)",
+      "properties": "width: 1px -> 7px on group-hover; opacity: 0 -> 0.5",
+      "cursor": "col-resize",
+      "opacity": "0",
+      "transition": "transition-all 150ms cubic-bezier(0.4, 0, 0.2, 1)",
+      "capture_ref": "computed_styles.json:idx=752,753,754 (3x cursor:col-resize, rect=252.5,0,8,983); compiled_tailwind.css (23 drag rules)"
+    },
+    {
+      "state": "loading",
+      "selector": ".rounded-full.bg-current (agentStateDot), .is-spinning, .agy-tab-status--working",
+      "properties": "opacity: 0.22..0.95 (4-dot stagger 0s/-1.05s/-0.35s/-0.7s)",
+      "cursor": "pointer",
+      "opacity": "0.7",
+      "transition": "agentStateDot 1.4s ease-in-out infinite",
+      "capture_ref": "computed_styles.json:idx=97-101,143-147; live_dom.json:inline; live.css:524,5460"
+    },
+    {
+      "state": "disabled",
+      "selector": "button:disabled, .agy-send-button:disabled, .disabled\\:opacity-50:disabled",
+      "properties": "opacity: 0.5; background-color: rgba(255,255,255,0.075)",
+      "cursor": "not-allowed",
+      "opacity": "0.5",
+      "transition": "transition-colors 150ms cubic-bezier(0.4, 0, 0.2, 1)",
+      "capture_ref": "computed_styles.json:idx=879-881 (3x cursor:not-allowed), idx=812,816 (opacity:0.5); live_dom.json (105x disabled:opacity-50)"
+    },
+    {
+      "state": "cursor-text",
+      "selector": ".cursor-text (composer editor idx=854)",
+      "properties": "cursor: text; overflow-x: hidden; overflow-y: auto; max-height: 300px",
+      "cursor": "text",
+      "opacity": "1",
+      "transition": "none",
+      "capture_ref": "computed_styles.json:idx=854 (rect=660,874,758,40)"
+    },
+    {
+      "state": "scrollbar-hidden",
+      "selector": ".overlay-scrollbars *:not([data-native-scrollbar]), .scrollbar-none",
+      "properties": "scrollbar-width: none; -ms-overflow-style: none; ::-webkit-scrollbar { display: none; width: 0; height: 0 }",
+      "cursor": "auto",
+      "opacity": "1",
+      "transition": "none",
+      "capture_ref": "compiled_tailwind.css:13911-13918; live_dom.json:scrollbar-none"
+    },
+    {
+      "state": "scrollbar-native",
+      "selector": "[data-native-scrollbar]",
+      "properties": "width: 8px; height: 8px; thumb: color-mix(in srgb, var(--foreground) 22%, transparent), hover 38%, radius 9999px",
+      "cursor": "auto",
+      "opacity": "1",
+      "transition": "none",
+      "capture_ref": "compiled_tailwind.css:13926-13955"
+    }
+  ],
+  "seasonal": {
+    "snow_engine": "src/snow/csg_snow.c (Main Worker, csg_snow_pack_vertices)",
+    "snow_css_layer": "live.css:2107-2150 ([data-testid=\"holiday-snow-overlay\"], [data-testid=\"holiday-frost-overlay\"])",
+    "snow_ridge_top": "-8px (parity/reverse/bundles/main.js:20767)",
+    "snow_dismiss_top": "-97px (parity/reverse/bundles/main.js:20767)",
+    "santa_hat_capture": "parity/screenshots/05_model_picker.png; live_dom.json:root/0/0/0/0/0/0/2/0/2/0/0/0/0/0/1/1/0/0/0/0/1/0/0/0/0/0/1/0",
+    "santa_hat_default": "off (optional seasonal toggle; toggle attribute [data-csg-seasonal-hat=\"on\"] is DESIGN)"
+  },
+  "parity_checklist": [
+    {
+      "id": "kf:fade-in",
+      "category": "keyframe",
+      "name": "fade-in",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13065-L13072",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:unread-ping",
+      "category": "keyframe",
+      "name": "unread-ping",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13073-L13086",
+      "step_count": 3,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:download-drop",
+      "category": "keyframe",
+      "name": "download-drop",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13087-L13100",
+      "step_count": 3,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:download-halo",
+      "category": "keyframe",
+      "name": "download-halo",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13101-L13110",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:agentStateDot",
+      "category": "keyframe",
+      "name": "agentStateDot",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13111-L13118",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:agentStateCaret",
+      "category": "keyframe",
+      "name": "agentStateCaret",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13119-L13126",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:mention-glow",
+      "category": "keyframe",
+      "name": "mention-glow",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13127-L13137",
+      "step_count": 3,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:mention-row-glow",
+      "category": "keyframe",
+      "name": "mention-row-glow",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13138-L13148",
+      "step_count": 3,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:message-highlight-ring",
+      "category": "keyframe",
+      "name": "message-highlight-ring",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13166-L13176",
+      "step_count": 3,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:skeleton-shimmer",
+      "category": "keyframe",
+      "name": "skeleton-shimmer",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13267-L13274",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:shimmer-text-mask",
+      "category": "keyframe",
+      "name": "shimmer-text-mask",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13300-L13307",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:shimmer-text-content",
+      "category": "keyframe",
+      "name": "shimmer-text-content",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13308-L13315",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:agentStateDotTick",
+      "category": "keyframe",
+      "name": "agentStateDotTick",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13370-L13470",
+      "step_count": 33,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:agentStateDotTick-q1",
+      "category": "keyframe",
+      "name": "agentStateDotTick-q1",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13471-L13571",
+      "step_count": 33,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:agentStateDotTick-q2",
+      "category": "keyframe",
+      "name": "agentStateDotTick-q2",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13572-L13672",
+      "step_count": 33,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:agentStateDotTick-q3",
+      "category": "keyframe",
+      "name": "agentStateDotTick-q3",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13673-L13773",
+      "step_count": 33,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:pulse-strong",
+      "category": "keyframe",
+      "name": "pulse-strong",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13790-L13794",
+      "step_count": 1,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:working-count-flash",
+      "category": "keyframe",
+      "name": "working-count-flash",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13795-L13807",
+      "step_count": 3,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:onboardingIntroFadeIn",
+      "category": "keyframe",
+      "name": "onboardingIntroFadeIn",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13875-L13879",
+      "step_count": 1,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:onboardingIntroUnblur",
+      "category": "keyframe",
+      "name": "onboardingIntroUnblur",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13880-L13887",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:onboardingIntroRise",
+      "category": "keyframe",
+      "name": "onboardingIntroRise",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13888-L13892",
+      "step_count": 1,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:onboardingIntroWait",
+      "category": "keyframe",
+      "name": "onboardingIntroWait",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13893-L13897",
+      "step_count": 1,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:onboardingContentExit",
+      "category": "keyframe",
+      "name": "onboardingContentExit",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13898-L13904",
+      "step_count": 1,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:onboardingContentEnter",
+      "category": "keyframe",
+      "name": "onboardingContentEnter",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13905-L13910",
+      "step_count": 1,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:imageGenBananaBob",
+      "category": "keyframe",
+      "name": "imageGenBananaBob",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L15856-L15863",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:imageGenSparkTwinkle",
+      "category": "keyframe",
+      "name": "imageGenSparkTwinkle",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L15864-L15873",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:imageGenSparkMiniTwinkle",
+      "category": "keyframe",
+      "name": "imageGenSparkMiniTwinkle",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L15874-L15887",
+      "step_count": 3,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:imageGenPillSheen",
+      "category": "keyframe",
+      "name": "imageGenPillSheen",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L15888-L15895",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:banked-vault-float",
+      "category": "keyframe",
+      "name": "banked-vault-float",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L16419-L16426",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:banked-vault-ripple",
+      "category": "keyframe",
+      "name": "banked-vault-ripple",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L16427-L16436",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:banked-vault-star-1",
+      "category": "keyframe",
+      "name": "banked-vault-star-1",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L16437-L16447",
+      "step_count": 3,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:banked-vault-star-2",
+      "category": "keyframe",
+      "name": "banked-vault-star-2",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L16448-L16455",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:banked-vault-star-3",
+      "category": "keyframe",
+      "name": "banked-vault-star-3",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L16456-L16463",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:banked-vault-row-flash",
+      "category": "keyframe",
+      "name": "banked-vault-row-flash",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L16464-L16471",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:spin",
+      "category": "keyframe",
+      "name": "spin",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L16840-L16844",
+      "step_count": 1,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:pulse",
+      "category": "keyframe",
+      "name": "pulse",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L16845-L16849",
+      "step_count": 1,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:sdk-slide-in-left",
+      "category": "keyframe",
+      "name": "sdk-slide-in-left",
+      "artifact": "parity/css/stylesheets/jetbox.css",
+      "locator": "L1258-L1267",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:sdk-slide-in-right",
+      "category": "keyframe",
+      "name": "sdk-slide-in-right",
+      "artifact": "parity/css/stylesheets/jetbox.css",
+      "locator": "L1269-L1278",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:agy-acct-spin",
+      "category": "keyframe",
+      "name": "agy-acct-spin",
+      "artifact": "parity/css/stylesheets/live.css",
+      "locator": "L514-L521",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:agy-collab-pulse",
+      "category": "keyframe",
+      "name": "agy-collab-pulse",
+      "artifact": "parity/css/stylesheets/live.css",
+      "locator": "L2039-L2049",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:agy-fade-in",
+      "category": "keyframe",
+      "name": "agy-fade-in",
+      "artifact": "parity/css/stylesheets/live.css",
+      "locator": "L3042-L3049",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:agy-dialog-in",
+      "category": "keyframe",
+      "name": "agy-dialog-in",
+      "artifact": "parity/css/stylesheets/live.css",
+      "locator": "L3051-L3060",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:agy-tab-spin",
+      "category": "keyframe",
+      "name": "agy-tab-spin",
+      "artifact": "parity/css/stylesheets/live.css",
+      "locator": "L5495-L5502",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:agy-pulse-dot",
+      "category": "keyframe",
+      "name": "agy-pulse-dot",
+      "artifact": "parity/css/stylesheets/live.css",
+      "locator": "L6560-L6570",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "kf:agyVoicePulse",
+      "category": "keyframe",
+      "name": "agyVoicePulse",
+      "artifact": "parity/css/stylesheets/live.css",
+      "locator": "L7343-L7346",
+      "step_count": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "curve:ease-in-out-default",
+      "category": "cubic-bezier",
+      "name": "ease-in-out-default",
+      "value": "cubic-bezier(0.4, 0, 0.2, 1)",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L136",
+      "occurrences": 16,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "curve:ease-expo-out",
+      "category": "cubic-bezier",
+      "name": "ease-expo-out",
+      "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13822",
+      "occurrences": 9,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "curve:ease-quint-out",
+      "category": "cubic-bezier",
+      "name": "ease-quint-out",
+      "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L149",
+      "occurrences": 7,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "curve:ease-m3-standard",
+      "category": "cubic-bezier",
+      "name": "ease-m3-standard",
+      "value": "cubic-bezier(0.2, 0, 0, 1)",
+      "artifact": "parity/css/stylesheets/jetbox.css",
+      "locator": "L3218",
+      "occurrences": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "curve:ease-pill-slide",
+      "category": "cubic-bezier",
+      "name": "ease-pill-slide",
+      "value": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      "artifact": "parity/css/stylesheets/live.css",
+      "locator": "L5928",
+      "occurrences": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "curve:ease-back-out",
+      "category": "cubic-bezier",
+      "name": "ease-back-out",
+      "value": "cubic-bezier(0.34,1.56,0.64,1)",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L6955",
+      "occurrences": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "curve:ease-pulse",
+      "category": "cubic-bezier",
+      "name": "ease-pulse",
+      "value": "cubic-bezier(0.4, 0, 0.6, 1)",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L138",
+      "occurrences": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "curve:ease-switcher-tab",
+      "category": "cubic-bezier",
+      "name": "ease-switcher-tab",
+      "value": "cubic-bezier(0.5, 0, 0.3, 1)",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L16127",
+      "occurrences": 2,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "curve:ease-out",
+      "category": "cubic-bezier",
+      "name": "ease-out",
+      "value": "cubic-bezier(0, 0, 0.2, 1)",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L135",
+      "occurrences": 1,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "curve:ease-quad-in",
+      "category": "cubic-bezier",
+      "name": "ease-quad-in",
+      "value": "cubic-bezier(0.11, 0, 0.5, 0)",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L14182",
+      "occurrences": 1,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "curve:ease-cubic-out",
+      "category": "cubic-bezier",
+      "name": "ease-cubic-out",
+      "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L13823",
+      "occurrences": 1,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "curve:ease-spring-soft",
+      "category": "cubic-bezier",
+      "name": "ease-spring-soft",
+      "value": "cubic-bezier(0.3, 1.2, 0.4, 1)",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L16372",
+      "occurrences": 1,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "curve:ease-spring-med",
+      "category": "cubic-bezier",
+      "name": "ease-spring-med",
+      "value": "cubic-bezier(0.3, 1.25, 0.4, 1)",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L16380",
+      "occurrences": 1,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "curve:ease-spring-snappy",
+      "category": "cubic-bezier",
+      "name": "ease-spring-snappy",
+      "value": "cubic-bezier(0.3, 1.3, 0.5, 1)",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L16394",
+      "occurrences": 1,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "curve:ease-spring-pop",
+      "category": "cubic-bezier",
+      "name": "ease-spring-pop",
+      "value": "cubic-bezier(0.3, 1.55, 0.5, 1)",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L16389",
+      "occurrences": 1,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "curve:ease-in",
+      "category": "cubic-bezier",
+      "name": "ease-in",
+      "value": "cubic-bezier(0.4, 0, 1, 1)",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L134",
+      "occurrences": 1,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "curve:ease-smooth-out",
+      "category": "cubic-bezier",
+      "name": "ease-smooth-out",
+      "value": "cubic-bezier(0.5, 0, 0.2, 1)",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L16376",
+      "occurrences": 1,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    },
+    {
+      "id": "curve:ease-quad-out",
+      "category": "cubic-bezier",
+      "name": "ease-quad-out",
+      "value": "cubic-bezier(0.5, 1, 0.89, 1)",
+      "artifact": "parity/css/stylesheets/compiled_tailwind.css",
+      "locator": "L14193",
+      "occurrences": 1,
+      "implemented_in": "web/ui/motion/motion.css; src/uikit/motion/csg_uikit_motion_data.inc"
+    }
+  ]
+}
