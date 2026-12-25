@@ -14,7 +14,7 @@ Before installing the `shortcut-runtime` drop-in helper, the IDE had four concre
 ## Parity Diff Summary
 
 - Total reference binding rows: **126** (109 unique actions = 96 `jra` actions + 13 captured Electron/composer/palette/plan/tray actions)
-- Key-bound rows (including all secondary chords and all 38 `disableInWeb` rows): **103**
+- Key-bound rows (including all secondary chords and all 37 `disableInWeb` rows): **103**
 - Palette-only / user-bindable reference actions (registered & dispatchable by action ID): **23**
 - Status counts: **126 bound**, **0 unbound**, **0 wrong key**, **0 wrong target**, **0 missing**
 
@@ -39,7 +39,7 @@ Before installing the `shortcut-runtime` drop-in helper, the IDE had four concre
 | 15 | `toggleAuxPane` | `Ctrl+Alt+B` / `Opt+Cmd+B` | Toggle Side Panel | `src/uikit/ports/shortcut-runtime/csg_shortcut_runtime_data.inc:20` (ev 2714), `web/ui/ports/shortcut-runtime/shortcut_runtime.js` | `action:toggleAuxPane` | bound |
 | 16 | `toggleMaximizeAuxPane` | `Ctrl+Shift+M` / `Shift+Cmd+M` [disableInWeb] | Toggle Maximize Side Panel | `src/uikit/ports/shortcut-runtime/csg_shortcut_runtime_data.inc:21` (ev 2715), `web/ui/ports/shortcut-runtime/shortcut_runtime.js` | `action:toggleMaximizeAuxPane` | bound |
 | 17 | `toggleOverviewPanel` | `Ctrl+Alt+O` / `Opt+Cmd+O` | Toggle Overview Panel | `src/uikit/ports/shortcut-runtime/csg_shortcut_runtime_data.inc:22` (ev 2716), `web/ui/ports/shortcut-runtime/shortcut_runtime.js` | `action:toggleOverviewPanel` | bound |
-| 18 | `openNewConversation` | `Ctrl+N` / `Cmd+N` [disableInWeb] | New Conversation | `src/uikit/ports/shortcut-runtime/csg_shortcut_runtime_data.inc:23` (ev 2717), `web/ui/ports/shortcut-runtime/shortcut_runtime.js` | `action:openNewConversation` | bound |
+| 18 | `openNewConversation` | `Ctrl+N` / `Cmd+N` | New Conversation | `src/uikit/ports/shortcut-runtime/csg_shortcut_runtime_data.inc:23` (ev 2717), `web/ui/ports/shortcut-runtime/shortcut_runtime.js` | `action:openNewConversation` | bound |
 | 19 | `openNewConversation` | `Ctrl+Shift+L` / `Shift+Cmd+L` | New Conversation | `src/uikit/ports/shortcut-runtime/csg_shortcut_runtime_data.inc:24` (ev 2718), `web/ui/ports/shortcut-runtime/shortcut_runtime.js` | `action:openNewConversation` | bound |
 | 20 | `openNewWindow` | `Ctrl+Shift+N` / `Shift+Cmd+N` [disableInWeb] | New Window | `src/uikit/ports/shortcut-runtime/csg_shortcut_runtime_data.inc:25` (ev 2719), `web/ui/ports/shortcut-runtime/shortcut_runtime.js` | `ipc:menu:new-window` | bound |
 | 21 | `closeTab` | `Ctrl+W` / `Cmd+W` [disableInWeb] | Close Tab | `src/uikit/ports/shortcut-runtime/csg_shortcut_runtime_data.inc:26` (ev 2720), `web/ui/ports/shortcut-runtime/shortcut_runtime.js` | `action:closeTab` | bound |

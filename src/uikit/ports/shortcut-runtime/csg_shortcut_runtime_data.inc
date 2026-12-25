@@ -20,7 +20,7 @@ static const csg_sr_binding_t g_sr_bindings[] = {
 	{ 15u, 2714u, "toggleAuxPane", "Toggle Side Panel", CSG_SR_SCOPE_WINDOW, "action:toggleAuxPane", 3u, "b", "", "Ctrl+Alt+B", 10u, "b", "KeyB", "Opt+Cmd+B", CSG_SR_EV_KEYDOWN, CSG_SR_FLAG_NONE },
 	{ 16u, 2715u, "toggleMaximizeAuxPane", "Toggle Maximize Side Panel", CSG_SR_SCOPE_WINDOW, "action:toggleMaximizeAuxPane", 5u, "m", "", "Ctrl+Shift+M", 12u, "m", "", "Shift+Cmd+M", CSG_SR_EV_KEYDOWN, CSG_SR_FLAG_DISABLE_IN_WEB },
 	{ 17u, 2716u, "toggleOverviewPanel", "Toggle Overview Panel", CSG_SR_SCOPE_WINDOW, "action:toggleOverviewPanel", 3u, "o", "", "Ctrl+Alt+O", 10u, "o", "KeyO", "Opt+Cmd+O", CSG_SR_EV_KEYDOWN, CSG_SR_FLAG_NONE },
-	{ 18u, 2717u, "openNewConversation", "New Conversation", CSG_SR_SCOPE_GLOBAL, "action:openNewConversation", 1u, "n", "", "Ctrl+N", 8u, "n", "", "Cmd+N", CSG_SR_EV_KEYDOWN, CSG_SR_FLAG_DISABLE_IN_WEB },
+	{ 18u, 2717u, "openNewConversation", "New Conversation", CSG_SR_SCOPE_GLOBAL, "action:openNewConversation", 1u, "n", "", "Ctrl+N", 8u, "n", "", "Cmd+N", CSG_SR_EV_KEYDOWN, CSG_SR_FLAG_NONE },
 	{ 19u, 2718u, "openNewConversation", "New Conversation", CSG_SR_SCOPE_GLOBAL, "action:openNewConversation", 5u, "l", "", "Ctrl+Shift+L", 12u, "l", "", "Shift+Cmd+L", CSG_SR_EV_KEYDOWN, CSG_SR_FLAG_NONE },
 	{ 20u, 2719u, "openNewWindow", "New Window", CSG_SR_SCOPE_WINDOW, "ipc:menu:new-window", 5u, "n", "", "Ctrl+Shift+N", 12u, "n", "", "Shift+Cmd+N", CSG_SR_EV_KEYDOWN, CSG_SR_FLAG_DISABLE_IN_WEB },
 	{ 21u, 2720u, "closeTab", "Close Tab", CSG_SR_SCOPE_WINDOW, "action:closeTab", 1u, "w", "", "Ctrl+W", 8u, "w", "", "Cmd+W", CSG_SR_EV_KEYDOWN, CSG_SR_FLAG_DISABLE_IN_WEB },

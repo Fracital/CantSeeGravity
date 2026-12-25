@@ -2283,7 +2283,10 @@ function setupShellDropdownsAndProjects() {
       rail.setAttribute("aria-label", "Conversation turns");
       homeMain.appendChild(rail);
     }
-    const turns = Array.from(thread.children).filter((el) => el.nodeType === 1 && !el.hasAttribute("data-csg-working-glimmer"));
+    const turns = Array.from(thread.children).filter((el) => {
+      if (el.nodeType !== 1 || el.hasAttribute("data-csg-working-glimmer")) return false;
+      return el.matches('[data-testid="user-message"], [data-testid="agent-response"], .csg-msg') || true;
+    });
     timelineTurnsRef = turns;
     rail.innerHTML = "";
     const count = turns.length;
@@ -2299,12 +2302,30 @@ function setupShellDropdownsAndProjects() {
     list.className = "pointer-events-auto m-0 flex list-none flex-col items-center p-0 transition-opacity duration-300 opacity-55 group-hover/rail:opacity-100 group-focus-within/rail:opacity-100";
     list.style.maxHeight = "400px";
 
+    /* Floating turn-preview tooltip on dot hover (#2072 item 1) */
+    const tooltip = document.createElement("div");
+    tooltip.className = "pointer-events-none hidden absolute left-8 z-30 bg-popover border border-border rounded-lg shadow-md px-2.5 py-1.5 text-xs text-foreground max-w-[240px] truncate";
+    tooltip.style.transform = "translateY(-50%)";
+    const showNavTooltip = (btn, labelText) => {
+      const rr = rail.getBoundingClientRect();
+      const br = btn.getBoundingClientRect();
+      tooltip.textContent = labelText;
+      tooltip.style.top = `${Math.round(br.top - rr.top + br.height / 2)}px`;
+      tooltip.classList.remove("hidden");
+    };
+    const hideNavTooltip = () => tooltip.classList.add("hidden");
+    const getTurnPreview = (el, fallback) => {
+      const raw = (el?.textContent || "").replace(/\s+/g, " ").trim();
+      return raw ? raw.slice(0, 120) : fallback;
+    };
+
     if (hasChapters) {
       const earlierCount = count - maxRecentDots;
       const chapterCount = Math.min(4, Math.max(1, Math.ceil(earlierCount / 16)));
       const perChapter = Math.ceil(earlierCount / chapterCount);
       for (let c = 0; c < chapterCount; c++) {
         const startIdx = c * perChapter;
+        const endIdx = Math.min(earlierCount, startIdx + perChapter);
         const turnEl = turns[Math.min(count - 1, startIdx)];
         const li = document.createElement("li");
         li.className = "flex shrink-0 items-center";
@@ -2313,7 +2334,8 @@ function setupShellDropdownsAndProjects() {
         btn.type = "button";
         btn.setAttribute("data-testid", "conversation-navigator-group");
         btn.setAttribute("data-group-key", `chapter:${startIdx}`);
-        btn.setAttribute("aria-label", `Turns ${startIdx + 1}-${Math.min(earlierCount, startIdx + perChapter)}`);
+        const chapLabel = `Turns ${startIdx + 1}-${endIdx}`;
+        btn.setAttribute("aria-label", chapLabel);
         btn.setAttribute("tabindex", "-1");
         btn.className = "group/bar flex h-full w-7 cursor-pointer items-center justify-center rounded-sm outline-none no-focus-ring";
         const bar = document.createElement("span");
@@ -2322,6 +2344,10 @@ function setupShellDropdownsAndProjects() {
         bar.style.transitionTimingFunction = "var(--ease-expo-out)";
         bar.style.height = "12px";
         btn.appendChild(bar);
+        btn.addEventListener("mouseenter", () => showNavTooltip(btn, getTurnPreview(turnEl, chapLabel)));
+        btn.addEventListener("focus", () => showNavTooltip(btn, getTurnPreview(turnEl, chapLabel)));
+        btn.addEventListener("mouseleave", hideNavTooltip);
+        btn.addEventListener("blur", hideNavTooltip);
         btn.addEventListener("click", () => turnEl.scrollIntoView({ behavior: "smooth", block: "start" }));
         li.appendChild(btn);
         list.appendChild(li);
@@ -2338,13 +2364,18 @@ function setupShellDropdownsAndProjects() {
       btn.type = "button";
       btn.setAttribute("data-testid", "conversation-navigator-turn");
       btn.setAttribute("data-turn-index", String(i));
-      btn.setAttribute("aria-label", `Turn ${i + 1} of ${count}`);
+      const turnLabel = `Turn ${i + 1} of ${count}`;
+      btn.setAttribute("aria-label", turnLabel);
       btn.className = "group/dot flex h-full w-7 cursor-pointer items-center justify-center rounded-sm outline-none no-focus-ring";
       const span = document.createElement("span");
       span.setAttribute("aria-hidden", "true");
       span.style.transitionTimingFunction = "var(--ease-expo-out)";
       btn.appendChild(span);
       setDotActiveState(btn, i === count - 1);
+      btn.addEventListener("mouseenter", () => showNavTooltip(btn, getTurnPreview(turnEl, turnLabel)));
+      btn.addEventListener("focus", () => showNavTooltip(btn, getTurnPreview(turnEl, turnLabel)));
+      btn.addEventListener("mouseleave", hideNavTooltip);
+      btn.addEventListener("blur", hideNavTooltip);
       btn.addEventListener("click", () => {
         for (const d of rail.querySelectorAll('[data-testid="conversation-navigator-turn"]')) setDotActiveState(d, false);
         setDotActiveState(btn, true);
@@ -2356,6 +2387,7 @@ function setupShellDropdownsAndProjects() {
 
     wrap.appendChild(list);
     rail.appendChild(wrap);
+    rail.appendChild(tooltip);
     const chatSlot = document.getElementById("csg-slot-chat");
     if (chatSlot && !timelineScrollBound) {
       timelineScrollBound = true;
@@ -2393,7 +2425,7 @@ function setupShellDropdownsAndProjects() {
   const STATUS_CHEVRON_SVG =
     '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-60"><path d="M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"></path></svg>';
 
-  const updateChatStatusPill = (status) => {
+  const updateChatStatusPill = (status, opts = {}) => {
     const running = String(status || "").toLowerCase() === "running" || String(status || "").toLowerCase() === "streaming";
     if (!running) {
       stopStatusTick();
@@ -2406,21 +2438,30 @@ function setupShellDropdownsAndProjects() {
     }
     const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
     if (!thread) return;
-    if (!activeStatusStartedAt) activeStatusStartedAt = Date.now();
+    const serverStart = Number(opts && opts.startedAtMs ? opts.startedAtMs : 0);
+    if (serverStart > 1e12) activeStatusStartedAt = serverStart;
+    else if (!activeStatusStartedAt) activeStatusStartedAt = Date.now();
+    const labelText = String((opts && (opts.focus || opts.statusMessage)) || "").trim() || "Exploring";
     if (!activeStatusEl || !thread.contains(activeStatusEl)) {
       activeStatusEl = document.createElement("div");
-      activeStatusEl.className = "px-2 py-1 select-none flex items-center gap-1 text-muted-foreground text-sm";
+      activeStatusEl.className = "px-2 py-1 text-sm leading-5 font-normal text-muted-foreground select-none flex items-center gap-1";
       activeStatusEl.setAttribute("data-csg-working-glimmer", "1");
       activeStatusEl.innerHTML =
-        `<span class="animate-shimmer-text text-muted-foreground text-sm">` +
+        `<span class="animate-shimmer-text text-muted-foreground text-sm leading-5 font-normal">` +
         `<span class="shimmer-text-mask"><span class="shimmer-text-track">` +
-        `<span class="shimmer-text-content">Exploring</span>` +
+        `<span class="shimmer-text-content">${escapeChatHtml(labelText)}</span>` +
         `</span></span></span>` +
-        `<span data-csg-elapsed="1" class="text-xs text-muted-foreground tabular-nums">${formatStatusElapsed(activeStatusStartedAt)}</span>` +
+        `<span data-csg-elapsed="1" class="text-sm leading-5 font-normal text-muted-foreground tabular-nums">${formatStatusElapsed(activeStatusStartedAt)}</span>` +
         STATUS_CHEVRON_SVG;
       thread.appendChild(activeStatusEl);
-    } else if (thread.lastElementChild !== activeStatusEl) {
-      thread.appendChild(activeStatusEl);
+    } else {
+      const contentEl = activeStatusEl.querySelector(".shimmer-text-content");
+      if (contentEl && labelText && contentEl.textContent !== labelText) {
+        contentEl.textContent = labelText;
+      }
+      if (thread.lastElementChild !== activeStatusEl) {
+        thread.appendChild(activeStatusEl);
+      }
     }
     if (activeStatusTickTimer === null) {
       activeStatusTickTimer = window.setInterval(() => {
@@ -2435,7 +2476,7 @@ function setupShellDropdownsAndProjects() {
     }
   };
 
-  const appendStructuredTurn = (thread, payload, index) => {
+  const appendStructuredTurn = (thread, payload, index, batch = false) => {
     if (!thread || !payload) return;
     const seq = Number(payload.seq ?? payload.step_index ?? 0);
     if (seq > 0 && seq <= activeLastSeq) return;
@@ -2445,11 +2486,13 @@ function setupShellDropdownsAndProjects() {
       const el = window.CSGChatRenderer.renderStreamTurnToElement(payload, { index });
       if (el) {
         thread.appendChild(el);
-        renderChatTimeline(thread);
-        if (activeScrollCtrl) activeScrollCtrl.notifyContentAppended();
-        else {
-          const chatSlot = document.getElementById("csg-slot-chat");
-          if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
+        if (!batch) {
+          renderChatTimeline(thread);
+          if (activeScrollCtrl) activeScrollCtrl.notifyContentAppended();
+          else {
+            const chatSlot = document.getElementById("csg-slot-chat");
+            if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
+          }
         }
         return;
       }
@@ -2471,11 +2514,13 @@ function setupShellDropdownsAndProjects() {
     bubble.className = role === "user" ? "csg-msg csg-msg-user" : "csg-msg csg-msg-assistant";
     bubble.innerHTML = parts.join("");
     thread.appendChild(bubble);
-    renderChatTimeline(thread);
-    if (activeScrollCtrl) activeScrollCtrl.notifyContentAppended();
-    else {
-      const chatSlot = document.getElementById("csg-slot-chat");
-      if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
+    if (!batch) {
+      renderChatTimeline(thread);
+      if (activeScrollCtrl) activeScrollCtrl.notifyContentAppended();
+      else {
+        const chatSlot = document.getElementById("csg-slot-chat");
+        if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
+      }
     }
   };
 
@@ -2509,6 +2554,33 @@ function setupShellDropdownsAndProjects() {
   });
   window.addEventListener("csg:conversations-status-updated", (ev) => rememberConvMeta(ev?.detail?.conversations));
 
+  let activeIdleMisses = 0;
+  const applyStatusWithHysteresis = (payload, isExplicitDone) => {
+    if (!payload || !payload.status) return;
+    const st = String(payload.status).toLowerCase();
+    const isRun = st === "running" || st === "streaming";
+    const opts = {
+      startedAtMs: payload.turn_started_at_ms || payload.started_at_ms || 0,
+      focus: payload.focus || "",
+      statusMessage: payload.status_message || "",
+    };
+    if (isRun) {
+      activeIdleMisses = 0;
+      updateChatStatusPill(payload.status, opts);
+    } else if (isExplicitDone && st === "idle") {
+      activeIdleMisses = 0;
+      updateChatStatusPill("idle", opts);
+    } else if (activeStatusEl) {
+      activeIdleMisses++;
+      if (activeIdleMisses >= 2) {
+        activeIdleMisses = 0;
+        updateChatStatusPill(payload.status, opts);
+      }
+    } else {
+      updateChatStatusPill(payload.status, opts);
+    }
+  };
+
   const pollConversationTail = () => {
     if (activeTailInFlight || !activeConversationId || document.hidden || document.body.dataset.csgDestination !== "Conversation") {
       return;
@@ -2528,9 +2600,11 @@ function setupShellDropdownsAndProjects() {
           if (gen !== activeOpenGen || cid !== activeConversationId) return;
           if (evName === "turn" && payload) {
             appendStructuredTurn(thread, payload, thread.children.length);
-            if (payload.status) updateChatStatusPill(payload.status);
-          } else if ((evName === "meta" || evName === "done") && payload && payload.status) {
-            updateChatStatusPill(payload.status);
+            if (payload.status) applyStatusWithHysteresis(payload, false);
+          } else if (evName === "meta" && payload) {
+            applyStatusWithHysteresis(payload, false);
+          } else if (evName === "done" && payload) {
+            applyStatusWithHysteresis(payload, true);
           }
         });
       })
@@ -2719,7 +2793,7 @@ function setupShellDropdownsAndProjects() {
       });
     };
 
-    /* Instant 0ms paint from CSGChatStore (or fallback LRU cache) + synchronous scroll restore (#1993, #2012, #2051) */
+    /* Zero-CLS instant 0ms paint from CSGChatStore (or fallback LRU cache) via single DocumentFragment (#1993, #2012, #2051, #2084) */
     const storeHit = gen === activeOpenGen && window.CSGChatStore && typeof window.CSGChatStore.get === "function"
       ? window.CSGChatStore.get(cid)
       : null;
@@ -2727,13 +2801,16 @@ function setupShellDropdownsAndProjects() {
     const collectedTurns = [];
     let turnIdx = 0;
     let initialHasMore = false;
+    activeIdleMisses = 0;
     if (cached && gen === activeOpenGen && Array.isArray(cached.turns) && cached.turns.length) {
-      thread.innerHTML = "";
-      initScrollController();
+      const frag = document.createDocumentFragment();
       for (const payload of cached.turns) {
         collectedTurns.push(payload);
-        appendStructuredTurn(thread, payload, turnIdx++);
+        appendStructuredTurn(frag, payload, turnIdx++, true);
       }
+      thread.replaceChildren(frag);
+      initScrollController();
+      renderChatTimeline(thread);
       activeOldestSeq = cached.oldestSeq || cached.oldest_seq || activeOldestSeq;
       activeLastSeq = cached.lastSeq || cached.last_seq || activeLastSeq;
       initialHasMore = Boolean(cached.hasMore ?? cached.has_more);
@@ -2751,98 +2828,127 @@ function setupShellDropdownsAndProjects() {
       thread.innerHTML = LOADING_SPINNER_HTML;
     }
 
-    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    activeStreamAbort = controller;
-    activeStreamTimeout = window.setTimeout(() => {
-      activeStreamTimeout = null;
+    const runStreamFetch = (attempt) => {
       if (gen !== activeOpenGen || cid !== activeConversationId) return;
-      if (controller) {
-        try { controller.abort(); } catch (_) {}
-      }
-    }, 10000);
-
-    const streamUrl = cached && activeLastSeq > 0
-      ? `${ENV_API_BASE}/api/conversations/stream?id=${encodeURIComponent(cid)}&limit=30&since_seq=${activeLastSeq}`
-      : `${ENV_API_BASE}/api/conversations/stream?id=${encodeURIComponent(cid)}&limit=30`;
-
-    fetch(streamUrl, {
-      credentials: "include",
-      headers: { Accept: "text/event-stream" },
-      signal: controller ? controller.signal : undefined,
-    })
-      .then((resp) => {
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        if (gen !== activeOpenGen || cid !== activeConversationId) return null;
-        if (!cached) {
-          thread.innerHTML = "";
-          initScrollController();
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      activeStreamAbort = controller;
+      activeStreamTimeout = window.setTimeout(() => {
+        activeStreamTimeout = null;
+        if (gen !== activeOpenGen || cid !== activeConversationId) return;
+        if (controller) {
+          try { controller.abort(); } catch (_) {}
         }
-        return readSseStream(resp, (evName, payload) => {
-          if (gen !== activeOpenGen || cid !== activeConversationId) return;
-          if (evName === "turn" && payload) {
-            collectedTurns.push(payload);
-            appendStructuredTurn(thread, payload, turnIdx++);
-            if (payload.status) updateChatStatusPill(payload.status);
-          } else if (evName === "meta" && payload) {
-            if (payload.status) updateChatStatusPill(payload.status);
-            const metaProj = String(payload.project || payload.project_name || payload.workspace || "").trim();
-            const metaTitle = String(payload.title || payload.name || "").trim();
-            if (metaProj || metaTitle) {
-              rememberConvMeta([{ id: cid, title: metaTitle || tabTitle, project: metaProj || activeProj }]);
-              updateConversationBreadcrumb(metaProj || activeProj, metaTitle || tabTitle);
+      }, 10000);
+
+      const streamUrl = cached && activeLastSeq > 0
+        ? `${ENV_API_BASE}/api/conversations/stream?id=${encodeURIComponent(cid)}&limit=30&since_seq=${activeLastSeq}`
+        : `${ENV_API_BASE}/api/conversations/stream?id=${encodeURIComponent(cid)}&limit=30`;
+
+      const initialFrag = !cached ? document.createDocumentFragment() : null;
+      let pendingStatusPayload = null;
+      let pendingStatusExplicitDone = false;
+
+      fetch(streamUrl, {
+        credentials: "include",
+        headers: { Accept: "text/event-stream" },
+        signal: controller ? controller.signal : undefined,
+      })
+        .then((resp) => {
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          if (gen !== activeOpenGen || cid !== activeConversationId) return null;
+          return readSseStream(resp, (evName, payload) => {
+            if (gen !== activeOpenGen || cid !== activeConversationId) return;
+            if (evName === "turn" && payload) {
+              collectedTurns.push(payload);
+              if (initialFrag) {
+                appendStructuredTurn(initialFrag, payload, turnIdx++, true);
+              } else {
+                appendStructuredTurn(thread, payload, turnIdx++);
+              }
+              if (payload.status) pendingStatusPayload = payload;
+            } else if (evName === "meta" && payload) {
+              if (payload.status) {
+                pendingStatusPayload = payload;
+                pendingStatusExplicitDone = false;
+              }
+              const metaProj = String(payload.project || payload.project_name || payload.workspace || "").trim();
+              const metaTitle = String(payload.title || payload.name || "").trim();
+              if (metaProj || metaTitle) {
+                rememberConvMeta([{ id: cid, title: metaTitle || tabTitle, project: metaProj || activeProj }]);
+                updateConversationBreadcrumb(metaProj || activeProj, metaTitle || tabTitle);
+              }
+            } else if (evName === "done" && payload) {
+              if (payload.status) {
+                pendingStatusPayload = payload;
+                pendingStatusExplicitDone = true;
+              }
+              if (typeof payload.has_more === "boolean") initialHasMore = payload.has_more;
+              const oSeq = Number(payload.oldest_seq || payload.next_before || 0);
+              if (oSeq > 0 && (activeOldestSeq === 0 || oSeq < activeOldestSeq)) activeOldestSeq = oSeq;
             }
-          } else if (evName === "done" && payload) {
-            if (payload.status) updateChatStatusPill(payload.status);
-            if (typeof payload.has_more === "boolean") initialHasMore = payload.has_more;
-            const oSeq = Number(payload.oldest_seq || payload.next_before || 0);
-            if (oSeq > 0 && (activeOldestSeq === 0 || oSeq < activeOldestSeq)) activeOldestSeq = oSeq;
-          }
-        });
-      })
-      .then(() => {
-        if (activeStreamAbort === controller) {
-          if (activeStreamTimeout !== null) {
-            window.clearTimeout(activeStreamTimeout);
-            activeStreamTimeout = null;
-          }
-          activeStreamAbort = null;
-        }
-        if (gen !== activeOpenGen || cid !== activeConversationId) return;
-        const spinner = thread.querySelector('[data-csg-loading-spinner="1"]');
-        if (spinner) spinner.remove();
-        if (collectedTurns.length) {
-          cacheSetConv(cid, {
-            turns: collectedTurns.slice(-60),
-            oldestSeq: activeOldestSeq,
-            lastSeq: activeLastSeq,
-            hasMore: initialHasMore,
           });
-        } else if (!thread.querySelector(".csg-msg, [data-testid='user-message'], [data-testid='agent-response']")) {
-          thread.innerHTML = `<div class="py-8 text-center text-sm text-muted-foreground">No messages yet.</div>`;
-        }
-        if (activeScrollCtrl) {
-          activeScrollCtrl.setHasMore(initialHasMore, cid);
-          if (!cached) activeScrollCtrl.scrollToBottom(true);
-        } else if (chatSlot && !cached) {
-          chatSlot.scrollTop = chatSlot.scrollHeight;
-        }
-        scheduleConversationTail();
-      })
-      .catch(() => {
-        if (activeStreamAbort === controller) {
-          if (activeStreamTimeout !== null) {
-            window.clearTimeout(activeStreamTimeout);
-            activeStreamTimeout = null;
+        })
+        .then(() => {
+          if (activeStreamAbort === controller) {
+            if (activeStreamTimeout !== null) {
+              window.clearTimeout(activeStreamTimeout);
+              activeStreamTimeout = null;
+            }
+            activeStreamAbort = null;
           }
-          activeStreamAbort = null;
-        }
-        if (gen !== activeOpenGen || cid !== activeConversationId) return;
-        const spinner = thread.querySelector('[data-csg-loading-spinner="1"]');
-        if (spinner) spinner.remove();
-        if (!thread.querySelector(".csg-msg, [data-testid='user-message'], [data-testid='agent-response']")) {
-          thread.innerHTML = `<div class="py-8 text-center text-sm text-muted-foreground">No messages yet.</div>`;
-        }
-      });
+          if (gen !== activeOpenGen || cid !== activeConversationId) return;
+          if (initialFrag) {
+            thread.replaceChildren(initialFrag);
+            initScrollController();
+            renderChatTimeline(thread);
+          } else {
+            const spinner = thread.querySelector('[data-csg-loading-spinner="1"]');
+            if (spinner) spinner.remove();
+          }
+          if (pendingStatusPayload) {
+            applyStatusWithHysteresis(pendingStatusPayload, pendingStatusExplicitDone);
+          }
+          if (collectedTurns.length) {
+            cacheSetConv(cid, {
+              turns: collectedTurns.slice(-60),
+              oldestSeq: activeOldestSeq,
+              lastSeq: activeLastSeq,
+              hasMore: initialHasMore,
+            });
+          }
+          if (activeScrollCtrl) {
+            activeScrollCtrl.setHasMore(initialHasMore, cid);
+            if (!cached) {
+              if (chatSlot && window.CSGChatStore && typeof window.CSGChatStore.restoreScrollState === "function") {
+                window.CSGChatStore.restoreScrollState(cid, chatSlot);
+              } else {
+                activeScrollCtrl.scrollToBottom(true);
+              }
+            }
+          } else if (chatSlot && !cached) {
+            chatSlot.scrollTop = chatSlot.scrollHeight;
+          }
+          scheduleConversationTail();
+        })
+        .catch(() => {
+          if (activeStreamAbort === controller) {
+            if (activeStreamTimeout !== null) {
+              window.clearTimeout(activeStreamTimeout);
+              activeStreamTimeout = null;
+            }
+            activeStreamAbort = null;
+          }
+          if (gen !== activeOpenGen || cid !== activeConversationId) return;
+          const retryDelays = [800, 2000];
+          if (attempt < retryDelays.length) {
+            window.setTimeout(() => runStreamFetch(attempt + 1), retryDelays[attempt]);
+            return;
+          }
+          const spinner = thread.querySelector('[data-csg-loading-spinner="1"]');
+          if (spinner) spinner.remove();
+        });
+    };
+    runStreamFetch(0);
   };
 
   const sendPrompt = async () => {
@@ -3856,6 +3962,7 @@ function setupShellDropdownsAndProjects() {
       }
     }
 
+    const tabIdleMisses = renderPinnedTabs._idleMisses || (renderPinnedTabs._idleMisses = new Map());
     const isTabRunning = (t) => Boolean(t && (t.is_running === true || t.status === "running" || /running/i.test(String(t.status || ""))));
     const WORKING_RING_HTML = `<span class="agy-tab-status agy-tab-status--working" aria-label="Working"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5" opacity="0.25" /><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5" /></svg></span>`;
 
@@ -3868,7 +3975,19 @@ function setupShellDropdownsAndProjects() {
       const tsMs = parseTimestampMs(t.last_user_view_time || t.last_modified_time || t.updated_at || t.timestamp);
       const age = tsMs ? formatTabAge(tsMs) : "";
       const isActive = Boolean(currentCid && currentCid === cid);
-      const running = isTabRunning(t);
+      let running = isTabRunning(t);
+      /* 2-poll hysteresis on is_running so a single transient poll never flips a running tab to stopped (#2080 item 1) */
+      if (running) {
+        tabIdleMisses.set(cid, 0);
+      } else if (tabEl && tabEl.getAttribute("data-running") === "1") {
+        const misses = (tabIdleMisses.get(cid) || 0) + 1;
+        if (misses < 2) {
+          tabIdleMisses.set(cid, misses);
+          running = true;
+        } else {
+          tabIdleMisses.delete(cid);
+        }
+      }
       if (!tabEl) {
         tabEl = document.createElement("div");
         tabEl.id = domId;
@@ -4087,7 +4206,29 @@ function setupShellDropdownsAndProjects() {
     }
   });
 
-  /* Verbatim Antigravity 2.43.1 Right Side Panel from parity/dom/live_rip/aux_panel.html (#2032 item 2) */
+  /* Auto-retry initial /api/projects & /api/conversations hydration once after 1500ms if boot fetch fails (#2076 item 1) */
+  let bootHydrationRetried = false;
+  window.setTimeout(() => {
+    if (bootHydrationRetried) return;
+    const convList = document.getElementById("csg-conversations-list");
+    const hasConvs = Boolean(convList && convList.querySelector('[data-testid="conversation-row-sidebar"], .agy-sidebar-row'));
+    if (hasConvs) return;
+    bootHydrationRetried = true;
+    Promise.all([
+      fetch(`${ENV_API_BASE}/api/projects`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch(`${ENV_API_BASE}/api/conversations?limit=40`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ]).then(([projRes, convRes]) => {
+      const projects = projRes?.projects || (Array.isArray(projRes) ? projRes : []);
+      const conversations = convRes?.conversations || (Array.isArray(convRes) ? convRes : []);
+      if (projects.length || conversations.length) {
+        syncSignedInGreetingAndFooter();
+        rememberConvMeta(conversations);
+        window.dispatchEvent(new CustomEvent("csg:sidebar-set-data", { detail: { projects, conversations } }));
+      }
+    }).catch(() => {});
+  }, 1500);
+
+  /* Verbatim Antigravity 2.43.1 Right Side Panel (#2032 item 2, #2076 item 2) */
   const auxScroller = document.getElementById("side-panel-tab-strip-scroller");
   const auxSlot = document.getElementById("csg-slot-aux");
   const auxStrip = document.getElementById("side-panel-strip");
@@ -4106,8 +4247,15 @@ function setupShellDropdownsAndProjects() {
     new MutationObserver(syncAuxOpenAttr).observe(document.body, { attributes: true, attributeFilter: ["data-aux-open"] });
     syncAuxOpenAttr();
 
-    const setAuxStripTab = (id, label) => {
-      if (auxStrip) auxStrip.setAttribute("data-active-tab-id", id);
+    const setAuxStripTab = (id, label, showStrip) => {
+      if (auxStrip) {
+        auxStrip.setAttribute("data-active-tab-id", id);
+        auxStrip.style.display = showStrip ? "" : "none";
+      }
+      if (!showStrip) {
+        auxScroller.innerHTML = "";
+        return;
+      }
       auxScroller.innerHTML =
         `<button type="button" data-aux-tab="${esc(id)}" aria-selected="true" class="inline-flex items-center gap-1.5 h-7 px-2.5 text-xs font-medium rounded-md bg-secondary text-foreground cursor-pointer border-0 shrink-0">${esc(label)}</button>` +
         `<button type="button" data-aux-home="1" aria-label="New side panel tab" class="inline-flex items-center justify-center h-7 w-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent shrink-0"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z"/></svg></button>`;
@@ -4116,28 +4264,36 @@ function setupShellDropdownsAndProjects() {
 
     const renderAuxBody = (view) => {
       if (view === "Launcher" || view === "Overview") {
-        setAuxStripTab("newTab__empty", "New Tab");
+        setAuxStripTab("newTab__empty", "", false);
         auxSlot.innerHTML =
-          `<div data-testid="aux-pane-overview" class="flex flex-col items-center justify-center h-full w-full overflow-y-auto px-6 py-8">` +
-          `<div class="w-full max-w-[320px] flex flex-col gap-4">` +
-          `<div class="agy-field focus-within-ring relative flex items-center h-9 rounded-lg bg-muted border border-border transition-colors">` +
+          `<div data-testid="aux-pane-overview" class="flex flex-col justify-start h-full w-full overflow-y-auto pt-8 px-6 pb-6 gap-5 bg-transparent">` +
+          `<div class="w-full flex items-center gap-1.5">` +
+          `<div class="agy-field focus-within-ring relative flex items-center h-9 flex-1 min-w-0 rounded-lg bg-muted/40 border border-border/70 transition-colors">` +
           `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="absolute left-2.5 text-muted-foreground"><path d="M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z"/></svg>` +
           `<input type="text" data-aux-search="1" placeholder="Search tabs, files and more" class="w-full h-full !pl-8 pr-3 bg-transparent outline-none no-focus-ring text-sm text-foreground placeholder:text-placeholder" />` +
           `</div>` +
-          `<div data-aux-actions="1" class="flex flex-col gap-1">` +
-          `<button type="button" data-aux-action="Files" class="flex items-center gap-2.5 w-full px-3 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent text-left transition-colors">` +
-          `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M252.31-100Q222-100 201-121t-21-51.31v-615.38Q180-818 201-839t51.31-21h310.77L780-643.08v470.77Q780-142 759-121t-51.31,21H252.31ZM533.08-615.38V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-615.38H533.08Z"/></svg>` +
-          `<span>Open File</span></button>` +
-          `<button type="button" data-aux-action="Terminal" class="flex items-center gap-2.5 w-full px-3 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent text-left transition-colors">` +
-          `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H787.69Q818-780 839-759t21,51.31v455.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-640H160v387.69q0,4.62 3.85,8.46t8.46,3.85ZM309.54-322.15l-42.16-42.16L371.69-468.62L267.38-572.92l42.16-42.16L456-468.62L309.54-322.15ZM490-320v-60H690v60H490Z"/></svg>` +
-          `<span>Terminal</span></button>` +
-          `<button type="button" data-aux-action="Plugins" class="flex items-center gap-2.5 w-full px-3 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent text-left transition-colors">` +
-          `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M380-120v-120H240q-24.75,0-42.37-17.63T180-300v-140h120q29.7,0 50.85-21.15T372-512q0-29.7-21.15-50.85T300-584H180v-136q0-24.75 17.63-42.37T240-780h140v-100q0-24.75 17.63-42.37T440-940t42.37,17.63T500-880v100h140q24.75,0 42.37,17.63T700-720v140h100q24.75,0 42.37,17.63T860-520t-17.63,42.37T800-460H700v160q0,24.75-17.63,42.37T640-240H500v120H380Z"/></svg>` +
-          `<span>Plugins</span></button>` +
-          `<button type="button" data-aux-action="Review" class="flex items-center gap-2.5 w-full px-3 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent text-left transition-colors">` +
+          `<button type="button" data-aux-more="1" aria-label="Side panel options" class="inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent shrink-0"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-189.23q-24.75,0-42.37-17.62T420-249.23t17.62-42.37T480-309.23t42.37,17.62T540-249.23t-17.62,42.37T480-189.23ZM480-420q-24.75,0-42.37-17.62T420-480t17.62-42.37T480-540t42.37,17.62T540-480t-17.62,42.37T480-420Zm0-230.77q-24.75,0-42.37-17.62T420-710.77t17.62-42.37T480-770.77t42.37,17.62T540-710.77t-17.62,42.37T480-650.77Z"/></svg></button>` +
+          `</div>` +
+          `<div data-aux-actions="1" class="flex flex-col gap-0.5">` +
+          `<button type="button" data-aux-action="Review" class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">` +
           `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M252.31-100Q222-100 201-121t-21-51.31v-615.38Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM450-450v-110h60v110h110v60H510v110h-60v-110H340v-60h110Z"/></svg>` +
-          `<span>Review</span></button>` +
-          `</div><div data-aux-search-results="1" class="flex flex-col gap-1 empty:hidden"></div></div></div>`;
+          `<span class="flex-1 truncate">Review</span></button>` +
+          `<button type="button" data-aux-action="Files" class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">` +
+          `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M252.31-100Q222-100 201-121t-21-51.31v-615.38Q180-818 201-839t51.31-21h310.77L780-643.08v470.77Q780-142 759-121t-51.31,21H252.31ZM533.08-615.38V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-615.38H533.08Z"/></svg>` +
+          `<span class="flex-1 truncate">Open File</span></button>` +
+          `<button type="button" data-aux-action="Terminal" class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">` +
+          `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H787.69Q818-780 839-759t21,51.31v455.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-640H160v387.69q0,4.62 3.85,8.46t8.46,3.85ZM309.54-322.15l-42.16-42.16L371.69-468.62L267.38-572.92l42.16-42.16L456-468.62L309.54-322.15ZM490-320v-60H690v60H490Z"/></svg>` +
+          `<span class="flex-1 truncate">Terminal</span></button>` +
+          `<button type="button" data-aux-action="SideQuestion" class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">` +
+          `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M120-160v-640q0-24.75 17.63-42.37T180-860h600q24.75,0 42.37,17.63T840-800v480q0,24.75-17.63,42.37T780-260H220L120-160Zm80-160h580v-480H180v500l20-20Z"/></svg>` +
+          `<span class="flex-1 truncate">Side Question</span></button>` +
+          `<button type="button" data-aux-action="Plugins" class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">` +
+          `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M380-120v-120H240q-24.75,0-42.37-17.63T180-300v-140h120q29.7,0 50.85-21.15T372-512q0-29.7-21.15-50.85T300-584H180v-136q0-24.75 17.63-42.37T240-780h140v-100q0-24.75 17.63-42.37T440-940t42.37,17.63T500-880v100h140q24.75,0 42.37,17.63T700-720v140h100q24.75,0 42.37,17.63T860-520t-17.63,42.37T800-460H700v160q0,24.75-17.63,42.37T640-240H500v120H380Z"/></svg>` +
+          `<span class="flex-1 truncate">Plugins</span>` +
+          `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-60"><path d="M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"/></svg></button>` +
+          `</div>` +
+          `<div data-aux-live-sections="1" class="flex flex-col gap-4 empty:hidden"></div>` +
+          `</div>`;
 
         auxSlot.querySelectorAll("[data-aux-action]").forEach((btn) => {
           btn.addEventListener("click", () => {
@@ -4148,6 +4304,9 @@ function setupShellDropdownsAndProjects() {
               renderAuxBody("Terminal");
             } else if (act === "Files") {
               renderAuxBody("Files");
+            } else if (act === "SideQuestion") {
+              const prompt = document.getElementById("csg-shell-prompt");
+              if (prompt) prompt.focus();
             } else if (act === "Review") {
               if (window.CSGOverviewPanel && typeof window.CSGOverviewPanel.openReviewDiffView === "function") {
                 window.CSGOverviewPanel.openReviewDiffView();
@@ -4159,8 +4318,7 @@ function setupShellDropdownsAndProjects() {
         });
 
         const searchEl = auxSlot.querySelector('[data-aux-search="1"]');
-        const resultsEl = auxSlot.querySelector('[data-aux-search-results="1"]');
-        if (searchEl && resultsEl) {
+        if (searchEl) {
           searchEl.addEventListener("input", () => {
             const q = String(searchEl.value || "").trim().toLowerCase();
             auxSlot.querySelectorAll("[data-aux-action]").forEach((btn) => {
@@ -4169,13 +4327,57 @@ function setupShellDropdownsAndProjects() {
             });
           });
         }
+
+        /* Hydrate live Subagents (top 3 + See all) & Background Tasks (top 4 + See all) from GET /api/overview */
+        const liveHost = auxSlot.querySelector('[data-aux-live-sections="1"]');
+        const cidParam = activeConversationId ? `?id=${encodeURIComponent(activeConversationId)}` : "";
+        fetch(`${remoteBase}/api/overview${cidParam}`, { credentials: "include" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (!liveHost || !data) return;
+            const subagents = Array.isArray(data.subagents?.items) ? data.subagents.items : Array.isArray(data.subagents) ? data.subagents : [];
+            const tasks = Array.isArray(data.background_tasks) ? data.background_tasks : Array.isArray(data.tasks) ? data.tasks : [];
+            let html = "";
+            if (subagents.length) {
+              const rows = subagents.slice(0, 3).map((s) =>
+                `<button type="button" data-aux-subagent-id="${esc(s.id || s.conversation_id || "")}" class="flex items-center justify-between gap-2 w-full px-2.5 py-1.5 rounded-lg text-xs text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left">` +
+                `<span class="truncate">${esc(s.title || s.name || s.id || "Subagent")}</span>` +
+                `<span class="text-muted-foreground shrink-0">${esc(s.status || s.state || "")}</span></button>`
+              ).join("");
+              html +=
+                `<div class="flex flex-col gap-1"><div class="flex items-center justify-between px-2.5 text-xs text-muted-foreground">` +
+                `<span>Subagents ${subagents.length}</span>` +
+                (subagents.length > 3 ? `<button type="button" data-aux-see-all="subagents" class="text-xs text-muted-foreground hover:text-foreground cursor-pointer border-0 bg-transparent">See all</button>` : "") +
+                `</div>${rows}</div>`;
+            }
+            if (tasks.length) {
+              const rows = tasks.slice(0, 4).map((t) =>
+                `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs text-secondary-foreground">` +
+                `<span class="truncate">${esc(t.title || t.command || t.name || t.id || "Task")}</span>` +
+                `<span class="text-muted-foreground shrink-0">${esc(t.status || t.state || "")}</span></div>`
+              ).join("");
+              html +=
+                `<div class="flex flex-col gap-1"><div class="flex items-center justify-between px-2.5 text-xs text-muted-foreground">` +
+                `<span>Background Tasks ${tasks.length}</span>` +
+                (tasks.length > 4 ? `<button type="button" data-aux-see-all="tasks" class="text-xs text-muted-foreground hover:text-foreground cursor-pointer border-0 bg-transparent">See all</button>` : "") +
+                `</div>${rows}</div>`;
+            }
+            liveHost.innerHTML = html;
+            liveHost.querySelectorAll("[data-aux-subagent-id]").forEach((btn) => {
+              btn.addEventListener("click", () => {
+                const sid = btn.getAttribute("data-aux-subagent-id");
+                if (sid && typeof openDevboxConversation === "function") openDevboxConversation(sid);
+              });
+            });
+          })
+          .catch(() => {});
       } else if (view === "Terminal") {
-        setAuxStripTab("terminal", "Terminal");
+        setAuxStripTab("terminal", "Terminal", true);
         auxSlot.innerHTML =
           `<div data-testid="aux-pane-terminal" class="flex flex-col h-full w-full bg-background">` +
           `<iframe src="/ui/terminal/index.html" title="Integrated Terminal" class="w-full h-full border-0 flex-1 min-h-0"></iframe></div>`;
       } else if (view === "Files") {
-        setAuxStripTab("files", "Files");
+        setAuxStripTab("files", "Files", true);
         auxSlot.innerHTML =
           `<div data-testid="aux-pane-files" class="flex flex-col h-full w-full overflow-y-auto p-3 gap-2 text-sm">` +
           `<div class="flex items-center justify-between"><span class="font-medium text-foreground">Workspace Files</span><span class="text-xs text-muted-foreground" data-aux-status>Loading...</span></div>` +
@@ -4196,7 +4398,7 @@ function setupShellDropdownsAndProjects() {
           })
           .catch(() => { if (statusEl) statusEl.textContent = "offline"; });
       } else if (view === "Review") {
-        setAuxStripTab("review", "Review");
+        setAuxStripTab("review", "Review", true);
         auxSlot.innerHTML =
           `<div data-testid="aux-pane-plugins" class="flex flex-col h-full w-full overflow-y-auto p-3 gap-2 text-sm">` +
           `<div class="flex items-center justify-between"><span class="font-medium text-foreground">Review Changes</span><span class="text-xs text-muted-foreground" data-aux-status>Loading...</span></div>` +
@@ -4216,7 +4418,7 @@ function setupShellDropdownsAndProjects() {
           })
           .catch(() => { if (statusEl) statusEl.textContent = "offline"; });
       } else if (view === "Browser") {
-        setAuxStripTab("browser", "Browser");
+        setAuxStripTab("browser", "Browser", true);
         auxSlot.innerHTML =
           `<div data-testid="aux-browser-pane" class="flex flex-col h-full w-full p-2 gap-2">` +
           `<input type="url" aria-label="Browser URL" placeholder="https://cantseegravity.int.eli.gift/" class="h-7 px-2 rounded-md border border-border bg-muted text-xs text-foreground outline-none" />` +

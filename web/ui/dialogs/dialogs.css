@@ -893,6 +893,13 @@
   overflow: hidden;
 }
 
+.toast-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .toast-title {
   font-weight: 500;
   font-size: 13px;

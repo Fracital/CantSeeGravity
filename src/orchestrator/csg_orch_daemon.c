@@ -208,6 +208,45 @@ static void send_options_204(int fd) {
 	}
 }
 
+static bool is_valid_sticker_filename(const char *name) {
+	if (!name) return false;
+	/* Strictly match ^file_[0-9]{7}\.gif$ (length 16) */
+	if (strlen(name) != 16u) return false;
+	if (strncmp(name, "file_", 5) != 0) return false;
+	for (size_t i = 5u; i < 12u; i++) {
+		if (!isdigit((unsigned char)name[i])) return false;
+	}
+	return strcmp(name + 12u, ".gif") == 0;
+}
+
+static void send_http_public_cached(
+	int fd,
+	const char *content_type,
+	const uint8_t *body,
+	size_t body_len
+) {
+	char hdr[768];
+	int hlen = snprintf(
+		hdr, sizeof(hdr),
+		"HTTP/1.1 200 OK\r\n"
+		"Content-Type: %s\r\n"
+		"Content-Length: %zu\r\n"
+		"Access-Control-Allow-Origin: %s\r\n"
+		"Access-Control-Allow-Credentials: true\r\n"
+		"Vary: Origin\r\n"
+		"Cache-Control: public, max-age=86400\r\n"
+		"Connection: close\r\n"
+		"\r\n",
+		content_type, body_len, g_cors_origin
+	);
+	if (hlen > 0) {
+		send_all(fd, (const uint8_t *)hdr, (size_t)hlen);
+		if (body && body_len > 0u) {
+			send_all(fd, body, body_len);
+		}
+	}
+}
+
 static void send_json(int fd, int code, const char *status_text, const char *json) {
 	send_http(fd, code, status_text, "application/json; charset=utf-8",
 	          (const uint8_t *)json, strlen(json));
@@ -550,6 +589,230 @@ static bool status_is_running(const char *st) {
 	return strstr(st, "RUNNING") != NULL || strstr(st, "running") != NULL;
 }
 
+static int64_t parse_iso8601_utc_ms(const char *iso) {
+	if (!iso || strlen(iso) < 19u) return 0;
+	int y = 0, mo = 0, d = 0, h = 0, mi = 0, s = 0;
+	if (sscanf(iso, "%4d-%2d-%2d%*c%2d:%2d:%2d", &y, &mo, &d, &h, &mi, &s) != 6) {
+		return 0;
+	}
+	if (y < 1970 || mo < 1 || mo > 12 || d < 1 || d > 31) return 0;
+	int64_t yr = (int64_t)y - (mo <= 2 ? 1 : 0);
+	int64_t era = (yr >= 0 ? yr : yr - 399) / 400;
+	int64_t yoe = yr - era * 400;
+	int64_t doy = (153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+	int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+	int64_t days = era * 146097 + doe - 719468;
+	int64_t secs = days * 86400 + (int64_t)h * 3600 + (int64_t)mi * 60 + (int64_t)s;
+	return secs * 1000;
+}
+
+static void inspect_transcript_live(
+	const char *conv_id,
+	bool *out_recent_active,
+	int64_t *out_turn_started_ms,
+	char *out_focus,
+	size_t focus_cap,
+	char *out_status_msg,
+	size_t smsg_cap
+) {
+	if (out_recent_active) *out_recent_active = false;
+	if (out_turn_started_ms) *out_turn_started_ms = 0;
+	if (out_focus && focus_cap > 0u) out_focus[0] = '\0';
+	if (out_status_msg && smsg_cap > 0u) out_status_msg[0] = '\0';
+	if (!conv_id || conv_id[0] == '\0') return;
+
+	char tpath[384];
+	snprintf(tpath, sizeof(tpath),
+	         "/home/dev/.gemini/antigravity/brain/%.80s/.system_generated/logs/transcript.jsonl",
+	         conv_id);
+	struct stat st;
+	if (stat(tpath, &st) != 0 || st.st_size <= 0) return;
+
+	int64_t now_sec = (int64_t)time(NULL);
+	int64_t age_sec = now_sec - (int64_t)st.st_mtime;
+	bool need_detail = (out_turn_started_ms != NULL || out_focus != NULL || out_status_msg != NULL);
+	if (!need_detail && (age_sec < 0 || age_sec > 20)) return;
+
+	FILE *f = fopen(tpath, "rb");
+	if (!f) return;
+
+	static char live_tail[65536];
+	long fsize = (long)st.st_size;
+	long win = (long)(sizeof(live_tail) - 1u);
+	long start_off = (fsize > win) ? (fsize - win) : 0;
+	if (start_off > 0) fseek(f, start_off, SEEK_SET);
+	size_t got = fread(live_tail, 1u, (size_t)(fsize - start_off), f);
+	live_tail[got] = '\0';
+	fclose(f);
+
+	size_t cursor = got;
+	while (cursor > 0u && (live_tail[cursor - 1u] == '\n' || live_tail[cursor - 1u] == '\r')) {
+		cursor--;
+	}
+
+	static char line_buf[32768];
+	bool checked_last = false;
+	bool turn_in_progress = false;
+	bool found_focus = false;
+	bool found_user_turn = false;
+	bool saw_tool_call = false;
+	int64_t last_step_ms = 0;
+	int scanned = 0;
+
+	while (cursor > 0u && scanned < 60) {
+		size_t line_end = cursor;
+		size_t line_start = cursor;
+		while (line_start > 0u && live_tail[line_start - 1u] != '\n') {
+			line_start--;
+		}
+		if (line_start == 0u && start_off > 0) break;
+
+		size_t llen = line_end - line_start;
+		if (llen > 2u) {
+			scanned++;
+			size_t copy_n = llen < (sizeof(line_buf) - 1u) ? llen : (sizeof(line_buf) - 1u);
+			memcpy(line_buf, live_tail + line_start, copy_n);
+			line_buf[copy_n] = '\0';
+
+			char ttype[32] = "";
+			char tstatus[32] = "";
+			char created_at[48] = "";
+			extract_json_str(line_buf, "type", ttype, sizeof(ttype));
+			extract_json_str(line_buf, "status", tstatus, sizeof(tstatus));
+			extract_json_str(line_buf, "created_at", created_at, sizeof(created_at));
+			int64_t step_ms = parse_iso8601_utc_ms(created_at);
+			if (step_ms > 0) last_step_ms = step_ms;
+
+			bool has_tools = (strstr(line_buf, "\"tool_calls\":[") != NULL);
+			if (has_tools) saw_tool_call = true;
+
+			if (!checked_last) {
+				checked_last = true;
+				bool is_swarm_wait = (strstr(line_buf, "\"swarm_wait\"") != NULL);
+				if (strcmp(tstatus, "DONE") != 0 && tstatus[0] != '\0') {
+					turn_in_progress = true;
+				} else if (strcmp(ttype, "USER_INPUT") == 0 ||
+				           strcmp(ttype, "SYSTEM_MESSAGE") == 0 ||
+				           strcmp(ttype, "GENERIC") == 0) {
+					turn_in_progress = true;
+				} else if (strcmp(ttype, "PLANNER_RESPONSE") == 0 && has_tools && !is_swarm_wait) {
+					turn_in_progress = true;
+				}
+				if (out_recent_active && age_sec >= 0 && age_sec <= 20 && turn_in_progress) {
+					*out_recent_active = true;
+				}
+				if (!need_detail) break;
+			}
+
+			if (!found_focus && !found_user_turn && strstr(line_buf, "\"update_focus\"") != NULL) {
+				char raw_focus[224] = "";
+				if (extract_json_str(line_buf, "focus", raw_focus, sizeof(raw_focus)) && raw_focus[0] != '\0') {
+					const char *fp = raw_focus;
+					size_t flen = strlen(fp);
+					if (flen >= 2u && fp[0] == '"' && fp[flen - 1u] == '"') {
+						fp++;
+						flen -= 2u;
+					}
+					if (out_focus && focus_cap > 0u) {
+						size_t n = flen < (focus_cap - 1u) ? flen : (focus_cap - 1u);
+						memcpy(out_focus, fp, n);
+						out_focus[n] = '\0';
+					}
+					if (out_status_msg && smsg_cap > 0u) {
+						size_t n = flen < (smsg_cap - 1u) ? flen : (smsg_cap - 1u);
+						memcpy(out_status_msg, fp, n);
+						out_status_msg[n] = '\0';
+					}
+					found_focus = true;
+				}
+			}
+
+			if (!found_user_turn && strcmp(ttype, "USER_INPUT") == 0) {
+				found_user_turn = true;
+				if (out_turn_started_ms && step_ms > 0) {
+					*out_turn_started_ms = step_ms;
+				}
+				break;
+			}
+		}
+		cursor = (line_start > 0u) ? (line_start - 1u) : 0u;
+	}
+
+	if (out_turn_started_ms && *out_turn_started_ms == 0) {
+		if (last_step_ms > 0) {
+			*out_turn_started_ms = last_step_ms;
+		} else {
+			*out_turn_started_ms = (int64_t)st.st_mtime * 1000;
+		}
+	}
+	if (out_status_msg && smsg_cap > 0u && out_status_msg[0] == '\0' && turn_in_progress) {
+		snprintf(out_status_msg, smsg_cap, "%s", saw_tool_call ? "Exploring" : "Working");
+	}
+}
+
+typedef struct {
+	bool is_running;
+	int64_t turn_started_at_ms;
+	char focus[192];
+	char status_message[192];
+} conv_live_info_t;
+
+static bool lookup_conv_live_info(const char *conv_id, conv_live_info_t *info) {
+	if (!info) return false;
+	memset(info, 0, sizeof(*info));
+	if (!conv_id || conv_id[0] == '\0') return false;
+
+	bool db_running = false;
+	bool db_not_idle = false;
+	bool db_killed = false;
+	int active_children = 0;
+
+	sqlite3 *db = NULL;
+	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
+	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
+		sqlite3_busy_timeout(db, 50);
+		sqlite3_stmt *stmt = NULL;
+		const char *sql =
+			"SELECT COALESCE(status,''), COALESCE(not_fully_idle,0), COALESCE(killed,0), "
+			"(SELECT COUNT(*) FROM conversation_summaries c "
+			" WHERE c.parent_conversation_id = conversation_summaries.conversation_id "
+			"   AND COALESCE(c.killed,0) = 0 "
+			"   AND (c.status LIKE '%RUNNING%' OR COALESCE(c.not_fully_idle,0) = 1)) "
+			"FROM conversation_summaries WHERE conversation_id = ? LIMIT 1;";
+		if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
+			sqlite3_bind_text(stmt, 1, conv_id, -1, SQLITE_STATIC);
+			if (sqlite3_step(stmt) == SQLITE_ROW) {
+				const char *st = (const char *)sqlite3_column_text(stmt, 0);
+				db_running = status_is_running(st);
+				db_not_idle = (sqlite3_column_int(stmt, 1) != 0);
+				db_killed = (sqlite3_column_int(stmt, 2) != 0);
+				active_children = sqlite3_column_int(stmt, 3);
+			}
+			sqlite3_finalize(stmt);
+		}
+		sqlite3_close(db);
+	}
+
+	bool recent_active = false;
+	inspect_transcript_live(
+		conv_id,
+		&recent_active,
+		&info->turn_started_at_ms,
+		info->focus,
+		sizeof(info->focus),
+		info->status_message,
+		sizeof(info->status_message)
+	);
+
+	info->is_running = !db_killed && (db_running || db_not_idle || active_children > 0 || recent_active);
+	if (info->is_running && info->status_message[0] == '\0') {
+		snprintf(info->status_message, sizeof(info->status_message), "Working");
+	} else if (!info->is_running) {
+		info->status_message[0] = '\0';
+	}
+	return true;
+}
+
 static size_t render_conversations_json(char *out, size_t cap) {
 	const char *db_path = "/home/dev/.gemini/antigravity/conversation_summaries.db";
 	sqlite3 *db = NULL;
@@ -557,7 +820,12 @@ static size_t render_conversations_json(char *out, size_t cap) {
 		sqlite3_busy_timeout(db, 100);
 		const char *sql =
 			"SELECT conversation_id, title, workspace_uris, status, step_count, last_modified_time, project_id, "
-			"CAST(strftime('%s', substr(last_modified_time, 1, 19)) AS INTEGER) "
+			"CAST(strftime('%s', substr(last_modified_time, 1, 19)) AS INTEGER), "
+			"COALESCE(not_fully_idle, 0), COALESCE(killed, 0), "
+			"(SELECT COUNT(*) FROM conversation_summaries c "
+			" WHERE c.parent_conversation_id = conversation_summaries.conversation_id "
+			"   AND COALESCE(c.killed, 0) = 0 "
+			"   AND (c.status LIKE '%RUNNING%' OR COALESCE(c.not_fully_idle, 0) = 1)) "
 			"FROM conversation_summaries "
 			"WHERE (parent_conversation_id IS NULL OR parent_conversation_id = '') "
 			"ORDER BY last_modified_time DESC LIMIT 80";
@@ -588,6 +856,9 @@ static size_t render_conversations_json(char *out, size_t cap) {
 				const char *mtime = (const char *)sqlite3_column_text(stmt, 5);
 				const char *proj_id = (const char *)sqlite3_column_text(stmt, 6);
 				int64_t mod_sec = (int64_t)sqlite3_column_int64(stmt, 7);
+				int not_idle = sqlite3_column_int(stmt, 8);
+				int killed = sqlite3_column_int(stmt, 9);
+				int active_children = sqlite3_column_int(stmt, 10);
 				if (!cid || cid[0] == '\0') continue;
 
 				bool is_pinned = false;
@@ -608,7 +879,11 @@ static size_t render_conversations_json(char *out, size_t cap) {
 					continue;
 				}
 
-				bool is_run = status_is_running(st);
+				bool recent_active = false;
+				if (!killed && !status_is_running(st) && not_idle == 0 && active_children == 0) {
+					inspect_transcript_live(cid, &recent_active, NULL, NULL, 0u, NULL, 0u);
+				}
+				bool is_run = !killed && (status_is_running(st) || not_idle != 0 || active_children > 0 || recent_active);
 				bool is_unread = (mod_sec > 0 && view_sec > 0 && mod_sec > view_sec);
 				conv_row_t *r = &rows[n++];
 				memset(r, 0, sizeof(*r));
@@ -751,6 +1026,7 @@ static size_t render_pinned_json(char *out, size_t cap) {
 		char last_modified_time[64];
 		int64_t view_sec;
 		int64_t mod_sec;
+		bool is_running;
 	} pinned_row_t;
 
 	static pinned_row_t rows[64];
@@ -790,13 +1066,19 @@ static size_t render_pinned_json(char *out, size_t cap) {
 		sqlite3_busy_timeout(db, 100);
 		const char *sql =
 			"SELECT title, project_id, workspace_uris, status, last_modified_time, "
-			"CAST(strftime('%s', substr(last_modified_time, 1, 19)) AS INTEGER) "
+			"CAST(strftime('%s', substr(last_modified_time, 1, 19)) AS INTEGER), "
+			"COALESCE(not_fully_idle, 0), COALESCE(killed, 0), "
+			"(SELECT COUNT(*) FROM conversation_summaries c "
+			" WHERE c.parent_conversation_id = conversation_summaries.conversation_id "
+			"   AND COALESCE(c.killed, 0) = 0 "
+			"   AND (c.status LIKE '%RUNNING%' OR COALESCE(c.not_fully_idle, 0) = 1)) "
 			"FROM conversation_summaries WHERE conversation_id = ? LIMIT 1";
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
 			for (size_t i = 0u; i < n; i++) {
 				sqlite3_reset(stmt);
 				sqlite3_bind_text(stmt, 1, rows[i].id, -1, SQLITE_STATIC);
+				int not_idle = 0, killed = 0, active_children = 0;
 				if (sqlite3_step(stmt) == SQLITE_ROW) {
 					const char *db_t = (const char *)sqlite3_column_text(stmt, 0);
 					const char *pid = (const char *)sqlite3_column_text(stmt, 1);
@@ -804,6 +1086,9 @@ static size_t render_pinned_json(char *out, size_t cap) {
 					const char *st = (const char *)sqlite3_column_text(stmt, 3);
 					const char *mt = (const char *)sqlite3_column_text(stmt, 4);
 					rows[i].mod_sec = (int64_t)sqlite3_column_int64(stmt, 5);
+					not_idle = sqlite3_column_int(stmt, 6);
+					killed = sqlite3_column_int(stmt, 7);
+					active_children = sqlite3_column_int(stmt, 8);
 					if (rows[i].title[0] == '\0' && db_t) {
 						snprintf(rows[i].title, sizeof(rows[i].title), "%.159s", db_t);
 					}
@@ -812,6 +1097,11 @@ static size_t render_pinned_json(char *out, size_t cap) {
 					if (st) snprintf(rows[i].status, sizeof(rows[i].status), "%.47s", st);
 					if (mt) snprintf(rows[i].last_modified_time, sizeof(rows[i].last_modified_time), "%.63s", mt);
 				}
+				bool recent_active = false;
+				if (!killed && !status_is_running(rows[i].status) && not_idle == 0 && active_children == 0) {
+					inspect_transcript_live(rows[i].id, &recent_active, NULL, NULL, 0u, NULL, 0u);
+				}
+				rows[i].is_running = !killed && (status_is_running(rows[i].status) || not_idle != 0 || active_children > 0 || recent_active);
 			}
 			sqlite3_finalize(stmt);
 		}
@@ -847,7 +1137,7 @@ static size_t render_pinned_json(char *out, size_t cap) {
 	size_t pos = (size_t)snprintf(out, cap, "{\"ok\":true,\"source\":\"annotations_pbtxt\",\"pinned\":[");
 	uint32_t count = 0u;
 	for (size_t i = 0u; i < n && pos + 640u < cap; i++) {
-		bool is_run = status_is_running(rows[i].status);
+		bool is_run = rows[i].is_running;
 		bool is_unread = (rows[i].mod_sec > 0 && rows[i].view_sec > 0 && rows[i].mod_sec > rows[i].view_sec);
 		char ecid[112], etitle[224], epid[112], ews[256], emtime[80];
 		json_escape_into(rows[i].id, ecid, sizeof(ecid));
@@ -1850,34 +2140,6 @@ static void extract_tool_call_names_json(const char *line, char *out, size_t cap
 	}
 }
 
-static bool lookup_conv_live_status(const char *conv_id, char *out_status, size_t cap) {
-	if (!out_status || cap == 0u) return false;
-	snprintf(out_status, cap, "idle");
-	if (!conv_id || conv_id[0] == '\0') return false;
-	sqlite3 *db = NULL;
-	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
-	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
-		sqlite3_busy_timeout(db, 50);
-		sqlite3_stmt *stmt = NULL;
-		if (sqlite3_prepare_v2(
-			db,
-			"SELECT COALESCE(status,'') FROM conversation_summaries WHERE conversation_id = ? LIMIT 1;",
-			-1, &stmt, NULL) == SQLITE_OK && stmt) {
-			sqlite3_bind_text(stmt, 1, conv_id, -1, SQLITE_STATIC);
-			if (sqlite3_step(stmt) == SQLITE_ROW) {
-				const char *st = (const char *)sqlite3_column_text(stmt, 0);
-				if (st && strstr(st, "RUNNING") != NULL) {
-					snprintf(out_status, cap, "running");
-				}
-			}
-			sqlite3_finalize(stmt);
-		}
-		sqlite3_close(db);
-		return true;
-	}
-	return false;
-}
-
 static void stream_conversation_sse(
 	int fd,
 	csg_orch_rpc_ctx_t *rpc_ctx,
@@ -1913,17 +2175,25 @@ static void stream_conversation_sse(
 	if (limit <= 0) limit = 20;
 	if (limit > 50) limit = 50;
 
-	char live_status[16] = "idle";
-	lookup_conv_live_status(conv_id, live_status, sizeof(live_status));
+	conv_live_info_t live_info;
+	lookup_conv_live_info(conv_id, &live_info);
+	const char *live_status = live_info.is_running ? "running" : "idle";
+	char efocus[256], esmsg[256];
+	json_escape_into(live_info.focus, efocus, sizeof(efocus));
+	json_escape_into(live_info.status_message, esmsg, sizeof(esmsg));
 
 	send_sse_headers(fd);
 
 	/* Flush initial meta event immediately (<1ms TTFB) */
-	char meta_json[512];
+	char meta_json[1024];
 	snprintf(meta_json, sizeof(meta_json),
 	         "{\"ok\":true,\"conversation_id\":\"%s\",\"limit\":%d,\"before\":%ld,"
-	         "\"since_seq\":%ld,\"order\":\"chronological\",\"status\":\"%s\"}",
-	         conv_id, limit, before_off, since_seq, live_status);
+	         "\"since_seq\":%ld,\"order\":\"chronological\",\"status\":\"%s\","
+	         "\"is_running\":%s,\"focus\":\"%s\",\"status_message\":\"%s\","
+	         "\"turn_started_at_ms\":%lld}",
+	         conv_id, limit, before_off, since_seq, live_status,
+	         live_info.is_running ? "true" : "false", efocus, esmsg,
+	         (long long)live_info.turn_started_at_ms);
 	send_sse_event(fd, "meta", meta_json);
 
 	char tpath[384];
@@ -1942,11 +2212,15 @@ static void stream_conversation_sse(
 		/* Fast path: ?since_seq= tailing when file has not grown past since_seq */
 		if (since_seq > 0 && fsize <= since_seq) {
 			fclose(f);
-			char done_fast[256];
+			char done_fast[1024];
 			snprintf(done_fast, sizeof(done_fast),
 			         "{\"ok\":true,\"conversation_id\":\"%s\",\"count\":0,"
-			         "\"has_more\":false,\"next_before\":0,\"last_seq\":%ld,\"status\":\"%s\"}",
-			         conv_id, fsize, live_status);
+			         "\"has_more\":false,\"next_before\":0,\"last_seq\":%ld,\"status\":\"%s\","
+			         "\"is_running\":%s,\"focus\":\"%s\",\"status_message\":\"%s\","
+			         "\"turn_started_at_ms\":%lld}",
+			         conv_id, fsize, live_status,
+			         live_info.is_running ? "true" : "false", efocus, esmsg,
+			         (long long)live_info.turn_started_at_ms);
 			send_sse_event(fd, "done", done_fast);
 			send_sse_end(fd);
 			return;
@@ -2115,11 +2389,15 @@ static void stream_conversation_sse(
 		}
 	}
 
-	char done_json[320];
+	char done_json[1024];
 	snprintf(done_json, sizeof(done_json),
 	         "{\"ok\":true,\"conversation_id\":\"%s\",\"count\":%d,\"has_more\":%s,"
-	         "\"oldest_seq\":%ld,\"next_before\":%ld,\"last_seq\":%ld,\"status\":\"%s\"}",
-	         conv_id, streamed, has_more ? "true" : "false", next_before, next_before, last_seq, live_status);
+	         "\"oldest_seq\":%ld,\"next_before\":%ld,\"last_seq\":%ld,\"status\":\"%s\","
+	         "\"is_running\":%s,\"focus\":\"%s\",\"status_message\":\"%s\","
+	         "\"turn_started_at_ms\":%lld}",
+	         conv_id, streamed, has_more ? "true" : "false", next_before, next_before, last_seq, live_status,
+	         live_info.is_running ? "true" : "false", efocus, esmsg,
+	         (long long)live_info.turn_started_at_ms);
 	send_sse_event(fd, "done", done_json);
 	send_sse_end(fd);
 }
@@ -4137,6 +4415,29 @@ int main(int argc, char **argv) {
 				snprintf(out_buf, sizeof(out_buf),
 				         "{\"ok\":true,\"id\":\"%s\",\"status\":\"canceled\"}", sc->id);
 				send_json(cfd, 200, "OK", out_buf);
+			}
+		} else if (strcmp(method, "GET") == 0 && strncmp(raw_path, "/api/stickers/", 14) == 0) {
+			const char *sname = raw_path + 14;
+			if (!is_valid_sticker_filename(sname)) {
+				send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"invalid_sticker_name\"}");
+			} else {
+				char spath[256];
+				snprintf(spath, sizeof(spath), "/home/dev/.local/share/antigravity-patch/stickers/%s", sname);
+				struct stat sst;
+				if (stat(spath, &sst) != 0 || !S_ISREG(sst.st_mode)) {
+					send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"sticker_not_found\"}");
+				} else if ((size_t)sst.st_size > sizeof(att_bin)) {
+					send_json(cfd, 413, "Payload Too Large", "{\"ok\":false,\"error\":\"sticker_too_large\"}");
+				} else {
+					FILE *sf = fopen(spath, "rb");
+					if (!sf) {
+						send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"sticker_open_failed\"}");
+					} else {
+						size_t rd = fread(att_bin, 1u, (size_t)sst.st_size, sf);
+						fclose(sf);
+						send_http_public_cached(cfd, "image/gif", att_bin, rd);
+					}
+				}
 			}
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/attachments") == 0) {
 			char p_raw[512] = "", p_dec[512] = "";

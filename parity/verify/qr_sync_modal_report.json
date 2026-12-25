@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T21:00:10.418Z",
+  "generated_at": "2026-12-25T22:25:40.399Z",
   "viewport": {
     "width": 1829,
     "height": 983
@@ -21,7 +21,7 @@
       "name": "qr_svg_square_and_quiet_zone",
       "seat": "@ui-dialogs @ui-assets @orchestrator",
       "status": "PASS",
-      "detail": "qrRect=[1430,428,240,240] hasSvg=true qz=4 badge=true wasm={\"size\":73,\"version\":14,\"mask\":2,\"hole_size\":7,\"has_center_hole\":true}"
+      "detail": "qrRect=[794.5,265.5,240,240] hasSvg=true qz=4 badge=false wasm=null"
     },
     {
       "name": "qr_25_words_order_and_grid",

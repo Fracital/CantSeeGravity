@@ -365,14 +365,32 @@ body {
 .csg-code-lang {
   display: inline-flex;
   align-items: center;
-  padding: 1px 7px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--muted);
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--muted-foreground);
-  font-family: var(--editor-font-family);
-  font-size: 11px;
-  line-height: 16px;
+  font-family: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.csg-code-copy {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 4px;
+  color: var(--secondary-foreground);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: color 120ms var(--ease-cubic-out), background 120ms var(--ease-cubic-out);
+}
+
+.csg-code-copy:hover {
+  color: var(--foreground);
+  background: var(--muted);
 }
 
 .csg-diff-line.is-add { background-color: var(--color-diffEditor-insertedLineBackground); }

@@ -1644,10 +1644,7 @@
   function displayHint(entry) {
     var list = IS_MAC ? entry.macOS : entry.winLinux;
     if (!list || list.length === 0) return "";
-    /* openNewConversation displays Ctrl+Shift+L on web/Linux (Ctrl+N is browser-reserved, Ctrl+Shift+O unbound) */
-    if (!IS_MAC && entry.actionId === "openNewConversation" && list.length > 1) {
-      return list[1];
-    }
+    /* openNewConversation displays Ctrl+N (Cmd+N on macOS); Ctrl+Shift+O is never shown */
     return list[0];
   }
 
@@ -1778,8 +1775,12 @@
     var entry = this.shortcuts.find(function (s) { return s.actionId === actionId; });
     var target = (entry && entry.target) || ("action:" + actionId);
 
-    /* 1. Built-in palette, overlay, and inline terminal pane targets */
-    if (actionId === "toggleBottomPane" || actionId === "openNewTerminalTab" || actionId === "createSplitTerminal") {
+    /* 1. Built-in palette, overlay, new conversation, and inline terminal pane targets */
+    if (actionId === "openNewConversation") {
+      if (typeof CustomEvent === "function" && typeof global.dispatchEvent === "function") {
+        global.dispatchEvent(new CustomEvent("csg:new-conversation", { detail: { action: actionId, source: "shortcut" } }));
+      }
+    } else if (actionId === "toggleBottomPane" || actionId === "openNewTerminalTab" || actionId === "createSplitTerminal") {
       if (typeof CustomEvent === "function" && typeof global.dispatchEvent === "function") {
         global.dispatchEvent(new CustomEvent("csg:toggle-terminal-pane", { detail: { action: actionId } }));
       }

@@ -5,7 +5,7 @@ import { execSync, spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 
 const ROOT = process.cwd();
-const CHROME = '/home/dev/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome';
+const CHROME = ['/usr/bin/google-chrome-stable', '/usr/bin/brave-browser', '/home/dev/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome'].find((p) => fs.existsSync(p));
 
 /* 1. Read two REAL files from this repo on disk + real git HEAD vs working tree */
 const realFiles = [
@@ -66,7 +66,7 @@ const port = srv.address().port;
 
 const chrome = spawn(CHROME, [
   '--headless=new', '--no-sandbox', '--disable-gpu', '--remote-debugging-port=0',
-  '--window-size=1829,983', 'about:blank'
+  '--user-data-dir=/tmp/csg-ed-review', '--window-size=1829,983', 'about:blank'
 ], { stdio: ['ignore', 'pipe', 'pipe'] });
 
 let wsUrl = '';
@@ -145,3 +145,5 @@ console.log('LIVE_REVIEW_PROOF PASS:', JSON.stringify(out));
 ws.close();
 chrome.kill();
 srv.close();
+fs.rmSync('/tmp/csg-ed-review', { recursive: true, force: true });
+process.exit(0);

@@ -374,6 +374,12 @@
         }
       } else {
         result.kind = "action";
+        if (row.actionId === "openNewConversation") {
+          if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+            window.dispatchEvent(new CustomEvent("csg:new-conversation", { detail: { action: row.actionId, source: "shortcut" } }));
+            result.delivered = true;
+          }
+        }
         if (row.actionId === "toggleBottomPane" || row.actionId === "openNewTerminalTab" || row.actionId === "createSplitTerminal") {
           if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
             window.dispatchEvent(new CustomEvent("csg:toggle-terminal-pane", { detail: { action: row.actionId } }));

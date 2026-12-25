@@ -1279,7 +1279,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 50,
+        "js_listener_count": 51,
         "matched": 14
       },
       "token_diff": {
@@ -8247,7 +8247,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 123,
+        "js_listener_count": 132,
         "matched": 11
       },
       "token_diff": {
@@ -8473,7 +8473,7 @@
             "c_loc": "src/uikit/shell/csg_uikit_shell.c:550",
             "c_rect": [
               655.5,
-              873,
+              885,
               768,
               86
             ],
@@ -8484,7 +8484,7 @@
               118
             ],
             "cap_idx": 817,
-            "max_delta": 40
+            "max_delta": 52
           }
         ]
       },

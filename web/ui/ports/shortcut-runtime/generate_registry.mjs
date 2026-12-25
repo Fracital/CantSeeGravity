@@ -394,7 +394,9 @@ for (const [constName, actionId] of Object.entries(jra)) {
     const isHold = Boolean(wItem.isHold || mItem.isHold);
     const looseMatch = Boolean(wItem.looseMatch || mItem.looseMatch);
     const wSig = bindingSignature(wItem, "linux");
-    const disableInWeb = Boolean(wItem.disableInWeb || mItem.disableInWeb || !webWinSigs.has(wSig));
+    /* Wave 33f: Ctrl+N / Cmd+N is active in web mode as the primary New Conversation shortcut */
+    const forceWebActive = actionId === "openNewConversation" && wKey === "n";
+    const disableInWeb = forceWebActive ? false : Boolean(wItem.disableInWeb || mItem.disableInWeb || !webWinSigs.has(wSig));
 
     rows.push({
       id: nextId++,

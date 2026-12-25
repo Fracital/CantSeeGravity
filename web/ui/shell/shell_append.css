@@ -152,13 +152,6 @@ body[data-font-loaded="google-sans-flex"] {
   pointer-events: auto;
 }
 
-.agy-tab[data-active="1"] .agy-tab-close:hover,
-.agy-tab:hover .agy-tab-close:hover {
-  opacity: 1;
-  background: rgba(255, 255, 255, 0.12);
-  color: var(--agy-tabstrip-fg);
-}
-
 /* Render gating: folder/branch selector only renders on NewRun (new conversation page) */
 body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-destination="NewRun"] {
   display: none !important;
@@ -169,10 +162,20 @@ body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-
   display: none !important;
 }
 
-/* Cap Projects list height in live shell so Conversations stays above footer (#1919) */
+/* Cap Projects list height in live shell without nested visible scrollbar (#1919, #2084 item 1) */
 #csg-projects-list {
   max-height: 46vh;
   overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+#csg-projects-list::-webkit-scrollbar {
+  display: none;
+}
+
+#csg-slot-chat {
+  scrollbar-gutter: stable;
 }
 
 /* Hide conversation-only top-right titlebar icons on Plugins and Automations views (#2018 item 1) */
@@ -273,11 +276,25 @@ main#agy-home {
   flex: 1 1 0%;
 }
 
-/* Subtle top/left inset hairline below top-right buttons (#1584 B, #1589) */
+/* Subtle top/left inset hairline below top-right buttons; zero bottom border (#1584 B, #1589, #2076 item 3) */
 main#agy-home {
   border-top: 1px solid rgba(255, 255, 255, 0.10) !important;
   border-left: 1px solid rgba(255, 255, 255, 0.10) !important;
+  border-bottom: 0 !important;
   border-top-left-radius: 12px !important;
+  border-bottom-left-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+
+#agy-inset-shell,
+.agy-inset-shell {
+  border-bottom: 0 !important;
+  border-bottom-left-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+
+#csg-slot-composer {
+  padding-bottom: 12px !important;
 }
 
 /* Exact left titlebar button margins (#1584 E) */
@@ -338,7 +355,8 @@ main#agy-home {
   height: 28px;
   padding: 0 8px;
   gap: 6px;
-  line-height: 1;
+  line-height: 1.4;
+  overflow: visible;
   font-size: 13px;
 }
 
@@ -349,10 +367,13 @@ main#agy-home {
   height: 14px;
 }
 
-.csg-workspace-bar button span {
+.csg-workspace-bar button span,
+#csg-workspace-label {
   display: inline-flex;
   align-items: center;
-  line-height: 1;
+  line-height: 1.4;
+  overflow: visible;
+  max-width: none;
 }
 
 /* Real Antigravity christmas theme: <a> links (#new-conversation-button, #plugins-button) inherit coral-salmon #d8716c (sampled rgb(216,113,108)), <button> (#automations-button) stays warm cream #fbf3e4, section headers muted grey #87888f, nav font 14px */
@@ -443,6 +464,13 @@ body[data-font-loaded="google-sans-flex"] .home-greeting-title {
 body[data-sidebar-collapsed="true"] #sidebar-pane-wrap {
   width: 0;
   overflow: hidden;
+}
+
+#aux-side-panel-wrap,
+#aux-side-panel,
+#csg-slot-aux {
+  background: transparent !important;
+  background-color: transparent !important;
 }
 
 #aux-side-panel-wrap {

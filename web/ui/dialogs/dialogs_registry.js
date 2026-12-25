@@ -537,7 +537,7 @@ export class OverlayController {
       const content = document.createElement("div");
       content.className = "toast-content";
       const header = document.createElement("div");
-      header.style.cssText = "display:flex;align-items:flex-start;justify-content:space-between;gap:8px;";
+      header.className = "toast-header flex items-start justify-between gap-2";
       const titleEl = document.createElement("div");
       titleEl.className = "toast-title";
       titleEl.textContent = t.title;

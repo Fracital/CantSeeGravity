@@ -10,9 +10,9 @@
         {
           "locator": "parity/dom/live_dom.json @21503",
           "testId": "new-conversation-shortcut",
-          "text": "Ctrl+Shift+O",
+          "text": "Ctrl+N",
           "matchesAction": "openNewConversation",
-          "status": "MATCH (2nd binding of openNewConversation; 1st binding Ctrl+N is browser-reserved/disableInWeb)"
+          "status": "PRIMARY (Ctrl+N / Cmd+N active for openNewConversation; Ctrl+Shift+O removed)"
         }
       ],
       "settings_modal_shortcuts": [
@@ -372,12 +372,10 @@
       "scope": "global",
       "winLinux": [
         "Ctrl+N",
-        "Ctrl+Shift+O",
         "Ctrl+Shift+L"
       ],
       "macOS": [
         "\u2318N",
-        "\u21e7\u2318O",
         "\u21e7\u2318L"
       ],
       "disableInWeb": false,

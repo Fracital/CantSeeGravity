@@ -33,7 +33,7 @@
     "jraActions": 96,
     "boundKeyRows": 103,
     "paletteOnlyRows": 23,
-    "webDisabledRows": 38
+    "webDisabledRows": 37
   },
   "rows": [
     {
@@ -462,7 +462,7 @@
       "macCode": "",
       "macCombo": "Cmd+N",
       "eventType": "keydown",
-      "disableInWeb": true,
+      "disableInWeb": false,
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
