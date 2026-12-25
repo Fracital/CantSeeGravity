@@ -265,8 +265,8 @@ static const csg_uikit_token_t k_surface_tokens[] = {
 	{ "--ctx-overlay-fg-muted",    "var(--muted-foreground, #9ab0a7)" },
 	{ "--ctx-overlay-hover-bg",    "var(--secondary, #1b362b)" },
 	{ "--ctx-overlay-destructive", "var(--destructive, #e23a3a)" },
-	{ "--ctx-overlay-radius",      "10px" },
-	{ "--ctx-overlay-item-radius", "6px" },
+	{ "--ctx-overlay-radius",      "12px" },
+	{ "--ctx-overlay-item-radius", "7px" },
 	{ "--ctx-overlay-min-width",   "160px" },
 	{ "--ctx-overlay-z-index",     "2147482000" }
 };

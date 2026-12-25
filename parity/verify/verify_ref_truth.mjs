@@ -195,7 +195,18 @@ async function main() {
   let clickProbe = null;
   try {
     await browser.cdp.send("Page.navigate", { url: targetUrl });
-    await new Promise((r) => setTimeout(r, liveUrl ? 900 : 450));
+    await browser.cdp.send("Runtime.evaluate", {
+      awaitPromise: true,
+      returnByValue: true,
+      expression: `new Promise((resolve) => {
+        const done = () => setTimeout(resolve, 450);
+        if (document.readyState === "complete") done();
+        else {
+          window.addEventListener("load", done, { once: true });
+          setTimeout(resolve, 4000);
+        }
+      })`,
+    });
 
     const res = await browser.cdp.send("Runtime.evaluate", {
       returnByValue: true,

@@ -1,0 +1,508 @@
+{
+  "viewport": {
+    "width": 1829,
+    "height": 983
+  },
+  "target": "dist/web/index.html",
+  "summary": {
+    "clicks": {
+      "total": 10,
+      "pass": 10,
+      "fail": 0
+    },
+    "box_model": {
+      "total": 13,
+      "pass": 13,
+      "fail": 0
+    }
+  },
+  "clicks": [
+    {
+      "name": "create_new_project",
+      "seat": "@ui-sidebar @ui-shell",
+      "selector": "#sidebar-add-project-button, [data-testid=\"sidebar-add-project-button\"]",
+      "status": "PASS",
+      "reason": "OK",
+      "pt": [
+        224,
+        215
+      ],
+      "popupsAfter": [
+        "menu"
+      ],
+      "expanded": "null->true",
+      "sbW": "256->256",
+      "auxW": "0->0",
+      "domDelta": 463,
+      "exceptions": 0
+    },
+    {
+      "name": "composer_add_context",
+      "seat": "@ui-composer @ui-menus @ui-shell",
+      "selector": "button[aria-label=\"Add Context\"]",
+      "status": "PASS",
+      "reason": "OK",
+      "pt": [
+        676,
+        929
+      ],
+      "popupsAfter": [
+        "menu"
+      ],
+      "expanded": "null->true",
+      "sbW": "256->256",
+      "auxW": "0->0",
+      "domDelta": 561,
+      "exceptions": 0
+    },
+    {
+      "name": "composer_model_picker",
+      "seat": "@ui-menus @ui-modelpop @ui-shell",
+      "selector": "button[aria-label^=\"Select model\"]",
+      "status": "PASS",
+      "reason": "OK",
+      "pt": [
+        809,
+        929
+      ],
+      "popupsAfter": [
+        "menu"
+      ],
+      "expanded": "null->true",
+      "sbW": "256->256",
+      "auxW": "0->0",
+      "domDelta": 626,
+      "exceptions": 0
+    },
+    {
+      "name": "composer_mode_turbo",
+      "seat": "@ui-menus @ui-composer @ui-shell",
+      "selector": "button[aria-label^=\"Agent permissions\"]",
+      "status": "PASS",
+      "reason": "OK",
+      "pt": [
+        1315,
+        929
+      ],
+      "popupsAfter": [
+        "menu"
+      ],
+      "expanded": "null->true",
+      "sbW": "256->256",
+      "auxW": "0->0",
+      "domDelta": 1267,
+      "exceptions": 0
+    },
+    {
+      "name": "app_logo_menu",
+      "seat": "@ui-menus @ctx-app @ui-shell",
+      "selector": "#app-logo-menu-trigger",
+      "status": "PASS",
+      "reason": "OK",
+      "pt": [
+        30,
+        56
+      ],
+      "popupsAfter": [
+        "menu"
+      ],
+      "expanded": "null->true",
+      "sbW": "256->256",
+      "auxW": "0->0",
+      "domDelta": 386,
+      "exceptions": 0
+    },
+    {
+      "name": "titlebar_more_actions",
+      "seat": "@ui-menus @ui-header @ui-shell",
+      "selector": "#titlebar-more-actions",
+      "status": "PASS",
+      "reason": "OK",
+      "pt": [
+        1679,
+        56
+      ],
+      "popupsAfter": [
+        "menu"
+      ],
+      "expanded": "false->true",
+      "sbW": "256->256",
+      "auxW": "0->0",
+      "domDelta": 375,
+      "exceptions": 0
+    },
+    {
+      "name": "sidebar_search",
+      "seat": "@ui-shortcuts @ui-shell",
+      "selector": "#sidebar-search-button",
+      "status": "PASS",
+      "reason": "OK",
+      "pt": [
+        166,
+        56
+      ],
+      "popupsAfter": [
+        "csg-search-dialog"
+      ],
+      "expanded": "null->null",
+      "sbW": "256->256",
+      "auxW": "0->0",
+      "domDelta": 1347,
+      "exceptions": 0
+    },
+    {
+      "name": "sidebar_toggle",
+      "seat": "@ui-sidebar @ui-shell",
+      "selector": "#sidebar-toggle",
+      "status": "PASS",
+      "reason": "OK",
+      "pt": [
+        70,
+        56
+      ],
+      "popupsAfter": [],
+      "expanded": "true->false",
+      "sbW": "256->256",
+      "auxW": "0->0",
+      "domDelta": 1,
+      "exceptions": 0
+    },
+    {
+      "name": "aux_panel_toggle",
+      "seat": "@ui-grid @ui-shell",
+      "selector": "#toggle-aux-sidebar",
+      "status": "PASS",
+      "reason": "OK",
+      "pt": [
+        1807,
+        56
+      ],
+      "popupsAfter": [],
+      "expanded": "false->true",
+      "sbW": "256->256",
+      "auxW": "0->1",
+      "domDelta": 21,
+      "exceptions": 0
+    },
+    {
+      "name": "pfp_account_dropdown",
+      "seat": "@ui-accounts @ui-sidebar",
+      "selector": "#sidebar-account-footer-button",
+      "status": "PASS",
+      "reason": "OK",
+      "pt": [
+        128,
+        957
+      ],
+      "popupsAfter": [
+        "agy-account-menu"
+      ],
+      "expanded": "false->true",
+      "sbW": "256->256",
+      "auxW": "0->0",
+      "domDelta": 5054,
+      "exceptions": 0
+    }
+  ],
+  "box_model": [
+    {
+      "name": "nav_new_conversation",
+      "seat": "@ui-sidebar @ui-shell",
+      "ref": "computed_styles[14]",
+      "status": "PASS",
+      "diffs": [],
+      "actual": {
+        "w": 240,
+        "h": 32,
+        "pad": [
+          6,
+          10,
+          6,
+          10
+        ],
+        "gap": 8,
+        "bg": "rgba(0, 0, 0, 0)",
+        "borderBottom": "0px solid rgb(216, 113, 108)",
+        "backdrop": "none",
+        "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(255, 255, 255, 0.1) 0px 0px 0px 1px inset, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "radius": "8px"
+      }
+    },
+    {
+      "name": "nav_automations",
+      "seat": "@ui-sidebar @ui-shell",
+      "ref": "computed_styles[20]",
+      "status": "PASS",
+      "diffs": [],
+      "actual": {
+        "w": 240,
+        "h": 32,
+        "pad": [
+          6,
+          10,
+          6,
+          10
+        ],
+        "gap": 8,
+        "bg": "rgba(0, 0, 0, 0)",
+        "borderBottom": "0px solid rgb(251, 243, 228)",
+        "backdrop": "none",
+        "shadow": "none",
+        "radius": "8px"
+      }
+    },
+    {
+      "name": "nav_plugins",
+      "seat": "@ui-sidebar @ui-shell",
+      "ref": "computed_styles[27]",
+      "status": "PASS",
+      "diffs": [],
+      "actual": {
+        "w": 240,
+        "h": 32,
+        "pad": [
+          6,
+          10,
+          6,
+          10
+        ],
+        "gap": 8,
+        "bg": "rgba(0, 0, 0, 0)",
+        "borderBottom": "0px solid rgb(216, 113, 108)",
+        "backdrop": "none",
+        "shadow": "none",
+        "radius": "8px"
+      }
+    },
+    {
+      "name": "sidebar_account_footer",
+      "seat": "@ui-accounts @ui-shell",
+      "ref": "live.css:3962-4090",
+      "status": "PASS",
+      "diffs": [],
+      "actual": {
+        "w": 240,
+        "h": 36,
+        "pad": [
+          6,
+          10,
+          6,
+          10
+        ],
+        "gap": 8,
+        "bg": "rgba(0, 0, 0, 0)",
+        "borderBottom": "0px none rgb(251, 243, 228)",
+        "backdrop": "none",
+        "shadow": "none",
+        "radius": "8px"
+      }
+    },
+    {
+      "name": "composer_card",
+      "seat": "@ui-composer @ui-shell",
+      "ref": "computed_styles[847] + live.css:2273-2285",
+      "status": "PASS",
+      "diffs": [],
+      "actual": {
+        "w": 766,
+        "h": 82,
+        "pad": [
+          4,
+          4,
+          4,
+          4
+        ],
+        "gap": 0,
+        "bg": "color(srgb 0.0470588 0.121569 0.0901961 / 0.72)",
+        "borderBottom": "1px solid rgb(48, 63, 54)",
+        "backdrop": "blur(10px)",
+        "shadow": "rgba(255, 255, 255, 0.086) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.16) 0px 8px 28px 0px",
+        "radius": "20px"
+      }
+    },
+    {
+      "name": "composer_input",
+      "seat": "@ui-composer @ui-shell",
+      "ref": "computed_styles[854]",
+      "status": "PASS",
+      "diffs": [],
+      "actual": {
+        "w": 756,
+        "h": 40,
+        "pad": [
+          8,
+          8,
+          8,
+          8
+        ],
+        "gap": null,
+        "bg": "rgba(0, 0, 0, 0)",
+        "borderBottom": "0px none rgb(251, 243, 228)",
+        "backdrop": "none",
+        "shadow": "none",
+        "radius": "0px"
+      }
+    },
+    {
+      "name": "composer_add_context",
+      "seat": "@ui-composer @ui-shell",
+      "ref": "computed_styles[858] + live.css:2321",
+      "status": "PASS",
+      "diffs": [],
+      "actual": {
+        "w": 28,
+        "h": 28,
+        "pad": [
+          6,
+          6,
+          6,
+          6
+        ],
+        "gap": null,
+        "bg": "rgb(226, 58, 58)",
+        "borderBottom": "0px none rgb(255, 255, 255)",
+        "backdrop": "none",
+        "shadow": "none",
+        "radius": "9999px"
+      }
+    },
+    {
+      "name": "composer_model_btn",
+      "seat": "@ui-composer @ui-shell",
+      "ref": "computed_styles[865]",
+      "status": "PASS",
+      "diffs": [],
+      "actual": {
+        "w": 230.88,
+        "h": 28,
+        "pad": [
+          0,
+          4,
+          0,
+          8
+        ],
+        "gap": 4,
+        "bg": "rgba(0, 0, 0, 0)",
+        "borderBottom": "0px solid rgb(251, 243, 228)",
+        "backdrop": "none",
+        "shadow": "none",
+        "radius": "9999px"
+      }
+    },
+    {
+      "name": "composer_turbo_btn",
+      "seat": "@ui-composer @ui-shell",
+      "ref": "computed_styles[871]",
+      "status": "PASS",
+      "diffs": [],
+      "actual": {
+        "w": 78.89,
+        "h": 28,
+        "pad": [
+          0,
+          4,
+          0,
+          6
+        ],
+        "gap": 4,
+        "bg": "rgba(0, 0, 0, 0)",
+        "borderBottom": "0px solid rgb(251, 243, 228)",
+        "backdrop": "none",
+        "shadow": "none",
+        "radius": "9999px"
+      }
+    },
+    {
+      "name": "composer_send_btn",
+      "seat": "@ui-composer @ui-motion",
+      "ref": "computed_styles[879] + live.css:2319-2360",
+      "status": "PASS",
+      "diffs": [],
+      "actual": {
+        "w": 28,
+        "h": 28,
+        "pad": [
+          6,
+          6,
+          6,
+          6
+        ],
+        "gap": null,
+        "bg": "rgb(226, 58, 58)",
+        "borderBottom": "0px none rgba(0, 0, 0, 0)",
+        "backdrop": "none",
+        "shadow": "none",
+        "radius": "9999px"
+      }
+    },
+    {
+      "name": "sidebar_glass",
+      "seat": "@ui-assets @ui-shell",
+      "ref": "live.css:2252-2257",
+      "status": "PASS",
+      "diffs": [],
+      "actual": {
+        "w": 256,
+        "h": 947,
+        "pad": [
+          0,
+          0,
+          8,
+          0
+        ],
+        "gap": null,
+        "bg": "color(srgb 0.0862745 0.152941 0.121569 / 0.6)",
+        "borderBottom": "0px solid rgb(251, 243, 228)",
+        "backdrop": "blur(12px) saturate(1.25)",
+        "shadow": "rgba(255, 255, 255, 0.14) -1px 0px 0px 0px inset",
+        "radius": "0px"
+      }
+    },
+    {
+      "name": "tabstrip_glass",
+      "seat": "@ui-assets @tabstrip-port",
+      "ref": "live.css:4680-4681",
+      "status": "PASS",
+      "diffs": [],
+      "actual": {
+        "w": 1829,
+        "h": 36,
+        "pad": [
+          5,
+          10,
+          5,
+          10
+        ],
+        "gap": 8,
+        "bg": "color(srgb 0.0470588 0.121569 0.0901961 / 0.82)",
+        "borderBottom": "1px solid rgba(255, 255, 255, 0.14)",
+        "backdrop": "blur(22px) saturate(1.45)",
+        "shadow": "none",
+        "radius": "0px"
+      }
+    },
+    {
+      "name": "active_tab_underline_border",
+      "seat": "@tabstrip-port @ui-header",
+      "ref": "live.css:5331-5336",
+      "status": "PASS",
+      "diffs": [],
+      "actual": {
+        "w": 132,
+        "h": 24,
+        "pad": [
+          0,
+          22,
+          0,
+          8
+        ],
+        "gap": 4,
+        "bg": "rgb(51, 36, 29)",
+        "borderBottom": "1px solid rgb(144, 66, 62)",
+        "backdrop": "none",
+        "shadow": "rgba(0, 0, 0, 0.22) 0px 1px 6px 0px",
+        "radius": "6px"
+      }
+    }
+  ]
+}

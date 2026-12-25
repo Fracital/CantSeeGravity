@@ -73,10 +73,13 @@ static void test_surface_geometry_and_tokens(void) {
 	CHECK(nav_usage && feq(nav_usage->x, 442.0f) && feq(nav_usage->y, 401.0f) &&
 	      feq(nav_usage->w, 170.0f) && feq(nav_usage->h, 20.0f));
 
-	/* Verify sidebar footer account row (replaces Settings gear: Darcy Reed · Ultra + chevron) */
+	/* Verify sidebar footer account row (live.css:3969-4090: Darcy Reed · Ultra + chevron, 240x36) */
 	const csg_uikit_node_t *sfoot = find_node(s, CSG_ACCT_NODE_SIDEBAR_FOOTER_ROW);
-	CHECK(sfoot && feq(sfoot->x, 8.0f) && feq(sfoot->y, 943.0f) &&
-	      feq(sfoot->w, 240.0f) && feq(sfoot->h, 32.0f));
+	CHECK(sfoot && feq(sfoot->x, 8.0f) && feq(sfoot->y, 939.0f) &&
+	      feq(sfoot->w, 240.0f) && feq(sfoot->h, 36.0f));
+	const csg_uikit_node_t *sfavatar = find_node(s, CSG_ACCT_NODE_SIDEBAR_FOOTER_AVATAR);
+	CHECK(sfavatar && feq(sfavatar->x, 18.0f) && feq(sfavatar->y, 945.0f) &&
+	      feq(sfavatar->w, 24.0f) && feq(sfavatar->h, 24.0f));
 	const csg_uikit_node_t *sfname = find_node(s, CSG_ACCT_NODE_SIDEBAR_FOOTER_NAME);
 	CHECK(sfname && sfname->text && strcmp(sfname->text, "Darcy Reed") == 0);
 	const csg_uikit_node_t *sftier = find_node(s, CSG_ACCT_NODE_SIDEBAR_FOOTER_TIER);

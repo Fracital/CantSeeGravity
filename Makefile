@@ -79,6 +79,31 @@ wasm:
 	elif [ -f web/sw.js ]; then cp web/sw.js dist/web/sw.js; fi
 	if [ -f web/ui/motion/holiday_snow.js ]; then cp web/ui/motion/holiday_snow.js dist/web/; fi
 	if [ -f web/ui/accounts/profile_dropdown.js ]; then cp web/ui/accounts/profile_dropdown.js dist/web/; fi
+	if [ -f web/ui/sidebar/sidebar_projects.js ]; then cp web/ui/sidebar/sidebar_projects.js dist/web/; fi
+	if [ -f web/ui/menus/menus_runtime.js ]; then \
+		mkdir -p dist/web/ui/menus; \
+		cp web/ui/menus/menus_runtime.js web/ui/menus/menu_registry.js web/ui/menus/context_menus.js web/ui/menus/menu_icons.js dist/web/ui/menus/; \
+		if [ -f web/ui/menus/menus_append.css ]; then cp web/ui/menus/menus_append.css dist/web/ui/menus/; fi; \
+	fi
+	if [ -f web/ui/ports/ctx-app/ctx_app_menus.js ]; then \
+		mkdir -p dist/web/ui/ports/ctx-app; \
+		cp web/ui/ports/ctx-app/ctx_app_menus.js dist/web/ui/ports/ctx-app/; \
+	fi
+	if [ -f web/ui/settings/settings_modal.js ]; then \
+		mkdir -p dist/web/ui/settings; \
+		cp web/ui/settings/settings_modal.js dist/web/ui/settings/; \
+		if [ -f web/ui/settings/theme_presets.js ]; then cp web/ui/settings/theme_presets.js dist/web/ui/settings/; fi; \
+		if [ -f web/ui/settings/settings_append.css ]; then cp web/ui/settings/settings_append.css dist/web/ui/settings/; fi; \
+	fi
+	if [ -f web/ui/shortcuts/shortcuts_dispatcher.js ]; then \
+		mkdir -p dist/web/ui/shortcuts; \
+		cp web/ui/shortcuts/shortcuts_dispatcher.js dist/web/ui/shortcuts/; \
+		if [ -f web/ui/shortcuts/palette.css ]; then cp web/ui/shortcuts/palette.css dist/web/ui/shortcuts/; fi; \
+	fi
+	if [ -f web/ui/composer/composer_append.css ]; then \
+		mkdir -p dist/web/ui/composer; \
+		cp web/ui/composer/composer_append.css dist/web/ui/composer/; \
+	fi
 	if [ -f web/ui/brand/pwa_install.js ]; then cp web/ui/brand/pwa_install.js dist/web/; fi
 	if [ -f web/ui/pwa/manifest.webmanifest ]; then \
 		rm -rf dist/web/brand/icons dist/web/brand/manifest.webmanifest; \

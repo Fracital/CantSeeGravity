@@ -91,7 +91,7 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 	{
 		CSG_SIDEBAR_NODE_LIST_SCROLL, CSG_SIDEBAR_NODE_PANE, "div", "conversation-list-sidebar",
 		"relative w-full h-full overflow-y-auto overscroll-none outline-none px-2", "",
-		0.0f, 165.0f, 256.0f, 723.5f, 0, 0
+		0.0f, 165.0f, 256.0f, 756.5f, 0, 0
 	},
 	/* geom[43] data-testid=pinned-section-header (hidden unless inboxMode=true) */
 	{
@@ -183,20 +183,20 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 	{
 		CSG_SIDEBAR_NODE_DIVIDER_BOTTOM, CSG_SIDEBAR_NODE_PANE, "div", "sidebar-divider-bottom",
 		"mx-2 h-px shrink-0", "",
-		7.0f, 899.0f, 242.0f, 1.0f, 0, 0
+		7.0f, 932.0f, 242.0f, 1.0f, 0, 0
 	},
 	/* geom[743] sidebar footer container */
 	{
 		CSG_SIDEBAR_NODE_FOOTER, CSG_SIDEBAR_NODE_PANE, "div", "sidebar-footer",
-		"flex flex-col gap-px pt-2 px-2", "",
-		0.0f, 900.0f, 256.0f, 76.0f, 0, 0
+		"flex items-center gap-1 pt-2 px-2 relative", "",
+		0.0f, 933.0f, 256.0f, 43.0f, 0, 0
 	},
-	/* geom[744] controls[68] data-testid=settings-button */
+	/* geom[744] controls[68] data-testid=settings-button (trailing circular icon button) */
 	{
 		CSG_SIDEBAR_NODE_BTN_SETTINGS, CSG_SIDEBAR_NODE_FOOTER, "button", "settings-button",
-		"agy-button agy-button-custom bg-transparent text-foreground",
-		"Settings",
-		7.0f, 944.0f, 242.0f, 32.0f, CSG_SIDEBAR_EV_OPEN_SETTINGS, CSG_SIDEBAR_EVMASK_CLICK
+		"csg-icon-btn h-7 w-7 shrink-0",
+		"",
+		224.5f, 945.75f, 24.5f, 24.5f, CSG_SIDEBAR_EV_OPEN_SETTINGS, CSG_SIDEBAR_EVMASK_CLICK
 	},
 	/* geom[752] data-testid=sidebar-sash (8px hit target centered on x=256.5) */
 	{
@@ -380,9 +380,9 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 	{ CSG_SIDEBAR_NODE_FOLDER_TRUST_BADGE, CSG_SIDEBAR_NODE_FOLDER_TRUST_CTRL, "span", "folder-trust-badge", "text-xs text-muted-foreground", "Trusted", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_FOLDER_TRUST_BTN, CSG_SIDEBAR_NODE_FOLDER_TRUST_CTRL, "button", "folder-trust-btn", "csg-menu-item", "Trust", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_FOLDER_UNTRUST_BTN, CSG_SIDEBAR_NODE_FOLDER_TRUST_CTRL, "button", "folder-untrust-btn", "csg-menu-item", "Untrust", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
-	{ CSG_SIDEBAR_NODE_PROJ_ADD_FOLDER_BTN, CSG_SIDEBAR_NODE_PROJECT_FOLDER_STEP, "button", "project-add-folder-button", "csg-menu-item", "Add Folder", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
-	{ CSG_SIDEBAR_NODE_DECLARED_PERMS_FOLDER, CSG_SIDEBAR_NODE_PROJECT_FOLDER_STEP, "button", "declared-permissions-arg-folder", "csg-menu-item", "Permissions Folder", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
-	{ CSG_SIDEBAR_NODE_PROJ_FOLDER_NEXT, CSG_SIDEBAR_NODE_PROJECT_FOLDER_STEP, "button", "project-folder-selection-next", "csg-menu-item", "Next", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_SIDEBAR_NODE_PROJ_ADD_FOLDER_BTN, CSG_SIDEBAR_NODE_PROJECT_FOLDER_STEP, "button", "project-add-folder-button", "csg-menu-item", "Add Folder", 0.0f, 0.0f, 0.0f, 0.0f, CSG_SIDEBAR_EV_ADD_PROJECT_FOLDER, CSG_SIDEBAR_EVMASK_CLICK },
+	{ CSG_SIDEBAR_NODE_DECLARED_PERMS_FOLDER, CSG_SIDEBAR_NODE_PROJECT_FOLDER_STEP, "button", "declared-permissions-arg-folder", "csg-menu-item", "Permissions Folder", 0.0f, 0.0f, 0.0f, 0.0f, CSG_SIDEBAR_EV_ADD_PROJECT_FOLDER, CSG_SIDEBAR_EVMASK_CLICK },
+	{ CSG_SIDEBAR_NODE_PROJ_FOLDER_NEXT, CSG_SIDEBAR_NODE_PROJECT_FOLDER_STEP, "button", "project-folder-selection-next", "csg-menu-item", "Next", 0.0f, 0.0f, 0.0f, 0.0f, CSG_SIDEBAR_EV_CONFIRM_NEW_PROJECT, CSG_SIDEBAR_EVMASK_CLICK },
 	{ CSG_SIDEBAR_NODE_AGENT_HOVER_TITLE, CSG_SIDEBAR_NODE_AGENT_HOVER_CARD, "div", "sidebar-agent-hover-card-title", "text-sm font-medium", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_AGENT_HOVER_STATUS, CSG_SIDEBAR_NODE_AGENT_HOVER_CARD, "div", "sidebar-agent-hover-card-status", "text-xs text-muted-foreground", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_AGENT_HOVER_DESC, CSG_SIDEBAR_NODE_AGENT_HOVER_CARD, "div", "sidebar-agent-hover-card-description", "text-xs text-secondary-foreground mt-1", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
@@ -395,11 +395,13 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 	{ CSG_SIDEBAR_NODE_PROJECT_CTX_MENU, CSG_SIDEBAR_NODE_SPLIT, "div", "sidebar-project-context-menu", "csg-popover-card", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_CONVERSATION_CTX_MENU, CSG_SIDEBAR_NODE_SPLIT, "div", "sidebar-conversation-context-menu", "csg-popover-card", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	/* live.css:4000-4160 #agy-sidebar-profile-bar and #agy-account-menu */
-	{ CSG_SIDEBAR_NODE_PROFILE_BAR, CSG_SIDEBAR_NODE_FOOTER, "button", "agy-sidebar-profile-bar", "agy-sidebar-profile-bar", "", 7.0f, 907.0f, 242.0f, 36.0f, CSG_SIDEBAR_EV_TOGGLE_PROFILE_MENU, CSG_SIDEBAR_EVMASK_CLICK },
+	{ CSG_SIDEBAR_NODE_PROFILE_BAR, CSG_SIDEBAR_NODE_FOOTER, "button", "agy-sidebar-profile-bar", "agy-sidebar-profile-bar", "", 7.0f, 940.0f, 214.0f, 36.0f, CSG_SIDEBAR_EV_TOGGLE_PROFILE_MENU, CSG_SIDEBAR_EVMASK_CLICK },
 	{ CSG_SIDEBAR_NODE_ACCOUNT_MENU, CSG_SIDEBAR_NODE_FOOTER, "div", "agy-account-menu", "csg-hidden", "", 0.0f, 0.0f, 0.0f, 0.0f, CSG_SIDEBAR_EV_SWITCH_ACCOUNT, CSG_SIDEBAR_EVMASK_CLICK },
 	/* Dynamic row and running-spinner template nodes (0,0,0,0 in empty state) */
 	{ CSG_SIDEBAR_NODE_CONV_ROW_SIDEBAR, CSG_SIDEBAR_NODE_CONVERSATIONS_ROWS, "div", "conversation-row-sidebar", "pb-[1px]", "", 0.0f, 0.0f, 0.0f, 0.0f, CSG_SIDEBAR_EV_SELECT_ROW, CSG_SIDEBAR_EVMASK_CLICK },
-	{ CSG_SIDEBAR_NODE_STATUS_LOADING_SPINNER, CSG_SIDEBAR_NODE_CONV_ROW_SIDEBAR, "span", "status-loading-spinner", "inline-block h-4 w-4 rounded-full", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 }
+	{ CSG_SIDEBAR_NODE_STATUS_LOADING_SPINNER, CSG_SIDEBAR_NODE_CONV_ROW_SIDEBAR, "span", "status-loading-spinner", "inline-block h-4 w-4 rounded-full", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_SIDEBAR_NODE_PROJ_NAME_INPUT, CSG_SIDEBAR_NODE_PROJECT_FOLDER_STEP, "input", "project-folder-name-input", "w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground outline-none", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_SIDEBAR_NODE_PROJ_PATH_INPUT, CSG_SIDEBAR_NODE_PROJECT_FOLDER_STEP, "input", "project-folder-path-input", "w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground outline-none", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 }
 };
 
 /*
@@ -478,7 +480,9 @@ static const csg_uikit_event_binding_t k_sidebar_events[] = {
 	{ CSG_SIDEBAR_EV_SELECT_PROJECT,     "click", "sidebar.select_project" },
 	{ CSG_SIDEBAR_EV_CONVERSATIONS_ADD,  "click", "sidebar.conversations_add" },
 	{ CSG_SIDEBAR_EV_TOGGLE_PROFILE_MENU,"click", "sidebar.toggle_profile_menu" },
-	{ CSG_SIDEBAR_EV_SWITCH_ACCOUNT,     "click", "sidebar.switch_account" }
+	{ CSG_SIDEBAR_EV_SWITCH_ACCOUNT,     "click", "sidebar.switch_account" },
+	{ CSG_SIDEBAR_EV_ADD_PROJECT_FOLDER, "click", "sidebar.add_project_folder" },
+	{ CSG_SIDEBAR_EV_CONFIRM_NEW_PROJECT,"click", "sidebar.confirm_new_project" }
 };
 
 /* No hardcoded projects or conversations; populated dynamically from runtime state */

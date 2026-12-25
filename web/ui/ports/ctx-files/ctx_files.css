@@ -1,7 +1,9 @@
 /*
  * Drop-in context menu styles for ctx-files navigation, sidebar, tab, pin,
  * and workspace picker surfaces.
- * Tokens match parity/css/stylesheets/live.css and csg_uikit_ctx_files.c 1:1.
+ * Box model, radii, padding, gap, font, shadow, and backdrop-filter match
+ * web/ui/menus/captures/14_customize_sidebar.json, 15_pinned_actions.json,
+ * and 16_conversation_more.json 1:1, and tokens mirror csg_uikit_ctx_files.c.
  */
 :root {
   --ctx-overlay-bg: var(--card, #11261e);
@@ -10,8 +12,8 @@
   --ctx-overlay-fg-muted: var(--muted-foreground, #9ab0a7);
   --ctx-overlay-hover-bg: var(--secondary, #1b362b);
   --ctx-overlay-destructive: var(--destructive, #e23a3a);
-  --ctx-overlay-radius: 10px;
-  --ctx-overlay-item-radius: 6px;
+  --ctx-overlay-radius: 12px;
+  --ctx-overlay-item-radius: 7px;
   --ctx-overlay-min-width: 160px;
   --ctx-overlay-z-index: 2147482000;
 }
@@ -28,21 +30,34 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  box-shadow:
+    rgba(255, 255, 255, 0.086) 0px 1px 0px 0px inset,
+    rgba(0, 0, 0, 0.376) 0px 20px 44px -12px,
+    rgba(0, 0, 0, 0.275) 0px 3px 10px -2px;
+  backdrop-filter: blur(20px) saturate(1.6);
+  font-size: 14px;
+  font-weight: 350;
+  line-height: 20px;
   outline: none;
   user-select: none;
+  box-sizing: border-box;
 }
 
 .csg-ctx-files-header {
-  padding: 4px 8px;
-  font-size: 11px;
-  font-weight: 500;
+  padding: 0 8px 4px 8px;
+  height: 20px;
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 16px;
   color: var(--ctx-overlay-fg-muted);
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
 }
 
 .csg-ctx-files-sep {
   height: 1px;
-  margin: 3px 4px;
+  margin: 4px -4px;
   background: var(--ctx-overlay-border);
 }
 
@@ -50,7 +65,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
+  padding: 4px 8px 4px 6px;
   border-bottom: 1px solid var(--ctx-overlay-border);
   margin-bottom: 2px;
 }
@@ -61,23 +76,27 @@
   border: 0;
   outline: none;
   color: var(--ctx-overlay-fg);
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 350;
+  line-height: 18.5714px;
 }
 
 .csg-ctx-files-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
-  padding: 5px 8px;
+  padding: 4px 8px 4px 6px;
   border: 0;
   border-radius: var(--ctx-overlay-item-radius);
   background: transparent;
   color: var(--ctx-overlay-fg);
-  font-size: 12.5px;
-  line-height: 18px;
+  font-size: 13px;
+  font-weight: 350;
+  line-height: 18.5714px;
   text-align: left;
   cursor: pointer;
+  box-sizing: border-box;
 }
 
 .csg-ctx-files-item:hover,
@@ -94,6 +113,20 @@
   color: var(--ctx-overlay-destructive);
 }
 
+.csg-ctx-files-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--ctx-overlay-fg-muted);
+}
+
+.csg-ctx-files-item[data-destructive="true"] .csg-ctx-files-item-icon {
+  color: var(--ctx-overlay-destructive);
+}
+
 .csg-ctx-files-item-label {
   flex: 1 1 auto;
   overflow: hidden;
@@ -104,6 +137,18 @@
 .csg-ctx-files-item-hint {
   margin-left: auto;
   padding-left: 12px;
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ctx-overlay-fg-muted);
+}
+
+.csg-ctx-files-item-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 4px;
+  width: 18px;
+  height: 14px;
+  flex-shrink: 0;
   color: var(--ctx-overlay-fg-muted);
 }

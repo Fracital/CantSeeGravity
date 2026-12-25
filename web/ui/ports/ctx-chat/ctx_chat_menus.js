@@ -1052,7 +1052,7 @@ function buildMenuPanel(doc, items, menu, isSubmenu, onActivate) {
         const rect = typeof btn.getBoundingClientRect === "function"
           ? btn.getBoundingClientRect()
           : { right: 872, top: 348 };
-        const pos = clampPosition((rect.right || 872) + 4, rect.top || 348, 210, item.items.length * 28 + 8);
+        const pos = clampPosition((rect.right || 872) - 4, rect.top || 348, 210, item.items.length * 28 + 8);
         sub.style.left = pos.x + "px";
         sub.style.top = pos.y + "px";
         if (activePortal) activePortal.appendChild(sub);

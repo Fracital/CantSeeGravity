@@ -122,6 +122,14 @@ if (!delRes || !delRes.payload || !delRes.payload.removed) {
   throw new Error("palette.deleteConversation did not remove conv:kewl");
 }
 
+/* Regression check: Ctrl+Shift+O / Shift+Cmd+O must NOT be bound anywhere in DEFAULT_SHORTCUTS */
+for (const entry of sandbox.CSG_DEFAULT_SHORTCUTS) {
+  if ((entry.winLinux || []).some((c) => c.toLowerCase() === "ctrl+shift+o") ||
+      (entry.macOS || []).some((c) => c.includes("⇧⌘O") || c.toLowerCase() === "shift+cmd+o")) {
+    throw new Error(`Stale Ctrl+Shift+O binding found on ${entry.actionId}`);
+  }
+}
+
 console.log(
-  `PASS test_shortcuts_dispatch total=${fired.length} anchors=14 sort_filter_delete=ok routes=${routesHit} ipc=${ipcHit} palette=${paletteHit} overlay=${overlayHit} actions=${actionHit} unique_routes=${[...new Set(routed)].join(",")}`
+  `PASS test_shortcuts_dispatch total=${fired.length} anchors=14 ctrl_shift_o_unbound=ok sort_filter_delete=ok routes=${routesHit} ipc=${ipcHit} palette=${paletteHit} overlay=${overlayHit} actions=${actionHit} unique_routes=${[...new Set(routed)].join(",")}`
 );

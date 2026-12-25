@@ -1,0 +1,509 @@
+/*
+ * CantSeeGravity hand-written append stylesheet.
+ * Loaded after the verbatim captured stylesheets (compiled_tailwind.css, live.css)
+ * to supply clone-only boot, sprite, and theme-swap rules without rewriting
+ * any captured CSS.
+ */
+
+html,
+body,
+#root,
+#csg-root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background-color: var(--background, #070708);
+  color: var(--foreground, #ffffff);
+  overscroll-behavior: none;
+  font-family: "Google Sans Flex", "Google Sans", "Inter", var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+
+.csg-svg-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.csg-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  fill: currentColor;
+  vertical-align: middle;
+}
+
+/* Single shared family-icon box, baseline, and label gap across picker, chip, agent, and provider rows (14x14px per live.css:1471-1515 & main.js size=14). */
+.csg-family-icon,
+.agy-model-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  min-height: 14px;
+  flex-shrink: 0;
+  vertical-align: middle;
+  line-height: 1;
+}
+
+.csg-family-icon > svg,
+svg.csg-family-icon,
+svg.agy-model-logo {
+  width: 14px;
+  height: 14px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.csg-family-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+[data-csg-theme="stock-dark"] {
+  color-scheme: dark;
+}
+
+[data-csg-theme="stock-light"] {
+  color-scheme: light;
+}
+
+/*
+ * Captured frosted-glass and palette survival layer (unlayered, after compiled_tailwind.css
+ * and live.css). Mirrors parity/css/stylesheets/live.css:2195-2285, 2536-2613, 4670-4685
+ * across all 8 glass surfaces plus the transparent parent chain so the background canvas
+ * (#agy-fx-bg-host, z-index: 0) visibly blurs through every translucent panel.
+ */
+:root {
+  --agy-panel-blur: 10px;
+  --glass-border: rgb(255 255 255 / 0.085);
+  --glass-highlight: rgb(255 255 255 / 0.085);
+  --glass-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.6), 0 2px 8px -2px rgb(0 0 0 / 0.4);
+}
+
+/* Transparent parent chain (live.css:2197-2228): backdrop-filter is invisible over an opaque parent */
+html.agy-bg-active.agy-bg-glass,
+html.agy-bg-active.agy-bg-glass body,
+html.agy-bg-active[data-agy-glass="on"],
+html.agy-bg-active[data-agy-glass="on"] body,
+html.agy-bg-active body[data-agy-glass="on"] {
+  --body-background: transparent !important;
+  --background: transparent !important;
+  --color-background: transparent !important;
+  --shell: transparent !important;
+  --shell-canvas: transparent !important;
+  --sidebar: color-mix(in srgb, var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) 60%, transparent) !important;
+  --color-sidebar: color-mix(in srgb, var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) 60%, transparent) !important;
+  --sidebar-secondary: color-mix(in srgb, var(--agy-theme-selected-bg, var(--agy-theme-sidebar-active, var(--agy-theme-surface, #141418))) 82%, transparent) !important;
+  --card: color-mix(in srgb, var(--agy-theme-card, var(--agy-theme-surface, #141418)) 66%, transparent) !important;
+  --color-card: color-mix(in srgb, var(--agy-theme-card, var(--agy-theme-surface, #141418)) 66%, transparent) !important;
+  --glass: color-mix(in srgb, var(--agy-theme-card, var(--agy-theme-surface, #141418)) 66%, transparent) !important;
+  --agy-tabstrip-bg: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 82%, transparent) !important;
+}
+
+html.agy-bg-active.agy-bg-glass #root,
+html.agy-bg-active.agy-bg-glass #csg-viewport,
+html.agy-bg-active.agy-bg-glass .agy-shell,
+html.agy-bg-active.agy-bg-glass .agy-inset-shell,
+html.agy-bg-active.agy-bg-glass .agy-sheet,
+html.agy-bg-active.agy-bg-glass #main-sheet {
+  background-color: transparent !important;
+}
+
+/* 1. Sidebar pane (live.css:2236, 2252-2257): 60% alpha + blur(10px) */
+html.agy-bg-active.agy-bg-glass .bg-sidebar,
+html.agy-bg-active.agy-bg-glass #sidebar-pane,
+html.agy-bg-active[data-agy-glass="on"] .bg-sidebar,
+html.agy-bg-active[data-agy-glass="on"] #sidebar-pane,
+html.agy-bg-active body[data-agy-glass="on"] .bg-sidebar,
+html.agy-bg-active body[data-agy-glass="on"] #sidebar-pane {
+  background-color: color-mix(in srgb, var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) 60%, transparent) !important;
+  backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
+  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
+  box-shadow: inset -1px 0 0 var(--glass-border, rgb(255 255 255 / 0.085));
+  isolation: isolate;
+}
+
+/* 2. Aux side panel (live.css:2252-2257): 60% alpha + blur(10px) */
+html.agy-bg-active.agy-bg-glass #aux-side-panel,
+html.agy-bg-active.agy-bg-glass [data-testid="aux-side-panel"] {
+  background-color: color-mix(in srgb, var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) 60%, transparent) !important;
+  backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
+  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
+  border-left: 1px solid var(--glass-border, rgb(255 255 255 / 0.085));
+  isolation: isolate;
+}
+
+/* 3. Titlebar / browser tab strip (live.css:4678-4681): 82% alpha + blur(22px) saturate(145%) */
+html.agy-bg-active.agy-bg-glass #agy-browser-tabstrip {
+  background-color: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 82%, transparent) !important;
+  backdrop-filter: blur(22px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(145%) !important;
+  border-bottom: 1px solid var(--glass-border, rgb(255 255 255 / 0.085));
+  isolation: isolate;
+}
+
+/* 4. Composer card (live.css:2273-2285): 72% alpha + blur(10px) + inset highlight + shadow */
+html.agy-bg-active.agy-bg-glass .surface-composer-card,
+html.agy-bg-active.agy-bg-glass #agent-input-box,
+html.agy-bg-active[data-agy-glass="on"] .surface-composer-card,
+html.agy-bg-active[data-agy-glass="on"] #agent-input-box,
+html.agy-bg-active body[data-agy-glass="on"] .surface-composer-card,
+html.agy-bg-active body[data-agy-glass="on"] #agent-input-box {
+  background: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 72%, transparent) !important;
+  background-color: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 72%, transparent) !important;
+  backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
+  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
+  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14)) !important;
+  box-shadow: inset 0 1px 0 var(--glass-highlight, rgb(255 255 255 / 0.085)), 0 8px 28px rgba(0, 0, 0, 0.16) !important;
+  isolation: isolate;
+}
+
+/* 5. Dialogs & modals (live.css:2536-2543): 74% alpha + blur(12px) */
+html.agy-bg-active.agy-bg-glass [role="dialog"],
+html.agy-bg-active.agy-bg-glass [role="alertdialog"] {
+  background-color: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 74%, transparent) !important;
+  backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px)) !important;
+  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px)) !important;
+  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14)) !important;
+  box-shadow: var(--glass-shadow);
+  isolation: isolate;
+}
+
+/* 6 & 7. Menu panels & popovers (live.css:2598-2613 + 6191-6205): solid readable card glass over live shader */
+html.agy-bg-active.agy-bg-glass [role="menu"],
+html.agy-bg-active.agy-bg-glass [role="listbox"],
+html.agy-bg-active.agy-bg-glass .csg-menu-surface,
+html.agy-bg-active.agy-bg-glass .agy-ctx-menu {
+  background-color: color-mix(in srgb, var(--agy-theme-card, var(--agy-theme-surface, #131317)) 88%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(135%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(135%) !important;
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.086)) !important;
+  box-shadow: inset 0 1px 0 var(--glass-highlight, rgb(255 255 255 / 0.085)), var(--glass-shadow);
+  isolation: isolate;
+}
+
+/* 8. Tooltips (live.css:2133-2145 + glass): 84% alpha + blur(12px) */
+html.agy-bg-active.agy-bg-glass [role="tooltip"],
+html.agy-bg-active.agy-bg-glass .csg-tooltip {
+  background-color: color-mix(in srgb, var(--agy-theme-card, var(--agy-theme-bg, #131317)) 84%, transparent) !important;
+  backdrop-filter: blur(12px) saturate(130%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(130%) !important;
+  border: 1px solid var(--glass-border, rgb(255 255 255 / 0.085)) !important;
+  box-shadow: inset 0 1px 0 var(--glass-highlight, rgb(255 255 255 / 0.085)), 0 4px 16px rgba(0, 0, 0, 0.35);
+  border-radius: 6px;
+}
+
+/* 9. Toasts (compiled_tailwind.css:15471 + main.js toast-viewport): 82% alpha + blur(16px) saturate(140%) */
+html.agy-bg-active.agy-bg-glass [data-sonner-toast],
+html.agy-bg-active.agy-bg-glass .csg-toast,
+html.agy-bg-active.agy-bg-glass [role="status"].csg-toast {
+  background-color: color-mix(in srgb, var(--agy-theme-card, #131317) 82%, transparent) !important;
+  backdrop-filter: blur(16px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
+  border: 1px solid var(--glass-border, rgb(255 255 255 / 0.085)) !important;
+  box-shadow: inset 0 1px 0 var(--glass-highlight, rgb(255 255 255 / 0.085)), var(--glass-shadow);
+  border-radius: var(--nux-radius-md, 12px);
+  isolation: isolate;
+}
+
+/* 10. Command palette (compiled_tailwind.css:15704 + live.css:2536): 78% alpha + blur(20px) saturate(160%) */
+html.agy-bg-active.agy-bg-glass #csg-fastpick-dialog,
+html.agy-bg-active.agy-bg-glass .agy-fastpick-panel,
+html.agy-bg-active.agy-bg-glass [data-testid="command-palette"] {
+  background-color: color-mix(in srgb, var(--agy-theme-bg, #131317) 78%, transparent) !important;
+  backdrop-filter: blur(20px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+  border: 1px solid var(--glass-border, rgb(255 255 255 / 0.085)) !important;
+  box-shadow: inset 0 1px 0 var(--glass-highlight, rgb(255 255 255 / 0.085)), var(--glass-shadow);
+  border-radius: var(--nux-radius-lg, 16px);
+  isolation: isolate;
+}
+
+/* 11. Model picker panel & Account dropdown (live.css:2598 + compiled_tailwind.css:14967): 84% alpha + blur(20px) saturate(160%) */
+html.agy-bg-active.agy-bg-glass #csg-model-picker-panel,
+html.agy-bg-active.agy-bg-glass [data-testid="model-picker-panel"],
+html.agy-bg-active.agy-bg-glass #agy-account-menu,
+html.agy-bg-active.agy-bg-glass #csg-profile-dropdown,
+html.agy-bg-active.agy-bg-glass [data-testid="profile-dropdown-menu"] {
+  background-color: color-mix(in srgb, var(--agy-theme-card, #131317) 84%, transparent) !important;
+  backdrop-filter: blur(20px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.086)) !important;
+  box-shadow: inset 0 1px 0 var(--glass-highlight, rgb(255 255 255 / 0.085)), var(--glass-shadow);
+  border-radius: var(--nux-radius-md, 12px);
+  isolation: isolate;
+}
+
+/* 12. Hover cards (compiled_tailwind.css:15471): 84% alpha + blur(16px) saturate(140%) */
+html.agy-bg-active.agy-bg-glass [data-radix-hover-card-content],
+html.agy-bg-active.agy-bg-glass .csg-hover-card {
+  background-color: color-mix(in srgb, var(--agy-theme-card, #131317) 84%, transparent) !important;
+  backdrop-filter: blur(16px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
+  border: 1px solid var(--glass-border, rgb(255 255 255 / 0.085)) !important;
+  box-shadow: inset 0 1px 0 var(--glass-highlight, rgb(255 255 255 / 0.085)), var(--glass-shadow);
+  border-radius: var(--nux-radius-md, 12px);
+  isolation: isolate;
+}
+
+/* 13. Segmented controls (compiled_tailwind.css:15071): 58% track + 82% active pill */
+html.agy-bg-active.agy-bg-glass [data-slot="toggle-group"],
+html.agy-bg-active.agy-bg-glass .csg-segmented-control {
+  background-color: color-mix(in srgb, var(--agy-theme-secondary, #1a1a1f) 58%, transparent) !important;
+  backdrop-filter: blur(10px) saturate(125%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(125%) !important;
+  border: 1px solid var(--glass-border, rgb(255 255 255 / 0.085)) !important;
+  border-radius: var(--nux-radius-pill, 9999px);
+}
+
+/* 14. Scrollbar thumbs (jetbox.css:16167 + live.css): translucent pill thumb */
+html.agy-bg-active.agy-bg-glass ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+html.agy-bg-active.agy-bg-glass ::-webkit-scrollbar-track {
+  background: transparent;
+}
+html.agy-bg-active.agy-bg-glass ::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
+}
+html.agy-bg-active.agy-bg-glass ::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.28);
+}
+
+/* Unlayered palette survival over compiled_tailwind.css @layer utilities */
+html.agy-custom-theme-active .text-foreground,
+html[data-agy-theme] .text-foreground,
+body[data-agy-theme] .text-foreground {
+  color: var(--agy-theme-fg, var(--foreground, #ffffff));
+}
+
+html.agy-custom-theme-active .text-muted-foreground,
+html[data-agy-theme] .text-muted-foreground,
+body[data-agy-theme] .text-muted-foreground {
+  color: var(--agy-theme-fg-muted, var(--muted-foreground, #87888f));
+}
+
+/*
+ * Captured sidebar nav, section header, glyph, and breadcrumb colors per
+ * live.js:1600-1603 (#726/#728/#732): <a> links (New Conversation, Plugins,
+ * breadcrumb) carry --agy-theme-link (coral-salmon in Christmas theme, plain
+ * foreground when unset); <button> nav items (Automations) carry --agy-theme-fg;
+ * section headers carry muted foreground. Unlayered to beat compiled_tailwind.css.
+ */
+html #sidebar-pane a.agy-button,
+html #new-conversation-button,
+html #plugins-button,
+html [data-testid="sidebar-navigation-items"] a,
+html #new-conversation-button svg,
+html #plugins-button svg,
+html [data-testid="sidebar-navigation-items"] a svg,
+html nav[aria-label="Breadcrumb"] a,
+html [data-testid="breadcrumb"] a {
+  color: var(--agy-theme-link, var(--agy-theme-fg, var(--foreground, #ffffff)));
+}
+
+html.agy-custom-theme-active #sidebar-pane a.agy-button,
+html.agy-custom-theme-active #new-conversation-button,
+html.agy-custom-theme-active #plugins-button,
+html.agy-custom-theme-active [data-testid="sidebar-navigation-items"] a,
+html.agy-custom-theme-active #new-conversation-button svg,
+html.agy-custom-theme-active #plugins-button svg,
+html.agy-custom-theme-active [data-testid="sidebar-navigation-items"] a svg,
+html.agy-custom-theme-active nav[aria-label="Breadcrumb"] a,
+html.agy-custom-theme-active [data-testid="breadcrumb"] a {
+  color: var(--agy-theme-link, color-mix(in srgb, var(--agy-theme-accent, #e23a3a) 62%, var(--agy-theme-fg, #fbf3e4)));
+}
+
+html #sidebar-pane button.agy-button,
+html #automations-button,
+html [data-testid="sidebar-navigation-items"] button,
+html #automations-button svg,
+html [data-testid="sidebar-navigation-items"] button svg {
+  color: var(--agy-theme-fg, var(--foreground, #ffffff));
+}
+
+html #new-conversation-button:hover,
+html #automations-button:hover,
+html #plugins-button:hover,
+html [data-testid="sidebar-navigation-items"] a:hover,
+html [data-testid="sidebar-navigation-items"] button:hover {
+  background-color: var(--agy-theme-hover-bg, var(--sidebar-muted, rgba(255, 255, 255, 0.048)));
+}
+
+html #new-conversation-button[aria-current="page"],
+html #automations-button[aria-pressed="true"],
+html #plugins-button[aria-current="page"],
+html [data-testid="sidebar-navigation-items"] [aria-current="page"] {
+  background-color: var(--agy-theme-selected-bg, var(--sidebar-secondary, rgba(255, 255, 255, 0.09)));
+}
+
+html #sidebar-pane .group\/section-header,
+html #sidebar-pane .group\/section-header span,
+html #sidebar-pane .group\/section-header button {
+  color: var(--agy-theme-fg-muted, var(--muted-foreground, #87888f));
+}
+
+/*
+ * Focus-ring token restoration (beats compiled_tailwind.css:14383-14388 which
+ * binds --focus-ring-color to 38% --primary red on body[data-agy-theme]) and
+ * inner composer input ring suppression (matches live.css:2314).
+ */
+html.dark body[data-agy-theme],
+html.agy-custom-theme-active body[data-agy-theme] {
+  --focus-ring-offset-color: rgb(255 255 255 / 0.25);
+  --focus-ring-color: rgb(255 255 255 / 0.10);
+}
+
+.surface-composer-card textarea:focus,
+.surface-composer-card textarea:focus-visible,
+.surface-composer-card input:focus,
+.surface-composer-card input:focus-visible,
+.surface-composer-card [contenteditable]:focus,
+.surface-composer-card [contenteditable]:focus-visible,
+#csg-shell-prompt:focus,
+#csg-shell-prompt:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Guarantee decorative wallpaper/snow/frost overlays never swallow composer clicks. */
+#csg-snow-canvas,
+#csg-frost-canvas,
+#agy-fx-bg-host,
+.agy-fx-bg-canvas,
+.agy-fx-bg-dim,
+#agy-bg-canvas {
+  pointer-events: none !important;
+}
+
+/*
+ * Captured NUX radius tokens (parity/css/custom_properties.json) and circular/pill
+ * icon-only button radii (parity/css/computed_styles.json[52,55,70,73,767,772,812,
+ * 821,858,865,871,879,899,904,911] and compiled_tailwind.css:15060-15062).
+ */
+:root,
+body[data-agy-theme] {
+  --nux-radius-md: 12px;
+  --nux-radius-lg: 16px;
+  --nux-radius-xl: 20px;
+  --nux-radius-2xl: 24px;
+  --nux-radius-pill: 9999px;
+  --nux-overlay-inset: 5px;
+  /* Captured dropdown/menu/popover geometry tokens (parity/dom/menus/diffs/*.json + live.css:6191-6278) */
+  --csg-menu-panel-pad: 4px;
+  --csg-menu-panel-gap: 1px;
+  --csg-menu-panel-radius: 12px;
+  --csg-menu-item-px: 8px;
+  --csg-menu-item-py: 4px;
+  --csg-menu-item-two-row-py: 6px;
+  --csg-menu-item-gap: 6px;
+  --csg-menu-item-h: 26.5625px;
+  --csg-menu-item-two-row-h: 46.5625px;
+  --csg-menu-item-radius: 7px;
+  --csg-menu-icon-size: 16px;
+  --csg-menu-sep-my: 4px;
+  --csg-menu-sep-mx: -4px;
+  --csg-menu-header-pt: 2px;
+  --csg-menu-header-px: 8px;
+  --csg-menu-header-pb: 4px;
+  --csg-menu-submenu-indent: 8px;
+  --csg-menu-trailing-gap: 8px;
+}
+
+/*
+ * Captured dropdown, menu, submenu, and popover margins, paddings, and icon/label gaps.
+ * Grounded in parity/dom/menus/diffs/{09_composer_plus_menu,10_execution_mode_menu,
+ * 11_workspace_picker,13_header_more_menu}.json and parity/css/stylesheets/live.css:6191-6278.
+ */
+[role="menu"],
+[role="listbox"],
+.csg-menu-surface,
+.agy-ctx-menu {
+  padding: var(--csg-menu-panel-pad, 4px);
+  border-radius: var(--nux-radius-md, 12px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--csg-menu-panel-gap, 1px);
+  box-sizing: border-box;
+}
+
+[role="menu"] [role="menuitem"],
+[role="menu"] [role="menuitemradio"],
+[role="menu"] [role="menuitemcheckbox"],
+[role="listbox"] [role="option"],
+.csg-menu-surface .csg-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--csg-menu-item-gap, 6px);
+  min-height: var(--csg-menu-item-h, 26.5625px);
+  padding: var(--csg-menu-item-py, 4px) var(--csg-menu-item-px, 8px);
+  border-radius: var(--csg-menu-item-radius, 7px);
+  box-sizing: border-box;
+}
+
+[role="menu"] [role="menuitem"] > svg,
+[role="menu"] [role="menuitemradio"] > svg,
+[role="listbox"] [role="option"] > svg,
+.csg-menu-item-icon {
+  width: var(--csg-menu-icon-size, 16px);
+  height: var(--csg-menu-icon-size, 16px);
+  flex-shrink: 0;
+  margin: 0;
+}
+
+[role="menu"] [role="separator"],
+[role="listbox"] [role="separator"],
+.csg-menu-separator {
+  height: 1px;
+  margin: var(--csg-menu-sep-my, 4px) var(--csg-menu-sep-mx, -4px);
+  background-color: var(--border, rgba(255, 255, 255, 0.08));
+}
+
+[role="menu"] .csg-menu-section-header,
+[role="listbox"] .csg-menu-section-header {
+  padding: var(--csg-menu-header-pt, 2px) var(--csg-menu-header-px, 8px) var(--csg-menu-header-pb, 4px);
+  line-height: 16px;
+}
+
+[role="menu"] .csg-menu-submenu-item {
+  padding-left: calc(var(--csg-menu-item-px, 8px) + var(--csg-menu-submenu-indent, 8px));
+}
+
+[role="menu"] .csg-menu-shortcut,
+[role="menu"] .csg-menu-chevron,
+[role="listbox"] .csg-menu-shortcut,
+[role="listbox"] .csg-menu-chevron {
+  margin-left: auto;
+  padding-left: var(--csg-menu-trailing-gap, 8px);
+  flex-shrink: 0;
+}
+
+.agy-button-icon-sm,
+.agy-button-icon,
+.agy-button-icon-lg,
+#nav-back-button,
+#nav-forward-button,
+#csg-shell-mic,
+#csg-shell-send,
+#tabstrip-new-tab,
+.agy-tabstrip-new,
+.agy-tab-close,
+button[aria-label="Add Context"],
+button[aria-label="New conversation in section"],
+button[aria-label^="Select model"],
+button[aria-label^="Agent permissions preset selector"] {
+  border-radius: var(--nux-radius-pill, 9999px) !important;
+}
+
+
+
+
+

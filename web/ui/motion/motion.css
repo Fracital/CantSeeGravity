@@ -1056,6 +1056,16 @@ button:disabled, [disabled], [aria-disabled="true"] {
   cursor: not-allowed;
   background-color: rgba(255, 255, 255, 0.075);
 }
+/* Real send/enter button transition & elevation (verbatim compiled_tailwind.css:15657-15665, zero colored outer glow) */
+body[data-agy-theme] .agy-send-button {
+  transition: box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease;
+}
+body[data-agy-theme] .agy-send-button:not(:disabled) {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.32), inset 0 -1.5px 0 rgb(0 0 0 / 0.125), 0 1px 2px rgb(10 10 12 / 0.12), 0 4px 10px -2px rgb(10 10 12 / 0.11);
+}
+body[data-agy-theme].dark .agy-send-button:not(:disabled) {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -1.5px 0 rgb(0 0 0 / 0.11), 0 1px 2px rgb(0 0 0 / 0.175), 0 4px 12px -4px rgb(0 0 0 / 0.225);
+}
 
 /* Dragging & resize handles (computed_styles.json:idx=752-754) */
 .cursor-col-resize { cursor: col-resize; }

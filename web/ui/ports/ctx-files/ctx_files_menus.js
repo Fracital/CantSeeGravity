@@ -19,8 +19,8 @@ export const CTX_FILES_TOKENS = Object.freeze([
   { cssVar: "--ctx-overlay-fg-muted", value: "var(--muted-foreground, #9ab0a7)" },
   { cssVar: "--ctx-overlay-hover-bg", value: "var(--secondary, #1b362b)" },
   { cssVar: "--ctx-overlay-destructive", value: "var(--destructive, #e23a3a)" },
-  { cssVar: "--ctx-overlay-radius", value: "10px" },
-  { cssVar: "--ctx-overlay-item-radius", value: "6px" },
+  { cssVar: "--ctx-overlay-radius", value: "12px" },
+  { cssVar: "--ctx-overlay-item-radius", value: "7px" },
   { cssVar: "--ctx-overlay-min-width", value: "160px" },
   { cssVar: "--ctx-overlay-z-index", value: "2147482000" }
 ]);
@@ -580,6 +580,14 @@ export function attachCtxFilesMenus(rootEl, state = createCtxFilesState()) {
       if (item.destructive) btn.setAttribute("data-destructive", "true");
       if (item.hasSubmenu) btn.setAttribute("aria-haspopup", "menu");
 
+      if (item.iconId) {
+        const ic = document.createElement("span");
+        ic.className = "csg-ctx-files-item-icon";
+        ic.setAttribute("aria-hidden", "true");
+        ic.dataset.icon = item.iconId;
+        btn.appendChild(ic);
+      }
+
       const lbl = document.createElement("span");
       lbl.className = "csg-ctx-files-item-label";
       lbl.textContent = item.label;
@@ -590,6 +598,14 @@ export function attachCtxFilesMenus(rootEl, state = createCtxFilesState()) {
         sc.className = "csg-ctx-files-item-hint";
         sc.textContent = item.shortcut;
         btn.appendChild(sc);
+      }
+
+      if (item.hasSubmenu) {
+        const ch = document.createElement("span");
+        ch.className = "csg-ctx-files-item-chevron";
+        ch.setAttribute("aria-hidden", "true");
+        ch.textContent = ">";
+        btn.appendChild(ch);
       }
 
       btn.addEventListener("click", (ev) => {
@@ -632,13 +648,42 @@ export function attachCtxFilesMenus(rootEl, state = createCtxFilesState()) {
     }
   }
 
+  const CLICK_TRIGGER_MENU_IDS = new Set([
+    "workspace_picker",
+    "customize_sidebar",
+    "pinned_actions",
+    "electron_window_menu"
+  ]);
+
+  function onTriggerClick(ev) {
+    const target = ev.target instanceof Element ? ev.target : null;
+    if (!target) return;
+    for (const menuDef of CTX_FILES_MENUS) {
+      if (!CLICK_TRIGGER_MENU_IDS.has(menuDef.id)) continue;
+      const match = target.closest(menuDef.targetSelector);
+      if (match) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (state.openMenuId === menuDef.id) {
+          closePanel();
+          return;
+        }
+        const rect = match.getBoundingClientRect();
+        openMenu(menuDef, rect.left, rect.bottom + 4, match.id || menuDef.id);
+        return;
+      }
+    }
+  }
+
   rootEl.addEventListener("contextmenu", onContextMenu);
+  rootEl.addEventListener("click", onTriggerClick);
   document.addEventListener("pointerdown", onDocPointerDown);
   document.addEventListener("keydown", onDocKeyDown);
 
   return () => {
     closePanel();
     rootEl.removeEventListener("contextmenu", onContextMenu);
+    rootEl.removeEventListener("click", onTriggerClick);
     document.removeEventListener("pointerdown", onDocPointerDown);
     document.removeEventListener("keydown", onDocKeyDown);
   };

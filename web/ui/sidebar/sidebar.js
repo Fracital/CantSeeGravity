@@ -34,6 +34,8 @@ export const SIDEBAR_EVENTS = {
   conversationsAdd: 2126,
   toggleProfileMenu: 2127,
   switchAccount: 2128,
+  addProjectFolder: 2129,
+  confirmNewProject: 2130,
 };
 
 /* Complete untruncated SVG paths extracted verbatim from parity/reverse/bundles/main.js */
@@ -177,6 +179,9 @@ export function mountSidebar(container, initialData = {}) {
     badgeTone: "primary",
     customizeOpen: false,
     projectModalOpen: false,
+    projectDraftName: "",
+    projectDraftPath: "",
+    projectDraftBranch: "main",
     contextMenu: null, /* { kind: 'row'|'project', id, x, y } */
     loadingSkeleton: false,
     wslDistro: initialData.wslDistro || "",
@@ -359,9 +364,9 @@ export function mountSidebar(container, initialData = {}) {
             </div>
 
             <div id="sidebar-divider-bottom" class="mx-2 h-px shrink-0" style="background:var(--border);"></div>
-            <div id="sidebar-footer" class="flex flex-col gap-px pt-2 px-2 relative">
+            <div id="sidebar-footer" class="flex items-center gap-1 pt-2 px-2 relative">
               ${renderProfileBar()}
-              <button type="button" id="settings-button" data-testid="settings-button" class="csg-sidebar-nav-btn">${svgHtml("settings", 16)}<span class="truncate">Settings</span></button>
+              <button type="button" id="settings-button" data-testid="settings-button" class="csg-icon-btn h-7 w-7 shrink-0" aria-label="Settings" title="Settings">${svgHtml("settings", 16)}</button>
               ${renderAccountMenu()}
             </div>
           </div>
@@ -417,8 +422,12 @@ export function mountSidebar(container, initialData = {}) {
 
         <div data-testid="project-folder-selection-step" class="csg-popover-card ${state.projectModalOpen ? "" : "csg-hidden"}" style="top:120px;left:280px;width:340px;">
           <div class="flex items-center justify-between px-2 py-1">
-            <span class="text-sm font-medium">Project Folders</span>
+            <span class="text-sm font-medium">Create New Project</span>
             <button type="button" class="csg-icon-btn h-6 w-6" data-action="close-project-modal" aria-label="Close">x</button>
+          </div>
+          <div class="flex flex-col gap-2 px-2 py-1">
+            <input type="text" data-testid="project-folder-name-input" placeholder="Project name (e.g. my-app)" value="${escapeHtml(state.projectDraftName)}" class="w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground outline-none" />
+            <input type="text" data-testid="project-folder-path-input" placeholder="Folder path (e.g. /home/dev/src/my-app)" value="${escapeHtml(state.projectDraftPath)}" class="w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground outline-none" />
           </div>
           <ul data-testid="workspace-trust-folder-list" aria-label="Trusted folders" class="max-h-60 overflow-y-auto rounded border border-border bg-muted p-2 text-xs m-0 list-none flex flex-col gap-2">
             ${state.folders
@@ -444,7 +453,7 @@ export function mountSidebar(container, initialData = {}) {
           <div class="flex items-center justify-between gap-2 pt-2">
             <button type="button" class="csg-menu-item" style="width:auto;" data-testid="project-add-folder-button" data-action="add-folder">Add Folder</button>
             <button type="button" class="csg-menu-item" style="width:auto;" data-testid="declared-permissions-arg-folder" data-action="add-folder">Permissions Folder</button>
-            <button type="button" class="csg-menu-item" style="width:auto;" data-testid="project-folder-selection-next" data-action="close-project-modal">Next</button>
+            <button type="button" class="csg-menu-item" style="width:auto;" data-testid="project-folder-selection-next" data-action="confirm-new-project">Create</button>
           </div>
         </div>
 
@@ -475,6 +484,7 @@ export function mountSidebar(container, initialData = {}) {
     const acc = getActiveAccount();
     const name = acc ? (acc.name || acc.email || "Account") : "Sign in";
     const plan = acc && acc.plan ? acc.plan : "";
+    const email = acc && acc.email && acc.name ? acc.email : "";
     const avatarHtml = acc && acc.avatar
       ? `<img class="agy-sidebar-profile-avatar" src="${escapeHtml(acc.avatar)}" alt="${escapeHtml(name)}" draggable="false" />`
       : `<span class="agy-sidebar-profile-avatar" aria-hidden="true">${escapeHtml(name.slice(0, 1).toUpperCase())}</span>`;
@@ -483,8 +493,11 @@ export function mountSidebar(container, initialData = {}) {
         <span class="agy-sidebar-profile-left">
           ${avatarHtml}
           <span class="agy-sidebar-profile-text">
-            <span class="agy-sidebar-profile-name">${escapeHtml(name)}</span>
-            ${plan ? `<span class="agy-sidebar-profile-plan">&middot; ${escapeHtml(plan)}</span>` : ""}
+            <span class="agy-sidebar-profile-primary">
+              <span class="agy-sidebar-profile-name">${escapeHtml(name)}</span>
+              ${plan ? `<span class="agy-sidebar-profile-plan">&middot; ${escapeHtml(plan)}</span>` : ""}
+            </span>
+            ${email ? `<span class="agy-sidebar-profile-email">${escapeHtml(email)}</span>` : ""}
           </span>
           <span class="agy-sidebar-profile-chevron" aria-hidden="true">${svgHtml("chevronDown", 12)}</span>
         </span>
@@ -683,6 +696,63 @@ export function mountSidebar(container, initialData = {}) {
       });
     }
 
+    const nameInput = container.querySelector('[data-testid="project-folder-name-input"]');
+    if (nameInput) {
+      nameInput.addEventListener("input", () => {
+        state.projectDraftName = nameInput.value;
+      });
+    }
+    const pathInput = container.querySelector('[data-testid="project-folder-path-input"]');
+    if (pathInput) {
+      pathInput.addEventListener("input", () => {
+        state.projectDraftPath = pathInput.value;
+      });
+    }
+
+    container.querySelectorAll('[data-action="add-folder"]').forEach((b) =>
+      b.addEventListener("click", () => {
+        const rawPath = (state.projectDraftPath || "").trim() || `/workspace/${(state.projectDraftName || "project").trim().replace(/\s+/g, "-").toLowerCase()}`;
+        if (!state.folders.some((f) => f.path === rawPath)) {
+          state.folders.push({ path: rawPath, branch: state.projectDraftBranch || "main", trusted: true });
+        }
+        state.projectDraftPath = rawPath;
+        notifyCore(SIDEBAR_EVENTS.addProjectFolder, rawPath);
+        render();
+      })
+    );
+
+    const confirmProjBtn = container.querySelector('[data-action="confirm-new-project"]');
+    if (confirmProjBtn) {
+      confirmProjBtn.addEventListener("click", () => {
+        const rawName = (state.projectDraftName || "").trim();
+        const rawPath = (state.projectDraftPath || "").trim();
+        const derivedName = rawName || (rawPath ? rawPath.split("/").filter(Boolean).pop() : "");
+        if (derivedName) {
+          const slug = derivedName.toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
+          const proj = {
+            id: `proj-${slug}-${Date.now().toString(36)}`,
+            name: derivedName,
+            path: rawPath || `/workspace/${slug}`,
+            href: `/p/${encodeURIComponent(derivedName)}`,
+          };
+          state.projects.push(proj);
+          state.activeProjectId = proj.id;
+          if (!state.folders.some((f) => f.path === proj.path)) {
+            state.folders.push({ path: proj.path, branch: state.projectDraftBranch || "main", trusted: true });
+          }
+          try {
+            localStorage.setItem("csg_sidebar_projects", JSON.stringify(state.projects));
+          } catch (_) {}
+          notifyCore(SIDEBAR_EVENTS.confirmNewProject, proj.id);
+          window.dispatchEvent(new CustomEvent("csg:project-created", { detail: { project: proj } }));
+        }
+        state.projectDraftName = "";
+        state.projectDraftPath = "";
+        state.projectModalOpen = false;
+        render();
+      });
+    }
+
     const closeProjBtns = container.querySelectorAll('[data-action="close-project-modal"]');
     closeProjBtns.forEach((b) =>
       b.addEventListener("click", () => {
@@ -868,8 +938,8 @@ export function mountSidebar(container, initialData = {}) {
       render();
       return;
     }
-    /* Reference openNewConversation: Ctrl+N, Ctrl+Shift+O, Ctrl+Shift+L */
-    if (mod && ((ev.shiftKey && (ev.key === "O" || ev.key === "o" || ev.key === "L" || ev.key === "l")) || (!ev.shiftKey && (ev.key === "n" || ev.key === "N")))) {
+    /* Reference openNewConversation: Ctrl+N, Ctrl+Shift+L (never Ctrl+Shift+O) */
+    if (mod && ((ev.shiftKey && (ev.key === "L" || ev.key === "l")) || (!ev.shiftKey && (ev.key === "n" || ev.key === "N")))) {
       ev.preventDefault();
       notifyCore(SIDEBAR_EVENTS.newConversation, "NewRun");
       return;

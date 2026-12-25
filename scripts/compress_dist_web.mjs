@@ -13,6 +13,7 @@ const targets = [
   "sw.js",
   "pwa_install.js",
   "profile_dropdown.js",
+  "sidebar_projects.js",
   "manifest.webmanifest",
   "shell_append.css",
   "shell_hydrate.js",

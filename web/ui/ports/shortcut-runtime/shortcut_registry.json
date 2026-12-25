@@ -28,10 +28,10 @@
     "/terminal-standalone"
   ],
   "counts": {
-    "totalRows": 127,
+    "totalRows": 126,
     "uniqueActions": 109,
     "jraActions": 96,
-    "boundKeyRows": 104,
+    "boundKeyRows": 103,
     "paletteOnlyRows": 23,
     "webDisabledRows": 38
   },
@@ -478,30 +478,6 @@
       "chordIndex": 1,
       "hasKeybinding": true,
       "winMods": 5,
-      "winKey": "o",
-      "winCode": "",
-      "winCombo": "Ctrl+Shift+O",
-      "macMods": 12,
-      "macKey": "o",
-      "macCode": "",
-      "macCombo": "Shift+Cmd+O",
-      "eventType": "keydown",
-      "disableInWeb": false,
-      "isHold": false,
-      "looseMatch": false,
-      "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2718
-    },
-    {
-      "id": 20,
-      "actionId": "openNewConversation",
-      "constName": "OPEN_NEW_CONVERSATION",
-      "label": "New Conversation",
-      "scope": "global",
-      "dispatchTarget": "action:openNewConversation",
-      "chordIndex": 2,
-      "hasKeybinding": true,
-      "winMods": 5,
       "winKey": "l",
       "winCode": "",
       "winCombo": "Ctrl+Shift+L",
@@ -514,10 +490,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2719
+      "eventId": 2718
     },
     {
-      "id": 21,
+      "id": 20,
       "actionId": "openNewWindow",
       "constName": "OPEN_NEW_WINDOW",
       "label": "New Window",
@@ -538,10 +514,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2720
+      "eventId": 2719
     },
     {
-      "id": 22,
+      "id": 21,
       "actionId": "closeTab",
       "constName": "CLOSE_TAB",
       "label": "Close Tab",
@@ -562,10 +538,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2721
+      "eventId": 2720
     },
     {
-      "id": 23,
+      "id": 22,
       "actionId": "settings.open",
       "constName": "OPEN_SETTINGS",
       "label": "Open Settings",
@@ -586,10 +562,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2722
+      "eventId": 2721
     },
     {
-      "id": 24,
+      "id": 23,
       "actionId": "settings.search",
       "constName": "OPEN_SETTINGS_SEARCH",
       "label": "Search Settings",
@@ -610,10 +586,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2723
+      "eventId": 2722
     },
     {
-      "id": 25,
+      "id": 24,
       "actionId": "createSplitTerminal",
       "constName": "CREATE_SPLIT_TERMINAL",
       "label": "Split Terminal",
@@ -634,10 +610,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2724
+      "eventId": 2723
     },
     {
-      "id": 26,
+      "id": 25,
       "actionId": "splitConvoVertical",
       "constName": "SPLIT_CONVOVERTICAL",
       "label": "Split Conversation Vertically",
@@ -658,10 +634,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2725
+      "eventId": 2724
     },
     {
-      "id": 27,
+      "id": 26,
       "actionId": "splitConvoHorizontal",
       "constName": "SPLIT_CONVOHORIZONTAL",
       "label": "Split Conversation Horizontally",
@@ -682,10 +658,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2726
+      "eventId": 2725
     },
     {
-      "id": 28,
+      "id": 27,
       "actionId": "equalizeSplitPanes",
       "constName": "EQUALIZE_SPLIT_PANES",
       "label": "Equalize Split Panes",
@@ -706,10 +682,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2727
+      "eventId": 2726
     },
     {
-      "id": 29,
+      "id": 28,
       "actionId": "openNewTerminalTab",
       "constName": "OPEN_NEW_TERMINAL_TAB",
       "label": "New Terminal Tab",
@@ -730,10 +706,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2728
+      "eventId": 2727
     },
     {
-      "id": 30,
+      "id": 29,
       "actionId": "openNewAuxTab",
       "constName": "OPEN_NEW_AUX_TAB",
       "label": "New Tab",
@@ -754,10 +730,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2729
+      "eventId": 2728
     },
     {
-      "id": 31,
+      "id": 30,
       "actionId": "reopenClosedAuxTab",
       "constName": "REOPEN_CLOSED_AUX_TAB",
       "label": "Reopen Closed Tab",
@@ -778,10 +754,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2730
+      "eventId": 2729
     },
     {
-      "id": 32,
+      "id": 31,
       "actionId": "openCommandPalette",
       "constName": "OPEN_COMMAND_PALETTE",
       "label": "File Picker",
@@ -802,10 +778,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2731
+      "eventId": 2730
     },
     {
-      "id": 33,
+      "id": 32,
       "actionId": "openCommandPaletteWithPrefix",
       "constName": "OPEN_COMMAND_PALETTE_WITH_PREFIX",
       "label": "Open Command Palette",
@@ -826,10 +802,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2732
+      "eventId": 2731
     },
     {
-      "id": 34,
+      "id": 33,
       "actionId": "openConvoPicker",
       "constName": "OPEN_CONVO_PICKER",
       "label": "Open Conversation Picker",
@@ -850,10 +826,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2733
+      "eventId": 2732
     },
     {
-      "id": 35,
+      "id": 34,
       "actionId": "openConvoPickerV2",
       "constName": "OPEN_CONVO_PICKER_V2",
       "label": "Search Conversations",
@@ -874,10 +850,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2734
+      "eventId": 2733
     },
     {
-      "id": 36,
+      "id": 35,
       "actionId": "openWorkspaceSelector",
       "constName": "OPEN_WORKSPACE_SELECTOR",
       "label": "Open Workspace Selector",
@@ -898,10 +874,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2735
+      "eventId": 2734
     },
     {
-      "id": 37,
+      "id": 36,
       "actionId": "openInCider",
       "constName": "OPEN_IN_CIDER",
       "label": "Open in Cider",
@@ -922,15 +898,39 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2736
+      "eventId": 2735
     },
     {
-      "id": 38,
+      "id": 37,
       "actionId": "mentionSelection",
       "constName": "MENTION_SELECTION",
       "label": "Add to Chat",
       "scope": "editor",
       "dispatchTarget": "action:mentionSelection",
+      "chordIndex": 0,
+      "hasKeybinding": true,
+      "winMods": 1,
+      "winKey": "l",
+      "winCode": "",
+      "winCombo": "Ctrl+L",
+      "macMods": 8,
+      "macKey": "l",
+      "macCode": "",
+      "macCombo": "Cmd+L",
+      "eventType": "keydown",
+      "disableInWeb": true,
+      "isHold": false,
+      "looseMatch": false,
+      "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
+      "eventId": 2736
+    },
+    {
+      "id": 38,
+      "actionId": "insertMentionSelection",
+      "constName": "INSERT_MENTION_SELECTION",
+      "label": "Add to Chat",
+      "scope": "editor",
+      "dispatchTarget": "action:insertMentionSelection",
       "chordIndex": 0,
       "hasKeybinding": true,
       "winMods": 1,
@@ -955,30 +955,6 @@
       "label": "Add to Chat",
       "scope": "editor",
       "dispatchTarget": "action:insertMentionSelection",
-      "chordIndex": 0,
-      "hasKeybinding": true,
-      "winMods": 1,
-      "winKey": "l",
-      "winCode": "",
-      "winCombo": "Ctrl+L",
-      "macMods": 8,
-      "macKey": "l",
-      "macCode": "",
-      "macCombo": "Cmd+L",
-      "eventType": "keydown",
-      "disableInWeb": true,
-      "isHold": false,
-      "looseMatch": false,
-      "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2738
-    },
-    {
-      "id": 40,
-      "actionId": "insertMentionSelection",
-      "constName": "INSERT_MENTION_SELECTION",
-      "label": "Add to Chat",
-      "scope": "editor",
-      "dispatchTarget": "action:insertMentionSelection",
       "chordIndex": 1,
       "hasKeybinding": true,
       "winMods": 1,
@@ -991,6 +967,30 @@
       "macCombo": "Cmd+I",
       "eventType": "keydown",
       "disableInWeb": false,
+      "isHold": false,
+      "looseMatch": false,
+      "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
+      "eventId": 2738
+    },
+    {
+      "id": 40,
+      "actionId": "insertQuoteSelection",
+      "constName": "INSERT_QUOTE_SELECTION",
+      "label": "Quote Selection",
+      "scope": "editor",
+      "dispatchTarget": "action:insertQuoteSelection",
+      "chordIndex": 0,
+      "hasKeybinding": true,
+      "winMods": 1,
+      "winKey": "l",
+      "winCode": "",
+      "winCombo": "Ctrl+L",
+      "macMods": 8,
+      "macKey": "l",
+      "macCode": "",
+      "macCombo": "Cmd+L",
+      "eventType": "keydown",
+      "disableInWeb": true,
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
@@ -1003,30 +1003,6 @@
       "label": "Quote Selection",
       "scope": "editor",
       "dispatchTarget": "action:insertQuoteSelection",
-      "chordIndex": 0,
-      "hasKeybinding": true,
-      "winMods": 1,
-      "winKey": "l",
-      "winCode": "",
-      "winCombo": "Ctrl+L",
-      "macMods": 8,
-      "macKey": "l",
-      "macCode": "",
-      "macCombo": "Cmd+L",
-      "eventType": "keydown",
-      "disableInWeb": true,
-      "isHold": false,
-      "looseMatch": false,
-      "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2740
-    },
-    {
-      "id": 42,
-      "actionId": "insertQuoteSelection",
-      "constName": "INSERT_QUOTE_SELECTION",
-      "label": "Quote Selection",
-      "scope": "editor",
-      "dispatchTarget": "action:insertQuoteSelection",
       "chordIndex": 1,
       "hasKeybinding": true,
       "winMods": 1,
@@ -1042,10 +1018,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2741
+      "eventId": 2740
     },
     {
-      "id": 43,
+      "id": 42,
       "actionId": "insertSideQuestionSelection",
       "constName": "INSERT_SIDE_QUESTION_SELECTION",
       "label": "Side Question Selection",
@@ -1066,10 +1042,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2742
+      "eventId": 2741
     },
     {
-      "id": 44,
+      "id": 43,
       "actionId": "insertCodeSearchSelection",
       "constName": "INSERT_CODE_SEARCH_SELECTION",
       "label": "Open in Code Search",
@@ -1090,10 +1066,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2743
+      "eventId": 2742
     },
     {
-      "id": 45,
+      "id": 44,
       "actionId": "artifactStartComment",
       "constName": "ARTIFACT_START_COMMENT",
       "label": "Comment on Selection",
@@ -1114,10 +1090,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2744
+      "eventId": 2743
     },
     {
-      "id": 46,
+      "id": 45,
       "actionId": "artifactStartComment",
       "constName": "ARTIFACT_START_COMMENT",
       "label": "Comment on Selection",
@@ -1138,10 +1114,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2745
+      "eventId": 2744
     },
     {
-      "id": 47,
+      "id": 46,
       "actionId": "focusInput",
       "constName": "FOCUS_INPUT",
       "label": "Focus Input",
@@ -1162,10 +1138,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2746
+      "eventId": 2745
     },
     {
-      "id": 48,
+      "id": 47,
       "actionId": "focusInput",
       "constName": "FOCUS_INPUT",
       "label": "Focus Input",
@@ -1186,10 +1162,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2747
+      "eventId": 2746
     },
     {
-      "id": 49,
+      "id": 48,
       "actionId": "zoomIn",
       "constName": "ZOOM_IN",
       "label": "Zoom In",
@@ -1210,10 +1186,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2748
+      "eventId": 2747
     },
     {
-      "id": 50,
+      "id": 49,
       "actionId": "zoomIn",
       "constName": "ZOOM_IN",
       "label": "Zoom In",
@@ -1234,10 +1210,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2749
+      "eventId": 2748
     },
     {
-      "id": 51,
+      "id": 50,
       "actionId": "zoomOut",
       "constName": "ZOOM_OUT",
       "label": "Zoom Out",
@@ -1258,10 +1234,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2750
+      "eventId": 2749
     },
     {
-      "id": 52,
+      "id": 51,
       "actionId": "zoomReset",
       "constName": "ZOOM_RESET",
       "label": "Reset Zoom",
@@ -1282,10 +1258,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2751
+      "eventId": 2750
     },
     {
-      "id": 53,
+      "id": 52,
       "actionId": "findInPane",
       "constName": "FIND_IN_PANE",
       "label": "Find in Pane",
@@ -1306,10 +1282,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2752
+      "eventId": 2751
     },
     {
-      "id": 54,
+      "id": 53,
       "actionId": "goBack",
       "constName": "GO_BACK",
       "label": "Go Back",
@@ -1330,10 +1306,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2753
+      "eventId": 2752
     },
     {
-      "id": 55,
+      "id": 54,
       "actionId": "goForward",
       "constName": "GO_FORWARD",
       "label": "Go Forward",
@@ -1354,10 +1330,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2754
+      "eventId": 2753
     },
     {
-      "id": 56,
+      "id": 55,
       "actionId": "codeSearch",
       "constName": "CODE_SEARCH",
       "label": "Code Search",
@@ -1378,10 +1354,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2755
+      "eventId": 2754
     },
     {
-      "id": 57,
+      "id": 56,
       "actionId": "openScheduledTasks",
       "constName": "OPEN_SCHEDULED_TASKS",
       "label": "Automations",
@@ -1402,10 +1378,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2756
+      "eventId": 2755
     },
     {
-      "id": 58,
+      "id": 57,
       "actionId": "conversation.selectNext",
       "constName": "SELECT_NEXT_CONVERSATION",
       "label": "Select Next Conversation",
@@ -1426,10 +1402,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2757
+      "eventId": 2756
     },
     {
-      "id": 59,
+      "id": 58,
       "actionId": "conversation.selectPrevious",
       "constName": "SELECT_PREVIOUS_CONVERSATION",
       "label": "Select Previous Conversation",
@@ -1450,10 +1426,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2758
+      "eventId": 2757
     },
     {
-      "id": 60,
+      "id": 59,
       "actionId": "sidebar.selectItem1",
       "constName": "SELECT_SIDEBAR_ITEM_1",
       "label": "Select Sidebar Item 1",
@@ -1474,10 +1450,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2759
+      "eventId": 2758
     },
     {
-      "id": 61,
+      "id": 60,
       "actionId": "sidebar.selectItem2",
       "constName": "SELECT_SIDEBAR_ITEM_2",
       "label": "Select Sidebar Item 2",
@@ -1498,10 +1474,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2760
+      "eventId": 2759
     },
     {
-      "id": 62,
+      "id": 61,
       "actionId": "sidebar.selectItem3",
       "constName": "SELECT_SIDEBAR_ITEM_3",
       "label": "Select Sidebar Item 3",
@@ -1522,10 +1498,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2761
+      "eventId": 2760
     },
     {
-      "id": 63,
+      "id": 62,
       "actionId": "sidebar.selectItem4",
       "constName": "SELECT_SIDEBAR_ITEM_4",
       "label": "Select Sidebar Item 4",
@@ -1546,10 +1522,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2762
+      "eventId": 2761
     },
     {
-      "id": 64,
+      "id": 63,
       "actionId": "sidebar.selectItem5",
       "constName": "SELECT_SIDEBAR_ITEM_5",
       "label": "Select Sidebar Item 5",
@@ -1570,10 +1546,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2763
+      "eventId": 2762
     },
     {
-      "id": 65,
+      "id": 64,
       "actionId": "sidebar.selectItem6",
       "constName": "SELECT_SIDEBAR_ITEM_6",
       "label": "Select Sidebar Item 6",
@@ -1594,10 +1570,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2764
+      "eventId": 2763
     },
     {
-      "id": 66,
+      "id": 65,
       "actionId": "sidebar.selectItem7",
       "constName": "SELECT_SIDEBAR_ITEM_7",
       "label": "Select Sidebar Item 7",
@@ -1618,10 +1594,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2765
+      "eventId": 2764
     },
     {
-      "id": 67,
+      "id": 66,
       "actionId": "sidebar.selectItem8",
       "constName": "SELECT_SIDEBAR_ITEM_8",
       "label": "Select Sidebar Item 8",
@@ -1642,10 +1618,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2766
+      "eventId": 2765
     },
     {
-      "id": 68,
+      "id": 67,
       "actionId": "sidebar.selectItem9",
       "constName": "SELECT_SIDEBAR_ITEM_9",
       "label": "Select Sidebar Item 9",
@@ -1666,10 +1642,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2767
+      "eventId": 2766
     },
     {
-      "id": 69,
+      "id": 68,
       "actionId": "conversation.moveUp",
       "constName": "MOVE_CONVERSATION_UP",
       "label": "Move Conversation Up",
@@ -1690,10 +1666,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2768
+      "eventId": 2767
     },
     {
-      "id": 70,
+      "id": 69,
       "actionId": "conversation.moveDown",
       "constName": "MOVE_CONVERSATION_DOWN",
       "label": "Move Conversation Down",
@@ -1714,10 +1690,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2769
+      "eventId": 2768
     },
     {
-      "id": 71,
+      "id": 70,
       "actionId": "openShortcutsOverlay",
       "constName": "OPEN_SHORTCUTS_OVERLAY",
       "label": "Open Keyboard Shortcuts",
@@ -1738,10 +1714,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2770
+      "eventId": 2769
     },
     {
-      "id": 72,
+      "id": 71,
       "actionId": "terminal.sendSelectionToAgent",
       "constName": "SEND_SELECTION_TO_AGENT",
       "label": "Terminal: Add to Chat",
@@ -1762,10 +1738,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2771
+      "eventId": 2770
     },
     {
-      "id": 73,
+      "id": 72,
       "actionId": "refreshGcert",
       "constName": "REFRESH_GCERT",
       "label": "Refresh gcert Credentials",
@@ -1786,10 +1762,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2772
+      "eventId": 2771
     },
     {
-      "id": 74,
+      "id": 73,
       "actionId": "sidebar.toggleSidebar",
       "constName": "TOGGLE_SIDEBAR",
       "label": "Toggle Sidebar",
@@ -1810,10 +1786,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2773
+      "eventId": 2772
     },
     {
-      "id": 75,
+      "id": 74,
       "actionId": "sidebar.feedback",
       "constName": "FEEDBACK",
       "label": "Provide Feedback",
@@ -1834,10 +1810,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2774
+      "eventId": 2773
     },
     {
-      "id": 76,
+      "id": 75,
       "actionId": "conversationView.copyConversationMarkdown",
       "constName": "COPY_MARKDOWN",
       "label": "Copy Conversation Markdown",
@@ -1858,10 +1834,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2775
+      "eventId": 2774
     },
     {
-      "id": 77,
+      "id": 76,
       "actionId": "conversationView.archiveConversation",
       "constName": "ARCHIVE_CONVERSATION",
       "label": "Archive This Conversation",
@@ -1882,10 +1858,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2776
+      "eventId": 2775
     },
     {
-      "id": 78,
+      "id": 77,
       "actionId": "conversationView.pinConversation",
       "constName": "PIN_CONVERSATION",
       "label": "Pin This Conversation",
@@ -1906,10 +1882,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2777
+      "eventId": 2776
     },
     {
-      "id": 79,
+      "id": 78,
       "actionId": "conversationView.unpinConversation",
       "constName": "UNPIN_CONVERSATION",
       "label": "Unpin This Conversation",
@@ -1930,10 +1906,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2778
+      "eventId": 2777
     },
     {
-      "id": 80,
+      "id": 79,
       "actionId": "conversationView.resolveConversation",
       "constName": "RESOLVE_CONVERSATION",
       "label": "Resolve / Return to Inbox",
@@ -1954,10 +1930,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2779
+      "eventId": 2778
     },
     {
-      "id": 81,
+      "id": 80,
       "actionId": "conversationView.findInConversation",
       "constName": "FIND_IN_CONVERSATION",
       "label": "Find in Conversation",
@@ -1978,10 +1954,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2780
+      "eventId": 2779
     },
     {
-      "id": 82,
+      "id": 81,
       "actionId": "conversations.markAllAsRead",
       "constName": "MARK_ALL_AS_READ",
       "label": "Mark All as Read",
@@ -2002,10 +1978,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2781
+      "eventId": 2780
     },
     {
-      "id": 83,
+      "id": 82,
       "actionId": "conversationView.markAsRead",
       "constName": "MARK_CONVERSATION_AS_READ",
       "label": "Mark This Conversation as Read",
@@ -2026,10 +2002,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2782
+      "eventId": 2781
     },
     {
-      "id": 84,
+      "id": 83,
       "actionId": "conversationView.markAsUnread",
       "constName": "MARK_CONVERSATION_AS_UNREAD",
       "label": "Mark This Conversation as Unread",
@@ -2050,10 +2026,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2783
+      "eventId": 2782
     },
     {
-      "id": 85,
+      "id": 84,
       "actionId": "conversationView.renameConversation",
       "constName": "RENAME_CONVERSATION",
       "label": "Rename This Conversation",
@@ -2074,10 +2050,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2784
+      "eventId": 2783
     },
     {
-      "id": 86,
+      "id": 85,
       "actionId": "conversationView.moveToNewGroup",
       "constName": "MOVE_TO_NEW_GROUP",
       "label": "Move to New Group",
@@ -2098,10 +2074,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2785
+      "eventId": 2784
     },
     {
-      "id": 87,
+      "id": 86,
       "actionId": "conversationView.removeFromGroup",
       "constName": "REMOVE_CONVERSATION_FROM_GROUP",
       "label": "Remove from Group",
@@ -2122,10 +2098,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2786
+      "eventId": 2785
     },
     {
-      "id": 88,
+      "id": 87,
       "actionId": "conversationView.openTrajectoryDebugView",
       "constName": "OPEN_TRAJECTORY_DEBUG_VIEW",
       "label": "Open Trajectory Debug View",
@@ -2146,10 +2122,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2787
+      "eventId": 2786
     },
     {
-      "id": 89,
+      "id": 88,
       "actionId": "conversationView.copyConversationId",
       "constName": "COPY_CONVERSATION_ID",
       "label": "Copy Conversation ID",
@@ -2170,10 +2146,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2788
+      "eventId": 2787
     },
     {
-      "id": 90,
+      "id": 89,
       "actionId": "conversationView.copyTrajectoryId",
       "constName": "COPY_TRAJECTORY_ID",
       "label": "Copy Trajectory ID",
@@ -2194,10 +2170,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2789
+      "eventId": 2788
     },
     {
-      "id": 91,
+      "id": 90,
       "actionId": "conversationView.jumpToPreviousTurn",
       "constName": "JUMP_TO_PREVIOUS_TURN",
       "label": "Jump to Previous Prompt",
@@ -2218,10 +2194,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2790
+      "eventId": 2789
     },
     {
-      "id": 92,
+      "id": 91,
       "actionId": "conversationView.jumpToPreviousTurn",
       "constName": "JUMP_TO_PREVIOUS_TURN",
       "label": "Jump to Previous Prompt",
@@ -2242,10 +2218,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2791
+      "eventId": 2790
     },
     {
-      "id": 93,
+      "id": 92,
       "actionId": "conversationView.jumpToNextTurn",
       "constName": "JUMP_TO_NEXT_TURN",
       "label": "Jump to Next Prompt",
@@ -2266,10 +2242,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2792
+      "eventId": 2791
     },
     {
-      "id": 94,
+      "id": 93,
       "actionId": "conversationView.jumpToNextTurn",
       "constName": "JUMP_TO_NEXT_TURN",
       "label": "Jump to Next Prompt",
@@ -2290,10 +2266,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2793
+      "eventId": 2792
     },
     {
-      "id": 95,
+      "id": 94,
       "actionId": "downloadDiagnostics",
       "constName": "DOWNLOAD_DIAGNOSTICS",
       "label": "Download Diagnostics",
@@ -2314,10 +2290,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2794
+      "eventId": 2793
     },
     {
-      "id": 96,
+      "id": 95,
       "actionId": "toggleTheme",
       "constName": "TOGGLE_THEME",
       "label": "Toggle Between Light/Dark Themes",
@@ -2338,10 +2314,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2795
+      "eventId": 2794
     },
     {
-      "id": 97,
+      "id": 96,
       "actionId": "sshRemote.connectToHost",
       "constName": "CONNECT_SSH_HOST",
       "label": "Connect to SSH Host...",
@@ -2362,10 +2338,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2796
+      "eventId": 2795
     },
     {
-      "id": 98,
+      "id": 97,
       "actionId": "sshRemote.stopServer",
       "constName": "STOP_SSH_SERVER",
       "label": "Stop SSH Server...",
@@ -2386,10 +2362,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2797
+      "eventId": 2796
     },
     {
-      "id": 99,
+      "id": 98,
       "actionId": "sshRemote.switchToThisComputer",
       "constName": "SWITCH_TO_THIS_COMPUTER",
       "label": "Switch to This Computer",
@@ -2410,10 +2386,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2798
+      "eventId": 2797
     },
     {
-      "id": 100,
+      "id": 99,
       "actionId": "auxPane.selectPreviousTab",
       "constName": "SELECT_PREVIOUS_AUX_TAB",
       "label": "Previous Side Panel Tab",
@@ -2434,10 +2410,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2799
+      "eventId": 2798
     },
     {
-      "id": 101,
+      "id": 100,
       "actionId": "auxPane.selectPreviousTab",
       "constName": "SELECT_PREVIOUS_AUX_TAB",
       "label": "Previous Side Panel Tab",
@@ -2458,10 +2434,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2800
+      "eventId": 2799
     },
     {
-      "id": 102,
+      "id": 101,
       "actionId": "auxPane.selectNextTab",
       "constName": "SELECT_NEXT_AUX_TAB",
       "label": "Next Side Panel Tab",
@@ -2482,10 +2458,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2801
+      "eventId": 2800
     },
     {
-      "id": 103,
+      "id": 102,
       "actionId": "auxPane.selectNextTab",
       "constName": "SELECT_NEXT_AUX_TAB",
       "label": "Next Side Panel Tab",
@@ -2506,10 +2482,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2802
+      "eventId": 2801
     },
     {
-      "id": 104,
+      "id": 103,
       "actionId": "sidebar.collapseAllFolders",
       "constName": "COLLAPSE_ALL_SIDEBAR_FOLDERS",
       "label": "Collapse All Folders",
@@ -2530,10 +2506,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2803
+      "eventId": 2802
     },
     {
-      "id": 105,
+      "id": 104,
       "actionId": "sidebar.expandAllFolders",
       "constName": "EXPAND_ALL_SIDEBAR_FOLDERS",
       "label": "Expand All Folders",
@@ -2554,10 +2530,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2804
+      "eventId": 2803
     },
     {
-      "id": 106,
+      "id": 105,
       "actionId": "selectAllInView",
       "constName": "SELECT_ALL_IN_VIEW",
       "label": "Select All",
@@ -2578,10 +2554,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2805
+      "eventId": 2804
     },
     {
-      "id": 107,
+      "id": 106,
       "actionId": "terminalSelectAll",
       "constName": "TERMINAL_SELECT_ALL",
       "label": "Select All",
@@ -2602,10 +2578,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2806
+      "eventId": 2805
     },
     {
-      "id": 108,
+      "id": 107,
       "actionId": "terminalSelectAll",
       "constName": "TERMINAL_SELECT_ALL",
       "label": "Select All",
@@ -2626,10 +2602,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2807
+      "eventId": 2806
     },
     {
-      "id": 109,
+      "id": 108,
       "actionId": "cancelInvocation",
       "constName": "CANCEL_INVOCATION",
       "label": "Cancel Generation",
@@ -2650,10 +2626,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2808
+      "eventId": 2807
     },
     {
-      "id": 110,
+      "id": 109,
       "actionId": "submitPrompt",
       "constName": "SUBMIT_PROMPT",
       "label": "Submit Prompt (Alternate to Enter)",
@@ -2674,10 +2650,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (jra@2114629, sk@2119197, ygf@15030962)",
-      "eventId": 2809
+      "eventId": 2808
     },
     {
-      "id": 111,
+      "id": 110,
       "actionId": "proceedPlanArtifact",
       "constName": "PROCEED_PLAN_ARTIFACT",
       "label": "Proceed with Plan",
@@ -2698,10 +2674,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (Jud@8835130)",
-      "eventId": 2810
+      "eventId": 2809
     },
     {
-      "id": 112,
+      "id": 111,
       "actionId": "electron.newWindow",
       "constName": "ELECTRON_NEW_WINDOW",
       "label": "New Window",
@@ -2722,10 +2698,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/asar/dist/menu.js:264, keybindings.js:14",
-      "eventId": 2811
+      "eventId": 2810
     },
     {
-      "id": 113,
+      "id": 112,
       "actionId": "electron.quit",
       "constName": "ELECTRON_QUIT",
       "label": "Quit Application",
@@ -2746,10 +2722,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/asar/dist/keybindings.js:18",
-      "eventId": 2812
+      "eventId": 2811
     },
     {
-      "id": 114,
+      "id": 113,
       "actionId": "electron.reload",
       "constName": "ELECTRON_RELOAD",
       "label": "Reload Window",
@@ -2770,10 +2746,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/asar/dist/menu.js:95, keybindings.js:26",
-      "eventId": 2813
+      "eventId": 2812
     },
     {
-      "id": 115,
+      "id": 114,
       "actionId": "electron.forceReload",
       "constName": "ELECTRON_FORCE_RELOAD",
       "label": "Force Reload Window",
@@ -2794,10 +2770,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/asar/dist/menu.js:96, keybindings.js:23",
-      "eventId": 2814
+      "eventId": 2813
     },
     {
-      "id": 116,
+      "id": 115,
       "actionId": "electron.toggleDevTools",
       "constName": "ELECTRON_TOGGLE_DEVTOOLS",
       "label": "Toggle Developer Tools",
@@ -2818,10 +2794,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/asar/dist/menu.js:74",
-      "eventId": 2815
+      "eventId": 2814
     },
     {
-      "id": 117,
+      "id": 116,
       "actionId": "electron.zoomReset",
       "constName": "ELECTRON_ZOOM_RESET",
       "label": "Actual Size",
@@ -2842,10 +2818,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/asar/dist/menu.js:203",
-      "eventId": 2816
+      "eventId": 2815
     },
     {
-      "id": 118,
+      "id": 117,
       "actionId": "electron.zoomIn",
       "constName": "ELECTRON_ZOOM_IN_PLUS",
       "label": "Zoom In",
@@ -2866,10 +2842,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/asar/dist/menu.js:213",
-      "eventId": 2817
+      "eventId": 2816
     },
     {
-      "id": 119,
+      "id": 118,
       "actionId": "electron.zoomIn",
       "constName": "ELECTRON_ZOOM_IN_EQUAL",
       "label": "Zoom In",
@@ -2890,10 +2866,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/asar/dist/menu.js:224",
-      "eventId": 2818
+      "eventId": 2817
     },
     {
-      "id": 120,
+      "id": 119,
       "actionId": "electron.zoomOut",
       "constName": "ELECTRON_ZOOM_OUT",
       "label": "Zoom Out",
@@ -2914,10 +2890,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/asar/dist/menu.js:235",
-      "eventId": 2819
+      "eventId": 2818
     },
     {
-      "id": 121,
+      "id": 120,
       "actionId": "composer.sendMessage",
       "constName": "COMPOSER_SEND_ENTER",
       "label": "Send Message (Enter / Ctrl+Enter)",
@@ -2938,10 +2914,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/dom/menus/diffs/08_settings_modal.json",
-      "eventId": 2820
+      "eventId": 2819
     },
     {
-      "id": 122,
+      "id": 121,
       "actionId": "composer.sendMessage",
       "constName": "COMPOSER_SEND_MOD_ENTER",
       "label": "Send Message (Enter / Ctrl+Enter)",
@@ -2962,10 +2938,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/dom/menus/diffs/08_settings_modal.json",
-      "eventId": 2821
+      "eventId": 2820
     },
     {
-      "id": 123,
+      "id": 122,
       "actionId": "composer.insertNewline",
       "constName": "COMPOSER_INSERT_NEWLINE",
       "label": "Insert New Line",
@@ -2986,10 +2962,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/dom/menus/diffs/08_settings_modal.json",
-      "eventId": 2822
+      "eventId": 2821
     },
     {
-      "id": 124,
+      "id": 123,
       "actionId": "palette.navigate",
       "constName": "PALETTE_NAV_DOWN",
       "label": "Command Palette Navigation",
@@ -3010,10 +2986,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (FastPick@10019484)",
-      "eventId": 2823
+      "eventId": 2822
     },
     {
-      "id": 125,
+      "id": 124,
       "actionId": "palette.navigate",
       "constName": "PALETTE_NAV_UP",
       "label": "Command Palette Navigation",
@@ -3034,10 +3010,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (FastPick@10019484)",
-      "eventId": 2824
+      "eventId": 2823
     },
     {
-      "id": 126,
+      "id": 125,
       "actionId": "palette.navigate",
       "constName": "PALETTE_NAV_ESCAPE",
       "label": "Command Palette Navigation",
@@ -3058,10 +3034,10 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/bundles/main.js (FastPick@10019484)",
-      "eventId": 2825
+      "eventId": 2824
     },
     {
-      "id": 127,
+      "id": 126,
       "actionId": "computerUse.stopAll",
       "constName": "COMPUTER_USE_STOP_ALL",
       "label": "Stop All Computer Use Agents",
@@ -3082,7 +3058,7 @@
       "isHold": false,
       "looseMatch": false,
       "refSource": "parity/reverse/asar/dist/computer/computerTray.js:186",
-      "eventId": 2826
+      "eventId": 2825
     }
   ]
 }

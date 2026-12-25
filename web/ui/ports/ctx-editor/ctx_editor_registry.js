@@ -20,7 +20,7 @@ export const CTX_EDITOR_TOKENS = Object.freeze([
   Object.freeze({ cssVar: "--ctx-menu-hover-bg", value: "var(--secondary, rgba(255,255,255,0.08))" }),
   Object.freeze({ cssVar: "--ctx-menu-muted-fg", value: "var(--muted-foreground, #9aa0a6)" }),
   Object.freeze({ cssVar: "--ctx-menu-danger-fg", value: "var(--destructive, #ef4444)" }),
-  Object.freeze({ cssVar: "--ctx-menu-radius", value: "10px" }),
+  Object.freeze({ cssVar: "--ctx-menu-radius", value: "12px" }),
   Object.freeze({ cssVar: "--ctx-menu-min-w", value: "160px" }),
   Object.freeze({ cssVar: "--ctx-menu-z-index", value: "2147482000" })
 ]);

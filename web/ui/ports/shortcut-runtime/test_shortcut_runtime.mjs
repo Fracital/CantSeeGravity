@@ -90,6 +90,20 @@ if (rt.surfaceId !== 16) {
     process.exit(1);
   }
 
+  /* Wave 9 #1024: Ctrl+Shift+O and Shift+Cmd+O must NOT match or preventDefault */
+  const evCtrlShiftO = makeKeyEvent("keydown", MOD_CTRL | MOD_SHIFT, "O", "KeyO");
+  const resCtrlShiftO = rt.dispatchEvent(evCtrlShiftO, { isMacOS: false, scope: "global" });
+  if (resCtrlShiftO !== null || evCtrlShiftO.prevented) {
+    console.error("FAIL: Ctrl+Shift+O must be unbound", resCtrlShiftO);
+    process.exit(1);
+  }
+  const evCmdShiftO = makeKeyEvent("keydown", MOD_META | MOD_SHIFT, "O", "KeyO");
+  const resCmdShiftO = rt.dispatchEvent(evCmdShiftO, { isMacOS: true, scope: "global" });
+  if (resCmdShiftO !== null || evCmdShiftO.prevented) {
+    console.error("FAIL: Shift+Cmd+O must be unbound", resCmdShiftO);
+    process.exit(1);
+  }
+
   const evStopVoice = makeKeyEvent("keyup", 0, "m", "KeyM");
   const resStopVoice = rt.dispatchEvent(evStopVoice, { isMacOS: false, scope: "composer", isHold: true });
   if (!resStopVoice || resStopVoice.actionId !== "stopVoiceRecording") {

@@ -87,19 +87,57 @@
     const style = document.createElement("style");
     style.dataset.csgRole = "profile-dropdown-style";
     style.textContent =
+      "[data-agy-hidden-native-settings='1']{display:none !important;}" +
+      "#sidebar-account-footer-button{" +
+      "display:flex !important;flex-direction:row !important;flex-wrap:nowrap !important;" +
+      "align-items:center !important;justify-content:flex-start;gap:8px;padding:6px 10px;" +
+      "margin:0;border:0 !important;border-top:none !important;border-radius:8px !important;" +
+      "min-height:36px;height:36px;width:100%;box-sizing:border-box;background:transparent !important;" +
+      "color:var(--agy-theme-fg,var(--foreground,#fbf3e4));cursor:pointer;user-select:none;" +
+      "transition:background-color 120ms ease;" +
+      "}" +
+      "#sidebar-account-footer-button:hover,#sidebar-account-footer-button[aria-expanded='true']{" +
+      "background:color-mix(in srgb,var(--agy-theme-fg,#ffffff) 9%,transparent) !important;" +
+      "}" +
+      "#sidebar-account-footer-button .agy-sidebar-profile-avatar{" +
+      "width:24px !important;height:24px !important;min-width:24px !important;min-height:24px !important;" +
+      "border-radius:9999px !important;object-fit:cover !important;flex-shrink:0 !important;display:block;" +
+      "}" +
+      "#sidebar-account-footer-button .agy-sidebar-profile-text{" +
+      "display:inline-flex !important;flex-direction:row !important;flex-wrap:nowrap !important;" +
+      "align-items:center !important;flex:1 1 auto;min-width:0;gap:0;white-space:nowrap;overflow:hidden;line-height:1.25;" +
+      "}" +
+      "#sidebar-account-footer-button .agy-sidebar-profile-name{" +
+      "font-size:13px;font-weight:400;line-height:1.25;color:var(--agy-theme-fg,var(--foreground,#fbf3e4));" +
+      "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;" +
+      "}" +
+      "#sidebar-account-footer-button .agy-sidebar-profile-plan{" +
+      "font-size:13px;font-weight:400;line-height:1.25;color:var(--agy-theme-fg-muted,var(--muted-foreground,#87888F));" +
+      "white-space:nowrap;flex-shrink:0;margin-left:5px;" +
+      "}" +
+      "#sidebar-account-footer-button .agy-sidebar-profile-chevron{" +
+      "display:inline-flex;align-items:center;justify-content:center;width:12px;height:12px;margin-left:4px;flex-shrink:0;" +
+      "color:var(--agy-theme-fg-muted,var(--muted-foreground,#87888F));opacity:0.85;" +
+      "transition:transform 140ms ease,opacity 140ms ease;" +
+      "}" +
+      "#sidebar-account-footer-button[aria-expanded='true'] .agy-sidebar-profile-chevron{" +
+      "transform:rotate(180deg);opacity:1;" +
+      "}" +
       "#agy-account-menu{" +
-      "position:fixed;z-index:100020;min-width:256px;max-width:290px;padding:6px;" +
+      "position:fixed;z-index:100020;min-width:248px;max-width:290px;padding:6px;" +
       "border-radius:12px;border:1px solid var(--card-border,rgb(255 255 255 / 0.08));" +
-      "background:var(--card,#131317);color:var(--foreground,#FFFFFF);" +
-      "box-shadow:0 16px 40px -12px rgb(0 0 0 / 0.65),0 2px 8px -2px rgb(0 0 0 / 0.4);" +
+      "background:color-mix(in srgb,var(--agy-theme-card,var(--card,#131317)) 86%,transparent);" +
+      "backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);" +
+      "color:var(--foreground,#FFFFFF);" +
+      "box-shadow:inset 0 1px 0 rgb(255 255 255 / 0.086),0 20px 44px -12px rgb(0 0 0 / 0.376),0 3px 10px -2px rgb(0 0 0 / 0.275);" +
       "font-family:var(--font-sans,system-ui,-apple-system,sans-serif);font-size:13px;" +
       "display:flex;flex-direction:column;gap:2px;box-sizing:border-box;" +
       "}" +
       "#agy-account-menu[hidden]{display:none !important;}" +
-      "#agy-account-menu .agy-menu-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 8px 8px;border-bottom:1px solid var(--border,rgb(255 255 255 / 0.06));margin-bottom:4px;}" +
+      "#agy-account-menu .agy-menu-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 14px 8px;border-bottom:1px solid var(--border,rgb(255 255 255 / 0.06));margin-bottom:4px;}" +
       "#agy-account-menu .agy-menu-identity{display:inline-flex;align-items:baseline;gap:5px;min-width:0;overflow:hidden;}" +
       "#agy-account-menu .agy-menu-title{font-size:13px;font-weight:600;color:var(--foreground,#FFFFFF);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}" +
-      "#agy-account-menu .agy-menu-plan{font-size:12px;color:var(--muted-foreground,#87888F);white-space:nowrap;flex-shrink:0;}" +
+      "#agy-account-menu .agy-menu-plan{font-size:13px;font-weight:400;line-height:1.25;color:var(--muted-foreground,#87888F);white-space:nowrap;flex-shrink:0;}" +
       "#agy-account-menu .agy-acct-menu-item{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 8px;border:none;border-radius:8px;background:transparent;color:var(--foreground,#FFFFFF);cursor:pointer;text-align:left;font:inherit;box-sizing:border-box;transition:background-color 120ms ease;}" +
       "#agy-account-menu .agy-acct-menu-item:hover{background:var(--secondary,rgb(255 255 255 / 0.075));}" +
       "#agy-account-menu .agy-acct-menu-item[aria-checked='true']{background:var(--sidebar-secondary,rgb(255 255 255 / 0.09));}" +
@@ -108,9 +146,10 @@
       "#agy-account-menu .agy-acct-item-name{font-size:13px;font-weight:500;color:var(--foreground,#FFFFFF);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}" +
       "#agy-account-menu .agy-acct-item-sub{font-size:11px;color:var(--muted-foreground,#87888F);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}" +
       "#agy-account-menu .agy-acct-item-check{width:14px;height:14px;flex:0 0 14px;color:var(--success,#7aae66);display:inline-flex;align-items:center;justify-content:center;}" +
-      "#agy-account-menu .agy-acct-menu-sep{height:1px;background:var(--border,rgb(255 255 255 / 0.06));margin:4px 4px;}" +
-      "#agy-account-menu .agy-acct-menu-action{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 8px;border:none;border-radius:6px;background:transparent;color:var(--secondary-foreground,#BCBDC6);cursor:pointer;text-align:left;font-size:12px;font-weight:500;}" +
-      "#agy-account-menu .agy-acct-menu-action:hover{background:var(--secondary,rgb(255 255 255 / 0.075));color:var(--foreground,#FFFFFF);}";
+      "#agy-account-menu .agy-acct-menu-sep{height:1px;background:var(--border,rgb(255 255 255 / 0.06));margin:4px -4px;}" +
+      "#agy-account-menu .agy-acct-menu-action{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;height:28px;padding:4px 8px;border:none;border-radius:7px;background:transparent;color:var(--secondary-foreground,#BCBDC6);cursor:pointer;text-align:left;font-size:13px;font-weight:400;line-height:1.25;}" +
+      "#agy-account-menu .agy-acct-menu-action:hover{background:var(--secondary,rgb(255 255 255 / 0.075));color:var(--foreground,#FFFFFF);}" +
+      "#agy-account-menu .agy-acct-menu-shortcut{font-size:11px;color:var(--muted-foreground,#87888F);flex-shrink:0;}";
     document.head.appendChild(style);
   }
 
@@ -129,9 +168,21 @@
     trigger.dataset.csgProfileDropdownBound = "1";
     ensureStyles();
 
-    const accounts = (opts && Array.isArray(opts.accounts) && opts.accounts.length > 0)
-      ? opts.accounts.map((a) => Object.assign({}, a))
-      : DEFAULT_ACCOUNTS.map((a) => Object.assign({}, a));
+    function loadStoreAccounts() {
+      if (opts && Array.isArray(opts.accounts) && opts.accounts.length > 0) {
+        return opts.accounts.map((a) => Object.assign({}, a));
+      }
+      if (window.csgAccountsApi && !window.csgAccountsApi._isProfileDropdownFallback &&
+          typeof window.csgAccountsApi.list === "function") {
+        const liveList = window.csgAccountsApi.list();
+        if (Array.isArray(liveList) && liveList.length > 0) {
+          return liveList.map((a) => Object.assign({}, a));
+        }
+      }
+      return DEFAULT_ACCOUNTS.map((a) => Object.assign({}, a));
+    }
+
+    const accounts = loadStoreAccounts();
 
     let savedId = null;
     try { savedId = window.localStorage.getItem(STORAGE_KEY); } catch (_e) {}
@@ -159,6 +210,9 @@
     function syncTriggerUi(active) {
       if (!active) return;
       trigger.setAttribute("aria-label", "Account menu: " + active.displayName + ", " + active.shortTier);
+      trigger.setAttribute("title", active.displayName + " (" + active.email + ")");
+      trigger.dataset.activeAccount = active.id;
+      trigger.dataset.accountEmail = active.email;
       const nameEl = trigger.querySelector("#sidebar-account-name, .agy-sidebar-profile-name");
       if (nameEl) nameEl.textContent = active.displayName;
       const tierEl = trigger.querySelector("#sidebar-account-tier, .agy-sidebar-profile-plan");
@@ -276,6 +330,30 @@
       const sep = document.createElement("div");
       sep.className = "agy-acct-menu-sep";
       menu.appendChild(sep);
+
+      const settingsBtn = document.createElement("button");
+      settingsBtn.type = "button";
+      settingsBtn.className = "agy-acct-menu-action";
+      settingsBtn.setAttribute("role", "menuitem");
+      const settingsLbl = document.createElement("span");
+      settingsLbl.textContent = "Settings";
+      const settingsKey = document.createElement("span");
+      settingsKey.className = "agy-acct-menu-shortcut";
+      settingsKey.textContent = "Ctrl+,";
+      settingsBtn.appendChild(settingsLbl);
+      settingsBtn.appendChild(settingsKey);
+      settingsBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        closeMenu();
+        if (opts && typeof opts.onOpenSettings === "function") {
+          opts.onOpenSettings("general");
+        } else {
+          const nativeSettings = document.getElementById("settings-button");
+          if (nativeSettings) nativeSettings.click();
+          window.dispatchEvent(new CustomEvent("csg:accounts:open-settings", { detail: { tab: "general" } }));
+        }
+      });
+      menu.appendChild(settingsBtn);
 
       const manageBtn = document.createElement("button");
       manageBtn.type = "button";

@@ -717,3 +717,18 @@ body[data-aux-open="true"] .agy-aux-panel {
   width: min(420px, 34vw);
   border-left: 1px solid var(--border);
 }
+
+/* Frosted glass mode matching parity/css/stylesheets/live.css:2252-2257 */
+html.agy-bg-active .agy-shell,
+html.agy-bg-active .agy-inset-shell,
+html.agy-bg-active .agy-sheet {
+  background-color: transparent !important;
+}
+
+html.agy-bg-active.agy-bg-glass .agy-sidebar-pane,
+html.agy-bg-active.agy-bg-glass .agy-aux-panel {
+  background-color: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 72%, transparent) !important;
+  backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
+  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
+  isolation: isolate;
+}

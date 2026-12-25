@@ -167,7 +167,6 @@ ${tabsHtml}
                         <a id="new-conversation-button" href="/" data-testid="new-conversation-button" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer group/sidebar-button font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground ring-1 ring-inset ring-border" style="height: 32px;">
                           <span class="shrink-0 flex items-center">${iconUse("csg-icon-00", 16)}</span>
                           <span class="truncate">New Conversation</span>
-                          <kbd data-testid="new-conversation-shortcut" aria-hidden="true" class="agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans ml-auto -mr-0.5 shrink-0 items-center justify-center hidden group-hover/sidebar-button:inline-flex">Ctrl+Shift+O</kbd>
                         </a>
 
                         <button id="automations-button" type="button" data-testid="automations-button" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted" style="height: 32px;">
@@ -217,7 +216,7 @@ ${tabsHtml}
                 <!-- Main Sheet -->
                 <div id="main-sheet" class="agy-sheet browser-hole-ancestor relative z-0 flex-1 flex flex-col min-w-0 min-h-0 overflow-x-clip h-full bg-transparent" style="padding-right: 8px; padding-bottom: 8px;">
                   <!-- 2b. Right Header Controls: service announcement slot + 5 utility icons -->
-                  <div class="shrink-0 flex items-center justify-end pr-1" style="height: 40px;">
+                  <div class="shrink-0 flex items-center justify-end" style="height: 40px;">
                     <div id="titlebar-service-announcement-slot" class="flex-1 min-w-0 h-1"></div>
                     <div id="pane-titlebar-toolbar" data-testid="pane-titlebar-toolbar" class="agy-layout-vars flex items-center justify-end shrink-0 gap-1">
                       <button id="titlebar-more-actions" type="button" data-testid="titlebar-more-actions" aria-label="More actions" aria-haspopup="menu" aria-expanded="false" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-full bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
@@ -269,22 +268,22 @@ ${tabsHtml}
                             <canvas id="csg-snow-canvas" width="800" height="124" aria-hidden="true" style="position: absolute; left: -16px; top: -101px; width: calc(100% + 32px); height: 124px; pointer-events: none; z-index: 2;"></canvas>
                             <button type="button" data-testid="holiday-frost-dismiss-button" aria-label="Turn off snow" style="top: var(--snow-dismiss-top, -97px); right: -12px;" class="csg-snow-dismiss-btn absolute z-[3] flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-sm transition-[opacity,background-color] duration-150 hover:bg-secondary hover:text-foreground focus:pointer-events-auto focus:opacity-100 focus-visible:outline-none pointer-events-none opacity-0"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg></button>
                           </div>
-                          <div id="agent-input-box" data-testid="agent-input-box" class="surface-composer-card csg-composer-frame flex flex-col">
+                          <div id="agent-input-box" data-testid="agent-input-box" class="surface-composer-card csg-composer-frame flex flex-col gap-0 p-1">
                           <div data-testid="holiday-frost-overlay" aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]" style="z-index: 0;">
-                            <canvas id="csg-frost-canvas" width="768" height="118" class="absolute left-0 top-0 block w-full h-full"></canvas>
+                            <canvas id="csg-frost-canvas" width="766" height="80" class="absolute left-0 top-0 block w-full h-full"></canvas>
                           </div>
                           <input id="csg-shell-prompt" type="text" role="combobox" aria-label="Message input" placeholder="Ask anything, @ to mention, / for actions" class="csg-composer-input no-focus-ring relative z-[1]" />
-                          <div class="relative z-[1] flex items-center justify-between px-2.5 pb-2.5 pt-1">
-                            <div class="flex items-center gap-1">
-                              <button type="button" aria-label="Add Context" class="inline-flex items-center justify-center h-7 w-7 rounded-full text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">${iconUse("csg-icon-80", 16)}</button>
-                              <button type="button" aria-label="Select model, current: Orchestrator Gemini Neon Medium" class="inline-flex items-center gap-1.5 px-2 h-7 rounded-full text-xs text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                          <div class="agy-composer-footer relative z-[1] flex w-full items-center justify-between gap-1 p-0.5">
+                            <div class="flex min-w-0 flex-1 items-center gap-1">
+                              <button type="button" aria-label="Add Context" class="csg-add-context-btn inline-flex items-center justify-center h-7 w-7 p-1.5 rounded-full cursor-pointer">${iconUse("csg-icon-80", 16)}</button>
+                              <button type="button" aria-label="Select model, current: Orchestrator Gemini Neon Medium" class="inline-flex items-center gap-1 pl-2 pr-1 h-7 rounded-full text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
                                 ${orchestratorFamilySvg}
                                 <span class="font-medium text-foreground">Orchestrator</span>
-                                <span>Gemini Neon Medium</span>
+                                <span class="opacity-70">Gemini Neon Medium</span>
                               </button>
                             </div>
-                            <div class="flex items-center gap-1.5">
-                              <button type="button" aria-label="Agent permissions preset selector, current: Turbo" class="inline-flex items-center gap-1 px-2 h-7 rounded-full text-xs text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                            <div class="shrink-0 flex items-center gap-0.5">
+                              <button type="button" aria-label="Agent permissions preset selector, current: Turbo" class="inline-flex items-center gap-1 pl-1.5 pr-1 h-7 rounded-full text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
                                 ${iconUse("csg-icon-82", 14)}
                                 <span>Turbo</span>
                                 ${iconUse("csg-icon-83", 14)}
@@ -292,7 +291,7 @@ ${tabsHtml}
                               <button id="csg-shell-mic" type="button" aria-label="Voice input" class="inline-flex items-center justify-center h-7 w-7 rounded-full text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
                                 <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5" /><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5M5.5 14.5h5" /></svg>
                               </button>
-                              <button id="csg-shell-send" type="button" aria-label="Send message" class="csg-send-btn">${iconUse("csg-icon-84", 16)}</button>
+                              <button id="csg-shell-send" type="button" aria-label="Send message" class="agy-send-button csg-send-btn">${iconUse("csg-icon-84", 16)}</button>
                             </div>
                           </div>
                           </div>

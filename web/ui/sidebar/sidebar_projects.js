@@ -1,0 +1,178 @@
+/*
+ * Drop-in live shell controller for #sidebar-add-project-button ("Create New Project")
+ * and #csg-projects-list / #csg-conversations-list in web/ui/shell/index.html.
+ * Persists user-created projects in localStorage (zero hardcoded fake rows).
+ */
+(function () {
+  "use strict";
+
+  const STORAGE_KEY = "csg_sidebar_projects";
+  const FOLDER_ICON_PATH =
+    "M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H391.92l80,80H787.69Q818-700 839-679t21,51.31v375.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-627.69q0-5.39-3.46-8.85T787.69-640H447.38l-80-80H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,5.39 3.46,8.85t8.85,3.46Z";
+
+  function loadProjects() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveProjects(list) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    } catch (_) {}
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function renderProjectsIntoShell(projects) {
+    const listEl =
+      document.getElementById("csg-projects-list") ||
+      document.querySelector('[data-testid="sidebar-projects-rows"]');
+    if (!listEl) return;
+    if (!projects.length) {
+      listEl.innerHTML = "";
+      return;
+    }
+    listEl.innerHTML = projects
+      .map(
+        (p) => `
+      <div class="pb-[1px]" data-project-id="${escapeHtml(p.id)}">
+        <a href="${escapeHtml(p.href || "/p/" + encodeURIComponent(p.name))}" class="csg-sidebar-row flex items-center gap-2 h-8 px-2 rounded-lg text-[13px] text-secondary-foreground hover:bg-sidebar-muted hover:text-foreground" aria-label="${escapeHtml(p.name)}">
+          <svg viewBox="0 -960 960 960" width="16" height="16" fill="currentColor" class="shrink-0 opacity-75" aria-hidden="true"><path d="${FOLDER_ICON_PATH}"/></svg>
+          <span class="truncate flex-1 min-w-0">${escapeHtml(p.name)}</span>
+        </a>
+      </div>`
+      )
+      .join("");
+    listEl.querySelectorAll("[data-project-id] a").forEach((a) => {
+      a.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        const pid = a.closest("[data-project-id]").dataset.projectId;
+        const proj = projects.find((x) => x.id === pid) || null;
+        window.dispatchEvent(new CustomEvent("csg:open-project", { detail: { projectId: pid, project: proj } }));
+      });
+    });
+  }
+
+  function ensureProjectDialog() {
+    let dlg = document.querySelector('[data-testid="project-folder-selection-step"]');
+    if (dlg) return dlg;
+    dlg = document.createElement("div");
+    dlg.setAttribute("data-testid", "project-folder-selection-step");
+    dlg.setAttribute("role", "dialog");
+    dlg.setAttribute("aria-label", "Create New Project");
+    dlg.style.cssText =
+      "position:fixed;top:120px;left:268px;z-index:8000;width:320px;padding:10px;border-radius:12px;border:1px solid var(--card-border,rgba(255,255,255,0.086));background:var(--card,#131317);color:var(--foreground,#fff);box-shadow:0 20px 44px -12px rgba(0,0,0,0.45);display:none;";
+    dlg.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <span style="font-size:13px;font-weight:500;">Create New Project</span>
+        <button type="button" data-action="close-project-modal" aria-label="Close" style="border:0;background:transparent;color:inherit;cursor:pointer;width:24px;height:24px;border-radius:9999px;">x</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;">
+        <input type="text" data-testid="project-folder-name-input" placeholder="Project name" style="width:100%;box-sizing:border-box;padding:6px 8px;border-radius:7px;border:1px solid var(--border,rgba(255,255,255,0.12));background:var(--background,#070708);color:var(--foreground,#fff);font-size:13px;" />
+        <input type="text" data-testid="project-folder-path-input" placeholder="Folder path (optional)" style="width:100%;box-sizing:border-box;padding:6px 8px;border-radius:7px;border:1px solid var(--border,rgba(255,255,255,0.12));background:var(--background,#070708);color:var(--foreground,#fff);font-size:13px;" />
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:6px;">
+        <button type="button" data-action="close-project-modal" style="padding:5px 10px;border-radius:7px;border:1px solid var(--border,rgba(255,255,255,0.12));background:transparent;color:var(--foreground,#fff);font-size:12px;cursor:pointer;">Cancel</button>
+        <button type="button" data-testid="project-folder-selection-next" style="padding:5px 10px;border-radius:7px;border:0;background:var(--primary,#2F71E3);color:#fff;font-size:12px;cursor:pointer;">Create</button>
+      </div>
+    `;
+    document.body.appendChild(dlg);
+    return dlg;
+  }
+
+  function initSidebarProjects() {
+    if (document.body.dataset.csgSidebarProjectsBound === "1") return;
+    document.body.dataset.csgSidebarProjectsBound = "1";
+
+    let projects = loadProjects();
+    renderProjectsIntoShell(projects);
+
+    document.addEventListener("click", (ev) => {
+      const btn = ev.target && ev.target.closest('[data-testid="sidebar-add-project-button"]');
+      if (!btn) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const dlg = ensureProjectDialog();
+      const visible = dlg.style.display === "block";
+      dlg.style.display = visible ? "none" : "block";
+      if (!visible) {
+        const inp = dlg.querySelector('[data-testid="project-folder-name-input"]');
+        if (inp) inp.focus();
+      }
+      if (window.csgRuntime && typeof window.csgRuntime.dispatchEvent === "function") {
+        window.csgRuntime.dispatchEvent(2110, 1, "open");
+      }
+    });
+
+    document.addEventListener("click", (ev) => {
+      const dlg = document.querySelector('[data-testid="project-folder-selection-step"]');
+      if (!dlg || dlg.style.display !== "block") return;
+      if (ev.target.closest('[data-action="close-project-modal"]')) {
+        dlg.style.display = "none";
+        return;
+      }
+      if (ev.target.closest('[data-testid="project-folder-selection-next"]')) {
+        const nameInp = dlg.querySelector('[data-testid="project-folder-name-input"]');
+        const pathInp = dlg.querySelector('[data-testid="project-folder-path-input"]');
+        const name = (nameInp ? nameInp.value : "").trim();
+        const folderPath = (pathInp ? pathInp.value : "").trim();
+        const finalName = name || (folderPath ? folderPath.split("/").filter(Boolean).pop() : "");
+        if (finalName) {
+          const slug = finalName.toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
+          const proj = {
+            id: `proj-${slug}-${Date.now().toString(36)}`,
+            name: finalName,
+            path: folderPath || `/workspace/${slug}`,
+            href: `/p/${encodeURIComponent(finalName)}`,
+          };
+          projects.push(proj);
+          saveProjects(projects);
+          renderProjectsIntoShell(projects);
+          if (window.csgRuntime && typeof window.csgRuntime.dispatchEvent === "function") {
+            window.csgRuntime.dispatchEvent(2130, 1, proj.id);
+          }
+          window.dispatchEvent(new CustomEvent("csg:project-created", { detail: { project: proj } }));
+        }
+        if (nameInp) nameInp.value = "";
+        if (pathInp) pathInp.value = "";
+        dlg.style.display = "none";
+      }
+    });
+
+    window.csgSidebarProjects = {
+      list: () => projects.slice(),
+      add: (name, folderPath = "") => {
+        const slug = String(name).toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
+        const proj = {
+          id: `proj-${slug}-${Date.now().toString(36)}`,
+          name: String(name),
+          path: folderPath || `/workspace/${slug}`,
+          href: `/p/${encodeURIComponent(name)}`,
+        };
+        projects.push(proj);
+        saveProjects(projects);
+        renderProjectsIntoShell(projects);
+        return proj;
+      },
+    };
+  }
+
+  if (typeof document !== "undefined") {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initSidebarProjects, { once: true });
+    } else {
+      initSidebarProjects();
+    }
+  }
+})();

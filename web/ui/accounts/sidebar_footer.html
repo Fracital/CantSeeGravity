@@ -1,12 +1,14 @@
-<!-- Drop-in Sidebar Footer: #settings-button sibling + #sidebar-account-footer-button -->
-<!-- Grounded in parity/dom/geometry.json[744] (Settings 8,943 240x32), parity/css/stylesheets/live.css:3960-4097 (#agy-sidebar-profile-bar), and darcy-avatar.8e9769ba.png -->
+<!-- Drop-in Sidebar Footer: hidden native #settings-button + live #sidebar-account-footer-button -->
+<!-- Grounded in parity/css/stylesheets/live.css:3962-4090 (#agy-sidebar-profile-bar, hidden native settings) and darcy-avatar.8e9769ba.png -->
 <button
   id="settings-button"
   type="button"
   data-testid="settings-button"
+  data-agy-hidden-native-settings="1"
   aria-label="Settings"
+  hidden
+  style="display: none;"
   class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 group/sidebar-button @container/sidebar-button select-none font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted"
-  style="height: 32px;"
 >
   <span class="shrink-0 flex items-center" aria-hidden="true">
     <span class="flex shrink-0 [&_svg]:size-4"><svg width="16" height="16" fill="currentColor" aria-hidden="true"><use href="#csg-icon-70" /></svg></span>
@@ -18,23 +20,26 @@
   type="button"
   data-testid="sidebar-account-footer-button"
   data-profile-bar="agy-sidebar-profile-bar"
+  data-active-account="acct-primary"
+  data-account-email="tickletickets@outlook.com"
   aria-label="Account menu: Darcy Reed, Ultra"
   aria-haspopup="menu"
   aria-expanded="false"
   aria-controls="agy-account-menu"
-  class="agy-button agy-button-custom agy-sidebar-profile-left inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer group/sidebar-button rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted"
-  style="height: 32px;"
+  title="Darcy Reed (tickletickets@outlook.com)"
+  class="agy-button agy-button-custom agy-sidebar-profile-left inline-flex items-center transition-colors select-none outline-none cursor-pointer group/sidebar-button rounded-lg w-full justify-start min-w-0 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted"
+  style="min-height: 36px; height: 36px; padding: 6px 10px; gap: 8px; border: 0; border-radius: 8px;"
 >
   <span
     id="sidebar-account-avatar"
     class="shrink-0 inline-flex items-center justify-center rounded-full overflow-hidden"
-    style="width: 24px; height: 24px;"
+    style="width: 24px; height: 24px; min-width: 24px; min-height: 24px; border-radius: 9999px;"
   ><img class="agy-sidebar-profile-avatar h-full w-full object-cover" src="/assets/images/darcy-avatar.8e9769ba.png" alt="Darcy Reed" draggable="false" referrerpolicy="no-referrer" width="24" height="24" /></span>
-  <span class="agy-sidebar-profile-text min-w-0 flex-1 flex items-center gap-1 truncate text-left" style="font-size: 13px; line-height: 20px;">
-    <span id="sidebar-account-name" class="agy-sidebar-profile-name truncate font-medium text-foreground">Darcy Reed</span>
-    <span id="sidebar-account-tier" class="agy-sidebar-profile-plan shrink-0 text-muted-foreground">&middot; Ultra</span>
+  <span class="agy-sidebar-profile-text min-w-0 flex-1 inline-flex items-center truncate text-left" style="gap: 0; font-size: 13px; line-height: 1.25;">
+    <span id="sidebar-account-name" class="agy-sidebar-profile-name truncate text-foreground" style="font-size: 13px; font-weight: 400; line-height: 1.25;">Darcy Reed</span>
+    <span id="sidebar-account-tier" class="agy-sidebar-profile-plan shrink-0 text-muted-foreground" style="font-size: 13px; font-weight: 400; line-height: 1.25; margin-left: 5px;">&middot; Ultra</span>
   </span>
-  <span id="sidebar-account-chevron" class="agy-sidebar-profile-chevron shrink-0 ml-auto flex items-center text-muted-foreground" aria-hidden="true">
+  <span id="sidebar-account-chevron" class="agy-sidebar-profile-chevron shrink-0 ml-auto inline-flex items-center justify-center text-muted-foreground" style="width: 12px; height: 12px; margin-left: 4px; opacity: 0.85;" aria-hidden="true">
     <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
       <path d="M4.5 6.25L8 9.75L11.5 6.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
     </svg>

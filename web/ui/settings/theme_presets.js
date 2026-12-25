@@ -436,9 +436,10 @@ export function applyThemeToDocument(presetOrName, customOpts) {
     document.head.appendChild(styleEl);
   }
   styleEl.textContent = buildThemeCss(t);
-  document.documentElement.classList.add("agy-custom-theme-active");
+  document.documentElement.classList.add("agy-custom-theme-active", "agy-bg-active", "agy-bg-glass");
   document.documentElement.classList.toggle("dark", !t.light);
   document.documentElement.setAttribute("data-csg-theme", t.name);
+  document.documentElement.style.setProperty("--agy-panel-blur", "10px");
   document.body?.setAttribute("data-agy-theme", t.name);
   return t;
 }

@@ -1,6 +1,7 @@
 /*
  * Styling for ctx-editor drop-in context menu overlays.
- * Matches parity/css/stylesheets/live.css agy-overlay and agy-overlay-item tokens.
+ * Matches parity/css/stylesheets/live.css agy-overlay, agy-overlay-item,
+ * and captured menu geometry (14_customize_sidebar.json, 16_conversation_more.json).
  */
 
 :root {
@@ -10,7 +11,7 @@
   --ctx-menu-hover-bg: var(--secondary, rgba(255, 255, 255, 0.08));
   --ctx-menu-muted-fg: var(--muted-foreground, #9aa0a6);
   --ctx-menu-danger-fg: var(--destructive, #ef4444);
-  --ctx-menu-radius: 10px;
+  --ctx-menu-radius: 12px;
   --ctx-menu-min-w: 160px;
   --ctx-menu-z-index: 2147482000;
 }
@@ -24,30 +25,38 @@
   background: var(--ctx-menu-bg);
   color: var(--ctx-menu-fg);
   border: 1px solid var(--ctx-menu-border);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.086),
+    0 20px 44px -12px rgba(0, 0, 0, 0.376),
+    0 3px 10px -2px rgba(0, 0, 0, 0.275);
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
   display: flex;
   flex-direction: column;
   gap: 1px;
   outline: none;
   font-size: 13px;
-  line-height: 18px;
+  line-height: 18.5714px;
+  font-weight: 350;
 }
 
 .csg-ctx-ed-item {
   width: 100%;
+  min-height: 26.5625px;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
+  padding: 4px 8px 4px 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 7px;
   background: transparent;
   color: inherit;
   text-align: left;
   cursor: pointer;
   user-select: none;
   font-size: 13px;
-  line-height: 18px;
+  line-height: 18.5714px;
+  font-weight: 350;
 }
 
 .csg-ctx-ed-item:hover,
@@ -61,8 +70,8 @@
 }
 
 .csg-ctx-ed-icon {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
   opacity: 0.85;
 }
@@ -78,7 +87,7 @@
   padding-left: 16px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-shrink: 0;
 }
 

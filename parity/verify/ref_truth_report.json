@@ -127,7 +127,7 @@
       "seat": "@tabstrip-port @ui-header @ui-shell",
       "ref": "media_1798176681725_5f272aaf.png (#735 PIL sample) + live.js:1580 + live.css:4649,5331-5336",
       "expected": "tabBg=#33241d[51,36,29](d<=20) border=#90423e[144,66,62] stripBg=#0c1c17[12,28,23](d<=25) sidebarBg=#0b1d15[11,29,21](d<=20) shadow!=none",
-      "actual": "tabBg=51,36,29(d=0) border=144,66,62(d=0) stripBg=12,28,23(d=0) sidebarBg=11,29,21(d=0) shadow=true",
+      "actual": "tabBg=51,36,29(d=0) border=144,66,62(d=0) stripBg=12,31,23(d=3) sidebarBg=22,39,31(d=11) shadow=true",
       "status": "PASS"
     },
     {
@@ -167,7 +167,7 @@
       "seat": "@ui-composer @ui-shell",
       "ref": "parity/css/stylesheets/live.css:2262-2318 + master #759",
       "expected": "hitIsInput=true activeElement=composer input",
-      "actual": "found=true pt=(776,853) hit=input#csg-shell-prompt hitIsInput=true active=input#csg-shell-prompt activeIsInput=true stack=[input#csg-shell-prompt.csg-composer-input.no-focus-ring(pe=auto,z=1),div#agent-input-box.surface-composer-card.csg-composer-frame(pe=auto,z=auto),div#antigravity.agentSidePanelInputBox.relative.w-full(pe=auto,z=auto)]",
+      "actual": "found=true pt=(780,893) hit=input#csg-shell-prompt hitIsInput=true active=input#csg-shell-prompt activeIsInput=true stack=[input#csg-shell-prompt.csg-composer-input.no-focus-ring(pe=auto,z=1),div#agent-input-box.surface-composer-card.csg-composer-frame(pe=auto,z=auto),div#antigravity.agentSidePanelInputBox.relative.w-full(pe=auto,z=auto)]",
       "status": "PASS"
     },
     {
@@ -175,7 +175,7 @@
       "seat": "@ui-composer @ui-assets @ui-motion",
       "ref": "parity/css/stylesheets/live.css:2262-2318 + compiled_tailwind.css:14131-14134",
       "expected": "input(outline=none border=0px shadow=none) card(outline=none border=1px) outer(outline=none border=0px shadow=none) ringToken!=red",
-      "actual": "input(ol=none/3px bd=0px sh=none) card(ol=none/3px bd=1px/rgb(48, 63, 54) sh=rgba(0, 0, 0, 0.16) 0px 8px 28px 0px) outer(ol=none/3px bd=0px sh=none) ring=(rgb(255 255 255 / 0.10) / rgb(255 255 255 / 0.25))",
+      "actual": "input(ol=none/3px bd=0px sh=none) card(ol=none/3px bd=1px/rgb(48, 63, 54) sh=rgba(255, 255, 255, 0.086) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.16) 0px 8px 28px 0px) outer(ol=none/3px bd=0px sh=none) ring=(rgb(255 255 255 / 0.10) / rgb(255 255 255 / 0.25))",
       "status": "PASS"
     },
     {
@@ -191,7 +191,7 @@
       "seat": "@ui-sidebar @ui-accounts",
       "ref": "parity/css/stylesheets/live.css:245-305,4011-4015 + master #786 item 2",
       "expected": "menu open=true radios=5",
-      "actual": "pfpFound=true open=true id=agy-account-menu radios=5 totalItems=6 size=290x314",
+      "actual": "pfpFound=true open=true id=agy-account-menu radios=5 totalItems=7 size=290x338",
       "status": "PASS"
     },
     {
@@ -249,7 +249,7 @@
         36
       ],
       "color": "rgb(251, 243, 228)",
-      "bg": "rgb(12, 28, 23)",
+      "bg": "color(srgb 0.0470588 0.121569 0.0901961 / 0.82)",
       "bgImage": "none",
       "border": "rgba(255, 255, 255, 0.16)",
       "radius": "0px",
@@ -286,7 +286,7 @@
         947
       ],
       "color": "rgb(251, 243, 228)",
-      "bg": "rgba(11, 29, 21, 0.92)",
+      "bg": "color(srgb 0.0862745 0.152941 0.121569 / 0.6)",
       "bgImage": "none",
       "border": "rgb(251, 243, 228)",
       "radius": "0px",
@@ -295,12 +295,12 @@
     "composer": {
       "tag": "div",
       "id": "agent-input-box",
-      "cls": "surface-composer-card csg-composer-frame flex flex-col",
+      "cls": "surface-composer-card csg-composer-frame flex flex-col gap-0 p-1",
       "rect": [
         655,
-        832,
-        768,
-        118
+        868,
+        766,
+        82
       ],
       "color": "rgb(251, 243, 228)",
       "bg": "color(srgb 0.0470588 0.121569 0.0901961 / 0.72)",
@@ -431,13 +431,13 @@
     "pre": {
       "found": true,
       "inputRect": [
-        656,
-        833,
-        766,
+        660,
+        873,
+        756,
         40
       ],
-      "cx": 776,
-      "cy": 853,
+      "cx": 780,
+      "cy": 893,
       "hitTag": "input",
       "hitId": "csg-shell-prompt",
       "hitIsInput": true,
@@ -473,7 +473,7 @@
         "borderTopWidth": "1px",
         "borderTopStyle": "solid",
         "borderTopColor": "rgb(48, 63, 54)",
-        "boxShadow": "rgba(0, 0, 0, 0.16) 0px 8px 28px 0px",
+        "boxShadow": "rgba(255, 255, 255, 0.086) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.16) 0px 8px 28px 0px",
         "pointerEvents": "auto"
       },
       "outerStyle": {
@@ -492,15 +492,15 @@
     "wave7": {
       "snowPre": {
         "found": true,
-        "x": 1039,
-        "y": 828,
-        "w": 768,
-        "h": 118
+        "x": 1038,
+        "y": 864,
+        "w": 766,
+        "h": 82
       },
       "snowBtn": {
         "found": true,
         "cx": 1425,
-        "cy": 745,
+        "cy": 781,
         "w": 20,
         "h": 20,
         "pe": "auto",
@@ -512,14 +512,14 @@
       "pfpPre": {
         "found": true,
         "cx": 128,
-        "cy": 959
+        "cy": 957
       },
       "menuInfo": {
         "open": true,
         "id": "agy-account-menu",
         "w": 290,
-        "h": 314,
-        "itemCount": 6,
+        "h": 338,
+        "itemCount": 7,
         "radioCount": 5,
         "borderWidth": "1px",
         "paddingTop": "6px",

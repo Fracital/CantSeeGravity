@@ -964,14 +964,405 @@ export function hydrateShell() {
   bindClick("titlebar-more-actions", SHELL_EVENTS.moreActions, "MoreActions");
   bindClick("ssh-machine-switcher-this-computer", SHELL_EVENTS.sshSwitchToThisComputer, "sshRemote.switchToThisComputer");
 
-  window.addEventListener("keydown", (ev) => {
-    if (ev.ctrlKey && ev.shiftKey && (ev.key === "O" || ev.key === "o")) {
-      ev.preventDefault();
-      if (newConvBtn) newConvBtn.click();
-    }
-  });
+  setupShellDropdownsAndProjects();
 
   body.dataset.csgShellHydrated = "true";
+}
+
+/* Interactive dropdowns, Create New Project, Settings sheet, and prompt submit (zero hardcoded fake rows) */
+function setupShellDropdownsAndProjects() {
+  let activePopover = null;
+  let activeTrigger = null;
+
+  const closePopover = () => {
+    if (activePopover && activePopover.parentNode) {
+      activePopover.parentNode.removeChild(activePopover);
+    }
+    if (activeTrigger) activeTrigger.setAttribute("aria-expanded", "false");
+    activePopover = null;
+    activeTrigger = null;
+  };
+
+  const openPopover = (trigger, menuId, items, opts = {}) => {
+    if (activeTrigger === trigger && activePopover) {
+      closePopover();
+      return null;
+    }
+    closePopover();
+    const pop = document.createElement("div");
+    pop.className = "csg-popover-menu";
+    pop.setAttribute("role", "menu");
+    pop.setAttribute("data-csg-popover", menuId);
+    if (opts.renderCustom) {
+      opts.renderCustom(pop, closePopover);
+    } else {
+      for (const it of items) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "csg-popover-item";
+        btn.setAttribute("role", "menuitem");
+        if (it.active) btn.setAttribute("data-active", "1");
+        if (it.desc) {
+          btn.style.flexDirection = "column";
+          btn.style.alignItems = "flex-start";
+          btn.style.minHeight = "46.5625px";
+          btn.style.padding = "6px 8px";
+          const title = document.createElement("span");
+          title.textContent = it.label;
+          const desc = document.createElement("span");
+          desc.className = "csg-popover-item-desc";
+          desc.textContent = it.desc;
+          btn.appendChild(title);
+          btn.appendChild(desc);
+        } else {
+          btn.textContent = it.label;
+        }
+        btn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          closePopover();
+          if (typeof it.onSelect === "function") it.onSelect(it);
+        });
+        pop.appendChild(btn);
+      }
+    }
+    document.body.appendChild(pop);
+    const tr = trigger.getBoundingClientRect();
+    const pr = pop.getBoundingClientRect();
+    const placeAbove = opts.above || tr.bottom + pr.height + 8 > window.innerHeight;
+    const left = Math.max(8, Math.min(window.innerWidth - pr.width - 8, opts.alignRight ? tr.right - pr.width : tr.left));
+    const top = placeAbove ? Math.max(40, tr.top - pr.height - 6) : Math.min(window.innerHeight - pr.height - 8, tr.bottom + 6);
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+    trigger.setAttribute("aria-expanded", "true");
+    activePopover = pop;
+    activeTrigger = trigger;
+    return pop;
+  };
+
+  document.addEventListener("click", (ev) => {
+    if (activePopover && !activePopover.contains(ev.target) && (!activeTrigger || !activeTrigger.contains(ev.target))) {
+      closePopover();
+    }
+  });
+  window.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") closePopover();
+  });
+
+  /* 1. Projects list state (persisted in localStorage, empty by default) */
+  const PROJECTS_KEY = "csg_user_projects_v1";
+  const loadProjects = () => {
+    try {
+      const raw = localStorage.getItem(PROJECTS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+  const saveProjects = (list) => {
+    try {
+      localStorage.setItem(PROJECTS_KEY, JSON.stringify(list));
+    } catch {}
+  };
+  const renderProjects = () => {
+    const listEl = document.getElementById("csg-projects-list");
+    if (!listEl) return;
+    const projects = loadProjects();
+    listEl.innerHTML = "";
+    for (const proj of projects) {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "csg-conv-row w-full text-left";
+      row.setAttribute("data-testid", "project-row-sidebar");
+      row.textContent = proj.name;
+      row.addEventListener("click", () => {
+        const wsLabel = document.getElementById("csg-workspace-label");
+        if (wsLabel) wsLabel.textContent = proj.name;
+        document.body.dataset.csgDestination = "NewRun";
+        window.dispatchEvent(new CustomEvent("csg:project-selected", { detail: proj }));
+      });
+      listEl.appendChild(row);
+    }
+  };
+  renderProjects();
+
+  const addProjBtn = document.querySelector('[data-testid="sidebar-add-project-button"]');
+  if (addProjBtn) {
+    addProjBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      openPopover(addProjBtn, "create-project", [], {
+        renderCustom: (pop, close) => {
+          pop.style.padding = "8px";
+          pop.style.gap = "6px";
+          const title = document.createElement("div");
+          title.textContent = "Create New Project";
+          title.style.fontSize = "12px";
+          title.style.fontWeight = "500";
+          const input = document.createElement("input");
+          input.type = "text";
+          input.className = "csg-popover-input";
+          input.placeholder = "Project name (e.g. my-app)";
+          input.setAttribute("aria-label", "Project name");
+          const submitBtn = document.createElement("button");
+          submitBtn.type = "button";
+          submitBtn.className = "csg-popover-item";
+          submitBtn.setAttribute("data-active", "1");
+          submitBtn.style.justifyContent = "center";
+          submitBtn.textContent = "Create Project";
+          const commit = () => {
+            const name = input.value.trim();
+            if (!name) return;
+            const list = loadProjects();
+            const proj = { id: "proj-" + Date.now(), name };
+            list.unshift(proj);
+            saveProjects(list);
+            renderProjects();
+            const wsLabel = document.getElementById("csg-workspace-label");
+            if (wsLabel) wsLabel.textContent = name;
+            window.dispatchEvent(new CustomEvent("csg:project-created", { detail: proj }));
+            close();
+          };
+          submitBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            commit();
+          });
+          input.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              commit();
+            }
+          });
+          pop.appendChild(title);
+          pop.appendChild(input);
+          pop.appendChild(submitBtn);
+          window.setTimeout(() => input.focus(), 0);
+        },
+      });
+    });
+  }
+
+  /* 2. Add Context (+) dropdown */
+  const addCtxBtn = document.querySelector('button[aria-label="Add Context"]');
+  if (addCtxBtn) {
+    addCtxBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const prompt = document.getElementById("csg-shell-prompt");
+      const insertToken = (tok) => {
+        if (!prompt) return;
+        prompt.value = (prompt.value ? prompt.value + " " : "") + tok + " ";
+        prompt.focus();
+      };
+      openPopover(
+        addCtxBtn,
+        "add-context",
+        [
+          { label: "Files & Folders", onSelect: () => insertToken("@file:") },
+          { label: "Code Selection", onSelect: () => insertToken("@code:") },
+          { label: "Terminal Output", onSelect: () => insertToken("@terminal") },
+          { label: "Web URL", onSelect: () => insertToken("@url:") },
+          { label: "MCP Resources", onSelect: () => insertToken("@mcp:") },
+        ],
+        { above: true }
+      );
+    });
+  }
+
+  /* 3. Model selector dropdown */
+  const modelBtn = document.querySelector('button[aria-label^="Select model"]');
+  if (modelBtn) {
+    const models = [
+      { family: "Orchestrator", variant: "Gemini Neon Medium" },
+      { family: "Orchestrator", variant: "Gemini Neon High" },
+      { family: "Gemini", variant: "Carbon Flash" },
+      { family: "Claude", variant: "Sonnet 4.5" },
+      { family: "OpenAI", variant: "GPT-5.2 Codex" },
+    ];
+    let currentModel = "Orchestrator Gemini Neon Medium";
+    modelBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      openPopover(
+        modelBtn,
+        "model-picker",
+        models.map((m) => {
+          const full = `${m.family} ${m.variant}`;
+          return {
+            label: full,
+            active: full === currentModel,
+            onSelect: () => {
+              currentModel = full;
+              const spans = modelBtn.querySelectorAll("span");
+              if (spans[0]) spans[0].textContent = m.family;
+              if (spans[1]) spans[1].textContent = m.variant;
+              modelBtn.setAttribute("aria-label", `Select model, current: ${full}`);
+              window.dispatchEvent(new CustomEvent("csg:model-selected", { detail: m }));
+            },
+          };
+        }),
+        { above: true }
+      );
+    });
+  }
+
+  /* 4. Agent permissions preset (Turbo) dropdown */
+  const modeBtn = document.querySelector('button[aria-label^="Agent permissions"]');
+  if (modeBtn) {
+    const modes = [
+      { label: "Turbo", desc: "Auto-approve safe terminal commands and file edits" },
+      { label: "Planning", desc: "Research and write a plan before editing files" },
+      { label: "Fast", desc: "Direct edits with minimal planning overhead" },
+      { label: "Manual Review", desc: "Ask before running commands or writing files" },
+    ];
+    let currentMode = "Turbo";
+    modeBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      openPopover(
+        modeBtn,
+        "mode-picker",
+        modes.map((m) => ({
+          label: m.label,
+          desc: m.desc,
+          active: m.label === currentMode,
+          onSelect: () => {
+            currentMode = m.label;
+            const span = modeBtn.querySelector("span");
+            if (span) span.textContent = m.label;
+            modeBtn.setAttribute("aria-label", `Agent permissions preset selector, current: ${m.label}`);
+            window.dispatchEvent(new CustomEvent("csg:mode-selected", { detail: m }));
+          },
+        })),
+        { above: true, alignRight: true }
+      );
+    });
+  }
+
+  /* 5. App logo menu & More actions dropdowns */
+  const logoBtn = document.getElementById("app-logo-menu-trigger");
+  if (logoBtn) {
+    logoBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      openPopover(logoBtn, "app-logo-menu", [
+        { label: "New Conversation", onSelect: () => document.getElementById("new-conversation-button")?.click() },
+        { label: "Toggle Sidebar", onSelect: () => document.getElementById("sidebar-toggle")?.click() },
+        { label: "Settings", onSelect: () => document.getElementById("settings-button")?.click() },
+      ]);
+    });
+  }
+
+  const moreBtn = document.getElementById("titlebar-more-actions");
+  if (moreBtn) {
+    moreBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      openPopover(
+        moreBtn,
+        "titlebar-more-menu",
+        [
+          { label: "New Conversation", onSelect: () => document.getElementById("new-conversation-button")?.click() },
+          { label: "Toggle Side Panel", onSelect: () => document.getElementById("toggle-aux-sidebar")?.click() },
+          { label: "Settings", onSelect: () => document.getElementById("settings-button")?.click() },
+        ],
+        { alignRight: true }
+      );
+    });
+  }
+
+  /* 5b. Settings modal & Sidebar search dialog */
+  const openModalDialog = (id, title, bodyHtml) => {
+    const existing = document.getElementById(id);
+    if (existing) {
+      existing.remove();
+      return;
+    }
+    const dlg = document.createElement("div");
+    dlg.id = id;
+    dlg.setAttribute("role", "dialog");
+    dlg.setAttribute("aria-modal", "true");
+    dlg.setAttribute("aria-label", title);
+    dlg.className = "agy-overlay csg-modal";
+    dlg.style.cssText =
+      "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147482100;width:min(520px,90vw);padding:12px;border-radius:12px;border:1px solid var(--card-border,rgba(255,255,255,0.086));background:color-mix(in srgb,var(--card,#131317) 78%,transparent);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);color:var(--foreground,#fff);box-shadow:0 20px 44px -12px rgba(0,0,0,0.45);";
+    dlg.innerHTML =
+      `<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 6px 10px;border-bottom:1px solid var(--border,rgba(255,255,255,0.08));">` +
+      `<span style="font-size:14px;font-weight:500;">${title}</span>` +
+      `<button type="button" data-close-modal="1" aria-label="Close ${title}" style="border:0;background:transparent;color:inherit;cursor:pointer;width:28px;height:28px;border-radius:9999px;">x</button>` +
+      `</div><div style="padding:10px 6px;">${bodyHtml}</div>`;
+    dlg.querySelector('[data-close-modal="1"]')?.addEventListener("click", () => dlg.remove());
+    (document.getElementById("csg-slot-settings") || document.body).appendChild(dlg);
+    const inp = dlg.querySelector("input");
+    if (inp) inp.focus();
+  };
+
+  const settingsBtn = document.getElementById("settings-button");
+  if (settingsBtn) {
+    settingsBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      openModalDialog(
+        "csg-settings-dialog",
+        "Settings",
+        `<div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;"><span>Theme</span><span>Christmas</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;"><span>Wallpaper</span><span>Threads</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;"><span>Frosted glass</span><span>On</span></div>
+        </div>`
+      );
+    });
+  }
+
+  const searchBtn = document.getElementById("sidebar-search-button");
+  if (searchBtn) {
+    searchBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      openModalDialog(
+        "csg-search-dialog",
+        "Search Conversations",
+        `<input type="search" aria-label="Search conversations" placeholder="Search conversations and projects..." style="width:100%;height:34px;padding:6px 10px;border-radius:8px;border:1px solid var(--border,rgba(255,255,255,0.12));background:rgba(0,0,0,0.22);color:inherit;font:inherit;outline:none;box-sizing:border-box;" />`
+      );
+    });
+  }
+
+  /* 7. Send button + Enter submit */
+  const sendPrompt = () => {
+    const prompt = document.getElementById("csg-shell-prompt");
+    if (!prompt) return;
+    const text = prompt.value.trim();
+    if (!text) {
+      prompt.focus();
+      return;
+    }
+    const homeScroll = document.getElementById("home-scroll");
+    const chatSlot = document.getElementById("csg-slot-chat");
+    if (homeScroll) homeScroll.classList.add("hidden");
+    if (chatSlot) {
+      chatSlot.classList.remove("hidden");
+      const msg = document.createElement("div");
+      msg.className = "mx-auto max-w-[766px] px-4 py-3 text-sm text-foreground";
+      msg.textContent = text;
+      chatSlot.appendChild(msg);
+    }
+    const convList = document.getElementById("csg-conversations-list");
+    if (convList) {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "csg-conv-row w-full text-left truncate";
+      row.setAttribute("data-testid", "conversation-row-sidebar");
+      row.textContent = text.slice(0, 40);
+      convList.prepend(row);
+    }
+    prompt.value = "";
+    prompt.dispatchEvent(new Event("input", { bubbles: true }));
+    window.dispatchEvent(new CustomEvent("csg:prompt-submit", { detail: { text } }));
+  };
+
+  const sendBtn = document.getElementById("csg-shell-send");
+  if (sendBtn) sendBtn.addEventListener("click", sendPrompt);
+  const promptEl = document.getElementById("csg-shell-prompt");
+  if (promptEl) {
+    promptEl.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" && !ev.shiftKey) {
+        ev.preventDefault();
+        sendPrompt();
+      }
+    });
+  }
 }
 
 if (typeof document !== "undefined") {

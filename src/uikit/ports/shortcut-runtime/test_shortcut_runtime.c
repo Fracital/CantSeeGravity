@@ -96,7 +96,27 @@ int main(void) {
 			return 1;
 		}
 
+		/* Ctrl+Shift+O / Shift+Cmd+O must NOT match anything (Wave 9 #1024) */
+		ev.mods = CSG_SR_MOD_CTRL | CSG_SR_MOD_SHIFT;
+		ev.key = "o";
+		ev.code = "KeyO";
+		ev.scope = CSG_SR_SCOPE_GLOBAL;
+		ev.is_macos = false;
+		hit = csg_sr_match(&ev);
+		if (hit != NULL) {
+			fprintf(stderr, "FAIL: Ctrl+Shift+O must be unbound, matched %s\n", hit->action_id);
+			return 1;
+		}
+		ev.mods = CSG_SR_MOD_META | CSG_SR_MOD_SHIFT;
+		ev.is_macos = true;
+		hit = csg_sr_match(&ev);
+		if (hit != NULL) {
+			fprintf(stderr, "FAIL: Shift+Cmd+O must be unbound, matched %s\n", hit->action_id);
+			return 1;
+		}
+
 		/* Ctrl+Shift+Digit5 in terminal must match createSplitTerminal */
+		ev.is_macos = false;
 		ev.mods = CSG_SR_MOD_CTRL | CSG_SR_MOD_SHIFT;
 		ev.key = "%";
 		ev.code = "Digit5";

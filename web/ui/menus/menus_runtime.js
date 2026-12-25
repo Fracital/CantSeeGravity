@@ -1,0 +1,253 @@
+/*
+ * Self-contained live dropdown & context-menu binder for web/ui/shell/index.html
+ * and dist/web/index.html. Wires every captured dropdown trigger in the live
+ * Antigravity shell to real open/select/close behavior with exact captured
+ * padding, icon-to-label gap, row height, border, radius, and z-index.
+ *
+ * Trigger bindings (all present in web/ui/shell/index.html):
+ *   - #app-logo-menu-trigger             -> app_logo_menu (menu.js + main.js@12056265)
+ *   - #titlebar-more-actions             -> header_more_menu (13_header_more_menu.json)
+ *   - #csg-workspace-picker              -> workspace_picker (11_workspace_picker.json)
+ *   - #csg-branch-picker                 -> jj_worktree_menu (main.js@10516142)
+ *   - [aria-label="Add Context"]         -> composer_plus_menu (09_composer_plus_menu.json)
+ *   - [aria-label^="Select model"]       -> model_picker (05_model_picker.json)
+ *   - [aria-label^="Agent permissions"]  -> execution_mode_menu (10_execution_mode_menu.json)
+ *   - [aria-label="Customize Sidebar"]   -> customize_sidebar (14_customize_sidebar.json)
+ *   - [aria-label="Pinned Actions"]      -> pinned_actions (15_pinned_actions.json)
+ *   - [aria-label="More options"]        -> conversation_more (16_conversation_more.json)
+ *   - #sidebar-search-button             -> search_modal (07_search_modal.json)
+ */
+import { MENU_REGISTRY, renderMenu } from "./menu_registry.js";
+import { ALL_MENUS, CONTEXT_MENU_REGISTRY, bindContextMenus, executeMenuAction } from "./context_menus.js";
+
+const TRIGGER_MAP = Object.freeze([
+  { selector: "#app-logo-menu-trigger, [data-testid='app-logo-menu-trigger']", menuId: "app_logo_menu", side: "bottom", align: "start" },
+  { selector: "#titlebar-more-actions, [data-testid='titlebar-more-actions'], [aria-label='More actions']", menuId: "header_more_menu", side: "bottom", align: "end" },
+  { selector: "#csg-workspace-picker, #csg-composer-workspace-btn, [aria-label^='Select project']", menuId: "workspace_picker", side: "top", align: "start" },
+  { selector: "#csg-branch-picker, [aria-label='Select branch'], [aria-label='Select Environment']", menuId: "jj_worktree_menu", side: "top", align: "start" },
+  { selector: "#csg-composer-plus-btn, [aria-label='Add Context']", menuId: "composer_plus_menu", side: "top", align: "start" },
+  { selector: "#csg-composer-model-btn, [aria-label^='Select model']", menuId: "model_picker", side: "top", align: "start" },
+  { selector: "#csg-composer-mode-btn, [aria-label^='Agent permissions']", menuId: "execution_mode_menu", side: "top", align: "end" },
+  { selector: "[aria-label='Customize Sidebar']", menuId: "customize_sidebar", side: "bottom", align: "start" },
+  { selector: "[aria-label='Pinned Actions']", menuId: "pinned_actions", side: "bottom", align: "start" },
+  { selector: "[aria-label='More options']", menuId: "conversation_more", side: "bottom", align: "start" },
+  { selector: "#sidebar-search-button, [aria-label='Search Conversations']", menuId: "search_modal", side: "center", align: "center" }
+]);
+
+const STYLE_ID = "csg-menus-runtime-style";
+
+function ensureMenuStyles() {
+  if (typeof document === "undefined" || document.getElementById(STYLE_ID)) return;
+  const st = document.createElement("style");
+  st.id = STYLE_ID;
+  st.textContent = `
+.csg-menu-surface.agy-overlay {
+  position: fixed;
+  background-color: color-mix(in srgb, var(--agy-theme-card, var(--card, #131317)) 84%, transparent) !important;
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.086));
+  border-radius: var(--nux-radius-md, 12px);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  box-shadow: inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.086)), var(--glass-shadow, 0 20px 44px -12px rgba(0, 0, 0, 0.375), 0 3px 10px -2px rgba(0, 0, 0, 0.275));
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  isolation: isolate;
+  color: var(--foreground, #ffffff);
+  z-index: 2147482000;
+  box-sizing: border-box;
+  font-family: "Google Sans Flex", "Google Sans", system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+}
+.csg-menu-surface.agy-overlay[role="dialog"] {
+  background-color: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 74%, transparent);
+  backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px));
+  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px));
+  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14));
+}
+.csg-menu-surface .agy-overlay-item {
+  border-radius: 7px;
+  color: rgb(188, 189, 198);
+  font-size: 13px;
+  font-weight: 350;
+  line-height: 18.5714px;
+  min-height: 26.5625px;
+  padding: 4px 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 100ms ease, color 100ms ease;
+  box-sizing: border-box;
+}
+.csg-menu-surface .agy-overlay-item:has(> span:first-child > svg) { padding-left: 6px; }
+.csg-menu-surface .agy-overlay-item:has(.csg-menu-item-body > .csg-menu-item-sub) { min-height: 46.5625px; padding: 6px 8px; align-items: flex-start; }
+.csg-menu-surface .agy-overlay-item:hover:not([aria-disabled="true"]),
+.csg-menu-surface .agy-overlay-item[data-highlighted="true"]:not([aria-disabled="true"]) {
+  background-color: var(--agy-theme-hover-bg, color-mix(in srgb, var(--agy-theme-accent, #ffffff) 18%, transparent));
+  color: var(--agy-theme-hover-fg, #ffffff);
+}
+.csg-menu-surface .agy-overlay-item[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+.csg-menu-surface .csg-menu-header {
+  font-size: 12px; font-weight: 450; line-height: 16px; color: rgb(135, 136, 143);
+  padding: 2px 8px 4px 8px; display: flex; align-items: center; justify-content: space-between; user-select: none;
+}
+.csg-menu-surface .csg-menu-sep { height: 1px; background-color: rgba(255, 255, 255, 0.06); margin: 4px -4px; }
+.csg-menu-surface .csg-menu-item-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.csg-menu-surface .csg-menu-item-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.csg-menu-surface .csg-menu-item-sub { font-size: 12px; line-height: 16px; color: rgb(135, 136, 143); }
+.csg-menu-surface .csg-menu-trailing { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding-left: 4px; color: rgb(135, 136, 143); }
+.csg-menu-surface .csg-menu-shortcut { font-size: 12px; color: rgb(135, 136, 143); padding-left: 16px; white-space: nowrap; }
+.csg-menu-surface .csg-menu-badge-amber { font-size: 12px; color: #f59e0b; }
+.csg-menu-surface .csg-menu-badge-pill { font-size: 11px; padding: 0 5px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); color: rgb(188, 189, 198); }
+.csg-menu-surface .csg-menu-search-wrap { display: flex; align-items: center; gap: 6px; padding: 4px 8px; margin-bottom: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.csg-menu-surface .csg-menu-search-wrap input { background: transparent; border: 0; outline: none; color: #ffffff; font-size: 13px; width: 100%; }
+.csg-menu-surface .csg-menu-scroll-list { max-height: 252px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; scrollbar-width: none; }
+.csg-menu-surface .csg-menu-icon-btn { border-radius: 9999px; border: 0; background: transparent; color: rgb(135, 136, 143); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+`;
+  document.head.appendChild(st);
+}
+
+let activeMenuEl = null;
+let activeMenuId = null;
+let activeTriggerEl = null;
+
+export function closeActiveMenu() {
+  if (activeMenuEl) {
+    activeMenuEl.remove();
+    activeMenuEl = null;
+  }
+  if (activeTriggerEl) {
+    activeTriggerEl.setAttribute("aria-expanded", "false");
+    activeTriggerEl.removeAttribute("data-popup-open");
+    activeTriggerEl = null;
+  }
+  activeMenuId = null;
+}
+
+function positionMenu(panel, triggerEl, side, align) {
+  const tr = triggerEl.getBoundingClientRect();
+  const pr = panel.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  let left = tr.left;
+  let top = tr.bottom + 4;
+
+  if (side === "center") {
+    left = Math.round((vw - pr.width) / 2);
+    top = Math.round((vh - pr.height) / 2);
+  } else {
+    if (side === "top") top = tr.top - pr.height - 4;
+    if (align === "end") left = tr.right - pr.width;
+    else if (align === "center") left = tr.left + (tr.width - pr.width) / 2;
+  }
+
+  left = Math.max(8, Math.min(vw - pr.width - 8, left));
+  top = Math.max(8, Math.min(vh - pr.height - 8, top));
+  panel.style.position = "fixed";
+  panel.style.left = `${Math.round(left)}px`;
+  panel.style.top = `${Math.round(top)}px`;
+}
+
+function applySelectionToTrigger(menuId, item, triggerEl) {
+  if (!triggerEl || !item || !item.label) return;
+  if (menuId === "workspace_picker" && item.id !== "ws_new_project" && item.id !== "ws_no_project") {
+    const lbl = triggerEl.querySelector("span") || triggerEl;
+    lbl.textContent = item.label;
+    triggerEl.setAttribute("aria-label", `Select project, current: ${item.label}`);
+  } else if (menuId === "execution_mode_menu") {
+    const lbl = triggerEl.querySelector("span") || triggerEl;
+    lbl.textContent = item.label;
+    triggerEl.setAttribute("aria-label", `Agent permissions preset selector, current: ${item.label}`);
+  } else if (menuId === "model_picker" && item.id.startsWith("model_") && item.id !== "model_view_usage") {
+    const full = item.inlineSub ? `${item.label} ${item.inlineSub}` : item.label;
+    const lbl = triggerEl.querySelector("span") || triggerEl;
+    lbl.textContent = full;
+    triggerEl.setAttribute("aria-label", `Select model, current: ${full}`);
+  } else if (menuId === "jj_worktree_menu" && item.id === "wt_local") {
+    const lbl = triggerEl.querySelector("span") || triggerEl;
+    lbl.textContent = "main";
+  }
+}
+
+export function openMenuForTrigger(menuId, triggerEl, side, align) {
+  ensureMenuStyles();
+  if (activeMenuId === menuId && activeTriggerEl === triggerEl) {
+    closeActiveMenu();
+    return null;
+  }
+  closeActiveMenu();
+  const def = ALL_MENUS.find((m) => m.id === menuId);
+  if (!def) return null;
+
+  const panel = renderMenu(def, { open: true, autofocus: true });
+  document.body.appendChild(panel);
+  positionMenu(panel, triggerEl, side || def.anchorSide, align || def.anchorAlign);
+
+  activeMenuEl = panel;
+  activeMenuId = menuId;
+  activeTriggerEl = triggerEl;
+  triggerEl.setAttribute("aria-expanded", "true");
+  triggerEl.setAttribute("data-popup-open", "");
+  return panel;
+}
+
+export function installMenusRuntime(root = document) {
+  if (typeof window === "undefined" || window.__csgMenusRuntimeInstalled) return;
+  window.__csgMenusRuntimeInstalled = true;
+  ensureMenuStyles();
+
+  const prevDispatch = window.CsgMenuDispatch;
+  window.CsgMenuDispatch = (ev) => {
+    const def = ALL_MENUS.find((m) => m.id === ev.menuId);
+    const item = def?.items?.find((i) => i.id === ev.itemId);
+    if (ev.type === "click" && item) {
+      applySelectionToTrigger(ev.menuId, item, activeTriggerEl);
+      if (item.action) executeMenuAction(item.action, ev);
+      window.dispatchEvent(new CustomEvent("csg:menu-select", { detail: { menuId: ev.menuId, itemId: ev.itemId, label: item.label || "", action: item.action || "" } }));
+      if (item.kind !== "checkbox" && item.kind !== "search" && (!item.hasSubmenu || ev.menuId === "model_picker")) {
+        closeActiveMenu();
+      }
+    } else if (ev.type === "close") {
+      closeActiveMenu();
+    }
+    if (typeof prevDispatch === "function") prevDispatch(ev);
+  };
+
+  root.addEventListener("click", (ev) => {
+    const target = ev.target instanceof Element ? ev.target : null;
+    if (!target) return;
+    if (activeMenuEl && activeMenuEl.contains(target)) return;
+
+    for (const entry of TRIGGER_MAP) {
+      const btn = target.closest(entry.selector);
+      if (btn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openMenuForTrigger(entry.menuId, btn, entry.side, entry.align);
+        return;
+      }
+    }
+    if (activeMenuEl) closeActiveMenu();
+  }, true);
+
+  root.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && activeMenuEl) {
+      ev.preventDefault();
+      closeActiveMenu();
+    }
+  });
+
+  bindContextMenus(document.body);
+  window.CsgMenusRuntime = { openMenuForTrigger, closeActiveMenu, TRIGGER_MAP, MENU_REGISTRY, CONTEXT_MENU_REGISTRY };
+}
+
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => installMenusRuntime(document), { once: true });
+  } else {
+    installMenusRuntime(document);
+  }
+}

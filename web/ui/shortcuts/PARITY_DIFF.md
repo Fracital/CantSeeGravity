@@ -36,7 +36,7 @@ Audits every reference shortcut in `parity/reverse/bundles/main.js` (`jra@211462
 | 13 | `toggleAuxPane` | Toggle Side Panel | `Ctrl+Shift+B / Ctrl+Alt+B` | `Shift+Cmd+B / Opt+Cmd+B` | `false` | `C:ev6022 + JS:DEFAULT_SHORTCUTS[12]` | `action:toggleAuxPane` | `bound` |
 | 14 | `toggleMaximizeAuxPane` | Toggle Maximize Side Panel | `Ctrl+Shift+M` | `Shift+Cmd+M` | `false` | `C:ev6023 + JS:DEFAULT_SHORTCUTS[13]` | `action:toggleMaximizeAuxPane` | `bound` |
 | 15 | `toggleOverviewPanel` | Toggle Overview Panel | `Ctrl+Alt+O` | `Opt+Cmd+O` | `false` | `C:ev6024 + JS:DEFAULT_SHORTCUTS[14]` | `action:toggleOverviewPanel` | `bound` |
-| 16 | `openNewConversation` | New Conversation | `Ctrl+N / Ctrl+Shift+O / Ctrl+Shift+L` | `Cmd+N / Shift+Cmd+O / Shift+Cmd+L` | `false` | `C:ev6025 + JS:DEFAULT_SHORTCUTS[15]` | `action:openNewConversation` | `bound` |
+| 16 | `openNewConversation` | New Conversation | `Ctrl+N / Ctrl+Shift+L` (Ctrl+Shift+O removed per wave 9) | `Cmd+N / Shift+Cmd+L` | `false` | `C:ev6025 + JS:DEFAULT_SHORTCUTS[15]` | `action:openNewConversation` | `bound` |
 | 17 | `openNewWindow` | New Window | `Ctrl+Shift+N` | `Shift+Cmd+N` | `false` | `C:ev6026 + JS:DEFAULT_SHORTCUTS[16]` | `ipc:menu:new-window` | `bound` |
 | 18 | `closeTab` | Close Tab | `Ctrl+W` | `Cmd+W` | `false` | `C:ev6027 + JS:DEFAULT_SHORTCUTS[17]` | `action:closeTab` | `bound` |
 | 19 | `settings.open` | Open Settings | `Ctrl+,` | `Cmd+,` | `false` | `C:ev6028 + JS:DEFAULT_SHORTCUTS[18]` | `route:/settings` | `bound` |

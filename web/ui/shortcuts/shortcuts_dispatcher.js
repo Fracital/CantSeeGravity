@@ -295,12 +295,10 @@
     "scope": "global",
     "winLinux": [
       "Ctrl+N",
-      "Ctrl+Shift+O",
       "Ctrl+Shift+L"
     ],
     "macOS": [
       "⌘N",
-      "⇧⌘O",
       "⇧⌘L"
     ],
     "disableInWeb": false,
@@ -1628,7 +1626,7 @@
   function displayHint(entry) {
     var list = IS_MAC ? entry.macOS : entry.winLinux;
     if (!list || list.length === 0) return "";
-    /* Match live_dom.json: openNewConversation displays Ctrl+Shift+O on web/Linux */
+    /* openNewConversation displays Ctrl+Shift+L on web/Linux (Ctrl+N is browser-reserved, Ctrl+Shift+O unbound) */
     if (!IS_MAC && entry.actionId === "openNewConversation" && list.length > 1) {
       return list[1];
     }

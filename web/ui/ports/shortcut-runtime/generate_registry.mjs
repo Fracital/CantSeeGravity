@@ -345,8 +345,12 @@ for (const [constName, actionId] of Object.entries(jra)) {
   const pwaMac = resolveYgf(entry, "web-pwa", "darwin");
   const webMac = resolveYgf(entry, "web", "darwin");
 
-  const fullWin = elWin.length ? elWin : pwaWin;
-  const fullMac = elMac.length ? elMac : pwaMac;
+  const fullWin = (elWin.length ? elWin : pwaWin).filter(
+    x => !(actionId === "openNewConversation" && x.binding && (x.binding.ctrl || x.binding.mod) && x.binding.shift && String(x.binding.key || "").toLowerCase() === "o")
+  );
+  const fullMac = (elMac.length ? elMac : pwaMac).filter(
+    x => !(actionId === "openNewConversation" && x.binding && (x.binding.ctrl || x.binding.mod) && x.binding.shift && String(x.binding.key || "").toLowerCase() === "o")
+  );
   const webWinSigs = new Set(webWin.map(x => bindingSignature(x, "linux")));
 
   const chordCount = Math.max(fullWin.length, fullMac.length);
@@ -729,7 +733,7 @@ const md = [
   "",
   "Before installing the `shortcut-runtime` drop-in helper, the IDE had four concrete divergences from the reference:",
   "",
-  "1. `web/csg_runtime.js:326-333` bound `Cmd/Ctrl+Shift+N` to `ide.new_conversation`, whereas the reference (`menu.js:264`, `keybindings.js:14`, `ygf.openNewWindow`) binds `Cmd/Ctrl+Shift+N` to **New Window** (`ipc:menu:new-window`) and binds **New Conversation** to `Ctrl+N` / `Ctrl+Shift+O` / `Ctrl+Shift+L`.",
+  "1. `web/csg_runtime.js:326-333` bound `Cmd/Ctrl+Shift+N` to `ide.new_conversation`, whereas the reference (`menu.js:264`, `keybindings.js:14`, `ygf.openNewWindow`) binds `Cmd/Ctrl+Shift+N` to **New Window** (`ipc:menu:new-window`) and binds **New Conversation** to `Ctrl+N` / `Ctrl+Shift+L` (`Ctrl+Shift+O` removed per Wave 9 #1024).",
   "2. `web/ui/shell/shell_hydrate.js:388-393` only registered `Ctrl+Shift+O`, leaving 73 other bound `ygf` actions and all Electron menu/keybinding accelerators unbound in the live shell.",
   "3. `web/ui/shortcuts/shortcuts_inventory.json` omitted keybindings for `mentionSelection` (`Ctrl+L` / `Cmd+L`), `zoomIn` (`Ctrl+=` / `Ctrl++`), `zoomOut` (`Ctrl+-`), and `zoomReset` (`Ctrl+0`), and did not carry `electron.quit` (`Ctrl+Q`), `electron.reload` (`Ctrl+R`), `electron.forceReload` (`Ctrl+Shift+R`), or physical `code: \"Digit5\"` for `createSplitTerminal`.",
   "4. Web-disabled (`disableInWeb` / `host:[ej.Web]` gated) shortcuts were skipped in browser hosts instead of being bound and dispatchable through our shortcut runtime.",

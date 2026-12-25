@@ -407,36 +407,36 @@ static const csg_uikit_node_t k_accounts_nodes[] = {
 		CSG_ACCT_EV_DELETE_ALL_DATA, CSG_ACCT_EVMASK_CLICK
 	},
 
-	/* 59: Main sidebar footer account row (CAPTURED: real Antigravity screenshot, rect 8,943 240x32) */
+	/* 59: Main sidebar footer account row (CAPTURED: live.css:3969-4090 #agy-sidebar-profile-bar, 240x36) */
 	{
 		CSG_ACCT_NODE_SIDEBAR_FOOTER_ROW, CSG_ACCT_NODE_ROOT, "button", "sidebar-account-footer-button",
-		"agy-sidebar-account-btn flex items-center gap-2 rounded-lg px-2 py-1.5 w-full bg-transparent text-foreground hover:bg-sidebar-muted",
-		NULL, 8.0f, 943.0f, 240.0f, 32.0f,
+		"agy-sidebar-account-btn flex items-center gap-2 rounded-lg px-2.5 py-1.5 w-full bg-transparent text-foreground hover:bg-sidebar-muted",
+		NULL, 8.0f, 939.0f, 240.0f, 36.0f,
 		CSG_ACCT_EV_OPEN_PROFILE_MENU, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 60: Round 24x24 real avatar image (avatar.png, 128x128, 10256 B, sha256 8e9769ba...) */
 	{
 		CSG_ACCT_NODE_SIDEBAR_FOOTER_AVATAR, CSG_ACCT_NODE_SIDEBAR_FOOTER_ROW, "img", "sidebar-account-avatar",
 		"agy-sidebar-account-avatar shrink-0 rounded-full object-cover",
-		NULL, 16.0f, 947.0f, 24.0f, 24.0f, 0, 0
+		NULL, 18.0f, 945.0f, 24.0f, 24.0f, 0, 0
 	},
-	/* 61: Primary display name */
+	/* 61: Primary display name (live.css:4049 font-size 13px, font-weight 400, line-height 1.25) */
 	{
 		CSG_ACCT_NODE_SIDEBAR_FOOTER_NAME, CSG_ACCT_NODE_SIDEBAR_FOOTER_ROW, "span", "sidebar-account-name",
-		"text-foreground font-medium truncate",
-		"Darcy Reed", 48.0f, 949.0f, 76.0f, 20.0f, 0, 0
+		"agy-sidebar-profile-name text-foreground truncate",
+		"Darcy Reed", 50.0f, 949.0f, 76.0f, 16.0f, 0, 0
 	},
-	/* 62: Short plan tier suffix */
+	/* 62: Short plan tier suffix (live.css:4060 margin-left 5px) */
 	{
 		CSG_ACCT_NODE_SIDEBAR_FOOTER_TIER, CSG_ACCT_NODE_SIDEBAR_FOOTER_ROW, "span", "sidebar-account-tier",
-		"text-muted-foreground shrink-0",
-		" · Ultra", 124.0f, 949.0f, 48.0f, 20.0f, 0, 0
+		"agy-sidebar-profile-plan text-muted-foreground shrink-0",
+		" · Ultra", 131.0f, 949.0f, 48.0f, 16.0f, 0, 0
 	},
-	/* 63: Right-aligned downward chevron */
+	/* 63: Right-aligned downward chevron (live.css:4070 12x12, margin-left 4px) */
 	{
 		CSG_ACCT_NODE_SIDEBAR_FOOTER_CHEVRON, CSG_ACCT_NODE_SIDEBAR_FOOTER_ROW, "span", "sidebar-account-chevron",
-		"ml-auto text-muted-foreground shrink-0",
-		NULL, 226.0f, 952.0f, 14.0f, 14.0f, 0, 0
+		"agy-sidebar-profile-chevron ml-auto text-muted-foreground shrink-0",
+		NULL, 226.0f, 951.0f, 12.0f, 12.0f, 0, 0
 	},
 	/* 64: Profile dropdown popup menu (CAPTURED: live.css:4144 #agy-account-menu, hidden until PFP clicked) */
 	{

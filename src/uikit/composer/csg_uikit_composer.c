@@ -306,7 +306,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-footer-left",
 		.classes    = "flex min-w-0 flex-1 items-center gap-0",
 		.text       = "",
-		.x = 662.0f, .y = 916.0f, .w = 608.98f, .h = 28.0f,
+		.x = 662.0f, .y = 916.0f, .w = 610.98f, .h = 28.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -405,7 +405,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-footer-right",
 		.classes    = "shrink-0 flex items-center gap-0.5",
 		.text       = "",
-		.x = 1275.98f, .y = 915.0f, .w = 141.02f, .h = 28.0f,
+		.x = 1276.98f, .y = 916.0f, .w = 139.02f, .h = 28.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -414,9 +414,9 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.parent_id  = CSG_COMPOSER_NODE_FOOTER_RIGHT,
 		.tag        = "button",
 		.dom_id     = "csg-composer-mode-btn",
-		.classes    = "flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors shrink-0 whitespace-nowrap",
+		.classes    = "flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors shrink-0 whitespace-nowrap",
 		.text       = "",
-		.x = 1275.98f, .y = 915.0f, .w = 81.02f, .h = 28.0f,
+		.x = 1277.98f, .y = 915.0f, .w = 79.02f, .h = 28.0f,
 		.event_id   = CSG_COMPOSER_EV_MODE_TOGGLE,
 		.event_mask = EV_BIT(CSG_EV_CLICK)
 	},

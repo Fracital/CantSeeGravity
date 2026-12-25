@@ -67,11 +67,18 @@ int main(void) {
 		return 1;
 	}
 
-	/* Verify complete keybinding table (all 105 unique actions, 120 combo rows) */
+  /* Verify complete keybinding table (all 105 unique actions, 119 combo rows; Ctrl+Shift+O unbound) */
 	size_t kb_count = 0;
 	const csg_shortcut_binding_t *tbl = csg_uikit_shortcuts_table(&kb_count);
-	if (!tbl || kb_count != 120u) {
-		fprintf(stderr, "FAIL keybinding table count=%zu want 120\n", kb_count);
+	if (!tbl || kb_count != 119u) {
+		fprintf(stderr, "FAIL keybinding table count=%zu want 119\n", kb_count);
+		return 1;
+	}
+
+	/* Regression check: Ctrl+Shift+O / Shift+Cmd+O must NOT match anything */
+	if (csg_uikit_shortcuts_match(CSG_MOD_CTRL | CSG_MOD_SHIFT, "o", false, CSG_SCOPE_GLOBAL) != NULL ||
+	    csg_uikit_shortcuts_match(CSG_MOD_META | CSG_MOD_SHIFT, "o", true, CSG_SCOPE_GLOBAL) != NULL) {
+		fprintf(stderr, "FAIL Ctrl+Shift+O / Shift+Cmd+O must be unbound\n");
 		return 1;
 	}
 

@@ -356,7 +356,7 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
 
   // Global keybindings matching reference menu.js/ygf:
   // Cmd/Ctrl+Shift+N = New Window (ipc:menu:new-window),
-  // Cmd/Ctrl+Shift+O / Cmd/Ctrl+Shift+L = New Conversation (ide.new_conversation),
+  // Cmd/Ctrl+Shift+L = New Conversation (ide.new_conversation),
   // Cmd/Ctrl+=/0/- = zoom step 0.5
   let zoomLevel = 1.0;
   window.addEventListener("keydown", (ev) => {
@@ -366,7 +366,7 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
       ev.preventDefault();
       rt.dispatchEvent(10, EV_CLICK, "ipc:menu:new-window");
       window.dispatchEvent(new CustomEvent("csg:ipc", { detail: { channel: "menu:new-window" } }));
-    } else if (ev.shiftKey && (ev.key === "O" || ev.key === "o" || ev.key === "L" || ev.key === "l")) {
+    } else if (ev.shiftKey && (ev.key === "L" || ev.key === "l")) {
       ev.preventDefault();
       rt.dispatchEvent(10, EV_CLICK, "ide.new_conversation");
     } else if (ev.key === "=" || ev.key === "+") {

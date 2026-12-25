@@ -206,15 +206,20 @@ body {
   --glass: #101f19;
   --glass-border: rgba(255, 255, 255, 0.10);
   --accent: #e23a3a;
+  --agy-theme-accent: #e23a3a;
+  --agy-theme-accent-fg: #ffffff;
   --shell-canvas: #0c1f17;
   --composer-outer-bg: #12241c;
 }
 
-/* Filled red circular send button with white arrow (#316 item 6) */
+/* Filled red circular send button with white arrow; zero invented glow (live.css:2319-2346, computed_styles[879]) */
 #csg-composer-send-btn {
-  background-color: var(--accent, #e23a3a);
+  background-color: color-mix(in srgb, var(--accent, #e23a3a) 45%, var(--card, transparent));
   color: #ffffff;
   opacity: 0.72;
+  border: 0;
+  box-shadow: none !important;
+  filter: none;
   cursor: not-allowed;
 }
 
@@ -226,11 +231,23 @@ body {
   background-color: var(--accent, #e23a3a);
   color: #ffffff;
   opacity: 1;
+  box-shadow: none !important;
   cursor: pointer;
+}
+
+#csg-composer-send-btn[data-ready="true"]:hover {
+  box-shadow: none !important;
+  opacity: 0.92;
 }
 
 #csg-composer-send-btn[data-ready="true"] svg {
   color: #ffffff;
+}
+
+#csg-composer-send-btn:focus-visible {
+  outline: 2px solid var(--accent, #e23a3a);
+  outline-offset: 2px;
+  box-shadow: none !important;
 }
 
 #csg-composer-mic-btn[data-recording="true"] {
@@ -238,16 +255,68 @@ body {
   background-color: var(--secondary);
 }
 
-/* Add Context (+) button verbatim from parity/css/computed_styles.json[858] (#833) */
+/* Add Context (+) button: filled accent red circle in active theme (5c832def.jpg (488,806) rgb(241,57,65) / live.css:2321),
+   28x28 rounded-full, white glyph, zero glow */
 #csg-composer-plus-btn {
-  background-color: transparent;
-  color: var(--secondary-foreground, rgb(188, 189, 198));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  background-color: var(--accent, #f13941);
+  color: #ffffff;
   border: 0;
   border-radius: 9999px;
+  box-shadow: none !important;
 }
 
 #csg-composer-plus-btn:hover {
-  background-color: var(--secondary);
+  background-color: color-mix(in srgb, var(--accent, #f13941) 88%, #ffffff);
+  color: #ffffff;
+  box-shadow: none !important;
+}
+
+#csg-composer-plus-btn:focus-visible {
+  outline: 2px solid var(--accent, #f13941);
+  outline-offset: 2px;
+  box-shadow: none !important;
+}
+
+/* Baseline and gap alignment for composer footer controls (computed_styles[856,858,865,871,879]) */
+#csg-composer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 2px;
+  min-height: 32px;
+}
+
+#csg-composer-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+  flex: 1;
+}
+
+#csg-composer-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+#csg-composer-model-btn,
+#csg-composer-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  line-height: 16px;
+  gap: 4px;
+  border-radius: 9999px;
+  box-shadow: none;
 }
 
 /* Unified 14x14 model family icon box, baseline, and 6px gap (#366 @ui-brand contract, live.css:1471-1515) */

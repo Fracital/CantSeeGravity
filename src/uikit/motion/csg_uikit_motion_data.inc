@@ -157,6 +157,7 @@ static const csg_motion_transition_t k_motion_transitions[] = {
 	{ "opencode-filter-focus-ring", ".agy-opencode-filter-input", "border-color, background-color, box-shadow", 120, 0, "ease", "live.css:973" },
 	{ "settings-search-focus-ring", "[data-agy-role=\"settings-search\"]:not(.agy-card)", "border-color, background-color", 140, 0, "ease", "live.css:2675" },
 	{ "snow-dismiss-btn", ".csg-snow-dismiss-btn", "opacity, background-color", 150, 0, "ease", "main.js:20767" },
+	{ "send-button-shadow", "body[data-agy-theme] .agy-send-button", "box-shadow, background-color", 150, 0, "cubic-bezier(0.22, 1, 0.36, 1) / ease", "compiled_tailwind.css:15658" },
 };
 
 static const csg_motion_animation_t k_motion_animations[] = {

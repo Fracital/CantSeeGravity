@@ -178,13 +178,29 @@ try {
   }}))`);
   await new Promise((r) => setTimeout(r, 100));
 
-  // 4. Open project modal and verify trust controls
+  // 4. Open project modal, enter a new project name + folder, click Create, verify new row + rect
   await clickSel('[data-testid="sidebar-add-project-button"]');
   const projModalOpen = await evalVal(
     `!document.querySelector('[data-testid="project-folder-selection-step"]').classList.contains('csg-hidden')`
   );
   if (!projModalOpen) throw new Error("project-folder-selection-step did not open");
+  await evalVal(`(() => {
+    const ni = document.querySelector('[data-testid="project-folder-name-input"]');
+    const pi = document.querySelector('[data-testid="project-folder-path-input"]');
+    ni.value = 'NewProject'; ni.dispatchEvent(new Event('input', { bubbles: true }));
+    pi.value = '/tmp/new-project'; pi.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await clickSel('[data-testid="project-add-folder-button"]');
   await clickSel('[data-testid="project-folder-selection-next"]');
+  const createdRow = await evalVal(`(() => {
+    const el = Array.from(document.querySelectorAll('[data-project-id]')).find(e => e.textContent.includes('NewProject'));
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { text: el.textContent.trim(), rect: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] };
+  })()`);
+  if (!createdRow || createdRow.rect[3] <= 0) {
+    throw new Error(`project creation failed: ${JSON.stringify(createdRow)}`);
+  }
 
   // 5. Open profile dropdown and switch account
   await clickSel("#agy-sidebar-profile-bar");
@@ -225,7 +241,7 @@ try {
   }
 
   console.log(
-    `PASS test_sidebar_cdp rows=${sidebarRows.length} live_dom_hits=${liveHits} empty_initial=true customize=ok projects_modal=ok profile_switch=ok collapse=ok`
+    `PASS test_sidebar_cdp rows=${sidebarRows.length} live_dom_hits=${liveHits} empty_initial=true customize=ok projects_modal=ok created_project=${JSON.stringify(createdRow)} profile_switch=ok collapse=ok`
   );
 } finally {
   ws.close();

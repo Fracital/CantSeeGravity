@@ -735,7 +735,7 @@ static const csg_uikit_token_t g_ctx_ed_tokens[] = {
 	{ "--ctx-menu-hover-bg",   "var(--secondary, rgba(255,255,255,0.08))" },
 	{ "--ctx-menu-muted-fg",   "var(--muted-foreground, #9aa0a6)" },
 	{ "--ctx-menu-danger-fg",  "var(--destructive, #ef4444)" },
-	{ "--ctx-menu-radius",     "10px" },
+	{ "--ctx-menu-radius",     "12px" },
 	{ "--ctx-menu-min-w",      "160px" },
 	{ "--ctx-menu-z-index",    "2147482000" }
 };

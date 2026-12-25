@@ -527,7 +527,12 @@ export function matchCtxAppAccelerator(accelerator) {
 export function installCtxAppMenus(win = typeof window !== "undefined" ? window : null) {
   if (!win || !win.document) return null;
   const doc = win.document;
+  if (win.CsgCtxAppMenus && win.CsgCtxAppMenus.__installed) {
+    return win.CsgCtxAppMenus;
+  }
   let activeMenuEl = null;
+  let activeMenuId = null;
+  let activeTriggerEl = null;
   let activeSubmenuEl = null;
   let trayAgentCount = 0;
 
@@ -540,11 +545,34 @@ export function installCtxAppMenus(win = typeof window !== "undefined" ? window 
       activeMenuEl.remove();
       activeMenuEl = null;
     }
+    if (activeTriggerEl) {
+      activeTriggerEl.setAttribute("aria-expanded", "false");
+      activeTriggerEl.removeAttribute("data-popup-open");
+      activeTriggerEl = null;
+    }
+    activeMenuId = null;
   }
 
-  function renderPanel(menuId, anchorRect, isSubmenu) {
+  function clampPosition(left, top, panelEl) {
+    const vw = win.innerWidth || 1829;
+    const vh = win.innerHeight || 983;
+    const rect = panelEl.getBoundingClientRect();
+    const w = rect.width || 180;
+    const h = rect.height || 120;
+    const pad = 8;
+    const clampedLeft = Math.max(pad, Math.min(left, vw - w - pad));
+    const clampedTop = Math.max(pad, Math.min(top, vh - h - pad));
+    panelEl.style.left = Math.round(clampedLeft) + "px";
+    panelEl.style.top = Math.round(clampedTop) + "px";
+  }
+
+  function renderPanel(menuId, anchorRect, isSubmenu, triggerEl) {
     const menu = getCtxAppMenu(menuId);
     if (!menu) return null;
+    if (!isSubmenu && activeMenuId === menuId && activeMenuEl) {
+      closeAll();
+      return null;
+    }
     if (isSubmenu) {
       if (activeSubmenuEl) activeSubmenuEl.remove();
     } else {
@@ -558,8 +586,22 @@ export function installCtxAppMenus(win = typeof window !== "undefined" ? window 
     panel.className = CTX_APP_CLS_OVERLAY;
     panel.style.position = "fixed";
     panel.style.zIndex = String(menu.zIndex);
-    panel.style.left = Math.round(anchorRect ? anchorRect.left : menu.panelRect.x) + "px";
-    panel.style.top = Math.round(anchorRect ? anchorRect.bottom + 4 : menu.panelRect.y) + "px";
+    panel.style.padding = "4px";
+    panel.style.gap = "1px";
+    panel.style.borderRadius = "12px";
+    panel.style.backgroundColor = "color-mix(in srgb, var(--agy-theme-card, var(--card, #131317)) 84%, transparent)";
+    panel.style.backdropFilter = "blur(20px) saturate(1.6)";
+    panel.style.webkitBackdropFilter = "blur(20px) saturate(1.6)";
+    panel.style.border = "1px solid var(--glass-border, rgba(255, 255, 255, 0.086))";
+    panel.style.boxShadow =
+      "inset 0 1px 0 rgba(255, 255, 255, 0.086), " +
+      "0 20px 44px -12px rgba(0, 0, 0, 0.375), " +
+      "0 3px 10px -2px rgba(0, 0, 0, 0.275)";
+    panel.style.isolation = "isolate";
+    const initLeft = Math.round(anchorRect ? anchorRect.left : menu.panelRect.x);
+    const initTop = Math.round(anchorRect ? anchorRect.bottom + 4 : menu.panelRect.y);
+    panel.style.left = initLeft + "px";
+    panel.style.top = initTop + "px";
 
     for (const item of menu.items) {
       if (item.hiddenAccel) continue;
@@ -586,6 +628,12 @@ export function installCtxAppMenus(win = typeof window !== "undefined" ? window 
       row.setAttribute("role", item.role);
       row.setAttribute("data-event-id", String(item.eventId));
       row.className = CTX_APP_CLS_ITEM;
+      row.style.position = "static";
+      row.style.width = "100%";
+      row.style.minHeight = "27px";
+      row.style.padding = "4px 8px";
+      row.style.gap = "6px";
+      row.style.borderRadius = "6px";
       const iconHtml = item.iconId && CTX_APP_ICONS[item.iconId] ? CTX_APP_ICONS[item.iconId] : "";
       const shortcutHtml = item.accelerator
         ? `<span class="ml-auto pl-4 text-xs text-muted-foreground">${formatShortcutHint(item.accelerator)}</span>`
@@ -600,7 +648,7 @@ export function installCtxAppMenus(win = typeof window !== "undefined" ? window 
           menu,
           onOpenSubmenu: (subId) => {
             const r = row.getBoundingClientRect();
-            renderPanel(subId, { left: r.right + 2, bottom: r.top - 4 }, true);
+            renderPanel(subId, { left: r.right + 2, bottom: r.top - 4 }, true, null);
           }
         });
         if (!item.hasSubmenu) closeAll();
@@ -609,15 +657,25 @@ export function installCtxAppMenus(win = typeof window !== "undefined" ? window 
       if (item.hasSubmenu) {
         row.addEventListener("pointerenter", () => {
           const r = row.getBoundingClientRect();
-          renderPanel(item.submenuId, { left: r.right + 2, bottom: r.top - 4 }, true);
+          renderPanel(item.submenuId, { left: r.right + 2, bottom: r.top - 4 }, true, null);
         });
       }
       panel.appendChild(row);
     }
 
     doc.body.appendChild(panel);
-    if (isSubmenu) activeSubmenuEl = panel;
-    else activeMenuEl = panel;
+    clampPosition(initLeft, initTop, panel);
+    if (isSubmenu) {
+      activeSubmenuEl = panel;
+    } else {
+      activeMenuEl = panel;
+      activeMenuId = menuId;
+      if (triggerEl) {
+        activeTriggerEl = triggerEl;
+        triggerEl.setAttribute("aria-expanded", "true");
+        triggerEl.setAttribute("data-popup-open", "");
+      }
+    }
     return panel;
   }
 
@@ -648,25 +706,30 @@ export function installCtxAppMenus(win = typeof window !== "undefined" ? window 
   if (logoTrigger) {
     logoTrigger.addEventListener("click", (ev) => {
       ev.stopPropagation();
-      renderPanel("app_logo_menu", logoTrigger.getBoundingClientRect(), false);
+      renderPanel("app_logo_menu", logoTrigger.getBoundingClientRect(), false, logoTrigger);
     });
   }
 
   const moreMenu = getCtxAppMenu("header_more_menu");
-  const moreTrigger = moreMenu ? doc.getElementById(moreMenu.anchorDomId) : null;
+  const moreTrigger =
+    (moreMenu ? doc.getElementById(moreMenu.anchorDomId) : null) ||
+    doc.querySelector('[aria-label="More actions"]');
   if (moreTrigger) {
     moreTrigger.addEventListener("click", (ev) => {
       ev.stopPropagation();
-      renderPanel("header_more_menu", moreTrigger.getBoundingClientRect(), false);
+      const r = moreTrigger.getBoundingClientRect();
+      renderPanel("header_more_menu", { left: r.right - 180, bottom: r.bottom }, false, moreTrigger);
     });
   }
 
   const api = Object.freeze({
+    __installed: true,
     surfaceId: CTX_APP_SURFACE_ID,
     menus: CTX_APP_MENUS,
     tokens: CTX_APP_TOKENS,
-    openMenu: (id, rect) => renderPanel(id, rect || null, false),
+    openMenu: (id, rect) => renderPanel(id, rect || null, false, null),
     closeAll,
+    getActiveMenuId: () => activeMenuId,
     dispatchAction: (idOrItem, opts) => dispatchCtxAppAction(idOrItem, { window: win, ...opts }),
     matchAccelerator: matchCtxAppAccelerator,
     updateTrayAgentCount: (n) => { trayAgentCount = Number(n) || 0; },

@@ -93,6 +93,8 @@ int main(void) {
 	CHECK(tr != NULL && tr->duration_ms == 140);
 	tr = csg_uikit_motion_find_transition("opencode-filter-focus-ring");
 	CHECK(tr != NULL && tr->duration_ms == 120);
+	tr = csg_uikit_motion_find_transition("send-button-shadow");
+	CHECK(tr != NULL && tr->duration_ms == 150);
 	an = csg_uikit_motion_find_animation("agent-state-dot-1");
 	CHECK(an != NULL && an->duration_ms == 1400 && an->delay_ms == -1050);
 	an = csg_uikit_motion_find_animation("holiday-snow-canvas");
