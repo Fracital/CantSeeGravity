@@ -56,7 +56,7 @@ wasm:
 		-o $(WASM_OUT) $(WASM_SOURCES)
 	cp web/styles.css web/csg_runtime.js dist/web/
 	if [ -f web/ui/shell/index.html ]; then \
-		cp web/ui/shell/index.html dist/web/index.html; \
+		cp web/ui/shell/index.html web/ui/shell/shell_append.css web/ui/shell/shell_hydrate.js dist/web/; \
 		if [ -d src/uikit/shell/static/css ]; then mkdir -p dist/web/css && cp -r src/uikit/shell/static/css/. dist/web/css/; fi; \
 	elif [ -f src/uikit/shell/static/index.html ]; then \
 		cp -r src/uikit/shell/static/. dist/web/; \
