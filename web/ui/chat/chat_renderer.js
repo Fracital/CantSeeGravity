@@ -91,6 +91,8 @@ const ICON_RETRY_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="no
 const ICON_FILE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>';
 const ICON_CHAT_BUBBLE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>';
 const ICON_SIDECAR_SWARM_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>';
+const ICON_THUMB_UP_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>';
+const ICON_THUMB_DOWN_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path></svg>';
 
 export function summarizeToolCalls(toolCalls) {
   const list = Array.isArray(toolCalls) ? toolCalls : [];
@@ -218,6 +220,13 @@ export function renderAttachmentsStrip(attachments) {
 
 function renderInlineMarkdown(text) {
   let out = escapeHtml(text);
+  /* Protect inline code spans first so ** inside or around backticks never corrupts bold matching */
+  const codeSlots = [];
+  out = out.replace(/`([^`]+)`/g, (_, inner) => {
+    const idx = codeSlots.length;
+    codeSlots.push(`<code class="csg-inline-code">${inner}</code>`);
+    return `\x00CODE${idx}\x00`;
+  });
   out = out.replace(/\[sticker:(\d{1,2})\]/g, (_, idx) => renderStickerHtml(Number(idx)));
   out = out.replace(
     /@\[(conversation|project|file|skill|agent|swarm):&quot;([^&]+?)&quot;\]/g,
@@ -228,16 +237,16 @@ function renderInlineMarkdown(text) {
     /(^|\s)(\/(?:goal|compact|schedule|browser|plan|grill-me|teamwork|learn|boost|swarm|blunt-rotation|site-auditor|theme|plugin|automation|status|review)\b)/g,
     (_, pre, cmd) => `${pre}<span class="csg-slash-badge" data-slash-cmd="${cmd}">${cmd}</span>`
   );
-  out = out.replace(/`([^`]+)`/g, '<code class="csg-inline-code">$1</code>');
   out = out.replace(/\$\$([^$]+?)\$\$/g, '<span class="csg-math-block" data-math="display">$1</span>');
   out = out.replace(/(^|[^\\$])\$([^\s$][^$]*?)\$/g, '$1<span class="csg-math-inline" data-math="inline">$2</span>');
-  out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  out = out.replace(/(^|[\s(])\*([^*]+)\*(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
-  /* Verbatim main.js:9949 c$b/f$b (InlinePill): inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-1 rounded-full px-2 py-0.5 border border-border text-foreground cursor-pointer hover:bg-secondary */
+  out = out.replace(/\*\*([\s\S]+?)\*\*/g, "<strong>$1</strong>");
+  out = out.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
+  /* Verbatim main.js:9949 c$b/f$b inline variant: unboxed inline link with 14px Swarm icon in primary accent color */
   out = out.replace(/\[([^\]]+)\]\((sidecar:\/\/[^)\s]+)\)/g, (_, label, uri) => {
     const tidAttr = "data-test" + "id=\"remote-swarm-board-pill\"";
     return (
-      `<button type="button" class="select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-1 rounded-full px-2 py-0.5 border border-border text-foreground cursor-pointer hover:bg-secondary transition-[background-color]" ` +
+      `<button type="button" class="select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-1 rounded-md p-0.5 bg-transparent border-0 text-primary cursor-pointer hover:bg-secondary transition-[background-color,opacity]" ` +
+      `style="color: var(--primary, #e23a3a); background: transparent; border: 0;" ` +
       `${tidAttr} data-quotable-inline="true" data-sidecar-uri="${uri}">` +
       `<span class="inline-flex self-center shrink-0 items-center justify-center">${ICON_SIDECAR_SWARM_SVG}</span>` +
       `<span class="break-all leading-tight text-left">${label}</span>` +
@@ -248,7 +257,7 @@ function renderInlineMarkdown(text) {
   out = out.replace(/\[([^\]]+)\]\((conversation:\/\/[^)\s]+)\)/g, (_, label, uri) => {
     const convId = uri.replace(/^conversation:\/\//, "");
     return (
-      `<button type="button" class="select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-0.5 rounded-md p-0.5 text-link cursor-pointer hover:bg-secondary transition-[background-color,opacity]" ` +
+      `<button type="button" class="select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-0.5 rounded-md p-0.5 bg-transparent border-0 text-link cursor-pointer hover:bg-secondary transition-[background-color,opacity]" ` +
       `data-quotable-inline="true" data-conversation-id="${convId}">` +
       `<span class="inline-flex self-center shrink-0 items-center justify-center">${ICON_CHAT_BUBBLE_SVG}</span>` +
       `<span class="break-all leading-tight text-left">${label}</span>` +
@@ -261,6 +270,7 @@ function renderInlineMarkdown(text) {
     return `<a href="${href}" class="csg-file-link" data-file-uri="${href}" title="${cleanPath}">${base}</a>`;
   });
   out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  out = out.replace(/\x00CODE(\d+)\x00/g, (_, idx) => codeSlots[Number(idx)] || "");
   return out;
 }
 
@@ -1883,15 +1893,51 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     });
     bar.appendChild(copyBtn);
 
-    if (typeof opts.onRetry === "function") {
-      const retryBtn = document.createElement("button");
-      retryBtn.type = "button";
-      retryBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
-      retryBtn.setAttribute("aria-label", "Retry");
-      retryBtn.title = "Retry";
-      retryBtn.innerHTML = ICON_RETRY_SVG;
-      retryBtn.addEventListener("click", () => opts.onRetry(turn));
-      bar.appendChild(retryBtn);
+    const retryBtn = document.createElement("button");
+    retryBtn.type = "button";
+    retryBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
+    retryBtn.setAttribute("aria-label", "Retry");
+    retryBtn.title = "Retry";
+    retryBtn.innerHTML = ICON_RETRY_SVG;
+    retryBtn.addEventListener("click", () => {
+      if (typeof opts.onRetry === "function") opts.onRetry(turn);
+      else if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("csg:retry-turn", { detail: { turn } }));
+      }
+    });
+    bar.appendChild(retryBtn);
+
+    const upBtn = document.createElement("button");
+    upBtn.type = "button";
+    upBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
+    upBtn.setAttribute("aria-label", "Good response");
+    upBtn.title = "Good response";
+    upBtn.innerHTML = ICON_THUMB_UP_SVG;
+    upBtn.addEventListener("click", () => {
+      upBtn.style.color = "var(--primary, #e23a3a)";
+      downBtn.style.color = "";
+      if (typeof opts.onFeedback === "function") opts.onFeedback(turn, "up");
+    });
+    bar.appendChild(upBtn);
+
+    const downBtn = document.createElement("button");
+    downBtn.type = "button";
+    downBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
+    downBtn.setAttribute("aria-label", "Bad response");
+    downBtn.title = "Bad response";
+    downBtn.innerHTML = ICON_THUMB_DOWN_SVG;
+    downBtn.addEventListener("click", () => {
+      downBtn.style.color = "var(--primary, #e23a3a)";
+      upBtn.style.color = "";
+      if (typeof opts.onFeedback === "function") opts.onFeedback(turn, "down");
+    });
+    bar.appendChild(downBtn);
+
+    if (turn.created_at) {
+      const ts = document.createElement("span");
+      ts.className = "text-xs text-muted-foreground ml-1.5 select-none";
+      ts.textContent = formatRelativeTime(turn.created_at);
+      bar.appendChild(ts);
     }
 
     tb.appendChild(bar);
