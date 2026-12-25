@@ -367,33 +367,83 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
     }
   }
 
-  // Global keybindings matching reference menu.js/ygf:
+  // Global keybindings matching reference menu.js/hubZoom.js:
   // Cmd/Ctrl+Shift+N = New Window (ipc:menu:new-window),
   // Cmd/Ctrl+Shift+L = New Conversation (ide.new_conversation),
-  // Cmd/Ctrl+=/0/- = zoom step 0.5
-  let zoomLevel = 1.0;
+  // Cmd/Ctrl+=/+/-/_/0 = Hub zoom (parity/reverse/asar/dist/hubZoom.js:9-83,
+  // zoomLevel in [-3.0, 3.0], step 0.5, factor = 1.2 ** zoomLevel, persisted under "zoomLevel",
+  // applied via --app-font-scale so titlebar/traffic lights stay in device px).
+  const ZOOM_STEP = 0.5;
+  const ZOOM_MIN = -3.0;
+  const ZOOM_MAX = 3.0;
+  const ZOOM_KEY = "zoomLevel";
+
+  function readZoomLevel() {
+    try {
+      const raw = window.localStorage?.getItem(ZOOM_KEY);
+      if (raw !== null && raw !== undefined) {
+        const parsed = parseFloat(raw);
+        if (Number.isFinite(parsed)) {
+          return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, parsed));
+        }
+      }
+    } catch (_) {}
+    return 0;
+  }
+
+  function applyHubZoom(action) {
+    const cur = readZoomLevel();
+    let next = 0;
+    if (action === "in") next = Math.min(ZOOM_MAX, cur + ZOOM_STEP);
+    else if (action === "out") next = Math.max(ZOOM_MIN, cur - ZOOM_STEP);
+    else if (action === "restore") next = cur;
+    else next = 0;
+    const factor = Math.pow(1.2, next);
+    if (action !== "restore") {
+      try {
+        window.localStorage?.setItem(ZOOM_KEY, String(next));
+      } catch (_) {}
+    }
+    const root = document.documentElement;
+    if (root) {
+      root.style.zoom = "";
+      root.style.setProperty("--app-font-scale", String(factor));
+      root.dataset.zoomLevel = String(next);
+    }
+    window.dispatchEvent(new CustomEvent("csg:zoom-change", {
+      detail: { action, zoomLevel: next, zoomFactor: factor }
+    }));
+    return { action, zoomLevel: next, zoomFactor: factor };
+  }
+
+  applyHubZoom("restore");
+  window.CSGZoom = Object.freeze({
+    getLevel: readZoomLevel,
+    getFactor: () => Math.pow(1.2, readZoomLevel()),
+    apply: applyHubZoom,
+  });
+
   window.addEventListener("keydown", (ev) => {
     const mod = ev.metaKey || ev.ctrlKey;
-    if (!mod) return;
-    if (ev.shiftKey && (ev.key === "N" || ev.key === "n")) {
+    if (!mod || ev.altKey) return;
+    const keyLower = (ev.key || "").toLowerCase();
+    const code = ev.code || "";
+    if (ev.shiftKey && keyLower === "n") {
       ev.preventDefault();
       rt.dispatchEvent(10, EV_CLICK, "ipc:menu:new-window");
       window.dispatchEvent(new CustomEvent("csg:ipc", { detail: { channel: "menu:new-window" } }));
-    } else if (ev.shiftKey && (ev.key === "L" || ev.key === "l")) {
+    } else if (ev.shiftKey && keyLower === "l") {
       ev.preventDefault();
       rt.dispatchEvent(10, EV_CLICK, "ide.new_conversation");
-    } else if (ev.key === "=" || ev.key === "+") {
+    } else if (keyLower === "=" || keyLower === "+" || code === "NumpadAdd") {
       ev.preventDefault();
-      zoomLevel = Math.min(3.0, zoomLevel + 0.5);
-      document.documentElement.style.zoom = String(zoomLevel);
-    } else if (ev.key === "-") {
+      applyHubZoom("in");
+    } else if (keyLower === "-" || keyLower === "_" || code === "NumpadSubtract") {
       ev.preventDefault();
-      zoomLevel = Math.max(0.5, zoomLevel - 0.5);
-      document.documentElement.style.zoom = String(zoomLevel);
-    } else if (ev.key === "0") {
+      applyHubZoom("out");
+    } else if (!ev.shiftKey && (keyLower === "0" || code === "Digit0" || code === "Numpad0")) {
       ev.preventDefault();
-      zoomLevel = 1.0;
-      document.documentElement.style.zoom = "1";
+      applyHubZoom("reset");
     }
   });
 
