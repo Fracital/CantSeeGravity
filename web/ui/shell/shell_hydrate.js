@@ -3652,7 +3652,8 @@ function setupShellDropdownsAndProjects() {
         closeAccountMenu();
         if (act === "settings") window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { pane: "general" } }));
         else if (act === "appearance") window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { pane: "appearance" } }));
-        else if (act === "accounts" || act === "usage") window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { pane: "account" } }));
+        else if (act === "accounts") window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { pane: "account" } }));
+        else if (act === "usage") window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { pane: "usage" } }));
         else if (act === "remote") renderRemoteTrustDialog();
         else if (act === "sync") {
           if (typeof window.csgOpenQrSync === "function") window.csgOpenQrSync();
@@ -3660,8 +3661,53 @@ function setupShellDropdownsAndProjects() {
         }
       });
 
+      /* Hydrate View Usage hover submenu from live /api/usage (#1971) */
+      const usageWrap = menu.querySelector('[data-submenu-key="View Usage"]');
+      const usageHost = menu.querySelector('[data-agy-usage-host="sidebar-menu"]');
+      const hydrateUsageSubmenu = () => {
+        if (!usageHost || usageHost.dataset.csgUsageLoaded === "1") return;
+        usageHost.dataset.csgUsageLoaded = "1";
+        const renderData = (data) => {
+          if (typeof window.csgRenderUsageCard === "function") {
+            usageHost.innerHTML = window.csgRenderUsageCard(data);
+            return;
+          }
+          const quotas = Array.isArray(data?.quotas) ? data.quotas : [];
+          const rows = quotas
+            .map((q) => {
+              const pct = Math.max(0, Math.min(100, Number(q.remaining_pct ?? q.pct ?? 100)));
+              return `<div class="agy-usage-row"><div class="agy-usage-row-top"><span>${escapeChatHtml(q.label || q.model || "Model")}</span><span>${pct}%</span></div><div class="agy-usage-bar"><div class="agy-usage-bar-fill" style="width:${pct}%;"></div></div></div>`;
+            })
+            .join("");
+          usageHost.innerHTML = `<div class="agy-usage-card"><div class="agy-usage-header"><span>Model Usage</span><span>${escapeChatHtml(data?.plan || "Ultra")}</span></div>${rows}</div>`;
+        };
+        if (typeof window.csgFetchUsage === "function") {
+          window.csgFetchUsage().then((d) => { if (d) renderData(d); }).catch(() => {});
+        } else {
+          fetch(`${ENV_API_BASE}/api/usage`, { credentials: "include", cache: "no-store" })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => { if (d) renderData(d); })
+            .catch(() => {});
+        }
+      };
+      if (usageWrap) {
+        const usageBtn = usageWrap.querySelector(".agy-menu-item");
+        usageWrap.addEventListener("mouseenter", () => {
+          if (usageBtn) usageBtn.setAttribute("aria-expanded", "true");
+          hydrateUsageSubmenu();
+        });
+        usageWrap.addEventListener("mouseleave", () => {
+          if (usageBtn) usageBtn.setAttribute("aria-expanded", "false");
+        });
+        usageWrap.addEventListener("focusin", () => {
+          if (usageBtn) usageBtn.setAttribute("aria-expanded", "true");
+          hydrateUsageSubmenu();
+        });
+      }
+
       document.body.appendChild(menu);
       trigger.setAttribute("aria-expanded", "true");
+      hydrateUsageSubmenu();
     };
 
     document.addEventListener("click", (ev) => {
