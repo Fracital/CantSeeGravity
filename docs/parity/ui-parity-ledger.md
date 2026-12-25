@@ -9,36 +9,37 @@ C-vs-JS tool: `node parity/verify/verify_cjs_identity.mjs` (target `43/43 identi
 
 Closed-state initial baseline (`143` ref testids): `matched=36 missing=107 tag=1 cls=31 sty=36`.
 
-True open-state totals on live `68a1f47` (Wave 29 live on `edge`, all `15` surfaces including open `titlebar_more_menu`, `plugins`, and `automations`):
+True open-state totals on live `7afdaa5` (Wave 30 + 30b live on `edge`, all `16` surfaces including open `usage`, `titlebar_more_menu`, `plugins`, and `automations`):
 
-- Surfaces: `15` (`7/15` at `missing=0` + `2` zero-testid surfaces = `9/15` zero-missing; `4` more at `missing=1`!)
-- Reference `data-testid` count: `192`
-- Matched: `153` (`79.7%` matched; `missing` dropped `62 -> 39`)
-- Missing: `39` (`20` in `ssh_footer`, `15` in `chat_thread`, and only `1` each in `sidebar`, `settings`, `plugins`, `automations`)
-- Tag mismatches: `5` (`chat_thread=1`, `settings=4`)
-- Class mismatches: `40` (`header=0`, `tabstrip=0`, `dropdowns=0`, `context_menus=0`, `sidebar=1`, `composer=1`, `aux_panel=1`, `chat_thread=1`)
-- Style mismatches: `153` (dominated by Christmas theme fg/border tokens vs stock dark ref)
-- Open-state verification diagnostics: `chat_thread` (`?c=c83b9aa3-e36d-495d-989c-24b829f94229`, 81 testids), `aux_panel` (`auxOpen=true, panelVisible=true`, 80 testids), `settings` (`openedByCtrlComma=true` with focus inside `#aux-side-panel`, `activeTag=csg-settings-search`, 113 testids), `dropdowns` (`opened=[account,model,project,branch]`), `context_menus` (`method=contextmenu, hasPopup=true`, 97 testids), `titlebar_more_menu` (`hasMarkRead=true, hasPluginsTrigger=true`, 90 testids), `plugins` (`hasView=true`, 90 testids), `automations` (`hasEmpty=true`, 82 testids).
+- Surfaces: `16` (`6/16` at `missing=0` + `2` zero-testid surfaces = `8/16` zero-missing; `4` more at `missing=1`!)
+- Reference `data-testid` count: `249`
+- Matched: `202` (`81.1%` matched; `+49` vs `68a1f47`)
+- Missing: `47` (`23` in `chat_thread`, `9` in `ssh_footer`, `8` in `plugins`, `3` in `usage`, and only `1` each in `composer`, `aux_panel`, `settings`, `automations`)
+- Tag mismatches: `10` (`chat_thread=2`, `settings=4`, `usage=4`)
+- Class mismatches: `75` (`header=0`, `tabstrip=0`, `dropdowns=0`, `context_menus=0`, `sidebar=1`, `composer=1`, `aux_panel=1`, `plugins=2`)
+- Style mismatches: `202` (dominated by Christmas theme fg/border tokens vs stock dark ref)
+- Open-state verification diagnostics: `chat_thread` (`?c=c83b9aa3-e36d-495d-989c-24b829f94229`, 81 testids), `aux_panel` (`auxOpen=true, panelVisible=true`, 81 testids), `settings` (`openedByCtrlComma=true` with focus inside `#aux-side-panel`, `activeTag=csg-settings-search`, 114 testids), `usage` (`clicked=true`, 112 testids), `dropdowns` (`opened=[account,model,project,branch]`), `context_menus` (`method=contextmenu, hasPopup=true`, 98 testids), `titlebar_more_menu` (`hasMarkRead=true, hasPluginsTrigger=true`, 91 testids), `plugins` (`hasView=true`, 85 testids), `automations` (`hasEmpty=true`, 88 testids).
 
 ## Surface status table
 
-| Surface | Owner | Ref dump | Closed baseline (m/miss/tag/cls/sty) | Open-state current on `68a1f47` (m/miss/tag/cls/sty) | Status | Commit | Verifier proof |
+| Surface | Owner | Ref dump | Closed baseline (m/miss/tag/cls/sty) | Open-state current on `7afdaa5` (m/miss/tag/cls/sty) | Status | Commit | Verifier proof |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `chat_thread` | `@chat-runtime`, `@ui-chat` | `parity/dom/live_rip/chat_thread.{html,json}` | `5/16/0/4/5` (of `21`) | `21/15/1/1/21` (of `36`) | `IN_PROGRESS` | `68a1f47` | `tag: 2 -> 1`, `cls: 4 -> 1`; persistent `280px` Overview + inline subagents live |
-| `sidebar` | `@ui-sidebar`, `@sidebar-port` | `parity/dom/live_rip/sidebar.{html,json}` | `7/9/1/6/7` (of `16`) | `16/1/0/1/16` (of `17`) | `IN_PROGRESS` | `68a1f47` | `status-loading-spinner` + `status-unread-dot` BOTH live (`14/17 -> 16/17`, `tag=0, cls=1`); only `status-task-running` missing |
-| `header` | `@ui-header`, `@ui-shell` | `parity/dom/live_rip/header.{html,json}` | `4/0/0/4/4` (of `4`) | `4/0/0/0/4` (of `4`) | `DEPLOYED` | `68a1f47` | `4/4` matched (`missing=0, tag=0, cls=0`) |
-| `tabstrip` | `@ui-chrome`, `@ui-shell` | `parity/dom/live_rip/tabstrip.{html,json}` | `1/0/0/1/1` (of `1`) | `1/0/0/0/1` (of `1`) | `DEPLOYED` | `68a1f47` | `1/1` matched (`missing=0, tag=0, cls=0`), pinned-only `.agy-tab`, live spinning wheels + 5s status poll |
-| `composer` | `@ui-composer`, `@ui-shell` | `parity/dom/live_rip/composer.{html,json}` | `5/16/0/4/5` (of `21`) | `19/0/0/1/19` (of `19`) | `DEPLOYED` | `68a1f47` | `19/19` matched (`missing=0, tag=0, cls=1`), redundant `This Computer` pill hidden |
-| `aux_panel` | `@ui-terminal`, `@ui-shell` | `parity/dom/live_rip/aux_panel.{html,json}` | `13/16/0/11/13` (of `29`) | `26/0/0/1/26` (of `26`) | `DEPLOYED` | `68a1f47` | `26/26` matched (`missing=0, tag=0, cls=1`, `auxOpen=true, panelVisible=true`) |
-| `settings` | `@ui-settings` | `parity/dom/live_rip/settings.{html,json}` | `1/32/0/1/1` (of `33`) | `29/1/4/26/29` (of `30`) | `IN_PROGRESS` | `68a1f47` | `29/30` matched live (`openedByCtrlComma=true`, `113` testids); `DESIGN` badge removed, `tickletickets@outlook.com` live |
-| `dropdowns` | `@ui-modelpop`, `@ui-dialogs` | `parity/dom/live_rip/dropdowns.{html,json}` | `0/1/0/0/0` (of `1`) | `1/0/0/0/1` (of `1`) | `DEPLOYED` | `68a1f47` | `1/1` matched (`missing=0, tag=0, cls=0`), all 4 triggers opened (`account,model,project,branch`) |
-| `context_menus` | `@ui-menus` | `parity/dom/live_rip/context_menus.{html,json}` | `0/17/0/0/0` (of `17`) | `17/0/0/0/17` (of `17`) | `DEPLOYED` | `68a1f47` | `17/17` matched live (`missing=0, tag=0, cls=0`, `hasPopup=true`, `97` testids) |
-| `plugins` | `@ui-mcp`, `@ui-shell` | `parity/dom/live_rip/plugins.{html,json}` | new in Wave 27 | `9/1/0/3/9` (of `10`) | `DEPLOYED` | `68a1f47` | `9/10` matched (`tag=0, hasView=true`, `90` testids); Featured `Firebase` hero + 59 self-hosted logos live |
-| `automations` | `@ui-automations`, `@ui-shell` | `parity/dom/live_rip/automations.{html,json}` | new in Wave 29 | `6/1/0/4/6` (of `7`) | `DEPLOYED` | `68a1f47` | `6/7` matched (`tag=0, hasEmpty=true`, `82` testids); verbatim empty state + live `/api/automations` |
-| `profile_dropdown` | `@ui-accounts` | `parity/dom/live_rip/profile_dropdown.{html,json}` | new in Wave 27 | `0/0/0/0/0` (of `0`) | `DEPLOYED` | `68a1f47` | `0` ref testids (class-driven `.agy-m3-*` popover); verified via SBS + CDP |
-| `titlebar_more_menu` | `@ui-menus`, `@ui-shell` | `parity/dom/live_rip/titlebar_more_menu.{html,json}` | new in Wave 27 | `2/0/0/2/2` (of `2`) | `DEPLOYED` | `68a1f47` | `2/2` matched live (`missing=0, tag=0`, `hasMarkRead=true, hasPluginsTrigger=true`) |
-| `logo_dropdown` | `@ui-menus`, `@ui-chrome` | `parity/dom/live_rip/logo_dropdown.{html,json}` | new in Wave 27 | `0/0/0/0/0` (of `0`) | `UNCHECKED` | `68a1f47` | `0` ref testids in Hub web UI (`#1843`) |
-| `ssh_footer` | `@ui-sidebar`, `@ui-shell` | `parity/dom/live_rip/ssh_footer.{html,json}` | new in Wave 27 | `2/20/0/1/2` (of `22`) | `IN_PROGRESS` | `68a1f47` | `SSH: devbox` footer row live (`SSH_FOOTER=1`); ref dump includes full sidebar footer tree |
+| `chat_thread` | `@chat-runtime`, `@ui-chat` | `parity/dom/live_rip/chat_thread.{html,json}` | `5/16/0/4/5` (of `21`) | `34/23/2/9/34` (of `57`) | `IN_PROGRESS` | `7afdaa5` | `+13` matched live (`81` testids); expandable `worked-for-collapsible`, `before_seq` pagination + autoscroll live |
+| `sidebar` | `@ui-sidebar`, `@sidebar-port` | `parity/dom/live_rip/sidebar.{html,json}` | `7/9/1/6/7` (of `16`) | `16/0/0/1/16` (of `16`) | `DEPLOYED` | `7afdaa5` | `16/16` matched (`missing=0, tag=0, cls=1`), `status-loading-spinner` + `status-unread-dot` live, zero UUID titles |
+| `header` | `@ui-header`, `@ui-shell` | `parity/dom/live_rip/header.{html,json}` | `4/0/0/4/4` (of `4`) | `4/0/0/0/4` (of `4`) | `DEPLOYED` | `7afdaa5` | `4/4` matched (`missing=0, tag=0, cls=0`) |
+| `tabstrip` | `@ui-chrome`, `@ui-shell` | `parity/dom/live_rip/tabstrip.{html,json}` | `1/0/0/1/1` (of `1`) | `1/0/0/0/1` (of `1`) | `DEPLOYED` | `7afdaa5` | `1/1` matched (`missing=0, tag=0, cls=0`), delegated tab switching + verbatim `live.css` `24px` tabs |
+| `composer` | `@ui-composer`, `@ui-shell` | `parity/dom/live_rip/composer.{html,json}` | `5/16/0/4/5` (of `21`) | `19/1/0/1/19` (of `20`) | `DEPLOYED` | `7afdaa5` | `19/20` matched (`tag=0, cls=1`; only `environment-selector-trigger` missing) |
+| `aux_panel` | `@ui-terminal`, `@ui-shell` | `parity/dom/live_rip/aux_panel.{html,json}` | `13/16/0/11/13` (of `29`) | `27/1/0/1/27` (of `28`) | `DEPLOYED` | `7afdaa5` | `27/28` matched (`tag=0, cls=1`, `auxOpen=true, panelVisible=true`) |
+| `settings` | `@ui-settings` | `parity/dom/live_rip/settings.{html,json}` | `1/32/0/1/1` (of `33`) | `32/1/4/27/32` (of `33`) | `IN_PROGRESS` | `7afdaa5` | `32/33` matched live (`openedByCtrlComma=true`, `114` testids) |
+| `usage` | `@ui-settings`, `@ui-accounts` | `parity/dom/live_rip/usage.{html,json}` | new in Wave 30 | `32/3/4/27/32` (of `35`) | `DEPLOYED` | `7afdaa5` | `32/35` matched live (`112` testids), live `/api/usage` + `.agy-usage-card` hover/clock popovers |
+| `dropdowns` | `@ui-modelpop`, `@ui-dialogs` | `parity/dom/live_rip/dropdowns.{html,json}` | `0/1/0/0/0` (of `1`) | `1/0/0/0/1` (of `1`) | `DEPLOYED` | `7afdaa5` | `1/1` matched (`missing=0, tag=0, cls=0`), all 4 triggers opened (`account,model,project,branch`) |
+| `context_menus` | `@ui-menus` | `parity/dom/live_rip/context_menus.{html,json}` | `0/17/0/0/0` (of `17`) | `17/0/0/0/17` (of `17`) | `DEPLOYED` | `7afdaa5` | `17/17` matched live (`missing=0, tag=0, cls=0`, `hasPopup=true`, `98` testids) |
+| `plugins` | `@ui-mcp`, `@ui-shell` | `parity/dom/live_rip/plugins.{html,json}` | new in Wave 27 | `10/8/0/2/10` (of `18`) | `DEPLOYED` | `7afdaa5` | `10/18` matched (`tag=0, hasView=true`, `85` testids); Featured `Firebase` hero + 59 self-hosted logos live |
+| `automations` | `@ui-automations`, `@ui-shell` | `parity/dom/live_rip/automations.{html,json}` | new in Wave 29 | `6/1/0/4/6` (of `7`) | `DEPLOYED` | `7afdaa5` | `6/7` matched (`tag=0, hasEmpty=true`, `88` testids); immediate paint + live `/api/automations` |
+| `profile_dropdown` | `@ui-accounts` | `parity/dom/live_rip/profile_dropdown.{html,json}` | new in Wave 27 | `0/0/0/0/0` (of `0`) | `DEPLOYED` | `7afdaa5` | `0` ref testids (class-driven `.agy-m3-*` popover + `View Usage` submenu); verified via SBS + CDP |
+| `titlebar_more_menu` | `@ui-menus`, `@ui-shell` | `parity/dom/live_rip/titlebar_more_menu.{html,json}` | new in Wave 27 | `2/0/0/2/2` (of `2`) | `DEPLOYED` | `7afdaa5` | `2/2` matched live (`missing=0, tag=0`, `hasMarkRead=true, hasPluginsTrigger=true`) |
+| `logo_dropdown` | `@ui-menus`, `@ui-chrome` | `parity/dom/live_rip/logo_dropdown.{html,json}` | new in Wave 27 | `0/0/0/0/0` (of `0`) | `UNCHECKED` | `7afdaa5` | `0` ref testids in Hub web UI (`#1843`) |
+| `ssh_footer` | `@ui-sidebar`, `@ui-shell` | `parity/dom/live_rip/ssh_footer.{html,json}` | new in Wave 27 | `1/9/0/1/1` (of `10`) | `IN_PROGRESS` | `7afdaa5` | `SSH: devbox` footer row live (no invented green dot, chevron present, left-aligned with `Darcy Reed`) |
 | `ssr_zero_leak` | `@orchestrator`, `@web` | `web/astro/` + `holyWisp` `127.0.0.1:23104` | 6 `no-store` headers, anonymous unauth shell | local PASS (`GET` + `HEAD`) | `IN_PROGRESS` | `6ca90c7` | `24/24` CTest, unauth `auth=false pinned=0 turns=0`, `sw.js` zero HTML/API cache live, needs edge wire-up |
 | `desktop_instant_boot` | `@perf` | `src/app/csg_boot_snapshot.{h,c}` | `<50ms` target | `0.029 ms` warm | `VERIFIED_LOCAL` | `6ca90c7` | CTest `#24` PASS, mode `0600`, secret scrubber, `HTTP_EXPOSURE_CHECK=0` |
 

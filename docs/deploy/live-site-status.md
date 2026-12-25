@@ -66,7 +66,7 @@ Body checks on strict `curl -sS https://cantseegravity.int.eli.gift/`:
 - `cantseegravity.env.int.eli.gift`: `CN=cantseegravity.env.int.eli.gift`, `ZeroSSL ECC DV SSL CA 3`, `Dec 25 2026 - Mar 25 2027`, `Verify return code: 0 (ok)`, `Alt-Svc: clear`.
 - `/.well-known/acme-challenge/` remains exempt from server-level `allow`/`deny` (`404 Not Found` from ACME handler).
 
-## 5. Wave 29 (`68a1f47`) & Zero-Leak SSR Verification (`2026-12-25 20:36 UTC`)
+## 5. Wave 30+30b (`7afdaa5`) & Zero-Leak SSR Verification (`2026-12-25 20:59 UTC`)
 
 Verified over strict HTTPS (NO `-k`) with all `ANTIGRAVITY_*` environment variables unset (`env -u ANTIGRAVITY_API_URL -u ANTIGRAVITY_TOKEN -u ANTIGRAVITY_LS_PORT -u ANTIGRAVITY_LS_CSRF_TOKEN`) and zero Antigravity runtime dependencies:
 
@@ -74,14 +74,14 @@ Verified over strict HTTPS (NO `-k`) with all `ANTIGRAVITY_*` environment variab
 - `HEAD /`: `HTTP/1.1 200 OK`, `Content-Length: 61809`, all 6 required headers present (`Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0`, `Pragma: no-cache`, `Expires: 0`, `Vary: Cookie, Authorization`, `Surrogate-Control: no-store`, `CDN-Cache-Control: no-store`).
 - `GET /?token=leak`: `HTTP/1.1 401 Unauthorized`.
 
-### Wave 29 (`68a1f47`) Static Assets (`Accept-Encoding: br`, `Alt-Svc: clear`)
-- `/assets/plugins/catalog.json`: `200 OK`, `14079 B`
-- `/assets/plugins/firebase-4e2c1dfed0.svg`: `200 OK`, `943 B`
-- `/ui/automations/automations.js`: `200 OK`, `61972 B`
-- `/shell_hydrate.js`: `200 OK`, `35917 B`, `br`
-- `/ui/sidebar/sidebar.js`: `200 OK`, `83530 B`
-- `/ui/terminal/overview_panel.js`: `200 OK`, `25675 B`
-- `/sw.js`: `200 OK`, `1512 B`, `br`
+### Wave 30+30b (`7afdaa5`) Static Assets & Live API (`Accept-Encoding: br`, `Alt-Svc: clear`)
+- `/shell_hydrate.js`: `200 OK`, `37097 B`, `br`
+- `/profile_dropdown.js`: `200 OK`, `6208 B`, `br`
+- `/ui/chat/chat_renderer.js`: `200 OK`, `127904 B`
+- `/ui/terminal/overview_panel.js`: `200 OK`, `26381 B`
+- `/ui/settings/settings_modal.js`: `200 OK`, `68278 B`
+- `/sw.js`: `200 OK`, `1510 B`, `br`
+- `GET https://cantseegravity.env.int.eli.gift/api/usage`: `200 OK` (`716 B`); `?token=leak`: `401 Unauthorized`
 
 ### Standalone Devbox Endpoints (Gaps A, B, C + QR + Wave 23 Attachments -- ALL CLOSED `2026-12-25 18:22 UTC`)
 - **Gap A (`https://cantseegravity.int.eli.gift/api/mcp/holywisp/*`, `__Host-csg_device` gate ENGAGED on edge via `holyWisp` `conn.c` pre-auth ordering + `libhw_agy_sync.so` `f7c31d35...`)**:

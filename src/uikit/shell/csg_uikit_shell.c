@@ -905,6 +905,11 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		180u, 179u, "div", "sidecar-list-empty",
 		"", "No automations yet",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		181u, CSG_SHELL_NODE_HOME_SURFACE, "button", "load-older-messages-button",
+		"", "Load older messages",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	}
 };
 

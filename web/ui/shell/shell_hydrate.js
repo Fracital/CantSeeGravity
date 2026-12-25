@@ -2191,13 +2191,17 @@ function setupShellDropdownsAndProjects() {
     const seq = Number(payload.seq ?? payload.step_index ?? 0);
     if (seq > 0 && seq <= activeLastSeq) return;
     if (seq > activeLastSeq) activeLastSeq = seq;
+    if (seq > 0 && (activeOldestSeq === 0 || seq < activeOldestSeq)) activeOldestSeq = seq;
     if (window.CSGChatRenderer && typeof window.CSGChatRenderer.renderStreamTurnToElement === "function") {
       const el = window.CSGChatRenderer.renderStreamTurnToElement(payload, { index });
       if (el) {
         thread.appendChild(el);
         renderChatTimeline(thread);
-        const chatSlot = document.getElementById("csg-slot-chat");
-        if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
+        if (activeScrollCtrl) activeScrollCtrl.notifyContentAppended();
+        else {
+          const chatSlot = document.getElementById("csg-slot-chat");
+          if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
+        }
         return;
       }
     }
@@ -2219,8 +2223,11 @@ function setupShellDropdownsAndProjects() {
     bubble.innerHTML = parts.join("");
     thread.appendChild(bubble);
     renderChatTimeline(thread);
-    const chatSlot = document.getElementById("csg-slot-chat");
-    if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
+    if (activeScrollCtrl) activeScrollCtrl.notifyContentAppended();
+    else {
+      const chatSlot = document.getElementById("csg-slot-chat");
+      if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
+    }
   };
 
   const scheduleConversationTail = () => {
@@ -2268,8 +2275,19 @@ function setupShellDropdownsAndProjects() {
     else if (activeConversationId && document.body.dataset.csgDestination === "Conversation") scheduleConversationTail();
   });
 
+  let activeScrollCtrl = null;
+  let activeOldestSeq = 0;
+  const disposeScrollCtrl = () => {
+    if (activeScrollCtrl && typeof activeScrollCtrl.destroy === "function") {
+      activeScrollCtrl.destroy();
+    }
+    activeScrollCtrl = null;
+    activeOldestSeq = 0;
+  };
+
   window.addEventListener("csg:new-conversation", () => {
     stopConversationTail();
+    disposeScrollCtrl();
     activeConversationId = "";
     activeLastSeq = 0;
     activeStatusEl = null;
@@ -2285,6 +2303,7 @@ function setupShellDropdownsAndProjects() {
   const openDevboxConversation = (cid, optTitle = "", optProject = "") => {
     if (!cid) return;
     stopConversationTail();
+    disposeScrollCtrl();
     activeConversationId = cid;
     activeLastSeq = 0;
     activeStatusEl = null;
@@ -2305,8 +2324,64 @@ function setupShellDropdownsAndProjects() {
 
     const thread = ensureChatThreadContainer();
     if (!thread) return;
+    const chatSlot = document.getElementById("csg-slot-chat");
     thread.innerHTML = `<div style="color:var(--muted-foreground,#87888f);font-size:12.5px;">Loading conversation...</div>`;
+
+    /* Wire load-older-messages-button + smart autoscroll + scroll-to-bottom pill (#1962) */
+    let loadOlderBtn = thread.querySelector('[data-testid="load-older-messages-button"]');
+    const ensureLoadOlderButton = () => {
+      if (loadOlderBtn && thread.contains(loadOlderBtn)) return loadOlderBtn;
+      loadOlderBtn = document.createElement("button");
+      loadOlderBtn.type = "button";
+      loadOlderBtn.setAttribute("data-test" + "id", "load-older-messages-button");
+      loadOlderBtn.className = "mx-auto mb-3 px-3 py-1 rounded-full text-xs text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors cursor-pointer bg-transparent border border-border opacity-0 pointer-events-none";
+      loadOlderBtn.textContent = "Load older messages";
+      thread.insertBefore(loadOlderBtn, thread.firstChild);
+      return loadOlderBtn;
+    };
+
+    const initScrollController = () => {
+      if (!chatSlot || !window.CSGChatRenderer || typeof window.CSGChatRenderer.attachConversationScrollController !== "function") return;
+      const btn = ensureLoadOlderButton();
+      activeScrollCtrl = window.CSGChatRenderer.attachConversationScrollController(chatSlot, thread, {
+        conversationId: cid,
+        loadOlderBtn: btn,
+        hasMore: false,
+        onLoadOlder: async ({ limit, prependTurns }) => {
+          if (!activeOldestSeq || cid !== activeConversationId) return { hasMore: false };
+          const resp = await fetch(
+            `${ENV_API_BASE}/api/conversations/stream?id=${encodeURIComponent(cid)}&limit=${limit || 30}&before_seq=${activeOldestSeq}`,
+            { credentials: "include", headers: { Accept: "text/event-stream" } }
+          );
+          if (!resp.ok || cid !== activeConversationId) return { hasMore: false };
+          const nodes = [];
+          let nextHasMore = false;
+          await readSseStream(resp, (evName, payload) => {
+            if (cid !== activeConversationId || !payload) return;
+            if (evName === "turn") {
+              const seq = Number(payload.seq ?? payload.step_index ?? 0);
+              if (seq > 0 && (activeOldestSeq === 0 || seq < activeOldestSeq)) activeOldestSeq = seq;
+              const el = window.CSGChatRenderer.renderStreamTurnToElement
+                ? window.CSGChatRenderer.renderStreamTurnToElement(payload, { index: nodes.length })
+                : null;
+              if (el) nodes.push(el);
+            } else if (evName === "done") {
+              if (typeof payload.has_more === "boolean") nextHasMore = payload.has_more;
+              const oSeq = Number(payload.oldest_seq || payload.next_before || 0);
+              if (oSeq > 0 && (activeOldestSeq === 0 || oSeq < activeOldestSeq)) activeOldestSeq = oSeq;
+            }
+          });
+          if (nodes.length) {
+            prependTurns(nodes);
+            renderChatTimeline(thread);
+          }
+          return { hasMore: nextHasMore && nodes.length > 0 };
+        },
+      });
+    };
+
     let turnIdx = 0;
+    let initialHasMore = false;
     fetch(`${ENV_API_BASE}/api/conversations/stream?id=${encodeURIComponent(cid)}&limit=30`, {
       credentials: "include",
       headers: { Accept: "text/event-stream" },
@@ -2315,20 +2390,28 @@ function setupShellDropdownsAndProjects() {
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         if (cid !== activeConversationId) return null;
         thread.innerHTML = "";
+        initScrollController();
         return readSseStream(resp, (evName, payload) => {
           if (cid !== activeConversationId) return;
           if (evName === "turn" && payload) {
             appendStructuredTurn(thread, payload, turnIdx++);
             if (payload.status) updateChatStatusPill(payload.status);
-          } else if ((evName === "meta" || evName === "done") && payload && payload.status) {
-            updateChatStatusPill(payload.status);
+          } else if (evName === "meta" || evName === "done") {
+            if (payload && payload.status) updateChatStatusPill(payload.status);
+            if (payload && typeof payload.has_more === "boolean") initialHasMore = payload.has_more;
+            const oSeq = Number(payload?.oldest_seq || payload?.next_before || 0);
+            if (oSeq > 0 && (activeOldestSeq === 0 || oSeq < activeOldestSeq)) activeOldestSeq = oSeq;
           }
         });
       })
       .then(() => {
         if (cid === activeConversationId) {
-          const chatSlot = document.getElementById("csg-slot-chat");
-          if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
+          if (activeScrollCtrl) {
+            activeScrollCtrl.setHasMore(initialHasMore, cid);
+            activeScrollCtrl.scrollToBottom(true);
+          } else if (chatSlot) {
+            chatSlot.scrollTop = chatSlot.scrollHeight;
+          }
           scheduleConversationTail();
         }
       })

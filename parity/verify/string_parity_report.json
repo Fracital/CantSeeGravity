@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T20:37:10.350Z",
+  "generated_at": "2026-12-25T21:00:20.630Z",
   "target": "https://cantseegravity.int.eli.gift/",
   "viewport": {
     "width": 1829,
@@ -11,7 +11,7 @@
     "captured_dynamic_excluded": 42,
     "static_exact_match": 20,
     "static_mismatch": 0,
-    "live_text_nodes": 344,
+    "live_text_nodes": 363,
     "chat_templates_total": 7,
     "chat_templates_pass": 7,
     "chat_templates_fail": 0
@@ -70,7 +70,7 @@
       "seat": "@chat-runtime @ui-chat",
       "inRefBundle": true,
       "inOurCode": true,
-      "ourLoc": "web/ui/shell/shell_hydrate.js:2317",
+      "ourLoc": "web/ui/shell/shell_hydrate.js:2375",
       "status": "PASS"
     },
     {

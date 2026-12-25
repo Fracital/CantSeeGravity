@@ -1,9 +1,9 @@
 {
-  "checkedAt": "2026-12-25T20:50:56.293Z",
+  "checkedAt": "2026-12-25T20:59:39.556Z",
   "liveUrl": "https://cantseegravity.int.eli.gift/",
   "chatUrl": "https://cantseegravity.int.eli.gift/?c=c83b9aa3-e36d-495d-989c-24b829f94229",
   "openSurfaces": true,
-  "rawChat": true,
+  "rawChat": false,
   "openDiagnostics": {
     "chat_thread": {
       "url": "https://cantseegravity.int.eli.gift/?c=c83b9aa3-e36d-495d-989c-24b829f94229",
@@ -21,6 +21,11 @@
       "open": true,
       "activeTag": "csg-settings-search",
       "testidsCaptured": 114
+    },
+    "usage": {
+      "clicked": true,
+      "hasQuotaPanel": false,
+      "testidsCaptured": 112
     },
     "dropdowns": {
       "opened": [
@@ -46,24 +51,24 @@
     "plugins": {
       "clicked": true,
       "hasView": true,
-      "testidsCaptured": 91
+      "testidsCaptured": 85
     },
     "automations": {
       "clicked": true,
       "hasSidecarsView": false,
       "hasEmpty": true,
-      "testidsCaptured": 94
+      "testidsCaptured": 88
     }
   },
   "ripDir": "parity/dom/live_rip",
   "totals": {
     "surfaces": 16,
     "refTestids": 249,
-    "matchedTestids": 177,
-    "missingTestids": 72,
-    "tagMismatches": 9,
-    "classMismatches": 55,
-    "styleMismatches": 177
+    "matchedTestids": 202,
+    "missingTestids": 47,
+    "tagMismatches": 10,
+    "classMismatches": 75,
+    "styleMismatches": 202
   },
   "surfaces": [
     {
@@ -3097,8 +3102,7 @@
             "no-focus-ring"
           ],
           "extraClasses": [
-            "flex-col",
-            "gap-2"
+            "flex-col"
           ]
         },
         {
@@ -3195,23 +3199,23 @@
             },
             "borderTop": {
               "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(226, 58, 58)"
+              "live": "0px solid rgb(216, 113, 108)"
             },
             "borderRight": {
               "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(226, 58, 58)"
+              "live": "0px solid rgb(216, 113, 108)"
             },
             "borderBottom": {
               "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(226, 58, 58)"
+              "live": "0px solid rgb(216, 113, 108)"
             },
             "borderLeft": {
               "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(226, 58, 58)"
+              "live": "0px solid rgb(216, 113, 108)"
             },
             "color": {
               "ref": "rgb(188, 189, 198)",
-              "live": "rgb(226, 58, 58)"
+              "live": "rgb(216, 113, 108)"
             },
             "fontSize": {
               "ref": "14px",
@@ -6310,328 +6314,8 @@
     {
       "surface": "usage",
       "refTestids": 35,
-      "matchedCount": 1,
+      "matchedCount": 32,
       "missingTestids": [
-        {
-          "surface": "usage",
-          "testid": "settings-sidebar",
-          "refTag": "div",
-          "refClasses": [
-            "h-full",
-            "w-full",
-            "flex",
-            "flex-col",
-            "bg-sidebar"
-          ],
-          "refRect": [
-            403.5,
-            99.3,
-            224,
-            784.39
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "settings-search-input",
-          "refTag": "input",
-          "refClasses": [
-            "w-full",
-            "h-full",
-            "!pl-7",
-            "pr-7",
-            "bg-transparent",
-            "outline-none",
-            "no-focus-ring",
-            "text-sm",
-            "text-foreground",
-            "placeholder:text-placeholder"
-          ],
-          "refRect": [
-            412.5,
-            112.3,
-            206,
-            30
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "settings-search-results",
-          "refTag": "ul",
-          "refClasses": [
-            "m-0",
-            "p-0",
-            "list-none",
-            "flex",
-            "flex-col",
-            "gap-0.5"
-          ],
-          "refRect": [
-            0,
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "settings-nav-item-General",
-          "refTag": "button",
-          "refClasses": [
-            "flex",
-            "items-center",
-            "gap-1.5",
-            "w-full",
-            "px-2",
-            "py-1",
-            "rounded-lg",
-            "cursor-pointer",
-            "border-none",
-            "text-left",
-            "transition-all",
-            "outline-none",
-            "hover:bg-sidebar-muted"
-          ],
-          "refRect": [
-            411.5,
-            177.3,
-            208,
-            28
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "settings-nav-item-Appearance",
-          "refTag": "button",
-          "refClasses": [
-            "flex",
-            "items-center",
-            "gap-1.5",
-            "w-full",
-            "px-2",
-            "py-1",
-            "rounded-lg",
-            "cursor-pointer",
-            "border-none",
-            "text-left",
-            "transition-all",
-            "outline-none",
-            "hover:bg-sidebar-muted"
-          ],
-          "refRect": [
-            411.5,
-            207.3,
-            208,
-            28
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "settings-nav-item-Voice",
-          "refTag": "button",
-          "refClasses": [
-            "flex",
-            "items-center",
-            "gap-1.5",
-            "w-full",
-            "px-2",
-            "py-1",
-            "rounded-lg",
-            "cursor-pointer",
-            "border-none",
-            "text-left",
-            "transition-all",
-            "outline-none",
-            "hover:bg-sidebar-muted"
-          ],
-          "refRect": [
-            411.5,
-            237.3,
-            208,
-            28
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "settings-nav-item-Shortcuts",
-          "refTag": "button",
-          "refClasses": [
-            "flex",
-            "items-center",
-            "gap-1.5",
-            "w-full",
-            "px-2",
-            "py-1",
-            "rounded-lg",
-            "cursor-pointer",
-            "border-none",
-            "text-left",
-            "transition-all",
-            "outline-none",
-            "hover:bg-sidebar-muted"
-          ],
-          "refRect": [
-            411.5,
-            267.3,
-            208,
-            28
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "settings-nav-item-Notifications",
-          "refTag": "button",
-          "refClasses": [
-            "flex",
-            "items-center",
-            "gap-1.5",
-            "w-full",
-            "px-2",
-            "py-1",
-            "rounded-lg",
-            "cursor-pointer",
-            "border-none",
-            "text-left",
-            "transition-all",
-            "outline-none",
-            "hover:bg-sidebar-muted"
-          ],
-          "refRect": [
-            411.5,
-            297.3,
-            208,
-            28
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "settings-nav-item-Models",
-          "refTag": "button",
-          "refClasses": [
-            "flex",
-            "items-center",
-            "gap-1.5",
-            "w-full",
-            "px-2",
-            "py-1",
-            "rounded-lg",
-            "cursor-pointer",
-            "border-none",
-            "text-left",
-            "transition-all",
-            "outline-none",
-            "hover:bg-sidebar-muted"
-          ],
-          "refRect": [
-            411.5,
-            367.3,
-            208,
-            28
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "settings-nav-item-Usage",
-          "refTag": "button",
-          "refClasses": [
-            "flex",
-            "items-center",
-            "gap-1.5",
-            "w-full",
-            "px-2",
-            "py-1",
-            "rounded-lg",
-            "cursor-pointer",
-            "border-none",
-            "text-left",
-            "transition-all",
-            "outline-none",
-            "bg-sidebar-secondary"
-          ],
-          "refRect": [
-            411.5,
-            397.3,
-            208,
-            28
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "settings-nav-item-Permissions",
-          "refTag": "button",
-          "refClasses": [
-            "flex",
-            "items-center",
-            "gap-1.5",
-            "w-full",
-            "px-2",
-            "py-1",
-            "rounded-lg",
-            "cursor-pointer",
-            "border-none",
-            "text-left",
-            "transition-all",
-            "outline-none",
-            "hover:bg-sidebar-muted"
-          ],
-          "refRect": [
-            411.5,
-            427.3,
-            208,
-            28
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "settings-nav-item-Browser",
-          "refTag": "button",
-          "refClasses": [
-            "flex",
-            "items-center",
-            "gap-1.5",
-            "w-full",
-            "px-2",
-            "py-1",
-            "rounded-lg",
-            "cursor-pointer",
-            "border-none",
-            "text-left",
-            "transition-all",
-            "outline-none",
-            "hover:bg-sidebar-muted"
-          ],
-          "refRect": [
-            411.5,
-            457.3,
-            208,
-            28
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "settings-nav-item-cantseegravity",
-          "refTag": "button",
-          "refClasses": [
-            "flex",
-            "items-center",
-            "gap-1.5",
-            "w-full",
-            "px-2",
-            "py-1",
-            "rounded-lg",
-            "cursor-pointer",
-            "border-none",
-            "text-left",
-            "transition-all",
-            "outline-none",
-            "hover:bg-sidebar-muted"
-          ],
-          "refRect": [
-            411.5,
-            527.3,
-            208,
-            28
-          ]
-        },
         {
           "surface": "usage",
           "testid": "settings-nav-item-powerMouse",
@@ -6656,345 +6340,6 @@
             557.3,
             208,
             28
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "settings-nav-item-vibeos",
-          "refTag": "button",
-          "refClasses": [
-            "flex",
-            "items-center",
-            "gap-1.5",
-            "w-full",
-            "px-2",
-            "py-1",
-            "rounded-lg",
-            "cursor-pointer",
-            "border-none",
-            "text-left",
-            "transition-all",
-            "outline-none",
-            "hover:bg-sidebar-muted"
-          ],
-          "refRect": [
-            411.5,
-            587.3,
-            208,
-            28
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "settings-nav-item-Conversations",
-          "refTag": "button",
-          "refClasses": [
-            "flex",
-            "items-center",
-            "gap-1.5",
-            "w-full",
-            "px-2",
-            "py-1",
-            "rounded-lg",
-            "cursor-pointer",
-            "border-none",
-            "text-left",
-            "transition-all",
-            "outline-none",
-            "hover:bg-sidebar-muted"
-          ],
-          "refRect": [
-            411.5,
-            683.3,
-            208,
-            28
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "settings-nav-item-Provide Feedback",
-          "refTag": "button",
-          "refClasses": [
-            "flex",
-            "items-center",
-            "gap-1.5",
-            "w-full",
-            "px-2",
-            "py-1",
-            "rounded-lg",
-            "cursor-pointer",
-            "border-none",
-            "text-left",
-            "transition-all",
-            "outline-none",
-            "hover:bg-sidebar-muted"
-          ],
-          "refRect": [
-            411.5,
-            778.69,
-            208,
-            28
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "settings-nav-item-Account",
-          "refTag": "button",
-          "refClasses": [
-            "flex",
-            "items-center",
-            "gap-2",
-            "group",
-            "mx-2",
-            "px-2",
-            "py-1.5",
-            "rounded-lg",
-            "cursor-pointer",
-            "border-none",
-            "text-left",
-            "transition-all",
-            "outline-none",
-            "hover:bg-sidebar-muted"
-          ],
-          "refRect": [
-            411.5,
-            827.69,
-            208,
-            48
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "settings-main-scroller",
-          "refTag": "div",
-          "refClasses": [
-            "flex",
-            "w-full",
-            "h-full",
-            "overflow-auto",
-            "min-h-0"
-          ],
-          "refRect": [
-            627.5,
-            99.3,
-            798,
-            784.39
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "settings-account-refresh-button",
-          "refTag": "button",
-          "refClasses": [
-            "agy-button",
-            "agy-button-icon-lg",
-            "inline-flex",
-            "items-center",
-            "font-medium",
-            "transition-colors",
-            "select-none",
-            "outline-none",
-            "cursor-pointer",
-            "justify-center",
-            "disabled:opacity-50",
-            "bg-transparent",
-            "text-muted-foreground",
-            "hover:text-foreground",
-            "hover:bg-secondary",
-            "focus-visible:text-foreground",
-            "focus-visible:bg-secondary",
-            "h-7",
-            "w-7",
-            "shrink-0",
-            "flex",
-            "items-center",
-            "justify-center",
-            "rounded-lg"
-          ],
-          "refRect": [
-            0,
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "telemetry-setting-row",
-          "refTag": "div",
-          "refClasses": [
-            "py-2",
-            "px-3",
-            "w-full",
-            "bg-transparent",
-            "flex",
-            "justify-between",
-            "gap-4",
-            "items-center"
-          ],
-          "refRect": [
-            0,
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "telemetry-switch-tooltip-anchor",
-          "refTag": "span",
-          "refClasses": [
-            "inline-flex"
-          ],
-          "refRect": [
-            0,
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "telemetry-switch",
-          "refTag": "button",
-          "refClasses": [
-            "relative",
-            "inline-flex",
-            "items-center",
-            "rounded-full",
-            "transition-colors",
-            "duration-200",
-            "ease-in-out",
-            "shrink-0",
-            "h-6",
-            "w-11",
-            "bg-secondary",
-            "cursor-pointer"
-          ],
-          "refRect": [
-            0,
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "mode-option-non-technical",
-          "refTag": "span",
-          "refClasses": [
-            "flex",
-            "flex-col",
-            "p-3.5",
-            "rounded-xl",
-            "border",
-            "text-left",
-            "select-none",
-            "cursor-pointer",
-            "data-[disabled]:opacity-50",
-            "data-[disabled]:cursor-not-allowed",
-            "transition-all",
-            "duration-150",
-            "border-border",
-            "bg-transparent",
-            "hover:bg-secondary/60",
-            "data-[disabled]:hover:bg-transparent"
-          ],
-          "refRect": [
-            0,
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "mode-option-developer",
-          "refTag": "span",
-          "refClasses": [
-            "flex",
-            "flex-col",
-            "p-3.5",
-            "rounded-xl",
-            "border",
-            "text-left",
-            "select-none",
-            "cursor-pointer",
-            "data-[disabled]:opacity-50",
-            "data-[disabled]:cursor-not-allowed",
-            "transition-all",
-            "duration-150",
-            "border-primary",
-            "bg-primary/10",
-            "ring-1",
-            "ring-primary"
-          ],
-          "refRect": [
-            0,
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "seasonal-touches-setting-row",
-          "refTag": "div",
-          "refClasses": [
-            "w-full"
-          ],
-          "refRect": [
-            0,
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "theme-code-preview-toggle",
-          "refTag": "button",
-          "refClasses": [
-            "py-2",
-            "px-3",
-            "flex",
-            "items-center",
-            "gap-1",
-            "w-full",
-            "text-sm",
-            "text-muted-foreground",
-            "hover:text-foreground",
-            "focus-visible:-outline-offset-2",
-            "focus-visible:bg-secondary/40",
-            "focus-visible:text-foreground",
-            "transition-colors",
-            "cursor-pointer",
-            "outline-none",
-            "bg-transparent",
-            "border-none",
-            "text-left"
-          ],
-          "refRect": [
-            0,
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "workspace-customizations-view",
-          "refTag": "div",
-          "refClasses": [
-            "flex",
-            "flex-col",
-            "gap-6"
-          ],
-          "refRect": [
-            0,
-            0,
-            0,
-            0
           ]
         },
         {
@@ -7024,80 +6369,297 @@
             26,
             26
           ]
-        },
-        {
-          "surface": "usage",
-          "testid": "settings-row-badge",
-          "refTag": "span",
-          "refClasses": [
-            "text-[10px]",
-            "font-semibold",
-            "leading-none",
-            "bg-secondary",
-            "text-secondary-foreground",
-            "px-1.5",
-            "py-0.5",
-            "rounded-full",
-            "select-none",
-            "border",
-            "border-border"
-          ],
-          "refRect": [
-            0,
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "voice-settings-mic",
-          "refTag": "div",
-          "refClasses": [],
-          "refRect": [
-            0,
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "shortcut-row-settings.open",
-          "refTag": "div",
-          "refClasses": [
-            "group",
-            "w-full",
-            "hover:bg-muted/20",
-            "transition-colors"
-          ],
-          "refRect": [
-            0,
-            0,
-            0,
-            0
-          ]
-        },
-        {
-          "surface": "usage",
-          "testid": "shortcut-row-settings.search",
-          "refTag": "div",
-          "refClasses": [
-            "group",
-            "w-full",
-            "hover:bg-muted/20",
-            "transition-colors"
-          ],
-          "refRect": [
-            0,
-            0,
-            0,
-            0
-          ]
         }
       ],
-      "tagMismatches": [],
+      "tagMismatches": [
+        {
+          "surface": "usage",
+          "testid": "settings-sidebar",
+          "refTag": "div",
+          "liveTag": "aside"
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-main-scroller",
+          "refTag": "div",
+          "liveTag": "section"
+        },
+        {
+          "surface": "usage",
+          "testid": "mode-option-non-technical",
+          "refTag": "span",
+          "liveTag": "button"
+        },
+        {
+          "surface": "usage",
+          "testid": "mode-option-developer",
+          "refTag": "span",
+          "liveTag": "button"
+        }
+      ],
       "classMismatches": [
+        {
+          "surface": "usage",
+          "testid": "settings-sidebar",
+          "missingClasses": [
+            "h-full",
+            "w-full",
+            "flex",
+            "flex-col",
+            "bg-sidebar"
+          ],
+          "extraClasses": [
+            "csg-settings-sidebar-col"
+          ]
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-search-input",
+          "missingClasses": [
+            "placeholder:text-placeholder"
+          ],
+          "extraClasses": []
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-General",
+          "missingClasses": [
+            "hover:bg-sidebar-muted"
+          ],
+          "extraClasses": []
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Appearance",
+          "missingClasses": [
+            "hover:bg-sidebar-muted"
+          ],
+          "extraClasses": []
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Voice",
+          "missingClasses": [
+            "hover:bg-sidebar-muted"
+          ],
+          "extraClasses": []
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Shortcuts",
+          "missingClasses": [
+            "hover:bg-sidebar-muted"
+          ],
+          "extraClasses": []
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Notifications",
+          "missingClasses": [
+            "hover:bg-sidebar-muted"
+          ],
+          "extraClasses": []
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Models",
+          "missingClasses": [
+            "hover:bg-sidebar-muted"
+          ],
+          "extraClasses": []
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Permissions",
+          "missingClasses": [
+            "hover:bg-sidebar-muted"
+          ],
+          "extraClasses": []
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Browser",
+          "missingClasses": [
+            "hover:bg-sidebar-muted"
+          ],
+          "extraClasses": []
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-cantseegravity",
+          "missingClasses": [
+            "flex",
+            "items-center",
+            "gap-1.5",
+            "w-full",
+            "px-2",
+            "py-1",
+            "rounded-lg",
+            "cursor-pointer",
+            "border-none",
+            "text-left",
+            "transition-all",
+            "outline-none"
+          ],
+          "extraClasses": [
+            "csg-settings-nav-row"
+          ]
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-vibeos",
+          "missingClasses": [
+            "flex",
+            "items-center",
+            "gap-1.5",
+            "w-full",
+            "px-2",
+            "py-1",
+            "rounded-lg",
+            "cursor-pointer",
+            "border-none",
+            "text-left",
+            "transition-all",
+            "outline-none"
+          ],
+          "extraClasses": [
+            "csg-settings-nav-row"
+          ]
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Conversations",
+          "missingClasses": [
+            "hover:bg-sidebar-muted"
+          ],
+          "extraClasses": []
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Provide Feedback",
+          "missingClasses": [
+            "transition-all",
+            "outline-none",
+            "hover:bg-sidebar-muted"
+          ],
+          "extraClasses": []
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Account",
+          "missingClasses": [
+            "group",
+            "mx-2",
+            "transition-all",
+            "outline-none",
+            "hover:bg-sidebar-muted"
+          ],
+          "extraClasses": [
+            "w-full"
+          ]
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-main-scroller",
+          "missingClasses": [
+            "flex",
+            "w-full",
+            "h-full",
+            "overflow-auto",
+            "min-h-0"
+          ],
+          "extraClasses": [
+            "csg-settings-content-col"
+          ]
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-account-refresh-button",
+          "missingClasses": [
+            "focus-visible:text-foreground",
+            "focus-visible:bg-secondary",
+            "flex"
+          ],
+          "extraClasses": []
+        },
+        {
+          "surface": "usage",
+          "testid": "mode-option-non-technical",
+          "missingClasses": [
+            "data-[disabled]:opacity-50",
+            "data-[disabled]:cursor-not-allowed",
+            "data-[disabled]:hover:bg-transparent"
+          ],
+          "extraClasses": [
+            "csg-radio-card"
+          ]
+        },
+        {
+          "surface": "usage",
+          "testid": "mode-option-developer",
+          "missingClasses": [
+            "data-[disabled]:opacity-50",
+            "data-[disabled]:cursor-not-allowed",
+            "border-primary",
+            "bg-primary/10",
+            "ring-1",
+            "ring-primary"
+          ],
+          "extraClasses": [
+            "csg-radio-card",
+            "border-border",
+            "bg-transparent",
+            "hover:bg-secondary/60"
+          ]
+        },
+        {
+          "surface": "usage",
+          "testid": "seasonal-touches-setting-row",
+          "missingClasses": [],
+          "extraClasses": [
+            "py-2",
+            "px-3",
+            "bg-transparent",
+            "flex",
+            "justify-between",
+            "gap-4",
+            "items-center"
+          ]
+        },
+        {
+          "surface": "usage",
+          "testid": "theme-code-preview-toggle",
+          "missingClasses": [
+            "py-2",
+            "px-3",
+            "flex",
+            "gap-1",
+            "w-full",
+            "text-sm",
+            "text-muted-foreground",
+            "hover:text-foreground",
+            "focus-visible:-outline-offset-2",
+            "focus-visible:bg-secondary/40",
+            "focus-visible:text-foreground",
+            "transition-colors"
+          ],
+          "extraClasses": [
+            "inline-flex",
+            "justify-center",
+            "rounded-lg"
+          ]
+        },
+        {
+          "surface": "usage",
+          "testid": "workspace-customizations-view",
+          "missingClasses": [
+            "gap-6"
+          ],
+          "extraClasses": [
+            "w-full",
+            "gap-4"
+          ]
+        },
         {
           "surface": "usage",
           "testid": "settings-button",
@@ -7105,9 +6667,941 @@
             "flex-grow"
           ],
           "extraClasses": []
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-row-badge",
+          "missingClasses": [
+            "text-[10px]",
+            "font-semibold",
+            "leading-none",
+            "py-0.5",
+            "select-none",
+            "border",
+            "border-border"
+          ],
+          "extraClasses": [
+            "inline-flex",
+            "items-center",
+            "text-xs",
+            "font-medium"
+          ]
+        },
+        {
+          "surface": "usage",
+          "testid": "voice-settings-mic",
+          "missingClasses": [],
+          "extraClasses": [
+            "py-2",
+            "px-3",
+            "w-full",
+            "bg-transparent",
+            "flex",
+            "justify-between",
+            "gap-4",
+            "items-center"
+          ]
+        },
+        {
+          "surface": "usage",
+          "testid": "shortcut-row-settings.open",
+          "missingClasses": [
+            "group",
+            "hover:bg-muted/20",
+            "transition-colors"
+          ],
+          "extraClasses": [
+            "py-2",
+            "px-3",
+            "bg-transparent",
+            "flex",
+            "justify-between",
+            "gap-4",
+            "items-center"
+          ]
+        },
+        {
+          "surface": "usage",
+          "testid": "shortcut-row-settings.search",
+          "missingClasses": [
+            "group",
+            "hover:bg-muted/20",
+            "transition-colors"
+          ],
+          "extraClasses": [
+            "py-2",
+            "px-3",
+            "bg-transparent",
+            "flex",
+            "justify-between",
+            "gap-4",
+            "items-center"
+          ]
         }
       ],
       "styleMismatches": [
+        {
+          "surface": "usage",
+          "testid": "settings-sidebar",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "1px solid rgba(255, 255, 255, 0.06)"
+            },
+            "borderBottom": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "backgroundColor": {
+              "ref": "rgb(17, 17, 20)",
+              "live": "rgb(22, 39, 31)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-search-input",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(31, 31, 31)",
+              "live": "rgb(251, 243, 228)"
+            },
+            "fontSize": {
+              "ref": "12px",
+              "live": "13px"
+            },
+            "lineHeight": {
+              "ref": "16px",
+              "live": "17.3333px"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-search-results",
+          "diffs": {
+            "borderRadius": {
+              "ref": "0px",
+              "live": "12px"
+            },
+            "borderTop": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "1px solid rgba(255, 255, 255, 0.14)"
+            },
+            "borderRight": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "1px solid rgba(255, 255, 255, 0.14)"
+            },
+            "borderBottom": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "1px solid rgba(255, 255, 255, 0.14)"
+            },
+            "borderLeft": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "1px solid rgba(255, 255, 255, 0.14)"
+            },
+            "backgroundColor": {
+              "ref": "rgba(0, 0, 0, 0)",
+              "live": "color(srgb 0.113725 0.180392 0.145098 / 0.88)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            },
+            "backdropFilter": {
+              "ref": "none",
+              "live": "blur(18px) saturate(1.35)"
+            },
+            "boxShadow": {
+              "ref": "none",
+              "live": "rgba(0, 0, 0, 0.36) 0px 12px 32px 0px"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-General",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            },
+            "fontSize": {
+              "ref": "14px",
+              "live": "13px"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Appearance",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            },
+            "fontSize": {
+              "ref": "14px",
+              "live": "13px"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Voice",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            },
+            "fontSize": {
+              "ref": "14px",
+              "live": "13px"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Shortcuts",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            },
+            "fontSize": {
+              "ref": "14px",
+              "live": "13px"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Notifications",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            },
+            "fontSize": {
+              "ref": "14px",
+              "live": "13px"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Models",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            },
+            "fontSize": {
+              "ref": "14px",
+              "live": "13px"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Usage",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "backgroundColor": {
+              "ref": "rgba(255, 255, 255, 0.09)",
+              "live": "rgb(38, 54, 46)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            },
+            "fontSize": {
+              "ref": "14px",
+              "live": "13px"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Permissions",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            },
+            "fontSize": {
+              "ref": "14px",
+              "live": "13px"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Browser",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            },
+            "fontSize": {
+              "ref": "14px",
+              "live": "13px"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-cantseegravity",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            },
+            "fontSize": {
+              "ref": "14px",
+              "live": "13px"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-vibeos",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            },
+            "fontSize": {
+              "ref": "14px",
+              "live": "13px"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Conversations",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            },
+            "fontSize": {
+              "ref": "14px",
+              "live": "13px"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Provide Feedback",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            },
+            "fontSize": {
+              "ref": "14px",
+              "live": "13px"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-nav-item-Account",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px none rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-main-scroller",
+          "diffs": {
+            "display": {
+              "ref": "flex",
+              "live": "block"
+            },
+            "borderTop": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-account-refresh-button",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(203, 201, 187)"
+            },
+            "borderRight": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(203, 201, 187)"
+            },
+            "borderBottom": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(203, 201, 187)"
+            },
+            "borderLeft": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(203, 201, 187)"
+            },
+            "color": {
+              "ref": "rgb(135, 136, 143)",
+              "live": "rgb(203, 201, 187)"
+            },
+            "fontSize": {
+              "ref": "14px",
+              "live": "20px"
+            },
+            "lineHeight": {
+              "ref": "20px",
+              "live": "28px"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "telemetry-setting-row",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "telemetry-switch-tooltip-anchor",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "telemetry-switch",
+          "diffs": {
+            "display": {
+              "ref": "flex",
+              "live": "inline-flex"
+            },
+            "borderTop": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "backgroundColor": {
+              "ref": "rgba(255, 255, 255, 0.075)",
+              "live": "rgb(38, 54, 46)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "mode-option-non-technical",
+          "diffs": {
+            "alignItems": {
+              "ref": "normal",
+              "live": "flow-start"
+            },
+            "justifyContent": {
+              "ref": "normal",
+              "live": "flow-end"
+            },
+            "borderTop": {
+              "ref": "1px solid rgba(255, 255, 255, 0.06)",
+              "live": "1px solid rgb(48, 63, 54)"
+            },
+            "borderRight": {
+              "ref": "1px solid rgba(255, 255, 255, 0.06)",
+              "live": "1px solid rgb(48, 63, 54)"
+            },
+            "borderBottom": {
+              "ref": "1px solid rgba(255, 255, 255, 0.06)",
+              "live": "1px solid rgb(48, 63, 54)"
+            },
+            "borderLeft": {
+              "ref": "1px solid rgba(255, 255, 255, 0.06)",
+              "live": "1px solid rgb(48, 63, 54)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "mode-option-developer",
+          "diffs": {
+            "alignItems": {
+              "ref": "normal",
+              "live": "flow-start"
+            },
+            "justifyContent": {
+              "ref": "normal",
+              "live": "flow-end"
+            },
+            "borderTop": {
+              "ref": "1px solid rgb(47, 113, 227)",
+              "live": "1px solid rgb(226, 58, 58)"
+            },
+            "borderRight": {
+              "ref": "1px solid rgb(47, 113, 227)",
+              "live": "1px solid rgb(226, 58, 58)"
+            },
+            "borderBottom": {
+              "ref": "1px solid rgb(47, 113, 227)",
+              "live": "1px solid rgb(226, 58, 58)"
+            },
+            "borderLeft": {
+              "ref": "1px solid rgb(47, 113, 227)",
+              "live": "1px solid rgb(226, 58, 58)"
+            },
+            "backgroundColor": {
+              "ref": "oklab(0.570734 -0.0305018 -0.183717 / 0.1)",
+              "live": "color(srgb 0.886275 0.227451 0.227451 / 0.1)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            },
+            "boxShadow": {
+              "ref": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, color(srgb 0.184314 0.443137 0.890196 / 0.38) 0px 0px 0px 1px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+              "live": "none"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "seasonal-touches-setting-row",
+          "diffs": {
+            "display": {
+              "ref": "block",
+              "live": "flex"
+            },
+            "alignItems": {
+              "ref": "normal",
+              "live": "center"
+            },
+            "justifyContent": {
+              "ref": "normal",
+              "live": "space-between"
+            },
+            "borderTop": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "theme-code-preview-toggle",
+          "diffs": {
+            "display": {
+              "ref": "flex",
+              "live": "inline-flex"
+            },
+            "justifyContent": {
+              "ref": "normal",
+              "live": "center"
+            },
+            "borderRadius": {
+              "ref": "0px",
+              "live": "8px"
+            },
+            "borderTop": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px none rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(135, 136, 143)",
+              "live": "rgb(251, 243, 228)"
+            },
+            "fontSize": {
+              "ref": "12px",
+              "live": "14px"
+            },
+            "lineHeight": {
+              "ref": "16px",
+              "live": "20px"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "workspace-customizations-view",
+          "diffs": {
+            "borderTop": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            }
+          }
+        },
         {
           "surface": "usage",
           "testid": "settings-button",
@@ -7137,14 +7631,192 @@
               "live": "rgb(251, 243, 228)"
             }
           }
+        },
+        {
+          "surface": "usage",
+          "testid": "settings-row-badge",
+          "diffs": {
+            "display": {
+              "ref": "block",
+              "live": "inline-flex"
+            },
+            "alignItems": {
+              "ref": "normal",
+              "live": "center"
+            },
+            "borderTop": {
+              "ref": "1px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "1px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "1px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "1px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "backgroundColor": {
+              "ref": "rgba(255, 255, 255, 0.075)",
+              "live": "rgb(38, 54, 46)"
+            },
+            "color": {
+              "ref": "rgb(188, 189, 198)",
+              "live": "rgb(251, 243, 228)"
+            },
+            "fontSize": {
+              "ref": "10px",
+              "live": "11px"
+            },
+            "fontWeight": {
+              "ref": "550",
+              "live": "450"
+            },
+            "lineHeight": {
+              "ref": "10px",
+              "live": "16px"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "voice-settings-mic",
+          "diffs": {
+            "display": {
+              "ref": "block",
+              "live": "flex"
+            },
+            "alignItems": {
+              "ref": "normal",
+              "live": "center"
+            },
+            "justifyContent": {
+              "ref": "normal",
+              "live": "space-between"
+            },
+            "borderTop": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "shortcut-row-settings.open",
+          "diffs": {
+            "display": {
+              "ref": "block",
+              "live": "flex"
+            },
+            "alignItems": {
+              "ref": "normal",
+              "live": "center"
+            },
+            "justifyContent": {
+              "ref": "normal",
+              "live": "space-between"
+            },
+            "borderTop": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "1px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            }
+          }
+        },
+        {
+          "surface": "usage",
+          "testid": "shortcut-row-settings.search",
+          "diffs": {
+            "display": {
+              "ref": "block",
+              "live": "flex"
+            },
+            "alignItems": {
+              "ref": "normal",
+              "live": "center"
+            },
+            "justifyContent": {
+              "ref": "normal",
+              "live": "space-between"
+            },
+            "borderTop": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderRight": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderBottom": {
+              "ref": "1px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "borderLeft": {
+              "ref": "0px solid rgba(255, 255, 255, 0.06)",
+              "live": "0px solid rgb(251, 243, 228)"
+            },
+            "color": {
+              "ref": "rgb(255, 255, 255)",
+              "live": "rgb(251, 243, 228)"
+            }
+          }
         }
       ]
     },
     {
       "surface": "plugins",
       "refTestids": 18,
-      "matchedCount": 16,
+      "matchedCount": 10,
       "missingTestids": [
+        {
+          "surface": "plugins",
+          "testid": "featured-carousel",
+          "refTag": "section",
+          "refClasses": [
+            "agy-spotlight-host"
+          ],
+          "refRect": [
+            623,
+            176,
+            832,
+            248
+          ]
+        },
         {
           "surface": "plugins",
           "testid": "featured-carousel-stage",
@@ -7182,28 +7854,98 @@
             71.68,
             71.68
           ]
-        }
-      ],
-      "tagMismatches": [
+        },
         {
           "surface": "plugins",
           "testid": "featured-carousel-eyebrow",
           "refTag": "span",
-          "liveTag": "div"
+          "refClasses": [
+            "text-sm",
+            "font-medium",
+            "text-muted-foreground",
+            "truncate"
+          ],
+          "refRect": [
+            1136,
+            220.25,
+            51.13,
+            16
+          ]
         },
         {
           "surface": "plugins",
           "testid": "featured-carousel-headline",
           "refTag": "h3",
-          "liveTag": "h2"
+          "refClasses": [
+            "text-2xl",
+            "leading-tight",
+            "font-semibold",
+            "tracking-tight",
+            "text-foreground",
+            "m-0",
+            "truncate"
+          ],
+          "refRect": [
+            1136,
+            244.25,
+            286,
+            25
+          ]
+        },
+        {
+          "surface": "plugins",
+          "testid": "featured-carousel-description",
+          "refTag": "p",
+          "refClasses": [
+            "mt-2.5",
+            "text-sm",
+            "leading-relaxed",
+            "text-muted-foreground",
+            "m-0",
+            "line-clamp-3"
+          ],
+          "refRect": [
+            1136,
+            279.25,
+            286,
+            58.5
+          ]
+        },
+        {
+          "surface": "plugins",
+          "testid": "featured-carousel-actions",
+          "refTag": "div",
+          "refClasses": [
+            "mt-4",
+            "flex",
+            "items-center",
+            "gap-2"
+          ],
+          "refRect": [
+            1136,
+            353.75,
+            286,
+            28
+          ]
         },
         {
           "surface": "plugins",
           "testid": "featured-carousel-primary-action",
           "refTag": "span",
-          "liveTag": "button"
+          "refClasses": [
+            "inline-flex",
+            "items-center",
+            "min-h-7"
+          ],
+          "refRect": [
+            1136,
+            353.75,
+            64.39,
+            28
+          ]
         }
       ],
+      "tagMismatches": [],
       "classMismatches": [
         {
           "surface": "plugins",
@@ -7213,99 +7955,6 @@
           ],
           "extraClasses": [
             "gap-6"
-          ]
-        },
-        {
-          "surface": "plugins",
-          "testid": "featured-carousel",
-          "missingClasses": [
-            "agy-spotlight-host"
-          ],
-          "extraClasses": [
-            "rounded-2xl",
-            "border",
-            "border-border",
-            "bg-card/60",
-            "p-5",
-            "flex",
-            "items-center",
-            "justify-between",
-            "gap-4"
-          ]
-        },
-        {
-          "surface": "plugins",
-          "testid": "featured-carousel-eyebrow",
-          "missingClasses": [
-            "text-sm",
-            "truncate"
-          ],
-          "extraClasses": [
-            "text-xs",
-            "uppercase",
-            "tracking-wider"
-          ]
-        },
-        {
-          "surface": "plugins",
-          "testid": "featured-carousel-headline",
-          "missingClasses": [
-            "text-2xl",
-            "leading-tight",
-            "font-semibold",
-            "tracking-tight",
-            "truncate"
-          ],
-          "extraClasses": [
-            "text-lg",
-            "font-medium",
-            "mt-0.5"
-          ]
-        },
-        {
-          "surface": "plugins",
-          "testid": "featured-carousel-description",
-          "missingClasses": [
-            "mt-2.5",
-            "leading-relaxed",
-            "line-clamp-3"
-          ],
-          "extraClasses": [
-            "mt-1",
-            "truncate"
-          ]
-        },
-        {
-          "surface": "plugins",
-          "testid": "featured-carousel-actions",
-          "missingClasses": [
-            "mt-4",
-            "flex",
-            "items-center",
-            "gap-2"
-          ],
-          "extraClasses": [
-            "shrink-0"
-          ]
-        },
-        {
-          "surface": "plugins",
-          "testid": "featured-carousel-primary-action",
-          "missingClasses": [
-            "min-h-7"
-          ],
-          "extraClasses": [
-            "agy-button",
-            "justify-center",
-            "h-8",
-            "px-3",
-            "rounded-lg",
-            "bg-primary",
-            "text-primary-foreground",
-            "text-sm",
-            "font-medium",
-            "cursor-pointer",
-            "border-0"
           ]
         },
         {
@@ -7566,250 +8215,6 @@
             "fontWeight": {
               "ref": "350",
               "live": "400"
-            }
-          }
-        },
-        {
-          "surface": "plugins",
-          "testid": "featured-carousel",
-          "diffs": {
-            "display": {
-              "ref": "block",
-              "live": "flex"
-            },
-            "alignItems": {
-              "ref": "normal",
-              "live": "center"
-            },
-            "justifyContent": {
-              "ref": "normal",
-              "live": "space-between"
-            },
-            "borderRadius": {
-              "ref": "0px",
-              "live": "16px"
-            },
-            "borderTop": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "1px solid rgb(48, 63, 54)"
-            },
-            "borderRight": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "1px solid rgb(48, 63, 54)"
-            },
-            "borderBottom": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "1px solid rgb(48, 63, 54)"
-            },
-            "borderLeft": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "1px solid rgb(48, 63, 54)"
-            },
-            "backgroundColor": {
-              "ref": "rgba(0, 0, 0, 0)",
-              "live": "oklab(0.282948 -0.026489 0.00923394 / 0.396)"
-            },
-            "color": {
-              "ref": "rgb(255, 255, 255)",
-              "live": "rgb(251, 243, 228)"
-            },
-            "fontWeight": {
-              "ref": "350",
-              "live": "400"
-            }
-          }
-        },
-        {
-          "surface": "plugins",
-          "testid": "featured-carousel-eyebrow",
-          "diffs": {
-            "borderTop": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(203, 201, 187)"
-            },
-            "borderRight": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(203, 201, 187)"
-            },
-            "borderBottom": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(203, 201, 187)"
-            },
-            "borderLeft": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(203, 201, 187)"
-            },
-            "color": {
-              "ref": "rgb(135, 136, 143)",
-              "live": "rgb(203, 201, 187)"
-            },
-            "fontSize": {
-              "ref": "12px",
-              "live": "11px"
-            }
-          }
-        },
-        {
-          "surface": "plugins",
-          "testid": "featured-carousel-headline",
-          "diffs": {
-            "borderTop": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "borderRight": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "borderBottom": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "borderLeft": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "color": {
-              "ref": "rgb(255, 255, 255)",
-              "live": "rgb(251, 243, 228)"
-            },
-            "fontSize": {
-              "ref": "20px",
-              "live": "16px"
-            },
-            "fontWeight": {
-              "ref": "550",
-              "live": "450"
-            },
-            "lineHeight": {
-              "ref": "25px",
-              "live": "24px"
-            }
-          }
-        },
-        {
-          "surface": "plugins",
-          "testid": "featured-carousel-description",
-          "diffs": {
-            "display": {
-              "ref": "flow-root",
-              "live": "block"
-            },
-            "borderTop": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(203, 201, 187)"
-            },
-            "borderRight": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(203, 201, 187)"
-            },
-            "borderBottom": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(203, 201, 187)"
-            },
-            "borderLeft": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(203, 201, 187)"
-            },
-            "color": {
-              "ref": "rgb(135, 136, 143)",
-              "live": "rgb(203, 201, 187)"
-            },
-            "fontWeight": {
-              "ref": "350",
-              "live": "400"
-            },
-            "lineHeight": {
-              "ref": "19.5px",
-              "live": "16px"
-            }
-          }
-        },
-        {
-          "surface": "plugins",
-          "testid": "featured-carousel-actions",
-          "diffs": {
-            "display": {
-              "ref": "flex",
-              "live": "block"
-            },
-            "alignItems": {
-              "ref": "center",
-              "live": "normal"
-            },
-            "borderTop": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "borderRight": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "borderBottom": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "borderLeft": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "color": {
-              "ref": "rgb(255, 255, 255)",
-              "live": "rgb(251, 243, 228)"
-            },
-            "fontWeight": {
-              "ref": "350",
-              "live": "400"
-            }
-          }
-        },
-        {
-          "surface": "plugins",
-          "testid": "featured-carousel-primary-action",
-          "diffs": {
-            "display": {
-              "ref": "flex",
-              "live": "inline-flex"
-            },
-            "justifyContent": {
-              "ref": "normal",
-              "live": "center"
-            },
-            "borderRadius": {
-              "ref": "0px",
-              "live": "8px"
-            },
-            "borderTop": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(255, 255, 255)"
-            },
-            "borderRight": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(255, 255, 255)"
-            },
-            "borderBottom": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(255, 255, 255)"
-            },
-            "borderLeft": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(255, 255, 255)"
-            },
-            "backgroundColor": {
-              "ref": "rgba(0, 0, 0, 0)",
-              "live": "rgb(226, 58, 58)"
-            },
-            "fontSize": {
-              "ref": "14px",
-              "live": "12px"
-            },
-            "fontWeight": {
-              "ref": "350",
-              "live": "450"
-            },
-            "lineHeight": {
-              "ref": "20px",
-              "live": "16px"
             }
           }
         },
@@ -8562,265 +8967,5 @@
         }
       ]
     }
-  ],
-  "rawChatDiff": {
-    "refHtmlBytes": 569819,
-    "liveHtmlBytes": 78784,
-    "refMarkers": {
-      "hasOpenSwarmUi": true,
-      "hasSidecarLink": false,
-      "hasConversationNavigator": true,
-      "hasWorkedForCollapsible": true,
-      "hasOverviewPanel": true,
-      "hasSubagentNode": true,
-      "hasLoadOlderBtn": true,
-      "hasUserMessage": true,
-      "hasAgentResponse": true,
-      "hasInlinePill": true
-    },
-    "liveMarkers": {
-      "hasOpenSwarmUi": true,
-      "hasSidecarLink": true,
-      "hasConversationNavigator": true,
-      "hasWorkedForCollapsible": true,
-      "hasOverviewPanel": false,
-      "hasSubagentNode": false,
-      "hasLoadOlderBtn": false,
-      "hasUserMessage": true,
-      "hasAgentResponse": true,
-      "hasInlinePill": true
-    },
-    "markerDiffs": [
-      {
-        "marker": "hasSidecarLink",
-        "ref": false,
-        "live": true
-      },
-      {
-        "marker": "hasOverviewPanel",
-        "ref": true,
-        "live": false
-      },
-      {
-        "marker": "hasSubagentNode",
-        "ref": true,
-        "live": false
-      },
-      {
-        "marker": "hasLoadOlderBtn",
-        "ref": true,
-        "live": false
-      }
-    ],
-    "nodeDiffs": [
-      {
-        "selector": "[data-testid='conversation-view']",
-        "status": "missing",
-        "refTag": "div",
-        "refClasses": [
-          "w-full",
-          "flex",
-          "h-full",
-          "min-h-0",
-          "flex-col",
-          "items-center",
-          "relative",
-          "isolate",
-          "outline-none",
-          "overflow-y-auto"
-        ]
-      },
-      {
-        "selector": "[data-testid='conversation-navigator']",
-        "status": "diff",
-        "refTag": "nav",
-        "liveTag": "nav",
-        "missingClasses": [
-          "group/rail",
-          "pointer-events-none",
-          "absolute",
-          "inset-y-0",
-          "left-0",
-          "z-10",
-          "flex",
-          "w-7",
-          "flex-col",
-          "items-center",
-          "justify-center"
-        ],
-        "extraClasses": [
-          "csg-chat-timeline"
-        ],
-        "styleDiffKeys": [
-          "justifyContent",
-          "borderTop",
-          "borderRight",
-          "borderBottom",
-          "borderLeft",
-          "color",
-          "fontWeight"
-        ]
-      },
-      {
-        "selector": "[data-testid='load-older-messages-button']",
-        "status": "missing",
-        "refTag": "button",
-        "refClasses": [
-          "agy-button",
-          "agy-button-custom",
-          "inline-flex",
-          "items-center",
-          "font-medium",
-          "transition-colors",
-          "select-none",
-          "outline-none",
-          "cursor-pointer",
-          "justify-center",
-          "disabled:opacity-50",
-          "sr-only",
-          "opacity-0",
-          "pointer-events-none"
-        ]
-      },
-      {
-        "selector": "[data-testid='agent-response']",
-        "status": "diff",
-        "refTag": "div",
-        "liveTag": "div",
-        "missingClasses": [],
-        "extraClasses": [],
-        "styleDiffKeys": [
-          "borderTop",
-          "borderRight",
-          "borderBottom",
-          "borderLeft",
-          "color",
-          "fontWeight"
-        ]
-      },
-      {
-        "selector": "[data-testid='worked-for-collapsible']",
-        "status": "diff",
-        "refTag": "button",
-        "liveTag": "button",
-        "missingClasses": [],
-        "extraClasses": [],
-        "styleDiffKeys": [
-          "borderTop",
-          "borderRight",
-          "borderBottom",
-          "borderLeft",
-          "color",
-          "fontWeight"
-        ]
-      },
-      {
-        "selector": ".inline-pill",
-        "status": "diff",
-        "refTag": "button",
-        "liveTag": "button",
-        "missingClasses": [
-          "gap-0.5",
-          "text-link",
-          "data-[popup-open]:bg-secondary"
-        ],
-        "extraClasses": [
-          "gap-1",
-          "bg-transparent",
-          "border-0",
-          "text-primary"
-        ],
-        "styleDiffKeys": [
-          "borderTop",
-          "borderRight",
-          "borderBottom",
-          "borderLeft",
-          "color"
-        ]
-      },
-      {
-        "selector": "[data-testid='user-message']",
-        "status": "diff",
-        "refTag": "div",
-        "liveTag": "div",
-        "missingClasses": [],
-        "extraClasses": [
-          "w-full"
-        ],
-        "styleDiffKeys": [
-          "borderTop",
-          "borderRight",
-          "borderBottom",
-          "borderLeft",
-          "color",
-          "fontWeight"
-        ]
-      },
-      {
-        "selector": "[data-testid='user-message-bubble']",
-        "status": "diff",
-        "refTag": "div",
-        "liveTag": "div",
-        "missingClasses": [],
-        "extraClasses": [],
-        "styleDiffKeys": [
-          "borderTop",
-          "borderRight",
-          "borderBottom",
-          "borderLeft",
-          "backgroundColor",
-          "color",
-          "fontWeight",
-          "boxShadow"
-        ]
-      },
-      {
-        "selector": "[data-testid='overview-panel']",
-        "status": "missing",
-        "refTag": "div",
-        "refClasses": [
-          "flex",
-          "flex-auto",
-          "w-full",
-          "min-h-0",
-          "flex-col"
-        ]
-      },
-      {
-        "selector": "[data-testid='subagent-node']",
-        "status": "missing",
-        "refTag": "div",
-        "refClasses": [
-          "flex",
-          "w-full",
-          "items-center",
-          "gap-1.5",
-          "rounded-lg",
-          "border-none",
-          "text-left",
-          "outline-none",
-          "focus-visible:ring-1",
-          "focus-visible:ring-ring",
-          "py-1.5",
-          "min-h-[calc(1lh+0.75rem)]",
-          "group",
-          "agy-hover-row",
-          "relative",
-          "px-2",
-          "select-none",
-          "bg-transparent",
-          "text-secondary-foreground",
-          "hover:bg-secondary",
-          "hover:text-foreground",
-          "focus-visible:bg-secondary",
-          "focus-visible:text-foreground",
-          "has-[:focus-visible]:bg-secondary",
-          "has-[:focus-visible]:text-foreground",
-          "cursor-pointer",
-          "min-w-0",
-          "flex-1"
-        ]
-      }
-    ]
-  }
+  ]
 }

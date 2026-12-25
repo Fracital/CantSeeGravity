@@ -469,6 +469,20 @@ async function main() {
       liveBySurface.settings = { ...baseNodes, ...settingsNodes };
       openDiagnostics.settings = { ...settingsDiag, testidsCaptured: Object.keys(settingsNodes).length };
 
+      // 3b. usage: click Usage tab inside Settings modal
+      const usageDiag = await cdp.evalJson(`
+        const tab = document.querySelector("[data-testid='settings-nav-item-Usage'], button[data-tab='usage']");
+        if (tab) tab.click();
+        await new Promise((r) => setTimeout(r, 700));
+        return {
+          clicked: Boolean(tab),
+          hasQuotaPanel: Boolean(document.querySelector("[data-testid='model-quota-panel'], [data-testid='models-quota-section']")),
+        };
+      `);
+      const usageNodes = (await cdp.evalJson(SNAPSHOT_JS)) || {};
+      liveBySurface.usage = { ...baseNodes, ...settingsNodes, ...usageNodes };
+      openDiagnostics.usage = { ...usageDiag, testidsCaptured: Object.keys(usageNodes).length };
+
       // Close settings before dropdowns/context_menus
       await cdp.evalJson(`
         const closeBtn = document.getElementById("csg-settings-close");
