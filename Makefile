@@ -69,7 +69,7 @@ wasm:
 	mkdir -p dist/web $(BUILD_DIR)/zig-cache/local $(BUILD_DIR)/zig-cache/global
 	ZIG_LOCAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/local \
 	ZIG_GLOBAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/global \
-	$(ZIG) cc -target wasm32-wasi -mexec-model=reactor -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic \
+	$(ZIG) cc -target wasm32-wasi -mexec-model=reactor -std=c11 -Os -Wl,--strip-all -Wall -Wextra -Werror -Wpedantic \
 		-DCSG_WASM=1 -Isrc $(WASM_EXPORTS) \
 		-o $(WASM_OUT) $(WASM_SOURCES)
 	cp web/styles.css web/csg_runtime.js dist/web/
@@ -90,6 +90,7 @@ wasm:
 		if [ -d web/ui/assets/images ]; then cp -r web/ui/assets/images dist/web/assets/; fi; \
 	fi
 	node scripts/sanitize_shipped_css.mjs dist/web
+	node scripts/compress_dist_web.mjs dist/web
 
 dev:
 	node tools/hmr/dev_server.mjs --port 4173
