@@ -15,5 +15,5 @@ None (0 mismatches).
 | nav_automations | Automations | @ui-sidebar @ui-shell | true | web/ui/shell/build_shell.mjs:176 | PASS |
 | nav_plugins | Plugins | @ui-sidebar @ui-shell | true | web/ui/shell/build_shell.mjs:181 | PASS |
 | thinking_for_label | Thought for | @chat-runtime @ui-chat | false | web/ui/chat/chat_i18n.js:16 | PASS |
-| thinking_active_label | Thinking | @chat-runtime @ui-chat | true | web/ui/chat/chat_i18n.js:12 | PASS |
+| thinking_active_label | Thinking | @chat-runtime @ui-chat | true | web/ui/shell/shell_hydrate.js:1613 | PASS |
 | copy_action | Copy | @ui-editor @ui-chat | true | web/ui/chat/chat_i18n.js:28 | PASS |

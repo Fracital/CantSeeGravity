@@ -353,13 +353,21 @@ async function main() {
           const c = mod.wireQrSyncModal({ onMintEnrollment: async () => ({ payload: { v: 2, host: location.host, chain_seed: "0".repeat(64), enroll_code: "1".repeat(32), exp: Math.floor(Date.now()/1000)+1800 }, words: Array(25).fill("abandon") }) });
           await c.open();
         }
-        await new Promise((r) => setTimeout(r, 250));
-        const qrInfo = inspectModal(document.querySelector("#qr-sync-frame"));
+        let qrEl = null;
+        for (let k = 0; k < 20; k++) {
+          qrEl = document.querySelector("#qr-sync-frame");
+          if (qrEl && qrEl.getBoundingClientRect().width > 100) break;
+          await new Promise((r) => setTimeout(r, 150));
+        }
+        const qrInfo = inspectModal(qrEl);
         const qrClose = document.querySelector("#qr-sync-close");
         if (qrClose) qrClose.click();
         await new Promise((r) => setTimeout(r, 150));
 
         // 2. Open Remote Hub modal
+        for (let k = 0; k < 25 && typeof window.csgOpenRemoteHub !== "function"; k++) {
+          await new Promise((r) => setTimeout(r, 100));
+        }
         if (typeof window.csgOpenRemoteHub === "function") {
           window.csgOpenRemoteHub();
         } else {

@@ -57,8 +57,14 @@ async function run() {
   try {
     const wsUrl = await waitForWs(proc);
     const port = new URL(wsUrl).port;
-    const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-    const page = targets.find((t) => t.type === "page");
+    let page = null;
+    for (let i = 0; i < 30; i++) {
+      const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+      page = targets.find((t) => t.type === "page" && t.webSocketDebuggerUrl);
+      if (page) break;
+      await sleep(100);
+    }
+    if (!page) throw new Error("No DevTools page target found");
     const ws = new WebSocket(page.webSocketDebuggerUrl);
     await new Promise((r) => ws.addEventListener("open", r));
 

@@ -364,11 +364,32 @@ static void test_roles_bindings_and_harness_dispatch(void) {
 	assert(t_exec.user_agent[0] != '\0');
 }
 
+static void test_all_24_antigravity_tools(void) {
+	static const char *const k_expected[24] = {
+		"read_file", "write_file", "edit_file", "run_command", "manage_task",
+		"define_subagent", "invoke_subagent", "manage_subagents", "send_message",
+		"swarm", "post_message", "read_board", "swarm_wait",
+		"schedule", "run_workflow",
+		"search_web", "call_mcp_tool", "list_resources", "read_resource",
+		"search_marketplace", "list_plugin_accounts",
+		"ask_question", "update_focus", "update_steps"
+	};
+	assert(csg_orch_agy_tool_count() == 24u);
+	for (size_t i = 0u; i < 24u; i++) {
+		assert(csg_orch_agy_tool_exists(k_expected[i]));
+		csg_orch_agy_tool_info_t info;
+		assert(csg_orch_agy_tool_at(i, &info));
+		assert(info.name && info.category && info.description && info.params_schema_json);
+	}
+	assert(!csg_orch_agy_tool_exists("nonexistent_tool"));
+}
+
 int main(void) {
 	test_wire_codec();
 	test_lifecycle_mem_and_rotation();
 	test_udp_transport_and_cancel();
 	test_roles_bindings_and_harness_dispatch();
-	printf("PASS test_orchestrator wire=ok mem_lifecycle=ok rotation=ok udp_cancel=ok roles_bind_harness=ok allocs=0\n");
+	test_all_24_antigravity_tools();
+	printf("PASS test_orchestrator wire=ok mem_lifecycle=ok rotation=ok udp_cancel=ok roles_bind_harness=ok agy_tools=24 allocs=0\n");
 	return 0;
 }

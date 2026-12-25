@@ -124,13 +124,24 @@ export class BrowserActuatorController {
     this.activeJailWorker = null;
     this.panelEl = opts.panelEl || null;
     this.tabStripEl = opts.tabStripEl || null;
-    this.mode = opts.mode === 'remote' ? 'remote' : 'local';
+    const rawMode = opts.mode || 'local';
+    this.mode = rawMode === 'remote' ? 'devbox-remote' : rawMode;
     this.remoteBaseUrl = (opts.remoteBaseUrl || 'https://cantseegravity.env.int.eli.gift').replace(/\/+$/, '');
     this.remoteSessionId = opts.remoteSessionId || 'devbox-default';
+    this.stompBaseUrl = (opts.stompBaseUrl || '/stomp').replace(/\/+$/, '');
+    this.stompRelayUrl = opts.stompRelayUrl || 'wss://wisp.baby/';
+    this.stompController = null;
+    this.stompTransport = null;
+    this.stompReady = false;
     this.frameImgEl = opts.frameImgEl || null;
     this.frameCanvasEl = opts.frameCanvasEl || null;
     this.leaseIndicatorEl = opts.leaseIndicatorEl || null;
+    this.leaseBtnEl = opts.leaseBtnEl || null;
     this.controlLease = { holder: 'user', active: false, expiresAt: 0 };
+    this._eventSource = null;
+    this._streamAbort = null;
+    this._pendingFrameDataUrl = null;
+    this._frameRafId = 0;
     this.paneState = {
       open: true,
       widthPx: 628.8,
@@ -141,20 +152,33 @@ export class BrowserActuatorController {
     this._renderControlLease();
   }
 
+  _isDevboxRemote() {
+    return this.mode === 'devbox-remote' || this.mode === 'remote';
+  }
+
   _renderControlLease() {
-    if (!this.leaseIndicatorEl) return;
-    const isRemote = this.mode === 'remote';
+    const isRemote = this._isDevboxRemote();
+    const isStomp = this.mode === 'stomp-web';
     const holder = this.controlLease.holder || 'user';
     const active = Boolean(this.controlLease.active);
-    this.leaseIndicatorEl.dataset.browserMode = this.mode;
-    this.leaseIndicatorEl.dataset.leaseHolder = holder;
-    this.leaseIndicatorEl.dataset.leaseActive = active ? 'true' : 'false';
-    if (active) {
-      this.leaseIndicatorEl.textContent = isRemote
-        ? `SSH: devbox | Lease: ${holder}`
-        : `Local | Lease: ${holder}`;
-    } else {
-      this.leaseIndicatorEl.textContent = isRemote ? 'SSH: devbox | Interactive' : 'Local | Interactive';
+    const agentHeld = active && holder !== 'user';
+    if (this.leaseIndicatorEl) {
+      this.leaseIndicatorEl.dataset.browserMode = this.mode;
+      this.leaseIndicatorEl.dataset.leaseHolder = holder;
+      this.leaseIndicatorEl.dataset.leaseActive = active ? 'true' : 'false';
+      if (isRemote) {
+        this.leaseIndicatorEl.textContent = agentHeld
+          ? 'SSH: devbox | Devbox / Agent'
+          : 'SSH: devbox | User Control';
+      } else if (isStomp) {
+        this.leaseIndicatorEl.textContent = `STOMP Web | ${this.stompRelayUrl}`;
+      } else {
+        this.leaseIndicatorEl.textContent = active ? `Local | Lease: ${holder}` : 'Local | Interactive';
+      }
+    }
+    if (this.leaseBtnEl) {
+      this.leaseBtnEl.hidden = !isRemote;
+      this.leaseBtnEl.textContent = agentHeld ? 'Take Control' : 'Devbox / Agent';
     }
   }
 
@@ -173,33 +197,127 @@ export class BrowserActuatorController {
     return { ok: true, lease: { ...this.controlLease } };
   }
 
+  async requestControlLease(nextHolder) {
+    const holder = nextHolder === 'agent' ? 'agent' : 'user';
+    const res = await this._remoteApi('lease', {
+      session_id: this.remoteSessionId,
+      holder,
+      action: holder === 'user' ? 'take_control' : 'release_to_agent',
+    });
+    this.setControlLease({ holder, active: holder === 'agent' });
+    return { ok: res.ok, status: res.status, lease: { ...this.controlLease } };
+  }
+
+  async toggleControlLease() {
+    const agentHeld = this.controlLease.active && this.controlLease.holder !== 'user';
+    return this.requestControlLease(agentHeld ? 'user' : 'agent');
+  }
+
+  async initStompWeb(opts = {}) {
+    if (opts.stompBaseUrl) this.stompBaseUrl = String(opts.stompBaseUrl).replace(/\/+$/, '');
+    if (opts.stompRelayUrl) this.stompRelayUrl = String(opts.stompRelayUrl);
+    if (this.stompReady && this.stompController) {
+      return { ok: true, relay: this.stompRelayUrl, cached: true };
+    }
+    try {
+      const [ctrlMod, wispMod] = await Promise.all([
+        import(`${this.stompBaseUrl}/controller.mjs`).catch(() => null),
+        import(`${this.stompBaseUrl}/holywisp.mjs`).catch(() => null),
+      ]);
+      const WispTransport = wispMod?.HolyWispTransport || wispMod?.default || null;
+      if (typeof WispTransport === 'function') {
+        this.stompTransport = new WispTransport(this.stompRelayUrl);
+      }
+      const StompController = ctrlMod?.Controller || ctrlMod?.default || null;
+      if (typeof StompController === 'function') {
+        this.stompController = new StompController({
+          wisp: this.stompRelayUrl,
+          transport: this.stompTransport || undefined,
+          prefix: `${this.stompBaseUrl}/service/`,
+        });
+      }
+      this.stompReady = true;
+      this._renderControlLease();
+      this._log('stomp-web:init', { ok: true, relay: this.stompRelayUrl, hasController: Boolean(this.stompController) });
+      return { ok: true, relay: this.stompRelayUrl, hasController: Boolean(this.stompController) };
+    } catch (err) {
+      this._log('stomp-web:init', { ok: false, error: String(err) });
+      return { ok: false, error: String(err) };
+    }
+  }
+
+  resolveStompUrl(targetUrl) {
+    if (this.stompController) {
+      if (typeof this.stompController.encodeUrl === 'function') {
+        return this.stompController.encodeUrl(targetUrl);
+      }
+      if (typeof this.stompController.url === 'function') {
+        return this.stompController.url(targetUrl);
+      }
+    }
+    return `${this.stompBaseUrl}/service/${encodeURIComponent(targetUrl)}?wisp=${encodeURIComponent(this.stompRelayUrl)}`;
+  }
+
   setTransportMode(mode, opts = {}) {
-    this.mode = mode === 'remote' ? 'remote' : 'local';
+    const normalized = mode === 'remote' ? 'devbox-remote' : mode;
+    const prevRemote = this._isDevboxRemote();
+    this.mode = normalized === 'devbox-remote' || normalized === 'stomp-web' ? normalized : 'local';
     if (opts.remoteBaseUrl) {
       this.remoteBaseUrl = String(opts.remoteBaseUrl).replace(/\/+$/, '');
     }
     if (opts.sessionId) {
       this.remoteSessionId = String(opts.sessionId);
     }
+    if (opts.stompRelayUrl) {
+      this.stompRelayUrl = String(opts.stompRelayUrl);
+    }
+    if (opts.stompBaseUrl) {
+      this.stompBaseUrl = String(opts.stompBaseUrl).replace(/\/+$/, '');
+    }
+    const isRemote = this._isDevboxRemote();
+    if (prevRemote && !isRemote) {
+      this.stopRemoteStream();
+    }
     if (this.panelEl) {
       this.panelEl.dataset.browserMode = this.mode;
     }
     if (this.iframe) {
-      this.iframe.hidden = this.mode === 'remote';
+      this.iframe.hidden = isRemote;
     }
     if (this.frameImgEl) {
-      this.frameImgEl.hidden = this.mode !== 'remote';
+      this.frameImgEl.hidden = !isRemote || Boolean(this.frameCanvasEl);
     }
     if (this.frameCanvasEl) {
-      this.frameCanvasEl.hidden = this.mode !== 'remote';
+      this.frameCanvasEl.hidden = !isRemote;
+    }
+    if (this.mode === 'stomp-web') {
+      void this.initStompWeb();
     }
     this._renderControlLease();
     this._log('browser:transport-mode', {
       mode: this.mode,
       remoteBaseUrl: this.remoteBaseUrl,
+      stompRelayUrl: this.stompRelayUrl,
       sessionId: this.remoteSessionId,
     });
-    return { ok: true, mode: this.mode, remoteBaseUrl: this.remoteBaseUrl };
+    return { ok: true, mode: this.mode, remoteBaseUrl: this.remoteBaseUrl, stompRelayUrl: this.stompRelayUrl };
+  }
+
+  _scheduleRemoteFrame(dataUrl) {
+    if (!dataUrl || typeof dataUrl !== 'string') return;
+    this._pendingFrameDataUrl = dataUrl;
+    if (this._frameRafId) return;
+    const flush = () => {
+      this._frameRafId = 0;
+      const next = this._pendingFrameDataUrl;
+      this._pendingFrameDataUrl = null;
+      if (next) this._applyRemoteFrame(next);
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      this._frameRafId = requestAnimationFrame(flush);
+    } else {
+      flush();
+    }
   }
 
   _applyRemoteFrame(dataUrl) {
@@ -221,6 +339,107 @@ export class BrowserActuatorController {
     }
   }
 
+  _handleStreamPayload(rawPayload) {
+    if (!rawPayload) return;
+    let data = rawPayload;
+    if (typeof rawPayload === 'string') {
+      try {
+        data = JSON.parse(rawPayload);
+      } catch {
+        if (rawPayload.startsWith('data:image/')) {
+          this._scheduleRemoteFrame(rawPayload);
+        }
+        return;
+      }
+    }
+    if (data && (data.dataUrl || data.frame)) {
+      this._scheduleRemoteFrame(data.dataUrl || data.frame);
+    }
+    if (data && data.lease) {
+      this.setControlLease(data.lease);
+    }
+    if (data && typeof data.url === 'string' && this.urlInput) {
+      this.urlInput.value = data.url;
+    }
+  }
+
+  stopRemoteStream() {
+    if (this._eventSource) {
+      try { this._eventSource.close(); } catch {}
+      this._eventSource = null;
+    }
+    if (this._streamAbort) {
+      try { this._streamAbort.abort(); } catch {}
+      this._streamAbort = null;
+    }
+    if (this._frameRafId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this._frameRafId);
+      this._frameRafId = 0;
+    }
+    this._pendingFrameDataUrl = null;
+  }
+
+  async startRemoteStream(tabKey = this.activeTabKey) {
+    if (!this._isDevboxRemote()) return { ok: false, reason: 'not-devbox-remote' };
+    this.stopRemoteStream();
+    const streamUrl = `${this.remoteBaseUrl}/api/browser/stream?session_id=${encodeURIComponent(this.remoteSessionId)}&tab=${encodeURIComponent(tabKey)}`;
+    if (typeof EventSource === 'function') {
+      const es = new EventSource(streamUrl, { withCredentials: true });
+      this._eventSource = es;
+      es.onmessage = (ev) => this._handleStreamPayload(ev.data);
+      es.addEventListener('frame', (ev) => this._handleStreamPayload(ev.data));
+      es.addEventListener('lease', (ev) => this._handleStreamPayload(ev.data));
+      es.onerror = () => {
+        this._log('browser:remote-stream', { status: 'reconnecting', url: streamUrl });
+      };
+      this._log('browser:remote-stream', { transport: 'EventSource', url: streamUrl });
+      return { ok: true, transport: 'EventSource', url: streamUrl };
+    }
+    if (typeof fetch === 'function') {
+      const ac = typeof AbortController === 'function' ? new AbortController() : null;
+      this._streamAbort = ac;
+      try {
+        const resp = await fetch(streamUrl, {
+          method: 'GET',
+          credentials: 'include',
+          signal: ac ? ac.signal : undefined,
+        });
+        if (!resp.ok) return { ok: false, status: resp.status };
+        if (resp.body && typeof resp.body.getReader === 'function') {
+          const reader = resp.body.getReader();
+          const dec = new TextDecoder();
+          let buf = '';
+          (async () => {
+            try {
+              while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                buf += dec.decode(value, { stream: true });
+                const lines = buf.split('\n');
+                buf = lines.pop() || '';
+                for (const line of lines) {
+                  const trimmed = line.trim();
+                  if (trimmed.startsWith('data:')) {
+                    this._handleStreamPayload(trimmed.slice(5).trim());
+                  } else if (trimmed.startsWith('{')) {
+                    this._handleStreamPayload(trimmed);
+                  }
+                }
+              }
+            } catch {}
+          })();
+          return { ok: true, transport: 'ReadableStream', url: streamUrl };
+        }
+        const txt = await resp.text();
+        this._handleStreamPayload(txt);
+        return { ok: true, transport: 'fetch', url: streamUrl };
+      } catch (err) {
+        return { ok: false, error: String(err) };
+      }
+    }
+    return { ok: false, reason: 'no-stream-transport' };
+  }
+
   async _remoteApi(pathSuffix, payload = null, method = 'POST') {
     const url = `${this.remoteBaseUrl}/api/browser/${pathSuffix.replace(/^\/+/, '')}`;
     const init = {
@@ -229,7 +448,7 @@ export class BrowserActuatorController {
       headers: { 'Content-Type': 'application/json' },
     };
     if (payload !== null && method !== 'GET') {
-      init.body = JSON.stringify({ sessionId: this.remoteSessionId, ...payload });
+      init.body = JSON.stringify({ session_id: this.remoteSessionId, sessionId: this.remoteSessionId, ...payload });
     }
     try {
       const resp = await fetch(url, init);
@@ -237,7 +456,7 @@ export class BrowserActuatorController {
       let data = null;
       try { data = text ? JSON.parse(text) : null; } catch (_) {}
       if (data && (data.dataUrl || data.frame)) {
-        this._applyRemoteFrame(data.dataUrl || data.frame);
+        this._scheduleRemoteFrame(data.dataUrl || data.frame);
       }
       if (data && data.lease) {
         this.setControlLease(data.lease);
@@ -249,8 +468,8 @@ export class BrowserActuatorController {
   }
 
   async fetchRemoteFrame(tabKey = this.activeTabKey) {
-    if (this.mode !== 'remote') return { ok: false, reason: 'not-remote-mode' };
-    const q = `frame?session=${encodeURIComponent(this.remoteSessionId)}&tab=${encodeURIComponent(tabKey)}`;
+    if (!this._isDevboxRemote()) return { ok: false, reason: 'not-remote-mode' };
+    const q = `frame?session_id=${encodeURIComponent(this.remoteSessionId)}&tab=${encodeURIComponent(tabKey)}`;
     const res = await this._remoteApi(q, null, 'GET');
     this._log('browser:remote-frame', { ok: res.ok, status: res.status, tabKey });
     return res;
@@ -369,10 +588,18 @@ export class BrowserActuatorController {
     tab.history.push(check.normalized);
     tab.historyIndex = tab.history.length - 1;
     if (this.urlInput) this.urlInput.value = check.normalized;
-    if (this.mode === 'remote') {
+    if (this._isDevboxRemote()) {
       const remoteRes = await this._remoteApi('navigate', { tabKey, url: check.normalized });
-      this._log('wcv:navigate', { impl: 'REAL', mode: 'remote', tabKey, url: check.normalized, status: remoteRes.status });
-      return { ok: remoteRes.ok, impl: 'REAL', mode: 'remote', url: check.normalized, status: remoteRes.status };
+      this._log('wcv:navigate', { impl: 'REAL', mode: 'devbox-remote', tabKey, url: check.normalized, status: remoteRes.status });
+      return { ok: remoteRes.ok, impl: 'REAL', mode: 'devbox-remote', url: check.normalized, status: remoteRes.status };
+    }
+    if (this.mode === 'stomp-web' && check.normalized !== 'about:srcdoc' && check.normalized !== 'about:blank') {
+      await this.initStompWeb();
+      const proxiedUrl = this.resolveStompUrl(check.normalized);
+      this.iframe.removeAttribute('srcdoc');
+      this.iframe.src = proxiedUrl;
+      this._log('wcv:navigate', { impl: 'REAL', mode: 'stomp-web', tabKey, url: check.normalized, proxiedUrl });
+      return { ok: true, impl: 'REAL', mode: 'stomp-web', url: check.normalized, proxiedUrl };
     }
     if (check.normalized === 'about:srcdoc') {
       this.iframe.removeAttribute('src');
@@ -388,7 +615,7 @@ export class BrowserActuatorController {
   /** REAL: wcv:control */
   control(tabKey, action) {
     const tab = this.tabs.get(tabKey) || this.tabs.get(this.activeTabKey);
-    if (this.mode === 'remote') {
+    if (this._isDevboxRemote()) {
       if ((action === 'goBack' || action === 'back') && tab.historyIndex > 0) {
         tab.historyIndex--;
         tab.url = tab.history[tab.historyIndex];
@@ -398,7 +625,7 @@ export class BrowserActuatorController {
         tab.url = tab.history[tab.historyIndex];
         if (this.urlInput) this.urlInput.value = tab.url;
       }
-      this._log('wcv:control', { impl: 'REAL', mode: 'remote', tabKey, action });
+      this._log('wcv:control', { impl: 'REAL', mode: 'devbox-remote', tabKey, action });
       return this._remoteApi('control', { tabKey, action });
     }
     const win = this._getWin();
@@ -447,10 +674,19 @@ export class BrowserActuatorController {
   async sendMouse(tabKey, params) {
     const { type = 'click', x = 60, y = 110, deltaX = 0, deltaY = 0, button = 0 } = params || {};
     this._showCursor(x, y, `wcv:send-mouse (${type})`, type === 'click' || type === 'mousePressed');
-    if (this.mode === 'remote') {
-      const remoteRes = await this._remoteApi('mouse', { tabKey, type, x, y, deltaX, deltaY, button });
-      this._log('wcv:send-mouse', { impl: 'REAL', mode: 'remote', type, x, y, status: remoteRes.status });
-      return { ok: remoteRes.ok, impl: 'REAL', mode: 'remote', status: remoteRes.status };
+    if (this._isDevboxRemote()) {
+      const remoteRes = await this._remoteApi('input', {
+        tabKey,
+        kind: type === 'mouseWheel' || type === 'wheel' ? 'wheel' : 'pointer',
+        type,
+        x,
+        y,
+        deltaX,
+        deltaY,
+        button,
+      });
+      this._log('wcv:send-mouse', { impl: 'REAL', mode: 'devbox-remote', type, x, y, status: remoteRes.status });
+      return { ok: remoteRes.ok, impl: 'REAL', mode: 'devbox-remote', status: remoteRes.status };
     }
     const doc = this._getDoc();
     const win = this._getWin();
@@ -487,10 +723,18 @@ export class BrowserActuatorController {
       this._log('wcv:send-key', { impl: 'REAL', blocked: 'synthetic-paste-disallowed' });
       return { ok: false, impl: 'REAL', blocked: true };
     }
-    if (this.mode === 'remote') {
-      const remoteRes = await this._remoteApi('key', { tabKey, key, code, metaKey, ctrlKey });
-      this._log('wcv:send-key', { impl: 'REAL', mode: 'remote', key, code, status: remoteRes.status });
-      return { ok: remoteRes.ok, impl: 'REAL', mode: 'remote', key, status: remoteRes.status };
+    if (this._isDevboxRemote()) {
+      const remoteRes = await this._remoteApi('input', {
+        tabKey,
+        kind: 'keyboard',
+        type: 'keyDown',
+        key,
+        code,
+        metaKey,
+        ctrlKey,
+      });
+      this._log('wcv:send-key', { impl: 'REAL', mode: 'devbox-remote', key, code, status: remoteRes.status });
+      return { ok: remoteRes.ok, impl: 'REAL', mode: 'devbox-remote', key, status: remoteRes.status };
     }
     const doc = this._getDoc();
     if (!doc) {
@@ -507,10 +751,14 @@ export class BrowserActuatorController {
 
   /** REAL: wcv:insert-text */
   async insertText(tabKey, text) {
-    if (this.mode === 'remote') {
-      const remoteRes = await this._remoteApi('text', { tabKey, text: String(text || '') });
-      this._log('wcv:insert-text', { impl: 'REAL', mode: 'remote', len: String(text || '').length, status: remoteRes.status });
-      return { ok: remoteRes.ok, impl: 'REAL', mode: 'remote', value: String(text || ''), status: remoteRes.status };
+    if (this._isDevboxRemote()) {
+      const remoteRes = await this._remoteApi('input', {
+        tabKey,
+        kind: 'text',
+        text: String(text || ''),
+      });
+      this._log('wcv:insert-text', { impl: 'REAL', mode: 'devbox-remote', len: String(text || '').length, status: remoteRes.status });
+      return { ok: remoteRes.ok, impl: 'REAL', mode: 'devbox-remote', value: String(text || ''), status: remoteRes.status };
     }
     const doc = this._getDoc();
     if (!doc) {
@@ -900,9 +1148,10 @@ if (typeof document !== 'undefined') {
 
 export function mountIntegratedBrowserWidget(container, opts = {}) {
   if (!container || typeof document === 'undefined') return null;
+  const initialMode = opts.mode === 'remote' ? 'devbox-remote' : (opts.mode || 'stomp-web');
   const wrap = document.createElement('div');
   wrap.className = 'csg-integrated-browser-widget';
-  wrap.dataset.browserMode = opts.mode === 'remote' ? 'remote' : 'local';
+  wrap.dataset.browserMode = initialMode;
   wrap.style.cssText = 'display:flex;flex-direction:column;width:100%;height:100%;min-height:320px;background:var(--background,#0c1f17);color:var(--foreground,#fbf3e4);';
   wrap.innerHTML =
     `<div style="display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--border,rgba(255,255,255,0.08));">` +
@@ -910,12 +1159,13 @@ export function mountIntegratedBrowserWidget(container, opts = {}) {
     `<button type="button" data-ibw-nav="forward" aria-label="Forward" style="width:26px;height:26px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:transparent;color:inherit;cursor:pointer;">&gt;</button>` +
     `<button type="button" data-ibw-nav="reload" aria-label="Reload" style="width:26px;height:26px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:transparent;color:inherit;cursor:pointer;">R</button>` +
     `<input type="text" data-ibw-url aria-label="Browser URL" placeholder="https://..." style="flex:1;min-width:0;height:26px;padding:0 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:rgba(0,0,0,0.22);color:inherit;font-size:12px;" />` +
-    `<button type="button" data-ibw-mode="local" style="height:26px;padding:0 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.08);color:inherit;font-size:11px;cursor:pointer;">Local</button>` +
-    `<button type="button" data-ibw-mode="remote" style="height:26px;padding:0 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:transparent;color:inherit;font-size:11px;cursor:pointer;">SSH: devbox</button>` +
-    `<span data-ibw-lease style="font-size:11px;opacity:0.8;white-space:nowrap;">Local | Interactive</span>` +
+    `<button type="button" data-ibw-mode="stomp-web" style="height:26px;padding:0 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.08);color:inherit;font-size:11px;cursor:pointer;">STOMP Web</button>` +
+    `<button type="button" data-ibw-mode="devbox-remote" style="height:26px;padding:0 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:transparent;color:inherit;font-size:11px;cursor:pointer;">SSH: devbox (Stream)</button>` +
+    `<button type="button" data-ibw-lease-btn hidden style="height:26px;padding:0 8px;border-radius:6px;border:1px solid rgba(47,113,227,0.45);background:rgba(47,113,227,0.16);color:inherit;font-size:11px;cursor:pointer;">Take Control</button>` +
+    `<span data-ibw-lease style="font-size:11px;opacity:0.8;white-space:nowrap;">STOMP Web</span>` +
     `</div>` +
     `<div data-ibw-stage tabindex="0" style="position:relative;flex:1;min-height:0;overflow:hidden;background:#0a0b0e;">` +
-    `<iframe data-ibw-iframe sandbox="allow-scripts allow-same-origin" style="width:100%;height:100%;border:0;background:#fff;"></iframe>` +
+    `<iframe data-ibw-iframe sandbox="allow-scripts allow-same-origin allow-forms allow-popups" style="width:100%;height:100%;border:0;background:#fff;"></iframe>` +
     `<canvas data-ibw-canvas hidden style="width:100%;height:100%;display:block;object-fit:contain;cursor:default;"></canvas>` +
     `<img data-ibw-frame alt="Remote browser frame" hidden style="width:100%;height:100%;object-fit:contain;user-select:none;" />` +
     `</div>`;
@@ -925,6 +1175,9 @@ export function mountIntegratedBrowserWidget(container, opts = {}) {
   const canvas = wrap.querySelector('[data-ibw-canvas]');
   const frameImg = wrap.querySelector('[data-ibw-frame]');
   const leaseEl = wrap.querySelector('[data-ibw-lease]');
+  const leaseBtn = wrap.querySelector('[data-ibw-lease-btn]');
+  const modeStompBtn = wrap.querySelector('[data-ibw-mode="stomp-web"]');
+  const modeDevboxBtn = wrap.querySelector('[data-ibw-mode="devbox-remote"]');
   const stage = wrap.querySelector('[data-ibw-stage]');
 
   const ctrl = new BrowserActuatorController({
@@ -934,17 +1187,29 @@ export function mountIntegratedBrowserWidget(container, opts = {}) {
     frameCanvasEl: canvas,
     frameImgEl: frameImg,
     leaseIndicatorEl: leaseEl,
-    mode: opts.mode || 'local',
+    leaseBtnEl: leaseBtn,
+    mode: initialMode,
     remoteBaseUrl: opts.remoteBaseUrl || 'https://cantseegravity.env.int.eli.gift',
     remoteSessionId: opts.remoteSessionId || 'devbox-default',
+    stompBaseUrl: opts.stompBaseUrl || '/stomp',
+    stompRelayUrl: opts.stompRelayUrl || 'wss://wisp.baby/',
     onLog: opts.onLog,
   });
 
-  if (ctrl.mode === 'local') {
-    iframe.srcdoc = DEFAULT_SANDBOX_SRCDOC;
+  const syncModeButtons = () => {
+    const isRemote = ctrl._isDevboxRemote();
+    if (modeStompBtn) modeStompBtn.style.background = isRemote ? 'transparent' : 'rgba(255,255,255,0.12)';
+    if (modeDevboxBtn) modeDevboxBtn.style.background = isRemote ? 'rgba(255,255,255,0.12)' : 'transparent';
+  };
+
+  if (ctrl._isDevboxRemote()) {
+    ctrl.setTransportMode('devbox-remote');
+    void ctrl.startRemoteStream('tab-1');
   } else {
-    ctrl.setTransportMode('remote');
+    ctrl.setTransportMode(ctrl.mode);
+    iframe.srcdoc = DEFAULT_SANDBOX_SRCDOC;
   }
+  syncModeButtons();
 
   wrap.querySelector('[data-ibw-nav="back"]')?.addEventListener('click', () => void ctrl.control('tab-1', 'goBack'));
   wrap.querySelector('[data-ibw-nav="forward"]')?.addEventListener('click', () => void ctrl.control('tab-1', 'goForward'));
@@ -955,14 +1220,21 @@ export function mountIntegratedBrowserWidget(container, opts = {}) {
       void ctrl.navigate('tab-1', urlInput.value);
     }
   });
-  wrap.querySelector('[data-ibw-mode="local"]')?.addEventListener('click', () => ctrl.setTransportMode('local'));
-  wrap.querySelector('[data-ibw-mode="remote"]')?.addEventListener('click', () => {
-    ctrl.setTransportMode('remote');
-    void ctrl.fetchRemoteFrame('tab-1');
+  modeStompBtn?.addEventListener('click', () => {
+    ctrl.setTransportMode('stomp-web');
+    syncModeButtons();
+  });
+  modeDevboxBtn?.addEventListener('click', () => {
+    ctrl.setTransportMode('devbox-remote');
+    syncModeButtons();
+    void ctrl.startRemoteStream('tab-1');
+  });
+  leaseBtn?.addEventListener('click', () => {
+    void ctrl.toggleControlLease();
   });
 
   const forwardPointer = (ev, type) => {
-    if (ctrl.mode !== 'remote') return;
+    if (!ctrl._isDevboxRemote()) return;
     const rect = stage.getBoundingClientRect();
     const x = Math.max(0, Math.round(ev.clientX - rect.left));
     const y = Math.max(0, Math.round(ev.clientY - rect.top));
@@ -974,7 +1246,7 @@ export function mountIntegratedBrowserWidget(container, opts = {}) {
   });
   stage.addEventListener('wheel', (ev) => forwardPointer(ev, 'mouseWheel'), { passive: true });
   stage.addEventListener('keydown', (ev) => {
-    if (ctrl.mode !== 'remote') return;
+    if (!ctrl._isDevboxRemote()) return;
     void ctrl.sendKey('tab-1', { key: ev.key, code: ev.code, metaKey: ev.metaKey, ctrlKey: ev.ctrlKey });
   });
 

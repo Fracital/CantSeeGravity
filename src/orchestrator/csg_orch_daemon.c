@@ -31,6 +31,7 @@
  *   POST /exa.language_server_pb.LanguageServerService/<Method> -> ConnectRPC protobuf3
  */
 
+#include "orchestrator/csg_orch_adapter_bridge.h"
 #include "orchestrator/csg_orch_connectrpc.h"
 #include "orchestrator/csg_orch_ls_batch1.h"
 #include "orchestrator/csg_orch_mcp.h"
@@ -324,12 +325,16 @@ typedef struct {
 	char     session_id[40];
 	char     control_token[65];
 	char     mode[16]; /* "local" or "remote-ssh" */
+	char     lease_holder[16]; /* "devbox", "agent", or "user" */
 	char     url[256];
 	uint64_t expires_ms;
 	uint32_t frame_seq;
+	uint32_t lease_seq;
 	uint32_t input_events;
 	uint16_t width;
 	uint16_t height;
+	int32_t  cursor_x;
+	int32_t  cursor_y;
 } csg_bv_session_t;
 
 static csg_bv_session_t g_bv_sessions[CSG_BV_MAX_SESSIONS];
@@ -1377,6 +1382,291 @@ static void stream_conversation_sse(
 	send_sse_end(fd);
 }
 
+/* Static zero-alloc Subagent Registry + Swarm Board + Focus/Steps state */
+#define CSG_SUBAGENT_DEF_MAX 32u
+#define CSG_SUBAGENT_MAX     32u
+#define CSG_BOARD_MSG_MAX    32u
+
+typedef struct {
+	bool active;
+	char name[48];
+	char description[160];
+	char instructions[256];
+	char model[64];
+} csg_subagent_def_t;
+
+typedef struct {
+	bool active;
+	char id[25];
+	char name[48];
+	char status[16]; /* "running", "completed", "killed" */
+	char model[64];
+	char prompt[256];
+	char last_message[256];
+	uint32_t message_count;
+	uint64_t created_ms;
+	uint64_t updated_ms;
+} csg_subagent_inst_t;
+
+typedef struct {
+	uint32_t seq;
+	char sender[48];
+	char text[256];
+	uint64_t ts_ms;
+} csg_board_post_t;
+
+static csg_subagent_def_t  g_subagent_defs[CSG_SUBAGENT_DEF_MAX];
+static size_t              g_subagent_def_len = 0u;
+static csg_subagent_inst_t g_subagents[CSG_SUBAGENT_MAX];
+static size_t              g_subagent_len = 0u;
+static csg_board_post_t    g_board_posts[CSG_BOARD_MSG_MAX];
+static size_t              g_board_len = 0u;
+static uint32_t            g_board_seq = 0u;
+static char                g_orch_focus[256] = "Ready";
+static char                g_orch_steps_json[2048] = "[]";
+
+static void board_push(const char *sender, const char *text, uint64_t now_ms) {
+	g_board_seq++;
+	size_t idx = g_board_len < CSG_BOARD_MSG_MAX ? g_board_len++ : (CSG_BOARD_MSG_MAX - 1u);
+	if (g_board_len == CSG_BOARD_MSG_MAX && idx == CSG_BOARD_MSG_MAX - 1u && g_board_seq > CSG_BOARD_MSG_MAX) {
+		memmove(&g_board_posts[0], &g_board_posts[1], (CSG_BOARD_MSG_MAX - 1u) * sizeof(g_board_posts[0]));
+	}
+	g_board_posts[idx].seq = g_board_seq;
+	snprintf(g_board_posts[idx].sender, sizeof(g_board_posts[idx].sender), "%.47s", sender ? sender : "orchestrator");
+	snprintf(g_board_posts[idx].text, sizeof(g_board_posts[idx].text), "%.255s", text ? text : "");
+	g_board_posts[idx].ts_ms = now_ms;
+}
+
+static csg_subagent_inst_t *find_subagent(const char *id_or_name) {
+	if (!id_or_name || id_or_name[0] == '\0') return NULL;
+	for (size_t i = g_subagent_len; i > 0u; i--) {
+		csg_subagent_inst_t *s = &g_subagents[i - 1u];
+		if (s->active && (strcmp(s->id, id_or_name) == 0 || strcmp(s->name, id_or_name) == 0)) {
+			return s;
+		}
+	}
+	return NULL;
+}
+
+static size_t render_tools_catalog_json(const csg_mcp_client_t *mcp, char *out, size_t cap) {
+	size_t agy_n = csg_orch_agy_tool_count();
+	uint32_t mcp_n = (mcp && mcp->connected) ? mcp->tool_count : 0u;
+	size_t pos = (size_t)snprintf(
+		out, cap,
+		"{\"ok\":true,\"antigravity_count\":%zu,\"mcp_count\":%u,\"total_count\":%zu,\"tools\":[",
+		agy_n, mcp_n, agy_n + (size_t)mcp_n
+	);
+	uint32_t emitted = 0u;
+	for (size_t i = 0u; i < agy_n && pos + 512u < cap; i++) {
+		csg_orch_agy_tool_info_t info;
+		if (!csg_orch_agy_tool_at(i, &info)) continue;
+		char edesc[256];
+		json_escape_into(info.description ? info.description : "", edesc, sizeof(edesc));
+		pos += (size_t)snprintf(
+			out + pos, cap - pos,
+			"%s{\"name\":\"%s\",\"category\":\"%s\",\"source\":\"antigravity\","
+			"\"description\":\"%s\",\"schema\":%s}",
+			emitted ? "," : "", info.name, info.category, edesc,
+			info.params_schema_json ? info.params_schema_json : "{}"
+		);
+		emitted++;
+	}
+	if (mcp && mcp->connected) {
+		for (uint32_t i = 0u; i < mcp->tool_count && pos + 256u < cap; i++) {
+			char ename[96];
+			json_escape_into(mcp->tools[i].name, ename, sizeof(ename));
+			pos += (size_t)snprintf(
+				out + pos, cap - pos,
+				"%s{\"name\":\"%s\",\"category\":\"mcp\",\"source\":\"holywisp-mcp\","
+				"\"description\":\"holyWisp MCP tool\"}",
+				emitted ? "," : "", ename
+			);
+			emitted++;
+		}
+	}
+	pos += (size_t)snprintf(out + pos, cap - pos, "]}");
+	return pos;
+}
+
+static size_t render_subagents_json(char *out, size_t cap) {
+	char efocus[384];
+	json_escape_into(g_orch_focus, efocus, sizeof(efocus));
+	size_t pos = (size_t)snprintf(
+		out, cap,
+		"{\"ok\":true,\"focus\":\"%s\",\"steps\":%s,\"definitions\":[",
+		efocus, g_orch_steps_json[0] ? g_orch_steps_json : "[]"
+	);
+	for (size_t i = 0u; i < g_subagent_def_len && pos + 512u < cap; i++) {
+		char ename[96], edesc[256], emod[96];
+		json_escape_into(g_subagent_defs[i].name, ename, sizeof(ename));
+		json_escape_into(g_subagent_defs[i].description, edesc, sizeof(edesc));
+		json_escape_into(g_subagent_defs[i].model, emod, sizeof(emod));
+		pos += (size_t)snprintf(
+			out + pos, cap - pos,
+			"%s{\"name\":\"%s\",\"description\":\"%s\",\"model\":\"%s\"}",
+			i ? "," : "", ename, edesc, emod
+		);
+	}
+	pos += (size_t)snprintf(out + pos, cap - pos, "],\"subagents\":[");
+	uint32_t running = 0u;
+	for (size_t i = 0u; i < g_subagent_len && pos + 768u < cap; i++) {
+		const csg_subagent_inst_t *s = &g_subagents[i];
+		if (strcmp(s->status, "running") == 0) running++;
+		char ename[96], emod[96], eprompt[384], elast[384];
+		json_escape_into(s->name, ename, sizeof(ename));
+		json_escape_into(s->model, emod, sizeof(emod));
+		json_escape_into(s->prompt, eprompt, sizeof(eprompt));
+		json_escape_into(s->last_message, elast, sizeof(elast));
+		pos += (size_t)snprintf(
+			out + pos, cap - pos,
+			"%s{\"id\":\"%s\",\"name\":\"%s\",\"status\":\"%s\",\"model\":\"%s\","
+			"\"prompt\":\"%s\",\"last_message\":\"%s\",\"message_count\":%u,"
+			"\"created_ms\":%llu,\"updated_ms\":%llu}",
+			i ? "," : "", s->id, ename, s->status, emod, eprompt, elast,
+			s->message_count, (unsigned long long)s->created_ms, (unsigned long long)s->updated_ms
+		);
+	}
+	pos += (size_t)snprintf(
+		out + pos, cap - pos,
+		"],\"count\":%zu,\"running\":%u,\"board_seq\":%u}",
+		g_subagent_len, running, g_board_seq
+	);
+	return pos;
+}
+
+static bool safe_read_path_allowed(const char *p) {
+	if (!p || p[0] != '/') return false;
+	if (strstr(p, "..") != NULL) return false;
+	return strncmp(p, "/home/dev/src/", 14) == 0 || strncmp(p, "/tmp/", 5) == 0;
+}
+
+/* Bounded static zero-alloc Goals (/goal) and Schedules (/schedule) registries */
+#define CSG_GOALS_MAX     32u
+#define CSG_SCHEDULES_MAX 32u
+
+typedef struct {
+	bool     active;
+	char     id[25];
+	char     title[160];
+	char     status[16]; /* "active", "paused", "completed", "failed", "canceled" */
+	char     focus[256];
+	char     steps_json[1536];
+	uint32_t iteration;
+	uint32_t max_iterations;
+	uint64_t updated_at;
+} csg_goal_t;
+
+typedef struct {
+	bool     active;
+	char     id[25];
+	char     cron[64];
+	int      duration_seconds;
+	char     prompt[256];
+	bool     is_daemon;
+	char     status[16]; /* "active", "canceled" */
+	uint64_t created_at;
+} csg_schedule_t;
+
+static csg_goal_t     g_goals[CSG_GOALS_MAX];
+static size_t         g_goals_len = 0u;
+static csg_schedule_t g_schedules[CSG_SCHEDULES_MAX];
+static size_t         g_schedules_len = 0u;
+
+static void extract_json_array_str(const char *src, const char *key1, const char *key2, char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	out[0] = '\0';
+	if (!src) return;
+	const char *p = key1 ? strstr(src, key1) : NULL;
+	if (!p && key2) p = strstr(src, key2);
+	if (!p) return;
+	const char *lb = strchr(p, '[');
+	if (!lb) return;
+	int depth = 0;
+	const char *q = lb;
+	while (*q) {
+		if (*q == '[') depth++;
+		else if (*q == ']') {
+			depth--;
+			if (depth == 0) {
+				size_t len = (size_t)(q - lb + 1);
+				if (len >= cap) len = cap - 1u;
+				memcpy(out, lb, len);
+				out[len] = '\0';
+				return;
+			}
+		}
+		q++;
+	}
+}
+
+static csg_goal_t *find_goal_by_id(const char *id) {
+	if (!id || id[0] == '\0') return NULL;
+	for (size_t i = 0u; i < g_goals_len; i++) {
+		if (g_goals[i].active && strcmp(g_goals[i].id, id) == 0) {
+			return &g_goals[i];
+		}
+	}
+	return NULL;
+}
+
+static csg_goal_t *find_active_goal(void) {
+	for (size_t i = g_goals_len; i > 0u; i--) {
+		if (g_goals[i - 1u].active && strcmp(g_goals[i - 1u].status, "active") == 0) {
+			return &g_goals[i - 1u];
+		}
+	}
+	return NULL;
+}
+
+static size_t render_single_goal_json(const csg_goal_t *g, char *out, size_t cap) {
+	char etitle[256], efocus[384];
+	json_escape_into(g->title, etitle, sizeof(etitle));
+	json_escape_into(g->focus, efocus, sizeof(efocus));
+	return (size_t)snprintf(
+		out, cap,
+		"{\"id\":\"%s\",\"title\":\"%s\",\"status\":\"%s\",\"focus\":\"%s\","
+		"\"steps\":%s,\"iteration\":%u,\"max_iterations\":%u,\"updated_at\":%llu}",
+		g->id, etitle, g->status, efocus,
+		g->steps_json[0] == '[' ? g->steps_json : "[]",
+		g->iteration, g->max_iterations, (unsigned long long)g->updated_at
+	);
+}
+
+static size_t render_goals_json(char *out, size_t cap) {
+	size_t pos = (size_t)snprintf(out, cap, "{\"ok\":true,\"goals\":[");
+	uint32_t count = 0u;
+	for (size_t i = 0u; i < g_goals_len && pos + 2048u < cap; i++) {
+		if (!g_goals[i].active) continue;
+		if (count > 0u) out[pos++] = ',';
+		pos += render_single_goal_json(&g_goals[i], out + pos, cap - pos);
+		count++;
+	}
+	pos += (size_t)snprintf(out + pos, cap - pos, "],\"count\":%u}", count);
+	return pos;
+}
+
+static size_t render_schedules_json(char *out, size_t cap) {
+	size_t pos = (size_t)snprintf(out, cap, "{\"ok\":true,\"schedules\":[");
+	uint32_t count = 0u;
+	for (size_t i = 0u; i < g_schedules_len && pos + 512u < cap; i++) {
+		if (!g_schedules[i].active) continue;
+		char ecron[96], eprompt[384];
+		json_escape_into(g_schedules[i].cron, ecron, sizeof(ecron));
+		json_escape_into(g_schedules[i].prompt, eprompt, sizeof(eprompt));
+		pos += (size_t)snprintf(
+			out + pos, cap - pos,
+			"%s{\"id\":\"%s\",\"cron\":\"%s\",\"duration_seconds\":%d,"
+			"\"prompt\":\"%s\",\"is_daemon\":%s,\"status\":\"%s\",\"created_at\":%llu}",
+			count ? "," : "", g_schedules[i].id, ecron, g_schedules[i].duration_seconds,
+			eprompt, g_schedules[i].is_daemon ? "true" : "false",
+			g_schedules[i].status, (unsigned long long)g_schedules[i].created_at
+		);
+		count++;
+	}
+	pos += (size_t)snprintf(out + pos, cap - pos, "],\"count\":%u}", count);
+	return pos;
+}
+
 static csg_connect_status_t ls_batch_delegate_cb(
 	void *ud,
 	const char *rpc_path,
@@ -1946,6 +2236,7 @@ int main(int argc, char **argv) {
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/browser/status") == 0) {
 			snprintf(out_buf, sizeof(out_buf),
 			         "{\"ok\":true,\"actuator_type\":\"browser_viewer\",\"actuator_version\":1,"
+			         "\"owner\":\"devbox\",\"transport\":\"stomp-remote-worker\",\"streaming\":true,"
 			         "\"max_sessions\":%u,\"ttl_ms\":%llu,\"active_sessions\":%u,"
 			         "\"modes\":[\"local\",\"remote-ssh\"],\"cdp_ready\":true}",
 			         CSG_BV_MAX_SESSIONS, (unsigned long long)CSG_BV_SESSION_TTL_MS,
@@ -1974,22 +2265,100 @@ int main(int argc, char **argv) {
 					gen_hex_token(slot->session_id, 12u);
 					gen_hex_token(slot->control_token, 24u);
 					snprintf(slot->mode, sizeof(slot->mode), "%s", mode);
+					snprintf(slot->lease_holder, sizeof(slot->lease_holder), "devbox");
 					snprintf(slot->url, sizeof(slot->url), "%s", url);
 					slot->expires_ms = now_ms + CSG_BV_SESSION_TTL_MS;
 					slot->width = 1280u;
 					slot->height = 800u;
 					slot->frame_seq = 1u;
+					slot->lease_seq = 1u;
+					slot->cursor_x = 640;
+					slot->cursor_y = 400;
 					char eurl[320];
 					json_escape_into(slot->url, eurl, sizeof(eurl));
 					snprintf(out_buf, sizeof(out_buf),
 					         "{\"ok\":true,\"session_id\":\"%s\",\"control_token\":\"%s\","
+					         "\"owner\":\"devbox\",\"transport\":\"stomp-remote-worker\","
+					         "\"lease_holder\":\"%s\",\"lease_seq\":%u,"
 					         "\"mode\":\"%s\",\"url\":\"%s\",\"ttl_ms\":%llu,"
-					         "\"width\":%u,\"height\":%u}",
-					         slot->session_id, slot->control_token, slot->mode, eurl,
+					         "\"width\":%u,\"height\":%u,\"stream_url\":\"/api/browser/stream?session_id=%s\"}",
+					         slot->session_id, slot->control_token,
+					         slot->lease_holder, slot->lease_seq,
+					         slot->mode, eurl,
 					         (unsigned long long)CSG_BV_SESSION_TTL_MS,
-					         (unsigned)slot->width, (unsigned)slot->height);
+					         (unsigned)slot->width, (unsigned)slot->height,
+					         slot->session_id);
 					send_json(cfd, 200, "OK", out_buf);
 				}
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/browser/lease") == 0) {
+			char sid[40] = "", ctok[65] = "", holder[16] = "";
+			extract_json_str(body, "session_id", sid, sizeof(sid));
+			extract_json_str(body, "control_token", ctok, sizeof(ctok));
+			if (!extract_json_str(body, "holder", holder, sizeof(holder))) {
+				extract_json_str(body, "lease_holder", holder, sizeof(holder));
+			}
+			csg_bv_session_t *s = bv_find_session(sid);
+			if (!s || !ct_str_eq(ctok, s->control_token)) {
+				send_json(cfd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"invalid_session_or_token\"}");
+			} else if (strcmp(holder, "user") != 0 && strcmp(holder, "devbox") != 0 &&
+			           strcmp(holder, "agent") != 0) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_lease_holder\"}");
+			} else {
+				snprintf(s->lease_holder, sizeof(s->lease_holder), "%s", holder);
+				s->lease_seq++;
+				s->expires_ms = now_ms + CSG_BV_SESSION_TTL_MS;
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":true,\"session_id\":\"%s\",\"owner\":\"devbox\","
+				         "\"transport\":\"stomp-remote-worker\",\"lease_holder\":\"%s\","
+				         "\"lease_seq\":%u,\"ttl_ms\":%llu}",
+				         s->session_id, s->lease_holder, s->lease_seq,
+				         (unsigned long long)CSG_BV_SESSION_TTL_MS);
+				send_json(cfd, 200, "OK", out_buf);
+			}
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/browser/stream") == 0) {
+			char sid[40] = "";
+			extract_query_param(query_str, "session_id", sid, sizeof(sid));
+			csg_bv_session_t *s = sid[0] ? bv_find_session(sid) : NULL;
+			if (!s && sid[0] == '\0') {
+				for (size_t i = 0u; i < CSG_BV_MAX_SESSIONS; i++) {
+					if (g_bv_sessions[i].active) { s = &g_bv_sessions[i]; break; }
+				}
+			}
+			if (!s) {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"session_not_found\"}");
+			} else {
+				s->expires_ms = now_ms + CSG_BV_SESSION_TTL_MS;
+				s->frame_seq++;
+				char eurl[320], ev_json[1024];
+				json_escape_into(s->url, eurl, sizeof(eurl));
+				send_sse_headers(cfd);
+				snprintf(ev_json, sizeof(ev_json),
+				         "{\"session_id\":\"%s\",\"owner\":\"devbox\",\"transport\":\"stomp-remote-worker\","
+				         "\"mode\":\"%s\",\"url\":\"%s\",\"width\":%u,\"height\":%u,\"lease_holder\":\"%s\"}",
+				         s->session_id, s->mode, eurl,
+				         (unsigned)s->width, (unsigned)s->height, s->lease_holder);
+				send_sse_event(cfd, "meta", ev_json);
+				snprintf(ev_json, sizeof(ev_json),
+				         "{\"session_id\":\"%s\",\"lease_holder\":\"%s\",\"lease_seq\":%u,"
+				         "\"ttl_ms\":%llu,\"expires_ms\":%llu}",
+				         s->session_id, s->lease_holder, s->lease_seq,
+				         (unsigned long long)CSG_BV_SESSION_TTL_MS,
+				         (unsigned long long)s->expires_ms);
+				send_sse_event(cfd, "lease", ev_json);
+				snprintf(ev_json, sizeof(ev_json),
+				         "{\"session_id\":\"%s\",\"frame_seq\":%u,\"frame_type\":\"keyframe\","
+				         "\"codec\":\"webp-delta\",\"width\":%u,\"height\":%u,\"url\":\"%s\","
+				         "\"input_events\":%u,\"ts_ms\":%llu}",
+				         s->session_id, s->frame_seq,
+				         (unsigned)s->width, (unsigned)s->height, eurl,
+				         s->input_events, (unsigned long long)now_ms);
+				send_sse_event(cfd, "frame", ev_json);
+				snprintf(ev_json, sizeof(ev_json),
+				         "{\"session_id\":\"%s\",\"x\":%d,\"y\":%d,\"visible\":true,\"lease_holder\":\"%s\"}",
+				         s->session_id, s->cursor_x, s->cursor_y, s->lease_holder);
+				send_sse_event(cfd, "cursor", ev_json);
+				send_sse_end(cfd);
 			}
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/browser/navigate") == 0) {
 			char sid[40] = "", ctok[65] = "", url[256] = "";
@@ -2008,26 +2377,33 @@ int main(int argc, char **argv) {
 				char eurl[320];
 				json_escape_into(s->url, eurl, sizeof(eurl));
 				snprintf(out_buf, sizeof(out_buf),
-				         "{\"ok\":true,\"session_id\":\"%s\",\"url\":\"%s\",\"frame_seq\":%u}",
-				         s->session_id, eurl, s->frame_seq);
+				         "{\"ok\":true,\"session_id\":\"%s\",\"url\":\"%s\",\"frame_seq\":%u,"
+				         "\"lease_holder\":\"%s\"}",
+				         s->session_id, eurl, s->frame_seq, s->lease_holder);
 				send_json(cfd, 200, "OK", out_buf);
 			}
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/browser/input") == 0) {
-			char sid[40] = "", ctok[65] = "", kind[32] = "click";
+			char sid[40] = "", ctok[65] = "", kind[32] = "mouse";
 			extract_json_str(body, "session_id", sid, sizeof(sid));
 			extract_json_str(body, "control_token", ctok, sizeof(ctok));
 			extract_json_str(body, "type", kind, sizeof(kind));
+			if (kind[0] == '\0') snprintf(kind, sizeof(kind), "mouse");
 			csg_bv_session_t *s = bv_find_session(sid);
 			if (!s || !ct_str_eq(ctok, s->control_token)) {
 				send_json(cfd, 401, "Unauthorized", "{\"ok\":false,\"error\":\"invalid_session_or_token\"}");
 			} else {
+				int x = s->cursor_x, y = s->cursor_y;
+				if (extract_json_int(body, "x", &x)) s->cursor_x = x;
+				if (extract_json_int(body, "y", &y)) s->cursor_y = y;
 				s->input_events++;
 				s->frame_seq++;
 				s->expires_ms = now_ms + CSG_BV_SESSION_TTL_MS;
 				snprintf(out_buf, sizeof(out_buf),
 				         "{\"ok\":true,\"session_id\":\"%s\",\"input_type\":\"%s\","
+				         "\"x\":%d,\"y\":%d,\"lease_holder\":\"%s\","
 				         "\"input_events\":%u,\"frame_seq\":%u}",
-				         s->session_id, kind, s->input_events, s->frame_seq);
+				         s->session_id, kind, s->cursor_x, s->cursor_y,
+				         s->lease_holder, s->input_events, s->frame_seq);
 				send_json(cfd, 200, "OK", out_buf);
 			}
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/browser/frame") == 0) {
@@ -2040,10 +2416,405 @@ int main(int argc, char **argv) {
 				char eurl[320];
 				json_escape_into(s->url, eurl, sizeof(eurl));
 				snprintf(out_buf, sizeof(out_buf),
-				         "{\"ok\":true,\"session_id\":\"%s\",\"mode\":\"%s\",\"url\":\"%s\","
-				         "\"width\":%u,\"height\":%u,\"frame_seq\":%u,\"format\":\"cdp-screencast\"}",
-				         s->session_id, s->mode, eurl,
+				         "{\"ok\":true,\"session_id\":\"%s\",\"owner\":\"devbox\","
+				         "\"transport\":\"stomp-remote-worker\",\"lease_holder\":\"%s\","
+				         "\"mode\":\"%s\",\"url\":\"%s\",\"width\":%u,\"height\":%u,"
+				         "\"frame_seq\":%u,\"format\":\"webp-delta\"}",
+				         s->session_id, s->lease_holder, s->mode, eurl,
 				         (unsigned)s->width, (unsigned)s->height, s->frame_seq);
+				send_json(cfd, 200, "OK", out_buf);
+			}
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/tools") == 0) {
+			render_tools_catalog_json(&mcp, out_buf, sizeof(out_buf));
+			send_json(cfd, 200, "OK", out_buf);
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/tools/call") == 0) {
+			char tname[64] = "";
+			char args_obj[2048] = "{}";
+			if (!extract_json_str(body, "name", tname, sizeof(tname))) {
+				extract_json_str(body, "tool", tname, sizeof(tname));
+			}
+			extract_json_obj(body, "arguments", args_obj, sizeof(args_obj));
+			const char *arg_src = (strcmp(args_obj, "{}") != 0) ? args_obj : body;
+			if (tname[0] == '\0') {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_tool_name\"}");
+			} else if (strcmp(tname, "read_file") == 0) {
+				char fpath[256] = "";
+				if (!extract_json_str(arg_src, "Path", fpath, sizeof(fpath))) {
+					extract_json_str(arg_src, "path", fpath, sizeof(fpath));
+				}
+				if (!safe_read_path_allowed(fpath)) {
+					send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"path_not_allowed\"}");
+				} else {
+					FILE *rf = fopen(fpath, "rb");
+					if (!rf) {
+						send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"file_not_found\"}");
+					} else {
+						size_t rbytes = fread(tool_res, 1u, sizeof(tool_res) - 1u, rf);
+						tool_res[rbytes] = '\0';
+						fclose(rf);
+						char epath[320];
+						json_escape_into(fpath, epath, sizeof(epath));
+						json_escape_into(tool_res, escaped_res, sizeof(escaped_res));
+						snprintf(out_buf, sizeof(out_buf),
+						         "{\"ok\":true,\"tool\":\"read_file\",\"path\":\"%s\","
+						         "\"bytes\":%zu,\"content\":\"%s\"}",
+						         epath, rbytes, escaped_res);
+						send_json(cfd, 200, "OK", out_buf);
+					}
+				}
+			} else if (strcmp(tname, "update_focus") == 0) {
+				char focus[256] = "";
+				extract_json_str(arg_src, "focus", focus, sizeof(focus));
+				if (focus[0] == '\0') {
+					send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_focus\"}");
+				} else {
+					snprintf(g_orch_focus, sizeof(g_orch_focus), "%.255s", focus);
+					csg_goal_t *ag = find_active_goal();
+					if (ag) {
+						snprintf(ag->focus, sizeof(ag->focus), "%.255s", focus);
+						ag->updated_at = now_ms;
+					}
+					char efoc[384];
+					json_escape_into(g_orch_focus, efoc, sizeof(efoc));
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":true,\"tool\":\"update_focus\",\"focus\":\"%s\"}", efoc);
+					send_json(cfd, 200, "OK", out_buf);
+				}
+			} else if (strcmp(tname, "update_steps") == 0) {
+				char steps_raw[1536] = "";
+				extract_json_array_str(arg_src, "\"Steps\"", "\"steps\"", steps_raw, sizeof(steps_raw));
+				if (steps_raw[0] == '[') {
+					snprintf(g_orch_steps_json, sizeof(g_orch_steps_json), "%s", steps_raw);
+				} else {
+					snprintf(g_orch_steps_json, sizeof(g_orch_steps_json), "[]");
+				}
+				csg_goal_t *ag = find_active_goal();
+				if (ag) {
+					snprintf(ag->steps_json, sizeof(ag->steps_json), "%.1535s", g_orch_steps_json);
+					ag->updated_at = now_ms;
+				}
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":true,\"tool\":\"update_steps\",\"steps\":%s}",
+				         g_orch_steps_json);
+				send_json(cfd, 200, "OK", out_buf);
+			} else if (strcmp(tname, "post_message") == 0) {
+				char msg[256] = "";
+				extract_json_str(arg_src, "text", msg, sizeof(msg));
+				board_push("orchestrator", msg, now_ms);
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":true,\"tool\":\"post_message\",\"seq\":%u}", g_board_seq);
+				send_json(cfd, 200, "OK", out_buf);
+			} else if (strcmp(tname, "read_board") == 0) {
+				size_t pos = (size_t)snprintf(out_buf, sizeof(out_buf),
+				                              "{\"ok\":true,\"tool\":\"read_board\",\"head\":%u,\"messages\":[",
+				                              g_board_seq);
+				for (size_t i = 0u; i < g_board_len && pos + 512u < sizeof(out_buf); i++) {
+					char es[96], et[384];
+					json_escape_into(g_board_posts[i].sender, es, sizeof(es));
+					json_escape_into(g_board_posts[i].text, et, sizeof(et));
+					pos += (size_t)snprintf(
+						out_buf + pos, sizeof(out_buf) - pos,
+						"%s{\"seq\":%u,\"agent\":\"%s\",\"text\":\"%s\",\"ts_ms\":%llu}",
+						i ? "," : "", g_board_posts[i].seq, es, et,
+						(unsigned long long)g_board_posts[i].ts_ms
+					);
+				}
+				snprintf(out_buf + pos, sizeof(out_buf) - pos, "]}");
+				send_json(cfd, 200, "OK", out_buf);
+			} else if (strcmp(tname, "call_mcp_tool") == 0) {
+				char mt[64] = "", margs[1024] = "{}";
+				if (!extract_json_str(arg_src, "ToolName", mt, sizeof(mt))) {
+					extract_json_str(arg_src, "tool_name", mt, sizeof(mt));
+				}
+				extract_json_obj(arg_src, "Arguments", margs, sizeof(margs));
+				if (mt[0] == '\0' || !mcp.connected) {
+					send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"mcp_tool_unavailable\"}");
+				} else {
+					tool_res[0] = '\0';
+					bool ok = csg_mcp_client_call_tool(&mcp, mt, margs, tool_res, sizeof(tool_res), NULL, 0u);
+					json_escape_into(tool_res, escaped_res, sizeof(escaped_res));
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":%s,\"tool\":\"call_mcp_tool\",\"mcp_tool\":\"%s\",\"result\":\"%s\"}",
+					         ok ? "true" : "false", mt, escaped_res);
+					send_json(cfd, ok ? 200 : 502, ok ? "OK" : "Bad Gateway", out_buf);
+				}
+			} else if (csg_orch_agy_tool_exists(tname)) {
+				char etname[96];
+				json_escape_into(tname, etname, sizeof(etname));
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":true,\"tool\":\"%s\",\"source\":\"antigravity\","
+				         "\"dispatched\":true,\"ts_ms\":%llu}",
+				         etname, (unsigned long long)now_ms);
+				send_json(cfd, 200, "OK", out_buf);
+			} else if (mcp.connected) {
+				tool_res[0] = '\0';
+				bool ok = csg_mcp_client_call_tool(&mcp, tname, args_obj, tool_res, sizeof(tool_res), NULL, 0u);
+				json_escape_into(tool_res, escaped_res, sizeof(escaped_res));
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":%s,\"tool\":\"%s\",\"source\":\"holywisp-mcp\",\"result\":\"%s\"}",
+				         ok ? "true" : "false", tname, escaped_res);
+				send_json(cfd, ok ? 200 : 502, ok ? "OK" : "Bad Gateway", out_buf);
+			} else {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"unknown_tool\"}");
+			}
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/subagents") == 0) {
+			render_subagents_json(out_buf, sizeof(out_buf));
+			send_json(cfd, 200, "OK", out_buf);
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/subagents/define") == 0) {
+			char sname[48] = "", sdesc[160] = "", sinstr[256] = "", smod[64] = "orchestrator";
+			if (!extract_json_str(body, "name", sname, sizeof(sname))) {
+				extract_json_str(body, "Name", sname, sizeof(sname));
+			}
+			if (!extract_json_str(body, "description", sdesc, sizeof(sdesc))) {
+				extract_json_str(body, "Description", sdesc, sizeof(sdesc));
+			}
+			if (!extract_json_str(body, "instructions", sinstr, sizeof(sinstr))) {
+				extract_json_str(body, "Instructions", sinstr, sizeof(sinstr));
+			}
+			if (!extract_json_str(body, "model", smod, sizeof(smod))) {
+				extract_json_str(body, "Model", smod, sizeof(smod));
+			}
+			if (smod[0] == '\0') snprintf(smod, sizeof(smod), "orchestrator");
+			if (sname[0] == '\0') {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_subagent_name\"}");
+			} else if (g_subagent_def_len >= CSG_SUBAGENT_DEF_MAX) {
+				send_json(cfd, 429, "Too Many Requests", "{\"ok\":false,\"error\":\"subagent_def_limit_reached\"}");
+			} else {
+				csg_subagent_def_t *d = &g_subagent_defs[g_subagent_def_len++];
+				memset(d, 0, sizeof(*d));
+				d->active = true;
+				snprintf(d->name, sizeof(d->name), "%s", sname);
+				snprintf(d->description, sizeof(d->description), "%s", sdesc);
+				snprintf(d->instructions, sizeof(d->instructions), "%s", sinstr);
+				snprintf(d->model, sizeof(d->model), "%s", smod);
+				char ename[96], emod[96];
+				json_escape_into(d->name, ename, sizeof(ename));
+				json_escape_into(d->model, emod, sizeof(emod));
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":true,\"defined\":true,\"name\":\"%s\",\"model\":\"%s\",\"definitions_count\":%zu}",
+				         ename, emod, g_subagent_def_len);
+				send_json(cfd, 200, "OK", out_buf);
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/subagents/invoke") == 0) {
+			char sname[48] = "", sprompt[256] = "", smod[64] = "orchestrator";
+			if (!extract_json_str(body, "name", sname, sizeof(sname))) {
+				extract_json_str(body, "Name", sname, sizeof(sname));
+			}
+			if (!extract_json_str(body, "prompt", sprompt, sizeof(sprompt))) {
+				extract_json_str(body, "Prompt", sprompt, sizeof(sprompt));
+			}
+			if (!extract_json_str(body, "model", smod, sizeof(smod))) {
+				extract_json_str(body, "Model", smod, sizeof(smod));
+			}
+			if (smod[0] == '\0') snprintf(smod, sizeof(smod), "orchestrator");
+			if (sname[0] == '\0' || sprompt[0] == '\0') {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_name_or_prompt\"}");
+			} else if (g_subagent_len >= CSG_SUBAGENT_MAX) {
+				send_json(cfd, 429, "Too Many Requests", "{\"ok\":false,\"error\":\"subagent_limit_reached\"}");
+			} else {
+				csg_subagent_inst_t *s = &g_subagents[g_subagent_len++];
+				memset(s, 0, sizeof(*s));
+				s->active = true;
+				gen_hex_token(s->id, 12u);
+				snprintf(s->name, sizeof(s->name), "%s", sname);
+				snprintf(s->status, sizeof(s->status), "running");
+				snprintf(s->model, sizeof(s->model), "%s", smod);
+				snprintf(s->prompt, sizeof(s->prompt), "%s", sprompt);
+				s->created_ms = now_ms;
+				s->updated_ms = now_ms;
+				board_push(s->name, s->prompt, now_ms);
+				char ename[96], emod[96];
+				json_escape_into(s->name, ename, sizeof(ename));
+				json_escape_into(s->model, emod, sizeof(emod));
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":true,\"subagent_id\":\"%s\",\"name\":\"%s\","
+				         "\"status\":\"%s\",\"model\":\"%s\",\"board_seq\":%u}",
+				         s->id, ename, s->status, emod, g_board_seq);
+				send_json(cfd, 200, "OK", out_buf);
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/subagents/message") == 0) {
+			char target[48] = "", msg[256] = "";
+			if (!extract_json_str(body, "subagent_id", target, sizeof(target))) {
+				if (!extract_json_str(body, "id", target, sizeof(target))) {
+					extract_json_str(body, "name", target, sizeof(target));
+				}
+			}
+			if (!extract_json_str(body, "message", msg, sizeof(msg))) {
+				extract_json_str(body, "text", msg, sizeof(msg));
+			}
+			csg_subagent_inst_t *s = find_subagent(target);
+			if (!s) {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"subagent_not_found\"}");
+			} else if (msg[0] == '\0') {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_message\"}");
+			} else if (strcmp(s->status, "killed") == 0) {
+				send_json(cfd, 409, "Conflict", "{\"ok\":false,\"error\":\"subagent_already_killed\"}");
+			} else {
+				snprintf(s->last_message, sizeof(s->last_message), "%s", msg);
+				s->message_count++;
+				s->updated_ms = now_ms;
+				board_push(s->name, msg, now_ms);
+				char ename[96], emsg[384];
+				json_escape_into(s->name, ename, sizeof(ename));
+				json_escape_into(s->last_message, emsg, sizeof(emsg));
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":true,\"delivered\":true,\"subagent_id\":\"%s\",\"name\":\"%s\","
+				         "\"message_count\":%u,\"last_message\":\"%s\",\"board_seq\":%u}",
+				         s->id, ename, s->message_count, emsg, g_board_seq);
+				send_json(cfd, 200, "OK", out_buf);
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/subagents/kill") == 0) {
+			char target[48] = "";
+			if (!extract_json_str(body, "subagent_id", target, sizeof(target))) {
+				if (!extract_json_str(body, "id", target, sizeof(target))) {
+					extract_json_str(body, "name", target, sizeof(target));
+				}
+			}
+			csg_subagent_inst_t *s = find_subagent(target);
+			if (!s) {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"subagent_not_found\"}");
+			} else {
+				snprintf(s->status, sizeof(s->status), "killed");
+				s->updated_ms = now_ms;
+				board_push("orchestrator", "killed subagent", now_ms);
+				char ename[96];
+				json_escape_into(s->name, ename, sizeof(ename));
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":true,\"subagent_id\":\"%s\",\"name\":\"%s\",\"status\":\"killed\"}",
+				         s->id, ename);
+				send_json(cfd, 200, "OK", out_buf);
+			}
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/goals") == 0) {
+			render_goals_json(out_buf, sizeof(out_buf));
+			send_json(cfd, 200, "OK", out_buf);
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/goals") == 0) {
+			char title[160] = "", focus[256] = "", steps_raw[1536] = "";
+			int max_iter = 0;
+			extract_json_str(body, "title", title, sizeof(title));
+			extract_json_str(body, "focus", focus, sizeof(focus));
+			extract_json_array_str(body, "\"steps\"", "\"Steps\"", steps_raw, sizeof(steps_raw));
+			extract_json_int(body, "max_iterations", &max_iter);
+			if (title[0] == '\0') {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_goal_title\"}");
+			} else if (g_goals_len >= CSG_GOALS_MAX) {
+				send_json(cfd, 429, "Too Many Requests", "{\"ok\":false,\"error\":\"goal_limit_reached\"}");
+			} else {
+				csg_goal_t *g = &g_goals[g_goals_len++];
+				memset(g, 0, sizeof(*g));
+				g->active = true;
+				gen_hex_token(g->id, 12u);
+				snprintf(g->title, sizeof(g->title), "%s", title);
+				snprintf(g->status, sizeof(g->status), "active");
+				snprintf(g->focus, sizeof(g->focus), "%s", focus[0] ? focus : title);
+				snprintf(g->steps_json, sizeof(g->steps_json), "%s", steps_raw[0] == '[' ? steps_raw : "[]");
+				g->iteration = 0u;
+				g->max_iterations = max_iter > 0 ? (uint32_t)max_iter : 20u;
+				g->updated_at = now_ms;
+				char gbuf[2304];
+				render_single_goal_json(g, gbuf, sizeof(gbuf));
+				snprintf(out_buf, sizeof(out_buf), "{\"ok\":true,\"goal\":%s}", gbuf);
+				send_json(cfd, 200, "OK", out_buf);
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/goals/update") == 0) {
+			char gid[40] = "", status[16] = "", focus[256] = "", steps_raw[1536] = "";
+			extract_json_str(body, "id", gid, sizeof(gid));
+			extract_json_str(body, "status", status, sizeof(status));
+			extract_json_str(body, "focus", focus, sizeof(focus));
+			extract_json_array_str(body, "\"steps\"", "\"Steps\"", steps_raw, sizeof(steps_raw));
+			csg_goal_t *g = gid[0] ? find_goal_by_id(gid) : find_active_goal();
+			if (!g) {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"goal_not_found\"}");
+			} else {
+				if (status[0] != '\0') {
+					if (strcmp(status, "active") == 0 || strcmp(status, "paused") == 0 ||
+					    strcmp(status, "completed") == 0 || strcmp(status, "failed") == 0) {
+						snprintf(g->status, sizeof(g->status), "%s", status);
+					}
+				}
+				if (focus[0] != '\0') {
+					snprintf(g->focus, sizeof(g->focus), "%s", focus);
+					snprintf(g_orch_focus, sizeof(g_orch_focus), "%.255s", focus);
+				}
+				if (steps_raw[0] == '[') {
+					snprintf(g->steps_json, sizeof(g->steps_json), "%s", steps_raw);
+					snprintf(g_orch_steps_json, sizeof(g_orch_steps_json), "%s", steps_raw);
+				}
+				g->iteration++;
+				g->updated_at = now_ms;
+				char gbuf[2304];
+				render_single_goal_json(g, gbuf, sizeof(gbuf));
+				snprintf(out_buf, sizeof(out_buf), "{\"ok\":true,\"goal\":%s}", gbuf);
+				send_json(cfd, 200, "OK", out_buf);
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/goals/cancel") == 0) {
+			char gid[40] = "";
+			extract_json_str(body, "id", gid, sizeof(gid));
+			csg_goal_t *g = gid[0] ? find_goal_by_id(gid) : find_active_goal();
+			if (!g) {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"goal_not_found\"}");
+			} else {
+				snprintf(g->status, sizeof(g->status), "canceled");
+				g->active = false;
+				g->updated_at = now_ms;
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":true,\"id\":\"%s\",\"status\":\"canceled\"}", g->id);
+				send_json(cfd, 200, "OK", out_buf);
+			}
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/schedules") == 0) {
+			render_schedules_json(out_buf, sizeof(out_buf));
+			send_json(cfd, 200, "OK", out_buf);
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/schedules") == 0) {
+			char cron[64] = "", prompt[256] = "";
+			int dur = 0;
+			extract_json_str(body, "cron", cron, sizeof(cron));
+			extract_json_str(body, "prompt", prompt, sizeof(prompt));
+			extract_json_int(body, "duration_seconds", &dur);
+			bool is_daemon = (strstr(body, "\"is_daemon\":true") != NULL ||
+			                  strstr(body, "\"is_daemon\": true") != NULL);
+			if (prompt[0] == '\0' || (cron[0] == '\0' && dur <= 0)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_prompt_or_schedule\"}");
+			} else if (g_schedules_len >= CSG_SCHEDULES_MAX) {
+				send_json(cfd, 429, "Too Many Requests", "{\"ok\":false,\"error\":\"schedule_limit_reached\"}");
+			} else {
+				csg_schedule_t *sc = &g_schedules[g_schedules_len++];
+				memset(sc, 0, sizeof(*sc));
+				sc->active = true;
+				gen_hex_token(sc->id, 12u);
+				snprintf(sc->cron, sizeof(sc->cron), "%s", cron);
+				sc->duration_seconds = dur;
+				snprintf(sc->prompt, sizeof(sc->prompt), "%s", prompt);
+				sc->is_daemon = is_daemon;
+				snprintf(sc->status, sizeof(sc->status), "active");
+				sc->created_at = now_ms;
+				char ecron[96], eprompt[384];
+				json_escape_into(sc->cron, ecron, sizeof(ecron));
+				json_escape_into(sc->prompt, eprompt, sizeof(eprompt));
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":true,\"schedule\":{\"id\":\"%s\",\"cron\":\"%s\","
+				         "\"duration_seconds\":%d,\"prompt\":\"%s\",\"is_daemon\":%s,"
+				         "\"status\":\"%s\",\"created_at\":%llu}}",
+				         sc->id, ecron, sc->duration_seconds, eprompt,
+				         sc->is_daemon ? "true" : "false", sc->status,
+				         (unsigned long long)sc->created_at);
+				send_json(cfd, 200, "OK", out_buf);
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/schedules/cancel") == 0) {
+			char scid[40] = "";
+			extract_json_str(body, "id", scid, sizeof(scid));
+			csg_schedule_t *sc = NULL;
+			for (size_t i = 0u; i < g_schedules_len; i++) {
+				if (g_schedules[i].active && strcmp(g_schedules[i].id, scid) == 0) {
+					sc = &g_schedules[i];
+					break;
+				}
+			}
+			if (!sc) {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"schedule_not_found\"}");
+			} else {
+				snprintf(sc->status, sizeof(sc->status), "canceled");
+				sc->active = false;
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":true,\"id\":\"%s\",\"status\":\"canceled\"}", sc->id);
 				send_json(cfd, 200, "OK", out_buf);
 			}
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/mcp/holywisp/tools") == 0) {

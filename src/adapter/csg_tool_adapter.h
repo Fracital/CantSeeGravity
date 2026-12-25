@@ -163,4 +163,17 @@ int csg_adapter_to_native_call_for_model(
     csg_tool_call_t *out_native
 );
 
+/* Complete 24-tool Antigravity native declaration table (1:1 names & schemas). */
+#define CSG_AGY_TOOL_COUNT 24u
+
+typedef struct csg_agy_tool_spec {
+    const char *name;
+    const char *category;
+    const char *description;
+    const char *params_schema_json;
+} csg_agy_tool_spec_t;
+
+const csg_agy_tool_spec_t *csg_adapter_agy_tools(size_t *out_count);
+const csg_agy_tool_spec_t *csg_adapter_find_agy_tool(const char *name);
+
 #endif

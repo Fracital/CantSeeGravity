@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T10:16:38.918Z",
+  "generated_at": "2026-12-25T10:49:32.888Z",
   "target_url": "https://cantseegravity.int.eli.gift/",
   "summary": {
     "total": 5,
@@ -23,7 +23,7 @@
       "name": "viewport_1829x983_zero_overflow_overlap",
       "seat": "@ui-shell @ui-composer",
       "status": "PASS",
-      "detail": "clientW=1829 scrollW=1829 overflowX=0 headerOverlaps=[] sidebarOverlaps=[] composer=[655,877,766,82]"
+      "detail": "clientW=1829 scrollW=1829 overflowX=0 headerOverlaps=[] sidebarOverlaps=[] composer=[656,877,766,82]"
     },
     {
       "name": "true_layout_reflow_style_zoom",

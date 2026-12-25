@@ -540,31 +540,34 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
   const serverUrl = params.get("server");
   if (serverUrl) await rt.connect(serverUrl);
   if (typeof window !== "undefined") {
-    const loadDeferredUiModules = () => {
-      import("/ui_modules_registry.js")
-        .then((reg) => {
-          const loader = reg?.loadUiModule || window.CSGUiModules?.load;
-          if (typeof loader === "function") {
-            const sidebarReady = Promise.allSettled([
-              Promise.resolve(loader("sidebar/sidebar")),
-              Promise.resolve(loader("sidebar/sidebar_projects")),
-            ]);
-            Promise.resolve(loader("composer/composer")).catch(() => {});
-            Promise.resolve(loader("chat/chat_renderer")).catch(() => {});
-            Promise.resolve(loader("ports/shortcut-runtime/shortcut_runtime")).catch(() => {});
-            Promise.allSettled([sidebarReady, Promise.resolve(loader("remote/remote_surface"))])
-              .then(() => {
-                if (typeof window.csgRemoteHub?.hydrateDevboxRemote === "function") {
-                  Promise.resolve(window.csgRemoteHub.hydrateDevboxRemote("devbox")).catch(() => {});
-                }
-              })
-              .catch(() => {});
+    const regPromise = import("/ui_modules_registry.js").catch(() => null);
+    regPromise.then((reg) => {
+      const loader = reg?.loadUiModule || window.CSGUiModules?.load;
+      if (typeof loader !== "function") return;
+      const sidebarReady = Promise.allSettled([
+        Promise.resolve(loader("sidebar/sidebar")),
+        Promise.resolve(loader("sidebar/sidebar_projects")),
+      ]);
+      Promise.allSettled([sidebarReady, Promise.resolve(loader("remote/remote_surface"))])
+        .then(() => {
+          if (typeof window.csgRemoteHub?.hydrateDevboxRemote === "function") {
+            Promise.resolve(window.csgRemoteHub.hydrateDevboxRemote("devbox")).catch(() => {});
           }
         })
         .catch(() => {});
+    });
+    const loadDeferredUiModules = () => {
+      regPromise.then((reg) => {
+        const loader = reg?.loadUiModule || window.CSGUiModules?.load;
+        if (typeof loader === "function") {
+          Promise.resolve(loader("composer/composer")).catch(() => {});
+          Promise.resolve(loader("chat/chat_renderer")).catch(() => {});
+          Promise.resolve(loader("ports/shortcut-runtime/shortcut_runtime")).catch(() => {});
+        }
+      });
     };
     if (typeof window.requestIdleCallback === "function") {
-      window.requestIdleCallback(loadDeferredUiModules, { timeout: 1500 });
+      window.requestIdleCallback(loadDeferredUiModules, { timeout: 150 });
     } else if (typeof window.requestAnimationFrame === "function") {
       window.requestAnimationFrame(() => setTimeout(loadDeferredUiModules, 0));
     } else {

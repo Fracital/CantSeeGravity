@@ -79,6 +79,17 @@ bool csg_orch_harness_prepare(
 	size_t out_ua_cap
 );
 
+typedef struct csg_orch_agy_tool_info {
+	const char *name;
+	const char *category;
+	const char *description;
+	const char *params_schema_json;
+} csg_orch_agy_tool_info_t;
+
+size_t csg_orch_agy_tool_count(void);
+bool csg_orch_agy_tool_at(size_t index, csg_orch_agy_tool_info_t *out);
+bool csg_orch_agy_tool_exists(const char *name);
+
 #ifdef __cplusplus
 }
 #endif

@@ -204,6 +204,9 @@ function getGroup(item) {
 
 const state = {
   automations: JSON.parse(JSON.stringify(DEFAULT_AUTOMATIONS)),
+  goals: [],
+  schedules: [],
+  apiBase: (typeof window !== "undefined" && window.CSG_ORCH_API_BASE) || "https://cantseegravity.env.int.eli.gift",
   viewMode: new URLSearchParams(window.location.search).get("empty") === "1" ? "empty" : "list",
   selectedId: null,
   searchQuery: "",
@@ -224,6 +227,181 @@ const state = {
     schedule: { repeat: "daily", hour: 9, minute: 0, everyHours: 2, days: [1], dayOfMonth: 1, timeZone: "America/Los_Angeles" }
   }
 };
+
+function apiUrl(p) {
+  return `${String(state.apiBase || "").replace(/\/+$/, "")}${p}`;
+}
+
+async function fetchLiveGoals() {
+  try {
+    const res = await fetch(apiUrl("/api/goals"), { credentials: "include" });
+    if (!res.ok) return state.goals;
+    const data = await res.json();
+    state.goals = Array.isArray(data.goals) ? data.goals : (Array.isArray(data) ? data : []);
+    render();
+  } catch (_) {}
+  return state.goals;
+}
+
+async function fetchLiveSchedules() {
+  try {
+    const res = await fetch(apiUrl("/api/schedules"), { credentials: "include" });
+    if (!res.ok) return state.schedules;
+    const data = await res.json();
+    state.schedules = Array.isArray(data.schedules) ? data.schedules : (Array.isArray(data) ? data : []);
+    for (const s of state.schedules) {
+      const sid = s.id || s.schedule_id;
+      if (!sid || state.automations.some(a => a.id === sid)) continue;
+      state.automations.push({
+        id: sid,
+        name: s.title || s.name || s.prompt || sid,
+        kind: "local",
+        mode: "agent",
+        triggerType: "cron",
+        enabled: s.status !== "paused" && s.status !== "cancelled",
+        status: s.status === "failed" ? "ERRORED" : "RUNNING",
+        projectName: "devbox",
+        model: "Gemini Neon Medium",
+        modelUnavailable: "",
+        conversationMode: "new",
+        untrusted: false,
+        reads: [],
+        readOnly: false,
+        schedule: { repeat: "daily", hour: 9, minute: 0, everyHours: 2, days: [1], dayOfMonth: 1, timeZone: "UTC" },
+        nextRunLabel: s.cron || (s.duration_seconds ? `In ${s.duration_seconds}s` : "Scheduled"),
+        prompt: s.prompt || "",
+        commandArgs: [],
+        rawArgs: [],
+        lastError: "",
+        retryCount: 0,
+        runs: []
+      });
+    }
+    render();
+  } catch (_) {}
+  return state.schedules;
+}
+
+async function createLiveGoal(title, steps = []) {
+  const payload = { title, steps };
+  try {
+    const res = await fetch(apiUrl("/api/goals"), {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      await fetchLiveGoals();
+      showToast(`Created goal "${title}"`);
+      return true;
+    }
+  } catch (_) {}
+  state.goals.unshift({
+    id: `goal-${Date.now()}`,
+    title,
+    status: "active",
+    focus: "Starting goal",
+    iteration: 1,
+    steps: steps.map((label, idx) => ({ id: `s-${idx}`, label, status: idx === 0 ? "in_progress" : "pending" }))
+  });
+  render();
+  showToast(`Created goal "${title}"`);
+  return true;
+}
+
+async function updateLiveGoal(id, patch) {
+  try {
+    const res = await fetch(apiUrl("/api/goals/update"), {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, ...patch })
+    });
+    if (res.ok) {
+      await fetchLiveGoals();
+      return true;
+    }
+  } catch (_) {}
+  const g = state.goals.find(x => x.id === id);
+  if (g) {
+    Object.assign(g, patch);
+    render();
+  }
+  return true;
+}
+
+async function cancelLiveGoal(id) {
+  try {
+    const res = await fetch(apiUrl("/api/goals/cancel"), {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id })
+    });
+    if (res.ok) {
+      await fetchLiveGoals();
+      showToast("Cancelled goal");
+      return true;
+    }
+  } catch (_) {}
+  state.goals = state.goals.filter(x => x.id !== id);
+  render();
+  showToast("Cancelled goal");
+  return true;
+}
+
+async function createLiveSchedule(cron, prompt, isDaemon = true) {
+  try {
+    await fetch(apiUrl("/api/schedules"), {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cron, prompt, is_daemon: isDaemon })
+    });
+  } catch (_) {}
+}
+
+function renderGoalsSection() {
+  if (!state.goals.length && !state.schedules.length) return "";
+  const cards = state.goals.map(g => {
+    const steps = Array.isArray(g.steps) ? g.steps : [];
+    const isPaused = g.status === "paused";
+    return `
+      <div class="agy-goal-card" data-goal-id="${esc(g.id)}" data-goal-status="${esc(g.status || "active")}">
+        <div class="agy-goal-head">
+          <div>
+            <div class="agy-goal-title">${esc(g.title || g.id)}</div>
+            <div class="agy-goal-focus">Focus: ${esc(g.focus || g.status || "active")} (iter ${esc(g.iteration || 0)})</div>
+          </div>
+          <div class="agy-header-actions">
+            <button type="button" class="agy-btn agy-btn-secondary agy-btn-xs agy-btn-rect" data-action="goal-toggle-pause" data-id="${esc(g.id)}">${isPaused ? "Resume" : "Pause"}</button>
+            <button type="button" class="agy-btn agy-btn-ghost agy-btn-xs" data-action="goal-cancel" data-id="${esc(g.id)}">Cancel</button>
+          </div>
+        </div>
+        ${steps.length ? `
+          <ul class="agy-goal-steps">
+            ${steps.map(st => {
+              const stStatus = st.status || "pending";
+              const stLabel = st.label || st.title || st.text || String(st);
+              return `<li class="agy-goal-step"><span class="agy-step-badge" data-step-status="${esc(stStatus)}"></span><span>${esc(stLabel)}</span><span class="agy-cell-muted">(${esc(stStatus)})</span></li>`;
+            }).join("")}
+          </ul>
+        ` : ""}
+      </div>
+    `;
+  }).join("");
+
+  return `
+    <section class="agy-goals-section" data-section="live-goals">
+      <div class="agy-goals-bar">
+        <h2 class="agy-section-heading">Active Goals (/goal) <span class="agy-group-count">${state.goals.length}</span></h2>
+        <button type="button" class="agy-btn agy-btn-ghost agy-btn-xs" data-action="goals-refresh">Refresh</button>
+      </div>
+      ${cards || `<p class="agy-row-meta" style="margin:0;">No active goals.</p>`}
+    </section>
+  `;
+}
 
 /* Canonical action names mirrored 1:1 from src/uikit/automations/csg_uikit_automations.c */
 const CSG_ACTIONS = {
@@ -456,6 +634,7 @@ function renderListView(forceEmpty) {
         </div>
       ` : ""}
       ${listHtml}
+      ${!forceEmpty ? renderGoalsSection() : ""}
     </div>
   `;
 }
@@ -928,6 +1107,20 @@ document.addEventListener("click", (ev) => {
     }
     return;
   }
+  if (action === "goals-refresh") {
+    fetchLiveGoals();
+    fetchLiveSchedules();
+    return;
+  }
+  if (action === "goal-toggle-pause") {
+    const g = state.goals.find(x => x.id === id);
+    if (g) updateLiveGoal(id, { status: g.status === "paused" ? "active" : "paused" });
+    return;
+  }
+  if (action === "goal-cancel") {
+    if (id) cancelLiveGoal(id);
+    return;
+  }
   if (action === "submit-create") {
     const d = state.createDraft;
     if (!d.name.trim() || !d.prompt.trim()) return;
@@ -957,6 +1150,9 @@ document.addEventListener("click", (ev) => {
       runs: []
     };
     state.automations.unshift(newItem);
+    if (newItem.triggerType === "cron" && newItem.schedule) {
+      createLiveSchedule(scheduleToCron(newItem.schedule), newItem.prompt, true);
+    }
     state.createDraft.name = "";
     state.createDraft.prompt = "";
     state.selectedId = newItem.id;
@@ -1033,11 +1229,24 @@ window.CSGAutomations = {
   mount: (el) => {
     mountContainer = el || null;
     render();
+    fetchLiveGoals();
+    fetchLiveSchedules();
   },
   unmount: () => {
     mountContainer = null;
   },
   getState: () => state,
+  setApiBase: (base) => {
+    state.apiBase = base;
+  },
+  refreshGoalsAndSchedules: async () => {
+    await Promise.all([fetchLiveGoals(), fetchLiveSchedules()]);
+    return { goals: state.goals, schedules: state.schedules };
+  },
+  createGoal: createLiveGoal,
+  updateGoal: updateLiveGoal,
+  cancelGoal: cancelLiveGoal,
+  createSchedule: createLiveSchedule,
   setAutomations: (list) => {
     state.automations = Array.isArray(list) ? list : [];
     state.viewMode = state.automations.length ? "list" : "empty";

@@ -300,8 +300,11 @@
     ],
     liveSwarms: [],
     liveSkills: [],
+    liveTools: [],
     swarmsLoaded: false,
-    skillsLoaded: false
+    skillsLoaded: false,
+    toolsLoaded: false,
+    apiBase: ""
   };
 
   function nativeToolName(genericTool) {
@@ -770,6 +773,129 @@
     return { swarms: state.liveSwarms, skills: state.liveSkills };
   }
 
+  /* All 24 official Antigravity tool names (Wave 20 parity catalog) */
+  const ANTIGRAVITY_24_TOOLS = Object.freeze([
+    "read_file", "write_file", "edit_file", "run_command", "manage_task",
+    "define_subagent", "invoke_subagent", "manage_subagents", "send_message",
+    "swarm", "post_message", "read_board", "swarm_wait",
+    "schedule", "run_workflow",
+    "search_web", "call_mcp_tool", "list_resources", "read_resource", "search_marketplace", "list_plugin_accounts",
+    "ask_question", "update_focus", "update_steps"
+  ]);
+
+  function resolveApiBase(apiBase) {
+    if (typeof apiBase === "string" && apiBase.length) return apiBase.replace(/\/+$/, "");
+    if (state.apiBase) return state.apiBase;
+    return "";
+  }
+
+  function normalizeSubagentItem(item) {
+    const id = String(item.id || item.subagent_id || item.cascade_id || "sa-live");
+    const statusRaw = String(item.status || item.state || "running").toLowerCase();
+    const status = statusRaw === "killed" || statusRaw === "stopped" ? "killed"
+      : (statusRaw === "done" || statusRaw === "completed" ? "done"
+      : (statusRaw === "waiting" || statusRaw === "needs_attention" ? "needsAttention" : "running"));
+    return {
+      id,
+      title: String(item.title || item.name || item.prompt || id),
+      modelFamily: String(item.modelFamily || item.family || "orchestrator"),
+      modelLabel: String(item.modelLabel || item.model || "Orchestrator"),
+      status,
+      needsAttention: status === "needsAttention",
+      genericTool: String(item.tool || "invoke_subagent"),
+      expanded: false,
+      children: Array.isArray(item.children) ? item.children.map(normalizeSubagentItem) : []
+    };
+  }
+
+  async function refreshSubagentsAndTools(apiBase) {
+    const base = resolveApiBase(apiBase);
+    if (base) state.apiBase = base;
+    if (typeof fetch !== "function") {
+      state.toolsLoaded = true;
+      return { subagents: state.subagents, tools: state.liveTools };
+    }
+    const [saRes, tlRes] = await Promise.allSettled([
+      fetch(base + "/api/subagents", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)),
+      fetch(base + "/api/tools", { credentials: "include" }).then((r) => (r.ok ? r.json() : null))
+    ]);
+    if (saRes.status === "fulfilled" && saRes.value) {
+      const v = saRes.value;
+      const list = Array.isArray(v) ? v : (Array.isArray(v.subagents) ? v.subagents : (Array.isArray(v.items) ? v.items : []));
+      if (list.length > 0) {
+        state.subagents = list.map(normalizeSubagentItem);
+        if (document.getElementById("agy-agents-root")) renderAuxPanel();
+      }
+    }
+    if (tlRes.status === "fulfilled" && tlRes.value) {
+      const v = tlRes.value;
+      const list = Array.isArray(v) ? v : (Array.isArray(v.tools) ? v.tools : (Array.isArray(v.items) ? v.items : []));
+      state.liveTools = list;
+    }
+    state.toolsLoaded = true;
+    return { subagents: state.subagents, tools: state.liveTools };
+  }
+
+  async function invokeSubagentLive(payload, apiBase) {
+    const base = resolveApiBase(apiBase);
+    if (typeof fetch !== "function") return null;
+    const res = await fetch(base + "/api/subagents/invoke", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload || {})
+    });
+    const data = res.ok ? await res.json() : null;
+    if (data && (data.subagent || data.id || data.subagent_id)) {
+      const norm = normalizeSubagentItem(data.subagent || data);
+      state.subagents.unshift(norm);
+      if (document.getElementById("agy-agents-root")) renderAuxPanel();
+    }
+    return data;
+  }
+
+  async function messageSubagentLive(subagentId, message, apiBase) {
+    const base = resolveApiBase(apiBase);
+    if (typeof fetch !== "function") return null;
+    const res = await fetch(base + "/api/subagents/message", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: subagentId, subagent_id: subagentId, message: String(message || "") })
+    });
+    return res.ok ? await res.json() : null;
+  }
+
+  async function killSubagentLive(subagentId, apiBase) {
+    const base = resolveApiBase(apiBase);
+    const localNode = findSubagentById(state.subagents, subagentId);
+    if (localNode) {
+      localNode.status = "killed";
+      localNode.needsAttention = false;
+      if (document.getElementById("agy-agents-root")) renderAuxPanel();
+    }
+    if (typeof fetch !== "function") return { ok: true, id: subagentId };
+    const res = await fetch(base + "/api/subagents/kill", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: subagentId, subagent_id: subagentId })
+    });
+    return res.ok ? await res.json() : null;
+  }
+
+  async function callAntigravityTool(name, args, apiBase) {
+    const base = resolveApiBase(apiBase);
+    if (typeof fetch !== "function") return null;
+    const res = await fetch(base + "/api/tools/call", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: String(name || ""), arguments: args || {} })
+    });
+    return res.ok ? await res.json() : null;
+  }
+
   function renderAll() {
     renderSidebar();
     renderHeader();
@@ -882,8 +1008,14 @@
         setProvider: (p) => { if (PROVIDER_TOOLS[p]) { state.provider = p; renderAll(); } },
         setPermissionPreset: (p) => { state.permissionPreset = p; renderFooterAndMenus(); },
         selectSubagent: (id) => { state.selectedSubagentId = id; renderAuxPanel(); },
-        stopSubagent: (id) => { const n = findSubagentById(state.subagents, id); if (n) { n.status = "killed"; n.needsAttention = false; renderAuxPanel(); } },
+        stopSubagent: (id) => { killSubagentLive(id); },
         refreshSwarmsAndSkills,
+        refreshSubagentsAndTools,
+        invokeSubagent: invokeSubagentLive,
+        messageSubagent: messageSubagentLive,
+        killSubagent: killSubagentLive,
+        callTool: callAntigravityTool,
+        antigravityTools: ANTIGRAVITY_24_TOOLS,
         swarmBoardUrl: "sidecar://swarm/swarm_board/"
       });
     }
@@ -1004,6 +1136,7 @@
 
     renderAll();
     refreshSwarmsAndSkills("");
+    refreshSubagentsAndTools("");
   }
 
   if (document.readyState === "loading") {

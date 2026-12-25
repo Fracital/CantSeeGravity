@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T10:19:23.124Z",
+  "generated_at": "2026-12-25T10:51:29.011Z",
   "target": "https://cantseegravity.int.eli.gift/",
   "viewport": {
     "width": 1829,
@@ -70,7 +70,7 @@
       "seat": "@chat-runtime @ui-chat",
       "inRefBundle": true,
       "inOurCode": true,
-      "ourLoc": "web/ui/chat/chat_i18n.js:12",
+      "ourLoc": "web/ui/shell/shell_hydrate.js:1613",
       "status": "PASS"
     },
     {

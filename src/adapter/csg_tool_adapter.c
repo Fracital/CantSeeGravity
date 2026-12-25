@@ -635,3 +635,79 @@ int csg_adapter_to_native_call_for_model(
         out_native
     );
 }
+
+static const csg_agy_tool_spec_t k_agy_24_tools[CSG_AGY_TOOL_COUNT] = {
+    /* File & Shell (5) */
+    { "read_file", "file_shell", "Read file contents by absolute path and optional line range",
+      "{\"required\":[\"Path\"],\"properties\":[\"Path\",\"StartLine\",\"EndLine\",\"ByteOffset\"]}" },
+    { "write_file", "file_shell", "Create or overwrite/append a file",
+      "{\"required\":[\"Path\",\"Content\"],\"properties\":[\"Path\",\"Content\",\"Overwrite\",\"Append\"]}" },
+    { "edit_file", "file_shell", "Edit an existing file using exact Target/Replacement pairs",
+      "{\"required\":[\"Path\"],\"properties\":[\"Path\",\"Target\",\"Replacement\",\"Edits\"]}" },
+    { "run_command", "file_shell", "Execute a shell command in the workspace",
+      "{\"required\":[\"CommandLine\",\"WaitMsBeforeAsync\",\"toolSummary\"],\"properties\":[\"CommandLine\",\"WaitMsBeforeAsync\",\"toolSummary\",\"IsDaemon\",\"NotificationTimeoutSeconds\"]}" },
+    { "manage_task", "file_shell", "List, inspect, send input to, or kill background tasks",
+      "{\"required\":[\"Action\"],\"properties\":[\"Action\",\"TaskId\",\"Input\"]}" },
+    /* Subagents (4) */
+    { "define_subagent", "subagents", "Register a reusable subagent role definition",
+      "{\"required\":[\"Name\",\"Instructions\"],\"properties\":[\"Name\",\"Description\",\"Instructions\",\"Model\"]}" },
+    { "invoke_subagent", "subagents", "Spawn and run a subagent for a delegated task",
+      "{\"required\":[\"Name\",\"Prompt\"],\"properties\":[\"Name\",\"Prompt\",\"Model\",\"Background\"]}" },
+    { "manage_subagents", "subagents", "List, inspect, or kill running subagents",
+      "{\"required\":[\"Action\"],\"properties\":[\"Action\",\"SubagentId\"]}" },
+    { "send_message", "subagents", "Send a message to a running subagent or peer",
+      "{\"required\":[\"Recipient\",\"Message\"],\"properties\":[\"Recipient\",\"Message\",\"Priority\"]}" },
+    /* Swarm Board (4) */
+    { "swarm", "swarm_board", "Manage swarm workers (status, models, add, model, kill, title)",
+      "{\"required\":[\"action\"],\"properties\":[\"action\",\"name\",\"brief\",\"model\",\"workspace\",\"fork\",\"n\",\"tasks\",\"title\"]}" },
+    { "post_message", "swarm_board", "Post a message to the shared swarm message board",
+      "{\"required\":[\"text\"],\"properties\":[\"text\"]}" },
+    { "read_board", "swarm_board", "Read messages or roster status from the swarm board",
+      "{\"required\":[],\"properties\":[\"since\",\"limit\",\"seqs\",\"status\"]}" },
+    { "swarm_wait", "swarm_board", "Park until a new message arrives on the swarm board",
+      "{\"required\":[\"since\"],\"properties\":[\"since\",\"mentions_only\"]}" },
+    /* Scheduling & Workflow (2) */
+    { "schedule", "scheduling_workflow", "Schedule a one-shot timer or recurring cron job",
+      "{\"required\":[\"Prompt\"],\"properties\":[\"Prompt\",\"DurationSeconds\",\"CronExpression\",\"MaxIterations\",\"IsDaemon\"]}" },
+    { "run_workflow", "scheduling_workflow", "Run a Python workflow script orchestrating agents and tools",
+      "{\"required\":[],\"properties\":[\"Script\",\"ScriptPath\",\"Args\",\"Cwd\",\"Description\",\"WaitMsBeforeAsync\"]}" },
+    /* Web, MCP & Plugins (6) */
+    { "search_web", "web_mcp_plugins", "Search the web and return cited summaries",
+      "{\"required\":[\"query\"],\"properties\":[\"query\",\"domain\"]}" },
+    { "call_mcp_tool", "web_mcp_plugins", "Invoke a tool exposed by an MCP server",
+      "{\"required\":[\"ServerName\",\"ToolName\"],\"properties\":[\"ServerName\",\"ToolName\",\"Arguments\"]}" },
+    { "list_resources", "web_mcp_plugins", "List available resources from an MCP server",
+      "{\"required\":[\"ServerName\"],\"properties\":[\"ServerName\"]}" },
+    { "read_resource", "web_mcp_plugins", "Retrieve a resource from an MCP server by URI",
+      "{\"required\":[\"ServerName\",\"Uri\"],\"properties\":[\"ServerName\",\"Uri\"]}" },
+    { "search_marketplace", "web_mcp_plugins", "Search the Antigravity plugin marketplace",
+      "{\"required\":[\"Query\"],\"properties\":[\"Query\",\"Category\",\"Limit\"]}" },
+    { "list_plugin_accounts", "web_mcp_plugins", "List connected accounts for installed plugins",
+      "{\"required\":[],\"properties\":[]}" },
+    /* UI / Progress (3) */
+    { "ask_question", "ui_progress", "Prompt the user with a structured question or choice",
+      "{\"required\":[\"Question\"],\"properties\":[\"Question\",\"Options\",\"AllowMultiple\"]}" },
+    { "update_focus", "ui_progress", "Update the live focus summary shown to the user",
+      "{\"required\":[\"focus\"],\"properties\":[\"focus\"]}" },
+    { "update_steps", "ui_progress", "Update the structured task step checklist shown to the user",
+      "{\"required\":[\"Steps\"],\"properties\":[\"Steps\"]}" }
+};
+
+const csg_agy_tool_spec_t *csg_adapter_agy_tools(size_t *out_count) {
+    if (out_count) {
+        *out_count = CSG_AGY_TOOL_COUNT;
+    }
+    return k_agy_24_tools;
+}
+
+const csg_agy_tool_spec_t *csg_adapter_find_agy_tool(const char *name) {
+    if (!name || !name[0]) {
+        return NULL;
+    }
+    for (size_t i = 0u; i < CSG_AGY_TOOL_COUNT; i++) {
+        if (strcmp(k_agy_24_tools[i].name, name) == 0) {
+            return &k_agy_24_tools[i];
+        }
+    }
+    return NULL;
+}

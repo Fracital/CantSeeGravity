@@ -97,3 +97,25 @@ bool csg_orch_harness_prepare(
 	int n = csg_harness_format_user_agent((csg_provider_id_t)provider_id, &rctx, out_ua, out_ua_cap);
 	return n > 0;
 }
+
+size_t csg_orch_agy_tool_count(void) {
+	size_t count = 0u;
+	(void)csg_adapter_agy_tools(&count);
+	return count;
+}
+
+bool csg_orch_agy_tool_at(size_t index, csg_orch_agy_tool_info_t *out) {
+	if (!out) return false;
+	size_t count = 0u;
+	const csg_agy_tool_spec_t *specs = csg_adapter_agy_tools(&count);
+	if (!specs || index >= count) return false;
+	out->name = specs[index].name;
+	out->category = specs[index].category;
+	out->description = specs[index].description;
+	out->params_schema_json = specs[index].params_schema_json;
+	return true;
+}
+
+bool csg_orch_agy_tool_exists(const char *name) {
+	return csg_adapter_find_agy_tool(name) != NULL;
+}

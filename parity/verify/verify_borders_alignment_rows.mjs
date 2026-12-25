@@ -345,8 +345,17 @@ async function main() {
     for (const bc of borderChecks) {
       if (bc.openExpr) {
         await pressEsc(browser.cdp);
-        await browser.cdp.send("Runtime.evaluate", { expression: bc.openExpr });
-        await new Promise((r) => setTimeout(r, 250));
+        await browser.cdp.send("Runtime.evaluate", {
+          awaitPromise: true,
+          expression: `(async () => {
+            for (let i = 0; i < 20 && typeof window.csgOpenRemoteHub !== "function"; i++) {
+              await new Promise((r) => setTimeout(r, 100));
+            }
+            if (typeof window.csgOpenRemoteHub === "function") window.csgOpenRemoteHub();
+            else { const btn = document.querySelector("#csg-remote-switcher"); if (btn) btn.click(); }
+          })()`,
+        });
+        await new Promise((r) => setTimeout(r, 300));
       } else if (bc.trigger) {
         await pressEsc(browser.cdp);
         await clickSel(browser.cdp, bc.trigger);

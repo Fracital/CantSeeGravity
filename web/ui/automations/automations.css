@@ -993,6 +993,105 @@ html, body {
   background-color: rgb(47 113 227 / 0.12);
 }
 
+/* Goals (/goal) and Schedules (/schedule) live panel styles */
+.agy-goals-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 12px 0;
+}
+
+.agy-goals-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.agy-goals-form {
+  display: flex;
+  gap: 8px;
+}
+
+.agy-goals-input {
+  flex: 1;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background-color: var(--muted);
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.agy-goal-card {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.agy-goal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.agy-goal-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.agy-goal-focus {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.agy-goal-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.agy-goal-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--secondary-foreground);
+}
+
+.agy-step-badge {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: var(--muted-foreground);
+  flex-shrink: 0;
+}
+
+.agy-step-badge[data-step-status="done"] {
+  background-color: var(--success);
+}
+
+.agy-step-badge[data-step-status="in_progress"] {
+  background-color: var(--primary);
+}
+
+.agy-step-badge[data-step-status="failed"] {
+  background-color: var(--error);
+}
+
 .agy-toast {
   position: fixed;
   right: 20px;

@@ -157,6 +157,12 @@ wasm:
 		if [ -d web/ui/assets/images ]; then cp -r web/ui/assets/images dist/web/assets/; fi; \
 		if [ -d web/ui/assets/i18n ]; then cp -r web/ui/assets/i18n dist/web/assets/; fi; \
 	fi
+	if [ -d /home/dev/src/powermouse/dist ]; then \
+		mkdir -p dist/web/stomp; \
+		for f in controller.mjs holywisp.mjs serviceWorker.js rewriteWorker.js siteFrame.js; do \
+			if [ -f "/home/dev/src/powermouse/dist/$$f" ]; then cp "/home/dev/src/powermouse/dist/$$f" dist/web/stomp/; fi; \
+		done; \
+	fi
 	node scripts/stage_ui_modules.mjs dist/web
 	node scripts/sanitize_shipped_css.mjs dist/web
 	node scripts/emit_spa_routes.mjs dist/web
