@@ -160,6 +160,7 @@
       if (bKey === "+" && ev.code === "NumpadAdd") codeMatch = true;
       else if (bKey === "-" && (ev.key === "_" || ev.code === "NumpadSubtract")) codeMatch = true;
       else if (bKey === "0" && (ev.code === "Digit0" || ev.code === "Numpad0")) codeMatch = true;
+      else if (bKey === "," && (ev.code === "Comma" || ev.keyCode === 188)) codeMatch = true;
     }
     return codeMatch || keyMatch;
   }
@@ -353,6 +354,9 @@
             document.documentElement.dataset.sidebarModifierHeld = "true";
           }
         }
+        if (ev && ev.defaultPrevented) {
+          return;
+        }
         dispatchEvent(ev);
       };
       var onKeyUp = function (ev) {
@@ -361,14 +365,17 @@
             document.documentElement.dataset.sidebarModifierHeld = "false";
           }
         }
+        if (ev && ev.defaultPrevented) {
+          return;
+        }
         dispatchEvent(ev, { isHold: true });
       };
-      /* Capture phase guarantees reference parity overrides any broken legacy bubble listeners */
-      win.addEventListener("keydown", onKeyDown, true);
-      win.addEventListener("keyup", onKeyUp, true);
+      /* Bubble phase on window lets document capture-phase listeners (e.g. shell_hydrate.js Ctrl+,) run first */
+      win.addEventListener("keydown", onKeyDown, false);
+      win.addEventListener("keyup", onKeyUp, false);
       return function uninstall() {
-        win.removeEventListener("keydown", onKeyDown, true);
-        win.removeEventListener("keyup", onKeyUp, true);
+        win.removeEventListener("keydown", onKeyDown, false);
+        win.removeEventListener("keyup", onKeyUp, false);
       };
     }
 

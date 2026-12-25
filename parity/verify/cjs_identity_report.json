@@ -5,8 +5,8 @@
   },
   "summary": {
     "total_pairs": 42,
-    "identical": 41,
-    "differing": 1,
+    "identical": 42,
+    "differing": 0,
     "missing": 0
   },
   "pairs": [
@@ -8014,54 +8014,31 @@
       },
       "geometry_diff": {
         "matched_nodes": 121,
-        "worst_delta": 91.5,
+        "worst_delta": 0,
         "worst_node": {
-          "dom_id": "new-conversation-shortcut",
-          "c_loc": "src/uikit/shell/csg_uikit_shell.c:700",
+          "dom_id": "root",
+          "c_loc": "src/uikit/shell/csg_uikit_shell.c:15",
           "c_rect": [
+            0,
+            36,
+            1829,
+            947
+          ],
+          "js_rect": [
+            0,
+            36,
+            1829,
+            947
+          ],
+          "delta": [
             0,
             0,
             0,
             0
           ],
-          "js_rect": [
-            17,
-            91.5,
-            1,
-            1
-          ],
-          "delta": [
-            17,
-            91.5,
-            1,
-            1
-          ],
-          "max_delta": 91.5
+          "max_delta": 0
         },
         "top_deltas": [
-          {
-            "dom_id": "new-conversation-shortcut",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:700",
-            "c_rect": [
-              0,
-              0,
-              0,
-              0
-            ],
-            "js_rect": [
-              17,
-              91.5,
-              1,
-              1
-            ],
-            "delta": [
-              17,
-              91.5,
-              1,
-              1
-            ],
-            "max_delta": 91.5
-          },
           {
             "dom_id": "root",
             "c_loc": "src/uikit/shell/csg_uikit_shell.c:15",
@@ -8222,6 +8199,29 @@
               0
             ],
             "max_delta": 0
+          },
+          {
+            "dom_id": "sidebar-top-spacer",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:50",
+            "c_rect": [
+              0,
+              36,
+              256,
+              40
+            ],
+            "js_rect": [
+              0,
+              36,
+              256,
+              40
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_delta": 0
           }
         ],
         "capture_deltas": [
@@ -8245,7 +8245,7 @@
           }
         ]
       },
-      "verdict": "differing",
+      "verdict": "identical",
       "errors": []
     },
     {

@@ -147,10 +147,17 @@ if (rt.surfaceId !== 16) {
   };
   const evSettings = makeKeyEvent("keydown", MOD_CTRL, ",", "Comma");
   const resSettings = rt.dispatchEvent(evSettings, { isMacOS: false, scope: "global" });
+  /* Also test CDP keydown without text (key="" / code="Comma") */
+  const evSettingsNoText = makeKeyEvent("keydown", MOD_CTRL, "", "Comma");
+  const resSettingsNoText = rt.dispatchEvent(evSettingsNoText, { isMacOS: false, scope: "global" });
   globalThis.window = prevWin;
   globalThis.CustomEvent = prevCE;
-  if (!resSettings || resSettings.actionId !== "settings.open" || openSettingsEvents !== 1) {
-    console.error("FAIL: Ctrl+, did not emit csg:open-settings", { resSettings, openSettingsEvents });
+  if (!resSettings || resSettings.actionId !== "settings.open" ||
+      !resSettingsNoText || resSettingsNoText.actionId !== "settings.open" ||
+      openSettingsEvents !== 2) {
+    console.error("FAIL: Ctrl+, did not emit csg:open-settings (with & without text)", {
+      resSettings, resSettingsNoText, openSettingsEvents
+    });
     process.exit(1);
   }
 

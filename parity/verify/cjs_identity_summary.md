@@ -2,7 +2,7 @@
 
 Viewport: 1829x983
 Pairs checked: 42
-Verdicts: identical=41, differing=1, missing=0
+Verdicts: identical=42, differing=0, missing=0
 
 ## Summary Table
 
@@ -43,7 +43,7 @@ Verdicts: identical=41, differing=1, missing=0
 | pwa | @pwa-install | 4 | 4 | 0 / 0 | 0 / 1 | 0 / 0 / 0 | 0 | identical |
 | remote | @Main Worker | 5 | 5 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
 | settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 1 | identical |
-| shell | @ui-shell | 138 | 138 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 91.5 | differing |
+| shell | @ui-shell | 138 | 138 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 0 | identical |
 | shortcut-runtime | @shortcut-runtime | 1 | 1 | 0 / 0 | 0 / 126 | 0 / 0 / 0 | 0 | identical |
 | shortcuts | @ui-shortcuts | 16 | 16 | 0 / 0 | 0 / 114 | 0 / 0 / 0 | 1 | identical |
 | sidebar | @ui-sidebar | 97 | 97 | 0 / 0 | 0 / 30 | 0 / 0 / 0 | 0 | identical |
@@ -52,8 +52,4 @@ Verdicts: identical=41, differing=1, missing=0
 | terminal | @ui-terminal | 39 | 39 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
 
 ## Per-Pair Mismatch Details
-
-### shell (@ui-shell) - differing
-- Worst geometry delta (121/138 nodes matched in live DOM): new-conversation-shortcut (src/uikit/shell/csg_uikit_shell.c:700) C=[0,0,0,0] JS=[17,91.5,1,1] max_delta=91.5px
-- Capture geometry deltas (1): antigravity.agentSidePanelInputBox (src/uikit/shell/csg_uikit_shell.c:550) C=[655,876,768,82] cap[817]=[655,833,768,118] delta=43px
 
