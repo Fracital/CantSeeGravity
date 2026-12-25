@@ -55,6 +55,7 @@ set(CSG_WEB_SOURCES
   src/web/csg_vdom.c
   src/web/csg_app_ui.c
   src/web/csg_ports_registry.c
+  src/web/csg_remote_surface.c
   src/uikit/ports/tabstrip-port/csg_uikit_tabstrip_port.c
   src/uikit/ports/mods-port/csg_mods_port.c
   src/uikit/ports/ctx-app/csg_uikit_ctx_app.c
@@ -130,6 +131,9 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/providers/csg_auth_connectrpc.c")
       list(APPEND CSG_PROVIDERS_SOURCES src/providers/csg_auth_connectrpc.c)
     endif()
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/providers/csg_cred_store.c")
+      list(APPEND CSG_PROVIDERS_SOURCES src/providers/csg_cred_store.c)
+    endif()
     add_library(csg_providers STATIC ${CSG_PROVIDERS_SOURCES})
     target_include_directories(csg_providers PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(csg_providers PUBLIC csg_accounts)
@@ -144,6 +148,12 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       target_compile_options(csg_test_auth_connectrpc PRIVATE -UNDEBUG)
       target_link_libraries(csg_test_auth_connectrpc PRIVATE csg_providers)
       add_test(NAME csg_test_auth_connectrpc COMMAND csg_test_auth_connectrpc WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    endif()
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/providers/test_cred_store.c")
+      add_executable(csg_test_cred_store src/providers/test_cred_store.c)
+      target_compile_options(csg_test_cred_store PRIVATE -UNDEBUG)
+      target_link_libraries(csg_test_cred_store PRIVATE csg_providers)
+      add_test(NAME csg_test_cred_store COMMAND csg_test_cred_store WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     endif()
   endif()
 

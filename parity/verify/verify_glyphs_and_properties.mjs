@@ -360,7 +360,7 @@ async function main() {
     if (propAudit.opened) {
       const tabsRes = await browser.cdp.send("Runtime.evaluate", {
         returnByValue: true,
-        expression: `Array.from(document.querySelectorAll('#csg-settings-dialog [role="tab"], [role="dialog"] [role="tab"], [role="dialog"] nav button')).map((el, i) => {
+        expression: `Array.from(document.querySelectorAll('#csg-settings-dialog button[data-tab], #csg-settings-dialog [role="tab"], [role="dialog"] button[data-tab], [role="dialog"] button[data-testid^="settings-nav-item-"], [role="dialog"] [role="tab"], [role="dialog"] nav button')).map((el, i) => {
           const r = el.getBoundingClientRect();
           return { i, text: (el.textContent || "").trim().slice(0, 30), cx: Math.round(r.left + r.width / 2), cy: Math.round(r.top + r.height / 2), w: Math.round(r.width), h: Math.round(r.height) };
         }).filter((t) => t.w > 0 && t.h > 0)`,

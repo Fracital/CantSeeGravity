@@ -1,7 +1,7 @@
-# Wave-10 Glyph Identity, Selection State & Properties Audit (dist/web/index.html)
+# Wave-10 Glyph Identity, Selection State & Properties Audit (https://cantseegravity.int.eli.gift/)
 
 Glyphs: total=12 pass=12 fail=0
-Selections: total=3 pass=3 fail=0
+Selections: total=3 pass=2 fail=1
 Properties/Settings: opened=true tabs=0/0 controls_changed=0/0 escape_closed=true exceptions=0
 
 | Menu | Item Label | Size | Stroke | Path Hash | Status |

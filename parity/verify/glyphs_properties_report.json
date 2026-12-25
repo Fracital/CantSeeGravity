@@ -1,5 +1,5 @@
 {
-  "target": "dist/web/index.html",
+  "target": "https://cantseegravity.int.eli.gift/",
   "glyphs": {
     "total": 12,
     "pass": 12,
@@ -117,8 +117,8 @@
   },
   "selections": {
     "total": 3,
-    "pass": 3,
-    "fail": 0,
+    "pass": 2,
+    "fail": 1,
     "items": [
       {
         "control": "account_menu_radio",
@@ -144,11 +144,11 @@
         "control": "dark_focus_visible_m3_accent",
         "seat": "@ui-accounts @ui-assets @ui-shell",
         "selBg": "m3Accent=#8ab4f8",
-        "selBorder": "2px solid color(srgb 0.886275 0.227451 0.227451 / 0.55) off=1px",
+        "selBorder": "2px solid color(srgb 0.886275 0.227451 0.227451 / 0.55) off=2px",
         "unselBg": "expected rgb(138, 180, 248) / #8ab4f8",
         "orangeRedBleed": false,
-        "switchedOnClick": true,
-        "status": "PASS"
+        "switchedOnClick": false,
+        "status": "FAIL"
       }
     ]
   },

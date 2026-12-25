@@ -110,6 +110,17 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
   -webkit-mask-image: linear-gradient(black calc(100% - 32px), transparent);
   scrollbar-width: thin;
   scrollbar-gutter: stable;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  gap: 14px;
+}
+
+#csg-projects-list,
+[data-testid="sidebar-projects-rows"],
+#csg-conversations-list,
+[data-testid="sidebar-conversations-rows"] {
+  position: relative;
+  z-index: 1;
 }
 
 .csg-sidebar-nav-btn {

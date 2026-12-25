@@ -5,11 +5,67 @@
     "height": 983
   },
   "visible_live_nodes": 137,
-  "matched": 41,
-  "pass": 34,
-  "theme_diff": 4,
+  "matched": 72,
+  "pass": 64,
+  "theme_diff": 5,
   "fail": 3,
   "results": [
+    {
+      "node": "#root",
+      "matchBy": "id+rect",
+      "cap_idx": 0,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#csg-viewport",
+      "matchBy": "id+rect",
+      "cap_idx": 1,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "div(\"Antigravity New Conversa\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 2,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#csg-theme-root",
+      "matchBy": "id+rect",
+      "cap_idx": 3,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#agy-shell",
+      "matchBy": "id+rect",
+      "cap_idx": 4,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#agy-inset-shell",
+      "matchBy": "id+rect",
+      "cap_idx": 5,
+      "iconSize": null,
+      "status": "FAIL",
+      "diffs": [
+        "bg-alpha: transparent(rgba(0, 0, 0, 0)) vs opaque(rgb(17, 17, 20))"
+      ],
+      "theme_diffs": []
+    },
     {
       "node": "svg(\"\")",
       "matchBy": "tag+rect",
@@ -32,6 +88,24 @@
       "theme_diffs": []
     },
     {
+      "node": "svg(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 902,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "svg(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 907,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
       "node": "#sidebar-search-button",
       "matchBy": "aria",
       "cap_idx": 904,
@@ -39,6 +113,26 @@
         18,
         18
       ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#sidebar-split",
+      "matchBy": "id+rect",
+      "cap_idx": 6,
+      "iconSize": null,
+      "status": "THEME_DIFF",
+      "diffs": [],
+      "theme_diffs": [
+        "bg-alpha(shell_transparent_for_webgl_ribbons(parity/css/stylesheets/live.css:2078-2230))"
+      ]
+    },
+    {
+      "node": "#sidebar-pane-wrap",
+      "matchBy": "id+rect",
+      "cap_idx": 8,
+      "iconSize": null,
       "status": "PASS",
       "diffs": [],
       "theme_diffs": []
@@ -210,14 +304,43 @@
       "theme_diffs": []
     },
     {
+      "node": "div(\"Projects Conversations\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 34,
+      "iconSize": null,
+      "status": "FAIL",
+      "diffs": [
+        "gap: 0px vs 14px"
+      ],
+      "theme_diffs": []
+    },
+    {
+      "node": "#conversation-list-sidebar",
+      "matchBy": "id+rect",
+      "cap_idx": 35,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
       "node": "div(\"Projects\")",
       "matchBy": "tag+rect",
       "cap_idx": 39,
       "iconSize": null,
       "status": "FAIL",
       "diffs": [
-        "bg-alpha: transparent(rgba(0, 0, 0, 0)) vs opaque(rgb(17, 17, 20))"
+        "bg-alpha: translucent(color(srgb 0.0862745 0.152941 0.121569 / 0.6)) vs opaque(rgb(17, 17, 20))"
       ],
+      "theme_diffs": []
+    },
+    {
+      "node": "#projects-section-header",
+      "matchBy": "id+rect",
+      "cap_idx": 45,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
       "theme_diffs": []
     },
     {
@@ -233,9 +356,63 @@
       "theme_diffs": []
     },
     {
+      "node": "svg(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 56,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#csg-projects-list",
+      "matchBy": "id+rect",
+      "cap_idx": 58,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#csg-conversations-list",
+      "matchBy": "id+rect",
+      "cap_idx": 78,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
       "node": "#sidebar-footer",
       "matchBy": "id+rect",
       "cap_idx": 743,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#sidebar-sash",
+      "matchBy": "id+rect",
+      "cap_idx": 752,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "div(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 750,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#aux-pane-split",
+      "matchBy": "id+rect",
+      "cap_idx": 755,
       "iconSize": null,
       "status": "PASS",
       "diffs": [],
@@ -293,6 +470,15 @@
       "theme_diffs": []
     },
     {
+      "node": "svg(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 770,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
       "node": "#toggle-aux-sidebar",
       "matchBy": "aria",
       "cap_idx": 911,
@@ -314,9 +500,54 @@
       "theme_diffs": []
     },
     {
+      "node": "#csg-slot-composer",
+      "matchBy": "id+rect",
+      "cap_idx": 795,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "div(\"cantseegravity main Orch\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 796,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
       "node": "#antigravity.agentSidePanelInputBox",
       "matchBy": "tag+text",
       "cap_idx": 856,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "[data-testid=\"holiday-snow-overlay\"]",
+      "matchBy": "tag+rect",
+      "cap_idx": 797,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#csg-snow-canvas",
+      "matchBy": "id+rect",
+      "cap_idx": 819,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "svg(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 822,
       "iconSize": null,
       "status": "PASS",
       "diffs": [],
@@ -338,10 +569,17 @@
       "matchBy": "anchor",
       "cap_idx": 848,
       "iconSize": null,
-      "status": "FAIL",
-      "diffs": [
-        "z-index: 0 vs -1"
-      ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#csg-frost-canvas",
+      "matchBy": "id+rect",
+      "cap_idx": 849,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
       "theme_diffs": []
     },
     {
@@ -349,10 +587,17 @@
       "matchBy": "aria",
       "cap_idx": 854,
       "iconSize": null,
-      "status": "FAIL",
-      "diffs": [
-        "overflow-x: clip vs hidden"
-      ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "div(\"Orchestrator Gemini Neon\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 850,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
       "theme_diffs": []
     },
     {
@@ -372,6 +617,15 @@
         16,
         16
       ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "svg(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 859,
+      "iconSize": null,
       "status": "PASS",
       "diffs": [],
       "theme_diffs": []
@@ -428,6 +682,15 @@
       "theme_diffs": []
     },
     {
+      "node": "svg(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 875,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
       "node": "#csg-shell-send",
       "matchBy": "aria",
       "cap_idx": 879,
@@ -440,6 +703,24 @@
       "theme_diffs": [
         "bg-alpha(composer_accent_red_buttons(parity/css/stylesheets/live.css:2319-2335))"
       ]
+    },
+    {
+      "node": "svg(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 880,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#aux-side-panel-wrap",
+      "matchBy": "id+rect",
+      "cap_idx": 882,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
     }
   ]
 }

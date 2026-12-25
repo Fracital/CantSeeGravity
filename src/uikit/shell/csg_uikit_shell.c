@@ -104,27 +104,27 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		CSG_SHELL_NODE_MAIN_SHEET, CSG_SHELL_NODE_SIDEBAR_SPLIT, "div", "main-sheet",
 		"agy-sheet relative z-0 flex-1 flex flex-col min-w-0 min-h-0 overflow-x-clip h-full bg-transparent", "",
-		257.00f, 36.00f, 1572.00f, 947.00f, 0, 0
+		257.00f, 36.00f, 1564.00f, 947.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_TITLEBAR_TOOLBAR, CSG_SHELL_NODE_MAIN_SHEET, "div", "pane-titlebar-toolbar",
-		"agy-layout-vars flex items-center justify-end shrink-0 gap-1", "",
-		1665.00f, 42.00f, 156.00f, 28.00f, 0, 0
+		"agy-layout-vars flex items-center justify-end shrink-0 gap-1 pr-10", "",
+		1657.00f, 42.00f, 164.00f, 28.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_BTN_MORE_ACTIONS, CSG_SHELL_NODE_TITLEBAR_TOOLBAR, "button", "titlebar-more-actions",
 		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-full", "",
-		1665.00f, 42.00f, 28.00f, 28.00f, CSG_SHELL_EV_MORE_ACTIONS, CSG_SHELL_EVMASK_CLICK
+		1657.00f, 42.00f, 28.00f, 28.00f, CSG_SHELL_EV_MORE_ACTIONS, CSG_SHELL_EVMASK_CLICK
 	},
 	{
 		CSG_SHELL_NODE_HOME_SURFACE, CSG_SHELL_NODE_MAIN_SHEET, "main", "agy-home",
 		"agy-home relative isolate w-full flex-1 min-h-0 flex flex-col items-center overflow-hidden rounded-xl border border-border", "",
-		257.00f, 76.00f, 1564.00f, 899.00f, 0, 0
+		257.00f, 76.00f, 1564.00f, 907.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_HOME_SCROLL, CSG_SHELL_NODE_HOME_SURFACE, "div", "home-scroll",
 		"relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4", "",
-		258.00f, 77.00f, 1562.00f, 791.00f, 0, 0
+		258.00f, 77.00f, 1562.00f, 799.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_HOME_GREETING, CSG_SHELL_NODE_HOME_SCROLL, "div", "home-greeting",
@@ -143,13 +143,13 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	},
 	{
 		CSG_SHELL_NODE_COMPOSER_DOCK, CSG_SHELL_NODE_HOME_SURFACE, "div", "csg-slot-composer",
-		"relative z-[2] shrink-0 w-full flex flex-col items-center px-4 pb-6", "",
-		258.00f, 868.00f, 1562.00f, 106.00f, 0, 0
+		"relative z-[1] shrink-0 w-full flex flex-col items-center px-4 pb-6", "",
+		258.00f, 876.00f, 1562.00f, 106.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_COMPOSER_BOX, CSG_SHELL_NODE_COMPOSER_DOCK, "div", "agent-input-box",
 		"csg-composer-frame flex flex-col", "",
-		655.00f, 868.00f, 766.00f, 82.00f, 0, 0
+		655.00f, 876.00f, 766.00f, 82.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_AUX_PANEL, CSG_SHELL_NODE_SIDEBAR_SPLIT, "aside", "aux-side-panel",
@@ -559,7 +559,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		111u, CSG_SHELL_NODE_SIDEBAR_TOP_SPACER, "span", "sidebar-header-wordmark",
 		"sr-only font-semibold truncate text-[15px]", "Antigravity",
-		0.00f, 55.00f, 1.00f, 1.00f, 0, 0
+		-1.00f, 50.00f, 14.00f, 12.00f, 0, 0
 	},
 	{
 		112u, CSG_SHELL_NODE_COMPOSER_DOCK, "button", "csg-composer-seasonal-hat",

@@ -29,6 +29,35 @@ function walk(dir, relPrefix = "") {
 }
 
 const files = walk(distDir);
+
+// Compute content hash excluding sw.js so we can deterministically stamp
+// CSG_CACHE_NAME in dist/web/sw.js on every build, busting stale SW caches.
+const contentHash = crypto.createHash("sha256");
+for (const f of files) {
+  if (f.path === "/sw.js" || f.path === "/sw.js.br" || f.path === "/sw.js.gz") continue;
+  contentHash.update(`${f.path}\0${f.bytes}\0${f.sha256}\n`);
+}
+const swBuildId = contentHash.digest("hex").slice(0, 12);
+const swPath = path.join(distDir, "sw.js");
+if (fs.existsSync(swPath)) {
+  const swSrc = fs.readFileSync(swPath, "utf8");
+  const stamped = swSrc.replace(
+    /const CSG_CACHE_NAME = "csg-pwa-[^"]+";/,
+    `const CSG_CACHE_NAME = "csg-pwa-${swBuildId}";`
+  );
+  if (stamped !== swSrc) {
+    fs.writeFileSync(swPath, stamped, "utf8");
+    const newBuf = Buffer.from(stamped, "utf8");
+    const newSha = crypto.createHash("sha256").update(newBuf).digest("hex");
+    for (const f of files) {
+      if (f.path === "/sw.js") {
+        f.bytes = newBuf.length;
+        f.sha256 = newSha;
+      }
+    }
+  }
+}
+
 let totalBytes = 0;
 let sidecarCount = 0;
 let rawFileCount = 0;

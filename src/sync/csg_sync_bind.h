@@ -351,7 +351,11 @@ bool csg_sync_bind_load_file(csg_sync_binding_t *b, const char *path);
 #endif
 
 #ifdef CSG_HAVE_HOLYWISP_SYNC
+#ifdef CSG_SYNC_LOCAL_HEADER
+#include "../../svc/sync/hw_sync_client.h"
+#else
 #include <holywisp/sync_client.h>
+#endif
 
 /* Construct a transport vtable backed directly by a caller-owned hw_sync_client. */
 csg_sync_transport_ops_t csg_sync_transport_holywisp(hw_sync_client *client);

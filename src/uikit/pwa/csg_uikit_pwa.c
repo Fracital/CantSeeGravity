@@ -149,7 +149,7 @@ const csg_pwa_manifest_spec_t *csg_pwa_manifest_spec(void) {
 }
 
 const char *csg_pwa_cache_name(void) {
-	return "csg-pwa-v2";
+	return "csg-pwa-v3";
 }
 
 const char *const *csg_pwa_precache_urls(size_t *out_count) {

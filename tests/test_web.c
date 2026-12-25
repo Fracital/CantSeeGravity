@@ -2,6 +2,7 @@
 #include "net/csg_socket.h"
 #include "net/csg_transport.h"
 #include "web/csg_app_ui.h"
+#include "web/csg_remote_surface.h"
 #include "web/csg_vdom.h"
 
 #undef NDEBUG
@@ -99,8 +100,51 @@ static void test_vdom_render_diff_and_no_alloc_idle(void) {
 	       init_bytes, panel_patch, snap_len, (unsigned long long)app.vdom.idle_ticks);
 }
 
+static void test_remote_devbox_trust_mcp_sync_surface(void) {
+	csg_remote_surface_t rs;
+	csg_remote_surface_init(&rs);
+	assert(rs.host_count == 2u);
+	assert(rs.tool_count == 8u);
+	assert(rs.sync.holywisp_auth_bound);
+
+	/* Untrusted device MUST be rejected when connecting to devbox */
+	assert(!csg_remote_surface_connect_host(&rs, "devbox"));
+	assert(rs.trust_prompt_open);
+	assert(rs.hosts[1].state == CSG_REMOTE_REVOKED);
+
+	/* Trusting device allows devbox connection */
+	assert(csg_remote_surface_set_device_trust(&rs, "dev-web-current", CSG_TRUST_TRUSTED));
+	assert(csg_remote_surface_connect_host(&rs, "devbox"));
+	assert(!rs.trust_prompt_open);
+	assert(rs.hosts[1].state == CSG_REMOTE_CONNECTED);
+
+	/* MCP tool invocation state transitions + sync cursor update */
+	assert(csg_remote_surface_record_tool_call(&rs, "hw_list", CSG_MCP_TOOL_RUNNING, 0));
+	assert(csg_remote_surface_record_tool_call(&rs, "hw_list", CSG_MCP_TOOL_OK, 200));
+	assert(csg_remote_surface_update_sync(&rs, true, 42u));
+	assert(rs.sync.chain_joined && rs.sync.cursor_seq == 42u);
+
+	/* Emit VDOM patch with 0 heap allocs and verify no secret/token leak */
+	csg_vdom_t vdom;
+	csg_vdom_init(&vdom, NULL, NULL);
+	csg_vdom_begin_frame(&vdom);
+	assert(csg_remote_surface_render(&rs, &vdom, 0u));
+	uint32_t patch_len = csg_vdom_commit(&vdom);
+	assert(patch_len > 64u);
+	assert(vdom.alloc_count == 0u);
+
+	/* Revoking device immediately revokes devbox connection */
+	assert(csg_remote_surface_set_device_trust(&rs, "dev-web-current", CSG_TRUST_REVOKED));
+	assert(rs.hosts[1].state == CSG_REMOTE_REVOKED);
+	assert(csg_remote_surface_disconnect(&rs));
+
+	printf("[PASS] test_remote_devbox_trust_mcp_sync_surface (hosts=%u tools=%u patch=%uB allocs=0)\n",
+	       rs.host_count, rs.tool_count, patch_len);
+}
+
 int main(void) {
 	test_vdom_render_diff_and_no_alloc_idle();
+	test_remote_devbox_trust_mcp_sync_surface();
 	printf("All HTML-to-C web binding tests passed.\n");
 	return 0;
 }

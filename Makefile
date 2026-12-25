@@ -21,6 +21,7 @@ WASM_SOURCES := \
 	src/web/csg_vdom.c \
 	src/web/csg_app_ui.c \
 	src/web/csg_ports_registry.c \
+	src/web/csg_remote_surface.c \
 	src/uikit/ports/tabstrip-port/csg_uikit_tabstrip_port.c \
 	src/uikit/ports/mods-port/csg_mods_port.c \
 	src/uikit/ports/ctx-app/csg_uikit_ctx_app.c \
@@ -104,6 +105,10 @@ wasm:
 	if [ -f web/ui/composer/composer_append.css ]; then \
 		mkdir -p dist/web/ui/composer; \
 		cp web/ui/composer/composer_append.css dist/web/ui/composer/; \
+	fi
+	if [ -f web/ui/remote/remote_surface.js ]; then \
+		mkdir -p dist/web/ui/remote; \
+		cp web/ui/remote/remote_surface.js dist/web/ui/remote/; \
 	fi
 	if [ -f web/ui/brand/pwa_install.js ]; then cp web/ui/brand/pwa_install.js dist/web/; fi
 	if [ -f web/ui/pwa/manifest.webmanifest ]; then \

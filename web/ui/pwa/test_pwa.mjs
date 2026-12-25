@@ -298,7 +298,21 @@ async function main() {
 
     assert(swInfo.manifestHref === "/manifest.webmanifest", `manifest link=${swInfo.manifestHref}`);
     assert(swInfo.regCount === 1, `SW registrations=${swInfo.regCount}`);
+    assert(swInfo.cacheNames.includes("csg-pwa-v3"), `expected csg-pwa-v3 cache, got ${JSON.stringify(swInfo.cacheNames)}`);
     assert(swInfo.hasWasmCached && swInfo.hasSnowCached && swInfo.hasCssCached, `precache missing assets: ${JSON.stringify(swInfo)}`);
+
+    /* 3b. Prove network-first for mutable /shell_hydrate.js (never serves stale cached copy when online) */
+    const hydratePath = path.join(root, "shell_hydrate.js");
+    const origHydrate = fs.readFileSync(hydratePath, "utf8");
+    const marker = "\n/* csg-sw-fresh-marker-v3 */\n";
+    fs.writeFileSync(hydratePath, origHydrate + marker, "utf8");
+    const freshHydrate = await cdp.eval(`(async () => {
+      const r = await fetch('/shell_hydrate.js');
+      const txt = await r.text();
+      return { status: r.status, hasFreshMarker: txt.includes('csg-sw-fresh-marker-v3'), len: txt.length };
+    })()`);
+    fs.writeFileSync(hydratePath, origHydrate, "utf8");
+    assert(freshHydrate.status === 200 && freshHydrate.hasFreshMarker, `SW served stale /shell_hydrate.js: ${JSON.stringify(freshHydrate)}`);
 
     /* 4. Offline reload from SW cache + WASM boot proof */
     await cdp.send("Network.emulateNetworkConditions", {
@@ -414,6 +428,7 @@ async function main() {
       },
       icons: iconResults,
       serviceWorker: swInfo,
+      freshHydrate,
       offlineBoot,
       installButton: {
         geom,

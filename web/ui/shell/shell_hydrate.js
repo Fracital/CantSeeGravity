@@ -370,7 +370,7 @@ function startChristmasSnow() {
     const promptInputLib = document.getElementById("csg-shell-prompt");
     if (promptInputLib) {
       promptInputLib.addEventListener("input", () => {
-        const len = promptInputLib.value.length;
+        const len = String(promptInputLib.value ?? promptInputLib.textContent ?? "").length;
         const now = performance.now();
         if (len === 0 && prevLenLib >= 2) {
           sim.puff(22, 0.04);
@@ -514,7 +514,7 @@ function startChristmasSnow() {
   const promptInput = document.getElementById("csg-shell-prompt");
   if (promptInput) {
     promptInput.addEventListener("input", () => {
-      const len = promptInput.value.length;
+      const len = String(promptInput.value ?? promptInput.textContent ?? "").length;
       const now = performance.now();
       if (len === 0 && prevLen >= 2) {
         emitPuff(22, 0.04);
@@ -906,9 +906,16 @@ function setupPwaInstall() {
 export function hydrateShell() {
   const body = document.body;
   trackGoogleSansFlex();
-  startThreadsWallpaper();
-  startChristmasSnow();
   setupPwaInstall();
+  const deferFx = () => {
+    startThreadsWallpaper();
+    startChristmasSnow();
+  };
+  if (typeof window.requestAnimationFrame === "function") {
+    window.requestAnimationFrame(deferFx);
+  } else {
+    window.setTimeout(deferFx, 0);
+  }
 
   const sidebarToggle = document.getElementById("sidebar-toggle");
   if (sidebarToggle) {
@@ -1170,7 +1177,10 @@ function setupShellDropdownsAndProjects() {
       const prompt = document.getElementById("csg-shell-prompt");
       const insertToken = (tok) => {
         if (!prompt) return;
-        prompt.value = (prompt.value ? prompt.value + " " : "") + tok + " ";
+        const cur = String(prompt.value ?? prompt.textContent ?? "");
+        const next = (cur ? cur + " " : "") + tok + " ";
+        if ("value" in prompt && prompt.tagName !== "DIV") prompt.value = next;
+        else prompt.textContent = next;
         prompt.focus();
       };
       openPopover(
@@ -1358,6 +1368,19 @@ function setupShellDropdownsAndProjects() {
     openRealSettingsModal();
   });
 
+  let remoteHubCtrl = null;
+  const openRemoteHub = async () => {
+    if (!remoteHubCtrl) {
+      const mod = await import("/ui/remote/remote_surface.js").catch(() => null);
+      if (mod && typeof mod.createRemoteHubController === "function") {
+        remoteHubCtrl = mod.createRemoteHubController();
+      }
+    }
+    if (remoteHubCtrl) remoteHubCtrl.openPanel();
+  };
+  window.csgOpenRemoteHub = openRemoteHub;
+  window.addEventListener("csg:open-remote-hub", openRemoteHub);
+
   const searchBtn = document.getElementById("sidebar-search-button");
   if (searchBtn) {
     searchBtn.addEventListener("click", (ev) => {
@@ -1374,7 +1397,7 @@ function setupShellDropdownsAndProjects() {
   const sendPrompt = () => {
     const prompt = document.getElementById("csg-shell-prompt");
     if (!prompt) return;
-    const text = prompt.value.trim();
+    const text = String(prompt.value ?? prompt.textContent ?? "").trim();
     if (!text) {
       prompt.focus();
       return;
@@ -1408,7 +1431,8 @@ function setupShellDropdownsAndProjects() {
       row.textContent = text.slice(0, 40);
       convList.prepend(row);
     }
-    prompt.value = "";
+    if ("value" in prompt && prompt.tagName !== "DIV") prompt.value = "";
+    else prompt.textContent = "";
     prompt.dispatchEvent(new Event("input", { bubbles: true }));
     window.dispatchEvent(new CustomEvent("csg:prompt-submit", { detail: { text } }));
   };

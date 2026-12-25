@@ -3,7 +3,16 @@
  * Versioned precache for shell + WASM + brand icons so the app boots from cache.
  */
 
-const CACHE_VERSION = "csg-pwa-v1";
+const CACHE_VERSION = "csg-pwa-v3";
+const NETWORK_FIRST_PATHS = new Set([
+  "/",
+  "/index.html",
+  "/shell_hydrate.js",
+  "/shell_append.css",
+  "/csg_runtime.js",
+  "/profile_dropdown.js",
+  "/manifest.webmanifest"
+]);
 const PRECACHE_URLS = [
   "/",
   "/index.html",
@@ -54,6 +63,21 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  if (NETWORK_FIRST_PATHS.has(url.pathname) || req.mode === "navigate") {
+    event.respondWith(
+      fetch(req)
+        .then((resp) => {
+          if (resp && resp.status === 200 && resp.type === "basic") {
+            const copy = resp.clone();
+            caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return resp;
+        })
+        .catch(() => caches.match(req).then((c) => c || caches.match("/") || caches.match("/index.html")))
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(req).then((cached) => {

@@ -1046,6 +1046,12 @@ static void hw_bridge_set_cursor(void *ctx, csg_hw_sync_cursor_t cursor) {
     hw_sync_set_cursor((hw_sync_client *)ctx, c);
 }
 
+#ifdef CSG_SYNC_LOCAL_HEADER
+static int hw_bridge_set_base_url(void *ctx, const char *base_url) {
+    return hw_sync_client_set_base_url((hw_sync_client *)ctx, base_url);
+}
+#endif
+
 csg_sync_transport_ops_t csg_sync_transport_holywisp(hw_sync_client *client) {
     csg_sync_transport_ops_t ops;
     memset(&ops, 0, sizeof(ops));
@@ -1054,6 +1060,9 @@ csg_sync_transport_ops_t csg_sync_transport_holywisp(hw_sync_client *client) {
     ops.pull = hw_bridge_pull;
     ops.get_cursor = hw_bridge_get_cursor;
     ops.set_cursor = hw_bridge_set_cursor;
+#ifdef CSG_SYNC_LOCAL_HEADER
+    ops.set_base_url = hw_bridge_set_base_url;
+#endif
     return ops;
 }
 #endif
