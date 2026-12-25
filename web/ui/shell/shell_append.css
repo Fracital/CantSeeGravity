@@ -190,8 +190,21 @@ html.agy-bg-active.agy-bg-glass #agy-home {
   background-color: transparent !important;
 }
 
+/* Real Antigravity christmas theme: <a> links (#new-conversation-button, #plugins-button, breadcrumb) inherit soft coral-salmon #ea7873 (PIL sampled rgb(234,120,115) from real app), while <button> (#automations-button) stays warm cream #fbf3e4, nav font 13px */
+html.agy-custom-theme-active #sidebar-navigation-items a,
+html.agy-custom-theme-active #new-conversation-button,
+html.agy-custom-theme-active #plugins-button {
+  color: #ea7873 !important;
+  font-size: 13px !important;
+}
+
+html.agy-custom-theme-active #automations-button {
+  color: #fbf3e4 !important;
+  font-size: 13px !important;
+}
+
 html.agy-bg-active.agy-bg-glass #sidebar-pane {
-  background: color-mix(in srgb, var(--agy-theme-bg, #0c1f17) 74%, transparent) !important;
+  background: rgba(11, 29, 21, 0.78) !important;
   backdrop-filter: blur(12px) saturate(1.25) !important;
   -webkit-backdrop-filter: blur(12px) saturate(1.25) !important;
 }

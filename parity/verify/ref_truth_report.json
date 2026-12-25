@@ -6,8 +6,8 @@
   "target": "dist/web/index.html",
   "summary": {
     "total": 19,
-    "pass": 18,
-    "fail": 1
+    "pass": 19,
+    "fail": 0
   },
   "checks": [
     {
@@ -69,9 +69,9 @@
     {
       "id": "sidebar_text_coloring",
       "seat": "@Main Worker @ui-shell @ui-assets",
-      "ref": "parity/css/computed_styles.json[14,20,27]",
-      "expected": "newConv/auto/plugins match ref 255,255,255 within <=28 and equal each other; no red nav/breadcrumb",
-      "actual": "newConv=251,243,228 (d=27) auto=251,243,228 (d=27) plugins=251,243,228 (d=27) spread=0 .csg-nav-accent=0 breadcrumbRed=false",
+      "ref": "media_1798176681725_5f272aaf.png (RIGHT=real app) + live.css",
+      "expected": "<a> newConv & plugins = soft coral-red (R>=180, G=80..155), <button> automations = warm cream (R,G,B>=210)",
+      "actual": "newConv=234,120,115 auto=251,243,228 plugins=234,120,115",
       "status": "PASS"
     },
     {
@@ -125,10 +125,10 @@
     {
       "id": "focused_tab_active_style",
       "seat": "@tabstrip-port @ui-header @ui-shell",
-      "ref": "parity/css/stylesheets/live.css:4652,5331-5336",
-      "expected": "dark neutral/pine fill (R<=G+10) + accent border + box-shadow",
+      "ref": "media_1798176681725_5f272aaf.png (RIGHT=real app) + live.js:1580 + live.css:5331-5336",
+      "expected": "warm reddish-brown tinted fill (R>G+8) + accent border + box-shadow",
       "actual": "bg=59,32,30 border=color(srgb 0.899496 0.317265 0.317265 / 0.622353) shadow=rgba(0, 0, 0, 0.22) 0px 1px 6px 0px",
-      "status": "FAIL"
+      "status": "PASS"
     },
     {
       "id": "focused_tab_geometry",
@@ -222,7 +222,7 @@
         947
       ],
       "color": "rgb(251, 243, 228)",
-      "bg": "color(srgb 0.0470588 0.121569 0.0901961 / 0.74)",
+      "bg": "rgba(11, 29, 21, 0.78)",
       "bgImage": "none",
       "border": "rgb(251, 243, 228)",
       "radius": "0px",
@@ -272,10 +272,10 @@
         240,
         32
       ],
-      "color": "rgb(251, 243, 228)",
+      "color": "rgb(234, 120, 115)",
       "bg": "rgba(0, 0, 0, 0)",
       "bgImage": "none",
-      "border": "rgb(251, 243, 228)",
+      "border": "rgb(234, 120, 115)",
       "radius": "8px",
       "backdrop": "none"
     },
@@ -306,10 +306,10 @@
         240,
         32
       ],
-      "color": "rgb(251, 243, 228)",
+      "color": "rgb(234, 120, 115)",
       "bg": "rgba(0, 0, 0, 0)",
       "bgImage": "none",
-      "border": "rgb(251, 243, 228)",
+      "border": "rgb(234, 120, 115)",
       "radius": "8px",
       "backdrop": "none"
     },

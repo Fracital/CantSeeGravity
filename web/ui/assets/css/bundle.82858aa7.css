@@ -31206,3 +31206,53 @@ body[data-agy-theme] .text-muted-foreground {
   color: var(--agy-theme-fg-muted, var(--muted-foreground, #87888f));
 }
 
+/*
+ * Captured sidebar nav, section header, glyph, and breadcrumb colors per
+ * live.js:1600-1603 (#726/#728/#732): <a> links (New Conversation, Plugins,
+ * breadcrumb) carry --agy-theme-link (coral-salmon in Christmas theme, plain
+ * foreground when unset); <button> nav items (Automations) carry --agy-theme-fg;
+ * section headers carry muted foreground. Unlayered to beat compiled_tailwind.css.
+ */
+html #sidebar-pane a.agy-button,
+html #new-conversation-button,
+html #plugins-button,
+html [data-testid="sidebar-navigation-items"] a,
+html #new-conversation-button svg,
+html #plugins-button svg,
+html [data-testid="sidebar-navigation-items"] a svg,
+html nav[aria-label="Breadcrumb"] a,
+html [data-testid="breadcrumb"] a {
+  color: var(--agy-theme-link, var(--agy-theme-fg, var(--foreground, #ffffff)));
+}
+
+html #sidebar-pane button.agy-button,
+html #automations-button,
+html [data-testid="sidebar-navigation-items"] button,
+html #automations-button svg,
+html [data-testid="sidebar-navigation-items"] button svg {
+  color: var(--agy-theme-fg, var(--foreground, #ffffff));
+}
+
+html #new-conversation-button:hover,
+html #automations-button:hover,
+html #plugins-button:hover,
+html [data-testid="sidebar-navigation-items"] a:hover,
+html [data-testid="sidebar-navigation-items"] button:hover {
+  background-color: var(--agy-theme-hover-bg, var(--sidebar-muted, rgba(255, 255, 255, 0.048)));
+}
+
+html #new-conversation-button[aria-current="page"],
+html #automations-button[aria-pressed="true"],
+html #plugins-button[aria-current="page"],
+html [data-testid="sidebar-navigation-items"] [aria-current="page"] {
+  background-color: var(--agy-theme-selected-bg, var(--sidebar-secondary, rgba(255, 255, 255, 0.09)));
+}
+
+html #sidebar-pane .group\/section-header,
+html #sidebar-pane .group\/section-header span,
+html #sidebar-pane .group\/section-header button {
+  color: var(--agy-theme-fg-muted, var(--muted-foreground, #87888f));
+}
+
+
+
