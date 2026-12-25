@@ -2,7 +2,7 @@
 
 Viewport: 1829x983
 Pairs checked: 43
-Verdicts: identical=42, differing=1, missing=0
+Verdicts: identical=41, differing=2, missing=0
 
 ## Summary Table
 
@@ -44,18 +44,21 @@ Verdicts: identical=42, differing=1, missing=0
 | qr | @orchestrator | 8 | 8 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
 | remote | @Main Worker | 5 | 5 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
 | settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 0.95 | identical |
-| shell | @ui-shell | 133 | 133 | 0 / 0 | 0 / 11 | 0 / 3 / 0 | 1836 | differing |
+| shell | @ui-shell | 133 | 133 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 20 | differing |
 | shortcut-runtime | @shortcut-runtime | 1 | 1 | 0 / 0 | 0 / 126 | 0 / 0 / 0 | 0 | identical |
 | shortcuts | @ui-shortcuts | 16 | 16 | 0 / 0 | 0 / 114 | 0 / 0 / 0 | 1 | identical |
 | sidebar | @ui-sidebar | 97 | 97 | 0 / 0 | 0 / 30 | 0 / 0 / 0 | 0 | identical |
 | sidebar-port | @sidebar-port | 60 | 60 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0.01 | identical |
 | tabstrip-port | @tabstrip-port | 11 | 11 | 0 / 0 | 0 / 8 | 0 / 0 / 0 | 0 | identical |
-| terminal | @ui-terminal | 39 | 39 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
+| terminal | @ui-terminal | 39 | 37 | 2 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | differing |
 
 ## Per-Pair Mismatch Details
 
 ### shell (@ui-shell) - differing
-- Token value mismatches vs JS (3): --border: C=rgb(255 255 255 / 0.06) (src/uikit/shell/csg_uikit_shell.c:696) vs JS=rgba(255, 255, 255, 0.05) (web/ui/shell/shell_append.css:34); --card-border: C=rgb(255 255 255 / 0.08) (src/uikit/shell/csg_uikit_shell.c:698) vs JS=rgba(255, 255, 255, 0.08) (web/ui/shell/shell_append.css:36); --sidebar-width: C=0px (src/uikit/shell/csg_uikit_shell.c:723) vs JS=256px (web/ui/shell/shell_append.css:64)
-- Worst geometry delta (122/133 nodes matched in live DOM): side-panel-tab-strip-scroller (src/uikit/shell/csg_uikit_shell.c:600) C=[1836,40.5,0,30] JS=[0,891.77,0,126] max_delta=1836px
+- Worst geometry delta (122/133 nodes matched in live DOM): top-left-cluster (src/uikit/shell/csg_uikit_shell.c:160) C=[0,36,180,40] JS=[0,36,200,40] max_delta=20px
 - Capture geometry deltas (1): antigravity.agentSidePanelInputBox (src/uikit/shell/csg_uikit_shell.c:550) C=[655,877,768,82] cap[817]=[655,833,768,118] delta=44px
+
+### terminal (@ui-terminal) - differing
+- C-only nodes (2): terminal-pane-0 (src/uikit/terminal/csg_uikit_terminal.c:221), bottom-terminal-panel-row-0 (src/uikit/terminal/csg_uikit_terminal.c:371)
+- Worst geometry delta (28/39 nodes matched in live DOM): bottom-terminal-panel (src/uikit/terminal/csg_uikit_terminal.c:26) C=[0,663,1829,320] JS=[0,663,1829,320] max_delta=0px
 

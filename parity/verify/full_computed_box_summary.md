@@ -1,22 +1,23 @@
 # Full Computed Box & Style Audit (https://cantseegravity.int.eli.gift/)
 
-Visible live nodes: 165 | Matched vs parity/css/computed_styles.json: 82
-Result: pass=76 theme_diff=6 fail=0
+Visible live nodes: 163 | Matched vs parity/css/computed_styles.json: 83
+Result: pass=76 theme_diff=5 fail=2
 
 | Node | Match | Cap idx | Icon | Status | Real Diffs | Theme Diffs |
 | --- | --- | ---: | --- | --- | --- | --- |
-| #root | id+rect | 0 | - | PASS | 0 | - |
-| #csg-viewport | id+rect | 1 | - | PASS | 0 | - |
-| div("Antigravity New Conversa") | tag+rect | 2 | - | PASS | 0 | - |
-| #csg-theme-root | id+rect | 3 | - | PASS | 0 | - |
-| #agy-shell | id+rect | 4 | - | PASS | 0 | - |
-| #agy-inset-shell | id+rect | 5 | - | THEME_DIFF | 0 | bg-alpha(shell_transparent_for_webgl_ribbons(parity/css/stylesheets/live.css:2078-2230)) |
+| div("") | tag+rect | 0 | - | PASS | 0 | - |
+| #root | id+rect | 1 | - | FAIL | overflow-x: hidden vs visible; overflow-y: hidden vs visible | - |
+| #csg-viewport | id+rect | 2 | - | PASS | 0 | - |
+| div("Antigravity New Conversa") | tag+rect | 3 | - | PASS | 0 | - |
+| #csg-theme-root | id+rect | 4 | - | PASS | 0 | - |
+| #agy-shell | id+rect | 5 | - | THEME_DIFF | 0 | bg-alpha(shell_transparent_for_webgl_ribbons(parity/css/stylesheets/live.css:2078-2230)) |
+| #agy-inset-shell | id+rect | 6 | - | THEME_DIFF | 0 | bg-alpha(shell_transparent_for_webgl_ribbons(parity/css/stylesheets/live.css:2078-2230)) |
 | svg("") | tag+rect | 17 | - | PASS | 0 | - |
 | #sidebar-toggle | aria | 899 | 17x17 | PASS | 0 | - |
 | svg("") | tag+rect | 902 | - | PASS | 0 | - |
 | svg("") | tag+rect | 907 | - | PASS | 0 | - |
 | #sidebar-search-button | aria | 904 | 18x18 | PASS | 0 | - |
-| #sidebar-split | id+rect | 6 | - | THEME_DIFF | 0 | bg-alpha(shell_transparent_for_webgl_ribbons(parity/css/stylesheets/live.css:2078-2230)) |
+| #sidebar-split | id+rect | 7 | - | PASS | 0 | - |
 | #sidebar-pane-wrap | id+rect | 8 | - | PASS | 0 | - |
 | #sidebar-pane | aria | 10 | - | THEME_DIFF | 0 | bg-alpha(sidebar_frosted_glass(parity/css/stylesheets/live.css:2252-2257)) |
 | #sidebar-top-spacer | tag+text | 894 | - | PASS | 0 | - |
@@ -38,7 +39,7 @@ Result: pass=76 theme_diff=6 fail=0
 | #conversation-list-sidebar | id+rect | 35 | - | PASS | 0 | - |
 | span("Pinned") | tag+text | 47 | - | PASS | 0 | - |
 | span("Unread") | tag+text | 336 | - | PASS | 0 | - |
-| div("Projects") | tag+rect | 39 | - | THEME_DIFF | 0 | bg-alpha(sidebar_section_header_glass(parity/css/stylesheets/live.css:2252-2257 (bg-sidebar translucent in Christmas glass))) |
+| div("Projects") | tag+rect | 39 | - | FAIL | bg-alpha: transparent(rgba(0, 0, 0, 0)) vs opaque(rgb(17, 17, 20)) | - |
 | #projects-section-header | id+rect | 45 | - | PASS | 0 | - |
 | [data-testid="sidebar-add-project-button"] | aria | 342 | 14x14 | PASS | 0 | - |
 | svg("") | tag+rect | 56 | - | PASS | 0 | - |

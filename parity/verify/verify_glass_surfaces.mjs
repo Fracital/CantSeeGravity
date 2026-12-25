@@ -313,7 +313,7 @@ async function main() {
       {
         name: "remote_trust_dialog_glass",
         seat: "@ui-shell @Main Worker",
-        trigger: "#csg-remote-switcher",
+        openExpr: "window.csgOpenRemoteHub && window.csgOpenRemoteHub()",
         sel: '#csg-remote-hub-dialog, [data-testid="remote-trust-dialog"]',
         ref: "parity/dom/menus/07_search_modal.json + live.css:2273-2285",
         minBlur: 8,
@@ -325,12 +325,16 @@ async function main() {
     ];
 
     for (const sp of specs) {
-      if (sp.trigger) {
+      if (sp.openExpr) {
+        await pressEsc(browser.cdp);
+        await browser.cdp.send("Runtime.evaluate", { expression: sp.openExpr });
+        await new Promise((r) => setTimeout(r, 250));
+      } else if (sp.trigger) {
         await pressEsc(browser.cdp);
         await clickSel(browser.cdp, sp.trigger);
       }
       const s = await sampleEl(browser.cdp, sp.sel);
-      if (sp.trigger) await pressEsc(browser.cdp);
+      if (sp.trigger || sp.openExpr) await pressEsc(browser.cdp);
 
       if (!s) {
         checks.push({ name: sp.name, seat: sp.seat, ref: sp.ref, status: "FAIL", detail: `selector not found: ${sp.sel}` });

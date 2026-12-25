@@ -189,22 +189,29 @@ body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-
 
 /* Sidebar nav buttons inherit verbatim theme foreground colors from #agy-theme-style */
 
-/* Keep shell containers transparent so full-viewport wallpaper + WebGL threads shine through (#1564) */
-html,
-body {
+/* Keep shell containers transparent so full-viewport wallpaper + WebGL threads shine through (#1564, #1584 A) */
+html {
   box-sizing: border-box;
   width: 100%;
-  height: 100dvh;
+  height: 100%;
   overflow: hidden;
-}
-
-html {
   background-color: var(--background);
 }
 
-body,
-#root,
+body {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding-top: var(--agy-tabstrip-h, 36px);
+  overflow: hidden;
+}
+
+#agy-shell,
+#csg-viewport,
 #agy-inset-shell,
+#root,
+body,
 #agy-home,
 html.agy-bg-active.agy-bg-glass #root,
 html.agy-bg-active.agy-bg-glass #csg-viewport,
@@ -214,6 +221,77 @@ html.agy-bg-active.agy-bg-glass #main-sheet,
 html.agy-bg-active.agy-bg-glass #agy-home {
   background: transparent !important;
   background-color: transparent !important;
+}
+
+#agy-inset-shell,
+main#agy-home {
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 0%;
+}
+
+/* Subtle top/left inset hairline below top-right buttons (#1584 B) */
+main#agy-home {
+  border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-left: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-top-left-radius: 12px !important;
+}
+
+/* Exact left titlebar button margins (#1584 E) */
+#top-left-cluster > div {
+  padding-left: 12px !important;
+  gap: 8px !important;
+  align-items: center;
+  height: 40px;
+}
+
+/* Real Antigravity Projects & Conversations text sizing (#1584 D) */
+#csg-projects-list button,
+#csg-projects-list a,
+#csg-conversations-list button,
+#csg-conversations-list a {
+  font-size: 13px !important;
+  line-height: 20px !important;
+  height: 32px;
+  padding: 0 10px;
+  gap: 8px;
+}
+
+#projects-section-header,
+#conversations-section-header {
+  font-size: 12px !important;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+/* Icon/text alignment on buttons above the chatbar (#1584 C) */
+.csg-workspace-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.csg-workspace-bar button {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px;
+  gap: 6px;
+  line-height: 1;
+  font-size: 13px;
+}
+
+.csg-workspace-bar button svg {
+  display: block;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+}
+
+.csg-workspace-bar button span {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
 }
 
 /* Real Antigravity christmas theme: <a> links (#new-conversation-button, #plugins-button) inherit coral-salmon #d8716c (sampled rgb(216,113,108)), <button> (#automations-button) stays warm cream #fbf3e4, section headers muted grey #87888f, nav font 13px */
@@ -254,8 +332,8 @@ html.agy-bg-active.agy-bg-glass #sidebar-pane {
 #agy-bg-canvas {
   position: fixed;
   inset: 0;
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
@@ -300,7 +378,9 @@ body[data-font-loaded="google-sans-flex"] .home-greeting-title {
 }
 
 #sidebar-pane-wrap {
-  width: 256px;
+  --sidebar-width: min(256px, max(0px, 100vw - 320px));
+  width: var(--sidebar-width, 256px);
+  min-width: 0;
   flex-shrink: 0;
   overflow: hidden;
   transition: width 200ms var(--ease-expo-out);
@@ -618,13 +698,15 @@ body[data-agy-theme] .csg-conv-row:focus-visible,
   box-shadow: 0 0 0 1px var(--focus-ring-offset-color, rgb(255 255 255 / 0.25)), 0 0 0 3px var(--focus-ring-color, rgb(255 255 255 / 0.10)) !important;
 }
 
-/* Prevent sidebar footer clipping below 36px top tabstrip (live.css:4966-4994) + zoom height compensation */
+/* True responsive non-cropped viewport (#1584 A) */
 #root,
 #csg-viewport {
   width: 100%;
+  height: 100% !important;
   max-width: 100%;
-  height: calc((100dvh / var(--csg-zoom-factor, 1)) - var(--agy-tabstrip-h, 36px)) !important;
-  max-height: calc((100dvh / var(--csg-zoom-factor, 1)) - var(--agy-tabstrip-h, 36px)) !important;
+  max-height: 100% !important;
+  min-width: 0;
+  min-height: 0;
 }
 
 /* Continuous transparent sidebar footer over frosted #sidebar-pane (#1535 B.2) */

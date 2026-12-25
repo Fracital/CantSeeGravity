@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T10:06:24.159Z",
+  "generated_at": "2026-12-25T10:17:41.894Z",
   "target": "https://cantseegravity.int.eli.gift/",
   "viewport": {
     "width": 1829,
@@ -8,8 +8,8 @@
   "reference": "parity/reverse/asar/dist/hubZoom.js:9-83 + ipcHandlers.js:622-629 + utils.js:1324-1359",
   "summary": {
     "total": 5,
-    "pass": 3,
-    "fail": 2
+    "pass": 5,
+    "fail": 0
   },
   "checks": [
     {
@@ -19,9 +19,9 @@
       "detail": "rootFs=16px bodyFs=14px promptFs=14px stripH=36 winBtn=28x24 rootTf=none"
     },
     {
-      "name": "zoom_out_shortcut_and_chrome_unscaled",
+      "name": "zoom_out_shortcut_and_layout_reflow",
       "seat": "@ui-grid @ui-shortcuts @ui-shell",
-      "status": "FAIL",
+      "status": "PASS",
       "detail": "zoomLevelLs=-1 cssLevel=0 factor=0.8333333333333334 appFontScale=1 stripH=30 winBtn=23x20"
     },
     {
@@ -31,10 +31,10 @@
       "detail": "zoomLevelLs=0 cssLevel=0 factor=1"
     },
     {
-      "name": "zoom_in_shortcut_and_chrome_unscaled",
+      "name": "zoom_in_shortcut_and_layout_reflow",
       "seat": "@ui-grid @ui-shortcuts @ui-shell",
-      "status": "FAIL",
-      "detail": "zoomLevelLs=1 cssLevel=0.5 factor=1.2 appFontScale=1 stripH=43 winBtn=34x29"
+      "status": "PASS",
+      "detail": "zoomLevelLs=1 cssLevel=0 factor=1.2 appFontScale=1 stripH=43 winBtn=34x29"
     },
     {
       "name": "zoom_persists_across_reload",

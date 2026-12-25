@@ -4,15 +4,15 @@
     "width": 1829,
     "height": 983
   },
-  "visible_live_nodes": 165,
-  "matched": 82,
+  "visible_live_nodes": 163,
+  "matched": 83,
   "pass": 76,
-  "theme_diff": 6,
-  "fail": 0,
+  "theme_diff": 5,
+  "fail": 2,
   "results": [
     {
-      "node": "#root",
-      "matchBy": "id+rect",
+      "node": "div(\"\")",
+      "matchBy": "tag+rect",
       "cap_idx": 0,
       "iconSize": null,
       "status": "PASS",
@@ -20,9 +20,21 @@
       "theme_diffs": []
     },
     {
-      "node": "#csg-viewport",
+      "node": "#root",
       "matchBy": "id+rect",
       "cap_idx": 1,
+      "iconSize": null,
+      "status": "FAIL",
+      "diffs": [
+        "overflow-x: hidden vs visible",
+        "overflow-y: hidden vs visible"
+      ],
+      "theme_diffs": []
+    },
+    {
+      "node": "#csg-viewport",
+      "matchBy": "id+rect",
+      "cap_idx": 2,
       "iconSize": null,
       "status": "PASS",
       "diffs": [],
@@ -31,7 +43,7 @@
     {
       "node": "div(\"Antigravity New Conversa\")",
       "matchBy": "tag+rect",
-      "cap_idx": 2,
+      "cap_idx": 3,
       "iconSize": null,
       "status": "PASS",
       "diffs": [],
@@ -40,7 +52,7 @@
     {
       "node": "#csg-theme-root",
       "matchBy": "id+rect",
-      "cap_idx": 3,
+      "cap_idx": 4,
       "iconSize": null,
       "status": "PASS",
       "diffs": [],
@@ -49,16 +61,18 @@
     {
       "node": "#agy-shell",
       "matchBy": "id+rect",
-      "cap_idx": 4,
+      "cap_idx": 5,
       "iconSize": null,
-      "status": "PASS",
+      "status": "THEME_DIFF",
       "diffs": [],
-      "theme_diffs": []
+      "theme_diffs": [
+        "bg-alpha(shell_transparent_for_webgl_ribbons(parity/css/stylesheets/live.css:2078-2230))"
+      ]
     },
     {
       "node": "#agy-inset-shell",
       "matchBy": "id+rect",
-      "cap_idx": 5,
+      "cap_idx": 6,
       "iconSize": null,
       "status": "THEME_DIFF",
       "diffs": [],
@@ -120,13 +134,11 @@
     {
       "node": "#sidebar-split",
       "matchBy": "id+rect",
-      "cap_idx": 6,
+      "cap_idx": 7,
       "iconSize": null,
-      "status": "THEME_DIFF",
+      "status": "PASS",
       "diffs": [],
-      "theme_diffs": [
-        "bg-alpha(shell_transparent_for_webgl_ribbons(parity/css/stylesheets/live.css:2078-2230))"
-      ]
+      "theme_diffs": []
     },
     {
       "node": "#sidebar-pane-wrap",
@@ -344,11 +356,11 @@
       "matchBy": "tag+rect",
       "cap_idx": 39,
       "iconSize": null,
-      "status": "THEME_DIFF",
-      "diffs": [],
-      "theme_diffs": [
-        "bg-alpha(sidebar_section_header_glass(parity/css/stylesheets/live.css:2252-2257 (bg-sidebar translucent in Christmas glass)))"
-      ]
+      "status": "FAIL",
+      "diffs": [
+        "bg-alpha: transparent(rgba(0, 0, 0, 0)) vs opaque(rgb(17, 17, 20))"
+      ],
+      "theme_diffs": []
     },
     {
       "node": "#projects-section-header",

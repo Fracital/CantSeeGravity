@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T10:01:53.895Z",
+  "generated_at": "2026-12-25T10:21:50.579Z",
   "target_url": "https://cantseegravity.int.eli.gift/",
   "viewport": {
     "width": 1829,
@@ -7,21 +7,21 @@
   },
   "summary": {
     "total": 5,
-    "pass": 2,
-    "fail": 3
+    "pass": 3,
+    "fail": 2
   },
   "checks": [
     {
       "name": "settings_responsive_flex_zero_overlap",
       "seat": "@ui-settings",
       "status": "FAIL",
-      "detail": "dlgRect=[403,99,1024,786] pos=relative sb=flex/column rows=20 overlaps=[[\"holyWisp\",\"csg-btn-account\",20]] fixedRows=[]"
+      "detail": "dlgRect=[403,99,1024,786] pos=relative sb=flex/column rows=20 overlaps=[[\"cantseegravity\",\"csg-btn-account\",10],[\"vibeos\",\"csg-btn-account\",32],[\"holyWisp\",\"csg-btn-account\",6]] fixedRows=[]"
     },
     {
       "name": "settings_projects_rows_32px_radius_icon",
       "seat": "@ui-settings",
-      "status": "FAIL",
-      "detail": "navHeights=[28,28,28,28,28] projCount=3 projSample=[{\"id\":\"cantseegravity\",\"pos\":\"static\",\"top\":739.5,\"bottom\":771.5,\"left\":419.5,\"right\":604.5,\"w\":185,\"h\":32,\"rad\":\"8px\",\"isProj\":true,\"hasSvg\":true},{\"id\":\"vibeos\",\"pos\":\"static\",\"top\":773.5,\"bottom\":805.5,\"left\":419.5,\"right\":604.5,\"w\":185,\"h\":32,\"rad\":\"8px\",\"isProj\":true,\"hasSvg\":true}]"
+      "status": "PASS",
+      "detail": "navHeights=[32,32,32,32,32] projCount=3 projSample=[{\"id\":\"cantseegravity\",\"pos\":\"static\",\"top\":797.5,\"bottom\":829.5,\"left\":419.5,\"right\":604.5,\"w\":185,\"h\":32,\"rad\":\"8px\",\"isProj\":true,\"hasSvg\":true},{\"id\":\"vibeos\",\"pos\":\"static\",\"top\":831.5,\"bottom\":863.5,\"left\":419.5,\"right\":604.5,\"w\":185,\"h\":32,\"rad\":\"8px\",\"isProj\":true,\"hasSvg\":true}]"
     },
     {
       "name": "settings_darcy_avatar_footer",
@@ -39,7 +39,7 @@
       "name": "unified_frosted_modal_chrome",
       "seat": "@ui-settings @ui-dialogs @ui-shell",
       "status": "FAIL",
-      "detail": "settings=(rad=12px,blur=blur(10px)) qr={\"rect\":[635,162,560,660],\"rad\":\"16px\",\"bg\":\"color(srgb 0.0470588 0.121569 0.0901961 / 0.74)\",\"blur\":\"blur(10px)\",\"bd\":\"1px rgb(48, 63, 54)\"} remote=null exc=0"
+      "detail": "settings=(rad=12px,blur=blur(10px)) qr=null remote={\"rect\":[625,288,580,407],\"rad\":\"12px\",\"bg\":\"color(srgb 0.0470588 0.121569 0.0901961 / 0.74)\",\"blur\":\"blur(10px)\",\"bd\":\"1px rgba(255, 255, 255, 0.08)\"} exc=0"
     }
   ]
 }

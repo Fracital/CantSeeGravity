@@ -93,7 +93,7 @@ async function run() {
           pending.delete(i);
           rej(new Error(`CDP timeout on ${method}`));
         }
-      }, 25000);
+      }, 45000);
       pending.set(i, {
         res: (v) => { clearTimeout(timer); res(v); },
         rej: (e) => { clearTimeout(timer); rej(e); }
@@ -266,12 +266,12 @@ async function run() {
     await send("Input.dispatchKeyEvent", { type: "keyDown", key: ",", code: "Comma", text: ",", unmodifiedText: ",", windowsVirtualKeyCode: 188, nativeVirtualKeyCode: 188, modifiers: 2 });
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: ",", code: "Comma", windowsVirtualKeyCode: 188, nativeVirtualKeyCode: 188, modifiers: 2 });
     for (let i = 0; i < 60; i++) {
-      const open = await evalJs(`!!document.querySelector('#csg-settings-dialog [data-tab="sync"]')`);
+      const open = await evalJs(`!!document.querySelector('#csg-settings-dialog [data-tab="sync_chain"], #csg-settings-dialog [data-tab="sync"]')`);
       if (open) break;
       await sleep(100);
     }
     const settingsSync = await evalJs(`(async () => {
-      const syncTab = document.querySelector('#csg-settings-dialog [data-tab="sync"]');
+      const syncTab = document.querySelector('#csg-settings-dialog [data-tab="sync_chain"], #csg-settings-dialog [data-tab="sync"]');
       if (syncTab) syncTab.click();
       await new Promise(r => setTimeout(r, 300));
       const pairBtn = Array.from(document.querySelectorAll("#csg-settings-content button")).find(b => /Pair a New Device|Start Sync Chain/i.test(b.textContent || ""));

@@ -660,6 +660,11 @@ function startChristmasSnow() {
 function startThreadsWallpaper() {
   const canvas = document.getElementById("agy-bg-canvas");
   if (!canvas) return;
+  canvas.style.position = "fixed";
+  canvas.style.inset = "0";
+  canvas.style.width = "100%";
+  canvas.style.height = "100%";
+  canvas.style.zIndex = "0";
   const gl = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false });
   if (!gl) return;
 
@@ -1250,7 +1255,13 @@ function setupShellDropdownsAndProjects() {
               window.dispatchEvent(new CustomEvent("csg:model-selected", { detail: m }));
             },
           };
-        }),
+        }).concat([
+          {
+            label: "View Usage",
+            icon: "csg-icon-01",
+            onSelect: () => window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "usage" } })),
+          },
+        ]),
         { above: true }
       );
     });
@@ -1310,11 +1321,41 @@ function setupShellDropdownsAndProjects() {
         "titlebar-more-menu",
         [
           { label: "New Conversation", icon: "csg-icon-00", onSelect: () => document.getElementById("new-conversation-button")?.click() },
-          { label: "Toggle Side Panel", icon: "csg-icon-87", onSelect: () => document.getElementById("toggle-aux-sidebar")?.click() },
           { label: "Settings", icon: "csg-icon-70", onSelect: () => document.getElementById("settings-button")?.click() },
+          { label: "View Usage", icon: "csg-icon-01", onSelect: () => window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "usage" } })) },
+          { label: "Toggle Side Panel", icon: "csg-icon-87", onSelect: () => document.getElementById("toggle-aux-sidebar")?.click() },
+          {
+            label: "Pair Device (QR)",
+            icon: "csg-icon-02",
+            onSelect: () => {
+              if (typeof window.csgOpenQrSync === "function") window.csgOpenQrSync();
+              else window.dispatchEvent(new CustomEvent("csg:open-qr-sync"));
+            },
+          },
         ],
         { alignRight: true }
       );
+    });
+  }
+
+  const editTitleBtn = document.getElementById("titlebar-edit-button");
+  if (editTitleBtn) {
+    editTitleBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      document.body.dataset.csgDestination = "NewRun";
+      const homeScroll = document.getElementById("home-scroll");
+      const chatSlot = document.getElementById("csg-slot-chat");
+      if (homeScroll) homeScroll.classList.remove("hidden");
+      if (chatSlot) chatSlot.classList.add("hidden");
+      document.getElementById("csg-shell-prompt")?.focus();
+    });
+  }
+
+  const historyTitleBtn = document.getElementById("titlebar-history-button");
+  if (historyTitleBtn) {
+    historyTitleBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "usage" } }));
     });
   }
 

@@ -193,15 +193,20 @@ async function main() {
           const r = dlg.getBoundingClientRect();
           if (r.width < 100 || r.height < 100) return null;
           const sb = document.querySelector("#csg-settings-sidebar");
+          const scroller = sb ? sb.querySelector(".csg-settings-sidebar-scroll") : null;
+          const scrollerRect = scroller ? scroller.getBoundingClientRect() : null;
           const rows = Array.from(sb ? sb.querySelectorAll("button[data-tab], button[data-project-row], #csg-btn-account") : []);
           const rects = rows.map((el) => {
             const b = el.getBoundingClientRect();
             const cs = getComputedStyle(el);
+            const inScroller = Boolean(scroller && scroller.contains(el) && scrollerRect);
+            const visTop = inScroller ? Math.max(b.top, scrollerRect.top) : b.top;
+            const visBottom = inScroller ? Math.min(b.bottom, scrollerRect.bottom) : b.bottom;
             return {
               id: el.id || el.getAttribute("data-tab") || el.getAttribute("data-project-row") || el.textContent.trim().slice(0, 20),
               pos: cs.position,
-              top: Math.round(b.top * 10) / 10,
-              bottom: Math.round(b.bottom * 10) / 10,
+              top: Math.round(visTop * 10) / 10,
+              bottom: Math.round(visBottom * 10) / 10,
               left: Math.round(b.left * 10) / 10,
               right: Math.round(b.right * 10) / 10,
               w: Math.round(b.width * 10) / 10,
@@ -213,7 +218,9 @@ async function main() {
           });
           const overlaps = [];
           for (let a = 0; a < rects.length; a++) {
+            if (rects[a].bottom <= rects[a].top) continue;
             for (let b = a + 1; b < rects.length; b++) {
+              if (rects[b].bottom <= rects[b].top) continue;
               const ra = rects[a], rb = rects[b];
               const oy = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
               const ox = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);

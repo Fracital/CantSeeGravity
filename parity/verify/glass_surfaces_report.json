@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T10:07:24.300Z",
+  "generated_at": "2026-12-25T10:18:22.665Z",
   "target": "https://cantseegravity.int.eli.gift/",
   "viewport": {
     "width": 1829,
@@ -25,15 +25,15 @@
         ],
         "backdrop": "blur(10px)",
         "bg": "color(srgb 0.0470588 0.121569 0.0901961 / 0.72)",
-        "borderColor": "rgb(48, 63, 54)",
+        "borderColor": "rgba(255, 255, 255, 0.08)",
         "borderWidth": "1px",
         "radius": "20px",
         "shadow": "rgba(255, 255, 255, 0.086) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.16) 0px 8px 28px 0px",
         "blurPx": 10,
         "bgAlpha": 0.72,
-        "bdAlpha": 1
+        "bdAlpha": 0.08
       },
-      "detail": "backdrop=blur(10px) bgAlpha=0.72 bdW=1px bdAlpha=1 rad=20px shadow=true"
+      "detail": "backdrop=blur(10px) bgAlpha=0.72 bdW=1px bdAlpha=0.08 rad=20px shadow=true"
     },
     {
       "name": "sidebar_frosted_glass",
@@ -47,17 +47,17 @@
           256,
           947
         ],
-        "backdrop": "blur(12px) saturate(1.25)",
-        "bg": "color(srgb 0.0862745 0.152941 0.121569 / 0.58)",
+        "backdrop": "blur(18px) saturate(1.3)",
+        "bg": "color(srgb 0.0470588 0.121569 0.0901961 / 0.48)",
         "borderColor": "rgb(251, 243, 228)",
         "borderWidth": "0px",
         "radius": "0px",
-        "shadow": "rgba(255, 255, 255, 0.14) -1px 0px 0px 0px inset",
-        "blurPx": 12,
-        "bgAlpha": 0.58,
+        "shadow": "none",
+        "blurPx": 18,
+        "bgAlpha": 0.48,
         "bdAlpha": 1
       },
-      "detail": "backdrop=blur(12px) saturate(1.25) bgAlpha=0.58 bdW=0px bdAlpha=1 rad=0px shadow=true"
+      "detail": "backdrop=blur(18px) saturate(1.3) bgAlpha=0.48 bdW=0px bdAlpha=1 rad=0px shadow=false"
     },
     {
       "name": "tabstrip_frosted_glass",
@@ -136,7 +136,7 @@
       "seat": "@ui-shell @Main Worker",
       "ref": "parity/dom/menus/07_search_modal.json + live.css:2273-2285",
       "status": "FAIL",
-      "detail": "selector not found: [data-testid=\"remote-trust-dialog\"]"
+      "detail": "selector not found: #csg-remote-hub-dialog, [data-testid=\"remote-trust-dialog\"]"
     }
   ]
 }

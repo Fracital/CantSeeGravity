@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T09:01:49.721Z",
+  "generated_at": "2026-12-25T10:19:07.482Z",
   "target": "https://cantseegravity.int.eli.gift/",
   "viewport": {
     "width": 1829,
@@ -7,8 +7,8 @@
   },
   "summary": {
     "total": 9,
-    "pass": 9,
-    "fail": 0
+    "pass": 8,
+    "fail": 1
   },
   "checks": [
     {
@@ -27,7 +27,7 @@
       "name": "new_conversation_project_remote_switcher",
       "seat": "@ui-shell @ui-composer",
       "status": "PASS",
-      "detail": "id=csg-workspace-picker rect=[663,840,133,28] unblocked=true"
+      "detail": "id=csg-workspace-picker rect=[663,829,133,28] unblocked=true"
     },
     {
       "name": "sidebar_nav_rows_alignment",
@@ -39,13 +39,13 @@
       "name": "border_composer_card",
       "seat": "@ui-composer @ui-assets",
       "status": "PASS",
-      "detail": "bdW=1px(exp 1px) rad=20px(exp 20px) col=rgb(48, 63, 54)"
+      "detail": "bdW=1px(exp 1px) rad=20px(exp 20px) col=rgba(255, 255, 255, 0.08)"
     },
     {
       "name": "border_sidebar_footer",
       "seat": "@ui-footer @ui-assets",
       "status": "PASS",
-      "detail": "bdW=1px(exp 1px) rad=0px(exp 0px) col=rgb(48, 63, 54)"
+      "detail": "bdW=0px(exp 0px) rad=0px(exp 0px) col=rgb(251, 243, 228)"
     },
     {
       "name": "border_account_menu",
@@ -62,8 +62,8 @@
     {
       "name": "border_remote_trust_dialog",
       "seat": "@ui-shell @ui-assets",
-      "status": "PASS",
-      "detail": "bdW=1px(exp 1px) rad=12px(exp 12px) col=rgb(48, 63, 54)"
+      "status": "FAIL",
+      "detail": "selector not found: #csg-remote-hub-dialog, [data-testid=\"remote-trust-dialog\"]"
     }
   ]
 }

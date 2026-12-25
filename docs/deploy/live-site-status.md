@@ -66,37 +66,31 @@ Body checks on strict `curl -sS https://cantseegravity.int.eli.gift/`:
 - `cantseegravity.env.int.eli.gift`: `CN=cantseegravity.env.int.eli.gift`, `ZeroSSL ECC DV SSL CA 3`, `Dec 25 2026 - Mar 25 2027`, `Verify return code: 0 (ok)`, `Alt-Svc: clear`.
 - `/.well-known/acme-challenge/` remains exempt from server-level `allow`/`deny` (`404 Not Found` from ACME handler).
 
-## 5. Wave 19 (`0c625cf`) & Standalone Devbox Verification (`2026-12-25 09:57 UTC`)
+## 5. Wave 19f (`4f5465b`) & Standalone Devbox Verification (`2026-12-25 10:16 UTC`)
 
 Verified over strict HTTPS (NO `-k`) with all `ANTIGRAVITY_*` environment variables unset (`env -u ANTIGRAVITY_API_URL -u ANTIGRAVITY_TOKEN -u ANTIGRAVITY_LS_PORT -u ANTIGRAVITY_LS_CSRF_TOKEN`) and zero Antigravity runtime dependencies:
 
-### Wave 19 (`0c625cf`) Live Wire (`Accept-Encoding: br`, `Alt-Svc: clear`)
-- `/`: `HTTP/1.1 200 OK`, `Content-Length: 11124`, `Content-Encoding: br`, `ETag: W/"2b74-6b2e3d62"`, `Last-Modified: Fri, 25 Dec 2026 09:54:42 GMT`, `HMR_COUNT=0`, `GREETING_COUNT=1` (`Welcome back, Darcy.`)
-- `/cantseegravity.wasm`: `HTTP/1.1 200 OK`, `Content-Length: 33537`, `br`, `ETag: W/"8301-6b2e3d62"`
-- `/csg_runtime.js`: `HTTP/1.1 200 OK`, `Content-Length: 6707`, `br`, `ETag: W/"1a33-6b2e3d62"`
-- `/profile_dropdown.js`: `HTTP/1.1 200 OK`, `Content-Length: 5675`, `br`, `ETag: W/"162b-6b2e3d62"`
-- `/ui/settings/settings_append.css`: `HTTP/1.1 200 OK`, `Content-Length: 11151`, `ETag: W/"2b8f-6b2e3d60"`
-- `/ui/composer/composer.js`: `HTTP/1.1 200 OK`, `Content-Length: 45887`, `ETag: W/"b33f-6b2e3d60"`
-- `/ui/chat/chat_renderer.js`: `HTTP/1.1 200 OK`, `Content-Length: 70218`, `ETag: W/"1124a-6b2e3d60"`
-- `/ui/remote/remote_surface.js`: `HTTP/1.1 200 OK`, `Content-Length: 29182`, `ETag: W/"71fe-6b2e3d60"`
-- `/ui/browser/browser_actuator.js`: `HTTP/1.1 200 OK`, `Content-Length: 42967`, `ETag: W/"a7d7-6b2e3d60"`
-- `/manifest.webmanifest`: `HTTP/1.1 200 OK`, `Content-Length: 227`, `br`, `ETag: W/"e3-6b2e3d62"`
-- `/sw.js`: `HTTP/1.1 200 OK`, `Content-Length: 1417`, `br`, `ETag: W/"589-6b2e3d62"`, `CSG_CACHE_NAME = "csg-pwa-8b0dd57bebcb"`
+### Wave 19f (`4f5465b`) Live Wire (`Accept-Encoding: br`, `Alt-Svc: clear`)
+- `/`: `HTTP/1.1 200 OK`, `Content-Length: 11061`, `Content-Encoding: br`, `ETag: W/"2b35-6b2e41df"`, `Last-Modified: Fri, 25 Dec 2026 10:13:51 GMT`, `HMR_COUNT=0`, `GREETING_COUNT=1` (`Welcome back, Darcy.`)
+- `/assets/css/first-paint.4c551cff.css`: `HTTP/1.1 200 OK`, `Content-Length: 78735`, `br`, `ETag: W/"1338f-6b2e41db"`
+- `/csg_runtime.js`: `HTTP/1.1 200 OK`, `Content-Length: 6776`, `br`, `ETag: W/"1a78-6b2e41df"`
+- `/cantseegravity.wasm`: `HTTP/1.1 200 OK`, `Content-Length: 33537`, `br`, `ETag: W/"8301-6b2e41df"`
+- `/profile_dropdown.js`: `HTTP/1.1 200 OK`, `Content-Length: 5675`, `br`, `ETag: W/"162b-6b2e41df"`
+- `/ui/settings/settings_append.css`: `HTTP/1.1 200 OK`, `Content-Length: 11410`, `ETag: W/"2c92-6b2e41dc"`
+- `/ui/ports/shortcut-runtime/shortcut_runtime.js`: `HTTP/1.1 200 OK`, `Content-Length: 20931`, `ETag: W/"51c3-6b2e41dc"`
+- `/ui/remote/remote_surface.js`: `HTTP/1.1 200 OK`, `Content-Length: 32002`, `ETag: W/"7d02-6b2e41dc"`
+- `/manifest.webmanifest`: `HTTP/1.1 200 OK`, `Content-Length: 227`, `br`, `ETag: W/"e3-6b2e41df"`
+- `/sw.js`: `HTTP/1.1 200 OK`, `Content-Length: 1417`, `br`, `ETag: W/"589-6b2e41df"`, `CSG_CACHE_NAME = "csg-pwa-0e9b331f0c2d"`
 - `/sandbox/`: `HTTP/1.1 200 OK`, `Content-Length: 13169`, `ETag: W/"3371-6b2d9bfd"`
 
-### Standalone Devbox Endpoints (Gaps A, B, C + QR + Wave 19 APIs -- ALL CLOSED `2026-12-25 09:57 UTC`)
+### Standalone Devbox Endpoints (Gaps A, B, C + QR + Wave 19f CORS -- ALL CLOSED `2026-12-25 10:16 UTC`)
 - **Gap A (`https://cantseegravity.int.eli.gift/api/mcp/holywisp/*`, `__Host-csg_device` gate ENGAGED on edge via `holyWisp` `conn.c` pre-auth ordering + `libhw_agy_sync.so` `f7c31d35...`)**:
   - `GET /api/mcp/holywisp/tools` (no cookie / forged `__Host-csg_device` cookie / `?token=leak`) -> `HTTP/1.1 401 Unauthorized`, `{"ok":false,"error":"untrusted device"}`
   - `POST /api/mcp/holywisp/call` (no cookie) -> `HTTP/1.1 401 Unauthorized`, `{"ok":false,"error":"untrusted device"}`
   - Allow + revoke lifecycle verified live on edge (`#1463`, `#1500`): `POST /v1/trust/qr-code` (`200`, 30-min TTL) -> `POST /v1/trust/qr-redeem` (`200 trusted`, single-use, replay `401`, `Set-Cookie: __Host-csg_device=<redacted>; HttpOnly; Secure; SameSite=Strict`) -> `GET /api/mcp/holywisp/tools` (`200`, `count: 120`) -> `POST /v1/trust/revoke` (`200 revoked`) -> `GET /api/mcp/holywisp/tools` with revoked cookie (`401 untrusted device`); zero probe devices remain trusted.
-  - Audit trail (`holywisp audit --action trust_qr`, `--action trust`, `--action mcp_gate`): records 10-field JSONL rows for `trust_qr_mint`, `trust_qr_redeem`, `trust_enroll`, `trust_approve`, `mcp_gate_allow` (`ok:true`), `trust_revoke` (`ok:true`), and `mcp_gate_deny` (`ok:false`).
 - **Gap B (`https://cantseegravity.int.eli.gift/v1/sync/*` and `/v1/trust/*`)**:
   - `GET /v1/sync/health` -> `HTTP/1.1 200 OK`, `Alt-Svc: clear`, `{"ok":true,"service":"agy_sync","e2ee":true,"pushes":0,"pulls":0,"conflicts":0,"revoked":0}`
-  - `POST /v1/trust/qr-code` (no auth / `?token=leak`) -> `HTTP/1.1 401 Unauthorized`, `{"ok":false,"error":"unauthorized"}`
-  - `POST /v1/trust/qr-redeem` (bad code) -> `HTTP/1.1 401 Unauthorized`, `{"ok":false,"error":"invalid or expired enroll_code"}`
-  - `GET /v1/sync/pull` (no `__Host-csg_device` cookie) -> `HTTP/1.1 401 Unauthorized`, `{"ok":false,"error":"unauthorized"}`
-  - `POST /v1/trust/enroll` (no auth / `?token=bad`), `POST /v1/trust/approve` (no auth), `POST /v1/trust/revoke` (no auth / `?token=bad`) -> `HTTP/1.1 401 Unauthorized`
+  - `POST /v1/trust/qr-code` (no auth / `?token=leak`), `POST /v1/trust/qr-redeem` (bad code), `POST /v1/trust/revoke` (no auth / `?token=bad`), `GET /v1/sync/pull` (no cookie) -> `HTTP/1.1 401 Unauthorized`
 - **Gap C (`https://cantseegravity.env.int.eli.gift/`, backed by `csg_orch_daemon --port 3000`)**:
-  - `GET /api/remote/info` (`200`, `212 B`), `GET /api/envs` (`200`, `1872 B`), `GET /api/models` (`200`, `3669 B`), `GET /api/slash-commands` (`200`, `10231 B`), `GET /api/mentions` (`200`, `20723 B`), `GET /api/conversations` (`200`, `8768 B`)
-  - `GET /api/models?token=leak` -> `HTTP/1.1 401 Unauthorized` (`43 B`, `query_token_rejected`)
-  - `GET /health` -> `HTTP/1.1 200 OK`, `{"status":"ok"}`
+  - `OPTIONS /api/conversations` (`Origin: https://cantseegravity.int.eli.gift`) -> `HTTP/1.1 204 No Content`, `Access-Control-Allow-Origin: https://cantseegravity.int.eli.gift`, `Access-Control-Allow-Credentials: true`, `Vary: Origin`
+  - `GET /api/conversations` (`200`, `8772 B`), `GET /api/conversations?token=leak` (`401`, `43 B`)

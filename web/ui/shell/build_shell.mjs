@@ -117,7 +117,7 @@ ${headTags}
   ${inlineSprite}
 
   <div id="root">
-    <div id="csg-viewport" class="relative w-screen h-[100dvh] flex flex-col">
+    <div id="csg-viewport" class="relative w-full h-full flex flex-col">
 
       <!-- 1. Top Browser Tab Strip using verbatim live.css:4669-5525 .agy-tab classes + @ui-chrome window controls -->
       <div id="agy-browser-tabstrip" class="agy-tabstrip--top" role="tablist" aria-label="Open conversations">
@@ -133,7 +133,7 @@ ${tabsHtml}
       <!-- Main IDE Workbench Body -->
       <div class="flex-1 min-h-0 w-full relative">
         <div id="csg-theme-root" class="h-full w-full dark">
-          <div id="agy-shell" class="agy-shell self-start h-full w-full flex flex-col bg-background browser-hole-ancestor">
+          <div id="agy-shell" class="agy-shell self-start h-full w-full flex flex-col browser-hole-ancestor">
             <div id="agy-inset-shell" class="flex-1 flex min-w-0 min-h-0 relative agy-inset-shell browser-hole-ancestor bg-[var(--shell-canvas)]">
 
               <!-- 2. Top-left Header Cluster: Logo mark + dropdown, sidebar toggle, back/forward, search (#316 item 2) -->

@@ -340,10 +340,14 @@ async function main() {
       { name: "border_sidebar_footer", sel: "#sidebar-footer", expW: "0px", expRad: "0px", seat: "@ui-footer @ui-assets" },
       { name: "border_account_menu", trigger: "#sidebar-account-footer-button", sel: "#agy-account-menu", expW: "1px", expRad: "12px", seat: "@ui-accounts @ui-assets" },
       { name: "border_model_picker_menu", trigger: 'button[aria-label^="Select model"]', sel: '[role="menu"]', expW: "1px", expRad: "12px", seat: "@ui-menus @ui-assets" },
-      { name: "border_remote_trust_dialog", trigger: "#csg-remote-switcher", sel: '#csg-remote-hub-dialog, [data-testid="remote-trust-dialog"]', expW: "1px", expRad: "12px", seat: "@ui-shell @ui-assets" },
+      { name: "border_remote_trust_dialog", openExpr: "window.csgOpenRemoteHub && window.csgOpenRemoteHub()", sel: '#csg-remote-hub-dialog, [data-testid="remote-trust-dialog"]', expW: "1px", expRad: "12px", seat: "@ui-shell @ui-assets" },
     ];
     for (const bc of borderChecks) {
-      if (bc.trigger) {
+      if (bc.openExpr) {
+        await pressEsc(browser.cdp);
+        await browser.cdp.send("Runtime.evaluate", { expression: bc.openExpr });
+        await new Promise((r) => setTimeout(r, 250));
+      } else if (bc.trigger) {
         await pressEsc(browser.cdp);
         await clickSel(browser.cdp, bc.trigger);
       }
@@ -356,7 +360,7 @@ async function main() {
           return { bdW: cs.borderTopWidth, bdCol: cs.borderTopColor, rad: cs.borderTopLeftRadius };
         })()`,
       });
-      if (bc.trigger) await pressEsc(browser.cdp);
+      if (bc.trigger || bc.openExpr) await pressEsc(browser.cdp);
       const b = bRes.result.value;
       const ok = Boolean(b && b.bdW === bc.expW && b.rad === bc.expRad);
       add(
