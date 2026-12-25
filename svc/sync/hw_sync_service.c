@@ -52,6 +52,7 @@ typedef struct agy_sync_state {
     char db_path[256];
     char audit_path[256];
     char trust_store_path[256];
+    char owner_token[128];
     csg_device_trust_store_t trust_store;
     bool enforce_device_trust;
     uint64_t total_pushes;
@@ -749,6 +750,105 @@ static int handle_pull(
     return rc;
 }
 
+static bool verify_owner_bearer(const agy_sync_state *st, const hw_app_http_req *req) {
+    if (!st || !req || st->owner_token[0] == '\0') return false;
+    /* Security gate: reject any URL query ?token= parameter outright. */
+    if (req->query && strstr(req->query, "token=") != NULL) return false;
+    const char *auth = find_header(req, "Authorization");
+    if (!auth || strncmp(auth, "Bearer ", 7u) != 0) return false;
+    const char *tok = auth + 7u;
+    size_t want_len = strlen(st->owner_token);
+    if (strlen(tok) != want_len) return false;
+    return ct_eq_bytes((const uint8_t *)tok, (const uint8_t *)st->owner_token, want_len) != 0;
+}
+
+static int handle_trust_enroll(agy_sync_state *st, const hw_app_http_req *req, hw_app_http_resp *resp) {
+    if (!st->enforce_device_trust || st->trust_store_path[0] == '\0') {
+        return hw_app_http_resp_set_json(resp, 503, "{\"ok\":false,\"error\":\"trust store not configured\"}");
+    }
+    if (!verify_owner_bearer(st, req)) {
+        return hw_app_http_resp_set_json(resp, 401, "{\"ok\":false,\"error\":\"unauthorized\"}");
+    }
+    if (!req->body || req->body_len == 0u || req->body_len > 2048u) {
+        return hw_app_http_resp_set_json(resp, 400, "{\"ok\":false,\"error\":\"invalid body\"}");
+    }
+    char body[2049];
+    memcpy(body, req->body, req->body_len);
+    body[req->body_len] = '\0';
+
+    char raw_dev[128] = {0};
+    char label[CSG_TRUST_LABEL_LEN] = "device";
+    char pubkey[CSG_TRUST_PUBKEY_HEX_LEN] = {0};
+    if (!json_find_str(body, body + req->body_len, "device_id", raw_dev, sizeof(raw_dev))) {
+        return hw_app_http_resp_set_json(resp, 400, "{\"ok\":false,\"error\":\"missing device_id\"}");
+    }
+    (void)json_find_str(body, body + req->body_len, "label", label, sizeof(label));
+    if (!json_find_str(body, body + req->body_len, "pubkey_hex", pubkey, sizeof(pubkey))) {
+        snprintf(pubkey, sizeof(pubkey), "%.64s", raw_dev);
+    }
+    char dev_id[CSG_TRUST_ID_LEN];
+    snprintf(dev_id, sizeof(dev_id), "%.63s", raw_dev);
+
+    (void)csg_trust_load_file(&st->trust_store, st->trust_store_path);
+    uint64_t now_sec = (uint64_t)(now_wall_ms() / 1000LL);
+    int idx = csg_trust_enroll_device(&st->trust_store, dev_id, label, pubkey, now_sec);
+    if (idx < 0 || !csg_trust_save_file(&st->trust_store, st->trust_store_path)) {
+        return hw_app_http_resp_set_json(resp, 500, "{\"ok\":false,\"error\":\"enroll failed\"}");
+    }
+    audit_append(st, "trust_enroll", dev_id, dev_id, req->client_ip, "ok");
+    char out[256];
+    snprintf(out, sizeof(out), "{\"ok\":true,\"device_id\":\"%s\",\"state\":\"pending\"}", dev_id);
+    return hw_app_http_resp_set_json(resp, 200, out);
+}
+
+static int handle_trust_approve(agy_sync_state *st, const hw_app_http_req *req, hw_app_http_resp *resp) {
+    if (!st->enforce_device_trust || st->trust_store_path[0] == '\0') {
+        return hw_app_http_resp_set_json(resp, 503, "{\"ok\":false,\"error\":\"trust store not configured\"}");
+    }
+    if (!verify_owner_bearer(st, req)) {
+        return hw_app_http_resp_set_json(resp, 401, "{\"ok\":false,\"error\":\"unauthorized\"}");
+    }
+    if (!req->body || req->body_len == 0u || req->body_len > 2048u) {
+        return hw_app_http_resp_set_json(resp, 400, "{\"ok\":false,\"error\":\"invalid body\"}");
+    }
+    char body[2049];
+    memcpy(body, req->body, req->body_len);
+    body[req->body_len] = '\0';
+
+    char raw_dev[128] = {0};
+    int64_t ttl_sec = (int64_t)CSG_TRUST_DEFAULT_TTL_SEC;
+    if (!json_find_str(body, body + req->body_len, "device_id", raw_dev, sizeof(raw_dev))) {
+        return hw_app_http_resp_set_json(resp, 400, "{\"ok\":false,\"error\":\"missing device_id\"}");
+    }
+    (void)json_find_i64(body, body + req->body_len, "ttl_sec", &ttl_sec);
+    if (ttl_sec <= 0 || ttl_sec > 86400LL * 30LL) ttl_sec = (int64_t)CSG_TRUST_DEFAULT_TTL_SEC;
+    char dev_id[CSG_TRUST_ID_LEN];
+    snprintf(dev_id, sizeof(dev_id), "%.63s", raw_dev);
+
+    (void)csg_trust_load_file(&st->trust_store, st->trust_store_path);
+    uint64_t now_sec = (uint64_t)(now_wall_ms() / 1000LL);
+    char cookie_tok[128] = {0};
+    if (!csg_trust_approve_device(&st->trust_store, dev_id, now_sec, (uint64_t)ttl_sec, cookie_tok, sizeof(cookie_tok)) ||
+        !csg_trust_save_file(&st->trust_store, st->trust_store_path)) {
+        return hw_app_http_resp_set_json(resp, 404, "{\"ok\":false,\"error\":\"approve failed\"}");
+    }
+
+    char set_cookie[256] = {0};
+    if (csg_trust_format_set_cookie(cookie_tok, (uint64_t)ttl_sec, set_cookie, sizeof(set_cookie)) > 0 &&
+        resp->extra_header_count < HW_APP_MAX_HEADERS) {
+        if (strncasecmp(set_cookie, "Set-Cookie:", 11u) == 0) {
+            snprintf(resp->extra_headers[resp->extra_header_count++], HW_APP_MAX_HDR_LINE, "%s", set_cookie);
+        } else {
+            snprintf(resp->extra_headers[resp->extra_header_count++], HW_APP_MAX_HDR_LINE, "Set-Cookie: %s", set_cookie);
+        }
+    }
+    audit_append(st, "trust_approve", dev_id, dev_id, req->client_ip, "ok");
+    /* Never put raw token in JSON response body; delivered solely via HttpOnly Secure SameSite=Strict Set-Cookie. */
+    char out[256];
+    snprintf(out, sizeof(out), "{\"ok\":true,\"device_id\":\"%s\",\"state\":\"trusted\",\"ttl_sec\":%lld}", dev_id, (long long)ttl_sec);
+    return hw_app_http_resp_set_json(resp, 200, out);
+}
+
 static int handle_revoke(
     agy_sync_state *st,
     const hw_app_http_req *req,
@@ -794,6 +894,7 @@ static void *agy_sync_init(const hw_app_host_ctx *host, char *err, size_t err_ca
     const char *db_env = getenv("HW_AGY_SYNC_DB");
     const char *audit_env = getenv("HW_AGY_SYNC_AUDIT");
     const char *trust_env = getenv("HW_AGY_SYNC_TRUST_STORE");
+    const char *owner_env = getenv("HW_AGY_SYNC_OWNER_TOKEN");
     if (host && host->arg && host->arg[0] != '\0') {
         snprintf(st->db_path, sizeof(st->db_path), "%s", host->arg);
     } else if (db_env && db_env[0] != '\0') {
@@ -803,6 +904,9 @@ static void *agy_sync_init(const hw_app_host_ctx *host, char *err, size_t err_ca
     }
     snprintf(st->audit_path, sizeof(st->audit_path), "%s",
              (audit_env && audit_env[0] != '\0') ? audit_env : AGY_SYNC_DEFAULT_AUDIT);
+    if (owner_env && owner_env[0] != '\0') {
+        snprintf(st->owner_token, sizeof(st->owner_token), "%s", owner_env);
+    }
     if (trust_env && trust_env[0] != '\0') {
         snprintf(st->trust_store_path, sizeof(st->trust_store_path), "%s", trust_env);
         csg_trust_store_init(&st->trust_store, "cantseegravity.int.eli.gift", "/mcp", "/sandbox/");
@@ -847,6 +951,19 @@ static int agy_sync_on_http(void *state, const hw_app_http_req *req, hw_app_http
         );
         pthread_mutex_unlock(&st->mu);
         (void)hw_app_http_resp_set_json(resp, 200, out);
+        return 1;
+    }
+
+    if (strncmp(req->path, "/v1/trust/", 10u) == 0) {
+        pthread_mutex_lock(&st->mu);
+        if (strcmp(req->path, "/v1/trust/enroll") == 0 && strcmp(req->method, "POST") == 0) {
+            (void)handle_trust_enroll(st, req, resp);
+        } else if (strcmp(req->path, "/v1/trust/approve") == 0 && strcmp(req->method, "POST") == 0) {
+            (void)handle_trust_approve(st, req, resp);
+        } else {
+            (void)hw_app_http_resp_set_json(resp, 404, "{\"ok\":false,\"error\":\"not found\"}");
+        }
+        pthread_mutex_unlock(&st->mu);
         return 1;
     }
 
@@ -906,8 +1023,8 @@ int hw_app_health_v1(void *state, char *detail, size_t detail_cap) {
 static const hw_app_module g_agy_sync_mod = {
     .abi_version = HW_APP_ABI_VERSION,
     .name = "agy_sync",
-    .default_mounts = {"/v1/sync/", "/_hw/health"},
-    .default_mount_count = 2,
+    .default_mounts = {"/v1/sync/", "/v1/trust/", "/_hw/health"},
+    .default_mount_count = 3,
     .init = agy_sync_init,
     .on_http = agy_sync_on_http,
     .on_ws = NULL,

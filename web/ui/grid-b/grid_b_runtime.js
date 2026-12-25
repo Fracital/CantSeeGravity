@@ -13,12 +13,38 @@
   var AUX_MIN = 308;
   var AUX_MAIN_MIN = 300;
   var PRESETS = ["Turbo", "Auto", "Ask", "Safe"];
+  /* Verbatim hubZoom.js L9-10 + ipcHandlers.js L621-622 constants */
+  var ZOOM_LEVEL_KEY = "zoomLevel";
+  var ZOOM_STEP = 0.5;
+  var MIN_ZOOM_LEVEL = Math.log(0.25) / Math.log(1.2);
+  var MAX_ZOOM_LEVEL = Math.log(5.0) / Math.log(1.2);
+  /* Verbatim main.js L17115 zoomable-media-viewport constants [$md, z0, and] */
+  var MEDIA_ZOOM_MIN = 0.25;
+  var MEDIA_ZOOM_MAX = 4.0;
+  var MEDIA_ZOOM_STEP = 0.25;
   var LAYOUT_ROTATIONS = [
     { id: "default", sidebarOpen: true, auxOpen: false, sidebarW: 256, auxW: 628.8 },
     { id: "aux-docked", sidebarOpen: true, auxOpen: true, sidebarW: 256, auxW: 628.8 },
     { id: "aux-focus", sidebarOpen: false, auxOpen: true, sidebarW: 256, auxW: 731.6 },
     { id: "zen", sidebarOpen: false, auxOpen: false, sidebarW: 256, auxW: 628.8 }
   ];
+
+  function clampZoomLevel(level) {
+    if (typeof level !== "number" || !isFinite(level)) return 0;
+    return Math.min(MAX_ZOOM_LEVEL, Math.max(MIN_ZOOM_LEVEL, level));
+  }
+
+  function zoomLevelToFactor(level) {
+    return Math.pow(1.2, clampZoomLevel(level));
+  }
+
+  function stepMediaZoom(current, dir) {
+    var next = dir === "in"
+      ? (Math.floor(current / MEDIA_ZOOM_STEP + 0.001) + 1) * MEDIA_ZOOM_STEP
+      : (Math.ceil(current / MEDIA_ZOOM_STEP - 0.001) - 1) * MEDIA_ZOOM_STEP;
+    next = Math.round(next * 100) / 100;
+    return Math.min(MEDIA_ZOOM_MAX, Math.max(MEDIA_ZOOM_MIN, next));
+  }
 
   function clampSidebar(viewportW, desired) {
     var maxByVp = Math.max(0, viewportW - MAIN_MIN - 1);
@@ -63,6 +89,14 @@
     var wsTrustModal = document.getElementById("workspace-trust-modal");
     var zoomViewport = document.getElementById("zoomable-media-viewport");
 
+    var savedZoomLevel = 0;
+    try {
+      var rawZoom = window.localStorage && window.localStorage.getItem(ZOOM_LEVEL_KEY);
+      if (rawZoom !== null && rawZoom !== "") {
+        savedZoomLevel = clampZoomLevel(parseFloat(rawZoom));
+      }
+    } catch (_e) {}
+
     var state = {
       sidebarOpen: true,
       sidebarW: 256,
@@ -70,6 +104,7 @@
       auxW: 628.8,
       rotationIdx: 0,
       presetIdx: 0,
+      zoomLevel: savedZoomLevel,
       zoomScale: 1.0,
       sideQHeight: 132,
       activeProjectId: null,
@@ -77,6 +112,36 @@
       projects: [],
       conversations: []
     };
+
+    function applyHubZoom(action) {
+      var nextLevel = 0;
+      if (action === "in") {
+        nextLevel = clampZoomLevel(state.zoomLevel + ZOOM_STEP);
+      } else if (action === "out") {
+        nextLevel = clampZoomLevel(state.zoomLevel - ZOOM_STEP);
+      } else if (action === "reset") {
+        nextLevel = 0;
+      } else if (typeof action === "number") {
+        nextLevel = clampZoomLevel(action);
+      }
+      state.zoomLevel = nextLevel;
+      var factor = zoomLevelToFactor(nextLevel);
+      var docEl = document.documentElement;
+      if (docEl) {
+        if (Math.abs(nextLevel) < 1e-6) {
+          docEl.style.removeProperty("--app-font-scale");
+          docEl.style.removeProperty("--font-size");
+        } else {
+          docEl.style.setProperty("--app-font-scale", String(Math.round(factor * 10000) / 10000));
+          docEl.style.setProperty("--font-size", (Math.round(14 * factor * 100) / 100) + "px");
+        }
+      }
+      try {
+        if (window.localStorage) window.localStorage.setItem(ZOOM_LEVEL_KEY, String(nextLevel));
+      } catch (_e) {}
+      emitGridEvent("csg:grid-b:hub-zoom", { zoomLevel: nextLevel, zoomFactor: factor });
+      return { zoomLevel: nextLevel, zoomFactor: factor };
+    }
 
     function applyLayout() {
       var vpW = window.innerWidth || 1829;
@@ -254,9 +319,15 @@
     }
     if (zoomViewport) {
       zoomViewport.addEventListener("wheel", function (ev) {
-        ev.preventDefault();
-        state.zoomScale = Math.min(4.0, Math.max(0.5, state.zoomScale - ev.deltaY * 0.001));
-      });
+        if (ev.ctrlKey || ev.metaKey || !ev.altKey) {
+          ev.preventDefault();
+          var dir = ev.deltaY < 0 ? "in" : "out";
+          state.zoomScale = stepMediaZoom(state.zoomScale, dir);
+          zoomViewport.style.transformOrigin = "center center";
+          zoomViewport.style.transform = state.zoomScale === 1.0 ? "" : ("scale(" + state.zoomScale + ")");
+          emitGridEvent("csg:grid-b:media-zoom", { zoom: state.zoomScale });
+        }
+      }, { passive: false });
     }
 
     window.CSGGridB = {
@@ -303,10 +374,23 @@
       },
       getRotations: function () {
         return LAYOUT_ROTATIONS.map(function (r) { return Object.assign({}, r); });
+      },
+      applyHubZoom: applyHubZoom,
+      getHubZoom: function () {
+        return { zoomLevel: state.zoomLevel, zoomFactor: zoomLevelToFactor(state.zoomLevel), key: ZOOM_LEVEL_KEY, step: ZOOM_STEP };
+      },
+      stepMediaZoom: function (dir) {
+        state.zoomScale = dir === "reset" ? 1.0 : stepMediaZoom(state.zoomScale, dir);
+        if (zoomViewport) {
+          zoomViewport.style.transformOrigin = "center center";
+          zoomViewport.style.transform = state.zoomScale === 1.0 ? "" : ("scale(" + state.zoomScale + ")");
+        }
+        return state.zoomScale;
       }
     };
 
     window.addEventListener("resize", applyLayout);
+    if (Math.abs(state.zoomLevel) >= 1e-6) applyHubZoom(state.zoomLevel);
     applyLayout();
   }
 

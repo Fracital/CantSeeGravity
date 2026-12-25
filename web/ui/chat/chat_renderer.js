@@ -11,6 +11,13 @@
  * Plus Empty state (captured home-greeting-mark + Welcome back, Darcy).
  */
 
+import {
+  getChatMessage,
+  formatThinkingLabel,
+  formatScrollToBottomLabel,
+  formatBoardReadStatus
+} from "./chat_i18n.js";
+
 const AUTO_SCROLL_THRESHOLD_PX = 25;   /* parity/reverse/bundles/main.js @5062502 */
 const SCROLL_BTN_THRESHOLD_PX = 100;   /* parity/reverse/bundles/main.js @5062502 */
 
@@ -331,7 +338,7 @@ export class ChatSurfaceController {
     scrollBtn.id = "csg-scroll-bottom-btn";
     scrollBtn.setAttribute("data-csg-action", "chat.scroll.bottom");
     scrollBtn.className = "csg-scroll-bottom-btn";
-    scrollBtn.textContent = "Jump to latest";
+    scrollBtn.textContent = formatScrollToBottomLabel(0);
     scrollBtn.addEventListener("click", () => {
       this.autoScroll = true;
       scroller.scrollTo({ top: scroller.scrollHeight, behavior: "smooth" });
@@ -361,7 +368,7 @@ export class ChatSurfaceController {
     wrap.innerHTML = GREETING_MARK_SVG;
     const h1 = document.createElement("h1");
     h1.className = "home-greeting-title csg-empty-title";
-    h1.textContent = "Welcome back, Darcy. Where should we pick up?";
+    h1.textContent = getChatMessage("2438941963566848969", { FIRST_NAME: "Darcy" });
     wrap.appendChild(h1);
     return wrap;
   }
@@ -637,7 +644,10 @@ export class ChatSurfaceController {
           if (isFirstAssistant) tbtn.id = "csg-thinking-toggle-0";
           tbtn.setAttribute("data-csg-action", "chat.thinking.toggle");
           tbtn.className = "csg-thinking-toggle";
-          tbtn.textContent = `Thought (${turn.model || "model"})`;
+          tbtn.textContent = formatThinkingLabel({
+            isRunning: turn.status === "RUNNING",
+            seconds: typeof turn.thinking_seconds === "number" ? turn.thinking_seconds : null
+          });
           const tbody = document.createElement("div");
           tbody.className = "csg-thinking-body";
           tbody.style.display = "none";
@@ -656,7 +666,10 @@ export class ChatSurfaceController {
           for (const tc of turn.tool_calls) {
             const p = document.createElement("span");
             p.className = "csg-tool-pill";
-            p.innerHTML = `<span class="csg-tool-pill-name">${escapeHtml(tc.name)}</span><span>${escapeHtml((tc.summary || "").slice(0, 64))}</span>`;
+            const summaryText = tc.name === "read_board" && typeof tc.message_count === "number"
+              ? formatBoardReadStatus(tc.message_count, "board")
+              : (tc.summary || "").slice(0, 64);
+            p.innerHTML = `<span class="csg-tool-pill-name">${escapeHtml(tc.name)}</span><span>${escapeHtml(summaryText)}</span>`;
             p.addEventListener("contextmenu", (ev) => {
               this.openContextMenu(ev, { targetKind: "tool-call-card", toolName: tc.name, summary: tc.summary || "", conversationId: chat.conversation_id, stepIndex: turn.step_index }, [
                 { id: "copy-tool", label: `Copy ${tc.name} invocation`, action: () => { if (navigator.clipboard) navigator.clipboard.writeText(`${tc.name}: ${tc.summary || ""}`).catch(() => {}); } },
@@ -729,8 +742,9 @@ export class ChatSurfaceController {
         forkBtn.type = "button";
         if (isFirstAssistant) forkBtn.id = "csg-act-fork-0";
         forkBtn.setAttribute("data-csg-action", "chat.turn.fork");
+        forkBtn.setAttribute("aria-label", getChatMessage("6349591039363328137"));
         forkBtn.className = "csg-action-btn";
-        forkBtn.textContent = "Fork";
+        forkBtn.textContent = getChatMessage("6349591039363328137");
         forkBtn.addEventListener("click", () => this.forkFromTurn(idx));
         actions.appendChild(forkBtn);
 
@@ -738,8 +752,9 @@ export class ChatSurfaceController {
         goodBtn.type = "button";
         if (isFirstAssistant) goodBtn.id = "csg-act-up-0";
         goodBtn.setAttribute("data-csg-action", "chat.feedback.up");
+        goodBtn.setAttribute("aria-label", getChatMessage("5351701614056809666"));
         goodBtn.className = "csg-action-btn" + (turn.feedback === "up" ? " is-active" : "");
-        goodBtn.textContent = "Good";
+        goodBtn.textContent = getChatMessage("5351701614056809666");
         goodBtn.addEventListener("click", () => this.setFeedback(idx, "up"));
         actions.appendChild(goodBtn);
 
@@ -747,8 +762,9 @@ export class ChatSurfaceController {
         badBtn.type = "button";
         if (isFirstAssistant) badBtn.id = "csg-act-down-0";
         badBtn.setAttribute("data-csg-action", "chat.feedback.down");
+        badBtn.setAttribute("aria-label", getChatMessage("2873013010102492996"));
         badBtn.className = "csg-action-btn" + (turn.feedback === "down" ? " is-active" : "");
-        badBtn.textContent = "Bad";
+        badBtn.textContent = getChatMessage("2873013010102492996");
         badBtn.addEventListener("click", () => this.setFeedback(idx, "down"));
         actions.appendChild(badBtn);
 

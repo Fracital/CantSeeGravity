@@ -82,6 +82,49 @@ const char *csg_orch_perm_preset_name(csg_orch_perm_preset_t preset) {
 	}
 }
 
+size_t csg_orch_format_phase_label(
+	csg_orch_phase_t phase,
+	uint32_t elapsed_sec,
+	bool completed_thinking,
+	char *out,
+	size_t cap
+) {
+	if (!out || cap == 0u) return 0u;
+	int n = 0;
+	if (completed_thinking) {
+		/* i18n/en.json 184321626656491481: "Thought for $SECONDS$s" */
+		n = snprintf(out, cap, "Thought for %us", elapsed_sec);
+	} else {
+		switch (phase) {
+		case CSG_ORCH_PHASE_LOADING:
+			/* i18n/en.json 1804094464324927487 */
+			n = snprintf(out, cap, "Loading");
+			break;
+		case CSG_ORCH_PHASE_THINKING:
+			/* i18n/en.json 5961430860466365337: "Thinking for $SECONDS$s" */
+			n = (elapsed_sec > 0u)
+				? snprintf(out, cap, "Thinking for %us", elapsed_sec)
+				: snprintf(out, cap, "Thinking");
+			break;
+		case CSG_ORCH_PHASE_THINKING_ELLIPSIS:
+			/* i18n/en.json 5123229996955610747 / 6224976672584039310 */
+			n = (elapsed_sec >= 10u)
+				? snprintf(out, cap, "Thinking (%us)...", elapsed_sec)
+				: snprintf(out, cap, "Thinking...");
+			break;
+		case CSG_ORCH_PHASE_WORKING:
+			/* i18n/en.json 1510378428836716751 */
+			n = snprintf(out, cap, "Working");
+			break;
+		default:
+			out[0] = '\0';
+			return 0u;
+		}
+	}
+	if (n < 0) return 0u;
+	return ((size_t)n >= cap) ? (cap - 1u) : (size_t)n;
+}
+
 /* --- Zero-allocation binary cursor helpers --- */
 
 typedef struct {

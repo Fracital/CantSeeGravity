@@ -48,6 +48,69 @@
     window: 2
   };
 
+  var ZOOM_STEP = 0.5;
+  var ZOOM_MIN = -3.0;
+  var ZOOM_MAX = 3.0;
+  var ZOOM_STORAGE_KEY = "zoomLevel";
+
+  function readStoredZoomLevel() {
+    try {
+      if (typeof localStorage !== "undefined") {
+        var raw = localStorage.getItem(ZOOM_STORAGE_KEY);
+        if (raw !== null) {
+          var parsed = parseFloat(raw);
+          if (Number.isFinite(parsed)) {
+            return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, parsed));
+          }
+        }
+      }
+    } catch (_err) {
+      /* ignore storage errors */
+    }
+    return 0;
+  }
+
+  function applyHubZoomAction(action) {
+    var cur = readStoredZoomLevel();
+    var next = 0;
+    if (action === "in") {
+      next = Math.min(ZOOM_MAX, cur + ZOOM_STEP);
+    } else if (action === "out") {
+      next = Math.max(ZOOM_MIN, cur - ZOOM_STEP);
+    } else {
+      next = 0;
+    }
+    var factor = Math.pow(1.2, next);
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(ZOOM_STORAGE_KEY, String(next));
+      }
+    } catch (_err) {
+      /* ignore storage errors */
+    }
+    if (typeof document !== "undefined" && document.documentElement) {
+      document.documentElement.style.setProperty("--app-font-scale", String(factor));
+      document.documentElement.dataset.zoomLevel = String(next);
+    }
+    if (typeof window !== "undefined") {
+      if (window.electronNativeAPI) {
+        if (action === "in" && typeof window.electronNativeAPI.zoomIn === "function") {
+          window.electronNativeAPI.zoomIn();
+        } else if (action === "out" && typeof window.electronNativeAPI.zoomOut === "function") {
+          window.electronNativeAPI.zoomOut();
+        } else if (action === "reset" && typeof window.electronNativeAPI.resetZoom === "function") {
+          window.electronNativeAPI.resetZoom();
+        }
+      }
+      if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("csg:zoom-change", {
+          detail: { action: action, zoomLevel: next, zoomFactor: factor }
+        }));
+      }
+    }
+    return { action: action, zoomLevel: next, zoomFactor: factor };
+  }
+
   function detectMacOS() {
     if (typeof navigator === "undefined") return false;
     var p = (navigator.platform || navigator.userAgent || "");
@@ -86,11 +149,18 @@
 
     if (!row.looseMatch) {
       var evMods = typeof ev.mods === "number" ? ev.mods : modsFromKeyboardEvent(ev);
-      if (bMods !== evMods) return false;
+      /* On Shift+Equal (= -> +), accept Ctrl+Shift++ as Ctrl++ matching Electron/hubZoom.js:37 */
+      var shiftPlusAlias = (bKey === "+" && (evMods === (bMods | MOD_SHIFT)) && ev.key === "+");
+      if (bMods !== evMods && !shiftPlusAlias) return false;
     }
 
     var codeMatch = Boolean(bCode && ev.code && bCode === ev.code);
     var keyMatch = Boolean(bKey && ev.key && normalizeEventKey(bKey) === normalizeEventKey(ev.key));
+    if (!codeMatch && !keyMatch) {
+      if (bKey === "+" && ev.code === "NumpadAdd") codeMatch = true;
+      else if (bKey === "-" && (ev.key === "_" || ev.code === "NumpadSubtract")) codeMatch = true;
+      else if (bKey === "0" && (ev.code === "Digit0" || ev.code === "Numpad0")) codeMatch = true;
+    }
     return codeMatch || keyMatch;
   }
 
@@ -143,9 +213,26 @@
             result.delivered = false;
           }
         }
+        if ((row.actionId === "settings.open" || row.actionId === "settings.search" || routePath.indexOf("/settings") === 0) &&
+            typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+          window.dispatchEvent(new CustomEvent("csg:open-settings", {
+            detail: { actionId: row.actionId, route: routePath, search: row.actionId === "settings.search" }
+          }));
+          result.delivered = true;
+        }
       } else if (target.indexOf("ipc:") === 0) {
         result.kind = "ipc";
         var channel = target.slice("ipc:".length);
+        if (channel === "menu:hub-zoom-in") {
+          result.zoom = applyHubZoomAction("in");
+          result.delivered = true;
+        } else if (channel === "menu:hub-zoom-out") {
+          result.zoom = applyHubZoomAction("out");
+          result.delivered = true;
+        } else if (channel === "menu:hub-reset-zoom") {
+          result.zoom = applyHubZoomAction("reset");
+          result.delivered = true;
+        }
         if (typeof opts.onIpc === "function") {
           opts.onIpc(channel, row, sourceEvent);
           result.delivered = true;
@@ -320,6 +407,12 @@
     MOD_ALT: MOD_ALT,
     MOD_SHIFT: MOD_SHIFT,
     MOD_META: MOD_META,
+    ZOOM_STEP: ZOOM_STEP,
+    ZOOM_MIN: ZOOM_MIN,
+    ZOOM_MAX: ZOOM_MAX,
+    ZOOM_STORAGE_KEY: ZOOM_STORAGE_KEY,
+    readStoredZoomLevel: readStoredZoomLevel,
+    applyHubZoomAction: applyHubZoomAction,
     createShortcutRuntime: createShortcutRuntime
   };
 });

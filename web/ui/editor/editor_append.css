@@ -382,7 +382,7 @@ body {
 .csg-code-scroll {
   overflow-x: auto;
   font-family: var(--editor-font-family);
-  font-size: 12px;
+  font-size: calc(12px * var(--app-font-scale, 1));
   line-height: 1.5;
   color: var(--syntax-default-fg);
 }

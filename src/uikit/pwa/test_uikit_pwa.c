@@ -66,10 +66,10 @@ int main(void) {
 	}
 	assert(has_wasm && has_snow && has_css);
 
-	/* Verify install button sits immediately left of window controls (x=1733) */
+	/* Verify compact 24x24 install button sits immediately left of window controls (x=1731) */
 	csg_pwa_button_geom_t btn = csg_pwa_install_button_geom();
-	assert(btn.x == 1697.0f && btn.y == 5.0f && btn.w == 30.0f && btn.h == 30.0f);
-	assert(btn.x + btn.w < 1733.0f);
+	assert(btn.x == 1689.0f && btn.y == 6.0f && btn.w == 24.0f && btn.h == 24.0f);
+	assert(btn.x + btn.w < 1731.0f);
 	assert(btn.event_id == 1718u);
 
 	printf("PASS test_uikit_pwa cache=%s precache=%zu icons=%zu btn=(%.0f,%.0f,%.0fx%.0f)\n",

@@ -292,6 +292,8 @@ Full 330-entry transition list is stored verbatim in `web/ui/motion/motion_inven
 | `settings-search-focus-ring` | `[data-agy-role="settings-search"]:not(.agy-card)` | `border-color, background-color` | `140ms` | `ease` | `live.css:2675` |
 | `snow-dismiss-btn` | `.csg-snow-dismiss-btn` | `opacity, background-color` | `150ms` | `ease` | `main.js:20767` |
 | `send-button-shadow` | `body[data-agy-theme] .agy-send-button` | `box-shadow, background-color` | `150ms` | `cubic-bezier(0.22, 1, 0.36, 1) / ease` | `compiled_tailwind.css:15658` |
+| `media-modal-zoom` | `.csg-media-modal-zoom` | `transform` | `150ms` | `cubic-bezier(0, 0, 0.2, 1)` | `parity/reverse/bundles/main.js:6256 (transition-transform duration-150 ease-out)` |
+| `hub-window-zoom` | `html[data-csg-zoom-level]` | `none` | `0ms` | `none` | `parity/reverse/asar/dist/hubZoom.js:78 (hubContents.setZoomLevel instant)` |
 
 ## 7. Interaction States, Cursors & Scrollbars
 

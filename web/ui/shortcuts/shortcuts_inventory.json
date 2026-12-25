@@ -874,14 +874,20 @@
       "icon": "zoom_in",
       "category": "layout",
       "scope": "window",
-      "winLinux": [],
-      "macOS": [],
-      "disableInWeb": false,
+      "winLinux": [
+        "Ctrl+=",
+        "Ctrl++"
+      ],
+      "macOS": [
+        "⌘=",
+        "⌘+"
+      ],
+      "disableInWeb": true,
       "useCapture": false,
       "hideFromCommandPalette": false,
-      "dispatchTarget": "ipc:menu:hub-zoom-in",
+      "dispatchTarget": "ipc:window:zoom-in",
       "source": "parity/reverse/bundles/main.js",
-      "locator": "jra@2114629, sk@2119197, ygf@15030962"
+      "locator": "jra@2114629, sk@2119197, ygf@15039205, menu.js:213,224, preload.js:174"
     },
     {
       "actionId": "zoomOut",
@@ -890,14 +896,18 @@
       "icon": "zoom_out",
       "category": "layout",
       "scope": "window",
-      "winLinux": [],
-      "macOS": [],
-      "disableInWeb": false,
+      "winLinux": [
+        "Ctrl+-"
+      ],
+      "macOS": [
+        "⌘-"
+      ],
+      "disableInWeb": true,
       "useCapture": false,
       "hideFromCommandPalette": false,
-      "dispatchTarget": "ipc:menu:hub-zoom-out",
+      "dispatchTarget": "ipc:window:zoom-out",
       "source": "parity/reverse/bundles/main.js",
-      "locator": "jra@2114629, sk@2119197, ygf@15030962"
+      "locator": "jra@2114629, sk@2119197, ygf@15039434, menu.js:235, preload.js:177"
     },
     {
       "actionId": "zoomReset",
@@ -906,14 +916,18 @@
       "icon": "zoom_out_map",
       "category": "layout",
       "scope": "window",
-      "winLinux": [],
-      "macOS": [],
-      "disableInWeb": false,
+      "winLinux": [
+        "Ctrl+0"
+      ],
+      "macOS": [
+        "⌘0"
+      ],
+      "disableInWeb": true,
       "useCapture": false,
       "hideFromCommandPalette": false,
-      "dispatchTarget": "ipc:menu:hub-reset-zoom",
+      "dispatchTarget": "ipc:window:reset-zoom",
       "source": "parity/reverse/bundles/main.js",
-      "locator": "jra@2114629, sk@2119197, ygf@15030962"
+      "locator": "jra@2114629, sk@2119197, ygf@15039609, menu.js:203, preload.js:179"
     },
     {
       "actionId": "findInPane",

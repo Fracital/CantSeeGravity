@@ -381,22 +381,60 @@ export function formatShortcutHint(accelerator, isMac = false) {
     .replace(/Plus/g, "+");
 }
 
-let currentZoomLevel = 0;
+const HUB_ZOOM_STEP = 0.5;
+const HUB_ZOOM_MIN = -3.0;
+const HUB_ZOOM_MAX = 3.0;
+const HUB_ZOOM_KEY = "zoomLevel";
+
+function readHubZoomLevel(win) {
+  try {
+    const raw = win && win.localStorage ? win.localStorage.getItem(HUB_ZOOM_KEY) : null;
+    if (raw !== null && raw !== undefined) {
+      const parsed = parseFloat(raw);
+      if (Number.isFinite(parsed)) {
+        return Math.max(HUB_ZOOM_MIN, Math.min(HUB_ZOOM_MAX, parsed));
+      }
+    }
+  } catch (_err) {
+    /* ignore storage errors */
+  }
+  return 0;
+}
 
 function applyZoomStep(win, action) {
-  if (action === "reset") {
-    currentZoomLevel = 0;
-  } else if (action === "in") {
-    currentZoomLevel = Math.min(5, currentZoomLevel + 0.5);
-  } else if (action === "out") {
-    currentZoomLevel = Math.max(-5, currentZoomLevel - 0.5);
+  if (win && win.CSGZoom && typeof win.CSGZoom.apply === "function") {
+    return win.CSGZoom.apply(action);
   }
-  const factor = Math.pow(1.2, currentZoomLevel);
+  const cur = readHubZoomLevel(win);
+  let next = 0;
+  if (action === "in") next = Math.min(HUB_ZOOM_MAX, cur + HUB_ZOOM_STEP);
+  else if (action === "out") next = Math.max(HUB_ZOOM_MIN, cur - HUB_ZOOM_STEP);
+  else if (action === "restore") next = cur;
+  else next = 0;
+  const factor = Math.pow(1.2, next);
+  if (action !== "restore") {
+    try {
+      if (win && win.localStorage) {
+        win.localStorage.setItem(HUB_ZOOM_KEY, String(next));
+      }
+    } catch (_err) {
+      /* ignore storage errors */
+    }
+  }
   if (win && win.document && win.document.documentElement) {
-    win.document.documentElement.style.setProperty("--csg-zoom-level", String(currentZoomLevel));
-    win.document.documentElement.style.zoom = String(factor);
+    const root = win.document.documentElement;
+    root.style.zoom = "";
+    root.style.setProperty("--csg-zoom-level", String(next));
+    root.style.setProperty("--csg-zoom-factor", String(factor));
+    root.style.setProperty("--app-font-scale", String(factor));
+    root.dataset.zoomLevel = String(next);
   }
-  return { zoomLevel: currentZoomLevel, factor };
+  if (win && typeof win.dispatchEvent === "function" && typeof win.CustomEvent === "function") {
+    win.dispatchEvent(new win.CustomEvent("csg:zoom-change", {
+      detail: { action, zoomLevel: next, zoomFactor: factor }
+    }));
+  }
+  return { action, zoomLevel: next, zoomFactor: factor };
 }
 
 function invokeNativeIpc(win, channel, payload) {
@@ -693,6 +731,12 @@ export function installCtxAppMenus(win = typeof window !== "undefined" ? window 
     const norm = normalizeKeyboardEvent(ev);
     const match = matchCtxAppAccelerator(norm);
     if (match) {
+      if (win.CSGZoom &&
+          (match.item.channel === "window:zoom-in" ||
+           match.item.channel === "window:zoom-out" ||
+           match.item.channel === "window:reset-zoom")) {
+        return;
+      }
       ev.preventDefault();
       dispatchCtxAppAction(match.item, { window: win, menu: match.menu });
     }

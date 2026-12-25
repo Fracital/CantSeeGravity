@@ -124,27 +124,27 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		CSG_SHELL_NODE_HOME_SCROLL, CSG_SHELL_NODE_HOME_SURFACE, "div", "home-scroll",
 		"relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4", "",
-		258.00f, 77.00f, 1562.00f, 799.00f, 0, 0
+		258.00f, 77.00f, 1562.00f, 767.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_HOME_GREETING, CSG_SHELL_NODE_HOME_SCROLL, "div", "home-greeting",
 		"flex flex-col items-center select-none", "",
-		787.33f, 396.50f, 503.33f, 168.00f, 0, 0
+		787.33f, 380.50f, 503.33f, 168.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_HOME_GREETING_MARK, CSG_SHELL_NODE_HOME_GREETING, "svg", "home-greeting-mark",
 		"home-greeting-mark text-foreground transition-all", "",
-		982.98f, 396.50f, 112.00f, 112.00f, 0, 0
+		982.98f, 380.50f, 112.00f, 112.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_HOME_GREETING_TITLE, CSG_SHELL_NODE_HOME_GREETING, "h1", "home-greeting-title",
 		"home-greeting-title text-3xl font-normal tracking-tight text-center text-foreground", "Welcome back, Darcy. Where should we pick up?",
-		787.33f, 532.50f, 503.33f, 32.00f, 0, 0
+		787.33f, 516.50f, 503.33f, 32.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_COMPOSER_DOCK, CSG_SHELL_NODE_HOME_SURFACE, "div", "csg-slot-composer",
 		"relative z-[1] shrink-0 w-full flex flex-col items-center px-4 pb-6", "",
-		258.00f, 876.00f, 1562.00f, 106.00f, 0, 0
+		258.00f, 844.00f, 1562.00f, 138.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_COMPOSER_BOX, CSG_SHELL_NODE_COMPOSER_DOCK, "div", "agent-input-box",
@@ -384,27 +384,27 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		76u, CSG_SHELL_NODE_ROOT, "div", "csg-composer-workspace-bar",
 		"", "",
-		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+		655.00f, 844.00f, 768.00f, 24.00f, 0, 0
 	},
 	{
 		77u, CSG_SHELL_NODE_ROOT, "button", "csg-workspace-picker",
 		"", "",
-		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+		663.00f, 844.00f, 133.09f, 24.00f, 0, 0
 	},
 	{
 		78u, CSG_SHELL_NODE_ROOT, "span", "csg-workspace-label",
 		"", "",
-		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+		691.00f, 848.00f, 77.09f, 16.00f, 0, 0
 	},
 	{
 		79u, CSG_SHELL_NODE_ROOT, "button", "csg-branch-picker",
 		"", "",
-		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+		800.09f, 844.00f, 81.86f, 24.00f, 0, 0
 	},
 	{
 		80u, CSG_SHELL_NODE_ROOT, "span", "csg-branch-label",
 		"", "",
-		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+		828.09f, 848.00f, 25.86f, 16.00f, 0, 0
 	},
 	{
 		81u, CSG_SHELL_NODE_ROOT, "canvas", "csg-snow-canvas",
@@ -499,12 +499,12 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		99u, CSG_SHELL_NODE_ROOT, "button", "csg-pwa-install-btn",
 		"", "",
-		1683.00f, 2.50f, 30.00f, 30.00f, 0, 0
+		1689.00f, 5.50f, 24.00f, 24.00f, 0, 0
 	},
 	{
 		100u, CSG_SHELL_NODE_ROOT, "button", "window-control-install",
 		"", "",
-		1683.00f, 2.50f, 30.00f, 30.00f, 0, 0
+		1689.00f, 5.50f, 24.00f, 24.00f, 0, 0
 	},
 	{
 		101u, CSG_SHELL_NODE_ROOT, "button", "titlebar-open-editor",
@@ -675,6 +675,26 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		134u, 133u, "button", "sync-now-btn",
 		"csg-popover-item", "Sync Now",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		135u, CSG_SHELL_NODE_COMPOSER_DOCK, "button", "project-selector-trigger",
+		"inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer", "cantseegravity",
+		663.00f, 844.00f, 133.09f, 24.00f, 0, 0
+	},
+	{
+		136u, CSG_SHELL_NODE_COMPOSER_DOCK, "button", "csg-remote-switcher",
+		"inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer", "This Computer",
+		885.95f, 844.00f, 133.63f, 24.00f, 0, 0
+	},
+	{
+		137u, 136u, "button", "remote-host-switcher",
+		"inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer", "This Computer",
+		885.95f, 844.00f, 133.63f, 24.00f, 0, 0
+	},
+	{
+		138u, 136u, "span", "csg-remote-label",
+		"", "This Computer",
+		913.95f, 848.00f, 77.63f, 16.00f, 0, 0
 	}
 };
 

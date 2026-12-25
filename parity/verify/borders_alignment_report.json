@@ -1,0 +1,69 @@
+{
+  "generated_at": "2026-12-25T08:03:26.880Z",
+  "target": "https://cantseegravity.int.eli.gift/",
+  "viewport": {
+    "width": 1829,
+    "height": 983
+  },
+  "summary": {
+    "total": 9,
+    "pass": 8,
+    "fail": 1
+  },
+  "checks": [
+    {
+      "name": "titlebar_logo_row_presence_and_alignment",
+      "seat": "@ui-brand @ui-shell @ui-header",
+      "status": "PASS",
+      "detail": "present=6/6 unblocked=6/6 ySpread=0px blocked=[]"
+    },
+    {
+      "name": "download_install_button_compact_width",
+      "seat": "@pwa-install @ui-brand @ui-chrome",
+      "status": "PASS",
+      "detail": "id=csg-pwa-install-btn rect=[1683,3,30,30] (expected width<=30px)"
+    },
+    {
+      "name": "new_conversation_project_remote_switcher",
+      "seat": "@ui-shell @ui-composer",
+      "status": "FAIL",
+      "detail": "project/remote switcher missing from New Conversation UI"
+    },
+    {
+      "name": "sidebar_nav_rows_alignment",
+      "seat": "@ui-sidebar @ui-shell",
+      "status": "PASS",
+      "detail": "new-conversation-button(x=8,w=240,h=32,tx=18) automations-button(x=8,w=240,h=32,tx=18) plugins-button(x=8,w=240,h=32,tx=18)"
+    },
+    {
+      "name": "border_composer_card",
+      "seat": "@ui-composer @ui-assets",
+      "status": "PASS",
+      "detail": "bdW=1px(exp 1px) rad=20px(exp 20px) col=rgb(48, 63, 54)"
+    },
+    {
+      "name": "border_sidebar_footer",
+      "seat": "@ui-footer @ui-assets",
+      "status": "PASS",
+      "detail": "bdW=1px(exp 1px) rad=0px(exp 0px) col=rgb(48, 63, 54)"
+    },
+    {
+      "name": "border_account_menu",
+      "seat": "@ui-accounts @ui-assets",
+      "status": "PASS",
+      "detail": "bdW=1px(exp 1px) rad=12px(exp 12px) col=rgba(255, 255, 255, 0.14)"
+    },
+    {
+      "name": "border_model_picker_menu",
+      "seat": "@ui-menus @ui-assets",
+      "status": "PASS",
+      "detail": "bdW=1px(exp 1px) rad=12px(exp 12px) col=rgba(255, 255, 255, 0.14)"
+    },
+    {
+      "name": "border_remote_trust_dialog",
+      "seat": "@ui-shell @ui-assets",
+      "status": "PASS",
+      "detail": "bdW=1px(exp 1px) rad=12px(exp 12px) col=rgb(48, 63, 54)"
+    }
+  ]
+}

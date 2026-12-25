@@ -1,0 +1,46 @@
+{
+  "generated_at": "2026-12-25T08:03:54.635Z",
+  "target": "https://cantseegravity.int.eli.gift/",
+  "viewport": {
+    "width": 1829,
+    "height": 983
+  },
+  "reference": "parity/reverse/asar/dist/hubZoom.js:9-83 + ipcHandlers.js:622-629 + utils.js:1324-1359",
+  "summary": {
+    "total": 5,
+    "pass": 2,
+    "fail": 3
+  },
+  "checks": [
+    {
+      "name": "zoom_default_no_transform",
+      "seat": "@ui-grid @ui-shell",
+      "status": "PASS",
+      "detail": "rootFs=16px bodyFs=14px promptFs=14px stripH=36 winBtn=28x24 rootTf=none"
+    },
+    {
+      "name": "zoom_out_shortcut_and_chrome_unscaled",
+      "seat": "@ui-grid @ui-shortcuts @ui-shell",
+      "status": "FAIL",
+      "detail": "zoomLevelLs=null cssLevel= factor= appFontScale= stripH=36 winBtn=28x24"
+    },
+    {
+      "name": "zoom_reset_shortcut",
+      "seat": "@ui-grid @ui-shortcuts @ui-shell",
+      "status": "PASS",
+      "detail": "zoomLevelLs=null cssLevel= factor="
+    },
+    {
+      "name": "zoom_in_shortcut_and_chrome_unscaled",
+      "seat": "@ui-grid @ui-shortcuts @ui-shell",
+      "status": "FAIL",
+      "detail": "zoomLevelLs=null cssLevel= factor= appFontScale= stripH=54 winBtn=42x36"
+    },
+    {
+      "name": "zoom_persists_across_reload",
+      "seat": "@ui-grid @ui-shell",
+      "status": "FAIL",
+      "detail": "beforeReload=0 afterReload=0 zoomLevelLs=null factor="
+    }
+  ]
+}

@@ -104,6 +104,56 @@ if (rt.surfaceId !== 16) {
     process.exit(1);
   }
 
+  /* Wave 10 #1350: Zoom shortcuts (Ctrl+=, Ctrl++, Ctrl+-, Ctrl+0) + persistence */
+  const memStore = new Map();
+  globalThis.localStorage = {
+    getItem(k) { return memStore.has(k) ? memStore.get(k) : null; },
+    setItem(k, v) { memStore.set(k, String(v)); }
+  };
+  const evZoomIn1 = makeKeyEvent("keydown", MOD_CTRL, "=", "Equal");
+  const resZ1 = rt.dispatchEvent(evZoomIn1, { isMacOS: false, scope: "window" });
+  if (!resZ1 || resZ1.dispatchTarget !== "ipc:menu:hub-zoom-in" || !resZ1.zoom || resZ1.zoom.zoomLevel !== 0.5) {
+    console.error("FAIL: Ctrl+= did not zoom in to +0.5", resZ1);
+    process.exit(1);
+  }
+  const evZoomIn2 = makeKeyEvent("keydown", MOD_CTRL | MOD_SHIFT, "+", "Equal");
+  const resZ2 = rt.dispatchEvent(evZoomIn2, { isMacOS: false, scope: "window" });
+  if (!resZ2 || resZ2.dispatchTarget !== "ipc:menu:hub-zoom-in" || !resZ2.zoom || resZ2.zoom.zoomLevel !== 1.0) {
+    console.error("FAIL: Ctrl+Shift++ did not zoom in to +1.0", resZ2);
+    process.exit(1);
+  }
+  const evZoomOut = makeKeyEvent("keydown", MOD_CTRL, "-", "Minus");
+  const resZ3 = rt.dispatchEvent(evZoomOut, { isMacOS: false, scope: "window" });
+  if (!resZ3 || resZ3.dispatchTarget !== "ipc:menu:hub-zoom-out" || !resZ3.zoom || resZ3.zoom.zoomLevel !== 0.5) {
+    console.error("FAIL: Ctrl+- did not zoom out to +0.5", resZ3);
+    process.exit(1);
+  }
+  const evZoomReset = makeKeyEvent("keydown", MOD_CTRL, "0", "Digit0");
+  const resZ4 = rt.dispatchEvent(evZoomReset, { isMacOS: false, scope: "window" });
+  if (!resZ4 || resZ4.dispatchTarget !== "ipc:menu:hub-reset-zoom" || !resZ4.zoom || resZ4.zoom.zoomLevel !== 0) {
+    console.error("FAIL: Ctrl+0 did not reset zoom to 0", resZ4);
+    process.exit(1);
+  }
+  delete globalThis.localStorage;
+
+  /* Wave 10 #1351: Ctrl+, must fire csg:open-settings on window */
+  const prevWin = globalThis.window;
+  const prevCE = globalThis.CustomEvent;
+  let openSettingsEvents = 0;
+  globalThis.CustomEvent = function (type, init) { this.type = type; this.detail = init && init.detail; };
+  globalThis.window = {
+    history: { pushState() {} },
+    dispatchEvent(ev) { if (ev && ev.type === "csg:open-settings") openSettingsEvents++; }
+  };
+  const evSettings = makeKeyEvent("keydown", MOD_CTRL, ",", "Comma");
+  const resSettings = rt.dispatchEvent(evSettings, { isMacOS: false, scope: "global" });
+  globalThis.window = prevWin;
+  globalThis.CustomEvent = prevCE;
+  if (!resSettings || resSettings.actionId !== "settings.open" || openSettingsEvents !== 1) {
+    console.error("FAIL: Ctrl+, did not emit csg:open-settings", { resSettings, openSettingsEvents });
+    process.exit(1);
+  }
+
   const evStopVoice = makeKeyEvent("keyup", 0, "m", "KeyM");
   const resStopVoice = rt.dispatchEvent(evStopVoice, { isMacOS: false, scope: "composer", isHold: true });
   if (!resStopVoice || resStopVoice.actionId !== "stopVoiceRecording") {

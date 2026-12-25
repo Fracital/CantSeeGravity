@@ -108,7 +108,7 @@ ${headTags}
   <style id="agy-theme-style">${defaultThemeCss}</style>
   <style>${winControlsCss}</style>
 </head>
-<body class="dark" data-agy-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-csg-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-agy-font="google-sans" data-csg-destination="Home">
+<body class="dark" data-agy-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-csg-theme="${CSG_DEFAULT_APPEARANCE.theme}" data-agy-font="google-sans" data-csg-destination="NewRun">
   <!-- Full-viewport 1:1 WebGL threads ribbon shader canvas (backgrounds.js:709-815) behind frosted glass panels -->
   <canvas id="agy-bg-canvas" aria-hidden="true"></canvas>
 
@@ -252,15 +252,20 @@ ${tabsHtml}
                         <button id="csg-composer-seasonal-hat" type="button" aria-label="Holiday gift" data-seasonal-hat="false" hidden class="absolute left-0 top-0 cursor-pointer select-none rounded-xl border-0 bg-transparent p-0 z-[5]"></button>
                         <div data-role="csg-composer-holiday-notice" role="region" aria-label="Holiday reset gift" class="relative overflow-hidden" hidden></div>
                         <div id="csg-composer-workspace-bar" data-only-destination="NewRun" class="csg-workspace-bar flex items-center gap-1 px-2 pb-0 text-xs text-secondary-foreground">
-                          <button id="csg-workspace-picker" type="button" aria-label="Select project" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer">
+                          <button id="csg-workspace-picker" type="button" data-testid="project-selector-trigger" aria-label="Select project" aria-haspopup="menu" aria-expanded="false" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer">
                             ${iconUse("csg-icon-76", 14)}
                             <span id="csg-workspace-label">cantseegravity</span>
                             ${iconUse("csg-icon-77", 14)}
                           </button>
-                          <button id="csg-branch-picker" type="button" aria-label="Select branch" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer">
+                          <button id="csg-branch-picker" type="button" aria-label="Select branch" aria-haspopup="menu" aria-expanded="false" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer">
                             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.5" /><circle cx="4.5" cy="12.5" r="1.5" /><circle cx="11.5" cy="6.5" r="1.5" /><path d="M4.5 5v6M11.5 8c0 2.5-3 3-7 3" /></svg>
                             <span id="csg-branch-label">main</span>
                             ${iconUse("csg-icon-79", 14)}
+                          </button>
+                          <button id="csg-remote-switcher" type="button" data-testid="remote-host-switcher" aria-label="Select remote host" aria-haspopup="menu" aria-expanded="false" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M375.46-372.46Q418.62-329.31 480-329.31t104.54-43.15T627.69-477T584.54-581.54T480-624.69T375.46-581.54T332.31-477t43.15,104.54ZM480-255.46q11.85,0 23.08-1.19t22.08-3.81L438.46-110.77Q299-126.62 204.89-230.08t-94.11-246.8q0-38.84 7.42-75.37t22.27-69.82l147.62,255.8q28.6,49.87 79.35,80.34T480-255.46Zm0.09-443.07q-73.82,0-131.04,42.92T269.69-546.23L183-695.92q50.77-68.61 127.78-109.46t169.23-40.85q91.3,0 167.76,40.23T775.38-698.54H480.09Zm337.83,73.85q15.46,33.92 23.38,71.04t7.92,76.78q0,142.99-93.61,246.31T524.15-110.77L671.97-366.3q13.86-23.98 21.71-52.12T701.54-477q0-43.33-15.15-80.66t-41.85-67.03H817.92Z"></path></svg>
+                            <span id="csg-remote-label">This Computer</span>
+                            ${iconUse("csg-icon-77", 14)}
                           </button>
                         </div>
                         <div id="antigravity.agentSidePanelInputBox" class="relative w-full surface-composer">

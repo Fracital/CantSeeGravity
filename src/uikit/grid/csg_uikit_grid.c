@@ -1,5 +1,6 @@
 #include "uikit/grid/csg_uikit_grid.h"
 
+#include <math.h>
 #include <string.h>
 
 /*
@@ -547,4 +548,36 @@ void csg_grid_compute_layout_rects(float viewport_w, float viewport_h, float sid
 		out->aux_w       = aux_w;
 		out->aux_h       = viewport_h;
 	}
+}
+
+/*
+ * Verbatim port of parity/reverse/asar/dist/hubZoom.js:9-79 and
+ * parity/reverse/asar/dist/ipcHandlers.js:622-625:
+ *   ZOOM_STEP = 0.5, factor = 1.2^level, clamped to [log(0.25)/log(1.2), log(5)/log(1.2)].
+ */
+float csg_grid_zoom_step(float current_level, int action) {
+	if (action == 0) {
+		return CSG_GRID_ZOOM_DEFAULT_LEVEL;
+	}
+	float next = current_level + (action > 0 ? CSG_GRID_ZOOM_STEP : -CSG_GRID_ZOOM_STEP);
+	float min_lvl = logf(CSG_GRID_ZOOM_MIN_FACTOR) / logf(CSG_GRID_ZOOM_BASE);
+	float max_lvl = logf(CSG_GRID_ZOOM_MAX_FACTOR) / logf(CSG_GRID_ZOOM_BASE);
+	if (next < min_lvl) {
+		next = min_lvl;
+	}
+	if (next > max_lvl) {
+		next = max_lvl;
+	}
+	return next;
+}
+
+float csg_grid_zoom_factor(float zoom_level) {
+	float f = powf(CSG_GRID_ZOOM_BASE, zoom_level);
+	if (f < CSG_GRID_ZOOM_MIN_FACTOR) {
+		f = CSG_GRID_ZOOM_MIN_FACTOR;
+	}
+	if (f > CSG_GRID_ZOOM_MAX_FACTOR) {
+		f = CSG_GRID_ZOOM_MAX_FACTOR;
+	}
+	return f;
 }

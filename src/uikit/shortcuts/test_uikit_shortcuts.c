@@ -67,11 +67,28 @@ int main(void) {
 		return 1;
 	}
 
-  /* Verify complete keybinding table (all 105 unique actions, 119 combo rows; Ctrl+Shift+O unbound) */
+  /* Verify complete keybinding table (all 105 unique actions, 120 combo rows; Ctrl+Shift+O unbound) */
 	size_t kb_count = 0;
 	const csg_shortcut_binding_t *tbl = csg_uikit_shortcuts_table(&kb_count);
-	if (!tbl || kb_count != 119u) {
-		fprintf(stderr, "FAIL keybinding table count=%zu want 119\n", kb_count);
+	if (!tbl || kb_count != 120u) {
+		fprintf(stderr, "FAIL keybinding table count=%zu want 120\n", kb_count);
+		return 1;
+	}
+
+	/* Verify zoomIn / zoomOut / zoomReset (ygf@15039205..15039609 + menu.js:203,213,224,235) */
+	const csg_shortcut_binding_t *zin_eq =
+		csg_uikit_shortcuts_match(CSG_MOD_CTRL, "=", false, CSG_SCOPE_WINDOW);
+	const csg_shortcut_binding_t *zin_plus =
+		csg_uikit_shortcuts_match(CSG_MOD_CTRL, "+", false, CSG_SCOPE_WINDOW);
+	const csg_shortcut_binding_t *zout =
+		csg_uikit_shortcuts_match(CSG_MOD_CTRL, "-", false, CSG_SCOPE_WINDOW);
+	const csg_shortcut_binding_t *zrst =
+		csg_uikit_shortcuts_match(CSG_MOD_CTRL, "0", false, CSG_SCOPE_WINDOW);
+	if (!zin_eq || strcmp(zin_eq->action_id, "zoomIn") != 0 ||
+	    !zin_plus || strcmp(zin_plus->action_id, "zoomIn") != 0 ||
+	    !zout || strcmp(zout->action_id, "zoomOut") != 0 ||
+	    !zrst || strcmp(zrst->action_id, "zoomReset") != 0) {
+		fprintf(stderr, "FAIL zoomIn/zoomOut/zoomReset bindings\n");
 		return 1;
 	}
 

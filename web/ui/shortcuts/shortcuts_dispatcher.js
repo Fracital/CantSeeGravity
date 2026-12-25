@@ -670,33 +670,47 @@
     "label": "Zoom In",
     "category": "layout",
     "scope": "window",
-    "winLinux": [],
-    "macOS": [],
-    "disableInWeb": false,
+    "winLinux": [
+      "Ctrl+=",
+      "Ctrl++"
+    ],
+    "macOS": [
+      "⌘=",
+      "⌘+"
+    ],
+    "disableInWeb": true,
     "hideFromCommandPalette": false,
-    "target": "ipc:menu:hub-zoom-in"
+    "target": "ipc:window:zoom-in"
   },
   {
     "actionId": "zoomOut",
     "label": "Zoom Out",
     "category": "layout",
     "scope": "window",
-    "winLinux": [],
-    "macOS": [],
-    "disableInWeb": false,
+    "winLinux": [
+      "Ctrl+-"
+    ],
+    "macOS": [
+      "⌘-"
+    ],
+    "disableInWeb": true,
     "hideFromCommandPalette": false,
-    "target": "ipc:menu:hub-zoom-out"
+    "target": "ipc:window:zoom-out"
   },
   {
     "actionId": "zoomReset",
     "label": "Reset Zoom",
     "category": "layout",
     "scope": "window",
-    "winLinux": [],
-    "macOS": [],
-    "disableInWeb": false,
+    "winLinux": [
+      "Ctrl+0"
+    ],
+    "macOS": [
+      "⌘0"
+    ],
+    "disableInWeb": true,
     "hideFromCommandPalette": false,
-    "target": "ipc:menu:hub-reset-zoom"
+    "target": "ipc:window:reset-zoom"
   },
   {
     "actionId": "findInPane",
@@ -1608,6 +1622,10 @@
     if (!!ev.metaKey !== spec.meta) return false;
     var k = (ev.key || "").toLowerCase();
     if (k === spec.key) return true;
+    /* Handle hubZoom.js NumpadAdd / NumpadSubtract / Numpad0 / shifted "+" / "_" */
+    if (spec.key === "+" && (k === "+" || ev.code === "NumpadAdd")) return true;
+    if (spec.key === "-" && (k === "-" || k === "_" || ev.code === "NumpadSubtract")) return true;
+    if (spec.key === "0" && !ev.shiftKey && (k === "0" || ev.code === "Digit0" || ev.code === "Numpad0")) return true;
     /* Handle shifted punctuation (e.g., Ctrl+Shift+/ produces "?" on US keyboards) */
     if (spec.shift && spec.key === "/" && k === "?") return true;
     if (spec.shift && spec.key === "," && k === "<") return true;
@@ -1661,9 +1679,20 @@
     return el;
   }
 
+  /* Reference hubZoom.js constants (parity/reverse/asar/dist/hubZoom.js:9-10) */
+  var ZOOM_LEVEL_KEY = "zoomLevel";
+  var ZOOM_STEP = 0.5;
+
   function CsgShortcutsController(opts) {
     opts = opts || {};
     this.shortcuts = opts.shortcuts || DEFAULT_SHORTCUTS.slice();
+    this.zoomLevel = 0;
+    try {
+      if (typeof localStorage !== "undefined") {
+        var savedZoom = parseFloat(localStorage.getItem(ZOOM_LEVEL_KEY));
+        if (Number.isFinite(savedZoom)) this.zoomLevel = savedZoom;
+      }
+    } catch (_) {}
     this.conversations = (opts.conversations || CAPTURED_CONVERSATIONS).map(function (c, i) {
       return Object.assign({ updatedRank: i, promptRank: i, unread: i % 3 === 0, archived: false, scheduled: false }, c);
     });
@@ -1710,6 +1739,25 @@
     return false;
   };
 
+  CsgShortcutsController.prototype.applyZoomAction = function (action) {
+    /* Exact parity/reverse/asar/dist/hubZoom.js:68-82 (ZOOM_STEP=0.5, ZOOM_LEVEL_KEY="zoomLevel") */
+    var next = 0;
+    if (action === "in") next = this.zoomLevel + ZOOM_STEP;
+    else if (action === "out") next = this.zoomLevel - ZOOM_STEP;
+    else next = 0;
+    this.zoomLevel = Math.round(next * 100) / 100;
+    var scale = Math.pow(1.2, this.zoomLevel);
+    if (typeof document !== "undefined" && document.documentElement) {
+      document.documentElement.style.setProperty("--app-font-scale", String(Math.round(scale * 10000) / 10000));
+    }
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(ZOOM_LEVEL_KEY, String(this.zoomLevel));
+      }
+    } catch (_) {}
+    return { zoomLevel: this.zoomLevel, zoomFactor: Math.round(scale * 10000) / 10000 };
+  };
+
   CsgShortcutsController.prototype.dispatchAction = function (actionId, payload) {
     /* Palette & overlay DOM actions matching g_shortcuts_events[] in csg_uikit_shortcuts.c */
     if (actionId === "palette.close") { this.closePalette(); return { actionId: actionId, target: "palette:close", payload: payload || null, timestamp: Date.now() }; }
@@ -1746,6 +1794,13 @@
       }
     } else if (target.indexOf("ipc:") === 0) {
       var channel = target.slice("ipc:".length);
+      if (channel === "window:zoom-in" || channel === "menu:hub-zoom-in") {
+        payload = Object.assign({}, payload || {}, this.applyZoomAction("in"));
+      } else if (channel === "window:zoom-out" || channel === "menu:hub-zoom-out") {
+        payload = Object.assign({}, payload || {}, this.applyZoomAction("out"));
+      } else if (channel === "window:reset-zoom" || channel === "menu:hub-reset-zoom") {
+        payload = Object.assign({}, payload || {}, this.applyZoomAction("reset"));
+      }
       if (global.electronNative && typeof global.electronNative.send === "function") {
         global.electronNative.send(channel, payload || {});
       } else if (global.csgBridge && typeof global.csgBridge.invoke === "function") {

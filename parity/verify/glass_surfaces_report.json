@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T07:53:03.161Z",
+  "generated_at": "2026-12-25T08:02:25.718Z",
   "target": "https://cantseegravity.int.eli.gift/",
   "viewport": {
     "width": 1829,
@@ -43,9 +43,9 @@
       "measured": {
         "rect": [
           0,
-          0,
+          36,
           256,
-          983
+          947
         ],
         "backdrop": "blur(12px) saturate(1.25)",
         "bg": "color(srgb 0.0862745 0.152941 0.121569 / 0.6)",

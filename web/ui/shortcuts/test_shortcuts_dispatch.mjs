@@ -130,6 +130,20 @@ for (const entry of sandbox.CSG_DEFAULT_SHORTCUTS) {
   }
 }
 
+/* Verify zoomIn / zoomOut / zoomReset state transitions (hubZoom.js: ZOOM_STEP=0.5) */
+const zReset0 = ctrl.dispatchAction("zoomReset");
+const zIn1 = ctrl.dispatchAction("zoomIn");
+const zIn2 = ctrl.dispatchAction("zoomIn");
+const zOut1 = ctrl.dispatchAction("zoomOut");
+const zResetEnd = ctrl.dispatchAction("zoomReset");
+if (zReset0.payload.zoomLevel !== 0 ||
+    zIn1.payload.zoomLevel !== 0.5 ||
+    zIn2.payload.zoomLevel !== 1 ||
+    zOut1.payload.zoomLevel !== 0.5 ||
+    zResetEnd.payload.zoomLevel !== 0) {
+  throw new Error(`Unexpected zoom sequence: ${JSON.stringify([zReset0.payload, zIn1.payload, zIn2.payload, zOut1.payload, zResetEnd.payload])}`);
+}
+
 console.log(
-  `PASS test_shortcuts_dispatch total=${fired.length} anchors=14 ctrl_shift_o_unbound=ok sort_filter_delete=ok routes=${routesHit} ipc=${ipcHit} palette=${paletteHit} overlay=${overlayHit} actions=${actionHit} unique_routes=${[...new Set(routed)].join(",")}`
+  `PASS test_shortcuts_dispatch total=${fired.length} anchors=14 ctrl_shift_o_unbound=ok zoom_seq=0->0.5->1->0.5->0 sort_filter_delete=ok routes=${routesHit} ipc=${ipcHit} palette=${paletteHit} overlay=${overlayHit} actions=${actionHit} unique_routes=${[...new Set(routed)].join(",")}`
 );

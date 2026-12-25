@@ -201,12 +201,23 @@ static void test_lifecycle_mem_and_rotation(void) {
 	assert(srv.turns_completed == 1u);
 	assert(sync_state.count == 1u);
 
-	/* Verify streamed text chunks were concatenated in the reducer */
+	/* Verify streamed text chunks were concatenated byte-for-byte in the reducer */
 	bool found_concat = false;
 	for (uint32_t i = 0u; i < cli.step_count; i++) {
-		if (strstr(cli.steps[i].text, "Hello world!") != NULL) found_concat = true;
+		if (strcmp(cli.steps[i].text, "Hello world!") == 0) found_concat = true;
 	}
 	assert(found_concat);
+
+	/* Verify verbatim phase/thinking labels against i18n/en.json templates */
+	char lbl[64];
+	assert(csg_orch_format_phase_label(CSG_ORCH_PHASE_LOADING, 0u, false, lbl, sizeof(lbl)) > 0u);
+	assert(strcmp(lbl, "Loading") == 0);
+	assert(csg_orch_format_phase_label(CSG_ORCH_PHASE_THINKING, 4u, false, lbl, sizeof(lbl)) > 0u);
+	assert(strcmp(lbl, "Thinking for 4s") == 0);
+	assert(csg_orch_format_phase_label(CSG_ORCH_PHASE_THINKING, 4u, true, lbl, sizeof(lbl)) > 0u);
+	assert(strcmp(lbl, "Thought for 4s") == 0);
+	assert(csg_orch_format_phase_label(CSG_ORCH_PHASE_WORKING, 0u, false, lbl, sizeof(lbl)) > 0u);
+	assert(strcmp(lbl, "Working") == 0);
 
 	/* Turn 2: Deny approval */
 	csg_orch_action_t deny_script[1];

@@ -179,6 +179,23 @@ async function main() {
     assert.equal(rAv.body.length, 10256);
     assert.equal(sha256(rAv.body), "8e9769ba334120be8307370fe36d0fce84b458534779d2f4e1636f287e21d3bf");
 
+    // Verbatim i18n/en.json (7,577 Chrome i18n entries) check
+    const i18n = manifest.assets.find((a) => a.assetClass === "i18n-bundle");
+    assert.ok(i18n, "i18n-bundle entry must exist in manifest");
+    const rI18n = await httpGet(port, i18n.hashedUrl, { "Accept-Encoding": "br" });
+    assert.equal(rI18n.status, 200);
+    assert.equal(rI18n.headers["content-type"], "application/json; charset=utf-8");
+    assert.equal(rI18n.headers["cache-control"], "public, max-age=31536000, immutable");
+    assert.equal(rI18n.headers["content-encoding"], "br");
+    const decompI18n = zlib.brotliDecompressSync(rI18n.body);
+    assert.equal(decompI18n.length, 596343);
+    assert.equal(sha256(decompI18n), "1526c5bae6c99a966d43830268b3e027dc7a7fa272ea8694f429a99642326979");
+    const { MESSAGE_COUNT, I18N_KEYS, getMessage } = await import("./i18n/strings.mjs");
+    assert.equal(MESSAGE_COUNT, 7577);
+    assert.equal(getMessage(I18N_KEYS.THINKING_FOR, { SECONDS: 4 }), "Thinking for 4s");
+    assert.equal(getMessage(I18N_KEYS.WELCOME_BACK_NAMED, { FIRST_NAME: "Darcy" }), "Welcome back, Darcy. Where should we pick up?");
+    assert.equal(getMessage("missing-key"), "");
+
     // Self-hosted WOFF2 font slices check (all 100/100 slices verified)
     assert.equal(manifest.fonts.length, 100, "must have 100 self-hosted WOFF2 slices");
     const fontsCss = fs.readFileSync(path.join(__dirname, "css/fonts.css"), "utf8");

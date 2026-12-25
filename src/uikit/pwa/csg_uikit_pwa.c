@@ -11,17 +11,17 @@ static const csg_uikit_node_t k_pwa_nodes[] = {
 	{
 		CSG_PWA_NODE_INSTALL_BTN, CSG_PWA_NODE_ROOT, "button", "csg-pwa-install-btn",
 		"agy-tabstrip-action agy-tabstrip-install-btn", "",
-		1683.0f, 3.0f, 30.0f, 30.0f, CSG_PWA_EV_INSTALL, 1u
+		1689.0f, 6.0f, 24.0f, 24.0f, CSG_PWA_EV_INSTALL, 1u
 	},
 	{
 		CSG_PWA_NODE_INSTALL_GLYPH, CSG_PWA_NODE_INSTALL_BTN, "svg", "csg-pwa-install-glyph",
 		"csg-pwa-install-glyph", "",
-		1690.0f, 10.0f, 16.0f, 16.0f, 0, 0
+		1694.0f, 11.0f, 14.0f, 14.0f, 0, 0
 	},
 	{
 		CSG_PWA_NODE_INSTALL_TESTID, CSG_PWA_NODE_ROOT, "button", "window-control-install",
 		"agy-tabstrip-action agy-tabstrip-install-btn", "",
-		1683.0f, 3.0f, 30.0f, 30.0f, CSG_PWA_EV_INSTALL, 1u
+		1689.0f, 6.0f, 24.0f, 24.0f, CSG_PWA_EV_INSTALL, 1u
 	}
 };
 
@@ -160,13 +160,13 @@ const char *const *csg_pwa_precache_urls(size_t *out_count) {
 }
 
 csg_pwa_button_geom_t csg_pwa_install_button_geom(void) {
-	/* Matches src/uikit/chrome/csg_uikit_chrome.c CSG_CHROME_NODE_PWA_INSTALL_BTN (left of x=1733). */
+	/* Matches compact 24x24 circular chrome icon button left of 28x24 window controls (y=6). */
 	csg_pwa_button_geom_t g = {
-		1697.0f,
-		5.0f,
-		30.0f,
-		30.0f,
-		15.0f,
+		1689.0f,
+		6.0f,
+		24.0f,
+		24.0f,
+		12.0f,
 		1718u,
 		"csg-pwa-install-btn",
 		"window-control-install"

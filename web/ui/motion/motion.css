@@ -1066,6 +1066,13 @@ body[data-agy-theme] .agy-send-button:not(:disabled) {
 body[data-agy-theme].dark .agy-send-button:not(:disabled) {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -1.5px 0 rgb(0 0 0 / 0.11), 0 1px 2px rgb(0 0 0 / 0.175), 0 4px 12px -4px rgb(0 0 0 / 0.225);
 }
+/* Media modal zoom transform transition (verbatim parity/reverse/bundles/main.js:6256) */
+/* Hub window zoom (hubZoom.js:78 setZoomLevel) has NO CSS transition (instant). */
+.csg-media-modal-zoom {
+  transition-property: transform;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-out, cubic-bezier(0, 0, 0.2, 1));
+}
 
 /* Dragging & resize handles (computed_styles.json:idx=752-754) */
 .cursor-col-resize { cursor: col-resize; }

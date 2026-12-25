@@ -370,8 +370,8 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
   color: var(--foreground);
   caret-color: var(--foreground);
   font: inherit;
-  font-size: 14px;
-  line-height: 24px;
+  font-size: var(--font-size, 14px);
+  line-height: calc(24px * var(--app-font-scale, 1));
   padding: 8px;
   overflow-x: hidden !important;
   overflow-y: auto !important;
@@ -524,10 +524,14 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   padding: 0 10px;
   border-radius: 8px;
   color: var(--secondary-foreground);
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale, 1));
   cursor: pointer;
   user-select: none;
   gap: 8px;
+}
+
+#csg-slot-chat {
+  font-size: var(--font-size, 14px);
 }
 
 .csg-conv-row:hover {

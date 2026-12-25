@@ -23,7 +23,7 @@ Verdicts: identical=41, differing=1, missing=0
 | ctx-editor | @ctx-editor | 11 | 11 | 0 / 0 | 0 / 77 | 0 / 0 / 0 | 0 | identical |
 | ctx-files | @ctx-files | 13 | 13 | 0 / 0 | 0 / 100 | 0 / 0 / 0 | 0 | identical |
 | dialogs | @ui-dialogs | 57 | 57 | 0 / 0 | 0 / 20 | 0 / 0 / 0 | 0 | identical |
-| editor | @ui-editor | 64 | 64 | 0 / 0 | 0 / 24 | 0 / 0 / 0 | 0.05 | identical |
+| editor | @ui-editor | 64 | 64 | 0 / 0 | 0 / 24 | 0 / 0 / 0 | 0.04 | identical |
 | footer | @ui-footer | 48 | 48 | 0 / 0 | 0 / 21 | 0 / 0 / 0 | 0.01 | identical |
 | grid | @ui-grid | 37 | 37 | 0 / 0 | 0 / 10 | 0 / 0 / 0 | 0 | identical |
 | grid-a | @ui-grid-a | 68 | 68 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0.01 | identical |
@@ -43,7 +43,7 @@ Verdicts: identical=41, differing=1, missing=0
 | pwa | @pwa-install | 4 | 4 | 0 / 0 | 0 / 1 | 0 / 0 / 0 | 0 | identical |
 | remote | @Main Worker | 5 | 5 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
 | settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 1 | identical |
-| shell | @ui-shell | 133 | 133 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 1836 | differing |
+| shell | @ui-shell | 137 | 133 | 4 / 0 | 0 / 11 | 0 / 0 / 0 | 1836 | differing |
 | shortcut-runtime | @shortcut-runtime | 1 | 1 | 0 / 0 | 0 / 126 | 0 / 0 / 0 | 0 | identical |
 | shortcuts | @ui-shortcuts | 16 | 16 | 0 / 0 | 0 / 114 | 0 / 0 / 0 | 1 | identical |
 | sidebar | @ui-sidebar | 97 | 97 | 0 / 0 | 0 / 30 | 0 / 0 / 0 | 0 | identical |
@@ -54,5 +54,7 @@ Verdicts: identical=41, differing=1, missing=0
 ## Per-Pair Mismatch Details
 
 ### shell (@ui-shell) - differing
-- Worst geometry delta (116/133 nodes matched in live DOM): side-panel-tab-strip-scroller (src/uikit/shell/csg_uikit_shell.c:600) C=[0,0,0,0] JS=[1836,19.5,0,0] max_delta=1836px
+- C-only nodes (4): project-selector-trigger (src/uikit/shell/csg_uikit_shell.c:680), csg-remote-switcher (src/uikit/shell/csg_uikit_shell.c:685), remote-host-switcher (src/uikit/shell/csg_uikit_shell.c:690), csg-remote-label (src/uikit/shell/csg_uikit_shell.c:695)
+- Worst geometry delta (116/137 nodes matched in live DOM): side-panel-tab-strip-scroller (src/uikit/shell/csg_uikit_shell.c:600) C=[1836,55.5,0,0] JS=[0,839.77,0,0] max_delta=1836px
+- Capture geometry deltas (1): antigravity.agentSidePanelInputBox (src/uikit/shell/csg_uikit_shell.c:550) C=[655,876,768,82] cap[817]=[655,833,768,118] delta=43px
 

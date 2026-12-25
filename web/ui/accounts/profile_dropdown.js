@@ -125,7 +125,7 @@
       "}" +
       "#agy-account-menu{" +
       "position:fixed;z-index:100020;min-width:248px;max-width:290px;padding:6px;" +
-      "border-radius:12px;border:1px solid var(--card-border,rgb(255 255 255 / 0.08));" +
+      "border-radius:12px;border:1px solid var(--glass-border,var(--card-border,rgb(255 255 255 / 0.08)));" +
       "background:color-mix(in srgb,var(--agy-theme-card,var(--card,#131317)) 86%,transparent);" +
       "backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);" +
       "color:var(--foreground,#FFFFFF);" +

@@ -25,7 +25,24 @@
     close: 'M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z',
     folder: 'M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H362q14.46,0 27.81,5.62T413-758.92L471.92-700H787.69Q818-700 839-679t21,51.31v375.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-627.69q0-5.39-3.46-8.85T787.69-640H447.38l-76.54-76.54q-1.92-1.92-4.04-2.69T362.38-720H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,5.39 3.46,8.85t8.85,3.46ZM160-240q0,0 0-3.46t0-8.85V-707.69q0-5.39 0-8.85t0-3.46t0,0.77t0,2.69V-640q0,0 0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z',
     draft: 'M252.31-100Q222-100 201-121t-21-51.31V-787.69Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM540-620V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-620H540ZM240-800v180V-800v180v447.69q0,4.62 0,8.46t0,3.85t0-3.85t0-8.46V-787.69q0-4.62 0-8.46t0-3.85Z',
-    content_copy: 'M362.31-260Q332-260 311-281t-21-51.31V-787.69Q290-818 311-839t51.31-21H697.69Q728-860 749-839t21,51.31v455.38Q770-302 749-281t-51.31,21H362.31Zm0-60H697.69q4.62,0 8.46-3.85t3.85-8.46V-787.69q0-4.62-3.85-8.46T697.69-800H362.31q-4.62,0-8.46,3.85T350-787.69v455.38q0,4.62 3.85,8.46t8.46,3.85Zm-140,200Q192-120 171-141t-21-51.31V-677.69q0-12.77 8.62-21.38T180-707.69t21.38,8.62T210-677.69v485.38q0,4.62 3.85,8.46t8.46,3.85H587.69q12.77,0 21.38,8.62T617.69-150t-8.62,21.38T587.69-120H222.31ZM350-320q0,0 0-3.85t0-8.46V-787.69q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v455.38q0,4.62 0,8.46t0,3.85Z'
+    content_copy: 'M362.31-260Q332-260 311-281t-21-51.31V-787.69Q290-818 311-839t51.31-21H697.69Q728-860 749-839t21,51.31v455.38Q770-302 749-281t-51.31,21H362.31Zm0-60H697.69q4.62,0 8.46-3.85t3.85-8.46V-787.69q0-4.62-3.85-8.46T697.69-800H362.31q-4.62,0-8.46,3.85T350-787.69v455.38q0,4.62 3.85,8.46t8.46,3.85Zm-140,200Q192-120 171-141t-21-51.31V-677.69q0-12.77 8.62-21.38T180-707.69t21.38,8.62T210-677.69v485.38q0,4.62 3.85,8.46t8.46,3.85H587.69q12.77,0 21.38,8.62T617.69-150t-8.62,21.38T587.69-120H222.31ZM350-320q0,0 0-3.85t0-8.46V-787.69q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v455.38q0,4.62 3.85,8.46t0,3.85Z',
+    check: 'M382-339.38L727.54-684.92q8.92-8.92 20.88-9.12t21.27,9.12T779-663.54t-9.31,21.38l-362.38,363Q396.46-268.31 382-268.31t-25.31-10.85l-167-167q-8.92-8.92-8.81-21.19t9.42-21.58t21.38-9.31t21.38,9.31L382-339.38Z',
+    notes: 'M140-254.62v-60H580v60H140ZM140-450v-60H820v60H140Zm0-195.38v-60H820v60H140Z'
+  };
+
+  /* Verbatim i18n strings from parity/assets/fetched/i18n/en.json */
+  var I18N = {
+    copyCode: 'Copy code',
+    copied: 'Copied',
+    preview: 'Preview',
+    raw: 'Raw',
+    search: 'Search',
+    viewSplitDiff: 'View Split Diff',
+    viewStackedDiff: 'View Stacked Diff',
+    hideWhitespace: 'Hide Whitespace Changes',
+    showWhitespace: 'Show Whitespace Changes',
+    expandAll: 'Expand All',
+    collapseAll: 'Collapse All'
   };
 
   function svgGlyph(name, size) {
@@ -223,7 +240,7 @@
           '</span>' +
           '<span' + (isPrimary ? ' id="csg-diff-lang-0"' : '') + ' class="csg-lang-chip csg-code-lang">' + escHtml(lang) + '</span>' +
           (!compact ? '<button class="csg-ed-toolbtn" data-action="editor.tree.open_file" data-uri="' + escHtml(fileDiff.uri) + '">Open</button>' : '') +
-          '<button' + (isPrimary ? ' id="csg-diff-copy-0"' : '') + ' class="csg-ed-toolbtn csg-code-copy" data-action="editor.code.copy" data-file="' + fileIdx + '">Copy</button>' +
+          '<button' + (isPrimary ? ' id="csg-diff-copy-0"' : '') + ' class="csg-ed-toolbtn csg-code-copy" aria-label="' + I18N.copyCode + '" title="' + I18N.copyCode + '" data-action="editor.code.copy" data-file="' + fileIdx + '">' + svgGlyph('content_copy', 14) + '</button>' +
         '</div>' +
       '</header>' +
       (collapsed ? '' : '<div class="csg-code-scroll csg-diff-hunk">' + bodyHtml + '</div>') +
@@ -252,8 +269,8 @@
           '<span style="font-size:12px;color:var(--muted-foreground)">' + lines.length + ' lines</span>' +
         '</div>' +
         '<div style="display:flex;align-items:center;gap:6px">' +
-          '<button class="csg-ed-toolbtn" data-action="editor.view.toggle_word_wrap" aria-pressed="' + wordWrap + '">Word Wrap</button>' +
-          '<button class="csg-ed-toolbtn csg-code-copy" data-action="editor.code.copy">Copy</button>' +
+          '<button class="csg-ed-toolbtn" data-action="editor.view.toggle_word_wrap" aria-pressed="' + wordWrap + '">' + svgGlyph('notes', 14) + ' Word Wrap</button>' +
+          '<button class="csg-ed-toolbtn csg-code-copy" aria-label="' + I18N.copyCode + '" title="' + I18N.copyCode + '" data-action="editor.code.copy">' + svgGlyph('content_copy', 14) + '</button>' +
         '</div>' +
       '</div>' +
       '<div class="csg-code-scroll" style="padding:6px 0">' + rowsHtml + '</div>' +
@@ -547,11 +564,11 @@
               '<button id="code-block-preview-button" data-testid="code-block-preview-button" data-action="editor.code.preview_toggle">Preview</button>' +
               '<button id="code-block-raw-button" data-testid="code-block-raw-button" data-action="editor.code.preview_toggle">Raw</button>' +
             '</div>' +
-            '<button id="csg-diff-btn-split" class="csg-ed-toolbtn" data-action="editor.diff.toggle_split" aria-pressed="' + state.renderSideBySide + '">' + (state.renderSideBySide ? 'Split' : 'Unified') + '</button>' +
-            '<button id="csg-diff-btn-ws" class="csg-ed-toolbtn" data-action="editor.diff.toggle_whitespace" aria-pressed="' + state.ignoreWhitespace + '">Ignore Whitespace</button>' +
+            '<button id="csg-diff-btn-split" class="csg-ed-toolbtn" title="' + (state.renderSideBySide ? I18N.viewStackedDiff : I18N.viewSplitDiff) + '" data-action="editor.diff.toggle_split" aria-pressed="' + state.renderSideBySide + '">' + (state.renderSideBySide ? 'Split' : 'Unified') + '</button>' +
+            '<button id="csg-diff-btn-ws" class="csg-ed-toolbtn" title="' + (state.ignoreWhitespace ? I18N.showWhitespace : I18N.hideWhitespace) + '" data-action="editor.diff.toggle_whitespace" aria-pressed="' + state.ignoreWhitespace + '">Ignore Whitespace</button>' +
             '<button id="csg-diff-btn-wrap" class="csg-ed-toolbtn" data-action="editor.view.toggle_word_wrap" aria-pressed="' + state.wordWrap + '">Word Wrap</button>' +
-            '<button id="csg-diff-btn-find" class="csg-ed-toolbtn" data-action="editor.view.toggle_find" aria-pressed="' + state.findVisible + '">Find</button>' +
-            '<button id="csg-diff-btn-expand" class="csg-ed-toolbtn" data-action="' + expandAction + '" aria-pressed="' + state.expandAll + '">' + (state.expandAll ? 'Collapse Context' : 'Expand All') + '</button>' +
+            '<button id="csg-diff-btn-find" class="csg-ed-toolbtn" title="' + I18N.search + '" data-action="editor.view.toggle_find" aria-pressed="' + state.findVisible + '">' + I18N.search + '</button>' +
+            '<button id="csg-diff-btn-expand" class="csg-ed-toolbtn" title="' + (state.expandAll ? I18N.collapseAll : I18N.expandAll) + '" data-action="' + expandAction + '" aria-pressed="' + state.expandAll + '">' + (state.expandAll ? I18N.collapseAll : I18N.expandAll) + '</button>' +
           '</div>' +
         '</div>' +
         '<div id="review-changes-loading" data-testid="review-changes-loading" style="' + (state.loadingChanges ? '' : 'display:none') + '">Loading changes...</div>' +
@@ -689,8 +706,14 @@
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).catch(function () {});
         }
-        btn.textContent = 'Copied';
-        setTimeout(function () { btn.textContent = 'Copy'; }, 1200);
+        btn.setAttribute('aria-label', I18N.copied);
+        btn.setAttribute('title', I18N.copied);
+        btn.innerHTML = svgGlyph('check', 14);
+        setTimeout(function () {
+          btn.setAttribute('aria-label', I18N.copyCode);
+          btn.setAttribute('title', I18N.copyCode);
+          btn.innerHTML = svgGlyph('content_copy', 14);
+        }, 1200);
         return;
       } else if (act === 'editor.tree.clear_filter') {
         state.treeFilter = '';

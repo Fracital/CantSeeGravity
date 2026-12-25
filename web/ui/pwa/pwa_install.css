@@ -10,8 +10,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  max-width: 24px;
   padding: 0;
   margin: 0;
   border: 1px solid transparent;
@@ -19,7 +21,7 @@
   background: transparent;
   color: var(--agy-tabstrip-muted, rgba(243, 244, 246, 0.76));
   cursor: pointer;
-  flex: 0 0 auto;
+  flex: 0 0 24px;
   -webkit-app-region: no-drag;
   app-region: no-drag;
   transition: background 130ms ease, color 130ms ease, border-color 130ms ease, transform 80ms ease;
@@ -28,8 +30,8 @@
 #csg-pwa-install-btn svg,
 .agy-tabstrip-install-btn svg,
 [data-testid="window-control-install"] svg {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   display: block;
   pointer-events: none;
 }

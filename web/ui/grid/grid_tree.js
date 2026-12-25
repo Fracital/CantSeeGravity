@@ -18,6 +18,63 @@ export const GRID_CONSTANTS = Object.freeze({
   OVERSCAN: 10
 });
 
+export const HUB_ZOOM = Object.freeze({
+  KEY: "zoomLevel",
+  STEP: 0.5,
+  BASE: 1.2,
+  MIN_LEVEL: Math.log(0.25) / Math.log(1.2),
+  MAX_LEVEL: Math.log(5) / Math.log(1.2),
+  DEFAULT_LEVEL: 0
+});
+
+export function clampZoomLevel(level) {
+  const n = Number(level);
+  if (!Number.isFinite(n)) return HUB_ZOOM.DEFAULT_LEVEL;
+  return Math.min(HUB_ZOOM.MAX_LEVEL, Math.max(HUB_ZOOM.MIN_LEVEL, n));
+}
+
+export function zoomFactorFromLevel(level) {
+  return Math.pow(HUB_ZOOM.BASE, clampZoomLevel(level));
+}
+
+export function applyWorkbenchZoom(level, options = {}) {
+  const clamped = clampZoomLevel(level);
+  const factor = zoomFactorFromLevel(clamped);
+  const root = typeof document !== "undefined" ? document.documentElement : null;
+  if (root) {
+    /*
+     * Verbatim hubZoom.js + main.js:L16423 (--app-font-scale):
+     * Scales workbench content via CSS zoom + --app-font-scale while keeping
+     * window chrome / traffic lights unscaled. Never CSS transform:scale on body.
+     */
+    root.style.setProperty("--csg-zoom-level", String(clamped));
+    root.style.setProperty("--csg-zoom-factor", factor.toFixed(4));
+    root.style.setProperty("--app-font-scale", factor.toFixed(4));
+    const pageEl = document.getElementById("page-container") || document.getElementById("agy-sheet");
+    if (pageEl) {
+      pageEl.style.zoom = String(factor);
+    }
+  }
+  if (options.persist !== false && typeof localStorage !== "undefined") {
+    try { localStorage.setItem(HUB_ZOOM.KEY, String(clamped)); } catch (_e) {}
+  }
+  return { level: clamped, factor };
+}
+
+export function stepWorkbenchZoom(action) {
+  let cur = HUB_ZOOM.DEFAULT_LEVEL;
+  if (typeof localStorage !== "undefined") {
+    try {
+      const saved = parseFloat(localStorage.getItem(HUB_ZOOM.KEY));
+      if (Number.isFinite(saved)) cur = saved;
+    } catch (_e) {}
+  }
+  const next = action === "reset"
+    ? HUB_ZOOM.DEFAULT_LEVEL
+    : cur + (action === "in" ? HUB_ZOOM.STEP : -HUB_ZOOM.STEP);
+  return applyWorkbenchZoom(next, { persist: true });
+}
+
 export const GRID_LAYOUT_MODES = Object.freeze([
   "single",
   "split-horizontal",
@@ -535,7 +592,11 @@ export function bootWorkbenchGrid() {
     multiMonitor,
     setRows: (rows) => tree.setRows(rows),
     rotateLayout: () => applyLayoutMode(rotateLayoutMode(layoutMode)),
-    getLayoutMode: () => layoutMode
+    getLayoutMode: () => layoutMode,
+    zoomIn: () => stepWorkbenchZoom("in"),
+    zoomOut: () => stepWorkbenchZoom("out"),
+    resetZoom: () => stepWorkbenchZoom("reset"),
+    applyZoom: (level) => applyWorkbenchZoom(level)
   };
   if (typeof window !== "undefined") {
     window.CSGGrid = api;

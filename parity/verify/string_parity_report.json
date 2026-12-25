@@ -1,0 +1,135 @@
+{
+  "generated_at": "2026-12-25T07:59:33.440Z",
+  "target": "https://cantseegravity.int.eli.gift/",
+  "viewport": {
+    "width": 1829,
+    "height": 983
+  },
+  "summary": {
+    "captured_total": 62,
+    "captured_static": 20,
+    "captured_dynamic_excluded": 42,
+    "static_exact_match": 14,
+    "static_mismatch": 6,
+    "live_text_nodes": 307,
+    "chat_templates_total": 7,
+    "chat_templates_pass": 6,
+    "chat_templates_fail": 1
+  },
+  "mismatched": [
+    {
+      "kind": "text",
+      "tag": "kbd",
+      "id": "new-conversation-shortcut",
+      "value": "Ctrl+Shift+O",
+      "dynamic": false,
+      "dynamicReason": null
+    },
+    {
+      "kind": "text",
+      "tag": "span",
+      "id": "",
+      "value": "Pinned",
+      "dynamic": false,
+      "dynamicReason": null
+    },
+    {
+      "kind": "aria-label",
+      "tag": "button",
+      "id": "base-ui-:rl:",
+      "value": "Pinned Actions",
+      "dynamic": false,
+      "dynamicReason": null
+    },
+    {
+      "kind": "aria-label",
+      "tag": "button",
+      "id": "base-ui-:ro:",
+      "value": "Customize Sidebar",
+      "dynamic": false,
+      "dynamicReason": null
+    },
+    {
+      "kind": "text",
+      "tag": "span",
+      "id": "",
+      "value": "Unread",
+      "dynamic": false,
+      "dynamicReason": null
+    },
+    {
+      "kind": "aria-label",
+      "tag": "section",
+      "id": "",
+      "value": "Announcements and tips",
+      "dynamic": false,
+      "dynamicReason": null
+    }
+  ],
+  "matched_count": 14,
+  "chat_templates": [
+    {
+      "name": "composer_placeholder",
+      "literal": "Ask anything, @ to mention, / for actions",
+      "seat": "@ui-composer @ui-shell",
+      "inRefBundle": false,
+      "inOurCode": true,
+      "ourLoc": "web/ui/shell/build_shell.mjs:275",
+      "status": "PASS"
+    },
+    {
+      "name": "nav_new_conversation",
+      "literal": "New Conversation",
+      "seat": "@ui-sidebar @ui-shell",
+      "inRefBundle": true,
+      "inOurCode": true,
+      "ourLoc": "web/ui/shell/build_shell.mjs:89",
+      "status": "PASS"
+    },
+    {
+      "name": "nav_automations",
+      "literal": "Automations",
+      "seat": "@ui-sidebar @ui-shell",
+      "inRefBundle": true,
+      "inOurCode": true,
+      "ourLoc": "web/ui/shell/build_shell.mjs:174",
+      "status": "PASS"
+    },
+    {
+      "name": "nav_plugins",
+      "literal": "Plugins",
+      "seat": "@ui-sidebar @ui-shell",
+      "inRefBundle": true,
+      "inOurCode": true,
+      "ourLoc": "web/ui/shell/build_shell.mjs:179",
+      "status": "PASS"
+    },
+    {
+      "name": "thinking_for_label",
+      "literal": "Thought for",
+      "seat": "@chat-runtime @ui-chat",
+      "inRefBundle": false,
+      "inOurCode": false,
+      "ourLoc": null,
+      "status": "FAIL"
+    },
+    {
+      "name": "thinking_active_label",
+      "literal": "Thinking",
+      "seat": "@chat-runtime @ui-chat",
+      "inRefBundle": true,
+      "inOurCode": true,
+      "ourLoc": "web/ui/ports/chat-runtime/chat_runtime.js:66",
+      "status": "PASS"
+    },
+    {
+      "name": "copy_action",
+      "literal": "Copy",
+      "seat": "@ui-editor @ui-chat",
+      "inRefBundle": true,
+      "inOurCode": true,
+      "ourLoc": "web/ui/chat/chat_renderer.js:177",
+      "status": "PASS"
+    }
+  ]
+}

@@ -367,7 +367,8 @@ async function main() {
     })()`);
 
     assert(geom !== null, "install button or minimize button missing");
-    assert(geom.btn.w === 30 && geom.btn.h === 30, `install button size=${geom.btn.w}x${geom.btn.h}`);
+    assert(geom.btn.w === 24 && geom.btn.h === 24, `install button size=${geom.btn.w}x${geom.btn.h} (expected 24x24)`);
+    assert(geom.btn.w <= geom.min.w, `install button wider than window control (${geom.btn.w} > ${geom.min.w})`);
     assert(geom.btn.right < geom.min.x, `install button overlaps minimize (${geom.btn.right} >= ${geom.min.x})`);
 
     /* Real CDP click #1: fires native beforeinstallprompt if Chromium raised it, or reports unavailable cleanly without throwing */

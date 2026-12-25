@@ -555,6 +555,39 @@ function main() {
     });
   }
 
+  // 4c. Verbatim captured i18n/en.json (7,577 Chrome i18n messages, verified against parity/assets/manifest.json)
+  const i18nCopy = copyVerbatim("assets/fetched/i18n/en.json", "i18n/en.json");
+  const i18nExpected = parityShaByPath.get("assets/fetched/i18n/en.json");
+  const i18nOk = i18nExpected === i18nCopy.sha256;
+  const i18nHashed = `i18n/en.${i18nCopy.sha256.slice(0, 8)}.json`;
+  fs.writeFileSync(path.join(OUT_DIR, i18nHashed), i18nCopy.buf);
+  const i18nComp = compressSizes(i18nCopy.buf);
+  const i18nKeys = Object.keys(JSON.parse(i18nCopy.buf.toString("utf8"))).length;
+  verification.i18n = {
+    total: 1,
+    verified: i18nOk ? 1 : 0,
+    failed: i18nOk ? 0 : 1,
+    keyCount: i18nKeys,
+    bytes: i18nCopy.bytes,
+    sha256: i18nCopy.sha256,
+    manifestMatch: i18nOk
+  };
+  servedAssets.push({
+    assetClass: "i18n-bundle",
+    path: "i18n/en.json",
+    hashedPath: i18nHashed,
+    url: "/assets/i18n/en.json",
+    hashedUrl: `/assets/${i18nHashed}`,
+    contentType: "application/json; charset=utf-8",
+    cacheControl: "public, max-age=31536000, immutable",
+    bytes: i18nCopy.bytes,
+    gzipBytes: i18nComp.gzipBytes,
+    brotliBytes: i18nComp.brotliBytes,
+    sha256: i18nCopy.sha256,
+    manifestMatch: i18nOk,
+    deferAfterFirstPaint: true
+  });
+
   // 5. Payload budget calculation
   const payloadBudget = {
     allThreeVerbatimRaw: twBuf.length + jbBuf.length + liveBuf.length,

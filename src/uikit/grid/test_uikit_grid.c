@@ -128,6 +128,21 @@ int main(void) {
 		return 1;
 	}
 
+	/* Verify verbatim hubZoom.js + ipcHandlers.js math (step=0.5, factor=1.2^level, 25%..500%) */
+	float z0 = csg_grid_zoom_step(0.0f, 0);
+	float z1 = csg_grid_zoom_step(z0, +1);
+	float z2 = csg_grid_zoom_step(z1, +1);
+	float zm = csg_grid_zoom_step(z0, -1);
+	if (assert_f("zoom.reset", z0, 0.0f) ||
+	    assert_f("zoom.step1", z1, 0.5f) ||
+	    assert_f("zoom.step2", z2, 1.0f) ||
+	    assert_f("zoom.factor1", csg_grid_zoom_factor(z2), 1.2f) ||
+	    assert_f("zoom.stepm", zm, -0.5f) ||
+	    assert_f("zoom.min", csg_grid_zoom_factor(csg_grid_zoom_step(-20.0f, -1)), 0.25f) ||
+	    assert_f("zoom.max", csg_grid_zoom_factor(csg_grid_zoom_step(20.0f, +1)), 5.0f)) {
+		return 1;
+	}
+
 	/* Verify every node parent_id exists earlier in the tree */
 	for (size_t i = 0; i < s->node_count; i++) {
 		uint16_t pid = s->nodes[i].parent_id;

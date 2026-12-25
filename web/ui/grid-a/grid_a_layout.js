@@ -21,6 +21,14 @@
   var VIRTUAL_ROW_H = 33;
   var VIRTUAL_OVERSCAN = 10;
 
+  /* Exact zoom constants from parity/reverse/asar/dist/hubZoom.js:9-10 and ipcHandlers.js:621-622 */
+  var ZOOM_LEVEL_KEY = "zoomLevel";
+  var ZOOM_STEP = 0.5;
+  var ZOOM_MIN_LEVEL = Math.log(0.25) / Math.log(1.2); /* 25% (-7.6036) */
+  var ZOOM_MAX_LEVEL = Math.log(5.0) / Math.log(1.2);  /* 500% (+8.8275) */
+  var ZOOM_FACTOR_BASE = 1.2; /* Chromium/Electron zoomFactor = 1.2 ** zoomLevel */
+  var BASE_FONT_SIZE_PX = 14; /* parity/reverse/bundles/main.js:16423 */
+
   var ROTATION_LAYOUTS = [
     { id: "default-left",  sidebarSide: "left",  sidebarOpen: true,  auxOpen: false, sidebarWidth: 256, auxWidth: 0 },
     { id: "docked-aux",    sidebarSide: "left",  sidebarOpen: true,  auxOpen: true,  sidebarWidth: 256, auxWidth: 628.8 },
@@ -36,6 +44,7 @@
     sidebarWidth: SIDEBAR_DEFAULT_W,
     auxOpen: false,
     auxWidth: AUX_DEFAULT_W,
+    zoomLevel: 0,
     modalOpen: false,
     activeWorkspace: "",
     activeCheckout: "",
@@ -273,8 +282,83 @@
     return out;
   }
 
+  function clampZoomLevel(level) {
+    if (typeof level !== "number" || !isFinite(level)) return 0;
+    return Math.min(ZOOM_MAX_LEVEL, Math.max(ZOOM_MIN_LEVEL, level));
+  }
+
+  function zoomFactorFromLevel(level) {
+    return Math.pow(ZOOM_FACTOR_BASE, level);
+  }
+
+  function applyZoomLevel(level, persist) {
+    var clamped = clampZoomLevel(level);
+    state.zoomLevel = clamped;
+    var factor = zoomFactorFromLevel(clamped);
+    var docStyle = document.documentElement.style;
+    if (Math.abs(clamped) < 1e-6) {
+      docStyle.removeProperty("--app-font-scale");
+      docStyle.removeProperty("--font-size");
+      docStyle.removeProperty("--csg-zoom-level");
+      docStyle.removeProperty("--csg-zoom-factor");
+    } else {
+      docStyle.setProperty("--app-font-scale", String(factor));
+      docStyle.setProperty("--font-size", (BASE_FONT_SIZE_PX * factor).toFixed(2) + "px");
+      docStyle.setProperty("--csg-zoom-level", String(clamped));
+      docStyle.setProperty("--csg-zoom-factor", String(factor));
+    }
+    if (persist !== false) {
+      try {
+        window.localStorage.setItem(ZOOM_LEVEL_KEY, String(clamped));
+      } catch (_e) {}
+    }
+    syncLayoutVars();
+    dispatchAction("grid_a.zoom_change", { level: clamped, factor: factor });
+    return { level: clamped, factor: factor };
+  }
+
+  function loadStoredZoomLevel() {
+    try {
+      var raw = window.localStorage.getItem(ZOOM_LEVEL_KEY);
+      if (raw !== null) {
+        var parsed = parseFloat(raw);
+        if (!isNaN(parsed)) {
+          applyZoomLevel(parsed, false);
+        }
+      }
+    } catch (_e) {}
+  }
+
+  function zoomAction(action) {
+    if (action === "reset") return applyZoomLevel(0, true);
+    if (action === "in") return applyZoomLevel(state.zoomLevel + ZOOM_STEP, true);
+    if (action === "out") return applyZoomLevel(state.zoomLevel - ZOOM_STEP, true);
+    return { level: state.zoomLevel, factor: zoomFactorFromLevel(state.zoomLevel) };
+  }
+
+  function resolveHubZoomShortcutAction(ev) {
+    if (!ev || !(ev.ctrlKey || ev.metaKey) || ev.altKey) return null;
+    var keyLower = (ev.key || "").toLowerCase();
+    var code = ev.code || "";
+    if (keyLower === "+" || keyLower === "=" || code === "NumpadAdd") return "in";
+    if (keyLower === "-" || keyLower === "_" || code === "NumpadSubtract") return "out";
+    if (!ev.shiftKey && (keyLower === "0" || code === "Digit0" || code === "Numpad0")) return "reset";
+    return null;
+  }
+
+  window.addEventListener("keydown", function (ev) {
+    var action = resolveHubZoomShortcutAction(ev);
+    if (!action) return;
+    ev.preventDefault();
+    zoomAction(action);
+  });
+
   window.CsgGridALayout = {
     ROTATION_LAYOUTS: ROTATION_LAYOUTS,
+    ZOOM_LEVEL_KEY: ZOOM_LEVEL_KEY,
+    ZOOM_STEP: ZOOM_STEP,
+    ZOOM_MIN_LEVEL: ZOOM_MIN_LEVEL,
+    ZOOM_MAX_LEVEL: ZOOM_MAX_LEVEL,
     setRoute: function (route) {
       state.route = route || "home";
       syncLayoutVars();
@@ -290,11 +374,17 @@
     applyRotation: applyRotation,
     cycleRotation: cycleRotation,
     measureRegions: measureRegions,
+    applyZoomLevel: applyZoomLevel,
+    zoomIn: function () { return zoomAction("in"); },
+    zoomOut: function () { return zoomAction("out"); },
+    resetZoom: function () { return zoomAction("reset"); },
+    getZoomLevel: function () { return zoomFactorFromLevel(state.zoomLevel); },
     openProject: openProject,
     openConversation: openConversation,
     createNewConversation: createNewConversation
   };
 
+  loadStoredZoomLevel();
   syncLayoutVars();
   renderVirtualList();
 })();

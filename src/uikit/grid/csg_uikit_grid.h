@@ -174,7 +174,15 @@ typedef struct csg_grid_layout_rects {
 	float aux_x, aux_y, aux_w, aux_h;
 } csg_grid_layout_rects_t;
 
-/* Pure layout math & multimonitor rotation matching parity/reverse/bundles/main.js */
+/* Verbatim hubZoom.js + ipcHandlers.js:622-623 constants */
+#define CSG_GRID_ZOOM_STEP           0.5f
+#define CSG_GRID_ZOOM_BASE           1.2f
+#define CSG_GRID_ZOOM_MIN_FACTOR     0.25f
+#define CSG_GRID_ZOOM_MAX_FACTOR     5.0f
+#define CSG_GRID_ZOOM_DEFAULT_LEVEL  0.0f
+#define CSG_GRID_FONT_BASE_PX       14.0f
+
+/* Pure layout math, multimonitor rotation & hubZoom matching parity/reverse/ */
 float csg_grid_clamp_sidebar_w(float viewport_w, float requested_w, int collapsed);
 float csg_grid_clamp_tiling_pct(float container_px, int is_vertical, float requested_pct);
 void  csg_grid_virtual_range(float scroll_top, float viewport_h, size_t item_count,
@@ -183,6 +191,8 @@ csg_grid_layout_mode_t csg_grid_rotate_layout(csg_grid_layout_mode_t current);
 void csg_grid_compute_layout_rects(float viewport_w, float viewport_h, float sidebar_w,
                                    csg_grid_layout_mode_t mode, float split_pct,
                                    csg_grid_layout_rects_t *out);
+float csg_grid_zoom_step(float current_level, int action); /* +1=in, -1=out, 0=reset */
+float csg_grid_zoom_factor(float zoom_level);              /* 1.2^zoom_level */
 
 #ifdef __cplusplus
 }

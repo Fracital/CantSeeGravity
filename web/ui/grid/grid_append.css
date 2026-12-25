@@ -449,6 +449,7 @@ html[data-agy-hide-secondary-sidebar="1"] .agy-layout-vars {
 .agy-icon-btn-lg {
   width: 28px;
   height: 28px;
+  border-radius: 9999px;
 }
 
 .agy-icon-btn:hover {

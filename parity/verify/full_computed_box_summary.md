@@ -1,7 +1,7 @@
 # Full Computed Box & Style Audit (https://cantseegravity.int.eli.gift/)
 
-Visible live nodes: 137 | Matched vs parity/css/computed_styles.json: 74
-Result: pass=67 theme_diff=7 fail=0
+Visible live nodes: 137 | Matched vs parity/css/computed_styles.json: 73
+Result: pass=66 theme_diff=7 fail=0
 
 | Node | Match | Cap idx | Icon | Status | Real Diffs | Theme Diffs |
 | --- | --- | ---: | --- | --- | --- | --- |
@@ -11,6 +11,7 @@ Result: pass=67 theme_diff=7 fail=0
 | #csg-theme-root | id+rect | 3 | - | PASS | 0 | - |
 | #agy-shell | id+rect | 4 | - | PASS | 0 | - |
 | #agy-inset-shell | id+rect | 5 | - | THEME_DIFF | 0 | bg-alpha(shell_transparent_for_webgl_ribbons(parity/css/stylesheets/live.css:2078-2230)) |
+| svg("") | tag+rect | 17 | - | PASS | 0 | - |
 | #sidebar-toggle | aria | 899 | 17x17 | PASS | 0 | - |
 | svg("") | tag+rect | 902 | - | PASS | 0 | - |
 | svg("") | tag+rect | 907 | - | PASS | 0 | - |
@@ -23,15 +24,14 @@ Result: pass=67 theme_diff=7 fail=0
 | div("New Conversation Automat") | tag+text | 12 | - | PASS | 0 | - |
 | #new-conversation-button | tag+text | 14 | 16x16 | THEME_DIFF | 0 | bg-alpha(nav_link_transparent_over_glass(parity/css/stylesheets/live.css:2252-2257 + media_1798176681725_5f272aaf.png)) |
 | span("") | tag+rect | 15 | 16x16 | PASS | 0 | - |
-| svg("") | tag+rect | 17 | - | PASS | 0 | - |
+| svg("") | tag+rect | 23 | - | PASS | 0 | - |
 | span("New Conversation") | tag+text | 19 | - | PASS | 0 | - |
 | #automations-button | tag+text | 20 | 16x16 | PASS | 0 | - |
-| span("") | tag+rect | 16 | 16x16 | PASS | 0 | - |
-| svg("") | tag+rect | 23 | - | PASS | 0 | - |
-| span("Automations") | tag+text | 25 | - | PASS | 0 | - |
-| #plugins-button | tag+text | 27 | 16x16 | PASS | 0 | - |
 | span("") | tag+rect | 21 | 16x16 | PASS | 0 | - |
 | svg("") | tag+rect | 30 | - | PASS | 0 | - |
+| span("Automations") | tag+text | 25 | - | PASS | 0 | - |
+| #plugins-button | tag+text | 27 | 16x16 | PASS | 0 | - |
+| span("") | tag+rect | 28 | 16x16 | PASS | 0 | - |
 | span("Plugins") | tag+text | 32 | - | PASS | 0 | - |
 | #sidebar-divider | id+rect | 33 | - | PASS | 0 | - |
 | div("Projects Conversations") | tag+rect | 34 | - | PASS | 0 | - |
@@ -41,8 +41,7 @@ Result: pass=67 theme_diff=7 fail=0
 | [data-testid="sidebar-add-project-button"] | aria | 342 | 14x14 | PASS | 0 | - |
 | svg("") | tag+rect | 56 | - | PASS | 0 | - |
 | #csg-projects-list | id+rect | 58 | - | PASS | 0 | - |
-| div("Conversations") | tag+rect | 40 | - | PASS | 0 | - |
-| #csg-conversations-list | id+rect | 59 | - | PASS | 0 | - |
+| #csg-conversations-list | id+rect | 78 | - | PASS | 0 | - |
 | #sidebar-footer | id+rect | 743 | - | PASS | 0 | - |
 | #sidebar-sash | id+rect | 752 | - | PASS | 0 | - |
 | div("") | tag+rect | 750 | - | PASS | 0 | - |
@@ -55,6 +54,7 @@ Result: pass=67 theme_diff=7 fail=0
 | svg("") | tag+rect | 770 | - | PASS | 0 | - |
 | #toggle-aux-sidebar | aria | 911 | 17x17 | PASS | 0 | - |
 | svg("") | tag+rect | 914 | - | PASS | 0 | - |
+| #home-scroll | id+rect | 786 | - | PASS | 0 | - |
 | #csg-slot-composer | id+rect | 795 | - | PASS | 0 | - |
 | div("cantseegravity main Orch") | tag+rect | 796 | - | PASS | 0 | - |
 | #antigravity.agentSidePanelInputBox | tag+text | 856 | - | PASS | 0 | - |
@@ -78,4 +78,3 @@ Result: pass=67 theme_diff=7 fail=0
 | #csg-shell-send | aria | 879 | 16x16 | THEME_DIFF | 0 | bg-alpha(composer_accent_red_buttons(parity/css/stylesheets/live.css:2319-2335)) |
 | svg("") | tag+rect | 880 | - | PASS | 0 | - |
 | #aux-side-panel-wrap | id+rect | 882 | - | PASS | 0 | - |
-| #csg-slot-aux | id+rect | 883 | - | PASS | 0 | - |

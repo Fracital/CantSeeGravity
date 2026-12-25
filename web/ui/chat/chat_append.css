@@ -196,14 +196,14 @@ body {
   border-radius: 16px;
   padding: 12px 16px;
   color: var(--foreground);
-  font-size: 14px;
+  font-size: calc(14px * var(--app-font-scale, 1));
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .csg-msg-body {
-  font-size: 14px;
+  font-size: calc(14px * var(--app-font-scale, 1));
   line-height: 1.6;
   color: var(--foreground);
   overflow-wrap: anywhere;
@@ -250,7 +250,7 @@ body {
 
 .csg-inline-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--app-font-scale, 1));
   color: var(--code-foreground);
   background: var(--secondary);
   border: 1px solid var(--border);
@@ -307,7 +307,7 @@ body {
   padding: 12px;
   overflow-x: auto;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--app-font-scale, 1));
   line-height: 1.5;
   color: var(--secondary-foreground);
 }

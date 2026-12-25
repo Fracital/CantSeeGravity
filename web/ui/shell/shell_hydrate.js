@@ -905,6 +905,7 @@ function setupPwaInstall() {
 
 export function hydrateShell() {
   const body = document.body;
+  setupWorkbenchZoom();
   trackGoogleSansFlex();
   setupPwaInstall();
   const deferFx = () => {
@@ -1344,9 +1345,13 @@ function setupShellDropdownsAndProjects() {
           settingsCtrl = mod.mountSettingsModal(slot, { open: true });
           return settingsCtrl;
         })
-        .catch(() => null);
+        .catch(() => {
+          settingsLoading = null;
+          return null;
+        });
     }
-    await settingsLoading;
+    const ctrl = await settingsLoading;
+    if (ctrl && typeof ctrl.open === "function") ctrl.open();
   };
 
   const settingsBtn = document.getElementById("settings-button");
@@ -1357,12 +1362,16 @@ function setupShellDropdownsAndProjects() {
     });
   }
 
-  window.addEventListener("keydown", (ev) => {
-    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && ev.key === ",") {
-      ev.preventDefault();
-      openRealSettingsModal();
-    }
-  });
+  document.addEventListener(
+    "keydown",
+    (ev) => {
+      if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && (ev.key === "," || ev.code === "Comma")) {
+        ev.preventDefault();
+        openRealSettingsModal();
+      }
+    },
+    true
+  );
 
   window.addEventListener("csg:open-settings", () => {
     openRealSettingsModal();
@@ -1609,10 +1618,205 @@ function setupShellDropdownsAndProjects() {
       renderRemoteTrustDialog();
     });
   }
+
+  /* 9. Project, Branch, and Remote Host Switchers in NewRun Composer Bar (#1367 item 1) */
+  const workspaceBtn = document.getElementById("csg-workspace-picker");
+  const workspaceLabel = document.getElementById("csg-workspace-label");
+  const branchBtn = document.getElementById("csg-branch-picker");
+  const branchLabel = document.getElementById("csg-branch-label");
+  const remoteBtn = document.getElementById("csg-remote-switcher");
+  const remoteLabel = document.getElementById("csg-remote-label");
+
+  const REMOTE_HOST_OPTIONS = [
+    { id: "local", label: "This Computer", desc: "localhost" },
+    { id: "devbox", label: "devbox", desc: "cantseegravity.env.int.eli.gift" },
+    { id: "mcp", label: "holyWisp MCP", desc: "holywisp-mcp.int.eli.gift" },
+  ];
+
+  try {
+    const savedProj = window.localStorage.getItem("csg_active_project");
+    if (savedProj && workspaceLabel) workspaceLabel.textContent = savedProj;
+    const savedBranch = window.localStorage.getItem("csg_active_branch");
+    if (savedBranch && branchLabel) branchLabel.textContent = savedBranch;
+    const savedRemote = window.localStorage.getItem("csg_active_remote");
+    if (savedRemote) {
+      const found = REMOTE_HOST_OPTIONS.find((h) => h.id === savedRemote || h.label === savedRemote);
+      if (found) {
+        remoteState.selectedHost = found.id;
+        if (remoteLabel) remoteLabel.textContent = found.label;
+      }
+    }
+  } catch (_) {}
+
+  if (workspaceBtn) {
+    workspaceBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const current = workspaceLabel?.textContent?.trim() || "cantseegravity";
+      const baseProjects = ["cantseegravity", "holyWisp", "vibeos"];
+      const allProjects = Array.from(new Set([...baseProjects, ...projects.map((p) => p.name), current]));
+      openPopover(
+        workspaceBtn,
+        "workspace-picker",
+        allProjects.map((name) => ({
+          label: name,
+          icon: "csg-icon-76",
+          active: name === current,
+          onSelect: () => {
+            if (workspaceLabel) workspaceLabel.textContent = name;
+            try {
+              window.localStorage.setItem("csg_active_project", name);
+            } catch (_) {}
+            window.dispatchEvent(new CustomEvent("csg:project-switch", { detail: { project: name } }));
+          },
+        })),
+        { above: true }
+      );
+    });
+  }
+
+  if (branchBtn) {
+    branchBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const current = branchLabel?.textContent?.trim() || "main";
+      const branches = ["main", "develop", "staging"];
+      openPopover(
+        branchBtn,
+        "branch-picker",
+        branches.map((br) => ({
+          label: br,
+          icon: "csg-icon-79",
+          active: br === current,
+          onSelect: () => {
+            if (branchLabel) branchLabel.textContent = br;
+            try {
+              window.localStorage.setItem("csg_active_branch", br);
+            } catch (_) {}
+            window.dispatchEvent(new CustomEvent("csg:branch-switch", { detail: { branch: br } }));
+          },
+        })),
+        { above: true }
+      );
+    });
+  }
+
+  if (remoteBtn) {
+    remoteBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const current = remoteState.selectedHost || "local";
+      openPopover(
+        remoteBtn,
+        "remote-host-switcher",
+        [
+          ...REMOTE_HOST_OPTIONS.map((h) => ({
+            label: h.label,
+            desc: h.desc,
+            icon: "csg-icon-86",
+            active: h.id === current,
+            onSelect: () => {
+              remoteState.selectedHost = h.id;
+              if (remoteLabel) remoteLabel.textContent = h.label;
+              try {
+                window.localStorage.setItem("csg_active_remote", h.id);
+              } catch (_) {}
+              window.dispatchEvent(new CustomEvent("csg:remote-host-switch", { detail: { host: h.id, label: h.label, address: h.desc } }));
+            },
+          })),
+          {
+            label: "Device Trust & MCP Settings...",
+            icon: "csg-icon-02",
+            onSelect: () => renderRemoteTrustDialog(),
+          },
+        ],
+        { above: true }
+      );
+    });
+  }
+
   window.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape") {
       document.getElementById("csg-remote-trust-dialog")?.remove();
     }
+  });
+}
+
+function setupWorkbenchZoom() {
+  /* Verbatim hubZoom.js:9-52 + main.js:16423 + compiled_tailwind.css:94-155,14913 */
+  const ZOOM_KEY = "zoomLevel";
+  const ZOOM_STEP = 0.5;
+  const ZOOM_MIN = Math.log(0.25) / Math.log(1.2);
+  const ZOOM_MAX = Math.log(5) / Math.log(1.2);
+  let level = 0;
+
+  const clampLevel = (v) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Number.isFinite(v) ? v : 0));
+
+  const applyZoomLevel = (nextLevel, persist = true) => {
+    level = Math.round(clampLevel(nextLevel) * 10000) / 10000;
+    const factor = Math.pow(1.2, level);
+    const root = document.documentElement;
+    if (Math.abs(level) < 1e-6) {
+      level = 0;
+      root.style.removeProperty("--app-font-scale");
+      root.style.removeProperty("--font-size");
+    } else {
+      root.style.setProperty("--app-font-scale", String(factor));
+      root.style.setProperty("--font-size", `${(14 * factor).toFixed(4)}px`);
+    }
+    root.dataset.csgZoomLevel = String(level);
+    root.dataset.csgZoomFactor = String(Math.round(factor * 10000) / 10000);
+    if (persist) {
+      try {
+        window.localStorage.setItem(ZOOM_KEY, String(level));
+      } catch (_) {}
+    }
+    return { level, factor };
+  };
+
+  try {
+    const saved = window.localStorage.getItem(ZOOM_KEY);
+    if (saved !== null && saved !== "") {
+      applyZoomLevel(parseFloat(saved), false);
+    } else {
+      applyZoomLevel(0, false);
+    }
+  } catch (_) {
+    applyZoomLevel(0, false);
+  }
+
+  document.addEventListener(
+    "keydown",
+    (ev) => {
+      if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+      if (ev.key === "=" || ev.key === "+" || ev.code === "Equal" || ev.code === "NumpadAdd") {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        applyZoomLevel(level + ZOOM_STEP, true);
+      } else if (ev.key === "-" || ev.key === "_" || ev.code === "Minus" || ev.code === "NumpadSubtract") {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        applyZoomLevel(level - ZOOM_STEP, true);
+      } else if (!ev.shiftKey && (ev.key === "0" || ev.code === "Digit0" || ev.code === "Numpad0")) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        applyZoomLevel(0, true);
+      }
+    },
+    true
+  );
+
+  window.addEventListener("csg:zoom-change", (ev) => {
+    const next = ev?.detail?.zoomLevel;
+    if (typeof next === "number" && Math.abs(next - level) > 1e-6) {
+      applyZoomLevel(next, true);
+    }
+  });
+
+  window.CSGZoom = Object.freeze({
+    getZoomLevel: () => level,
+    getZoomFactor: () => Math.pow(1.2, level),
+    applyZoomLevel: (v) => applyZoomLevel(v, true),
+    zoomIn: () => applyZoomLevel(level + ZOOM_STEP, true),
+    zoomOut: () => applyZoomLevel(level - ZOOM_STEP, true),
+    resetZoom: () => applyZoomLevel(0, true),
   });
 }
 

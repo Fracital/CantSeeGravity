@@ -225,6 +225,20 @@ const char *csg_orch_step_type_name(csg_orch_step_type_t type);
 const char *csg_orch_phase_name(csg_orch_phase_t phase);
 const char *csg_orch_perm_preset_name(csg_orch_perm_preset_t preset);
 
+/*
+ * Verbatim streaming phase & thinking/thought label formatter grounded in
+ * parity/assets/fetched/i18n/en.json (keys 1804094464324927487,
+ * 5961430860466365337, 184321626656491481, 1510378428836716751) and
+ * parity/reverse/bundles/main.js L13447-L13453.
+ */
+size_t csg_orch_format_phase_label(
+	csg_orch_phase_t phase,
+	uint32_t elapsed_sec,
+	bool completed_thinking,
+	char *out,
+	size_t cap
+);
+
 /* Zero-allocation binary wire codec */
 size_t csg_orch_frame_encode(uint8_t *out, size_t cap, const csg_orch_frame_t *frame);
 bool   csg_orch_frame_decode(const uint8_t *buf, size_t len, csg_orch_frame_t *out);

@@ -118,7 +118,7 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	  NULL, 647.5f, 663.55f, 768.0f, 507.59f, 0, 0 },
 	{ 111, 110, "button", "csg-thinking-toggle-0",
 	  "csg-thinking-toggle text-xs text-muted-foreground flex items-center gap-1.5",
-	  "Thought for 4s", 659.5f, 664.55f, 203.84f, 21.14f,
+	  "Thought Process", 659.5f, 664.55f, 99.16f, 21.14f,
 	  CSG_CHAT_EV_TOGGLE_THINKING, CHAT_EV_CLICK_MASK },
 	{ 112, 110, "div", "csg-msg-body-0",
 	  "prose markdown csg-msg-body text-foreground",
@@ -166,17 +166,17 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	  "csg-action-btn", "Copy", 647.5f, 1148.72f, 43.17f, 22.42f,
 	  CSG_CHAT_EV_COPY_MESSAGE, CHAT_EV_CLICK_MASK },
 	{ 124, 122, "button", "csg-act-fork-0",
-	  "csg-action-btn", "Fork", 698.67f, 1148.72f, 38.64f, 22.42f,
+	  "csg-action-btn", "Fork Conversation", 698.67f, 1148.72f, 118.33f, 22.42f,
 	  CSG_CHAT_EV_FORK_TURN, CHAT_EV_CLICK_MASK },
 	{ 125, 122, "button", "csg-act-up-0",
-	  "csg-action-btn", "Good", 745.31f, 1148.72f, 44.3f, 22.42f,
+	  "csg-action-btn", "Good Response", 825.0f, 1148.72f, 103.17f, 22.42f,
 	  CSG_CHAT_EV_FEEDBACK_UP, CHAT_EV_CLICK_MASK },
 	{ 126, 122, "button", "csg-act-down-0",
-	  "csg-action-btn", "Bad", 797.61f, 1148.72f, 36.25f, 22.42f,
+	  "csg-action-btn", "Bad Response", 936.17f, 1148.72f, 95.13f, 22.42f,
 	  CSG_CHAT_EV_FEEDBACK_DOWN, CHAT_EV_CLICK_MASK },
 	{ 127, 122, "span", "csg-act-time-0",
 	  "csg-msg-time text-xs text-muted-foreground",
-	  "just now", 841.86f, 1151.36f, 214.64f, 17.14f, 0, 0 },
+	  "just now", 1039.3f, 1151.36f, 214.64f, 17.14f, 0, 0 },
 
 	/* User message bubble (right-aligned rounded-2xl card - 00_live_antigravity_main.png) */
 	{ 130, 102, "article", "csg-msg-user-1",
@@ -221,7 +221,7 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	/* Floating scroll-to-bottom anchor button (threshold=100px from main.js @5062502) */
 	{ 142, 100, "button", "csg-scroll-bottom-btn",
 	  "csg-scroll-bottom-btn rounded-full border border-card-border bg-card shadow-md",
-	  "Jump to latest", 855.82f, 927.16f, 117.36f, 31.84f,
+	  "Scroll to Bottom", 849.19f, 927.16f, 130.63f, 31.84f,
 	  CSG_CHAT_EV_SCROLL_BOTTOM, CHAT_EV_CLICK_MASK }
 };
 
