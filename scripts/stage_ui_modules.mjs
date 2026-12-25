@@ -11,8 +11,9 @@ import path from "node:path";
 const distDir = path.resolve(process.argv[2] || "dist/web");
 const uiSrcRoot = path.resolve("web/ui");
 const uiDstRoot = path.join(distDir, "ui");
+fs.rmSync(path.join(uiDstRoot, "ports/hmr"), { recursive: true, force: true });
 
-const SKIP_DIRS = new Set(["captures", "assets", "upstream", "pristine", "woff2", "icons", "svg", "fonts", "images"]);
+const SKIP_DIRS = new Set(["captures", "assets", "upstream", "pristine", "woff2", "icons", "svg", "fonts", "images", "hmr"]);
 const SKIP_PREFIXES = ["test_", "verify_", "build_", "check_"];
 const ALLOWED_EXTS = new Set([".js", ".css", ".json", ".wasm"]);
 

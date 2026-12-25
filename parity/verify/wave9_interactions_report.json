@@ -90,7 +90,7 @@
       "expanded": "null->true",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 1411,
+      "domDelta": 1433,
       "exceptions": 0
     },
     {
@@ -128,7 +128,7 @@
       "expanded": "false->true",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 798,
+      "domDelta": 820,
       "exceptions": 0
     },
     {
@@ -181,7 +181,7 @@
       "expanded": "false->true",
       "sbW": "256->256",
       "auxW": "0->1",
-      "domDelta": -1,
+      "domDelta": 2263,
       "exceptions": 0
     },
     {

@@ -556,6 +556,7 @@ export function createMultiMonitorBridge(onLog = () => {}) {
  */
 export function hydrateChrome() {
   if (typeof document === "undefined") return null;
+  if (window.__csgChromeBooted) return window.__csgChromeBooted;
   const body = document.body;
   const logEl = document.getElementById("chrome-log");
   const appendLog = (msg) => {
@@ -603,8 +604,11 @@ export function hydrateChrome() {
     btnClose.addEventListener("click", () => ipc.electronNativeAPI.close());
   }
 
-  /* Sidebar & aux panel toggles coordinated with @ui-shell */
-  const sidebarToggle = document.querySelector('[data-testid="sidebar-toggle"]');
+  /* Sidebar & aux panel toggles coordinated with @ui-shell (skip if shell_hydrate owns them) */
+  const isStandaloneChrome = Boolean(document.getElementById("csg-chrome-root"));
+  const sidebarToggle = isStandaloneChrome
+    ? document.querySelector('[data-testid="sidebar-toggle"]')
+    : null;
   if (sidebarToggle) {
     sidebarToggle.addEventListener("click", () => {
       const collapsed = body.dataset.sidebarCollapsed === "true";
@@ -615,7 +619,9 @@ export function hydrateChrome() {
     });
   }
 
-  const searchBtn = document.querySelector('[data-testid="sidebar-search-button"]');
+  const searchBtn = isStandaloneChrome
+    ? document.querySelector('[data-testid="sidebar-search-button"]')
+    : null;
   if (searchBtn) {
     searchBtn.addEventListener("click", () => {
       notifyCore(CHROME_EVENTS.SHELL_OPEN_SEARCH, "search");
@@ -639,7 +645,9 @@ export function hydrateChrome() {
     void ipc.electronNativeAPI.relaunchApp();
   });
 
-  const auxToggle = document.querySelector('[data-testid="toggle-aux-sidebar"]');
+  const auxToggle = isStandaloneChrome
+    ? document.querySelector('[data-testid="toggle-aux-sidebar"]')
+    : null;
   if (auxToggle) {
     auxToggle.addEventListener("click", () => {
       const open = body.dataset.auxOpen === "true";
@@ -857,7 +865,9 @@ export function hydrateChrome() {
   });
 
   body.dataset.csgChromeHydrated = "true";
-  return { ipc, mm };
+  window.__csgChromeBooted = { ipc, mm };
+  window.CSGChrome = window.__csgChromeBooted;
+  return window.__csgChromeBooted;
 }
 
 if (typeof document !== "undefined") {
