@@ -172,29 +172,77 @@ export function openAttachmentLightbox(url, filename = "") {
   if (typeof document === "undefined") return null;
   const existing = document.querySelector(".csg-lightbox-overlay");
   if (existing) existing.remove();
+
   const overlay = document.createElement("div");
   overlay.className = "csg-lightbox-overlay";
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
-  overlay.setAttribute("aria-label", filename || "Attachment preview");
+  overlay.setAttribute("aria-label", filename || "Media preview");
 
-  const card = document.createElement("div");
-  card.className = "csg-lightbox-card";
-
-  const closeBtn = document.createElement("button");
-  closeBtn.type = "button";
-  closeBtn.className = "csg-lightbox-close";
-  closeBtn.setAttribute("aria-label", "Close preview");
-  closeBtn.textContent = "x";
+  let zoomPct = 100;
+  const MIN_ZOOM = 25;
+  const MAX_ZOOM = 300;
+  const STEP_ZOOM = 25;
 
   const img = document.createElement("img");
   img.className = "csg-lightbox-img";
   img.src = url;
   img.alt = filename || "Attachment";
+  img.draggable = false;
 
-  const cap = document.createElement("div");
-  cap.className = "csg-lightbox-caption";
-  cap.textContent = filename || url;
+  const controls = document.createElement("div");
+  controls.className = "csg-lightbox-zoom-pill";
+
+  const zoomOutBtn = document.createElement("button");
+  zoomOutBtn.type = "button";
+  zoomOutBtn.className = "csg-lightbox-zoom-btn";
+  zoomOutBtn.setAttribute("aria-label", "Zoom out");
+  zoomOutBtn.textContent = "-";
+
+  const zoomResetBtn = document.createElement("button");
+  zoomResetBtn.type = "button";
+  zoomResetBtn.className = "csg-lightbox-zoom-pct";
+  zoomResetBtn.setAttribute("aria-label", "Reset zoom");
+  zoomResetBtn.textContent = "100%";
+
+  const zoomInBtn = document.createElement("button");
+  zoomInBtn.type = "button";
+  zoomInBtn.className = "csg-lightbox-zoom-btn";
+  zoomInBtn.setAttribute("aria-label", "Zoom in");
+  zoomInBtn.textContent = "+";
+
+  const applyZoom = (nextPct) => {
+    zoomPct = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(nextPct)));
+    img.style.transform = `scale(${zoomPct / 100})`;
+    zoomResetBtn.textContent = `${zoomPct}%`;
+    zoomOutBtn.disabled = zoomPct <= MIN_ZOOM;
+    zoomInBtn.disabled = zoomPct >= MAX_ZOOM;
+  };
+
+  zoomOutBtn.addEventListener("click", (ev) => {
+    if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+    applyZoom(zoomPct - STEP_ZOOM);
+  });
+  zoomResetBtn.addEventListener("click", (ev) => {
+    if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+    applyZoom(100);
+  });
+  zoomInBtn.addEventListener("click", (ev) => {
+    if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+    applyZoom(zoomPct + STEP_ZOOM);
+  });
+  controls.addEventListener("click", (ev) => {
+    if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+  });
+  img.addEventListener("click", (ev) => {
+    if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+  });
+
+  const onWheel = (ev) => {
+    if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+    const delta = ev && ev.deltaY < 0 ? STEP_ZOOM : -STEP_ZOOM;
+    applyZoom(zoomPct + delta);
+  };
 
   const close = () => {
     overlay.remove();
@@ -202,17 +250,23 @@ export function openAttachmentLightbox(url, filename = "") {
   };
   const onKey = (ev) => {
     if (ev.key === "Escape") close();
+    else if (ev.key === "+" || ev.key === "=") applyZoom(zoomPct + STEP_ZOOM);
+    else if (ev.key === "-") applyZoom(zoomPct - STEP_ZOOM);
+    else if (ev.key === "0") applyZoom(100);
   };
-  closeBtn.addEventListener("click", close);
+
+  overlay.addEventListener("wheel", onWheel, { passive: false });
   overlay.addEventListener("click", (ev) => {
     if (ev.target === overlay) close();
   });
   document.addEventListener("keydown", onKey);
 
-  card.appendChild(closeBtn);
-  card.appendChild(img);
-  card.appendChild(cap);
-  overlay.appendChild(card);
+  controls.appendChild(zoomOutBtn);
+  controls.appendChild(zoomResetBtn);
+  controls.appendChild(zoomInBtn);
+  overlay.appendChild(img);
+  overlay.appendChild(controls);
+  applyZoom(100);
   document.body.appendChild(overlay);
   return overlay;
 }
