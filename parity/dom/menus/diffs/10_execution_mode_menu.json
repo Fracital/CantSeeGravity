@@ -1,0 +1,136 @@
+{
+  "id": "10_execution_mode_menu",
+  "trigger": {
+    "text": "Turbo",
+    "label": "Agent permissions preset selector, current: Turbo",
+    "x": 1347,
+    "y": 930,
+    "w": 79,
+    "h": 28
+  },
+  "diff": {
+    "addedCount": 11,
+    "removedCount": 0,
+    "movedCount": 1,
+    "added": [
+      {
+        "sig": "div|presentation||",
+        "tag": "div",
+        "role": "presentation",
+        "x": 980,
+        "y": 737,
+        "w": 406,
+        "h": 173
+      },
+      {
+        "sig": "div|menu||",
+        "tag": "div",
+        "role": "menu",
+        "x": 980,
+        "y": 737,
+        "w": 406,
+        "h": 173
+      },
+      {
+        "sig": "div|group||",
+        "tag": "div",
+        "role": "group",
+        "x": 985,
+        "y": 742,
+        "w": 396,
+        "h": 163
+      },
+      {
+        "sig": "div|presentation||Local Permissions",
+        "tag": "div",
+        "role": "presentation",
+        "text": "Local Permissions",
+        "x": 993,
+        "y": 742,
+        "w": 102,
+        "h": 16
+      },
+      {
+        "sig": "div|menuitem||",
+        "tag": "div",
+        "role": "menuitem",
+        "x": 985,
+        "y": 858,
+        "w": 396,
+        "h": 47
+      },
+      {
+        "sig": "span|||Request Review",
+        "tag": "span",
+        "text": "Request Review",
+        "x": 1017,
+        "y": 769,
+        "w": 334,
+        "h": 19
+      },
+      {
+        "sig": "span|||Run commands in sandbox; ask before sensitive operations.",
+        "tag": "span",
+        "text": "Run commands in sandbox; ask before sensitive operations.",
+        "x": 1017,
+        "y": 788,
+        "w": 334,
+        "h": 16
+      },
+      {
+        "sig": "span|||Auto",
+        "tag": "span",
+        "text": "Auto",
+        "x": 1017,
+        "y": 817,
+        "w": 219,
+        "h": 19
+      },
+      {
+        "sig": "span|||Automatically decide if commands run.",
+        "tag": "span",
+        "text": "Automatically decide if commands run.",
+        "x": 1017,
+        "y": 835,
+        "w": 219,
+        "h": 16
+      },
+      {
+        "sig": "span|||From settings",
+        "tag": "span",
+        "text": "From settings",
+        "x": 1064,
+        "y": 865,
+        "w": 76,
+        "h": 16
+      },
+      {
+        "sig": "span|||Run all commands without restrictions.",
+        "tag": "span",
+        "text": "Run all commands without restrictions.",
+        "x": 1017,
+        "y": 883,
+        "w": 218,
+        "h": 16
+      }
+    ],
+    "removed": [],
+    "moved": [
+      {
+        "sig": "span|||Turbo",
+        "before": {
+          "x": 1331,
+          "y": 926,
+          "w": 33,
+          "h": 9
+        },
+        "after": {
+          "x": 1017,
+          "y": 864,
+          "w": 35,
+          "h": 19
+        }
+      }
+    ]
+  }
+}

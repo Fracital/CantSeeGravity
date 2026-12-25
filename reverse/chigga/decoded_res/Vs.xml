@@ -1,0 +1,11 @@
+<selector>
+  <item android:state_enabled="true" app:state_liftable="true" app:state_lifted="false">
+    <objectAnimator android:duration="@integer/app_bar_elevation_anim_duration (0x7f0b0002)" android:valueTo="@dimen/m3_comp_app_bar_container_elevation (0x7f0702c2)" android:valueType="0" android:propertyName="elevation" />
+  </item>
+  <item android:state_enabled="true">
+    <objectAnimator android:duration="@integer/app_bar_elevation_anim_duration (0x7f0b0002)" android:valueTo="@dimen/m3_comp_app_bar_on_scroll_container_elevation (0x7f0702c7)" android:valueType="0" android:propertyName="elevation" />
+  </item>
+  <item>
+    <objectAnimator android:duration="0" android:valueTo="@dimen/m3_comp_app_bar_container_elevation (0x7f0702c2)" android:valueType="0" android:propertyName="elevation" />
+  </item>
+</selector>

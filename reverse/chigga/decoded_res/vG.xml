@@ -1,0 +1,6 @@
+<android.support.v7.view.menu.ListMenuItemView android:layout_width="-1" android:layout_height="?attr/listPreferredItemHeightSmall (0x7f0403da)">
+  <RelativeLayout android:layout_gravity="0x10" android:duplicateParentState="true" android:layout_width="0dp" android:layout_height="-2" android:layout_marginLeft="?attr/listPreferredItemPaddingLeft (0x7f0403dc)" android:layout_marginRight="?attr/listPreferredItemPaddingRight (0x7f0403dd)" android:layout_weight="1">
+    <TextView android:textAppearance="?attr/textAppearanceListItemSmall (0x7f04066e)" android:ellipsize="4" android:id="@id/title (0x7f0a03ce)" android:fadingEdge="0x1000" android:duplicateParentState="true" android:layout_width="-1" android:layout_height="-2" android:singleLine="true" android:layout_alignParentLeft="true" android:layout_alignParentTop="true" />
+    <TextView android:textAppearance="?0x01010042" android:id="@id/shortcut (0x7f0a033f)" android:duplicateParentState="true" android:layout_width="-2" android:layout_height="-2" android:singleLine="true" android:layout_below="@id/title (0x7f0a03ce)" android:layout_alignParentLeft="true" />
+  </RelativeLayout>
+</android.support.v7.view.menu.ListMenuItemView>

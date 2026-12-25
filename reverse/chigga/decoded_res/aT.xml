@@ -1,0 +1,4 @@
+<LinearLayout android:gravity="0x800005" android:orientation="0" android:id="@id/date_picker_actions (0x7f0a00db)" android:paddingRight="@dimen/mtrl_calendar_action_padding (0x7f07057c)" android:layout_width="-1" android:layout_height="@dimen/mtrl_calendar_action_height (0x7f07057b)" android:paddingEnd="@dimen/mtrl_calendar_action_padding (0x7f07057c)">
+  <Button android:layout_gravity="0x10" android:id="@id/cancel_button (0x7f0a009c)" android:layout_width="-2" android:layout_height="-2" android:text="@string/mtrl_picker_cancel (0x7f1204dc)" style="?attr/buttonBarNegativeButtonStyle (0x7f0400af)" />
+  <Button android:layout_gravity="0x10" android:id="@id/confirm_button (0x7f0a00c2)" android:layout_width="-2" android:layout_height="-2" android:minWidth="@dimen/mtrl_calendar_action_confirm_button_min_width (0x7f07057a)" android:text="@string/mtrl_picker_confirm (0x7f1204dd)" style="?attr/buttonBarPositiveButtonStyle (0x7f0400b1)" />
+</LinearLayout>

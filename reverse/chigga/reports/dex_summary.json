@@ -1,0 +1,3655 @@
+[
+  {
+    "file": "classes.dex",
+    "magic": "dex\n039\u0000",
+    "file_size": 2658380,
+    "string_count": 11697,
+    "type_count": 5162,
+    "proto_count": 5923,
+    "field_count": 11723,
+    "method_count": 21481,
+    "class_count": 2843,
+    "antigravity_classes": [],
+    "antigravity_methods_count": 2,
+    "antigravity_methods_sample": [
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "v",
+        "offset": "0x4a7d8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "x",
+        "offset": "0x4a7e0"
+      }
+    ],
+    "urls": [
+      "https://fonts.gstatic.com/s/a/directory.xml",
+      "https://goo.gle/compose-feedback",
+      "https://issuetracker.google.com/issues/241760537",
+      "https://issuetracker.google.com/issues/new?component=618491&template=1257717",
+      "https://issuetracker.google.com/issues/new?component=907884&template=1466542"
+    ],
+    "interesting_strings_count": 3,
+    "interesting_strings": [
+      {
+        "idx": 4266,
+        "value": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;"
+      },
+      {
+        "idx": 9466,
+        "value": "com/google/android/apps/antigravity/mobile/googleone/GoogleOneFlowViewModel$callbacks$<anonymous>"
+      },
+      {
+        "idx": 9632,
+        "value": "drawBitmapMesh"
+      }
+    ]
+  },
+  {
+    "file": "classes2.dex",
+    "magic": "dex\n039\u0000",
+    "file_size": 9214244,
+    "string_count": 37668,
+    "type_count": 14119,
+    "proto_count": 15629,
+    "field_count": 41756,
+    "method_count": 60221,
+    "class_count": 10151,
+    "antigravity_classes": [
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/ConversationBubbleActivity;",
+        "super": "Ljyh;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12fca0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "super": "Ljyi;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12fd00"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/auth/ConsentTrampolineActivity;",
+        "super": "Landroid/app/Activity;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12fd20"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/common/image/SharedImageProvider;",
+        "super": "Landroid/content/ContentProvider;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12fd40"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/keepalive/CallKeepAliveJobService;",
+        "super": "Lkgb;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12fd80"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/InternalTrampolineActivity;",
+        "super": "Lkgp;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12fdc0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/ProcessTextActivity;",
+        "super": "Landroid/app/Activity;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12fde0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/tiles/NewRunTileService;",
+        "super": "Landroid/service/quicksettings/TileService;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12fe00"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/tiles/VoiceRunTileService;",
+        "super": "Landroid/service/quicksettings/TileService;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12fe20"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$Conversation;",
+        "super": "Ljava/lang/Object;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12fe60"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$ConversationFiles;",
+        "super": "Ljava/lang/Object;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12fe80"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$Home;",
+        "super": "Ljava/lang/Object;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12fea0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$NewRun;",
+        "super": "Ljava/lang/Object;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12fec0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$SandboxPreview;",
+        "super": "Ljava/lang/Object;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12fee0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$Subagent;",
+        "super": "Ljava/lang/Object;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12ff00"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$TurnDiff;",
+        "super": "Ljava/lang/Object;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12ff20"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$WorkspaceFile;",
+        "super": "Ljava/lang/Object;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12ff40"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_ConversationFilesJsonAdapter;",
+        "super": "Lzxs;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12ff60"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_ConversationJsonAdapter;",
+        "super": "Lzxs;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12ff80"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_HomeJsonAdapter;",
+        "super": "Lzxs;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12ffa0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_NewRunJsonAdapter;",
+        "super": "Lzxs;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12ffc0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_SandboxPreviewJsonAdapter;",
+        "super": "Lzxs;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x12ffe0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_SubagentJsonAdapter;",
+        "super": "Lzxs;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x130000"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_TurnDiffJsonAdapter;",
+        "super": "Lzxs;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x130020"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_WorkspaceFileJsonAdapter;",
+        "super": "Lzxs;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x130040"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/PushClickActivity;",
+        "super": "Llkm;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x130080"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionReceiver;",
+        "super": "Llmq;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x1300c0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionsJobService;",
+        "super": "Llmr;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x130100"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/engine/EngineNatives;",
+        "super": "Ljava/lang/Object;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x130120"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcCallbackSink;",
+        "super": "Ljava/lang/Object;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x130140"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcNativeException;",
+        "super": "Ljava/lang/Exception;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x130160"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcNatives;",
+        "super": "Ljava/lang/Object;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x130180"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/screens/artifacts/WorkspaceFileProvider;",
+        "super": "Landroidx/core/content/FileProvider;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0x1301a0"
+      }
+    ],
+    "antigravity_methods_count": 201,
+    "antigravity_methods_sample": [
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/ConversationBubbleActivity;",
+        "method": "<init>",
+        "offset": "0xcaaf8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/ConversationBubbleActivity;",
+        "method": "a",
+        "offset": "0xcab00"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/ConversationBubbleActivity;",
+        "method": "b",
+        "offset": "0xcab08"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/ConversationBubbleActivity;",
+        "method": "c",
+        "offset": "0xcab10"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/ConversationBubbleActivity;",
+        "method": "finish",
+        "offset": "0xcab18"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/ConversationBubbleActivity;",
+        "method": "getIntent",
+        "offset": "0xcab20"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/ConversationBubbleActivity;",
+        "method": "getPackageManager",
+        "offset": "0xcab28"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/ConversationBubbleActivity;",
+        "method": "getPackageName",
+        "offset": "0xcab30"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/ConversationBubbleActivity;",
+        "method": "getWindow",
+        "offset": "0xcab38"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/ConversationBubbleActivity;",
+        "method": "isChangingConfigurations",
+        "offset": "0xcab40"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/ConversationBubbleActivity;",
+        "method": "onCreate",
+        "offset": "0xcab48"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/ConversationBubbleActivity;",
+        "method": "onDestroy",
+        "offset": "0xcab50"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/ConversationBubbleActivity;",
+        "method": "onSaveInstanceState",
+        "offset": "0xcab58"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/ConversationBubbleActivity;",
+        "method": "startActivity",
+        "offset": "0xcab60"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "<init>",
+        "offset": "0xcab68"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "A",
+        "offset": "0xcab70"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "B",
+        "offset": "0xcab78"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "C",
+        "offset": "0xcab80"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "getApplicationInfo",
+        "offset": "0xcab88"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "getIntent",
+        "offset": "0xcab90"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "getResources",
+        "offset": "0xcab98"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "getTheme",
+        "offset": "0xcaba0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "getWindow",
+        "offset": "0xcaba8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "onConfigurationChanged",
+        "offset": "0xcabb0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "onCreate",
+        "offset": "0xcabb8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "onDestroy",
+        "offset": "0xcabc0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "onNewIntent",
+        "offset": "0xcabc8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "onResume",
+        "offset": "0xcabd0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "setIntent",
+        "offset": "0xcabd8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "startActivity",
+        "offset": "0xcabe0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "v",
+        "offset": "0xcabe8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "w",
+        "offset": "0xcabf0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "x",
+        "offset": "0xcabf8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "y",
+        "offset": "0xcac00"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;",
+        "method": "z",
+        "offset": "0xcac08"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/auth/ConsentTrampolineActivity;",
+        "method": "<clinit>",
+        "offset": "0xcac10"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/auth/ConsentTrampolineActivity;",
+        "method": "<init>",
+        "offset": "0xcac18"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/auth/ConsentTrampolineActivity;",
+        "method": "a",
+        "offset": "0xcac20"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/auth/ConsentTrampolineActivity;",
+        "method": "b",
+        "offset": "0xcac28"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/auth/ConsentTrampolineActivity;",
+        "method": "finish",
+        "offset": "0xcac30"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/auth/ConsentTrampolineActivity;",
+        "method": "getIntent",
+        "offset": "0xcac38"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/auth/ConsentTrampolineActivity;",
+        "method": "isFinishing",
+        "offset": "0xcac40"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/auth/ConsentTrampolineActivity;",
+        "method": "onActivityResult",
+        "offset": "0xcac48"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/auth/ConsentTrampolineActivity;",
+        "method": "onCreate",
+        "offset": "0xcac50"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/auth/ConsentTrampolineActivity;",
+        "method": "onDestroy",
+        "offset": "0xcac58"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/auth/ConsentTrampolineActivity;",
+        "method": "startIntentSenderForResult",
+        "offset": "0xcac60"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/common/image/SharedImageProvider;",
+        "method": "<clinit>",
+        "offset": "0xcac68"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/common/image/SharedImageProvider;",
+        "method": "<init>",
+        "offset": "0xcac70"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/common/image/SharedImageProvider;",
+        "method": "a",
+        "offset": "0xcac78"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/common/image/SharedImageProvider;",
+        "method": "delete",
+        "offset": "0xcac80"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/common/image/SharedImageProvider;",
+        "method": "getType",
+        "offset": "0xcac88"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/common/image/SharedImageProvider;",
+        "method": "insert",
+        "offset": "0xcac90"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/common/image/SharedImageProvider;",
+        "method": "onCreate",
+        "offset": "0xcac98"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/common/image/SharedImageProvider;",
+        "method": "openFile",
+        "offset": "0xcaca0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/common/image/SharedImageProvider;",
+        "method": "openPipeHelper",
+        "offset": "0xcaca8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/common/image/SharedImageProvider;",
+        "method": "query",
+        "offset": "0xcacb0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/common/image/SharedImageProvider;",
+        "method": "update",
+        "offset": "0xcacb8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "isDestroyed",
+        "offset": "0xcacc0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "isFinishing",
+        "offset": "0xcacc8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "u",
+        "offset": "0xcacd0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "w",
+        "offset": "0xcacd8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "y",
+        "offset": "0xcace0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/keepalive/CallKeepAliveJobService;",
+        "method": "<init>",
+        "offset": "0xcace8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/keepalive/CallKeepAliveJobService;",
+        "method": "c",
+        "offset": "0xcacf0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/keepalive/CallKeepAliveJobService;",
+        "method": "jobFinished",
+        "offset": "0xcacf8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/keepalive/CallKeepAliveJobService;",
+        "method": "onNetworkChanged",
+        "offset": "0xcad00"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/keepalive/CallKeepAliveJobService;",
+        "method": "onStartJob",
+        "offset": "0xcad08"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/keepalive/CallKeepAliveJobService;",
+        "method": "onStopJob",
+        "offset": "0xcad10"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/InternalTrampolineActivity;",
+        "method": "<init>",
+        "offset": "0xcad18"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/InternalTrampolineActivity;",
+        "method": "finish",
+        "offset": "0xcad20"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/InternalTrampolineActivity;",
+        "method": "getIntent",
+        "offset": "0xcad28"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/InternalTrampolineActivity;",
+        "method": "getPackageManager",
+        "offset": "0xcad30"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/InternalTrampolineActivity;",
+        "method": "getPackageName",
+        "offset": "0xcad38"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/InternalTrampolineActivity;",
+        "method": "onCreate",
+        "offset": "0xcad40"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/InternalTrampolineActivity;",
+        "method": "startActivity",
+        "offset": "0xcad48"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/ProcessTextActivity;",
+        "method": "<init>",
+        "offset": "0xcad50"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/ProcessTextActivity;",
+        "method": "finish",
+        "offset": "0xcad58"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/ProcessTextActivity;",
+        "method": "getIntent",
+        "offset": "0xcad60"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/ProcessTextActivity;",
+        "method": "onCreate",
+        "offset": "0xcad68"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/ProcessTextActivity;",
+        "method": "startActivity",
+        "offset": "0xcad70"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/tiles/NewRunTileService;",
+        "method": "<init>",
+        "offset": "0xcad78"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/tiles/NewRunTileService;",
+        "method": "onClick",
+        "offset": "0xcad80"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/tiles/NewRunTileService;",
+        "method": "onStartListening",
+        "offset": "0xcad88"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/tiles/VoiceRunTileService;",
+        "method": "<init>",
+        "offset": "0xcad90"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/tiles/VoiceRunTileService;",
+        "method": "onClick",
+        "offset": "0xcad98"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/launch/tiles/VoiceRunTileService;",
+        "method": "onStartListening",
+        "offset": "0xcada0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$Conversation;",
+        "method": "<init>",
+        "offset": "0xcada8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$Conversation;",
+        "method": "equals",
+        "offset": "0xcadb0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$Conversation;",
+        "method": "hashCode",
+        "offset": "0xcadb8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$Conversation;",
+        "method": "toString",
+        "offset": "0xcadc0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$ConversationFiles;",
+        "method": "<init>",
+        "offset": "0xcadc8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$ConversationFiles;",
+        "method": "equals",
+        "offset": "0xcadd0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$ConversationFiles;",
+        "method": "hashCode",
+        "offset": "0xcadd8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$ConversationFiles;",
+        "method": "toString",
+        "offset": "0xcade0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$Home;",
+        "method": "<init>",
+        "offset": "0xcade8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$NewRun;",
+        "method": "<init>",
+        "offset": "0xcadf0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$NewRun;",
+        "method": "equals",
+        "offset": "0xcadf8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$NewRun;",
+        "method": "hashCode",
+        "offset": "0xcae00"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$NewRun;",
+        "method": "toString",
+        "offset": "0xcae08"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$SandboxPreview;",
+        "method": "<init>",
+        "offset": "0xcae10"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$SandboxPreview;",
+        "method": "equals",
+        "offset": "0xcae18"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$SandboxPreview;",
+        "method": "hashCode",
+        "offset": "0xcae20"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$SandboxPreview;",
+        "method": "toString",
+        "offset": "0xcae28"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$Subagent;",
+        "method": "<init>",
+        "offset": "0xcae30"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$Subagent;",
+        "method": "equals",
+        "offset": "0xcae38"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$Subagent;",
+        "method": "hashCode",
+        "offset": "0xcae40"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$Subagent;",
+        "method": "toString",
+        "offset": "0xcae48"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$TurnDiff;",
+        "method": "<init>",
+        "offset": "0xcae50"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$TurnDiff;",
+        "method": "equals",
+        "offset": "0xcae58"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$TurnDiff;",
+        "method": "hashCode",
+        "offset": "0xcae60"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$TurnDiff;",
+        "method": "toString",
+        "offset": "0xcae68"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$WorkspaceFile;",
+        "method": "<init>",
+        "offset": "0xcae70"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$WorkspaceFile;",
+        "method": "equals",
+        "offset": "0xcae78"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$WorkspaceFile;",
+        "method": "hashCode",
+        "offset": "0xcae80"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$WorkspaceFile;",
+        "method": "toString",
+        "offset": "0xcae88"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_ConversationFilesJsonAdapter;",
+        "method": "<init>",
+        "offset": "0xcae90"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_ConversationFilesJsonAdapter;",
+        "method": "a",
+        "offset": "0xcae98"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_ConversationFilesJsonAdapter;",
+        "method": "b",
+        "offset": "0xcaea0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_ConversationFilesJsonAdapter;",
+        "method": "toString",
+        "offset": "0xcaea8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_ConversationJsonAdapter;",
+        "method": "<init>",
+        "offset": "0xcaeb0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_ConversationJsonAdapter;",
+        "method": "a",
+        "offset": "0xcaeb8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_ConversationJsonAdapter;",
+        "method": "b",
+        "offset": "0xcaec0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_ConversationJsonAdapter;",
+        "method": "toString",
+        "offset": "0xcaec8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_HomeJsonAdapter;",
+        "method": "<init>",
+        "offset": "0xcaed0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_HomeJsonAdapter;",
+        "method": "a",
+        "offset": "0xcaed8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_HomeJsonAdapter;",
+        "method": "b",
+        "offset": "0xcaee0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_HomeJsonAdapter;",
+        "method": "toString",
+        "offset": "0xcaee8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_NewRunJsonAdapter;",
+        "method": "<init>",
+        "offset": "0xcaef0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_NewRunJsonAdapter;",
+        "method": "a",
+        "offset": "0xcaef8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_NewRunJsonAdapter;",
+        "method": "b",
+        "offset": "0xcaf00"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_NewRunJsonAdapter;",
+        "method": "toString",
+        "offset": "0xcaf08"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_SandboxPreviewJsonAdapter;",
+        "method": "<init>",
+        "offset": "0xcaf10"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_SandboxPreviewJsonAdapter;",
+        "method": "a",
+        "offset": "0xcaf18"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_SandboxPreviewJsonAdapter;",
+        "method": "b",
+        "offset": "0xcaf20"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_SandboxPreviewJsonAdapter;",
+        "method": "toString",
+        "offset": "0xcaf28"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_SubagentJsonAdapter;",
+        "method": "<init>",
+        "offset": "0xcaf30"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_SubagentJsonAdapter;",
+        "method": "a",
+        "offset": "0xcaf38"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_SubagentJsonAdapter;",
+        "method": "b",
+        "offset": "0xcaf40"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_SubagentJsonAdapter;",
+        "method": "toString",
+        "offset": "0xcaf48"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_TurnDiffJsonAdapter;",
+        "method": "<init>",
+        "offset": "0xcaf50"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_TurnDiffJsonAdapter;",
+        "method": "a",
+        "offset": "0xcaf58"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_TurnDiffJsonAdapter;",
+        "method": "b",
+        "offset": "0xcaf60"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_TurnDiffJsonAdapter;",
+        "method": "toString",
+        "offset": "0xcaf68"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_WorkspaceFileJsonAdapter;",
+        "method": "<init>",
+        "offset": "0xcaf70"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_WorkspaceFileJsonAdapter;",
+        "method": "a",
+        "offset": "0xcaf78"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_WorkspaceFileJsonAdapter;",
+        "method": "b",
+        "offset": "0xcaf80"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_WorkspaceFileJsonAdapter;",
+        "method": "toString",
+        "offset": "0xcaf88"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/PushClickActivity;",
+        "method": "<init>",
+        "offset": "0xcaf90"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/PushClickActivity;",
+        "method": "finish",
+        "offset": "0xcaf98"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/PushClickActivity;",
+        "method": "getIntent",
+        "offset": "0xcafa0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/PushClickActivity;",
+        "method": "getPackageManager",
+        "offset": "0xcafa8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/PushClickActivity;",
+        "method": "getPackageName",
+        "offset": "0xcafb0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/PushClickActivity;",
+        "method": "onCreate",
+        "offset": "0xcafb8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/PushClickActivity;",
+        "method": "startActivity",
+        "offset": "0xcafc0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionReceiver;",
+        "method": "<clinit>",
+        "offset": "0xcafc8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionReceiver;",
+        "method": "<init>",
+        "offset": "0xcafd0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionReceiver;",
+        "method": "a",
+        "offset": "0xcafd8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionReceiver;",
+        "method": "goAsync",
+        "offset": "0xcafe0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionReceiver;",
+        "method": "onReceive",
+        "offset": "0xcafe8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionsJobService;",
+        "method": "<clinit>",
+        "offset": "0xcaff0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionsJobService;",
+        "method": "<init>",
+        "offset": "0xcaff8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionsJobService;",
+        "method": "d",
+        "offset": "0xcb000"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionsJobService;",
+        "method": "jobFinished",
+        "offset": "0xcb008"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionsJobService;",
+        "method": "onNetworkChanged",
+        "offset": "0xcb010"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionsJobService;",
+        "method": "onStartJob",
+        "offset": "0xcb018"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionsJobService;",
+        "method": "onStopJob",
+        "offset": "0xcb020"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/engine/EngineNatives;",
+        "method": "<clinit>",
+        "offset": "0xcb028"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/engine/EngineNatives;",
+        "method": "nativeCreate",
+        "offset": "0xcb030"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/engine/EngineNatives;",
+        "method": "nativeDestroy",
+        "offset": "0xcb038"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/engine/EngineNatives;",
+        "method": "nativeHeapBytes",
+        "offset": "0xcb040"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/engine/EngineNatives;",
+        "method": "nativeInvoke",
+        "offset": "0xcb048"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/engine/EngineNatives;",
+        "method": "nativeInvokeBytes",
+        "offset": "0xcb050"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/engine/EngineNatives;",
+        "method": "nativeLoadBytecode",
+        "offset": "0xcb058"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/engine/EngineNatives;",
+        "method": "nativeOnBidiEnd",
+        "offset": "0xcb060"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/engine/EngineNatives;",
+        "method": "nativeOnBidiMessage",
+        "offset": "0xcb068"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/engine/EngineNatives;",
+        "method": "nativeOnMeshKeyResult",
+        "offset": "0xcb070"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/engine/EngineNatives;",
+        "method": "nativeOnRpcResult",
+        "offset": "0xcb078"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/engine/EngineNatives;",
+        "method": "nativeOnStreamEnd",
+        "offset": "0xcb080"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/engine/EngineNatives;",
+        "method": "nativeOnStreamFrame",
+        "offset": "0xcb088"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/engine/EngineNatives;",
+        "method": "nativeOnTimer",
+        "offset": "0xcb090"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/engine/EngineNatives;",
+        "method": "nativeOnWebrtcBufferedLow",
+        "offset": "0xcb098"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/engine/EngineNatives;",
+        "method": "nativeOnWebrtcEvent",
+        "offset": "0xcb0a0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/engine/EngineNatives;",
+        "method": "nativeOnWebrtcMessage",
+        "offset": "0xcb0a8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcCallbackSink;",
+        "method": "<init>",
+        "offset": "0xcb0b0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcCallbackSink;",
+        "method": "onNative",
+        "offset": "0xcb0b8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcNativeException;",
+        "method": "<init>",
+        "offset": "0xcb0c0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcNativeException;",
+        "method": "getMessage",
+        "offset": "0xcb0c8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcNatives;",
+        "method": "<clinit>",
+        "offset": "0xcb0d0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcNatives;",
+        "method": "<init>",
+        "offset": "0xcb0d8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcNatives;",
+        "method": "nativeAddIceCandidate",
+        "offset": "0xcb0e0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcNatives;",
+        "method": "nativeBuildChannelBinding",
+        "offset": "0xcb0e8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcNatives;",
+        "method": "nativeCreateFactory",
+        "offset": "0xcb0f0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcNatives;",
+        "method": "nativeCreateOffer",
+        "offset": "0xcb0f8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcNatives;",
+        "method": "nativeCreatePeer",
+        "offset": "0xcb100"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcNatives;",
+        "method": "nativeDestroyFactory",
+        "offset": "0xcb108"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcNatives;",
+        "method": "nativeDestroyPeer",
+        "offset": "0xcb110"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcNatives;",
+        "method": "nativeMaxMessageSize",
+        "offset": "0xcb118"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcNatives;",
+        "method": "nativeRequestPathType",
+        "offset": "0xcb120"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcNatives;",
+        "method": "nativeSend",
+        "offset": "0xcb128"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcNatives;",
+        "method": "nativeSetRemoteAnswer",
+        "offset": "0xcb130"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/screens/artifacts/WorkspaceFileProvider;",
+        "method": "<init>",
+        "offset": "0xcb138"
+      }
+    ],
+    "urls": [
+      "http://127.0.0.1:",
+      "http://g.co/dev/packagevisibility.",
+      "http://localhost:",
+      "http://ns.adobe.com/xap/1.0/",
+      "http://schemas.android.com/apk/res/android",
+      "http://www.w3.org/1999/xlink",
+      "http://www.w3.org/2000/svg",
+      "http://www.w3.org/TR/SVG11/feature#",
+      "http://www.w3.org/ns/ttml#parameter",
+      "http://xml.org/sax/properties/lexical-handler",
+      "https://accounts.google.com",
+      "https://accounts.google.com/AccountChooser?Email=",
+      "https://aicode.googleapis.com/",
+      "https://antigravity-html.invalid",
+      "https://antigravity.google.com",
+      "https://antigravity.google/terms",
+      "https://aomedia.org/emsg/ID3",
+      "https://default.url",
+      "https://developer.android.com/guide/topics/media/issues/cleartext-not-permitted",
+      "https://developer.android.com/guide/topics/media/issues/player-accessed-on-wrong-thread",
+      "https://developer.android.com/training/articles/direct-boot",
+      "https://developer.apple.com/streaming/emsg-id3",
+      "https://github.com/apps/antigravity-for-github/installations/new",
+      "https://issuetracker.google.com/issues/new?component=413107&template=1096568",
+      "https://issuetracker.google.com/issues/new?component=907884&template=1466542",
+      "https://play.google.com/store/apps/details?id=com.google.android.apps.internal.assistant",
+      "https://play.google.com/store/apps/details?id=com.google.android.gms",
+      "https://www.googleapis.com/auth/notifications",
+      "https://www.gstatic.com/antigravity/libs/chartjs/3.9.1/chart.min.js",
+      "https://www.gstatic.com/antigravity/libs/d3/7.9.0/d3.min.js",
+      "https://www.gstatic.com/antigravity/libs/katex/0.19.0/contrib/auto-render.min.js",
+      "https://www.gstatic.com/antigravity/libs/katex/0.19.0/contrib/mhchem.min.js",
+      "https://www.gstatic.com/antigravity/libs/katex/0.19.0/fonts/",
+      "https://www.gstatic.com/antigravity/libs/katex/0.19.0/katex.min.css",
+      "https://www.gstatic.com/antigravity/libs/katex/0.19.0/katex.min.js",
+      "https://www.gstatic.com/antigravity/libs/tailwindcss/3.4.17/tailwindcss.min.js",
+      "https://www.gstatic.com/antigravity/web/2.2.1/tailwindcss.min.js",
+      "https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js",
+      "https://x"
+    ],
+    "interesting_strings_count": 293,
+    "interesting_strings": [
+      {
+        "idx": 1040,
+        "value": "'unsafe-inline' https://www.gstatic.com/antigravity/libs/katex/0.19.0/katex.min.css"
+      },
+      {
+        "idx": 1248,
+        "value": ", authoritativeMeshInstanceIds="
+      },
+      {
+        "idx": 1393,
+        "value": ", cascadeId="
+      },
+      {
+        "idx": 2241,
+        "value": ", mesh="
+      },
+      {
+        "idx": 2242,
+        "value": ", meshOrigin="
+      },
+      {
+        "idx": 2243,
+        "value": ", meshProjects="
+      },
+      {
+        "idx": 3167,
+        "value": ".antigravity-html.invalid"
+      },
+      {
+        "idx": 3265,
+        "value": "/CancelCascade"
+      },
+      {
+        "idx": 3267,
+        "value": "/__antigravity/tailwindcss.min.js"
+      },
+      {
+        "idx": 3273,
+        "value": "/antigravity_remote/"
+      },
+      {
+        "idx": 3276,
+        "value": "/google.gca.aicode.v1alpha.JetskiRemoteAgentProxyService/ReadFile"
+      },
+      {
+        "idx": 3279,
+        "value": "/jetski_remote_agents_3p/"
+      },
+      {
+        "idx": 3280,
+        "value": "/jetski_remote_agents_3p_devbox/"
+      },
+      {
+        "idx": 3564,
+        "value": "<init>(Lcom/google/android/apps/antigravity/mobile/account/DeviceAccount;)V"
+      },
+      {
+        "idx": 3636,
+        "value": "A retired engine's CancelCascade failed"
+      },
+      {
+        "idx": 3787,
+        "value": "ANTIGRAVITY_ANDROID_MOBILE"
+      },
+      {
+        "idx": 3788,
+        "value": "ANTIGRAVITY_ANDROID_MOBILE_PRIMES"
+      },
+      {
+        "idx": 4017,
+        "value": "AndroidMeshDeviceKeyStore.kt"
+      },
+      {
+        "idx": 4018,
+        "value": "AndroidMeshNativeDriver.kt"
+      },
+      {
+        "idx": 4032,
+        "value": "Antigravity"
+      },
+      {
+        "idx": 4033,
+        "value": "Antigravity Android Feedback Diagnostics"
+      },
+      {
+        "idx": 4034,
+        "value": "Antigravity.AuthErrorBanner"
+      },
+      {
+        "idx": 4035,
+        "value": "Antigravity.Conversation"
+      },
+      {
+        "idx": 4036,
+        "value": "Antigravity.Settings"
+      },
+      {
+        "idx": 4406,
+        "value": "CASCADE"
+      },
+      {
+        "idx": 4452,
+        "value": "CLOUD_AND_MESH"
+      },
+      {
+        "idx": 4548,
+        "value": "CORTEX_STEP_TYPE_"
+      },
+      {
+        "idx": 4570,
+        "value": "CREATE TABLE IF NOT EXISTS `WorkTag` (`tag` TEXT NOT NULL, `work_spec_id` TEXT NOT NULL, PRIMARY KEY(`tag`, `work_spec_id`), FOREIGN KEY(`work_spec_id`) REFERENCES `WorkSpec`(`id`) ON UPDATE CASCADE ON DELETE CASCADE )"
+      },
+      {
+        "idx": 6104,
+        "value": "Expected controlled_mesh_browser result."
+      },
+      {
+        "idx": 6107,
+        "value": "Expected mesh_browser_frame result."
+      },
+      {
+        "idx": 7600,
+        "value": "Invalid MeshNativeKeyRequest"
+      },
+      {
+        "idx": 7799,
+        "value": "JETSKI"
+      },
+      {
+        "idx": 10883,
+        "value": "Lcom/google/android/apps/antigravity/mobile/ConversationBubbleActivity;"
+      },
+      {
+        "idx": 10884,
+        "value": "Lcom/google/android/apps/antigravity/mobile/MobileMainActivity;"
+      },
+      {
+        "idx": 10885,
+        "value": "Lcom/google/android/apps/antigravity/mobile/auth/ConsentTrampolineActivity;"
+      },
+      {
+        "idx": 10886,
+        "value": "Lcom/google/android/apps/antigravity/mobile/common/image/SharedImageProvider;"
+      },
+      {
+        "idx": 10887,
+        "value": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;"
+      },
+      {
+        "idx": 10888,
+        "value": "Lcom/google/android/apps/antigravity/mobile/keepalive/CallKeepAliveJobService;"
+      },
+      {
+        "idx": 10889,
+        "value": "Lcom/google/android/apps/antigravity/mobile/launch/InternalTrampolineActivity;"
+      },
+      {
+        "idx": 10890,
+        "value": "Lcom/google/android/apps/antigravity/mobile/launch/ProcessTextActivity;"
+      },
+      {
+        "idx": 10891,
+        "value": "Lcom/google/android/apps/antigravity/mobile/launch/tiles/NewRunTileService;"
+      },
+      {
+        "idx": 10892,
+        "value": "Lcom/google/android/apps/antigravity/mobile/launch/tiles/VoiceRunTileService;"
+      },
+      {
+        "idx": 10893,
+        "value": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$Conversation;"
+      },
+      {
+        "idx": 10894,
+        "value": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$ConversationFiles;"
+      },
+      {
+        "idx": 10895,
+        "value": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$Home;"
+      },
+      {
+        "idx": 10896,
+        "value": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$NewRun;"
+      },
+      {
+        "idx": 10897,
+        "value": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$SandboxPreview;"
+      },
+      {
+        "idx": 10898,
+        "value": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$Subagent;"
+      },
+      {
+        "idx": 10899,
+        "value": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$TurnDiff;"
+      },
+      {
+        "idx": 10900,
+        "value": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination$WorkspaceFile;"
+      },
+      {
+        "idx": 10901,
+        "value": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_ConversationFilesJsonAdapter;"
+      },
+      {
+        "idx": 10902,
+        "value": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_ConversationJsonAdapter;"
+      },
+      {
+        "idx": 10903,
+        "value": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_HomeJsonAdapter;"
+      },
+      {
+        "idx": 10904,
+        "value": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_NewRunJsonAdapter;"
+      },
+      {
+        "idx": 10905,
+        "value": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_SandboxPreviewJsonAdapter;"
+      },
+      {
+        "idx": 10906,
+        "value": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_SubagentJsonAdapter;"
+      },
+      {
+        "idx": 10907,
+        "value": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_TurnDiffJsonAdapter;"
+      },
+      {
+        "idx": 10908,
+        "value": "Lcom/google/android/apps/antigravity/mobile/navigation/SavedDestination_WorkspaceFileJsonAdapter;"
+      },
+      {
+        "idx": 10909,
+        "value": "Lcom/google/android/apps/antigravity/mobile/notifications/PushClickActivity;"
+      },
+      {
+        "idx": 10910,
+        "value": "Lcom/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionReceiver;"
+      },
+      {
+        "idx": 10911,
+        "value": "Lcom/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionsJobService;"
+      },
+      {
+        "idx": 10912,
+        "value": "Lcom/google/android/apps/antigravity/mobile/runtime/engine/EngineNatives;"
+      },
+      {
+        "idx": 10913,
+        "value": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcCallbackSink;"
+      },
+      {
+        "idx": 10914,
+        "value": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcNativeException;"
+      },
+      {
+        "idx": 10915,
+        "value": "Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcNatives;"
+      },
+      {
+        "idx": 10916,
+        "value": "Lcom/google/android/apps/antigravity/mobile/screens/artifacts/WorkspaceFileProvider;"
+      },
+      {
+        "idx": 18899,
+        "value": "Lorg/webrtc/DataChannel$Init;"
+      },
+      {
+        "idx": 18900,
+        "value": "Lorg/webrtc/SSLCertificateVerifier;"
+      },
+      {
+        "idx": 22053,
+        "value": "MESH_MACHINE_STATUS_"
+      },
+      {
+        "idx": 22054,
+        "value": "MESH_MACHINE_STATUS_CONNECTED_DIRECT"
+      },
+      {
+        "idx": 22055,
+        "value": "MESH_MACHINE_STATUS_CONNECTED_RELAY"
+      },
+      {
+        "idx": 22056,
+        "value": "MESH_MACHINE_STATUS_CONNECTED_UNKNOWN"
+      },
+      {
+        "idx": 22057,
+        "value": "MESH_MACHINE_STATUS_CONNECTING"
+      },
+      {
+        "idx": 22058,
+        "value": "MESH_MACHINE_STATUS_FAILED"
+      },
+      {
+        "idx": 22059,
+        "value": "MESH_MACHINE_STATUS_IDLE"
+      },
+      {
+        "idx": 22060,
+        "value": "MESH_MACHINE_STATUS_OFFLINE"
+      },
+      {
+        "idx": 22061,
+        "value": "MESH_MACHINE_STATUS_PERMISSION_DENIED"
+      },
+      {
+        "idx": 22062,
+        "value": "MESH_MACHINE_STATUS_RECONNECTING"
+      },
+      {
+        "idx": 22063,
+        "value": "MESH_MACHINE_STATUS_REVOKED"
+      },
+      {
+        "idx": 22064,
+        "value": "MESH_MACHINE_STATUS_UNAVAILABLE"
+      },
+      {
+        "idx": 22065,
+        "value": "MESH_MACHINE_STATUS_UNSPECIFIED"
+      },
+      {
+        "idx": 22066,
+        "value": "MESH_MACHINE_STATUS_UPDATE_REQUIRED"
+      },
+      {
+        "idx": 22067,
+        "value": "MESH_RECONCILE"
+      },
+      {
+        "idx": 22216,
+        "value": "Mesh browser control failed"
+      },
+      {
+        "idx": 22217,
+        "value": "Mesh instanceId must not be blank."
+      },
+      {
+        "idx": 22218,
+        "value": "Mesh key request denied by device auth"
+      },
+      {
+        "idx": 22219,
+        "value": "Mesh key request failed"
+      },
+      {
+        "idx": 22220,
+        "value": "Mesh(instanceId="
+      },
+      {
+        "idx": 22221,
+        "value": "MeshBrowserStreamDriver.kt"
+      },
+      {
+        "idx": 22222,
+        "value": "MeshChanged(mesh="
+      },
+      {
+        "idx": 22223,
+        "value": "MeshConfig(isEnabled="
+      },
+      {
+        "idx": 22224,
+        "value": "MeshDeviceIdentity(clientInstanceId="
+      },
+      {
+        "idx": 22225,
+        "value": "MeshDisabled"
+      },
+      {
+        "idx": 22226,
+        "value": "MeshKey(id="
+      },
+      {
+        "idx": 22227,
+        "value": "MeshNetworkPath(isOnline="
+      },
+      {
+        "idx": 22228,
+        "value": "MeshOrigin(instanceId="
+      },
+      {
+        "idx": 22229,
+        "value": "MeshReconcileNeeded"
+      },
+      {
+        "idx": 22230,
+        "value": "MeshSeedCache.kt"
+      },
+      {
+        "idx": 22231,
+        "value": "MeshSessionManagerImpl.kt"
+      },
+      {
+        "idx": 22232,
+        "value": "MeshSessionState(isEnabled="
+      },
+      {
+        "idx": 22233,
+        "value": "MeshState(snapshot="
+      },
+      {
+        "idx": 22234,
+        "value": "MeshTarget(instanceId="
+      },
+      {
+        "idx": 22235,
+        "value": "MeshTelemetry(event="
+      },
+      {
+        "idx": 22976,
+        "value": "PRODUCT_SURFACE_JETSKI_REMOTE_AGENTS_THIRD_PARTY"
+      },
+      {
+        "idx": 23981,
+        "value": "SHA-256"
+      },
+      {
+        "idx": 25593,
+        "value": "Unknown or closed WebRTC peer"
+      },
+      {
+        "idx": 27580,
+        "value": "WebRTC callbacks backed up"
+      },
+      {
+        "idx": 27581,
+        "value": "WebRTC error "
+      },
+      {
+        "idx": 27584,
+        "value": "WebrtcClose(id="
+      },
+      {
+        "idx": 27585,
+        "value": "WebrtcOpen(id="
+      },
+      {
+        "idx": 27586,
+        "value": "WebrtcSend(id="
+      },
+      {
+        "idx": 27587,
+        "value": "WebrtcSignal(id="
+      },
+      {
+        "idx": 28956,
+        "value": "agy_webrtc_jni"
+      },
+      {
+        "idx": 29281,
+        "value": "antigravity"
+      },
+      {
+        "idx": 29282,
+        "value": "antigravity-android-remote-agents"
+      },
+      {
+        "idx": 29283,
+        "value": "antigravity-html.invalid"
+      },
+      {
+        "idx": 29284,
+        "value": "antigravity.google"
+      },
+      {
+        "idx": 29285,
+        "value": "antigravity.google.com"
+      },
+      {
+        "idx": 29286,
+        "value": "antigravity.nav.is_new_run"
+      },
+      {
+        "idx": 29287,
+        "value": "antigravity.nav.is_started_run"
+      },
+      {
+        "idx": 29288,
+        "value": "antigravity_agent"
+      },
+      {
+        "idx": 29289,
+        "value": "antigravity_agents"
+      },
+      {
+        "idx": 29290,
+        "value": "antigravity_feedback_diagnostics.txt"
+      },
+      {
+        "idx": 29291,
+        "value": "antigravity_html"
+      },
+      {
+        "idx": 29292,
+        "value": "antigravity_mesh_p256_"
+      },
+      {
+        "idx": 29293,
+        "value": "antigravity_remote"
+      },
+      {
+        "idx": 29294,
+        "value": "antigravity_sandbox_preview"
+      },
+      {
+        "idx": 29749,
+        "value": "buildChannelBinding"
+      },
+      {
+        "idx": 29752,
+        "value": "buildEnvironmentOptions(Lcom/google/android/apps/antigravity/mobile/manager/mesh/MeshSessionState;Lcom/google/android/apps/antigravity/mobile/manager/mesh/RemoteControlLock$State;)Ljava/util/List;"
+      },
+      {
+        "idx": 29977,
+        "value": "cascade_id"
+      },
+      {
+        "idx": 30208,
+        "value": "com.google.android.apps.antigravity.USER_INITIATED_FEEDBACK_REPORT"
+      },
+      {
+        "idx": 30209,
+        "value": "com.google.android.apps.antigravity.mobile.ConversationBubbleActivity"
+      },
+      {
+        "idx": 30210,
+        "value": "com.google.android.apps.antigravity.mobile.action.NEW_RUN"
+      },
+      {
+        "idx": 30211,
+        "value": "com.google.android.apps.antigravity.mobile.action.OPEN_CONVERSATION"
+      },
+      {
+        "idx": 30212,
+        "value": "com.google.android.apps.antigravity.mobile.action.REPLY"
+      },
+      {
+        "idx": 30213,
+        "value": "com.google.android.apps.antigravity.mobile.category.CONVERSATION_SHARE_TARGET"
+      },
+      {
+        "idx": 30214,
+        "value": "com.google.android.apps.antigravity.mobile.extra.CASCADE_ID"
+      },
+      {
+        "idx": 30215,
+        "value": "com.google.android.apps.antigravity.mobile.extra.CONVERSATION_ID"
+      },
+      {
+        "idx": 30216,
+        "value": "com.google.android.apps.antigravity.mobile.extra.INSTANCE_ID"
+      },
+      {
+        "idx": 30217,
+        "value": "com.google.android.apps.antigravity.mobile.extra.INTERACTION_ID"
+      },
+      {
+        "idx": 30218,
+        "value": "com.google.android.apps.antigravity.mobile.extra.PREFILL_TEXT"
+      },
+      {
+        "idx": 30219,
+        "value": "com.google.android.apps.antigravity.mobile.extra.QUESTION"
+      },
+      {
+        "idx": 30220,
+        "value": "com.google.android.apps.antigravity.mobile.extra.RECIPIENT_EMAIL"
+      },
+      {
+        "idx": 30221,
+        "value": "com.google.android.apps.antigravity.mobile.extra.REPLY_TEXT"
+      },
+      {
+        "idx": 30222,
+        "value": "com.google.android.apps.antigravity.mobile.extra.START_DICTATION"
+      },
+      {
+        "idx": 30223,
+        "value": "com.google.android.apps.antigravity.mobile.extra.THREAD_ID"
+      },
+      {
+        "idx": 30224,
+        "value": "com.google.android.apps.antigravity.mobile.googleone.GoogleOneHostActivity"
+      },
+      {
+        "idx": 30225,
+        "value": "com.google.android.apps.antigravity.mobile.launch.InternalTrampolineActivity"
+      },
+      {
+        "idx": 30347,
+        "value": "com.google.antigravity"
+      },
+      {
+        "idx": 30348,
+        "value": "com.google.antigravity.dev"
+      },
+      {
+        "idx": 30349,
+        "value": "com.google.antigravity.enterprise"
+      },
+      {
+        "idx": 30350,
+        "value": "com.google.antigravity.fishfood"
+      },
+      {
+        "idx": 30362,
+        "value": "com/google/android/apps/antigravity/mobile/account/AccountRepositoryImpl"
+      },
+      {
+        "idx": 30363,
+        "value": "com/google/android/apps/antigravity/mobile/account/SharedPreferencesSelectedAccountStore"
+      },
+      {
+        "idx": 30364,
+        "value": "com/google/android/apps/antigravity/mobile/account/eligibility/CorpHelperDeviceAccessTierSource"
+      },
+      {
+        "idx": 30365,
+        "value": "com/google/android/apps/antigravity/mobile/account/eligibility/CorpHelperDeviceAccessTierSource$Companion"
+      },
+      {
+        "idx": 30366,
+        "value": "com/google/android/apps/antigravity/mobile/account/eligibility/GoogleAccountFactsSource"
+      },
+      {
+        "idx": 30367,
+        "value": "com/google/android/apps/antigravity/mobile/account/session/AccountSessionManagerImpl"
+      },
+      {
+        "idx": 30368,
+        "value": "com/google/android/apps/antigravity/mobile/auth/ConsentTrampolineActivity"
+      },
+      {
+        "idx": 30369,
+        "value": "com/google/android/apps/antigravity/mobile/auth/LegacyWebOAuthTokenCleanup"
+      },
+      {
+        "idx": 30370,
+        "value": "com/google/android/apps/antigravity/mobile/auth/LegacyWebOAuthTokenCleanup$Companion"
+      },
+      {
+        "idx": 30371,
+        "value": "com/google/android/apps/antigravity/mobile/common/AndroidDefaultProfileCookieCleaner"
+      },
+      {
+        "idx": 30372,
+        "value": "com/google/android/apps/antigravity/mobile/feedback/FeedbackRuntimeCountersReader"
+      },
+      {
+        "idx": 30373,
+        "value": "com/google/android/apps/antigravity/mobile/feedback/GmsFeedbackLauncher"
+      },
+      {
+        "idx": 30374,
+        "value": "com/google/android/apps/antigravity/mobile/googleone/GmsGoogleAccountsAccess"
+      },
+      {
+        "idx": 30375,
+        "value": "com/google/android/apps/antigravity/mobile/keepalive/JobBackgroundAllowance"
+      },
+      {
+        "idx": 30376,
+        "value": "com/google/android/apps/antigravity/mobile/keepalive/JobBackgroundAllowance$Allowance"
+      },
+      {
+        "idx": 30377,
+        "value": "com/google/android/apps/antigravity/mobile/keepalive/JobCallKeepAlive"
+      },
+      {
+        "idx": 30378,
+        "value": "com/google/android/apps/antigravity/mobile/manager/artifacts/ArtifactsManagerImpl"
+      },
+      {
+        "idx": 30379,
+        "value": "com/google/android/apps/antigravity/mobile/manager/browser/BrowserStreamManagerImpl"
+      },
+      {
+        "idx": 30380,
+        "value": "com/google/android/apps/antigravity/mobile/manager/browser/BrowserStreamManagerImpl$SessionImpl"
+      },
+      {
+        "idx": 30381,
+        "value": "com/google/android/apps/antigravity/mobile/manager/browser/MeshBrowserStreamDriver"
+      },
+      {
+        "idx": 30382,
+        "value": "com/google/android/apps/antigravity/mobile/manager/browser/TabStreamPreviewDriver"
+      },
+      {
+        "idx": 30383,
+        "value": "com/google/android/apps/antigravity/mobile/manager/conversation/ConversationManagerImpl"
+      },
+      {
+        "idx": 30384,
+        "value": "com/google/android/apps/antigravity/mobile/manager/conversation/ConversationManagerImpl$Companion"
+      },
+      {
+        "idx": 30385,
+        "value": "com/google/android/apps/antigravity/mobile/manager/conversationlist/ConversationListManagerImpl"
+      },
+      {
+        "idx": 30386,
+        "value": "com/google/android/apps/antigravity/mobile/manager/dictation/DictationManagerImpl"
+      },
+      {
+        "idx": 30387,
+        "value": "com/google/android/apps/antigravity/mobile/manager/environment/EnvironmentManagerImpl"
+      },
+      {
+        "idx": 30388,
+        "value": "com/google/android/apps/antigravity/mobile/manager/mesh/MeshSessionManagerImpl"
+      },
+      {
+        "idx": 30389,
+        "value": "com/google/android/apps/antigravity/mobile/manager/permissions/PermissionSettingsManagerImpl"
+      },
+      {
+        "idx": 30390,
+        "value": "com/google/android/apps/antigravity/mobile/manager/plugins/PluginManagerImpl"
+      },
+      {
+        "idx": 30391,
+        "value": "com/google/android/apps/antigravity/mobile/manager/shortcuts/ConversationShortcutManagerImpl"
+      },
+      {
+        "idx": 30392,
+        "value": "com/google/android/apps/antigravity/mobile/manager/telemetry/TelemetrySettingsManagerImpl"
+      },
+      {
+        "idx": 30393,
+        "value": "com/google/android/apps/antigravity/mobile/manager/userstatus/UserStatusManagerImpl"
+      },
+      {
+        "idx": 30394,
+        "value": "com/google/android/apps/antigravity/mobile/notifications/ChimeNotificationTray"
+      },
+      {
+        "idx": 30395,
+        "value": "com/google/android/apps/antigravity/mobile/notifications/PushRegistrarImpl"
+      },
+      {
+        "idx": 30396,
+        "value": "com/google/android/apps/antigravity/mobile/notifications/RegistrationReconciler"
+      },
+      {
+        "idx": 30397,
+        "value": "com/google/android/apps/antigravity/mobile/notifications/actions/AccountNotificationSessions"
+      },
+      {
+        "idx": 30398,
+        "value": "com/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionReceiver"
+      },
+      {
+        "idx": 30399,
+        "value": "com/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionsJobService"
+      },
+      {
+        "idx": 30400,
+        "value": "com/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionsJobService$Companion"
+      },
+      {
+        "idx": 30401,
+        "value": "com/google/android/apps/antigravity/mobile/notifications/actions/PushNotificationCustomizer"
+      },
+      {
+        "idx": 30402,
+        "value": "com/google/android/apps/antigravity/mobile/notifications/actions/PushNotificationEventHandler"
+      },
+      {
+        "idx": 30403,
+        "value": "com/google/android/apps/antigravity/mobile/runtime/bridge/impl/AudioRecordDictationCapturer"
+      },
+      {
+        "idx": 30404,
+        "value": "com/google/android/apps/antigravity/mobile/runtime/bridge/impl/AudioRecordDictationCapturer$DefaultRecordingSilenceMonitor"
+      },
+      {
+        "idx": 30405,
+        "value": "com/google/android/apps/antigravity/mobile/runtime/bridge/impl/RuntimeBridgeImpl"
+      },
+      {
+        "idx": 30406,
+        "value": "com/google/android/apps/antigravity/mobile/runtime/bundle/CoreBundle"
+      },
+      {
+        "idx": 30407,
+        "value": "com/google/android/apps/antigravity/mobile/runtime/mesh/AndroidMeshDeviceKeyStore"
+      },
+      {
+        "idx": 30408,
+        "value": "com/google/android/apps/antigravity/mobile/runtime/mesh/AndroidMeshDeviceKeyStore$Companion"
+      },
+      {
+        "idx": 30409,
+        "value": "com/google/android/apps/antigravity/mobile/runtime/mesh/AndroidMeshNativeDriver"
+      },
+      {
+        "idx": 30410,
+        "value": "com/google/android/apps/antigravity/mobile/runtime/mesh/AndroidMeshNativeDriver$Companion"
+      },
+      {
+        "idx": 30411,
+        "value": "com/google/android/apps/antigravity/mobile/screens/account/SignInViewModel"
+      },
+      {
+        "idx": 30412,
+        "value": "com/google/android/apps/antigravity/mobile/screens/conversation/ConversationViewModel"
+      },
+      {
+        "idx": 30413,
+        "value": "com/google/android/apps/antigravity/mobile/screens/conversation/files/ConversationFileSizes"
+      },
+      {
+        "idx": 30414,
+        "value": "com/google/android/apps/antigravity/mobile/screens/sandboxpreview/SandboxPreviewViewModel"
+      },
+      {
+        "idx": 30415,
+        "value": "com/google/android/apps/antigravity/mobile/screens/settings/SettingsViewModel"
+      },
+      {
+        "idx": 30416,
+        "value": "com/google/android/apps/antigravity/mobile/storage/DiskAccountFileStore"
+      },
+      {
+        "idx": 30417,
+        "value": "com/google/android/apps/antigravity/mobile/storage/cache/ComposerDraftCache"
+      },
+      {
+        "idx": 30418,
+        "value": "com/google/android/apps/antigravity/mobile/storage/cache/ConversationAliasCache"
+      },
+      {
+        "idx": 30419,
+        "value": "com/google/android/apps/antigravity/mobile/storage/cache/ConversationAliasCache$Companion"
+      },
+      {
+        "idx": 30420,
+        "value": "com/google/android/apps/antigravity/mobile/storage/cache/ConversationListCache"
+      },
+      {
+        "idx": 30421,
+        "value": "com/google/android/apps/antigravity/mobile/storage/cache/ConversationTailCache"
+      },
+      {
+        "idx": 30422,
+        "value": "com/google/android/apps/antigravity/mobile/storage/cache/FileContentDiskCache"
+      },
+      {
+        "idx": 30423,
+        "value": "com/google/android/apps/antigravity/mobile/storage/cache/MeshSeedCache"
+      },
+      {
+        "idx": 30424,
+        "value": "com/google/android/apps/antigravity/mobile/storage/cache/ProjectListCache"
+      },
+      {
+        "idx": 30425,
+        "value": "com/google/android/apps/antigravity/mobile/storage/prefs/AccountHomeEnvironmentStore"
+      },
+      {
+        "idx": 30426,
+        "value": "com/google/android/apps/antigravity/mobile/storage/prefs/NewRunModelStore"
+      },
+      {
+        "idx": 30427,
+        "value": "com/google/android/apps/antigravity/mobile/storage/prefs/NewRunTargetStore"
+      },
+      {
+        "idx": 30428,
+        "value": "com/google/android/apps/antigravity/mobile/storage/prefs/RemoteControlAuthStore"
+      },
+      {
+        "idx": 30429,
+        "value": "com/google/android/apps/antigravity/mobile/telemetry/consent/TelemetryConsentImpl"
+      },
+      {
+        "idx": 30430,
+        "value": "com/google/android/apps/antigravity/mobile/telemetry/feedback/ClearcutTurnFeedbackLogger"
+      },
+      {
+        "idx": 30431,
+        "value": "com/google/android/apps/antigravity/mobile/transport/sandboxpreview/LoopbackPreviewProxy"
+      },
+      {
+        "idx": 30432,
+        "value": "com/google/android/apps/antigravity/mobile/voice/AndroidLiveVoiceAudioEngine"
+      },
+      {
+        "idx": 30433,
+        "value": "com/google/android/apps/antigravity/mobile/voice/AndroidLiveVoiceAudioEngine$Session"
+      },
+      {
+        "idx": 30434,
+        "value": "com/google/android/apps/antigravity/mobile/voice/AndroidLiveVoiceAudioHardware"
+      },
+      {
+        "idx": 30435,
+        "value": "com/google/android/apps/antigravity/mobile/voice/session/LiveVoiceSessionControllerImpl"
+      },
+      {
+        "idx": 30834,
+        "value": "decodeEmbeddedImage(Ljava/lang/String;)Lcom/google/android/apps/antigravity/mobile/rendering/markdown/MarkdownDecodedImage;"
+      },
+      {
+        "idx": 30967,
+        "value": "dismiss(Lcom/google/android/apps/antigravity/mobile/screens/notifications/OtherAccountPush;)V"
+      },
+      {
+        "idx": 31200,
+        "value": "enqueue(Lcom/google/android/apps/antigravity/mobile/runtime/mesh/jni/WebrtcCallback;)V"
+      },
+      {
+        "idx": 31311,
+        "value": "failureReason(I)Lcom/google/android/apps/antigravity/mobile/manager/projects/ProjectManagerFailureReason;"
+      },
+      {
+        "idx": 31406,
+        "value": "followMachine(Lcom/google/android/apps/antigravity/mobile/screens/projects/CloneStateHolder$FolderInput;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;"
+      },
+      {
+        "idx": 32988,
+        "value": "https://*.antigravity-html.invalid"
+      },
+      {
+        "idx": 32992,
+        "value": "https://antigravity-html.invalid"
+      },
+      {
+        "idx": 32993,
+        "value": "https://antigravity.google.com"
+      },
+      {
+        "idx": 32994,
+        "value": "https://antigravity.google/terms"
+      },
+      {
+        "idx": 32998,
+        "value": "https://github.com/apps/antigravity-for-github/installations/new"
+      },
+      {
+        "idx": 33001,
+        "value": "https://www.gstatic.com/antigravity/libs/chartjs/3.9.1/chart.min.js"
+      },
+      {
+        "idx": 33002,
+        "value": "https://www.gstatic.com/antigravity/libs/d3/7.9.0/d3.min.js"
+      },
+      {
+        "idx": 33003,
+        "value": "https://www.gstatic.com/antigravity/libs/katex/0.19.0/contrib/auto-render.min.js"
+      },
+      {
+        "idx": 33004,
+        "value": "https://www.gstatic.com/antigravity/libs/katex/0.19.0/contrib/mhchem.min.js"
+      },
+      {
+        "idx": 33005,
+        "value": "https://www.gstatic.com/antigravity/libs/katex/0.19.0/fonts/"
+      },
+      {
+        "idx": 33006,
+        "value": "https://www.gstatic.com/antigravity/libs/katex/0.19.0/katex.min.css"
+      },
+      {
+        "idx": 33007,
+        "value": "https://www.gstatic.com/antigravity/libs/katex/0.19.0/katex.min.js"
+      },
+      {
+        "idx": 33008,
+        "value": "https://www.gstatic.com/antigravity/libs/tailwindcss/3.4.17/tailwindcss.min.js"
+      },
+      {
+        "idx": 33009,
+        "value": "https://www.gstatic.com/antigravity/web/2.2.1/tailwindcss.min.js"
+      },
+      {
+        "idx": 33010,
+        "value": "https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"
+      },
+      {
+        "idx": 33423,
+        "value": "isProjectHint(Lcom/google/android/apps/antigravity/mobile/runtime/bridge/types/EnvironmentPreparation;)Z"
+      },
+      {
+        "idx": 33518,
+        "value": "jetski_core_bundle.js"
+      },
+      {
+        "idx": 33519,
+        "value": "jetski_core_bundle.qbc"
+      },
+      {
+        "idx": 33520,
+        "value": "jetski_core_bundle.sha256"
+      },
+      {
+        "idx": 33521,
+        "value": "jetski_remote_agents_3p"
+      },
+      {
+        "idx": 33522,
+        "value": "jetski_remote_agents_3p_devbox"
+      },
+      {
+        "idx": 33958,
+        "value": "mesh:"
+      },
+      {
+        "idx": 33959,
+        "value": "meshFailureReason"
+      },
+      {
+        "idx": 33960,
+        "value": "meshFailureReason(I)Lcom/google/android/apps/antigravity/mobile/manager/projects/ProjectManagerFailureReason;"
+      },
+      {
+        "idx": 33961,
+        "value": "mesh_device_identity"
+      },
+      {
+        "idx": 33962,
+        "value": "mesh_device_identity.tmp"
+      },
+      {
+        "idx": 33963,
+        "value": "mesh_seeded_machines.pb"
+      },
+      {
+        "idx": 34089,
+        "value": "nativeBuildChannelBinding"
+      },
+      {
+        "idx": 34110,
+        "value": "nativeOnMeshKeyResult"
+      },
+      {
+        "idx": 34115,
+        "value": "nativeOnWebrtcBufferedLow"
+      },
+      {
+        "idx": 34116,
+        "value": "nativeOnWebrtcEvent"
+      },
+      {
+        "idx": 34117,
+        "value": "nativeOnWebrtcMessage"
+      },
+      {
+        "idx": 34229,
+        "value": "noteServerIds$java_com_google_android_apps_antigravity_mobile_screens_conversation_conversation_drafts(Ljava/util/Map;)V"
+      },
+      {
+        "idx": 34307,
+        "value": "offer(Lcom/google/android/apps/antigravity/mobile/launch/LaunchTarget;)V"
+      },
+      {
+        "idx": 34340,
+        "value": "onAccountStateChanged(Lcom/google/android/apps/antigravity/mobile/account/AccountState;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;"
+      },
+      {
+        "idx": 34343,
+        "value": "onAction(Lcom/google/android/apps/antigravity/mobile/screens/plugins/PluginsAction;)V"
+      },
+      {
+        "idx": 34390,
+        "value": "onBranchSaved(Lcom/google/android/apps/antigravity/mobile/manager/projects/Project;)V"
+      },
+      {
+        "idx": 34392,
+        "value": "onBranchSheetAction(Lcom/google/android/apps/antigravity/mobile/screens/projects/BranchSheetAction;)V"
+      },
+      {
+        "idx": 34539,
+        "value": "onManualSendAccepted(Lcom/google/android/apps/antigravity/mobile/screens/conversation/core/TriggerOAuthConsentState;)Lcom/google/android/apps/antigravity/mobile/screens/conversation/core/TriggerOAuthConsentState;"
+      },
+      {
+        "idx": 34542,
+        "value": "onMentionFilterChanged(Lcom/google/android/apps/antigravity/mobile/screens/common/composer/contextmenu/ComposerMentionFilter;)V"
+      },
+      {
+        "idx": 34544,
+        "value": "onMentionsSheetSearchChanged(Lcom/google/android/apps/antigravity/mobile/screens/common/composer/ComposerStateHolder$MentionsSheetSearch;)V"
+      },
+      {
+        "idx": 34550,
+        "value": "onMeshStateChanged"
+      },
+      {
+        "idx": 34551,
+        "value": "onMeshStateChanged(Lcom/google/android/apps/antigravity/mobile/manager/mesh/MeshSessionState;)V"
+      },
+      {
+        "idx": 34605,
+        "value": "onProxyNotice(Lcom/google/android/apps/antigravity/mobile/transport/sandboxpreview/SandboxPreviewNotice;)V"
+      },
+      {
+        "idx": 35003,
+        "value": "pluginsFor(Lcom/google/android/apps/antigravity/mobile/manager/plugins/PluginTarget;)Lcom/google/android/apps/antigravity/mobile/manager/plugins/PluginManager;"
+      },
+      {
+        "idx": 35114,
+        "value": "productionPreviewEndpoints(Ljava/lang/String;)Lcom/google/android/apps/antigravity/mobile/manager/browser/PreviewEndpoints;"
+      },
+      {
+        "idx": 35143,
+        "value": "pruneEnvironmentNotice(Lcom/google/android/apps/antigravity/mobile/manager/mesh/MeshSessionState;)V"
+      },
+      {
+        "idx": 35145,
+        "value": "pruneMachineState(Lcom/google/android/apps/antigravity/mobile/manager/mesh/MeshSessionState;)V"
+      },
+      {
+        "idx": 35311,
+        "value": "recordTokenFailure(Lcom/google/android/apps/antigravity/mobile/transport/HeaderCache;Ljava/lang/Exception;)V"
+      },
+      {
+        "idx": 35585,
+        "value": "return_to_app=antigravity"
+      },
+      {
+        "idx": 35643,
+        "value": "rowKey(Lcom/google/android/apps/antigravity/mobile/screens/home/ConversationRowUiState;)Ljava/lang/String;"
+      },
+      {
+        "idx": 35768,
+        "value": "selectMentionsSheetFilter(Lcom/google/android/apps/antigravity/mobile/screens/common/composer/contextmenu/ComposerMentionFilter;)V"
+      },
+      {
+        "idx": 35774,
+        "value": "selectPermissionPreset(Lcom/google/android/apps/antigravity/mobile/manager/permissions/PermissionPreset;)V"
+      },
+      {
+        "idx": 35795,
+        "value": "sendRetiredCancelCascade$<anonymous>"
+      },
+      {
+        "idx": 35866,
+        "value": "setAttachmentDestination(Lcom/google/android/apps/antigravity/mobile/screens/common/composer/AttachmentDestination;)V"
+      },
+      {
+        "idx": 36581,
+        "value": "setupScriptFailureReason(I)Lcom/google/android/apps/antigravity/mobile/manager/projects/ProjectManagerFailureReason;"
+      },
+      {
+        "idx": 36802,
+        "value": "stopLiveVoiceIfActive$java_com_google_android_apps_antigravity_mobile_screens_common_composer_composer_state_holder(Lkotlin/coroutines/Continuation;)Ljava/lang/Object;"
+      },
+      {
+        "idx": 36910,
+        "value": "switchAccount(Lcom/google/android/apps/antigravity/mobile/screens/notifications/OtherAccountPush;)V"
+      },
+      {
+        "idx": 37185,
+        "value": "type.googleapis.com/antigravity.mobile.notifications.InteractionNotificationState"
+      },
+      {
+        "idx": 37331,
+        "value": "v1/default/jetski_remote_agents_3p/"
+      },
+      {
+        "idx": 37332,
+        "value": "v1/default/jetski_remote_agents_3p_devbox/"
+      },
+      {
+        "idx": 37518,
+        "value": "write$chunkEntries(Ljava/util/Map;Lcom/google/android/apps/antigravity/mobile/storage/cache/ConversationTailCache;Ljava/lang/String;Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;"
+      }
+    ]
+  },
+  {
+    "file": "classes3.dex",
+    "magic": "dex\n039\u0000",
+    "file_size": 5664444,
+    "string_count": 33342,
+    "type_count": 10464,
+    "proto_count": 9172,
+    "field_count": 30736,
+    "method_count": 39784,
+    "class_count": 7769,
+    "antigravity_classes": [
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/AntigravityMobileApp;",
+        "super": "Ljyg;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0xdbad8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "super": "Lkft;",
+        "source": "PG",
+        "access_flags": "0x11",
+        "offset": "0xdbaf8"
+      }
+    ],
+    "antigravity_methods_count": 23,
+    "antigravity_methods_sample": [
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/AntigravityMobileApp;",
+        "method": "<clinit>",
+        "offset": "0x93af8"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/AntigravityMobileApp;",
+        "method": "<init>",
+        "offset": "0x93b00"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/AntigravityMobileApp;",
+        "method": "onCreate",
+        "offset": "0x93b08"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "<clinit>",
+        "offset": "0x93b10"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "<init>",
+        "offset": "0x93b18"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "B",
+        "offset": "0x93b20"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "C",
+        "offset": "0x93b28"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "finish",
+        "offset": "0x93b30"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "getApplicationContext",
+        "offset": "0x93b38"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "getIntent",
+        "offset": "0x93b40"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "isChangingConfigurations",
+        "offset": "0x93b48"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "isDestroyed",
+        "offset": "0x93b50"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "isFinishing",
+        "offset": "0x93b58"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "onCreate",
+        "offset": "0x93b60"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "onDestroy",
+        "offset": "0x93b68"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "onSaveInstanceState",
+        "offset": "0x93b70"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "setResult",
+        "offset": "0x93b78"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "u",
+        "offset": "0x93b80"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "v",
+        "offset": "0x93b88"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "w",
+        "offset": "0x93b90"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "x",
+        "offset": "0x93b98"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "y",
+        "offset": "0x93ba0"
+      },
+      {
+        "class": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;",
+        "method": "z",
+        "offset": "0x93ba8"
+      }
+    ],
+    "urls": [
+      "http://crbug.com/483041824",
+      "http://schemas.android.com/apk/res-auto",
+      "http://schemas.android.com/apk/res/android",
+      "http://schemas.microsoft.com/DRM/2007/03/protocols/AcquireLicense",
+      "https://%s/%s/%s",
+      "https://accounts.google.com/AccountChooser",
+      "https://autopush-notifications-pa.sandbox.googleapis.com:443",
+      "https://autopush-qual-playground-notifications-pa.sandbox.googleapis.com:443",
+      "https://dev-notifications-pa.corp.googleapis.com:443",
+      "https://firebase.google.com/support/privacy/init-options.",
+      "https://g1-trigger.localhost/opt_in_skip",
+      "https://gemini.google.com",
+      "https://gemini.google.com/app/download/mobile?campaign_id=p9-eft&android-min-version=301356232",
+      "https://github.com/google/gson/blob/main/Troubleshooting.md#",
+      "https://github.com/google/gson/blob/main/Troubleshooting.md#malformed-json",
+      "https://home.google.com/home-app/?deeplink=setup",
+      "https://lh3.googleusercontent.com",
+      "https://myaccount.google.com/termsofservice",
+      "https://notifications-pa.googleapis.com:443",
+      "https://one-autopush.sandbox.google.com/",
+      "https://one-qual.corp.google.com/",
+      "https://one-staging.sandbox.google.com/",
+      "https://one.google.com",
+      "https://one.google.com/",
+      "https://one.google.com/explore-plan/gemini-advanced?hide_ogb=true",
+      "https://one.google.com/explore-plan/list",
+      "https://one.google.com/home",
+      "https://one.google.com/partner-offer",
+      "https://one.google.com/upsell",
+      "https://staging-notifications-pa.sandbox.googleapis.com:443",
+      "https://staging-qual-qa-notifications-pa.googleapis.com:443",
+      "https://staging-qual-qa-notifications-pa.sandbox.googleapis.com:443",
+      "https://www.google.com/policies/privacy",
+      "https://www.google.com/policies/privacy/",
+      "https://www.google.com/policies/terms/",
+      "https://www.googleapis.com/auth/aicode",
+      "https://www.googleapis.com/auth/cclog",
+      "https://www.googleapis.com/auth/experimentsandconfigs",
+      "https://www.googleapis.com/auth/notifications",
+      "https://www.googleapis.com/auth/photos.image.readonly",
+      "https://www.googleapis.com/auth/subscriptions",
+      "https://www.googleapis.com/auth/supportcontent",
+      "https://www.googleapis.com/auth/userinfo.email",
+      "https://www.googleapis.com/auth/userinfo.profile",
+      "https://www.gstatic.com/gnp_",
+      "https://www.gstatic.com/images/branding/productlogos/googleg/v6/128px.svg",
+      "https://www.gstatic.com/images/branding/productlogos/googleg/v6/24px.svg"
+    ],
+    "interesting_strings_count": 231,
+    "interesting_strings": [
+      {
+        "idx": 2972,
+        "value": "AGGREGATED_ON_DEVICE_FACE_MESH_DETECTION"
+      },
+      {
+        "idx": 3097,
+        "value": "ANTIGRAVITY"
+      },
+      {
+        "idx": 3098,
+        "value": "ANTIGRAVITY_ANDROID_MOBILE"
+      },
+      {
+        "idx": 3099,
+        "value": "ANTIGRAVITY_ANDROID_MOBILE_PRIMES"
+      },
+      {
+        "idx": 3100,
+        "value": "ANTIGRAVITY_LIMIT_REACHED"
+      },
+      {
+        "idx": 3101,
+        "value": "ANTIGRAVITY_MANAGE_SUBSCRIPTION"
+      },
+      {
+        "idx": 3102,
+        "value": "ANTIGRAVITY_PLAN_UPGRADE_REQUIRED"
+      },
+      {
+        "idx": 3103,
+        "value": "ANTIGRAVITY_RESCUE_PROMPT"
+      },
+      {
+        "idx": 3104,
+        "value": "ANTIGRAVITY_SETTINGS_UPGRADE"
+      },
+      {
+        "idx": 3105,
+        "value": "ANTIGRAVITY_WS_UPSELL"
+      },
+      {
+        "idx": 4037,
+        "value": "CONTROLLED_MESH_BROWSER"
+      },
+      {
+        "idx": 4040,
+        "value": "CONTROL_MESH_BROWSER"
+      },
+      {
+        "idx": 4049,
+        "value": "CORTEX_STEP_TYPE_ASK_QUESTION"
+      },
+      {
+        "idx": 4050,
+        "value": "CORTEX_STEP_TYPE_UNSPECIFIED"
+      },
+      {
+        "idx": 4085,
+        "value": "CREATED_MESH_PROJECT"
+      },
+      {
+        "idx": 4087,
+        "value": "CREATE_MESH_PROJECT"
+      },
+      {
+        "idx": 5843,
+        "value": "Failed to get WebRTC class loader."
+      },
+      {
+        "idx": 7950,
+        "value": "LIST_MESH_PROJECTS"
+      },
+      {
+        "idx": 7951,
+        "value": "LIST_MESH_REPO_BRANCHES"
+      },
+      {
+        "idx": 10523,
+        "value": "Lcom/google/android/apps/antigravity/mobile/AntigravityMobileApp;"
+      },
+      {
+        "idx": 10524,
+        "value": "Lcom/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity;"
+      },
+      {
+        "idx": 10525,
+        "value": "Lcom/google/android/apps/antigravity/mobile/notifications/actions/InteractionActionReceiver;"
+      },
+      {
+        "idx": 12100,
+        "value": "Lorg/webrtc/AddIceObserver;"
+      },
+      {
+        "idx": 12101,
+        "value": "Lorg/webrtc/ApplicationContextProvider;"
+      },
+      {
+        "idx": 12102,
+        "value": "Lorg/webrtc/CalledByNative;"
+      },
+      {
+        "idx": 12103,
+        "value": "Lorg/webrtc/CalledByNativeUnchecked;"
+      },
+      {
+        "idx": 12104,
+        "value": "Lorg/webrtc/CandidatePairChangeEvent;"
+      },
+      {
+        "idx": 12105,
+        "value": "Lorg/webrtc/ContextUtils;"
+      },
+      {
+        "idx": 12106,
+        "value": "Lorg/webrtc/CryptoOptions$SFrame;"
+      },
+      {
+        "idx": 12107,
+        "value": "Lorg/webrtc/CryptoOptions$Srtp;"
+      },
+      {
+        "idx": 12108,
+        "value": "Lorg/webrtc/CryptoOptions;"
+      },
+      {
+        "idx": 12109,
+        "value": "Lorg/webrtc/DataChannel$Buffer;"
+      },
+      {
+        "idx": 12110,
+        "value": "Lorg/webrtc/DataChannel$Init;"
+      },
+      {
+        "idx": 12111,
+        "value": "Lorg/webrtc/DataChannel$Observer;"
+      },
+      {
+        "idx": 12112,
+        "value": "Lorg/webrtc/DataChannel$State;"
+      },
+      {
+        "idx": 12113,
+        "value": "Lorg/webrtc/DataChannel;"
+      },
+      {
+        "idx": 12114,
+        "value": "Lorg/webrtc/DtlsFingerprint;"
+      },
+      {
+        "idx": 12115,
+        "value": "Lorg/webrtc/EncodedImage$FrameType;"
+      },
+      {
+        "idx": 12116,
+        "value": "Lorg/webrtc/EncodedImage;"
+      },
+      {
+        "idx": 12117,
+        "value": "Lorg/webrtc/IceCandidate;"
+      },
+      {
+        "idx": 12118,
+        "value": "Lorg/webrtc/IceCandidateErrorEvent;"
+      },
+      {
+        "idx": 12119,
+        "value": "Lorg/webrtc/JavaI420BufferJni;"
+      },
+      {
+        "idx": 12120,
+        "value": "Lorg/webrtc/JniCommonJni;"
+      },
+      {
+        "idx": 12121,
+        "value": "Lorg/webrtc/JniHelper;"
+      },
+      {
+        "idx": 12122,
+        "value": "Lorg/webrtc/Loggable;"
+      },
+      {
+        "idx": 12123,
+        "value": "Lorg/webrtc/Logging;"
+      },
+      {
+        "idx": 12124,
+        "value": "Lorg/webrtc/LoggingJni;"
+      },
+      {
+        "idx": 12125,
+        "value": "Lorg/webrtc/MediaConstraints$KeyValuePair;"
+      },
+      {
+        "idx": 12126,
+        "value": "Lorg/webrtc/MediaConstraints;"
+      },
+      {
+        "idx": 12127,
+        "value": "Lorg/webrtc/MediaSource$State;"
+      },
+      {
+        "idx": 12128,
+        "value": "Lorg/webrtc/MediaStream;"
+      },
+      {
+        "idx": 12129,
+        "value": "Lorg/webrtc/MediaStreamJni;"
+      },
+      {
+        "idx": 12130,
+        "value": "Lorg/webrtc/MediaStreamTrack$MediaType;"
+      },
+      {
+        "idx": 12131,
+        "value": "Lorg/webrtc/MediaStreamTrack$State;"
+      },
+      {
+        "idx": 12132,
+        "value": "Lorg/webrtc/MediaStreamTrackJni;"
+      },
+      {
+        "idx": 12133,
+        "value": "Lorg/webrtc/NativeAndroidVideoTrackSource;"
+      },
+      {
+        "idx": 12134,
+        "value": "Lorg/webrtc/NativeCapturerObserver;"
+      },
+      {
+        "idx": 12135,
+        "value": "Lorg/webrtc/NetworkChangeDetector$ConnectionType;"
+      },
+      {
+        "idx": 12136,
+        "value": "Lorg/webrtc/NetworkChangeDetector$IPAddress;"
+      },
+      {
+        "idx": 12137,
+        "value": "Lorg/webrtc/NetworkChangeDetector$NetworkInformation;"
+      },
+      {
+        "idx": 12138,
+        "value": "Lorg/webrtc/NetworkMonitor;"
+      },
+      {
+        "idx": 12139,
+        "value": "Lorg/webrtc/NetworkMonitorJni;"
+      },
+      {
+        "idx": 12140,
+        "value": "Lorg/webrtc/PeerConnection$AdapterType;"
+      },
+      {
+        "idx": 12141,
+        "value": "Lorg/webrtc/PeerConnection$BundlePolicy;"
+      },
+      {
+        "idx": 12142,
+        "value": "Lorg/webrtc/PeerConnection$CandidateNetworkPolicy;"
+      },
+      {
+        "idx": 12143,
+        "value": "Lorg/webrtc/PeerConnection$ContinualGatheringPolicy;"
+      },
+      {
+        "idx": 12144,
+        "value": "Lorg/webrtc/PeerConnection$IceConnectionState;"
+      },
+      {
+        "idx": 12145,
+        "value": "Lorg/webrtc/PeerConnection$IceGatheringState;"
+      },
+      {
+        "idx": 12146,
+        "value": "Lorg/webrtc/PeerConnection$IceServer;"
+      },
+      {
+        "idx": 12147,
+        "value": "Lorg/webrtc/PeerConnection$IceTransportsType;"
+      },
+      {
+        "idx": 12148,
+        "value": "Lorg/webrtc/PeerConnection$KeyType;"
+      },
+      {
+        "idx": 12149,
+        "value": "Lorg/webrtc/PeerConnection$Observer$-CC;"
+      },
+      {
+        "idx": 12150,
+        "value": "Lorg/webrtc/PeerConnection$Observer;"
+      },
+      {
+        "idx": 12151,
+        "value": "Lorg/webrtc/PeerConnection$PeerConnectionState;"
+      },
+      {
+        "idx": 12152,
+        "value": "Lorg/webrtc/PeerConnection$PortPrunePolicy;"
+      },
+      {
+        "idx": 12153,
+        "value": "Lorg/webrtc/PeerConnection$RTCConfiguration;"
+      },
+      {
+        "idx": 12154,
+        "value": "Lorg/webrtc/PeerConnection$RtcpMuxPolicy;"
+      },
+      {
+        "idx": 12155,
+        "value": "Lorg/webrtc/PeerConnection$SdpSemantics;"
+      },
+      {
+        "idx": 12156,
+        "value": "Lorg/webrtc/PeerConnection$SignalingState;"
+      },
+      {
+        "idx": 12157,
+        "value": "Lorg/webrtc/PeerConnection$TcpCandidatePolicy;"
+      },
+      {
+        "idx": 12158,
+        "value": "Lorg/webrtc/PeerConnection$TlsCertPolicy;"
+      },
+      {
+        "idx": 12159,
+        "value": "Lorg/webrtc/PeerConnection;"
+      },
+      {
+        "idx": 12160,
+        "value": "Lorg/webrtc/PeerConnectionFactory$Options;"
+      },
+      {
+        "idx": 12161,
+        "value": "Lorg/webrtc/PeerConnectionFactory;"
+      },
+      {
+        "idx": 12162,
+        "value": "Lorg/webrtc/RTCStats;"
+      },
+      {
+        "idx": 12163,
+        "value": "Lorg/webrtc/RTCStatsCollectorCallback;"
+      },
+      {
+        "idx": 12164,
+        "value": "Lorg/webrtc/RTCStatsReport;"
+      },
+      {
+        "idx": 12165,
+        "value": "Lorg/webrtc/RefCounted;"
+      },
+      {
+        "idx": 12166,
+        "value": "Lorg/webrtc/RtcCertificatePem;"
+      },
+      {
+        "idx": 12167,
+        "value": "Lorg/webrtc/RtcError;"
+      },
+      {
+        "idx": 12168,
+        "value": "Lorg/webrtc/RtpCapabilities$CodecCapability;"
+      },
+      {
+        "idx": 12169,
+        "value": "Lorg/webrtc/RtpCapabilities$HeaderExtensionCapability;"
+      },
+      {
+        "idx": 12170,
+        "value": "Lorg/webrtc/RtpCapabilities;"
+      },
+      {
+        "idx": 12171,
+        "value": "Lorg/webrtc/RtpParameters$Codec;"
+      },
+      {
+        "idx": 12172,
+        "value": "Lorg/webrtc/RtpParameters$DegradationPreference;"
+      },
+      {
+        "idx": 12173,
+        "value": "Lorg/webrtc/RtpParameters$Encoding;"
+      },
+      {
+        "idx": 12174,
+        "value": "Lorg/webrtc/RtpParameters$HeaderExtension;"
+      },
+      {
+        "idx": 12175,
+        "value": "Lorg/webrtc/RtpParameters$Rtcp;"
+      },
+      {
+        "idx": 12176,
+        "value": "Lorg/webrtc/RtpParameters;"
+      },
+      {
+        "idx": 12177,
+        "value": "Lorg/webrtc/RtpReceiver$Observer$-CC;"
+      },
+      {
+        "idx": 12178,
+        "value": "Lorg/webrtc/RtpReceiver$Observer;"
+      },
+      {
+        "idx": 12179,
+        "value": "Lorg/webrtc/RtpReceiver;"
+      },
+      {
+        "idx": 12180,
+        "value": "Lorg/webrtc/RtpReceiverJni;"
+      },
+      {
+        "idx": 12181,
+        "value": "Lorg/webrtc/RtpSender;"
+      },
+      {
+        "idx": 12182,
+        "value": "Lorg/webrtc/RtpSenderJni;"
+      },
+      {
+        "idx": 12183,
+        "value": "Lorg/webrtc/RtpTransceiver$RtpTransceiverDirection;"
+      },
+      {
+        "idx": 12184,
+        "value": "Lorg/webrtc/RtpTransceiver$RtpTransceiverInit;"
+      },
+      {
+        "idx": 12185,
+        "value": "Lorg/webrtc/RtpTransceiver;"
+      },
+      {
+        "idx": 12186,
+        "value": "Lorg/webrtc/RtpTransceiverJni;"
+      },
+      {
+        "idx": 12187,
+        "value": "Lorg/webrtc/SdpObserver;"
+      },
+      {
+        "idx": 12188,
+        "value": "Lorg/webrtc/SessionDescription$Type;"
+      },
+      {
+        "idx": 12189,
+        "value": "Lorg/webrtc/SessionDescription;"
+      },
+      {
+        "idx": 12190,
+        "value": "Lorg/webrtc/StatsObserver;"
+      },
+      {
+        "idx": 12191,
+        "value": "Lorg/webrtc/StatsReport$Value;"
+      },
+      {
+        "idx": 12192,
+        "value": "Lorg/webrtc/StatsReport;"
+      },
+      {
+        "idx": 12193,
+        "value": "Lorg/webrtc/TurnCustomizer;"
+      },
+      {
+        "idx": 12194,
+        "value": "Lorg/webrtc/VideoCodecInfo;"
+      },
+      {
+        "idx": 12195,
+        "value": "Lorg/webrtc/VideoCodecStatus;"
+      },
+      {
+        "idx": 12196,
+        "value": "Lorg/webrtc/VideoDecoder$-CC;"
+      },
+      {
+        "idx": 12197,
+        "value": "Lorg/webrtc/VideoDecoder$Callback;"
+      },
+      {
+        "idx": 12198,
+        "value": "Lorg/webrtc/VideoDecoder$DecodeInfo;"
+      },
+      {
+        "idx": 12199,
+        "value": "Lorg/webrtc/VideoDecoder$Settings;"
+      },
+      {
+        "idx": 12200,
+        "value": "Lorg/webrtc/VideoDecoder;"
+      },
+      {
+        "idx": 12201,
+        "value": "Lorg/webrtc/VideoDecoderFactory$-CC;"
+      },
+      {
+        "idx": 12202,
+        "value": "Lorg/webrtc/VideoDecoderFactory;"
+      },
+      {
+        "idx": 12203,
+        "value": "Lorg/webrtc/VideoDecoderWrapper$NativeDecoderCallback;"
+      },
+      {
+        "idx": 12204,
+        "value": "Lorg/webrtc/VideoDecoderWrapper;"
+      },
+      {
+        "idx": 12205,
+        "value": "Lorg/webrtc/VideoEncoder$-CC;"
+      },
+      {
+        "idx": 12206,
+        "value": "Lorg/webrtc/VideoEncoder$BitrateAllocation;"
+      },
+      {
+        "idx": 12207,
+        "value": "Lorg/webrtc/VideoEncoder$Callback;"
+      },
+      {
+        "idx": 12208,
+        "value": "Lorg/webrtc/VideoEncoder$Capabilities;"
+      },
+      {
+        "idx": 12209,
+        "value": "Lorg/webrtc/VideoEncoder$EncodeInfo;"
+      },
+      {
+        "idx": 12210,
+        "value": "Lorg/webrtc/VideoEncoder$EncoderInfo;"
+      },
+      {
+        "idx": 12211,
+        "value": "Lorg/webrtc/VideoEncoder$RateControlParameters;"
+      },
+      {
+        "idx": 12212,
+        "value": "Lorg/webrtc/VideoEncoder$ResolutionBitrateLimits;"
+      },
+      {
+        "idx": 12213,
+        "value": "Lorg/webrtc/VideoEncoder$ScalingSettings;"
+      },
+      {
+        "idx": 12214,
+        "value": "Lorg/webrtc/VideoEncoder$Settings;"
+      },
+      {
+        "idx": 12215,
+        "value": "Lorg/webrtc/VideoEncoder;"
+      },
+      {
+        "idx": 12216,
+        "value": "Lorg/webrtc/VideoEncoderFactory$-CC;"
+      },
+      {
+        "idx": 12217,
+        "value": "Lorg/webrtc/VideoEncoderFactory$VideoEncoderSelector$-CC;"
+      },
+      {
+        "idx": 12218,
+        "value": "Lorg/webrtc/VideoEncoderFactory$VideoEncoderSelector;"
+      },
+      {
+        "idx": 12219,
+        "value": "Lorg/webrtc/VideoEncoderFactory;"
+      },
+      {
+        "idx": 12220,
+        "value": "Lorg/webrtc/VideoEncoderWrapper$NativeEncoderCallback;"
+      },
+      {
+        "idx": 12221,
+        "value": "Lorg/webrtc/VideoEncoderWrapper;"
+      },
+      {
+        "idx": 12222,
+        "value": "Lorg/webrtc/VideoFrame$Buffer$-CC;"
+      },
+      {
+        "idx": 12223,
+        "value": "Lorg/webrtc/VideoFrame$Buffer;"
+      },
+      {
+        "idx": 12224,
+        "value": "Lorg/webrtc/VideoFrame$I420Buffer;"
+      },
+      {
+        "idx": 12225,
+        "value": "Lorg/webrtc/VideoFrame;"
+      },
+      {
+        "idx": 12226,
+        "value": "Lorg/webrtc/VideoProcessor$FrameAdaptationParameters;"
+      },
+      {
+        "idx": 12227,
+        "value": "Lorg/webrtc/VideoSink;"
+      },
+      {
+        "idx": 12228,
+        "value": "Lorg/webrtc/VideoTrackJni;"
+      },
+      {
+        "idx": 12229,
+        "value": "Lorg/webrtc/WebRtcClassLoader;"
+      },
+      {
+        "idx": 12230,
+        "value": "Lorg/webrtc/WrappedNativeI420Buffer;"
+      },
+      {
+        "idx": 12231,
+        "value": "Lorg/webrtc/audio/WebRtcAudioManager;"
+      },
+      {
+        "idx": 12232,
+        "value": "Lorg/webrtc/audio/WebRtcAudioRecord;"
+      },
+      {
+        "idx": 12233,
+        "value": "Lorg/webrtc/audio/WebRtcAudioRecordJni;"
+      },
+      {
+        "idx": 12234,
+        "value": "Lorg/webrtc/audio/WebRtcAudioTrack;"
+      },
+      {
+        "idx": 12235,
+        "value": "Lorg/webrtc/audio/WebRtcAudioTrackJni;"
+      },
+      {
+        "idx": 18399,
+        "value": "MANAGE_MESH"
+      },
+      {
+        "idx": 18480,
+        "value": "MESH_BROWSER_FRAME"
+      },
+      {
+        "idx": 18481,
+        "value": "MESH_DIRECTORY"
+      },
+      {
+        "idx": 18482,
+        "value": "MESH_PROJECTS"
+      },
+      {
+        "idx": 18483,
+        "value": "MESH_REPO_BRANCHES"
+      },
+      {
+        "idx": 19247,
+        "value": "ON_DEVICE_FACE_MESH_CLOSE"
+      },
+      {
+        "idx": 19248,
+        "value": "ON_DEVICE_FACE_MESH_CREATE"
+      },
+      {
+        "idx": 19249,
+        "value": "ON_DEVICE_FACE_MESH_DETECT"
+      },
+      {
+        "idx": 19250,
+        "value": "ON_DEVICE_FACE_MESH_LOAD"
+      },
+      {
+        "idx": 20181,
+        "value": "READ_MESH_BROWSER_FRAME"
+      },
+      {
+        "idx": 20821,
+        "value": "SHA-256"
+      },
+      {
+        "idx": 22097,
+        "value": "UPDATE_MESH_REPO_BRANCH"
+      },
+      {
+        "idx": 23143,
+        "value": "WebRtcAudioEffectsExternal"
+      },
+      {
+        "idx": 23144,
+        "value": "WebRtcAudioManagerExternal"
+      },
+      {
+        "idx": 23145,
+        "value": "WebRtcAudioRecordExternal"
+      },
+      {
+        "idx": 23146,
+        "value": "WebRtcAudioRecordScheduler-%s-%s"
+      },
+      {
+        "idx": 23147,
+        "value": "WebRtcAudioTrackExternal"
+      },
+      {
+        "idx": 23148,
+        "value": "WebRtcTeardown"
+      },
+      {
+        "idx": 23149,
+        "value": "WebRtcVolumeLevelLoggerThread"
+      },
+      {
+        "idx": 23460,
+        "value": "[Lorg/webrtc/EncodedImage$FrameType;"
+      },
+      {
+        "idx": 23461,
+        "value": "[Lorg/webrtc/IceCandidate;"
+      },
+      {
+        "idx": 23462,
+        "value": "[Lorg/webrtc/MediaSource$State;"
+      },
+      {
+        "idx": 23463,
+        "value": "[Lorg/webrtc/MediaStream;"
+      },
+      {
+        "idx": 23464,
+        "value": "[Lorg/webrtc/MediaStreamTrack$MediaType;"
+      },
+      {
+        "idx": 23465,
+        "value": "[Lorg/webrtc/MediaStreamTrack$State;"
+      },
+      {
+        "idx": 23466,
+        "value": "[Lorg/webrtc/NetworkChangeDetector$ConnectionType;"
+      },
+      {
+        "idx": 23467,
+        "value": "[Lorg/webrtc/NetworkChangeDetector$IPAddress;"
+      },
+      {
+        "idx": 23468,
+        "value": "[Lorg/webrtc/NetworkChangeDetector$NetworkInformation;"
+      },
+      {
+        "idx": 23469,
+        "value": "[Lorg/webrtc/PeerConnection$AdapterType;"
+      },
+      {
+        "idx": 23470,
+        "value": "[Lorg/webrtc/PeerConnection$BundlePolicy;"
+      },
+      {
+        "idx": 23471,
+        "value": "[Lorg/webrtc/PeerConnection$CandidateNetworkPolicy;"
+      },
+      {
+        "idx": 23472,
+        "value": "[Lorg/webrtc/PeerConnection$ContinualGatheringPolicy;"
+      },
+      {
+        "idx": 23473,
+        "value": "[Lorg/webrtc/PeerConnection$IceConnectionState;"
+      },
+      {
+        "idx": 23474,
+        "value": "[Lorg/webrtc/PeerConnection$IceGatheringState;"
+      },
+      {
+        "idx": 23475,
+        "value": "[Lorg/webrtc/PeerConnection$IceTransportsType;"
+      },
+      {
+        "idx": 23476,
+        "value": "[Lorg/webrtc/PeerConnection$KeyType;"
+      },
+      {
+        "idx": 23477,
+        "value": "[Lorg/webrtc/PeerConnection$PeerConnectionState;"
+      },
+      {
+        "idx": 23478,
+        "value": "[Lorg/webrtc/PeerConnection$PortPrunePolicy;"
+      },
+      {
+        "idx": 23479,
+        "value": "[Lorg/webrtc/PeerConnection$RtcpMuxPolicy;"
+      },
+      {
+        "idx": 23480,
+        "value": "[Lorg/webrtc/PeerConnection$SdpSemantics;"
+      },
+      {
+        "idx": 23481,
+        "value": "[Lorg/webrtc/PeerConnection$SignalingState;"
+      },
+      {
+        "idx": 23482,
+        "value": "[Lorg/webrtc/PeerConnection$TcpCandidatePolicy;"
+      },
+      {
+        "idx": 23483,
+        "value": "[Lorg/webrtc/PeerConnection$TlsCertPolicy;"
+      },
+      {
+        "idx": 23484,
+        "value": "[Lorg/webrtc/RtpParameters$DegradationPreference;"
+      },
+      {
+        "idx": 23485,
+        "value": "[Lorg/webrtc/RtpTransceiver$RtpTransceiverDirection;"
+      },
+      {
+        "idx": 23486,
+        "value": "[Lorg/webrtc/SessionDescription$Type;"
+      },
+      {
+        "idx": 23487,
+        "value": "[Lorg/webrtc/StatsReport$Value;"
+      },
+      {
+        "idx": 23488,
+        "value": "[Lorg/webrtc/StatsReport;"
+      },
+      {
+        "idx": 23489,
+        "value": "[Lorg/webrtc/VideoCodecInfo;"
+      },
+      {
+        "idx": 23490,
+        "value": "[Lorg/webrtc/VideoCodecStatus;"
+      },
+      {
+        "idx": 23491,
+        "value": "[Lorg/webrtc/VideoEncoder$ResolutionBitrateLimits;"
+      },
+      {
+        "idx": 24950,
+        "value": "aggregatedOnDeviceFaceMeshLogEvent"
+      },
+      {
+        "idx": 25114,
+        "value": "antigravity_html"
+      },
+      {
+        "idx": 25705,
+        "value": "com.google.android.apps.antigravity.mobile"
+      },
+      {
+        "idx": 25957,
+        "value": "com/google/android/apps/antigravity/mobile/feedback/GmsFeedbackLauncher"
+      },
+      {
+        "idx": 25958,
+        "value": "com/google/android/apps/antigravity/mobile/googleone/GoogleOneFlowViewModel"
+      },
+      {
+        "idx": 25959,
+        "value": "com/google/android/apps/antigravity/mobile/googleone/GoogleOneHostActivity"
+      },
+      {
+        "idx": 25960,
+        "value": "com/google/android/apps/antigravity/mobile/manager/browser/TabStreamPreviewDriver"
+      },
+      {
+        "idx": 25961,
+        "value": "com/google/android/apps/antigravity/mobile/manager/plugins/CustomTabsPluginOAuthLauncher"
+      },
+      {
+        "idx": 25962,
+        "value": "com/google/android/apps/antigravity/mobile/screens/settings/qrscanner/RemoteControlQrAnalyzer"
+      },
+      {
+        "idx": 25963,
+        "value": "com/google/android/apps/antigravity/mobile/telemetry/feedback/ClearcutTurnFeedbackLogger"
+      },
+      {
+        "idx": 25964,
+        "value": "com/google/android/apps/antigravity/mobile/transport/sandboxpreview/LoopbackPreviewProxy"
+      },
+      {
+        "idx": 25965,
+        "value": "com/google/android/apps/antigravity/mobile/voice/session/LiveVoiceSessionControllerImpl"
+      },
+      {
+        "idx": 28166,
+        "value": "google_antigravity"
+      },
+      {
+        "idx": 28821,
+        "value": "isFaceMeshEnabled"
+      },
+      {
+        "idx": 29680,
+        "value": "nativeIsOnWebRtcThread"
+      },
+      {
+        "idx": 29940,
+        "value": "offer(Lcom/google/android/apps/antigravity/mobile/launch/LaunchTarget;)V"
+      },
+      {
+        "idx": 30066,
+        "value": "onDeviceFaceMeshCreateLogEvent"
+      },
+      {
+        "idx": 30067,
+        "value": "onDeviceFaceMeshLoadLogEvent"
+      },
+      {
+        "idx": 30068,
+        "value": "onDeviceFaceMeshLogEvent"
+      },
+      {
+        "idx": 30110,
+        "value": "onFocusChange(Lcom/google/android/apps/antigravity/mobile/voice/AudioFocusChange;)V"
+      },
+      {
+        "idx": 30303,
+        "value": "org.webrtc.Logging"
+      },
+      {
+        "idx": 30386,
+        "value": "parse(Ljava/lang/String;)Lcom/google/android/apps/antigravity/mobile/launch/RemoteControlLink;"
+      }
+    ]
+  },
+  {
+    "file": "classes4.dex",
+    "magic": "dex\n035\u0000",
+    "file_size": 437312,
+    "string_count": 2535,
+    "type_count": 829,
+    "proto_count": 1144,
+    "field_count": 1076,
+    "method_count": 4495,
+    "class_count": 524,
+    "antigravity_classes": [],
+    "antigravity_methods_count": 0,
+    "antigravity_methods_sample": [],
+    "urls": [],
+    "interesting_strings_count": 0,
+    "interesting_strings": []
+  }
+]

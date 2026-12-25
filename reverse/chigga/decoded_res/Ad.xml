@@ -1,0 +1,12 @@
+<layer-list>
+  <item>
+    <shape>
+      <solid android:color="?attr/colorSurface (0x7f040173)" />
+    </shape>
+  </item>
+  <item>
+    <shape>
+      <solid android:color="@0x7f06040d" />
+    </shape>
+  </item>
+</layer-list>

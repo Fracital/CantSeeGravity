@@ -1,0 +1,4 @@
+<LinearLayout android:orientation="1" android:background="?0x0101030e" android:paddingLeft="24dp" android:paddingTop="8dp" android:paddingRight="24dp" android:paddingBottom="14dp" android:focusable="true" android:descendantFocusability="0" android:layout_width="-1" android:layout_height="-2">
+  <TextView android:textSize="16sp" android:textColor="@0x7f060996" android:id="@id/survey_system_info_item_key (0x7f0a03a2)" android:focusable="false" android:layout_width="-2" android:layout_height="-2" />
+  <TextView android:textSize="14sp" android:textColor="@0x7f060999" android:id="@id/survey_system_info_item_value (0x7f0a03a3)" android:focusable="false" android:layout_width="-2" android:layout_height="-2" />
+</LinearLayout>

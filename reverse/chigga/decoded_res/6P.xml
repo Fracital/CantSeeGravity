@@ -1,0 +1,5 @@
+<FrameLayout android:layout_width="0dp" android:layout_height="-2" android:layout_weight="1">
+  <FrameLayout android:layout_gravity="0x800005" android:id="@id/survey_rating_image_layout (0x7f0a0396)" android:background="@drawable/survey_rating_image_rounded_button_background (0x7f0802b5)" android:focusable="true" android:clickable="true" android:layout_width="-2" android:layout_height="-2" android:minWidth="48dp" android:minHeight="48dp">
+    <ImageView android:layout_gravity="0x11" android:id="@id/survey_rating_image_icon (0x7f0a0395)" style="@0x7f1303c6" />
+  </FrameLayout>
+</FrameLayout>

@@ -1,0 +1,5 @@
+<LinearLayout android:layout_gravity="0x11" android:orientation="0" android:background="@0x7f060554" android:layout_width="-2" android:layout_height="-2">
+  <ImageView android:gravity="0x11" android:layout_gravity="0x1" android:id="@id/survey_rating_thumb_up_icon (0x7f0a039d)" android:layout_width="48dp" android:layout_height="48dp" />
+  <View android:layout_width="15dp" android:layout_height="48dp" android:importantForAccessibility="2" />
+  <ImageView android:gravity="0x11" android:layout_gravity="0x1" android:id="@id/survey_rating_thumb_down_icon (0x7f0a039c)" android:layout_width="48dp" android:layout_height="48dp" />
+</LinearLayout>

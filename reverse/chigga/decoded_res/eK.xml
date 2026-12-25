@@ -1,0 +1,1 @@
+<objectAnimator android:interpolator="@0x010c000d" android:duration="@integer/hide_password_duration (0x7f0b0041)" android:valueFrom="@string/path_password_eye_mask_visible (0x7f1205e9)" android:valueTo="@string/path_password_eye_mask_strike_through (0x7f1205e8)" android:valueType="2" android:propertyName="pathData" />

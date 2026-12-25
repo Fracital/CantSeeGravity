@@ -1,0 +1,4 @@
+<animated-selector>
+  <item android:state_checked="true" android:id="@id/checked (0x7f0a00a7)" android:drawable="@drawable/m3_ic_check_24px (0x7f0801ec)" />
+  <item android:state_checked="false" android:id="@id/unchecked (0x7f0a03e7)" android:drawable="@0x0106000d" />
+</animated-selector>

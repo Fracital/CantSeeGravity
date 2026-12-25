@@ -1,0 +1,4 @@
+<LinearLayout android:gravity="0x10" android:orientation="0" android:layout_width="-2" android:layout_height="-2" android:filterTouchesWhenObscured="true">
+  <FrameLayout android:id="@id/og_bento_card_trailing_pair_first_container (0x7f0a024d)" android:layout_width="-2" android:layout_height="-2" />
+  <FrameLayout android:id="@id/og_bento_card_trailing_pair_second_container (0x7f0a024e)" android:layout_width="-2" android:layout_height="-2" />
+</LinearLayout>

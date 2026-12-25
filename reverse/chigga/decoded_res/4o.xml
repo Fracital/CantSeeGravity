@@ -1,0 +1,13 @@
+<layer-list>
+  <item>
+    <shape android:shape="0">
+      <solid android:color="?attr/colorSurface (0x7f040173)" />
+    </shape>
+  </item>
+  <item android:gravity="0x50">
+    <shape>
+      <size android:height="@dimen/m3_comp_divider_thickness (0x7f0702ff)" />
+      <solid android:color="?attr/colorOutlineVariant (0x7f040158)" />
+    </shape>
+  </item>
+</layer-list>

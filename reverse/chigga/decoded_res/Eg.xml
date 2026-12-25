@@ -1,0 +1,22 @@
+<inset android:insetLeft="@dimen/abc_button_inset_horizontal_material (0x7f070012)" android:insetRight="@dimen/abc_button_inset_horizontal_material (0x7f070012)" android:insetTop="@dimen/abc_button_inset_vertical_material (0x7f070013)" android:insetBottom="@dimen/abc_button_inset_vertical_material (0x7f070013)">
+  <ripple android:color="?0x0101042c">
+    <item>
+      <selector>
+        <item android:state_enabled="false">
+          <shape android:shape="0">
+            <corners android:radius="@dimen/abc_control_corner_material (0x7f070018)" />
+            <solid android:color="?0x0101042b" />
+            <padding android:left="@dimen/abc_button_padding_horizontal_material (0x7f070014)" android:top="@dimen/abc_button_padding_vertical_material (0x7f070015)" android:right="@dimen/abc_button_padding_horizontal_material (0x7f070014)" android:bottom="@dimen/abc_button_padding_vertical_material (0x7f070015)" />
+          </shape>
+        </item>
+        <item>
+          <shape android:shape="0">
+            <corners android:radius="@dimen/abc_control_corner_material (0x7f070018)" />
+            <solid android:color="?0x01010435" />
+            <padding android:left="@dimen/abc_button_padding_horizontal_material (0x7f070014)" android:top="@dimen/abc_button_padding_vertical_material (0x7f070015)" android:right="@dimen/abc_button_padding_horizontal_material (0x7f070014)" android:bottom="@dimen/abc_button_padding_vertical_material (0x7f070015)" />
+          </shape>
+        </item>
+      </selector>
+    </item>
+  </ripple>
+</inset>

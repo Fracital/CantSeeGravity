@@ -1,0 +1,22 @@
+<androidx.core.widget.NestedScrollView android:layout_gravity="0x800055" android:orientation="1" android:id="@id/survey_prompt_container_wrapper (0x7f0a038b)" android:scrollbars="0x200" android:layout_width="-2" android:layout_height="-2" android:fillViewport="true">
+  <LinearLayout android:layout_width="-1" android:layout_height="-2">
+    <com.google.android.material.card.MaterialCardView android:id="@id/survey_prompt_container (0x7f0a038a)" android:clipToPadding="false" android:layout_width="-2" android:layout_height="-2" android:layout_marginLeft="16dp" android:layout_marginRight="16dp" android:layout_marginBottom="@dimen/survey_card_vertical_margin (0x7f0706ee)" app:cardBackgroundColor="@0x7f06099b" app:cardCornerRadius="@dimen/survey_prompt_corner_radius (0x7f0706ff)" app:cardElevation="2dp" app:enforceMaterialTheme="false" app:strokeWidth="0dp">
+      <com.google.android.libraries.surveys.internal.view.SurveyPromptBannerWrapper android:layout_width="-1" android:layout_height="-2">
+        <LinearLayout android:orientation="1" android:id="@id/survey_prompt_banner (0x7f0a0385)" android:layout_width="-1" android:layout_height="-2">
+          <LinearLayout android:orientation="0" android:id="@id/survey_prompt_header (0x7f0a038c)" android:layout_width="-1" android:layout_height="-2" style="@0x7f1303c3">
+            <include android:layout_width="-2" android:layout_height="-2" android:layout_marginTop="@dimen/survey_display_logo_margin_top (0x7f0706f2)" android:layout_marginBottom="@dimen/survey_display_logo_margin_bottom (0x7f0706f1)" layout="@layout/survey_display_logo (0x7f0d00ea)" style="@0x7f1303c4" />
+            <TextView android:textSize="@dimen/survey_question_text_size (0x7f070705)" android:textColor="@0x7f060996" android:id="@id/survey_prompt_title_text (0x7f0a038f)" android:background="@drawable/survey_prompt_selector (0x7f0802b4)" android:paddingTop="2dp" android:focusable="true" android:layout_width="0dp" android:layout_height="-2" android:layout_marginTop="@dimen/survey_display_logo_margin_top (0x7f0706f2)" android:layout_marginBottom="12dp" android:minHeight="24dp" android:text="@string/survey_default_prompt_title (0x7f120884)" android:includeFontPadding="false" android:layout_weight="1" android:fontFamily="@string/survey_font_medium (0x7f120888)" android:focusedByDefault="true" android:accessibilityHeading="true" />
+            <include layout="@layout/survey_close_button (0x7f0d00e7)" />
+          </LinearLayout>
+          <androidx.core.widget.NestedScrollView android:id="@id/survey_prompt_banner_scrollable_container (0x7f0a0388)" android:scrollbars="0x200" android:layout_width="-1" android:layout_height="-2" android:fadeScrollbars="false">
+            <LinearLayout android:orientation="1" android:layout_width="-1" android:layout_height="-2">
+              <LinearLayout android:orientation="1" android:id="@id/survey_prompt_banner_container (0x7f0a0386)" android:focusable="true" android:focusableInTouchMode="true" android:descendantFocusability="1" android:layout_width="-1" android:layout_height="-2" />
+              <include android:layout_width="-1" android:layout_height="-2" android:layout_marginLeft="@dimen/survey_divider_horizontal_margin (0x7f0706f4)" android:layout_marginRight="@dimen/survey_divider_horizontal_margin (0x7f0706f4)" layout="@layout/survey_divider (0x7f0d00eb)" />
+              <include layout="@layout/survey_legal_text (0x7f0d00ed)" />
+            </LinearLayout>
+          </androidx.core.widget.NestedScrollView>
+        </LinearLayout>
+      </com.google.android.libraries.surveys.internal.view.SurveyPromptBannerWrapper>
+    </com.google.android.material.card.MaterialCardView>
+  </LinearLayout>
+</androidx.core.widget.NestedScrollView>

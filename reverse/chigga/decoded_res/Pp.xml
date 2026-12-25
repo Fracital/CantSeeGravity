@@ -1,0 +1,16 @@
+<LinearLayout android:orientation="1" android:id="@id/partnership_fragment_root (0x7f0a02db)" android:fitsSystemWindows="true" android:layout_width="-1" android:layout_height="-1">
+  <com.google.android.material.appbar.MaterialToolbar android:id="@id/toolbar (0x7f0a03d4)" android:layout_width="-1" android:layout_height="?attr/actionBarSize (0x7f040008)" app:navigationContentDescription="@string/navigation_icon_arrow_content_description (0x7f120511)" app:navigationIcon="?attr/homeAsUpIndicator (0x7f0402f7)" app:title="" />
+  <ScrollView android:id="@id/scroll_container (0x7f0a031d)" android:focusable="false" android:visibility="2" android:scrollbars="0x0" android:layout_width="-1" android:layout_height="-1" android:fillViewport="true" android:importantForAccessibility="2">
+    <LinearLayout android:gravity="0x1" android:orientation="1" android:padding="24dp" android:layout_width="-1" android:layout_height="-2">
+      <ImageView android:layout_gravity="0x11" android:id="@id/g1_logo_fullcolor (0x7f0a017c)" android:layout_width="128dp" android:layout_height="128dp" android:contentDescription="@0x00000000" app:srcCompat="@drawable/g1_fullcolor (0x7f080109)" />
+      <ProgressBar android:layout_gravity="0x11" android:id="@id/loading_circle (0x7f0a01cc)" android:layout_width="-2" android:layout_height="-2" android:layout_marginTop="40dp" android:indeterminateOnly="true" />
+      <LinearLayout android:gravity="0x1" android:orientation="1" android:id="@id/error_container (0x7f0a0113)" android:layout_width="-1" android:layout_height="-2">
+        <TextView android:gravity="0x1" android:id="@id/error_title (0x7f0a0117)" android:layout_width="-1" android:layout_height="-2" android:layout_marginBottom="16dp" style="?attr/textAppearanceHeadline5 (0x7f04065c)" />
+        <TextView android:gravity="0x1" android:id="@id/error_description (0x7f0a0116)" android:layout_width="-1" android:layout_height="-2" android:layout_marginBottom="40dp" style="?attr/textAppearanceBody1 (0x7f040643)" />
+        <Button android:gravity="0x11" android:id="@id/primary_cta (0x7f0a02f2)" android:layout_width="-2" android:layout_height="-2" android:layout_marginBottom="8dp" style="@0x7f130807" />
+        <Button android:gravity="0x11" android:id="@id/secondary_cta (0x7f0a032e)" android:layout_width="-2" android:layout_height="-2" style="@0x7f13080e" />
+      </LinearLayout>
+    </LinearLayout>
+  </ScrollView>
+  <FrameLayout android:id="@id/g1_web_view_container (0x7f0a017d)" android:visibility="2" android:layout_width="-1" android:layout_height="-1" />
+</LinearLayout>

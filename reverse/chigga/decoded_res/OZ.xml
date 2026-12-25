@@ -1,0 +1,7 @@
+<LinearLayout android:gravity="0x10" android:background="?0x0101030e" android:paddingLeft="?0x010103a3" android:paddingRight="?0x010103a4" android:layout_width="-1" android:layout_height="-2" android:layout_marginTop="16dp" android:baselineAligned="false" android:paddingStart="?0x010103bd" android:paddingEnd="?0x010103be">
+  <include layout="@layout/image_frame (0x7f0d004e)" />
+  <RelativeLayout android:paddingTop="8dp" android:paddingBottom="8dp" android:layout_width="0dp" android:layout_height="-2" android:layout_weight="1">
+    <TextView android:layout_gravity="0x800003" android:id="@0x01020016" android:layout_width="-1" android:layout_height="-2" android:textAlignment="5" style="@0x7f13028b" />
+    <TextView android:textColor="?0x01010038" android:ellipsize="3" android:layout_gravity="0x800003" android:id="@0x01020010" android:layout_width="-2" android:layout_height="-2" android:maxLines="10" android:singleLine="true" android:layout_below="@0x01020016" android:layout_alignLeft="@0x01020016" android:textAlignment="5" android:layout_alignStart="@0x01020016" style="@0x7f130290" />
+  </RelativeLayout>
+</LinearLayout>

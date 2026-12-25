@@ -1,0 +1,4 @@
+<FrameLayout android:layout_width="-1" android:layout_height="-1" android:filterTouchesWhenObscured="true">
+  <FrameLayout android:id="@id/og_bento_menu_scrim (0x7f0a025c)" android:layout_width="-1" android:layout_height="-1" android:importantForAccessibility="2" />
+  <com.google.android.material.card.MaterialCardView android:id="@id/og_bento_menu_content_container (0x7f0a025b)" android:layout_width="@dimen/og_bento_menu_large_screen_content_container_default_width (0x7f070674)" android:layout_height="-2" android:layout_marginBottom="@dimen/og_bento_menu_large_screen_bottom_margin (0x7f070673)" android:layout_marginHorizontal="@dimen/og_bento_menu_content_container_horizontal_margin (0x7f070672)" style="@0x7f130261" />
+</FrameLayout>

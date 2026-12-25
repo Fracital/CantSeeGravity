@@ -1,0 +1,1 @@
+<objectAnimator android:interpolator="@0x010a000b" android:duration="150" android:valueFrom="1" android:valueTo="0" android:propertyName="alpha" />

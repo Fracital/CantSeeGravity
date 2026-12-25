@@ -1,0 +1,4 @@
+<merge>
+  <View android:layout_width="-1" android:layout_height="0dp" android:layout_weight="1" android:filterTouchesWhenObscured="true" />
+  <FrameLayout android:layout_gravity="0x1" android:id="@id/og_bento_policy_footer_container (0x7f0a025e)" android:layout_width="-2" android:layout_height="-2" />
+</merge>

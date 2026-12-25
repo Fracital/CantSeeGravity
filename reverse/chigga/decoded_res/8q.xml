@@ -1,0 +1,5 @@
+<vector android:height="108dp" android:width="108dp" android:viewportWidth="960" android:viewportHeight="960">
+  <group android:scaleX="0.4074" android:scaleY="0.4074" android:translateX="284.4" android:translateY="284.4">
+    <path android:fillColor="@0x7f06096e" android:pathData="M80,880L80,160Q80,127 103.5,103.5Q127,80 160,80L800,80Q833,80 856.5,103.5Q880,127 880,160L880,640Q880,673 856.5,696.5Q833,720 800,720L240,720L80,880Z" />
+  </group>
+</vector>

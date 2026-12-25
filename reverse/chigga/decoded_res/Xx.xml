@@ -1,0 +1,4 @@
+<shape android:shape="1">
+  <size android:height="@dimen/abc_progress_bar_height_material (0x7f070035)" android:width="@dimen/abc_progress_bar_height_material (0x7f070035)" />
+  <solid android:color="@0x0106000b" />
+</shape>

@@ -1,0 +1,49 @@
+{
+  "generatedAt": "2026-12-25T04:30:31.419Z",
+  "menus": [
+    {
+      "id": "08_settings_modal",
+      "status": "captured",
+      "trigger": "Settings",
+      "added": 46,
+      "removed": 0,
+      "moved": 3
+    },
+    {
+      "id": "09_composer_plus_menu",
+      "status": "captured",
+      "trigger": "Add Context",
+      "added": 12,
+      "removed": 0,
+      "moved": 0
+    },
+    {
+      "id": "10_execution_mode_menu",
+      "status": "captured",
+      "trigger": "Turbo",
+      "added": 11,
+      "removed": 0,
+      "moved": 1
+    },
+    {
+      "id": "11_workspace_picker",
+      "status": "captured",
+      "trigger": "cantseegravity",
+      "added": 30,
+      "removed": 0,
+      "moved": 0
+    },
+    {
+      "id": "12_checkout_picker",
+      "status": "not_found"
+    },
+    {
+      "id": "13_header_more_menu",
+      "status": "captured",
+      "trigger": "More actions",
+      "added": 4,
+      "removed": 0,
+      "moved": 1
+    }
+  ]
+}

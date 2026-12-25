@@ -1,0 +1,4 @@
+<merge android:orientation="1" android:layout_width="-1" android:layout_height="-2" android:filterTouchesWhenObscured="true">
+  <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@id/og_bento_card_progress_indicator (0x7f0a0241)" android:layout_width="-1" android:layout_height="-2" app:trackColor="?attr/colorSurfaceContainerHighest (0x7f040177)" />
+  <android.support.v7.widget.AppCompatTextView android:ellipsize="3" android:id="@id/og_bento_card_progress_subtitle (0x7f0a0242)" android:layout_width="-2" android:layout_height="-2" android:layout_marginTop="4dp" android:maxLines="1" />
+</merge>

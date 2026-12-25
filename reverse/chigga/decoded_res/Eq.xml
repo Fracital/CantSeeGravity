@@ -1,0 +1,20 @@
+<shortcuts>
+  <shortcut android:icon="@drawable/ic_shortcut_new_run (0x7f0801ce)" android:enabled="true" android:shortcutId="new_run" android:shortcutShortLabel="@string/shortcut_new_run_short (0x7f120832)" android:shortcutLongLabel="@string/shortcut_new_run_long (0x7f120831)">
+    <intent android:targetPackage="com.google.android.apps.antigravity" android:action="com.google.android.apps.antigravity.mobile.action.NEW_RUN" android:targetClass="com.google.android.apps.antigravity.mobile.launch.InternalTrampolineActivity" />
+  </shortcut>
+  <share-target android:targetClass="com.google.android.apps.antigravity.mobile.MobileMainActivity">
+    <data android:mimeType="text/*" />
+    <data android:mimeType="image/*" />
+    <data android:mimeType="application/json" />
+    <data android:mimeType="application/xml" />
+    <data android:mimeType="application/zip" />
+    <data android:mimeType="application/x-zip-compressed" />
+    <data android:mimeType="application/gzip" />
+    <data android:mimeType="application/x-gzip" />
+    <data android:mimeType="application/x-compressed-tar" />
+    <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+    <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+    <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
+    <category android:name="com.google.android.apps.antigravity.mobile.category.CONVERSATION_SHARE_TARGET" />
+  </share-target>
+</shortcuts>

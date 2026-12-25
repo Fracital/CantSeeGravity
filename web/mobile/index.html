@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111114">
+  <title>Antigravity Mobile</title>
+  <link rel="stylesheet" href="mobile.css">
+</head>
+<body>
+  <div id="app" class="mobile-shell">
+    <header class="top-bar">
+      <button id="btn-back" class="icon-btn hidden" aria-label="Navigate up">&#x2190;</button>
+      <div class="top-title-group">
+        <span id="dest-title" class="top-title">Antigravity</span>
+        <span id="mesh-badge" class="mesh-pill" data-state="disconnected">Mesh offline</span>
+      </div>
+      <button id="btn-new-run" class="accent-btn" data-action="nav.new_run">+ Run</button>
+    </header>
+
+    <main id="screen-host" class="screen-host">
+      <!-- SavedDestination$Home -->
+      <section class="screen active" data-dest="Home">
+        <div class="section-header">
+          <h2>Agents</h2>
+          <span id="conv-count" class="muted">0 active</span>
+        </div>
+        <div id="conversation-list" class="card-list"></div>
+
+        <div class="section-header">
+          <h2>Pending approvals</h2>
+          <span id="card-count" class="muted">0 pending</span>
+        </div>
+        <div id="approval-list" class="card-list"></div>
+      </section>
+
+      <!-- SavedDestination$NewRun -->
+      <section class="screen" data-dest="NewRun">
+        <div class="panel-card">
+          <h2>New run</h2>
+          <label class="field-label" for="new-run-ws">Workspace</label>
+          <input id="new-run-ws" class="text-input" type="text" value="/home/dev/src/cantseegravity">
+          <label class="field-label" for="new-run-prompt">Prompt</label>
+          <textarea id="new-run-prompt" class="text-area" rows="4" placeholder="Describe the task for the agent"></textarea>
+          <button id="btn-start-run" class="primary-btn">Start run</button>
+        </div>
+      </section>
+
+      <!-- SavedDestination$Conversation -->
+      <section class="screen" data-dest="Conversation">
+        <div class="subnav-row">
+          <button class="chip-btn" data-action="nav.files">Files</button>
+          <button class="chip-btn" data-action="nav.turn_diff">Turn diff</button>
+          <button class="chip-btn" data-action="nav.subagent">Subagent</button>
+          <button class="chip-btn" data-action="nav.sandbox">Sandbox</button>
+        </div>
+        <div id="conversation-feed" class="card-list">
+          <div class="panel-card">
+            <div class="card-kicker">Agent embed</div>
+            <div id="embed-status" class="card-body">This cloud workspace is asleep.</div>
+            <button id="btn-wake" class="chip-btn">Wake &amp; Load</button>
+          </div>
+        </div>
+        <div class="panel-card">
+          <div class="card-kicker">New Comment</div>
+          <input id="comment-input" class="text-input" type="text" placeholder="Add a comment">
+          <button id="btn-send-comment" class="accent-btn">Send</button>
+        </div>
+      </section>
+
+      <!-- SavedDestination$ConversationFiles -->
+      <section class="screen" data-dest="ConversationFiles">
+        <div class="panel-card">
+          <h2>Conversation files</h2>
+          <button class="file-row" data-action="nav.workspace_file" data-arg="src/mobile/csg_mobile.c">src/mobile/csg_mobile.c</button>
+          <button class="file-row" data-action="nav.workspace_file" data-arg="src/mobile/csg_mesh.c">src/mobile/csg_mesh.c</button>
+          <button class="file-row" data-action="nav.workspace_file" data-arg="web/mobile/index.html">web/mobile/index.html</button>
+        </div>
+      </section>
+
+      <!-- SavedDestination$Subagent -->
+      <section class="screen" data-dest="Subagent">
+        <div class="panel-card">
+          <h2>Subagent trace</h2>
+          <p class="muted">Live step stream bound to JetskiCore over mesh-dc.</p>
+        </div>
+      </section>
+
+      <!-- SavedDestination$TurnDiff -->
+      <section class="screen" data-dest="TurnDiff">
+        <div class="panel-card">
+          <h2>Turn diff</h2>
+          <pre class="diff-view">+ src/mobile/csg_mobile.c
++ src/mobile/csg_mesh.c
++ web/mobile/index.html</pre>
+        </div>
+      </section>
+
+      <!-- SavedDestination$WorkspaceFile -->
+      <section class="screen" data-dest="WorkspaceFile">
+        <div class="panel-card">
+          <h2 id="file-viewer-title">Workspace file</h2>
+          <pre id="file-viewer-body" class="diff-view">Select a file from Conversation files.</pre>
+        </div>
+      </section>
+
+      <!-- SavedDestination$SandboxPreview -->
+      <section class="screen" data-dest="SandboxPreview">
+        <div class="panel-card">
+          <h2>Sandbox preview</h2>
+          <p class="muted">Remote browser stream frame receiver.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="composer-bar">
+      <input id="composer-input" class="composer-input" type="text" placeholder="Message Antigravity">
+      <button id="btn-send" class="primary-btn">Send</button>
+    </footer>
+  </div>
+  <script src="mobile.js"></script>
+</body>
+</html>

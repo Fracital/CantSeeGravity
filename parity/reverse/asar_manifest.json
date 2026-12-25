@@ -1,0 +1,6031 @@
+{
+  "count": 827,
+  "totalBytes": 8519824,
+  "files": [
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/clone.js",
+      "size": 2336,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv1/enum.js",
+      "size": 1216,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv1/extension.js",
+      "size": 1043,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv1/file.js",
+      "size": 873,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv1/index.js",
+      "size": 1863,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv1/message.js",
+      "size": 905,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv1/service.js",
+      "size": 913,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv1/symbols.js",
+      "size": 2663,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv1/types.js",
+      "size": 804,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv2/boot.js",
+      "size": 4703,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv2/embed.js",
+      "size": 9921,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv2/enum.js",
+      "size": 1357,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv2/extension.js",
+      "size": 1043,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv2/file.js",
+      "size": 1848,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv2/index.js",
+      "size": 1830,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv2/message.js",
+      "size": 905,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv2/restore-json-names.js",
+      "size": 1126,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv2/scalar.js",
+      "size": 2660,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv2/service.js",
+      "size": 913,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv2/symbols.js",
+      "size": 4782,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/codegenv2/types.js",
+      "size": 804,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/create.js",
+      "size": 9437,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/descriptors.js",
+      "size": 2501,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/equals.js",
+      "size": 7410,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/extensions.js",
+      "size": 6966,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/fields.js",
+      "size": 1622,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/from-binary.js",
+      "size": 9108,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/from-json.js",
+      "size": 23741,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/index.js",
+      "size": 3449,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/is-message.js",
+      "size": 1178,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/json-value.js",
+      "size": 682,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/merge.js",
+      "size": 2613,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/package.json",
+      "size": 20,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/proto-int64.js",
+      "size": 4465,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/reflect/error.js",
+      "size": 1268,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/reflect/guard.js",
+      "size": 3181,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/reflect/index.js",
+      "size": 2205,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/reflect/names.js",
+      "size": 3584,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/reflect/nested-types.js",
+      "size": 3146,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/reflect/path.js",
+      "size": 12616,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/reflect/reflect-check.js",
+      "size": 10209,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/reflect/reflect-types.js",
+      "size": 726,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/reflect/reflect.js",
+      "size": 18296,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/reflect/scalar.js",
+      "size": 3919,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/reflect/unsafe.js",
+      "size": 4755,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/registry.js",
+      "size": 33171,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/to-binary.js",
+      "size": 7776,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/to-json.js",
+      "size": 15716,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/types.js",
+      "size": 682,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wire/base64-encoding.js",
+      "size": 5405,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wire/binary-encoding.js",
+      "size": 16398,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wire/index.js",
+      "size": 1635,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wire/size-delimited.js",
+      "size": 7160,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wire/text-encoding.js",
+      "size": 2019,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wire/text-format.js",
+      "size": 7601,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wire/varint.js",
+      "size": 11889,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/any.js",
+      "size": 2583,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/duration.js",
+      "size": 1734,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/gen/google/protobuf/any_pb.js",
+      "size": 1469,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/gen/google/protobuf/api_pb.js",
+      "size": 2818,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/gen/google/protobuf/compiler/plugin_pb.js",
+      "size": 4755,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/gen/google/protobuf/cpp_features_pb.js",
+      "size": 3528,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/gen/google/protobuf/descriptor_pb.js",
+      "size": 67157,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/gen/google/protobuf/duration_pb.js",
+      "size": 1540,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/gen/google/protobuf/empty_pb.js",
+      "size": 1456,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/gen/google/protobuf/field_mask_pb.js",
+      "size": 1536,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/gen/google/protobuf/go_features_pb.js",
+      "size": 5114,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/gen/google/protobuf/java_features_pb.js",
+      "size": 6836,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/gen/google/protobuf/source_context_pb.js",
+      "size": 1590,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/gen/google/protobuf/struct_pb.js",
+      "size": 3251,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/gen/google/protobuf/timestamp_pb.js",
+      "size": 1553,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/gen/google/protobuf/type_pb.js",
+      "size": 10104,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/gen/google/protobuf/wrappers_pb.js",
+      "size": 3829,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/index.js",
+      "size": 2645,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/timestamp.js",
+      "size": 2110,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/cjs/wkt/wrappers.js",
+      "size": 1448,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/clone.js",
+      "size": 2166,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv1/enum.js",
+      "size": 979,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv1/extension.js",
+      "size": 946,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv1/file.js",
+      "size": 654,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv1/index.js",
+      "size": 926,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv1/message.js",
+      "size": 800,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv1/service.js",
+      "size": 808,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv1/symbols.js",
+      "size": 2479,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv1/types.js",
+      "size": 738,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv2/boot.js",
+      "size": 4513,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv2/embed.js",
+      "size": 8768,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv2/enum.js",
+      "size": 1240,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv2/extension.js",
+      "size": 946,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv2/file.js",
+      "size": 1625,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv2/index.js",
+      "size": 893,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv2/message.js",
+      "size": 800,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv2/restore-json-names.js",
+      "size": 988,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv2/scalar.js",
+      "size": 2105,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv2/service.js",
+      "size": 808,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv2/symbols.js",
+      "size": 4329,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/codegenv2/types.js",
+      "size": 738,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/create.js",
+      "size": 9141,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/descriptors.js",
+      "size": 2381,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/equals.js",
+      "size": 7052,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/extensions.js",
+      "size": 6452,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/fields.js",
+      "size": 1471,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/from-binary.js",
+      "size": 8386,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/from-json.js",
+      "size": 22515,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/index.js",
+      "size": 1192,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/is-message.js",
+      "size": 1077,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/json-value.js",
+      "size": 616,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/merge.js",
+      "size": 2478,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/proto-int64.js",
+      "size": 4345,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/reflect/error.js",
+      "size": 1106,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/reflect/guard.js",
+      "size": 2919,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/reflect/index.js",
+      "size": 894,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/reflect/names.js",
+      "size": 3365,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/reflect/nested-types.js",
+      "size": 2989,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/reflect/path.js",
+      "size": 12178,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/reflect/reflect-check.js",
+      "size": 9146,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/reflect/reflect-types.js",
+      "size": 648,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/reflect/reflect.js",
+      "size": 17417,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/reflect/scalar.js",
+      "size": 3382,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/reflect/unsafe.js",
+      "size": 4457,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/registry.js",
+      "size": 32648,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/to-binary.js",
+      "size": 6948,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/to-json.js",
+      "size": 14994,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/types.js",
+      "size": 616,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wire/base64-encoding.js",
+      "size": 5268,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wire/binary-encoding.js",
+      "size": 15763,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wire/index.js",
+      "size": 788,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wire/size-delimited.js",
+      "size": 6850,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wire/text-encoding.js",
+      "size": 1858,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wire/text-format.js",
+      "size": 7075,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wire/varint.js",
+      "size": 11586,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/any.js",
+      "size": 2319,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/duration.js",
+      "size": 1530,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/gen/google/protobuf/any_pb.js",
+      "size": 1322,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/gen/google/protobuf/api_pb.js",
+      "size": 2600,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/gen/google/protobuf/compiler/plugin_pb.js",
+      "size": 4321,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/gen/google/protobuf/cpp_features_pb.js",
+      "size": 3222,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/gen/google/protobuf/descriptor_pb.js",
+      "size": 63190,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/gen/google/protobuf/duration_pb.js",
+      "size": 1383,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/gen/google/protobuf/empty_pb.js",
+      "size": 1305,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/gen/google/protobuf/field_mask_pb.js",
+      "size": 1376,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/gen/google/protobuf/go_features_pb.js",
+      "size": 4706,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/gen/google/protobuf/java_features_pb.js",
+      "size": 6264,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/gen/google/protobuf/source_context_pb.js",
+      "size": 1422,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/gen/google/protobuf/struct_pb.js",
+      "size": 2971,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/gen/google/protobuf/timestamp_pb.js",
+      "size": 1394,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/gen/google/protobuf/type_pb.js",
+      "size": 9615,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/gen/google/protobuf/wrappers_pb.js",
+      "size": 3395,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/index.js",
+      "size": 1546,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/timestamp.js",
+      "size": 1799,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/dist/esm/wkt/wrappers.js",
+      "size": 1315,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@bufbuild/protobuf/package.json",
+      "size": 1608,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/any-client.js",
+      "size": 1202,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/call-options.js",
+      "size": 679,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/callback-client.js",
+      "size": 5516,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/code.js",
+      "size": 2866,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/connect-error.js",
+      "size": 6113,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/context-values.js",
+      "size": 1395,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/cors.js",
+      "size": 3729,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/http-headers.js",
+      "size": 2117,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/implementation.js",
+      "size": 3240,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/index.js",
+      "size": 4065,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/interceptor.js",
+      "size": 1108,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/package.json",
+      "size": 20,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/promise-client.js",
+      "size": 8558,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-connect/code-string.js",
+      "size": 1855,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-connect/content-type.js",
+      "size": 2870,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-connect/end-stream.js",
+      "size": 5141,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-connect/error-json.js",
+      "size": 6308,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-connect/get-request.js",
+      "size": 2821,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-connect/handler-factory.js",
+      "size": 16015,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-connect/headers.js",
+      "size": 1750,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-connect/http-status.js",
+      "size": 3482,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-connect/index.js",
+      "size": 7742,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-connect/parse-timeout.js",
+      "size": 1640,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-connect/query-params.js",
+      "size": 1070,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-connect/request-header.js",
+      "size": 3402,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-connect/trailer-mux.js",
+      "size": 1784,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-connect/transport.js",
+      "size": 13679,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-connect/validate-response.js",
+      "size": 3603,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-connect/version.js",
+      "size": 2794,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc-web/content-type.js",
+      "size": 1708,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc-web/handler-factory.js",
+      "size": 8133,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc-web/headers.js",
+      "size": 2795,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc-web/index.js",
+      "size": 5076,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc-web/request-header.js",
+      "size": 2982,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc-web/trailer.js",
+      "size": 2378,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc-web/transport.js",
+      "size": 15775,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc-web/validate-response.js",
+      "size": 3238,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc/content-type.js",
+      "size": 1546,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc/gen/status_pb.js",
+      "size": 1437,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc/handler-factory.js",
+      "size": 7755,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc/headers.js",
+      "size": 1508,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc/http-status.js",
+      "size": 1891,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc/index.js",
+      "size": 4934,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc/parse-timeout.js",
+      "size": 1895,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc/request-header.js",
+      "size": 2634,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc/trailer-status.js",
+      "size": 5176,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc/transport.js",
+      "size": 12064,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc/validate-response.js",
+      "size": 3267,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol-grpc/validate-trailer.js",
+      "size": 1806,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol/async-iterable.js",
+      "size": 37601,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol/compression.js",
+      "size": 3085,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol/content-type-matcher.js",
+      "size": 1726,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol/create-method-url.js",
+      "size": 1422,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol/envelope.js",
+      "size": 7658,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol/index.js",
+      "size": 12323,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol/invoke-implementation.js",
+      "size": 9431,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol/limit-io.js",
+      "size": 3709,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol/normalize.js",
+      "size": 1894,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol/protocol-handler-factory.js",
+      "size": 679,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol/protocol-headers.js",
+      "size": 2541,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol/run-call.js",
+      "size": 5681,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol/serialization.js",
+      "size": 6097,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol/signals.js",
+      "size": 3560,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol/transport-options.js",
+      "size": 679,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol/universal-fetch.js",
+      "size": 5007,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol/universal-handler-client.js",
+      "size": 3826,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol/universal-handler.js",
+      "size": 6460,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/protocol/universal.js",
+      "size": 2457,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/router-transport.js",
+      "size": 2082,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/router.js",
+      "size": 3234,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/cjs/transport.js",
+      "size": 679,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/any-client.js",
+      "size": 1093,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/call-options.js",
+      "size": 613,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/callback-client.js",
+      "size": 5231,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/code.js",
+      "size": 2758,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/connect-error.js",
+      "size": 5865,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/context-values.js",
+      "size": 1236,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/cors.js",
+      "size": 3634,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/http-headers.js",
+      "size": 1854,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/implementation.js",
+      "size": 2956,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/index.js",
+      "size": 1422,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/interceptor.js",
+      "size": 991,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/promise-client.js",
+      "size": 8146,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-connect/code-string.js",
+      "size": 1688,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-connect/content-type.js",
+      "size": 2509,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-connect/end-stream.js",
+      "size": 4741,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-connect/error-json.js",
+      "size": 5957,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-connect/get-request.js",
+      "size": 2667,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-connect/handler-factory.js",
+      "size": 15007,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-connect/headers.js",
+      "size": 1350,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-connect/http-status.js",
+      "size": 3069,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-connect/index.js",
+      "size": 2021,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-connect/parse-timeout.js",
+      "size": 1462,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-connect/query-params.js",
+      "size": 884,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-connect/request-header.js",
+      "size": 3262,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-connect/trailer-mux.js",
+      "size": 1651,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-connect/transport.js",
+      "size": 13032,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-connect/validate-response.js",
+      "size": 3283,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-connect/version.js",
+      "size": 2305,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc-web/content-type.js",
+      "size": 1511,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc-web/handler-factory.js",
+      "size": 7529,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc-web/headers.js",
+      "size": 1500,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc-web/index.js",
+      "size": 1509,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc-web/request-header.js",
+      "size": 2782,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc-web/trailer.js",
+      "size": 2150,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc-web/transport.js",
+      "size": 14759,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc-web/validate-response.js",
+      "size": 2944,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc/content-type.js",
+      "size": 1349,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc/gen/status_pb.js",
+      "size": 1324,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc/handler-factory.js",
+      "size": 7168,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc/headers.js",
+      "size": 1195,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc/http-status.js",
+      "size": 1676,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc/index.js",
+      "size": 1548,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc/parse-timeout.js",
+      "size": 1717,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc/request-header.js",
+      "size": 2439,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc/trailer-status.js",
+      "size": 4700,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc/transport.js",
+      "size": 11252,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc/validate-response.js",
+      "size": 2919,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol-grpc/validate-trailer.js",
+      "size": 1599,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol/async-iterable.js",
+      "size": 36523,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol/compression.js",
+      "size": 2892,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol/content-type-matcher.js",
+      "size": 1607,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol/create-method-url.js",
+      "size": 1309,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol/envelope.js",
+      "size": 7101,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol/index.js",
+      "size": 2759,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol/invoke-implementation.js",
+      "size": 8988,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol/limit-io.js",
+      "size": 3361,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol/normalize.js",
+      "size": 1732,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol/protocol-handler-factory.js",
+      "size": 613,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol/protocol-headers.js",
+      "size": 2786,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol/run-call.js",
+      "size": 5391,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol/serialization.js",
+      "size": 5538,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol/signals.js",
+      "size": 3289,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol/transport-options.js",
+      "size": 613,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol/universal-fetch.js",
+      "size": 4580,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol/universal-handler-client.js",
+      "size": 3564,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol/universal-handler.js",
+      "size": 6027,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/protocol/universal.js",
+      "size": 2180,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/router-transport.js",
+      "size": 1890,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/router.js",
+      "size": 2995,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/dist/esm/transport.js",
+      "size": 613,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect/package.json",
+      "size": 1620,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/buf.gen.yaml",
+      "size": 341,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/cjs/compression.js",
+      "size": 3894,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/cjs/connect-node-adapter.js",
+      "size": 2851,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/cjs/connect-transport.js",
+      "size": 1169,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/cjs/grpc-transport.js",
+      "size": 1181,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/cjs/grpc-web-transport.js",
+      "size": 1173,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/cjs/http2-session-manager.js",
+      "size": 21862,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/cjs/index.js",
+      "size": 3094,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/cjs/node-error.js",
+      "size": 7082,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/cjs/node-transport-options.js",
+      "size": 2868,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/cjs/node-universal-client.js",
+      "size": 13959,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/cjs/node-universal-handler.js",
+      "size": 11650,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/cjs/node-universal-header.js",
+      "size": 3941,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/cjs/package.json",
+      "size": 20,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/esm/compression.js",
+      "size": 3632,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/esm/connect-node-adapter.js",
+      "size": 2675,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/esm/connect-transport.js",
+      "size": 982,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/esm/grpc-transport.js",
+      "size": 1006,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/esm/grpc-web-transport.js",
+      "size": 984,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/esm/http2-session-manager.js",
+      "size": 21489,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/esm/index.js",
+      "size": 1173,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/esm/node-error.js",
+      "size": 6604,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/esm/node-transport-options.js",
+      "size": 2604,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/esm/node-universal-client.js",
+      "size": 13453,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/esm/node-universal-handler.js",
+      "size": 11272,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/dist/esm/node-universal-header.js",
+      "size": 3766,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/@connectrpc/connect-node/package.json",
+      "size": 691,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/argparse/LICENSE",
+      "size": 12775,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/argparse/argparse.js",
+      "size": 129714,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/argparse/lib/sub.js",
+      "size": 2252,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/argparse/lib/textwrap.js",
+      "size": 17391,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/argparse/package.json",
+      "size": 448,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/LICENSE",
+      "size": 1084,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/CancellationToken.js",
+      "size": 3199,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/CancellationToken.js.map",
+      "size": 5648,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/MemoLazy.js",
+      "size": 1504,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/MemoLazy.js.map",
+      "size": 2756,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/ProgressCallbackTransform.js",
+      "size": 1949,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/ProgressCallbackTransform.js.map",
+      "size": 3693,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/blockMapApi.js",
+      "size": 116,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/blockMapApi.js.map",
+      "size": 403,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/error.js",
+      "size": 255,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/error.js.map",
+      "size": 454,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/httpExecutor.js",
+      "size": 23064,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/httpExecutor.js.map",
+      "size": 42807,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/index.js",
+      "size": 5449,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/index.js.map",
+      "size": 2599,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/objects.js",
+      "size": 3132,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/objects.js.map",
+      "size": 6280,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/publishOptions.js",
+      "size": 2505,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/publishOptions.js.map",
+      "size": 17843,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/retry.js",
+      "size": 941,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/retry.js.map",
+      "size": 1750,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/rfc2253Parser.js",
+      "size": 2264,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/rfc2253Parser.js.map",
+      "size": 4168,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/updateInfo.js",
+      "size": 115,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/updateInfo.js.map",
+      "size": 2338,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/uuid.js",
+      "size": 6393,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/uuid.js.map",
+      "size": 12236,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/xml.js",
+      "size": 3549,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/out/xml.js.map",
+      "size": 6987,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/builder-util-runtime/package.json",
+      "size": 630,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/LICENSE",
+      "size": 11357,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/BrowserManager.js",
+      "size": 22328,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/McpContext.js",
+      "size": 41154,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/McpPage.js",
+      "size": 49256,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/McpResponse.js",
+      "size": 56028,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/McpWorker.js",
+      "size": 2126,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/SlimMcpResponse.js",
+      "size": 643,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/TextSnapshot.js",
+      "size": 14259,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/ToolHandler.js",
+      "size": 19917,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/bin/check-latest-version.js",
+      "size": 1757,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/bin/chrome-devtools-mcp-main.js",
+      "size": 3093,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/bin/chrome-devtools-mcp.js",
+      "size": 942,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/bin/chrome-devtools.js",
+      "size": 8998,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/collectors/PageCollector.js",
+      "size": 12255,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/collectors/ServiceWorkerCollector.js",
+      "size": 6084,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/collectors/constants.js",
+      "size": 172,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/config/ConfigLocator.js",
+      "size": 2532,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/config/ConfigParser.js",
+      "size": 5702,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/config/ConfigWatcher.js",
+      "size": 3191,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/config/ServerConfig.js",
+      "size": 9418,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/config/browser-options.js",
+      "size": 4863,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/config/category-options.js",
+      "size": 2933,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/config/cli-commands.js",
+      "size": 6114,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/config/cli-options.js",
+      "size": 75882,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/config/mcp-options.js",
+      "size": 15941,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/config/puppeteer-options.js",
+      "size": 4135,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/config/tool-options.js",
+      "size": 2718,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/daemon/client.js",
+      "size": 8871,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/daemon/daemon.js",
+      "size": 9450,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/daemon/types.js",
+      "size": 132,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/daemon/utils.js",
+      "size": 5801,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/devtools/DevToolsCommentBridge.js",
+      "size": 5628,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/devtools/DevtoolsUtils.js",
+      "size": 14669,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/devtools/McpHostBindingAdapter.js",
+      "size": 4273,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/devtools/issueDescriptions.js",
+      "size": 1378,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/formatters/CommentFormatter.js",
+      "size": 2238,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/formatters/ConsoleFormatter.js",
+      "size": 12488,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/formatters/CssFormatter.js",
+      "size": 31479,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/formatters/HeapSnapshotFormatter.js",
+      "size": 11035,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/formatters/IssueFormatter.js",
+      "size": 7114,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/formatters/NetworkFormatter.js",
+      "size": 11009,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/formatters/RemoteObjectFormatter.js",
+      "size": 8874,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/formatters/SnapshotFormatter.js",
+      "size": 5911,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/index.js",
+      "size": 17946,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/processors/ChunkedTraceParser.js",
+      "size": 14101,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/processors/HeapSnapshotManager.js",
+      "size": 23319,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/processors/PerformanceTrace.js",
+      "size": 5596,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/telemetry/ClearcutLogger.js",
+      "size": 8855,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/telemetry/WatchdogClient.js",
+      "size": 2154,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/telemetry/errors.js",
+      "size": 750,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/telemetry/flagUtils.js",
+      "size": 3591,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/telemetry/metricsRegistry.js",
+      "size": 2977,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/telemetry/persistence.js",
+      "size": 2881,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/telemetry/transformation.js",
+      "size": 7171,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/telemetry/types.js",
+      "size": 1825,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/telemetry/watchdog/ClearcutSender.js",
+      "size": 7153,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/telemetry/watchdog/main.js",
+      "size": 4172,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/THIRD_PARTY_NOTICES",
+      "size": 193972,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/bundled-packages.json",
+      "size": 327,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/cli.js",
+      "size": 351689,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/devtools-formatter-worker.js",
+      "size": 699208,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/devtools-heap-snapshot-worker.js",
+      "size": 496844,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/index.js",
+      "size": 7855552,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/CoepCoopSandboxedIframeCannotNavigateToCoopPage.md",
+      "size": 306,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/CoepCorpNotSameOrigin.md",
+      "size": 671,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/CoepCorpNotSameOriginAfterDefaultedToSameOriginByCoep.md",
+      "size": 964,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/CoepCorpNotSameSite.md",
+      "size": 493,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/CoepFrameResourceNeedsCoepHeader.md",
+      "size": 485,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/CompatibilityModeQuirks.md",
+      "size": 425,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/CookieAttributeValueExceedsMaxSize.md",
+      "size": 406,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/LowTextContrast.md",
+      "size": 776,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/SameSiteNoneInsecureErrorRead.md",
+      "size": 557,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/SameSiteNoneInsecureErrorSet.md",
+      "size": 612,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/SameSiteNoneInsecureWarnRead.md",
+      "size": 593,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/SameSiteNoneInsecureWarnSet.md",
+      "size": 648,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/SameSiteUnspecifiedLaxAllowUnsafeRead.md",
+      "size": 698,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/SameSiteUnspecifiedLaxAllowUnsafeSet.md",
+      "size": 757,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/bounceTrackingMitigations.md",
+      "size": 271,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/clientHintMetaTagAllowListInvalidOrigin.md",
+      "size": 175,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/clientHintMetaTagModifiedHTML.md",
+      "size": 189,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/connectionAllowlistEmbeddingRequirementNotSatisfied.md",
+      "size": 957,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/connectionAllowlistIFrameAttributeLoosensEmbeddingRequirement.md",
+      "size": 871,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/connectionAllowlistInvalidAllowConnectionAllowlistFrom.md",
+      "size": 865,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/connectionAllowlistInvalidAllowlistItemType.md",
+      "size": 470,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/connectionAllowlistInvalidHeader.md",
+      "size": 439,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/connectionAllowlistInvalidUrlPattern.md",
+      "size": 336,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/connectionAllowlistItemNotInnerList.md",
+      "size": 427,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/connectionAllowlistMoreThanOneList.md",
+      "size": 362,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/connectionAllowlistReportingEndpointNotToken.md",
+      "size": 265,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/cookieCrossSiteRedirectDowngrade.md",
+      "size": 510,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/cookieExcludeDomainNonAscii.md",
+      "size": 530,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/cookieExcludePortMismatch.md",
+      "size": 388,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/cookieExcludeSchemeMismatch.md",
+      "size": 280,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/cookieExcludeThirdPartyPhaseoutRead.md",
+      "size": 388,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/cookieExcludeThirdPartyPhaseoutSet.md",
+      "size": 388,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/cookieWarnDomainNonAscii.md",
+      "size": 544,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/cookieWarnMetadataGrantRead.md",
+      "size": 349,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/cookieWarnMetadataGrantReadOptOut.md",
+      "size": 458,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/cookieWarnMetadataGrantSet.md",
+      "size": 346,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/cookieWarnMetadataGrantSetOptOut.md",
+      "size": 455,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/cookieWarnThirdPartyPhaseoutRead.md",
+      "size": 401,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/cookieWarnThirdPartyPhaseoutSet.md",
+      "size": 400,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/corsAllowCredentialsRequired.md",
+      "size": 537,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/corsDisabledScheme.md",
+      "size": 545,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/corsDisallowedByMode.md",
+      "size": 631,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/corsHeaderDisallowedByPreflightResponse.md",
+      "size": 518,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/corsInvalidHeaderValues.md",
+      "size": 644,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/corsLocalNetworkAccessPermissionDenied.md",
+      "size": 1070,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/corsMethodDisallowedByPreflightResponse.md",
+      "size": 480,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/corsNoCorsRedirectModeNotFollow.md",
+      "size": 335,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/corsOriginMismatch.md",
+      "size": 649,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/corsPreflightResponseInvalid.md",
+      "size": 395,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/corsRedirectContainsCredentials.md",
+      "size": 379,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/corsWildcardOriginNotAllowed.md",
+      "size": 921,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/cspEvalViolation.md",
+      "size": 613,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/cspInlineViolation.md",
+      "size": 606,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/cspTrustedTypesPolicyViolation.md",
+      "size": 618,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/cspTrustedTypesSinkViolation.md",
+      "size": 519,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/cspURLViolation.md",
+      "size": 968,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/deprecation.md",
+      "size": 49,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestAccountsEmptyList.md",
+      "size": 101,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestAccountsHttpNotFound.md",
+      "size": 92,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestAccountsInvalidContentType.md",
+      "size": 99,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestAccountsInvalidResponse.md",
+      "size": 95,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestAccountsNoResponse.md",
+      "size": 82,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestDnsFetchFailed.md",
+      "size": 65,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestDnsInvalidRecord.md",
+      "size": 70,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestEmailVerificationWellKnownHttpNotFound.md",
+      "size": 109,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestEmailVerificationWellKnownInvalidContentType.md",
+      "size": 116,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestEmailVerificationWellKnownInvalidResponse.md",
+      "size": 112,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestEmailVerificationWellKnownNoResponse.md",
+      "size": 99,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestInvalidEmail.md",
+      "size": 73,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestJwksHttpNotFound.md",
+      "size": 88,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestJwksInvalidResponse.md",
+      "size": 91,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestKeyBindingSigningFailed.md",
+      "size": 71,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestRpOriginIsOpaque.md",
+      "size": 79,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenHttpNotFound.md",
+      "size": 89,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenInvalidContentType.md",
+      "size": 91,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenInvalidResponse.md",
+      "size": 84,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenInvalidSdJwt.md",
+      "size": 90,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenMalformedSdJwt.md",
+      "size": 91,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenNoResponse.md",
+      "size": 90,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationKbInvalidAudience.md",
+      "size": 86,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationKbInvalidIssuedAt.md",
+      "size": 87,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationKbInvalidNonce.md",
+      "size": 83,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationKbInvalidSdHash.md",
+      "size": 85,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationKbInvalidTyp.md",
+      "size": 83,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationKbMissingAud.md",
+      "size": 86,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationKbMissingCnf.md",
+      "size": 90,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationKbMissingIat.md",
+      "size": 87,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationKbMissingNonce.md",
+      "size": 83,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationKbMissingSdHash.md",
+      "size": 85,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationKbSignatureFailed.md",
+      "size": 90,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationSdJwtInvalidEmail.md",
+      "size": 78,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationSdJwtInvalidEmailVerified.md",
+      "size": 87,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationSdJwtInvalidHolderKey.md",
+      "size": 77,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationSdJwtInvalidIssuedAt.md",
+      "size": 82,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationSdJwtInvalidIssuer.md",
+      "size": 79,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationSdJwtJwksMissingKeys.md",
+      "size": 76,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationSdJwtMissingCnf.md",
+      "size": 85,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationSdJwtMissingEmail.md",
+      "size": 78,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationSdJwtMissingIat.md",
+      "size": 82,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationSdJwtMissingIss.md",
+      "size": 79,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationSdJwtSignatureFailed.md",
+      "size": 85,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestTokenVerificationSdJwtUnsupportedHeaderAlg.md",
+      "size": 97,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestUserLoggedOut.md",
+      "size": 67,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestWellKnownAccountsEndpointCrossOrigin.md",
+      "size": 105,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestWellKnownHttpNotFound.md",
+      "size": 90,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestWellKnownInvalidContentType.md",
+      "size": 92,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestWellKnownInvalidResponse.md",
+      "size": 85,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestWellKnownIssuanceEndpointCrossOrigin.md",
+      "size": 105,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestWellKnownListEmpty.md",
+      "size": 79,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestWellKnownMissingAccountsEndpoint.md",
+      "size": 97,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestWellKnownMissingIssuanceEndpoint.md",
+      "size": 97,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestWellKnownNoResponse.md",
+      "size": 100,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/emailVerificationRequestWellKnownUnsupportedSigningAlgorithm.md",
+      "size": 107,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestAccountsBlockedByConnectionAllowlist.md",
+      "size": 104,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestAccountsHttpNotFound.md",
+      "size": 59,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestAccountsInvalidResponse.md",
+      "size": 40,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestAccountsNoResponse.md",
+      "size": 74,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestApprovalDeclined.md",
+      "size": 36,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestCanceled.md",
+      "size": 31,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestConfigBlockedByConnectionAllowlist.md",
+      "size": 119,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestErrorFetchingSignin.md",
+      "size": 62,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestErrorIdToken.md",
+      "size": 27,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestIdTokenBlockedByConnectionAllowlist.md",
+      "size": 96,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestIdTokenHttpNotFound.md",
+      "size": 54,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestIdTokenInvalidRequest.md",
+      "size": 40,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestIdTokenInvalidResponse.md",
+      "size": 32,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestIdTokenNoResponse.md",
+      "size": 66,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestInvalidSigninResponse.md",
+      "size": 43,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestManifestHttpNotFound.md",
+      "size": 65,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestManifestInvalidResponse.md",
+      "size": 55,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestManifestNoResponse.md",
+      "size": 89,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestTooManyRequests.md",
+      "size": 76,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthRequestWellKnownBlockedByConnectionAllowlist.md",
+      "size": 106,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthUserInfoRequestInvalidAccountsResponse.md",
+      "size": 63,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthUserInfoRequestInvalidConfigOrWellKnown.md",
+      "size": 76,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthUserInfoRequestNoAccountSharingPermission.md",
+      "size": 99,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthUserInfoRequestNoApiPermission.md",
+      "size": 54,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthUserInfoRequestNoReturningUserFromFetchedAccounts.md",
+      "size": 70,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthUserInfoRequestNotIframe.md",
+      "size": 41,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthUserInfoRequestNotPotentiallyTrustworthy.md",
+      "size": 78,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthUserInfoRequestNotSameOrigin.md",
+      "size": 61,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/federatedAuthUserInfoRequestNotSignedInWithIdp.md",
+      "size": 73,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/fetchingPartitionedBlobURL.md",
+      "size": 410,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/genericBackUINavigationWouldSkipAd.md",
+      "size": 167,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/genericFormAriaLabelledByToNonExistingIdError.md",
+      "size": 337,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/genericFormAutocompleteAttributeEmptyError.md",
+      "size": 218,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/genericFormDuplicateIdForInputError.md",
+      "size": 265,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/genericFormEmptyIdAndNameAttributesForInputError.md",
+      "size": 381,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/genericFormInputAssignedAutocompleteValueToIdOrNameAttributeError.md",
+      "size": 329,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/genericFormInputHasWrongButWellIntendedAutocompleteValueError.md",
+      "size": 242,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/genericFormInputWithNoLabelError.md",
+      "size": 358,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/genericFormLabelForMatchesNonExistingIdError.md",
+      "size": 326,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/genericFormLabelForNameError.md",
+      "size": 305,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/genericFormLabelHasNeitherForNorNestedInputError.md",
+      "size": 225,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/genericFormModelContextMissingToolDescription.md",
+      "size": 361,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/genericFormModelContextMissingToolName.md",
+      "size": 322,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/genericFormModelContextParameterMissingName.md",
+      "size": 295,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/genericFormModelContextParameterMissingTitleAndDescription.md",
+      "size": 378,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/genericFormModelContextRequiredParameterMissingName.md",
+      "size": 325,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/genericGeolocationPromptWithoutUserGesture.md",
+      "size": 468,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/genericNavigationEntryMarkedSkippable.md",
+      "size": 404,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/genericResponseWasBlockedByORB.md",
+      "size": 129,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/heavyAd.md",
+      "size": 841,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/lazyLoadImageZeroSize.md",
+      "size": 590,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/mixedContent.md",
+      "size": 429,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/navigatingPartitionedBlobURL.md",
+      "size": 499,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementActivationDisabled.md",
+      "size": 389,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementActivationDisabledWithOccluder.md",
+      "size": 447,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementActivationDisabledWithOccluderParent.md",
+      "size": 500,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementCspFrameAncestorsMissing.md",
+      "size": 278,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementFencedFrameDisallowed.md",
+      "size": 170,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementFontSizeTooLarge.md",
+      "size": 164,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementFontSizeTooSmall.md",
+      "size": 162,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementGeolocationDeprecated.md",
+      "size": 146,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementInsetBoxShadowUnsupported.md",
+      "size": 185,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementInvalidDisplayStyle.md",
+      "size": 233,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementInvalidSizeValue.md",
+      "size": 253,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementInvalidType.md",
+      "size": 219,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementInvalidTypeActivation.md",
+      "size": 285,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementLowContrast.md",
+      "size": 218,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementNonOpaqueColor.md",
+      "size": 220,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementPaddingBottomUnsupported.md",
+      "size": 268,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementPaddingRightUnsupported.md",
+      "size": 266,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementPermissionsPolicyBlocked.md",
+      "size": 265,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementRegistrationFailed.md",
+      "size": 199,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementRequestInProgress.md",
+      "size": 373,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementSecurityChecksFailed.md",
+      "size": 230,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementTypeNotSupported.md",
+      "size": 296,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/permissionElementUntrustedEvent.md",
+      "size": 395,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/placeholderDescriptionForInvisibleIssues.md",
+      "size": 181,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/propertyRuleInvalidNameIssue.md",
+      "size": 100,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/propertyRuleIssue.md",
+      "size": 157,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/selectElementAccessibilityDisallowedOptGroupChild.md",
+      "size": 587,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/selectElementAccessibilityDisallowedSelectChild.md",
+      "size": 605,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/selectElementAccessibilityInteractiveContentAttributesSelectDescendant.md",
+      "size": 272,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/selectElementAccessibilityInteractiveContentLegendChild.md",
+      "size": 410,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/selectElementAccessibilityInteractiveContentOptionChild.md",
+      "size": 299,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/selectElementAccessibilityNonPhrasingContentOptionChild.md",
+      "size": 471,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/selectivePermissionsIntervention.md",
+      "size": 913,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedArrayBuffer.md",
+      "size": 636,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryUseErrorCrossOriginNoCorsRequest.md",
+      "size": 103,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryUseErrorDictionaryLoadFailure.md",
+      "size": 97,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryUseErrorMatchingDictionaryNotUsed.md",
+      "size": 156,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryUseErrorUnexpectedContentDictionaryHeader.md",
+      "size": 104,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorCossOriginNoCorsRequest.md",
+      "size": 93,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorDisallowedBySettings.md",
+      "size": 49,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorExpiredResponse.md",
+      "size": 126,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorFeatureDisabled.md",
+      "size": 119,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorInsufficientResources.md",
+      "size": 63,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorInvalidMatchField.md",
+      "size": 84,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorInvalidStructuredHeader.md",
+      "size": 82,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorInvalidTTLField.md",
+      "size": 93,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorNavigationRequest.md",
+      "size": 141,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorNoMatchField.md",
+      "size": 76,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorNonIntegerTTLField.md",
+      "size": 85,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorNonListMatchDestField.md",
+      "size": 88,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorNonSecureContext.md",
+      "size": 115,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorNonStringIdField.md",
+      "size": 82,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorNonStringInMatchDestList.md",
+      "size": 98,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorNonStringMatchField.md",
+      "size": 85,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorNonTokenTypeField.md",
+      "size": 83,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorRequestAborted.md",
+      "size": 49,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorShuttingDown.md",
+      "size": 49,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorTooLongIdField.md",
+      "size": 134,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sharedDictionaryWriteErrorUnsupportedType.md",
+      "size": 131,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriInvalidSignatureHeader.md",
+      "size": 661,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriInvalidSignatureInputHeader.md",
+      "size": 762,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriMissingSignatureHeader.md",
+      "size": 464,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriMissingSignatureInputHeader.md",
+      "size": 477,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriSignatureHeaderValueIsIncorrectLength.md",
+      "size": 421,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriSignatureHeaderValueIsNotByteSequence.md",
+      "size": 651,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriSignatureHeaderValueIsParameterized.md",
+      "size": 685,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriSignatureInputHeaderInvalidComponentName.md",
+      "size": 279,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriSignatureInputHeaderInvalidComponentType.md",
+      "size": 524,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriSignatureInputHeaderInvalidDerivedComponentParameter.md",
+      "size": 230,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriSignatureInputHeaderInvalidHeaderComponentParameter.md",
+      "size": 285,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriSignatureInputHeaderInvalidParameter.md",
+      "size": 339,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriSignatureInputHeaderKeyIdLength.md",
+      "size": 505,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriSignatureInputHeaderMissingLabel.md",
+      "size": 343,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriSignatureInputHeaderMissingRequiredParameters.md",
+      "size": 381,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriSignatureInputHeaderValueMissingComponents.md",
+      "size": 352,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriSignatureInputHeaderValueNotInnerList.md",
+      "size": 431,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriValidationFailedIntegrityMismatch.md",
+      "size": 442,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriValidationFailedInvalidLength.md",
+      "size": 260,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriValidationFailedSignatureExpired.md",
+      "size": 295,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/sriValidationFailedSignatureMismatch.md",
+      "size": 386,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/stylesheetLateImport.md",
+      "size": 268,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/stylesheetRequestFailed.md",
+      "size": 76,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/summaryElementAccessibilityInteractiveContentSummaryDescendant.md",
+      "size": 230,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/unencodedDigestIncorrectDigestLength.md",
+      "size": 608,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/unencodedDigestIncorrectDigestType.md",
+      "size": 693,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/unencodedDigestMalformedDictionary.md",
+      "size": 551,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/unencodedDigestUnknownAlgorithm.md",
+      "size": 580,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/webInstallManifestMissingId.md",
+      "size": 209,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/webInstallManifestMissingNameOrShortName.md",
+      "size": 112,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/webInstallManifestParsingOrNetworkError.md",
+      "size": 158,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/webInstallNoManifest.md",
+      "size": 66,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/issue-descriptions/webInstallStartUrlInvalid.md",
+      "size": 82,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/third_party/lighthouse-devtools-mcp-bundle.js",
+      "size": 3676943,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/ToolDefinition.js",
+      "size": 5980,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/categories.js",
+      "size": 1228,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/comments.js",
+      "size": 9443,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/console.js",
+      "size": 3861,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/css.js",
+      "size": 2073,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/emulation.js",
+      "size": 4369,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/extensions.js",
+      "size": 3664,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/input.js",
+      "size": 27684,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/lighthouse.js",
+      "size": 10451,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/memory.js",
+      "size": 22319,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/network.js",
+      "size": 4824,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/pages.js",
+      "size": 16340,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/performance.js",
+      "size": 10400,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/pwa.js",
+      "size": 5395,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/screencast.js",
+      "size": 6796,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/screenshot.js",
+      "size": 13561,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/script.js",
+      "size": 14726,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/slim/tools.js",
+      "size": 3872,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/snapshot.js",
+      "size": 2840,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/thirdPartyDeveloper.js",
+      "size": 3580,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/tools.js",
+      "size": 2488,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/tools/webmcp.js",
+      "size": 2646,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/types.js",
+      "size": 549,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/utils/TaskRunner.js",
+      "size": 4600,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/utils/WaitForHelper.js",
+      "size": 13126,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/utils/bytes.js",
+      "size": 3239,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/utils/check-for-updates.js",
+      "size": 2414,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/utils/disclaimers.js",
+      "size": 1209,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/utils/errorHandling.js",
+      "size": 675,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/utils/files.js",
+      "size": 1969,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/utils/id.js",
+      "size": 349,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/utils/keyboard.js",
+      "size": 4570,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/utils/logger.js",
+      "size": 4242,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/utils/pagination.js",
+      "size": 1598,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/utils/polyfill.js",
+      "size": 464,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/utils/resourceType.js",
+      "size": 885,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/utils/text.js",
+      "size": 1774,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/utils/timeout.js",
+      "size": 463,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/utils/url.js",
+      "size": 9675,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/build/src/version.js",
+      "size": 255,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/package.json",
+      "size": 2658,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/skills/a11y-debugging/SKILL.md",
+      "size": 6042,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/skills/a11y-debugging/references/a11y-snippets.md",
+      "size": 2788,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/skills/chrome-devtools-cli/SKILL.md",
+      "size": 12031,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/skills/chrome-devtools-cli/references/installation.md",
+      "size": 879,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/skills/chrome-devtools/SKILL.md",
+      "size": 4351,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/skills/cookie-debugging/SKILL.md",
+      "size": 10426,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/skills/debug-optimize-lcp/SKILL.md",
+      "size": 6608,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/skills/debug-optimize-lcp/references/elements-and-size.md",
+      "size": 1326,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/skills/debug-optimize-lcp/references/lcp-breakdown.md",
+      "size": 2525,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/skills/debug-optimize-lcp/references/lcp-snippets.md",
+      "size": 2436,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/skills/debug-optimize-lcp/references/optimization-strategies.md",
+      "size": 2154,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/skills/memory-leak-debugging/SKILL.md",
+      "size": 4348,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/skills/memory-leak-debugging/references/common-leaks.md",
+      "size": 1813,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/chrome-devtools-mcp/skills/troubleshooting/SKILL.md",
+      "size": 6876,
+      "unpacked": true
+    },
+    {
+      "path": "node_modules/debug/LICENSE",
+      "size": 1139,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/debug/package.json",
+      "size": 910,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/debug/src/browser.js",
+      "size": 6103,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/debug/src/common.js",
+      "size": 6915,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/debug/src/index.js",
+      "size": 314,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/debug/src/node.js",
+      "size": 4728,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/LICENSE",
+      "size": 1082,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/main.js",
+      "size": 75,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/node.js",
+      "size": 75,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/package.json",
+      "size": 1495,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/preload.js",
+      "size": 106,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/renderer.js",
+      "size": 87,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/core/Buffering.js",
+      "size": 613,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/core/Logger.js",
+      "size": 5471,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/core/scope.js",
+      "size": 854,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/core/transforms/format.js",
+      "size": 4094,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/core/transforms/style.js",
+      "size": 1520,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/core/transforms/transform.js",
+      "size": 372,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/index.js",
+      "size": 513,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/main/ElectronExternalApi.js",
+      "size": 4692,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/main/index.js",
+      "size": 1204,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/main/initialize.js",
+      "size": 2459,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/node/ErrorHandler.js",
+      "size": 3311,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/node/EventLogger.js",
+      "size": 5836,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/node/NodeExternalApi.js",
+      "size": 4951,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/node/createDefaultLogger.js",
+      "size": 1205,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/node/index.js",
+      "size": 290,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/node/packageJson.js",
+      "size": 2349,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/node/transforms/object.js",
+      "size": 2906,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/node/transports/console.js",
+      "size": 2517,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/node/transports/file/File.js",
+      "size": 3299,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/node/transports/file/FileRegistry.js",
+      "size": 1789,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/node/transports/file/NullFile.js",
+      "size": 232,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/node/transports/file/index.js",
+      "size": 4417,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/node/transports/ipc.js",
+      "size": 808,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/node/transports/remote.js",
+      "size": 2114,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/renderer/electron-log-preload.js",
+      "size": 2054,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/renderer/index.js",
+      "size": 2027,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/renderer/lib/RendererErrorHandler.js",
+      "size": 1998,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/renderer/lib/transports/console.js",
+      "size": 2569,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-log/src/renderer/lib/transports/ipc.js",
+      "size": 2701,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/LICENSE",
+      "size": 1084,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/AppAdapter.js",
+      "size": 740,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/AppAdapter.js.map",
+      "size": 1814,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/AppImageUpdater.js",
+      "size": 5675,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/AppImageUpdater.js.map",
+      "size": 9265,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/AppUpdater.js",
+      "size": 33190,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/AppUpdater.js.map",
+      "size": 57020,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/BaseUpdater.js",
+      "size": 6035,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/BaseUpdater.js.map",
+      "size": 10539,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/DebUpdater.js",
+      "size": 3594,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/DebUpdater.js.map",
+      "size": 6061,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/DownloadedUpdateHelper.js",
+      "size": 6907,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/DownloadedUpdateHelper.js.map",
+      "size": 12251,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/ElectronAppAdapter.js",
+      "size": 1180,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/ElectronAppAdapter.js.map",
+      "size": 2289,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/LinuxUpdater.js",
+      "size": 5089,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/LinuxUpdater.js.map",
+      "size": 8236,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/MacUpdater.js",
+      "size": 12866,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/MacUpdater.js.map",
+      "size": 21163,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/NsisUpdater.js",
+      "size": 9416,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/NsisUpdater.js.map",
+      "size": 15024,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/PacmanUpdater.js",
+      "size": 2796,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/PacmanUpdater.js.map",
+      "size": 4838,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/RpmUpdater.js",
+      "size": 2891,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/RpmUpdater.js.map",
+      "size": 5376,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/differentialDownloader/DataSplitter.js",
+      "size": 9396,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/differentialDownloader/DataSplitter.js.map",
+      "size": 16649,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/differentialDownloader/DifferentialDownloader.js",
+      "size": 12517,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/differentialDownloader/DifferentialDownloader.js.map",
+      "size": 21368,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/differentialDownloader/FileWithEmbeddedBlockMapDifferentialDownloader.js",
+      "size": 1861,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/differentialDownloader/FileWithEmbeddedBlockMapDifferentialDownloader.js.map",
+      "size": 3213,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/differentialDownloader/GenericDifferentialDownloader.js",
+      "size": 524,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/differentialDownloader/GenericDifferentialDownloader.js.map",
+      "size": 709,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/differentialDownloader/ProgressDifferentialDownloadCallbackTransform.js",
+      "size": 3824,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/differentialDownloader/ProgressDifferentialDownloadCallbackTransform.js.map",
+      "size": 6590,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/differentialDownloader/downloadPlanBuilder.js",
+      "size": 5517,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/differentialDownloader/downloadPlanBuilder.js.map",
+      "size": 10248,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/differentialDownloader/multipleRangeDownloader.js",
+      "size": 5066,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/differentialDownloader/multipleRangeDownloader.js.map",
+      "size": 9247,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/electronHttpExecutor.js",
+      "size": 3258,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/electronHttpExecutor.js.map",
+      "size": 5547,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/main.js",
+      "size": 4494,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/main.js.map",
+      "size": 4427,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/providerFactory.js",
+      "size": 3363,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/providerFactory.js.map",
+      "size": 5450,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/providers/BitbucketProvider.js",
+      "size": 1969,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/providers/BitbucketProvider.js.map",
+      "size": 3454,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/providers/GenericProvider.js",
+      "size": 2252,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/providers/GenericProvider.js.map",
+      "size": 3777,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/providers/GitHubProvider.js",
+      "size": 11423,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/providers/GitHubProvider.js.map",
+      "size": 19391,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/providers/GitLabProvider.js",
+      "size": 13940,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/providers/GitLabProvider.js.map",
+      "size": 22832,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/providers/KeygenProvider.js",
+      "size": 2205,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/providers/KeygenProvider.js.map",
+      "size": 3892,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/providers/PrivateGitHubProvider.js",
+      "size": 4378,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/providers/PrivateGitHubProvider.js.map",
+      "size": 8136,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/providers/Provider.js",
+      "size": 6002,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/providers/Provider.js.map",
+      "size": 11692,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/types.js",
+      "size": 1551,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/types.js.map",
+      "size": 3619,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/util.js",
+      "size": 1278,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/util.js.map",
+      "size": 2040,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/windowsExecutableCodeSignatureVerifier.js",
+      "size": 7539,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/out/windowsExecutableCodeSignatureVerifier.js.map",
+      "size": 11364,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/electron-updater/package.json",
+      "size": 1037,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/LICENSE",
+      "size": 1084,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/copy/copy-sync.js",
+      "size": 5776,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/copy/copy.js",
+      "size": 7756,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/copy/index.js",
+      "size": 147,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/empty/index.js",
+      "size": 747,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/ensure/file.js",
+      "size": 1709,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/ensure/index.js",
+      "size": 542,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/ensure/link.js",
+      "size": 1652,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/ensure/symlink-paths.js",
+      "size": 3374,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/ensure/symlink-type.js",
+      "size": 694,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/ensure/symlink.js",
+      "size": 2522,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/fs/index.js",
+      "size": 3373,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/index.js",
+      "size": 358,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/json/index.js",
+      "size": 508,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/json/jsonfile.js",
+      "size": 238,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/json/output-json-sync.js",
+      "size": 276,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/json/output-json.js",
+      "size": 277,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/mkdirs/index.js",
+      "size": 328,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/mkdirs/make-dir.js",
+      "size": 545,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/mkdirs/utils.js",
+      "size": 1655,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/move/index.js",
+      "size": 147,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/move/move-sync.js",
+      "size": 1485,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/move/move.js",
+      "size": 2010,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/output-file/index.js",
+      "size": 947,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/path-exists/index.js",
+      "size": 263,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/remove/index.js",
+      "size": 489,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/remove/rimraf.js",
+      "size": 7443,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/util/stat.js",
+      "size": 5226,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/lib/util/utimes.js",
+      "size": 615,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/fs-extra/package.json",
+      "size": 950,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/graceful-fs/LICENSE",
+      "size": 791,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/graceful-fs/clone.js",
+      "size": 496,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/graceful-fs/graceful-fs.js",
+      "size": 12680,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/graceful-fs/legacy-streams.js",
+      "size": 2655,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/graceful-fs/package.json",
+      "size": 600,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/graceful-fs/polyfills.js",
+      "size": 10141,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/LICENSE",
+      "size": 1084,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/bin/js-yaml.js",
+      "size": 2658,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/dist/js-yaml.js",
+      "size": 131632,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/dist/js-yaml.js.map",
+      "size": 191323,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/dist/js-yaml.min.js",
+      "size": 43644,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/dist/js-yaml.min.js.map",
+      "size": 179668,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/dist/js-yaml.mjs",
+      "size": 104118,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/dist/js-yaml.mjs.map",
+      "size": 183595,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/index.js",
+      "size": 1585,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/common.js",
+      "size": 1094,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/dumper.js",
+      "size": 30967,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/exception.js",
+      "size": 1285,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/index_vite_proxy.tmp.mjs",
+      "size": 434,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/loader.js",
+      "size": 50952,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/schema.js",
+      "size": 3257,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/schema/core.js",
+      "size": 284,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/schema/default.js",
+      "size": 534,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/schema/failsafe.js",
+      "size": 274,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/schema/json.js",
+      "size": 519,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/snippet.js",
+      "size": 3063,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/type.js",
+      "size": 1736,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/type/binary.js",
+      "size": 2853,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/type/bool.js",
+      "size": 967,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/type/float.js",
+      "size": 2485,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/type/int.js",
+      "size": 3318,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/type/map.js",
+      "size": 188,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/type/merge.js",
+      "size": 229,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/type/null.js",
+      "size": 791,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/type/omap.js",
+      "size": 1036,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/type/pairs.js",
+      "size": 1031,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/type/seq.js",
+      "size": 189,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/type/set.js",
+      "size": 547,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/type/str.js",
+      "size": 187,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/lib/type/timestamp.js",
+      "size": 2364,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/js-yaml/package.json",
+      "size": 1357,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/jsonfile/LICENSE",
+      "size": 1110,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/jsonfile/index.js",
+      "size": 2014,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/jsonfile/package.json",
+      "size": 558,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/jsonfile/utils.js",
+      "size": 613,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/lazy-val/out/main.js",
+      "size": 605,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/lazy-val/out/main.js.map",
+      "size": 1156,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/lazy-val/package.json",
+      "size": 330,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/lodash.escaperegexp/LICENSE",
+      "size": 1951,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/lodash.escaperegexp/index.js",
+      "size": 4398,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/lodash.escaperegexp/package.json",
+      "size": 356,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/lodash.isequal/LICENSE",
+      "size": 1950,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/lodash.isequal/index.js",
+      "size": 49598,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/lodash.isequal/package.json",
+      "size": 346,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/ms/index.js",
+      "size": 3024,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/ms/license.md",
+      "size": 1079,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/ms/package.json",
+      "size": 497,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/sax/LICENSE.md",
+      "size": 1552,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/sax/lib/sax.js",
+      "size": 50818,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/sax/package.json",
+      "size": 565,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/LICENSE",
+      "size": 765,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/bin/semver.js",
+      "size": 4748,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/classes/comparator.js",
+      "size": 3631,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/classes/index.js",
+      "size": 143,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/classes/range.js",
+      "size": 14977,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/classes/semver.js",
+      "size": 9480,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/clean.js",
+      "size": 205,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/cmp.js",
+      "size": 961,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/coerce.js",
+      "size": 2004,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/compare-build.js",
+      "size": 281,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/compare-loose.js",
+      "size": 132,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/compare.js",
+      "size": 170,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/diff.js",
+      "size": 1423,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/eq.js",
+      "size": 126,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/gt.js",
+      "size": 124,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/gte.js",
+      "size": 127,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/inc.js",
+      "size": 478,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/lt.js",
+      "size": 124,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/lte.js",
+      "size": 127,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/major.js",
+      "size": 136,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/minor.js",
+      "size": 136,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/neq.js",
+      "size": 128,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/parse.js",
+      "size": 331,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/patch.js",
+      "size": 136,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/prerelease.js",
+      "size": 234,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/rcompare.js",
+      "size": 132,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/rsort.js",
+      "size": 163,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/satisfies.js",
+      "size": 247,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/sort.js",
+      "size": 161,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/functions/valid.js",
+      "size": 176,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/index.js",
+      "size": 2630,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/internal/constants.js",
+      "size": 873,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/internal/debug.js",
+      "size": 240,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/internal/identifiers.js",
+      "size": 525,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/internal/lrucache.js",
+      "size": 802,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/internal/parse-options.js",
+      "size": 338,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/internal/re.js",
+      "size": 8138,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/package.json",
+      "size": 1350,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/preload.js",
+      "size": 83,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/range.bnf",
+      "size": 619,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/ranges/gtr.js",
+      "size": 231,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/ranges/intersects.js",
+      "size": 224,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/ranges/ltr.js",
+      "size": 227,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/ranges/max-satisfying.js",
+      "size": 593,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/ranges/min-satisfying.js",
+      "size": 591,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/ranges/min-version.js",
+      "size": 1514,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/ranges/outside.js",
+      "size": 2204,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/ranges/simplify.js",
+      "size": 1355,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/ranges/subset.js",
+      "size": 7524,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/ranges/to-comparators.js",
+      "size": 282,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/semver/ranges/valid.js",
+      "size": 326,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/tiny-typed-emitter/LICENSE",
+      "size": 1104,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/tiny-typed-emitter/lib/index.js",
+      "size": 132,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/tiny-typed-emitter/package.json",
+      "size": 395,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/universalify/LICENSE",
+      "size": 1100,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/universalify/index.js",
+      "size": 706,
+      "unpacked": false
+    },
+    {
+      "path": "node_modules/universalify/package.json",
+      "size": 618,
+      "unpacked": false
+    },
+    {
+      "path": "dist/__mocks__/electron-log/main.js",
+      "size": 522,
+      "unpacked": false
+    },
+    {
+      "path": "dist/__mocks__/electron-updater.js",
+      "size": 1026,
+      "unpacked": false
+    },
+    {
+      "path": "dist/__mocks__/electron.js",
+      "size": 15113,
+      "unpacked": false
+    },
+    {
+      "path": "dist/actuator/index.js",
+      "size": 2814,
+      "unpacked": false
+    },
+    {
+      "path": "dist/actuator/mainClient.js",
+      "size": 3312,
+      "unpacked": false
+    },
+    {
+      "path": "dist/actuator/nodeTransport.js",
+      "size": 2329,
+      "unpacked": false
+    },
+    {
+      "path": "dist/actuator/rendererProxy.js",
+      "size": 14792,
+      "unpacked": false
+    },
+    {
+      "path": "dist/appChannel.js",
+      "size": 401,
+      "unpacked": false
+    },
+    {
+      "path": "dist/authBootstrap.js",
+      "size": 17373,
+      "unpacked": false
+    },
+    {
+      "path": "dist/beyondcorpPac.js",
+      "size": 12393,
+      "unpacked": false
+    },
+    {
+      "path": "dist/browserStream/browserViewerHandler.js",
+      "size": 41380,
+      "unpacked": false
+    },
+    {
+      "path": "dist/browserStream/browserViewerTabDriver.js",
+      "size": 17836,
+      "unpacked": false
+    },
+    {
+      "path": "dist/browserStream/browserViewerTabSnapshot.js",
+      "size": 23758,
+      "unpacked": false
+    },
+    {
+      "path": "dist/browserStream/browserViewerUrlPolicy.js",
+      "size": 15913,
+      "unpacked": false
+    },
+    {
+      "path": "dist/browserStream/capturePage.js",
+      "size": 23766,
+      "unpacked": false
+    },
+    {
+      "path": "dist/browserStream/capturePreload.js",
+      "size": 2540,
+      "unpacked": false
+    },
+    {
+      "path": "dist/browserStream/captureWindow.js",
+      "size": 24845,
+      "unpacked": false
+    },
+    {
+      "path": "dist/cablev2.js",
+      "size": 78667,
+      "unpacked": false
+    },
+    {
+      "path": "dist/catcherChannels.js",
+      "size": 1030,
+      "unpacked": false
+    },
+    {
+      "path": "dist/catcherPreload.js",
+      "size": 15280,
+      "unpacked": false
+    },
+    {
+      "path": "dist/chromeCookieCdp.js",
+      "size": 14354,
+      "unpacked": false
+    },
+    {
+      "path": "dist/chromeCookieDecrypt.js",
+      "size": 10220,
+      "unpacked": false
+    },
+    {
+      "path": "dist/chromeCookieImportIpc.js",
+      "size": 8309,
+      "unpacked": false
+    },
+    {
+      "path": "dist/chromeCookieImporter.js",
+      "size": 14556,
+      "unpacked": false
+    },
+    {
+      "path": "dist/chromeCookieSqlite.js",
+      "size": 8128,
+      "unpacked": false
+    },
+    {
+      "path": "dist/chromeCookieWriter.js",
+      "size": 12017,
+      "unpacked": false
+    },
+    {
+      "path": "dist/chromePaths.js",
+      "size": 3394,
+      "unpacked": false
+    },
+    {
+      "path": "dist/chromeProfileGate.js",
+      "size": 16909,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/actuatorGrants.js",
+      "size": 3925,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/appConsent.js",
+      "size": 7807,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/appIconCache.js",
+      "size": 23066,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/appIconFormat.js",
+      "size": 5227,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/appIdCodec.js",
+      "size": 6965,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/appPolicyHooks.js",
+      "size": 4460,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/appPolicyStore.js",
+      "size": 15071,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/appTiers.js",
+      "size": 5489,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/browserDeniedNotice.js",
+      "size": 20221,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/computerTray.js",
+      "size": 7967,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/desktopHelper.js",
+      "size": 30258,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/desktopHelperContract.js",
+      "size": 1795,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/desktopHelperDriver.js",
+      "size": 121398,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/desktopTrayController.js",
+      "size": 17126,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/fgStage.js",
+      "size": 144393,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/gate.js",
+      "size": 8665,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/hubWindowSpace.js",
+      "size": 15323,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/idleProbe.js",
+      "size": 1525,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/index.js",
+      "size": 54361,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/overlay.js",
+      "size": 3261,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/permissionGuide.js",
+      "size": 13438,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/permissions.js",
+      "size": 3515,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/permissionsIpc.js",
+      "size": 24119,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/previewIpc.js",
+      "size": 19246,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/previewViewers.js",
+      "size": 14154,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/screenLock.js",
+      "size": 1135,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computer/scriptJailRunner.js",
+      "size": 3109,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computerActuator/appAdmission.js",
+      "size": 6195,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computerActuator/axDiff.js",
+      "size": 17091,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computerActuator/computerActuatorHandler.js",
+      "size": 557218,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computerActuator/computerOps.js",
+      "size": 53276,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computerActuator/driver/backgroundDriver.js",
+      "size": 1884,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computerActuator/driver/computerDriver.js",
+      "size": 1400,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computerActuator/driver/errors.js",
+      "size": 18645,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computerActuator/driver/index.js",
+      "size": 2174,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computerActuator/fakeComputerDriver.js",
+      "size": 28329,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computerActuator/index.js",
+      "size": 6361,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computerActuator/intentFacade.js",
+      "size": 43582,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computerActuator/intentMediator.js",
+      "size": 75304,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computerActuator/intentPolicy.js",
+      "size": 53306,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computerActuator/occludedFreezePolicy.js",
+      "size": 12250,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computerActuator/parkedOps.js",
+      "size": 32362,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computerActuator/registerComputerActuator.js",
+      "size": 4119,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computerActuator/scriptJailRunner.js",
+      "size": 29262,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computerActuator/scriptMediator.js",
+      "size": 85389,
+      "unpacked": false
+    },
+    {
+      "path": "dist/computerActuator/scriptRunner.js",
+      "size": 28004,
+      "unpacked": false
+    },
+    {
+      "path": "dist/constants.js",
+      "size": 1438,
+      "unpacked": false
+    },
+    {
+      "path": "dist/customScheme.js",
+      "size": 4858,
+      "unpacked": false
+    },
+    {
+      "path": "dist/customWindowControls.js",
+      "size": 3968,
+      "unpacked": false
+    },
+    {
+      "path": "dist/debugConsole.js",
+      "size": 1090,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/activityThrottle.js",
+      "size": 2850,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/actuatorClient.js",
+      "size": 1371,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/agentCursor.js",
+      "size": 2072,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/appLock.js",
+      "size": 35915,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/colors.js",
+      "size": 2108,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/config.js",
+      "size": 4279,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/finalScreenshots.js",
+      "size": 29006,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/frames.js",
+      "size": 7225,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/host.js",
+      "size": 112295,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/index.js",
+      "size": 2045,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/localPreviewPort.js",
+      "size": 8447,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/main.js",
+      "size": 8061,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/pairing.js",
+      "size": 8244,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/previewManager.js",
+      "size": 100964,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/protocol.js",
+      "size": 6364,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/rtcSender.js",
+      "size": 70525,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/rtcTransport.js",
+      "size": 5386,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/scriptSelftest.js",
+      "size": 5787,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/takeovers.js",
+      "size": 3659,
+      "unpacked": false
+    },
+    {
+      "path": "dist/desktopHost/viewerHandler.js",
+      "size": 13431,
+      "unpacked": false
+    },
+    {
+      "path": "dist/deviceChooser.js",
+      "size": 15633,
+      "unpacked": false
+    },
+    {
+      "path": "dist/externalUrl.js",
+      "size": 4294,
+      "unpacked": false
+    },
+    {
+      "path": "dist/faviconStore.js",
+      "size": 4298,
+      "unpacked": false
+    },
+    {
+      "path": "dist/guestAgentControl.js",
+      "size": 3590,
+      "unpacked": false
+    },
+    {
+      "path": "dist/guestCrossSiteCredentials.js",
+      "size": 10327,
+      "unpacked": false
+    },
+    {
+      "path": "dist/guestDebugger.js",
+      "size": 1669,
+      "unpacked": false
+    },
+    {
+      "path": "dist/guestDialogController.js",
+      "size": 39035,
+      "unpacked": false
+    },
+    {
+      "path": "dist/guestFileAttachment.js",
+      "size": 22548,
+      "unpacked": false
+    },
+    {
+      "path": "dist/guestFileChooserController.js",
+      "size": 17327,
+      "unpacked": false
+    },
+    {
+      "path": "dist/guestFrameBridge.js",
+      "size": 22976,
+      "unpacked": false
+    },
+    {
+      "path": "dist/guestFramePolicy.js",
+      "size": 15075,
+      "unpacked": false
+    },
+    {
+      "path": "dist/guestNetworkController.js",
+      "size": 16792,
+      "unpacked": false
+    },
+    {
+      "path": "dist/guestNetworkSanitizer.js",
+      "size": 46430,
+      "unpacked": false
+    },
+    {
+      "path": "dist/guestPermissionPolicy.js",
+      "size": 7154,
+      "unpacked": false
+    },
+    {
+      "path": "dist/guestPromptController.js",
+      "size": 11959,
+      "unpacked": false
+    },
+    {
+      "path": "dist/guestRequestHeaders.js",
+      "size": 1995,
+      "unpacked": false
+    },
+    {
+      "path": "dist/guestWebMcpController.js",
+      "size": 17969,
+      "unpacked": false
+    },
+    {
+      "path": "dist/hostBridgeServer.js",
+      "size": 8578,
+      "unpacked": false
+    },
+    {
+      "path": "dist/hubWindows.js",
+      "size": 751,
+      "unpacked": false
+    },
+    {
+      "path": "dist/hubZoom.js",
+      "size": 3182,
+      "unpacked": false
+    },
+    {
+      "path": "dist/ideInstall/constants.js",
+      "size": 5457,
+      "unpacked": false
+    },
+    {
+      "path": "dist/ideInstall/index.js",
+      "size": 2734,
+      "unpacked": false
+    },
+    {
+      "path": "dist/ideInstall/service.js",
+      "size": 8342,
+      "unpacked": false
+    },
+    {
+      "path": "dist/ideInstall/wizard.js",
+      "size": 6579,
+      "unpacked": false
+    },
+    {
+      "path": "dist/ideInstall/wizardHtml.js",
+      "size": 6676,
+      "unpacked": false
+    },
+    {
+      "path": "dist/ideInstall/wizardPreload.js",
+      "size": 879,
+      "unpacked": false
+    },
+    {
+      "path": "dist/ipcHandlers.js",
+      "size": 52573,
+      "unpacked": false
+    },
+    {
+      "path": "dist/isolatedWorldExec.js",
+      "size": 12894,
+      "unpacked": false
+    },
+    {
+      "path": "dist/keybindings.js",
+      "size": 1549,
+      "unpacked": false
+    },
+    {
+      "path": "dist/languageServer.js",
+      "size": 25382,
+      "unpacked": false
+    },
+    {
+      "path": "dist/loadingOverlay.js",
+      "size": 7576,
+      "unpacked": false
+    },
+    {
+      "path": "dist/loginShellEnv.js",
+      "size": 10967,
+      "unpacked": false
+    },
+    {
+      "path": "dist/loginShellEnvReads.js",
+      "size": 2336,
+      "unpacked": false
+    },
+    {
+      "path": "dist/loginShellPolicy.js",
+      "size": 1472,
+      "unpacked": false
+    },
+    {
+      "path": "dist/lsDefaults.js",
+      "size": 1166,
+      "unpacked": false
+    },
+    {
+      "path": "dist/main.js",
+      "size": 48487,
+      "unpacked": false
+    },
+    {
+      "path": "dist/mcpAppViewPreload.js",
+      "size": 1564,
+      "unpacked": false
+    },
+    {
+      "path": "dist/mcpAppViews.js",
+      "size": 20960,
+      "unpacked": false
+    },
+    {
+      "path": "dist/mendelFlagSync.js",
+      "size": 15098,
+      "unpacked": false
+    },
+    {
+      "path": "dist/menu.js",
+      "size": 15349,
+      "unpacked": false
+    },
+    {
+      "path": "dist/nodeWrapper.js",
+      "size": 2726,
+      "unpacked": false
+    },
+    {
+      "path": "dist/paths.js",
+      "size": 5597,
+      "unpacked": false
+    },
+    {
+      "path": "dist/preload.js",
+      "size": 104140,
+      "unpacked": false
+    },
+    {
+      "path": "dist/proto/actuator_pb.js",
+      "size": 15941,
+      "unpacked": false
+    },
+    {
+      "path": "dist/proto/browser_viewer_pb.js",
+      "size": 15784,
+      "unpacked": false
+    },
+    {
+      "path": "dist/proto/computer_payload_pb.js",
+      "size": 43749,
+      "unpacked": false
+    },
+    {
+      "path": "dist/proto/computer_viewer_pb.js",
+      "size": 5013,
+      "unpacked": false
+    },
+    {
+      "path": "dist/proto/host_bridge_pb.js",
+      "size": 3211,
+      "unpacked": false
+    },
+    {
+      "path": "dist/provisionSplash.js",
+      "size": 3003,
+      "unpacked": false
+    },
+    {
+      "path": "dist/qrEncoder.js",
+      "size": 36335,
+      "unpacked": false
+    },
+    {
+      "path": "dist/redirects.js",
+      "size": 5931,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/bootstrapProtocol.js",
+      "size": 7717,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/bootstrapScript.js",
+      "size": 68293,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/connectionInputs.js",
+      "size": 2315,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/disconnectedPage.js",
+      "size": 8242,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/hostQuestions.js",
+      "size": 6116,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/hostStores.js",
+      "size": 7925,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/localNetwork.js",
+      "size": 5843,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/pausableTimeout.js",
+      "size": 1008,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/privateDir.js",
+      "size": 3892,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/remoteIpcChannels.js",
+      "size": 1829,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/remoteLsArgs.js",
+      "size": 1296,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/remoteManager.js",
+      "size": 71816,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/remoteSidecars.js",
+      "size": 11775,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/remoteWindowSecurity.js",
+      "size": 13604,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/serverArtifacts.js",
+      "size": 3047,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/serverVersion.js",
+      "size": 1065,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/signInCallback.js",
+      "size": 11812,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/signInReturn.js",
+      "size": 1693,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/signInUrls.js",
+      "size": 12577,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/sshArgs.js",
+      "size": 16040,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/sshAskpass.js",
+      "size": 13595,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/sshBridge.js",
+      "size": 6315,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/sshConfigHosts.js",
+      "size": 22319,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/sshConnection.js",
+      "size": 70899,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/sshDestination.js",
+      "size": 10176,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/sshErrorText.js",
+      "size": 2881,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/sshPromptPreload.js",
+      "size": 2164,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/sshPrompts.js",
+      "size": 22175,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/sshRecentHosts.js",
+      "size": 5227,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/sshWindowRestore.js",
+      "size": 14435,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/transport.js",
+      "size": 3243,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/types.js",
+      "size": 2316,
+      "unpacked": false
+    },
+    {
+      "path": "dist/remote/windowBackends.js",
+      "size": 2279,
+      "unpacked": false
+    },
+    {
+      "path": "dist/scriptJail.js",
+      "size": 98155,
+      "unpacked": false
+    },
+    {
+      "path": "dist/scriptJailLockdown.js",
+      "size": 9148,
+      "unpacked": false
+    },
+    {
+      "path": "dist/scriptJailPreload.js",
+      "size": 1165,
+      "unpacked": false
+    },
+    {
+      "path": "dist/services/settingsService.js",
+      "size": 2479,
+      "unpacked": false
+    },
+    {
+      "path": "dist/siteSuffixes.js",
+      "size": 6004,
+      "unpacked": false
+    },
+    {
+      "path": "dist/storage.js",
+      "size": 11420,
+      "unpacked": false
+    },
+    {
+      "path": "dist/test/helpers.js",
+      "size": 941,
+      "unpacked": false
+    },
+    {
+      "path": "dist/tray.js",
+      "size": 7462,
+      "unpacked": false
+    },
+    {
+      "path": "dist/types.js",
+      "size": 985,
+      "unpacked": false
+    },
+    {
+      "path": "dist/updater.js",
+      "size": 16390,
+      "unpacked": false
+    },
+    {
+      "path": "dist/utils.js",
+      "size": 64704,
+      "unpacked": false
+    },
+    {
+      "path": "dist/vendor/actuator/actuatorClient.js",
+      "size": 57437,
+      "unpacked": false
+    },
+    {
+      "path": "dist/vendor/actuator/actuatorHandler.js",
+      "size": 341,
+      "unpacked": false
+    },
+    {
+      "path": "dist/vendor/actuator/backoff.js",
+      "size": 6775,
+      "unpacked": false
+    },
+    {
+      "path": "dist/vendor/actuator/index.js",
+      "size": 2813,
+      "unpacked": false
+    },
+    {
+      "path": "dist/vendor/actuator/limits.js",
+      "size": 6235,
+      "unpacked": false
+    },
+    {
+      "path": "dist/wcvBrowserRegistry.js",
+      "size": 101224,
+      "unpacked": false
+    },
+    {
+      "path": "dist/wcvIpcHandlers.js",
+      "size": 36208,
+      "unpacked": false
+    },
+    {
+      "path": "dist/wcvZOrderController.js",
+      "size": 165630,
+      "unpacked": false
+    },
+    {
+      "path": "dist/webauthn.js",
+      "size": 11082,
+      "unpacked": false
+    },
+    {
+      "path": "dist/webviewBrowser.js",
+      "size": 138522,
+      "unpacked": false
+    },
+    {
+      "path": "dist/webviewCookieSites.js",
+      "size": 11474,
+      "unpacked": false
+    },
+    {
+      "path": "dist/webviewDownloadRouting.js",
+      "size": 40323,
+      "unpacked": false
+    },
+    {
+      "path": "dist/webviewPopupSecurity.js",
+      "size": 5594,
+      "unpacked": false
+    },
+    {
+      "path": "dist/webviewPromptPreload.js",
+      "size": 8756,
+      "unpacked": false
+    },
+    {
+      "path": "dist/webviewSecurityState.js",
+      "size": 30249,
+      "unpacked": false
+    },
+    {
+      "path": "dist/webviewUploadValidation.js",
+      "size": 16280,
+      "unpacked": false
+    },
+    {
+      "path": "dist/webviewWebAuthnPreload.js",
+      "size": 22155,
+      "unpacked": false
+    },
+    {
+      "path": "dist/windowState.js",
+      "size": 19112,
+      "unpacked": false
+    },
+    {
+      "path": "dist/wsl.js",
+      "size": 28915,
+      "unpacked": false
+    },
+    {
+      "path": "dist/customPatches.js",
+      "size": 129178,
+      "unpacked": false
+    },
+    {
+      "path": "icon.ico",
+      "size": 184271,
+      "unpacked": true
+    },
+    {
+      "path": "icon.png",
+      "size": 53271,
+      "unpacked": false
+    },
+    {
+      "path": "package.json",
+      "size": 612,
+      "unpacked": false
+    },
+    {
+      "path": "trayTemplate.png",
+      "size": 355,
+      "unpacked": false
+    },
+    {
+      "path": "trayTemplate@2x.png",
+      "size": 651,
+      "unpacked": false
+    }
+  ]
+}

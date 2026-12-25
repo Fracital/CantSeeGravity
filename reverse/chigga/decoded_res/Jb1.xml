@@ -1,0 +1,4 @@
+<LinearLayout android:orientation="1" android:layout_width="-1" android:layout_height="-2">
+  <com.google.android.libraries.onegoogle.account.particle.AccountParticle android:id="@id/account_list_item_particle (0x7f0a0034)" android:background="?attr/selectableItemBackground (0x7f040578)" android:layout_width="-1" android:layout_height="-2" />
+  <FrameLayout android:id="@id/account_list_item_critical_alert_container (0x7f0a0033)" android:focusable="false" android:visibility="2" android:layout_width="-1" android:layout_height="-2" android:importantForAccessibility="4" android:layout_marginVertical="@dimen/account_list_item_critical_alert_vertical_spacing (0x7f070052)" android:paddingHorizontal="@dimen/account_list_item_critical_alert_horizontal_padding (0x7f070051)" />
+</LinearLayout>

@@ -1,0 +1,36 @@
+# Build artifacts
+build/
+build-*/
+cmake-build-*/
+dist/
+*.o
+*.a
+*.so
+*.exe
+*.wasm
+
+# Large extracted/binary reverse-engineering dumps (regenerable via tools/)
+parity/reverse/asar/
+parity/reverse/bundles/
+parity/reverse/language_server/proto_descriptors/
+parity/reverse/language_server/go_functions_relevant.txt
+parity/assets/fetched/
+reverse/chigga/apkm/
+reverse/brave/
+*.apk
+*.aab
+reverse/chigga/apkm/
+reverse/chigga/unpacked/
+reverse/chigga/dex/
+reverse/chigga/jadx/
+reverse/brave/go-sync/
+reverse/brave/brave-core/
+*.apk
+*.apkm
+*.aab
+*.dex
+
+# Local runtime state
+*.log
+*.tmp
+.DS_Store

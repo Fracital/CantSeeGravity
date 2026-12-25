@@ -1,0 +1,72 @@
+{
+  "id": "13_header_more_menu",
+  "trigger": {
+    "text": "",
+    "label": "More actions",
+    "x": 1743,
+    "y": 20,
+    "w": 28,
+    "h": 28
+  },
+  "diff": {
+    "addedCount": 4,
+    "removedCount": 0,
+    "movedCount": 1,
+    "added": [
+      {
+        "sig": "div|presentation||",
+        "tag": "div",
+        "role": "presentation",
+        "x": 1577,
+        "y": 38,
+        "w": 180,
+        "h": 37
+      },
+      {
+        "sig": "div|menu||",
+        "tag": "div",
+        "role": "menu",
+        "x": 1577,
+        "y": 38,
+        "w": 180,
+        "h": 37
+      },
+      {
+        "sig": "div|group||",
+        "tag": "div",
+        "role": "group",
+        "x": 1582,
+        "y": 43,
+        "w": 170,
+        "h": 27
+      },
+      {
+        "sig": "div|menuitem||",
+        "tag": "div",
+        "role": "menuitem",
+        "x": 1582,
+        "y": 43,
+        "w": 170,
+        "h": 27
+      }
+    ],
+    "removed": [],
+    "moved": [
+      {
+        "sig": "span|||Plugins",
+        "before": {
+          "x": 42,
+          "y": 118,
+          "w": 45,
+          "h": 20
+        },
+        "after": {
+          "x": 1610,
+          "y": 47,
+          "w": 43,
+          "h": 19
+        }
+      }
+    ]
+  }
+}

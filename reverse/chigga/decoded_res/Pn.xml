@@ -1,0 +1,4 @@
+<set android:interpolator="@interpolator/fast_out_slow_in (0x7f0c0006)" android:shareInterpolator="true" android:ordering="0">
+  <scale android:duration="200" android:pivotX="frac:0x40000030" android:pivotY="frac:0x00000000" android:fromXScale="1" android:toXScale="1" android:fromYScale="0" android:toYScale="1" />
+  <alpha android:duration="100" android:startOffset="100" android:fromAlpha="0" android:toAlpha="1" />
+</set>

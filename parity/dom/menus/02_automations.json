@@ -1,0 +1,17 @@
+{
+  "trigger": {
+    "idx": 1,
+    "ariaLabel": "",
+    "title": "",
+    "text": "Automations",
+    "x": 128,
+    "y": 92,
+    "w": 240,
+    "h": 32,
+    "visible": true
+  },
+  "overlay": {
+    "count": 0,
+    "nodes": []
+  }
+}

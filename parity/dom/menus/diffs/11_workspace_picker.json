@@ -1,0 +1,312 @@
+{
+  "id": "11_workspace_picker",
+  "trigger": {
+    "text": "cantseegravity",
+    "label": "Select project, current: cantseegravity",
+    "x": 732,
+    "y": 852,
+    "w": 144,
+    "h": 28
+  },
+  "diff": {
+    "addedCount": 30,
+    "removedCount": 0,
+    "movedCount": 0,
+    "added": [
+      {
+        "sig": "div|presentation||",
+        "tag": "div",
+        "role": "presentation",
+        "x": 660,
+        "y": 456,
+        "w": 248,
+        "h": 378
+      },
+      {
+        "sig": "div|menu||",
+        "tag": "div",
+        "role": "menu",
+        "x": 662,
+        "y": 456,
+        "w": 248,
+        "h": 378
+      },
+      {
+        "sig": "input||Search Projects|",
+        "tag": "input",
+        "label": "Search Projects",
+        "x": 695,
+        "y": 463,
+        "w": 202,
+        "h": 23
+      },
+      {
+        "sig": "div|menuitem||",
+        "tag": "div",
+        "role": "menuitem",
+        "x": 667,
+        "y": 802,
+        "w": 238,
+        "h": 27
+      },
+      {
+        "sig": "span||cantseegravity|cantseegravity",
+        "tag": "span",
+        "label": "cantseegravity",
+        "text": "cantseegravity",
+        "x": 697,
+        "y": 502,
+        "w": 158,
+        "h": 19
+      },
+      {
+        "sig": "button||Project Settings|",
+        "tag": "button",
+        "label": "Project Settings",
+        "x": 883,
+        "y": 808,
+        "w": 14,
+        "h": 14
+      },
+      {
+        "sig": "span||vibeos|vibeos",
+        "tag": "span",
+        "label": "vibeos",
+        "text": "vibeos",
+        "x": 697,
+        "y": 529,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "span||holyWisp|holyWisp",
+        "tag": "span",
+        "label": "holyWisp",
+        "text": "holyWisp",
+        "x": 697,
+        "y": 557,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "span||KrunkNative|KrunkNative",
+        "tag": "span",
+        "label": "KrunkNative",
+        "text": "KrunkNative",
+        "x": 697,
+        "y": 584,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "span||powerMouse|powerMouse",
+        "tag": "span",
+        "label": "powerMouse",
+        "text": "powerMouse",
+        "x": 697,
+        "y": 612,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "span||infra|infra",
+        "tag": "span",
+        "label": "infra",
+        "text": "infra",
+        "x": 697,
+        "y": 639,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "span||holt|holt",
+        "tag": "span",
+        "label": "holt",
+        "text": "holt",
+        "x": 697,
+        "y": 667,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "span||fracital|fracital",
+        "tag": "span",
+        "label": "fracital",
+        "text": "fracital",
+        "x": 697,
+        "y": 695,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "span||kewl|kewl",
+        "tag": "span",
+        "label": "kewl",
+        "text": "kewl",
+        "x": 697,
+        "y": 722,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "span||poppytroppy|poppytroppy",
+        "tag": "span",
+        "label": "poppytroppy",
+        "text": "poppytroppy",
+        "x": 697,
+        "y": 750,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "span||estrogen|estrogen",
+        "tag": "span",
+        "label": "estrogen",
+        "text": "estrogen",
+        "x": 697,
+        "y": 777,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "span||wisp.baby|wisp.baby",
+        "tag": "span",
+        "label": "wisp.baby",
+        "text": "wisp.baby",
+        "x": 697,
+        "y": 805,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "span||FlyingGorilla|FlyingGorilla",
+        "tag": "span",
+        "label": "FlyingGorilla",
+        "text": "FlyingGorilla",
+        "x": 697,
+        "y": 832,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "span||abstractv2|abstractv2",
+        "tag": "span",
+        "label": "abstractv2",
+        "text": "abstractv2",
+        "x": 697,
+        "y": 860,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "span||website2|website2",
+        "tag": "span",
+        "label": "website2",
+        "text": "website2",
+        "x": 697,
+        "y": 887,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "span||SystemYA|SystemYA",
+        "tag": "span",
+        "label": "SystemYA",
+        "text": "SystemYA",
+        "x": 697,
+        "y": 915,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "span||home|home",
+        "tag": "span",
+        "label": "home",
+        "text": "home",
+        "x": 697,
+        "y": 943,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "span||stompV1|stompV1",
+        "tag": "span",
+        "label": "stompV1",
+        "text": "stompV1",
+        "x": 697,
+        "y": 970,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "span||cloaks-fracital|cloaks-fracital",
+        "tag": "span",
+        "label": "cloaks-fracital",
+        "text": "cloaks-fracital",
+        "x": 697,
+        "y": 998,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "span||specifications|specifications",
+        "tag": "span",
+        "label": "specifications",
+        "text": "specifications",
+        "x": 697,
+        "y": 1025,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "span||CLI Project|CLI Project",
+        "tag": "span",
+        "label": "CLI Project",
+        "text": "CLI Project",
+        "x": 697,
+        "y": 1053,
+        "w": 180,
+        "h": 19
+      },
+      {
+        "sig": "div|separator||",
+        "tag": "div",
+        "role": "separator",
+        "x": 663,
+        "y": 796,
+        "w": 246,
+        "h": 1
+      },
+      {
+        "sig": "div|group||",
+        "tag": "div",
+        "role": "group",
+        "x": 667,
+        "y": 802,
+        "w": 238,
+        "h": 27
+      },
+      {
+        "sig": "span||Select a folder.|New Project",
+        "tag": "span",
+        "label": "Select a folder.",
+        "text": "New Project",
+        "x": 695,
+        "y": 769,
+        "w": 72,
+        "h": 19
+      },
+      {
+        "sig": "span|||No Project",
+        "tag": "span",
+        "text": "No Project",
+        "x": 695,
+        "y": 806,
+        "w": 182,
+        "h": 19
+      }
+    ],
+    "removed": [],
+    "moved": []
+  }
+}

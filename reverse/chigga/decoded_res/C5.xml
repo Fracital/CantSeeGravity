@@ -1,0 +1,11 @@
+<vector android:height="24dp" android:width="24dp" android:viewportWidth="112" android:viewportHeight="112">
+  <group>
+    <clip-path android:pathData="M0,0H112V112H0Z M116,88A28,28 0,1 0,60,88A28,28 0,1 0,116,88Z" />
+    <group android:scaleX="0.8" android:scaleY="0.8" android:translateX="-2" android:translateY="-8">
+      <path android:fillColor="#ffffffff" android:pathData="M89.7541 92.75 C94.4208 96.25 101.421 93.9167 95.0041 87.5 C75.7541 68.8333 79.8374 17.5 55.9208 17.5C32.0041 17.5 36.0874 68.8333 16.8374 87.5C9.83745 94.5 17.4208 96.25 22.0874 92.75C40.1708 80.5 39.0041 58.9167 55.9208 58.9167C72.8374 58.9167 71.6708 80.5 89.7541 92.75Z" />
+    </group>
+  </group>
+  <group android:scaleX="0.05" android:scaleY="0.05" android:translateX="64" android:translateY="65">
+    <path android:fillColor="#ffffffff" android:pathData="M480,560Q430,560 395,525Q360,490 360,440L360,200Q360,150 395,115Q430,80 480,80Q530,80 565,115Q600,150 600,200L600,440Q600,490 565,525Q530,560 480,560ZM440,840L440,717Q336,703 268,624Q200,545 200,440L280,440Q280,523 338.5,581.5Q397,640 480,640Q563,640 621.5,581.5Q680,523 680,440L760,440Q760,545 692,624Q624,703 520,717L520,840L440,840Z" />
+  </group>
+</vector>

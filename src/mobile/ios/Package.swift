@@ -1,0 +1,39 @@
+// swift-tools-version: 5.9
+import PackageDescription
+
+let package = Package(
+    name: "CantSeeGravityMobile",
+    platforms: [
+        .iOS(.v17)
+    ],
+    products: [
+        .library(name: "CCsgMobile", type: .static, targets: ["CCsgMobile"]),
+        .library(name: "CsgMobileApp", targets: ["CsgMobileApp"])
+    ],
+    targets: [
+        .target(
+            name: "CCsgMobile",
+            path: "Sources/CCsgMobile",
+            sources: [
+                "../../../../ide/csg_arena.c",
+                "../../../../ide/csg_ide.c",
+                "../../../../ui/csg_theme.c",
+                "../../../../render/csg_render.c",
+                "../../../../snow/csg_snow.c",
+                "../../../../sync/csg_sync.c",
+                "../../../csg_mesh.c",
+                "../../../csg_mobile.c"
+            ],
+            publicHeadersPath: "include",
+            cSettings: [
+                .headerSearchPath("../../../.."),
+                .unsafeFlags(["-std=c11", "-Wall", "-Wextra", "-Werror", "-Wpedantic"])
+            ]
+        ),
+        .target(
+            name: "CsgMobileApp",
+            dependencies: ["CCsgMobile"],
+            path: "Sources/CsgMobileApp"
+        )
+    ]
+)

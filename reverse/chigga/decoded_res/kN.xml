@@ -1,0 +1,4 @@
+<shape android:shape="0">
+  <corners android:radius="@dimen/design_snackbar_background_corner_radius (0x7f0700e0)" />
+  <solid android:color="@0x7f06006b" />
+</shape>

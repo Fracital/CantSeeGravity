@@ -1,0 +1,4 @@
+<LinearLayout android:orientation="1" android:layout_width="-1" android:layout_height="-2">
+  <TextView android:gravity="0x800013" android:id="@id/month_title (0x7f0a01e6)" android:focusable="true" android:layout_width="-1" android:layout_height="@dimen/mtrl_calendar_day_height (0x7f070580)" style="?attr/materialCalendarMonth (0x7f04041b)" />
+  <include layout="@layout/mtrl_calendar_month (0x7f0d006f)" />
+</LinearLayout>

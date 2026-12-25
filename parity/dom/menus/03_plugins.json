@@ -1,0 +1,17 @@
+{
+  "trigger": {
+    "idx": 2,
+    "ariaLabel": "",
+    "title": "",
+    "text": "Plugins",
+    "x": 128,
+    "y": 128,
+    "w": 240,
+    "h": 32,
+    "visible": true
+  },
+  "overlay": {
+    "count": 0,
+    "nodes": []
+  }
+}

@@ -1,0 +1,5 @@
+<LinearLayout android:gravity="0x11" android:orientation="1" android:layout_width="-1" android:layout_height="-1">
+  <include layout="@layout/mtrl_calendar_days_of_week (0x7f0d006d)" />
+  <View android:background="?attr/colorOnSurface (0x7f04014a)" android:layout_width="-1" android:layout_height="1dp" />
+  <include layout="@layout/mtrl_calendar_months (0x7f0d0072)" />
+</LinearLayout>

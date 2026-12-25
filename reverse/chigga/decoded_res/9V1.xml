@@ -1,0 +1,7 @@
+<LinearLayout android:orientation="1" android:id="@id/topPanel (0x7f0a03d6)" android:layout_width="-1" android:layout_height="-2">
+  <LinearLayout android:gravity="0x800013" android:orientation="0" android:id="@id/title_template (0x7f0a03d0)" android:paddingLeft="?attr/dialogPreferredPadding (0x7f0401f0)" android:paddingTop="@dimen/abc_dialog_padding_top_material (0x7f070025)" android:paddingRight="?attr/dialogPreferredPadding (0x7f0401f0)" android:layout_width="-1" android:layout_height="-2">
+    <ImageView android:id="@0x01020006" android:layout_width="32dp" android:layout_height="32dp" android:layout_marginRight="8dp" android:src="@0x00000000" android:scaleType="3" android:layout_marginEnd="8dp" />
+    <android.support.v7.widget.DialogTitle android:ellipsize="3" android:layout_gravity="0x800003" android:id="@id/alertTitle (0x7f0a005c)" android:layout_width="-1" android:layout_height="-2" android:singleLine="true" android:textAlignment="5" style="?0x0101005b" />
+  </LinearLayout>
+  <android.widget.Space android:id="@id/titleDividerNoCustom (0x7f0a03cf)" android:visibility="2" android:layout_width="-1" android:layout_height="@dimen/abc_dialog_title_divider_material (0x7f070026)" />
+</LinearLayout>

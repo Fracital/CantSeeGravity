@@ -1,0 +1,6 @@
+<animated-selector>
+  <item android:state_checked="true" android:id="@id/visible (0x7f0a03fb)" android:drawable="@drawable/design_ic_visibility_off (0x7f0800ac)" />
+  <item android:id="@id/masked (0x7f0a01d3)" android:drawable="@drawable/design_ic_visibility (0x7f0800ab)" />
+  <transition android:drawable="@drawable/avd_hide_password (0x7f080081)" android:toId="@id/visible (0x7f0a03fb)" android:fromId="@id/masked (0x7f0a01d3)" />
+  <transition android:drawable="@drawable/avd_show_password (0x7f080082)" android:toId="@id/masked (0x7f0a01d3)" android:fromId="@id/visible (0x7f0a03fb)" />
+</animated-selector>

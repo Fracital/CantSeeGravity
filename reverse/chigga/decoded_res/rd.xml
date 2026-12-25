@@ -1,0 +1,4 @@
+<animated-vector android:drawable="@drawable/$m3_avd_show_password__0 (0x7f080009)">
+  <target android:name="eye_mask" android:animation="@drawable/$m3_avd_show_password__1 (0x7f08000a)" />
+  <target android:name="strike_through" android:animation="@drawable/$m3_avd_show_password__2 (0x7f08000b)" />
+</animated-vector>

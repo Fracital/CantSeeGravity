@@ -1,0 +1,4 @@
+<FrameLayout android:gravity="0x11" android:id="@id/root (0x7f0a030b)" android:fitsSystemWindows="true" android:layout_width="-1" android:layout_height="-1">
+  <WebView android:id="@id/webview (0x7f0a03fd)" android:layout_width="-1" android:layout_height="-1" />
+  <ProgressBar android:layout_gravity="0x11" android:id="@id/progress_bar (0x7f0a02f3)" android:layout_width="-2" android:layout_height="-2" android:indeterminateOnly="true" />
+</FrameLayout>

@@ -1,0 +1,3 @@
+<set android:shareInterpolator="false">
+  <alpha android:interpolator="@0x010a0006" android:duration="@integer/abc_config_activityShortDur (0x7f0b0001)" android:fromAlpha="1" android:toAlpha="0" />
+</set>

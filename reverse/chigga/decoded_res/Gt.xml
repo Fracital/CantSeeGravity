@@ -1,0 +1,8 @@
+<selector>
+  <item android:state_focused="true" android:state_enabled="false" android:state_pressed="true" android:drawable="@0x7f080056" />
+  <item android:state_focused="true" android:state_enabled="false" android:drawable="@0x7f080056" />
+  <item android:state_focused="true" android:state_pressed="true" android:drawable="@drawable/abc_list_selector_background_transition_holo_light (0x7f080054)" />
+  <item android:state_focused="false" android:state_pressed="true" android:drawable="@drawable/abc_list_selector_background_transition_holo_light (0x7f080054)" />
+  <item android:state_focused="true" android:drawable="@0x7f08004f" />
+  <item android:drawable="@0x0106000d" />
+</selector>

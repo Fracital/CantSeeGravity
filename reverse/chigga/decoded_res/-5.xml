@@ -1,0 +1,1 @@
+<TextView android:layout_width="@dimen/mtrl_calendar_day_width (0x7f070584)" android:layout_height="@dimen/mtrl_calendar_days_of_week_height (0x7f070585)" style="?attr/materialCalendarDayOfWeekLabel (0x7f040412)" />

@@ -1,0 +1,4 @@
+<FrameLayout android:layout_width="-1" android:layout_height="-2">
+  <Spinner android:id="@id/spinner (0x7f0a0356)" android:visibility="1" android:layout_width="0dp" android:layout_height="-2" android:layout_marginLeft="@dimen/preference_dropdown_padding_start (0x7f070699)" android:layout_marginStart="@dimen/preference_dropdown_padding_start (0x7f070699)" />
+  <include layout="@layout/preference_material (0x7f0d00c3)" />
+</FrameLayout>

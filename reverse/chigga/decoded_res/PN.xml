@@ -1,0 +1,38 @@
+<merge>
+  <View android:id="@id/exo_controls_background (0x7f0a012a)" android:background="@0x7f060072" android:layout_width="0dp" android:layout_height="0dp" />
+  <FrameLayout android:layout_gravity="0x50" android:id="@id/exo_bottom_bar (0x7f0a0122)" android:background="@0x7f060074" android:layout_width="-1" android:layout_height="@dimen/exo_styled_bottom_bar_height (0x7f070109)" android:layout_marginTop="@dimen/exo_styled_bottom_bar_margin_top (0x7f07010a)" android:layoutDirection="0">
+    <LinearLayout android:layout_gravity="0x800013" android:id="@id/exo_time (0x7f0a014f)" android:paddingLeft="@dimen/exo_styled_bottom_bar_time_padding (0x7f07010b)" android:paddingRight="@dimen/exo_styled_bottom_bar_time_padding (0x7f07010b)" android:layout_width="-2" android:layout_height="-2" android:importantForAccessibility="4" android:layoutDirection="0" android:paddingStart="@dimen/exo_styled_bottom_bar_time_padding (0x7f07010b)" android:paddingEnd="@dimen/exo_styled_bottom_bar_time_padding (0x7f07010b)">
+      <TextView android:id="@id/exo_position (0x7f0a0140)" style="@0x7f1301d5" />
+      <TextView style="@0x7f1301d6" />
+      <TextView android:id="@id/exo_duration (0x7f0a012b)" style="@0x7f1301d4" />
+    </LinearLayout>
+    <LinearLayout android:layout_gravity="0x800015" android:id="@id/exo_basic_controls (0x7f0a0121)" android:layout_width="-2" android:layout_height="-2" android:layoutDirection="0">
+      <ImageButton android:id="@id/exo_vr (0x7f0a0152)" style="@0x7f1301cb" />
+      <ImageButton android:id="@id/exo_shuffle (0x7f0a0149)" style="@0x7f1301ca" />
+      <ImageButton android:id="@id/exo_repeat_toggle (0x7f0a0144)" style="@0x7f1301c8" />
+      <ImageButton android:id="@id/exo_subtitle (0x7f0a014c)" style="@0x7f1301c3" />
+      <ImageButton android:id="@id/exo_settings (0x7f0a0147)" style="@0x7f1301c9" />
+      <ImageButton android:id="@id/exo_fullscreen (0x7f0a0131)" style="@0x7f1301c4" />
+      <ImageButton android:id="@id/exo_overflow_show (0x7f0a013a)" style="@0x7f1301c6" />
+    </LinearLayout>
+    <HorizontalScrollView android:layout_gravity="0x800015" android:id="@id/exo_extra_controls_scroll_view (0x7f0a012e)" android:visibility="1" android:layout_width="-2" android:layout_height="-2">
+      <LinearLayout android:id="@id/exo_extra_controls (0x7f0a012d)" android:layout_width="-2" android:layout_height="-2" android:layoutDirection="0">
+        <ImageButton android:id="@id/exo_overflow_hide (0x7f0a0139)" style="@0x7f1301c5" />
+      </LinearLayout>
+    </HorizontalScrollView>
+  </FrameLayout>
+  <View android:layout_gravity="0x50" android:id="@id/exo_progress_placeholder (0x7f0a0143)" android:layout_width="-1" android:layout_height="@dimen/exo_styled_progress_layout_height (0x7f070111)" android:layout_marginBottom="@dimen/exo_styled_progress_margin_bottom (0x7f070112)" />
+  <LinearLayout android:gravity="0x10" android:layout_gravity="0x800055" android:orientation="0" android:id="@id/exo_minimal_controls (0x7f0a0136)" android:layout_width="-2" android:layout_height="-2" android:layout_marginBottom="@dimen/exo_styled_minimal_controls_margin_bottom (0x7f07010d)" android:layoutDirection="0">
+    <ImageButton android:id="@id/exo_minimal_fullscreen (0x7f0a0137)" style="@0x7f1301c4" />
+  </LinearLayout>
+  <LinearLayout android:gravity="0x11" android:layout_gravity="0x11" android:id="@id/exo_center_controls (0x7f0a0124)" android:background="@0x0106000d" android:padding="@dimen/exo_styled_controls_padding (0x7f07010c)" android:clipToPadding="false" android:layout_width="-2" android:layout_height="-2" android:layoutDirection="0">
+    <ImageButton android:id="@id/exo_prev (0x7f0a0141)" style="@0x7f1301d0" />
+    <include layout="@layout/exo_player_control_rewind_button (0x7f0d003f)" />
+    <ImageButton android:id="@id/exo_play_pause (0x7f0a013e)" style="@0x7f1301cf" />
+    <include layout="@layout/exo_player_control_ffwd_button (0x7f0d003e)" />
+    <ImageButton android:id="@id/exo_next (0x7f0a0138)" style="@0x7f1301ce" />
+  </LinearLayout>
+  <LinearLayout android:layout_gravity="0x800035" android:id="@id/exo_top_controls (0x7f0a0150)" android:background="@0x0106000d" android:layout_width="-2" android:layout_height="-2">
+    <View android:id="@id/exo_media_route_button_placeholder (0x7f0a0135)" android:visibility="2" android:layout_width="-2" android:layout_height="-2" />
+  </LinearLayout>
+</merge>

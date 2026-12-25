@@ -1,0 +1,9 @@
+<layer-list>
+  <item>
+    <shape android:shape="1">
+      <solid android:color="?attr/colorSurfaceContainer (0x7f040175)" />
+      <stroke android:width="@dimen/og_dimmed_badge_outline_thickness (0x7f07067f)" android:color="?attr/colorSurfaceContainerLowest (0x7f040179)" />
+    </shape>
+  </item>
+  <item android:id="@id/og_badge_icon (0x7f0a0228)" android:drawable="@0x0106000d" android:left="@dimen/og_dimmed_badge_outline_thickness (0x7f07067f)" android:top="@dimen/og_dimmed_badge_outline_thickness (0x7f07067f)" android:right="@dimen/og_dimmed_badge_outline_thickness (0x7f07067f)" android:bottom="@dimen/og_dimmed_badge_outline_thickness (0x7f07067f)" />
+</layer-list>

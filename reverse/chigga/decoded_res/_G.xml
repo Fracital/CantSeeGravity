@@ -1,0 +1,4 @@
+<shape android:shape="0">
+  <solid android:color="@0x7f0609a6" />
+  <corners android:radius="@dimen/tooltip_corner_radius (0x7f070722)" />
+</shape>

@@ -1,0 +1,5 @@
+<animated-vector android:drawable="@drawable/btn_radio_off_mtrl (0x7f080088)">
+  <target android:name="ring_outer" android:animation="@anim/btn_radio_to_on_mtrl_ring_outer_animation (0x7f010016)" />
+  <target android:name="ring_outer_path" android:animation="@anim/btn_radio_to_on_mtrl_ring_outer_path_animation (0x7f010017)" />
+  <target android:name="dot_group" android:animation="@anim/btn_radio_to_on_mtrl_dot_group_animation (0x7f010015)" />
+</animated-vector>

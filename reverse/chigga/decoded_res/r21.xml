@@ -1,0 +1,9 @@
+<adaptive-icon>
+  <background android:drawable="@drawable/ic_launcher_background (0x7f0801bf)" />
+  <foreground>
+    <inset android:drawable="@0x7f08007c" android:insetLeft="frac:0x20000030" android:insetRight="frac:0x20000030" android:insetTop="frac:0x20000030" android:insetBottom="frac:0x20000030" />
+  </foreground>
+  <monochrome>
+    <inset android:drawable="@0x7f08007c" android:insetLeft="frac:0x20000030" android:insetRight="frac:0x20000030" android:insetTop="frac:0x20000030" android:insetBottom="frac:0x20000030" />
+  </monochrome>
+</adaptive-icon>

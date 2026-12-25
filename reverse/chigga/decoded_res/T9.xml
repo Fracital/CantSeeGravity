@@ -1,0 +1,4 @@
+<LinearLayout android:orientation="1" android:layout_width="-1" android:layout_height="-2">
+  <include layout="@layout/survey_question_header (0x7f0d00ef)" />
+  <LinearLayout android:orientation="1" android:id="@id/survey_rating_container (0x7f0a0393)" android:layout_width="-1" android:layout_height="-2" android:layout_margin="@dimen/survey_rating_container_margin (0x7f070707)" />
+</LinearLayout>

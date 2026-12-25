@@ -1,0 +1,6 @@
+<ScrollView android:layout_width="-1" android:layout_height="-1" android:layout_marginTop="48dp" android:layout_marginBottom="48dp" android:overScrollMode="1">
+  <LinearLayout android:orientation="1" android:layout_width="-1" android:layout_height="-2">
+    <TextView android:textColor="?0x01010038" android:id="@0x0102000b" android:layout_width="-1" android:layout_height="-2" android:layout_marginLeft="24dp" android:layout_marginRight="24dp" android:layout_marginStart="24dp" android:layout_marginEnd="24dp" style="?0x01010042" />
+    <EditText android:id="@0x01020003" android:layout_width="-1" android:layout_height="-2" android:layout_marginLeft="20dp" android:layout_marginRight="20dp" android:minHeight="48dp" android:layout_marginStart="20dp" android:layout_marginEnd="20dp" />
+  </LinearLayout>
+</ScrollView>

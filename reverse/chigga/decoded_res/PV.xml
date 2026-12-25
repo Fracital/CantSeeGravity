@@ -1,0 +1,4 @@
+<merge>
+  <CheckedTextView android:textAppearance="@0x7f1303d0" android:gravity="0x800013" android:id="@id/design_menu_item_text (0x7f0a00e6)" android:duplicateParentState="true" android:layout_width="0dp" android:layout_height="-1" android:maxLines="1" android:drawablePadding="@dimen/design_navigation_icon_padding (0x7f0700d6)" android:layout_weight="1" />
+  <ViewStub android:id="@id/design_menu_item_action_area_stub (0x7f0a00e5)" android:layout="@layout/design_menu_item_action_area (0x7f0d0031)" android:inflatedId="@id/design_menu_item_action_area (0x7f0a00e4)" android:layout_width="-2" android:layout_height="-1" />
+</merge>

@@ -1,0 +1,44 @@
+{
+  "viewport": {
+    "width": 1829,
+    "height": 983
+  },
+  "menus": [
+    {
+      "name": "02_automations",
+      "status": "captured",
+      "trigger": "Automations",
+      "overlays": 0
+    },
+    {
+      "name": "03_plugins",
+      "status": "captured",
+      "trigger": "Plugins",
+      "overlays": 0
+    },
+    {
+      "name": "04_new_conversation",
+      "status": "captured",
+      "trigger": "New Conversation",
+      "overlays": 2
+    },
+    {
+      "name": "05_model_picker",
+      "status": "captured",
+      "trigger": "Orchestrator Gemini Neon Medium",
+      "overlays": 3
+    },
+    {
+      "name": "06_profile_menu",
+      "status": "captured",
+      "trigger": "Gcore deploy tutorials and repo quickstarts",
+      "overlays": 2
+    },
+    {
+      "name": "07_search_modal",
+      "status": "captured",
+      "trigger": "Search Conversations",
+      "overlays": 4
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+<android.support.v7.widget.ButtonBarLayout android:gravity="0x50" android:orientation="0" android:id="@id/buttonPanel (0x7f0a0098)" android:paddingLeft="12dp" android:paddingTop="4dp" android:paddingRight="12dp" android:paddingBottom="4dp" android:layout_width="-1" android:layout_height="-2" android:layoutDirection="3">
+  <Button android:id="@0x0102001b" android:layout_width="-2" android:layout_height="-2" android:layout_weight="1" style="?attr/buttonBarNeutralButtonStyle (0x7f0400b0)" />
+  <Button android:id="@0x0102001a" android:layout_width="-2" android:layout_height="-2" android:layout_weight="1" style="?attr/buttonBarNegativeButtonStyle (0x7f0400af)" />
+  <Button android:id="@0x01020019" android:layout_width="-2" android:layout_height="-2" android:layout_weight="1" style="?attr/buttonBarPositiveButtonStyle (0x7f0400b1)" />
+</android.support.v7.widget.ButtonBarLayout>

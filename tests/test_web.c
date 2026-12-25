@@ -1,0 +1,74 @@
+#include "ide/csg_ide.h"
+#include "net/csg_socket.h"
+#include "net/csg_transport.h"
+#include "web/csg_app_ui.h"
+#include "web/csg_vdom.h"
+
+#undef NDEBUG
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static uint8_t g_test_arena[256u * 1024u];
+
+static void test_vdom_render_diff_and_no_alloc_idle(void) {
+	csg_ide_t ide;
+	assert(csg_ide_init_buffer(&ide, CSG_MODE_SINGLE, g_test_arena, sizeof(g_test_arena),
+	                           1280.0f, 720.0f));
+	/* Unfocus IDE and flush focus-change frame so idle ticks do zero work */
+	csg_ide_set_focus(&ide, false);
+	csg_ide_tick(&ide, 0.016f);
+
+	csg_web_app_t app;
+	csg_web_app_init(&app, &ide, NULL, "single-process");
+
+	uint32_t init_bytes = csg_web_app_render(&app);
+	assert(init_bytes > 100u);
+	assert(app.vdom.patch_op_count > 10u);
+	assert(app.vdom.alloc_count == 0u);
+	assert(csg_vdom_front(&app.vdom)->count >= 15u);
+
+	/* 100 idle ticks must produce 0 patch bytes and 0 heap allocations */
+	for (uint64_t i = 0; i < 100u; i++) {
+		uint32_t n = csg_web_app_tick(&app, 1000u + i * 16u, 0.016f);
+		assert(n == 0u);
+		assert(app.vdom.patch_op_count == 0u);
+		assert(app.vdom.alloc_count == 0u);
+	}
+	assert(app.vdom.idle_ticks == 100u);
+
+	/* Event routing: click Files panel (node 10 + 4 = 14) */
+	uint32_t panel_patch = csg_web_app_dispatch_event(&app, 14u, CSG_EV_CLICK, NULL, 0);
+	assert(panel_patch > 0u);
+	assert(panel_patch < init_bytes); /* Incremental diff, not full rebuild */
+	assert(ide.active_panel == CSG_PANEL_FILES);
+
+	/* Event routing: toggle theme (node 7) */
+	csg_theme_id_t before_theme = ide.theme;
+	uint32_t theme_patch = csg_web_app_dispatch_event(&app, 7u, CSG_EV_CLICK, NULL, 0);
+	assert(theme_patch > 0u);
+	assert(ide.theme != before_theme);
+
+	/* Event routing: toggle sidebar (node 6) removes sidebar nodes */
+	bool before_sb = ide.sidebar_open;
+	uint32_t sb_patch = csg_web_app_dispatch_event(&app, 6u, CSG_EV_CLICK, NULL, 0);
+	assert(sb_patch > 0u);
+	assert(ide.sidebar_open != before_sb);
+
+	/* Event routing: input prompt (node 26) + submit (node 27) */
+	const char *prompt = "build native c11 ide";
+	assert(csg_web_app_dispatch_event(&app, 26u, CSG_EV_INPUT, prompt, strlen(prompt)) > 0u);
+	assert(csg_web_app_dispatch_event(&app, 27u, CSG_EV_CLICK, NULL, 0) > 0u);
+	assert(app.messages_sent == 1u);
+	assert(strcmp(app.last_message, prompt) == 0);
+	assert(app.vdom.alloc_count == 0u);
+
+	printf("[PASS] test_vdom_render_diff_and_no_alloc_idle (init=%uB panel_diff=%uB idle_ticks=%llu)\n",
+	       init_bytes, panel_patch, (unsigned long long)app.vdom.idle_ticks);
+}
+
+int main(void) {
+	test_vdom_render_diff_and_no_alloc_idle();
+	printf("All HTML-to-C web binding tests passed.\n");
+	return 0;
+}

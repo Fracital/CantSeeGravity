@@ -1,0 +1,1 @@
+<objectAnimator android:interpolator="@0x010c000f" android:duration="@integer/show_password_duration (0x7f0b0085)" android:valueFrom="1" android:valueTo="0" android:propertyName="trimPathEnd" />

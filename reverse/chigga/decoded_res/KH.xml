@@ -1,0 +1,4 @@
+<ripple android:color="@0x7f0608b1">
+  <item android:id="@0x0102002e" android:drawable="@0x0106000b" />
+  <item android:id="@id/ripple_background_color (0x7f0a030a)" android:drawable="?attr/colorSurfaceContainerLowest (0x7f040179)" />
+</ripple>

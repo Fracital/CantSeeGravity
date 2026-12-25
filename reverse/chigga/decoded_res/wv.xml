@@ -1,0 +1,6 @@
+<inset>
+  <shape>
+    <size android:height="1dp" />
+    <solid android:color="@0x7f06098c" />
+  </shape>
+</inset>

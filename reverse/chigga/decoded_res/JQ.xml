@@ -1,0 +1,8 @@
+<vector android:height="32dp" android:width="32dp" android:viewportWidth="32" android:viewportHeight="32">
+  <group>
+    <path android:fillColor="@0x0106000c" android:pathData="@string/mtrl_checkbox_button_path_unchecked (0x7f1204d0)" />
+  </group>
+  <group android:name="@string/mtrl_checkbox_button_path_group_name (0x7f1204ce)" android:pivotX="16" android:pivotY="16">
+    <path android:name="@string/mtrl_checkbox_button_path_name (0x7f1204cf)" android:fillColor="@0x0106000c" android:pathData="@string/mtrl_checkbox_button_path_checked (0x7f1204cd)" />
+  </group>
+</vector>

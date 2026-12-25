@@ -1,0 +1,8 @@
+<ScrollView android:id="@id/buttonPanel (0x7f0a0098)" android:layout_width="-1" android:layout_height="-2" android:fillViewport="true" android:scrollIndicators="0x3" style="?attr/buttonBarStyle (0x7f0400b2)">
+  <android.support.v7.widget.ButtonBarLayout android:gravity="0x50" android:orientation="0" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_width="-1" android:layout_height="-2" android:layoutDirection="3" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingHorizontal="8dp" android:paddingVertical="2dp">
+    <Button android:id="@0x0102001b" android:layout_width="-2" android:layout_height="-2" style="?attr/buttonBarNeutralButtonStyle (0x7f0400b0)" />
+    <android.widget.Space android:id="@id/spacer (0x7f0a0353)" android:visibility="?attr/materialAlertDialogButtonSpacerVisibility (0x7f040404)" android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1" />
+    <Button android:id="@0x0102001a" android:layout_width="-2" android:layout_height="-2" style="?attr/buttonBarNegativeButtonStyle (0x7f0400af)" />
+    <Button android:id="@0x01020019" android:layout_width="-2" android:layout_height="-2" style="?attr/buttonBarPositiveButtonStyle (0x7f0400b1)" />
+  </android.support.v7.widget.ButtonBarLayout>
+</ScrollView>

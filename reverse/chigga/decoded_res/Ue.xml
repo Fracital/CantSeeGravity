@@ -1,0 +1,3 @@
+<FrameLayout android:background="?0x0101030e" android:paddingLeft="@dimen/survey_multiple_select_horizontal_padding (0x7f0706f8)" android:paddingRight="@dimen/survey_multiple_select_horizontal_padding (0x7f0706f8)" android:focusable="true" android:clickable="true" android:layout_width="-1" android:layout_height="-2" android:minHeight="@dimen/survey_option_tap_minheight (0x7f0706f9)">
+  <CheckBox android:textSize="@dimen/survey_answer_text_size (0x7f0706ea)" android:textColor="@0x7f060989" android:layout_gravity="0x800013" android:id="@id/survey_multiple_select_checkbox (0x7f0a037d)" android:padding="12dp" android:focusable="false" android:clickable="false" android:saveEnabled="false" android:layout_width="-2" android:layout_height="-2" />
+</FrameLayout>

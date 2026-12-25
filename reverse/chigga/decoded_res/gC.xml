@@ -1,0 +1,4 @@
+<set>
+  <objectAnimator android:interpolator="?attr/motionEasingEmphasizedInterpolator (0x7f04047b)" android:duration="?attr/motionDurationLong2 (0x7f04046b)" android:startOffset="0" android:valueFrom="0" android:valueTo="1" android:valueType="0" android:propertyName="opacity" />
+  <objectAnimator android:interpolator="?attr/motionEasingEmphasizedInterpolator (0x7f04047b)" android:duration="?attr/motionDurationLong2 (0x7f04046b)" android:startOffset="0" android:valueFrom="0.4" android:valueTo="1" android:valueType="0" android:propertyName="scale" />
+</set>

@@ -1,0 +1,78 @@
+{
+  "generatedAt": "2026-12-25T04:21:08.636Z",
+  "count": 12,
+  "assets": [
+    {
+      "path": "reverse/bundles/index.html",
+      "bytes": 3994,
+      "sha256": "2bb64861cdafa96bf9b0b2d45c44d6303302f1cb4be0b15936dc3af0a8691da2"
+    },
+    {
+      "path": "reverse/bundles/main.js",
+      "bytes": 15821888,
+      "sha256": "ab5ba7914f0df9f9b6ebbb4e85154c623f3ede8466c0f22f22c6d2c70644e55d"
+    },
+    {
+      "path": "reverse/bundles/prism_bundle.js",
+      "bytes": 147225,
+      "sha256": "87de4f69de6f972eb370dd077bf91721733bed26fdf53016f07e2e3828e23379"
+    },
+    {
+      "path": "css/stylesheets/jetbox.css",
+      "bytes": 90462,
+      "sha256": "4374f81b09435b807be8b2cb0c9b4c89560cc4f0f6cd2387bf66adc4367c856c"
+    },
+    {
+      "path": "css/stylesheets/compiled_tailwind.css",
+      "bytes": 480591,
+      "sha256": "b631f49dbb32a820035643f67c276a6490a0d3c7f94cd7e61f611eff32512d37"
+    },
+    {
+      "path": "css/stylesheets/live.css",
+      "bytes": 264663,
+      "sha256": "3c09bc482c76ad6e4d75937b0c7d7bb373c80691baacffadd70571f2c89d563e"
+    },
+    {
+      "path": "assets/fetched/jetbox.css",
+      "url": "/jetbox.css",
+      "mimeType": "text/css",
+      "bytes": 90462,
+      "sha256": "4374f81b09435b807be8b2cb0c9b4c89560cc4f0f6cd2387bf66adc4367c856c"
+    },
+    {
+      "path": "assets/fetched/compiled_tailwind.css",
+      "url": "/compiled_tailwind.css",
+      "mimeType": "text/css",
+      "bytes": 480591,
+      "sha256": "b631f49dbb32a820035643f67c276a6490a0d3c7f94cd7e61f611eff32512d37"
+    },
+    {
+      "path": "assets/fetched/prism_bundle.js",
+      "url": "/prism_bundle.js",
+      "mimeType": "text/javascript",
+      "bytes": 147225,
+      "sha256": "87de4f69de6f972eb370dd077bf91721733bed26fdf53016f07e2e3828e23379"
+    },
+    {
+      "path": "assets/fetched/main.js",
+      "url": "/main.js",
+      "mimeType": "text/javascript",
+      "bytes": 15821888,
+      "sha256": "ab5ba7914f0df9f9b6ebbb4e85154c623f3ede8466c0f22f22c6d2c70644e55d"
+    },
+    {
+      "path": "assets/fetched/i18n/en.json",
+      "url": "/i18n/en.json",
+      "mimeType": "application/json",
+      "bytes": 596343,
+      "sha256": "1526c5bae6c99a966d43830268b3e027dc7a7fa272ea8694f429a99642326979"
+    },
+    {
+      "path": "assets/fetched/symbols-icons/icons/files/markdown.svg",
+      "url": "/symbols-icons/icons/files/markdown.svg",
+      "mimeType": "image/svg+xml",
+      "bytes": 330,
+      "sha256": "987266e3bc51dd3b502a2eca8e1adf6523cf212e9121be3ed1e3423795fba33c"
+    }
+  ]
+}

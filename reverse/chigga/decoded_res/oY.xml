@@ -1,0 +1,10 @@
+<merge android:layout_width="-1" android:layout_height="-2">
+  <LinearLayout android:layout_gravity="0x30" android:orientation="0" android:id="@id/mtrl_picker_header (0x7f0a01fb)" android:paddingLeft="@dimen/mtrl_calendar_header_content_padding (0x7f070587)" android:paddingRight="@dimen/mtrl_calendar_header_content_padding (0x7f070587)" android:baselineAligned="false" android:paddingStart="@dimen/mtrl_calendar_header_content_padding (0x7f070587)" android:paddingEnd="@dimen/mtrl_calendar_header_content_padding (0x7f070587)" style="?attr/materialCalendarHeaderLayout (0x7f040417)">
+    <FrameLayout android:id="@id/mtrl_picker_header_title_and_selection (0x7f0a01fd)" android:paddingLeft="@dimen/mtrl_calendar_header_text_padding (0x7f07058d)" android:focusable="false" android:focusableInTouchMode="false" android:layout_width="0dp" android:layout_height="-1" android:layout_weight="1" android:importantForAccessibility="1" android:paddingStart="@dimen/mtrl_calendar_header_text_padding (0x7f07058d)">
+      <include layout="@layout/mtrl_picker_header_title_text (0x7f0d0080)" />
+      <include layout="@layout/mtrl_picker_header_selection_text (0x7f0d007f)" />
+    </FrameLayout>
+    <include layout="@layout/mtrl_picker_header_toggle (0x7f0d0081)" />
+  </LinearLayout>
+  <View android:layout_gravity="0x50" android:layout_width="-1" android:layout_height="@dimen/mtrl_calendar_header_divider_thickness (0x7f070589)" style="?attr/materialCalendarHeaderDivider (0x7f040416)" />
+</merge>

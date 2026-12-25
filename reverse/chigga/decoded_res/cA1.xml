@@ -1,0 +1,4 @@
+<selector>
+  <item android:state_pressed="true" app:widthChange="frac:0x13333330" />
+  <item app:widthChange="frac:0x00000000" />
+</selector>

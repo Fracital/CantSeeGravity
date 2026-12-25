@@ -1,0 +1,1 @@
+<objectAnimator android:duration="200" android:valueFrom="180" android:valueTo="0" android:valueType="0" android:propertyName="rotation" />

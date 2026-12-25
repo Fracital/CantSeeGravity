@@ -1,0 +1,11 @@
+<selector>
+  <item android:state_enabled="true" android:state_pressed="true">
+    <objectAnimator android:duration="@integer/mtrl_chip_anim_duration (0x7f0b0075)" android:valueTo="@dimen/mtrl_chip_pressed_translation_z (0x7f0705a9)" android:valueType="0" android:propertyName="translationZ" />
+  </item>
+  <item android:state_enabled="true">
+    <objectAnimator android:duration="@integer/mtrl_chip_anim_duration (0x7f0b0075)" android:valueTo="0" android:valueType="0" android:propertyName="translationZ" />
+  </item>
+  <item>
+    <objectAnimator android:duration="0" android:valueTo="0" android:valueType="0" android:propertyName="translationZ" />
+  </item>
+</selector>

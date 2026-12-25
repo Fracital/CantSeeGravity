@@ -1,0 +1,4 @@
+<transition>
+  <item android:drawable="@0x7f080051" />
+  <item android:drawable="@0x7f080050" />
+</transition>

@@ -1,0 +1,2229 @@
+[
+  {
+    "file": "libagy_runtime.so",
+    "size": 647184,
+    "sha256": "3e6bf044fad0afc35fa2192b941dd48c3d65d7fb23dd76d38217f55bbd6fb6ba",
+    "needed_libs": [
+      "libdl.so",
+      "libm.so",
+      "libc.so"
+    ],
+    "export_count": 16,
+    "exports": [
+      {
+        "offset": "0x000000000002f63c",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeCreate@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000002f775",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeDestroy@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000002f79c",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeHeapBytes@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000002fa01",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeInvoke@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000002fcd4",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeInvokeBytes@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000002f7a4",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeLoadBytecode@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000030b49",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnBidiEnd@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000030951",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnBidiMessage@@VERS_1.0"
+      },
+      {
+        "offset": "0x00000000000315e1",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnMeshKeyResult@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000002ff29",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnRpcResult@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000030617",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnStreamEnd@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000003041f",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnStreamFrame@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000030e83",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnTimer@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000031234",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnWebrtcBufferedLow@@VERS_1.0"
+      },
+      {
+        "offset": "0x00000000000313e9",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnWebrtcEvent@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000031032",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnWebrtcMessage@@VERS_1.0"
+      }
+    ],
+    "import_count": 85,
+    "imports_sample": [
+      "__cxa_atexit@LIBC",
+      "__cxa_finalize@LIBC",
+      "__register_atfork@LIBC",
+      "__sF@LIBC",
+      "__stack_chk_fail@LIBC",
+      "__strchr_chk@LIBC",
+      "__vsnprintf_chk@LIBC",
+      "abort@LIBC",
+      "acos@LIBC",
+      "acosh@LIBC",
+      "android_set_abort_message@LIBC",
+      "asin@LIBC",
+      "asinh@LIBC",
+      "atan@LIBC",
+      "atan2@LIBC",
+      "atanh@LIBC",
+      "calloc@LIBC",
+      "cbrt@LIBC",
+      "ceil@LIBC",
+      "clock_gettime@LIBC",
+      "closelog@LIBC",
+      "cos@LIBC",
+      "cosh@LIBC",
+      "dl_iterate_phdr@LIBC",
+      "exp@LIBC",
+      "expm1@LIBC",
+      "fabs@LIBC",
+      "fflush@LIBC",
+      "floor@LIBC",
+      "fmax@LIBC",
+      "fmin@LIBC",
+      "fmod@LIBC",
+      "fprintf@LIBC",
+      "fputc@LIBC",
+      "free@LIBC",
+      "fwrite@LIBC",
+      "gettimeofday@LIBC",
+      "hypot@LIBC",
+      "localtime_r@LIBC",
+      "log@LIBC",
+      "log10@LIBC",
+      "log1p@LIBC",
+      "log2@LIBC",
+      "malloc@LIBC",
+      "malloc_usable_size@LIBC",
+      "memchr@LIBC",
+      "memcmp@LIBC",
+      "memcpy@LIBC",
+      "memmove@LIBC",
+      "memset@LIBC",
+      "openlog@LIBC",
+      "posix_memalign@LIBC",
+      "pow@LIBC",
+      "pthread_cond_destroy@LIBC",
+      "pthread_cond_init@LIBC",
+      "pthread_cond_signal@LIBC",
+      "pthread_cond_timedwait@LIBC",
+      "pthread_cond_wait@LIBC",
+      "pthread_getspecific@LIBC",
+      "pthread_key_create@LIBC",
+      "pthread_key_delete@LIBC",
+      "pthread_mutex_lock@LIBC",
+      "pthread_mutex_unlock@LIBC",
+      "pthread_once@LIBC",
+      "pthread_rwlock_rdlock@LIBC",
+      "pthread_rwlock_unlock@LIBC",
+      "pthread_rwlock_wrlock@LIBC",
+      "pthread_setspecific@LIBC",
+      "realloc@LIBC",
+      "sin@LIBC",
+      "sinh@LIBC",
+      "sqrt@LIBC",
+      "stderr@LIBC",
+      "strchr@LIBC",
+      "strcmp@LIBC",
+      "strlen@LIBC",
+      "strnlen@LIBC",
+      "strrchr@LIBC",
+      "syslog@LIBC",
+      "tan@LIBC",
+      "tanh@LIBC",
+      "trunc@LIBC",
+      "vasprintf@LIBC",
+      "vfprintf@LIBC",
+      "vsnprintf@LIBC"
+    ],
+    "urls": [
+      "https://android.googlesource.com/toolchain/llvm-project"
+    ],
+    "interesting_strings_count": 45,
+    "interesting_strings": [
+      {
+        "offset": "0xe97",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeCreate"
+      },
+      {
+        "offset": "0xef1",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeDestroy"
+      },
+      {
+        "offset": "0xf4c",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeHeapBytes"
+      },
+      {
+        "offset": "0xfa9",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeLoadBytecode"
+      },
+      {
+        "offset": "0x1028",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeInvoke"
+      },
+      {
+        "offset": "0x108e",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeInvokeBytes"
+      },
+      {
+        "offset": "0x10ed",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnRpcResult"
+      },
+      {
+        "offset": "0x114c",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnStreamFrame"
+      },
+      {
+        "offset": "0x11ad",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnStreamEnd"
+      },
+      {
+        "offset": "0x120c",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnBidiMessage"
+      },
+      {
+        "offset": "0x126d",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnBidiEnd"
+      },
+      {
+        "offset": "0x12ca",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnTimer"
+      },
+      {
+        "offset": "0x1325",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnWebrtcMessage"
+      },
+      {
+        "offset": "0x1388",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnWebrtcBufferedLow"
+      },
+      {
+        "offset": "0x13ef",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnWebrtcEvent"
+      },
+      {
+        "offset": "0x1450",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_engine_EngineNatives_nativeOnMeshKeyResult"
+      },
+      {
+        "offset": "0x3150",
+        "value": "JetskiCore.%s is not a function"
+      },
+      {
+        "offset": "0x3492",
+        "value": "derived class constructor must return an object or undefined"
+      },
+      {
+        "offset": "0x35e2",
+        "value": "toSpliced"
+      },
+      {
+        "offset": "0x36a6",
+        "value": "__host_webrtc_signal"
+      },
+      {
+        "offset": "0x3c65",
+        "value": "proxy preventExtensions handler returned false"
+      },
+      {
+        "offset": "0x3fb2",
+        "value": "_Unwind_Resume() can't return"
+      },
+      {
+        "offset": "0x4306",
+        "value": "onWebrtcEvent"
+      },
+      {
+        "offset": "0x4328",
+        "value": "__host_webrtc_open"
+      },
+      {
+        "offset": "0x433c",
+        "value": "JetskiCore"
+      },
+      {
+        "offset": "0x4386",
+        "value": "iterator must return an object"
+      },
+      {
+        "offset": "0x46ad",
+        "value": "    [native code]"
+      },
+      {
+        "offset": "0x473e",
+        "value": "terminate_handler unexpectedly returned"
+      },
+      {
+        "offset": "0x4ab6",
+        "value": "RegExp exec method must return an object or null"
+      },
+      {
+        "offset": "0x4bdb",
+        "value": "onWebrtcMessage"
+      },
+      {
+        "offset": "0x50c7",
+        "value": "hasIndices"
+      },
+      {
+        "offset": "0x50e8",
+        "value": "proxy: property not present in target were returned by non extensible proxy"
+      },
+      {
+        "offset": "0x54c2",
+        "value": "return"
+      },
+      {
+        "offset": "0x585b",
+        "value": "__host_webrtc_close"
+      },
+      {
+        "offset": "0x6276",
+        "value": "return not in a function"
+      },
+      {
+        "offset": "0x6677",
+        "value": "return in a static initializer block"
+      },
+      {
+        "offset": "0x6b4f",
+        "value": " (native)"
+      },
+      {
+        "offset": "0x7101",
+        "value": "splice"
+      },
+      {
+        "offset": "0x7423",
+        "value": "__host_webrtc_send"
+      },
+      {
+        "offset": "0x78d0",
+        "value": "onWebrtcBufferedLow"
+      },
+      {
+        "offset": "0x140b0",
+        "value": "toSpliced"
+      },
+      {
+        "offset": "0x140e8",
+        "value": "return"
+      },
+      {
+        "offset": "0x1450c",
+        "value": "indices"
+      },
+      {
+        "offset": "0x1454e",
+        "value": "hasIndices"
+      },
+      {
+        "offset": "0x6066c",
+        "value": "IcEdI9"
+      }
+    ]
+  },
+  {
+    "file": "libagy_webrtc_jni.so",
+    "size": 3942920,
+    "sha256": "31fa276ccfd4849d130f8a7e41098f5ee3b04aecb5046dbfef760cf33983baa7",
+    "needed_libs": [
+      "libdl.so",
+      "liblog.so",
+      "libGLESv2.so",
+      "libc.so",
+      "libm.so"
+    ],
+    "export_count": 34,
+    "exports": [
+      {
+        "offset": "0x000000000014476c",
+        "type": "T",
+        "symbol": "JNI_OnLoad@@VERS_1.0"
+      },
+      {
+        "offset": "0x00000000001451ea",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeAddIceCandidate@@VERS_1.0"
+      },
+      {
+        "offset": "0x00000000001452c2",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeBuildChannelBinding@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000014481d",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeCreateFactory@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000145059",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeCreateOffer@@VERS_1.0"
+      },
+      {
+        "offset": "0x00000000001448cd",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeCreatePeer@@VERS_1.0"
+      },
+      {
+        "offset": "0x00000000001448c5",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeDestroyFactory@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000014557c",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeDestroyPeer@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000014556c",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeMaxMessageSize@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000145574",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeRequestPathType@@VERS_1.0"
+      },
+      {
+        "offset": "0x00000000001454b0",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeSend@@VERS_1.0"
+      },
+      {
+        "offset": "0x00000000001450c0",
+        "type": "T",
+        "symbol": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeSetRemoteAnswer@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000039d1dd",
+        "type": "T",
+        "symbol": "Java_org_jni_1zero_CommonApisJni_nativeDeleteDeleterBasePtr@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000039d1e9",
+        "type": "T",
+        "symbol": "Java_org_jni_1zero_CommonApisJni_nativeReleaseRawPtr@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000378235",
+        "type": "T",
+        "symbol": "Java_org_jni_1zero_JniZeroJni_nativeSetJniClassLoader@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000035f3a3",
+        "type": "T",
+        "symbol": "Java_org_webrtc_HistogramJni_nativeAddSample@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000035f3b3",
+        "type": "T",
+        "symbol": "Java_org_webrtc_HistogramJni_nativeCreateCounts@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000035f41d",
+        "type": "T",
+        "symbol": "Java_org_webrtc_HistogramJni_nativeCreateEnumeration@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000036237b",
+        "type": "T",
+        "symbol": "Java_org_webrtc_JniCommonJni_nativeAddRef@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000362383",
+        "type": "T",
+        "symbol": "Java_org_webrtc_JniCommonJni_nativeAllocateByteBuffer@@VERS_1.0"
+      },
+      {
+        "offset": "0x00000000003623c6",
+        "type": "T",
+        "symbol": "Java_org_webrtc_JniCommonJni_nativeFreeByteBuffer@@VERS_1.0"
+      },
+      {
+        "offset": "0x00000000003623dc",
+        "type": "T",
+        "symbol": "Java_org_webrtc_JniCommonJni_nativeIsOnWebRtcThread@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000362403",
+        "type": "T",
+        "symbol": "Java_org_webrtc_JniCommonJni_nativeReleaseRef@@VERS_1.0"
+      },
+      {
+        "offset": "0x00000000003624e4",
+        "type": "T",
+        "symbol": "Java_org_webrtc_LoggingJni_nativeInitialize@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000362647",
+        "type": "T",
+        "symbol": "Java_org_webrtc_LoggingJni_nativeLog@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000361076",
+        "type": "T",
+        "symbol": "Java_org_webrtc_NetworkMonitorJni_nativeNotifyConnectionTypeChanged@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000036107e",
+        "type": "T",
+        "symbol": "Java_org_webrtc_NetworkMonitorJni_nativeNotifyOfActiveNetworkList@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000361095",
+        "type": "T",
+        "symbol": "Java_org_webrtc_NetworkMonitorJni_nativeNotifyOfNetworkConnect@@VERS_1.0"
+      },
+      {
+        "offset": "0x00000000003610ac",
+        "type": "T",
+        "symbol": "Java_org_webrtc_NetworkMonitorJni_nativeNotifyOfNetworkDisconnect@@VERS_1.0"
+      },
+      {
+        "offset": "0x00000000003610b7",
+        "type": "T",
+        "symbol": "Java_org_webrtc_NetworkMonitorJni_nativeNotifyOfNetworkPreference@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000039d38c",
+        "type": "T",
+        "symbol": "__start_google_malloc"
+      },
+      {
+        "offset": "0x000000000039d1fe",
+        "type": "T",
+        "symbol": "__start_malloc_hook"
+      },
+      {
+        "offset": "0x000000000039d98b",
+        "type": "T",
+        "symbol": "__stop_google_malloc"
+      },
+      {
+        "offset": "0x000000000039d38b",
+        "type": "T",
+        "symbol": "__stop_malloc_hook"
+      }
+    ],
+    "import_count": 184,
+    "imports_sample": [
+      "MallocExtension_Internal_MarkThreadBusy",
+      "MallocExtension_Internal_MarkThreadIdle",
+      "OPENSSL_memory_alloc",
+      "OPENSSL_memory_free",
+      "OPENSSL_memory_get_size",
+      "__FD_CLR_chk@LIBC",
+      "__FD_ISSET_chk@LIBC",
+      "__FD_SET_chk@LIBC",
+      "__android_log_print",
+      "__cmsg_nxthdr@LIBC",
+      "__ctype_get_mb_cur_max@LIBC",
+      "__cxa_atexit@LIBC",
+      "__cxa_finalize@LIBC",
+      "__errno@LIBC",
+      "__memcpy_chk@LIBC",
+      "__open_2@LIBC",
+      "__read_chk@LIBC",
+      "__register_atfork@LIBC",
+      "__sF@LIBC",
+      "__stack_chk_fail@LIBC",
+      "__strchr_chk@LIBC",
+      "__strlen_chk@LIBC",
+      "__vsnprintf_chk@LIBC",
+      "__write_chk@LIBC_N",
+      "abort@LIBC",
+      "accept@LIBC",
+      "android_set_abort_message@LIBC",
+      "bind@LIBC",
+      "bsearch@LIBC",
+      "calloc@LIBC",
+      "clock_gettime@LIBC",
+      "close@LIBC",
+      "closelog@LIBC",
+      "connect@LIBC",
+      "dl_iterate_phdr@LIBC",
+      "dladdr@LIBC",
+      "dlopen@LIBC",
+      "dlsym@LIBC",
+      "epoll_create@LIBC",
+      "epoll_ctl@LIBC",
+      "epoll_wait@LIBC",
+      "exit@LIBC",
+      "exp@LIBC",
+      "fclose@LIBC",
+      "fcntl@LIBC",
+      "fflush@LIBC",
+      "fprintf@LIBC",
+      "fputc@LIBC",
+      "fputs@LIBC",
+      "fputwc@LIBC",
+      "free@LIBC",
+      "freeaddrinfo@LIBC",
+      "freelocale@LIBC",
+      "frexp@LIBC",
+      "fwrite@LIBC",
+      "getaddrinfo@LIBC",
+      "getc@LIBC",
+      "getenv@LIBC",
+      "getpeername@LIBC",
+      "getsockname@LIBC",
+      "getsockopt@LIBC",
+      "gettid@LIBC",
+      "gettimeofday@LIBC",
+      "getwc@LIBC",
+      "if_indextoname@LIBC",
+      "in6addr_any@LIBC_N",
+      "in6addr_loopback@LIBC_N",
+      "inet_ntop@LIBC",
+      "inet_pton@LIBC",
+      "ioctl@LIBC",
+      "iswlower_l@LIBC",
+      "ldiv@LIBC",
+      "listen@LIBC",
+      "llround@LIBC",
+      "madvise@LIBC",
+      "malloc@LIBC",
+      "mbrlen@LIBC",
+      "mbrtowc@LIBC",
+      "mbsnrtowcs@LIBC",
+      "mbsrtowcs@LIBC",
+      "mbtowc@LIBC",
+      "memchr@LIBC",
+      "memcmp@LIBC",
+      "memcpy@LIBC",
+      "memmove@LIBC",
+      "memset@LIBC",
+      "mmap@LIBC",
+      "munmap@LIBC",
+      "nan@LIBC",
+      "nanosleep@LIBC",
+      "newlocale@LIBC",
+      "openlog@LIBC",
+      "perror@LIBC",
+      "pipe@LIBC",
+      "poll@LIBC",
+      "posix_memalign@LIBC",
+      "pow@LIBC",
+      "prctl@LIBC",
+      "pthread_attr_destroy@LIBC",
+      "pthread_attr_init@LIBC",
+      "pthread_attr_setdetachstate@LIBC",
+      "pthread_attr_setstacksize@LIBC",
+      "pthread_cond_broadcast@LIBC",
+      "pthread_cond_destroy@LIBC",
+      "pthread_cond_init@LIBC",
+      "pthread_cond_timedwait@LIBC",
+      "pthread_cond_wait@LIBC",
+      "pthread_condattr_destroy@LIBC",
+      "pthread_condattr_init@LIBC",
+      "pthread_condattr_setclock@LIBC",
+      "pthread_create@LIBC",
+      "pthread_getschedparam@LIBC",
+      "pthread_getspecific@LIBC",
+      "pthread_join@LIBC",
+      "pthread_key_create@LIBC",
+      "pthread_key_delete@LIBC",
+      "pthread_mutex_destroy@LIBC",
+      "pthread_mutex_init@LIBC",
+      "pthread_mutex_lock@LIBC",
+      "pthread_mutex_unlock@LIBC"
+    ],
+    "urls": [
+      "http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01",
+      "http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time",
+      "http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time",
+      "http://www.webrtc.org/experiments/rtp-hdrext/color-space",
+      "http://www.webrtc.org/experiments/rtp-hdrext/corruption-detection",
+      "http://www.webrtc.org/experiments/rtp-hdrext/generic-frame-descriptor-00",
+      "http://www.webrtc.org/experiments/rtp-hdrext/inband-cn",
+      "http://www.webrtc.org/experiments/rtp-hdrext/playout-delay",
+      "http://www.webrtc.org/experiments/rtp-hdrext/transport-wide-cc-02",
+      "http://www.webrtc.org/experiments/rtp-hdrext/video-content-type",
+      "http://www.webrtc.org/experiments/rtp-hdrext/video-frame-tracking-id",
+      "http://www.webrtc.org/experiments/rtp-hdrext/video-layers-allocation00",
+      "http://www.webrtc.org/experiments/rtp-hdrext/video-timing",
+      "https://android.googlesource.com/toolchain/llvm-project",
+      "https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension",
+      "https://crbug.com/1053756"
+    ],
+    "interesting_strings_count": 1089,
+    "interesting_strings": [
+      {
+        "offset": "0x1aff",
+        "value": "JNI_OnLoad"
+      },
+      {
+        "offset": "0x1b42",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeCreateFactory"
+      },
+      {
+        "offset": "0x1ba5",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeDestroyFactory"
+      },
+      {
+        "offset": "0x1c09",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeCreatePeer"
+      },
+      {
+        "offset": "0x1c69",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeCreateOffer"
+      },
+      {
+        "offset": "0x1cca",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeSetRemoteAnswer"
+      },
+      {
+        "offset": "0x1d2f",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeAddIceCandidate"
+      },
+      {
+        "offset": "0x1d94",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeBuildChannelBinding"
+      },
+      {
+        "offset": "0x1dfd",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeSend"
+      },
+      {
+        "offset": "0x1e57",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeMaxMessageSize"
+      },
+      {
+        "offset": "0x1ebb",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeRequestPathType"
+      },
+      {
+        "offset": "0x1f20",
+        "value": "Java_com_google_android_apps_antigravity_mobile_runtime_mesh_jni_WebrtcNatives_nativeDestroyPeer"
+      },
+      {
+        "offset": "0x225c",
+        "value": "Java_org_webrtc_HistogramJni_nativeAddSample"
+      },
+      {
+        "offset": "0x2289",
+        "value": "Java_org_webrtc_HistogramJni_nativeCreateCounts"
+      },
+      {
+        "offset": "0x22b9",
+        "value": "Java_org_webrtc_HistogramJni_nativeCreateEnumeration"
+      },
+      {
+        "offset": "0x22fb",
+        "value": "Java_org_webrtc_NetworkMonitorJni_nativeNotifyConnectionTypeChanged"
+      },
+      {
+        "offset": "0x233f",
+        "value": "Java_org_webrtc_NetworkMonitorJni_nativeNotifyOfActiveNetworkList"
+      },
+      {
+        "offset": "0x2381",
+        "value": "Java_org_webrtc_NetworkMonitorJni_nativeNotifyOfNetworkConnect"
+      },
+      {
+        "offset": "0x23c0",
+        "value": "Java_org_webrtc_NetworkMonitorJni_nativeNotifyOfNetworkDisconnect"
+      },
+      {
+        "offset": "0x2402",
+        "value": "Java_org_webrtc_NetworkMonitorJni_nativeNotifyOfNetworkPreference"
+      },
+      {
+        "offset": "0x2444",
+        "value": "Java_org_webrtc_JniCommonJni_nativeAddRef"
+      },
+      {
+        "offset": "0x246e",
+        "value": "Java_org_webrtc_JniCommonJni_nativeAllocateByteBuffer"
+      },
+      {
+        "offset": "0x24a4",
+        "value": "Java_org_webrtc_JniCommonJni_nativeFreeByteBuffer"
+      },
+      {
+        "offset": "0x24d6",
+        "value": "Java_org_webrtc_JniCommonJni_nativeIsOnWebRtcThread"
+      },
+      {
+        "offset": "0x250a",
+        "value": "Java_org_webrtc_JniCommonJni_nativeReleaseRef"
+      },
+      {
+        "offset": "0x2538",
+        "value": "Java_org_webrtc_LoggingJni_nativeInitialize"
+      },
+      {
+        "offset": "0x2564",
+        "value": "Java_org_webrtc_LoggingJni_nativeLog"
+      },
+      {
+        "offset": "0x28c5",
+        "value": "Java_org_jni_1zero_CommonApisJni_nativeDeleteDeleterBasePtr"
+      },
+      {
+        "offset": "0x2901",
+        "value": "Java_org_jni_1zero_CommonApisJni_nativeReleaseRawPtr"
+      },
+      {
+        "offset": "0x2936",
+        "value": "Java_org_jni_1zero_JniZeroJni_nativeSetJniClassLoader"
+      },
+      {
+        "offset": "0x2bca",
+        "value": "libagy_webrtc_jni.so"
+      },
+      {
+        "offset": "0xcac0",
+        "value": "googlefile:/google_src/files/1048587113/depot/branches/apps-antigravity-android-mobile_release_branch/1048521774.1/OVERLAY_READONLY/google3"
+      },
+      {
+        "offset": "0xd100",
+        "value": "//depot/branches/apps-antigravity-android-mobile_release_branch/1048521774.1/google3"
+      },
+      {
+        "offset": "0xd700",
+        "value": "apps-antigravity-android-mobile_20261218.2_RC01"
+      },
+      {
+        "offset": "0xd900",
+        "value": "//java/com/google/android/apps/antigravity/mobile/runtime/mesh/jni:libagy_webrtc_jni.so"
+      },
+      {
+        "offset": "0xdd20",
+        "value": "blaze-out/x86_64-opt-ST-182ce64ae7be/bin/java/com/google/android/apps/antigravity/mobile/runtime/mesh/jni/libagy_webrtc_jni.so"
+      },
+      {
+        "offset": "0xe850",
+        "value": "changelist 1048587113 with baseline 1048521774 in a mint client based on //depot/branches/apps-antigravity-android-mobile_release_branch/1048521774.1/google3"
+      },
+      {
+        "offset": "0xecda",
+        "value": "STUN binding request timed out."
+      },
+      {
+        "offset": "0xee03",
+        "value": "TURN challenge would exceed the maximum request size."
+      },
+      {
+        "offset": "0xee39",
+        "value": ": TURN create permission timeout "
+      },
+      {
+        "offset": "0xee7a",
+        "value": "WebRTC-Sctp-Snap"
+      },
+      {
+        "offset": "0xeeea",
+        "value": "WebRTC.PeerConnection.SslCipherSuite.Audio"
+      },
+      {
+        "offset": "0xef26",
+        "value": "SdpOfferAnswerHandler::ApplyRemoteDescription"
+      },
+      {
+        "offset": "0xef57",
+        "value": "AddIceCandidate: Not ready to use candidate."
+      },
+      {
+        "offset": "0xef92",
+        "value": "DataChannel labels and protocols use too much memory"
+      },
+      {
+        "offset": "0xf003",
+        "value": ": Packet received before we know if we are doing DTLS or not."
+      },
+      {
+        "offset": "0xf041",
+        "value": ": Not a DTLS ClientHello packet; dropping."
+      },
+      {
+        "offset": "0xf06c",
+        "value": "WebRTC-NoSdpMangleReject"
+      },
+      {
+        "offset": "0xf11c",
+        "value": "SDP munging: ice-ufrag does not match last created description."
+      },
+      {
+        "offset": "0xf174",
+        "value": "Offerer must use current negotiated role for setup attribute."
+      },
+      {
+        "offset": "0xf1f7",
+        "value": "WebRTC-ExtraICEPing"
+      },
+      {
+        "offset": "0xf343",
+        "value": "DTLS-SRTP enabled; sending DTLS identity request (key type: "
+      },
+      {
+        "offset": "0xf60e",
+        "value": "Missing ':' in ICE URI: "
+      },
+      {
+        "offset": "0xf745",
+        "value": "ICE ufrag must be between "
+      },
+      {
+        "offset": "0xf834",
+        "value": "./third_party/webrtc/files/stable/webrtc/rtc_base/numerics/safe_conversions.h"
+      },
+      {
+        "offset": "0xf933",
+        "value": "dtlsCipher"
+      },
+      {
+        "offset": "0xf93e",
+        "value": "third_party/webrtc/files/stable/webrtc/rtc_base/network.cc"
+      },
+      {
+        "offset": "0xf9d5",
+        "value": "SRTP_AEAD_AES_256_GCM"
+      },
+      {
+        "offset": "0xf9fd",
+        "value": "SRTP_AES128_CM_SHA1_32"
+      },
+      {
+        "offset": "0xfaab",
+        "value": "PSK-AES256-CBC-SHA"
+      },
+      {
+        "offset": "0xfabe",
+        "value": "TLS_RSA_WITH_AES_256_GCM_SHA384"
+      },
+      {
+        "offset": "0xfade",
+        "value": "TLS_CHACHA20_POLY1305_SHA256"
+      },
+      {
+        "offset": "0xfb89",
+        "value": "dtls13"
+      },
+      {
+        "offset": "0xfbee",
+        "value": "directory services (X.500)"
+      },
+      {
+        "offset": "0xfd2d",
+        "value": "AES-128-OFB"
+      },
+      {
+        "offset": "0xfd39",
+        "value": "AES-192-ECB"
+      },
+      {
+        "offset": "0xfdec",
+        "value": "AES-256-CFB1"
+      },
+      {
+        "offset": "0xfe5d",
+        "value": "id-aes192-GCM"
+      },
+      {
+        "offset": "0x10151",
+        "value": "agy_webrtc_android_init called with a different JavaVM"
+      },
+      {
+        "offset": "0x101b2",
+        "value": "invalid answer SDP"
+      },
+      {
+        "offset": "0x101c5",
+        "value": "DataChannel::Send failed"
+      },
+      {
+        "offset": "0x101fd",
+        "value": "TurnPort connected to "
+      },
+      {
+        "offset": "0x10214",
+        "value": "] to TURN server ["
+      },
+      {
+        "offset": "0x10227",
+        "value": "TURN allocate request timed out."
+      },
+      {
+        "offset": "0x10248",
+        "value": ": Received TURN refresh error response, id="
+      },
+      {
+        "offset": "0x102c8",
+        "value": "WebRTC.PeerConnection.NegotiatedSctpSnap"
+      },
+      {
+        "offset": "0x10343",
+        "value": "webrtc_stats"
+      },
+      {
+        "offset": "0x1035b",
+        "value": "WebRTC-SdpBundlePayloadTypeCollisionCheck"
+      },
+      {
+        "offset": "0x10385",
+        "value": "SdpOfferAnswerHandler::UpdateLocalSendersPlanB"
+      },
+      {
+        "offset": "0x1045c",
+        "value": "Error processing ICE candidate"
+      },
+      {
+        "offset": "0x104d0",
+        "value": "A BUNDLE group was added in the answer that did not exist in the offer."
+      },
+      {
+        "offset": "0x10518",
+        "value": "DTLS-STUN piggyback complete with success="
+      },
+      {
+        "offset": "0x10543",
+        "value": "third_party/webrtc/files/stable/webrtc/call/payload_type_picker.cc"
+      },
+      {
+        "offset": "0x105f3",
+        "value": ": Ignoring STUN request from restricted address."
+      },
+      {
+        "offset": "0x10624",
+        "value": "P2PTransportChannel::OnUnknownAddress - No STUN_ATTR_PRIORITY found in the stun request message"
+      },
+      {
+        "offset": "0x1071f",
+        "value": "DTLS-SRTP key installation for RTCP failed"
+      },
+      {
+        "offset": "0x10857",
+        "value": "IsMediaContentOfType(offer_content, MediaType::DATA)"
+      },
+      {
+        "offset": "0x108ff",
+        "value": "Remote offer connection role is "
+      },
+      {
+        "offset": "0x109dc",
+        "value": "third_party/webrtc/files/stable/webrtc/pc/rtp_sender.cc"
+      },
+      {
+        "offset": "0x10b47",
+        "value": "third_party/webrtc/files/stable/webrtc/p2p/base/port.cc"
+      },
+      {
+        "offset": "0x10b9b",
+        "value": "Connection::OnConnectionRequestResponse - No MAPPED-ADDRESS or XOR-MAPPED-ADDRESS found in the stun response message"
+      },
+      {
+        "offset": "0x10c43",
+        "value": "ICE ufrag must contain only alphanumeric characters, '+', and '/'."
+      },
+      {
+        "offset": "0x10cc6",
+        "value": "WebRTC.Stun.Integrity.ErrorResponse.TryAlternate"
+      },
+      {
+        "offset": "0x10f27",
+        "value": "SRTP_AES128_CM_HMAC_SHA1_32"
+      },
+      {
+        "offset": "0x10f43",
+        "value": "third_party/webrtc/files/stable/webrtc/rtc_base/boringssl_certificate.cc"
+      },
+      {
+        "offset": "0x11067",
+        "value": "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA"
+      },
+      {
+        "offset": "0x1108a",
+        "value": "AES128"
+      },
+      {
+        "offset": "0x1137c",
+        "value": "id-qt-unotice"
+      },
+      {
+        "offset": "0x11467",
+        "value": "serviceLocator"
+      },
+      {
+        "offset": "0x1147e",
+        "value": "aes-256-ecb"
+      },
+      {
+        "offset": "0x114ef",
+        "value": "aes-192-cfb8"
+      },
+      {
+        "offset": "0x1157b",
+        "value": "AES-256-CTR"
+      },
+      {
+        "offset": "0x11587",
+        "value": "RSAES-OAEP"
+      },
+      {
+        "offset": "0x1168b",
+        "value": "TLS has a JNIEnv* but not attached?"
+      },
+      {
+        "offset": "0x11849",
+        "value": ": Missing STUN_ATTR_XOR_RELAYED_ADDRESS attribute in allocate success response"
+      },
+      {
+        "offset": "0x11898",
+        "value": "WebRTC-TurnUdpSizeLimitKillSwitch"
+      },
+      {
+        "offset": "0x118f4",
+        "value": "WebRTC.PeerConnection.CandidatePairType_TCP"
+      },
+      {
+        "offset": "0x119e2",
+        "value": "CreateOffer: "
+      },
+      {
+        "offset": "0x11a6f",
+        "value": "third_party/webrtc/files/stable/webrtc/modules/video_coding/svc/svc_rate_allocator.cc"
+      },
+      {
+        "offset": "0x11aea",
+        "value": "third_party/webrtc/files/stable/webrtc/pc/jsep_transport_controller.cc"
+      },
+      {
+        "offset": "0x11b31",
+        "value": "WebRTC-UpdateNetworkRouteOnSrtpActivation"
+      },
+      {
+        "offset": "0x11b5b",
+        "value": ": Ignoring identical DTLS identity"
+      },
+      {
+        "offset": "0x11c39",
+        "value": "third_party/webrtc/files/stable/webrtc/pc/sdp_payload_type_suggester.cc"
+      },
+      {
+        "offset": "0x11c81",
+        "value": "Received remote ICE parameters: ufrag="
+      },
+      {
+        "offset": "0x11ec0",
+        "value": "WebRTC-UseWildcardInSdp"
+      },
+      {
+        "offset": "0x11f25",
+        "value": "./third_party/webrtc/files/stable/webrtc/rtc_base/containers/flat_map.h"
+      },
+      {
+        "offset": "0x1201f",
+        "value": "Ping interval of candidate pairs is shorter when ICE is strongly connected than that when ICE is weakly connected"
+      },
+      {
+        "offset": "0x12263",
+        "value": "third_party/webrtc/files/stable/webrtc/rtc_base/crypto_random.cc"
+      },
+      {
+        "offset": "0x1251c",
+        "value": "AES-192-CBC"
+      },
+      {
+        "offset": "0x12528",
+        "value": "AES-256-ECB"
+      },
+      {
+        "offset": "0x125d5",
+        "value": "AES-128-CFB8"
+      },
+      {
+        "offset": "0x1279b",
+        "value": "third_party/webrtc/files/stable/webrtc/rtc_base/callback_list.cc"
+      },
+      {
+        "offset": "0x12822",
+        "value": "third_party/jni_zero/jni_zero.cc"
+      },
+      {
+        "offset": "0x1288e",
+        "value": "AgyWebrtcJni"
+      },
+      {
+        "offset": "0x1289b",
+        "value": "ICE server URL counts overrun the URL list."
+      },
+      {
+        "offset": "0x128c7",
+        "value": "agy-webrtc-sig"
+      },
+      {
+        "offset": "0x129f9",
+        "value": "third_party/webrtc/files/stable/webrtc/p2p/base/turn_port.cc"
+      },
+      {
+        "offset": "0x12a36",
+        "value": ": Trying to connect to TURN server via "
+      },
+      {
+        "offset": "0x12a5e",
+        "value": ": Discarding TURN message from unknown address: "
+      },
+      {
+        "offset": "0x12b00",
+        "value": ": Missing STUN_ATTR_XOR_PEER_ADDRESS attribute in data indication."
+      },
+      {
+        "offset": "0x12b43",
+        "value": ": Received TURN channel data message with incorrect length, len: "
+      },
+      {
+        "offset": "0x12c0e",
+        "value": "WebRTC.PeerConnection.SdpMunging.Answer.ConnectionClosed"
+      },
+      {
+        "offset": "0x12c47",
+        "value": "WebRTC.PeerConnection.CandidatePairType_UDP"
+      },
+      {
+        "offset": "0x12c8d",
+        "value": "CreateOffer called with invalid options."
+      },
+      {
+        "offset": "0x12cb6",
+        "value": "SdpOfferAnswerHandler::RemoveIceCandidate"
+      },
+      {
+        "offset": "0x12d42",
+        "value": " transceiver since CreateOffer specified offer_to_receive=1"
+      },
+      {
+        "offset": "0x12df3",
+        "value": ": DTLS transport closed"
+      },
+      {
+        "offset": "0x12e0b",
+        "value": ": configuring DTLS handshake timeout "
+      },
+      {
+        "offset": "0x12e31",
+        "value": ": Update DTLS handshake timeout to "
+      },
+      {
+        "offset": "0x12e8e",
+        "value": "Answerer must be active when offerer is passive"
+      },
+      {
+        "offset": "0x12ed9",
+        "value": "send_ping_on_nomination_ice_controlled"
+      },
+      {
+        "offset": "0x12f33",
+        "value": "third_party/webrtc/files/stable/webrtc/p2p/base/wrapping_active_ice_controller.cc"
+      },
+      {
+        "offset": "0x12fab",
+        "value": "WebRTC-Debugging-RtpDump"
+      },
+      {
+        "offset": "0x13085",
+        "value": "WebRTC-DataChannelMessageInterleaving"
+      },
+      {
+        "offset": "0x13147",
+        "value": "third_party/webrtc/files/stable/webrtc/pc/scoped_operations_batcher.cc"
+      },
+      {
+        "offset": "0x131dd",
+        "value": "Ping interval of backup candidate pairs is shorter than that of general candidate pairs when ICE is strongly connected"
+      },
+      {
+        "offset": "0x13265",
+        "value": "third_party/webrtc/files/stable/webrtc/pc/rtp_parameters_conversion.cc"
+      },
+      {
+        "offset": "0x132ac",
+        "value": "Neither mid nor index supplied for IceCandidate."
+      },
+      {
+        "offset": "0x132dd",
+        "value": "sctpmap"
+      },
+      {
+        "offset": "0x13352",
+        "value": "third_party/webrtc/files/stable/webrtc/api/webrtc_sdp_planb.cc"
+      },
+      {
+        "offset": "0x1343f",
+        "value": "third_party/webrtc/files/stable/webrtc/p2p/base/transport_description.cc"
+      },
+      {
+        "offset": "0x13493",
+        "value": "third_party/webrtc/files/stable/webrtc/rtc_base/rate_statistics.cc"
+      },
+      {
+        "offset": "0x134d6",
+        "value": "STUN BINDING error response"
+      },
+      {
+        "offset": "0x134fd",
+        "value": "third_party/webrtc/files/stable/webrtc/api/rtp_parameters.cc"
+      },
+      {
+        "offset": "0x13606",
+        "value": "TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA"
+      },
+      {
+        "offset": "0x136b0",
+        "value": "RSA-SHA256"
+      },
+      {
+        "offset": "0x137dd",
+        "value": "AES-256-CBC"
+      },
+      {
+        "offset": "0x13923",
+        "value": "id-aes128-wrap"
+      },
+      {
+        "offset": "0x139a2",
+        "value": "id-aes128-CCM"
+      },
+      {
+        "offset": "0x139b0",
+        "value": "aes-192-gcm"
+      },
+      {
+        "offset": "0x13ae1",
+        "value": "Error during JavaToNativeVector"
+      },
+      {
+        "offset": "0x13b7f",
+        "value": "jni_zero"
+      },
+      {
+        "offset": "0x13c5c",
+        "value": "agy-webrtc-net"
+      },
+      {
+        "offset": "0x13c6b",
+        "value": "Invalid ICE configuration: "
+      },
+      {
+        "offset": "0x13c87",
+        "value": ": Received invalid TURN data indication"
+      },
+      {
+        "offset": "0x13d4a",
+        "value": "WebRTC.PeerConnection.SslCipherSuite.Data"
+      },
+      {
+        "offset": "0x13d80",
+        "value": "WebRTC.PeerConnection.SdpMunging.PrAnswer.Initial"
+      },
+      {
+        "offset": "0x13db2",
+        "value": "CreateOffer - observer is NULL."
+      },
+      {
+        "offset": "0x13e41",
+        "value": " since CreateOffer specified offer_to_receive=0"
+      },
+      {
+        "offset": "0x13e86",
+        "value": "SdpOfferAnswerHandler::PushdownMediaDescription"
+      },
+      {
+        "offset": "0x13eee",
+        "value": "third_party/webrtc/files/stable/webrtc/pc/data_channel_controller.cc"
+      },
+      {
+        "offset": "0x13f86",
+        "value": "!dtls_role_change_callback_"
+      },
+      {
+        "offset": "0x13fd9",
+        "value": ": Couldn't set DTLS certificate digest."
+      },
+      {
+        "offset": "0x14001",
+        "value": ": Received unexpected non-DTLS packet."
+      },
+      {
+        "offset": "0x14028",
+        "value": "ms based on ICE RTT "
+      },
+      {
+        "offset": "0x14079",
+        "value": "WebRTC-ErrorOnRtpExtensionRedefinition"
+      },
+      {
+        "offset": "0x140fc",
+        "value": "Unknown DTLS-SRTP crypto suite"
+      },
+      {
+        "offset": "0x142d0",
+        "value": "): Can't change sctp-init on already started transport."
+      },
+      {
+        "offset": "0x144a2",
+        "value": "ice-ufrag"
+      },
+      {
+        "offset": "0x1450a",
+        "value": "DTLS-STUN piggybacking DTLS failed during negotiation."
+      },
+      {
+        "offset": "0x14693",
+        "value": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"
+      },
+      {
+        "offset": "0x14956",
+        "value": "X25519MLKEM768"
+      },
+      {
+        "offset": "0x14aa4",
+        "value": "third_party/webrtc/files/stable/webrtc/sdk/android/native_api/jni/java_types.cc"
+      },
+      {
+        "offset": "0x14af4",
+        "value": "JNI_ZERO_CHECK(ret == JNI_OK)"
+      },
+      {
+        "offset": "0x14c2c",
+        "value": "third_party/webrtc/files/stable/webrtc/pc/peer_connection_factory.cc"
+      },
+      {
+        "offset": "0x14ca0",
+        "value": "STUN server address is incompatible."
+      },
+      {
+        "offset": "0x14dda",
+        "value": "SdpOfferAnswerHandler::ChangeSignalingState"
+      },
+      {
+        "offset": "0x14e6d",
+        "value": "Session description must have ice ufrag and pwd."
+      },
+      {
+        "offset": "0x14f52",
+        "value": "WebRTC.PeerConnection.DtlsVersionServerRole"
+      },
+      {
+        "offset": "0x14fa7",
+        "value": "WebRTC-IceControllerFieldTrials"
+      },
+      {
+        "offset": "0x14fc7",
+        "value": "WebRTC-IceFieldTrials"
+      },
+      {
+        "offset": "0x150d5",
+        "value": "Invalid state for change of RTCP mux offer"
+      },
+      {
+        "offset": "0x15100",
+        "value": "Invalid parameters in RTCP mux answer"
+      },
+      {
+        "offset": "0x15155",
+        "value": "CreateOffer"
+      },
+      {
+        "offset": "0x15183",
+        "value": "Failed to create transport answer, transport is missing"
+      },
+      {
+        "offset": "0x1536e",
+        "value": "WebRTC.PeerConnection.SdpBandwidth"
+      },
+      {
+        "offset": "0x15391",
+        "value": "Invalid sctp port value."
+      },
+      {
+        "offset": "0x153ea",
+        "value": ": Sending STUN binding error: reason="
+      },
+      {
+        "offset": "0x154ae",
+        "value": "third_party/webrtc/files/stable/webrtc/api/crypto/crypto_options.cc"
+      },
+      {
+        "offset": "0x15501",
+        "value": "WebRTC.Stun.Integrity.ErrorResponse.UnknownAttribute"
+      },
+      {
+        "offset": "0x15536",
+        "value": "WebRTC.Stun.Integrity.ErrorResponse.StaleNonce"
+      },
+      {
+        "offset": "0x155df",
+        "value": "dataChannelsOpened"
+      },
+      {
+        "offset": "0x15654",
+        "value": "WebRTC-DisableSslGroupIds"
+      },
+      {
+        "offset": "0x156c1",
+        "value": "TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA"
+      },
+      {
+        "offset": "0x156e6",
+        "value": "ECDHE-RSA-AES128-GCM-SHA256"
+      },
+      {
+        "offset": "0x15702",
+        "value": "ECDHE-PSK-AES256-CBC-SHA"
+      },
+      {
+        "offset": "0x1571b",
+        "value": "TLS_ECDHE_PSK_WITH_AES_256_CBC_SHA"
+      },
+      {
+        "offset": "0x15917",
+        "value": "id-cmc-dataReturn"
+      },
+      {
+        "offset": "0x15a1f",
+        "value": "postOfficeBox"
+      },
+      {
+        "offset": "0x15a41",
+        "value": "AES-256-XTS"
+      },
+      {
+        "offset": "0x15c09",
+        "value": "third_party/webrtc/files/stable/webrtc/rtc_base/ref_counter.cc"
+      },
+      {
+        "offset": "0x15d1c",
+        "value": "_Unwind_Resume() can't return"
+      },
+      {
+        "offset": "0x15dea",
+        "value": "null ice_servers"
+      },
+      {
+        "offset": "0x15e0f",
+        "value": "WebRTC-UseTurnServerAsStunServer"
+      },
+      {
+        "offset": "0x15e30",
+        "value": ": Permission denied to connect to STUN server "
+      },
+      {
+        "offset": "0x15ebf",
+        "value": "./third_party/webrtc/files/stable/webrtc/p2p/base/turn_port.h"
+      },
+      {
+        "offset": "0x15efd",
+        "value": "Missing TURN server credentials."
+      },
+      {
+        "offset": "0x15f6e",
+        "value": ": TURN allocate request sent, id="
+      },
+      {
+        "offset": "0x15f90",
+        "value": ": Received TURN allocate error response, id="
+      },
+      {
+        "offset": "0x1606b",
+        "value": "WebRTC-EnforceTransceiverDirection"
+      },
+      {
+        "offset": "0x16132",
+        "value": "CreateOffer called when PeerConnection is closed."
+      },
+      {
+        "offset": "0x161ae",
+        "value": "Answer cannot remove m= section with mid='"
+      },
+      {
+        "offset": "0x161d9",
+        "value": ": Received non-DTLS packet before DTLS complete."
+      },
+      {
+        "offset": "0x1623a",
+        "value": "SDP munging: ice-pwd does not match last created description."
+      },
+      {
+        "offset": "0x16278",
+        "value": "Offerer must use actpass value for setup attribute."
+      },
+      {
+        "offset": "0x162ac",
+        "value": ": Ice not completed yet for this channel as "
+      },
+      {
+        "offset": "0x16339",
+        "value": "Dropping ICE candidate with hostname address (no AsyncResolverFactory)"
+      },
+      {
+        "offset": "0x16380",
+        "value": "ICE candidate hostname "
+      },
+      {
+        "offset": "0x16450",
+        "value": "WebRTC.PeerConnection.SrtpUnprotectError"
+      },
+      {
+        "offset": "0x16522",
+        "value": "Answering with fewer codecs: "
+      },
+      {
+        "offset": "0x16595",
+        "value": "third_party/webrtc/files/stable/webrtc/rtc_base/async_udp_socket.cc"
+      },
+      {
+        "offset": "0x16610",
+        "value": "third_party/webrtc/files/stable/webrtc/call/rtp_demuxer.cc"
+      },
+      {
+        "offset": "0x16677",
+        "value": "ICE server parsing failed: IceServer has hostname field set, but URI does not contain an IP address."
+      },
+      {
+        "offset": "0x16775",
+        "value": "Simulcast alternative layer list is empty."
+      },
+      {
+        "offset": "0x16886",
+        "value": "WebRTC.Stun.Integrity.ErrorResponse.ServerError"
+      },
+      {
+        "offset": "0x168e8",
+        "value": "TURN ALLOCATE response"
+      },
+      {
+        "offset": "0x1696e",
+        "value": "dtlsRole"
+      },
+      {
+        "offset": "0x169a7",
+        "value": "third_party/webrtc/files/stable/webrtc/api/environment/environment_factory.cc"
+      },
+      {
+        "offset": "0x169f5",
+        "value": "WebRTC-AllowMACBasedIPv6"
+      },
+      {
+        "offset": "0x16a8d",
+        "value": "TLS_AES_128_GCM_SHA256"
+      },
+      {
+        "offset": "0x16aa4",
+        "value": "ECDHE-ECDSA-AES256-SHA"
+      },
+      {
+        "offset": "0x16abb",
+        "value": "ECDHE-ECDSA-AES256-GCM-SHA384"
+      },
+      {
+        "offset": "0x16b49",
+        "value": "third_party/openssl/boringssl/src/crypto/fipsmodule/hkdf/hkdf.cc.inc"
+      },
+      {
+        "offset": "0x16c68",
+        "value": "HKDF functions"
+      },
+      {
+        "offset": "0x16e37",
+        "value": "ecdsa-with-SHA256"
+      },
+      {
+        "offset": "0x16e94",
+        "value": "aes-128-ctr"
+      },
+      {
+        "offset": "0x16eb0",
+        "value": "dhSinglePass-stdDH-sha256kdf-scheme"
+      },
+      {
+        "offset": "0x16f7b",
+        "value": "noticeref"
+      },
+      {
+        "offset": "0x1705e",
+        "value": "((env != nullptr) && (status == JNI_OK)) || ((env == nullptr) && (status == JNI_EDETACHED))"
+      },
+      {
+        "offset": "0x170ba",
+        "value": "!pthread_setspecific(g_jni_ptr, jni)"
+      },
+      {
+        "offset": "0x170ec",
+        "value": "ReaderLock returning "
+      },
+      {
+        "offset": "0x1719f",
+        "value": "remote answer fingerprint conflicts with session"
+      },
+      {
+        "offset": "0x17207",
+        "value": "Not allowed to connecto to STUN server."
+      },
+      {
+        "offset": "0x172c9",
+        "value": "STUN message size of "
+      },
+      {
+        "offset": "0x172e1",
+        "value": "WebRTC-TurnPasswordAlgorithmsKillSwitch"
+      },
+      {
+        "offset": "0x17342",
+        "value": ": TURN permission requested successfully, id="
+      },
+      {
+        "offset": "0x173e4",
+        "value": "AddIceCandidate: ICE candidates can't be added without any remote session description."
+      },
+      {
+        "offset": "0x17472",
+        "value": "SdpOfferAnswerHandler::UpdatePayloadTypeDemuxingState"
+      },
+      {
+        "offset": "0x174f6",
+        "value": "AddIceCandidate failed because the session was shut down"
+      },
+      {
+        "offset": "0x175d2",
+        "value": "./third_party/webrtc/files/stable/webrtc/p2p/dtls/dtls_transport_internal.h"
+      },
+      {
+        "offset": "0x1761e",
+        "value": ": Packet received before DTLS started."
+      },
+      {
+        "offset": "0x17645",
+        "value": ": Closed by remote with DTLS transport error, code="
+      },
+      {
+        "offset": "0x17679",
+        "value": "third_party/webrtc/files/stable/webrtc/pc/sdp_munging_detector.cc"
+      },
+      {
+        "offset": "0x17776",
+        "value": "DTLS-SRTP enabled; has certificate parameter."
+      },
+      {
+        "offset": "0x1797b",
+        "value": "ICE server parsing failed: TURN server username is too long"
+      },
+      {
+        "offset": "0x17a93",
+        "value": "TURN CHANNEL BIND request"
+      },
+      {
+        "offset": "0x17b35",
+        "value": "dtlsState"
+      },
+      {
+        "offset": "0x17c5e",
+        "value": "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256"
+      },
+      {
+        "offset": "0x17c92",
+        "value": "AESGCM"
+      },
+      {
+        "offset": "0x17e13",
+        "value": "aes-256-cbc"
+      },
+      {
+        "offset": "0x17e1f",
+        "value": "AES-256-OFB"
+      },
+      {
+        "offset": "0x17f29",
+        "value": "aes-256-ccm"
+      },
+      {
+        "offset": "0x17f35",
+        "value": "aes-256-xts"
+      },
+      {
+        "offset": "0x17fa1",
+        "value": "; slice="
+      },
+      {
+        "offset": "0x17fe0",
+        "value": "onNativeLibraryLoaded"
+      },
+      {
+        "offset": "0x17ff6",
+        "value": "onNativeLogMessage"
+      },
+      {
+        "offset": "0x181d4",
+        "value": "STUN binding response with no error code attribute."
+      },
+      {
+        "offset": "0x1823a",
+        "value": ": Allocation can't be started without setting the TURN server credentials for the user."
+      },
+      {
+        "offset": "0x1829b",
+        "value": "WebRTC.PeerConnection.Turn.ServerAddressType"
+      },
+      {
+        "offset": "0x182c8",
+        "value": ": Failed to send STUN probe, error: "
+      },
+      {
+        "offset": "0x18364",
+        "value": "WebRTC.PeerConnection.DtlsFingerprintLegacySha1"
+      },
+      {
+        "offset": "0x183e3",
+        "value": "CreateAnswer: "
+      },
+      {
+        "offset": "0x183f2",
+        "value": "SdpOfferAnswerHandler::DoSetRemoteDescription"
+      },
+      {
+        "offset": "0x18482",
+        "value": "DataChannelObserver - adapter needed"
+      },
+      {
+        "offset": "0x18540",
+        "value": "third_party/webrtc/files/stable/webrtc/p2p/base/p2p_transport_channel.cc"
+      },
+      {
+        "offset": "0x186a3",
+        "value": "./third_party/webrtc/files/stable/webrtc/pc/channel.h"
+      },
+      {
+        "offset": "0x1873b",
+        "value": "WebRTC-SynchronousDestructors"
+      },
+      {
+        "offset": "0x187f5",
+        "value": "WebRTC-NoSdpMangleUfragRestrictedAddresses"
+      },
+      {
+        "offset": "0x18876",
+        "value": "third_party/webrtc/files/stable/webrtc/api/jsep_ice_candidate.cc"
+      },
+      {
+        "offset": "0x188b7",
+        "value": "ice-pwd"
+      },
+      {
+        "offset": "0x18950",
+        "value": "Invalid SCTP max message size."
+      },
+      {
+        "offset": "0x18b71",
+        "value": "DTLS timeout expired"
+      },
+      {
+        "offset": "0x18b86",
+        "value": "ALL:!SHA256:!SHA384:!aPSK:!ECDSA+SHA1:!ADH:!LOW:!EXP:!MD5:!3DES"
+      },
+      {
+        "offset": "0x18f07",
+        "value": "sdsiCertificate"
+      },
+      {
+        "offset": "0x18f8f",
+        "value": "AES-192-CFB"
+      },
+      {
+        "offset": "0x190a7",
+        "value": "id-aes192-wrap"
+      },
+      {
+        "offset": "0x1910d",
+        "value": "aes-256-ctr"
+      },
+      {
+        "offset": "0x19130",
+        "value": "AES-192-CBC-HMAC-SHA1"
+      },
+      {
+        "offset": "0x19146",
+        "value": "dhSinglePass-cofactorDH-sha256kdf-scheme"
+      },
+      {
+        "offset": "0x1916f",
+        "value": "pe-mtcCertificationAuthority-SHA256"
+      }
+    ]
+  },
+  {
+    "file": "libandroidx.graphics.path.so",
+    "size": 10024,
+    "sha256": "ce4d5b4c66c12e8ae591b1b9dc6b2475fc4faa8bc1668d295f30ac67ee2b9cbd",
+    "needed_libs": [
+      "libm.so",
+      "libdl.so",
+      "libc.so"
+    ],
+    "export_count": 1,
+    "exports": [
+      {
+        "offset": "0x0000000000000db0",
+        "type": "T",
+        "symbol": "JNI_OnLoad@@LIBANDROIDX.GRAPHICS.PATH"
+      }
+    ],
+    "import_count": 6,
+    "imports_sample": [
+      "__cxa_finalize@LIBC",
+      "__stack_chk_fail@LIBC",
+      "__system_property_get@LIBC",
+      "atoi@LIBC",
+      "free@LIBC",
+      "malloc@LIBC"
+    ],
+    "urls": [
+      "https://android.googlesource.com/toolchain/llvm-project"
+    ],
+    "interesting_strings_count": 2,
+    "interesting_strings": [
+      {
+        "offset": "0x498",
+        "value": "JNI_OnLoad"
+      },
+      {
+        "offset": "0xbc9",
+        "value": "mNativePath"
+      }
+    ]
+  },
+  {
+    "file": "libcamerax_image_processing_util_jni.so",
+    "size": 48368,
+    "sha256": "be2dff32c59674c30ff3ef68d04d3605c818d5a554f52e3ded8d5911dc33be43",
+    "needed_libs": [
+      "liblog.so",
+      "libandroid.so",
+      "libjnigraphics.so",
+      "libm.so",
+      "libdl.so",
+      "libc.so"
+    ],
+    "export_count": 8,
+    "exports": [
+      {
+        "offset": "0x000000000000a100",
+        "type": "T",
+        "symbol": "Java_androidx_camera_core_ImageProcessingUtil_nativeConvertAndroid420ToABGR@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000000a500",
+        "type": "T",
+        "symbol": "Java_androidx_camera_core_ImageProcessingUtil_nativeConvertAndroid420ToBitmap@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000009720",
+        "type": "T",
+        "symbol": "Java_androidx_camera_core_ImageProcessingUtil_nativeCopyBetweenByteBufferAndBitmap@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000000af80",
+        "type": "T",
+        "symbol": "Java_androidx_camera_core_ImageProcessingUtil_nativeGetYUVImageVUOff@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000000afc0",
+        "type": "T",
+        "symbol": "Java_androidx_camera_core_ImageProcessingUtil_nativeNewDirectByteBuffer@@VERS_1.0"
+      },
+      {
+        "offset": "0x000000000000a610",
+        "type": "T",
+        "symbol": "Java_androidx_camera_core_ImageProcessingUtil_nativeRotateYUV@@VERS_1.0"
+      },
+      {
+        "offset": "0x00000000000097f0",
+        "type": "T",
+        "symbol": "Java_androidx_camera_core_ImageProcessingUtil_nativeShiftPixel@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000009fa0",
+        "type": "T",
+        "symbol": "Java_androidx_camera_core_ImageProcessingUtil_nativeWriteJpegToSurface@@VERS_1.0"
+      }
+    ],
+    "import_count": 16,
+    "imports_sample": [
+      "ANativeWindow_fromSurface",
+      "ANativeWindow_lock",
+      "ANativeWindow_release",
+      "ANativeWindow_setBuffersGeometry",
+      "ANativeWindow_unlockAndPost",
+      "AndroidBitmap_lockPixels",
+      "AndroidBitmap_unlockPixels",
+      "__android_log_print",
+      "__cxa_finalize@LIBC",
+      "__memcpy_chk@LIBC",
+      "__stack_chk_fail@LIBC",
+      "free@LIBC",
+      "malloc@LIBC",
+      "memcpy@LIBC",
+      "memmove@LIBC",
+      "memset@LIBC"
+    ],
+    "urls": [
+      "https://android.googlesource.com/toolchain/llvm-project"
+    ],
+    "interesting_strings_count": 17,
+    "interesting_strings": [
+      {
+        "offset": "0x638",
+        "value": "Java_androidx_camera_core_ImageProcessingUtil_nativeCopyBetweenByteBufferAndBitmap"
+      },
+      {
+        "offset": "0x68b",
+        "value": "Java_androidx_camera_core_ImageProcessingUtil_nativeShiftPixel"
+      },
+      {
+        "offset": "0x6ca",
+        "value": "Java_androidx_camera_core_ImageProcessingUtil_nativeWriteJpegToSurface"
+      },
+      {
+        "offset": "0x711",
+        "value": "Java_androidx_camera_core_ImageProcessingUtil_nativeConvertAndroid420ToABGR"
+      },
+      {
+        "offset": "0x75d",
+        "value": "Java_androidx_camera_core_ImageProcessingUtil_nativeConvertAndroid420ToBitmap"
+      },
+      {
+        "offset": "0x7ab",
+        "value": "Java_androidx_camera_core_ImageProcessingUtil_nativeRotateYUV"
+      },
+      {
+        "offset": "0x7e9",
+        "value": "Java_androidx_camera_core_ImageProcessingUtil_nativeGetYUVImageVUOff"
+      },
+      {
+        "offset": "0x82e",
+        "value": "Java_androidx_camera_core_ImageProcessingUtil_nativeNewDirectByteBuffer"
+      },
+      {
+        "offset": "0x8aa",
+        "value": "ANativeWindow_fromSurface"
+      },
+      {
+        "offset": "0x8d8",
+        "value": "ANativeWindow_setBuffersGeometry"
+      },
+      {
+        "offset": "0x8f9",
+        "value": "ANativeWindow_lock"
+      },
+      {
+        "offset": "0x90c",
+        "value": "ANativeWindow_release"
+      },
+      {
+        "offset": "0x922",
+        "value": "ANativeWindow_unlockAndPost"
+      },
+      {
+        "offset": "0x97e",
+        "value": "libcamerax_image_processing_util_jni.so"
+      },
+      {
+        "offset": "0x9d4",
+        "value": "libjnigraphics.so"
+      },
+      {
+        "offset": "0xf5f",
+        "value": "Failed to get ANativeWindow"
+      },
+      {
+        "offset": "0xf7b",
+        "value": "YuvToRgbJni"
+      }
+    ]
+  },
+  {
+    "file": "libnative_crash_handler_jni.so",
+    "size": 53432,
+    "sha256": "e55e82e8652bc186bd8ba0453bccc9ba0188adb7a70dd291f3ef77bd0b22d90d",
+    "needed_libs": [
+      "libdl.so",
+      "liblog.so",
+      "libc.so",
+      "libm.so"
+    ],
+    "export_count": 5,
+    "exports": [
+      {
+        "offset": "0x0000000000004bdc",
+        "type": "T",
+        "symbol": "JNI_OnLoad@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000004d4f",
+        "type": "T",
+        "symbol": "Java_com_google_android_libraries_performance_primes_metrics_crash_NativeCrashHandlerImpl_awaitSignal@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000004ebe",
+        "type": "T",
+        "symbol": "Java_com_google_android_libraries_performance_primes_metrics_crash_NativeCrashHandlerImpl_doDiscardNativeCrashes@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000004c2c",
+        "type": "T",
+        "symbol": "Java_com_google_android_libraries_performance_primes_metrics_crash_NativeCrashHandlerImpl_initializeSignalHandler@@VERS_1.0"
+      },
+      {
+        "offset": "0x0000000000004e60",
+        "type": "T",
+        "symbol": "Java_com_google_android_libraries_performance_primes_metrics_crash_NativeCrashHandlerImpl_unblockSignalHandler@@VERS_1.0"
+      }
+    ],
+    "import_count": 61,
+    "imports_sample": [
+      "__cxa_atexit@LIBC",
+      "__cxa_finalize@LIBC",
+      "__errno@LIBC",
+      "__register_atfork@LIBC",
+      "__sF@LIBC",
+      "__stack_chk_fail@LIBC",
+      "_exit@LIBC",
+      "abort@LIBC",
+      "android_set_abort_message@LIBC",
+      "closelog@LIBC",
+      "dl_iterate_phdr@LIBC",
+      "dladdr@LIBC",
+      "fclose@LIBC",
+      "fflush@LIBC",
+      "fopen@LIBC",
+      "fprintf@LIBC",
+      "fputc@LIBC",
+      "free@LIBC",
+      "fseek@LIBC",
+      "fwrite@LIBC",
+      "getline@LIBC",
+      "getpid@LIBC",
+      "malloc@LIBC",
+      "memcmp@LIBC",
+      "memcpy@LIBC",
+      "memmove@LIBC",
+      "memset@LIBC",
+      "openlog@LIBC",
+      "pipe@LIBC",
+      "poll@LIBC",
+      "posix_memalign@LIBC",
+      "pthread_getspecific@LIBC",
+      "pthread_key_create@LIBC",
+      "pthread_key_delete@LIBC",
+      "pthread_mutex_lock@LIBC",
+      "pthread_mutex_unlock@LIBC",
+      "pthread_once@LIBC",
+      "pthread_rwlock_rdlock@LIBC",
+      "pthread_rwlock_unlock@LIBC",
+      "pthread_rwlock_wrlock@LIBC",
+      "pthread_setspecific@LIBC",
+      "pthread_sigmask@LIBC",
+      "realloc@LIBC",
+      "sem_destroy@LIBC",
+      "sem_init@LIBC",
+      "sem_post@LIBC",
+      "sem_wait@LIBC",
+      "sigaction@LIBC",
+      "sigaddset@LIBC",
+      "sigemptyset@LIBC",
+      "sigfillset@LIBC",
+      "sscanf@LIBC",
+      "stderr@LIBC",
+      "strcmp@LIBC",
+      "strlen@LIBC",
+      "strrchr@LIBC",
+      "syscall@LIBC",
+      "syslog@LIBC",
+      "vasprintf@LIBC",
+      "vfprintf@LIBC",
+      "write@LIBC"
+    ],
+    "urls": [
+      "https://android.googlesource.com/toolchain/llvm-project"
+    ],
+    "interesting_strings_count": 8,
+    "interesting_strings": [
+      {
+        "offset": "0xa97",
+        "value": "JNI_OnLoad"
+      },
+      {
+        "offset": "0xab3",
+        "value": "Java_com_google_android_libraries_performance_primes_metrics_crash_NativeCrashHandlerImpl_initializeSignalHandler"
+      },
+      {
+        "offset": "0xb75",
+        "value": "Java_com_google_android_libraries_performance_primes_metrics_crash_NativeCrashHandlerImpl_awaitSignal"
+      },
+      {
+        "offset": "0xbec",
+        "value": "Java_com_google_android_libraries_performance_primes_metrics_crash_NativeCrashHandlerImpl_unblockSignalHandler"
+      },
+      {
+        "offset": "0xc61",
+        "value": "Java_com_google_android_libraries_performance_primes_metrics_crash_NativeCrashHandlerImpl_doDiscardNativeCrashes"
+      },
+      {
+        "offset": "0xec1",
+        "value": "libnative_crash_handler_jni.so"
+      },
+      {
+        "offset": "0x1704",
+        "value": "_Unwind_Resume() can't return"
+      },
+      {
+        "offset": "0x1868",
+        "value": "terminate_handler unexpectedly returned"
+      }
+    ]
+  }
+]

@@ -1,0 +1,1 @@
+<LinearLayout android:orientation="1" android:id="@id/survey_answers_container (0x7f0a0372)" android:focusable="true" android:focusableInTouchMode="true" android:descendantFocusability="1" android:layout_width="-1" android:layout_height="-2" />

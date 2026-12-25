@@ -1,0 +1,44 @@
+{
+  "trigger": {
+    "idx": 0,
+    "ariaLabel": "",
+    "title": "",
+    "text": "New Conversation",
+    "x": 128,
+    "y": 56,
+    "w": 240,
+    "h": 32,
+    "visible": true
+  },
+  "overlay": {
+    "count": 2,
+    "nodes": [
+      {
+        "tag": "div",
+        "role": "listbox",
+        "cls": "",
+        "rect": {
+          "x": 0,
+          "y": 983,
+          "w": 0,
+          "h": 0
+        },
+        "items": [],
+        "text": ""
+      },
+      {
+        "tag": "div",
+        "role": "listbox",
+        "cls": "",
+        "rect": {
+          "x": 0,
+          "y": 983,
+          "w": 0,
+          "h": 0
+        },
+        "items": [],
+        "text": ""
+      }
+    ]
+  }
+}

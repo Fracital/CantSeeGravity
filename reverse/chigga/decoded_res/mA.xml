@@ -1,0 +1,12 @@
+<selector>
+  <item android:state_enabled="true" app:state_dragged="true">
+    <set>
+      <objectAnimator android:interpolator="@interpolator/mtrl_fast_out_slow_in (0x7f0c0016)" android:duration="@integer/mtrl_card_anim_duration_ms (0x7f0b0074)" android:valueTo="@dimen/mtrl_card_dragged_z (0x7f0705a6)" android:valueType="0" android:propertyName="translationZ" android:startDelay="@integer/mtrl_card_anim_delay_ms (0x7f0b0073)" />
+    </set>
+  </item>
+  <item android:state_enabled="true">
+    <set>
+      <objectAnimator android:interpolator="@anim/mtrl_card_lowers_interpolator (0x7f01002f)" android:duration="@integer/mtrl_card_anim_duration_ms (0x7f0b0074)" android:valueTo="0dp" android:valueType="0" android:propertyName="translationZ" />
+    </set>
+  </item>
+</selector>

@@ -1,0 +1,4 @@
+module CCsgMobile {
+    header "csg_mobile_umbrella.h"
+    export *
+}

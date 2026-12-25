@@ -1,0 +1,4 @@
+<vector android:height="24dp" android:width="24dp" android:viewportWidth="24" android:viewportHeight="24">
+  <path android:fillColor="@drawable/$super_g_color_24__0 (0x7f080028)" android:pathData="@string/super_g_path_main_24 (0x7f12087b)" />
+  <path android:fillColor="@0x7f060970" android:pathData="@string/super_g_path_cover_24 (0x7f12087a)" />
+</vector>

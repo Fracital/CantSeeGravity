@@ -1,0 +1,11 @@
+<selector>
+  <item android:state_enabled="true" android:state_selected="true" android:state_hovered="true">
+    <objectAnimator android:duration="@integer/m3_chip_anim_duration (0x7f0b0047)" android:valueTo="@dimen/m3_chip_checked_hovered_translation_z (0x7f0702bb)" android:valueType="0" android:propertyName="translationZ" />
+  </item>
+  <item android:state_enabled="true" android:state_checked="true" android:state_hovered="true">
+    <objectAnimator android:duration="@integer/m3_chip_anim_duration (0x7f0b0047)" android:valueTo="@dimen/m3_chip_checked_hovered_translation_z (0x7f0702bb)" android:valueType="0" android:propertyName="translationZ" />
+  </item>
+  <item>
+    <objectAnimator android:duration="@integer/m3_chip_anim_duration (0x7f0b0047)" android:valueTo="0" android:valueType="0" android:propertyName="translationZ" />
+  </item>
+</selector>

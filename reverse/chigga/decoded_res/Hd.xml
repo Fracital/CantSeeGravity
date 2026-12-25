@@ -1,0 +1,1 @@
+<TextView android:ellipsize="4" android:id="@0x01020014" android:layout_width="-1" android:layout_height="?attr/dropdownListPreferredItemHeight (0x7f040219)" android:singleLine="true" style="?attr/spinnerDropDownItemStyle (0x7f0405c4)" />

@@ -1,0 +1,1 @@
+<GridView android:gravity="0x1" android:id="@id/mtrl_calendar_days_of_week (0x7f0a01e9)" android:layout_width="-1" android:layout_height="@dimen/mtrl_calendar_days_of_week_height (0x7f070585)" android:horizontalSpacing="@dimen/mtrl_calendar_month_horizontal_padding (0x7f070592)" />

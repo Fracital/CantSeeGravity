@@ -1,0 +1,4 @@
+<LinearLayout android:orientation="1" android:layout_width="-1" android:layout_height="-2">
+  <include layout="@layout/survey_question_header (0x7f0d00ef)" />
+  <com.google.android.libraries.surveys.internal.view.ScrollViewWithSizeCallback android:id="@id/survey_question_scroll_view (0x7f0a0391)" android:layout_width="-1" android:layout_height="-2" android:fadeScrollbars="false" android:overScrollMode="2" />
+</LinearLayout>

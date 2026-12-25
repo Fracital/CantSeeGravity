@@ -1,0 +1,79 @@
+BUILD_DIR ?= build
+CMAKE_FLAGS ?=
+ZIG ?= zig
+WASM_OUT ?= dist/web/cantseegravity.wasm
+
+WASM_SOURCES := \
+	src/ide/csg_arena.c \
+	src/ide/csg_ide.c \
+	src/ui/csg_theme.c \
+	src/ui/csg_settings.c \
+	src/render/csg_render.c \
+	src/render/csg_painter.c \
+	src/snow/csg_snow.c \
+	src/sync/csg_sync.c \
+	src/net/csg_socket.c \
+	src/net/csg_transport.c \
+	src/web/csg_vdom.c \
+	src/web/csg_app_ui.c \
+	src/web/csg_wasm_entry.c
+
+WASM_EXPORTS := \
+	-Wl,--export=csg_wasm_init \
+	-Wl,--export=csg_wasm_tick \
+	-Wl,--export=csg_wasm_dispatch_event \
+	-Wl,--export=csg_wasm_patch_ptr \
+	-Wl,--export=csg_wasm_patch_len \
+	-Wl,--export=csg_wasm_scratch_ptr \
+	-Wl,--export=csg_wasm_scratch_cap \
+	-Wl,--export=csg_wasm_net_connect \
+	-Wl,--export=csg_wasm_net_rx \
+	-Wl,--export=csg_wasm_net_tx_poll \
+	-Wl,--export=csg_wasm_alloc_count \
+	-Wl,--export=csg_wasm_active_panel \
+	-Wl,--export=csg_wasm_dom_node_count \
+	-Wl,--export=csg_wasm_idle_ticks
+
+.PHONY: all build release wasm test test-wasm lint clean parity
+
+all: build wasm
+
+build:
+	cmake -S . -B $(BUILD_DIR) -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo $(CMAKE_FLAGS)
+	cmake --build $(BUILD_DIR)
+
+release:
+	cmake -S . -B cmake-build-release -G Ninja -DCMAKE_BUILD_TYPE=Release $(CMAKE_FLAGS)
+	cmake --build cmake-build-release
+
+wasm:
+	mkdir -p dist/web
+	$(ZIG) cc -target wasm32-wasi -mexec-model=reactor -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic \
+		-DCSG_WASM=1 -Isrc $(WASM_EXPORTS) \
+		-o $(WASM_OUT) $(WASM_SOURCES)
+	cp web/index.html web/styles.css web/csg_runtime.js dist/web/
+
+test-wasm: wasm
+	node tests/test_wasm.mjs
+
+test: build test-wasm
+	ctest --test-dir $(BUILD_DIR) --output-on-failure
+
+lint:
+	@echo "[lint] checking C11 strict compile and prose hygiene"
+	cmake -S . -B $(BUILD_DIR) -G Ninja -DCMAKE_BUILD_TYPE=Debug $(CMAKE_FLAGS)
+	cmake --build $(BUILD_DIR)
+	@for d in docs src tests tools cmake web; do \
+		test -d "$$d" || { echo "[lint] missing required directory: $$d"; exit 1; }; \
+	done
+	@if grep -rnPi '\x{2014}|\x{2013}|[\x{201C}\x{201D}\x{2018}\x{2019}\x{2026}]|\b(delve|pivotal|crucial|seamless|robust|testament|landscape|leverage|showcase|underscore|tapestry|vibrant|foster|garner|interplay|meticulous|boasts|additionally|ensuring|highlighting|empower|unlock|elevate)\b' docs/ src/ tests/ tools/ cmake/ web/ README.md; then \
+		echo "[lint] prose hygiene violation found"; exit 1; \
+	fi
+	@echo "[lint] ok"
+
+parity:
+	node tools/dump_parity.mjs
+	python3 tools/extract_ls_symbols.py
+
+clean:
+	rm -rf $(BUILD_DIR) cmake-build-release dist/

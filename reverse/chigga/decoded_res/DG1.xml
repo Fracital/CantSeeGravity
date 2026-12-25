@@ -1,0 +1,6 @@
+<animated-vector android:drawable="@drawable/mtrl_switch_thumb_unchecked (0x7f08022a)">
+  <set android:interpolator="@interpolator/m3_sys_motion_easing_emphasized (0x7f0c000e)" android:shareInterpolator="true">
+    <target android:name="@string/mtrl_switch_thumb_path_name (0x7f120505)" android:animation="@drawable/$mtrl_switch_thumb_unchecked_checked__0 (0x7f080025)" />
+    <target android:name="@string/mtrl_switch_thumb_path_name (0x7f120505)" android:animation="@drawable/$mtrl_switch_thumb_unchecked_checked__1 (0x7f080026)" />
+  </set>
+</animated-vector>

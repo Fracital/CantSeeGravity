@@ -1,0 +1,18 @@
+<android.support.v7.widget.AlertDialogLayout android:gravity="0x800033" android:orientation="1" android:id="@id/parentPanel (0x7f0a02d8)" android:layout_width="-1" android:layout_height="-2">
+  <include layout="@layout/abc_alert_dialog_title_material (0x7f0d000a)" />
+  <FrameLayout android:id="@id/contentPanel (0x7f0a00c7)" android:layout_width="-1" android:layout_height="-2" android:minHeight="48dp">
+    <ImageView android:layout_gravity="0x30" android:id="@id/scrollIndicatorUp (0x7f0a031b)" android:background="#1f000000" android:visibility="2" android:layout_width="-1" android:layout_height="1dp" app:backgroundTint="?0x01010030" />
+    <androidx.core.widget.NestedScrollView android:id="@id/scrollView (0x7f0a031c)" android:clipToPadding="false" android:layout_width="-1" android:layout_height="-2">
+      <LinearLayout android:orientation="1" android:layout_width="-1" android:layout_height="-2">
+        <android.widget.Space android:id="@id/textSpacerNoTitle (0x7f0a03c0)" android:visibility="2" android:layout_width="-1" android:layout_height="@dimen/abc_dialog_padding_top_material (0x7f070025)" />
+        <TextView android:id="@0x0102000b" android:paddingLeft="?attr/dialogPreferredPadding (0x7f0401f0)" android:paddingRight="?attr/dialogPreferredPadding (0x7f0401f0)" android:layout_width="-1" android:layout_height="-2" style="@0x7f1303e6" />
+        <android.widget.Space android:id="@id/textSpacerNoButtons (0x7f0a03bf)" android:visibility="2" android:layout_width="-1" android:layout_height="@dimen/abc_dialog_padding_top_material (0x7f070025)" />
+      </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+    <ImageView android:layout_gravity="0x50" android:id="@id/scrollIndicatorDown (0x7f0a031a)" android:background="#1f000000" android:visibility="2" android:layout_width="-1" android:layout_height="1dp" app:backgroundTint="?0x01010030" />
+  </FrameLayout>
+  <FrameLayout android:id="@id/customPanel (0x7f0a00d8)" android:layout_width="-1" android:layout_height="-2" android:minHeight="48dp">
+    <FrameLayout android:id="@id/custom (0x7f0a00d7)" android:layout_width="-1" android:layout_height="-2" />
+  </FrameLayout>
+  <include android:layout_width="-1" android:layout_height="-2" layout="@layout/abc_alert_dialog_button_bar_material (0x7f0d0008)" />
+</android.support.v7.widget.AlertDialogLayout>

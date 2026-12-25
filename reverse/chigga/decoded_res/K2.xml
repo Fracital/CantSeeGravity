@@ -1,0 +1,1 @@
+<TextView android:layout_width="@dimen/mtrl_calendar_day_width (0x7f070584)" android:layout_height="@dimen/mtrl_calendar_day_height (0x7f070580)" style="?attr/materialCalendarDay (0x7f040411)" />

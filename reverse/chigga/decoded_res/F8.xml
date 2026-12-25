@@ -1,0 +1,5 @@
+<set>
+  <objectAnimator android:interpolator="@interpolator/mtrl_linear (0x7f0c0017)" android:duration="15" android:startOffset="30" android:propertyName="opacity" />
+  <objectAnimator android:interpolator="@interpolator/mtrl_linear_out_slow_in (0x7f0c0018)" android:duration="330" android:startOffset="0" android:propertyName="scale" />
+  <objectAnimator android:interpolator="@interpolator/mtrl_linear_out_slow_in (0x7f0c0018)" android:duration="240" android:startOffset="90" android:propertyName="iconScale" />
+</set>

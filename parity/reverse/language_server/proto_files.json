@@ -1,0 +1,90 @@
+{
+  "count": 17,
+  "files": [
+    {
+      "name": "descriptor.proto",
+      "offset": "0xd7bd723",
+      "raw_bytes": 7480
+    },
+    {
+      "name": "errorspb/errors.proto",
+      "offset": "0xd7a6e80",
+      "raw_bytes": 1397
+    },
+    {
+      "name": "errorspb/hintdetail.proto",
+      "offset": "0xd791730",
+      "raw_bytes": 134
+    },
+    {
+      "name": "errorspb/markers.proto",
+      "offset": "0xd793866",
+      "raw_bytes": 237
+    },
+    {
+      "name": "errorspb/tags.proto",
+      "offset": "0xd793d14",
+      "raw_bytes": 242
+    },
+    {
+      "name": "errorspb/testing.proto",
+      "offset": "0xd790455",
+      "raw_bytes": 109
+    },
+    {
+      "name": "gogo.proto",
+      "offset": "0xd7b18b4",
+      "raw_bytes": 5507
+    },
+    {
+      "name": "google/protobuf/any.proto",
+      "offset": "0xd7941e1",
+      "raw_bytes": 237
+    },
+    {
+      "name": "google/protobuf/api.proto",
+      "offset": "0xd79e94c",
+      "raw_bytes": 929
+    },
+    {
+      "name": "google/protobuf/duration.proto",
+      "offset": "0xd794110",
+      "raw_bytes": 246
+    },
+    {
+      "name": "google/protobuf/empty.proto",
+      "offset": "0xd792c6e",
+      "raw_bytes": 198
+    },
+    {
+      "name": "google/protobuf/field_mask.proto",
+      "offset": "0xd793ddd",
+      "raw_bytes": 233
+    },
+    {
+      "name": "google/protobuf/source_context.proto",
+      "offset": "0xd794387",
+      "raw_bytes": 249
+    },
+    {
+      "name": "google/protobuf/struct.proto",
+      "offset": "0xd79e21c",
+      "raw_bytes": 745
+    },
+    {
+      "name": "google/protobuf/timestamp.proto",
+      "offset": "0xd79445b",
+      "raw_bytes": 250
+    },
+    {
+      "name": "google/protobuf/type.proto",
+      "offset": "0xd7ab2f4",
+      "raw_bytes": 1835
+    },
+    {
+      "name": "google/protobuf/wrappers.proto",
+      "offset": "0xd79b028",
+      "raw_bytes": 522
+    }
+  ]
+}

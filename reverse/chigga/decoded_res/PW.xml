@@ -1,0 +1,4 @@
+<shape android:shape="0">
+  <solid android:color="@0x0106000b" />
+  <stroke android:width="@dimen/form_widget_edit_text_boundary_width (0x7f070118)" android:color="@0x0106000c" />
+</shape>

@@ -1,0 +1,265 @@
+{
+  "trigger": {
+    "idx": 158,
+    "ariaLabel": "Search Conversations",
+    "title": "",
+    "text": "",
+    "x": 146,
+    "y": 20,
+    "w": 28,
+    "h": 28,
+    "visible": true
+  },
+  "overlay": {
+    "count": 4,
+    "nodes": [
+      {
+        "tag": "div",
+        "role": "listbox",
+        "cls": "",
+        "rect": {
+          "x": 0,
+          "y": 983,
+          "w": 0,
+          "h": 0
+        },
+        "items": [],
+        "text": ""
+      },
+      {
+        "tag": "div",
+        "role": "listbox",
+        "cls": "",
+        "rect": {
+          "x": 0,
+          "y": 983,
+          "w": 0,
+          "h": 0
+        },
+        "items": [],
+        "text": ""
+      },
+      {
+        "tag": "div",
+        "role": "dialog",
+        "cls": "outline-none",
+        "rect": {
+          "x": 595,
+          "y": 246,
+          "w": 640,
+          "h": 531
+        },
+        "items": [
+          {
+            "text": "Conversations"
+          },
+          {
+            "text": "",
+            "ariaLabel": "Sort and filter conversations"
+          },
+          {
+            "text": "cantseegravity\ncantseegravity\n3m"
+          },
+          {
+            "text": "kruger\nKrunkNative\n7m"
+          },
+          {
+            "text": "holyWisp\nholyWisp\n8m"
+          },
+          {
+            "text": "vibeOS\nvibeos\n12m"
+          },
+          {
+            "text": "powerMouse\npowerMouse\n1h"
+          },
+          {
+            "text": "lil xan\ninfra\n1h"
+          },
+          {
+            "text": "holt\nholt\n20h"
+          },
+          {
+            "text": "General Greeting\ninfra\n1d"
+          },
+          {
+            "text": "h\ninfra\n1d"
+          },
+          {
+            "text": "Casual Greeting\ninfra\n1d"
+          },
+          {
+            "text": "Casual Greeting\ninfra\n1d"
+          },
+          {
+            "text": "Casual Greeting\nKrunkNative\n1d"
+          },
+          {
+            "text": "fracital\nfracital\n2d"
+          },
+          {
+            "text": "poppytroppy\npoppytroppy\n2d"
+          },
+          {
+            "text": "kewl\nkewl\n2d"
+          },
+          {
+            "text": "trolling\ninfra\n2d"
+          },
+          {
+            "text": "Casual Greeting\npowerMouse\n2d"
+          },
+          {
+            "text": "estrogen\nestrogen\n2d"
+          },
+          {
+            "text": "wisp.baby stuff\nwisp.baby\n2d"
+          },
+          {
+            "text": "abstract v2\nabstractv2\n2d"
+          },
+          {
+            "text": "Flying Gorilla\nFlyingGorilla\n2d"
+          },
+          {
+            "text": "nerdie\nholyWisp\n2d"
+          },
+          {
+            "text": "General Greeting\ninfra\n3d"
+          },
+          {
+            "text": "General Greeting\ninfra\n3d"
+          },
+          {
+            "text": "Casual Greeting\ninfra\n3d"
+          },
+          {
+            "text": "Casual Greeting\ninfra\n3d"
+          },
+          {
+            "text": "Casual Greeting\ninfra\n3d"
+          },
+          {
+            "text": "blender lol\ninfra\n4d"
+          },
+          {
+            "text": "Hide Claude Code Coauthoring\nSystemYA\n5d"
+          },
+          {
+            "text": "Fork XNU-Metal-Unkernel to Fracital\nholyWisp\n10d"
+          },
+          {
+            "text": "Show 95 more..."
+          }
+        ],
+        "text": "Conversations\ncantseegravity\ncantseegravity\n3m\nkruger\nKrunkNative\n7m\nholyWisp\nholyWisp\n8m\nvibeOS\nvibeos\n12m\npowerMouse\npowerMouse\n1h\nlil xan\ninfra\n1h\nholt\nholt\n20h\nGeneral Greeting\ninfra\n1d\nh\ninfra\n1d\nCasual Greeting\ninfra\n1d\nCasual Greeting\ninfra\n1d\nCasual Greeting\nKrunkNative\n1d\nfracital\nfracital\n2d\npoppytroppy\npoppytroppy\n2d\nkewl\nkewl\n2d\ntrolling\ninfra\n2d\nCasual Greeting\npowerMouse\n2d\nestrogen\nestrogen\n2d\nwisp.baby stuff\nwisp.baby\n2d\nabstract v2\nabstractv2\n2d\nFlying Gorilla\nFlyingGorilla\n2d\nnerdie\nholyWisp\n2d\nGeneral Greeting\ninfra\n3d\nGeneral Greeting\ninfra\n3d\nCasual Greeting\ninfra\n3d\nCasual Greeting\ninfra\n3d\nCasual Greeting\ninfra\n3d\nblender lol\ninfra\n4d\nHide Claude Code Coauthoring\nSystemYA\n5d\nFork XNU-Metal-Unkernel to Fracital\nholyWisp\n10d\nShow 95 more..."
+      },
+      {
+        "tag": "div",
+        "role": "listbox",
+        "cls": "flex flex-col gap-1 overflow-y-auto max-h-[50vh] p-1",
+        "rect": {
+          "x": 596,
+          "y": 284,
+          "w": 638,
+          "h": 492
+        },
+        "items": [
+          {
+            "text": "cantseegravity\ncantseegravity\n3m"
+          },
+          {
+            "text": "kruger\nKrunkNative\n7m"
+          },
+          {
+            "text": "holyWisp\nholyWisp\n8m"
+          },
+          {
+            "text": "vibeOS\nvibeos\n12m"
+          },
+          {
+            "text": "powerMouse\npowerMouse\n1h"
+          },
+          {
+            "text": "lil xan\ninfra\n1h"
+          },
+          {
+            "text": "holt\nholt\n20h"
+          },
+          {
+            "text": "General Greeting\ninfra\n1d"
+          },
+          {
+            "text": "h\ninfra\n1d"
+          },
+          {
+            "text": "Casual Greeting\ninfra\n1d"
+          },
+          {
+            "text": "Casual Greeting\ninfra\n1d"
+          },
+          {
+            "text": "Casual Greeting\nKrunkNative\n1d"
+          },
+          {
+            "text": "fracital\nfracital\n2d"
+          },
+          {
+            "text": "poppytroppy\npoppytroppy\n2d"
+          },
+          {
+            "text": "kewl\nkewl\n2d"
+          },
+          {
+            "text": "trolling\ninfra\n2d"
+          },
+          {
+            "text": "Casual Greeting\npowerMouse\n2d"
+          },
+          {
+            "text": "estrogen\nestrogen\n2d"
+          },
+          {
+            "text": "wisp.baby stuff\nwisp.baby\n2d"
+          },
+          {
+            "text": "abstract v2\nabstractv2\n2d"
+          },
+          {
+            "text": "Flying Gorilla\nFlyingGorilla\n2d"
+          },
+          {
+            "text": "nerdie\nholyWisp\n2d"
+          },
+          {
+            "text": "General Greeting\ninfra\n3d"
+          },
+          {
+            "text": "General Greeting\ninfra\n3d"
+          },
+          {
+            "text": "Casual Greeting\ninfra\n3d"
+          },
+          {
+            "text": "Casual Greeting\ninfra\n3d"
+          },
+          {
+            "text": "Casual Greeting\ninfra\n3d"
+          },
+          {
+            "text": "blender lol\ninfra\n4d"
+          },
+          {
+            "text": "Hide Claude Code Coauthoring\nSystemYA\n5d"
+          },
+          {
+            "text": "Fork XNU-Metal-Unkernel to Fracital\nholyWisp\n10d"
+          },
+          {
+            "text": "Show 95 more..."
+          }
+        ],
+        "text": "cantseegravity\ncantseegravity\n3m\nkruger\nKrunkNative\n7m\nholyWisp\nholyWisp\n8m\nvibeOS\nvibeos\n12m\npowerMouse\npowerMouse\n1h\nlil xan\ninfra\n1h\nholt\nholt\n20h\nGeneral Greeting\ninfra\n1d\nh\ninfra\n1d\nCasual Greeting\ninfra\n1d\nCasual Greeting\ninfra\n1d\nCasual Greeting\nKrunkNative\n1d\nfracital\nfracital\n2d\npoppytroppy\npoppytroppy\n2d\nkewl\nkewl\n2d\ntrolling\ninfra\n2d\nCasual Greeting\npowerMouse\n2d\nestrogen\nestrogen\n2d\nwisp.baby stuff\nwisp.baby\n2d\nabstract v2\nabstractv2\n2d\nFlying Gorilla\nFlyingGorilla\n2d\nnerdie\nholyWisp\n2d\nGeneral Greeting\ninfra\n3d\nGeneral Greeting\ninfra\n3d\nCasual Greeting\ninfra\n3d\nCasual Greeting\ninfra\n3d\nCasual Greeting\ninfra\n3d\nblender lol\ninfra\n4d\nHide Claude Code Coauthoring\nSystemYA\n5d\nFork XNU-Metal-Unkernel to Fracital\nholyWisp\n10d\nShow 95 more..."
+      }
+    ]
+  }
+}

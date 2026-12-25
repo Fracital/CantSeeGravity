@@ -1,0 +1,4 @@
+<com.google.android.libraries.onegoogle.accountmenu.bento.viewbindings.cards.CardFrameLayout android:layout_width="-1" android:layout_height="-2" android:filterTouchesWhenObscured="true" android:paddingHorizontal="@dimen/og_bento_card_horizontal_margin (0x7f07066e)" android:paddingVertical="8dp">
+  <androidx.constraintlayout.widget.ConstraintLayout android:layout_gravity="0x10" android:id="@id/og_bento_ready_card_container (0x7f0a0263)" android:layout_width="-1" android:layout_height="-2" />
+  <androidx.constraintlayout.widget.ConstraintLayout android:id="@id/og_bento_loading_card_container (0x7f0a0257)" android:layout_width="-1" android:layout_height="-2" android:minHeight="40dp" android:contentDescription="@string/og_card_loading_label_a11y (0x7f12058b)" />
+</com.google.android.libraries.onegoogle.accountmenu.bento.viewbindings.cards.CardFrameLayout>

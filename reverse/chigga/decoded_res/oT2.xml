@@ -1,0 +1,18 @@
+<FrameLayout android:id="@id/partnership_fragment_root (0x7f0a02db)" android:fitsSystemWindows="true" android:layout_width="-1" android:layout_height="-1">
+  <ScrollView android:id="@id/scroll_container (0x7f0a031d)" android:focusable="false" android:visibility="2" android:scrollbars="0x0" android:layout_width="-1" android:layout_height="-1" android:fillViewport="true" android:importantForAccessibility="2">
+    <LinearLayout android:gravity="0x1" android:orientation="1" android:layout_width="-1" android:layout_height="-2">
+      <ImageView android:layout_gravity="0x1" android:id="@id/app_logo (0x7f0a006e)" android:layout_width="-1" android:layout_height="32dp" android:layout_marginTop="80dp" android:layout_marginBottom="48dp" android:contentDescription="@0x00000000" android:importantForAccessibility="2" android:layoutDirection="0" app:srcCompat="@drawable/google_one (0x7f080118)" />
+      <ProgressBar android:layout_gravity="0x11" android:id="@id/loading_circle (0x7f0a01cc)" android:layout_width="-2" android:layout_height="-2" android:indeterminateOnly="true" />
+      <LinearLayout android:orientation="1" android:id="@id/error_container (0x7f0a0113)" android:layout_width="-1" android:layout_height="-2" android:layout_marginLeft="24dp" android:layout_marginRight="24dp">
+        <TextView android:gravity="0x1" android:id="@id/error_title (0x7f0a0117)" android:visibility="2" android:layout_width="-1" android:layout_height="-2" android:text="@string/subscriptions_pbl_error (0x7f12086c)" style="?attr/textAppearanceHeadline5 (0x7f04065c)" />
+        <TextView android:gravity="0x1" android:id="@id/error_description (0x7f0a0116)" android:visibility="2" android:layout_width="-1" android:layout_height="-2" android:layout_marginTop="16dp" style="?attr/textAppearanceBody1 (0x7f040643)" />
+        <Button android:layout_gravity="0x1" android:id="@id/error_cta (0x7f0a0114)" android:visibility="2" android:layout_width="-2" android:layout_height="-2" android:layout_marginTop="24dp" style="@0x7f13080c" />
+        <LinearLayout android:gravity="0x11" android:orientation="1" android:id="@id/error_button_container (0x7f0a0112)" android:visibility="2" android:layout_width="-1" android:layout_height="-1">
+          <Button android:layout_gravity="0x1" android:id="@id/error_cta_2 (0x7f0a0115)" android:visibility="2" android:layout_width="-2" android:layout_height="-2" android:layout_marginTop="24dp" android:layout_marginBottom="12dp" style="@0x7f130807" />
+          <com.google.android.material.button.MaterialButton android:id="@id/slap_redirect_cta (0x7f0a0347)" android:visibility="2" android:layout_width="-2" android:layout_height="-2" style="@0x7f13080e" />
+        </LinearLayout>
+      </LinearLayout>
+    </LinearLayout>
+  </ScrollView>
+  <FrameLayout android:id="@id/g1_web_view_container (0x7f0a017d)" android:visibility="2" android:layout_width="-1" android:layout_height="-1" />
+</FrameLayout>

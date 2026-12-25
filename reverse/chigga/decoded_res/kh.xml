@@ -1,0 +1,4 @@
+<shape android:shape="0">
+  <solid android:color="@0x0106000b" />
+  <size android:height="@dimen/m3_comp_secondary_navigation_tab_active_indicator_height (0x7f0703ec)" />
+</shape>

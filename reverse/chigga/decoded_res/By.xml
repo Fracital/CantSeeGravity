@@ -1,0 +1,3 @@
+<animated-vector android:drawable="@drawable/mtrl_checkbox_ic_indeterminate (0x7f080210)">
+  <target android:name="@string/mtrl_checkbox_button_icon_path_name (0x7f1204cc)" android:animation="@drawable/$mtrl_checkbox_button_icon_indeterminate_checked__0 (0x7f080013)" />
+</animated-vector>

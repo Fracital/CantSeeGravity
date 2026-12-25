@@ -1,0 +1,4 @@
+<shape android:shape="0">
+  <solid android:color="?attr/colorSurfaceContainer (0x7f040175)" />
+  <corners android:radius="@dimen/annotation_toolbar_corner_radius (0x7f07007a)" />
+</shape>

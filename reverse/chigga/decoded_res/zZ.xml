@@ -1,0 +1,1 @@
+<android.support.v7.widget.RecyclerView android:id="@id/exo_settings_listview (0x7f0a0148)" android:background="@0x7f060073" android:scrollbars="0x200" android:layout_width="-1" android:layout_height="-1" />

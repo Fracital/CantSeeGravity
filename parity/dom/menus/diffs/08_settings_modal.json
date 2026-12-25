@@ -1,0 +1,488 @@
+{
+  "id": "08_settings_modal",
+  "trigger": {
+    "text": "Settings",
+    "label": "",
+    "x": 128,
+    "y": 959,
+    "w": 240,
+    "h": 32
+  },
+  "diff": {
+    "addedCount": 46,
+    "removedCount": 0,
+    "movedCount": 3,
+    "added": [
+      {
+        "sig": "div|presentation||",
+        "tag": "div",
+        "role": "presentation",
+        "x": 0,
+        "y": 0,
+        "w": 1829,
+        "h": 983
+      },
+      {
+        "sig": "div|dialog|Settings|",
+        "tag": "div",
+        "role": "dialog",
+        "label": "Settings",
+        "x": 403,
+        "y": 98,
+        "w": 1024,
+        "h": 786
+      },
+      {
+        "sig": "button||Close|",
+        "tag": "button",
+        "label": "Close",
+        "x": 1382,
+        "y": 115,
+        "w": 28,
+        "h": 28
+      },
+      {
+        "sig": "input|combobox|Search settings|",
+        "tag": "input",
+        "role": "combobox",
+        "label": "Search settings",
+        "x": 413,
+        "y": 112,
+        "w": 206,
+        "h": 30
+      },
+      {
+        "sig": "h2|||Preferences",
+        "tag": "h2",
+        "text": "Preferences",
+        "x": 420,
+        "y": 155,
+        "w": 192,
+        "h": 16
+      },
+      {
+        "sig": "span|||General",
+        "tag": "span",
+        "text": "General",
+        "x": 442,
+        "y": 181,
+        "w": 170,
+        "h": 20
+      },
+      {
+        "sig": "span|||Appearance",
+        "tag": "span",
+        "text": "Appearance",
+        "x": 442,
+        "y": 211,
+        "w": 170,
+        "h": 20
+      },
+      {
+        "sig": "span|||Voice",
+        "tag": "span",
+        "text": "Voice",
+        "x": 442,
+        "y": 241,
+        "w": 170,
+        "h": 20
+      },
+      {
+        "sig": "span|||Keyboard Shortcuts",
+        "tag": "span",
+        "text": "Keyboard Shortcuts",
+        "x": 442,
+        "y": 271,
+        "w": 170,
+        "h": 20
+      },
+      {
+        "sig": "span|||Notifications",
+        "tag": "span",
+        "text": "Notifications",
+        "x": 442,
+        "y": 301,
+        "w": 170,
+        "h": 20
+      },
+      {
+        "sig": "h2|||Agent",
+        "tag": "h2",
+        "text": "Agent",
+        "x": 420,
+        "y": 345,
+        "w": 192,
+        "h": 16
+      },
+      {
+        "sig": "span|||Models",
+        "tag": "span",
+        "text": "Models",
+        "x": 442,
+        "y": 371,
+        "w": 170,
+        "h": 20
+      },
+      {
+        "sig": "span|||Usage",
+        "tag": "span",
+        "text": "Usage",
+        "x": 442,
+        "y": 401,
+        "w": 170,
+        "h": 20
+      },
+      {
+        "sig": "span|||Permissions",
+        "tag": "span",
+        "text": "Permissions",
+        "x": 442,
+        "y": 431,
+        "w": 170,
+        "h": 20
+      },
+      {
+        "sig": "span|||Browser",
+        "tag": "span",
+        "text": "Browser",
+        "x": 442,
+        "y": 461,
+        "w": 170,
+        "h": 20
+      },
+      {
+        "sig": "h2|||Projects",
+        "tag": "h2",
+        "text": "Projects",
+        "x": 420,
+        "y": 505,
+        "w": 192,
+        "h": 16
+      },
+      {
+        "sig": "span|||vibeos",
+        "tag": "span",
+        "text": "vibeos",
+        "x": 442,
+        "y": 561,
+        "w": 170,
+        "h": 20
+      },
+      {
+        "sig": "button|||Show All",
+        "tag": "button",
+        "text": "Show All",
+        "x": 420,
+        "y": 617,
+        "w": 192,
+        "h": 24
+      },
+      {
+        "sig": "h2|||Not in Project",
+        "tag": "h2",
+        "text": "Not in Project",
+        "x": 420,
+        "y": 661,
+        "w": 192,
+        "h": 16
+      },
+      {
+        "sig": "span|||Conversations",
+        "tag": "span",
+        "text": "Conversations",
+        "x": 420,
+        "y": 687,
+        "w": 192,
+        "h": 20
+      },
+      {
+        "sig": "span|||Give Feedback",
+        "tag": "span",
+        "text": "Give Feedback",
+        "x": 442,
+        "y": 783,
+        "w": 170,
+        "h": 20
+      },
+      {
+        "sig": "span|||Tickle Tipson",
+        "tag": "span",
+        "text": "Tickle Tipson",
+        "x": 456,
+        "y": 834,
+        "w": 156,
+        "h": 20
+      },
+      {
+        "sig": "span|||tickletickets@outlook.com",
+        "tag": "span",
+        "text": "tickletickets@outlook.com",
+        "x": 456,
+        "y": 854,
+        "w": 156,
+        "h": 16
+      },
+      {
+        "sig": "h2|||General",
+        "tag": "h2",
+        "text": "General",
+        "x": 715,
+        "y": 123,
+        "w": 624,
+        "h": 28
+      },
+      {
+        "sig": "div|||Configure your interface layout, chat input, application behavior, and workspace",
+        "tag": "div",
+        "text": "Configure your interface layout, chat input, application behavior, and workspace",
+        "x": 715,
+        "y": 155,
+        "w": 624,
+        "h": 20
+      },
+      {
+        "sig": "h3|||Interface Layout",
+        "tag": "h3",
+        "text": "Interface Layout",
+        "x": 715,
+        "y": 199,
+        "w": 105,
+        "h": 20
+      },
+      {
+        "sig": "div|radiogroup|Interface Layout|",
+        "tag": "div",
+        "role": "radiogroup",
+        "label": "Interface Layout",
+        "x": 715,
+        "y": 227,
+        "w": 624,
+        "h": 112
+      },
+      {
+        "sig": "span|radio|Knowledge Work|",
+        "tag": "span",
+        "role": "radio",
+        "label": "Knowledge Work",
+        "x": 715,
+        "y": 227,
+        "w": 306,
+        "h": 112
+      },
+      {
+        "sig": "span|||Knowledge Work",
+        "tag": "span",
+        "text": "Knowledge Work",
+        "x": 730,
+        "y": 269,
+        "w": 110,
+        "h": 18
+      },
+      {
+        "sig": "div|||Simplified interface for research, writing, and everyday tasks.",
+        "tag": "div",
+        "text": "Simplified interface for research, writing, and everyday tasks.",
+        "x": 730,
+        "y": 291,
+        "w": 276,
+        "h": 33
+      },
+      {
+        "sig": "input|||",
+        "tag": "input",
+        "x": 403,
+        "y": 98,
+        "w": 1,
+        "h": 1
+      },
+      {
+        "sig": "span|radio|Software Engineering|",
+        "tag": "span",
+        "role": "radio",
+        "label": "Software Engineering",
+        "x": 1033,
+        "y": 227,
+        "w": 306,
+        "h": 112
+      },
+      {
+        "sig": "span|||Software Engineering",
+        "tag": "span",
+        "text": "Software Engineering",
+        "x": 1048,
+        "y": 269,
+        "w": 139,
+        "h": 18
+      },
+      {
+        "sig": "div|||Full interface for coding, developer tools, and managing agents.",
+        "tag": "div",
+        "text": "Full interface for coding, developer tools, and managing agents.",
+        "x": 1048,
+        "y": 291,
+        "w": 276,
+        "h": 33
+      },
+      {
+        "sig": "h3|||Input Box",
+        "tag": "h3",
+        "text": "Input Box",
+        "x": 715,
+        "y": 363,
+        "w": 61,
+        "h": 20
+      },
+      {
+        "sig": "span|||Queued messages",
+        "tag": "span",
+        "text": "Queued messages",
+        "x": 728,
+        "y": 400,
+        "w": 118,
+        "h": 20
+      },
+      {
+        "sig": "span|||Configure when follow-up messages are sent.",
+        "tag": "span",
+        "text": "Configure when follow-up messages are sent.",
+        "x": 728,
+        "y": 422,
+        "w": 385,
+        "h": 16
+      },
+      {
+        "sig": "div|group||",
+        "tag": "div",
+        "role": "group",
+        "x": 1186,
+        "y": 478,
+        "w": 140,
+        "h": 32
+      },
+      {
+        "sig": "button||Queue until after the current turn.|Queue",
+        "tag": "button",
+        "label": "Queue until after the current turn.",
+        "text": "Queue",
+        "x": 1131,
+        "y": 406,
+        "w": 59,
+        "h": 26
+      },
+      {
+        "sig": "button||Send after the current tool call.|Send Immediately",
+        "tag": "button",
+        "label": "Send after the current tool call.",
+        "text": "Send Immediately",
+        "x": 1192,
+        "y": 406,
+        "w": 130,
+        "h": 26
+      },
+      {
+        "sig": "span|||Keyboard shortcuts",
+        "tag": "span",
+        "text": "Keyboard shortcuts",
+        "x": 728,
+        "y": 442,
+        "w": 110,
+        "h": 16
+      },
+      {
+        "sig": "span|||Send message",
+        "tag": "span",
+        "text": "Send message",
+        "x": 728,
+        "y": 475,
+        "w": 93,
+        "h": 20
+      },
+      {
+        "sig": "span|||Choose which key sends a message in the chat composer.",
+        "tag": "span",
+        "text": "Choose which key sends a message in the chat composer.",
+        "x": 728,
+        "y": 497,
+        "w": 442,
+        "h": 16
+      },
+      {
+        "sig": "button||Press Enter to send, Shift+Enter for a new line.|Enter",
+        "tag": "button",
+        "label": "Press Enter to send, Shift+Enter for a new line.",
+        "text": "Enter",
+        "x": 1189,
+        "y": 481,
+        "w": 50,
+        "h": 26
+      },
+      {
+        "sig": "button||Press Ctrl+Enter to send, Enter for a new line.|Ctrl+Enter",
+        "tag": "button",
+        "label": "Press Ctrl+Enter to send, Enter for a new line.",
+        "text": "Ctrl+Enter",
+        "x": 1241,
+        "y": 481,
+        "w": 82,
+        "h": 26
+      },
+      {
+        "sig": "div|||General settings loaded",
+        "tag": "div",
+        "text": "General settings loaded",
+        "x": -1,
+        "y": 982,
+        "w": 1,
+        "h": 20
+      }
+    ],
+    "removed": [],
+    "moved": [
+      {
+        "sig": "button|||",
+        "before": {
+          "x": 8,
+          "y": 943,
+          "w": 240,
+          "h": 32
+        },
+        "after": {
+          "x": 412,
+          "y": 828,
+          "w": 208,
+          "h": 48
+        }
+      },
+      {
+        "sig": "span|||holyWisp",
+        "before": {
+          "x": 16,
+          "y": 265,
+          "w": 200,
+          "h": 20
+        },
+        "after": {
+          "x": 442,
+          "y": 591,
+          "w": 170,
+          "h": 20
+        }
+      },
+      {
+        "sig": "span|||cantseegravity",
+        "before": {
+          "x": 688,
+          "y": 842,
+          "w": 94,
+          "h": 20
+        },
+        "after": {
+          "x": 442,
+          "y": 531,
+          "w": 170,
+          "h": 20
+        }
+      }
+    ]
+  }
+}

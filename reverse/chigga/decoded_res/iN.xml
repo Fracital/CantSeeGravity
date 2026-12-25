@@ -1,0 +1,1 @@
+<com.google.android.material.materialswitch.MaterialSwitch android:theme="@0x7f130604" android:id="@id/switchWidget (0x7f0a03a7)" android:background="@0x00000000" android:focusable="false" android:clickable="false" android:layout_width="-2" android:layout_height="-2" android:filterTouchesWhenObscured="false" />

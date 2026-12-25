@@ -1,0 +1,5 @@
+<ripple android:color="@0x7f060579">
+  <item android:id="@0x0102002e">
+    <color android:color="@0x0106000b" />
+  </item>
+</ripple>

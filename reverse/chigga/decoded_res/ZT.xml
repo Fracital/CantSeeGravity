@@ -1,0 +1,4 @@
+<shape>
+  <solid android:color="@0x0106000d" />
+  <size android:height="@dimen/margin_4dp (0x7f070526)" android:width="@dimen/margin_4dp (0x7f070526)" />
+</shape>

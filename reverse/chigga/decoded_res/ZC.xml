@@ -1,0 +1,1 @@
+<objectAnimator android:interpolator="@interpolator/m3_sys_motion_easing_standard (0x7f0c0012)" android:duration="@integer/mtrl_switch_thumb_pressed_duration (0x7f0b0079)" android:valueFrom="@string/mtrl_switch_thumb_path_unchecked (0x7f120507)" android:valueTo="@string/mtrl_switch_thumb_path_pressed (0x7f120506)" android:valueType="2" android:propertyName="pathData" />

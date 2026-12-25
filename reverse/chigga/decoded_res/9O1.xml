@@ -1,0 +1,7 @@
+<LinearLayout android:orientation="@integer/mtrl_calendar_header_orientation (0x7f0b0070)" android:layout_width="-2" android:layout_height="-1">
+  <include layout="@layout/mtrl_picker_header_dialog (0x7f0d007d)" />
+  <LinearLayout android:orientation="1" android:id="@id/mtrl_calendar_main_pane (0x7f0a01eb)" android:layout_width="-2" android:layout_height="-1">
+    <android.support.v4.app.FragmentContainerView android:id="@id/mtrl_calendar_frame (0x7f0a01ea)" android:paddingLeft="@dimen/mtrl_calendar_content_padding (0x7f07057e)" android:paddingRight="@dimen/mtrl_calendar_content_padding (0x7f07057e)" android:paddingBottom="@dimen/mtrl_calendar_bottom_padding (0x7f07057d)" android:layout_width="-1" android:layout_height="0dp" android:layout_weight="1" android:paddingStart="@dimen/mtrl_calendar_content_padding (0x7f07057e)" android:paddingEnd="@dimen/mtrl_calendar_content_padding (0x7f07057e)" />
+    <include android:layout_width="-1" android:layout_height="@dimen/mtrl_calendar_action_height (0x7f07057b)" layout="@layout/mtrl_picker_actions (0x7f0d007a)" />
+  </LinearLayout>
+</LinearLayout>

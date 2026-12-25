@@ -1,0 +1,14 @@
+<ripple android:color="@0x7f060956">
+  <item android:id="@0x01020000">
+    <layer-list android:paddingStart="0dp" android:paddingEnd="24dp" android:paddingMode="1">
+      <item android:top="8dp" android:bottom="8dp">
+        <shape>
+          <corners android:radius="28dp" />
+          <solid android:color="@0x0106003a" />
+          <size android:height="@dimen/settingslib_spinner_height (0x7f0706d0)" />
+        </shape>
+      </item>
+      <item android:gravity="0x800015" android:height="18dp" android:width="18dp" android:drawable="@drawable/settingslib_arrow_drop_down (0x7f080281)" android:end="12dp" />
+    </layer-list>
+  </item>
+</ripple>

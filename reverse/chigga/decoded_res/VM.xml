@@ -1,0 +1,5 @@
+<adaptive-icon>
+  <background android:drawable="@0x7f06096d" />
+  <foreground android:drawable="@drawable/ic_shortcut_new_run_foreground (0x7f0801cf)" />
+  <monochrome android:drawable="@drawable/ic_shortcut_new_run_foreground (0x7f0801cf)" />
+</adaptive-icon>

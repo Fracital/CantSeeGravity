@@ -1,0 +1,4 @@
+<android.support.v7.widget.FitWindowsLinearLayout android:orientation="1" android:id="@id/action_bar_root (0x7f0a0045)" android:fitsSystemWindows="true" android:layout_width="-1" android:layout_height="-1">
+  <android.support.v7.widget.ViewStubCompat android:id="@id/action_mode_bar_stub (0x7f0a0051)" android:layout="@layout/abc_action_mode_bar (0x7f0d0004)" android:inflatedId="@id/action_mode_bar (0x7f0a0050)" android:layout_width="-1" android:layout_height="-2" />
+  <include layout="@layout/abc_screen_content_include (0x7f0d0014)" />
+</android.support.v7.widget.FitWindowsLinearLayout>

@@ -1,0 +1,19 @@
+<gradient android:type="2" android:centerX="12" android:centerY="12">
+  <item android:color="@0x7f060970" android:offset="@dimen/super_g_color_gradient_offset_1 (0x7f0706d4)" />
+  <item android:color="@0x7f060978" android:offset="@dimen/super_g_color_gradient_offset_2 (0x7f0706dd)" />
+  <item android:color="@0x7f060979" android:offset="@dimen/super_g_color_gradient_offset_3 (0x7f0706de)" />
+  <item android:color="@0x7f06097a" android:offset="@dimen/super_g_color_gradient_offset_4 (0x7f0706df)" />
+  <item android:color="@0x7f06097b" android:offset="@dimen/super_g_color_gradient_offset_5 (0x7f0706e0)" />
+  <item android:color="@0x7f06097c" android:offset="@dimen/super_g_color_gradient_offset_6 (0x7f0706e1)" />
+  <item android:color="@0x7f06097d" android:offset="@dimen/super_g_color_gradient_offset_7 (0x7f0706e2)" />
+  <item android:color="@0x7f06097e" android:offset="@dimen/super_g_color_gradient_offset_8 (0x7f0706e3)" />
+  <item android:color="@0x7f06097f" android:offset="@dimen/super_g_color_gradient_offset_9 (0x7f0706e4)" />
+  <item android:color="@0x7f060971" android:offset="@dimen/super_g_color_gradient_offset_10 (0x7f0706d5)" />
+  <item android:color="@0x7f060972" android:offset="@dimen/super_g_color_gradient_offset_11 (0x7f0706d6)" />
+  <item android:color="@0x7f060973" android:offset="@dimen/super_g_color_gradient_offset_12 (0x7f0706d7)" />
+  <item android:color="@0x7f060974" android:offset="@dimen/super_g_color_gradient_offset_13 (0x7f0706d8)" />
+  <item android:color="@0x7f060975" android:offset="@dimen/super_g_color_gradient_offset_14 (0x7f0706d9)" />
+  <item android:color="@0x7f060976" android:offset="@dimen/super_g_color_gradient_offset_15 (0x7f0706da)" />
+  <item android:color="@0x7f060977" android:offset="@dimen/super_g_color_gradient_offset_16 (0x7f0706db)" />
+  <item android:color="@0x7f060970" android:offset="@dimen/super_g_color_gradient_offset_17 (0x7f0706dc)" />
+</gradient>

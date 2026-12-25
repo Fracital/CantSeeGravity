@@ -1,0 +1,7 @@
+<inset android:insetLeft="4dp" android:insetRight="4dp" android:insetTop="6dp" android:insetBottom="6dp">
+  <shape android:tint="?0x0101042b" android:shape="0">
+    <corners android:radius="?0x01010575" />
+    <solid android:color="@0x0106000b" />
+    <padding android:left="8dp" android:top="4dp" android:right="8dp" android:bottom="4dp" />
+  </shape>
+</inset>

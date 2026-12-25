@@ -1,0 +1,1 @@
+<FrameLayout android:id="@id/og_bento_header_account_avatar (0x7f0a0256)" android:layout_width="@dimen/bento_header_account_avatar_size (0x7f070097)" android:layout_height="@dimen/bento_header_account_avatar_size (0x7f070097)" android:filterTouchesWhenObscured="true" />

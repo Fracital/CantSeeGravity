@@ -1,0 +1,5 @@
+<LinearLayout android:gravity="0x10" android:background="?0x0101030e" android:paddingLeft="?0x010103a3" android:paddingRight="?0x010103a4" android:clipToPadding="false" android:layout_width="-1" android:layout_height="-2" android:baselineAligned="false" android:minHeight="?0x01010386" android:paddingStart="?0x010103bd" android:paddingEnd="?0x010103be">
+  <include layout="@layout/settingslib_icon_frame (0x7f0d00dc)" />
+  <include layout="@layout/settingslib_preference_frame (0x7f0d00e0)" />
+  <LinearLayout android:gravity="0x800015" android:orientation="1" android:id="@0x01020018" android:paddingLeft="16dp" android:paddingRight="0dp" android:layout_width="-2" android:layout_height="-1" android:paddingStart="16dp" android:paddingEnd="0dp" />
+</LinearLayout>

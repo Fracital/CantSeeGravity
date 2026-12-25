@@ -1,0 +1,6 @@
+<inset android:insetLeft="@dimen/appcompat_dialog_background_inset (0x7f07007e)" android:insetRight="@dimen/appcompat_dialog_background_inset (0x7f07007e)" android:insetTop="@dimen/appcompat_dialog_background_inset (0x7f07007e)" android:insetBottom="@dimen/appcompat_dialog_background_inset (0x7f07007e)">
+  <shape android:shape="0">
+    <corners android:radius="@dimen/mtrl_shape_corner_size_medium_component (0x7f070606)" />
+    <solid android:color="?attr/colorSurface (0x7f040173)" />
+  </shape>
+</inset>

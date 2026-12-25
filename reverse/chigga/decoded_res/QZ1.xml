@@ -1,0 +1,5 @@
+<vector android:height="@dimen/mtrl_switch_thumb_size (0x7f07061c)" android:width="@dimen/mtrl_switch_thumb_size (0x7f07061c)" android:viewportWidth="@integer/mtrl_switch_thumb_viewport_size (0x7f0b007b)" android:viewportHeight="@integer/mtrl_switch_thumb_viewport_size (0x7f0b007b)">
+  <group android:name="@string/mtrl_switch_thumb_group_name (0x7f120502)" android:pivotX="@integer/mtrl_switch_thumb_viewport_center_coordinate (0x7f0b007a)" android:pivotY="@integer/mtrl_switch_thumb_viewport_center_coordinate (0x7f0b007a)">
+    <path android:name="@string/mtrl_switch_thumb_path_name (0x7f120505)" android:fillColor="#ffffffff" android:pathData="@string/mtrl_switch_thumb_path_pressed (0x7f120506)" />
+  </group>
+</vector>

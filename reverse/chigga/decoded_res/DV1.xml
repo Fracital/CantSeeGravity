@@ -1,0 +1,22 @@
+<FrameLayout android:id="@id/og_bento_container_with_toolbar (0x7f0a0252)" android:background="?attr/colorSurfaceContainer (0x7f040175)" android:layout_width="-1" android:layout_height="-1" android:filterTouchesWhenObscured="true">
+  <LinearLayout android:orientation="0" android:id="@id/og_bento_container (0x7f0a0251)" android:layout_width="-1" android:layout_height="-1">
+    <androidx.core.widget.NestedScrollView android:id="@id/og_bento_scroll_container_left_pane (0x7f0a0267)" android:layout_width="0dp" android:layout_height="-1" android:layout_weight="5" android:paddingEnd="@dimen/bento_two_panes_space_between_content_and_scroll_bar (0x7f07009f)" android:layout_marginStart="24dp" android:layout_marginEnd="@dimen/bento_two_panes_space_between_scroll_bar_and_pane_end (0x7f0700a0)" style="@0x7f130262">
+      <LinearLayout android:orientation="1" android:id="@id/og_bento_secondary_scroll_content (0x7f0a0268)" android:clipChildren="false" android:clipToPadding="false" android:layout_width="-1" android:layout_height="-2">
+        <FrameLayout android:layout_gravity="0x1" android:id="@id/og_bento_two_panes_account_menu_title_container (0x7f0a0278)" android:layout_width="-2" android:layout_height="-2" android:layout_marginTop="10dp" />
+        <FrameLayout android:layout_gravity="0x1" android:layout_width="-2" android:layout_height="-2">
+          <TextView android:id="@id/og_bento_selected_account_title (0x7f0a026d)" android:layout_width="-2" android:layout_height="-2" />
+          <FrameLayout android:id="@id/og_bento_selected_account_title_button_container (0x7f0a026e)" android:layout_width="-2" android:layout_height="-2" android:layout_marginTop="-12dp" />
+        </FrameLayout>
+        <FrameLayout android:layout_gravity="0x11" android:id="@id/og_bento_accounts_state_layout_container (0x7f0a022e)" android:layout_width="-1" android:layout_height="-2" android:layout_marginTop="16dp" android:layout_marginBottom="4dp" />
+        <include layout="@layout/og_bento_footer_spacer_and_container (0x7f0d009f)" />
+      </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+    <androidx.core.widget.NestedScrollView android:id="@id/og_bento_scroll_container (0x7f0a0266)" android:layout_width="0dp" android:layout_height="-1" android:layout_weight="7" android:paddingEnd="@dimen/bento_two_panes_space_between_content_and_scroll_bar (0x7f07009f)" android:layout_marginEnd="@dimen/bento_two_panes_space_between_scroll_bar_and_pane_end (0x7f0700a0)" style="@0x7f130262">
+      <LinearLayout android:orientation="1" android:id="@id/og_bento_main_scroll_content (0x7f0a0258)" android:layout_width="-1" android:layout_height="-2">
+        <include layout="@layout/og_bento_accounts_and_cards (0x7f0d0099)" />
+      </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+  </LinearLayout>
+  <View android:id="@id/og_bento_disable_content_view (0x7f0a0254)" android:layout_width="-1" android:layout_height="-1" />
+  <FrameLayout android:layout_gravity="0x30" android:id="@id/og_bento_toolbar (0x7f0a0273)" android:layout_width="-1" android:layout_height="-2" android:paddingHorizontal="@dimen/toolbar_horizontal_padding_two_panes (0x7f070721)" />
+</FrameLayout>

@@ -1,0 +1,7 @@
+<set>
+  <objectAnimator android:interpolator="?attr/motionEasingEmphasizedInterpolator (0x7f04047b)" android:duration="?attr/motionDurationMedium4 (0x7f040471)" android:startOffset="0" android:propertyName="width" />
+  <objectAnimator android:interpolator="?attr/motionEasingEmphasizedInterpolator (0x7f04047b)" android:duration="?attr/motionDurationMedium4 (0x7f040471)" android:startOffset="0" android:propertyName="height" />
+  <objectAnimator android:interpolator="?attr/motionEasingEmphasizedInterpolator (0x7f04047b)" android:duration="?attr/motionDurationMedium4 (0x7f040471)" android:startOffset="0" android:propertyName="paddingStart" />
+  <objectAnimator android:interpolator="?attr/motionEasingEmphasizedInterpolator (0x7f04047b)" android:duration="?attr/motionDurationMedium4 (0x7f040471)" android:startOffset="0" android:propertyName="paddingEnd" />
+  <objectAnimator android:interpolator="?attr/motionEasingEmphasizedInterpolator (0x7f04047b)" android:duration="?attr/motionDurationShort4 (0x7f040475)" android:startOffset="?attr/motionDurationShort2 (0x7f040473)" android:propertyName="labelOpacity" />
+</set>

@@ -1,0 +1,3 @@
+<set android:interpolator="@interpolator/m3_sys_motion_easing_emphasized_decelerate (0x7f0c0010)" android:duration="@integer/m3_sys_motion_duration_medium4 (0x7f0b0053)" android:shareInterpolator="true">
+  <translate android:fromXDelta="frac:0xffffff00" android:toXDelta="frac:0x00000000" android:fromYDelta="frac:0x00000000" android:toYDelta="frac:0x00000000" />
+</set>

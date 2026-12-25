@@ -1,0 +1,1 @@
+<ImageView android:layout_gravity="0x800033" android:id="@id/survey_prompt_banner_logo (0x7f0a0387)" android:paddingTop="@dimen/survey_display_logo_padding_top (0x7f0706f3)" android:layout_width="-2" android:layout_height="-2" android:scaleType="1" android:importantForAccessibility="2" />

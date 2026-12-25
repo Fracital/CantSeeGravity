@@ -1,0 +1,6 @@
+<selector>
+  <item android:state_pressed="true" android:drawable="@0x7f080093" />
+  <item android:state_focused="true" android:drawable="@0x7f080093" />
+  <item android:drawable="@0x7f080093" android:state_hovered="true" />
+  <item android:drawable="@0x7f080095" />
+</selector>

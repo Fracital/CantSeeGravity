@@ -1,0 +1,6 @@
+<animated-selector>
+  <item android:state_checked="true" android:id="@id/on (0x7f0a02bc)" android:drawable="@drawable/btn_radio_on_mtrl (0x7f08008a)" />
+  <item android:id="@id/off (0x7f0a021d)" android:drawable="@drawable/btn_radio_off_mtrl (0x7f080088)" />
+  <transition android:drawable="@drawable/btn_radio_on_to_off_mtrl_animation (0x7f08008b)" android:toId="@id/off (0x7f0a021d)" android:fromId="@id/on (0x7f0a02bc)" />
+  <transition android:drawable="@drawable/btn_radio_off_to_on_mtrl_animation (0x7f080089)" android:toId="@id/on (0x7f0a02bc)" android:fromId="@id/off (0x7f0a021d)" />
+</animated-selector>

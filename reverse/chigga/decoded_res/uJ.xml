@@ -1,0 +1,3 @@
+<FrameLayout android:paddingLeft="16dp" android:paddingRight="16dp" android:layout_width="-1" android:layout_height="?attr/dropdownListPreferredItemHeight (0x7f040219)" android:minWidth="196dp">
+  <TextView android:textAppearance="?attr/textAppearancePopupMenuHeader (0x7f040670)" android:ellipsize="4" android:layout_gravity="0x10" android:id="@0x01020016" android:fadingEdge="0x1000" android:layout_width="-1" android:layout_height="-2" android:singleLine="true" android:textAlignment="5" />
+</FrameLayout>

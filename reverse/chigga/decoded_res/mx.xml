@@ -1,0 +1,4 @@
+<set>
+  <translate android:interpolator="@interpolator/m3_sys_motion_easing_emphasized (0x7f0c000e)" android:duration="@integer/m3_sys_motion_duration_medium3 (0x7f0b0052)" android:fromYDelta="0" android:toYDelta="frac:0x19999a31" />
+  <alpha android:interpolator="@interpolator/m3_sys_motion_easing_emphasized (0x7f0c000e)" android:duration="@integer/m3_sys_motion_duration_medium2 (0x7f0b0051)" android:fromAlpha="1" android:toAlpha="0" />
+</set>

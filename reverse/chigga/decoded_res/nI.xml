@@ -1,0 +1,6 @@
+<ripple android:color="?0x0101042c">
+  <item android:drawable="@drawable/m3_focus_ring_framework_button_background_shape (0x7f0801e4)" />
+  <item>
+    <com.google.android.material.focus.FocusRingDrawable app:focusRingsInset="2dp" app:focusRingsRadius="?0x01010575" />
+  </item>
+</ripple>

@@ -1,0 +1,5 @@
+<merge>
+  <com.google.android.libraries.onegoogle.account.disc.AvatarView android:id="@id/og_apd_internal_image_view (0x7f0a0226)" android:layout_width="-1" android:layout_height="-1" android:contentDescription="@0x00000000" android:forceDarkAllowed="false" />
+  <com.google.android.libraries.onegoogle.account.disc.RingFrameLayout android:id="@id/ring_wrapper (0x7f0a0309)" android:background="@0x7f060554" android:visibility="2" android:clipChildren="false" android:clipToPadding="false" android:layout_width="-1" android:layout_height="-1" />
+  <com.google.android.libraries.onegoogle.account.disc.BadgeFrameLayout android:id="@id/badge_wrapper (0x7f0a0080)" android:visibility="2" android:clipChildren="false" android:clipToPadding="false" android:layout_width="-2" android:layout_height="-2" />
+</merge>

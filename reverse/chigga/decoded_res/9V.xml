@@ -1,0 +1,3 @@
+<animated-vector android:drawable="@drawable/og_chevron_less (0x7f080249)">
+  <target android:name="rotationGroup" android:animation="@animator/og_chevron_rotate_counter_clockwise (0x7f02002d)" />
+</animated-vector>

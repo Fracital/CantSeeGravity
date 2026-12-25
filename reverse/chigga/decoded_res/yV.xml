@@ -1,0 +1,1 @@
+<android.support.v7.widget.ActionMenuView android:gravity="0x10" android:layout_width="-2" android:layout_height="-2" app:divider="?attr/actionBarDivider (0x7f040005)" app:dividerPadding="12dp" />

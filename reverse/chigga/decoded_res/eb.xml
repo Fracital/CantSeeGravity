@@ -1,0 +1,6 @@
+<animated-selector>
+  <item android:id="@id/expanded (0x7f0a0154)" android:drawable="@drawable/og_chevron_less (0x7f080249)" android:state_activated="true" />
+  <item android:id="@id/collapsed (0x7f0a00b3)" android:drawable="@drawable/og_chevron_more (0x7f08024a)" android:state_activated="false" />
+  <transition android:drawable="@drawable/og_chevron_clockwise_24_avd (0x7f080245)" android:toId="@id/expanded (0x7f0a0154)" android:fromId="@id/collapsed (0x7f0a00b3)" />
+  <transition android:drawable="@drawable/og_chevron_counter_clockwise_24_avd (0x7f080246)" android:toId="@id/collapsed (0x7f0a00b3)" android:fromId="@id/expanded (0x7f0a0154)" />
+</animated-selector>

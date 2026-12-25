@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createWasiImports, decodePatchStream } from "../web/csg_runtime.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const wasmPath = path.resolve(__dirname, "../dist/web/cantseegravity.wasm");
+
+const bytes = fs.readFileSync(wasmPath);
+const { instance } = await WebAssembly.instantiate(bytes, createWasiImports());
+if (typeof instance.exports._initialize === "function") instance.exports._initialize();
+const ex = instance.exports;
+const mem = ex.memory;
+
+const initPatchLen = ex.csg_wasm_init(1280, 720);
+assert.ok(initPatchLen > 100, `expected initial VDOM patch > 100 bytes, got ${initPatchLen}`);
+assert.equal(ex.csg_wasm_alloc_count(), 0, "expected 0 heap allocations on init");
+
+const initPtr = ex.csg_wasm_patch_ptr();
+const initOps = decodePatchStream(new Uint8Array(mem.buffer, initPtr, initPatchLen));
+const createdTags = new Set(initOps.filter((o) => o.op === 0x01).map((o) => o.tag));
+for (const tag of ["div", "header", "aside", "main", "button", "input", "footer"]) {
+  assert.ok(createdTags.has(tag), `expected tag <${tag}> in WASM VDOM output`);
+}
+const styleOps = initOps.filter((o) => o.op === 0x05);
+assert.ok(styleOps.some((o) => o.prop === "background"), "expected CSS background binding");
+
+// Event routing: click Review panel (node 10 + 3 = 13)
+const clickPatchLen = ex.csg_wasm_dispatch_event(13, 1, 0);
+assert.ok(clickPatchLen > 0 && clickPatchLen < initPatchLen, "expected incremental diff patch");
+assert.equal(ex.csg_wasm_active_panel(), 3, "expected active panel to switch to Review (3)");
+
+// Verify network TX bridge emits a real CSG1 HELLO datagram (magic 0x43534731)
+assert.equal(ex.csg_wasm_net_connect(1), 1);
+const txLen = ex.csg_wasm_net_tx_poll();
+assert.equal(txLen, 36, `expected 36-byte HELLO packet (28B header + 8B nonce), got ${txLen}`);
+const scratchPtr = ex.csg_wasm_scratch_ptr();
+const pkt = new Uint8Array(mem.buffer, scratchPtr, txLen);
+const magic = ((pkt[0] << 24) | (pkt[1] << 16) | (pkt[2] << 8) | pkt[3]) >>> 0;
+assert.equal(magic, 0x43534731, "expected CSG1 protocol magic");
+assert.equal(pkt[5], 0x01, "expected CSG_PKT_HELLO (0x01)");
+
+console.log(
+  `[PASS] test_wasm.mjs (wasm=${bytes.byteLength}B init_ops=${initOps.length} ` +
+  `nodes=${ex.csg_wasm_dom_node_count()} allocs=${ex.csg_wasm_alloc_count()} hello=${txLen}B)`
+);

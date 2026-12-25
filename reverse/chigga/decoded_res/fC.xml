@@ -1,0 +1,4 @@
+<selector>
+  <item android:state_selected="true" android:drawable="@drawable/selected_pen_drawable (0x7f08027c)" />
+  <item android:drawable="@drawable/unselected_pen_drawable (0x7f0802be)" />
+</selector>

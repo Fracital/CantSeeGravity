@@ -1,0 +1,5 @@
+<LinearLayout android:orientation="1" android:id="@id/survey_controls_container (0x7f0a0375)" android:layout_width="-1" android:layout_height="-2">
+  <com.google.android.material.button.MaterialButton android:id="@id/survey_next (0x7f0a037e)" android:layout_marginLeft="16dp" android:layout_marginTop="8dp" android:layout_marginRight="16dp" android:layout_marginBottom="12dp" android:text="@string/survey_next (0x7f120890)" app:enforceMaterialTheme="false" style="?attr/surveyNextButtonStyle (0x7f040611)" />
+  <include android:id="@id/survey_controls_divider (0x7f0a0376)" android:layout_width="-1" android:layout_height="-2" android:layout_marginLeft="@dimen/survey_divider_horizontal_margin (0x7f0706f4)" android:layout_marginRight="@dimen/survey_divider_horizontal_margin (0x7f0706f4)" layout="@layout/survey_divider (0x7f0d00eb)" />
+  <include android:id="@id/survey_controls_legal_text (0x7f0a0377)" layout="@layout/survey_legal_text (0x7f0d00ed)" />
+</LinearLayout>

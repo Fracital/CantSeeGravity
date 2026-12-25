@@ -1,0 +1,80 @@
+{
+  "trigger": {
+    "idx": 111,
+    "ariaLabel": "Select model, current: Orchestrator Gemini Neon Medium",
+    "title": "",
+    "text": "Orchestrator Gemini Neon Medium",
+    "x": 804,
+    "y": 930,
+    "w": 228,
+    "h": 28,
+    "visible": true
+  },
+  "overlay": {
+    "count": 3,
+    "nodes": [
+      {
+        "tag": "div",
+        "role": "listbox",
+        "cls": "",
+        "rect": {
+          "x": 0,
+          "y": 983,
+          "w": 0,
+          "h": 0
+        },
+        "items": [],
+        "text": ""
+      },
+      {
+        "tag": "div",
+        "role": "listbox",
+        "cls": "",
+        "rect": {
+          "x": 0,
+          "y": 983,
+          "w": 0,
+          "h": 0
+        },
+        "items": [],
+        "text": ""
+      },
+      {
+        "tag": "div",
+        "role": "menu",
+        "cls": "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] scrollbar-none flex flex-col animate-slideIn origin-[var(--transform-origin)] p-1 gap-px min-w-64 max-w-[min(24rem,calc(100vw-16px))] !w-max p-1 max-h-[min(var(--available-height,calc(100dvh-16px)),calc(100dvh-16px))]",
+        "rect": {
+          "x": 690,
+          "y": 716,
+          "w": 354,
+          "h": 196
+        },
+        "items": [
+          {
+            "text": "",
+            "ariaLabel": "Refresh plan and quota"
+          },
+          {
+            "text": "Gemini Neon\nMedium\nNew"
+          },
+          {
+            "text": "Orchestrator\nGemini Neon Medium\nNew"
+          },
+          {
+            "text": "Claude Sonnet 5.5\nMedium"
+          },
+          {
+            "text": "Gemini Helium\nMedium\nNew"
+          },
+          {
+            "text": "Gemini Hydrogen\nMedium"
+          },
+          {
+            "text": "View Usage"
+          }
+        ],
+        "text": "Model\nGemini Neon\nMedium\nNew\nOrchestrator\nGemini Neon Medium\nNew\nClaude Sonnet 5.5\nMedium\nGemini Helium\nMedium\nNew\nGemini Hydrogen\nMedium\nView Usage"
+      }
+    ]
+  }
+}

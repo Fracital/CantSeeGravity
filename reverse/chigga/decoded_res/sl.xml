@@ -1,0 +1,9 @@
+<animated-selector>
+  <item android:state_checked="true" android:id="@id/checked (0x7f0a00a7)" android:drawable="@drawable/mtrl_ic_checkbox_checked (0x7f080219)" />
+  <item android:id="@id/indeterminate (0x7f0a01a7)" android:drawable="@drawable/mtrl_ic_checkbox_checked (0x7f080219)" app:state_indeterminate="true" />
+  <item android:state_checked="false" android:id="@id/unchecked (0x7f0a03e7)" android:drawable="@drawable/mtrl_ic_checkbox_unchecked (0x7f08021a)" />
+  <transition android:drawable="@drawable/mtrl_checkbox_button_checked_unchecked (0x7f080206)" android:toId="@id/unchecked (0x7f0a03e7)" android:fromId="@id/checked (0x7f0a00a7)" />
+  <transition android:drawable="@drawable/mtrl_checkbox_button_unchecked_checked (0x7f08020e)" android:toId="@id/checked (0x7f0a00a7)" android:fromId="@id/unchecked (0x7f0a03e7)" />
+  <transition android:drawable="@drawable/mtrl_checkbox_button_checked_unchecked (0x7f080206)" android:toId="@id/unchecked (0x7f0a03e7)" android:fromId="@id/indeterminate (0x7f0a01a7)" />
+  <transition android:drawable="@drawable/mtrl_checkbox_button_unchecked_checked (0x7f08020e)" android:toId="@id/indeterminate (0x7f0a01a7)" android:fromId="@id/unchecked (0x7f0a03e7)" />
+</animated-selector>

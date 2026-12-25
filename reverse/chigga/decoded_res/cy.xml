@@ -1,0 +1,1 @@
+<TextView android:gravity="0x800033" android:layout_gravity="0x800033" android:id="@id/mtrl_picker_title_text (0x7f0a0202)" android:layout_width="-1" android:layout_height="-2" app:firstBaselineToTopHeight="@dimen/mtrl_calendar_title_baseline_to_top (0x7f07059c)" style="?attr/materialCalendarHeaderTitle (0x7f040419)" />

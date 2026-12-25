@@ -1,0 +1,10 @@
+<phenotype-registrations>
+  <phenotype-registration>
+    <configuration-package />
+    <log-sources>
+      <log-source />
+    </log-sources>
+    <auto-subpackage />
+    <params />
+  </phenotype-registration>
+</phenotype-registrations>

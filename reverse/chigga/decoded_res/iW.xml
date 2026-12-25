@@ -1,0 +1,3 @@
+<vector android:tint="?attr/colorControlNormal (0x7f04012a)" android:height="24dp" android:width="24dp" android:autoMirrored="true" android:viewportWidth="960" android:viewportHeight="960">
+  <path android:fillColor="@0x0106000b" android:pathData="M647,520H160V440H647L423,216l57-56L800,480L480,800l-57-56L647,520Z" />
+</vector>

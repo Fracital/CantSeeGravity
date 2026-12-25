@@ -1,0 +1,4 @@
+<set android:interpolator="@0x010c000e" android:duration="250">
+  <translate android:fromYDelta="frac:0x19999a31" android:toYDelta="0" />
+  <alpha android:fromAlpha="0" android:toAlpha="1" />
+</set>

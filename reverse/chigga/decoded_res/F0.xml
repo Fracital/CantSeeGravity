@@ -1,0 +1,4 @@
+<LinearLayout android:orientation="1" android:id="@id/license_menu_activity_root (0x7f0a01bf)" android:layout_width="-1" android:layout_height="-1">
+  <android.support.v7.widget.Toolbar android:theme="?attr/actionBarTheme (0x7f04000e)" android:id="@id/license_menu_toolbar (0x7f0a01c1)" android:background="?attr/colorPrimary (0x7f040159)" android:layout_width="-1" android:layout_height="-2" android:touchscreenBlocksFocus="false" />
+  <FrameLayout android:id="@id/license_menu_fragment_container (0x7f0a01c0)" android:background="@0x0106000d" android:layout_width="-1" android:layout_height="0dp" android:layout_weight="1" />
+</LinearLayout>

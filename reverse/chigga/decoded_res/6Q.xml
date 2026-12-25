@@ -1,0 +1,5 @@
+<animated-vector android:drawable="@drawable/btn_checkbox_unchecked_mtrl (0x7f080086)">
+  <target android:name="icon_null" android:animation="@anim/btn_checkbox_to_checked_icon_null_animation (0x7f01000e)" />
+  <target android:name="box_outer_merged" android:animation="@anim/btn_checkbox_to_checked_box_outer_merged_animation (0x7f01000d)" />
+  <target android:name="box_inner_merged" android:animation="@anim/btn_checkbox_to_checked_box_inner_merged_animation (0x7f01000c)" />
+</animated-vector>

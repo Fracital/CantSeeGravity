@@ -1,0 +1,15 @@
+{
+  "count": 10,
+  "routes": [
+    "/auth",
+    "/files",
+    "/oauth-callback",
+    "/plugins",
+    "/plugins/",
+    "/plugins/browse",
+    "/plugins/installed",
+    "/settings",
+    "/settings-standalone",
+    "/terminal-standalone"
+  ]
+}

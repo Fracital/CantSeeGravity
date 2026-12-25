@@ -1,0 +1,7 @@
+<vector android:height="16dp" android:width="16dp" android:viewportWidth="16" android:viewportHeight="16">
+  <group android:translateX="-8" android:translateY="-8">
+    <group android:name="@string/mtrl_checkbox_button_icon_path_group_name (0x7f1204ca)" android:pivotX="16" android:pivotY="16">
+      <path android:name="@string/mtrl_checkbox_button_icon_path_name (0x7f1204cc)" android:fillColor="@0x0106000b" android:pathData="@string/mtrl_checkbox_button_icon_path_indeterminate (0x7f1204cb)" />
+    </group>
+  </group>
+</vector>

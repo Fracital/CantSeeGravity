@@ -1,0 +1,284 @@
+<manifest android:versionCode="1000000145" android:versionName="2026.12.18.1048586977" android:compileSdkVersion="37" android:compileSdkVersionCodename="DEV" android:requiredSplitTypes="base__abi,base__density" android:splitTypes="" package="com.google.android.apps.antigravity" platformBuildVersionCode="37" platformBuildVersionName="DEV">
+  <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="37" />
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <uses-feature android:name="android.hardware.microphone" android:required="false" />
+  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+  <uses-permission android:name="android.permission.CAMERA" />
+  <uses-feature android:name="android.hardware.camera" android:required="false" />
+  <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+  <uses-permission android:name="com.google.android.providers.gsf.permission.READ_GSERVICES" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE" />
+  <uses-permission android:name="com.android.vending.BILLING" />
+  <queries>
+    <intent>
+      <action android:name="android.speech.RecognitionService" />
+    </intent>
+    <intent>
+      <action android:name="android.support.customtabs.action.CustomTabsService" />
+    </intent>
+    <package android:name="com.google.android.apps.internal.assistant" />
+    <package android:name="com.google.android.apps.chrome" />
+    <intent>
+      <action android:name="com.android.vending.billing.InAppBillingService.BIND" />
+    </intent>
+    <intent>
+      <action android:name="com.google.android.apps.play.billingtestcompanion.BillingOverrideService.BIND" />
+    </intent>
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <category android:name="android.intent.category.BROWSABLE" />
+      <data android:scheme="https" />
+    </intent>
+    <intent>
+      <action android:name="androidx.window.extensions.layout.EngagementModeService" />
+    </intent>
+  </queries>
+  <permission android:name="com.google.android.apps.antigravity.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" android:protectionLevel="0x2" />
+  <application android:theme="@0x7f130551" android:label="@string/app_name (0x7f120039)" android:icon="@drawable/ic_launcher (0x7f0801be)" android:name="com.google.android.apps.antigravity.mobile.AntigravityMobileApp" android:allowBackup="false" android:supportsRtl="true" android:extractNativeLibs="true" android:networkSecurityConfig="@xml/network_security_config (0x7f150017)" android:appComponentFactory="androidx.core.app.CoreComponentFactory" android:dataExtractionRules="@xml/data_extraction_rules (0x7f150010)" android:enableOnBackInvokedCallback="true">
+    <activity android:name="com.google.android.apps.antigravity.mobile.MobileMainActivity" android:exported="true" android:launchMode="2" android:configChanges="0x200" android:windowSoftInputMode="0x10">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="antigravity" android:host="oauth-success" />
+        <data android:scheme="antigravity" android:host="auth-success" />
+      </intent-filter>
+      <intent-filter android:autoVerify="true">
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="https" />
+        <data android:host="antigravity.google.com" />
+        <data android:pathPrefix="/r/" />
+        <data android:pathPrefix="/remote/" />
+        <data android:pathAdvancedPattern="/u/[0-9]+/r/.*" />
+        <data android:pathAdvancedPattern="/u/[0-9]+/remote/.*" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="com.google.antigravity" />
+        <data android:scheme="com.google.antigravity.dev" />
+        <data android:scheme="com.google.antigravity.fishfood" />
+        <data android:scheme="com.google.antigravity.enterprise" />
+        <data android:host="r" />
+        <data android:host="remote" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="text/plain" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <action android:name="android.intent.action.SEND_MULTIPLE" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="*/*" />
+      </intent-filter>
+      <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts (0x7f15001a)" />
+    </activity>
+    <activity android:name="com.google.android.apps.antigravity.mobile.ConversationBubbleActivity" android:exported="false" android:taskAffinity="" android:windowSoftInputMode="0x10" android:allowEmbedded="true" android:documentLaunchMode="2" android:resizeableActivity="true" />
+    <activity android:name="com.google.android.apps.antigravity.mobile.googleone.GoogleOneHostActivity" android:exported="false" android:windowSoftInputMode="0x10" />
+    <provider android:name="androidx.core.content.FileProvider" android:exported="false" android:authorities="com.google.android.apps.antigravity.composer.camera" android:grantUriPermissions="true">
+      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/composer_camera_paths (0x7f15000f)" />
+    </provider>
+    <provider android:name="com.google.android.apps.antigravity.mobile.screens.artifacts.WorkspaceFileProvider" android:exported="false" android:authorities="com.google.android.apps.antigravity.workspace.files" android:grantUriPermissions="true">
+      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/workspace_file_share_paths (0x7f15001b)" />
+    </provider>
+    <provider android:name="com.google.android.apps.antigravity.mobile.common.image.SharedImageProvider" android:exported="false" android:authorities="com.google.android.apps.antigravity.shared.image" android:grantUriPermissions="true" />
+    <activity android:theme="@0x01030055" android:name="com.google.android.apps.antigravity.mobile.launch.ProcessTextActivity" android:exported="true" android:excludeFromRecents="true" android:noHistory="true">
+      <intent-filter android:label="@string/process_text_label (0x7f1206cc)">
+        <action android:name="android.intent.action.PROCESS_TEXT" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="text/plain" />
+      </intent-filter>
+    </activity>
+    <service android:label="@string/tile_new_run_subtitle (0x7f1208ae)" android:icon="@drawable/ic_tile_new_run (0x7f0801d0)" android:name="com.google.android.apps.antigravity.mobile.launch.tiles.NewRunTileService" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+    </service>
+    <service android:label="@string/tile_voice_run_subtitle (0x7f1208b0)" android:icon="@drawable/ic_tile_voice_run (0x7f0801d1)" android:name="com.google.android.apps.antigravity.mobile.launch.tiles.VoiceRunTileService" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+    </service>
+    <activity android:theme="@0x7f130692" android:label="@string/settings_open_source_licenses (0x7f1207ed)" android:name="com.google.android.libraries.social.licenses.LicenseMenuActivity" android:exported="false" />
+    <service android:name="com.google.android.libraries.phenotype.registration.PhenotypeMetadataHolderService" android:enabled="false" android:exported="false" android:process="">
+      <intent-filter>
+        <action android:name="com.google.android.libraries.phenotype.registration.PhenotypeMetadataHolderService" />
+      </intent-filter>
+      <meta-data android:name="com.google.android.gms.phenotype.heterodyne_info.binarypb:com.google.android.apps.antigravity.mobile" android:resource="@raw/com_google_android_apps_antigravity_mobile_heterodyne_info (0x7f110006)" />
+      <meta-data android:name="com.google.android.gms.phenotype.registration.binarypb:com.google.android.apps.antigravity.mobile" android:resource="@raw/com_google_android_apps_antigravity_mobile_registration_info (0x7f110007)" />
+      <meta-data android:name="com.google.android.gms.phenotype.heterodyne_info.binarypb:com.google.android.libraries.glide" android:resource="@raw/com_google_android_libraries_glide_heterodyne_info (0x7f110012)" />
+      <meta-data android:name="com.google.android.gms.phenotype.registration.binarypb:com.google.android.libraries.glide" android:resource="@raw/com_google_android_libraries_glide_registration_info (0x7f110013)" />
+      <meta-data android:name="com.google.android.gms.phenotype.heterodyne_info.binarypb:com.google.android.gms.auth_account_client" android:resource="@raw/com_google_android_gms_auth_account_client_heterodyne_info (0x7f110008)" />
+      <meta-data android:name="com.google.android.gms.phenotype.registration.binarypb:com.google.android.gms.auth_account_client" android:resource="@raw/com_google_android_gms_auth_account_client_registration_info (0x7f110009)" />
+      <meta-data android:name="com.google.android.gms.phenotype.heterodyne_info.binarypb:com.google.android.gms.clearcut_client" android:resource="@raw/com_google_android_gms_clearcut_client_heterodyne_info (0x7f11000a)" />
+      <meta-data android:name="com.google.android.gms.phenotype.registration.binarypb:com.google.android.gms.clearcut_client" android:resource="@raw/com_google_android_gms_clearcut_client_registration_info (0x7f11000b)" />
+      <meta-data android:name="com.google.android.gms.phenotype.heterodyne_info.binarypb:com.google.android.libraries.consentverifier" android:resource="@raw/com_google_android_libraries_consentverifier_heterodyne_info (0x7f110010)" />
+      <meta-data android:name="com.google.android.gms.phenotype.registration.binarypb:com.google.android.libraries.consentverifier" android:resource="@raw/com_google_android_libraries_consentverifier_registration_info (0x7f110011)" />
+      <meta-data android:name="com.google.android.gms.phenotype.heterodyne_info.binarypb:com.google.android.gms.droidguardclient" android:resource="@raw/com_google_android_gms_droidguardclient_heterodyne_info (0x7f11000c)" />
+      <meta-data android:name="com.google.android.gms.phenotype.registration.binarypb:com.google.android.gms.droidguardclient" android:resource="@raw/com_google_android_gms_droidguardclient_registration_info (0x7f11000d)" />
+      <meta-data android:name="com.google.android.gms.phenotype.heterodyne_info.binarypb:com.google.android.gms.setupservices" android:resource="@raw/com_google_android_gms_setupservices_heterodyne_info (0x7f11000e)" />
+      <meta-data android:name="com.google.android.gms.phenotype.heterodyne_info.binarypb:com.google.android.gms.usagereporting" android:resource="@raw/com_google_android_gms_usagereporting_heterodyne_info (0x7f11000f)" />
+      <meta-data android:name="com.google.android.gms.phenotype.heterodyne_info.binarypb:com.google.android.libraries.notifications.platform" android:resource="@raw/com_google_android_libraries_notifications_platform_heterodyne_info (0x7f110016)" />
+      <meta-data android:name="com.google.android.gms.phenotype.registration.binarypb:com.google.android.libraries.notifications.platform" android:resource="@raw/com_google_android_libraries_notifications_platform_registration_info (0x7f110017)" />
+      <meta-data android:name="com.google.android.gms.phenotype.heterodyne_info.binarypb:com.google.android.libraries.mdi.sync" android:resource="@raw/com_google_android_libraries_mdi_sync_heterodyne_info (0x7f110014)" />
+      <meta-data android:name="com.google.android.gms.phenotype.registration.binarypb:com.google.android.libraries.mdi.sync" android:resource="@raw/com_google_android_libraries_mdi_sync_registration_info (0x7f110015)" />
+      <meta-data android:name="com.google.android.gms.phenotype.registration.binarypb:com.google.android.libraries.onegoogle" android:resource="@raw/com_google_android_libraries_onegoogle_registration_info (0x7f110018)" />
+      <meta-data android:name="com.google.android.gms.phenotype.heterodyne_info.binarypb:com.android.billingclient" android:resource="@raw/com_android_billingclient_heterodyne_info (0x7f110004)" />
+      <meta-data android:name="com.google.android.gms.phenotype.registration.binarypb:com.android.billingclient" android:resource="@raw/com_android_billingclient_registration_info (0x7f110005)" />
+      <meta-data android:name="com.google.android.gms.phenotype.heterodyne_info.binarypb:com.google.android.libraries.performance.primes" android:resource="@raw/com_google_android_libraries_performance_primes_heterodyne_info (0x7f110019)" />
+      <meta-data android:name="com.google.android.gms.phenotype.registration.binarypb:com.google.android.libraries.performance.primes" android:resource="@raw/com_google_android_libraries_performance_primes_registration_info (0x7f11001a)" />
+      <meta-data android:name="com.google.android.gms.phenotype.registration.binarypb:com.google.android.libraries.subscriptions" android:resource="@raw/com_google_android_libraries_subscriptions_registration_info (0x7f11001d)" />
+      <meta-data android:name="com.google.android.gms.phenotype.heterodyne_info.binarypb:com.google.android.libraries.subscriptions_android_libraries_user" android:resource="@raw/com_google_android_libraries_subscriptions_android_libraries_user_heterodyne_info (0x7f11001b)" />
+      <meta-data android:name="com.google.android.gms.phenotype.registration.binarypb:com.google.android.libraries.subscriptions_android_libraries_user" android:resource="@raw/com_google_android_libraries_subscriptions_android_libraries_user_registration_info (0x7f11001c)" />
+      <meta-data android:name="com.google.android.gms.phenotype.registration.binarypb:com.google.android.libraries.surveys" android:resource="@raw/com_google_android_libraries_surveys_registration_info (0x7f11001e)" />
+    </service>
+    <meta-data android:name="com.google.android.gms.phenotype.registration.xml:com.google.android.apps.antigravity.mobile" android:resource="@xml/com_google_android_apps_antigravity_mobile_phenotype (0x7f150002)" />
+    <meta-data android:name="com.google.android.gms.phenotype.registration.xml:com.google.android.libraries.glide" android:resource="@xml/com_google_android_libraries_glide_phenotype (0x7f150007)" />
+    <meta-data android:name="com.google.android.gms.phenotype.registration.xml:com.google.android.gms.auth_account_client" android:resource="@xml/com_google_android_gms_auth_account_client_phenotype (0x7f150003)" />
+    <meta-data android:name="com.google.android.gms.phenotype.registration.xml:com.google.android.gms.clearcut_client" android:resource="@xml/com_google_android_gms_clearcut_client_phenotype (0x7f150004)" />
+    <meta-data android:name="com.google.android.gms.phenotype.registration.xml:com.google.android.libraries.consentverifier" android:resource="@xml/com_google_android_libraries_consentverifier_phenotype (0x7f150006)" />
+    <meta-data android:name="com.google.android.gms.phenotype.registration.xml:com.google.android.gms.droidguardclient" android:resource="@xml/com_google_android_gms_droidguardclient_phenotype (0x7f150005)" />
+    <meta-data android:name="com.google.android.gms.phenotype.registration.xml:com.google.android.libraries.notifications.platform" android:resource="@xml/com_google_android_libraries_notifications_platform_phenotype (0x7f150009)" />
+    <meta-data android:name="com.google.android.gms.phenotype.registration.xml:com.google.android.libraries.mdi.sync" android:resource="@xml/com_google_android_libraries_mdi_sync_phenotype (0x7f150008)" />
+    <meta-data android:name="com.google.android.gms.phenotype.registration.xml:com.google.android.libraries.onegoogle" android:resource="@xml/com_google_android_libraries_onegoogle_phenotype (0x7f15000a)" />
+    <meta-data android:name="com.google.android.gms.phenotype.registration.xml:com.android.billingclient" android:resource="@xml/com_android_billingclient_phenotype (0x7f150001)" />
+    <meta-data android:name="com.google.android.gms.phenotype.registration.xml:com.google.android.libraries.performance.primes" android:resource="@xml/com_google_android_libraries_performance_primes_phenotype (0x7f15000b)" />
+    <meta-data android:name="com.google.android.gms.phenotype.registration.xml:com.google.android.libraries.subscriptions" android:resource="@xml/com_google_android_libraries_subscriptions_phenotype (0x7f15000d)" />
+    <meta-data android:name="com.google.android.gms.phenotype.registration.xml:com.google.android.libraries.subscriptions_android_libraries_user" android:resource="@xml/com_google_android_libraries_subscriptions_android_libraries_user_phenotype (0x7f15000c)" />
+    <meta-data android:name="com.google.android.gms.phenotype.registration.xml:com.google.android.libraries.surveys" android:resource="@xml/com_google_android_libraries_surveys_phenotype (0x7f15000e)" />
+    <activity android:theme="@0x01030010" android:name="com.google.android.apps.antigravity.mobile.auth.ConsentTrampolineActivity" android:exported="false" android:excludeFromRecents="true" />
+    <service android:name="com.google.android.apps.antigravity.mobile.keepalive.CallKeepAliveJobService" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
+    <activity android:theme="@0x01030055" android:name="com.google.android.apps.antigravity.mobile.launch.InternalTrampolineActivity" android:exported="false" android:taskAffinity="" android:excludeFromRecents="true" android:noHistory="true" />
+    <receiver android:name="com.google.android.apps.antigravity.mobile.notifications.actions.InteractionActionReceiver" android:exported="false" />
+    <service android:name="com.google.android.apps.antigravity.mobile.notifications.actions.InteractionActionsJobService" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
+    <activity android:theme="@0x01030055" android:name="com.google.android.apps.antigravity.mobile.notifications.PushClickActivity" android:exported="false" android:taskAffinity="" android:excludeFromRecents="true" android:noHistory="true" />
+    <activity android:theme="@0x01030010" android:name="com.google.android.gms.common.api.GoogleApiActivity" android:exported="false" />
+    <meta-data android:name="com.google.android.gms.version" android:value="@integer/google_play_services_version (0x7f0b0040)" />
+    <activity android:theme="@0x01030010" android:name="com.google.android.libraries.families.FamilyActivity" android:exported="false" />
+    <provider android:name="com.google.mlkit.common.internal.MlKitInitProvider" android:exported="false" android:authorities="com.google.android.apps.antigravity.mlkitinitprovider" android:initOrder="99" />
+    <service android:name="com.google.mlkit.common.internal.MlKitComponentDiscoveryService" android:exported="false" android:directBootAware="true">
+      <meta-data android:name="com.google.firebase.components:com.google.mlkit.common.internal.CommonComponentRegistrar" android:value="com.google.firebase.components.ComponentRegistrar" />
+      <meta-data android:name="com.google.firebase.components:com.google.mlkit.vision.barcode.internal.BarcodeRegistrar" android:value="com.google.firebase.components.ComponentRegistrar" />
+      <meta-data android:name="com.google.firebase.components:com.google.mlkit.vision.common.internal.VisionCommonRegistrar" android:value="com.google.firebase.components.ComponentRegistrar" />
+    </service>
+    <receiver android:name="com.google.android.libraries.notifications.entrypoints.blockstatechanged.BlockStateChangedReceiver" android:exported="true">
+      <intent-filter>
+        <action android:name="android.app.action.APP_BLOCK_STATE_CHANGED" />
+        <action android:name="android.app.action.NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED" />
+        <action android:name="android.app.action.NOTIFICATION_CHANNEL_GROUP_BLOCK_STATE_CHANGED" />
+      </intent-filter>
+    </receiver>
+    <service android:name="com.google.android.libraries.notifications.entrypoints.scheduled.ScheduledTaskService" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
+    <receiver android:name="com.google.android.libraries.notifications.entrypoints.systemtray.SystemTrayBroadcastReceiver" android:exported="false" />
+    <activity android:theme="@0x01030010" android:name="com.google.android.libraries.notifications.entrypoints.systemtray.SystemTrayActivity" android:exported="false" />
+    <receiver android:name="com.google.android.libraries.notifications.platform.entrypoints.accountchanged.AccountChangedReceiver" android:exported="true">
+      <intent-filter>
+        <action android:name="android.accounts.LOGIN_ACCOUNTS_CHANGED" />
+      </intent-filter>
+    </receiver>
+    <receiver android:name="com.google.android.libraries.notifications.platform.entrypoints.localechanged.LocaleChangedReceiver" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.LOCALE_CHANGED" />
+      </intent-filter>
+    </receiver>
+    <receiver android:name="com.google.android.libraries.notifications.platform.entrypoints.push.PushReceiver" android:permission="com.google.android.c2dm.permission.SEND" android:exported="true">
+      <intent-filter android:priority="99">
+        <action android:name="com.google.android.c2dm.intent.RECEIVE" />
+      </intent-filter>
+    </receiver>
+    <receiver android:name="com.google.android.libraries.notifications.platform.entrypoints.restart.RestartReceiver" android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+      </intent-filter>
+    </receiver>
+    <receiver android:name="com.google.android.libraries.notifications.platform.entrypoints.timezonechanged.TimezoneChangedReceiver" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+      </intent-filter>
+    </receiver>
+    <receiver android:name="com.google.android.libraries.notifications.platform.entrypoints.update.UpdateReceiver" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
+    <service android:name="com.google.android.libraries.notifications.platform.executor.impl.GnpExecutorApiService" android:exported="false" />
+    <provider android:name="com.google.android.libraries.notifications.platform.media.GnpFileProvider" android:exported="false" android:authorities="com.google.android.apps.antigravity.chime_sdk_file_provider" android:grantUriPermissions="true">
+      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/chime_sdk_image_cache (0x7f150000)" />
+    </provider>
+    <activity android:theme="@0x01030010" android:name="com.google.android.libraries.onegoogle.accountmanagement.AddAccountActivity" android:exported="false" />
+    <receiver android:name="com.google.android.libraries.performance.primes.transmitter.LifeboatReceiver" android:exported="false" android:process=":primes_lifeboat" />
+    <receiver android:name="com.google.android.libraries.phenotype.client.stable.AccountRemovedBroadcastReceiver" android:exported="true" android:process="" android:directBootAware="false">
+      <intent-filter>
+        <action android:name="android.accounts.action.ACCOUNT_REMOVED" />
+      </intent-filter>
+    </receiver>
+    <receiver android:name="com.google.android.libraries.phenotype.client.stable.PhenotypeUpdateBackgroundBroadcastReceiver" android:permission="com.google.android.gms.permission.PHENOTYPE_UPDATE_BROADCAST" android:exported="true" android:process="">
+      <intent-filter>
+        <action android:name="com.google.android.gms.phenotype.UPDATE" />
+      </intent-filter>
+    </receiver>
+    <meta-data android:name="com.google.android.play.billingclient.version" android:value="9.2.1" />
+    <activity android:theme="@0x01030010" android:name="com.android.billingclient.api.ProxyBillingActivity" android:exported="false" android:configChanges="0x5b0" />
+    <activity android:theme="@0x01030010" android:name="com.android.billingclient.api.ProxyBillingActivityV2" android:exported="false" android:configChanges="0x5b0" />
+    <activity android:theme="@0x7f130692" android:label="@string/preferences_license_title (0x7f1206c9)" android:name="com.google.android.libraries.social.licenses.LicenseActivity" android:exported="false" />
+    <activity android:theme="@0x7f1303cc" android:name="com.google.android.libraries.surveys.internal.view.SurveyActivity" android:exported="false" android:process="@string/survey_activity_process_name (0x7f12087d)" android:excludeFromRecents="true" android:launchMode="1" android:configChanges="0x5a0" android:windowSoftInputMode="0x10">
+      <meta-data android:name="distractionOptimized" android:value="true" />
+    </activity>
+    <service android:name="android.net.http.MetaDataHolder" android:enabled="false" android:exported="false">
+      <meta-data android:name="android.net.http.EnableTelemetry" android:value="true" />
+    </service>
+    <service android:name="com.google.firebase.components.ComponentDiscoveryService" android:exported="false">
+      <meta-data android:name="com.google.firebase.components:com.google.firebase.iid.Registrar" android:value="com.google.firebase.components.ComponentRegistrar" />
+      <meta-data android:name="com.google.firebase.components:com.google.firebase.installations.FirebaseInstallationsKtxRegistrar" android:value="com.google.firebase.components.ComponentRegistrar" />
+      <meta-data android:name="com.google.firebase.components:com.google.firebase.installations.FirebaseInstallationsRegistrar" android:value="com.google.firebase.components.ComponentRegistrar" />
+    </service>
+    <service android:name="androidx.camera.core.impl.MetadataHolderService" android:enabled="false" android:exported="false">
+      <meta-data android:name="androidx.camera.core.impl.MetadataHolderService.DEFAULT_CONFIG_PROVIDER" android:value="androidx.camera.camera2.Camera2Config$DefaultProvider" />
+    </service>
+    <service android:name="androidx.pdf.service.PdfDocumentServiceImpl" android:exported="false" android:isolatedProcess="true" />
+    <service android:name="androidx.room.MultiInstanceInvalidationService" android:exported="false" android:directBootAware="true" />
+    <uses-library android:name="androidx.window.extensions" android:required="false" />
+    <uses-library android:name="androidx.window.sidecar" android:required="false" />
+    <provider android:name="androidx.startup.InitializationProvider" android:exported="false" android:authorities="com.google.android.apps.antigravity.androidx-startup">
+      <meta-data android:name="androidx.work.WorkManagerInitializer" android:value="androidx.startup" />
+    </provider>
+    <service android:name="androidx.work.impl.background.systemjob.SystemJobService" android:permission="android.permission.BIND_JOB_SERVICE" android:enabled="@bool/enable_system_job_service_default (0x7f050005)" android:exported="true" android:directBootAware="false" />
+    <service android:name="androidx.work.impl.foreground.SystemForegroundService" android:enabled="@bool/enable_system_foreground_service_default (0x7f050004)" android:exported="false" android:directBootAware="false" />
+    <receiver android:name="androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver" android:enabled="true" android:exported="false" android:directBootAware="false" />
+    <receiver android:name="androidx.work.impl.background.systemalarm.RescheduleReceiver" android:enabled="false" android:exported="false" android:directBootAware="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+      </intent-filter>
+    </receiver>
+    <receiver android:name="androidx.work.impl.diagnostics.DiagnosticsReceiver" android:permission="android.permission.DUMP" android:enabled="true" android:exported="true" android:directBootAware="false">
+      <intent-filter>
+        <action android:name="androidx.work.diagnostics.REQUEST_DIAGNOSTICS" />
+      </intent-filter>
+    </receiver>
+    <service android:name="com.google.android.build.data.PropertiesServiceHolder" android:enabled="false" android:exported="false" android:process="">
+      <intent-filter>
+        <action android:name="com.google.android.build.data.Properties" />
+      </intent-filter>
+      <meta-data android:name="com.google.android.build.data.properties" android:resource="@raw/build_data (0x7f110003)" />
+    </service>
+    <meta-data android:name="com.android.vending.splits.required" android:value="true" />
+    <meta-data android:name="com.android.stamp.source" android:value="https://play.google.com/store" />
+    <meta-data android:name="com.android.stamp.type" android:value="STAMP_TYPE_DISTRIBUTION_APK" />
+    <meta-data android:name="com.android.vending.splits" android:resource="@xml/splits0 (0x7f15001c)" />
+    <meta-data android:name="com.android.vending.derived.apk.id" android:value="2" />
+  </application>
+</manifest>

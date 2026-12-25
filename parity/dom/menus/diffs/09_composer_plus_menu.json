@@ -1,0 +1,129 @@
+{
+  "id": "09_composer_plus_menu",
+  "trigger": {
+    "text": "",
+    "label": "Add Context",
+    "x": 676,
+    "y": 930,
+    "w": 28,
+    "h": 28
+  },
+  "diff": {
+    "addedCount": 12,
+    "removedCount": 0,
+    "movedCount": 0,
+    "added": [
+      {
+        "sig": "div|presentation||",
+        "tag": "div",
+        "role": "presentation",
+        "x": 662,
+        "y": 717,
+        "w": 160,
+        "h": 195
+      },
+      {
+        "sig": "div|menu||",
+        "tag": "div",
+        "role": "menu",
+        "x": 662,
+        "y": 717,
+        "w": 160,
+        "h": 195
+      },
+      {
+        "sig": "div|group||",
+        "tag": "div",
+        "role": "group",
+        "x": 667,
+        "y": 722,
+        "w": 150,
+        "h": 185
+      },
+      {
+        "sig": "div|presentation||Add Context",
+        "tag": "div",
+        "role": "presentation",
+        "text": "Add Context",
+        "x": 667,
+        "y": 722,
+        "w": 150,
+        "h": 20
+      },
+      {
+        "sig": "div|menuitem||",
+        "tag": "div",
+        "role": "menuitem",
+        "x": 667,
+        "y": 881,
+        "w": 150,
+        "h": 27
+      },
+      {
+        "sig": "span|||Files",
+        "tag": "span",
+        "text": "Files",
+        "x": 693,
+        "y": 747,
+        "w": 27,
+        "h": 19
+      },
+      {
+        "sig": "span|||Folder",
+        "tag": "span",
+        "text": "Folder",
+        "x": 693,
+        "y": 775,
+        "w": 38,
+        "h": 19
+      },
+      {
+        "sig": "span|||Mentions",
+        "tag": "span",
+        "text": "Mentions",
+        "x": 693,
+        "y": 802,
+        "w": 56,
+        "h": 19
+      },
+      {
+        "sig": "span|||Actions",
+        "tag": "span",
+        "text": "Actions",
+        "x": 693,
+        "y": 830,
+        "w": 45,
+        "h": 19
+      },
+      {
+        "sig": "span|||Browser",
+        "tag": "span",
+        "text": "Browser",
+        "x": 693,
+        "y": 857,
+        "w": 49,
+        "h": 19
+      },
+      {
+        "sig": "span|||Drive",
+        "tag": "span",
+        "text": "Drive",
+        "x": 693,
+        "y": 885,
+        "w": 31,
+        "h": 19
+      },
+      {
+        "sig": "span|||Log in",
+        "tag": "span",
+        "text": "Log in",
+        "x": 763,
+        "y": 886,
+        "w": 46,
+        "h": 16
+      }
+    ],
+    "removed": [],
+    "moved": []
+  }
+}

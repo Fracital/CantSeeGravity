@@ -1,0 +1,17 @@
+<layer-list>
+  <item android:id="@0x01020000">
+    <shape>
+      <corners android:radius="8dp" />
+      <solid android:color="@0x7f060941" />
+    </shape>
+  </item>
+  <item android:id="@0x0102000d">
+    <scale android:scaleWidth="100%" android:useIntrinsicSizeAsMinimum="true">
+      <shape>
+        <corners android:radius="8dp" />
+        <solid android:color="?0x01010036" />
+        <size android:width="8dp" />
+      </shape>
+    </scale>
+  </item>
+</layer-list>

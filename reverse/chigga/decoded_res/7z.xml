@@ -1,0 +1,10 @@
+<LinearLayout android:orientation="1" android:id="@id/og_account_management_content_root (0x7f0a0221)" android:layout_width="-1" android:layout_height="-2" android:filterTouchesWhenObscured="true">
+  <com.google.android.material.card.MaterialCardView android:id="@id/account_management_card (0x7f0a0037)" android:layout_width="-1" android:layout_height="-2" android:layout_marginVertical="@dimen/og_bento_element_vertical_margin (0x7f070670)" style="@0x7f130261">
+    <LinearLayout android:orientation="1" android:id="@id/account_management_expandable_content (0x7f0a0038)" android:layout_width="-1" android:layout_height="-2">
+      <com.google.android.libraries.onegoogle.common.ConstraintLayoutInterceptingTouches android:id="@id/og_bento_account_management_header_container (0x7f0a022a)" android:background="@drawable/og_bento_ripple (0x7f080242)" android:layout_width="-1" android:layout_height="-2" />
+      <com.google.android.material.divider.MaterialDivider android:id="@id/account_management_header_divider (0x7f0a0039)" android:layout_width="-1" android:layout_height="-2" app:dividerColor="?attr/colorSurfaceContainer (0x7f040175)" app:dividerThickness="@dimen/bento_divider_thickness (0x7f070096)" />
+      <com.google.android.libraries.onegoogle.accountmenu.bento.common.BentoRecyclerView android:id="@id/accounts (0x7f0a003b)" android:layout_width="-1" android:layout_height="-2" />
+      <com.google.android.libraries.onegoogle.accountmenu.bento.viewbindings.cards.CardStackRecyclerView android:id="@id/account_management_actions (0x7f0a0035)" android:layout_width="-1" android:layout_height="-2" />
+    </LinearLayout>
+  </com.google.android.material.card.MaterialCardView>
+</LinearLayout>

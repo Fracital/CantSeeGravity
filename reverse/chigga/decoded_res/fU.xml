@@ -1,0 +1,4 @@
+<LinearLayout android:gravity="0x10" android:orientation="0" android:layout_width="-2" android:layout_height="-2" android:filterTouchesWhenObscured="true">
+  <TextView android:ellipsize="3" android:gravity="0x10" android:id="@id/og_text_with_trailing_content_text (0x7f0a02b8)" android:layout_width="0dp" android:layout_height="-2" android:maxLines="1" android:includeFontPadding="false" android:layout_weight="1" />
+  <android.support.v7.widget.AppCompatImageView android:id="@id/og_text_with_trailing_content_icon (0x7f0a02b7)" android:visibility="2" android:layout_width="16dp" android:layout_height="16dp" android:scaleType="3" android:importantForAccessibility="1" android:layout_marginStart="4dp" />
+</LinearLayout>

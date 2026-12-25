@@ -1,0 +1,12 @@
+<layer-list>
+  <item>
+    <shape android:shape="0">
+      <solid android:color="?attr/colorHairline (0x7f04012e)" />
+    </shape>
+  </item>
+  <item android:bottom="1dp">
+    <shape android:shape="0">
+      <solid android:color="?0x01010031" />
+    </shape>
+  </item>
+</layer-list>

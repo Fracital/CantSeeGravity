@@ -1,0 +1,5 @@
+<selector>
+  <item android:state_checkable="true" android:state_pressed="true" app:cornerSize="12dp" />
+  <item android:state_checked="true" app:cornerSize="frac:0x40000030" />
+  <item app:cornerSize="4dp" />
+</selector>

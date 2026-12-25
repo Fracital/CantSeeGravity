@@ -1,0 +1,12 @@
+<FrameLayout android:background="?0x01010031" android:layout_width="-1" android:layout_height="-1">
+  <androidx.swiperefreshlayout.widget.SwipeRefreshLayout android:id="@id/swipe_refresh_layout (0x7f0a03a6)" android:layout_width="-1" android:layout_height="-1">
+    <androidx.core.widget.NestedScrollView android:id="@id/nested_scroll_view (0x7f0a0210)" android:layout_width="-1" android:layout_height="-1" android:fillViewport="true">
+      <FrameLayout android:id="@id/compose_container (0x7f0a00ba)" android:layout_width="-1" android:layout_height="-2">
+        <androidx.compose.ui.platform.ComposeView android:id="@id/compose_view (0x7f0a00be)" android:layout_width="-1" android:layout_height="-2" />
+      </FrameLayout>
+    </androidx.core.widget.NestedScrollView>
+  </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+  <FrameLayout android:id="@id/compose_container_noscroll (0x7f0a00bb)" android:visibility="2" android:layout_width="-1" android:layout_height="-1" android:fillViewport="true">
+    <androidx.compose.ui.platform.ComposeView android:id="@id/compose_view_noscroll (0x7f0a00bf)" android:layout_width="-1" android:layout_height="-1" />
+  </FrameLayout>
+</FrameLayout>

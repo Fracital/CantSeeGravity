@@ -1,0 +1,30 @@
+{
+  "packages": [
+    {
+      "id": 127,
+      "name": "com.google.android.apps.antigravity",
+      "types": [
+        "?1",
+        "?2",
+        "array",
+        "?4",
+        "?5",
+        "?6",
+        "?7",
+        "?8",
+        "?9",
+        "?10",
+        "?11",
+        "?12",
+        "?13",
+        "?14",
+        "?15",
+        "plurals",
+        "?17",
+        "string"
+      ],
+      "key_count": 362
+    }
+  ],
+  "strings": {}
+}

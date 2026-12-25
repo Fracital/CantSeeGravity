@@ -1,0 +1,9 @@
+<layer-list>
+  <item android:left="2dp" android:right="2dp">
+    <shape android:shape="0">
+      <solid android:color="@0x0106000b" />
+      <corners android:topLeftRadius="3dp" android:topRightRadius="3dp" android:bottomLeftRadius="0dp" android:bottomRightRadius="0dp" />
+      <size android:height="3dp" />
+    </shape>
+  </item>
+</layer-list>

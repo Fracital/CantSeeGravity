@@ -1,0 +1,34 @@
+<set>
+  <selector>
+    <item android:state_enabled="true" android:state_pressed="true">
+      <set>
+        <objectAnimator android:duration="@integer/mtrl_btn_anim_duration_ms (0x7f0b006f)" android:valueTo="@dimen/mtrl_extended_fab_translation_z_pressed (0x7f0705bd)" android:valueType="0" android:propertyName="translationZ" />
+        <objectAnimator android:duration="0" android:valueTo="@dimen/mtrl_extended_fab_elevation (0x7f0705b1)" android:valueType="0" android:propertyName="elevation" />
+      </set>
+    </item>
+    <item android:state_enabled="true" android:state_hovered="true">
+      <set>
+        <objectAnimator android:duration="@integer/mtrl_btn_anim_duration_ms (0x7f0b006f)" android:valueTo="@dimen/mtrl_extended_fab_translation_z_hovered_focused (0x7f0705bc)" android:valueType="0" android:propertyName="translationZ" />
+        <objectAnimator android:duration="0" android:valueTo="@dimen/mtrl_extended_fab_elevation (0x7f0705b1)" android:valueType="0" android:propertyName="elevation" />
+      </set>
+    </item>
+    <item android:state_focused="true" android:state_enabled="true">
+      <set>
+        <objectAnimator android:duration="@integer/mtrl_btn_anim_duration_ms (0x7f0b006f)" android:valueTo="@dimen/mtrl_extended_fab_translation_z_hovered_focused (0x7f0705bc)" android:valueType="0" android:propertyName="translationZ" />
+        <objectAnimator android:duration="0" android:valueTo="@dimen/mtrl_extended_fab_elevation (0x7f0705b1)" android:valueType="0" android:propertyName="elevation" />
+      </set>
+    </item>
+    <item android:state_enabled="true">
+      <set>
+        <objectAnimator android:duration="@integer/mtrl_btn_anim_duration_ms (0x7f0b006f)" android:valueTo="@dimen/mtrl_extended_fab_translation_z_base (0x7f0705bb)" android:valueType="0" android:propertyName="translationZ" android:startDelay="@integer/mtrl_btn_anim_delay_ms (0x7f0b006e)" />
+        <objectAnimator android:duration="0" android:valueTo="@dimen/mtrl_extended_fab_elevation (0x7f0705b1)" android:valueType="0" android:propertyName="elevation" />
+      </set>
+    </item>
+    <item>
+      <set>
+        <objectAnimator android:duration="0" android:valueTo="@dimen/mtrl_extended_fab_disabled_translation_z (0x7f0705b0)" android:valueType="0" android:propertyName="translationZ" />
+        <objectAnimator android:duration="0" android:valueTo="@dimen/mtrl_extended_fab_disabled_elevation (0x7f0705af)" android:valueType="0" android:propertyName="elevation" />
+      </set>
+    </item>
+  </selector>
+</set>

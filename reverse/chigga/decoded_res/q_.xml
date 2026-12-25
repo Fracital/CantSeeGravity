@@ -1,0 +1,4 @@
+<shape android:shape="0">
+  <solid android:color="?attr/colorSurfaceContainerHigh (0x7f040176)" />
+  <corners android:radius="24dp" />
+</shape>

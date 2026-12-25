@@ -1,0 +1,4 @@
+<selector>
+  <item android:state_checked="true" android:drawable="@drawable/mtrl_ic_arrow_drop_up (0x7f080216)" />
+  <item android:drawable="@drawable/mtrl_ic_arrow_drop_down (0x7f080215)" />
+</selector>

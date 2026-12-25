@@ -1,0 +1,6 @@
+<LinearLayout android:orientation="1" android:id="@id/license_activity_root (0x7f0a01bb)" android:layout_width="-1" android:layout_height="-1">
+  <android.support.v7.widget.Toolbar android:theme="?attr/actionBarTheme (0x7f04000e)" android:id="@id/license_toolbar (0x7f0a01c2)" android:background="?attr/colorPrimary (0x7f040159)" android:layout_width="-1" android:layout_height="-2" android:touchscreenBlocksFocus="false" />
+  <ScrollView android:id="@id/license_activity_scrollview (0x7f0a01bc)" android:clipToPadding="false" android:layout_width="-1" android:layout_height="0dp" android:layout_weight="1">
+    <TextView android:typeface="3" android:id="@id/license_activity_textview (0x7f0a01bd)" android:paddingLeft="@dimen/license_text_padding_horizontal (0x7f070265)" android:paddingTop="@dimen/license_text_padding_vertical (0x7f070266)" android:paddingRight="@dimen/license_text_padding_horizontal (0x7f070265)" android:paddingBottom="@dimen/license_text_padding_vertical (0x7f070266)" android:layout_width="-1" android:layout_height="-2" android:paddingStart="@dimen/license_text_padding_horizontal (0x7f070265)" android:paddingEnd="@dimen/license_text_padding_horizontal (0x7f070265)" />
+  </ScrollView>
+</LinearLayout>

@@ -1,0 +1,1 @@
+<androidx.media3.ui.PlayerView android:layout_width="-1" android:layout_height="-1" android:filterTouchesWhenObscured="true" app:surface_type="2" app:use_controller="false" />

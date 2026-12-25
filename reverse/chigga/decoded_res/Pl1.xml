@@ -1,0 +1,9 @@
+<LinearLayout android:orientation="1" android:layout_width="-1" android:layout_height="-2" android:filterTouchesWhenObscured="true">
+  <FrameLayout android:layout_gravity="0x1" android:id="@id/og_bento_selected_account_avatar (0x7f0a026a)" android:layout_width="@dimen/bento_selected_account_avatar_size (0x7f07009a)" android:layout_height="@dimen/bento_selected_account_avatar_size (0x7f07009a)" android:layout_marginBottom="2dp" android:contentDescription="@string/og_obake_feature_a11y (0x7f1205a8)" />
+  <com.google.android.libraries.onegoogle.accountmenu.bento.viewbindings.TextViewContainer android:id="@id/og_bento_selected_account_greeting_message_container (0x7f0a026c)" android:layout_width="-1" android:layout_height="-2">
+    <TextView android:layout_gravity="0x1" android:id="@id/og_bento_selected_account_greeting_message (0x7f0a026b)" android:layout_width="-2" android:layout_height="-2" style="@0x7f1304c6" />
+  </com.google.android.libraries.onegoogle.accountmenu.bento.viewbindings.TextViewContainer>
+  <com.google.android.libraries.onegoogle.accountmenu.bento.viewbindings.TextViewContainer android:id="@id/og_bento_manage_your_google_account_container (0x7f0a025a)" android:layout_width="-1" android:layout_height="-2">
+    <com.google.android.material.button.MaterialButton android:layout_gravity="0x1" android:id="@id/og_bento_manage_your_google_account (0x7f0a0259)" android:layout_width="-2" android:layout_height="-2" android:layout_marginTop="4dp" style="@0x7f1308a1" />
+  </com.google.android.libraries.onegoogle.accountmenu.bento.viewbindings.TextViewContainer>
+</LinearLayout>

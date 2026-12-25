@@ -1,0 +1,8 @@
+<selector>
+  <item>
+    <layer-list>
+      <item android:drawable="@drawable/fastscroll_background (0x7f080107)" />
+      <item android:gravity="0x11" android:height="24dp" android:width="24dp" android:drawable="@drawable/drag_indicator (0x7f0800b1)" android:left="8dp" />
+    </layer-list>
+  </item>
+</selector>

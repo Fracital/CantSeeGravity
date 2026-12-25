@@ -1,0 +1,47 @@
+<merge>
+  <com.google.android.libraries.onegoogle.common.LockableNestedScrollView android:layout_gravity="0x50" android:id="@id/scrollable_container (0x7f0a031f)" android:layout_width="-1" android:layout_height="-2" android:importantForAccessibility="2">
+    <LinearLayout android:orientation="1" android:id="@id/content_container (0x7f0a00c8)" android:paddingTop="?attr/ogContentContainerPaddingTop (0x7f0404b5)" android:layout_width="-1" android:layout_height="-2">
+      <LinearLayout android:orientation="1" android:id="@id/header_container (0x7f0a018e)" android:layout_width="-1" android:layout_height="-2">
+        <FrameLayout android:layout_gravity="0x1" android:id="@id/express_sign_in_header_logo_container (0x7f0a0159)" android:visibility="2" android:layout_width="-2" android:layout_height="24dp" android:layout_marginTop="16dp" />
+        <LinearLayout android:orientation="1" android:id="@id/esi_custom_header_container (0x7f0a0119)" android:visibility="2" android:layout_width="-1" android:layout_height="-2" android:layout_marginTop="8dp">
+          <TextView android:textAppearance="?attr/ogTextAppearanceSubhead1 (0x7f0404d5)" android:textColor="@0x7f060493" android:gravity="0x11" android:id="@id/esi_custom_header_title (0x7f0a011c)" android:paddingTop="4dp" android:paddingBottom="4dp" android:layout_width="-1" android:layout_height="-2" android:layout_marginTop="8dp" android:layout_marginHorizontal="@dimen/og_express_sign_in_custom_header_horizontal_margin (0x7f070680)" />
+          <TextView android:textAppearance="?attr/ogTextAppearanceBody2 (0x7f0404d3)" android:textColor="@0x7f060494" android:gravity="0x11" android:id="@id/esi_custom_header_subtitle (0x7f0a011b)" android:layout_width="-1" android:layout_height="-2" android:layout_marginTop="4dp" android:layout_marginHorizontal="@dimen/og_express_sign_in_custom_header_horizontal_margin (0x7f070680)" />
+          <View android:id="@id/esi_custom_header_separator (0x7f0a011a)" android:background="?attr/ogLightGrey (0x7f0404c6)" android:layout_width="-1" android:layout_height="1dp" android:layout_marginTop="16dp" android:contentDescription="@0x00000000" />
+        </LinearLayout>
+      </LinearLayout>
+      <TextView android:textAppearance="?attr/ogTextAppearanceOverline (0x7f0404d4)" android:textColor="?attr/colorOnSurfaceVariant (0x7f04014e)" android:id="@id/choose_an_account_a11y (0x7f0a00a8)" android:visibility="2" android:layout_width="-2" android:layout_height="-2" android:text="@string/og_choose_an_account_title (0x7f12058c)" android:layout_marginHorizontal="?attr/ogDialogCornerRadius (0x7f0404b9)" />
+      <FrameLayout android:layout_width="-1" android:layout_height="-2">
+        <include android:id="@id/progress_container (0x7f0a02f5)" layout="@layout/og_loading_indicator (0x7f0d00b1)" />
+        <FrameLayout android:id="@id/accounts_content_container (0x7f0a003c)" android:layout_width="-1" android:layout_height="-2">
+          <com.google.android.material.card.MaterialCardView android:id="@id/important_box_card_view (0x7f0a01a3)" android:visibility="1" android:layout_width="-1" android:layout_height="-2" android:layout_marginTop="?attr/ogImportantBoxMarginTop (0x7f0404c2)" android:layout_marginHorizontal="?attr/ogContainerExternalHorizontalSpacing (0x7f0404b3)" style="@0x7f13025e">
+            <LinearLayout android:orientation="1" android:clipChildren="false" android:layout_width="-1" android:layout_height="-2">
+              <LinearLayout android:orientation="1" android:id="@id/selected_account_container (0x7f0a0334)" android:layout_width="-1" android:layout_height="-2">
+                <Space android:id="@id/selected_account_top_inset_spacing (0x7f0a0336)" android:visibility="2" android:layout_width="-1" android:layout_height="0dp" />
+                <com.google.android.libraries.onegoogle.accountmanagement.SelectedAccountView android:layout_gravity="0x11" android:id="@id/selected_account (0x7f0a0333)" android:background="?0x0101030e" android:layout_width="-1" android:layout_height="-2" android:layout_marginTop="?attr/ogSelectedAccountViewMarginVertical (0x7f0404cf)" android:paddingHorizontal="?attr/ogContainerInternalAdditionalHorizontalSpacing (0x7f0404b4)" />
+              </LinearLayout>
+              <LinearLayout android:orientation="1" android:id="@id/account_management_list_container (0x7f0a003a)" android:visibility="2" android:layout_width="-1" android:layout_height="-2">
+                <View android:id="@id/og_selected_account_to_account_management_divider (0x7f0a02a5)" android:background="?attr/ogLightGrey (0x7f0404c6)" android:layout_width="-1" android:layout_height="?attr/ogSeparatorHeight (0x7f0404d0)" android:contentDescription="@0x00000000" />
+                <com.google.android.libraries.onegoogle.common.OverScrollControlledNestedScrollView android:id="@id/og_account_management_container (0x7f0a0220)" android:clipChildren="false" android:clipToPadding="false" android:layout_width="-1" android:layout_height="-2">
+                  <LinearLayout android:orientation="1" android:layout_width="-1" android:layout_height="-2">
+                    <android.support.v7.widget.RecyclerView android:id="@id/accounts_list (0x7f0a003d)" android:layout_width="-1" android:layout_height="-2" />
+                    <android.support.v7.widget.RecyclerView android:id="@id/account_management_actions_list (0x7f0a0036)" android:layout_width="-1" android:layout_height="-2" />
+                  </LinearLayout>
+                </com.google.android.libraries.onegoogle.common.OverScrollControlledNestedScrollView>
+              </LinearLayout>
+            </LinearLayout>
+          </com.google.android.material.card.MaterialCardView>
+        </FrameLayout>
+      </FrameLayout>
+    </LinearLayout>
+  </com.google.android.libraries.onegoogle.common.LockableNestedScrollView>
+  <LinearLayout android:layout_gravity="0x50" android:orientation="1" android:id="@id/footer_container (0x7f0a0177)" android:visibility="1" android:layout_width="-1" android:layout_height="-2">
+    <com.google.android.material.button.MaterialButton android:layout_gravity="0x1" android:id="@id/sign_in_button (0x7f0a0343)" android:layout_width="?attr/signInButtonWidth (0x7f0405b3)" android:layout_height="-2" android:layout_marginTop="?attr/ogSignInButtonMarginTop (0x7f0404d1)" android:layout_marginBottom="?attr/ogFooterSpacing (0x7f0404be)" android:minWidth="160dp" android:text="@string/og_sign_in_ (0x7f1205ad)" android:layout_marginHorizontal="@dimen/og_sign_in_footer_horizontal_padding (0x7f07068c)" app:backgroundTint="?attr/colorPrimaryGoogle (0x7f04015e)" style="?attr/ogButton (0x7f0404ac)" />
+    <com.google.android.material.button.MaterialButton android:layout_gravity="0x1" android:id="@id/continue_as_button (0x7f0a00ca)" android:visibility="2" android:layout_width="-1" android:layout_height="-2" android:layout_marginTop="?attr/ogContinueAsButtonMarginTop (0x7f0404b6)" android:layout_marginBottom="?attr/ogFooterSpacing (0x7f0404be)" android:layout_marginHorizontal="@dimen/og_sign_in_footer_horizontal_padding (0x7f07068c)" app:backgroundTint="?attr/colorPrimaryGoogle (0x7f04015e)" style="?attr/ogButton (0x7f0404ac)" />
+    <com.google.android.material.button.MaterialButton android:layout_gravity="0x1" android:id="@id/secondary_action_button (0x7f0a032d)" android:visibility="2" android:layout_width="-1" android:layout_height="-2" android:layout_marginHorizontal="@dimen/og_sign_in_footer_horizontal_padding (0x7f07068c)" style="?attr/secondaryActionButtonStyle (0x7f04056d)" />
+    <View android:id="@id/disclaimer_separator (0x7f0a00f0)" android:background="?attr/ogLightGrey (0x7f0404c6)" android:visibility="2" android:layout_width="-1" android:layout_height="1dp" android:contentDescription="@0x00000000" />
+    <TextView android:gravity="0x11" android:id="@id/disclaimer_text (0x7f0a00f1)" android:paddingTop="?attr/ogDisclaimerTopPadding (0x7f0404bc)" android:paddingBottom="?attr/ogFooterSpacing (0x7f0404be)" android:visibility="2" android:layout_width="-1" android:layout_height="-2" android:minHeight="48dp" android:layout_marginHorizontal="@dimen/og_sign_in_footer_horizontal_padding (0x7f07068c)" />
+    <com.google.android.material.button.MaterialButton android:layout_gravity="0x1" android:id="@id/bottom_continue_as_button (0x7f0a008c)" android:visibility="2" android:layout_width="-1" android:layout_height="-2" android:layout_marginBottom="?attr/ogFooterSpacing (0x7f0404be)" android:layout_marginHorizontal="@dimen/og_sign_in_footer_horizontal_padding (0x7f07068c)" app:backgroundTint="?attr/colorPrimaryGoogle (0x7f04015e)" style="?attr/ogButton (0x7f0404ac)" />
+    <com.google.android.material.button.MaterialButton android:layout_gravity="0x1" android:id="@id/bottom_secondary_action_button (0x7f0a008d)" android:visibility="2" android:layout_width="-1" android:layout_height="-2" android:layout_marginHorizontal="@dimen/og_sign_in_footer_horizontal_padding (0x7f07068c)" style="?attr/secondaryActionButtonStyle (0x7f04056d)" />
+    <Space android:id="@id/footer_bottom_padding (0x7f0a0176)" android:layout_width="-1" android:layout_height="?attr/ogFooterBottomPadding (0x7f0404bd)" />
+  </LinearLayout>
+</merge>

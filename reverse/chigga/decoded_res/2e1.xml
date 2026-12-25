@@ -1,0 +1,7 @@
+<RelativeLayout android:theme="@0x010302e3" android:layout_width="-1" android:layout_height="@dimen/notifications_side_by_side_expanded_image_height (0x7f070641)">
+  <LinearLayout android:orientation="1" android:layout_width="-2" android:layout_height="-1" android:paddingStart="0dp" android:paddingEnd="8dp" android:layout_toStartOf="@id/expanded_notification_image (0x7f0a0157)" android:layout_alignParentStart="true">
+    <TextView android:textAppearance="@0x7f130407" android:ellipsize="3" android:id="@id/expanded_notification_title (0x7f0a0158)" android:layout_width="-2" android:layout_height="-2" android:maxLines="1" />
+    <TextView android:textAppearance="@0x7f1303ff" android:textColor="?0x01010038" android:ellipsize="3" android:id="@id/expanded_notification_body (0x7f0a0156)" android:layout_width="-2" android:layout_height="-2" android:maxLines="4" />
+  </LinearLayout>
+  <ImageView android:id="@id/expanded_notification_image (0x7f0a0157)" android:background="@drawable/expanded_notification_rounded_corners (0x7f080105)" android:layout_width="-2" android:layout_height="-1" android:scaleType="3" android:adjustViewBounds="true" android:contentDescription="@0x00000000" android:layout_alignParentEnd="true" android:clipToOutline="true" />
+</RelativeLayout>

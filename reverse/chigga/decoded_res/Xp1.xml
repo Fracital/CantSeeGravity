@@ -1,0 +1,11 @@
+<selector>
+  <item android:state_checkable="true" android:state_checked="true" app:shapeAppearance="?attr/listItemShapeAppearanceChecked (0x7f0403cd)" />
+  <item android:state_pressed="true" app:shapeAppearance="?attr/listItemShapeAppearancePressed (0x7f0403d3)" />
+  <item android:state_focused="true" app:shapeAppearance="?attr/listItemShapeAppearanceFocused (0x7f0403cf)" />
+  <item android:state_hovered="true" app:shapeAppearance="?attr/listItemShapeAppearanceHovered (0x7f0403d0)" />
+  <item android:state_single="true" app:shapeAppearance="?attr/listItemShapeAppearanceSingle (0x7f0403d4)" />
+  <item android:state_first="true" app:shapeAppearance="?attr/listItemShapeAppearanceFirst (0x7f0403ce)" />
+  <item android:state_last="true" app:shapeAppearance="?attr/listItemShapeAppearanceLast (0x7f0403d1)" />
+  <item android:state_middle="true" app:shapeAppearance="?attr/listItemShapeAppearanceMiddle (0x7f0403d2)" />
+  <item app:shapeAppearance="?attr/listItemShapeAppearanceMiddle (0x7f0403d2)" />
+</selector>

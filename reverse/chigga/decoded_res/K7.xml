@@ -1,0 +1,4 @@
+<merge>
+  <ImageView android:id="@id/incognito_on_image_view (0x7f0a01a5)" android:visibility="2" android:layout_width="@dimen/og_apd_default_disc_min_touch_target_size (0x7f070648)" android:layout_height="@dimen/og_apd_default_disc_min_touch_target_size (0x7f070648)" android:contentDescription="@0x00000000" />
+  <com.google.android.libraries.onegoogle.account.disc.AccountParticleDisc android:id="@id/og_selected_account_disc_apd (0x7f0a02a4)" android:visibility="2" android:layout_width="-1" android:layout_height="-1" app:discMinTouchTargetSize="@dimen/og_apd_default_disc_min_touch_target_size (0x7f070648)" app:ensureDiscMinTouchTargetSize="true" />
+</merge>

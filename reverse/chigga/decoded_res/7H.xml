@@ -1,0 +1,4 @@
+<selector>
+  <item android:state_checked="true" android:drawable="@0x7f080037" />
+  <item android:drawable="@0x7f080036" />
+</selector>

@@ -1,0 +1,3 @@
+<com.google.android.material.focus.FocusRingDrawable app:focusRingsInset="2dp" app:focusRingsRadius="4dp">
+  <ripple android:color="@0x7f060004" android:radius="20dp" />
+</com.google.android.material.focus.FocusRingDrawable>

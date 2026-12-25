@@ -1,0 +1,9 @@
+<android.support.v7.view.menu.ListMenuItemView android:orientation="1" android:layout_width="-1" android:layout_height="-2" android:minWidth="196dp">
+  <ImageView android:id="@id/group_divider (0x7f0a0186)" android:background="@drawable/abc_list_divider_material (0x7f08004d)" android:layout_width="-1" android:layout_height="1dp" android:layout_marginTop="4dp" android:layout_marginBottom="4dp" />
+  <LinearLayout android:id="@id/content (0x7f0a00c6)" android:duplicateParentState="true" android:layout_width="-1" android:layout_height="?attr/dropdownListPreferredItemHeight (0x7f040219)" style="@0x7f130299">
+    <TextView android:textAppearance="?attr/textAppearanceLargePopupMenu (0x7f04066a)" android:layout_gravity="0x10" android:id="@id/title (0x7f0a03ce)" android:duplicateParentState="true" android:layout_width="-2" android:layout_height="-2" android:singleLine="true" style="@0x7f13029e" />
+    <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+    <TextView android:textAppearance="?attr/textAppearanceSmallPopupMenu (0x7f040673)" android:layout_gravity="0x10" android:id="@id/shortcut (0x7f0a033f)" android:duplicateParentState="true" android:layout_width="-2" android:layout_height="-2" android:singleLine="true" style="@0x7f13029b" />
+    <ImageView android:layout_gravity="0x11" android:id="@id/submenuarrow (0x7f0a036e)" android:visibility="2" android:layout_width="-2" android:layout_height="-2" android:scaleType="5" style="@0x7f13029c" />
+  </LinearLayout>
+</android.support.v7.view.menu.ListMenuItemView>

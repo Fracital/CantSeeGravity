@@ -1,0 +1,44 @@
+{
+  "trigger": {
+    "idx": 68,
+    "ariaLabel": "Gcore deploy tutorials and repo quickstarts",
+    "title": "",
+    "text": "",
+    "x": 128,
+    "y": 908,
+    "w": 240,
+    "h": 31,
+    "visible": true
+  },
+  "overlay": {
+    "count": 2,
+    "nodes": [
+      {
+        "tag": "div",
+        "role": "listbox",
+        "cls": "",
+        "rect": {
+          "x": 0,
+          "y": 983,
+          "w": 0,
+          "h": 0
+        },
+        "items": [],
+        "text": ""
+      },
+      {
+        "tag": "div",
+        "role": "listbox",
+        "cls": "",
+        "rect": {
+          "x": 0,
+          "y": 983,
+          "w": 0,
+          "h": 0
+        },
+        "items": [],
+        "text": ""
+      }
+    ]
+  }
+}

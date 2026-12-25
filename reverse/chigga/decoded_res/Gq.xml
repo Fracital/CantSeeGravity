@@ -1,0 +1,7 @@
+<FrameLayout android:layout_width="0dp" android:layout_height="-2" android:layout_weight="1">
+  <FrameLayout android:layout_gravity="0x800005" android:id="@id/survey_rating_number_layout (0x7f0a039a)" android:background="@drawable/survey_rounded_button_background (0x7f0802b6)" android:focusable="true" android:clickable="true" android:layout_width="-2" android:layout_height="-2" android:minWidth="48dp" android:minHeight="48dp">
+    <com.google.android.material.card.MaterialCardView android:layout_gravity="0x11" android:id="@id/survey_rating_number_card (0x7f0a0399)" android:layout_width="-2" android:layout_height="-2" app:cardBackgroundColor="@0x7f060554" app:cardCornerRadius="4dp" app:enforceMaterialTheme="false" app:strokeColor="@0x7f060999">
+      <TextView android:textSize="@dimen/survey_rating_number_text_size (0x7f07070d)" android:textColor="@0x7f060996" android:layout_gravity="0x11" android:id="@id/survey_rating_number_text (0x7f0a039b)" android:layout_width="-2" android:layout_height="-2" />
+    </com.google.android.material.card.MaterialCardView>
+  </FrameLayout>
+</FrameLayout>

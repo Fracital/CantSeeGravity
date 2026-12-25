@@ -1,0 +1,130 @@
+cmake_minimum_required(VERSION 3.18)
+project(cantseegravity C)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
+option(CSG_WASM "Build for WebAssembly (zig cc wasm32 / Emscripten)" OFF)
+option(CSG_BUILD_TESTS "Build C11 unit tests" ON)
+
+add_compile_options(-Wall -Wextra -Werror -Wpedantic)
+
+set(CSG_IDE_SOURCES
+  src/ide/csg_arena.c
+  src/ide/csg_ide.c
+  src/ui/csg_theme.c
+  src/ui/csg_settings.c
+  src/render/csg_render.c
+  src/render/csg_painter.c
+  src/snow/csg_snow.c
+  src/sync/csg_sync.c
+)
+
+add_library(csg_ide STATIC ${CSG_IDE_SOURCES})
+target_include_directories(csg_ide PUBLIC
+  ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+if(NOT WIN32 AND NOT EMSCRIPTEN AND NOT CSG_WASM)
+  target_link_libraries(csg_ide PUBLIC m)
+endif()
+
+set(CSG_NET_SOURCES
+  src/net/csg_socket.c
+  src/net/csg_transport.c
+)
+
+add_library(csg_net STATIC ${CSG_NET_SOURCES})
+target_include_directories(csg_net PUBLIC
+  ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+if(CSG_WASM OR EMSCRIPTEN)
+  target_compile_definitions(csg_net PUBLIC CSG_WASM=1)
+elseif(WIN32)
+  target_link_libraries(csg_net PUBLIC ws2_32)
+endif()
+
+set(CSG_WEB_SOURCES
+  src/web/csg_vdom.c
+  src/web/csg_app_ui.c
+)
+
+add_library(csg_web STATIC ${CSG_WEB_SOURCES})
+target_include_directories(csg_web PUBLIC
+  ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+target_link_libraries(csg_web PUBLIC csg_ide csg_net)
+if(CSG_WASM OR EMSCRIPTEN)
+  target_compile_definitions(csg_web PUBLIC CSG_WASM=1)
+endif()
+
+if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
+  enable_testing()
+
+  add_executable(csg_test_ide_core tests/test_ide_core.c)
+  target_link_libraries(csg_test_ide_core PRIVATE csg_ide)
+  add_test(NAME csg_test_ide_core COMMAND csg_test_ide_core WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+  add_executable(csg_test_net tests/test_net.c)
+  target_link_libraries(csg_test_net PRIVATE csg_net)
+  if(WIN32)
+    target_link_libraries(csg_test_net PRIVATE ws2_32)
+  endif()
+  add_test(NAME csg_test_net COMMAND csg_test_net WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+  add_executable(csg_test_web tests/test_web.c)
+  target_link_libraries(csg_test_web PRIVATE csg_web)
+  if(WIN32)
+    target_link_libraries(csg_test_web PRIVATE ws2_32)
+  endif()
+  add_test(NAME csg_test_web COMMAND csg_test_web WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/adapter/csg_tool_adapter.c" AND
+     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/providers/csg_provider_table.c")
+    add_library(csg_providers STATIC
+      src/adapter/csg_tool_adapter.c
+      src/providers/csg_harness.c
+      src/providers/csg_oauth.c
+      src/providers/csg_provider_table.c
+      src/providers/csg_request_builder.c
+    )
+    target_include_directories(csg_providers PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/providers/test_providers_adapter.c")
+      add_executable(csg_test_providers_adapter src/providers/test_providers_adapter.c)
+      target_compile_options(csg_test_providers_adapter PRIVATE -UNDEBUG)
+      target_link_libraries(csg_test_providers_adapter PRIVATE csg_providers)
+      add_test(NAME csg_test_providers_adapter COMMAND csg_test_providers_adapter WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    endif()
+  endif()
+
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/sync/csg_sync_bind.c")
+    add_library(csg_sync_bind STATIC src/sync/csg_sync_bind.c)
+    target_include_directories(csg_sync_bind PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(csg_sync_bind PUBLIC csg_ide)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/sync/test_sync_bind.c")
+      add_executable(csg_test_sync_bind src/sync/test_sync_bind.c)
+      target_compile_options(csg_test_sync_bind PRIVATE -UNDEBUG)
+      target_link_libraries(csg_test_sync_bind PRIVATE csg_sync_bind)
+      add_test(NAME csg_test_sync_bind COMMAND csg_test_sync_bind WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    endif()
+  endif()
+endif()
+
+if(NOT CSG_WASM AND NOT EMSCRIPTEN)
+  find_library(CSG_SQLITE3_LIB sqlite3)
+  if(CSG_SQLITE3_LIB AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/accounts/csg_accounts.c")
+    add_library(csg_accounts STATIC
+      src/accounts/csg_accounts.c
+      src/accounts/csg_usage_ui.c
+      src/import/csg_import.c
+    )
+    target_include_directories(csg_accounts PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(csg_accounts PUBLIC ${CSG_SQLITE3_LIB})
+    if(CSG_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/accounts/test_accounts_import.c")
+      add_executable(csg_test_accounts_import src/accounts/test_accounts_import.c)
+      target_compile_options(csg_test_accounts_import PRIVATE -UNDEBUG)
+      target_link_libraries(csg_test_accounts_import PRIVATE csg_accounts)
+      add_test(NAME csg_test_accounts_import COMMAND csg_test_accounts_import WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    endif()
+  endif()
+endif()

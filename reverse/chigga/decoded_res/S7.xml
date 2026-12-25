@@ -1,0 +1,12 @@
+<ripple android:color="@0x7f060956">
+  <item android:id="@0x01020000">
+    <layer-list android:paddingStart="0dp" android:paddingEnd="12dp" android:paddingMode="1">
+      <item>
+        <shape>
+          <corners android:radius="10dp" />
+          <solid android:color="@0x7f060935" />
+        </shape>
+      </item>
+    </layer-list>
+  </item>
+</ripple>

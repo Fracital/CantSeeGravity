@@ -1,0 +1,1 @@
+<objectAnimator android:interpolator="?attr/motionEasingStandardInterpolator (0x7f040481)" android:duration="?attr/motionDurationShort4 (0x7f040475)" android:valueFrom="1" android:valueTo="0" android:propertyName="trimPathEnd" />

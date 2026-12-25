@@ -1,0 +1,15 @@
+<merge>
+  <FrameLayout android:id="@id/exo_content_frame_container (0x7f0a0127)" android:layout_width="-1" android:layout_height="-1">
+    <androidx.media3.ui.AspectRatioFrameLayout android:layout_gravity="0x11" android:id="@id/exo_content_frame (0x7f0a0126)" android:layout_width="-1" android:layout_height="-1">
+      <View android:id="@id/exo_shutter (0x7f0a014a)" android:background="@0x0106000c" android:layout_width="-1" android:layout_height="-1" />
+      <ImageView android:id="@id/exo_image (0x7f0a0133)" android:layout_width="-1" android:layout_height="-1" android:scaleType="1" android:contentDescription="@0x00000000" />
+      <ImageView android:id="@id/exo_artwork (0x7f0a011f)" android:layout_width="-1" android:layout_height="-1" android:scaleType="1" android:contentDescription="@0x00000000" />
+      <androidx.media3.ui.SubtitleView android:id="@id/exo_subtitles (0x7f0a014d)" android:layout_width="-1" android:layout_height="-1" />
+      <ProgressBar android:layout_gravity="0x11" android:id="@id/exo_buffering (0x7f0a0123)" android:layout_width="-2" android:layout_height="-2" android:indeterminate="true" />
+      <TextView android:textSize="@dimen/exo_error_message_text_size (0x7f0700f5)" android:textColor="@0x7f060078" android:gravity="0x11" android:layout_gravity="0x11" android:id="@id/exo_error_message (0x7f0a012c)" android:background="@drawable/exo_rounded_rectangle (0x7f0800ec)" android:paddingLeft="@dimen/exo_error_message_text_padding_horizontal (0x7f0700f3)" android:paddingTop="@dimen/exo_error_message_text_padding_vertical (0x7f0700f4)" android:paddingRight="@dimen/exo_error_message_text_padding_horizontal (0x7f0700f3)" android:paddingBottom="@dimen/exo_error_message_text_padding_vertical (0x7f0700f4)" android:layout_width="-2" android:layout_height="@dimen/exo_error_message_height (0x7f0700f1)" android:layout_marginBottom="@dimen/exo_error_message_margin_bottom (0x7f0700f2)" />
+    </androidx.media3.ui.AspectRatioFrameLayout>
+  </FrameLayout>
+  <FrameLayout android:id="@id/exo_ad_overlay (0x7f0a011e)" android:layout_width="-1" android:layout_height="-1" />
+  <FrameLayout android:id="@id/exo_overlay (0x7f0a013b)" android:layout_width="-1" android:layout_height="-1" />
+  <View android:id="@id/exo_controller_placeholder (0x7f0a0129)" android:layout_width="-1" android:layout_height="-1" />
+</merge>

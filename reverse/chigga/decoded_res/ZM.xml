@@ -1,0 +1,10 @@
+<LinearLayout android:orientation="1" android:layout_width="-1" android:layout_height="-1">
+  <include layout="@layout/mtrl_calendar_month_navigation (0x7f0d0071)" />
+  <FrameLayout android:id="@id/mtrl_calendar_selection_frame (0x7f0a01ed)" android:layout_width="-1" android:layout_height="-1">
+    <android.support.v7.widget.RecyclerView android:layout_gravity="0x1" android:id="@id/mtrl_calendar_year_selector_frame (0x7f0a01ef)" android:scrollbars="0x0" android:layout_width="-2" android:layout_height="-1" />
+    <LinearLayout android:orientation="1" android:id="@id/mtrl_calendar_day_selector_frame (0x7f0a01e8)" android:layout_width="-2" android:layout_height="-1">
+      <include layout="@layout/mtrl_calendar_days_of_week (0x7f0d006d)" />
+      <include layout="@layout/mtrl_calendar_months (0x7f0d0072)" />
+    </LinearLayout>
+  </FrameLayout>
+</LinearLayout>

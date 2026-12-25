@@ -1,0 +1,7 @@
+<vector android:height="24dp" android:width="24dp" android:viewportWidth="24" android:viewportHeight="24">
+  <path android:name="strike_through" android:pathData="@string/path_password_strike_through (0x7f1205ea)" android:strokeColor="@0x0106000b" android:strokeWidth="1.8" android:strokeLineCap="2" />
+  <group>
+    <clip-path android:name="eye_mask" android:pathData="@string/path_password_eye_mask_strike_through (0x7f1205e8)" />
+    <path android:name="eye" android:fillColor="@0x0106000b" android:pathData="@string/path_password_eye (0x7f1205e7)" />
+  </group>
+</vector>

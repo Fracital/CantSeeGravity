@@ -1,0 +1,14 @@
+<animated-selector android:height="@dimen/mtrl_switch_thumb_size (0x7f07061c)" android:width="@dimen/mtrl_switch_thumb_size (0x7f07061c)">
+  <item android:state_pressed="true" android:id="@id/pressed (0x7f0a02f1)" android:drawable="@drawable/mtrl_switch_thumb_pressed (0x7f080227)" />
+  <item android:state_checked="true" android:id="@id/checked (0x7f0a00a7)" android:drawable="@drawable/mtrl_switch_thumb_checked (0x7f080224)" />
+  <item android:id="@id/with_icon (0x7f0a0402)" android:drawable="@drawable/mtrl_switch_thumb_checked (0x7f080224)" app:state_with_icon="true" />
+  <item android:id="@id/unchecked (0x7f0a03e7)" android:drawable="@drawable/mtrl_switch_thumb_unchecked (0x7f08022a)" />
+  <transition android:drawable="@drawable/mtrl_switch_thumb_pressed_checked (0x7f080228)" android:toId="@id/checked (0x7f0a00a7)" android:fromId="@id/pressed (0x7f0a02f1)" />
+  <transition android:drawable="@drawable/mtrl_switch_thumb_pressed_checked (0x7f080228)" android:toId="@id/with_icon (0x7f0a0402)" android:fromId="@id/pressed (0x7f0a02f1)" />
+  <transition android:drawable="@drawable/mtrl_switch_thumb_pressed_unchecked (0x7f080229)" android:toId="@id/unchecked (0x7f0a03e7)" android:fromId="@id/pressed (0x7f0a02f1)" />
+  <transition android:drawable="@drawable/mtrl_switch_thumb_checked_pressed (0x7f080225)" android:toId="@id/pressed (0x7f0a02f1)" android:fromId="@id/checked (0x7f0a00a7)" />
+  <transition android:drawable="@drawable/mtrl_switch_thumb_checked_unchecked (0x7f080226)" android:toId="@id/unchecked (0x7f0a03e7)" android:fromId="@id/checked (0x7f0a00a7)" />
+  <transition android:drawable="@drawable/mtrl_switch_thumb_checked_pressed (0x7f080225)" android:toId="@id/pressed (0x7f0a02f1)" android:fromId="@id/with_icon (0x7f0a0402)" />
+  <transition android:drawable="@drawable/mtrl_switch_thumb_unchecked_pressed (0x7f08022c)" android:toId="@id/pressed (0x7f0a02f1)" android:fromId="@id/unchecked (0x7f0a03e7)" />
+  <transition android:drawable="@drawable/mtrl_switch_thumb_unchecked_checked (0x7f08022b)" android:toId="@id/checked (0x7f0a00a7)" android:fromId="@id/unchecked (0x7f0a03e7)" />
+</animated-selector>

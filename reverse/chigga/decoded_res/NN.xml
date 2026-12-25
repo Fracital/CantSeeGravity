@@ -1,0 +1,7 @@
+<LinearLayout android:orientation="1" android:id="@id/topPanel (0x7f0a03d6)" android:layout_width="-1" android:layout_height="-2">
+  <LinearLayout android:id="@id/title_template (0x7f0a03d0)" style="?attr/materialAlertDialogTitlePanelStyle (0x7f040407)">
+    <ImageView android:id="@0x01020006" style="?attr/materialAlertDialogTitleIconStyle (0x7f040406)" />
+    <android.support.v7.widget.DialogTitle android:id="@id/alertTitle (0x7f0a005c)" style="?attr/materialAlertDialogTitleTextStyle (0x7f040408)" />
+  </LinearLayout>
+  <android.widget.Space android:id="@id/titleDividerNoCustom (0x7f0a03cf)" android:visibility="2" android:layout_width="-1" android:layout_height="@dimen/m3_alert_dialog_title_bottom_margin (0x7f07026d)" />
+</LinearLayout>

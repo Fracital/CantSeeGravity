@@ -1,0 +1,7 @@
+<FrameLayout android:id="@id/express_sign_in_internal_view (0x7f0a015a)" android:clipChildren="false" android:layout_width="-1" android:layout_height="-1">
+  <View android:id="@id/fake_scrim_view (0x7f0a015d)" android:visibility="2" android:layout_width="0dp" android:layout_height="0dp" android:contentDescription="@0x00000000" android:importantForAccessibility="2" />
+  <View android:id="@id/scrim_view (0x7f0a0317)" android:background="@0x7f0608be" android:visibility="2" android:layout_width="-1" android:layout_height="-1" android:contentDescription="@0x00000000" android:importantForAccessibility="2" />
+  <FrameLayout android:layout_gravity="0x1" android:id="@id/main_container (0x7f0a01d1)" android:clipChildren="false" android:layout_width="-1" android:layout_height="-1" android:layout_marginTop="@dimen/og_express_sign_in_layout_top_margin (0x7f070681)" android:layout_marginBottom="?attr/ogDialogMarginBottom (0x7f0404bb)">
+    <include layout="@layout/og_express_sign_in_content (0x7f0d00ae)" />
+  </FrameLayout>
+</FrameLayout>

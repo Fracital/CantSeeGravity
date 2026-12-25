@@ -1,0 +1,11 @@
+<ScrollView android:layout_gravity="0x800055" android:orientation="1" android:id="@id/survey_main_scroll_view (0x7f0a037a)" android:layout_width="-1" android:layout_height="-1" android:fillViewport="true">
+  <FrameLayout android:id="@id/fl_card_container (0x7f0a0171)" android:layout_width="-1" android:layout_height="-2">
+    <View android:layout_width="-1" android:layout_height="0dp" android:layout_weight="1" />
+    <com.google.android.material.card.MaterialCardView android:layout_gravity="0x800055" android:id="@id/survey_overall_container (0x7f0a0384)" android:clipToPadding="false" android:layout_height="-2" android:layout_marginLeft="16dp" android:layout_marginRight="16dp" app:cardElevation="2dp" app:enforceMaterialTheme="false" app:strokeWidth="0dp" style="?attr/surveyContainerCardStyle (0x7f040610)">
+      <LinearLayout android:layout_gravity="0x50" android:orientation="1" android:id="@id/survey_container (0x7f0a0374)" android:visibility="2" android:layout_width="-1" android:layout_height="-2" android:alpha="1">
+        <com.google.android.libraries.surveys.internal.view.SurveyViewPager android:id="@id/survey_viewpager (0x7f0a03a5)" android:layout_width="-1" android:layout_height="-2" android:layout_weight="1" android:overScrollMode="2" />
+      </LinearLayout>
+      <include layout="@layout/survey_close_button (0x7f0d00e7)" />
+    </com.google.android.material.card.MaterialCardView>
+  </FrameLayout>
+</ScrollView>

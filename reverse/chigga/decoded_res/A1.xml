@@ -1,0 +1,4 @@
+<LinearLayout android:orientation="1" android:layout_width="-2" android:layout_height="-2" style="@0x7f130297">
+  <TextView android:ellipsize="3" android:id="@id/action_bar_title (0x7f0a0048)" android:layout_width="-2" android:layout_height="-2" android:singleLine="true" />
+  <TextView android:ellipsize="3" android:id="@id/action_bar_subtitle (0x7f0a0047)" android:visibility="2" android:layout_width="-2" android:layout_height="-2" android:layout_marginTop="@dimen/abc_action_bar_subtitle_top_margin_material (0x7f07000c)" android:singleLine="true" />
+</LinearLayout>
