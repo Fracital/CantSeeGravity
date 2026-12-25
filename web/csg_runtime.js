@@ -229,40 +229,127 @@ export function createWasiImports() {
   };
 }
 
+export const CSG_ROUTES = {
+  "/auth": { panel: 7, kind: "auth" },
+  "/files": { panel: 4, kind: "panel" },
+  "/oauth-callback": { panel: 7, kind: "oauth-callback" },
+  "/plugins": { panel: 2, kind: "panel", redirect: "/customizations" },
+  "/plugins/": { panel: 2, kind: "panel", redirect: "/customizations" },
+  "/plugins/browse": { panel: 2, kind: "panel", redirect: "/customizations/browse" },
+  "/plugins/installed": { panel: 2, kind: "panel", redirect: "/customizations/installed" },
+  "/customizations": { panel: 2, kind: "panel" },
+  "/settings": { panel: 7, kind: "modal" },
+  "/settings-standalone": { panel: 7, kind: "standalone" },
+  "/terminal-standalone": { panel: 5, kind: "standalone" }
+};
+
+export function resolveRoute(pathname) {
+  const clean = pathname || "/";
+  if (Object.prototype.hasOwnProperty.call(CSG_ROUTES, clean)) {
+    return { pathname: clean, ...CSG_ROUTES[clean] };
+  }
+  if (clean.startsWith("/plugins/")) {
+    return { pathname: clean, panel: 2, kind: "panel", redirect: clean.replace(/^\/plugins/, "/customizations") };
+  }
+  return { pathname: clean, panel: 0, kind: "home" };
+}
+
+export function applyHostTheme(themeName, standalone = false) {
+  const name = themeName || "darcy-pink";
+  const isLight = name === "stock-light" || name === "light";
+  const root = document.documentElement;
+  root.dataset.csgTheme = name;
+  root.dataset.agyTheme = name;
+  root.classList.toggle("dark", !isLight);
+  if (document.body) {
+    document.body.classList.toggle("dark", !isLight);
+    document.body.classList.toggle("dark-theme", !isLight);
+    document.body.classList.toggle("theme-dark", !isLight);
+    document.body.classList.toggle("theme-light", isLight);
+    document.body.classList.toggle("theme-standalone", Boolean(standalone));
+  }
+}
+
 export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
   const rootEl = document.getElementById("csg-root");
   const ssrRoot = document.getElementById("root");
+  const params = new URLSearchParams(window.location.search);
+  const route = resolveRoute(window.location.pathname);
+
+  if (route.redirect && typeof window.history?.replaceState === "function") {
+    window.history.replaceState(null, "", route.redirect + window.location.search);
+  }
+  const initialTheme = params.get("hostTheme") || document.documentElement.dataset.csgTheme || "darcy-pink";
+  applyHostTheme(initialTheme, route.kind === "standalone");
+
   const resp = await fetch(wasmUrl);
   const bytes = await resp.arrayBuffer();
   const { instance } = await WebAssembly.instantiate(bytes, createWasiImports());
   if (typeof instance.exports._initialize === "function") instance.exports._initialize();
   const rt = new CsgWebRuntime(instance, rootEl);
   const initPatchLen = instance.exports.csg_wasm_init(window.innerWidth, window.innerHeight);
+
+  if (route.panel > 0) {
+    rt.dispatchEvent(10 + route.panel, EV_CLICK, route.pathname);
+  }
+
   if (rootEl) {
     rt.applyPatches(initPatchLen);
   } else if (ssrRoot) {
     // Non-destructive hydration of first-byte SSR clone shell (Welcome back, Darcy.)
     ssrRoot.dataset.csgHydrated = "1";
+    ssrRoot.dataset.csgRoute = route.pathname;
     for (const btn of ssrRoot.querySelectorAll("[data-csg-theme-pick]")) {
       btn.addEventListener("click", () => {
-        document.documentElement.dataset.csgTheme = btn.dataset.csgThemePick || "darcy-pink";
+        applyHostTheme(btn.dataset.csgThemePick || "darcy-pink", route.kind === "standalone");
         rt.dispatchEvent(7, EV_CLICK, "");
       });
     }
     const actionPanelMap = {
-      "ide.new_conversation": 10,
-      "ide.open_automations": 11,
-      "ide.open_plugins": 12,
-      "ide.open_settings": 17
+      "ide.new_conversation": { node: 10, path: "/" },
+      "ide.open_automations": { node: 11, path: "/automations" },
+      "ide.open_plugins": { node: 12, path: "/customizations" },
+      "ide.open_settings": { node: 17, path: "/settings" }
     };
     for (const btn of ssrRoot.querySelectorAll("[data-csg-action]")) {
       btn.addEventListener("click", () => {
-        const nid = actionPanelMap[btn.dataset.csgAction] || 10;
-        rt.dispatchEvent(nid, EV_CLICK, btn.dataset.csgAction || "");
+        const entry = actionPanelMap[btn.dataset.csgAction] || { node: 10, path: "/" };
+        if (typeof window.history?.pushState === "function") {
+          window.history.pushState(null, "", entry.path);
+        }
+        rt.dispatchEvent(entry.node, EV_CLICK, btn.dataset.csgAction || "");
       });
     }
   }
-  const params = new URLSearchParams(window.location.search);
+
+  // Global keybindings (Cmd/Ctrl+Shift+N new conversation; Cmd/Ctrl+=/0/- zoom step 0.5)
+  let zoomLevel = 1.0;
+  window.addEventListener("keydown", (ev) => {
+    const mod = ev.metaKey || ev.ctrlKey;
+    if (!mod) return;
+    if (ev.shiftKey && (ev.key === "N" || ev.key === "n")) {
+      ev.preventDefault();
+      rt.dispatchEvent(10, EV_CLICK, "ide.new_conversation");
+    } else if (ev.key === "=" || ev.key === "+") {
+      ev.preventDefault();
+      zoomLevel = Math.min(3.0, zoomLevel + 0.5);
+      document.documentElement.style.zoom = String(zoomLevel);
+    } else if (ev.key === "-") {
+      ev.preventDefault();
+      zoomLevel = Math.max(0.5, zoomLevel - 0.5);
+      document.documentElement.style.zoom = String(zoomLevel);
+    } else if (ev.key === "0") {
+      ev.preventDefault();
+      zoomLevel = 1.0;
+      document.documentElement.style.zoom = "1";
+    }
+  });
+
+  window.addEventListener("popstate", () => {
+    const next = resolveRoute(window.location.pathname);
+    rt.dispatchEvent(10 + next.panel, EV_CLICK, next.pathname);
+  });
+
   const serverUrl = params.get("server");
   if (serverUrl) await rt.connect(serverUrl);
   return rt;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createWasiImports, decodePatchStream } from "../web/csg_runtime.js";
+import { CSG_ROUTES, createWasiImports, decodePatchStream, resolveRoute } from "../web/csg_runtime.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const wasmPath = path.resolve(__dirname, "../dist/web/cantseegravity.wasm");
@@ -41,7 +41,18 @@ const magic = ((pkt[0] << 24) | (pkt[1] << 16) | (pkt[2] << 8) | pkt[3]) >>> 0;
 assert.equal(magic, 0x43534731, "expected CSG1 protocol magic");
 assert.equal(pkt[5], 0x01, "expected CSG_PKT_HELLO (0x01)");
 
+// Verify 10/10 routes from parity/reverse/js_analysis/routes.json
+for (const p of [
+  "/auth", "/files", "/oauth-callback", "/plugins", "/plugins/",
+  "/plugins/browse", "/plugins/installed", "/settings",
+  "/settings-standalone", "/terminal-standalone"
+]) {
+  assert.ok(Object.prototype.hasOwnProperty.call(CSG_ROUTES, p), `missing route ${p}`);
+}
+assert.equal(resolveRoute("/plugins/browse").redirect, "/customizations/browse");
+assert.equal(resolveRoute("/settings-standalone").kind, "standalone");
+
 console.log(
   `[PASS] test_wasm.mjs (wasm=${bytes.byteLength}B init_ops=${initOps.length} ` +
-  `nodes=${ex.csg_wasm_dom_node_count()} allocs=${ex.csg_wasm_alloc_count()} hello=${txLen}B)`
+  `nodes=${ex.csg_wasm_dom_node_count()} allocs=${ex.csg_wasm_alloc_count()} hello=${txLen}B routes=10/10)`
 );

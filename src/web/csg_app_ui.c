@@ -84,7 +84,7 @@ static void app_handle_event(void *user, uint16_t node_id, uint16_t handler_id,
 		app->ide->sidebar_open = !app->ide->sidebar_open;
 		csg_vdom_mark_dirty(&app->vdom);
 	} else if (handler_id == HANDLER_TOGGLE_THEME && type == CSG_EV_CLICK) {
-		csg_theme_id_t next = (app->ide->theme == CSG_THEME_STOCK_LIGHT) ? CSG_THEME_STOCK_DARK : CSG_THEME_STOCK_LIGHT;
+		csg_theme_id_t next = (csg_theme_id_t)(((unsigned)app->ide->theme + 1u) % (unsigned)CSG_THEME_COUNT);
 		csg_ide_set_theme(app->ide, next);
 		csg_vdom_mark_dirty(&app->vdom);
 	} else if (handler_id >= HANDLER_PANEL_BASE && handler_id < HANDLER_PANEL_BASE + 8 &&
@@ -133,11 +133,15 @@ uint32_t csg_web_app_render(csg_web_app_t *app) {
 	csg_vdom_begin_frame(v);
 
 	/* Root shell */
+	const char *theme_slug = (ide->theme == CSG_THEME_DARCY_PINK) ? "darcy-pink"
+	                       : (ide->theme == CSG_THEME_STOCK_LIGHT) ? "stock-light"
+	                       : (ide->theme == CSG_THEME_SNOW) ? "snow" : "stock-dark";
 	csg_vdom_elem(v, NODE_ROOT, 0, "div");
-	csg_vdom_attr(v, NODE_ROOT, "class", dark ? "csg-shell csg-dark" : "csg-shell csg-light");
-	csg_vdom_attr(v, NODE_ROOT, "data-theme", dark ? "dark" : "light");
-	csg_vdom_style(v, NODE_ROOT, "background", dark ? "#0f1117" : "#f7f8fa");
-	csg_vdom_style(v, NODE_ROOT, "color", dark ? "#e6edf3" : "#1f2328");
+	csg_vdom_attr(v, NODE_ROOT, "class", dark ? "csg-shell dark dark-theme theme-dark" : "csg-shell theme-light");
+	csg_vdom_attr(v, NODE_ROOT, "data-theme", theme_slug);
+	csg_vdom_attr(v, NODE_ROOT, "data-agy-theme", theme_slug);
+	csg_vdom_style(v, NODE_ROOT, "background", dark ? "#070708" : "#f7f8fa");
+	csg_vdom_style(v, NODE_ROOT, "color", dark ? "#ffffff" : "#1f2328");
 
 	/* Header */
 	csg_vdom_elem(v, NODE_HEADER, NODE_ROOT, "header");
