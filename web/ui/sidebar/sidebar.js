@@ -237,10 +237,18 @@ export function mountSidebar(container, initialData = {}) {
         return `
           <div class="pb-[1px]" data-project-id="${escapeHtml(proj.id)}">
             <div class="${AGY_SIDEBAR_ROW}" style="--row-bg: var(--sidebar);"${active}>
-              <a href="${escapeHtml(proj.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}"></a>
+              <a href="${escapeHtml(proj.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}" draggable="false"></a>
               <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
                 <span class="shrink-0 flex items-center text-muted-foreground opacity-72">${svgHtml("folder", 14)}</span>
                 <span class="truncate text-secondary-foreground group-hover:text-foreground flex-1 min-w-0">${escapeHtml(proj.name)}</span>
+              </div>
+              <div class="relative flex items-center shrink-0 ml-2 pointer-events-none">
+                <div class="relative flex items-center min-h-[1lh]">
+                  <div class="${AGY_ROW_ACTIONS}" style="background: linear-gradient(to right, transparent 0%, var(--row-bg) 25%);">
+                    <button type="button" class="${AGY_ICON_BTN_MD}" data-action="project-new-conv" data-project-id="${escapeHtml(proj.id)}" aria-label="New conversation in ${escapeHtml(proj.name)}">${svgHtml("add", 16)}</button>
+                    <button type="button" class="${AGY_ICON_BTN_MD}" data-action="project-kebab" data-project-id="${escapeHtml(proj.id)}" aria-label="More options" aria-haspopup="menu" aria-expanded="false">${svgHtml("moreVert", 16)}</button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -1449,6 +1457,14 @@ if (typeof document !== "undefined") {
                     <span class="shrink-0 flex items-center text-muted-foreground opacity-72">${svgHtml("folder", 14)}</span>
                     <span class="truncate text-secondary-foreground group-hover:text-foreground flex-1 min-w-0">${escapeHtml(proj.name)}</span>
                   </div>
+                  <div class="relative flex items-center shrink-0 ml-2 pointer-events-none">
+                    <div class="relative flex items-center min-h-[1lh]">
+                      <div class="${AGY_ROW_ACTIONS}" style="background: linear-gradient(to right, transparent 0%, var(--row-bg) 25%);">
+                        <button type="button" class="${AGY_ICON_BTN_MD}" data-action="project-new-conv" data-project-id="${escapeHtml(proj.id)}" aria-label="New conversation in ${escapeHtml(proj.name)}">${svgHtml("add", 16)}</button>
+                        <button type="button" class="${AGY_ICON_BTN_MD}" data-action="project-kebab" data-project-id="${escapeHtml(proj.id)}" aria-label="More options" aria-haspopup="menu" aria-expanded="false">${svgHtml("moreVert", 16)}</button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
                 ${childrenHtml}
               </div>`;
@@ -1474,6 +1490,30 @@ if (typeof document !== "undefined") {
             ev.stopPropagation();
             expandedProjectShowAll.add(btn.dataset.projectShowMore);
             renderProjectsIntoShell(norm);
+          });
+        });
+        shellProjList.querySelectorAll('[data-action="project-new-conv"]').forEach((btn) => {
+          btn.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const pid = btn.dataset.projectId;
+            const proj = norm.find((x) => x.id === pid) || null;
+            notifyCore(SIDEBAR_EVENTS.newConversation, pid);
+            window.dispatchEvent(new CustomEvent("csg:new-conversation", { detail: { projectId: pid, project: proj } }));
+          });
+        });
+        shellProjList.querySelectorAll('[data-action="project-kebab"]').forEach((btn) => {
+          btn.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const pid = btn.dataset.projectId;
+            const rect = btn.getBoundingClientRect();
+            notifyCore(SIDEBAR_EVENTS.selectProject, pid);
+            window.dispatchEvent(
+              new CustomEvent("csg:project-menu", {
+                detail: { projectId: pid, x: Math.round(rect.right + 4), y: Math.round(rect.top) },
+              })
+            );
           });
         });
         bindConversationRowActions(shellProjList);

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -50,6 +51,76 @@ export function sanitizeSsrValue(val) {
   return val;
 }
 
+const SSR_HMAC_KEY_PATH = process.env.CSG_SSR_HMAC_KEY_PATH || "/tmp/csg_ssr_hmac.key";
+const SSR_SESSION_TTL_SEC = 30 * 24 * 60 * 60;
+let cachedSsrHmacKey = null;
+
+function getSsrHmacKey() {
+  if (cachedSsrHmacKey) return cachedSsrHmacKey;
+  const envKey = String(process.env.CSG_SSR_HMAC_KEY || "").trim();
+  if (envKey) {
+    cachedSsrHmacKey = Buffer.from(envKey, "utf8");
+    return cachedSsrHmacKey;
+  }
+  try {
+    const existing = fs.readFileSync(SSR_HMAC_KEY_PATH);
+    if (existing.length >= 32) {
+      cachedSsrHmacKey = existing;
+      return cachedSsrHmacKey;
+    }
+  } catch {}
+  const fresh = crypto.randomBytes(32);
+  try {
+    const fd = fs.openSync(SSR_HMAC_KEY_PATH, "wx", 0o600);
+    try {
+      fs.writeSync(fd, fresh);
+    } finally {
+      fs.closeSync(fd);
+    }
+    try { fs.chmodSync(SSR_HMAC_KEY_PATH, 0o600); } catch {}
+    cachedSsrHmacKey = fresh;
+    return cachedSsrHmacKey;
+  } catch (err) {
+    if (err && err.code === "EEXIST") {
+      try {
+        const raced = fs.readFileSync(SSR_HMAC_KEY_PATH);
+        if (raced.length >= 32) {
+          cachedSsrHmacKey = raced;
+          return cachedSsrHmacKey;
+        }
+      } catch {}
+    }
+    try {
+      fs.writeFileSync(SSR_HMAC_KEY_PATH, fresh, { mode: 0o600 });
+      fs.chmodSync(SSR_HMAC_KEY_PATH, 0o600);
+    } catch {}
+    cachedSsrHmacKey = fresh;
+    return cachedSsrHmacKey;
+  }
+}
+
+export function mintSsrSessionCookie(nowSec = Math.floor(Date.now() / 1000)) {
+  const ts = String(Math.floor(Number(nowSec) || Math.floor(Date.now() / 1000)));
+  const sig = crypto.createHmac("sha256", getSsrHmacKey()).update(ts).digest("hex");
+  return `${ts}.${sig}`;
+}
+
+export function verifySsrSessionCookie(cookieHeader, nowSec = Math.floor(Date.now() / 1000)) {
+  if (!cookieHeader || typeof cookieHeader !== "string") return false;
+  const m = cookieHeader.match(/(?:^|;\s*)(?:__Host-)?csg_session=(\d{9,12})\.([0-9a-f]{64})(?:$|;\s*)/i);
+  if (!m) return false;
+  const tsStr = m[1];
+  const gotHex = m[2].toLowerCase();
+  const ts = Number(tsStr);
+  if (!Number.isFinite(ts)) return false;
+  if (ts < nowSec - SSR_SESSION_TTL_SEC || ts > nowSec + 300) return false;
+  const expHex = crypto.createHmac("sha256", getSsrHmacKey()).update(tsStr).digest("hex");
+  const gotBuf = Buffer.from(gotHex, "utf8");
+  const expBuf = Buffer.from(expHex, "utf8");
+  if (gotBuf.length !== expBuf.length) return false;
+  return crypto.timingSafeEqual(gotBuf, expBuf);
+}
+
 function extractForwardAuthHeaders(reqOrHeaders) {
   if (!reqOrHeaders) return {};
   let cookie = "";
@@ -73,16 +144,18 @@ export async function verifyRequestAuth(reqOrHeaders, verifyBaseUrl = process.en
   const fwdHeaders = extractForwardAuthHeaders(reqOrHeaders);
   const cookie = fwdHeaders.Cookie || "";
   const auth = fwdHeaders.Authorization || "";
-  const hasCookie = /\b(csg_session|csg_device_trust|__Host-csg_session)=[A-Za-z0-9._-]{16,}/.test(cookie);
+  if (cookie && verifySsrSessionCookie(cookie)) {
+    return true;
+  }
   const hasBearer = /^Bearer\s+[A-Za-z0-9._-]{16,}$/i.test(auth.trim());
-  if (!hasCookie && !hasBearer) return false;
+  if (!hasBearer) return false;
 
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 800);
   try {
     const res = await fetch(`${verifyBaseUrl}/api/mcp/holywisp/tools`, {
       method: "GET",
-      headers: fwdHeaders,
+      headers: { Authorization: auth },
       signal: ac.signal,
     });
     return res.status === 200;
@@ -406,6 +479,23 @@ export function injectSsrIntoShellHtml(state) {
         `<div id="csg-conversations-list" data-state-driven="1" class="relative z-[1] flex flex-col gap-0.5">${convHtml}</div>`
       );
     }
+
+    const modelsList = Array.isArray(safeState.models) ? safeState.models : [];
+    const activeModel =
+      modelsList.find((m) => m && (m.default === true || m.selected === true || m.active === true)) ||
+      modelsList.find((m) => m && /orchestrator|neon/i.test(String(m.label || m.name || m.id || ""))) ||
+      modelsList[0] ||
+      null;
+    const modelPrimary = escapeHtml(
+      String(activeModel?.group || activeModel?.family || (activeModel?.name ? "Orchestrator" : "") || "Orchestrator")
+    );
+    const modelSub = escapeHtml(
+      String(activeModel?.label || activeModel?.display_name || activeModel?.name || "Gemini Neon Medium")
+    );
+    html = html.replace(
+      /(<span data-testid="model-selector-trigger-label"[^>]*>)[^<]*(<\/span>\s*<span class="opacity-70">)[^<]*(<\/span>)/,
+      `$1${modelPrimary}$2${modelSub}$3`
+    );
 
     const chatHtml = renderActiveChatHtml(safeState.active_chat);
     if (activeId && chatHtml) {

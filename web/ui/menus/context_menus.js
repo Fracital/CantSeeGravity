@@ -114,7 +114,7 @@ export const TABSTRIP_CONTEXT_MENU = Object.freeze({
     { id: "tab_sep_1", kind: "separator" },
     { id: "tab_open_all_split", kind: "action", label: "Open All Pinned in Split View (0)", iconId: "split_pane", action: "tab:open_all_split", eventId: 1554 },
     { id: "tab_open_all_monitors", kind: "action", label: "Open All Pinned Across 2 Monitors (0)", iconId: "open_new_tab", action: "tab:open_all_monitors", eventId: 1555 },
-    { id: "tab_move_active_first", kind: "checkbox", role: "menuitemcheckbox", label: "Move Active Session First on Type", checked: false, action: "tab:toggle_move_active_first", eventId: 1556 },
+    { id: "tab_move_active_first", kind: "checkbox", role: "menuitem", label: "Move Active Session First on Type", checked: false, action: "tab:toggle_move_active_first", eventId: 1556 },
     { id: "tab_sep_2", kind: "separator" },
     { id: "tab_folder_groups", kind: "action", label: "Folder Groups", iconId: "folder", hasSubmenu: true, submenuId: "tabstrip_folder_groups_submenu", action: "tab:folder_groups", eventId: 1557 },
     { id: "tab_sep_3", kind: "separator" },

@@ -498,9 +498,14 @@ body[data-font-loaded="google-sans-flex"] .home-greeting-title {
   transition: width 200ms var(--ease-expo-out);
 }
 
-body[data-sidebar-collapsed="true"] #sidebar-pane-wrap {
-  width: 0;
-  overflow: hidden;
+body[data-sidebar-collapsed="true"] #sidebar-pane-wrap,
+body[data-sidebar-collapsed="true"] #agy-sidebar {
+  width: 0 !important;
+  min-width: 0 !important;
+  flex-basis: 0 !important;
+  overflow: hidden !important;
+  border-right: 0 !important;
+  padding: 0 !important;
 }
 
 #aux-side-panel-wrap,
@@ -993,6 +998,19 @@ body[data-agy-theme] #sidebar-account-footer-button:focus-visible,
 body[data-agy-theme] [data-agy-account-anchor="1"]:focus-visible {
   outline: 2px solid var(--agy-m3-accent, #8ab4f8) !important;
   outline-offset: 2px !important;
+}
+
+/* Kill global red focus outlines on inputs/composers/palettes (#2163 item 1) */
+input:focus,
+input:focus-visible,
+textarea:focus,
+textarea:focus-visible,
+[contenteditable]:focus,
+[contenteditable]:focus-visible,
+.no-focus-ring:focus,
+.no-focus-ring:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 #sidebar-account-footer-button:focus:not(:focus-visible),

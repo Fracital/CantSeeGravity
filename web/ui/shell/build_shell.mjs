@@ -28,7 +28,7 @@ const winControlsCss = getTabstripWinControlsCss();
 const navArrowsHtml = getNavArrowsHtml();
 const openEditorButtonHtml = getOpenEditorButtonHtml();
 const defaultThemeCss = buildThemeCss(CSG_DEFAULT_APPEARANCE.theme);
-const orchestratorFamilySvg = getFamilyIconSvg("orchestrator", { idPrefix: "shell-chip-" });
+const orchestratorFamilySvg = '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="gemini" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="shrink-0 select-none agy-gemini-logo" style="display:block;width:14px;height:14px;"><defs><linearGradient id="csg-gem-sparkle" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1BA1E3"/><stop offset="52%" stop-color="#5489D6"/><stop offset="100%" stop-color="#9B72CB"/></linearGradient></defs><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#csg-gem-sparkle)"/></svg>';
 const jointIconSvg = getJointIconSvg({ size: 18 });
 const sidebarFooterHtml = fs
   .readFileSync(path.join(__dirname, "../accounts/sidebar_footer.html"), "utf8")

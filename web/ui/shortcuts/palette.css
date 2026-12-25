@@ -277,6 +277,17 @@ body[data-agy-theme] .quick-input-widget.surface-glass {
   color: var(--placeholder);
 }
 
+.agy-fastpick input:focus,
+.agy-fastpick input:focus-visible,
+.agy-fastpick-input:focus,
+.agy-fastpick-input:focus-visible,
+.fast-pick-input:focus,
+.fast-pick-input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+
 .agy-fastpick-filter-btn {
   display: inline-flex;
   align-items: center;

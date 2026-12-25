@@ -86,7 +86,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
   const state = {
     open: opts.open !== false,
-    activeTab: opts.activeTab || saved.activeTab || "general",
+    activeTab: opts.activeTab || opts.tab || opts.pane || saved.activeTab || "general",
     searchQuery: "",
     shortcutQuery: "",
     interfaceLayout: saved.interfaceLayout || "software_engineering",
@@ -1324,6 +1324,22 @@ export function mountSettingsModal(rootEl, opts = {}) {
     document.addEventListener("keydown", onKeyDown);
   }
 
+  if (typeof window !== "undefined") {
+    const onOpenSettings = (ev) => {
+      const targetTab = (ev && ev.detail && (ev.detail.tab || ev.detail.pane)) || "";
+      if (targetTab) {
+        const normalized = targetTab === "account" ? "accounts" : String(targetTab);
+        const found = SETTINGS_PANES.find((p) => p.slug === normalized);
+        if (found) {
+          state.activeTab = found.slug;
+          state.open = true;
+          render();
+        }
+      }
+    };
+    window.addEventListener("csg:open-settings", onOpenSettings);
+  }
+
   applyTheme(state.theme);
   applyLayoutPrefsToDocument();
   render();
@@ -1332,7 +1348,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
   return {
     getState: () => ({ ...state }),
     setTab: (slug) => {
-      state.activeTab = slug;
+      const normalized = slug === "account" ? "accounts" : String(slug || "general");
+      state.activeTab = normalized;
       render();
     },
     setTheme: (themeId) => {

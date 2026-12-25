@@ -1057,22 +1057,22 @@ export function hydrateShell() {
     });
   }
 
-  /* Inline split side-pane Terminal shortcut handler (never redirects to /terminal-standalone, #2006 item 1) */
+  /* Inline split side-pane Terminal shortcut handler (never redirects to /terminal-standalone, #2006 item 1, #2153 item 4) */
   const toggleInlineTerminalPane = (forceOpen = false) => {
     const isOpen = body.dataset.auxOpen === "true";
-    const strip = document.getElementById("side-panel-strip");
-    const activeTab = strip?.getAttribute("data-active-tab-id") || "";
-    const termBtn = document.querySelector('#side-panel-tab-strip-scroller [data-tab-id="aux-pane-terminal"], #side-panel-tab-strip-scroller [data-aux-tab="terminal"]');
-    if (!forceOpen && isOpen && activeTab === "aux-pane-terminal") {
+    const hasVisibleTerm = Boolean(document.querySelector('[data-testid="aux-pane-terminal"]'));
+    if (!forceOpen && isOpen && hasVisibleTerm) {
       body.dataset.auxOpen = "false";
       if (auxToggle) auxToggle.setAttribute("aria-expanded", "false");
       notifyCore(SHELL_EVENTS.toggleAuxPanel, "false");
       return;
     }
-    body.dataset.auxOpen = "true";
-    if (auxToggle) auxToggle.setAttribute("aria-expanded", "true");
-    if (termBtn) termBtn.click();
-    else if (strip) strip.setAttribute("data-active-tab-id", "aux-pane-terminal");
+    if (typeof openAuxTabByKind === "function") {
+      openAuxTabByKind("Terminal", "Terminal");
+    } else {
+      body.dataset.auxOpen = "true";
+      if (auxToggle) auxToggle.setAttribute("aria-expanded", "true");
+    }
     notifyCore(SHELL_EVENTS.toggleAuxPanel, "true");
   };
   window.addEventListener("csg:toggle-terminal-pane", (ev) => {
@@ -1922,7 +1922,7 @@ function setupShellDropdownsAndProjects() {
   );
 
   window.addEventListener("csg:open-settings", (ev) => {
-    const tab = ev?.detail?.tab || null;
+    const tab = ev?.detail?.tab || ev?.detail?.pane || null;
     openRealSettingsModal().then(() => {
       if (tab && settingsCtrl && typeof settingsCtrl.setTab === "function") {
         settingsCtrl.setTab(tab);
@@ -1952,15 +1952,183 @@ function setupShellDropdownsAndProjects() {
   window.csgOpenRemoteHub = openRemoteHub;
   window.addEventListener("csg:open-remote-hub", openRemoteHub);
 
+  /* 1:1 Search / Conversations palette (scope switcher + borderless input + filter + scrollable list, #2163 item 2) */
+  const openSearchConversationsPalette = () => {
+    const existing = document.getElementById("csg-search-dialog");
+    if (existing) {
+      existing.remove();
+      return;
+    }
+    const overlay = document.createElement("div");
+    overlay.id = "csg-search-dialog";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.className = "fixed inset-0 z-[99994] flex items-start justify-center pt-[10vh] px-4 bg-black/50 backdrop-blur-sm";
+
+    const card = document.createElement("div");
+    card.className = "w-full max-w-[620px] rounded-2xl border border-border bg-card/95 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col";
+
+    let scope = "Conversations";
+    let pinnedOnly = false;
+    let allItems = [];
+    let allProjects = [];
+
+    const close = () => overlay.remove();
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+
+    const topBar = document.createElement("div");
+    topBar.className = "h-11 px-3 border-b border-border/60 flex items-center gap-2 shrink-0";
+
+    const scopeBtn = document.createElement("button");
+    scopeBtn.type = "button";
+    scopeBtn.className = "inline-flex items-center gap-1 h-7 px-2 rounded-md text-xs font-medium text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent shrink-0";
+    const syncScopeBtn = () => {
+      scopeBtn.innerHTML = `<span>${escapeChatHtml(scope)}</span><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="opacity-60"><path d="M480-360 280-560h400L480-360Z"/></svg>`;
+    };
+    syncScopeBtn();
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.setAttribute("aria-label", "Search for conversations");
+    input.placeholder = "Search for conversations...";
+    input.className = "flex-1 min-w-0 h-full bg-transparent border-0 outline-none no-focus-ring text-sm text-foreground placeholder:text-placeholder";
+
+    const filterBtn = document.createElement("button");
+    filterBtn.type = "button";
+    filterBtn.setAttribute("aria-label", "Filter pinned");
+    filterBtn.className = "inline-flex items-center justify-center h-7 w-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent shrink-0";
+    filterBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M400-240v-80h160v80H400ZM240-440v-80h480v80H240ZM120-640v-80h720v80H120Z"/></svg>';
+
+    const listEl = document.createElement("div");
+    listEl.className = "max-h-[460px] overflow-y-auto py-1.5 px-1.5 flex flex-col gap-0.5";
+
+    const CHAT_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground"><path d="M240-400h320v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Z"/></svg>';
+    const FOLDER_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-60"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640v400q0 33-23.5 56.5T800-160H160Z"/></svg>';
+    const PIN_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground/70"><path d="m640-480 80 80v80H520v240l-40 40-40-40v-240H240v-80l80-80v-280h-40v-80h400v80h-40v280Z"/></svg>';
+
+    const COMMANDS = [
+      { label: "New Conversation", shortcut: "Ctrl+N", run: () => document.getElementById("new-conversation-button")?.click() },
+      { label: "Open Settings", shortcut: "Ctrl+,", run: () => window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "appearance" } })) },
+      { label: "Toggle Terminal", shortcut: "Ctrl+`", run: () => window.dispatchEvent(new CustomEvent("csg:toggle-terminal-pane", { detail: { forceOpen: false } })) },
+      { label: "Review Changes", shortcut: "Ctrl+D", run: () => window.dispatchEvent(new CustomEvent("csg:open-aux-view", { detail: { view: "Review" } })) },
+      { label: "Open File", shortcut: "Ctrl+P", run: () => window.dispatchEvent(new CustomEvent("csg:open-aux-view", { detail: { view: "Files" } })) },
+      { label: "Plugins Marketplace", shortcut: "", run: () => document.getElementById("plugins-button")?.click() },
+      { label: "Automations", shortcut: "", run: () => document.getElementById("automations-button")?.click() },
+    ];
+
+    const renderList = () => {
+      const q = String(input.value || "").trim().toLowerCase();
+      listEl.innerHTML = "";
+      if (scope === "Commands") {
+        const hits = COMMANDS.filter((c) => !q || c.label.toLowerCase().includes(q));
+        for (const cmd of hits) {
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = "flex items-center justify-between gap-2 w-full px-3 py-2 rounded-lg text-sm text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent text-left";
+          row.innerHTML = `<span class="truncate">${escapeChatHtml(cmd.label)}</span>` + (cmd.shortcut ? `<span class="text-xs text-muted-foreground tabular-nums">${escapeChatHtml(cmd.shortcut)}</span>` : "");
+          row.addEventListener("click", () => { close(); cmd.run(); });
+          listEl.appendChild(row);
+        }
+        return;
+      }
+      if (scope === "Projects") {
+        const hits = allProjects.filter((p) => !q || String(p.name || p).toLowerCase().includes(q));
+        for (const p of hits) {
+          const name = String(p.name || p);
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = "flex items-center gap-2 w-full px-3 py-2 rounded-lg text-sm text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent text-left";
+          row.innerHTML = `${FOLDER_ICON}<span class="truncate">${escapeChatHtml(name)}</span>`;
+          row.addEventListener("click", () => {
+            close();
+            const wsLabel = document.getElementById("csg-workspace-label");
+            if (wsLabel) wsLabel.textContent = name;
+            window.dispatchEvent(new CustomEvent("csg:project-selected", { detail: { name } }));
+          });
+          listEl.appendChild(row);
+        }
+        return;
+      }
+      const hits = allItems.filter((c) => {
+        if (pinnedOnly && !c.pinned) return false;
+        if (!q) return true;
+        const title = String(c.title || c.name || "").toLowerCase();
+        const proj = normalizeProjectName(c.project || c.workspace || c.workspace_uris).toLowerCase();
+        return title.includes(q) || proj.includes(q);
+      });
+      if (!hits.length) {
+        listEl.innerHTML = `<div class="px-3 py-6 text-center text-xs text-muted-foreground">No matching conversations</div>`;
+        return;
+      }
+      for (const c of hits) {
+        const cid = String(c.id || c.conversation_id || "");
+        if (!cid) continue;
+        const title = String(c.title || c.name || cid.slice(0, 8));
+        const proj = normalizeProjectName(c.project || c.workspace || c.workspace_uris);
+        const ts = parseTimestampMs(c.updated_at || c.last_modified_time || c.timestamp);
+        const age = ts ? formatTabAge(ts) : "";
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "flex items-center justify-between gap-3 w-full px-3 py-2 rounded-lg text-sm text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent text-left";
+        const rightParts = [];
+        if (c.pinned) rightParts.push(PIN_ICON);
+        if (c.is_running) rightParts.push('<span class="inline-block w-2 h-2 rounded-full bg-primary animate-pulse" aria-label="Running"></span>');
+        else if (c.has_unread) rightParts.push('<span class="inline-block w-2 h-2 rounded-full bg-primary" aria-label="Unread"></span>');
+        if (age) rightParts.push(`<span class="text-xs text-muted-foreground tabular-nums">${escapeChatHtml(age)}</span>`);
+        row.innerHTML =
+          `<span class="flex items-center gap-2 min-w-0 flex-1">${CHAT_ICON}<span class="truncate text-foreground">${escapeChatHtml(title)}</span>` +
+          (proj ? `<span class="inline-flex items-center gap-1 text-xs text-muted-foreground shrink-0">${FOLDER_ICON}<span>${escapeChatHtml(proj)}</span></span>` : "") +
+          `</span><span class="flex items-center gap-2 shrink-0">${rightParts.join("")}</span>`;
+        row.addEventListener("click", () => {
+          close();
+          if (typeof openDevboxConversation === "function") openDevboxConversation(cid, title, proj);
+        });
+        listEl.appendChild(row);
+      }
+    };
+
+    scopeBtn.addEventListener("click", () => {
+      const order = ["Conversations", "Commands", "Projects"];
+      scope = order[(order.indexOf(scope) + 1) % order.length];
+      syncScopeBtn();
+      input.placeholder = scope === "Conversations" ? "Search for conversations..." : `Search ${scope.toLowerCase()}...`;
+      renderList();
+      input.focus();
+    });
+    filterBtn.addEventListener("click", () => {
+      pinnedOnly = !pinnedOnly;
+      filterBtn.classList.toggle("bg-secondary", pinnedOnly);
+      filterBtn.classList.toggle("text-foreground", pinnedOnly);
+      renderList();
+    });
+    input.addEventListener("input", renderList);
+    overlay.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); close(); } });
+
+    topBar.appendChild(scopeBtn);
+    topBar.appendChild(input);
+    topBar.appendChild(filterBtn);
+    card.appendChild(topBar);
+    card.appendChild(listEl);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+    window.setTimeout(() => input.focus(), 0);
+
+    listEl.innerHTML = `<div class="px-3 py-6 text-center text-xs text-muted-foreground">Loading...</div>`;
+    Promise.all([
+      fetch(`${ENV_API_BASE}/api/conversations?limit=180`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch(`${ENV_API_BASE}/api/projects`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ]).then(([convRes, projRes]) => {
+      allItems = Array.isArray(convRes?.conversations) ? convRes.conversations : Array.isArray(convRes) ? convRes : [];
+      allProjects = Array.isArray(projRes?.projects) ? projRes.projects : Array.isArray(projRes) ? projRes : [];
+      renderList();
+    });
+  };
+
   const searchBtn = document.getElementById("sidebar-search-button");
   if (searchBtn) {
     searchBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
-      openModalDialog(
-        "csg-search-dialog",
-        "Search Conversations",
-        `<input type="search" aria-label="Search conversations" placeholder="Search conversations and projects..." style="width:100%;height:34px;padding:6px 10px;border-radius:8px;border:1px solid var(--border,rgba(255,255,255,0.12));background:rgba(0,0,0,0.22);color:inherit;font:inherit;outline:none;box-sizing:border-box;" />`
-      );
+      openSearchConversationsPalette();
     });
   }
 
@@ -2423,10 +2591,24 @@ function setupShellDropdownsAndProjects() {
     dots.forEach((dot, idx) => setDotActiveState(dot, idx === activeDotIdx));
   };
 
-  /* Verbatim Antigravity 2.43.1 conversation-navigator rail from parity/dom/live_rip/chat_thread.html (#2025 item 3) */
+  /* Verbatim Antigravity 2.43.1 conversation-navigator rail + Gte/Zte hover preview card + narrow-pane auto-hide (#2025, #2171) */
+  let timelineResizeObserved = false;
+  const syncTimelineNarrowVisibility = () => {
+    const homeMain = document.getElementById("agy-home");
+    if (!homeMain) return;
+    const rail = homeMain.querySelector('[data-testid="conversation-navigator"]');
+    if (!rail) return;
+    const narrow = homeMain.clientWidth > 0 && homeMain.clientWidth < 860;
+    rail.style.display = narrow ? "none" : "";
+  };
+
   const renderChatTimeline = (thread) => {
     const homeMain = document.getElementById("agy-home");
     if (!homeMain) return;
+    if (!timelineResizeObserved && typeof ResizeObserver === "function") {
+      timelineResizeObserved = true;
+      new ResizeObserver(() => syncTimelineNarrowVisibility()).observe(homeMain);
+    }
     let rail = homeMain.querySelector('[data-testid="conversation-navigator"]');
     if (!thread || document.body.dataset.csgDestination !== "Conversation") {
       timelineTurnsRef = [];
@@ -2440,6 +2622,7 @@ function setupShellDropdownsAndProjects() {
       rail.setAttribute("aria-label", "Conversation turns");
       homeMain.appendChild(rail);
     }
+    syncTimelineNarrowVisibility();
     const turns = Array.from(thread.children).filter((el) => {
       if (el.nodeType !== 1 || el.hasAttribute("data-csg-working-glimmer")) return false;
       return el.matches('[data-testid="user-message"], [data-testid="agent-response"], .csg-msg') || true;
@@ -2459,21 +2642,87 @@ function setupShellDropdownsAndProjects() {
     list.className = "pointer-events-auto m-0 flex list-none flex-col items-center p-0 transition-opacity duration-300 opacity-55 group-hover/rail:opacity-100 group-focus-within/rail:opacity-100";
     list.style.maxHeight = "400px";
 
-    /* Floating turn-preview tooltip on dot hover (#2072 item 1) */
-    const tooltip = document.createElement("div");
-    tooltip.className = "pointer-events-none hidden absolute left-8 z-30 bg-popover border border-border rounded-lg shadow-md px-2.5 py-1.5 text-xs text-foreground max-w-[240px] truncate";
-    tooltip.style.transform = "translateY(-50%)";
-    const showNavTooltip = (btn, labelText) => {
+    /* Verbatim Gte/Zte hover preview card (main.js, #2171 item 2) */
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "pointer-events-auto hidden absolute z-30 w-72 shadow-lg rounded-xl bg-popover border border-border p-3 flex flex-col gap-1.5 text-left outline-none no-focus-ring cursor-pointer hover:bg-card transition-colors";
+    card.style.left = "38px";
+    card.style.transform = "translateY(-50%)";
+    let hideCardTimer = null;
+    let cardTargetTurnEl = null;
+
+    const cancelHideCard = () => {
+      if (hideCardTimer !== null) {
+        window.clearTimeout(hideCardTimer);
+        hideCardTimer = null;
+      }
+    };
+    const scheduleHideCard = () => {
+      cancelHideCard();
+      hideCardTimer = window.setTimeout(() => {
+        hideCardTimer = null;
+        card.classList.add("hidden");
+      }, 140);
+    };
+    card.addEventListener("mouseenter", cancelHideCard);
+    card.addEventListener("mouseleave", scheduleHideCard);
+    card.addEventListener("click", () => {
+      if (cardTargetTurnEl) cardTargetTurnEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      card.classList.add("hidden");
+    });
+
+    const formatPreviewAge = (el) => {
+      const tsEl = el?.querySelector?.("[data-csg-ts]");
+      const tsRaw = tsEl?.getAttribute("data-csg-ts") || el?.getAttribute?.("data-csg-ts") || "";
+      const ms = parseTimestampMs(tsRaw);
+      if (!ms) return "";
+      const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+      if (diffSec < 60) return "just now";
+      if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+      if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+      return `${Math.floor(diffSec / 86400)}d ago`;
+    };
+
+    const extractTurnTexts = (turnIdx, fallbackLabel) => {
+      const el = turns[turnIdx];
+      const nextEl = turns[turnIdx + 1];
+      const isUser = Boolean(el && (el.matches?.('[data-testid="user-message"], [data-testid="user-input-step"], .csg-msg-user') || el.querySelector?.('[data-testid="user-message"]')));
+      let promptText = "";
+      let respText = "";
+      if (isUser) {
+        promptText = (el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 180);
+        if (nextEl && !nextEl.matches?.('[data-testid="user-message"], [data-testid="user-input-step"], .csg-msg-user')) {
+          respText = (nextEl.textContent || "").replace(/\s+/g, " ").trim().slice(0, 220);
+        }
+      } else {
+        const prevEl = turnIdx > 0 ? turns[turnIdx - 1] : null;
+        if (prevEl && prevEl.matches?.('[data-testid="user-message"], [data-testid="user-input-step"], .csg-msg-user')) {
+          promptText = (prevEl.textContent || "").replace(/\s+/g, " ").trim().slice(0, 180);
+          respText = (el?.textContent || "").replace(/\s+/g, " ").trim().slice(0, 220);
+        } else {
+          promptText = (el?.textContent || "").replace(/\s+/g, " ").trim().slice(0, 180) || fallbackLabel;
+        }
+      }
+      return { promptText: promptText || fallbackLabel, respText, ageText: formatPreviewAge(el) };
+    };
+
+    const showNavCard = (btn, turnIdx, footerLabel) => {
+      cancelHideCard();
+      cardTargetTurnEl = turns[turnIdx] || null;
+      const { promptText, respText, ageText } = extractTurnTexts(turnIdx, footerLabel);
+      card.innerHTML =
+        `<span class="line-clamp-2 break-words text-sm font-medium leading-[19px] text-foreground">${escapeChatHtml(promptText)}</span>` +
+        (respText ? `<span class="line-clamp-3 break-words text-sm leading-[16.5px] text-secondary-foreground">${escapeChatHtml(respText)}</span>` : "") +
+        `<span class="flex items-center justify-between gap-2 pt-0.5 text-[11px] leading-none tabular-nums text-muted-foreground"><span>${escapeChatHtml(footerLabel)}</span>` +
+        (ageText ? `<span>${escapeChatHtml(ageText)}</span>` : "") +
+        `</span>`;
       const rr = rail.getBoundingClientRect();
       const br = btn.getBoundingClientRect();
-      tooltip.textContent = labelText;
-      tooltip.style.top = `${Math.round(br.top - rr.top + br.height / 2)}px`;
-      tooltip.classList.remove("hidden");
-    };
-    const hideNavTooltip = () => tooltip.classList.add("hidden");
-    const getTurnPreview = (el, fallback) => {
-      const raw = (el?.textContent || "").replace(/\s+/g, " ").trim();
-      return raw ? raw.slice(0, 120) : fallback;
+      const rawTop = br.top - rr.top + br.height / 2;
+      const minTop = 76;
+      const maxTop = Math.max(minTop, homeMain.clientHeight - 76);
+      card.style.top = `${Math.round(Math.max(minTop, Math.min(maxTop, rawTop)))}px`;
+      card.classList.remove("hidden");
     };
 
     if (hasChapters) {
@@ -2501,10 +2750,10 @@ function setupShellDropdownsAndProjects() {
         bar.style.transitionTimingFunction = "var(--ease-expo-out)";
         bar.style.height = "12px";
         btn.appendChild(bar);
-        btn.addEventListener("mouseenter", () => showNavTooltip(btn, getTurnPreview(turnEl, chapLabel)));
-        btn.addEventListener("focus", () => showNavTooltip(btn, getTurnPreview(turnEl, chapLabel)));
-        btn.addEventListener("mouseleave", hideNavTooltip);
-        btn.addEventListener("blur", hideNavTooltip);
+        btn.addEventListener("mouseenter", () => showNavCard(btn, Math.min(count - 1, startIdx), chapLabel));
+        btn.addEventListener("focus", () => showNavCard(btn, Math.min(count - 1, startIdx), chapLabel));
+        btn.addEventListener("mouseleave", scheduleHideCard);
+        btn.addEventListener("blur", scheduleHideCard);
         btn.addEventListener("click", () => turnEl.scrollIntoView({ behavior: "smooth", block: "start" }));
         li.appendChild(btn);
         list.appendChild(li);
@@ -2529,10 +2778,10 @@ function setupShellDropdownsAndProjects() {
       span.style.transitionTimingFunction = "var(--ease-expo-out)";
       btn.appendChild(span);
       setDotActiveState(btn, i === count - 1);
-      btn.addEventListener("mouseenter", () => showNavTooltip(btn, getTurnPreview(turnEl, turnLabel)));
-      btn.addEventListener("focus", () => showNavTooltip(btn, getTurnPreview(turnEl, turnLabel)));
-      btn.addEventListener("mouseleave", hideNavTooltip);
-      btn.addEventListener("blur", hideNavTooltip);
+      btn.addEventListener("mouseenter", () => showNavCard(btn, i, turnLabel));
+      btn.addEventListener("focus", () => showNavCard(btn, i, turnLabel));
+      btn.addEventListener("mouseleave", scheduleHideCard);
+      btn.addEventListener("blur", scheduleHideCard);
       btn.addEventListener("click", () => {
         for (const d of rail.querySelectorAll('[data-testid="conversation-navigator-turn"]')) setDotActiveState(d, false);
         setDotActiveState(btn, true);
@@ -2544,7 +2793,7 @@ function setupShellDropdownsAndProjects() {
 
     wrap.appendChild(list);
     rail.appendChild(wrap);
-    rail.appendChild(tooltip);
+    rail.appendChild(card);
     const chatSlot = document.getElementById("csg-slot-chat");
     if (chatSlot && !timelineScrollBound) {
       timelineScrollBound = true;
@@ -4292,8 +4541,20 @@ function setupShellDropdownsAndProjects() {
     }
   };
 
-  /* Restore signed-in Darcy greeting & sidebar account footer once authenticated session hydrates (#2043 item 2) */
+  /* Restore signed-in Darcy greeting & sidebar account footer + auto-bootstrap HMAC SSR cookie (#2043, #2153 item 1) */
+  let ssrSessionBootstrapped = false;
+  const bootstrapSsrSessionOnce = () => {
+    if (ssrSessionBootstrapped) return;
+    const ssr = window.__CSG_SSR_STATE__;
+    if (ssr && ssr.authenticated) {
+      ssrSessionBootstrapped = true;
+      return;
+    }
+    ssrSessionBootstrapped = true;
+    fetch("/api/ssr/session", { method: "POST", credentials: "include" }).catch(() => {});
+  };
   const syncSignedInGreetingAndFooter = () => {
+    bootstrapSsrSessionOnce();
     const titleEl = document.getElementById("home-greeting-title") || document.querySelector("#home-greeting h1");
     if (titleEl && titleEl.textContent !== "Welcome back, Darcy. Where should we pick up?") {
       titleEl.textContent = "Welcome back, Darcy. Where should we pick up?";
@@ -4755,7 +5016,23 @@ function setupShellDropdownsAndProjects() {
           const files = Array.isArray(data?.files) ? data.files : [];
           if (statusEl) statusEl.textContent = `${files.length} changed`;
           if (!files.length) {
-            listEl.innerHTML = `<div class="text-xs text-muted-foreground">${esc(data?.diff || "No uncommitted changes.")}</div>`;
+            const rawDiff = String(data?.diff || data?.patch || "").trim();
+            if (rawDiff) {
+              const linesHtml = rawDiff.split("\n").slice(0, 300).map((l) => {
+                const cls = l.startsWith("+") && !l.startsWith("+++")
+                  ? "bg-emerald-500/15 text-emerald-300"
+                  : l.startsWith("-") && !l.startsWith("---")
+                    ? "bg-rose-500/15 text-rose-300"
+                    : l.startsWith("@@") || l.startsWith("diff --git")
+                      ? "text-foreground font-medium"
+                      : "text-muted-foreground";
+                return `<div class="px-2 font-mono text-[11px] leading-4 whitespace-pre-wrap ${cls}">${esc(l)}</div>`;
+              }).join("");
+              if (statusEl) statusEl.textContent = "diff";
+              listEl.innerHTML = `<div class="rounded-lg border border-border py-1 overflow-x-auto">${linesHtml}</div>`;
+            } else {
+              listEl.innerHTML = `<div class="text-xs text-muted-foreground">No uncommitted changes.</div>`;
+            }
             return;
           }
           listEl.innerHTML = files.map((f) => {
@@ -5139,6 +5416,7 @@ function setupShellDropdownsAndProjects() {
         document.getElementById("new-conversation-button")?.click();
         return true;
       case "openSettings":
+        window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "appearance" } }));
         document.getElementById("settings-button")?.click();
         return true;
       case "openModelSelector":
@@ -5406,31 +5684,55 @@ function setupShellDropdownsAndProjects() {
         usageInFlight = true;
         const renderData = (data) => {
           if (!data || typeof data !== "object") return false;
-          if (typeof window.csgRenderUsageCard === "function") {
+          const quotas = Array.isArray(data.quotas)
+            ? data.quotas
+            : Array.isArray(data.models)
+              ? data.models
+              : Array.isArray(data.usage?.quotas)
+                ? data.usage.quotas
+                : Array.isArray(data.usage?.models)
+                  ? data.usage.models
+                  : [];
+          if (typeof window.csgRenderUsageCard === "function" && quotas.length > 0) {
             usageHost.innerHTML = window.csgRenderUsageCard(data);
             return true;
           }
-          const quotas = Array.isArray(data.quotas) ? data.quotas : [];
           const rows = quotas
             .map((q) => {
-              const raw = q.remaining_pct !== undefined && q.remaining_pct !== null ? Number(q.remaining_pct) : (q.pct !== undefined && q.pct !== null ? Number(q.pct) : NaN);
+              const raw = q.remaining_pct !== undefined && q.remaining_pct !== null
+                ? Number(q.remaining_pct)
+                : q.remainingPct !== undefined && q.remainingPct !== null
+                  ? Number(q.remainingPct)
+                  : q.pct !== undefined && q.pct !== null
+                    ? Number(q.pct)
+                    : NaN;
               const hasPct = Number.isFinite(raw);
               const pct = hasPct ? Math.max(0, Math.min(100, Math.round(raw))) : 0;
               const pctLabel = hasPct ? `${pct}%` : "--";
-              return `<div class="agy-usage-row"><div class="agy-usage-row-top"><span>${escapeChatHtml(q.label || q.model || "Model")}</span><span>${pctLabel}</span></div><div class="agy-usage-bar"><div class="agy-usage-bar-fill" style="width:${pct}%;"></div></div></div>`;
+              return `<div class="agy-usage-row"><div class="agy-usage-row-top"><span>${escapeChatHtml(q.label || q.model || q.name || "Model")}</span><span>${pctLabel}</span></div><div class="agy-usage-bar"><div class="agy-usage-bar-fill" style="width:${pct}%;"></div></div></div>`;
             })
             .join("");
-          usageHost.innerHTML = `<div class="agy-usage-card"><div class="agy-usage-header"><span>Model Usage</span><span>${escapeChatHtml(data.plan || "--")}</span></div>${rows || '<div class="agy-menu-usage-loading">No quota data</div>'}</div>`;
+          usageHost.innerHTML = `<div class="agy-usage-card"><div class="agy-usage-header"><span>Model Usage</span><span>${escapeChatHtml(data.plan || data.tier || "Ultra")}</span></div>${rows || '<div class="agy-menu-usage-loading">No quota data</div>'}</div>`;
           return true;
         };
+        const directFetch = () =>
+          fetch(`${ENV_API_BASE}/api/usage`, { credentials: "include", cache: "no-store" })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null);
         const fetchPromise = typeof window.csgFetchUsage === "function"
-          ? window.csgFetchUsage()
-          : fetch(`${ENV_API_BASE}/api/usage`, { credentials: "include", cache: "no-store" }).then((r) => (r.ok ? r.json() : null));
+          ? Promise.resolve(window.csgFetchUsage()).then((d) => (d && typeof d === "object" ? d : directFetch())).catch(directFetch)
+          : directFetch();
         Promise.resolve(fetchPromise)
           .then((d) => {
-            if (renderData(d)) usageHost.dataset.csgUsageLoaded = "1";
+            if (renderData(d)) {
+              usageHost.dataset.csgUsageLoaded = "1";
+            } else {
+              usageHost.innerHTML = `<div class="agy-usage-card"><div class="agy-usage-header"><span>Model Usage</span><span>--</span></div><div class="agy-menu-usage-loading">Usage unavailable</div></div>`;
+            }
           })
-          .catch(() => {})
+          .catch(() => {
+            usageHost.innerHTML = `<div class="agy-usage-card"><div class="agy-usage-header"><span>Model Usage</span><span>--</span></div><div class="agy-menu-usage-loading">Usage unavailable</div></div>`;
+          })
           .finally(() => {
             usageInFlight = false;
           });

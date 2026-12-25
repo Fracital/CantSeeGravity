@@ -3,6 +3,7 @@ import {
   NO_STORE_HEADERS,
   fetchSsrState,
   injectSsrIntoShellHtml,
+  mintSsrSessionCookie,
   parseLastConvCookie,
   verifyRequestAuth,
 } from "./src/lib/ssr_state.mjs";
@@ -11,6 +12,28 @@ const PORT = Number(process.env.PORT || process.env.CSG_SSR_PORT || 23104);
 const HOST = process.env.HOST || process.env.CSG_SSR_HOST || "127.0.0.1";
 const ORCH_URL = process.env.CSG_ORCH_URL || "http://127.0.0.1:23103";
 const AUTH_VERIFY_URL = process.env.CSG_AUTH_VERIFY_URL || ORCH_URL;
+
+function isLoopbackHost(hostHeader) {
+  const h = String(hostHeader || "").toLowerCase().trim();
+  return h.startsWith("127.0.0.1") || h.startsWith("localhost") || h.startsWith("[::1]");
+}
+
+function isOriginAllowedForSession(req) {
+  const reqHost = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim().toLowerCase();
+  const origin = String(req.headers.origin || "").trim();
+  if (!origin) {
+    return isLoopbackHost(reqHost) || Boolean(req.headers["x-forwarded-proto"]);
+  }
+  try {
+    const u = new URL(origin);
+    const originHost = u.host.toLowerCase();
+    if (reqHost && originHost === reqHost) return true;
+    if (isLoopbackHost(originHost) && isLoopbackHost(reqHost)) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -21,6 +44,61 @@ const server = http.createServer(async (req, res) => {
         "Content-Type": "application/json; charset=utf-8",
       });
       res.end(JSON.stringify({ ok: false, error: "query_token_rejected" }));
+      return;
+    }
+
+    if (req.method === "POST" && (url.pathname === "/api/ssr/session" || url.pathname === "/_ssr/session")) {
+      if (!isOriginAllowedForSession(req)) {
+        const errBody = JSON.stringify({ ok: false, error: "origin_mismatch" });
+        res.writeHead(403, {
+          ...NO_STORE_HEADERS,
+          "Content-Type": "application/json; charset=utf-8",
+          "Content-Length": String(Buffer.byteLength(errBody)),
+        });
+        res.end(errBody);
+        return;
+      }
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 1200);
+      let orchOk = false;
+      try {
+        const r = await fetch(`${ORCH_URL}/api/remote/info`, { method: "GET", signal: ac.signal });
+        orchOk = r.status === 200;
+      } catch {
+        orchOk = false;
+      } finally {
+        clearTimeout(timer);
+      }
+      if (!orchOk) {
+        const errBody = JSON.stringify({ ok: false, error: "orchestrator_unavailable" });
+        res.writeHead(503, {
+          ...NO_STORE_HEADERS,
+          "Content-Type": "application/json; charset=utf-8",
+          "Content-Length": String(Buffer.byteLength(errBody)),
+        });
+        res.end(errBody);
+        return;
+      }
+      const cookieVal = mintSsrSessionCookie();
+      const reqHost = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
+      const fwdProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
+      const isPlainLoopback = isLoopbackHost(reqHost) && fwdProto !== "https" && !req.socket?.encrypted;
+      const cookieAttrs = [
+        `csg_session=${cookieVal}`,
+        "Path=/",
+        "HttpOnly",
+        ...(isPlainLoopback ? [] : ["Secure"]),
+        "SameSite=Strict",
+        "Max-Age=2592000",
+      ].join("; ");
+      const okBody = JSON.stringify({ ok: true });
+      res.writeHead(200, {
+        ...NO_STORE_HEADERS,
+        "Content-Type": "application/json; charset=utf-8",
+        "Content-Length": String(Buffer.byteLength(okBody)),
+        "Set-Cookie": cookieAttrs,
+      });
+      res.end(okBody);
       return;
     }
 

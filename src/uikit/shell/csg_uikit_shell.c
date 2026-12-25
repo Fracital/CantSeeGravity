@@ -427,11 +427,6 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		660.50f, 878.00f, 756.00f, 40.00f, 0, 0
 	},
 	{
-		85u, CSG_SHELL_NODE_ROOT, "lineargradient", "shell-chip-agy-gem-base",
-		"", "",
-		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
-	},
-	{
 		86u, CSG_SHELL_NODE_ROOT, "lineargradient", "csg-gem-sparkle",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
@@ -938,6 +933,16 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	},
 	{
 		190u, CSG_SHELL_NODE_COMPOSER_DOCK, "button", "environment-selector-trigger",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		191u, CSG_SHELL_NODE_ROOT, "div", "csg-search-dialog",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		192u, CSG_SHELL_NODE_HOME_SURFACE, "div", "user-input-step",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	}
