@@ -160,7 +160,7 @@ static void send_http(
 	const uint8_t *body,
 	size_t body_len
 ) {
-	char hdr[1024];
+	char hdr[1280];
 	int hlen = snprintf(
 		hdr, sizeof(hdr),
 		"HTTP/1.1 %d %s\r\n"
@@ -170,8 +170,12 @@ static void send_http(
 		"Access-Control-Allow-Credentials: true\r\n"
 		"Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
 		"Access-Control-Allow-Headers: Content-Type, Authorization\r\n"
-		"Vary: Origin\r\n"
-		"Cache-Control: no-store\r\n"
+		"Vary: Origin, Cookie, Authorization\r\n"
+		"Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0\r\n"
+		"Pragma: no-cache\r\n"
+		"Expires: 0\r\n"
+		"Surrogate-Control: no-store\r\n"
+		"CDN-Cache-Control: no-store\r\n"
 		"Connection: close\r\n"
 		"\r\n",
 		code, status_text, content_type, body_len, g_cors_origin
@@ -1407,7 +1411,7 @@ static bool extract_upstream_reply_text(const char *provider, const char *resp_j
 }
 
 static void send_sse_headers(int fd) {
-	char hdr[768];
+	char hdr[1024];
 	int hlen = snprintf(
 		hdr, sizeof(hdr),
 		"HTTP/1.1 200 OK\r\n"
@@ -1416,8 +1420,12 @@ static void send_sse_headers(int fd) {
 		"Access-Control-Allow-Credentials: true\r\n"
 		"Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
 		"Access-Control-Allow-Headers: Content-Type, Authorization\r\n"
-		"Vary: Origin\r\n"
-		"Cache-Control: no-cache\r\n"
+		"Vary: Origin, Cookie, Authorization\r\n"
+		"Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0\r\n"
+		"Pragma: no-cache\r\n"
+		"Expires: 0\r\n"
+		"Surrogate-Control: no-store\r\n"
+		"CDN-Cache-Control: no-store\r\n"
 		"X-Accel-Buffering: no\r\n"
 		"Transfer-Encoding: chunked\r\n"
 		"Connection: close\r\n"

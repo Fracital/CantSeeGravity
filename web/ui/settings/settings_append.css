@@ -249,8 +249,8 @@ html, body {
 }
 
 .csg-settings-card {
-  background: var(--card);
-  border: 1px solid var(--card-border);
+  background: transparent;
+  border: 1px solid var(--border);
   border-radius: 12px;
   overflow: hidden;
 }
@@ -260,7 +260,8 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 13px 14px;
+  padding: 8px 12px;
+  background: transparent;
   border-bottom: 1px solid var(--border);
 }
 
@@ -272,25 +273,38 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 3px;
-  border-radius: 9999px;
-  background: color-mix(in srgb, var(--agy-theme-bg, var(--background)) 64%, transparent);
+  padding: 2px;
+  height: 32px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--sidebar-secondary, rgb(255 255 255 / 0.09)) 22%, transparent);
   border: 1px solid var(--border);
+  user-select: none;
 }
 
 .csg-segmented button {
   border: none;
   background: transparent;
   color: var(--secondary-foreground);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
-  padding: 4px 10px;
-  border-radius: 9999px;
+  height: 100%;
+  padding: 0 8px;
+  border-radius: 6px;
   cursor: pointer;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
-.csg-segmented button[aria-pressed="true"] {
+.csg-segmented button:hover {
+  color: var(--foreground);
+}
+
+.csg-segmented button[aria-pressed="true"],
+.csg-segmented button[data-pressed=""] {
   background: var(--sidebar-secondary);
   color: var(--foreground);
 }
@@ -299,33 +313,34 @@ html, body {
   width: 44px;
   height: 24px;
   border-radius: 9999px;
-  border: 1px solid var(--border);
-  background: var(--muted);
+  border: none;
+  background: var(--sidebar-secondary);
   position: relative;
   cursor: pointer;
   padding: 0;
   flex-shrink: 0;
-  transition: background-color 140ms ease;
+  display: inline-flex;
+  align-items: center;
+  transition: background-color 200ms ease-in-out;
 }
 
 .csg-switch[aria-checked="true"] {
   background: var(--primary);
-  border-color: var(--primary);
 }
 
 .csg-switch-thumb {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 18px;
-  height: 18px;
+  display: inline-block;
+  width: 16px;
+  height: 16px;
   border-radius: 9999px;
   background: #FFFFFF;
-  transition: transform 140ms ease;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transform: translateX(4px);
+  transition: transform 200ms ease-in-out;
 }
 
 .csg-switch[aria-checked="true"] .csg-switch-thumb {
-  transform: translateX(20px);
+  transform: translateX(24px);
 }
 
 .csg-radio-card {
@@ -338,20 +353,25 @@ html, body {
   min-width: 0;
   max-width: 306px;
   height: 112px;
-  padding: 14px 15px;
+  padding: 14px;
   box-sizing: border-box;
   border-radius: 12px;
-  border: 1px solid var(--card-border);
-  background: var(--card);
+  border: 1px solid var(--border);
+  background: transparent;
   color: var(--foreground);
   text-align: left;
   cursor: pointer;
+  user-select: none;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.csg-radio-card:hover {
+  background: color-mix(in srgb, var(--sidebar-secondary) 60%, transparent);
 }
 
 .csg-radio-card[aria-checked="true"] {
-  border-color: var(--csg-selection-blue, #2F71E3);
-  box-shadow: 0 0 0 1px rgba(47, 113, 227, 0.35);
-  background: color-mix(in srgb, var(--csg-selection-blue, #2F71E3) 10%, var(--card));
+  border-color: var(--primary, #2F71E3);
+  background: color-mix(in srgb, var(--primary, #2F71E3) 10%, transparent);
 }
 
 .csg-design-badge {

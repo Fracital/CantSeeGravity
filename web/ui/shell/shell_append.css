@@ -700,6 +700,7 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   font-size: var(--font-size, 14px);
   overflow-y: auto;
   scrollbar-width: thin;
+  scrollbar-gutter: stable both-edges;
 }
 
 /* 1:1 chat thread margins & bubbles aligned with #agent-input-box (#1616 item 1, #1658) */
@@ -749,35 +750,19 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   text-align: left;
 }
 
-/* Unboxed subtle shimmer status line (zero border/box, #1650 item 3, #1658) */
-@keyframes csgExploringShimmer {
-  0% { background-position: 120% 0; }
-  100% { background-position: -120% 0; }
-}
-
+/* Unboxed shimmer status container using verbatim compiled_tailwind.css:13300-13345 .animate-shimmer-text (#1668) */
 .csg-exploring-status {
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   margin-left: 0;
-  padding: 2px 0 2px 0;
+  padding: 2px 0;
   text-align: left;
   border: 0;
   background: transparent;
   font-size: 13px;
   line-height: 20px;
-  color: transparent;
-  background-image: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.42) 0%,
-    rgba(255, 255, 255, 0.92) 50%,
-    rgba(255, 255, 255, 0.42) 100%
-  );
-  background-size: 220% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  animation: csgExploringShimmer 2.2s linear infinite;
 }
 
 /* Composer image & file attachment preview strip (#1650 item 3) */
@@ -937,13 +922,11 @@ button[aria-label^="Agent permissions"] > span {
   margin-bottom: 3.7px;
 }
 
-/* Circular icon-only buttons matching computed_styles.json (9999px) */
+/* Circular icon-only buttons matching computed_styles.json (9999px); titlebar-more-actions & titlebar-edit-button use verbatim rounded-lg (#1697) */
 #nav-back-button,
 #nav-forward-button,
 #sidebar-toggle,
 #sidebar-search-button,
-#titlebar-more-actions,
-#titlebar-edit-button,
 #titlebar-history-button,
 #toggle-aux-sidebar,
 #csg-shell-mic {

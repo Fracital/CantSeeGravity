@@ -47,10 +47,13 @@
       .map(
         (p) => `
       <div class="pb-[1px]" data-project-id="${escapeHtml(p.id)}">
-        <a href="${escapeHtml(p.href || "/p/" + encodeURIComponent(p.name))}" class="csg-sidebar-row flex items-center gap-2 h-8 px-2 rounded-lg text-[13px] text-secondary-foreground hover:bg-sidebar-muted hover:text-foreground" aria-label="${escapeHtml(p.name)}">
-          <svg viewBox="0 -960 960 960" width="16" height="16" fill="currentColor" class="shrink-0 opacity-75" aria-hidden="true"><path d="${FOLDER_ICON_PATH}"/></svg>
-          <span class="truncate flex-1 min-w-0">${escapeHtml(p.name)}</span>
-        </a>
+        <div class="relative w-full select-none [-webkit-touch-callout:none] cursor-pointer flex flex-row justify-between rounded-lg agy-sidebar-row group rounded-[7px] px-2 py-1.5 items-center hover:bg-sidebar-muted hover:![--row-bg:var(--sidebar-muted)]" style="--row-bg: var(--sidebar);">
+          <a href="${escapeHtml(p.href || "/p/" + encodeURIComponent(p.name))}" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 absolute inset-0 no-underline focus-visible:![--tw-ring-inset:inset] rounded-lg" aria-label="${escapeHtml(p.name)}"></a>
+          <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
+            <svg viewBox="0 -960 960 960" width="16" height="16" fill="currentColor" class="shrink-0 opacity-75 text-muted-foreground" aria-hidden="true"><path d="${FOLDER_ICON_PATH}"/></svg>
+            <span class="truncate text-secondary-foreground group-hover:text-foreground flex-1 min-w-0">${escapeHtml(p.name)}</span>
+          </div>
+        </div>
       </div>`
       )
       .join("");

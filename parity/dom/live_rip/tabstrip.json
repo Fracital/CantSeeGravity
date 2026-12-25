@@ -1,0 +1,140 @@
+{
+  "surface": "tabstrip",
+  "viewport": {
+    "width": 1829,
+    "height": 983
+  },
+  "matchedRoots": 1,
+  "testids": {
+    "side-panel-tab-strip-scroller": 1
+  },
+  "items": [
+    {
+      "matchedSelector": "[data-testid='side-panel-tab-strip-scroller']",
+      "root": {
+        "tag": "div",
+        "id": null,
+        "testid": "side-panel-tab-strip-scroller",
+        "role": null,
+        "ariaLabel": null,
+        "classList": [
+          "flex",
+          "items-center",
+          "overflow-x-auto",
+          "select-none",
+          "scrollbar-none",
+          "min-w-0",
+          "gap-px",
+          "py-1"
+        ],
+        "rect": [
+          1835,
+          15.5,
+          0,
+          8
+        ],
+        "visible": false,
+        "text": "",
+        "attrs": {
+          "data-testid": "side-panel-tab-strip-scroller",
+          "class": "flex items-center overflow-x-auto select-none scrollbar-none min-w-0 gap-px py-1",
+          "style": "scrollbar-width: none; overscroll-behavior-y: none;"
+        },
+        "style": {
+          "display": "flex",
+          "position": "static",
+          "flexDirection": "row",
+          "alignItems": "center",
+          "justifyContent": "normal",
+          "gap": "1px",
+          "width": "0px",
+          "height": "8px",
+          "minHeight": "auto",
+          "padding": "4px 0px",
+          "margin": "0px",
+          "color": "rgb(255, 255, 255)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "backgroundImage": "none",
+          "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
+          "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
+          "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
+          "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
+          "borderRadius": "0px",
+          "boxShadow": "none",
+          "backdropFilter": "none",
+          "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+          "fontSize": "14px",
+          "fontWeight": "350",
+          "lineHeight": "20px",
+          "opacity": "1",
+          "overflow": "auto",
+          "zIndex": "auto"
+        }
+      },
+      "nodeCount": 1,
+      "capturedNodes": 1,
+      "nodes": [
+        {
+          "tag": "div",
+          "id": null,
+          "testid": "side-panel-tab-strip-scroller",
+          "role": null,
+          "ariaLabel": null,
+          "classList": [
+            "flex",
+            "items-center",
+            "overflow-x-auto",
+            "select-none",
+            "scrollbar-none",
+            "min-w-0",
+            "gap-px",
+            "py-1"
+          ],
+          "rect": [
+            1835,
+            15.5,
+            0,
+            8
+          ],
+          "visible": false,
+          "text": "",
+          "attrs": {
+            "data-testid": "side-panel-tab-strip-scroller",
+            "class": "flex items-center overflow-x-auto select-none scrollbar-none min-w-0 gap-px py-1",
+            "style": "scrollbar-width: none; overscroll-behavior-y: none;"
+          },
+          "style": {
+            "display": "flex",
+            "position": "static",
+            "flexDirection": "row",
+            "alignItems": "center",
+            "justifyContent": "normal",
+            "gap": "1px",
+            "width": "0px",
+            "height": "8px",
+            "minHeight": "auto",
+            "padding": "4px 0px",
+            "margin": "0px",
+            "color": "rgb(255, 255, 255)",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "backgroundImage": "none",
+            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderRadius": "0px",
+            "boxShadow": "none",
+            "backdropFilter": "none",
+            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+            "fontSize": "14px",
+            "fontWeight": "350",
+            "lineHeight": "20px",
+            "opacity": "1",
+            "overflow": "auto",
+            "zIndex": "auto"
+          }
+        }
+      ]
+    }
+  ]
+}

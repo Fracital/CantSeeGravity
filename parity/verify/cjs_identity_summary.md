@@ -2,7 +2,7 @@
 
 Viewport: 1829x983
 Pairs checked: 43
-Verdicts: identical=43, differing=0, missing=0
+Verdicts: identical=42, differing=1, missing=0
 
 ## Summary Table
 
@@ -43,14 +43,18 @@ Verdicts: identical=43, differing=0, missing=0
 | pwa | @pwa-install | 4 | 4 | 0 / 0 | 0 / 1 | 0 / 0 / 0 | 0 | identical |
 | qr | @orchestrator | 8 | 8 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
 | remote | @Main Worker | 5 | 5 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
-| settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 0.95 | identical |
+| settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 0 | identical |
 | shell | @ui-shell | 133 | 133 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 0 | identical |
 | shortcut-runtime | @shortcut-runtime | 1 | 1 | 0 / 0 | 0 / 126 | 0 / 0 / 0 | 0 | identical |
 | shortcuts | @ui-shortcuts | 16 | 16 | 0 / 0 | 0 / 114 | 0 / 0 / 0 | 1 | identical |
-| sidebar | @ui-sidebar | 97 | 97 | 0 / 0 | 0 / 30 | 0 / 0 / 0 | 0 | identical |
+| sidebar | @ui-sidebar | 97 | 100 | 0 / 3 | 0 / 30 | 0 / 0 / 0 | 10.5 | differing |
 | sidebar-port | @sidebar-port | 60 | 60 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0.01 | identical |
 | tabstrip-port | @tabstrip-port | 11 | 11 | 0 / 0 | 0 / 8 | 0 / 0 / 0 | 0 | identical |
 | terminal | @ui-terminal | 39 | 39 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
 
 ## Per-Pair Mismatch Details
+
+### sidebar (@ui-sidebar) - differing
+- JS-only nodes (3): new-conversation-shortcut (web/ui/sidebar/sidebar.js:351), section-header (web/ui/sidebar/sidebar.js:365), section-hover-reveal (web/ui/sidebar/sidebar.js:375)
+- Worst geometry delta (75/97 nodes matched in live DOM): sidebar-conversations-rows (src/uikit/sidebar/csg_uikit_sidebar.c:358) C=[7,263.5,232,28] JS=[7,253,232,28] max_delta=10.5px
 

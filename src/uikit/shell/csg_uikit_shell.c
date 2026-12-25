@@ -108,13 +108,13 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	},
 	{
 		CSG_SHELL_NODE_TITLEBAR_TOOLBAR, CSG_SHELL_NODE_MAIN_SHEET, "div", "pane-titlebar-toolbar",
-		"agy-layout-vars flex items-center justify-end shrink-0 gap-1 pr-10", "",
-		1657.00f, 42.00f, 164.00f, 28.00f, 0, 0
+		"agy-layout-vars flex items-center justify-end shrink-0", "",
+		1665.00f, 42.00f, 124.00f, 28.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_BTN_MORE_ACTIONS, CSG_SHELL_NODE_TITLEBAR_TOOLBAR, "button", "titlebar-more-actions",
 		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-full", "",
-		1657.00f, 42.00f, 28.00f, 28.00f, CSG_SHELL_EV_MORE_ACTIONS, CSG_SHELL_EVMASK_CLICK
+		1665.00f, 42.00f, 28.00f, 28.00f, CSG_SHELL_EV_MORE_ACTIONS, CSG_SHELL_EVMASK_CLICK
 	},
 	{
 		CSG_SHELL_NODE_HOME_SURFACE, CSG_SHELL_NODE_MAIN_SHEET, "main", "agy-home",
@@ -349,7 +349,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		69u, CSG_SHELL_NODE_ROOT, "button", "titlebar-edit-button",
 		"", "",
-		1721.00f, 42.00f, 28.00f, 28.00f, 0, 0
+		1729.00f, 42.00f, 28.00f, 28.00f, 0, 0
 	},
 	{
 		70u, CSG_SHELL_NODE_ROOT, "lineargradient", "jb-cone",
@@ -369,7 +369,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		73u, CSG_SHELL_NODE_ROOT, "button", "titlebar-history-button",
 		"", "",
-		1753.00f, 42.00f, 28.00f, 28.00f, 0, 0
+		1761.00f, 42.00f, 28.00f, 28.00f, 0, 0
 	},
 	{
 		74u, CSG_SHELL_NODE_ROOT, "div", "csg-slot-chat",
@@ -494,7 +494,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		98u, CSG_SHELL_NODE_ROOT, "button", "titlebar-extension-shortcut",
 		"", "",
-		1721.00f, 42.00f, 28.00f, 28.00f, 0, 0
+		1729.00f, 42.00f, 28.00f, 28.00f, 0, 0
 	},
 	{
 		99u, CSG_SHELL_NODE_ROOT, "button", "csg-pwa-install-btn",
@@ -509,12 +509,12 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		101u, CSG_SHELL_NODE_ROOT, "button", "titlebar-open-editor",
 		"", "",
-		1689.00f, 42.00f, 28.00f, 28.00f, 0, 0
+		1697.00f, 42.00f, 28.00f, 28.00f, 0, 0
 	},
 	{
 		102u, CSG_SHELL_NODE_ROOT, "button", "open-editor-single",
 		"", "",
-		1689.00f, 42.00f, 28.00f, 28.00f, 0, 0
+		1697.00f, 42.00f, 28.00f, 28.00f, 0, 0
 	},
 	{
 		103u, CSG_SHELL_NODE_ROOT, "button", "holiday-frost-dismiss-button",
@@ -544,7 +544,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		108u, CSG_SHELL_NODE_ROOT, "div", "titlebar-service-announcement-slot",
 		"", "",
-		257.00f, 54.00f, 1400.00f, 4.00f, 0, 0
+		257.00f, 54.00f, 1404.00f, 4.00f, 0, 0
 	},
 	{
 		109u, CSG_SHELL_NODE_ROOT, "div", "antigravity.agentSidePanelInputBox",
@@ -598,8 +598,8 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	},
 	{
 		119u, 118u, "div", "side-panel-tab-strip-scroller",
-		"flex items-center overflow-x-auto", "",
-		1836.00f, 40.50f, 0.00f, 30.00f, 0, 0
+		"flex items-center overflow-x-auto select-none scrollbar-none min-w-0 gap-px py-1", "",
+		1836.00f, 39.50f, 0.00f, 32.00f, 0, 0
 	},
 	{
 		120u, CSG_SHELL_NODE_ROOT, "div", "csg-remote-trust-dialog",

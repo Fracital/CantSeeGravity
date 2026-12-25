@@ -1,0 +1,20 @@
+[Unit]
+Description=CantSeeGravity Zero-Leak SSR Server
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/srv/cantseegravity/server
+Environment=HOST=127.0.0.1
+Environment=PORT=23104
+Environment=CSG_ORCH_URL=http://127.0.0.1:23103
+Environment=CSG_AUTH_VERIFY_URL=http://127.0.0.1:23103
+ExecStart=/usr/bin/node /srv/cantseegravity/server/entry.mjs
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

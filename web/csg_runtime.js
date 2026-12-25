@@ -541,6 +541,16 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
   if (serverUrl) await rt.connect(serverUrl);
   if (typeof window !== "undefined") {
     const regPromise = import("/ui_modules_registry.js").catch(() => null);
+    // Eagerly attach composer palette + Send all on cold boot (direct import fallback if registry is unavailable).
+    const loadComposerEager = () =>
+      regPromise.then((reg) => {
+        const loader = reg?.loadUiModule || window.CSGUiModules?.load;
+        if (typeof loader === "function") {
+          return Promise.resolve(loader("composer/composer")).catch(() => import("/ui/composer/composer.js"));
+        }
+        return import("/ui/composer/composer.js");
+      }).catch(() => {});
+    loadComposerEager();
     regPromise.then((reg) => {
       const loader = reg?.loadUiModule || window.CSGUiModules?.load;
       if (typeof loader !== "function") return;
@@ -560,7 +570,6 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
       regPromise.then((reg) => {
         const loader = reg?.loadUiModule || window.CSGUiModules?.load;
         if (typeof loader === "function") {
-          Promise.resolve(loader("composer/composer")).catch(() => {});
           Promise.resolve(loader("chat/chat_renderer")).catch(() => {});
           Promise.resolve(loader("ports/shortcut-runtime/shortcut_runtime")).catch(() => {});
         }
@@ -826,6 +835,7 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
   initMultiMonitorBridge();
   initPwa();
   const runBoot = () => {
+    import("/ui/composer/composer.js").catch(() => {});
     bootBrowser().catch((err) => console.error("[csg-web]", err));
   };
   if (document.readyState === "loading") {

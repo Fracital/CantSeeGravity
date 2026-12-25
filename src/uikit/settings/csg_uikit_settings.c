@@ -99,15 +99,15 @@ static const csg_uikit_node_t k_settings_nodes[] = {
 
 	/* General -> Input Box */
 	{ 134, 127, "h3",     "csg-gen-sec-input",     "text-sm font-medium text-foreground", "Input Box", 675.5f, 366.06f, 63.36f, 20.0f, 0, 0 },
-	{ 135, 127, "div",    "csg-gen-input-card",    "rounded-xl border border-border bg-card divide-y divide-border", NULL, 675.5f, 394.06f, 702.0f, 136.41f, 0, 0 },
-	{ 136, 135, "span",   "csg-gen-queued-lbl",    "text-sm font-medium text-foreground", "Queued messages", 690.5f, 410.06f, 118.67f, 18.56f, 0, 0 },
-	{ 137, 135, "span",   "csg-gen-queued-desc",   "text-xs text-muted-foreground", "Configure when follow-up messages are sent.", 690.5f, 430.63f, 266.42f, 17.14f, 0, 0 },
-	{ 138, 135, "button", "csg-gen-queued-queue",  "px-3 py-1 rounded-md text-xs font-medium bg-sidebar-secondary text-foreground", "Queue", 1167.91f, 415.84f, 59.42f, 25.14f, CSG_SET_EV_QUEUED_QUEUE, EV_MASK_CLICK },
-	{ 139, 135, "button", "csg-gen-queued-imm",    "px-3 py-1 rounded-md text-xs font-medium text-muted-foreground", "Send Immediately", 1229.33f, 415.84f, 129.17f, 25.14f, CSG_SET_EV_QUEUED_IMMEDIATE, EV_MASK_CLICK },
-	{ 140, 135, "span",   "csg-gen-send-lbl",      "text-sm font-medium text-foreground", "Send message", 690.5f, 477.63f, 93.11f, 18.56f, 0, 0 },
-	{ 141, 135, "span",   "csg-gen-send-desc",     "text-xs text-muted-foreground", "Choose which key sends a message in the chat composer.", 690.5f, 498.19f, 337.94f, 17.14f, 0, 0 },
-	{ 142, 135, "button", "csg-gen-send-enter",    "px-3 py-1 rounded-md text-xs font-medium bg-sidebar-secondary text-foreground", "Enter", 1222.17f, 483.33f, 52.38f, 25.14f, CSG_SET_EV_SEND_ENTER, EV_MASK_CLICK },
-	{ 143, 135, "button", "csg-gen-send-ctrl",     "px-3 py-1 rounded-md text-xs font-medium text-muted-foreground", "Ctrl+Enter", 1276.55f, 483.33f, 81.95f, 25.14f, CSG_SET_EV_SEND_CTRL_ENTER, EV_MASK_CLICK },
+	{ 135, 127, "div",    "csg-gen-input-card",    "rounded-xl border border-border bg-card divide-y divide-border", NULL, 675.5f, 394.06f, 702.0f, 147.0f, 0, 0 },
+	{ 136, 135, "span",   "csg-gen-queued-lbl",    "text-sm font-medium text-foreground", "Queued messages", 706.5f, 419.06f, 425.38f, 16.0f, 0, 0 },
+	{ 137, 135, "span",   "csg-gen-queued-desc",   "text-xs text-muted-foreground", "Configure when follow-up messages are sent.", 706.5f, 437.06f, 425.38f, 16.0f, 0, 0 },
+	{ 138, 135, "button", "csg-gen-queued-queue",  "px-3 py-1 rounded-md text-xs font-medium bg-sidebar-secondary text-foreground", "Queue", 1150.88f, 423.06f, 58.94f, 26.0f, CSG_SET_EV_QUEUED_QUEUE, EV_MASK_CLICK },
+	{ 139, 135, "button", "csg-gen-queued-imm",    "px-3 py-1 rounded-md text-xs font-medium text-muted-foreground", "Send Immediately", 1211.81f, 423.06f, 131.69f, 26.0f, CSG_SET_EV_QUEUED_IMMEDIATE, EV_MASK_CLICK },
+	{ 140, 135, "span",   "csg-gen-send-lbl",      "text-sm font-medium text-foreground", "Send message", 706.5f, 482.06f, 483.05f, 16.0f, 0, 0 },
+	{ 141, 135, "span",   "csg-gen-send-desc",     "text-xs text-muted-foreground", "Choose which key sends a message in the chat composer.", 706.5f, 500.06f, 483.05f, 16.0f, 0, 0 },
+	{ 142, 135, "button", "csg-gen-send-enter",    "px-3 py-1 rounded-md text-xs font-medium bg-sidebar-secondary text-foreground", "Enter", 1208.55f, 486.06f, 50.63f, 26.0f, CSG_SET_EV_SEND_ENTER, EV_MASK_CLICK },
+	{ 143, 135, "button", "csg-gen-send-ctrl",     "px-3 py-1 rounded-md text-xs font-medium text-muted-foreground", "Ctrl+Enter", 1261.17f, 486.06f, 82.33f, 26.0f, CSG_SET_EV_SEND_CTRL_ENTER, EV_MASK_CLICK },
 };
 
 static const csg_uikit_event_binding_t k_settings_events[] = {

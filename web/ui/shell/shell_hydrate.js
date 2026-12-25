@@ -1983,11 +1983,14 @@ function setupShellDropdownsAndProjects() {
     if (!activeStatusEl || !thread.contains(activeStatusEl)) {
       activeStatusEl = document.createElement("div");
       activeStatusEl.className = "csg-exploring-status";
+      activeStatusEl.innerHTML =
+        `<span class="animate-shimmer-text text-muted-foreground text-sm"><span class="shimmer-text-mask"><span class="shimmer-text-track"><span class="shimmer-text-content"></span></span></span></span>`;
       thread.appendChild(activeStatusEl);
     } else {
       thread.appendChild(activeStatusEl);
     }
-    activeStatusEl.textContent = `Exploring ${elapsedSec}s >`;
+    const contentSpan = activeStatusEl.querySelector(".shimmer-text-content");
+    if (contentSpan) contentSpan.textContent = `Exploring ${elapsedSec}s >`;
   };
 
   const appendStructuredTurn = (thread, payload, index) => {
@@ -2515,55 +2518,138 @@ function setupShellDropdownsAndProjects() {
     return `${Math.floor(diffSec / 86400)}d`;
   };
 
+  const getInitialConversationId = () => {
+    if (activeConversationId) return activeConversationId;
+    try {
+      const u = new URL(window.location.href);
+      const c = u.searchParams.get("c");
+      if (c) return c;
+    } catch (_) {}
+    return "";
+  };
+
+  const bindTabInteractions = (tabEl, strip, cid, title) => {
+    if (!tabEl || tabEl.dataset.csgTabBound === "1") return;
+    tabEl.dataset.csgTabBound = "1";
+    tabEl.addEventListener("click", (ev) => {
+      if (ev.target && ev.target.closest(".agy-tab-close")) {
+        ev.stopPropagation();
+        tabEl.remove();
+        return;
+      }
+      for (const sib of strip.querySelectorAll(".agy-tab")) {
+        sib.setAttribute("data-active", "0");
+        sib.setAttribute("aria-selected", "false");
+      }
+      tabEl.setAttribute("data-active", "1");
+      tabEl.setAttribute("aria-selected", "true");
+      window.dispatchEvent(new CustomEvent("csg:open-conversation", { detail: { id: cid, conversation_id: cid, title } }));
+    });
+  };
+
   const renderPinnedTabs = (tabs) => {
     const strip = document.querySelector("#agy-browser-tabstrip .agy-tabstrip-tabs") || document.getElementById("agy-tabstrip-tabs");
-    if (!strip || !Array.isArray(tabs) || !tabs.length) return;
-    for (const t of tabs) {
+    if (!strip || !Array.isArray(tabs)) return;
+    const pinnedOnly = tabs.filter((t) => {
+      if (!t || t.pinned === false) return false;
       const cid = String(t.conversation_id || t.id || "").trim();
       const title = String(t.title || t.name || cid || "").trim();
-      if (!cid || !title) continue;
+      return Boolean(cid && title);
+    });
+    const pinnedIds = new Set(pinnedOnly.map((t) => String(t.conversation_id || t.id || "").trim()));
+    const currentCid = getInitialConversationId();
+
+    /* Reconcile: remove any unpinned/placeholder tab not in the pinned set (#1681 item 1) */
+    for (const existing of Array.from(strip.querySelectorAll(".agy-tab"))) {
+      const ecid = existing.getAttribute("data-conversation-id") || "";
+      if (!ecid || !pinnedIds.has(ecid)) {
+        existing.remove();
+      }
+    }
+
+    for (const t of pinnedOnly) {
+      const cid = String(t.conversation_id || t.id || "").trim();
+      const title = String(t.title || t.name || cid || "").trim();
       const domId = `pinned-tab-${cid}`;
-      let tabEl = document.getElementById(domId);
+      let tabEl = document.getElementById(domId) || strip.querySelector(`.agy-tab[data-conversation-id="${CSS.escape(cid)}"]`);
       const age = formatTabAge(t.last_user_view_time || t.last_modified_time || t.updated_at || t.timestamp);
+      const isActive = Boolean(currentCid && currentCid === cid);
       if (!tabEl) {
         tabEl = document.createElement("div");
         tabEl.id = domId;
         tabEl.className = "agy-tab";
         tabEl.setAttribute("role", "tab");
         tabEl.setAttribute("tabindex", "0");
-        tabEl.setAttribute("data-active", "0");
+        tabEl.setAttribute("data-active", isActive ? "1" : "0");
         tabEl.setAttribute("data-running", t.status === "running" ? "1" : "0");
-        tabEl.setAttribute("aria-selected", "false");
+        tabEl.setAttribute("aria-selected", isActive ? "true" : "false");
         tabEl.setAttribute("data-tab-id", domId);
         tabEl.setAttribute("data-conversation-id", cid);
         tabEl.title = title;
         tabEl.innerHTML =
           `<span class="agy-tab-title">${escapeChatHtml(title)}</span>` +
-          (age ? `<span class="agy-tab-age" style="font-size:11px;opacity:0.6;margin-left:4px;flex-shrink:0;">${escapeChatHtml(age)}</span>` : "") +
+          (age ? `<span class="agy-tab-age">${escapeChatHtml(age)}</span>` : "") +
           `<button type="button" class="agy-tab-close" aria-label="Close tab"><svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6" /></svg></button>`;
-        tabEl.addEventListener("click", (ev) => {
-          if (ev.target && ev.target.closest(".agy-tab-close")) {
-            ev.stopPropagation();
-            tabEl.remove();
-            return;
-          }
-          for (const sib of strip.querySelectorAll(".agy-tab")) {
-            sib.setAttribute("data-active", "0");
-            sib.setAttribute("aria-selected", "false");
-          }
-          tabEl.setAttribute("data-active", "1");
-          tabEl.setAttribute("aria-selected", "true");
-          window.dispatchEvent(new CustomEvent("csg:open-conversation", { detail: { id: cid, conversation_id: cid, title } }));
-        });
         strip.appendChild(tabEl);
       } else {
+        tabEl.setAttribute("data-active", isActive ? "1" : "0");
+        tabEl.setAttribute("aria-selected", isActive ? "true" : "false");
         const titleSpan = tabEl.querySelector(".agy-tab-title");
-        if (titleSpan) titleSpan.textContent = title;
+        if (titleSpan && titleSpan.textContent !== title) titleSpan.textContent = title;
         const ageSpan = tabEl.querySelector(".agy-tab-age");
-        if (ageSpan && age) ageSpan.textContent = age;
+        if (ageSpan && age && ageSpan.textContent !== age) ageSpan.textContent = age;
       }
+      bindTabInteractions(tabEl, strip, cid, title);
     }
   };
+
+  /* Hydrate immediately from SSR state (__CSG_SSR_STATE__) with zero re-render flash (#1681 item 1) */
+  const readSsrState = () => {
+    if (window.__CSG_SSR_STATE__ && typeof window.__CSG_SSR_STATE__ === "object") {
+      return window.__CSG_SSR_STATE__;
+    }
+    const scriptEl = document.getElementById("__CSG_SSR_STATE__");
+    if (scriptEl && scriptEl.textContent) {
+      try {
+        const parsed = JSON.parse(scriptEl.textContent);
+        window.__CSG_SSR_STATE__ = parsed;
+        return parsed;
+      } catch (_) {}
+    }
+    return null;
+  };
+
+  const ssrState = readSsrState();
+  const initialStrip = document.querySelector("#agy-browser-tabstrip .agy-tabstrip-tabs");
+  if (initialStrip) {
+    for (const tabEl of Array.from(initialStrip.querySelectorAll(".agy-tab[data-conversation-id]"))) {
+      const cid = tabEl.getAttribute("data-conversation-id") || "";
+      const title = tabEl.querySelector(".agy-tab-title")?.textContent || cid;
+      if (cid) bindTabInteractions(tabEl, initialStrip, cid, title);
+    }
+  }
+  if (ssrState) {
+    if (Array.isArray(ssrState.pinned)) renderPinnedTabs(ssrState.pinned);
+    if (Array.isArray(ssrState.models) && ssrState.models.length) {
+      window.csgSyncedModels = ssrState.models;
+      window.dispatchEvent(new CustomEvent("csg:models-updated", { detail: { models: ssrState.models } }));
+    }
+    if (Array.isArray(ssrState.projects) || Array.isArray(ssrState.conversations)) {
+      window.dispatchEvent(
+        new CustomEvent("csg:sidebar-set-data", {
+          detail: { projects: ssrState.projects || [], conversations: ssrState.conversations || [] },
+        })
+      );
+    }
+    if (ssrState.activeConversationId) {
+      activeConversationId = String(ssrState.activeConversationId);
+      const chatSlot = document.getElementById("csg-slot-chat");
+      if (chatSlot && chatSlot.querySelector(".csg-live-chat-thread")) {
+        resumedInitialConv = true;
+        scheduleConversationTail();
+      }
+    }
+  }
 
   window.addEventListener("csg:pinned-tabs-updated", (ev) => {
     const tabs = ev?.detail?.tabs || ev?.detail?.pinned || ev?.detail;

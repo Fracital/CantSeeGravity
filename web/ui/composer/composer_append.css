@@ -383,39 +383,12 @@ body {
   min-width: 0;
 }
 
-/* Attachment chips (empty -> 0px tall in-flow so rect stays 758x0) */
+/* Attachment chips (empty -> 0px tall in-flow so rect stays 758x0; chips use verbatim qTb Tailwind classes from main.js:7645-7653) */
 #chat-composer-attachments:empty {
   height: 0;
   padding: 0;
   border: 0;
   overflow: hidden;
-}
-
-.csg-attachment-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 9999px;
-  background-color: var(--secondary);
-  border: 1px solid var(--border);
-  color: var(--secondary-foreground);
-  font-size: 12px;
-  line-height: 16px;
-}
-
-.csg-attachment-chip button {
-  background: transparent;
-  border: 0;
-  color: var(--muted-foreground);
-  cursor: pointer;
-  padding: 0;
-  line-height: 1;
-}
-
-.csg-attachment-chip button:hover {
-  color: var(--foreground);
 }
 
 /* Captured composer menus positioned relative to #csg-composer-root (655, 833) */
@@ -681,165 +654,9 @@ body {
   vertical-align: baseline;
 }
 
-/* Wave 19e: Queued Messages stack above composer */
-.csg-queued-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 6px;
-  padding: 6px 8px;
-  border-radius: 12px;
-  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.10));
-  background: color-mix(in srgb, var(--agy-theme-bg, var(--card, #131317)) 76%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: var(--foreground, #ffffff);
-}
-
-.csg-queued-stack[hidden] {
+/* Queued Messages & Error Banner use verbatim Antigravity Tailwind classes from
+   compiled_tailwind.css / live.css (main.js:6270-6272, 17667, 20431, 20940-20956). */
+[role="region"][hidden],
+[role="alert"][hidden] {
   display: none !important;
-}
-
-.csg-queued-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--muted-foreground, #87888f);
-}
-
-.csg-queued-header-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.csg-queued-toggle {
-  border: 0;
-  background: transparent;
-  color: var(--muted-foreground, #87888f);
-  font-size: 12px;
-  cursor: pointer;
-  padding: 2px 6px;
-  border-radius: 6px;
-}
-
-.csg-queued-toggle:hover {
-  background: var(--secondary, rgba(255, 255, 255, 0.08));
-  color: var(--foreground, #ffffff);
-}
-
-.csg-queued-send-all {
-  background: var(--primary, #e23a3a);
-  color: #ffffff;
-  border: 0;
-  border-radius: 6px;
-  padding: 3px 10px;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.csg-queued-send-all:hover {
-  opacity: 0.92;
-}
-
-.csg-queued-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 5px 8px;
-  border-radius: 8px;
-  background: var(--muted, rgba(255, 255, 255, 0.04));
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.06));
-  font-size: 12px;
-}
-
-.csg-queued-text {
-  min-width: 0;
-  flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.csg-queued-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.csg-queued-btn {
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
-  background: transparent;
-  color: var(--secondary-foreground, #bcbdc6);
-  font-size: 11px;
-  line-height: 16px;
-  padding: 2px 6px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.csg-queued-btn:hover {
-  background: var(--secondary, rgba(255, 255, 255, 0.08));
-  color: var(--foreground, #ffffff);
-}
-
-/* Wave 19e: 1:1 Inline Error Banner above composer */
-.csg-error-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 6px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  border: 1px solid rgba(234, 67, 53, 0.35);
-  background: color-mix(in srgb, #2a1215 84%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: var(--foreground, #ffffff);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.csg-error-banner[hidden] {
-  display: none !important;
-}
-
-.csg-error-banner-body {
-  min-width: 0;
-  flex: 1;
-}
-
-.csg-error-banner-title {
-  font-weight: 500;
-}
-
-.csg-error-banner-msg {
-  color: var(--secondary-foreground, #bcbdc6);
-}
-
-.csg-error-banner-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.csg-error-btn {
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--foreground, #ffffff);
-  font-size: 12px;
-  padding: 3px 8px;
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.csg-error-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
 }

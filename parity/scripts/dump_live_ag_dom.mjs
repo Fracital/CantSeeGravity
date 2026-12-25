@@ -1,0 +1,612 @@
+#!/usr/bin/env node
+/**
+ * Live Antigravity HTML/DOM + computed-style ripper.
+ *
+ * Connects to:
+ *   1. An existing CDP endpoint via `--cdp http://127.0.0.1:9222` (or ws://...), OR
+ *   2. An explicit Antigravity web URL via `--url https://...` (launched in headless Brave/Chrome), OR
+ *   3. Default: the running local Antigravity Hub web UI (`http://127.0.0.1:<httpPort>/`) discovered from
+ *      `/home/dev/.gemini/antigravity/daemon/ls_*.json` via `POST /auth/mint` (redacting any token in logs).
+ *
+ * Rips verbatim `outerHTML`, computed styles, class lists, `data-testid`s, and bounding rects for:
+ *   - header, tabstrip, sidebar, chat_thread (active conversation), composer, aux_panel,
+ *     settings, dropdowns (model_picker, profile_menu), context_menus
+ * into `parity/dom/live_rip/<surface>.json` and `parity/dom/live_rip/<surface>.html`,
+ * plus `parity/dom/live_rip/index.json`.
+ *
+ * Zero npm dependencies; pure Node.js ESM + native WebSocket.
+ */
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { spawn } from "node:child_process";
+
+const ROOT = "/home/dev/src/cantseegravity";
+const OUT_DIR = path.join(ROOT, "parity", "dom", "live_rip");
+const DAEMON_DIR = "/home/dev/.gemini/antigravity/daemon";
+const LIVE_CSS_PATH = "/home/dev/.local/share/antigravity-patch/live.css";
+const DEFAULT_VIEWPORT = { width: 1829, height: 983 };
+
+function parseArgs(argv) {
+  const args = {
+    cdp: null,
+    url: null,
+    out: OUT_DIR,
+    convId: null,
+    injectLiveCss: true,
+    width: DEFAULT_VIEWPORT.width,
+    height: DEFAULT_VIEWPORT.height,
+  };
+  for (let i = 2; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--cdp" && argv[i + 1]) args.cdp = argv[++i];
+    else if (a === "--url" && argv[i + 1]) args.url = argv[++i];
+    else if (a === "--out" && argv[i + 1]) args.out = path.resolve(argv[++i]);
+    else if (a === "--conv" && argv[i + 1]) args.convId = argv[++i];
+    else if (a === "--no-live-css") args.injectLiveCss = false;
+    else if (a === "--width" && argv[i + 1]) args.width = Number(argv[++i]) || DEFAULT_VIEWPORT.width;
+    else if (a === "--height" && argv[i + 1]) args.height = Number(argv[++i]) || DEFAULT_VIEWPORT.height;
+  }
+  return args;
+}
+
+function findBrowserBinary() {
+  const candidates = [
+    "/usr/bin/brave-browser-stable",
+    "/opt/brave.com/brave/brave",
+    "/home/dev/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome",
+    "/usr/bin/google-chrome-stable",
+    "/usr/bin/chromium",
+  ];
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  throw new Error("No Chromium/Brave binary found");
+}
+
+function findLiveLanguageServer() {
+  if (!fs.existsSync(DAEMON_DIR)) return null;
+  const files = fs
+    .readdirSync(DAEMON_DIR)
+    .filter((f) => /^ls_[0-9a-f]+\.json$/.test(f))
+    .map((f) => path.join(DAEMON_DIR, f))
+    .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+  for (const fp of files) {
+    try {
+      const d = JSON.parse(fs.readFileSync(fp, "utf8"));
+      if (d.httpPort && d.csrfToken) {
+        return { file: fp, pid: d.pid, httpPort: d.httpPort, csrfToken: d.csrfToken, lsVersion: d.lsVersion || "" };
+      }
+    } catch {
+      /* ignore malformed */
+    }
+  }
+  return null;
+}
+
+function httpRequest(urlStr, opts = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(urlStr);
+    const req = http.request(
+      {
+        hostname: u.hostname,
+        port: u.port,
+        path: u.pathname + u.search,
+        method: opts.method || "GET",
+        headers: opts.headers || {},
+        timeout: opts.timeout || 10000,
+      },
+      (res) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+      }
+    );
+    req.on("error", reject);
+    req.on("timeout", () => req.destroy(new Error("timeout")));
+    if (opts.body) req.write(opts.body);
+    req.end();
+  });
+}
+
+async function mintBootstrapToken(port, csrfToken) {
+  const res = await httpRequest(`http://127.0.0.1:${port}/auth/mint`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-codeium-csrf-token": csrfToken,
+      "Content-Length": "2",
+    },
+    body: "{}",
+  });
+  if (res.status !== 200) return null;
+  try {
+    const j = JSON.parse(res.body.toString("utf8"));
+    return j.token || j.bootstrapToken || j.bootstrap_token || null;
+  } catch {
+    return null;
+  }
+}
+
+async function resolveCdpWs(cdpEndpoint) {
+  if (cdpEndpoint.startsWith("ws://") || cdpEndpoint.startsWith("wss://")) return cdpEndpoint;
+  const base = cdpEndpoint.replace(/\/+$/, "");
+  for (let i = 0; i < 40; i++) {
+    try {
+      const res = await httpRequest(`${base}/json/list`, { timeout: 2000 });
+      const list = JSON.parse(res.body.toString("utf8"));
+      const page =
+        list.find((t) => t.type === "page" && t.webSocketDebuggerUrl && !String(t.url || "").startsWith("devtools://")) ||
+        list.find((t) => t.webSocketDebuggerUrl);
+      if (page && page.webSocketDebuggerUrl) return page.webSocketDebuggerUrl;
+    } catch {
+      /* retry */
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`Timed out connecting to CDP at ${cdpEndpoint}`);
+}
+
+class CdpClient {
+  constructor(wsUrl) {
+    this.ws = new WebSocket(wsUrl);
+    this.seq = 0;
+    this.pending = new Map();
+    this.ready = new Promise((resolve, reject) => {
+      this.ws.addEventListener("open", () => resolve());
+      this.ws.addEventListener("error", (e) => reject(e));
+    });
+    this.ws.addEventListener("message", (ev) => {
+      const msg = JSON.parse(String(ev.data));
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
+        else resolve(msg.result);
+      }
+    });
+  }
+  async send(method, params = {}) {
+    await this.ready;
+    const id = ++this.seq;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async evalJson(fnBody) {
+    const res = await this.send("Runtime.evaluate", {
+      expression: `(async () => { ${fnBody} })()`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (res.exceptionDetails) {
+      throw new Error(res.exceptionDetails.text || JSON.stringify(res.exceptionDetails));
+    }
+    return res.result ? res.result.value : null;
+  }
+  close() {
+    try {
+      this.ws.close();
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+const STYLE_KEYS = [
+  "display",
+  "position",
+  "flexDirection",
+  "alignItems",
+  "justifyContent",
+  "gap",
+  "width",
+  "height",
+  "minHeight",
+  "padding",
+  "margin",
+  "color",
+  "backgroundColor",
+  "backgroundImage",
+  "borderTop",
+  "borderRight",
+  "borderBottom",
+  "borderLeft",
+  "borderRadius",
+  "boxShadow",
+  "backdropFilter",
+  "fontFamily",
+  "fontSize",
+  "fontWeight",
+  "lineHeight",
+  "opacity",
+  "overflow",
+  "zIndex",
+];
+
+function buildRipExpression(surfaceName, selectors, maxNodes = 400) {
+  return `
+    const surfaceName = ${JSON.stringify(surfaceName)};
+    const selectors = ${JSON.stringify(selectors)};
+    const styleKeys = ${JSON.stringify(STYLE_KEYS)};
+    const maxNodes = ${maxNodes};
+    const roots = [];
+    const seen = new Set();
+    for (const sel of selectors) {
+      for (const el of document.querySelectorAll(sel)) {
+        if (!seen.has(el)) {
+          seen.add(el);
+          roots.push({ selector: sel, el });
+        }
+      }
+    }
+    function round2(n) { return Math.round(n * 100) / 100; }
+    function pickStyle(el) {
+      const cs = getComputedStyle(el);
+      const out = {};
+      for (const k of styleKeys) out[k] = cs[k];
+      return out;
+    }
+    function summarizeEl(el) {
+      const r = el.getBoundingClientRect();
+      const attrs = {};
+      for (const a of el.attributes) {
+        if (a.name === "d" && a.value.length > 120) attrs[a.name] = a.value.slice(0, 120) + "...";
+        else if (a.name === "src" && a.value.startsWith("data:")) attrs[a.name] = a.value.slice(0, 48) + "...";
+        else attrs[a.name] = a.value;
+      }
+      return {
+        tag: el.tagName.toLowerCase(),
+        id: el.id || null,
+        testid: el.getAttribute("data-testid") || null,
+        role: el.getAttribute("role") || null,
+        ariaLabel: el.getAttribute("aria-label") || null,
+        classList: typeof el.className === "string" ? el.className.trim().split(/\\s+/).filter(Boolean) : [],
+        rect: [round2(r.x), round2(r.y), round2(r.width), round2(r.height)],
+        visible: r.width > 0 && r.height > 0 && getComputedStyle(el).display !== "none" && getComputedStyle(el).visibility !== "hidden",
+        text: (el.innerText || "").replace(/\\s+/g, " ").trim().slice(0, 160),
+        attrs,
+        style: pickStyle(el),
+      };
+    }
+    const items = [];
+    let htmlParts = [];
+    const testids = {};
+    for (const { selector, el } of roots) {
+      const html = el.outerHTML || "";
+      htmlParts.push(\`<!-- selector: \${selector} -->\\n\${html}\`);
+      const nodes = [el, ...el.querySelectorAll("*")].slice(0, maxNodes);
+      const summaries = nodes.map(summarizeEl);
+      for (const s of summaries) {
+        if (s.testid) testids[s.testid] = (testids[s.testid] || 0) + 1;
+      }
+      items.push({
+        matchedSelector: selector,
+        root: summaries[0] || null,
+        nodeCount: el.querySelectorAll("*").length + 1,
+        capturedNodes: summaries.length,
+        nodes: summaries,
+      });
+    }
+    return {
+      surface: surfaceName,
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      matchedRoots: items.length,
+      testids,
+      items,
+      outerHtml: htmlParts.join("\\n\\n"),
+    };
+  `;
+}
+
+function saveSurface(outDir, data) {
+  const jsonPath = path.join(outDir, `${data.surface}.json`);
+  const htmlPath = path.join(outDir, `${data.surface}.html`);
+  const jsonCopy = { ...data };
+  delete jsonCopy.outerHtml;
+  fs.writeFileSync(jsonPath, JSON.stringify(jsonCopy, null, 2));
+  fs.writeFileSync(htmlPath, data.outerHtml || "");
+  return {
+    surface: data.surface,
+    matchedRoots: data.matchedRoots,
+    nodes: data.items.reduce((acc, it) => acc + it.capturedNodes, 0),
+    testids: Object.keys(data.testids || {}).length,
+    htmlBytes: Buffer.byteLength(data.outerHtml || "", "utf8"),
+    jsonPath: path.relative(ROOT, jsonPath),
+    htmlPath: path.relative(ROOT, htmlPath),
+  };
+}
+
+async function main() {
+  const args = parseArgs(process.argv);
+  fs.mkdirSync(args.out, { recursive: true });
+
+  let browserProc = null;
+  let userDataDir = null;
+  let cdpUrl = args.cdp;
+  let targetUrl = args.url;
+  let sourceMeta = { mode: "cdp" };
+
+  if (!cdpUrl) {
+    if (!targetUrl) {
+      const ls = findLiveLanguageServer();
+      if (!ls) {
+        throw new Error("No --cdp or --url provided and no running local Antigravity language_server descriptor found");
+      }
+      const token = await mintBootstrapToken(ls.httpPort, ls.csrfToken);
+      targetUrl = token
+        ? `http://127.0.0.1:${ls.httpPort}/?hostTheme=dark#t=${encodeURIComponent(token)}`
+        : `http://127.0.0.1:${ls.httpPort}/?hostTheme=dark`;
+      sourceMeta = {
+        mode: "local_language_server",
+        lsVersion: ls.lsVersion,
+        httpPort: ls.httpPort,
+        pid: ls.pid,
+        mintedToken: Boolean(token),
+      };
+    } else {
+      sourceMeta = { mode: "url", url: targetUrl };
+    }
+
+    const bin = findBrowserBinary();
+    const port = 9240 + Math.floor(Math.random() * 40);
+    userDataDir = `/tmp/csg-live-rip-${process.pid}`;
+    fs.mkdirSync(userDataDir, { recursive: true });
+    browserProc = spawn(
+      bin,
+      [
+        "--headless=new",
+        "--disable-gpu",
+        "--no-sandbox",
+        "--disable-dev-shm-usage",
+        "--no-first-run",
+        "--no-default-browser-check",
+        `--window-size=${args.width},${args.height}`,
+        `--remote-debugging-port=${port}`,
+        "--remote-allow-origins=*",
+        `--user-data-dir=${userDataDir}`,
+        "about:blank",
+      ],
+      { stdio: "ignore" }
+    );
+    cdpUrl = `http://127.0.0.1:${port}`;
+  }
+
+  let cdp = null;
+  try {
+    const wsUrl = await resolveCdpWs(cdpUrl);
+    cdp = new CdpClient(wsUrl);
+    await cdp.send("Page.enable");
+    await cdp.send("Runtime.enable");
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: args.width,
+      height: args.height,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+
+    if (targetUrl) {
+      await cdp.send("Page.navigate", { url: targetUrl });
+      for (let i = 0; i < 40; i++) {
+        await new Promise((r) => setTimeout(r, 400));
+        const st = await cdp.evalJson(`
+          const root = document.getElementById("root");
+          return {
+            count: root ? root.querySelectorAll("*").length : 0,
+            buttons: document.querySelectorAll("button").length,
+          };
+        `);
+        if (st && st.count > 80 && st.buttons > 5) break;
+      }
+      await new Promise((r) => setTimeout(r, 1200));
+
+      if (args.injectLiveCss && fs.existsSync(LIVE_CSS_PATH) && sourceMeta.mode === "local_language_server") {
+        const css = fs.readFileSync(LIVE_CSS_PATH, "utf8");
+        await cdp.evalJson(`
+          const s = document.createElement("style");
+          s.id = "csg-live-rip-patch-css";
+          s.textContent = ${JSON.stringify(css)};
+          document.head.appendChild(s);
+          return true;
+        `);
+        await new Promise((r) => setTimeout(r, 300));
+      }
+    }
+
+    const summary = [];
+
+    // 1. Core persistent surfaces on initial Hub view
+    const baseSurfaces = [
+      [
+        "header",
+        [
+          "[data-testid='pane-titlebar-toolbar']",
+          "[data-testid='sidebar-header']",
+          "header",
+          "[data-testid='titlebar-service-announcement-slot']",
+        ],
+      ],
+      [
+        "tabstrip",
+        [
+          "#agy-browser-tabstrip",
+          "[data-testid='side-panel-tab-strip-scroller']",
+          "[role='tablist']",
+        ],
+      ],
+      [
+        "sidebar",
+        [
+          "[data-testid='conversation-list-sidebar']",
+          "[data-testid='sidebar-navigation-items']",
+          "[data-testid='sidebar-footer']",
+          "aside",
+        ],
+      ],
+      [
+        "composer",
+        [
+          "[data-testid='agent-input-box']",
+          "#antigravity\\.agentSidePanelInputBox",
+          "[data-testid='model-selector-button']",
+          "form",
+        ],
+      ],
+      [
+        "aux_panel",
+        [
+          "[data-testid='aux-pane-split']",
+          "[data-testid='toggle-aux-sidebar']",
+          "#aux-side-panel",
+        ],
+      ],
+    ];
+
+    for (const [name, sels] of baseSurfaces) {
+      const data = await cdp.evalJson(buildRipExpression(name, sels, 350));
+      summary.push(saveSurface(args.out, data));
+    }
+
+    // 2. Open an active conversation to rip verbatim chat_thread DOM
+    const clickedConv = await cdp.evalJson(`
+      const wantId = ${JSON.stringify(args.convId)};
+      let target = null;
+      if (wantId) {
+        target = document.querySelector(\`[data-conversation-id="\${wantId}"], [data-id="\${wantId}"]\`);
+      }
+      if (!target) {
+        const rows = [...document.querySelectorAll("[data-testid='conversation-row-sidebar'], [data-testid='conversation-list-sidebar'] button, [data-testid='conversation-list-sidebar'] a")];
+        target = rows.find((el) => {
+          const r = el.getBoundingClientRect();
+          const t = (el.innerText || "").trim();
+          return r.width > 40 && r.height > 16 && t.length > 0 && !/new conversation/i.test(t);
+        }) || null;
+      }
+      if (target) {
+        target.click();
+        return { clicked: true, text: (target.innerText || "").replace(/\\s+/g, " ").trim().slice(0, 80) };
+      }
+      return { clicked: false };
+    `);
+    if (clickedConv && clickedConv.clicked) {
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    const chatData = await cdp.evalJson(
+      buildRipExpression(
+        "chat_thread",
+        [
+          "main",
+          "[data-testid='chat-scroll-container']",
+          "[data-testid='conversation-view']",
+          "[data-testid='agent-input-box']",
+          "[role='log']",
+        ],
+        600
+      )
+    );
+    chatData.clickedConversation = clickedConv;
+    summary.push(saveSurface(args.out, chatData));
+
+    // 3. Dropdowns: model picker + profile/account menu
+    const dropdownItems = [];
+    for (const [label, btnSel] of [
+      ["model_picker", "[data-testid='model-selector-button'], button[aria-haspopup='menu'], button[aria-haspopup='listbox']"],
+      ["profile_menu", "[data-testid='sidebar-footer'] button, [data-testid='settings-button']"],
+    ]) {
+      await cdp.evalJson(`
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        const btn = document.querySelector(${JSON.stringify(btnSel)});
+        if (btn) btn.click();
+        return Boolean(btn);
+      `);
+      await new Promise((r) => setTimeout(r, 500));
+      const d = await cdp.evalJson(
+        buildRipExpression(
+          `dropdown_${label}`,
+          ["[role='menu']", "[role='listbox']", "[data-radix-popper-content-wrapper]", "[data-testid*='menu']", "[data-testid*='popover']"],
+          250
+        )
+      );
+      dropdownItems.push({ label, matchedRoots: d.matchedRoots, testids: d.testids, items: d.items, outerHtml: d.outerHtml });
+      await cdp.evalJson(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true;`);
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    summary.push(
+      saveSurface(args.out, {
+        surface: "dropdowns",
+        viewport: { width: args.width, height: args.height },
+        matchedRoots: dropdownItems.reduce((a, x) => a + x.matchedRoots, 0),
+        testids: Object.assign({}, ...dropdownItems.map((x) => x.testids)),
+        items: dropdownItems.flatMap((x) => x.items),
+        outerHtml: dropdownItems.map((x) => `<!-- dropdown: ${x.label} -->\n${x.outerHtml}`).join("\n\n"),
+      })
+    );
+
+    // 4. Context menu (right-click first conversation row)
+    await cdp.evalJson(`
+      const row = document.querySelector("[data-testid='conversation-row-sidebar'], [data-testid='conversation-kebab']");
+      if (row) {
+        const r = row.getBoundingClientRect();
+        row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x + 12, clientY: r.y + 12, button: 2 }));
+        if (row.getAttribute("data-testid") === "conversation-kebab") row.click();
+      }
+      return Boolean(row);
+    `);
+    await new Promise((r) => setTimeout(r, 400));
+    const ctxData = await cdp.evalJson(
+      buildRipExpression("context_menus", ["[role='menu']", "[data-radix-popper-content-wrapper]", "[data-state='open']"], 200)
+    );
+    summary.push(saveSurface(args.out, ctxData));
+    await cdp.evalJson(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true;`);
+    await new Promise((r) => setTimeout(r, 200));
+
+    // 5. Settings modal (Ctrl+, or settings-button)
+    await cdp.evalJson(`
+      const btn = document.querySelector("[data-testid='settings-button']");
+      if (btn) btn.click();
+      else window.dispatchEvent(new KeyboardEvent("keydown", { key: ",", code: "Comma", ctrlKey: true, bubbles: true }));
+      return true;
+    `);
+    await new Promise((r) => setTimeout(r, 700));
+    const settingsData = await cdp.evalJson(
+      buildRipExpression(
+        "settings",
+        ["[role='dialog']", "[data-testid*='settings']", "[data-state='open']"],
+        450
+      )
+    );
+    summary.push(saveSurface(args.out, settingsData));
+
+    const indexObj = {
+      capturedAt: new Date().toISOString(),
+      source: sourceMeta,
+      viewport: { width: args.width, height: args.height },
+      surfaces: summary,
+    };
+    fs.writeFileSync(path.join(args.out, "index.json"), JSON.stringify(indexObj, null, 2));
+
+    console.log(JSON.stringify(indexObj, null, 2));
+  } finally {
+    if (cdp) cdp.close();
+    if (browserProc) {
+      try {
+        browserProc.kill("SIGKILL");
+      } catch {
+        /* ignore */
+      }
+    }
+    if (userDataDir) {
+      try {
+        fs.rmSync(userDataDir, { recursive: true, force: true });
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+}
+
+main().catch((err) => {
+  console.error("[dump_live_ag_dom] ERROR:", err && err.stack ? err.stack : String(err));
+  process.exit(1);
+});

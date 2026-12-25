@@ -123,34 +123,11 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
   z-index: 1;
 }
 
-.csg-sidebar-nav-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: 32px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 8px;
-  text-decoration: none;
-  font-size: 13px;
-  font-weight: 350;
-  line-height: 20px;
-  color: var(--foreground);
-  background: transparent;
-  cursor: pointer;
-  user-select: none;
-  box-sizing: border-box;
-}
-
-.csg-sidebar-nav-btn:hover {
+/* Active state for selected sidebar row (base row/hover/actions/status come verbatim from compiled_tailwind.css + live.css:4084-4115) */
+.agy-sidebar-row[data-active="true"] {
   background: var(--sidebar-muted);
-}
-
-.csg-sidebar-nav-btn.agy-sidebar-raised {
-  background-color: var(--onyx-raised, #15151A);
-  color: var(--agy-theme-link, var(--foreground));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 0 0 1px rgb(255 255 255 / 0.07), 0 1px 2px rgb(0 0 0 / 0.35);
+  color: var(--foreground);
+  --row-bg: var(--sidebar-muted);
 }
 
 #plugins-button {
@@ -187,154 +164,21 @@ html.agy-custom-theme-active a#plugins-button {
   color: var(--agy-theme-link, #d8716c) !important;
 }
 
-.csg-sidebar-nav-btn.agy-sidebar-raised:hover {
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.14), 0 1px 3px rgb(0 0 0 / 0.45);
-}
-
-.csg-section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 24px;
-  padding: 4px 4px 4px 8px;
-  user-select: none;
-  background: var(--sidebar);
-}
-
-.csg-section-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  color: var(--agy-theme-fg-muted, #87888f);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.csg-section-toggle:hover {
-  color: var(--foreground);
-}
-
-.csg-section-toggle[aria-expanded="false"] svg {
+.group\/section-header button[aria-expanded="false"] svg {
   transform: rotate(-90deg);
-}
-
-.csg-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  background: transparent;
-  color: var(--muted-foreground);
-  cursor: pointer;
-  padding: 0;
-  border-radius: 9999px;
-}
-
-.csg-icon-btn:hover {
-  color: var(--foreground);
-  background: var(--sidebar-secondary);
-}
-
-.csg-sidebar-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  width: 100%;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 8px;
-  color: var(--secondary-foreground);
-  font-size: 13px;
-  text-decoration: none;
-  cursor: pointer;
-  user-select: none;
-  box-sizing: border-box;
-  --row-bg: var(--sidebar);
-}
-
-.csg-sidebar-row:hover,
-.csg-sidebar-row[data-active="true"] {
-  background: var(--sidebar-muted);
-  color: var(--foreground);
-  --row-bg: #1c1c21;
-}
-
-.csg-sidebar-row-age {
-  font-size: 11px;
-  line-height: 16px;
-  color: var(--muted-foreground, #87888f);
-  flex-shrink: 0;
-  margin-left: auto;
-}
-
-.csg-sidebar-row-actions {
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 100ms ease;
-}
-
-.csg-sidebar-row:hover .csg-sidebar-row-actions,
-.csg-sidebar-row:focus-within .csg-sidebar-row-actions {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.csg-sidebar-row:hover .agy-row-status {
-  opacity: 0;
 }
 
 [data-sidebar-modifier-held="true"] .agy-row-shortcut-badge {
   opacity: 1;
 }
 
-[data-sidebar-modifier-held="true"] .csg-sidebar-row-actions,
+[data-sidebar-modifier-held="true"] .agy-row-actions,
 [data-sidebar-modifier-held="true"] .agy-row-status {
   opacity: 0 !important;
   pointer-events: none !important;
 }
 
-.csg-sash-wrap {
-  position: relative;
-  width: 1px;
-  height: 100%;
-  flex-shrink: 0;
-  z-index: 30;
-}
-
-.csg-sash-hit {
-  position: absolute;
-  top: 0;
-  left: -3.5px;
-  width: 8px;
-  height: 100%;
-  cursor: col-resize;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 10;
-}
-
-.csg-sash-line {
-  width: 1px;
-  height: 100%;
-  background: var(--border);
-  opacity: 0;
-  transition: opacity 150ms ease, width 150ms ease;
-}
-
-.csg-sash-hit:hover .csg-sash-line,
-body[data-sidebar-resizing="true"] .csg-sash-line {
+body[data-sidebar-resizing="true"] [data-testid="sidebar-sash"] .bg-border {
   opacity: 0.7;
   width: 2px;
   background: var(--primary);
@@ -410,7 +254,7 @@ body[data-aux-open="true"] .csg-aux-panel {
   display: none !important;
 }
 
-/* Verbatim sidebar profile bar and account menu from parity/css/stylesheets/live.css:4000-4160 */
+/* Sidebar profile bar and account menu positioning (base rules come verbatim from live.css:3980-4160) */
 #agy-sidebar-profile-bar {
   display: flex;
   align-items: center;
@@ -430,112 +274,6 @@ body[data-aux-open="true"] .csg-aux-panel {
 #agy-sidebar-profile-bar:hover,
 #agy-sidebar-profile-bar[aria-expanded="true"] {
   background: var(--sidebar-muted);
-}
-
-#agy-sidebar-profile-bar:focus,
-#agy-sidebar-profile-bar:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
-.agy-sidebar-profile-left {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-width: 0;
-}
-
-.agy-sidebar-profile-avatar {
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  min-height: 24px;
-  border-radius: 9999px;
-  object-fit: cover;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--sidebar-secondary);
-  color: var(--foreground);
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.agy-sidebar-profile-text {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  flex: 1 1 auto;
-  min-width: 0;
-  gap: 1px;
-  overflow: hidden;
-  line-height: 1.25;
-}
-
-.agy-sidebar-profile-primary {
-  display: inline-flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: center;
-  max-width: 100%;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.agy-sidebar-profile-name {
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 16px;
-  color: var(--agy-theme-fg, var(--foreground));
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-
-.agy-sidebar-profile-plan {
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 16px;
-  color: var(--agy-theme-fg-muted, var(--muted-foreground));
-  white-space: nowrap;
-  flex-shrink: 0;
-  margin-left: 5px;
-}
-
-.agy-sidebar-profile-email {
-  font-size: 11px;
-  font-weight: 400;
-  line-height: 14px;
-  color: var(--agy-theme-fg-muted, var(--muted-foreground));
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-
-.agy-sidebar-profile-chevron {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 12px;
-  height: 12px;
-  margin-left: 4px;
-  flex-shrink: 0;
-  color: var(--agy-theme-fg-muted, #a7a39a);
-  opacity: 0.85;
-  transition: transform 140ms ease, opacity 140ms ease;
-}
-
-#agy-sidebar-profile-bar[aria-expanded="true"] .agy-sidebar-profile-chevron {
-  transform: rotate(180deg);
-  opacity: 1;
 }
 
 #agy-account-menu {

@@ -166,6 +166,13 @@ wasm:
 	node scripts/stage_ui_modules.mjs dist/web
 	node scripts/sanitize_shipped_css.mjs dist/web
 	node scripts/emit_spa_routes.mjs dist/web
+	if [ -f web/astro/ssr_server.mjs ] && [ -f web/astro/src/lib/ssr_state.mjs ]; then \
+		mkdir -p dist/server/src/lib; \
+		cp web/astro/ssr_server.mjs dist/server/entry.mjs; \
+		cp web/astro/src/lib/ssr_state.mjs dist/server/src/lib/ssr_state.mjs; \
+		cp dist/web/index.html dist/server/src/lib/shell.html; \
+		if [ -f web/astro/cantseegravity-ssr.service ]; then cp web/astro/cantseegravity-ssr.service dist/server/cantseegravity-ssr.service; fi; \
+	fi
 	node scripts/compress_dist_web.mjs dist/web
 	node scripts/emit_dist_manifest.mjs dist/web
 

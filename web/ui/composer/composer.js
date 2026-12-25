@@ -590,12 +590,15 @@ export class CsgComposerController {
     if (!this.attachmentsEl) return;
     this.attachmentsEl.textContent = "";
     for (const att of this.attachments) {
-      const chip = document.createElement("span");
-      chip.className = "csg-attachment-chip";
+      /* Verbatim qTb attachment chip from parity/reverse/bundles/main.js:7645-7653 */
+      const chip = document.createElement("div");
+      chip.className = "relative inline-flex h-8 max-w-[180px] items-center gap-1.5 rounded-md border border-border bg-muted px-2 text-xs font-medium text-muted-foreground";
       const label = document.createElement("span");
+      label.className = "truncate";
       label.textContent = att.name;
       const rm = document.createElement("button");
       rm.type = "button";
+      rm.className = "inline-flex cursor-pointer items-center justify-center rounded-full border border-border bg-background/70 p-0.5 text-foreground shadow-sm backdrop-blur-sm hover:bg-background";
       rm.setAttribute("aria-label", `Remove ${att.name}`);
       rm.textContent = "\u00d7";
       rm.addEventListener("click", () => {
@@ -684,6 +687,8 @@ export const COMPOSER_ERROR_STRINGS = Object.freeze({
   reconnect: "Reconnect",
   dismiss: "Dismiss",
   queuedMessages: "Queued Messages",
+  queuedMessagesRegion: "Queued messages",
+  queuedMessagesStatus: "Sends after agent finishes working",
   queueMessage: "Queue message",
   collapseQueued: "Collapse queued messages",
   expandQueued: "Expand queued messages",
@@ -692,8 +697,16 @@ export const COMPOSER_ERROR_STRINGS = Object.freeze({
   moveUp: "Move Up",
   moveDown: "Move Down",
   edit: "Edit",
-  remove: "Remove"
+  remove: "Delete"
 });
+
+/* Verbatim Antigravity WI button class presets from parity/reverse/bundles/main.js:6270-6272 */
+const AGY_BTN_PRIMARY_SM =
+  "agy-button agy-button-sm inline-flex items-center justify-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-7 text-base rounded-md gap-1.5 px-2.5";
+const AGY_BTN_GHOST_ICON_SM =
+  "agy-button agy-button-icon-sm inline-flex items-center justify-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-5 w-5 shrink-0 rounded-md";
+const AGY_BTN_SECONDARY_XS =
+  "agy-button agy-button-xs inline-flex items-center justify-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 bg-secondary text-secondary-foreground hover:text-foreground border-none h-6 text-sm rounded-md gap-1 px-2";
 
 export class CsgComposerPalette {
   constructor(opts = {}) {
@@ -742,13 +755,15 @@ export class CsgComposerPalette {
     if (cs.position === "static") this.hostEl.style.position = "relative";
 
     this.errorEl = document.createElement("div");
-    this.errorEl.className = "csg-error-banner";
+    this.errorEl.className = "flex items-center justify-between gap-2 p-2.5 pl-3 rounded-2xl border border-border bg-card shadow-md mb-2 text-sm text-foreground";
     this.errorEl.setAttribute("role", "alert");
     this.errorEl.hidden = true;
 
+    /* Verbatim w3 + Gfe card container from parity/reverse/bundles/main.js:20431,20948-20950 */
     this.queuedEl = document.createElement("div");
-    this.queuedEl.className = "csg-queued-stack";
-    this.queuedEl.setAttribute("aria-label", COMPOSER_ERROR_STRINGS.queuedMessages);
+    this.queuedEl.className = "flex flex-col p-2.5 pl-3 rounded-2xl border border-border bg-card shadow-md overflow-hidden gap-0.5 mb-2";
+    this.queuedEl.setAttribute("role", "region");
+    this.queuedEl.setAttribute("aria-label", COMPOSER_ERROR_STRINGS.queuedMessagesRegion);
     this.queuedEl.hidden = true;
 
     this.popoverEl = document.createElement("div");
@@ -1096,60 +1111,92 @@ export class CsgComposerPalette {
       this.queuedEl.hidden = true;
       return;
     }
+    /* Verbatim w3 + Gfe header & rxd Send all (N) button (main.js:17667,20431,20948-20956) */
     const hdr = document.createElement("div");
-    hdr.className = "csg-queued-header";
-    const lbl = document.createElement("span");
-    lbl.textContent = `${COMPOSER_ERROR_STRINGS.queuedMessages} (${this.queuedMessages.length})`;
+    hdr.className = "flex items-center justify-between gap-2";
+
+    const titleWrap = document.createElement("div");
+    titleWrap.className = "flex items-center gap-1.5 select-none overflow-hidden text-ellipsis whitespace-nowrap text-sm text-secondary-foreground font-medium min-w-0";
+
+    const title = document.createElement("span");
+    title.className = "shrink-0 text-compact font-medium text-foreground";
+    title.textContent = COMPOSER_ERROR_STRINGS.queuedMessages;
+
+    const countPill = document.createElement("span");
+    countPill.className = "shrink-0 bg-secondary text-secondary-foreground rounded-full px-1.5 h-5 min-w-5 py-0 text-xs font-medium leading-snug inline-flex items-center justify-center tabular-nums";
+    countPill.textContent = String(this.queuedMessages.length);
+
+    const status = document.createElement("span");
+    status.className = "min-w-0 text-muted-foreground overflow-hidden text-ellipsis font-normal text-compact";
+    status.textContent = COMPOSER_ERROR_STRINGS.queuedMessagesStatus;
+
+    titleWrap.append(title, countPill, status);
+
     const hdrActions = document.createElement("div");
-    hdrActions.className = "csg-queued-header-actions";
+    hdrActions.className = "flex items-center gap-1.5 shrink-0";
+
+    const sendAllBtn = document.createElement("button");
+    sendAllBtn.type = "button";
+    sendAllBtn.className = AGY_BTN_PRIMARY_SM;
+    sendAllBtn.dataset.action = "send-all-queued";
+    sendAllBtn.textContent = `${COMPOSER_ERROR_STRINGS.sendAll} (${this.queuedMessages.length})`;
+    sendAllBtn.addEventListener("click", () => {
+      this.sendAllQueued().catch(() => {});
+    });
+
     const toggle = document.createElement("button");
     toggle.type = "button";
-    toggle.className = "csg-queued-toggle";
-    toggle.textContent = this.queuedCollapsed ? COMPOSER_ERROR_STRINGS.expandQueued : COMPOSER_ERROR_STRINGS.collapseQueued;
+    toggle.className = AGY_BTN_GHOST_ICON_SM;
+    toggle.setAttribute("aria-label", this.queuedCollapsed ? COMPOSER_ERROR_STRINGS.expandQueued : COMPOSER_ERROR_STRINGS.collapseQueued);
+    toggle.setAttribute("aria-expanded", String(!this.queuedCollapsed));
+    toggle.textContent = this.queuedCollapsed ? "\u25be" : "\u25b4";
     toggle.addEventListener("click", () => {
       this.queuedCollapsed = !this.queuedCollapsed;
       this._renderQueued();
     });
-    const sendAllBtn = document.createElement("button");
-    sendAllBtn.type = "button";
-    sendAllBtn.className = "csg-queued-send-all";
-    sendAllBtn.dataset.action = "send-all-queued";
-    sendAllBtn.textContent = COMPOSER_ERROR_STRINGS.sendAll;
-    sendAllBtn.addEventListener("click", () => {
-      this.sendAllQueued().catch(() => {});
-    });
-    hdrActions.append(toggle, sendAllBtn);
-    hdr.append(lbl, hdrActions);
+
+    hdrActions.append(sendAllBtn, toggle);
+    hdr.append(titleWrap, hdrActions);
     this.queuedEl.appendChild(hdr);
 
     if (!this.queuedCollapsed) {
+      const list = document.createElement("div");
+      list.className = "flex flex-col mt-2 max-h-[248px] overflow-y-auto gap-0.5 text-compact text-secondary-foreground";
       this.queuedMessages.forEach((item, idx) => {
         const row = document.createElement("div");
-        row.className = "csg-queued-row";
-        const txt = document.createElement("span");
-        txt.className = "csg-queued-text";
-        txt.textContent = item.text;
-        const acts = document.createElement("span");
-        acts.className = "csg-queued-actions";
+        row.className = "group flex flex-row items-center justify-between gap-3 w-full py-1 min-h-7 rounded-lg px-1 transition-colors hover:bg-foreground/5";
+        row.dataset.queuedMsgId = item.id;
 
-        const mkBtn = (label, fn) => {
+        const txt = document.createElement("span");
+        txt.className = "flex-1 min-w-0 truncate text-foreground";
+        txt.textContent = item.text;
+
+        /* Verbatim Efe queued-decorators (main.js:20941-20943) */
+        const acts = document.createElement("div");
+        acts.className = "flex items-center gap-0.5 shrink-0";
+        acts.dataset.noDrag = "";
+
+        const mkBtn = (label, action, fn) => {
           const b = document.createElement("button");
           b.type = "button";
-          b.className = "csg-queued-btn";
+          b.className = AGY_BTN_SECONDARY_XS;
+          b.dataset.queuedAction = action;
+          b.setAttribute("aria-label", label);
           b.textContent = label;
           b.addEventListener("click", fn);
           return b;
         };
         acts.append(
-          mkBtn(COMPOSER_ERROR_STRINGS.edit, () => this.editQueued(idx)),
-          mkBtn(COMPOSER_ERROR_STRINGS.moveUp, () => this.moveQueued(idx, -1)),
-          mkBtn(COMPOSER_ERROR_STRINGS.moveDown, () => this.moveQueued(idx, 1)),
-          mkBtn(COMPOSER_ERROR_STRINGS.sendNow, () => this.sendQueuedNow(idx)),
-          mkBtn(COMPOSER_ERROR_STRINGS.remove, () => this.removeQueued(idx))
+          mkBtn(COMPOSER_ERROR_STRINGS.sendNow, "send-now", () => this.sendQueuedNow(idx)),
+          mkBtn(COMPOSER_ERROR_STRINGS.edit, "edit", () => this.editQueued(idx)),
+          mkBtn(COMPOSER_ERROR_STRINGS.moveUp, "move-up", () => this.moveQueued(idx, -1)),
+          mkBtn(COMPOSER_ERROR_STRINGS.moveDown, "move-down", () => this.moveQueued(idx, 1)),
+          mkBtn(COMPOSER_ERROR_STRINGS.remove, "delete", () => this.removeQueued(idx))
         );
         row.append(txt, acts);
-        this.queuedEl.appendChild(row);
+        list.appendChild(row);
       });
+      this.queuedEl.appendChild(list);
     }
     this.queuedEl.hidden = false;
   }
@@ -1177,23 +1224,23 @@ export class CsgComposerPalette {
       return;
     }
     const body = document.createElement("div");
-    body.className = "csg-error-banner-body";
+    body.className = "min-w-0 flex-1 flex flex-col gap-0.5";
     const title = document.createElement("div");
-    title.className = "csg-error-banner-title";
+    title.className = "font-medium text-foreground";
     title.textContent = this.errorState.title;
     body.appendChild(title);
     if (this.errorState.message) {
       const msg = document.createElement("div");
-      msg.className = "csg-error-banner-msg";
+      msg.className = "text-xs text-muted-foreground";
       msg.textContent = this.errorState.message;
       body.appendChild(msg);
     }
     const acts = document.createElement("div");
-    acts.className = "csg-error-banner-actions";
+    acts.className = "flex items-center gap-1 shrink-0";
     if (this.errorState.showRetry) {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "csg-error-btn";
+      btn.className = AGY_BTN_SECONDARY_XS;
       btn.textContent = COMPOSER_ERROR_STRINGS.retry;
       btn.addEventListener("click", () => {
         if (this._onRetry) this._onRetry();
@@ -1204,7 +1251,7 @@ export class CsgComposerPalette {
     if (this.errorState.showReconnect) {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "csg-error-btn";
+      btn.className = AGY_BTN_SECONDARY_XS;
       btn.textContent = COMPOSER_ERROR_STRINGS.reconnect;
       btn.addEventListener("click", () => {
         if (this._onReconnect) this._onReconnect();
@@ -1214,7 +1261,7 @@ export class CsgComposerPalette {
     }
     const dismiss = document.createElement("button");
     dismiss.type = "button";
-    dismiss.className = "csg-error-btn";
+    dismiss.className = AGY_BTN_SECONDARY_XS;
     dismiss.textContent = COMPOSER_ERROR_STRINGS.dismiss;
     dismiss.addEventListener("click", () => this.dismissError());
     acts.appendChild(dismiss);
@@ -1239,41 +1286,6 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
     }
     const shellPrompt = document.getElementById("csg-shell-prompt");
     if (shellPrompt) {
-      if (!document.querySelector('style[data-csg-composer-palette="1"]')) {
-        const st = document.createElement("style");
-        st.dataset.csgComposerPalette = "1";
-        st.textContent = [
-          ".csg-queued-stack{display:flex;flex-direction:column;gap:4px;margin-bottom:6px;padding:6px 8px;border-radius:12px;border:1px solid var(--glass-border,rgba(255,255,255,0.10));background:color-mix(in srgb,var(--agy-theme-bg,var(--card,#131317)) 76%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--foreground,#fff)}",
-          ".csg-queued-stack[hidden],.csg-palette-popover[hidden],.csg-error-banner[hidden]{display:none!important}",
-          ".csg-queued-header{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted-foreground,#87888f)}",
-          ".csg-queued-header-actions{display:inline-flex;align-items:center;gap:6px}",
-          ".csg-queued-toggle{border:0;background:transparent;color:var(--muted-foreground,#87888f);font-size:12px;cursor:pointer;padding:2px 6px;border-radius:6px}",
-          ".csg-queued-toggle:hover{background:var(--secondary,rgba(255,255,255,0.08));color:var(--foreground,#fff)}",
-          ".csg-queued-send-all{background:var(--primary,#e23a3a);color:#fff;border:0;border-radius:6px;padding:3px 10px;font-size:12px;font-weight:500;cursor:pointer}",
-          ".csg-queued-send-all:hover{opacity:0.92}",
-          ".csg-queued-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:8px;background:var(--muted,rgba(255,255,255,0.04));border:1px solid var(--border,rgba(255,255,255,0.06));font-size:12px}",
-          ".csg-queued-text{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-          ".csg-queued-actions{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}",
-          ".csg-queued-btn{border:1px solid var(--border,rgba(255,255,255,0.08));background:transparent;color:var(--secondary-foreground,#bcbdc6);font-size:11px;line-height:16px;padding:2px 6px;border-radius:6px;cursor:pointer}",
-          ".csg-queued-btn:hover{background:var(--secondary,rgba(255,255,255,0.08));color:var(--foreground,#fff)}",
-          ".csg-palette-popover{position:absolute;left:0;bottom:calc(100% + 8px);width:min(440px,100%);max-height:280px;display:flex;flex-direction:column;padding:6px;border-radius:12px;border:1px solid var(--glass-border,rgba(255,255,255,0.14));background:color-mix(in srgb,var(--agy-theme-bg,var(--glass,#131317)) 86%,transparent);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);box-shadow:inset 0 1px 0 rgba(255,255,255,0.085),0 12px 32px rgba(0,0,0,0.45);color:var(--foreground,#fff);z-index:2147482000;box-sizing:border-box}",
-          ".csg-palette-header{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 6px;font-size:11px;font-weight:500;color:var(--muted-foreground,#87888f);border-bottom:1px solid var(--border,rgba(255,255,255,0.06));margin-bottom:4px}",
-          ".csg-palette-list{overflow-y:auto;display:flex;flex-direction:column;gap:2px}",
-          ".csg-palette-item{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:var(--foreground,#fff);font-size:13px;line-height:18px;text-align:left;cursor:pointer}",
-          ".csg-palette-item:hover,.csg-palette-item[aria-selected='true']{background:var(--secondary,rgba(255,255,255,0.08));box-shadow:inset 0 0 0 1px var(--border,rgba(255,255,255,0.08))}",
-          ".csg-palette-item-main{display:flex;flex-direction:column;min-width:0;flex:1}",
-          ".csg-palette-item-title{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-          ".csg-palette-item-desc{font-size:11px;line-height:15px;color:var(--muted-foreground,#87888f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-          ".csg-palette-item-kind{font-size:11px;padding:1px 6px;border-radius:9999px;background:var(--muted,rgba(255,255,255,0.06));color:var(--muted-foreground,#87888f);flex-shrink:0}",
-          ".csg-error-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;padding:8px 10px;border-radius:12px;border:1px solid rgba(234,67,53,0.35);background:color-mix(in srgb,#2a1215 84%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--foreground,#fff);font-size:12px;line-height:18px}",
-          ".csg-error-banner-body{min-width:0;flex:1}",
-          ".csg-error-banner-title{font-weight:500}",
-          ".csg-error-banner-msg{color:var(--secondary-foreground,#bcbdc6)}",
-          ".csg-error-banner-actions{display:inline-flex;align-items:center;gap:6px;flex-shrink:0}",
-          ".csg-error-btn{border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:var(--foreground,#fff);font-size:12px;padding:3px 8px;border-radius:8px;cursor:pointer}"
-        ].join("\n");
-        document.head.appendChild(st);
-      }
       const apiBase = window.location.hostname === "cantseegravity.int.eli.gift"
         ? "https://cantseegravity.env.int.eli.gift"
         : "";

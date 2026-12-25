@@ -291,9 +291,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
       const act = ctrl.id === "layout_knowledge" ? "settings.general.layout.knowledge_work" : "settings.general.layout.software_engineering";
       return `
         <button type="button" id="${domId}" data-csg-action="${act}" role="radio" aria-checked="${checked}" aria-label="${ctrl.label}"
-          class="csg-radio-card" data-radio-group="${ctrl.groupKey}" data-radio-value="${ctrl.value}" data-event-id="${ctrl.eventId}">
-          <span style="font-size:14px;font-weight:500;color:var(--foreground);">${ctrl.label}</span>
-          <span style="font-size:12px;line-height:16px;color:var(--muted-foreground);">${ctrl.description}</span>
+          class="csg-radio-card flex flex-col p-3.5 rounded-xl border text-left select-none cursor-pointer transition-all duration-150 border-border bg-transparent hover:bg-secondary/60" data-radio-group="${ctrl.groupKey}" data-radio-value="${ctrl.value}" data-event-id="${ctrl.eventId}">
+          <span class="text-sm font-medium text-foreground">${ctrl.label}</span>
+          <span class="text-xs leading-4 text-muted-foreground">${ctrl.description}</span>
         </button>`;
     }
     if (ctrl.kind === "segmented") {
@@ -310,30 +310,31 @@ export function mountSettingsModal(rootEl, opts = {}) {
           else if (opt.eventId === SETTINGS_EVENT_IDS.QUEUED_IMMEDIATE) { bid = "csg-gen-queued-imm"; bact = "settings.general.queued.send_immediately"; }
           else if (opt.eventId === SETTINGS_EVENT_IDS.SEND_ENTER) { bid = "csg-gen-send-enter"; bact = "settings.general.send.enter"; }
           else if (opt.eventId === SETTINGS_EVENT_IDS.SEND_CTRL_ENTER) { bid = "csg-gen-send-ctrl"; bact = "settings.general.send.ctrl_enter"; }
-          return `<button type="button" ${bid ? `id="${bid}"` : ""} ${bact ? `data-csg-action="${bact}"` : ""} aria-pressed="${pressed}" aria-label="${opt.ariaLabel || opt.label}"
+          return `<button type="button" ${bid ? `id="${bid}"` : ""} ${bact ? `data-csg-action="${bact}"` : ""} ${pressed ? 'data-pressed=""' : ""} aria-pressed="${pressed}" aria-label="${opt.ariaLabel || opt.label}"
+            class="inline-flex items-center justify-center transition-colors text-secondary-foreground outline-none cursor-pointer border-none shrink-0 select-none h-full hover:text-foreground px-2 rounded-md gap-1.5"
             data-seg-key="${ctrl.stateKey}" data-seg-val="${val}" data-event-id="${opt.eventId}">${opt.label}</button>`;
         })
         .join("");
       return `
-        <div class="csg-settings-row">
-          <div>
-            <span ${lblId ? `id="${lblId}"` : ""} style="display:inline-block;font-size:13px;font-weight:500;">${ctrl.label}${designBadge}</span>
-            ${ctrl.description ? `<br/><span ${descId ? `id="${descId}"` : ""} style="display:inline-block;font-size:12px;color:var(--muted-foreground);">${ctrl.description}</span>` : ""}
+        <div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
+          <div class="min-w-0 flex-1 flex flex-col gap-0.5">
+            <span ${lblId ? `id="${lblId}"` : ""} class="min-w-0 text-sm font-medium text-foreground" style="display:inline-block;">${ctrl.label}${designBadge}</span>
+            ${ctrl.description ? `<span ${descId ? `id="${descId}"` : ""} class="text-sm text-muted-foreground whitespace-pre-wrap" style="display:inline-block;font-size:12px;">${ctrl.description}</span>` : ""}
           </div>
-          <div role="group" class="csg-segmented">${btns}</div>
+          <div role="group" data-orientation="horizontal" aria-orientation="horizontal" data-slot="toggle-group" class="csg-segmented inline-flex items-center rounded-lg border border-border bg-secondary/20 p-0.5 gap-0.5 select-none h-8">${btns}</div>
         </div>`;
     }
     if (ctrl.kind === "switch") {
       const checked = Boolean(state[ctrl.stateKey]);
       return `
-        <div class="csg-settings-row">
-          <div>
-            <div style="font-size:13px;font-weight:500;">${ctrl.label}${designBadge}</div>
-            ${ctrl.description ? `<div style="font-size:12px;color:var(--muted-foreground);margin-top:2px;">${ctrl.description}</div>` : ""}
+        <div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
+          <div class="min-w-0 flex-1 flex flex-col gap-0.5">
+            <div class="text-sm font-medium text-foreground">${ctrl.label}${designBadge}</div>
+            ${ctrl.description ? `<div class="text-sm text-muted-foreground whitespace-pre-wrap" style="font-size:12px;">${ctrl.description}</div>` : ""}
           </div>
           <button type="button" role="switch" aria-checked="${checked}" aria-label="${ctrl.label}"
-            class="csg-switch" data-switch="${ctrl.stateKey}" data-event-id="${ctrl.eventId}">
-            <span class="csg-switch-thumb"></span>
+            class="csg-switch relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 cursor-pointer" data-switch="${ctrl.stateKey}" data-event-id="${ctrl.eventId}">
+            <span class="csg-switch-thumb inline-block rounded-full bg-white transition-transform duration-200 ease-in-out shadow-sm h-4 w-4"></span>
           </button>
         </div>`;
     }
@@ -372,8 +373,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
           </div>
           <div style="display:flex;align-items:center;gap:10px;">
             <input type="range" min="${ctrl.min}" max="${ctrl.max}" value="${val}" aria-label="Chime volume"
-              data-slider-key="${ctrl.stateKey}" data-event-id="${ctrl.eventId}" style="width:120px;" />
-            <span style="font-size:12px;color:var(--muted-foreground);width:36px;text-align:right;">${val} %</span>
+              data-slider-key="${ctrl.stateKey}" data-event-id="${ctrl.eventId}"
+              class="appearance-none cursor-pointer max-w-[120px] h-1.5 rounded-full outline-none"
+              style="width:120px;background:linear-gradient(to right, var(--primary) ${val}%, var(--sidebar-secondary) ${val}%);" />
+            <span class="text-sm w-8 font-medium text-right">${val}%</span>
           </div>
         </div>`;
     }
@@ -440,9 +443,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const wrapId = grp.title === "Interface Layout" ? "csg-gen-layout-group" : grp.title === "Input Box" ? "csg-gen-input-card" : "";
         const body =
           grp.layout === "radio-cards"
-            ? `<div ${wrapId ? `id="${wrapId}"` : ""} role="radiogroup" aria-label="${grp.title}" style="display:flex;gap:12px;flex-wrap:nowrap;">${controls.map(renderControl).join("")}</div>`
+            ? `<div ${wrapId ? `id="${wrapId}"` : ""} role="radiogroup" aria-label="${grp.title}" class="grid grid-cols-2 gap-3" style="display:flex;gap:12px;flex-wrap:nowrap;">${controls.map(renderControl).join("")}</div>`
             : grp.layout === "sync_onboarding"
-            ? `<div class="csg-settings-card" style="padding:16px;">
+            ? `<div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden" style="padding:16px;">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
                   <div style="font-size:14px;font-weight:600;color:var(--foreground);">Encrypted Sync Chain</div>
                   <span style="padding:2px 8px;border-radius:999px;font-size:11px;background:var(--muted);color:var(--secondary-foreground);">${state.syncStatus}</span>
@@ -474,7 +477,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
                 </div>
               </div>
               <hr class="csg-settings-section-divider" />`
-            : `<div ${wrapId ? `id="${wrapId}"` : ""} class="csg-settings-card">${controls.map(renderControl).join("")}</div>`;
+            : `<div ${wrapId ? `id="${wrapId}"` : ""} class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">${controls.map(renderControl).join("")}</div>`;
         return `
           <div style="margin-bottom:24px;">
             <h3 ${h3Id ? `id="${h3Id}"` : ""} style="display:inline-block;font-size:14px;font-weight:500;margin:0 0 8px 0;">${grp.title}</h3>

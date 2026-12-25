@@ -1,26 +1,18 @@
 /*
  * Antigravity PWA Service Worker (web/ui/pwa/sw.js)
- * - Versioned precache of the shell, runtime, WASM core, snow/frost engine, and PWA icons.
- * - Network-first (with cache fallback offline) for navigations and mutable unhashed shell
- *   assets (/shell_hydrate.js, /csg_runtime.js, /shell_append.css, /profile_dropdown.js,
- *   /holiday_snow.js, /cantseegravity.wasm, /manifest.webmanifest) so deploys take effect
- *   immediately without serving stale pre-deploy scripts.
- * - Cache-first for immutable content-hashed assets (/assets/...<hash>..., /assets/fonts/...)
- *   and static PWA icons (/pwa/icons/*, /favicon.ico, /apple-touch-icon.png).
+ * - Strictly zero caching for HTML navigations (/, /index.html, /c/*, /?c=*),
+ *   document requests, /api/*, /v1/*, /sandbox/*, or any response marked
+ *   Cache-Control: no-store / private.
+ * - Cache-first ONLY for static immutable versioned assets
+ *   (/assets/...<sha8>..., /assets/fonts/*, /pwa/icons/*, /favicon.ico,
+ *   /apple-touch-icon.png).
  */
 
 const CSG_CACHE_NAME = "csg-pwa-v3";
 
 const CSG_PRECACHE_URLS = [
-  "/",
-  "/index.html",
-  "/shell_append.css",
-  "/shell_hydrate.js",
-  "/styles.css",
-  "/csg_runtime.js",
   "/cantseegravity.wasm",
   "/holiday_snow.js",
-  "/profile_dropdown.js",
   "/pwa/pwa_install.js",
   "/pwa/pwa_install.css",
   "/assets/css/first-paint.css",
@@ -46,6 +38,25 @@ function isImmutableAsset(pathname) {
   return false;
 }
 
+function isSensitiveOrDocumentRequest(req, url) {
+  if (req.mode === "navigate" || req.destination === "document") return true;
+  const p = url.pathname;
+  if (p === "/" || p === "/index.html" || p.startsWith("/c/") || p.endsWith(".html")) return true;
+  if (p.startsWith("/api/") || p.startsWith("/v1/") || p.startsWith("/sandbox/")) return true;
+  const accept = (req.headers.get("accept") || "").toLowerCase();
+  if (accept.includes("text/html")) return true;
+  return false;
+}
+
+function isResponseCacheable(resp) {
+  if (!resp || !resp.ok || resp.type !== "basic") return false;
+  const cc = (resp.headers.get("cache-control") || "").toLowerCase();
+  if (cc.includes("no-store") || cc.includes("private")) return false;
+  const ct = (resp.headers.get("content-type") || "").toLowerCase();
+  if (ct.includes("text/html")) return false;
+  return true;
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
@@ -55,7 +66,7 @@ self.addEventListener("install", (event) => {
           CSG_PRECACHE_URLS.map(async (url) => {
             try {
               const resp = await fetch(url, { cache: "no-cache" });
-              if (resp && resp.ok) {
+              if (isResponseCacheable(resp)) {
                 await cache.put(url, resp);
               }
             } catch (_) {
@@ -89,35 +100,18 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/sandbox/")) return;
 
-  /* Network-first for document navigations, with cached shell fallback offline. */
-  if (req.mode === "navigate") {
-    event.respondWith(
-      fetch(req)
-        .then((resp) => {
-          if (resp && resp.ok) {
-            const clone = resp.clone();
-            caches.open(CSG_CACHE_NAME).then((c) => c.put("/", clone)).catch(() => {});
-          }
-          return resp;
-        })
-        .catch(async () => {
-          const cache = await caches.open(CSG_CACHE_NAME);
-          return (await cache.match("/")) || (await cache.match("/index.html"));
-        })
-    );
-    return;
-  }
+  /* Strictly network-only for HTML navigations, documents, /api/*, /v1/*, /sandbox/*. */
+  if (isSensitiveOrDocumentRequest(req, url)) return;
 
-  /* Cache-first only for immutable content-hashed assets, fonts, and static PWA icons. */
+  /* Cache-first ONLY for static immutable content-hashed assets, fonts, and PWA icons. */
   if (isImmutableAsset(url.pathname)) {
     event.respondWith(
       caches.open(CSG_CACHE_NAME).then(async (cache) => {
         const cached = await cache.match(req, { ignoreSearch: false });
         if (cached) return cached;
         const resp = await fetch(req);
-        if (resp && resp.ok && resp.type === "basic") {
+        if (isResponseCacheable(resp)) {
           cache.put(req, resp.clone()).catch(() => {});
         }
         return resp;
@@ -126,19 +120,5 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  /* Network-first (with cache fallback offline) for mutable unhashed app shell scripts/CSS/WASM. */
-  event.respondWith(
-    fetch(req, { cache: "no-cache" })
-      .then((resp) => {
-        if (resp && resp.ok && resp.type === "basic") {
-          const clone = resp.clone();
-          caches.open(CSG_CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
-        }
-        return resp;
-      })
-      .catch(async () => {
-        const cache = await caches.open(CSG_CACHE_NAME);
-        return cache.match(req, { ignoreSearch: false });
-      })
-  );
+  /* Network-only for all other unhashed/mutable routes. */
 });

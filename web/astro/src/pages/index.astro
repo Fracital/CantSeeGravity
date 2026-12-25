@@ -1,0 +1,19 @@
+---
+import {
+  NO_STORE_HEADERS,
+  fetchSsrState,
+  injectSsrIntoShellHtml,
+  verifyRequestAuth,
+} from "../lib/ssr_state.mjs";
+
+for (const [k, v] of Object.entries(NO_STORE_HEADERS)) {
+  Astro.response.headers.set(k, v);
+}
+const convId = Astro.url.searchParams.get("c") || "";
+const apiBase = process.env.CSG_ORCH_URL || "http://127.0.0.1:23103";
+const authBase = process.env.CSG_AUTH_VERIFY_URL || apiBase;
+const authenticated = await verifyRequestAuth(Astro.request.headers, authBase);
+const state = await fetchSsrState(convId, apiBase, { authenticated });
+const html = injectSsrIntoShellHtml(state);
+---
+<Fragment set:html={html} />
