@@ -91,6 +91,189 @@ export async function dispatchChatMessage({
   return resp.json();
 }
 
+export function parseSseEvents(buffer) {
+  const events = [];
+  const parts = buffer.split("\n\n");
+  const remainder = parts.pop() || "";
+  for (const block of parts) {
+    if (!block.trim()) continue;
+    let eventName = "message";
+    const dataLines = [];
+    for (const line of block.split("\n")) {
+      if (line.startsWith("event:")) eventName = line.slice(6).trim();
+      else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+    }
+    const rawData = dataLines.join("\n");
+    let data = rawData;
+    try { data = JSON.parse(rawData); } catch {}
+    events.push({ event: eventName, data });
+  }
+  return { events, remainder };
+}
+
+/*
+ * Wave 19e SSE streaming consumer:
+ *   - loadConversationStream(): consumes GET /api/conversations/stream?id=...&limit=20&before=...
+ *     tail-first with rAF + DocumentFragment coalescing and lazy older-turn pagination.
+ *   - sendMessageStream(): renders optimistic user turn immediately (0ms perceived latency)
+ *     and consumes POST /api/messages/stream (thinking, tool, delta, done, error).
+ */
+export class ChatSseStreamClient {
+  constructor(opts = {}) {
+    this.endpointBase = opts.endpointBase || "";
+    this.fetchImpl = opts.fetchImpl || (typeof fetch === "function" ? fetch.bind(globalThis) : null);
+    this.onFlush = opts.onFlush || null;
+    this.pendingEvents = [];
+    this.rafScheduled = false;
+    this.nextBefore = null;
+    this.hasMore = false;
+    this.loadingOlder = false;
+  }
+
+  _enqueue(ev) {
+    this.pendingEvents.push(ev);
+    if (this.rafScheduled) return;
+    this.rafScheduled = true;
+    const flush = () => {
+      this.rafScheduled = false;
+      const batch = this.pendingEvents.splice(0, this.pendingEvents.length);
+      if (batch.length > 0 && typeof this.onFlush === "function") {
+        this.onFlush(batch);
+      }
+    };
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(flush);
+    } else {
+      queueMicrotask(flush);
+    }
+  }
+
+  flushSync() {
+    this.rafScheduled = false;
+    const batch = this.pendingEvents.splice(0, this.pendingEvents.length);
+    if (batch.length > 0 && typeof this.onFlush === "function") {
+      this.onFlush(batch);
+    }
+    return batch;
+  }
+
+  async _consumeResponseStream(resp) {
+    const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+    let firstEventMs = null;
+    let totalEvents = 0;
+    const reader = resp.body && typeof resp.body.getReader === "function" ? resp.body.getReader() : null;
+    const decoder = new TextDecoder();
+    let buf = "";
+
+    if (!reader) {
+      const text = await resp.text();
+      const parsed = parseSseEvents(text + "\n\n");
+      firstEventMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
+      for (const ev of parsed.events) {
+        totalEvents++;
+        this._handleMeta(ev);
+        this._enqueue(ev);
+      }
+      this.flushSync();
+      return { totalEvents, firstEventMs };
+    }
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const parsed = parseSseEvents(buf);
+      buf = parsed.remainder;
+      for (const ev of parsed.events) {
+        if (firstEventMs === null) {
+          firstEventMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
+        }
+        totalEvents++;
+        this._handleMeta(ev);
+        this._enqueue(ev);
+      }
+    }
+    if (buf.trim()) {
+      const parsed = parseSseEvents(buf + "\n\n");
+      for (const ev of parsed.events) {
+        totalEvents++;
+        this._handleMeta(ev);
+        this._enqueue(ev);
+      }
+    }
+    this.flushSync();
+    return { totalEvents, firstEventMs: firstEventMs ?? 0 };
+  }
+
+  _handleMeta(ev) {
+    if (ev.event === "done" && ev.data && typeof ev.data === "object") {
+      this.hasMore = Boolean(ev.data.has_more);
+      this.nextBefore = ev.data.next_before ?? null;
+    }
+  }
+
+  async loadConversationStream({ conversationId, limit = 20, before = null } = {}) {
+    const qs = new URLSearchParams();
+    if (conversationId) qs.set("id", conversationId);
+    qs.set("limit", String(limit));
+    if (before !== null && before !== undefined) qs.set("before", String(before));
+    const url = `${this.endpointBase}/api/conversations/stream?${qs.toString()}`;
+    const resp = await this.fetchImpl(url, {
+      method: "GET",
+      headers: { Accept: "text/event-stream" }
+    });
+    if (!resp.ok) throw new Error(`Conversation stream failed (${resp.status})`);
+    return this._consumeResponseStream(resp);
+  }
+
+  async loadOlderTurns({ conversationId, limit = 20 } = {}) {
+    if (!this.hasMore || this.loadingOlder || this.nextBefore === null) {
+      return { totalEvents: 0, firstEventMs: 0, skipped: true };
+    }
+    this.loadingOlder = true;
+    try {
+      return await this.loadConversationStream({ conversationId, limit, before: this.nextBefore });
+    } finally {
+      this.loadingOlder = false;
+    }
+  }
+
+  async sendMessageStream({ text, conversationId = "", model = "", onOptimistic = null } = {}) {
+    const optimisticTurn = {
+      role: "user",
+      content: text,
+      created_at: new Date().toISOString(),
+      optimistic: true
+    };
+    if (typeof onOptimistic === "function") onOptimistic(optimisticTurn);
+
+    const url = `${this.endpointBase}/api/messages/stream`;
+    const resp = await this.fetchImpl(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify({ text, conversationId, model })
+    });
+    if (!resp.ok) throw new Error(`Message stream failed (${resp.status})`);
+    const stats = await this._consumeResponseStream(resp);
+    return { ...stats, optimisticTurn };
+  }
+}
+
+export function attachLazyScrollTopLoader(scrollEl, streamClient, opts = {}) {
+  if (!scrollEl || !streamClient) return () => {};
+  const thresholdPx = opts.thresholdPx ?? 64;
+  const onScroll = () => {
+    if (scrollEl.scrollTop <= thresholdPx && streamClient.hasMore && !streamClient.loadingOlder) {
+      streamClient.loadOlderTurns({
+        conversationId: opts.conversationId || "",
+        limit: opts.limit || 20
+      }).catch(() => {});
+    }
+  };
+  scrollEl.addEventListener("scroll", onScroll, { passive: true });
+  return () => scrollEl.removeEventListener("scroll", onScroll);
+}
+
 export function createInlineErrorBanner({ kind = "connection", message = "", detail = "", onRetry = null, onDismiss = null } = {}) {
   const banner = document.createElement("div");
   banner.className = `csg-inline-error-banner is-${kind}`;
