@@ -32,8 +32,61 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+const STICKER_MAX_INDEX = 26;
+
+export function renderStickerHtml(index) {
+  const n = Number(index);
+  if (!Number.isInteger(n) || n < 0 || n > STICKER_MAX_INDEX) {
+    return escapeHtml(`[sticker:${index}]`);
+  }
+  const gifSrc = `/assets/stickers/file_${4486135 + n}.gif`;
+  return (
+    `<span class="csg-sticker-card" data-sticker-index="${n}">` +
+    `<img class="csg-sticker-img" src="${gifSrc}" alt="Sticker ${n}" loading="lazy" ` +
+    `onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'">` +
+    `<span class="csg-sticker-pill" style="display:none"><span class="csg-sticker-gif-tag">GIF</span><span>Sticker ${n}</span></span>` +
+    `</span>`
+  );
+}
+
+export function normalizeStreamTurn(raw, index = 0) {
+  if (!raw || typeof raw !== "object") {
+    return {
+      role: "assistant",
+      content: String(raw || ""),
+      step_index: index,
+      created_at: ""
+    };
+  }
+  const roleRaw = String(raw.role || raw.author || (raw.is_user ? "user" : "assistant")).toLowerCase();
+  const role = roleRaw === "user" || roleRaw === "human" ? "user" : "assistant";
+  const content = raw.content ?? raw.text ?? raw.message ?? raw.response ?? "";
+  const thinking = raw.thinking ?? raw.reasoning ?? raw.thought ?? "";
+  const thinkingSeconds = typeof raw.thinking_seconds === "number"
+    ? raw.thinking_seconds
+    : (typeof raw.thinkingDuration === "number" ? raw.thinkingDuration : null);
+  const toolCalls = Array.isArray(raw.tool_calls)
+    ? raw.tool_calls
+    : (Array.isArray(raw.tools) ? raw.tools : []);
+  return {
+    role,
+    content: String(content),
+    thinking: String(thinking || ""),
+    thinking_seconds: thinkingSeconds,
+    tool_calls: toolCalls,
+    files: Array.isArray(raw.files) ? raw.files : [],
+    model: raw.model || raw.model_id || "",
+    status: raw.status || "DONE",
+    error: raw.error || "",
+    queued: Boolean(raw.queued),
+    step_index: typeof raw.step_index === "number" ? raw.step_index : (typeof raw.seq === "number" ? raw.seq : index),
+    created_at: raw.created_at || raw.timestamp || ""
+  };
+}
+
 function renderInlineMarkdown(text) {
   let out = escapeHtml(text);
+  out = out.replace(/\[sticker:(\d{1,2})\]/g, (_, idx) => renderStickerHtml(Number(idx)));
   out = out.replace(
     /@\[(conversation|project|file|skill|agent|swarm):&quot;([^&]+?)&quot;\]/g,
     (_, kind, target) =>
@@ -1484,6 +1537,106 @@ export class ChatSurfaceController {
 
     return wrap;
   }
+}
+
+export function renderStreamTurnToElement(rawTurn, opts = {}) {
+  const turn = normalizeStreamTurn(rawTurn, opts.index || 0);
+  const art = document.createElement("article");
+  art.className = (turn.role === "user" ? "csg-msg csg-msg-user" : "csg-msg csg-msg-assistant") + " csg-stream-row";
+  art.dataset.stepIndex = String(turn.step_index);
+
+  if (turn.role === "user") {
+    const bubble = document.createElement("div");
+    bubble.className = "csg-user-bubble";
+    bubble.innerHTML = renderInlineMarkdown(turn.content);
+    art.appendChild(bubble);
+    return art;
+  }
+
+  if (turn.thinking) {
+    const tbox = document.createElement("div");
+    tbox.className = "csg-thinking-box";
+    const tbtn = document.createElement("button");
+    tbtn.type = "button";
+    tbtn.className = "csg-thinking-toggle";
+    tbtn.textContent = formatThinkingLabel({
+      isRunning: turn.status === "RUNNING",
+      seconds: turn.thinking_seconds
+    });
+    const tbody = document.createElement("div");
+    tbody.className = "csg-thinking-body";
+    tbody.style.display = "none";
+    tbody.textContent = turn.thinking;
+    tbtn.addEventListener("click", () => {
+      tbody.style.display = tbody.style.display === "none" ? "block" : "none";
+    });
+    tbox.appendChild(tbtn);
+    tbox.appendChild(tbody);
+    art.appendChild(tbox);
+  }
+
+  if (turn.tool_calls && turn.tool_calls.length > 0) {
+    const pills = document.createElement("div");
+    pills.className = "csg-tool-pills";
+    for (const tc of turn.tool_calls) {
+      const p = document.createElement("span");
+      p.className = "csg-tool-pill";
+      const summaryText = tc.name === "read_board" && typeof tc.message_count === "number"
+        ? formatBoardReadStatus(tc.message_count, "board")
+        : (tc.summary || "").slice(0, 80);
+      p.innerHTML = `<span class="csg-tool-pill-name">${escapeHtml(tc.name)}</span><span>${escapeHtml(summaryText)}</span>`;
+      pills.appendChild(p);
+    }
+    art.appendChild(pills);
+  }
+
+  if (turn.content) {
+    const body = document.createElement("div");
+    body.className = "prose markdown csg-msg-body";
+    body.appendChild(renderMarkdownToNodes(turn.content));
+    art.appendChild(body);
+  }
+
+  if (turn.error) {
+    art.appendChild(createInlineErrorBanner({
+      kind: /mcp/i.test(turn.error) ? "mcp" : /quota|rate|429/i.test(turn.error) ? "quota" : "connection",
+      message: turn.error,
+      onRetry: opts.onRetry || null
+    }));
+  }
+
+  const actions = document.createElement("div");
+  actions.className = "csg-msg-actions";
+  const copyBtn = document.createElement("button");
+  copyBtn.type = "button";
+  copyBtn.className = "csg-action-btn";
+  copyBtn.textContent = "Copy";
+  copyBtn.addEventListener("click", () => {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(turn.content || "").catch(() => {});
+    }
+    copyBtn.textContent = "Copied";
+    setTimeout(() => { copyBtn.textContent = "Copy"; }, 2000);
+  });
+  actions.appendChild(copyBtn);
+  art.appendChild(actions);
+
+  return art;
+}
+
+if (typeof window !== "undefined") {
+  window.CSGChatRenderer = {
+    renderMarkdownToNodes,
+    renderInlineMarkdown,
+    renderStickerHtml,
+    highlightCode,
+    normalizeStreamTurn,
+    renderStreamTurnToElement,
+    createInlineErrorBanner,
+    dispatchChatMessage,
+    ChatSseStreamClient,
+    attachLazyScrollTopLoader
+  };
 }
 
 export async function bootChatSurface(rootId = "csg-chat-root", dataUrl = "./captures/imported_chats.json") {
