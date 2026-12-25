@@ -663,9 +663,9 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close:hover {
 }
 
 #header-more-menu-popup {
-  position: fixed;
-  top: 38px;
-  left: 1577px;
+  position: absolute;
+  top: -1px;
+  left: -1px;
   width: 180px;
   height: 37px;
   padding: 5px;

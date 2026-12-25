@@ -21,17 +21,17 @@ import { MENU_REGISTRY, renderMenu } from "./menu_registry.js";
 import { ALL_MENUS, CONTEXT_MENU_REGISTRY, bindContextMenus, executeMenuAction } from "./context_menus.js";
 
 const TRIGGER_MAP = Object.freeze([
-  { selector: "#app-logo-menu-trigger, [data-testid='app-logo-menu-trigger']", menuId: "app_logo_menu", side: "bottom", align: "start" },
-  { selector: "#titlebar-more-actions, [data-testid='titlebar-more-actions'], [aria-label='More actions']", menuId: "header_more_menu", side: "bottom", align: "end" },
-  { selector: "#csg-workspace-picker, #csg-composer-workspace-btn, [aria-label^='Select project']", menuId: "workspace_picker", side: "top", align: "start" },
-  { selector: "#csg-branch-picker, [aria-label='Select branch'], [aria-label='Select Environment']", menuId: "jj_worktree_menu", side: "top", align: "start" },
-  { selector: "#csg-composer-plus-btn, [aria-label='Add Context']", menuId: "composer_plus_menu", side: "top", align: "start" },
-  { selector: "#csg-composer-model-btn, [aria-label^='Select model']", menuId: "model_picker", side: "top", align: "start" },
-  { selector: "#csg-composer-mode-btn, [aria-label^='Agent permissions']", menuId: "execution_mode_menu", side: "top", align: "end" },
+  { selector: "[aria-label='Antigravity menu']", menuId: "app_logo_menu", side: "bottom", align: "start" },
+  { selector: "[aria-label='More actions']", menuId: "header_more_menu", side: "bottom", align: "end" },
+  { selector: "[aria-label^='Select project']", menuId: "workspace_picker", side: "top", align: "start" },
+  { selector: "[aria-label='Select branch'], [aria-label='Select Environment']", menuId: "jj_worktree_menu", side: "top", align: "start" },
+  { selector: "[aria-label='Add Context']", menuId: "composer_plus_menu", side: "top", align: "start" },
+  { selector: "[aria-label^='Select model']", menuId: "model_picker", side: "top", align: "start" },
+  { selector: "[aria-label^='Agent permissions']", menuId: "execution_mode_menu", side: "top", align: "end" },
   { selector: "[aria-label='Customize Sidebar']", menuId: "customize_sidebar", side: "bottom", align: "start" },
   { selector: "[aria-label='Pinned Actions']", menuId: "pinned_actions", side: "bottom", align: "start" },
   { selector: "[aria-label='More options']", menuId: "conversation_more", side: "bottom", align: "start" },
-  { selector: "#sidebar-search-button, [aria-label='Search Conversations']", menuId: "search_modal", side: "center", align: "center" }
+  { selector: "[aria-label='Search Conversations']", menuId: "search_modal", side: "center", align: "center" }
 ]);
 
 const STYLE_ID = "csg-menus-runtime-style";

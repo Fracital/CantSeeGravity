@@ -145,6 +145,10 @@ html, body {
   isolation: isolate;
 }
 
+/* Children inside #csg-settings-dialog (which has backdrop-filter, creating a
+   fixed-position containing block at viewport 403,98) use dialog-local offsets
+   so every node lands at its exact 1829x983 viewport coordinate. */
+
 .csg-settings-sidebar-col {
   width: 224px;
   flex-shrink: 0;
@@ -191,10 +195,7 @@ html, body {
   padding: 3px;
   border-radius: 9999px;
   background: color-mix(in srgb, var(--agy-theme-bg, var(--background)) 64%, transparent);
-  backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px));
-  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px));
   border: 1px solid var(--border);
-  isolation: isolate;
 }
 
 .csg-segmented button {
@@ -323,72 +324,72 @@ html, body {
 
 #csg-settings-close {
   position: fixed;
-  left: 1382px;
-  top: 115px;
+  left: 979px;
+  top: 17px;
   width: 28px;
   height: 28px;
 }
 
 #csg-settings-split {
   position: fixed;
-  left: 403px;
-  top: 98px;
+  left: 0;
+  top: 0;
   width: 1024px;
   height: 786px;
 }
 
 #csg-settings-sidebar {
   position: fixed;
-  left: 403px;
-  top: 98px;
+  left: 0;
+  top: 0;
   width: 224px;
   height: 786px;
 }
 
 #csg-settings-search {
   position: fixed;
-  left: 413px;
-  top: 112px;
+  left: 10px;
+  top: 14px;
   width: 206px;
   height: 30px;
 }
 
-#csg-sec-preferences { position: fixed; left: 420px; top: 155px; width: 192px; height: 16px; }
-#csg-tab-general { position: fixed; left: 412px; top: 177px; width: 208px; height: 28px; }
-#csg-tab-appearance { position: fixed; left: 412px; top: 207px; width: 208px; height: 28px; }
-#csg-tab-voice { position: fixed; left: 412px; top: 237px; width: 208px; height: 28px; }
-#csg-tab-shortcuts { position: fixed; left: 412px; top: 267px; width: 208px; height: 28px; }
-#csg-tab-notifications { position: fixed; left: 412px; top: 297px; width: 208px; height: 28px; }
-#csg-sec-agent { position: fixed; left: 420px; top: 345px; width: 192px; height: 16px; }
-#csg-tab-models { position: fixed; left: 412px; top: 367px; width: 208px; height: 28px; }
-#csg-tab-usage { position: fixed; left: 412px; top: 397px; width: 208px; height: 28px; }
-#csg-tab-permissions { position: fixed; left: 412px; top: 427px; width: 208px; height: 28px; }
-#csg-tab-browser { position: fixed; left: 412px; top: 457px; width: 208px; height: 28px; }
-#csg-sec-projects { position: fixed; left: 420px; top: 505px; width: 192px; height: 16px; }
-#csg-proj-cantseegravity { position: fixed; left: 442px; top: 531px; width: 170px; height: 20px; }
-#csg-proj-vibeos { position: fixed; left: 442px; top: 561px; width: 170px; height: 20px; }
-#csg-proj-holywisp { position: fixed; left: 442px; top: 591px; width: 170px; height: 20px; }
-#csg-proj-show-all { position: fixed; left: 420px; top: 617px; width: 192px; height: 24px; margin: 0; }
-#csg-sec-not-in-project { position: fixed; left: 420px; top: 661px; width: 192px; height: 16px; }
-#csg-tab-conversations { position: fixed; left: 412px; top: 683px; width: 208px; height: 28px; }
-#csg-tab-sync { position: fixed; left: 412px; top: 713px; width: 208px; height: 28px; }
-#csg-btn-feedback { position: fixed; left: 412px; top: 779px; width: 208px; height: 28px; }
-#csg-btn-account { position: fixed; left: 412px; top: 828px; width: 208px; height: 48px; margin: 0; }
+#csg-sec-preferences { position: fixed; left: 17px; top: 57px; width: 192px; height: 16px; }
+#csg-tab-general { position: fixed; left: 9px; top: 79px; width: 208px; height: 28px; }
+#csg-tab-appearance { position: fixed; left: 9px; top: 109px; width: 208px; height: 28px; }
+#csg-tab-voice { position: fixed; left: 9px; top: 139px; width: 208px; height: 28px; }
+#csg-tab-shortcuts { position: fixed; left: 9px; top: 169px; width: 208px; height: 28px; }
+#csg-tab-notifications { position: fixed; left: 9px; top: 199px; width: 208px; height: 28px; }
+#csg-sec-agent { position: fixed; left: 17px; top: 247px; width: 192px; height: 16px; }
+#csg-tab-models { position: fixed; left: 9px; top: 269px; width: 208px; height: 28px; }
+#csg-tab-usage { position: fixed; left: 9px; top: 299px; width: 208px; height: 28px; }
+#csg-tab-permissions { position: fixed; left: 9px; top: 329px; width: 208px; height: 28px; }
+#csg-tab-browser { position: fixed; left: 9px; top: 359px; width: 208px; height: 28px; }
+#csg-sec-projects { position: fixed; left: 17px; top: 407px; width: 192px; height: 16px; }
+#csg-proj-cantseegravity { position: fixed; left: 39px; top: 433px; width: 170px; height: 20px; }
+#csg-proj-vibeos { position: fixed; left: 39px; top: 463px; width: 170px; height: 20px; }
+#csg-proj-holywisp { position: fixed; left: 39px; top: 493px; width: 170px; height: 20px; }
+#csg-proj-show-all { position: fixed; left: 17px; top: 519px; width: 192px; height: 24px; margin: 0; }
+#csg-sec-not-in-project { position: fixed; left: 17px; top: 563px; width: 192px; height: 16px; }
+#csg-tab-conversations { position: fixed; left: 9px; top: 585px; width: 208px; height: 28px; }
+#csg-tab-sync { position: fixed; left: 9px; top: 615px; width: 208px; height: 28px; }
+#csg-btn-feedback { position: fixed; left: 9px; top: 681px; width: 208px; height: 28px; }
+#csg-btn-account { position: fixed; left: 9px; top: 730px; width: 208px; height: 48px; margin: 0; }
 
-#csg-settings-content { position: fixed; left: 627px; top: 98px; width: 800px; height: 786px; }
-#csg-pane-title { position: fixed; left: 715px; top: 123px; width: 624px; height: 28px; margin: 0; }
-#csg-pane-subtitle { position: fixed; left: 715px; top: 155px; width: 624px; height: 20px; margin: 0; }
-#csg-gen-sec-layout { position: fixed; left: 715px; top: 199px; width: 105px; height: 20px; margin: 0; }
-#csg-gen-layout-group { position: fixed; left: 715px; top: 227px; width: 624px; height: 112px; }
-#csg-gen-layout-kw { position: fixed; left: 715px; top: 227px; width: 306px; height: 112px; }
-#csg-gen-layout-swe { position: fixed; left: 1033px; top: 227px; width: 306px; height: 112px; }
-#csg-gen-sec-input { position: fixed; left: 715px; top: 363px; width: 61px; height: 20px; margin: 0; }
-#csg-gen-input-card { position: fixed; left: 715px; top: 391px; width: 624px; height: 136px; }
-#csg-gen-queued-lbl { position: fixed; left: 728px; top: 400px; width: 118px; height: 20px; }
-#csg-gen-queued-desc { position: fixed; left: 728px; top: 422px; width: 385px; height: 16px; margin: 0; }
-#csg-gen-queued-queue { position: fixed; left: 1131px; top: 406px; width: 59px; height: 26px; }
-#csg-gen-queued-imm { position: fixed; left: 1192px; top: 406px; width: 130px; height: 26px; }
-#csg-gen-send-lbl { position: fixed; left: 728px; top: 475px; width: 93px; height: 20px; }
-#csg-gen-send-desc { position: fixed; left: 728px; top: 497px; width: 442px; height: 16px; margin: 0; }
-#csg-gen-send-enter { position: fixed; left: 1189px; top: 481px; width: 50px; height: 26px; }
-#csg-gen-send-ctrl { position: fixed; left: 1241px; top: 481px; width: 82px; height: 26px; }
+#csg-settings-content { position: fixed; left: 224px; top: 0; width: 800px; height: 786px; }
+#csg-pane-title { position: fixed; left: 312px; top: 25px; width: 624px; height: 28px; margin: 0; }
+#csg-pane-subtitle { position: fixed; left: 312px; top: 57px; width: 624px; height: 20px; margin: 0; }
+#csg-gen-sec-layout { position: fixed; left: 312px; top: 101px; width: 105px; height: 20px; margin: 0; }
+#csg-gen-layout-group { position: fixed; left: 312px; top: 129px; width: 624px; height: 112px; }
+#csg-gen-layout-kw { position: fixed; left: 312px; top: 129px; width: 306px; height: 112px; }
+#csg-gen-layout-swe { position: fixed; left: 630px; top: 129px; width: 306px; height: 112px; }
+#csg-gen-sec-input { position: fixed; left: 312px; top: 265px; width: 61px; height: 20px; margin: 0; }
+#csg-gen-input-card { position: fixed; left: 312px; top: 293px; width: 624px; height: 136px; }
+#csg-gen-queued-lbl { position: fixed; left: 325px; top: 302px; width: 118px; height: 20px; }
+#csg-gen-queued-desc { position: fixed; left: 325px; top: 324px; width: 385px; height: 16px; margin: 0; }
+#csg-gen-queued-queue { position: fixed; left: 728px; top: 308px; width: 59px; height: 26px; }
+#csg-gen-queued-imm { position: fixed; left: 789px; top: 308px; width: 130px; height: 26px; }
+#csg-gen-send-lbl { position: fixed; left: 325px; top: 377px; width: 93px; height: 20px; }
+#csg-gen-send-desc { position: fixed; left: 325px; top: 399px; width: 442px; height: 16px; margin: 0; }
+#csg-gen-send-enter { position: fixed; left: 786px; top: 383px; width: 50px; height: 26px; }
+#csg-gen-send-ctrl { position: fixed; left: 838px; top: 383px; width: 82px; height: 26px; }

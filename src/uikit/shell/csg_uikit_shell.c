@@ -379,7 +379,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		75u, CSG_SHELL_NODE_ROOT, "div", "holiday-snow-overlay",
 		"", "",
-		655.00f, 832.00f, 768.00f, 118.00f, 0, 0
+		655.00f, 868.00f, 768.00f, 82.00f, 0, 0
 	},
 	{
 		76u, CSG_SHELL_NODE_ROOT, "div", "csg-composer-workspace-bar",

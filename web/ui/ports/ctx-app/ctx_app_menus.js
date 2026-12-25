@@ -789,9 +789,10 @@ export function mountCtxAppSurface(container) {
       } else {
         el.className = CTX_APP_CLS_ITEM;
       }
-      el.style.position = "fixed";
-      el.style.left = item.rect.x + "px";
-      el.style.top = item.rect.y + "px";
+      const borderInset = menu.id === "title_menu_bar" ? 0 : 1;
+      el.style.position = "absolute";
+      el.style.left = (item.rect.x - menu.panelRect.x - borderInset) + "px";
+      el.style.top = (item.rect.y - menu.panelRect.y - borderInset) + "px";
       el.style.width = item.rect.w + "px";
       el.style.height = item.rect.h + "px";
       if (item.label) {
