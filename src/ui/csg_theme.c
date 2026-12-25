@@ -20,18 +20,18 @@ static const csg_theme_tokens_t k_themes[] = {
     },
     [CSG_THEME_STOCK_DARK] = {
         .name           = "stock-dark",
-        .bg_app         = 0x111114FFu, /* parity/dom/geometry.json idx=5,6,10 rgb(17,17,20) */
-        .bg_sidebar     = 0x111114FFu, /* parity/dom/geometry.json idx=8..10 rgb(17,17,20) */
+        .bg_app         = 0x070708FFu, /* parity/css/custom_properties.json --background: #070708 */
+        .bg_sidebar     = 0x111114FFu, /* parity/css/custom_properties.json --sidebar: #111114 */
         .bg_composer    = 0x0D0D11FFu, /* parity/dom/geometry.json idx=817 rgb(13,13,17) */
-        .bg_card        = 0x15151AFFu, /* parity/dom/geometry.json idx=847 rgb(21,21,26) */
-        .bg_hover       = 0x222227FFu,
-        .border_subtle  = 0xFFFFFF1Au,
-        .border_active  = 0xFFFFFF38u,
-        .text_primary   = 0xFFFFFFFFu, /* parity/dom/geometry.json idx=0..10 rgb(255,255,255) */
-        .text_secondary = 0xD4D4D8FFu,
-        .text_muted     = 0xA1A1AAFFu,
-        .accent         = 0x60A5FAFFu,
-        .accent_soft    = 0x60A5FA33u,
+        .bg_card        = 0x131317FFu, /* parity/css/custom_properties.json --card: #131317 */
+        .bg_hover       = 0xFFFFFF17u, /* parity/css/custom_properties.json --sidebar-secondary: rgb(255 255 255 / 0.09) */
+        .border_subtle  = 0xFFFFFF0Fu, /* parity/css/custom_properties.json --border: rgb(255 255 255 / 0.06) */
+        .border_active  = 0xFFFFFF14u, /* parity/css/custom_properties.json --card-border: rgb(255 255 255 / 0.08) */
+        .text_primary   = 0xFFFFFFFFu, /* parity/css/custom_properties.json --foreground: #FFFFFF */
+        .text_secondary = 0xBCBDC6FFu, /* parity/css/custom_properties.json --secondary-foreground: #BCBDC6 */
+        .text_muted     = 0x87888FFFu, /* parity/css/custom_properties.json --muted-foreground: #87888F */
+        .accent         = 0x2F71E3FFu, /* parity/css/custom_properties.json --primary: #2F71E3 */
+        .accent_soft    = 0x2F71E333u,
         .snow_color     = 0xFFFFFFE6u,
         .snow_default_on = 0u,
     },

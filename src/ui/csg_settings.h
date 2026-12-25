@@ -42,6 +42,17 @@ typedef enum csg_settings_tab {
     CSG_SET_TAB_COUNT              = 11,
 } csg_settings_tab_t;
 
+typedef struct csg_settings_nav_item {
+    const char *id;
+    const char *label;
+    csg_settings_section_t section;
+    float x;
+    float y;
+    float w;
+    float h;
+    bool is_design;
+} csg_settings_nav_item_t;
+
 typedef struct csg_settings_state {
     bool open;
     csg_settings_tab_t active_tab;
@@ -60,5 +71,6 @@ const char *csg_settings_tab_label(csg_settings_tab_t tab);
 csg_settings_section_t csg_settings_tab_section(csg_settings_tab_t tab);
 const char *csg_settings_section_label(csg_settings_section_t sec);
 void csg_settings_set_theme(csg_settings_state_t *s, csg_theme_id_t theme);
+const csg_settings_nav_item_t *csg_settings_nav_items(size_t *out_count);
 
 #endif /* CSG_SETTINGS_H */

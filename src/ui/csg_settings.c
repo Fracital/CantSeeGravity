@@ -74,6 +74,30 @@ const char *csg_settings_section_label(csg_settings_section_t sec) {
     return k_section_labels[sec];
 }
 
+/* Exact sidebar items & footer from parity/dom/menus/diffs/08_settings_modal.json. */
+static const csg_settings_nav_item_t k_nav_items[] = {
+    { "general",            "General",            CSG_SET_SEC_PREFERENCES,    442.0f, 181.0f, 170.0f, 20.0f, false },
+    { "appearance",         "Appearance",         CSG_SET_SEC_PREFERENCES,    442.0f, 211.0f, 170.0f, 20.0f, false },
+    { "voice",              "Voice",              CSG_SET_SEC_PREFERENCES,    442.0f, 241.0f, 170.0f, 20.0f, false },
+    { "keyboard-shortcuts", "Keyboard Shortcuts", CSG_SET_SEC_PREFERENCES,    442.0f, 271.0f, 170.0f, 20.0f, false },
+    { "notifications",      "Notifications",      CSG_SET_SEC_PREFERENCES,    442.0f, 301.0f, 170.0f, 20.0f, false },
+    { "models",             "Models",             CSG_SET_SEC_AGENT,          442.0f, 371.0f, 170.0f, 20.0f, false },
+    { "usage",              "Usage",              CSG_SET_SEC_AGENT,          442.0f, 401.0f, 170.0f, 20.0f, false },
+    { "permissions",        "Permissions",        CSG_SET_SEC_AGENT,          442.0f, 431.0f, 170.0f, 20.0f, false },
+    { "browser",            "Browser",            CSG_SET_SEC_AGENT,          442.0f, 461.0f, 170.0f, 20.0f, false },
+    { "conversations",      "Conversations",      CSG_SET_SEC_NOT_IN_PROJECT, 420.0f, 687.0f, 192.0f, 20.0f, false },
+    { "give-feedback",      "Give Feedback",      CSG_SET_SEC_NOT_IN_PROJECT, 442.0f, 783.0f, 170.0f, 20.0f, false },
+    { "account-footer",     "Darcy Reed · Ultra", CSG_SET_SEC_NOT_IN_PROJECT, 412.0f, 828.0f, 208.0f, 48.0f, false },
+    { "sync-chain",         "Sync Chain",         CSG_SET_SEC_PREFERENCES,    442.0f, 331.0f, 170.0f, 20.0f, true  },
+};
+
+const csg_settings_nav_item_t *csg_settings_nav_items(size_t *out_count) {
+    if (out_count) {
+        *out_count = sizeof(k_nav_items) / sizeof(k_nav_items[0]);
+    }
+    return k_nav_items;
+}
+
 void csg_settings_set_theme(csg_settings_state_t *s, csg_theme_id_t theme) {
     if (!s || (int)theme < 0 || theme >= CSG_THEME_COUNT) {
         return;
