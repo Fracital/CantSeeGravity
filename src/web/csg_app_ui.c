@@ -1,4 +1,5 @@
 #include "csg_app_ui.h"
+#include "csg_ports_registry.h"
 #include "../ide/csg_geometry.h"
 
 #include <string.h>
@@ -123,6 +124,7 @@ void csg_web_app_init(csg_web_app_t *app, csg_ide_t *ide, csg_transport_t *trans
 	app->transport_label = transport_label ? transport_label : "udp";
 	copy_bounded(app->last_message, sizeof(app->last_message), "Ready (C11 HTML binding active)", 31);
 	csg_vdom_init(&app->vdom, app_handle_event, app);
+	(void)csg_web_register_all_ports();
 }
 
 uint32_t csg_web_app_render(csg_web_app_t *app) {

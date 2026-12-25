@@ -66,7 +66,15 @@ const remountPatch = ex.csg_wasm_hmr_remount_surface(4);
 assert.ok(remountPatch >= 0, "HMR remount surface succeeded");
 assert.equal(ex.csg_wasm_alloc_count(), 0, "expected 0 heap allocations after HMR");
 
+// Verify all 10 ported surfaces (10..19) are registered and mountable in WASM
+assert.equal(ex.csg_wasm_registered_port_count(), 10, "expected 10/10 ported surfaces registered");
+for (let sid = 10; sid <= 19; sid++) {
+  const portPatch = ex.csg_wasm_mount_port(sid);
+  assert.ok(portPatch > 0, `expected port surface ${sid} mount patch > 0`);
+}
+assert.equal(ex.csg_wasm_alloc_count(), 0, "expected 0 heap allocations after mounting all 10 ports");
+
 console.log(
   `[PASS] test_wasm.mjs (wasm=${bytes.byteLength}B init_ops=${initOps.length} ` +
-  `nodes=${ex.csg_wasm_dom_node_count()} allocs=${ex.csg_wasm_alloc_count()} hello=${txLen}B hmr=${snapLen}B routes=10/10)`
+  `nodes=${ex.csg_wasm_dom_node_count()} allocs=${ex.csg_wasm_alloc_count()} hello=${txLen}B hmr=${snapLen}B ports=10/10 routes=10/10)`
 );

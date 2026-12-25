@@ -3,6 +3,7 @@
  * Compiles cleanly with `zig cc -target wasm32-wasi -mexec-model=reactor -DCSG_WASM=1`.
  */
 #include "csg_app_ui.h"
+#include "csg_ports_registry.h"
 #include "../ide/csg_ide.h"
 #include "../net/csg_socket.h"
 #include "../net/csg_transport.h"
@@ -112,4 +113,19 @@ CSG_EXPORT uint32_t csg_wasm_hmr_rehydrate(uint32_t len) {
 CSG_EXPORT uint32_t csg_wasm_hmr_remount_surface(uint16_t surface_id) {
 	if (!g_initialized) return 0;
 	return csg_web_app_hmr_remount_surface(&g_app, surface_id);
+}
+
+CSG_EXPORT uint32_t csg_wasm_registered_port_count(void) {
+	uint32_t count = 0u;
+	for (unsigned id = (unsigned)CSG_SURF_ID_TABSTRIP_PORT; id <= (unsigned)CSG_SURF_ID_HMR; ++id) {
+		if (csg_vdom_get_surface((csg_uikit_surface_id_t)id) != NULL) count++;
+	}
+	return count;
+}
+
+CSG_EXPORT uint32_t csg_wasm_mount_port(uint16_t surface_id) {
+	if (!g_initialized) return 0;
+	csg_vdom_begin_frame(&g_app.vdom);
+	if (!csg_vdom_mount_registered(&g_app.vdom, (csg_uikit_surface_id_t)surface_id)) return 0;
+	return csg_vdom_commit(&g_app.vdom);
 }
