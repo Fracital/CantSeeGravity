@@ -79,22 +79,22 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		CSG_SHELL_NODE_SIDEBAR_LIST, CSG_SHELL_NODE_SIDEBAR_PANE, "div", "conversation-list-sidebar",
 		"relative w-full h-full overflow-y-auto overscroll-none outline-none px-2", "",
-		0.00f, 201.00f, 256.00f, 725.00f, 0, 0
+		0.00f, 201.00f, 256.00f, 692.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_SECTION_PROJECTS, CSG_SHELL_NODE_SIDEBAR_LIST, "h2", "projects-section-header",
 		"text-xs select-none m-0 text-muted-foreground font-medium", "Projects",
-		16.00f, 205.00f, 43.41f, 16.00f, CSG_SHELL_EV_TOGGLE_PROJECTS, CSG_SHELL_EVMASK_CLICK
+		16.00f, 207.00f, 43.41f, 16.00f, CSG_SHELL_EV_TOGGLE_PROJECTS, CSG_SHELL_EVMASK_CLICK
 	},
 	{
 		CSG_SHELL_NODE_SECTION_CONVS, CSG_SHELL_NODE_SIDEBAR_LIST, "h2", "conversations-section-header",
 		"text-xs select-none m-0 text-muted-foreground font-medium", "Conversations",
-		16.00f, 243.00f, 76.52f, 16.00f, CSG_SHELL_EV_TOGGLE_CONVS, CSG_SHELL_EVMASK_CLICK
+		16.00f, 247.00f, 76.52f, 16.00f, CSG_SHELL_EV_TOGGLE_CONVS, CSG_SHELL_EVMASK_CLICK
 	},
 	{
 		CSG_SHELL_NODE_SIDEBAR_FOOTER, CSG_SHELL_NODE_SIDEBAR_PANE, "div", "sidebar-footer",
 		"flex flex-col gap-px pt-2 px-2", "",
-		0.00f, 934.00f, 256.00f, 41.00f, 0, 0
+		0.00f, 901.00f, 256.00f, 74.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_BTN_ACCOUNT_FOOTER, CSG_SHELL_NODE_SIDEBAR_FOOTER, "button", "sidebar-account-footer-button",
@@ -324,12 +324,12 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		63u, CSG_SHELL_NODE_ROOT, "div", "csg-projects-list",
 		"", "",
-		8.00f, 225.00f, 240.00f, 0.00f, 0, 0
+		8.00f, 229.00f, 230.00f, 0.00f, 0, 0
 	},
 	{
 		64u, CSG_SHELL_NODE_ROOT, "div", "csg-conversations-list",
 		"", "",
-		8.00f, 265.00f, 240.00f, 0.00f, 0, 0
+		8.00f, 269.00f, 230.00f, 0.00f, 0, 0
 	},
 	{
 		65u, CSG_SHELL_NODE_ROOT, "span", "sidebar-account-avatar",
@@ -497,7 +497,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		120.00f, 42.00f, 28.00f, 28.00f, 0, 0
 	},
 	{
-		98u, CSG_SHELL_NODE_ROOT, "button", "blunt-rotation-button",
+		98u, CSG_SHELL_NODE_ROOT, "button", "titlebar-extension-shortcut",
 		"", "",
 		1725.00f, 42.00f, 28.00f, 28.00f, 0, 0
 	},
@@ -528,6 +528,46 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	},
 	{
 		104u, CSG_SHELL_NODE_ROOT, "div", "agy-account-menu",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		105u, CSG_SHELL_NODE_ROOT, "button", "sidebar-add-project-button",
+		"", "",
+		214.00f, 205.00f, 20.00f, 20.00f, 0, 0
+	},
+	{
+		106u, CSG_SHELL_NODE_ROOT, "div", "sidebar-sash",
+		"", "",
+		252.00f, 36.00f, 8.00f, 947.00f, 0, 0
+	},
+	{
+		107u, CSG_SHELL_NODE_ROOT, "div", "aux-pane-split",
+		"", "",
+		257.00f, 36.00f, 1572.00f, 947.00f, 0, 0
+	},
+	{
+		108u, CSG_SHELL_NODE_ROOT, "div", "titlebar-service-announcement-slot",
+		"", "",
+		257.00f, 54.00f, 1404.00f, 4.00f, 0, 0
+	},
+	{
+		109u, CSG_SHELL_NODE_ROOT, "div", "antigravity.agentSidePanelInputBox",
+		"", "",
+		655.00f, 832.00f, 768.00f, 118.00f, 0, 0
+	},
+	{
+		110u, CSG_SHELL_NODE_SIDEBAR_FOOTER, "button", "settings-button",
+		"agy-button agy-button-custom bg-transparent text-foreground", "Settings",
+		8.00f, 910.00f, 240.00f, 32.00f, CSG_SHELL_EV_OPEN_SETTINGS, CSG_SHELL_EVMASK_CLICK
+	},
+	{
+		111u, CSG_SHELL_NODE_SIDEBAR_TOP_SPACER, "span", "sidebar-header-wordmark",
+		"sr-only font-semibold truncate text-[15px]", "Antigravity",
+		0.00f, 55.00f, 1.00f, 1.00f, 0, 0
+	},
+	{
+		112u, CSG_SHELL_NODE_COMPOSER_DOCK, "button", "csg-composer-seasonal-hat",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	}
@@ -587,6 +627,7 @@ static const csg_uikit_event_binding_t k_shell_events[] = {
 	{ CSG_SHELL_EV_NAV_PLUGINS,      "click", "shell.nav_plugins" },
 	{ CSG_SHELL_EV_TOGGLE_PROJECTS,  "click", "shell.toggle_projects" },
 	{ CSG_SHELL_EV_TOGGLE_CONVS,     "click", "shell.toggle_conversations" },
+	{ CSG_SHELL_EV_OPEN_SETTINGS,    "click", "shell.open_settings" },
 	{ CSG_SHELL_EV_MORE_ACTIONS,     "click", "shell.more_actions" },
 	{ CSG_SHELL_EV_TOGGLE_SIDEBAR,   "click", "shell.toggle_sidebar" },
 	{ CSG_SHELL_EV_OPEN_SEARCH,      "click", "shell.open_search" },

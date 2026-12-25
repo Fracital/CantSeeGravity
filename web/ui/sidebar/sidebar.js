@@ -210,19 +210,21 @@ export function mountSidebar(container, initialData = {}) {
     return items
       .map((row) => {
         const active = row.id === state.activeId ? ' data-active="true"' : "";
-        const unreadDot = row.unread
-          ? `<div class="agy-row-status flex items-center gap-1.5"><div data-testid="status-unread-dot" data-tone="${state.badgeTone}" class="relative flex items-center justify-center" style="width:16px;height:16px;"><div class="absolute h-3.5 w-3.5 bg-primary rounded-full opacity-10"></div><div class="h-1.5 w-1.5 bg-primary rounded-full"></div></div></div>`
-          : row.timestamp
-            ? `<span class="agy-row-status text-xs text-muted-foreground shrink-0">${escapeHtml(row.timestamp)}</span>`
-            : "";
+        const statusIndicator = row.loading
+          ? `<div class="agy-row-status flex items-center gap-1.5"><span data-testid="status-loading-spinner" class="inline-block h-4 w-4 rounded-full border-2 border-muted-foreground border-t-transparent animate-spin" aria-label="Running"></span></div>`
+          : row.unread
+            ? `<div class="agy-row-status flex items-center gap-1.5"><div data-testid="status-unread-dot" data-tone="${state.badgeTone}" class="relative flex items-center justify-center" style="width:16px;height:16px;"><div class="absolute h-3.5 w-3.5 bg-primary rounded-full opacity-10"></div><div class="h-1.5 w-1.5 bg-primary rounded-full"></div></div></div>`
+            : row.timestamp
+              ? `<span class="agy-row-status text-xs text-muted-foreground shrink-0">${escapeHtml(row.timestamp)}</span>`
+              : "";
         const shortcutBadge = row.shortcut
           ? `<div data-testid="sidebar-row-shortcut-badge" class="agy-row-shortcut-badge absolute top-0 bottom-0 right-0 pl-7 flex items-center justify-end z-20 opacity-0 pointer-events-none" style="background:linear-gradient(to right, transparent 0%, var(--row-bg) 25%);"><kbd class="agy-shortcut-keycap rounded border border-border bg-card px-1 text-[11px] text-muted-foreground">${escapeHtml(row.shortcut)}</kbd></div>`
           : "";
         return `
-          <div class="pb-[1px]" draggable="true" data-row-id="${escapeHtml(row.id)}" data-section="${sectionKey}">
+          <div class="pb-[1px]" draggable="true" data-testid="conversation-row-sidebar" data-row-id="${escapeHtml(row.id)}" data-section="${sectionKey}">
             <a href="${escapeHtml(row.href)}" class="csg-sidebar-row" aria-label="${escapeHtml(row.title)}"${active}>
               <span class="truncate flex-1 min-w-0">${escapeHtml(row.title)}</span>
-              ${unreadDot}
+              ${statusIndicator}
               <div class="csg-sidebar-row-actions">
                 <button type="button" class="csg-icon-btn h-6 w-6" data-testid="conversation-archive-button" data-action="archive" data-row-id="${escapeHtml(row.id)}" aria-label="Archive conversation">${svgHtml("archive", 16)}</button>
                 <button type="button" class="csg-icon-btn h-6 w-6" data-testid="conversation-kebab" data-action="kebab" data-row-id="${escapeHtml(row.id)}" aria-label="More options">${svgHtml("moreVert", 16)}</button>
@@ -283,7 +285,7 @@ export function mountSidebar(container, initialData = {}) {
         <div data-testid="in-tab-sidebar-overlay" class="csg-hidden absolute inset-y-0 left-0 z-50 flex flex-col bg-background border-r border-border shadow-xl" style="width:256px;"></div>
 
         <div class="csg-sidebar-wrap">
-          <aside id="sidebar-pane" class="h-full w-full flex flex-col pb-2 bg-sidebar" role="navigation" aria-label="Sidebar">
+          <div id="sidebar-pane" class="h-full w-full flex flex-col pb-2 bg-sidebar" role="navigation" aria-label="Sidebar">
             <div id="sidebar-top-spacer" class="shrink-0 flex items-center justify-between pl-4 pr-2" style="height:40px;">
               <div class="flex items-center gap-2 min-w-0">
                 <span data-testid="sidebar-header-wordmark" class="font-semibold truncate text-[15px]">Antigravity</span>
@@ -362,11 +364,11 @@ export function mountSidebar(container, initialData = {}) {
               <button type="button" id="settings-button" data-testid="settings-button" class="csg-sidebar-nav-btn">${svgHtml("settings", 16)}<span class="truncate">Settings</span></button>
               ${renderAccountMenu()}
             </div>
-          </aside>
+          </div>
         </div>
 
         <div class="csg-sash-wrap">
-          <div data-testid="sidebar-sash" class="csg-sash-hit" role="separator" aria-orientation="vertical" aria-label="Resize Sidebar">
+          <div id="sidebar-sash" data-testid="sidebar-sash" class="csg-sash-hit" role="separator" aria-orientation="vertical" aria-label="Resize Sidebar">
             <div class="csg-sash-line"></div>
           </div>
         </div>
@@ -933,6 +935,9 @@ export function mountSidebar(container, initialData = {}) {
   return {
     state,
     render,
+    renderRows(sectionKey = "conversations") {
+      return renderRowList(sectionKey);
+    },
     setProjects(projects) {
       state.projects = Array.isArray(projects) ? projects.map((p) => ({ ...p })) : [];
       render();

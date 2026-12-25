@@ -356,19 +356,25 @@ async function main() {
     assert(geom.btn.w === 30 && geom.btn.h === 30, `install button size=${geom.btn.w}x${geom.btn.h}`);
     assert(geom.btn.right < geom.min.x, `install button overlaps minimize (${geom.btn.right} >= ${geom.min.x})`);
 
-    /* Real CDP click #1: no prompt available -> reports unavailable without throwing */
+    /* Real CDP click #1: fires native beforeinstallprompt if Chromium raised it, or reports unavailable cleanly without throwing */
     await cdp.send("Page.bringToFront");
+    const hadNativePrompt = await cdp.eval(`window.CSGPwa.canInstall()`);
     await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: geom.cx, y: geom.cy });
     await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: geom.cx, y: geom.cy, button: "left", buttons: 1, clickCount: 1 });
     await new Promise((r) => setTimeout(r, 40));
     await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: geom.cx, y: geom.cy, button: "left", buttons: 0, clickCount: 1 });
     await new Promise((r) => setTimeout(r, 200));
     const clickNoPrompt = await cdp.eval(`({
+      hadNativePrompt: ${JSON.stringify(hadNativePrompt)},
       last: window.CSGPwa ? window.CSGPwa.getLastResult() : "NO_CSGPWA",
       hit: document.elementFromPoint(${geom.cx}, ${geom.cy})?.outerHTML?.slice(0, 120) || null,
     })`);
-    assert(clickNoPrompt.last && clickNoPrompt.last.outcome === "unavailable" && clickNoPrompt.last.prompted === false,
-      `unexpected no-prompt click result: ${JSON.stringify(clickNoPrompt)} geom=${JSON.stringify(geom)}`);
+    assert(
+      clickNoPrompt.last &&
+        ((clickNoPrompt.last.prompted === true && clickNoPrompt.last.outcome === "prompted") ||
+          (clickNoPrompt.last.prompted === false && clickNoPrompt.last.outcome === "unavailable")),
+      `unexpected click #1 result: ${JSON.stringify(clickNoPrompt)} geom=${JSON.stringify(geom)}`
+    );
 
     /* Real CDP click #2: capture beforeinstallprompt -> click triggers real prompt() */
     await cdp.eval(`(() => {

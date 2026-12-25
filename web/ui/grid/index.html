@@ -36,29 +36,31 @@
               </div>
 
               <div id="main-sheet-wrap" class="agy-main-sheet-wrap">
-                <main id="agy-sheet" class="agy-sheet">
-                  <div id="tiling-grid">
-                    <div id="tiling-pane-primary" class="agy-tiling-pane" data-tiling-pane="top" data-edge-left="" data-edge-bottom="">
-                      <div id="main-toolbar" class="agy-main-toolbar">
-                        <div id="toolbar-left-cluster" class="agy-layout-vars agy-toolbar-left"></div>
-                        <div id="toolbar-drag-spacer" class="agy-toolbar-spacer"></div>
-                        <div id="toolbar-right-cluster" class="agy-layout-vars agy-toolbar-right">
-                          <button id="more-actions-button" type="button" class="agy-icon-btn agy-icon-btn-lg" aria-label="More actions" title="More actions">...</button>
-                          <button id="hotbox-button" type="button" class="agy-icon-btn agy-icon-btn-lg" aria-label="Hotbox" title="Hotbox">H</button>
-                          <button id="toggle-side-panel-button" type="button" class="agy-icon-btn agy-icon-btn-lg" aria-label="Toggle Side Panel" aria-expanded="false" title="Toggle Side Panel">[]</button>
+                <div id="aux-pane-split" class="agy-aux-pane-split">
+                  <main id="agy-sheet" class="agy-sheet">
+                    <div id="tiling-grid">
+                      <div id="tiling-pane-primary" class="agy-tiling-pane" data-tiling-pane="top" data-edge-left="" data-edge-bottom="">
+                        <div id="main-toolbar" class="agy-main-toolbar">
+                          <div id="toolbar-left-cluster" class="agy-layout-vars agy-toolbar-left"></div>
+                          <div id="toolbar-drag-spacer" class="agy-toolbar-spacer"></div>
+                          <div id="toolbar-right-cluster" class="agy-layout-vars agy-toolbar-right">
+                            <button id="more-actions-button" type="button" class="agy-icon-btn agy-icon-btn-lg" aria-label="More actions" title="More actions">...</button>
+                            <button id="hotbox-button" type="button" class="agy-icon-btn agy-icon-btn-lg" aria-label="Hotbox" title="Hotbox">H</button>
+                            <button id="toggle-side-panel-button" type="button" class="agy-icon-btn agy-icon-btn-lg" aria-label="Toggle Side Panel" aria-expanded="false" title="Toggle Side Panel">[]</button>
+                          </div>
                         </div>
+                        <div id="page-container"></div>
                       </div>
-                      <div id="page-container"></div>
+
+                      <div id="tiling-splitter" data-axis="horizontal" data-split-open="false" role="separator" aria-orientation="vertical"></div>
+
+                      <div id="tiling-pane-secondary" class="agy-tiling-pane" data-tiling-pane="top" data-edge-right="" data-edge-bottom="" data-split-open="false"></div>
                     </div>
 
-                    <div id="tiling-splitter" data-axis="horizontal" data-split-open="false" role="separator" aria-orientation="vertical"></div>
-
-                    <div id="tiling-pane-secondary" class="agy-tiling-pane" data-tiling-pane="top" data-edge-right="" data-edge-bottom="" data-split-open="false"></div>
-                  </div>
-
-                  <div id="aux-panel-sash" class="agy-aux-sash" role="separator" aria-orientation="vertical" aria-label="Resize side panel"></div>
-                  <aside id="aux-side-panel-wrap" class="agy-aux-panel" aria-label="Auxiliary side panel"></aside>
-                </main>
+                    <div id="aux-panel-sash" class="agy-aux-sash" role="separator" aria-orientation="vertical" aria-label="Resize side panel"></div>
+                    <aside id="aux-side-panel-wrap" class="agy-aux-panel" aria-label="Auxiliary side panel"></aside>
+                  </main>
+                </div>
               </div>
             </div>
           </div>

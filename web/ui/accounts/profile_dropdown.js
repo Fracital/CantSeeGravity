@@ -170,33 +170,41 @@
       }
     }
 
+    let switching = false;
     async function selectAccount(accountId) {
+      if (switching) return false;
       const target = accounts.find((a) => a.id === accountId || a.email === accountId);
       if (!target) return false;
+      switching = true;
+      try {
+        if (window.csgAccountsApi &&
+            !window.csgAccountsApi._isProfileDropdownFallback &&
+            typeof window.csgAccountsApi.setPrimary === "function") {
+          window.csgAccountsApi.setPrimary(target.id);
+        }
+        if (window.agyAccountBridge && typeof window.agyAccountBridge.switchProfile === "function") {
+          try { await window.agyAccountBridge.switchProfile(target.id, { setPrimary: true }); } catch (_e) {}
+        }
 
-      if (window.csgAccountsApi && typeof window.csgAccountsApi.setPrimary === "function") {
-        window.csgAccountsApi.setPrimary(target.id);
-      }
-      if (window.agyAccountBridge && typeof window.agyAccountBridge.switchProfile === "function") {
-        try { await window.agyAccountBridge.switchProfile(target.id, { setPrimary: true }); } catch (_e) {}
-      }
+        for (const a of accounts) {
+          a.role = a.id === target.id ? "primary" : "rotation";
+        }
+        try { window.localStorage.setItem(STORAGE_KEY, target.id); } catch (_e) {}
 
-      for (const a of accounts) {
-        a.role = a.id === target.id ? "primary" : "rotation";
-      }
-      try { window.localStorage.setItem(STORAGE_KEY, target.id); } catch (_e) {}
+        syncTriggerUi(target);
+        renderMenu();
+        closeMenu();
 
-      syncTriggerUi(target);
-      renderMenu();
-      closeMenu();
-
-      if (opts && typeof opts.onSwitch === "function") {
-        opts.onSwitch(target);
+        if (opts && typeof opts.onSwitch === "function") {
+          opts.onSwitch(target);
+        }
+        window.dispatchEvent(new CustomEvent("csg:account:switched", {
+          detail: { accountId: target.id, email: target.email, displayName: target.displayName, provider: target.provider, shortTier: target.shortTier }
+        }));
+        return true;
+      } finally {
+        switching = false;
       }
-      window.dispatchEvent(new CustomEvent("csg:account:switched", {
-        detail: { accountId: target.id, email: target.email, displayName: target.displayName, provider: target.provider, shortTier: target.shortTier }
-      }));
-      return true;
     }
 
     function renderMenu() {
@@ -351,6 +359,7 @@
     /* Expose canonical window.csgAccountsApi backed by this single account list */
     if (!window.csgAccountsApi) {
       window.csgAccountsApi = {
+        _isProfileDropdownFallback: true,
         list: () => accounts.slice(),
         getActive,
         setPrimary: (id) => { selectAccount(id); return true; },

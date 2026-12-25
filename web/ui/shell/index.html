@@ -224,8 +224,10 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
 
                 <!-- 4. Left Sidebar: Nav + Projects + Conversations + Darcy Reed Ultra Footer (#316 items 4 & 5) -->
                 <div id="sidebar-pane-wrap" class="flex">
-                  <aside id="sidebar-pane" class="h-full w-full flex flex-col pb-2 bg-sidebar">
-                    <div id="sidebar-top-spacer" class="shrink-0 flex items-center pr-2" style="height: 40px;"></div>
+                  <aside id="sidebar-pane" role="navigation" aria-label="Sidebar" class="h-full w-full flex flex-col pb-2 bg-sidebar">
+                    <div id="sidebar-top-spacer" class="shrink-0 flex items-center pr-2" style="height: 40px;">
+                      <span id="sidebar-header-wordmark" data-testid="sidebar-header-wordmark" class="sr-only font-semibold truncate text-[15px]">Antigravity</span>
+                    </div>
 
                     <div class="px-2">
                       <nav id="sidebar-navigation-items" data-testid="sidebar-navigation-items" class="flex flex-col gap-1">
@@ -253,6 +255,7 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                       <div id="conversation-list-sidebar" data-testid="conversation-list-sidebar" class="relative w-full h-full overflow-y-auto overscroll-none outline-none px-2">
                         <div class="flex items-center justify-between select-none pl-2 py-1 pr-1">
                           <h2 id="projects-section-header" class="text-xs select-none m-0 text-muted-foreground font-medium">Projects</h2>
+                          <button type="button" data-testid="sidebar-add-project-button" aria-label="Create New Project" class="inline-flex items-center justify-center w-5 h-5 rounded-full text-muted-foreground hover:text-foreground hover:bg-sidebar-muted cursor-pointer"><svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-00" /></svg></button>
                         </div>
                         <div id="csg-projects-list" data-state-driven="1" class="flex flex-col gap-0.5 mb-3"></div>
 
@@ -267,6 +270,19 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                     <!-- 5. Sidebar Footer: @ui-accounts drop-in Darcy Reed Ultra profile row (#316 item 5, #325) -->
                     <div id="sidebar-footer" class="flex flex-col gap-px pt-2 px-2" style="border-top: 1px solid var(--border);">
                       <button
+  id="settings-button"
+  type="button"
+  data-testid="settings-button"
+  aria-label="Settings"
+  class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 group/sidebar-button @container/sidebar-button select-none font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted"
+  style="height: 32px;"
+>
+  <span class="shrink-0 flex items-center" aria-hidden="true">
+    <span class="flex shrink-0 [&_svg]:size-4"><svg width="16" height="16" fill="currentColor" aria-hidden="true"><use href="#csg-icon-70" /></svg></span>
+  </span>
+  <span class="truncate">Settings</span>
+</button>
+<button
   id="sidebar-account-footer-button"
   type="button"
   data-testid="sidebar-account-footer-button"
@@ -297,19 +313,24 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                   </aside>
                 </div>
 
-                <!-- 1px split spacer (no double border seam against #agy-home) -->
+                <!-- 8px invisible drag sash (parity/dom/live_dom.json #sidebar-sash) + 1px layout spacer -->
+                <div id="sidebar-sash" data-testid="sidebar-sash" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" class="absolute top-0 w-2 h-full cursor-col-resize z-10" style="left: 252px;"></div>
                 <div class="w-px shrink-0 h-full"></div>
+
+                <!-- Aux Pane Split Wrapper (#aux-pane-split) -->
+                <div id="aux-pane-split" class="relative flex flex-1 min-w-0 h-full">
 
                 <!-- Main Sheet -->
                 <div id="main-sheet" class="agy-sheet browser-hole-ancestor relative z-0 flex-1 flex flex-col min-w-0 min-h-0 overflow-x-clip h-full bg-transparent" style="padding-right: 8px; padding-bottom: 8px;">
-                  <!-- 2b. Right Header Controls: vertical dots, pencil, history clock, split panel (#316 item 2) -->
+                  <!-- 2b. Right Header Controls: service announcement slot + 5 utility icons -->
                   <div class="shrink-0 flex items-center justify-end pr-1" style="height: 40px;">
+                    <div id="titlebar-service-announcement-slot" class="flex-1 min-w-0 h-1"></div>
                     <div id="pane-titlebar-toolbar" data-testid="pane-titlebar-toolbar" class="agy-layout-vars flex items-center justify-end shrink-0 gap-1">
                       <button id="titlebar-more-actions" type="button" data-testid="titlebar-more-actions" aria-label="More actions" aria-haspopup="menu" aria-expanded="false" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-full bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
                         <svg width="17" height="17" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><use href="#csg-icon-04" /></svg>
                       </button>
                       <button id="titlebar-open-editor" type="button" data-testid="open-editor-single" aria-label="Open Editor" title="Open Editor" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-full bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer"><svg width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><path d="M290-290H550v-60H290v60Zm0-160H670v-60H290v60Zm0-160H670v-60H290v60ZM212.31-140Q182-140 161-161t-21-51.31V-747.69Q140-778 161-799t51.31-21H747.69Q778-820 799-799t21,51.31v535.38Q820-182 799-161t-51.31,21H212.31Zm0-60H747.69q4.62,0 8.46-3.85t3.85-8.46V-747.69q0-4.62-3.85-8.46T747.69-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85ZM200-760q0,0 0,3.46t0,8.85v535.38q0,5.39 0,8.85t0,3.46t0-3.46t0-8.85V-747.69q0-5.39 0-8.85t0-3.46Z"/></svg></button>
-                      <button id="titlebar-edit-button" type="button" data-testid="blunt-rotation-button" aria-label="Blunt Rotation" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-full bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                      <button id="titlebar-edit-button" type="button" data-testid="titlebar-extension-shortcut" aria-label="Hotbox" title="Hotbox" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-full bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" class="w-[18px] h-[18px] shrink-0 object-contain" viewBox="0 0 24 24" fill="none">
   <defs>
     <linearGradient id="jb-cone" x1="5" y1="19" x2="18" y2="6" gradientUnits="userSpaceOnUse">
@@ -366,6 +387,8 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                     <!-- 6. NewRun Composer Dock with 1:1 main.js snow + frost canvas, main branch chip, mic icon, red circular send button -->
                     <div id="csg-slot-composer" class="relative z-[2] shrink-0 w-full flex flex-col items-center px-4 pb-6">
                       <div class="csg-composer-wrap">
+                        <button id="csg-composer-seasonal-hat" type="button" aria-label="Holiday gift" data-seasonal-hat="false" hidden class="absolute left-0 top-0 cursor-pointer select-none rounded-xl border-0 bg-transparent p-0 z-[5]"></button>
+                        <div data-role="csg-composer-holiday-notice" role="region" aria-label="Holiday reset gift" class="relative overflow-hidden" hidden></div>
                         <div id="csg-composer-workspace-bar" data-only-destination="NewRun" class="csg-workspace-bar flex items-center gap-1 px-2 pb-1.5 text-xs text-secondary-foreground">
                           <button id="csg-workspace-picker" type="button" aria-label="Select project" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer">
                             <svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-76" /></svg>
@@ -378,7 +401,7 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                             <svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-77" /></svg>
                           </button>
                         </div>
-                        <div class="relative w-full surface-composer">
+                        <div id="antigravity.agentSidePanelInputBox" class="relative w-full surface-composer">
                           <div data-testid="holiday-snow-overlay" data-context-fraction="0.50" class="pointer-events-none absolute inset-0 z-[2]">
                             <canvas id="csg-snow-canvas" width="800" height="124" aria-hidden="true" style="position: absolute; left: -16px; top: -101px; width: calc(100% + 32px); height: 124px; pointer-events: none; z-index: 2;"></canvas>
                             <button type="button" data-testid="holiday-frost-dismiss-button" aria-label="Turn off snow" style="top: var(--snow-dismiss-top, -97px); right: -12px;" class="csg-snow-dismiss-btn absolute z-[3] flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-sm transition-[opacity,background-color] duration-150 hover:bg-secondary hover:text-foreground focus:pointer-events-auto focus:opacity-100 focus-visible:outline-none pointer-events-none opacity-0"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg></button>
@@ -422,6 +445,8 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                     <div class="agy-layout-vars shrink-0 flex items-center gap-0.5 border-b pl-1.5" style="height: 40px; border-color: var(--border);"></div>
                     <div id="csg-slot-aux" class="flex-grow basis-0 overflow-hidden"></div>
                   </aside>
+                </div>
+
                 </div>
 
               </div>

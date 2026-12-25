@@ -503,6 +503,7 @@ async function main() {
           const r = menu.getBoundingClientRect();
           const cs = getComputedStyle(menu);
           const items = Array.from(menu.querySelectorAll('.agy-m3-account-item, .agy-account-menu-item, [role="menuitem"], [role="menuitemradio"], button'));
+          const radioItems = Array.from(menu.querySelectorAll('[role="menuitemradio"]'));
           const firstItemRect = items[0] ? items[0].getBoundingClientRect() : null;
           menuInfo = {
             open: r.width > 0 && r.height > 0 && cs.display !== "none" && cs.visibility !== "hidden",
@@ -510,6 +511,7 @@ async function main() {
             w: Math.round(r.width),
             h: Math.round(r.height),
             itemCount: items.length,
+            radioCount: radioItems.length,
             borderWidth: cs.borderTopWidth,
             paddingTop: cs.paddingTop,
             radius: cs.borderTopLeftRadius,
@@ -880,9 +882,9 @@ async function main() {
     "pfp_dropdown_open_switch",
     "@ui-sidebar @ui-accounts",
     "parity/css/stylesheets/live.css:245-305,4011-4015 + master #786 item 2",
-    "menu open=true itemCount>=1",
-    `pfpFound=${Boolean(w7.pfpPre?.found)} open=${Boolean(mi.open)} id=${mi.id || ""} items=${mi.itemCount || 0} size=${mi.w || 0}x${mi.h || 0}`,
-    Boolean(mi.open && mi.itemCount >= 1)
+    "menu open=true radios=5",
+    `pfpFound=${Boolean(w7.pfpPre?.found)} open=${Boolean(mi.open)} id=${mi.id || ""} radios=${mi.radioCount || 0} totalItems=${mi.itemCount || 0} size=${mi.w || 0}x${mi.h || 0}`,
+    Boolean(mi.open && (mi.radioCount || 0) === 5)
   );
 
   // 24. Menu dropdown thickness parity (#786 item 3)

@@ -62,6 +62,7 @@
   window.addEventListener("beforeinstallprompt", (ev) => {
     ev.preventDefault();
     deferredPrompt = ev;
+    inFlightPromise = null;
     syncButtons();
   });
 
@@ -100,6 +101,7 @@
       if (deferredPrompt && typeof deferredPrompt.prompt === "function") {
         const promptEv = deferredPrompt;
         deferredPrompt = null;
+        lastResult = { outcome: "prompted", prompted: true };
         await promptEv.prompt();
         let choice = null;
         try {

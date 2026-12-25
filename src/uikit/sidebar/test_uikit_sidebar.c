@@ -33,7 +33,7 @@ int main(void) {
 		fprintf(stderr, "FAIL surface name\n");
 		return 1;
 	}
-	if (s->node_count != 93u || s->token_count != 41u || s->event_count != 28u) {
+	if (s->node_count != 95u || s->token_count != 41u || s->event_count != 28u) {
 		fprintf(stderr, "FAIL counts: nodes=%zu tokens=%zu events=%zu\n",
 		        s->node_count, s->token_count, s->event_count);
 		return 1;
@@ -43,10 +43,10 @@ int main(void) {
 	if (assert_rect("sidebar-pane", CSG_SIDEBAR_NODE_PANE, 0.0f, 0.0f, 256.0f, 983.0f) ||
 	    assert_rect("sidebar-toggle", CSG_SIDEBAR_NODE_TOGGLE, 196.5f, 7.75f, 24.5f, 24.5f) ||
 	    assert_rect("sidebar-navigation-items", CSG_SIDEBAR_NODE_NAV_ITEMS, 7.0f, 40.0f, 242.0f, 103.0f) ||
-	    assert_rect("customize-sidebar-button", CSG_SIDEBAR_NODE_CUSTOMIZE_BTN, 227.5f, 168.25f, 17.5f, 17.5f) ||
-	    assert_rect("sidebar-add-project-button", CSG_SIDEBAR_NODE_ADD_PROJECT_BTN, 206.5f, 168.25f, 17.5f, 17.5f) ||
-	    assert_rect("projects-section-header", CSG_SIDEBAR_NODE_PROJECTS_HEADER, 7.0f, 165.0f, 242.0f, 24.0f) ||
-	    assert_rect("conversations-add-button", CSG_SIDEBAR_NODE_CONVERSATIONS_ADD_BTN, 227.5f, 230.75f, 17.5f, 17.5f) ||
+	    assert_rect("customize-sidebar-button", CSG_SIDEBAR_NODE_CUSTOMIZE_BTN, 217.5f, 168.25f, 17.5f, 17.5f) ||
+	    assert_rect("sidebar-add-project-button", CSG_SIDEBAR_NODE_ADD_PROJECT_BTN, 196.5f, 168.25f, 17.5f, 17.5f) ||
+	    assert_rect("projects-section-header", CSG_SIDEBAR_NODE_PROJECTS_HEADER, 7.0f, 165.0f, 232.0f, 24.0f) ||
+	    assert_rect("conversations-add-button", CSG_SIDEBAR_NODE_CONVERSATIONS_ADD_BTN, 217.5f, 230.75f, 17.5f, 17.5f) ||
 	    assert_rect("settings-button", CSG_SIDEBAR_NODE_BTN_SETTINGS, 7.0f, 944.0f, 242.0f, 32.0f) ||
 	    assert_rect("sidebar-sash", CSG_SIDEBAR_NODE_SASH, 252.5f, 0.0f, 8.0f, 983.0f) ||
 	    assert_rect("toggle-aux-sidebar", CSG_SIDEBAR_NODE_AUX_TOGGLE, 1797.5f, 7.25f, 24.5f, 24.5f)) {

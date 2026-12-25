@@ -8,7 +8,7 @@ Verdicts: identical=41, differing=0, missing=0
 
 | Pair | Seat | C Nodes | JS Nodes | Node Diff (C-only / JS-only) | Event Diff (unmatched/C) | Token Diff (missing/val/gt) | Worst Geom Delta (px) | Verdict |
 | --- | --- | ---: | ---: | --- | --- | --- | ---: | --- |
-| accounts | @ui-accounts | 64 | 71 | 0 / 0 | 0 / 28 | 0 / 0 / 0 | 0.5 | identical |
+| accounts | @ui-accounts | 65 | 72 | 0 / 0 | 0 / 28 | 0 / 0 / 0 | 0.5 | identical |
 | agents | @ui-agents | 52 | 57 | 0 / 0 | 0 / 20 | 0 / 0 / 0 | 0 | identical |
 | assets | @ui-assets | 0 | 0 | 0 / 0 | 0 / 0 | 0 / 0 / 0 | n/a | identical |
 | automations | @ui-automations | 77 | 77 | 0 / 0 | 0 / 22 | 0 / 0 / 0 | 0 | identical |
@@ -25,7 +25,7 @@ Verdicts: identical=41, differing=0, missing=0
 | dialogs | @ui-dialogs | 39 | 39 | 0 / 0 | 0 / 12 | 0 / 0 / 0 | 0 | identical |
 | editor | @ui-editor | 34 | 34 | 0 / 0 | 0 / 18 | 0 / 0 / 0 | 0.05 | identical |
 | footer | @ui-footer | 48 | 48 | 0 / 0 | 0 / 21 | 0 / 0 / 0 | 0.01 | identical |
-| grid | @ui-grid | 36 | 36 | 0 / 0 | 0 / 10 | 0 / 0 / 0 | 0 | identical |
+| grid | @ui-grid | 37 | 37 | 0 / 0 | 0 / 10 | 0 / 0 / 0 | 0 | identical |
 | grid-a | @ui-grid-a | 68 | 68 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0.01 | identical |
 | grid-b | @ui-grid-b | 48 | 48 | 0 / 0 | 0 / 20 | 0 / 0 / 0 | 0.01 | identical |
 | header | @ui-header | 36 | 36 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
@@ -42,10 +42,10 @@ Verdicts: identical=41, differing=0, missing=0
 | orchestrator | @orchestrator | 20 | 20 | 0 / 0 | 0 / 4 | 0 / 0 / 0 | 0.64 | identical |
 | pwa | @ui-pwa | 4 | 4 | 0 / 0 | 0 / 1 | 0 / 0 / 0 | 0 | identical |
 | settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 0 | identical |
-| shell | @ui-shell | 104 | 104 | 0 / 0 | 0 / 9 | 0 / 0 / 0 | 1 | identical |
+| shell | @ui-shell | 112 | 112 | 0 / 0 | 0 / 10 | 0 / 0 / 0 | 1 | identical |
 | shortcut-runtime | @shortcut-runtime | 1 | 1 | 0 / 0 | 0 / 127 | 0 / 0 / 0 | 0 | identical |
 | shortcuts | @ui-shortcuts | 16 | 16 | 0 / 0 | 0 / 114 | 0 / 0 / 0 | 1 | identical |
-| sidebar | @ui-sidebar | 93 | 93 | 0 / 0 | 0 / 28 | 0 / 0 / 0 | 0 | identical |
+| sidebar | @ui-sidebar | 95 | 95 | 0 / 0 | 0 / 28 | 0 / 0 / 0 | 0 | identical |
 | sidebar-port | @sidebar-port | 60 | 60 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0.01 | identical |
 | tabstrip-port | @tabstrip-port | 11 | 11 | 0 / 0 | 0 / 8 | 0 / 0 / 0 | 0 | identical |
 | terminal | @ui-terminal | 30 | 30 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 0 | identical |

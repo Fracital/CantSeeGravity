@@ -1,5 +1,18 @@
-<!-- Drop-in Sidebar Account Footer Row (replaces Settings gear button in #sidebar-footer) -->
-<!-- Grounded in parity/css/stylesheets/live.css:3969-4097 (#agy-sidebar-profile-bar), parity/dom/geometry.json (8,943 240x32), and darcy-avatar.8e9769ba.png -->
+<!-- Drop-in Sidebar Footer: #settings-button sibling + #sidebar-account-footer-button -->
+<!-- Grounded in parity/dom/geometry.json[744] (Settings 8,943 240x32), parity/css/stylesheets/live.css:3960-4097 (#agy-sidebar-profile-bar), and darcy-avatar.8e9769ba.png -->
+<button
+  id="settings-button"
+  type="button"
+  data-testid="settings-button"
+  aria-label="Settings"
+  class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 group/sidebar-button @container/sidebar-button select-none font-normal rounded-lg py-1.5 w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted"
+  style="height: 32px;"
+>
+  <span class="shrink-0 flex items-center" aria-hidden="true">
+    <span class="flex shrink-0 [&_svg]:size-4"><svg width="16" height="16" fill="currentColor" aria-hidden="true"><use href="#csg-icon-70" /></svg></span>
+  </span>
+  <span class="truncate">Settings</span>
+</button>
 <button
   id="sidebar-account-footer-button"
   type="button"

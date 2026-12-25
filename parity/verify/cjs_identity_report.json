@@ -16,15 +16,15 @@
       "c_file": "src/uikit/accounts/csg_uikit_accounts.c",
       "js_dir": "web/ui/accounts",
       "js_entry": "web/ui/accounts/index.html",
-      "c_node_count": 64,
-      "js_node_count": 71,
+      "c_node_count": 65,
+      "js_node_count": 72,
       "c_token_count": 22,
       "js_token_count": 23,
       "c_event_count": 28,
       "node_diff": {
         "c_only": [],
         "js_only": [],
-        "matched": 64
+        "matched": 65
       },
       "event_diff": {
         "c_unmatched": [],
@@ -3940,15 +3940,15 @@
       "c_file": "src/uikit/grid/csg_uikit_grid.c",
       "js_dir": "web/ui/grid",
       "js_entry": "web/ui/grid/index.html",
-      "c_node_count": 36,
-      "js_node_count": 36,
+      "c_node_count": 37,
+      "js_node_count": 37,
       "c_token_count": 20,
       "js_token_count": 28,
       "c_event_count": 10,
       "node_diff": {
         "c_only": [],
         "js_only": [],
-        "matched": 36
+        "matched": 37
       },
       "event_diff": {
         "c_unmatched": [],
@@ -3961,7 +3961,7 @@
         "gt_mismatch": []
       },
       "geometry_diff": {
-        "matched_nodes": 36,
+        "matched_nodes": 37,
         "worst_delta": 0,
         "worst_node": {
           "dom_id": "root",
@@ -7818,20 +7818,20 @@
       "c_file": "src/uikit/shell/csg_uikit_shell.c",
       "js_dir": "web/ui/shell",
       "js_entry": "web/ui/shell/index.html",
-      "c_node_count": 104,
-      "js_node_count": 104,
+      "c_node_count": 112,
+      "js_node_count": 112,
       "c_token_count": 41,
       "js_token_count": 414,
-      "c_event_count": 9,
+      "c_event_count": 10,
       "node_diff": {
         "c_only": [],
         "js_only": [],
-        "matched": 104
+        "matched": 112
       },
       "event_diff": {
         "c_unmatched": [],
         "js_listener_count": 19,
-        "matched": 9
+        "matched": 10
       },
       "token_diff": {
         "c_only_vs_js": [],
@@ -7839,7 +7839,7 @@
         "gt_mismatch": []
       },
       "geometry_diff": {
-        "matched_nodes": 104,
+        "matched_nodes": 112,
         "worst_delta": 1,
         "worst_node": {
           "dom_id": "sidebar-account-tier",
@@ -7884,6 +7884,29 @@
               1,
               0,
               -0.62,
+              0
+            ],
+            "max_delta": 1
+          },
+          {
+            "dom_id": "sidebar-header-wordmark",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:565",
+            "c_rect": [
+              0,
+              55,
+              1,
+              1
+            ],
+            "js_rect": [
+              -1,
+              55.5,
+              1,
+              1
+            ],
+            "delta": [
+              -1,
+              0.5,
+              0,
               0
             ],
             "max_delta": 1
@@ -8016,29 +8039,6 @@
               0,
               36,
               1829,
-              947
-            ],
-            "delta": [
-              0,
-              0,
-              0,
-              0
-            ],
-            "max_delta": 0
-          },
-          {
-            "dom_id": "sidebar-pane",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:45",
-            "c_rect": [
-              0,
-              36,
-              256,
-              947
-            ],
-            "js_rect": [
-              0,
-              36,
-              256,
               947
             ],
             "delta": [
@@ -8386,15 +8386,15 @@
       "c_file": "src/uikit/sidebar/csg_uikit_sidebar.c",
       "js_dir": "web/ui/sidebar",
       "js_entry": "web/ui/sidebar/index.html",
-      "c_node_count": 93,
-      "js_node_count": 93,
+      "c_node_count": 95,
+      "js_node_count": 95,
       "c_token_count": 41,
       "js_token_count": 394,
       "c_event_count": 28,
       "node_diff": {
         "c_only": [],
         "js_only": [],
-        "matched": 93
+        "matched": 95
       },
       "event_diff": {
         "c_unmatched": [],

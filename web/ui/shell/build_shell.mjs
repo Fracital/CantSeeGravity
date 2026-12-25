@@ -157,8 +157,10 @@ ${tabsHtml}
 
                 <!-- 4. Left Sidebar: Nav + Projects + Conversations + Darcy Reed Ultra Footer (#316 items 4 & 5) -->
                 <div id="sidebar-pane-wrap" class="flex">
-                  <aside id="sidebar-pane" class="h-full w-full flex flex-col pb-2 bg-sidebar">
-                    <div id="sidebar-top-spacer" class="shrink-0 flex items-center pr-2" style="height: 40px;"></div>
+                  <aside id="sidebar-pane" role="navigation" aria-label="Sidebar" class="h-full w-full flex flex-col pb-2 bg-sidebar">
+                    <div id="sidebar-top-spacer" class="shrink-0 flex items-center pr-2" style="height: 40px;">
+                      <span id="sidebar-header-wordmark" data-testid="sidebar-header-wordmark" class="sr-only font-semibold truncate text-[15px]">Antigravity</span>
+                    </div>
 
                     <div class="px-2">
                       <nav id="sidebar-navigation-items" data-testid="sidebar-navigation-items" class="flex flex-col gap-1">
@@ -186,6 +188,7 @@ ${tabsHtml}
                       <div id="conversation-list-sidebar" data-testid="conversation-list-sidebar" class="relative w-full h-full overflow-y-auto overscroll-none outline-none px-2">
                         <div class="flex items-center justify-between select-none pl-2 py-1 pr-1">
                           <h2 id="projects-section-header" class="text-xs select-none m-0 text-muted-foreground font-medium">Projects</h2>
+                          <button type="button" data-testid="sidebar-add-project-button" aria-label="Create New Project" class="inline-flex items-center justify-center w-5 h-5 rounded-full text-muted-foreground hover:text-foreground hover:bg-sidebar-muted cursor-pointer">${iconUse("csg-icon-00", 14)}</button>
                         </div>
                         <div id="csg-projects-list" data-state-driven="1" class="flex flex-col gap-0.5 mb-3"></div>
 
@@ -204,19 +207,24 @@ ${tabsHtml}
                   </aside>
                 </div>
 
-                <!-- 1px split spacer (no double border seam against #agy-home) -->
+                <!-- 8px invisible drag sash (parity/dom/live_dom.json #sidebar-sash) + 1px layout spacer -->
+                <div id="sidebar-sash" data-testid="sidebar-sash" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" class="absolute top-0 w-2 h-full cursor-col-resize z-10" style="left: 252px;"></div>
                 <div class="w-px shrink-0 h-full"></div>
+
+                <!-- Aux Pane Split Wrapper (#aux-pane-split) -->
+                <div id="aux-pane-split" class="relative flex flex-1 min-w-0 h-full">
 
                 <!-- Main Sheet -->
                 <div id="main-sheet" class="agy-sheet browser-hole-ancestor relative z-0 flex-1 flex flex-col min-w-0 min-h-0 overflow-x-clip h-full bg-transparent" style="padding-right: 8px; padding-bottom: 8px;">
-                  <!-- 2b. Right Header Controls: vertical dots, pencil, history clock, split panel (#316 item 2) -->
+                  <!-- 2b. Right Header Controls: service announcement slot + 5 utility icons -->
                   <div class="shrink-0 flex items-center justify-end pr-1" style="height: 40px;">
+                    <div id="titlebar-service-announcement-slot" class="flex-1 min-w-0 h-1"></div>
                     <div id="pane-titlebar-toolbar" data-testid="pane-titlebar-toolbar" class="agy-layout-vars flex items-center justify-end shrink-0 gap-1">
                       <button id="titlebar-more-actions" type="button" data-testid="titlebar-more-actions" aria-label="More actions" aria-haspopup="menu" aria-expanded="false" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-full bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
                         ${iconUse("csg-icon-71", 17, "pointer-events-none outline-none")}
                       </button>
                       ${openEditorButtonHtml}
-                      <button id="titlebar-edit-button" type="button" data-testid="blunt-rotation-button" aria-label="Blunt Rotation" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-full bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                      <button id="titlebar-edit-button" type="button" data-testid="titlebar-extension-shortcut" aria-label="Hotbox" title="Hotbox" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-full bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
                         ${jointIconSvg}
                       </button>
                       <button id="titlebar-history-button" type="button" aria-label="History" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-full bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
@@ -242,6 +250,8 @@ ${tabsHtml}
                     <!-- 6. NewRun Composer Dock with 1:1 main.js snow + frost canvas, main branch chip, mic icon, red circular send button -->
                     <div id="csg-slot-composer" class="relative z-[2] shrink-0 w-full flex flex-col items-center px-4 pb-6">
                       <div class="csg-composer-wrap">
+                        <button id="csg-composer-seasonal-hat" type="button" aria-label="Holiday gift" data-seasonal-hat="false" hidden class="absolute left-0 top-0 cursor-pointer select-none rounded-xl border-0 bg-transparent p-0 z-[5]"></button>
+                        <div data-role="csg-composer-holiday-notice" role="region" aria-label="Holiday reset gift" class="relative overflow-hidden" hidden></div>
                         <div id="csg-composer-workspace-bar" data-only-destination="NewRun" class="csg-workspace-bar flex items-center gap-1 px-2 pb-1.5 text-xs text-secondary-foreground">
                           <button id="csg-workspace-picker" type="button" aria-label="Select project" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer">
                             ${iconUse("csg-icon-76", 14)}
@@ -254,7 +264,7 @@ ${tabsHtml}
                             ${iconUse("csg-icon-79", 14)}
                           </button>
                         </div>
-                        <div class="relative w-full surface-composer">
+                        <div id="antigravity.agentSidePanelInputBox" class="relative w-full surface-composer">
                           <div data-testid="holiday-snow-overlay" data-context-fraction="0.50" class="pointer-events-none absolute inset-0 z-[2]">
                             <canvas id="csg-snow-canvas" width="800" height="124" aria-hidden="true" style="position: absolute; left: -16px; top: -101px; width: calc(100% + 32px); height: 124px; pointer-events: none; z-index: 2;"></canvas>
                             <button type="button" data-testid="holiday-frost-dismiss-button" aria-label="Turn off snow" style="top: var(--snow-dismiss-top, -97px); right: -12px;" class="csg-snow-dismiss-btn absolute z-[3] flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-sm transition-[opacity,background-color] duration-150 hover:bg-secondary hover:text-foreground focus:pointer-events-auto focus:opacity-100 focus-visible:outline-none pointer-events-none opacity-0"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg></button>
@@ -298,6 +308,8 @@ ${tabsHtml}
                     <div class="agy-layout-vars shrink-0 flex items-center gap-0.5 border-b pl-1.5" style="height: 40px; border-color: var(--border);"></div>
                     <div id="csg-slot-aux" class="flex-grow basis-0 overflow-hidden"></div>
                   </aside>
+                </div>
+
                 </div>
 
               </div>

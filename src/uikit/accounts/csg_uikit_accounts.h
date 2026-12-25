@@ -174,7 +174,9 @@ enum {
 	CSG_ACCT_NODE_SIDEBAR_FOOTER_TIER   = 62,
 	CSG_ACCT_NODE_SIDEBAR_FOOTER_CHEVRON = 63,
 	/* Profile dropdown popup menu (#agy-account-menu, live.css:4144, hidden until PFP clicked) */
-	CSG_ACCT_NODE_ACCOUNT_MENU          = 64
+	CSG_ACCT_NODE_ACCOUNT_MENU          = 64,
+	/* Sidebar footer Settings button sibling (#settings-button, parity/dom/geometry.json[744]) */
+	CSG_ACCT_NODE_SETTINGS_BTN          = 65
 };
 
 /* Event handler IDs (8001..8024 reserved for accounts surface) */

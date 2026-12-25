@@ -135,9 +135,15 @@ static const csg_uikit_node_t k_grid_nodes[] = {
 		"flex-1 flex min-w-0 min-h-0", "",
 		257.0f, 0.0f, 1572.0f, 983.0f, 0, 0
 	},
+	/* geom[757] aux-pane-split wrapping main sheet (1572x983 at x=257) */
+	{
+		CSG_GRID_NODE_AUX_PANE_SPLIT, CSG_GRID_NODE_MAIN_SHEET_WRAP, "div", "aux-pane-split",
+		"relative flex w-full h-full outline-none", "",
+		257.0f, 0.0f, 1572.0f, 983.0f, 0, 0
+	},
 	/* geom[756] agy-sheet */
 	{
-		CSG_GRID_NODE_MAIN_SHEET, CSG_GRID_NODE_MAIN_SHEET_WRAP, "main", "agy-sheet",
+		CSG_GRID_NODE_MAIN_SHEET, CSG_GRID_NODE_AUX_PANE_SPLIT, "main", "agy-sheet",
 		"agy-sheet browser-hole-ancestor relative z-0 flex-1 flex min-w-0 min-h-0 overflow-hidden", "",
 		257.0f, 0.0f, 1572.0f, 983.0f, 0, 0
 	},

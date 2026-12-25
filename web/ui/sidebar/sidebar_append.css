@@ -104,10 +104,12 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
   display: none;
 }
 
-/* Captured scroll fade mask on data-testid="conversation-list-sidebar" */
+/* Captured scroll fade mask and thin scrollbar on data-testid="conversation-list-sidebar" */
 [data-testid="conversation-list-sidebar"] {
   mask-image: linear-gradient(black calc(100% - 32px), transparent);
   -webkit-mask-image: linear-gradient(black calc(100% - 32px), transparent);
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
 }
 
 .csg-sidebar-nav-btn {

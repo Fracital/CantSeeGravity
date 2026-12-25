@@ -80,31 +80,22 @@ wasm:
 	if [ -f web/ui/accounts/profile_dropdown.js ]; then cp web/ui/accounts/profile_dropdown.js dist/web/; fi
 	if [ -f web/ui/brand/pwa_install.js ]; then cp web/ui/brand/pwa_install.js dist/web/; fi
 	if [ -f web/ui/pwa/manifest.webmanifest ]; then \
-		mkdir -p dist/web/brand dist/web/pwa; \
+		rm -rf dist/web/brand/icons dist/web/brand/manifest.webmanifest; \
+		mkdir -p dist/web/pwa/icons; \
 		cp web/ui/pwa/manifest.webmanifest dist/web/manifest.webmanifest; \
-		cp web/ui/pwa/manifest.webmanifest dist/web/brand/manifest.webmanifest; \
 		cp web/ui/pwa/manifest.webmanifest dist/web/pwa/manifest.webmanifest; \
+		if [ -f web/ui/pwa/pwa_install.js ]; then cp web/ui/pwa/pwa_install.js dist/web/pwa/; fi; \
+		if [ -f web/ui/pwa/pwa_install.css ]; then cp web/ui/pwa/pwa_install.css dist/web/pwa/; fi; \
+		if [ -d web/ui/pwa/icons ]; then cp -r web/ui/pwa/icons/. dist/web/pwa/icons/; fi; \
+		if [ -f web/ui/pwa/icons/favicon.ico ]; then cp web/ui/pwa/icons/favicon.ico dist/web/favicon.ico; fi; \
+		if [ -f web/ui/pwa/icons/apple-touch-icon.png ]; then cp web/ui/pwa/icons/apple-touch-icon.png dist/web/apple-touch-icon.png; fi; \
 	elif [ -f web/ui/brand/manifest.webmanifest ]; then \
-		mkdir -p dist/web/brand; \
+		mkdir -p dist/web/brand/icons; \
 		cp web/ui/brand/manifest.webmanifest dist/web/manifest.webmanifest; \
 		cp web/ui/brand/manifest.webmanifest dist/web/brand/manifest.webmanifest; \
-	fi
-	if [ -d web/ui/pwa/icons ]; then \
-		mkdir -p dist/web/pwa/icons dist/web/brand/icons; \
-		cp -r web/ui/pwa/icons/. dist/web/pwa/icons/; \
-		cp -r web/ui/pwa/icons/. dist/web/brand/icons/; \
-	fi
-	if [ -d web/ui/brand/icons ]; then \
-		mkdir -p dist/web/brand/icons; \
-		cp -r web/ui/brand/icons/. dist/web/brand/icons/; \
+		if [ -d web/ui/brand/icons ]; then cp -r web/ui/brand/icons/. dist/web/brand/icons/; fi; \
 		if [ -f web/ui/brand/icons/icon.ico ]; then cp web/ui/brand/icons/icon.ico dist/web/favicon.ico; fi; \
-		if [ -f web/ui/brand/icons/apple-touch-icon.png ]; then \
-			cp web/ui/brand/icons/apple-touch-icon.png dist/web/apple-touch-icon.png; \
-		elif [ -f web/ui/brand/icons/antigravity-192x192.png ]; then \
-			cp web/ui/brand/icons/antigravity-192x192.png dist/web/apple-touch-icon.png; \
-		elif [ -f web/ui/brand/icons/icon.png ]; then \
-			cp web/ui/brand/icons/icon.png dist/web/apple-touch-icon.png; \
-		fi; \
+		if [ -f web/ui/brand/icons/apple-touch-icon.png ]; then cp web/ui/brand/icons/apple-touch-icon.png dist/web/apple-touch-icon.png; fi; \
 	fi
 	if [ -f web/ui/brand/brand-sprite.svg ]; then \
 		mkdir -p dist/web/brand; \

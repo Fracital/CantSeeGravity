@@ -219,7 +219,7 @@ html[data-agy-hide-secondary-sidebar="1"] .agy-layout-vars {
   overflow: hidden;
 }
 
-/* Conversation list virtualized viewport (geom[37] 256x753 at 0,169) */
+/* Conversation list virtualized viewport (geom[37] 256x753 at 0,169; live.css:716,2915,3324) */
 #conversation-list-sidebar {
   position: relative;
   width: 100%;
@@ -228,13 +228,23 @@ html[data-agy-hide-secondary-sidebar="1"] .agy-layout-vars {
   overflow-y: auto;
   overscroll-behavior: none;
   outline: none;
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  scrollbar-color: rgb(255 255 255 / 0.16) transparent;
   mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent);
   -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent);
 }
 
-#conversation-list-sidebar::-webkit-scrollbar {
-  display: none;
+#conversation-list-sidebar::-webkit-scrollbar,
+#page-container::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+#conversation-list-sidebar::-webkit-scrollbar-thumb,
+#page-container::-webkit-scrollbar-thumb {
+  background-color: rgb(255 255 255 / 0.16);
+  border-radius: 9999px;
 }
 
 .agy-virtual-canvas {
@@ -550,6 +560,17 @@ html[data-agy-hide-secondary-sidebar="1"] .agy-layout-vars {
   min-height: 0;
 }
 
+.agy-aux-pane-split {
+  position: relative;
+  display: flex;
+  flex: 1 1 0%;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  outline: none;
+}
+
 .agy-sheet {
   position: relative;
   z-index: 0;
@@ -662,6 +683,9 @@ html[data-agy-hide-secondary-sidebar="1"] .agy-layout-vars {
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  scrollbar-color: rgb(255 255 255 / 0.16) transparent;
   padding: 24px;
 }
 

@@ -443,6 +443,12 @@ static const csg_uikit_node_t k_accounts_nodes[] = {
 		CSG_ACCT_NODE_ACCOUNT_MENU, CSG_ACCT_NODE_ROOT, "div", "agy-account-menu",
 		"agy-account-menu rounded-xl border border-card-border bg-card",
 		NULL, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0
+	},
+	/* 65: Sidebar footer Settings button sibling (CAPTURED: parity/dom/geometry.json[744] via sidebar_footer.html) */
+	{
+		CSG_ACCT_NODE_SETTINGS_BTN, CSG_ACCT_NODE_ROOT, "button", "settings-button",
+		"agy-button agy-button-custom inline-flex items-center rounded-lg py-1.5 w-full bg-transparent text-foreground hover:bg-sidebar-muted",
+		"Settings", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0
 	}
 };
 

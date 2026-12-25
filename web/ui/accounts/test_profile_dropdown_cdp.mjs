@@ -12,7 +12,7 @@ const TEST_PAGE = `<!DOCTYPE html>
 <html lang="en" class="dark">
 <head><meta charset="utf-8"><style>
 html,body{margin:0;padding:0;width:1829px;height:983px;background:#0c1f17;color:#fff;font-family:system-ui,sans-serif;}
-#sidebar-footer{position:fixed;left:8px;top:943px;width:240px;height:32px;}
+#sidebar-footer{position:fixed;left:8px;top:907px;width:240px;height:68px;display:flex;flex-direction:column;gap:2px;}
 </style></head>
 <body>
   <div id="sidebar-footer">${FOOTER_HTML}</div>
@@ -79,8 +79,12 @@ const ws = new WebSocket(pageTarget.webSocketDebuggerUrl);
 await new Promise((r) => ws.addEventListener("open", r));
 let seq = 1;
 const pending = new Map();
+const exceptions = [];
 ws.addEventListener("message", (ev) => {
   const msg = JSON.parse(ev.data);
+  if (msg.method === "Runtime.exceptionThrown") {
+    exceptions.push(msg.params?.exceptionDetails?.text || "exception");
+  }
   if (msg.id && pending.has(msg.id)) {
     const { resolve, reject } = pending.get(msg.id);
     pending.delete(msg.id);
@@ -108,6 +112,7 @@ async function cdpClick(x, y) {
 
 try {
   await send("Page.enable");
+  await send("Runtime.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1829, height: 983, deviceScaleFactor: 1, mobile: false });
   await new Promise((r) => setTimeout(r, 400));
 
@@ -158,12 +163,21 @@ try {
     throw new Error("Account switch failed: " + JSON.stringify(after));
   }
 
+  if (exceptions.length > 0) {
+    throw new Error("Uncaught runtime exceptions: " + JSON.stringify(exceptions));
+  }
+
   console.log(
-    `PASS test_profile_dropdown_cdp items=${menuInfo.items.length} menu_rect=(${Math.round(menuInfo.rect.x)},${Math.round(menuInfo.rect.y)},${Math.round(menuInfo.rect.w)}x${Math.round(menuInfo.rect.h)}) in_elementsFromPoint=${menuInfo.inElementsFromPoint} switched="${pfpRect.name} -> ${after.name}" pfp_alt="${after.alt}"`
+    `PASS test_profile_dropdown_cdp items=${menuInfo.items.length} menu_rect=(${Math.round(menuInfo.rect.x)},${Math.round(menuInfo.rect.y)},${Math.round(menuInfo.rect.w)}x${Math.round(menuInfo.rect.h)}) in_elementsFromPoint=${menuInfo.inElementsFromPoint} switched="${pfpRect.name} -> ${after.name}" pfp_alt="${after.alt}" exceptions=0`
   );
-} finally {
   ws.close();
   chrome.kill("SIGKILL");
   server.close();
   process.exit(0);
+} catch (err) {
+  console.error(err);
+  ws.close();
+  chrome.kill("SIGKILL");
+  server.close();
+  process.exit(1);
 }

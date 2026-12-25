@@ -422,6 +422,16 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
   color: #a7a39a !important;
 }
 
+/* Thin stable scrollbars matching parity/css/stylesheets/live.css:716,2915,3324 */
+#conversation-list-sidebar {
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+
+#home-scroll {
+  scrollbar-width: thin;
+}
+
 /* Circular icon-only buttons matching computed_styles.json (9999px) */
 #nav-back-button,
 #nav-forward-button,
