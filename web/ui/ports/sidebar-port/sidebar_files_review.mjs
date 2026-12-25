@@ -55,7 +55,7 @@ export function renderFileTreeInto(doc, container, entries, onSelectFile) {
   for (const entry of entries) {
     const row = doc.createElement("button");
     row.setAttribute("type", "button");
-    row.setAttribute("data-testid", "sidebar-file-row");
+    row.setAttribute("data-sbp-role", "sidebar-file-row");
     row.setAttribute("data-file-path", entry.path);
     row.setAttribute("data-file-kind", entry.kind);
     row.textContent = `${entry.kind === "dir" ? "[dir] " : ""}${entry.path}`;
@@ -74,7 +74,7 @@ export function renderDiffReviewInto(doc, container, parsedFiles) {
   let totalLines = 0;
   for (const file of parsedFiles) {
     const section = doc.createElement("section");
-    section.setAttribute("data-testid", "review-diff-file");
+    section.setAttribute("data-sbp-role", "review-diff-file");
     section.setAttribute("data-file-path", file.newPath || file.oldPath);
     const title = doc.createElement("h3");
     title.textContent = `${file.newPath || file.oldPath} (+${file.added}/-${file.removed})`;
@@ -82,7 +82,7 @@ export function renderDiffReviewInto(doc, container, parsedFiles) {
     for (const hunk of file.hunks) {
       totalHunks += 1;
       const pre = doc.createElement("pre");
-      pre.setAttribute("data-testid", "review-diff-hunk");
+      pre.setAttribute("data-sbp-role", "review-diff-hunk");
       pre.setAttribute("data-hunk-header", hunk.header);
       pre.textContent =
         hunk.header +
