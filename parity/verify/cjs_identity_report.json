@@ -5,8 +5,8 @@
   },
   "summary": {
     "total_pairs": 43,
-    "identical": 43,
-    "differing": 0,
+    "identical": 42,
+    "differing": 1,
     "missing": 0
   },
   "pairs": [
@@ -1268,18 +1268,27 @@
       "js_dir": "web/ui/chat",
       "js_entry": "web/ui/chat/index.html",
       "c_node_count": 39,
-      "js_node_count": 39,
+      "js_node_count": 41,
       "c_token_count": 25,
       "js_token_count": 392,
       "c_event_count": 14,
       "node_diff": {
         "c_only": [],
-        "js_only": [],
+        "js_only": [
+          {
+            "dom_id": "csg-attachment-lightbox",
+            "js_loc": "web/ui/chat/chat_renderer.js:127"
+          },
+          {
+            "dom_id": "remote-swarm-board-pill",
+            "js_loc": "web/ui/chat/chat_renderer.js:229"
+          }
+        ],
         "matched": 39
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 32,
+        "js_listener_count": 39,
         "matched": 14
       },
       "token_diff": {
@@ -1501,7 +1510,7 @@
         ],
         "capture_deltas": []
       },
-      "verdict": "identical",
+      "verdict": "differing",
       "errors": []
     },
     {
@@ -8247,7 +8256,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 73,
+        "js_listener_count": 81,
         "matched": 11
       },
       "token_diff": {

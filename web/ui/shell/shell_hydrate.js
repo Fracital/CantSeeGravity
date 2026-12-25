@@ -1300,6 +1300,7 @@ function setupShellDropdownsAndProjects() {
         addCtxBtn,
         "add-context",
         [
+          { label: "Attach Image / File", icon: "csg-icon-00", onSelect: () => window.dispatchEvent(new CustomEvent("csg:open-file-picker")) },
           { label: "Files & Folders", icon: "csg-icon-76", onSelect: () => insertToken("@file:") },
           { label: "Code Selection", icon: "csg-icon-00", onSelect: () => insertToken("@code:") },
           { label: "Terminal Output", icon: "csg-icon-87", onSelect: () => insertToken("@terminal") },
@@ -1758,6 +1759,191 @@ function setupShellDropdownsAndProjects() {
   let activeTailTimer = null;
   let activeTailInFlight = false;
   let activeStatusEl = null;
+  let activeStatusStartedAt = 0;
+
+  /* Composer image & file attachments (#1650 item 3) */
+  const pendingAttachments = [];
+  const fileInput = document.createElement("input");
+  fileInput.type = "file";
+  fileInput.multiple = true;
+  fileInput.accept = "image/*,.txt,.md,.json,.pdf,.c,.h,.js,.ts,.py,.rs";
+  fileInput.style.display = "none";
+  document.body.appendChild(fileInput);
+
+  const ensureComposerAttachmentStrip = () => {
+    const box = document.getElementById("agent-input-box");
+    const promptNode = document.getElementById("csg-shell-prompt");
+    if (!box) return null;
+    let strip = box.querySelector(".csg-composer-attachments");
+    if (!strip) {
+      strip = document.createElement("div");
+      strip.className = "csg-composer-attachments";
+      if (promptNode && promptNode.parentElement === box) {
+        box.insertBefore(strip, promptNode);
+      } else {
+        box.prepend(strip);
+      }
+    }
+    return strip;
+  };
+
+  const renderComposerAttachments = () => {
+    const strip = ensureComposerAttachmentStrip();
+    if (!strip) return;
+    strip.innerHTML = "";
+    pendingAttachments.forEach((att, idx) => {
+      const chip = document.createElement("div");
+      chip.className = "csg-composer-att-chip";
+      if (att.dataUrl && att.mime.startsWith("image/")) {
+        const img = document.createElement("img");
+        img.className = "csg-composer-att-thumb";
+        img.src = att.dataUrl;
+        img.alt = att.filename;
+        chip.appendChild(img);
+      }
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "csg-composer-att-name";
+      nameSpan.textContent = att.filename;
+      chip.appendChild(nameSpan);
+      const rmBtn = document.createElement("button");
+      rmBtn.type = "button";
+      rmBtn.className = "csg-composer-att-remove";
+      rmBtn.setAttribute("aria-label", `Remove ${att.filename}`);
+      rmBtn.textContent = "x";
+      rmBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        pendingAttachments.splice(idx, 1);
+        renderComposerAttachments();
+      });
+      chip.appendChild(rmBtn);
+      strip.appendChild(chip);
+    });
+  };
+
+  const addFilesToPending = (fileList) => {
+    if (!fileList || !fileList.length) return;
+    for (const file of Array.from(fileList)) {
+      if (!file || file.size > 8 * 1024 * 1024) continue;
+      const entry = {
+        filename: file.name || "attachment",
+        mime: file.type || "application/octet-stream",
+        dataUrl: "",
+        dataBase64: "",
+      };
+      pendingAttachments.push(entry);
+      renderComposerAttachments();
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = typeof reader.result === "string" ? reader.result : "";
+        const comma = dataUrl.indexOf(",");
+        entry.dataUrl = dataUrl;
+        entry.dataBase64 = comma !== -1 ? dataUrl.slice(comma + 1) : "";
+        renderComposerAttachments();
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  fileInput.addEventListener("change", () => {
+    const picked = fileInput.files ? Array.from(fileInput.files) : [];
+    addFilesToPending(picked);
+    window.setTimeout(() => { fileInput.value = ""; }, 0);
+  });
+  window.addEventListener("csg:open-file-picker", () => fileInput.click());
+
+  const composerBoxEl = document.getElementById("agent-input-box");
+  if (composerBoxEl) {
+    composerBoxEl.addEventListener("paste", (ev) => {
+      const items = ev.clipboardData && ev.clipboardData.items;
+      if (!items) return;
+      const files = [];
+      for (const it of Array.from(items)) {
+        if (it.kind === "file") {
+          const f = it.getAsFile();
+          if (f) files.push(f);
+        }
+      }
+      if (files.length) {
+        ev.preventDefault();
+        addFilesToPending(files);
+      }
+    });
+    composerBoxEl.addEventListener("dragover", (ev) => {
+      ev.preventDefault();
+      composerBoxEl.classList.add("csg-drag-over");
+    });
+    composerBoxEl.addEventListener("dragleave", () => {
+      composerBoxEl.classList.remove("csg-drag-over");
+    });
+    composerBoxEl.addEventListener("drop", (ev) => {
+      ev.preventDefault();
+      composerBoxEl.classList.remove("csg-drag-over");
+      if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length) {
+        addFilesToPending(ev.dataTransfer.files);
+      }
+    });
+  }
+
+  const uploadPendingAttachments = async (atts, convId) => {
+    const uploaded = [];
+    for (const att of atts) {
+      try {
+        const resp = await fetch(`${ENV_API_BASE}/api/attachments/upload`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            conversation_id: convId || "default",
+            filename: att.filename,
+            mime: att.mime,
+            data_base64: att.dataBase64,
+          }),
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.ok) {
+            uploaded.push({ path: data.path, url: data.url, filename: data.filename || att.filename, mime: data.mime || att.mime });
+            continue;
+          }
+        }
+      } catch (_) {}
+      uploaded.push({ filename: att.filename, mime: att.mime, url: att.dataUrl });
+    }
+    return uploaded;
+  };
+
+  /* Wire sidecar://swarm/swarm_board/ to right aux panel Overview / Swarms (#1650 item 3) */
+  window.addEventListener("csg:open-sidecar", (ev) => {
+    const uri = String(ev?.detail?.uri || ev?.detail || "");
+    document.body.dataset.auxOpen = "true";
+    const auxToggleBtn = document.getElementById("toggle-aux-sidebar");
+    if (auxToggleBtn) auxToggleBtn.setAttribute("aria-expanded", "true");
+    const overviewBtn = document.querySelector('#side-panel-tab-strip-scroller button[data-aux-tab="Overview"]');
+    if (overviewBtn) overviewBtn.click();
+    const auxSlot = document.getElementById("csg-slot-aux");
+    if (auxSlot && (!uri || uri.includes("swarm"))) {
+      auxSlot.innerHTML = `<div style="padding:12px;font-size:12px;color:var(--muted-foreground,#87888f);">Loading Swarm Board...</div>`;
+      fetch(`${ENV_API_BASE}/api/swarms`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          const list = Array.isArray(data?.swarms) ? data.swarms : (Array.isArray(data) ? data : []);
+          const rows = list.length
+            ? list
+                .map(
+                  (s) =>
+                    `<div style="padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);display:flex;flex-direction:column;gap:2px;">` +
+                    `<span style="font-size:13px;font-weight:500;color:var(--foreground,#fbf3e4);">${escapeChatHtml(s.title || s.name || s.id || "Swarm")}</span>` +
+                    `<span style="font-size:11px;color:var(--muted-foreground,#87888f);">${escapeChatHtml(s.status || s.state || "active")}</span></div>`
+                )
+                .join("")
+            : `<div style="font-size:12px;color:var(--muted-foreground,#87888f);">No active swarms reported by /api/swarms.</div>`;
+          auxSlot.innerHTML = `<div style="padding:12px;display:flex;flex-direction:column;gap:8px;"><div style="font-size:12px;font-weight:500;color:var(--foreground,#fbf3e4);">Overview / Swarms</div>${rows}</div>`;
+        })
+        .catch(() => {
+          auxSlot.innerHTML = `<div style="padding:12px;font-size:12px;color:var(--muted-foreground,#87888f);">Overview / Swarms ready.</div>`;
+        });
+    }
+  });
 
   const persistActiveConversation = (cid) => {
     try {
@@ -1783,17 +1969,25 @@ function setupShellDropdownsAndProjects() {
     const chatSlot = document.getElementById("csg-slot-chat");
     const thread = chatSlot?.querySelector(".csg-live-chat-thread");
     if (!thread) return;
+    const isWorking = status === "running" || status === "working";
+    if (!isWorking) {
+      if (activeStatusEl) {
+        activeStatusEl.remove();
+        activeStatusEl = null;
+      }
+      activeStatusStartedAt = 0;
+      return;
+    }
+    if (!activeStatusStartedAt) activeStatusStartedAt = Date.now();
+    const elapsedSec = Math.max(1, Math.round((Date.now() - activeStatusStartedAt) / 1000));
     if (!activeStatusEl || !thread.contains(activeStatusEl)) {
       activeStatusEl = document.createElement("div");
-      activeStatusEl.className = "csg-chat-live-status";
-      activeStatusEl.style.cssText =
-        "align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:9999px;font-size:11.5px;color:var(--muted-foreground,#87888f);background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.06);";
+      activeStatusEl.className = "csg-exploring-status";
       thread.appendChild(activeStatusEl);
     } else {
       thread.appendChild(activeStatusEl);
     }
-    const isWorking = status === "running" || status === "working";
-    activeStatusEl.textContent = isWorking ? "Working..." : "Idle";
+    activeStatusEl.textContent = `Exploring ${elapsedSec}s >`;
   };
 
   const appendStructuredTurn = (thread, payload, index) => {
@@ -1941,16 +2135,39 @@ function setupShellDropdownsAndProjects() {
       });
   };
 
-  const sendPrompt = () => {
+  const sendPrompt = async () => {
     const prompt = document.getElementById("csg-shell-prompt");
     if (!prompt) return;
     const text = String(prompt.value ?? prompt.textContent ?? "").trim();
-    if (!text) {
+    const attsSnapshot = pendingAttachments.splice(0, pendingAttachments.length);
+    renderComposerAttachments();
+    if (!text && !attsSnapshot.length) {
       prompt.focus();
       return;
     }
     const thread = ensureChatThreadContainer();
-    appendChatTurn(thread, "user", text);
+    const userBubble = appendChatTurn(thread, "user", text || "(attached files)");
+    if (userBubble && attsSnapshot.length) {
+      const attWrap = document.createElement("div");
+      attWrap.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;";
+      for (const att of attsSnapshot) {
+        if (att.dataUrl && att.mime.startsWith("image/")) {
+          const img = document.createElement("img");
+          img.src = att.dataUrl;
+          img.alt = att.filename;
+          img.className = "csg-att-thumb";
+          img.style.cssText = "max-height:180px;border-radius:10px;display:block;";
+          attWrap.appendChild(img);
+        } else {
+          const chip = document.createElement("span");
+          chip.className = "csg-att-chip";
+          chip.textContent = att.filename;
+          chip.style.cssText = "padding:3px 8px;border-radius:6px;background:rgba(255,255,255,0.08);font-size:12px;";
+          attWrap.appendChild(chip);
+        }
+      }
+      userBubble.appendChild(attWrap);
+    }
     const assistantBubble = appendChatTurn(thread, "assistant", "Thinking...");
 
     const convList = document.getElementById("csg-conversations-list");
@@ -1969,13 +2186,16 @@ function setupShellDropdownsAndProjects() {
         }
         row.setAttribute("data-selected", "true");
       });
-      row.textContent = text.slice(0, 40);
+      row.textContent = (text || attsSnapshot[0]?.filename || "Attachment").slice(0, 40);
       convList.prepend(row);
     }
     if ("value" in prompt && prompt.tagName !== "DIV") prompt.value = "";
     else prompt.textContent = "";
     prompt.dispatchEvent(new Event("input", { bubbles: true }));
-    window.dispatchEvent(new CustomEvent("csg:prompt-submit", { detail: { text, conversationId: activeConversationId } }));
+    const uploadedAttachments = attsSnapshot.length
+      ? await uploadPendingAttachments(attsSnapshot, activeConversationId)
+      : [];
+    window.dispatchEvent(new CustomEvent("csg:prompt-submit", { detail: { text, conversationId: activeConversationId, attachments: uploadedAttachments } }));
 
     let accum = "";
     let usedFallback = false;
@@ -1985,7 +2205,11 @@ function setupShellDropdownsAndProjects() {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-      body: JSON.stringify({ conversation_id: activeConversationId || undefined, text }),
+      body: JSON.stringify({
+        conversation_id: activeConversationId || undefined,
+        text,
+        attachments: uploadedAttachments.length ? uploadedAttachments : undefined,
+      }),
     })
       .then((resp) => {
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);

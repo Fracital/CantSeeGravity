@@ -2,7 +2,7 @@
 
 Viewport: 1829x983
 Pairs checked: 43
-Verdicts: identical=43, differing=0, missing=0
+Verdicts: identical=42, differing=1, missing=0
 
 ## Summary Table
 
@@ -14,7 +14,7 @@ Verdicts: identical=43, differing=0, missing=0
 | automations | @ui-automations | 77 | 77 | 0 / 0 | 0 / 22 | 0 / 0 / 0 | 0 | identical |
 | brand | @ui-brand | 11 | 11 | 0 / 0 | 0 / 2 | 0 / 0 / 0 | 0.02 | identical |
 | browser | @ui-browser | 72 | 72 | 0 / 0 | 0 / 31 | 0 / 0 / 0 | 0 | identical |
-| chat | @ui-chat | 39 | 39 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 0 | identical |
+| chat | @ui-chat | 39 | 41 | 0 / 2 | 0 / 14 | 0 / 0 / 0 | 0 | differing |
 | chat-runtime | @chat-runtime | 36 | 36 | 0 / 0 | 0 / 26 | 0 / 0 / 0 | 0.01 | identical |
 | chrome | @ui-chrome | 86 | 86 | 0 / 0 | 0 / 22 | 0 / 0 / 0 | 0 | identical |
 | composer | @ui-composer | 40 | 45 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 1 | identical |
@@ -53,4 +53,8 @@ Verdicts: identical=43, differing=0, missing=0
 | terminal | @ui-terminal | 39 | 39 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
 
 ## Per-Pair Mismatch Details
+
+### chat (@ui-chat) - differing
+- JS-only nodes (2): csg-attachment-lightbox (web/ui/chat/chat_renderer.js:127), remote-swarm-board-pill (web/ui/chat/chat_renderer.js:229)
+- Worst geometry delta (29/39 nodes matched in live DOM): csg-chat-pane (src/uikit/chat/csg_uikit_chat.c:81) C=[257,40,1564,935] JS=[257,40,1564,935] max_delta=0px
 

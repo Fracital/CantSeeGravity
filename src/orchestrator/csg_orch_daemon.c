@@ -1,3 +1,4 @@
+#define _XOPEN_SOURCE 700
 #define _POSIX_C_SOURCE 200809L
 
 /*
@@ -41,6 +42,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <netinet/in.h>
 #include <signal.h>
 #include <sqlite3.h>
@@ -1463,6 +1465,140 @@ static bool is_safe_conv_id(const char *id) {
 	return true;
 }
 
+static const char *mime_from_filename(const char *name) {
+	if (!name) return "application/octet-stream";
+	const char *dot = strrchr(name, '.');
+	if (!dot) return "application/octet-stream";
+	if (strcasecmp(dot, ".png") == 0) return "image/png";
+	if (strcasecmp(dot, ".jpg") == 0 || strcasecmp(dot, ".jpeg") == 0) return "image/jpeg";
+	if (strcasecmp(dot, ".webp") == 0) return "image/webp";
+	if (strcasecmp(dot, ".gif") == 0) return "image/gif";
+	if (strcasecmp(dot, ".svg") == 0) return "image/svg+xml";
+	if (strcasecmp(dot, ".pdf") == 0) return "application/pdf";
+	if (strcasecmp(dot, ".txt") == 0 || strcasecmp(dot, ".md") == 0 ||
+	    strcasecmp(dot, ".c") == 0 || strcasecmp(dot, ".h") == 0 ||
+	    strcasecmp(dot, ".js") == 0 || strcasecmp(dot, ".ts") == 0 ||
+	    strcasecmp(dot, ".py") == 0 || strcasecmp(dot, ".rs") == 0) return "text/plain; charset=utf-8";
+	if (strcasecmp(dot, ".json") == 0) return "application/json; charset=utf-8";
+	return "application/octet-stream";
+}
+
+static void url_encode_path_into(const char *src, char *dst, size_t cap) {
+	static const char hex[] = "0123456789ABCDEF";
+	size_t w = 0u;
+	for (size_t i = 0u; src && src[i] && w + 4u < cap; i++) {
+		unsigned char c = (unsigned char)src[i];
+		if (isalnum(c) || c == '/' || c == '-' || c == '_' || c == '.' || c == '~') {
+			dst[w++] = (char)c;
+		} else {
+			dst[w++] = '%';
+			dst[w++] = hex[(c >> 4) & 0x0Fu];
+			dst[w++] = hex[c & 0x0Fu];
+		}
+	}
+	dst[w] = '\0';
+}
+
+static void sanitize_basename(const char *in, char *out, size_t cap) {
+	if (!out || cap < 8u) return;
+	const char *base = in ? strrchr(in, '/') : NULL;
+	const char *p = base ? (base + 1) : (in ? in : "");
+	size_t w = 0u;
+	while (*p && w + 1u < cap) {
+		unsigned char c = (unsigned char)*p++;
+		if (isalnum(c) || c == '-' || c == '_' || c == '.') {
+			out[w++] = (char)c;
+		} else {
+			out[w++] = '_';
+		}
+	}
+	out[w] = '\0';
+	if (w == 0u || out[0] == '.' || strstr(out, "..") != NULL) {
+		snprintf(out, cap, "upload.bin");
+	}
+}
+
+static int b64_val(unsigned char c) {
+	if (c >= 'A' && c <= 'Z') return (int)(c - 'A');
+	if (c >= 'a' && c <= 'z') return (int)(c - 'a' + 26);
+	if (c >= '0' && c <= '9') return (int)(c - '0' + 52);
+	if (c == '+' || c == '-') return 62;
+	if (c == '/' || c == '_') return 63;
+	return -1;
+}
+
+static size_t base64_decode_into(const char *src, uint8_t *dst, size_t cap) {
+	if (!src || !dst || cap == 0u) return 0u;
+	/* Skip optional data:<mime>;base64, prefix */
+	const char *comma = strstr(src, "base64,");
+	if (comma && (comma - src) < 64) src = comma + 7;
+	size_t out_len = 0u;
+	uint32_t acc = 0u;
+	int bits = 0;
+	for (const char *p = src; *p && *p != '"'; p++) {
+		unsigned char c = (unsigned char)*p;
+		if (c == '=' || isspace(c)) continue;
+		int v = b64_val(c);
+		if (v < 0) continue;
+		acc = (acc << 6) | (uint32_t)v;
+		bits += 6;
+		if (bits >= 8) {
+			bits -= 8;
+			if (out_len < cap) {
+				dst[out_len++] = (uint8_t)((acc >> bits) & 0xFFu);
+			}
+		}
+	}
+	return out_len;
+}
+
+static void extract_user_attachments_json(const char *raw_content, char *out, size_t cap) {
+	if (!out || cap < 3u) return;
+	out[0] = '[';
+	out[1] = ']';
+	out[2] = '\0';
+	if (!raw_content || raw_content[0] == '\0') return;
+	const char *prefix = "/home/dev/.gemini/antigravity/brain/";
+	size_t plen = strlen(prefix);
+	size_t pos = 0u;
+	out[pos++] = '[';
+	uint32_t count = 0u;
+	const char *p = raw_content;
+	while ((p = strstr(p, prefix)) != NULL && count < 8u && pos + 512u < cap) {
+		const char *end = p + plen;
+		while (*end && !isspace((unsigned char)*end) && *end != '"' && *end != '\'' &&
+		       *end != ')' && *end != '>' && *end != ',') {
+			end++;
+		}
+		size_t path_len = (size_t)(end - p);
+		if (path_len > plen && path_len < 320u) {
+			char apath[320];
+			memcpy(apath, p, path_len);
+			apath[path_len] = '\0';
+			const char *slash = strrchr(apath, '/');
+			const char *fname = slash ? (slash + 1) : apath;
+			const char *mime = mime_from_filename(fname);
+			char epath[384], enc_path[448], efname[160], emime[96];
+			json_escape_into(apath, epath, sizeof(epath));
+			url_encode_path_into(apath, enc_path, sizeof(enc_path));
+			json_escape_into(fname, efname, sizeof(efname));
+			json_escape_into(mime, emime, sizeof(emime));
+			pos += (size_t)snprintf(
+				out + pos, cap - pos,
+				"%s{\"path\":\"%s\",\"url\":\"https://cantseegravity.env.int.eli.gift/api/attachments?path=%s\","
+				"\"filename\":\"%s\",\"mime\":\"%s\"}",
+				count ? "," : "", epath, enc_path, efname, emime
+			);
+			count++;
+		}
+		p = end;
+	}
+	if (pos + 2u <= cap) {
+		out[pos++] = ']';
+		out[pos] = '\0';
+	}
+}
+
 static void strip_user_request_xml(const char *in, char *out, size_t cap) {
 	if (!out || cap == 0u) return;
 	out[0] = '\0';
@@ -1654,6 +1790,7 @@ static void stream_conversation_sse(
 			char text[2048];
 			char thinking[512];
 			char tool_calls[512];
+			char attachments[1024];
 			char created_at[48];
 		} clean_turn_t;
 		static clean_turn_t turns[50];
@@ -1696,13 +1833,15 @@ static void stream_conversation_sse(
 					extract_json_int(raw_line, "step_index", &ct->step_index);
 					extract_json_str(raw_line, "created_at", ct->created_at, sizeof(ct->created_at));
 					snprintf(ct->tool_calls, sizeof(ct->tool_calls), "[]");
+					snprintf(ct->attachments, sizeof(ct->attachments), "[]");
 
 					if (strcmp(ttype, "USER_INPUT") == 0) {
-						char raw_content[2048] = "";
+						char raw_content[4096] = "";
 						extract_json_str(raw_line, "content", raw_content, sizeof(raw_content));
+						extract_user_attachments_json(raw_content, ct->attachments, sizeof(ct->attachments));
 						strip_user_request_xml(raw_content, ct->text, sizeof(ct->text));
 						snprintf(ct->role, sizeof(ct->role), "user");
-						if (ct->text[0] != '\0') {
+						if (ct->text[0] != '\0' || strcmp(ct->attachments, "[]") != 0) {
 							turn_count++;
 							next_before = start_off + (long)line_start;
 						}
@@ -1723,7 +1862,7 @@ static void stream_conversation_sse(
 		if (next_before > 0 && since_seq == 0) has_more = true;
 
 		/* Emit in chronological order (oldest -> newest) */
-		static char ev_data[8192];
+		static char ev_data[10240];
 		static char etext[4096];
 		static char ethink[1024];
 		for (int i = turn_count - 1; i >= 0; i--) {
@@ -1735,9 +1874,9 @@ static void stream_conversation_sse(
 			snprintf(ev_data, sizeof(ev_data),
 			         "{\"seq\":%ld,\"step_index\":%d,\"conversation_id\":\"%s\","
 			         "\"role\":\"%s\",\"text\":\"%s\",\"thinking\":\"%s\","
-			         "\"tool_calls\":%s,\"created_at\":\"%s\",\"status\":\"%s\"}",
+			         "\"tool_calls\":%s,\"attachments\":%s,\"created_at\":\"%s\",\"status\":\"%s\"}",
 			         ct->seq, ct->step_index, conv_id, ct->role, etext, ethink,
-			         ct->tool_calls, ecat, live_status);
+			         ct->tool_calls, ct->attachments, ecat, live_status);
 			send_sse_event(fd, "turn", ev_data);
 			if (ct->seq > last_seq) last_seq = ct->seq;
 			streamed++;
@@ -2187,7 +2326,8 @@ int main(int argc, char **argv) {
 	        mcp.tool_count);
 	fflush(stderr);
 
-	static char req_buf[16384];
+	static char req_buf[12 * 1024 * 1024];
+	static uint8_t att_bin[8 * 1024 * 1024];
 	static char out_buf[65536];
 	static char tool_res[4096];
 	static char escaped_res[8192];
@@ -2207,9 +2347,33 @@ int main(int argc, char **argv) {
 		}
 		req_buf[n] = '\0';
 
+		/* If Content-Length exceeds first recv chunk (e.g., base64 upload), finish reading body */
+		const char *hdr_end = strstr(req_buf, "\r\n\r\n");
+		if (hdr_end) {
+			size_t hdr_bytes = (size_t)((hdr_end + 4) - req_buf);
+			const char *cl_p = req_buf;
+			size_t expected_body = 0u;
+			while (cl_p < hdr_end) {
+				if ((cl_p == req_buf || cl_p[-1] == '\n') &&
+				    strncasecmp(cl_p, "Content-Length:", 15) == 0) {
+					expected_body = (size_t)strtoull(cl_p + 15, NULL, 10);
+					break;
+				}
+				cl_p++;
+			}
+			size_t target_total = hdr_bytes + expected_body;
+			if (target_total > sizeof(req_buf) - 1u) target_total = sizeof(req_buf) - 1u;
+			while ((size_t)n < target_total) {
+				ssize_t more = recv(cfd, req_buf + n, target_total - (size_t)n, 0);
+				if (more <= 0) break;
+				n += more;
+			}
+			req_buf[n] = '\0';
+		}
+
 		char method[16] = "";
-		char raw_path[256] = "";
-		if (sscanf(req_buf, "%15s %255s", method, raw_path) != 2) {
+		char raw_path[512] = "";
+		if (sscanf(req_buf, "%15s %511s", method, raw_path) != 2) {
 			set_cors_origin_from_req(req_buf);
 			send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"bad_request\"}");
 			close(cfd);
@@ -2218,7 +2382,7 @@ int main(int argc, char **argv) {
 		set_cors_origin_from_req(req_buf);
 
 		/* Security gate: reject ?token= query parameters */
-		char query_str[256] = "";
+		char query_str[512] = "";
 		char *q = strchr(raw_path, '?');
 		if (q) {
 			if (strstr(q, "token=") != NULL) {
@@ -3276,6 +3440,92 @@ int main(int argc, char **argv) {
 				snprintf(out_buf, sizeof(out_buf),
 				         "{\"ok\":true,\"id\":\"%s\",\"status\":\"canceled\"}", sc->id);
 				send_json(cfd, 200, "OK", out_buf);
+			}
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/attachments") == 0) {
+			char p_raw[512] = "", p_dec[512] = "";
+			extract_query_param(query_str, "path", p_raw, sizeof(p_raw));
+			url_decode_into(p_raw, p_dec, sizeof(p_dec));
+			const char *brain_root = "/home/dev/.gemini/antigravity/brain/";
+			size_t broot_len = strlen(brain_root);
+			char resolved[PATH_MAX];
+			if (p_dec[0] == '\0' || strstr(p_dec, "..") != NULL) {
+				send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"path_forbidden\"}");
+			} else if (realpath(p_dec, resolved) == NULL) {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"attachment_not_found\"}");
+			} else if (strncmp(resolved, brain_root, broot_len) != 0) {
+				send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"outside_brain_root\"}");
+			} else {
+				struct stat ast;
+				if (stat(resolved, &ast) != 0 || !S_ISREG(ast.st_mode)) {
+					send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"attachment_not_regular_file\"}");
+				} else if ((size_t)ast.st_size > sizeof(att_bin)) {
+					send_json(cfd, 413, "Payload Too Large", "{\"ok\":false,\"error\":\"attachment_too_large\"}");
+				} else {
+					FILE *af = fopen(resolved, "rb");
+					if (!af) {
+						send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"attachment_open_failed\"}");
+					} else {
+						size_t rd = fread(att_bin, 1u, (size_t)ast.st_size, af);
+						fclose(af);
+						send_http(cfd, 200, "OK", mime_from_filename(resolved), att_bin, rd);
+					}
+				}
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/attachments/upload") == 0) {
+			char conv_id[80] = "", fname_in[128] = "", mime_in[96] = "";
+			extract_json_str(body, "conversation_id", conv_id, sizeof(conv_id));
+			extract_json_str(body, "filename", fname_in, sizeof(fname_in));
+			extract_json_str(body, "mime", mime_in, sizeof(mime_in));
+			if (conv_id[0] == '\0' || !is_safe_conv_id(conv_id)) {
+				snprintf(conv_id, sizeof(conv_id), "active");
+			}
+			char clean_name[96];
+			sanitize_basename(fname_in, clean_name, sizeof(clean_name));
+			const char *b64_key = strstr(body, "\"data_base64\"");
+			const char *b64_start = NULL;
+			if (b64_key) {
+				const char *col = strchr(b64_key + 13, ':');
+				if (col) {
+					const char *q1 = strchr(col + 1, '"');
+					if (q1) b64_start = q1 + 1;
+				}
+			}
+			if (!b64_start) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_data_base64\"}");
+			} else {
+				size_t decoded_len = base64_decode_into(b64_start, att_bin, sizeof(att_bin));
+				if (decoded_len == 0u) {
+					send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"empty_or_invalid_base64\"}");
+				} else {
+					char dir1[320], dir2[384], full_path[512];
+					snprintf(dir1, sizeof(dir1), "/home/dev/.gemini/antigravity/brain/%s", conv_id);
+					mkdir(dir1, 0755);
+					snprintf(dir2, sizeof(dir2), "%s/.user_uploaded", dir1);
+					mkdir(dir2, 0755);
+					char tok8[17];
+					gen_hex_token(tok8, 4u);
+					snprintf(full_path, sizeof(full_path), "%s/upload_%llu_%s_%s",
+					         dir2, (unsigned long long)now_ms, tok8, clean_name);
+					FILE *wf = fopen(full_path, "wb");
+					if (!wf) {
+						send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"write_failed\"}");
+					} else {
+						fwrite(att_bin, 1u, decoded_len, wf);
+						fclose(wf);
+						const char *out_mime = mime_in[0] ? mime_in : mime_from_filename(clean_name);
+						char epath[640], enc_path[768], efname[160], emime[128];
+						json_escape_into(full_path, epath, sizeof(epath));
+						url_encode_path_into(full_path, enc_path, sizeof(enc_path));
+						json_escape_into(clean_name, efname, sizeof(efname));
+						json_escape_into(out_mime, emime, sizeof(emime));
+						snprintf(out_buf, sizeof(out_buf),
+						         "{\"ok\":true,\"path\":\"%s\","
+						         "\"url\":\"https://cantseegravity.env.int.eli.gift/api/attachments?path=%s\","
+						         "\"filename\":\"%s\",\"mime\":\"%s\",\"bytes\":%zu}",
+						         epath, enc_path, efname, emime, decoded_len);
+						send_json(cfd, 200, "OK", out_buf);
+					}
+				}
 			}
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/mcp/holywisp/tools") == 0) {
 			size_t pos = (size_t)snprintf(
