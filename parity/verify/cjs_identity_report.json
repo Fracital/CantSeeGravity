@@ -1476,27 +1476,27 @@
             "max_delta": 0.33
           },
           {
-            "dom_id": "csg-chat-thread",
-            "c_loc": "src/uikit/chat/csg_uikit_chat.c:94",
+            "dom_id": "csg-chat-pane",
+            "c_loc": "src/uikit/chat/csg_uikit_chat.c:81",
             "c_rect": [
-              647.5,
-              104,
-              768,
-              3432.66
+              257,
+              40,
+              1564,
+              935
             ],
             "js_rect": [
-              647.5,
-              104,
-              768,
-              3432.98
+              257,
+              40,
+              1564,
+              935
             ],
             "delta": [
               0,
               0,
               0,
-              0.32
+              0
             ],
-            "max_delta": 0.32
+            "max_delta": 0
           }
         ],
         "capture_deltas": []
@@ -8247,7 +8247,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 165,
+        "js_listener_count": 166,
         "matched": 11
       },
       "token_diff": {

@@ -138,10 +138,29 @@ int main(void) {
 	/* 6. ?token= query param -> 401 */
 	assert(http_get_local(port, "/api/files?token=leak", resp, sizeof(resp)) == 401);
 
+	/* 7. GET /api/thread/snapshot -> 200 with unified fields */
+	static char snap_resp[524288];
+	int c_snap = http_get_local(port, "/api/thread/snapshot?id=c83b9aa3-e36d-495d-989c-24b829f94229&limit=5", snap_resp, sizeof(snap_resp));
+	assert(c_snap == 200);
+	assert(strstr(snap_resp, "\"ok\":true") != NULL);
+	assert(strstr(snap_resp, "\"conversation_id\":\"c83b9aa3-e36d-495d-989c-24b829f94229\"") != NULL);
+	assert(strstr(snap_resp, "\"turns\":[") != NULL);
+	assert(strstr(snap_resp, "\"status\":") != NULL);
+	assert(strstr(snap_resp, "\"is_running\":") != NULL);
+	assert(strstr(snap_resp, "\"focus\":") != NULL);
+	assert(strstr(snap_resp, "\"subagents\":{") != NULL);
+	assert(strstr(snap_resp, "\"background_tasks\":{") != NULL);
+	assert(strstr(snap_resp, "\"goals\":[") != NULL);
+	assert(strstr(snap_resp, "\"diff\":{") != NULL);
+	assert(strstr(snap_resp, "\"pinned\":[") != NULL);
+	assert(strstr(snap_resp, "\"projects\":[") != NULL);
+	assert(strstr(snap_resp, "\"conversations\":[") != NULL);
+	assert(strstr(snap_resp, "\"models\":[") != NULL);
+
 	kill(child, SIGTERM);
 	int st = 0;
 	waitpid(child, &st, 0);
 
-	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401\n");
+	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200\n");
 	return 0;
 }

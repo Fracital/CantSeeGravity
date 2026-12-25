@@ -2368,18 +2368,23 @@ function setupShellDropdownsAndProjects() {
   });
   window.addEventListener("csg:open-file-picker", () => fileInput.click());
 
+  const extractPastedFiles = (ev) => {
+    const items = ev.clipboardData && ev.clipboardData.items;
+    if (!items) return [];
+    const files = [];
+    for (const it of Array.from(items)) {
+      if (it.kind === "file") {
+        const f = it.getAsFile();
+        if (f) files.push(f);
+      }
+    }
+    return files;
+  };
+
   const composerBoxEl = document.getElementById("agent-input-box");
   if (composerBoxEl) {
     composerBoxEl.addEventListener("paste", (ev) => {
-      const items = ev.clipboardData && ev.clipboardData.items;
-      if (!items) return;
-      const files = [];
-      for (const it of Array.from(items)) {
-        if (it.kind === "file") {
-          const f = it.getAsFile();
-          if (f) files.push(f);
-        }
-      }
+      const files = extractPastedFiles(ev);
       if (files.length) {
         ev.preventDefault();
         addFilesToPending(files);
@@ -2400,6 +2405,57 @@ function setupShellDropdownsAndProjects() {
       }
     });
   }
+
+  /* Global Ctrl+V paste anywhere: images, files, and plain text into #csg-shell-prompt (#2184) */
+  document.addEventListener("paste", (ev) => {
+    if (ev.defaultPrevented) return;
+    const promptEl = document.getElementById("csg-shell-prompt");
+    if (!promptEl || promptEl.offsetParent === null) return;
+    const t = ev.target && ev.target.nodeType === 1 ? ev.target : null;
+    if (t && t !== promptEl && !promptEl.contains(t)) {
+      if (
+        t.tagName === "INPUT" ||
+        t.tagName === "TEXTAREA" ||
+        t.isContentEditable ||
+        t.closest('input, textarea, [contenteditable="true"], [contenteditable=""]')
+      ) {
+        return;
+      }
+    }
+    if (composerBoxEl && t && composerBoxEl.contains(t)) return;
+    const files = extractPastedFiles(ev);
+    if (files.length) {
+      ev.preventDefault();
+      promptEl.focus();
+      addFilesToPending(files);
+      return;
+    }
+    const plain = ev.clipboardData && typeof ev.clipboardData.getData === "function" ? ev.clipboardData.getData("text/plain") : "";
+    if (!plain) return;
+    ev.preventDefault();
+    promptEl.focus();
+    if ("value" in promptEl && promptEl.tagName !== "DIV") {
+      const start = typeof promptEl.selectionStart === "number" ? promptEl.selectionStart : promptEl.value.length;
+      const end = typeof promptEl.selectionEnd === "number" ? promptEl.selectionEnd : start;
+      const cur = String(promptEl.value || "");
+      promptEl.value = cur.slice(0, start) + plain + cur.slice(end);
+      const nextPos = start + plain.length;
+      if (typeof promptEl.setSelectionRange === "function") promptEl.setSelectionRange(nextPos, nextPos);
+    } else {
+      promptEl.textContent = String(promptEl.textContent || "") + plain;
+      try {
+        const sel = window.getSelection();
+        if (sel) {
+          const range = document.createRange();
+          range.selectNodeContents(promptEl);
+          range.collapse(false);
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+      } catch (_) {}
+    }
+    promptEl.dispatchEvent(new Event("input", { bubbles: true }));
+  });
 
   const uploadPendingAttachments = async (atts, convId) => {
     const uploaded = [];
