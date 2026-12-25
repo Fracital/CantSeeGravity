@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import { getHeadTags, getInlineSpriteMarkup } from "../assets/delivery.mjs";
 import { CSG_DEFAULT_APPEARANCE } from "../settings/settings_data.js";
 import { buildThemeCss } from "../settings/theme_presets.js";
-import { getTabstripWinControlsHtml, getTabstripWinControlsCss } from "../chrome/tabstrip_wincontrols.mjs";
+import { getTabstripWinControlsHtml, getTabstripWinControlsCss, getNavArrowsHtml } from "../chrome/tabstrip_wincontrols.mjs";
 import { getFamilyIconSvg, getJointIconSvg } from "../brand/delivery.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -25,6 +25,7 @@ const headTags = getHeadTags({ deferJetbox: true });
 const rawInlineSprite = getInlineSpriteMarkup();
 const winControlsHtml = getTabstripWinControlsHtml();
 const winControlsCss = getTabstripWinControlsCss();
+const navArrowsHtml = getNavArrowsHtml();
 const defaultThemeCss = buildThemeCss(CSG_DEFAULT_APPEARANCE.theme);
 const orchestratorFamilySvg = getFamilyIconSvg("orchestrator", { idPrefix: "shell-chip-" });
 const jointIconSvg = getJointIconSvg({ size: 18 });
@@ -139,12 +140,7 @@ ${tabsHtml}
                   <button id="sidebar-toggle" type="button" data-testid="sidebar-toggle" aria-label="Toggle Sidebar" aria-expanded="true" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
                     ${iconUse("csg-icon-85", 17, "pointer-events-none outline-none")}
                   </button>
-                  <button id="nav-back-button" type="button" aria-label="Back" disabled class="inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-muted-foreground opacity-40 cursor-default">
-                    <svg width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="m313-440 224 224-57 56-320-320 320-320 57 56-224 224h487v80H313Z"/></svg>
-                  </button>
-                  <button id="nav-forward-button" type="button" aria-label="Forward" disabled class="inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-muted-foreground opacity-40 cursor-default">
-                    <svg width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M647-440H160v-80h487L423-744l57-56 320 320-320 320-57-56 224-224Z"/></svg>
-                  </button>
+                  ${navArrowsHtml}
                   <button id="sidebar-search-button" type="button" data-testid="sidebar-search-button" aria-label="Search Conversations" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
                     ${iconUse("csg-icon-86", 17, "pointer-events-none outline-none")}
                   </button>
