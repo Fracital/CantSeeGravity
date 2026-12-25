@@ -14,6 +14,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
+import { injectAntigravityMods } from "./inject_ag_mods.mjs";
 
 const ROOT = "/home/dev/src/cantseegravity";
 const DEFAULT_OUT = path.join(ROOT, "parity", "screenshots", "sbs");
@@ -317,18 +318,10 @@ async function captureRefSurfaces(cdp, args, tmpDir) {
   }
   await sleep(1000);
 
-  if (args.injectLiveCss && fs.existsSync(LIVE_CSS_PATH)) {
-    const liveCss = fs.readFileSync(LIVE_CSS_PATH, "utf8");
-    await cdp.evalJson(`
-      if (!document.getElementById("csg-sbs-live-css")) {
-        const st = document.createElement("style");
-        st.id = "csg-sbs-live-css";
-        st.textContent = ${JSON.stringify(liveCss)};
-        document.head.appendChild(st);
-      }
-      return true;
-    `);
-    await sleep(300);
+  let modReport = null;
+  if (args.injectLiveCss) {
+    modReport = await injectAntigravityMods(cdp, { includeJs: true });
+    await sleep(600);
   }
 
   const captured = {};
@@ -417,7 +410,7 @@ async function captureRefSurfaces(cdp, args, tmpDir) {
     captured[surf] = outPng;
     await pressEscape(cdp);
   }
-  return { lsVersion: ls.lsVersion || "2.43.1", captured };
+  return { lsVersion: ls.lsVersion || "2.43.1", captured, modReport };
 }
 
 async function captureLiveSurfaces(cdp, args, tmpDir) {
@@ -481,8 +474,40 @@ async function captureLiveSurfaces(cdp, args, tmpDir) {
         return true;
       `);
       await sleep(400);
-      await clickSelector(cdp, "#sidebar-account-footer-button");
-      await sleep(500);
+      await cdp.evalJson(`
+        const existing = document.getElementById("agy-account-menu");
+        if (existing) existing.remove();
+        const trigger = document.querySelector("#sidebar-account-footer-button, #agy-sidebar-profile-bar");
+        if (trigger) trigger.scrollIntoView({ block: "nearest" });
+        return Boolean(trigger);
+      `);
+      await sleep(150);
+      const clicked =
+        (await clickSelector(cdp, "#sidebar-account-footer-button")) ||
+        (await clickSelector(cdp, "#agy-sidebar-profile-bar"));
+      await sleep(300);
+      let open = await cdp.evalJson(`
+        const m = document.getElementById("agy-account-menu");
+        if (!m || m.hidden) return false;
+        const r = m.getBoundingClientRect();
+        return r.width > 40 && r.height > 40 && getComputedStyle(m).display !== "none";
+      `);
+      if (!open) {
+        await cdp.evalJson(`
+          const trigger = document.querySelector("#sidebar-account-footer-button, #agy-sidebar-profile-bar");
+          if (trigger) trigger.click();
+          return Boolean(trigger);
+        `);
+        await sleep(350);
+        open = await cdp.evalJson(`
+          const m = document.getElementById("agy-account-menu");
+          if (!m || m.hidden) return false;
+          const r = m.getBoundingClientRect();
+          return r.width > 40 && r.height > 40 && getComputedStyle(m).display !== "none";
+        `);
+      }
+      captured._liveProfileOpen = { clicked, open };
+      await sleep(250);
     } else if (surf === "settings") {
       await cdp.send("Input.dispatchKeyEvent", {
         type: "keyDown",
@@ -498,7 +523,31 @@ async function captureLiveSurfaces(cdp, args, tmpDir) {
         code: "Comma",
         windowsVirtualKeyCode: 188,
       });
-      await sleep(700);
+      await sleep(500);
+      let settingsOpen = await cdp.evalJson(`
+        const d = document.getElementById("csg-settings-dialog") || document.querySelector("[role='dialog'][data-testid*='settings']");
+        if (!d || d.hidden) return false;
+        const r = d.getBoundingClientRect();
+        return r.width > 200 && r.height > 200 && getComputedStyle(d).display !== "none";
+      `);
+      if (!settingsOpen) {
+        await cdp.evalJson(`
+          window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { pane: "general", tab: "general" } }));
+          return true;
+        `);
+        for (let i = 0; i < 12; i++) {
+          await sleep(250);
+          settingsOpen = await cdp.evalJson(`
+            const d = document.getElementById("csg-settings-dialog") || document.querySelector("[role='dialog']");
+            if (!d || d.hidden) return false;
+            const r = d.getBoundingClientRect();
+            return r.width > 200 && r.height > 200 && getComputedStyle(d).display !== "none";
+          `);
+          if (settingsOpen) break;
+        }
+      }
+      captured._liveSettingsOpen = settingsOpen;
+      await sleep(300);
     } else if (surf === "aux_panel") {
       await clickSelector(cdp, "#toggle-aux-sidebar");
       await sleep(600);

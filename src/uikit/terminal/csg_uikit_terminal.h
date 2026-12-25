@@ -105,7 +105,12 @@ enum {
 	CSG_TERM_NODE_OV_ROW_PLUGINS     = 50, /* overview-panel-row-plugins */
 	CSG_TERM_NODE_OV_SUBAGENT        = 51, /* subagent-node */
 	CSG_TERM_NODE_OV_SPINNER         = 52, /* status-loading-spinner */
-	CSG_TERM_NODE_OV_SUBAGENT_STOP   = 53  /* subagent-stop */
+	CSG_TERM_NODE_OV_SUBAGENT_STOP   = 53, /* subagent-stop */
+	/* Wave 31 Overview diff stats + Review Changes diff viewer (overview_panel.js, review_diff_view.js) */
+	CSG_TERM_NODE_OV_REV_DIFF_STATS  = 54, /* overview-panel-row-review-diff-stats */
+	CSG_TERM_NODE_REV_LOADING        = 55, /* review-changes-loading */
+	CSG_TERM_NODE_REV_SECTION_EDITS  = 56, /* review-changes-section-agentEdits */
+	CSG_TERM_NODE_REV_FILE_ROW       = 57  /* changed-file-row */
 };
 
 /* Event handler IDs (5001..5016 reserved for terminal surface) */

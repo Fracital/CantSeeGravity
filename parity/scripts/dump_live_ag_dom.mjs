@@ -20,6 +20,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { spawn } from "node:child_process";
+import { injectAntigravityMods } from "./inject_ag_mods.mjs";
 
 const ROOT = "/home/dev/src/cantseegravity";
 const OUT_DIR = path.join(ROOT, "parity", "dom", "live_rip");
@@ -402,16 +403,9 @@ async function main() {
       }
       await new Promise((r) => setTimeout(r, 1200));
 
-      if (args.injectLiveCss && fs.existsSync(LIVE_CSS_PATH) && sourceMeta.mode === "local_language_server") {
-        const css = fs.readFileSync(LIVE_CSS_PATH, "utf8");
-        await cdp.evalJson(`
-          const s = document.createElement("style");
-          s.id = "csg-live-rip-patch-css";
-          s.textContent = ${JSON.stringify(css)};
-          document.head.appendChild(s);
-          return true;
-        `);
-        await new Promise((r) => setTimeout(r, 300));
+      if (args.injectLiveCss && sourceMeta.mode === "local_language_server") {
+        sourceMeta.modReport = await injectAntigravityMods(cdp, { includeJs: true });
+        await new Promise((r) => setTimeout(r, 600));
       }
     }
 

@@ -182,12 +182,27 @@ body:not([data-csg-destination="Conversation"]) #csg-floating-overview-host {
   display: none !important;
 }
 
-/* Browser tabstrip uses verbatim parity/css/stylesheets/live.css:4647-5525 rules (#1951 item 2) */
+/* Browser tabstrip uses verbatim parity/css/stylesheets/live.css:4647-5525 rules (#1951 item 2, #1993 item 1) */
+#agy-browser-tabstrip .agy-tab:focus {
+  outline: none !important;
+}
+
+#agy-browser-tabstrip .agy-tab:focus-visible {
+  outline: 1px solid var(--agy-tabstrip-accent, #e23a3a);
+  outline-offset: -1px;
+}
+
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab {
+  flex: 0 0 auto;
+  max-width: 132px;
+}
 
 /* Place + new-tab button immediately after the last .agy-tab (#1740 item 5) */
 #agy-browser-tabstrip .agy-tabstrip-tabs {
   flex: 0 1 auto !important;
   max-width: calc(100% - 36px);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 /* Hide OS window buttons (-, [], x) in regular browser tabs; show only in Electron / window-controls-overlay PWA (#1613 item 2) */
@@ -789,9 +804,9 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   text-align: left;
 }
 
-/* Left vertical turn timeline dots inside main#agy-home pane (#1740 item 3, #1795, #1943 item 3) */
-main#agy-home > .csg-chat-timeline,
-.csg-chat-timeline {
+/* Left vertical turn timeline dots inside main#agy-home pane (#1740 item 3, #1795, #1943 item 3, #1981 item 5) */
+main#agy-home > [data-testid="conversation-navigator"],
+[data-testid="conversation-navigator"] {
   position: absolute !important;
   left: 14px !important;
   top: 50%;
@@ -801,21 +816,22 @@ main#agy-home > .csg-chat-timeline,
   flex-direction: column;
   align-items: center;
   padding: 6px 4px;
+  pointer-events: auto;
 }
 
-.csg-chat-timeline > [data-testid="conversation-navigator-group"] {
+[data-testid="conversation-navigator"] > [data-testid="conversation-navigator-group"] {
   gap: 8px;
 }
 
-.csg-chat-timeline[data-density="compact"] > [data-testid="conversation-navigator-group"] {
+[data-testid="conversation-navigator"][data-density="compact"] > [data-testid="conversation-navigator-group"] {
   gap: 6px;
 }
 
-.csg-chat-timeline[data-density="dense"] > [data-testid="conversation-navigator-group"] {
+[data-testid="conversation-navigator"][data-density="dense"] > [data-testid="conversation-navigator-group"] {
   gap: 4px;
 }
 
-.csg-chat-timeline:empty {
+[data-testid="conversation-navigator"]:empty {
   display: none;
 }
 
@@ -830,7 +846,7 @@ main#agy-home > .csg-chat-timeline,
   transition: background-color 140ms ease, transform 140ms ease, width 140ms ease, height 140ms ease;
 }
 
-.csg-chat-timeline[data-density="dense"] .csg-chat-timeline-dot {
+[data-testid="conversation-navigator"][data-density="dense"] .csg-chat-timeline-dot {
   width: 4px;
   height: 4px;
 }

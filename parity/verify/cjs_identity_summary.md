@@ -44,13 +44,13 @@ Verdicts: identical=43, differing=0, missing=0
 | qr | @orchestrator | 8 | 8 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
 | remote | @Main Worker | 5 | 5 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
 | settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 0 | identical |
-| shell | @ui-shell | 180 | 180 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 0 | identical |
+| shell | @ui-shell | 184 | 184 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 0 | identical |
 | shortcut-runtime | @shortcut-runtime | 1 | 1 | 0 / 0 | 0 / 126 | 0 / 0 / 0 | 0 | identical |
 | shortcuts | @ui-shortcuts | 16 | 16 | 0 / 0 | 0 / 114 | 0 / 0 / 0 | 1 | identical |
 | sidebar | @ui-sidebar | 101 | 101 | 0 / 0 | 0 / 30 | 0 / 0 / 0 | 0 | identical |
 | sidebar-port | @sidebar-port | 60 | 60 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0.01 | identical |
 | tabstrip-port | @tabstrip-port | 11 | 11 | 0 / 0 | 0 / 8 | 0 / 0 / 0 | 0 | identical |
-| terminal | @ui-terminal | 53 | 53 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
+| terminal | @ui-terminal | 57 | 57 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
 
 ## Per-Pair Mismatch Details
 

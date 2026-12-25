@@ -116,4 +116,39 @@ const stRoute = mod.resolveStandaloneRoute({ pathname: "/terminal-standalone", s
 assert.deepEqual(stRoute, { route: "/terminal-standalone", conversationId: "c1", stepIndex: 4 });
 assert.ok(mod.PASSWORD_PROMPT_RE.test("Password for user:"));
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok");
+/* 4. Verify Wave 31 Overview diff stats + full Subagents list + Review Changes diff viewer */
+const ovMod = await import(path.join(__dirname, "overview_panel.js"));
+const diffStatsHtml = ovMod.renderReviewDetailHtml({ added: 1201, deleted: 431 });
+assert.ok(diffStatsHtml.includes('data-testid="overview-panel-row-review-diff-stats"'));
+assert.ok(diffStatsHtml.includes('text-green-500">+1201<'));
+assert.ok(diffStatsHtml.includes('text-red-500">-431<'));
+
+const fakeSubs = Array.from({ length: 10 }, (_, i) => ({ id: `sub-${i}`, name: `worker-${i}`, status: i < 2 ? "running" : "idle" }));
+const collapsedHtml = ovMod.renderOverviewPanelHtml({ open: true, review: { added: 1201, deleted: 431 }, subagents: fakeSubs, subagentsTotal: 63, showAllSubagents: false });
+assert.ok(collapsedHtml.includes('data-testid="overview-panel"'));
+assert.ok(collapsedHtml.includes('data-overview-subagents-count>63<'));
+assert.ok(collapsedHtml.includes('data-overview-see-all="true"'));
+assert.equal((collapsedHtml.match(/data-testid="subagent-node"/g) || []).length, 6);
+
+const expandedHtml = ovMod.renderOverviewPanelHtml({ open: true, review: { added: 1201, deleted: 431 }, subagents: fakeSubs, subagentsTotal: 63, showAllSubagents: true });
+assert.equal((expandedHtml.match(/data-testid="subagent-node"/g) || []).length, 10);
+assert.ok(expandedHtml.includes(">Show less<"));
+
+const revMod = await import(path.join(__dirname, "review_diff_view.js"));
+assert.ok(revMod.renderReviewChangesHtml({ loading: true }).includes('data-testid="review-changes-loading"'));
+const diffHtml = revMod.renderReviewChangesHtml({
+  loading: false,
+  activeFile: "src/foo.c",
+  diff: {
+    file_count: 1,
+    total_additions: 2,
+    total_deletions: 1,
+    files: [{ path: "src/foo.c", additions: 2, deletions: 1, status: "M", hunks: "@@ -1,2 +1,3 @@\n int a;\n-int b;\n+int c;\n+int d;" }]
+  }
+});
+assert.ok(diffHtml.includes('data-testid="review-changes-section-agentEdits"'));
+assert.ok(diffHtml.includes('data-testid="changed-file-row"'));
+assert.ok(diffHtml.includes("bg-green-500/15 text-green-500"));
+assert.ok(diffHtml.includes("bg-red-500/15 text-red-500"));
+
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok");

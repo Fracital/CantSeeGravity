@@ -15,6 +15,8 @@
  * Plain ASCII only, zero npm packages.
  */
 
+import { openReviewDiffView } from "./review_diff_view.js";
+
 export const OVERVIEW_TESTIDS = Object.freeze([
   "toggle-overview-panel",
   "overview-panel-host",
@@ -24,6 +26,7 @@ export const OVERVIEW_TESTIDS = Object.freeze([
   "overview-panel-customize-trigger",
   "overview-panel-row-review",
   "overview-panel-row-review-detail",
+  "overview-panel-row-review-diff-stats",
   "overview-panel-row-files",
   "overview-panel-row-terminal",
   "overview-panel-row-plugins",
@@ -73,10 +76,11 @@ function writeOverviewOpenPref(open) {
 export function renderReviewDetailHtml(review) {
   if (!review) return "";
   if (typeof review === "string") return escapeHtml(review);
-  const add = Number(review.additions || review.added || 0);
-  const del = Number(review.deletions || review.deleted || review.removed || 0);
+  const add = Number(review.additions ?? review.added ?? 0);
+  const del = Number(review.deletions ?? review.deleted ?? review.removed ?? 0);
   if (!add && !del) return "";
-  return `<span class="text-xs font-mono"><span class="text-success">+${add}</span> <span class="text-error">-${del}</span></span>`;
+  const aria = `${add.toLocaleString("en-US")} lines added, ${del.toLocaleString("en-US")} lines removed`;
+  return `<span data-testid="overview-panel-row-review-diff-stats" role="img" aria-label="${escapeHtml(aria)}" class="inline-flex items-center gap-1 tabular-nums whitespace-nowrap text-sm"><span aria-hidden="true" class="text-green-500">+${add}</span><span aria-hidden="true" class="text-red-500">-${del}</span></span>`;
 }
 
 export function renderSubagentRowHtml(agent) {
@@ -130,7 +134,7 @@ export function renderOverviewPanelHtml({
   const subTotal = typeof subagentsTotal === "number" ? subagentsTotal : allSubs.length;
   const visibleSubs = showAllSubagents ? allSubs : allSubs.slice(0, 6);
   const subagentRows = subagentsExpanded ? visibleSubs.map(renderSubagentRowHtml).join("") : "";
-  const seeAllBtn = subagentsExpanded && allSubs.length > 6
+  const seeAllBtn = subagentsExpanded && (allSubs.length > 6 || subTotal > visibleSubs.length)
     ? `<button type="button" data-overview-see-all="true" aria-expanded="${showAllSubagents ? "true" : "false"}" class="inline-flex min-h-7 items-center py-1 text-sm text-muted-foreground hover:text-secondary-foreground cursor-pointer select-none text-left transition-colors pl-2 pr-2">${showAllSubagents ? "Show less" : "See all"}</button>`
     : "";
 
@@ -159,7 +163,7 @@ export function renderOverviewPanelHtml({
     "</span></div></div>" +
     '<div tabindex="-1" class="flex flex-col overflow-y-auto scrollbar-none w-full outline-none flex-grow min-h-0 divide-y divide-border empty:hidden" style="scrollbar-width: none;">' +
     '<div class="flex flex-col gap-px px-1 pb-1 empty:hidden">' +
-    `<button data-testid="overview-panel-row-review" data-overview-nav="Review" class="${ROW_CLASS}" type="button">${SVG_REVIEW}<span class="truncate">Review</span><span data-testid="overview-panel-row-review-detail" class="empty:hidden min-w-0 flex-1 basis-0 truncate text-muted-foreground">${detailHtml}</span></button>` +
+    `<button data-testid="overview-panel-row-review" data-overview-nav="Review" class="${ROW_CLASS}" type="button">${SVG_REVIEW}<span class="agy-hover-label min-w-0 truncate">Review</span><span data-testid="overview-panel-row-review-detail" class="empty:hidden min-w-0 flex-1 basis-0 truncate text-muted-foreground">${detailHtml}</span></button>` +
     `<button data-testid="overview-panel-row-files" data-overview-nav="Files" class="${ROW_CLASS}" type="button">${SVG_FILES}<span class="truncate">Files</span></button>` +
     `<button data-testid="overview-panel-row-terminal" data-overview-nav="Terminal" class="${ROW_CLASS}" type="button">${SVG_TERMINAL}<span class="truncate">Terminal</span></button>` +
     `<button type="button" tabindex="0" aria-haspopup="menu" data-no-drag="" data-testid="overview-panel-row-plugins" data-overview-nav="Plugins" class="${ROW_CLASS}" aria-expanded="false">${SVG_PLUGINS}<span class="truncate">Plugins</span>${pluginsChevron}</button>` +
@@ -217,8 +221,15 @@ export function mountOverviewPanel(containerEl, options = {}) {
     for (const btn of containerEl.querySelectorAll("button[data-overview-nav]")) {
       btn.addEventListener("click", () => {
         const tab = btn.getAttribute("data-overview-nav");
-        const tabBtn = document.querySelector(`#side-panel-tab-strip-scroller button[data-aux-tab="${tab}"]`);
-        if (tabBtn) tabBtn.click();
+        if (tab === "Review") {
+          openReviewDiffView({
+            conversationId: state.conversationId,
+            remoteBase
+          });
+        } else {
+          const tabBtn = document.querySelector(`#side-panel-tab-strip-scroller button[data-aux-tab="${tab}"]`);
+          if (tabBtn) tabBtn.click();
+        }
         window.dispatchEvent(new CustomEvent("csg:overview-nav", { detail: { tab } }));
       });
     }

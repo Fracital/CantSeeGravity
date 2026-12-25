@@ -43,6 +43,29 @@ True open-state totals on live `7afdaa5` (Wave 30 + 30b live on `edge`, all `16`
 | `ssr_zero_leak` | `@orchestrator`, `@web` | `web/astro/` + `holyWisp` `127.0.0.1:23104` | 6 `no-store` headers, anonymous unauth shell | local PASS (`GET` + `HEAD`) | `IN_PROGRESS` | `6ca90c7` | `24/24` CTest, unauth `auth=false pinned=0 turns=0`, `sw.js` zero HTML/API cache live, needs edge wire-up |
 | `desktop_instant_boot` | `@perf` | `src/app/csg_boot_snapshot.{h,c}` | `<50ms` target | `0.029 ms` warm | `VERIFIED_LOCAL` | `6ca90c7` | CTest `#24` PASS, mode `0600`, secret scrubber, `HTTP_EXPOSURE_CHECK=0` |
 
+## Wave 30c-d side-by-side visual review and `--raw-chat` diff (`0c0f111` / `7a77fbd`)
+
+Command 1 (`--raw-chat`):
+`node parity/verify/verify_dom_diff.mjs --raw-chat --url https://cantseegravity.int.eli.gift/?c=c83b9aa3-e36d-495d-989c-24b829f94229`
+
+- Raw chat summary: `refHtmlBytes=569819 liveHtmlBytes=202243 markerDiffs=4 nodeDiffs=10`
+- Zero-class-diff verbatim nodes: `[data-testid="agent-response"]` (`missingCls=[] extraCls=[]`), `[data-testid="worked-for-collapsible"]` (`missingCls=[] extraCls=[]`); `.inline-pill` has only `missingCls=["data-[popup-open]:bg-secondary"] extraCls=[]`.
+- Remaining raw-chat missing testids: `conversation-view`, `overview-panel`, `subagent-node` (and `user-message` / `user-message-bubble` in the latest 30-turn window).
+- Open-state 16-surface totals on `7a77fbd`: `ref_testids=249 matched=203 (81.5%) missing=46 tag_diff=13 class_diff=78 style_diff=203` (`plugins` improved to `16/18`, `missing=2`).
+
+Command 2 (side-by-side PNG capture, `3662x1021` stitched, visually inspected via `read_file`):
+`node parity/scripts/side_by_side_review.mjs --ref-url http://127.0.0.1:36279 --live-url https://cantseegravity.int.eli.gift/ --chat c83b9aa3-e36d-495d-989c-24b829f94229 --surfaces home,chat_thread,plugins,automations,profile_dropdown,settings,aux_panel`
+
+| Surface | Dimensions | Size | `mae_rgb` | Artifact | Visual inspection notes (`read_file`) |
+| --- | --- | --- | --- | --- | --- |
+| `home` | `3662x1021` | `596.3KiB` | `18.30` | `parity/screenshots/sbs/home.png` | PASS: `24px` pinned-only tabstrip, zero red wash, `SSH: devbox` + chevron (no green dot) aligned with `Darcy Reed - Ultra`, `Projects` + `Conversations (+)` above footer, Threads WebGL wallpaper + snow ridge |
+| `chat_thread` | `3662x1021` | `983.9KiB` | `21.81` | `parity/screenshots/sbs/chat_thread.png` | PASS (minor): verbatim coral `Open the Swarm UI` + Swarm icon, `Read 1 message from board >` / `Explored 1 step >` collapsibles, 4-icon action bar, warm-gray inline code chips, floating `Overview` card; minor: `Review` diff stats (`+47 -1`) and live subagents count (`1` vs `63`) |
+| `plugins` | `3662x1021` | `689.8KiB` | `18.48` | `parity/screenshots/sbs/plugins.png` | GAP: `Marketplace` tab shows flat 2-column grid with generic plug icons instead of Featured `Firebase` hero + `Google Workspace` brand logos |
+| `automations` | `3662x1021` | `549.9KiB` | `18.00` | `parity/screenshots/sbs/automations.png` | PASS (minor): immediate paint (`Automations` + `No automations yet` subtitle), zero blank/old-chat flash; minor: top-right `Create with Prompt` and `+ New` buttons not visible in capture |
+| `profile_dropdown` | `3662x1021` | `651.7KiB` | `18.63` | `parity/screenshots/sbs/profile_dropdown.png` | HARNESS NOTE: CSG right panel stayed on Home (profile menu did not open in `side_by_side_review.mjs` capture) |
+| `settings` | `3662x1021` | `668.9KiB` | `18.69` | `parity/screenshots/sbs/settings.png` | HARNESS NOTE: CSG right panel stayed on Home (Settings modal did not open in `side_by_side_review.mjs` capture) |
+| `aux_panel` | `3662x1021` | `582.8KiB` | `19.15` | `parity/screenshots/sbs/aux_panel.png` | PASS: right aux panel opens with `Overview`, `Swarms`, `Files`, `Terminal`, `Plugins`, `Review`, `Browse` tabs and `Overview & Subagents` |
+
 ## Verification rules
 
 1. Every surface must be checked in its OPEN/ACTIVE state (open chat `?c=c83b9aa3-e36d-495d-989c-24b829f94229`, open Settings modal, open right aux panel, open dropdowns, open context menus) so closed panels are not falsely counted as missing.

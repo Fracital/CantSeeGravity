@@ -1279,7 +1279,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 45,
+        "js_listener_count": 48,
         "matched": 14
       },
       "token_diff": {
@@ -8235,15 +8235,15 @@
       "c_file": "src/uikit/shell/csg_uikit_shell.c",
       "js_dir": "web/ui/shell",
       "js_entry": "web/ui/shell/index.html",
-      "c_node_count": 180,
-      "js_node_count": 180,
+      "c_node_count": 184,
+      "js_node_count": 184,
       "c_token_count": 41,
       "js_token_count": 466,
       "c_event_count": 11,
       "node_diff": {
         "c_only": [],
         "js_only": [],
-        "matched": 180
+        "matched": 184
       },
       "event_diff": {
         "c_unmatched": [],
@@ -9551,19 +9551,19 @@
       "c_file": "src/uikit/terminal/csg_uikit_terminal.c",
       "js_dir": "web/ui/terminal",
       "js_entry": "web/ui/terminal/index.html",
-      "c_node_count": 53,
-      "js_node_count": 53,
+      "c_node_count": 57,
+      "js_node_count": 57,
       "c_token_count": 21,
       "js_token_count": 394,
       "c_event_count": 16,
       "node_diff": {
         "c_only": [],
         "js_only": [],
-        "matched": 53
+        "matched": 57
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 40,
+        "js_listener_count": 45,
         "matched": 16
       },
       "token_diff": {

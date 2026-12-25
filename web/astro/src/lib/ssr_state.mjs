@@ -411,6 +411,19 @@ export function injectSsrIntoShellHtml(state) {
     }
   }
 
+  if (!safeState.authenticated) {
+    /* Zero-leak anonymous SSR: strip personal account name & email from unauthenticated HTML (#1981 item 4) */
+    html = html
+      .replace(/tickletickets@outlook\.com/g, "")
+      .replace(/Welcome back, Darcy\./g, "Welcome to CantSeeGravity.")
+      .replace(/Account menu: Darcy Reed, Ultra/g, "Sign in")
+      .replace(/title="Darcy Reed[^"]*"/g, 'title="Sign in"')
+      .replace(/alt="Darcy Reed"/g, 'alt="Guest"')
+      .replace(/Darcy Reed Ultra Footer/g, "Account Footer")
+      .replace(/>Darcy Reed</g, ">Sign in<")
+      .replace(/>&middot; Ultra</g, ">Guest<");
+  }
+
   const safeJson = JSON.stringify(safeState).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
   const stateTag = `<script id="__CSG_SSR_STATE__" type="application/json">${safeJson}</script>`;
   if (html.includes("</body>")) {

@@ -2260,10 +2260,10 @@ static size_t render_tools_catalog_json(const csg_mcp_client_t *mcp, char *out, 
 	return pos;
 }
 
-static void get_git_diff_shortstat(const char *repo_dir, int *out_files, int *out_added, int *out_removed) {
+static void get_git_diff_numstat(const char *repo_dir, int *out_files, int *out_added, int *out_deleted) {
 	if (out_files) *out_files = 0;
 	if (out_added) *out_added = 0;
-	if (out_removed) *out_removed = 0;
+	if (out_deleted) *out_deleted = 0;
 	if (!repo_dir || repo_dir[0] == '\0') return;
 
 	int pipefd[2];
@@ -2283,12 +2283,12 @@ static void get_git_diff_shortstat(const char *repo_dir, int *out_files, int *ou
 			close(dn);
 		}
 		close(pipefd[1]);
-		const char *argv_list[] = { "/usr/bin/git", "-C", repo_dir, "diff", "--shortstat", NULL };
+		const char *argv_list[] = { "/usr/bin/git", "-C", repo_dir, "diff", "--numstat", NULL };
 		execv("/usr/bin/git", (char *const *)argv_list);
 		_exit(127);
 	}
 	close(pipefd[1]);
-	char buf[256];
+	static char buf[32768];
 	size_t tot = 0u;
 	while (tot + 1u < sizeof(buf)) {
 		ssize_t r = read(pipefd[0], buf + tot, sizeof(buf) - 1u - tot);
@@ -2300,19 +2300,254 @@ static void get_git_diff_shortstat(const char *repo_dir, int *out_files, int *ou
 	int st = 0;
 	waitpid(pid, &st, 0);
 
-	/* Parse "N files changed, M insertions(+), K deletions(-)" */
+	/* Parse lines of "<added>\t<deleted>\t<path>" (binary files use "-") */
+	int files = 0, added = 0, deleted = 0;
 	const char *p = buf;
 	while (*p) {
-		while (*p && !isdigit((unsigned char)*p)) p++;
-		if (!*p) break;
-		int val = atoi(p);
-		while (*p && isdigit((unsigned char)*p)) p++;
-		while (*p == ' ') p++;
-		if (strncmp(p, "file", 4) == 0 && out_files) *out_files = val;
-		else if (strncmp(p, "insertion", 9) == 0 && out_added) *out_added = val;
-		else if (strncmp(p, "deletion", 8) == 0 && out_removed) *out_removed = val;
-		while (*p && *p != ',' && *p != '\n') p++;
+		const char *eol = strchr(p, '\n');
+		size_t llen = eol ? (size_t)(eol - p) : strlen(p);
+		if (llen > 0u) {
+			const char *tab1 = memchr(p, '\t', llen);
+			if (tab1) {
+				size_t rem = llen - (size_t)(tab1 + 1 - p);
+				const char *tab2 = memchr(tab1 + 1, '\t', rem);
+				if (tab2) {
+					files++;
+					if (isdigit((unsigned char)*p)) added += atoi(p);
+					if (isdigit((unsigned char)tab1[1])) deleted += atoi(tab1 + 1);
+				}
+			}
+		}
+		if (!eol) break;
+		p = eol + 1;
 	}
+	if (out_files) *out_files = files;
+	if (out_added) *out_added = added;
+	if (out_deleted) *out_deleted = deleted;
+}
+
+static void resolve_conv_workspace_dir(const char *conv_id, char *out_dir, size_t cap) {
+	snprintf(out_dir, cap, "/home/dev/src/cantseegravity");
+	if (!conv_id || conv_id[0] == '\0') return;
+	sqlite3 *db = NULL;
+	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
+	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
+		sqlite3_busy_timeout(db, 100);
+		sqlite3_stmt *stmt = NULL;
+		if (sqlite3_prepare_v2(
+			db,
+			"SELECT COALESCE(workspace_uris,'') FROM conversation_summaries WHERE conversation_id = ? LIMIT 1;",
+			-1, &stmt, NULL) == SQLITE_OK && stmt) {
+			sqlite3_bind_text(stmt, 1, conv_id, -1, SQLITE_STATIC);
+			if (sqlite3_step(stmt) == SQLITE_ROW) {
+				const char *ws = (const char *)sqlite3_column_text(stmt, 0);
+				if (ws) {
+					const char *f = strstr(ws, "file://");
+					if (f) {
+						f += 7;
+						char cand[256];
+						size_t w = 0u;
+						while (*f && *f != '"' && *f != ']' && *f != ',' && w + 1u < sizeof(cand)) {
+							cand[w++] = *f++;
+						}
+						cand[w] = '\0';
+						struct stat st;
+						if (cand[0] == '/' && strstr(cand, "..") == NULL &&
+						    strncmp(cand, "/home/dev/src/", 14) == 0 &&
+						    stat(cand, &st) == 0 && S_ISDIR(st.st_mode)) {
+							snprintf(out_dir, cap, "%s", cand);
+						}
+					}
+				}
+			}
+			sqlite3_finalize(stmt);
+		}
+		sqlite3_close(db);
+	}
+}
+
+static bool is_safe_rel_diff_path(const char *p) {
+	if (!p || p[0] == '\0') return false;
+	if (p[0] == '/' || p[0] == '-') return false;
+	if (strstr(p, "..") != NULL) return false;
+	for (size_t i = 0u; p[i]; i++) {
+		unsigned char c = (unsigned char)p[i];
+		if (c < 0x20u || c == 0x7Fu) return false;
+	}
+	return true;
+}
+
+static size_t run_git_capture(const char *const argv_list[], char *out, size_t cap) {
+	if (!out || cap == 0u) return 0u;
+	out[0] = '\0';
+	int pipefd[2];
+	if (pipe(pipefd) != 0) return 0u;
+	pid_t pid = fork();
+	if (pid < 0) {
+		close(pipefd[0]);
+		close(pipefd[1]);
+		return 0u;
+	}
+	if (pid == 0) {
+		close(pipefd[0]);
+		dup2(pipefd[1], STDOUT_FILENO);
+		int dn = open("/dev/null", O_WRONLY);
+		if (dn >= 0) {
+			dup2(dn, STDERR_FILENO);
+			close(dn);
+		}
+		close(pipefd[1]);
+		execv("/usr/bin/git", (char *const *)argv_list);
+		_exit(127);
+	}
+	close(pipefd[1]);
+	size_t tot = 0u;
+	while (tot + 1u < cap) {
+		ssize_t r = read(pipefd[0], out + tot, cap - 1u - tot);
+		if (r <= 0) break;
+		tot += (size_t)r;
+	}
+	out[tot] = '\0';
+	close(pipefd[0]);
+	int st = 0;
+	waitpid(pid, &st, 0);
+	return tot;
+}
+
+static size_t render_diff_json(const char *conv_id_in, const char *file_filter, char *out, size_t cap) {
+	char conv_id[80] = "";
+	if (conv_id_in && is_safe_conv_id(conv_id_in)) {
+		snprintf(conv_id, sizeof(conv_id), "%.79s", conv_id_in);
+	}
+	char repo_dir[256] = "";
+	resolve_conv_workspace_dir(conv_id, repo_dir, sizeof(repo_dir));
+
+	static char numstat_buf[32768];
+	static char name_status_buf[16384];
+	static char hunks_buf[16384];
+	static char ehunks[24576];
+
+	const char *ns_argv[8];
+	int nsa = 0;
+	ns_argv[nsa++] = "/usr/bin/git";
+	ns_argv[nsa++] = "-C";
+	ns_argv[nsa++] = repo_dir;
+	ns_argv[nsa++] = "diff";
+	ns_argv[nsa++] = "--numstat";
+	if (file_filter && file_filter[0] != '\0') {
+		ns_argv[nsa++] = "--";
+		ns_argv[nsa++] = file_filter;
+	}
+	ns_argv[nsa] = NULL;
+	run_git_capture(ns_argv, numstat_buf, sizeof(numstat_buf));
+
+	const char *st_argv[8];
+	int sta = 0;
+	st_argv[sta++] = "/usr/bin/git";
+	st_argv[sta++] = "-C";
+	st_argv[sta++] = repo_dir;
+	st_argv[sta++] = "diff";
+	st_argv[sta++] = "--name-status";
+	if (file_filter && file_filter[0] != '\0') {
+		st_argv[sta++] = "--";
+		st_argv[sta++] = file_filter;
+	}
+	st_argv[sta] = NULL;
+	run_git_capture(st_argv, name_status_buf, sizeof(name_status_buf));
+
+	typedef struct {
+		char path[256];
+		char status[4];
+		int additions;
+		int deletions;
+	} diff_file_t;
+	static diff_file_t files[64];
+	size_t fcount = 0u;
+	int total_add = 0, total_del = 0;
+
+	const char *p = numstat_buf;
+	while (*p && fcount < 64u) {
+		const char *eol = strchr(p, '\n');
+		size_t llen = eol ? (size_t)(eol - p) : strlen(p);
+		if (llen > 0u) {
+			const char *t1 = memchr(p, '\t', llen);
+			if (t1) {
+				size_t rem = llen - (size_t)(t1 + 1 - p);
+				const char *t2 = memchr(t1 + 1, '\t', rem);
+				if (t2) {
+					int a = isdigit((unsigned char)*p) ? atoi(p) : 0;
+					int d = isdigit((unsigned char)t1[1]) ? atoi(t1 + 1) : 0;
+					size_t plen = (size_t)((p + llen) - (t2 + 1));
+					if (plen >= sizeof(files[fcount].path)) plen = sizeof(files[fcount].path) - 1u;
+					memcpy(files[fcount].path, t2 + 1, plen);
+					files[fcount].path[plen] = '\0';
+					files[fcount].additions = a;
+					files[fcount].deletions = d;
+					snprintf(files[fcount].status, sizeof(files[fcount].status), "M");
+					total_add += a;
+					total_del += d;
+					fcount++;
+				}
+			}
+		}
+		if (!eol) break;
+		p = eol + 1;
+	}
+
+	/* Match status letter (A/M/D/R) from --name-status */
+	p = name_status_buf;
+	while (*p) {
+		const char *eol = strchr(p, '\n');
+		size_t llen = eol ? (size_t)(eol - p) : strlen(p);
+		const char *t1 = memchr(p, '\t', llen);
+		if (t1 && t1 > p) {
+			char stc = p[0];
+			const char *fp = t1 + 1;
+			size_t fplen = (size_t)((p + llen) - fp);
+			for (size_t i = 0u; i < fcount; i++) {
+				if (strlen(files[i].path) == fplen && memcmp(files[i].path, fp, fplen) == 0) {
+					files[i].status[0] = stc;
+					files[i].status[1] = '\0';
+					break;
+				}
+			}
+		}
+		if (!eol) break;
+		p = eol + 1;
+	}
+
+	char ecid[112];
+	json_escape_into(conv_id, ecid, sizeof(ecid));
+	size_t pos = (size_t)snprintf(
+		out, cap,
+		"{\"ok\":true,\"conversation_id\":\"%s\",\"file_count\":%zu,"
+		"\"total_additions\":%d,\"total_deletions\":%d,\"files\":[",
+		ecid, fcount, total_add, total_del
+	);
+
+	bool want_hunks_all = (file_filter && file_filter[0] != '\0') || fcount <= 8u;
+	for (size_t i = 0u; i < fcount && pos + 512u < cap; i++) {
+		char epath[320];
+		json_escape_into(files[i].path, epath, sizeof(epath));
+		ehunks[0] = '\0';
+		if ((want_hunks_all || i < 4u) && pos + 4096u < cap) {
+			const char *h_argv[] = {
+				"/usr/bin/git", "-C", repo_dir, "diff", "-U3", "--", files[i].path, NULL
+			};
+			size_t hcap = (file_filter && file_filter[0] != '\0') ? sizeof(hunks_buf) : 3072u;
+			run_git_capture(h_argv, hunks_buf, hcap);
+			json_escape_into(hunks_buf, ehunks, sizeof(ehunks));
+		}
+		pos += (size_t)snprintf(
+			out + pos, cap - pos,
+			"%s{\"path\":\"%s\",\"additions\":%d,\"deletions\":%d,"
+			"\"status\":\"%s\",\"hunks\":\"%s\"}",
+			i ? "," : "", epath, files[i].additions, files[i].deletions,
+			files[i].status, ehunks
+		);
+	}
+	pos += (size_t)snprintf(out + pos, cap - pos, "]}");
+	return pos;
 }
 
 static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap) {
@@ -2320,33 +2555,47 @@ static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap
 	if (conv_id_in && is_safe_conv_id(conv_id_in)) {
 		snprintf(conv_id, sizeof(conv_id), "%.79s", conv_id_in);
 	}
-	char repo_dir[256] = "/home/dev/src/cantseegravity";
-	int rev_files = 0, rev_added = 0, rev_removed = 0;
-	get_git_diff_shortstat(repo_dir, &rev_files, &rev_added, &rev_removed);
+	char repo_dir[256] = "";
+	resolve_conv_workspace_dir(conv_id, repo_dir, sizeof(repo_dir));
+	int rev_files = 0, rev_added = 0, rev_deleted = 0;
+	get_git_diff_numstat(repo_dir, &rev_files, &rev_added, &rev_deleted);
 
 	char ecid[112];
 	json_escape_into(conv_id, ecid, sizeof(ecid));
 	size_t pos = (size_t)snprintf(
 		out, cap,
 		"{\"ok\":true,\"conversation_id\":\"%s\","
-		"\"review\":{\"added\":%d,\"removed\":%d,\"files\":%d},"
+		"\"review\":{\"added\":%d,\"deleted\":%d,\"removed\":%d,\"files_changed\":%d,\"files\":%d},"
 		"\"subagents\":{\"items\":[",
-		ecid, rev_added, rev_removed, rev_files
+		ecid, rev_added, rev_deleted, rev_deleted, rev_files, rev_files
 	);
 
 	uint32_t sub_total = 0u, sub_running = 0u;
+	uint32_t db_total_count = 0u;
 	sqlite3 *db = NULL;
 	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
 	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
 		sqlite3_busy_timeout(db, 100);
+		const char *cnt_sql =
+			conv_id[0]
+			? "SELECT COUNT(*) FROM conversation_summaries WHERE parent_conversation_id = ?;"
+			: "SELECT COUNT(*) FROM conversation_summaries WHERE parent_conversation_id != '';";
+		sqlite3_stmt *cstmt = NULL;
+		if (sqlite3_prepare_v2(db, cnt_sql, -1, &cstmt, NULL) == SQLITE_OK && cstmt) {
+			if (conv_id[0]) sqlite3_bind_text(cstmt, 1, conv_id, -1, SQLITE_STATIC);
+			if (sqlite3_step(cstmt) == SQLITE_ROW) {
+				db_total_count = (uint32_t)sqlite3_column_int(cstmt, 0);
+			}
+			sqlite3_finalize(cstmt);
+		}
 		const char *sql =
 			conv_id[0]
 			? "SELECT conversation_id, COALESCE(agent_name,''), COALESCE(title,''), COALESCE(status,'') "
 			  "FROM conversation_summaries WHERE parent_conversation_id = ? "
-			  "ORDER BY last_modified_time DESC LIMIT 64;"
+			  "ORDER BY CASE WHEN status LIKE '%RUNNING%' THEN 0 ELSE 1 END, last_modified_time DESC LIMIT 128;"
 			: "SELECT conversation_id, COALESCE(agent_name,''), COALESCE(title,''), COALESCE(status,'') "
 			  "FROM conversation_summaries WHERE parent_conversation_id != '' "
-			  "ORDER BY last_modified_time DESC LIMIT 64;";
+			  "ORDER BY CASE WHEN status LIKE '%RUNNING%' THEN 0 ELSE 1 END, last_modified_time DESC LIMIT 128;";
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
 			if (conv_id[0]) sqlite3_bind_text(stmt, 1, conv_id, -1, SQLITE_STATIC);
@@ -2374,6 +2623,7 @@ static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap
 		sqlite3_close(db);
 	}
 	/* Also include any in-memory daemon subagents */
+	uint32_t mem_added = 0u;
 	for (size_t i = 0u; i < g_subagent_len && pos + 384u < cap; i++) {
 		if (!g_subagents[i].active) continue;
 		bool is_run = (strcmp(g_subagents[i].status, "running") == 0);
@@ -2386,12 +2636,14 @@ static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap
 			sub_total ? "," : "", g_subagents[i].id, ename, g_subagents[i].status
 		);
 		sub_total++;
+		mem_added++;
 	}
 
+	uint32_t full_total = (db_total_count + mem_added > sub_total) ? (db_total_count + mem_added) : sub_total;
 	pos += (size_t)snprintf(
 		out + pos, cap - pos,
-		"],\"total\":%u,\"running\":%u},\"backgroundTasks\":{\"items\":[",
-		sub_total, sub_running
+		"],\"total\":%u,\"running\":%u},\"subagents_total\":%u,\"backgroundTasks\":{\"items\":[",
+		full_total, sub_running, full_total
 	);
 
 	uint32_t task_total = 0u, task_running = 0u;
@@ -3573,6 +3825,20 @@ int main(int argc, char **argv) {
 			char cid[80] = "";
 			extract_query_param(query_str, "id", cid, sizeof(cid));
 			render_overview_json(cid, out_buf, sizeof(out_buf));
+			send_json(cfd, 200, "OK", out_buf);
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/diff") == 0) {
+			char cid[80] = "", f_raw[256] = "", f_dec[256] = "";
+			extract_query_param(query_str, "id", cid, sizeof(cid));
+			extract_query_param(query_str, "file", f_raw, sizeof(f_raw));
+			if (f_raw[0] != '\0') {
+				url_decode_into(f_raw, f_dec, sizeof(f_dec));
+				if (!is_safe_rel_diff_path(f_dec)) {
+					send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"invalid_diff_path\"}");
+					close(cfd);
+					continue;
+				}
+			}
+			render_diff_json(cid, f_dec, out_buf, sizeof(out_buf));
 			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/subagents") == 0) {
 			render_subagents_json(out_buf, sizeof(out_buf));

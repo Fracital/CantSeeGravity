@@ -910,6 +910,26 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		181u, CSG_SHELL_NODE_HOME_SURFACE, "button", "load-older-messages-button",
 		"", "Load older messages",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		182u, CSG_SHELL_NODE_HOME_SURFACE, "div", "user-message",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		183u, CSG_SHELL_NODE_HOME_SURFACE, "div", "agent-response",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		184u, 179u, "button", "sidecar-create-with-prompt",
+		"", "Create with Prompt",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		185u, 179u, "button", "sidecar-new-button",
+		"", "New",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	}
 };
 
