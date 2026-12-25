@@ -56,6 +56,7 @@ set(CSG_WEB_SOURCES
   src/web/csg_app_ui.c
   src/web/csg_ports_registry.c
   src/web/csg_remote_surface.c
+  src/uikit/remote/csg_uikit_remote.c
   src/uikit/ports/tabstrip-port/csg_uikit_tabstrip_port.c
   src/uikit/ports/mods-port/csg_mods_port.c
   src/uikit/ports/ctx-app/csg_uikit_ctx_app.c

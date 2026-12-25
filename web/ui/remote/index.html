@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity Remote Devbox, HolyWisp MCP &amp; Sync</title>
+  <style>
+    :root {
+      --card: #131317;
+      --card-border: rgb(255 255 255 / 0.08);
+      --foreground: #ffffff;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 1829px;
+      height: 983px;
+      overflow: hidden;
+      background: #0c1f17;
+      color: #fbf3e4;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <script type="module">
+    import { createRemoteHubController } from "./remote_surface.js";
+    const ctrl = createRemoteHubController();
+    ctrl.openPanel(document.body);
+    window.CSGRemoteHub = ctrl;
+  </script>
+</body>
+</html>
