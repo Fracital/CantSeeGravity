@@ -21,6 +21,9 @@ set(CSG_IDE_SOURCES
   src/snow/csg_snow.c
   src/sync/csg_sync.c
 )
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/uikit/shell/csg_shell_desc.c")
+  list(APPEND CSG_IDE_SOURCES src/uikit/shell/csg_shell_desc.c)
+endif()
 
 add_library(csg_ide STATIC ${CSG_IDE_SOURCES})
 target_include_directories(csg_ide PUBLIC
