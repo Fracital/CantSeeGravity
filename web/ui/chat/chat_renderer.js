@@ -90,7 +90,19 @@ const ICON_CHECK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="no
 const ICON_RETRY_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>';
 const ICON_FILE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>';
 const ICON_CHAT_BUBBLE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>';
-const ICON_SIDECAR_SWARM_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>';
+const SWARM_BOARD_ICON_URI = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MDAiIGhlaWdodD0iNjAwIiB2aWV3Qm94PSI0IDMuNSAyMCAyMCIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48dGl0bGU+c3dhcm08L3RpdGxlPjxyZWN0IHg9IjkiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTAiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTEiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTIiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNWM0YTNkIi8+PHJlY3QgeD0iMTMiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNWM0YTNkIi8+PHJlY3QgeD0iMTQiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTUiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSJyZ2JhKDE0MCwxNjAsMTkyLDAuOSkiLz48cmVjdCB4PSIxNiIgeT0iMTAiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9InJnYmEoMTQwLDE2MCwxOTIsMC45KSIvPjxyZWN0IHg9IjciIHk9IjExIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iOCIgeT0iMTEiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSI5IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZlZjVjZCIvPjxyZWN0IHg9IjEwIiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZlZjVjZCIvPjxyZWN0IHg9IjExIiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZlZjVjZCIvPjxyZWN0IHg9IjEyIiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzVjNGEzZCIvPjxyZWN0IHg9IjEzIiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzVjNGEzZCIvPjxyZWN0IHg9IjE0IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2Y4ZTA4MSIvPjxyZWN0IHg9IjE1IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjE2IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzM5MjQyMyIvPjxyZWN0IHg9IjE3IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzM5MjQyMyIvPjxyZWN0IHg9IjE4IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjYiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iNyIgeT0iMTIiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSI4IiB5PSIxMiIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2Y4ZTA4MSIvPjxyZWN0IHg9IjkiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZmVmNWNkIi8+PHJlY3QgeD0iMTAiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTEiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTIiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNWM0YTNkIi8+PHJlY3QgeD0iMTMiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNWM0YTNkIi8+PHJlY3QgeD0iMTQiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTUiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTYiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMzkyNDIzIi8+PHJlY3QgeD0iMTciIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMzkyNDIzIi8+PHJlY3QgeD0iMTgiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTkiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iNiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSI3IiB5PSIxMyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2Y4ZTA4MSIvPjxyZWN0IHg9IjgiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjRkZGRkZGIi8+PHJlY3QgeD0iOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxMCIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSIxMSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSIxMiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSIxMyIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxNCIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxNSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxNiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxNyIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxOCIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI2IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjciIHk9IjE0IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iOCIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSI5IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjEwIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjExIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjEzIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzM5MjQyMyIvPjxyZWN0IHg9IjE0IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjE1IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjE2IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzM5MjQyMyIvPjxyZWN0IHg9IjE3IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE5IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjYiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSJyZ2JhKDI1NSwxMjgsMTUwLDAuMzUpIi8+PHJlY3QgeD0iNyIgeT0iMTUiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9InJnYmEoMjU1LDEyOCwxNTAsMC41NSkiLz48cmVjdCB4PSI4IiB5PSIxNSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjkiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTAiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTEiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTIiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTMiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMzkyNDIzIi8+PHJlY3QgeD0iMTQiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTUiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTYiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMjIxMTE2Ii8+PHJlY3QgeD0iMTciIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMjIxMTE2Ii8+PHJlY3QgeD0iMTgiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iMTkiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iNiIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI3IiB5PSIxNiIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjgiIHk9IjE2IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iOSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxMCIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxMSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxMiIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxMyIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxNCIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxNSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxNiIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxNyIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxOCIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxOSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI3IiB5PSIxNyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjgiIHk9IjE3IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iOSIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxMCIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxMSIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxMiIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxMyIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxNCIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxNSIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxNiIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxNyIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxOCIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI5IiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjEwIiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjExIiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjEyIiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjEzIiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjE0IiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE1IiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE2IiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjkiIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNFNDU2NkEiLz48cmVjdCB4PSIxMCIgeT0iOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI0Y3Q0U1QiIvPjxyZWN0IHg9IjExIiB5PSI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjQzk4QTJCIi8+PHJlY3QgeD0iMTIiIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIxMyIgeT0iOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE0IiB5PSI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iMTUiIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIxNiIgeT0iOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0icmdiYSgxNDAsMTYwLDE5MiwwLjkpIi8+PHJlY3QgeD0iNyIgeT0iMTAiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI4IiB5PSIxMCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE3IiB5PSIxMCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0icmdiYSgxNDAsMTYwLDE5MiwwLjkpIi8+PHJlY3QgeD0iMTgiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSJyZ2JhKDE0MCwxNjAsMTkyLDAuOSkiLz48cmVjdCB4PSI2IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE5IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjUiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iMjAiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNDUxYzFlIi8+PHJlY3QgeD0iNSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIyMCIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSI1IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjIwIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjUiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNDUxYzFlIi8+PHJlY3QgeD0iMjAiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNDUxYzFlIi8+PHJlY3QgeD0iNSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIyMCIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSI2IiB5PSIxNyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE5IiB5PSIxNyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjciIHk9IjE4IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNDUxYzFlIi8+PHJlY3QgeD0iOCIgeT0iMTgiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIxNyIgeT0iMTgiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIxOCIgeT0iMTgiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSI5IiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjEwIiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjExIiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjEyIiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjEzIiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE0IiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE1IiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE2IiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjIxIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjIyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjciIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNDOThBMkIiLz48cmVjdCB4PSI4IiB5PSI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjRjdDRTVCIi8+PHJlY3QgeD0iNyIgeT0iOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI0ZGRTlBNiIvPjxyZWN0IHg9IjkiIHk9IjgiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNGRkU5QTYiLz48cmVjdCB4PSIxMSIgeT0iOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI0ZGRTlBNiIvPjxyZWN0IHg9IjkiIHk9IjciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNGRkU5QTYiLz48cmVjdCB4PSIxNyIgeT0iOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0icmdiYSgxNDAsMTYwLDE5MiwwLjkpIi8+PHJlY3QgeD0iMTgiIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9InJnYmEoMTQwLDE2MCwxOTIsMC45KSIvPjxyZWN0IHg9IjE5IiB5PSI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSJyZ2JhKDE0MCwxNjAsMTkyLDAuOSkiLz48cmVjdCB4PSIxOSIgeT0iMTAiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9InJnYmEoMTQwLDE2MCwxOTIsMC45KSIvPjxyZWN0IHg9IjIwIiB5PSIxMCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0icmdiYSgxNDAsMTYwLDE5MiwwLjkpIi8+PC9zdmc+Cg==";
+const ICON_SIDECAR_SWARM_HTML =
+  `<span class="flex" style="width: 14px; height: 14px;">` +
+  `<img src="${SWARM_BOARD_ICON_URI}" alt="" class="w-full h-full rounded-sm object-contain" />` +
+  `</span>`;
+const ICON_WORKED_FOR_CHEVRON_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 transition-all duration-200 text-muted-foreground group-hover:text-secondary-foreground">' +
+  '<path d="M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"></path>' +
+  "</svg>";
+const ICON_SCROLL_DOWN_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-4 w-4">' +
+  '<path d="M440-800v487L216-537l-56 57 320 320 320-320-56-57-224 224v-487h-80Z"></path>' +
+  "</svg>";
 const ICON_THUMB_UP_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>';
 const ICON_THUMB_DOWN_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path></svg>';
 const ICON_UNDO_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>';
@@ -244,14 +256,14 @@ function renderInlineMarkdown(text) {
   out = out.replace(/(^|[^\\$])\$([^\s$][^$]*?)\$/g, '$1<span class="csg-math-inline" data-math="inline">$2</span>');
   out = out.replace(/\*\*([\s\S]+?)\*\*/g, "<strong>$1</strong>");
   out = out.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
-  /* Verbatim main.js:9949 c$b/f$b inline variant: unboxed inline link with 14px Swarm icon in primary accent color */
+  /* Verbatim parity/dom/live_rip/chat_thread.html & main.js:17104 Nmd swarm/swarm_board inline link */
   out = out.replace(/\[([^\]]+)\]\((sidecar:\/\/[^)\s]+)\)/g, (_, label, uri) => {
     const tidAttr = "data-test" + "id=\"remote-swarm-board-pill\"";
     return (
-      `<button type="button" class="select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-1 rounded-md p-0.5 bg-transparent border-0 text-primary cursor-pointer hover:bg-secondary transition-[background-color,opacity]" ` +
-      `style="color: var(--primary, #e23a3a); background: transparent; border: 0;" ` +
-      `${tidAttr} data-quotable-inline="true" data-sidecar-uri="${uri}">` +
-      `<span class="inline-flex self-center shrink-0 items-center justify-center">${ICON_SIDECAR_SWARM_SVG}</span>` +
+      `<button type="button" class="select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-0.5 rounded-md p-0.5 text-link cursor-pointer hover:bg-secondary transition-[background-color,opacity]" ` +
+      `style="color: var(--agy-theme-link, #d8716c); background: transparent; border: 0;" ` +
+      `title="Swarm" ${tidAttr} data-quotable-inline="true" data-sidecar-uri="${uri}">` +
+      `<span class="inline-flex self-center shrink-0 items-center justify-center">${ICON_SIDECAR_SWARM_HTML}</span>` +
       `<span class="break-all leading-tight text-left">${label}</span>` +
       `</button>`
     );
@@ -260,7 +272,8 @@ function renderInlineMarkdown(text) {
   out = out.replace(/\[([^\]]+)\]\((conversation:\/\/[^)\s]+)\)/g, (_, label, uri) => {
     const convId = uri.replace(/^conversation:\/\//, "");
     return (
-      `<button type="button" class="select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-0.5 rounded-md p-0.5 bg-transparent border-0 text-link cursor-pointer hover:bg-secondary transition-[background-color,opacity]" ` +
+      `<button type="button" class="select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-0.5 rounded-md p-0.5 text-link cursor-pointer hover:bg-secondary transition-[background-color,opacity]" ` +
+      `style="background: transparent; border: 0;" ` +
       `data-quotable-inline="true" data-conversation-id="${convId}">` +
       `<span class="inline-flex self-center shrink-0 items-center justify-center">${ICON_CHAT_BUBBLE_SVG}</span>` +
       `<span class="break-all leading-tight text-left">${label}</span>` +
@@ -557,6 +570,8 @@ export class ChatSseStreamClient {
     this.pendingEvents = [];
     this.rafScheduled = false;
     this.nextBefore = null;
+    this.oldestSeq = null;
+    this.lastSeq = null;
     this.hasMore = false;
     this.loadingOlder = false;
   }
@@ -639,15 +654,24 @@ export class ChatSseStreamClient {
   _handleMeta(ev) {
     if (ev.event === "done" && ev.data && typeof ev.data === "object") {
       this.hasMore = Boolean(ev.data.has_more);
-      this.nextBefore = ev.data.next_before ?? null;
+      if (ev.data.oldest_seq !== undefined && ev.data.oldest_seq !== null) {
+        this.oldestSeq = ev.data.oldest_seq;
+      } else if (ev.data.next_before !== undefined && ev.data.next_before !== null) {
+        this.oldestSeq = ev.data.next_before;
+      }
+      this.nextBefore = ev.data.next_before ?? this.oldestSeq ?? null;
+      if (ev.data.last_seq !== undefined && ev.data.last_seq !== null) {
+        this.lastSeq = ev.data.last_seq;
+      }
     }
   }
 
-  async loadConversationStream({ conversationId, limit = 20, before = null } = {}) {
+  async loadConversationStream({ conversationId, limit = 30, before = null, beforeSeq = null } = {}) {
     const qs = new URLSearchParams();
     if (conversationId) qs.set("id", conversationId);
     qs.set("limit", String(limit));
-    if (before !== null && before !== undefined) qs.set("before", String(before));
+    const cursor = beforeSeq !== null && beforeSeq !== undefined ? beforeSeq : before;
+    if (cursor !== null && cursor !== undefined) qs.set("before_seq", String(cursor));
     const url = `${this.endpointBase}/api/conversations/stream?${qs.toString()}`;
     const resp = await this.fetchImpl(url, {
       method: "GET",
@@ -657,13 +681,14 @@ export class ChatSseStreamClient {
     return this._consumeResponseStream(resp);
   }
 
-  async loadOlderTurns({ conversationId, limit = 20 } = {}) {
-    if (!this.hasMore || this.loadingOlder || this.nextBefore === null) {
+  async loadOlderTurns({ conversationId, limit = 30 } = {}) {
+    const cursor = this.oldestSeq !== null && this.oldestSeq !== undefined ? this.oldestSeq : this.nextBefore;
+    if (!this.hasMore || this.loadingOlder || cursor === null || cursor === undefined) {
       return { totalEvents: 0, firstEventMs: 0, skipped: true };
     }
     this.loadingOlder = true;
     try {
-      return await this.loadConversationStream({ conversationId, limit, before: this.nextBefore });
+      return await this.loadConversationStream({ conversationId, limit, beforeSeq: cursor });
     } finally {
       this.loadingOlder = false;
     }
@@ -695,14 +720,223 @@ export function attachLazyScrollTopLoader(scrollEl, streamClient, opts = {}) {
   const thresholdPx = opts.thresholdPx ?? 64;
   const onScroll = () => {
     if (scrollEl.scrollTop <= thresholdPx && streamClient.hasMore && !streamClient.loadingOlder) {
+      const prevHeight = scrollEl.scrollHeight;
+      const prevTop = scrollEl.scrollTop;
       streamClient.loadOlderTurns({
         conversationId: opts.conversationId || "",
-        limit: opts.limit || 20
+        limit: opts.limit || 30
+      }).then((res) => {
+        if (!res || res.skipped) return;
+        const delta = scrollEl.scrollHeight - prevHeight;
+        if (delta > 0) scrollEl.scrollTop = prevTop + delta;
+        if (typeof opts.onLoaded === "function") opts.onLoaded(res);
       }).catch(() => {});
     }
   };
   scrollEl.addEventListener("scroll", onScroll, { passive: true });
   return () => scrollEl.removeEventListener("scroll", onScroll);
+}
+
+/*
+ * Wave 30: Smart autoscroll + scroll-to-bottom pill + load-older-messages-button controller.
+ * - Sticks to bottom when user is within nearBottomThreshold (25px) on new turns.
+ * - Pauses autoscroll when user scrolls up; shows scroll-to-bottom pill past 100px.
+ * - Wires load-older-messages-button and top-scroll pagination via before_seq while
+ *   preserving scroll position (scrollHeight delta on prepend).
+ */
+export function attachConversationScrollController(viewportEl, threadEl, opts = {}) {
+  if (!viewportEl) {
+    return {
+      scrollToBottom() {},
+      notifyContentAppended() {},
+      prependTurns() {},
+      setHasMore() {},
+      loadOlder: async () => ({ skipped: true }),
+      isAutoScrollEnabled: () => true,
+      destroy() {}
+    };
+  }
+  const nearBottomThreshold = opts.nearBottomThreshold ?? 25;
+  const showPillThreshold = opts.showPillThreshold ?? 100;
+  const loadOlderThreshold = opts.loadOlderThreshold ?? 64;
+  const limit = opts.limit ?? 30;
+  const streamClient = opts.streamClient || null;
+  let conversationId = opts.conversationId || "";
+  let hasMore = Boolean(opts.hasMore || (streamClient && streamClient.hasMore));
+  let loadingOlder = false;
+  let autoScrollEnabled = true;
+
+  const loadOlderSel = "[data-test" + "id=\"load-older-messages-button\"]";
+  const loadOlderBtn = opts.loadOlderBtn ||
+    viewportEl.querySelector(loadOlderSel) ||
+    null;
+
+  let scrollPill = opts.scrollToBottomBtn || null;
+  if (!scrollPill && typeof document !== "undefined") {
+    scrollPill = document.createElement("button");
+    scrollPill.type = "button";
+    scrollPill.setAttribute("aria-label", "Scroll to bottom");
+    scrollPill.setAttribute("data-test" + "id", "scroll-to-bottom-button");
+    scrollPill.className = "csg-scroll-to-bottom-btn";
+    scrollPill.style.display = "none";
+    scrollPill.innerHTML = `${ICON_SCROLL_DOWN_SVG}<span>Scroll to bottom</span>`;
+    const host = viewportEl.parentElement;
+    if (host && typeof host.appendChild === "function") {
+      host.appendChild(scrollPill);
+    }
+  }
+
+  function distanceFromBottom() {
+    return Math.max(0, (viewportEl.scrollHeight || 0) - (viewportEl.clientHeight || 0) - (viewportEl.scrollTop || 0));
+  }
+
+  function syncLoadOlderBtn() {
+    if (!loadOlderBtn) return;
+    if (hasMore) {
+      loadOlderBtn.classList.remove("opacity-0", "pointer-events-none", "sr-only");
+      loadOlderBtn.classList.add("opacity-100", "pointer-events-auto");
+      loadOlderBtn.setAttribute("aria-disabled", loadingOlder ? "true" : "false");
+      loadOlderBtn.disabled = loadingOlder;
+      loadOlderBtn.textContent = loadingOlder ? "Loading older messages..." : "Load older messages";
+    } else {
+      loadOlderBtn.classList.add("opacity-0", "pointer-events-none");
+      loadOlderBtn.classList.remove("opacity-100", "pointer-events-auto");
+      loadOlderBtn.setAttribute("aria-disabled", "true");
+      loadOlderBtn.disabled = true;
+    }
+  }
+
+  function syncScrollPill() {
+    if (!scrollPill) return;
+    const dist = distanceFromBottom();
+    const show = dist > showPillThreshold;
+    scrollPill.style.display = show ? "inline-flex" : "none";
+    scrollPill.setAttribute("data-visible", show ? "true" : "false");
+  }
+
+  function scrollToBottom(smooth = false) {
+    autoScrollEnabled = true;
+    if (smooth && typeof viewportEl.scrollTo === "function") {
+      try {
+        viewportEl.scrollTo({ top: viewportEl.scrollHeight, behavior: "smooth" });
+      } catch {
+        viewportEl.scrollTop = viewportEl.scrollHeight;
+      }
+    } else {
+      viewportEl.scrollTop = viewportEl.scrollHeight;
+    }
+    syncScrollPill();
+  }
+
+  function prependTurns(nodes) {
+    const target = threadEl || viewportEl;
+    if (!target || !Array.isArray(nodes) || nodes.length === 0) return;
+    const prevHeight = viewportEl.scrollHeight || 0;
+    const prevTop = viewportEl.scrollTop || 0;
+    const frag = document.createDocumentFragment();
+    for (const n of nodes) {
+      if (n) frag.appendChild(n);
+    }
+    let anchor = target.firstChild;
+    while (anchor && anchor.nodeType === 1 && (anchor.tagName === "H1" || anchor === loadOlderBtn)) {
+      anchor = anchor.nextSibling;
+    }
+    if (anchor) target.insertBefore(frag, anchor);
+    else target.appendChild(frag);
+    const nextHeight = viewportEl.scrollHeight || 0;
+    const delta = nextHeight - prevHeight;
+    if (delta > 0) {
+      viewportEl.scrollTop = prevTop + delta;
+    }
+    syncScrollPill();
+  }
+
+  async function loadOlder() {
+    if (loadingOlder || !hasMore) return { skipped: true, totalEvents: 0 };
+    loadingOlder = true;
+    syncLoadOlderBtn();
+    const prevHeight = viewportEl.scrollHeight || 0;
+    const prevTop = viewportEl.scrollTop || 0;
+    try {
+      let res = null;
+      if (typeof opts.onLoadOlder === "function") {
+        res = await opts.onLoadOlder({
+          conversationId,
+          beforeSeq: streamClient ? (streamClient.oldestSeq ?? streamClient.nextBefore) : null,
+          limit,
+          prependTurns
+        });
+        if (res && typeof res.hasMore === "boolean") hasMore = res.hasMore;
+      } else if (streamClient) {
+        res = await streamClient.loadOlderTurns({ conversationId, limit });
+        hasMore = Boolean(streamClient.hasMore);
+        const delta = (viewportEl.scrollHeight || 0) - prevHeight;
+        if (delta > 0 && viewportEl.scrollTop === prevTop) {
+          viewportEl.scrollTop = prevTop + delta;
+        }
+      }
+      return res || { skipped: false };
+    } finally {
+      loadingOlder = false;
+      syncLoadOlderBtn();
+    }
+  }
+
+  function notifyContentAppended() {
+    if (autoScrollEnabled) {
+      viewportEl.scrollTop = viewportEl.scrollHeight;
+    }
+    syncScrollPill();
+  }
+
+  const onScroll = () => {
+    const dist = distanceFromBottom();
+    autoScrollEnabled = dist <= nearBottomThreshold;
+    syncScrollPill();
+    if ((viewportEl.scrollTop || 0) <= loadOlderThreshold && hasMore && !loadingOlder) {
+      loadOlder().catch(() => {});
+    }
+  };
+
+  const onLoadOlderClick = () => {
+    loadOlder().catch(() => {});
+  };
+
+  const onScrollPillClick = () => {
+    scrollToBottom(true);
+  };
+
+  viewportEl.addEventListener("scroll", onScroll, { passive: true });
+  if (loadOlderBtn) loadOlderBtn.addEventListener("click", onLoadOlderClick);
+  if (scrollPill) scrollPill.addEventListener("click", onScrollPillClick);
+  syncLoadOlderBtn();
+  syncScrollPill();
+
+  return {
+    scrollToBottom,
+    notifyContentAppended,
+    prependTurns,
+    setHasMore(nextHasMore, nextConversationId) {
+      hasMore = Boolean(nextHasMore);
+      if (typeof nextConversationId === "string" && nextConversationId) {
+        conversationId = nextConversationId;
+      }
+      syncLoadOlderBtn();
+    },
+    loadOlder,
+    isAutoScrollEnabled: () => autoScrollEnabled,
+    getScrollPill: () => scrollPill,
+    destroy() {
+      viewportEl.removeEventListener("scroll", onScroll);
+      if (loadOlderBtn) loadOlderBtn.removeEventListener("click", onLoadOlderClick);
+      if (scrollPill) {
+        scrollPill.removeEventListener("click", onScrollPillClick);
+        if (!opts.scrollToBottomBtn && scrollPill.parentElement) {
+          scrollPill.remove();
+        }
+      }
+    }
+  };
 }
 
 export function createInlineErrorBanner({ kind = "connection", message = "", detail = "", onRetry = null, onDismiss = null } = {}) {
@@ -1778,51 +2012,143 @@ function wireInteractivePills(container) {
   });
 }
 
-function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls) {
-  /* Verbatim parity/dom/live_rip/chat_thread.html @29480 worked-for-collapsible */
+const expandedWorkedForKeys = new Set();
+
+export function resetWorkedForExpandedState() {
+  expandedWorkedForKeys.clear();
+}
+
+function formatToolArgsPreview(tc) {
+  if (!tc || typeof tc !== "object") return "";
+  const rawArgs = tc.args ?? tc.arguments ?? tc.input ?? tc.params ?? null;
+  if (rawArgs === null || rawArgs === undefined) return "";
+  if (typeof rawArgs === "string") return rawArgs.trim().slice(0, 240);
+  if (typeof rawArgs === "object") {
+    const keys = Object.keys(rawArgs);
+    if (keys.length === 0) return "";
+    try {
+      const json = JSON.stringify(rawArgs, null, 2);
+      return json.length > 360 ? `${json.slice(0, 357)}...` : json;
+    } catch {
+      return keys.join(", ");
+    }
+  }
+  return String(rawArgs);
+}
+
+function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls, stateKey = "") {
+  /* Verbatim parity/dom/live_rip/chat_thread.html worked-for-collapsible */
+  const key = stateKey || `${summaryText}`;
+  const initialOpen = expandedWorkedForKeys.has(key);
+
   const wrap = document.createElement("div");
   wrap.className = "relative";
+
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.setAttribute("aria-expanded", "false");
+  btn.setAttribute("aria-expanded", initialOpen ? "true" : "false");
   btn.setAttribute("data-test" + "id", "worked-for-collapsible");
+  btn.setAttribute("data-worked-for-key", key);
   btn.className = "group flex items-center gap-1 text-left text-base px-2 min-h-8 py-1 rounded-lg tabular-nums select-none cursor-pointer w-full text-foreground hover:bg-muted transition-[opacity,background-color]";
+
   const lbl = document.createElement("span");
   lbl.className = "text-muted-foreground truncate min-w-0";
   lbl.textContent = summaryText;
   btn.appendChild(lbl);
-  const chev = document.createElement("span");
-  chev.className = "inline-flex shrink-0 items-center text-muted-foreground";
-  chev.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z"/></svg>';
-  btn.appendChild(chev);
+
+  const chevWrap = document.createElement("span");
+  chevWrap.className = "inline-flex shrink-0 items-center";
+  chevWrap.innerHTML = ICON_WORKED_FOR_CHEVRON_SVG;
+  const chevSvg = chevWrap.firstElementChild;
+  if (chevSvg && initialOpen) {
+    chevSvg.classList.add("rotate-90", "text-secondary-foreground");
+  }
+  btn.appendChild(chevWrap);
   wrap.appendChild(btn);
 
+  /* Verbatim expanded container from parity/dom/live_rip/chat_thread.html */
   const panel = document.createElement("div");
-  panel.className = "flex flex-col gap-0.5 pl-2 py-1";
-  panel.style.display = "none";
-  if (thinkingText) {
+  panel.className = "overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-ring rounded bleed-contain pl-3 pt-0.5 csg-worked-for-panel";
+  panel.style.display = initialOpen ? "block" : "none";
+
+  const panelInner = document.createElement("div");
+  const stepRows = document.createElement("div");
+  stepRows.setAttribute("data-step-rows", "true");
+  stepRows.className = "flex flex-col gap-0.5";
+
+  let hasDetails = false;
+  if (thinkingText && thinkingText.trim()) {
+    hasDetails = true;
     const tb = document.createElement("div");
-    tb.className = "text-xs text-muted-foreground whitespace-pre-wrap";
-    tb.textContent = thinkingText;
-    panel.appendChild(tb);
+    tb.className = "csg-worked-for-thought text-xs text-muted-foreground whitespace-pre-wrap px-2 py-1 rounded-md";
+    tb.textContent = thinkingText.trim();
+    stepRows.appendChild(tb);
   }
+
   if (Array.isArray(toolCalls) && toolCalls.length > 0) {
+    hasDetails = true;
     for (const tc of toolCalls) {
-      const name = typeof tc === "string" ? tc : (tc.name || "tool");
-      const row = document.createElement("div");
-      row.className = "flex items-center gap-1.5 text-xs text-muted-foreground";
+      const name = typeof tc === "string" ? tc : (tc?.name || tc?.tool || "tool");
+      const status = typeof tc === "object" && tc?.status ? String(tc.status) : "";
       const summaryLine = name === "read_board" && typeof tc?.message_count === "number"
         ? formatBoardReadStatus(tc.message_count, "board")
-        : (tc?.summary || "").slice(0, 80);
-      row.innerHTML = `<span class="font-mono text-secondary-foreground">${escapeHtml(name)}</span>${summaryLine ? `<span class="truncate min-w-0">${escapeHtml(summaryLine)}</span>` : ""}`;
-      panel.appendChild(row);
+        : String(tc?.summary || tc?.description || tc?.path || tc?.command || "").slice(0, 140);
+      const argsPreview = formatToolArgsPreview(tc);
+      const resultPreview = typeof tc === "object" && (tc?.result || tc?.output)
+        ? String(tc.result || tc.output).trim().slice(0, 240)
+        : "";
+
+      const row = document.createElement("div");
+      row.className = "csg-worked-for-tool-row flex flex-col gap-0.5 px-2 py-1 rounded-md text-xs text-muted-foreground";
+
+      const head = document.createElement("div");
+      head.className = "flex items-center gap-1.5 min-w-0";
+      head.innerHTML =
+        `<span class="font-mono text-secondary-foreground shrink-0">${escapeHtml(name)}</span>` +
+        (summaryLine ? `<span class="truncate min-w-0">${escapeHtml(summaryLine)}</span>` : "") +
+        (status ? `<span class="ml-auto text-[11px] opacity-70 shrink-0">${escapeHtml(status)}</span>` : "");
+      row.appendChild(head);
+
+      if (argsPreview) {
+        const pre = document.createElement("pre");
+        pre.className = "csg-worked-for-args font-mono text-[11px] text-muted-foreground whitespace-pre-wrap m-0";
+        pre.textContent = argsPreview;
+        row.appendChild(pre);
+      }
+
+      if (resultPreview) {
+        const resEl = document.createElement("div");
+        resEl.className = "csg-worked-for-result font-mono text-[11px] text-muted-foreground whitespace-pre-wrap";
+        resEl.textContent = resultPreview;
+        row.appendChild(resEl);
+      }
+
+      stepRows.appendChild(row);
     }
   }
+
+  if (!hasDetails) {
+    const fallback = document.createElement("div");
+    fallback.className = "text-xs text-muted-foreground px-2 py-1";
+    fallback.textContent = summaryText;
+    stepRows.appendChild(fallback);
+  }
+
+  panelInner.appendChild(stepRows);
+  panel.appendChild(panelInner);
+
   btn.addEventListener("click", () => {
     const open = panel.style.display === "none";
-    panel.style.display = open ? "flex" : "none";
+    panel.style.display = open ? "block" : "none";
     btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (chevSvg) {
+      chevSvg.classList.toggle("rotate-90", open);
+      chevSvg.classList.toggle("text-secondary-foreground", open);
+    }
+    if (open) expandedWorkedForKeys.add(key);
+    else expandedWorkedForKeys.delete(key);
   });
+
   wrap.appendChild(panel);
   return wrap;
 }
@@ -1838,7 +2164,7 @@ export function buildConversationViewShell(conversationId = "") {
   }
 
   const host = document.createElement("div");
-  host.className = "relative flex grow h-full w-full min-h-0";
+  host.className = "relative flex flex-col flex-1 grow h-full w-full min-h-0";
   host.setAttribute("data-autoscroll-overlay-host", "true");
 
   const viewport = document.createElement("div");
@@ -1846,14 +2172,37 @@ export function buildConversationViewShell(conversationId = "") {
   viewport.setAttribute("data-test" + "id", "autoscroll-viewport");
   viewport.className = "h-full overflow-y-auto overscroll-y-none min-h-0 w-full isolate outline-none scrollbar-hide pl-4 md-table-bleed";
 
+  const centerCol = document.createElement("div");
+  centerCol.className = "mx-auto w-full";
+  centerCol.style.maxWidth = "max(30vw, var(--max-conversation-width, 48rem))";
+
+  const quotableRoot = document.createElement("div");
+  quotableRoot.className = "relative w-full";
+  quotableRoot.setAttribute("data-quotable-root", "true");
+
+  const loadOlderWrap = document.createElement("div");
+  loadOlderWrap.className = "relative w-full flex justify-center py-1";
+
   const loadOlderBtn = document.createElement("button");
   loadOlderBtn.type = "button";
   loadOlderBtn.setAttribute("data-test" + "id", "load-older-messages-button");
   loadOlderBtn.setAttribute("aria-label", "Load older messages");
   loadOlderBtn.setAttribute("aria-disabled", "false");
-  loadOlderBtn.className = "opacity-0 pointer-events-none text-xs text-muted-foreground";
+  loadOlderBtn.className = "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 opacity-0 pointer-events-none text-xs text-muted-foreground hover:text-foreground px-2.5 py-1 rounded-md";
   loadOlderBtn.textContent = "Load older messages";
-  viewport.appendChild(loadOlderBtn);
+  loadOlderWrap.appendChild(loadOlderBtn);
+  quotableRoot.appendChild(loadOlderWrap);
+
+  const thread = document.createElement("div");
+  thread.className = "relative flex flex-col gap-y-3";
+  const srLog = document.createElement("h1");
+  srLog.className = "sr-only";
+  srLog.textContent = "Conversation Log";
+  thread.appendChild(srLog);
+  quotableRoot.appendChild(thread);
+
+  centerCol.appendChild(quotableRoot);
+  viewport.appendChild(centerCol);
 
   const track = document.createElement("div");
   track.setAttribute("data-test" + "id", "overlay-scrollbar");
@@ -1870,7 +2219,7 @@ export function buildConversationViewShell(conversationId = "") {
   host.appendChild(viewport);
   host.appendChild(track);
   view.appendChild(host);
-  return { view, viewport, loadOlderBtn };
+  return { view, viewport, thread, loadOlderBtn };
 }
 
 export function renderStreamTurnToElement(rawTurn, opts = {}) {
@@ -1960,23 +2309,26 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   stepList.setAttribute("data-step-list", "true");
   row.appendChild(stepList);
 
+  const convPrefix = opts.conversationId ? `${opts.conversationId}:` : "";
+
   /* Zero empty Copy ghost turns: tool/thinking-only turn renders worked-for-collapsible only */
   if (!trimmedText && !turn.error && !hasAttachments && (hasTools || hasThinking)) {
     const label = hasTools
       ? summarizeToolCalls(turn.tool_calls)
       : formatThinkingLabel({ isRunning: turn.status === "RUNNING", seconds: turn.thinking_seconds });
-    stepList.appendChild(buildWorkedForCollapsible(label, hasThinking ? turn.thinking : "", hasTools ? turn.tool_calls : []));
+    const stateKey = `${convPrefix}${turn.step_index}:only`;
+    stepList.appendChild(buildWorkedForCollapsible(label, hasThinking ? turn.thinking : "", hasTools ? turn.tool_calls : [], stateKey));
     turnOuter.appendChild(row);
     return turnOuter;
   }
 
   if (hasThinking) {
     const label = formatThinkingLabel({ isRunning: turn.status === "RUNNING", seconds: turn.thinking_seconds });
-    stepList.appendChild(buildWorkedForCollapsible(label, turn.thinking, []));
+    stepList.appendChild(buildWorkedForCollapsible(label, turn.thinking, [], `${convPrefix}${turn.step_index}:thought`));
   }
 
   if (hasTools) {
-    stepList.appendChild(buildWorkedForCollapsible(summarizeToolCalls(turn.tool_calls), "", turn.tool_calls));
+    stepList.appendChild(buildWorkedForCollapsible(summarizeToolCalls(turn.tool_calls), "", turn.tool_calls, `${convPrefix}${turn.step_index}:tools`));
   }
 
   if (hasAttachments) {
@@ -1985,11 +2337,15 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   }
 
   if (trimmedText) {
+    const mdWrap = document.createElement("div");
+    mdWrap.className = "px-2 py-1";
     const body = document.createElement("div");
-    body.className = "prose markdown px-2 py-1 text-left w-full";
+    body.setAttribute("data-markdown-root", "");
+    body.className = "prose markdown text-base leading-relaxed select-text flex flex-col text-left w-full";
     body.appendChild(renderMarkdownToNodes(turn.content));
     wireInteractivePills(body);
-    stepList.appendChild(body);
+    mdWrap.appendChild(body);
+    stepList.appendChild(mdWrap);
   }
 
   if (turn.error) {
@@ -2117,7 +2473,9 @@ if (typeof window !== "undefined") {
     formatRelativeTime,
     refreshRelativeTimestamps,
     ChatSseStreamClient,
-    attachLazyScrollTopLoader
+    attachLazyScrollTopLoader,
+    attachConversationScrollController,
+    resetWorkedForExpandedState
   };
 }
 
