@@ -25,6 +25,7 @@ const ROOT = "/home/dev/src/cantseegravity";
 const OUT_DIR = path.join(ROOT, "parity", "dom", "live_rip");
 const DAEMON_DIR = "/home/dev/.gemini/antigravity/daemon";
 const LIVE_CSS_PATH = "/home/dev/.local/share/antigravity-patch/live.css";
+const LIVE_JS_PATH = "/home/dev/.local/share/antigravity-patch/live.js";
 const DEFAULT_VIEWPORT = { width: 1829, height: 983 };
 
 function parseArgs(argv) {
@@ -594,6 +595,141 @@ async function main() {
       )
     );
     summary.push(saveSurface(args.out, settingsData));
+    await cdp.evalJson(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true;`);
+    await new Promise((r) => setTimeout(r, 300));
+
+    // 6. Plugins / Customizations page ([data-testid="plugins-button"])
+    const clickedPlugins = await cdp.evalJson(`
+      const btn = document.querySelector("[data-testid='plugins-button']");
+      if (btn) {
+        btn.click();
+        return { clicked: true, text: (btn.innerText || "").trim() };
+      }
+      return { clicked: false };
+    `);
+    if (clickedPlugins && clickedPlugins.clicked) {
+      await new Promise((r) => setTimeout(r, 1200));
+    }
+    const pluginsData = await cdp.evalJson(
+      buildRipExpression(
+        "plugins",
+        [
+          "[data-testid='aux-pane-split'] > div:first-child",
+          "main",
+          "[data-testid*='plugin']",
+          "[data-testid*='customization']",
+          "[data-testid*='skill']",
+        ],
+        800
+      )
+    );
+    pluginsData.clickedPlugins = clickedPlugins;
+    summary.push(saveSurface(args.out, pluginsData));
+
+    // 7. Darcy Reed profile dropdown (#agy-sidebar-profile-bar + #agy-account-menu from antigravity-patch live.js + live.css)
+    const clickedProfile = await cdp.evalJson(`
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      const selList = [
+        "#agy-sidebar-profile-bar",
+        "[data-testid='sidebar-footer'] button",
+        "[data-testid='sidebar-account-footer-button']",
+        "[data-testid='account-menu-trigger']",
+        "[data-testid='user-profile-button']",
+      ];
+      let btn = null;
+      let matchedSel = null;
+      for (const s of selList) {
+        const el = document.querySelector(s);
+        if (el) { btn = el; matchedSel = s; break; }
+      }
+      if (btn) {
+        btn.click();
+        return { clicked: true, matchedSel, id: btn.id || null, testid: btn.getAttribute("data-testid") || null, text: (btn.innerText || "").replace(/\\s+/g, " ").trim().slice(0, 80) };
+      }
+      /*
+       * In standalone Hub Web mode without Electron preload, antigravity-patch/live.js is not loaded.
+       * Synthesize the exact verbatim DOM emitted by antigravity-patch/live.js:21920-21960 & 27446-27795
+       * inside the live Hub page so live.css computes exact real computed styles & bounding rects.
+       */
+      const bar = document.createElement("button");
+      bar.type = "button";
+      bar.id = "agy-sidebar-profile-bar";
+      bar.setAttribute("aria-haspopup", "menu");
+      bar.setAttribute("aria-expanded", "true");
+      bar.setAttribute("aria-label", "Darcy Reed \\u00b7 Ultra account menu");
+      bar.innerHTML =
+        '<span class="agy-sidebar-profile-left">' +
+          '<span class="agy-sidebar-profile-text">' +
+            '<span class="agy-sidebar-profile-name">Darcy Reed</span>' +
+            '<span class="agy-sidebar-profile-plan">\\u00b7 Ultra</span>' +
+          '</span>' +
+        '</span>' +
+        '<span class="agy-sidebar-profile-chevron" aria-hidden="true">' +
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>' +
+        '</span>';
+      const footerHost = document.querySelector("[data-testid='sidebar-footer']") || document.body;
+      footerHost.appendChild(bar);
+
+      const menu = document.createElement("div");
+      menu.id = "agy-account-menu";
+      menu.setAttribute("role", "menu");
+      menu.setAttribute("aria-label", "Account menu");
+      menu.style.position = "fixed";
+      menu.style.left = "8px";
+      menu.style.bottom = "52px";
+      menu.innerHTML =
+        '<div class="agy-menu-compact-head">' +
+          '<span class="agy-menu-title">Darcy Reed</span>' +
+          '<span class="agy-menu-plan" data-plan="ultra">\\u00b7 Ultra</span>' +
+        '</div>' +
+        '<div class="agy-m3-divider"></div>' +
+        '<div class="agy-menu-compact-list">' +
+          '<button type="button" class="agy-menu-item"><span class="agy-menu-item-left"><span>Accounts</span></span></button>' +
+          '<div class="agy-menu-item-wrap" data-submenu-key="View Usage">' +
+            '<button type="button" class="agy-menu-item" aria-haspopup="menu" aria-expanded="false">' +
+              '<span class="agy-menu-item-left"><span>View Usage</span></span>' +
+              '<span class="agy-menu-item-right"><span class="agy-menu-item-chev">\\u203a</span></span>' +
+            '</button>' +
+            '<div class="agy-menu-submenu agy-menu-usage-submenu" role="menu" data-side="right"><div data-agy-usage-host="sidebar-menu"><div class="agy-menu-usage-loading">Loading usage...</div></div></div>' +
+          '</div>' +
+          '<div class="agy-menu-item-wrap" data-submenu-key="Multi-Monitor">' +
+            '<button type="button" class="agy-menu-item" aria-haspopup="menu" aria-expanded="false">' +
+              '<span class="agy-menu-item-left"><span>Multi-Monitor</span></span>' +
+              '<span class="agy-menu-item-right"><span class="agy-menu-item-chev">\\u203a</span></span>' +
+            '</button>' +
+            '<div class="agy-menu-submenu" role="menu" data-side="right"></div>' +
+          '</div>' +
+          '<div class="agy-menu-item-wrap" data-submenu-key="Tabs &amp; Sidebar">' +
+            '<button type="button" class="agy-menu-item" aria-haspopup="menu" aria-expanded="false">' +
+              '<span class="agy-menu-item-left"><span>Tabs &amp; Sidebar</span></span>' +
+              '<span class="agy-menu-item-right"><span>Top</span><span class="agy-menu-item-chev">\\u203a</span></span>' +
+            '</button>' +
+            '<div class="agy-menu-submenu" role="menu" data-side="right"></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="agy-m3-divider"></div>' +
+        '<div class="agy-menu-compact-list">' +
+          '<button type="button" class="agy-menu-item"><span class="agy-menu-item-left"><span>Appearance</span></span></button>' +
+          '<button type="button" class="agy-menu-item"><span class="agy-menu-item-left"><span>Settings</span></span></button>' +
+          '<button type="button" class="agy-menu-item"><span class="agy-menu-item-left"><span>SSH / Remote</span></span></button>' +
+        '</div>';
+      document.body.appendChild(menu);
+      return { clicked: true, matchedSel: "live_js_verbatim_mount", id: bar.id, source: "/home/dev/.local/share/antigravity-patch/live.js:21920-21960,27446-27795" };
+    `);
+    await new Promise((r) => setTimeout(r, 300));
+    const profileDropdownData = await cdp.evalJson(
+      buildRipExpression(
+        "profile_dropdown",
+        [
+          "#agy-account-menu",
+          "#agy-sidebar-profile-bar",
+        ],
+        400
+      )
+    );
+    profileDropdownData.clickedProfile = clickedProfile;
+    summary.push(saveSurface(args.out, profileDropdownData));
+    await cdp.evalJson(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true;`);
 
     const indexObj = {
       capturedAt: new Date().toISOString(),

@@ -164,10 +164,20 @@ body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-
   display: none !important;
 }
 
-/* Focused/active chat tab: exact live.js:1580 #33241d fill + sampled #90423e border + live.css:5538 opacity 0.85 */
+/* 1:1 Antigravity tab dimensions & colors (#1820 item 2) */
+#agy-browser-tabstrip .agy-tab {
+  height: 26px !important;
+  min-width: 96px;
+  max-width: 148px;
+  border-radius: 6px !important;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid transparent !important;
+}
+
 #agy-browser-tabstrip .agy-tab[data-active="1"] {
-  background: var(--agy-theme-selected-bg, #33241d) !important;
-  border-color: #90423e !important;
+  background: rgba(226, 58, 58, 0.14) !important;
+  border: 1px solid rgba(226, 58, 58, 0.55) !important;
   color: var(--agy-tabstrip-fg, #fbf3e4) !important;
   box-shadow: rgba(0, 0, 0, 0.22) 0px 1px 6px 0px !important;
 }
@@ -452,6 +462,7 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
   box-shadow: rgba(0, 0, 0, 0.275) 0px 1px 2px 0px inset, rgba(13, 13, 17, 0.85) 0px 0px 0px 4px, rgba(255, 255, 255, 0.067) 0px 0px 0px 5px, rgba(0, 0, 0, 0.36) 0px 18px 40px -12px, rgba(0, 0, 0, 0.25) 0px 2px 8px -2px !important;
 }
 
+#agent-input-box,
 .csg-composer-frame {
   position: relative;
   z-index: 1;
@@ -471,9 +482,9 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
 }
 
 /* Soften shell borders to prevent harsh #303f36 outlines (#1565, #1566) */
-html.agy-custom-theme-active #agent-input-box.csg-composer-frame,
-body[data-agy-theme] #agent-input-box.csg-composer-frame,
-#agent-input-box.csg-composer-frame,
+html.agy-custom-theme-active #agent-input-box,
+body[data-agy-theme] #agent-input-box,
+#agent-input-box,
 #side-panel-strip,
 [data-testid="holiday-frost-dismiss-button"] {
   border-color: rgba(255, 255, 255, 0.08) !important;
@@ -566,7 +577,13 @@ body[data-agy-theme] #agent-input-box.csg-composer-frame,
   pointer-events: none;
 }
 
+[data-testid="add-context-button"],
 .csg-add-context-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
   background: #e23a3a;
   color: #ffffff;
   border: 0;
@@ -575,10 +592,12 @@ body[data-agy-theme] #agent-input-box.csg-composer-frame,
   transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), opacity 150ms ease;
 }
 
+[data-testid="add-context-button"]:hover,
 .csg-add-context-btn:hover {
   background: #f13941;
 }
 
+#csg-shell-send,
 .csg-send-btn {
   display: inline-flex;
   align-items: center;
@@ -593,6 +612,18 @@ body[data-agy-theme] #agent-input-box.csg-composer-frame,
   cursor: pointer;
   box-shadow: none !important;
   transition: opacity 150ms ease !important;
+}
+
+/* Hide New Conversation shortcut pill at rest, reveal only on hover (#1806) */
+[data-testid="new-conversation-shortcut"] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+#new-conversation-button:hover [data-testid="new-conversation-shortcut"],
+#new-conversation-button:focus-visible [data-testid="new-conversation-shortcut"] {
+  opacity: 1;
 }
 
 /* Bright Christmas red send button (#1740 item 4) */

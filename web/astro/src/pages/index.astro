@@ -3,6 +3,7 @@ import {
   NO_STORE_HEADERS,
   fetchSsrState,
   injectSsrIntoShellHtml,
+  parseLastConvCookie,
   verifyRequestAuth,
 } from "../lib/ssr_state.mjs";
 
@@ -13,7 +14,8 @@ const convId = Astro.url.searchParams.get("c") || "";
 const apiBase = process.env.CSG_ORCH_URL || "http://127.0.0.1:23103";
 const authBase = process.env.CSG_AUTH_VERIFY_URL || apiBase;
 const authenticated = await verifyRequestAuth(Astro.request.headers, authBase);
-const state = await fetchSsrState(convId, apiBase, { authenticated });
+const lastConvCookie = authenticated ? parseLastConvCookie(Astro.request.headers) : "";
+const state = await fetchSsrState(convId, apiBase, { authenticated, lastConvCookie });
 const html = injectSsrIntoShellHtml(state);
 ---
 <Fragment set:html={html} />

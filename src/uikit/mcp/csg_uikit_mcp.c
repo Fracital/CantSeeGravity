@@ -134,10 +134,10 @@ static const csg_mcp_server_desc_t k_mcp_servers[] = {
 	},
 	{
 		8, "holywisp-mcp", "holyWisp Edge MCP",
-		"https://holywisp-mcp.int.eli.gift", "firebase",
+		"/api/mcp/holywisp/", "firebase",
 		CSG_PROVIDER_ANTIGRAVITY, CSG_MCP_TRANSPORT_HTTPS, CSG_MCP_STATUS_CONNECTED,
 		true, false,
-		"hw_deploy,hw_edge_reload,hw_ci_latest,hw_dns_list,hw_tls_check,hw_site_status",
+		"hw_env_list,hw_env_create,hw_env_destroy,hw_env_start_dev,hw_env_url,hw_env_exec,hw_deploy,hw_edge_reload,hw_ci_latest,hw_dns_list,hw_tls_check,hw_site_status",
 		"HOLYWISP_MCP_URL", true
 	},
 };

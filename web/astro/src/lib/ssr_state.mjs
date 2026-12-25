@@ -106,12 +106,33 @@ export function isRequestAuthenticated(reqOrHeaders) {
   return false;
 }
 
+export function parseLastConvCookie(reqOrHeaders) {
+  if (!reqOrHeaders) return "";
+  let cookie = "";
+  if (typeof reqOrHeaders.get === "function") {
+    cookie = reqOrHeaders.get("cookie") || "";
+  } else {
+    const h = reqOrHeaders.headers || reqOrHeaders;
+    cookie = String(h.cookie || h.Cookie || "");
+  }
+  const m = cookie.match(/(?:^|;\s*)csg_last_conv=([^;\s]+)/);
+  if (!m) return "";
+  let val = "";
+  try {
+    val = decodeURIComponent(m[1]).trim();
+  } catch {
+    return "";
+  }
+  return /^[0-9a-f-]{8,64}$/i.test(val) ? val : "";
+}
+
 export function anonymousSsrState() {
   return {
     ssr: true,
     authenticated: false,
     fetched_ms: 0,
     active_conversation_id: "",
+    activeConversationId: "",
     pinned: [],
     projects: [],
     conversations: [],
@@ -196,23 +217,37 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
     return anonymousSsrState();
   }
   const t0 = performance.now();
-  const [pinnedRes, projRes, convRes, modelsRes, activeRes] = await Promise.all([
+  const [pinnedRes, projRes, convRes, modelsRes] = await Promise.all([
     fetchJsonFast(`${baseUrl}/api/pinned`),
     fetchJsonFast(`${baseUrl}/api/projects`),
     fetchJsonFast(`${baseUrl}/api/conversations`),
     fetchJsonFast(`${baseUrl}/api/models`),
-    activeConvId ? fetchActiveTurns(baseUrl, activeConvId, 20) : Promise.resolve(null),
   ]);
+  const pinned = Array.isArray(pinnedRes?.pinned) ? pinnedRes.pinned : [];
+  const projects = Array.isArray(projRes?.projects) ? projRes.projects : [];
+  const conversations = Array.isArray(convRes?.conversations) ? convRes.conversations : [];
+  const models = Array.isArray(modelsRes?.models) ? modelsRes.models : [];
+
+  const lastConvCookie = opts.lastConvCookie && /^[0-9a-f-]{8,64}$/i.test(opts.lastConvCookie)
+    ? opts.lastConvCookie
+    : "";
+  const resolvedConvId =
+    (activeConvId && /^[0-9a-f-]{8,64}$/i.test(activeConvId) ? activeConvId : "") ||
+    lastConvCookie ||
+    (pinned[0]?.conversation_id || pinned[0]?.id || "");
+
+  const activeRes = resolvedConvId ? await fetchActiveTurns(baseUrl, resolvedConvId, 20) : null;
   const elapsedMs = Number((performance.now() - t0).toFixed(2));
   return sanitizeSsrValue({
     ssr: true,
     authenticated: true,
     fetched_ms: elapsedMs,
-    active_conversation_id: activeConvId || "",
-    pinned: Array.isArray(pinnedRes?.pinned) ? pinnedRes.pinned : [],
-    projects: Array.isArray(projRes?.projects) ? projRes.projects : [],
-    conversations: Array.isArray(convRes?.conversations) ? convRes.conversations : [],
-    models: Array.isArray(modelsRes?.models) ? modelsRes.models : [],
+    active_conversation_id: resolvedConvId,
+    activeConversationId: resolvedConvId,
+    pinned,
+    projects,
+    conversations,
+    models,
     active_chat: activeRes || { turns: [], status: "idle", last_seq: 0 },
   });
 }
@@ -283,18 +318,18 @@ export function renderActiveChatHtml(activeChat) {
       if (!text) return "";
       if (t.role === "user") {
         return (
-          `<div class="flex justify-end py-2" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
-          `<div class="rounded-2xl bg-secondary/70 px-4 py-2.5 text-sm text-foreground max-w-[85%] whitespace-pre-wrap">${text}</div>` +
+          `<div class="flex flex-col items-end gap-1.5 w-full py-2" data-testid="user-message" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
+          `<div class="rounded-xl px-3 py-2 bg-card border border-border text-sm text-foreground max-w-[85%] whitespace-pre-wrap" data-testid="user-message-bubble">${text}</div>` +
           `</div>`
         );
       }
       return (
-        `<div class="px-2 py-2 text-sm text-foreground whitespace-pre-wrap" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">${text}</div>`
+        `<div class="flex flex-col gap-1 px-2 py-1 w-full text-left text-sm text-foreground whitespace-pre-wrap" data-testid="agent-response" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">${text}</div>`
       );
     })
     .filter(Boolean)
     .join("");
-  return `<div class="max-w-[768px] w-full mx-auto px-4 py-6" data-ssr-chat="1">${items}</div>`;
+  return `<div class="csg-live-chat-thread max-w-[768px] w-full mx-auto px-4 py-6" data-ssr-chat="1">${items}</div>`;
 }
 
 let cachedShellHtml = null;
@@ -342,10 +377,25 @@ export function injectSsrIntoShellHtml(state) {
 
     const chatHtml = renderActiveChatHtml(safeState.active_chat);
     if (activeId && chatHtml) {
+      html = html.replace('data-csg-destination="NewRun"', 'data-csg-destination="Conversation"');
+      html = html.replace(
+        '<div id="home-scroll" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4">',
+        '<div id="home-scroll" class="hidden relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4">'
+      );
       html = html.replace(
         '<div id="csg-slot-chat" class="hidden relative z-[1] w-full flex-1 min-h-0"></div>',
         `<div id="csg-slot-chat" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto">${chatHtml}</div>`
       );
+      const activeMeta =
+        (safeState.pinned || []).find((p) => p.id === activeId) ||
+        (safeState.conversations || []).find((c) => c.id === activeId);
+      if (activeMeta && activeMeta.title) {
+        const safeTitle = escapeHtml(activeMeta.title);
+        html = html.replace(
+          'id="csg-top-breadcrumb"></span>',
+          `id="csg-top-breadcrumb">${safeTitle}</span>`
+        );
+      }
     }
   }
 

@@ -104,47 +104,85 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
   display: none;
 }
 
-/* Captured scroll fade mask and subtle hover-only scrollbar on data-testid="conversation-list-sidebar" */
+/* Captured scroll fade mask and zero-chrome hover-only scrollbar on sidebar */
 [data-testid="conversation-list-sidebar"] {
   mask-image: linear-gradient(black calc(100% - 32px), transparent);
   -webkit-mask-image: linear-gradient(black calc(100% - 32px), transparent);
-  scrollbar-width: thin;
-  scrollbar-gutter: stable;
   padding-top: 12px;
   padding-bottom: 12px;
   gap: 14px;
 }
 
+#sidebar-pane,
+#sidebar-pane *,
 #conversation-list-sidebar,
-[data-testid="conversation-list-sidebar"],
-#sidebar-pane .overflow-y-auto {
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent !important;
+[data-testid="conversation-list-sidebar"] {
+  scrollbar-width: none !important;
+}
+
+#sidebar-pane::-webkit-scrollbar,
+#sidebar-pane *::-webkit-scrollbar,
+#conversation-list-sidebar::-webkit-scrollbar,
+[data-testid="conversation-list-sidebar"]::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 #conversation-list-sidebar:hover,
 [data-testid="conversation-list-sidebar"]:hover,
 #sidebar-pane .overflow-y-auto:hover {
-  scrollbar-color: rgba(255, 255, 255, 0.12) transparent !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent !important;
 }
 
-#conversation-list-sidebar::-webkit-scrollbar-track,
-[data-testid="conversation-list-sidebar"]::-webkit-scrollbar-track,
-#sidebar-pane .overflow-y-auto::-webkit-scrollbar-track {
-  background: transparent !important;
+#conversation-list-sidebar:hover::-webkit-scrollbar,
+[data-testid="conversation-list-sidebar"]:hover::-webkit-scrollbar,
+#sidebar-pane .overflow-y-auto:hover::-webkit-scrollbar {
+  display: block !important;
+  width: 4px !important;
+  height: 4px !important;
 }
 
-#conversation-list-sidebar::-webkit-scrollbar-thumb,
-[data-testid="conversation-list-sidebar"]::-webkit-scrollbar-thumb,
-#sidebar-pane .overflow-y-auto::-webkit-scrollbar-thumb {
+#conversation-list-sidebar:hover::-webkit-scrollbar-track,
+[data-testid="conversation-list-sidebar"]:hover::-webkit-scrollbar-track,
+#sidebar-pane .overflow-y-auto:hover::-webkit-scrollbar-track {
   background: transparent !important;
-  border-radius: 9999px;
 }
 
 #conversation-list-sidebar:hover::-webkit-scrollbar-thumb,
 [data-testid="conversation-list-sidebar"]:hover::-webkit-scrollbar-thumb,
 #sidebar-pane .overflow-y-auto:hover::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12) !important;
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-radius: 9999px;
+}
+
+/* Subtle translucent New Conversation button and hover-only shortcut hint */
+#new-conversation-button,
+#new-conversation-button.agy-sidebar-raised {
+  height: 32px;
+  background: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  box-shadow: none !important;
+  color: var(--agy-theme-link, var(--primary, #e23a3a));
+}
+
+#new-conversation-button:hover,
+#new-conversation-button.agy-sidebar-raised:hover {
+  background: rgba(255, 255, 255, 0.055) !important;
+  border-color: rgba(255, 255, 255, 0.11) !important;
+  box-shadow: none !important;
+}
+
+#new-conversation-button [data-testid="new-conversation-shortcut"] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+#new-conversation-button:hover [data-testid="new-conversation-shortcut"],
+#new-conversation-button:focus-visible [data-testid="new-conversation-shortcut"] {
+  opacity: 1;
 }
 
 #csg-projects-list,
@@ -160,6 +198,36 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
   background: var(--sidebar-muted);
   color: var(--foreground);
   --row-bg: var(--sidebar-muted);
+}
+
+/* Real Antigravity sidebar section header & project row density */
+[data-testid="projects-section-header"],
+[data-testid="conversations-section-header"],
+#conversation-list-sidebar .group\/section-header {
+  padding: 6px 8px 4px;
+}
+
+[data-testid="projects-section-header"] h2,
+[data-testid="conversations-section-header"] h2,
+#projects-section-header,
+#conversations-section-header {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground, #87888f);
+}
+
+#csg-projects-list .agy-sidebar-row,
+[data-testid="sidebar-projects-rows"] .agy-sidebar-row {
+  height: 30px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+
+#csg-projects-list .agy-sidebar-row svg,
+[data-testid="sidebar-projects-rows"] .agy-sidebar-row svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0.72;
 }
 
 #plugins-button {

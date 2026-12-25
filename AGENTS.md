@@ -82,13 +82,24 @@ Required result: zero unexpected structural/class/style mismatches in `verify_do
 - Desktop `~/.cache/cantseegravity/boot_snapshot.json` must be written with mode `0600` (owner-only), contain zero credentials or tokens, and never be served over HTTP.
 - Before every deploy, run unauthenticated `curl` checks against `/` and `/?c=<id>` to confirm `no-store` headers and zero leaked conversation titles, credentials, or tokens.
 
-### Step 5: visual proof
+### Step 5: visual proof and continuous side-by-side review
 
-Before reporting a UI or rendering task complete:
+Run side-by-side visual comparisons at every UI milestone (local preview before deploy and live URL after deploy):
 
-1. Capture a real `1829x983` PNG screenshot of the live URL (`https://cantseegravity.int.eli.gift/?c=c83b9aa3-e36d-495d-989c-24b829f94229`).
-2. Inspect the PNG visually with `read_file`.
-3. Confirm: pinned-only browser tabstrip with zero flash, exact Antigravity `sidecar://` link markup, zero empty Copy ghost turns, unboxed `animate-shimmer-text` Exploring status, 64px square rounded image attachment thumbnails, and 0px left-edge drift against `#agent-input-box`.
+```bash
+node parity/scripts/side_by_side_review.mjs \
+  --ref-url http://127.0.0.1:36279 \
+  --live-url https://cantseegravity.int.eli.gift/ \
+  --chat c83b9aa3-e36d-495d-989c-24b829f94229
+```
+
+Outputs stitched horizontal PNGs (left: real Antigravity `2.43.1`, right: CantSeeGravity) under `parity/screenshots/sbs/<surface>.png` plus `summary.json` for: `home`, `chat_thread`, `plugins`, `profile_dropdown`, `settings`, `aux_panel`, and `context_menu`.
+
+Before reporting any UI or rendering task complete:
+
+1. Visually inspect every affected `parity/screenshots/sbs/<surface>.png` with `read_file`.
+2. Log any remaining pixel, typography, color, hover-state, or layout discrepancy in `docs/parity/ui-parity-ledger.md` before marking a surface `VERIFIED_LIVE`.
+3. Confirm: pinned-only browser tabstrip with zero flash, hover-only `Ctrl+Shift+O` shortcut hint, unboxed red `Open the Swarm UI` link with Swarm icon, 4-icon response action bar, zero empty Copy ghost turns, `display: inline` warm gray code chips, `M`-badge file links, clean Plugins page and Darcy Reed profile dropdown matching Antigravity verbatim, and 0px left-edge drift against `#agent-input-box`.
 
 ## Repo and operational rules
 

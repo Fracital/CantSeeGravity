@@ -127,16 +127,18 @@ try {
   await cdpClick(pfpRect.x, pfpRect.y);
   await new Promise((r) => setTimeout(r, 150));
 
-  // 2. Verify #agy-account-menu is visible in elementsFromPoint with Material 3 header + 4 action rows
+  // 2. Verify #agy-account-menu matches verbatim live_rip/profile_dropdown.html structure
   const menuInfo = await evalJs(`(() => {
     const menuCount = document.querySelectorAll("#agy-account-menu").length;
     const menu = document.getElementById("agy-account-menu");
     if (!menu || menu.hidden) return { open: false, menuCount };
     const r = menu.getBoundingClientRect();
     const hits = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).map(e => e.id);
-    const avatarLg = menu.querySelector(".agy-m3-avatar-lg");
-    const ar = avatarLg ? avatarLg.getBoundingClientRect() : { width: 0, height: 0 };
-    const items = Array.from(menu.querySelectorAll('[role="menuitem"]')).map(el => {
+    const head = menu.querySelector(".agy-menu-compact-head");
+    const plan = menu.querySelector(".agy-menu-plan");
+    const dividers = menu.querySelectorAll(".agy-m3-divider").length;
+    const lists = menu.querySelectorAll(".agy-menu-compact-list").length;
+    const items = Array.from(menu.querySelectorAll("button.agy-menu-item")).map(el => {
       const ir = el.getBoundingClientRect();
       return { testid: el.dataset.testid || "", text: el.textContent.trim(), x: ir.left + ir.width / 2, y: ir.top + ir.height / 2 };
     });
@@ -144,26 +146,30 @@ try {
       open: true,
       menuCount,
       inElementsFromPoint: hits.includes("agy-account-menu"),
-      avatarLg: [Math.round(ar.width), Math.round(ar.height)],
+      hasHead: Boolean(head),
+      planAttr: plan ? plan.getAttribute("data-plan") : "",
+      dividers,
+      lists,
       rect: { x: r.left, y: r.top, w: r.width, h: r.height },
       items
     };
   })()`);
 
   if (!menuInfo.open || menuInfo.menuCount !== 1 || !menuInfo.inElementsFromPoint ||
-      menuInfo.items.length !== 4 || menuInfo.avatarLg[0] !== 40 || menuInfo.avatarLg[1] !== 40) {
+      !menuInfo.hasHead || menuInfo.planAttr !== "ultra" ||
+      menuInfo.dividers !== 2 || menuInfo.lists !== 2 || menuInfo.items.length !== 8) {
     throw new Error("Menu failed open check: " + JSON.stringify(menuInfo));
   }
 
   // 3. CDP click on Sync action button and verify csg:open-qr-sync fires and menu closes
-  await evalJs(`window.__w19bEvents = []; window.addEventListener("csg:open-qr-sync", () => window.__w19bEvents.push("sync"));`);
+  await evalJs(`window.__w26cEvents = []; window.addEventListener("csg:open-qr-sync", () => window.__w26cEvents.push("sync"));`);
   const syncItem = menuInfo.items.find((i) => i.testid === "account-menu-sync-button");
   if (!syncItem) throw new Error("Missing account-menu-sync-button");
   await cdpClick(syncItem.x, syncItem.y);
   await new Promise((r) => setTimeout(r, 150));
 
   const after = await evalJs(`(() => ({
-    events: window.__w19bEvents,
+    events: window.__w26cEvents,
     menuHidden: document.getElementById("agy-account-menu").hidden,
     expanded: document.getElementById("sidebar-account-footer-button").getAttribute("aria-expanded")
   }))()`);
@@ -177,7 +183,7 @@ try {
   }
 
   console.log(
-    `PASS test_profile_dropdown_cdp items=${menuInfo.items.length} avatar_lg=${menuInfo.avatarLg[0]}x${menuInfo.avatarLg[1]} menu_rect=(${Math.round(menuInfo.rect.x)},${Math.round(menuInfo.rect.y)},${Math.round(menuInfo.rect.w)}x${Math.round(menuInfo.rect.h)}) in_elementsFromPoint=${menuInfo.inElementsFromPoint} sync_fired=true exceptions=0`
+    `PASS test_profile_dropdown_cdp items=${menuInfo.items.length} dividers=${menuInfo.dividers} lists=${menuInfo.lists} plan=${menuInfo.planAttr} menu_rect=(${Math.round(menuInfo.rect.x)},${Math.round(menuInfo.rect.y)},${Math.round(menuInfo.rect.w)}x${Math.round(menuInfo.rect.h)}) in_elementsFromPoint=${menuInfo.inElementsFromPoint} sync_fired=true exceptions=0`
   );
   ws.close();
   chrome.kill("SIGKILL");

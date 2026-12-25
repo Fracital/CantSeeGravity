@@ -938,10 +938,45 @@
 }
 
 /* Working agent 4-dot staggered indicator (live_dom.json inline + compiled_tailwind.css:13111) */
-[data-csg-motion="agent-dot-0"] { width: 4px; height: 4px; animation: 1.4s ease-in-out 0s infinite normal none running agentStateDot; }
-[data-csg-motion="agent-dot-1"] { width: 4px; height: 4px; animation: 1.4s ease-in-out -1.05s infinite normal none running agentStateDot; }
-[data-csg-motion="agent-dot-2"] { width: 4px; height: 4px; animation: 1.4s ease-in-out -0.35s infinite normal none running agentStateDot; }
-[data-csg-motion="agent-dot-3"] { width: 4px; height: 4px; animation: 1.4s ease-in-out -0.7s infinite normal none running agentStateDot; }
+[data-csg-motion="agent-dot-0"], [data-testid="status-loading-spinner"] > span:nth-child(1) { width: 4px; height: 4px; animation: 1.4s ease-in-out 0s infinite normal none running agentStateDot; }
+[data-csg-motion="agent-dot-1"], [data-testid="status-loading-spinner"] > span:nth-child(2) { width: 4px; height: 4px; animation: 1.4s ease-in-out -1.05s infinite normal none running agentStateDot; }
+[data-csg-motion="agent-dot-2"], [data-testid="status-loading-spinner"] > span:nth-child(3) { width: 4px; height: 4px; animation: 1.4s ease-in-out -0.35s infinite normal none running agentStateDot; }
+[data-csg-motion="agent-dot-3"], [data-testid="status-loading-spinner"] > span:nth-child(4) { width: 4px; height: 4px; animation: 1.4s ease-in-out -0.7s infinite normal none running agentStateDot; }
+
+/* Verbatim Exploring glimmer (compiled_tailwind.css:13316-13369) */
+.shimmer-text-mask, .shimmer-text-track, .shimmer-text-content { display: contents; }
+.animate-shimmer-text, .animate-shimmer-text.text-muted-foreground {
+  display: inline-block;
+  max-width: 100%;
+  overflow: clip;
+  color: color-mix(in srgb, var(--foreground), var(--secondary-foreground));
+}
+.animate-shimmer-text > .shimmer-text-mask {
+  display: block;
+  width: 400%;
+  -webkit-mask-image: linear-gradient( 90deg, rgb(0 0 0 / 0.57) 0%, rgb(0 0 0 / 0.57) 26.25%, rgb(0 0 0 / 0.8) 32.25%, rgb(0 0 0 / 1) 37.5%, rgb(0 0 0 / 0.8) 42.75%, rgb(0 0 0 / 0.57) 48.75%, rgb(0 0 0 / 0.57) 100% );
+  mask-image: linear-gradient( 90deg, rgb(0 0 0 / 0.57) 0%, rgb(0 0 0 / 0.57) 26.25%, rgb(0 0 0 / 0.8) 32.25%, rgb(0 0 0 / 1) 37.5%, rgb(0 0 0 / 0.8) 42.75%, rgb(0 0 0 / 0.57) 48.75%, rgb(0 0 0 / 0.57) 100% );
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: shimmer-text-mask 1.925s steps(30) infinite;
+  will-change: transform;
+}
+.animate-shimmer-text > .shimmer-text-mask > .shimmer-text-track {
+  display: block;
+  width: 100%;
+  animation: shimmer-text-content 1.925s steps(30) infinite;
+  will-change: transform;
+}
+.animate-shimmer-text > .shimmer-text-mask > .shimmer-text-track > .shimmer-text-content {
+  display: inline-block;
+  max-width: 25%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
+.animate-shimmer-text .text-muted-foreground, .animate-shimmer-text .text-foreground { color: inherit; }
 
 /* Core animation utility classes (compiled_tailwind.css:137-153,14155) */
 .animate-spin { animation: var(--animate-spin); }
@@ -1293,7 +1328,10 @@ body[data-agy-theme].dark .agy-send-button:not(:disabled) {
   .csg-qr-skeleton,
   .csg-qr-scan-line,
   .csg-qr-word-chip,
-  .csg-qr-copy-all {
+  .csg-qr-copy-all,
+  .animate-shimmer-text > .shimmer-text-mask,
+  .animate-shimmer-text > .shimmer-text-mask > .shimmer-text-track,
+  [data-testid="status-loading-spinner"] > span {
     animation: none !important;
   }
 }

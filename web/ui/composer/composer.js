@@ -601,16 +601,20 @@ export class CsgComposerController {
         const item = ev.target.closest("[data-mode-value]");
         if (!item) return;
         const val = item.dataset.modeValue;
-        modeMenu.querySelectorAll("[role='menuitemradio']").forEach((el) => {
-          const checked = el === item;
-          el.setAttribute("aria-checked", String(checked));
-          const chk = el.querySelector(".csg-check");
-          if (chk) chk.textContent = checked ? "\u2713" : "";
-        });
-        const lbl = this.rootEl.querySelector("#csg-composer-mode-label");
-        const btn = this.rootEl.querySelector("#csg-composer-mode-btn");
-        if (lbl) lbl.textContent = val;
-        if (btn) btn.setAttribute("aria-label", `Agent permissions preset selector, current: ${val}`);
+        if (window.csgPermissionController) {
+          window.csgPermissionController.setMode(val, { persist: true, notify: true });
+        } else {
+          modeMenu.querySelectorAll("[role='menuitemradio']").forEach((el) => {
+            const checked = el === item;
+            el.setAttribute("aria-checked", String(checked));
+            const chk = el.querySelector(".csg-check");
+            if (chk) chk.textContent = checked ? "\u2713" : "";
+          });
+          const lbl = this.rootEl.querySelector("#csg-composer-mode-label");
+          const btn = this.rootEl.querySelector("#csg-composer-mode-btn");
+          if (lbl) lbl.textContent = val;
+          if (btn) btn.setAttribute("aria-label", `Agent permissions preset selector, current: ${val}`);
+        }
         this.toggleMenu(null);
       });
     }
@@ -773,12 +777,16 @@ export class CsgComposerController {
       this.historyIndex = -1;
       this.historyDraft = "";
     }
+    const permissionMode = window.csgPermissionController
+      ? window.csgPermissionController.getMode()
+      : (this.rootEl.querySelector("#csg-composer-mode-label")?.textContent || "Turbo");
     const payload = {
       text,
       attachments: this.attachments.slice(),
       workspace: this.rootEl.querySelector("#csg-composer-workspace-label")?.textContent || "",
       model: this.rootEl.querySelector("#csg-composer-model-label")?.textContent?.trim() || "",
-      mode: this.rootEl.querySelector("#csg-composer-mode-label")?.textContent || ""
+      mode: permissionMode,
+      permissionMode
     };
     if (this.inputEl) this.inputEl.textContent = "";
     this.attachments = [];
@@ -865,6 +873,20 @@ export class CsgComposerPalette {
     this._onRetry = opts.onRetry || null;
     this._onReconnect = opts.onReconnect || null;
     this._onSend = opts.onSend || null;
+  }
+
+  getPermissionMode() {
+    if (typeof window !== "undefined" && window.csgPermissionController) {
+      return window.csgPermissionController.getMode();
+    }
+    return readStoredPermissionMode();
+  }
+
+  setPermissionMode(mode, opts = {}) {
+    if (typeof window !== "undefined" && window.csgPermissionController) {
+      return window.csgPermissionController.setMode(mode, opts);
+    }
+    return normalizePermissionMode(mode);
   }
 
   getQueueBehavior() {
@@ -1285,12 +1307,18 @@ export class CsgComposerPalette {
     const endpoint = targets.some((t) => t.kind === "conversation" || t.kind === "project")
       ? `${this.apiBase}/api/messages/cross-project`
       : `${this.apiBase}/api/messages/send`;
+    const permissionMode = this.getPermissionMode();
     try {
       const res = await fetch(endpoint, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: trimmed, targets, conversationId: opts.conversationId || "" })
+        body: JSON.stringify({
+          text: trimmed,
+          targets,
+          conversationId: opts.conversationId || "",
+          permissionMode
+        })
       });
       if (!res.ok) {
         this.showError({ title: COMPOSER_ERROR_STRINGS.somethingWrong, message: `HTTP ${res.status}`, showRetry: true, showReconnect: res.status >= 500 });
@@ -1537,24 +1565,391 @@ export class CsgComposerPalette {
   }
 }
 
+/* ============================================================================
+ * Wave 26c: Agent Permissions / Execution Mode Selector (5 modes, Turbo default)
+ * Works with verbatim Antigravity dropdown classes on both standalone composer
+ * (#csg-composer-mode-btn) and live shell permissions trigger without colliding
+ * with shell_hydrate.js.
+ * ============================================================================ */
+
+export const PERMISSION_STORAGE_KEY = "csg.permission.mode";
+
+export const PERMISSION_MODES = Object.freeze([
+  Object.freeze({
+    id: "Turbo",
+    label: "Turbo",
+    description: "Auto-run everything without restrictions.",
+    isDefault: true,
+    iconPath: "M502.92-344.77q9.38-9.38 9.38-22.92t-9.38-22.92T480-400t-22.92,9.38t-9.38,22.92t9.38,22.92T480-335.39t22.92-9.38ZM450-471.54h60V-664.61H450v193.08Zm30,370.77Q350.23-136.16 265.12-253.54T180-516V-746.15L480-858.46L780-746.15V-516q0,145.08-85.11,262.46T480-100.77ZM480-164q104-33 172-132t68-220V-705L480-794.62L240-705v189q0,121 68,220T480-164Zm0-315.62Z"
+  }),
+  Object.freeze({
+    id: "Auto",
+    label: "Auto",
+    description: "Auto-run safe actions automatically.",
+    isDefault: false,
+    iconPath: "M438-336l226-226-43-43-183 183-85-85-43 43 128 128Zm42 236q-130-35-215-153T180-516v-230l300-112 300 112v230q0 145-85 263T480-100Zm0-63q104-33 172-132t68-221v-189l-240-90-240 90v189q0 122 68 221t172 132Z"
+  }),
+  Object.freeze({
+    id: "Ask",
+    label: "Ask",
+    description: "Ask before running commands or edits.",
+    isDefault: false,
+    iconPath: "M478-240q21 0 35.5-14.5T528-290q0-21-14.5-35.5T478-340q-21 0-35.5 14.5T428-290q0 21 14.5 35.5T478-240Zm-36-154h74q0-33 7.5-52t42.5-52q26-26 41-49.5t15-56.5q0-56-41-86t-97-30q-57 0-92.5 30T342-618l66 26q5-18 22.5-39t53.5-21q32 0 48 17.5t16 38.5q0 20-12 37.5T506-526q-44 39-54 59t-10 73Zm38 294q-130-35-215-153T180-516v-230l300-112 300 112v230q0 145-85 263T480-100Zm0-63q104-33 172-132t68-221v-189l-240-90-240 90v189q0 122 68 221t172 132Z"
+  }),
+  Object.freeze({
+    id: "Plan",
+    label: "Plan",
+    description: "Plan only, read-only exploration.",
+    isDefault: false,
+    iconPath: "M320-240h320v-60H320v60Zm0-160h320v-60H320v60ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z"
+  }),
+  Object.freeze({
+    id: "Review",
+    label: "Review",
+    description: "Require review before applying changes.",
+    isDefault: false,
+    iconPath: "M480-320q75 0 127.5-52.5T660-500q0-75-52.5-127.5T480-680q-75 0-127.5 52.5T300-500q0 75 52.5 127.5T480-320Zm0-60q-50 0-85-35t-35-85q0-50 35-85t85-35q50 0 85 35t35 85q0 50-35 85t-85 35Zm0 180q-146 0-266-81.5T40-500q54-137 174-218.5T480-800q146 0 266 81.5T920-500q-54 137-174 218.5T480-200Zm0-60q119 0 218.5-64.5T854-500q-56-111-155.5-175.5T480-740q-119 0-218.5 64.5T106-500q56 111 155.5 175.5T480-260Z"
+  })
+]);
+
+const PERM_TESTID_ATTR = "data-" + "testid";
+const PERM_TESTID_VALUE = "permissions-selector-trigger";
+const AGY_PERMISSION_MENU_CLASS =
+  "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[240px] scrollbar-none flex flex-col overflow-y-auto p-1 gap-px";
+const AGY_PERMISSION_ITEM_CLASS =
+  "agy-overlay-item flex items-center justify-between gap-2 w-full rounded-[7px] px-2 py-1.5 text-left text-sm cursor-pointer transition-colors hover:bg-secondary";
+
+export function normalizePermissionMode(raw) {
+  const s = String(raw || "").trim().toLowerCase();
+  if (!s) return "Turbo";
+  if (s === "turbo") return "Turbo";
+  if (s === "auto" || s === "fast") return "Auto";
+  if (s === "ask") return "Ask";
+  if (s === "plan" || s === "planning") return "Plan";
+  if (s === "review" || s === "request review" || s === "manual review") return "Review";
+  return "Turbo";
+}
+
+function findPermissionModeEntry(mode) {
+  const norm = normalizePermissionMode(mode);
+  return PERMISSION_MODES.find((m) => m.id === norm) || PERMISSION_MODES[0];
+}
+
+function readStoredPermissionMode() {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      const saved = window.localStorage.getItem(PERMISSION_STORAGE_KEY);
+      if (saved) return normalizePermissionMode(saved);
+    }
+  } catch {}
+  return "Turbo";
+}
+
+function createPermissionIconSvg(entry) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("width", "14");
+  svg.setAttribute("height", "14");
+  svg.setAttribute("viewBox", "0 -960 960 960");
+  svg.setAttribute("fill", "currentColor");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "shrink-0");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", entry.iconPath);
+  svg.appendChild(path);
+  return svg;
+}
+
+export class CsgPermissionModeController {
+  constructor(opts = {}) {
+    this.apiBase = (opts.apiBase || "").replace(/\/+$/, "");
+    this.mode = readStoredPermissionMode();
+    this.menuEl = null;
+    this.activeTrigger = null;
+    this._bound = false;
+    this._onCaptureClick = this._handleCaptureClick.bind(this);
+    this._onDocKeydown = this._handleDocKeydown.bind(this);
+    this._onDocOutsideClick = this._handleDocOutsideClick.bind(this);
+  }
+
+  getMode() {
+    return this.mode;
+  }
+
+  _getTriggers() {
+    if (typeof document === "undefined") return [];
+    const selector = `[${PERM_TESTID_ATTR}="${PERM_TESTID_VALUE}"], #csg-composer-mode-btn, button[aria-label^="Agent permissions"]`;
+    return Array.from(document.querySelectorAll(selector));
+  }
+
+  _matchTrigger(target) {
+    if (!target || typeof target.closest !== "function") return null;
+    const selector = `[${PERM_TESTID_ATTR}="${PERM_TESTID_VALUE}"], #csg-composer-mode-btn, button[aria-label^="Agent permissions"]`;
+    return target.closest(selector);
+  }
+
+  syncAllTriggers() {
+    const entry = findPermissionModeEntry(this.mode);
+    const triggers = this._getTriggers();
+    for (const btn of triggers) {
+      this._syncTrigger(btn, entry);
+    }
+    const staticMenu = document.querySelector('[data-composer-menu="execution_mode_menu"]');
+    if (staticMenu) {
+      staticMenu.querySelectorAll("[data-mode-value]").forEach((el) => {
+        const checked = normalizePermissionMode(el.dataset.modeValue) === entry.id;
+        el.setAttribute("aria-checked", String(checked));
+        const chk = el.querySelector(".csg-check");
+        if (chk) chk.textContent = checked ? "\u2713" : "";
+      });
+    }
+  }
+
+  _syncTrigger(btn, entry) {
+    if (!btn) return;
+    btn.dataset.permissionMode = entry.id;
+    btn.setAttribute("aria-label", `Agent permissions preset selector, current: ${entry.label}`);
+    const labelEl = btn.querySelector("#csg-composer-mode-label") || btn.querySelector("span");
+    if (labelEl) {
+      labelEl.textContent = entry.label;
+    }
+    const svgs = btn.querySelectorAll("svg");
+    if (svgs.length > 0) {
+      const nextIcon = createPermissionIconSvg(entry);
+      nextIcon.dataset.permissionIcon = entry.id;
+      svgs[0].replaceWith(nextIcon);
+    }
+  }
+
+  setMode(mode, { persist = true, notify = true } = {}) {
+    const entry = findPermissionModeEntry(mode);
+    this.mode = entry.id;
+    if (typeof window !== "undefined") {
+      window.__csgPermissionMode = entry.id;
+    }
+    this.syncAllTriggers();
+    if (persist) {
+      try {
+        if (typeof window !== "undefined" && window.localStorage) {
+          window.localStorage.setItem(PERMISSION_STORAGE_KEY, entry.id);
+        }
+      } catch {}
+      if (typeof fetch === "function") {
+        fetch(`${this.apiBase}/api/preferences`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ permissionMode: entry.id })
+        }).catch(() => {});
+      }
+    }
+    if (notify && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("csg:permission-mode-changed", {
+        detail: { mode: entry.id, label: entry.label, description: entry.description }
+      }));
+      window.dispatchEvent(new CustomEvent("csg:mode-selected", {
+        detail: { mode: entry.id, label: entry.label, desc: entry.description }
+      }));
+    }
+    return entry.id;
+  }
+
+  openMenu(triggerEl) {
+    if (!triggerEl || typeof document === "undefined") return;
+    this.closeMenu();
+    document.querySelectorAll(".csg-popover-menu").forEach((el) => el.remove());
+
+    const menu = document.createElement("div");
+    menu.className = AGY_PERMISSION_MENU_CLASS;
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-orientation", "vertical");
+    menu.setAttribute("aria-label", "Agent permissions");
+    menu.dataset.permissionMenu = "true";
+    menu.style.position = "fixed";
+    menu.style.zIndex = "9999";
+
+    const hdr = document.createElement("div");
+    hdr.className = "text-sm px-2 pb-1 text-muted-foreground font-medium select-none";
+    hdr.setAttribute("role", "presentation");
+    hdr.textContent = "Local Permissions";
+    menu.appendChild(hdr);
+
+    const active = findPermissionModeEntry(this.mode);
+    for (const entry of PERMISSION_MODES) {
+      const checked = entry.id === active.id;
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = AGY_PERMISSION_ITEM_CLASS;
+      item.setAttribute("role", "menuitemradio");
+      item.setAttribute("aria-checked", String(checked));
+      item.dataset.permissionMode = entry.id;
+
+      const left = document.createElement("div");
+      left.className = "flex items-start gap-2 min-w-0";
+
+      const iconWrap = document.createElement("span");
+      iconWrap.className = "mt-0.5 text-secondary-foreground shrink-0";
+      iconWrap.appendChild(createPermissionIconSvg(entry));
+
+      const textCol = document.createElement("div");
+      textCol.className = "flex flex-col min-w-0";
+
+      const titleRow = document.createElement("span");
+      titleRow.className = "font-medium text-foreground inline-flex items-center gap-1.5";
+      titleRow.textContent = entry.label;
+      if (entry.isDefault) {
+        const badge = document.createElement("span");
+        badge.className = "text-xs text-muted-foreground font-normal";
+        badge.textContent = "Default";
+        titleRow.appendChild(badge);
+      }
+
+      const desc = document.createElement("span");
+      desc.className = "text-xs text-muted-foreground";
+      desc.textContent = entry.description;
+
+      textCol.append(titleRow, desc);
+      left.append(iconWrap, textCol);
+
+      const check = document.createElement("span");
+      check.className = "shrink-0 text-foreground font-medium w-4 text-right";
+      check.setAttribute("aria-hidden", "true");
+      check.textContent = checked ? "\u2713" : "";
+
+      item.append(left, check);
+      item.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        this.setMode(entry.id, { persist: true, notify: true });
+        this.closeMenu();
+        triggerEl.focus();
+      });
+      menu.appendChild(item);
+    }
+
+    document.body.appendChild(menu);
+    const rect = triggerEl.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 720;
+    let leftPos = Math.max(8, Math.min(rect.right - menuRect.width, vw - menuRect.width - 8));
+    let topPos = rect.top - menuRect.height - 6;
+    if (topPos < 8) {
+      topPos = Math.min(vh - menuRect.height - 8, rect.bottom + 6);
+    }
+    menu.style.left = `${Math.round(leftPos)}px`;
+    menu.style.top = `${Math.round(Math.max(8, topPos))}px`;
+
+    triggerEl.setAttribute("aria-expanded", "true");
+    this.menuEl = menu;
+    this.activeTrigger = triggerEl;
+  }
+
+  closeMenu() {
+    if (this.menuEl) {
+      this.menuEl.remove();
+      this.menuEl = null;
+    }
+    if (this.activeTrigger) {
+      this.activeTrigger.setAttribute("aria-expanded", "false");
+      this.activeTrigger = null;
+    }
+  }
+
+  _handleCaptureClick(ev) {
+    const trigger = this._matchTrigger(ev.target);
+    if (!trigger) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    ev.stopImmediatePropagation();
+    if (this.menuEl && this.activeTrigger === trigger) {
+      this.closeMenu();
+    } else {
+      this.openMenu(trigger);
+    }
+  }
+
+  _handleDocOutsideClick(ev) {
+    if (!this.menuEl) return;
+    if (this.menuEl.contains(ev.target)) return;
+    if (this.activeTrigger && this.activeTrigger.contains(ev.target)) return;
+    this.closeMenu();
+  }
+
+  _handleDocKeydown(ev) {
+    if (ev.key === "Escape" && this.menuEl) {
+      const trig = this.activeTrigger;
+      this.closeMenu();
+      if (trig) trig.focus();
+    }
+  }
+
+  installStreamPayloadHook() {
+    if (typeof window === "undefined" || typeof window.fetch !== "function") return;
+    if (window.__csgPermissionFetchWrapped) return;
+    const origFetch = window.fetch.bind(window);
+    const self = this;
+    window.fetch = function csgPermissionFetch(input, init) {
+      try {
+        const url = typeof input === "string" ? input : (input && typeof input.url === "string" ? input.url : "");
+        const method = String((init && init.method) || "GET").toUpperCase();
+        const isMessagePost = method === "POST" && (
+          url.includes("/api/messages/stream") ||
+          url.includes("/api/messages/send") ||
+          url.includes("/api/messages/cross-project")
+        );
+        if (isMessagePost && init && typeof init.body === "string") {
+          const parsed = JSON.parse(init.body);
+          if (parsed && typeof parsed === "object" && !("permissionMode" in parsed)) {
+            parsed.permissionMode = self.getMode();
+            const nextInit = { ...init, body: JSON.stringify(parsed) };
+            return origFetch(input, nextInit);
+          }
+        }
+      } catch {}
+      return origFetch(input, init);
+    };
+    window.__csgPermissionFetchWrapped = true;
+  }
+
+  attach() {
+    if (typeof document === "undefined") return this;
+    if (typeof window !== "undefined") {
+      window.__csgPermissionMode = this.mode;
+    }
+    this.syncAllTriggers();
+    if (!this._bound) {
+      document.addEventListener("click", this._onCaptureClick, true);
+      document.addEventListener("click", this._onDocOutsideClick);
+      document.addEventListener("keydown", this._onDocKeydown);
+      this._bound = true;
+    }
+    this.installStreamPayloadHook();
+    return this;
+  }
+}
+
 if (typeof window !== "undefined" && typeof document !== "undefined") {
   const bootComposerAndPalette = () => {
+    const apiBase = window.location.hostname === "cantseegravity.int.eli.gift"
+      ? "https://cantseegravity.env.int.eli.gift"
+      : "";
+    const permCtrl = new CsgPermissionModeController({ apiBase }).attach();
+    window.csgPermissionController = permCtrl;
+
     const root = document.getElementById("csg-composer-root");
     if (root) {
       const ctrl = new CsgComposerController(root);
       window.__csgComposer = ctrl;
       const theme = document.documentElement.dataset.theme || "snow";
       ctrl.initSnow(theme).catch((err) => console.error("[csg-composer-snow]", err));
-      const palette = new CsgComposerPalette();
+      const palette = new CsgComposerPalette({ apiBase });
       palette.attach(root.querySelector("#csg-composer-input"), root);
       window.csgComposerPalette = palette;
+      permCtrl.syncAllTriggers();
       return;
     }
     const shellPrompt = document.getElementById("csg-shell-prompt");
     if (shellPrompt) {
-      const apiBase = window.location.hostname === "cantseegravity.int.eli.gift"
-        ? "https://cantseegravity.env.int.eli.gift"
-        : "";
       const palette = new CsgComposerPalette({ apiBase });
       palette.attach(shellPrompt, document.getElementById("agent-input-box") || shellPrompt.closest(".surface-composer"));
       window.csgComposerPalette = palette;

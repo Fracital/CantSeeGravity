@@ -3,20 +3,18 @@
  * - Strictly zero caching for HTML navigations (/, /index.html, /c/*, /?c=*),
  *   document requests, /api/*, /v1/*, /sandbox/*, or any response marked
  *   Cache-Control: no-store / private.
- * - Cache-first ONLY for static immutable versioned assets
+ * - Cache-first ONLY for static immutable content-hashed assets
  *   (/assets/...<sha8>..., /assets/fonts/*, /pwa/icons/*, /favicon.ico,
- *   /apple-touch-icon.png).
+ *   /apple-touch-icon.png) and /cantseegravity.wasm.
+ * - Network-first (cache: "no-store") for ALL unhashed .js and .css routes
+ *   (/shell_hydrate.js, /shell_append.css, /csg_runtime.js, /ui/ JS and CSS)
+ *   so deploys take effect immediately with zero stale UI.
  */
 
-const CSG_CACHE_NAME = "csg-pwa-v3";
+const CSG_CACHE_NAME = "csg-pwa-v4";
 
 const CSG_PRECACHE_URLS = [
   "/cantseegravity.wasm",
-  "/holiday_snow.js",
-  "/pwa/pwa_install.js",
-  "/pwa/pwa_install.css",
-  "/assets/css/first-paint.css",
-  "/assets/css/jetbox.css",
   "/manifest.webmanifest",
   "/favicon.ico",
   "/apple-touch-icon.png",
@@ -29,9 +27,11 @@ const CSG_PRECACHE_URLS = [
 ];
 
 const CSG_HASHED_ASSET_RE = /\.[0-9a-f]{8}\.(css|js|svg|png|woff2)$/i;
+const CSG_MUTABLE_ASSET_RE = /\.(js|mjs|css)$/i;
 
 function isImmutableAsset(pathname) {
   if (CSG_HASHED_ASSET_RE.test(pathname)) return true;
+  if (pathname === "/cantseegravity.wasm") return true;
   if (pathname.startsWith("/assets/fonts/")) return true;
   if (pathname.startsWith("/pwa/icons/")) return true;
   if (pathname === "/favicon.ico" || pathname === "/apple-touch-icon.png") return true;
@@ -65,7 +65,7 @@ self.addEventListener("install", (event) => {
         await Promise.all(
           CSG_PRECACHE_URLS.map(async (url) => {
             try {
-              const resp = await fetch(url, { cache: "no-cache" });
+              const resp = await fetch(url, { cache: "no-store" });
               if (isResponseCacheable(resp)) {
                 await cache.put(url, resp);
               }
@@ -86,7 +86,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key.startsWith("csg-pwa-") && key !== CSG_CACHE_NAME)
+            .filter((key) => key !== CSG_CACHE_NAME)
             .map((key) => caches.delete(key))
         )
       )
@@ -104,7 +104,7 @@ self.addEventListener("fetch", (event) => {
   /* Strictly network-only for HTML navigations, documents, /api/*, /v1/*, /sandbox/*. */
   if (isSensitiveOrDocumentRequest(req, url)) return;
 
-  /* Cache-first ONLY for static immutable content-hashed assets, fonts, and PWA icons. */
+  /* Cache-first ONLY for static immutable content-hashed assets, fonts, icons, and WASM. */
   if (isImmutableAsset(url.pathname)) {
     event.respondWith(
       caches.open(CSG_CACHE_NAME).then(async (cache) => {
@@ -120,5 +120,16 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  /* Network-only for all other unhashed/mutable routes. */
+  /* Network-first (no-store revalidation) for all unhashed .js/.mjs/.css routes. */
+  if (CSG_MUTABLE_ASSET_RE.test(url.pathname)) {
+    event.respondWith(
+      fetch(req, { cache: "no-store" }).catch(async () => {
+        const cache = await caches.open(CSG_CACHE_NAME);
+        return cache.match(req, { ignoreSearch: false });
+      })
+    );
+    return;
+  }
+
+  /* Network-only for all other routes. */
 });

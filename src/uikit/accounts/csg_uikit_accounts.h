@@ -177,11 +177,10 @@ enum {
 	CSG_ACCT_NODE_ACCOUNT_MENU          = 64,
 	/* Sidebar footer Settings button sibling (#settings-button, parity/dom/geometry.json[744]) */
 	CSG_ACCT_NODE_SETTINGS_BTN          = 65,
-	/* Account dropdown Material 3 action rows (Wave 19b: live.css:244-396) */
+	/* Account dropdown compact action rows (Wave 26c: verbatim live_rip/profile_dropdown.html) */
 	CSG_ACCT_NODE_ACCOUNT_MENU_SETTINGS = 66,
 	CSG_ACCT_NODE_ACCOUNT_MENU_USAGE    = 67,
-	CSG_ACCT_NODE_ACCOUNT_MENU_SYNC_BTN = 68,
-	CSG_ACCT_NODE_ACCOUNT_MENU_SIGNOUT  = 69
+	CSG_ACCT_NODE_ACCOUNT_MENU_SYNC_BTN = 68
 };
 
 /* Event handler IDs (8001..8024 reserved for accounts surface) */

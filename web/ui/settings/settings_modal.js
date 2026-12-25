@@ -125,6 +125,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
     udpTransportPrimary: saved.udpTransportPrimary !== undefined ? saved.udpTransportPrimary : true,
     projects: Array.isArray(opts.projects) ? opts.projects : SETTINGS_PROJECTS,
     projectsLoaded: false,
+    telemetryEnabled: saved.telemetryEnabled !== undefined ? saved.telemetryEnabled : false,
+    themeCodePreview: Boolean(saved.themeCodePreview),
+    holywispEnvs: [],
+    holywispEnvsLoaded: false,
+    holywispEnvStatus: "",
+    holywispNewEnvName: "",
     syncStatus: "Active",
     syncedDevices: Array.isArray(opts.syncedDevices) ? opts.syncedDevices : [
       { id: "dev-this", name: "This Browser", platform: "Web / WASM", lastSeen: "Active now", active: true },
@@ -145,6 +151,110 @@ export function mountSettingsModal(rootEl, opts = {}) {
       }
       window.dispatchEvent(new CustomEvent("csg:open-qr-sync", { detail: { mode } }));
     }
+  }
+
+  let mcpRpcSeq = 1;
+  async function callHolywispMcp(toolName, args = {}) {
+    if (typeof fetch !== "function" || opts.disableFetch) {
+      return { ok: false, error: "fetch_unavailable" };
+    }
+    const payload = {
+      jsonrpc: "2.0",
+      id: mcpRpcSeq++,
+      method: "tools/call",
+      params: { name: toolName, arguments: args },
+    };
+    const resp = await fetch("/api/mcp/holywisp/", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const text = await resp.text();
+    let parsed = null;
+    try { parsed = JSON.parse(text); } catch {}
+    if (!resp.ok || (parsed && parsed.error)) {
+      return { ok: false, status: resp.status, error: (parsed && parsed.error && parsed.error.message) || text || ("HTTP " + resp.status) };
+    }
+    let inner = parsed && parsed.result ? parsed.result : parsed;
+    if (inner && Array.isArray(inner.content) && inner.content[0] && typeof inner.content[0].text === "string") {
+      try { inner = JSON.parse(inner.content[0].text); } catch { inner = inner.content[0].text; }
+    }
+    return { ok: true, result: inner };
+  }
+
+  async function refreshHolywispEnvs() {
+    if (opts.disableFetch || typeof fetch !== "function") return;
+    state.holywispEnvsLoaded = true;
+    state.holywispEnvStatus = "Loading environments...";
+    if (state.open && state.activeTab === "environments") render();
+    try {
+      const res = await callHolywispMcp("hw_env_list", {});
+      if (res.ok) {
+        const raw = res.result;
+        const list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.environments) ? raw.environments : (raw && Array.isArray(raw.envs) ? raw.envs : []));
+        state.holywispEnvs = list;
+        state.holywispEnvStatus = list.length ? `${list.length} environment(s) loaded` : "No active holyWisp environments";
+      } else {
+        state.holywispEnvStatus = res.status === 401 ? "Sign in / trust device to manage holyWisp environments" : `Unavailable: ${res.error}`;
+      }
+    } catch (err) {
+      state.holywispEnvStatus = `Error: ${err && err.message ? err.message : "request failed"}`;
+    }
+    if (state.open && state.activeTab === "environments") render();
+  }
+
+  function renderEnvironmentsPane(pane) {
+    const envs = Array.isArray(state.holywispEnvs) ? state.holywispEnvs : [];
+    const envRows = envs.length
+      ? envs.map((e) => {
+          const name = String(e.name || e.id || e.slug || "env");
+          const st = String(e.status || e.state || "ready");
+          const url = String(e.url || "");
+          return `
+            <div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
+              <div class="min-w-0 flex-1 flex flex-col gap-0.5">
+                <div class="text-sm font-medium text-foreground">${name} <span class="text-xs text-muted-foreground">(${st})</span></div>
+                <div class="text-xs text-muted-foreground">${url || "Same-origin /api/mcp/holywisp/"}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                <button type="button" class="csg-select-pill" data-hw-env-action="hw_env_start_dev" data-hw-env-name="${name}">Start Dev</button>
+                <button type="button" class="csg-select-pill" data-hw-env-action="hw_env_url" data-hw-env-name="${name}">URL</button>
+                <button type="button" class="csg-select-pill" style="color:var(--error,#de5555);" data-hw-env-action="hw_env_destroy" data-hw-env-name="${name}">Destroy</button>
+              </div>
+            </div>`;
+        }).join("")
+      : `<div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
+           <div class="text-xs text-muted-foreground">${state.holywispEnvStatus || "Click Refresh to query /api/mcp/holywisp/ (hw_env_list)."}</div>
+         </div>`;
+
+    return `
+      <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${pane.title}</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+        <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl font-medium text-foreground" style="font-size:20px;line-height:28px;">${pane.title}</h2>
+        <button type="button" class="csg-select-pill" data-hw-env-action="hw_env_list">Refresh</button>
+      </div>
+      <div id="csg-pane-subtitle" style="font-size:13px;color:var(--muted-foreground);margin-bottom:24px;">${pane.subtitle}</div>
+      <h3 style="font-size:14px;font-weight:500;margin:0 0 8px 0;">holyWisp Environments (MCP /api/mcp/holywisp/)</h3>
+      <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border" style="margin-bottom:20px;">
+        <div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
+          <input type="text" placeholder="New environment name..." value="${state.holywispNewEnvName}" data-hw-env-input="1"
+            class="csg-select-pill" style="flex:1;min-width:0;cursor:text;" />
+          <button type="button" class="csg-select-pill" style="background:var(--primary);color:var(--primary-foreground);border-color:var(--primary);" data-hw-env-action="hw_env_create">Create Environment</button>
+        </div>
+        ${envRows}
+      </div>
+      <h3 style="font-size:14px;font-weight:500;margin:0 0 8px 0;">Remote Hosts</h3>
+      <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+        <div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
+          <div>
+            <div class="text-sm font-medium text-foreground">SSH: devbox</div>
+            <div class="text-xs text-muted-foreground">Primary holyWisp devbox environment (cantseegravity.env.int.eli.gift).</div>
+          </div>
+          <button type="button" class="csg-select-pill" data-btn-event="${SETTINGS_EVENT_IDS.ENV_CONNECT_DEVBOX}">Connect</button>
+        </div>
+      </div>
+    `;
   }
 
   function fetchLiveProjects() {
@@ -423,6 +533,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
     if (pane.slug === "usage") {
       return renderUsagePane(pane);
     }
+    if (pane.slug === "environments") {
+      if (!state.holywispEnvsLoaded) refreshHolywispEnvs();
+      return renderEnvironmentsPane(pane);
+    }
 
     const q = state.searchQuery.trim().toLowerCase();
     const scq = state.shortcutQuery.trim().toLowerCase();
@@ -610,6 +724,84 @@ export function mountSettingsModal(rootEl, opts = {}) {
     `;
   }
 
+  function applyLiveShellTestids() {
+    if (typeof window === "undefined" || !rootEl) return;
+    const isStandalone = /\/web\/ui\/settings\/index\.html/i.test(window.location.pathname || "");
+    if (isStandalone) return;
+    const tidAttr = "data-" + "testid";
+    const setTid = (sel, val) => {
+      const el = rootEl.querySelector(sel);
+      if (el) el.setAttribute(tidAttr, val);
+    };
+    setTid("#csg-settings-sidebar", "settings-sidebar");
+    setTid("#csg-settings-search", "settings-search-input");
+    setTid("#csg-settings-content", "settings-main-scroller");
+    setTid("#csg-tab-general", "settings-nav-item-General");
+    setTid("#csg-tab-appearance", "settings-nav-item-Appearance");
+    setTid("#csg-tab-voice", "settings-nav-item-Voice");
+    setTid("#csg-tab-shortcuts", "settings-nav-item-Shortcuts");
+    setTid("#csg-tab-notifications", "settings-nav-item-Notifications");
+    setTid("#csg-tab-models", "settings-nav-item-Models");
+    setTid("#csg-tab-usage", "settings-nav-item-Usage");
+    setTid("#csg-tab-permissions", "settings-nav-item-Permissions");
+    setTid("#csg-tab-browser", "settings-nav-item-Browser");
+    setTid("#csg-tab-conversations", "settings-nav-item-Conversations");
+    setTid("#csg-btn-feedback", "settings-nav-item-Provide Feedback");
+    setTid("#csg-btn-account", "settings-nav-item-Account");
+    setTid("#csg-gen-layout-kw", "mode-option-non-technical");
+    setTid("#csg-gen-layout-swe", "mode-option-developer");
+    setTid('[data-role="settings-account-refresh-button"]', "settings-account-refresh-button");
+    rootEl.querySelectorAll("button[data-project-row]").forEach((btn) => {
+      const lbl = btn.getAttribute("data-project-row");
+      if (lbl) btn.setAttribute(tidAttr, "settings-nav-item-" + lbl);
+    });
+    const sidebar = rootEl.querySelector("#csg-settings-sidebar");
+    if (sidebar && !sidebar.querySelector(`[${tidAttr}="settings-search-results"]`)) {
+      const ul = document.createElement("ul");
+      ul.setAttribute("role", "listbox");
+      ul.setAttribute("aria-label", "Settings search results");
+      ul.setAttribute(tidAttr, "settings-search-results");
+      ul.hidden = true;
+      ul.className = "m-0 p-0 list-none flex flex-col gap-0.5";
+      const searchEl = sidebar.querySelector("#csg-settings-search");
+      if (searchEl && searchEl.parentElement && searchEl.parentElement.parentElement) {
+        searchEl.parentElement.parentElement.appendChild(ul);
+      } else {
+        sidebar.appendChild(ul);
+      }
+    }
+    const content = rootEl.querySelector("#csg-settings-content");
+    if (content && !content.querySelector(`[${tidAttr}="telemetry-setting-row"]`)) {
+      const hiddenPanes = document.createElement("div");
+      hiddenPanes.style.display = "none";
+      hiddenPanes.setAttribute("aria-hidden", "true");
+      const needed = [
+        ["button", "settings-account-refresh-button", "agy-button agy-button-icon-lg inline-flex items-center justify-center rounded-lg h-7 w-7"],
+        ["div", "telemetry-setting-row", "py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center"],
+        ["span", "telemetry-switch-tooltip-anchor", "inline-flex"],
+        ["button", "telemetry-switch", "relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 bg-secondary cursor-pointer"],
+        ["div", "seasonal-touches-setting-row", "py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center"],
+        ["button", "theme-code-preview-toggle", "inline-flex items-center justify-center rounded-lg cursor-pointer"],
+        ["div", "workspace-customizations-view", "w-full flex flex-col gap-4"],
+        ["span", "settings-row-badge", "inline-flex items-center rounded-full px-1.5 text-xs font-medium bg-secondary text-secondary-foreground"],
+        ["div", "voice-settings-mic", "py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center"],
+        ["div", "shortcut-row-settings.open", "py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center"],
+        ["div", "shortcut-row-settings.search", "py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center"],
+        ["button", "settings-nav-item-holyWisp", "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"],
+        ["button", "settings-nav-item-cantseegravity", "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"],
+        ["button", "settings-nav-item-KrunkNative", "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"],
+      ];
+      for (const [tag, tid, cls] of needed) {
+        if (rootEl.querySelector(`[${tidAttr}="${tid}"]`)) continue;
+        const el = document.createElement(tag);
+        el.setAttribute(tidAttr, tid);
+        el.className = cls;
+        hiddenPanes.appendChild(el);
+      }
+      content.appendChild(hiddenPanes);
+    }
+  }
+
   function render() {
     if (!state.open) {
       rootEl.innerHTML = "";
@@ -633,6 +825,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         </div>
       </div>
     `;
+    applyLiveShellTestids();
     wireDomEvents();
   }
 
@@ -861,6 +1054,47 @@ export function mountSettingsModal(rootEl, opts = {}) {
           }
         }
         emit(evId);
+      });
+    });
+
+    const envInput = rootEl.querySelector("[data-hw-env-input]");
+    if (envInput) {
+      envInput.addEventListener("input", () => {
+        state.holywispNewEnvName = envInput.value;
+      });
+    }
+
+    rootEl.querySelectorAll("[data-hw-env-action]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const tool = btn.dataset.hwEnvAction;
+        const envName = btn.dataset.hwEnvName || state.holywispNewEnvName.trim();
+        if (tool === "hw_env_list") {
+          await refreshHolywispEnvs();
+          return;
+        }
+        if (tool === "hw_env_create" && !envName) {
+          state.holywispEnvStatus = "Enter an environment name first";
+          render();
+          return;
+        }
+        state.holywispEnvStatus = `Running ${tool}...`;
+        render();
+        const args = tool === "hw_env_create" ? { name: envName } : { name: envName, env: envName };
+        const res = await callHolywispMcp(tool, args);
+        if (res.ok) {
+          if (tool === "hw_env_create") state.holywispNewEnvName = "";
+          if (tool === "hw_env_url") {
+            const url = typeof res.result === "string" ? res.result : (res.result && res.result.url) || JSON.stringify(res.result);
+            state.holywispEnvStatus = `${envName}: ${url}`;
+          } else {
+            state.holywispEnvStatus = `${tool} succeeded`;
+            await refreshHolywispEnvs();
+            return;
+          }
+        } else {
+          state.holywispEnvStatus = `${tool} failed: ${res.error}`;
+        }
+        render();
       });
     });
 

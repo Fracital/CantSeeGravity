@@ -196,6 +196,8 @@ static const csg_motion_animation_t k_motion_animations[] = {
 	{ "qr-generating-shimmer", ".csg-qr-modal[data-state=\"generating\"] .csg-qr-skeleton", "skeleton-shimmer", 1500, 0, "ease-in-out", "infinite", "compiled_tailwind.css:152,13267" },
 	{ "qr-scan-sweep", ".csg-qr-modal[data-state=\"scanning\"] .csg-qr-scan-line", "csg-qr-scan-sweep", 1800, 0, "ease-in-out", "infinite", "DESIGN: #1459 QR scanner laser sweep" },
 	{ "qr-copy-flash", ".csg-qr-word-chip[data-copied=\"1\"], .csg-qr-copy-all[data-copied=\"1\"]", "message-highlight-ring", 650, 0, "cubic-bezier(0.22, 1, 0.36, 1)", "1", "compiled_tailwind.css:13166; DESIGN duration" },
+	{ "shimmer-text-mask", ".animate-shimmer-text > .shimmer-text-mask", "shimmer-text-mask", 1925, 0, "steps(30)", "infinite", "compiled_tailwind.css:13300,13339" },
+	{ "shimmer-text-content", ".animate-shimmer-text > .shimmer-text-mask > .shimmer-text-track", "shimmer-text-content", 1925, 0, "steps(30)", "infinite", "compiled_tailwind.css:13308,13345" },
 };
 
 static const csg_motion_interaction_state_t k_motion_states[] = {

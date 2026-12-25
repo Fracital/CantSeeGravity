@@ -1,0 +1,49 @@
+{
+  "timestamp": "2026-12-25T19:44:58.037Z",
+  "refUrl": "http://127.0.0.1:36279",
+  "liveUrl": "https://cantseegravity.int.eli.gift/",
+  "chat": "c83b9aa3-e36d-495d-989c-24b829f94229",
+  "viewport": {
+    "width": 1829,
+    "height": 983
+  },
+  "lsVersion": "2.43.1",
+  "surfaces": [
+    {
+      "surface": "home",
+      "path": "parity/screenshots/sbs/home.png",
+      "absPath": "/home/dev/src/cantseegravity/parity/screenshots/sbs/home.png",
+      "bytes": 633655,
+      "width": 3662,
+      "height": 1021,
+      "maeRgb": 18.57
+    },
+    {
+      "surface": "chat_thread",
+      "path": "parity/screenshots/sbs/chat_thread.png",
+      "absPath": "/home/dev/src/cantseegravity/parity/screenshots/sbs/chat_thread.png",
+      "bytes": 1002708,
+      "width": 3662,
+      "height": 1021,
+      "maeRgb": 21.4
+    },
+    {
+      "surface": "plugins",
+      "path": "parity/screenshots/sbs/plugins.png",
+      "absPath": "/home/dev/src/cantseegravity/parity/screenshots/sbs/plugins.png",
+      "bytes": 738646,
+      "width": 3662,
+      "height": 1021,
+      "maeRgb": 18.55
+    },
+    {
+      "surface": "profile_dropdown",
+      "path": "parity/screenshots/sbs/profile_dropdown.png",
+      "absPath": "/home/dev/src/cantseegravity/parity/screenshots/sbs/profile_dropdown.png",
+      "bytes": 653052,
+      "width": 3662,
+      "height": 1021,
+      "maeRgb": 18.91
+    }
+  ]
+}

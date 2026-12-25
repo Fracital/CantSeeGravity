@@ -3,6 +3,7 @@ import {
   NO_STORE_HEADERS,
   fetchSsrState,
   injectSsrIntoShellHtml,
+  parseLastConvCookie,
   verifyRequestAuth,
 } from "./src/lib/ssr_state.mjs";
 
@@ -32,7 +33,8 @@ const server = http.createServer(async (req, res) => {
         convId = decodeURIComponent(url.pathname.slice(3).split("/")[0] || "");
       }
       const authenticated = await verifyRequestAuth(req, AUTH_VERIFY_URL);
-      const state = await fetchSsrState(convId, ORCH_URL, { authenticated });
+      const lastConvCookie = authenticated ? parseLastConvCookie(req) : "";
+      const state = await fetchSsrState(convId, ORCH_URL, { authenticated, lastConvCookie });
       const html = injectSsrIntoShellHtml(state);
       const buf = Buffer.from(html, "utf8");
       res.writeHead(200, {

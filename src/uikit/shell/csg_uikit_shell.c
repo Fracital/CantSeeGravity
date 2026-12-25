@@ -389,22 +389,22 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		77u, CSG_SHELL_NODE_ROOT, "button", "csg-workspace-picker",
 		"", "",
-		663.50f, 825.00f, 146.20f, 28.00f, 0, 0
+		663.50f, 825.00f, 144.16f, 28.00f, 0, 0
 	},
 	{
 		78u, CSG_SHELL_NODE_ROOT, "span", "csg-workspace-label",
 		"", "",
-		691.50f, 832.50f, 90.20f, 13.00f, 0, 0
+		691.50f, 832.50f, 88.16f, 13.00f, 0, 0
 	},
 	{
 		79u, CSG_SHELL_NODE_ROOT, "button", "csg-branch-picker",
 		"", "",
-		813.70f, 825.00f, 85.41f, 28.00f, 0, 0
+		811.66f, 825.00f, 85.41f, 28.00f, 0, 0
 	},
 	{
 		80u, CSG_SHELL_NODE_ROOT, "span", "csg-branch-label",
 		"", "",
-		841.70f, 832.50f, 29.41f, 13.00f, 0, 0
+		839.66f, 832.50f, 29.41f, 13.00f, 0, 0
 	},
 	{
 		81u, CSG_SHELL_NODE_ROOT, "canvas", "csg-snow-canvas",
@@ -654,22 +654,22 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		130u, CSG_SHELL_NODE_COMPOSER_DOCK, "button", "project-selector-trigger",
 		"inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer", "cantseegravity",
-		663.50f, 825.00f, 146.20f, 28.00f, 0, 0
+		663.50f, 825.00f, 144.16f, 28.00f, 0, 0
 	},
 	{
 		131u, CSG_SHELL_NODE_COMPOSER_DOCK, "button", "csg-remote-switcher",
 		"inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer", "This Computer",
-		903.11f, 825.00f, 145.08f, 28.00f, 0, 0
+		901.06f, 825.00f, 145.08f, 28.00f, 0, 0
 	},
 	{
 		132u, 131u, "button", "remote-host-switcher",
 		"inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer", "This Computer",
-		903.11f, 825.00f, 145.08f, 28.00f, 0, 0
+		901.06f, 825.00f, 145.08f, 28.00f, 0, 0
 	},
 	{
 		133u, 131u, "span", "csg-remote-label",
 		"", "This Computer",
-		931.11f, 832.50f, 89.08f, 13.00f, 0, 0
+		929.06f, 832.50f, 89.08f, 13.00f, 0, 0
 	},
 	{
 		134u, CSG_SHELL_NODE_BTN_NEW_CONV, "kbd", "new-conversation-shortcut",
@@ -719,17 +719,17 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		143u, CSG_SHELL_NODE_COMPOSER_DOCK, "div", "input-box-bottom-toolbar",
 		"", "",
-		655.50f, 825.00f, 768.00f, 32.00f, 0, 0
+		660.50f, 918.00f, 756.00f, 36.00f, 0, 0
 	},
 	{
 		144u, CSG_SHELL_NODE_COMPOSER_DOCK, "button", "branch-pill-trigger",
 		"", "main",
-		813.70f, 825.00f, 85.41f, 28.00f, 0, 0
+		811.66f, 825.00f, 85.41f, 28.00f, 0, 0
 	},
 	{
 		145u, 144u, "span", "branch-pill-label",
 		"", "main",
-		841.70f, 832.50f, 29.41f, 13.00f, 0, 0
+		839.66f, 832.50f, 29.41f, 13.00f, 0, 0
 	},
 	{
 		146u, 143u, "button", "add-context-button",
@@ -739,12 +739,12 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		147u, 143u, "button", "model-selector-trigger",
 		"", "",
-		696.50f, 922.00f, 246.88f, 28.00f, 0, 0
+		696.50f, 922.00f, 245.88f, 28.00f, 0, 0
 	},
 	{
 		148u, 147u, "span", "model-selector-trigger-label",
 		"", "Orchestrator",
-		720.50f, 928.00f, 74.08f, 16.00f, 0, 0
+		720.50f, 931.70f, 73.08f, 8.59f, 0, 0
 	},
 	{
 		149u, 143u, "button", "permissions-selector-trigger",

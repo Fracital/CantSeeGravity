@@ -115,6 +115,10 @@ int main(void) {
 	CHECK(an != NULL && an->duration_ms == 1800);
 	an = csg_uikit_motion_find_animation("qr-copy-flash");
 	CHECK(an != NULL && an->duration_ms == 650);
+	an = csg_uikit_motion_find_animation("shimmer-text-mask");
+	CHECK(an != NULL && an->duration_ms == 1925);
+	an = csg_uikit_motion_find_animation("shimmer-text-content");
+	CHECK(an != NULL && an->duration_ms == 1925);
 
 	/* Verify interaction states */
 	st = csg_uikit_motion_find_state("focus-visible");

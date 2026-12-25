@@ -320,26 +320,40 @@
               <!-- 3. Execution Mode Menu (parity/dom/menus/diffs/10_execution_mode_menu.json: 980, 737, 406x173) -->
               <div data-composer-menu="execution_mode_menu" class="csg-composer-menu agy-overlay surface-glass" role="menu" hidden>
                 <div class="csg-menu-header" role="presentation">Local Permissions</div>
-                <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-mode-value="Request Review">
+                <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="true" data-mode-value="Turbo">
                   <div>
-                    <span>Request Review</span>
-                    <span class="csg-menu-item-desc">Run commands in sandbox; ask before sensitive operations.</span>
+                    <span>Turbo <span class="csg-menu-badge">Default</span></span>
+                    <span class="csg-menu-item-desc">Auto-run everything without restrictions.</span>
                   </div>
-                  <span class="csg-check" aria-hidden="true"></span>
+                  <span class="csg-check" aria-hidden="true">&#x2713;</span>
                 </button>
                 <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-mode-value="Auto">
                   <div>
                     <span>Auto</span>
-                    <span class="csg-menu-item-desc">Automatically decide if commands run.</span>
+                    <span class="csg-menu-item-desc">Auto-run safe actions automatically.</span>
                   </div>
                   <span class="csg-check" aria-hidden="true"></span>
                 </button>
-                <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="true" data-mode-value="Turbo">
+                <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-mode-value="Ask">
                   <div>
-                    <span>Turbo <span class="csg-menu-badge">From settings</span></span>
-                    <span class="csg-menu-item-desc">Run all commands without restrictions.</span>
+                    <span>Ask</span>
+                    <span class="csg-menu-item-desc">Ask before running commands or edits.</span>
                   </div>
-                  <span class="csg-check" aria-hidden="true">&#x2713;</span>
+                  <span class="csg-check" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-mode-value="Plan">
+                  <div>
+                    <span>Plan</span>
+                    <span class="csg-menu-item-desc">Plan only, read-only exploration.</span>
+                  </div>
+                  <span class="csg-check" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="false" data-mode-value="Review">
+                  <div>
+                    <span>Review</span>
+                    <span class="csg-menu-item-desc">Require review before applying changes.</span>
+                  </div>
+                  <span class="csg-check" aria-hidden="true"></span>
                 </button>
               </div>
 

@@ -154,6 +154,13 @@ const AGY_ROW_ACTIONS =
 const AGY_ROW_STATUS =
   "agy-row-status items-center gap-1.5 flex group-hover:opacity-0 group-has-[:focus-visible]:opacity-0 has-[:focus-visible]:opacity-0";
 
+const AGY_STATUS_TASK_RUNNING_SVG =
+  '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 opacity-70" data-testid="status-task-running" aria-label="Task running"><path d="M3.7 5.2L6.7 8L3.7 10.8"></path><path data-agent-state-caret="" d="M8.3 10.8H12.3" style="animation: 2.8s ease-in-out 0s infinite normal none running agentStateCaret;"></path></svg>';
+const AGY_STATUS_LOADING_SPINNER_HTML =
+  '<span aria-hidden="true" class="grid place-content-center shrink-0 opacity-70" data-testid="status-loading-spinner" style="width:16px;height:16px;grid-template-columns:repeat(2,4px);gap:2px;"><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out 0s infinite normal none running agentStateDot;"></span><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out -1.05s infinite normal none running agentStateDot;"></span><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out -0.35s infinite normal none running agentStateDot;"></span><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out -0.7s infinite normal none running agentStateDot;"></span></span>';
+const AGY_STATUS_UNREAD_DOT_HTML =
+  '<div data-testid="status-unread-dot" data-tone="primary" class="relative flex items-center justify-center" style="width:16px;height:16px;"><div class="absolute h-3.5 w-3.5 bg-primary rounded-full opacity-10"></div><div class="h-1.5 w-1.5 bg-primary rounded-full"></div></div>';
+
 function svgHtml(iconKey, size = 16) {
   const icon = SIDEBAR_ICONS[iconKey];
   if (!icon) return "";
@@ -232,7 +239,7 @@ export function mountSidebar(container, initialData = {}) {
             <div class="${AGY_SIDEBAR_ROW}" style="--row-bg: var(--sidebar);"${active}>
               <a href="${escapeHtml(proj.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}"></a>
               <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
-                <span class="shrink-0 flex items-center text-muted-foreground">${svgHtml("folder", 16)}</span>
+                <span class="shrink-0 flex items-center text-muted-foreground opacity-72">${svgHtml("folder", 14)}</span>
                 <span class="truncate text-secondary-foreground group-hover:text-foreground flex-1 min-w-0">${escapeHtml(proj.name)}</span>
               </div>
             </div>
@@ -250,13 +257,15 @@ export function mountSidebar(container, initialData = {}) {
     return items
       .map((row) => {
         const active = row.id === state.activeId ? ' data-active="true"' : "";
-        const statusIndicator = row.loading
-          ? `<div class="${AGY_ROW_STATUS}"><span data-testid="status-loading-spinner" class="grid place-content-center shrink-0 opacity-70" aria-label="Running"><span class="inline-block h-3.5 w-3.5 rounded-full border-2 border-muted-foreground border-t-transparent animate-spin"></span></span></div>`
-          : row.unread
-            ? `<div class="${AGY_ROW_STATUS}"><div data-testid="status-unread-dot" data-tone="${state.badgeTone}" class="relative flex items-center justify-center" style="width:16px;height:16px;"><div class="absolute h-3.5 w-3.5 bg-primary rounded-full opacity-10"></div><div class="h-1.5 w-1.5 bg-primary rounded-full"></div></div></div>`
-            : row.timestamp
-              ? `<div class="${AGY_ROW_STATUS}"><span class="text-sm text-foreground opacity-60 min-w-4 shrink-0 text-right tabular-nums">${escapeHtml(row.timestamp)}</span></div>`
-              : "";
+        const statusIndicator = row.taskRunning || row.status === "task_running"
+          ? `<div class="${AGY_ROW_STATUS}">${AGY_STATUS_TASK_RUNNING_SVG}</div>`
+          : row.loading
+            ? `<div class="${AGY_ROW_STATUS}">${AGY_STATUS_LOADING_SPINNER_HTML}</div>`
+            : row.unread
+              ? `<div class="${AGY_ROW_STATUS}"><div data-testid="status-unread-dot" data-tone="${state.badgeTone}" class="relative flex items-center justify-center" style="width:16px;height:16px;"><div class="absolute h-3.5 w-3.5 bg-primary rounded-full opacity-10"></div><div class="h-1.5 w-1.5 bg-primary rounded-full"></div></div></div>`
+              : row.timestamp
+                ? `<div class="${AGY_ROW_STATUS}"><span data-screenshot-volatile="true"${row.tsMs ? ` data-csg-ts="${escapeHtml(String(row.tsMs))}"` : ""} class="text-sm text-foreground opacity-60 min-w-4 shrink-0 text-right tabular-nums">${escapeHtml(row.timestamp)}</span></div>`
+                : "";
         const shortcutBadge = row.shortcut
           ? `<div data-testid="sidebar-row-shortcut-badge" class="agy-row-shortcut-badge absolute top-0 bottom-0 right-0 pl-7 flex items-center justify-end z-20 opacity-0 pointer-events-none" style="background:linear-gradient(to right, transparent 0%, var(--row-bg) 25%);"><kbd class="agy-shortcut-keycap rounded border border-border bg-card px-1 text-[11px] text-muted-foreground">${escapeHtml(row.shortcut)}</kbd></div>`
           : "";
@@ -1137,18 +1146,36 @@ if (typeof document !== "undefined") {
         return `${days}d`;
       };
 
+      const parseEpochMs = (raw) => {
+        if (raw === null || raw === undefined || raw === "") return 0;
+        const s = String(raw).trim();
+        if (!s || /^(now|\d+[smhdw])$/i.test(s)) return 0;
+        let ms = NaN;
+        if (/^\d+(\.\d+)?$/.test(s)) {
+          const n = Number(s);
+          ms = n > 1e12 ? n : n * 1000;
+        } else {
+          ms = Date.parse(s);
+        }
+        return Number.isFinite(ms) ? Math.floor(ms) : 0;
+      };
+
       const normalizeRow = (c) => {
         if (!c || typeof c !== "object") return null;
         const id = String(c.conversation_id || c.id || "").trim();
         const title = String(c.title || c.name || id || "Conversation").trim();
         const rawTs = c.last_modified_time ?? c.updated_at ?? c.updated ?? c.timestamp ?? "";
+        const tsMs = parseEpochMs(rawTs);
         return {
           id: id || title,
           title,
           href: c.href || `/c/${encodeURIComponent(id || title)}`,
           age: formatRelativeAge(rawTs),
+          tsMs,
           unread: Boolean(c.unread),
-          loading: Boolean(c.loading),
+          loading: Boolean(c.loading || c.status === "running"),
+          taskRunning: Boolean(c.taskRunning || c.task_running || c.status === "task_running"),
+          pinned: Boolean(c.pinned),
         };
       };
 
@@ -1203,6 +1230,44 @@ if (typeof document !== "undefined") {
       bindSectionToggle("projects", shellProjList);
       bindSectionToggle("conversations", shellConvList);
 
+      /* Hydrate verbatim Antigravity 2.43.1 sidebar data-testid anchors on shell chrome */
+      const hydrateShellSidebarAnchors = () => {
+        const scrollHost =
+          document.getElementById("conversation-list-sidebar") ||
+          document.querySelector('[data-testid="conversation-list-sidebar"]');
+        if (!scrollHost) return;
+        const projHeading = document.getElementById("projects-section-header");
+        const projHdrRow = projHeading ? projHeading.closest(".group\\/section-header") : null;
+        if (projHdrRow && !scrollHost.querySelector('[data-testid="section-header"]')) {
+          const wrap = document.createElement("div");
+          wrap.setAttribute("data-testid", "section-header");
+          wrap.setAttribute("data-title", "Projects");
+          wrap.setAttribute("data-collapsed", "false");
+          projHdrRow.parentNode.insertBefore(wrap, projHdrRow);
+          wrap.appendChild(projHdrRow);
+        }
+        const addProjBtn = scrollHost.querySelector('[data-testid="sidebar-add-project-button"]');
+        if (addProjBtn && addProjBtn.parentElement && !addProjBtn.parentElement.hasAttribute("data-testid")) {
+          addProjBtn.parentElement.setAttribute("data-testid", "section-hover-reveal");
+          addProjBtn.parentElement.setAttribute("data-section-active", "false");
+        }
+        const customBtn = scrollHost.querySelector('button[aria-label="Customize Sidebar"]');
+        if (customBtn && !customBtn.hasAttribute("data-testid")) {
+          customBtn.setAttribute("data-testid", "customize-sidebar-button");
+          customBtn.className = AGY_ICON_BTN_SM;
+        }
+        if (!scrollHost.querySelector('[data-testid="pinned-section-header"]')) {
+          const sr = scrollHost.querySelector(".sr-only");
+          if (sr) {
+            const pinnedHdr = document.createElement("div");
+            pinnedHdr.setAttribute("data-testid", "pinned-section-header");
+            pinnedHdr.className = AGY_SECTION_HEADER;
+            sr.appendChild(pinnedHdr);
+          }
+        }
+      };
+      hydrateShellSidebarAnchors();
+
       const renderProjectsIntoShell = (projects = []) => {
         if (!shellProjList || !Array.isArray(projects)) return;
         const norm = projects.map(normalizeProject).filter(Boolean);
@@ -1218,7 +1283,7 @@ if (typeof document !== "undefined") {
                 <div class="${rowCls}" data-selected="${isSel ? "true" : "false"}" style="--row-bg: var(--sidebar);">
                   <a href="${escapeHtml(proj.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}" draggable="false"></a>
                   <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
-                    <span class="shrink-0 flex items-center text-muted-foreground">${svgHtml("folder", 16)}</span>
+                    <span class="shrink-0 flex items-center text-muted-foreground opacity-72">${svgHtml("folder", 14)}</span>
                     <span class="truncate text-secondary-foreground group-hover:text-foreground flex-1 min-w-0">${escapeHtml(proj.name)}</span>
                   </div>
                 </div>
@@ -1251,13 +1316,15 @@ if (typeof document !== "undefined") {
             const rowCls = isSel
               ? `${AGY_SIDEBAR_ROW} bg-sidebar-secondary text-foreground`
               : AGY_SIDEBAR_ROW;
-            const statusHtml = row.loading
-              ? `<div class="${AGY_ROW_STATUS}"><span aria-hidden="true" class="grid place-content-center shrink-0 opacity-70" data-testid="status-loading-spinner" style="width:16px;height:16px;grid-template-columns:repeat(2,4px);gap:2px;"><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out 0s infinite normal none running agentStateDot;"></span><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out -1.05s infinite normal none running agentStateDot;"></span><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out -0.35s infinite normal none running agentStateDot;"></span><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out -0.7s infinite normal none running agentStateDot;"></span></span></div>`
-              : row.unread
-                ? `<div class="${AGY_ROW_STATUS}"><div data-testid="status-unread-dot" class="relative flex items-center justify-center" style="width:16px;height:16px;"><div class="absolute h-3.5 w-3.5 bg-primary rounded-full opacity-10"></div><div class="h-1.5 w-1.5 bg-primary rounded-full"></div></div></div>`
-                : row.age
-                  ? `<div class="${AGY_ROW_STATUS}"><span data-screenshot-volatile="true" class="text-sm text-foreground opacity-60 min-w-4 shrink-0 text-right tabular-nums">${escapeHtml(row.age)}</span></div>`
-                  : "";
+            const statusHtml = row.taskRunning || row.status === "task_running"
+              ? `<div class="${AGY_ROW_STATUS}">${AGY_STATUS_TASK_RUNNING_SVG}</div>`
+              : row.loading
+                ? `<div class="${AGY_ROW_STATUS}">${AGY_STATUS_LOADING_SPINNER_HTML}</div>`
+                : row.unread
+                  ? `<div class="${AGY_ROW_STATUS}">${AGY_STATUS_UNREAD_DOT_HTML}</div>`
+                  : row.age
+                    ? `<div class="${AGY_ROW_STATUS}"><span data-screenshot-volatile="true"${row.tsMs ? ` data-csg-ts="${escapeHtml(String(row.tsMs))}"` : ""} class="text-sm text-foreground opacity-60 min-w-4 shrink-0 text-right tabular-nums">${escapeHtml(row.age)}</span></div>`
+                    : "";
             return `
               <div class="pb-[1px]">
                 <div draggable="true" data-testid="conversation-row-sidebar" data-cascade-id="${escapeHtml(row.id)}" data-row-id="${escapeHtml(row.id)}" data-pinned="${row.pinned ? "true" : "false"}" data-subtext="" data-selected="${isSel ? "true" : "false"}" class="${rowCls}" style="--row-bg: var(--sidebar);">

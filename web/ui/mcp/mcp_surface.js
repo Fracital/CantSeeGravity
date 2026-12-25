@@ -20,6 +20,21 @@ import {
   PLUGIN_CATEGORIES,
   SKILLS_CATALOGUE,
 } from "./mcp_data.js";
+import {
+  HOLYWISP_ENV_TOOLS,
+  HOLYWISP_MCP_ENDPOINT,
+  callHolywispMcpTool,
+  createHolywispEnvClient,
+  holywispEnvClient,
+} from "./holywisp_mcp_client.js";
+
+export {
+  HOLYWISP_ENV_TOOLS,
+  HOLYWISP_MCP_ENDPOINT,
+  callHolywispMcpTool,
+  createHolywispEnvClient,
+  holywispEnvClient,
+};
 
 function esc(s) {
   return String(s ?? "")
@@ -1107,6 +1122,8 @@ export function mountMcpSurface(root, initialOptions = {}) {
     resize: resizePane,
     setScrollTop,
     setTabScrollLeft,
+    holywisp: holywispEnvClient,
+    callHolywispTool: callHolywispMcpTool,
   };
   if (typeof globalThis !== "undefined") {
     globalThis.__csgMcpSurface = api;
@@ -1147,6 +1164,8 @@ export function bootMcpSurface() {
     mountMcpSurface,
     open: openOverlay,
     close: closeOverlay,
+    holywisp: holywispEnvClient,
+    callHolywispTool: callHolywispMcpTool,
     get instance() {
       return hostApi;
     },

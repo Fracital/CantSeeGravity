@@ -208,7 +208,12 @@ const flow = await evalJs(`(() => {
   document.querySelector('[data-action="tab"][data-tab="servers"]').click();
   out.serverRows = document.querySelectorAll('[data-testid="mcp-server-row"]').length;
   const hwRow = document.querySelector('[data-testid="mcp-server-row"][data-server-id="8"]');
-  out.hwPresent = !!hwRow && hwRow.textContent.includes("holyWisp Edge MCP") && hwRow.textContent.includes("hw_deploy");
+  out.hwPresent =
+    !!hwRow &&
+    hwRow.textContent.includes("holyWisp Edge MCP") &&
+    hwRow.textContent.includes("/api/mcp/holywisp/") &&
+    hwRow.textContent.includes("hw_env_list") &&
+    hwRow.textContent.includes("hw_env_exec");
   out.hwStatusBefore = hwRow ? hwRow.querySelector('.csg-badge').textContent.trim() : "";
   if (hwRow) hwRow.querySelector('[data-action="server-toggle"]').click();
   const hwRowAfterDisable = document.querySelector('[data-testid="mcp-server-row"][data-server-id="8"]');
@@ -300,7 +305,73 @@ assert(flow.scrollTopSaved === 120, `scrollTop failed: ${flow.scrollTopSaved}`);
 assert(flow.closedDisplay === "none" && flow.reopenedDisplay === "", `open/close failed`);
 assert(flow.persisted.paneWidth === 960 && flow.persisted.scrollTop === 120, `persistence failed: ${JSON.stringify(flow.persisted)}`);
 
+// 3. Same-origin /api/mcp/holywisp/ JSON-RPC tools/call client check (all 6 hw_env_* tools)
+const {
+  HOLYWISP_ENV_TOOLS,
+  HOLYWISP_MCP_ENDPOINT,
+  callHolywispMcpTool,
+  createHolywispEnvClient,
+} = await import("./holywisp_mcp_client.js");
+
+const captured = [];
+const mockFetch = async (url, init) => {
+  captured.push({ url, init, body: JSON.parse(init.body) });
+  return {
+    ok: true,
+    status: 200,
+    async json() {
+      return {
+        jsonrpc: "2.0",
+        id: JSON.parse(init.body).id,
+        result: { tool: JSON.parse(init.body).params.name, ok: true },
+      };
+    },
+  };
+};
+
+const client = createHolywispEnvClient({ fetchImpl: mockFetch });
+const expectedTools = [
+  "hw_env_list",
+  "hw_env_create",
+  "hw_env_destroy",
+  "hw_env_start_dev",
+  "hw_env_url",
+  "hw_env_exec",
+];
+assert(
+  JSON.stringify(HOLYWISP_ENV_TOOLS) === JSON.stringify(expectedTools),
+  "HOLYWISP_ENV_TOOLS mismatch"
+);
+
+for (const tool of expectedTools) {
+  const r = await client[tool]({ env_id: "cantseegravity" });
+  assert(r.ok === true && r.tool === tool, `client.${tool} failed`);
+}
+assert(captured.length === 6, `expected 6 JSON-RPC calls, got ${captured.length}`);
+for (const c of captured) {
+  assert(c.url === HOLYWISP_MCP_ENDPOINT && c.url === "/api/mcp/holywisp/", `bad url ${c.url}`);
+  assert(c.init.method === "POST", `bad method ${c.init.method}`);
+  assert(c.init.credentials === "same-origin", `bad credentials ${c.init.credentials}`);
+  assert(c.body.jsonrpc === "2.0" && c.body.method === "tools/call", `bad jsonrpc payload`);
+}
+
+let rejectedCrossOrigin = false;
+try {
+  await callHolywispMcpTool("hw_env_list", {}, { endpoint: "https://holywisp-mcp.int.eli.gift/", fetchImpl: mockFetch });
+} catch {
+  rejectedCrossOrigin = true;
+}
+assert(rejectedCrossOrigin === true, "cross-origin endpoint was not rejected");
+
+let rejectedQuery = false;
+try {
+  await callHolywispMcpTool("hw_env_list", {}, { endpoint: "/api/mcp/holywisp/?token=bad", fetchImpl: mockFetch });
+} catch {
+  rejectedQuery = true;
+}
+assert(rejectedQuery === true, "query string endpoint was not rejected");
+
 console.log(
-  `PASS test_mcp_surface: rows=130/130 css_sha256=3/3 store=10 servers=9 holywisp_toggle=${flow.hwStatusBefore}->${flow.hwStatusDisabled}->${flow.hwStatusReenabled} skills=5/4 perms=4+2 modals=ok bridge_guard=ok pane_rect=${flow.mainRectBefore.join(",")} resized=${flow.mainRectResized.join(",")} scroll=${flow.scrollTopSaved} persist=ok http_errors=0 page_errors=0`
+  `PASS test_mcp_surface: rows=130/130 css_sha256=3/3 store=10 servers=9 holywisp_env_rpc=6/6 same_origin=ok holywisp_toggle=${flow.hwStatusBefore}->${flow.hwStatusDisabled}->${flow.hwStatusReenabled} skills=5/4 perms=4+2 modals=ok bridge_guard=ok pane_rect=${flow.mainRectBefore.join(",")} resized=${flow.mainRectResized.join(",")} scroll=${flow.scrollTopSaved} persist=ok http_errors=0 page_errors=0`
 );
 process.exit(0);
