@@ -63,12 +63,12 @@ for (const snippet of [
 assert.ok(css.includes('var(--agy-theme-selected-bg,'), 'active tab must use --agy-theme-selected-bg');
 assert.ok(css.includes('color-mix(in srgb, var(--agy-tabstrip-accent) 42%, var(--agy-tabstrip-border))'), 'active tab must use 42% accent border');
 
-/* 3. Verify viewport and overlay alignment (#root stays at y=0 per parity/dom/geometry.json) */
+/* 3. Verify viewport and top-flow separation (Row 1 tabstrip y=0..36 above Row 2 header y=36..76 per live.css:4966-4994) */
 assert.equal(TABSTRIP_RECTS.viewport.w, geom.viewport.w);
 assert.equal(TABSTRIP_RECTS.viewport.h, geom.viewport.h);
-assert.equal(TABSTRIP_RECTS.headerRowBelow.y, 0);
-assert.ok(css.includes('position: absolute;'), 'tabstrip must use position: absolute overlay');
-assert.ok(css.includes('padding-top: 0 !important;'), 'body must not be pushed down by 36px');
+assert.equal(TABSTRIP_RECTS.strip.y + TABSTRIP_RECTS.strip.h, TABSTRIP_RECTS.headerRowBelow.y);
+assert.ok(css.includes('position: fixed;'), 'tabstrip must use position: fixed per live.css:4669');
+assert.ok(css.includes('padding-top: var(--agy-tabstrip-h) !important;'), 'body must clear 36px tabstrip so Row 2 titlebar is clickable');
 assert.ok(TABSTRIP_RECTS.winControls.x >= 1700, 'window controls must sit hard right');
 
 /* 4. Verify zero hardcoded tabs by default, and real close/working/age markup when tabs exist */

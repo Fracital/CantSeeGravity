@@ -31,7 +31,7 @@ html.agy-theme-light {
 }
 
 #agy-browser-tabstrip {
-  position: absolute;
+  position: fixed;
   z-index: 99980;
   display: flex;
   align-items: center;
@@ -92,9 +92,9 @@ html.agy-bg-active.agy-bg-glass #agy-browser-tabstrip {
   user-select: none;
 }
 
-/* Overlay mode (#1205 item 4): tabstrip floats at y=0..36 without pushing #root from [0,0,1829,983] */
+/* Offset app shell cleanly when top tab strip is enabled (live.css:L4966-4994) so Row 2 titlebar at y=36..76 stays unblocked */
 html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] body {
-  padding-top: 0 !important;
+  padding-top: var(--agy-tabstrip-h) !important;
   height: 100vh !important;
   max-height: 100vh !important;
   box-sizing: border-box !important;
@@ -104,10 +104,10 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] body {
 html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #root,
 html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #root > div:first-child,
 html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
-  height: 100vh !important;
-  height: 100dvh !important;
-  max-height: 100vh !important;
-  max-height: 100dvh !important;
+  height: calc(100vh - var(--agy-tabstrip-h)) !important;
+  height: calc(100dvh - var(--agy-tabstrip-h)) !important;
+  max-height: calc(100vh - var(--agy-tabstrip-h)) !important;
+  max-height: calc(100dvh - var(--agy-tabstrip-h)) !important;
   min-height: 0 !important;
 }
 

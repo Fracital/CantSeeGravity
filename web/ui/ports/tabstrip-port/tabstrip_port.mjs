@@ -61,7 +61,7 @@ export const TABSTRIP_RECTS = Object.freeze({
   workingRing: Object.freeze({ w: 11, h: 11 }),
   newButton: Object.freeze({ w: 26, h: 26, radius: 13 }),
   winControls: Object.freeze({ x: 1724, y: 6, w: 95, h: 24, btnW: 28, btnH: 24, gap: 2 }),
-  headerRowBelow: Object.freeze({ x: 0, y: 0, w: 1829, h: 40 })
+  headerRowBelow: Object.freeze({ x: 0, y: 36, w: 1829, h: 40 })
 });
 
 /* Zero hardcoded conversations: tabs are populated strictly from live runtime state. */

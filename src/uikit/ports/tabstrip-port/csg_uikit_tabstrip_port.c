@@ -152,7 +152,7 @@ static const csg_tabstrip_rect_t g_tabstrip_rects[] = {
 	{ ".agy-tabstrip-winbtn--min",               1731.0f, 6.0f,  28.0f,   24.0f, "live.css:4796-4812 (28x24)" },
 	{ ".agy-tabstrip-winbtn--max",               1761.0f, 6.0f,  28.0f,   24.0f, "live.css:4796-4812 (28x24, gap=2)" },
 	{ ".agy-tabstrip-winbtn--close",             1791.0f, 6.0f,  28.0f,   24.0f, "live.css:4796-4828 (28x24, hover #e81123)" },
-	{ "header-row-overlay-target",               0.0f,    0.0f,  1829.0f, 40.0f, "geometry.json:idx11,761,894,909 (root y=0)" }
+	{ "header-row-below (separate)",             0.0f,    36.0f, 1829.0f, 40.0f, "geometry.json:idx11,761,894,909 + live.css:4966" }
 };
 
 /*
