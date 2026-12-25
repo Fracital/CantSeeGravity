@@ -2164,6 +2164,68 @@ function formatToolArgsPreview(tc) {
   return redactSecretText(String(rawArgs));
 }
 
+const STEP_ICON_TERMINAL_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 opacity-75"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H160v400Zm140-40-56-56 103-104-104-104 57-56 160 160-160 160Zm180 0v-80h240v80H480Z"/></svg>';
+const STEP_ICON_FILE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 opacity-75"><path d="M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z"/></svg>';
+const STEP_ICON_EDIT_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 opacity-75"><path d="M200-200h57l391-391-57-57-391 391v57Zm-80 80v-170l528-527q12-11 26.5-17t30.5-6q16 0 31 6t26 18l55 56q12 11 17.5 26t5.5 30q0 16-5.5 30.5T817-647L290-120H120Z"/></svg>';
+const STEP_ICON_SEARCH_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 opacity-75"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></svg>';
+const STEP_ICON_BOARD_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 opacity-75"><path d="M240-400h320v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Z"/></svg>';
+const STEP_ICON_TOOL_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 opacity-75"><path d="M756-120 537-339l84-84 219 219-84 84Zm-552 0-84-84 276-276-68-68-28 28-51-51v82l-28 28-121-121 28-28h82l-50-50 142-142q20-20 43-29t47-9q24 0 47 9t43 29l-92 92 50 50-28 28 68 68 90-90q-4-11-6.5-23t-2.5-24q0-59 40.5-99.5T701-841q15 0 28.5 3t27.5 9l-99 99 72 72 99-99q7 14 9.5 27.5T841-701q0 59-40.5 99.5T701-561q-12 0-24-2t-23-7L204-120Z"/></svg>';
+
+function baseNameOfPath(p) {
+  const s = String(p || "").trim().replace(/[?#].*$/, "");
+  if (!s) return "";
+  const parts = s.split(/[\\/]/).filter(Boolean);
+  return parts.length > 0 ? parts[parts.length - 1] : s;
+}
+
+export function formatStepRowPresentation(tc) {
+  const obj = typeof tc === "object" && tc ? tc : { name: String(tc || "tool") };
+  const rawName = String(obj.name || obj.tool || "tool");
+  const lower = rawName.toLowerCase();
+  const args = (obj.args && typeof obj.args === "object")
+    ? obj.args
+    : ((obj.arguments && typeof obj.arguments === "object")
+      ? obj.arguments
+      : ((obj.input && typeof obj.input === "object") ? obj.input : {}));
+
+  const targetPath = obj.path || args.Path || args.path || args.TargetFile || args.AbsolutePath || args.file || "";
+  const targetBase = baseNameOfPath(targetPath);
+  const cmd = redactSecretText(obj.command || args.CommandLine || args.command || args.cmd || obj.summary || "").trim();
+  const query = redactSecretText(args.Query || args.query || args.Pattern || args.pattern || obj.summary || "").trim();
+
+  if (lower === "read_board") {
+    const lbl = typeof obj.message_count === "number" ? formatBoardReadStatus(obj.message_count, "board") : "Read board";
+    return { icon: STEP_ICON_BOARD_SVG, label: lbl };
+  }
+  if (lower === "post_message") {
+    return { icon: STEP_ICON_BOARD_SVG, label: "Posted to board" };
+  }
+  if (lower === "run_command" || lower === "bash" || lower.includes("terminal") || lower === "command") {
+    const shortCmd = cmd ? (cmd.length > 64 ? `${cmd.slice(0, 61)}...` : cmd) : "command";
+    return { icon: STEP_ICON_TERMINAL_SVG, label: `Ran ${shortCmd}` };
+  }
+  if (lower === "read_file" || lower === "view_file" || lower.startsWith("view_file") || lower === "read") {
+    return { icon: STEP_ICON_FILE_SVG, label: targetBase ? `Read ${targetBase}` : "Read file" };
+  }
+  if (lower === "edit_file" || lower === "write_file" || lower.includes("replace_file") || lower.includes("edit") || lower.includes("write")) {
+    return { icon: STEP_ICON_EDIT_SVG, label: targetBase ? `Edited ${targetBase}` : "Edited file" };
+  }
+  if (lower.includes("grep") || lower.includes("search") || lower.includes("find")) {
+    const shortQ = query ? (query.length > 56 ? `${query.slice(0, 53)}...` : query) : "workspace";
+    return { icon: STEP_ICON_SEARCH_SVG, label: `Searched ${shortQ}` };
+  }
+  if (lower === "call_mcp_tool" || lower.startsWith("mcp_") || obj.server || args.ServerName || args.server) {
+    const srv = String(obj.server || args.ServerName || args.server || "").trim();
+    const tName = String(obj.tool_name || args.ToolName || args.tool || (lower === "call_mcp_tool" ? "" : rawName.replace(/^mcp_/, ""))).trim();
+    if (srv && tName) return { icon: STEP_ICON_TOOL_SVG, label: `Called ${srv}/${tName}` };
+    if (tName) return { icon: STEP_ICON_TOOL_SVG, label: `Called ${tName}` };
+    return { icon: STEP_ICON_TOOL_SVG, label: "Called MCP tool" };
+  }
+  const human = rawName.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+  const detail = targetBase || (obj.summary ? String(obj.summary).slice(0, 64) : "");
+  return { icon: STEP_ICON_TOOL_SVG, label: detail ? `${human} ${detail}` : human };
+}
+
 function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls, stateKey = "") {
   /* Verbatim parity/dom/live_rip/chat_thread.html worked-for-collapsible */
   const key = stateKey || `${summaryText}`;
@@ -2208,7 +2270,7 @@ function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls, stateKe
   if (thinkingText && thinkingText.trim()) {
     hasDetails = true;
     const tb = document.createElement("div");
-    tb.className = "csg-worked-for-thought text-xs text-muted-foreground whitespace-pre-wrap px-2 py-1 rounded-md";
+    tb.className = "csg-worked-for-thought text-sm text-muted-foreground whitespace-pre-wrap py-0.5 pl-3";
     tb.textContent = thinkingText.trim();
     stepRows.appendChild(tb);
   }
@@ -2216,42 +2278,53 @@ function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls, stateKe
   if (Array.isArray(toolCalls) && toolCalls.length > 0) {
     hasDetails = true;
     for (const tc of toolCalls) {
-      const name = typeof tc === "string" ? tc : (tc?.name || tc?.tool || "tool");
-      const status = typeof tc === "object" && tc?.status ? String(tc.status) : "";
-      const summaryLine = name === "read_board" && typeof tc?.message_count === "number"
-        ? formatBoardReadStatus(tc.message_count, "board")
-        : String(tc?.summary || tc?.description || tc?.path || tc?.command || "").slice(0, 140);
+      const pres = formatStepRowPresentation(tc);
       const argsPreview = formatToolArgsPreview(tc);
       const resultPreview = typeof tc === "object" && (tc?.result || tc?.output)
         ? redactSecretText(String(tc.result || tc.output)).trim().slice(0, 240)
         : "";
+      const hasDrawer = Boolean(argsPreview || resultPreview);
 
-      const row = document.createElement("div");
-      row.className = "csg-worked-for-tool-row flex flex-col gap-0.5 px-2 py-1 rounded-md text-xs text-muted-foreground";
+      const rowWrap = document.createElement("div");
+      rowWrap.className = "csg-worked-for-tool-row flex flex-col";
 
-      const head = document.createElement("div");
-      head.className = "flex items-center gap-1.5 min-w-0";
+      const head = document.createElement(hasDrawer ? "button" : "div");
+      if (hasDrawer) {
+        head.type = "button";
+        head.setAttribute("aria-expanded", "false");
+      }
+      head.className = "flex items-center gap-1.5 py-0.5 pl-3 text-sm text-muted-foreground min-w-0 w-full text-left bg-transparent border-0" +
+        (hasDrawer ? " cursor-pointer hover:text-secondary-foreground" : "");
       head.innerHTML =
-        `<span class="font-mono text-secondary-foreground shrink-0">${escapeHtml(name)}</span>` +
-        (summaryLine ? `<span class="truncate min-w-0">${escapeHtml(summaryLine)}</span>` : "") +
-        (status ? `<span class="ml-auto text-[11px] opacity-70 shrink-0">${escapeHtml(status)}</span>` : "");
-      row.appendChild(head);
+        `<span class="inline-flex shrink-0 items-center">${pres.icon}</span>` +
+        `<span class="truncate min-w-0">${escapeHtml(pres.label)}</span>`;
+      rowWrap.appendChild(head);
 
-      if (argsPreview) {
-        const pre = document.createElement("pre");
-        pre.className = "csg-worked-for-args font-mono text-[11px] text-muted-foreground whitespace-pre-wrap m-0";
-        pre.textContent = argsPreview;
-        row.appendChild(pre);
+      if (hasDrawer) {
+        const drawer = document.createElement("div");
+        drawer.className = "csg-worked-for-drawer flex flex-col gap-1 pl-7 py-1";
+        drawer.style.display = "none";
+        if (argsPreview) {
+          const pre = document.createElement("pre");
+          pre.className = "csg-worked-for-args font-mono text-[11px] text-muted-foreground whitespace-pre-wrap m-0";
+          pre.textContent = argsPreview;
+          drawer.appendChild(pre);
+        }
+        if (resultPreview) {
+          const resEl = document.createElement("div");
+          resEl.className = "csg-worked-for-result font-mono text-[11px] text-muted-foreground whitespace-pre-wrap";
+          resEl.textContent = resultPreview;
+          drawer.appendChild(resEl);
+        }
+        head.addEventListener("click", () => {
+          const isOpen = drawer.style.display === "none";
+          drawer.style.display = isOpen ? "flex" : "none";
+          head.setAttribute("aria-expanded", isOpen ? "true" : "false");
+        });
+        rowWrap.appendChild(drawer);
       }
 
-      if (resultPreview) {
-        const resEl = document.createElement("div");
-        resEl.className = "csg-worked-for-result font-mono text-[11px] text-muted-foreground whitespace-pre-wrap";
-        resEl.textContent = resultPreview;
-        row.appendChild(resEl);
-      }
-
-      stepRows.appendChild(row);
+      stepRows.appendChild(rowWrap);
     }
   }
 
@@ -2985,6 +3058,7 @@ if (typeof window !== "undefined") {
     renderStreamTurnToElement,
     mergeConsecutiveWorkedRows,
     formatWorkedForLabel,
+    formatStepRowPresentation,
     createInlineErrorBanner,
     dispatchChatMessage,
     formatRelativeTime,

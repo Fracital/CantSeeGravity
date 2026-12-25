@@ -738,10 +738,11 @@ strong .csg-inline-code,
   flex-shrink: 0;
 }
 
-/* Wave 19e streaming addendum: fast paint and scroll on 500+ turn threads */
-.csg-msg.csg-stream-row {
+/* Wave 19e + 32i: fast paint and low-memory scroll on 500-2,000+ turn threads */
+.csg-msg.csg-stream-row,
+.csg-live-chat-thread > * {
   content-visibility: auto;
-  contain-intrinsic-size: 0 96px;
+  contain-intrinsic-size: auto 96px;
   contain: layout style;
 }
 
@@ -1006,21 +1007,21 @@ strong .csg-inline-code,
 }
 
 .csg-worked-for-thought {
-  background: rgb(255 255 255 / 0.03);
-  border-left: 2px solid var(--border, rgb(255 255 255 / 0.12));
+  background: transparent;
+  border: 0;
   line-height: 1.45;
 }
 
 .csg-worked-for-tool-row {
-  background: rgb(255 255 255 / 0.025);
-  border-left: 2px solid var(--border, rgb(255 255 255 / 0.1));
+  background: transparent;
+  border: 0;
 }
 
 .csg-worked-for-args,
 .csg-worked-for-result {
-  padding: 4px 6px;
+  padding: 2px 6px;
   border-radius: 6px;
-  background: rgb(0 0 0 / 0.24);
+  background: rgb(255 255 255 / 0.03);
   overflow-x: auto;
   line-height: 1.4;
 }
