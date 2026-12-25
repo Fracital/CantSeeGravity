@@ -229,15 +229,39 @@ export function createWasiImports() {
   };
 }
 
-export async function bootBrowser(wasmUrl = "cantseegravity.wasm") {
+export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
   const rootEl = document.getElementById("csg-root");
+  const ssrRoot = document.getElementById("root");
   const resp = await fetch(wasmUrl);
   const bytes = await resp.arrayBuffer();
   const { instance } = await WebAssembly.instantiate(bytes, createWasiImports());
   if (typeof instance.exports._initialize === "function") instance.exports._initialize();
   const rt = new CsgWebRuntime(instance, rootEl);
   const initPatchLen = instance.exports.csg_wasm_init(window.innerWidth, window.innerHeight);
-  rt.applyPatches(initPatchLen);
+  if (rootEl) {
+    rt.applyPatches(initPatchLen);
+  } else if (ssrRoot) {
+    // Non-destructive hydration of first-byte SSR clone shell (Welcome back, Darcy.)
+    ssrRoot.dataset.csgHydrated = "1";
+    for (const btn of ssrRoot.querySelectorAll("[data-csg-theme-pick]")) {
+      btn.addEventListener("click", () => {
+        document.documentElement.dataset.csgTheme = btn.dataset.csgThemePick || "darcy-pink";
+        rt.dispatchEvent(7, EV_CLICK, "");
+      });
+    }
+    const actionPanelMap = {
+      "ide.new_conversation": 10,
+      "ide.open_automations": 11,
+      "ide.open_plugins": 12,
+      "ide.open_settings": 17
+    };
+    for (const btn of ssrRoot.querySelectorAll("[data-csg-action]")) {
+      btn.addEventListener("click", () => {
+        const nid = actionPanelMap[btn.dataset.csgAction] || 10;
+        rt.dispatchEvent(nid, EV_CLICK, btn.dataset.csgAction || "");
+      });
+    }
+  }
   const params = new URLSearchParams(window.location.search);
   const serverUrl = params.get("server");
   if (serverUrl) await rt.connect(serverUrl);

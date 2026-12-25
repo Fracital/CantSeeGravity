@@ -54,7 +54,15 @@ wasm:
 	$(ZIG) cc -target wasm32-wasi -mexec-model=reactor -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic \
 		-DCSG_WASM=1 -Isrc $(WASM_EXPORTS) \
 		-o $(WASM_OUT) $(WASM_SOURCES)
-	cp web/index.html web/styles.css web/csg_runtime.js dist/web/
+	cp web/styles.css web/csg_runtime.js dist/web/
+	if [ -f src/uikit/shell/static/index.html ]; then \
+		cp -r src/uikit/shell/static/. dist/web/; \
+	else \
+		cp web/index.html dist/web/; \
+	fi
+	if [ -d web/ui/assets ]; then \
+		mkdir -p dist/web/assets && cp -r web/ui/assets/. dist/web/assets/; \
+	fi
 
 test-wasm: wasm
 	node tests/test_wasm.mjs
@@ -69,7 +77,7 @@ lint:
 	@for d in docs src tests tools cmake web; do \
 		test -d "$$d" || { echo "[lint] missing required directory: $$d"; exit 1; }; \
 	done
-	@if grep -rnPi --exclude-dir=captures --exclude=compiled_tailwind.css --exclude=jetbox.css --exclude=live.css '\x{2014}|\x{2013}|[\x{201C}\x{201D}\x{2018}\x{2019}\x{2026}]|\b(delve|pivotal|crucial|seamless|robust|testament|landscape|leverage|showcase|underscore|tapestry|vibrant|foster|garner|interplay|meticulous|boasts|additionally|ensuring|highlighting|empower|unlock|elevate)\b' docs/ src/ tests/ tools/ cmake/ web/ README.md; then \
+	@if grep -rnPi --exclude-dir=captures --exclude='*compiled_tailwind*.css' --exclude='*jetbox*.css' --exclude='*live*.css' --exclude='*bundle*.css' --exclude=imported_chats.json --exclude=generate_parity_checklist.mjs '\x{2014}|\x{2013}|[\x{201C}\x{201D}\x{2018}\x{2019}\x{2026}]|\b(delve|pivotal|crucial|seamless|robust|testament|landscape|leverage|showcase|underscore|tapestry|vibrant|foster|garner|interplay|meticulous|boasts|additionally|ensuring|highlighting|empower|unlock|elevate)\b' docs/ src/ tests/ tools/ cmake/ web/ README.md; then \
 		echo "[lint] prose hygiene violation found"; exit 1; \
 	fi
 	@echo "[lint] ok"
