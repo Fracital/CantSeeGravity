@@ -477,6 +477,10 @@ body[data-agy-theme] #agent-input-box.csg-composer-frame,
 #side-panel-strip,
 [data-testid="holiday-frost-dismiss-button"] {
   border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Snow dismiss X hidden at rest, revealed only on snow-ridge / dismiss hover or focus (#1763) */
+[data-testid="holiday-frost-dismiss-button"] {
   opacity: 0;
   pointer-events: none;
 }
@@ -510,8 +514,17 @@ body[data-agy-theme] #agent-input-box.csg-composer-frame,
   border: 0 !important;
 }
 
+#agent-input-box {
+  isolation: isolate;
+}
+
 #agent-input-box > [data-testid="holiday-frost-overlay"] {
   z-index: -1 !important;
+}
+
+#agent-input-box > :not([data-testid="holiday-frost-overlay"]):not([data-testid="holiday-snow-overlay"]):not([data-testid="holiday-frost-dismiss-button"]):not([data-testid="holiday-snow-ridge-hit"]) {
+  position: relative;
+  z-index: 2;
 }
 
 .csg-composer-input {

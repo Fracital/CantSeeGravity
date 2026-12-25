@@ -554,11 +554,13 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
     regPromise.then((reg) => {
       const loader = reg?.loadUiModule || window.CSGUiModules?.load;
       if (typeof loader !== "function") return;
-      const sidebarReady = Promise.allSettled([
+      const bootDeps = Promise.allSettled([
         Promise.resolve(loader("sidebar/sidebar")),
         Promise.resolve(loader("sidebar/sidebar_projects")),
+        Promise.resolve(loader("chat/chat_renderer")),
+        Promise.resolve(loader("remote/remote_surface")),
       ]);
-      Promise.allSettled([sidebarReady, Promise.resolve(loader("remote/remote_surface"))])
+      bootDeps
         .then(() => {
           if (typeof window.csgRemoteHub?.hydrateDevboxRemote === "function") {
             Promise.resolve(window.csgRemoteHub.hydrateDevboxRemote("devbox")).catch(() => {});
@@ -570,7 +572,6 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
       regPromise.then((reg) => {
         const loader = reg?.loadUiModule || window.CSGUiModules?.load;
         if (typeof loader === "function") {
-          Promise.resolve(loader("chat/chat_renderer")).catch(() => {});
           Promise.resolve(loader("menus/menus_runtime")).catch(() => {});
           Promise.resolve(loader("ports/shortcut-runtime/shortcut_runtime")).catch(() => {});
         }

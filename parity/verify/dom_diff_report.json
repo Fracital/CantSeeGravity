@@ -1,25 +1,25 @@
 {
-  "checkedAt": "2026-12-25T19:13:22.644Z",
+  "checkedAt": "2026-12-25T19:28:38.004Z",
   "liveUrl": "https://cantseegravity.int.eli.gift/",
   "chatUrl": "https://cantseegravity.int.eli.gift/?c=c83b9aa3-e36d-495d-989c-24b829f94229",
   "openSurfaces": true,
   "openDiagnostics": {
     "chat_thread": {
       "url": "https://cantseegravity.int.eli.gift/?c=c83b9aa3-e36d-495d-989c-24b829f94229",
-      "testidsCaptured": 63
+      "testidsCaptured": 59
     },
     "aux_panel": {
       "clicked": true,
       "auxOpen": "true",
       "panelVisible": true,
-      "testidsCaptured": 63
+      "testidsCaptured": 59
     },
     "settings": {
       "openedByCtrlComma": true,
       "openedByFallback": false,
       "open": true,
       "activeTag": "csg-settings-search",
-      "testidsCaptured": 63
+      "testidsCaptured": 59
     },
     "dropdowns": {
       "opened": [
@@ -34,18 +34,18 @@
       "hasRow": true,
       "hasKebab": true,
       "hasPopup": true,
-      "testidsCaptured": 84
+      "testidsCaptured": 80
     }
   },
   "ripDir": "parity/dom/live_rip",
   "totals": {
     "surfaces": 9,
     "refTestids": 172,
-    "matchedTestids": 100,
-    "missingTestids": 72,
+    "matchedTestids": 97,
+    "missingTestids": 75,
     "tagMismatches": 0,
-    "classMismatches": 23,
-    "styleMismatches": 100
+    "classMismatches": 22,
+    "styleMismatches": 97
   },
   "surfaces": [
     {
@@ -2389,7 +2389,7 @@
     {
       "surface": "chat_thread",
       "refTestids": 54,
-      "matchedCount": 22,
+      "matchedCount": 19,
       "missingTestids": [
         {
           "surface": "chat_thread",
@@ -2624,6 +2624,48 @@
         },
         {
           "surface": "chat_thread",
+          "testid": "agent-response",
+          "refTag": "div",
+          "refClasses": [],
+          "refRect": [
+            655,
+            -1421,
+            768,
+            776.75
+          ]
+        },
+        {
+          "surface": "chat_thread",
+          "testid": "worked-for-collapsible",
+          "refTag": "button",
+          "refClasses": [
+            "group",
+            "flex",
+            "items-center",
+            "gap-1",
+            "text-left",
+            "text-base",
+            "px-2",
+            "min-h-8",
+            "py-1",
+            "rounded-lg",
+            "tabular-nums",
+            "select-none",
+            "cursor-pointer",
+            "w-full",
+            "text-foreground",
+            "hover:bg-muted",
+            "transition-[opacity,background-color]"
+          ],
+          "refRect": [
+            655,
+            -1421,
+            768,
+            32
+          ]
+        },
+        {
+          "surface": "chat_thread",
           "testid": "turn-cards-container",
           "refTag": "div",
           "refClasses": [
@@ -2638,6 +2680,22 @@
             -652.25,
             768,
             8
+          ]
+        },
+        {
+          "surface": "chat_thread",
+          "testid": "cascade-system-message-toolbar",
+          "refTag": "div",
+          "refClasses": [
+            "flex",
+            "flex-col",
+            "px-2"
+          ],
+          "refRect": [
+            655,
+            -642.25,
+            768,
+            36
           ]
         },
         {
@@ -3220,19 +3278,6 @@
       "classMismatches": [
         {
           "surface": "chat_thread",
-          "testid": "agent-response",
-          "missingClasses": [],
-          "extraClasses": [
-            "flex",
-            "flex-col",
-            "gap-0.5",
-            "w-full",
-            "scroll-mt-4",
-            "text-left"
-          ]
-        },
-        {
-          "surface": "chat_thread",
           "testid": "agent-input-box",
           "missingClasses": [],
           "extraClasses": [
@@ -3370,104 +3415,6 @@
             "color": {
               "ref": "rgb(188, 189, 198)",
               "live": "rgb(251, 243, 228)"
-            }
-          }
-        },
-        {
-          "surface": "chat_thread",
-          "testid": "agent-response",
-          "diffs": {
-            "display": {
-              "ref": "block",
-              "live": "flex"
-            },
-            "flexDirection": {
-              "ref": "row",
-              "live": "column"
-            },
-            "borderTop": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "borderRight": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "borderBottom": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "borderLeft": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "color": {
-              "ref": "rgb(255, 255, 255)",
-              "live": "rgb(251, 243, 228)"
-            },
-            "fontWeight": {
-              "ref": "350",
-              "live": "400"
-            }
-          }
-        },
-        {
-          "surface": "chat_thread",
-          "testid": "worked-for-collapsible",
-          "diffs": {
-            "borderTop": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "borderRight": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "borderBottom": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "borderLeft": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "color": {
-              "ref": "rgb(255, 255, 255)",
-              "live": "rgb(251, 243, 228)"
-            },
-            "fontWeight": {
-              "ref": "350",
-              "live": "400"
-            }
-          }
-        },
-        {
-          "surface": "chat_thread",
-          "testid": "cascade-system-message-toolbar",
-          "diffs": {
-            "borderTop": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "borderRight": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "borderBottom": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "borderLeft": {
-              "ref": "0px solid rgba(255, 255, 255, 0.06)",
-              "live": "0px solid rgb(251, 243, 228)"
-            },
-            "color": {
-              "ref": "rgb(255, 255, 255)",
-              "live": "rgb(251, 243, 228)"
-            },
-            "fontWeight": {
-              "ref": "350",
-              "live": "400"
             }
           }
         },

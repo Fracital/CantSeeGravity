@@ -1631,8 +1631,9 @@ function setupShellDropdownsAndProjects() {
     }
     const esc = escapeChatHtml(md);
     return esc
-      .replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => `<pre style="padding:10px 12px;border-radius:8px;background:rgba(0,0,0,0.32);overflow-x:auto;font-size:12px;margin:8px 0;"><code>${code}</code></pre>`)
-      .replace(/`([^`]+)`/g, '<code style="padding:1px 5px;border-radius:4px;background:rgba(255,255,255,0.08);font-size:12.5px;">$1</code>')
+      .replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => `<pre style="padding:10px 12px;border-radius:8px;background:rgba(0,0,0,0.32);overflow-x:auto;font-size:12px;margin:8px 0;"><code style="display:block;padding:0;background:transparent;border:0;">${code}</code></pre>`)
+      .replace(/\[([^\]]+)\]\((sidecar:\/\/[^)\s]+)\)/g, '<button type="button" data-sidecar-uri="$2" class="bg-transparent border-0 text-primary cursor-pointer inline-flex items-center gap-1 p-0 font-medium hover:underline" style="color:var(--primary,#e23a3a);background:transparent;border:0;padding:0;">$1</button>')
+      .replace(/`([^`]+)`/g, '<code style="display:inline;width:auto;padding:1px 5px;border-radius:5px;border:0;background:rgba(255,255,255,0.07);color:var(--foreground,#fbf3e4);font-size:12.5px;">$1</code>')
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
       .replace(/\n/g, "<br />");
   };

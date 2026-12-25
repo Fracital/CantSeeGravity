@@ -9,30 +9,30 @@ C-vs-JS tool: `node parity/verify/verify_cjs_identity.mjs` (target `43/43 identi
 
 Closed-state initial baseline (`143` ref testids): `matched=36 missing=107 tag=1 cls=31 sty=36`.
 
-True open-state totals on live `d395ade` (Wave 25 `dist/web/` live; `cantseegravity-ssr.service` on `edge` still awaiting `dist/server/` sync for `shell.html` + `HEAD /`):
+True open-state totals on live `c6445e7` (Wave 25b `dist/web/` + `dist/server/` both live on `edge`):
 
 - Surfaces: `9`
 - Reference `data-testid` count: `172`
-- Matched: `54` (`+14` vs `6ca90c7`, driven by `context_menus` `0/17 -> 17/17`)
-- Missing: `118`
-- Tag mismatches: `1`
-- Class mismatches: `20` (`context_menus` `cls=0`, `header` `cls=0`, `tabstrip` `cls=0`)
-- Style mismatches: `54`
-- Open-state verification diagnostics: `chat_thread` (`?c=c83b9aa3-e36d-495d-989c-24b829f94229`, 40 testids), `aux_panel` (`auxOpen=true, panelVisible=true`, 50 testids), `settings` (`openedByCtrlComma=true` with focus inside `#aux-side-panel`, `activeTag=csg-settings-search`), `dropdowns` (`opened=[account,model,project,branch]`), `context_menus` (`method=contextmenu, hasPopup=true`, 71 testids).
+- Matched: `97` (`+43` vs `d395ade`, `+57` vs `6ca90c7`)
+- Missing: `75`
+- Tag mismatches: `0` (all 9 surfaces clean)
+- Class mismatches: `22` (`header=0`, `tabstrip=0`, `sidebar=0`, `context_menus=0`)
+- Style mismatches: `97` (dominated by Christmas theme fg/border tokens vs stock dark ref)
+- Open-state verification diagnostics: `chat_thread` (`?c=c83b9aa3-e36d-495d-989c-24b829f94229`, 59 testids), `aux_panel` (`auxOpen=true, panelVisible=true`, 59 testids), `settings` (`openedByCtrlComma=true` with focus inside `#aux-side-panel`, `activeTag=csg-settings-search`), `dropdowns` (`opened=[account,model,project,branch]`), `context_menus` (`method=contextmenu, hasPopup=true`, 80 testids).
 
 ## Surface status table
 
-| Surface | Owner | Ref dump | Closed baseline (m/miss/tag/cls/sty) | Open-state current on `d395ade` (m/miss/tag/cls/sty) | Status | Commit | Verifier proof |
+| Surface | Owner | Ref dump | Closed baseline (m/miss/tag/cls/sty) | Open-state current on `c6445e7` (m/miss/tag/cls/sty) | Status | Commit | Verifier proof |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `chat_thread` | `@chat-runtime`, `@ui-chat` | `parity/dom/live_rip/chat_thread.{html,json}` | `5/16/0/4/5` (of `21`) | `7/47/0/3/7` (of `54`) | `IN_PROGRESS` | `d395ade` | live `?c=` opened (`40` testids); `chat_renderer.js` live; awaiting `dist/server/shell.html` sync |
-| `sidebar` | `@ui-sidebar`, `@sidebar-port` | `parity/dom/live_rip/sidebar.{html,json}` | `7/9/1/6/7` (of `16`) | `7/10/1/6/7` (of `17`) | `IN_PROGRESS` | `d395ade` | `sidebar-navigation-items` `<nav>` vs `<div>`; awaiting `dist/server/shell.html` sync |
-| `header` | `@ui-header`, `@ui-shell` | `parity/dom/live_rip/header.{html,json}` | `4/0/0/4/4` (of `4`) | `4/0/0/0/4` (of `4`) | `IN_PROGRESS` | `d395ade` | `cls=0`, `tag=0`; awaiting `dist/server/shell.html` sync for `first-paint.468476dc.css` |
-| `tabstrip` | `@ui-chrome`, `@ui-shell` | `parity/dom/live_rip/tabstrip.{html,json}` | `1/0/0/1/1` (of `1`) | `1/0/0/0/1` (of `1`) | `IN_PROGRESS` | `d395ade` | `cls=0`, pinned-only `.agy-tab`, zero unpinned flash |
-| `composer` | `@ui-composer`, `@ui-shell` | `parity/dom/live_rip/composer.{html,json}` | `5/16/0/4/5` (of `21`) | `5/14/0/4/5` (of `19`) | `IN_PROGRESS` | `d395ade` | `16` verbatim testids landed in `dist/server/src/lib/shell.html`; awaiting `cantseegravity-ssr.service` sync on `edge` |
-| `aux_panel` | `@ui-terminal`, `@ui-shell` | `parity/dom/live_rip/aux_panel.{html,json}` | `13/16/0/11/13` (of `29`) | `12/14/0/6/12` (of `26`) | `IN_PROGRESS` | `d395ade` | `auxOpen=true, panelVisible=true` confirmed; awaiting `dist/server/shell.html` sync |
-| `settings` | `@ui-settings` | `parity/dom/live_rip/settings.{html,json}` | `1/32/0/1/1` (of `33`) | `1/32/0/1/1` (of `33`) | `IN_PROGRESS` | `d395ade` | `openedByCtrlComma=true` (even with focus in `#aux-side-panel`); `32` real missing `data-testid="settings-*"` attrs live |
-| `dropdowns` | `@ui-modelpop`, `@ui-dialogs` | `parity/dom/live_rip/dropdowns.{html,json}` | `0/1/0/0/0` (of `1`) | `0/1/0/0/0` (of `1`) | `IN_PROGRESS` | `d395ade` | all 4 triggers opened (`account,model,project,branch`); `settings-search-results` missing live |
-| `context_menus` | `@ui-menus` | `parity/dom/live_rip/context_menus.{html,json}` | `0/17/0/0/0` (of `17`) | `17/0/0/0/17` (of `17`) | `DEPLOYED` | `d395ade` | `17/17` matched live (`tag=0, cls=0`, `hasPopup=true`); remaining `sty=17` is Christmas theme fg/border |
+| `chat_thread` | `@chat-runtime`, `@ui-chat` | `parity/dom/live_rip/chat_thread.{html,json}` | `5/16/0/4/5` (of `21`) | `19/35/0/5/19` (of `54`) | `IN_PROGRESS` | `c6445e7` | `+12` matched live (`?c=` opened, 59 testids); `tag=0`; remaining `35` are overview/subagent/turn-card testids |
+| `sidebar` | `@ui-sidebar`, `@sidebar-port` | `parity/dom/live_rip/sidebar.{html,json}` | `7/9/1/6/7` (of `16`) | `10/7/0/0/10` (of `17`) | `IN_PROGRESS` | `c6445e7` | `tag: 1 -> 0`, `cls: 6 -> 0` live; remaining `7` are section/pinned/spinner/unread testids |
+| `header` | `@ui-header`, `@ui-shell` | `parity/dom/live_rip/header.{html,json}` | `4/0/0/4/4` (of `4`) | `4/0/0/0/4` (of `4`) | `DEPLOYED` | `c6445e7` | `4/4` matched (`missing=0, tag=0, cls=0`); `first-paint.468476dc.css` live |
+| `tabstrip` | `@ui-chrome`, `@ui-shell` | `parity/dom/live_rip/tabstrip.{html,json}` | `1/0/0/1/1` (of `1`) | `1/0/0/0/1` (of `1`) | `DEPLOYED` | `c6445e7` | `1/1` matched (`missing=0, tag=0, cls=0`), pinned-only `.agy-tab`, zero unpinned flash |
+| `composer` | `@ui-composer`, `@ui-shell` | `parity/dom/live_rip/composer.{html,json}` | `5/16/0/4/5` (of `21`) | `19/0/0/8/19` (of `19`) | `DEPLOYED` | `c6445e7` | `19/19` matched live (`missing=0, tag=0`); `8` minor class diffs remaining |
+| `aux_panel` | `@ui-terminal`, `@ui-shell` | `parity/dom/live_rip/aux_panel.{html,json}` | `13/16/0/11/13` (of `29`) | `26/0/0/8/26` (of `26`) | `DEPLOYED` | `c6445e7` | `26/26` matched live (`missing=0, tag=0`, `auxOpen=true, panelVisible=true`) |
+| `settings` | `@ui-settings` | `parity/dom/live_rip/settings.{html,json}` | `1/32/0/1/1` (of `33`) | `1/32/0/1/1` (of `33`) | `IN_PROGRESS` | `c6445e7` | `openedByCtrlComma=true` (even with focus in `#aux-side-panel`); `32` real missing `data-testid="settings-*"` attrs live |
+| `dropdowns` | `@ui-modelpop`, `@ui-dialogs` | `parity/dom/live_rip/dropdowns.{html,json}` | `0/1/0/0/0` (of `1`) | `0/1/0/0/0` (of `1`) | `IN_PROGRESS` | `c6445e7` | all 4 triggers opened (`account,model,project,branch`); `settings-search-results` missing live |
+| `context_menus` | `@ui-menus` | `parity/dom/live_rip/context_menus.{html,json}` | `0/17/0/0/0` (of `17`) | `17/0/0/0/17` (of `17`) | `DEPLOYED` | `c6445e7` | `17/17` matched live (`missing=0, tag=0, cls=0`, `hasPopup=true`) |
 | `ssr_zero_leak` | `@orchestrator`, `@web` | `web/astro/` + `holyWisp` `127.0.0.1:23104` | 6 `no-store` headers, anonymous unauth shell | local PASS (`GET` + `HEAD`) | `IN_PROGRESS` | `6ca90c7` | `24/24` CTest, unauth `auth=false pinned=0 turns=0`, `sw.js` zero HTML/API cache live, needs edge wire-up |
 | `desktop_instant_boot` | `@perf` | `src/app/csg_boot_snapshot.{h,c}` | `<50ms` target | `0.029 ms` warm | `VERIFIED_LOCAL` | `6ca90c7` | CTest `#24` PASS, mode `0600`, secret scrubber, `HTTP_EXPOSURE_CHECK=0` |
 
