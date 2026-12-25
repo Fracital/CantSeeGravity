@@ -34,16 +34,35 @@ function escapeHtml(str) {
 
 const STICKER_MAX_INDEX = 26;
 
+export function resolveApiBase() {
+  if (typeof window !== "undefined") {
+    if (typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__) {
+      return window.__CSG_API_BASE__.replace(/\/+$/, "");
+    }
+    const host = window.location && window.location.hostname ? window.location.hostname : "";
+    if (/cantseegravity\.int\.eli\.gift$/i.test(host)) {
+      return "https://cantseegravity.env.int.eli.gift";
+    }
+  }
+  return "";
+}
+
 export function renderStickerHtml(index) {
   const n = Number(index);
   if (!Number.isInteger(n) || n < 0 || n > STICKER_MAX_INDEX) {
     return escapeHtml(`[sticker:${index}]`);
   }
-  const gifSrc = `/assets/stickers/file_${4486135 + n}.gif`;
+  const fileName = `file_${4486135 + n}.gif`;
+  const apiBase = resolveApiBase();
+  const gifSrc = `${apiBase}/api/stickers/${fileName}`;
+  const fallbackSrc = `/api/stickers/${fileName}`;
+  const onError = apiBase
+    ? `if(!this.dataset.csgFb){this.dataset.csgFb='1';this.src='${fallbackSrc}';return;}this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'`
+    : `this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'`;
   return (
     `<span class="csg-sticker-card" data-sticker-index="${n}">` +
     `<img class="csg-sticker-img" src="${gifSrc}" alt="Sticker ${n}" loading="lazy" ` +
-    `onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'">` +
+    `onerror="${onError}">` +
     `<span class="csg-sticker-pill" style="display:none"><span class="csg-sticker-gif-tag">GIF</span><span>Sticker ${n}</span></span>` +
     `</span>`
   );
