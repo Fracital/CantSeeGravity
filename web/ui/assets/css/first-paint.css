@@ -27937,5 +27937,39 @@ html #sidebar-pane .group\/section-header button {
   color: var(--agy-theme-fg-muted, var(--muted-foreground, #87888f));
 }
 
+/*
+ * Focus-ring token restoration (beats compiled_tailwind.css:14383-14388 which
+ * binds --focus-ring-color to 38% --primary red on body[data-agy-theme]) and
+ * inner composer input ring suppression (matches live.css:2314).
+ */
+html.dark body[data-agy-theme],
+html.agy-custom-theme-active body[data-agy-theme] {
+  --focus-ring-offset-color: rgb(255 255 255 / 0.25);
+  --focus-ring-color: rgb(255 255 255 / 0.10);
+}
+
+.surface-composer-card textarea:focus,
+.surface-composer-card textarea:focus-visible,
+.surface-composer-card input:focus,
+.surface-composer-card input:focus-visible,
+.surface-composer-card [contenteditable]:focus,
+.surface-composer-card [contenteditable]:focus-visible,
+#csg-shell-prompt:focus,
+#csg-shell-prompt:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Guarantee decorative wallpaper/snow/frost overlays never swallow composer clicks. */
+#csg-snow-canvas,
+#csg-frost-canvas,
+#agy-fx-bg-host,
+.agy-fx-bg-canvas,
+.agy-fx-bg-dim,
+#agy-bg-canvas {
+  pointer-events: none !important;
+}
+
+
 
 

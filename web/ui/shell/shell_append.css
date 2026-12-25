@@ -325,14 +325,22 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
   --focus-ring-color: transparent;
 }
 
-/* Real Antigravity composer has no red focus ring on click/focus (#358 item 1) */
+/* Real Antigravity composer has no red focus ring on click/focus (live.css:2275,2314 + compiled_tailwind.css:14131-14153) */
 #agent-input-box:focus,
 #agent-input-box:focus-within,
 .csg-composer-frame:focus,
 .csg-composer-frame:focus-within {
   outline: none !important;
   border-color: var(--card-border) !important;
-  box-shadow: 0 12px 36px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.08) !important;
+}
+
+.csg-composer-input:focus,
+.csg-composer-input:focus-visible,
+#csg-shell-prompt:focus,
+#csg-shell-prompt:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
 }
 
 .csg-composer-input {

@@ -1023,6 +1023,11 @@ body .no-focus-ring:focus, body .no-focus-ring:focus-visible {
   --tw-ring-offset-shadow: 0 0 #0000 !important;
   --tw-ring-shadow: 0 0 #0000 !important;
 }
+/* Focus-ring transitions from live.css:812,973,2675,4011-4015 */
+.agy-mods-search-row { transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease; }
+.agy-opencode-filter-input { transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease; }
+[data-agy-role="settings-search"]:not(.agy-card) { transition: border-color 140ms ease, background-color 140ms ease; }
+#agy-sidebar-profile-bar:focus, #agy-sidebar-profile-bar:focus-visible { outline: none !important; box-shadow: none !important; }
 
 /* Hover & selected (live.css:1403,1537,1639-1640; live_dom.json) */
 [data-agy-provider-model], [role="menu"] [role="menuitem"] {

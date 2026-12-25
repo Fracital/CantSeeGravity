@@ -1,7 +1,7 @@
 # Reference-Truth Audit (Shipped dist/web/index.html vs Captured Antigravity)
 
 Viewport: 1829x983
-Result: total=19 pass=19 fail=0
+Result: total=21 pass=21 fail=0
 
 | Check | Seat | Reference Anchor | Expected | Actual | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -24,3 +24,5 @@ Result: total=19 pass=19 fail=0
 | focused_tab_close_state | @tabstrip-port @ui-motion | parity/css/stylesheets/live.css:5504-5538 | 16pxx16px opacity>=0.85 pointer-events=auto | size=16pxx16px opacity=0.85 pe=auto | PASS |
 | focused_tab_title_truncation | @tabstrip-port @ui-header | parity/css/stylesheets/live.css:5423-5435 | 12px ellipsis nowrap | 12px ellipsis nowrap | PASS |
 | tabstrip_container_and_states | @tabstrip-port @ui-motion | parity/css/stylesheets/live.css:4669-4694,5459-5502 | h=36px pad=5px/10px gap=8px spin=true age=true | h=36px pad=5px/10px gap=8px spin=true age=true | PASS |
+| composer_click_to_focus | @ui-composer @ui-shell | parity/css/stylesheets/live.css:2262-2318 + master #759 | hitIsInput=true activeElement=composer input | found=true pt=(776,853) hit=input#csg-shell-prompt hitIsInput=true active=input#csg-shell-prompt activeIsInput=true stack=[input#csg-shell-prompt.csg-composer-input.no-focus-ring(pe=auto,z=1),div#agent-input-box.surface-composer-card.csg-composer-frame(pe=auto,z=auto),div.relative.w-full(pe=auto,z=auto)] | PASS |
+| composer_focus_ring | @ui-composer @ui-assets @ui-motion | parity/css/stylesheets/live.css:2262-2318 + compiled_tailwind.css:14131-14134 | input(outline=none border=0px shadow=none) card(outline=none border=1px) outer(outline=none border=0px shadow=none) ringToken!=red | input(ol=none/3px bd=0px sh=none) card(ol=none/3px bd=1px/rgb(48, 63, 54) sh=rgba(0, 0, 0, 0.16) 0px 8px 28px 0px) outer(ol=none/3px bd=0px sh=none) ring=(rgb(255 255 255 / 0.10) / rgb(255 255 255 / 0.25)) | PASS |

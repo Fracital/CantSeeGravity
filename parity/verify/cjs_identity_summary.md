@@ -2,7 +2,7 @@
 
 Viewport: 1829x983
 Pairs checked: 40
-Verdicts: identical=39, differing=1, missing=0
+Verdicts: identical=38, differing=2, missing=0
 
 ## Summary Table
 
@@ -17,7 +17,7 @@ Verdicts: identical=39, differing=1, missing=0
 | chat | @ui-chat | 39 | 39 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 0 | identical |
 | chat-runtime | @chat-runtime | 36 | 36 | 0 / 0 | 0 / 26 | 0 / 0 / 0 | 0.01 | identical |
 | chrome | @ui-chrome | 82 | 82 | 0 / 0 | 0 / 21 | 0 / 0 / 0 | 0 | identical |
-| composer | @ui-composer | 40 | 45 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 1 | identical |
+| composer | @ui-composer | 40 | 45 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 2 | differing |
 | ctx-app | @ctx-app | 86 | 86 | 0 / 0 | 0 / 65 | 0 / 0 / 0 | 0 | identical |
 | ctx-chat | @ctx-chat | 25 | 25 | 0 / 0 | 0 / 97 | 0 / 0 / 0 | 0 | identical |
 | ctx-editor | @ctx-editor | 11 | 11 | 0 / 0 | 0 / 77 | 0 / 0 / 0 | 0 | identical |
@@ -41,17 +41,19 @@ Verdicts: identical=39, differing=1, missing=0
 | onboarding | @ui-onboarding | 37 | 37 | 0 / 0 | 0 / 17 | 0 / 0 / 0 | 0 | identical |
 | orchestrator | @orchestrator | 20 | 20 | 0 / 0 | 0 / 4 | 0 / 0 / 0 | 0.64 | identical |
 | settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 0 | identical |
-| shell | @ui-shell | 98 | 98 | 0 / 0 | 0 / 10 | 0 / 0 / 0 | 0 | identical |
+| shell | @ui-shell | 98 | 98 | 0 / 0 | 0 / 10 | 0 / 0 / 0 | 2.59 | differing |
 | shortcut-runtime | @shortcut-runtime | 1 | 1 | 0 / 0 | 0 / 127 | 0 / 0 / 0 | 0 | identical |
 | shortcuts | @ui-shortcuts | 16 | 16 | 0 / 0 | 0 / 114 | 0 / 0 / 0 | 1 | identical |
 | sidebar | @ui-sidebar | 91 | 91 | 0 / 0 | 0 / 26 | 0 / 0 / 0 | 0 | identical |
 | sidebar-port | @sidebar-port | 60 | 60 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0.01 | identical |
-| tabstrip-port | @tabstrip-port | 11 | 11 | 0 / 0 | 0 / 8 | 0 / 0 / 1 | 0 | differing |
+| tabstrip-port | @tabstrip-port | 11 | 11 | 0 / 0 | 0 / 8 | 0 / 0 / 0 | 0 | identical |
 | terminal | @ui-terminal | 30 | 30 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 0 | identical |
 
 ## Per-Pair Mismatch Details
 
-### tabstrip-port (@tabstrip-port) - differing
-- Token mismatches vs parity/ ground truth (1): --agy-tabstrip-active-bg: C=var(--agy-theme-selected-bg, color-mix(in srgb, var(--agy-theme-accent, #8ab4f8) 18%, var(--agy-theme-bg, #1a1a22))) (src/uikit/ports/tabstrip-port/csg_uikit_tabstrip_port.c:33) vs GT=color-mix(in srgb, var(--agy-theme-bg, #1a1a22) 64%, #0b0d14)|#ffffff
-- Worst geometry delta (11/11 nodes matched in live DOM): agy-browser-tabstrip (src/uikit/ports/tabstrip-port/csg_uikit_tabstrip_port.c:162) C=[0,0,1829,36] JS=[0,0,1829,36] max_delta=0px
+### composer (@ui-composer) - differing
+- Worst geometry delta (40/40 nodes matched in live DOM): csg-composer-shell (src/uikit/composer/csg_uikit_composer.c:33) C=[655,833,768,118] JS=[655,833,768,120] max_delta=2px
+
+### shell (@ui-shell) - differing
+- Worst geometry delta (98/98 nodes matched in live DOM): home-greeting (src/uikit/shell/csg_uikit_shell.c:130) C=[787.33,374.5,503.33,168] JS=[786.03,374.5,505.92,168] max_delta=2.59px
 

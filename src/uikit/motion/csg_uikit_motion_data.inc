@@ -153,6 +153,9 @@ static const csg_motion_transition_t k_motion_transitions[] = {
 	{ "tabstrip-new", ".agy-tabstrip-new", "background, color", 120, 0, "ease", "live.css:5562" },
 	{ "tabstrip-action", ".agy-tabstrip-action", "background, color, border-color", 130, 0, "ease", "live.css:5634" },
 	{ "tabstrip-profile", ".agy-tabstrip-profile", "background", 120, 0, "ease", "live.css:5669" },
+	{ "mods-search-focus-ring", ".agy-mods-search-row", "border-color, background-color, box-shadow", 140, 0, "ease", "live.css:812" },
+	{ "opencode-filter-focus-ring", ".agy-opencode-filter-input", "border-color, background-color, box-shadow", 120, 0, "ease", "live.css:973" },
+	{ "settings-search-focus-ring", "[data-agy-role=\"settings-search\"]:not(.agy-card)", "border-color, background-color", 140, 0, "ease", "live.css:2675" },
 };
 
 static const csg_motion_animation_t k_motion_animations[] = {

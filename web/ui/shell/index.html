@@ -324,7 +324,7 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
 
                     <!-- 6. NewRun Composer Dock with 1:1 main.js snow + frost canvas, main branch chip, mic icon, red circular send button -->
                     <div id="csg-slot-composer" class="relative z-[2] shrink-0 w-full flex flex-col items-center px-4 pb-6">
-                      <div class="csg-composer-wrap" data-testid="holiday-snow-overlay" data-context-fraction="0.50">
+                      <div class="csg-composer-wrap">
                         <div id="csg-composer-workspace-bar" data-only-destination="NewRun" class="csg-workspace-bar flex items-center gap-1 px-2 pb-1.5 text-xs text-secondary-foreground">
                           <button id="csg-workspace-picker" type="button" aria-label="Select project" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-secondary text-secondary-foreground cursor-pointer">
                             <svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-76" /></svg>
@@ -338,12 +338,14 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                           </button>
                         </div>
                         <div class="relative w-full surface-composer">
-                          <canvas id="csg-snow-canvas" width="800" height="124" aria-hidden="true" style="position: absolute; left: -16px; top: -101px; width: calc(100% + 32px); height: 124px; pointer-events: none; z-index: 2;"></canvas>
+                          <div data-testid="holiday-snow-overlay" data-context-fraction="0.50" class="pointer-events-none absolute inset-0 z-[2]">
+                            <canvas id="csg-snow-canvas" width="800" height="124" aria-hidden="true" style="position: absolute; left: -16px; top: -101px; width: calc(100% + 32px); height: 124px; pointer-events: none; z-index: 2;"></canvas>
+                          </div>
                           <div id="agent-input-box" data-testid="agent-input-box" class="surface-composer-card csg-composer-frame flex flex-col">
                           <div data-testid="holiday-frost-overlay" aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]" style="z-index: 0;">
                             <canvas id="csg-frost-canvas" width="768" height="118" class="absolute left-0 top-0 block w-full h-full"></canvas>
                           </div>
-                          <input id="csg-shell-prompt" type="text" role="combobox" aria-label="Message input" placeholder="Ask anything, @ to mention, / for actions" class="csg-composer-input relative z-[1]" />
+                          <input id="csg-shell-prompt" type="text" role="combobox" aria-label="Message input" placeholder="Ask anything, @ to mention, / for actions" class="csg-composer-input no-focus-ring relative z-[1]" />
                           <div class="relative z-[1] flex items-center justify-between px-2.5 pb-2.5 pt-1">
                             <div class="flex items-center gap-1">
                               <button type="button" aria-label="Add Context" class="inline-flex items-center justify-center h-7 w-7 rounded-lg text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer"><svg width="16" height="16" fill="currentColor" aria-hidden="true"><use href="#csg-icon-00" /></svg></button>

@@ -131,6 +131,7 @@ async function launchBrowser() {
       "--no-sandbox",
       "--disable-gpu",
       "--disable-dev-shm-usage",
+      "--ignore-certificate-errors",
       "--remote-debugging-port=0",
       `--user-data-dir=${userDataDir}`,
       "about:blank",
@@ -183,13 +184,18 @@ async function launchBrowser() {
 
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  const { server, port } = await startDistServer();
+  const urlArgIdx = process.argv.indexOf("--url");
+  const liveUrl = urlArgIdx !== -1 && process.argv[urlArgIdx + 1] ? process.argv[urlArgIdx + 1] : null;
+  const distSrv = liveUrl ? null : await startDistServer();
+  const targetUrl = liveUrl || `http://127.0.0.1:${distSrv.port}/index.html`;
+  const targetLabel = liveUrl || "dist/web/index.html";
   const browser = await launchBrowser();
 
   let snap;
+  let clickProbe = null;
   try {
-    await browser.cdp.send("Page.navigate", { url: `http://127.0.0.1:${port}/index.html` });
-    await new Promise((r) => setTimeout(r, 450));
+    await browser.cdp.send("Page.navigate", { url: targetUrl });
+    await new Promise((r) => setTimeout(r, liveUrl ? 900 : 450));
 
     const res = await browser.cdp.send("Runtime.evaluate", {
       returnByValue: true,
@@ -312,9 +318,100 @@ async function main() {
       throw new Error(res.exceptionDetails.text);
     }
     snap = res.result.value;
+
+    // Real CDP mouse click on the chat bar composer input (#759)
+    const preClickRes = await browser.cdp.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `(() => {
+        const input = document.querySelector("#csg-shell-prompt, .surface-composer-card textarea, .surface-composer-card input, .surface-composer-card [contenteditable]");
+        const card = document.querySelector("#agent-input-box, .surface-composer-card");
+        const outer = document.querySelector(".surface-composer");
+        if (!input) return { found: false };
+        const r = input.getBoundingClientRect();
+        const cx = Math.round((r.left + Math.min(r.width * 0.5, 120)) * 10) / 10;
+        const cy = Math.round((r.top + r.height * 0.5) * 10) / 10;
+        const hit = document.elementFromPoint(cx, cy);
+        const hitStack = document.elementsFromPoint(cx, cy).slice(0, 6).map((el) => {
+          const cs = getComputedStyle(el);
+          return el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (typeof el.className === "string" && el.className ? "." + el.className.trim().split(/\\s+/).slice(0, 2).join(".") : "") + "(pe=" + cs.pointerEvents + ",z=" + cs.zIndex + ")";
+        });
+        return {
+          found: true,
+          inputRect: [Math.round(r.x*10)/10, Math.round(r.y*10)/10, Math.round(r.width*10)/10, Math.round(r.height*10)/10],
+          cx,
+          cy,
+          hitTag: hit ? hit.tagName.toLowerCase() : null,
+          hitId: hit ? (hit.id || "") : "",
+          hitIsInput: hit === input || (hit ? input.contains(hit) : false),
+          hitStack,
+          hasCard: Boolean(card),
+          hasOuter: Boolean(outer),
+        };
+      })()`,
+    });
+    const pre = preClickRes.result.value;
+    if (pre && pre.found && pre.inputRect[2] > 0 && pre.inputRect[3] > 0) {
+      await browser.cdp.send("Input.dispatchMouseEvent", {
+        type: "mouseMoved",
+        x: pre.cx,
+        y: pre.cy,
+        button: "none",
+        clickCount: 0,
+      });
+      await browser.cdp.send("Input.dispatchMouseEvent", {
+        type: "mousePressed",
+        x: pre.cx,
+        y: pre.cy,
+        button: "left",
+        clickCount: 1,
+      });
+      await browser.cdp.send("Input.dispatchMouseEvent", {
+        type: "mouseReleased",
+        x: pre.cx,
+        y: pre.cy,
+        button: "left",
+        clickCount: 1,
+      });
+      await new Promise((r) => setTimeout(r, 120));
+    }
+
+    const postClickRes = await browser.cdp.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `(() => {
+        const input = document.querySelector("#csg-shell-prompt, .surface-composer-card textarea, .surface-composer-card input, .surface-composer-card [contenteditable]");
+        const card = document.querySelector("#agent-input-box, .surface-composer-card");
+        const outer = document.querySelector(".surface-composer");
+        const ae = document.activeElement;
+        const styleOf = (el) => {
+          if (!el) return null;
+          const cs = getComputedStyle(el);
+          return {
+            outlineStyle: cs.outlineStyle,
+            outlineWidth: cs.outlineWidth,
+            outlineColor: cs.outlineColor,
+            borderTopWidth: cs.borderTopWidth,
+            borderTopStyle: cs.borderTopStyle,
+            borderTopColor: cs.borderTopColor,
+            boxShadow: cs.boxShadow,
+            pointerEvents: cs.pointerEvents,
+          };
+        };
+        return {
+          activeTag: ae ? ae.tagName.toLowerCase() : null,
+          activeId: ae ? (ae.id || "") : "",
+          activeIsInput: Boolean(input && (ae === input || input.contains(ae))),
+          inputStyle: styleOf(input),
+          cardStyle: styleOf(card),
+          outerStyle: styleOf(outer),
+          focusRingColor: getComputedStyle(document.body).getPropertyValue("--focus-ring-color").trim(),
+          focusRingOffsetColor: getComputedStyle(document.body).getPropertyValue("--focus-ring-offset-color").trim(),
+        };
+      })()`,
+    });
+    clickProbe = { pre, post: postClickRes.result.value };
   } finally {
     browser.close();
-    server.close();
+    if (distSrv) distSrv.server.close();
   }
 
   const checks = [];
@@ -549,40 +646,94 @@ async function main() {
       snap.hasTabAgeRule
   );
 
+  // 20. Real CDP mouse click on composer chat bar focuses the input (#759)
+  const cpPre = clickProbe?.pre || {};
+  const cpPost = clickProbe?.post || {};
+  const clickFocused = Boolean(cpPre.found && cpPre.hitIsInput && cpPost.activeIsInput);
+  addCheck(
+    "composer_click_to_focus",
+    "@ui-composer @ui-shell",
+    "parity/css/stylesheets/live.css:2262-2318 + master #759",
+    "hitIsInput=true activeElement=composer input",
+    `found=${Boolean(cpPre.found)} pt=(${cpPre.cx},${cpPre.cy}) hit=${cpPre.hitTag}#${cpPre.hitId} hitIsInput=${Boolean(cpPre.hitIsInput)} active=${cpPost.activeTag}#${cpPost.activeId} activeIsInput=${Boolean(cpPost.activeIsInput)} stack=[${(cpPre.hitStack || []).slice(0, 3).join(",")}]`,
+    clickFocused
+  );
+
+  // 21. Composer focus ring & outline parity when focused (live.css:2262-2318)
+  const inSt = cpPost.inputStyle || {};
+  const cdSt = cpPost.cardStyle || {};
+  const outSt = cpPost.outerStyle || {};
+  const inputOutlineOk = inSt.outlineStyle === "none" || inSt.outlineWidth === "0px";
+  const inputBorderOk = inSt.borderTopWidth === "0px" || inSt.borderTopStyle === "none";
+  const inputShadowOk = inSt.boxShadow === "none";
+  const cardOutlineOk = cdSt.outlineStyle === "none" || cdSt.outlineWidth === "0px";
+  const cardBorderOk = cdSt.borderTopWidth === "1px";
+  const outerOutlineOk = !cpPre.hasOuter || outSt.outlineStyle === "none" || outSt.outlineWidth === "0px";
+  const outerBorderOk = !cpPre.hasOuter || outSt.borderTopWidth === "0px" || outSt.borderTopStyle === "none";
+  const outerShadowOk = !cpPre.hasOuter || outSt.boxShadow === "none";
+  const ringToken = String(cpPost.focusRingColor || "");
+  const ringOffsetToken = String(cpPost.focusRingOffsetColor || "");
+  const ringTokenNotRed = Boolean(ringToken) && !ringToken.includes("--primary") && !ringToken.includes("226");
+  const focusRingOk = Boolean(
+    clickFocused &&
+    inputOutlineOk &&
+    inputBorderOk &&
+    inputShadowOk &&
+    cardOutlineOk &&
+    cardBorderOk &&
+    outerOutlineOk &&
+    outerBorderOk &&
+    outerShadowOk &&
+    ringTokenNotRed
+  );
+  addCheck(
+    "composer_focus_ring",
+    "@ui-composer @ui-assets @ui-motion",
+    "parity/css/stylesheets/live.css:2262-2318 + compiled_tailwind.css:14131-14134",
+    "input(outline=none border=0px shadow=none) card(outline=none border=1px) outer(outline=none border=0px shadow=none) ringToken!=red",
+    `input(ol=${inSt.outlineStyle}/${inSt.outlineWidth} bd=${inSt.borderTopWidth} sh=${inSt.boxShadow}) card(ol=${cdSt.outlineStyle}/${cdSt.outlineWidth} bd=${cdSt.borderTopWidth}/${cdSt.borderTopColor} sh=${cdSt.boxShadow}) outer(ol=${outSt.outlineStyle}/${outSt.outlineWidth} bd=${outSt.borderTopWidth} sh=${outSt.boxShadow}) ring=(${ringToken} / ${ringOffsetToken})`,
+    focusRingOk
+  );
+
   const passed = checks.filter((c) => c.status === "PASS").length;
   const failed = checks.filter((c) => c.status === "FAIL").length;
   const report = {
     viewport: VIEWPORT,
-    target: "dist/web/index.html",
+    target: targetLabel,
     summary: { total: checks.length, pass: passed, fail: failed },
     checks,
     snapshot: snap,
+    clickProbe,
   };
 
-  const jsonPath = path.join(OUT_DIR, "ref_truth_report.json");
-  const mdPath = path.join(OUT_DIR, "ref_truth_summary.md");
-  fs.writeFileSync(jsonPath, JSON.stringify(report, null, 2) + "\n", "utf8");
+  if (!liveUrl) {
+    const jsonPath = path.join(OUT_DIR, "ref_truth_report.json");
+    const mdPath = path.join(OUT_DIR, "ref_truth_summary.md");
+    fs.writeFileSync(jsonPath, JSON.stringify(report, null, 2) + "\n", "utf8");
 
-  const md = [
-    "# Reference-Truth Audit (Shipped dist/web/index.html vs Captured Antigravity)",
-    "",
-    `Viewport: ${VIEWPORT.width}x${VIEWPORT.height}`,
-    `Result: total=${checks.length} pass=${passed} fail=${failed}`,
-    "",
-    "| Check | Seat | Reference Anchor | Expected | Actual | Status |",
-    "| --- | --- | --- | --- | --- | --- |",
-    ...checks.map(
-      (c) => `| ${c.id} | ${c.seat} | ${c.ref} | ${c.expected} | ${c.actual} | ${c.status} |`
-    ),
-    "",
-  ].join("\n");
-  fs.writeFileSync(mdPath, md, "utf8");
-
-  console.log(`Reference-Truth Audit @ 1829x983 (dist/web/index.html): total=${checks.length} pass=${passed} fail=${failed}`);
-  for (const c of checks) {
-    console.log(`  [${c.status}] ${c.id.padEnd(24)} (${c.seat}) expected="${c.expected}" actual="${c.actual}" ref=${c.ref}`);
+    const md = [
+      "# Reference-Truth Audit (Shipped dist/web/index.html vs Captured Antigravity)",
+      "",
+      `Viewport: ${VIEWPORT.width}x${VIEWPORT.height}`,
+      `Result: total=${checks.length} pass=${passed} fail=${failed}`,
+      "",
+      "| Check | Seat | Reference Anchor | Expected | Actual | Status |",
+      "| --- | --- | --- | --- | --- | --- |",
+      ...checks.map(
+        (c) => `| ${c.id} | ${c.seat} | ${c.ref} | ${c.expected} | ${c.actual} | ${c.status} |`
+      ),
+      "",
+    ].join("\n");
+    fs.writeFileSync(mdPath, md, "utf8");
   }
-  console.log(`Artifacts written: ${path.relative(ROOT, jsonPath)}, ${path.relative(ROOT, mdPath)}`);
+
+  console.log(`Reference-Truth Audit @ 1829x983 (${targetLabel}): total=${checks.length} pass=${passed} fail=${failed}`);
+  for (const c of checks) {
+    console.log(`  [${c.status}] ${c.id.padEnd(28)} (${c.seat}) expected="${c.expected}" actual="${c.actual}" ref=${c.ref}`);
+  }
+  if (!liveUrl) {
+    console.log(`Artifacts written: parity/verify/ref_truth_report.json, parity/verify/ref_truth_summary.md`);
+  }
 }
 
 main().catch((err) => {

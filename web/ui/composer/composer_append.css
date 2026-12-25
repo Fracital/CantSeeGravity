@@ -176,7 +176,8 @@ body {
 .surface-composer-card input:focus-visible {
   background: transparent !important;
   border: none !important;
-  outline: none !important;
+  outline: 0 none transparent !important;
+  outline-offset: 0 !important;
   box-shadow: none !important;
   caret-color: var(--foreground, #ffffff);
 }

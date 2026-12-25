@@ -326,14 +326,17 @@
       overlay.id = "csg-holiday-frost-overlay";
       overlay.setAttribute("aria-hidden", "true");
       overlay.className = "pointer-events-none absolute inset-0 -z-[1] overflow-hidden rounded-[inherit]";
+      overlay.style.pointerEvents = "none";
       hostEl.appendChild(overlay);
     }
+    overlay.style.pointerEvents = "none";
     var canvas = overlay.querySelector("canvas");
     if (!canvas) {
       canvas = document.createElement("canvas");
       canvas.className = "absolute left-0 top-0 block";
       overlay.appendChild(canvas);
     }
+    canvas.style.pointerEvents = "none";
     var ctx = null;
     var w = 0;
     var h = 0;
@@ -721,8 +724,10 @@
       overlay.setAttribute("data-context-fraction", "0.25");
       overlay.className = "pointer-events-none absolute inset-0 z-[2]";
       overlay.style.contain = "layout";
+      overlay.style.pointerEvents = "none";
       hostEl.appendChild(overlay);
     }
+    overlay.style.pointerEvents = "none";
 
     var canvas = overlay.querySelector("canvas");
     if (!canvas) {
@@ -731,6 +736,7 @@
       canvas.className = "pointer-events-none absolute block";
       overlay.appendChild(canvas);
     }
+    canvas.style.pointerEvents = "none";
 
     var sim = createSnowSim();
     sim.setContextFraction(

@@ -89,6 +89,10 @@ int main(void) {
 	CHECK(tr != NULL && tr->duration_ms == 140);
 	tr = csg_uikit_motion_find_transition("tab-drop-indicator");
 	CHECK(tr != NULL && tr->duration_ms == 90);
+	tr = csg_uikit_motion_find_transition("mods-search-focus-ring");
+	CHECK(tr != NULL && tr->duration_ms == 140);
+	tr = csg_uikit_motion_find_transition("opencode-filter-focus-ring");
+	CHECK(tr != NULL && tr->duration_ms == 120);
 	an = csg_uikit_motion_find_animation("agent-state-dot-1");
 	CHECK(an != NULL && an->duration_ms == 1400 && an->delay_ms == -1050);
 	an = csg_uikit_motion_find_animation("holiday-snow-canvas");

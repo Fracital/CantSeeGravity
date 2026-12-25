@@ -5,8 +5,8 @@
   },
   "target": "dist/web/index.html",
   "summary": {
-    "total": 19,
-    "pass": 19,
+    "total": 21,
+    "pass": 21,
     "fail": 0
   },
   "checks": [
@@ -160,6 +160,22 @@
       "ref": "parity/css/stylesheets/live.css:4669-4694,5459-5502",
       "expected": "h=36px pad=5px/10px gap=8px spin=true age=true",
       "actual": "h=36px pad=5px/10px gap=8px spin=true age=true",
+      "status": "PASS"
+    },
+    {
+      "id": "composer_click_to_focus",
+      "seat": "@ui-composer @ui-shell",
+      "ref": "parity/css/stylesheets/live.css:2262-2318 + master #759",
+      "expected": "hitIsInput=true activeElement=composer input",
+      "actual": "found=true pt=(776,853) hit=input#csg-shell-prompt hitIsInput=true active=input#csg-shell-prompt activeIsInput=true stack=[input#csg-shell-prompt.csg-composer-input.no-focus-ring(pe=auto,z=1),div#agent-input-box.surface-composer-card.csg-composer-frame(pe=auto,z=auto),div.relative.w-full(pe=auto,z=auto)]",
+      "status": "PASS"
+    },
+    {
+      "id": "composer_focus_ring",
+      "seat": "@ui-composer @ui-assets @ui-motion",
+      "ref": "parity/css/stylesheets/live.css:2262-2318 + compiled_tailwind.css:14131-14134",
+      "expected": "input(outline=none border=0px shadow=none) card(outline=none border=1px) outer(outline=none border=0px shadow=none) ringToken!=red",
+      "actual": "input(ol=none/3px bd=0px sh=none) card(ol=none/3px bd=1px/rgb(48, 63, 54) sh=rgba(0, 0, 0, 0.16) 0px 8px 28px 0px) outer(ol=none/3px bd=0px sh=none) ring=(rgb(255 255 255 / 0.10) / rgb(255 255 255 / 0.25))",
       "status": "PASS"
     }
   ],
@@ -361,6 +377,69 @@
       "fg": "#fbf3e4",
       "accent": "#e23a3a",
       "panelBlur": "10px"
+    }
+  },
+  "clickProbe": {
+    "pre": {
+      "found": true,
+      "inputRect": [
+        656,
+        833,
+        766,
+        40
+      ],
+      "cx": 776,
+      "cy": 853,
+      "hitTag": "input",
+      "hitId": "csg-shell-prompt",
+      "hitIsInput": true,
+      "hitStack": [
+        "input#csg-shell-prompt.csg-composer-input.no-focus-ring(pe=auto,z=1)",
+        "div#agent-input-box.surface-composer-card.csg-composer-frame(pe=auto,z=auto)",
+        "div.relative.w-full(pe=auto,z=auto)",
+        "div.csg-composer-wrap(pe=auto,z=auto)",
+        "div#csg-slot-composer.relative.z-[2](pe=auto,z=2)",
+        "main#agy-home.agy-home.relative(pe=auto,z=auto)"
+      ],
+      "hasCard": true,
+      "hasOuter": true
+    },
+    "post": {
+      "activeTag": "input",
+      "activeId": "csg-shell-prompt",
+      "activeIsInput": true,
+      "inputStyle": {
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(251, 243, 228)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(251, 243, 228)",
+        "boxShadow": "none",
+        "pointerEvents": "auto"
+      },
+      "cardStyle": {
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(251, 243, 228)",
+        "borderTopWidth": "1px",
+        "borderTopStyle": "solid",
+        "borderTopColor": "rgb(48, 63, 54)",
+        "boxShadow": "rgba(0, 0, 0, 0.16) 0px 8px 28px 0px",
+        "pointerEvents": "auto"
+      },
+      "outerStyle": {
+        "outlineStyle": "none",
+        "outlineWidth": "3px",
+        "outlineColor": "rgb(251, 243, 228)",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "none",
+        "borderTopColor": "rgb(251, 243, 228)",
+        "boxShadow": "none",
+        "pointerEvents": "auto"
+      },
+      "focusRingColor": "rgb(255 255 255 / 0.10)",
+      "focusRingOffsetColor": "rgb(255 255 255 / 0.25)"
     }
   }
 }

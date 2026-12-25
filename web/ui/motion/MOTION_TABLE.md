@@ -287,6 +287,9 @@ Full 330-entry transition list is stored verbatim in `web/ui/motion/motion_inven
 | `tabstrip-new` | `.agy-tabstrip-new` | `background, color` | `120ms` | `ease` | `live.css:5562` |
 | `tabstrip-action` | `.agy-tabstrip-action` | `background, color, border-color` | `130ms` | `ease` | `live.css:5634` |
 | `tabstrip-profile` | `.agy-tabstrip-profile` | `background` | `120ms` | `ease` | `live.css:5669` |
+| `mods-search-focus-ring` | `.agy-mods-search-row` | `border-color, background-color, box-shadow` | `140ms` | `ease` | `live.css:812` |
+| `opencode-filter-focus-ring` | `.agy-opencode-filter-input` | `border-color, background-color, box-shadow` | `120ms` | `ease` | `live.css:973` |
+| `settings-search-focus-ring` | `[data-agy-role="settings-search"]:not(.agy-card)` | `border-color, background-color` | `140ms` | `ease` | `live.css:2675` |
 
 ## 7. Interaction States, Cursors & Scrollbars
 
