@@ -5,8 +5,8 @@
   },
   "summary": {
     "total_pairs": 41,
-    "identical": 35,
-    "differing": 6,
+    "identical": 36,
+    "differing": 5,
     "missing": 0
   },
   "pairs": [
@@ -2018,77 +2018,31 @@
       },
       "geometry_diff": {
         "matched_nodes": 40,
-        "worst_delta": 2,
+        "worst_delta": 1,
         "worst_node": {
-          "dom_id": "csg-composer-footer-left",
-          "c_loc": "src/uikit/composer/csg_uikit_composer.c:306",
+          "dom_id": "csg-composer-workspace-wrap",
+          "c_loc": "src/uikit/composer/csg_uikit_composer.c:148",
           "c_rect": [
-            662,
-            916,
-            608.98,
+            659,
+            837,
+            154.34,
             28
           ],
           "js_rect": [
-            662,
-            916,
-            610.98,
+            660,
+            838,
+            154.34,
             28
           ],
           "delta": [
+            1,
+            1,
             0,
-            0,
-            2,
             0
           ],
-          "max_delta": 2
+          "max_delta": 1
         },
         "top_deltas": [
-          {
-            "dom_id": "csg-composer-footer-left",
-            "c_loc": "src/uikit/composer/csg_uikit_composer.c:306",
-            "c_rect": [
-              662,
-              916,
-              608.98,
-              28
-            ],
-            "js_rect": [
-              662,
-              916,
-              610.98,
-              28
-            ],
-            "delta": [
-              0,
-              0,
-              2,
-              0
-            ],
-            "max_delta": 2
-          },
-          {
-            "dom_id": "csg-composer-footer-right",
-            "c_loc": "src/uikit/composer/csg_uikit_composer.c:405",
-            "c_rect": [
-              1275.98,
-              915,
-              141.02,
-              28
-            ],
-            "js_rect": [
-              1276.98,
-              916,
-              139.02,
-              28
-            ],
-            "delta": [
-              1,
-              1,
-              -2,
-              0
-            ],
-            "max_delta": 2
-          },
           {
             "dom_id": "csg-composer-workspace-wrap",
             "c_loc": "src/uikit/composer/csg_uikit_composer.c:148",
@@ -2226,11 +2180,57 @@
               0
             ],
             "max_delta": 1
+          },
+          {
+            "dom_id": "csg-composer-model-wrap",
+            "c_loc": "src/uikit/composer/csg_uikit_composer.c:350",
+            "c_rect": [
+              689,
+              915,
+              257.31,
+              28
+            ],
+            "js_rect": [
+              690,
+              916,
+              257.31,
+              28
+            ],
+            "delta": [
+              1,
+              1,
+              0,
+              0
+            ],
+            "max_delta": 1
+          },
+          {
+            "dom_id": "csg-composer-model-btn",
+            "c_loc": "src/uikit/composer/csg_uikit_composer.c:361",
+            "c_rect": [
+              689,
+              915,
+              257.31,
+              28
+            ],
+            "js_rect": [
+              690,
+              916,
+              257.31,
+              28
+            ],
+            "delta": [
+              1,
+              1,
+              0,
+              0
+            ],
+            "max_delta": 1
           }
         ],
         "capture_deltas": []
       },
-      "verdict": "differing",
+      "verdict": "identical",
       "errors": []
     },
     {
@@ -7827,24 +7827,15 @@
       "c_file": "src/uikit/shell/csg_uikit_shell.c",
       "js_dir": "web/ui/shell",
       "js_entry": "web/ui/shell/index.html",
-      "c_node_count": 114,
+      "c_node_count": 116,
       "js_node_count": 116,
       "c_token_count": 41,
       "js_token_count": 432,
       "c_event_count": 11,
       "node_diff": {
         "c_only": [],
-        "js_only": [
-          {
-            "dom_id": "project-row-sidebar",
-            "js_loc": "web/ui/shell/shell_hydrate.js:1076"
-          },
-          {
-            "dom_id": "conversation-row-sidebar",
-            "js_loc": "web/ui/shell/shell_hydrate.js:1346"
-          }
-        ],
-        "matched": 114
+        "js_only": [],
+        "matched": 116
       },
       "event_diff": {
         "c_unmatched": [],
@@ -7858,54 +7849,31 @@
       },
       "geometry_diff": {
         "matched_nodes": 114,
-        "worst_delta": 910,
+        "worst_delta": 36,
         "worst_node": {
-          "dom_id": "settings-button",
-          "c_loc": "src/uikit/shell/csg_uikit_shell.c:555",
+          "dom_id": "holiday-snow-overlay",
+          "c_loc": "src/uikit/shell/csg_uikit_shell.c:380",
           "c_rect": [
-            8,
-            910,
-            240,
-            32
+            655,
+            832,
+            768,
+            118
           ],
           "js_rect": [
-            0,
-            0,
-            0,
-            0
+            655,
+            868,
+            768,
+            82
           ],
           "delta": [
-            -8,
-            -910,
-            -240,
-            -32
+            0,
+            36,
+            0,
+            -36
           ],
-          "max_delta": 910
+          "max_delta": 36
         },
         "top_deltas": [
-          {
-            "dom_id": "settings-button",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:555",
-            "c_rect": [
-              8,
-              910,
-              240,
-              32
-            ],
-            "js_rect": [
-              0,
-              0,
-              0,
-              0
-            ],
-            "delta": [
-              -8,
-              -910,
-              -240,
-              -32
-            ],
-            "max_delta": 910
-          },
           {
             "dom_id": "holiday-snow-overlay",
             "c_loc": "src/uikit/shell/csg_uikit_shell.c:380",
@@ -7930,142 +7898,165 @@
             "max_delta": 36
           },
           {
-            "dom_id": "conversation-list-sidebar",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:80",
+            "dom_id": "aux-side-panel",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:155",
             "c_rect": [
+              1829,
+              36,
               0,
-              201,
-              256,
-              692
+              947
             ],
             "js_rect": [
-              0,
-              201,
-              256,
-              721
+              1829,
+              36,
+              1,
+              947
             ],
             "delta": [
               0,
               0,
-              0,
-              29
-            ],
-            "max_delta": 29
-          },
-          {
-            "dom_id": "sidebar-footer",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:95",
-            "c_rect": [
-              0,
-              901,
-              256,
-              74
-            ],
-            "js_rect": [
-              0,
-              930,
-              256,
-              45
-            ],
-            "delta": [
-              0,
-              29,
-              0,
-              -29
-            ],
-            "max_delta": 29
-          },
-          {
-            "dom_id": "sidebar-account-footer-button",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:100",
-            "c_rect": [
-              8,
-              943,
-              240,
-              32
-            ],
-            "js_rect": [
-              8,
-              939,
-              240,
-              36
-            ],
-            "delta": [
-              0,
-              -4,
-              0,
-              4
-            ],
-            "max_delta": 4
-          },
-          {
-            "dom_id": "sidebar-account-tier",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:340",
-            "c_rect": [
-              120.69,
-              950.88,
-              35.92,
-              16.25
-            ],
-            "js_rect": [
-              123.69,
-              948.88,
-              35.3,
-              16.25
-            ],
-            "delta": [
-              3,
-              -2,
-              -0.62,
+              1,
               0
             ],
-            "max_delta": 3
+            "max_delta": 1
           },
           {
-            "dom_id": "sidebar-account-avatar",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:330",
+            "dom_id": "csg-slot-aux",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:470",
             "c_rect": [
-              16,
-              947,
-              24,
-              24
+              1829,
+              76,
+              0,
+              907
             ],
             "js_rect": [
-              18,
-              945,
-              24,
-              24
+              1830,
+              76,
+              0,
+              907
             ],
             "delta": [
-              2,
-              -2,
+              1,
+              0,
               0,
               0
             ],
-            "max_delta": 2
+            "max_delta": 1
           },
           {
-            "dom_id": "sidebar-account-name",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:335",
+            "dom_id": "sidebar-header-wordmark",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:560",
             "c_rect": [
-              48,
-              950.88,
-              68.69,
-              16.25
+              0,
+              55,
+              1,
+              1
             ],
             "js_rect": [
-              50,
-              948.88,
-              68.69,
-              16.25
+              -1,
+              55.5,
+              1,
+              1
             ],
             "delta": [
-              2,
-              -2,
+              -1,
+              0.5,
               0,
               0
             ],
-            "max_delta": 2
+            "max_delta": 1
+          },
+          {
+            "dom_id": "root",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:15",
+            "c_rect": [
+              0,
+              36,
+              1829,
+              947
+            ],
+            "js_rect": [
+              0,
+              36,
+              1829,
+              947
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_delta": 0
+          },
+          {
+            "dom_id": "csg-viewport",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:20",
+            "c_rect": [
+              0,
+              36,
+              1829,
+              947
+            ],
+            "js_rect": [
+              0,
+              36,
+              1829,
+              947
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_delta": 0
+          },
+          {
+            "dom_id": "csg-theme-root",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:25",
+            "c_rect": [
+              0,
+              36,
+              1829,
+              947
+            ],
+            "js_rect": [
+              0,
+              36,
+              1829,
+              947
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_delta": 0
+          },
+          {
+            "dom_id": "agy-shell",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:30",
+            "c_rect": [
+              0,
+              36,
+              1829,
+              947
+            ],
+            "js_rect": [
+              0,
+              36,
+              1829,
+              947
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_delta": 0
           }
         ],
         "capture_deltas": [

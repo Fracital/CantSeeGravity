@@ -2,7 +2,7 @@
 
 Viewport: 1829x983
 Pairs checked: 41
-Verdicts: identical=35, differing=6, missing=0
+Verdicts: identical=36, differing=5, missing=0
 
 ## Summary Table
 
@@ -17,7 +17,7 @@ Verdicts: identical=35, differing=6, missing=0
 | chat | @ui-chat | 39 | 39 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 0 | identical |
 | chat-runtime | @chat-runtime | 36 | 36 | 0 / 0 | 0 / 26 | 0 / 0 / 0 | 0.01 | identical |
 | chrome | @ui-chrome | 86 | 86 | 0 / 0 | 0 / 22 | 0 / 0 / 0 | 0 | identical |
-| composer | @ui-composer | 40 | 45 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 2 | differing |
+| composer | @ui-composer | 40 | 45 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 1 | identical |
 | ctx-app | @ctx-app | 86 | 86 | 0 / 0 | 0 / 65 | 0 / 0 / 0 | 1578 | differing |
 | ctx-chat | @ctx-chat | 25 | 25 | 0 / 0 | 0 / 97 | 0 / 0 / 0 | 0 | identical |
 | ctx-editor | @ctx-editor | 11 | 11 | 0 / 0 | 0 / 77 | 0 / 0 / 0 | 0 | identical |
@@ -42,7 +42,7 @@ Verdicts: identical=35, differing=6, missing=0
 | orchestrator | @orchestrator | 20 | 20 | 0 / 0 | 0 / 4 | 0 / 0 / 0 | 0.64 | identical |
 | pwa | @pwa-install | 4 | 4 | 0 / 0 | 0 / 1 | 0 / 0 / 0 | 0 | identical |
 | settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 1721 | differing |
-| shell | @ui-shell | 114 | 116 | 0 / 2 | 0 / 11 | 0 / 0 / 0 | 910 | differing |
+| shell | @ui-shell | 116 | 116 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 36 | differing |
 | shortcut-runtime | @shortcut-runtime | 1 | 1 | 0 / 0 | 0 / 126 | 0 / 0 / 0 | 0 | identical |
 | shortcuts | @ui-shortcuts | 16 | 16 | 0 / 0 | 0 / 114 | 0 / 0 / 0 | 1 | identical |
 | sidebar | @ui-sidebar | 97 | 97 | 0 / 0 | 0 / 30 | 0 / 0 / 0 | 0 | identical |
@@ -51,9 +51,6 @@ Verdicts: identical=35, differing=6, missing=0
 | terminal | @ui-terminal | 39 | 39 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
 
 ## Per-Pair Mismatch Details
-
-### composer (@ui-composer) - differing
-- Worst geometry delta (40/40 nodes matched in live DOM): csg-composer-footer-left (src/uikit/composer/csg_uikit_composer.c:306) C=[662,916,608.98,28] JS=[662,916,610.98,28] max_delta=2px
 
 ### ctx-app (@ctx-app) - differing
 - Worst geometry delta (86/86 nodes matched in live DOM): hdr_more_plugins (src/uikit/ports/ctx-app/csg_uikit_ctx_app.c:601) C=[1582,43,170,27] JS=[3160,82,170,27] max_delta=1578px
@@ -69,7 +66,6 @@ Verdicts: identical=35, differing=6, missing=0
 - Worst geometry delta (44/44 nodes matched in live DOM): csg-gen-queued-queue (src/uikit/settings/csg_uikit_settings.c:106) C=[1131,406,59,26] JS=[2852,917,59,26] max_delta=1721px
 
 ### shell (@ui-shell) - differing
-- JS-only nodes (2): project-row-sidebar (web/ui/shell/shell_hydrate.js:1076), conversation-row-sidebar (web/ui/shell/shell_hydrate.js:1346)
-- Worst geometry delta (114/114 nodes matched in live DOM): settings-button (src/uikit/shell/csg_uikit_shell.c:555) C=[8,910,240,32] JS=[0,0,0,0] max_delta=910px
+- Worst geometry delta (114/116 nodes matched in live DOM): holiday-snow-overlay (src/uikit/shell/csg_uikit_shell.c:380) C=[655,832,768,118] JS=[655,868,768,82] max_delta=36px
 - Capture geometry deltas (1): antigravity.agentSidePanelInputBox (src/uikit/shell/csg_uikit_shell.c:550) C=[655,868,768,82] cap[817]=[655,833,768,118] delta=36px
 
