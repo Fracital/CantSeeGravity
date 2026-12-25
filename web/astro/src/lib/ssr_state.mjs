@@ -254,18 +254,30 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
 
 export function renderPinnedTabsHtml(pinned, activeConvId = "") {
   if (!Array.isArray(pinned) || pinned.length === 0) return "";
+  const closeSvg =
+    '<svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.75 2.75l6.5 6.5M9.25 2.75l-6.5 6.5" /></svg>';
+  const workingSvg =
+    '<span class="agy-tab-status agy-tab-status--working" aria-label="Working"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5" opacity="0.25" /><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5" /></svg></span>';
   return pinned
     .map((p) => {
-      const id = escapeHtml(p.id || "");
-      const title = escapeHtml(p.title || p.id || "Chat");
+      const rawId = String(p.conversation_id || p.id || "").trim();
+      const id = escapeHtml(rawId);
+      const title = escapeHtml(p.title || rawId || "Chat");
       const age = escapeHtml(formatRelativeAge(p.last_user_view_time || p.updated_at || p.last_modified_time));
-      const isActive = activeConvId && p.id === activeConvId ? "1" : "0";
+      const isActive = activeConvId && rawId === activeConvId ? "1" : "0";
+      const isRunning = Boolean(p.is_running === true || p.status === "running" || /running/i.test(String(p.status || "")));
+      const statusHtml = isRunning
+        ? workingSvg
+        : age
+          ? `<span class="agy-tab-age" data-screenshot-volatile="true">${age}</span>`
+          : "";
       return (
-        `<div class="agy-tab" role="tab" tabindex="0" data-tab-id="${id}" data-conv-id="${id}" ` +
-        `data-active="${isActive}" aria-selected="${isActive === "1" ? "true" : "false"}" data-ssr="1">` +
+        `<div id="pinned-tab-${id}" class="agy-tab" role="tab" tabindex="0" data-tab-id="pinned-tab-${id}" ` +
+        `data-conversation-id="${id}" data-conv-id="${id}" data-running="${isRunning ? "1" : "0"}" ` +
+        `data-active="${isActive}" aria-selected="${isActive === "1" ? "true" : "false"}" title="${title}" data-ssr="1">` +
         `<span class="agy-tab-title">${title}</span>` +
-        (age ? `<span class="agy-tab-age">${age}</span>` : "") +
-        `<button type="button" class="agy-tab-close" aria-label="Close tab" title="Close tab">&times;</button>` +
+        statusHtml +
+        `<button type="button" class="agy-tab-close" aria-label="Close tab" title="Close tab">${closeSvg}</button>` +
         `</div>`
       );
     })

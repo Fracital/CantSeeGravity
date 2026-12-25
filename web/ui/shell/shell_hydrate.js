@@ -2046,7 +2046,7 @@ function setupShellDropdownsAndProjects() {
     }
   };
 
-  /* Top breadcrumb header (project / title) and left vertical turn timeline dots (#1740 items 2 & 3, #1806) */
+  /* Top breadcrumb header (project / title) and left vertical turn timeline dots (#1740 items 2 & 3, #1806, #1943) */
   const updateConversationBreadcrumb = (projectName, convTitle) => {
     const slot = document.getElementById("titlebar-service-announcement-slot");
     if (!slot) return;
@@ -2058,9 +2058,38 @@ function setupShellDropdownsAndProjects() {
     const title = escapeChatHtml(convTitle || projectName || "Conversation");
     slot.innerHTML =
       `<div class="flex items-center gap-1.5 pl-3 text-xs leading-5 truncate select-none">` +
-      `<span data-testid="breadcrumb-segment" style="color:var(--primary,#e23a3a);font-weight:500;">${proj}</span>` +
+      `<span data-testid="breadcrumb-segment" style="color:var(--agy-theme-link,#d8716c);font-weight:500;">${proj}</span>` +
       `<span class="text-muted-foreground">/</span>` +
       `<span data-testid="breadcrumb-segment" class="text-foreground truncate">${title}</span></div>`;
+  };
+
+  let timelineScrollBound = false;
+  let timelineTurnsRef = [];
+  const syncActiveTimelineDot = () => {
+    const homeMain = document.getElementById("agy-home");
+    const chatSlot = document.getElementById("csg-slot-chat");
+    if (!homeMain || !chatSlot || !timelineTurnsRef.length) return;
+    const rail = homeMain.querySelector(".csg-chat-timeline");
+    if (!rail) return;
+    const dots = Array.from(rail.querySelectorAll(".csg-chat-timeline-dot"));
+    if (!dots.length) return;
+    const slotRect = chatSlot.getBoundingClientRect();
+    const anchorY = slotRect.top + slotRect.height * 0.35;
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < timelineTurnsRef.length; i++) {
+      const r = timelineTurnsRef[i].getBoundingClientRect();
+      const d = Math.abs(r.top - anchorY);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = i;
+      }
+    }
+    const dotIdx = Math.min(dots.length - 1, Math.floor((bestIdx / Math.max(1, timelineTurnsRef.length)) * dots.length));
+    dots.forEach((dot, idx) => {
+      if (idx === dotIdx) dot.setAttribute("data-active", "1");
+      else dot.removeAttribute("data-active");
+    });
   };
 
   const renderChatTimeline = (thread) => {
@@ -2068,6 +2097,7 @@ function setupShellDropdownsAndProjects() {
     if (!homeMain) return;
     let rail = homeMain.querySelector(".csg-chat-timeline");
     if (!thread || document.body.dataset.csgDestination !== "Conversation") {
+      timelineTurnsRef = [];
       if (rail) rail.innerHTML = "";
       return;
     }
@@ -2078,26 +2108,54 @@ function setupShellDropdownsAndProjects() {
       rail.setAttribute("aria-label", "Conversation timeline");
       homeMain.appendChild(rail);
     }
-    const turns = Array.from(thread.children).filter((el) => el.nodeType === 1);
+    const turns = Array.from(thread.children).filter((el) => el.nodeType === 1 && !el.hasAttribute("data-csg-working-glimmer"));
+    timelineTurnsRef = turns;
     rail.innerHTML = "";
+    const count = turns.length;
+    if (!count) return;
+    /* Scale/group timeline dots by turn count matching real Antigravity (#1943 item 3) */
+    const density = count > 24 ? "dense" : count > 12 ? "compact" : "normal";
+    rail.setAttribute("data-density", density);
+    const maxDots = 24;
+    const step = count > maxDots ? count / maxDots : 1;
+    const dotCount = Math.min(count, maxDots);
     const group = document.createElement("div");
     group.setAttribute("data-testid", "conversation-navigator-group");
-    group.className = "flex flex-col items-center gap-2";
-    turns.forEach((turnEl, idx) => {
+    group.className = "flex flex-col items-center";
+    for (let i = 0; i < dotCount; i++) {
+      const turnIdx = Math.min(count - 1, Math.floor(i * step));
+      const turnEl = turns[turnIdx];
       const dot = document.createElement("button");
       dot.type = "button";
       dot.className = "csg-chat-timeline-dot";
       dot.setAttribute("data-testid", "conversation-navigator-turn");
-      dot.setAttribute("aria-label", `Jump to turn ${idx + 1}`);
-      if (idx === turns.length - 1) dot.setAttribute("data-active", "1");
+      dot.setAttribute("aria-label", `Jump to turn ${turnIdx + 1}`);
+      if (i === dotCount - 1) dot.setAttribute("data-active", "1");
       dot.addEventListener("click", () => {
         for (const d of rail.querySelectorAll(".csg-chat-timeline-dot")) d.removeAttribute("data-active");
         dot.setAttribute("data-active", "1");
         turnEl.scrollIntoView({ behavior: "smooth", block: "start" });
       });
       group.appendChild(dot);
-    });
+    }
     rail.appendChild(group);
+    const chatSlot = document.getElementById("csg-slot-chat");
+    if (chatSlot && !timelineScrollBound) {
+      timelineScrollBound = true;
+      let scrollRaf = 0;
+      chatSlot.addEventListener(
+        "scroll",
+        () => {
+          if (scrollRaf) return;
+          scrollRaf = window.requestAnimationFrame(() => {
+            scrollRaf = 0;
+            syncActiveTimelineDot();
+          });
+        },
+        { passive: true }
+      );
+    }
+    syncActiveTimelineDot();
   };
 
   /* Verbatim Antigravity animate-shimmer-text Working glimmer (compiled_tailwind.css:13300-13345, #1828 item 3) */
@@ -2807,7 +2865,7 @@ function setupShellDropdownsAndProjects() {
       .catch(() => null);
   };
 
-  /* Automations 1:1 full-pane mount (#1900 item 2, #1929 dedicated host prevents chat flash) */
+  /* Automations 1:1 full-pane mount (#1900 item 2, #1929 dedicated host, #1943 immediate paint) */
   const openAutomationsView = () => {
     const homeMain = document.getElementById("agy-home");
     const homeScroll = document.getElementById("home-scroll");
@@ -2828,9 +2886,21 @@ function setupShellDropdownsAndProjects() {
       host = document.createElement("div");
       host.id = "csg-automations-view";
       host.className = "flex-1 flex flex-col overflow-hidden h-full min-h-0 w-full bg-background";
+      host.style.cssText = "flex:1 1 0%;min-height:0;width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;";
       homeMain.appendChild(host);
     }
     host.classList.remove("hidden");
+    host.style.display = "flex";
+    /* Instant verbatim skeleton while automations.js finishes loading (zero blank flash, #1943 item 4) */
+    if (!host.childElementCount) {
+      host.innerHTML =
+        `<div class="@container/sidecars flex-1 flex flex-row overflow-hidden h-full min-h-0 min-w-0 bg-background" data-testid="sidecars-view" data-sidecar-type="automation">` +
+        `<div class="flex-1 overflow-y-auto min-h-0"><div class="w-full max-w-[880px] mx-auto px-4 pt-5 pb-20 sm:px-8 sm:pt-8">` +
+        `<div class="flex items-center justify-between gap-4 mb-6"><h1 class="text-xl font-medium text-foreground select-none m-0">Automations</h1></div>` +
+        `<div class="px-2.5 py-16" data-testid="sidecar-list-empty"><p class="m-0 text-lg text-foreground">No automations yet</p>` +
+        `<p class="m-0 mt-1 max-w-md text-muted-foreground">Run a prompt on a schedule, like a morning summary of yesterday's changes. Runs show up here.</p></div>` +
+        `</div></div></div>`;
+    }
     const doMount = () => {
       if (window.CSGAutomations && typeof window.CSGAutomations.mount === "function") {
         window.CSGAutomations.mount(host);
@@ -2844,7 +2914,10 @@ function setupShellDropdownsAndProjects() {
   };
   const hideAutomationsView = () => {
     const host = document.getElementById("csg-automations-view");
-    if (host) host.classList.add("hidden");
+    if (host) {
+      host.classList.add("hidden");
+      host.style.display = "none";
+    }
   };
   window.addEventListener("csg:new-conversation", hideAutomationsView);
   window.addEventListener("csg:open-conversation", hideAutomationsView);
@@ -2930,23 +3003,82 @@ function setupShellDropdownsAndProjects() {
     return "";
   };
 
-  const bindTabInteractions = (tabEl, strip, cid, title) => {
-    if (!tabEl || tabEl.dataset.csgTabBound === "1") return;
-    tabEl.dataset.csgTabBound = "1";
-    tabEl.addEventListener("click", (ev) => {
-      if (ev.target && ev.target.closest(".agy-tab-close")) {
+  const getTabConvId = (tabEl) => {
+    if (!tabEl) return "";
+    return String(tabEl.getAttribute("data-conversation-id") || tabEl.getAttribute("data-conv-id") || "").trim();
+  };
+
+  const activateTabElement = (tabEl, strip) => {
+    if (!tabEl || !strip) return;
+    const cid = getTabConvId(tabEl);
+    if (!cid) return;
+    const title = tabEl.querySelector(".agy-tab-title")?.textContent?.trim() || tabEl.title || cid;
+    for (const sib of strip.querySelectorAll(".agy-tab")) {
+      sib.setAttribute("data-active", "0");
+      sib.setAttribute("aria-selected", "false");
+    }
+    tabEl.setAttribute("data-active", "1");
+    tabEl.setAttribute("aria-selected", "true");
+    hidePluginsView();
+    hideAutomationsView();
+    try {
+      window.history.replaceState(null, "", "/?c=" + encodeURIComponent(cid));
+    } catch (_) {}
+    openDevboxConversation(cid, title);
+    window.dispatchEvent(new CustomEvent("csg:tab-activated", { detail: { id: cid, conversation_id: cid, title } }));
+  };
+
+  /* Single delegated tabstrip handler for click, close, Enter/Space, and Alt+1..9 (#1951 item 1) */
+  const setupDelegatedTabstrip = () => {
+    const strip = document.querySelector("#agy-browser-tabstrip .agy-tabstrip-tabs") || document.getElementById("agy-tabstrip-tabs");
+    if (!strip || strip.dataset.csgDelegatedTabs === "1") return;
+    strip.dataset.csgDelegatedTabs = "1";
+
+    strip.addEventListener("click", (ev) => {
+      const tabEl = ev.target && ev.target.closest(".agy-tab");
+      if (!tabEl || !strip.contains(tabEl)) return;
+      if (ev.target.closest(".agy-tab-close")) {
         ev.stopPropagation();
+        const wasActive = tabEl.getAttribute("data-active") === "1";
+        const nextTab = tabEl.nextElementSibling?.classList.contains("agy-tab")
+          ? tabEl.nextElementSibling
+          : tabEl.previousElementSibling?.classList.contains("agy-tab")
+            ? tabEl.previousElementSibling
+            : null;
         tabEl.remove();
+        if (wasActive) {
+          if (nextTab) activateTabElement(nextTab, strip);
+          else document.getElementById("new-conversation-button")?.click();
+        }
         return;
       }
-      for (const sib of strip.querySelectorAll(".agy-tab")) {
-        sib.setAttribute("data-active", "0");
-        sib.setAttribute("aria-selected", "false");
-      }
-      tabEl.setAttribute("data-active", "1");
-      tabEl.setAttribute("aria-selected", "true");
-      window.dispatchEvent(new CustomEvent("csg:open-conversation", { detail: { id: cid, conversation_id: cid, title } }));
+      activateTabElement(tabEl, strip);
     });
+
+    strip.addEventListener("keydown", (ev) => {
+      const tabEl = ev.target && ev.target.closest(".agy-tab");
+      if (!tabEl || !strip.contains(tabEl)) return;
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        activateTabElement(tabEl, strip);
+      }
+    });
+
+    document.addEventListener("keydown", (ev) => {
+      if (!ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+      if (!/^[1-9]$/.test(ev.key)) return;
+      const idx = Number(ev.key) - 1;
+      const tabs = Array.from(strip.querySelectorAll(".agy-tab"));
+      if (tabs[idx]) {
+        ev.preventDefault();
+        activateTabElement(tabs[idx], strip);
+      }
+    });
+  };
+  setupDelegatedTabstrip();
+
+  const bindTabInteractions = () => {
+    setupDelegatedTabstrip();
   };
 
   const renderPinnedTabs = (tabs) => {
@@ -3376,10 +3508,10 @@ function setupShellDropdownsAndProjects() {
     row.type = "button";
     row.setAttribute("data-testid", "sidebar-ssh-host-button");
     row.setAttribute("aria-label", "SSH: devbox");
-    row.className = "flex items-center justify-between w-full h-8 px-2 mb-1 rounded-lg text-xs text-secondary-foreground hover:bg-sidebar-muted hover:text-foreground transition-colors cursor-pointer bg-transparent border-0";
+    row.className = "flex items-center justify-between w-full h-8 px-2.5 mb-1 rounded-lg text-xs text-secondary-foreground hover:bg-sidebar-muted hover:text-foreground transition-colors cursor-pointer bg-transparent border-0";
     row.innerHTML =
       `<span class="inline-flex items-center gap-2 min-w-0 truncate">${TRUST_ICONS.computer}<span class="truncate">SSH: devbox</span></span>` +
-      `<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:#34d399;"></span>`;
+      `<span class="agy-sidebar-profile-chevron shrink-0 opacity-60" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>`;
     row.addEventListener("click", (ev) => {
       ev.preventDefault();
       renderRemoteTrustDialog();

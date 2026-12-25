@@ -134,8 +134,185 @@
       "border:1px solid var(--border,rgba(255,255,255,0.06));" +
       "box-shadow:0 12px 32px rgba(0,0,0,0.36);display:none;flex-direction:column;gap:2px;z-index:2147483010;" +
       "}" +
-      "#agy-account-menu .agy-menu-usage-loading{padding:8px 10px;font-size:12px;color:var(--agy-theme-fg-muted,#87888F);}";
+      "#agy-account-menu .agy-menu-submenu::before{content:'';position:absolute;top:-12px;bottom:-12px;width:18px;left:-14px;}" +
+      "#agy-account-menu .agy-menu-item-wrap:hover>.agy-menu-submenu,#agy-account-menu .agy-menu-item-wrap:focus-within>.agy-menu-submenu,#agy-account-menu .agy-menu-item-wrap[data-open='1']>.agy-menu-submenu{display:flex;}" +
+      "#agy-account-menu .agy-menu-submenu.agy-menu-usage-submenu{min-width:300px;width:max-content;max-width:min(420px,calc(100vw - 24px));max-height:min(72vh,520px);padding:8px;}" +
+      "#agy-account-menu .agy-menu-usage-loading,[data-agy-usage-popover='1'] .agy-menu-usage-loading{padding:8px 10px;font-size:12px;color:var(--agy-theme-fg-muted,#87888F);}" +
+      ".agy-usage-card{display:flex;flex-direction:column;gap:10px;padding:4px 6px;min-width:268px;box-sizing:border-box;}" +
+      ".agy-usage-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid var(--border,rgba(255,255,255,0.06));}" +
+      ".agy-usage-title{font-size:12px;font-weight:600;color:var(--agy-theme-fg,var(--foreground,#f3f4f6));}" +
+      ".agy-usage-plan{font-size:11px;font-weight:500;color:var(--agy-plan-ultra,#c58af9);}" +
+      ".agy-usage-row{display:flex;flex-direction:column;gap:4px;}" +
+      ".agy-usage-row-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;}" +
+      ".agy-usage-model{font-weight:500;color:var(--agy-theme-fg,var(--foreground,#f3f4f6));}" +
+      ".agy-usage-pct{font-size:11px;font-variant-numeric:tabular-nums;color:var(--agy-theme-fg-muted,var(--muted-foreground,#87888F));}" +
+      ".agy-usage-bar{width:100%;height:6px;border-radius:999px;background:var(--agy-m3-track,rgba(128,128,140,0.24));overflow:hidden;}" +
+      ".agy-usage-bar-fill{height:100%;border-radius:999px;background:var(--agy-theme-accent,var(--agy-m3-accent,#8ab4f8));transition:width 180ms ease;}" +
+      ".agy-usage-reset{font-size:11px;color:var(--agy-theme-fg-muted,var(--muted-foreground,#87888F));}" +
+      "[data-agy-usage-popover='1']{position:fixed;z-index:2147482010;min-width:300px;max-width:min(420px,calc(100vw - 24px));padding:8px;border-radius:12px;background:var(--card,var(--agy-theme-card,#131317));color:var(--agy-theme-fg,var(--foreground,#f3f4f6));border:1px solid var(--border,rgba(255,255,255,0.08));box-shadow:0 12px 36px rgba(0,0,0,0.36);font-family:'Google Sans','Roboto',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;box-sizing:border-box;}" +
+      "[data-agy-usage-popover='1'][hidden]{display:none !important;}";
     document.head.appendChild(style);
+  }
+
+  function formatResetTimer(sec) {
+    const n = Math.max(0, Math.floor(Number(sec) || 0));
+    const h = Math.floor(n / 3600);
+    const m = Math.floor((n % 3600) / 60);
+    if (h > 0) return "Resets in " + h + "h " + m + "m";
+    return "Resets in " + Math.max(1, m) + "m";
+  }
+
+  let cachedUsageData = null;
+  let cachedUsageAt = 0;
+
+  async function fetchLiveUsage(force) {
+    const now = Date.now();
+    if (!force && cachedUsageData && (now - cachedUsageAt) < 15000) {
+      return cachedUsageData;
+    }
+    const urls = ["/api/usage", "https://cantseegravity.env.int.eli.gift/api/usage"];
+    for (const u of urls) {
+      try {
+        const res = await fetch(u, { credentials: "include", cache: "no-store" });
+        if (!res.ok) continue;
+        const json = await res.json();
+        if (json && json.ok && Array.isArray(json.quotas)) {
+          cachedUsageData = json;
+          cachedUsageAt = Date.now();
+          return json;
+        }
+      } catch (_e) {}
+    }
+    return cachedUsageData;
+  }
+
+  function renderUsageCard(hostEl, data) {
+    if (!hostEl) return;
+    hostEl.textContent = "";
+    if (!data || !Array.isArray(data.quotas)) {
+      const loading = document.createElement("div");
+      loading.className = "agy-menu-usage-loading";
+      loading.textContent = "Usage unavailable";
+      hostEl.appendChild(loading);
+      return;
+    }
+    const card = document.createElement("div");
+    card.className = "agy-usage-card";
+
+    const header = document.createElement("div");
+    header.className = "agy-usage-header";
+    const title = document.createElement("span");
+    title.className = "agy-usage-title";
+    title.textContent = "Model Usage";
+    const plan = document.createElement("span");
+    plan.className = "agy-usage-plan";
+    plan.textContent = String(data.plan || "Ultra");
+    header.appendChild(title);
+    header.appendChild(plan);
+    card.appendChild(header);
+
+    for (const q of data.quotas) {
+      const pct = Math.max(0, Math.min(100, Math.round(Number(q.remaining_pct != null ? q.remaining_pct : 100))));
+      const row = document.createElement("div");
+      row.className = "agy-usage-row";
+
+      const rowHead = document.createElement("div");
+      rowHead.className = "agy-usage-row-head";
+      const model = document.createElement("span");
+      model.className = "agy-usage-model";
+      model.textContent = String(q.label || q.id || "Model");
+      const pctEl = document.createElement("span");
+      pctEl.className = "agy-usage-pct";
+      pctEl.textContent = pct + "%";
+      rowHead.appendChild(model);
+      rowHead.appendChild(pctEl);
+
+      const bar = document.createElement("div");
+      bar.className = "agy-usage-bar";
+      const fill = document.createElement("div");
+      fill.className = "agy-usage-bar-fill";
+      fill.style.width = pct + "%";
+      bar.appendChild(fill);
+
+      const reset = document.createElement("div");
+      reset.className = "agy-usage-reset";
+      reset.textContent = formatResetTimer(q.reset_in_seconds != null ? q.reset_in_seconds : data.reset_in_seconds);
+
+      row.appendChild(rowHead);
+      row.appendChild(bar);
+      row.appendChild(reset);
+      card.appendChild(row);
+    }
+
+    hostEl.appendChild(card);
+  }
+
+  function hydrateUsageHost(hostEl, force) {
+    if (!hostEl) return;
+    if (cachedUsageData && !force) {
+      renderUsageCard(hostEl, cachedUsageData);
+    }
+    fetchLiveUsage(force).then((data) => {
+      if (data && hostEl.isConnected) renderUsageCard(hostEl, data);
+    });
+  }
+
+  function bindTitlebarUsageClock() {
+    const clockBtn = document.getElementById("titlebar-history-button");
+    if (!clockBtn || clockBtn.dataset.csgUsagePopoverBound === "1") return;
+    clockBtn.dataset.csgUsagePopoverBound = "1";
+    ensureStyles();
+
+    let pop = document.querySelector('[data-agy-usage-popover="1"]');
+    if (!pop) {
+      pop = document.createElement("div");
+      pop.setAttribute("data-agy-usage-popover", "1");
+      pop.setAttribute("role", "dialog");
+      pop.setAttribute("aria-label", "Model Usage");
+      pop.hidden = true;
+      const host = document.createElement("div");
+      host.setAttribute("data-agy-usage-host", "titlebar-clock");
+      const loading = document.createElement("div");
+      loading.className = "agy-menu-usage-loading";
+      loading.textContent = "Loading usage...";
+      host.appendChild(loading);
+      pop.appendChild(host);
+      document.body.appendChild(pop);
+    }
+
+    function positionPop() {
+      const r = clockBtn.getBoundingClientRect();
+      pop.style.top = Math.max(8, Math.round(r.bottom + 6)) + "px";
+      pop.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + "px";
+      pop.style.left = "auto";
+    }
+
+    clockBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      const willOpen = pop.hidden;
+      pop.hidden = !willOpen;
+      clockBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      if (willOpen) {
+        positionPop();
+        hydrateUsageHost(pop.querySelector('[data-agy-usage-host="titlebar-clock"]'), true);
+      }
+    }, true);
+
+    document.addEventListener("click", (ev) => {
+      if (pop.hidden) return;
+      if (!pop.contains(ev.target) && !clockBtn.contains(ev.target)) {
+        pop.hidden = true;
+        clockBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && !pop.hidden) {
+        pop.hidden = true;
+        clockBtn.setAttribute("aria-expanded", "false");
+      }
+    });
   }
 
   function mountProfileDropdown(triggerEl, opts) {
@@ -377,6 +554,18 @@
       );
       const usageBtn = usageRow.querySelector("button.agy-menu-item");
       if (usageBtn) usageBtn.setAttribute("data-testid", "account-menu-usage-button");
+      const usageHost = usageRow.querySelector('[data-agy-usage-host="sidebar-menu"]');
+      usageRow.addEventListener("mouseenter", () => {
+        if (usageBtn) usageBtn.setAttribute("aria-expanded", "true");
+        hydrateUsageHost(usageHost, false);
+      });
+      usageRow.addEventListener("mouseleave", () => {
+        if (usageBtn) usageBtn.setAttribute("aria-expanded", "false");
+      });
+      usageRow.addEventListener("focusin", () => {
+        if (usageBtn) usageBtn.setAttribute("aria-expanded", "true");
+        hydrateUsageHost(usageHost, false);
+      });
       list1.appendChild(usageRow);
 
       list1.appendChild(makeSubmenuRow(
@@ -519,10 +708,16 @@
   }
 
   window.csgMountProfileDropdown = mountProfileDropdown;
+  window.csgFetchUsage = fetchLiveUsage;
+  window.csgRenderUsageCard = renderUsageCard;
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => { mountProfileDropdown(); });
+    document.addEventListener("DOMContentLoaded", () => {
+      mountProfileDropdown();
+      bindTitlebarUsageClock();
+    });
   } else {
     mountProfileDropdown();
+    bindTitlebarUsageClock();
   }
 })();

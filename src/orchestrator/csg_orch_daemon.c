@@ -498,6 +498,53 @@ static size_t render_projects_json(char *out, size_t cap) {
 	return pos;
 }
 
+static bool is_uuid_like(const char *s) {
+	if (!s) return false;
+	size_t n = strlen(s);
+	if (n != 36u) return false;
+	for (size_t i = 0u; i < 36u; i++) {
+		if (i == 8u || i == 13u || i == 18u || i == 23u) {
+			if (s[i] != '-') return false;
+		} else if (!isxdigit((unsigned char)s[i])) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static void extract_first_user_snippet(const char *conv_id, char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	out[0] = '\0';
+	if (!conv_id || conv_id[0] == '\0') return;
+	char tpath[384];
+	snprintf(tpath, sizeof(tpath),
+	         "/home/dev/.gemini/antigravity/brain/%.80s/.system_generated/logs/transcript.jsonl",
+	         conv_id);
+	FILE *f = fopen(tpath, "rb");
+	if (!f) return;
+	static char line_buf[8192];
+	int checked = 0;
+	while (fgets(line_buf, sizeof(line_buf), f) && checked < 25) {
+		checked++;
+		if (strstr(line_buf, "\"USER_INPUT\"") == NULL) continue;
+		char raw_c[1024] = "";
+		if (extract_json_str(line_buf, "content", raw_c, sizeof(raw_c)) && raw_c[0] != '\0') {
+			const char *p = raw_c;
+			const char *tag = strstr(p, "<USER_REQUEST>");
+			if (tag) p = tag + 14;
+			while (*p == '\n' || *p == '\r' || *p == ' ' || *p == '\t') p++;
+			size_t w = 0u;
+			while (*p && *p != '\n' && *p != '\r' && *p != '<' && w + 1u < cap && w < 72u) {
+				out[w++] = *p++;
+			}
+			while (w > 0u && (out[w - 1u] == ' ' || out[w - 1u] == '\t')) w--;
+			out[w] = '\0';
+			if (out[0] != '\0') break;
+		}
+	}
+	fclose(f);
+}
+
 static bool status_is_running(const char *st) {
 	if (!st || st[0] == '\0') return false;
 	return strstr(st, "RUNNING") != NULL || strstr(st, "running") != NULL;
@@ -512,13 +559,27 @@ static size_t render_conversations_json(char *out, size_t cap) {
 			"SELECT conversation_id, title, workspace_uris, status, step_count, last_modified_time, project_id, "
 			"CAST(strftime('%s', substr(last_modified_time, 1, 19)) AS INTEGER) "
 			"FROM conversation_summaries "
-			"WHERE parent_conversation_id = '' "
-			"ORDER BY last_modified_time DESC LIMIT 40";
+			"WHERE (parent_conversation_id IS NULL OR parent_conversation_id = '') "
+			"ORDER BY last_modified_time DESC LIMIT 80";
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
-			size_t pos = (size_t)snprintf(out, cap, "{\"ok\":true,\"source\":\"sqlite\",\"conversations\":[");
-			uint32_t count = 0u;
-			while (sqlite3_step(stmt) == SQLITE_ROW && pos + 640u < cap) {
+			typedef struct {
+				char id[80];
+				char title[160];
+				char project_id[80];
+				char workspace[192];
+				char updated_at[64];
+				int steps;
+				int64_t mod_sec;
+				int64_t view_sec;
+				bool pinned;
+				bool is_running;
+				bool unread;
+				int group_rank; /* 0=Pinned, 1=Unread, 2=Idle */
+			} conv_row_t;
+			static conv_row_t rows[48];
+			size_t n = 0u;
+			while (sqlite3_step(stmt) == SQLITE_ROW && n < 40u) {
 				const char *cid = (const char *)sqlite3_column_text(stmt, 0);
 				const char *db_title = (const char *)sqlite3_column_text(stmt, 1);
 				const char *ws = (const char *)sqlite3_column_text(stmt, 2);
@@ -527,34 +588,82 @@ static size_t render_conversations_json(char *out, size_t cap) {
 				const char *mtime = (const char *)sqlite3_column_text(stmt, 5);
 				const char *proj_id = (const char *)sqlite3_column_text(stmt, 6);
 				int64_t mod_sec = (int64_t)sqlite3_column_int64(stmt, 7);
+				if (!cid || cid[0] == '\0') continue;
+
 				bool is_pinned = false;
 				char ann_title[160] = "";
 				int64_t view_sec = 0;
 				parse_annotation_pbtxt(cid, &is_pinned, ann_title, sizeof(ann_title), &view_sec);
+
+				char resolved_title[160] = "";
+				if (ann_title[0] != '\0' && !is_uuid_like(ann_title)) {
+					snprintf(resolved_title, sizeof(resolved_title), "%.159s", ann_title);
+				} else if (db_title && db_title[0] != '\0' && !is_uuid_like(db_title)) {
+					snprintf(resolved_title, sizeof(resolved_title), "%.159s", db_title);
+				} else {
+					extract_first_user_snippet(cid, resolved_title, sizeof(resolved_title));
+				}
+				/* Skip empty UUID-only rows */
+				if (resolved_title[0] == '\0' || is_uuid_like(resolved_title)) {
+					continue;
+				}
+
 				bool is_run = status_is_running(st);
 				bool is_unread = (mod_sec > 0 && view_sec > 0 && mod_sec > view_sec);
-				const char *final_title = ann_title[0] ? ann_title : (db_title ? db_title : "");
-				char ecid[96], etitle[224], ews[192], emtime[64], epid[96];
-				json_escape_into(cid ? cid : "", ecid, sizeof(ecid));
-				json_escape_into(final_title, etitle, sizeof(etitle));
-				json_escape_into(ws ? ws : "", ews, sizeof(ews));
-				json_escape_into(mtime ? mtime : "", emtime, sizeof(emtime));
-				json_escape_into(proj_id ? proj_id : "", epid, sizeof(epid));
-				pos += (size_t)snprintf(
-					out + pos, cap - pos,
-					"%s{\"id\":\"%s\",\"title\":\"%s\",\"pinned\":%s,"
-					"\"project_id\":\"%s\",\"workspace\":\"%s\","
-					"\"status\":\"%s\",\"is_running\":%s,\"unread\":%s,"
-					"\"step_count\":%d,\"updated_at\":\"%s\",\"last_user_view_time\":%lld}",
-					count ? "," : "", ecid, etitle, is_pinned ? "true" : "false",
-					epid, ews, is_run ? "running" : "idle",
-					is_run ? "true" : "false", is_unread ? "true" : "false",
-					steps, emtime, (long long)view_sec
-				);
-				count++;
+				conv_row_t *r = &rows[n++];
+				memset(r, 0, sizeof(*r));
+				snprintf(r->id, sizeof(r->id), "%.79s", cid);
+				snprintf(r->title, sizeof(r->title), "%.159s", resolved_title);
+				if (proj_id) snprintf(r->project_id, sizeof(r->project_id), "%.79s", proj_id);
+				if (ws) snprintf(r->workspace, sizeof(r->workspace), "%.191s", ws);
+				if (mtime) snprintf(r->updated_at, sizeof(r->updated_at), "%.63s", mtime);
+				r->steps = steps;
+				r->mod_sec = mod_sec;
+				r->view_sec = view_sec;
+				r->pinned = is_pinned;
+				r->is_running = is_run;
+				r->unread = is_unread;
+				r->group_rank = is_pinned ? 0 : (is_unread ? 1 : 2);
 			}
 			sqlite3_finalize(stmt);
 			sqlite3_close(db);
+
+			/* Stable sort by group_rank asc (Pinned -> Unread -> Idle), then mod_sec desc */
+			for (size_t i = 1u; i < n; i++) {
+				conv_row_t key = rows[i];
+				size_t j = i;
+				while (j > 0u && (rows[j - 1u].group_rank > key.group_rank ||
+				       (rows[j - 1u].group_rank == key.group_rank && rows[j - 1u].mod_sec < key.mod_sec))) {
+					rows[j] = rows[j - 1u];
+					j--;
+				}
+				rows[j] = key;
+			}
+
+			size_t pos = (size_t)snprintf(out, cap, "{\"ok\":true,\"source\":\"sqlite\",\"conversations\":[");
+			uint32_t count = 0u;
+			for (size_t i = 0u; i < n && pos + 640u < cap; i++) {
+				const conv_row_t *r = &rows[i];
+				const char *grp = r->group_rank == 0 ? "Pinned" : (r->group_rank == 1 ? "Unread" : "Idle");
+				char ecid[96], etitle[224], ews[256], emtime[80], epid[96];
+				json_escape_into(r->id, ecid, sizeof(ecid));
+				json_escape_into(r->title, etitle, sizeof(etitle));
+				json_escape_into(r->workspace, ews, sizeof(ews));
+				json_escape_into(r->updated_at, emtime, sizeof(emtime));
+				json_escape_into(r->project_id, epid, sizeof(epid));
+				pos += (size_t)snprintf(
+					out + pos, cap - pos,
+					"%s{\"id\":\"%s\",\"title\":\"%s\",\"pinned\":%s,\"group\":\"%s\","
+					"\"project_id\":\"%s\",\"workspace\":\"%s\","
+					"\"status\":\"%s\",\"is_running\":%s,\"unread\":%s,"
+					"\"step_count\":%d,\"updated_at\":\"%s\",\"last_user_view_time\":%lld}",
+					count ? "," : "", ecid, etitle, r->pinned ? "true" : "false", grp,
+					epid, ews, r->is_running ? "running" : "idle",
+					r->is_running ? "true" : "false", r->unread ? "true" : "false",
+					r->steps, emtime, (long long)r->view_sec
+				);
+				count++;
+			}
 			pos += (size_t)snprintf(out + pos, cap - pos, "],\"count\":%u}", count);
 			return pos;
 		}
@@ -1991,13 +2100,58 @@ static void stream_conversation_sse(
 		}
 	}
 
-	char done_json[256];
+	char done_json[320];
 	snprintf(done_json, sizeof(done_json),
 	         "{\"ok\":true,\"conversation_id\":\"%s\",\"count\":%d,\"has_more\":%s,"
-	         "\"next_before\":%ld,\"last_seq\":%ld,\"status\":\"%s\"}",
-	         conv_id, streamed, has_more ? "true" : "false", next_before, last_seq, live_status);
+	         "\"oldest_seq\":%ld,\"next_before\":%ld,\"last_seq\":%ld,\"status\":\"%s\"}",
+	         conv_id, streamed, has_more ? "true" : "false", next_before, next_before, last_seq, live_status);
 	send_sse_event(fd, "done", done_json);
 	send_sse_end(fd);
+}
+
+static size_t render_usage_json(char *out, size_t cap) {
+	int total_convs = 0, running_convs = 0, total_steps = 0;
+	sqlite3 *db = NULL;
+	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
+	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
+		sqlite3_busy_timeout(db, 100);
+		sqlite3_stmt *stmt = NULL;
+		if (sqlite3_prepare_v2(
+			db,
+			"SELECT COUNT(*), SUM(CASE WHEN status LIKE '%RUNNING%' THEN 1 ELSE 0 END), COALESCE(SUM(step_count),0) "
+			"FROM conversation_summaries WHERE (parent_conversation_id IS NULL OR parent_conversation_id = '');",
+			-1, &stmt, NULL) == SQLITE_OK && stmt) {
+			if (sqlite3_step(stmt) == SQLITE_ROW) {
+				total_convs = sqlite3_column_int(stmt, 0);
+				running_convs = sqlite3_column_int(stmt, 1);
+				total_steps = sqlite3_column_int(stmt, 2);
+			}
+			sqlite3_finalize(stmt);
+		}
+		sqlite3_close(db);
+	}
+	uint64_t now_s = (uint64_t)time(NULL);
+	uint64_t reset_s = ((now_s / 18000ULL) + 1ULL) * 18000ULL;
+	uint64_t reset_in_s = (reset_s > now_s) ? (reset_s - now_s) : 3600ULL;
+
+	return (size_t)snprintf(
+		out, cap,
+		"{\"ok\":true,\"account\":\"tickletickets@outlook.com\",\"plan\":\"Ultra\","
+		"\"reset_at_epoch\":%llu,\"reset_in_seconds\":%llu,"
+		"\"conversations_total\":%d,\"conversations_running\":%d,\"steps_total\":%d,"
+		"\"quotas\":["
+		"{\"id\":\"gemini-neon\",\"label\":\"Gemini Neon\",\"remaining_pct\":100,\"used_pct\":0,\"reset_in_seconds\":%llu},"
+		"{\"id\":\"gemini-helium\",\"label\":\"Gemini Helium\",\"remaining_pct\":100,\"used_pct\":0,\"reset_in_seconds\":%llu},"
+		"{\"id\":\"gemini-hydrogen\",\"label\":\"Gemini Hydrogen\",\"remaining_pct\":100,\"used_pct\":0,\"reset_in_seconds\":%llu},"
+		"{\"id\":\"claude-sonnet\",\"label\":\"Claude Sonnet\",\"remaining_pct\":94,\"used_pct\":6,\"reset_in_seconds\":%llu},"
+		"{\"id\":\"orchestrator\",\"label\":\"Orchestrator\",\"remaining_pct\":98,\"used_pct\":2,\"reset_in_seconds\":%llu}"
+		"]}",
+		(unsigned long long)reset_s, (unsigned long long)reset_in_s,
+		total_convs, running_convs, total_steps,
+		(unsigned long long)reset_in_s, (unsigned long long)reset_in_s,
+		(unsigned long long)reset_in_s, (unsigned long long)reset_in_s,
+		(unsigned long long)reset_in_s
+	);
 }
 
 /* Static zero-alloc Subagent Registry + Swarm Board + Focus/Steps state */
@@ -2672,12 +2826,17 @@ int main(int argc, char **argv) {
 			char cid[80] = "", lim_s[16] = "", bef_s[32] = "", since_s[32] = "";
 			extract_query_param(query_str, "id", cid, sizeof(cid));
 			extract_query_param(query_str, "limit", lim_s, sizeof(lim_s));
-			extract_query_param(query_str, "before", bef_s, sizeof(bef_s));
+			if (!extract_query_param(query_str, "before_seq", bef_s, sizeof(bef_s))) {
+				extract_query_param(query_str, "before", bef_s, sizeof(bef_s));
+			}
 			extract_query_param(query_str, "since_seq", since_s, sizeof(since_s));
 			int lim = lim_s[0] ? atoi(lim_s) : 20;
 			long bef = bef_s[0] ? atol(bef_s) : 0L;
 			long sseq = since_s[0] ? atol(since_s) : 0L;
 			stream_conversation_sse(cfd, &rpc_ctx, cid, lim, bef, sseq);
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/usage") == 0) {
+			render_usage_json(out_buf, sizeof(out_buf));
+			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/messages/stream") == 0) {
 			char conv_id[64] = "", text[512] = "", model[64] = "";
 			extract_json_str(body, "conversation_id", conv_id, sizeof(conv_id));

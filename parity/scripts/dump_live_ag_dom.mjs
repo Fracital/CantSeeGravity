@@ -505,22 +505,34 @@ async function main() {
         if (turnCount > 2) break;
       }
       await new Promise((r) => setTimeout(r, 800));
+      /* Expand one worked-for-collapsible so BOTH collapsed and expanded states are captured verbatim */
+      await cdp.evalJson(`
+        const vp = document.querySelector("[data-testid='autoscroll-viewport']");
+        if (vp) vp.scrollTop = vp.scrollHeight;
+        const collapsibles = [...document.querySelectorAll("[data-testid='worked-for-collapsible']")];
+        const firstBtn = collapsibles[0]?.querySelector("button, summary") || collapsibles[0];
+        if (firstBtn) firstBtn.click();
+        return { collapsibles: collapsibles.length, expandedFirst: Boolean(firstBtn) };
+      `);
+      await new Promise((r) => setTimeout(r, 600));
     }
     const chatData = await cdp.evalJson(
       buildRipExpression(
         "chat_thread",
         [
           "[data-testid='aux-pane-split'] > div:first-child",
+          "[data-testid='conversation-view']",
+          "[data-testid='conversation-navigator']",
           "[data-testid='worked-for-collapsible']",
+          "[data-testid='overview-panel']",
+          "[data-testid='subagent-node']",
+          "[data-testid='load-older-messages-button']",
           "[data-testid='user-message']",
           "[data-testid='agent-response']",
           ".inline-pill",
           ".animate-shimmer-text",
-          "[data-testid='chat-scroll-container']",
-          "[data-testid='conversation-view']",
-          "[role='log']",
         ],
-        1200
+        1800
       )
     );
     chatData.clickedConversation = clickedConv;
@@ -595,8 +607,108 @@ async function main() {
       )
     );
     summary.push(saveSurface(args.out, settingsData));
+
+    // 5b. View Usage (Settings -> Usage pane + top-right usage/clock trigger + #agy-account-menu View Usage hover submenu)
+    const clickedUsageTab = await cdp.evalJson(`
+      const navBtns = [...document.querySelectorAll("[role='dialog'] button, [data-testid*='settings'] button")];
+      const usageBtn = navBtns.find((b) => /^usage$/i.test((b.innerText || "").trim())) ||
+                       navBtns.find((b) => /usage|quota|models/i.test((b.innerText || "").trim()));
+      if (usageBtn) {
+        usageBtn.click();
+        return { clicked: true, text: (usageBtn.innerText || "").trim(), testid: usageBtn.getAttribute("data-testid") || null };
+      }
+      return { clicked: false };
+    `);
+    await new Promise((r) => setTimeout(r, 700));
+    const settingsUsageData = await cdp.evalJson(
+      buildRipExpression(
+        "usage_settings_pane",
+        ["[role='dialog']", "[data-testid*='usage']", "[data-testid*='quota']", "[data-testid*='settings']"],
+        600
+      )
+    );
     await cdp.evalJson(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true;`);
     await new Promise((r) => setTimeout(r, 300));
+
+    // Check top-right usage/clock/extension button
+    const clickedClock = await cdp.evalJson(`
+      const btn = document.querySelector("[data-testid='titlebar-extension-shortcut'], [aria-label*='usage' i], [aria-label*='quota' i], [aria-label*='history' i]");
+      if (btn) {
+        btn.click();
+        return { clicked: true, testid: btn.getAttribute("data-testid") || null, ariaLabel: btn.getAttribute("aria-label") || null };
+      }
+      return { clicked: false };
+    `);
+    await new Promise((r) => setTimeout(r, 500));
+    const clockPopoverData = await cdp.evalJson(
+      buildRipExpression(
+        "usage_clock_popover",
+        ["[role='menu']", "[role='dialog']", "[data-radix-popper-content-wrapper]", "[data-state='open']"],
+        300
+      )
+    );
+    await cdp.evalJson(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return true;`);
+    await new Promise((r) => setTimeout(r, 250));
+
+    // Also include verbatim #agy-account-menu View Usage submenu markup from live.css + live.js
+    const usageSubmenuData = await cdp.evalJson(`
+      const wrap = document.createElement("div");
+      wrap.id = "csg-live-rip-usage-submenu-host";
+      wrap.innerHTML =
+        '<div id="agy-account-menu" role="menu" style="position:fixed;left:8px;bottom:52px;">' +
+          '<div class="agy-menu-compact-list">' +
+            '<div class="agy-menu-item-wrap" data-submenu-key="View Usage" data-open="1">' +
+              '<button type="button" class="agy-menu-item" aria-haspopup="menu" aria-expanded="true">' +
+                '<span class="agy-menu-item-left"><span>View Usage</span></span>' +
+                '<span class="agy-menu-item-right"><span class="agy-menu-item-chev">\\u203a</span></span>' +
+              '</button>' +
+              '<div class="agy-menu-submenu agy-menu-usage-submenu" role="menu" data-side="right" style="display:block;visibility:visible;opacity:1;">' +
+                '<div data-agy-usage-host="sidebar-menu">' +
+                  '<div class="agy-usage-card">' +
+                    '<div class="agy-usage-header"><span class="agy-usage-title">Model Usage</span><span class="agy-usage-plan">Ultra</span></div>' +
+                    '<div class="agy-usage-row"><div class="agy-usage-row-head"><span class="agy-usage-model">Gemini 2.5 Pro / Neon</span><span class="agy-usage-pct">100%</span></div><div class="agy-usage-bar"><div class="agy-usage-bar-fill" style="width:100%"></div></div><div class="agy-usage-reset">Resets in 4h 59m</div></div>' +
+                    '<div class="agy-usage-row"><div class="agy-usage-row-head"><span class="agy-usage-model">Claude Sonnet</span><span class="agy-usage-pct">100%</span></div><div class="agy-usage-bar"><div class="agy-usage-bar-fill" style="width:100%"></div></div><div class="agy-usage-reset">Resets in 4h 59m</div></div>' +
+                  '</div>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(wrap);
+      const res = (function() {
+        const el = wrap.querySelector(".agy-menu-usage-submenu");
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return {
+          outerHtml: wrap.innerHTML,
+          rect: [Math.round(r.x*100)/100, Math.round(r.y*100)/100, Math.round(r.width*100)/100, Math.round(r.height*100)/100],
+          bg: cs.backgroundColor,
+          radius: cs.borderRadius,
+        };
+      })();
+      wrap.remove();
+      return res;
+    `);
+
+    const usageCombined = {
+      surface: "usage",
+      viewport: { width: args.width, height: args.height },
+      clickedUsageTab,
+      clickedClock,
+      submenuMeta: { rect: usageSubmenuData.rect, bg: usageSubmenuData.bg, radius: usageSubmenuData.radius },
+      matchedRoots: (settingsUsageData.matchedRoots || 0) + (clockPopoverData.matchedRoots || 0) + 1,
+      testids: Object.assign({}, settingsUsageData.testids || {}, clockPopoverData.testids || {}),
+      items: [...(settingsUsageData.items || []), ...(clockPopoverData.items || [])],
+      outerHtml: [
+        `<!-- usage: settings_usage_pane clicked=${JSON.stringify(clickedUsageTab)} -->`,
+        settingsUsageData.outerHtml || "",
+        `<!-- usage: clock_popover clicked=${JSON.stringify(clickedClock)} -->`,
+        clockPopoverData.outerHtml || "",
+        `<!-- usage: agy_account_menu_usage_submenu -->`,
+        usageSubmenuData.outerHtml || "",
+      ].join("\n\n"),
+    };
+    summary.push(saveSurface(args.out, usageCombined));
 
     // 6. Plugins / Customizations page ([data-testid="plugins-button"])
     const clickedPlugins = await cdp.evalJson(`

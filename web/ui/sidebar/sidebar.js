@@ -249,8 +249,21 @@ export function mountSidebar(container, initialData = {}) {
       .join("");
   }
 
+  const STANDALONE_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
   function renderRowList(sectionKey) {
-    const items = state.rows.filter((r) => r.section === sectionKey && !r.archived);
+    const items = state.rows.filter(
+      (r) =>
+        r &&
+        r.section === sectionKey &&
+        !r.archived &&
+        !r.is_subagent &&
+        !r.isSubagent &&
+        !r.parent_conversation_id &&
+        !r.parentConversationId &&
+        r.title &&
+        !STANDALONE_UUID_RE.test(String(r.title).trim())
+    );
     if (items.length === 0) {
       return `<div class="px-2 py-2 text-xs text-muted-foreground select-none" data-empty-section="${sectionKey}">No ${sectionKey} conversations</div>`;
     }
@@ -1164,10 +1177,25 @@ if (typeof document !== "undefined") {
         return Number.isFinite(ms) ? Math.floor(ms) : 0;
       };
 
+      const UUID_TITLE_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
       const normalizeRow = (c) => {
         if (!c || typeof c !== "object") return null;
+        if (
+          c.is_subagent ||
+          c.isSubagent ||
+          c.parent_conversation_id ||
+          c.parentConversationId ||
+          c.parent_id ||
+          c.parentId ||
+          c.kind === "subagent" ||
+          c.type === "subagent"
+        ) {
+          return null;
+        }
         const id = String(c.conversation_id || c.id || "").trim();
-        const title = String(c.title || c.name || id || "Conversation").trim();
+        const title = String(c.title || c.name || "").trim();
+        if (!title || UUID_TITLE_RE.test(title)) return null;
         const rawTs = c.last_modified_time ?? c.updated_at ?? c.updated ?? c.timestamp ?? "";
         const tsMs = parseEpochMs(rawTs);
         const stStr = String(c.status || c.run_status || "").toLowerCase();

@@ -137,7 +137,85 @@ export function mountSettingsModal(rootEl, opts = {}) {
       { id: "dev-devbox", name: "devbox", platform: "Linux x86_64", lastSeen: "Connected", active: true },
     ],
     usage: opts.usage || defaultUsageData(),
+    usageLoaded: false,
+    usageLoading: false,
+    usageLiveStats: null,
   };
+
+  function formatResetCountdown(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    if (s <= 0) return "Ready";
+    const d = Math.floor(s / 86400);
+    const h = Math.floor((s % 86400) / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    if (d > 0) return `${d}d ${h}h`;
+    if (h > 0) return `${h}h ${m}m`;
+    return `${Math.max(1, m)}m`;
+  }
+
+  function resolveUsageApiUrl() {
+    if (typeof window !== "undefined") {
+      const h = window.location && window.location.hostname;
+      if (h === "cantseegravity.int.eli.gift") {
+        return "https://cantseegravity.env.int.eli.gift/api/usage";
+      }
+    }
+    return "/api/usage";
+  }
+
+  function applyLiveUsagePayload(data) {
+    if (!data || !data.ok) return;
+    const accountEmail = data.account || (state.usage.primary && state.usage.primary.email) || "tickletickets@outlook.com";
+    const planLabel = data.plan ? (String(data.plan).includes("Google") ? String(data.plan) : `Google AI ${data.plan}`) : "Google AI Ultra";
+    const quotas = Array.isArray(data.quotas) ? data.quotas : [];
+    const models = quotas.map((q) => {
+      const pct = Number.isFinite(Number(q.remaining_pct)) ? Math.max(0, Math.min(100, Number(q.remaining_pct))) : 100;
+      const resetSec = q.reset_in_seconds !== undefined ? q.reset_in_seconds : data.reset_in_seconds;
+      return {
+        modelId: String(q.id || q.label || "model"),
+        displayName: String(q.label || q.id || "Model"),
+        tier: planLabel,
+        remainingPct: pct,
+        usedPct: Number.isFinite(Number(q.used_pct)) ? Number(q.used_pct) : Math.max(0, 100 - pct),
+        resetIn: formatResetCountdown(resetSec),
+        resetSeconds: Number(resetSec) || 0,
+        bankedReset: false,
+        isNew: false,
+      };
+    });
+    if (state.usage.primary) {
+      state.usage.primary.email = accountEmail;
+      state.usage.primary.planTier = planLabel;
+      if (models.length > 0) state.usage.primary.models = models;
+    }
+    state.usageLiveStats = {
+      conversationsTotal: Number(data.conversations_total) || 0,
+      conversationsRunning: Number(data.conversations_running) || 0,
+      stepsTotal: Number(data.steps_total) || 0,
+      resetIn: formatResetCountdown(data.reset_in_seconds),
+      resetAtEpoch: Number(data.reset_at_epoch) || 0,
+    };
+  }
+
+  async function fetchLiveUsage(force = false) {
+    if ((!force && state.usageLoaded) || typeof fetch !== "function" || opts.disableFetch) return;
+    state.usageLoaded = true;
+    state.usageLoading = true;
+    if (state.open && state.activeTab === "usage") render();
+    try {
+      const primaryUrl = resolveUsageApiUrl();
+      let resp = await fetch(primaryUrl, { credentials: "include" }).catch(() => null);
+      if ((!resp || !resp.ok) && primaryUrl !== "/api/usage") {
+        resp = await fetch("/api/usage", { credentials: "same-origin" }).catch(() => null);
+      }
+      if (resp && resp.ok) {
+        const data = await resp.json();
+        applyLiveUsagePayload(data);
+      }
+    } catch {}
+    state.usageLoading = false;
+    if (state.open && state.activeTab === "usage") render();
+  }
 
   function openQrSyncModal(mode) {
     if (typeof window !== "undefined") {
@@ -294,34 +372,49 @@ export function mountSettingsModal(rootEl, opts = {}) {
   }
 
   function renderUsagePane(pane) {
+    if (!state.usageLoaded && !opts.disableFetch) {
+      fetchLiveUsage(false);
+    }
     const u = state.usage;
     const primary = u.primary;
     const pool = u.rotationPool;
+    const stats = state.usageLiveStats;
+    const circumference = 81.68140899333463;
     const rowsHtml = (primary ? primary.models : [])
       .map((m) => {
-        const col = quotaColor(m.remainingPct);
-        const dash = ((m.remainingPct / 100) * 62.83).toFixed(1);
+        const pct = Math.max(0, Math.min(100, Number(m.remainingPct) || 0));
+        const offset = (circumference * (1 - pct / 100)).toFixed(2);
+        const strokeCls = pct >= 50 ? "stroke-green-500 dark:stroke-green-600" : pct >= 15 ? "stroke-amber-500" : "stroke-red-500";
+        const barCol = quotaColor(pct);
+        const emailText = primary ? primary.email : "tickletickets@outlook.com";
+        const descText = pct >= 100
+          ? `Your quota is full, next refresh in ${m.resetIn}. ${emailText}: ${Math.round(pct)}%`
+          : `${Math.round(pct)}% remaining, next refresh in ${m.resetIn}. ${emailText}`;
         return `
-          <div class="csg-settings-row">
-            <div style="flex:1;min-width:0;">
-              <div style="font-size:13px;font-weight:500;color:var(--foreground);">
-                ${m.displayName}
-                ${m.isNew ? '<span style="color:#6a9fcb;font-size:11px;margin-left:6px;">New</span>' : ""}
+          <div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
+            <div class="min-w-0 flex-1 flex flex-col gap-0.5">
+              <div class="flex min-w-0 items-center gap-1.5">
+                <span class="min-w-0"><span>${m.displayName}</span></span>
+                ${m.isNew ? '<span class="text-xs" style="color:#6a9fcb;">New</span>' : ""}
               </div>
-              <div style="font-size:12px;color:var(--muted-foreground);margin-top:2px;">
-                Next refresh in ${m.resetIn} &middot; ${primary.email}
-              </div>
-              <div style="height:4px;border-radius:2px;background:var(--muted);margin-top:8px;overflow:hidden;">
-                <div style="height:100%;width:${m.remainingPct}%;background:${col};"></div>
+              <span class="text-sm text-muted-foreground whitespace-pre-wrap">${descText}</span>
+              <div class="w-full h-1 rounded-full overflow-hidden mt-1" style="background:var(--muted);">
+                <div style="height:100%;width:${pct}%;background:${barCol};transition:width 200ms ease;"></div>
               </div>
             </div>
-            <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
-              <span style="font-size:13px;font-weight:500;color:var(--foreground);">${Math.round(m.remainingPct)}%</span>
-              <svg class="csg-quota-ring" viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="12" r="10" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2.5"></circle>
-                <circle cx="12" cy="12" r="10" fill="none" stroke="${col}" stroke-width="2.5" stroke-dasharray="${dash} 62.83" transform="rotate(-90 12 12)"></circle>
-              </svg>
-              ${m.bankedReset ? `<button type="button" class="csg-select-pill" data-action="claim-reset" data-model="${m.modelId}">Claim Reset</button>` : ""}
+            <div class="shrink-0">
+              <div class="flex flex-row items-center gap-3 flex-shrink-0 w-24 justify-end">
+                <span class="font-semibold text-foreground text-right">${Math.round(pct)}%</span>
+                <div class="relative w-8 h-8 flex-shrink-0">
+                  <div class="relative rounded-full bg-muted/20 dark:bg-muted/10 flex items-center justify-center flex-shrink-0 w-full h-full">
+                    <svg aria-hidden="true" viewBox="0 0 32 32" shape-rendering="geometricPrecision" class="w-full h-full transform -rotate-90">
+                      <circle cx="16" cy="16" r="13" fill="transparent" stroke="currentColor" stroke-opacity="0.4" class="text-muted-foreground" stroke-width="3"></circle>
+                      <circle cx="16" cy="16" r="13" fill="transparent" class="${strokeCls}" stroke-width="4" stroke-dasharray="${circumference}" stroke-dashoffset="${offset}" stroke-linecap="butt"></circle>
+                    </svg>
+                  </div>
+                </div>
+                ${m.bankedReset ? `<button type="button" class="csg-select-pill" data-action="claim-reset" data-model="${m.modelId}">Claim Reset</button>` : ""}
+              </div>
             </div>
           </div>`;
       })
@@ -330,66 +423,121 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const poolHtml = pool.accounts
       .map(
         (a) => `
-        <div class="csg-settings-row">
-          <div>
-            <div style="font-size:13px;font-weight:500;color:var(--foreground);">${a.email} <span class="csg-design-badge">${a.label}</span></div>
-            <div style="font-size:12px;color:var(--muted-foreground);">State: ${a.state} &middot; Requests: ${a.requests} &middot; Errors: ${a.errors}</div>
+        <div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
+          <div class="min-w-0 flex-1 flex flex-col gap-0.5">
+            <div class="text-sm font-medium text-foreground">${a.email} <span class="text-xs text-muted-foreground">(${a.label})</span></div>
+            <div class="text-sm text-muted-foreground">State: ${a.state} &middot; Requests: ${a.requests} &middot; Errors: ${a.errors}</div>
           </div>
-          <button type="button" class="csg-select-pill" data-action="set-primary" data-account-id="${a.id}">Set Primary</button>
+          <button type="button" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 text-base rounded-md gap-1.5 px-2.5" data-action="set-primary" data-account-id="${a.id}">Set Primary</button>
         </div>`
       )
       .join("");
 
+    const liveActivityLine = stats
+      ? `Active conversations: ${stats.conversationsRunning} running / ${stats.conversationsTotal} total &middot; ${stats.stepsTotal.toLocaleString()} steps &middot; Next reset in ${stats.resetIn}`
+      : "Manage your plan, model quota, and credits.";
+
     return `
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
-        <h2 class="m-0 text-xl font-medium text-foreground" style="font-size:20px;line-height:28px;">${pane.title}</h2>
-        <button type="button" aria-label="Refresh quota and credits data" data-action="usage-refresh"
-          data-role="settings-account-refresh-button"
-          class="agy-button agy-button-icon-lg inline-flex items-center justify-center rounded-lg h-7 w-7 text-muted-foreground hover:text-foreground">
-          ${svgIcon("refresh", 16)}
-        </button>
+      <div class="flex flex-col gap-2 w-full mb-2 bg-transparent">
+        <div class="flex justify-between items-start gap-4 w-full bg-transparent pr-8 lg:pr-0">
+          <div class="flex-1 flex flex-col gap-1 min-w-0 bg-transparent">
+            <h2 class="text-2xl m-0 font-medium truncate text-foreground flex items-center gap-1.5">
+              <span>${pane.title}</span>
+              <span class="shrink-0">
+                <button type="button" aria-label="Refresh quota and credits data" data-action="usage-refresh"
+                  data-role="settings-account-refresh-button"
+                  class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary h-7 w-7 shrink-0 rounded-lg">
+                  ${svgIcon("refresh", 20, state.usageLoading ? "animate-spin" : "")}
+                </button>
+              </span>
+            </h2>
+            <div class="text-muted-foreground bg-transparent">${liveActivityLine}</div>
+          </div>
+        </div>
       </div>
-      <div style="font-size:13px;color:var(--muted-foreground);margin-bottom:24px;">${pane.subtitle}</div>
 
-      <h3 style="font-size:14px;font-weight:500;margin:0 0 8px 0;">Plan</h3>
-      <div class="csg-settings-card" style="margin-bottom:22px;">
-        <div class="csg-settings-row">
+      <div class="flex flex-col gap-8 w-full mt-4">
+        <div class="space-y-2">
+          <div class="flex flex-col gap-1">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-1.5"><h3 class="m-0 font-medium">Plan</h3></div>
+            </div>
+          </div>
           <div>
-            <div style="font-size:13px;font-weight:500;">Your plan: ${primary ? primary.planTier : "None"}</div>
-            <div style="font-size:12px;color:var(--muted-foreground);margin-top:2px;">You are subscribed to the best Google AI plan.</div>
+            <div class="agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+              <div data-role="models-plan" class="w-full">
+                <div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
+                  <div class="min-w-0 flex-1 flex flex-col gap-0.5">
+                    <div class="flex min-w-0 items-center gap-1.5"><span class="min-w-0"><div class="font-medium">Your plan: ${primary ? primary.planTier : "Google AI Ultra"}</div></span></div>
+                    <span class="text-sm text-muted-foreground whitespace-pre-wrap">You are subscribed to the best Google AI plan.</span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-          <span style="background:var(--primary);color:var(--primary-foreground);border-radius:6px;padding:3px 8px;font-size:11px;font-weight:600;">Primary IDE</span>
         </div>
-      </div>
 
-      <h3 style="font-size:14px;font-weight:500;margin:0 0 8px 0;">Model Credits</h3>
-      <div class="csg-settings-card" style="margin-bottom:22px;">
-        <div class="csg-settings-row">
+        <div class="space-y-2">
+          <div class="flex flex-col gap-1">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-1.5"><h3 class="m-0 font-medium">Model Credits</h3></div>
+            </div>
+          </div>
           <div>
-            <div style="font-size:13px;font-weight:500;">Enable AI credit overages</div>
-            <div style="font-size:12px;color:var(--muted-foreground);margin-top:2px;">When toggled on, Antigravity will use your AI credits to fulfill model requests once you're out of model quota.</div>
+            <div class="agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">
+              <div data-role="models-ai-credit-overages" class="w-full">
+                <div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
+                  <div class="min-w-0 flex-1 flex flex-col gap-0.5">
+                    <div class="flex min-w-0 items-center gap-1.5"><span class="min-w-0">Enable AI credit overages</span></div>
+                    <span class="text-sm text-muted-foreground whitespace-pre-wrap">When toggled on, Antigravity will use your AI credits to fulfill model requests once you're out of model quota.</span>
+                  </div>
+                  <div class="shrink-0">
+                    <button type="button" role="switch" aria-checked="${state.creditOverages}" class="csg-switch relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 cursor-pointer" data-switch="creditOverages" data-event-id="${SETTINGS_EVENT_IDS.USAGE_OVERAGE}">
+                      <span class="csg-switch-thumb inline-block rounded-full bg-white transition-transform duration-200 ease-in-out shadow-sm h-4 w-4"></span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div data-role="models-available-ai-credits" class="w-full">
+                <div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
+                  <div class="min-w-0 flex-1 flex flex-col gap-0.5">
+                    <div class="flex min-w-0 items-center gap-1.5"><span class="min-w-0">Available AI credits: ${primary ? primary.flexCredits : 0}</span></div>
+                  </div>
+                  <div class="shrink-0">
+                    <div class="flex gap-2 bg-transparent">
+                      <a href="https://antigravity.google/g1-activity" target="_blank" rel="noopener noreferrer" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 text-base rounded-md gap-1.5 px-2.5">See Activity</a>
+                      <a href="https://antigravity.google/g1-credits" target="_blank" rel="noopener noreferrer" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-7 text-base rounded-md gap-1.5 px-2.5">Get More AI Credits</a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-          <button type="button" role="switch" aria-checked="${state.creditOverages}" class="csg-switch" data-switch="creditOverages" data-event-id="${SETTINGS_EVENT_IDS.USAGE_OVERAGE}">
-            <span class="csg-switch-thumb"></span>
-          </button>
         </div>
-        <div class="csg-settings-row">
-          <div style="font-size:13px;">Available AI credits: ${primary ? primary.flexCredits : 0}</div>
-          <div style="display:flex;gap:8px;">
-            <button type="button" class="csg-select-pill">See Activity</button>
-            <button type="button" class="csg-select-pill" style="background:var(--primary);color:var(--primary-foreground);border-color:var(--primary);">Get More AI Credits</button>
+
+        <div class="w-full">
+          <div class="flex flex-col gap-4" data-role="models-quota-section">
+            <div class="space-y-2">
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-1.5"><h3 class="m-0 font-medium">Model Quota</h3></div>
+                </div>
+              </div>
+              <div>
+                <div class="agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">${rowsHtml}</div>
+              </div>
+            </div>
           </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="m-0 font-medium">Primary Account &amp; Rotation Pool (${pool.active}/${pool.total} active)</h3>
+            <button type="button" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 text-base rounded-md gap-1.5 px-2.5" data-role="settings-open-account-switcher" data-btn-event="${SETTINGS_EVENT_IDS.ACCOUNT_SWITCHER}">Switch Accounts</button>
+          </div>
+          <div class="agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border" data-role="settings-accounts-slot">${poolHtml}</div>
         </div>
       </div>
-
-      <h3 style="font-size:14px;font-weight:500;margin:0 0 8px 0;">View Usage &amp; Model Quotas</h3>
-      <div class="csg-settings-card" style="margin-bottom:22px;">${rowsHtml}</div>
-
-      <h3 style="font-size:14px;font-weight:500;margin:0 0 8px 0;display:flex;align-items:center;justify-content:space-between;">
-        <span>Primary Account &amp; Rotation Pool (${pool.active}/${pool.total} active)<span class="csg-design-badge">DESIGN</span></span>
-        <button type="button" class="csg-select-pill" data-role="settings-open-account-switcher" data-btn-event="${SETTINGS_EVENT_IDS.ACCOUNT_SWITCHER}">Switch Accounts</button>
-      </h3>
-      <div class="csg-settings-card" data-role="settings-accounts-slot">${poolHtml}</div>
     `;
   }
 
@@ -1100,6 +1248,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const refreshBtn = rootEl.querySelector("[data-action='usage-refresh']");
     if (refreshBtn) {
       refreshBtn.addEventListener("click", () => {
+        fetchLiveUsage(true);
         emit(SETTINGS_EVENT_IDS.USAGE_REFRESH);
       });
     }

@@ -14,7 +14,7 @@
       "matchedSelector": "[role='menu']",
       "root": {
         "tag": "div",
-        "id": ":r1im:",
+        "id": ":r1v4:",
         "testid": null,
         "role": "menu",
         "ariaLabel": null,
@@ -40,7 +40,7 @@
           "min-w-[180px]"
         ],
         "rect": [
-          1545,
+          791,
           29.8,
           180,
           246.53
@@ -53,11 +53,11 @@
           "data-open": "",
           "tabindex": "-1",
           "data-base-ui-focusable": "",
-          "id": ":r1im:",
+          "id": ":r1v4:",
           "role": "menu",
-          "aria-labelledby": "base-ui-:r1io:",
+          "aria-labelledby": "base-ui-:r1v6:",
           "aria-orientation": "vertical",
-          "data-rootownerid": ":r1il:",
+          "data-rootownerid": ":r1v3:",
           "class": "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] scrollbar-none flex flex-col animate-slideIn origin-[var(--transform-origin)] p-1 gap-px min-w-[180px]",
           "style": ""
         },
@@ -97,7 +97,7 @@
       "nodes": [
         {
           "tag": "div",
-          "id": ":r1im:",
+          "id": ":r1v4:",
           "testid": null,
           "role": "menu",
           "ariaLabel": null,
@@ -123,7 +123,7 @@
             "min-w-[180px]"
           ],
           "rect": [
-            1545,
+            791,
             29.8,
             180,
             246.53
@@ -136,11 +136,11 @@
             "data-open": "",
             "tabindex": "-1",
             "data-base-ui-focusable": "",
-            "id": ":r1im:",
+            "id": ":r1v4:",
             "role": "menu",
-            "aria-labelledby": "base-ui-:r1io:",
+            "aria-labelledby": "base-ui-:r1v6:",
             "aria-orientation": "vertical",
-            "data-rootownerid": ":r1il:",
+            "data-rootownerid": ":r1v3:",
             "class": "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] scrollbar-none flex flex-col animate-slideIn origin-[var(--transform-origin)] p-1 gap-px min-w-[180px]",
             "style": ""
           },
@@ -187,7 +187,7 @@
             "gap-px"
           ],
           "rect": [
-            1550,
+            796,
             34.55,
             170,
             103.79
@@ -231,7 +231,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r1qm:",
+          "id": "base-ui-:r26u:",
           "testid": null,
           "role": "menuitem",
           "ariaLabel": null,
@@ -266,7 +266,7 @@
             "text-secondary-foreground"
           ],
           "rect": [
-            1550,
+            796,
             34.55,
             170,
             25.23
@@ -275,7 +275,7 @@
           "text": "Rename",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r1qm:",
+            "id": "base-ui-:r26u:",
             "tabindex": "0",
             "class": "agy-overlay-item group w-full pr-2 pl-2 [&:has(>svg:first-child)]:pl-1.5 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>.material-symbols-outlined:first-child)]:pl-1.5 text-left text-compact cursor-pointer data-[disabled]:cursor-not-allowed outline-none no-focus-ring transition-colors select-none flex items-center rounded-md pointer-coarse:min-h-11 data-[disabled]:opacity-50 py-1 gap-1.5 focus:bg-secondary focus:text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground text-secondary-foreground",
             "data-highlighted": ""
@@ -319,7 +319,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1556,
+            802,
             39.57,
             16,
             15.2
@@ -374,7 +374,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1558.33,
+            804.33,
             41.78,
             11.33,
             10.77
@@ -425,7 +425,7 @@
             "truncate"
           ],
           "rect": [
-            1578,
+            824,
             38.35,
             48.89,
             17.63
@@ -468,7 +468,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r1qn:",
+          "id": "base-ui-:r26v:",
           "testid": null,
           "role": "menuitem",
           "ariaLabel": null,
@@ -503,7 +503,7 @@
             "text-secondary-foreground"
           ],
           "rect": [
-            1550,
+            796,
             60.73,
             170,
             25.23
@@ -512,7 +512,7 @@
           "text": "Unpin",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r1qn:",
+            "id": "base-ui-:r26v:",
             "tabindex": "-1",
             "class": "agy-overlay-item group w-full pr-2 pl-2 [&:has(>svg:first-child)]:pl-1.5 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>.material-symbols-outlined:first-child)]:pl-1.5 text-left text-compact cursor-pointer data-[disabled]:cursor-not-allowed outline-none no-focus-ring transition-colors select-none flex items-center rounded-md pointer-coarse:min-h-11 data-[disabled]:opacity-50 py-1 gap-1.5 focus:bg-secondary focus:text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground text-secondary-foreground"
           },
@@ -555,7 +555,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1556,
+            802,
             65.75,
             16,
             15.2
@@ -610,7 +610,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1557.42,
+            803.42,
             67.77,
             12.2,
             11.76
@@ -661,7 +661,7 @@
             "truncate"
           ],
           "rect": [
-            1578,
+            824,
             64.53,
             34.91,
             17.63
@@ -704,7 +704,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r1qo:",
+          "id": "base-ui-:r270:",
           "testid": "titlebar-mark-read-menu-item",
           "role": "menuitem",
           "ariaLabel": null,
@@ -739,7 +739,7 @@
             "text-secondary-foreground"
           ],
           "rect": [
-            1550,
+            796,
             86.92,
             170,
             25.23
@@ -748,7 +748,7 @@
           "text": "Mark Unread",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r1qo:",
+            "id": "base-ui-:r270:",
             "tabindex": "-1",
             "data-testid": "titlebar-mark-read-menu-item",
             "class": "agy-overlay-item group w-full pr-2 pl-2 [&:has(>svg:first-child)]:pl-1.5 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>.material-symbols-outlined:first-child)]:pl-1.5 text-left text-compact cursor-pointer data-[disabled]:cursor-not-allowed outline-none no-focus-ring transition-colors select-none flex items-center rounded-md pointer-coarse:min-h-11 data-[disabled]:opacity-50 py-1 gap-1.5 focus:bg-secondary focus:text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground text-secondary-foreground"
@@ -792,7 +792,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1556,
+            802,
             91.94,
             16,
             15.2
@@ -847,7 +847,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1557.67,
+            803.67,
             92.4,
             12.83,
             12.86
@@ -898,7 +898,7 @@
             "truncate"
           ],
           "rect": [
-            1578,
+            824,
             90.72,
             76.81,
             17.63
@@ -941,7 +941,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r1qp:",
+          "id": "base-ui-:r271:",
           "testid": null,
           "role": "menuitem",
           "ariaLabel": null,
@@ -976,7 +976,7 @@
             "text-secondary-foreground"
           ],
           "rect": [
-            1550,
+            796,
             113.1,
             170,
             25.23
@@ -985,7 +985,7 @@
           "text": "Archive",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r1qp:",
+            "id": "base-ui-:r271:",
             "tabindex": "-1",
             "class": "agy-overlay-item group w-full pr-2 pl-2 [&:has(>svg:first-child)]:pl-1.5 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>.material-symbols-outlined:first-child)]:pl-1.5 text-left text-compact cursor-pointer data-[disabled]:cursor-not-allowed outline-none no-focus-ring transition-colors select-none flex items-center rounded-md pointer-coarse:min-h-11 data-[disabled]:opacity-50 py-1 gap-1.5 focus:bg-secondary focus:text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground text-secondary-foreground"
           },
@@ -1028,7 +1028,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1556,
+            802,
             118.12,
             16,
             15.2
@@ -1083,7 +1083,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1558.33,
+            804.33,
             120.34,
             11.33,
             10.77
@@ -1134,7 +1134,7 @@
             "truncate"
           ],
           "rect": [
-            1578,
+            824,
             116.9,
             44.78,
             17.63
@@ -1188,7 +1188,7 @@
             "-mx-1"
           ],
           "rect": [
-            1546,
+            792,
             143.09,
             178,
             0.95
@@ -1234,7 +1234,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r1qu:",
+          "id": "base-ui-:r276:",
           "testid": null,
           "role": "menuitem",
           "ariaLabel": null,
@@ -1274,7 +1274,7 @@
             "justify-between"
           ],
           "rect": [
-            1550,
+            796,
             148.79,
             170,
             25.23
@@ -1283,7 +1283,7 @@
           "text": "Split",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r1qu:",
+            "id": "base-ui-:r276:",
             "tabindex": "-1",
             "class": "agy-overlay-item group w-full pr-2 pl-2 [&:has(>svg:first-child)]:pl-1.5 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>.material-symbols-outlined:first-child)]:pl-1.5 text-left text-compact cursor-pointer data-[disabled]:cursor-not-allowed outline-none no-focus-ring transition-colors select-none flex items-center rounded-md pointer-coarse:min-h-11 data-[disabled]:opacity-50 py-1 gap-1.5 focus:bg-secondary focus:text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground [&:has(>span:first-child>svg:first-child)]:pl-1.5 [&:has(>span:first-child>[data-icon]:first-child)]:pl-1.5 [&:has(>span:first-child>.material-symbols-outlined:first-child)]:pl-1.5 group text-secondary-foreground justify-between",
             "aria-haspopup": "menu",
@@ -1335,7 +1335,7 @@
             "truncate"
           ],
           "rect": [
-            1556,
+            802,
             152.59,
             132,
             17.63
@@ -1384,7 +1384,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1556,
+            802,
             153.8,
             16,
             15.2
@@ -1439,7 +1439,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1558.33,
+            804.33,
             156.02,
             12.74,
             12.11
@@ -1488,7 +1488,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1578,
+            824,
             152.59,
             26.38,
             17.63
@@ -1540,7 +1540,7 @@
             "opacity-50"
           ],
           "rect": [
-            1694,
+            940,
             154.75,
             18,
             13.3
@@ -1589,7 +1589,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1698,
+            944,
             154.75,
             14,
             13.3
@@ -1643,7 +1643,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1703.05,
+            949.05,
             158.44,
             3.51,
             5.92
@@ -1697,7 +1697,7 @@
             "-mx-1"
           ],
           "rect": [
-            1546,
+            792,
             178.77,
             178,
             0.95
@@ -1743,7 +1743,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r1r3:",
+          "id": "base-ui-:r27b:",
           "testid": null,
           "role": "menuitem",
           "ariaLabel": null,
@@ -1783,7 +1783,7 @@
             "justify-between"
           ],
           "rect": [
-            1550,
+            796,
             184.47,
             170,
             25.23
@@ -1792,7 +1792,7 @@
           "text": "Copy",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r1r3:",
+            "id": "base-ui-:r27b:",
             "tabindex": "-1",
             "class": "agy-overlay-item group w-full pr-2 pl-2 [&:has(>svg:first-child)]:pl-1.5 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>.material-symbols-outlined:first-child)]:pl-1.5 text-left text-compact cursor-pointer data-[disabled]:cursor-not-allowed outline-none no-focus-ring transition-colors select-none flex items-center rounded-md pointer-coarse:min-h-11 data-[disabled]:opacity-50 py-1 gap-1.5 focus:bg-secondary focus:text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground [&:has(>span:first-child>svg:first-child)]:pl-1.5 [&:has(>span:first-child>[data-icon]:first-child)]:pl-1.5 [&:has(>span:first-child>.material-symbols-outlined:first-child)]:pl-1.5 group text-secondary-foreground justify-between",
             "aria-haspopup": "menu",
@@ -1844,7 +1844,7 @@
             "truncate"
           ],
           "rect": [
-            1556,
+            802,
             188.27,
             132,
             17.63
@@ -1893,7 +1893,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1556,
+            802,
             189.49,
             16,
             15.2
@@ -1948,7 +1948,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1558.5,
+            804.5,
             191.07,
             10.33,
             11.72
@@ -1997,7 +1997,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1578,
+            824,
             188.27,
             31.53,
             17.63
@@ -2049,7 +2049,7 @@
             "opacity-50"
           ],
           "rect": [
-            1694,
+            940,
             190.44,
             18,
             13.3
@@ -2098,7 +2098,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1698,
+            944,
             190.44,
             14,
             13.3
@@ -2152,7 +2152,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1703.05,
+            949.05,
             194.13,
             3.51,
             5.92
@@ -2195,7 +2195,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r1r8:",
+          "id": "base-ui-:r27g:",
           "testid": null,
           "role": "menuitem",
           "ariaLabel": null,
@@ -2235,7 +2235,7 @@
             "justify-between"
           ],
           "rect": [
-            1550,
+            796,
             210.66,
             170,
             25.23
@@ -2244,7 +2244,7 @@
           "text": "Fork",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r1r8:",
+            "id": "base-ui-:r27g:",
             "tabindex": "-1",
             "class": "agy-overlay-item group w-full pr-2 pl-2 [&:has(>svg:first-child)]:pl-1.5 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>.material-symbols-outlined:first-child)]:pl-1.5 text-left text-compact cursor-pointer data-[disabled]:cursor-not-allowed outline-none no-focus-ring transition-colors select-none flex items-center rounded-md pointer-coarse:min-h-11 data-[disabled]:opacity-50 py-1 gap-1.5 focus:bg-secondary focus:text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground [&:has(>span:first-child>svg:first-child)]:pl-1.5 [&:has(>span:first-child>[data-icon]:first-child)]:pl-1.5 [&:has(>span:first-child>.material-symbols-outlined:first-child)]:pl-1.5 group text-secondary-foreground justify-between",
             "aria-haspopup": "menu",
@@ -2296,7 +2296,7 @@
             "truncate"
           ],
           "rect": [
-            1556,
+            802,
             214.46,
             132,
             17.63
@@ -2345,7 +2345,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1556,
+            802,
             215.67,
             16,
             15.2
@@ -2400,7 +2400,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1559,
+            805,
             217.9,
             8.77,
             10.76
@@ -2449,7 +2449,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1578,
+            824,
             214.46,
             26.17,
             17.63
@@ -2501,7 +2501,7 @@
             "opacity-50"
           ],
           "rect": [
-            1694,
+            940,
             216.62,
             18,
             13.3
@@ -2550,7 +2550,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1698,
+            944,
             216.62,
             14,
             13.3
@@ -2604,7 +2604,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1703.05,
+            949.05,
             220.31,
             3.51,
             5.92
@@ -2658,7 +2658,7 @@
             "-mx-1"
           ],
           "rect": [
-            1546,
+            792,
             240.64,
             178,
             0.95
@@ -2714,7 +2714,7 @@
             "gap-px"
           ],
           "rect": [
-            1550,
+            796,
             246.34,
             170,
             25.23
@@ -2758,7 +2758,7 @@
         },
         {
           "tag": "div",
-          "id": "base-ui-:r1rd:",
+          "id": "base-ui-:r27l:",
           "testid": "plugins-submenu-trigger",
           "role": "menuitem",
           "ariaLabel": null,
@@ -2798,7 +2798,7 @@
             "justify-between"
           ],
           "rect": [
-            1550,
+            796,
             246.34,
             170,
             25.23
@@ -2807,7 +2807,7 @@
           "text": "Plugins",
           "attrs": {
             "role": "menuitem",
-            "id": "base-ui-:r1rd:",
+            "id": "base-ui-:r27l:",
             "tabindex": "-1",
             "data-testid": "plugins-submenu-trigger",
             "class": "agy-overlay-item group w-full pr-2 pl-2 [&:has(>svg:first-child)]:pl-1.5 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>.material-symbols-outlined:first-child)]:pl-1.5 text-left text-compact cursor-pointer data-[disabled]:cursor-not-allowed outline-none no-focus-ring transition-colors select-none flex items-center rounded-md pointer-coarse:min-h-11 data-[disabled]:opacity-50 py-1 gap-1.5 focus:bg-secondary focus:text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground [&:has(>span:first-child>svg:first-child)]:pl-1.5 [&:has(>span:first-child>[data-icon]:first-child)]:pl-1.5 [&:has(>span:first-child>.material-symbols-outlined:first-child)]:pl-1.5 group text-secondary-foreground justify-between",
@@ -2860,7 +2860,7 @@
             "truncate"
           ],
           "rect": [
-            1556,
+            802,
             250.14,
             132,
             17.63
@@ -2909,7 +2909,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1556,
+            802,
             251.36,
             16,
             15.2
@@ -2964,7 +2964,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1558.33,
+            804.33,
             252.34,
             12,
             12.03
@@ -3013,7 +3013,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1578,
+            824,
             250.14,
             42.8,
             17.63
@@ -3065,7 +3065,7 @@
             "opacity-50"
           ],
           "rect": [
-            1694,
+            940,
             252.31,
             18,
             13.3
@@ -3114,7 +3114,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1698,
+            944,
             252.31,
             14,
             13.3
@@ -3168,7 +3168,7 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1703.05,
+            949.05,
             256,
             3.51,
             5.92
@@ -3216,14 +3216,14 @@
     "clicked": true,
     "ariaLabel": "More actions",
     "rect": {
-      "x": 1697,
+      "x": 943,
       "y": 6,
       "width": 28,
       "height": 28,
       "top": 6,
-      "right": 1725,
+      "right": 971,
       "bottom": 34,
-      "left": 1697
+      "left": 943
     }
   },
   "menuItems": [

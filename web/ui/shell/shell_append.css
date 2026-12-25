@@ -182,33 +182,7 @@ body:not([data-csg-destination="Conversation"]) #csg-floating-overview-host {
   display: none !important;
 }
 
-/* 1:1 Antigravity tab dimensions & colors (#1820 item 2) */
-#agy-browser-tabstrip .agy-tab {
-  height: 26px !important;
-  min-width: 96px;
-  max-width: 148px;
-  border-radius: 6px !important;
-  gap: 4px;
-  background: rgba(255, 255, 255, 0.05) !important;
-  border: 1px solid transparent !important;
-}
-
-#agy-browser-tabstrip .agy-tab[data-active="1"] {
-  background: rgba(226, 58, 58, 0.14) !important;
-  border: 1px solid rgba(226, 58, 58, 0.55) !important;
-  color: var(--agy-tabstrip-fg, #fbf3e4) !important;
-  box-shadow: rgba(0, 0, 0, 0.22) 0px 1px 6px 0px !important;
-}
-
-#agy-browser-tabstrip .agy-tab[data-active="1"] .agy-tab-close {
-  opacity: 0.85 !important;
-  pointer-events: auto !important;
-}
-
-#agy-browser-tabstrip .agy-tab[data-active="1"] .agy-tab-close:hover {
-  opacity: 1 !important;
-  background: rgba(255, 255, 255, 0.14);
-}
+/* Browser tabstrip uses verbatim parity/css/stylesheets/live.css:4647-5525 rules (#1951 item 2) */
 
 /* Place + new-tab button immediately after the last .agy-tab (#1740 item 5) */
 #agy-browser-tabstrip .agy-tabstrip-tabs {
@@ -315,9 +289,13 @@ main#agy-home {
 }
 
 #new-conversation-button,
-#plugins-button,
+#plugins-button {
+  color: var(--agy-theme-link, #d8716c) !important;
+  text-shadow: none !important;
+}
+
 #agy-browser-tabstrip .agy-tab[data-active="1"] {
-  text-shadow: 0 0 10px color-mix(in srgb, var(--primary, #e23a3a) 32%, transparent);
+  text-shadow: none !important;
 }
 
 /* Icon/text alignment on buttons above the chatbar (#1584 C) */
@@ -811,7 +789,7 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   text-align: left;
 }
 
-/* Left vertical turn timeline dots inside main#agy-home pane (#1740 item 3, #1795) */
+/* Left vertical turn timeline dots inside main#agy-home pane (#1740 item 3, #1795, #1943 item 3) */
 main#agy-home > .csg-chat-timeline,
 .csg-chat-timeline {
   position: absolute !important;
@@ -822,8 +800,19 @@ main#agy-home > .csg-chat-timeline,
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
   padding: 6px 4px;
+}
+
+.csg-chat-timeline > [data-testid="conversation-navigator-group"] {
+  gap: 8px;
+}
+
+.csg-chat-timeline[data-density="compact"] > [data-testid="conversation-navigator-group"] {
+  gap: 6px;
+}
+
+.csg-chat-timeline[data-density="dense"] > [data-testid="conversation-navigator-group"] {
+  gap: 4px;
 }
 
 .csg-chat-timeline:empty {
@@ -838,7 +827,12 @@ main#agy-home > .csg-chat-timeline,
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.24);
   cursor: pointer;
-  transition: background-color 140ms ease, transform 140ms ease;
+  transition: background-color 140ms ease, transform 140ms ease, width 140ms ease, height 140ms ease;
+}
+
+.csg-chat-timeline[data-density="dense"] .csg-chat-timeline-dot {
+  width: 4px;
+  height: 4px;
 }
 
 .csg-chat-timeline-dot:hover {
@@ -847,8 +841,11 @@ main#agy-home > .csg-chat-timeline,
 }
 
 .csg-chat-timeline-dot[data-active="1"] {
+  width: 6px;
+  height: 12px;
+  border-radius: 9999px;
   background: var(--foreground, #fbf3e4);
-  transform: scale(1.35);
+  transform: none;
 }
 
 /* Composer image & file attachment preview strip (#1650 item 3) */

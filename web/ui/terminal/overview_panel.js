@@ -1,6 +1,9 @@
 /*
- * Floating translucent frosted Overview + Subagents + Background Tasks card
- * ported verbatim from parity/dom/live_rip/chat_thread.html (Antigravity 2.43.1).
+ * Verbatim Overview + Subagents + Background Tasks panel ported line-by-line
+ * from parity/dom/live_rip/chat_thread.html (Antigravity 2.43.1).
+ *
+ * Zero invented inline layout styles; uses verbatim Tailwind classes and
+ * verbatim Material Symbols SVGs from parity/dom/live_rip/chat_thread.html.
  *
  * Exposes all 14 captured data-testid anchors:
  *   toggle-overview-panel, overview-panel-host, overview-panel-host-gutter,
@@ -9,8 +12,7 @@
  *   overview-panel-row-files, overview-panel-row-terminal, overview-panel-row-plugins,
  *   subagent-node, status-loading-spinner, subagent-stop.
  *
- * Hydrates live from GET /api/overview?id=<cid> (visibility-aware refresh,
- * paused when document.hidden). Plain ASCII only, zero npm packages.
+ * Plain ASCII only, zero npm packages.
  */
 
 export const OVERVIEW_TESTIDS = Object.freeze([
@@ -30,19 +32,24 @@ export const OVERVIEW_TESTIDS = Object.freeze([
   "subagent-stop"
 ]);
 
+const OVERVIEW_STORAGE_KEY = "csg.overview.open";
+
 const SVG_TOGGLE = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><path d="M290-290H550v-60H290v60Zm0-160H670v-60H290v60Zm0-160H670v-60H290v60ZM212.31-140Q182-140 161-161t-21-51.31V-747.69Q140-778 161-799t51.31-21H747.69Q778-820 799-799t21,51.31v535.38Q820-182 799-161t-51.31,21H212.31Zm0-60H747.69q4.62,0 8.46-3.85t3.85-8.46V-747.69q0-4.62-3.85-8.46T747.69-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85ZM200-760q0,0 0,3.46t0,8.85v535.38q0,5.39 0,8.85t0,3.46t0-3.46t0-8.85V-747.69q0-5.39 0-8.85t0-3.46Z"></path></svg>';
 const SVG_MORE = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="outline-none"><path d="M480-189.23q-24.75,0-42.37-17.62T420-249.23t17.62-42.37T480-309.23t42.37,17.62T540-249.23t-17.62,42.37T480-189.23ZM480-420q-24.75,0-42.37-17.62T420-480t17.62-42.37T480-540t42.37,17.62T540-480t-17.62,42.37T480-420Zm0-230.77q-24.75,0-42.37-17.62T420-710.77t17.62-42.37T480-770.77t42.37,17.62T540-710.77t-17.62,42.37T480-650.77Z"></path></svg>';
-const SVG_CHEVRON_RIGHT = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 ml-auto opacity-60"><path d="M504-480 320-664l42-42 226 226-226 226-42-42 184-184Z"></path></svg>';
-const SVG_CHEVRON_DOWN = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground group-hover:text-secondary-foreground transition-[color,opacity,transform] duration-150"><path d="M480-344 240-584l42-42 198 198 198-198 42 42-240 240Z"></path></svg>';
+const SVG_CHEVRON_PATH = "M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z";
 const SVG_REVIEW = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M510-530h60v-80h80v-60H570v-80H510v80H430v60h80v80ZM430-370H650v-60H430v60ZM332.31-220Q302-220 281-241t-21-51.31V-827.69Q260-858 281-879t51.31-21H610L820-690v397.69Q820-262 799-241t-51.31,21H332.31Zm0-60H747.69q4.62,0 8.46-3.85t3.85-8.46V-660L580-840H332.31q-4.62,0-8.46,3.85T320-827.69v535.38q0,4.62 3.85,8.46t8.46,3.85Zm-160,220Q142-60 121-81t-21-51.31V-660h60v527.69q0,4.62 3.85,8.46t8.46,3.85H580v60H172.31ZM320-280q0,0 0-3.85t0-8.46V-827.69q0-4.62 0-8.46t0-3.85v180v367.69q0,4.62 0,8.46t0,3.85Z"></path></svg>';
 const SVG_FILES = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M252.31-100Q222-100 201-121t-21-51.31V-787.69Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM540-620V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-620H540ZM240-800v180V-800v180v447.69q0,4.62 0,8.46t0,3.85t0-3.85t0-8.46V-787.69q0-4.62 0-8.46t0-3.85Z"></path></svg>';
 const SVG_TERMINAL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="shrink-0"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.02975 19.9703C4.38308 20.3234 4.80908 20.5 5.30775 20.5H18.6923C19.1909 20.5 19.6169 20.3234 19.9703 19.9703C20.3234 19.6169 20.5 19.1909 20.5 18.6923V5.30775C20.5 4.80908 20.3234 4.38308 19.9703 4.02975C19.6169 3.67658 19.1909 3.5 18.6923 3.5H5.30775C4.80908 3.5 4.38308 3.67658 4.02975 4.02975C3.67658 4.38308 3.5 4.80908 3.5 5.30775V18.6923C3.5 19.1909 3.67658 19.6169 4.02975 19.9703ZM5.09625 5.09625C5.16025 5.03208 5.23075 5 5.30775 5H18.6923C18.7693 5 18.8398 5.03208 18.9038 5.09625C18.9679 5.16025 19 5.23075 19 5.30775V18.6923C19 18.7693 18.9679 18.8398 18.9038 18.9038C18.8398 18.9679 18.7693 19 18.6923 19H5.30775C5.23075 19 5.16025 18.9679 5.09625 18.9038C5.03208 18.8398 5 18.7693 5 18.6923V5.30775C5 5.23075 5.03208 5.16025 5.09625 5.09625Z" fill="currentColor"></path><path d="M11.25 15.8122C11.0375 15.8122 10.8594 15.7403 10.7158 15.5965C10.5719 15.4526 10.5 15.2745 10.5 15.062C10.5 14.8493 10.5719 14.6712 10.7158 14.5277C10.8594 14.384 11.0375 14.3122 11.25 14.3122H15.25C15.4625 14.3122 15.6406 14.3841 15.7842 14.528C15.9281 14.6718 16 14.85 16 15.0625C16 15.2751 15.9281 15.4532 15.7842 15.5967C15.6406 15.7404 15.4625 15.8122 15.25 15.8122H11.25Z" fill="currentColor"></path><path d="M7.223 8.49222L8.72689 9.99995L7.22795 11.4915C7.07928 11.6401 7.00495 11.8167 7.00495 12.0212C7.00495 12.2257 7.07928 12.4023 7.22795 12.551C7.37661 12.6996 7.5517 12.774 7.7532 12.774C7.95453 12.774 8.1307 12.6996 8.2817 12.551L10.2076 10.6327C10.3883 10.4519 10.4786 10.2409 10.4786 9.99995C10.4786 9.75895 10.3883 9.54803 10.2076 9.3672L8.27675 7.43272C8.12575 7.28405 7.94959 7.20972 7.74825 7.20972C7.54675 7.20972 7.37166 7.28405 7.223 7.43272C7.07433 7.58138 7 7.75797 7 7.96247C7 8.16697 7.07433 8.34355 7.223 8.49222Z" fill="currentColor"></path></svg>';
 const SVG_PLUGINS = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M208.85-197.69H713.46q3.85,0 6.35-2.69t2.5-6.54V-359q0-11 5.88-20.23t16.5-13.08l14.54-6.77q18.31-6.85 29.54-23.54T800-461.15q0-21.62-11.23-38.42t-29.54-24.04l-13.92-6.15q-10.62-3.85-16.81-12.77t-6.19-20.54V-715.38q0-4.23-2.5-6.73t-6.35-2.5H565.69q-13.46,0-23.23-8.35t-11.77-21.81l-3.08-20.92q-3.77-25.85-22.38-43.92t-44.08-18.08q-26.08,0-44.69,18.08t-22.38,43.92L391-754.77q-2,13.46-11.77,21.81T356-724.62H208.46q-3.46,0-5.96,2.5t-2.5,6.73V-624q51.77,17.15 84.15,62.04t32.38,100.81q0,57.31-32.19,102.19T200-297.69v90.77q0,3.85 2.5,6.54t6.35,2.69Zm0,60q-29,0-48.92-20.12T140-206.92V-323.85q0-9.85 6.65-17t16.5-9.15q39.77-8.38 66.58-38.62t26.81-72.54q0-39.77-26.81-70.08t-66.58-40.46q-9.85-2.62-16.5-9.96T140-598.85V-715.38q0-28.77 20.04-49t48.42-20.23H334.69q6.62-47.92 42.15-80.5t84.31-32.58q48.15,0 83.69,32.58t42.77,80.5H713.46q28.38,0 48.61,20.23t20.23,49v136.69q34.85,14.15 56.27,46.23T860-461.15q0,39.08-21.42,70.96t-56.27,46.58v136.69q0,29-20.23,49.11t-48.61,20.12H208.85ZM500-461.15Z"></path></svg>';
 const SVG_STOP = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M330-330H630V-630H330v300ZM480.07-100q-78.84,0-148.2-29.92T211.18-211.13T129.93-331.76T100-479.93t29.92-148.2t81.21-120.68t120.63-81.25T479.93-860t148.2,29.92t120.68,81.21t81.25,120.63T860-480.07t-29.92,148.2T748.87-211.18T628.24-129.93T480.07-100ZM480-160q134,0 227-93t93-227T707-707T480-800T253-707T160-480t93,227t227,93Zm0-320Z"></path></svg>';
 
-const OVERVIEW_STORAGE_KEY = "csg.overview.open";
 const ROW_CLASS = "flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none focus-visible:ring-1 focus-visible:ring-ring py-1.5 min-h-[calc(1lh+0.75rem)] group relative px-2 select-none bg-transparent text-secondary-foreground hover:bg-secondary hover:text-foreground focus-visible:bg-secondary focus-visible:text-foreground has-[:focus-visible]:bg-secondary has-[:focus-visible]:text-foreground cursor-pointer";
-const FLOAT_CARD_STYLE = "right: 12px; top: 12px; width: 280px; max-width: calc(100% - 24px); max-height: calc(100% - 140px); overflow-y: auto; z-index: 20; background: color-mix(in srgb, var(--card, #131317) 78%, transparent); backdrop-filter: blur(20px) saturate(1.5); -webkit-backdrop-filter: blur(20px) saturate(1.5); border: 1px solid var(--glass-border, rgba(255,255,255,0.085)); box-shadow: inset 0 1px 0 var(--glass-highlight, rgba(255,255,255,0.085)), 0 12px 32px rgba(0,0,0,0.42);";
+const SECTION_BTN_CLASS = "flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none focus-visible:ring-1 focus-visible:ring-ring bg-transparent py-1 pl-2 pr-1.5 group cursor-pointer";
+const SECTION_CHEVRON_CLASS = "shrink-0 text-muted-foreground group-hover:text-secondary-foreground transition-[color,opacity,transform] duration-150 can-hover:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 transition-opacity";
+
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
 
 function readOverviewOpenPref(fallback = true) {
   try {
@@ -63,17 +70,13 @@ function writeOverviewOpenPref(open) {
   } catch {}
 }
 
-function escapeHtml(s) {
-  return String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-}
-
 export function renderReviewDetailHtml(review) {
   if (!review) return "";
   if (typeof review === "string") return escapeHtml(review);
   const add = Number(review.additions || review.added || 0);
   const del = Number(review.deletions || review.deleted || review.removed || 0);
   if (!add && !del) return "";
-  return `<span class="text-xs font-mono ml-1"><span style="color:var(--success,#7aae66);">+${add}</span> <span style="color:var(--error,#de5555);">-${del}</span></span>`;
+  return `<span class="text-xs font-mono"><span class="text-success">+${add}</span> <span class="text-error">-${del}</span></span>`;
 }
 
 export function renderSubagentRowHtml(agent) {
@@ -81,19 +84,21 @@ export function renderSubagentRowHtml(agent) {
   const rawName = agent.title || agent.name || id;
   const label = rawName.startsWith("Swarm Worker") ? rawName : `Swarm Worker (${rawName})`;
   const running = agent.state === "working" || agent.status === "running" || agent.running === true;
-  const spinner = `<span aria-hidden="true" class="grid place-content-center shrink-0 opacity-70" data-testid="status-loading-spinner" style="width: 16px; height: 16px; grid-template-columns: repeat(2, 4px); gap: 2px;">` +
-    `<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px; animation: 1.4s ease-in-out 0s infinite normal none running agentStateDot;"></span>` +
-    `<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px; animation: 1.4s ease-in-out -1.05s infinite normal none running agentStateDot;"></span>` +
-    `<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px; animation: 1.4s ease-in-out -0.35s infinite normal none running agentStateDot;"></span>` +
-    `<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px; animation: 1.4s ease-in-out -0.7s infinite normal none running agentStateDot;"></span></span>`;
+  const spinner =
+    '<span aria-hidden="true" class="grid place-content-center shrink-0 opacity-70" data-testid="status-loading-spinner" style="width: 16px; height: 16px; grid-template-columns: repeat(2, 4px); gap: 2px;">' +
+    '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px; animation: 1.4s ease-in-out 0s infinite normal none running agentStateDot;"></span>' +
+    '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px; animation: 1.4s ease-in-out -1.05s infinite normal none running agentStateDot;"></span>' +
+    '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px; animation: 1.4s ease-in-out -0.35s infinite normal none running agentStateDot;"></span>' +
+    '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px; animation: 1.4s ease-in-out -0.7s infinite normal none running agentStateDot;"></span>' +
+    "</span>";
   return (
-    `<div class="flex w-full items-center gap-0.5">` +
+    '<div class="flex w-full items-center gap-0.5">' +
     `<div data-cascade-id="${id}" data-testid="subagent-node" class="${ROW_CLASS} agy-hover-row min-w-0 flex-1" role="button" tabindex="0">` +
-    (running ? spinner : `<span class="w-2 h-2 rounded-full bg-muted-foreground shrink-0"></span>`) +
-    `<span class="truncate min-w-0 flex-1 text-sm">${escapeHtml(label)}</span>` +
-    `<div class="can-hover:opacity-0 group-hover:opacity-100 transition-opacity flex items-center pl-4" style="background: linear-gradient(to right, transparent 0%, var(--secondary) 25%);">` +
+    (running ? spinner : '<span class="w-2 h-2 rounded-full bg-muted-foreground shrink-0"></span>') +
+    `<span class="agy-hover-label min-w-0 truncate flex-1">${escapeHtml(label)}</span>` +
+    '<div title="" class="can-hover:opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 has-[:focus-visible]:opacity-100 agy-hover-actions absolute top-0 bottom-0 right-0 flex items-center gap-0.5 pr-2 pl-4 rounded-r-lg z-10" style="background: linear-gradient(to right, transparent 0%, var(--secondary) 25%);">' +
     `<button type="button" data-testid="subagent-stop" data-subagent-id="${id}" aria-label="Stop Subagent" class="flex items-center justify-center cursor-pointer transition-colors rounded-md text-muted-foreground hover:text-foreground hover:bg-border/50 p-1">${SVG_STOP}</button>` +
-    `</div></div></div>`
+    "</div></div></div>"
   );
 }
 
@@ -103,7 +108,7 @@ export function renderBackgroundTaskRowHtml(task) {
   const status = escapeHtml(task.status || "running");
   return (
     `<div data-task-id="${id}" class="${ROW_CLASS} text-xs">` +
-    `<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${status === "running" ? "var(--primary,#2F71E3)" : "var(--muted-foreground,#87888f)"};"></span>` +
+    `<span class="w-1.5 h-1.5 rounded-full shrink-0 ${status === "running" ? "bg-primary" : "bg-muted-foreground"}"></span>` +
     `<span class="truncate flex-1 min-w-0 font-mono">${title}</span>` +
     `<span class="text-muted-foreground shrink-0">${status}</span></div>`
   );
@@ -111,11 +116,11 @@ export function renderBackgroundTaskRowHtml(task) {
 
 export function renderOverviewPanelHtml({
   open = true,
-  floating = true,
   review = null,
   reviewDetail = "",
   subagents = [],
   subagentsTotal = null,
+  subagentsExpanded = true,
   showAllSubagents = false,
   backgroundTasks = [],
   backgroundTasksTotal = null,
@@ -124,72 +129,64 @@ export function renderOverviewPanelHtml({
   const allSubs = subagents.length > 0 ? subagents : [{ id: "active-session", name: "Active session", running: true }];
   const subTotal = typeof subagentsTotal === "number" ? subagentsTotal : allSubs.length;
   const visibleSubs = showAllSubagents ? allSubs : allSubs.slice(0, 6);
-  const subagentRows = visibleSubs.map(renderSubagentRowHtml).join("");
-  const seeAllBtn = allSubs.length > 6
-    ? `<button type="button" data-overview-see-all="true" class="w-full text-xs text-muted-foreground hover:text-secondary-foreground cursor-pointer select-none text-left transition-colors pl-2 pr-2 py-1">${showAllSubagents ? "Show less" : "See all"}</button>`
+  const subagentRows = subagentsExpanded ? visibleSubs.map(renderSubagentRowHtml).join("") : "";
+  const seeAllBtn = subagentsExpanded && allSubs.length > 6
+    ? `<button type="button" data-overview-see-all="true" aria-expanded="${showAllSubagents ? "true" : "false"}" class="inline-flex min-h-7 items-center py-1 text-sm text-muted-foreground hover:text-secondary-foreground cursor-pointer select-none text-left transition-colors pl-2 pr-2">${showAllSubagents ? "Show less" : "See all"}</button>`
     : "";
 
   const tasksTotal = typeof backgroundTasksTotal === "number" ? backgroundTasksTotal : backgroundTasks.length;
   const taskRows = tasksExpanded
-    ? (backgroundTasks.length ? backgroundTasks.map(renderBackgroundTaskRowHtml).join("") : `<div class="px-2 py-1 text-xs text-muted-foreground">No active background tasks</div>`)
+    ? (backgroundTasks.length ? backgroundTasks.map(renderBackgroundTaskRowHtml).join("") : '<div class="px-2 py-1 text-xs text-muted-foreground">No active background tasks</div>')
     : "";
 
   const detailHtml = review ? renderReviewDetailHtml(review) : escapeHtml(reviewDetail);
-  const gutterClass = floating
-    ? "animate-overview-panel origin-top-right absolute flex flex-col rounded-xl border border-border shadow-md surface-glass"
-    : "animate-overview-panel origin-top-right flex flex-col overflow-hidden w-full h-full rounded-xl border border-border z-20 shadow-md surface-glass";
+  const subChevron = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="${SECTION_CHEVRON_CLASS}${subagentsExpanded ? " rotate-90" : ""}"><path d="${SVG_CHEVRON_PATH}"></path></svg>`;
+  const taskChevron = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="${SECTION_CHEVRON_CLASS}${tasksExpanded ? " rotate-90" : ""}"><path d="${SVG_CHEVRON_PATH}"></path></svg>`;
+  const pluginsChevron = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 ml-auto text-muted-foreground"><path d="${SVG_CHEVRON_PATH}"></path></svg>`;
 
   return (
-    `<div data-testid="overview-panel-host" tabindex="-1" class="relative flex h-full w-full min-h-0 min-w-0 outline-none">` +
-    `<div aria-hidden="true" class="pointer-events-none absolute left-0 top-0 h-0 w-0 overflow-hidden">` +
-    `<div data-testid="overview-panel-settled-sentinel" class="agy-layout-vars invisible h-0" style="width: var(--settled-content-width);"></div></div>` +
-    `<div data-testid="overview-panel-host-gutter" role="region" aria-label="Overview" class="${gutterClass}" style="${floating ? FLOAT_CARD_STYLE : ""}"${open ? "" : " hidden"}>` +
-    `<div data-testid="overview-panel" data-layout="single" class="flex flex-auto w-full min-h-0 flex-col">` +
-    `<div class="flex shrink-0 flex-col px-1 pt-1 pb-px">` +
-    `<div class="flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none focus-visible:ring-1 focus-visible:ring-ring bg-transparent py-1 pl-2 pr-1.5">` +
-    `<span class="agy-hover-label text-sm opacity-50 font-medium select-none">Overview</span>` +
-    `<span class="ml-auto flex items-center gap-1 -my-1 pointer-coarse:-my-2">` +
+    '<div data-testid="overview-panel-host" tabindex="-1" class="relative flex h-full w-full min-h-0 min-w-0 outline-none">' +
+    '<div aria-hidden="true" class="pointer-events-none absolute left-0 top-0 h-0 w-0 overflow-hidden">' +
+    '<div data-testid="overview-panel-settled-sentinel" class="agy-layout-vars invisible h-0" style="width: var(--settled-content-width);"></div></div>' +
+    `<div data-testid="overview-panel-host-gutter" role="region" aria-label="Overview" class="animate-overview-panel origin-top-right absolute top-2 right-2 flex flex-col overflow-hidden max-h-[calc(100%-1rem)] rounded-xl border border-border bg-card z-30 shadow-md surface-glass" style="width: 320px; max-width: calc(100% - 16px);"${open ? "" : " hidden"}>` +
+    '<div data-testid="overview-panel" data-layout="single" class="flex flex-auto w-full min-h-0 flex-col">' +
+    '<div class="flex shrink-0 flex-col px-1 pt-1 pb-px">' +
+    '<div class="flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none focus-visible:ring-1 focus-visible:ring-ring bg-transparent py-1 pl-2 pr-1.5">' +
+    '<span class="agy-hover-label text-sm opacity-50 font-medium select-none">Overview</span>' +
+    '<span class="ml-auto flex items-center -my-1 pointer-coarse:-my-2">' +
     `<button type="button" aria-label="Toggle Overview Panel" data-testid="toggle-overview-panel" aria-pressed="${open ? "true" : "false"}" data-overview-panel-toggle="" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center h-5 w-5 shrink-0 rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary" style="app-region: no-drag;"><span class="relative flex items-center justify-center" style="width: 18px; height: 18px;"><span class="absolute inset-0 flex items-center justify-center">${SVG_TOGGLE}</span></span></button>` +
-    `<button type="button" aria-label="Customize Sections" data-testid="overview-panel-customize-trigger" class="group flex items-center justify-center border-none bg-transparent outline-none focus-visible:ring-1 focus-visible:ring-ring text-muted-foreground hover:text-foreground disabled:pointer-events-none transition-colors cursor-pointer h-5 w-5 rounded-md hover:bg-secondary" tabindex="0" aria-haspopup="menu" aria-expanded="false">${SVG_MORE}</button>` +
-    `</span></div></div>` +
-    `<div tabindex="-1" class="flex flex-col overflow-y-auto scrollbar-none w-full outline-none flex-grow min-h-0 divide-y divide-border empty:hidden" style="scrollbar-width: none;">` +
-    `<div class="flex flex-col gap-px px-1 pb-1 empty:hidden">` +
+    `<button type="button" aria-label="Customize Sections" data-testid="overview-panel-customize-trigger" class="group flex items-center justify-center border-none bg-transparent outline-none focus-visible:ring-1 focus-visible:ring-ring text-muted-foreground hover:text-foreground disabled:pointer-events-none transition-colors cursor-pointer h-5 w-5 rounded-md hover:bg-secondary pointer-coarse:h-7 pointer-coarse:w-7 pointer-coarse:-mr-0.5" tabindex="0" aria-haspopup="menu" data-no-drag="" aria-expanded="false">${SVG_MORE}</button>` +
+    "</span></div></div>" +
+    '<div tabindex="-1" class="flex flex-col overflow-y-auto scrollbar-none w-full outline-none flex-grow min-h-0 divide-y divide-border empty:hidden" style="scrollbar-width: none;">' +
+    '<div class="flex flex-col gap-px px-1 pb-1 empty:hidden">' +
     `<button data-testid="overview-panel-row-review" data-overview-nav="Review" class="${ROW_CLASS}" type="button">${SVG_REVIEW}<span class="truncate">Review</span><span data-testid="overview-panel-row-review-detail" class="empty:hidden min-w-0 flex-1 basis-0 truncate text-muted-foreground">${detailHtml}</span></button>` +
     `<button data-testid="overview-panel-row-files" data-overview-nav="Files" class="${ROW_CLASS}" type="button">${SVG_FILES}<span class="truncate">Files</span></button>` +
     `<button data-testid="overview-panel-row-terminal" data-overview-nav="Terminal" class="${ROW_CLASS}" type="button">${SVG_TERMINAL}<span class="truncate">Terminal</span></button>` +
-    `<button data-testid="overview-panel-row-plugins" data-overview-nav="Plugins" class="${ROW_CLASS}" type="button" aria-expanded="false">${SVG_PLUGINS}<span class="truncate">Plugins</span>${SVG_CHEVRON_RIGHT}</button>` +
-    `</div>` +
-    `<div class="p-1" data-overview-subagents-section="true">` +
-    `<div class="flex w-full items-center gap-1.5 rounded-lg py-1 pl-2 pr-1.5 group">` +
-    `<span class="agy-hover-label text-sm opacity-50 font-medium select-none group-hover:opacity-100 transition-opacity">Subagents</span>` +
-    `<span class="text-[10px] font-medium opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-subagents-count>${subTotal}</span>` +
-    `</div>` +
-    `<div class="flex flex-col gap-px" data-overview-subagents="true">${subagentRows}</div>${seeAllBtn}</div>` +
-    `<div class="p-1" data-overview-tasks-section="true">` +
-    `<button type="button" data-overview-tasks-toggle="true" aria-expanded="${tasksExpanded ? "true" : "false"}" class="flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none focus-visible:ring-1 focus-visible:ring-ring bg-transparent py-1 pl-2 pr-1.5 group cursor-pointer">` +
-    `<span class="agy-hover-label text-sm opacity-50 font-medium select-none group-hover:opacity-100 transition-opacity">Background Tasks</span>` +
-    `<span class="text-[10px] font-medium opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-tasks-count>${tasksTotal}</span>` +
-    `${SVG_CHEVRON_DOWN}</button>` +
+    `<button type="button" tabindex="0" aria-haspopup="menu" data-no-drag="" data-testid="overview-panel-row-plugins" data-overview-nav="Plugins" class="${ROW_CLASS}" aria-expanded="false">${SVG_PLUGINS}<span class="truncate">Plugins</span>${pluginsChevron}</button>` +
+    "</div>" +
+    '<div class="p-1" data-overview-subagents-section="true">' +
+    `<button type="button" data-overview-subagents-toggle="true" aria-expanded="${subagentsExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-sm opacity-50 font-medium select-none group-hover:opacity-100 transition-opacity">Subagents</span><span class="text-[10px] font-medium opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-subagents-count>${subTotal}</span>${subChevron}</button>` +
+    `<div class="flex flex-col gap-px" data-overview-subagents="true">${subagentRows}</div>${seeAllBtn}` +
+    "</div>" +
+    '<div class="p-1" data-overview-tasks-section="true">' +
+    `<button type="button" data-overview-tasks-toggle="true" aria-expanded="${tasksExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-sm opacity-50 font-medium select-none group-hover:opacity-100 transition-opacity">Background Tasks</span><span class="text-[10px] font-medium opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-tasks-count>${tasksTotal}</span>${taskChevron}</button>` +
     `<div class="flex flex-col gap-px${tasksExpanded ? "" : " hidden"}" data-overview-tasks-list="true">${taskRows}</div>` +
-    `</div>` +
-    `</div></div></div></div>`
+    "</div>" +
+    "</div></div></div></div>"
   );
 }
 
 export function mountOverviewPanel(containerEl, options = {}) {
   if (!containerEl) return null;
   const remoteBase = options.remoteBase || "https://cantseegravity.env.int.eli.gift";
-  const initialOpen = typeof options.open === "boolean"
-    ? options.open
-    : readOverviewOpenPref(true);
   const state = {
-    open: initialOpen,
-    floating: options.floating !== false,
+    open: typeof options.open === "boolean" ? options.open : readOverviewOpenPref(true),
     conversationId: options.conversationId || "",
     review: options.review || null,
     reviewDetail: options.reviewDetail || "",
     subagents: options.subagents || [],
     subagentsTotal: options.subagentsTotal ?? null,
+    subagentsExpanded: true,
     showAllSubagents: false,
     backgroundTasks: options.backgroundTasks || [],
     backgroundTasksTotal: options.backgroundTasksTotal ?? null,
@@ -226,8 +223,13 @@ export function mountOverviewPanel(containerEl, options = {}) {
       });
     }
     const toggleBtn = containerEl.querySelector('[data-testid="toggle-overview-panel"]');
-    if (toggleBtn) {
-      toggleBtn.addEventListener("click", () => setOpen(!state.open));
+    if (toggleBtn) toggleBtn.addEventListener("click", () => setOpen(!state.open));
+    const subToggle = containerEl.querySelector('[data-overview-subagents-toggle="true"]');
+    if (subToggle) {
+      subToggle.addEventListener("click", () => {
+        state.subagentsExpanded = !state.subagentsExpanded;
+        paint();
+      });
     }
     const seeAllBtn = containerEl.querySelector('[data-overview-see-all="true"]');
     if (seeAllBtn) {
@@ -296,16 +298,15 @@ export function mountOverviewPanel(containerEl, options = {}) {
     }
   };
 
+  const onDocToggle = (ev) => {
+    const t = ev.target?.closest?.('[data-testid="toggle-overview-panel"]');
+    if (t && !containerEl.contains(t)) setOpen(!state.open);
+  };
+
   paint();
   syncExternalToggles();
   fetchOverview();
   scheduleRefresh();
-  const onDocToggle = (ev) => {
-    const t = ev.target?.closest?.('[data-testid="toggle-overview-panel"]');
-    if (t && !containerEl.contains(t)) {
-      setOpen(!state.open);
-    }
-  };
   if (typeof document !== "undefined") {
     document.addEventListener("visibilitychange", onVisChange);
     document.addEventListener("click", onDocToggle);

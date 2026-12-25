@@ -49,6 +49,7 @@ function parseArgs(argv) {
     report: REPORT_PATH,
     maxMismatches: 200,
     openSurfaces: true,
+    rawChat: false,
   };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
@@ -58,6 +59,7 @@ function parseArgs(argv) {
     else if (a === "--report" && argv[i + 1]) args.report = path.resolve(argv[++i]);
     else if (a === "--max" && argv[i + 1]) args.maxMismatches = Number(argv[++i]) || 200;
     else if (a === "--no-open") args.openSurfaces = false;
+    else if (a === "--raw-chat") args.rawChat = true;
   }
   return args;
 }
@@ -623,6 +625,7 @@ async function main() {
       liveUrl: args.url,
       chatUrl,
       openSurfaces: args.openSurfaces,
+      rawChat: args.rawChat,
       openDiagnostics,
       ripDir: path.relative(ROOT, args.ripDir),
       totals: {
@@ -636,6 +639,163 @@ async function main() {
       },
       surfaces: surfaceReports,
     };
+
+    if (args.rawChat) {
+      const refHtmlPath = path.join(args.ripDir, "chat_thread.html");
+      const refJsonPath = path.join(args.ripDir, "chat_thread.json");
+      const refHtml = fs.existsSync(refHtmlPath) ? fs.readFileSync(refHtmlPath, "utf8") : "";
+      const refJson = fs.existsSync(refJsonPath) ? JSON.parse(fs.readFileSync(refJsonPath, "utf8")) : null;
+
+      await cdp.send("Page.navigate", { url: chatUrl });
+      await new Promise((r) => setTimeout(r, 3500));
+
+      const liveRawChat = await cdp.evalJson(`
+        const styleKeys = ${JSON.stringify(CHECKED_STYLES)};
+        const chatRoot =
+          document.querySelector("[data-testid='conversation-view']") ||
+          document.querySelector("#csg-slot-chat") ||
+          document.querySelector("main") ||
+          document.body;
+        const html = chatRoot ? chatRoot.outerHTML : "";
+        const markers = {
+          hasOpenSwarmUi: html.includes("Open the Swarm UI"),
+          hasSidecarLink: html.includes("sidecar://") || Boolean(chatRoot.querySelector("[data-sidecar-uri]")),
+          hasConversationNavigator: Boolean(document.querySelector("[data-testid='conversation-navigator']")),
+          hasWorkedForCollapsible: Boolean(document.querySelector("[data-testid='worked-for-collapsible']")),
+          hasOverviewPanel: Boolean(document.querySelector("[data-testid='overview-panel']")),
+          hasSubagentNode: Boolean(document.querySelector("[data-testid='subagent-node']")),
+          hasLoadOlderBtn: Boolean(document.querySelector("[data-testid='load-older-messages-button']")),
+          hasUserMessage: Boolean(document.querySelector("[data-testid='user-message']")),
+          hasAgentResponse: Boolean(document.querySelector("[data-testid='agent-response']")),
+          hasInlinePill: Boolean(document.querySelector(".inline-pill")),
+        };
+        const keySelectors = [
+          "[data-testid='conversation-view']",
+          "[data-testid='conversation-navigator']",
+          "[data-testid='worked-for-collapsible']",
+          "[data-testid='overview-panel']",
+          "[data-testid='subagent-node']",
+          "[data-testid='load-older-messages-button']",
+          "[data-testid='user-message']",
+          "[data-testid='user-message-bubble']",
+          "[data-testid='agent-response']",
+          ".inline-pill",
+        ];
+        const liveNodes = {};
+        for (const sel of keySelectors) {
+          const el = document.querySelector(sel);
+          if (!el) continue;
+          const r = el.getBoundingClientRect();
+          const cs = getComputedStyle(el);
+          const style = {};
+          for (const k of styleKeys) style[k] = cs[k];
+          liveNodes[sel] = {
+            tag: el.tagName.toLowerCase(),
+            classList: typeof el.className === "string" ? el.className.trim().split(/\\s+/).filter(Boolean) : [],
+            rect: [Math.round(r.x * 100) / 100, Math.round(r.y * 100) / 100, Math.round(r.width * 100) / 100, Math.round(r.height * 100) / 100],
+            style,
+          };
+        }
+        return { htmlLen: html.length, markers, liveNodes };
+      `);
+
+      const refMarkers = {
+        hasOpenSwarmUi: refHtml.includes("Open the Swarm UI"),
+        hasSidecarLink: refHtml.includes("sidecar://"),
+        hasConversationNavigator: refHtml.includes("conversation-navigator"),
+        hasWorkedForCollapsible: refHtml.includes("worked-for-collapsible"),
+        hasOverviewPanel: refHtml.includes("overview-panel"),
+        hasSubagentNode: refHtml.includes("subagent-node"),
+        hasLoadOlderBtn: refHtml.includes("load-older-messages-button"),
+        hasUserMessage: refHtml.includes("user-message"),
+        hasAgentResponse: refHtml.includes("agent-response"),
+        hasInlinePill: refHtml.includes("inline-pill"),
+      };
+      const markerDiffs = [];
+      for (const [k, rv] of Object.entries(refMarkers)) {
+        const lv = Boolean(liveRawChat && liveRawChat.markers && liveRawChat.markers[k]);
+        if (rv !== lv) markerDiffs.push({ marker: k, ref: rv, live: lv });
+      }
+      const refNodeMap = {};
+      if (refJson && Array.isArray(refJson.items)) {
+        for (const it of refJson.items) {
+          for (const n of it.nodes || []) {
+            if (n.testid && !refNodeMap[`[data-testid='${n.testid}']`]) {
+              refNodeMap[`[data-testid='${n.testid}']`] = n;
+            }
+            if ((n.classList || []).includes("inline-pill") && !refNodeMap[".inline-pill"]) {
+              refNodeMap[".inline-pill"] = n;
+            }
+          }
+        }
+      }
+      const rawNodeDiffs = [];
+      for (const [sel, refN] of Object.entries(refNodeMap)) {
+        if (!liveRawChat || !liveRawChat.liveNodes) continue;
+        if (![
+          "[data-testid='conversation-view']",
+          "[data-testid='conversation-navigator']",
+          "[data-testid='worked-for-collapsible']",
+          "[data-testid='overview-panel']",
+          "[data-testid='subagent-node']",
+          "[data-testid='load-older-messages-button']",
+          "[data-testid='user-message']",
+          "[data-testid='user-message-bubble']",
+          "[data-testid='agent-response']",
+          ".inline-pill",
+        ].includes(sel)) continue;
+        const liveN = liveRawChat.liveNodes[sel];
+        if (!liveN) {
+          rawNodeDiffs.push({ selector: sel, status: "missing", refTag: refN.tag, refClasses: refN.classList || [] });
+          continue;
+        }
+        const refCls = new Set(refN.classList || []);
+        const liveCls = new Set(liveN.classList || []);
+        const missingClasses = [...refCls].filter((c) => !liveCls.has(c));
+        const extraClasses = [...liveCls].filter((c) => !refCls.has(c));
+        const styleDiffs = {};
+        for (const k of CHECKED_STYLES) {
+          const rv = (refN.style || {})[k] ?? "";
+          const lv = (liveN.style || {})[k] ?? "";
+          if (rv !== lv) styleDiffs[k] = { ref: rv, live: lv };
+        }
+        if (refN.tag !== liveN.tag || missingClasses.length || extraClasses.length || Object.keys(styleDiffs).length) {
+          rawNodeDiffs.push({
+            selector: sel,
+            status: "diff",
+            refTag: refN.tag,
+            liveTag: liveN.tag,
+            missingClasses: missingClasses.slice(0, 12),
+            extraClasses: extraClasses.slice(0, 12),
+            styleDiffKeys: Object.keys(styleDiffs),
+          });
+        }
+      }
+      report.rawChatDiff = {
+        refHtmlBytes: Buffer.byteLength(refHtml, "utf8"),
+        liveHtmlBytes: liveRawChat ? liveRawChat.htmlLen : 0,
+        refMarkers,
+        liveMarkers: liveRawChat ? liveRawChat.markers : {},
+        markerDiffs,
+        nodeDiffs: rawNodeDiffs,
+      };
+      console.log(
+        `[verify_dom_diff --raw-chat] chatUrl=${chatUrl} refHtmlBytes=${report.rawChatDiff.refHtmlBytes} liveHtmlBytes=${report.rawChatDiff.liveHtmlBytes} markerDiffs=${markerDiffs.length} nodeDiffs=${rawNodeDiffs.length}`
+      );
+      for (const md of markerDiffs) {
+        console.log(`  RAW_MARKER ${md.marker} ref=${md.ref} live=${md.live}`);
+      }
+      for (const nd of rawNodeDiffs) {
+        if (nd.status === "missing") {
+          console.log(`  RAW_MISSING ${nd.selector} ref=<${nd.refTag}>`);
+        } else {
+          console.log(
+            `  RAW_DIFF    ${nd.selector} tag=${nd.refTag}->${nd.liveTag} missingCls=${JSON.stringify(nd.missingClasses)} extraCls=${JSON.stringify(nd.extraClasses)} styleKeys=${nd.styleDiffKeys.join(",")}`
+          );
+        }
+      }
+    }
+
     fs.writeFileSync(args.report, JSON.stringify(report, null, 2));
 
     console.log(
