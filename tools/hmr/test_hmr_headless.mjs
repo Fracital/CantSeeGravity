@@ -19,6 +19,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { startDevServer } from "./dev_server.mjs";
+import { buildHmrSurfaceWasm } from "./watcher.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -318,11 +319,15 @@ async function main() {
     fs.writeFileSync(incPath, origInc, "utf8");
     if (cdp) cdp.close();
     if (chromeProc) {
-      try { chromeProc.kill("SIGTERM"); } catch {}
+      try { chromeProc.kill("SIGKILL"); } catch {}
     }
     if (serverHandle) await serverHandle.close();
+    try {
+      await buildHmrSurfaceWasm(REPO_ROOT, path.join(REPO_ROOT, "build/hmr-dev"));
+    } catch {}
     try { fs.rmSync(tmpProfile, { recursive: true, force: true }); } catch {}
   }
+  process.exit(0);
 }
 
 main().catch((err) => {

@@ -152,6 +152,16 @@ export async function buildHmrSurfaceWasm(repoRoot, devBuildDir) {
     },
   });
   const bytes = fs.readFileSync(outPath);
+  const hmrSrcFiles = [
+    "src/uikit/ports/hmr/csg_uikit_hmr_data.inc",
+    "src/uikit/ports/hmr/csg_uikit_hmr.h",
+    "src/uikit/ports/hmr/csg_uikit_hmr.c",
+    "src/uikit/ports/hmr/csg_hmr_wasm_entry.c",
+  ];
+  const srcHash = sha256Hex(
+    hmrSrcFiles.map((f) => fs.readFileSync(path.join(repoRoot, f), "utf8")).join("\n")
+  );
+  fs.writeFileSync(path.join(devBuildDir, "csg_hmr_surface.wasm.sha256"), srcHash, "utf8");
   return { outPath, bytes, hash: sha256Hex(bytes) };
 }
 
