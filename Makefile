@@ -5,6 +5,7 @@ WASM_OUT ?= dist/web/cantseegravity.wasm
 
 WASM_SOURCES := \
 	src/ide/csg_arena.c \
+	src/ide/csg_family_icons.c \
 	src/ide/csg_geometry.c \
 	src/ide/csg_ide.c \
 	src/ui/csg_theme.c \
@@ -49,14 +50,14 @@ release:
 	cmake --build cmake-build-release
 
 wasm:
-	mkdir -p dist/web $(BUILD_DIR)/zig-cache
-	ZIG_LOCAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache \
-	ZIG_GLOBAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache \
+	mkdir -p dist/web $(BUILD_DIR)/zig-cache/local $(BUILD_DIR)/zig-cache/global
+	ZIG_LOCAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/local \
+	ZIG_GLOBAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/global \
 	$(ZIG) cc -target wasm32-wasi -mexec-model=reactor -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic \
 		-DCSG_WASM=1 -Isrc $(WASM_EXPORTS) \
 		-o $(WASM_OUT) $(WASM_SOURCES)
 	cp web/styles.css web/csg_runtime.js dist/web/
-	if [ -f web/ui/shell/build_shell.mjs ]; then \
+	if [ -f web/ui/shell/build_shell.mjs ] && [ -f web/ui/assets/manifest.json ]; then \
 		node web/ui/shell/build_shell.mjs >/dev/null; \
 	fi
 	if [ -f web/ui/shell/index.html ]; then \

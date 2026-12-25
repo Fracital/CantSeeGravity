@@ -1,4 +1,5 @@
 #include "csg_app_ui.h"
+#include "../ide/csg_geometry.h"
 
 #include <string.h>
 
@@ -132,16 +133,23 @@ uint32_t csg_web_app_render(csg_web_app_t *app) {
 
 	csg_vdom_begin_frame(v);
 
-	/* Root shell */
-	const char *theme_slug = (ide->theme == CSG_THEME_DARCY_PINK) ? "darcy-pink"
-	                       : (ide->theme == CSG_THEME_STOCK_LIGHT) ? "stock-light"
-	                       : (ide->theme == CSG_THEME_SNOW) ? "snow" : "stock-dark";
+	/* Root shell: canonical christmas/threads appearance tokens */
+	const char *theme_slug = (ide->theme == CSG_THEME_STOCK_LIGHT) ? "stock-light"
+	                       : (ide->theme == CSG_THEME_SNOW) ? "snow"
+	                       : (ide->theme == CSG_THEME_STOCK_DARK) ? "stock-dark" : "christmas";
+	const csg_geo_icon_metrics_t *im = csg_geometry_icon_metrics();
+	(void)im;
 	csg_vdom_elem(v, NODE_ROOT, 0, "div");
 	csg_vdom_attr(v, NODE_ROOT, "class", dark ? "csg-shell dark dark-theme theme-dark" : "csg-shell theme-light");
 	csg_vdom_attr(v, NODE_ROOT, "data-theme", theme_slug);
 	csg_vdom_attr(v, NODE_ROOT, "data-agy-theme", theme_slug);
-	csg_vdom_style(v, NODE_ROOT, "background", dark ? "#070708" : "#f7f8fa");
-	csg_vdom_style(v, NODE_ROOT, "color", dark ? "#ffffff" : "#1f2328");
+	csg_vdom_attr(v, NODE_ROOT, "data-agy-wallpaper", "threads");
+	csg_vdom_attr(v, NODE_ROOT, "data-agy-browser-tabs", "top");
+	csg_vdom_attr(v, NODE_ROOT, "data-agy-sidebar", "left");
+	csg_vdom_style(v, NODE_ROOT, "background", dark ? "#0c1f17" : "#f7f8fa");
+	csg_vdom_style(v, NODE_ROOT, "color", dark ? "#fbf3e4" : "#1f2328");
+	csg_vdom_style(v, NODE_ROOT, "--accent", "#e23a3a");
+	csg_vdom_style(v, NODE_ROOT, "--ribbon", "#e23a3a");
 
 	/* Header */
 	csg_vdom_elem(v, NODE_HEADER, NODE_ROOT, "header");

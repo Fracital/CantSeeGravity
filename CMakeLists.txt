@@ -12,6 +12,8 @@ add_compile_options(-Wall -Wextra -Werror -Wpedantic)
 
 set(CSG_IDE_SOURCES
   src/ide/csg_arena.c
+  src/ide/csg_family_icons.c
+  src/ide/csg_geometry.c
   src/ide/csg_ide.c
   src/ui/csg_theme.c
   src/ui/csg_settings.c
