@@ -8086,164 +8086,145 @@
             "max_delta": 1830
           },
           {
-            "dom_id": "root",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:15",
+            "dom_id": "settings-button",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:555",
             "c_rect": [
-              0,
-              36,
-              1829,
-              947
+              8,
+              910,
+              240,
+              32
             ],
             "js_rect": [
               0,
               0,
-              1829,
-              983
+              0,
+              0
             ],
             "delta": [
-              0,
-              -36,
-              0,
-              36
+              -8,
+              -910,
+              -240,
+              -32
             ],
-            "max_delta": 36
+            "max_delta": 910
           },
           {
-            "dom_id": "csg-viewport",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:20",
+            "dom_id": "home-scroll",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:125",
             "c_rect": [
-              0,
-              36,
-              1829,
-              947
+              258,
+              77,
+              1562,
+              755
             ],
             "js_rect": [
-              0,
-              0,
-              1829,
-              983
+              258,
+              41,
+              1562,
+              835
             ],
             "delta": [
               0,
               -36,
               0,
-              36
+              80
             ],
-            "max_delta": 36
+            "max_delta": 80
           },
           {
-            "dom_id": "csg-theme-root",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:25",
+            "dom_id": "conversation-list-sidebar",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:80",
             "c_rect": [
               0,
-              36,
-              1829,
-              947
+              201,
+              256,
+              692
             ],
             "js_rect": [
               0,
-              0,
-              1829,
-              983
+              169,
+              256,
+              749
             ],
             "delta": [
               0,
-              -36,
+              -32,
               0,
-              36
+              57
             ],
-            "max_delta": 36
+            "max_delta": 57
           },
           {
-            "dom_id": "agy-shell",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:30",
+            "dom_id": "csg-shell-prompt",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:425",
             "c_rect": [
-              0,
-              36,
-              1829,
-              947
+              656,
+              833,
+              766,
+              40
             ],
             "js_rect": [
-              0,
-              0,
-              1829,
-              983
+              660,
+              881,
+              756,
+              40
             ],
             "delta": [
-              0,
-              -36,
-              0,
-              36
+              4,
+              48,
+              -10,
+              0
             ],
-            "max_delta": 36
+            "max_delta": 48
           },
           {
-            "dom_id": "agy-inset-shell",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:35",
+            "dom_id": "agy-home",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:120",
             "c_rect": [
-              0,
-              36,
-              1829,
-              947
+              257,
+              76,
+              1564,
+              899
             ],
             "js_rect": [
-              0,
-              0,
-              1829,
-              983
+              257,
+              40,
+              1564,
+              943
             ],
             "delta": [
               0,
               -36,
               0,
-              36
+              44
             ],
-            "max_delta": 36
+            "max_delta": 44
           },
           {
-            "dom_id": "sidebar-split",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:40",
+            "dom_id": "csg-slot-composer",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:145",
             "c_rect": [
-              0,
-              36,
-              1829,
-              947
+              258,
+              832,
+              1562,
+              142
             ],
             "js_rect": [
-              0,
-              0,
-              1829,
-              983
+              258,
+              876,
+              1562,
+              106
             ],
             "delta": [
               0,
-              -36,
+              44,
               0,
-              36
+              -36
             ],
-            "max_delta": 36
+            "max_delta": 44
           }
         ],
-        "capture_deltas": [
-          {
-            "dom_id": "antigravity.agentSidePanelInputBox",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:550",
-            "c_rect": [
-              655,
-              868,
-              768,
-              82
-            ],
-            "cap_rect": [
-              655,
-              833,
-              768,
-              118
-            ],
-            "cap_idx": 817,
-            "max_delta": 36
-          }
-        ]
+        "capture_deltas": []
       },
       "verdict": "differing",
       "errors": []

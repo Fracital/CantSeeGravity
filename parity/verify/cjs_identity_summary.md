@@ -55,5 +55,4 @@ Verdicts: identical=41, differing=1, missing=0
 
 ### shell (@ui-shell) - differing
 - Worst geometry delta (116/133 nodes matched in live DOM): side-panel-tab-strip-scroller (src/uikit/shell/csg_uikit_shell.c:600) C=[0,0,0,0] JS=[1836,19.5,0,0] max_delta=1836px
-- Capture geometry deltas (1): antigravity.agentSidePanelInputBox (src/uikit/shell/csg_uikit_shell.c:550) C=[655,868,768,82] cap[817]=[655,833,768,118] delta=36px
 

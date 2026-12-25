@@ -204,10 +204,11 @@ function normRadius(v) {
 function matchChristmasRule(christmasRef, ln, key, lsVal) {
   const rules = christmasRef.rules || [];
   const nodeKey = ln.id ? `#${ln.id}` : ln.ariaLabel ? `${ln.tag}[aria-label="${ln.ariaLabel}"]` : ln.tag;
+  const textKey = ln.text ? `${ln.tag}("${ln.text.slice(0, 28)}")` : null;
   for (const rule of rules) {
     if (rule.property !== key) continue;
     const targets = String(rule.selector_match || "").split(",").map((s) => s.trim());
-    if (!targets.includes(nodeKey)) continue;
+    if (!targets.includes(nodeKey) && (!textKey || !targets.includes(textKey))) continue;
     if (key === "bg-alpha") {
       if (rule.expected_rgb_substr && !String(lsVal || "").includes(rule.expected_rgb_substr)) continue;
       if (rule.expected_alpha && bgAlphaClass(lsVal) !== rule.expected_alpha) continue;

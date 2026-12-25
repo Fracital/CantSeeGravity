@@ -5,10 +5,10 @@
     "height": 983
   },
   "visible_live_nodes": 137,
-  "matched": 73,
-  "pass": 65,
-  "theme_diff": 6,
-  "fail": 2,
+  "matched": 74,
+  "pass": 67,
+  "theme_diff": 7,
+  "fail": 0,
   "results": [
     {
       "node": "#root",
@@ -65,15 +65,6 @@
       "theme_diffs": [
         "bg-alpha(shell_transparent_for_webgl_ribbons(parity/css/stylesheets/live.css:2078-2230))"
       ]
-    },
-    {
-      "node": "svg(\"\")",
-      "matchBy": "tag+rect",
-      "cap_idx": 17,
-      "iconSize": null,
-      "status": "PASS",
-      "diffs": [],
-      "theme_diffs": []
     },
     {
       "node": "#sidebar-toggle",
@@ -204,7 +195,7 @@
     {
       "node": "svg(\"\")",
       "matchBy": "tag+rect",
-      "cap_idx": 23,
+      "cap_idx": 17,
       "iconSize": null,
       "status": "PASS",
       "diffs": [],
@@ -223,6 +214,48 @@
       "node": "#automations-button",
       "matchBy": "tag+text",
       "cap_idx": 20,
+      "iconSize": [
+        16,
+        16
+      ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "span(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 16,
+      "iconSize": [
+        16,
+        16
+      ],
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "svg(\"\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 23,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "span(\"Automations\")",
+      "matchBy": "tag+text",
+      "cap_idx": 25,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#plugins-button",
+      "matchBy": "tag+text",
+      "cap_idx": 27,
       "iconSize": [
         16,
         16
@@ -253,39 +286,6 @@
       "theme_diffs": []
     },
     {
-      "node": "span(\"Automations\")",
-      "matchBy": "tag+text",
-      "cap_idx": 25,
-      "iconSize": null,
-      "status": "PASS",
-      "diffs": [],
-      "theme_diffs": []
-    },
-    {
-      "node": "#plugins-button",
-      "matchBy": "tag+text",
-      "cap_idx": 27,
-      "iconSize": [
-        16,
-        16
-      ],
-      "status": "PASS",
-      "diffs": [],
-      "theme_diffs": []
-    },
-    {
-      "node": "span(\"\")",
-      "matchBy": "tag+rect",
-      "cap_idx": 28,
-      "iconSize": [
-        16,
-        16
-      ],
-      "status": "PASS",
-      "diffs": [],
-      "theme_diffs": []
-    },
-    {
       "node": "span(\"Plugins\")",
       "matchBy": "tag+text",
       "cap_idx": 32,
@@ -308,10 +308,8 @@
       "matchBy": "tag+rect",
       "cap_idx": 34,
       "iconSize": null,
-      "status": "FAIL",
-      "diffs": [
-        "gap: 0px vs 14px"
-      ],
+      "status": "PASS",
+      "diffs": [],
       "theme_diffs": []
     },
     {
@@ -328,11 +326,11 @@
       "matchBy": "tag+rect",
       "cap_idx": 39,
       "iconSize": null,
-      "status": "FAIL",
-      "diffs": [
-        "bg-alpha: translucent(color(srgb 0.0862745 0.152941 0.121569 / 0.6)) vs opaque(rgb(17, 17, 20))"
-      ],
-      "theme_diffs": []
+      "status": "THEME_DIFF",
+      "diffs": [],
+      "theme_diffs": [
+        "bg-alpha(sidebar_section_header_glass(parity/css/stylesheets/live.css:2252-2257 (bg-sidebar translucent in Christmas glass)))"
+      ]
     },
     {
       "node": "#projects-section-header",
@@ -374,9 +372,18 @@
       "theme_diffs": []
     },
     {
+      "node": "div(\"Conversations\")",
+      "matchBy": "tag+rect",
+      "cap_idx": 40,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
       "node": "#csg-conversations-list",
       "matchBy": "id+rect",
-      "cap_idx": 78,
+      "cap_idx": 59,
       "iconSize": null,
       "status": "PASS",
       "diffs": [],
@@ -494,15 +501,6 @@
       "node": "svg(\"\")",
       "matchBy": "tag+rect",
       "cap_idx": 914,
-      "iconSize": null,
-      "status": "PASS",
-      "diffs": [],
-      "theme_diffs": []
-    },
-    {
-      "node": "#home-scroll",
-      "matchBy": "id+rect",
-      "cap_idx": 786,
       "iconSize": null,
       "status": "PASS",
       "diffs": [],
@@ -726,6 +724,15 @@
       "node": "#aux-side-panel-wrap",
       "matchBy": "id+rect",
       "cap_idx": 882,
+      "iconSize": null,
+      "status": "PASS",
+      "diffs": [],
+      "theme_diffs": []
+    },
+    {
+      "node": "#csg-slot-aux",
+      "matchBy": "id+rect",
+      "cap_idx": 883,
       "iconSize": null,
       "status": "PASS",
       "diffs": [],

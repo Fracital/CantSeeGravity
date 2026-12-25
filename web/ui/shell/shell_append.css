@@ -136,15 +136,9 @@ body[data-font-loaded="google-sans-flex"] {
   --settled-content-width: calc(100vw - var(--sidebar-width) - var(--aux-pane-width));
 }
 
-/* Tabstrip overlay mode (#1230, #1299 item 1): beat live.css:4966-4994 so #root stays at [0,0,1829,983] */
-:root[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] body,
-html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] body[data-agy-theme],
-html[data-agy-tabbar-enabled="1"] body[data-agy-theme] {
-  padding-top: 0 !important;
-}
-
+/* Real Antigravity tabstrip: top-flow above workbench titlebar (live.css:4966-4994, #1338 SEV-1 fix) */
 #agy-browser-tabstrip.agy-tabstrip--top {
-  position: absolute !important;
+  position: fixed !important;
   top: 0 !important;
   left: 0 !important;
   right: 0 !important;
@@ -561,15 +555,11 @@ body[data-agy-theme] .csg-conv-row:focus-visible,
   box-shadow: 0 0 0 1px var(--focus-ring-offset-color, rgb(255 255 255 / 0.25)), 0 0 0 3px var(--focus-ring-color, rgb(255 255 255 / 0.10)) !important;
 }
 
-/* Overlay tabstrip mode (#1230, #1299 item 1): #root and #csg-viewport stay full 100dvh at y=0 */
-html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] body #root,
-html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] body #root > div:first-child,
-html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] body #root > div[class*="h-[100dvh]"],
-html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] body #csg-viewport,
+/* Prevent sidebar footer clipping below 36px top tabstrip (live.css:4966-4994) */
 #root,
 #csg-viewport {
-  height: 100dvh !important;
-  max-height: 100dvh !important;
+  height: calc(100dvh - var(--agy-tabstrip-h, 36px)) !important;
+  max-height: calc(100dvh - var(--agy-tabstrip-h, 36px)) !important;
 }
 
 /* Sidebar profile footer translucent glass over #sidebar-pane (chevron #a7a39a) */
