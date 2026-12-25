@@ -376,31 +376,107 @@ static bool bv_url_allowed(const char *url) {
  * Real Filesystem Scanners (zero hardcoded lists)
  * ========================================================================= */
 
+static bool parse_annotation_pbtxt(
+	const char *conv_id,
+	bool *out_pinned,
+	char *out_title,
+	size_t title_cap,
+	int64_t *out_view_sec
+) {
+	if (out_pinned) *out_pinned = false;
+	if (out_title && title_cap > 0u) out_title[0] = '\0';
+	if (out_view_sec) *out_view_sec = 0;
+	if (!conv_id || conv_id[0] == '\0') return false;
+	char apath[384];
+	snprintf(apath, sizeof(apath),
+	         "/home/dev/.gemini/antigravity/annotations/%.120s.pbtxt", conv_id);
+	FILE *f = fopen(apath, "rb");
+	if (!f) return false;
+	char buf[4096];
+	size_t n = fread(buf, 1u, sizeof(buf) - 1u, f);
+	fclose(f);
+	buf[n] = '\0';
+
+	const char *pp = strstr(buf, "pinned:");
+	if (pp) {
+		pp += 7;
+		while (*pp == ' ' || *pp == '\t') pp++;
+		if (strncmp(pp, "true", 4) == 0 && out_pinned) {
+			*out_pinned = true;
+		}
+	}
+
+	const char *tp = strstr(buf, "title:");
+	if (tp && out_title && title_cap > 1u) {
+		tp += 6;
+		while (*tp == ' ' || *tp == '\t') tp++;
+		if (*tp == '"') {
+			tp++;
+			size_t w = 0u;
+			while (*tp && *tp != '"' && w + 1u < title_cap) {
+				if (*tp == '\\' && tp[1]) tp++;
+				out_title[w++] = *tp++;
+			}
+			out_title[w] = '\0';
+		}
+	}
+
+	const char *vp = strstr(buf, "last_user_view_time:");
+	if (vp && out_view_sec) {
+		const char *sp = strstr(vp, "seconds:");
+		if (sp) {
+			sp += 8;
+			while (*sp == ' ' || *sp == '\t') sp++;
+			*out_view_sec = (int64_t)strtoll(sp, NULL, 10);
+		}
+	}
+	return true;
+}
+
 static size_t render_projects_json(char *out, size_t cap) {
-	const char *root = "/home/dev/src";
-	DIR *d = opendir(root);
-	size_t pos = (size_t)snprintf(out, cap, "{\"ok\":true,\"root\":\"%s\",\"projects\":[", root);
+	const char *pdir = "/home/dev/.gemini/config/projects";
+	DIR *d = opendir(pdir);
+	size_t pos = (size_t)snprintf(out, cap, "{\"ok\":true,\"source\":\"antigravity_projects\",\"root\":\"%s\",\"projects\":[", pdir);
 	uint32_t count = 0u;
 	if (d) {
 		struct dirent *ent;
-		while ((ent = readdir(d)) != NULL && pos + 256u < cap) {
-			if (ent->d_name[0] == '.') continue;
-			char full[384];
-			snprintf(full, sizeof(full), "%s/%s", root, ent->d_name);
-			struct stat st;
-			if (stat(full, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
-			char git_path[416];
-			snprintf(git_path, sizeof(git_path), "%s/.git", full);
-			struct stat gst;
-			bool has_git = (stat(git_path, &gst) == 0);
-			char esc_name[128], esc_path[256];
-			json_escape_into(ent->d_name, esc_name, sizeof(esc_name));
-			json_escape_into(full, esc_path, sizeof(esc_path));
+		while ((ent = readdir(d)) != NULL && pos + 512u < cap) {
+			size_t nlen = strlen(ent->d_name);
+			if (nlen < 6u || strcmp(ent->d_name + nlen - 5u, ".json") != 0) continue;
+			if (strcmp(ent->d_name, "default-cli-project.json") == 0) continue;
+			char fpath[448];
+			snprintf(fpath, sizeof(fpath), "%s/%s", pdir, ent->d_name);
+			FILE *f = fopen(fpath, "rb");
+			if (!f) continue;
+			char jbuf[4096];
+			size_t jn = fread(jbuf, 1u, sizeof(jbuf) - 1u, f);
+			fclose(f);
+			jbuf[jn] = '\0';
+			/* Skip workspace-only entries */
+			if (strstr(jbuf, "\"isWorkspaceOnly\": true") != NULL ||
+			    strstr(jbuf, "\"isWorkspaceOnly\":true") != NULL) {
+				continue;
+			}
+			char pid[96] = "", pname[128] = "", furi[256] = "", branch[64] = "main";
+			extract_json_str(jbuf, "id", pid, sizeof(pid));
+			extract_json_str(jbuf, "name", pname, sizeof(pname));
+			extract_json_str(jbuf, "folderUri", furi, sizeof(furi));
+			if (!extract_json_str(jbuf, "defaultBranch", branch, sizeof(branch)) || branch[0] == '\0') {
+				snprintf(branch, sizeof(branch), "main");
+			}
+			if (pname[0] == '\0') continue;
+			const char *fs_path = (strncmp(furi, "file://", 7) == 0) ? (furi + 7) : furi;
+			char epid[128], epname[192], efuri[320], epath[320], ebr[96];
+			json_escape_into(pid, epid, sizeof(epid));
+			json_escape_into(pname, epname, sizeof(epname));
+			json_escape_into(furi, efuri, sizeof(efuri));
+			json_escape_into(fs_path, epath, sizeof(epath));
+			json_escape_into(branch, ebr, sizeof(ebr));
 			pos += (size_t)snprintf(
 				out + pos, cap - pos,
-				"%s{\"name\":\"%s\",\"path\":\"%s\",\"is_git\":%s,\"mtime\":%lld}",
-				count ? "," : "", esc_name, esc_path,
-				has_git ? "true" : "false", (long long)st.st_mtime
+				"%s{\"id\":\"%s\",\"name\":\"%s\",\"folder_uri\":\"%s\","
+				"\"path\":\"%s\",\"default_branch\":\"%s\"}",
+				count ? "," : "", epid, epname, efuri, epath, ebr
 			);
 			count++;
 		}
@@ -416,7 +492,7 @@ static size_t render_conversations_json(char *out, size_t cap) {
 	if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
 		sqlite3_busy_timeout(db, 100);
 		const char *sql =
-			"SELECT conversation_id, title, workspace_uris, status, step_count, last_modified_time "
+			"SELECT conversation_id, title, workspace_uris, status, step_count, last_modified_time, project_id "
 			"FROM conversation_summaries "
 			"WHERE parent_conversation_id = '' "
 			"ORDER BY last_modified_time DESC LIMIT 40";
@@ -424,24 +500,33 @@ static size_t render_conversations_json(char *out, size_t cap) {
 		if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
 			size_t pos = (size_t)snprintf(out, cap, "{\"ok\":true,\"source\":\"sqlite\",\"conversations\":[");
 			uint32_t count = 0u;
-			while (sqlite3_step(stmt) == SQLITE_ROW && pos + 512u < cap) {
+			while (sqlite3_step(stmt) == SQLITE_ROW && pos + 640u < cap) {
 				const char *cid = (const char *)sqlite3_column_text(stmt, 0);
-				const char *title = (const char *)sqlite3_column_text(stmt, 1);
+				const char *db_title = (const char *)sqlite3_column_text(stmt, 1);
 				const char *ws = (const char *)sqlite3_column_text(stmt, 2);
 				const char *st = (const char *)sqlite3_column_text(stmt, 3);
 				int steps = sqlite3_column_int(stmt, 4);
 				const char *mtime = (const char *)sqlite3_column_text(stmt, 5);
-				char ecid[96], etitle[192], ews[192], est[64], emtime[64];
+				const char *proj_id = (const char *)sqlite3_column_text(stmt, 6);
+				bool is_pinned = false;
+				char ann_title[160] = "";
+				int64_t view_sec = 0;
+				parse_annotation_pbtxt(cid, &is_pinned, ann_title, sizeof(ann_title), &view_sec);
+				const char *final_title = ann_title[0] ? ann_title : (db_title ? db_title : "");
+				char ecid[96], etitle[224], ews[192], est[64], emtime[64], epid[96];
 				json_escape_into(cid ? cid : "", ecid, sizeof(ecid));
-				json_escape_into(title ? title : "", etitle, sizeof(etitle));
+				json_escape_into(final_title, etitle, sizeof(etitle));
 				json_escape_into(ws ? ws : "", ews, sizeof(ews));
 				json_escape_into(st ? st : "", est, sizeof(est));
 				json_escape_into(mtime ? mtime : "", emtime, sizeof(emtime));
+				json_escape_into(proj_id ? proj_id : "", epid, sizeof(epid));
 				pos += (size_t)snprintf(
 					out + pos, cap - pos,
-					"%s{\"id\":\"%s\",\"title\":\"%s\",\"workspace\":\"%s\","
+					"%s{\"id\":\"%s\",\"title\":\"%s\",\"pinned\":%s,"
+					"\"project_id\":\"%s\",\"workspace\":\"%s\","
 					"\"status\":\"%s\",\"step_count\":%d,\"updated_at\":\"%s\"}",
-					count ? "," : "", ecid, etitle, ews, est, steps, emtime
+					count ? "," : "", ecid, etitle, is_pinned ? "true" : "false",
+					epid, ews, est, steps, emtime
 				);
 				count++;
 			}
@@ -525,42 +610,109 @@ static size_t render_ssh_hosts_json(char *out, size_t cap) {
 }
 
 static size_t render_pinned_json(char *out, size_t cap) {
-	const char *db_path = "/home/dev/.gemini/antigravity/conversation_summaries.db";
+	typedef struct {
+		char id[80];
+		char title[160];
+		char project_id[80];
+		char workspace_uris[192];
+		char status[48];
+		char last_modified_time[64];
+		int64_t view_sec;
+	} pinned_row_t;
+
+	static pinned_row_t rows[64];
+	size_t n = 0u;
+
+	const char *adir = "/home/dev/.gemini/antigravity/annotations";
+	DIR *d = opendir(adir);
+	if (d) {
+		struct dirent *ent;
+		while ((ent = readdir(d)) != NULL && n < 64u) {
+			size_t len = strlen(ent->d_name);
+			if (len < 7u || strcmp(ent->d_name + len - 6u, ".pbtxt") != 0) continue;
+			char cid[80];
+			size_t id_len = len - 6u;
+			if (id_len >= sizeof(cid)) id_len = sizeof(cid) - 1u;
+			memcpy(cid, ent->d_name, id_len);
+			cid[id_len] = '\0';
+			bool pinned = false;
+			char title[160] = "";
+			int64_t view_sec = 0;
+			if (parse_annotation_pbtxt(cid, &pinned, title, sizeof(title), &view_sec) && pinned) {
+				memset(&rows[n], 0, sizeof(rows[n]));
+				snprintf(rows[n].id, sizeof(rows[n].id), "%s", cid);
+				snprintf(rows[n].title, sizeof(rows[n].title), "%s", title);
+				rows[n].view_sec = view_sec;
+				n++;
+			}
+		}
+		closedir(d);
+	}
+
+	/* Join with conversation_summaries.db for project_id, workspace_uris, last_modified_time, status */
 	sqlite3 *db = NULL;
-	size_t pos = (size_t)snprintf(out, cap, "{\"ok\":true,\"pinned\":[");
-	uint32_t count = 0u;
-	if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
+	if (n > 0u &&
+	    sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
+	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
 		sqlite3_busy_timeout(db, 100);
 		const char *sql =
-			"SELECT conversation_id, title, workspace_uris, status, last_modified_time "
-			"FROM conversation_summaries "
-			"WHERE parent_conversation_id = '' AND title != '' "
-			"ORDER BY last_user_input_time DESC LIMIT 12";
+			"SELECT title, project_id, workspace_uris, status, last_modified_time "
+			"FROM conversation_summaries WHERE conversation_id = ? LIMIT 1";
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
-			while (sqlite3_step(stmt) == SQLITE_ROW && pos + 384u < cap) {
-				const char *cid = (const char *)sqlite3_column_text(stmt, 0);
-				const char *title = (const char *)sqlite3_column_text(stmt, 1);
-				const char *ws = (const char *)sqlite3_column_text(stmt, 2);
-				const char *st = (const char *)sqlite3_column_text(stmt, 3);
-				const char *mtime = (const char *)sqlite3_column_text(stmt, 4);
-				char ecid[96], etitle[160], ews[160], est[48], emtime[64];
-				json_escape_into(cid ? cid : "", ecid, sizeof(ecid));
-				json_escape_into(title ? title : "", etitle, sizeof(etitle));
-				json_escape_into(ws ? ws : "", ews, sizeof(ews));
-				json_escape_into(st ? st : "", est, sizeof(est));
-				json_escape_into(mtime ? mtime : "", emtime, sizeof(emtime));
-				pos += (size_t)snprintf(
-					out + pos, cap - pos,
-					"%s{\"id\":\"%s\",\"title\":\"%s\",\"workspace\":\"%s\","
-					"\"status\":\"%s\",\"updated_at\":\"%s\"}",
-					count ? "," : "", ecid, etitle, ews, est, emtime
-				);
-				count++;
+			for (size_t i = 0u; i < n; i++) {
+				sqlite3_reset(stmt);
+				sqlite3_bind_text(stmt, 1, rows[i].id, -1, SQLITE_STATIC);
+				if (sqlite3_step(stmt) == SQLITE_ROW) {
+					const char *db_t = (const char *)sqlite3_column_text(stmt, 0);
+					const char *pid = (const char *)sqlite3_column_text(stmt, 1);
+					const char *ws = (const char *)sqlite3_column_text(stmt, 2);
+					const char *st = (const char *)sqlite3_column_text(stmt, 3);
+					const char *mt = (const char *)sqlite3_column_text(stmt, 4);
+					if (rows[i].title[0] == '\0' && db_t) {
+						snprintf(rows[i].title, sizeof(rows[i].title), "%.159s", db_t);
+					}
+					if (pid) snprintf(rows[i].project_id, sizeof(rows[i].project_id), "%.79s", pid);
+					if (ws) snprintf(rows[i].workspace_uris, sizeof(rows[i].workspace_uris), "%.191s", ws);
+					if (st) snprintf(rows[i].status, sizeof(rows[i].status), "%.47s", st);
+					if (mt) snprintf(rows[i].last_modified_time, sizeof(rows[i].last_modified_time), "%.63s", mt);
+				}
 			}
 			sqlite3_finalize(stmt);
 		}
 		sqlite3_close(db);
+	}
+
+	/* Sort by last_user_view_time desc */
+	for (size_t i = 1u; i < n; i++) {
+		pinned_row_t key = rows[i];
+		size_t j = i;
+		while (j > 0u && rows[j - 1u].view_sec < key.view_sec) {
+			rows[j] = rows[j - 1u];
+			j--;
+		}
+		rows[j] = key;
+	}
+
+	size_t pos = (size_t)snprintf(out, cap, "{\"ok\":true,\"source\":\"annotations_pbtxt\",\"pinned\":[");
+	uint32_t count = 0u;
+	for (size_t i = 0u; i < n && pos + 640u < cap; i++) {
+		char ecid[112], etitle[224], epid[112], ews[256], est[64], emtime[80];
+		json_escape_into(rows[i].id, ecid, sizeof(ecid));
+		json_escape_into(rows[i].title[0] ? rows[i].title : rows[i].id, etitle, sizeof(etitle));
+		json_escape_into(rows[i].project_id, epid, sizeof(epid));
+		json_escape_into(rows[i].workspace_uris, ews, sizeof(ews));
+		json_escape_into(rows[i].status, est, sizeof(est));
+		json_escape_into(rows[i].last_modified_time, emtime, sizeof(emtime));
+		pos += (size_t)snprintf(
+			out + pos, cap - pos,
+			"%s{\"id\":\"%s\",\"title\":\"%s\",\"pinned\":true,\"project_id\":\"%s\","
+			"\"workspace_uris\":\"%s\",\"workspace\":\"%s\",\"status\":\"%s\","
+			"\"last_modified_time\":\"%s\",\"updated_at\":\"%s\",\"last_user_view_time\":%lld}",
+			count ? "," : "", ecid, etitle, epid, ews, ews, est, emtime, emtime,
+			(long long)rows[i].view_sec
+		);
+		count++;
 	}
 	pos += (size_t)snprintf(out + pos, cap - pos, "],\"count\":%u}", count);
 	return pos;
@@ -1158,6 +1310,92 @@ static int run_agy_agents_send(
 	waitpid(pid, &status, 0);
 	if (WIFEXITED(status)) return WEXITSTATUS(status);
 	return -1;
+}
+
+static int run_upstream_ai_completion(
+	const char *provider,
+	const char *api_key,
+	const char *model,
+	const char *prompt,
+	char *out_buf,
+	size_t out_cap
+) {
+	if (!provider || !api_key || !api_key[0] || !prompt || !prompt[0]) return -1;
+	int pipefd[2];
+	if (pipe(pipefd) != 0) return -1;
+	pid_t pid = fork();
+	if (pid < 0) {
+		close(pipefd[0]);
+		close(pipefd[1]);
+		return -1;
+	}
+	if (pid == 0) {
+		close(pipefd[0]);
+		dup2(pipefd[1], STDOUT_FILENO);
+		int devnull = open("/dev/null", O_WRONLY);
+		if (devnull >= 0) {
+			dup2(devnull, STDERR_FILENO);
+			close(devnull);
+		}
+		close(pipefd[1]);
+
+		char eprompt[768];
+		json_escape_into(prompt, eprompt, sizeof(eprompt));
+		char url[320], hdr_auth[320], payload[1280];
+		if (strcmp(provider, "gemini") == 0) {
+			const char *gmod = (model && strncmp(model, "gemini", 6) == 0) ? model : "gemini-2.5-flash";
+			snprintf(url, sizeof(url),
+			         "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent",
+			         gmod);
+			snprintf(hdr_auth, sizeof(hdr_auth), "x-goog-api-key: %s", api_key);
+			snprintf(payload, sizeof(payload),
+			         "{\"contents\":[{\"parts\":[{\"text\":\"%s\"}]}]}", eprompt);
+		} else {
+			const char *omod = (model && strncmp(model, "gpt", 3) == 0) ? model : "gpt-4o-mini";
+			snprintf(url, sizeof(url), "https://api.openai.com/v1/chat/completions");
+			snprintf(hdr_auth, sizeof(hdr_auth), "Authorization: Bearer %s", api_key);
+			snprintf(payload, sizeof(payload),
+			         "{\"model\":\"%s\",\"messages\":[{\"role\":\"user\",\"content\":\"%s\"}]}",
+			         omod, eprompt);
+		}
+		const char *argv_list[] = {
+			"/usr/bin/curl", "-sS", "--max-time", "20",
+			"-H", "Content-Type: application/json",
+			"-H", hdr_auth,
+			"-d", payload,
+			url,
+			NULL
+		};
+		execv("/usr/bin/curl", (char *const *)argv_list);
+		_exit(127);
+	}
+	close(pipefd[1]);
+	size_t total = 0u;
+	if (out_buf && out_cap > 1u) {
+		while (total + 1u < out_cap) {
+			ssize_t r = read(pipefd[0], out_buf + total, out_cap - 1u - total);
+			if (r <= 0) break;
+			total += (size_t)r;
+		}
+		out_buf[total] = '\0';
+	}
+	close(pipefd[0]);
+	int status = 0;
+	waitpid(pid, &status, 0);
+	return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
+static bool extract_upstream_reply_text(const char *provider, const char *resp_json, char *out, size_t cap) {
+	if (!resp_json || !out || cap == 0u) return false;
+	out[0] = '\0';
+	if (strcmp(provider, "gemini") == 0) {
+		const char *cand = strstr(resp_json, "\"candidates\"");
+		if (!cand) return false;
+		return extract_json_str(cand, "text", out, cap) && out[0] != '\0';
+	}
+	const char *ch = strstr(resp_json, "\"choices\"");
+	if (!ch) return false;
+	return extract_json_str(ch, "content", out, cap) && out[0] != '\0';
 }
 
 static void send_sse_headers(int fd) {
@@ -1875,16 +2113,16 @@ int main(int argc, char **argv) {
 				send_sse_event(cfd, "error", "{\"ok\":false,\"error\":\"missing_message_text\"}");
 				send_sse_end(cfd);
 			} else {
-				char ecid[96], emod[96], etxt[768], ev_json[1536];
+				char ecid[96], emod[96], ev_json[2048];
 				json_escape_into(conv_id, ecid, sizeof(ecid));
 				json_escape_into(model[0] ? model : "orchestrator", emod, sizeof(emod));
-				json_escape_into(text, etxt, sizeof(etxt));
 
 				snprintf(ev_json, sizeof(ev_json),
 				         "{\"conversation_id\":\"%s\",\"model\":\"%s\",\"phase\":\"thinking\"}",
 				         ecid, emod);
 				send_sse_event(cfd, "thinking", ev_json);
 
+				/* Record user turn in local ConnectRPC orchestrator */
 				uint8_t pb_req[320];
 				size_t pb_len = encode_send_user_msg_pb(pb_req, sizeof(pb_req), conv_id, text);
 				size_t rlen = 0u;
@@ -1894,30 +2132,46 @@ int main(int argc, char **argv) {
 					pb_req, pb_len, rpc_resp, sizeof(rpc_resp), &rlen
 				);
 
-				size_t slen = 0u;
-				csg_connect_status_t st_upd = csg_orch_connectrpc_dispatch(
-					&rpc_ctx,
-					"/exa.language_server_pb.LanguageServerService/StreamAgentStateUpdates",
-					pb_req, pb_len, rpc_resp, sizeof(rpc_resp), &slen
-				);
+				/* Never echo user input back: stream real upstream tokens if configured, else fallback to Puter.com */
+				const char *gem_key = getenv("GEMINI_API_KEY");
+				const char *oai_key = getenv("OPENAI_API_KEY");
+				const char *up_prov = (gem_key && gem_key[0]) ? "gemini" :
+				                      (oai_key && oai_key[0]) ? "openai" : NULL;
+				const char *up_key  = (gem_key && gem_key[0]) ? gem_key :
+				                      (oai_key && oai_key[0]) ? oai_key : NULL;
+				bool streamed_real = false;
+				if (up_prov && up_key) {
+					tool_res[0] = '\0';
+					int rc = run_upstream_ai_completion(
+						up_prov, up_key, model[0] ? model : "orchestrator",
+						text, tool_res, sizeof(tool_res)
+					);
+					char reply_txt[1536] = "";
+					if (rc == 0 && extract_upstream_reply_text(up_prov, tool_res, reply_txt, sizeof(reply_txt))) {
+						char ereply[1792];
+						json_escape_into(reply_txt, ereply, sizeof(ereply));
+						snprintf(ev_json, sizeof(ev_json),
+						         "{\"conversation_id\":\"%s\",\"seq\":1,\"provider\":\"%s\",\"delta\":\"%s\"}",
+						         ecid, up_prov, ereply);
+						send_sse_event(cfd, "delta", ev_json);
+						streamed_real = true;
+					}
+				}
+
+				if (!streamed_real) {
+					snprintf(ev_json, sizeof(ev_json),
+					         "{\"provider\":\"puter\",\"reason\":\"no_server_api_key\","
+					         "\"conversation_id\":\"%s\",\"model\":\"%s\"}",
+					         ecid, emod);
+					send_sse_event(cfd, "fallback", ev_json);
+				}
 
 				snprintf(ev_json, sizeof(ev_json),
-				         "{\"name\":\"SendUserCascadeMessage\",\"status\":\"%s\","
-				         "\"rpc_status\":%d,\"state_rpc_status\":%d,\"response_bytes\":%zu}",
-				         (st == CSG_CONNECT_OK) ? "completed" : "error",
-				         (int)st, (int)st_upd, rlen);
-				send_sse_event(cfd, "tool", ev_json);
-
-				snprintf(ev_json, sizeof(ev_json),
-				         "{\"conversation_id\":\"%s\",\"seq\":1,\"delta\":\"%s\"}",
-				         ecid, etxt);
-				send_sse_event(cfd, "delta", ev_json);
-
-				snprintf(ev_json, sizeof(ev_json),
-				         "{\"ok\":%s,\"conversation_id\":\"%s\",\"model\":\"%s\","
-				         "\"turns_completed\":%u,\"transport\":\"connectrpc-sse\"}",
-				         (st == CSG_CONNECT_OK) ? "true" : "false",
-				         ecid, emod, orch_srv.turns_completed);
+				         "{\"ok\":true,\"conversation_id\":\"%s\",\"model\":\"%s\","
+				         "\"rpc_status\":%d,\"streamed_upstream\":%s,\"transport\":\"%s\"}",
+				         ecid, emod, (int)st,
+				         streamed_real ? "true" : "false",
+				         streamed_real ? "upstream-sse" : "puter-fallback");
 				send_sse_event(cfd, "done", ev_json);
 				send_sse_end(cfd);
 			}

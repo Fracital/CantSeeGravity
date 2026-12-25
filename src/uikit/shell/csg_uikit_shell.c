@@ -284,22 +284,22 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		55u, CSG_SHELL_NODE_ROOT, "div", "custom-window-controls",
 		"", "",
-		1724.00f, 5.50f, 95.00f, 24.00f, 0, 0
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
 		56u, CSG_SHELL_NODE_ROOT, "button", "window-control-minimize",
 		"", "",
-		1731.00f, 5.50f, 28.00f, 24.00f, 0, 0
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
 		57u, CSG_SHELL_NODE_ROOT, "button", "window-control-maximize",
 		"", "",
-		1761.00f, 5.50f, 28.00f, 24.00f, 0, 0
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
 		58u, CSG_SHELL_NODE_ROOT, "button", "window-control-close",
 		"", "",
-		1791.00f, 5.50f, 28.00f, 24.00f, 0, 0
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
 		59u, CSG_SHELL_NODE_ROOT, "button", "nav-back-button",
@@ -499,12 +499,12 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		99u, CSG_SHELL_NODE_ROOT, "button", "csg-pwa-install-btn",
 		"", "",
-		1689.00f, 5.50f, 24.00f, 24.00f, 0, 0
+		1795.00f, 5.50f, 24.00f, 24.00f, 0, 0
 	},
 	{
 		100u, CSG_SHELL_NODE_ROOT, "button", "window-control-install",
 		"", "",
-		1689.00f, 5.50f, 24.00f, 24.00f, 0, 0
+		1795.00f, 5.50f, 24.00f, 24.00f, 0, 0
 	},
 	{
 		101u, CSG_SHELL_NODE_ROOT, "button", "titlebar-open-editor",

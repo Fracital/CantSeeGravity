@@ -182,6 +182,11 @@ body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-
   background: rgba(255, 255, 255, 0.14);
 }
 
+/* Hide OS window buttons (-, [], x) in regular browser tabs; show only in Electron / window-controls-overlay PWA (#1613 item 2) */
+body[data-csg-browser-mode="1"] .agy-tabstrip-wincontrols {
+  display: none !important;
+}
+
 /* Single vertical divider in right tabstrip cluster (remove duplicate on .agy-tabstrip-actions, #1502 item 5) */
 #agy-browser-tabstrip .agy-tabstrip-actions {
   border-left: 0 !important;
@@ -319,11 +324,16 @@ html.agy-custom-theme-active #plugins-button {
   font-size: 13.5px !important;
 }
 
-/* New Conversation button fill + 3-layer inset bevel shadow (parity/css/computed_styles.json idx=14, #1502 item 6) */
+/* New Conversation button translucent glass fill + crisp 1px hairline ring (#1613 item 2) */
 [data-testid="new-conversation-button"],
 #new-conversation-button {
-  background-color: color-mix(in srgb, rgb(21, 21, 26) 82%, transparent);
-  box-shadow: rgba(255, 255, 255, 0.067) 0px 1px 0px 0px inset, rgba(255, 255, 255, 0.06) 0px 0px 0px 1px inset, rgba(0, 0, 0, 0.3) 0px 1px 2px 0px;
+  background-color: rgba(255, 255, 255, 0.04) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10) !important;
+}
+
+[data-testid="new-conversation-button"]:hover,
+#new-conversation-button:hover {
+  background-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 html.agy-custom-theme-active #automations-button {
@@ -688,6 +698,44 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
 
 #csg-slot-chat {
   font-size: var(--font-size, 14px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* 1:1 chat thread margins & bubbles aligned with #agent-input-box (#1616 item 1) */
+.csg-live-chat-thread {
+  max-width: 768px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 24px 16px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+}
+
+.csg-live-chat-thread .csg-msg-user {
+  align-self: flex-end;
+  max-width: 82%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--foreground, #fbf3e4);
+  font-size: 14px;
+  line-height: 22px;
+  word-break: break-word;
+}
+
+.csg-live-chat-thread .csg-msg-assistant {
+  align-self: flex-start;
+  width: 100%;
+  padding: 4px 2px;
+  background: transparent;
+  color: var(--foreground, #fbf3e4);
+  font-size: 14px;
+  line-height: 22px;
+  word-break: break-word;
 }
 
 .csg-conv-row:hover {

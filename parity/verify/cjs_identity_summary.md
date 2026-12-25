@@ -14,7 +14,7 @@ Verdicts: identical=42, differing=1, missing=0
 | automations | @ui-automations | 77 | 77 | 0 / 0 | 0 / 22 | 0 / 0 / 0 | 0 | identical |
 | brand | @ui-brand | 11 | 11 | 0 / 0 | 0 / 2 | 0 / 0 / 0 | 0.02 | identical |
 | browser | @ui-browser | 72 | 72 | 0 / 0 | 0 / 31 | 0 / 0 / 0 | 0 | identical |
-| chat | @ui-chat | 39 | 39 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 0 | identical |
+| chat | @ui-chat | 39 | 36 | 3 / 0 | 0 / 14 | 0 / 0 / 0 | no-match | differing |
 | chat-runtime | @chat-runtime | 36 | 36 | 0 / 0 | 0 / 26 | 0 / 0 / 0 | 0.01 | identical |
 | chrome | @ui-chrome | 86 | 86 | 0 / 0 | 0 / 22 | 0 / 0 / 0 | 0 | identical |
 | composer | @ui-composer | 40 | 45 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 1 | identical |
@@ -44,7 +44,7 @@ Verdicts: identical=42, differing=1, missing=0
 | qr | @orchestrator | 8 | 8 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
 | remote | @Main Worker | 5 | 5 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
 | settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 0.95 | identical |
-| shell | @ui-shell | 133 | 133 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 2.59 | differing |
+| shell | @ui-shell | 133 | 133 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 0 | identical |
 | shortcut-runtime | @shortcut-runtime | 1 | 1 | 0 / 0 | 0 / 126 | 0 / 0 / 0 | 0 | identical |
 | shortcuts | @ui-shortcuts | 16 | 16 | 0 / 0 | 0 / 114 | 0 / 0 / 0 | 1 | identical |
 | sidebar | @ui-sidebar | 97 | 97 | 0 / 0 | 0 / 30 | 0 / 0 / 0 | 0 | identical |
@@ -54,7 +54,7 @@ Verdicts: identical=42, differing=1, missing=0
 
 ## Per-Pair Mismatch Details
 
-### shell (@ui-shell) - differing
-- Worst geometry delta (122/133 nodes matched in live DOM): home-greeting (src/uikit/shell/csg_uikit_shell.c:130) C=[786.53,373,505.92,168] JS=[787.83,373,503.33,168] max_delta=2.59px
-- Capture geometry deltas (1): antigravity.agentSidePanelInputBox (src/uikit/shell/csg_uikit_shell.c:550) C=[655.5,877,768,82] cap[817]=[655,833,768,118] delta=44px
+### chat (@ui-chat) - differing
+- C-only nodes (3): csg-chat-tab-conv (src/uikit/chat/csg_uikit_chat.c:102), csg-chat-tab-diff (src/uikit/chat/csg_uikit_chat.c:106), csg-chat-tab-files (src/uikit/chat/csg_uikit_chat.c:110)
+- Geometry: 0/39 C dom_ids found in live JS DOM (web/ui/chat/index.html)
 

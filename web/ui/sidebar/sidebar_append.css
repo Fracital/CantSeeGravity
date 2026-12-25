@@ -245,7 +245,7 @@ html.agy-custom-theme-active a#plugins-button {
   align-items: center;
   width: 100%;
   height: 32px;
-  padding: 0 8px;
+  padding: 0 10px;
   border-radius: 8px;
   color: var(--secondary-foreground);
   font-size: 13px;
@@ -263,17 +263,31 @@ html.agy-custom-theme-active a#plugins-button {
   --row-bg: #1c1c21;
 }
 
+.csg-sidebar-row-age {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--muted-foreground, #87888f);
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
 .csg-sidebar-row-actions {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
   display: flex;
   align-items: center;
   gap: 2px;
   opacity: 0;
+  pointer-events: none;
   transition: opacity 100ms ease;
 }
 
 .csg-sidebar-row:hover .csg-sidebar-row-actions,
 .csg-sidebar-row:focus-within .csg-sidebar-row-actions {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .csg-sidebar-row:hover .agy-row-status {

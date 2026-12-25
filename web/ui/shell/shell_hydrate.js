@@ -316,7 +316,8 @@ function startChristmasSnow() {
 
     const sim = snowLib.createSnowSim();
     sim.setContextFraction(0.25, { snap: true });
-    sim.resize(cw, ch, { x: 16 - ea, y: 96, w: boxW + ea * 2, cornerRadiusPx: 21 + ea });
+    /* Keep snow ridge cleanly inside 21px rounded top corners (x: 22px..boxW-22px, #1616) */
+    sim.resize(cw, ch, { x: 16 + 22, y: 96, w: Math.max(60, boxW - 44), cornerRadiusPx: 0 });
 
     const currentPal = () => {
       const isLight =
@@ -432,9 +433,9 @@ function startChristmasSnow() {
   canvas.height = Math.round(H * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  const g = { x: 16 - Ea, y: 96, w: boxW + Ea * 2 };
-  const k = 26;
-  const l = Math.min(16, Math.max(8, Math.round(k * 0.62)));
+  /* Taper settled snow ridge cleanly inside 21px rounded top corners (x: 22px..boxW-22px, #1616) */
+  const g = { x: 16 + 22, y: 96, w: Math.max(60, boxW - 44) };
+  const l = 0;
   const F = Math.max(2, Math.round(g.w));
   const h = 0.25;
   const rng = mulberry32(5);
@@ -444,23 +445,18 @@ function startChristmasSnow() {
   const p = new Float32Array(F);
   const Bbase = 3.2 + 8.8 * Math.pow(clamp01(h), 1.8);
   for (let D = 0; D < F; D++) {
+    const feather = clamp01(Math.min(D, F - 1 - D) / 22);
     n[D] =
       Math.max(
-        0.3,
+        0,
         Bbase *
           (0.72 +
             0.16 * Math.sin(D * 0.045 + 1) +
             0.08 * Math.sin(D * 0.13 + 4) +
             0.04 * Math.sin(D * 0.31))
-      ) * clamp01((Math.min(D, F - 1 - D) - l) / 22);
+      ) * feather;
     m[D] = n[D];
-    const edge = Math.min(D, F - 1 - D);
-    if (edge >= k) {
-      p[D] = 0;
-    } else {
-      const dx = k - edge;
-      p[D] = k - Math.sqrt(Math.max(0, k * k - dx * dx));
-    }
+    p[D] = 0;
   }
 
   const resetFlake = (z, fromTop) => {
@@ -882,28 +878,123 @@ function setupPwaInstall() {
   if (window.isSecureContext && typeof navigator !== "undefined" && "serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
+  const isElectronOrWco =
+    Boolean(window.electron) ||
+    Boolean(window.matchMedia && window.matchMedia("(display-mode: window-controls-overlay)").matches);
+  if (!isElectronOrWco && document.body) {
+    document.body.setAttribute("data-csg-browser-mode", "1");
+  }
+
   let deferredPrompt = null;
   window.addEventListener("beforeinstallprompt", (ev) => {
     ev.preventDefault();
     deferredPrompt = ev;
   });
-  const installBtn = document.querySelector('#csg-pwa-install-btn, [data-testid="window-control-install"]');
-  if (installBtn) {
-    installBtn.addEventListener("click", () => {
-      if (window.CSGPwa && typeof window.CSGPwa.promptInstall === "function") {
-        window.CSGPwa.promptInstall();
-        return;
+
+  const INSTALL_CMD = "curl -fsSL https://raw.githubusercontent.com/Fracital/CantSeeGravity/main/install.sh | sh";
+  const INSTALL_REPO = "https://github.com/Fracital/CantSeeGravity";
+  const INSTALL_MODAL_ID = "csg-install-" + "modal";
+
+  const openInstallModal = () => {
+    const existing = document.getElementById(INSTALL_MODAL_ID);
+    if (existing) {
+      existing.remove();
+      return;
+    }
+    const backdrop = document.createElement("div");
+    backdrop.id = INSTALL_MODAL_ID;
+    backdrop.setAttribute("role", "dialog");
+    backdrop.setAttribute("aria-modal", "true");
+    backdrop.setAttribute("aria-label", "Install CantSeeGravity");
+    backdrop.style.cssText =
+      "position:fixed;inset:0;z-index:2147482200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.55);padding:16px;";
+
+    const card = document.createElement("div");
+    card.className = "agy-overlay csg-modal";
+    card.style.cssText =
+      "position:relative;width:min(540px,92vw);border-radius:12px;border:1px solid rgba(255,255,255,0.086);background:color-mix(in srgb,var(--card,#131317) 84%,transparent);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);color:var(--foreground,#fbf3e4);box-shadow:0 20px 44px -12px rgba(0,0,0,0.48);padding:20px;display:flex;flex-direction:column;gap:16px;";
+
+    card.innerHTML =
+      `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">` +
+      `<div style="display:flex;flex-direction:column;gap:2px;">` +
+      `<h2 style="margin:0;font-size:16px;font-weight:500;line-height:22px;">Install CantSeeGravity</h2>` +
+      `<span style="font-size:12px;color:var(--muted-foreground,#87888f);">Run as a standalone Web App (PWA) or install the native CLI and desktop shell.</span>` +
+      `</div>` +
+      `<button type="button" data-install-close="1" aria-label="Close Install Modal" style="width:32px;height:32px;border-radius:9999px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);color:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">x</button>` +
+      `</div>` +
+      `<section style="display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);">` +
+      `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">` +
+      `<div style="display:flex;flex-direction:column;gap:2px;"><span style="font-size:13.5px;font-weight:500;">1. Install as Web App (PWA)</span><span style="font-size:12px;color:var(--muted-foreground,#87888f);">Instant offline-capable app window directly from your browser.</span></div>` +
+      `<button type="button" data-install-pwa="1" style="height:32px;padding:0 14px;border-radius:8px;border:0;background:var(--primary,#e23a3a);color:#ffffff;font-size:13px;font-weight:500;cursor:pointer;flex-shrink:0;">Install PWA</button>` +
+      `</div>` +
+      `<div data-install-pwa-hint="1" style="display:none;font-size:12px;color:var(--muted-foreground,#87888f);padding-top:4px;">Use your browser address bar or menu -&gt; "Install CantSeeGravity" / "Add to Home Screen".</div>` +
+      `</section>` +
+      `<section style="display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);">` +
+      `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">` +
+      `<span style="font-size:13.5px;font-weight:500;">2. Install Native CLI &amp; Desktop (.sh)</span>` +
+      `<a href="${INSTALL_REPO}" target="_blank" rel="noopener noreferrer" style="font-size:12px;color:var(--link,#6a9fcb);text-decoration:none;">GitHub Repo</a>` +
+      `</div>` +
+      `<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,0.34);border:1px solid rgba(255,255,255,0.08);">` +
+      `<code style="flex:1;min-width:0;overflow-x:auto;white-space:nowrap;font-family:var(--font-mono,monospace);font-size:12px;color:var(--foreground,#fbf3e4);">${INSTALL_CMD}</code>` +
+      `<button type="button" data-install-copy="1" style="height:28px;padding:0 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.06);color:inherit;font-size:12px;cursor:pointer;flex-shrink:0;">Copy</button>` +
+      `</div>` +
+      `</section>`;
+
+    const closeModal = () => {
+      backdrop.remove();
+      document.removeEventListener("keydown", onEsc, true);
+    };
+    const onEsc = (ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        closeModal();
       }
-      if (typeof window.csgTriggerPwaInstall === "function") {
-        window.csgTriggerPwaInstall();
-        return;
-      }
+    };
+    backdrop.addEventListener("click", (ev) => {
+      if (ev.target === backdrop) closeModal();
+    });
+    card.querySelector('[data-install-close="1"]')?.addEventListener("click", closeModal);
+    card.querySelector('[data-install-pwa="1"]')?.addEventListener("click", () => {
       if (deferredPrompt && typeof deferredPrompt.prompt === "function") {
         deferredPrompt.prompt();
         deferredPrompt = null;
         return;
       }
+      if (window.CSGPwa && typeof window.CSGPwa.promptInstall === "function") {
+        window.CSGPwa.promptInstall();
+      } else if (typeof window.csgTriggerPwaInstall === "function") {
+        window.csgTriggerPwaInstall();
+      }
+      const hint = card.querySelector('[data-install-pwa-hint="1"]');
+      if (hint) hint.style.display = "block";
       window.dispatchEvent(new CustomEvent("csg:pwa-install-request"));
+    });
+    const copyBtn = card.querySelector('[data-install-copy="1"]');
+    copyBtn?.addEventListener("click", () => {
+      const done = () => {
+        copyBtn.textContent = "Copied";
+        window.setTimeout(() => { copyBtn.textContent = "Copy"; }, 1600);
+      };
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(INSTALL_CMD).then(done).catch(done);
+      } else {
+        done();
+      }
+    });
+
+    backdrop.appendChild(card);
+    document.body.appendChild(backdrop);
+    document.addEventListener("keydown", onEsc, true);
+  };
+
+  window.csgOpenInstallModal = openInstallModal;
+
+  const installBtn = document.querySelector('#csg-pwa-install-btn, [data-testid="window-control-install"]');
+  if (installBtn) {
+    installBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openInstallModal();
     });
   }
 }
@@ -1537,6 +1628,13 @@ function setupShellDropdownsAndProjects() {
   };
 
   const ensureChatThreadContainer = () => {
+    if (!document.querySelector('link[data-csg-chat-css="1"]')) {
+      const link = document.createElement("link");
+      link.dataset.csgChatCss = "1";
+      link.rel = "stylesheet";
+      link.href = "/ui/chat/chat_append.css";
+      document.head.appendChild(link);
+    }
     const homeScroll = document.getElementById("home-scroll");
     const chatSlot = document.getElementById("csg-slot-chat");
     if (homeScroll) homeScroll.classList.add("hidden");
@@ -1549,7 +1647,7 @@ function setupShellDropdownsAndProjects() {
     let thread = chatSlot.querySelector(".csg-live-chat-thread");
     if (!thread) {
       thread = document.createElement("div");
-      thread.className = "csg-live-chat-thread mx-auto w-full max-w-[766px] px-4 py-6 flex flex-col gap-4";
+      thread.className = "csg-live-chat-thread";
       chatSlot.appendChild(thread);
     }
     return thread;
@@ -1557,19 +1655,66 @@ function setupShellDropdownsAndProjects() {
 
   const appendChatTurn = (thread, role, text) => {
     if (!thread) return null;
-    const row = document.createElement("div");
-    row.className = role === "user" ? "flex justify-end" : "flex justify-start";
     const bubble = document.createElement("div");
-    bubble.style.cssText =
-      role === "user"
-        ? "max-width:82%;padding:10px 14px;border-radius:16px;background:rgba(255,255,255,0.08);color:var(--foreground,#fbf3e4);font-size:14px;line-height:22px;word-break:break-word;"
-        : "width:100%;padding:8px 4px;color:var(--foreground,#fbf3e4);font-size:14px;line-height:22px;word-break:break-word;";
+    bubble.className = role === "user" ? "csg-msg csg-msg-user" : "csg-msg csg-msg-assistant";
     bubble.innerHTML = renderMarkdownFallback(text);
-    row.appendChild(bubble);
-    thread.appendChild(row);
+    thread.appendChild(bubble);
     const chatSlot = document.getElementById("csg-slot-chat");
     if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
     return bubble;
+  };
+
+  let puterSdkPromise = null;
+  const loadPuterSdk = () => {
+    if (typeof window !== "undefined" && window.puter && window.puter.ai && typeof window.puter.ai.chat === "function") {
+      return Promise.resolve(window.puter);
+    }
+    if (!puterSdkPromise) {
+      puterSdkPromise = new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = "https://js.puter.com/v2/";
+        s.async = true;
+        s.onload = () => {
+          if (window.puter && window.puter.ai) resolve(window.puter);
+          else reject(new Error("puter_unavailable"));
+        };
+        s.onerror = () => {
+          puterSdkPromise = null;
+          reject(new Error("puter_load_failed"));
+        };
+        document.head.appendChild(s);
+      });
+    }
+    return puterSdkPromise;
+  };
+
+  const streamViaPuter = async (text, assistantBubble) => {
+    if (!assistantBubble) return;
+    assistantBubble.innerHTML = `<span style="color:var(--muted-foreground,#87888f);font-size:12.5px;">Connecting to Puter AI...</span>`;
+    try {
+      const puter = await loadPuterSdk();
+      const resp = await puter.ai.chat(text, { model: "gpt-4o-mini", stream: true });
+      let accum = "";
+      if (resp && typeof resp[Symbol.asyncIterator] === "function") {
+        for await (const part of resp) {
+          const chunk = typeof part === "string" ? part : (part?.text || part?.message?.content || "");
+          if (chunk) {
+            accum += chunk;
+            assistantBubble.innerHTML = renderMarkdownFallback(accum);
+            const chatSlot = document.getElementById("csg-slot-chat");
+            if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
+          }
+        }
+      } else if (resp) {
+        accum = typeof resp === "string" ? resp : (resp?.message?.content || resp?.text || "");
+        if (accum) assistantBubble.innerHTML = renderMarkdownFallback(accum);
+      }
+      if (!accum) {
+        assistantBubble.innerHTML = `<div style="padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);color:var(--muted-foreground,#87888f);font-size:13px;">AI provider returned an empty response.</div>`;
+      }
+    } catch (err) {
+      assistantBubble.innerHTML = `<div style="padding:8px 10px;border-radius:8px;border:1px solid rgba(226,58,58,0.35);color:#f8b4b4;font-size:13px;">Unable to reach AI stream (${escapeChatHtml(err?.message || "offline")}).</div>`;
+    }
   };
 
   const readSseStream = async (resp, onEvent) => {
@@ -1637,6 +1782,7 @@ function setupShellDropdownsAndProjects() {
     window.dispatchEvent(new CustomEvent("csg:prompt-submit", { detail: { text, conversationId: activeConversationId } }));
 
     let accum = "";
+    let usedFallback = false;
     const streamUrl = `${ENV_API_BASE}/api/messages/stream`;
     fetch(streamUrl, {
       method: "POST",
@@ -1647,7 +1793,12 @@ function setupShellDropdownsAndProjects() {
       .then((resp) => {
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         return readSseStream(resp, (evName, payload) => {
-          if (!assistantBubble) return;
+          if (!assistantBubble || usedFallback) return;
+          if (evName === "fallback") {
+            usedFallback = true;
+            streamViaPuter(text, assistantBubble);
+            return;
+          }
           if (evName === "thinking") {
             if (!accum) assistantBubble.innerHTML = `<span style="color:var(--muted-foreground,#87888f);font-size:12.5px;">${escapeChatHtml(payload?.text || "Thinking...")}</span>`;
           } else if (evName === "tool") {
@@ -1659,7 +1810,10 @@ function setupShellDropdownsAndProjects() {
             assistantBubble.innerHTML = renderMarkdownFallback(accum);
           } else if (evName === "done") {
             if (payload?.conversation_id) activeConversationId = payload.conversation_id;
-            if (!accum) assistantBubble.innerHTML = renderMarkdownFallback(payload?.text || "Message delivered.");
+            if (!accum && !usedFallback) {
+              usedFallback = true;
+              streamViaPuter(text, assistantBubble);
+            }
           } else if (evName === "error") {
             assistantBubble.innerHTML = `<div style="padding:8px 10px;border-radius:8px;border:1px solid rgba(226,58,58,0.4);color:#f8b4b4;font-size:13px;">${escapeChatHtml(payload?.error || "Stream error")}</div>`;
           }
@@ -1667,9 +1821,10 @@ function setupShellDropdownsAndProjects() {
           if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
         });
       })
-      .catch((err) => {
-        if (assistantBubble && !accum) {
-          assistantBubble.innerHTML = `<div style="padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);color:var(--muted-foreground,#87888f);font-size:13px;">Message queued (${escapeChatHtml(err?.message || "offline")}).</div>`;
+      .catch(() => {
+        if (assistantBubble && !accum && !usedFallback) {
+          usedFallback = true;
+          streamViaPuter(text, assistantBubble);
         }
       });
   };
@@ -1908,23 +2063,85 @@ function setupShellDropdownsAndProjects() {
     if (Array.isArray(list)) remoteState.skills = list;
   });
 
-  /* Pinned tabs sync into #agy-browser-tabstrip (#1535 A.4) */
-  window.addEventListener("csg:pinned-tabs-updated", (ev) => {
-    const tabs = ev?.detail?.tabs || ev?.detail;
-    const strip = document.getElementById("agy-tabstrip-tabs");
-    if (!strip || !Array.isArray(tabs) || !tabs.length) return;
-    for (const t of tabs.slice(0, 8)) {
-      const id = `pinned-tab-${t.id || t.conversation_id || ""}`;
-      if (!t.title || document.getElementById(id)) continue;
-      const btn = document.createElement("div");
-      btn.id = id;
-      btn.className = "agy-tab";
-      btn.setAttribute("role", "tab");
-      btn.setAttribute("data-tab-id", id);
-      btn.innerHTML = `<span class="agy-tab-title">${String(t.title).slice(0, 28)}</span>`;
-      strip.appendChild(btn);
+  /* Pinned tabs sync into #agy-browser-tabstrip (#1535 A.4, #1609 item 3) */
+  const formatTabAge = (ts) => {
+    if (!ts) return "";
+    let ms = 0;
+    if (typeof ts === "number") ms = ts > 1e12 ? ts : ts * 1000;
+    else if (typeof ts === "string") {
+      const n = Number(ts);
+      ms = Number.isFinite(n) && n > 0 ? (n > 1e12 ? n : n * 1000) : Date.parse(ts);
     }
+    if (!Number.isFinite(ms) || ms <= 0) return "";
+    const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+    if (diffSec < 60) return `${Math.max(1, diffSec)}s`;
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h`;
+    return `${Math.floor(diffSec / 86400)}d`;
+  };
+
+  const renderPinnedTabs = (tabs) => {
+    const strip = document.querySelector("#agy-browser-tabstrip .agy-tabstrip-tabs") || document.getElementById("agy-tabstrip-tabs");
+    if (!strip || !Array.isArray(tabs) || !tabs.length) return;
+    for (const t of tabs) {
+      const cid = String(t.conversation_id || t.id || "").trim();
+      const title = String(t.title || t.name || cid || "").trim();
+      if (!cid || !title) continue;
+      const domId = `pinned-tab-${cid}`;
+      let tabEl = document.getElementById(domId);
+      const age = formatTabAge(t.last_user_view_time || t.last_modified_time || t.updated_at || t.timestamp);
+      if (!tabEl) {
+        tabEl = document.createElement("div");
+        tabEl.id = domId;
+        tabEl.className = "agy-tab";
+        tabEl.setAttribute("role", "tab");
+        tabEl.setAttribute("tabindex", "0");
+        tabEl.setAttribute("data-active", "0");
+        tabEl.setAttribute("data-running", t.status === "running" ? "1" : "0");
+        tabEl.setAttribute("aria-selected", "false");
+        tabEl.setAttribute("data-tab-id", domId);
+        tabEl.setAttribute("data-conversation-id", cid);
+        tabEl.title = title;
+        tabEl.innerHTML =
+          `<span class="agy-tab-title">${escapeChatHtml(title)}</span>` +
+          (age ? `<span class="agy-tab-age" style="font-size:11px;opacity:0.6;margin-left:4px;flex-shrink:0;">${escapeChatHtml(age)}</span>` : "") +
+          `<button type="button" class="agy-tab-close" aria-label="Close tab"><svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6" /></svg></button>`;
+        tabEl.addEventListener("click", (ev) => {
+          if (ev.target && ev.target.closest(".agy-tab-close")) {
+            ev.stopPropagation();
+            tabEl.remove();
+            return;
+          }
+          for (const sib of strip.querySelectorAll(".agy-tab")) {
+            sib.setAttribute("data-active", "0");
+            sib.setAttribute("aria-selected", "false");
+          }
+          tabEl.setAttribute("data-active", "1");
+          tabEl.setAttribute("aria-selected", "true");
+          window.dispatchEvent(new CustomEvent("csg:open-conversation", { detail: { id: cid, conversation_id: cid, title } }));
+        });
+        strip.appendChild(tabEl);
+      } else {
+        const titleSpan = tabEl.querySelector(".agy-tab-title");
+        if (titleSpan) titleSpan.textContent = title;
+        const ageSpan = tabEl.querySelector(".agy-tab-age");
+        if (ageSpan && age) ageSpan.textContent = age;
+      }
+    }
+  };
+
+  window.addEventListener("csg:pinned-tabs-updated", (ev) => {
+    const tabs = ev?.detail?.tabs || ev?.detail?.pinned || ev?.detail;
+    renderPinnedTabs(tabs);
   });
+  window.addEventListener("csg:remote-hydrated", (ev) => {
+    const tabs = ev?.detail?.pinned || ev?.detail?.tabs;
+    if (Array.isArray(tabs) && tabs.length) renderPinnedTabs(tabs);
+  });
+  const preHydratedPinned = window.csgRemoteHub?.getState?.()?.hydrated?.pinned;
+  if (Array.isArray(preHydratedPinned) && preHydratedPinned.length) {
+    renderPinnedTabs(preHydratedPinned);
+  }
 
   /* Preferences sync (#1535 A.4) */
   window.addEventListener("csg:preferences-synced", (ev) => {

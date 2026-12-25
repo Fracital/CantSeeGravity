@@ -1043,15 +1043,39 @@ if (typeof document !== "undefined") {
     if ((shellConvList || shellProjList) && document.body.dataset.csgSidebarHydrated !== "1") {
       document.body.dataset.csgSidebarHydrated = "1";
 
+      const formatRelativeAge = (raw) => {
+        if (raw === null || raw === undefined || raw === "") return "";
+        const s = String(raw).trim();
+        if (!s) return "";
+        if (/^(now|\d+[smhdw])$/i.test(s)) return s;
+        let ms = NaN;
+        if (/^\d+(\.\d+)?$/.test(s)) {
+          const n = Number(s);
+          ms = n > 1e12 ? n : n * 1000;
+        } else {
+          ms = Date.parse(s);
+        }
+        if (!Number.isFinite(ms)) return s;
+        const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+        if (diffSec < 60) return "now";
+        const mins = Math.floor(diffSec / 60);
+        if (mins < 60) return `${mins}m`;
+        const hrs = Math.floor(mins / 60);
+        if (hrs < 24) return `${hrs}h`;
+        const days = Math.floor(hrs / 24);
+        return `${days}d`;
+      };
+
       const normalizeRow = (c) => {
         if (!c || typeof c !== "object") return null;
         const id = String(c.conversation_id || c.id || "").trim();
         const title = String(c.title || c.name || id || "Conversation").trim();
+        const rawTs = c.last_modified_time ?? c.updated ?? c.timestamp ?? "";
         return {
           id: id || title,
           title,
           href: c.href || `/c/${encodeURIComponent(id || title)}`,
-          timestamp: String(c.timestamp || c.updated || c.last_modified_time || ""),
+          age: formatRelativeAge(rawTs),
           unread: Boolean(c.unread),
           loading: Boolean(c.loading),
         };
@@ -1106,15 +1130,15 @@ if (typeof document !== "undefined") {
         shellConvList.innerHTML = norm
           .map((row) => {
             const statusHtml = row.loading
-              ? `<div class="agy-row-status flex items-center gap-1.5"><span data-testid="status-loading-spinner" class="inline-block h-4 w-4 rounded-full border-2 border-muted-foreground border-t-transparent animate-spin" aria-label="Running"></span></div>`
+              ? `<div class="agy-row-status flex items-center gap-1.5 ml-auto shrink-0"><span data-testid="status-loading-spinner" class="inline-block h-4 w-4 rounded-full border-2 border-muted-foreground border-t-transparent animate-spin" aria-label="Running"></span></div>`
               : row.unread
-                ? `<div class="agy-row-status flex items-center gap-1.5"><div data-testid="status-unread-dot" data-tone="primary" class="relative flex items-center justify-center" style="width:16px;height:16px;"><div class="absolute h-3.5 w-3.5 bg-primary rounded-full opacity-10"></div><div class="h-1.5 w-1.5 bg-primary rounded-full"></div></div></div>`
-                : row.timestamp
-                  ? `<span class="agy-row-status text-xs text-muted-foreground shrink-0">${escapeHtml(row.timestamp)}</span>`
+                ? `<div class="agy-row-status flex items-center gap-1.5 ml-auto shrink-0"><div data-testid="status-unread-dot" data-tone="primary" class="relative flex items-center justify-center" style="width:16px;height:16px;"><div class="absolute h-3.5 w-3.5 bg-primary rounded-full opacity-10"></div><div class="h-1.5 w-1.5 bg-primary rounded-full"></div></div></div>`
+                : row.age
+                  ? `<span class="agy-row-status csg-sidebar-row-age" style="font-size:11px;color:var(--muted-foreground,#87888f);flex-shrink:0;margin-left:auto;">${escapeHtml(row.age)}</span>`
                   : "";
             return `
               <div class="pb-[1px]" draggable="true" data-testid="conversation-row-sidebar" data-row-id="${escapeHtml(row.id)}">
-                <a href="${escapeHtml(row.href)}" class="csg-sidebar-row flex items-center gap-2 h-8 px-2.5 rounded-lg text-[13px] leading-5 text-secondary-foreground hover:bg-sidebar-muted hover:text-foreground" aria-label="${escapeHtml(row.title)}">
+                <a href="${escapeHtml(row.href)}" class="csg-sidebar-row relative flex items-center gap-2 h-8 px-2.5 rounded-lg text-[13px] leading-5 text-secondary-foreground hover:bg-sidebar-muted hover:text-foreground" aria-label="${escapeHtml(row.title)}">
                   <span class="truncate flex-1 min-w-0">${escapeHtml(row.title)}</span>
                   ${statusHtml}
                   <div class="csg-sidebar-row-actions flex items-center gap-0.5">

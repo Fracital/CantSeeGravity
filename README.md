@@ -1,34 +1,61 @@
 # CantSeeGravity
 
-Native C11 IDE client and transport runtime modeled after the KrunkNative project family, with HTML-to-C virtual DOM bindings, WebAssembly output, and a unified UDP and web transport layer.
+A pure ISO C11 and WebAssembly 1:1 port of the Antigravity IDE, built with zero npm, zero idle heap allocations, and zero idle timers. It runs locally or connects to remote devbox hosts over strict TLS with E2EE Brave-style sync, QR device enrollment, a STOMP Web and devbox-owned streaming integrated browser, 24 Antigravity tools, and 120 live holyWisp MCP tools.
 
-## Project layout
+Live instance (private WireGuard/LAN): **https://cantseegravity.int.eli.gift/**
 
-- `src/ide/`: C11 IDE core, lazy arena allocator, platform abstraction.
-- `src/ui/`, `src/render/`, `src/snow/`: Theme tokens, zero-alloc render list, and snow shader/vertex packer.
-- `src/net/`: Wire protocol (`CSG1`), socket abstraction (`CSG_SOCK_UDP`, `CSG_SOCK_MEM`, `CSG_SOCK_WEB`), and reliable UDP transport with SACK, retransmit, flow control, fragmentation, keepalive, and session resume.
-- `src/web/`: Arena-backed HTML-to-C virtual DOM, binary patch diff engine, event router, zero-alloc idle path, and freestanding WASM entry point.
-- `src/sync/`: Zero-alloc sync ring oplog and store interface.
-- `web/`: Browser HTML, CSS, and WebAssembly DOM/transport runtime (`index.html`, `styles.css`, `csg_runtime.js`).
-- `docs/protocol/`: Wire protocol specification ([wire-protocol.md](docs/protocol/wire-protocol.md)).
-- `cmake/`: Pinned Zig 0.16.0 cross-compilation toolchain (`zig-toolchain.cmake`).
-- `tests/`: Native C11 and Node.js WebAssembly test suites.
+## Quickstart
 
-## Building
+**Install the native binary** (Linux and macOS; no Node.js or npm required). The installer fetches the archive from the latest GitHub release, verifies it against `SHA256SUMS`, installs `~/.cantseegravity/bin/cantseegravity`, and writes a POSIX `sh` shim at `~/.local/bin/cantseegravity`:
 
 ```sh
-make build      # Configure and compile native libraries and C11 tests
-make wasm       # Compile dist/web/cantseegravity.wasm via zig cc 0.16.0
-make test       # Run CTest suites and Node.js WASM verification
-make lint       # Strict C11 debug build plus prose hygiene check
+curl -fsSL https://raw.githubusercontent.com/Fracital/CantSeeGravity/main/install.sh | sh
 ```
 
-## Transport modes
+**Manual install** (Linux x64 shown; `linux-arm64`, `macos-x64`, and `macos-arm64` follow the same pattern):
 
-1. **Single-process mode**: `CSG_SOCK_MEM` wires the local UI and C core through bounded in-memory ring queues with zero syscalls.
-2. **Split mode (native)**: `CSG_SOCK_UDP` runs the local UI process against a local or remote server process over non-blocking UDP.
-3. **Split mode (web)**: `CSG_SOCK_WEB` carries identical `CSG1` wire frames over WebTransport datagrams/streams, WebRTC DataChannels, or RFC 6455 binary WebSocket frames.
+```sh
+cd "$(mktemp -d)"
+base=https://github.com/Fracital/CantSeeGravity/releases/latest/download
+curl -fsSLO "$base/cantseegravity-linux-x64.tar.gz" -O "$base/SHA256SUMS"
+grep ' cantseegravity-linux-x64.tar.gz$' SHA256SUMS | sha256sum -c -
+tar xzf cantseegravity-linux-x64.tar.gz
+install -Dm0755 cantseegravity-linux-x64/cantseegravity ~/.local/bin/cantseegravity
+```
 
-## Cross-compilation and CI
+**Build from source** (CMake 3.20+, Ninja, GCC 12+ or Clang, Zig 0.16.0 for WASM):
 
-`.holywisp-ci.json` configures holyWisp CI across Linux, Windows, macOS, WebAssembly, Android, and iOS targets using pinned Zig 0.16.0 and MinGW/Wine.
+```sh
+make build      # Native C11 libraries and test binaries -> build/
+make release    # Optimized -O3 -DNDEBUG build -> cmake-build-release/
+make wasm       # Freestanding wasm32-wasi reactor -> dist/web/cantseegravity.wasm
+make test       # CTest suites, WASM tests, glyph and glass token checks
+make lint       # Strict C11 (-Wall -Wextra -Werror -Wpedantic) and prose hygiene check
+```
+
+## Architecture
+
+| Subsystem | Path | Summary |
+| --- | --- | --- |
+| IDE core and arena | `src/ide/` | Lazy arena allocator, geometry registry, family icons, multi-monitor IPC (`agy-multimonitor:*`), zero idle allocs/timers |
+| UIKit and VDOM | `src/web/`, `src/uikit/` | Arena-backed HTML-to-C virtual DOM, binary patch diff engine, 43 C-vs-JS parity surfaces, freestanding `wasm32-wasi` entry |
+| Transport (`CSG1`) | `src/net/` | Unified `CSG_SOCK_MEM`, `CSG_SOCK_UDP` (SACK, retransmit, flow control), and `CSG_SOCK_WEB` (WebTransport/WebRTC/WebSocket) |
+| Orchestrator and MCP | `src/orchestrator/` | Standalone C11 daemon (`csg_orch_daemon.c`), 24 Antigravity tools, native POSIX stdio bridge to 120 `holywisp-mcp` tools |
+| E2EE Sync and QR Trust | `src/sync/`, `src/qr/`, `svc/sync/` | Brave-style 25-word BIP39 sync chain, ChaCha20-Poly1305 E2EE, C11 QR encoder, `libhw_agy_sync.so` edge module (`__Host-csg_device` HttpOnly cookie, zero query tokens) |
+| Integrated Browser | `web/ui/browser/` | `stomp-web` mode over `wss://wisp.baby/` (`Controller` / `holywisp.mjs`) and `devbox-remote` streaming (`GET /api/browser/stream`, `POST /api/browser/input`, `POST /api/browser/lease`) |
+| Shell and Assets | `web/ui/shell/`, `web/ui/assets/` | First-byte SSR shell, 1:1 frosted glass tokens, 7,577-key i18n bundle, WebGL threads wallpaper, holiday snow/frost engine, PWA manifest and service worker |
+
+## CI targets
+
+`.github/workflows/build.yml` and `.holywisp-ci.json` build, test, and checksum all six release targets with zero `npm`:
+
+| Target | Toolchain / Runner | Artifact |
+| --- | --- | --- |
+| `linux-x64` | CMake + Ninja (`ubuntu-latest`) | `cantseegravity-linux-x64.tar.gz` |
+| `linux-arm64` | Zig 0.16.0 (`aarch64-linux-gnu`) | `cantseegravity-linux-arm64.tar.gz` |
+| `windows-x64` | Zig 0.16.0 (`x86_64-windows-gnu`) | `cantseegravity-windows-x64.zip` |
+| `macos-x64` | CMake + Ninja (`macos-13`) | `cantseegravity-macos-x64.tar.gz` |
+| `macos-arm64` | CMake + Ninja (`macos-14`) | `cantseegravity-macos-arm64.tar.gz` |
+| `web-wasm` | Zig 0.16.0 (`wasm32-wasi`) | `cantseegravity-web-wasm.tar.gz` |
+
+Every release publishes a `SHA256SUMS` file covering all target archives and `docs/protocol/wire-protocol.md`.

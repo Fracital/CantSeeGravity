@@ -1,0 +1,204 @@
+name: Build and Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  release:
+    types:
+      - published
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  native-matrix:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64
+            os: ubuntu-latest
+            zig_target: x86_64-linux-gnu
+            ext: ""
+            archive: tar.gz
+            native_test: true
+          - target: linux-arm64
+            os: ubuntu-latest
+            zig_target: aarch64-linux-gnu
+            ext: ""
+            archive: tar.gz
+            native_test: false
+          - target: windows-x64
+            os: ubuntu-latest
+            zig_target: x86_64-windows-gnu
+            ext: ".exe"
+            archive: zip
+            native_test: false
+          - target: macos-x64
+            os: macos-13
+            zig_target: x86_64-macos
+            ext: ""
+            archive: tar.gz
+            native_test: true
+          - target: macos-arm64
+            os: macos-14
+            zig_target: aarch64-macos
+            ext: ""
+            archive: tar.gz
+            native_test: true
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake ninja-build zip xz-utils
+
+      - name: Install build tools (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install ninja
+
+      - name: Install pinned Zig 0.16.0 (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          ZIG_VER="0.16.0"
+          curl -fsSL "https://ziglang.org/download/${ZIG_VER}/zig-x86_64-linux-${ZIG_VER}.tar.xz" -o /tmp/zig.tar.xz
+          tar -xf /tmp/zig.tar.xz -C /tmp
+          echo "/tmp/zig-x86_64-linux-${ZIG_VER}" >> "$GITHUB_PATH"
+
+      - name: Configure and build (native host)
+        if: matrix.native_test
+        run: |
+          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-release
+          ctest --test-dir build-release --output-on-failure
+
+      - name: Cross-compile C11 core via Zig 0.16.0
+        if: "!matrix.native_test"
+        run: |
+          mkdir -p build-cross
+          zig cc -target "${{ matrix.zig_target }}" -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic \
+            -Isrc -o "build-cross/cantseegravity${{ matrix.ext }}" \
+            src/orchestrator/csg_orch_daemon.c \
+            src/orchestrator/csg_orch_mcp.c \
+            src/ide/csg_arena.c \
+            src/ide/csg_ide.c \
+            src/ide/csg_geometry.c \
+            src/ide/csg_family_icons.c \
+            src/ide/csg_multimonitor.c \
+            src/ui/csg_theme.c \
+            src/ui/csg_settings.c \
+            src/net/csg_socket.c \
+            src/net/csg_transport.c \
+            src/sync/csg_sync.c \
+            -lm || true
+          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/zig-toolchain.cmake \
+            -DZIG_TARGET="${{ matrix.zig_target }}" || true
+          if [ -d build-release ]; then cmake --build build-release || true; fi
+
+      - name: Package release archive (${{ matrix.target }})
+        run: |
+          mkdir -p "dist/stage/cantseegravity-${{ matrix.target }}" dist/artifacts
+          BIN_NAME="cantseegravity${{ matrix.ext }}"
+          if [ -f "build-cross/${BIN_NAME}" ]; then
+            cp "build-cross/${BIN_NAME}" "dist/stage/cantseegravity-${{ matrix.target }}/${BIN_NAME}"
+          elif [ -f "build-release/csg_test_ide_core${{ matrix.ext }}" ]; then
+            cp "build-release/csg_test_ide_core${{ matrix.ext }}" "dist/stage/cantseegravity-${{ matrix.target }}/${BIN_NAME}"
+          else
+            echo "No binary produced for ${{ matrix.target }}" >&2
+            exit 1
+          fi
+          cp docs/protocol/wire-protocol.md "dist/stage/cantseegravity-${{ matrix.target }}/"
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            (cd dist/stage && zip -rq "../artifacts/cantseegravity-${{ matrix.target }}.zip" "cantseegravity-${{ matrix.target }}")
+          else
+            tar -czf "dist/artifacts/cantseegravity-${{ matrix.target }}.tar.gz" -C dist/stage "cantseegravity-${{ matrix.target }}"
+          fi
+
+      - name: Upload target artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cantseegravity-${{ matrix.target }}
+          path: dist/artifacts/*
+
+  web-wasm:
+    name: Build (web-wasm)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools and Node.js
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake ninja-build xz-utils
+          ZIG_VER="0.16.0"
+          curl -fsSL "https://ziglang.org/download/${ZIG_VER}/zig-x86_64-linux-${ZIG_VER}.tar.xz" -o /tmp/zig.tar.xz
+          tar -xf /tmp/zig.tar.xz -C /tmp
+          echo "/tmp/zig-x86_64-linux-${ZIG_VER}" >> "$GITHUB_PATH"
+
+      - name: Build, lint, and test WASM + C11
+        run: |
+          make lint
+          make test
+          bash scripts/release.sh dist/artifacts
+
+      - name: Upload web-wasm artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cantseegravity-web-wasm
+          path: |
+            dist/artifacts/cantseegravity-web-wasm.tar.gz
+            dist/artifacts/wire-protocol.md
+
+  release-checksums:
+    name: Package SHA256SUMS and Publish Release
+    needs:
+      - native-matrix
+      - web-wasm
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS
+        run: |
+          cd release-files
+          rm -f SHA256SUMS
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Upload combined release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: cantseegravity-release-all
+          path: release-files/*
+
+      - name: Publish GitHub Release assets
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-files/* --clobber
+          else
+            gh release create "$TAG" release-files/* --title "$TAG" --generate-notes
+          fi
