@@ -44,10 +44,209 @@ function renderInlineMarkdown(text) {
     (_, pre, cmd) => `${pre}<span class="csg-slash-badge" data-slash-cmd="${cmd}">${cmd}</span>`
   );
   out = out.replace(/`([^`]+)`/g, '<code class="csg-inline-code">$1</code>');
+  out = out.replace(/\$\$([^$]+?)\$\$/g, '<span class="csg-math-block" data-math="display">$1</span>');
+  out = out.replace(/(^|[^\\$])\$([^\s$][^$]*?)\$/g, '$1<span class="csg-math-inline" data-math="inline">$2</span>');
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   out = out.replace(/(^|[\s(])\*([^*]+)\*(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
+  out = out.replace(/\[([^\]]+)\]\((file:\/\/[^)\s]+)\)/g, (_, label, href) => {
+    const cleanPath = href.replace(/^file:\/\//, "");
+    const base = label || cleanPath.split("/").pop() || cleanPath;
+    return `<a href="${href}" class="csg-file-link" data-file-uri="${href}" title="${cleanPath}">${base}</a>`;
+  });
   out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
   return out;
+}
+
+/*
+ * Zero-npm Multi-Language Syntax Highlighter (#1551).
+ * Always escapes raw source HTML BEFORE wrapping tokens (zero XSS).
+ */
+const SYNTAX_LANG_ALIASES = Object.freeze({
+  c: "c", h: "c", cpp: "cpp", cc: "cpp", cxx: "cpp", hpp: "cpp", objc: "c",
+  rs: "rust", rust: "rust", go: "go", zig: "zig",
+  java: "java", cs: "csharp", csharp: "csharp", swift: "swift", kt: "kotlin", kotlin: "kotlin",
+  js: "js", mjs: "js", cjs: "js", ts: "ts", jsx: "js", tsx: "ts",
+  py: "python", python: "python", rb: "ruby", ruby: "ruby", lua: "lua", luau: "lua",
+  php: "php", pl: "perl", perl: "perl",
+  sh: "shell", bash: "shell", zsh: "shell", shell: "shell", fish: "shell", ps1: "powershell", powershell: "powershell",
+  html: "markup", xml: "markup", svg: "markup",
+  css: "css", scss: "css", less: "css",
+  json: "json", jsonc: "json", yaml: "yaml", yml: "yaml", toml: "toml", ini: "ini", conf: "ini",
+  sql: "sql", graphql: "graphql", gql: "graphql", proto: "proto", protobuf: "proto",
+  make: "make", makefile: "make", cmake: "cmake", dockerfile: "dockerfile", docker: "dockerfile",
+  diff: "diff", patch: "diff", md: "markdown", markdown: "markdown",
+  asm: "asm", x86: "asm", arm64: "asm", wat: "wasm", wasm: "wasm",
+  glsl: "shader", wgsl: "shader", hlsl: "shader"
+});
+
+const LANG_KEYWORDS = Object.freeze({
+  c: new Set(["auto","break","case","const","continue","default","do","else","enum","extern","for","goto","if","inline","register","restrict","return","sizeof","static","struct","switch","typedef","union","volatile","while","_Bool","_Static_assert","NULL","true","false"]),
+  cpp: new Set(["auto","bool","break","case","catch","class","const","constexpr","continue","default","delete","do","else","enum","explicit","extern","false","for","friend","if","inline","mutable","namespace","new","noexcept","nullptr","operator","override","private","protected","public","return","sizeof","static","struct","switch","template","this","throw","true","try","typedef","typename","union","using","virtual","void","volatile","while"]),
+  rust: new Set(["as","async","await","break","const","continue","crate","dyn","else","enum","extern","false","fn","for","if","impl","in","let","loop","match","mod","move","mut","pub","ref","return","self","Self","static","struct","super","trait","true","type","unsafe","use","where","while"]),
+  go: new Set(["break","case","chan","const","continue","default","defer","else","fallthrough","for","func","go","goto","if","import","interface","map","package","range","return","select","struct","switch","type","var","true","false","nil"]),
+  zig: new Set(["align","allowzero","and","anyframe","anytype","asm","async","await","break","catch","comptime","const","continue","defer","else","enum","errdefer","error","export","extern","false","fn","for","if","inline","noalias","nosuspend","null","or","orelse","packed","pub","resume","return","struct","suspend","switch","test","threadlocal","true","try","undefined","union","unreachable","usingnamespace","var","volatile","while"]),
+  java: new Set(["abstract","assert","boolean","break","byte","case","catch","char","class","const","continue","default","do","double","else","enum","extends","false","final","finally","float","for","if","implements","import","instanceof","int","interface","long","native","new","null","package","private","protected","public","return","short","static","super","switch","synchronized","this","throw","throws","transient","true","try","void","volatile","while"]),
+  csharp: new Set(["abstract","as","async","await","base","bool","break","byte","case","catch","char","checked","class","const","continue","decimal","default","delegate","do","double","else","enum","event","explicit","extern","false","finally","fixed","float","for","foreach","goto","if","implicit","in","int","interface","internal","is","lock","long","namespace","new","null","object","operator","out","override","params","private","protected","public","readonly","ref","return","sbyte","sealed","short","sizeof","static","string","struct","switch","this","throw","true","try","typeof","uint","ulong","unchecked","unsafe","ushort","using","var","virtual","void","volatile","while"]),
+  swift: new Set(["actor","as","async","await","break","case","catch","class","continue","default","defer","do","else","enum","extension","fallthrough","false","for","func","guard","if","import","in","init","inout","internal","is","let","nil","open","operator","private","protocol","public","repeat","return","self","Self","static","struct","subscript","super","switch","throw","throws","true","try","typealias","var","where","while"]),
+  kotlin: new Set(["as","break","class","companion","const","continue","data","do","else","enum","false","for","fun","if","in","interface","internal","is","lateinit","null","object","open","override","package","private","protected","public","return","sealed","super","suspend","this","throw","true","try","typealias","val","var","when","while"]),
+  js: new Set(["async","await","break","case","catch","class","const","continue","debugger","default","delete","do","else","export","extends","false","finally","for","from","function","if","import","in","instanceof","let","new","null","of","return","static","super","switch","this","throw","true","try","typeof","undefined","var","void","while","with","yield"]),
+  ts: new Set(["abstract","as","async","await","break","case","catch","class","const","continue","debugger","declare","default","delete","do","else","enum","export","extends","false","finally","for","from","function","if","implements","import","in","instanceof","interface","is","keyof","let","namespace","never","new","null","of","private","protected","public","readonly","return","satisfies","static","super","switch","this","throw","true","try","type","typeof","undefined","unknown","var","void","while","yield"]),
+  python: new Set(["False","None","True","and","as","assert","async","await","break","class","continue","def","del","elif","else","except","finally","for","from","global","if","import","in","is","lambda","nonlocal","not","or","pass","raise","return","try","while","with","yield"]),
+  ruby: new Set(["BEGIN","END","alias","and","begin","break","case","class","def","defined?","do","else","elsif","end","ensure","false","for","if","in","module","next","nil","not","or","redo","rescue","retry","return","self","super","then","true","undef","unless","until","when","while","yield"]),
+  lua: new Set(["and","break","do","else","elseif","end","false","for","function","goto","if","in","local","nil","not","or","repeat","return","then","true","until","while","type","export"]),
+  php: new Set(["abstract","and","array","as","break","callable","case","catch","class","clone","const","continue","declare","default","do","echo","else","elseif","empty","enddeclare","endfor","endforeach","endif","endswitch","endwhile","enum","extends","false","final","finally","fn","for","foreach","function","global","goto","if","implements","include","instanceof","interface","isset","list","match","namespace","new","null","or","print","private","protected","public","readonly","require","return","static","switch","throw","trait","true","try","unset","use","var","while","yield"]),
+  perl: new Set(["my","our","local","sub","if","elsif","else","unless","while","until","for","foreach","do","next","last","redo","return","use","require","package","BEGIN","END","undef","die","warn","print","say"]),
+  shell: new Set(["if","then","else","elif","fi","for","while","until","do","done","case","esac","in","function","select","time","coproc","local","export","readonly","return","exit","set","unset","shift","source","echo","printf","true","false"]),
+  powershell: new Set(["begin","break","catch","class","continue","data","do","dynamicparam","else","elseif","end","enum","exit","filter","finally","for","foreach","from","function","if","in","param","process","return","switch","throw","trap","try","until","using","var","while","true","false","null"]),
+  sql: new Set(["SELECT","FROM","WHERE","INSERT","INTO","VALUES","UPDATE","SET","DELETE","CREATE","TABLE","INDEX","VIEW","DROP","ALTER","ADD","JOIN","LEFT","RIGHT","INNER","OUTER","ON","GROUP","BY","ORDER","HAVING","LIMIT","OFFSET","AS","AND","OR","NOT","NULL","IS","IN","EXISTS","DISTINCT","UNION","ALL","CASE","WHEN","THEN","ELSE","END","PRIMARY","KEY","FOREIGN","REFERENCES","DEFAULT","UNIQUE","BEGIN","COMMIT","ROLLBACK"]),
+  graphql: new Set(["query","mutation","subscription","fragment","on","type","interface","union","enum","input","scalar","extend","directive","schema","implements","true","false","null"]),
+  proto: new Set(["syntax","edition","package","import","public","weak","option","message","enum","service","rpc","returns","stream","oneof","map","reserved","repeated","optional","required","extensions","extend","true","false"]),
+  make: new Set(["ifeq","ifneq","ifdef","ifndef","else","endif","include","define","endef","export","unexport","override","vpath","PHONY"]),
+  cmake: new Set(["cmake_minimum_required","project","set","option","if","elseif","else","endif","foreach","endforeach","function","endfunction","macro","endmacro","add_library","add_executable","add_test","target_link_libraries","target_include_directories","target_compile_options","find_library","find_package","enable_testing","list","message"]),
+  dockerfile: new Set(["FROM","AS","RUN","CMD","LABEL","MAINTAINER","EXPOSE","ENV","ADD","COPY","ENTRYPOINT","VOLUME","USER","WORKDIR","ARG","ONBUILD","STOPSIGNAL","HEALTHCHECK","SHELL"]),
+  asm: new Set(["mov","add","sub","mul","div","imul","idiv","and","or","xor","not","shl","shr","cmp","test","jmp","je","jne","jg","jge","jl","jle","call","ret","push","pop","lea","nop","ldr","str","bl","bx","b","svc","syscall","section","global","extern","db","dw","dd","dq"]),
+  wasm: new Set(["module","func","param","result","local","global","memory","table","elem","data","import","export","type","start","call","call_indirect","if","else","end","loop","block","br","br_if","return","mut","i32","i64","f32","f64"]),
+  shader: new Set(["uniform","attribute","varying","in","out","inout","layout","location","binding","set","struct","const","void","return","if","else","for","while","break","continue","discard","fn","var","let","true","false","vec2","vec3","vec4","mat2","mat3","mat4","float","int","uint","bool","sampler2D"])
+});
+
+const LANG_TYPES = new Set([
+  "void","bool","char","short","int","long","float","double","signed","unsigned","size_t","ssize_t","ptrdiff_t",
+  "int8_t","int16_t","int32_t","int64_t","uint8_t","uint16_t","uint32_t","uint64_t","uintptr_t",
+  "i8","i16","i32","i64","isize","u8","u16","u32","u64","usize","f16","f32","f64","str","String","Vec","Option","Result","Box","Arc",
+  "any","boolean","number","string","object","symbol","bigint","Promise","Map","Set","Array","Uint8Array","Record",
+  "INT","INTEGER","TEXT","VARCHAR","BOOLEAN","TIMESTAMP","BIGINT","JSONB","UUID","BYTEA"
+]);
+
+function highlightDiff(escaped) {
+  return escaped.split("\n").map((line) => {
+    if (line.startsWith("@@")) return `<span class="tok-diff-hunk">${line}</span>`;
+    if (line.startsWith("+") && !line.startsWith("+++")) return `<span class="tok-diff-add">${line}</span>`;
+    if (line.startsWith("-") && !line.startsWith("---")) return `<span class="tok-diff-del">${line}</span>`;
+    if (line.startsWith("diff ") || line.startsWith("+++") || line.startsWith("---")) return `<span class="tok-cm">${line}</span>`;
+    return line;
+  }).join("\n");
+}
+
+function highlightMarkup(escaped) {
+  return escaped.replace(
+    /(&lt;!--[\s\S]*?--&gt;)|(&lt;\/?)([a-zA-Z0-9:_-]+)([\s\S]*?)(\/?&gt;)/g,
+    (m, cm, open, tag, attrs, close) => {
+      if (cm) return `<span class="tok-cm">${cm}</span>`;
+      const hlAttrs = attrs.replace(
+        /([a-zA-Z0-9:_-]+)(=)(&quot;[^&]*?&quot;|&#39;[^&]*?&#39;|[^\s]+)/g,
+        '<span class="tok-attr">$1</span><span class="tok-op">$2</span><span class="tok-str">$3</span>'
+      );
+      return `<span class="tok-punct">${open}</span><span class="tok-tag">${tag}</span>${hlAttrs}<span class="tok-punct">${close}</span>`;
+    }
+  );
+}
+
+function highlightCss(escaped) {
+  return escaped.replace(
+    /(\/\*[\s\S]*?\*\/)|(&quot;(?:\\.|[^&])*?&quot;|'(?:\\.|[^'])*')|(@[a-zA-Z-]+)|(--[a-zA-Z0-9_-]+)|([a-zA-Z-]+)(\s*:)|(#[0-9a-fA-F]{3,8}\b|\b\d+(?:\.\d+)?(?:px|rem|em|vh|vw|dvh|%|ms|s|deg)?\b)/g,
+    (m, cm, str, at, cssVar, prop, colon, num) => {
+      if (cm) return `<span class="tok-cm">${cm}</span>`;
+      if (str) return `<span class="tok-str">${str}</span>`;
+      if (at) return `<span class="tok-kw">${at}</span>`;
+      if (cssVar) return `<span class="tok-var">${cssVar}</span>`;
+      if (prop) return `<span class="tok-attr">${prop}</span><span class="tok-punct">${colon}</span>`;
+      if (num) return `<span class="tok-num">${num}</span>`;
+      return m;
+    }
+  );
+}
+
+function highlightJson(escaped) {
+  return escaped.replace(
+    /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|(&quot;(?:\\.|[^&])*?&quot;)(\s*:)?|\b(true|false|null)\b|\b(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b|([{}[\]:,])/g,
+    (m, cm, str, colon, kw, num, punct) => {
+      if (cm) return `<span class="tok-cm">${cm}</span>`;
+      if (str) return colon ? `<span class="tok-attr">${str}</span><span class="tok-punct">${colon}</span>` : `<span class="tok-str">${str}</span>`;
+      if (kw) return `<span class="tok-kw">${kw}</span>`;
+      if (num) return `<span class="tok-num">${num}</span>`;
+      if (punct) return `<span class="tok-punct">${punct}</span>`;
+      return m;
+    }
+  );
+}
+
+function highlightConfig(escaped) {
+  return escaped.split("\n").map((line) => {
+    if (/^\s*[#;]/.test(line)) return `<span class="tok-cm">${line}</span>`;
+    if (/^\s*\[[^\]]+\]\s*$/.test(line)) return `<span class="tok-tag">${line}</span>`;
+    return line.replace(
+      /^(\s*)([a-zA-Z0-9_.-]+)(\s*[:=]\s*)(.*)$/,
+      (_, sp, key, sep, val) => {
+        const hlVal = val.replace(
+          /(&quot;[^&]*?&quot;|'[^']*')|\b(true|false|null|yes|no|on|off)\b|\b(\d+(?:\.\d+)?)\b/gi,
+          (mm, s, b, n) => s ? `<span class="tok-str">${s}</span>` : b ? `<span class="tok-kw">${b}</span>` : `<span class="tok-num">${n}</span>`
+        );
+        return `${sp}<span class="tok-attr">${key}</span><span class="tok-op">${sep}</span>${hlVal}`;
+      }
+    );
+  }).join("\n");
+}
+
+function highlightMarkdownSrc(escaped) {
+  return escaped.split("\n").map((line) => {
+    if (/^#{1,6}\s/.test(line)) return `<span class="tok-kw">${line}</span>`;
+    if (/^\s*[-*+]\s/.test(line)) return line.replace(/^(\s*[-*+])/, '<span class="tok-op">$1</span>');
+    if (/^&gt;/.test(line)) return `<span class="tok-cm">${line}</span>`;
+    return line.replace(/`([^`]+)`/g, '<span class="tok-str">`$1`</span>');
+  }).join("\n");
+}
+
+export function highlightCode(lang, codeText) {
+  const escaped = escapeHtml(codeText);
+  const rawLang = String(lang || "").trim().toLowerCase();
+  const canonical = SYNTAX_LANG_ALIASES[rawLang] || rawLang || "plain";
+
+  if (canonical === "diff") return highlightDiff(escaped);
+  if (canonical === "markup") return highlightMarkup(escaped);
+  if (canonical === "css") return highlightCss(escaped);
+  if (canonical === "json") return highlightJson(escaped);
+  if (canonical === "yaml" || canonical === "toml" || canonical === "ini") return highlightConfig(escaped);
+  if (canonical === "markdown") return highlightMarkdownSrc(escaped);
+
+  const kwSet = LANG_KEYWORDS[canonical] || LANG_KEYWORDS.js;
+  const caseInsensitive = canonical === "sql" || canonical === "dockerfile" || canonical === "cmake" || canonical === "asm";
+  const hashComment = canonical === "python" || canonical === "ruby" || canonical === "perl" || canonical === "shell" || canonical === "powershell" || canonical === "make" || canonical === "cmake" || canonical === "dockerfile";
+  const dashComment = canonical === "lua" || canonical === "sql";
+  const semiComment = canonical === "asm" || canonical === "wasm";
+
+  const tokenRx = /(&quot;(?:\\.|[^&\n])*?&quot;|'(?:\\.|[^'\n])*'|`(?:\\.|[^`])*`)|(\/\*[\s\S]*?\*\/|\/\/[^\n]*)|(#[^\n]*)|(--[^\n]*)|(;;?[^\n]*)|(\$[a-zA-Z_][a-zA-Z0-9_]*|\$\{[^}]+\})|\b(0x[0-9a-fA-F_]+|0b[01_]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?[uUlLfF]*)\b|\b([a-zA-Z_][a-zA-Z0-9_]*)(?=\s*\()|\b([a-zA-Z_][a-zA-Z0-9_]*)\b|([=+\-*/%&|^!~<>?:]+)|([{}()[\];,.])/g;
+
+  return escaped.replace(tokenRx, (m, str, cCm, hCm, dCm, sCm, envVar, num, fnName, ident, op, punct) => {
+    if (str) return `<span class="tok-str">${str}</span>`;
+    if (cCm) return `<span class="tok-cm">${cCm}</span>`;
+    if (hCm) {
+      if (hashComment) return `<span class="tok-cm">${hCm}</span>`;
+      if ((canonical === "c" || canonical === "cpp") && /^#\s*(?:include|define|ifdef|ifndef|if|elif|else|endif|pragma|undef|error)\b/.test(hCm)) {
+        return `<span class="tok-kw">${hCm}</span>`;
+      }
+      return hCm;
+    }
+    if (dCm) return dashComment ? `<span class="tok-cm">${dCm}</span>` : `<span class="tok-op">${dCm}</span>`;
+    if (sCm) return semiComment ? `<span class="tok-cm">${sCm}</span>` : m;
+    if (envVar) return `<span class="tok-var">${envVar}</span>`;
+    if (num) return `<span class="tok-num">${num}</span>`;
+    if (fnName) {
+      const lookup = caseInsensitive ? fnName.toUpperCase() : fnName;
+      if (kwSet.has(fnName) || kwSet.has(lookup)) return `<span class="tok-kw">${fnName}</span>`;
+      return `<span class="tok-fn">${fnName}</span>`;
+    }
+    if (ident) {
+      const lookup = caseInsensitive ? ident.toUpperCase() : ident;
+      if (kwSet.has(ident) || kwSet.has(lookup)) return `<span class="tok-kw">${ident}</span>`;
+      if (LANG_TYPES.has(ident) || LANG_TYPES.has(lookup) || /^[A-Z][A-Za-z0-9_]*_t$/.test(ident)) {
+        return `<span class="tok-type">${ident}</span>`;
+      }
+      return ident;
+    }
+    if (op) return `<span class="tok-op">${op}</span>`;
+    if (punct) return `<span class="tok-punct">${punct}</span>`;
+    return m;
+  });
 }
 
 export function extractCrossProjectMentions(text) {
@@ -364,25 +563,65 @@ export function renderMarkdownToNodes(mdText) {
       continue;
     }
 
-    /* Blockquote */
+    /* Blockquote or GitHub Alert ([!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION]) */
     if (line.startsWith("> ")) {
-      const bq = document.createElement("blockquote");
       const qLines = [];
       while (i < lines.length && lines[i].startsWith("> ")) {
         qLines.push(lines[i].slice(2));
         i++;
       }
-      bq.innerHTML = qLines.map(renderInlineMarkdown).join("<br>");
-      frag.appendChild(bq);
+      const alertMatch = qLines[0] && qLines[0].match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i);
+      if (alertMatch) {
+        const kind = alertMatch[1].toLowerCase();
+        const box = document.createElement("div");
+        box.className = `csg-md-alert csg-md-alert-${kind}`;
+        const title = document.createElement("div");
+        title.className = "csg-md-alert-title";
+        title.textContent = alertMatch[1].toUpperCase();
+        const body = document.createElement("div");
+        body.className = "csg-md-alert-body";
+        const bodyLines = [];
+        if (alertMatch[2]) bodyLines.push(alertMatch[2]);
+        for (let k = 1; k < qLines.length; k++) bodyLines.push(qLines[k]);
+        body.innerHTML = bodyLines.map(renderInlineMarkdown).join("<br>");
+        box.appendChild(title);
+        box.appendChild(body);
+        frag.appendChild(box);
+      } else {
+        const bq = document.createElement("blockquote");
+        bq.innerHTML = qLines.map(renderInlineMarkdown).join("<br>");
+        frag.appendChild(bq);
+      }
       continue;
     }
 
-    /* Unordered list */
+    /* Ordered list */
+    if (/^\s*\d+\.\s+/.test(line)) {
+      const ol = document.createElement("ol");
+      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+        const li = document.createElement("li");
+        li.innerHTML = renderInlineMarkdown(lines[i].replace(/^\s*\d+\.\s+/, ""));
+        ol.appendChild(li);
+        i++;
+      }
+      frag.appendChild(ol);
+      continue;
+    }
+
+    /* Unordered / task list */
     if (/^\s*[-*]\s+/.test(line)) {
       const ul = document.createElement("ul");
       while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+        const rawItem = lines[i].replace(/^\s*[-*]\s+/, "");
         const li = document.createElement("li");
-        li.innerHTML = renderInlineMarkdown(lines[i].replace(/^\s*[-*]\s+/, ""));
+        const taskMatch = rawItem.match(/^\[( |x|X)\]\s+(.*)$/);
+        if (taskMatch) {
+          li.className = "csg-task-item";
+          const checked = taskMatch[1].toLowerCase() === "x";
+          li.innerHTML = `<input type="checkbox" class="csg-task-box" disabled${checked ? " checked" : ""}> <span>${renderInlineMarkdown(taskMatch[2])}</span>`;
+        } else {
+          li.innerHTML = renderInlineMarkdown(rawItem);
+        }
         ul.appendChild(li);
         i++;
       }
@@ -483,7 +722,7 @@ export function createCodeBlock(lang, codeText, bindPrimaryIds = false) {
   pre.className = "csg-code-pre";
   const code = document.createElement("code");
   code.className = `language-${lang || "text"}`;
-  code.textContent = codeText;
+  code.innerHTML = highlightCode(lang, codeText);
   pre.appendChild(code);
 
   box.appendChild(hdr);

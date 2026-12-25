@@ -707,3 +707,37 @@ body {
   contain-intrinsic-size: 0 96px;
   contain: layout style;
 }
+
+/* Multi-language syntax highlighter tokens (#1551, Antigravity dark/light palette) */
+.tok-kw { color: #c678dd; font-weight: 500; }
+.tok-str { color: #98c379; }
+.tok-num { color: #d19a66; }
+.tok-cm { color: #636d83; font-style: italic; }
+.tok-fn { color: #61afef; }
+.tok-type { color: #e5c07b; }
+.tok-op { color: #56b6c2; }
+.tok-tag { color: #e06c75; }
+.tok-attr { color: #d19a66; }
+.tok-punct { color: #abb2bf; }
+.tok-var { color: #e06c75; }
+.tok-diff-add { display: inline-block; width: 100%; background: var(--editor-diff-inserted-line-background, #1e863829); color: #98c379; }
+.tok-diff-del { display: inline-block; width: 100%; background: var(--editor-diff-removed-line-background, #ff00001f); color: #e06c75; }
+.tok-diff-hunk { display: inline-block; width: 100%; background: rgb(106 159 203 / 0.12); color: #61afef; }
+
+/* GitHub alerts, task lists, file links, math spans (#1543/#1551) */
+.csg-md-alert {
+  border-left: 3px solid var(--link, #61afef);
+  background: rgb(97 175 239 / 0.08);
+  border-radius: 0 8px 8px 0;
+  padding: 8px 12px;
+  margin: 8px 0;
+}
+.csg-md-alert-tip { border-left-color: var(--success, #7aae66); background: rgb(122 174 102 / 0.08); }
+.csg-md-alert-important { border-left-color: #c678dd; background: rgb(198 120 221 / 0.08); }
+.csg-md-alert-warning { border-left-color: var(--warning, #f3c949); background: rgb(243 201 73 / 0.08); }
+.csg-md-alert-caution { border-left-color: var(--error, #de5555); background: rgb(222 85 85 / 0.08); }
+.csg-md-alert-title { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; margin-bottom: 4px; }
+.csg-task-item { list-style: none; display: flex; align-items: center; gap: 6px; }
+.csg-file-link { color: var(--link, #6a9fcb); text-decoration: underline; text-underline-offset: 2px; }
+.csg-math-inline, .csg-math-block { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: #e5c07b; }
+.csg-math-block { display: block; padding: 8px 12px; margin: 6px 0; background: var(--muted, rgb(255 255 255 / 0.042)); border-radius: 8px; }
