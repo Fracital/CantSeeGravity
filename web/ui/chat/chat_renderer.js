@@ -317,19 +317,36 @@ export function renderAttachmentsStrip(attachments) {
   return strip;
 }
 
-function findClosingBacktickRun(str, fromIdx, tickLen) {
-  let i = fromIdx;
+function indexBacktickRuns(str) {
+  const runsByLen = new Map();
+  let i = 0;
   while (i < str.length) {
     if (str.charCodeAt(i) === 96) {
       let run = 1;
       while (i + run < str.length && str.charCodeAt(i + run) === 96) run++;
-      if (run === tickLen) return i;
+      let arr = runsByLen.get(run);
+      if (!arr) {
+        arr = [];
+        runsByLen.set(run, arr);
+      }
+      arr.push(i);
       i += run;
     } else {
       i++;
     }
   }
-  return -1;
+  const cursors = new Map();
+  for (const k of runsByLen.keys()) cursors.set(k, 0);
+  return { runsByLen, cursors };
+}
+
+function nextBacktickRun(index, tickLen, minPos) {
+  const arr = index.runsByLen.get(tickLen);
+  if (!arr) return -1;
+  let c = index.cursors.get(tickLen) || 0;
+  while (c < arr.length && arr[c] < minPos) c++;
+  index.cursors.set(tickLen, c);
+  return c < arr.length ? arr[c] : -1;
 }
 
 function stripHtmlCommentsOutsideCode(mdText) {
@@ -351,7 +368,8 @@ function stripHtmlCommentsOutsideCode(mdText) {
       out.push(line);
       continue;
     }
-    /* Strip <!-- ... --> outside exact-length multi-backtick inline code spans */
+    /* Strip <!-- ... --> outside exact-length multi-backtick inline code spans in O(n) */
+    const btIndex = line.indexOf("`") >= 0 ? indexBacktickRuns(line) : null;
     let res = "";
     let pos = 0;
     while (pos < line.length) {
@@ -365,10 +383,10 @@ function stripHtmlCommentsOutsideCode(mdText) {
         pos = endIdx + 3;
         continue;
       }
-      if (line.charCodeAt(pos) === 96) {
+      if (btIndex && line.charCodeAt(pos) === 96) {
         let tickLen = 1;
         while (pos + tickLen < line.length && line.charCodeAt(pos + tickLen) === 96) tickLen++;
-        const closeIdx = findClosingBacktickRun(line, pos + tickLen, tickLen);
+        const closeIdx = nextBacktickRun(btIndex, tickLen, pos + tickLen);
         if (closeIdx >= 0) {
           res += line.slice(pos, closeIdx + tickLen);
           pos = closeIdx + tickLen;
@@ -399,13 +417,15 @@ function stripHtmlCommentsOutsideCode(mdText) {
 }
 
 function protectInlineCodeSpans(escapedText, codeSlots) {
+  if (escapedText.indexOf("`") < 0) return escapedText;
+  const btIndex = indexBacktickRuns(escapedText);
   let out = "";
   let pos = 0;
   while (pos < escapedText.length) {
     if (escapedText.charCodeAt(pos) === 96) {
       let tickLen = 1;
       while (pos + tickLen < escapedText.length && escapedText.charCodeAt(pos + tickLen) === 96) tickLen++;
-      const closeIdx = findClosingBacktickRun(escapedText, pos + tickLen, tickLen);
+      const closeIdx = nextBacktickRun(btIndex, tickLen, pos + tickLen);
       if (closeIdx >= 0) {
         let inner = escapedText.slice(pos + tickLen, closeIdx);
         if (inner.length >= 2 && inner.startsWith(" ") && inner.endsWith(" ") && inner.trim().length > 0) {
@@ -1375,13 +1395,13 @@ export function renderMarkdownToNodes(mdText) {
         const bodyLines = [];
         if (alertMatch[2]) bodyLines.push(alertMatch[2]);
         for (let k = 1; k < qLines.length; k++) bodyLines.push(qLines[k]);
-        body.innerHTML = bodyLines.map(renderInlineMarkdown).join("<br>");
+        body.innerHTML = bodyLines.map((ln) => renderInlineMarkdown(ln, INLINE_NO_STRIP)).join("<br>");
         box.appendChild(title);
         box.appendChild(body);
         frag.appendChild(box);
       } else {
         const bq = document.createElement("blockquote");
-        bq.innerHTML = qLines.map(renderInlineMarkdown).join("<br>");
+        bq.innerHTML = qLines.map((ln) => renderInlineMarkdown(ln, INLINE_NO_STRIP)).join("<br>");
         frag.appendChild(bq);
       }
       continue;
