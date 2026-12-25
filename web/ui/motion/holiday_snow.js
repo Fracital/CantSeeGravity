@@ -390,7 +390,10 @@
     if (!hostEl || typeof document === "undefined") return null;
     opts = opts || {};
 
-    var overlay = hostEl.querySelector('[data-testid="holiday-snow-overlay"]');
+    var overlay =
+      hostEl.getAttribute("data-testid") === "holiday-snow-overlay"
+        ? hostEl
+        : hostEl.querySelector('[data-testid="holiday-snow-overlay"]');
     if (!overlay) {
       overlay = document.createElement("div");
       overlay.setAttribute("data-testid", "holiday-snow-overlay");

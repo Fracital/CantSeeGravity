@@ -28,15 +28,31 @@
   --sdk-transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
   --sdk-transition-normal: 150ms cubic-bezier(0.4, 0, 0.2, 1);
   --sdk-transition-slow: 250ms cubic-bezier(0.4, 0, 0.2, 1);
-  --focus-ring-offset-color: rgb(0 0 0 / 0.20);
-  --focus-ring-color: rgb(0 0 0 / 0.10);
-  --snow-ridge-top: -8px;
-  --snow-dismiss-top: -97px;
-}
-
-.dark, .dark-theme, .vscode-dark {
   --focus-ring-offset-color: rgb(255 255 255 / 0.25);
   --focus-ring-color: rgb(255 255 255 / 0.10);
+  --tw-duration-10: 10ms;
+  --tw-duration-50: 50ms;
+  --tw-duration-100: 100ms;
+  --tw-duration-150: 150ms;
+  --tw-duration-200: 200ms;
+  --tw-duration-240: 240ms;
+  --tw-duration-250: 250ms;
+  --tw-duration-300: 300ms;
+  --tw-duration-500: 500ms;
+  --tw-duration-700: 700ms;
+  --tw-duration-3000: 3000ms;
+  --snow-ridge-top: -8px;
+  --snow-dismiss-top: -97px;
+  --snow-canvas-height: 124px;
+  --snow-canvas-left: -16px;
+  --snow-canvas-top-themed: -101px;
+  --snow-flake-pool: 44;
+  --snow-idle-frame-ms: 70ms;
+}
+
+.light, .vscode-light {
+  --focus-ring-offset-color: rgb(0 0 0 / 0.20);
+  --focus-ring-color: rgb(0 0 0 / 0.10);
 }
 
 /* --------------------------------------------------------------------------

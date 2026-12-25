@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CantSeeGravity Motion Surface</title>
+  <link rel="stylesheet" href="./motion.css" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 1829px;
+      height: 983px;
+      overflow: hidden;
+      background: #070708;
+    }
+    #csg-motion-root {
+      position: relative;
+      width: 1829px;
+      height: 983px;
+    }
+    #csg-holiday-snow-overlay {
+      position: absolute;
+      left: 646px;
+      top: 778px;
+      width: 786px;
+      height: 96px;
+    }
+    #csg-holiday-frost-overlay {
+      position: absolute;
+      left: 646px;
+      top: 874px;
+      width: 786px;
+      height: 92px;
+    }
+    #csg-seasonal-hat-toggle {
+      position: absolute;
+      left: 612px;
+      top: 832px;
+      width: 70px;
+      height: 42px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="dark" data-agy-theme="christmas">
+  <div id="csg-motion-root" class="overlay-scrollbars" data-action="motion.set_reduced_motion">
+    <div id="csg-holiday-snow-overlay" class="csg-snow-ambient" data-testid="holiday-snow-overlay"></div>
+    <div id="csg-holiday-frost-overlay" class="csg-frost-ambient" data-testid="holiday-frost-overlay"></div>
+    <button id="csg-seasonal-hat-toggle" type="button" class="csg-seasonal-hat-control" data-event-id="1001" data-action="motion.toggle_seasonal_hat" aria-label="Toggle seasonal hat"></button>
+  </div>
+  <script src="./holiday_snow.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById("csg-motion-root");
+      var hatBtn = document.getElementById("csg-seasonal-hat-toggle");
+      var snowHost = document.getElementById("csg-holiday-snow-overlay");
+      if (hatBtn && root) {
+        hatBtn.addEventListener("click", function () {
+          var on = root.getAttribute("data-csg-seasonal-hat") === "on";
+          root.setAttribute("data-csg-seasonal-hat", on ? "off" : "on");
+        });
+      }
+      if (root) {
+        root.addEventListener("change", function (ev) {
+          var reduced = !!(ev && ev.detail && ev.detail.reduced);
+          root.classList.toggle("no-animations", reduced);
+        });
+      }
+      if (snowHost && window.CSGHolidaySnow) {
+        window.CSGHolidaySnow.mountHolidaySnow(snowHost, { contextFraction: 0.25 });
+      }
+    })();
+  </script>
+</body>
+</html>

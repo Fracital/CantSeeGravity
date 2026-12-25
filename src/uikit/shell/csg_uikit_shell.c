@@ -95,31 +95,31 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		"relative w-full h-full overflow-y-auto overscroll-none outline-none px-2", "",
 		0.0f, 169.0f, 256.0f, 753.0f, 0, 0
 	},
-	/* geom[45] Pinned section header */
+	/* Projects section header (parity/dom/geometry.json[45] slot) */
 	{
-		CSG_SHELL_NODE_SECTION_PINNED, CSG_SHELL_NODE_SIDEBAR_LIST, "h2", "pinned-section-header",
-		"text-sm select-none m-0 min-w-0 flex items-center text-foreground/50 font-medium",
-		"Pinned",
-		16.0f, 173.0f, 57.9f, 16.0f, CSG_SHELL_EV_TOGGLE_PINNED, CSG_SHELL_EVMASK_CLICK
+		CSG_SHELL_NODE_SECTION_PROJECTS, CSG_SHELL_NODE_SIDEBAR_LIST, "h2", "projects-section-header",
+		"text-xs select-none m-0 text-muted-foreground font-medium",
+		"Projects",
+		16.0f, 173.0f, 57.9f, 16.0f, CSG_SHELL_EV_TOGGLE_PROJECTS, CSG_SHELL_EVMASK_CLICK
 	},
-	/* geom[334] Unread section header */
+	/* Conversations section header (parity/dom/geometry.json[334] slot) */
 	{
-		CSG_SHELL_NODE_SECTION_UNREAD, CSG_SHELL_NODE_SIDEBAR_LIST, "h2", "unread-section-header",
-		"text-sm select-none m-0 min-w-0 flex items-center text-foreground/50 font-medium",
-		"Unread",
-		16.0f, 640.0f, 60.0f, 16.0f, CSG_SHELL_EV_TOGGLE_UNREAD, CSG_SHELL_EVMASK_CLICK
+		CSG_SHELL_NODE_SECTION_CONVS, CSG_SHELL_NODE_SIDEBAR_LIST, "h2", "conversations-section-header",
+		"text-xs select-none m-0 text-muted-foreground font-medium",
+		"Conversations",
+		16.0f, 640.0f, 60.0f, 16.0f, CSG_SHELL_EV_TOGGLE_CONVS, CSG_SHELL_EVMASK_CLICK
 	},
-	/* Sidebar Settings footer container */
+	/* Sidebar Account footer container */
 	{
 		CSG_SHELL_NODE_SIDEBAR_FOOTER, CSG_SHELL_NODE_SIDEBAR_PANE, "div", "sidebar-footer",
 		"flex flex-col gap-px pt-2 px-2", "",
 		0.0f, 935.0f, 256.0f, 40.0f, 0, 0
 	},
-	/* live_dom data-testid=settings-button (rect 8,943 240x32) */
+	/* Sidebar Darcy Reed Ultra profile footer (rect 8,943 240x32) */
 	{
-		CSG_SHELL_NODE_BTN_SETTINGS, CSG_SHELL_NODE_SIDEBAR_FOOTER, "button", "settings-button",
+		CSG_SHELL_NODE_BTN_ACCOUNT_FOOTER, CSG_SHELL_NODE_SIDEBAR_FOOTER, "button", "sidebar-account-footer-button",
 		"agy-button agy-button-custom bg-transparent text-foreground",
-		"Settings",
+		"Darcy Reed",
 		8.0f, 943.0f, 240.0f, 32.0f, CSG_SHELL_EV_OPEN_SETTINGS, CSG_SHELL_EVMASK_CLICK
 	},
 	/* geom[756] agy-sheet main stage */
@@ -184,47 +184,47 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		"flex flex-col w-full shrink-0", "",
 		655.0f, 833.0f, 768.0f, 118.0f, 0, 0
 	},
-	/* geom[888] collapsed aux right panel */
+	/* geom[888] collapsed aux right panel (0px wide when collapsed) */
 	{
 		CSG_SHELL_NODE_AUX_PANEL, CSG_SHELL_NODE_SIDEBAR_SPLIT, "aside", "aux-side-panel",
 		"h-full w-full flex flex-col browser-hole-ancestor", "",
-		1829.0f, 0.0f, 628.8f, 983.0f, 0, 0
+		1829.0f, 36.0f, 0.0f, 947.0f, 0, 0
 	},
-	/* geom[894] top-left chrome cluster */
+	/* geom[894] top-left chrome cluster (Row 2 below 36px tab strip) */
 	{
 		CSG_SHELL_NODE_TOP_LEFT_CLUSTER, CSG_SHELL_NODE_INSET_SHELL, "div", "top-left-cluster",
 		"absolute left-0 top-0 flex items-center shrink-0 z-50", "",
-		0.0f, 0.0f, 159.6f, 40.0f, 0, 0
+		0.0f, 36.0f, 180.0f, 40.0f, 0, 0
 	},
-	/* geom[897] Antigravity brand label */
+	/* Antigravity logo mark + dropdown trigger */
 	{
-		CSG_SHELL_NODE_BRAND_TITLE, CSG_SHELL_NODE_TOP_LEFT_CLUSTER, "span", "brand-title",
-		"font-semibold truncate", "Antigravity",
-		16.0f, 10.0f, 73.6f, 20.0f, 0, 0
+		CSG_SHELL_NODE_APP_LOGO_TRIGGER, CSG_SHELL_NODE_TOP_LEFT_CLUSTER, "button", "app-logo-menu-trigger",
+		"agy-button inline-flex items-center gap-0.5 px-1.5 h-7 rounded-lg", "",
+		8.0f, 42.0f, 44.0f, 28.0f, 0, 0
 	},
 	/* geom[899] data-testid=sidebar-toggle */
 	{
 		CSG_SHELL_NODE_BTN_SIDEBAR_TOGGLE, CSG_SHELL_NODE_TOP_LEFT_CLUSTER, "button", "sidebar-toggle",
 		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
-		99.6f, 6.0f, 28.0f, 28.0f, CSG_SHELL_EV_TOGGLE_SIDEBAR, CSG_SHELL_EVMASK_CLICK
+		56.0f, 42.0f, 28.0f, 28.0f, CSG_SHELL_EV_TOGGLE_SIDEBAR, CSG_SHELL_EVMASK_CLICK
 	},
 	/* geom[904] data-testid=sidebar-search-button */
 	{
 		CSG_SHELL_NODE_BTN_SEARCH, CSG_SHELL_NODE_TOP_LEFT_CLUSTER, "button", "sidebar-search-button",
 		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
-		131.6f, 6.0f, 28.0f, 28.0f, CSG_SHELL_EV_OPEN_SEARCH, CSG_SHELL_EVMASK_CLICK
+		152.0f, 42.0f, 28.0f, 28.0f, CSG_SHELL_EV_OPEN_SEARCH, CSG_SHELL_EVMASK_CLICK
 	},
-	/* geom[909] top-right chrome cluster */
+	/* Top browser pill tab strip (Row 1, 1829x36) */
 	{
-		CSG_SHELL_NODE_TOP_RIGHT_CLUSTER, CSG_SHELL_NODE_INSET_SHELL, "div", "top-right-cluster",
-		"absolute right-0 z-50 flex items-center shrink-0", "",
-		1793.0f, 0.0f, 36.0f, 40.0f, 0, 0
+		CSG_SHELL_NODE_TOP_TABSTRIP, CSG_SHELL_NODE_VIEWPORT, "div", "agy-browser-tabstrip",
+		"csg-top-tabstrip", "",
+		0.0f, 0.0f, 1829.0f, 36.0f, 0, 0
 	},
 	/* geom[911] data-testid=toggle-aux-sidebar */
 	{
-		CSG_SHELL_NODE_BTN_AUX_TOGGLE, CSG_SHELL_NODE_TOP_RIGHT_CLUSTER, "button", "toggle-aux-sidebar",
+		CSG_SHELL_NODE_BTN_AUX_TOGGLE, CSG_SHELL_NODE_TITLEBAR_TOOLBAR, "button", "toggle-aux-sidebar",
 		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
-		1793.0f, 6.0f, 28.0f, 28.0f, CSG_SHELL_EV_TOGGLE_AUX_PANEL, CSG_SHELL_EVMASK_CLICK
+		1793.0f, 42.0f, 28.0f, 28.0f, CSG_SHELL_EV_TOGGLE_AUX_PANEL, CSG_SHELL_EVMASK_CLICK
 	}
 };
 
@@ -280,8 +280,8 @@ static const csg_uikit_event_binding_t k_shell_events[] = {
 	{ CSG_SHELL_EV_NEW_CONVERSATION, "click", "shell.new_conversation" },
 	{ CSG_SHELL_EV_NAV_AUTOMATIONS,  "click", "shell.nav_automations" },
 	{ CSG_SHELL_EV_NAV_PLUGINS,      "click", "shell.nav_plugins" },
-	{ CSG_SHELL_EV_TOGGLE_PINNED,    "click", "shell.toggle_pinned" },
-	{ CSG_SHELL_EV_TOGGLE_UNREAD,    "click", "shell.toggle_unread" },
+	{ CSG_SHELL_EV_TOGGLE_PROJECTS,  "click", "shell.toggle_projects" },
+	{ CSG_SHELL_EV_TOGGLE_CONVS,     "click", "shell.toggle_conversations" },
 	{ CSG_SHELL_EV_OPEN_SETTINGS,    "click", "shell.open_settings" },
 	{ CSG_SHELL_EV_MORE_ACTIONS,     "click", "shell.more_actions" },
 	{ CSG_SHELL_EV_TOGGLE_SIDEBAR,   "click", "shell.toggle_sidebar" },
