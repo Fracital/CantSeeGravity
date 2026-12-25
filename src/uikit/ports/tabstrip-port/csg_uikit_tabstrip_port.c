@@ -30,7 +30,7 @@ static const csg_uikit_token_t g_tabstrip_tokens[] = {
 	{ "--agy-tabstrip-bg",            "color-mix(in srgb, var(--agy-theme-bg, #131317) 86%, #0b0d14)" },
 	{ "--agy-tabstrip-surface",       "rgba(255, 255, 255, 0.08)" },
 	{ "--agy-tabstrip-surface-hover", "rgba(255, 255, 255, 0.14)" },
-	{ "--agy-tabstrip-active-bg",     "color-mix(in srgb, var(--agy-theme-bg, #1a1a22) 64%, #0b0d14)" },
+	{ "--agy-tabstrip-active-bg",     "var(--agy-theme-selected-bg, color-mix(in srgb, var(--agy-theme-accent, #8ab4f8) 18%, var(--agy-theme-bg, #1a1a22)))" },
 	{ "--agy-tabstrip-border",        "rgba(255, 255, 255, 0.16)" },
 	{ "--agy-tabstrip-fg",            "var(--agy-theme-fg, #f3f4f6)" },
 	{ "--agy-tabstrip-muted",         "color-mix(in srgb, var(--agy-theme-fg, #f3f4f6) 76%, transparent)" },

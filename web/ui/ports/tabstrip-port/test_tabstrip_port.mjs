@@ -59,6 +59,9 @@ for (const snippet of [
   assert.ok(css.includes(snippet), `tabstrip_port.css missing ${snippet}`);
   assert.ok(liveCss.includes(snippet), `live.css missing ${snippet}`);
 }
+/* Verify focused/active tab uses live.js:1580,2389 --agy-theme-selected-bg (18% accent tint) + 42% accent border */
+assert.ok(css.includes('var(--agy-theme-selected-bg,'), 'active tab must use --agy-theme-selected-bg');
+assert.ok(css.includes('color-mix(in srgb, var(--agy-tabstrip-accent) 42%, var(--agy-tabstrip-border))'), 'active tab must use 42% accent border');
 
 /* 3. Verify viewport and header separation against parity/dom/geometry.json */
 assert.equal(TABSTRIP_RECTS.viewport.w, geom.viewport.w);
