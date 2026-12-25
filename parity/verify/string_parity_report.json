@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-25T08:08:37.576Z",
-  "target": "https://cantseegravity.int.eli.gift/",
+  "generated_at": "2026-12-25T08:08:46.524Z",
+  "target": "dist/web/index.html",
   "viewport": {
     "width": 1829,
     "height": 983
@@ -9,64 +9,15 @@
     "captured_total": 62,
     "captured_static": 20,
     "captured_dynamic_excluded": 42,
-    "static_exact_match": 14,
-    "static_mismatch": 6,
-    "live_text_nodes": 295,
+    "static_exact_match": 20,
+    "static_mismatch": 0,
+    "live_text_nodes": 305,
     "chat_templates_total": 7,
     "chat_templates_pass": 7,
     "chat_templates_fail": 0
   },
-  "mismatched": [
-    {
-      "kind": "text",
-      "tag": "kbd",
-      "id": "new-conversation-shortcut",
-      "value": "Ctrl+Shift+O",
-      "dynamic": false,
-      "dynamicReason": null
-    },
-    {
-      "kind": "text",
-      "tag": "span",
-      "id": "",
-      "value": "Pinned",
-      "dynamic": false,
-      "dynamicReason": null
-    },
-    {
-      "kind": "aria-label",
-      "tag": "button",
-      "id": "base-ui-:rl:",
-      "value": "Pinned Actions",
-      "dynamic": false,
-      "dynamicReason": null
-    },
-    {
-      "kind": "aria-label",
-      "tag": "button",
-      "id": "base-ui-:ro:",
-      "value": "Customize Sidebar",
-      "dynamic": false,
-      "dynamicReason": null
-    },
-    {
-      "kind": "text",
-      "tag": "span",
-      "id": "",
-      "value": "Unread",
-      "dynamic": false,
-      "dynamicReason": null
-    },
-    {
-      "kind": "aria-label",
-      "tag": "section",
-      "id": "",
-      "value": "Announcements and tips",
-      "dynamic": false,
-      "dynamicReason": null
-    }
-  ],
-  "matched_count": 14,
+  "mismatched": [],
+  "matched_count": 20,
   "chat_templates": [
     {
       "name": "composer_placeholder",

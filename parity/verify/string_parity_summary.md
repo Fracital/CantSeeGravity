@@ -1,16 +1,11 @@
-# Literal String Parity Audit (https://cantseegravity.int.eli.gift/)
+# Literal String Parity Audit (dist/web/index.html)
 
 Captured: total=62 static=20 dynamic_excluded=42
-Static Literal Match (zero normalization): match=14/20 mismatch=6
+Static Literal Match (zero normalization): match=20/20 mismatch=0
 Chat UI Templates: pass=7/7 fail=0
 
 ## Static DOM Literal Mismatches
-- [text] <kbd> id=new-conversation-shortcut expected="Ctrl+Shift+O"
-- [text] <span> id=(none) expected="Pinned"
-- [aria-label] <button> id=base-ui-:rl: expected="Pinned Actions"
-- [aria-label] <button> id=base-ui-:ro: expected="Customize Sidebar"
-- [text] <span> id=(none) expected="Unread"
-- [aria-label] <section> id=(none) expected="Announcements and tips"
+None (0 mismatches).
 
 ## Chat UI Literal Templates
 | Template | Literal | Seat | In Ref Bundle | Our Location | Status |

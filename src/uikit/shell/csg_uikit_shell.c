@@ -699,7 +699,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		139u, CSG_SHELL_NODE_BTN_NEW_CONV, "kbd", "new-conversation-shortcut",
 		"sr-only", "Ctrl+Shift+O",
-		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+		17.00f, 91.50f, 1.00f, 1.00f, 0, 0
 	}
 };
 
