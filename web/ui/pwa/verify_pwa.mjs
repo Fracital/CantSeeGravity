@@ -69,6 +69,8 @@ function buildServeRoot() {
   let html = fs.readFileSync(indexPath, "utf8");
   if (!html.includes('rel="manifest"')) {
     html = html.replace("</head>", `${getPwaHeadTags()}\n</head>`);
+  } else if (!html.includes("/pwa/pwa_install.css")) {
+    html = html.replace("</head>", '  <link rel="stylesheet" href="/pwa/pwa_install.css" />\n</head>');
   }
   if (!html.includes("/pwa/pwa_install.js")) {
     html = html.replace("</body>", `${getPwaScriptTag()}\n</body>`);
@@ -357,10 +359,13 @@ async function main() {
     await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: geom.cx, y: geom.cy });
     await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: geom.cx, y: geom.cy, button: "left", clickCount: 1 });
     await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: geom.cx, y: geom.cy, button: "left", clickCount: 1 });
-    await new Promise((r) => setTimeout(r, 150));
-    const clickNoPrompt = await cdp.eval(`window.CSGPwa.getLastResult()`);
-    assert(clickNoPrompt && clickNoPrompt.outcome === "unavailable" && clickNoPrompt.prompted === false,
-      `unexpected no-prompt click result: ${JSON.stringify(clickNoPrompt)}`);
+    await new Promise((r) => setTimeout(r, 200));
+    const clickNoPrompt = await cdp.eval(`({
+      last: window.CSGPwa ? window.CSGPwa.getLastResult() : "NO_CSGPWA",
+      hit: document.elementFromPoint(${geom.cx}, ${geom.cy})?.outerHTML?.slice(0, 120) || null,
+    })`);
+    assert(clickNoPrompt.last && clickNoPrompt.last.outcome === "unavailable" && clickNoPrompt.last.prompted === false,
+      `unexpected no-prompt click result: ${JSON.stringify(clickNoPrompt)} geom=${JSON.stringify(geom)}`);
 
     /* Real CDP click #2: capture beforeinstallprompt -> click triggers real prompt() */
     await cdp.eval(`(() => {
@@ -409,6 +414,7 @@ async function main() {
   } finally {
     if (cdp) cdp.close();
     if (chrome) chrome.cleanup();
+    server.closeAllConnections?.();
     server.close();
     cleanupRoot();
   }

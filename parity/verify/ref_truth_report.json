@@ -191,7 +191,7 @@
       "seat": "@ui-sidebar @ui-accounts",
       "ref": "parity/css/stylesheets/live.css:245-305,4011-4015 + master #786 item 2",
       "expected": "menu open=true itemCount>=1",
-      "actual": "pfpFound=true open=true id= items=3 size=236x92",
+      "actual": "pfpFound=true open=true id=agy-account-menu items=6 size=290x314",
       "status": "PASS"
     },
     {
@@ -199,7 +199,7 @@
       "seat": "@ui-menus",
       "ref": "parity/css/stylesheets/live.css:245-261",
       "expected": "border=1px pad=4-6px radius=8-12px shadow!=none",
-      "actual": "open=true bd=1px pad=4px rad=12px itemH=27px shadow=true",
+      "actual": "open=true bd=1px pad=6px rad=12px itemH=42px shadow=true",
       "status": "PASS"
     },
     {
@@ -512,19 +512,19 @@
       "pfpPre": {
         "found": true,
         "cx": 128,
-        "cy": 955
+        "cy": 959
       },
       "menuInfo": {
         "open": true,
-        "id": "",
-        "w": 236,
-        "h": 92,
-        "itemCount": 3,
+        "id": "agy-account-menu",
+        "w": 290,
+        "h": 314,
+        "itemCount": 6,
         "borderWidth": "1px",
-        "paddingTop": "4px",
+        "paddingTop": "6px",
         "radius": "12px",
         "shadow": "rgba(0, 0, 0, 0.36) 0px 12px 32px 0px",
-        "itemH": 27
+        "itemH": 42
       },
       "manifestInfo": {
         "linkFound": true,

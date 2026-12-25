@@ -42,7 +42,7 @@ Verdicts: identical=37, differing=3, missing=1
 | orchestrator | @orchestrator | 20 | 20 | 0 / 0 | 0 / 4 | 0 / 0 / 0 | 0.64 | identical |
 | pwa | @ui-pwa | 0 | 0 | 0 / 0 | 0 / 0 | 0 / 0 / 0 | n/a | missing |
 | settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 0 | identical |
-| shell | @ui-shell | 98 | 101 | 0 / 3 | 1 / 10 | 0 / 0 / 0 | 4 | differing |
+| shell | @ui-shell | 103 | 105 | 0 / 2 | 1 / 10 | 0 / 0 / 0 | 3.75 | differing |
 | shortcut-runtime | @shortcut-runtime | 1 | 1 | 0 / 0 | 0 / 127 | 0 / 0 / 0 | 0 | identical |
 | shortcuts | @ui-shortcuts | 16 | 16 | 0 / 0 | 0 / 114 | 0 / 0 / 0 | 1 | identical |
 | sidebar | @ui-sidebar | 93 | 93 | 0 / 0 | 0 / 28 | 0 / 0 / 0 | 0 | identical |
@@ -64,7 +64,7 @@ Verdicts: identical=37, differing=3, missing=1
 - Error: Missing C surface under src/uikit/
 
 ### shell (@ui-shell) - differing
-- JS-only nodes (3): csg-pwa-install-btn (web/ui/shell/index.html:196), window-control-install (web/ui/shell/index.html:196), holiday-frost-dismiss-button (web/ui/shell/index.html:383)
-- Unmatched C events (1/10): shell.open_settings[click] (src/uikit/shell/csg_uikit_shell.c:560, no_target_or_action_in_js)
-- Worst geometry delta (98/98 nodes matched in live DOM): conversation-list-sidebar (src/uikit/shell/csg_uikit_shell.c:80) C=[0,201,256,725] JS=[0,201,256,721] max_delta=4px
+- JS-only nodes (2): csg-profile-dropdown-style (web/ui/shell/index.html), agy-account-menu (web/ui/shell/index.html)
+- Unmatched C events (1/10): shell.open_settings[click] (src/uikit/shell/csg_uikit_shell.c:585, no_target_or_action_in_js)
+- Worst geometry delta (103/103 nodes matched in live DOM): sidebar-account-name (src/uikit/shell/csg_uikit_shell.c:340) C=[48,949,69.58,20] JS=[48,950.88,68.69,16.25] max_delta=3.75px
 

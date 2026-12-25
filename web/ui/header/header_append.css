@@ -590,7 +590,7 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close:hover {
   gap: 4px;
 }
 
-/* Exact 28x28 rounded-lg agy-button-icon-lg */
+/* Exact 28x28 rounded-full agy-button-icon-lg (computed_styles[767,772,899,904,911]) */
 .csg-icon-btn {
   display: inline-flex;
   align-items: center;
@@ -599,7 +599,7 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close:hover {
   height: 28px;
   flex-shrink: 0;
   border: none;
-  border-radius: 8px;
+  border-radius: 9999px;
   background: transparent;
   color: var(--secondary-foreground, #bcbdc6);
   cursor: pointer;

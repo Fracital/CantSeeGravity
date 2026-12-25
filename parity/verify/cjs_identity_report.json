@@ -7719,8 +7719,8 @@
       "c_file": "src/uikit/shell/csg_uikit_shell.c",
       "js_dir": "web/ui/shell",
       "js_entry": "web/ui/shell/index.html",
-      "c_node_count": 98,
-      "js_node_count": 101,
+      "c_node_count": 103,
+      "js_node_count": 105,
       "c_token_count": 41,
       "js_token_count": 414,
       "c_event_count": 10,
@@ -7728,19 +7728,15 @@
         "c_only": [],
         "js_only": [
           {
-            "dom_id": "csg-pwa-install-btn",
-            "js_loc": "web/ui/shell/index.html:196"
+            "dom_id": "csg-profile-dropdown-style",
+            "js_loc": "web/ui/shell/index.html"
           },
           {
-            "dom_id": "window-control-install",
-            "js_loc": "web/ui/shell/index.html:196"
-          },
-          {
-            "dom_id": "holiday-frost-dismiss-button",
-            "js_loc": "web/ui/shell/index.html:383"
+            "dom_id": "agy-account-menu",
+            "js_loc": "web/ui/shell/index.html"
           }
         ],
-        "matched": 98
+        "matched": 103
       },
       "event_diff": {
         "c_unmatched": [
@@ -7751,7 +7747,7 @@
             "target_dom_ids": [
               "sidebar-account-footer-button"
             ],
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:560",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:585",
             "reason": "no_target_or_action_in_js"
           }
         ],
@@ -7764,124 +7760,32 @@
         "gt_mismatch": []
       },
       "geometry_diff": {
-        "matched_nodes": 98,
-        "worst_delta": 4,
+        "matched_nodes": 103,
+        "worst_delta": 3.75,
         "worst_node": {
-          "dom_id": "conversation-list-sidebar",
-          "c_loc": "src/uikit/shell/csg_uikit_shell.c:80",
+          "dom_id": "sidebar-account-name",
+          "c_loc": "src/uikit/shell/csg_uikit_shell.c:340",
           "c_rect": [
-            0,
-            201,
-            256,
-            725
+            48,
+            949,
+            69.58,
+            20
           ],
           "js_rect": [
-            0,
-            201,
-            256,
-            721
+            48,
+            950.88,
+            68.69,
+            16.25
           ],
           "delta": [
             0,
-            0,
-            0,
-            -4
+            1.88,
+            -0.89,
+            -3.75
           ],
-          "max_delta": 4
+          "max_delta": 3.75
         },
         "top_deltas": [
-          {
-            "dom_id": "conversation-list-sidebar",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:80",
-            "c_rect": [
-              0,
-              201,
-              256,
-              725
-            ],
-            "js_rect": [
-              0,
-              201,
-              256,
-              721
-            ],
-            "delta": [
-              0,
-              0,
-              0,
-              -4
-            ],
-            "max_delta": 4
-          },
-          {
-            "dom_id": "sidebar-footer",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:95",
-            "c_rect": [
-              0,
-              934,
-              256,
-              41
-            ],
-            "js_rect": [
-              0,
-              930,
-              256,
-              45
-            ],
-            "delta": [
-              0,
-              -4,
-              0,
-              4
-            ],
-            "max_delta": 4
-          },
-          {
-            "dom_id": "sidebar-account-footer-button",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:100",
-            "c_rect": [
-              8,
-              943,
-              240,
-              32
-            ],
-            "js_rect": [
-              8,
-              939,
-              240,
-              32
-            ],
-            "delta": [
-              0,
-              -4,
-              0,
-              0
-            ],
-            "max_delta": 4
-          },
-          {
-            "dom_id": "sidebar-account-avatar",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:335",
-            "c_rect": [
-              16,
-              947,
-              24,
-              24
-            ],
-            "js_rect": [
-              16,
-              943,
-              24,
-              24
-            ],
-            "delta": [
-              0,
-              -4,
-              0,
-              0
-            ],
-            "max_delta": 4
-          },
           {
             "dom_id": "sidebar-account-name",
             "c_loc": "src/uikit/shell/csg_uikit_shell.c:340",
@@ -7893,13 +7797,13 @@
             ],
             "js_rect": [
               48,
-              946.88,
+              950.88,
               68.69,
               16.25
             ],
             "delta": [
               0,
-              -2.12,
+              1.88,
               -0.89,
               -3.75
             ],
@@ -7916,40 +7820,17 @@
             ],
             "js_rect": [
               121.69,
-              946.88,
+              950.88,
               35.3,
               16.25
             ],
             "delta": [
               0.11,
-              -2.12,
+              1.88,
               -0.62,
               -3.75
             ],
             "max_delta": 3.75
-          },
-          {
-            "dom_id": "sidebar-account-chevron",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:350",
-            "c_rect": [
-              226,
-              952,
-              14,
-              14
-            ],
-            "js_rect": [
-              228,
-              949,
-              12,
-              12
-            ],
-            "delta": [
-              2,
-              -3,
-              -2,
-              -2
-            ],
-            "max_delta": 3
           },
           {
             "dom_id": "home-greeting",
@@ -7973,6 +7854,121 @@
               0
             ],
             "max_delta": 2.59
+          },
+          {
+            "dom_id": "home-greeting-title",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:140",
+            "c_rect": [
+              786.03,
+              510.5,
+              505.92,
+              32
+            ],
+            "js_rect": [
+              787.33,
+              510.5,
+              503.33,
+              32
+            ],
+            "delta": [
+              1.3,
+              0,
+              -2.59,
+              0
+            ],
+            "max_delta": 2.59
+          },
+          {
+            "dom_id": "sidebar-account-chevron",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:350",
+            "c_rect": [
+              226,
+              952,
+              14,
+              14
+            ],
+            "js_rect": [
+              228,
+              953,
+              12,
+              12
+            ],
+            "delta": [
+              2,
+              1,
+              -2,
+              -2
+            ],
+            "max_delta": 2
+          },
+          {
+            "dom_id": "root",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:15",
+            "c_rect": [
+              0,
+              36,
+              1829,
+              947
+            ],
+            "js_rect": [
+              0,
+              36,
+              1829,
+              947
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_delta": 0
+          },
+          {
+            "dom_id": "csg-viewport",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:20",
+            "c_rect": [
+              0,
+              36,
+              1829,
+              947
+            ],
+            "js_rect": [
+              0,
+              36,
+              1829,
+              947
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_delta": 0
+          },
+          {
+            "dom_id": "csg-theme-root",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:25",
+            "c_rect": [
+              0,
+              36,
+              1829,
+              947
+            ],
+            "js_rect": [
+              0,
+              36,
+              1829,
+              947
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_delta": 0
           }
         ],
         "capture_deltas": []

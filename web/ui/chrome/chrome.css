@@ -221,6 +221,7 @@ body[data-chrome-platform="macos"] [data-testid="custom-window-controls"] {
   height: 28px;
   flex-shrink: 0;
   padding: 0;
+  border-radius: 9999px;
 }
 
 .agy-button-icon-lg:hover,

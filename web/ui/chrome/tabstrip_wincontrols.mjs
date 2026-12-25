@@ -45,10 +45,10 @@ export function getOpenEditorButtonHtml() {
 
 export function getNavArrowsHtml() {
   return (
-    '<button id="nav-back-button" type="button" data-testid="header-nav-back" aria-label="Back" disabled aria-disabled="true" class="inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-muted-foreground opacity-40 cursor-default">' +
+    '<button id="nav-back-button" type="button" data-testid="header-nav-back" aria-label="Back" disabled aria-disabled="true" class="inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-full bg-transparent text-muted-foreground opacity-40 cursor-default">' +
     `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TABSTRIP_WIN_GLYPHS.arrowBack}</svg>` +
     "</button>" +
-    '<button id="nav-forward-button" type="button" data-testid="header-nav-forward" aria-label="Forward" disabled aria-disabled="true" class="inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-muted-foreground opacity-40 cursor-default">' +
+    '<button id="nav-forward-button" type="button" data-testid="header-nav-forward" aria-label="Forward" disabled aria-disabled="true" class="inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-full bg-transparent text-muted-foreground opacity-40 cursor-default">' +
     `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TABSTRIP_WIN_GLYPHS.arrowForward}</svg>` +
     "</button>"
   );

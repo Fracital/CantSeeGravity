@@ -20,6 +20,8 @@
   );
   let swRegPromise = null;
   let lastResult = null;
+  let inFlightPromise = null;
+  let lastTriggerAt = 0;
 
   function isSecurePwaContext() {
     if (typeof window.isSecureContext === "boolean" && window.isSecureContext) {
@@ -79,52 +81,67 @@
   }
 
   async function triggerInstall() {
-    if (installed) {
-      lastResult = { outcome: "installed", prompted: false };
-      window.dispatchEvent(
-        new CustomEvent("csg:pwa-install-result", { detail: lastResult })
-      );
+    if (inFlightPromise) return inFlightPromise;
+    const now = Date.now();
+    if (lastResult && now - lastTriggerAt < 50) {
       return lastResult;
     }
+    lastTriggerAt = now;
 
-    if (deferredPrompt && typeof deferredPrompt.prompt === "function") {
-      const promptEv = deferredPrompt;
-      deferredPrompt = null;
-      await promptEv.prompt();
-      let choice = null;
-      try {
-        choice = await promptEv.userChoice;
-      } catch (_) {
-        choice = { outcome: "dismissed" };
+    const run = async () => {
+      if (installed) {
+        lastResult = { outcome: "installed", prompted: false };
+        window.dispatchEvent(
+          new CustomEvent("csg:pwa-install-result", { detail: lastResult })
+        );
+        return lastResult;
       }
-      if (choice && choice.outcome === "accepted") {
-        installed = true;
+
+      if (deferredPrompt && typeof deferredPrompt.prompt === "function") {
+        const promptEv = deferredPrompt;
+        deferredPrompt = null;
+        await promptEv.prompt();
+        let choice = null;
+        try {
+          choice = await promptEv.userChoice;
+        } catch (_) {
+          choice = { outcome: "dismissed" };
+        }
+        if (choice && choice.outcome === "accepted") {
+          installed = true;
+        }
+        lastResult = {
+          outcome: (choice && choice.outcome) || "accepted",
+          prompted: true,
+        };
+        syncButtons();
+        window.dispatchEvent(
+          new CustomEvent("csg:pwa-install-result", { detail: lastResult })
+        );
+        return lastResult;
       }
+
       lastResult = {
-        outcome: (choice && choice.outcome) || "accepted",
-        prompted: true,
+        outcome: "unavailable",
+        prompted: false,
+        reason: "no-beforeinstallprompt",
       };
-      syncButtons();
+      window.dispatchEvent(
+        new CustomEvent("csg:pwa-install-fallback", {
+          detail: { installed, canInstall: false, reason: "no-beforeinstallprompt" },
+        })
+      );
       window.dispatchEvent(
         new CustomEvent("csg:pwa-install-result", { detail: lastResult })
       );
       return lastResult;
-    }
-
-    lastResult = {
-      outcome: "unavailable",
-      prompted: false,
-      reason: "no-beforeinstallprompt",
     };
-    window.dispatchEvent(
-      new CustomEvent("csg:pwa-install-fallback", {
-        detail: { installed, canInstall: false, reason: "no-beforeinstallprompt" },
-      })
-    );
-    window.dispatchEvent(
-      new CustomEvent("csg:pwa-install-result", { detail: lastResult })
-    );
-    return lastResult;
+
+    inFlightPromise = run().finally(() => {
+      inFlightPromise = null;
+      lastTriggerAt = Date.now();
+    });
+    return inFlightPromise;
   }
 
   const api = {
@@ -136,6 +153,7 @@
     getRegistration: () => swRegPromise,
     getLastResult: () => lastResult,
     install: triggerInstall,
+    promptInstall: triggerInstall,
   };
 
   window.CSGPwa = api;

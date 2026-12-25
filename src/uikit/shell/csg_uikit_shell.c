@@ -109,12 +109,12 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		CSG_SHELL_NODE_TITLEBAR_TOOLBAR, CSG_SHELL_NODE_MAIN_SHEET, "div", "pane-titlebar-toolbar",
 		"agy-layout-vars flex items-center justify-end shrink-0 gap-1", "",
-		1693.00f, 42.00f, 124.00f, 28.00f, 0, 0
+		1661.00f, 42.00f, 156.00f, 28.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_BTN_MORE_ACTIONS, CSG_SHELL_NODE_TITLEBAR_TOOLBAR, "button", "titlebar-more-actions",
-		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-lg", "",
-		1693.00f, 42.00f, 28.00f, 28.00f, CSG_SHELL_EV_MORE_ACTIONS, CSG_SHELL_EVMASK_CLICK
+		"agy-button agy-button-icon-lg h-7 w-7 shrink-0 rounded-full", "",
+		1661.00f, 42.00f, 28.00f, 28.00f, CSG_SHELL_EV_MORE_ACTIONS, CSG_SHELL_EVMASK_CLICK
 	},
 	{
 		CSG_SHELL_NODE_HOME_SURFACE, CSG_SHELL_NODE_MAIN_SHEET, "main", "agy-home",
@@ -500,6 +500,31 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		98u, CSG_SHELL_NODE_ROOT, "button", "blunt-rotation-button",
 		"", "",
 		1725.00f, 42.00f, 28.00f, 28.00f, 0, 0
+	},
+	{
+		99u, CSG_SHELL_NODE_ROOT, "button", "csg-pwa-install-btn",
+		"", "",
+		1683.00f, 2.50f, 30.00f, 30.00f, 0, 0
+	},
+	{
+		100u, CSG_SHELL_NODE_ROOT, "button", "window-control-install",
+		"", "",
+		1683.00f, 2.50f, 30.00f, 30.00f, 0, 0
+	},
+	{
+		101u, CSG_SHELL_NODE_ROOT, "button", "titlebar-open-editor",
+		"", "",
+		1693.00f, 42.00f, 28.00f, 28.00f, 0, 0
+	},
+	{
+		102u, CSG_SHELL_NODE_ROOT, "button", "open-editor-single",
+		"", "",
+		1693.00f, 42.00f, 28.00f, 28.00f, 0, 0
+	},
+	{
+		103u, CSG_SHELL_NODE_ROOT, "button", "holiday-frost-dismiss-button",
+		"", "",
+		1415.00f, 735.00f, 20.00f, 20.00f, 0, 0
 	}
 };
 

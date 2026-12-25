@@ -416,28 +416,31 @@ function initPwa() {
       });
   }
 
+  async function install() {
+    if (deferredPrompt) {
+      const promptEv = deferredPrompt;
+      deferredPrompt = null;
+      await promptEv.prompt();
+      const choice = await promptEv.userChoice;
+      if (choice?.outcome === "accepted") installed = true;
+      emitState();
+      return choice || { outcome: "accepted" };
+    }
+    window.dispatchEvent(
+      new CustomEvent("csg:pwa-install-fallback", {
+        detail: { installed, canInstall: false },
+      })
+    );
+    return { outcome: installed ? "installed" : "unsupported" };
+  }
+
   window.CSGPwa = {
     _initialized: true,
     canInstall: () => Boolean(deferredPrompt) && !installed,
     isInstalled: () => installed,
     getRegistration: () => swRegPromise,
-    async install() {
-      if (deferredPrompt) {
-        const promptEv = deferredPrompt;
-        deferredPrompt = null;
-        await promptEv.prompt();
-        const choice = await promptEv.userChoice;
-        if (choice?.outcome === "accepted") installed = true;
-        emitState();
-        return choice || { outcome: "accepted" };
-      }
-      window.dispatchEvent(
-        new CustomEvent("csg:pwa-install-fallback", {
-          detail: { installed, canInstall: false },
-        })
-      );
-      return { outcome: installed ? "installed" : "unsupported" };
-    },
+    install,
+    promptInstall: install,
   };
 
   document.addEventListener("click", (ev) => {

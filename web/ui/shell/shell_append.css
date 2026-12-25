@@ -416,7 +416,6 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
 /* Sidebar profile footer surface matching #800 sampled chrome (#181f17 -> #1c1f18, chevron #a7a39a) */
 #sidebar-footer {
   background: linear-gradient(180deg, #181f17 0%, #1c1f18 100%);
-  padding-bottom: 4px;
 }
 
 #sidebar-account-chevron {
