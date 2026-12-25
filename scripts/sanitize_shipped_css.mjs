@@ -134,6 +134,29 @@ for (const file of scannedTextFiles) {
   }
 }
 
+/* Verify every local asset href/src in dist/web/index.html exists on disk (zero 404s) */
+const indexFile = path.join(distDir, "index.html");
+let verifiedAssetLinks = 0;
+if (fs.existsSync(indexFile)) {
+  const html = fs.readFileSync(indexFile, "utf8");
+  const linkRe = /(?:href|src)="([^"]+)"/g;
+  let m;
+  while ((m = linkRe.exec(html)) !== null) {
+    const ref = m[1];
+    if (!ref || ref.startsWith("#") || ref.startsWith("http://") || ref.startsWith("https://") || ref.startsWith("data:")) {
+      continue;
+    }
+    const clean = ref.split("?")[0].split("#")[0];
+    if (clean === "/" || clean === "") continue;
+    const rel = clean.startsWith("/") ? clean.slice(1) : clean;
+    const target = path.join(distDir, rel);
+    if (!fs.existsSync(target)) {
+      throw new Error(`Broken asset link in ${indexFile}: ${ref} (missing ${target})`);
+    }
+    verifiedAssetLinks++;
+  }
+}
+
 const report = {
   mode: "option-a-single-ascii-hyphen",
   pristine_upstream: upstreamSummary,
@@ -141,9 +164,10 @@ const report = {
   upstream_dashes_replaced: upstreamReplacedTotal,
   secondary_dashes_replaced: secondaryReplaced,
   external_font_refs: externalFontRefs,
-  external_font_scanned_files: scannedTextFiles.length
+  external_font_scanned_files: scannedTextFiles.length,
+  verified_index_asset_links: verifiedAssetLinks
 };
 fs.writeFileSync(path.join(distDir, "css_integrity.json"), JSON.stringify(report, null, 2) + "\n", "utf8");
 console.log(
-  `[sanitize-css] files=${entries.length} upstream_replaced=${upstreamReplacedTotal} secondary_replaced=${secondaryReplaced} external_font_refs=${externalFontRefs} scanned=${scannedTextFiles.length} pristine=${Object.keys(upstreamSummary).length}`
+  `[sanitize-css] files=${entries.length} upstream_replaced=${upstreamReplacedTotal} secondary_replaced=${secondaryReplaced} external_font_refs=${externalFontRefs} scanned=${scannedTextFiles.length} links_ok=${verifiedAssetLinks} pristine=${Object.keys(upstreamSummary).length}`
 );
