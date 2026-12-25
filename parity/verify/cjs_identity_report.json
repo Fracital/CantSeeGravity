@@ -5,8 +5,8 @@
   },
   "summary": {
     "total_pairs": 43,
-    "identical": 40,
-    "differing": 3,
+    "identical": 43,
+    "differing": 0,
     "missing": 0
   },
   "pairs": [
@@ -1289,100 +1289,31 @@
       },
       "geometry_diff": {
         "matched_nodes": 29,
-        "worst_delta": 13.12,
+        "worst_delta": 0.33,
         "worst_node": {
-          "dom_id": "csg-act-time-0",
-          "c_loc": "src/uikit/chat/csg_uikit_chat.c:177",
+          "dom_id": "csg-msg-assistant-0",
+          "c_loc": "src/uikit/chat/csg_uikit_chat.c:116",
           "c_rect": [
-            1039.3,
-            1108.58,
-            214.64,
-            17.14
+            647.5,
+            663.55,
+            768,
+            464.81
           ],
           "js_rect": [
-            1039.3,
-            1108.91,
-            201.52,
-            17.14
+            647.5,
+            663.55,
+            768,
+            465.14
           ],
           "delta": [
             0,
-            0.33,
-            -13.12,
-            0
+            0,
+            0,
+            0.33
           ],
-          "max_delta": 13.12
+          "max_delta": 0.33
         },
         "top_deltas": [
-          {
-            "dom_id": "csg-act-time-0",
-            "c_loc": "src/uikit/chat/csg_uikit_chat.c:177",
-            "c_rect": [
-              1039.3,
-              1108.58,
-              214.64,
-              17.14
-            ],
-            "js_rect": [
-              1039.3,
-              1108.91,
-              201.52,
-              17.14
-            ],
-            "delta": [
-              0,
-              0.33,
-              -13.12,
-              0
-            ],
-            "max_delta": 13.12
-          },
-          {
-            "dom_id": "csg-user-actions-1",
-            "c_loc": "src/uikit/chat/csg_uikit_chat.c:188",
-            "c_rect": [
-              1250.16,
-              617.13,
-              165.34,
-              22.42
-            ],
-            "js_rect": [
-              1263.27,
-              617.13,
-              152.23,
-              22.42
-            ],
-            "delta": [
-              13.11,
-              0,
-              -13.11,
-              0
-            ],
-            "max_delta": 13.11
-          },
-          {
-            "dom_id": "csg-user-time-1",
-            "c_loc": "src/uikit/chat/csg_uikit_chat.c:191",
-            "c_rect": [
-              1250.16,
-              619.77,
-              62.13,
-              17.14
-            ],
-            "js_rect": [
-              1263.27,
-              619.77,
-              49.02,
-              17.14
-            ],
-            "delta": [
-              13.11,
-              0,
-              -13.11,
-              0
-            ],
-            "max_delta": 13.11
-          },
           {
             "dom_id": "csg-msg-assistant-0",
             "c_loc": "src/uikit/chat/csg_uikit_chat.c:116",
@@ -1497,11 +1428,80 @@
               0
             ],
             "max_delta": 0.33
+          },
+          {
+            "dom_id": "csg-act-up-0",
+            "c_loc": "src/uikit/chat/csg_uikit_chat.c:171",
+            "c_rect": [
+              825,
+              1105.94,
+              103.17,
+              22.42
+            ],
+            "js_rect": [
+              825,
+              1106.27,
+              103.17,
+              22.42
+            ],
+            "delta": [
+              0,
+              0.33,
+              0,
+              0
+            ],
+            "max_delta": 0.33
+          },
+          {
+            "dom_id": "csg-act-down-0",
+            "c_loc": "src/uikit/chat/csg_uikit_chat.c:174",
+            "c_rect": [
+              936.17,
+              1105.94,
+              95.13,
+              22.42
+            ],
+            "js_rect": [
+              936.17,
+              1106.27,
+              95.13,
+              22.42
+            ],
+            "delta": [
+              0,
+              0.33,
+              0,
+              0
+            ],
+            "max_delta": 0.33
+          },
+          {
+            "dom_id": "csg-chat-thread",
+            "c_loc": "src/uikit/chat/csg_uikit_chat.c:94",
+            "c_rect": [
+              647.5,
+              104,
+              768,
+              3432.66
+            ],
+            "js_rect": [
+              647.5,
+              104,
+              768,
+              3432.98
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0.32
+            ],
+            "max_delta": 0.32
           }
         ],
         "capture_deltas": []
       },
-      "verdict": "differing",
+      "verdict": "identical",
       "errors": []
     },
     {
@@ -8235,84 +8235,15 @@
       "c_file": "src/uikit/shell/csg_uikit_shell.c",
       "js_dir": "web/ui/shell",
       "js_entry": "web/ui/shell/index.html",
-      "c_node_count": 153,
+      "c_node_count": 170,
       "js_node_count": 170,
       "c_token_count": 41,
       "js_token_count": 466,
       "c_event_count": 11,
       "node_diff": {
         "c_only": [],
-        "js_only": [
-          {
-            "dom_id": "csg-sidebar-ssh-footer",
-            "js_loc": "web/ui/shell/shell_hydrate.js:3202"
-          },
-          {
-            "dom_id": "sidebar-ssh-host-button",
-            "js_loc": "web/ui/shell/shell_hydrate.js:3204"
-          },
-          {
-            "dom_id": "titlebar-more-menu",
-            "js_loc": "web/ui/shell/shell_hydrate.js:1484"
-          },
-          {
-            "dom_id": "breadcrumb-segment",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2061"
-          },
-          {
-            "dom_id": "conversation-navigator",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2077"
-          },
-          {
-            "dom_id": "conversation-navigator-group",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2084"
-          },
-          {
-            "dom_id": "conversation-navigator-turn",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2090"
-          },
-          {
-            "dom_id": "csg-plugins-view",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2650"
-          },
-          {
-            "dom_id": "customization-card",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2672"
-          },
-          {
-            "dom_id": "plugins-tabs",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2696"
-          },
-          {
-            "dom_id": "plugins-tab-browse",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2697"
-          },
-          {
-            "dom_id": "plugins-tab-installed",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2698"
-          },
-          {
-            "dom_id": "customizations-search",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2703"
-          },
-          {
-            "dom_id": "marketplace-filter-button",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2705"
-          },
-          {
-            "dom_id": "customizations-marketplace",
-            "js_loc": "web/ui/shell/shell_hydrate.js:2707"
-          },
-          {
-            "dom_id": "csg-floating-overview-host",
-            "js_loc": "web/ui/shell/shell_hydrate.js:3146"
-          },
-          {
-            "dom_id": "csg-inline-subagents-status",
-            "js_loc": "web/ui/shell/shell_hydrate.js:3167"
-          }
-        ],
-        "matched": 153
+        "js_only": [],
+        "matched": 170
       },
       "event_diff": {
         "c_unmatched": [],
@@ -8325,78 +8256,32 @@
         "gt_mismatch": []
       },
       "geometry_diff": {
-        "matched_nodes": 138,
-        "worst_delta": 37,
+        "matched_nodes": 140,
+        "worst_delta": 0,
         "worst_node": {
-          "dom_id": "conversation-list-sidebar",
-          "c_loc": "src/uikit/shell/csg_uikit_shell.c:80",
+          "dom_id": "root",
+          "c_loc": "src/uikit/shell/csg_uikit_shell.c:15",
           "c_rect": [
             0,
-            204,
-            256,
-            715
+            36,
+            1829,
+            947
           ],
           "js_rect": [
             0,
-            204,
-            256,
-            678
+            36,
+            1829,
+            947
           ],
           "delta": [
             0,
             0,
             0,
-            -37
+            0
           ],
-          "max_delta": 37
+          "max_delta": 0
         },
         "top_deltas": [
-          {
-            "dom_id": "conversation-list-sidebar",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:80",
-            "c_rect": [
-              0,
-              204,
-              256,
-              715
-            ],
-            "js_rect": [
-              0,
-              204,
-              256,
-              678
-            ],
-            "delta": [
-              0,
-              0,
-              0,
-              -37
-            ],
-            "max_delta": 37
-          },
-          {
-            "dom_id": "sidebar-footer",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:95",
-            "c_rect": [
-              0,
-              931,
-              256,
-              44
-            ],
-            "js_rect": [
-              0,
-              894,
-              256,
-              81
-            ],
-            "delta": [
-              0,
-              -37,
-              0,
-              37
-            ],
-            "max_delta": 37
-          },
           {
             "dom_id": "root",
             "c_loc": "src/uikit/shell/csg_uikit_shell.c:15",
@@ -8534,6 +8419,52 @@
               0
             ],
             "max_delta": 0
+          },
+          {
+            "dom_id": "sidebar-pane",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:45",
+            "c_rect": [
+              0,
+              36,
+              256,
+              947
+            ],
+            "js_rect": [
+              0,
+              36,
+              256,
+              947
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_delta": 0
+          },
+          {
+            "dom_id": "sidebar-top-spacer",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:50",
+            "c_rect": [
+              0,
+              36,
+              256,
+              40
+            ],
+            "js_rect": [
+              0,
+              36,
+              256,
+              40
+            ],
+            "delta": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "max_delta": 0
           }
         ],
         "capture_deltas": [
@@ -8557,7 +8488,7 @@
           }
         ]
       },
-      "verdict": "differing",
+      "verdict": "identical",
       "errors": []
     },
     {
@@ -9620,72 +9551,15 @@
       "c_file": "src/uikit/terminal/csg_uikit_terminal.c",
       "js_dir": "web/ui/terminal",
       "js_entry": "web/ui/terminal/index.html",
-      "c_node_count": 39,
+      "c_node_count": 53,
       "js_node_count": 53,
       "c_token_count": 21,
       "js_token_count": 394,
       "c_event_count": 16,
       "node_diff": {
         "c_only": [],
-        "js_only": [
-          {
-            "dom_id": "status-loading-spinner",
-            "js_loc": "web/ui/terminal/overview_panel.js:64"
-          },
-          {
-            "dom_id": "subagent-node",
-            "js_loc": "web/ui/terminal/overview_panel.js:71"
-          },
-          {
-            "dom_id": "subagent-stop",
-            "js_loc": "web/ui/terminal/overview_panel.js:75"
-          },
-          {
-            "dom_id": "overview-panel-host",
-            "js_loc": "web/ui/terminal/overview_panel.js:123"
-          },
-          {
-            "dom_id": "overview-panel-settled-sentinel",
-            "js_loc": "web/ui/terminal/overview_panel.js:125"
-          },
-          {
-            "dom_id": "overview-panel-host-gutter",
-            "js_loc": "web/ui/terminal/overview_panel.js:126"
-          },
-          {
-            "dom_id": "overview-panel",
-            "js_loc": "web/ui/terminal/overview_panel.js:127"
-          },
-          {
-            "dom_id": "toggle-overview-panel",
-            "js_loc": "web/ui/terminal/overview_panel.js:132"
-          },
-          {
-            "dom_id": "overview-panel-customize-trigger",
-            "js_loc": "web/ui/terminal/overview_panel.js:133"
-          },
-          {
-            "dom_id": "overview-panel-row-review",
-            "js_loc": "web/ui/terminal/overview_panel.js:137"
-          },
-          {
-            "dom_id": "overview-panel-row-review-detail",
-            "js_loc": "web/ui/terminal/overview_panel.js:137"
-          },
-          {
-            "dom_id": "overview-panel-row-files",
-            "js_loc": "web/ui/terminal/overview_panel.js:138"
-          },
-          {
-            "dom_id": "overview-panel-row-terminal",
-            "js_loc": "web/ui/terminal/overview_panel.js:139"
-          },
-          {
-            "dom_id": "overview-panel-row-plugins",
-            "js_loc": "web/ui/terminal/overview_panel.js:140"
-          }
-        ],
-        "matched": 39
+        "js_only": [],
+        "matched": 53
       },
       "event_diff": {
         "c_unmatched": [],
@@ -9911,7 +9785,7 @@
         ],
         "capture_deltas": []
       },
-      "verdict": "differing",
+      "verdict": "identical",
       "errors": []
     }
   ]

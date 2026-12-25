@@ -33,7 +33,7 @@ function defaultUsageData() {
   return {
     primary: {
       id: "acct-darcy",
-      email: "darcy@cantseegravity.dev",
+      email: "tickletickets@outlook.com",
       displayName: "Darcy Reed",
       planTier: "Google AI Ultra",
       state: "active",
@@ -674,7 +674,6 @@ export function mountSettingsModal(rootEl, opts = {}) {
                 style="background:${active ? "var(--secondary, #262629)" : "transparent"};color:${active ? "var(--foreground)" : "var(--secondary-foreground)"};font-size:13px;">
                 ${svgIcon(p.icon, 16)}
                 <span class="truncate flex-1">${p.label}</span>
-                ${p.isDesign ? '<span class="csg-design-badge">DESIGN</span>' : ""}
               </button>
             </div>`;
         })
@@ -716,7 +715,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
             <img src="/assets/images/darcy-avatar.8e9769ba.png" alt="Darcy Reed" class="csg-settings-avatar-img" width="28" height="28" />
             <span style="display:flex;flex-direction:column;min-width:0;">
               <span class="truncate" style="font-size:13px;font-weight:500;">${primary ? primary.displayName : "Darcy Reed"}</span>
-              <span class="truncate" style="font-size:11px;color:var(--muted-foreground);">${primary ? primary.email : "darcy@cantseegravity.dev"}</span>
+              <span class="truncate" style="font-size:11px;color:var(--muted-foreground);">${primary ? primary.email : "tickletickets@outlook.com"}</span>
             </span>
           </button>
         </div>

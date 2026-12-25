@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T19:59:14.494Z",
+  "generated_at": "2026-12-25T20:03:31.897Z",
   "target_url": "https://cantseegravity.int.eli.gift/",
   "viewport": {
     "width": 1829,
@@ -21,7 +21,7 @@
       "name": "settings_projects_rows_32px_radius_icon",
       "seat": "@ui-settings",
       "status": "PASS",
-      "detail": "navHeights=[32,32,32,32,32] projCount=3 projSample=[{\"id\":\"cantseegravity\",\"pos\":\"static\",\"top\":797.5,\"bottom\":776.5,\"left\":419.5,\"right\":604.5,\"w\":185,\"h\":32,\"rad\":\"8px\",\"isProj\":true,\"hasSvg\":true},{\"id\":\"vibeos\",\"pos\":\"static\",\"top\":831.5,\"bottom\":776.5,\"left\":419.5,\"right\":604.5,\"w\":185,\"h\":32,\"rad\":\"8px\",\"isProj\":true,\"hasSvg\":true}]"
+      "detail": "navHeights=[32,32,32,32,32] projCount=3 projSample=[{\"id\":\"cantseegravity\",\"pos\":\"static\",\"top\":797.5,\"bottom\":776.5,\"left\":419.5,\"right\":600.5,\"w\":181,\"h\":32,\"rad\":\"8px\",\"isProj\":true,\"hasSvg\":true},{\"id\":\"vibeos\",\"pos\":\"static\",\"top\":831.5,\"bottom\":776.5,\"left\":419.5,\"right\":600.5,\"w\":181,\"h\":32,\"rad\":\"8px\",\"isProj\":true,\"hasSvg\":true}]"
     },
     {
       "name": "settings_darcy_avatar_footer",

@@ -839,18 +839,49 @@ static void parse_skill_md_meta(const char *path, char *name_out, size_t ncap, c
 	if (!f) return;
 	char line[256];
 	int lines_read = 0;
-	while (fgets(line, sizeof(line), f) && lines_read < 25) {
+	bool in_desc_block = false;
+	while (fgets(line, sizeof(line), f) && lines_read < 40) {
 		lines_read++;
 		size_t l = strlen(line);
 		while (l > 0u && (line[l - 1u] == '\n' || line[l - 1u] == '\r')) line[--l] = '\0';
+		if (in_desc_block) {
+			if (line[0] == ' ' || line[0] == '\t') {
+				const char *v = line;
+				while (*v == ' ' || *v == '\t') v++;
+				if (*v != '\0') {
+					size_t cur = strlen(desc_out);
+					if (cur + 2u < dcap) {
+						if (cur > 0u) desc_out[cur++] = ' ';
+						snprintf(desc_out + cur, dcap - cur, "%.*s", (int)(dcap - cur - 1u), v);
+					}
+				}
+				continue;
+			}
+			in_desc_block = false;
+		}
 		if (strncmp(line, "name:", 5) == 0 && name_out[0] == '\0') {
 			const char *v = line + 5;
-			while (*v == ' ' || *v == '\t' || *v == '"') v++;
-			snprintf(name_out, ncap, "%.*s", (int)(ncap - 1u), v);
+			while (*v == ' ' || *v == '\t' || *v == '"' || *v == '\'') v++;
+			size_t vlen = strlen(v);
+			while (vlen > 0u && (v[vlen - 1u] == '"' || v[vlen - 1u] == '\'' || v[vlen - 1u] == ' ')) vlen--;
+			if (vlen >= ncap) vlen = ncap - 1u;
+			memcpy(name_out, v, vlen);
+			name_out[vlen] = '\0';
 		} else if (strncmp(line, "description:", 12) == 0 && desc_out[0] == '\0') {
 			const char *v = line + 12;
-			while (*v == ' ' || *v == '\t' || *v == '"') v++;
-			snprintf(desc_out, dcap, "%.*s", (int)(dcap - 1u), v);
+			while (*v == ' ' || *v == '\t') v++;
+			if (strcmp(v, ">-") == 0 || strcmp(v, ">") == 0 || strcmp(v, ">+") == 0 ||
+			    strcmp(v, "|-") == 0 || strcmp(v, "|") == 0 || strcmp(v, "|+") == 0 ||
+			    *v == '\0') {
+				in_desc_block = true;
+			} else {
+				if (*v == '"' || *v == '\'') v++;
+				size_t vlen = strlen(v);
+				while (vlen > 0u && (v[vlen - 1u] == '"' || v[vlen - 1u] == '\'' || v[vlen - 1u] == ' ')) vlen--;
+				if (vlen >= dcap) vlen = dcap - 1u;
+				memcpy(desc_out, v, vlen);
+				desc_out[vlen] = '\0';
+			}
 		}
 	}
 	fclose(f);

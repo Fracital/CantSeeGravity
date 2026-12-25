@@ -370,9 +370,19 @@ async function main() {
     }
 
     if (args.openSurfaces) {
-      // 1. chat_thread: open target conversation ?c=<chatId>
+      // 1. chat_thread: open target conversation ?c=<chatId> and wait for hydration
       await cdp.send("Page.navigate", { url: chatUrl });
-      await new Promise((r) => setTimeout(r, 2500));
+      await cdp.evalJson(`
+        const deadline = Date.now() + 5000;
+        while (Date.now() < deadline) {
+          const hasRow = Boolean(document.querySelector("[data-testid='conversation-row-sidebar']"));
+          const hasResp = Boolean(document.querySelector("[data-testid='agent-response'], [data-testid='worked-for-collapsible']"));
+          if (hasRow && hasResp) break;
+          await new Promise((r) => setTimeout(r, 200));
+        }
+        await new Promise((r) => setTimeout(r, 400));
+        return true;
+      `);
       const chatNodes = (await cdp.evalJson(SNAPSHOT_JS)) || {};
       liveBySurface.chat_thread = { ...baseNodes, ...chatNodes };
       if (liveBySurface.sidebar) liveBySurface.sidebar = { ...baseNodes, ...chatNodes };
@@ -529,6 +539,44 @@ async function main() {
       const ctxNodes = (await cdp.evalJson(SNAPSHOT_JS)) || {};
       liveBySurface.context_menus = { ...baseNodes, ...ctxNodes };
       openDiagnostics.context_menus = { ...ctxDiag, testidsCaptured: Object.keys(ctxNodes).length };
+
+      // Close context menu
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await new Promise((r) => setTimeout(r, 200));
+
+      // 6. titlebar_more_menu: click [data-testid="titlebar-more-actions"]
+      const moreDiag = await cdp.evalJson(`
+        const btn = document.querySelector("[data-testid='titlebar-more-actions']");
+        if (btn) btn.click();
+        await new Promise((r) => setTimeout(r, 400));
+        return {
+          clicked: Boolean(btn),
+          hasMarkRead: Boolean(document.querySelector("[data-testid='titlebar-mark-read-menu-item']")),
+          hasPluginsTrigger: Boolean(document.querySelector("[data-testid='plugins-submenu-trigger']")),
+        };
+      `);
+      const moreNodes = (await cdp.evalJson(SNAPSHOT_JS)) || {};
+      liveBySurface.titlebar_more_menu = { ...baseNodes, ...moreNodes };
+      openDiagnostics.titlebar_more_menu = { ...moreDiag, testidsCaptured: Object.keys(moreNodes).length };
+
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await new Promise((r) => setTimeout(r, 200));
+
+      // 7. plugins: click [data-testid="plugins-button"]
+      const pluginsDiag = await cdp.evalJson(`
+        const btn = document.querySelector("[data-testid='plugins-button']");
+        if (btn) btn.click();
+        await new Promise((r) => setTimeout(r, 600));
+        return {
+          clicked: Boolean(btn),
+          hasView: Boolean(document.getElementById("csg-plugins-view")),
+        };
+      `);
+      const pluginsNodes = (await cdp.evalJson(SNAPSHOT_JS)) || {};
+      liveBySurface.plugins = { ...baseNodes, ...pluginsNodes };
+      openDiagnostics.plugins = { ...pluginsDiag, testidsCaptured: Object.keys(pluginsNodes).length };
     }
 
     const surfaceReports = [];

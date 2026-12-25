@@ -659,17 +659,17 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		131u, CSG_SHELL_NODE_COMPOSER_DOCK, "button", "csg-remote-switcher",
 		"inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer", "This Computer",
-		901.06f, 825.00f, 145.08f, 28.00f, 0, 0
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
 		132u, 131u, "button", "remote-host-switcher",
 		"inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer", "This Computer",
-		901.06f, 825.00f, 145.08f, 28.00f, 0, 0
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
 		133u, 131u, "span", "csg-remote-label",
 		"", "This Computer",
-		929.06f, 832.50f, 89.08f, 13.00f, 0, 0
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
 		134u, CSG_SHELL_NODE_BTN_NEW_CONV, "kbd", "new-conversation-shortcut",

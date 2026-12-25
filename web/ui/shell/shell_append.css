@@ -164,6 +164,18 @@ body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-
   display: none !important;
 }
 
+/* Hide redundant remote pill in composer workspace bar (SSH: devbox lives in sidebar footer, #1875) */
+#csg-composer-workspace-bar #csg-remote-switcher {
+  display: none !important;
+}
+
+/* Hide conversation timeline dots and floating Overview card outside active Conversation view (#1875, #1878) */
+body:not([data-csg-destination="Conversation"]) [data-testid="conversation-navigator"],
+body:not([data-csg-destination="Conversation"]) .csg-chat-timeline,
+body:not([data-csg-destination="Conversation"]) #csg-floating-overview-host {
+  display: none !important;
+}
+
 /* 1:1 Antigravity tab dimensions & colors (#1820 item 2) */
 #agy-browser-tabstrip .agy-tab {
   height: 26px !important;

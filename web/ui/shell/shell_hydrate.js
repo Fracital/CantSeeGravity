@@ -2643,6 +2643,8 @@ function setupShellDropdownsAndProjects() {
     if (composerSlot) composerSlot.classList.add("hidden");
     document.body.dataset.csgDestination = "Plugins";
     updateConversationBreadcrumb("", "");
+    renderChatTimeline(null);
+    mountFloatingOverviewCard("");
 
     let host = document.getElementById("csg-plugins-view");
     if (!host) {
