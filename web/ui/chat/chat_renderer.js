@@ -962,11 +962,51 @@ export function createCodeBlock(lang, codeText, bindPrimaryIds = false) {
   return box;
 }
 
-function formatRelativeTime(iso) {
-  if (!iso) return "imported";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso.slice(0, 16);
-  return d.toISOString().slice(11, 19) + "Z";
+export function parseEpochMs(ts) {
+  if (ts === null || ts === undefined || ts === "") return NaN;
+  if (typeof ts === "number" && Number.isFinite(ts)) {
+    return ts < 1e12 ? ts * 1000 : ts;
+  }
+  const s = String(ts).trim();
+  if (/^\d+$/.test(s)) {
+    const n = Number(s);
+    return n < 1e12 ? n * 1000 : n;
+  }
+  const ms = Date.parse(s);
+  return Number.isNaN(ms) ? NaN : ms;
+}
+
+export function formatRelativeTime(ts, nowMs = Date.now()) {
+  if (!ts) return "just now";
+  const epochMs = parseEpochMs(ts);
+  if (Number.isNaN(epochMs)) return String(ts).slice(0, 16);
+  const diffSec = Math.max(0, Math.floor((nowMs - epochMs) / 1000));
+  if (diffSec < 60) return "just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 30) return `${diffDay}d ago`;
+  const diffMo = Math.floor(diffDay / 30);
+  if (diffMo < 12) return `${diffMo}mo ago`;
+  const diffYr = Math.floor(diffDay / 365);
+  return `${diffYr}y ago`;
+}
+
+export function refreshRelativeTimestamps(root = (typeof document !== "undefined" ? document : null), nowMs = Date.now()) {
+  if (!root || typeof root.querySelectorAll !== "function") return 0;
+  let updated = 0;
+  root.querySelectorAll("[data-csg-ts]").forEach((el) => {
+    const raw = el.getAttribute("data-csg-ts");
+    const epochMs = parseEpochMs(raw);
+    if (!Number.isNaN(epochMs)) {
+      const next = formatRelativeTime(epochMs, nowMs);
+      if (el.textContent !== next) el.textContent = next;
+      updated++;
+    }
+  });
+  return updated;
 }
 
 export class ChatSurfaceController {
@@ -2038,8 +2078,16 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     bar.appendChild(downBtn);
 
     if (turn.created_at) {
+      const epochMs = parseEpochMs(turn.created_at);
       const ts = document.createElement("span");
+      ts.setAttribute("data-screenshot-volatile", "true");
       ts.className = "text-xs text-muted-foreground ml-1.5 select-none";
+      if (!Number.isNaN(epochMs)) {
+        ts.setAttribute("data-csg-ts", String(epochMs));
+        ts.title = new Date(epochMs).toISOString();
+      } else {
+        ts.title = String(turn.created_at);
+      }
       ts.textContent = formatRelativeTime(turn.created_at);
       bar.appendChild(ts);
     }
@@ -2066,6 +2114,8 @@ if (typeof window !== "undefined") {
     renderStreamTurnToElement,
     createInlineErrorBanner,
     dispatchChatMessage,
+    formatRelativeTime,
+    refreshRelativeTimestamps,
     ChatSseStreamClient,
     attachLazyScrollTopLoader
   };
