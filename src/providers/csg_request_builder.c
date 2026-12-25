@@ -8,7 +8,7 @@ static int append_header(csg_header_list_t *list, const char *name, const char *
     if (!list || !name || !name[0] || !value || list->count >= CSG_MAX_HEADERS) {
         return -1;
     }
-    csg_header_t *slot = &list->items[list->count];
+    csg_http_header_t *slot = &list->items[list->count];
     int n1 = snprintf(slot->name, sizeof(slot->name), "%s", name);
     int n2 = snprintf(slot->value, sizeof(slot->value), "%s", value);
     if (n1 < 0 || (size_t)n1 >= sizeof(slot->name) || n2 < 0 || (size_t)n2 >= sizeof(slot->value)) {
@@ -369,6 +369,45 @@ int csg_build_request_for_account(
     out->used_rotation = used_rotation;
     snprintf(out->account_id, sizeof(out->account_id), "%s", selected->id);
     snprintf(out->account_email, sizeof(out->account_email), "%s", selected->email);
+    return 0;
+}
+
+int csg_build_antigravity_auth_mint_request(
+    uint16_t ls_port,
+    const char *csrf_token,
+    csg_built_request_t *out
+) {
+    if (ls_port == 0u || !has_nonempty(csrf_token) || !out) {
+        return -1;
+    }
+    memset(out, 0, sizeof(*out));
+    out->provider = CSG_PROVIDER_ANTIGRAVITY;
+    snprintf(out->url, sizeof(out->url), "https://127.0.0.1:%u/auth/mint", (unsigned)ls_port);
+    /* Exact header set and order from parity/reverse/asar/dist/authBootstrap.js:158-163.
+       Origin is intentionally omitted because /auth/mint rejects unexpected Origin with 403. */
+    append_header(&out->headers, "Content-Type", "application/json");
+    append_header(&out->headers, "Content-Length", "2");
+    append_header(&out->headers, "x-codeium-csrf-token", csrf_token);
+    return 0;
+}
+
+int csg_build_antigravity_connect_rpc_request(
+    uint16_t ls_port,
+    const char *rpc_path,
+    const char *csrf_token,
+    bool use_protobuf,
+    csg_built_request_t *out
+) {
+    if (ls_port == 0u || !has_nonempty(rpc_path) || rpc_path[0] != '/' ||
+        !has_nonempty(csrf_token) || !out) {
+        return -1;
+    }
+    memset(out, 0, sizeof(*out));
+    out->provider = CSG_PROVIDER_ANTIGRAVITY;
+    snprintf(out->url, sizeof(out->url), "https://127.0.0.1:%u%s", (unsigned)ls_port, rpc_path);
+    append_header(&out->headers, "Content-Type", use_protobuf ? "application/proto" : "application/json");
+    append_header(&out->headers, "Connect-Protocol-Version", "1");
+    append_header(&out->headers, "x-codeium-csrf-token", csrf_token);
     return 0;
 }
 

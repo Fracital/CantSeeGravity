@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" class="dark" data-csg-theme="stock-dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CantSeeGravity - MCP, Plugins, Extensions &amp; Skills (1:1 Parity)</title>
+  <!-- Verbatim captured stylesheets copied byte-for-byte from parity/css/stylesheets/ -->
+  <link rel="stylesheet" href="css/compiled_tailwind.css" />
+  <link rel="stylesheet" href="css/jetbox.css" />
+  <link rel="stylesheet" href="css/live.css" />
+  <!-- Hand-written append rules matching parity/screenshots/03_plugins.png & custom_properties.json -->
+  <link rel="stylesheet" href="mcp_append.css" />
+</head>
+<body class="bg-background text-foreground">
+  <div id="csg-mcp-mount"></div>
+  <script type="module">
+    import { mountMcpSurface } from "./mcp_surface.js";
+    mountMcpSurface(document.getElementById("csg-mcp-mount"), {
+      activeTab: "marketplace",
+    });
+  </script>
+</body>
+</html>

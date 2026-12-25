@@ -1,0 +1,179 @@
+#ifndef CSG_UIKIT_DIALOGS_H
+#define CSG_UIKIT_DIALOGS_H
+
+#include "web/csg_uikit.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/*
+ * Static-const C11 descriptor and data-driven overlay registry for every
+ * Antigravity dialog, modal, popover, sheet, drawer, banner, toast, and tooltip.
+ *
+ * Grounded in:
+ *   - parity/reverse/bundles/main.js (YI/ZI @4080906, QuickInput @10070368,
+ *     Popover @6658461, BottomSheet @4588497, SidebarDrawer @12076030,
+ *     WebviewPromptCard @6878018, Toast @10123406, CompactTooltip @4061853)
+ *   - parity/css/stylesheets/compiled_tailwind.css (.toast-*, .aux-drawer-*)
+ *   - parity/css/custom_properties.json & parity/css/computed_styles.json
+ *   - parity/dom/menus/diffs/{08,09,10,11,13}_*.json
+ *   - parity/dom/geometry.json ([804..816] inline composer banner)
+ *
+ * Zero heap allocation, zero idle timers, static const data only.
+ */
+
+/* Exact z-index stacking hierarchy from parity/reverse/bundles/main.js */
+enum {
+	CSG_OVERLAY_Z_BASE             = 10,
+	CSG_OVERLAY_Z_SIDEBAR_BACKDROP = 40,
+	CSG_OVERLAY_Z_SIDEBAR_DRAWER   = 50,
+	CSG_OVERLAY_Z_SHEET_BACKDROP   = 4000,
+	CSG_OVERLAY_Z_SHEET_VIEWPORT   = 4001,
+	CSG_OVERLAY_Z_MODAL            = 5000,
+	CSG_OVERLAY_Z_QUICK_INPUT      = 5050,
+	CSG_OVERLAY_Z_POPOVER          = 6000,
+	CSG_OVERLAY_Z_WEBVIEW_CARD     = 6000,
+	CSG_OVERLAY_Z_TOAST            = 7000,
+	CSG_OVERLAY_Z_TOOLTIP          = 8000
+};
+
+/* Overlay surface kinds */
+typedef enum csg_overlay_kind {
+	CSG_OVERLAY_DIALOG      = 0,
+	CSG_OVERLAY_ALERTDIALOG = 1,
+	CSG_OVERLAY_POPOVER     = 2,
+	CSG_OVERLAY_SHEET       = 3,
+	CSG_OVERLAY_DRAWER      = 4,
+	CSG_OVERLAY_TOAST       = 5,
+	CSG_OVERLAY_BANNER      = 6,
+	CSG_OVERLAY_TOOLTIP     = 7
+} csg_overlay_kind_t;
+
+/* Dismissal rule bitmask */
+enum {
+	CSG_DISMISS_ESCAPE        = (1u << 0),
+	CSG_DISMISS_OUTSIDE_PRESS = (1u << 1),
+	CSG_DISMISS_CLOSE_BUTTON  = (1u << 2),
+	CSG_DISMISS_SWIPE_DOWN    = (1u << 3),
+	CSG_DISMISS_TIMEOUT       = (1u << 4),
+	CSG_DISMISS_POINTER_OUT   = (1u << 5),
+	CSG_DISMISS_SCROLL        = (1u << 6)
+};
+
+/* Data-driven overlay definition entry */
+typedef struct csg_overlay_def {
+	const char        *id;
+	csg_overlay_kind_t kind;
+	const char        *trigger_id;
+	uint16_t           z_index;
+	uint16_t           backdrop_z;
+	uint8_t            dismiss_flags;
+	bool               modal;
+	bool               focus_trap;
+	float              x;
+	float              y;
+	float              w;
+	float              h;
+	const char        *route_or_action;
+	const char        *source_artifact;
+} csg_overlay_def_t;
+
+/* Reference geometry for @ui-settings Settings modal (08_settings_modal.json) */
+typedef struct csg_settings_modal_ref {
+	uint16_t z_index;
+	float    backdrop_x, backdrop_y, backdrop_w, backdrop_h;
+	float    dialog_x, dialog_y, dialog_w, dialog_h;
+	float    close_x, close_y, close_w, close_h;
+	float    search_x, search_y, search_w, search_h;
+} csg_settings_modal_ref_t;
+
+/* Node IDs (600..659 reserved for dialogs/overlays surface) */
+enum {
+	CSG_DIALOGS_NODE_ROOT              = 600,
+	CSG_DIALOGS_NODE_MODAL_SHELL       = 601,
+	CSG_DIALOGS_NODE_MODAL_BACKDROP    = 602,
+	CSG_DIALOGS_NODE_MODAL_POSITIONER  = 603,
+	CSG_DIALOGS_NODE_MODAL_DIALOG      = 604,
+	CSG_DIALOGS_NODE_MODAL_HEADER      = 605,
+	CSG_DIALOGS_NODE_MODAL_TITLE       = 606,
+	CSG_DIALOGS_NODE_MODAL_CLOSE       = 607,
+	CSG_DIALOGS_NODE_MODAL_BODY        = 608,
+	CSG_DIALOGS_NODE_MODAL_FOOTER      = 609,
+	CSG_DIALOGS_NODE_MODAL_CANCEL      = 610,
+	CSG_DIALOGS_NODE_MODAL_CONFIRM     = 611,
+
+	CSG_DIALOGS_NODE_QUICK_INPUT_LAYER = 612,
+	CSG_DIALOGS_NODE_QUICK_INPUT_BOX   = 613,
+	CSG_DIALOGS_NODE_QUICK_INPUT_FIELD = 614,
+	CSG_DIALOGS_NODE_QUICK_INPUT_LIST  = 615,
+
+	CSG_DIALOGS_NODE_POPOVER_POS       = 616,
+	CSG_DIALOGS_NODE_POPOVER_PANEL     = 617,
+	CSG_DIALOGS_NODE_POPOVER_HEADING   = 618,
+
+	CSG_DIALOGS_NODE_SHEET_BACKDROP    = 619,
+	CSG_DIALOGS_NODE_SHEET_VIEWPORT    = 620,
+	CSG_DIALOGS_NODE_SHEET_POPUP       = 621,
+	CSG_DIALOGS_NODE_SHEET_GRABBER     = 622,
+
+	CSG_DIALOGS_NODE_DRAWER_BACKDROP   = 623,
+	CSG_DIALOGS_NODE_DRAWER_PANEL      = 624,
+
+	CSG_DIALOGS_NODE_WEBVIEW_CARD      = 625,
+	CSG_DIALOGS_NODE_WEBVIEW_INPUT     = 626,
+	CSG_DIALOGS_NODE_WEBVIEW_SUBMIT    = 627,
+
+	CSG_DIALOGS_NODE_BANNER_ROOT       = 628,
+	CSG_DIALOGS_NODE_BANNER_TITLE      = 629,
+	CSG_DIALOGS_NODE_BANNER_BODY       = 630,
+	CSG_DIALOGS_NODE_BANNER_CTA        = 631,
+	CSG_DIALOGS_NODE_BANNER_CLOSE      = 632,
+
+	CSG_DIALOGS_NODE_TOAST_VIEWPORT    = 633,
+	CSG_DIALOGS_NODE_TOAST_ROOT        = 634,
+	CSG_DIALOGS_NODE_TOAST_TITLE       = 635,
+	CSG_DIALOGS_NODE_TOAST_DESC        = 636,
+	CSG_DIALOGS_NODE_TOAST_DISMISS     = 637,
+
+	CSG_DIALOGS_NODE_TOOLTIP           = 638
+};
+
+/* Event IDs (1601..1620 reserved for dialogs/overlays surface) */
+enum {
+	CSG_DIALOGS_EV_MODAL_CLOSE         = 1601,
+	CSG_DIALOGS_EV_MODAL_BACKDROP      = 1602,
+	CSG_DIALOGS_EV_MODAL_CONFIRM       = 1603,
+	CSG_DIALOGS_EV_MODAL_KEYDOWN       = 1604,
+	CSG_DIALOGS_EV_QUICK_INPUT_CHANGE  = 1605,
+	CSG_DIALOGS_EV_QUICK_INPUT_SUBMIT  = 1606,
+	CSG_DIALOGS_EV_POPOVER_DISMISS     = 1607,
+	CSG_DIALOGS_EV_SHEET_DISMISS       = 1608,
+	CSG_DIALOGS_EV_DRAWER_DISMISS      = 1609,
+	CSG_DIALOGS_EV_WEBVIEW_SUBMIT      = 1610,
+	CSG_DIALOGS_EV_BANNER_DISMISS      = 1611,
+	CSG_DIALOGS_EV_TOAST_DISMISS       = 1612
+};
+
+/* Event bitmasks matching 1u << csg_dom_event_type_t in src/web/csg_vdom.h */
+#define CSG_DIALOGS_EVMASK_CLICK   (1u << 1)
+#define CSG_DIALOGS_EVMASK_INPUT   (1u << 2)
+#define CSG_DIALOGS_EVMASK_SUBMIT  (1u << 3)
+#define CSG_DIALOGS_EVMASK_KEYDOWN (1u << 4)
+
+const csg_uikit_surface_t      *csg_uikit_dialogs_surface(void);
+const csg_overlay_def_t        *csg_uikit_dialogs_registry(size_t *out_count);
+const csg_overlay_def_t        *csg_uikit_dialogs_find_overlay(const char *id);
+const csg_uikit_node_t         *csg_uikit_dialogs_find_node(uint16_t id);
+const char                     *csg_uikit_dialogs_find_token(const char *css_var);
+const csg_settings_modal_ref_t *csg_uikit_dialogs_settings_ref(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* CSG_UIKIT_DIALOGS_H */

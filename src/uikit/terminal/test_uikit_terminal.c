@@ -1,0 +1,165 @@
+#include "uikit/terminal/csg_uikit_terminal.h"
+#include "web/csg_vdom.h"
+#include "net/csg_transport.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+static int assert_f(const char *name, float got, float want) {
+	if (fabsf(got - want) > 0.05f) {
+		fprintf(stderr, "FAIL %s: got %.2f want %.2f\n", name, (double)got, (double)want);
+		return 1;
+	}
+	return 0;
+}
+
+int main(void) {
+	const csg_uikit_surface_t *s = csg_uikit_terminal_surface();
+	if (!s || strcmp(s->name, "terminal") != 0) {
+		fprintf(stderr, "FAIL surface name\n");
+		return 1;
+	}
+	if (s->node_count != 30u || s->token_count != 21u || s->event_count != 14u) {
+		fprintf(stderr, "FAIL counts: nodes=%zu tokens=%zu events=%zu\n",
+		        s->node_count, s->token_count, s->event_count);
+		return 1;
+	}
+
+	/* Verify bottom-terminal-panel root geometry matches SCe default height 320px */
+	const csg_uikit_node_t *root = csg_uikit_terminal_find_node(CSG_TERM_NODE_ROOT);
+	if (!root || strcmp(root->dom_id, "bottom-terminal-panel") != 0 ||
+	    assert_f("root.h", root->h, CSG_TERM_PANEL_DEFAULT_H)) {
+		fprintf(stderr, "FAIL root node\n");
+		return 1;
+	}
+
+	/* Verify header bar height h-9 = 36px and sidebar collapsed when <2 groups (SCe v=x.length>=2) */
+	const csg_uikit_node_t *hdr = csg_uikit_terminal_find_node(CSG_TERM_NODE_HEADER);
+	const csg_uikit_node_t *sb  = csg_uikit_terminal_find_node(CSG_TERM_NODE_SIDEBAR);
+	if (!hdr || !sb || assert_f("header.h", hdr->h, 36.0f) || assert_f("sidebar.w", sb->w, 0.0f)) {
+		return 1;
+	}
+
+	/* Verify tokens match parity/css/custom_properties.json + fonts.json */
+	const char *bg   = csg_uikit_terminal_find_token("--background");
+	const char *fg   = csg_uikit_terminal_find_token("--foreground");
+	const char *err  = csg_uikit_terminal_find_token("--error");
+	const char *font = csg_uikit_terminal_find_token("--editor-font-family");
+	if (!bg || strcmp(bg, "#070708") != 0 ||
+	    !fg || strcmp(fg, "#FFFFFF") != 0 ||
+	    !err || strcmp(err, "#de5555") != 0 ||
+	    !font || strstr(font, "Google Sans Code") == NULL) {
+		fprintf(stderr, "FAIL terminal tokens\n");
+		return 1;
+	}
+
+	/* Verify every node parent_id exists in tree */
+	for (size_t i = 0; i < s->node_count; i++) {
+		uint16_t pid = s->nodes[i].parent_id;
+		if (pid != 0 && csg_uikit_terminal_find_node(pid) == NULL) {
+			fprintf(stderr, "FAIL dangling parent_id=%u on node=%u\n", pid, s->nodes[i].id);
+			return 1;
+		}
+	}
+
+	/* Mount into csg_vdom_t and verify zero heap allocations + zero idle patch bytes */
+	csg_vdom_t vdom;
+	csg_vdom_init(&vdom, NULL, NULL);
+	csg_vdom_begin_frame(&vdom);
+	csg_vdom_mount_surface(&vdom, s);
+	uint32_t patch_bytes = csg_vdom_commit(&vdom);
+	if (patch_bytes == 0u || vdom.alloc_count != 0u) {
+		fprintf(stderr, "FAIL vdom mount: patch_bytes=%u allocs=%llu\n",
+		        patch_bytes, (unsigned long long)vdom.alloc_count);
+		return 1;
+	}
+	uint32_t idle_bytes = csg_vdom_idle_tick(&vdom);
+	if (idle_bytes != 0u || vdom.alloc_count != 0u) {
+		fprintf(stderr, "FAIL vdom idle: idle_bytes=%u allocs=%llu\n",
+		        idle_bytes, (unsigned long long)vdom.alloc_count);
+		return 1;
+	}
+
+	/* Real CSG1 transport round-trip (single-process in-memory CSG1 pipe) */
+	csg_transport_t client, server;
+	csg_socket_t sock_c, sock_s;
+	csg_mem_endpoint_t ep_c, ep_s;
+	csg_mem_pipe_t pipe;
+	csg_transport_pair_single_process(&client, &server, &sock_c, &sock_s, &ep_c, &ep_s, &pipe);
+
+	csg_addr_t srv_addr;
+	memset(&srv_addr, 0, sizeof(srv_addr));
+	csg_transport_connect(&client, &srv_addr);
+	for (uint64_t t = 10; t <= 50; t += 10) {
+		csg_transport_poll(&server, t);
+		csg_transport_poll(&client, t);
+	}
+	if (client.state != CSG_STATE_CONNECTED || server.state != CSG_STATE_CONNECTED) {
+		fprintf(stderr, "FAIL CSG1 handshake: client=%d server=%d\n", client.state, server.state);
+		return 1;
+	}
+
+	/* Client -> Server: CSG_TERM_OP_INPUT ("uname -s\n") */
+	csg_term_wire_msg_t tx_in;
+	memset(&tx_in, 0, sizeof(tx_in));
+	tx_in.op       = CSG_TERM_OP_INPUT;
+	tx_in.term_id  = 1u;
+	const char *cmd = "uname -s\n";
+	tx_in.data_len = (uint16_t)strlen(cmd);
+	memcpy(tx_in.data, cmd, tx_in.data_len);
+	if (csg_term_transport_send(&client, &tx_in) != CSG_OK) {
+		fprintf(stderr, "FAIL send CSG_TERM_OP_INPUT\n");
+		return 1;
+	}
+	csg_transport_poll(&server, 60);
+
+	csg_term_wire_msg_t rx_in;
+	if (!csg_term_transport_recv(&server, &rx_in) ||
+	    rx_in.op != CSG_TERM_OP_INPUT || rx_in.term_id != 1u ||
+	    strcmp((const char *)rx_in.data, cmd) != 0) {
+		fprintf(stderr, "FAIL recv CSG_TERM_OP_INPUT\n");
+		return 1;
+	}
+
+	/* Server -> Client: CSG_TERM_OP_OUTPUT ("Linux\r\n") + CSG_TERM_OP_EXIT (0) */
+	csg_term_wire_msg_t tx_out;
+	memset(&tx_out, 0, sizeof(tx_out));
+	tx_out.op      = CSG_TERM_OP_OUTPUT;
+	tx_out.term_id = 1u;
+	const char *out_str = "Linux\r\n";
+	tx_out.data_len = (uint16_t)strlen(out_str);
+	memcpy(tx_out.data, out_str, tx_out.data_len);
+	if (csg_term_transport_send(&server, &tx_out) != CSG_OK) {
+		fprintf(stderr, "FAIL send CSG_TERM_OP_OUTPUT\n");
+		return 1;
+	}
+	csg_term_wire_msg_t tx_exit;
+	memset(&tx_exit, 0, sizeof(tx_exit));
+	tx_exit.op       = CSG_TERM_OP_EXIT;
+	tx_exit.term_id  = 1u;
+	tx_exit.data_len = 4u;
+	csg_put_u32(tx_exit.data, 0u);
+	if (csg_term_transport_send(&server, &tx_exit) != CSG_OK) {
+		fprintf(stderr, "FAIL send CSG_TERM_OP_EXIT\n");
+		return 1;
+	}
+	csg_transport_poll(&client, 70);
+
+	csg_term_wire_msg_t rx_out, rx_exit;
+	if (!csg_term_transport_recv(&client, &rx_out) ||
+	    rx_out.op != CSG_TERM_OP_OUTPUT || strcmp((const char *)rx_out.data, out_str) != 0) {
+		fprintf(stderr, "FAIL recv CSG_TERM_OP_OUTPUT\n");
+		return 1;
+	}
+	if (!csg_term_transport_recv(&client, &rx_exit) ||
+	    rx_exit.op != CSG_TERM_OP_EXIT || csg_get_u32(rx_exit.data) != 0u) {
+		fprintf(stderr, "FAIL recv CSG_TERM_OP_EXIT\n");
+		return 1;
+	}
+
+	printf("PASS test_uikit_terminal nodes=%zu tokens=%zu events=%zu patch_bytes=%u allocs=%llu csg1_roundtrip=ok\n",
+	       s->node_count, s->token_count, s->event_count, patch_bytes,
+	       (unsigned long long)vdom.alloc_count);
+	return 0;
+}

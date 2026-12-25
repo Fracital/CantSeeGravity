@@ -1,0 +1,438 @@
+#include "csg_uikit_dialogs.h"
+
+#include <string.h>
+
+/*
+ * Static-const Antigravity Overlay Registry & VDOM Surface Descriptor.
+ * Zero heap allocation, zero idle timers, static const data only.
+ */
+
+static const csg_settings_modal_ref_t k_settings_ref = {
+	.z_index    = CSG_OVERLAY_Z_MODAL,
+	.backdrop_x = 0.0f,    .backdrop_y = 0.0f,   .backdrop_w = 1829.0f, .backdrop_h = 983.0f,
+	.dialog_x   = 403.0f,  .dialog_y   = 98.0f,  .dialog_w   = 1024.0f, .dialog_h   = 786.0f,
+	.close_x    = 1382.0f, .close_y    = 115.0f, .close_w    = 28.0f,   .close_h    = 28.0f,
+	.search_x   = 413.0f,  .search_y   = 112.0f, .search_w   = 206.0f,  .search_h   = 30.0f
+};
+
+static const csg_overlay_def_t k_overlay_registry[] = {
+	{
+		.id              = "settings-modal",
+		.kind            = CSG_OVERLAY_DIALOG,
+		.trigger_id      = "btn-settings",
+		.z_index         = CSG_OVERLAY_Z_MODAL,
+		.backdrop_z      = CSG_OVERLAY_Z_MODAL,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_OUTSIDE_PRESS | CSG_DISMISS_CLOSE_BUTTON,
+		.modal           = true,
+		.focus_trap      = true,
+		.x               = 403.0f, .y = 98.0f, .w = 1024.0f, .h = 786.0f,
+		.route_or_action = "/settings",
+		.source_artifact = "parity/dom/menus/diffs/08_settings_modal.json (ref; owned by @ui-settings)"
+	},
+	{
+		.id              = "modal-dialog-standard",
+		.kind            = CSG_OVERLAY_DIALOG,
+		.trigger_id      = "trigger-modal-standard",
+		.z_index         = CSG_OVERLAY_Z_MODAL,
+		.backdrop_z      = CSG_OVERLAY_Z_MODAL,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_OUTSIDE_PRESS | CSG_DISMISS_CLOSE_BUTTON,
+		.modal           = true,
+		.focus_trap      = true,
+		.x               = 658.0f, .y = 311.0f, .w = 512.0f, .h = 360.0f,
+		.route_or_action = "dialog:standard:open",
+		.source_artifact = "parity/reverse/bundles/main.js@4082600 (ZI)"
+	},
+	{
+		.id              = "confirm-alert-dialog",
+		.kind            = CSG_OVERLAY_ALERTDIALOG,
+		.trigger_id      = "trigger-confirm-alert",
+		.z_index         = CSG_OVERLAY_Z_MODAL,
+		.backdrop_z      = CSG_OVERLAY_Z_MODAL,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_OUTSIDE_PRESS | CSG_DISMISS_CLOSE_BUTTON,
+		.modal           = true,
+		.focus_trap      = true,
+		.x               = 690.0f, .y = 391.0f, .w = 448.0f, .h = 200.0f,
+		.route_or_action = "dialog:confirm:delete",
+		.source_artifact = "parity/reverse/bundles/main.js@7173961 (voice-delete-recordings-modal)"
+	},
+	{
+		.id              = "confirm-delete-conversation",
+		.kind            = CSG_OVERLAY_ALERTDIALOG,
+		.trigger_id      = "trigger-delete-conversation",
+		.z_index         = CSG_OVERLAY_Z_MODAL,
+		.backdrop_z      = CSG_OVERLAY_Z_MODAL,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_OUTSIDE_PRESS | CSG_DISMISS_CLOSE_BUTTON,
+		.modal           = true,
+		.focus_trap      = true,
+		.x               = 690.0f, .y = 391.0f, .w = 448.0f, .h = 200.0f,
+		.route_or_action = "conversation:delete",
+		.source_artifact = "parity/reverse/bundles/main.js@10157425 (confirm-delete-conversation)"
+	},
+	{
+		.id              = "confirm-archive-conversation",
+		.kind            = CSG_OVERLAY_ALERTDIALOG,
+		.trigger_id      = "trigger-archive-conversation",
+		.z_index         = CSG_OVERLAY_Z_MODAL,
+		.backdrop_z      = CSG_OVERLAY_Z_MODAL,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_OUTSIDE_PRESS | CSG_DISMISS_CLOSE_BUTTON,
+		.modal           = true,
+		.focus_trap      = true,
+		.x               = 690.0f, .y = 391.0f, .w = 448.0f, .h = 200.0f,
+		.route_or_action = "conversation:archive",
+		.source_artifact = "parity/reverse/bundles/main.js@10156585 (confirm-archive-conversation)"
+	},
+	{
+		.id              = "rename-conversation-dialog",
+		.kind            = CSG_OVERLAY_DIALOG,
+		.trigger_id      = "trigger-rename-conversation",
+		.z_index         = CSG_OVERLAY_Z_MODAL,
+		.backdrop_z      = CSG_OVERLAY_Z_MODAL,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_OUTSIDE_PRESS | CSG_DISMISS_CLOSE_BUTTON,
+		.modal           = true,
+		.focus_trap      = true,
+		.x               = 690.0f, .y = 391.0f, .w = 448.0f, .h = 200.0f,
+		.route_or_action = "conversation:rename",
+		.source_artifact = "parity/reverse/bundles/main.js@10225225 (rename-conversation-input)"
+	},
+	{
+		.id              = "ssh-connect-dialog",
+		.kind            = CSG_OVERLAY_DIALOG,
+		.trigger_id      = "trigger-ssh-connect",
+		.z_index         = CSG_OVERLAY_Z_MODAL,
+		.backdrop_z      = CSG_OVERLAY_Z_MODAL,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_OUTSIDE_PRESS | CSG_DISMISS_CLOSE_BUTTON,
+		.modal           = true,
+		.focus_trap      = true,
+		.x               = 658.0f, .y = 311.0f, .w = 512.0f, .h = 320.0f,
+		.route_or_action = "ssh:connect",
+		.source_artifact = "parity/reverse/bundles/main.js@9923334 (ssh-connect-dialog)"
+	},
+	{
+		.id              = "permissions-form-dialog",
+		.kind            = CSG_OVERLAY_DIALOG,
+		.trigger_id      = "trigger-permissions-dialog",
+		.z_index         = CSG_OVERLAY_Z_MODAL,
+		.backdrop_z      = CSG_OVERLAY_Z_MODAL,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_OUTSIDE_PRESS | CSG_DISMISS_CLOSE_BUTTON,
+		.modal           = true,
+		.focus_trap      = true,
+		.x               = 594.0f, .y = 271.0f, .w = 640.0f, .h = 440.0f,
+		.route_or_action = "/plugins",
+		.source_artifact = "parity/reverse/bundles/main.js@9150658 (declared-permissions-dialog)"
+	},
+	{
+		.id              = "media-lightbox-modal",
+		.kind            = CSG_OVERLAY_DIALOG,
+		.trigger_id      = "trigger-media-lightbox",
+		.z_index         = CSG_OVERLAY_Z_MODAL,
+		.backdrop_z      = CSG_OVERLAY_Z_MODAL,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_OUTSIDE_PRESS | CSG_DISMISS_CLOSE_BUTTON,
+		.modal           = true,
+		.focus_trap      = true,
+		.x               = 214.0f, .y = 98.0f, .w = 1400.0f, .h = 786.0f,
+		.route_or_action = "dialog:media:preview",
+		.source_artifact = "parity/reverse/bundles/main.js@4095997 (media-modal)"
+	},
+	{
+		.id              = "search-quick-input-modal",
+		.kind            = CSG_OVERLAY_DIALOG,
+		.trigger_id      = "trigger-search-modal",
+		.z_index         = CSG_OVERLAY_Z_QUICK_INPUT,
+		.backdrop_z      = CSG_OVERLAY_Z_QUICK_INPUT,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_OUTSIDE_PRESS,
+		.modal           = true,
+		.focus_trap      = true,
+		.x               = 594.0f, .y = 246.0f, .w = 640.0f, .h = 520.0f,
+		.route_or_action = "dialog:search:conversations",
+		.source_artifact = "parity/reverse/bundles/main.js@10070368; parity/screenshots/07_search_modal.png"
+	},
+	{
+		.id              = "popover-dropdown-panel",
+		.kind            = CSG_OVERLAY_POPOVER,
+		.trigger_id      = "trigger-popover-panel",
+		.z_index         = CSG_OVERLAY_Z_POPOVER,
+		.backdrop_z      = 0,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_OUTSIDE_PRESS,
+		.modal           = false,
+		.focus_trap      = false,
+		.x               = 662.0f, .y = 717.0f, .w = 160.0f, .h = 195.0f,
+		.route_or_action = "popover:add_context",
+		.source_artifact = "parity/dom/menus/diffs/09_composer_plus_menu.json; main.js@6658461"
+	},
+	{
+		.id              = "bottom-sheet-aux-drawer",
+		.kind            = CSG_OVERLAY_SHEET,
+		.trigger_id      = "trigger-bottom-sheet",
+		.z_index         = CSG_OVERLAY_Z_SHEET_VIEWPORT,
+		.backdrop_z      = CSG_OVERLAY_Z_SHEET_BACKDROP,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_OUTSIDE_PRESS | CSG_DISMISS_CLOSE_BUTTON | CSG_DISMISS_SWIPE_DOWN,
+		.modal           = true,
+		.focus_trap      = true,
+		.x               = 574.0f, .y = 540.0f, .w = 680.0f, .h = 443.0f,
+		.route_or_action = "sheet:aux:open",
+		.source_artifact = "parity/reverse/bundles/main.js@4588497 (bottom-sheet)"
+	},
+	{
+		.id              = "mobile-sidebar-drawer",
+		.kind            = CSG_OVERLAY_DRAWER,
+		.trigger_id      = "trigger-sidebar-drawer",
+		.z_index         = CSG_OVERLAY_Z_SIDEBAR_DRAWER,
+		.backdrop_z      = CSG_OVERLAY_Z_SIDEBAR_BACKDROP,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_OUTSIDE_PRESS | CSG_DISMISS_CLOSE_BUTTON,
+		.modal           = true,
+		.focus_trap      = true,
+		.x               = 0.0f, .y = 0.0f, .w = 256.0f, .h = 983.0f,
+		.route_or_action = "drawer:sidebar:toggle",
+		.source_artifact = "parity/reverse/bundles/main.js@12076030 (sidebar-popover-backdrop)"
+	},
+	{
+		.id              = "webview-prompt-card",
+		.kind            = CSG_OVERLAY_DIALOG,
+		.trigger_id      = "trigger-webview-prompt",
+		.z_index         = CSG_OVERLAY_Z_WEBVIEW_CARD,
+		.backdrop_z      = 0,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_CLOSE_BUTTON,
+		.modal           = false,
+		.focus_trap      = false,
+		.x               = 704.0f, .y = 72.0f, .w = 420.0f, .h = 176.0f,
+		.route_or_action = "browser:text",
+		.source_artifact = "parity/reverse/bundles/main.js@6878018 (webview-prompt-card)"
+	},
+	{
+		.id              = "toast-notification-stack",
+		.kind            = CSG_OVERLAY_TOAST,
+		.trigger_id      = "trigger-toast-push",
+		.z_index         = CSG_OVERLAY_Z_TOAST,
+		.backdrop_z      = 0,
+		.dismiss_flags   = CSG_DISMISS_CLOSE_BUTTON | CSG_DISMISS_SWIPE_DOWN | CSG_DISMISS_TIMEOUT,
+		.modal           = false,
+		.focus_trap      = false,
+		.x               = 1433.0f, .y = 895.0f, .w = 384.0f, .h = 76.0f,
+		.route_or_action = "toast:push",
+		.source_artifact = "parity/reverse/bundles/main.js@10123406, @10133586"
+	},
+	{
+		.id              = "agent-input-banner",
+		.kind            = CSG_OVERLAY_BANNER,
+		.trigger_id      = "trigger-input-banner",
+		.z_index         = CSG_OVERLAY_Z_BASE,
+		.backdrop_z      = 0,
+		.dismiss_flags   = CSG_DISMISS_CLOSE_BUTTON,
+		.modal           = false,
+		.focus_trap      = false,
+		.x               = 669.0f, .y = 833.0f, .w = 740.0f, .h = 104.0f,
+		.route_or_action = "banner:holiday_reset:dismiss",
+		.source_artifact = "parity/dom/geometry.json [804..816]; parity/css/computed_styles.json [804]"
+	},
+	{
+		.id              = "compact-tooltip",
+		.kind            = CSG_OVERLAY_TOOLTIP,
+		.trigger_id      = NULL,
+		.z_index         = CSG_OVERLAY_Z_TOOLTIP,
+		.backdrop_z      = 0,
+		.dismiss_flags   = CSG_DISMISS_ESCAPE | CSG_DISMISS_POINTER_OUT | CSG_DISMISS_SCROLL,
+		.modal           = false,
+		.focus_trap      = false,
+		.x               = 0.0f, .y = 0.0f, .w = 180.0f, .h = 28.0f,
+		.route_or_action = "tooltip:show",
+		.source_artifact = "parity/reverse/bundles/main.js@4061853 (OEb zIndex: 8000)"
+	}
+};
+
+static const csg_uikit_node_t k_dialog_nodes[] = {
+	/* Root overlay portal host (viewport 1829x983) */
+	{ CSG_DIALOGS_NODE_ROOT, 0, "div", "agy-overlay-root", "agy-overlay-root", NULL,
+	  0.0f, 0.0f, 1829.0f, 983.0f, 0, 0 },
+
+	/* 1. Standard Modal Shell (YI / ZI, z-[5000]) */
+	{ CSG_DIALOGS_NODE_MODAL_SHELL, CSG_DIALOGS_NODE_ROOT, "div", "modal-dialog-standard", "agy-overlay-hidden", NULL,
+	  0.0f, 0.0f, 1829.0f, 983.0f, CSG_DIALOGS_EV_MODAL_KEYDOWN, CSG_DIALOGS_EVMASK_KEYDOWN },
+	{ CSG_DIALOGS_NODE_MODAL_BACKDROP, CSG_DIALOGS_NODE_MODAL_SHELL, "div", "modal-backdrop", "agy-modal-backdrop animate-backdropFadeIn", NULL,
+	  0.0f, 0.0f, 1829.0f, 983.0f, CSG_DIALOGS_EV_MODAL_BACKDROP, CSG_DIALOGS_EVMASK_CLICK },
+	{ CSG_DIALOGS_NODE_MODAL_POSITIONER, CSG_DIALOGS_NODE_MODAL_SHELL, "div", "modal-positioner", "agy-modal-positioner animate-modalFadeIn", NULL,
+	  0.0f, 0.0f, 1829.0f, 983.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_MODAL_DIALOG, CSG_DIALOGS_NODE_MODAL_POSITIONER, "div", "modal-dialog-frame", "agy-dialog animate-modalScaleIn", NULL,
+	  658.0f, 311.0f, 512.0f, 360.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_MODAL_HEADER, CSG_DIALOGS_NODE_MODAL_DIALOG, "div", "modal-header", "agy-dialog-header", NULL,
+	  674.0f, 327.0f, 480.0f, 28.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_MODAL_TITLE, CSG_DIALOGS_NODE_MODAL_HEADER, "h2", "modal-title", "agy-dialog-title", "Modal Dialog",
+	  674.0f, 329.0f, 444.0f, 24.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_MODAL_CLOSE, CSG_DIALOGS_NODE_MODAL_HEADER, "button", "modal-close", "agy-dialog-close", "Close",
+	  1126.0f, 327.0f, 28.0f, 28.0f, CSG_DIALOGS_EV_MODAL_CLOSE, CSG_DIALOGS_EVMASK_CLICK },
+	{ CSG_DIALOGS_NODE_MODAL_BODY, CSG_DIALOGS_NODE_MODAL_DIALOG, "div", "modal-body", "agy-dialog-body", NULL,
+	  674.0f, 371.0f, 480.0f, 236.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_MODAL_FOOTER, CSG_DIALOGS_NODE_MODAL_DIALOG, "div", "modal-footer", "agy-dialog-footer", NULL,
+	  674.0f, 623.0f, 480.0f, 32.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_MODAL_CANCEL, CSG_DIALOGS_NODE_MODAL_FOOTER, "button", "modal-cancel", "agy-btn agy-btn--secondary", "Cancel",
+	  990.0f, 623.0f, 76.0f, 32.0f, CSG_DIALOGS_EV_MODAL_CLOSE, CSG_DIALOGS_EVMASK_CLICK },
+	{ CSG_DIALOGS_NODE_MODAL_CONFIRM, CSG_DIALOGS_NODE_MODAL_FOOTER, "button", "modal-confirm", "agy-btn agy-btn--primary", "Confirm",
+	  1074.0f, 623.0f, 80.0f, 32.0f, CSG_DIALOGS_EV_MODAL_CONFIRM, CSG_DIALOGS_EVMASK_CLICK },
+
+	/* 2. Search / Quick Input Modal (z-[5050], 07_search_modal.png) */
+	{ CSG_DIALOGS_NODE_QUICK_INPUT_LAYER, CSG_DIALOGS_NODE_ROOT, "div", "search-quick-input-modal", "agy-overlay-hidden agy-quick-input-layer", NULL,
+	  0.0f, 0.0f, 1829.0f, 983.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_QUICK_INPUT_BOX, CSG_DIALOGS_NODE_QUICK_INPUT_LAYER, "div", "quick-input-widget", "quick-input-widget surface-glass", NULL,
+	  594.0f, 246.0f, 640.0f, 520.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_QUICK_INPUT_FIELD, CSG_DIALOGS_NODE_QUICK_INPUT_BOX, "input", "quick-input-field", "quick-input-field", NULL,
+	  604.0f, 254.0f, 620.0f, 32.0f, CSG_DIALOGS_EV_QUICK_INPUT_CHANGE, CSG_DIALOGS_EVMASK_INPUT | CSG_DIALOGS_EVMASK_KEYDOWN },
+	{ CSG_DIALOGS_NODE_QUICK_INPUT_LIST, CSG_DIALOGS_NODE_QUICK_INPUT_BOX, "div", "quick-input-list", "quick-input-list", NULL,
+	  600.0f, 294.0f, 628.0f, 440.0f, CSG_DIALOGS_EV_QUICK_INPUT_SUBMIT, CSG_DIALOGS_EVMASK_CLICK },
+
+	/* 3. Popover / Dropdown Panel (xU @6658461, z-[6000], 09_composer_plus_menu.json) */
+	{ CSG_DIALOGS_NODE_POPOVER_POS, CSG_DIALOGS_NODE_ROOT, "div", "popover-dropdown-panel", "agy-overlay-hidden agy-popover-positioner", NULL,
+	  662.0f, 717.0f, 160.0f, 195.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_POPOVER_PANEL, CSG_DIALOGS_NODE_POPOVER_POS, "div", "popover-panel", "agy-overlay surface-glass animate-slideIn", NULL,
+	  662.0f, 717.0f, 160.0f, 195.0f, CSG_DIALOGS_EV_POPOVER_DISMISS, CSG_DIALOGS_EVMASK_KEYDOWN },
+	{ CSG_DIALOGS_NODE_POPOVER_HEADING, CSG_DIALOGS_NODE_POPOVER_PANEL, "div", "popover-heading", "agy-popover-heading", "Add Context",
+	  667.0f, 722.0f, 150.0f, 20.0f, 0, 0 },
+
+	/* 4. Bottom Sheet / Aux Drawer (JM @4588497, z-4000/4001) */
+	{ CSG_DIALOGS_NODE_SHEET_BACKDROP, CSG_DIALOGS_NODE_ROOT, "div", "bottom-sheet-backdrop", "agy-overlay-hidden aux-drawer-backdrop", NULL,
+	  0.0f, 0.0f, 1829.0f, 983.0f, CSG_DIALOGS_EV_SHEET_DISMISS, CSG_DIALOGS_EVMASK_CLICK },
+	{ CSG_DIALOGS_NODE_SHEET_VIEWPORT, CSG_DIALOGS_NODE_ROOT, "div", "bottom-sheet-viewport", "agy-overlay-hidden aux-drawer-viewport", NULL,
+	  0.0f, 0.0f, 1829.0f, 983.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_SHEET_POPUP, CSG_DIALOGS_NODE_SHEET_VIEWPORT, "div", "bottom-sheet-aux-drawer", "aux-drawer-popup", NULL,
+	  574.0f, 540.0f, 680.0f, 443.0f, CSG_DIALOGS_EV_SHEET_DISMISS, CSG_DIALOGS_EVMASK_KEYDOWN },
+	{ CSG_DIALOGS_NODE_SHEET_GRABBER, CSG_DIALOGS_NODE_SHEET_POPUP, "div", "bottom-sheet-grabber", "aux-drawer-grabber", NULL,
+	  896.0f, 548.0f, 36.0f, 4.0f, 0, 0 },
+
+	/* 5. Mobile Sidebar Drawer (main.js@12076030, z-40/50) */
+	{ CSG_DIALOGS_NODE_DRAWER_BACKDROP, CSG_DIALOGS_NODE_ROOT, "div", "sidebar-popover-backdrop", "agy-overlay-hidden agy-sidebar-drawer-backdrop", NULL,
+	  0.0f, 0.0f, 1829.0f, 983.0f, CSG_DIALOGS_EV_DRAWER_DISMISS, CSG_DIALOGS_EVMASK_CLICK },
+	{ CSG_DIALOGS_NODE_DRAWER_PANEL, CSG_DIALOGS_NODE_ROOT, "aside", "mobile-sidebar-drawer", "agy-overlay-hidden agy-sidebar-drawer surface-opaque", NULL,
+	  0.0f, 0.0f, 256.0f, 983.0f, CSG_DIALOGS_EV_DRAWER_DISMISS, CSG_DIALOGS_EVMASK_KEYDOWN },
+
+	/* 6. Webview Prompt Card (main.js@6878018, z-[6000]) */
+	{ CSG_DIALOGS_NODE_WEBVIEW_CARD, CSG_DIALOGS_NODE_ROOT, "div", "webview-prompt-card", "agy-overlay-hidden agy-webview-prompt-card", NULL,
+	  704.0f, 72.0f, 420.0f, 176.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_WEBVIEW_INPUT, CSG_DIALOGS_NODE_WEBVIEW_CARD, "input", "webview-prompt-input", "agy-webview-prompt-input", NULL,
+	  720.0f, 140.0f, 388.0f, 32.0f, CSG_DIALOGS_EV_WEBVIEW_SUBMIT, CSG_DIALOGS_EVMASK_INPUT | CSG_DIALOGS_EVMASK_SUBMIT },
+	{ CSG_DIALOGS_NODE_WEBVIEW_SUBMIT, CSG_DIALOGS_NODE_WEBVIEW_CARD, "button", "webview-prompt-ok", "agy-btn agy-btn--primary", "OK",
+	  1048.0f, 196.0f, 60.0f, 32.0f, CSG_DIALOGS_EV_WEBVIEW_SUBMIT, CSG_DIALOGS_EVMASK_CLICK },
+
+	/* 7. Inline Composer Banner (parity/dom/geometry.json [804..816]) */
+	{ CSG_DIALOGS_NODE_BANNER_ROOT, CSG_DIALOGS_NODE_ROOT, "div", "agent-input-banner", "agy-input-banner", NULL,
+	  669.0f, 833.0f, 740.0f, 104.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_BANNER_TITLE, CSG_DIALOGS_NODE_BANNER_ROOT, "div", "banner-title", "agy-banner-title", "A holiday reset, on us",
+	  726.0f, 848.0f, 634.0f, 16.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_BANNER_BODY, CSG_DIALOGS_NODE_BANNER_ROOT, "div", "banner-body", "agy-banner-body", "Your Gemini usage limits have been reset!",
+	  726.0f, 866.0f, 634.0f, 16.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_BANNER_CTA, CSG_DIALOGS_NODE_BANNER_ROOT, "button", "banner-cta", "agy-btn agy-btn--secondary agy-btn--xs", "Got it",
+	  726.0f, 894.0f, 52.3f, 24.0f, CSG_DIALOGS_EV_BANNER_DISMISS, CSG_DIALOGS_EVMASK_CLICK },
+	{ CSG_DIALOGS_NODE_BANNER_CLOSE, CSG_DIALOGS_NODE_BANNER_ROOT, "button", "banner-close", "agy-dialog-close", "Dismiss",
+	  1372.0f, 848.0f, 20.0f, 20.0f, CSG_DIALOGS_EV_BANNER_DISMISS, CSG_DIALOGS_EVMASK_CLICK },
+
+	/* 8. Toast Viewport & Root (t2d/s2d, z-[7000], limit 5) */
+	{ CSG_DIALOGS_NODE_TOAST_VIEWPORT, CSG_DIALOGS_NODE_ROOT, "div", "toast-notification-stack", "toast-viewport", NULL,
+	  1433.0f, 895.0f, 384.0f, 76.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_TOAST_ROOT, CSG_DIALOGS_NODE_TOAST_VIEWPORT, "div", "toast-item-0", "toast-root agy-toast surface-glass", NULL,
+	  1433.0f, 895.0f, 384.0f, 76.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_TOAST_TITLE, CSG_DIALOGS_NODE_TOAST_ROOT, "div", "toast-title-0", "toast-title", "Notifications",
+	  1445.0f, 907.0f, 320.0f, 20.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_TOAST_DESC, CSG_DIALOGS_NODE_TOAST_ROOT, "div", "toast-desc-0", "toast-description", NULL,
+	  1445.0f, 931.0f, 320.0f, 28.0f, 0, 0 },
+	{ CSG_DIALOGS_NODE_TOAST_DISMISS, CSG_DIALOGS_NODE_TOAST_ROOT, "button", "toast-dismiss-0", "agy-dialog-close", "Dismiss",
+	  1781.0f, 905.0f, 24.0f, 24.0f, CSG_DIALOGS_EV_TOAST_DISMISS, CSG_DIALOGS_EVMASK_CLICK },
+
+	/* 9. Compact Tooltip (UI / REb / OEb @4061853, z-index: 8000) */
+	{ CSG_DIALOGS_NODE_TOOLTIP, CSG_DIALOGS_NODE_ROOT, "div", "compact-tooltip", "compact-tooltip surface-glass agy-overlay-hidden", NULL,
+	  0.0f, 0.0f, 180.0f, 28.0f, 0, 0 }
+};
+
+static const csg_uikit_token_t k_dialog_tokens[] = {
+	{ "--background",           "#070708" },
+	{ "--card",                 "#131317" },
+	{ "--border",               "rgb(255 255 255 / 0.06)" },
+	{ "--card-border",          "rgb(255 255 255 / 0.08)" },
+	{ "--glass-border",         "rgb(255 255 255 / 0.085)" },
+	{ "--foreground",           "#FFFFFF" },
+	{ "--secondary-foreground", "#BCBDC6" },
+	{ "--muted-foreground",     "#87888F" },
+	{ "--primary",              "#2F71E3" },
+	{ "--primary-foreground",   "#FFFFFF" },
+	{ "--secondary",            "rgb(255 255 255 / 0.075)" },
+	{ "--error",                "#de5555" },
+	{ "--warning",              "#f3c949" },
+	{ "--success",              "#7aae66" },
+	{ "--ease-expo-out",        "cubic-bezier(0.16, 1, 0.3, 1)" },
+	{ "--ease-cubic-out",       "cubic-bezier(0.23, 1, 0.32, 1)" },
+	{ "--z-sidebar-backdrop",   "40" },
+	{ "--z-sidebar-drawer",     "50" },
+	{ "--z-sheet-backdrop",     "4000" },
+	{ "--z-sheet-viewport",     "4001" },
+	{ "--z-modal",              "5000" },
+	{ "--z-quick-input",        "5050" },
+	{ "--z-popover",            "6000" },
+	{ "--z-toast",              "7000" },
+	{ "--z-tooltip",            "8000" }
+};
+
+static const csg_uikit_event_binding_t k_dialog_events[] = {
+	{ CSG_DIALOGS_EV_MODAL_CLOSE,        "click",   "overlay.modal.close" },
+	{ CSG_DIALOGS_EV_MODAL_BACKDROP,     "click",   "overlay.modal.outside_press" },
+	{ CSG_DIALOGS_EV_MODAL_CONFIRM,      "click",   "overlay.modal.confirm" },
+	{ CSG_DIALOGS_EV_MODAL_KEYDOWN,      "keydown", "overlay.modal.keydown" },
+	{ CSG_DIALOGS_EV_QUICK_INPUT_CHANGE, "input",   "overlay.quick_input.filter" },
+	{ CSG_DIALOGS_EV_QUICK_INPUT_SUBMIT, "click",   "overlay.quick_input.select" },
+	{ CSG_DIALOGS_EV_POPOVER_DISMISS,    "keydown", "overlay.popover.dismiss" },
+	{ CSG_DIALOGS_EV_SHEET_DISMISS,      "click",   "overlay.sheet.dismiss" },
+	{ CSG_DIALOGS_EV_DRAWER_DISMISS,     "click",   "overlay.drawer.dismiss" },
+	{ CSG_DIALOGS_EV_WEBVIEW_SUBMIT,     "submit",  "browser:text" },
+	{ CSG_DIALOGS_EV_BANNER_DISMISS,     "click",   "overlay.banner.dismiss" },
+	{ CSG_DIALOGS_EV_TOAST_DISMISS,      "click",   "overlay.toast.dismiss" }
+};
+
+static const csg_uikit_surface_t k_dialogs_surface = {
+	.name        = "dialogs",
+	.nodes       = k_dialog_nodes,
+	.node_count  = sizeof(k_dialog_nodes) / sizeof(k_dialog_nodes[0]),
+	.tokens      = k_dialog_tokens,
+	.token_count = sizeof(k_dialog_tokens) / sizeof(k_dialog_tokens[0]),
+	.events      = k_dialog_events,
+	.event_count = sizeof(k_dialog_events) / sizeof(k_dialog_events[0])
+};
+
+const csg_uikit_surface_t *csg_uikit_dialogs_surface(void) {
+	return &k_dialogs_surface;
+}
+
+const csg_overlay_def_t *csg_uikit_dialogs_registry(size_t *out_count) {
+	if (out_count) {
+		*out_count = sizeof(k_overlay_registry) / sizeof(k_overlay_registry[0]);
+	}
+	return k_overlay_registry;
+}
+
+const csg_overlay_def_t *csg_uikit_dialogs_find_overlay(const char *id) {
+	if (!id) return NULL;
+	size_t count = sizeof(k_overlay_registry) / sizeof(k_overlay_registry[0]);
+	for (size_t i = 0; i < count; i++) {
+		if (strcmp(k_overlay_registry[i].id, id) == 0) {
+			return &k_overlay_registry[i];
+		}
+	}
+	return NULL;
+}
+
+const csg_uikit_node_t *csg_uikit_dialogs_find_node(uint16_t id) {
+	for (size_t i = 0; i < k_dialogs_surface.node_count; i++) {
+		if (k_dialogs_surface.nodes[i].id == id) {
+			return &k_dialogs_surface.nodes[i];
+		}
+	}
+	return NULL;
+}
+
+const char *csg_uikit_dialogs_find_token(const char *css_var) {
+	if (!css_var) return NULL;
+	for (size_t i = 0; i < k_dialogs_surface.token_count; i++) {
+		if (strcmp(k_dialogs_surface.tokens[i].css_var, css_var) == 0) {
+			return k_dialogs_surface.tokens[i].value;
+		}
+	}
+	return NULL;
+}
+
+const csg_settings_modal_ref_t *csg_uikit_dialogs_settings_ref(void) {
+	return &k_settings_ref;
+}

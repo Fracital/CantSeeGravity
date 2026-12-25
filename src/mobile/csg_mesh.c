@@ -57,7 +57,7 @@ typedef struct sha256_ctx {
     uint64_t total_bits;
 } sha256_ctx_t;
 
-static void sha256_compress(sha256_ctx_t *ctx, const uint8_t block[64]) {
+static void sha256_compress(sha256_ctx_t *ctx, const uint8_t *block) {
     uint32_t w[64];
     for (int i = 0; i < 16; ++i) {
         w[i] = load_be32(block + (size_t)i * 4u);
@@ -259,6 +259,51 @@ bool csg_hkdf_sha256(
         counter++;
     }
     return true;
+}
+
+static uint8_t *write_u32_be_blob(uint8_t *dst, const void *src, size_t len) {
+    store_be32(dst, (uint32_t)len);
+    dst += 4u;
+    if (len > 0u) {
+        memcpy(dst, src, len);
+        dst += len;
+    }
+    return dst;
+}
+
+size_t csg_mesh_encode_channel_binding_transcript(
+    const uint8_t *input, size_t input_len,
+    const char *local_fp,
+    const char *remote_fp,
+    uint8_t *out_buf, size_t out_cap
+) {
+    if ((!input && input_len > 0u) || !local_fp || !remote_fp || !out_buf) {
+        return 0u;
+    }
+    const char *fp_lo = local_fp;
+    const char *fp_hi = remote_fp;
+    if (strcmp(fp_lo, fp_hi) > 0) {
+        fp_lo = remote_fp;
+        fp_hi = local_fp;
+    }
+    size_t lo_len = strlen(fp_lo);
+    size_t hi_len = strlen(fp_hi);
+    /* Exact 32-bit overflow guards matching libagy_webrtc_jni.so sub_14C53D (0x14c5f3..0x14c611). */
+    if ((uint64_t)input_len > 0xFFFFFFFFull ||
+        (uint64_t)lo_len > 0xFFFFFFF7ull ||
+        (uint64_t)hi_len > (0xFFFFFFF7ull - (uint64_t)lo_len)) {
+        return 0u;
+    }
+    size_t total = input_len + lo_len + hi_len + 16u;
+    if (total > out_cap) {
+        return 0u;
+    }
+    uint8_t *p = write_u32_be_blob(out_buf, input, input_len);
+    store_be32(p, (uint32_t)(lo_len + hi_len + 8u));
+    p += 4u;
+    p = write_u32_be_blob(p, fp_lo, lo_len);
+    (void)write_u32_be_blob(p, fp_hi, hi_len);
+    return total;
 }
 
 bool csg_mesh_build_channel_binding(

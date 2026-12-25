@@ -1,0 +1,15 @@
+{
+  "id": "17_hotbox",
+  "trigger": {
+    "text": "",
+    "label": "Hotbox",
+    "x": 1775,
+    "y": 20,
+    "rx": 1761,
+    "ry": 6,
+    "w": 28,
+    "h": 28
+  },
+  "overlayCount": 0,
+  "overlays": []
+}

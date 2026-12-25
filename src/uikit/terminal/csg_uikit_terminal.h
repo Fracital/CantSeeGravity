@@ -1,0 +1,165 @@
+#ifndef CSG_UIKIT_TERMINAL_H
+#define CSG_UIKIT_TERMINAL_H
+
+#include "web/csg_uikit.h"
+#include "net/csg_transport.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/*
+ * Static-const C11 descriptor and CSG1 wire codec for the Antigravity
+ * terminal surface, inline command/output card, and shell integration.
+ *
+ * Grounded in:
+ *   - parity/dom/geometry.json (shell idx=5..6 1829x983, aux pane idx=884..891 628.8x983, strip h=40)
+ *   - parity/dom/live_dom.json (.children[0].children[1] inline .xterm stylesheet)
+ *   - parity/reverse/bundles/main.js:
+ *       SCe @11794180  (#bottom-terminal-panel, default h=320, min=160, max=70vh, header h=36)
+ *       XBe @11744366  (bottom-terminal-panel-sidebar, w=192, row h=28)
+ *       YBe @11746024  (bottom-terminal-panel-active-shell menu: split/kill)
+ *       PCe @11789200  (terminal-split-container, vertical divider w=1)
+ *       MCe @11780299  (xterm options: fontSize=13, cursorBlink=true, minContrast=4.5, scrollback=1000)
+ *       Mef @14972100  (xterm theme: --foreground, --background, --selection)
+ *       jCe @11750562  (terminal selection popup: Quote / Side Question)
+ *       SQd @9691074   (group/terminal-card inline output card, pre max-h=300)
+ *       BId @9391090   (run-command header with CWD breadcrumb, prompt $, copy, exit error)
+ *       rLe @12212831  (/terminal-standalone route)
+ *       fob/kob @3651200 (createTerminal, listTerminals, closeTerminal, sendTerminalInput, streamTerminalOutput)
+ *   - parity/css/custom_properties.json & compiled_tailwind.css (--background, --foreground, --font-mono)
+ *   - parity/assets/fonts.json ("Google Sans Code", weight 300..800)
+ *   - parity/assets/fetched/i18n/en.json (verbatim terminal strings)
+ *
+ * Zero heap allocations, zero idle timers, static const descriptor data only.
+ */
+
+#define CSG_TERM_PANEL_DEFAULT_H   320.0f /* SCe @11793000 */
+#define CSG_TERM_PANEL_MIN_H       160.0f /* ZBe @11746427 */
+#define CSG_TERM_HEADER_H           36.0f /* h-9 in SCe @11794394 */
+#define CSG_TERM_SIDEBAR_W         192.0f /* w-48 in SCe @11795100 */
+#define CSG_TERM_SIDEBAR_ROW_H      28.0f /* h-7 in XBe @11744366 */
+#define CSG_TERM_AUX_PANEL_W       628.8f /* parity/dom/geometry.json[884] */
+#define CSG_TERM_AUX_STRIP_H        40.0f /* parity/dom/geometry.json[889] */
+#define CSG_TERM_CARD_PRE_MAX_H    300.0f /* max-h-[300px] in SQd @9692100 */
+#define CSG_TERM_FONT_SIZE_PX       13.0f /* MCe @11780299 */
+#define CSG_TERM_SCROLLBACK_LINES 1000u   /* Z8 @14924074 */
+
+/* Node IDs (1..30) for the terminal surface tree */
+enum {
+	CSG_TERM_NODE_ROOT               = 1,  /* #bottom-terminal-panel */
+	CSG_TERM_NODE_RESIZE_HANDLE      = 2,  /* bottom-terminal-panel-resize-handle */
+	CSG_TERM_NODE_HEADER             = 3,  /* h-9 header bar */
+	CSG_TERM_NODE_TITLE              = 4,  /* bottom-terminal-panel-title ("Terminal") */
+	CSG_TERM_NODE_HEADER_SPACER      = 5,  /* flex-1 */
+	CSG_TERM_NODE_ACTIVE_SHELL       = 6,  /* bottom-terminal-panel-active-shell */
+	CSG_TERM_NODE_BTN_SPLIT          = 7,  /* bottom-terminal-panel-menu-split */
+	CSG_TERM_NODE_BTN_NEW            = 8,  /* bottom-terminal-panel-new */
+	CSG_TERM_NODE_BTN_CLEAR          = 9,  /* DESIGN: clear scrollback button */
+	CSG_TERM_NODE_BTN_MAXIMIZE       = 10, /* DESIGN: maximize panel toggle */
+	CSG_TERM_NODE_BTN_CLOSE          = 11, /* bottom-terminal-panel-close */
+	CSG_TERM_NODE_BODY               = 12, /* flex-1 flex-row body */
+	CSG_TERM_NODE_SPLIT_CONTAINER    = 13, /* terminal-split-container */
+	CSG_TERM_NODE_PANE_PRIMARY       = 14, /* terminal-pane-0 */
+	CSG_TERM_NODE_CWD_BREADCRUMB     = 15, /* CWD breadcrumb + tooltip */
+	CSG_TERM_NODE_PROMPT             = 16, /* "$" shell prompt */
+	CSG_TERM_NODE_COMMAND_INPUT      = 17, /* interactive command input */
+	CSG_TERM_NODE_XTERM_VIEWPORT     = 18, /* .xterm .xterm-viewport scrollback */
+	CSG_TERM_NODE_RUNNING_SPINNER    = 19, /* DESIGN: running indicator */
+	CSG_TERM_NODE_EXIT_BADGE         = 20, /* exit code display */
+	CSG_TERM_NODE_SPLIT_DIVIDER      = 21, /* terminal-split-divider-0 */
+	CSG_TERM_NODE_PANE_SECONDARY     = 22, /* terminal-pane-1 (split) */
+	CSG_TERM_NODE_SIDEBAR            = 23, /* bottom-terminal-panel-sidebar */
+	CSG_TERM_NODE_SIDEBAR_ROW_0      = 24, /* bottom-terminal-panel-row-0 */
+	CSG_TERM_NODE_OUTPUT_CARD        = 25, /* group/terminal-card (SQd) */
+	CSG_TERM_NODE_CARD_HEADER        = 26, /* SQd command header */
+	CSG_TERM_NODE_CARD_COPY          = 27, /* RQd / BId Copy Command button */
+	CSG_TERM_NODE_CARD_PRE           = 28, /* SQd output <pre> max-h-[300px] */
+	CSG_TERM_NODE_SEL_POPUP_QUOTE    = 29, /* terminal-selection-popup-quote-button */
+	CSG_TERM_NODE_SEL_POPUP_SIDE_Q   = 30  /* terminal-selection-popup-side-question-button */
+};
+
+/* Event handler IDs (5001..5014 reserved for terminal surface) */
+enum {
+	CSG_TERM_EV_NEW_TERMINAL      = 5001,
+	CSG_TERM_EV_SPLIT_TERMINAL    = 5002,
+	CSG_TERM_EV_KILL_TERMINAL     = 5003,
+	CSG_TERM_EV_CLOSE_PANEL       = 5004,
+	CSG_TERM_EV_CLEAR_SCROLLBACK  = 5005, /* DESIGN */
+	CSG_TERM_EV_TOGGLE_MAXIMIZE   = 5006, /* DESIGN */
+	CSG_TERM_EV_SELECT_PROCESS    = 5007,
+	CSG_TERM_EV_COMMAND_INPUT     = 5008,
+	CSG_TERM_EV_COMMAND_SUBMIT    = 5009,
+	CSG_TERM_EV_COMMAND_KEYDOWN   = 5010,
+	CSG_TERM_EV_COPY_COMMAND      = 5011,
+	CSG_TERM_EV_QUOTE_SELECTION   = 5012,
+	CSG_TERM_EV_SIDE_QUESTION     = 5013,
+	CSG_TERM_EV_RESIZE_PANEL      = 5014
+};
+
+/* Event bitmasks matching 1 << csg_dom_event_type_t in src/web/csg_vdom.h */
+#define CSG_TERM_EVMASK_CLICK   (1u << 1)
+#define CSG_TERM_EVMASK_INPUT   (1u << 2)
+#define CSG_TERM_EVMASK_SUBMIT  (1u << 3)
+#define CSG_TERM_EVMASK_KEYDOWN (1u << 4)
+
+/*
+ * CSG1 terminal wire payload framing (carried inside CSG_PKT_DATA on
+ * CSG_CHAN_RELIABLE_ORDERED). Mirrors the 5 real LS RPCs in main.js @4505550:
+ *   createTerminal, listTerminals, closeTerminal, sendTerminalInput,
+ *   streamTerminalOutput (events: output, title, cwd, exitCode).
+ *
+ * Binary layout (big-endian, 8-byte header + payload):
+ *   [0..1] uint16_t magic   = 0x5452 ("TR")
+ *   [2]    uint8_t  op      = csg_term_wire_op_t
+ *   [3]    uint8_t  flags   = bit 0: is_scrollback
+ *   [4..5] uint16_t term_id = logical terminal session ID
+ *   [6..7] uint16_t len     = payload byte length
+ */
+#define CSG_TERM_WIRE_MAGIC      0x5452u
+#define CSG_TERM_WIRE_HEADER_LEN 8u
+#define CSG_TERM_WIRE_MAX_DATA   1024u
+
+typedef enum {
+	CSG_TERM_OP_CREATE   = 0x01, /* createTerminal */
+	CSG_TERM_OP_LIST     = 0x02, /* listTerminals */
+	CSG_TERM_OP_CLOSE    = 0x03, /* closeTerminal */
+	CSG_TERM_OP_INPUT    = 0x04, /* sendTerminalInput */
+	CSG_TERM_OP_OUTPUT   = 0x05, /* streamTerminalOutput -> output */
+	CSG_TERM_OP_TITLE    = 0x06, /* streamTerminalOutput -> title */
+	CSG_TERM_OP_CWD      = 0x07, /* streamTerminalOutput -> cwd */
+	CSG_TERM_OP_EXIT     = 0x08, /* streamTerminalOutput -> exitCode (int32 BE) */
+	CSG_TERM_OP_RESIZE   = 0x09, /* cols (u16 BE) + rows (u16 BE) */
+	CSG_TERM_OP_SPLIT    = 0x0A, /* createTerminal with splitFromTerminalId */
+	CSG_TERM_OP_CLEAR    = 0x0B  /* DESIGN: clear viewport/scrollback */
+} csg_term_wire_op_t;
+
+typedef struct {
+	uint8_t  op;
+	uint8_t  flags;
+	uint16_t term_id;
+	uint16_t data_len;
+	uint8_t  data[CSG_TERM_WIRE_MAX_DATA];
+} csg_term_wire_msg_t;
+
+/* Descriptor accessors (zero heap allocation, static const) */
+const csg_uikit_surface_t       *csg_uikit_terminal_surface(void);
+const csg_uikit_node_t          *csg_uikit_terminal_find_node(uint16_t id);
+const char                      *csg_uikit_terminal_find_token(const char *css_var);
+const csg_uikit_event_binding_t *csg_uikit_terminal_find_event(uint16_t event_id);
+
+/* Wire codec + CSG1 transport helpers (zero heap allocation) */
+size_t    csg_term_wire_encode(uint8_t *out, size_t cap, const csg_term_wire_msg_t *msg);
+bool      csg_term_wire_decode(const uint8_t *in, size_t len, csg_term_wire_msg_t *out);
+csg_err_t csg_term_transport_send(csg_transport_t *t, const csg_term_wire_msg_t *msg);
+bool      csg_term_transport_recv(csg_transport_t *t, csg_term_wire_msg_t *out);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* CSG_UIKIT_TERMINAL_H */

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Antigravity - Browser, Webview &amp; Computer Actuator</title>
+  <link rel="stylesheet" href="./browser.css" />
+</head>
+<body data-has-browser-hole="true">
+  <div class="browser-surface-root agy-inset-shell" data-has-browser-hole="true">
+
+    <!-- Left: Interactive Actuator & IPC Inspector (no non-descriptor id/data-testid attributes) -->
+    <aside class="actuator-console">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <strong>Browser &amp; Computer Actuator Harness</strong>
+        <span class="mono muted">283/283 parity rows</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        <button class="btn btn-primary" data-act="click" type="button">wcv:send-mouse (click)</button>
+        <button class="btn btn-secondary" data-act="scroll" type="button">wcv:send-mouse (wheel scroll)</button>
+        <button class="btn btn-secondary" data-act="type" type="button">wcv:insert-text (type)</button>
+        <button class="btn btn-secondary" data-act="key" type="button">wcv:send-key (Enter)</button>
+        <button class="btn btn-secondary" data-act="shot" type="button">wcv:capture-page (PNG)</button>
+        <button class="btn btn-secondary" data-act="jail" type="button">script-jail:run</button>
+        <button class="btn btn-secondary" data-act="ax" type="button">computer:axSnapshot (DESIGN)</button>
+      </div>
+      <img data-act-shot-img class="screenshot-preview" alt="Captured webview screenshot" />
+      <pre data-act-log class="actuator-log mono"></pre>
+    </aside>
+
+    <!-- Right: Captured Aux Panel / Browser-Hole-Ancestor (72 C-matched nodes, geometry.json[884..891]) -->
+    <div id="browser-panel-root" class="browser-aux-panel">
+      <div id="browser-hole-ancestor" class="browser-hole-shell browser-hole-ancestor">
+
+        <!-- Header Strip (height 40px) -->
+        <div id="browser-header-strip" class="agy-layout-vars">
+          <div id="agy-browser-tabstrip" role="tablist" aria-label="Browser tabs">
+            <button class="agy-tab" role="tab" aria-selected="true" data-tab-key="tab-1" type="button">
+              <span id="browser-tab-favicon-agent" data-testid="browser-tab-favicon-agent" data-agent-favicon-mode="cursor+ring" style="position:relative;display:inline-flex;width:16px;height:16px;align-items:center;justify-content:center;">
+                <svg id="browser-tab-favicon-agent-cursor" data-testid="browser-tab-favicon-agent-cursor" width="16" height="16" viewBox="1.3 1.3 20.5 20.5" aria-hidden="true" class="agy-fav-cursor-svg">
+                  <path fill="currentColor" d="M5 3l12 7-5 1.5L10.5 17z"></path>
+                </svg>
+                <svg id="browser-tab-favicon-agent-ring" data-testid="browser-tab-favicon-agent-ring" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;">
+                  <circle cx="8" cy="8" r="7" fill="none" stroke="#3B82F6" stroke-width="1.2" opacity="0.7"></circle>
+                </svg>
+              </span>
+              <span>Sandbox Preview</span>
+            </button>
+          </div>
+
+          <div class="agy-mode-switcher" role="group" aria-label="Surface mode">
+            <button class="agy-mode-btn" data-mode="browser" aria-pressed="true" type="button">Browser</button>
+            <button class="agy-mode-btn" data-mode="computer" aria-pressed="false" type="button">Computer</button>
+          </div>
+        </div>
+
+        <!-- Browser URL Bar & Omnibox Pill (main.js L13246..L13254, L13585..L13603) -->
+        <form id="browser-url-bar" data-testid="browser-url-bar" class="@container/browser-bar" autocomplete="off">
+          <button class="browser-nav-btn" data-nav="back" type="button" title="Back">&#8592;</button>
+          <button class="browser-nav-btn" data-nav="forward" type="button" title="Forward">&#8594;</button>
+          <button class="browser-nav-btn" data-nav="reload" type="button" title="Reload">&#8635;</button>
+
+          <div id="browser-omnibox-pill" data-testid="browser-omnibox-pill" class="@container/omnibox">
+            <span class="omnibox-security-badge" data-security-badge data-state="neutral"></span>
+            <span id="browser-url-dangerous-scheme" data-testid="browser-url-dangerous-scheme" hidden></span>
+            <input id="browser-url-input" data-testid="browser-url-input" type="text" placeholder="Enter URL (e.g. about:srcdoc or https://...)" spellcheck="false" />
+            <span id="browser-url-display" data-testid="browser-url-display" hidden></span>
+
+            <div id="browser-autocomplete-dropdown" data-testid="browser-autocomplete-dropdown" data-open="false">
+              <button id="browser-autocomplete-option" data-testid="browser-autocomplete-option" type="button">
+                <span>http://127.0.0.1:3000</span>
+                <button id="browser-history-delete-item" data-testid="browser-history-delete-item" type="button" style="margin-left:auto;">Remove</button>
+              </button>
+            </div>
+          </div>
+
+          <button class="browser-nav-btn" id="webview-url-bar-downloads" data-testid="webview-url-bar-downloads" type="button" title="Downloads">&#8595;</button>
+          <div id="webview-url-bar-draft-capsule" data-testid="webview-url-bar-draft-capsule">
+            <button id="webview-url-bar-draft-reopen" data-testid="webview-url-bar-draft-reopen" class="agy-mode-btn" type="button">Draft</button>
+            <button id="webview-url-bar-draft-discard" data-testid="webview-url-bar-draft-discard" class="agy-mode-btn" type="button">x</button>
+          </div>
+          <button class="browser-nav-btn" id="webview-url-bar-inspect-button" data-testid="webview-url-bar-inspect-button" type="button" title="Inspect element">&#9635;</button>
+          <button class="browser-nav-btn" id="webview-url-bar-open-external" data-testid="webview-url-bar-open-external" type="button" title="Open externally">&#8599;</button>
+          <button class="browser-nav-btn" id="webview-url-bar-screenshot" data-testid="webview-url-bar-screenshot" type="button" title="Capture screenshot">&#128247;</button>
+        </form>
+
+        <!-- Body Stage (geometry.json[891]: 620.8 x 935) -->
+        <div id="browser-body-stage" class="browser-body-stage" data-main-content-body="true" data-has-browser-hole="true">
+
+          <!-- Live Sandboxed Webview Frame -->
+          <iframe id="browser-webview-frame" class="browser-webview-frame" title="Sandbox Preview Webview" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
+
+          <!-- Stage States (main.js L13154..L13163, L13330, L13916..L13919) -->
+          <div class="stage-overlay" id="browser-initial-state" data-testid="browser-initial-state" data-visible="false">
+            <strong>Sandbox Preview</strong>
+            <p class="muted">Enter a URL above or run an actuator command to drive the live webview.</p>
+          </div>
+
+          <div class="stage-overlay" id="browser-loopback-loading-state" data-testid="browser-loopback-loading-state" data-visible="false">
+            <strong>Connecting to loopback server...</strong>
+          </div>
+
+          <div class="stage-overlay" id="browser-loopback-unavailable-state" data-testid="browser-loopback-unavailable-state" data-visible="false">
+            <strong>Loopback server unavailable</strong>
+            <p class="muted">Start your local dev server and click Retry.</p>
+          </div>
+
+          <div class="stage-overlay" id="browser-unembeddable-state" data-testid="browser-unembeddable-state" data-visible="false">
+            <strong>This page cannot be embedded</strong>
+            <button class="btn btn-primary" id="browser-unembeddable-open-workspace" data-testid="browser-unembeddable-open-workspace" type="button">Open in workspace</button>
+          </div>
+
+          <div class="stage-overlay" id="browser-error-overlay" data-testid="browser-error-overlay" data-visible="false">
+            <strong>Page failed to load</strong>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-primary" id="browser-error-retry-button" data-testid="browser-error-retry-button" type="button">Retry</button>
+              <button class="btn btn-secondary" id="browser-error-open-external-button" data-testid="browser-error-open-external-button" type="button">Open externally</button>
+            </div>
+          </div>
+
+          <!-- Certificate Interstitial (main.js L13628..L13632) -->
+          <div class="stage-overlay" id="browser-cert-interstitial" data-testid="browser-cert-interstitial" data-visible="false">
+            <strong>Your connection is not private</strong>
+            <code class="mono" id="browser-cert-error-code" data-testid="browser-cert-error-code" style="color:var(--error);">ERR_CERT_AUTHORITY_INVALID</code>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-secondary" id="browser-cert-advanced-button" data-testid="browser-cert-advanced-button" type="button">Advanced</button>
+              <button class="btn btn-primary" id="browser-cert-back-button" data-testid="browser-cert-back-button" type="button">Back to safety</button>
+            </div>
+            <div class="policy-card" id="browser-cert-advanced-panel" data-testid="browser-cert-advanced-panel" hidden>
+              <span class="muted">Proceeding pins this certificate for the current guest tab only (<code>webview:allow-certificate</code>).</span>
+              <button class="btn btn-danger" id="browser-cert-proceed-button" data-testid="browser-cert-proceed-button" type="button">Proceed (unsafe)</button>
+            </div>
+          </div>
+
+          <!-- Agent Cursor Overlay (main.js L13456..L13463) -->
+          <div id="webview-agent-cursor-overlay" data-testid="webview-agent-cursor-overlay" data-active="false">
+            <div id="webview-agent-cursor-pointer" data-testid="webview-agent-cursor-pointer">
+              <div id="webview-agent-cursor-ripple" data-testid="webview-agent-cursor-ripple"></div>
+              <svg width="22" height="22" viewBox="0 0 24 24">
+                <path fill="#3B82F6" stroke="#FFFFFF" stroke-width="1.5" d="M4 2l15 9-6.5 2L10 20z"></path>
+              </svg>
+            </div>
+            <div id="webview-agent-cursor-pill" data-testid="webview-agent-cursor-pill">
+              <span data-cursor-pill-label>Agent controlling browser</span>
+              <button id="webview-agent-cursor-stop-button" data-testid="webview-agent-cursor-stop-button" type="button">Stop</button>
+            </div>
+          </div>
+
+          <!-- Downloads Drawer (main.js L13586..L13595) -->
+          <div class="floating-card" id="webview-download-drawer" data-testid="webview-download-drawer" data-open="false">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <strong>Downloads</strong>
+              <div style="display:flex;gap:8px;">
+                <button class="btn btn-secondary" id="webview-downloads-clear-all" data-testid="webview-downloads-clear-all" type="button">Clear all</button>
+                <button class="btn btn-secondary" id="webview-downloads-close" data-testid="webview-downloads-close" type="button">Close</button>
+              </div>
+            </div>
+            <div id="webview-download-item" data-testid="webview-download-item" class="muted">No recent downloads</div>
+          </div>
+
+          <!-- Picked Element Actions (main.js L13665..L13666) -->
+          <div id="webview-picked-element-actions" data-testid="webview-picked-element-actions" data-open="false">
+            <button class="btn btn-primary" id="webview-picked-element-add-to-chat" data-testid="webview-picked-element-add-to-chat" type="button">Add to chat</button>
+            <button class="btn btn-secondary" id="webview-picked-element-comment" data-testid="webview-picked-element-comment" type="button">Comment</button>
+          </div>
+
+          <!-- Device Chooser Bubble (main.js L13745..L13750) -->
+          <div class="floating-card" id="webview-device-chooser-bubble" data-testid="webview-device-chooser-bubble" data-open="false">
+            <strong>Choose a device</strong>
+            <div class="muted">No compatible devices found</div>
+            <div style="display:flex;justify-content:flex-end;gap:6px;">
+              <button class="btn btn-secondary" id="webview-device-chooser-cancel" data-testid="webview-device-chooser-cancel" type="button">Cancel</button>
+              <button class="btn btn-primary" id="webview-device-chooser-connect" data-testid="webview-device-chooser-connect" type="button">Connect</button>
+            </div>
+          </div>
+
+          <!-- Guest Prompt Card (main.js L13755..L13757) -->
+          <div class="floating-card" id="webview-prompt-card" data-testid="webview-prompt-card" data-open="false">
+            <p style="margin:0;">Page prompt</p>
+            <input id="webview-prompt-input" data-testid="webview-prompt-input" type="text" style="width:100%;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--input);color:var(--foreground);" />
+            <div style="display:flex;justify-content:flex-end;gap:6px;">
+              <button class="btn btn-secondary" id="webview-prompt-cancel" data-testid="webview-prompt-cancel" type="button">Cancel</button>
+              <button class="btn btn-primary" id="webview-prompt-ok" data-testid="webview-prompt-ok" type="button">OK</button>
+            </div>
+          </div>
+
+          <!-- Site Data Dialog (main.js L14571..L14602) -->
+          <div class="floating-card" id="browser-site-data-dialog" data-testid="browser-site-data-dialog" data-open="false">
+            <strong>Site data &amp; cookies</strong>
+            <div class="muted">No stored origins</div>
+            <div style="display:flex;justify-content:flex-end;gap:6px;">
+              <button class="btn btn-secondary" id="browser-clear-data-button" data-testid="browser-clear-data-button" type="button">Clear data</button>
+              <button class="btn btn-danger" id="browser-clear-data-confirm" data-testid="browser-clear-data-confirm" type="button">Confirm clear</button>
+            </div>
+          </div>
+
+          <!-- Computer Live Pane (main.js L30306..L30826) -->
+          <section id="computer-live-pane" data-testid="computer-live-pane" class="bg-computer-live-stage" data-active="false">
+            <div id="computer-live-window-strip" data-testid="computer-live-window-strip">
+              <button class="btn btn-secondary" id="computer-live-window-tab" data-testid="computer-live-window-tab" type="button">Desktop Window</button>
+              <button class="btn btn-danger" id="computer-live-stop-button" data-testid="computer-live-stop-button" type="button" style="margin-left:auto;">Stop computer control</button>
+              <button class="btn btn-secondary" id="computer-live-reconnect-button" data-testid="computer-live-reconnect-button" type="button">Reconnect</button>
+            </div>
+
+            <div id="computer-live-stage" data-testid="computer-live-stage">
+              <div id="computer-live-viewport-ring" data-testid="computer-live-viewport-ring">
+                <div class="muted">
+                  <strong>Computer Live Preview (DESIGN)</strong>
+                  <p>Requires native Layer 3 <code>ComputerSurfaceDriver</code> &amp; <code>ComputerViewerService</code> gRPC stream.</p>
+                </div>
+              </div>
+
+              <div class="policy-card" id="computer-confirmation-card" data-testid="computer-confirmation-card">
+                <strong>Confirm computer action</strong>
+                <span class="muted">Parked operations require user approval via <code>computer-permissions:confirm-parked-op</code>.</span>
+              </div>
+
+              <div class="policy-card" id="computer-permissions-card" data-testid="computer-permissions-card">
+                <strong>Accessibility &amp; Screen Recording permissions</strong>
+                <span class="muted">Managed via <code>window.agyComputerPreview</code> (<code>computer-permissions:*</code>).</span>
+                <div style="display:flex;justify-content:flex-end;gap:6px;">
+                  <button class="btn btn-primary" id="computer-permissions-continue" data-testid="computer-permissions-continue" type="button">Continue</button>
+                </div>
+              </div>
+
+              <div class="policy-card" id="computer-app-policies" data-testid="computer-app-policies">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <strong>App policies</strong>
+                  <button class="btn btn-secondary" id="computer-app-policies-revoke-all" data-testid="computer-app-policies-revoke-all" type="button">Revoke all Always</button>
+                </div>
+                <span class="muted">Native OS policy store not attached (DESIGN).</span>
+              </div>
+            </div>
+          </section>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./browser_actuator.js"></script>
+</body>
+</html>

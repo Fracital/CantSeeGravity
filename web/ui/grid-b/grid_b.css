@@ -1,0 +1,523 @@
+/*
+ * Workbench Grid Layout & Shell Containers (Part B: N-Z)
+ * Recycled verbatim from parity/css/stylesheets/compiled_tailwind.css (L14440-14850)
+ * and parity/css/custom_properties.json. Zero Tailwind CLI, zero PostCSS.
+ */
+
+@property --sidebar-width {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 256px;
+}
+
+@property --card-gap-left {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --card-gap-right {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+:root,
+.dark {
+  --background: #070708;
+  --foreground: #FFFFFF;
+  --primary: #2F71E3;
+  --primary-foreground: #FFFFFF;
+  --error: #de5555;
+  --warning: #f3c949;
+  --success: #7aae66;
+  --secondary: rgb(255 255 255 / 0.075);
+  --secondary-foreground: #BCBDC6;
+  --muted: rgb(255 255 255 / 0.042);
+  --muted-foreground: #87888F;
+  --placeholder: #636470;
+  --border: rgb(255 255 255 / 0.06);
+  --card: #131317;
+  --card-border: rgb(255 255 255 / 0.08);
+  --sidebar: #111114;
+  --sidebar-secondary: rgb(255 255 255 / 0.09);
+  --sidebar-muted: rgb(255 255 255 / 0.048);
+  --shell: #111114;
+  --shell-canvas: var(--shell);
+  --scrim: rgb(0 0 0 / 0.64);
+  --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --max-conversation-width: 48rem;
+  --max-artifact-width: 56rem;
+}
+
+.agy-layout-vars {
+  --sidebar-width: min(256px, max(0px, 100vw - 309px));
+  --aux-pane-width: 0px;
+  --settled-content-width: calc(100vw - var(--sidebar-width) - var(--aux-pane-width));
+  --static-cluster-width: 168px;
+  --right-cluster-width: 44px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-size: 16px;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 20px;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  position: relative;
+}
+
+.agy-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background-color: var(--shell-canvas);
+}
+
+/* Verbatim .agy-inset-shell tokens from compiled_tailwind.css L14442-14667 */
+.agy-inset-shell {
+  position: relative;
+  display: flex;
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  background-color: var(--shell-canvas);
+  --card-edge: rgb(255 255 255 / 0.1);
+  --card-gap: 0.5rem;
+  --card-radius: 0.75rem;
+  --peek-shadow: 8px 0 28px -6px rgb(0 0 0 / 0.55);
+  --peek-enter: 200ms;
+  --peek-exit: 160ms;
+  --sash-line-top: 40px;
+  --sash-line: rgb(255 255 255 / 0.22);
+  --sash-glow: rgb(255 255 255 / 0.05);
+  --split-root-size: 1829px;
+  --split-card-top: 40px;
+  --pane-titlebar-height: var(--titlebar-row-height, 40px);
+  --pane-titlebar-top-padding: var(--titlebar-row-top-padding, 0px);
+}
+
+.agy-inset-shell[data-headerless] {
+  --sash-line-top: 0px;
+}
+
+[data-split-root="true"] {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
+/* Sidebar split pane (live_dom.json 0.0.0.0.0.0.0.2.0.0.0) */
+.grid-b-sidebar-slot {
+  position: relative;
+  flex-shrink: 0;
+  width: var(--sidebar-width);
+  height: 100%;
+  background-color: var(--sidebar);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: width 220ms var(--ease-expo-out);
+}
+
+.grid-b-sidebar-slot[data-dragging="true"] {
+  transition: none;
+}
+
+.grid-b-sidebar-slot[data-closed="true"] {
+  width: 0px;
+}
+
+.grid-b-sidebar-column {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 8px;
+  background-color: var(--sidebar);
+}
+
+.grid-b-sidebar-header-spacer {
+  height: 40px;
+  width: 100%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding-right: 8px;
+}
+
+.grid-b-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 8px;
+  width: calc(100% - 16px);
+  height: 104px;
+  flex-shrink: 0;
+}
+
+.grid-b-section-hover-reveal {
+  position: absolute;
+  left: 224px;
+  top: 638px;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  border-radius: 9999px;
+  background-color: var(--muted);
+  color: var(--secondary-foreground);
+}
+
+.agy-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--secondary-foreground);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 8px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.agy-button:hover {
+  background-color: var(--sidebar-secondary);
+  color: var(--foreground);
+}
+
+.agy-button-custom {
+  height: 32px;
+  padding: 0 10px;
+  width: 100%;
+}
+
+.agy-button-icon-lg {
+  width: 28px;
+  height: 28px;
+  justify-content: center;
+  padding: 0;
+}
+
+/* Split sashes and drag handles (compiled_tailwind.css L14536-14605) */
+[data-split-sash="true"] {
+  flex-shrink: 0;
+  position: relative;
+  z-index: 30;
+  background-color: transparent;
+  width: 1px;
+  height: 100%;
+}
+
+.agy-sheet[data-sheet-inset] > [data-split-root] > [data-split-sash] {
+  width: 0;
+}
+
+[data-sash-handle="true"] {
+  position: absolute;
+  z-index: 10;
+  top: 0;
+  left: calc(50% - 4px);
+  width: 8px;
+  height: 100%;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-sash-handle="true"]::before {
+  content: '';
+  position: absolute;
+  top: var(--sash-line-top);
+  bottom: var(--card-gap);
+  left: calc(50% - 0.75px);
+  width: 1.5px;
+  border-radius: 9999px;
+  background-color: var(--sash-line);
+  box-shadow: 0 0 6px 1px var(--sash-glow);
+  opacity: 0;
+  transform: scaleY(0);
+  transition: transform 80ms ease-out, opacity 80ms ease-out;
+  pointer-events: none;
+}
+
+[data-sash-handle="true"]:hover::before,
+[data-sash-handle="true"][data-dragging="true"]::before {
+  opacity: 1;
+  transform: scaleY(1);
+  transition-duration: 120ms;
+}
+
+/* Main inset sheet and cards (compiled_tailwind.css L14468-14502) */
+.agy-sheet {
+  position: relative;
+  z-index: 0;
+  flex: 1 1 0%;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.grid-b-main-col {
+  flex: 1 1 0%;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.grid-b-titlebar {
+  position: relative;
+  height: 40px;
+  width: 100%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+}
+
+[data-testid="pane-titlebar-toolbar"] {
+  position: absolute;
+  right: 0;
+  top: 6px;
+  width: 100px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding-right: max(8px, calc(var(--right-cluster-width, 44px) - 4px - var(--aux-pane-width) - var(--card-gap-right, 0px)));
+}
+
+.agy-sheet[data-sheet-inset] [data-main-content-body],
+.agy-inset-shell [data-side-panel-body] {
+  --card-gap-left: 0px;
+  --card-gap-right: var(--card-gap);
+  position: relative;
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin: 0 var(--card-gap-right) var(--card-gap) var(--card-gap-left);
+  border-radius: var(--card-radius);
+  background-color: var(--background);
+  transition: margin-left 500ms var(--ease-expo-out), margin-right 500ms var(--ease-expo-out);
+}
+
+.agy-sheet[data-sheet-inset] [data-main-content-body]::after,
+.agy-inset-shell [data-side-panel-body]::after {
+  content: '';
+  position: absolute;
+  z-index: 45;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 0.5px var(--card-edge);
+  pointer-events: none;
+}
+
+.agy-sheet[data-sidebar-closed] [data-main-content-body] {
+  --card-gap-left: var(--card-gap);
+}
+
+.agy-sheet[data-side-panel-docked] [data-main-content-body] {
+  --card-gap-right: 0px;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.agy-sheet[data-side-panel-docked] [data-side-panel-body] {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.grid-b-main-scroll {
+  width: 100%;
+  height: 793px;
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 16px;
+}
+
+/* Composer dock + Turbo preset button (geometry.json[795,871]) */
+.grid-b-composer-dock {
+  position: relative;
+  width: 100%;
+  height: 142px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  background-color: var(--background);
+}
+
+.grid-b-turbo-btn {
+  position: absolute;
+  left: 1050.3px;
+  top: 83px;
+  width: 78.7px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 9999px;
+  border: 1px solid var(--card-border);
+  background-color: var(--secondary);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.grid-b-turbo-btn:hover {
+  background-color: var(--sidebar-secondary);
+}
+
+/* Aux / Side Panel matching stock off-right slide position (geometry.json[884,889,890,891]) */
+.grid-b-aux-pane {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  width: 628.8px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--shell-canvas);
+  transition: transform 260ms var(--ease-expo-out);
+}
+
+.grid-b-aux-pane[data-open="true"] {
+  position: relative;
+  left: 0;
+  width: var(--aux-pane-width);
+  flex-shrink: 0;
+}
+
+[data-side-panel-strip="true"] {
+  position: relative;
+  height: 40px;
+  width: 100%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+[data-testid="side-panel-tab-strip-scroller"] {
+  position: absolute;
+  left: 6px;
+  top: 15.5px;
+  width: 0px;
+  height: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.grid-b-sheet-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: clip;
+  z-index: 20;
+}
+
+/* Top floating clusters (geometry.json[894,899,909,911]) */
+.grid-b-top-left-cluster {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 159.6px;
+  height: 40px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+}
+
+.grid-b-wordmark {
+  position: absolute;
+  left: 16px;
+  top: 10px;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.grid-b-sidebar-toggle {
+  position: absolute;
+  left: 99.6px;
+  top: 6px;
+}
+
+.grid-b-top-right-cluster {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 36px;
+  height: 40px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  background-color: var(--shell-canvas);
+}
+
+.grid-b-aux-toggle {
+  position: absolute;
+  left: 0;
+  top: 6px;
+}
+
+/* Conditional N-Z containers (hidden on initial Home snapshot -> 0,0,0,0 matching C) */
+.grid-b-conditional {
+  display: none;
+}
+
+.grid-b-conditional[data-visible="true"] {
+  display: flex;
+}

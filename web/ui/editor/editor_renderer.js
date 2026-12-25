@@ -1,0 +1,631 @@
+/*
+ * CantSeeGravity Editor, Diff & File Viewer Renderer (web/ui/editor/editor_renderer.js).
+ *
+ * Rebuilds the real Antigravity surfaces grounded in parity/reverse/bundles/main.js:
+ *   - Side panel tab strip (data-side-panel-strip, data-active-tab-id, side-panel-tab-strip-scroller)
+ *   - File tree (sidePanelV2/fileTreeTab @2633416 + ConversationFiles)
+ *   - Breadcrumb (nav[aria-label="Breadcrumb"], live.css @136556)
+ *   - Review/TurnDiff toolbar (Search, Split/Unified renderSideBySide, Ignore Whitespace, Word Wrap, Expand/Collapse All)
+ *   - Diff rows & gutter (Wdc @5620265, YP @5621563, bec/cec/dec @5621895..5623715, eec @5625035, wec @5633900)
+ *   - Code viewer & shared inline diff card (compatible with @ui-chat .csg-codeblock)
+ *
+ * 1:1 DOM ID & event action contract with src/uikit/editor/csg_uikit_editor.c.
+ * Zero external dependencies.
+ */
+(function (root) {
+  'use strict';
+
+  var E = root.CsgDiffEngine;
+
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function renderTokensHtml(line, lang) {
+    var toks = E.tokenizeLine(line, lang);
+    var out = '';
+    for (var i = 0; i < toks.length; i++) {
+      var t = toks[i];
+      if (t.type) out += '<span class="' + t.type + '">' + escHtml(t.text) + '</span>';
+      else out += escHtml(t.text);
+    }
+    return out || '&#8203;';
+  }
+
+  function renderIntraLineHtml(intraDiff, side, lang) {
+    if (!intraDiff) return null;
+    var isOrig = side === 'original';
+    var out = '';
+    for (var i = 0; i < intraDiff.length; i++) {
+      var seg = intraDiff[i];
+      if (isOrig && seg.added) continue;
+      if (!isOrig && seg.removed) continue;
+      var inner = renderTokensHtml(seg.text, lang);
+      if (isOrig && seg.removed) {
+        out += '<span class="csg-tok-removed">' + inner + '</span>';
+      } else if (!isOrig && seg.added) {
+        out += '<span class="csg-tok-added">' + inner + '</span>';
+      } else {
+        out += inner;
+      }
+    }
+    return out || '&#8203;';
+  }
+
+  /* Gutter cell verbatim from main.js @5620265 (Wdc) */
+  function renderGutterHtml(lineNumberWidth, lineNumber, side, gutterId) {
+    var strip = side
+      ? '<span data-gutter-strip="true" aria-hidden="true" class="csg-gutter-strip csg-gutter-strip--' + side + '"></span>'
+      : '';
+    var num = lineNumber != null ? '<span class="text-right">' + lineNumber + '</span>' : '';
+    var idAttr = gutterId ? ' id="' + gutterId + '"' : '';
+    var actionAttr = side ? ' data-action="editor.diff.comment_line"' : '';
+    return '<span' + idAttr + actionAttr + ' data-gutter-diff="true"' +
+      (side ? ' data-gutter-side="' + side + '"' : '') +
+      ' class="csg-gutter text-editorLineNumber-foreground" style="width:' + lineNumberWidth + '">' +
+      num + strip + '</span>';
+  }
+
+  /* Render a single file diff card (used both in Review pane and inside @ui-chat messages) */
+  function renderDiffCardHtml(fileDiff, opts) {
+    var renderSideBySide = !!(opts && opts.renderSideBySide);
+    var wordWrap = opts && opts.wordWrap !== undefined ? !!opts.wordWrap : true;
+    var expandAll = !!(opts && opts.expandAll);
+    var collapsed = !!(opts && opts.collapsed);
+    var expansionState = (opts && opts.expansionState) || {};
+    var compact = !!(opts && opts.compact);
+    var fileIdx = (opts && opts.fileIndex) || 0;
+    var isPrimary = fileIdx === 0 && !compact;
+
+    var blocks = E.buildDiffBlocks(fileDiff.chunks, renderSideBySide);
+    var rows = E.buildVisibleRows(blocks, expansionState, expandAll);
+    var lw = fileDiff.lineNumberWidth;
+    var lang = fileDiff.language;
+    var wrapCls = wordWrap ? 'csg-wrap-on' : 'csg-wrap-off';
+
+    var seenCtx = false;
+    var seenDel = false;
+    var seenAdd = false;
+    var seenExp = false;
+
+    var bodyHtml = '';
+    if (!collapsed) {
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        if (r.type === 'expansion_banner') {
+          var firstExp = isPrimary && !seenExp;
+          if (firstExp) seenExp = true;
+          bodyHtml += '<div' + (firstExp ? ' id="csg-diff-expand-0"' : '') + ' class="csg-expand-banner">' +
+            '<div class="csg-expand-rule"></div>' +
+            '<div class="csg-expand-controls">' +
+            '<button' + (firstExp ? ' id="csg-diff-expand-all-0"' : '') + ' class="csg-expand-btn" data-action="editor.diff.expand_context_all" data-file="' + fileIdx + '" data-block="' + r.blockIndex + '">' +
+            r.collapsedCount + ' hidden lines</button>' +
+            (r.collapsedCount >= 10
+              ? '<button' + (firstExp ? ' id="csg-diff-expand-top-0"' : '') + ' class="csg-expand-btn" data-action="editor.diff.expand_context_top10" data-file="' + fileIdx + '" data-block="' + r.blockIndex + '">+10 &#9650;</button>' +
+                '<button class="csg-expand-btn" data-action="editor.diff.expand_context_bot10" data-file="' + fileIdx + '" data-block="' + r.blockIndex + '">+10 &#9660;</button>'
+              : '') +
+            '</div></div>';
+          continue;
+        }
+
+        if (renderSideBySide) {
+          if (r.type === 'context') {
+            var ctxHtml = renderTokensHtml(r.text, lang);
+            bodyHtml += '<div class="csg-split-row" data-diff-type="2">' +
+              '<div class="csg-split-half csg-split-half--orig code-line">' +
+                renderGutterHtml(lw, r.originalLineNumber, null, null) +
+                '<div class="csg-line-cell">' + ctxHtml + '</div></div>' +
+              '<div class="csg-split-half code-line">' +
+                renderGutterHtml(lw, r.modifiedLineNumber, null, null) +
+                '<div class="csg-line-cell">' + ctxHtml + '</div></div></div>';
+          } else if (r.type === 'removed') {
+            bodyHtml += '<div class="csg-split-row" data-diff-type="1">' +
+              '<div class="csg-split-half csg-split-half--orig code-line">' +
+                renderGutterHtml(lw, r.originalLineNumber, 'original', null) +
+                '<div class="csg-line-cell csg-row-removed--full">' + renderTokensHtml(r.text, lang) + '</div></div>' +
+              '<div class="csg-split-half code-line" data-empty-line="true">' +
+                renderGutterHtml(lw, null, null, null) +
+                '<div class="csg-line-cell"></div></div></div>';
+          } else if (r.type === 'added') {
+            bodyHtml += '<div class="csg-split-row" data-diff-type="0">' +
+              '<div class="csg-split-half csg-split-half--orig code-line" data-empty-line="true">' +
+                renderGutterHtml(lw, null, null, null) +
+                '<div class="csg-line-cell"></div></div>' +
+              '<div class="csg-split-half code-line">' +
+                renderGutterHtml(lw, r.modifiedLineNumber, 'modified', null) +
+                '<div class="csg-line-cell csg-row-added--full">' + renderTokensHtml(r.text, lang) + '</div></div></div>';
+          } else if (r.type === 'modified') {
+            var hasIntra = !!r.intraDiff;
+            var oHtml = hasIntra ? renderIntraLineHtml(r.intraDiff, 'original', lang) : renderTokensHtml(r.originalLine, lang);
+            var mHtml = hasIntra ? renderIntraLineHtml(r.intraDiff, 'modified', lang) : renderTokensHtml(r.modifiedLine, lang);
+            bodyHtml += '<div class="csg-split-row" data-diff-type="3">' +
+              '<div class="csg-split-half csg-split-half--orig code-line">' +
+                renderGutterHtml(lw, r.originalLineNumber, 'original', null) +
+                '<div class="csg-line-cell ' + (hasIntra ? 'csg-row-removed' : 'csg-row-removed--full') + '">' + oHtml + '</div></div>' +
+              '<div class="csg-split-half code-line">' +
+                renderGutterHtml(lw, r.modifiedLineNumber, 'modified', null) +
+                '<div class="csg-line-cell ' + (hasIntra ? 'csg-row-added' : 'csg-row-added--full') + '">' + mHtml + '</div></div></div>';
+          }
+        } else {
+          /* Unified diff view */
+          if (r.type === 'context') {
+            var fCtx = isPrimary && !seenCtx;
+            if (fCtx) seenCtx = true;
+            bodyHtml += '<div' + (fCtx ? ' id="csg-diff-row-ctx-0"' : '') + ' class="code-line" data-diff-type="2">' +
+              renderGutterHtml(lw, r.modifiedLineNumber, null, fCtx ? 'csg-gutter-ctx-0' : null) +
+              '<div' + (fCtx ? ' id="csg-line-ctx-0"' : '') + ' class="csg-line-cell">' + renderTokensHtml(r.text, lang) + '</div></div>';
+          } else if (r.type === 'removed') {
+            var fDel = isPrimary && !seenDel;
+            if (fDel) seenDel = true;
+            bodyHtml += '<div' + (fDel ? ' id="csg-diff-row-del-0"' : '') + ' class="code-line csg-diff-line is-del" data-diff-type="1" data-side="original">' +
+              renderGutterHtml(lw, r.originalLineNumber, 'original', fDel ? 'csg-gutter-del-0' : null) +
+              '<div' + (fDel ? ' id="csg-line-del-0"' : '') + ' class="csg-line-cell csg-row-removed--full">' + renderTokensHtml(r.text, lang) + '</div></div>';
+          } else if (r.type === 'added') {
+            var fAdd = isPrimary && !seenAdd;
+            if (fAdd) seenAdd = true;
+            bodyHtml += '<div' + (fAdd ? ' id="csg-diff-row-add-0"' : '') + ' class="code-line csg-diff-line is-add" data-diff-type="0" data-side="modified">' +
+              renderGutterHtml(lw, r.modifiedLineNumber, 'modified', fAdd ? 'csg-gutter-add-0' : null) +
+              '<div' + (fAdd ? ' id="csg-line-add-0"' : '') + ' class="csg-line-cell csg-row-added--full">' + renderTokensHtml(r.text, lang) + '</div></div>';
+          } else if (r.type === 'modified') {
+            var hasIn = !!r.intraDiff;
+            var origH = hasIn ? renderIntraLineHtml(r.intraDiff, 'original', lang) : renderTokensHtml(r.originalLine, lang);
+            var modH = hasIn ? renderIntraLineHtml(r.intraDiff, 'modified', lang) : renderTokensHtml(r.modifiedLine, lang);
+            var fModDel = isPrimary && !seenDel;
+            if (fModDel) seenDel = true;
+            var fModAdd = isPrimary && !seenAdd;
+            if (fModAdd) seenAdd = true;
+            bodyHtml += '<div' + (fModDel ? ' id="csg-diff-row-del-0"' : '') + ' class="code-line csg-diff-line is-del" data-diff-type="1" data-side="original">' +
+              renderGutterHtml(lw, r.originalLineNumber, 'original', fModDel ? 'csg-gutter-del-0' : null) +
+              '<div' + (fModDel ? ' id="csg-line-del-0"' : '') + ' class="csg-line-cell ' + (hasIn ? 'csg-row-removed' : 'csg-row-removed--full') + '">' + origH + '</div></div>';
+            bodyHtml += '<div' + (fModAdd ? ' id="csg-diff-row-add-0"' : '') + ' class="code-line csg-diff-line is-add" data-diff-type="0" data-side="modified">' +
+              renderGutterHtml(lw, r.modifiedLineNumber, 'modified', fModAdd ? 'csg-gutter-add-0' : null) +
+              '<div' + (fModAdd ? ' id="csg-line-add-0"' : '') + ' class="csg-line-cell ' + (hasIn ? 'csg-row-added' : 'csg-row-added--full') + '">' + modH + '</div></div>';
+          }
+        }
+      }
+    }
+
+    var badge = '<span class="csg-tree-badge csg-tree-badge--' + fileDiff.status + '">' + fileDiff.status + '</span>';
+    return '<article' + (isPrimary ? ' id="csg-diff-file-0"' : '') + ' class="csg-diff-card csg-diff-file ' + wrapCls + '" data-file-uri="' + escHtml(fileDiff.uri) + '">' +
+      '<header' + (isPrimary ? ' id="csg-diff-file-hdr-0"' : '') + ' class="csg-diff-card-hdr csg-diff-file-hdr">' +
+        '<button' + (isPrimary ? ' id="csg-diff-file-toggle-0"' : '') + ' class="csg-ed-toolbtn" style="border:0;padding-left:2px" data-action="editor.diff.toggle_file" data-file="' + fileIdx + '">' +
+          '<span>' + (collapsed ? '&#9656;' : '&#9662;') + '</span> ' + badge +
+          ' <span style="font-family:var(--editor-font-family);color:var(--foreground)">' + escHtml(fileDiff.uri) + '</span>' +
+        '</button>' +
+        '<div' + (isPrimary ? ' id="csg-diff-file-meta-0"' : '') + ' style="display:flex;align-items:center;gap:8px">' +
+          '<span class="csg-stat-add">+' + fileDiff.stats.additions + '</span>' +
+          '<span class="csg-stat-del">-' + fileDiff.stats.deletions + '</span>' +
+          '<span' + (isPrimary ? ' id="csg-diff-lang-0"' : '') + ' class="csg-lang-chip csg-code-lang">' + escHtml(lang) + '</span>' +
+          (!compact ? '<button class="csg-ed-toolbtn" data-action="editor.tree.open_file" data-uri="' + escHtml(fileDiff.uri) + '">Open</button>' : '') +
+          '<button' + (isPrimary ? ' id="csg-diff-copy-0"' : '') + ' class="csg-ed-toolbtn csg-code-copy" data-action="editor.code.copy" data-file="' + fileIdx + '">Copy</button>' +
+        '</div>' +
+      '</header>' +
+      (collapsed ? '' : '<div class="csg-code-scroll csg-diff-hunk">' + bodyHtml + '</div>') +
+    '</article>';
+  }
+
+  /* Render a standalone read-only code viewer with line numbers, breadcrumb, language chip & copy */
+  function renderCodeViewerHtml(file, opts) {
+    var wordWrap = opts && opts.wordWrap !== undefined ? !!opts.wordWrap : false;
+    var lines = String(file.modifiedContent || '').split('\n');
+    var lw = Math.max(2, String(lines.length).length) + 'ch';
+    var lang = file.language || E.detectLanguage(file.uri);
+    var wrapCls = wordWrap ? 'csg-wrap-on' : 'csg-wrap-off';
+
+    var rowsHtml = '';
+    for (var i = 0; i < lines.length; i++) {
+      rowsHtml += '<div class="code-line">' +
+        renderGutterHtml(lw, i + 1, null, null) +
+        '<div class="csg-line-cell">' + renderTokensHtml(lines[i], lang) + '</div></div>';
+    }
+
+    return '<div class="csg-codeblock ' + wrapCls + '" style="margin:12px">' +
+      '<div class="csg-diff-card-hdr">' +
+        '<div style="display:flex;align-items:center;gap:8px">' +
+          '<span class="csg-lang-chip csg-code-lang">' + escHtml(lang) + '</span>' +
+          '<span style="font-size:12px;color:var(--muted-foreground)">' + lines.length + ' lines</span>' +
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:6px">' +
+          '<button class="csg-ed-toolbtn" data-action="editor.view.toggle_word_wrap" aria-pressed="' + wordWrap + '">Word Wrap</button>' +
+          '<button class="csg-ed-toolbtn csg-code-copy" data-action="editor.code.copy">Copy</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="csg-code-scroll" style="padding:6px 0">' + rowsHtml + '</div>' +
+    '</div>';
+  }
+
+  /* Demo TurnDiff payload matching cortex_pb.TrajectoryFileDiff shape */
+  var SAMPLE_TURN_DIFFS = [
+    {
+      uri: 'src/web/csg_uikit.h',
+      isArtifactFile: false,
+      hasModelEdited: true,
+      originalContent: [
+        '#ifndef CSG_UIKIT_H',
+        '#define CSG_UIKIT_H',
+        '',
+        '#include <stddef.h>',
+        '#include <stdint.h>',
+        '',
+        '/* Shared static-const descriptor ABI */',
+        '/* Zero heap allocation, zero idle timers */',
+        '/* Consumed by csg_vdom_mount_surface() */',
+        '/* Layout rects grounded in geometry.json */',
+        '/* Token values grounded in custom_properties.json */',
+        '/* Event masks match csg_dom_event_type_t */',
+        '/* Verified under -O3 -DNDEBUG -Wpedantic */',
+        '/* Keep struct alignment deterministic */',
+        '/* End header preamble */',
+        '',
+        'typedef struct csg_uikit_node {',
+        '    uint16_t id;',
+        '    uint16_t parent_id;',
+        '    const char *tag;',
+        '    const char *classes;',
+        '    const char *text;',
+        '    float x;',
+        '    float y;',
+        '    float w;',
+        '    float h;',
+        '} csg_uikit_node_t;',
+        '',
+        'typedef struct csg_uikit_token {',
+        '    const char *css_var;',
+        '    const char *value;',
+        '} csg_uikit_token_t;',
+        '',
+        'typedef struct csg_uikit_surface {',
+        '    const char *name;',
+        '    const csg_uikit_node_t *nodes;',
+        '    size_t node_count;',
+        '} csg_uikit_surface_t;',
+        '',
+        '#endif /* CSG_UIKIT_H */'
+      ].join('\n'),
+      modifiedContent: [
+        '#ifndef CSG_UIKIT_H',
+        '#define CSG_UIKIT_H',
+        '',
+        '#include <stddef.h>',
+        '#include <stdint.h>',
+        '',
+        '/* Shared static-const descriptor ABI */',
+        '/* Zero heap allocation, zero idle timers */',
+        '/* Consumed by csg_vdom_mount_surface() */',
+        '/* Layout rects grounded in geometry.json */',
+        '/* Token values grounded in custom_properties.json */',
+        '/* Event masks match csg_dom_event_type_t */',
+        '/* Verified under -O3 -DNDEBUG -Wpedantic */',
+        '/* Keep struct alignment deterministic */',
+        '/* End header preamble */',
+        '',
+        'typedef struct csg_uikit_node {',
+        '    uint16_t    id;',
+        '    uint16_t    parent_id;',
+        '    const char *tag;',
+        '    const char *dom_id;',
+        '    const char *classes;',
+        '    const char *text;',
+        '    float       x;',
+        '    float       y;',
+        '    float       w;',
+        '    float       h;',
+        '    uint16_t    event_id;',
+        '    uint8_t     event_mask;',
+        '} csg_uikit_node_t;',
+        '',
+        'typedef struct csg_uikit_token {',
+        '    const char *css_var;',
+        '    const char *value;',
+        '} csg_uikit_token_t;',
+        '',
+        'typedef struct csg_uikit_event_binding {',
+        '    uint16_t    event_id;',
+        '    const char *dom_event;',
+        '    const char *action_name;',
+        '} csg_uikit_event_binding_t;',
+        '',
+        'typedef struct csg_uikit_surface {',
+        '    const char                      *name;',
+        '    const csg_uikit_node_t          *nodes;',
+        '    size_t                           node_count;',
+        '    const csg_uikit_token_t         *tokens;',
+        '    size_t                           token_count;',
+        '    const csg_uikit_event_binding_t *events;',
+        '    size_t                           event_count;',
+        '} csg_uikit_surface_t;',
+        '',
+        '#endif /* CSG_UIKIT_H */'
+      ].join('\n')
+    },
+    {
+      uri: 'src/uikit/editor/csg_uikit_editor.c',
+      isArtifactFile: false,
+      hasModelEdited: true,
+      originalContent: '',
+      modifiedContent: [
+        '#include "csg_uikit_editor.h"',
+        '',
+        'static const csg_uikit_token_t k_editor_tokens[] = {',
+        '    { "--editor-diff-inserted-line-background", "#1e863829" },',
+        '    { "--editor-diff-removed-line-background",  "#ff00001f" },',
+        '    { "--editor-line-number-foreground",        "#636D83" }',
+        '};',
+        '',
+        'const csg_uikit_surface_t *csg_uikit_editor_surface(void) {',
+        '    return &k_diff_surface;',
+        '}'
+      ].join('\n')
+    },
+    {
+      uri: 'web/ui/editor/editor_append.css',
+      isArtifactFile: false,
+      hasModelEdited: true,
+      originalContent: [
+        ':root {',
+        '  --editor-diff-inserted-line-background: #22c55e22;',
+        '  --editor-diff-removed-line-background: #ef444422;',
+        '  --editor-line-number-foreground: #6b7280;',
+        '}'
+      ].join('\n'),
+      modifiedContent: [
+        ':root, .theme-dark {',
+        '  /* Atom One Dark verbatim from parity/reverse/bundles/main.js @2084103 */',
+        '  --editor-diff-inserted-line-background: #1e863829;',
+        '  --editor-diff-inserted-text-background: #1e86383c;',
+        '  --editor-diff-removed-line-background: #ff00001f;',
+        '  --editor-diff-removed-text-background: #ff000034;',
+        '  --editor-line-number-foreground: #636D83;',
+        '}'
+      ].join('\n')
+    }
+  ];
+
+  function mountEditorApp(container, payloads) {
+    var rawPayloads = payloads || SAMPLE_TURN_DIFFS;
+    var state = {
+      activeTab: 'review',
+      openTabs: ['review', 'files', 'src/web/csg_uikit.h'],
+      renderSideBySide: false,
+      ignoreWhitespace: false,
+      wordWrap: true,
+      findVisible: false,
+      expandAll: false,
+      theme: 'dark',
+      treeFilter: '',
+      expandedDirs: { 'src': true, 'src/web': true, 'src/uikit/editor': true, 'web/ui/editor': true },
+      collapsedFiles: {},
+      expansionStates: {}
+    };
+
+    function getDiffs() {
+      return rawPayloads.map(function (p) {
+        return E.fromTurnDiffPayload(p, { ignoreWhitespace: state.ignoreWhitespace });
+      });
+    }
+
+    function render() {
+      var diffs = getDiffs();
+      var totalAdd = 0, totalDel = 0;
+      for (var i = 0; i < diffs.length; i++) {
+        totalAdd += diffs[i].stats.additions;
+        totalDel += diffs[i].stats.deletions;
+      }
+
+      document.documentElement.classList.toggle('theme-dark', state.theme === 'dark');
+      document.documentElement.classList.toggle('theme-light', state.theme === 'light');
+
+      /* 1. Tab strip (side-panel-tab-strip-scroller) */
+      var tabsHtml = state.openTabs.map(function (tabId) {
+        var active = state.activeTab === tabId ? ' is-active' : '';
+        var label = tabId === 'review' ? 'Review (+' + totalAdd + ' -' + totalDel + ')'
+          : (tabId === 'files' ? 'Files' : tabId.split('/').pop());
+        var tabDomId = tabId === 'review' ? 'csg-tab-review'
+          : (tabId === 'files' ? 'csg-tab-files' : (tabId === 'src/web/csg_uikit.h' ? 'csg-tab-file-0' : ''));
+        var closeBtn = (tabId === 'review' || tabId === 'files')
+          ? ''
+          : '<span class="csg-aux-tab-close" data-action="editor.tab.close" data-tab="' + escHtml(tabId) + '">&times;</span>';
+        return '<button' + (tabDomId ? ' id="' + tabDomId + '"' : '') + ' class="csg-aux-tab' + active + '" data-tab-id="' + escHtml(tabId) + '" data-action="editor.tab.select" data-tab="' + escHtml(tabId) + '">' +
+          '<span>' + escHtml(label) + '</span>' + closeBtn + '</button>';
+      }).join('');
+
+      /* 2. File tree */
+      var q = state.treeFilter.trim().toLowerCase();
+      var treeHtml = '';
+      var dirs = {};
+      for (var d = 0; d < diffs.length; d++) {
+        var fd = diffs[d];
+        if (q && fd.uri.toLowerCase().indexOf(q) === -1) continue;
+        var parts = fd.uri.split('/');
+        var dir = parts.slice(0, -1).join('/') || '.';
+        if (!dirs[dir]) dirs[dir] = [];
+        dirs[dir].push(fd);
+      }
+      Object.keys(dirs).sort().forEach(function (dir) {
+        var isOpen = state.expandedDirs[dir] !== false;
+        treeHtml += '<button class="csg-tree-row" style="padding-left:8px" data-action="editor.tree.toggle_dir" data-dir="' + escHtml(dir) + '">' +
+          '<span>' + (isOpen ? '&#9662; ' : '&#9656; ') + escHtml(dir) + '</span></button>';
+        if (isOpen) {
+          dirs[dir].forEach(function (fd) {
+            var isAct = state.activeTab === fd.uri ? ' is-active' : '';
+            treeHtml += '<button class="csg-tree-row' + isAct + '" style="padding-left:22px" data-action="editor.tree.open_file" data-uri="' + escHtml(fd.uri) + '">' +
+              '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escHtml(fd.uri.split('/').pop()) + '</span>' +
+              '<span class="csg-tree-badge csg-tree-badge--' + fd.status + '">' + fd.status + '</span></button>';
+          });
+        }
+      });
+
+      /* 3. Breadcrumb */
+      var activePath = state.activeTab === 'review' ? 'cantseegravity / TurnDiff / Review' : 'cantseegravity / ' + state.activeTab.replace(/\//g, ' / ');
+      var segs = activePath.split(' / ');
+      var bcHtml = '<nav aria-label="Breadcrumb" style="display:flex;align-items:center;gap:4px">' +
+        segs.map(function (seg, idx) {
+          var isLeaf = idx === segs.length - 1;
+          return '<button class="csg-breadcrumb-seg' + (isLeaf ? ' is-leaf' : '') + '" data-action="editor.breadcrumb.navigate">' + escHtml(seg) + '</button>' +
+            (isLeaf ? '' : '<span style="color:var(--muted-foreground)">/</span>');
+        }).join('') + '</nav>';
+
+      /* 4. Main content (Review Diff or Code File Viewer) */
+      var contentHtml = '';
+      if (state.activeTab === 'review' || state.activeTab === 'files') {
+        var expandAction = state.expandAll ? 'editor.diff.collapse_all' : 'editor.diff.expand_all';
+        contentHtml = '<div id="csg-diff-toolbar" class="csg-diff-toolbar">' +
+          '<div id="csg-diff-summary" style="display:flex;align-items:center;gap:8px;font-size:12px">' +
+            '<span>' + diffs.length + ' files changed</span>' +
+            '<span class="csg-stat-add">+' + totalAdd + '</span>' +
+            '<span class="csg-stat-del">-' + totalDel + '</span>' +
+          '</div>' +
+          '<div id="csg-diff-controls" style="display:flex;align-items:center;gap:6px">' +
+            '<button id="csg-diff-btn-split" class="csg-ed-toolbtn" data-action="editor.diff.toggle_split" aria-pressed="' + state.renderSideBySide + '">' + (state.renderSideBySide ? 'Split' : 'Unified') + '</button>' +
+            '<button id="csg-diff-btn-ws" class="csg-ed-toolbtn" data-action="editor.diff.toggle_whitespace" aria-pressed="' + state.ignoreWhitespace + '">Ignore Whitespace</button>' +
+            '<button id="csg-diff-btn-wrap" class="csg-ed-toolbtn" data-action="editor.view.toggle_word_wrap" aria-pressed="' + state.wordWrap + '">Word Wrap</button>' +
+            '<button id="csg-diff-btn-find" class="csg-ed-toolbtn" data-action="editor.view.toggle_find" aria-pressed="' + state.findVisible + '">Find</button>' +
+            '<button id="csg-diff-btn-expand" class="csg-ed-toolbtn" data-action="' + expandAction + '" aria-pressed="' + state.expandAll + '">' + (state.expandAll ? 'Collapse Context' : 'Expand All') + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div id="csg-diff-scroll" style="flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px">' +
+          diffs.map(function (fd, idx) {
+            return renderDiffCardHtml(fd, {
+              fileIndex: idx,
+              renderSideBySide: state.renderSideBySide,
+              wordWrap: state.wordWrap,
+              expandAll: state.expandAll,
+              collapsed: !!state.collapsedFiles[idx],
+              expansionState: state.expansionStates[idx] || {}
+            });
+          }).join('') +
+        '</div>';
+      } else {
+        var activeFile = diffs.find(function (f) { return f.uri === state.activeTab; }) || diffs[0];
+        contentHtml = '<div id="csg-diff-scroll" style="flex:1 1 auto;min-height:0;overflow-y:auto">' +
+          renderCodeViewerHtml(activeFile, { wordWrap: state.wordWrap }) +
+        '</div>';
+      }
+
+      container.innerHTML =
+        '<div class="csg-editor-shell">' +
+          '<div id="csg-editor-tabstrip" class="csg-editor-tabstrip" data-side-panel-strip="true" data-active-tab-id="' + escHtml(state.activeTab) + '">' +
+            '<div id="side-panel-tab-strip-scroller" style="display:flex;align-items:center;gap:2px;overflow-x:auto">' + tabsHtml + '</div>' +
+            '<div style="display:flex;align-items:center;gap:6px">' +
+              '<button class="csg-ed-toolbtn" data-action="editor.theme.toggle">' + (state.theme === 'dark' ? 'Dark (One Dark)' : 'Light (One Light)') + '</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="csg-editor-main">' +
+            '<aside class="csg-file-tree">' +
+              '<div style="padding:8px;border-bottom:1px solid var(--border)">' +
+                '<input class="csg-file-tree-filter" data-action="editor.tree.filter" type="text" placeholder="Filter files..." value="' + escHtml(state.treeFilter) + '" />' +
+              '</div>' +
+              '<div style="flex:1 1 auto;overflow-y:auto;padding:6px">' + treeHtml + '</div>' +
+            '</aside>' +
+            '<div id="csg-editor-diff-body" class="csg-editor-pane">' +
+              '<div class="csg-breadcrumb-bar">' + bcHtml + '</div>' +
+              contentHtml +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      /* Bind filter input */
+      var filterEl = container.querySelector('.csg-file-tree-filter');
+      if (filterEl) {
+        filterEl.addEventListener('input', function (ev) {
+          state.treeFilter = ev.target.value;
+          render();
+          var nextFilter = container.querySelector('.csg-file-tree-filter');
+          if (nextFilter) {
+            nextFilter.focus();
+            nextFilter.setSelectionRange(state.treeFilter.length, state.treeFilter.length);
+          }
+        });
+      }
+    }
+
+    container.addEventListener('click', function (ev) {
+      var btn = ev.target.closest('[data-action]');
+      if (!btn) return;
+      var act = btn.getAttribute('data-action');
+      var diffs = getDiffs();
+
+      if (act === 'editor.tab.select') {
+        state.activeTab = btn.getAttribute('data-tab');
+      } else if (act === 'editor.tab.close') {
+        ev.stopPropagation();
+        var t = btn.getAttribute('data-tab');
+        state.openTabs = state.openTabs.filter(function (x) { return x !== t; });
+        if (state.activeTab === t) state.activeTab = 'review';
+      } else if (act === 'editor.tree.open_file') {
+        var uri = btn.getAttribute('data-uri');
+        if (state.openTabs.indexOf(uri) === -1) state.openTabs.push(uri);
+        state.activeTab = uri;
+      } else if (act === 'editor.tree.toggle_dir') {
+        var dir = btn.getAttribute('data-dir');
+        state.expandedDirs[dir] = state.expandedDirs[dir] === false;
+      } else if (act === 'editor.diff.toggle_split') {
+        state.renderSideBySide = !state.renderSideBySide;
+      } else if (act === 'editor.diff.toggle_whitespace') {
+        state.ignoreWhitespace = !state.ignoreWhitespace;
+      } else if (act === 'editor.view.toggle_word_wrap') {
+        state.wordWrap = !state.wordWrap;
+      } else if (act === 'editor.view.toggle_find') {
+        state.findVisible = !state.findVisible;
+      } else if (act === 'editor.diff.expand_all') {
+        state.expandAll = true;
+      } else if (act === 'editor.diff.collapse_all') {
+        state.expandAll = false;
+      } else if (act === 'editor.theme.toggle') {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      } else if (act === 'editor.diff.toggle_file') {
+        var fi = Number(btn.getAttribute('data-file'));
+        state.collapsedFiles[fi] = !state.collapsedFiles[fi];
+      } else if (act === 'editor.diff.expand_context_all' || act === 'editor.diff.expand_context_top10' || act === 'editor.diff.expand_context_bot10') {
+        var fIdx = Number(btn.getAttribute('data-file'));
+        var bIdx = Number(btn.getAttribute('data-block'));
+        var fExp = state.expansionStates[fIdx] || (state.expansionStates[fIdx] = {});
+        var cur = fExp[bIdx] || { top: E.DEFAULT_CONTEXT, bottom: E.DEFAULT_CONTEXT };
+        if (act === 'editor.diff.expand_context_all') fExp[bIdx] = { top: 1e9, bottom: 0 };
+        else if (act === 'editor.diff.expand_context_top10') fExp[bIdx] = { top: cur.top + E.EXPAND_STEP, bottom: cur.bottom };
+        else if (act === 'editor.diff.expand_context_bot10') fExp[bIdx] = { top: cur.top, bottom: cur.bottom + E.EXPAND_STEP };
+      } else if (act === 'editor.code.copy') {
+        var fileAttr = btn.getAttribute('data-file');
+        var text = '';
+        if (fileAttr != null) {
+          var fd = diffs[Number(fileAttr)];
+          text = fd ? fd.modifiedContent : '';
+        } else {
+          var af = diffs.find(function (f) { return f.uri === state.activeTab; });
+          text = af ? af.modifiedContent : '';
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(function () {});
+        }
+        btn.textContent = 'Copied';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1200);
+        return;
+      } else if (act === 'editor.breadcrumb.navigate' || act === 'editor.diff.comment_line') {
+        return;
+      }
+      render();
+    });
+
+    render();
+    return { render: render, state: state };
+  }
+
+  /* Public API (also consumable by @ui-chat for inline message diffs) */
+  root.CsgEditorSurface = {
+    mount: mountEditorApp,
+    renderDiffCardHtml: renderDiffCardHtml,
+    renderCodeViewerHtml: renderCodeViewerHtml,
+    SAMPLE_TURN_DIFFS: SAMPLE_TURN_DIFFS
+  };
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', function () {
+      var el = document.getElementById('csg-editor-diff-panel');
+      if (el) mountEditorApp(el, SAMPLE_TURN_DIFFS);
+    });
+  }
+}(typeof globalThis !== 'undefined' ? globalThis : this));

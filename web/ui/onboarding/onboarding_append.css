@@ -1,0 +1,399 @@
+/*
+ * Hand-written append stylesheet for web/ui/onboarding/.
+ * Zero npm/npx, zero PostCSS, zero bundler.
+ *
+ * Grounded in:
+ *   - parity/css/custom_properties.json (Stock Dark resolved tokens)
+ *   - parity/css/stylesheets/compiled_tailwind.css (.onboarding-shell, .banked-vault-card, .surface-glass)
+ *   - parity/dom/geometry.json (el[803..816] Holiday reset gift banner)
+ *   - parity/dom/menus/diffs/08_settings_modal.json (Interface Layout cards, Account card)
+ *   - parity/dom/menus/05_model_picker.json (View Usage menu)
+ */
+
+:root,
+body[data-agy-theme="stock-dark"] {
+  color-scheme: dark;
+  --background: #070708;
+  --color-background: #070708;
+  --foreground: #FFFFFF;
+  --primary: #2F71E3;
+  --primary-foreground: #FFFFFF;
+  --secondary: rgb(255 255 255 / 0.075);
+  --secondary-foreground: #BCBDC6;
+  --muted: rgb(255 255 255 / 0.042);
+  --muted-foreground: #87888F;
+  --placeholder: #636470;
+  --border: rgb(255 255 255 / 0.06);
+  --card: #131317;
+  --card-border: rgb(255 255 255 / 0.08);
+  --sidebar: #111114;
+  --glass: #131317;
+  --glass-border: rgb(255 255 255 / 0.085);
+  --glass-highlight: rgb(255 255 255 / 0.085);
+  --glass-shadow: 0 12px 32px rgb(0 0 0 / 0.48);
+  --cta: #007acc;
+  --cta-foreground: #ffffff;
+  --scrim: rgb(0 0 0 / 0.64);
+  --error: #de5555;
+  --warning: #f3c949;
+  --link: #6a9fcb;
+  --success: #7aae66;
+  --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --font-sans: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --intro-content: 520ms;
+  --intro-content-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --intro-card-at: 80ms;
+  --intro-footer-at: 140ms;
+  --nux-radius-md: 12px;
+}
+
+body[data-agy-theme="stock-light"] {
+  color-scheme: light;
+  --background: #F7F7F9;
+  --color-background: #F7F7F9;
+  --foreground: #111114;
+  --primary: #2F71E3;
+  --primary-foreground: #FFFFFF;
+  --secondary: rgb(0 0 0 / 0.06);
+  --secondary-foreground: #3C3D44;
+  --muted: rgb(0 0 0 / 0.035);
+  --muted-foreground: #636470;
+  --border: rgb(0 0 0 / 0.08);
+  --card: #FFFFFF;
+  --card-border: rgb(0 0 0 / 0.1);
+  --sidebar: #EFEFF2;
+  --glass: #FFFFFF;
+  --glass-border: rgb(0 0 0 / 0.09);
+  --glass-highlight: rgb(255 255 255 / 0.7);
+  --glass-shadow: 0 12px 32px rgb(0 0 0 / 0.12);
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 350;
+  line-height: 20px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Top surface switcher bar for inspecting all onboarding/update/telemetry/usage surfaces */
+.csg-onb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 40px;
+  padding: 0 14px;
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--border);
+}
+
+.csg-onb-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.csg-onb-tab {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--secondary-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.csg-onb-tab:hover {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+
+.csg-onb-tab[aria-selected="true"] {
+  background: var(--secondary);
+  border-color: var(--card-border);
+  color: var(--foreground);
+}
+
+/* Provenance badge (CAPTURED vs DESIGN) */
+.csg-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.csg-badge-captured {
+  background: rgb(122 174 102 / 0.16);
+  color: var(--success);
+  border: 1px solid rgb(122 174 102 / 0.35);
+}
+
+.csg-badge-design {
+  background: rgb(243 201 73 / 0.14);
+  color: var(--warning);
+  border: 1px solid rgb(243 201 73 / 0.32);
+}
+
+/* Main stage */
+.csg-onb-stage {
+  min-height: calc(100dvh - 40px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 32px 20px 48px;
+  box-sizing: border-box;
+}
+
+/* Onboarding shell (.onboarding-shell from compiled_tailwind.css) */
+.onboarding-shell {
+  width: 100%;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.onboarding-shell,
+.onboarding-shell .entrance-title,
+.onboarding-shell .entrance-auth-panel,
+.onboarding-shell .entrance-body {
+  animation: none !important;
+  transform: none !important;
+}
+
+.csg-step-rail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.csg-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.csg-step-pill[data-active="true"] {
+  background: rgb(47 113 227 / 0.18);
+  border-color: var(--primary);
+  color: var(--foreground);
+}
+
+.csg-step-card {
+  width: 100%;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  padding: 28px;
+  box-sizing: border-box;
+}
+
+/* Interface Layout cards matching parity/dom/menus/diffs/08_settings_modal.json (306x112 each, 624x112 group) */
+.csg-layout-radiogroup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 306px));
+  gap: 12px;
+  width: 100%;
+  max-width: 624px;
+  margin: 0 auto;
+}
+
+.csg-layout-card {
+  min-height: 112px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  background: var(--muted);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  box-sizing: border-box;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.csg-layout-card[aria-checked="true"] {
+  border-color: var(--primary);
+  background: rgb(47 113 227 / 0.1);
+  box-shadow: 0 0 0 1px rgb(47 113 227 / 0.45);
+}
+
+/* Holiday Reset Gift banner matching parity/dom/geometry.json[803..816] (740x104) */
+.csg-holiday-banner {
+  width: 740px;
+  max-width: 100%;
+  min-height: 104px;
+  padding: 15px 17px 14px;
+  box-sizing: border-box;
+  border-radius: 16px 16px 0 0;
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  background: var(--card);
+  color: var(--foreground);
+}
+
+/* Update Nudge pill matching parity/reverse/bundles/main.js manual-update-button */
+.csg-update-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 11px;
+  font-weight: 500;
+  border: 0;
+  cursor: pointer;
+}
+
+/* Settings row / toggle styling */
+.csg-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.csg-switch {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 9999px;
+  border: 0;
+  background: var(--secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 150ms ease;
+}
+
+.csg-switch[aria-checked="true"] {
+  background: var(--primary);
+}
+
+.csg-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  transition: transform 150ms ease;
+}
+
+.csg-switch[aria-checked="true"]::after {
+  transform: translateX(16px);
+}
+
+/* Account card matching parity/dom/menus/diffs/08_settings_modal.json (208x48) */
+.csg-account-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 208px;
+  min-height: 48px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--card-border);
+  background: var(--muted);
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.csg-account-card[data-primary="true"] {
+  border-color: var(--primary);
+  background: rgb(47 113 227 / 0.1);
+}
+
+/* Banked resets vault card (.banked-vault-card) */
+.banked-vault-card {
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  background: color-mix(in srgb, var(--primary) 10%, var(--card));
+}
+
+.csg-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 0;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.csg-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.csg-btn-secondary:hover {
+  background: var(--secondary);
+}
+
+.csg-provenance-foot {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--muted-foreground);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

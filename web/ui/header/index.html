@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en" class="dark" data-agy-tabbar-enabled="1" data-agy-tabbar-pos="top" data-agy-sidebar-visible="1">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Antigravity - Workbench Top Tab Strip &amp; Header</title>
+  <link rel="stylesheet" href="./css/compiled_tailwind.css" />
+  <link rel="stylesheet" href="./css/jetbox.css" />
+  <link rel="stylesheet" href="./css/live.css" />
+  <link rel="stylesheet" href="./header_append.css" />
+</head>
+<body data-agy-theme="dark" data-csg-destination="Home">
+  <div id="workbench-header-root" class="csg-header-workbench agy-shell">
+    <!-- Row 1: Top full-width browser tab strip (13 real pill tabs + circular + + window controls) -->
+    <div id="agy-browser-tabstrip" class="agy-tabstrip agy-tabstrip--top" role="region" aria-label="Open conversations">
+      <div id="agy-tabstrip-viewport" class="agy-tabstrip-viewport">
+        <div id="agy-tabstrip-tabs" class="agy-tabstrip-tabs" role="tablist"></div>
+        <button type="button" class="agy-tabstrip-new" id="tabstrip-new-tab-button" data-testid="tabstrip-new-tab-button" aria-label="New Tab" title="New Tab">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z"></path></svg>
+        </button>
+      </div>
+      <div class="agy-tabstrip-actions">
+        <div id="custom-window-controls" class="agy-tabstrip-wincontrols" data-testid="custom-window-controls" aria-label="Window controls">
+          <button type="button" id="window-control-minimize" class="agy-tabstrip-winbtn" data-testid="window-control-minimize" aria-label="Minimize"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2 6h8"/></svg></button>
+          <button type="button" id="window-control-maximize" class="agy-tabstrip-winbtn" data-testid="window-control-maximize" aria-label="Maximize"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="2.5" y="2.5" width="7" height="7" rx="1"/></svg></button>
+          <button type="button" id="window-control-close" class="agy-tabstrip-winbtn agy-tabstrip-winbtn--close" data-testid="window-control-close" aria-label="Close"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M3 3l6 6M9 3L3 9"/></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 2: 40px Header row -->
+    <header id="workbench-header" class="csg-header-bar-row csg-window-drag-region" role="banner">
+      <div class="csg-top-left-cluster csg-no-drag" id="top-left-cluster">
+        <button type="button" id="app-logo-menu-trigger" class="csg-brand-dropdown-btn" data-testid="app-logo-menu-trigger" aria-label="Antigravity menu" aria-haspopup="menu" aria-expanded="false">
+          <span id="sidebar-header-logo" class="shrink-0 flex items-center" data-testid="sidebar-header-logo" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 180 180" fill="currentColor"><path d="M90 18c-8 0-15 4-19 11L23 151c-2 5 2 11 8 11h24c4 0 8-3 10-7l14-31c4-9 18-9 22 0l14 31c2 4 6 7 10 7h24c6 0 10-6 8-11L109 29c-4-7-11-11-19-11Z"/></svg>
+          </span>
+          <span id="brand-dropdown-chevron" class="csg-brand-dropdown-chevron" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </button>
+        <button type="button" id="sidebar-toggle" class="csg-icon-btn" data-testid="sidebar-toggle" aria-label="Toggle Sidebar" aria-expanded="true">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><path d="M212.31-140q-29.92,0-51.11-21.19T140-212.31V-747.69q0-29.92 21.19-51.11T212.31-820H747.69q29.92,0 51.11,21.19T820-747.69v535.38q0,29.92-21.19,51.11T747.69-140H212.31ZM380-200H747.69q4.62,0 8.46-3.85t3.85-8.46V-747.69q0-4.62-3.85-8.46T747.69-760H380v560Z"></path></svg>
+        </button>
+        <button type="button" id="header-nav-back" class="csg-icon-btn" data-testid="header-nav-back" aria-label="Back" disabled aria-disabled="true">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+        </button>
+        <button type="button" id="header-nav-forward" class="csg-icon-btn" data-testid="header-nav-forward" aria-label="Forward" disabled aria-disabled="true">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </button>
+        <button type="button" id="sidebar-search-button" class="csg-icon-btn" data-testid="sidebar-search-button" aria-label="Search Conversations">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><path d="M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z"></path></svg>
+        </button>
+      </div>
+
+      <div id="main-content-header" class="flex-1 min-w-0 flex items-center" data-main-content-header="true">
+        <div id="titlebar-container" class="flex w-full min-w-0 select-none items-center justify-between overflow-hidden @container/titlebar">
+          <div id="titlebar-leading" class="agy-layout-vars flex items-center gap-1 min-w-0 pl-2 text-secondary-foreground"></div>
+          <div id="titlebar-service-announcement-slot" class="csg-header-center-drag" data-testid="titlebar-service-announcement-slot"></div>
+          <div id="pane-titlebar-toolbar" class="csg-pane-titlebar-toolbar csg-no-drag" data-testid="pane-titlebar-toolbar">
+            <div id="pane-titlebar-toolbar-group" class="flex items-center gap-1">
+              <button type="button" id="titlebar-more-actions" class="csg-icon-btn" data-testid="titlebar-more-actions" aria-label="More actions" aria-haspopup="menu" aria-expanded="false">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><path d="M480-189.23q-24.75,0-42.37-17.62T420-249.23t17.62-42.37T480-309.23t42.37,17.62T540-249.23t-17.62,42.37T480-189.23ZM480-420q-24.75,0-42.37-17.62T420-480t17.62-42.37T480-540t42.37,17.62T540-480t-17.62,42.37T480-420Zm0-230.77q-24.75,0-42.37-17.62T420-710.77t17.62-42.37T480-770.77t42.37,17.62T540-710.77t-17.62,42.37T480-650.77Z"></path></svg>
+              </button>
+              <button type="button" id="titlebar-extension-shortcut" class="csg-icon-btn" data-testid="titlebar-extension-shortcut" aria-label="Hotbox" title="Hotbox">
+                <img src="../brand/svg/john-book-joint.svg" width="18" height="18" alt="" aria-hidden="true" class="w-full h-full rounded-[inherit] object-contain pointer-events-none" style="width:18px;height:18px;" />
+              </button>
+              <button type="button" id="header-history-button" class="csg-icon-btn" data-testid="header-history-button" aria-label="History" title="History">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="top-right-cluster" class="flex items-center shrink-0 csg-no-drag">
+        <button type="button" id="toggle-aux-sidebar" class="csg-icon-btn" data-testid="toggle-aux-sidebar" aria-label="Toggle Side Panel" aria-expanded="false">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><path d="M212.31-140q-29.92,0-51.11-21.19T140-212.31V-747.69q0-29.92 21.19-51.11T212.31-820H747.69q29.92,0 51.11,21.19T820-747.69v535.38q0,29.92-21.19,51.11T747.69-140H212.31ZM640-200H747.69q4.62,0 8.46,0t3.85,0V-747.69q0-4.62-3.85-8.46T747.69-760H640v560Zm-60,0V-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85H580Zm60,0H747.69q4.62,0 8.46,0t3.85,0t-3.85,0t-8.46,0H640Z"></path></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Captured 13_header_more_menu dropdown: (1577, 38, 180x37) -->
+    <div id="header-more-menu-presentation" class="csg-header-more-menu" role="presentation" data-open="false">
+      <div id="header-more-menu-popup" role="menu" aria-label="More actions">
+        <div id="header-more-menu-group" role="group">
+          <button type="button" id="header-more-menu-plugins" class="csg-header-more-menuitem" role="menuitem">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M166.15-530q-15.37,0-25.76-10.39T130-566.15V-793.85q0-15.37 10.39-25.76T166.15-830H393.85q15.37,0 25.76,10.39T430-793.85v227.69q0,15.37-10.39,25.76T393.85-530H166.15ZM190-770v180V-770ZM566.15-530q-15.37,0-25.76-10.39T530-566.15V-793.85q0-15.37 10.39-25.76T566.15-830H793.85q15.37,0 25.76,10.39T830-793.85v227.69q0,15.37-10.39,25.76T793.85-530H566.15ZM590-770v180V-770ZM166.15-130q-15.37,0-25.76-10.39T130-166.15V-393.85q0-15.37 10.39-25.76T166.15-430H393.85q15.37,0 25.76,10.39T430-393.85v227.69q0,15.37-10.39,25.76T393.85-130H166.15ZM190-370v180V-370ZM679.99-130q-12.76,0-21.37-8.62T650-160v-90H559q-12.38,0-20.69-8.63T530-280.01t8.62-21.37T560-310h90v-91q0-12.38 8.63-20.69T680.01-430t21.37,8.62T710-400v90h91q12.38,0 20.69,8.63T830-279.99t-8.62,21.37T800-250H710v91q0,12.38-8.63,20.69T679.99-130ZM590-770v180H770V-770H590Zm-400,0v180H370V-770H190Zm0,400v180H370V-370H190Z"></path></svg>
+            <span>Plugins</span>
+            <span class="csg-menu-chevron" aria-hidden="true">&gt;</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Off-canvas aux side-panel strip matching parity/dom/geometry.json[889..890] -->
+    <div id="side-panel-strip" data-side-panel-strip="true" class="agy-layout-vars shrink-0 flex items-center gap-0.5 border-b pl-1.5" style="position:fixed;left:1829px;top:0;width:628.8px;height:40px;">
+      <div id="side-panel-tab-strip-scroller" data-testid="side-panel-tab-strip-scroller" class="flex items-center overflow-x-auto select-none scrollbar-none min-w-0 gap-px py-1"></div>
+      <div id="side-panel-custom-trailing-tabs" data-testid="side-panel-custom-trailing-tabs" class="flex items-center gap-0.5 shrink-0 border-l border-border pl-1"></div>
+    </div>
+  </div>
+
+  <script src="./header_tabs.js"></script>
+</body>
+</html>

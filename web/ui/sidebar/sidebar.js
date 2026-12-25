@@ -1,0 +1,846 @@
+/*
+ * Data-driven Workbench Sidebar & Activity Rail controller for web/ui/sidebar/.
+ * Grounded in parity/dom/{live_dom.json,geometry.json,controls.json},
+ * parity/css/custom_properties.json, and parity/reverse/bundles/main.js.
+ * Zero npm/npx, zero idle timers, coordinates with @ui-shell (shell_hydrate.js).
+ */
+
+export const SIDEBAR_EVENTS = {
+  toggleSidebar: 2101,
+  openSearch: 2102,
+  newConversation: 2103,
+  navAutomations: 2104,
+  navPlugins: 2105,
+  togglePinned: 2106,
+  pinnedActions: 2107,
+  customizeMenu: 2108,
+  toggleUnread: 2109,
+  addProject: 2110,
+  selectRow: 2111,
+  archiveRow: 2112,
+  rowMoreOptions: 2113,
+  openSettings: 2114,
+  resizeSash: 2115,
+  toggleAuxSidebar: 2116,
+  sortLastUpdated: 2117,
+  sortLastPrompt: 2118,
+  sortCustom: 2119,
+  filterActivity: 2120,
+  toggleAgentsShow: 2121,
+  manageAgents: 2122,
+  dismissOverlay: 2123,
+  toggleOverview: 2124,
+  selectProject: 2125,
+  conversationsAdd: 2126,
+};
+
+/* Complete untruncated SVG paths extracted verbatim from parity/reverse/bundles/main.js */
+export const SIDEBAR_ICONS = {
+  add: {
+    viewBox: "0 -960 960 960",
+    paths: [
+      "M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z",
+    ],
+  },
+  schedule: {
+    viewBox: "0 -960 960 960",
+    paths: [
+      "M510-492.15V-650q0-12.75-8.63-21.37T479.99-680t-21.37,8.62T450-650v167.08q0,7.06 2.62,13.69T460.85-457l137,137q8.31,8.31 20.88,8.5T640-320t8.69-21.08T640-362.15l-130-130ZM480.07-100q-78.84,0-148.2-29.92T211.18-211.13T129.93-331.76T100-479.93t29.92-148.2t81.21-120.68t120.63-81.25T479.93-860t148.2,29.92t120.68,81.21t81.25,120.63T860-480.07t-29.92,148.2T748.87-211.18T628.24-129.93T480.07-100ZM480-480Zm0,320q133,0 226.5-93.5T800-480T706.5-706.5T480-800T253.5-706.5T160-480t93.5,226.5T480-160Z",
+    ],
+  },
+  plugins: {
+    viewBox: "0 -960 960 960",
+    paths: [
+      "M166.15-530q-15.37,0-25.76-10.39T130-566.15V-793.85q0-15.37 10.39-25.76T166.15-830H393.85q15.37,0 25.76,10.39T430-793.85v227.69q0,15.37-10.39,25.76T393.85-530H166.15ZM190-770v180V-770ZM566.15-530q-15.37,0-25.76-10.39T530-566.15V-793.85q0-15.37 10.39-25.76T566.15-830H793.85q15.37,0 25.76,10.39T830-793.85v227.69q0,15.37-10.39,25.76T793.85-530H566.15ZM590-770v180V-770ZM166.15-130q-15.37,0-25.76-10.39T130-166.15V-393.85q0-15.37 10.39-25.76T166.15-430H393.85q15.37,0 25.76,10.39T430-393.85v227.69q0,15.37-10.39,25.76T393.85-130H166.15ZM190-370v180V-370ZM679.99-130q-12.76,0-21.37-8.62T650-160v-90H559q-12.38,0-20.69-8.63T530-280.01t8.62-21.37T560-310h90v-91q0-12.38 8.63-20.69T680.01-430t21.37,8.62T710-400v90h91q12.38,0 20.69,8.63T830-279.99t-8.62,21.37T800-250H710v91q0,12.38-8.63,20.69T679.99-130ZM590-770v180H770V-770H590Zm-400,0v180H370V-770H190Zm0,400v180H370V-370H190Z",
+    ],
+  },
+  chevronDown: {
+    viewBox: "0 -960 960 960",
+    paths: [
+      "M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.92-605.08q8.31-8.31 20.88-8.5t21.27,8.5T693.77-584t-8.69,21.08L505.31-383.15q-5.62,5.62-11.85,7.92T480-372.92t-13.46-2.31Z",
+    ],
+  },
+  moreVert: {
+    viewBox: "0 -960 960 960",
+    paths: [
+      "M480-189.23q-24.75,0-42.37-17.62T420-249.23t17.62-42.37T480-309.23t42.37,17.62T540-249.23t-17.62,42.37T480-189.23ZM480-420q-24.75,0-42.37-17.62T420-480t17.62-42.37T480-540t42.37,17.62T540-480t-17.62,42.37T480-420Zm0-230.77q-24.75,0-42.37-17.62T420-710.77t17.62-42.37T480-770.77t42.37,17.62T540-710.77t-17.62,42.37T480-650.77Z",
+    ],
+  },
+  tune: {
+    viewBox: "0 -960 960 960",
+    paths: [
+      "M458.62-138.63Q450-147.25 450-160V-320q0-12.75 8.63-21.37T480.01-350t21.37,8.62T510-320v50H800q12.75,0 21.37,8.63T830-239.99t-8.62,21.37T800-210H510v50q0,12.75-8.63,21.37T479.99-130t-21.37-8.62ZM160-210q-12.75,0-21.37-8.63T130-240.01t8.62-21.37T160-270H320q12.75,0 21.37,8.63T350-239.99t-8.62,21.37T320-210H160ZM298.62-378.63Q290-387.25 290-400v-50H160q-12.75,0-21.37-8.63T130-480.01t8.62-21.37T160-510H290v-50q0-12.75 8.63-21.37T320.01-590t21.37,8.62T350-560v160q0,12.75-8.63,21.37T319.99-370t-21.37-8.62ZM480-450q-12.75,0-21.37-8.63T450-480.01t8.62-21.37T480-510H800q12.75,0 21.37,8.63T830-479.99t-8.62,21.37T800-450H480ZM618.62-618.63Q610-627.25 610-640V-800q0-12.75 8.63-21.37T640.01-830t21.37,8.62T670-800v50H800q12.75,0 21.37,8.63T830-719.99t-8.62,21.37T800-690H670v50q0,12.75-8.63,21.37T639.99-610t-21.37-8.62ZM160-690q-12.75,0-21.37-8.63T130-720.01t8.62-21.37T160-750H480q12.75,0 21.37,8.63T510-719.99t-8.62,21.37T480-690H160Z",
+    ],
+  },
+  archive: {
+    viewBox: "0 -960 960 960",
+    paths: [
+      "M480-256.16L626.15-402.31L584-444.46l-74,74v-178H450v178l-74-74l-42.15,42.15L480-256.16ZM200-643.85v431.54q0,5.39 3.46,8.85t8.85,3.46H747.69q5.39,0 8.85-3.46t3.46-8.85V-643.85H200ZM215.39-140q-29.92,0-52.65-22.73T140-215.39V-679.77q0-12.85 4.12-24.5t12.35-21.5l56.15-67.92q9.85-12.85 24.62-19.58T268.46-820h422.3q16.46,0 31.42,6.73T747-793.69L803.54-725q8.23,9.85 12.35,21.69T820-678.61v463.23q0,29.92-22.73,52.65T744.61-140H215.39Zm0.23-563.84H744l-43.62-51.92q-1.92-1.92-4.42-3.08T690.77-760H268.85q-2.69,0-5.19,1.15t-4.42,3.08l-43.62,51.92ZM480-421.92Z",
+    ],
+  },
+  settings: {
+    viewBox: "0 -960 960 960",
+    paths: [
+      "M435.69-100q-20.46,0-35.35-13.58T382.23-147l-9.77-74.85q-16.08-5.38-32.96-15.08t-30.19-20.77L240-228.23q-18.85,8.31-37.88,1.62t-29.58-24.31l-45.08-78.15q-10.54-17.61-6.08-37.27t20.46-32.42l59.92-45q-1.38-8.92-1.96-17.92t-0.58-17.92q0-8.54 0.58-17.35t1.96-19.27l-59.92-45q-16-12.77-20.27-32.61t6.27-37.46l44.69-77q10.54-17.23 29.58-24.11T240-731l68.92,29.08q14.46-11.46 30.89-20.96t32.27-15.27L382.23-813q3.23-19.85 18.11-33.42T435.69-860h88.61q20.46,0 35.35,13.58T577.77-813l9.77,75.23q18,6.54 32.58,15.27t29.42,20.58L720.39-731q18.85-8.31 37.88-1.42t29.58,24.11l44.69,77.38q10.54,17.61 6.08,37.27t-20.46,32.42l-61.46,46.15q2.15,9.69 2.35,18.12T759.23-480q0,8.15-0.38,16.58t-2.77,19.27l60.31,45.39q16,12.77 20.65,32.42t-5.88,37.27l-45.31,77.77Q775.31-233.69 756.08-227T718-228.62l-68.46-29.46q-14.85,11.85-30.31,20.96t-31.69,14.88L577.77-147q-3.23,19.85-18.11,33.42T524.31-100H435.69ZM440-160h78.62L533-267.15q30.62-8 55.96-22.73t48.88-37.88L737.23-286l39.38-68l-86.77-65.38q5-15.54 6.81-30.46T698.46-480q0-15.62-1.81-30.15t-6.81-29.69L777.38-606L738-674L637.46-631.62q-20.08-21.46-48.12-37.92t-56.73-23.31L520-800H440.62L427.38-693.23q-30.62,7.23-56.54,22.15t-49.46,38.46L222-674l-39.38,68L269-541.62q-5,14.23-7,29.62t-2,32.38Q260-464 262-449t6.62,29.62l-86,65.38L222-286l99-42q22.77,23.38 48.69,38.31T427-266.77L440-160Zm40.46-200q49.92,0 84.96-35.04T600.46-480t-35.04-84.96T480.46-600q-50.54,0-85.27,35.04T360.46-480t34.73,84.96T480.46-360ZM480-480Z",
+    ],
+  },
+  leftPanel: {
+    viewBox: "0 -960 960 960",
+    paths: [
+      "M212.31-140q-29.92,0-51.11-21.19T140-212.31V-747.69q0-29.92 21.19-51.11T212.31-820H747.69q29.92,0 51.11,21.19T820-747.69v535.38q0,29.92-21.19,51.11T747.69-140H212.31ZM380-200H747.69q4.62,0 8.46-3.85t3.85-8.46V-747.69q0-4.62-3.85-8.46T747.69-760H380v560Z",
+    ],
+  },
+  search: {
+    viewBox: "0 -960 960 960",
+    paths: [
+      "M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z",
+    ],
+  },
+  rightPanel: {
+    viewBox: "0 -960 960 960",
+    paths: [
+      "M212.31-140q-29.92,0-51.11-21.19T140-212.31V-747.69q0-29.92 21.19-51.11T212.31-820H747.69q29.92,0 51.11,21.19T820-747.69v535.38q0,29.92-21.19,51.11T747.69-140H212.31ZM640-200H747.69q4.62,0 8.46,0t3.85,0V-747.69q0-4.62-3.85-8.46T747.69-760H640v560Zm-60,0V-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85H580Zm60,0H747.69q4.62,0 8.46,0t3.85,0t-3.85,0t-8.46,0H640Z",
+    ],
+  },
+  folder: {
+    viewBox: "0 -960 960 960",
+    paths: [
+      "M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H391.92l80,80H787.69Q818-700 839-679t21,51.31v375.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-627.69q0-5.39-3.46-8.85T787.69-640H447.38l-80-80H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,5.39 3.46,8.85t8.85,3.46ZM160-240q0,0 0-3.46t0-8.85V-707.69q0-5.39 0-8.85t0-3.46v80q0,0 0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z",
+    ],
+  },
+  createFolder: {
+    viewBox: "0 0 24 24",
+    paths: [
+      "M4 18V6V10.3672V10V18ZM4.30775 19.5C3.80258 19.5 3.375 19.325 3.025 18.975C2.675 18.625 2.5 18.1974 2.5 17.6922V6.30775C2.5 5.80258 2.675 5.375 3.025 5.025C3.375 4.675 3.80258 4.5 4.30775 4.5H9.05C9.291 4.5 9.52275 4.54683 9.74525 4.6405C9.96758 4.734 10.1608 4.86283 10.325 5.027L11.798 6.5H19.6923C20.1974 6.5 20.625 6.675 20.975 7.025C21.325 7.375 21.5 7.80258 21.5 8.30775V10.3172C21.5 10.5301 21.4282 10.7083 21.2845 10.852C21.141 10.9955 20.9628 11.0672 20.75 11.0672C20.5372 11.0672 20.359 10.9955 20.2155 10.852C20.0718 10.7083 20 10.5301 20 10.3172V8.30775C20 8.21792 19.9712 8.14417 19.9135 8.0865C19.8558 8.02883 19.7821 8 19.6923 8H11.1845L9.1845 6H4.30775C4.21792 6 4.14417 6.02883 4.0865 6.0865C4.02883 6.14417 4 6.21792 4 6.30775V17.6922C4 17.7821 4.02883 17.8558 4.0865 17.9135C4.14417 17.9712 4.21792 18 4.30775 18H11.3942C11.6071 18 11.7853 18.0718 11.9288 18.2155C12.0724 18.359 12.1442 18.5372 12.1442 18.75C12.1442 18.9628 12.0724 19.141 11.9288 19.2845C11.7853 19.4282 11.6071 19.5 11.3942 19.5H4.30775Z",
+      "M17.5 20V17.75H15.25C15.0372 17.75 14.859 17.6782 14.7155 17.5345C14.5718 17.391 14.5 17.2128 14.5 17C14.5 16.7872 14.5718 16.609 14.7155 16.4655C14.859 16.3218 15.0372 16.25 15.25 16.25H17.5V14C17.5 13.7872 17.5718 13.609 17.7155 13.4655C17.859 13.3218 18.0372 13.25 18.25 13.25C18.4628 13.25 18.641 13.3218 18.7845 13.4655C18.9282 13.609 19 13.7872 19 14V16.25H21.25C21.4628 16.25 21.641 16.3218 21.7845 16.4655C21.9282 16.609 22 16.7872 22 17C22 17.2128 21.9282 17.391 21.7845 17.5345C21.641 17.6782 21.4628 17.75 21.25 17.75H19V20C19 20.2128 18.9282 20.391 18.7845 20.5345C18.641 20.6782 18.4628 20.75 18.25 20.75C18.0372 20.75 17.859 20.6782 17.7155 20.5345C17.5718 20.391 17.5 20.2128 17.5 20Z",
+    ],
+  },
+};
+
+/* No hardcoded projects, conversations, agents, or trust folders.
+ * All rows are driven exclusively from real runtime state. */
+export const DEFAULT_SIDEBAR_PROJECTS = [];
+export const DEFAULT_SIDEBAR_ROWS = [];
+export const DEFAULT_AGENT_ROWS = [];
+export const DEFAULT_TRUST_FOLDERS = [];
+
+function svgHtml(iconKey, size = 16) {
+  const icon = SIDEBAR_ICONS[iconKey];
+  if (!icon) return "";
+  const paths = icon.paths.map((d) => `<path d="${d}" fill="currentColor"></path>`).join("");
+  return `<svg viewBox="${icon.viewBox}" width="${size}" height="${size}" aria-hidden="true">${paths}</svg>`;
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function notifyCore(eventId, detail = "") {
+  const rt = window.csgRuntime;
+  if (rt && typeof rt.dispatchEvent === "function") {
+    rt.dispatchEvent(eventId, 1, detail);
+  }
+  window.dispatchEvent(new CustomEvent("csg:sidebar-action", { detail: { eventId, detail } }));
+}
+
+export function mountSidebar(container, initialData = {}) {
+  if (!container) return null;
+
+  const state = {
+    projects: (initialData.projects || DEFAULT_SIDEBAR_PROJECTS).map((p) => ({ ...p })),
+    rows: (initialData.rows || DEFAULT_SIDEBAR_ROWS).map((r) => ({ ...r })),
+    agents: (initialData.agents || DEFAULT_AGENT_ROWS).map((a) => ({ ...a })),
+    folders: (initialData.folders || DEFAULT_TRUST_FOLDERS).map((f) => ({ ...f })),
+    activeId: initialData.activeId || null,
+    activeProjectId: initialData.activeProjectId || null,
+    projectsOpen: true,
+    conversationsOpen: true,
+    inboxMode: Boolean(initialData.inboxMode),
+    pinnedOpen: true,
+    unreadOpen: true,
+    showAgents: false,
+    sortMode: "last_updated",
+    filterActivity: "all",
+    badgeTone: "primary",
+    customizeOpen: false,
+    projectModalOpen: false,
+    contextMenu: null, /* { kind: 'row'|'project', id, x, y } */
+    loadingSkeleton: false,
+    wslDistro: initialData.wslDistro || "",
+    sidebarWidth: 256,
+  };
+
+  function renderProjectList() {
+    if (state.projects.length === 0) {
+      return `<div class="px-2 py-2 text-xs text-muted-foreground select-none" data-empty-section="projects">No projects</div>`;
+    }
+    return state.projects
+      .map((proj) => {
+        const active = proj.id === state.activeProjectId ? ' data-active="true"' : "";
+        return `
+          <div class="pb-[1px]" data-project-id="${escapeHtml(proj.id)}">
+            <a href="${escapeHtml(proj.href)}" class="csg-sidebar-row gap-2" aria-label="${escapeHtml(proj.name)}"${active}>
+              <span class="shrink-0 flex items-center text-muted-foreground">${svgHtml("folder", 16)}</span>
+              <span class="truncate flex-1 min-w-0">${escapeHtml(proj.name)}</span>
+            </a>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  function renderRowList(sectionKey) {
+    const items = state.rows.filter((r) => r.section === sectionKey && !r.archived);
+    if (items.length === 0) {
+      return `<div class="px-2 py-2 text-xs text-muted-foreground select-none" data-empty-section="${sectionKey}">No ${sectionKey} conversations</div>`;
+    }
+    return items
+      .map((row) => {
+        const active = row.id === state.activeId ? ' data-active="true"' : "";
+        const unreadDot = row.unread
+          ? `<div class="agy-row-status flex items-center gap-1.5"><div data-testid="status-unread-dot" data-tone="${state.badgeTone}" class="relative flex items-center justify-center" style="width:16px;height:16px;"><div class="absolute h-3.5 w-3.5 bg-primary rounded-full opacity-10"></div><div class="h-1.5 w-1.5 bg-primary rounded-full"></div></div></div>`
+          : row.timestamp
+            ? `<span class="agy-row-status text-xs text-muted-foreground shrink-0">${escapeHtml(row.timestamp)}</span>`
+            : "";
+        const shortcutBadge = row.shortcut
+          ? `<div data-testid="sidebar-row-shortcut-badge" class="agy-row-shortcut-badge absolute top-0 bottom-0 right-0 pl-7 flex items-center justify-end z-20 opacity-0 pointer-events-none" style="background:linear-gradient(to right, transparent 0%, var(--row-bg) 25%);"><kbd class="agy-shortcut-keycap rounded border border-border bg-card px-1 text-[11px] text-muted-foreground">${escapeHtml(row.shortcut)}</kbd></div>`
+          : "";
+        return `
+          <div class="pb-[1px]" draggable="true" data-row-id="${escapeHtml(row.id)}" data-section="${sectionKey}">
+            <a href="${escapeHtml(row.href)}" class="csg-sidebar-row" aria-label="${escapeHtml(row.title)}"${active}>
+              <span class="truncate flex-1 min-w-0">${escapeHtml(row.title)}</span>
+              ${unreadDot}
+              <div class="csg-sidebar-row-actions">
+                <button type="button" class="csg-icon-btn h-6 w-6" data-testid="conversation-archive-button" data-action="archive" data-row-id="${escapeHtml(row.id)}" aria-label="Archive conversation">${svgHtml("archive", 16)}</button>
+                <button type="button" class="csg-icon-btn h-6 w-6" data-testid="conversation-kebab" data-action="kebab" data-row-id="${escapeHtml(row.id)}" aria-label="More options">${svgHtml("moreVert", 16)}</button>
+              </div>
+              ${shortcutBadge}
+            </a>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  function renderAgentsSection() {
+    if (!state.showAgents) return "";
+    const rows = state.agents
+      .map(
+        (ag) => `
+      <div class="csg-sidebar-row" data-agent-id="${escapeHtml(ag.id)}">
+        <span class="truncate flex-1 min-w-0">${escapeHtml(ag.title)}</span>
+        <div data-testid="sidebar-agent-row-trailing" class="flex items-center gap-1 shrink-0">
+          ${ag.shared ? `<span data-testid="sidebar-agent-shared-icon" class="text-xs text-muted-foreground" title="Shared">S</span>` : ""}
+          ${ag.mentions > 0 ? `<span data-testid="sidebar-agent-mention-badge" class="rounded-full bg-primary px-1.5 text-[11px] text-primary-foreground">@${ag.mentions}</span>` : ""}
+          ${ag.backlog > 0 ? `<span data-testid="sidebar-agent-backlog-badge" class="rounded-full bg-sidebar-secondary px-1.5 text-[11px] text-muted-foreground">${ag.backlog}</span>` : ""}
+          ${ag.provisioning ? `<span data-testid="sidebar-agent-provisioning-spinner" class="text-xs text-muted-foreground">...</span>` : ""}
+        </div>
+      </div>`
+      )
+      .join("");
+    return `
+      <div class="mt-2">
+        <div class="csg-section-header">
+          <span class="text-xs font-medium text-muted-foreground">Agents</span>
+          <button type="button" class="csg-icon-btn h-5 w-5" data-testid="sidebar-agents-manage-action" aria-label="Manage Agents">${svgHtml("moreVert", 14)}</button>
+        </div>
+        ${rows}
+      </div>
+    `;
+  }
+
+  function render() {
+    const projectsHtml = state.loadingSkeleton
+      ? `<div data-testid="sidebar-list-skeleton" class="flex flex-col gap-1.5 px-2 py-1"><span role="status" class="sr-only">Loading projects</span><div aria-hidden="true" class="flex flex-col gap-2"><div class="skeleton-shimmer h-6 rounded-md"></div><div class="skeleton-shimmer h-6 rounded-md"></div><div class="skeleton-shimmer h-6 rounded-md"></div></div></div>`
+      : state.projectsOpen
+        ? renderProjectList()
+        : "";
+    const conversationsHtml = state.loadingSkeleton ? "" : state.conversationsOpen ? renderRowList("conversations") : "";
+    const pinnedHtml = state.inboxMode && !state.loadingSkeleton && state.pinnedOpen ? renderRowList("pinned") : "";
+    const unreadHtml = state.inboxMode && !state.loadingSkeleton && state.unreadOpen ? renderRowList("unread") : "";
+    const wslBadge = state.wslDistro
+      ? `<span data-testid="sidebar-wsl-label" class="shrink-0 max-w-[50%] truncate px-2 text-sm text-muted-foreground select-none">${escapeHtml(state.wslDistro)}</span>`
+      : "";
+
+    container.innerHTML = `
+      <div class="agy-layout-vars relative flex w-full h-full outline-none" data-testid="sidebar-split">
+        <div data-testid="sidebar-peek-hot-zone" class="absolute inset-y-0 left-0 w-3 z-40 pointer-events-none"></div>
+        <div data-testid="sidebar-popover-backdrop" class="csg-hidden absolute inset-0 z-40" style="background:var(--scrim);" aria-hidden="true"></div>
+        <div data-testid="in-tab-sidebar-scrim" class="csg-hidden absolute inset-0 z-40" style="background:var(--scrim);" aria-hidden="true"></div>
+        <div data-testid="in-tab-sidebar-overlay" class="csg-hidden absolute inset-y-0 left-0 z-50 flex flex-col bg-background border-r border-border shadow-xl" style="width:256px;"></div>
+
+        <div class="csg-sidebar-wrap">
+          <aside id="sidebar-pane" class="h-full w-full flex flex-col pb-2 bg-sidebar" role="navigation" aria-label="Sidebar">
+            <div id="sidebar-top-spacer" class="shrink-0 flex items-center justify-between pl-4 pr-2" style="height:40px;">
+              <div class="flex items-center gap-2 min-w-0">
+                <span data-testid="sidebar-header-wordmark" class="font-semibold truncate text-[15px]">Antigravity</span>
+                ${wslBadge}
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" id="sidebar-toggle" data-testid="sidebar-toggle" class="csg-icon-btn h-7 w-7 rounded-lg" aria-label="Toggle Sidebar" aria-expanded="true">${svgHtml("leftPanel", 18)}</button>
+                <button type="button" id="sidebar-search-button" data-testid="sidebar-search-button" class="csg-icon-btn h-7 w-7 rounded-lg" aria-label="Search Conversations">${svgHtml("search", 18)}</button>
+              </div>
+            </div>
+
+            <div class="px-2">
+              <nav class="flex flex-col gap-1" data-testid="sidebar-navigation-items">
+                <a href="/" id="new-conversation-button" data-testid="new-conversation-button" class="csg-sidebar-nav-btn agy-sidebar-raised">${svgHtml("add", 16)}<span class="truncate">New Conversation</span></a>
+                <button type="button" id="automations-button" data-testid="automations-button" class="csg-sidebar-nav-btn">${svgHtml("schedule", 16)}<span class="truncate">Automations</span></button>
+                <a href="/plugins" id="plugins-button" data-testid="plugins-button" class="csg-sidebar-nav-btn">${svgHtml("plugins", 16)}<span class="truncate">Plugins</span></a>
+              </nav>
+            </div>
+
+            <div id="sidebar-divider-top" class="mt-3 h-px shrink-0" style="background:var(--border);"></div>
+
+            <div class="relative flex-1 min-h-0 flex flex-col py-3">
+              <div data-testid="conversation-list-sidebar" class="relative w-full h-full overflow-y-auto overscroll-none outline-none px-2">
+                <div data-testid="sidebar-section-highlight" class="csg-hidden absolute left-0 w-full pointer-events-none rounded-md"></div>
+                <div data-testid="sidebar-drop-preview" class="csg-hidden pointer-events-none h-0.5 rounded-full bg-primary"></div>
+                <div data-testid="sidebar-agent-drag-placeholder" class="csg-hidden h-8 rounded-md border border-dashed border-border"></div>
+
+                <div data-testid="projects-section-header" class="csg-section-header">
+                  <button type="button" class="csg-section-toggle" data-action="toggle-projects" aria-expanded="${state.projectsOpen ? "true" : "false"}">
+                    <span class="truncate">Projects</span>
+                  </button>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" class="csg-icon-btn h-5 w-5" data-testid="sidebar-add-project-button" data-action="open-project-modal" aria-label="Create New Project">${svgHtml("createFolder", 16)}</button>
+                    <button type="button" class="csg-icon-btn h-5 w-5" data-testid="customize-sidebar-button" data-action="toggle-customize" aria-label="Customize Sidebar" aria-expanded="${state.customizeOpen ? "true" : "false"}">${svgHtml("tune", 14)}</button>
+                  </div>
+                </div>
+                <div data-testid="sidebar-projects-rows" class="flex flex-col gap-px">${projectsHtml}</div>
+
+                <div data-testid="conversations-section-header" class="csg-section-header mt-3">
+                  <button type="button" class="csg-section-toggle" data-action="toggle-conversations" aria-expanded="${state.conversationsOpen ? "true" : "false"}">
+                    <span class="truncate">Conversations</span>
+                  </button>
+                  <button type="button" class="csg-icon-btn h-5 w-5" data-testid="conversations-add-button" data-action="conversations-add" aria-label="New Conversation">${svgHtml("add", 14)}</button>
+                </div>
+                <div data-testid="sidebar-conversations-rows" class="flex flex-col gap-px">${conversationsHtml}</div>
+
+                <div class="${state.inboxMode ? "" : "csg-hidden"}">
+                  <div data-testid="pinned-section-header" class="csg-section-header mt-3">
+                    <button type="button" id="pinned-toggle-btn" class="csg-section-toggle" data-action="toggle-pinned" aria-expanded="${state.pinnedOpen ? "true" : "false"}">
+                      <span class="truncate">Pinned</span>
+                      ${svgHtml("chevronDown", 12)}
+                    </button>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button type="button" id="pinned-actions-btn" class="csg-icon-btn h-5 w-5" data-action="pinned-actions" aria-label="Pinned Actions">${svgHtml("moreVert", 14)}</button>
+                    </div>
+                  </div>
+                  <div data-testid="sidebar-pinned-rows" class="flex flex-col gap-px">${pinnedHtml}</div>
+
+                  <div data-testid="unread-section-header" class="csg-section-header mt-3">
+                    <button type="button" id="unread-toggle-btn" class="csg-section-toggle" data-action="toggle-unread" aria-expanded="${state.unreadOpen ? "true" : "false"}">
+                      <span class="truncate">Unread</span>
+                      ${svgHtml("chevronDown", 12)}
+                    </button>
+                  </div>
+                  <div data-testid="sidebar-unread-rows" class="flex flex-col gap-px">${unreadHtml}</div>
+                </div>
+
+                ${renderAgentsSection()}
+              </div>
+              <button type="button" data-testid="scroll-to-bottom-unread-badge" class="csg-hidden absolute bottom-2 right-3 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">Unread</button>
+            </div>
+
+            <div id="sidebar-divider-bottom" class="mx-2 h-px shrink-0" style="background:var(--border);"></div>
+            <div id="sidebar-footer" class="flex flex-col gap-px pt-2 px-2">
+              <button type="button" id="settings-button" data-testid="settings-button" class="csg-sidebar-nav-btn">${svgHtml("settings", 16)}<span class="truncate">Settings</span></button>
+            </div>
+          </aside>
+        </div>
+
+        <div class="csg-sash-wrap">
+          <div data-testid="sidebar-sash" class="csg-sash-hit" role="separator" aria-orientation="vertical" aria-label="Resize Sidebar">
+            <div class="csg-sash-line"></div>
+          </div>
+        </div>
+
+        <div class="relative flex-1 flex flex-col min-w-0 h-full bg-background">
+          <div class="shrink-0 flex items-center justify-end px-2" style="height:40px;border-bottom:1px solid var(--border);">
+            <button type="button" id="toggle-aux-sidebar" data-testid="toggle-aux-sidebar" class="csg-icon-btn h-7 w-7 rounded-lg" aria-label="Toggle Side Panel" aria-expanded="false">${svgHtml("rightPanel", 18)}</button>
+          </div>
+          <div class="flex-1 flex items-center justify-center text-sm text-muted-foreground select-none">
+            Workbench Stage (mounted by @ui-shell)
+          </div>
+        </div>
+
+        <aside class="csg-aux-panel flex flex-col" id="aux-side-panel" aria-label="Auxiliary Side Panel">
+          <div data-testid="overview-panel-host" class="flex flex-col flex-1 min-h-0">
+            <div data-testid="overview-panel-overlay-backdrop" class="csg-hidden"></div>
+            <div data-testid="overview-panel-settled-sentinel" class="csg-hidden"></div>
+            <div data-testid="overview-panel-overview-card" class="p-3 border-b border-border">
+              <div class="flex items-center justify-between">
+                <button type="button" data-testid="overview-panel-overview-toggle" class="csg-section-toggle" aria-expanded="true">Overview</button>
+                <button type="button" data-testid="overview-panel-customize-trigger" class="csg-icon-btn h-5 w-5" aria-label="Customize Overview">${svgHtml("tune", 14)}</button>
+              </div>
+              <div data-testid="battle-overview-dropdown" class="csg-hidden"></div>
+              <div data-testid="github-overview-auth-secondary" class="csg-hidden"></div>
+            </div>
+            <div data-testid="overview-panel" class="p-3 flex-1 overflow-y-auto">
+              <div data-testid="overview-goals-body" class="text-xs text-muted-foreground">Active goals and workspace files</div>
+              <div data-testid="tab-file-tree-sidebar" class="mt-3 flex flex-col gap-1 text-xs text-secondary-foreground"></div>
+              <div data-testid="bottom-terminal-panel-sidebar" class="mt-3 flex flex-col gap-1 text-xs text-secondary-foreground"></div>
+            </div>
+          </div>
+        </aside>
+
+        <div data-testid="customize-sidebar-menu" class="csg-popover-card ${state.customizeOpen ? "" : "csg-hidden"}" style="top:196px;left:224px;" role="menu">
+          <div class="px-2 py-1 text-xs font-medium text-muted-foreground">Sort conversations</div>
+          <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="${state.sortMode === "last_updated"}" data-testid="folder-sort-option-last_updated" data-sort="last_updated">Last updated</button>
+          <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="${state.sortMode === "last_user_prompt"}" data-testid="folder-sort-option-last_user_prompt" data-sort="last_user_prompt">Last user prompt</button>
+          <button type="button" class="csg-menu-item" role="menuitemradio" aria-checked="${state.sortMode === "custom"}" data-testid="folder-sort-option-custom" data-sort="custom">Custom order</button>
+          <div class="my-1 h-px" style="background:var(--border);"></div>
+          <button type="button" class="csg-menu-item" data-testid="filter-last-activity" data-action="cycle-filter"><span>Last activity</span><span class="text-xs text-muted-foreground">${escapeHtml(state.filterActivity)}</span></button>
+          <button type="button" class="csg-menu-item" data-testid="sidebar-agents-show-item" data-action="toggle-agents"><span>Show Agents</span><span class="text-xs text-muted-foreground">${state.showAgents ? "On" : "Off"}</span></button>
+          <div data-testid="sidebar-notification-badge-color-setting-row" class="px-2 py-1 text-xs text-muted-foreground flex items-center justify-between">
+            <span>Unread dot tone</span><span>${escapeHtml(state.badgeTone)}</span>
+          </div>
+        </div>
+
+        <div data-testid="project-folder-selection-step" class="csg-popover-card ${state.projectModalOpen ? "" : "csg-hidden"}" style="top:120px;left:280px;width:340px;">
+          <div class="flex items-center justify-between px-2 py-1">
+            <span class="text-sm font-medium">Project Folders</span>
+            <button type="button" class="csg-icon-btn h-6 w-6" data-action="close-project-modal" aria-label="Close">x</button>
+          </div>
+          <ul data-testid="workspace-trust-folder-list" aria-label="Trusted folders" class="max-h-60 overflow-y-auto rounded border border-border bg-muted p-2 text-xs m-0 list-none flex flex-col gap-2">
+            ${state.folders
+              .map(
+                (f, idx) => `
+              <li data-testid="workspace-trust-folder" class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="truncate text-foreground">${escapeHtml(f.path)}</div>
+                  <span data-testid="configure-branches-folder-label" class="text-muted-foreground">Branch: ${escapeHtml(f.branch)}</span>
+                </div>
+                <div data-testid="folder-trust-control" class="flex items-center gap-1 shrink-0">
+                  <span data-testid="folder-trust-badge" class="text-xs ${f.trusted ? "text-muted-foreground" : "text-warning"}">${f.trusted ? "Trusted" : "Untrusted"}</span>
+                  ${
+                    f.trusted
+                      ? `<button type="button" class="csg-menu-item" style="width:auto;" data-testid="folder-untrust-btn" data-folder-idx="${idx}">Untrust</button>`
+                      : `<button type="button" class="csg-menu-item" style="width:auto;" data-testid="folder-trust-btn" data-folder-idx="${idx}">Trust</button>`
+                  }
+                </div>
+              </li>`
+              )
+              .join("")}
+          </ul>
+          <div class="flex items-center justify-between gap-2 pt-2">
+            <button type="button" class="csg-menu-item" style="width:auto;" data-testid="project-add-folder-button" data-action="add-folder">Add Folder</button>
+            <button type="button" class="csg-menu-item" style="width:auto;" data-testid="declared-permissions-arg-folder" data-action="add-folder">Permissions Folder</button>
+            <button type="button" class="csg-menu-item" style="width:auto;" data-testid="project-folder-selection-next" data-action="close-project-modal">Next</button>
+          </div>
+        </div>
+
+        <div data-testid="sidebar-agent-hover-card" class="csg-popover-card csg-hidden">
+          <div data-testid="sidebar-agent-hover-card-title" class="text-sm font-medium"></div>
+          <div data-testid="sidebar-agent-hover-card-status" class="text-xs text-muted-foreground"></div>
+          <div data-testid="sidebar-agent-hover-card-description" class="text-xs text-secondary-foreground mt-1"></div>
+          <div data-testid="sidebar-agent-hover-card-backlog" class="text-xs text-muted-foreground mt-1"></div>
+        </div>
+        <div data-testid="sidebar-agent-drag-overlay" class="csg-hidden pointer-events-none"></div>
+        ${renderContextMenu()}
+      </div>
+    `;
+
+    bindEvents();
+  }
+
+  function renderContextMenu() {
+    if (!state.contextMenu) return "";
+    const { kind, id, x, y } = state.contextMenu;
+    if (kind === "project") {
+      return `
+        <div data-testid="sidebar-project-context-menu" class="csg-popover-card" role="menu" style="top:${y}px;left:${x}px;width:200px;">
+          <button type="button" class="csg-menu-item" role="menuitem" data-ctx-action="project-new-conv" data-ctx-id="${escapeHtml(id)}">New Conversation</button>
+          <button type="button" class="csg-menu-item" role="menuitem" data-ctx-action="project-trust" data-ctx-id="${escapeHtml(id)}">Folder Trust Settings</button>
+          <div class="my-1 h-px" style="background:var(--border);"></div>
+          <button type="button" class="csg-menu-item" role="menuitem" data-ctx-action="project-remove" data-ctx-id="${escapeHtml(id)}">Remove Project</button>
+        </div>
+      `;
+    }
+    const row = state.rows.find((r) => r.id === id);
+    if (!row) return "";
+    return `
+      <div data-testid="sidebar-conversation-context-menu" class="csg-popover-card" role="menu" style="top:${y}px;left:${x}px;width:200px;">
+        <button type="button" class="csg-menu-item" role="menuitem" data-ctx-action="row-open" data-ctx-id="${escapeHtml(id)}">Open Conversation</button>
+        <button type="button" class="csg-menu-item" role="menuitem" data-ctx-action="row-toggle-pin" data-ctx-id="${escapeHtml(id)}">${row.section === "pinned" ? "Unpin" : "Pin"}</button>
+        <button type="button" class="csg-menu-item" role="menuitem" data-ctx-action="row-toggle-unread" data-ctx-id="${escapeHtml(id)}">${row.unread ? "Mark as Read" : "Mark as Unread"}</button>
+        <div class="my-1 h-px" style="background:var(--border);"></div>
+        <button type="button" class="csg-menu-item" role="menuitem" data-ctx-action="row-archive" data-ctx-id="${escapeHtml(id)}">Archive Conversation</button>
+      </div>
+    `;
+  }
+
+  function bindEvents() {
+    const body = document.body;
+    const toggleBtn = container.querySelector('[data-testid="sidebar-toggle"]');
+    if (toggleBtn) {
+      toggleBtn.addEventListener("click", () => {
+        const collapsed = body.dataset.sidebarCollapsed === "true";
+        body.dataset.sidebarCollapsed = collapsed ? "false" : "true";
+        toggleBtn.setAttribute("aria-expanded", collapsed ? "true" : "false");
+        notifyCore(SIDEBAR_EVENTS.toggleSidebar, body.dataset.sidebarCollapsed);
+      });
+    }
+
+    const auxBtn = container.querySelector('[data-testid="toggle-aux-sidebar"]');
+    if (auxBtn) {
+      auxBtn.addEventListener("click", () => {
+        const open = body.dataset.auxOpen === "true";
+        body.dataset.auxOpen = open ? "false" : "true";
+        auxBtn.setAttribute("aria-expanded", open ? "false" : "true");
+        notifyCore(SIDEBAR_EVENTS.toggleAuxSidebar, body.dataset.auxOpen);
+      });
+    }
+
+    const bindClick = (sel, eventId, detail) => {
+      const el = container.querySelector(sel);
+      if (el) {
+        el.addEventListener("click", (ev) => {
+          if (el.tagName === "A") ev.preventDefault();
+          notifyCore(eventId, detail);
+        });
+      }
+    };
+
+    bindClick('[data-testid="new-conversation-button"]', SIDEBAR_EVENTS.newConversation, "NewRun");
+    bindClick('[data-testid="automations-button"]', SIDEBAR_EVENTS.navAutomations, "Automations");
+    bindClick('[data-testid="plugins-button"]', SIDEBAR_EVENTS.navPlugins, "Plugins");
+    bindClick('[data-testid="settings-button"]', SIDEBAR_EVENTS.openSettings, "Settings");
+    bindClick('[data-testid="sidebar-search-button"]', SIDEBAR_EVENTS.openSearch, "Search");
+
+    const projectsBtn = container.querySelector('[data-action="toggle-projects"]');
+    if (projectsBtn) {
+      projectsBtn.addEventListener("click", () => {
+        state.projectsOpen = !state.projectsOpen;
+        render();
+      });
+    }
+
+    const convsBtn = container.querySelector('[data-action="toggle-conversations"]');
+    if (convsBtn) {
+      convsBtn.addEventListener("click", () => {
+        state.conversationsOpen = !state.conversationsOpen;
+        render();
+      });
+    }
+
+    const convsAddBtn = container.querySelector('[data-action="conversations-add"]');
+    if (convsAddBtn) {
+      convsAddBtn.addEventListener("click", () => {
+        notifyCore(SIDEBAR_EVENTS.conversationsAdd, "NewRun");
+      });
+    }
+
+    container.querySelectorAll("[data-project-id] a").forEach((link) => {
+      link.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        const wrap = link.closest("[data-project-id]");
+        const projectId = wrap ? wrap.dataset.projectId : "";
+        const project = state.projects.find((p) => p.id === projectId) || null;
+        state.activeProjectId = projectId;
+        notifyCore(SIDEBAR_EVENTS.selectProject, projectId);
+        window.dispatchEvent(new CustomEvent("csg:open-project", { detail: { projectId, project } }));
+        render();
+      });
+    });
+
+    const pinnedBtn = container.querySelector('[data-action="toggle-pinned"]');
+    if (pinnedBtn) {
+      pinnedBtn.addEventListener("click", () => {
+        state.pinnedOpen = !state.pinnedOpen;
+        notifyCore(SIDEBAR_EVENTS.togglePinned, String(state.pinnedOpen));
+        render();
+      });
+    }
+
+    const unreadBtn = container.querySelector('[data-action="toggle-unread"]');
+    if (unreadBtn) {
+      unreadBtn.addEventListener("click", () => {
+        state.unreadOpen = !state.unreadOpen;
+        notifyCore(SIDEBAR_EVENTS.toggleUnread, String(state.unreadOpen));
+        render();
+      });
+    }
+
+    const customBtn = container.querySelector('[data-action="toggle-customize"]');
+    if (customBtn) {
+      customBtn.addEventListener("click", () => {
+        state.customizeOpen = !state.customizeOpen;
+        notifyCore(SIDEBAR_EVENTS.customizeMenu, String(state.customizeOpen));
+        render();
+      });
+    }
+
+    const projBtn = container.querySelector('[data-action="open-project-modal"]');
+    if (projBtn) {
+      projBtn.addEventListener("click", () => {
+        state.projectModalOpen = !state.projectModalOpen;
+        notifyCore(SIDEBAR_EVENTS.addProject, String(state.projectModalOpen));
+        render();
+      });
+    }
+
+    const closeProjBtns = container.querySelectorAll('[data-action="close-project-modal"]');
+    closeProjBtns.forEach((b) =>
+      b.addEventListener("click", () => {
+        state.projectModalOpen = false;
+        render();
+      })
+    );
+
+    container.querySelectorAll("[data-sort]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.sortMode = btn.dataset.sort;
+        const evMap = {
+          last_updated: SIDEBAR_EVENTS.sortLastUpdated,
+          last_user_prompt: SIDEBAR_EVENTS.sortLastPrompt,
+          custom: SIDEBAR_EVENTS.sortCustom,
+        };
+        notifyCore(evMap[state.sortMode] || SIDEBAR_EVENTS.sortLastUpdated, state.sortMode);
+        render();
+      });
+    });
+
+    const agentsToggle = container.querySelector('[data-action="toggle-agents"]');
+    if (agentsToggle) {
+      agentsToggle.addEventListener("click", () => {
+        state.showAgents = !state.showAgents;
+        notifyCore(SIDEBAR_EVENTS.toggleAgentsShow, String(state.showAgents));
+        render();
+      });
+    }
+
+    const filterBtn = container.querySelector('[data-action="cycle-filter"]');
+    if (filterBtn) {
+      filterBtn.addEventListener("click", () => {
+        const order = ["all", "24h", "7d", "30d"];
+        state.filterActivity = order[(order.indexOf(state.filterActivity) + 1) % order.length];
+        notifyCore(SIDEBAR_EVENTS.filterActivity, state.filterActivity);
+        render();
+      });
+    }
+
+    container.querySelectorAll("[data-folder-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.folderIdx);
+        if (state.folders[idx]) {
+          state.folders[idx].trusted = !state.folders[idx].trusted;
+          render();
+        }
+      });
+    });
+
+    container.querySelectorAll(".csg-sidebar-row[href]").forEach((link) => {
+      if (link.closest("[data-project-id]")) return;
+      link.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        const wrap = link.closest("[data-row-id]");
+        const rowId = wrap ? wrap.dataset.rowId : "";
+        state.activeId = rowId;
+        const row = state.rows.find((r) => r.id === rowId) || null;
+        if (row) row.unread = false;
+        notifyCore(SIDEBAR_EVENTS.selectRow, rowId);
+        window.dispatchEvent(new CustomEvent("csg:open-conversation", { detail: { conversationId: rowId, row } }));
+        render();
+      });
+    });
+
+    container.querySelectorAll('[data-action="archive"]').forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const rowId = btn.dataset.rowId;
+        const row = state.rows.find((r) => r.id === rowId);
+        if (row) row.archived = true;
+        notifyCore(SIDEBAR_EVENTS.archiveRow, rowId);
+        render();
+      });
+    });
+
+    container.querySelectorAll('[data-action="kebab"]').forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const rect = btn.getBoundingClientRect();
+        state.contextMenu = { kind: "row", id: btn.dataset.rowId, x: Math.round(rect.right + 4), y: Math.round(rect.top) };
+        notifyCore(SIDEBAR_EVENTS.rowMoreOptions, btn.dataset.rowId);
+        render();
+      });
+    });
+
+    container.querySelectorAll("[data-row-id]").forEach((wrap) => {
+      wrap.addEventListener("contextmenu", (ev) => {
+        ev.preventDefault();
+        state.contextMenu = { kind: "row", id: wrap.dataset.rowId, x: Math.round(ev.clientX), y: Math.round(ev.clientY) };
+        notifyCore(SIDEBAR_EVENTS.rowMoreOptions, wrap.dataset.rowId);
+        render();
+      });
+    });
+
+    container.querySelectorAll("[data-project-id]").forEach((wrap) => {
+      wrap.addEventListener("contextmenu", (ev) => {
+        ev.preventDefault();
+        state.contextMenu = { kind: "project", id: wrap.dataset.projectId, x: Math.round(ev.clientX), y: Math.round(ev.clientY) };
+        notifyCore(SIDEBAR_EVENTS.selectProject, wrap.dataset.projectId);
+        render();
+      });
+    });
+
+    container.querySelectorAll("[data-ctx-action]").forEach((item) => {
+      item.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const action = item.dataset.ctxAction;
+        const id = item.dataset.ctxId;
+        if (action === "row-open") {
+          state.activeId = id;
+          notifyCore(SIDEBAR_EVENTS.selectRow, id);
+        } else if (action === "row-toggle-pin") {
+          const row = state.rows.find((r) => r.id === id);
+          if (row) row.section = row.section === "pinned" ? "conversations" : "pinned";
+          notifyCore(SIDEBAR_EVENTS.pinnedActions, id);
+        } else if (action === "row-toggle-unread") {
+          const row = state.rows.find((r) => r.id === id);
+          if (row) row.unread = !row.unread;
+          notifyCore(SIDEBAR_EVENTS.selectRow, id);
+        } else if (action === "row-archive") {
+          const row = state.rows.find((r) => r.id === id);
+          if (row) row.archived = true;
+          notifyCore(SIDEBAR_EVENTS.archiveRow, id);
+        } else if (action === "project-new-conv") {
+          notifyCore(SIDEBAR_EVENTS.newConversation, id);
+        } else if (action === "project-trust") {
+          state.projectModalOpen = true;
+          notifyCore(SIDEBAR_EVENTS.addProject, id);
+        } else if (action === "project-remove") {
+          state.projects = state.projects.filter((p) => p.id !== id);
+          notifyCore(SIDEBAR_EVENTS.selectProject, `remove:${id}`);
+        }
+        state.contextMenu = null;
+        render();
+      });
+    });
+
+    const sash = container.querySelector('[data-testid="sidebar-sash"]');
+    if (sash) {
+      sash.addEventListener("pointerdown", (ev) => {
+        ev.preventDefault();
+        body.dataset.sidebarResizing = "true";
+        const onMove = (moveEv) => {
+          const w = Math.max(200, Math.min(480, Math.round(moveEv.clientX)));
+          state.sidebarWidth = w;
+          document.documentElement.style.setProperty("--sidebar-width", `${w}px`);
+        };
+        const onUp = () => {
+          body.dataset.sidebarResizing = "false";
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          notifyCore(SIDEBAR_EVENTS.resizeSash, String(state.sidebarWidth));
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+      });
+    }
+  }
+
+  window.addEventListener("click", (ev) => {
+    if (state.contextMenu && !ev.target.closest('[role="menu"]')) {
+      state.contextMenu = null;
+      render();
+    }
+  });
+
+  window.addEventListener("keydown", (ev) => {
+    const mod = ev.ctrlKey || ev.metaKey;
+    if (ev.key === "Control" || ev.key === "Meta") {
+      document.documentElement.dataset.sidebarModifierHeld = "true";
+    }
+    if (ev.key === "Escape" && state.contextMenu) {
+      state.contextMenu = null;
+      render();
+      return;
+    }
+    /* Reference openNewConversation: Ctrl+N, Ctrl+Shift+O, Ctrl+Shift+L */
+    if (mod && ((ev.shiftKey && (ev.key === "O" || ev.key === "o" || ev.key === "L" || ev.key === "l")) || (!ev.shiftKey && (ev.key === "n" || ev.key === "N")))) {
+      ev.preventDefault();
+      notifyCore(SIDEBAR_EVENTS.newConversation, "NewRun");
+      return;
+    }
+    /* Reference toggleAuxPane: Ctrl+Shift+B, Ctrl+Alt+B */
+    if (mod && (ev.shiftKey || ev.altKey) && (ev.key === "b" || ev.key === "B")) {
+      ev.preventDefault();
+      const auxBtn = container.querySelector('[data-testid="toggle-aux-sidebar"]');
+      if (auxBtn) auxBtn.click();
+      return;
+    }
+    /* Reference sidebar.toggleSidebar: Ctrl+B */
+    if (mod && !ev.shiftKey && !ev.altKey && (ev.key === "b" || ev.key === "B")) {
+      ev.preventDefault();
+      const btn = container.querySelector('[data-testid="sidebar-toggle"]');
+      if (btn) btn.click();
+      return;
+    }
+    /* Reference settings.open: Ctrl+, -> route:/settings */
+    if (mod && !ev.shiftKey && ev.key === ",") {
+      ev.preventDefault();
+      notifyCore(SIDEBAR_EVENTS.openSettings, "/settings");
+      return;
+    }
+    /* Reference sidebar.selectItem1..9: Ctrl+1..9 */
+    if (mod && !ev.shiftKey && !ev.altKey && ev.key >= "1" && ev.key <= "9") {
+      const idx = Number(ev.key) - 1;
+      const proj = state.projects[idx];
+      if (proj) {
+        ev.preventDefault();
+        state.activeProjectId = proj.id;
+        notifyCore(SIDEBAR_EVENTS.selectProject, proj.id);
+        render();
+      }
+    }
+  });
+
+  window.addEventListener("keyup", (ev) => {
+    if (ev.key === "Control" || ev.key === "Meta") {
+      document.documentElement.dataset.sidebarModifierHeld = "false";
+    }
+  });
+
+  window.addEventListener("csg:sidebar-set-data", (ev) => {
+    const d = ev.detail || {};
+    if (Array.isArray(d.projects)) state.projects = d.projects.map((p) => ({ ...p }));
+    if (Array.isArray(d.rows)) state.rows = d.rows.map((r) => ({ ...r }));
+    if (Array.isArray(d.agents)) state.agents = d.agents.map((a) => ({ ...a }));
+    if (Array.isArray(d.folders)) state.folders = d.folders.map((f) => ({ ...f }));
+    render();
+  });
+
+  render();
+  return {
+    state,
+    render,
+    setProjects(projects) {
+      state.projects = Array.isArray(projects) ? projects.map((p) => ({ ...p })) : [];
+      render();
+    },
+    setConversations(rows) {
+      state.rows = Array.isArray(rows) ? rows.map((r) => ({ ...r })) : [];
+      render();
+    },
+  };
+}
+
+if (typeof document !== "undefined") {
+  const boot = () => {
+    const root = document.getElementById("sidebar-root");
+    if (root) mountSidebar(root);
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot, { once: true });
+  } else {
+    boot();
+  }
+}

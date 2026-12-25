@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en" class="dark" data-csg-theme="stock-dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CantSeeGravity - Mods, Patch Separation &amp; Kali Security</title>
+  <link rel="stylesheet" href="mods.css" />
+</head>
+<body>
+  <div id="csg-mods-root"></div>
+  <script type="module">
+    import { mountModsSurface } from "./mods_surface.js";
+    mountModsSurface(document.getElementById("csg-mods-root"), {
+      activeTab: "mods"
+    });
+  </script>
+</body>
+</html>

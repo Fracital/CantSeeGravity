@@ -127,3 +127,7 @@ CSG_COMPOSER_EXPORT uint32_t csg_composer_snow_is_enabled(void) {
 CSG_COMPOSER_EXPORT uint32_t csg_composer_descriptor_node_count(void) {
 	return (uint32_t)csg_uikit_composer_surface()->node_count;
 }
+
+CSG_COMPOSER_EXPORT uint32_t csg_composer_show_scope_header(uint32_t view_kind, uint32_t has_active_conv) {
+	return csg_uikit_composer_show_scope_header((csg_composer_view_kind_t)view_kind, has_active_conv != 0u) ? 1u : 0u;
+}

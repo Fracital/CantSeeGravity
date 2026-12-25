@@ -249,7 +249,7 @@ ${tabsHtml}
                           </button>
                         </div>
                         <div class="relative w-full surface-composer">
-                          <canvas id="csg-snow-canvas" width="800" height="124" aria-hidden="true" style="position: absolute; left: -16px; top: -101px; width: calc(100% + 32px); height: 124px; pointer-events: none; z-index: 4;"></canvas>
+                          <canvas id="csg-snow-canvas" width="800" height="124" aria-hidden="true" style="position: absolute; left: -16px; top: -101px; width: calc(100% + 32px); height: 124px; pointer-events: none; z-index: 2;"></canvas>
                           <div id="agent-input-box" data-testid="agent-input-box" class="surface-composer-card csg-composer-frame flex flex-col">
                           <div data-testid="holiday-frost-overlay" aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]" style="z-index: 0;">
                             <canvas id="csg-frost-canvas" width="768" height="118" class="absolute left-0 top-0 block w-full h-full"></canvas>
@@ -303,7 +303,8 @@ ${tabsHtml}
   <div id="csg-slot-menus"></div>
   <div id="csg-slot-settings"></div>
 
-  <!-- Non-blocking post-paint hydration bridge (zero idle timers) -->
+  <!-- 1:1 holiday snow + frost engine (web/ui/motion/holiday_snow.js) + non-blocking post-paint hydration bridge -->
+  <script defer src="holiday_snow.js"></script>
   <script type="module" defer src="shell_hydrate.js"></script>
 </body>
 </html>

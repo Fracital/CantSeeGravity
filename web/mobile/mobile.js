@@ -58,6 +58,17 @@
     applySnapshot(localState);
   }
 
+  const destTitles = {
+    Home: "Google Antigravity",
+    NewRun: "New run",
+    Conversation: "Conversation",
+    ConversationFiles: "Files",
+    Subagent: "Subagent",
+    TurnDiff: "Review Changes",
+    WorkspaceFile: "Workspace file",
+    SandboxPreview: "Sandbox preview"
+  };
+
   function applySnapshot(snap) {
     const dest = snap.dest || "Home";
     document.querySelectorAll(".screen").forEach((el) => {
@@ -65,7 +76,7 @@
     });
     const titleEl = document.getElementById("dest-title");
     if (titleEl) {
-      titleEl.textContent = dest === "Home" ? "Antigravity" : dest;
+      titleEl.textContent = destTitles[dest] || "Google Antigravity";
     }
     const backBtn = document.getElementById("btn-back");
     if (backBtn) {
@@ -107,10 +118,10 @@
       const card = document.createElement("div");
       card.className = "panel-card";
       card.innerHTML =
-        '<div class="card-kicker">Approval required</div>' +
+        '<div class="card-kicker">Permission request</div>' +
         '<div class="card-body">Run C11 mobile test suite</div>' +
         '<div class="card-actions">' +
-        '  <button class="accent-btn" data-action="card.approve" data-arg="1">Approve</button>' +
+        '  <button class="accent-btn" data-action="card.approve" data-arg="1">Allow for this conversation</button>' +
         '  <button class="danger-btn" data-action="card.deny" data-arg="1">Deny</button>' +
         '</div>';
       cardHost.appendChild(card);

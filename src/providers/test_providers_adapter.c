@@ -237,8 +237,38 @@ static void test_oauth_and_pkce(void) {
                &auth) == 0);
     assert(strstr(auth.auth_url, "https://accounts.google.com/o/oauth2/v2/auth?") == auth.auth_url);
     assert(strstr(auth.auth_url, "1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com") != NULL);
+    assert(strcmp(auth.redirect_uri, "http://127.0.0.1:29413/auth/callback") == 0);
+    assert(strstr(auth.auth_url, "auth%2Faicode") != NULL);
+    assert(strstr(auth.auth_url, "openid") == NULL);
+    assert(strstr(auth.auth_url, "&prompt=consent&") != NULL);
     assert(strstr(auth.auth_url, "code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM") != NULL);
     assert(strstr(auth.auth_url, "code_challenge_method=S256") != NULL);
+
+    /* Verify Antigravity local language_server /auth/mint and ConnectRPC builders */
+    csg_built_request_t mint_req;
+    assert(csg_build_antigravity_auth_mint_request(54321u, "csrf_secret_tok", &mint_req) == 0);
+    assert(strcmp(mint_req.url, "https://127.0.0.1:54321/auth/mint") == 0);
+    assert(mint_req.headers.count == 3u);
+    assert(strcmp(mint_req.headers.items[0].name, "Content-Type") == 0);
+    assert(strcmp(mint_req.headers.items[1].name, "Content-Length") == 0);
+    assert(strcmp(mint_req.headers.items[1].value, "2") == 0);
+    assert(strcmp(mint_req.headers.items[2].name, "x-codeium-csrf-token") == 0);
+    assert(strcmp(mint_req.headers.items[2].value, "csrf_secret_tok") == 0);
+    assert(csg_header_list_find_exact(&mint_req.headers, "Origin") == NULL);
+
+    csg_built_request_t rpc_req;
+    assert(csg_build_antigravity_connect_rpc_request(
+               54321u,
+               "/exa.language_server_pb.LanguageServerService/GetUserStatus",
+               "csrf_secret_tok",
+               true,
+               &rpc_req) == 0);
+    assert(strcmp(rpc_req.url, "https://127.0.0.1:54321/exa.language_server_pb.LanguageServerService/GetUserStatus") == 0);
+    assert(rpc_req.headers.count == 3u);
+    assert(strcmp(rpc_req.headers.items[0].value, "application/proto") == 0);
+    assert(strcmp(rpc_req.headers.items[1].name, "Connect-Protocol-Version") == 0);
+    assert(strcmp(rpc_req.headers.items[1].value, "1") == 0);
+    assert(strcmp(rpc_req.headers.items[2].name, "x-codeium-csrf-token") == 0);
 
     assert(csg_oauth_build_auth_request(
                CSG_PROVIDER_CLAUDE_CODE,
@@ -482,7 +512,7 @@ static void test_caching_and_harness_drift(void) {
     ctx.cli_version = "2.1.333";
     assert(csg_build_request(CSG_PROVIDER_CLAUDE_CODE, &ctx, &req) == 0);
     assert(matches_spec_bool("docs/providers/claude-code.headers.spec", &req.headers) == true);
-    csg_header_t tmp = req.headers.items[0];
+    csg_http_header_t tmp = req.headers.items[0];
     req.headers.items[0] = req.headers.items[1];
     req.headers.items[1] = tmp;
     assert(matches_spec_bool("docs/providers/claude-code.headers.spec", &req.headers) == false);

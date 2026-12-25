@@ -1,0 +1,631 @@
+/*
+ * Antigravity Browser, Webview & Computer Actuator runtime.
+ * Pure vanilla ES module (zero npm, zero bundler).
+ *
+ * Grounded in:
+ *   - parity/reverse/asar/dist/wcvIpcHandlers.js (26 wcv:* channels)
+ *   - parity/reverse/asar/dist/wcvZOrderController.js (CDP mouse/key/text/capturePage)
+ *   - parity/reverse/asar/dist/preload.js (window.agyComputerPreview, script-jail:*)
+ *   - parity/reverse/asar/dist/computerActuator/computerActuatorHandler.js (15 verbs, 5 outcomes)
+ *   - parity/reverse/asar/dist/{scriptJailLockdown,guestPermissionPolicy,webviewPopupSecurity}.js
+ */
+
+/** Verbatim from parity/reverse/asar/dist/guestPermissionPolicy.js L16-21 */
+export const AGENT_DENIED_PERMISSIONS = Object.freeze(new Set([
+  'fullscreen',
+  'automatic-fullscreen',
+  'pointerLock',
+  'keyboardLock',
+]));
+
+/** Verbatim from parity/reverse/asar/dist/webviewPopupSecurity.js L25-30 */
+export const POPUP_TITLE_SECURITY_LABELS = Object.freeze({
+  secure: '',
+  insecure: 'Not secure',
+  dangerous: '\u26A0 Not secure',
+  neutral: '',
+});
+
+/** Verbatim from parity/reverse/asar/dist/scriptJailLockdown.js L22 */
+export const SCRIPT_JAIL_LOCKDOWN_CSP =
+  "default-src 'none'; script-src 'unsafe-eval'; worker-src blob:; connect-src 'none';";
+
+/** Verbatim from parity/reverse/asar/dist/computerActuator/computerActuatorHandler.js L5124-5132 */
+export const ACTUATOR_OUTCOMES = Object.freeze([
+  'found',
+  'denied',
+  'blocked_by_user',
+  'hosted_by_denied',
+  'not_found',
+]);
+
+const DANGEROUS_SCHEMES = new Set(['javascript:', 'data:', 'vbscript:', 'file:']);
+
+export function validateWebviewNavigationUrl(rawUrl) {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return { allowed: false, dangerous: false, scheme: '', normalized: '' };
+  if (trimmed === 'about:blank' || trimmed === 'about:srcdoc') {
+    return { allowed: true, dangerous: false, scheme: 'about:', normalized: trimmed, security: 'neutral' };
+  }
+  const withScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withScheme);
+    const scheme = parsed.protocol.toLowerCase();
+    if (DANGEROUS_SCHEMES.has(scheme)) {
+      return { allowed: false, dangerous: true, scheme, normalized: withScheme, security: 'dangerous' };
+    }
+    if (scheme !== 'http:' && scheme !== 'https:') {
+      return { allowed: false, dangerous: true, scheme, normalized: withScheme, security: 'dangerous' };
+    }
+    const security = scheme === 'https:' ? 'secure' : 'insecure';
+    return { allowed: true, dangerous: false, scheme, normalized: parsed.href, security };
+  } catch {
+    return { allowed: false, dangerous: false, scheme: '', normalized: withScheme, security: 'neutral' };
+  }
+}
+
+export function shouldDenyGuestPermission(permission, isAgentControlled) {
+  return Boolean(isAgentControlled) && AGENT_DENIED_PERMISSIONS.has(permission);
+}
+
+const DEFAULT_SANDBOX_SRCDOC = `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  body { font-family: system-ui, sans-serif; margin: 24px; color: #111; line-height: 1.5; }
+  .card { border: 1px solid #d4d4d8; border-radius: 10px; padding: 16px; margin-bottom: 16px; background: #fafafa; }
+  input { padding: 8px 10px; border: 1px solid #a1a1aa; border-radius: 6px; width: 260px; }
+  button { padding: 8px 14px; border-radius: 6px; border: 0; background: #111; color: #fff; cursor: pointer; }
+  .spacer { height: 700px; background: linear-gradient(#f4f4f5, #e4e4e7); border-radius: 8px; padding: 16px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h2 style="margin-top:0;">Sandbox Preview Target</h2>
+    <p data-click-status>Clicks: 0</p>
+    <button data-demo-btn type="button">Click Target</button>
+    <div style="margin-top:12px;">
+      <input data-demo-input type="text" placeholder="Type target..." />
+    </div>
+  </div>
+  <div class="spacer">Scrollable viewport region (for wcv:send-mouse wheel / axScroll)</div>
+  <script>
+    let clicks = 0;
+    document.querySelector('[data-demo-btn]').addEventListener('click', () => {
+      clicks++;
+      document.querySelector('[data-click-status]').textContent = 'Clicks: ' + clicks;
+    });
+  </script>
+</body>
+</html>`;
+
+export class BrowserActuatorController {
+  constructor(opts) {
+    this.iframe = opts.iframe;
+    this.urlInput = opts.urlInput;
+    this.dangerousSchemeEl = opts.dangerousSchemeEl;
+    this.securityBadgeEl = opts.securityBadgeEl;
+    this.cursorOverlay = opts.cursorOverlay;
+    this.cursorPointer = opts.cursorPointer;
+    this.cursorRipple = opts.cursorRipple;
+    this.cursorPillLabel = opts.cursorPillLabel;
+    this.onLog = opts.onLog || (() => {});
+
+    this.tabs = new Map();
+    this.activeTabKey = 'tab-1';
+    this.tabs.set(this.activeTabKey, {
+      url: 'about:srcdoc',
+      history: ['about:srcdoc'],
+      historyIndex: 0,
+      agentControlling: false,
+      muted: false,
+    });
+    this.activeJailWorker = null;
+  }
+
+  _log(channel, detail) {
+    this.onLog(`[${new Date().toISOString().slice(11, 23)}] ${channel} ${JSON.stringify(detail)}`);
+  }
+
+  _getDoc() {
+    try { return this.iframe.contentDocument || null; } catch { return null; }
+  }
+
+  _getWin() {
+    try { return this.iframe.contentWindow || null; } catch { return null; }
+  }
+
+  _showCursor(x, y, label, pulse = false) {
+    if (!this.cursorOverlay) return;
+    this.cursorOverlay.dataset.active = 'true';
+    this.cursorPointer.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    if (label && this.cursorPillLabel) this.cursorPillLabel.textContent = label;
+    if (this.cursorRipple) {
+      this.cursorRipple.dataset.pulse = pulse ? 'true' : 'false';
+      if (pulse) {
+        setTimeout(() => { this.cursorRipple.dataset.pulse = 'false'; }, 260);
+      }
+    }
+  }
+
+  /** REAL: wcv:navigate */
+  async navigate(tabKey, rawUrl) {
+    const check = validateWebviewNavigationUrl(rawUrl);
+    if (!check.allowed) {
+      if (check.dangerous && this.dangerousSchemeEl) {
+        this.dangerousSchemeEl.textContent = check.scheme;
+        this.dangerousSchemeEl.hidden = false;
+      }
+      this._log('wcv:navigate', { status: 'blocked', reason: 'invalid-or-dangerous-scheme', rawUrl });
+      return { ok: false, impl: 'REAL', blocked: true, scheme: check.scheme };
+    }
+    if (this.dangerousSchemeEl) this.dangerousSchemeEl.hidden = true;
+    if (this.securityBadgeEl) {
+      this.securityBadgeEl.dataset.state = check.security;
+      this.securityBadgeEl.textContent = POPUP_TITLE_SECURITY_LABELS[check.security] || '';
+    }
+    const tab = this.tabs.get(tabKey) || this.tabs.get(this.activeTabKey);
+    if (check.normalized === 'about:srcdoc') {
+      this.iframe.removeAttribute('src');
+      this.iframe.srcdoc = DEFAULT_SANDBOX_SRCDOC;
+    } else {
+      this.iframe.removeAttribute('srcdoc');
+      this.iframe.src = check.normalized;
+    }
+    tab.url = check.normalized;
+    tab.history = tab.history.slice(0, tab.historyIndex + 1);
+    tab.history.push(check.normalized);
+    tab.historyIndex = tab.history.length - 1;
+    if (this.urlInput) this.urlInput.value = check.normalized;
+    this._log('wcv:navigate', { impl: 'REAL', tabKey, url: check.normalized, security: check.security });
+    return { ok: true, impl: 'REAL', url: check.normalized };
+  }
+
+  /** REAL: wcv:control */
+  control(tabKey, action) {
+    const tab = this.tabs.get(tabKey) || this.tabs.get(this.activeTabKey);
+    const win = this._getWin();
+    switch (action) {
+      case 'goBack':
+      case 'back':
+        if (tab.historyIndex > 0) {
+          tab.historyIndex--;
+          return this.navigate(tabKey, tab.history[tab.historyIndex]);
+        }
+        break;
+      case 'goForward':
+      case 'forward':
+        if (tab.historyIndex + 1 < tab.history.length) {
+          tab.historyIndex++;
+          return this.navigate(tabKey, tab.history[tab.historyIndex]);
+        }
+        break;
+      case 'reload':
+        if (tab.url === 'about:srcdoc') this.iframe.srcdoc = DEFAULT_SANDBOX_SRCDOC;
+        else if (win) win.location.reload();
+        break;
+      case 'stop':
+        win?.stop?.();
+        break;
+      case 'mute':
+        tab.muted = true;
+        break;
+      case 'unmute':
+        tab.muted = false;
+        break;
+      case 'paste':
+        if (tab.agentControlling) {
+          this._log('wcv:control', { impl: 'REAL', action, blocked: 'agent-owned-clipboard-policy' });
+          return { ok: false, impl: 'REAL', blocked: true };
+        }
+        break;
+      default:
+        break;
+    }
+    this._log('wcv:control', { impl: 'REAL', tabKey, action });
+    return { ok: true, impl: 'REAL', action };
+  }
+
+  /** REAL: wcv:send-mouse (click, move, wheel/scroll) */
+  async sendMouse(tabKey, params) {
+    const { type = 'click', x = 60, y = 110, deltaX = 0, deltaY = 0, button = 0 } = params || {};
+    this._showCursor(x, y, `wcv:send-mouse (${type})`, type === 'click' || type === 'mousePressed');
+    const doc = this._getDoc();
+    const win = this._getWin();
+    if (!doc || !win) {
+      win?.postMessage({ channel: 'wcv:send-mouse', tabKey, params }, '*');
+      this._log('wcv:send-mouse', { impl: 'REAL', transport: 'postMessage-cross-origin', ...params });
+      return { ok: true, impl: 'REAL', transport: 'postMessage' };
+    }
+    const target = doc.elementFromPoint(x, y) || doc.body;
+    if (type === 'mouseWheel' || type === 'wheel') {
+      target.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: x, clientY: y, deltaX, deltaY }));
+      win.scrollBy({ left: deltaX, top: deltaY, behavior: 'smooth' });
+      this._log('wcv:send-mouse', { impl: 'REAL', action: 'wheel', x, y, deltaX, deltaY, scrollY: Math.round(win.scrollY) });
+      return { ok: true, impl: 'REAL', action: 'wheel', scrollY: win.scrollY };
+    }
+    const init = { bubbles: true, cancelable: true, clientX: x, clientY: y, button };
+    if (type === 'click') {
+      target.dispatchEvent(new MouseEvent('mousemove', init));
+      target.dispatchEvent(new MouseEvent('mousedown', init));
+      target.focus?.();
+      target.dispatchEvent(new MouseEvent('mouseup', init));
+      target.dispatchEvent(new MouseEvent('click', init));
+    } else {
+      target.dispatchEvent(new MouseEvent(type, init));
+    }
+    this._log('wcv:send-mouse', { impl: 'REAL', action: type, x, y, targetTag: target.tagName });
+    return { ok: true, impl: 'REAL', targetTag: target.tagName };
+  }
+
+  /** REAL: wcv:send-key (omits synthetic Meta+V paste per wcvZOrderController.js L149-151) */
+  async sendKey(tabKey, params) {
+    const { key = 'Enter', code = 'Enter', metaKey = false, ctrlKey = false } = params || {};
+    if ((metaKey || ctrlKey) && (key.toLowerCase() === 'v' || code === 'KeyV')) {
+      this._log('wcv:send-key', { impl: 'REAL', blocked: 'synthetic-paste-disallowed' });
+      return { ok: false, impl: 'REAL', blocked: true };
+    }
+    const doc = this._getDoc();
+    if (!doc) {
+      this._getWin()?.postMessage({ channel: 'wcv:send-key', tabKey, params }, '*');
+      return { ok: true, impl: 'REAL', transport: 'postMessage' };
+    }
+    const target = doc.activeElement || doc.body;
+    const init = { key, code, metaKey, ctrlKey, bubbles: true, cancelable: true };
+    target.dispatchEvent(new KeyboardEvent('keydown', init));
+    target.dispatchEvent(new KeyboardEvent('keyup', init));
+    this._log('wcv:send-key', { impl: 'REAL', key, code, targetTag: target.tagName });
+    return { ok: true, impl: 'REAL', key, targetTag: target.tagName };
+  }
+
+  /** REAL: wcv:insert-text */
+  async insertText(tabKey, text) {
+    const doc = this._getDoc();
+    if (!doc) {
+      this._getWin()?.postMessage({ channel: 'wcv:insert-text', tabKey, text }, '*');
+      return { ok: true, impl: 'REAL', transport: 'postMessage' };
+    }
+    let target = doc.activeElement;
+    if (!target || (target.tagName !== 'INPUT' && target.tagName !== 'TEXTAREA' && !target.isContentEditable)) {
+      target = doc.querySelector('input, textarea, [contenteditable="true"]');
+      target?.focus?.();
+    }
+    if (!target) {
+      this._log('wcv:insert-text', { impl: 'REAL', ok: false, reason: 'no-editable-target' });
+      return { ok: false, impl: 'REAL', reason: 'no-editable-target' };
+    }
+    if ('value' in target) {
+      target.value += String(text);
+      target.dispatchEvent(new Event('input', { bubbles: true }));
+    } else if (target.isContentEditable) {
+      target.textContent += String(text);
+      target.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    this._log('wcv:insert-text', { impl: 'REAL', text, targetTag: target.tagName });
+    return { ok: true, impl: 'REAL', value: target.value ?? target.textContent };
+  }
+
+  /** REAL: wcv:capture-page */
+  async capturePage(tabKey) {
+    const doc = this._getDoc();
+    const w = Math.max(320, Math.round(this.iframe.clientWidth || 620));
+    const h = Math.max(240, Math.round(this.iframe.clientHeight || 480));
+    if (!doc) {
+      this._log('wcv:capture-page', { impl: 'DESIGN', reason: 'cross-origin iframe requires CDP Page.captureScreenshot' });
+      return { ok: false, impl: 'DESIGN', reason: 'cross-origin-requires-cdp' };
+    }
+    const serialized = new XMLSerializer().serializeToString(doc.documentElement);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">` +
+      `<foreignObject width="100%" height="100%">${serialized}</foreignObject></svg>`;
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = new Image();
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = url;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0);
+      const dataUrl = canvas.toDataURL('image/png');
+      this._log('wcv:capture-page', { impl: 'REAL', tabKey, width: w, height: h, bytes: dataUrl.length });
+      return { ok: true, impl: 'REAL', width: w, height: h, dataUrl };
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  /** REAL: script-jail:run / abort */
+  async runScriptInJail(code) {
+    this.abortScriptJail();
+    const workerSrc = `
+      self.onmessage = async (ev) => {
+        try {
+          const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
+          const fn = new AsyncFunction('console', ev.data.code);
+          const frozenConsole = Object.freeze({ log(){}, warn(){}, error(){} });
+          const result = await fn(frozenConsole);
+          self.postMessage({ ok: true, result });
+        } catch (err) {
+          self.postMessage({ ok: false, error: String(err) });
+        }
+      };
+    `;
+    const blob = new Blob([workerSrc], { type: 'application/javascript' });
+    const blobUrl = URL.createObjectURL(blob);
+    const worker = new Worker(blobUrl);
+    this.activeJailWorker = worker;
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        this.abortScriptJail();
+        resolve({ ok: false, impl: 'REAL', error: 'SCRIPT_TIMEOUT' });
+      }, 2000);
+      worker.onmessage = (ev) => {
+        clearTimeout(timer);
+        URL.revokeObjectURL(blobUrl);
+        this.abortScriptJail();
+        this._log('script-jail:run', { impl: 'REAL', ...ev.data });
+        resolve({ impl: 'REAL', ...ev.data });
+      };
+      worker.postMessage({ code });
+    });
+  }
+
+  abortScriptJail() {
+    if (this.activeJailWorker) {
+      this.activeJailWorker.terminate();
+      this.activeJailWorker = null;
+    }
+  }
+
+  /** Honest DESIGN handler for native OS computer actuator verbs */
+  invokeComputerVerb(verb, payload = {}) {
+    const res = {
+      ok: false,
+      impl: 'DESIGN',
+      verb,
+      outcome: 'not_found',
+      reason: 'Native OS ComputerSurfaceDriver / ComputerViewerService gRPC not attached in browser-only context',
+      payload,
+    };
+    this._log(`computer:${verb}`, res);
+    return res;
+  }
+}
+
+function init() {
+  const byId = (id) => document.getElementById(id);
+  const iframe = byId('browser-webview-frame');
+  const urlInput = byId('browser-url-input');
+  const dangerousSchemeEl = byId('browser-url-dangerous-scheme');
+  const securityBadgeEl = document.querySelector('[data-security-badge]');
+  const cursorOverlay = byId('webview-agent-cursor-overlay');
+  const cursorPointer = byId('webview-agent-cursor-pointer');
+  const cursorRipple = byId('webview-agent-cursor-ripple');
+  const cursorPillLabel = document.querySelector('[data-cursor-pill-label]');
+  const logEl = document.querySelector('[data-act-log]');
+  const shotImg = document.querySelector('[data-act-shot-img]');
+  const downloadDrawer = byId('webview-download-drawer');
+  const certPanel = byId('browser-cert-advanced-panel');
+  const computerPane = byId('computer-live-pane');
+  const siteDataDialog = byId('browser-site-data-dialog');
+  const deviceChooser = byId('webview-device-chooser-bubble');
+  const promptCard = byId('webview-prompt-card');
+  const pickedActions = byId('webview-picked-element-actions');
+
+  const ctrl = new BrowserActuatorController({
+    iframe,
+    urlInput,
+    dangerousSchemeEl,
+    securityBadgeEl,
+    cursorOverlay,
+    cursorPointer,
+    cursorRipple,
+    cursorPillLabel,
+    onLog: (line) => {
+      if (!logEl) return;
+      logEl.textContent += line + '\n';
+      logEl.scrollTop = logEl.scrollHeight;
+    },
+  });
+
+  window.agyWcvBrowser = {
+    navigate: (tabKey, url) => ctrl.navigate(tabKey, url),
+    control: (tabKey, action) => ctrl.control(tabKey, action),
+    sendMouse: (tabKey, params) => ctrl.sendMouse(tabKey, params),
+    sendKey: (tabKey, params) => ctrl.sendKey(tabKey, params),
+    insertText: (tabKey, text) => ctrl.insertText(tabKey, text),
+    capturePage: (tabKey) => ctrl.capturePage(tabKey),
+    runScriptInJail: (code) => ctrl.runScriptInJail(code),
+    abortScriptJail: () => ctrl.abortScriptJail(),
+  };
+
+  window.agyComputerPreview = {
+    open: (opts) => ctrl.invokeComputerVerb('computer-preview:open', opts),
+    close: () => ctrl.invokeComputerVerb('computer-preview:close'),
+    renew: () => ctrl.invokeComputerVerb('computer-preview:renew'),
+    stopAll: () => ctrl.invokeComputerVerb('computer-preview:stop-all'),
+    closeGuide: () => ctrl.invokeComputerVerb('computer-permissions:close-guide'),
+    getPermissions: () => ctrl.invokeComputerVerb('computer-permissions:get'),
+    getAppPolicies: () => ctrl.invokeComputerVerb('computer-permissions:get-app-policies'),
+    revokeAllAlways: () => ctrl.invokeComputerVerb('computer-permissions:revoke-all-always'),
+  };
+
+  void ctrl.navigate('tab-1', 'about:srcdoc');
+
+  const runScreenshot = async () => {
+    const res = await ctrl.capturePage('tab-1');
+    if (res.ok && res.dataUrl && shotImg) {
+      shotImg.src = res.dataUrl;
+      shotImg.style.display = 'block';
+    }
+  };
+
+  // All 31 C-descriptor event bindings wired 1:1 to their canonical dom_ids
+  byId('browser-url-bar')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    void ctrl.navigate('tab-1', urlInput.value);
+  });
+  byId('browser-url-input')?.addEventListener('input', () => {
+    ctrl._log('browser:omnibox-input', { value: urlInput.value });
+  });
+  byId('browser-autocomplete-option')?.addEventListener('click', () => {
+    ctrl._log('browser:autocomplete-select', { url: 'http://127.0.0.1:3000' });
+    void ctrl.navigate('tab-1', 'http://127.0.0.1:3000');
+  });
+  byId('browser-history-delete-item')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    ctrl._log('browser:history-delete', { ok: true });
+  });
+  byId('webview-url-bar-downloads')?.addEventListener('click', () => {
+    downloadDrawer.dataset.open = downloadDrawer.dataset.open === 'true' ? 'false' : 'true';
+    ctrl._log('webview:downloads-toggle', { open: downloadDrawer.dataset.open });
+  });
+  byId('webview-url-bar-draft-reopen')?.addEventListener('click', () => {
+    ctrl._log('webview:draft-reopen', { ok: true });
+  });
+  byId('webview-url-bar-draft-discard')?.addEventListener('click', () => {
+    ctrl._log('webview:draft-discard', { ok: true });
+  });
+  byId('webview-url-bar-inspect-button')?.addEventListener('click', () => {
+    pickedActions.dataset.open = pickedActions.dataset.open === 'true' ? 'false' : 'true';
+    ctrl._log('webview:inspect-toggle', { open: pickedActions.dataset.open });
+  });
+  byId('webview-url-bar-open-external')?.addEventListener('click', () => {
+    ctrl._log('shell:open-external', { url: urlInput.value });
+  });
+  byId('webview-url-bar-screenshot')?.addEventListener('click', runScreenshot);
+  byId('browser-unembeddable-open-workspace')?.addEventListener('click', () => {
+    ctrl._log('browser:unembeddable-open-workspace', { ok: true });
+  });
+  byId('browser-error-retry-button')?.addEventListener('click', () => {
+    ctrl._log('wcv:control:reload', { ok: true });
+    ctrl.control('tab-1', 'reload');
+  });
+  byId('browser-error-open-external-button')?.addEventListener('click', () => {
+    ctrl._log('shell:open-external', { url: urlInput.value });
+  });
+  byId('browser-cert-advanced-button')?.addEventListener('click', () => {
+    certPanel.hidden = !certPanel.hidden;
+    ctrl._log('browser:cert-advanced-toggle', { open: !certPanel.hidden });
+  });
+  byId('browser-cert-back-button')?.addEventListener('click', () => {
+    ctrl._log('wcv:control:goBack', { ok: true });
+    ctrl.control('tab-1', 'goBack');
+  });
+  byId('browser-cert-proceed-button')?.addEventListener('click', () => {
+    ctrl._log('webview:allow-certificate', { ok: true });
+  });
+  byId('webview-agent-cursor-stop-button')?.addEventListener('click', () => {
+    cursorOverlay.dataset.active = 'false';
+    ctrl._log('wcv:reclaim-remote-control', { impl: 'REAL', reason: 'local-reclaim' });
+  });
+  byId('webview-downloads-clear-all')?.addEventListener('click', () => {
+    ctrl._log('webview:downloads-clear-all', { ok: true });
+  });
+  byId('webview-downloads-close')?.addEventListener('click', () => {
+    downloadDrawer.dataset.open = 'false';
+    ctrl._log('webview:downloads-close', { ok: true });
+  });
+  byId('webview-picked-element-add-to-chat')?.addEventListener('click', () => {
+    ctrl._log('webview:picked-add-to-chat', { ok: true });
+  });
+  byId('webview-picked-element-comment')?.addEventListener('click', () => {
+    ctrl._log('webview:picked-comment', { ok: true });
+  });
+  byId('webview-device-chooser-connect')?.addEventListener('click', () => {
+    deviceChooser.dataset.open = 'false';
+    ctrl._log('webview:device-chooser-response', { connected: true });
+  });
+  byId('webview-device-chooser-cancel')?.addEventListener('click', () => {
+    deviceChooser.dataset.open = 'false';
+    ctrl._log('webview:device-chooser-cancel', { ok: true });
+  });
+  byId('webview-prompt-ok')?.addEventListener('click', () => {
+    promptCard.dataset.open = 'false';
+    ctrl._log('webview:prompt-ok', { ok: true });
+  });
+  byId('webview-prompt-cancel')?.addEventListener('click', () => {
+    promptCard.dataset.open = 'false';
+    ctrl._log('webview:prompt-cancel', { ok: true });
+  });
+  byId('browser-clear-data-button')?.addEventListener('click', () => {
+    ctrl._log('webview:clear-site-data', { ok: true });
+  });
+  byId('browser-clear-data-confirm')?.addEventListener('click', () => {
+    siteDataDialog.dataset.open = 'false';
+    ctrl._log('webview:clear-site-data-confirm', { ok: true });
+  });
+  byId('computer-live-window-tab')?.addEventListener('click', () => {
+    window.agyComputerPreview.open({ tab: 'desktop' });
+  });
+  byId('computer-live-stop-button')?.addEventListener('click', () => {
+    window.agyComputerPreview.stopAll();
+  });
+  byId('computer-live-reconnect-button')?.addEventListener('click', () => {
+    window.agyComputerPreview.renew();
+  });
+  byId('computer-permissions-continue')?.addEventListener('click', () => {
+    window.agyComputerPreview.closeGuide();
+  });
+  byId('computer-app-policies-revoke-all')?.addEventListener('click', () => {
+    window.agyComputerPreview.revokeAllAlways();
+  });
+
+  // Nav & mode controls
+  document.querySelector('[data-nav="back"]')?.addEventListener('click', () => ctrl.control('tab-1', 'goBack'));
+  document.querySelector('[data-nav="forward"]')?.addEventListener('click', () => ctrl.control('tab-1', 'goForward'));
+  document.querySelector('[data-nav="reload"]')?.addEventListener('click', () => ctrl.control('tab-1', 'reload'));
+
+  const modeBrowser = document.querySelector('[data-mode="browser"]');
+  const modeComputer = document.querySelector('[data-mode="computer"]');
+  modeBrowser?.addEventListener('click', () => {
+    modeBrowser.setAttribute('aria-pressed', 'true');
+    modeComputer.setAttribute('aria-pressed', 'false');
+    computerPane.dataset.active = 'false';
+  });
+  modeComputer?.addEventListener('click', () => {
+    modeBrowser.setAttribute('aria-pressed', 'false');
+    modeComputer.setAttribute('aria-pressed', 'true');
+    computerPane.dataset.active = 'true';
+  });
+
+  // Actuator harness buttons
+  document.querySelector('[data-act="click"]')?.addEventListener('click', async () => {
+    const doc = ctrl._getDoc();
+    const btn = doc?.querySelector('[data-demo-btn]');
+    const r = btn?.getBoundingClientRect();
+    await ctrl.sendMouse('tab-1', { type: 'click', x: r ? r.left + r.width / 2 : 80, y: r ? r.top + r.height / 2 : 120 });
+  });
+  document.querySelector('[data-act="scroll"]')?.addEventListener('click', () => {
+    void ctrl.sendMouse('tab-1', { type: 'mouseWheel', x: 200, y: 200, deltaY: 220 });
+  });
+  document.querySelector('[data-act="type"]')?.addEventListener('click', () => {
+    void ctrl.insertText('tab-1', 'hello antigravity ');
+  });
+  document.querySelector('[data-act="key"]')?.addEventListener('click', () => {
+    void ctrl.sendKey('tab-1', { key: 'Enter', code: 'Enter' });
+  });
+  document.querySelector('[data-act="shot"]')?.addEventListener('click', runScreenshot);
+  document.querySelector('[data-act="jail"]')?.addEventListener('click', () => {
+    void ctrl.runScriptInJail('return { ok: true, sum: 21 + 21, hasEval: typeof eval };');
+  });
+  document.querySelector('[data-act="ax"]')?.addEventListener('click', () => {
+    ctrl.invokeComputerVerb('axSnapshot', { app: 'com.apple.Finder' });
+  });
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+}

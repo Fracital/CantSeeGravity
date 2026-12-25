@@ -1,0 +1,537 @@
+/*
+ * CantSeeGravity Editor, Diff & File Viewer Append CSS (web/ui/editor/editor_append.css).
+ * Loaded strictly AFTER the verbatim captured stylesheets:
+ *   1. css/compiled_tailwind.css (480,591 B)
+ *   2. css/jetbox.css            ( 90,462 B)
+ *   3. css/live.css              (264,663 B)
+ *
+ * Every color token is grounded directly in:
+ *   - parity/css/custom_properties.json (shell/card/text/border tokens)
+ *   - parity/reverse/bundles/main.js @2084103 (Atom One Dark diffEditor & editor tokens)
+ *   - parity/reverse/bundles/main.js @2080768 (Atom One Light diffEditor & editor tokens)
+ *   - parity/css/stylesheets/jetbox.css (.theme-dark Okaidia & .theme-light Prism tokens)
+ *   - parity/css/stylesheets/compiled_tailwind.css @8461 (--color-diffEditor-* mappings)
+ */
+
+:root,
+.theme-dark {
+  /* Core shell tokens (parity/css/custom_properties.json) */
+  --background: #070708;
+  --foreground: #FFFFFF;
+  --primary: #2F71E3;
+  --primary-foreground: #FFFFFF;
+  --error: #de5555;
+  --warning: #f3c949;
+  --link: #6a9fcb;
+  --success: #7aae66;
+  --code-foreground: color-mix(in oklab, #BCBDC6 65%, #2F71E3);
+  --secondary: rgb(255 255 255 / 0.075);
+  --secondary-foreground: #BCBDC6;
+  --muted: rgb(255 255 255 / 0.042);
+  --muted-foreground: #87888F;
+  --placeholder: #636470;
+  --border: rgb(255 255 255 / 0.06);
+  --card: #131317;
+  --card-border: rgb(255 255 255 / 0.08);
+  --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* Atom One Dark editor & diff tokens (parity/reverse/bundles/main.js @2084103) */
+  --editor-background: #282C34;
+  --editor-foreground: #ABB2BF;
+  --editor-diff-inserted-line-background: #1e863829;
+  --editor-diff-inserted-text-background: #1e86383c;
+  --editor-diff-removed-line-background: #ff00001f;
+  --editor-diff-removed-text-background: #ff000034;
+  --editor-line-number-foreground: #636D83;
+  --editor-line-number-active: #ABB2BF;
+  --editor-selection-background: #3E4451;
+  --editor-find-match-background: #528BFF3D;
+  --editor-font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+  /* Tailwind diffEditor bindings (parity/css/stylesheets/compiled_tailwind.css @8461) */
+  --color-editorLineNumber-foreground: var(--editor-line-number-foreground);
+  --color-selection-background: var(--editor-selection-background);
+  --color-diffEditor-insertedLineBackground: var(--editor-diff-inserted-line-background);
+  --color-diffEditor-insertedTextBackground: var(--editor-diff-inserted-text-background);
+  --color-diffEditor-removedLineBackground: var(--editor-diff-removed-line-background);
+  --color-diffEditor-removedTextBackground: var(--editor-diff-removed-text-background);
+
+  /* Gutter strip colors (main.js @5620520: bg-emerald-500 / bg-rose-500) */
+  --csg-gutter-added: #10b981;
+  --csg-gutter-removed: #f43f5e;
+  --csg-stat-added: #4ade80;
+  --csg-stat-removed: #f87171;
+  --csg-stat-modified: #facc15;
+
+  /* Okaidia dark syntax tokens (jetbox.css .theme-dark) */
+  --syntax-default-fg: #f8f8f2;
+  --syntax-comment: #8292a2;
+  --syntax-punctuation: #f8f8f2;
+  --syntax-property: #f92672;
+  --syntax-deleted: #f92672;
+  --syntax-inserted: #a6e22e;
+  --syntax-number: #ae81ff;
+  --syntax-string: #a6e22e;
+  --syntax-keyword: #66d9ef;
+  --syntax-function: #e6db74;
+  --syntax-regex: #fd971f;
+}
+
+.theme-light {
+  --background: #FAFAFA;
+  --foreground: #121417;
+  --secondary: rgb(0 0 0 / 0.06);
+  --secondary-foreground: #383A42;
+  --muted: rgb(0 0 0 / 0.035);
+  --muted-foreground: #6B7280;
+  --border: rgb(0 0 0 / 0.08);
+  --card: #FFFFFF;
+  --card-border: #DBDBDC;
+
+  /* Atom One Light editor & diff tokens (parity/reverse/bundles/main.js @2080768) */
+  --editor-background: #FAFAFA;
+  --editor-foreground: #383A42;
+  --editor-diff-inserted-line-background: #66e87b1f;
+  --editor-diff-inserted-text-background: #66e87b38;
+  --editor-diff-removed-line-background: #f5918233;
+  --editor-diff-removed-text-background: #f5918240;
+  --editor-line-number-foreground: #9D9D9F;
+  --editor-line-number-active: #383A42;
+  --editor-selection-background: #E5E5E6;
+  --editor-find-match-background: #526FFF33;
+  --csg-stat-added: #15803d;
+  --csg-stat-removed: #b91c1c;
+  --csg-stat-modified: #a16207;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Workbench layout: File Tree (248px) + Editor/Diff Pane (flex-1) */
+.csg-editor-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  width: 100%;
+  background: var(--background);
+  color: var(--foreground);
+  overflow: hidden;
+}
+
+.csg-editor-tabstrip {
+  height: 40px;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 0 6px;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.csg-aux-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 120ms var(--ease-cubic-out), color 120ms var(--ease-cubic-out);
+}
+
+.csg-aux-tab:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.csg-aux-tab.is-active {
+  background: var(--secondary);
+  color: var(--foreground);
+  border-color: var(--card-border);
+}
+
+.csg-aux-tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+.csg-aux-tab-close:hover {
+  background: var(--secondary);
+  opacity: 1;
+}
+
+.csg-editor-main {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* File Tree Sidebar */
+.csg-file-tree {
+  width: 248px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  background: var(--background);
+  min-height: 0;
+}
+
+.csg-file-tree-filter {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 12px;
+  outline: none;
+}
+
+.csg-file-tree-filter:focus {
+  border-color: var(--primary);
+}
+
+.csg-tree-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  height: 28px;
+  padding-right: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--secondary-foreground);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.csg-tree-row:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.csg-tree-row.is-active {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+
+.csg-tree-badge {
+  font-family: var(--editor-font-family);
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.csg-tree-badge--M { color: var(--csg-stat-modified); }
+.csg-tree-badge--A { color: var(--csg-stat-added); }
+.csg-tree-badge--D { color: var(--csg-stat-removed); }
+
+/* Right Content Pane (Breadcrumb + Toolbar + Editor/Diff View) */
+.csg-editor-pane {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+}
+
+.csg-breadcrumb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.csg-breadcrumb-seg {
+  background: transparent;
+  border: 0;
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.csg-breadcrumb-seg:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.csg-breadcrumb-seg.is-leaf {
+  color: var(--foreground);
+  font-weight: 500;
+  cursor: default;
+}
+
+.csg-diff-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.csg-ed-toolbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--secondary-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 120ms var(--ease-cubic-out), color 120ms var(--ease-cubic-out);
+}
+
+.csg-ed-toolbtn:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.csg-ed-toolbtn[aria-pressed="true"],
+.csg-ed-toolbtn.is-active {
+  background: var(--secondary);
+  color: var(--foreground);
+  border-color: var(--card-border);
+}
+
+.csg-stat-add { color: var(--csg-stat-added); font-family: var(--editor-font-family); }
+.csg-stat-del { color: var(--csg-stat-removed); font-family: var(--editor-font-family); }
+
+/* Diff & Code Card (shared contract with @ui-chat #119: .csg-diff-file, .csg-codeblock) */
+.csg-diff-card,
+.csg-diff-file,
+.csg-codeblock {
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.csg-diff-card-hdr,
+.csg-diff-file-hdr {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--card) 85%, var(--background));
+}
+
+.csg-lang-chip,
+.csg-code-lang {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-family: var(--editor-font-family);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.csg-diff-line.is-add { background-color: var(--color-diffEditor-insertedLineBackground); }
+.csg-diff-line.is-del { background-color: var(--color-diffEditor-removedLineBackground); }
+.csg-diff-line.is-hunk { color: var(--muted-foreground); background: var(--muted); }
+
+.csg-code-scroll {
+  overflow-x: auto;
+  font-family: var(--editor-font-family);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--syntax-default-fg);
+}
+
+/* Exact row & gutter mechanics from parity/reverse/bundles/main.js @5620265..5625035 */
+.code-line {
+  min-height: 1.2rem;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+
+.code-line:hover {
+  background-color: color-mix(in srgb, var(--foreground) 3%, transparent);
+}
+
+.csg-gutter {
+  color: var(--color-editorLineNumber-foreground);
+  position: relative;
+  display: inline-flex;
+  justify-content: flex-end;
+  box-sizing: content-box;
+  padding-left: 4px;
+  padding-right: 9px;
+  flex-shrink: 0;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.csg-gutter-strip {
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  top: -0.5px;
+  bottom: -0.5px;
+  width: 3px;
+}
+
+.csg-gutter-strip--modified { background: var(--csg-gutter-added); }
+.csg-gutter-strip--original { background: var(--csg-gutter-removed); }
+
+.csg-line-cell {
+  position: relative;
+  flex: 1 1 0%;
+  min-width: 0;
+  padding-left: 6px;
+  padding-right: 32px;
+}
+
+.csg-wrap-on .csg-line-cell {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.csg-wrap-off .csg-line-cell {
+  white-space: pre;
+  word-break: normal;
+}
+
+/* Exact diff line & intra-line text highlight classes (main.js @5621563 YP & @5625035 eec) */
+.csg-row-added {
+  background-color: var(--color-diffEditor-insertedLineBackground);
+}
+
+.csg-row-added--full {
+  background-color: var(--color-diffEditor-insertedLineBackground);
+  background-image: linear-gradient(to right, var(--color-diffEditor-insertedTextBackground), var(--color-diffEditor-insertedTextBackground));
+}
+
+.csg-row-removed {
+  background-color: var(--color-diffEditor-removedLineBackground);
+}
+
+.csg-row-removed--full {
+  background-color: var(--color-diffEditor-removedLineBackground);
+  background-image: linear-gradient(to right, var(--color-diffEditor-removedTextBackground), var(--color-diffEditor-removedTextBackground));
+}
+
+.csg-tok-added {
+  background-color: var(--color-diffEditor-insertedTextBackground);
+  border-radius: 2px;
+}
+
+.csg-tok-removed {
+  background-color: var(--color-diffEditor-removedTextBackground);
+  border-radius: 2px;
+}
+
+.csg-split-row {
+  display: flex;
+  width: 100%;
+}
+
+.csg-split-half {
+  width: 50%;
+  min-width: 0;
+}
+
+.csg-split-half--orig {
+  border-right: 1px solid var(--border);
+}
+
+/* Collapsed context expansion banner (main.js @5633900 wec) */
+.csg-expand-banner {
+  position: relative;
+  padding: 3px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  background: color-mix(in srgb, var(--muted) 50%, transparent);
+}
+
+.csg-expand-rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--border);
+}
+
+.csg-expand-controls {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.csg-expand-btn {
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--secondary-foreground);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.csg-expand-btn:hover {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+
+.csg-hunk-hdr {
+  padding: 2px 10px;
+  font-family: var(--editor-font-family);
+  font-size: 11px;
+  color: var(--muted-foreground);
+  background: var(--muted);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}

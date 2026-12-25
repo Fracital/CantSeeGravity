@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Antigravity Workbench Grid Layout (Part B: N-Z)</title>
+  <link rel="stylesheet" href="./grid_b.css">
+</head>
+<body class="dark">
+  <div id="root">
+    <div id="agy-shell" class="agy-shell">
+      <div id="agy-inset-shell" class="agy-inset-shell agy-layout-vars">
+        <!-- Top-left floating cluster (geometry.json[894,899]) -->
+        <div id="top-left-cluster" class="grid-b-top-left-cluster">
+          <button id="sidebar-toggle" type="button" class="agy-button agy-button-icon-lg grid-b-sidebar-toggle" data-testid="sidebar-toggle" aria-label="Toggle Sidebar" aria-expanded="true" title="Toggle Sidebar"></button>
+        </div>
+
+        <!-- Top-right floating cluster + Toggle Side Panel control (controls.json[85], geometry.json[911]) -->
+        <div id="top-right-cluster" class="grid-b-top-right-cluster">
+          <button id="toggle-aux-sidebar" type="button" class="agy-button agy-button-icon-lg grid-b-aux-toggle" data-testid="toggle-aux-sidebar" aria-label="Toggle Side Panel" aria-expanded="false" title="Toggle Side Panel"></button>
+        </div>
+
+        <!-- Root horizontal split (live_dom.json 0.0.0.0.0.0.0.2.0) -->
+        <div id="sidebar-split" data-split-root="true" data-testid="sidebar-split">
+          <!-- Sidebar pane (geometry.json[9,10,11,13,14,341]) -->
+          <div id="sidebar-sized" class="grid-b-sidebar-slot" data-split-sized=":r8:">
+            <div id="sidebar-column" class="grid-b-sidebar-column">
+              <div id="sidebar-header-spacer" class="grid-b-sidebar-header-spacer"></div>
+              <div id="sidebar-navigation-items" class="grid-b-sidebar-nav" data-testid="sidebar-navigation-items">
+                <a id="new-conversation-button" href="#new" class="agy-button agy-button-custom" data-testid="new-conversation-button">New Conversation</a>
+              </div>
+              <span id="section-hover-reveal" class="grid-b-section-hover-reveal" data-testid="section-hover-reveal" data-section-active="false"></span>
+            </div>
+          </div>
+
+          <!-- Sidebar sash + 8px hit target (geometry.json[750,752]) -->
+          <div id="sidebar-split-sash" data-split-sash="true">
+            <div id="sidebar-sash" data-testid="sidebar-sash" data-sash-handle="true" role="separator" aria-orientation="vertical" aria-label="Resize Sidebar" tabindex="0">
+              <div id="sash-drag-handle" class="grid-b-conditional" data-testid="sash-drag-handle"></div>
+            </div>
+          </div>
+
+          <!-- Main inset sheet (geometry.json[756]) -->
+          <div id="agy-sheet" class="agy-sheet" data-sheet-inset="true">
+            <div id="aux-pane-split" data-split-root="true" data-split-three-layer-slide="true" data-testid="aux-pane-split">
+              <!-- Main column -->
+              <div class="grid-b-main-col">
+                <div id="main-titlebar" class="grid-b-titlebar">
+                  <div id="title-menu-bar" class="grid-b-conditional" data-testid="title-menu-bar"></div>
+                  <div id="pane-titlebar-toolbar" data-testid="pane-titlebar-toolbar" class="agy-layout-vars"></div>
+                </div>
+
+                <!-- Main content body card (geometry.json[779,786,795,871]) -->
+                <div id="main-content-body" data-main-content-body="true">
+                  <div id="main-scroll-region" class="grid-b-main-scroll">
+                    <div id="overlay-scrollbar" class="grid-b-conditional" data-testid="overlay-scrollbar"></div>
+                  </div>
+
+                  <!-- Conditional tiling splitter and side-question panel (hidden on initial snapshot -> 0,0,0,0) -->
+                  <div id="tiling-splitter" class="grid-b-conditional" data-testid="tiling-splitter" data-axis="horizontal" role="separator" aria-orientation="vertical" tabindex="0"></div>
+                  <div id="side-question-panel" class="grid-b-conditional" data-testid="side-question-panel">
+                    <div id="side-question-resize-handle" class="grid-b-conditional" data-testid="side-question-resize-handle" role="separator" aria-orientation="horizontal" tabindex="0"></div>
+                  </div>
+
+                  <!-- Composer dock with captured Turbo button (controls.json[81], geometry.json[871]) -->
+                  <div id="composer-dock" class="grid-b-composer-dock">
+                    <div id="queued-messages-list" class="grid-b-conditional" data-testid="queued-messages-list"></div>
+                    <button id="permissions-preset-turbo" type="button" class="grid-b-turbo-btn" aria-label="Agent permissions preset selector, current: Turbo">
+                      <span>Turbo</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Aux pane sash (geometry.json[882]) -->
+              <div id="aux-pane-sash" data-split-sash="true"></div>
+
+              <!-- Aux / Side panel (geometry.json[884,889,890,891]) -->
+              <div id="aux-pane-sized" class="grid-b-aux-pane" data-split-sized=":rbg:" data-open="false">
+                <div id="side-panel-strip" data-side-panel-strip="true" class="agy-layout-vars">
+                  <div id="side-panel-tab-strip-scroller" data-testid="side-panel-tab-strip-scroller"></div>
+                </div>
+                <div id="side-panel-body" data-side-panel-body="true">
+                  <div id="side-panel-link-drop-zone" class="grid-b-conditional" data-testid="side-panel-link-drop-zone"></div>
+                  <div id="sidecars-view" class="grid-b-conditional" data-testid="sidecars-view">
+                    <div id="sidecar-iframe-slot" class="grid-b-conditional" data-testid="sidecar-iframe-slot"></div>
+                  </div>
+                  <div id="vertical-scrollbar" class="grid-b-conditional" data-testid="vertical-scrollbar"></div>
+                  <div id="zoomable-media-viewport" class="grid-b-conditional" data-testid="zoomable-media-viewport"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sheet overlay layer (geometry.json[892]) + conditional overlays/modals -->
+            <div id="sheet-overlay-layer" class="grid-b-sheet-overlay">
+              <div id="sash-drag-shield" class="grid-b-conditional" data-testid="sash-drag-shield"></div>
+              <div id="side-panel-popover" class="grid-b-conditional" data-testid="side-panel-popover"></div>
+              <div id="sidecar-workspace-overlay" class="grid-b-conditional" data-testid="sidecar-workspace-overlay"></div>
+              <div id="rc-pairing-modal" class="grid-b-conditional" data-testid="rc-pairing-modal"></div>
+              <div id="workspace-trust-modal" class="grid-b-conditional" data-testid="workspace-trust-modal"></div>
+              <div id="unauthenticated-standalone-overlay" class="grid-b-conditional" data-testid="unauthenticated-standalone-overlay"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./grid_b_data.js"></script>
+  <script src="./grid_b_runtime.js"></script>
+</body>
+</html>

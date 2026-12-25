@@ -1,0 +1,695 @@
+/*
+ * Hand-written stylesheet for web/ui/grid/.
+ * Recycles exact layout custom properties, .agy-layout-vars, .agy-shell,
+ * .agy-inset-shell, .agy-sheet, .agy-row-status, and .agy-row-actions rules
+ * captured from parity/css/custom_properties.json, parity/css/stylesheets/live.css,
+ * and parity/dom/live_dom.json.
+ * Zero Tailwind CLI, zero PostCSS, zero bundler.
+ */
+
+@property --sidebar-width {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 256px;
+}
+
+@property --aux-pane-width {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+:root,
+body[data-agy-theme="stock-dark"] {
+  color-scheme: dark;
+  --background: #070708;
+  --color-background: #070708;
+  --foreground: #FFFFFF;
+  --primary: #2F71E3;
+  --primary-foreground: #FFFFFF;
+  --secondary: rgb(255 255 255 / 0.075);
+  --secondary-foreground: #BCBDC6;
+  --muted: rgb(255 255 255 / 0.042);
+  --muted-foreground: #87888F;
+  --border: rgb(255 255 255 / 0.06);
+  --card: #131317;
+  --card-border: rgb(255 255 255 / 0.08);
+  --sidebar: #111114;
+  --color-sidebar: #111114;
+  --sidebar-secondary: rgb(255 255 255 / 0.09);
+  --sidebar-muted: rgb(255 255 255 / 0.048);
+  --shell: #111114;
+  --shell-canvas: var(--sidebar);
+  --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --font-sans: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --max-conversation-width: 48rem;
+  --max-artifact-width: 56rem;
+  --sidebar-width: min(256px, max(0px, 100vw - 309px));
+  --aux-pane-width: 0px;
+  --settled-content-width: calc(100vw - var(--sidebar-width) - var(--aux-pane-width));
+  --row-bg: var(--onyx-selected, #1F1F24);
+  --static-cluster-width: 168px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
+  background-color: var(--background);
+  overscroll-behavior: none;
+}
+
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.agy-layout-vars {
+  --settled-content-width: calc(100vw - var(--sidebar-width) - var(--aux-pane-width));
+}
+
+html[data-agy-sidebar-visible="0"] .agy-layout-vars,
+html[data-agy-hide-secondary-sidebar="1"] .agy-layout-vars {
+  --sidebar-width: 0px !important;
+}
+
+.agy-viewport {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.agy-theme-root {
+  width: 100%;
+  height: 100%;
+}
+
+.agy-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background-color: var(--background);
+  padding-top: env(safe-area-inset-top);
+}
+
+.agy-inset-shell {
+  position: relative;
+  display: flex;
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* SplitPane container: id="sidebar-split" (geom[7] 1829x983) */
+#sidebar-split {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
+.agy-sidebar-outer {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  width: var(--sidebar-width, 256px);
+  height: 100%;
+  transition: width 200ms var(--ease-expo-out);
+}
+
+.agy-sidebar-outer[data-dragging="true"] {
+  transition: none;
+}
+
+.agy-sidebar-pane {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding-bottom: 8px;
+  background-color: var(--sidebar);
+  overflow: hidden;
+}
+
+.agy-sidebar-top-spacer {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: 256px;
+  height: 40px;
+  padding-right: 8px;
+}
+
+.agy-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 8px;
+  width: 240px;
+  height: 104px;
+  flex-shrink: 0;
+}
+
+.agy-sidebar-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.agy-sidebar-nav-btn:hover {
+  background: var(--sidebar-muted);
+}
+
+.agy-sidebar-raised {
+  background: var(--background);
+  border: 1px solid var(--border);
+}
+
+.agy-sidebar-divider {
+  margin-top: 12px;
+  height: 1px;
+  flex-shrink: 0;
+  background: var(--border);
+}
+
+.agy-sidebar-scroll-host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-height: 0;
+  padding: 12px 0;
+  overflow: hidden;
+}
+
+/* Conversation list virtualized viewport (geom[37] 256x753 at 0,169) */
+#conversation-list-sidebar {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0 8px;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  outline: none;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent);
+}
+
+#conversation-list-sidebar::-webkit-scrollbar {
+  display: none;
+}
+
+.agy-virtual-canvas {
+  position: relative;
+  width: 100%;
+}
+
+/* main.js L20257 real empty state: flex items-center justify-center p-8 text-muted-foreground select-none */
+.agy-empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 240px;
+  height: 84px;
+  padding: 32px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 20px;
+  user-select: none;
+}
+
+/* Section header (geom[39], geom[330]: 240x24) */
+.agy-section-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  width: 100%;
+  height: 24px;
+  background-color: var(--sidebar);
+}
+
+.agy-section-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 240px;
+  height: 24px;
+  padding: 2px 4px 2px 8px;
+  user-select: none;
+}
+
+.agy-section-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgb(255 255 255 / 0.5);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.agy-section-toggle:hover {
+  color: var(--foreground);
+}
+
+.agy-section-chevron {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  transition: transform 150ms ease, opacity 150ms ease;
+}
+
+[data-collapsed="true"] .agy-section-chevron {
+  transform: rotate(-90deg);
+}
+
+.agy-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 100ms ease;
+}
+
+.agy-section-header:hover .agy-section-actions,
+.agy-section-header:focus-within .agy-section-actions {
+  opacity: 1;
+}
+
+.agy-section-gap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 240px;
+  height: 14px;
+}
+
+/* Conversation row (geom[58..522]: 240x33 = 32px + 1px pb) */
+.agy-tree-item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 240px;
+  height: 33px;
+  padding-bottom: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 8px;
+  padding-right: 8px;
+  border-radius: 8px;
+  color: var(--secondary-foreground);
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.agy-tree-item:hover {
+  background-color: var(--sidebar-muted);
+  color: var(--foreground);
+}
+
+.agy-tree-item[data-selected="true"] {
+  background-color: var(--sidebar-secondary);
+  color: var(--foreground);
+}
+
+.agy-row-title {
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agy-row-trailing {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+
+.agy-row-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: rgb(255 255 255 / 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+.agy-row-actions {
+  position: absolute;
+  right: -4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.agy-tree-item:hover .agy-row-actions,
+.agy-tree-item:focus-within .agy-row-actions {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.agy-tree-item:hover .agy-row-status,
+.agy-tree-item:focus-within .agy-row-status {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.agy-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--secondary-foreground);
+  cursor: pointer;
+}
+
+.agy-icon-btn-sm {
+  width: 20px;
+  height: 20px;
+}
+
+.agy-icon-btn-lg {
+  width: 28px;
+  height: 28px;
+}
+
+.agy-icon-btn:hover {
+  background: var(--sidebar-secondary);
+  color: var(--foreground);
+}
+
+.agy-status-unread-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+
+.agy-status-unread-dot::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--primary);
+}
+
+.agy-status-loading-spinner {
+  display: grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  opacity: 0.7;
+}
+
+.agy-status-loading-spinner::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--muted-foreground);
+  border-top-color: var(--foreground);
+  border-radius: 9999px;
+}
+
+#bottom-sticky-shelves {
+  position: absolute;
+  bottom: 12px;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 8px 0;
+  border-top: 1px solid var(--border);
+  background-color: var(--sidebar);
+  z-index: 6;
+}
+
+#bottom-sticky-shelves:empty {
+  height: 0;
+  padding: 0;
+  border-top-width: 0;
+  overflow: hidden;
+}
+
+.agy-sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 8px 0;
+  height: 40px;
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+
+/* Sidebar sash (geom[750..754]: 1px container, 8px hit target centered at x=256) */
+.agy-sash-container {
+  position: relative;
+  flex-shrink: 0;
+  width: 1px;
+  height: 100%;
+  z-index: 30;
+  background: transparent;
+}
+
+#sidebar-sash {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 4px);
+  width: 8px;
+  height: 100%;
+  z-index: 10;
+  cursor: col-resize;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.agy-sash-hairline {
+  width: 1px;
+  height: 100%;
+  background-color: var(--border);
+  opacity: 0;
+  transition: opacity 150ms ease, background-color 150ms ease;
+}
+
+.agy-sash-container:hover .agy-sash-hairline,
+#sidebar-sash[data-dragging="true"] + .agy-sash-hairline {
+  opacity: 0.7;
+  background-color: var(--primary);
+}
+
+/* Main sheet & tiling grid (geom[755..765]: 1572x983 at x=257) */
+.agy-main-sheet-wrap {
+  display: flex;
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.agy-sheet {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--background);
+}
+
+#tiling-grid {
+  position: relative;
+  display: flex;
+  flex: 1 1 0%;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  outline: none;
+}
+
+.agy-tiling-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+#tiling-pane-secondary[data-split-open="false"] {
+  flex: 0 0 0px !important;
+  width: 0;
+  overflow: hidden;
+}
+
+#tiling-splitter {
+  position: relative;
+  flex-shrink: 0;
+  z-index: 15;
+  background: var(--border);
+}
+
+#tiling-splitter[data-split-open="false"] {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 0;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#tiling-splitter[data-split-open="true"][data-axis="horizontal"] {
+  width: 4px;
+  height: 100%;
+  cursor: col-resize;
+}
+
+#tiling-splitter[data-split-open="true"][data-axis="vertical"] {
+  width: 100%;
+  height: 4px;
+  cursor: row-resize;
+}
+
+#tiling-splitter:hover {
+  background: var(--primary);
+}
+
+.agy-main-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  width: 100%;
+  height: 40px;
+  user-select: none;
+}
+
+.agy-toolbar-left {
+  display: flex;
+  align-items: center;
+  width: 8px;
+  height: 0;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.agy-toolbar-spacer {
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 4px;
+}
+
+.agy-toolbar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  width: 100px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+#page-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px;
+}
+
+.agy-aux-sash {
+  flex-shrink: 0;
+  position: relative;
+  z-index: 30;
+  width: 0;
+  height: 100%;
+  background: transparent;
+  cursor: col-resize;
+}
+
+body[data-aux-open="true"] .agy-aux-sash {
+  width: 4px;
+}
+
+.agy-aux-panel {
+  width: var(--aux-pane-width, 0px);
+  flex-shrink: 0;
+  height: 100%;
+  overflow: hidden;
+  border-left: 0 solid transparent;
+  background-color: var(--background);
+  transition: width 200ms var(--ease-expo-out);
+}
+
+body[data-aux-open="true"] .agy-aux-panel {
+  width: min(420px, 34vw);
+  border-left: 1px solid var(--border);
+}

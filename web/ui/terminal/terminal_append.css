@@ -1,0 +1,319 @@
+/*
+ * CantSeeGravity Terminal Surface - verbatim .xterm stylesheet + captured tokens.
+ *
+ * Grounded in:
+ *   - parity/dom/live_dom.json (.children[0].children[1]) & parity/reverse/bundles/main.js @9940460
+ *   - parity/css/custom_properties.json & parity/css/stylesheets/compiled_tailwind.css
+ *   - parity/assets/fonts.json ("Google Sans Code", weight 300 800)
+ *   - parity/reverse/bundles/main.js MCe @11780299 (fontSize: 13, cursorBlink: true, minContrast: 4.5)
+ *   - parity/reverse/bundles/main.js Mef @14972100 (foreground/background/cursor/selectionBackground)
+ */
+
+:root {
+  --background: #070708;
+  --foreground: #FFFFFF;
+  --primary: #2F71E3;
+  --primary-foreground: #FFFFFF;
+  --error: #de5555;
+  --destructive: #de5555;
+  --warning: #f3c949;
+  --link: #6a9fcb;
+  --success: #7aae66;
+  --muted: rgb(255 255 255 / 0.042);
+  --muted-foreground: #87888F;
+  --secondary: rgb(255 255 255 / 0.075);
+  --secondary-foreground: #BCBDC6;
+  --border: rgb(255 255 255 / 0.06);
+  --card: #131317;
+  --card-border: rgb(255 255 255 / 0.08);
+  --sidebar: #111114;
+  --shell: #111114;
+  --shell-canvas: #111114;
+  --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --editor-font-family: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-mono: var(--editor-font-family, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace);
+  --terminal-font-size: 13px;
+  --terminal-selection: #528bff3d;
+  --terminal-selection-bg: #528bff3d;
+}
+
+/* --- Verbatim .xterm rules from parity/dom/live_dom.json & main.js @9940460 --- */
+.xterm {
+  cursor: text;
+  position: relative;
+  user-select: none;
+  -ms-user-select: none;
+  -webkit-user-select: none;
+}
+
+.xterm.focus,
+.xterm:focus {
+  outline: none;
+}
+
+.xterm .xterm-helpers {
+  position: absolute;
+  top: 0;
+  z-index: 5;
+}
+
+.xterm .xterm-helper-textarea {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  position: absolute;
+  opacity: 0;
+  left: -9999em;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: -5;
+  white-space: nowrap;
+  overflow: hidden;
+  resize: none;
+}
+
+.xterm .composition-view {
+  background: #000;
+  color: #fff;
+  display: none;
+  position: absolute;
+  white-space: nowrap;
+  z-index: 1;
+}
+
+.xterm .composition-view.active {
+  display: block;
+}
+
+.xterm .xterm-viewport {
+  position: absolute;
+  right: 0;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  overflow-y: auto;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.4;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.xterm .xterm-screen {
+  position: relative;
+  min-height: 100%;
+  padding: 8px 12px 12px 12px;
+  box-sizing: border-box;
+}
+
+.xterm .xterm-screen canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.xterm-char-measure-element {
+  display: inline-block;
+  visibility: hidden;
+  position: absolute;
+  top: 0;
+  left: -9999em;
+  line-height: normal;
+}
+
+.xterm.enable-mouse-events {
+  cursor: default;
+}
+
+.xterm.xterm-cursor-pointer,
+.xterm .xterm-cursor-pointer {
+  cursor: pointer;
+}
+
+.xterm.column-select.focus {
+  cursor: crosshair;
+}
+
+.xterm .xterm-accessibility:not(.debug),
+.xterm .xterm-message {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  z-index: 10;
+  color: transparent;
+  pointer-events: none;
+}
+
+.xterm .xterm-accessibility-tree:not(.debug) *::selection {
+  color: transparent;
+}
+
+.xterm .xterm-accessibility-tree {
+  font-family: var(--font-mono);
+  user-select: text;
+  white-space: pre;
+}
+
+.xterm .live-region {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.xterm-dim {
+  opacity: 0.6;
+}
+
+.xterm-underline-1 { text-decoration: underline; }
+.xterm-underline-2 { text-decoration: double underline; }
+.xterm-underline-3 { text-decoration: wavy underline; }
+.xterm-underline-4 { text-decoration: dotted underline; }
+.xterm-underline-5 { text-decoration: dashed underline; }
+.xterm-overline    { text-decoration: overline; }
+.xterm-strikethrough { text-decoration: line-through; }
+
+.xterm .xterm-viewport ::selection {
+  background-color: var(--terminal-selection-bg);
+}
+
+/* --- Terminal surface typography & ANSI SGR colors --- */
+.csg-term-line {
+  white-space: pre-wrap;
+  word-break: break-all;
+  min-height: 18px;
+}
+
+.csg-term-prompt-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 20px;
+}
+
+.csg-term-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.4;
+  caret-color: var(--foreground);
+  padding: 0;
+  margin: 0;
+}
+
+.csg-ansi-bold    { font-weight: 600; }
+.csg-ansi-dim     { opacity: 0.6; }
+.csg-ansi-red     { color: var(--error); }
+.csg-ansi-green   { color: var(--success); }
+.csg-ansi-yellow  { color: var(--warning); }
+.csg-ansi-blue    { color: var(--primary); }
+.csg-ansi-cyan    { color: var(--link); }
+.csg-ansi-magenta { color: #c084fc; }
+.csg-ansi-muted   { color: var(--muted-foreground); }
+
+/* --- DESIGN: running spinner animation --- */
+@keyframes csg-term-spin {
+  to { transform: rotate(360deg); }
+}
+
+.csg-term-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid rgb(255 255 255 / 0.22);
+  border-top-color: var(--primary);
+  border-radius: 9999px;
+  animation: csg-term-spin 700ms linear infinite;
+}
+
+/* --- Panel shell chrome & icon buttons --- */
+.csg-term-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.csg-term-icon-btn:hover {
+  background-color: var(--secondary);
+  color: var(--foreground);
+}
+
+.csg-term-icon-btn[aria-pressed="true"] {
+  background-color: var(--secondary);
+  color: var(--foreground);
+}
+
+.csg-term-dropdown {
+  position: relative;
+}
+
+.csg-term-dropdown-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  min-width: 180px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+  z-index: 40;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.csg-term-dropdown-menu.open {
+  display: flex;
+}
+
+.csg-term-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.csg-term-menu-item:hover {
+  background: var(--secondary);
+}
+
+.csg-term-menu-item.destructive {
+  color: var(--destructive);
+}
+
+.csg-term-menu-item.destructive:hover {
+  background: rgb(222 85 85 / 0.12);
+}
+
+.csg-term-hidden {
+  display: none !important;
+}

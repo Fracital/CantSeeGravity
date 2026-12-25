@@ -58,6 +58,10 @@ bool csg_mobile_init(csg_mobile_app_t *app, float viewport_w, float viewport_h) 
 
     copy_str(app->api_origin, sizeof(app->api_origin), "https://cloudcode-pa.googleapis.com");
     app->mesh_state = CSG_MESH_DISCONNECTED;
+    app->dtls_verified = false;
+    app->max_message_size = CSG_MOBILE_DEFAULT_MAX_MSG;
+    app->engine_in_call = false;
+    app->cmd_buf_capacity = 4096u;
     app->next_rpc_id = 1u;
     app->next_frame_seq = 1u;
     app->lifecycle = CSG_LIFE_FOREGROUND;
@@ -168,21 +172,50 @@ bool csg_mobile_tick(csg_mobile_app_t *app, float dt_sec) {
     return true;
 }
 
+bool csg_mobile_set_dtls_state(
+    csg_mobile_app_t *app,
+    bool verified,
+    const char *local_fp,
+    const char *remote_fp
+) {
+    if (!app) return false;
+    app->dtls_verified = verified;
+    copy_str(app->local_dtls_fp, sizeof(app->local_dtls_fp), local_fp);
+    copy_str(app->remote_dtls_fp, sizeof(app->remote_dtls_fp), remote_fp);
+    if (!verified) {
+        app->channel_bound = false;
+        app->channel_binding_len = 0u;
+    }
+    return true;
+}
+
 bool csg_mobile_connect_mesh(
     csg_mobile_app_t *app,
-    const uint8_t *dtls_fingerprint, size_t fp_len,
     const uint8_t *challenge_nonce, size_t nonce_len
 ) {
     if (!app) return false;
-    app->mesh_state = CSG_MESH_DTLS_BINDING;
-    if (!csg_mesh_build_channel_binding(
-            dtls_fingerprint, fp_len,
-            challenge_nonce, nonce_len,
-            app->channel_binding)) {
+    /* Match libagy_webrtc_jni.so sub_147C07: require DTLS verified (peer+241 == 1) and both fingerprints. */
+    if (!app->dtls_verified || !app->local_dtls_fp[0] || !app->remote_dtls_fp[0]) {
         app->mesh_state = CSG_MESH_DISCONNECTED;
         app->channel_bound = false;
+        app->channel_binding_len = 0u;
         return false;
     }
+    app->mesh_state = CSG_MESH_DTLS_BINDING;
+    size_t n = csg_mesh_encode_channel_binding_transcript(
+        challenge_nonce, nonce_len,
+        app->local_dtls_fp,
+        app->remote_dtls_fp,
+        app->channel_binding,
+        sizeof(app->channel_binding)
+    );
+    if (n == 0u) {
+        app->mesh_state = CSG_MESH_DISCONNECTED;
+        app->channel_bound = false;
+        app->channel_binding_len = 0u;
+        return false;
+    }
+    app->channel_binding_len = n;
     app->channel_bound = true;
     app->mesh_state = CSG_MESH_CONNECTED;
     app->ui_dirty = true;

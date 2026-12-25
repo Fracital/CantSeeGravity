@@ -1,0 +1,76 @@
+#include "orchestrator/csg_orch_adapter_bridge.h"
+
+#include "adapter/csg_tool_adapter.h"
+#include "providers/csg_provider.h"
+
+#include <string.h>
+
+static void b_copy(char *dst, size_t cap, const char *src) {
+	if (!dst || cap == 0u) return;
+	if (!src) { dst[0] = '\0'; return; }
+	size_t n = strlen(src);
+	if (n >= cap) n = cap - 1u;
+	if (n > 0u) memcpy(dst, src, n);
+	dst[n] = '\0';
+}
+
+const char *csg_orch_provider_slug(uint8_t provider_id) {
+	const csg_provider_spec_t *spec = csg_provider_get((csg_provider_id_t)provider_id);
+	return (spec && spec->slug) ? spec->slug : "antigravity";
+}
+
+const char *csg_orch_native_tool_name(uint8_t provider_id, uint8_t generic_tool_id) {
+	const csg_tool_binding_t *b = csg_adapter_get_binding(
+		(csg_provider_id_t)provider_id,
+		(csg_generic_tool_id_t)generic_tool_id
+	);
+	return (b && b->native_name) ? b->native_name : "run_command";
+}
+
+bool csg_orch_translate_tool_call(
+	uint8_t provider_id,
+	uint8_t generic_tool_id,
+	const char *arg_key,
+	const char *arg_val,
+	csg_orch_native_tool_t *out
+) {
+	if (!out) return false;
+	memset(out, 0, sizeof(*out));
+
+	csg_param_kv_t kv;
+	memset(&kv, 0, sizeof(kv));
+	size_t kv_count = 0u;
+	if (arg_key && arg_key[0] != '\0') {
+		b_copy(kv.key, sizeof(kv.key), arg_key);
+		b_copy(kv.value, sizeof(kv.value), arg_val ? arg_val : "");
+		kv_count = 1u;
+	}
+
+	csg_tool_call_t native_call;
+	memset(&native_call, 0, sizeof(native_call));
+	int rc = csg_adapter_to_native_call(
+		(csg_provider_id_t)provider_id,
+		(csg_generic_tool_id_t)generic_tool_id,
+		kv_count ? &kv : NULL,
+		kv_count,
+		&native_call
+	);
+	if (rc != 0) {
+		b_copy(out->name, sizeof(out->name),
+		       csg_orch_native_tool_name(provider_id, generic_tool_id));
+		if (kv_count) {
+			b_copy(out->first_param_key, sizeof(out->first_param_key), arg_key);
+			b_copy(out->first_param_val, sizeof(out->first_param_val), arg_val ? arg_val : "");
+			out->has_param = true;
+		}
+		return false;
+	}
+
+	b_copy(out->name, sizeof(out->name), native_call.name);
+	if (native_call.param_count > 0u) {
+		b_copy(out->first_param_key, sizeof(out->first_param_key), native_call.params[0].key);
+		b_copy(out->first_param_val, sizeof(out->first_param_val), native_call.params[0].value);
+		out->has_param = true;
+	}
+	return true;
+}

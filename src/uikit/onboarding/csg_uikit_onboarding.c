@@ -1,0 +1,425 @@
+#include "uikit/onboarding/csg_uikit_onboarding.h"
+
+#include <string.h>
+
+/*
+ * Static-const onboarding, account setup, update/changelog, telemetry opt-in,
+ * and usage/banked-reset surface descriptor.
+ *
+ * Captured rects are taken verbatim from:
+ *   - parity/dom/geometry.json (el[803..816] Holiday reset gift)
+ *   - parity/dom/menus/diffs/08_settings_modal.json (Interface Layout & Account card)
+ *   - parity/dom/menus/05_model_picker.json (View Usage & Refresh plan and quota)
+ * DESIGN nodes (signed-out onboarding steps & update nudge) carry 0.0f rects
+ * and are grounded in parity/reverse/bundles/main.js + parity/assets/fetched/i18n/en.json.
+ *
+ * Zero heap allocation, zero idle timers, static const data only.
+ */
+
+static const csg_onboarding_step_t k_onboarding_steps[] = {
+	{
+		2u, "welcome-signin", "Sign In",
+		"Welcome to Antigravity!",
+		"Sign in with your Google account or enterprise SSO to get started.",
+		"onboarding-unified-sign-in",
+		CSG_ONB_PROVENANCE_DESIGN,
+		"parity/reverse/bundles/main.js@10854520; en.json 6866807950042985882",
+		0.0f, 0.0f, 0.0f, 0.0f
+	},
+	{
+		1u, "theme-picker", "Theme",
+		"Choose your theme",
+		"Pick Stock Dark, Stock Light, or follow your system preference.",
+		"onboarding-theme-picker",
+		CSG_ONB_PROVENANCE_DESIGN,
+		"parity/reverse/bundles/main.js@10887590; parity/css/custom_properties.json",
+		0.0f, 0.0f, 0.0f, 0.0f
+	},
+	{
+		9u, "interface-layout", "Interface Layout",
+		"Interface Layout",
+		"Configure your interface layout, chat input, application behavior, and workspace defaults.",
+		"onboarding-interface-layout",
+		CSG_ONB_PROVENANCE_CAPTURED,
+		"parity/dom/menus/diffs/08_settings_modal.json (radiogroup Interface Layout)",
+		715.0f, 227.0f, 624.0f, 112.0f
+	},
+	{
+		7u, "terms-telemetry", "Terms & Telemetry",
+		"Terms of Service & Data Use",
+		"When toggled on, Antigravity collects usage data to help Google enhance performance and features.",
+		"post-onboarding-terms-body",
+		CSG_ONB_PROVENANCE_DESIGN,
+		"parity/reverse/bundles/main.js@10201300 (A5d); en.json 1275456133117002870",
+		0.0f, 0.0f, 0.0f, 0.0f
+	},
+	{
+		8u, "starter-plugins", "Starter Plugins",
+		"Build with Google",
+		"Select starter plugins to install for your workspace.",
+		"onboarding-starter-plugins",
+		CSG_ONB_PROVENANCE_DESIGN,
+		"parity/reverse/bundles/main.js@10888322 (z===8 fie)",
+		0.0f, 0.0f, 0.0f, 0.0f
+	},
+	{
+		10u, "persona", "Role",
+		"How will you use Antigravity?",
+		"Select a role to tailor workspace suggestions.",
+		"onboarding-persona-picker",
+		CSG_ONB_PROVENANCE_DESIGN,
+		"parity/reverse/bundles/main.js@10887421 (z===10 jie)",
+		0.0f, 0.0f, 0.0f, 0.0f
+	},
+	{
+		4u, "complete", "Done",
+		"You're all set",
+		"Hands off to @ui-shell Home surface (CSG_DEST_HOME).",
+		"onboarding-complete",
+		CSG_ONB_PROVENANCE_DESIGN,
+		"parity/reverse/bundles/main.js@10882542 (Ub===4 -> CSG_DEST_HOME)",
+		0.0f, 0.0f, 0.0f, 0.0f
+	}
+};
+
+static const csg_uikit_node_t k_onboarding_nodes[] = {
+	{
+		CSG_ONB_NODE_ROOT, 0, "div", "csg-onboarding-root",
+		"h-full w-full bg-background text-foreground", "",
+		0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_SHELL, CSG_ONB_NODE_ROOT, "div", "onboarding-shell",
+		"onboarding-shell flex flex-col items-center", "",
+		0.0f, 0.0f, 1829.0f, 983.0f, 0, 0
+	},
+	/* Step 2: Welcome & Account Sign-In (DESIGN, main.js@10854520) */
+	{
+		CSG_ONB_NODE_ENTRANCE_TITLE, CSG_ONB_NODE_SHELL, "h1", "entrance-title",
+		"entrance-title text-3xl font-normal text-center",
+		"Welcome to Antigravity!",
+		48.0f, 56.0f, 332.0f, 36.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_ENTRANCE_SUBTITLE, CSG_ONB_NODE_SHELL, "div", "onboarding-welcome-subtitle",
+		"entrance-body mt-2 text-sm text-muted-foreground text-center",
+		"Sign in with your Google account or enterprise SSO to get started.",
+		48.0f, 98.0f, 332.0f, 36.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_AUTH_PANEL, CSG_ONB_NODE_SHELL, "div", "entrance-auth-panel",
+		"entrance-auth-panel w-full flex flex-col items-center gap-2", "",
+		48.0f, 144.0f, 332.0f, 236.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_BTN_GOOGLE_SIGNIN, CSG_ONB_NODE_AUTH_PANEL, "button", "onboarding-unified-sign-in",
+		"pl-3 pr-4 h-9 flex items-center gap-1.5 rounded-lg bg-muted hover:bg-secondary font-medium text-foreground",
+		"Continue with Google",
+		48.0f, 144.0f, 260.0f, 36.0f, CSG_ONB_EV_GOOGLE_SIGNIN, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_BTN_SSO_TOGGLE, CSG_ONB_NODE_AUTH_PANEL, "button", "onboarding-enterprise-sso-toggle",
+		"text-sm text-muted-foreground hover:text-foreground",
+		"Use Google Cloud project instead",
+		48.0f, 188.0f, 260.0f, 36.0f, CSG_ONB_EV_TOGGLE_SSO, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_INPUT_SSO_URL, CSG_ONB_NODE_AUTH_PANEL, "input", "onboarding-sso-input",
+		"w-full h-9 px-3 rounded-lg bg-background border border-border text-foreground",
+		"",
+		48.0f, 232.0f, 260.0f, 36.0f, CSG_ONB_EV_SSO_URL_INPUT, CSG_ONB_EVMASK_INPUT
+	},
+	{
+		CSG_ONB_NODE_BTN_SSO_SUBMIT, CSG_ONB_NODE_AUTH_PANEL, "button", "onboarding-sso-submit",
+		"w-full rounded-lg font-medium bg-foreground text-background",
+		"Sign In with SSO",
+		48.0f, 276.0f, 260.0f, 36.0f, CSG_ONB_EV_SSO_SUBMIT, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_BTN_COPY_SIGNIN_LINK, CSG_ONB_NODE_AUTH_PANEL, "button", "onboarding-copy-sign-in-link",
+		"text-sm text-secondary-foreground hover:text-foreground underline",
+		"Copy sign-in link",
+		48.0f, 320.0f, 140.0f, 20.0f, CSG_ONB_EV_COPY_SIGNIN_LINK, CSG_ONB_EVMASK_CLICK
+	},
+	/* Step 9: Interface Layout (CAPTURED, parity/dom/menus/diffs/08_settings_modal.json) */
+	{
+		CSG_ONB_NODE_LAYOUT_GROUP, CSG_ONB_NODE_SHELL, "div", "interface-layout-group",
+		"csg-layout-radiogroup", "",
+		715.0f, 227.0f, 624.0f, 112.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_LAYOUT_KNOWLEDGE, CSG_ONB_NODE_LAYOUT_GROUP, "button", "layout-knowledge-work",
+		"csg-layout-card", "",
+		715.0f, 227.0f, 306.0f, 112.0f, CSG_ONB_EV_SELECT_LAYOUT_KNOWLEDGE, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_LAYOUT_KNOWLEDGE_LBL, CSG_ONB_NODE_LAYOUT_KNOWLEDGE, "span", "layout-knowledge-work-label",
+		"font-semibold text-foreground", "Knowledge Work",
+		730.0f, 269.0f, 110.0f, 18.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_LAYOUT_KNOWLEDGE_DESC, CSG_ONB_NODE_LAYOUT_KNOWLEDGE, "div", "layout-knowledge-work-desc",
+		"text-xs text-muted-foreground",
+		"Simplified interface for research, writing, and everyday tasks.",
+		730.0f, 291.0f, 276.0f, 33.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_LAYOUT_SWE, CSG_ONB_NODE_LAYOUT_GROUP, "button", "layout-software-engineering",
+		"csg-layout-card", "",
+		1033.0f, 227.0f, 306.0f, 112.0f, CSG_ONB_EV_SELECT_LAYOUT_SWE, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_LAYOUT_SWE_LBL, CSG_ONB_NODE_LAYOUT_SWE, "span", "layout-software-engineering-label",
+		"font-semibold text-foreground", "Software Engineering",
+		1048.0f, 269.0f, 139.0f, 18.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_LAYOUT_SWE_DESC, CSG_ONB_NODE_LAYOUT_SWE, "div", "layout-software-engineering-desc",
+		"text-xs text-muted-foreground",
+		"Full interface for coding, developer tools, and managing agents.",
+		1048.0f, 291.0f, 276.0f, 33.0f, 0, 0
+	},
+	/* Step 7: Terms & Telemetry Opt-In (DESIGN, main.js@10201300 & @7121123) */
+	{
+		CSG_ONB_NODE_TERMS_BODY, CSG_ONB_NODE_SHELL, "div", "post-onboarding-terms-body",
+		"flex-1 min-h-0 overflow-y-auto", "Terms of Service & Data Use",
+		715.0f, 368.0f, 624.0f, 152.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_TELEMETRY_ROW, CSG_ONB_NODE_TERMS_BODY, "div", "account-telemetry",
+		"csg-setting-row", "Enable telemetry",
+		715.0f, 404.0f, 624.0f, 52.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_TELEMETRY_SWITCH, CSG_ONB_NODE_TELEMETRY_ROW, "button", "account-telemetry-switch",
+		"csg-switch", "",
+		1289.0f, 420.0f, 36.0f, 20.0f, CSG_ONB_EV_TOGGLE_TELEMETRY, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_MARKETING_ROW, CSG_ONB_NODE_TERMS_BODY, "div", "account-marketing-emails",
+		"csg-setting-row", "Marketing emails",
+		715.0f, 464.0f, 624.0f, 52.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_MARKETING_SWITCH, CSG_ONB_NODE_MARKETING_ROW, "button", "account-marketing-switch",
+		"csg-switch", "",
+		1289.0f, 480.0f, 36.0f, 20.0f, CSG_ONB_EV_TOGGLE_MARKETING, CSG_ONB_EVMASK_CLICK
+	},
+	/* Holiday Reset Gift Banner (CAPTURED, parity/dom/geometry.json[803..816]) */
+	{
+		CSG_ONB_NODE_HOLIDAY_REGION, CSG_ONB_NODE_ROOT, "div", "holiday-reset-gift-region",
+		"relative overflow-hidden", "",
+		669.0f, 833.0f, 740.0f, 104.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_HOLIDAY_CARD, CSG_ONB_NODE_HOLIDAY_REGION, "div", "holiday-reset-gift-card",
+		"rounded-t-2xl border border-border border-b-0 bg-card text-foreground", "",
+		669.0f, 833.0f, 740.0f, 104.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_HOLIDAY_TITLE, CSG_ONB_NODE_HOLIDAY_CARD, "div", "holiday-reset-gift-title",
+		"text-sm font-medium text-foreground", "A holiday reset, on us",
+		726.0f, 848.0f, 634.0f, 16.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_HOLIDAY_SUBTITLE, CSG_ONB_NODE_HOLIDAY_CARD, "div", "holiday-reset-gift-subtitle",
+		"mt-0.5 text-xs text-muted-foreground", "Your Gemini usage limits have been reset!",
+		726.0f, 866.0f, 634.0f, 16.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_HOLIDAY_DISMISS, CSG_ONB_NODE_HOLIDAY_CARD, "button", "holiday-reset-gift-dismiss",
+		"agy-button agy-button-icon-sm bg-transparent text-muted-foreground", "",
+		1372.0f, 848.0f, 20.0f, 20.0f, CSG_ONB_EV_DISMISS_HOLIDAY, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_HOLIDAY_GOT_IT, CSG_ONB_NODE_HOLIDAY_CARD, "button", "holiday-reset-gift-got-it",
+		"agy-button agy-button-xs bg-primary text-primary-foreground rounded-md", "Got it",
+		726.0f, 894.0f, 52.3f, 24.0f, CSG_ONB_EV_CLAIM_BANKED_RESET, CSG_ONB_EVMASK_CLICK
+	},
+	/* Account Card & Usage Triggers (CAPTURED, 08_settings_modal.json & 05_model_picker.json) */
+	{
+		CSG_ONB_NODE_ACCOUNT_CARD, CSG_ONB_NODE_ROOT, "button", "settings-account-card",
+		"csg-account-card", "",
+		412.0f, 828.0f, 208.0f, 48.0f, CSG_ONB_EV_SWITCH_PRIMARY_ACCOUNT, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_ACCOUNT_NAME, CSG_ONB_NODE_ACCOUNT_CARD, "span", "settings-account-name",
+		"text-sm font-medium text-foreground", "Tickle Tipson",
+		456.0f, 834.0f, 156.0f, 20.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_ACCOUNT_EMAIL, CSG_ONB_NODE_ACCOUNT_CARD, "span", "settings-account-email",
+		"text-xs text-muted-foreground", "tickletickets@outlook.com",
+		456.0f, 854.0f, 156.0f, 16.0f, 0, 0
+	},
+	{
+		CSG_ONB_NODE_USAGE_MENU_TRIGGER, CSG_ONB_NODE_ROOT, "div", "model-picker-view-usage",
+		"agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border",
+		"View Usage",
+		690.0f, 716.0f, 354.0f, 196.0f, CSG_ONB_EV_OPEN_VIEW_USAGE, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_USAGE_REFRESH_BTN, CSG_ONB_NODE_USAGE_MENU_TRIGGER, "button", "settings-account-refresh-button",
+		"agy-button bg-secondary text-secondary-foreground rounded-md",
+		"Refresh plan and quota",
+		1004.0f, 728.0f, 28.0f, 28.0f, CSG_ONB_EV_REFRESH_PLAN_QUOTA, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_BANKED_RESETS_CARD, CSG_ONB_NODE_ROOT, "div", "banked-resets-section",
+		"banked-vault-card", "Banked Resets",
+		1440.0f, 227.0f, 340.0f, 96.0f, CSG_ONB_EV_CLAIM_BANKED_RESET, CSG_ONB_EVMASK_CLICK
+	},
+	/* Update Nudge & Changelog (DESIGN, main.js@11292293 & @14060918) */
+	{
+		CSG_ONB_NODE_UPDATE_NUDGE_BTN, CSG_ONB_NODE_ROOT, "button", "manual-update-button",
+		"csg-update-pill bg-primary text-primary-foreground rounded-full",
+		"Update Available",
+		1440.0f, 340.0f, 150.0f, 24.0f, CSG_ONB_EV_TRIGGER_UPDATE, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_CHANGELOG_LINK, CSG_ONB_NODE_ROOT, "a", "onboarding-changelog-link",
+		"text-link hover:underline",
+		"Open Changelog",
+		1440.0f, 376.0f, 140.0f, 20.0f, CSG_ONB_EV_OPEN_CHANGELOG, CSG_ONB_EVMASK_CLICK
+	},
+	{
+		CSG_ONB_NODE_COMPLETE_BTN, CSG_ONB_NODE_AUTH_PANEL, "button", "onboarding-complete-btn",
+		"csg-btn-primary",
+		"Open Antigravity Home",
+		48.0f, 348.0f, 200.0f, 32.0f, CSG_ONB_EV_COMPLETE_TO_HOME, CSG_ONB_EVMASK_CLICK
+	}
+};
+
+/* Resolved dark-mode tokens from parity/css/custom_properties.json */
+static const csg_uikit_token_t k_onboarding_tokens[] = {
+	{ "--background",           "#070708" },
+	{ "--foreground",           "#FFFFFF" },
+	{ "--card",                 "#131317" },
+	{ "--card-border",          "rgb(255 255 255 / 0.08)" },
+	{ "--sidebar",              "#111114" },
+	{ "--primary",              "#2F71E3" },
+	{ "--primary-foreground",   "#FFFFFF" },
+	{ "--secondary",            "rgb(255 255 255 / 0.075)" },
+	{ "--secondary-foreground", "#BCBDC6" },
+	{ "--muted",                "rgb(255 255 255 / 0.042)" },
+	{ "--muted-foreground",     "#87888F" },
+	{ "--border",               "rgb(255 255 255 / 0.06)" },
+	{ "--glass",                "#131317" },
+	{ "--glass-border",         "rgb(255 255 255 / 0.085)" },
+	{ "--link",                 "#6a9fcb" },
+	{ "--success",              "#7aae66" },
+	{ "--warning",              "#f3c949" },
+	{ "--error",                "#de5555" },
+	{ "--ease-expo-out",        "cubic-bezier(0.16, 1, 0.3, 1)" },
+	{ "--ease-cubic-out",       "cubic-bezier(0.23, 1, 0.32, 1)" },
+	{ "--nux-radius-md",        "12px" }
+};
+
+static const csg_uikit_event_binding_t k_onboarding_events[] = {
+	{ CSG_ONB_EV_GOOGLE_SIGNIN,           "click", "onboarding.signin.google" },
+	{ CSG_ONB_EV_TOGGLE_SSO,              "click", "onboarding.signin.sso_toggle" },
+	{ CSG_ONB_EV_SSO_URL_INPUT,           "input", "onboarding.signin.sso_url" },
+	{ CSG_ONB_EV_SSO_SUBMIT,              "click", "onboarding.signin.sso_submit" },
+	{ CSG_ONB_EV_COPY_SIGNIN_LINK,        "click", "onboarding.signin.copy_link" },
+	{ CSG_ONB_EV_SELECT_LAYOUT_KNOWLEDGE, "click", "onboarding.layout.knowledge_work" },
+	{ CSG_ONB_EV_SELECT_LAYOUT_SWE,       "click", "onboarding.layout.software_engineering" },
+	{ CSG_ONB_EV_TOGGLE_TELEMETRY,        "click", "telemetry.toggle_enabled" },
+	{ CSG_ONB_EV_TOGGLE_MARKETING,        "click", "account.toggle_marketing_emails" },
+	{ CSG_ONB_EV_COMPLETE_TO_HOME,        "click", "onboarding.complete_to_home" },
+	{ CSG_ONB_EV_DISMISS_HOLIDAY,         "click", "usage.dismiss_holiday_gift" },
+	{ CSG_ONB_EV_CLAIM_BANKED_RESET,      "click", "accounts.claim_banked_reset" },
+	{ CSG_ONB_EV_SWITCH_PRIMARY_ACCOUNT,  "click", "accounts.set_primary" },
+	{ CSG_ONB_EV_OPEN_VIEW_USAGE,         "click", "usage.open_view" },
+	{ CSG_ONB_EV_REFRESH_PLAN_QUOTA,      "click", "usage.refresh_plan_and_quota" },
+	{ CSG_ONB_EV_TRIGGER_UPDATE,          "click", "updates.trigger_manual_update" },
+	{ CSG_ONB_EV_OPEN_CHANGELOG,          "click", "updates.open_changelog" }
+};
+
+static const csg_uikit_surface_t k_onboarding_surface = {
+	"onboarding",
+	k_onboarding_nodes,
+	sizeof(k_onboarding_nodes) / sizeof(k_onboarding_nodes[0]),
+	k_onboarding_tokens,
+	sizeof(k_onboarding_tokens) / sizeof(k_onboarding_tokens[0]),
+	k_onboarding_events,
+	sizeof(k_onboarding_events) / sizeof(k_onboarding_events[0])
+};
+
+const csg_uikit_surface_t *csg_uikit_onboarding_surface(void) {
+	return &k_onboarding_surface;
+}
+
+const csg_uikit_node_t *csg_uikit_onboarding_find_node(uint16_t id) {
+	for (size_t i = 0; i < k_onboarding_surface.node_count; i++) {
+		if (k_onboarding_nodes[i].id == id) {
+			return &k_onboarding_nodes[i];
+		}
+	}
+	return NULL;
+}
+
+const char *csg_uikit_onboarding_find_token(const char *css_var) {
+	if (!css_var) {
+		return NULL;
+	}
+	for (size_t i = 0; i < k_onboarding_surface.token_count; i++) {
+		if (strcmp(k_onboarding_tokens[i].css_var, css_var) == 0) {
+			return k_onboarding_tokens[i].value;
+		}
+	}
+	return NULL;
+}
+
+const csg_onboarding_step_t *csg_uikit_onboarding_steps(size_t *out_count) {
+	if (out_count) {
+		*out_count = sizeof(k_onboarding_steps) / sizeof(k_onboarding_steps[0]);
+	}
+	return k_onboarding_steps;
+}
+
+const char *csg_uikit_onboarding_changelog_url(void) {
+	/* Grounded in parity/reverse/bundles/main.js@14060918 */
+	return "https://antigravity.google/docs/changelog";
+}
+
+/* --- Thin zero-alloc bindings to @infra src/accounts/ --- */
+
+size_t csg_uikit_onboarding_render_usage_html(
+	const csg_account_store_t *store,
+	int64_t now_sec,
+	char *out_buf,
+	size_t out_cap
+) {
+	return csg_usage_render_html(store, now_sec, out_buf, out_cap);
+}
+
+size_t csg_uikit_onboarding_render_usage_json(
+	const csg_account_store_t *store,
+	int64_t now_sec,
+	char *out_buf,
+	size_t out_cap
+) {
+	return csg_usage_render_json(store, now_sec, out_buf, out_cap);
+}
+
+bool csg_uikit_onboarding_switch_primary_account(
+	csg_account_store_t *store,
+	const char *account_id
+) {
+	return csg_accounts_set_primary(store, account_id);
+}
+
+const csg_account_t *csg_uikit_onboarding_active_ide_account(
+	const csg_account_store_t *store
+) {
+	return csg_accounts_select_for_ide(store);
+}
+
+bool csg_uikit_onboarding_claim_banked_reset(
+	csg_account_store_t *store,
+	const char *account_id,
+	const char *model_id,
+	int64_t now_sec
+) {
+	return csg_accounts_claim_banked_reset(store, account_id, model_id, now_sec);
+}

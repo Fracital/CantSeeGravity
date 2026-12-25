@@ -1,0 +1,348 @@
+/*
+ * Hand-written append stylesheet for web/ui/sidebar/.
+ * Reuses verbatim @property rules, .agy-layout-vars, Stock Dark resolved
+ * tokens from parity/css/custom_properties.json, and sidebar chrome rules
+ * from parity/css/stylesheets/{compiled_tailwind.css,live.css}.
+ * Base captured stylesheets are delivered verbatim from web/ui/sidebar/css/.
+ */
+
+@property --sidebar-width {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 256px;
+}
+
+@property --aux-pane-width {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+:root,
+body[data-agy-theme="stock-dark"] {
+  color-scheme: dark;
+  --background: #070708;
+  --color-background: #070708;
+  --foreground: #FFFFFF;
+  --primary: #2F71E3;
+  --primary-foreground: #FFFFFF;
+  --secondary: rgb(255 255 255 / 0.075);
+  --secondary-foreground: #BCBDC6;
+  --muted: rgb(255 255 255 / 0.042);
+  --muted-foreground: #87888F;
+  --placeholder: #636470;
+  --border: rgb(255 255 255 / 0.06);
+  --card: #131317;
+  --card-border: rgb(255 255 255 / 0.08);
+  --sidebar: #111114;
+  --color-sidebar: #111114;
+  --sidebar-secondary: rgb(255 255 255 / 0.09);
+  --sidebar-muted: rgb(255 255 255 / 0.048);
+  --shell: #111114;
+  --shell-canvas: #111114;
+  --glass: #131317;
+  --glass-border: rgb(255 255 255 / 0.085);
+  --glass-highlight: rgb(255 255 255 / 0.085);
+  --cta: #007acc;
+  --cta-foreground: #ffffff;
+  --scrim: rgb(0 0 0 / 0.64);
+  --error: #de5555;
+  --warning: #f3c949;
+  --link: #6a9fcb;
+  --success: #7aae66;
+  --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --font-sans: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --max-conversation-width: 48rem;
+  --max-artifact-width: 56rem;
+  --sidebar-width: min(256px, max(0px, 100vw - 309px));
+  --aux-pane-width: 0px;
+  --row-bg: var(--sidebar);
+  --badge-dot-color: var(--primary);
+}
+
+html,
+body,
+#sidebar-root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.agy-layout-vars {
+  --sidebar-width: min(256px, max(0px, 100vw - 309px));
+  --aux-pane-width: 0px;
+  --settled-content-width: calc(100vw - var(--sidebar-width) - var(--aux-pane-width));
+}
+
+.csg-sidebar-wrap {
+  width: var(--sidebar-width, 256px);
+  flex-shrink: 0;
+  height: 100%;
+  position: relative;
+  transition: width 200ms var(--ease-expo-out);
+}
+
+body[data-sidebar-resizing="true"] .csg-sidebar-wrap {
+  transition: none;
+}
+
+body[data-sidebar-collapsed="true"] .csg-sidebar-wrap {
+  width: 0;
+  overflow: hidden;
+}
+
+body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
+  display: none;
+}
+
+/* Captured scroll fade mask on data-testid="conversation-list-sidebar" */
+[data-testid="conversation-list-sidebar"] {
+  mask-image: linear-gradient(black calc(100% - 32px), transparent);
+  -webkit-mask-image: linear-gradient(black calc(100% - 32px), transparent);
+}
+
+.csg-sidebar-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--foreground);
+  background: transparent;
+  cursor: pointer;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.csg-sidebar-nav-btn:hover {
+  background: var(--sidebar-muted);
+}
+
+.csg-sidebar-nav-btn.agy-sidebar-raised {
+  background-color: var(--onyx-raised, #15151A);
+  color: var(--agy-theme-link, var(--foreground));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 0 0 1px rgb(255 255 255 / 0.07), 0 1px 2px rgb(0 0 0 / 0.35);
+}
+
+#plugins-button {
+  color: var(--agy-theme-link, var(--foreground));
+}
+
+html.agy-custom-theme-active #sidebar-pane {
+  background-color: var(--agy-theme-sidebar, #0b1d15);
+}
+
+html.agy-custom-theme-active a#new-conversation-button,
+html.agy-custom-theme-active a#plugins-button {
+  color: var(--agy-theme-link, #d8716c) !important;
+}
+
+.csg-sidebar-nav-btn.agy-sidebar-raised:hover {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.14), 0 1px 3px rgb(0 0 0 / 0.45);
+}
+
+.csg-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 24px;
+  padding: 4px 4px 4px 8px;
+  user-select: none;
+  background: var(--sidebar);
+}
+
+.csg-section-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--agy-theme-fg-muted, #87888f);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.csg-section-toggle:hover {
+  color: var(--foreground);
+}
+
+.csg-section-toggle[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+
+.csg-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  padding: 0;
+  border-radius: 6px;
+}
+
+.csg-icon-btn:hover {
+  color: var(--foreground);
+  background: var(--sidebar-secondary);
+}
+
+.csg-sidebar-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--secondary-foreground);
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  box-sizing: border-box;
+  --row-bg: var(--sidebar);
+}
+
+.csg-sidebar-row:hover,
+.csg-sidebar-row[data-active="true"] {
+  background: var(--sidebar-muted);
+  color: var(--foreground);
+  --row-bg: #1c1c21;
+}
+
+.csg-sidebar-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 100ms ease;
+}
+
+.csg-sidebar-row:hover .csg-sidebar-row-actions,
+.csg-sidebar-row:focus-within .csg-sidebar-row-actions {
+  opacity: 1;
+}
+
+.csg-sidebar-row:hover .agy-row-status {
+  opacity: 0;
+}
+
+[data-sidebar-modifier-held="true"] .agy-row-shortcut-badge {
+  opacity: 1;
+}
+
+[data-sidebar-modifier-held="true"] .csg-sidebar-row-actions,
+[data-sidebar-modifier-held="true"] .agy-row-status {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.csg-sash-wrap {
+  position: relative;
+  width: 1px;
+  height: 100%;
+  flex-shrink: 0;
+  z-index: 30;
+}
+
+.csg-sash-hit {
+  position: absolute;
+  top: 0;
+  left: -3.5px;
+  width: 8px;
+  height: 100%;
+  cursor: col-resize;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+
+.csg-sash-line {
+  width: 1px;
+  height: 100%;
+  background: var(--border);
+  opacity: 0;
+  transition: opacity 150ms ease, width 150ms ease;
+}
+
+.csg-sash-hit:hover .csg-sash-line,
+body[data-sidebar-resizing="true"] .csg-sash-line {
+  opacity: 0.7;
+  width: 2px;
+  background: var(--primary);
+}
+
+.csg-popover-card {
+  position: absolute;
+  z-index: 60;
+  width: 240px;
+  border-radius: 10px;
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  padding: 6px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.55);
+}
+
+.csg-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--secondary-foreground);
+  font-size: 13px;
+  padding: 6px 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.csg-menu-item:hover {
+  background: var(--sidebar-secondary);
+  color: var(--foreground);
+}
+
+.csg-menu-item[aria-checked="true"] {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.csg-aux-panel {
+  display: none;
+  width: 0;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-left: 0 solid var(--border);
+  background: var(--background);
+  transition: width 200ms var(--ease-expo-out);
+}
+
+body[data-aux-open="true"] .csg-aux-panel {
+  display: flex;
+  width: min(420px, 34vw);
+  border-left-width: 1px;
+}
+
+.csg-hidden {
+  display: none !important;
+}

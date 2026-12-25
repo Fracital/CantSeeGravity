@@ -92,13 +92,13 @@ typedef struct csg_provider_spec {
     const char *artifact_source;
 } csg_provider_spec_t;
 
-typedef struct csg_header {
+typedef struct csg_http_header {
     char name[CSG_MAX_HEADER_NAME];
     char value[CSG_MAX_HEADER_VALUE];
-} csg_header_t;
+} csg_http_header_t;
 
 typedef struct csg_header_list {
-    csg_header_t items[CSG_MAX_HEADERS];
+    csg_http_header_t items[CSG_MAX_HEADERS];
     size_t count;
 } csg_header_list_t;
 

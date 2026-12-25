@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Antigravity - Terminal Surface</title>
+  <!-- Verbatim captured stylesheets from parity/css/stylesheets/ -->
+  <link rel="stylesheet" href="./css/jetbox.css?v=4374f81b" />
+  <link rel="stylesheet" href="./css/compiled_tailwind.css?v=b631f49d" />
+  <link rel="stylesheet" href="./css/live.css?v=3c09bc48" />
+  <!-- Verbatim .xterm CSS + Google Sans Code font binding -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Code:ital,wght@0,300..800;1,300..800&family=Google+Sans+Flex:wght@300..700&display=swap" />
+  <link rel="stylesheet" href="./terminal_append.css" />
+</head>
+<body data-agy-font="google-sans" class="dark bg-background text-foreground h-screen w-screen overflow-hidden flex flex-col">
+
+  <!-- Main workspace area with verbatim inline Command/Output Card (SQd @9691074 & BId @9391090) -->
+  <main class="flex-1 min-h-0 overflow-y-auto px-6 py-5 flex flex-col gap-4 bg-[var(--shell-canvas)]">
+    <div class="max-w-3xl w-full mx-auto flex flex-col gap-3">
+      <div class="flex items-center justify-between text-xs text-muted-foreground">
+        <span>Output Card &amp; Shell Integration</span>
+        <span data-csg-role="transport-status" class="font-mono px-2 py-0.5 rounded bg-secondary text-secondary-foreground">CSG1: local-loopback</span>
+      </div>
+
+      <!-- Verbatim SQd @9691074: group/terminal-card -->
+      <div id="terminal-output-card" data-testid="terminal-output-card" class="group/terminal-card mt-0.5 flex flex-col overflow-hidden rounded-lg border border-border shadow-sm bg-background">
+        <div id="terminal-output-card-header" data-testid="terminal-output-card-header" class="relative flex items-start gap-2 border-b border-border px-3 py-1.5 font-mono text-sm">
+          <span class="shrink-0 text-muted-foreground">
+            <span data-csg-role="card-cwd" title="Working directory: ~/src/cantseegravity">~/src/cantseegravity</span>
+            <span> $</span>
+          </span>
+          <span data-csg-role="card-command" class="min-w-0 flex-1 whitespace-pre-wrap break-all text-foreground">ctest --test-dir cmake-build-release --output-on-failure</span>
+          <!-- Verbatim hover action bar gradient from SQd @9691839 -->
+          <div class="absolute right-[3px] top-[3px] flex items-center gap-1 pl-6 transition-all duration-150" style="background: linear-gradient(to right, transparent 0%, var(--background) 30%);">
+            <span data-csg-role="card-spinner" class="csg-term-hidden inline-flex items-center gap-1 text-xs text-muted-foreground mr-1">
+              <span class="csg-term-spinner" aria-hidden="true"></span>
+              <span>Running</span>
+            </span>
+            <!-- Copy Command button (RQd / BId @9392100) -->
+            <button id="terminal-card-copy-button" type="button" aria-label="Copy Command" title="Copy Command" data-testid="terminal-card-copy-button" class="cursor-pointer inline-flex items-center justify-center rounded-md p-1 text-secondary-foreground hover:text-foreground">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+            </button>
+            <span data-csg-role="card-exit-badge" class="inline-flex items-center px-1.5 h-6 rounded font-mono text-xs text-muted-foreground">exit 0</span>
+          </div>
+        </div>
+        <!-- Verbatim SQd output <pre> max-h-[300px] -->
+        <pre id="terminal-output-card-pre" data-testid="terminal-output-card-pre" class="max-h-[300px] overflow-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-sm m-0 text-foreground"><div data-csg-role="card-lines-above" class="text-muted-foreground csg-term-hidden">... (0 lines above hidden)</div><div data-csg-role="card-output-body">Test project /home/dev/src/cantseegravity/cmake-build-release
+100% tests passed, 0 tests failed out of 7</div></pre>
+      </div>
+    </div>
+  </main>
+
+  <!-- Verbatim SCe @11794180: #bottom-terminal-panel (default height 320px, min 160px, max 70vh) -->
+  <section id="bottom-terminal-panel" data-testid="bottom-terminal-panel" class="relative shrink-0 w-full border-t border-border bg-background flex flex-col min-h-0" style="height: 320px;">
+    <!-- Verbatim top drag resize handle -->
+    <div id="bottom-terminal-panel-resize-handle" data-testid="bottom-terminal-panel-resize-handle" class="absolute -top-1 left-0 right-0 h-2 cursor-row-resize z-10 touch-none" title="Resize Terminal Panel"></div>
+
+    <!-- Verbatim h-9 (36px) header bar -->
+    <header id="bottom-terminal-panel-header" data-testid="bottom-terminal-panel-header" class="shrink-0 h-9 flex items-center gap-0.5 pl-3 pr-2 border-b border-border">
+      <span id="bottom-terminal-panel-title" data-testid="bottom-terminal-panel-title" class="text-muted-foreground truncate min-w-0 text-sm">Terminal</span>
+      <span id="terminal-cwd-breadcrumb" data-testid="terminal-cwd-breadcrumb" class="ml-2 text-xs font-mono text-muted-foreground truncate max-w-[260px]" title="Working directory: ~/src/cantseegravity">~/src/cantseegravity</span>
+      <!-- DESIGN: running spinner in header -->
+      <span id="csg-terminal-running-spinner-design" data-testid="csg-terminal-running-spinner-design" class="csg-term-hidden ml-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground font-mono">
+        <span class="csg-term-spinner" aria-hidden="true"></span>
+        <span>Running...</span>
+      </span>
+      <span id="terminal-exit-code" data-testid="terminal-exit-code" class="ml-2 text-xs font-mono text-muted-foreground"></span>
+
+      <div id="bottom-terminal-panel-spacer" data-testid="bottom-terminal-panel-spacer" class="flex-1"></div>
+
+      <!-- Verbatim YBe @11746024: active shell dropdown (shown when <2 terminal groups) -->
+      <div data-csg-role="active-shell-dropdown" class="csg-term-dropdown">
+        <button id="bottom-terminal-panel-active-shell" type="button" data-testid="bottom-terminal-panel-active-shell" class="inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-sm text-foreground hover:bg-secondary border-0 bg-transparent cursor-pointer min-w-0">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="4 17 10 11 4 5"></polyline>
+            <line x1="12" y1="19" x2="20" y2="19"></line>
+          </svg>
+          <span data-csg-role="active-shell-label" class="truncate font-normal">bash</span>
+        </button>
+        <div data-csg-role="active-shell-menu" class="csg-term-dropdown-menu" role="menu">
+          <button type="button" data-csg-role="menu-split-btn" class="csg-term-menu-item" role="menuitem">
+            <span>Split Terminal</span>
+          </button>
+          <button type="button" data-csg-role="menu-kill-btn" class="csg-term-menu-item destructive" role="menuitem">
+            <span>Kill Terminal</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Split Terminal shortcut button -->
+      <button id="bottom-terminal-panel-menu-split" type="button" aria-label="Split Terminal" title="Split Terminal" data-testid="bottom-terminal-panel-menu-split" class="csg-term-icon-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+          <line x1="12" y1="4" x2="12" y2="20"></line>
+        </svg>
+      </button>
+
+      <!-- Verbatim SCe @11794654: New Terminal (+) -->
+      <button id="bottom-terminal-panel-new" type="button" aria-label="New Terminal" title="New Terminal" data-testid="bottom-terminal-panel-new" class="csg-term-icon-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+
+      <!-- DESIGN: Clear scrollback button -->
+      <button id="csg-terminal-clear-design" type="button" aria-label="Clear Terminal" title="Clear Terminal (Ctrl+L) [DESIGN]" data-testid="csg-terminal-clear-design" class="csg-term-icon-btn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 6h18"></path>
+          <path d="M8 6V4h8v2"></path>
+          <path d="M19 6l-1 14H6L5 6"></path>
+        </svg>
+      </button>
+
+      <!-- DESIGN: Maximize panel toggle -->
+      <button id="csg-terminal-maximize-design" type="button" aria-label="Maximize Panel" title="Maximize Panel [DESIGN]" aria-pressed="false" data-testid="csg-terminal-maximize-design" class="csg-term-icon-btn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="18 15 12 9 6 15"></polyline>
+        </svg>
+      </button>
+
+      <!-- Verbatim SCe @11794654: Close Panel (x) -->
+      <button id="bottom-terminal-panel-close" type="button" aria-label="Close Panel" title="Close Panel" data-testid="bottom-terminal-panel-close" class="csg-term-icon-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </header>
+
+    <!-- Verbatim SCe body: split terminal container + optional w-48 process sidebar -->
+    <div id="bottom-terminal-panel-body" data-testid="bottom-terminal-panel-body" class="flex-1 min-h-0 min-w-0 flex flex-row relative">
+      <div id="terminal-split-container" data-testid="terminal-split-container" class="flex flex-row w-full h-full min-w-0 min-h-0 flex-1"></div>
+
+      <!-- Verbatim XBe @11744366: process list sidebar (shown when >=2 groups) -->
+      <aside id="bottom-terminal-panel-sidebar" data-testid="bottom-terminal-panel-sidebar" data-find-ignore="true" class="csg-term-hidden w-48 shrink-0 h-full border-l border-border bg-background flex flex-col min-h-0">
+        <div data-csg-role="sidebar-list" class="flex-1 overflow-y-auto py-1.5 flex flex-col gap-0.5"></div>
+      </aside>
+
+      <!-- Verbatim SCe empty state -->
+      <div data-csg-role="empty-state" class="csg-term-hidden absolute inset-0 flex flex-col items-center justify-center gap-3 text-muted-foreground bg-background">
+        <span>No active terminals</span>
+        <button type="button" data-csg-role="empty-new-btn" class="px-3 py-1.5 rounded-md bg-secondary text-foreground text-sm cursor-pointer border-0 hover:opacity-90">New Terminal</button>
+      </div>
+
+      <!-- Verbatim jCe @11750562: selection popup (Quote / Side Question) -->
+      <div data-csg-role="selection-popup" class="csg-term-hidden absolute z-50 agy-selection-pill surface-glass flex rounded-md bg-muted text-foreground border border-border shadow-sm overflow-hidden">
+        <button id="terminal-selection-popup-quote-button" type="button" data-testid="terminal-selection-popup-quote-button" class="flex items-center gap-1 justify-center px-2 py-1 transition-colors cursor-pointer hover:bg-secondary text-sm border-0 bg-transparent text-foreground">
+          <span class="whitespace-nowrap">Quote</span>
+        </button>
+        <button id="terminal-selection-popup-side-question-button" type="button" data-testid="terminal-selection-popup-side-question-button" class="flex items-center gap-1 justify-center px-2 py-1 transition-colors cursor-pointer hover:bg-secondary text-sm border-0 border-l border-border bg-transparent text-foreground">
+          <span class="whitespace-nowrap">Side Question</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="./terminal.js"></script>
+</body>
+</html>

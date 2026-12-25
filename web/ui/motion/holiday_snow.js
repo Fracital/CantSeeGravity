@@ -30,6 +30,31 @@
     driftStrokeRgba: "rgba(92,152,216,0.38)",
   };
 
+  /* Frost dark (Oce) and light (Pce) palettes verbatim from main.js:20740 */
+  var FROST_SPAN = 175 * (1 + 0.36); /* Nce = 238 */
+  var FROST_DARK_PALETTE = {
+    hazeRgb: "196,224,255",
+    hazeAlpha0: 0.13,
+    hazeAlpha1: 0.05,
+    speckRgb: "230,242,255",
+    speckAlphaScale: 1,
+    fernRgb: "226,240,255",
+    fernAlphaScale: 1,
+    rimRgb: "235,246,255",
+    rimAlpha: 0.42,
+  };
+  var FROST_LIGHT_PALETTE = {
+    hazeRgb: "110,162,218",
+    hazeAlpha0: 0.14,
+    hazeAlpha1: 0.055,
+    speckRgb: "74,128,188",
+    speckAlphaScale: 0.85,
+    fernRgb: "62,118,182",
+    fernAlphaScale: 1.05,
+    rimRgb: "92,152,216",
+    rimAlpha: 0.42,
+  };
+
   function clamp01(v) {
     return Math.max(0, Math.min(1, v));
   }
@@ -70,14 +95,310 @@
       : 0;
   }
 
-  /* hde(): Mulberry32 deterministic PRNG seeded at 5 (verbatim from main.js:20746) */
-  function createPrng() {
-    var a = 5;
+  /* hde() / Qce(seed): Mulberry32 deterministic PRNG (verbatim from main.js:20740,20746) */
+  function createPrng(seed) {
+    var a = (seed != null ? seed : 5) | 0;
     return function () {
       a = (a + 1831565813) | 0;
       var b = Math.imul(a ^ (a >>> 15), 1 | a);
       b ^= b + Math.imul(b ^ (b >>> 7), 61 | b);
       return ((b ^ (b >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* Frost crystal/fern LRU caches (Uce, Vce) & generator (Yce, Zce, $ce, ade) from main.js:20740-20745 */
+  var frostSpeckCache = new Map();
+  var frostFernCache = new Map();
+
+  function lruGet(map, key) {
+    var val = map.get(key);
+    if (val !== undefined) {
+      map.delete(key);
+      map.set(key, val);
+    }
+    return val;
+  }
+
+  function lruSet(map, key, val) {
+    if (map.size >= 16) {
+      var oldest = map.keys().next().value;
+      if (oldest !== undefined) map.delete(oldest);
+    }
+    map.set(key, val);
+  }
+
+  function buildFrostCornerData(seed, scale, radius) {
+    var baseKey = seed + ":" + scale.toFixed(3);
+    var specks = lruGet(frostSpeckCache, baseKey);
+    if (!specks) {
+      var maxDist = 175 * scale;
+      var rand = createPrng(seed);
+      var count = Math.round(1300 * scale);
+      specks = [];
+      for (var i = 0; i < count; i++) {
+        var dist = Math.pow(rand(), 1.7) * maxDist;
+        var ang = (rand() * Math.PI) / 2;
+        var aRand = rand();
+        var big = rand() < 0.08;
+        specks.push({
+          x: Math.cos(ang) * dist,
+          y: Math.sin(ang) * dist,
+          d: dist,
+          baseAlpha: 0.05 + aRand * 0.3,
+          size: big ? 1.4 : 0.8,
+        });
+      }
+      lruSet(frostSpeckCache, baseKey, specks);
+    }
+    var fernKey = baseKey + ":" + radius.toFixed(1);
+    var ferns = lruGet(frostFernCache, fernKey);
+    if (!ferns) {
+      var frand = createPrng(seed + 99);
+      var raw = [];
+      for (var hx = radius - 2; hx < 150 * scale; hx += 9 + frand() * 7) {
+        raw.push({ x: hx, y: 0, a: Math.PI / 2 + (frand() - 0.5) * 0.9, d: hx });
+      }
+      for (var hy = radius - 2; hy < 84 * scale + 12; hy += 9 + frand() * 7) {
+        raw.push({ x: 0, y: hy, a: (frand() - 0.5) * 0.9, d: hy * 1.7 });
+      }
+      for (var ci = 0; ci < 2; ci++) {
+        var ca = Math.PI + ((ci + 0.5) / 2) * (Math.PI / 2);
+        raw.push({
+          x: radius + Math.cos(ca) * radius,
+          y: radius + Math.sin(ca) * radius,
+          a: ca + Math.PI + (frand() - 0.5) * 0.4,
+          d: 30 * scale,
+        });
+      }
+      ferns = raw.map(function (item, idx) {
+        var near = 1 - clamp01(item.d / (150 * scale));
+        var len =
+          (5 + 24 * Math.pow(near, 1.3)) *
+          Math.pow(scale, 0.5) *
+          (0.6 + frand() * 0.7);
+        return {
+          seed: seed * 13 + idx * 101,
+          x: item.x,
+          y: item.y,
+          a: item.a,
+          len: len,
+          near: near,
+          baseAlpha: 0.1 + 0.3 * near,
+        };
+      });
+      lruSet(frostFernCache, fernKey, ferns);
+    }
+    return { specks: specks, ferns: ferns };
+  }
+
+  function drawFrostFern(ctx, seed, x, y, ang, len, depth, alpha, progress) {
+    if (progress <= 0 || len < 2.5) return;
+    var rand = createPrng(seed);
+    var segs = Math.max(3, Math.round(len / 4.5));
+    var step = len / segs;
+    var cx = x;
+    var cy = y;
+    for (var s = 1; s <= segs; s++) {
+      ang += (rand() - 0.5) * 0.16;
+      var t = s / segs;
+      var tPrev = (s - 1) / segs;
+      var r1 = rand();
+      var r2 = rand();
+      var nx = cx + Math.cos(ang) * step;
+      var ny = cy + Math.sin(ang) * step;
+      if (tPrev < progress) {
+        var frac = clamp01((progress - tPrev) * segs);
+        ctx.globalAlpha = clamp01(alpha * (1 - t * 0.7));
+        ctx.lineWidth = Math.max(0.45, (1.05 - depth * 0.28) * (1 - t * 0.45));
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + (nx - cx) * frac, cy + (ny - cy) * frac);
+        ctx.stroke();
+        if ((depth < 1 || (depth < 2 && len > 13)) && s < segs && frac >= 1) {
+          var subLen = len * 0.36 * (1 - t * 0.8) * (0.7 + r1 * 0.6);
+          var subProg = clamp01(((progress - t) / (1 - t + 0.001)) * 1.15);
+          var subSeed = (seed * 31 + s * 7) % 2147483000;
+          drawFrostFern(ctx, subSeed + 1, nx, ny, ang + 0.95, subLen, depth + 1, alpha * 0.8, subProg);
+          drawFrostFern(ctx, subSeed + 2, nx, ny, ang - 0.95, subLen * (0.6 + r2 * 0.6), depth + 1, alpha * 0.8, subProg);
+        }
+      }
+      cx = nx;
+      cy = ny;
+    }
+  }
+
+  function drawFrostCorner(ctx, tx, ty, sx, sy, scale, seed, grow, radius, pal) {
+    var span = 175 * scale * (0.25 + 0.75 * grow);
+    if (span <= 1) return;
+    radius = Math.max(1, Math.min(radius, span));
+    var data = buildFrostCornerData(seed, scale, radius);
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.scale(sx, sy);
+    var haze = ctx.createRadialGradient(0, 0, 0, 0, 0, span);
+    haze.addColorStop(0, "rgba(" + pal.hazeRgb + "," + pal.hazeAlpha0 * grow + ")");
+    haze.addColorStop(0.45, "rgba(" + pal.hazeRgb + "," + pal.hazeAlpha1 * grow + ")");
+    haze.addColorStop(1, "rgba(" + pal.hazeRgb + ",0)");
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, 0, span, span);
+
+    var maxAlpha = 0.35 * pal.speckAlphaScale * grow;
+    if (maxAlpha > 0.002) {
+      var buckets = [[], [], [], [], [], [], [], []];
+      for (var i = 0; i < data.specks.length; i++) {
+        var sp = data.specks[i];
+        if (sp.d <= span) {
+          var bi = Math.min(
+            7,
+            Math.floor((((1 - sp.d / span) * sp.baseAlpha * pal.speckAlphaScale * grow) / maxAlpha) * 8)
+          );
+          buckets[bi].push(sp);
+        }
+      }
+      ctx.fillStyle = "rgb(" + pal.speckRgb + ")";
+      for (var b = 0; b < 8; b++) {
+        if (buckets[b].length === 0) continue;
+        ctx.globalAlpha = clamp01(((b + 0.5) / 8) * maxAlpha);
+        for (var j = 0; j < buckets[b].length; j++) {
+          var pt = buckets[b][j];
+          ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+        }
+      }
+    }
+
+    ctx.strokeStyle = "rgb(" + pal.fernRgb + ")";
+    for (var fi = 0; fi < data.ferns.length; fi++) {
+      var fn = data.ferns[fi];
+      drawFrostFern(
+        ctx,
+        fn.seed,
+        fn.x,
+        fn.y,
+        fn.a,
+        fn.len,
+        0,
+        fn.baseAlpha * pal.fernAlphaScale,
+        clamp01(grow * 1.7 - (1 - fn.near) * 0.7)
+      );
+    }
+
+    ctx.globalAlpha = 1;
+    var rim = ctx.createRadialGradient(0, 0, 0, 0, 0, span * 0.9);
+    rim.addColorStop(0, "rgba(" + pal.rimRgb + "," + pal.rimAlpha * grow + ")");
+    rim.addColorStop(1, "rgba(" + pal.rimRgb + ",0)");
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(span, 0.5);
+    ctx.lineTo(radius, 0.5);
+    ctx.arc(radius, radius, Math.max(0.5, radius - 0.5), -Math.PI / 2, Math.PI, true);
+    ctx.lineTo(0.5, span);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* ade(): render both frost corners (top-right seed=7, bottom-left seed=23) */
+  function renderHolidayFrost(opts) {
+    var ctx = opts.ctx;
+    var w = opts.width;
+    var h = opts.height;
+    var grow = opts.grow;
+    var tr = opts.topRightRadius != null ? opts.topRightRadius : 20;
+    var bl = opts.bottomLeftRadius != null ? opts.bottomLeftRadius : 20;
+    var pal = opts.palette || FROST_DARK_PALETTE;
+    ctx.clearRect(0, 0, w, h);
+    if (grow < 0.01 || w <= 0 || h <= 0) return;
+    var scale = Math.min(1, (w * 0.92) / FROST_SPAN);
+    if (scale <= 0) return;
+    drawFrostCorner(ctx, w, 0, -1, 1, scale, 7, grow, tr, pal);
+    drawFrostCorner(ctx, 0, h, 1, -1, 0.36 * scale, 23, grow, bl, pal);
+  }
+
+  function mountHolidayFrost(hostEl, opts) {
+    if (!hostEl || typeof document === "undefined") return null;
+    opts = opts || {};
+    var overlay =
+      hostEl.id === "csg-holiday-frost-overlay"
+        ? hostEl
+        : hostEl.querySelector("#csg-holiday-frost-overlay");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "csg-holiday-frost-overlay";
+      overlay.setAttribute("aria-hidden", "true");
+      overlay.className = "pointer-events-none absolute inset-0 -z-[1] overflow-hidden rounded-[inherit]";
+      hostEl.appendChild(overlay);
+    }
+    var canvas = overlay.querySelector("canvas");
+    if (!canvas) {
+      canvas = document.createElement("canvas");
+      canvas.className = "absolute left-0 top-0 block";
+      overlay.appendChild(canvas);
+    }
+    var ctx = null;
+    var w = 0;
+    var h = 0;
+    var dpr = getDpr();
+    var targetGrow = opts.grow != null ? clamp01(opts.grow) : 1;
+    var curGrow = targetGrow;
+    var destroyed = false;
+
+    function currentFrostPalette() {
+      var isLight =
+        document.documentElement.classList.contains("light") ||
+        document.body.getAttribute("data-agy-theme") === "stock-light";
+      return isLight ? FROST_LIGHT_PALETTE : FROST_DARK_PALETTE;
+    }
+
+    function draw() {
+      if (destroyed || w <= 0 || h <= 0) return;
+      var nextDpr = getDpr();
+      if (nextDpr !== dpr) {
+        dpr = nextDpr;
+        ctx = setupCanvasDpr(canvas, w, h, dpr);
+      }
+      if (ctx) {
+        clearCanvasDpr(ctx, dpr);
+        var cs = window.getComputedStyle(hostEl);
+        var tr = parseFloat(cs.borderTopRightRadius);
+        var bl = parseFloat(cs.borderBottomLeftRadius);
+        renderHolidayFrost({
+          ctx: ctx,
+          width: w,
+          height: h,
+          grow: curGrow,
+          topRightRadius: Number.isFinite(tr) && tr > 0 ? tr : 20,
+          bottomLeftRadius: Number.isFinite(bl) && bl > 0 ? bl : 20,
+          palette: currentFrostPalette(),
+        });
+      }
+    }
+
+    function sync() {
+      var nw = overlay.clientWidth || hostEl.clientWidth;
+      var nh = overlay.clientHeight || hostEl.clientHeight;
+      if (nw <= 0 || nh <= 0) return;
+      w = nw;
+      h = nh;
+      dpr = getDpr();
+      ctx = setupCanvasDpr(canvas, w, h, dpr);
+      draw();
+    }
+
+    sync();
+    var ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
+    if (ro) ro.observe(hostEl);
+
+    return {
+      overlay: overlay,
+      canvas: canvas,
+      setGrow: function (g) {
+        curGrow = clamp01(g);
+        draw();
+      },
+      destroy: function () {
+        destroyed = true;
+        if (ro) ro.disconnect();
+      },
     };
   }
 
@@ -621,10 +942,14 @@
   var api = {
     DARK_PALETTE: DARK_PALETTE,
     LIGHT_PALETTE: LIGHT_PALETTE,
+    FROST_DARK_PALETTE: FROST_DARK_PALETTE,
+    FROST_LIGHT_PALETTE: FROST_LIGHT_PALETTE,
     getThemeOffsetPx: getThemeOffsetPx,
     createPrng: createPrng,
     createSnowSim: createSnowSim,
+    renderHolidayFrost: renderHolidayFrost,
     mountHolidaySnow: mountHolidaySnow,
+    mountHolidayFrost: mountHolidayFrost,
   };
 
   if (typeof module !== "undefined" && module.exports) {

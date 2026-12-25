@@ -27896,6 +27896,18 @@ html [data-testid="breadcrumb"] a {
   color: var(--agy-theme-link, var(--agy-theme-fg, var(--foreground, #ffffff)));
 }
 
+html.agy-custom-theme-active #sidebar-pane a.agy-button,
+html.agy-custom-theme-active #new-conversation-button,
+html.agy-custom-theme-active #plugins-button,
+html.agy-custom-theme-active [data-testid="sidebar-navigation-items"] a,
+html.agy-custom-theme-active #new-conversation-button svg,
+html.agy-custom-theme-active #plugins-button svg,
+html.agy-custom-theme-active [data-testid="sidebar-navigation-items"] a svg,
+html.agy-custom-theme-active nav[aria-label="Breadcrumb"] a,
+html.agy-custom-theme-active [data-testid="breadcrumb"] a {
+  color: var(--agy-theme-link, color-mix(in srgb, var(--agy-theme-accent, #e23a3a) 62%, var(--agy-theme-fg, #fbf3e4)));
+}
+
 html #sidebar-pane button.agy-button,
 html #automations-button,
 html [data-testid="sidebar-navigation-items"] button,

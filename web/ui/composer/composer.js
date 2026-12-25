@@ -78,6 +78,12 @@ export class CsgComposerController {
     this.openMenuId = null;
 
     this.snowOverlay = this.rootEl.querySelector("#csg-composer-snow-overlay");
+    this.headerGrid = this.rootEl.querySelector("#csg-composer-header-grid");
+    this.workspaceListEl = this.rootEl.querySelector('[data-role="csg-workspace-list"]');
+    this.viewKind = opts.view || "new_conversation";
+    this.hasActiveConversation = Boolean(opts.hasActiveConversation);
+    this.workspaces = Array.isArray(opts.workspaces) ? opts.workspaces.slice() : [];
+    this.activeWorkspace = opts.activeWorkspace || "";
 
     this.inputEl = this.rootEl.querySelector("#csg-composer-input");
     this.placeholderEl = this.rootEl.querySelector("#csg-composer-placeholder");
@@ -93,6 +99,60 @@ export class CsgComposerController {
 
     this._bindEvents();
     this._syncInputState();
+    this.setViewState(this.viewKind, { hasActiveConversation: this.hasActiveConversation });
+    this.setWorkspaces(this.workspaces, this.activeWorkspace);
+  }
+
+  /* Folder/branch scope header shows ONLY on new_conversation with no active conversation (#659) */
+  setViewState(view, { hasActiveConversation = false } = {}) {
+    this.viewKind = view || "home";
+    this.hasActiveConversation = Boolean(hasActiveConversation);
+    const viewCode = this.viewKind === "new_conversation" ? 1 : (this.viewKind === "conversation" ? 2 : 0);
+    const showScope = (this.wasm && typeof this.wasm.csg_composer_show_scope_header === "function")
+      ? this.wasm.csg_composer_show_scope_header(viewCode, this.hasActiveConversation ? 1 : 0) !== 0
+      : (this.viewKind === "new_conversation" && !this.hasActiveConversation);
+
+    this.rootEl.dataset.composerView = this.viewKind;
+    this.rootEl.dataset.scopeVisible = showScope ? "true" : "false";
+    if (this.headerGrid) {
+      this.headerGrid.style.gridTemplateRows = showScope ? "1fr" : "0fr";
+      this.headerGrid.setAttribute("aria-hidden", showScope ? "false" : "true");
+      if (!showScope && (this.openMenuId === "workspace_picker" || this.openMenuId === "checkout_picker")) {
+        this.toggleMenu(null);
+      }
+    }
+    return showScope;
+  }
+
+  /* Render workspace list strictly from real state (0 hardcoded projects) */
+  setWorkspaces(workspaces = [], activeWorkspace = this.activeWorkspace) {
+    this.workspaces = Array.isArray(workspaces) ? workspaces.slice() : [];
+    if (activeWorkspace !== undefined) this.activeWorkspace = activeWorkspace;
+    if (!this.workspaceListEl) return;
+    this.workspaceListEl.textContent = "";
+    if (this.workspaces.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "csg-menu-header";
+      empty.textContent = "No projects";
+      this.workspaceListEl.appendChild(empty);
+      return;
+    }
+    for (const ws of this.workspaces) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "csg-menu-item";
+      btn.setAttribute("role", "menuitemradio");
+      const checked = ws === this.activeWorkspace;
+      btn.setAttribute("aria-checked", String(checked));
+      btn.dataset.workspace = ws;
+      const nameSpan = document.createElement("span");
+      nameSpan.textContent = ws;
+      const chk = document.createElement("span");
+      chk.className = "csg-check";
+      chk.textContent = checked ? "\u2713" : "";
+      btn.append(nameSpan, chk);
+      this.workspaceListEl.appendChild(btn);
+    }
   }
 
   async initSnow(themeName = "snow", seed = 0x20261225) {

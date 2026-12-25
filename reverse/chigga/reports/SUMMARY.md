@@ -87,9 +87,24 @@ Full report: `reverse/chigga/reports/native_so.json`.
 4. `libcamerax_image_processing_util_jni.so` (48,368 bytes): 8 CameraX YUV/JPEG JNI helpers.
 5. `libnative_crash_handler_jni.so` (53,432 bytes): 5 Primes signal handler JNI helpers.
 
+## IDA Pro Hex-Rays decompilation recovery
+
+Full decompilations: `reverse/chigga/reports/ida_libagy_runtime.md` (16 functions), `reverse/chigga/reports/ida_libagy_runtime.json`, `reverse/chigga/reports/ida_libagy_webrtc_jni.md` (13 functions), `reverse/chigga/reports/ida_libagy_webrtc_jni.json`, and `reverse/chigga/reports/ida_channel_binding_14c53d.c`.
+
+- `libagy_runtime.so` (`EngineNatives`):
+  - `nativeLoadBytecode` (`0x2f7a4`) and `nativeInvokeBytes` (`0x2fcd4`) enforce a single-entry reentrancy guard (`*(_BYTE *)(ctx + 36) == 1 -> abort()`), evaluate QuickJS into a per-call outbound command buffer (`ctx + 8 .. ctx + 16`) that shrinks back if capacity exceeds `0x100000` (1 MiB), and return `[header | host_commands]` as a `byte[]` to Kotlin.
+  - `JetskiCore` (`0x433c`) is referenced at `0x32bdc` where host callbacks are dispatched.
+- `libagy_webrtc_jni.so` (`WebrtcNatives`):
+  - `nativeCreatePeer` (`0x1448cd`) resolves Java callback `onNative(IJ[B[B)V` on `WebrtcCallbackSink`, parses ICE server URL counts/credentials, and registers 8 native event callbacks (`sub_145CE4..sub_1460A0`).
+  - `nativeMaxMessageSize` (`0x14556c`) returns `*(peer + 288)` or default `0x40000` (262,144 bytes).
+  - `nativeBuildChannelBinding` (`0x1452c2` -> `sub_147C07` -> `sub_14C53D`) checks DTLS verified flag `*(peer + 241) == 1` (else error `"DTLS not yet verified"`), extracts local (`peer + 168`) and remote (`peer + 216`) DTLS fingerprints, lexicographically sorts them with `strcmp()`, and encodes the canonical big-endian length-prefixed transcript:
+    `[u32_be(len(input)) | input][u32_be(len(fp_lo) + len(fp_hi) + 8)][u32_be(len(fp_lo)) | fp_lo][u32_be(len(fp_hi)) | fp_hi]`.
+  - Ported verbatim in `src/mobile/csg_mesh.c` (`csg_mesh_encode_channel_binding_transcript`) and verified in `src/mobile/test_mobile.c`.
+
 ## Resources and UI tables
 
 Reports: `reverse/chigga/reports/resources_base.json`, `reverse/chigga/reports/colors_and_styles.json`, `reverse/chigga/reports/assets_inventory.json`, decoded XMLs in `reverse/chigga/decoded_res/`.
 
 - `resources.arsc`: 9,041 resource keys across 21 types, including 1,950 strings (1,014 Antigravity UI strings), 1,252 colors, 1,615 styles (GoogleMaterial3 Dark/Light base themes), 1,126 dimens, 450 drawables, 166 layouts.
-- Zero bundled WebView HTML/JS/CSS files; the Android UI is Jetpack Compose backed by GoogleMaterial3 themes and `jetski_core_bundle.qbc` via `EngineNatives`.
+- Zero bundled WebView HTML, JS, or CSS files exist in `chigga.apkm`: the Android UI is Jetpack Compose backed by GoogleMaterial3 themes and `jetski_core_bundle.qbc` via `EngineNatives`.
+- Accordingly, `web/mobile/` (`index.html`, `mobile.css`, `mobile.js`) is a faithful port of the recovered Jetpack Compose surface (8 `SavedDestination` screens, `#408cfc` accent, Material 3 dark surface tokens, and `resources.arsc` strings) into HTML and CSS bound to the C11 mobile core, rather than a copy of a pre-existing bundled web app.

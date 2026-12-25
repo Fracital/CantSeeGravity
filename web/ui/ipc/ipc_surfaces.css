@@ -1,0 +1,442 @@
+/*
+ * Antigravity IPC, Notifications, Mic & Local Storage UI Surfaces
+ *
+ * Grounded verbatim in:
+ *   - parity/css/stylesheets/compiled_tailwind.css (offset 381710..383400, 411508, 419966)
+ *   - parity/css/custom_properties.json (resolved dark theme tokens)
+ *   - parity/reverse/bundles/main.js (L19833..L19910 Toast.Viewport/Root/Content/Title/Description/Close/Action)
+ *
+ * Hand-written CSS only (no Tailwind CLI, no PostCSS, no bundler).
+ */
+
+:root,
+body[data-agy-theme="dark"] {
+  /* Resolved from parity/css/custom_properties.json */
+  --background: #070708;
+  --sidebar: #111114;
+  --foreground: #FFFFFF;
+  --card: #131317;
+  --secondary: rgb(255 255 255 / 0.075);
+  --secondary-foreground: #BCBDC6;
+  --muted: rgb(255 255 255 / 0.042);
+  --muted-foreground: #87888F;
+  --border: rgb(255 255 255 / 0.06);
+  --primary: #2F71E3;
+  --primary-foreground: #FFFFFF;
+  --link: #6a9fcb;
+  --error: #de5555;
+  --warning: #f3c949;
+  --success: #7aae66;
+  --glass: #131317;
+  --glass-border: rgb(255 255 255 / 0.085);
+  --glass-highlight: rgb(255 255 255 / 0.085);
+  --glass-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.6), 0 2px 8px -2px rgb(0 0 0 / 0.4);
+  --nux-radius-lg: 16px;
+  --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ============================================================================
+ * VERBATIM FROM parity/css/stylesheets/compiled_tailwind.css
+ * ============================================================================ */
+
+.toast-viewport {
+  position: fixed;
+  bottom: 12px; /* bottom-3 */
+  right: 12px;  /* right-3 */
+  left: 12px;   /* left-3 */
+  max-width: 24rem; /* max-w-sm = 384px */
+  margin-left: auto;
+  z-index: 7000; /* z-[7000] */
+  pointer-events: none;
+  transform: translateY(calc(-1 * (var(--nux-offset, 0px) + var(--mobile-dock-offset, 0px))));
+  transition: transform 300ms var(--ease-expo-out);
+}
+
+@media (min-width: 640px) {
+  .toast-viewport {
+    left: auto;
+    width: 100%;
+  }
+}
+
+.toast-root {
+  --peek: 12px;
+  --gap: 8px;
+  --toast-index: 0;
+  --toast-offset-y: 0px;
+  --toast-swipe-movement-x: 0px;
+  --toast-swipe-movement-y: 0px;
+  --scale: calc(max(0, 1 - (var(--toast-index) * 0.05)));
+  --shrink: calc(1 - var(--scale));
+  --height: var(--toast-frontmost-height, var(--toast-height, auto));
+  --expanded-y: calc(
+    var(--toast-offset-y) * -1 - (var(--toast-index) * var(--gap)) +
+      var(--toast-swipe-movement-y)
+  );
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  left: auto;
+  width: 100%;
+  height: var(--height);
+  transform-origin: bottom center;
+  z-index: calc(1000 - var(--toast-index));
+  transform:
+    translateX(var(--toast-swipe-movement-x))
+    translateY(calc(var(--toast-swipe-movement-y) - (var(--toast-index) * var(--peek)) - (var(--shrink) * var(--height))))
+    scale(var(--scale));
+  transition: transform 300ms var(--ease-expo-out), opacity 300ms var(--ease-expo-out), height 150ms;
+  background-color: var(--card);
+  color: var(--foreground);
+  border-radius: 12px; /* rounded-xl */
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.35), 0 4px 6px -4px rgb(0 0 0 / 0.25);
+  user-select: none;
+  touch-action: none;
+  pointer-events: auto;
+}
+
+.toast-root:focus {
+  outline: none;
+}
+
+.toast-root:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -1px;
+}
+
+.toast-root[data-expanded] {
+  height: var(--toast-height, auto);
+  transform: translateX(var(--toast-swipe-movement-x)) translateY(var(--expanded-y));
+}
+
+.toast-root[data-limited] {
+  opacity: 0;
+}
+
+.toast-root[data-starting-style],
+.toast-root[data-ending-style] {
+  opacity: 0;
+  transform: translateY(150%);
+}
+
+.toast-root[data-ending-style] {
+  pointer-events: none;
+}
+
+.toast-root[data-ending-style][data-swipe-direction="up"] {
+  transform: translateY(calc(var(--toast-swipe-movement-y) - 150%));
+}
+
+.toast-root[data-ending-style][data-swipe-direction="down"] {
+  transform: translateY(calc(var(--toast-swipe-movement-y) + 150%));
+}
+
+.toast-root[data-ending-style][data-swipe-direction="left"] {
+  transform: translateX(calc(var(--toast-swipe-movement-x) - 150%)) translateY(var(--expanded-y));
+}
+
+.toast-root[data-ending-style][data-swipe-direction="right"] {
+  transform: translateX(calc(var(--toast-swipe-movement-x) + 150%)) translateY(var(--expanded-y));
+}
+
+.toast-root::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  height: calc(var(--gap) + 1px);
+}
+
+/* Verbatim from compiled_tailwind.css @411508 and @419966 */
+body[data-agy-theme] .surface-glass {
+  background-color: var(--glass);
+  border-color: var(--glass-border);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+}
+
+body[data-agy-theme] .agy-toast,
+body[data-agy-theme] .agy-tip-card {
+  border-radius: var(--nux-radius-lg);
+}
+
+/* ============================================================================
+ * Toast inner layout - verbatim Tailwind utility equivalents from main.js L19885-L19904
+ * ============================================================================ */
+
+.toast-content {
+  padding: 12px; /* p-3 */
+  display: flex;
+  flex-direction: column;
+  gap: 8px; /* gap-2 */
+  overflow: hidden;
+  transition: opacity 250ms ease;
+}
+
+.toast-content[data-behind]:not([data-expanded]) {
+  opacity: 0;
+}
+
+.toast-content--avatar-overflow {
+  overflow: visible;
+}
+
+.toast-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px; /* gap-2.5 */
+}
+
+.toast-agent-avatar {
+  position: relative;
+  margin-top: 2px; /* mt-0.5 */
+  display: flex;
+  width: 32px;  /* size-8 */
+  height: 32px; /* size-8 */
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  border-radius: 9999px;
+  background-color: var(--secondary);
+  border: 1px solid var(--glass-border);
+}
+
+.toast-body-col {
+  margin: -4px;
+  padding: 4px;
+  display: flex;
+  min-width: 0;
+  flex: 1 1 0%;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.toast-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.toast-title {
+  flex: 1 1 0%;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--foreground);
+  user-select: text;
+}
+
+.toast-description {
+  margin: 0;
+  font-size: 13px;
+  color: var(--secondary-foreground);
+  line-height: 1.375; /* leading-snug */
+  user-select: text;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  white-space: pre-line;
+}
+
+.toast-workspace-uri {
+  font-size: 10px;
+  opacity: 0.75;
+  font-family: var(--font-mono);
+  color: var(--muted-foreground);
+}
+
+.toast-close {
+  background: transparent;
+  border: none;
+  color: var(--secondary-foreground);
+  padding: 2px; /* p-0.5 */
+  line-height: 1;
+  flex-shrink: 0;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: color 150ms ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toast-close:hover {
+  color: var(--foreground);
+}
+
+.toast-close:focus-visible {
+  outline: 2px solid var(--primary);
+}
+
+.toast-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.toast-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.toast-btn--primary {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.toast-btn--secondary {
+  background-color: var(--secondary);
+  color: var(--secondary-foreground);
+}
+
+.toast-btn--secondary:hover {
+  color: var(--foreground);
+}
+
+/* NUX bottom-right toast - verbatim from main.js L19833-L19834 */
+.nux-toast {
+  position: fixed;
+  bottom: 12px;
+  right: 12px;
+  left: 12px;
+  max-width: 24rem;
+  margin-left: auto;
+  z-index: 7000;
+  background-color: var(--card);
+  color: var(--foreground);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  box-shadow: var(--glass-shadow);
+  overflow: hidden;
+}
+
+@media (min-width: 640px) {
+  .nux-toast {
+    left: auto;
+    width: 100%;
+  }
+}
+
+/* ============================================================================
+ * DESIGN: Mic Permission Banner & Local Storage Inspector
+ * Not captured in parity/dom/live_dom.json or parity/dom/geometry.json.
+ * Styled strictly with captured Antigravity tokens from custom_properties.json.
+ * ============================================================================ */
+
+.ipc-harness-shell {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ipc-panel {
+  background-color: var(--card);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--nux-radius-lg);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ipc-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ipc-panel-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.ipc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  background-color: var(--secondary);
+  color: var(--secondary-foreground);
+  border: 1px solid var(--border);
+}
+
+.ipc-badge--granted { color: var(--success); }
+.ipc-badge--denied  { color: var(--error); }
+.ipc-badge--unknown { color: var(--warning); }
+
+.ipc-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.ipc-kv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background-color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.ipc-kv-key {
+  color: var(--foreground);
+}
+
+.ipc-kv-val {
+  color: var(--muted-foreground);
+}

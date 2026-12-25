@@ -58,6 +58,7 @@
       var root = document.getElementById("csg-motion-root");
       var hatBtn = document.getElementById("csg-seasonal-hat-toggle");
       var snowHost = document.getElementById("csg-holiday-snow-overlay");
+      var frostHost = document.getElementById("csg-holiday-frost-overlay");
       function dispatchMotionAction(actionName, payload) {
         if (actionName === "motion.toggle_seasonal_hat" && root) {
           var on = root.getAttribute("data-csg-seasonal-hat") === "on";
@@ -78,6 +79,9 @@
       }
       if (snowHost && window.CSGHolidaySnow) {
         window.CSGHolidaySnow.mountHolidaySnow(snowHost, { contextFraction: 0.25 });
+      }
+      if (frostHost && window.CSGHolidaySnow) {
+        window.CSGHolidaySnow.mountHolidayFrost(frostHost, { grow: 1 });
       }
     })();
   </script>

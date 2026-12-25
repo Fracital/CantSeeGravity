@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" class="dark" data-agy-sidebar-visible="1">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Antigravity Workbench Grid &amp; Conversation Tree</title>
+  <link rel="stylesheet" href="./grid_append.css">
+</head>
+<body data-agy-theme="stock-dark" data-aux-open="false">
+  <div id="root">
+    <div id="grid-viewport" class="agy-viewport">
+      <div id="grid-theme-root" class="agy-theme-root dark">
+        <div id="agy-shell" class="agy-shell">
+          <div id="agy-inset-shell" class="agy-inset-shell">
+            <div id="sidebar-split">
+              <div id="sidebar-pane-wrap" class="agy-sidebar-outer">
+                <aside id="sidebar-pane" class="agy-sidebar-pane" role="navigation" aria-label="Workspace sidebar">
+                  <div id="sidebar-top-spacer" class="agy-sidebar-top-spacer"></div>
+                  <nav id="sidebar-navigation-items" class="agy-sidebar-nav">
+                    <button id="new-conversation-button" type="button" class="agy-sidebar-nav-btn agy-sidebar-raised" data-action="grid.new_conversation">New Conversation</button>
+                  </nav>
+                  <div id="sidebar-divider" class="agy-sidebar-divider"></div>
+                  <div id="sidebar-scroll-host" class="agy-sidebar-scroll-host">
+                    <div id="conversation-list-sidebar" data-sidebar-scroll-container="true" role="tree" tabindex="0">
+                      <div id="conversation-list-empty" class="agy-empty-state" data-action="grid.open_row">No conversations</div>
+                    </div>
+                    <div id="bottom-sticky-shelves"></div>
+                  </div>
+                  <div id="sidebar-footer" class="agy-sidebar-footer"></div>
+                </aside>
+              </div>
+
+              <div id="sidebar-sash-container" class="agy-sash-container">
+                <div id="sidebar-sash" data-sash-handle="true" role="separator" aria-orientation="vertical" aria-label="Resize sidebar"></div>
+                <div id="sidebar-sash-hairline" class="agy-sash-hairline"></div>
+              </div>
+
+              <div id="main-sheet-wrap" class="agy-main-sheet-wrap">
+                <main id="agy-sheet" class="agy-sheet">
+                  <div id="tiling-grid">
+                    <div id="tiling-pane-primary" class="agy-tiling-pane" data-tiling-pane="top" data-edge-left="" data-edge-bottom="">
+                      <div id="main-toolbar" class="agy-main-toolbar">
+                        <div id="toolbar-left-cluster" class="agy-layout-vars agy-toolbar-left"></div>
+                        <div id="toolbar-drag-spacer" class="agy-toolbar-spacer"></div>
+                        <div id="toolbar-right-cluster" class="agy-layout-vars agy-toolbar-right">
+                          <button id="more-actions-button" type="button" class="agy-icon-btn agy-icon-btn-lg" aria-label="More actions" title="More actions">...</button>
+                          <button id="hotbox-button" type="button" class="agy-icon-btn agy-icon-btn-lg" aria-label="Hotbox" title="Hotbox">H</button>
+                          <button id="toggle-side-panel-button" type="button" class="agy-icon-btn agy-icon-btn-lg" aria-label="Toggle Side Panel" aria-expanded="false" title="Toggle Side Panel">[]</button>
+                        </div>
+                      </div>
+                      <div id="page-container"></div>
+                    </div>
+
+                    <div id="tiling-splitter" data-axis="horizontal" data-split-open="false" role="separator" aria-orientation="vertical"></div>
+
+                    <div id="tiling-pane-secondary" class="agy-tiling-pane" data-tiling-pane="top" data-edge-right="" data-edge-bottom="" data-split-open="false"></div>
+                  </div>
+
+                  <div id="aux-panel-sash" class="agy-aux-sash" role="separator" aria-orientation="vertical" aria-label="Resize side panel"></div>
+                  <aside id="aux-side-panel-wrap" class="agy-aux-panel" aria-label="Auxiliary side panel"></aside>
+                </main>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./grid_tree.js"></script>
+</body>
+</html>

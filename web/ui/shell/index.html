@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, interactive-widget=resizes-content" />
   <title>Antigravity</title>
-  <link rel="stylesheet" href="/assets/css/first-paint.c1570e9f.css" />
+  <link rel="stylesheet" href="/assets/css/first-paint.06d96547.css" />
   <link rel="preload" as="style" href="/assets/css/jetbox.62282a14.css" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="/assets/css/jetbox.62282a14.css" /></noscript>
   <link rel="stylesheet" href="shell_append.css" />
@@ -338,7 +338,7 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                           </button>
                         </div>
                         <div class="relative w-full surface-composer">
-                          <canvas id="csg-snow-canvas" width="800" height="124" aria-hidden="true" style="position: absolute; left: -16px; top: -101px; width: calc(100% + 32px); height: 124px; pointer-events: none; z-index: 4;"></canvas>
+                          <canvas id="csg-snow-canvas" width="800" height="124" aria-hidden="true" style="position: absolute; left: -16px; top: -101px; width: calc(100% + 32px); height: 124px; pointer-events: none; z-index: 2;"></canvas>
                           <div id="agent-input-box" data-testid="agent-input-box" class="surface-composer-card csg-composer-frame flex flex-col">
                           <div data-testid="holiday-frost-overlay" aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]" style="z-index: 0;">
                             <canvas id="csg-frost-canvas" width="768" height="118" class="absolute left-0 top-0 block w-full h-full"></canvas>
@@ -392,7 +392,8 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
   <div id="csg-slot-menus"></div>
   <div id="csg-slot-settings"></div>
 
-  <!-- Non-blocking post-paint hydration bridge (zero idle timers) -->
+  <!-- 1:1 holiday snow + frost engine (web/ui/motion/holiday_snow.js) + non-blocking post-paint hydration bridge -->
+  <script defer src="holiday_snow.js"></script>
   <script type="module" defer src="shell_hydrate.js"></script>
 </body>
 </html>

@@ -151,9 +151,25 @@ function renderComposerFrost() {
   if (!ctx) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  const scale = Math.min(1, (w * 0.92) / 680);
-  drawFrostCorner(ctx, w, 0, -1, 1, scale, 7, 0.9, 21);
-  drawFrostCorner(ctx, 0, h, 1, -1, 0.36 * scale, 23, 0.9, 21);
+  const snowLib = typeof window !== "undefined" ? window.CSGHolidaySnow : null;
+  if (snowLib && typeof snowLib.renderHolidayFrost === "function") {
+    const isLight =
+      document.documentElement.classList.contains("light") ||
+      document.body.getAttribute("data-agy-theme") === "stock-light";
+    snowLib.renderHolidayFrost({
+      ctx,
+      width: w,
+      height: h,
+      grow: 1,
+      topRightRadius: 21,
+      bottomLeftRadius: 21,
+      palette: isLight ? snowLib.FROST_LIGHT_PALETTE : snowLib.FROST_DARK_PALETTE,
+    });
+    return;
+  }
+  const scale = Math.min(1, (w * 0.92) / 238);
+  drawFrostCorner(ctx, w, 0, -1, 1, scale, 7, 1, 21);
+  drawFrostCorner(ctx, 0, h, 1, -1, 0.36 * scale, 23, 1, 21);
 }
 
 /* Exact 1:1 verbatim port of Antigravity's holiday-snow-overlay (main.js:20745-20767: hde, jde, kde, fde) */
@@ -164,6 +180,102 @@ function startChristmasSnow() {
   const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
+
+  const snowLib = typeof window !== "undefined" ? window.CSGHolidaySnow : null;
+  if (snowLib && typeof snowLib.createSnowSim === "function") {
+    const dprLib = Math.min(2, window.devicePixelRatio || 1);
+    const hostEl = canvas.parentElement;
+    const boxW = Math.max(320, Math.round((hostEl && hostEl.getBoundingClientRect().width) || 768));
+    const ea = snowLib.getThemeOffsetPx ? snowLib.getThemeOffsetPx() : 5;
+    const cw = boxW + 32;
+    const ch = 124;
+    canvas.style.left = "-16px";
+    canvas.style.top = `${-ea - 96}px`;
+    canvas.style.width = `${cw}px`;
+    canvas.style.height = `${ch}px`;
+    canvas.width = Math.round(cw * dprLib);
+    canvas.height = Math.round(ch * dprLib);
+    ctx.setTransform(dprLib, 0, 0, dprLib, 0, 0);
+
+    const sim = snowLib.createSnowSim();
+    sim.setContextFraction(0.25, { snap: true });
+    sim.resize(cw, ch, { x: 16 - ea, y: 96, w: boxW + ea * 2, cornerRadiusPx: 21 + ea });
+
+    const currentPal = () => {
+      const isLight =
+        document.documentElement.classList.contains("light") ||
+        document.body.getAttribute("data-agy-theme") === "stock-light";
+      return isLight ? snowLib.LIGHT_PALETTE : snowLib.DARK_PALETTE;
+    };
+
+    ctx.clearRect(0, 0, cw, ch);
+    sim.stepAndDraw(ctx, 0, 0, currentPal());
+    if (reducedMotion) return;
+
+    let rafIdLib = 0;
+    let timerIdLib = null;
+    let lastTsLib = 0;
+    let lastPuffMsLib = 0;
+    let prevLenLib = 0;
+
+    const scheduleLib = () => {
+      if (document.hidden || reducedMotion) return;
+      if (sim.hasActivePuffs()) {
+        if (timerIdLib !== null) {
+          window.clearTimeout(timerIdLib);
+          timerIdLib = null;
+        }
+        if (!rafIdLib) rafIdLib = window.requestAnimationFrame(stepLib);
+      } else if (!rafIdLib && timerIdLib === null) {
+        timerIdLib = window.setTimeout(() => {
+          timerIdLib = null;
+          if (!document.hidden && !reducedMotion && !rafIdLib) {
+            rafIdLib = window.requestAnimationFrame(stepLib);
+          }
+        }, 70);
+      }
+    };
+
+    const stepLib = (ts) => {
+      rafIdLib = 0;
+      if (document.hidden) {
+        lastTsLib = 0;
+        return;
+      }
+      const dt = lastTsLib > 0 ? Math.min(0.1, (ts - lastTsLib) / 1000) : 0.016;
+      lastTsLib = ts;
+      ctx.setTransform(dprLib, 0, 0, dprLib, 0, 0);
+      ctx.clearRect(0, 0, cw, ch);
+      sim.stepAndDraw(ctx, ts / 1000, dt, currentPal());
+      scheduleLib();
+    };
+
+    const promptInputLib = document.getElementById("csg-shell-prompt");
+    if (promptInputLib) {
+      promptInputLib.addEventListener("input", () => {
+        const len = promptInputLib.value.length;
+        const now = performance.now();
+        if (len === 0 && prevLenLib >= 2) {
+          sim.puff(22, 0.04);
+          scheduleLib();
+        } else if (len > 0 && now - lastPuffMsLib > 90) {
+          lastPuffMsLib = now;
+          sim.puff(5, 0.74);
+          scheduleLib();
+        }
+        prevLenLib = len;
+      });
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && !rafIdLib && timerIdLib === null) {
+        lastTsLib = 0;
+        rafIdLib = window.requestAnimationFrame(stepLib);
+      }
+    });
+    rafIdLib = window.requestAnimationFrame(stepLib);
+    return;
+  }
 
   const palette = {
     flakeRgb: "255,255,255",

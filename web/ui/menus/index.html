@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity Menus - 1:1 Captured Registry</title>
+  <!-- Verbatim captured stylesheets (byte-for-byte from parity/css/stylesheets/) -->
+  <link rel="stylesheet" href="./css/compiled_tailwind.css" />
+  <link rel="stylesheet" href="./css/jetbox.css" />
+  <link rel="stylesheet" href="./css/live.css" />
+  <!-- Hand-written state helpers -->
+  <link rel="stylesheet" href="./menus_append.css" />
+</head>
+<body data-agy-theme="dark">
+  <header class="csg-workbench-chrome" style="display: none;">
+    <div>
+      <strong style="font-size: 15px; font-weight: 500;">Antigravity Menu Registry (26 Surfaces: 10 Captured + 16 Reference Context Menus)</strong>
+      <div style="font-size: 12px; color: #87888f;">
+        Verbatim CSS (`compiled_tailwind.css` + `jetbox.css` + `live.css`) &middot; Data-driven from `ALL_MENUS` &middot; `12_checkout_picker` absent (not_found)
+      </div>
+    </div>
+    <div data-role="event-log" style="font-size: 12px; color: #bcbdc6; font-family: monospace;">
+      Ready (click, hover, or right-click any surface)
+    </div>
+  </header>
+
+  <main id="csg-menus-root" class="csg-menus-portal" style="position: fixed; left: 0; top: 0; width: 1829px; height: 983px; margin: 0; padding: 0;"></main>
+
+  <script type="module">
+    import { MENU_REGISTRY, findMenu, renderMenu } from "./menu_registry.js";
+    import { ALL_MENUS, bindContextMenus, executeMenuAction } from "./context_menus.js";
+
+    const logEl = document.querySelector("[data-role='event-log']");
+    window.CsgMenuDispatch = (ev) => {
+      const def = ALL_MENUS.find((m) => m.id === ev.menuId);
+      const item = def?.items?.find((i) => i.id === ev.itemId);
+      if (ev.type === "click" && item?.action) {
+        executeMenuAction(item.action, ev);
+      }
+      if (logEl) {
+        logEl.textContent = `[ev=${ev.eventId || 0}] ${ev.menuId} :: ${ev.itemId || "*"} (${ev.type})${item?.action ? " -> " + item.action : ""}${ev.payload ? " " + JSON.stringify(ev.payload) : ""}`;
+      }
+    };
+    bindContextMenus(document.body);
+
+    const params = new URLSearchParams(window.location.search);
+    const singleId = params.get("menu");
+    const galleryMode = params.get("gallery") === "1";
+    const mount = document.getElementById("csg-menus-root");
+
+    if (galleryMode) {
+      document.querySelector(".csg-workbench-chrome").style.display = "";
+      mount.style.cssText = "";
+      mount.className = "csg-workbench-grid";
+      for (const def of ALL_MENUS) {
+        const card = document.createElement("section");
+        card.className = "csg-menu-card";
+        if (def.targetAttr) card.setAttribute("data-ctx-target", def.targetAttr);
+        const meta = document.createElement("div");
+        meta.className = "csg-menu-card-meta";
+        meta.innerHTML = `<strong>${def.id}</strong><span>${def.panelRect.x},${def.panelRect.y} &middot; ${def.panelRect.w}x${def.panelRect.h} &middot; z=${def.zIndex}</span>`;
+        card.appendChild(meta);
+        if (def.id === "settings_modal") {
+          const bd = document.createElement("div");
+          bd.id = "csg-menu-settings-backdrop";
+          bd.className = "csg-modal-backdrop";
+          bd.appendChild(renderMenu(def, { absolute: false, open: true }));
+          card.appendChild(bd);
+        } else {
+          card.appendChild(renderMenu(def, { absolute: false, open: true }));
+        }
+        mount.appendChild(card);
+      }
+    } else if (singleId) {
+      document.body.classList.add("csg-parity-mode");
+      const def = findMenu(singleId) || ALL_MENUS.find((m) => m.id === singleId);
+      if (def) {
+        mount.appendChild(renderMenu(def, { absolute: true, open: true }));
+      }
+    } else {
+      /* Exact 1829x983 C-vs-JS parity coordinate stage matching src/uikit/menus/csg_uikit_menus.c (92 nodes) */
+      document.body.classList.add("csg-parity-mode");
+      for (const def of MENU_REGISTRY) {
+        if (def.id === "settings_modal") {
+          const bd = document.createElement("div");
+          bd.id = "csg-menu-settings-backdrop";
+          bd.className = "csg-modal-backdrop";
+          bd.style.cssText = "position:fixed;left:0px;top:0px;width:1829px;height:983px;";
+          bd.appendChild(renderMenu(def, { exactParity: true, open: true }));
+          mount.appendChild(bd);
+        } else {
+          mount.appendChild(renderMenu(def, { exactParity: true, open: true }));
+        }
+      }
+    }
+  </script>
+</body>
+</html>

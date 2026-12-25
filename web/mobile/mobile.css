@@ -1,20 +1,20 @@
 /*
  * Mobile UI tokens aligned with com.google.android.apps.antigravity
- * (info.json accent_color #408cfc, Material 3 dark surface palette,
- * and parity/css/computed_styles.json).
+ * (info.json accent_color #408cfc and resolved gm3_sys_color_dark_* tokens
+ * from reverse/chigga/reports/colors_and_styles.json).
  */
 
 :root {
-  --bg-app: #111114;
-  --bg-surface: #18181d;
-  --bg-card: #1d1e24;
-  --bg-composer: #15151a;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --text-primary: #ffffff;
-  --text-secondary: #a1a1aa;
+  --bg-app: #131314;
+  --bg-surface: #1b1b1b;
+  --bg-card: #1e1f20;
+  --bg-composer: #0e0e0e;
+  --border-subtle: rgba(227, 227, 227, 0.12);
+  --text-primary: #e3e3e3;
+  --text-secondary: #c4c7c5;
   --accent: #408cfc;
   --accent-soft: rgba(64, 140, 252, 0.16);
-  --danger: #f87171;
+  --danger: #f2b8b5;
   --success: #34d399;
   --radius-card: 16px;
   --radius-pill: 999px;

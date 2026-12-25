@@ -175,9 +175,18 @@ typedef struct csg_uikit_composer_desc {
 	size_t                                menu_count;
 } csg_uikit_composer_desc_t;
 
+typedef enum csg_composer_view_kind {
+	CSG_COMPOSER_VIEW_HOME             = 0,
+	CSG_COMPOSER_VIEW_NEW_CONVERSATION = 1,
+	CSG_COMPOSER_VIEW_CONVERSATION     = 2
+} csg_composer_view_kind_t;
+
 /* Accessors returning static const descriptors (zero heap allocation) */
 const csg_uikit_surface_t       *csg_uikit_composer_surface(void);
 const csg_uikit_composer_desc_t *csg_uikit_composer_descriptor(void);
+
+/* Scope (folder/branch) header visibility: true ONLY on new_conversation with no active conversation */
+bool     csg_uikit_composer_show_scope_header(csg_composer_view_kind_t view, bool has_active_conversation);
 
 /* Real C snow engine helpers bound to the composer surface */
 void     csg_uikit_composer_snow_bind(csg_snow_state_t *snow, csg_theme_id_t theme, uint32_t seed);

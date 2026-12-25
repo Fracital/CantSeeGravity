@@ -1,0 +1,290 @@
+/*
+ * Small hand-written append stylesheet for web/ui/menus/.
+ * All base Antigravity visual rules come verbatim from:
+ *   css/compiled_tailwind.css, css/jetbox.css, css/live.css.
+ */
+
+:root,
+body[data-agy-theme="dark"] {
+  --background: #070708;
+  --foreground: #ffffff;
+  --secondary-foreground: #bcbdc6;
+  --muted-foreground: #87888f;
+  --card: #131317;
+  --card-border: rgb(255 255 255 / 0.08);
+  --border: rgb(255 255 255 / 0.06);
+  --glass: #131317;
+  --glass-border: rgb(255 255 255 / 0.085);
+  --glass-highlight: rgba(255, 255, 255, 0.086);
+  --muted: rgb(255 255 255 / 0.042);
+  --sidebar-muted: rgb(255 255 255 / 0.048);
+  --focus-ring-color: rgb(0 0 0 / 0.10);
+  --focus-ring-offset-color: rgb(0 0 0 / 0.20);
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --nux-radius-md: 12px;
+  --nux-overlay-inset: 5px;
+  --secondary: rgba(255, 255, 255, 0.06);
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: #070708;
+  color: #ffffff;
+  font-family: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 350;
+  line-height: 20px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Captured .agy-overlay / .surface-glass exact geometry & glass surface */
+.csg-menu-surface[data-open="false"] {
+  display: none !important;
+}
+
+.csg-menu-surface.agy-overlay {
+  background-color: #131317;
+  border: 1px solid rgba(255, 255, 255, 0.086);
+  border-radius: 12px;
+  box-shadow:
+    rgba(255, 255, 255, 0.086) 0px 1px 0px 0px inset,
+    rgba(0, 0, 0, 0.376) 0px 20px 44px -12px,
+    rgba(0, 0, 0, 0.275) 0px 3px 10px -2px;
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  color: #ffffff;
+  z-index: 2147482000;
+  box-sizing: border-box;
+}
+
+.csg-menu-surface .agy-overlay-item {
+  border-radius: 7px;
+  color: rgb(188, 189, 198);
+  font-size: 13px;
+  line-height: 18.5714px;
+  min-height: 26.5px;
+  padding: 4px 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+}
+
+.csg-menu-surface .agy-overlay-item:hover:not([aria-disabled="true"]),
+.csg-menu-surface .agy-overlay-item[data-highlighted="true"]:not([aria-disabled="true"]),
+.csg-menu-surface .agy-overlay-item:focus-visible:not([aria-disabled="true"]) {
+  background-color: rgba(255, 255, 255, 0.075);
+  color: #ffffff;
+}
+
+.csg-menu-surface .agy-overlay-item[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.csg-menu-surface .csg-menu-header {
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 16px;
+  color: rgb(135, 136, 143);
+  padding: 2px 8px 4px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+}
+
+.csg-menu-surface .csg-menu-sep {
+  height: 1px;
+  background-color: rgba(255, 255, 255, 0.06);
+  margin: 4px -4px;
+}
+
+.csg-menu-surface .csg-menu-item-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.csg-menu-surface .csg-menu-item-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.csg-menu-surface .csg-menu-item-sub {
+  font-size: 12px;
+  line-height: 16px;
+  color: rgb(135, 136, 143);
+}
+
+.csg-menu-surface .csg-menu-badge-amber {
+  font-size: 12px;
+  line-height: 16px;
+  color: #f59e0b;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.csg-menu-surface .csg-menu-badge-pill {
+  font-size: 11px;
+  line-height: 15px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgb(188, 189, 198);
+  flex-shrink: 0;
+}
+
+.csg-menu-surface .csg-menu-shortcut {
+  font-size: 11px;
+  color: rgb(135, 136, 143);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.csg-menu-surface .csg-menu-trailing {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+  color: rgb(135, 136, 143);
+}
+
+.csg-menu-surface .csg-menu-check {
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Toggle switch for Archived Only (14_customize_sidebar) */
+.csg-menu-switch {
+  width: 28px;
+  height: 16px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+  position: relative;
+  transition: background-color 120ms ease;
+  flex-shrink: 0;
+}
+
+.csg-menu-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #ffffff;
+  transition: transform 120ms ease;
+}
+
+[aria-checked="true"] .csg-menu-switch {
+  background: #408cfc;
+}
+
+[aria-checked="true"] .csg-menu-switch::after {
+  transform: translateX(12px);
+}
+
+/* Search input bar inside workspace_picker & search_modal */
+.csg-menu-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.csg-menu-search-wrap input {
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: #ffffff;
+  font-size: 13px;
+  width: 100%;
+}
+
+.csg-menu-search-wrap input::placeholder {
+  color: rgb(135, 136, 143);
+}
+
+.csg-menu-scroll-list {
+  max-height: 252px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  scrollbar-width: none;
+}
+
+.csg-menu-scroll-list::-webkit-scrollbar {
+  display: none;
+}
+
+/* Workbench gallery vs 1:1 parity coordinate stage */
+body.csg-parity-mode {
+  width: 1829px;
+  height: 983px;
+  overflow: hidden;
+  position: relative;
+}
+
+body.csg-parity-mode .csg-workbench-chrome {
+  display: none;
+}
+
+body.csg-parity-mode .csg-menu-surface {
+  position: fixed;
+}
+
+.csg-workbench-chrome {
+  padding: 20px 24px 12px 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.csg-workbench-grid {
+  padding: 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+.csg-menu-card {
+  background: #0d0d11;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-x: auto;
+}
+
+.csg-menu-card-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+  color: rgb(135, 136, 143);
+}
+
+.csg-menu-card-meta strong {
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 500;
+}

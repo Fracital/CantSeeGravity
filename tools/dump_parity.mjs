@@ -375,7 +375,7 @@ async function main() {
         parentLabel: s.closest("button,a,[role=button]")?.getAttribute("aria-label")
           || s.closest("button,a,[role=button]")?.innerText?.trim()?.slice(0, 40)
           || undefined,
-        outerHTML: s.outerHTML.slice(0, 1200),
+        outerHTML: s.outerHTML,
       }));
 
       // Interactive controls catalog (buttons, inputs, tabs, menus)

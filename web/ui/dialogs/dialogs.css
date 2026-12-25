@@ -1,0 +1,744 @@
+/*
+ * Antigravity Overlay, Dialog, Popover, Sheet, Drawer, Toast & Tooltip CSS
+ * Hand-written rules recycled verbatim from:
+ *   - parity/css/custom_properties.json (resolved dark theme tokens)
+ *   - parity/css/computed_styles.json (idx 804, 847)
+ *   - parity/css/stylesheets/compiled_tailwind.css (.toast-*, .aux-drawer-*, .animate-slideIn)
+ *   - parity/reverse/bundles/main.js (YI/ZI @4080906, QuickInput @10070368, Popover @6658461,
+ *     BottomSheet @4588497, SidebarDrawer @12076030, WebviewCard @6878018, Toast @10123406,
+ *     CompactTooltip @4066500)
+ * Zero Tailwind CLI, zero PostCSS, zero bundler.
+ */
+
+:root {
+  --background: #070708;
+  --shell: #111114;
+  --sidebar: #111114;
+  --card: #131317;
+  --card-border: rgb(255 255 255 / 0.08);
+  --border: rgb(255 255 255 / 0.06);
+  --glass-border: rgb(255 255 255 / 0.085);
+  --foreground: #FFFFFF;
+  --secondary-foreground: #BCBDC6;
+  --muted-foreground: #87888F;
+  --muted: rgb(255 255 255 / 0.042);
+  --primary: #2F71E3;
+  --primary-foreground: #FFFFFF;
+  --secondary: rgb(255 255 255 / 0.075);
+  --error: #de5555;
+  --warning: #f3c949;
+  --success: #7aae66;
+  --color-overlay-default: rgba(0, 0, 0, 0.5);
+  --focus-ring-color: rgb(47 113 227 / 0.55);
+  --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --font-agy: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Z-index hierarchy (parity/reverse/bundles/main.js) */
+  --z-sidebar-backdrop: 40;
+  --z-sidebar-drawer: 50;
+  --z-sheet-backdrop: 4000;
+  --z-sheet-viewport: 4001;
+  --z-modal: 5000;
+  --z-quick-input: 5050;
+  --z-popover: 6000;
+  --z-webview-card: 6000;
+  --z-toast: 7000;
+  --z-tooltip: 8000;
+}
+
+/* --- Keyframes verbatim from ModalShell (YI @4081800) --- */
+@keyframes modalFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalScaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.animate-modalFadeIn {
+  animation: modalFadeIn 200ms var(--ease-expo-out) forwards;
+}
+
+.animate-backdropFadeIn {
+  animation: modalFadeIn 200ms var(--ease-expo-out) forwards;
+}
+
+.animate-modalScaleIn {
+  animation: modalScaleIn 200ms var(--ease-expo-out) forwards;
+}
+
+/* Verbatim close-at-once rule from ModalShell (YI @4082100) */
+[data-modal-shell][data-closed] {
+  animation: none;
+  transition: none;
+  pointer-events: none;
+}
+
+/* --- Shared glass / surface helpers --- */
+.surface-glass {
+  background-color: color-mix(in srgb, var(--card) 92%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.surface-opaque {
+  background-color: var(--background);
+}
+
+.agy-overlay-hidden {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.agy-overlay-root {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1829px;
+  height: 983px;
+  pointer-events: none;
+}
+
+/* Exact 1829x983 layout coordinates matching src/uikit/dialogs/csg_uikit_dialogs.c */
+#modal-dialog-standard,
+#modal-backdrop,
+#modal-positioner,
+#search-quick-input-modal,
+#bottom-sheet-backdrop,
+#bottom-sheet-viewport,
+#sidebar-popover-backdrop {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1829px;
+  height: 983px;
+}
+
+#modal-dialog-frame {
+  position: fixed;
+  left: 658px;
+  top: 311px;
+  width: 512px;
+  height: 360px;
+  padding: 0;
+  display: block;
+  animation: none;
+  transform: none;
+}
+#modal-header { position: fixed; left: 674px; top: 327px; width: 480px; height: 28px; margin: 0; }
+#modal-title { position: fixed; left: 674px; top: 329px; width: 444px; height: 24px; }
+#modal-close { position: fixed; left: 1126px; top: 327px; width: 28px; height: 28px; }
+#modal-body { position: fixed; left: 674px; top: 371px; width: 480px; height: 236px; }
+#modal-footer { position: fixed; left: 674px; top: 623px; width: 480px; height: 32px; margin: 0; }
+#modal-cancel { position: fixed; left: 990px; top: 623px; width: 76px; height: 32px; }
+#modal-confirm { position: fixed; left: 1074px; top: 623px; width: 80px; height: 32px; }
+
+#quick-input-widget { position: fixed; left: 594px; top: 246px; width: 640px; height: 520px; backdrop-filter: none; -webkit-backdrop-filter: none; }
+#quick-input-field { position: fixed; left: 604px; top: 254px; width: 620px; height: 32px; }
+#quick-input-list { position: fixed; left: 600px; top: 294px; width: 628px; height: 440px; }
+
+#popover-dropdown-panel,
+#popover-panel { position: fixed; left: 662px; top: 717px; width: 160px; min-width: 0; height: 195px; padding: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+#popover-heading { position: fixed; left: 667px; top: 722px; width: 150px; height: 20px; padding: 0; }
+
+#bottom-sheet-aux-drawer { position: fixed; left: 574px; top: 540px; width: 680px; height: 443px; padding: 0; transform: none; }
+#bottom-sheet-grabber { position: fixed; left: 896px; top: 548px; width: 36px; height: 4px; }
+
+#mobile-sidebar-drawer { position: fixed; left: 0; top: 0; width: 256px; height: 983px; transform: none; }
+
+#webview-prompt-card { position: fixed; left: 704px; top: 72px; width: 420px; height: 176px; transform: none; padding: 0; }
+#webview-prompt-input { position: fixed; left: 720px; top: 140px; width: 388px; height: 32px; }
+#webview-prompt-ok { position: fixed; left: 1048px; top: 196px; width: 60px; height: 32px; }
+
+#agent-input-banner { position: fixed; left: 669px; top: 833px; width: 740px; height: 104px; padding: 0; pointer-events: auto; }
+#banner-title { position: fixed; left: 726px; top: 848px; width: 634px; height: 16px; }
+#banner-body { position: fixed; left: 726px; top: 866px; width: 634px; height: 16px; }
+#banner-cta { position: fixed; left: 726px; top: 894px; width: 52.3px; height: 24px; padding: 0; }
+#banner-close { position: fixed; left: 1372px; top: 848px; width: 20px; height: 20px; }
+
+#toast-notification-stack,
+#toast-item-0 { position: fixed; left: 1433px; top: 895px; width: 384px; height: 76px; bottom: auto; right: auto; transform: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+#toast-title-0 { position: fixed; left: 1445px; top: 907px; width: 320px; height: 20px; }
+#toast-desc-0 { position: fixed; left: 1445px; top: 931px; width: 320px; height: 28px; }
+#toast-dismiss-0 { position: fixed; left: 1781px; top: 905px; width: 24px; height: 24px; }
+
+#compact-tooltip { position: fixed; left: 0; top: 0; width: 180px; height: 28px; padding: 0; }
+
+/* --- Modal Backdrop & Shell (YI / ZI, z-[5000]) --- */
+.agy-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  background-color: rgba(0, 0, 0, 0.25);
+}
+
+.agy-modal-backdrop--settings {
+  background-color: rgba(0, 0, 0, 0.30);
+}
+
+.agy-modal-backdrop--media {
+  background-color: rgba(0, 0, 0, 0.45);
+}
+
+.agy-modal-backdrop--blur {
+  background-color: rgba(0, 0, 0, 0.60);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+.agy-modal-backdrop--default {
+  background-color: var(--color-overlay-default);
+}
+
+.agy-modal-positioner {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  pointer-events: none;
+}
+
+.agy-dialog {
+  pointer-events: auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 32rem; /* max-w-lg = 512px */
+  max-height: calc(100vh - 32px);
+  padding: 16px;
+  border-radius: 12px; /* rounded-xl */
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  color: var(--foreground);
+  font-family: var(--font-agy);
+  font-size: 14px;
+  line-height: 20px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.45), 0 8px 10px -6px rgba(0, 0, 0, 0.35);
+  outline: none;
+}
+
+.agy-dialog--md { max-width: 28rem; }      /* max-w-md = 448px (confirm/alert) */
+.agy-dialog--520 { max-width: 520px; }     /* dynamic-oauth-ready-modal */
+.agy-dialog--640 { max-width: 640px; }     /* declared-permissions-dialog */
+.agy-dialog--xl { max-width: 36rem; height: 520px; } /* sidecar-logs-modal */
+.agy-dialog--2xl { max-width: 42rem; max-height: 85vh; }
+.agy-dialog--raw { width: 80vw; max-width: 90vw; max-height: 70vh; border-radius: 6px; }
+
+/* Settings modal reference frame (08_settings_modal.json: 403,98,1024,786) */
+.agy-dialog--settings-ref {
+  width: 1024px;
+  max-width: calc(100vw - 64px);
+  height: 786px;
+  max-height: calc(100vh - 64px);
+  padding: 0;
+  overflow: hidden;
+  border-style: dashed;
+  border-color: rgba(47, 113, 227, 0.65);
+}
+
+.agy-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-shrink: 0;
+}
+
+.agy-dialog-title {
+  margin: 0;
+  font-size: 18px; /* text-lg */
+  font-weight: 500;
+  line-height: 24px;
+  color: var(--foreground);
+}
+
+.agy-dialog-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px; /* 08_settings_modal.json: 1382,115,28,28 */
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--secondary-foreground);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.agy-dialog-close:hover {
+  background-color: var(--secondary);
+  color: var(--foreground);
+}
+
+.agy-dialog-close:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.agy-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  color: var(--secondary-foreground);
+}
+
+.agy-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+  flex-shrink: 0;
+}
+
+/* --- Buttons matching Antigravity VEb (@4068500) --- */
+.agy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-family: var(--font-agy);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease, opacity 150ms ease, color 150ms ease;
+}
+
+.agy-btn--primary {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+.agy-btn--primary:hover { opacity: 0.9; }
+
+.agy-btn--secondary {
+  background-color: var(--secondary);
+  color: var(--secondary-foreground);
+}
+.agy-btn--secondary:hover { color: var(--foreground); }
+
+.agy-btn--destructive {
+  background-color: var(--error);
+  color: #ffffff;
+}
+.agy-btn--destructive:hover { opacity: 0.9; }
+
+.agy-btn--xs {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+/* --- Quick Input / Search Modal (z-[5050], main.js@10070368, 07_search_modal.png) --- */
+.agy-quick-input-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-quick-input);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 25vh;
+  background-color: rgba(0, 0, 0, 0.35);
+}
+
+.quick-input-widget {
+  width: 40rem; /* 640px */
+  max-width: calc(100vw - 32px);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 0 20px 4px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  outline: none;
+}
+
+.quick-input-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.quick-input-field {
+  width: 100%;
+  padding: 6px 10px;
+  font-family: var(--font-agy);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--foreground);
+  background-color: transparent;
+  border: 0;
+  outline: none;
+}
+
+.quick-input-list {
+  max-height: 440px;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.quick-input-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.quick-input-row:hover,
+.quick-input-row[aria-selected="true"] {
+  background-color: var(--secondary);
+}
+
+/* --- Popover / Dropdown Panel (xU @6658461, z-[6000]) --- */
+.agy-popover-positioner {
+  position: fixed;
+  z-index: var(--z-popover);
+}
+
+.agy-overlay {
+  min-width: 180px;
+  width: 18rem; /* w-72 = 288px */
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border-radius: 8px; /* rounded-lg */
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  outline: none;
+  transition: opacity 150ms var(--ease-expo-out), transform 150ms var(--ease-expo-out);
+}
+
+.animate-slideIn[data-starting-style],
+.animate-slideIn[data-ending-style] {
+  opacity: 0;
+  transform: translateY(-8px) scaleY(0.95);
+}
+
+.animate-slideIn[data-side="top"][data-starting-style],
+.animate-slideIn[data-side="top"][data-ending-style] {
+  transform: translateY(8px) scaleY(0.95);
+}
+
+.agy-popover-heading {
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.agy-popover-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-family: var(--font-agy);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agy-popover-item:hover,
+.agy-popover-item[data-active="true"] {
+  background-color: var(--secondary);
+}
+
+/* --- Bottom Sheet / Aux Drawer (verbatim from compiled_tailwind.css & main.js@4588497) --- */
+.aux-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sheet-backdrop);
+  background-color: rgba(0, 0, 0, 0.25);
+  opacity: calc(1 - var(--drawer-swipe-progress, 0));
+  transition: opacity 500ms var(--ease-cubic-out);
+}
+
+.aux-drawer-backdrop[data-starting-style],
+.aux-drawer-backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.aux-drawer-backdrop[data-swiping] {
+  transition-duration: 0ms;
+}
+
+.aux-drawer-viewport {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sheet-viewport);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.aux-drawer-popup {
+  pointer-events: auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 680px;
+  max-height: 90dvh;
+  overflow: hidden;
+  border-radius: 16px 16px 0 0; /* rounded-t-2xl */
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  background-color: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.55);
+  outline: none;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  transition: transform 500ms var(--ease-cubic-out);
+  transform: translateY(var(--drawer-swipe-movement-y, 0px));
+}
+
+.aux-drawer-popup[data-starting-style],
+.aux-drawer-popup[data-ending-style] {
+  transform: translateY(100%);
+}
+
+.aux-drawer-popup[data-swiping] {
+  transition-duration: 0ms;
+}
+
+.aux-drawer-grabber-wrap {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  padding: 8px 0 4px;
+}
+
+.aux-drawer-grabber {
+  width: 36px; /* w-9 */
+  height: 4px; /* h-1 */
+  border-radius: 9999px;
+  background-color: rgba(135, 136, 143, 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aux-drawer-backdrop,
+  .aux-drawer-popup {
+    transition-duration: 0ms !important;
+  }
+}
+
+/* --- Mobile Sidebar Drawer (main.js@12076030, z-40 / z-50) --- */
+.agy-sidebar-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sidebar-backdrop);
+  background-color: rgba(0, 0, 0, 0.40);
+  transition: opacity 300ms var(--ease-expo-out);
+}
+
+.agy-sidebar-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--z-sidebar-drawer);
+  width: 256px;
+  max-width: 85%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--background);
+  border-right: 1px solid var(--border);
+  box-shadow: 0 20px 30px rgba(0, 0, 0, 0.55);
+  transition: transform 300ms var(--ease-expo-out);
+}
+
+.agy-sidebar-drawer[aria-hidden="true"] {
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+
+/* --- Webview Prompt Card & Device Chooser (main.js@6878018, z-[6000]) --- */
+.agy-webview-prompt-card {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-webview-card);
+  width: 420px;
+  max-width: calc(100vw - 32px);
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+}
+
+.agy-webview-prompt-input {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-agy);
+  font-size: 13px;
+}
+
+/* --- Toast Viewport & Stack (verbatim from compiled_tailwind.css & main.js@10123406, z-[7000]) --- */
+.toast-viewport {
+  position: fixed;
+  bottom: 12px;
+  right: 12px;
+  left: auto;
+  width: 100%;
+  max-width: 24rem; /* max-w-sm = 384px */
+  z-index: var(--z-toast);
+  pointer-events: none;
+  transform: translateY(calc(-1 * (var(--nux-offset, 0px) + var(--mobile-dock-offset, 0px))));
+  transition: transform 300ms var(--ease-expo-out);
+}
+
+.toast-root {
+  --peek: 12px;
+  --gap: 8px;
+  --toast-index: 0;
+  --toast-height: 76px;
+  --toast-frontmost-height: 76px;
+  --toast-offset-y: 0px;
+  --toast-swipe-movement-x: 0px;
+  --toast-swipe-movement-y: 0px;
+  --scale: calc(max(0, 1 - (var(--toast-index) * 0.05)));
+  --shrink: calc(1 - var(--scale));
+  --height: var(--toast-frontmost-height, var(--toast-height));
+  --expanded-y: calc(
+    var(--toast-offset-y) * -1 - (var(--toast-index) * var(--gap)) +
+      var(--toast-swipe-movement-y)
+  );
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  left: auto;
+  width: 100%;
+  min-height: var(--height);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+  box-sizing: border-box;
+  user-select: none;
+  touch-action: none;
+  pointer-events: auto;
+  transform-origin: bottom center;
+  z-index: calc(1000 - var(--toast-index));
+  transform: translateX(var(--toast-swipe-movement-x))
+    translateY(calc(var(--toast-swipe-movement-y) - (var(--toast-index) * var(--peek)) - (var(--shrink) * var(--height))))
+    scale(var(--scale));
+  transition: transform 300ms var(--ease-expo-out), opacity 300ms var(--ease-expo-out), height 150ms;
+}
+
+.toast-root[data-expanded] {
+  min-height: var(--toast-height);
+  transform: translateX(var(--toast-swipe-movement-x)) translateY(var(--expanded-y));
+}
+
+.toast-root[data-limited] { opacity: 0; }
+
+.toast-root[data-starting-style],
+.toast-root[data-ending-style] {
+  opacity: 0;
+  transform: translateY(150%);
+  pointer-events: none;
+}
+
+.toast-root::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  height: calc(var(--gap) + 1px);
+}
+
+.toast-content {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.toast-title {
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--foreground);
+}
+
+.toast-description {
+  font-size: 12px;
+  line-height: 1.375;
+  color: var(--secondary-foreground);
+}
+
+/* --- Inline Composer Banner (parity/dom/geometry.json [804..816], computed_styles [804]) --- */
+.agy-input-banner {
+  width: 740px;
+  max-width: 100%;
+  min-height: 104px;
+  padding: 14px 16px 19px 16px;
+  border-radius: 16px 16px 0 0;
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  background-color: var(--card);
+  color: var(--foreground);
+  font-family: var(--font-agy);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* --- Compact Tooltip (UI / REb / OEb @4061853, @4066500, z-index: 8000) --- */
+.compact-tooltip {
+  position: fixed;
+  z-index: var(--z-tooltip);
+  max-width: 320px;
+  padding: 4px 8px; /* px-2 py-1 */
+  border-radius: 6px; /* rounded-md */
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  color: var(--secondary-foreground);
+  font-family: var(--font-agy);
+  font-size: 13px;
+  line-height: 1.4;
+  user-select: none;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}

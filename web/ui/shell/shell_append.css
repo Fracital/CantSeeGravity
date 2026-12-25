@@ -97,6 +97,8 @@ body[data-agy-theme="christmas"] {
   --agy-theme-bg: #0c1f17;
   --agy-theme-fg: #F4FBF7;
   --agy-theme-accent: #e23a3a;
+  --agy-theme-link: #d8716c;
+  --link: #d8716c;
 }
 
 html {
@@ -139,12 +141,13 @@ body[data-font-loaded="google-sans-flex"] {
   left: 0 !important;
   right: 0 !important;
   height: var(--agy-tabstrip-h, 36px) !important;
+  background: #0c1c17 !important;
   z-index: 99980 !important;
 }
 
 .agy-tab[data-active="1"] .agy-tab-close,
 .agy-tab:hover .agy-tab-close {
-  opacity: 0.75;
+  opacity: 0.85;
   pointer-events: auto;
 }
 
@@ -160,20 +163,21 @@ body:not([data-csg-destination="NewRun"]) #csg-composer-workspace-bar[data-only-
   display: none !important;
 }
 
-/* Focused/active chat tab: exact captured live.css:5331-5336 & 5538 values */
+/* Focused/active chat tab: exact live.js:1580 #33241d fill + sampled #90423e border + live.css:5538 opacity 0.85 */
 #agy-browser-tabstrip .agy-tab[data-active="1"] {
-  background: color(srgb 0.230585 0.125042 0.117089) !important;
-  border-color: color(srgb 0.899496 0.317265 0.317265 / 0.622353) !important;
+  background: var(--agy-theme-selected-bg, #33241d) !important;
+  border-color: #90423e !important;
   color: var(--agy-tabstrip-fg, #fbf3e4) !important;
   box-shadow: rgba(0, 0, 0, 0.22) 0px 1px 6px 0px !important;
 }
 
 #agy-browser-tabstrip .agy-tab[data-active="1"] .agy-tab-close {
-  opacity: 0.85;
+  opacity: 0.85 !important;
+  pointer-events: auto !important;
 }
 
 #agy-browser-tabstrip .agy-tab[data-active="1"] .agy-tab-close:hover {
-  opacity: 1;
+  opacity: 1 !important;
   background: rgba(255, 255, 255, 0.14);
 }
 
@@ -190,11 +194,11 @@ html.agy-bg-active.agy-bg-glass #agy-home {
   background-color: transparent !important;
 }
 
-/* Real Antigravity christmas theme: <a> links (#new-conversation-button, #plugins-button, breadcrumb) inherit soft coral-salmon #ea7873 (PIL sampled rgb(234,120,115) from real app), while <button> (#automations-button) stays warm cream #fbf3e4, nav font 13px */
+/* Real Antigravity christmas theme: <a> links (#new-conversation-button, #plugins-button) inherit coral-salmon #d8716c (sampled rgb(216,113,108)), <button> (#automations-button) stays warm cream #fbf3e4, section headers muted grey #87888f, nav font 13px */
 html.agy-custom-theme-active #sidebar-navigation-items a,
 html.agy-custom-theme-active #new-conversation-button,
 html.agy-custom-theme-active #plugins-button {
-  color: #ea7873 !important;
+  color: #d8716c !important;
   font-size: 13px !important;
 }
 
@@ -203,8 +207,13 @@ html.agy-custom-theme-active #automations-button {
   font-size: 13px !important;
 }
 
+html.agy-custom-theme-active #projects-section-header,
+html.agy-custom-theme-active #conversations-section-header {
+  color: #87888f !important;
+}
+
 html.agy-bg-active.agy-bg-glass #sidebar-pane {
-  background: rgba(11, 29, 21, 0.78) !important;
+  background: rgba(11, 29, 21, 0.92) !important;
   backdrop-filter: blur(12px) saturate(1.25) !important;
   -webkit-backdrop-filter: blur(12px) saturate(1.25) !important;
 }

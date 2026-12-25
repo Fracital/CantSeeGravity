@@ -56,9 +56,26 @@ bool csg_hkdf_sha256(
 );
 
 /*
- * Channel binding derivation matching WebrtcNatives.nativeBuildChannelBinding:
- * Derives a 32-byte binding proof from DTLS fingerprint + challenge nonce
- * using HKDF-SHA256 with info "agy-mesh-channel-binding-v1".
+ * Exact wire transcript encoder recovered via IDA Pro Hex-Rays from
+ * libagy_webrtc_jni.so (WebrtcNatives.nativeBuildChannelBinding 0x1452c2 ->
+ * sub_147C07 -> sub_14C53D):
+ *   [u32_be(input_len) | input]
+ *   [u32_be(len(fp_lo) + len(fp_hi) + 8)]
+ *   [u32_be(len(fp_lo)) | fp_lo]
+ *   [u32_be(len(fp_hi)) | fp_hi]
+ * where (fp_lo, fp_hi) are local_fp and remote_fp sorted by strcmp().
+ * Returns bytes written to out_buf, or 0 on error/insufficient capacity.
+ */
+size_t csg_mesh_encode_channel_binding_transcript(
+    const uint8_t *input, size_t input_len,
+    const char *local_fp,
+    const char *remote_fp,
+    uint8_t *out_buf, size_t out_cap
+);
+
+/*
+ * Channel binding proof derivation using HKDF-SHA256 with info
+ * "agy-mesh-channel-binding-v1".
  */
 bool csg_mesh_build_channel_binding(
     const uint8_t *dtls_fingerprint, size_t fp_len,

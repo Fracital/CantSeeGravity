@@ -32,6 +32,9 @@
 #define CSG_MOBILE_MAX_COMMENTS       32u
 #define CSG_MOBILE_MAX_PENDING_RPCS   16u
 #define CSG_MOBILE_ARENA_BYTES        (256u * 1024u) /* 256 KiB mobile arena */
+#define CSG_MOBILE_DEFAULT_MAX_MSG    0x40000u       /* 256 KiB (nativeMaxMessageSize 0x14556c) */
+#define CSG_MOBILE_CMD_SHRINK_LIMIT   0x100001u      /* 1 MiB shrink threshold (EngineNatives) */
+#define CSG_MOBILE_BINDING_MAX        512u
 
 /* Matches SavedDestination$* in classes2.dex */
 typedef enum csg_mobile_dest {
@@ -112,8 +115,15 @@ typedef struct csg_mobile_app {
     /* Cloud/Mesh state (from jetski_core_bundle.qbc + libagy_webrtc_jni.so) */
     char api_origin[96];
     csg_mesh_conn_state_t mesh_state;
-    uint8_t channel_binding[CSG_SHA256_DIGEST_LEN];
+    bool dtls_verified;                            /* peer+241 in libagy_webrtc_jni.so */
+    char local_dtls_fp[128];                       /* peer+168 */
+    char remote_dtls_fp[128];                      /* peer+216 */
+    uint8_t channel_binding[CSG_MOBILE_BINDING_MAX];
+    size_t channel_binding_len;
     bool channel_bound;
+    uint32_t max_message_size;                     /* peer+288, default 0x40000 */
+    bool engine_in_call;                           /* ctx+36 reentrancy guard */
+    size_t cmd_buf_capacity;                       /* ctx+8..ctx+24 outbound buffer cap */
     uint32_t next_rpc_id;
     uint32_t next_frame_seq;
     csg_mobile_rpc_slot_t rpcs[CSG_MOBILE_MAX_PENDING_RPCS];
@@ -161,9 +171,14 @@ bool csg_mobile_on_input(csg_mobile_app_t *app, const csg_input_event_t *ev);
 bool csg_mobile_tick(csg_mobile_app_t *app, float dt_sec);
 
 /* JetskiCore host bridge and WebRTC mesh operations */
+bool csg_mobile_set_dtls_state(
+    csg_mobile_app_t *app,
+    bool verified,
+    const char *local_fp,
+    const char *remote_fp
+);
 bool csg_mobile_connect_mesh(
     csg_mobile_app_t *app,
-    const uint8_t *dtls_fingerprint, size_t fp_len,
     const uint8_t *challenge_nonce, size_t nonce_len
 );
 uint32_t csg_mobile_host_rpc_begin(

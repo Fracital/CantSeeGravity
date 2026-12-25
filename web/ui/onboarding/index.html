@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CantSeeGravity - Onboarding, Accounts, Updates &amp; Telemetry</title>
+  <!-- Verbatim captured stylesheets copied byte-for-byte from parity/css/stylesheets/ -->
+  <link rel="stylesheet" href="css/compiled_tailwind.css" />
+  <link rel="stylesheet" href="css/jetbox.css" />
+  <link rel="stylesheet" href="css/live.css" />
+  <!-- Hand-written append rules grounded in parity/css/custom_properties.json -->
+  <link rel="stylesheet" href="onboarding_append.css" />
+</head>
+<body data-agy-theme="stock-dark">
+  <div id="csg-onboarding-root"></div>
+  <script type="module">
+    import { createOnboardingController } from "./onboarding_flow.js";
+    window.__csgOnboarding = createOnboardingController(
+      document.getElementById("csg-onboarding-root")
+    );
+  </script>
+</body>
+</html>

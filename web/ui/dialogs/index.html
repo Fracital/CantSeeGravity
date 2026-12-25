@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity Overlays: Dialogs, Modals, Popovers, Sheets, Drawers, Toasts &amp; Tooltips</title>
+  <link rel="stylesheet" href="./dialogs.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      width: 1829px;
+      height: 983px;
+      overflow: hidden;
+      background-color: var(--background);
+      color: var(--foreground);
+      font-family: var(--font-agy);
+      font-size: 14px;
+      line-height: 20px;
+    }
+    .harness-bar {
+      position: fixed;
+      top: 12px;
+      left: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      z-index: 20;
+    }
+  </style>
+</head>
+<body>
+  <div class="harness-bar" aria-label="Overlay Triggers">
+    <button type="button" class="agy-btn agy-btn--secondary" data-open-overlay="modal-dialog-standard" data-tooltip-text="Open standard ModalDialog (z-[5000])">Modal Dialog</button>
+    <button type="button" class="agy-btn agy-btn--secondary" data-open-overlay="search-quick-input-modal" data-tooltip-text="Search Conversations (Cmd+K)">Search Modal</button>
+    <button type="button" class="agy-btn agy-btn--secondary" data-open-overlay="popover-dropdown-panel" data-tooltip-text="Add Context popover (09_composer_plus_menu)">Popover</button>
+    <button type="button" class="agy-btn agy-btn--secondary" data-open-overlay="bottom-sheet-aux-drawer" data-tooltip-text="Open aux-drawer bottom sheet">Bottom Sheet</button>
+    <button type="button" class="agy-btn agy-btn--secondary" data-open-overlay="mobile-sidebar-drawer" data-tooltip-text="Open mobile sidebar drawer">Sidebar Drawer</button>
+    <button type="button" class="agy-btn agy-btn--secondary" data-open-overlay="webview-prompt-card" data-tooltip-text="Open webview-prompt-card">Webview Prompt</button>
+  </div>
+
+  <!-- 1:1 DOM mirror of src/uikit/dialogs/csg_uikit_dialogs.c (39 nodes, IDs 600..638) -->
+  <div id="agy-overlay-root" class="agy-overlay-root">
+    <!-- 1. Standard Modal Shell (YI / ZI, z-[5000]) -->
+    <div id="modal-dialog-standard" class="agy-overlay-hidden" data-modal-shell="">
+      <div id="modal-backdrop" class="agy-modal-backdrop animate-backdropFadeIn" data-testid="modal-backdrop"></div>
+      <div id="modal-positioner" class="agy-modal-positioner animate-modalFadeIn">
+        <div id="modal-dialog-frame" class="agy-dialog animate-modalScaleIn" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+          <div id="modal-header" class="agy-dialog-header">
+            <h2 id="modal-title" class="agy-dialog-title">Modal Dialog</h2>
+            <button id="modal-close" type="button" class="agy-dialog-close" aria-label="Close">Close</button>
+          </div>
+          <div id="modal-body" class="agy-dialog-body"></div>
+          <div id="modal-footer" class="agy-dialog-footer">
+            <button id="modal-cancel" type="button" class="agy-btn agy-btn--secondary">Cancel</button>
+            <button id="modal-confirm" type="button" class="agy-btn agy-btn--primary">Confirm</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Search / Quick Input Modal (z-[5050], 07_search_modal.png) -->
+    <div id="search-quick-input-modal" class="agy-overlay-hidden agy-quick-input-layer" data-modal-shell="">
+      <div id="quick-input-widget" class="quick-input-widget surface-glass" role="dialog" aria-modal="true" aria-label="Search Conversations" tabindex="-1">
+        <input id="quick-input-field" type="text" class="quick-input-field" data-autofocus="true" placeholder="Search for conversations..." aria-label="Search for conversations" />
+        <div id="quick-input-list" class="quick-input-list" role="listbox" aria-label="Conversation results"></div>
+      </div>
+    </div>
+
+    <!-- 3. Popover / Dropdown Panel (xU @6658461, z-[6000], 09_composer_plus_menu.json) -->
+    <div id="popover-dropdown-panel" class="agy-overlay-hidden agy-popover-positioner">
+      <div id="popover-panel" class="agy-overlay surface-glass animate-slideIn" data-popover-popup="" role="menu" aria-label="Add Context">
+        <div id="popover-heading" class="agy-popover-heading" role="presentation">Add Context</div>
+      </div>
+    </div>
+
+    <!-- 4. Bottom Sheet / Aux Drawer (JM @4588497, z-4000/4001) -->
+    <div id="bottom-sheet-backdrop" class="agy-overlay-hidden aux-drawer-backdrop" data-testid="bottom-sheet-backdrop"></div>
+    <div id="bottom-sheet-viewport" class="agy-overlay-hidden aux-drawer-viewport">
+      <div id="bottom-sheet-aux-drawer" class="aux-drawer-popup" role="dialog" aria-modal="true" aria-label="Aux Bottom Sheet" data-bottom-sheet-popup="" tabindex="-1">
+        <div id="bottom-sheet-grabber" class="aux-drawer-grabber" data-testid="bottom-sheet-grabber"></div>
+      </div>
+    </div>
+
+    <!-- 5. Mobile Sidebar Drawer (main.js@12076030, z-40/50) -->
+    <div id="sidebar-popover-backdrop" class="agy-overlay-hidden agy-sidebar-drawer-backdrop" data-testid="sidebar-popover-backdrop" aria-hidden="true"></div>
+    <aside id="mobile-sidebar-drawer" class="agy-overlay-hidden agy-sidebar-drawer surface-opaque" role="dialog" aria-modal="true" aria-label="Navigation Sidebar" tabindex="-1"></aside>
+
+    <!-- 6. Webview Prompt Card (main.js@6878018, z-[6000]) -->
+    <div id="webview-prompt-card" class="agy-overlay-hidden agy-webview-prompt-card" role="dialog" aria-modal="false" data-testid="webview-prompt-card">
+      <input id="webview-prompt-input" type="text" class="agy-webview-prompt-input" data-autofocus="true" data-testid="webview-prompt-input" aria-label="Prompt input" />
+      <button id="webview-prompt-ok" type="button" class="agy-btn agy-btn--primary">OK</button>
+    </div>
+
+    <!-- 7. Inline Composer Banner (parity/dom/geometry.json [804..816]) -->
+    <div id="agent-input-banner" class="agy-input-banner" role="status">
+      <div id="banner-title" class="agy-banner-title">A holiday reset, on us</div>
+      <div id="banner-body" class="agy-banner-body">Your Gemini usage limits have been reset!</div>
+      <button id="banner-cta" type="button" class="agy-btn agy-btn--secondary agy-btn--xs">Got it</button>
+      <button id="banner-close" type="button" class="agy-dialog-close" aria-label="Dismiss banner">Dismiss</button>
+    </div>
+
+    <!-- 8. Toast Viewport & Root (t2d/s2d, z-[7000], limit 5) -->
+    <div id="toast-notification-stack" class="toast-viewport" role="region" aria-live="polite" aria-atomic="false" aria-label="Notifications">
+      <div id="toast-item-0" class="toast-root agy-toast surface-glass">
+        <div id="toast-title-0" class="toast-title">Notifications</div>
+        <div id="toast-desc-0" class="toast-description"></div>
+        <button id="toast-dismiss-0" type="button" class="agy-dialog-close" aria-label="Dismiss notification">Dismiss</button>
+      </div>
+    </div>
+
+    <!-- 9. Compact Tooltip (UI / REb / OEb @4061853, z-index: 8000) -->
+    <div id="compact-tooltip" class="compact-tooltip surface-glass agy-overlay-hidden" role="tooltip"></div>
+  </div>
+
+  <script type="module">
+    import { OverlayController, OVERLAY_REGISTRY, installGlobalDialogBridge } from "./dialogs_registry.js";
+
+    const ctrl = installGlobalDialogBridge(new OverlayController(OVERLAY_REGISTRY));
+    ctrl.bindTooltips();
+
+    document.querySelectorAll("[data-open-overlay]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-open-overlay");
+        if (id === "popover-dropdown-panel") ctrl.toggle(id, btn);
+        else ctrl.open(id, btn);
+      });
+    });
+  </script>
+</body>
+</html>

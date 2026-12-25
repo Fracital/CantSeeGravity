@@ -1,0 +1,77 @@
+{
+  "generatedAt": "2026-12-25T04:38:20.660Z",
+  "bodyAttrs": {
+    "body": {},
+    "html": ""
+  },
+  "menus": [
+    {
+      "id": "05_model_picker",
+      "status": "captured",
+      "trigger": "Select model, current: No Model Selected",
+      "overlays": 2
+    },
+    {
+      "id": "05_model_picker_submenu",
+      "status": "captured",
+      "overlays": 3
+    },
+    {
+      "id": "09_composer_plus_menu",
+      "status": "captured",
+      "trigger": "Add Context",
+      "overlays": 2
+    },
+    {
+      "id": "10_execution_mode_menu",
+      "status": "captured",
+      "trigger": "Agent permissions preset selector, current: Turbo",
+      "overlays": 2
+    },
+    {
+      "id": "11_workspace_picker",
+      "status": "captured",
+      "trigger": "Select project, current: KrunkNative",
+      "overlays": 2
+    },
+    {
+      "id": "12_checkout_picker",
+      "status": "not_found"
+    },
+    {
+      "id": "13_header_more_menu",
+      "status": "captured",
+      "trigger": "More actions",
+      "overlays": 2
+    },
+    {
+      "id": "13_header_more_submenu",
+      "status": "captured",
+      "overlays": 2
+    },
+    {
+      "id": "14_customize_sidebar",
+      "status": "captured",
+      "trigger": "Customize Sidebar",
+      "overlays": 2
+    },
+    {
+      "id": "15_pinned_actions",
+      "status": "captured",
+      "trigger": "Pinned Actions",
+      "overlays": 2
+    },
+    {
+      "id": "16_conversation_more",
+      "status": "captured",
+      "trigger": "More options",
+      "overlays": 2
+    },
+    {
+      "id": "17_hotbox",
+      "status": "captured",
+      "trigger": "Hotbox",
+      "overlays": 0
+    }
+  ]
+}

@@ -1,0 +1,472 @@
+/*
+ * CantSeeGravity Kali / Security Tooling Surface [DESIGN]
+ * Hand-written CSS (no Tailwind CLI, no PostCSS, no bundler).
+ *
+ * Every design token is grounded verbatim in:
+ *   - parity/css/custom_properties.json
+ *   - parity/assets/fonts.json ("Google Sans", "Google Sans Code")
+ */
+
+:root {
+  --background: #070708;
+  --foreground: #FFFFFF;
+  --primary: #2F71E3;
+  --primary-foreground: #FFFFFF;
+  --cta: #007acc;
+  --cta-foreground: #ffffff;
+  --error: #de5555;
+  --warning: #f3c949;
+  --success: #7aae66;
+  --link: #6a9fcb;
+  --muted: rgb(255 255 255 / 0.042);
+  --muted-foreground: #87888F;
+  --placeholder: #636470;
+  --secondary: rgb(255 255 255 / 0.075);
+  --secondary-foreground: #BCBDC6;
+  --border: rgb(255 255 255 / 0.06);
+  --card: #131317;
+  --card-border: rgb(255 255 255 / 0.08);
+  --sidebar: #111114;
+  --shell: #111114;
+  --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --font-sans: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+.kali-surface {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--background);
+}
+
+/* Header */
+.kali-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 16px;
+  background: var(--shell);
+  border-bottom: 1px solid var(--border);
+}
+
+.kali-header-left,
+.kali-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.kali-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.kali-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.kali-badge-design {
+  background: rgb(243 201 73 / 0.14);
+  color: var(--warning);
+  border: 1px solid rgb(243 201 73 / 0.35);
+}
+
+.kali-checklist-tag,
+.kali-boundary-note,
+.kali-source-ref {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+.kali-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  border: 1px solid var(--border);
+}
+
+/* Scope Gate Banner (kali-security-0002) */
+.kali-gate-section {
+  padding: 12px 16px;
+  background: var(--card);
+  border-bottom: 1px solid var(--card-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kali-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.kali-section-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.kali-section-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.kali-tag-design {
+  font-size: 11px;
+  color: var(--warning);
+}
+
+.kali-tag-inline {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+.kali-gate-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(240px, 1.4fr) minmax(150px, 0.8fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.kali-gate-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.kali-gate-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.kali-gate-unverified {
+  background: rgb(243 201 73 / 0.14);
+  color: var(--warning);
+  border: 1px solid rgb(243 201 73 / 0.35);
+}
+
+.kali-gate-verified {
+  background: rgb(122 174 102 / 0.16);
+  color: var(--success);
+  border: 1px solid rgb(122 174 102 / 0.4);
+}
+
+.kali-gate-blocked {
+  background: rgb(222 85 85 / 0.16);
+  color: var(--error);
+  border: 1px solid rgb(222 85 85 / 0.4);
+}
+
+.kali-gate-detail {
+  margin: 0;
+  font-size: 12px;
+  color: var(--secondary-foreground);
+}
+
+/* Workspace two-column grid */
+.kali-workspace-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(360px, 440px) minmax(420px, 1fr);
+  gap: 16px;
+  padding: 16px;
+  background: var(--sidebar);
+}
+
+.kali-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.kali-card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.kali-card-grow {
+  flex: 1;
+}
+
+/* Form controls */
+.kali-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kali-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.kali-label {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+.kali-input,
+.kali-select {
+  width: 100%;
+  height: 34px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--card-border);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 12px;
+  outline: none;
+  transition: border-color 150ms var(--ease-expo-out);
+}
+
+.kali-input::placeholder {
+  color: var(--placeholder);
+}
+
+.kali-input:focus,
+.kali-select:focus {
+  border-color: var(--primary);
+}
+
+/* Buttons */
+.kali-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 150ms var(--ease-expo-out), background-color 150ms var(--ease-expo-out);
+}
+
+.kali-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.kali-btn-sm {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.kali-btn-primary {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.kali-btn-cta {
+  background: var(--cta);
+  color: var(--cta-foreground);
+  width: 100%;
+  height: 36px;
+}
+
+.kali-btn-secondary {
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  border-color: var(--border);
+}
+
+/* Code preview, output, and diff viewer */
+.kali-preview-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kali-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kali-code-preview,
+.kali-output-pre {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--secondary-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.kali-code-preview {
+  max-height: 160px;
+}
+
+.kali-output-pre {
+  flex: 1;
+  min-height: 220px;
+  max-height: 360px;
+  color: var(--foreground);
+}
+
+.kali-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.kali-kv {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--background);
+  border: 1px solid var(--border);
+}
+
+.kali-k {
+  font-size: 10px;
+  color: var(--muted-foreground);
+}
+
+.kali-v {
+  font-size: 12px;
+  color: var(--foreground);
+}
+
+.kali-policy-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kali-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--secondary-foreground);
+  cursor: pointer;
+}
+
+.kali-budget-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+
+.kali-inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kali-diff-body {
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  overflow: auto;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.kali-diff-line {
+  padding: 1px 12px;
+  white-space: pre;
+}
+
+.kali-diff-meta {
+  color: var(--muted-foreground);
+}
+
+.kali-diff-hunk {
+  color: var(--link);
+  background: rgb(106 159 203 / 0.08);
+}
+
+.kali-diff-del {
+  color: var(--error);
+  background: rgb(222 85 85 / 0.12);
+}
+
+.kali-diff-add {
+  color: var(--success);
+  background: rgb(122 174 102 / 0.12);
+}
+
+.kali-diff-ctx {
+  color: var(--secondary-foreground);
+}
+
+@media (max-width: 960px) {
+  .kali-gate-grid,
+  .kali-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+}

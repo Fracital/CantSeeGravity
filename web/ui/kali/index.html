@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CantSeeGravity - Kali / Security Tooling Surface [DESIGN]</title>
+  <link rel="stylesheet" href="./kali.css" />
+</head>
+<body class="dark">
+  <div id="kali-security-surface" data-testid="kali-security-surface" class="kali-surface">
+    <!-- Top bar: explicit DESIGN / Mods Layer boundary -->
+    <header id="kali-header" data-testid="kali-header" class="kali-header">
+      <div class="kali-header-left">
+        <h1 id="kali-title" class="kali-title">Kali / Security Tooling Surface</h1>
+        <span id="kali-design-badge" data-testid="kali-design-badge" class="kali-badge kali-badge-design">DESIGN (Mods Layer)</span>
+        <span class="kali-checklist-tag font-mono">kali-security-0001..0004</span>
+      </div>
+      <div class="kali-header-right">
+        <span class="kali-boundary-note">Stock Antigravity has no Kali surface; all 4 panels are DESIGN.</span>
+        <span id="kali-transport-pill" data-testid="kali-transport-pill" class="kali-pill font-mono">CSG1: CSG_STATE_CONNECTED (local)</span>
+      </div>
+    </header>
+
+    <!-- kali-security-0002: Authorized Target Scope Verification Gate (DESIGN) -->
+    <section id="kali-scope-gate" data-testid="kali-scope-gate" class="kali-gate-section">
+      <div class="kali-section-head">
+        <div class="kali-section-title-group">
+          <h2 id="kali-scope-gate-title" class="kali-section-title">Authorized Target Scope Verification Gate</h2>
+          <span class="kali-tag-design font-mono">kali-security-0002 [DESIGN]</span>
+          <span class="kali-source-ref font-mono">src/net/csg_transport.h</span>
+        </div>
+        <span id="kali-gate-state-badge" data-testid="kali-gate-state-badge" class="kali-gate-badge kali-gate-unverified font-mono">UNVERIFIED</span>
+      </div>
+
+      <div class="kali-gate-grid">
+        <label class="kali-field">
+          <span class="kali-label">Target Host / IP / URI</span>
+          <input id="kali-target-input" data-testid="kali-target-input" type="text" class="kali-input font-mono" value="10.10.24.15" placeholder="e.g. 10.10.24.15 or https://api.lab.internal" />
+        </label>
+
+        <label class="kali-field">
+          <span class="kali-label">Authorized Scope Allowlist (CIDR / Host / Wildcard)</span>
+          <input id="kali-scope-input" data-testid="kali-scope-input" type="text" class="kali-input font-mono" value="10.10.24.0/24, *.lab.internal" placeholder="e.g. 10.10.24.0/24, *.lab.internal" />
+        </label>
+
+        <label class="kali-field">
+          <span class="kali-label">Authorization Reference</span>
+          <input id="kali-auth-ref-input" data-testid="kali-auth-ref-input" type="text" class="kali-input font-mono" value="ENG-2026-LAB-01" placeholder="e.g. ENG-2026-LAB-01" />
+        </label>
+
+        <div class="kali-gate-actions">
+          <button id="kali-verify-scope-btn" data-testid="kali-verify-scope-btn" type="button" class="kali-btn kali-btn-primary">Verify Scope</button>
+          <button id="kali-reset-scope-btn" data-testid="kali-reset-scope-btn" type="button" class="kali-btn kali-btn-secondary">Reset</button>
+        </div>
+      </div>
+
+      <p id="kali-gate-detail" data-testid="kali-gate-detail" class="kali-gate-detail font-mono">
+        Fail-closed gate: scan execution stays locked until target matches the authorized scope and carries a non-empty authorization reference.
+      </p>
+    </section>
+
+    <!-- Main two-column workspace -->
+    <main id="kali-workspace-grid" class="kali-workspace-grid">
+      <!-- Left column: Routing (0001) + Sandbox (0004) -->
+      <div id="kali-left-col" class="kali-col">
+        <!-- kali-security-0001: Security Audit Command Routing (DESIGN) -->
+        <section id="kali-routing-card" data-testid="kali-routing-card" class="kali-card">
+          <div class="kali-section-head">
+            <div class="kali-section-title-group">
+              <h2 id="kali-routing-title" class="kali-section-title">Security Audit Command Routing</h2>
+              <span class="kali-tag-design font-mono">kali-security-0001 [DESIGN]</span>
+            </div>
+            <span class="kali-source-ref font-mono">src/adapter/csg_tool_adapter.h</span>
+          </div>
+
+          <div class="kali-form-stack">
+            <label class="kali-field">
+              <span class="kali-label">Provider (7 real providers from src/providers/csg_provider_table.c)</span>
+              <select id="kali-provider-select" data-testid="kali-provider-select" class="kali-select font-mono"></select>
+            </label>
+
+            <label class="kali-field">
+              <span class="kali-label">Canonical Tool (csg_generic_tool_id_t from src/adapter/csg_tool_adapter.h)</span>
+              <select id="kali-tool-select" data-testid="kali-tool-select" class="kali-select font-mono"></select>
+            </label>
+
+            <label class="kali-field">
+              <span class="kali-label">Audit Command / Target Argument</span>
+              <input id="kali-command-input" data-testid="kali-command-input" type="text" class="kali-input font-mono" value="nmap -sV --top-ports 100 10.10.24.15" />
+            </label>
+
+            <div class="kali-preview-block">
+              <div class="kali-preview-head">
+                <span class="kali-label">Translated Native Tool Call (csg_adapter_to_native_call)</span>
+                <span id="kali-native-tool-pill" data-testid="kali-native-tool-pill" class="kali-pill font-mono">native: run_command</span>
+              </div>
+              <pre id="kali-native-preview" data-testid="kali-native-preview" class="kali-code-preview font-mono"></pre>
+            </div>
+
+            <button id="kali-run-audit-btn" data-testid="kali-run-audit-btn" type="button" class="kali-btn kali-btn-cta" disabled>
+              Run Routed Audit (Scope Locked)
+            </button>
+          </div>
+        </section>
+
+        <!-- kali-security-0004: Isolated Security Scan Execution Sandbox (DESIGN) -->
+        <section id="kali-sandbox-card" data-testid="kali-sandbox-card" class="kali-card">
+          <div class="kali-section-head">
+            <div class="kali-section-title-group">
+              <h2 id="kali-sandbox-title" class="kali-section-title">Isolated Scan Execution Sandbox</h2>
+              <span class="kali-tag-design font-mono">kali-security-0004 [DESIGN]</span>
+            </div>
+            <span class="kali-source-ref font-mono">src/providers/csg_harness.h</span>
+          </div>
+
+          <div id="kali-harness-meta" data-testid="kali-harness-meta" class="kali-kv-grid font-mono">
+            <div class="kali-kv"><span class="kali-k">os_stainless / os_node</span><span class="kali-v">Linux / linux</span></div>
+            <div class="kali-kv"><span class="kali-k">arch_node / arch_go</span><span class="kali-v">x64 / amd64</span></div>
+            <div class="kali-kv"><span class="kali-k">node_version</span><span class="kali-v">v22.14.0</span></div>
+            <div class="kali-kv"><span class="kali-k">agy / claude / gemini</span><span class="kali-v">2.42.0 / 2.1.333 / 0.74.1</span></div>
+          </div>
+
+          <div id="kali-sandbox-policy" data-testid="kali-sandbox-policy" class="kali-policy-list">
+            <label class="kali-checkbox">
+              <input id="kali-opt-ro" type="checkbox" checked />
+              <span>Read-only workspace mount <span class="kali-tag-inline">[DESIGN]</span></span>
+            </label>
+            <label class="kali-checkbox">
+              <input id="kali-opt-egress" type="checkbox" checked />
+              <span>Egress restricted to verified scope allowlist <span class="kali-tag-inline">[DESIGN]</span></span>
+            </label>
+            <label class="kali-checkbox">
+              <input id="kali-opt-uuid" type="checkbox" checked />
+              <span>Deterministic session UUID (csg_harness_deterministic_uuid)</span>
+            </label>
+            <div class="kali-budget-row font-mono">
+              <span>Timeout: 30000 ms</span>
+              <span>Memory Cap: 256 MB</span>
+              <span>Idle Allocs: 0</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right column: Output Panel + Diff Viewer (0003) -->
+      <div id="kali-right-col" class="kali-col">
+        <!-- kali-security-0003a: Security Tool Output Panel (DESIGN) -->
+        <section id="kali-output-card" data-testid="kali-output-card" class="kali-card kali-card-grow">
+          <div id="kali-output-header" class="kali-section-head">
+            <div class="kali-section-title-group">
+              <h2 class="kali-section-title">Security Tool Output Panel</h2>
+              <span class="kali-tag-design font-mono">kali-security-0003 [DESIGN]</span>
+              <span class="kali-source-ref font-mono">src/ide/csg_ide.h (CSG_PANEL_TERMINAL)</span>
+            </div>
+            <div class="kali-inline-actions">
+              <span id="kali-exit-badge" data-testid="kali-exit-badge" class="kali-pill font-mono">idle</span>
+              <button id="kali-copy-output-btn" type="button" class="kali-btn kali-btn-secondary kali-btn-sm">Copy</button>
+              <button id="kali-clear-output-btn" type="button" class="kali-btn kali-btn-secondary kali-btn-sm">Clear</button>
+            </div>
+          </div>
+
+          <pre id="kali-output-pre" data-testid="kali-output-pre" class="kali-output-pre font-mono">Gate state: UNVERIFIED.
+Verify target against the authorized scope allowlist before dispatching any routed audit command.</pre>
+        </section>
+
+        <!-- kali-security-0003b: Security Remediation Diff Viewer (DESIGN) -->
+        <section id="kali-diff-card" data-testid="kali-diff-card" class="kali-card">
+          <div class="kali-section-head">
+            <div class="kali-section-title-group">
+              <h2 class="kali-section-title">Remediation Diff Viewer</h2>
+              <span class="kali-tag-design font-mono">kali-security-0003 [DESIGN]</span>
+              <span class="kali-source-ref font-mono">src/ide/csg_ide.h (CSG_PANEL_REVIEW)</span>
+            </div>
+            <span id="kali-diff-file-pill" class="kali-pill font-mono">/etc/ssh/sshd_config</span>
+          </div>
+
+          <div id="kali-diff-body" data-testid="kali-diff-body" class="kali-diff-body font-mono">
+            <div class="kali-diff-line kali-diff-meta">--- a/etc/ssh/sshd_config</div>
+            <div class="kali-diff-line kali-diff-meta">+++ b/etc/ssh/sshd_config</div>
+            <div class="kali-diff-line kali-diff-hunk">@@ -31,4 +31,4 @@</div>
+            <div class="kali-diff-line kali-diff-ctx"> Port 22</div>
+            <div class="kali-diff-line kali-diff-del">-PermitRootLogin yes</div>
+            <div class="kali-diff-line kali-diff-add">+PermitRootLogin no</div>
+            <div class="kali-diff-line kali-diff-del">-PasswordAuthentication yes</div>
+            <div class="kali-diff-line kali-diff-add">+PasswordAuthentication no</div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="./kali.js"></script>
+</body>
+</html>

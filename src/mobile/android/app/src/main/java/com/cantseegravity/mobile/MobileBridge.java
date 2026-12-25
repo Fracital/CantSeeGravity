@@ -17,7 +17,7 @@ public final class MobileBridge {
     public static native void nativeSetSafeArea(float top, float right, float bottom, float left);
     public static native boolean nativeDispatchAction(String action, String arg);
     public static native String nativeSnapshotJson();
-    public static native byte[] nativeBuildChannelBinding(byte[] dtlsFingerprint, byte[] challengeNonce);
+    public static native byte[] nativeBuildChannelBinding(byte[] input);
 
     @JavascriptInterface
     public boolean dispatchAction(String action, String arg) {

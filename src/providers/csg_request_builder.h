@@ -53,6 +53,32 @@ int csg_build_request_for_account(
     csg_built_request_t *out
 );
 
+/*
+ * Builds the local Antigravity language_server UI bootstrap mint request
+ * (POST https://127.0.0.1:<ls_port>/auth/mint) matching
+ * parity/reverse/asar/dist/authBootstrap.js:138-167:
+ * exact headers Content-Type, Content-Length, x-codeium-csrf-token, and
+ * explicitly omits Origin (unexpected Origin returns HTTP 403).
+ */
+int csg_build_antigravity_auth_mint_request(
+    uint16_t ls_port,
+    const char *csrf_token,
+    csg_built_request_t *out
+);
+
+/*
+ * Builds a ConnectRPC request against the local Antigravity language_server
+ * (e.g. /exa.language_server_pb.LanguageServerService/<Method>) with exact
+ * Connect-Protocol-Version: 1 and x-codeium-csrf-token headers.
+ */
+int csg_build_antigravity_connect_rpc_request(
+    uint16_t ls_port,
+    const char *rpc_path,
+    const char *csrf_token,
+    bool use_protobuf,
+    csg_built_request_t *out
+);
+
 /* Convenience helper to find a header by exact case-sensitive name. */
 const char *csg_header_list_find_exact(const csg_header_list_t *list, const char *name);
 

@@ -343,7 +343,7 @@ static bool decode_envelope(
 bool csg_sync_bind_init(
     csg_sync_binding_t *b,
     const char *account_id,
-    csg_sync_account_role_t account_role,
+    csg_account_role_t account_role,
     const char *base_url,
     const uint8_t chain_id[CSG_HW_CHAIN_ID_LEN],
     const uint8_t device_id[CSG_HW_DEVICE_ID_LEN],
@@ -377,6 +377,49 @@ bool csg_sync_bind_init(
     return true;
 }
 
+bool csg_sync_bind_init_from_accounts(
+    csg_sync_binding_t *b,
+    const csg_account_store_t *store,
+    const char *base_url,
+    const uint8_t chain_id[CSG_HW_CHAIN_ID_LEN],
+    const uint8_t device_id[CSG_HW_DEVICE_ID_LEN],
+    csg_sync_transport_ops_t transport,
+    csg_sync_conflict_fn conflict_cb,
+    void *conflict_ctx
+) {
+    const csg_account_t *primary = csg_accounts_select_for_ide(store);
+    if (!primary || primary->role != CSG_ROLE_PRIMARY) {
+        return false;
+    }
+    return csg_sync_bind_init(
+        b,
+        primary->id,
+        CSG_ROLE_PRIMARY,
+        base_url,
+        chain_id,
+        device_id,
+        transport,
+        conflict_cb,
+        conflict_ctx
+    );
+}
+
+bool csg_sync_bind_refresh_role(
+    csg_sync_binding_t *b,
+    const csg_account_store_t *store
+) {
+    if (!b || !store) {
+        return false;
+    }
+    const csg_account_t *primary = csg_accounts_select_for_ide(store);
+    if (primary && strcmp(primary->id, b->account_id) == 0) {
+        b->account_role = CSG_ROLE_PRIMARY;
+        return true;
+    }
+    b->account_role = CSG_ROLE_ROTATION;
+    return false;
+}
+
 int csg_sync_bind_set_url(csg_sync_binding_t *b, const char *base_url) {
     if (!b || !base_url || base_url[0] == '\0') {
         return CSG_HW_SYNC_ERR_ARG;
@@ -403,7 +446,7 @@ void csg_sync_bind_set_key_version(csg_sync_binding_t *b, uint8_t key_version) {
 
 void csg_sync_bind_set_account_role(
     csg_sync_binding_t *b,
-    csg_sync_account_role_t role
+    csg_account_role_t role
 ) {
     if (!b) {
         return;
@@ -420,7 +463,7 @@ static bool put_domain_entity(
     uint16_t value_len,
     uint64_t now_ms
 ) {
-    if (!b || b->account_role != CSG_SYNC_ROLE_PRIMARY) {
+    if (!b || b->account_role != CSG_ROLE_PRIMARY) {
         return false;
     }
     char key[CSG_SYNC_KEY_MAX];
@@ -513,7 +556,7 @@ int csg_sync_bind_flush(
     if (!b || !b->transport.push || !b->transport.ctx) {
         return CSG_HW_SYNC_ERR_ARG;
     }
-    if (b->account_role != CSG_SYNC_ROLE_PRIMARY) {
+    if (b->account_role != CSG_ROLE_PRIMARY) {
         return CSG_HW_SYNC_ERR_AUTH;
     }
     if (b->core.count == 0u) {
@@ -755,9 +798,9 @@ bool csg_sync_bind_deserialize_state(
     off += CSG_HW_URL_MAX;
 
     b->key_version = key_ver == 0u ? 1u : key_ver;
-    b->account_role = (role == (uint8_t)CSG_SYNC_ROLE_PRIMARY)
-        ? CSG_SYNC_ROLE_PRIMARY
-        : CSG_SYNC_ROLE_ROTATION;
+    b->account_role = (role == (uint8_t)CSG_ROLE_PRIMARY)
+        ? CSG_ROLE_PRIMARY
+        : CSG_ROLE_ROTATION;
     b->cursor.seq = cursor_seq;
     b->core.device_id = derive_u32_device_id(b->device_id_bytes);
     b->core.lamport = lamport;
@@ -791,6 +834,79 @@ bool csg_sync_bind_deserialize_state(
     return true;
 }
 
+/* ---- window.agyRemoteSyncBridge parity surface (sync-multimonitor-0002) ---- */
+
+static void emit_bridge_event(
+    const csg_sync_binding_t *b,
+    csg_sync_bridge_event_kind_t kind,
+    const char *entity_id
+) {
+    if (b && b->event_cb) {
+        b->event_cb(b->event_ctx, kind, entity_id ? entity_id : "", b->cursor.seq);
+    }
+}
+
+void csg_sync_bridge_set_event_cb(
+    csg_sync_binding_t *b,
+    csg_sync_bridge_event_fn cb,
+    void *ctx
+) {
+    if (!b) {
+        return;
+    }
+    b->event_cb = cb;
+    b->event_ctx = ctx;
+}
+
+bool csg_sync_bridge_get_state(
+    const csg_sync_binding_t *b,
+    csg_sync_bridge_state_t *out_state
+) {
+    if (!b || !out_state) {
+        return false;
+    }
+    memset(out_state, 0, sizeof(*out_state));
+    copy_cstr(out_state->account_id, sizeof(out_state->account_id), b->account_id);
+    copy_cstr(out_state->base_url, sizeof(out_state->base_url), b->base_url);
+    out_state->account_role = b->account_role;
+    out_state->cursor_seq = b->cursor.seq;
+    out_state->pending_count = b->core.count;
+    out_state->lamport = b->core.lamport;
+    out_state->key_version = b->key_version;
+    out_state->pushed_records = b->pushed_records;
+    out_state->pulled_records = b->pulled_records;
+    out_state->rejected_foreign_records = b->rejected_foreign_records;
+    return true;
+}
+
+bool csg_sync_bridge_update_draft(
+    csg_sync_binding_t *b,
+    const char *conversation_id,
+    const uint8_t *draft_utf8,
+    uint16_t draft_len,
+    uint64_t now_ms
+) {
+    bool ok = csg_sync_put_chat(b, conversation_id, draft_utf8, draft_len, now_ms);
+    if (ok) {
+        emit_bridge_event(b, CSG_SYNC_EVT_DRAFT_UPDATED, conversation_id);
+    }
+    return ok;
+}
+
+bool csg_sync_bridge_push_storage(
+    csg_sync_binding_t *b,
+    const char *storage_key,
+    const uint8_t *value_utf8,
+    uint16_t value_len,
+    uint64_t now_ms
+) {
+    bool ok = csg_sync_put_setting(b, storage_key, value_utf8, value_len, now_ms);
+    if (ok) {
+        emit_bridge_event(b, CSG_SYNC_EVT_STORAGE_PUSHED, storage_key);
+    }
+    return ok;
+}
+
 #ifndef __EMSCRIPTEN__
 static uint8_t g_state_io_buf[CSG_SYNC_STATE_BUF_MAX];
 
@@ -817,6 +933,9 @@ bool csg_sync_bind_save_file(const csg_sync_binding_t *b, const char *path) {
         (void)remove(tmp_path);
         return false;
     }
+#ifdef _WIN32
+    (void)remove(path);
+#endif
     if (rename(tmp_path, path) != 0) {
         (void)remove(tmp_path);
         return false;

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Antigravity - Agent Surfaces, Orchestrator &amp; Subagent View</title>
+  <link rel="stylesheet" href="./agents.css" />
+</head>
+<body>
+  <div class="agy-shell" id="agy-agents-root">
+    <!-- Left Sidebar: Agent / Conversation List (CAPTURED: geo#10 256x983, dom#43) -->
+    <aside class="agy-sidebar" id="agy-agents-sidebar" role="navigation" aria-label="Sidebar">
+      <div class="agy-sidebar-top">
+        <span class="agy-brand">Antigravity</span>
+      </div>
+      <div class="agy-sidebar-nav">
+        <button type="button" class="agy-nav-btn primary-outline">+ New Conversation</button>
+        <button type="button" class="agy-nav-btn" data-role="automations-button">Automations</button>
+        <button type="button" class="agy-nav-btn">Plugins</button>
+      </div>
+      <div class="agy-sidebar-list" id="conversation-list-sidebar" data-testid="conversation-list-sidebar"></div>
+    </aside>
+
+    <!-- Center: Agent Detail View (CAPTURED: geo#781) -->
+    <main class="agy-main" id="agy-agent-detail-pane">
+      <header class="agy-detail-header" id="agy-agent-detail-header">
+        <div class="agy-header-left">
+          <span class="agy-breadcrumb" data-role="agy-breadcrumb">workspace / cantseegravity</span>
+          <span class="agy-pill primary" id="agy-account-quota-pill">PRIMARY · 84% quota</span>
+        </div>
+        <div class="agy-header-right">
+          <label style="font-size:12px;color:var(--muted-foreground)">Provider:</label>
+          <select data-role="agy-provider-select" class="agy-select" aria-label="Active provider tool table"></select>
+          <button type="button" class="agy-icon-btn" id="agy-btn-aux-toggle" aria-label="Toggle Overview panel" title="Toggle Overview panel">◫</button>
+        </div>
+      </header>
+
+      <div class="agy-detail-scroll" id="agy-agent-detail-scroll">
+        <div class="agy-stream-col">
+          <!-- Streaming & Progress Phase Bar (CAPTURED: ipc_channels.json phase:*, 00_live_antigravity_main.png) -->
+          <div class="agy-phase-bar">
+            <div class="agy-phase-left" data-role="agy-phase-indicator"></div>
+            <div class="agy-phase-tabs" role="tablist" aria-label="Streaming phase preview">
+              <button type="button" class="agy-phase-tab" data-phase-btn="phase:loading">loading</button>
+              <button type="button" class="agy-phase-tab" data-phase-btn="phase:thinking">thinking</button>
+              <button type="button" class="agy-phase-tab" data-phase-btn="phase:working">working</button>
+              <button type="button" class="agy-phase-tab" data-phase-btn="idle">idle</button>
+            </div>
+          </div>
+
+          <!-- Task / Implementation Plan & Todo Checklist (DESIGN layout, CAPTURED contains-task-list & i18n) -->
+          <section class="agy-card" id="agy-plan-card">
+            <div class="agy-card-head">
+              <div class="agy-card-title">
+                <h2 id="agy-plan-title" style="margin:0;font-size:14px;font-weight:500">Implementation Plan &amp; Checklist</h2>
+                <span class="agy-pill design-badge">DESIGN layout</span>
+              </div>
+              <button type="button" class="agy-btn-primary" id="agy-proceed-plan">Proceed with implementation plan</button>
+            </div>
+            <ul class="contains-task-list" id="agy-todo-list" data-is-checklist="1"></ul>
+          </section>
+
+          <!-- Tool Call & Tool Result Rows (DESIGN layout, @oauth real provider native tool names) -->
+          <section style="display:flex;flex-direction:column;gap:8px">
+            <div class="agy-card-head">
+              <span class="agy-card-title">Tool Calls &amp; Results <span class="agy-pill design-badge">DESIGN layout</span></span>
+            </div>
+            <div id="agy-tool-call-list" style="display:flex;flex-direction:column;gap:8px"></div>
+          </section>
+
+          <!-- Inline Approval / Permission Prompt (CAPTURED classes/testids: main.js @11182600) -->
+          <section data-role="agy-approval-slot" style="display:flex;flex-direction:column;gap:8px"></section>
+        </div>
+      </div>
+
+      <!-- Composer Footer: Orchestrator Model Picker & Local Permissions (CAPTURED: geo#847, #856, #865, #871) -->
+      <div class="agy-composer-dock">
+        <div class="agy-composer-card">
+          <input type="text" class="agy-composer-input" placeholder="Ask anything, @ to mention, / for actions" aria-label="Agent prompt input" />
+          <div class="agy-composer-footer" id="agy-composer-footer">
+            <button type="button" class="agy-footer-pill-btn csg-family-row" id="agy-btn-orchestrator-model" aria-label="Select model, current: Orchestrator Gemini Neon Medium">
+              <span data-role="agy-model-btn-icon" class="csg-family-icon"><svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="orchestrator" data-agy-orch-family-icon="1" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="csg-family-icon agy-model-logo shrink-0 select-none agy-gemini-logo" style="display:block;width:14px;height:14px;"><defs><linearGradient id="agy-gem-base" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#EA4335"/><stop offset="35%" stop-color="#FBBC04"/><stop offset="68%" stop-color="#34A853"/><stop offset="100%" stop-color="#4285F4"/></linearGradient><radialGradient id="agy-gem-r" cx="50%" cy="6%" r="46%"><stop offset="0%" stop-color="#EA4335"/><stop offset="45%" stop-color="#EA4335" stop-opacity="0.85"/><stop offset="100%" stop-color="#EA4335" stop-opacity="0"/></radialGradient><radialGradient id="agy-gem-y" cx="6%" cy="50%" r="46%"><stop offset="0%" stop-color="#FBBC04"/><stop offset="45%" stop-color="#FBBC04" stop-opacity="0.85"/><stop offset="100%" stop-color="#FBBC04" stop-opacity="0"/></radialGradient><radialGradient id="agy-gem-g" cx="50%" cy="94%" r="46%"><stop offset="0%" stop-color="#34A853"/><stop offset="45%" stop-color="#34A853" stop-opacity="0.85"/><stop offset="100%" stop-color="#34A853" stop-opacity="0"/></radialGradient><radialGradient id="agy-gem-b" cx="94%" cy="50%" r="46%"><stop offset="0%" stop-color="#4285F4"/><stop offset="45%" stop-color="#4285F4" stop-opacity="0.85"/><stop offset="100%" stop-color="#4285F4" stop-opacity="0"/></radialGradient></defs><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-base)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-b)"/></svg></span>
+              <span data-role="agy-model-btn-label">Orchestrator Gemini Neon Medium</span>
+              <span>▾</span>
+            </button>
+            <button type="button" class="agy-footer-pill-btn" id="agy-btn-permissions-preset" aria-label="Agent permissions preset selector, current: Turbo">
+              <span>🛡</span>
+              <span data-role="agy-perm-btn-label">Turbo</span>
+              <span>▾</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Captured Model Picker Overlay (05_model_picker.json: 354x196) -->
+        <div class="agy-overlay model-picker" id="agy-model-picker-menu" role="menu"></div>
+        <!-- Captured Local Permissions Overlay (diffs/10_execution_mode_menu.json: 406x173) -->
+        <div class="agy-overlay permissions-menu" id="agy-local-permissions-menu" role="menu"></div>
+      </div>
+    </main>
+
+    <!-- Right Overview / Aux Panel (CAPTURED: 00_live_antigravity_main.png, geo#884, main.js overview-panel) -->
+    <aside class="agy-aux-panel" id="overview-panel" data-testid="overview-panel">
+      <div class="agy-aux-header" id="overview-panel-host-header" data-testid="overview-panel-host-header">
+        <span>Overview</span>
+        <button type="button" class="agy-icon-btn" data-role="overview-panel-customize-trigger" aria-label="Customize Overview">⋮</button>
+      </div>
+      <div class="agy-aux-scroll">
+        <!-- Launcher rows from 00_live_antigravity_main.png -->
+        <div class="agy-overview-card">
+          <div class="agy-overview-row"><span>Review</span><span style="font-size:12px"><span style="color:var(--success)">+2399</span> <span style="color:var(--error)">-40</span></span></div>
+          <div class="agy-overview-row"><span>Files</span></div>
+          <div class="agy-overview-row"><span>Terminal</span></div>
+          <div class="agy-overview-row"><span>Browser</span></div>
+          <div class="agy-overview-row"><span>Plugins</span><span>›</span></div>
+        </div>
+
+        <!-- Subagents Tree (CAPTURED: 00_live_antigravity_main.png, main.js SubagentNode, SavedDestination$Subagent) -->
+        <section class="agy-overview-card" id="overview-subagents-section">
+          <div class="agy-section-header" style="padding:2px 6px">
+            <span style="display:inline-flex;align-items:center;gap:6px">
+              <span>Subagents</span>
+              <span class="agy-count-pill" data-role="subagents-count-pill">9</span>
+            </span>
+            <span>▾</span>
+          </div>
+          <div data-role="subagents-tree-root">
+            <!-- First-byte SSR subagent row with verbatim 14x14 family SVG -->
+            <div class="subagent-node-row csg-family-row selected" data-testid="subagent-node">
+              <svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="orchestrator" data-agy-orch-family-icon="1" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="csg-family-icon agy-model-logo shrink-0 select-none agy-gemini-logo" style="display:block;width:14px;height:14px;"><defs><linearGradient id="agy-gem-base" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#EA4335"/><stop offset="35%" stop-color="#FBBC04"/><stop offset="68%" stop-color="#34A853"/><stop offset="100%" stop-color="#4285F4"/></linearGradient><radialGradient id="agy-gem-r" cx="50%" cy="6%" r="46%"><stop offset="0%" stop-color="#EA4335"/><stop offset="45%" stop-color="#EA4335" stop-opacity="0.85"/><stop offset="100%" stop-color="#EA4335" stop-opacity="0"/></radialGradient><radialGradient id="agy-gem-y" cx="6%" cy="50%" r="46%"><stop offset="0%" stop-color="#FBBC04"/><stop offset="45%" stop-color="#FBBC04" stop-opacity="0.85"/><stop offset="100%" stop-color="#FBBC04" stop-opacity="0"/></radialGradient><radialGradient id="agy-gem-g" cx="50%" cy="94%" r="46%"><stop offset="0%" stop-color="#34A853"/><stop offset="45%" stop-color="#34A853" stop-opacity="0.85"/><stop offset="100%" stop-color="#34A853" stop-opacity="0"/></radialGradient><radialGradient id="agy-gem-b" cx="94%" cy="50%" r="46%"><stop offset="0%" stop-color="#4285F4"/><stop offset="45%" stop-color="#4285F4" stop-opacity="0.85"/><stop offset="100%" stop-color="#4285F4" stop-opacity="0"/></radialGradient></defs><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-base)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#agy-gem-b)"/></svg>
+              <span class="subagent-node-label">Goal Command Clear Researcher</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Background Tasks (CAPTURED: 00_live_antigravity_main.png, main.js aux-pane-background-tasks-section) -->
+        <section class="agy-overview-card" id="aux-pane-background-tasks-section" data-testid="aux-pane-background-tasks-section">
+          <div class="agy-overview-row" data-role="aux-pane-background-tasks-toggle">
+            <span style="display:inline-flex;align-items:center;gap:6px">
+              <span>Background Tasks</span>
+              <span class="agy-count-pill" data-role="bg-tasks-count-pill">2</span>
+            </span>
+            <span>›</span>
+          </div>
+          <div data-role="bg-tasks-list" style="display:none;flex-direction:column;gap:2px;padding-left:4px"></div>
+        </section>
+
+        <!-- Kali Panel (DESIGN: 0 occurrences in captured baseline) -->
+        <section class="agy-overview-card" id="agy-kali-panel-design">
+          <div class="agy-section-header" style="padding:2px 6px">
+            <span style="display:inline-flex;align-items:center;gap:6px">
+              <span>Kali Workspace</span>
+              <span class="agy-pill design-badge">DESIGN</span>
+            </span>
+            <span class="agy-pill warning" id="agy-kali-status-pill" style="height:20px;font-size:11px">SANDBOX</span>
+          </div>
+          <div style="font-size:12px;color:var(--muted-foreground);padding:4px 6px">
+            Not present in captured baseline (0 hits across live_dom.json, main.js, i18n, and APK reports). Styled with Antigravity surface tokens.
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Context menu overlay for agent rows, subagent nodes, and tool call cards -->
+  <div class="agy-ctx-menu" data-role="agy-agents-context-menu" role="menu" aria-label="Agent context menu"></div>
+
+  <script src="./agents.js"></script>
+</body>
+</html>

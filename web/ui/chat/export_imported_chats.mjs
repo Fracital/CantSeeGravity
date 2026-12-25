@@ -95,30 +95,36 @@ for (const r of rows) {
   if (conversations.length >= 6) break;
 }
 
-/* Real workspace files & unified diff from cantseegravity HEAD */
-const realFiles = [
-  { path: "src/web/csg_uikit.h", kind: "C11 header", additions: 57, deletions: 0 },
-  { path: "src/uikit/chat/csg_uikit_chat.h", kind: "C11 header", additions: 66, deletions: 0 },
-  { path: "src/uikit/chat/csg_uikit_chat.c", kind: "C11 descriptor", additions: 278, deletions: 0 },
-  { path: "src/import/csg_import.c", kind: "Importer", additions: 440, deletions: 0 },
-  { path: "web/ui/chat/chat_renderer.js", kind: "ES module", additions: 380, deletions: 0 }
-];
-
-let headDiff = "";
+/* Real workspace files & unified diff from live git HEAD (zero hardcoded lists) */
+const realFiles = [];
+const diffs = [];
 try {
-  headDiff = sanitizeAscii(execSync("git show --unified=3 -- src/web/csg_uikit.h", { encoding: "utf8" })).slice(0, 2400);
-} catch {
-  headDiff = "@@ -0,0 +1,6 @@\n+#ifndef CSG_UIKIT_H\n+#define CSG_UIKIT_H\n+typedef struct csg_uikit_surface csg_uikit_surface_t;\n+#endif";
-}
-
-const diffs = [
-  {
-    path: "src/web/csg_uikit.h",
-    additions: 57,
-    deletions: 0,
-    hunk: headDiff
+  const numstat = execSync("git show --numstat --format= HEAD", { encoding: "utf8" })
+    .split("\n")
+    .filter((l) => /^\d+\s+\d+\s+/.test(l))
+    .slice(0, 12);
+  for (const row of numstat) {
+    const [add, del, filePath] = row.split("\t");
+    realFiles.push({
+      path: filePath,
+      kind: path.extname(filePath).replace(/^\./, "") || "file",
+      additions: parseInt(add, 10) || 0,
+      deletions: parseInt(del, 10) || 0
+    });
   }
-];
+  if (realFiles.length > 0) {
+    const target = realFiles[0];
+    const headDiff = sanitizeAscii(
+      execSync(`git show --unified=3 -- "${target.path}"`, { encoding: "utf8" })
+    ).slice(0, 2400);
+    diffs.push({
+      path: target.path,
+      additions: target.additions,
+      deletions: target.deletions,
+      hunk: headDiff
+    });
+  }
+} catch {}
 
 const out = {
   source: "real_antigravity_install",

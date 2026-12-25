@@ -12,6 +12,7 @@ const targets = [
   "csg_runtime.js",
   "shell_append.css",
   "shell_hydrate.js",
+  "holiday_snow.js",
   "styles.css",
 ];
 

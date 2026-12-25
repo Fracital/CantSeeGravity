@@ -1,0 +1,94 @@
+#ifndef CSG_ORCH_CONNECTRPC_H
+#define CSG_ORCH_CONNECTRPC_H
+
+/*
+ * Server-side ConnectRPC + Protobuf3 handler dispatcher for the 20 core
+ * /exa.language_server_pb.LanguageServerService/<Method> orchestrator RPCs.
+ *
+ * Pure ISO C11, zero heap allocations, zero idle timers.
+ * Wire framing uses src/net/csg_pb.h (protobuf3 + 5-byte ConnectRPC envelope)
+ * and drives the real csg_orch_server_t + csg_orch_client_t state machine
+ * over CSG1 transport.
+ */
+
+#include "net/csg_pb.h"
+#include "orchestrator/csg_orchestrator.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define CSG_CONNECT_FLAG_DATA       0x00u
+#define CSG_CONNECT_FLAG_END_STREAM 0x02u
+
+typedef enum csg_connect_status {
+	CSG_CONNECT_OK              = 200,
+	CSG_CONNECT_INVALID_ARG     = 400,
+	CSG_CONNECT_NOT_FOUND       = 404,
+	CSG_CONNECT_UNIMPLEMENTED   = 501
+} csg_connect_status_t;
+
+typedef struct csg_orch_rpc_ctx {
+	csg_orch_server_t *server;
+	csg_orch_client_t *client;
+	uint64_t           now_ms;
+	uint32_t           requests_handled;
+	uint32_t           streaming_frames_emitted;
+	uint32_t           heartbeats_acked;
+	uint32_t           code_edits_acked;
+	uint32_t           trajectories_deleted;
+} csg_orch_rpc_ctx_t;
+
+typedef csg_connect_status_t (*csg_orch_rpc_handler_fn)(
+	csg_orch_rpc_ctx_t *ctx,
+	const uint8_t *pb_req,
+	size_t pb_req_len,
+	uint8_t *resp_buf,
+	size_t resp_cap,
+	size_t *resp_len_out
+);
+
+typedef struct csg_orch_rpc_route {
+	const char             *rpc_path;
+	bool                    is_server_stream;
+	csg_orch_rpc_handler_fn handler;
+} csg_orch_rpc_route_t;
+
+void csg_orch_rpc_ctx_init(
+	csg_orch_rpc_ctx_t *ctx,
+	csg_orch_server_t *server,
+	csg_orch_client_t *client
+);
+
+/* Returns the static table of registered server-side ConnectRPC handlers */
+const csg_orch_rpc_route_t *csg_orch_connectrpc_routes(size_t *count_out);
+
+/* Look up a handler by exact /exa.language_server_pb.LanguageServerService/<Method> path */
+const csg_orch_rpc_route_t *csg_orch_connectrpc_find(const char *rpc_path);
+
+/*
+ * Dispatch a ConnectRPC request (Connect-Protocol-Version: 1):
+ *   - Unary RPCs (!is_server_stream): raw protobuf3 bytes in req_buf -> raw
+ *     protobuf3 bytes in resp_buf.
+ *   - Streaming RPCs (is_server_stream): 5-byte ConnectRPC envelope in req_buf
+ *     -> N data envelopes (flags=0x00) + end-of-stream envelope (flags=0x02).
+ */
+csg_connect_status_t csg_orch_connectrpc_dispatch(
+	csg_orch_rpc_ctx_t *ctx,
+	const char *rpc_path,
+	const uint8_t *req_buf,
+	size_t req_len,
+	uint8_t *resp_buf,
+	size_t resp_cap,
+	size_t *resp_len_out
+);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* CSG_ORCH_CONNECTRPC_H */

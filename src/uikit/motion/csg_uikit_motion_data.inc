@@ -138,6 +138,21 @@ static const csg_motion_transition_t k_motion_transitions[] = {
 	{ "collab-typing-pill", ".agy-collab-typing-pill", "opacity, transform", 220, 0, "ease", "live.css:2004" },
 	{ "color-swatch-pop", ".agy-color-swatch-btn", "transform, border-color", 110, 0, "ease", "live.css:3629" },
 	{ "pdf-sidebar-slide", ".pdf-sdk-root .pdf-sidebar", "margin-left, margin-right, opacity", 200, 0, "cubic-bezier(0.2, 0, 0, 1)", "jetbox.css:3218" },
+	{ "fx-bg-host-no-transition", "#agy-fx-bg-host", "none", 0, 0, "none", "live.css:2090" },
+	{ "fx-bg-layer-no-transition", ".agy-fx-bg-canvas, .agy-fx-bg-image, .agy-fx-bg-video, #agy-fx-bg-dim", "none", 0, 0, "none", "live.css:2161" },
+	{ "tabstrip-winbtn", ".agy-tabstrip-winbtn", "background, opacity", 120, 0, "ease", "live.css:4810" },
+	{ "tabstrip-sidebar-btn", ".agy-tabstrip-sidebar-btn", "background, opacity", 120, 0, "ease", "live.css:5021" },
+	{ "tabstrip-scroll-btn", ".agy-tabstrip-scroll-btn", "background, opacity", 120, 0, "ease", "live.css:5076" },
+	{ "tab-group", ".agy-tab-group", "background", 140, 0, "ease", "live.css:5188" },
+	{ "tab-group-pill", ".agy-tab-group-pill", "transform, filter", 120, 0, "ease", "live.css:5217" },
+	{ "tab-item", ".agy-tab", "background, color, border-color, box-shadow", 140, 0, "ease", "live.css:5290" },
+	{ "tab-drop-indicator", ".agy-tab-drop-indicator", "opacity", 90, 0, "ease", "live.css:5380" },
+	{ "tab-status", ".agy-tab-status", "opacity", 120, 0, "ease", "live.css:5456" },
+	{ "tab-age", ".agy-tab-age", "opacity", 120, 0, "ease", "live.css:5485" },
+	{ "tab-close", ".agy-tab-close", "opacity, background", 120, 0, "ease", "live.css:5523" },
+	{ "tabstrip-new", ".agy-tabstrip-new", "background, color", 120, 0, "ease", "live.css:5562" },
+	{ "tabstrip-action", ".agy-tabstrip-action", "background, color, border-color", 130, 0, "ease", "live.css:5634" },
+	{ "tabstrip-profile", ".agy-tabstrip-profile", "background", 120, 0, "ease", "live.css:5669" },
 };
 
 static const csg_motion_animation_t k_motion_animations[] = {

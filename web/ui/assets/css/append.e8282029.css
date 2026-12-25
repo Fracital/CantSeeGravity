@@ -1,0 +1,204 @@
+/*
+ * CantSeeGravity hand-written append stylesheet.
+ * Loaded after the verbatim captured stylesheets (compiled_tailwind.css, live.css)
+ * to supply clone-only boot, sprite, and theme-swap rules without rewriting
+ * any captured CSS.
+ */
+
+html,
+body,
+#root,
+#csg-root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background-color: var(--background, #070708);
+  color: var(--foreground, #ffffff);
+  overscroll-behavior: none;
+  font-family: "Google Sans Flex", "Google Sans", "Inter", var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+
+.csg-svg-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.csg-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  fill: currentColor;
+  vertical-align: middle;
+}
+
+/* Single shared family-icon box, baseline, and label gap across picker, chip, agent, and provider rows (14x14px per live.css:1471-1515 & main.js size=14). */
+.csg-family-icon,
+.agy-model-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  min-height: 14px;
+  flex-shrink: 0;
+  vertical-align: middle;
+  line-height: 1;
+}
+
+.csg-family-icon > svg,
+svg.csg-family-icon,
+svg.agy-model-logo {
+  width: 14px;
+  height: 14px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.csg-family-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+[data-csg-theme="stock-dark"] {
+  color-scheme: dark;
+}
+
+[data-csg-theme="stock-light"] {
+  color-scheme: light;
+}
+
+/*
+ * Captured frosted-glass and palette survival layer (unlayered, after compiled_tailwind.css
+ * and live.css). Mirrors parity/css/stylesheets/live.css (@55362, @58267) for both
+ * html.agy-bg-glass and [data-agy-glass="on"] so Tailwind utilities cannot flatten glass
+ * or clobber active theme text tokens.
+ */
+:root {
+  --agy-panel-blur: 10px;
+}
+
+html.agy-bg-active.agy-bg-glass,
+html.agy-bg-active.agy-bg-glass body,
+html.agy-bg-active[data-agy-glass="on"],
+html.agy-bg-active[data-agy-glass="on"] body,
+html.agy-bg-active body[data-agy-glass="on"] {
+  --body-background: transparent !important;
+  --background: transparent !important;
+  --color-background: transparent !important;
+  --shell: transparent !important;
+  --shell-canvas: transparent !important;
+  --sidebar: color-mix(in srgb, var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) 60%, transparent) !important;
+  --color-sidebar: color-mix(in srgb, var(--agy-theme-sidebar, var(--agy-theme-bg, #0a0a0c)) 60%, transparent) !important;
+  --sidebar-secondary: color-mix(in srgb, var(--agy-theme-selected-bg, var(--agy-theme-sidebar-active, var(--agy-theme-surface, #141418))) 82%, transparent) !important;
+  --card: color-mix(in srgb, var(--agy-theme-card, var(--agy-theme-surface, #141418)) 66%, transparent) !important;
+  --color-card: color-mix(in srgb, var(--agy-theme-card, var(--agy-theme-surface, #141418)) 66%, transparent) !important;
+  --glass: color-mix(in srgb, var(--agy-theme-card, var(--agy-theme-surface, #141418)) 66%, transparent) !important;
+}
+
+html.agy-bg-active.agy-bg-glass .bg-sidebar,
+html.agy-bg-active.agy-bg-glass #sidebar-pane,
+html.agy-bg-active[data-agy-glass="on"] .bg-sidebar,
+html.agy-bg-active[data-agy-glass="on"] #sidebar-pane,
+html.agy-bg-active body[data-agy-glass="on"] .bg-sidebar,
+html.agy-bg-active body[data-agy-glass="on"] #sidebar-pane {
+  background-color: var(--sidebar) !important;
+  backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
+  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
+}
+
+html.agy-bg-active.agy-bg-glass .surface-composer-card,
+html.agy-bg-active.agy-bg-glass #agent-input-box,
+html.agy-bg-active[data-agy-glass="on"] .surface-composer-card,
+html.agy-bg-active[data-agy-glass="on"] #agent-input-box,
+html.agy-bg-active body[data-agy-glass="on"] .surface-composer-card,
+html.agy-bg-active body[data-agy-glass="on"] #agent-input-box {
+  background: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 72%, transparent) !important;
+  background-color: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 72%, transparent) !important;
+  backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
+  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
+  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14)) !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16) !important;
+  isolation: isolate;
+}
+
+/* Unlayered palette survival over compiled_tailwind.css @layer utilities */
+html.agy-custom-theme-active .text-foreground,
+html[data-agy-theme] .text-foreground,
+body[data-agy-theme] .text-foreground {
+  color: var(--agy-theme-fg, var(--foreground, #ffffff));
+}
+
+html.agy-custom-theme-active .text-muted-foreground,
+html[data-agy-theme] .text-muted-foreground,
+body[data-agy-theme] .text-muted-foreground {
+  color: var(--agy-theme-fg-muted, var(--muted-foreground, #87888f));
+}
+
+/*
+ * Captured sidebar nav, section header, glyph, and breadcrumb colors per
+ * live.js:1600-1603 (#726/#728/#732): <a> links (New Conversation, Plugins,
+ * breadcrumb) carry --agy-theme-link (coral-salmon in Christmas theme, plain
+ * foreground when unset); <button> nav items (Automations) carry --agy-theme-fg;
+ * section headers carry muted foreground. Unlayered to beat compiled_tailwind.css.
+ */
+html #sidebar-pane a.agy-button,
+html #new-conversation-button,
+html #plugins-button,
+html [data-testid="sidebar-navigation-items"] a,
+html #new-conversation-button svg,
+html #plugins-button svg,
+html [data-testid="sidebar-navigation-items"] a svg,
+html nav[aria-label="Breadcrumb"] a,
+html [data-testid="breadcrumb"] a {
+  color: var(--agy-theme-link, var(--agy-theme-fg, var(--foreground, #ffffff)));
+}
+
+html.agy-custom-theme-active #sidebar-pane a.agy-button,
+html.agy-custom-theme-active #new-conversation-button,
+html.agy-custom-theme-active #plugins-button,
+html.agy-custom-theme-active [data-testid="sidebar-navigation-items"] a,
+html.agy-custom-theme-active #new-conversation-button svg,
+html.agy-custom-theme-active #plugins-button svg,
+html.agy-custom-theme-active [data-testid="sidebar-navigation-items"] a svg,
+html.agy-custom-theme-active nav[aria-label="Breadcrumb"] a,
+html.agy-custom-theme-active [data-testid="breadcrumb"] a {
+  color: var(--agy-theme-link, color-mix(in srgb, var(--agy-theme-accent, #e23a3a) 62%, var(--agy-theme-fg, #fbf3e4)));
+}
+
+html #sidebar-pane button.agy-button,
+html #automations-button,
+html [data-testid="sidebar-navigation-items"] button,
+html #automations-button svg,
+html [data-testid="sidebar-navigation-items"] button svg {
+  color: var(--agy-theme-fg, var(--foreground, #ffffff));
+}
+
+html #new-conversation-button:hover,
+html #automations-button:hover,
+html #plugins-button:hover,
+html [data-testid="sidebar-navigation-items"] a:hover,
+html [data-testid="sidebar-navigation-items"] button:hover {
+  background-color: var(--agy-theme-hover-bg, var(--sidebar-muted, rgba(255, 255, 255, 0.048)));
+}
+
+html #new-conversation-button[aria-current="page"],
+html #automations-button[aria-pressed="true"],
+html #plugins-button[aria-current="page"],
+html [data-testid="sidebar-navigation-items"] [aria-current="page"] {
+  background-color: var(--agy-theme-selected-bg, var(--sidebar-secondary, rgba(255, 255, 255, 0.09)));
+}
+
+html #sidebar-pane .group\/section-header,
+html #sidebar-pane .group\/section-header span,
+html #sidebar-pane .group\/section-header button {
+  color: var(--agy-theme-fg-muted, var(--muted-foreground, #87888f));
+}
+
+
+

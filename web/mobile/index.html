@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#111114">
-  <title>Antigravity Mobile</title>
+  <meta name="theme-color" content="#131314">
+  <title>Google Antigravity</title>
   <link rel="stylesheet" href="mobile.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
     <header class="top-bar">
       <button id="btn-back" class="icon-btn hidden" aria-label="Navigate up">&#x2190;</button>
       <div class="top-title-group">
-        <span id="dest-title" class="top-title">Antigravity</span>
+        <span id="dest-title" class="top-title">Google Antigravity</span>
         <span id="mesh-badge" class="mesh-pill" data-state="disconnected">Mesh offline</span>
       </div>
       <button id="btn-new-run" class="accent-btn" data-action="nav.new_run">+ Run</button>
@@ -28,7 +28,7 @@
         <div id="conversation-list" class="card-list"></div>
 
         <div class="section-header">
-          <h2>Pending approvals</h2>
+          <h2>Permission request</h2>
           <span id="card-count" class="muted">0 pending</span>
         </div>
         <div id="approval-list" class="card-list"></div>
@@ -38,10 +38,10 @@
       <section class="screen" data-dest="NewRun">
         <div class="panel-card">
           <h2>New run</h2>
-          <label class="field-label" for="new-run-ws">Workspace</label>
+          <label class="field-label" for="new-run-ws">Environment</label>
           <input id="new-run-ws" class="text-input" type="text" value="/home/dev/src/cantseegravity">
           <label class="field-label" for="new-run-prompt">Prompt</label>
-          <textarea id="new-run-prompt" class="text-area" rows="4" placeholder="Describe the task for the agent"></textarea>
+          <textarea id="new-run-prompt" class="text-area" rows="4" placeholder="Describe a task or ask a question"></textarea>
           <button id="btn-start-run" class="primary-btn">Start run</button>
         </div>
       </section>
@@ -50,7 +50,7 @@
       <section class="screen" data-dest="Conversation">
         <div class="subnav-row">
           <button class="chip-btn" data-action="nav.files">Files</button>
-          <button class="chip-btn" data-action="nav.turn_diff">Turn diff</button>
+          <button class="chip-btn" data-action="nav.turn_diff">Review Changes</button>
           <button class="chip-btn" data-action="nav.subagent">Subagent</button>
           <button class="chip-btn" data-action="nav.sandbox">Sandbox</button>
         </div>
@@ -71,7 +71,7 @@
       <!-- SavedDestination$ConversationFiles -->
       <section class="screen" data-dest="ConversationFiles">
         <div class="panel-card">
-          <h2>Conversation files</h2>
+          <h2>Files</h2>
           <button class="file-row" data-action="nav.workspace_file" data-arg="src/mobile/csg_mobile.c">src/mobile/csg_mobile.c</button>
           <button class="file-row" data-action="nav.workspace_file" data-arg="src/mobile/csg_mesh.c">src/mobile/csg_mesh.c</button>
           <button class="file-row" data-action="nav.workspace_file" data-arg="web/mobile/index.html">web/mobile/index.html</button>
@@ -89,7 +89,7 @@
       <!-- SavedDestination$TurnDiff -->
       <section class="screen" data-dest="TurnDiff">
         <div class="panel-card">
-          <h2>Turn diff</h2>
+          <h2>Review Changes</h2>
           <pre class="diff-view">+ src/mobile/csg_mobile.c
 + src/mobile/csg_mesh.c
 + web/mobile/index.html</pre>
@@ -114,7 +114,7 @@
     </main>
 
     <footer class="composer-bar">
-      <input id="composer-input" class="composer-input" type="text" placeholder="Message Antigravity">
+      <input id="composer-input" class="composer-input" type="text" placeholder="Ask anything">
       <button id="btn-send" class="primary-btn">Send</button>
     </footer>
   </div>

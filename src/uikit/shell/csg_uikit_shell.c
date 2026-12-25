@@ -11,7 +11,7 @@
  */
 
 static const csg_uikit_node_t k_shell_nodes[] = {
-	{
+{
 		CSG_SHELL_NODE_ROOT, 0, "div", "root",
 		"", "",
 		0.00f, 36.00f, 1829.00f, 947.00f, 0, 0
@@ -58,7 +58,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	},
 	{
 		CSG_SHELL_NODE_BTN_NEW_CONV, CSG_SHELL_NODE_SIDEBAR_NAV, "a", "new-conversation-button",
-		"agy-button agy-button-custom csg-nav-accent", "New Conversation",
+		"agy-button agy-button-custom bg-transparent text-foreground", "New Conversation",
 		8.00f, 76.00f, 240.00f, 32.00f, CSG_SHELL_EV_NEW_CONVERSATION, CSG_SHELL_EVMASK_CLICK
 	},
 	{
@@ -68,7 +68,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	},
 	{
 		CSG_SHELL_NODE_BTN_PLUGINS, CSG_SHELL_NODE_SIDEBAR_NAV, "a", "plugins-button",
-		"agy-button agy-button-custom csg-nav-accent", "Plugins",
+		"agy-button agy-button-custom bg-transparent text-foreground", "Plugins",
 		8.00f, 148.00f, 240.00f, 32.00f, CSG_SHELL_EV_NAV_PLUGINS, CSG_SHELL_EVMASK_CLICK
 	},
 	{
@@ -89,7 +89,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		CSG_SHELL_NODE_SECTION_CONVS, CSG_SHELL_NODE_SIDEBAR_LIST, "h2", "conversations-section-header",
 		"text-xs select-none m-0 text-muted-foreground font-medium", "Conversations",
-		16.00f, 625.00f, 76.52f, 16.00f, CSG_SHELL_EV_TOGGLE_CONVS, CSG_SHELL_EVMASK_CLICK
+		16.00f, 243.00f, 76.52f, 16.00f, CSG_SHELL_EV_TOGGLE_CONVS, CSG_SHELL_EVMASK_CLICK
 	},
 	{
 		CSG_SHELL_NODE_SIDEBAR_FOOTER, CSG_SHELL_NODE_SIDEBAR_PANE, "div", "sidebar-footer",
@@ -124,27 +124,27 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		CSG_SHELL_NODE_HOME_SCROLL, CSG_SHELL_NODE_HOME_SURFACE, "div", "home-scroll",
 		"relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4", "",
-		258.00f, 77.00f, 1562.00f, 725.00f, 0, 0
+		258.00f, 77.00f, 1562.00f, 755.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_HOME_GREETING, CSG_SHELL_NODE_HOME_SCROLL, "div", "home-greeting",
 		"flex flex-col items-center select-none", "",
-		787.33f, 359.50f, 503.33f, 168.00f, 0, 0
+		787.33f, 374.50f, 503.33f, 168.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_HOME_GREETING_MARK, CSG_SHELL_NODE_HOME_GREETING, "svg", "home-greeting-mark",
 		"home-greeting-mark text-foreground transition-all", "",
-		982.98f, 359.50f, 112.00f, 112.00f, 0, 0
+		982.98f, 374.50f, 112.00f, 112.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_HOME_GREETING_TITLE, CSG_SHELL_NODE_HOME_GREETING, "h1", "home-greeting-title",
 		"home-greeting-title text-3xl font-normal tracking-tight text-center text-foreground", "Welcome back, Darcy. Where should we pick up?",
-		787.33f, 495.50f, 503.33f, 32.00f, 0, 0
+		787.33f, 510.50f, 503.33f, 32.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_COMPOSER_DOCK, CSG_SHELL_NODE_HOME_SURFACE, "div", "csg-slot-composer",
 		"relative z-[2] shrink-0 w-full flex flex-col items-center px-4 pb-6", "",
-		258.00f, 802.00f, 1562.00f, 172.00f, 0, 0
+		258.00f, 832.00f, 1562.00f, 142.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_COMPOSER_BOX, CSG_SHELL_NODE_COMPOSER_DOCK, "div", "agent-input-box",
@@ -192,254 +192,314 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		37u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-72",
+		37u, CSG_SHELL_NODE_ROOT, "canvas", "agy-bg-canvas",
+		"", "",
+		0.00f, 0.00f, 1829.00f, 983.00f, 0, 0
+	},
+	{
+		38u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-72",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		38u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-70",
+		39u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-70",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		39u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-33",
+		40u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-33",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		40u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-00",
+		41u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-00",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		41u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-01",
+		42u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-01",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		42u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-02",
+		43u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-02",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		43u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-04",
+		44u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-04",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		44u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-05",
+		45u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-05",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		45u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-76",
+		46u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-76",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		46u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-77",
+		47u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-77",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		47u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-78",
+		48u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-78",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		48u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-82",
+		49u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-82",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		49u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-84",
+		50u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-84",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		50u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-85",
+		51u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-85",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		51u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-86",
+		52u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-86",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		52u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-87",
+		53u, CSG_SHELL_NODE_ROOT, "symbol", "csg-icon-87",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		53u, CSG_SHELL_NODE_ROOT, "button", "tabstrip-new-tab",
+		54u, CSG_SHELL_NODE_ROOT, "button", "tabstrip-new-tab",
 		"", "",
-		976.27f, 5.50f, 24.00f, 24.00f, 0, 0
+		146.00f, 4.50f, 26.00f, 26.00f, 0, 0
 	},
 	{
-		54u, CSG_SHELL_NODE_ROOT, "div", "custom-window-controls",
+		55u, CSG_SHELL_NODE_ROOT, "div", "custom-window-controls",
 		"", "",
-		1726.00f, 5.50f, 95.00f, 24.00f, 0, 0
+		1724.00f, 5.50f, 95.00f, 24.00f, 0, 0
 	},
 	{
-		55u, CSG_SHELL_NODE_ROOT, "button", "window-control-minimize",
+		56u, CSG_SHELL_NODE_ROOT, "button", "window-control-minimize",
 		"", "",
-		1733.00f, 5.50f, 28.00f, 24.00f, 0, 0
+		1731.00f, 5.50f, 28.00f, 24.00f, 0, 0
 	},
 	{
-		56u, CSG_SHELL_NODE_ROOT, "button", "window-control-maximize",
+		57u, CSG_SHELL_NODE_ROOT, "button", "window-control-maximize",
 		"", "",
-		1763.00f, 5.50f, 28.00f, 24.00f, 0, 0
+		1761.00f, 5.50f, 28.00f, 24.00f, 0, 0
 	},
 	{
-		57u, CSG_SHELL_NODE_ROOT, "button", "window-control-close",
+		58u, CSG_SHELL_NODE_ROOT, "button", "window-control-close",
 		"", "",
-		1793.00f, 5.50f, 28.00f, 24.00f, 0, 0
+		1791.00f, 5.50f, 28.00f, 24.00f, 0, 0
 	},
 	{
-		58u, CSG_SHELL_NODE_ROOT, "button", "nav-back-button",
+		59u, CSG_SHELL_NODE_ROOT, "button", "nav-back-button",
 		"", "",
 		88.00f, 42.00f, 28.00f, 28.00f, 0, 0
 	},
 	{
-		59u, CSG_SHELL_NODE_ROOT, "button", "nav-forward-button",
+		60u, CSG_SHELL_NODE_ROOT, "button", "nav-forward-button",
 		"", "",
 		120.00f, 42.00f, 28.00f, 28.00f, 0, 0
 	},
 	{
-		60u, CSG_SHELL_NODE_ROOT, "div", "sidebar-pane-wrap",
+		61u, CSG_SHELL_NODE_ROOT, "div", "sidebar-pane-wrap",
 		"", "",
 		0.00f, 36.00f, 256.00f, 947.00f, 0, 0
 	},
 	{
-		61u, CSG_SHELL_NODE_ROOT, "kbd", "new-conversation-shortcut",
+		62u, CSG_SHELL_NODE_ROOT, "kbd", "new-conversation-shortcut",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		62u, CSG_SHELL_NODE_ROOT, "div", "csg-projects-list",
+		63u, CSG_SHELL_NODE_ROOT, "div", "csg-projects-list",
 		"", "",
-		8.00f, 225.00f, 240.00f, 382.00f, 0, 0
+		8.00f, 225.00f, 240.00f, 0.00f, 0, 0
 	},
 	{
-		63u, CSG_SHELL_NODE_ROOT, "div", "csg-conversations-list",
+		64u, CSG_SHELL_NODE_ROOT, "div", "csg-conversations-list",
 		"", "",
-		8.00f, 647.00f, 240.00f, 30.00f, 0, 0
+		8.00f, 265.00f, 240.00f, 0.00f, 0, 0
 	},
 	{
-		64u, CSG_SHELL_NODE_ROOT, "span", "sidebar-account-avatar",
+		65u, CSG_SHELL_NODE_ROOT, "span", "sidebar-account-avatar",
 		"", "",
 		16.00f, 947.00f, 24.00f, 24.00f, 0, 0
 	},
 	{
-		65u, CSG_SHELL_NODE_ROOT, "span", "sidebar-account-name",
+		66u, CSG_SHELL_NODE_ROOT, "span", "sidebar-account-name",
 		"", "",
 		48.00f, 949.00f, 69.58f, 20.00f, 0, 0
 	},
 	{
-		66u, CSG_SHELL_NODE_ROOT, "span", "sidebar-account-tier",
+		67u, CSG_SHELL_NODE_ROOT, "span", "sidebar-account-tier",
 		"", "",
 		121.58f, 949.00f, 35.92f, 20.00f, 0, 0
 	},
 	{
-		67u, CSG_SHELL_NODE_ROOT, "span", "sidebar-account-chevron",
+		68u, CSG_SHELL_NODE_ROOT, "span", "sidebar-account-chevron",
 		"", "",
 		226.00f, 952.00f, 14.00f, 14.00f, 0, 0
 	},
 	{
-		68u, CSG_SHELL_NODE_ROOT, "button", "titlebar-edit-button",
+		69u, CSG_SHELL_NODE_ROOT, "button", "titlebar-edit-button",
 		"", "",
 		1725.00f, 42.00f, 28.00f, 28.00f, 0, 0
 	},
 	{
-		69u, CSG_SHELL_NODE_ROOT, "button", "titlebar-history-button",
+		70u, CSG_SHELL_NODE_ROOT, "lineargradient", "jb-cone",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		71u, CSG_SHELL_NODE_ROOT, "lineargradient", "jb-filter",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		72u, CSG_SHELL_NODE_ROOT, "radialgradient", "jb-ember",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		73u, CSG_SHELL_NODE_ROOT, "button", "titlebar-history-button",
 		"", "",
 		1757.00f, 42.00f, 28.00f, 28.00f, 0, 0
 	},
 	{
-		70u, CSG_SHELL_NODE_ROOT, "div", "csg-slot-chat",
+		74u, CSG_SHELL_NODE_ROOT, "div", "csg-slot-chat",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		71u, CSG_SHELL_NODE_ROOT, "div", "holiday-snow-overlay",
+		75u, CSG_SHELL_NODE_ROOT, "div", "holiday-snow-overlay",
 		"", "",
-		655.00f, 802.00f, 768.00f, 148.00f, 0, 0
+		655.00f, 832.00f, 768.00f, 118.00f, 0, 0
 	},
 	{
-		72u, CSG_SHELL_NODE_ROOT, "canvas", "csg-snow-canvas",
+		76u, CSG_SHELL_NODE_ROOT, "div", "csg-composer-workspace-bar",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		77u, CSG_SHELL_NODE_ROOT, "button", "csg-workspace-picker",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		78u, CSG_SHELL_NODE_ROOT, "span", "csg-workspace-label",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		79u, CSG_SHELL_NODE_ROOT, "button", "csg-branch-picker",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		80u, CSG_SHELL_NODE_ROOT, "span", "csg-branch-label",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		81u, CSG_SHELL_NODE_ROOT, "canvas", "csg-snow-canvas",
 		"", "",
 		639.00f, 731.00f, 800.00f, 124.00f, 0, 0
 	},
 	{
-		73u, CSG_SHELL_NODE_ROOT, "div", "holiday-frost-overlay",
+		82u, CSG_SHELL_NODE_ROOT, "div", "holiday-frost-overlay",
 		"", "",
 		656.00f, 833.00f, 766.00f, 116.00f, 0, 0
 	},
 	{
-		74u, CSG_SHELL_NODE_ROOT, "canvas", "csg-frost-canvas",
+		83u, CSG_SHELL_NODE_ROOT, "canvas", "csg-frost-canvas",
 		"", "",
 		656.00f, 833.00f, 766.00f, 116.00f, 0, 0
 	},
 	{
-		75u, CSG_SHELL_NODE_ROOT, "input", "csg-shell-prompt",
+		84u, CSG_SHELL_NODE_ROOT, "input", "csg-shell-prompt",
 		"", "",
 		656.00f, 833.00f, 766.00f, 40.00f, 0, 0
 	},
 	{
-		76u, CSG_SHELL_NODE_ROOT, "lineargradient", "shell-chip-agy-gem-base",
+		85u, CSG_SHELL_NODE_ROOT, "lineargradient", "shell-chip-agy-gem-base",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		77u, CSG_SHELL_NODE_ROOT, "radialgradient", "shell-chip-agy-gem-r",
+		86u, CSG_SHELL_NODE_ROOT, "radialgradient", "shell-chip-agy-gem-r",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		78u, CSG_SHELL_NODE_ROOT, "radialgradient", "shell-chip-agy-gem-y",
+		87u, CSG_SHELL_NODE_ROOT, "radialgradient", "shell-chip-agy-gem-y",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		79u, CSG_SHELL_NODE_ROOT, "radialgradient", "shell-chip-agy-gem-g",
+		88u, CSG_SHELL_NODE_ROOT, "radialgradient", "shell-chip-agy-gem-g",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		80u, CSG_SHELL_NODE_ROOT, "radialgradient", "shell-chip-agy-gem-b",
+		89u, CSG_SHELL_NODE_ROOT, "radialgradient", "shell-chip-agy-gem-b",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		81u, CSG_SHELL_NODE_ROOT, "button", "csg-shell-mic",
+		90u, CSG_SHELL_NODE_ROOT, "button", "csg-shell-mic",
 		"", "",
 		1350.00f, 911.00f, 28.00f, 28.00f, 0, 0
 	},
 	{
-		82u, CSG_SHELL_NODE_ROOT, "button", "csg-shell-send",
+		91u, CSG_SHELL_NODE_ROOT, "button", "csg-shell-send",
 		"", "",
 		1384.00f, 911.00f, 28.00f, 28.00f, 0, 0
 	},
 	{
-		83u, CSG_SHELL_NODE_ROOT, "div", "aux-side-panel-wrap",
+		92u, CSG_SHELL_NODE_ROOT, "div", "aux-side-panel-wrap",
 		"", "",
 		1829.00f, 36.00f, 0.00f, 947.00f, 0, 0
 	},
 	{
-		84u, CSG_SHELL_NODE_ROOT, "div", "csg-slot-aux",
+		93u, CSG_SHELL_NODE_ROOT, "div", "csg-slot-aux",
 		"", "",
 		1829.00f, 76.00f, 0.00f, 907.00f, 0, 0
 	},
 	{
-		85u, CSG_SHELL_NODE_ROOT, "div", "csg-slot-menus",
+		94u, CSG_SHELL_NODE_ROOT, "div", "csg-slot-menus",
 		"", "",
 		0.00f, 983.00f, 1829.00f, 0.00f, 0, 0
 	},
 	{
-		86u, CSG_SHELL_NODE_ROOT, "div", "csg-slot-settings",
+		95u, CSG_SHELL_NODE_ROOT, "div", "csg-slot-settings",
 		"", "",
 		0.00f, 983.00f, 1829.00f, 0.00f, 0, 0
+	},
+	{
+		96u, CSG_SHELL_NODE_ROOT, "button", "header-nav-back",
+		"", "",
+		88.00f, 42.00f, 28.00f, 28.00f, 0, 0
+	},
+	{
+		97u, CSG_SHELL_NODE_ROOT, "button", "header-nav-forward",
+		"", "",
+		120.00f, 42.00f, 28.00f, 28.00f, 0, 0
+	},
+	{
+		98u, CSG_SHELL_NODE_ROOT, "button", "blunt-rotation-button",
+		"", "",
+		1725.00f, 42.00f, 28.00f, 28.00f, 0, 0
 	}
 };
 

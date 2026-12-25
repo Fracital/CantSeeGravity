@@ -12,7 +12,7 @@
   --agy-tabstrip-bg: color-mix(in srgb, var(--agy-theme-bg, #131317) 86%, #0b0d14);
   --agy-tabstrip-surface: rgba(255, 255, 255, 0.08);
   --agy-tabstrip-surface-hover: rgba(255, 255, 255, 0.14);
-  --agy-tabstrip-active-bg: var(--agy-theme-selected-bg, color-mix(in srgb, var(--agy-theme-accent, #8ab4f8) 18%, var(--agy-theme-bg, #1a1a22)));
+  --agy-tabstrip-active-bg: color-mix(in srgb, var(--agy-theme-bg, #1a1a22) 64%, #0b0d14);
   --agy-tabstrip-border: rgba(255, 255, 255, 0.16);
   --agy-tabstrip-fg: var(--agy-theme-fg, #f3f4f6);
   --agy-tabstrip-muted: color-mix(in srgb, var(--agy-theme-fg, #f3f4f6) 76%, transparent);
@@ -255,8 +255,8 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] [data-testid="legac
 #agy-browser-tabstrip .agy-tab[role="tab"][aria-selected="true"],
 html.agy-custom-theme-active #agy-browser-tabstrip .agy-tab[data-active="1"],
 html.agy-custom-theme-active #agy-browser-tabstrip .agy-tab[role="tab"][aria-selected="true"] {
-  background: var(--agy-theme-selected-bg, var(--agy-tabstrip-active-bg));
-  background-color: var(--agy-theme-selected-bg, var(--agy-tabstrip-active-bg));
+  background: var(--agy-theme-selected-bg, color-mix(in srgb, var(--agy-theme-accent, #8ab4f8) 18%, var(--agy-theme-bg, #1a1a22)));
+  background-color: var(--agy-theme-selected-bg, color-mix(in srgb, var(--agy-theme-accent, #8ab4f8) 18%, var(--agy-theme-bg, #1a1a22)));
   color: var(--agy-theme-selected-fg, var(--agy-tabstrip-fg));
   border-color: color-mix(in srgb, var(--agy-tabstrip-accent) 42%, var(--agy-tabstrip-border));
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.22);

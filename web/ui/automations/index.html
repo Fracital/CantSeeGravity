@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Automations - Antigravity</title>
+  <link rel="stylesheet" href="./automations.css" />
+</head>
+<body>
+  <div class="agy-shell" id="csg-automations-root">
+    <!-- Left Sidebar: parity/dom/geometry.json geo[10] (0, 0, 256, 983) -->
+    <nav class="agy-sidebar" id="csg-automations-sidebar" aria-label="Sidebar">
+      <div class="agy-sidebar-top">
+        <span class="agy-brand">Antigravity</span>
+      </div>
+      <div class="agy-sidebar-nav" data-testid="sidebar-navigation-items">
+        <button type="button" class="agy-sidebar-btn is-outline" data-testid="new-conversation-button">
+          <span class="agy-icon" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor"><path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z"/></svg>
+          </span>
+          <span>New Conversation</span>
+        </button>
+        <!-- Captured control: controls.json[0] (240x32 at 128,92), geo[20] (8,76,240,32) -->
+        <button type="button" class="agy-sidebar-btn is-selected" data-testid="automations-button" data-action="back-to-list">
+          <span class="agy-icon" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor"><path d="M510-492.15V-650q0-12.75-8.63-21.37T479.99-680t-21.37,8.62T450-650v167.08q0,7.06 2.62,13.69T460.85-457l137,137q8.31,8.31 20.88,8.5T640-320t8.69-21.08T640-362.15l-130-130ZM480.07-100q-78.84,0-148.2-29.92T211.18-211.13T129.93-331.76T100-479.93t29.92-148.2t81.21-120.68t120.63-81.25T479.93-860t148.2,29.92t120.68,81.21t81.25,120.63T860-480.07t-29.92,148.2T748.87-211.18T628.24-129.93T480.07-100ZM480-480Zm0,320q133,0 226.5-93.5T800-480T706.5-706.5T480-800T253.5-706.5T160-480t93.5,226.5T480-160Z"/></svg>
+          </span>
+          <span>Automations</span>
+          <span class="agy-status-dot" role="status" aria-label="Automation credentials expiring soon" data-testid="automations-status-dot" data-status="expiring_soon"></span>
+        </button>
+      </div>
+
+      <div class="agy-sidebar-spacer"></div>
+
+      <div class="agy-sidebar-footer">
+        <div class="agy-mode-toggle" aria-label="Preview mode">
+          <button type="button" class="agy-mode-chip is-active" data-action="switch-mode" data-mode="list">Populated</button>
+          <button type="button" class="agy-mode-chip" data-action="switch-mode" data-mode="empty">02_empty</button>
+          <button type="button" class="agy-mode-chip" data-action="switch-mode" data-mode="create">+ New</button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Inset Automations Surface: geo[781] (257, 40, 1564, 935) -->
+    <main class="agy-main-frame">
+      <div class="agy-automations-view" data-testid="sidecars-view" data-sidecar-type="automation">
+        <div data-role="automations-mount" class="agy-scroll-area"></div>
+      </div>
+    </main>
+  </div>
+
+  <div data-role="toast" class="agy-toast" role="status" aria-live="polite"></div>
+  <script src="./automations.js"></script>
+</body>
+</html>

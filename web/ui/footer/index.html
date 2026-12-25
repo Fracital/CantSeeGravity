@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Antigravity - Workbench Status Bar &amp; Footer</title>
+	<link rel="stylesheet" href="css/compiled_tailwind.css">
+	<link rel="stylesheet" href="css/jetbox.css">
+	<link rel="stylesheet" href="css/live.css">
+	<link rel="stylesheet" href="footer_append.css">
+</head>
+<body data-agy-theme="stock-dark" data-agy-font="inter">
+	<div id="csg-workbench-footer-root" class="csg-footer-root">
+		<!-- Announcements & Banner Stack (parity/dom/geometry.json[792..816]) -->
+		<section id="csg-footer-announcements" class="csg-footer-announcements" aria-label="Announcements and tips">
+			<div
+				id="holiday-hat-card-wrapper"
+				class="csg-holiday-card"
+				role="region"
+				aria-label="Holiday reset gift"
+				data-provenance="CAPTURED"
+			>
+				<div class="csg-holiday-icon" aria-hidden="true">
+					<svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+						<path d="M3 7h10v6H3V7zm5-4v10M2 5h12v2H2V5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+					</svg>
+				</div>
+				<div id="holiday-hat-card-title" class="csg-holiday-title">A holiday reset, on us</div>
+				<div id="holiday-hat-card-subtitle" class="csg-holiday-subtitle">Your Gemini usage limits have been reset!</div>
+				<button
+					type="button"
+					id="holiday-hat-dismiss"
+					class="csg-holiday-dismiss"
+					aria-label="Hide holiday hat"
+				>x</button>
+				<button type="button" id="holiday-hat-got-it" class="csg-holiday-got-it">Got it</button>
+			</div>
+
+			<!-- Connection / Language Server Error Banner (parity/screenshots/00_live_antigravity_main.png) -->
+			<div
+				id="sidecar-error-banner"
+				class="csg-banner-row"
+				role="status"
+				aria-live="polite"
+				data-tone="warning"
+				data-provenance="CAPTURED"
+				hidden
+			>
+				<span id="sidecar-error-banner-text">Lost connection to the language server. Agent features may not work.</span>
+			</div>
+
+			<!-- Workspace Trust Restricted Banner (main.js:L20493-20494) -->
+			<div
+				id="workspace-trust-restricted-banner"
+				class="csg-banner-row"
+				role="status"
+				aria-live="polite"
+				data-provenance="DESIGN"
+				hidden
+			>
+				<span id="workspace-trust-banner-text">Restricted workspace mode. Trust this workspace to run tools.</span>
+				<button type="button" id="workspace-trust-banner-trust-btn" class="csg-btn-xs">Trust Workspace</button>
+				<span id="workspace-trust-banner-error" role="alert"></span>
+			</div>
+
+			<!-- Banked Reset Success Banner (main.js:L15175) -->
+			<div
+				id="banked-reset-success-banner"
+				class="csg-banner-row"
+				role="status"
+				data-tone="success"
+				data-provenance="DESIGN"
+				hidden
+			>
+				<span>Banked quota reset applied to your primary account.</span>
+				<button
+					type="button"
+					id="banked-reset-success-banner-dismiss"
+					class="csg-icon-btn-sm"
+					aria-label="Dismiss reset banner"
+				>x</button>
+			</div>
+		</section>
+
+		<!-- Workspace & Environment Context Bar (geometry.json[824..846]) -->
+		<div id="csg-workspace-context-bar" class="csg-workspace-context-bar" data-provenance="CAPTURED">
+			<button type="button" id="project-selector-trigger" class="csg-project-btn" aria-label="Select project, current: cantseegravity">
+				<span id="project-selector-trigger-badge" class="csg-project-badge" data-badge-icon="local" aria-hidden="true">
+					<svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+						<path d="M2 4.5h4.5l1.5 1.5H14v6.5H2V4.5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+					</svg>
+				</span>
+				<span>cantseegravity</span>
+			</button>
+			<button type="button" id="environment-selector-trigger" class="csg-env-btn" aria-label="Select Environment">
+				<span>Local Checkout</span>
+			</button>
+			<span id="branch-list-status" class="csg-branch-status">main</span>
+		</div>
+
+		<!-- Composer Footer (geometry.json[856..881]) -->
+		<div id="agy-composer-footer" class="csg-composer-footer agy-composer-footer" data-provenance="CAPTURED">
+			<button type="button" id="composer-add-context-btn" class="csg-add-ctx-btn" aria-label="Add Context">+</button>
+			<button
+				type="button"
+				id="composer-model-selector"
+				class="csg-model-btn"
+				aria-label="Select model, current: Orchestrator Gemini Neon Medium"
+			>
+				<span id="composer-model-label" class="csg-model-label">Orchestrator Gemini Neon Medium</span>
+			</button>
+			<button
+				type="button"
+				id="composer-mode-selector"
+				class="csg-mode-btn"
+				aria-label="Agent permissions preset selector, current: Turbo"
+			>
+				<span id="composer-mode-label" class="csg-mode-label">Turbo</span>
+			</button>
+			<button type="button" id="composer-send-button" class="csg-send-btn agy-send-button" aria-label="Send message">
+				<svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+					<path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+				</svg>
+			</button>
+		</div>
+
+		<!-- Data-Driven Workbench Status Bar -->
+		<footer id="csg-workbench-statusbar" class="csg-statusbar" role="contentinfo" aria-label="Workbench status bar"></footer>
+
+		<!-- Bottom Sticky Shelves (main.js:L20208) -->
+		<div id="bottom-sticky-shelves" class="csg-sticky-shelves" data-provenance="DESIGN" hidden></div>
+
+		<!-- Bottom-Right Toast Viewport (main.js:L19899-L19906) -->
+		<div
+			id="toast-viewport"
+			class="csg-toast-viewport toast-viewport"
+			aria-label="Notifications"
+			data-provenance="DESIGN"
+		>
+			<div id="toast-notification" class="csg-toast-item toast-root agy-toast surface-glass" role="status" aria-live="polite">
+				<span class="csg-toast-title">Ready</span>
+				<button type="button" id="toast-notification-dismiss" class="csg-toast-dismiss" aria-label="Dismiss notification">x</button>
+				<button type="button" id="toast-notification-action" class="csg-toast-action">View Usage</button>
+			</div>
+		</div>
+
+		<!-- Bottom Terminal Panel (main.js:L19736, L22924-23056) -->
+		<section id="bottom-terminal-panel" class="csg-bottom-terminal" data-provenance="DESIGN" hidden>
+			<div id="bottom-terminal-panel-resize-handle" class="csg-terminal-resize-handle"></div>
+			<div class="csg-terminal-header">
+				<span id="bottom-terminal-panel-title">Terminal</span>
+				<button type="button" id="bottom-terminal-panel-active-shell" class="csg-btn-xs">bash</button>
+			</div>
+		</section>
+
+		<!-- Bottom Sheet (main.js:L5715, L7558-7560) -->
+		<div id="bottom-sheet" class="csg-bottom-sheet" data-provenance="DESIGN" hidden>
+			<div id="bottom-sheet-grabber" class="csg-sheet-grabber"></div>
+		</div>
+
+		<!-- View Usage Popover hosting @infra csg_usage_render_html() / csg_usage_render_json() -->
+		<aside class="csg-usage-popover" data-role="usage-popover" role="dialog" aria-label="View Usage" hidden>
+			<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+				<strong style="font-size:13px">View Usage &amp; Model Quota</strong>
+				<button type="button" data-role="usage-popover-close" class="csg-icon-btn-sm" aria-label="Close usage view">x</button>
+			</div>
+			<div data-role="usage-popover-body" style="font-size:12px;color:var(--muted-foreground)">
+				Awaiting live readout from csg_usage_render_json() / csg_usage_render_html().
+			</div>
+		</aside>
+	</div>
+
+	<script src="footer.js"></script>
+</body>
+</html>

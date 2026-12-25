@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Antigravity - IPC, Notifications, Mic &amp; Local Storage Surfaces</title>
+  <link rel="stylesheet" href="./ipc_surfaces.css" />
+</head>
+<body data-agy-theme="dark">
+  <!--
+    DESIGN panels below (Desktop Mic & Local Storage Inspector) were NOT mounted
+    in parity/dom/live_dom.json or parity/dom/geometry.json (idle Home capture).
+    They are explicitly marked data-parity-origin="DESIGN" and bind to the real
+    preload.js / ipcHandlers.js channels (desktopMic, nativeStorage, nativeNotifications).
+  -->
+  <main class="ipc-harness-shell" id="ipc-surfaces-root">
+    <section class="ipc-panel" id="mic-permission-panel" data-parity-origin="DESIGN"
+             aria-label="Desktop Microphone Access">
+      <div class="ipc-panel-header">
+        <h2 class="ipc-panel-title">Desktop Microphone Bridge (<code>window.desktopMic</code>)</h2>
+        <span class="ipc-badge ipc-badge--unknown" id="mic-status-badge"
+              data-testid="mic-status-badge">unknown</span>
+      </div>
+      <p class="toast-description">
+        Channels: <code>mic:get-access-status</code>, <code>mic:request-access</code>,
+        <code>mic:open-system-preferences</code> (grounded in <code>parity/reverse/asar/dist/preload.js</code> L350-L353 &amp; <code>ipcHandlers.js</code> L369-L429).
+      </p>
+      <div class="toast-actions">
+        <button type="button" class="toast-btn toast-btn--primary" id="btn-mic-request">
+          Request Microphone Access
+        </button>
+        <button type="button" class="toast-btn toast-btn--secondary" id="btn-mic-prefs">
+          Open System Preferences
+        </button>
+      </div>
+    </section>
+
+    <section class="ipc-panel" id="native-storage-panel" data-parity-origin="DESIGN"
+             aria-label="Native Persistent Storage">
+      <div class="ipc-panel-header">
+        <h2 class="ipc-panel-title">Native Storage Bridge (<code>window.nativeStorage</code>)</h2>
+        <span class="ipc-badge" id="storage-quota-badge" data-testid="storage-quota-badge">
+          app_storage.json · 0 B
+        </span>
+      </div>
+      <p class="toast-description">
+        Channels: <code>storage:get-items</code>, <code>storage:get-items-sync</code>,
+        <code>storage:update-items</code>, <code>storage:changed</code>
+        (grounded in <code>preload.js</code> L46-L56, <code>ipcHandlers.js</code> L431-L443, <code>storage.js</code>).
+      </p>
+      <div class="ipc-kv-list" id="storage-kv-list" data-testid="storage-kv-list">
+        <div class="ipc-kv-row">
+          <span class="ipc-kv-key">jetski.developer.customFlagOverrides</span>
+          <span class="ipc-kv-val">{}</span>
+        </div>
+      </div>
+      <div class="toast-actions">
+        <button type="button" class="toast-btn toast-btn--secondary" id="btn-storage-refresh">
+          Refresh Items
+        </button>
+        <button type="button" class="toast-btn toast-btn--secondary" id="btn-toast-demo">
+          Send Test Notification
+        </button>
+        <button type="button" class="toast-btn toast-btn--secondary" id="btn-notif-prefs">
+          Notification Preferences
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!--
+    VERBATIM TOAST VIEWPORT & ITEMS
+    Grounded in parity/reverse/bundles/main.js L19885-L19909 and
+    parity/css/stylesheets/compiled_tailwind.css (.toast-viewport, .toast-root, .agy-toast, .surface-glass).
+  -->
+  <div id="toast-viewport"
+       class="toast-viewport"
+       tabindex="-1"
+       role="region"
+       aria-live="polite"
+       aria-atomic="false"
+       aria-relevant="additions text"
+       aria-label="Notifications"
+       style="--nux-offset: 0px; --toast-frontmost-height: 92px;">
+
+    <!-- UI anchor: data-testid="toast-notification" (ipc-storage-0133..0135, main.js L19899-L19904) -->
+    <div class="toast-root agy-toast surface-glass"
+         role="dialog"
+         tabindex="0"
+         aria-modal="false"
+         data-testid="toast-notification"
+         data-notification-tag="agent-complete"
+         data-swipe-direction="right"
+         style="--toast-index: 0; --toast-offset-y: 0px; --toast-height: 92px;">
+      <div id="toast-notification-content" class="toast-content toast-content--avatar-overflow">
+        <div class="toast-row">
+          <div data-testid="toast-notification-agent-avatar" class="toast-agent-avatar" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5" />
+            </svg>
+          </div>
+          <div class="toast-body-col">
+            <div class="toast-header-row">
+              <div id="toast-notification-title" class="toast-title">Agent finished running checks</div>
+              <button type="button"
+                      class="toast-close"
+                      aria-label="Dismiss notification"
+                      data-testid="toast-notification-dismiss">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                </svg>
+              </button>
+            </div>
+            <p id="toast-notification-desc" class="toast-description">All parity checks completed with 0 errors.</p>
+            <span class="toast-workspace-uri">cantseegravity</span>
+          </div>
+        </div>
+        <div class="toast-actions">
+          <button type="button" class="toast-btn toast-btn--secondary"
+                  data-testid="toast-notification-action">Open</button>
+          <button type="button" class="toast-btn toast-btn--secondary"
+                  data-testid="toast-notification-secondary-action">View Diff</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- UI anchor: data-testid="toast-permission" (ipc-storage-0136, main.js L19897-L19899) -->
+    <div class="toast-root agy-toast surface-glass"
+         role="alertdialog"
+         tabindex="0"
+         aria-modal="false"
+         data-testid="toast-permission"
+         data-permission-id="toast-permission"
+         style="--toast-index: 1; --toast-offset-y: 92px; --toast-height: 92px;">
+      <div class="toast-content" data-behind>
+        <div class="toast-body-col">
+          <div id="toast-permission-title" class="toast-title">Allow microphone access?</div>
+          <p id="toast-permission-desc" class="toast-description">Voice input requires OS microphone permission.</p>
+        </div>
+        <div class="toast-actions">
+          <button type="button" class="toast-btn toast-btn--primary"
+                  data-testid="toast-permission-allow">Allow</button>
+          <button type="button" class="toast-btn toast-btn--secondary"
+                  data-testid="toast-permission-deny">Don't Allow</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NUX bottom-right toast (main.js L19833-L19834, hidden until active) -->
+  <div id="nux-toast"
+       class="nux-toast"
+       role="status"
+       aria-live="polite"
+       hidden>
+    <div class="toast-content">
+      <div class="toast-title">Plan updated</div>
+      <p class="toast-description">Your workspace settings and quotas are synced.</p>
+    </div>
+  </div>
+
+  <script src="./ipc_bridge.js"></script>
+</body>
+</html>

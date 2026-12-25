@@ -1,0 +1,501 @@
+/*
+ * Hand-written CSS for CantSeeGravity Mods & Patch Separation + Kali Security surfaces.
+ * Grounded in dark-mode tokens from parity/css/custom_properties.json and
+ * seasonal overlay rules from parity/css/stylesheets/live.css:L2107-L2150.
+ * Zero Tailwind CLI, zero PostCSS, zero bundler.
+ */
+
+:root {
+  --background: #070708;
+  --foreground: #FFFFFF;
+  --sidebar: #111114;
+  --shell: #111114;
+  --card: #131317;
+  --card-border: rgb(255 255 255 / 0.08);
+  --border: rgb(255 255 255 / 0.06);
+  --muted: rgb(255 255 255 / 0.042);
+  --muted-foreground: #87888F;
+  --secondary: rgb(255 255 255 / 0.075);
+  --secondary-foreground: #BCBDC6;
+  --primary: #2F71E3;
+  --primary-foreground: #FFFFFF;
+  --error: #de5555;
+  --warning: #f3c949;
+  --success: #7aae66;
+  --link: #6a9fcb;
+  --scrim: rgb(0 0 0 / 0.64);
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --snow-ridge-top: -8px;
+  --snow-dismiss-top: -97px;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  min-height: 100vh;
+}
+
+.csg-mods-shell {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 20px 24px 48px;
+}
+
+.csg-mods-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  background: var(--sidebar);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+}
+
+.csg-mods-title-wrap h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.csg-mods-subtitle {
+  margin: 4px 0 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.csg-mods-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.csg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border: 1px solid var(--card-border);
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+}
+
+.csg-pill.is-stock {
+  border-color: rgb(122 174 102 / 0.45);
+  background: rgb(122 174 102 / 0.14);
+  color: var(--success);
+}
+
+.csg-pill.is-modded {
+  border-color: rgb(47 113 227 / 0.55);
+  background: rgb(47 113 227 / 0.16);
+  color: #8ab4ff;
+}
+
+.csg-pill.is-design {
+  border-color: rgb(243 201 73 / 0.45);
+  background: rgb(243 201 73 / 0.12);
+  color: var(--warning);
+}
+
+.csg-pill.is-conflict {
+  border-color: rgb(222 85 85 / 0.55);
+  background: rgb(222 85 85 / 0.16);
+  color: var(--error);
+}
+
+.csg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+  background: var(--secondary);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.csg-btn:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.csg-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.csg-btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.csg-btn-primary:hover {
+  background: #2562cc;
+}
+
+.csg-btn-danger {
+  background: rgb(222 85 85 / 0.16);
+  border-color: rgb(222 85 85 / 0.5);
+  color: #ff9c9c;
+}
+
+.csg-btn-danger:hover {
+  background: rgb(222 85 85 / 0.28);
+}
+
+.csg-btn-icon {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
+.csg-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+}
+
+.csg-tab {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--secondary-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.csg-tab:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.csg-tab.is-active {
+  background: var(--card);
+  border-color: var(--card-border);
+  color: var(--foreground);
+}
+
+.csg-notice {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  color: var(--secondary-foreground);
+  font-size: 12px;
+}
+
+.csg-notice strong {
+  color: var(--foreground);
+}
+
+.csg-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0 12px;
+}
+
+.csg-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.csg-chip {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  color: var(--secondary-foreground);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.csg-chip.is-active {
+  background: rgb(47 113 227 / 0.2);
+  border-color: var(--primary);
+  color: var(--foreground);
+}
+
+.csg-search {
+  height: 32px;
+  min-width: 240px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 12px;
+}
+
+.csg-search::placeholder {
+  color: var(--muted-foreground);
+}
+
+.csg-mod-table {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.csg-mod-card {
+  display: grid;
+  grid-template-columns: 72px minmax(180px, 1.1fr) minmax(240px, 1.8fr) minmax(200px, 1.2fr) 128px;
+  gap: 14px;
+  align-items: start;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+}
+
+.csg-mod-card.is-enabled {
+  border-color: rgb(47 113 227 / 0.5);
+}
+
+.csg-mod-card.has-conflict {
+  border-color: rgb(222 85 85 / 0.65);
+}
+
+.csg-priority-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.csg-priority-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.csg-priority-btns {
+  display: flex;
+  gap: 4px;
+}
+
+.csg-mod-key {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.csg-mod-meta {
+  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.csg-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  color: var(--link);
+  word-break: break-word;
+}
+
+.csg-mod-desc {
+  color: var(--secondary-foreground);
+  font-size: 12px;
+  margin: 0 0 6px;
+}
+
+.csg-mod-field {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  margin: 2px 0;
+}
+
+.csg-mod-field strong {
+  color: var(--secondary-foreground);
+}
+
+.csg-toggle-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.csg-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--secondary-foreground);
+}
+
+.csg-switch input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+/*
+ * Mod-layer scoped seasonal overlay styles grounded in:
+ *   parity/css/stylesheets/live.css:L2107-L2150
+ * Strictly scoped under .csg-mod-layer so stock theme is never polluted.
+ */
+.csg-mod-layer [data-testid="holiday-snow-overlay"],
+.csg-mod-layer .holiday-snow-overlay {
+  contain: layout style;
+  isolation: isolate;
+  z-index: 2;
+  pointer-events: none;
+  position: relative;
+  min-height: 124px;
+  border-radius: 10px;
+  border: 1px dashed rgb(106 159 203 / 0.45);
+  background: linear-gradient(180deg, rgb(47 113 227 / 0.08), transparent);
+}
+
+.csg-mod-layer [data-testid="holiday-snow-overlay"] > canvas {
+  will-change: transform;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+.csg-mod-layer [data-testid="holiday-frost-overlay"],
+.csg-mod-layer .holiday-frost-overlay {
+  contain: strict;
+  isolation: isolate;
+  z-index: 0;
+  pointer-events: none;
+  will-change: transform;
+  transform: translateZ(0);
+  position: relative;
+  min-height: 96px;
+  border-radius: 10px;
+  border: 1px dashed rgb(255 255 255 / 0.22);
+  background: rgb(255 255 255 / 0.03);
+}
+
+.csg-seasonal-grid,
+.csg-kali-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.csg-panel-card {
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+}
+
+.csg-panel-card h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.csg-anchor-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.csg-anchor-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--muted);
+  font-size: 11px;
+}
+
+.csg-kali-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  font-size: 11px;
+}
+
+.csg-kali-table th,
+.csg-kali-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.csg-kali-table th {
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+
+.csg-diff-box {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  background: #0b0b0e;
+  border: 1px solid var(--border);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  white-space: pre;
+  overflow-x: auto;
+  color: var(--secondary-foreground);
+}
+
+.csg-scope-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.csg-scope-result {
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+@media (max-width: 1024px) {
+  .csg-mod-card {
+    grid-template-columns: 1fr;
+  }
+  .csg-seasonal-grid,
+  .csg-kali-grid {
+    grid-template-columns: 1fr;
+  }
+}

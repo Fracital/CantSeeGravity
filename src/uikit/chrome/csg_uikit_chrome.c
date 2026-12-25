@@ -196,7 +196,24 @@ static const csg_uikit_node_t k_chrome_nodes[] = {
 	  1763.0f, 6.0f, 28.0f, 28.0f, CSG_CHROME_EV_WINDOW_MAXIMIZE, CSG_CHROME_EVMASK_CLICK },
 	{ CSG_CHROME_NODE_BTN_WIN_CLOSE, CSG_CHROME_NODE_CUSTOM_WIN_CONTROLS, "button",
 	  "window-control-close", "", "",
-	  1793.0f, 6.0f, 28.0f, 28.0f, CSG_CHROME_EV_WINDOW_CLOSE, CSG_CHROME_EVMASK_CLICK }
+	  1793.0f, 6.0f, 28.0f, 28.0f, CSG_CHROME_EV_WINDOW_CLOSE, CSG_CHROME_EVMASK_CLICK },
+	/* Drop-in SSR helper nodes from tabstrip_wincontrols.mjs and threads_ribbon.mjs */
+	{ CSG_CHROME_NODE_NAV_BACK_BTN, CSG_CHROME_NODE_TOP_LEFT_CLUSTER, "button",
+	  "nav-back-button", "", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_CHROME_NODE_HEADER_NAV_BACK, CSG_CHROME_NODE_TOP_LEFT_CLUSTER, "button",
+	  "header-nav-back", "", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_CHROME_NODE_NAV_FORWARD_BTN, CSG_CHROME_NODE_TOP_LEFT_CLUSTER, "button",
+	  "nav-forward-button", "", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_CHROME_NODE_HEADER_NAV_FORWARD, CSG_CHROME_NODE_TOP_LEFT_CLUSTER, "button",
+	  "header-nav-forward", "", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_CHROME_NODE_TAB_CLOSE_BTN, CSG_CHROME_NODE_ROOT, "button",
+	  "close-tab", "agy-tab-close", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_CHROME_NODE_FX_BG_HOST, CSG_CHROME_NODE_ROOT, "div",
+	  "agy-fx-bg-host", "", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_CHROME_NODE_FX_BG_CANVAS, CSG_CHROME_NODE_FX_BG_HOST, "canvas",
+	  "agy-fx-bg-canvas", "agy-fx-bg-canvas", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_CHROME_NODE_FX_BG_DIM, CSG_CHROME_NODE_FX_BG_HOST, "div",
+	  "agy-fx-bg-dim", "", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 }
 };
 
 /*

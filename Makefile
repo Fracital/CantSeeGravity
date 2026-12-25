@@ -73,6 +73,7 @@ wasm:
 		-DCSG_WASM=1 -Isrc $(WASM_EXPORTS) \
 		-o $(WASM_OUT) $(WASM_SOURCES)
 	cp web/styles.css web/csg_runtime.js dist/web/
+	if [ -f web/ui/motion/holiday_snow.js ]; then cp web/ui/motion/holiday_snow.js dist/web/; fi
 	if [ -f web/ui/shell/build_shell.mjs ] && [ -f web/ui/assets/manifest.json ]; then \
 		node web/ui/shell/build_shell.mjs >/dev/null; \
 	fi

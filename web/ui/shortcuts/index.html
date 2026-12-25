@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Antigravity - Command Palette &amp; Keyboard Shortcuts</title>
+  <link rel="stylesheet" href="./palette.css">
+</head>
+<body data-agy-theme="dark">
+  <header class="csg-demo-bar">
+    <div style="display:flex;align-items:center;gap:0.5rem;">
+      <strong>Antigravity Shortcuts &amp; FastPick Surface</strong>
+      <button type="button" class="csg-demo-btn" data-demo-btn="convo" aria-label="Search Conversations">
+        <span>Search Conversations</span>
+        <kbd class="agy-shortcut-keycap">Ctrl+K</kbd>
+      </button>
+      <button type="button" class="csg-demo-btn" data-demo-btn="cmd" aria-label="Open Command Palette">
+        <span>Command Palette</span>
+        <kbd class="agy-shortcut-keycap">Ctrl+Shift+P</kbd>
+      </button>
+      <button type="button" class="csg-demo-btn" data-demo-btn="new" aria-label="New Conversation">
+        <span>New Conversation</span>
+        <kbd class="agy-shortcut-keycap agy-sidebar-shortcut-hint">Ctrl+Shift+O</kbd>
+      </button>
+      <button type="button" class="csg-demo-btn" data-demo-btn="overlay" aria-label="Open Keyboard Shortcuts">
+        <span>Keyboard Shortcuts</span>
+        <kbd class="agy-shortcut-keycap">Ctrl+Shift+/</kbd>
+      </button>
+    </div>
+  </header>
+
+  <main class="csg-demo-log">
+    <div>Last dispatched action (wired to captured routes / IPC channels):</div>
+    <pre data-demo-log>Press Ctrl+K, Ctrl+Shift+P, Ctrl+P, Ctrl+Shift+/, or click a button above.</pre>
+  </main>
+
+  <!-- FastPick Command Palette Modal (matches parity/screenshots/07_search_modal.png & 07_search_modal.json) -->
+  <div id="csg-fastpick-backdrop" class="agy-fastpick-backdrop">
+    <div id="csg-fastpick-dialog" class="agy-fastpick-dialog outline-none" role="dialog" aria-modal="true" aria-label="Command Palette">
+      <div id="csg-fastpick" class="agy-fastpick surface-glass">
+        <div id="csg-fastpick-header" class="agy-fastpick-header">
+          <div class="agy-fastpick-prefix-wrap">
+            <button id="csg-fastpick-prefix" type="button" class="agy-fastpick-prefix-btn">
+              <span data-fastpick-prefix-label>Conversations</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M6 9l6 6 6-6"></path>
+              </svg>
+            </button>
+            <div class="agy-fastpick-prefix-menu" data-fastpick-prefix-menu hidden></div>
+          </div>
+
+          <div id="csg-fastpick-input-wrap" class="agy-fastpick-input-wrap">
+            <input
+              id="csg-fastpick-input"
+              type="text"
+              class="agy-fastpick-input"
+              data-autofocus="true"
+              placeholder="Search for conversations..."
+              spellcheck="false"
+              autocorrect="off"
+              autocapitalize="off"
+              autocomplete="off"
+            >
+          </div>
+
+          <button id="csg-fastpick-filter" type="button" class="agy-fastpick-filter-btn" aria-label="Sort and filter conversations" title="Sort and filter conversations">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M3 6h18M6 12h12M10 18h4"></path>
+            </svg>
+          </button>
+        </div>
+
+        <div id="csg-fastpick-body" class="agy-fastpick-body">
+          <div id="csg-fastpick-listbox" class="agy-fastpick-listbox" role="listbox">
+            <div id="csg-fastpick-group-0" class="agy-fastpick-group" role="group">
+              <div id="csg-fastpick-show-more" class="agy-fastpick-show-more" role="option" hidden>Show more...</div>
+            </div>
+            <div id="csg-fastpick-empty" class="agy-fastpick-empty" hidden><p>No results found</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts Overlay (Ctrl+Shift+/ or Opt+Cmd+/) -->
+  <div id="csg-shortcuts-overlay" class="agy-shortcuts-overlay" hidden>
+    <div id="csg-shortcuts-modal" class="agy-shortcuts-modal" role="dialog" aria-modal="true" aria-label="Keyboard Shortcuts">
+      <div class="agy-shortcuts-modal-header">
+        <h2>Keyboard Shortcuts</h2>
+        <button id="csg-shortcuts-close" type="button" class="csg-demo-btn">Esc</button>
+      </div>
+      <div class="agy-shortcuts-modal-list" data-shortcuts-overlay-list></div>
+    </div>
+  </div>
+
+  <script src="./shortcuts_dispatcher.js"></script>
+  <script>
+    (function () {
+      var logEl = document.querySelector("[data-demo-log]");
+      var controller = new window.CsgShortcutsController({
+        onAction: function (detail) {
+          logEl.textContent = JSON.stringify(detail, null, 2);
+        }
+      });
+      controller.mount(document);
+      controller.openPalette("Conversations");
+
+      document.querySelector("[data-demo-btn='convo']").addEventListener("click", function () {
+        controller.openPalette("Conversations");
+      });
+      document.querySelector("[data-demo-btn='cmd']").addEventListener("click", function () {
+        controller.openPalette("Commands");
+      });
+      document.querySelector("[data-demo-btn='new']").addEventListener("click", function () {
+        controller.dispatchAction("openNewConversation");
+      });
+      document.querySelector("[data-demo-btn='overlay']").addEventListener("click", function () {
+        controller.toggleShortcutsOverlay();
+      });
+    })();
+  </script>
+</body>
+</html>

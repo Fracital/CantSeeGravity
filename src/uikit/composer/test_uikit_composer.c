@@ -123,6 +123,13 @@ int main(void) {
 	csg_uikit_composer_snow_set_hat(&snow, false);
 	assert(snow.seasonal_hat == false);
 
+	/* Scope (folder/branch) header shows ONLY on new_conversation with no active conversation */
+	assert(csg_uikit_composer_show_scope_header(CSG_COMPOSER_VIEW_HOME, false) == false);
+	assert(csg_uikit_composer_show_scope_header(CSG_COMPOSER_VIEW_NEW_CONVERSATION, false) == true);
+	assert(csg_uikit_composer_show_scope_header(CSG_COMPOSER_VIEW_NEW_CONVERSATION, true) == false);
+	assert(csg_uikit_composer_show_scope_header(CSG_COMPOSER_VIEW_CONVERSATION, false) == false);
+	assert(csg_uikit_composer_show_scope_header(CSG_COMPOSER_VIEW_CONVERSATION, true) == false);
+
 	printf("[test_uikit_composer] PASS: nodes=%zu tokens=%zu events=%zu menus=%zu patch=%uB snow_flakes=%u allocs=0\n",
 	       surf->node_count, surf->token_count, surf->event_count, desc->menu_count,
 	       patch_bytes, packed);

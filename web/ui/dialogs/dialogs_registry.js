@@ -1,0 +1,553 @@
+/*
+ * Data-driven Antigravity Overlay Registry & Controller.
+ * Adding a new dialog, popover, sheet, drawer, toast, or tooltip is a pure
+ * data entry in OVERLAY_REGISTRY.
+ *
+ * Grounded in parity/reverse/bundles/main.js, parity/dom/menus/diffs/*.json,
+ * parity/dom/geometry.json, and parity/css/computed_styles.json.
+ */
+
+export const OVERLAY_LAYERS = Object.freeze({
+  SIDEBAR_BACKDROP: 40,
+  SIDEBAR_DRAWER: 50,
+  SHEET_BACKDROP: 4000,
+  SHEET_VIEWPORT: 4001,
+  MODAL: 5000,
+  QUICK_INPUT: 5050,
+  POPOVER: 6000,
+  WEBVIEW_CARD: 6000,
+  TOAST: 7000,
+  TOOLTIP: 8000,
+});
+
+export const SETTINGS_MODAL_REF = Object.freeze({
+  id: "settings-modal",
+  owner: "@ui-settings",
+  zIndex: OVERLAY_LAYERS.MODAL,
+  backdropRect: { x: 0, y: 0, w: 1829, h: 983 },
+  dialogRect: { x: 403, y: 98, w: 1024, h: 786 },
+  closeRect: { x: 1382, y: 115, w: 28, h: 28 },
+  searchRect: { x: 413, y: 112, w: 206, h: 30 },
+  route: "/settings",
+  source: "parity/dom/menus/diffs/08_settings_modal.json",
+});
+
+export const OVERLAY_REGISTRY = Object.freeze([
+  Object.freeze({
+    id: "modal-dialog-standard",
+    kind: "dialog",
+    title: "Modal Dialog",
+    triggerId: "trigger-modal-standard",
+    layer: "MODAL",
+    zIndex: OVERLAY_LAYERS.MODAL,
+    backdropZ: OVERLAY_LAYERS.MODAL,
+    modal: true,
+    focusTrap: true,
+    dismiss: Object.freeze({ escape: true, outsidePress: true, closeButton: true }),
+    rect: Object.freeze({ x: 658, y: 311, w: 512, h: 360 }), // DESIGN centered max-w-lg
+    routeOrAction: "dialog:standard:open",
+    source: "parity/reverse/bundles/main.js@4082600 (ZI)",
+  }),
+  Object.freeze({
+    id: "confirm-alert-dialog",
+    kind: "alertdialog",
+    title: "Delete Voice Recordings",
+    triggerId: "trigger-confirm-alert",
+    layer: "MODAL",
+    zIndex: OVERLAY_LAYERS.MODAL,
+    backdropZ: OVERLAY_LAYERS.MODAL,
+    modal: true,
+    focusTrap: true,
+    dismiss: Object.freeze({ escape: true, outsidePress: true, closeButton: true }),
+    rect: Object.freeze({ x: 690, y: 391, w: 448, h: 200 }), // DESIGN centered max-w-md
+    routeOrAction: "dialog:confirm:delete",
+    source: "parity/reverse/bundles/main.js@7173961 (voice-delete-recordings-modal)",
+  }),
+  Object.freeze({
+    id: "confirm-delete-conversation",
+    kind: "alertdialog",
+    title: "Delete Conversation",
+    triggerId: "trigger-delete-conversation",
+    layer: "MODAL",
+    zIndex: OVERLAY_LAYERS.MODAL,
+    backdropZ: OVERLAY_LAYERS.MODAL,
+    modal: true,
+    focusTrap: true,
+    dismiss: Object.freeze({ escape: true, outsidePress: true, closeButton: true }),
+    rect: Object.freeze({ x: 690, y: 391, w: 448, h: 200 }), // DESIGN centered max-w-md
+    routeOrAction: "conversation:delete",
+    source: "parity/reverse/bundles/main.js@10157425 (confirm-delete-conversation)",
+  }),
+  Object.freeze({
+    id: "confirm-archive-conversation",
+    kind: "alertdialog",
+    title: "Archive Conversation",
+    triggerId: "trigger-archive-conversation",
+    layer: "MODAL",
+    zIndex: OVERLAY_LAYERS.MODAL,
+    backdropZ: OVERLAY_LAYERS.MODAL,
+    modal: true,
+    focusTrap: true,
+    dismiss: Object.freeze({ escape: true, outsidePress: true, closeButton: true }),
+    rect: Object.freeze({ x: 690, y: 391, w: 448, h: 200 }), // DESIGN centered max-w-md
+    routeOrAction: "conversation:archive",
+    source: "parity/reverse/bundles/main.js@10156585 (confirm-archive-conversation)",
+  }),
+  Object.freeze({
+    id: "rename-conversation-dialog",
+    kind: "dialog",
+    title: "Rename Conversation",
+    triggerId: "trigger-rename-conversation",
+    layer: "MODAL",
+    zIndex: OVERLAY_LAYERS.MODAL,
+    backdropZ: OVERLAY_LAYERS.MODAL,
+    modal: true,
+    focusTrap: true,
+    dismiss: Object.freeze({ escape: true, outsidePress: true, closeButton: true }),
+    rect: Object.freeze({ x: 690, y: 391, w: 448, h: 200 }), // DESIGN centered max-w-md
+    routeOrAction: "conversation:rename",
+    source: "parity/reverse/bundles/main.js@10225225 (rename-conversation-input)",
+  }),
+  Object.freeze({
+    id: "ssh-connect-dialog",
+    kind: "dialog",
+    title: "Connect via SSH",
+    triggerId: "trigger-ssh-connect",
+    layer: "MODAL",
+    zIndex: OVERLAY_LAYERS.MODAL,
+    backdropZ: OVERLAY_LAYERS.MODAL,
+    modal: true,
+    focusTrap: true,
+    dismiss: Object.freeze({ escape: true, outsidePress: true, closeButton: true }),
+    rect: Object.freeze({ x: 658, y: 311, w: 512, h: 320 }), // DESIGN centered max-w-lg
+    routeOrAction: "ssh:connect",
+    source: "parity/reverse/bundles/main.js@9923334 (ssh-connect-dialog)",
+  }),
+  Object.freeze({
+    id: "permissions-form-dialog",
+    kind: "dialog",
+    title: "Declared Permissions",
+    triggerId: "trigger-permissions-dialog",
+    layer: "MODAL",
+    zIndex: OVERLAY_LAYERS.MODAL,
+    backdropZ: OVERLAY_LAYERS.MODAL,
+    modal: true,
+    focusTrap: true,
+    dismiss: Object.freeze({ escape: true, outsidePress: true, closeButton: true }),
+    rect: Object.freeze({ x: 594, y: 271, w: 640, h: 440 }), // DESIGN centered max-w-[640px]
+    routeOrAction: "/plugins",
+    source: "parity/reverse/bundles/main.js@9150658 (declared-permissions-dialog)",
+  }),
+  Object.freeze({
+    id: "media-lightbox-modal",
+    kind: "dialog",
+    title: "Media Preview",
+    triggerId: "trigger-media-lightbox",
+    layer: "MODAL",
+    zIndex: OVERLAY_LAYERS.MODAL,
+    backdropZ: OVERLAY_LAYERS.MODAL,
+    modal: true,
+    focusTrap: true,
+    dismiss: Object.freeze({ escape: true, outsidePress: true, closeButton: true }),
+    rect: Object.freeze({ x: 214, y: 98, w: 1400, h: 786 }), // DESIGN lightbox
+    routeOrAction: "dialog:media:preview",
+    source: "parity/reverse/bundles/main.js@4095997 (media-modal)",
+  }),
+  Object.freeze({
+    id: "search-quick-input-modal",
+    kind: "dialog",
+    title: "Search Conversations",
+    triggerId: "trigger-search-modal",
+    layer: "QUICK_INPUT",
+    zIndex: OVERLAY_LAYERS.QUICK_INPUT,
+    backdropZ: OVERLAY_LAYERS.QUICK_INPUT,
+    modal: true,
+    focusTrap: true,
+    dismiss: Object.freeze({ escape: true, outsidePress: true, closeButton: false }),
+    rect: Object.freeze({ x: 594, y: 246, w: 640, h: 520 }), // w-[40rem] at 25vh (07_search_modal.png)
+    routeOrAction: "dialog:search:conversations",
+    source: "parity/reverse/bundles/main.js@10070368; parity/screenshots/07_search_modal.png",
+  }),
+  Object.freeze({
+    id: "popover-dropdown-panel",
+    kind: "popover",
+    title: "Add Context",
+    triggerId: "trigger-popover-panel",
+    layer: "POPOVER",
+    zIndex: OVERLAY_LAYERS.POPOVER,
+    backdropZ: 0,
+    modal: false,
+    focusTrap: false,
+    dismiss: Object.freeze({ escape: true, outsidePress: true, closeButton: false }),
+    rect: Object.freeze({ x: 662, y: 717, w: 160, h: 195 }), // 09_composer_plus_menu.json
+    routeOrAction: "popover:add_context",
+    source: "parity/reverse/bundles/main.js@6658461; parity/dom/menus/diffs/09_composer_plus_menu.json",
+  }),
+  Object.freeze({
+    id: "bottom-sheet-aux-drawer",
+    kind: "sheet",
+    title: "Aux Bottom Sheet",
+    triggerId: "trigger-bottom-sheet",
+    layer: "SHEET_VIEWPORT",
+    zIndex: OVERLAY_LAYERS.SHEET_VIEWPORT,
+    backdropZ: OVERLAY_LAYERS.SHEET_BACKDROP,
+    modal: true,
+    focusTrap: true,
+    dismiss: Object.freeze({ escape: true, outsidePress: true, closeButton: true, swipeDown: true }),
+    rect: Object.freeze({ x: 574, y: 540, w: 680, h: 443 }), // max-h 90dvh bottom sheet
+    routeOrAction: "sheet:aux:open",
+    source: "parity/reverse/bundles/main.js@4588497 (bottom-sheet)",
+  }),
+  Object.freeze({
+    id: "mobile-sidebar-drawer",
+    kind: "drawer",
+    title: "Navigation Sidebar",
+    triggerId: "trigger-sidebar-drawer",
+    layer: "SIDEBAR_DRAWER",
+    zIndex: OVERLAY_LAYERS.SIDEBAR_DRAWER,
+    backdropZ: OVERLAY_LAYERS.SIDEBAR_BACKDROP,
+    modal: true,
+    focusTrap: true,
+    dismiss: Object.freeze({ escape: true, outsidePress: true, closeButton: true }),
+    rect: Object.freeze({ x: 0, y: 0, w: 256, h: 983 }), // sidebar width 256px
+    routeOrAction: "drawer:sidebar:toggle",
+    source: "parity/reverse/bundles/main.js@12076030 (sidebar-popover-backdrop)",
+  }),
+  Object.freeze({
+    id: "webview-prompt-card",
+    kind: "dialog",
+    title: "Embedded Browser Prompt",
+    triggerId: "trigger-webview-prompt",
+    layer: "WEBVIEW_CARD",
+    zIndex: OVERLAY_LAYERS.WEBVIEW_CARD,
+    backdropZ: 0,
+    modal: false,
+    focusTrap: false,
+    dismiss: Object.freeze({ escape: true, outsidePress: false, closeButton: true }),
+    rect: Object.freeze({ x: 704, y: 72, w: 420, h: 176 }), // w-[420px] fixed top-centered
+    routeOrAction: "browser:text",
+    source: "parity/reverse/bundles/main.js@6878018 (webview-prompt-card)",
+  }),
+  Object.freeze({
+    id: "toast-notification-stack",
+    kind: "toast",
+    title: "Notifications",
+    triggerId: "trigger-toast-push",
+    layer: "TOAST",
+    zIndex: OVERLAY_LAYERS.TOAST,
+    backdropZ: 0,
+    modal: false,
+    focusTrap: false,
+    dismiss: Object.freeze({ escape: false, outsidePress: false, closeButton: true, swipeDown: true, timeoutMs: 5000 }),
+    rect: Object.freeze({ x: 1433, y: 895, w: 384, h: 76 }), // fixed bottom-3 right-3 max-w-sm
+    routeOrAction: "toast:push",
+    source: "parity/reverse/bundles/main.js@10123406, @10133586 (limit: 5)",
+  }),
+  Object.freeze({
+    id: "agent-input-banner",
+    kind: "banner",
+    title: "A holiday reset, on us",
+    triggerId: "trigger-input-banner",
+    layer: "BASE",
+    zIndex: 10,
+    backdropZ: 0,
+    modal: false,
+    focusTrap: false,
+    dismiss: Object.freeze({ escape: false, outsidePress: false, closeButton: true }),
+    rect: Object.freeze({ x: 669, y: 833, w: 740, h: 104 }), // parity/dom/geometry.json [804]
+    routeOrAction: "banner:holiday_reset:dismiss",
+    source: "parity/dom/geometry.json [804..816]; parity/css/computed_styles.json [804]",
+  }),
+  Object.freeze({
+    id: "compact-tooltip",
+    kind: "tooltip",
+    title: "Compact Tooltip",
+    triggerId: null,
+    layer: "TOOLTIP",
+    zIndex: OVERLAY_LAYERS.TOOLTIP,
+    backdropZ: 0,
+    modal: false,
+    focusTrap: false,
+    dismiss: Object.freeze({ escape: true, outsidePress: false, closeButton: false, pointerOut: true, scroll: true }),
+    rect: Object.freeze({ x: 0, y: 0, w: 180, h: 28 }), // dynamic anchor, sideOffset: 6px, max-w-[320px]
+    routeOrAction: "tooltip:show",
+    source: "parity/reverse/bundles/main.js@4061853 (OEb zIndex: 8000), @4066500",
+  }),
+]);
+
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+export class OverlayController {
+  constructor(registry = OVERLAY_REGISTRY) {
+    this.registry = new Map(registry.map((def) => [def.id, def]));
+    this.stack = [];
+    this.returnFocusMap = new Map();
+    this.toasts = [];
+    this.toastSeq = 0;
+    this.toastExpanded = false;
+    this.tooltipTimer = null;
+    this.activeTooltipEl = null;
+
+    this._onKeyDown = this._onKeyDown.bind(this);
+    this._onPointerDown = this._onPointerDown.bind(this);
+    document.addEventListener("keydown", this._onKeyDown, true);
+    document.addEventListener("pointerdown", this._onPointerDown, true);
+  }
+
+  open(id, openerEl = document.activeElement) {
+    const def = this.registry.get(id);
+    const el = document.getElementById(id);
+    if (!def || !el) return false;
+
+    if (!this.stack.includes(id)) {
+      this.stack.push(id);
+      this.returnFocusMap.set(id, openerEl instanceof HTMLElement ? openerEl : null);
+    }
+
+    el.classList.remove("agy-overlay-hidden");
+    el.removeAttribute("data-closed");
+    el.setAttribute("data-open", "");
+    const dialogEl = el.querySelector('[role="dialog"], [role="alertdialog"], [data-popover-popup]');
+    if (dialogEl) dialogEl.setAttribute("aria-hidden", "false");
+
+    if (def.kind === "popover" && openerEl instanceof HTMLElement) {
+      this._positionPopover(el, openerEl);
+    }
+
+    if (def.focusTrap || def.kind === "dialog" || def.kind === "alertdialog") {
+      const target =
+        el.querySelector('[data-autofocus="true"]') ||
+        el.querySelector(FOCUSABLE_SELECTOR) ||
+        dialogEl;
+      if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+    }
+    return true;
+  }
+
+  close(id) {
+    const def = this.registry.get(id);
+    const el = document.getElementById(id);
+    if (!def || !el) return false;
+
+    el.setAttribute("data-closed", "");
+    el.removeAttribute("data-open");
+    el.classList.add("agy-overlay-hidden");
+    const dialogEl = el.querySelector('[role="dialog"], [role="alertdialog"], [data-popover-popup]');
+    if (dialogEl) dialogEl.setAttribute("aria-hidden", "true");
+
+    this.stack = this.stack.filter((x) => x !== id);
+    const opener = this.returnFocusMap.get(id);
+    this.returnFocusMap.delete(id);
+    if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+    return true;
+  }
+
+  toggle(id, openerEl) {
+    return this.stack.includes(id) ? this.close(id) : this.open(id, openerEl);
+  }
+
+  _positionPopover(containerEl, triggerEl) {
+    const r = triggerEl.getBoundingClientRect();
+    const sideOffset = 6;
+    containerEl.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 300))}px`;
+    containerEl.style.top = `${Math.min(r.bottom + sideOffset, window.innerHeight - 220)}px`;
+  }
+
+  _onKeyDown(ev) {
+    if (ev.key === "Escape") {
+      this.hideTooltip();
+      for (let i = this.stack.length - 1; i >= 0; i--) {
+        const id = this.stack[i];
+        const def = this.registry.get(id);
+        if (def && def.dismiss.escape) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          this.close(id);
+          return;
+        }
+      }
+      return;
+    }
+
+    if (ev.key === "Tab" && this.stack.length > 0) {
+      const topId = this.stack[this.stack.length - 1];
+      const def = this.registry.get(topId);
+      if (!def || !def.focusTrap) return;
+      const root = document.getElementById(topId);
+      if (!root) return;
+      const focusables = Array.from(root.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+        (n) => n.offsetParent !== null
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (ev.shiftKey && document.activeElement === first) {
+        ev.preventDefault();
+        last.focus();
+      } else if (!ev.shiftKey && document.activeElement === last) {
+        ev.preventDefault();
+        first.focus();
+      }
+    }
+  }
+
+  _onPointerDown(ev) {
+    if (this.stack.length === 0) return;
+    const topId = this.stack[this.stack.length - 1];
+    const def = this.registry.get(topId);
+    if (!def || !def.dismiss.outsidePress) return;
+    const root = document.getElementById(topId);
+    if (!root) return;
+    const panel =
+      root.querySelector('[role="dialog"], [role="alertdialog"], [data-popover-popup], .aux-drawer-popup, .agy-sidebar-drawer, .quick-input-widget') ||
+      root;
+    const trigger = def.triggerId ? document.getElementById(def.triggerId) : null;
+    if (!panel.contains(ev.target) && (!trigger || !trigger.contains(ev.target))) {
+      this.close(topId);
+    }
+  }
+
+  /* --- Toast Stack (limit: 5, main.js@10133800) --- */
+  pushToast({ title, description, actionLabel, timeoutMs = 5000 }) {
+    const viewport = document.getElementById("toast-notification-stack");
+    if (!viewport) return;
+    const id = `toast-${++this.toastSeq}`;
+    this.toasts.unshift({ id, title, description, actionLabel, timeoutMs });
+    if (this.toasts.length > 5) this.toasts.pop();
+    this._renderToasts(viewport);
+    if (timeoutMs > 0) {
+      setTimeout(() => this.dismissToast(id), timeoutMs);
+    }
+    return id;
+  }
+
+  dismissToast(id) {
+    const viewport = document.getElementById("toast-notification-stack");
+    this.toasts = this.toasts.filter((t) => t.id !== id);
+    if (viewport) this._renderToasts(viewport);
+  }
+
+  _renderToasts(viewport) {
+    viewport.innerHTML = "";
+    this.toasts.forEach((t, idx) => {
+      const root = document.createElement("div");
+      root.className = "toast-root agy-toast surface-glass";
+      root.style.setProperty("--toast-index", String(idx));
+      root.style.setProperty("--toast-offset-y", `${idx * 78}px`);
+      if (this.toastExpanded) root.setAttribute("data-expanded", "");
+
+      const content = document.createElement("div");
+      content.className = "toast-content";
+      const header = document.createElement("div");
+      header.style.cssText = "display:flex;align-items:flex-start;justify-content:space-between;gap:8px;";
+      const titleEl = document.createElement("div");
+      titleEl.className = "toast-title";
+      titleEl.textContent = t.title;
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.className = "agy-dialog-close";
+      closeBtn.setAttribute("aria-label", "Dismiss notification");
+      closeBtn.setAttribute("data-toast-dismiss", t.id);
+      closeBtn.textContent = "×";
+      closeBtn.addEventListener("click", () => this.dismissToast(t.id));
+      header.append(titleEl, closeBtn);
+      content.append(header);
+
+      if (t.description) {
+        const desc = document.createElement("div");
+        desc.className = "toast-description";
+        desc.textContent = t.description;
+        content.append(desc);
+      }
+      root.append(content);
+      viewport.append(root);
+    });
+  }
+
+  /* --- CompactTooltip (UI / REb, z-index 8000, sideOffset 6px, delayShow 300ms) --- */
+  bindTooltips() {
+    const tip = document.getElementById("compact-tooltip");
+    if (!tip) return;
+    this.activeTooltipEl = tip;
+
+    document.addEventListener("pointerover", (ev) => {
+      const target = ev.target instanceof Element ? ev.target.closest("[data-tooltip-text]") : null;
+      if (!target) return;
+      clearTimeout(this.tooltipTimer);
+      this.tooltipTimer = setTimeout(() => {
+        const text = target.getAttribute("data-tooltip-text");
+        if (!text) return;
+        const r = target.getBoundingClientRect();
+        tip.textContent = text;
+        tip.classList.remove("agy-overlay-hidden");
+        const tw = tip.offsetWidth || 120;
+        const th = tip.offsetHeight || 28;
+        tip.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - tw / 2, window.innerWidth - tw - 8))}px`;
+        tip.style.top = `${Math.max(8, r.top - th - 6)}px`;
+      }, 300);
+    }, true);
+
+    document.addEventListener("pointerout", (ev) => {
+      const target = ev.target instanceof Element ? ev.target.closest("[data-tooltip-text]") : null;
+      if (target) this.hideTooltip();
+    }, true);
+
+    document.addEventListener("scroll", () => this.hideTooltip(), { capture: true, passive: true });
+  }
+
+  hideTooltip() {
+    clearTimeout(this.tooltipTimer);
+    if (this.activeTooltipEl) this.activeTooltipEl.classList.add("agy-overlay-hidden");
+  }
+}
+
+export function installGlobalDialogBridge(controller) {
+  if (typeof window !== "undefined") {
+    window.csgDialogs = controller;
+  }
+  const bindings = [
+    ["modal-close", "click", "overlay.modal.close"],
+    ["modal-cancel", "click", "overlay.modal.close"],
+    ["modal-backdrop", "click", "overlay.modal.outside_press"],
+    ["modal-confirm", "click", "overlay.modal.confirm"],
+    ["modal-dialog-standard", "keydown", "overlay.modal.keydown"],
+    ["quick-input-field", "input", "overlay.quick_input.filter"],
+    ["quick-input-list", "click", "overlay.quick_input.select"],
+    ["popover-panel", "keydown", "overlay.popover.dismiss"],
+    ["bottom-sheet-backdrop", "click", "overlay.sheet.dismiss"],
+    ["bottom-sheet-aux-drawer", "keydown", "overlay.sheet.dismiss"],
+    ["sidebar-popover-backdrop", "click", "overlay.drawer.dismiss"],
+    ["mobile-sidebar-drawer", "keydown", "overlay.drawer.dismiss"],
+    ["webview-prompt-input", "submit", "browser:text"],
+    ["webview-prompt-ok", "click", "browser:text"],
+    ["banner-cta", "click", "overlay.banner.dismiss"],
+    ["banner-close", "click", "overlay.banner.dismiss"],
+    ["toast-dismiss-0", "click", "overlay.toast.dismiss"],
+  ];
+  for (const [domId, evType, actionName] of bindings) {
+    const el = typeof document !== "undefined" ? document.getElementById(domId) : null;
+    if (!el) continue;
+    el.setAttribute("data-action", actionName);
+    el.addEventListener(evType, (ev) => {
+      if (actionName === "overlay.modal.close" || actionName === "overlay.modal.outside_press" || actionName === "overlay.modal.confirm") {
+        controller.close("modal-dialog-standard");
+      } else if (actionName === "overlay.sheet.dismiss") {
+        controller.close("bottom-sheet-aux-drawer");
+      } else if (actionName === "overlay.drawer.dismiss") {
+        controller.close("mobile-sidebar-drawer");
+      } else if (actionName === "overlay.banner.dismiss") {
+        document.getElementById("agent-input-banner")?.classList.add("agy-overlay-hidden");
+      } else if (actionName === "overlay.toast.dismiss") {
+        document.getElementById("toast-item-0")?.classList.add("agy-overlay-hidden");
+      } else if (actionName === "browser:text") {
+        ev.preventDefault();
+        controller.close("webview-prompt-card");
+      }
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("csg:overlay-action", { detail: { domId, evType, actionName } }));
+      }
+    });
+  }
+  return controller;
+}

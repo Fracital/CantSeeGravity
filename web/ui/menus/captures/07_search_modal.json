@@ -1,0 +1,636 @@
+{
+  "id": "07_search_modal",
+  "overlays": [
+    {
+      "tag": "div",
+      "attrs": {
+        "role": "dialog",
+        "class": "outline-none"
+      },
+      "rect": {
+        "x": 595,
+        "y": 246,
+        "w": 640,
+        "h": 531
+      },
+      "children": [
+        {
+          "tag": "div",
+          "attrs": {
+            "class": "flex flex-col gap-2"
+          },
+          "rect": {
+            "x": 595,
+            "y": 246,
+            "w": 640,
+            "h": 531
+          },
+          "children": [
+            {
+              "tag": "div",
+              "attrs": {
+                "class": "agy-fastpick surface-glass bg-muted rounded-xl border border-border shadow-[0_8px_32px_rgba(0,0,0,0.15),0_0_0_1px_rgba(255,255,255,0.05)] w-[40rem] max-w-[calc(100vw-24px)] sm:max-w-[95vw] flex flex-col overflow-visible h-fit"
+              },
+              "rect": {
+                "x": 595,
+                "y": 246,
+                "w": 640,
+                "h": 531
+              },
+              "children": [
+                {
+                  "tag": "div",
+                  "attrs": {
+                    "class": "box-border"
+                  },
+                  "rect": {
+                    "x": 596,
+                    "y": 247,
+                    "w": 638,
+                    "h": 36
+                  },
+                  "children": [
+                    {
+                      "tag": "div",
+                      "attrs": {
+                        "class": "flex items-center w-full h-9 p-1"
+                      },
+                      "rect": {
+                        "x": 596,
+                        "y": 247,
+                        "w": 638,
+                        "h": 36
+                      },
+                      "children": [
+                        {
+                          "tag": "button",
+                          "attrs": {
+                            "class": "agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 text-base rounded-md gap-1.5 px-2.5",
+                            "role": "combobox"
+                          },
+                          "rect": {
+                            "x": 600,
+                            "y": 251,
+                            "w": 133,
+                            "h": 28
+                          },
+                          "children": [
+                            {
+                              "tag": "span",
+                              "attrs": {
+                                "class": "whitespace-nowrap"
+                              },
+                              "text": "Conversations",
+                              "rect": {
+                                "x": 610,
+                                "y": 255,
+                                "w": 93,
+                                "h": 20
+                              }
+                            },
+                            {
+                              "tag": "svg",
+                              "attrs": {},
+                              "rect": {
+                                "x": 708,
+                                "y": 258,
+                                "w": 14,
+                                "h": 14
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "tag": "input",
+                          "attrs": {},
+                          "rect": {
+                            "x": 595,
+                            "y": 246,
+                            "w": 1,
+                            "h": 1
+                          }
+                        },
+                        {
+                          "tag": "div",
+                          "attrs": {
+                            "role": "group",
+                            "class": "relative flex items-center w-full"
+                          },
+                          "rect": {
+                            "x": 732,
+                            "y": 255,
+                            "w": 473,
+                            "h": 20
+                          },
+                          "children": [
+                            {
+                              "tag": "input",
+                              "attrs": {
+                                "role": "combobox",
+                                "placeholder": "Search for conversations...",
+                                "class": "w-full bg-transparent text-foreground border-none outline-none px-2 py-0 no-focus-ring"
+                              },
+                              "rect": {
+                                "x": 732,
+                                "y": 255,
+                                "w": 473,
+                                "h": 20
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "tag": "button",
+                          "attrs": {
+                            "class": "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md relative rounded-md shrink-0",
+                            "aria-label": "Sort and filter conversations"
+                          },
+                          "rect": {
+                            "x": 1206,
+                            "y": 253,
+                            "w": 24,
+                            "h": 24
+                          },
+                          "children": [
+                            {
+                              "tag": "svg",
+                              "attrs": {},
+                              "rect": {
+                                "x": 1210,
+                                "y": 257,
+                                "w": 16,
+                                "h": 16
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "div",
+                  "attrs": {
+                    "class": "border-t border-border h-fit rounded-b-xl overflow-hidden"
+                  },
+                  "rect": {
+                    "x": 596,
+                    "y": 283,
+                    "w": 638,
+                    "h": 493
+                  },
+                  "children": [
+                    {
+                      "tag": "div",
+                      "attrs": {
+                        "role": "listbox",
+                        "class": "flex flex-col gap-1 overflow-y-auto max-h-[50vh] p-1"
+                      },
+                      "rect": {
+                        "x": 596,
+                        "y": 284,
+                        "w": 638,
+                        "h": 492
+                      },
+                      "children": [
+                        {
+                          "tag": "div",
+                          "attrs": {
+                            "role": "group",
+                            "class": "flex flex-col gap-0.5"
+                          },
+                          "rect": {
+                            "x": 600,
+                            "y": 288,
+                            "w": 630,
+                            "h": 1052
+                          },
+                          "children": [
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 288,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 322,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 356,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 390,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 424,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 458,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 492,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 526,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 560,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 594,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 628,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 662,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 696,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 730,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 764,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 798,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 832,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 866,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 900,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 934,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 968,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 1002,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 1036,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 1070,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 1104,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 1138,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 1172,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 1206,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 1240,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "rect": {
+                                "x": 600,
+                                "y": 1274,
+                                "w": 630,
+                                "h": 32
+                              }
+                            },
+                            {
+                              "tag": "div",
+                              "attrs": {
+                                "role": "option",
+                                "class": "text-muted-foreground px-2.5 py-1.5 cursor-pointer rounded data-[highlighted]:bg-secondary data-[highlighted]:text-foreground"
+                              },
+                              "text": "Show 96 more...",
+                              "rect": {
+                                "x": 600,
+                                "y": 1308,
+                                "w": 630,
+                                "h": 32
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "tag": "input",
+              "attrs": {},
+              "rect": {
+                "x": -1,
+                "y": -1,
+                "w": 1,
+                "h": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

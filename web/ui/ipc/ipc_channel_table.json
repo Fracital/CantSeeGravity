@@ -1,0 +1,2319 @@
+{
+  "surface": "IPC, Notifications, Mic & Local Storage",
+  "checklist_total_rows": 120,
+  "unique_electron_ipc_channels": 99,
+  "dangling_preload_channels_without_electron_main_handler": [
+    "agy-account:captureAiStudioWeb",
+    "agy-account:captureChatGptWeb",
+    "agy-account:listUnifiedModels",
+    "agy-account:saveAiStudioWebProfile",
+    "agy-account:saveChatGptWebProfile",
+    "agy-account:signInAiStudioWeb",
+    "agy-account:signInChatGptWeb",
+    "agy-browser:open",
+    "agy-project:bind",
+    "agy-project:roots",
+    "agy-project:threads"
+  ],
+  "bundle_ipc_channels_json_total": 49,
+  "bundle_ipc_channels_json_real_ipc_count": 0,
+  "routes_total": 10,
+  "routes": [
+    "/auth",
+    "/files",
+    "/oauth-callback",
+    "/plugins",
+    "/plugins/",
+    "/plugins/browse",
+    "/plugins/installed",
+    "/settings",
+    "/settings-standalone",
+    "/terminal-standalone"
+  ],
+  "bundle_ipc_channels_json_audit": [
+    {
+      "token": "about:blank",
+      "classification": "url_or_mime_scheme",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "URL/error/Word-HTML tag string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "about:client",
+      "classification": "url_or_mime_scheme",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "URL/error/Word-HTML tag string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "about:invalid",
+      "classification": "url_or_mime_scheme",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "URL/error/Word-HTML tag string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "about:legacy-compat",
+      "classification": "url_or_mime_scheme",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "URL/error/Word-HTML tag string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "app:vscode",
+      "classification": "ui_state_enum",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "Renderer UI/status/config identifier in main.js (NOT an Electron IPC channel)"
+    },
+    {
+      "token": "blob:not-found",
+      "classification": "url_or_mime_scheme",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "URL/error/Word-HTML tag string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "browser:code-block",
+      "classification": "ui_state_enum",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "Renderer UI/status/config identifier in main.js (NOT an Electron IPC channel)"
+    },
+    {
+      "token": "browser:status:unavailable",
+      "classification": "ui_state_enum",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "Renderer UI/status/config identifier in main.js (NOT an Electron IPC channel)"
+    },
+    {
+      "token": "browser:text",
+      "classification": "ui_state_enum",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "Renderer UI/status/config identifier in main.js (NOT an Electron IPC channel)"
+    },
+    {
+      "token": "bundle:custom",
+      "classification": "ui_state_enum",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "Renderer UI/status/config identifier in main.js (NOT an Electron IPC channel)"
+    },
+    {
+      "token": "computer:status",
+      "classification": "ui_state_enum",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "Renderer UI/status/config identifier in main.js (NOT an Electron IPC channel)"
+    },
+    {
+      "token": "disabled:opacity-100",
+      "classification": "tailwind_modifier",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "CSS utility class string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "disabled:opacity-50",
+      "classification": "tailwind_modifier",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "CSS utility class string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "disabled:opacity-75",
+      "classification": "tailwind_modifier",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "CSS utility class string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "empty:hidden",
+      "classification": "tailwind_modifier",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "CSS utility class string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "empty:py-0",
+      "classification": "tailwind_modifier",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "CSS utility class string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "env:cloud",
+      "classification": "ui_state_enum",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "Renderer UI/status/config identifier in main.js (NOT an Electron IPC channel)"
+    },
+    {
+      "token": "env:local",
+      "classification": "ui_state_enum",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "Renderer UI/status/config identifier in main.js (NOT an Electron IPC channel)"
+    },
+    {
+      "token": "hover:bg-secondary",
+      "classification": "tailwind_modifier",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "CSS utility class string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "hover:bg-sidebar-muted",
+      "classification": "tailwind_modifier",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "CSS utility class string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "hover:bg-sidebar-secondary",
+      "classification": "tailwind_modifier",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "CSS utility class string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "hover:scale-105",
+      "classification": "tailwind_modifier",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "CSS utility class string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "hover:text-error",
+      "classification": "tailwind_modifier",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "CSS utility class string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "hover:text-foreground",
+      "classification": "tailwind_modifier",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "CSS utility class string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "hover:text-secondary-foreground",
+      "classification": "tailwind_modifier",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "CSS utility class string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "method:none",
+      "classification": "ui_state_enum",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "Renderer UI/status/config identifier in main.js (NOT an Electron IPC channel)"
+    },
+    {
+      "token": "net::",
+      "classification": "url_or_mime_scheme",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "URL/error/Word-HTML tag string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "o:p",
+      "classification": "url_or_mime_scheme",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "URL/error/Word-HTML tag string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "os:default",
+      "classification": "ui_state_enum",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "Renderer UI/status/config identifier in main.js (NOT an Electron IPC channel)"
+    },
+    {
+      "token": "persist:hub-browser-anonymous",
+      "classification": "electron_session_partition",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "Electron BrowserView/webview session partition name"
+    },
+    {
+      "token": "phase:loading",
+      "classification": "ui_state_enum",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "Renderer UI/status/config identifier in main.js (NOT an Electron IPC channel)"
+    },
+    {
+      "token": "phase:thinking",
+      "classification": "ui_state_enum",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "Renderer UI/status/config identifier in main.js (NOT an Electron IPC channel)"
+    },
+    {
+      "token": "phase:thinking-ellipsis",
+      "classification": "ui_state_enum",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "Renderer UI/status/config identifier in main.js (NOT an Electron IPC channel)"
+    },
+    {
+      "token": "phase:working",
+      "classification": "ui_state_enum",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "Renderer UI/status/config identifier in main.js (NOT an Electron IPC channel)"
+    },
+    {
+      "token": "placeholder:text-placeholder",
+      "classification": "tailwind_modifier",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "CSS utility class string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "rtl:rotate-180",
+      "classification": "tailwind_modifier",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "CSS utility class string in main.js (NOT an IPC channel)"
+    },
+    {
+      "token": "section:proactive",
+      "classification": "ui_state_enum",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "Renderer UI/status/config identifier in main.js (NOT an Electron IPC channel)"
+    },
+    {
+      "token": "xlink:actuate",
+      "classification": "xml_svg_attr",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "XML/SVG DOM attribute name in React/DOM table (NOT an IPC channel)"
+    },
+    {
+      "token": "xlink:arcrole",
+      "classification": "xml_svg_attr",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "XML/SVG DOM attribute name in React/DOM table (NOT an IPC channel)"
+    },
+    {
+      "token": "xlink:href",
+      "classification": "xml_svg_attr",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "XML/SVG DOM attribute name in React/DOM table (NOT an IPC channel)"
+    },
+    {
+      "token": "xlink:role",
+      "classification": "xml_svg_attr",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "XML/SVG DOM attribute name in React/DOM table (NOT an IPC channel)"
+    },
+    {
+      "token": "xlink:show",
+      "classification": "xml_svg_attr",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "XML/SVG DOM attribute name in React/DOM table (NOT an IPC channel)"
+    },
+    {
+      "token": "xlink:title",
+      "classification": "xml_svg_attr",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "XML/SVG DOM attribute name in React/DOM table (NOT an IPC channel)"
+    },
+    {
+      "token": "xlink:type",
+      "classification": "xml_svg_attr",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "XML/SVG DOM attribute name in React/DOM table (NOT an IPC channel)"
+    },
+    {
+      "token": "xml:base",
+      "classification": "xml_svg_attr",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "XML/SVG DOM attribute name in React/DOM table (NOT an IPC channel)"
+    },
+    {
+      "token": "xml:lang",
+      "classification": "xml_svg_attr",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "XML/SVG DOM attribute name in React/DOM table (NOT an IPC channel)"
+    },
+    {
+      "token": "xml:space",
+      "classification": "xml_svg_attr",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "XML/SVG DOM attribute name in React/DOM table (NOT an IPC channel)"
+    },
+    {
+      "token": "xmlns:prefix",
+      "classification": "xml_svg_attr",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "XML/SVG DOM attribute name in React/DOM table (NOT an IPC channel)"
+    },
+    {
+      "token": "xmlns:xlink",
+      "classification": "xml_svg_attr",
+      "is_real_ipc_channel": false,
+      "source_artifact": "parity/reverse/bundles/main.js",
+      "note": "XML/SVG DOM attribute name in React/DOM table (NOT an IPC channel)"
+    }
+  ],
+  "checklist_rows": [
+    {
+      "checklist_id": "ipc-storage-0001",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L1965 (exposeInMainWorld)",
+      "feature": "Preload global: window.nativeNotifications",
+      "kind": "preload_global",
+      "name": "window.nativeNotifications",
+      "port_status": "PARTIAL"
+    },
+    {
+      "checklist_id": "ipc-storage-0002",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L1966 (exposeInMainWorld)",
+      "feature": "Preload global: window.nativeStorage",
+      "kind": "preload_global",
+      "name": "window.nativeStorage",
+      "port_status": "PARTIAL"
+    },
+    {
+      "checklist_id": "ipc-storage-0003",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L77 (exposeInMainWorld)",
+      "feature": "Preload global: window.agent",
+      "kind": "preload_global",
+      "name": "window.agent",
+      "port_status": "NOT_IMPLEMENTED"
+    },
+    {
+      "checklist_id": "ipc-storage-0004",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L62 (exposeInMainWorld)",
+      "feature": "Preload global: window.extensions",
+      "kind": "preload_global",
+      "name": "window.extensions",
+      "port_status": "NOT_IMPLEMENTED"
+    },
+    {
+      "checklist_id": "ipc-storage-0005",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L152 (exposeInMainWorld)",
+      "feature": "Preload global: window.electronNative",
+      "kind": "preload_global",
+      "name": "window.electronNative",
+      "port_status": "NOT_IMPLEMENTED"
+    },
+    {
+      "checklist_id": "ipc-storage-0006",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L350 (exposeInMainWorld)",
+      "feature": "Preload global: window.desktopMic",
+      "kind": "preload_global",
+      "name": "window.desktopMic",
+      "port_status": "PARTIAL"
+    },
+    {
+      "checklist_id": "ipc-storage-0007",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L29 (exposeInMainWorld)",
+      "feature": "Preload global: window.dialog",
+      "kind": "preload_global",
+      "name": "window.dialog",
+      "port_status": "NOT_IMPLEMENTED"
+    },
+    {
+      "checklist_id": "ipc-storage-0008",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L59 (exposeInMainWorld)",
+      "feature": "Preload global: window.logs",
+      "kind": "preload_global",
+      "name": "window.logs",
+      "port_status": "NOT_IMPLEMENTED"
+    },
+    {
+      "checklist_id": "ipc-storage-0009",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L65 (exposeInMainWorld)",
+      "feature": "Preload global: window.deepLink",
+      "kind": "preload_global",
+      "name": "window.deepLink",
+      "port_status": "NOT_IMPLEMENTED"
+    },
+    {
+      "checklist_id": "ipc-storage-0010",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L323",
+      "feature": "IPC channel: actuator:stream-cancel",
+      "kind": "ipc_channel",
+      "channel": "actuator:stream-cancel",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:send",
+      "payload_shape": "streamId",
+      "electron_main_files": [
+        "actuator/rendererProxy.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0011",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L320",
+      "feature": "IPC channel: actuator:stream-start",
+      "kind": "ipc_channel",
+      "channel": "actuator:stream-start",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:send",
+      "payload_shape": "streamId, path, body, headers",
+      "electron_main_files": [
+        "actuator/rendererProxy.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0012",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L318",
+      "feature": "IPC channel: actuator:unary",
+      "kind": "ipc_channel",
+      "channel": "actuator:unary",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "path, body, headers",
+      "electron_main_files": [
+        "actuator/rendererProxy.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0013",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L78",
+      "feature": "IPC channel: agent:update-active-count",
+      "kind": "ipc_channel",
+      "channel": "agent:update-active-count",
+      "preload_global": "window.agent",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "count",
+      "electron_main_files": [
+        "ipcHandlers.js",
+        "remote/remoteIpcChannels.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0014",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2396",
+      "feature": "IPC channel: agy-account:captureAiStudioWeb",
+      "kind": "ipc_channel",
+      "channel": "agy-account:captureAiStudioWeb",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "opts",
+      "electron_main_files": [],
+      "electron_has_handler": false,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0015",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2399",
+      "feature": "IPC channel: agy-account:captureChatGptWeb",
+      "kind": "ipc_channel",
+      "channel": "agy-account:captureChatGptWeb",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "opts",
+      "electron_main_files": [],
+      "electron_has_handler": false,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0016",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2403",
+      "feature": "IPC channel: agy-account:disableProfile",
+      "kind": "ipc_channel",
+      "channel": "agy-account:disableProfile",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "name",
+      "electron_main_files": [
+        "customPatches.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "C11 account store & usage UI in src/accounts/csg_accounts.c + csg_usage_ui.c; IPC wire binding pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0017",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2404",
+      "feature": "IPC channel: agy-account:enableProfile",
+      "kind": "ipc_channel",
+      "channel": "agy-account:enableProfile",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "name",
+      "electron_main_files": [
+        "customPatches.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "C11 account store & usage UI in src/accounts/csg_accounts.c + csg_usage_ui.c; IPC wire binding pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0018",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2389",
+      "feature": "IPC channel: agy-account:getConfig",
+      "kind": "ipc_channel",
+      "channel": "agy-account:getConfig",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "customPatches.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0019",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2406",
+      "feature": "IPC channel: agy-account:getIdentity",
+      "kind": "ipc_channel",
+      "channel": "agy-account:getIdentity",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "customPatches.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "C11 account store & usage UI in src/accounts/csg_accounts.c + csg_usage_ui.c; IPC wire binding pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0020",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2401",
+      "feature": "IPC channel: agy-account:launchClaudeDesktop",
+      "kind": "ipc_channel",
+      "channel": "agy-account:launchClaudeDesktop",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "customPatches.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0021",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2407",
+      "feature": "IPC channel: agy-account:listProviderModels",
+      "kind": "ipc_channel",
+      "channel": "agy-account:listProviderModels",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "provider, opts",
+      "electron_main_files": [
+        "customPatches.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0022",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2408",
+      "feature": "IPC channel: agy-account:listUnifiedModels",
+      "kind": "ipc_channel",
+      "channel": "agy-account:listUnifiedModels",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "provider, opts",
+      "electron_main_files": [],
+      "electron_has_handler": false,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0023",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2402",
+      "feature": "IPC channel: agy-account:removeProfile",
+      "kind": "ipc_channel",
+      "channel": "agy-account:removeProfile",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "name",
+      "electron_main_files": [
+        "customPatches.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "C11 account store & usage UI in src/accounts/csg_accounts.c + csg_usage_ui.c; IPC wire binding pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0024",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2394",
+      "feature": "IPC channel: agy-account:saveAiStudioWebProfile",
+      "kind": "ipc_channel",
+      "channel": "agy-account:saveAiStudioWebProfile",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "name, session",
+      "electron_main_files": [],
+      "electron_has_handler": false,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0025",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2397",
+      "feature": "IPC channel: agy-account:saveChatGptWebProfile",
+      "kind": "ipc_channel",
+      "channel": "agy-account:saveChatGptWebProfile",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "name, session",
+      "electron_main_files": [],
+      "electron_has_handler": false,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0026",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2400",
+      "feature": "IPC channel: agy-account:saveClaudeDesktopProfile",
+      "kind": "ipc_channel",
+      "channel": "agy-account:saveClaudeDesktopProfile",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "name, opts",
+      "electron_main_files": [
+        "customPatches.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0027",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2390",
+      "feature": "IPC channel: agy-account:saveConfig",
+      "kind": "ipc_channel",
+      "channel": "agy-account:saveConfig",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "partial",
+      "electron_main_files": [
+        "customPatches.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0028",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2392",
+      "feature": "IPC channel: agy-account:saveLocalProfile",
+      "kind": "ipc_channel",
+      "channel": "agy-account:saveLocalProfile",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "name",
+      "electron_main_files": [
+        "customPatches.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0029",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2388",
+      "feature": "IPC channel: agy-account:setAutoSwitch",
+      "kind": "ipc_channel",
+      "channel": "agy-account:setAutoSwitch",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "enabled",
+      "electron_main_files": [
+        "customPatches.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "C11 account store & usage UI in src/accounts/csg_accounts.c + csg_usage_ui.c; IPC wire binding pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0030",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2405",
+      "feature": "IPC channel: agy-account:setNickname",
+      "kind": "ipc_channel",
+      "channel": "agy-account:setNickname",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "name, nickname",
+      "electron_main_files": [
+        "customPatches.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "C11 account store & usage UI in src/accounts/csg_accounts.c + csg_usage_ui.c; IPC wire binding pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0031",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2395",
+      "feature": "IPC channel: agy-account:signInAiStudioWeb",
+      "kind": "ipc_channel",
+      "channel": "agy-account:signInAiStudioWeb",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "opts",
+      "electron_main_files": [],
+      "electron_has_handler": false,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0032",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2393",
+      "feature": "IPC channel: agy-account:signInAntigravityGoogle",
+      "kind": "ipc_channel",
+      "channel": "agy-account:signInAntigravityGoogle",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "opts",
+      "electron_main_files": [
+        "customPatches.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0033",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2398",
+      "feature": "IPC channel: agy-account:signInChatGptWeb",
+      "kind": "ipc_channel",
+      "channel": "agy-account:signInChatGptWeb",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "opts",
+      "electron_main_files": [],
+      "electron_has_handler": false,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0034",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2419",
+      "feature": "IPC channel: agy-account:state-changed",
+      "kind": "ipc_channel",
+      "channel": "agy-account:state-changed",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "main->renderer:event",
+      "payload_shape": "event_payload: object",
+      "electron_main_files": [
+        "customPatches.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0035",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2385",
+      "feature": "IPC channel: agy-account:status",
+      "kind": "ipc_channel",
+      "channel": "agy-account:status",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "customPatches.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "C11 account store & usage UI in src/accounts/csg_accounts.c + csg_usage_ui.c; IPC wire binding pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0036",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2387",
+      "feature": "IPC channel: agy-account:switch",
+      "kind": "ipc_channel",
+      "channel": "agy-account:switch",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "name, opts",
+      "electron_main_files": [
+        "customPatches.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "C11 account store & usage UI in src/accounts/csg_accounts.c + csg_usage_ui.c; IPC wire binding pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0037",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2391",
+      "feature": "IPC channel: agy-account:syncRemote",
+      "kind": "ipc_channel",
+      "channel": "agy-account:syncRemote",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "opts",
+      "electron_main_files": [
+        "customPatches.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0038",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2386",
+      "feature": "IPC channel: agy-account:usage",
+      "kind": "ipc_channel",
+      "channel": "agy-account:usage",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "opts",
+      "electron_main_files": [
+        "customPatches.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "C11 account store & usage UI in src/accounts/csg_accounts.c + csg_usage_ui.c; IPC wire binding pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0039",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2412",
+      "feature": "IPC channel: agy-browser:open",
+      "kind": "ipc_channel",
+      "channel": "agy-browser:open",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "url",
+      "electron_main_files": [],
+      "electron_has_handler": false,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0040",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2411",
+      "feature": "IPC channel: agy-project:bind",
+      "kind": "ipc_channel",
+      "channel": "agy-project:bind",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "opts",
+      "electron_main_files": [],
+      "electron_has_handler": false,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0041",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2409",
+      "feature": "IPC channel: agy-project:roots",
+      "kind": "ipc_channel",
+      "channel": "agy-project:roots",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [],
+      "electron_has_handler": false,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0042",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2410",
+      "feature": "IPC channel: agy-project:threads",
+      "kind": "ipc_channel",
+      "channel": "agy-project:threads",
+      "preload_global": "window.agyAccountBridge",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "projectDir",
+      "electron_main_files": [],
+      "electron_has_handler": false,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0043",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L336",
+      "feature": "IPC channel: agy-script-jail:port",
+      "kind": "ipc_channel",
+      "channel": "agy-script-jail:port",
+      "preload_global": "window.postMessage(agy-script-jail-port)",
+      "direction": "main->renderer:event",
+      "payload_shape": "event_payload: object",
+      "electron_main_files": [
+        "scriptJail.js",
+        "scriptJailPreload.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0044",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L2446",
+      "feature": "IPC channel: agy-window:visibility",
+      "kind": "ipc_channel",
+      "channel": "agy-window:visibility",
+      "preload_global": "window.agyRemoteSyncBridge",
+      "direction": "main->renderer:event",
+      "payload_shape": "event_payload: object",
+      "electron_main_files": [
+        "customPatches.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0045",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L1961",
+      "feature": "IPC channel: computer:exit-fg-stage-split",
+      "kind": "ipc_channel",
+      "channel": "computer:exit-fg-stage-split",
+      "preload_global": "window.agyComputerPreview",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "computer/previewIpc.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0046",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L1923",
+      "feature": "IPC channel: computer:fg-stage-active",
+      "kind": "ipc_channel",
+      "channel": "computer:fg-stage-active",
+      "preload_global": "window.agyComputerPreview",
+      "direction": "main->renderer:event",
+      "payload_shape": "event_payload: object",
+      "electron_main_files": [
+        "computer/previewViewers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0047",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L1947",
+      "feature": "IPC channel: computer:fg-stage-split-held",
+      "kind": "ipc_channel",
+      "channel": "computer:fg-stage-split-held",
+      "preload_global": "window.agyComputerPreview",
+      "direction": "main->renderer:event",
+      "payload_shape": "event_payload: object",
+      "electron_main_files": [
+        "computer/previewViewers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0048",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L1908",
+      "feature": "IPC channel: computer:get-fg-stage-active",
+      "kind": "ipc_channel",
+      "channel": "computer:get-fg-stage-active",
+      "preload_global": "window.agyComputerPreview",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "computer/previewIpc.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0049",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L1936",
+      "feature": "IPC channel: computer:get-fg-stage-split-held",
+      "kind": "ipc_channel",
+      "channel": "computer:get-fg-stage-split-held",
+      "preload_global": "window.agyComputerPreview",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "computer/previewIpc.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0050",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L1912",
+      "feature": "IPC channel: computer:get-fg-stage-state",
+      "kind": "ipc_channel",
+      "channel": "computer:get-fg-stage-state",
+      "preload_global": "window.agyComputerPreview",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "computer/previewIpc.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0051",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L70",
+      "feature": "IPC channel: deep-link",
+      "kind": "ipc_channel",
+      "channel": "deep-link",
+      "preload_global": "window.deepLink",
+      "direction": "main->renderer:event",
+      "payload_shape": "event_payload: object",
+      "electron_main_files": [
+        "main.js",
+        "webviewBrowser.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0052",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L75",
+      "feature": "IPC channel: deep-link:get-stored",
+      "kind": "ipc_channel",
+      "channel": "deep-link:get-stored",
+      "preload_global": "window.deepLink",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "main.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0053",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L202",
+      "feature": "IPC channel: dialog:get-default-download-dir",
+      "kind": "ipc_channel",
+      "channel": "dialog:get-default-download-dir",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0054",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L30",
+      "feature": "IPC channel: dialog:open-workspace",
+      "kind": "ipc_channel",
+      "channel": "dialog:open-workspace",
+      "preload_global": "window.dialog",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0055",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L31",
+      "feature": "IPC channel: dialog:open-workspaces",
+      "kind": "ipc_channel",
+      "channel": "dialog:open-workspaces",
+      "preload_global": "window.dialog",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0056",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L262",
+      "feature": "IPC channel: dialog:select-download-dir",
+      "kind": "ipc_channel",
+      "channel": "dialog:select-download-dir",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "defaultPath",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0057",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L242",
+      "feature": "IPC channel: import-chrome-cookies-for-site",
+      "kind": "ipc_channel",
+      "channel": "import-chrome-cookies-for-site",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "partition, profileId, site",
+      "electron_main_files": [
+        "chromeCookieImportIpc.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0058",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L241",
+      "feature": "IPC channel: list-chrome-cookie-sites",
+      "kind": "ipc_channel",
+      "channel": "list-chrome-cookie-sites",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "profileId",
+      "electron_main_files": [
+        "chromeCookieImportIpc.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0059",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L240",
+      "feature": "IPC channel: list-chrome-profiles",
+      "kind": "ipc_channel",
+      "channel": "list-chrome-profiles",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "chromeCookieImportIpc.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0060",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L60",
+      "feature": "IPC channel: logs:electron",
+      "kind": "ipc_channel",
+      "channel": "logs:electron",
+      "preload_global": "window.logs",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0061",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L351",
+      "feature": "IPC channel: mic:get-access-status",
+      "kind": "ipc_channel",
+      "channel": "mic:get-access-status",
+      "preload_global": "window.desktopMic",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "ipcHandlers.js",
+        "remote/remoteIpcChannels.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "Web permissions shim & UI in web/ui/ipc/ + C11 descriptor in src/uikit/ipc/; native OS mic probe pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0062",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L353",
+      "feature": "IPC channel: mic:open-system-preferences",
+      "kind": "ipc_channel",
+      "channel": "mic:open-system-preferences",
+      "preload_global": "window.desktopMic",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "ipcHandlers.js",
+        "remote/remoteIpcChannels.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "Web permissions shim & UI in web/ui/ipc/ + C11 descriptor in src/uikit/ipc/; native OS mic probe pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0063",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L352",
+      "feature": "IPC channel: mic:request-access",
+      "kind": "ipc_channel",
+      "channel": "mic:request-access",
+      "preload_global": "window.desktopMic",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "ipcHandlers.js",
+        "remote/remoteIpcChannels.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "Web permissions shim & UI in web/ui/ipc/ + C11 descriptor in src/uikit/ipc/; native OS mic probe pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0064",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L40",
+      "feature": "IPC channel: notification:clicked",
+      "kind": "ipc_channel",
+      "channel": "notification:clicked",
+      "preload_global": "window.nativeNotifications",
+      "direction": "main->renderer:event",
+      "payload_shape": "event_payload: object",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "Toast UI & web shim in web/ui/ipc/ + C11 descriptor in src/uikit/ipc/; OS native notification backend pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0065",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L35",
+      "feature": "IPC channel: notification:open-system-preferences",
+      "kind": "ipc_channel",
+      "channel": "notification:open-system-preferences",
+      "preload_global": "window.nativeNotifications",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "ipcHandlers.js",
+        "remote/remoteIpcChannels.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "Toast UI & web shim in web/ui/ipc/ + C11 descriptor in src/uikit/ipc/; OS native notification backend pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0066",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L34",
+      "feature": "IPC channel: notification:send",
+      "kind": "ipc_channel",
+      "channel": "notification:send",
+      "preload_global": "window.nativeNotifications",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "options",
+      "electron_main_files": [
+        "ipcHandlers.js",
+        "remote/remoteIpcChannels.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "Toast UI & web shim in web/ui/ipc/ + C11 descriptor in src/uikit/ipc/; OS native notification backend pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0067",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L180",
+      "feature": "IPC channel: shell:open-external",
+      "kind": "ipc_channel",
+      "channel": "shell:open-external",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "url",
+      "electron_main_files": [
+        "ipcHandlers.js",
+        "remote/remoteIpcChannels.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0068",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L182",
+      "feature": "IPC channel: shell:reveal-in-file-picker",
+      "kind": "ipc_channel",
+      "channel": "shell:reveal-in-file-picker",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "path",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0069",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L53",
+      "feature": "IPC channel: storage:changed",
+      "kind": "ipc_channel",
+      "channel": "storage:changed",
+      "preload_global": "window.nativeStorage",
+      "direction": "main->renderer:event",
+      "payload_shape": "event_payload: object",
+      "electron_main_files": [
+        "storage.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "localStorage shim & UI in web/ui/ipc/ + C11 descriptor in src/uikit/ipc/; native app_storage.json IPC pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0070",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L47",
+      "feature": "IPC channel: storage:get-items",
+      "kind": "ipc_channel",
+      "channel": "storage:get-items",
+      "preload_global": "window.nativeStorage",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "ipcHandlers.js",
+        "remote/remoteIpcChannels.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "localStorage shim & UI in web/ui/ipc/ + C11 descriptor in src/uikit/ipc/; native app_storage.json IPC pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0071",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L48",
+      "feature": "IPC channel: storage:update-items",
+      "kind": "ipc_channel",
+      "channel": "storage:update-items",
+      "preload_global": "window.nativeStorage",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "changes",
+      "electron_main_files": [
+        "ipcHandlers.js",
+        "remote/remoteIpcChannels.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "localStorage shim & UI in web/ui/ipc/ + C11 descriptor in src/uikit/ipc/; native app_storage.json IPC pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0072",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L238",
+      "feature": "IPC channel: webview:allow-certificate",
+      "kind": "ipc_channel",
+      "channel": "webview:allow-certificate",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "webContentsId, url",
+      "electron_main_files": [
+        "webviewSecurityState.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0073",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L259",
+      "feature": "IPC channel: webview:cancel-download",
+      "kind": "ipc_channel",
+      "channel": "webview:cancel-download",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "downloadId",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0074",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L245",
+      "feature": "IPC channel: webview:clear-all-data",
+      "kind": "ipc_channel",
+      "channel": "webview:clear-all-data",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "partition",
+      "electron_main_files": [
+        "webviewCookieSites.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0075",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L244",
+      "feature": "IPC channel: webview:clear-cookies-for-site",
+      "kind": "ipc_channel",
+      "channel": "webview:clear-cookies-for-site",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "partition, site",
+      "electron_main_files": [
+        "webviewCookieSites.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0076",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L285",
+      "feature": "IPC channel: webview:clear-network-requests",
+      "kind": "ipc_channel",
+      "channel": "webview:clear-network-requests",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "webContentsId",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0077",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L239",
+      "feature": "IPC channel: webview:clear-site-data",
+      "kind": "ipc_channel",
+      "channel": "webview:clear-site-data",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "webContentsId, origin",
+      "electron_main_files": [
+        "webviewSecurityState.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0078",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L200",
+      "feature": "IPC channel: webview:device-chooser-response",
+      "kind": "ipc_channel",
+      "channel": "webview:device-chooser-response",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "requestId, resolution",
+      "electron_main_files": [
+        "deviceChooser.js",
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0079",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L185",
+      "feature": "IPC channel: webview:device-chooser-subscriber-state",
+      "kind": "ipc_channel",
+      "channel": "webview:device-chooser-subscriber-state",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:send",
+      "payload_shape": "true",
+      "electron_main_files": [
+        "deviceChooser.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0080",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L261",
+      "feature": "IPC channel: webview:download-image",
+      "kind": "ipc_channel",
+      "channel": "webview:download-image",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "webContentsId, url",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0081",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L276",
+      "feature": "IPC channel: webview:download-progress",
+      "kind": "ipc_channel",
+      "channel": "webview:download-progress",
+      "preload_global": "window.electronNative",
+      "direction": "main->renderer:event",
+      "payload_shape": "event_payload: object",
+      "electron_main_files": [
+        "webviewBrowser.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0082",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L208",
+      "feature": "IPC channel: webview:execute-js-frame-isolated-world",
+      "kind": "ipc_channel",
+      "channel": "webview:execute-js-frame-isolated-world",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "wcId, frameId, code, expectedOrigin, options",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0083",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L205",
+      "feature": "IPC channel: webview:execute-js-isolated-world",
+      "kind": "ipc_channel",
+      "channel": "webview:execute-js-isolated-world",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "wcId, worldId, code",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0084",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L267",
+      "feature": "IPC channel: webview:favicon-updated",
+      "kind": "ipc_channel",
+      "channel": "webview:favicon-updated",
+      "preload_global": "window.electronNative",
+      "direction": "main->renderer:event",
+      "payload_shape": "event_payload: object",
+      "electron_main_files": [
+        "webviewBrowser.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0085",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L201",
+      "feature": "IPC channel: webview:get-memory-usage",
+      "kind": "ipc_channel",
+      "channel": "webview:get-memory-usage",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "webContentsIds",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0086",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L284",
+      "feature": "IPC channel: webview:get-network-requests",
+      "kind": "ipc_channel",
+      "channel": "webview:get-network-requests",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "webContentsId",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0087",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L308",
+      "feature": "IPC channel: webview:handle-file-chooser",
+      "kind": "ipc_channel",
+      "channel": "webview:handle-file-chooser",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "webContentsId, decision",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0088",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L282",
+      "feature": "IPC channel: webview:handle-javascript-dialog",
+      "kind": "ipc_channel",
+      "channel": "webview:handle-javascript-dialog",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "webContentsId, decision",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0089",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L243",
+      "feature": "IPC channel: webview:list-cookie-sites",
+      "kind": "ipc_channel",
+      "channel": "webview:list-cookie-sites",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "partition",
+      "electron_main_files": [
+        "webviewCookieSites.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0090",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L207",
+      "feature": "IPC channel: webview:list-frames",
+      "kind": "ipc_channel",
+      "channel": "webview:list-frames",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "wcId, options",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0091",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L257",
+      "feature": "IPC channel: webview:open-download",
+      "kind": "ipc_channel",
+      "channel": "webview:open-download",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "downloadId",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0092",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L250",
+      "feature": "IPC channel: webview:open-new-tab",
+      "kind": "ipc_channel",
+      "channel": "webview:open-new-tab",
+      "preload_global": "window.electronNative",
+      "direction": "main->renderer:event",
+      "payload_shape": "event_payload: object",
+      "electron_main_files": [
+        "webviewBrowser.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0093",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L306",
+      "feature": "IPC channel: webview:prompt-response",
+      "kind": "ipc_channel",
+      "channel": "webview:prompt-response",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "promptId, value",
+      "electron_main_files": [
+        "guestPromptController.js",
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0094",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L290",
+      "feature": "IPC channel: webview:prompt-subscriber-state",
+      "kind": "ipc_channel",
+      "channel": "webview:prompt-subscriber-state",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:send",
+      "payload_shape": "true",
+      "electron_main_files": [
+        "guestPromptController.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0095",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L260",
+      "feature": "IPC channel: webview:resolve-download",
+      "kind": "ipc_channel",
+      "channel": "webview:resolve-download",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "downloadId, approve",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0096",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L310",
+      "feature": "IPC channel: webview:resolve-upload-files",
+      "kind": "ipc_channel",
+      "channel": "webview:resolve-upload-files",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "request",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0097",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L229",
+      "feature": "IPC channel: webview:security-state-changed",
+      "kind": "ipc_channel",
+      "channel": "webview:security-state-changed",
+      "preload_global": "window.electronNative",
+      "direction": "main->renderer:event",
+      "payload_shape": "event_payload: object",
+      "electron_main_files": [
+        "webviewSecurityState.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0098",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L256",
+      "feature": "IPC channel: webview:set-agent-controlled",
+      "kind": "ipc_channel",
+      "channel": "webview:set-agent-controlled",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "webContentsId, active",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0099",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L281",
+      "feature": "IPC channel: webview:set-dialog-policy",
+      "kind": "ipc_channel",
+      "channel": "webview:set-dialog-policy",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "webContentsId, policy",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0100",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L255",
+      "feature": "IPC channel: webview:set-download-dir",
+      "kind": "ipc_channel",
+      "channel": "webview:set-download-dir",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "webContentsId, downloadDir",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0101",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L307",
+      "feature": "IPC channel: webview:set-file-chooser-policy",
+      "kind": "ipc_channel",
+      "channel": "webview:set-file-chooser-policy",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "webContentsId, policy",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0102",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L309",
+      "feature": "IPC channel: webview:set-input-files",
+      "kind": "ipc_channel",
+      "channel": "webview:set-input-files",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "webContentsId, request",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0103",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L258",
+      "feature": "IPC channel: webview:show-download-in-folder",
+      "kind": "ipc_channel",
+      "channel": "webview:show-download-in-folder",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "downloadId",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0104",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L314",
+      "feature": "IPC channel: webview:webmcp-call-tool",
+      "kind": "ipc_channel",
+      "channel": "webview:webmcp-call-tool",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "webContentsId, origin, params",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0105",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L315",
+      "feature": "IPC channel: webview:webmcp-cancel-tool-call",
+      "kind": "ipc_channel",
+      "channel": "webview:webmcp-cancel-tool-call",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "webContentsId, callId",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0106",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L313",
+      "feature": "IPC channel: webview:webmcp-list-tools",
+      "kind": "ipc_channel",
+      "channel": "webview:webmcp-list-tools",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "webContentsId, origin",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0107",
+      "artifact": "parity/reverse/asar/dist/preload.js",
+      "locator": "L312",
+      "feature": "IPC channel: webview:webmcp-set-enabled",
+      "kind": "ipc_channel",
+      "channel": "webview:webmcp-set-enabled",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "enabled",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0108",
+      "artifact": "parity/reverse/asar/dist/ipcHandlers.js",
+      "locator": "L280",
+      "feature": "Main IPC handler: notification:send",
+      "kind": "main_handler",
+      "channel": "notification:send",
+      "preload_global": "window.nativeNotifications",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "ipcHandlers.js",
+        "remote/remoteIpcChannels.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "Toast UI & web shim in web/ui/ipc/ + C11 descriptor in src/uikit/ipc/; OS native notification backend pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0109",
+      "artifact": "parity/reverse/asar/dist/ipcHandlers.js",
+      "locator": "L315",
+      "feature": "Main IPC handler: notification:open-system-preferences",
+      "kind": "main_handler",
+      "channel": "notification:open-system-preferences",
+      "preload_global": "window.nativeNotifications",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "ipcHandlers.js",
+        "remote/remoteIpcChannels.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "Toast UI & web shim in web/ui/ipc/ + C11 descriptor in src/uikit/ipc/; OS native notification backend pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0110",
+      "artifact": "parity/reverse/asar/dist/ipcHandlers.js",
+      "locator": "L369",
+      "feature": "Main IPC handler: mic:get-access-status",
+      "kind": "main_handler",
+      "channel": "mic:get-access-status",
+      "preload_global": "window.desktopMic",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "ipcHandlers.js",
+        "remote/remoteIpcChannels.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "Web permissions shim & UI in web/ui/ipc/ + C11 descriptor in src/uikit/ipc/; native OS mic probe pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0111",
+      "artifact": "parity/reverse/asar/dist/ipcHandlers.js",
+      "locator": "L415",
+      "feature": "Main IPC handler: mic:open-system-preferences",
+      "kind": "main_handler",
+      "channel": "mic:open-system-preferences",
+      "preload_global": "window.desktopMic",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "ipcHandlers.js",
+        "remote/remoteIpcChannels.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "Web permissions shim & UI in web/ui/ipc/ + C11 descriptor in src/uikit/ipc/; native OS mic probe pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0112",
+      "artifact": "parity/reverse/asar/dist/ipcHandlers.js",
+      "locator": "L432",
+      "feature": "Main IPC handler: storage:get-items-sync",
+      "kind": "main_handler",
+      "channel": "storage:get-items-sync",
+      "preload_global": "preload.js (installCustomFlagOverridesSync)",
+      "direction": "renderer->main:sendSync",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "ipcHandlers.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "localStorage shim & UI in web/ui/ipc/ + C11 descriptor in src/uikit/ipc/; native app_storage.json IPC pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0113",
+      "artifact": "parity/reverse/asar/dist/ipcHandlers.js",
+      "locator": "L432",
+      "feature": "Main IPC handler: storage:get-items",
+      "kind": "main_handler",
+      "channel": "storage:get-items",
+      "preload_global": "window.nativeStorage",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "ipcHandlers.js",
+        "remote/remoteIpcChannels.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "localStorage shim & UI in web/ui/ipc/ + C11 descriptor in src/uikit/ipc/; native app_storage.json IPC pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0114",
+      "artifact": "parity/reverse/asar/dist/ipcHandlers.js",
+      "locator": "L441",
+      "feature": "Main IPC handler: storage:update-items",
+      "kind": "main_handler",
+      "channel": "storage:update-items",
+      "preload_global": "window.nativeStorage",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "ipcHandlers.js",
+        "remote/remoteIpcChannels.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "PARTIAL",
+      "port_notes": "localStorage shim & UI in web/ui/ipc/ + C11 descriptor in src/uikit/ipc/; native app_storage.json IPC pending"
+    },
+    {
+      "checklist_id": "ipc-storage-0115",
+      "artifact": "parity/reverse/asar/dist/ipcHandlers.js",
+      "locator": "L477",
+      "feature": "Main IPC handler: agent:update-active-count",
+      "kind": "main_handler",
+      "channel": "agent:update-active-count",
+      "preload_global": "window.agent",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "ipcHandlers.js",
+        "remote/remoteIpcChannels.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0116",
+      "artifact": "parity/reverse/asar/dist/ipcHandlers.js",
+      "locator": "L667",
+      "feature": "Main IPC handler: shell:open-external",
+      "kind": "main_handler",
+      "channel": "shell:open-external",
+      "preload_global": "window.electronNative",
+      "direction": "renderer->main:invoke",
+      "payload_shape": "void",
+      "electron_main_files": [
+        "ipcHandlers.js",
+        "remote/remoteIpcChannels.js"
+      ],
+      "electron_has_handler": true,
+      "port_status": "NOT_IMPLEMENTED",
+      "port_notes": "No C11/Go/JS IPC handler wired in CantSeeGravity port yet"
+    },
+    {
+      "checklist_id": "ipc-storage-0117",
+      "artifact": "parity/reverse/bundles/main.js",
+      "locator": "L19835",
+      "feature": "UI anchor: data-testid=\"toast-notification\"",
+      "kind": "ui_anchor",
+      "name": "data-testid=\"toast-notification\"",
+      "port_status": "IMPLEMENTED",
+      "port_notes": "Implemented verbatim in web/ui/ipc/index.html, web/ui/ipc/ipc_surfaces.css, and src/uikit/ipc/csg_uikit_ipc.c"
+    },
+    {
+      "checklist_id": "ipc-storage-0118",
+      "artifact": "parity/reverse/bundles/main.js",
+      "locator": "L19899",
+      "feature": "UI anchor: data-testid=\"toast-notification-agent-avatar\"",
+      "kind": "ui_anchor",
+      "name": "data-testid=\"toast-notification-agent-avatar\"",
+      "port_status": "IMPLEMENTED",
+      "port_notes": "Implemented verbatim in web/ui/ipc/index.html, web/ui/ipc/ipc_surfaces.css, and src/uikit/ipc/csg_uikit_ipc.c"
+    },
+    {
+      "checklist_id": "ipc-storage-0119",
+      "artifact": "parity/reverse/bundles/main.js",
+      "locator": "L19901",
+      "feature": "UI anchor: data-testid=\"toast-notification-dismiss\"",
+      "kind": "ui_anchor",
+      "name": "data-testid=\"toast-notification-dismiss\"",
+      "port_status": "IMPLEMENTED",
+      "port_notes": "Implemented verbatim in web/ui/ipc/index.html, web/ui/ipc/ipc_surfaces.css, and src/uikit/ipc/csg_uikit_ipc.c"
+    },
+    {
+      "checklist_id": "ipc-storage-0120",
+      "artifact": "parity/reverse/bundles/main.js",
+      "locator": "L19897",
+      "feature": "UI anchor: data-testid=\"toast-permission\"",
+      "kind": "ui_anchor",
+      "name": "data-testid=\"toast-permission\"",
+      "port_status": "IMPLEMENTED",
+      "port_notes": "Implemented verbatim in web/ui/ipc/index.html, web/ui/ipc/ipc_surfaces.css, and src/uikit/ipc/csg_uikit_ipc.c"
+    }
+  ]
+}

@@ -215,8 +215,8 @@ export class ChatSurfaceController {
     this.activeView = "Conversation";
     this.activeChatIndex = 0;
     this.autoScroll = false;
-    this.showBanner = true;
-    this.streaming = true;
+    this.showBanner = false;
+    this.streaming = false;
     this.scrollerEl = null;
     this.scrollBtnEl = null;
     this.render();
@@ -676,35 +676,22 @@ export class ChatSurfaceController {
           if (isFirstAssistant && typeof body.querySelector === "function") {
             const ic = body.querySelector("code.csg-inline-code");
             if (ic) ic.id = "csg-inline-code-0";
+            const existingCode = body.querySelector(".csg-codeblock");
+            if (existingCode) {
+              existingCode.id = "csg-codeblock-0";
+              const h = existingCode.querySelector(".csg-codeblock-header"); if (h) h.id = "csg-codeblock-hdr-0";
+              const l = existingCode.querySelector(".csg-code-lang"); if (l) l.id = "csg-code-lang-0";
+              const c = existingCode.querySelector(".csg-code-copy"); if (c) c.id = "csg-code-copy-0";
+              const p = existingCode.querySelector(".csg-code-pre"); if (p) p.id = "csg-code-pre-0";
+            }
           }
           art.appendChild(body);
         }
 
-        /* Bind primary code block IDs from real imported diff/snippet when first assistant turn has none */
-        if (isFirstAssistant && typeof art.querySelector === "function") {
-          const existingCode = art.querySelector(".csg-codeblock");
-          if (existingCode) {
-            existingCode.id = "csg-codeblock-0";
-            const h = existingCode.querySelector(".csg-codeblock-header"); if (h) h.id = "csg-codeblock-hdr-0";
-            const l = existingCode.querySelector(".csg-code-lang"); if (l) l.id = "csg-code-lang-0";
-            const c = existingCode.querySelector(".csg-code-copy"); if (c) c.id = "csg-code-copy-0";
-            const p = existingCode.querySelector(".csg-code-pre"); if (p) p.id = "csg-code-pre-0";
-          } else if ((this.data?.diffs || []).length > 0) {
-            const snippet = (this.data.diffs[0].hunk || "").split("\n").slice(0, 6).join("\n");
-            art.appendChild(createCodeBlock("c", snippet, true));
-          }
-          if (!art.querySelector("#csg-inline-code-0") && (this.data?.files || []).length > 0) {
-            const ic = document.createElement("code");
-            ic.id = "csg-inline-code-0";
-            ic.className = "csg-inline-code";
-            ic.textContent = this.data.files[0].path;
-            art.appendChild(ic);
-          }
-        }
-
-        /* Artifact / file card attached to the primary assistant turn */
-        if (isFirstAssistant && (this.data?.files || []).length > 0) {
-          const f = this.data.files[0];
+        /* Artifact / file card rendered only when the turn carries real touched files */
+        const turnFiles = Array.isArray(turn.files) ? turn.files : [];
+        if (turnFiles.length > 0) {
+          const f = turnFiles[0];
           const card = document.createElement("button");
           card.type = "button";
           card.id = "csg-artifact-card-0";

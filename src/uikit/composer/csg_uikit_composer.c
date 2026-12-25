@@ -627,6 +627,10 @@ const csg_uikit_composer_desc_t *csg_uikit_composer_descriptor(void) {
 	return &k_composer_desc;
 }
 
+bool csg_uikit_composer_show_scope_header(csg_composer_view_kind_t view, bool has_active_conversation) {
+	return (view == CSG_COMPOSER_VIEW_NEW_CONVERSATION) && !has_active_conversation;
+}
+
 void csg_uikit_composer_snow_bind(csg_snow_state_t *snow, csg_theme_id_t theme, uint32_t seed) {
 	if (!snow) {
 		return;

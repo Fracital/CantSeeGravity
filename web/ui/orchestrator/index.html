@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="stock-dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CantSeeGravity Orchestrator Live Chat</title>
+  <link rel="stylesheet" href="./orchestrator.css">
+</head>
+<body>
+  <div class="csg-orch-shell" id="csg-orch-root">
+    <main class="csg-orch-main" id="orch-main-pane">
+      <header class="csg-orch-status-bar" id="orch-status-bar">
+        <div>
+          <span class="csg-orch-pill" id="orch-status-pill">CASCADE_RUN_STATUS_IDLE</span>
+          <span class="csg-orch-pill" id="orch-phase-pill">idle</span>
+          <span class="csg-orch-pill" id="orch-account-pill">primary | 100%</span>
+        </div>
+        <div>
+          <button type="button" class="csg-orch-btn csg-orch-btn-danger" id="orch-cancel-btn">Cancel</button>
+        </div>
+      </header>
+
+      <section class="csg-orch-approval" id="orch-approval-bar" hidden>
+        <div>
+          <strong id="orch-approval-tool">run_command</strong>
+          <span id="orch-approval-summary"></span>
+        </div>
+        <div>
+          <button type="button" class="csg-orch-btn csg-orch-btn-primary" id="subagent-approve" data-testid="subagent-approve">Approve</button>
+          <button type="button" class="csg-orch-btn" id="subagent-deny" data-testid="subagent-deny">Deny</button>
+        </div>
+      </section>
+
+      <section class="csg-orch-stream" id="agent-response" data-testid="agent-response"></section>
+
+      <form class="csg-orch-composer" id="agent-input-box" data-testid="agent-input-box">
+        <input class="csg-orch-input" id="orch-prompt-input" type="text" placeholder="Ask CantSeeGravity orchestrator...">
+        <button type="submit" class="csg-orch-btn csg-orch-btn-primary" id="orch-send-btn">Send</button>
+      </form>
+    </main>
+
+    <aside class="csg-orch-aside" id="subagent-tab-sidebar" data-testid="subagent-tab-sidebar">
+      <h2 id="subagent-tab-header-title" data-testid="subagent-tab-header-title">Subagents &amp; Diffs</h2>
+      <div id="subagent-tab-content" data-testid="subagent-tab-content"></div>
+      <div id="orch-diffs-list"></div>
+    </aside>
+  </div>
+
+  <script type="module">
+    import { OrchestratorChatBridge } from "./orchestrator_bridge.js";
+
+    const statusPill = document.getElementById("orch-status-pill");
+    const phasePill = document.getElementById("orch-phase-pill");
+    const accountPill = document.getElementById("orch-account-pill");
+    const approvalBar = document.getElementById("orch-approval-bar");
+    const approvalTool = document.getElementById("orch-approval-tool");
+    const approvalSummary = document.getElementById("orch-approval-summary");
+    const chatRoot = document.getElementById("agent-response");
+    const subagentsList = document.getElementById("subagent-tab-content");
+    const diffsList = document.getElementById("orch-diffs-list");
+
+    const bridge = new OrchestratorChatBridge({
+      onStateChange(st) {
+        statusPill.textContent = st.status;
+        phasePill.textContent = st.phase;
+        if (st.account) {
+          accountPill.textContent = `${st.account} (${st.accountRole} | ${st.quotaPct}%)`;
+        }
+        if (st.pendingApproval) {
+          approvalBar.hidden = false;
+          approvalTool.textContent = st.pendingApproval.toolName;
+          approvalSummary.textContent = st.pendingApproval.toolSummary;
+        } else {
+          approvalBar.hidden = true;
+        }
+        chatRoot.innerHTML = "";
+        for (const t of st.turns) {
+          const row = document.createElement("article");
+          row.dataset.testid = "agent-message-bubble";
+          row.textContent = `[${t.role}] ${t.content || ""}`;
+          chatRoot.appendChild(row);
+        }
+        subagentsList.innerHTML = "";
+        for (const sub of st.subagents.values()) {
+          const item = document.createElement("div");
+          item.className = "csg-orch-subagent-row";
+          item.dataset.cascadeId = sub.cascadeId;
+          item.textContent = `${sub.cascadeId}: ${sub.status} - ${sub.summary}`;
+          subagentsList.appendChild(item);
+        }
+        diffsList.innerHTML = "";
+        for (const d of st.diffs) {
+          const item = document.createElement("div");
+          item.className = "csg-orch-subagent-row";
+          item.textContent = `${d.path} (+${d.additions} / -${d.deletions})`;
+          diffsList.appendChild(item);
+        }
+      }
+    });
+
+    document.getElementById("agent-input-box").addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const input = document.getElementById("orch-prompt-input");
+      bridge.sendPrompt(input.value);
+      input.value = "";
+    });
+    document.getElementById("subagent-approve").addEventListener("click", () => bridge.respondApproval(true));
+    document.getElementById("subagent-deny").addEventListener("click", () => bridge.respondApproval(false, "Denied"));
+    document.getElementById("orch-cancel-btn").addEventListener("click", () => bridge.cancel(true));
+    window.CsgOrchestratorBridge = bridge;
+  </script>
+</body>
+</html>

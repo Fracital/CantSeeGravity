@@ -1,0 +1,79 @@
+{
+  "generatedAt": "2026-12-25T04:38:41.919Z",
+  "viewport": {
+    "width": 1829,
+    "height": 983
+  },
+  "tabs": [
+    {
+      "slug": "general",
+      "label": "General",
+      "status": "captured",
+      "nodeCount": 62,
+      "htmlBytes": 351705
+    },
+    {
+      "slug": "appearance",
+      "label": "Appearance",
+      "status": "captured",
+      "nodeCount": 93,
+      "htmlBytes": 351705
+    },
+    {
+      "slug": "voice",
+      "label": "Voice",
+      "status": "captured",
+      "nodeCount": 46,
+      "htmlBytes": 351705
+    },
+    {
+      "slug": "keyboard_shortcuts",
+      "label": "Keyboard Shortcuts",
+      "status": "captured",
+      "nodeCount": 389,
+      "htmlBytes": 351705
+    },
+    {
+      "slug": "notifications",
+      "label": "Notifications",
+      "status": "captured",
+      "nodeCount": 52,
+      "htmlBytes": 351705
+    },
+    {
+      "slug": "models",
+      "label": "Models",
+      "status": "captured",
+      "nodeCount": 52,
+      "htmlBytes": 351705
+    },
+    {
+      "slug": "usage",
+      "label": "Usage",
+      "status": "captured",
+      "nodeCount": 68,
+      "htmlBytes": 358921
+    },
+    {
+      "slug": "permissions",
+      "label": "Permissions",
+      "status": "captured",
+      "nodeCount": 55,
+      "htmlBytes": 358921
+    },
+    {
+      "slug": "browser",
+      "label": "Browser",
+      "status": "captured",
+      "nodeCount": 50,
+      "htmlBytes": 358921
+    },
+    {
+      "slug": "conversations",
+      "label": "Conversations",
+      "status": "captured",
+      "nodeCount": 274,
+      "htmlBytes": 478863
+    }
+  ]
+}

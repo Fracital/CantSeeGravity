@@ -272,6 +272,21 @@ Full 330-entry transition list is stored verbatim in `web/ui/motion/motion_inven
 | `collab-typing-pill` | `.agy-collab-typing-pill` | `opacity, transform` | `220ms` | `ease` | `live.css:2004` |
 | `color-swatch-pop` | `.agy-color-swatch-btn` | `transform, border-color` | `110ms` | `ease` | `live.css:3629` |
 | `pdf-sidebar-slide` | `.pdf-sdk-root .pdf-sidebar` | `margin-left, margin-right, opacity` | `200ms` | `cubic-bezier(0.2, 0, 0, 1)` | `jetbox.css:3218` |
+| `fx-bg-host-no-transition` | `#agy-fx-bg-host` | `none` | `0ms` | `none` | `live.css:2090` |
+| `fx-bg-layer-no-transition` | `.agy-fx-bg-canvas, .agy-fx-bg-image, .agy-fx-bg-video, #agy-fx-bg-dim` | `none` | `0ms` | `none` | `live.css:2161` |
+| `tabstrip-winbtn` | `.agy-tabstrip-winbtn` | `background, opacity` | `120ms` | `ease` | `live.css:4810` |
+| `tabstrip-sidebar-btn` | `.agy-tabstrip-sidebar-btn` | `background, opacity` | `120ms` | `ease` | `live.css:5021` |
+| `tabstrip-scroll-btn` | `.agy-tabstrip-scroll-btn` | `background, opacity` | `120ms` | `ease` | `live.css:5076` |
+| `tab-group` | `.agy-tab-group` | `background` | `140ms` | `ease` | `live.css:5188` |
+| `tab-group-pill` | `.agy-tab-group-pill` | `transform, filter` | `120ms` | `ease` | `live.css:5217` |
+| `tab-item` | `.agy-tab` | `background, color, border-color, box-shadow` | `140ms` | `ease` | `live.css:5290` |
+| `tab-drop-indicator` | `.agy-tab-drop-indicator` | `opacity` | `90ms` | `ease` | `live.css:5380` |
+| `tab-status` | `.agy-tab-status` | `opacity` | `120ms` | `ease` | `live.css:5456` |
+| `tab-age` | `.agy-tab-age` | `opacity` | `120ms` | `ease` | `live.css:5485` |
+| `tab-close` | `.agy-tab-close` | `opacity, background` | `120ms` | `ease` | `live.css:5523` |
+| `tabstrip-new` | `.agy-tabstrip-new` | `background, color` | `120ms` | `ease` | `live.css:5562` |
+| `tabstrip-action` | `.agy-tabstrip-action` | `background, color, border-color` | `130ms` | `ease` | `live.css:5634` |
+| `tabstrip-profile` | `.agy-tabstrip-profile` | `background` | `120ms` | `ease` | `live.css:5669` |
 
 ## 7. Interaction States, Cursors & Scrollbars
 

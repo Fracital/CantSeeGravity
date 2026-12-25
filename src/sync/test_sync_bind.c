@@ -185,6 +185,18 @@ static bool bytes_contain(const uint8_t *hay, size_t hay_len, const char *needle
     return false;
 }
 
+static void test_event_counter(
+    void *ctx,
+    csg_sync_bridge_event_kind_t kind,
+    const char *entity_id,
+    uint64_t cursor_seq
+) {
+    (void)entity_id;
+    (void)cursor_seq;
+    uint32_t *mask = (uint32_t *)ctx;
+    *mask |= (1u << (unsigned)kind);
+}
+
 static int test_keyspace_and_primary_role(void) {
     char key[CSG_SYNC_KEY_MAX];
     CHECK(csg_sync_format_key("acct_primary", CSG_SYNC_DOMAIN_SETTINGS, "theme", key, sizeof(key)));
@@ -199,12 +211,21 @@ static int test_keyspace_and_primary_role(void) {
     memset(chain_id, 0x11, sizeof(chain_id));
     memset(dev_id, 0x22, sizeof(dev_id));
 
+    static csg_account_store_t acct_store;
+    csg_accounts_init(&acct_store);
+    CHECK(csg_accounts_add(&acct_store, "acct_rot", "rot@example.com", "Rot", "rot", "google", CSG_ROLE_ROTATION, NULL));
+
+    /* No primary account yet: csg_sync_bind_init_from_accounts must refuse. */
     static csg_sync_binding_t rot_bind;
     csg_sync_transport_ops_t no_tx = {0};
+    CHECK(!csg_sync_bind_init_from_accounts(
+        &rot_bind, &acct_store, "https://sync.int.eli.gift", chain_id, dev_id, no_tx, NULL, NULL
+    ));
+
     CHECK(csg_sync_bind_init(
         &rot_bind,
         "acct_rot",
-        CSG_SYNC_ROLE_ROTATION,
+        CSG_ROLE_ROTATION,
         "https://sync.int.eli.gift",
         chain_id,
         dev_id,
@@ -217,6 +238,22 @@ static int test_keyspace_and_primary_role(void) {
     CHECK(!csg_sync_put_chat(&rot_bind, "chat-1", v, (uint16_t)(sizeof(v) - 1u), 1001u));
     CHECK(!csg_sync_put_session(&rot_bind, "sess-1", v, (uint16_t)(sizeof(v) - 1u), 1002u));
     CHECK(!csg_sync_put_account_state(&rot_bind, "state", v, (uint16_t)(sizeof(v) - 1u), 1003u));
+
+    /* Add a primary account, bind from store, then switch primary -> old binding demoted. */
+    CHECK(csg_accounts_add(&acct_store, "acct_primary", "pri@example.com", "Pri", "main", "google", CSG_ROLE_PRIMARY, NULL));
+    static csg_sync_binding_t pri_bind;
+    CHECK(csg_sync_bind_init_from_accounts(
+        &pri_bind, &acct_store, "https://sync.int.eli.gift", chain_id, dev_id, no_tx, NULL, NULL
+    ));
+    CHECK(strcmp(pri_bind.account_id, "acct_primary") == 0);
+    CHECK(csg_sync_bind_refresh_role(&pri_bind, &acct_store));
+    CHECK(csg_sync_put_setting(&pri_bind, "theme", v, (uint16_t)(sizeof(v) - 1u), 1004u));
+
+    /* Promoting acct_rot demotes acct_primary; refresh_role blocks further writes. */
+    CHECK(csg_accounts_set_primary(&acct_store, "acct_rot"));
+    CHECK(!csg_sync_bind_refresh_role(&pri_bind, &acct_store));
+    CHECK(pri_bind.account_role == CSG_ROLE_ROTATION);
+    CHECK(!csg_sync_put_setting(&pri_bind, "theme", v, (uint16_t)(sizeof(v) - 1u), 1005u));
     return 0;
 }
 
@@ -244,12 +281,12 @@ static int test_roundtrip_isolation_conflict_and_checkpoint(void) {
     static csg_sync_binding_t bind_a;
     static csg_sync_binding_t bind_b;
     CHECK(csg_sync_bind_init(
-        &bind_a, "google-primary-1", CSG_SYNC_ROLE_PRIMARY,
+        &bind_a, "google-primary-1", CSG_ROLE_PRIMARY,
         "https://sync.int.eli.gift", chain_id, dev_a,
         make_mock_transport(&ctx_a), NULL, NULL
     ));
     CHECK(csg_sync_bind_init(
-        &bind_b, "google-primary-1", CSG_SYNC_ROLE_PRIMARY,
+        &bind_b, "google-primary-1", CSG_ROLE_PRIMARY,
         "https://sync.int.eli.gift", chain_id, dev_b,
         make_mock_transport(&ctx_b), NULL, NULL
     ));
@@ -318,12 +355,29 @@ static int test_roundtrip_isolation_conflict_and_checkpoint(void) {
     const uint8_t pending_v[] = "pending-after-restart";
     CHECK(csg_sync_put_setting(&bind_b, "font", pending_v, (uint16_t)(sizeof(pending_v) - 1u), 3000u));
 
-    const char *ckpt_path = "/tmp/csg_sync_test_ckpt.bin";
+    /* Parity bridge surface: window.agyRemoteSyncBridge (sync-state-0001..0005). */
+    uint32_t evt_mask = 0u;
+    csg_sync_bridge_set_event_cb(&bind_b, test_event_counter, &evt_mask);
+    const uint8_t draft_v[] = "draft: sync bridge works";
+    const uint8_t store_v[] = "{\"snow\":true}";
+    CHECK(csg_sync_bridge_update_draft(&bind_b, "conv-draft-1", draft_v, (uint16_t)(sizeof(draft_v) - 1u), 3010u));
+    CHECK(csg_sync_bridge_push_storage(&bind_b, "prefs.snow", store_v, (uint16_t)(sizeof(store_v) - 1u), 3011u));
+    CHECK((evt_mask & (1u << CSG_SYNC_EVT_DRAFT_UPDATED)) != 0u);
+    CHECK((evt_mask & (1u << CSG_SYNC_EVT_STORAGE_PUSHED)) != 0u);
+    csg_sync_bridge_state_t bstate;
+    CHECK(csg_sync_bridge_get_state(&bind_b, &bstate));
+    CHECK(bstate.cursor_seq == 5u);
+    CHECK(bstate.pending_count == 3u);
+    CHECK(bstate.key_version == 2u);
+    CHECK(bstate.account_role == CSG_ROLE_PRIMARY);
+
+    const char *ckpt_path = "csg_sync_test_ckpt.bin";
+    (void)remove(ckpt_path);
     CHECK(csg_sync_bind_save_file(&bind_b, ckpt_path));
 
     static csg_sync_binding_t bind_restored;
     CHECK(csg_sync_bind_init(
-        &bind_restored, "google-primary-1", CSG_SYNC_ROLE_PRIMARY,
+        &bind_restored, "google-primary-1", CSG_ROLE_PRIMARY,
         "https://placeholder", chain_id, dev_b,
         make_mock_transport(&ctx_b), NULL, NULL
     ));
@@ -331,8 +385,10 @@ static int test_roundtrip_isolation_conflict_and_checkpoint(void) {
     CHECK(bind_restored.cursor.seq == 5u);
     CHECK(bind_restored.key_version == 2u);
     CHECK(strcmp(bind_restored.base_url, "https://agy-sync.int.eli.gift") == 0);
-    CHECK(bind_restored.core.count == 1u);
+    CHECK(bind_restored.core.count == 3u);
     CHECK(strcmp(bind_restored.core.oplog[0].key, "acct/google-primary-1/settings/font") == 0);
+    CHECK(strcmp(bind_restored.core.oplog[1].key, "acct/google-primary-1/chats/conv-draft-1") == 0);
+    CHECK(strcmp(bind_restored.core.oplog[2].key, "acct/google-primary-1/settings/prefs.snow") == 0);
     (void)remove(ckpt_path);
 
     /* Tampered checkpoint must fail checksum verification. */
