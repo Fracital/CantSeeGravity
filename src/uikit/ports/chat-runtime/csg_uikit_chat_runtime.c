@@ -73,7 +73,7 @@ static const csg_uikit_node_t k_cr_nodes[] = {
 	  "csg-turn csg-turn-assistant flex flex-col gap-2", "",
 	  655.0f, 120.0f, 768.0f, 160.0f, 0, 0 },
 	{ CSG_CR_NODE_THINKING_DISCLOSURE, CSG_CR_NODE_ASSISTANT_TURN, "details", "csg-thinking-block",
-	  "csg-thinking-disclosure text-muted-foreground text-xs", "Thought process",
+	  "csg-thinking-disclosure text-muted-foreground text-xs", "Thought Process",
 	  655.0f, 120.0f, 768.0f, 28.0f, CSG_CR_EV_TOGGLE_THINKING, CSG_CR_EV_CLICK },
 	{ CSG_CR_NODE_PHASE_STATUS, CSG_CR_NODE_ASSISTANT_TURN, "div", "csg-phase-status",
 	  "csg-phase-status inline-flex items-center gap-2 text-xs", "phase:idle",
