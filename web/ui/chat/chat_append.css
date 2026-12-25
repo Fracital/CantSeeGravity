@@ -604,3 +604,99 @@ body {
   color: rgb(255 255 255);
   text-align: center;
 }
+
+/* Wave 19e: cross-project mention chips, slash badges, queued indicator, inline error banners */
+.csg-mention-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  margin: 0 2px;
+  border-radius: 9999px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  background: rgb(47 113 227 / 0.16);
+  color: var(--foreground, #ffffff);
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+  vertical-align: baseline;
+}
+
+.csg-mention-chip:hover {
+  background: rgb(47 113 227 / 0.28);
+  border-color: rgb(47 113 227 / 0.5);
+}
+
+.csg-mention-at {
+  color: var(--link, #6a9fcb);
+  font-weight: 600;
+}
+
+.csg-slash-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border, rgb(255 255 255 / 0.08));
+  background: var(--secondary, rgb(255 255 255 / 0.075));
+  color: var(--code-foreground, #e5e7eb);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+}
+
+.csg-queued-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  border: 1px solid rgb(243 201 73 / 0.35);
+  background: rgb(243 201 73 / 0.12);
+  color: var(--warning, #f3c949);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.csg-inline-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-top: 8px;
+  border-radius: 10px;
+  border: 1px solid rgb(222 85 85 / 0.35);
+  background: rgb(222 85 85 / 0.1);
+  color: var(--foreground, #ffffff);
+  font-size: 12.5px;
+}
+
+.csg-inline-error-banner.is-quota {
+  border-color: rgb(243 201 73 / 0.35);
+  background: rgb(243 201 73 / 0.1);
+}
+
+.csg-error-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.csg-error-title {
+  font-weight: 500;
+}
+
+.csg-error-detail {
+  font-size: 11.5px;
+  color: var(--muted-foreground, #87888f);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.csg-error-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}

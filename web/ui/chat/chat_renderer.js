@@ -34,11 +34,111 @@ function escapeHtml(str) {
 
 function renderInlineMarkdown(text) {
   let out = escapeHtml(text);
+  out = out.replace(
+    /@\[(conversation|project|file|skill|agent|swarm):&quot;([^&]+?)&quot;\]/g,
+    (_, kind, target) =>
+      `<button type="button" class="csg-mention-chip csg-mention-${kind}" data-mention-kind="${kind}" data-mention-target="${target}"><span class="csg-mention-at">@</span><span class="csg-mention-label">${target}</span></button>`
+  );
+  out = out.replace(
+    /(^|\s)(\/(?:goal|compact|schedule|browser|plan|grill-me|teamwork|learn|boost|swarm|blunt-rotation|site-auditor|theme|plugin|automation|status|review)\b)/g,
+    (_, pre, cmd) => `${pre}<span class="csg-slash-badge" data-slash-cmd="${cmd}">${cmd}</span>`
+  );
   out = out.replace(/`([^`]+)`/g, '<code class="csg-inline-code">$1</code>');
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   out = out.replace(/(^|[\s(])\*([^*]+)\*(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
   out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
   return out;
+}
+
+export function extractCrossProjectMentions(text) {
+  const out = [];
+  const rx = /@\[(conversation|project|file|skill|agent|swarm):"([^"]+?)"\]/g;
+  let m;
+  while ((m = rx.exec(String(text || ""))) !== null) {
+    out.push({ kind: m[1], target: m[2] });
+  }
+  return out;
+}
+
+export async function dispatchChatMessage({
+  text,
+  conversationId = "",
+  project = "",
+  model = "",
+  endpointBase = ""
+}) {
+  const mentions = extractCrossProjectMentions(text);
+  const crossTargets = mentions.filter((m) => m.kind === "conversation" || m.kind === "project");
+  const route = crossTargets.length > 0 ? "/api/messages/cross-project" : "/api/messages/send";
+  const url = `${endpointBase}${route}`;
+  const resp = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      text,
+      conversationId,
+      project,
+      model,
+      targets: crossTargets
+    })
+  });
+  if (!resp.ok) {
+    const err = new Error(`Message dispatch failed (${resp.status})`);
+    err.status = resp.status;
+    err.route = route;
+    throw err;
+  }
+  return resp.json();
+}
+
+export function createInlineErrorBanner({ kind = "connection", message = "", detail = "", onRetry = null, onDismiss = null } = {}) {
+  const banner = document.createElement("div");
+  banner.className = `csg-inline-error-banner is-${kind}`;
+  banner.setAttribute("role", "alert");
+
+  const titles = {
+    mcp: "MCP error",
+    quota: "Model unavailable, retrying",
+    connection: "Lost connection to the language server. Agent features may not work."
+  };
+  const titleText = titles[kind] || "Error";
+
+  const copyWrap = document.createElement("div");
+  copyWrap.className = "csg-error-copy";
+  const titleEl = document.createElement("div");
+  titleEl.className = "csg-error-title";
+  titleEl.textContent = titleText;
+  copyWrap.appendChild(titleEl);
+  if (message || detail) {
+    const msgEl = document.createElement("div");
+    msgEl.className = "csg-error-detail";
+    msgEl.textContent = message || detail;
+    copyWrap.appendChild(msgEl);
+  }
+  banner.appendChild(copyWrap);
+
+  const actions = document.createElement("div");
+  actions.className = "csg-error-actions";
+  if (typeof onRetry === "function") {
+    const retryBtn = document.createElement("button");
+    retryBtn.type = "button";
+    retryBtn.className = "csg-action-btn csg-error-retry";
+    retryBtn.textContent = "Retry";
+    retryBtn.addEventListener("click", () => onRetry());
+    actions.appendChild(retryBtn);
+  }
+  const dismissBtn = document.createElement("button");
+  dismissBtn.type = "button";
+  dismissBtn.className = "csg-action-btn csg-error-dismiss";
+  dismissBtn.textContent = "Dismiss";
+  dismissBtn.addEventListener("click", () => {
+    if (typeof onDismiss === "function") onDismiss();
+    else banner.remove();
+  });
+  actions.appendChild(dismissBtn);
+  banner.appendChild(actions);
+
+  return banner;
 }
 
 export function renderMarkdownToNodes(mdText) {
@@ -603,8 +703,54 @@ export class ChatSurfaceController {
         const bubble = document.createElement("div");
         if (isFirstUser) bubble.id = "csg-user-bubble-1";
         bubble.className = "csg-user-bubble";
-        bubble.textContent = turn.content;
+        const hasRichTokens = /@\[(conversation|project|file|skill|agent|swarm):"[^"]+?"\]|(^|\s)\/(?:goal|compact|schedule|browser|plan|grill-me|teamwork|learn|boost|swarm|blunt-rotation|site-auditor|theme|plugin|automation|status|review)\b/.test(turn.content || "");
+        if (hasRichTokens) {
+          bubble.innerHTML = renderInlineMarkdown(turn.content);
+          bubble.querySelectorAll(".csg-mention-chip").forEach((chip) => {
+            chip.addEventListener("click", () => {
+              const detail = {
+                kind: chip.getAttribute("data-mention-kind") || "",
+                target: chip.getAttribute("data-mention-target") || "",
+                conversationId: chat.conversation_id
+              };
+              if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("csg:mention-open", { detail }));
+              }
+            });
+          });
+        } else {
+          bubble.textContent = turn.content;
+        }
+        if (turn.queued) {
+          const qBadge = document.createElement("span");
+          qBadge.className = "csg-queued-badge";
+          qBadge.textContent = "Queued";
+          bubble.appendChild(qBadge);
+        }
         art.appendChild(bubble);
+
+        if (turn.error) {
+          const errKind = turn.error_kind ||
+            (/mcp/i.test(turn.error) ? "mcp" : /quota|rate|429/i.test(turn.error) ? "quota" : "connection");
+          art.appendChild(createInlineErrorBanner({
+            kind: errKind,
+            message: turn.error,
+            onRetry: () => {
+              const prevUser = chat.turns.slice(0, idx).reverse().find((t) => t.role === "user");
+              if (prevUser) {
+                dispatchChatMessage({
+                  text: prevUser.content,
+                  conversationId: chat.conversation_id,
+                  model: turn.model || ""
+                }).catch(() => {});
+              }
+            },
+            onDismiss: () => {
+              turn.error = "";
+              this.render();
+            }
+          }));
+        }
 
         const actions = document.createElement("div");
         if (isFirstUser) actions.id = "csg-user-actions-1";
@@ -686,6 +832,20 @@ export class ChatSurfaceController {
           if (isFirstAssistant) body.id = "csg-msg-body-0";
           body.className = "prose markdown csg-msg-body";
           body.appendChild(renderMarkdownToNodes(turn.content));
+          if (typeof body.querySelectorAll === "function") {
+            body.querySelectorAll(".csg-mention-chip").forEach((chip) => {
+              chip.addEventListener("click", () => {
+                const detail = {
+                  kind: chip.getAttribute("data-mention-kind") || "",
+                  target: chip.getAttribute("data-mention-target") || "",
+                  conversationId: chat.conversation_id
+                };
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new CustomEvent("csg:mention-open", { detail }));
+                }
+              });
+            });
+          }
           if (isFirstAssistant && typeof body.querySelector === "function") {
             const ic = body.querySelector("code.csg-inline-code");
             if (ic) ic.id = "csg-inline-code-0";
@@ -720,6 +880,29 @@ export class ChatSurfaceController {
             ]);
           });
           art.appendChild(card);
+        }
+
+        if (turn.error) {
+          const errKind = turn.error_kind ||
+            (/mcp/i.test(turn.error) ? "mcp" : /quota|rate|429/i.test(turn.error) ? "quota" : "connection");
+          art.appendChild(createInlineErrorBanner({
+            kind: errKind,
+            message: turn.error,
+            onRetry: () => {
+              const prevUser = chat.turns.slice(0, idx).reverse().find((t) => t.role === "user");
+              if (prevUser) {
+                dispatchChatMessage({
+                  text: prevUser.content,
+                  conversationId: chat.conversation_id,
+                  model: turn.model || ""
+                }).catch(() => {});
+              }
+            },
+            onDismiss: () => {
+              turn.error = "";
+              this.render();
+            }
+          }));
         }
 
         const actions = document.createElement("div");
