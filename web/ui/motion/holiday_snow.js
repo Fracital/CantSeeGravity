@@ -391,12 +391,12 @@
     opts = opts || {};
 
     var overlay =
-      hostEl.getAttribute("data-testid") === "holiday-snow-overlay"
+      hostEl.id === "csg-holiday-snow-overlay"
         ? hostEl
-        : hostEl.querySelector('[data-testid="holiday-snow-overlay"]');
+        : hostEl.querySelector("#csg-holiday-snow-overlay");
     if (!overlay) {
       overlay = document.createElement("div");
-      overlay.setAttribute("data-testid", "holiday-snow-overlay");
+      overlay.id = "csg-holiday-snow-overlay";
       overlay.setAttribute("data-context-fraction", "0.25");
       overlay.className = "pointer-events-none absolute inset-0 z-[2]";
       overlay.style.contain = "layout";

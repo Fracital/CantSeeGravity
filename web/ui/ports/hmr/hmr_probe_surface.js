@@ -9,28 +9,28 @@ export const HMR_PROBE_LABEL = "CSG HMR Ready v1";
 let activeCleanup = null;
 
 export function mount() {
-  let root = document.getElementById("csg-hmr-probe-dock");
+  let root = document.querySelector('[data-hmr-role="probe-dock"]');
   if (!root) {
     root = document.createElement("div");
-    root.id = "csg-hmr-probe-dock";
+    root.dataset.hmrRole = "probe-dock";
     root.className = "csg-hmr-probe-dock";
     document.body.appendChild(root);
   }
 
-  let badge = document.getElementById("csg-hmr-probe-badge");
+  let badge = document.querySelector('[data-hmr-role="probe-badge"]');
   if (!badge) {
     badge = document.createElement("span");
-    badge.id = "csg-hmr-probe-badge";
+    badge.dataset.hmrRole = "probe-badge";
     badge.className = "csg-hmr-probe-badge";
     root.appendChild(badge);
   }
   badge.textContent = HMR_PROBE_LABEL;
   badge.dataset.hmrProbeVersion = HMR_PROBE_VERSION;
 
-  let host = document.getElementById("csg-hmr-surface-host");
+  let host = document.querySelector('[data-hmr-role="surface-host"]');
   if (!host) {
     host = document.createElement("div");
-    host.id = "csg-hmr-surface-host";
+    host.dataset.hmrRole = "surface-host";
     host.className = "csg-hmr-surface-host";
     root.appendChild(host);
   }

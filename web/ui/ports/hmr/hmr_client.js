@@ -499,7 +499,7 @@ function createHmrClient() {
 
   async function mountWasmSurface(wasmUrl, containerEl, overrideSnapshot = null) {
     const url = wasmUrl || state.wasmSurfaceUrl;
-    const hostEl = containerEl || document.getElementById("csg-hmr-surface-host");
+    const hostEl = containerEl || document.querySelector('[data-hmr-role="surface-host"]');
     if (!hostEl) return { mode: "skipped", reason: "no container" };
 
     const uiSnap = captureUiState();
@@ -627,7 +627,7 @@ function createHmrClient() {
     if (target === "main") {
       detail = await applyMainWasmPatch(patch);
     } else {
-      detail = await mountWasmSurface(url, document.getElementById("csg-hmr-surface-host"));
+      detail = await mountWasmSurface(url, document.querySelector('[data-hmr-role="surface-host"]'));
     }
     const entry = {
       type: "wasm",
@@ -696,7 +696,7 @@ function createHmrClient() {
       const badSnap = new Uint8Array(32);
       badSnap[0] = 0x43; badSnap[1] = 0x53; badSnap[2] = 0x47; badSnap[3] = 0x48;
       badSnap[7] = 99;
-      return mountWasmSurface(state.wasmSurfaceUrl, document.getElementById("csg-hmr-surface-host"), badSnap);
+      return mountWasmSurface(state.wasmSurfaceUrl, document.querySelector('[data-hmr-role="surface-host"]'), badSnap);
     },
   };
 

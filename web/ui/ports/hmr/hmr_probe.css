@@ -1,4 +1,10 @@
 /* Dev-only HMR probe stylesheet (never shipped in dist/web/). */
+:root {
+  --csg-hmr-accent: #e23a3a;
+  --csg-hmr-bg: #0c1f17;
+  --csg-hmr-fg: #fbf3e4;
+}
+
 .csg-hmr-probe-dock {
   position: fixed;
   right: 12px;

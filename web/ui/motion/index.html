@@ -47,10 +47,10 @@
   </style>
 </head>
 <body class="dark" data-agy-theme="christmas">
-  <div id="csg-motion-root" class="overlay-scrollbars" data-action="motion.set_reduced_motion">
-    <div id="csg-holiday-snow-overlay" class="csg-snow-ambient" data-testid="holiday-snow-overlay"></div>
-    <div id="csg-holiday-frost-overlay" class="csg-frost-ambient" data-testid="holiday-frost-overlay"></div>
-    <button id="csg-seasonal-hat-toggle" type="button" class="csg-seasonal-hat-control" data-event-id="1001" data-action="motion.toggle_seasonal_hat" aria-label="Toggle seasonal hat"></button>
+  <div id="csg-motion-root" class="overlay-scrollbars">
+    <div id="csg-holiday-snow-overlay" class="csg-snow-ambient"></div>
+    <div id="csg-holiday-frost-overlay" class="csg-frost-ambient"></div>
+    <button id="csg-seasonal-hat-toggle" type="button" class="csg-seasonal-hat-control" aria-label="Toggle seasonal hat"></button>
   </div>
   <script src="./holiday_snow.js"></script>
   <script>
@@ -58,16 +58,22 @@
       var root = document.getElementById("csg-motion-root");
       var hatBtn = document.getElementById("csg-seasonal-hat-toggle");
       var snowHost = document.getElementById("csg-holiday-snow-overlay");
-      if (hatBtn && root) {
-        hatBtn.addEventListener("click", function () {
+      function dispatchMotionAction(actionName, payload) {
+        if (actionName === "motion.toggle_seasonal_hat" && root) {
           var on = root.getAttribute("data-csg-seasonal-hat") === "on";
           root.setAttribute("data-csg-seasonal-hat", on ? "off" : "on");
+        } else if (actionName === "motion.set_reduced_motion" && root) {
+          root.classList.toggle("no-animations", !!(payload && payload.reduced));
+        }
+      }
+      if (hatBtn) {
+        hatBtn.addEventListener("click", function () {
+          dispatchMotionAction("motion.toggle_seasonal_hat", null);
         });
       }
       if (root) {
         root.addEventListener("change", function (ev) {
-          var reduced = !!(ev && ev.detail && ev.detail.reduced);
-          root.classList.toggle("no-animations", reduced);
+          dispatchMotionAction("motion.set_reduced_motion", ev && ev.detail);
         });
       }
       if (snowHost && window.CSGHolidaySnow) {

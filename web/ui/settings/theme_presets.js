@@ -429,10 +429,10 @@ export function buildThemeCss(presetOrName, customOpts) {
 export function applyThemeToDocument(presetOrName, customOpts) {
   if (typeof document === "undefined") return null;
   const t = resolveThemeTokens(presetOrName, customOpts);
-  let styleEl = document.getElementById("agy-theme-style");
+  let styleEl = document.querySelector('style[data-role="agy-theme-style"]');
   if (!styleEl) {
     styleEl = document.createElement("style");
-    styleEl.id = "agy-theme-style";
+    styleEl.setAttribute("data-role", "agy-theme-style");
     document.head.appendChild(styleEl);
   }
   styleEl.textContent = buildThemeCss(t);

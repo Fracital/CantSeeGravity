@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>CantSeeGravity HMR Surface</title>
+  <link rel="stylesheet" href="hmr_probe.css" />
+  <style>
+    :root {
+      --csg-hmr-accent: #e23a3a;
+      --csg-hmr-bg: #0c1f17;
+      --csg-hmr-fg: #fbf3e4;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 1829px;
+      height: 983px;
+      background: var(--csg-hmr-bg);
+      color: var(--csg-hmr-fg);
+      font-family: system-ui, sans-serif;
+    }
+    #csg-hmr-surface {
+      position: fixed;
+      left: 0px;
+      top: 0px;
+      width: 320px;
+      height: 48px;
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      display: block;
+    }
+    #csg-hmr-surface-label {
+      position: absolute;
+      left: 8px;
+      top: 8px;
+      width: 160px;
+      height: 24px;
+      box-sizing: border-box;
+      display: inline-block;
+    }
+    #csg-hmr-surface-ping {
+      position: absolute;
+      left: 176px;
+      top: 8px;
+      width: 96px;
+      height: 24px;
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    #csg-hmr-surface-status {
+      position: absolute;
+      left: 280px;
+      top: 8px;
+      width: 120px;
+      height: 24px;
+      box-sizing: border-box;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+  <section id="csg-hmr-surface" class="csg-hmr-surface" data-surface="hmr">
+    <span id="csg-hmr-surface-label" class="csg-hmr-label">HMR Surface v1</span>
+    <button id="csg-hmr-surface-ping" type="button" class="csg-hmr-btn" data-action="hmr.ping">Ping HMR</button>
+    <span id="csg-hmr-surface-status" class="csg-hmr-status">rehydrated:0</span>
+  </section>
+  <script type="module">
+    let pings = 0;
+    const pingBtn = document.getElementById("csg-hmr-surface-ping");
+    const statusEl = document.getElementById("csg-hmr-surface-status");
+    if (pingBtn) {
+      pingBtn.addEventListener("click", () => {
+        pings += 1;
+        if (statusEl) statusEl.textContent = `rehydrated:${pings}`;
+        window.dispatchEvent(new CustomEvent("hmr.ping", { detail: { eventId: 3101, pings } }));
+      });
+    }
+  </script>
+</body>
+</html>

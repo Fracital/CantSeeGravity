@@ -179,7 +179,7 @@ async function main() {
     });
 
     await cdp.send("Page.navigate", { url: `${serverHandle.origin}/` });
-    await cdp.waitFor("Boolean(window.__csgHmr && window.__csgHmr.connected && document.getElementById('csg-hmr-probe-badge'))");
+    await cdp.waitFor("Boolean(window.__csgHmr && window.__csgHmr.connected && document.querySelector('[data-hmr-role=\"probe-badge\"]'))");
 
     // Seed interactive UI state + mount C11 HMR WASM surface + click Ping once
     const baseline = await cdp.evalJs(`(async () => {
@@ -190,14 +190,14 @@ async function main() {
       if (moreBtn) moreBtn.setAttribute("aria-expanded", "true");
       const prompt = document.getElementById("csg-shell-prompt");
       if (prompt) prompt.value = "hmr preserved draft";
-      const mountRes = await window.__csgHmr.mountWasmSurface("/__hmr/csg_hmr_surface.wasm", document.getElementById("csg-hmr-surface-host"));
+      const mountRes = await window.__csgHmr.mountWasmSurface("/__hmr/csg_hmr_surface.wasm", document.querySelector('[data-hmr-role="surface-host"]'));
       const pingBtn = document.getElementById("csg-hmr-surface-ping");
       if (pingBtn) pingBtn.click();
       return {
         navToken: window.__csgHmr.navToken,
         navCount: performance.getEntriesByType("navigation").length,
-        badgeText: document.getElementById("csg-hmr-probe-badge").textContent,
-        dockBg: getComputedStyle(document.getElementById("csg-hmr-probe-dock")).backgroundColor,
+        badgeText: document.querySelector('[data-hmr-role="probe-badge"]').textContent,
+        dockBg: getComputedStyle(document.querySelector('[data-hmr-role="probe-dock"]')).backgroundColor,
         wasmLabel: document.getElementById("csg-hmr-surface-label").textContent,
         wasmStatus: document.getElementById("csg-hmr-surface-status").textContent,
         mountMode: mountRes.mode,
@@ -212,10 +212,10 @@ async function main() {
     // --- PROOF CASE 1: Live JS edit -> DOM changes with zero navigation & state survives ---
     const editedJs = origJs.replace("CSG HMR Ready v1", "CSG HMR Hot Patched v2");
     fs.writeFileSync(jsProbePath, editedJs, "utf8");
-    await cdp.waitFor(`document.getElementById("csg-hmr-probe-badge")?.textContent === "CSG HMR Hot Patched v2"`);
+    await cdp.waitFor(`document.querySelector('[data-hmr-role="probe-badge"]')?.textContent === "CSG HMR Hot Patched v2"`);
 
     const case1 = await cdp.evalJs(`({
-      badgeText: document.getElementById("csg-hmr-probe-badge").textContent,
+      badgeText: document.querySelector('[data-hmr-role="probe-badge"]').textContent,
       navToken: window.__csgHmr.navToken,
       navCount: performance.getEntriesByType("navigation").length,
       sidebarCollapsed: document.body.dataset.sidebarCollapsed,
@@ -234,10 +234,10 @@ async function main() {
     // --- PROOF CASE 2: Live CSS edit -> computed style changes with zero reload ---
     const editedCss = origCss.replace("rgb(226, 58, 58)", "rgb(46, 204, 113)");
     fs.writeFileSync(cssProbePath, editedCss, "utf8");
-    await cdp.waitFor(`getComputedStyle(document.getElementById("csg-hmr-probe-dock")).backgroundColor === "rgb(46, 204, 113)"`);
+    await cdp.waitFor(`getComputedStyle(document.querySelector('[data-hmr-role="probe-dock"]')).backgroundColor === "rgb(46, 204, 113)"`);
 
     const case2 = await cdp.evalJs(`({
-      dockBg: getComputedStyle(document.getElementById("csg-hmr-probe-dock")).backgroundColor,
+      dockBg: getComputedStyle(document.querySelector('[data-hmr-role="probe-dock"]')).backgroundColor,
       navToken: window.__csgHmr.navToken,
       navCount: performance.getEntriesByType("navigation").length,
       lastPatch: window.__csgHmr.history[window.__csgHmr.history.length - 1],
