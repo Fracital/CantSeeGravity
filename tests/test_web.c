@@ -85,6 +85,20 @@ static void test_vdom_render_diff_and_no_alloc_idle(void) {
 	assert(remount_bytes > 100u);
 	assert(app2.vdom.alloc_count == 0u);
 
+	/* Static surface registry registration + mount by canonical ID */
+	static const csg_uikit_node_t k_port_nodes[1] = {
+		{ 90u, 0u, "div", "agy-browser-tabstrip", "csg-top-tabstrip", "tabstrip", 0.0f, 0.0f, 1829.0f, 36.0f, 2101u, (uint8_t)(1u << CSG_EV_CLICK) }
+	};
+	static const csg_uikit_surface_t k_port_surf = {
+		"tabstrip-port", k_port_nodes, 1u, NULL, 0u, NULL, 0u
+	};
+	assert(csg_vdom_register_surface(CSG_SURF_ID_TABSTRIP_PORT, &k_port_surf));
+	assert(csg_vdom_get_surface(CSG_SURF_ID_TABSTRIP_PORT) == &k_port_surf);
+	csg_vdom_begin_frame(&app2.vdom);
+	assert(csg_vdom_mount_registered(&app2.vdom, CSG_SURF_ID_TABSTRIP_PORT));
+	assert(csg_vdom_commit(&app2.vdom) > 0u);
+	assert(app2.vdom.alloc_count == 0u);
+
 	printf("[PASS] test_vdom_render_diff_and_no_alloc_idle (init=%uB panel_diff=%uB hmr=%zuB idle_ticks=%llu)\n",
 	       init_bytes, panel_patch, snap_len, (unsigned long long)app.vdom.idle_ticks);
 }

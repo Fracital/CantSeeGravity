@@ -207,6 +207,26 @@ void csg_vdom_on(csg_vdom_t *v, uint16_t id, csg_dom_event_type_t ev, uint16_t h
 	n->event_mask |= (uint8_t)(1u << (uint8_t)ev);
 }
 
+static const csg_uikit_surface_t *g_registered_surfaces[CSG_SURF_ID_COUNT];
+
+bool csg_vdom_register_surface(csg_uikit_surface_id_t id, const csg_uikit_surface_t *surface) {
+	if ((unsigned)id >= (unsigned)CSG_SURF_ID_COUNT || !surface) return false;
+	g_registered_surfaces[(unsigned)id] = surface;
+	return true;
+}
+
+const csg_uikit_surface_t *csg_vdom_get_surface(csg_uikit_surface_id_t id) {
+	if ((unsigned)id >= (unsigned)CSG_SURF_ID_COUNT) return NULL;
+	return g_registered_surfaces[(unsigned)id];
+}
+
+bool csg_vdom_mount_registered(csg_vdom_t *v, csg_uikit_surface_id_t id) {
+	const csg_uikit_surface_t *s = csg_vdom_get_surface(id);
+	if (!v || !s) return false;
+	csg_vdom_mount_surface(v, s);
+	return true;
+}
+
 void csg_vdom_mount_surface(csg_vdom_t *v, const csg_uikit_surface_t *surface) {
 	if (!v || !surface || !surface->nodes) return;
 	for (size_t i = 0; i < surface->node_count; i++) {
