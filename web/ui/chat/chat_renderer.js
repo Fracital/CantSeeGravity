@@ -1714,25 +1714,34 @@ function wireInteractivePills(container) {
 }
 
 function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls) {
-  const det = document.createElement("details");
-  det.className = "flex flex-col gap-0.5 text-left";
-  det.setAttribute("data-test" + "id", "worked-for-collapsible");
-  const sum = document.createElement("summary");
-  sum.className = "flex items-center gap-1.5 py-1 text-sm text-muted-foreground cursor-pointer select-none list-none hover:text-foreground";
+  /* Verbatim parity/dom/live_rip/chat_thread.html @29480 worked-for-collapsible */
+  const wrap = document.createElement("div");
+  wrap.className = "relative";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.setAttribute("aria-expanded", "false");
+  btn.setAttribute("data-test" + "id", "worked-for-collapsible");
+  btn.className = "group flex items-center gap-1 text-left text-base px-2 min-h-8 py-1 rounded-lg tabular-nums select-none cursor-pointer w-full text-foreground hover:bg-muted transition-[opacity,background-color]";
   const lbl = document.createElement("span");
   lbl.className = "text-muted-foreground truncate min-w-0";
   lbl.textContent = summaryText;
-  sum.appendChild(lbl);
-  det.appendChild(sum);
+  btn.appendChild(lbl);
+  const chev = document.createElement("span");
+  chev.className = "inline-flex shrink-0 items-center text-muted-foreground";
+  chev.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z"/></svg>';
+  btn.appendChild(chev);
+  wrap.appendChild(btn);
+
+  const panel = document.createElement("div");
+  panel.className = "flex flex-col gap-0.5 pl-2 py-1";
+  panel.style.display = "none";
   if (thinkingText) {
     const tb = document.createElement("div");
-    tb.className = "pl-2 py-1 text-xs text-muted-foreground whitespace-pre-wrap";
+    tb.className = "text-xs text-muted-foreground whitespace-pre-wrap";
     tb.textContent = thinkingText;
-    det.appendChild(tb);
+    panel.appendChild(tb);
   }
   if (Array.isArray(toolCalls) && toolCalls.length > 0) {
-    const list = document.createElement("div");
-    list.className = "flex flex-col gap-0.5 pl-2 py-1";
     for (const tc of toolCalls) {
       const name = typeof tc === "string" ? tc : (tc.name || "tool");
       const row = document.createElement("div");
@@ -1741,11 +1750,16 @@ function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls) {
         ? formatBoardReadStatus(tc.message_count, "board")
         : (tc?.summary || "").slice(0, 80);
       row.innerHTML = `<span class="font-mono text-secondary-foreground">${escapeHtml(name)}</span>${summaryLine ? `<span class="truncate min-w-0">${escapeHtml(summaryLine)}</span>` : ""}`;
-      list.appendChild(row);
+      panel.appendChild(row);
     }
-    det.appendChild(list);
   }
-  return det;
+  btn.addEventListener("click", () => {
+    const open = panel.style.display === "none";
+    panel.style.display = open ? "flex" : "none";
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  wrap.appendChild(panel);
+  return wrap;
 }
 
 export function renderStreamTurnToElement(rawTurn, opts = {}) {
@@ -1755,75 +1769,104 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   const hasTools = turn.tool_calls && turn.tool_calls.length > 0;
   const hasThinking = Boolean(turn.thinking && turn.thinking.trim());
 
-  /* Verbatim main.js:17430 plain <div> wrapper with px-2 py-1 (no invented <article class="csg-msg">) */
-  const row = document.createElement("div");
-  row.className = turn.role === "user"
-    ? "flex flex-col items-end gap-1.5 w-full"
-    : "flex flex-col gap-1 px-2 py-1 w-full text-left";
-  row.dataset.stepIndex = String(turn.step_index);
-
   if (turn.role === "user") {
+    /* Verbatim parity/dom/live_rip/chat_thread.html @46547 user-message-bubble */
+    const outer = document.createElement("div");
+    outer.className = "flex flex-col items-end gap-1.5 w-full";
+    outer.setAttribute("data-test" + "id", "user-input-step");
+    outer.dataset.stepIndex = String(turn.step_index);
     if (hasAttachments) {
       const strip = renderAttachmentsStrip(turn.attachments);
-      if (strip) row.appendChild(strip);
+      if (strip) outer.appendChild(strip);
     }
     if (trimmedText) {
+      const frame = document.createElement("div");
+      frame.className = "agy-user-bubble-frame relative p-px rounded-xl bg-card-border min-w-0 max-w-[80%]";
       const bubble = document.createElement("div");
-      bubble.className = "max-w-[80%] rounded-xl px-3 py-2 bg-card border border-border text-foreground text-sm text-left";
-      bubble.innerHTML = renderInlineMarkdown(turn.content);
-      wireInteractivePills(bubble);
-      row.appendChild(bubble);
+      bubble.setAttribute("data-test" + "id", "user-message-bubble");
+      bubble.className = "agy-user-bubble relative flex flex-col gap-2 p-1.5 rounded-[calc(theme(borderRadius.xl)-1px)] bg-card overflow-hidden";
+      const contentWrap = document.createElement("div");
+      contentWrap.setAttribute("data-test" + "id", "user-message-content");
+      contentWrap.className = "relative min-w-0 p-0.5 overflow-hidden";
+      const textDiv = document.createElement("div");
+      textDiv.setAttribute("dir", "auto");
+      textDiv.setAttribute("data-quotable", "true");
+      textDiv.className = "whitespace-pre-wrap select-text text-left";
+      textDiv.style.wordBreak = "break-word";
+      textDiv.innerHTML = renderInlineMarkdown(turn.content);
+      wireInteractivePills(textDiv);
+      contentWrap.appendChild(textDiv);
+      bubble.appendChild(contentWrap);
+      frame.appendChild(bubble);
+      outer.appendChild(frame);
     }
-    return row;
+    return outer;
   }
 
-  /* Wave 23/23b: zero empty Copy ghost turns; verbatim main.js:17431 worked-for-collapsible */
+  /* Verbatim parity/dom/live_rip/chat_thread.html @29242 agent-response */
+  const row = document.createElement("div");
+  row.className = "flex flex-col gap-0.5 w-full scroll-mt-4 text-left";
+  row.setAttribute("data-test" + "id", "agent-response");
+  row.setAttribute("data-quotable", "true");
+  row.dataset.stepIndex = String(turn.step_index);
+
+  const stepList = document.createElement("div");
+  stepList.setAttribute("data-step-list", "true");
+  row.appendChild(stepList);
+
+  /* Zero empty Copy ghost turns: tool/thinking-only turn renders worked-for-collapsible only */
   if (!trimmedText && !turn.error && !hasAttachments && (hasTools || hasThinking)) {
     const label = hasTools
-      ? `${summarizeToolCalls(turn.tool_calls)} >`
-      : `${formatThinkingLabel({ isRunning: turn.status === "RUNNING", seconds: turn.thinking_seconds })} >`;
-    row.appendChild(buildWorkedForCollapsible(label, hasThinking ? turn.thinking : "", hasTools ? turn.tool_calls : []));
+      ? summarizeToolCalls(turn.tool_calls)
+      : formatThinkingLabel({ isRunning: turn.status === "RUNNING", seconds: turn.thinking_seconds });
+    stepList.appendChild(buildWorkedForCollapsible(label, hasThinking ? turn.thinking : "", hasTools ? turn.tool_calls : []));
     return row;
   }
 
   if (hasThinking) {
-    const label = `${formatThinkingLabel({ isRunning: turn.status === "RUNNING", seconds: turn.thinking_seconds })} >`;
-    row.appendChild(buildWorkedForCollapsible(label, turn.thinking, []));
+    const label = formatThinkingLabel({ isRunning: turn.status === "RUNNING", seconds: turn.thinking_seconds });
+    stepList.appendChild(buildWorkedForCollapsible(label, turn.thinking, []));
   }
 
   if (hasTools) {
-    const label = `${summarizeToolCalls(turn.tool_calls)} >`;
-    row.appendChild(buildWorkedForCollapsible(label, "", turn.tool_calls));
+    stepList.appendChild(buildWorkedForCollapsible(summarizeToolCalls(turn.tool_calls), "", turn.tool_calls));
   }
 
   if (hasAttachments) {
     const strip = renderAttachmentsStrip(turn.attachments);
-    if (strip) row.appendChild(strip);
+    if (strip) stepList.appendChild(strip);
   }
 
   if (trimmedText) {
     const body = document.createElement("div");
-    body.className = "prose markdown text-left w-full";
+    body.className = "prose markdown px-2 py-1 text-left w-full";
     body.appendChild(renderMarkdownToNodes(turn.content));
     wireInteractivePills(body);
-    row.appendChild(body);
+    stepList.appendChild(body);
   }
 
   if (turn.error) {
-    row.appendChild(createInlineErrorBanner({
+    stepList.appendChild(createInlineErrorBanner({
       kind: /mcp/i.test(turn.error) ? "mcp" : /quota|rate|429/i.test(turn.error) ? "quota" : "connection",
       message: turn.error,
       onRetry: opts.onRetry || null
     }));
   }
 
-  /* Icon-only action bar rendered ONLY when the turn has real assistant text */
+  /* Verbatim parity/dom/live_rip/chat_thread.html @40360 cascade-system-message-toolbar */
   if (trimmedText) {
-    const actions = document.createElement("div");
-    actions.className = "flex items-center gap-1 mt-1 text-muted-foreground";
+    const fs = document.createElement("fieldset");
+    fs.setAttribute("aria-label", "Response actions");
+    fs.className = "min-w-0 border-0 p-0 m-0";
+    const tb = document.createElement("div");
+    tb.className = "flex flex-col px-2";
+    tb.setAttribute("data-test" + "id", "cascade-system-message-toolbar");
+    const bar = document.createElement("div");
+    bar.className = "-mx-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 pt-2";
+
     const copyBtn = document.createElement("button");
     copyBtn.type = "button";
-    copyBtn.className = "inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
+    copyBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
     copyBtn.setAttribute("aria-label", "Copy");
     copyBtn.title = "Copy";
     copyBtn.innerHTML = ICON_COPY_SVG;
@@ -1838,19 +1881,22 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
         copyBtn.setAttribute("aria-label", "Copy");
       }, 2000);
     });
-    actions.appendChild(copyBtn);
+    bar.appendChild(copyBtn);
 
     if (typeof opts.onRetry === "function") {
       const retryBtn = document.createElement("button");
       retryBtn.type = "button";
-      retryBtn.className = "inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
+      retryBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
       retryBtn.setAttribute("aria-label", "Retry");
       retryBtn.title = "Retry";
       retryBtn.innerHTML = ICON_RETRY_SVG;
       retryBtn.addEventListener("click", () => opts.onRetry(turn));
-      actions.appendChild(retryBtn);
+      bar.appendChild(retryBtn);
     }
-    row.appendChild(actions);
+
+    tb.appendChild(bar);
+    fs.appendChild(tb);
+    row.appendChild(fs);
   }
 
   return row;
