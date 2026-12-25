@@ -328,29 +328,52 @@ function renderInlineMarkdown(text) {
     );
   });
   out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-link hover:underline">$1</a>');
-  /* Wave 34d: auto-link bare https:// and http:// URLs outside inline code and existing tags/anchors */
+  /* Wave 34d+34e: entity-safe, O(n) bare URL auto-linking outside inline code and interactive elements */
   const segments = out.split(/(<[^>]+>)/g);
-  let anchorDepth = 0;
+  let interactiveDepth = 0;
   for (let si = 0; si < segments.length; si++) {
     const seg = segments[si];
     if (!seg) continue;
     if (seg.startsWith("<")) {
-      if (/^<a[\s>]/i.test(seg)) anchorDepth++;
-      else if (/^<\/a\s*>/i.test(seg)) anchorDepth = Math.max(0, anchorDepth - 1);
+      if (/^<(?:a|button)[\s>]/i.test(seg)) interactiveDepth++;
+      else if (/^<\/(?:a|button)\s*>/i.test(seg)) interactiveDepth = Math.max(0, interactiveDepth - 1);
       continue;
     }
-    if (anchorDepth > 0) continue;
+    if (interactiveDepth > 0) continue;
     segments[si] = seg.replace(/\b(https?:\/\/[^\s<>"'`]+)/g, (rawUrl) => {
       let url = rawUrl;
       let trail = "";
-      while (url.length > 0 && /[.,;:!?)]$/.test(url)) {
-        if (url.endsWith(")")) {
-          const opens = (url.match(/\(/g) || []).length;
-          const closes = (url.match(/\)/g) || []).length;
-          if (closes <= opens) break;
+      /* Delimit at escaped quote/angle-bracket entities so quoted/bracketed URLs stay intact */
+      const delimIdx = url.search(/&(?:quot|lt|gt|#39);/i);
+      if (delimIdx >= 0) {
+        trail = url.slice(delimIdx);
+        url = url.slice(0, delimIdx);
+      }
+      /* Precompute paren counts once in O(n) to avoid quadratic backtracking on trailing parens */
+      let openParens = 0;
+      let closeParens = 0;
+      for (let ci = 0; ci < url.length; ci++) {
+        const ch = url.charCodeAt(ci);
+        if (ch === 40) openParens++;
+        else if (ch === 41) closeParens++;
+      }
+      while (url.length > 0) {
+        const last = url[url.length - 1];
+        if (last === ")") {
+          if (closeParens <= openParens) break;
+          closeParens--;
+          trail = ")" + trail;
+          url = url.slice(0, -1);
+        } else if (last === ";") {
+          if (/&(?:amp|lt|gt|quot|#\d+|#x[0-9a-fA-F]+);$/i.test(url)) break;
+          trail = ";" + trail;
+          url = url.slice(0, -1);
+        } else if (last === "." || last === "," || last === ":" || last === "!" || last === "?") {
+          trail = last + trail;
+          url = url.slice(0, -1);
+        } else {
+          break;
         }
-        trail = url.slice(-1) + trail;
-        url = url.slice(0, -1);
       }
       if (!/^https?:\/\/\S+$/i.test(url)) return rawUrl;
       return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="text-link hover:underline">${url}</a>${trail}`;
