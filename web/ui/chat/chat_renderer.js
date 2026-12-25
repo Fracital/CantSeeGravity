@@ -317,38 +317,43 @@ export function renderAttachmentsStrip(attachments) {
   return strip;
 }
 
+function findClosingBacktickRun(str, fromIdx, tickLen) {
+  let i = fromIdx;
+  while (i < str.length) {
+    if (str.charCodeAt(i) === 96) {
+      let run = 1;
+      while (i + run < str.length && str.charCodeAt(i + run) === 96) run++;
+      if (run === tickLen) return i;
+      i += run;
+    } else {
+      i++;
+    }
+  }
+  return -1;
+}
+
 function stripHtmlCommentsOutsideCode(mdText) {
   const src = String(mdText || "").replace(/\r\n/g, "\n");
   const lines = src.split("\n");
   const out = [];
   let inFence = false;
-  let fenceChar = "";
-  let fenceLen = 0;
   let inComment = false;
   for (let li = 0; li < lines.length; li++) {
     const line = lines[li];
-    const fenceMatch = !inComment ? line.match(/^\s*(`{3,}|~{3,})/) : null;
-    if (fenceMatch) {
-      const ch = fenceMatch[1][0];
-      const len = fenceMatch[1].length;
-      if (!inFence) {
-        inFence = true;
-        fenceChar = ch;
-        fenceLen = len;
-      } else if (ch === fenceChar && len >= fenceLen && /^\s*(`{3,}|~{3,})\s*$/.test(line)) {
-        inFence = false;
-      }
+    /* Match fenced code blocks identically to renderMarkdownToNodes() */
+    if (!inFence && !inComment && /^```([a-zA-Z0-9_+-]*)\s*$/.test(line)) {
+      inFence = true;
       out.push(line);
       continue;
     }
     if (inFence) {
+      if (/^```\s*$/.test(line)) inFence = false;
       out.push(line);
       continue;
     }
-    /* Strip <!-- ... --> outside inline backtick spans */
+    /* Strip <!-- ... --> outside exact-length multi-backtick inline code spans */
     let res = "";
     let pos = 0;
-    let inInlineCode = false;
     while (pos < line.length) {
       if (inComment) {
         const endIdx = line.indexOf("-->", pos);
@@ -360,13 +365,20 @@ function stripHtmlCommentsOutsideCode(mdText) {
         pos = endIdx + 3;
         continue;
       }
-      if (line[pos] === "`") {
-        inInlineCode = !inInlineCode;
-        res += "`";
-        pos++;
+      if (line.charCodeAt(pos) === 96) {
+        let tickLen = 1;
+        while (pos + tickLen < line.length && line.charCodeAt(pos + tickLen) === 96) tickLen++;
+        const closeIdx = findClosingBacktickRun(line, pos + tickLen, tickLen);
+        if (closeIdx >= 0) {
+          res += line.slice(pos, closeIdx + tickLen);
+          pos = closeIdx + tickLen;
+        } else {
+          res += line.slice(pos, pos + tickLen);
+          pos += tickLen;
+        }
         continue;
       }
-      if (!inInlineCode && line.startsWith("<!--", pos)) {
+      if (line.startsWith("<!--", pos)) {
         const endIdx = line.indexOf("-->", pos + 4);
         if (endIdx >= 0) {
           pos = endIdx + 3;
@@ -386,15 +398,44 @@ function stripHtmlCommentsOutsideCode(mdText) {
   return out.join("\n");
 }
 
-function renderInlineMarkdown(text) {
-  let out = escapeHtml(stripHtmlCommentsOutsideCode(text));
-  /* Protect inline code spans first so ** inside or around backticks never corrupts bold matching */
+function protectInlineCodeSpans(escapedText, codeSlots) {
+  let out = "";
+  let pos = 0;
+  while (pos < escapedText.length) {
+    if (escapedText.charCodeAt(pos) === 96) {
+      let tickLen = 1;
+      while (pos + tickLen < escapedText.length && escapedText.charCodeAt(pos + tickLen) === 96) tickLen++;
+      const closeIdx = findClosingBacktickRun(escapedText, pos + tickLen, tickLen);
+      if (closeIdx >= 0) {
+        let inner = escapedText.slice(pos + tickLen, closeIdx);
+        if (inner.length >= 2 && inner.startsWith(" ") && inner.endsWith(" ") && inner.trim().length > 0) {
+          inner = inner.slice(1, -1);
+        }
+        const idx = codeSlots.length;
+        codeSlots.push(`<code class="csg-inline-code">${inner}</code>`);
+        out += `\x00CODE${idx}\x00`;
+        pos = closeIdx + tickLen;
+        continue;
+      }
+      out += escapedText.slice(pos, pos + tickLen);
+      pos += tickLen;
+      continue;
+    }
+    out += escapedText[pos];
+    pos++;
+  }
+  return out;
+}
+
+const INLINE_NO_STRIP = Object.freeze({ stripComments: false });
+
+function renderInlineMarkdown(text, opts = null) {
+  const shouldStrip = !(opts && typeof opts === "object" && opts.stripComments === false);
+  const prepared = shouldStrip ? stripHtmlCommentsOutsideCode(text) : String(text || "");
+  let out = escapeHtml(prepared);
+  /* Protect single and multi-backtick inline code spans first so markdown never corrupts literal code */
   const codeSlots = [];
-  out = out.replace(/`([^`]+)`/g, (_, inner) => {
-    const idx = codeSlots.length;
-    codeSlots.push(`<code class="csg-inline-code">${inner}</code>`);
-    return `\x00CODE${idx}\x00`;
-  });
+  out = protectInlineCodeSpans(out, codeSlots);
   out = out.replace(/\[sticker:(\d{1,2})\]/g, (_, idx) => renderStickerHtml(Number(idx)));
   out = out.replace(
     /@\[(conversation|project|file|skill|agent|swarm):&quot;([^&]+?)&quot;\]/g,
@@ -1308,7 +1349,7 @@ export function renderMarkdownToNodes(mdText) {
     const h = line.match(/^(#{1,4})\s+(.+)$/);
     if (h) {
       const el = document.createElement("h" + h[1].length);
-      el.innerHTML = renderInlineMarkdown(h[2]);
+      el.innerHTML = renderInlineMarkdown(h[2], INLINE_NO_STRIP);
       frag.appendChild(el);
       i++;
       continue;
@@ -1351,7 +1392,7 @@ export function renderMarkdownToNodes(mdText) {
       const ol = document.createElement("ol");
       while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
         const li = document.createElement("li");
-        li.innerHTML = renderInlineMarkdown(lines[i].replace(/^\s*\d+\.\s+/, ""));
+        li.innerHTML = renderInlineMarkdown(lines[i].replace(/^\s*\d+\.\s+/, ""), INLINE_NO_STRIP);
         ol.appendChild(li);
         i++;
       }
@@ -1369,9 +1410,9 @@ export function renderMarkdownToNodes(mdText) {
         if (taskMatch) {
           li.className = "csg-task-item";
           const checked = taskMatch[1].toLowerCase() === "x";
-          li.innerHTML = `<input type="checkbox" class="csg-task-box" disabled${checked ? " checked" : ""}> <span>${renderInlineMarkdown(taskMatch[2])}</span>`;
+          li.innerHTML = `<input type="checkbox" class="csg-task-box" disabled${checked ? " checked" : ""}> <span>${renderInlineMarkdown(taskMatch[2], INLINE_NO_STRIP)}</span>`;
         } else {
-          li.innerHTML = renderInlineMarkdown(rawItem);
+          li.innerHTML = renderInlineMarkdown(rawItem, INLINE_NO_STRIP);
         }
         ul.appendChild(li);
         i++;
@@ -1391,7 +1432,7 @@ export function renderMarkdownToNodes(mdText) {
       const htr = document.createElement("tr");
       for (const cell of parseRow(line)) {
         const th = document.createElement("th");
-        th.innerHTML = renderInlineMarkdown(cell);
+        th.innerHTML = renderInlineMarkdown(cell, INLINE_NO_STRIP);
         htr.appendChild(th);
       }
       thead.appendChild(htr);
@@ -1402,7 +1443,7 @@ export function renderMarkdownToNodes(mdText) {
         const tr = document.createElement("tr");
         for (const cell of parseRow(lines[i])) {
           const td = document.createElement("td");
-          td.innerHTML = renderInlineMarkdown(cell);
+          td.innerHTML = renderInlineMarkdown(cell, INLINE_NO_STRIP);
           tr.appendChild(td);
         }
         tbody.appendChild(tr);
@@ -1428,7 +1469,7 @@ export function renderMarkdownToNodes(mdText) {
       i++;
     }
     const p = document.createElement("p");
-    p.innerHTML = pLines.map(renderInlineMarkdown).join("<br>");
+    p.innerHTML = pLines.map((ln) => renderInlineMarkdown(ln, INLINE_NO_STRIP)).join("<br>");
     frag.appendChild(p);
   }
 
