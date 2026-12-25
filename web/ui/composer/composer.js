@@ -655,13 +655,573 @@ export class CsgComposerController {
   }
 }
 
+/* ============================================================================
+ * Wave 19e: Slash Command (/), @ Mentions, Queued Messages & Error Banners
+ * Zero hardcoded project/conversation rows; hydrates from live /api/* endpoints.
+ * ============================================================================ */
+
+export const BUILTIN_SLASH_COMMANDS = Object.freeze([
+  { name: "/goal", description: "Start or update a long-running goal" },
+  { name: "/compact", description: "Compact conversation context" },
+  { name: "/schedule", description: "Schedule an automated task" },
+  { name: "/browser", description: "Open or control the integrated browser" },
+  { name: "/plan", description: "Draft an implementation plan before editing" },
+  { name: "/grill-me", description: "Stress-test a plan or design with focused questions" },
+  { name: "/teamwork", description: "Coordinate parallel agents on a task" },
+  { name: "/learn", description: "Inspect and summarize a codebase or concept" },
+  { name: "/boost", description: "Increase reasoning effort for this turn" },
+  { name: "/swarm", description: "Launch or manage a native agent swarm" },
+  { name: "/blunt-rotation", description: "Rotate models across turns" },
+  { name: "/site-auditor", description: "Audit live site parity and health" },
+  { name: "/theme", description: "Switch theme or wallpaper" },
+  { name: "/plugin", description: "Manage installed plugins and MCP servers" },
+  { name: "/automation", description: "Create or inspect recurring automations" }
+]);
+
+export const COMPOSER_ERROR_STRINGS = Object.freeze({
+  somethingWrong: "Something went wrong",
+  retry: "Retry",
+  reconnect: "Reconnect",
+  dismiss: "Dismiss",
+  queuedMessages: "Queued Messages",
+  queueMessage: "Queue message",
+  collapseQueued: "Collapse queued messages",
+  expandQueued: "Expand queued messages",
+  sendNow: "Send Now",
+  moveUp: "Move Up",
+  moveDown: "Move Down",
+  edit: "Edit",
+  remove: "Remove"
+});
+
+export class CsgComposerPalette {
+  constructor(opts = {}) {
+    this.inputEl = opts.inputEl || null;
+    this.hostEl = opts.hostEl || null;
+    this.apiBase = (opts.apiBase || "").replace(/\/+$/, "");
+    this.mode = null; // "slash" | "mention" | null
+    this.query = "";
+    this.items = [];
+    this.selectedIndex = 0;
+    this.slashCommands = BUILTIN_SLASH_COMMANDS.slice();
+    this.mentionCache = [];
+    this.queuedMessages = [];
+    this.queuedCollapsed = false;
+    this.errorState = null;
+    this.popoverEl = null;
+    this.queuedEl = null;
+    this.errorEl = null;
+    this._mounted = false;
+    this._onRetry = opts.onRetry || null;
+    this._onReconnect = opts.onReconnect || null;
+    this._onSend = opts.onSend || null;
+  }
+
+  getQueueBehavior() {
+    try {
+      const raw = localStorage.getItem("csg.settings.state.v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.queuedMessageBehavior) {
+          return parsed.queuedMessageBehavior;
+        }
+      }
+    } catch {}
+    return "queue";
+  }
+
+  attach(inputEl, hostEl) {
+    if (!inputEl) return this;
+    this.inputEl = inputEl;
+    this.hostEl = hostEl || inputEl.closest(".surface-composer, #agent-input-box") || inputEl.parentElement;
+    if (!this.hostEl || this._mounted) return this;
+    this._mounted = true;
+
+    const cs = getComputedStyle(this.hostEl);
+    if (cs.position === "static") this.hostEl.style.position = "relative";
+
+    this.errorEl = document.createElement("div");
+    this.errorEl.className = "csg-error-banner";
+    this.errorEl.setAttribute("role", "alert");
+    this.errorEl.hidden = true;
+
+    this.queuedEl = document.createElement("div");
+    this.queuedEl.className = "csg-queued-stack";
+    this.queuedEl.setAttribute("aria-label", COMPOSER_ERROR_STRINGS.queuedMessages);
+    this.queuedEl.hidden = true;
+
+    this.popoverEl = document.createElement("div");
+    this.popoverEl.className = "csg-palette-popover";
+    this.popoverEl.setAttribute("role", "listbox");
+    this.popoverEl.hidden = true;
+
+    this.hostEl.parentElement?.insertBefore(this.errorEl, this.hostEl);
+    this.hostEl.parentElement?.insertBefore(this.queuedEl, this.hostEl);
+    this.hostEl.appendChild(this.popoverEl);
+
+    this.inputEl.addEventListener("input", () => this._onInput());
+    this.inputEl.addEventListener("keydown", (ev) => this._onKeyDown(ev), true);
+    document.addEventListener("click", (ev) => {
+      if (this.mode && !this.popoverEl.contains(ev.target) && ev.target !== this.inputEl) {
+        this.close();
+      }
+    });
+
+    this.refreshSlashCommands().catch(() => {});
+    return this;
+  }
+
+  _getText() {
+    if (!this.inputEl) return "";
+    return typeof this.inputEl.value === "string" ? this.inputEl.value : (this.inputEl.textContent || "");
+  }
+
+  _setText(text) {
+    if (!this.inputEl) return;
+    if (typeof this.inputEl.value === "string") {
+      this.inputEl.value = text;
+    } else {
+      this.inputEl.textContent = text;
+    }
+    this.inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  async refreshSlashCommands() {
+    try {
+      const res = await fetch(`${this.apiBase}/api/slash-commands`, { credentials: "include" });
+      if (!res.ok) return this.slashCommands;
+      const data = await res.json();
+      const rows = Array.isArray(data.commands) ? data.commands : (Array.isArray(data) ? data : []);
+      if (rows.length > 0) {
+        this.slashCommands = rows.map((r) => ({
+          name: r.name && r.name.startsWith("/") ? r.name : `/${r.name || ""}`,
+          description: r.description || "",
+          kind: r.kind || "command"
+        }));
+      }
+    } catch {}
+    return this.slashCommands;
+  }
+
+  async fetchMentions(q = "") {
+    try {
+      const url = `${this.apiBase}/api/mentions${q ? `?q=${encodeURIComponent(q)}` : ""}`;
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) return this.mentionCache;
+      const data = await res.json();
+      const rows = Array.isArray(data.mentions) ? data.mentions : (Array.isArray(data) ? data : []);
+      this.mentionCache = rows.map((r) => ({
+        id: r.id || r.name || "",
+        label: r.label || r.title || r.name || r.id || "",
+        kind: r.kind || r.type || "mention",
+        description: r.description || r.workspace || r.path || "",
+        token: r.token || this._formatMentionToken(r)
+      }));
+    } catch {}
+    return this.mentionCache;
+  }
+
+  _formatMentionToken(item) {
+    const kind = (item.kind || item.type || "project").toLowerCase();
+    const label = item.label || item.title || item.name || item.id || "";
+    if (kind === "conversation") return `@[conversation:"${label}"]`;
+    if (kind === "project") return `@[project:"${label}"]`;
+    return `@[${kind}:"${label}"]`;
+  }
+
+  _onInput() {
+    const text = this._getText();
+    const slashMatch = text.match(/(?:^|\s)\/([a-zA-Z0-9_-]*)$/);
+    if (slashMatch) {
+      this.openSlash(slashMatch[1] || "");
+      return;
+    }
+    const mentionMatch = text.match(/(?:^|\s)@([^\s@]*)$/);
+    if (mentionMatch) {
+      this.openMentions(mentionMatch[1] || "");
+      return;
+    }
+    if (this.mode) this.close();
+  }
+
+  openSlash(query = "") {
+    this.mode = "slash";
+    this.query = query.toLowerCase();
+    this.items = this.slashCommands.filter((c) => {
+      if (!this.query) return true;
+      return c.name.toLowerCase().includes(this.query) || c.description.toLowerCase().includes(this.query);
+    });
+    this.selectedIndex = 0;
+    this._renderPopover();
+  }
+
+  openMentions(query = "") {
+    this.mode = "mention";
+    this.query = query.toLowerCase();
+    this._renderMentionsFiltered();
+    this.fetchMentions(query).then(() => {
+      if (this.mode === "mention") this._renderMentionsFiltered();
+    });
+  }
+
+  _renderMentionsFiltered() {
+    this.items = this.mentionCache.filter((m) => {
+      if (!this.query) return true;
+      return m.label.toLowerCase().includes(this.query) || m.kind.toLowerCase().includes(this.query);
+    });
+    this.selectedIndex = 0;
+    this._renderPopover();
+  }
+
+  close() {
+    this.mode = null;
+    this.items = [];
+    this.selectedIndex = 0;
+    if (this.popoverEl) this.popoverEl.hidden = true;
+  }
+
+  _onKeyDown(ev) {
+    if (!this.mode || !this.popoverEl || this.popoverEl.hidden) return;
+    if (ev.key === "ArrowDown") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (this.items.length > 0) {
+        this.selectedIndex = (this.selectedIndex + 1) % this.items.length;
+        this._renderPopover();
+      }
+    } else if (ev.key === "ArrowUp") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (this.items.length > 0) {
+        this.selectedIndex = (this.selectedIndex - 1 + this.items.length) % this.items.length;
+        this._renderPopover();
+      }
+    } else if (ev.key === "Enter" || ev.key === "Tab") {
+      if (this.items.length > 0) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        this.selectItem(this.selectedIndex);
+      }
+    } else if (ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.close();
+    }
+  }
+
+  selectItem(index) {
+    const item = this.items[index];
+    if (!item) return;
+    const text = this._getText();
+    if (this.mode === "slash") {
+      const next = text.replace(/(?:^|\s)\/[a-zA-Z0-9_-]*$/, (m) => (m.startsWith(" ") ? ` ${item.name} ` : `${item.name} `));
+      this._setText(next);
+    } else if (this.mode === "mention") {
+      const tok = item.token || this._formatMentionToken(item);
+      const next = text.replace(/(?:^|\s)@[^\s@]*$/, (m) => (m.startsWith(" ") ? ` ${tok} ` : `${tok} `));
+      this._setText(next);
+      window.dispatchEvent(new CustomEvent("csg:composer:mention-inserted", { detail: item }));
+    }
+    this.close();
+    if (this.inputEl) this.inputEl.focus();
+  }
+
+  _renderPopover() {
+    if (!this.popoverEl) return;
+    this.popoverEl.textContent = "";
+    const hdr = document.createElement("div");
+    hdr.className = "csg-palette-header";
+    hdr.textContent = this.mode === "slash" ? "Slash Commands" : "Mentions";
+    const list = document.createElement("div");
+    list.className = "csg-palette-list";
+
+    if (this.items.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "csg-palette-item-desc";
+      empty.style.padding = "6px 8px";
+      empty.textContent = this.mode === "slash" ? "No matching commands" : "No matching mentions";
+      list.appendChild(empty);
+    } else {
+      this.items.forEach((item, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "csg-palette-item";
+        btn.setAttribute("role", "option");
+        btn.setAttribute("aria-selected", String(idx === this.selectedIndex));
+
+        const main = document.createElement("span");
+        main.className = "csg-palette-item-main";
+        const title = document.createElement("span");
+        title.className = "csg-palette-item-title";
+        title.textContent = this.mode === "slash" ? item.name : item.label;
+        main.appendChild(title);
+        if (item.description) {
+          const desc = document.createElement("span");
+          desc.className = "csg-palette-item-desc";
+          desc.textContent = item.description;
+          main.appendChild(desc);
+        }
+        btn.appendChild(main);
+
+        if (item.kind) {
+          const kind = document.createElement("span");
+          kind.className = "csg-palette-item-kind";
+          kind.textContent = item.kind;
+          btn.appendChild(kind);
+        }
+
+        btn.addEventListener("mousedown", (ev) => {
+          ev.preventDefault();
+          this.selectItem(idx);
+        });
+        list.appendChild(btn);
+      });
+    }
+
+    this.popoverEl.append(hdr, list);
+    this.popoverEl.hidden = false;
+  }
+
+  parseCrossTargets(text) {
+    const targets = [];
+    const re = /@\[(conversation|project|skill|agent|swarm|file|mcp):"([^"]+)"\]/g;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      targets.push({ kind: m[1], target: m[2], raw: m[0] });
+    }
+    return targets;
+  }
+
+  async sendOrQueue(text, opts = {}) {
+    const trimmed = String(text || "").trim();
+    if (!trimmed) return { ok: false, reason: "empty" };
+    const behavior = opts.forceImmediate ? "send_immediately" : this.getQueueBehavior();
+    if (opts.busy && behavior === "queue") {
+      return this.enqueueMessage(trimmed);
+    }
+    const targets = this.parseCrossTargets(trimmed);
+    const endpoint = targets.some((t) => t.kind === "conversation" || t.kind === "project")
+      ? `${this.apiBase}/api/messages/cross-project`
+      : `${this.apiBase}/api/messages/send`;
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: trimmed, targets, conversationId: opts.conversationId || "" })
+      });
+      if (!res.ok) {
+        this.showError({ title: COMPOSER_ERROR_STRINGS.somethingWrong, message: `HTTP ${res.status}`, showRetry: true, showReconnect: res.status >= 500 });
+        return { ok: false, status: res.status };
+      }
+      this.dismissError();
+      const payload = await res.json().catch(() => ({ ok: true }));
+      if (this._onSend) this._onSend({ text: trimmed, targets, payload });
+      return { ok: true, payload };
+    } catch (err) {
+      this.showError({ title: COMPOSER_ERROR_STRINGS.somethingWrong, message: err?.message || "Network error", showRetry: true, showReconnect: true });
+      return { ok: false, error: err?.message || "Network error" };
+    }
+  }
+
+  enqueueMessage(text) {
+    const item = { id: `q-${Date.now()}-${this.queuedMessages.length}`, text: String(text || "").trim() };
+    if (!item.text) return null;
+    this.queuedMessages.push(item);
+    this._syncQueueApi("enqueue", item).catch(() => {});
+    this._renderQueued();
+    return item;
+  }
+
+  moveQueued(index, delta) {
+    const next = index + delta;
+    if (index < 0 || next < 0 || index >= this.queuedMessages.length || next >= this.queuedMessages.length) return;
+    const [item] = this.queuedMessages.splice(index, 1);
+    this.queuedMessages.splice(next, 0, item);
+    this._syncQueueApi("reorder", { id: item.id, index: next }).catch(() => {});
+    this._renderQueued();
+  }
+
+  removeQueued(index) {
+    if (index < 0 || index >= this.queuedMessages.length) return;
+    const [item] = this.queuedMessages.splice(index, 1);
+    this._syncQueueApi("remove", { id: item.id }).catch(() => {});
+    this._renderQueued();
+  }
+
+  editQueued(index) {
+    if (index < 0 || index >= this.queuedMessages.length) return;
+    const [item] = this.queuedMessages.splice(index, 1);
+    this._setText(item.text);
+    this._syncQueueApi("remove", { id: item.id }).catch(() => {});
+    this._renderQueued();
+    if (this.inputEl) this.inputEl.focus();
+  }
+
+  async sendQueuedNow(index) {
+    if (index < 0 || index >= this.queuedMessages.length) return;
+    const [item] = this.queuedMessages.splice(index, 1);
+    this._renderQueued();
+    await this._syncQueueApi("send_now", { id: item.id, text: item.text }).catch(() => {});
+    return this.sendOrQueue(item.text, { forceImmediate: true });
+  }
+
+  async _syncQueueApi(action, payload) {
+    return fetch(`${this.apiBase}/api/messages/queue`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, ...payload })
+    });
+  }
+
+  _renderQueued() {
+    if (!this.queuedEl) return;
+    this.queuedEl.textContent = "";
+    if (this.queuedMessages.length === 0) {
+      this.queuedEl.hidden = true;
+      return;
+    }
+    const hdr = document.createElement("div");
+    hdr.className = "csg-queued-header";
+    const lbl = document.createElement("span");
+    lbl.textContent = `${COMPOSER_ERROR_STRINGS.queuedMessages} (${this.queuedMessages.length})`;
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "csg-queued-toggle";
+    toggle.textContent = this.queuedCollapsed ? COMPOSER_ERROR_STRINGS.expandQueued : COMPOSER_ERROR_STRINGS.collapseQueued;
+    toggle.addEventListener("click", () => {
+      this.queuedCollapsed = !this.queuedCollapsed;
+      this._renderQueued();
+    });
+    hdr.append(lbl, toggle);
+    this.queuedEl.appendChild(hdr);
+
+    if (!this.queuedCollapsed) {
+      this.queuedMessages.forEach((item, idx) => {
+        const row = document.createElement("div");
+        row.className = "csg-queued-row";
+        const txt = document.createElement("span");
+        txt.className = "csg-queued-text";
+        txt.textContent = item.text;
+        const acts = document.createElement("span");
+        acts.className = "csg-queued-actions";
+
+        const mkBtn = (label, fn) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "csg-queued-btn";
+          b.textContent = label;
+          b.addEventListener("click", fn);
+          return b;
+        };
+        acts.append(
+          mkBtn(COMPOSER_ERROR_STRINGS.edit, () => this.editQueued(idx)),
+          mkBtn(COMPOSER_ERROR_STRINGS.moveUp, () => this.moveQueued(idx, -1)),
+          mkBtn(COMPOSER_ERROR_STRINGS.moveDown, () => this.moveQueued(idx, 1)),
+          mkBtn(COMPOSER_ERROR_STRINGS.sendNow, () => this.sendQueuedNow(idx)),
+          mkBtn(COMPOSER_ERROR_STRINGS.remove, () => this.removeQueued(idx))
+        );
+        row.append(txt, acts);
+        this.queuedEl.appendChild(row);
+      });
+    }
+    this.queuedEl.hidden = false;
+  }
+
+  showError(err = {}) {
+    this.errorState = {
+      title: err.title || COMPOSER_ERROR_STRINGS.somethingWrong,
+      message: err.message || "",
+      showRetry: err.showRetry !== false,
+      showReconnect: Boolean(err.showReconnect)
+    };
+    this._renderError();
+  }
+
+  dismissError() {
+    this.errorState = null;
+    this._renderError();
+  }
+
+  _renderError() {
+    if (!this.errorEl) return;
+    this.errorEl.textContent = "";
+    if (!this.errorState) {
+      this.errorEl.hidden = true;
+      return;
+    }
+    const body = document.createElement("div");
+    body.className = "csg-error-banner-body";
+    const title = document.createElement("div");
+    title.className = "csg-error-banner-title";
+    title.textContent = this.errorState.title;
+    body.appendChild(title);
+    if (this.errorState.message) {
+      const msg = document.createElement("div");
+      msg.className = "csg-error-banner-msg";
+      msg.textContent = this.errorState.message;
+      body.appendChild(msg);
+    }
+    const acts = document.createElement("div");
+    acts.className = "csg-error-banner-actions";
+    if (this.errorState.showRetry) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "csg-error-btn";
+      btn.textContent = COMPOSER_ERROR_STRINGS.retry;
+      btn.addEventListener("click", () => {
+        if (this._onRetry) this._onRetry();
+        window.dispatchEvent(new CustomEvent("csg:composer:error-retry"));
+      });
+      acts.appendChild(btn);
+    }
+    if (this.errorState.showReconnect) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "csg-error-btn";
+      btn.textContent = COMPOSER_ERROR_STRINGS.reconnect;
+      btn.addEventListener("click", () => {
+        if (this._onReconnect) this._onReconnect();
+        window.dispatchEvent(new CustomEvent("csg:composer:error-reconnect"));
+      });
+      acts.appendChild(btn);
+    }
+    const dismiss = document.createElement("button");
+    dismiss.type = "button";
+    dismiss.className = "csg-error-btn";
+    dismiss.textContent = COMPOSER_ERROR_STRINGS.dismiss;
+    dismiss.addEventListener("click", () => this.dismissError());
+    acts.appendChild(dismiss);
+
+    this.errorEl.append(body, acts);
+    this.errorEl.hidden = false;
+  }
+}
+
 if (typeof window !== "undefined" && typeof document !== "undefined") {
-  window.addEventListener("DOMContentLoaded", () => {
+  const bootComposerAndPalette = () => {
     const root = document.getElementById("csg-composer-root");
-    if (!root) return;
-    const ctrl = new CsgComposerController(root);
-    window.__csgComposer = ctrl;
-    const theme = document.documentElement.dataset.theme || "snow";
-    ctrl.initSnow(theme).catch((err) => console.error("[csg-composer-snow]", err));
-  });
+    if (root) {
+      const ctrl = new CsgComposerController(root);
+      window.__csgComposer = ctrl;
+      const theme = document.documentElement.dataset.theme || "snow";
+      ctrl.initSnow(theme).catch((err) => console.error("[csg-composer-snow]", err));
+      const palette = new CsgComposerPalette();
+      palette.attach(root.querySelector("#csg-composer-input"), root);
+      window.csgComposerPalette = palette;
+      return;
+    }
+    const shellPrompt = document.getElementById("csg-shell-prompt");
+    if (shellPrompt) {
+      const palette = new CsgComposerPalette();
+      palette.attach(shellPrompt, document.getElementById("agent-input-box") || shellPrompt.closest(".surface-composer"));
+      window.csgComposerPalette = palette;
+    }
+  };
+  if (document.readyState === "loading") {
+    window.addEventListener("DOMContentLoaded", bootComposerAndPalette, { once: true });
+  } else {
+    bootComposerAndPalette();
+  }
 }

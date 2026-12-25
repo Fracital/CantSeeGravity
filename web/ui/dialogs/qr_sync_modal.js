@@ -56,7 +56,7 @@ const QR_MODAL_HTML = `<div id="qr-sync-modal" class="agy-overlay-hidden" data-m
     <video id="qr-scan-video" class="agy-qr-scan-video" playsinline muted></video>
     <div id="qr-scan-camera-status" class="agy-qr-scan-status">Point camera at the Antigravity enrollment QR code</div>
     <textarea id="qr-scan-manual-input" class="agy-qr-manual-input" placeholder="Paste QR JSON payload or 25 space-separated sync chain words..." aria-label="Manual sync code or 25 words"></textarea>
-    <button id="qr-scan-manual-submit" type="button" class="agy-btn agy-btn--primary">Approve Device</button>
+    <button id="qr-scan-manual-submit" type="button" class="agy-btn agy-btn--primary">Link Device</button>
   </div>
 </div>`;
 

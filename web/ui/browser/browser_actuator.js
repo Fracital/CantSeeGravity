@@ -124,6 +124,13 @@ export class BrowserActuatorController {
     this.activeJailWorker = null;
     this.panelEl = opts.panelEl || null;
     this.tabStripEl = opts.tabStripEl || null;
+    this.mode = opts.mode === 'remote' ? 'remote' : 'local';
+    this.remoteBaseUrl = (opts.remoteBaseUrl || 'https://cantseegravity.env.int.eli.gift').replace(/\/+$/, '');
+    this.remoteSessionId = opts.remoteSessionId || 'devbox-default';
+    this.frameImgEl = opts.frameImgEl || null;
+    this.frameCanvasEl = opts.frameCanvasEl || null;
+    this.leaseIndicatorEl = opts.leaseIndicatorEl || null;
+    this.controlLease = { holder: 'user', active: false, expiresAt: 0 };
     this.paneState = {
       open: true,
       widthPx: 628.8,
@@ -131,6 +138,122 @@ export class BrowserActuatorController {
       stageScrollTop: 0,
     };
     this._restorePaneState();
+    this._renderControlLease();
+  }
+
+  _renderControlLease() {
+    if (!this.leaseIndicatorEl) return;
+    const isRemote = this.mode === 'remote';
+    const holder = this.controlLease.holder || 'user';
+    const active = Boolean(this.controlLease.active);
+    this.leaseIndicatorEl.dataset.browserMode = this.mode;
+    this.leaseIndicatorEl.dataset.leaseHolder = holder;
+    this.leaseIndicatorEl.dataset.leaseActive = active ? 'true' : 'false';
+    if (active) {
+      this.leaseIndicatorEl.textContent = isRemote
+        ? `SSH: devbox | Lease: ${holder}`
+        : `Local | Lease: ${holder}`;
+    } else {
+      this.leaseIndicatorEl.textContent = isRemote ? 'SSH: devbox | Interactive' : 'Local | Interactive';
+    }
+  }
+
+  setControlLease(lease = {}) {
+    this.controlLease = {
+      holder: String(lease.holder || 'user'),
+      active: Boolean(lease.active),
+      expiresAt: Number(lease.expiresAt || (lease.ttlMs ? Date.now() + Number(lease.ttlMs) : 0)),
+    };
+    const tab = this.tabs.get(this.activeTabKey);
+    if (tab) {
+      tab.agentControlling = this.controlLease.active && this.controlLease.holder !== 'user';
+    }
+    this._renderControlLease();
+    this._log('browser:control-lease', this.controlLease);
+    return { ok: true, lease: { ...this.controlLease } };
+  }
+
+  setTransportMode(mode, opts = {}) {
+    this.mode = mode === 'remote' ? 'remote' : 'local';
+    if (opts.remoteBaseUrl) {
+      this.remoteBaseUrl = String(opts.remoteBaseUrl).replace(/\/+$/, '');
+    }
+    if (opts.sessionId) {
+      this.remoteSessionId = String(opts.sessionId);
+    }
+    if (this.panelEl) {
+      this.panelEl.dataset.browserMode = this.mode;
+    }
+    if (this.iframe) {
+      this.iframe.hidden = this.mode === 'remote';
+    }
+    if (this.frameImgEl) {
+      this.frameImgEl.hidden = this.mode !== 'remote';
+    }
+    if (this.frameCanvasEl) {
+      this.frameCanvasEl.hidden = this.mode !== 'remote';
+    }
+    this._renderControlLease();
+    this._log('browser:transport-mode', {
+      mode: this.mode,
+      remoteBaseUrl: this.remoteBaseUrl,
+      sessionId: this.remoteSessionId,
+    });
+    return { ok: true, mode: this.mode, remoteBaseUrl: this.remoteBaseUrl };
+  }
+
+  _applyRemoteFrame(dataUrl) {
+    if (!dataUrl || typeof dataUrl !== 'string') return;
+    if (this.frameImgEl) {
+      this.frameImgEl.src = dataUrl;
+    }
+    if (this.frameCanvasEl && typeof Image !== 'undefined') {
+      const ctx = this.frameCanvasEl.getContext?.('2d');
+      if (ctx) {
+        const img = new Image();
+        img.onload = () => {
+          this.frameCanvasEl.width = img.naturalWidth || this.frameCanvasEl.width || 1280;
+          this.frameCanvasEl.height = img.naturalHeight || this.frameCanvasEl.height || 720;
+          ctx.drawImage(img, 0, 0, this.frameCanvasEl.width, this.frameCanvasEl.height);
+        };
+        img.src = dataUrl;
+      }
+    }
+  }
+
+  async _remoteApi(pathSuffix, payload = null, method = 'POST') {
+    const url = `${this.remoteBaseUrl}/api/browser/${pathSuffix.replace(/^\/+/, '')}`;
+    const init = {
+      method,
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+    };
+    if (payload !== null && method !== 'GET') {
+      init.body = JSON.stringify({ sessionId: this.remoteSessionId, ...payload });
+    }
+    try {
+      const resp = await fetch(url, init);
+      const text = await resp.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch (_) {}
+      if (data && (data.dataUrl || data.frame)) {
+        this._applyRemoteFrame(data.dataUrl || data.frame);
+      }
+      if (data && data.lease) {
+        this.setControlLease(data.lease);
+      }
+      return { ok: resp.ok, status: resp.status, data };
+    } catch (err) {
+      return { ok: false, status: 0, error: String(err) };
+    }
+  }
+
+  async fetchRemoteFrame(tabKey = this.activeTabKey) {
+    if (this.mode !== 'remote') return { ok: false, reason: 'not-remote-mode' };
+    const q = `frame?session=${encodeURIComponent(this.remoteSessionId)}&tab=${encodeURIComponent(tabKey)}`;
+    const res = await this._remoteApi(q, null, 'GET');
+    this._log('browser:remote-frame', { ok: res.ok, status: res.status, tabKey });
+    return res;
   }
 
   _restorePaneState() {
@@ -241,6 +364,16 @@ export class BrowserActuatorController {
       this.securityBadgeEl.textContent = POPUP_TITLE_SECURITY_LABELS[check.security] || '';
     }
     const tab = this.tabs.get(tabKey) || this.tabs.get(this.activeTabKey);
+    tab.url = check.normalized;
+    tab.history = tab.history.slice(0, tab.historyIndex + 1);
+    tab.history.push(check.normalized);
+    tab.historyIndex = tab.history.length - 1;
+    if (this.urlInput) this.urlInput.value = check.normalized;
+    if (this.mode === 'remote') {
+      const remoteRes = await this._remoteApi('navigate', { tabKey, url: check.normalized });
+      this._log('wcv:navigate', { impl: 'REAL', mode: 'remote', tabKey, url: check.normalized, status: remoteRes.status });
+      return { ok: remoteRes.ok, impl: 'REAL', mode: 'remote', url: check.normalized, status: remoteRes.status };
+    }
     if (check.normalized === 'about:srcdoc') {
       this.iframe.removeAttribute('src');
       this.iframe.srcdoc = DEFAULT_SANDBOX_SRCDOC;
@@ -248,11 +381,6 @@ export class BrowserActuatorController {
       this.iframe.removeAttribute('srcdoc');
       this.iframe.src = check.normalized;
     }
-    tab.url = check.normalized;
-    tab.history = tab.history.slice(0, tab.historyIndex + 1);
-    tab.history.push(check.normalized);
-    tab.historyIndex = tab.history.length - 1;
-    if (this.urlInput) this.urlInput.value = check.normalized;
     this._log('wcv:navigate', { impl: 'REAL', tabKey, url: check.normalized, security: check.security });
     return { ok: true, impl: 'REAL', url: check.normalized };
   }
@@ -260,6 +388,19 @@ export class BrowserActuatorController {
   /** REAL: wcv:control */
   control(tabKey, action) {
     const tab = this.tabs.get(tabKey) || this.tabs.get(this.activeTabKey);
+    if (this.mode === 'remote') {
+      if ((action === 'goBack' || action === 'back') && tab.historyIndex > 0) {
+        tab.historyIndex--;
+        tab.url = tab.history[tab.historyIndex];
+        if (this.urlInput) this.urlInput.value = tab.url;
+      } else if ((action === 'goForward' || action === 'forward') && tab.historyIndex + 1 < tab.history.length) {
+        tab.historyIndex++;
+        tab.url = tab.history[tab.historyIndex];
+        if (this.urlInput) this.urlInput.value = tab.url;
+      }
+      this._log('wcv:control', { impl: 'REAL', mode: 'remote', tabKey, action });
+      return this._remoteApi('control', { tabKey, action });
+    }
     const win = this._getWin();
     switch (action) {
       case 'goBack':
@@ -306,6 +447,11 @@ export class BrowserActuatorController {
   async sendMouse(tabKey, params) {
     const { type = 'click', x = 60, y = 110, deltaX = 0, deltaY = 0, button = 0 } = params || {};
     this._showCursor(x, y, `wcv:send-mouse (${type})`, type === 'click' || type === 'mousePressed');
+    if (this.mode === 'remote') {
+      const remoteRes = await this._remoteApi('mouse', { tabKey, type, x, y, deltaX, deltaY, button });
+      this._log('wcv:send-mouse', { impl: 'REAL', mode: 'remote', type, x, y, status: remoteRes.status });
+      return { ok: remoteRes.ok, impl: 'REAL', mode: 'remote', status: remoteRes.status };
+    }
     const doc = this._getDoc();
     const win = this._getWin();
     if (!doc || !win) {
@@ -341,6 +487,11 @@ export class BrowserActuatorController {
       this._log('wcv:send-key', { impl: 'REAL', blocked: 'synthetic-paste-disallowed' });
       return { ok: false, impl: 'REAL', blocked: true };
     }
+    if (this.mode === 'remote') {
+      const remoteRes = await this._remoteApi('key', { tabKey, key, code, metaKey, ctrlKey });
+      this._log('wcv:send-key', { impl: 'REAL', mode: 'remote', key, code, status: remoteRes.status });
+      return { ok: remoteRes.ok, impl: 'REAL', mode: 'remote', key, status: remoteRes.status };
+    }
     const doc = this._getDoc();
     if (!doc) {
       this._getWin()?.postMessage({ channel: 'wcv:send-key', tabKey, params }, '*');
@@ -356,6 +507,11 @@ export class BrowserActuatorController {
 
   /** REAL: wcv:insert-text */
   async insertText(tabKey, text) {
+    if (this.mode === 'remote') {
+      const remoteRes = await this._remoteApi('text', { tabKey, text: String(text || '') });
+      this._log('wcv:insert-text', { impl: 'REAL', mode: 'remote', len: String(text || '').length, status: remoteRes.status });
+      return { ok: remoteRes.ok, impl: 'REAL', mode: 'remote', value: String(text || ''), status: remoteRes.status };
+    }
     const doc = this._getDoc();
     if (!doc) {
       this._getWin()?.postMessage({ channel: 'wcv:insert-text', tabKey, text }, '*');
@@ -740,4 +896,88 @@ if (typeof document !== 'undefined') {
   } else {
     init();
   }
+}
+
+export function mountIntegratedBrowserWidget(container, opts = {}) {
+  if (!container || typeof document === 'undefined') return null;
+  const wrap = document.createElement('div');
+  wrap.className = 'csg-integrated-browser-widget';
+  wrap.dataset.browserMode = opts.mode === 'remote' ? 'remote' : 'local';
+  wrap.style.cssText = 'display:flex;flex-direction:column;width:100%;height:100%;min-height:320px;background:var(--background,#0c1f17);color:var(--foreground,#fbf3e4);';
+  wrap.innerHTML =
+    `<div style="display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--border,rgba(255,255,255,0.08));">` +
+    `<button type="button" data-ibw-nav="back" aria-label="Back" style="width:26px;height:26px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:transparent;color:inherit;cursor:pointer;">&lt;</button>` +
+    `<button type="button" data-ibw-nav="forward" aria-label="Forward" style="width:26px;height:26px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:transparent;color:inherit;cursor:pointer;">&gt;</button>` +
+    `<button type="button" data-ibw-nav="reload" aria-label="Reload" style="width:26px;height:26px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:transparent;color:inherit;cursor:pointer;">R</button>` +
+    `<input type="text" data-ibw-url aria-label="Browser URL" placeholder="https://..." style="flex:1;min-width:0;height:26px;padding:0 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);background:rgba(0,0,0,0.22);color:inherit;font-size:12px;" />` +
+    `<button type="button" data-ibw-mode="local" style="height:26px;padding:0 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.08);color:inherit;font-size:11px;cursor:pointer;">Local</button>` +
+    `<button type="button" data-ibw-mode="remote" style="height:26px;padding:0 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:transparent;color:inherit;font-size:11px;cursor:pointer;">SSH: devbox</button>` +
+    `<span data-ibw-lease style="font-size:11px;opacity:0.8;white-space:nowrap;">Local | Interactive</span>` +
+    `</div>` +
+    `<div data-ibw-stage tabindex="0" style="position:relative;flex:1;min-height:0;overflow:hidden;background:#0a0b0e;">` +
+    `<iframe data-ibw-iframe sandbox="allow-scripts allow-same-origin" style="width:100%;height:100%;border:0;background:#fff;"></iframe>` +
+    `<canvas data-ibw-canvas hidden style="width:100%;height:100%;display:block;object-fit:contain;cursor:default;"></canvas>` +
+    `<img data-ibw-frame alt="Remote browser frame" hidden style="width:100%;height:100%;object-fit:contain;user-select:none;" />` +
+    `</div>`;
+
+  const iframe = wrap.querySelector('[data-ibw-iframe]');
+  const urlInput = wrap.querySelector('[data-ibw-url]');
+  const canvas = wrap.querySelector('[data-ibw-canvas]');
+  const frameImg = wrap.querySelector('[data-ibw-frame]');
+  const leaseEl = wrap.querySelector('[data-ibw-lease]');
+  const stage = wrap.querySelector('[data-ibw-stage]');
+
+  const ctrl = new BrowserActuatorController({
+    iframe,
+    urlInput,
+    panelEl: wrap,
+    frameCanvasEl: canvas,
+    frameImgEl: frameImg,
+    leaseIndicatorEl: leaseEl,
+    mode: opts.mode || 'local',
+    remoteBaseUrl: opts.remoteBaseUrl || 'https://cantseegravity.env.int.eli.gift',
+    remoteSessionId: opts.remoteSessionId || 'devbox-default',
+    onLog: opts.onLog,
+  });
+
+  if (ctrl.mode === 'local') {
+    iframe.srcdoc = DEFAULT_SANDBOX_SRCDOC;
+  } else {
+    ctrl.setTransportMode('remote');
+  }
+
+  wrap.querySelector('[data-ibw-nav="back"]')?.addEventListener('click', () => void ctrl.control('tab-1', 'goBack'));
+  wrap.querySelector('[data-ibw-nav="forward"]')?.addEventListener('click', () => void ctrl.control('tab-1', 'goForward'));
+  wrap.querySelector('[data-ibw-nav="reload"]')?.addEventListener('click', () => void ctrl.control('tab-1', 'reload'));
+  urlInput?.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      void ctrl.navigate('tab-1', urlInput.value);
+    }
+  });
+  wrap.querySelector('[data-ibw-mode="local"]')?.addEventListener('click', () => ctrl.setTransportMode('local'));
+  wrap.querySelector('[data-ibw-mode="remote"]')?.addEventListener('click', () => {
+    ctrl.setTransportMode('remote');
+    void ctrl.fetchRemoteFrame('tab-1');
+  });
+
+  const forwardPointer = (ev, type) => {
+    if (ctrl.mode !== 'remote') return;
+    const rect = stage.getBoundingClientRect();
+    const x = Math.max(0, Math.round(ev.clientX - rect.left));
+    const y = Math.max(0, Math.round(ev.clientY - rect.top));
+    void ctrl.sendMouse('tab-1', { type, x, y, deltaX: ev.deltaX || 0, deltaY: ev.deltaY || 0, button: ev.button || 0 });
+  };
+  stage.addEventListener('click', (ev) => {
+    stage.focus();
+    forwardPointer(ev, 'click');
+  });
+  stage.addEventListener('wheel', (ev) => forwardPointer(ev, 'mouseWheel'), { passive: true });
+  stage.addEventListener('keydown', (ev) => {
+    if (ctrl.mode !== 'remote') return;
+    void ctrl.sendKey('tab-1', { key: ev.key, code: ev.code, metaKey: ev.metaKey, ctrlKey: ev.ctrlKey });
+  });
+
+  container.appendChild(wrap);
+  return ctrl;
 }

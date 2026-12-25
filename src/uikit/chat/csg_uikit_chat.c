@@ -93,7 +93,7 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	/* Centered 48rem (768px) conversation thread */
 	{ 102, 101, "div", "csg-chat-thread",
 	  "csg-chat-thread w-full flex flex-col gap-6 pt-6 pb-8",
-	  NULL, 647.5f, 104.0f, 768.0f, 3474.42f, 0, 0 },
+	  NULL, 647.5f, 104.0f, 768.0f, 3430.66f, 0, 0 },
 
 	/* Surface view bar: Conversation / TurnDiff / ConversationFiles (DESIGN) */
 	{ 104, 100, "div", "csg-chat-viewbar",
@@ -115,14 +115,14 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	/* Assistant turn (DESIGN inner rects; classes grounded in live.css + main.js) */
 	{ 110, 102, "article", "csg-msg-assistant-0",
 	  "csg-msg csg-msg-assistant flex flex-col gap-3 w-full",
-	  NULL, 647.5f, 663.55f, 768.0f, 507.59f, 0, 0 },
+	  NULL, 647.5f, 663.55f, 768.0f, 462.81f, 0, 0 },
 	{ 111, 110, "button", "csg-thinking-toggle-0",
 	  "csg-thinking-toggle text-xs text-muted-foreground flex items-center gap-1.5",
 	  "Thought Process", 659.5f, 664.55f, 99.16f, 21.14f,
 	  CSG_CHAT_EV_TOGGLE_THINKING, CHAT_EV_CLICK_MASK },
 	{ 112, 110, "div", "csg-msg-body-0",
 	  "prose markdown csg-msg-body text-foreground",
-	  NULL, 647.5f, 695.69f, 768.0f, 443.03f, 0, 0 },
+	  NULL, 647.5f, 695.69f, 768.0f, 398.25f, 0, 0 },
 	{ 113, 112, "code", "csg-inline-code-0",
 	  "csg-inline-code",
 	  "src/web/csg_uikit.h", 647.5f, 752.47f, 74.22f, 19.0f, 0, 0 },
@@ -161,22 +161,22 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	/* Assistant action bar (Copy, Fork, Thumbs Up, Thumbs Down, Timestamp - 00_live_antigravity_main.png) */
 	{ 122, 110, "div", "csg-msg-actions-0",
 	  "csg-msg-actions flex items-center gap-2 text-xs text-muted-foreground",
-	  NULL, 647.5f, 1148.72f, 768.0f, 22.42f, 0, 0 },
+	  NULL, 647.5f, 1103.94f, 768.0f, 22.42f, 0, 0 },
 	{ 123, 122, "button", "csg-act-copy-0",
-	  "csg-action-btn", "Copy", 647.5f, 1148.72f, 43.17f, 22.42f,
+	  "csg-action-btn", "Copy", 647.5f, 1103.94f, 43.17f, 22.42f,
 	  CSG_CHAT_EV_COPY_MESSAGE, CHAT_EV_CLICK_MASK },
 	{ 124, 122, "button", "csg-act-fork-0",
-	  "csg-action-btn", "Fork Conversation", 698.67f, 1148.72f, 118.33f, 22.42f,
+	  "csg-action-btn", "Fork Conversation", 698.67f, 1103.94f, 118.33f, 22.42f,
 	  CSG_CHAT_EV_FORK_TURN, CHAT_EV_CLICK_MASK },
 	{ 125, 122, "button", "csg-act-up-0",
-	  "csg-action-btn", "Good Response", 825.0f, 1148.72f, 103.17f, 22.42f,
+	  "csg-action-btn", "Good Response", 825.0f, 1103.94f, 103.17f, 22.42f,
 	  CSG_CHAT_EV_FEEDBACK_UP, CHAT_EV_CLICK_MASK },
 	{ 126, 122, "button", "csg-act-down-0",
-	  "csg-action-btn", "Bad Response", 936.17f, 1148.72f, 95.13f, 22.42f,
+	  "csg-action-btn", "Bad Response", 936.17f, 1103.94f, 95.13f, 22.42f,
 	  CSG_CHAT_EV_FEEDBACK_DOWN, CHAT_EV_CLICK_MASK },
 	{ 127, 122, "span", "csg-act-time-0",
 	  "csg-msg-time text-xs text-muted-foreground",
-	  "just now", 1039.3f, 1151.36f, 214.64f, 17.14f, 0, 0 },
+	  "just now", 1039.3f, 1106.58f, 214.64f, 17.14f, 0, 0 },
 
 	/* User message bubble (right-aligned rounded-2xl card - 00_live_antigravity_main.png) */
 	{ 130, 102, "article", "csg-msg-user-1",
@@ -201,13 +201,13 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	/* Streaming shimmer state (verbatim DOM from parity/reverse/bundles/main.js @4099477) */
 	{ 136, 102, "span", "csg-streaming-shimmer",
 	  "animate-shimmer-text text-sm text-muted-foreground",
-	  NULL, 647.5f, 3558.42f, 84.0f, 20.0f, 0, 0 },
+	  NULL, 647.5f, 3514.66f, 84.0f, 20.0f, 0, 0 },
 	{ 137, 136, "span", "csg-shimmer-mask",
-	  "shimmer-text-mask", NULL, 647.5f, 3558.42f, 84.0f, 20.0f, 0, 0 },
+	  "shimmer-text-mask", NULL, 647.5f, 3514.66f, 84.0f, 20.0f, 0, 0 },
 	{ 138, 137, "span", "csg-shimmer-track",
-	  "shimmer-text-track", NULL, 647.5f, 3558.42f, 84.0f, 20.0f, 0, 0 },
+	  "shimmer-text-track", NULL, 647.5f, 3514.66f, 84.0f, 20.0f, 0, 0 },
 	{ 139, 138, "span", "csg-shimmer-content",
-	  "shimmer-text-content", "Working", 647.5f, 3558.42f, 21.0f, 20.0f, 0, 0 },
+	  "shimmer-text-content", "Working", 647.5f, 3514.66f, 21.0f, 20.0f, 0, 0 },
 
 	/* Connection status banner (visual truth: 00_live_antigravity_main.png) */
 	{ 140, 102, "div", "csg-status-banner",

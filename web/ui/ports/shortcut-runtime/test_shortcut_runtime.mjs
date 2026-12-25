@@ -161,6 +161,106 @@ if (rt.surfaceId !== 16) {
     process.exit(1);
   }
 
+  /* Wave 19 #1511: Alt+1..Alt+9 and Alt+0 tab switching in bubble phase */
+  {
+    const fakeTabs = Array.from({ length: 12 }, (_, idx) => {
+      const attrs = {
+        "aria-selected": idx === 0 ? "true" : "false",
+        "data-active": idx === 0 ? "1" : "0"
+      };
+      const classes = new Set(idx === 0 ? ["agy-tab", "is-active"] : ["agy-tab"]);
+      return {
+        textContent: `tab-${idx + 1}`,
+        setAttribute(k, v) { attrs[k] = String(v); },
+        getAttribute(k) { return attrs[k]; },
+        classList: {
+          add(c) { classes.add(c); },
+          remove(c) { classes.delete(c); },
+          contains(c) { return classes.has(c); }
+        },
+        querySelector() { return { textContent: `tab-${idx + 1}` }; },
+        focus() {}
+      };
+    });
+    const dispatchedTabs = [];
+    const listeners = {};
+    const prevDoc = globalThis.document;
+    const prevWin2 = globalThis.window;
+    const prevCE2 = globalThis.CustomEvent;
+    globalThis.CustomEvent = function (type, init) { this.type = type; this.detail = init && init.detail; };
+    globalThis.document = {
+      documentElement: { dataset: {} },
+      querySelectorAll(sel) { return sel.includes("agy-tab") ? fakeTabs : []; }
+    };
+    globalThis.window = {
+      addEventListener(type, fn, capture) { listeners[type] = { fn, capture }; },
+      removeEventListener() {},
+      dispatchEvent(ev) { if (ev && ev.type === "csg:tab-switched") dispatchedTabs.push(ev.detail); }
+    };
+
+    const uninstall = rt.install(globalThis.window);
+    if (!listeners.keydown || listeners.keydown.capture !== false) {
+      console.error("FAIL: Alt+tab install must use bubble phase (capture=false)");
+      process.exit(1);
+    }
+
+    /* Alt+1..Alt+8 -> index 0..7 */
+    for (let d = 1; d <= 8; d++) {
+      const ev = makeKeyEvent("keydown", MOD_ALT, String(d), `Digit${d}`);
+      listeners.keydown.fn(ev);
+      if (!ev.prevented || fakeTabs[d - 1].getAttribute("aria-selected") !== "true" ||
+          fakeTabs[d - 1].getAttribute("data-active") !== "1") {
+        console.error(`FAIL: Alt+${d} did not activate index ${d - 1}`);
+        process.exit(1);
+      }
+    }
+    /* Alt+9 with 12 tabs (>9) -> last tab (index 11) */
+    {
+      const ev = makeKeyEvent("keydown", MOD_ALT, "9", "Digit9");
+      listeners.keydown.fn(ev);
+      if (!ev.prevented || fakeTabs[11].getAttribute("aria-selected") !== "true") {
+        console.error("FAIL: Alt+9 did not jump to last tab (index 11)");
+        process.exit(1);
+      }
+    }
+    /* Alt+0 with 12 tabs -> tab 10 (index 9) */
+    {
+      const ev = makeKeyEvent("keydown", MOD_ALT, "0", "Digit0");
+      listeners.keydown.fn(ev);
+      if (!ev.prevented || fakeTabs[9].getAttribute("aria-selected") !== "true") {
+        console.error("FAIL: Alt+0 did not activate tab 10 (index 9)");
+        process.exit(1);
+      }
+    }
+    /* Alt+0 with 4 tabs (<10) -> overview mode */
+    globalThis.document.querySelectorAll = (sel) => (sel.includes("agy-tab") ? fakeTabs.slice(0, 4) : []);
+    {
+      const ev = makeKeyEvent("keydown", MOD_ALT, "0", "Digit0");
+      listeners.keydown.fn(ev);
+      const last = dispatchedTabs[dispatchedTabs.length - 1];
+      if (!last || last.mode !== "overview") {
+        console.error("FAIL: Alt+0 with <10 tabs did not switch to overview", last);
+        process.exit(1);
+      }
+    }
+    /* Verify ev.defaultPrevented is respected (e.g., Ctrl+, handled in capture) */
+    {
+      const ev = makeKeyEvent("keydown", MOD_ALT, "1", "Digit1");
+      ev.defaultPrevented = true;
+      const before = dispatchedTabs.length;
+      listeners.keydown.fn(ev);
+      if (dispatchedTabs.length !== before) {
+        console.error("FAIL: bubble listener ignored ev.defaultPrevented");
+        process.exit(1);
+      }
+    }
+
+    uninstall();
+    globalThis.document = prevDoc;
+    globalThis.window = prevWin2;
+    globalThis.CustomEvent = prevCE2;
+  }
+
   const evStopVoice = makeKeyEvent("keyup", 0, "m", "KeyM");
   const resStopVoice = rt.dispatchEvent(evStopVoice, { isMacOS: false, scope: "composer", isHold: true });
   if (!resStopVoice || resStopVoice.actionId !== "stopVoiceRecording") {

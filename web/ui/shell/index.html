@@ -252,7 +252,7 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                       </nav>
                     </div>
 
-                    <div id="sidebar-divider" class="mt-3 h-px shrink-0" style="background: var(--border);"></div>
+                    <div id="sidebar-divider" class="mt-3 shrink-0" style="height: 0; background: transparent;"></div>
 
                     <div class="relative flex-1 min-h-0 overflow-y-auto outline-none flex flex-col py-3" style="gap: 14px;">
                       <div id="conversation-list-sidebar" data-testid="conversation-list-sidebar" class="relative w-full h-full overflow-visible overscroll-none outline-none px-2">
@@ -276,8 +276,8 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                       </div>
                     </div>
 
-                    <!-- 5. Sidebar Footer: @ui-accounts drop-in Darcy Reed Ultra profile row (#316 item 5, #325) -->
-                    <div id="sidebar-footer" class="flex flex-col gap-px pt-2 px-2" style="border-top: 1px solid var(--border);">
+                    <!-- 5. Sidebar Footer: continuous frosted glass over #sidebar-pane (no internal divider, #1535 B.2) -->
+                    <div id="sidebar-footer" class="flex flex-col gap-px pt-2 px-2">
                       <button
   id="settings-button"
   type="button"
@@ -387,8 +387,8 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                     </button>
                   </div>
 
-                  <!-- 7. Home / NewRun Canvas over full-viewport WebGL threads shader -->
-                  <main id="agy-home" class="agy-home relative isolate w-full flex-1 min-h-0 flex flex-col items-center overflow-hidden rounded-xl border border-border">
+                  <!-- 7. Home / NewRun Canvas over full-viewport WebGL threads shader (softly rounded inset stage, #1535 B.3) -->
+                  <main id="agy-home" class="agy-home relative isolate w-full flex-1 min-h-0 flex flex-col items-center overflow-hidden rounded-xl">
                     <div id="home-scroll" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4">
                       <div id="home-greeting" data-testid="home-greeting" class="flex flex-col items-center select-none">
                         <svg id="home-greeting-mark" width="112" height="112" viewBox="0 0 180 180" fill="none" aria-hidden="true" class="home-greeting-mark text-foreground transition-all"><use href="#csg-icon-72" /></svg>
@@ -403,7 +403,7 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                       <div class="csg-composer-wrap">
                         <button id="csg-composer-seasonal-hat" type="button" aria-label="Holiday gift" data-seasonal-hat="false" hidden class="absolute left-0 top-0 cursor-pointer select-none rounded-xl border-0 bg-transparent p-0 z-[5]"></button>
                         <div data-role="csg-composer-holiday-notice" role="region" aria-label="Holiday reset gift" class="relative overflow-hidden" hidden></div>
-                        <div id="csg-composer-workspace-bar" data-only-destination="NewRun" class="csg-workspace-bar flex items-center gap-1 px-2 pb-0 text-xs leading-5 text-secondary-foreground">
+                        <div id="csg-composer-workspace-bar" data-only-destination="NewRun" class="csg-workspace-bar flex items-center gap-1 px-2 mb-2 pb-1 text-xs leading-5 text-secondary-foreground">
                           <button id="csg-workspace-picker" type="button" data-testid="project-selector-trigger" aria-label="Select project" aria-haspopup="menu" aria-expanded="false" class="inline-flex items-center gap-1.5 px-2 py-1 leading-5 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer">
                             <svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-76" /></svg>
                             <span id="csg-workspace-label" class="leading-5 overflow-hidden">cantseegravity</span>
@@ -415,9 +415,13 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                             <svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-77" /></svg>
                           </button>
                           <button id="csg-remote-switcher" type="button" data-testid="remote-host-switcher" aria-label="Select remote host" aria-haspopup="menu" aria-expanded="false" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full hover:bg-secondary text-secondary-foreground cursor-pointer">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M375.46-372.46Q418.62-329.31 480-329.31t104.54-43.15T627.69-477T584.54-581.54T480-624.69T375.46-581.54T332.31-477t43.15,104.54ZM480-255.46q11.85,0 23.08-1.19t22.08-3.81L438.46-110.77Q299-126.62 204.89-230.08t-94.11-246.8q0-38.84 7.42-75.37t22.27-69.82l147.62,255.8q28.6,49.87 79.35,80.34T480-255.46Zm0.09-443.07q-73.82,0-131.04,42.92T269.69-546.23L183-695.92q50.77-68.61 127.78-109.46t169.23-40.85q91.3,0 167.76,40.23T775.38-698.54H480.09Zm337.83,73.85q15.46,33.92 23.38,71.04t7.92,76.78q0,142.99-93.61,246.31T524.15-110.77L671.97-366.3q13.86-23.98 21.71-52.12T701.54-477q0-43.33-15.15-80.66t-41.85-67.03H817.92Z"></path></svg>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-480H160v480Zm0 0v-480 480Z"/></svg>
                             <span id="csg-remote-label">This Computer</span>
                             <svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-77" /></svg>
+                          </button>
+                          <button id="csg-remote-ssh-badge" type="button" data-testid="remote-ssh-indicator" aria-label="Remote SSH environment: SSH: devbox" title="SSH: devbox" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium cursor-pointer csg-remote-ssh-badge">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true"></span>
+                            <span>SSH: devbox</span>
                           </button>
                         </div>
                         <div id="antigravity.agentSidePanelInputBox" class="relative w-full surface-composer">
@@ -449,7 +453,7 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
                               <button id="csg-shell-mic" type="button" aria-label="Voice input" class="inline-flex items-center justify-center h-7 w-7 rounded-full text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
                                 <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5" /><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5M5.5 14.5h5" /></svg>
                               </button>
-                              <button id="csg-shell-send" type="button" aria-label="Send message" class="agy-send-button csg-send-btn"><svg width="16" height="16" fill="currentColor" aria-hidden="true"><use href="#csg-icon-84" /></svg></button>
+                              <button id="csg-shell-send" type="button" aria-label="Send message" data-empty="1" class="agy-send-button csg-send-btn"><svg width="16" height="16" fill="currentColor" aria-hidden="true"><use href="#csg-icon-84" /></svg></button>
                             </div>
                           </div>
                           </div>

@@ -8,8 +8,8 @@ Verdicts: identical=43, differing=0, missing=0
 
 | Pair | Seat | C Nodes | JS Nodes | Node Diff (C-only / JS-only) | Event Diff (unmatched/C) | Token Diff (missing/val/gt) | Worst Geom Delta (px) | Verdict |
 | --- | --- | ---: | ---: | --- | --- | --- | ---: | --- |
-| accounts | @ui-accounts | 65 | 72 | 0 / 0 | 0 / 28 | 0 / 0 / 0 | 0.5 | identical |
-| agents | @ui-agents | 84 | 89 | 0 / 0 | 0 / 27 | 0 / 0 / 0 | 0 | identical |
+| accounts | @ui-accounts | 69 | 76 | 0 / 0 | 0 / 28 | 0 / 0 / 0 | 0.5 | identical |
+| agents | @ui-agents | 89 | 94 | 0 / 0 | 0 / 29 | 0 / 0 / 0 | 0 | identical |
 | assets | @ui-assets | 0 | 0 | 0 / 0 | 0 / 0 | 0 / 0 / 0 | n/a | identical |
 | automations | @ui-automations | 77 | 77 | 0 / 0 | 0 / 22 | 0 / 0 / 0 | 0 | identical |
 | brand | @ui-brand | 11 | 11 | 0 / 0 | 0 / 2 | 0 / 0 / 0 | 0.02 | identical |
@@ -43,8 +43,8 @@ Verdicts: identical=43, differing=0, missing=0
 | pwa | @pwa-install | 4 | 4 | 0 / 0 | 0 / 1 | 0 / 0 / 0 | 0 | identical |
 | qr | @orchestrator | 8 | 8 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
 | remote | @Main Worker | 5 | 5 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
-| settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 1 | identical |
-| shell | @ui-shell | 138 | 138 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 0 | identical |
+| settings | @ui-settings | 44 | 44 | 0 / 0 | 0 / 42 | 0 / 0 / 0 | 0.95 | identical |
+| shell | @ui-shell | 135 | 135 | 0 / 0 | 0 / 11 | 0 / 0 / 0 | 0 | identical |
 | shortcut-runtime | @shortcut-runtime | 1 | 1 | 0 / 0 | 0 / 126 | 0 / 0 / 0 | 0 | identical |
 | shortcuts | @ui-shortcuts | 16 | 16 | 0 / 0 | 0 / 114 | 0 / 0 / 0 | 1 | identical |
 | sidebar | @ui-sidebar | 97 | 97 | 0 / 0 | 0 / 30 | 0 / 0 / 0 | 0 | identical |

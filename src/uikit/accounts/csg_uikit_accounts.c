@@ -449,6 +449,30 @@ static const csg_uikit_node_t k_accounts_nodes[] = {
 		CSG_ACCT_NODE_SETTINGS_BTN, CSG_ACCT_NODE_ROOT, "button", "settings-button",
 		"agy-button agy-button-custom inline-flex items-center rounded-lg py-1.5 w-full bg-transparent text-foreground hover:bg-sidebar-muted",
 		"Settings", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0
+	},
+	/* 66: Account dropdown Settings action row (Wave 19b: Material 3 .agy-m3-account-item) */
+	{
+		CSG_ACCT_NODE_ACCOUNT_MENU_SETTINGS, CSG_ACCT_NODE_ACCOUNT_MENU, "button", "account-menu-settings-button",
+		"agy-m3-account-item",
+		"Settings", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0
+	},
+	/* 67: Account dropdown View Usage action row */
+	{
+		CSG_ACCT_NODE_ACCOUNT_MENU_USAGE, CSG_ACCT_NODE_ACCOUNT_MENU, "button", "account-menu-usage-button",
+		"agy-m3-account-item",
+		"View Usage", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0
+	},
+	/* 68: Account dropdown Sync action row (opens QR Sync modal via csgOpenQrSync) */
+	{
+		CSG_ACCT_NODE_ACCOUNT_MENU_SYNC_BTN, CSG_ACCT_NODE_ACCOUNT_MENU, "button", "account-menu-sync-button",
+		"agy-m3-account-item",
+		"Sync", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0
+	},
+	/* 69: Account dropdown Sign out action row */
+	{
+		CSG_ACCT_NODE_ACCOUNT_MENU_SIGNOUT, CSG_ACCT_NODE_ACCOUNT_MENU, "button", "account-menu-signout-button",
+		"agy-m3-account-item",
+		"Sign out", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0
 	}
 };
 

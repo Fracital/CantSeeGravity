@@ -40,7 +40,7 @@ static void test_surface_geometry_and_tokens(void) {
 	const csg_uikit_surface_t *s = csg_uikit_accounts_surface();
 	CHECK(s != NULL);
 	CHECK(strcmp(s->name, "accounts") == 0);
-	CHECK(s->node_count == 65);
+	CHECK(s->node_count == 69);
 	CHECK(s->node_count < CSG_VDOM_MAX_NODES);
 	CHECK(s->token_count == 22);
 	CHECK(s->event_count == 28);

@@ -119,10 +119,50 @@ export function mountSettingsModal(rootEl, opts = {}) {
     creditOverages: saved.creditOverages !== undefined ? saved.creditOverages : true,
     permPreset: saved.permPreset || "Turbo",
     browserJsPolicy: saved.browserJsPolicy || "Always Proceed",
+    browserIntegrated: saved.browserIntegrated !== undefined ? saved.browserIntegrated : true,
+    browserStreamMode: saved.browserStreamMode || "SSH Stream (devbox)",
     lowIdleMemoryMode: saved.lowIdleMemoryMode !== undefined ? saved.lowIdleMemoryMode : true,
     udpTransportPrimary: saved.udpTransportPrimary !== undefined ? saved.udpTransportPrimary : true,
+    projects: Array.isArray(opts.projects) ? opts.projects : SETTINGS_PROJECTS,
+    projectsLoaded: false,
+    syncStatus: "Active",
+    syncedDevices: Array.isArray(opts.syncedDevices) ? opts.syncedDevices : [
+      { id: "dev-this", name: "This Browser", platform: "Web / WASM", lastSeen: "Active now", active: true },
+      { id: "dev-devbox", name: "devbox", platform: "Linux x86_64", lastSeen: "Connected", active: true },
+    ],
     usage: opts.usage || defaultUsageData(),
   };
+
+  function openQrSyncModal(mode) {
+    if (typeof window !== "undefined") {
+      if (typeof window.csgOpenQrSync === "function") {
+        window.csgOpenQrSync({ mode });
+        return;
+      }
+      if (window.csgQrSyncModal && typeof window.csgQrSyncModal.open === "function") {
+        window.csgQrSyncModal.open({ mode });
+        return;
+      }
+      window.dispatchEvent(new CustomEvent("csg:open-qr-sync", { detail: { mode } }));
+    }
+  }
+
+  function fetchLiveProjects() {
+    if (state.projectsLoaded || typeof fetch !== "function" || opts.disableFetch) return;
+    state.projectsLoaded = true;
+    fetch("/api/projects", { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const list = Array.isArray(data) ? data : (data && Array.isArray(data.projects) ? data.projects : null);
+        if (!list) return;
+        state.projects = list.map((p) => {
+          const name = typeof p === "string" ? p : (p.name || p.label || p.slug || "");
+          return { slug: name, label: name };
+        }).filter((p) => p.label);
+        if (state.open) render();
+      })
+      .catch(() => {});
+  }
 
   const emit = (eventId, payload = "") => {
     if (!opts.disablePersist) savePersistedSettings(state);
@@ -401,6 +441,39 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const body =
           grp.layout === "radio-cards"
             ? `<div ${wrapId ? `id="${wrapId}"` : ""} role="radiogroup" aria-label="${grp.title}" style="display:flex;gap:12px;flex-wrap:nowrap;">${controls.map(renderControl).join("")}</div>`
+            : grp.layout === "sync_onboarding"
+            ? `<div class="csg-settings-card" style="padding:16px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                  <div style="font-size:14px;font-weight:600;color:var(--foreground);">Encrypted Sync Chain</div>
+                  <span style="padding:2px 8px;border-radius:999px;font-size:11px;background:var(--muted);color:var(--secondary-foreground);">${state.syncStatus}</span>
+                </div>
+                <p style="font-size:12px;line-height:18px;color:var(--muted-foreground);margin:0 0 12px 0;">
+                  Brave-style end-to-end encrypted sync keeps your devices aligned without storing plaintext keys on any server.
+                </p>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">
+                  ${["Preferences", "Themes & Wallpapers", "Keyboard Shortcuts", "Workspaces", "Model Presets"].map((chip) => `<span style="padding:3px 9px;border-radius:999px;font-size:11px;background:var(--muted);border:1px solid var(--card-border);color:var(--foreground);">${chip}</span>`).join("")}
+                </div>
+                <div style="margin-bottom:14px;">
+                  <button type="button" class="csg-select-pill" style="background:var(--primary);color:var(--primary-foreground);border-color:var(--primary);padding:4px 14px;" data-sync-action="start" data-btn-event="${SETTINGS_EVENT_IDS.SYNC_OPEN_QR}">Pair a New Device</button>
+                </div>
+                <div style="border-top:1px solid var(--border);padding-top:12px;">
+                  <div style="font-size:12px;font-weight:600;color:var(--muted-foreground);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.04em;">Synced Devices</div>
+                  <div class="csg-synced-devices">
+                    ${state.syncedDevices.map((d) => `
+                      <div class="csg-synced-device-row">
+                        <div>
+                          <div style="font-size:13px;font-weight:500;color:var(--foreground);">${d.name} <span style="font-size:11px;color:var(--muted-foreground);font-weight:400;">(${d.platform})</span></div>
+                          <div style="font-size:11px;color:var(--muted-foreground);">${d.lastSeen}</div>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:8px;">
+                          <span style="width:7px;height:7px;border-radius:999px;background:${d.active ? "var(--success, #7aae66)" : "var(--muted-foreground)"};display:inline-block;"></span>
+                          <button type="button" class="csg-device-unlink-btn" data-unlink-device="${d.id}" aria-label="Unlink ${d.name}">Unlink</button>
+                        </div>
+                      </div>`).join("")}
+                  </div>
+                </div>
+              </div>
+              <hr class="csg-settings-section-divider" />`
             : `<div ${wrapId ? `id="${wrapId}"` : ""} class="csg-settings-card">${controls.map(renderControl).join("")}</div>`;
         return `
           <div style="margin-bottom:24px;">
@@ -433,17 +506,23 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const q = state.searchQuery.trim().toLowerCase();
     const secHtml = SETTINGS_SECTIONS.map((sec) => {
       if (sec.id === "projects") {
-        const items = SETTINGS_PROJECTS.map(
-          (p) => `
+        const projList = Array.isArray(state.projects) ? state.projects : [];
+        const items = projList.length > 0
+          ? projList.map(
+            (p) => {
+              const sel = state.selectedProject === p.slug;
+              const slugLower = p.slug.toLowerCase();
+              const isCaptured = slugLower === "cantseegravity" || slugLower === "vibeos" || slugLower === "holywisp";
+              return `
           <div class="relative group/nav-item mx-2">
-            <button type="button" data-role="settings-nav-item-${p.label}"
-              class="flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none"
-              style="background:transparent;color:var(--secondary-foreground);font-size:13px;">
-              ${svgIcon("folder", 16)}
-              <span id="csg-proj-${p.slug.toLowerCase()}" class="truncate flex-1">${p.label}</span>
+            <button type="button" class="csg-settings-nav-row" data-project-row="${p.slug}" data-role="settings-nav-item-${p.label}" aria-selected="${sel ? "true" : "false"}">
+              ${svgIcon("folder", 16, "shrink-0")}
+              <span ${isCaptured ? `id="csg-proj-${slugLower}"` : ""} class="truncate flex-1">${p.label}</span>
             </button>
-          </div>`
-        ).join("");
+          </div>`;
+            }
+          ).join("")
+          : `<div style="padding:4px 16px;font-size:12px;color:var(--muted-foreground);">No projects found</div>`;
         return `
           <div class="px-4 pb-0.5 pt-3"><h2 id="csg-sec-projects" class="m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none">${sec.label}</h2></div>
           <div class="flex flex-col gap-0.5">${items}</div>
@@ -461,16 +540,18 @@ export function mountSettingsModal(rootEl, opts = {}) {
       const tabDomId = (slug) => {
         if (slug === "keyboard_shortcuts") return "csg-tab-shortcuts";
         if (slug === "sync_chain") return "csg-tab-sync";
+        if (slug === "accounts" || slug === "mods" || slug === "multimonitor" || slug === "cos" || slug === "environments") return "";
         return `csg-tab-${slug}`;
       };
-      const secDomId = sec.id === "not_in_project" ? "csg-sec-not-in-project" : `csg-sec-${sec.id}`;
+      const secDomId = sec.id === "not_in_project" ? "csg-sec-not-in-project" : (sec.id === "system" ? "" : `csg-sec-${sec.id}`);
 
       const items = panes
         .map((p) => {
           const active = p.slug === state.activeTab;
+          const tid = tabDomId(p.slug);
           return `
             <div class="relative group/nav-item mx-2">
-              <button type="button" id="${tabDomId(p.slug)}" data-csg-action="settings.tab.${p.slug}" data-role="settings-nav-item-${p.label}" data-tab="${p.slug}" data-event-id="${p.eventId}"
+              <button type="button" ${tid ? `id="${tid}"` : ""} data-csg-action="settings.tab.${p.slug}" data-role="settings-nav-item-${p.label}" data-tab="${p.slug}" data-event-id="${p.eventId}"
                 aria-current="${active ? "page" : "false"}"
                 class="flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none ${active ? "bg-sidebar-secondary" : ""}"
                 style="background:${active ? "var(--secondary, #262629)" : "transparent"};color:${active ? "var(--foreground)" : "var(--secondary-foreground)"};font-size:13px;">
@@ -483,7 +564,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         .join("");
 
       return `
-        <div class="px-4 pb-0.5 pt-3"><h2 id="${secDomId}" class="m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none">${sec.label}</h2></div>
+        <div class="px-4 pb-0.5 pt-3"><h2 ${secDomId ? `id="${secDomId}"` : ""} class="m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none">${sec.label}</h2></div>
         <div class="flex flex-col gap-0.5">${items}</div>
       `;
     }).join("");
@@ -503,8 +584,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
           </div>
           ${secHtml}
         </div>
-        <div style="padding:8px 0;border-top:1px solid var(--border);">
-          <div class="mx-2 mb-1">
+        <div style="margin-top:auto;flex-shrink:0;padding:8px 0 0 0;border-top:1px solid var(--border);">
+          <div class="mb-1">
             <button type="button" id="csg-btn-feedback" data-csg-action="settings.feedback" data-btn-event="${SETTINGS_EVENT_IDS.FEEDBACK}"
               class="flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left"
               style="background:transparent;color:var(--secondary-foreground);font-size:13px;">
@@ -513,9 +594,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
             </button>
           </div>
           <button type="button" id="csg-btn-account" data-csg-action="settings.account_footer" data-role="settings-nav-item-Account" data-btn-event="${SETTINGS_EVENT_IDS.ACCOUNT_FOOTER}"
-            class="flex items-center gap-2 mx-2 px-2 py-1.5 rounded-lg cursor-pointer border-none text-left"
-            style="width:208px;height:48px;background:transparent;color:var(--foreground);">
-            <span style="width:28px;height:28px;border-radius:999px;background:var(--primary);color:var(--primary-foreground);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0;">DR</span>
+            class="flex items-center gap-2 w-full px-2 py-1.5 rounded-lg cursor-pointer border-none text-left"
+            style="min-height:48px;background:transparent;color:var(--foreground);">
+            <img src="/assets/images/darcy-avatar.8e9769ba.png" alt="Darcy Reed" class="csg-settings-avatar-img" width="28" height="28" />
             <span style="display:flex;flex-direction:column;min-width:0;">
               <span class="truncate" style="font-size:13px;font-weight:500;">${primary ? primary.displayName : "Darcy Reed"}</span>
               <span class="truncate" style="font-size:11px;color:var(--muted-foreground);">${primary ? primary.email : "darcy@cantseegravity.dev"}</span>
@@ -537,8 +618,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         <div id="csg-settings-dialog" role="dialog" aria-label="Settings" data-modal-shell=""
           class="agy-dialog settings-modal-container csg-settings-dialog-frame">
           <button type="button" id="csg-settings-close" data-csg-action="settings.close" aria-label="Close" data-action="close"
-            class="agy-button agy-button-icon-lg inline-flex items-center justify-center rounded-lg absolute z-30 top-4 right-4"
-            style="width:28px;height:28px;background:transparent;border:none;color:var(--muted-foreground);cursor:pointer;">
+            class="agy-button agy-button-icon-lg csg-settings-close-btn absolute z-30 top-4 right-4">
             ${svgIcon("close", 20)}
           </button>
           <div id="csg-settings-split" style="display:flex;">
@@ -677,6 +757,22 @@ export function mountSettingsModal(rootEl, opts = {}) {
       });
     });
 
+    rootEl.querySelectorAll("[data-project-row]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.selectedProject = btn.dataset.projectRow;
+        render();
+      });
+    });
+
+    rootEl.querySelectorAll("[data-unlink-device]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const devId = btn.dataset.unlinkDevice;
+        state.syncedDevices = state.syncedDevices.filter((d) => d.id !== devId);
+        emit(SETTINGS_EVENT_IDS.SYNC_LEAVE, devId);
+        render();
+      });
+    });
+
     rootEl.querySelectorAll("[data-action='set-primary']").forEach((btn) => {
       btn.addEventListener("click", () => {
         const acctId = btn.dataset.accountId;
@@ -733,7 +829,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
     rootEl.querySelectorAll("[data-btn-event]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const evId = Number(btn.dataset.btnEvent);
-        if (evId === SETTINGS_EVENT_IDS.MODEL_OPEN_PICKER) {
+        if (evId === SETTINGS_EVENT_IDS.SYNC_OPEN_QR) {
+          openQrSyncModal(btn.dataset.syncAction || "start");
+        } else if (evId === SETTINGS_EVENT_IDS.ENV_CONNECT_DEVBOX) {
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("csg:open-remote-hub", { detail: { host: "devbox" } }));
+          }
+        } else if (evId === SETTINGS_EVENT_IDS.MODEL_OPEN_PICKER) {
           if (typeof opts.onOpenModelPicker === "function") {
             opts.onOpenModelPicker({ ...state });
           } else if (typeof window !== "undefined") {
@@ -782,6 +884,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
   applyTheme(state.theme);
   render();
+  fetchLiveProjects();
 
   return {
     getState: () => ({ ...state }),

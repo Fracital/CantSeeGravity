@@ -181,6 +181,20 @@
           <div data-role="bg-tasks-list" style="display:none;flex-direction:column;gap:2px;padding-left:4px"></div>
         </section>
 
+        <!-- Swarms & Skills Live Panel (Wave 19: /api/swarms, /api/skills, sidecar://swarm/swarm_board/) -->
+        <section class="agy-overview-card" id="overview-swarms-skills-section" data-testid="overview-swarms-skills-section">
+          <div class="agy-section-header" style="padding:2px 6px">
+            <span style="display:inline-flex;align-items:center;gap:6px">
+              <span>Swarms &amp; Skills</span>
+              <span class="agy-count-pill" data-role="swarms-skills-count-pill">0</span>
+            </span>
+            <button type="button" class="subagent-mini-btn" id="agy-swarms-refresh-btn" data-testid="agy-swarms-refresh-btn" title="Refresh swarms and skills">↻</button>
+          </div>
+          <div id="agy-swarms-list" data-testid="agy-swarms-list" style="display:flex;flex-direction:column;gap:2px;padding:2px 4px;font-size:12px;color:var(--secondary-foreground)"></div>
+          <a id="agy-swarm-board-link" data-testid="agy-swarm-board-link" href="sidecar://swarm/swarm_board/" class="subagent-see-all" style="text-decoration:none;color:var(--link)">Open Swarm Board (sidecar://swarm/swarm_board/)</a>
+          <div id="agy-skills-list" data-testid="agy-skills-list" style="display:flex;flex-direction:column;gap:2px;padding:2px 4px;font-size:12px;color:var(--secondary-foreground)"></div>
+        </section>
+
         <!-- Kali Panel (DESIGN: 0 occurrences in captured baseline) -->
         <section class="agy-overview-card" id="agy-kali-panel-design">
           <div class="agy-section-header" style="padding:2px 6px">

@@ -52,7 +52,7 @@
       "expanded": "null->true",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 1266,
+      "domDelta": 3530,
       "exceptions": 0
     },
     {
@@ -90,7 +90,7 @@
       "expanded": "null->true",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 3675,
+      "domDelta": 1411,
       "exceptions": 0
     },
     {
@@ -109,7 +109,7 @@
       "expanded": "null->true",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 3073,
+      "domDelta": 809,
       "exceptions": 0
     },
     {
@@ -128,7 +128,7 @@
       "expanded": "false->true",
       "sbW": "256->256",
       "auxW": "0->0",
-      "domDelta": 3062,
+      "domDelta": 798,
       "exceptions": 0
     },
     {

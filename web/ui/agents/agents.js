@@ -42,7 +42,9 @@
     7024: "agents.subagent_permission_source",
     7025: "agents.subagent_steps_toggle",
     7026: "agents.subagent_open_full_view",
-    7027: "agents.subagents_see_more"
+    7027: "agents.subagents_see_more",
+    7028: "agents.open_swarm_board",
+    7029: "agents.refresh_swarms_skills"
   });
 
   /* Exact provider native tool tables from src/adapter/csg_tool_adapter.c */
@@ -295,7 +297,11 @@
     backgroundTasks: [
       { id: "bg-1", title: "csg_vdom zero-alloc soak check", status: "running" },
       { id: "bg-2", title: "parity/dom geometry diff watcher", status: "running" }
-    ]
+    ],
+    liveSwarms: [],
+    liveSkills: [],
+    swarmsLoaded: false,
+    skillsLoaded: false
   };
 
   function nativeToolName(genericTool) {
@@ -675,6 +681,95 @@
     });
   }
 
+  function escapeHtmlText(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function renderSwarmsAndSkills() {
+    const swarmsEl = document.getElementById("agy-swarms-list");
+    const skillsEl = document.getElementById("agy-skills-list");
+    const countPill = document.querySelector('[data-role="swarms-skills-count-pill"]');
+    if (countPill) {
+      countPill.textContent = String(state.liveSwarms.length + state.liveSkills.length);
+    }
+    if (swarmsEl) {
+      if (!state.liveSwarms.length) {
+        swarmsEl.innerHTML = '<div style="padding:2px 4px;color:var(--muted-foreground)">' +
+          (state.swarmsLoaded ? "No active swarms reported by /api/swarms" : "Loading /api/swarms...") + "</div>";
+      } else {
+        swarmsEl.innerHTML = state.liveSwarms.map((sw) => {
+          const title = escapeHtmlText(sw.title || sw.name || sw.id || "Swarm");
+          const st = escapeHtmlText(sw.status || sw.state || "active");
+          const members = sw.memberCount != null ? (" (" + sw.memberCount + ")") : "";
+          return '<div class="agy-overview-row" style="height:26px;padding:0 6px">' +
+            '<span class="subagent-node-label">' + title + escapeHtmlText(members) + '</span>' +
+            '<span class="agy-count-pill">' + st + '</span></div>';
+        }).join("");
+      }
+    }
+    if (skillsEl) {
+      if (!state.liveSkills.length) {
+        skillsEl.innerHTML = '<div style="padding:2px 4px;color:var(--muted-foreground)">' +
+          (state.skillsLoaded ? "No skills reported by /api/skills" : "Loading /api/skills...") + "</div>";
+      } else {
+        skillsEl.innerHTML = state.liveSkills.slice(0, 12).map((sk) => {
+          const name = escapeHtmlText(sk.name || sk.id || "skill");
+          const desc = escapeHtmlText(sk.description || sk.source || sk.path || "");
+          return '<div class="agy-overview-row" style="height:auto;min-height:24px;padding:3px 6px;flex-direction:column;align-items:flex-start;gap:1px" title="' + desc + '">' +
+            '<span style="font-weight:500;color:var(--foreground);font-size:12px">' + name + '</span>' +
+            (desc ? '<span style="font-size:11px;color:var(--muted-foreground);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + desc + '</span>' : "") +
+            '</div>';
+        }).join("");
+      }
+    }
+  }
+
+  async function refreshSwarmsAndSkills(apiBase) {
+    const base = typeof apiBase === "string" ? apiBase.replace(/\/+$/, "") : "";
+    if (typeof fetch !== "function") {
+      state.swarmsLoaded = true;
+      state.skillsLoaded = true;
+      renderSwarmsAndSkills();
+      return { swarms: state.liveSwarms, skills: state.liveSkills };
+    }
+    const [swRes, skRes] = await Promise.allSettled([
+      fetch(base + "/api/swarms", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)),
+      fetch(base + "/api/skills", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null))
+    ]);
+    if (swRes.status === "fulfilled" && swRes.value) {
+      const v = swRes.value;
+      if (Array.isArray(v)) {
+        state.liveSwarms = v;
+      } else if (Array.isArray(v.swarms)) {
+        state.liveSwarms = v.swarms;
+      } else if (Array.isArray(v.items)) {
+        state.liveSwarms = v.items;
+      } else if (v.ok && v.board_uri) {
+        state.liveSwarms = [{
+          id: v.authority || "ssh-remote+devbox",
+          title: (v.authority || "devbox") + " (" + (v.mcp_tools != null ? v.mcp_tools : 0) + " MCP tools)",
+          status: v.mcp_connected ? "connected" : "idle",
+          memberCount: v.active_subagents != null ? v.active_subagents : 0,
+          boardUri: v.board_uri
+        }];
+      } else {
+        state.liveSwarms = [];
+      }
+    }
+    if (skRes.status === "fulfilled" && skRes.value) {
+      const v = skRes.value;
+      state.liveSkills = Array.isArray(v) ? v : (Array.isArray(v.skills) ? v.skills : (Array.isArray(v.items) ? v.items : []));
+    }
+    state.swarmsLoaded = true;
+    state.skillsLoaded = true;
+    renderSwarmsAndSkills();
+    return { swarms: state.liveSwarms, skills: state.liveSkills };
+  }
+
   function renderAll() {
     renderSidebar();
     renderHeader();
@@ -683,6 +778,7 @@
     renderToolCalls();
     renderApprovals();
     renderAuxPanel();
+    renderSwarmsAndSkills();
     renderFooterAndMenus();
   }
 
@@ -786,7 +882,9 @@
         setProvider: (p) => { if (PROVIDER_TOOLS[p]) { state.provider = p; renderAll(); } },
         setPermissionPreset: (p) => { state.permissionPreset = p; renderFooterAndMenus(); },
         selectSubagent: (id) => { state.selectedSubagentId = id; renderAuxPanel(); },
-        stopSubagent: (id) => { const n = findSubagentById(state.subagents, id); if (n) { n.status = "killed"; n.needsAttention = false; renderAuxPanel(); } }
+        stopSubagent: (id) => { const n = findSubagentById(state.subagents, id); if (n) { n.status = "killed"; n.needsAttention = false; renderAuxPanel(); } },
+        refreshSwarmsAndSkills,
+        swarmBoardUrl: "sidecar://swarm/swarm_board/"
       });
     }
 
@@ -888,8 +986,24 @@
       seeMore.setAttribute("data-csg-action", AGENTS_ACTIONS[7027]);
       seeMore.addEventListener("click", () => { state.showAllSubagents = !state.showAllSubagents; renderAuxPanel(); });
     }
+    const swarmLink = document.getElementById("agy-swarm-board-link");
+    if (swarmLink) {
+      swarmLink.setAttribute("data-csg-action", AGENTS_ACTIONS[7028]);
+      swarmLink.addEventListener("click", (e) => {
+        e.preventDefault();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("csg:open-sidecar", { detail: { url: "sidecar://swarm/swarm_board/" } }));
+        }
+      });
+    }
+    const refreshBtn = document.getElementById("agy-swarms-refresh-btn");
+    if (refreshBtn) {
+      refreshBtn.setAttribute("data-csg-action", AGENTS_ACTIONS[7029]);
+      refreshBtn.addEventListener("click", () => { refreshSwarmsAndSkills(""); });
+    }
 
     renderAll();
+    refreshSwarmsAndSkills("");
   }
 
   if (document.readyState === "loading") {

@@ -10,7 +10,7 @@
  *   6. QR payload validates against exact v2 enrollment contract (v:2, host, 64-hex chain_seed, 32-hex enroll_code, exp)
  *
  * Usage:
- *   node parity/verify/verify_qr_sync_modal.mjs
+ *   node parity/verify/verify_qr_sync_modal.mjs [--url https://cantseegravity.int.eli.gift/]
  *
  * Outputs:
  *   parity/verify/qr_sync_modal_report.json
@@ -174,23 +174,32 @@ async function launchChrome() {
 }
 
 async function main() {
-  const srv = await startRepoServer();
+  const urlFlagIdx = process.argv.indexOf("--url");
+  const liveUrl = urlFlagIdx !== -1 && process.argv[urlFlagIdx + 1] ? process.argv[urlFlagIdx + 1] : null;
+  const srv = liveUrl ? null : await startRepoServer();
   const browser = await launchChrome();
   const checks = [];
   const add = (name, seat, pass, detail) => checks.push({ name, seat, status: pass ? "PASS" : "FAIL", detail });
 
   try {
-    const url = `http://127.0.0.1:${srv.port}/web/ui/dialogs/index.html?_qr=${Date.now()}`;
-    const lp = browser.cdp.waitForLoad(15000);
+    const url = liveUrl
+      ? `${liveUrl}${liveUrl.includes("?") ? "&" : "?"}_qr=${Date.now()}`
+      : `http://127.0.0.1:${srv.port}/web/ui/dialogs/index.html?_qr=${Date.now()}`;
+    const lp = browser.cdp.waitForLoad(20000);
     await browser.cdp.send("Page.navigate", { url });
     await lp;
-    await new Promise((r) => setTimeout(r, 400));
+    await new Promise((r) => setTimeout(r, liveUrl ? 1200 : 400));
+
+    const modalImportPath = liveUrl ? "/ui/dialogs/qr_sync_modal.js" : "/web/ui/dialogs/qr_sync_modal.js";
+    const qrRenderImportPath = liveUrl ? "/assets/qr_render.mjs" : "/web/ui/assets/qr_render.mjs";
 
     const evalRes = await browser.cdp.send("Runtime.evaluate", {
       awaitPromise: true,
       returnByValue: true,
       expression: `(async () => {
-        const mod = await import("/web/ui/dialogs/qr_sync_modal.js");
+        const mod = await import(${JSON.stringify(modalImportPath)});
+        let qrRender = null;
+        try { qrRender = await import(${JSON.stringify(qrRenderImportPath)}); } catch {}
         const words = [
           "abandon","ability","able","about","above",
           "absent","absorb","abstract","absurd","abuse",
@@ -205,16 +214,23 @@ async function main() {
           enroll_code: "fedcba9876543210fedcba9876543210",
           exp: Math.floor(Date.now() / 1000) + 1800,
         };
+        const hasWasmQr = Boolean(window.CSGRuntime && typeof window.CSGRuntime.encodeQr === "function");
+        let wasmMeta = null;
         const ctrl = mod.wireQrSyncModal({
           onMintEnrollment: async () => ({ payload, words }),
           onRenderQrSvg: (jsonStr) => {
             window.__qrEncodedBytes = jsonStr;
-            return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 53 53" width="240" height="240" data-quiet-zone="4"><rect width="53" height="53" fill="#ffffff"/><path d="M4 4h7v7H4z" fill="#0d0d11"/></svg>';
+            if (hasWasmQr && qrRender && typeof qrRender.renderQrSvg === "function") {
+              const mat = window.CSGRuntime.encodeQr(jsonStr, { ecc: 3, centerBrandHole: true });
+              wasmMeta = { size: mat.size, version: mat.version, mask: mat.mask, hole_size: mat.hole_size, has_center_hole: mat.has_center_hole };
+              return qrRender.renderQrSvg(mat, { sizePx: 240, centerMarkVerified: true });
+            }
+            return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 53 53" width="240" height="240" data-qr-quiet-zone="4"><rect width="53" height="53" fill="#ffffff"/><path d="M4 4h7v7H4z" fill="#0d0d11"/></svg>';
           },
           onApprovePayload: async (p) => ({ ok: true, host: p.host, state: "trusted" }),
         });
         await ctrl.open();
-        await new Promise((r) => setTimeout(r, 80));
+        await new Promise((r) => setTimeout(r, 150));
 
         const shell = document.querySelector("#qr-sync-modal");
         const dlg = document.querySelector("#qr-sync-frame, #csg-qr-sync-modal, [data-testid='qr-sync-modal']");
@@ -222,6 +238,8 @@ async function main() {
         const qrBox = document.querySelector("#qr-sync-svg-slot, #csg-qr-svg-slot, [data-testid='qr-svg-slot'], .csg-qr-frame");
         const qr = qrBox ? qrBox.getBoundingClientRect() : null;
         const svg = dlg ? dlg.querySelector("svg") : null;
+        const quietZone = svg ? Number(svg.getAttribute("data-qr-quiet-zone") || svg.getAttribute("data-quiet-zone") || 0) : 0;
+        const hasCenterBadge = Boolean(svg && svg.querySelector(".csg-qr-center-badge"));
         const wordEls = Array.from(document.querySelectorAll("[data-word-index], .csg-qr-word-chip, #qr-sync-words-grid button"));
         const renderedWords = wordEls.map((el) => (el.getAttribute("data-word") || el.textContent || "").replace(/^\\d+\\.?\\s*/, "").trim());
 
@@ -235,9 +253,13 @@ async function main() {
         const parsedEncoded = window.__qrEncodedBytes ? JSON.parse(window.__qrEncodedBytes) : null;
 
         return {
+          hasWasmQr,
+          wasmMeta,
           dlgRect: dr ? [Math.round(dr.left * 10) / 10, Math.round(dr.top * 10) / 10, Math.round(dr.width * 10) / 10, Math.round(dr.height * 10) / 10] : null,
           qrRect: qr ? [Math.round(qr.left * 10) / 10, Math.round(qr.top * 10) / 10, Math.round(qr.width * 10) / 10, Math.round(qr.height * 10) / 10] : null,
           hasSvg: Boolean(svg),
+          quietZone,
+          hasCenterBadge,
           wordCount: wordEls.length,
           wordsMatchExact: renderedWords.length === 25 && renderedWords.every((w, i) => w === words[i]),
           statesCount: Object.keys(mod.QR_MODAL_STATES || {}).length,
@@ -253,15 +275,16 @@ async function main() {
     const centered = Boolean(r.dlgRect && Math.abs(cx - VIEWPORT.width / 2) <= 4 && Math.abs(cy - VIEWPORT.height / 2) <= 4 && Math.abs(r.dlgRect[2] - 560) <= 4);
     add("qr_modal_dead_center_560px", "@ui-dialogs", centered, `dlgRect=${JSON.stringify(r.dlgRect)} center=(${Math.round(cx)},${Math.round(cy)}) viewportCenter=(914.5,491.5)`);
 
-    const qrSquare = Boolean(r.qrRect && r.hasSvg && Math.abs(r.qrRect[2] - r.qrRect[3]) <= 2 && r.qrRect[2] >= 220);
-    add("qr_svg_square_and_quiet_zone", "@ui-dialogs @ui-assets @orchestrator", qrSquare, `qrRect=${JSON.stringify(r.qrRect)} hasSvg=${r.hasSvg}`);
+    const wasmOk = !liveUrl || Boolean(r.hasWasmQr && r.wasmMeta && r.wasmMeta.size >= 33 && r.wasmMeta.hole_size === 7 && r.hasCenterBadge);
+    const qrSquare = Boolean(r.qrRect && r.hasSvg && Math.abs(r.qrRect[2] - r.qrRect[3]) <= 2 && r.qrRect[2] >= 220 && r.quietZone >= 4 && wasmOk);
+    add("qr_svg_square_and_quiet_zone", "@ui-dialogs @ui-assets @orchestrator", qrSquare, `qrRect=${JSON.stringify(r.qrRect)} hasSvg=${r.hasSvg} qz=${r.quietZone} badge=${r.hasCenterBadge} wasm=${JSON.stringify(r.wasmMeta)}`);
 
     add("qr_25_words_order_and_grid", "@ui-dialogs @sync", Boolean(r.wordsMatchExact), `wordCount=${r.wordCount} exactOrder=${r.wordsMatchExact}`);
     add("qr_7_states_and_copy_transition", "@ui-dialogs @ui-motion", r.statesCount === 7 && (r.statesSeen || []).includes("copied"), `definedStates=${r.statesCount} seen=${JSON.stringify(r.statesSeen)}`);
     add("qr_payload_contract_and_roundtrip", "@sync @orchestrator @ui-dialogs", Boolean(r.payloadValid && r.encodedMatches), `payloadValid=${r.payloadValid} encodedMatches=${r.encodedMatches} exceptions=${browser.cdp.exceptions.length}`);
   } finally {
     browser.cleanup();
-    srv.server.close();
+    if (srv) srv.server.close();
   }
 
   const passCount = checks.filter((c) => c.status === "PASS").length;

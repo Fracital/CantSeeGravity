@@ -83,29 +83,57 @@ export class CsgWebRuntime {
     this.rootEl = rootEl;
     this.nodes = new Map();
     this.transport = null;
+    this._delegatedBound = false;
+    if (this.rootEl) this._bindDelegatedEvents();
+  }
+
+  _bindDelegatedEvents() {
+    if (this._delegatedBound || !this.rootEl) return;
+    this._delegatedBound = true;
+    const findId = (target) => {
+      const el = target && typeof target.closest === "function" ? target.closest("[data-csg-id]") : null;
+      if (!el || !this.rootEl.contains(el)) return 0;
+      const id = Number(el.dataset.csgId);
+      return Number.isFinite(id) ? id : 0;
+    };
+    this.rootEl.addEventListener("click", (ev) => {
+      const id = findId(ev.target);
+      if (id > 0) this.dispatchEvent(id, EV_CLICK, "");
+    });
+    this.rootEl.addEventListener("input", (ev) => {
+      const id = findId(ev.target);
+      if (id > 0) this.dispatchEvent(id, EV_INPUT, ev.target.value || "");
+    });
+    this.rootEl.addEventListener("submit", (ev) => {
+      const id = findId(ev.target);
+      if (id > 0) {
+        ev.preventDefault();
+        this.dispatchEvent(id, EV_SUBMIT, "");
+      }
+    });
   }
 
   getPatchBytes(len) {
     if (!len) return new Uint8Array(0);
     const ptr = this.exports.csg_wasm_patch_ptr();
-    return new Uint8Array(this.memory.buffer, ptr, len).slice();
+    return new Uint8Array(this.memory.buffer, ptr, len);
   }
 
   applyPatches(len) {
     if (!len || !this.rootEl) return 0;
     const ops = decodePatchStream(this.getPatchBytes(len));
+    let rootFrag = null;
     for (const item of ops) {
       if (item.op === OP_CREATE_ELEM) {
         const el = document.createElement(item.tag);
         el.dataset.csgId = String(item.id);
-        el.addEventListener("click", () => this.dispatchEvent(item.id, EV_CLICK, ""));
-        el.addEventListener("input", (ev) => this.dispatchEvent(item.id, EV_INPUT, ev.target.value || ""));
-        el.addEventListener("submit", (ev) => {
-          ev.preventDefault();
-          this.dispatchEvent(item.id, EV_SUBMIT, "");
-        });
-        const parent = item.parentId === 0 ? this.rootEl : this.nodes.get(item.parentId);
-        if (parent) parent.appendChild(el);
+        if (item.parentId === 0) {
+          if (!rootFrag) rootFrag = document.createDocumentFragment();
+          rootFrag.appendChild(el);
+        } else {
+          const parent = this.nodes.get(item.parentId);
+          if (parent) parent.appendChild(el);
+        }
         this.nodes.set(item.id, el);
       } else if (item.op === OP_SET_TEXT) {
         const el = this.nodes.get(item.id);
@@ -129,8 +157,10 @@ export class CsgWebRuntime {
       } else if (item.op === OP_CLEAR_ROOT) {
         this.rootEl.textContent = "";
         this.nodes.clear();
+        rootFrag = null;
       }
     }
+    if (rootFrag) this.rootEl.appendChild(rootFrag);
     return ops.length;
   }
 
@@ -213,7 +243,7 @@ export class CsgWebRuntime {
       throw new Error("csg_wasm_qr_encode not exported");
     }
     const bytes = typeof payload === "string"
-      ? new TextEncoder().encode(payload)
+      ? textEncoder.encode(payload)
       : new Uint8Array(payload);
     const cap = this.exports.csg_wasm_scratch_cap();
     if (bytes.length === 0 || bytes.length > cap) {
@@ -359,9 +389,23 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
     }
   }
 
+  const imports = createWasiImports();
   const resp = await fetch(wasmUrl);
-  const bytes = await resp.arrayBuffer();
-  const { instance } = await WebAssembly.instantiate(bytes, createWasiImports());
+  let instance;
+  if (typeof WebAssembly.instantiateStreaming === "function") {
+    try {
+      const res = await WebAssembly.instantiateStreaming(resp.clone(), imports);
+      instance = res.instance;
+    } catch (_) {
+      const bytes = await resp.arrayBuffer();
+      const res = await WebAssembly.instantiate(bytes, imports);
+      instance = res.instance;
+    }
+  } else {
+    const bytes = await resp.arrayBuffer();
+    const res = await WebAssembly.instantiate(bytes, imports);
+    instance = res.instance;
+  }
   if (typeof instance.exports._initialize === "function") instance.exports._initialize();
   const rt = new CsgWebRuntime(instance, rootEl);
   window.CSGRuntime = rt;
@@ -441,10 +485,14 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
     }
     const root = document.documentElement;
     if (root) {
-      root.style.zoom = "";
+      const isDefault = Math.abs(factor - 1) < 1e-6;
+      root.style.zoom = isDefault ? "" : String(factor);
+      root.style.height = isDefault ? "" : `calc(100dvh / ${factor})`;
       root.style.setProperty("--csg-zoom-level", String(next));
       root.style.setProperty("--csg-zoom-factor", String(factor));
-      root.style.setProperty("--app-font-scale", String(factor));
+      root.style.setProperty("--app-zoom-factor", String(factor));
+      root.style.setProperty("--csg-zoom-vh", isDefault ? "100dvh" : `calc(100dvh / ${factor})`);
+      root.style.setProperty("--app-font-scale", "1");
       root.dataset.zoomLevel = String(next);
     }
     window.dispatchEvent(new CustomEvent("csg:zoom-change", {
@@ -492,15 +540,26 @@ export async function bootBrowser(wasmUrl = "/cantseegravity.wasm") {
   const serverUrl = params.get("server");
   if (serverUrl) await rt.connect(serverUrl);
   if (typeof window !== "undefined") {
-    import("/ui_modules_registry.js")
-      .then((reg) => {
-        const loader = reg?.loadUiModule || window.CSGUiModules?.load;
-        if (typeof loader === "function") {
-          Promise.resolve(loader("sidebar/sidebar")).catch(() => {});
-          Promise.resolve(loader("sidebar/sidebar_projects")).catch(() => {});
-        }
-      })
-      .catch(() => {});
+    const loadDeferredUiModules = () => {
+      import("/ui_modules_registry.js")
+        .then((reg) => {
+          const loader = reg?.loadUiModule || window.CSGUiModules?.load;
+          if (typeof loader === "function") {
+            Promise.resolve(loader("sidebar/sidebar")).catch(() => {});
+            Promise.resolve(loader("sidebar/sidebar_projects")).catch(() => {});
+            Promise.resolve(loader("composer/composer")).catch(() => {});
+            Promise.resolve(loader("chat/chat_renderer")).catch(() => {});
+          }
+        })
+        .catch(() => {});
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(loadDeferredUiModules, { timeout: 1500 });
+    } else if (typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(() => setTimeout(loadDeferredUiModules, 0));
+    } else {
+      setTimeout(loadDeferredUiModules, 0);
+    }
   }
   return rt;
 }
@@ -549,12 +608,19 @@ function initPwa() {
       window.location.hostname === "localhost" ||
       window.location.hostname === "127.0.0.1");
   if (canRegisterSw) {
-    swRegPromise = navigator.serviceWorker
-      .register("/sw.js", { scope: "/" })
-      .catch((err) => {
-        console.warn("[csg-pwa] service worker registration failed:", err);
-        return null;
-      });
+    const registerSw = () => {
+      swRegPromise = navigator.serviceWorker
+        .register("/sw.js", { scope: "/" })
+        .catch((err) => {
+          console.warn("[csg-pwa] service worker registration failed:", err);
+          return null;
+        });
+    };
+    if (document.readyState === "complete") {
+      registerSw();
+    } else {
+      window.addEventListener("load", registerSw, { once: true });
+    }
   }
 
   async function install() {

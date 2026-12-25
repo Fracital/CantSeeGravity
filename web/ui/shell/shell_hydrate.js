@@ -1202,21 +1202,42 @@ function setupShellDropdownsAndProjects() {
   /* 3. Model selector dropdown */
   const modelBtn = document.querySelector('button[aria-label^="Select model"]');
   if (modelBtn) {
-    const models = [
+    let models = [
       { family: "Orchestrator", variant: "Gemini Neon Medium" },
       { family: "Orchestrator", variant: "Gemini Neon High" },
       { family: "Gemini", variant: "Carbon Flash" },
-      { family: "Claude", variant: "Sonnet 4.5" },
+      { family: "Claude", variant: "Sonnet 5.5" },
       { family: "OpenAI", variant: "GPT-5.2 Codex" },
     ];
     let currentModel = "Orchestrator Gemini Neon Medium";
+    const syncModelsFromList = (list) => {
+      if (!Array.isArray(list) || !list.length) return;
+      const mapped = list.map((m) => {
+        if (typeof m === "string") return { family: "Model", variant: m };
+        const label = m.label || m.name || m.id || "";
+        const family = m.family || m.provider || (label.startsWith("Orchestrator") ? "Orchestrator" : "Model");
+        const variant = m.variant || (label.startsWith(family + " ") ? label.slice(family.length + 1) : label);
+        return { family, variant, id: m.id || label };
+      }).filter((m) => m.variant);
+      if (mapped.length) models = mapped;
+    };
+    if (Array.isArray(window.csgSyncedModels) && window.csgSyncedModels.length) {
+      syncModelsFromList(window.csgSyncedModels);
+    }
+    window.addEventListener("csg:models-updated", (ev) => {
+      const list = ev?.detail?.models || ev?.detail || window.csgSyncedModels;
+      syncModelsFromList(list);
+    });
     modelBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
+      if (Array.isArray(window.csgSyncedModels) && window.csgSyncedModels.length) {
+        syncModelsFromList(window.csgSyncedModels);
+      }
       openPopover(
         modelBtn,
         "model-picker",
         models.map((m) => {
-          const full = `${m.family} ${m.variant}`;
+          const full = m.family && m.variant && m.family !== m.variant ? `${m.family} ${m.variant}` : (m.variant || m.family);
           return {
             label: full,
             active: full === currentModel,
@@ -1373,8 +1394,22 @@ function setupShellDropdownsAndProjects() {
     true
   );
 
-  window.addEventListener("csg:open-settings", () => {
-    openRealSettingsModal();
+  window.addEventListener("csg:open-settings", (ev) => {
+    const tab = ev?.detail?.tab || null;
+    openRealSettingsModal().then(() => {
+      if (tab && settingsCtrl && typeof settingsCtrl.setTab === "function") {
+        settingsCtrl.setTab(tab);
+      }
+    });
+  });
+
+  window.addEventListener("csg:accounts:open-settings", (ev) => {
+    const tab = ev?.detail?.tab || "usage";
+    openRealSettingsModal().then(() => {
+      if (settingsCtrl && typeof settingsCtrl.setTab === "function") {
+        settingsCtrl.setTab(tab);
+      }
+    });
   });
 
   let remoteHubCtrl = null;
@@ -1449,7 +1484,17 @@ function setupShellDropdownsAndProjects() {
   const sendBtn = document.getElementById("csg-shell-send");
   if (sendBtn) sendBtn.addEventListener("click", sendPrompt);
   const promptEl = document.getElementById("csg-shell-prompt");
+  const syncSendBtnEmptyState = () => {
+    if (!sendBtn || !promptEl) return;
+    const hasText = String(promptEl.value ?? promptEl.textContent ?? "").trim().length > 0;
+    sendBtn.setAttribute("data-empty", hasText ? "0" : "1");
+    sendBtn.style.setProperty("background", hasText ? "#e23a3a" : "rgba(255, 255, 255, 0.075)", "important");
+    sendBtn.style.setProperty("background-color", hasText ? "#e23a3a" : "rgba(255, 255, 255, 0.075)", "important");
+    sendBtn.style.setProperty("color", hasText ? "#ffffff" : "var(--muted-foreground, #87888f)", "important");
+  };
+  syncSendBtnEmptyState();
   if (promptEl) {
+    promptEl.addEventListener("input", syncSendBtnEmptyState);
     promptEl.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter" && !ev.shiftKey) {
         ev.preventDefault();
@@ -1458,156 +1503,275 @@ function setupShellDropdownsAndProjects() {
     });
   }
 
-  /* 8. Remote Host Picker, Device Trust Prompt, holyWisp MCP Panel, and Sync State
-     DESIGN surface grounded in parity/dom/menus/07_search_modal.json (640x531 centered dialog)
-     and verbatim Material Symbols path hashes from web/ui/menus/menu_icons.js:
-     shield_lock=efff5134bd, shield_auto=ba61fa4a37, globe=922cf84aa9, plugins=8bf8fd6e03, check=8c0754e8a0 */
+  /* 8. Remote Host Picker, SSH Hosts, holyWisp Environments, Plugins & Skills, Pinned Tabs, Aux Tabs (#1535)
+     Real Antigravity 16x16 Material Symbols (monitor, computer/SSH, cloud, check, shield_lock, plugins) */
   const TRUST_ICONS = {
-    shield_lock: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M252.31-100q-29.92,0-51.11-21.19T180-172.31V-547.69q0-29.92 21.19-51.11T252.31-620H300v-80q0-74.92 52.54-127.46T480-880t127.46,52.54T660-700v80h47.69q29.92,0 51.11,21.19T780-547.69v375.38q0,29.92-21.19,51.11T707.69-100H252.31Zm0-60H707.69q5.39,0 8.85-3.46t3.46-8.85V-547.69q0-5.39-3.46-8.85T707.69-560H252.31q-5.39,0-8.85,3.46T240-547.69v375.38q0,5.39 3.46,8.85t8.85,3.46ZM529.58-310.42Q550-330.85 550-360t-20.42-49.58T480-430t-49.58,20.42T410-360t20.42,49.58T480-290t49.58-20.42ZM360-620H600v-80q0-50-35-85t-85-35t-85,35t-35,85v80ZM240-160q0,0 0-3.46t0-8.85V-547.69q0-5.39 0-8.85t0-3.46t0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z"></path></svg>',
-    shield_auto: '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M480-100.77Q350.23-136.16 265.12-253.54T180-516V-746.15L480-858.46L780-746.15V-516q0,145.08-85.11,262.46T480-100.77ZM480-164q104-33 172-132t68-220V-705L480-794.62L240-705v189q0,121 68,220T480-164Zm0-315.62Z"></path></svg>',
-    globe: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M375.46-372.46Q418.62-329.31 480-329.31t104.54-43.15T627.69-477T584.54-581.54T480-624.69T375.46-581.54T332.31-477t43.15,104.54ZM480-255.46q11.85,0 23.08-1.19t22.08-3.81L438.46-110.77Q299-126.62 204.89-230.08t-94.11-246.8q0-38.84 7.42-75.37t22.27-69.82l147.62,255.8q28.6,49.87 79.35,80.34T480-255.46Zm0.09-443.07q-73.82,0-131.04,42.92T269.69-546.23L183-695.92q50.77-68.61 127.78-109.46t169.23-40.85q91.3,0 167.76,40.23T775.38-698.54H480.09Zm337.83,73.85q15.46,33.92 23.38,71.04t7.92,76.78q0,142.99-93.61,246.31T524.15-110.77L671.97-366.3q13.86-23.98 21.71-52.12T701.54-477q0-43.33-15.15-80.66t-41.85-67.03H817.92Z"></path></svg>',
-    plugins: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M208.85-197.69H713.46q3.85,0 6.35-2.69t2.5-6.54V-359q0-11 5.88-20.23t16.5-13.08l14.54-6.77q18.31-6.85 29.54-23.54T800-461.15q0-21.62-11.23-38.42t-29.54-24.04l-13.92-6.15q-10.62-3.85-16.81-12.77t-6.19-20.54V-715.38q0-4.23-2.5-6.73t-6.35-2.5H565.69q-13.46,0-23.23-8.35t-11.77-21.81l-3.08-20.92q-3.77-25.85-22.38-43.92t-44.08-18.08q-26.08,0-44.69,18.08t-22.38,43.92L391-754.77q-2,13.46-11.77,21.81T356-724.62H208.46q-3.46,0-5.96,2.5t-2.5,6.73V-624q51.77,17.15 84.15,62.04t32.38,100.81q0,57.31-32.19,102.19T200-297.69v90.77q0,3.85 2.5,6.54t6.35,2.69Zm0,60q-29,0-48.92-20.12T140-206.92V-323.85q0-9.85 6.65-17t16.5-9.15q39.77-8.38 66.58-38.62t26.81-72.54q0-39.77-26.81-70.08t-66.58-40.46q-9.85-2.62-16.5-9.96T140-598.85V-715.38q0-28.77 20.04-49t48.42-20.23H334.69q6.62-47.92 42.15-80.5t84.31-32.58q48.15,0 83.69,32.58t42.77,80.5H713.46q28.38,0 48.61,20.23t20.23,49v136.69q34.85,14.15 56.27,46.23T860-461.15q0,39.08-21.42,70.96t-56.27,46.58v136.69q0,29-20.23,49.11t-48.61,20.12H208.85ZM500-461.15Z"></path></svg>',
+    monitor: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-480H160v480Zm0 0v-480 480Z"/></svg>',
+    computer: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H160v400Zm140-40-56-56 103-104-104-104 57-56 160 160-160 160Zm180 0v-80h240v80H480Z"/></svg>',
+    cloud: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M260-160q-91 0-155.5-63T40-377q0-78 47-139t123-78q25-92 100-149t170-57q117 0 198.5 81.5T760-520q69 8 114.5 59.5T920-340q0 75-52.5 127.5T740-160H260Zm0-80h480q42 0 71-29t29-71q0-42-29-71t-71-29h-60v-80q0-83-58.5-141.5T480-720q-83 0-141.5 58.5T280-520h-20q-58 0-99 41t-41 99q0 58 41 99t99 41Z"/></svg>',
+    shield_lock: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M252.31-100q-29.92,0-51.11-21.19T180-172.31V-547.69q0-29.92 21.19-51.11T252.31-620H300v-80q0-74.92 52.54-127.46T480-880t127.46,52.54T660-700v80h47.69q29.92,0 51.11,21.19T780-547.69v375.38q0,29.92-21.19,51.11T707.69-100H252.31Zm0-60H707.69q5.39,0 8.85-3.46t3.46-8.85V-547.69q0-5.39-3.46-8.85T707.69-560H252.31q-5.39,0-8.85,3.46T240-547.69v375.38q0,5.39 3.46,8.85t8.85,3.46ZM529.58-310.42Q550-330.85 550-360t-20.42-49.58T480-430t-49.58,20.42T410-360t20.42,49.58T480-290t49.58-20.42ZM360-620H600v-80q0-50-35-85t-85-35t-85,35t-35,85v80Z"></path></svg>',
+    plugins: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M208.85-197.69H713.46q3.85,0 6.35-2.69t2.5-6.54V-359q0-11 5.88-20.23t16.5-13.08l14.54-6.77q18.31-6.85 29.54-23.54T800-461.15q0-21.62-11.23-38.42t-29.54-24.04l-13.92-6.15q-10.62-3.85-16.81-12.77t-6.19-20.54V-715.38q0-4.23-2.5-6.73t-6.35-2.5H565.69q-13.46,0-23.23-8.35t-11.77-21.81l-3.08-20.92q-3.77-25.85-22.38-43.92t-44.08-18.08q-26.08,0-44.69,18.08t-22.38,43.92L391-754.77q-2,13.46-11.77,21.81T356-724.62H208.46q-3.46,0-5.96,2.5t-2.5,6.73V-624q51.77,17.15 84.15,62.04t32.38,100.81q0,57.31-32.19,102.19T200-297.69v90.77q0,3.85 2.5,6.54t6.35,2.69Z"></path></svg>',
     check: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M382-339.38L727.54-684.92q8.92-8.92 20.88-9.12t21.27,9.12T779-663.54t-9.31,21.38l-362.38,363Q396.46-268.31 382-268.31t-25.31-10.85l-167-167q-8.92-8.92-8.81-21.19t9.42-21.58t21.38-9.31t21.38,9.31L382-339.38Z"></path></svg>',
   };
 
   const remoteState = {
-    trustState: "PENDING",
+    trustState: "TRUSTED",
     deviceId: "devbox-browser-01",
     fingerprintHex: "a4f9c210e8b31d77",
     selectedHost: "devbox",
     connected: false,
-    lastError: "",
     syncState: "ready",
-    mcpTools: [
-      { name: "hw_ci", status: "ready" },
-      { name: "hw_edge_reload", status: "ready" },
-      { name: "hw_deploy", status: "ready" },
-      { name: "hw_env_list", status: "ready" },
-    ],
+    sshHosts: [{ id: "devbox", label: "SSH: devbox", host: "devbox", authority: "ssh-remote+devbox" }],
+    cloudEnvs: [],
+    skills: [],
+  };
+
+  const connectSshHost = (hostId, label) => {
+    remoteState.selectedHost = hostId;
+    const remoteLabelEl = document.getElementById("csg-remote-label");
+    if (remoteLabelEl) remoteLabelEl.textContent = label || hostId;
+    const sshBadgeSpan = document.querySelector("#csg-remote-ssh-badge span:last-child");
+    if (sshBadgeSpan && hostId !== "local") sshBadgeSpan.textContent = label.startsWith("SSH:") ? label : `SSH: ${hostId}`;
+    try {
+      window.localStorage.setItem("csg_active_remote", hostId);
+    } catch (_) {}
+    window.dispatchEvent(new CustomEvent("csg:remote-host-switch", { detail: { host: hostId, label } }));
+    if (hostId !== "local" && window.csgRemoteHub && typeof window.csgRemoteHub.connectHost === "function") {
+      Promise.resolve(window.csgRemoteHub.connectHost(hostId)).catch(() => null);
+    }
+  };
+
+  const fetchLiveSshHostsAndEnvs = () => {
+    fetch("/api/ssh/hosts", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.hosts) && data.hosts.length) {
+          remoteState.sshHosts = data.hosts.map((h) => ({
+            id: h.host || h.id || "devbox",
+            label: h.label || `SSH: ${h.host || h.id}`,
+            host: h.host || h.id || "devbox",
+            authority: h.authority || `ssh-remote+${h.host || h.id}`,
+          }));
+        }
+      })
+      .catch(() => null);
+    fetch("/api/envs", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.envs)) remoteState.cloudEnvs = data.envs;
+      })
+      .catch(() => null);
   };
 
   const renderRemoteTrustDialog = () => {
+    fetchLiveSshHostsAndEnvs();
     const existing = document.getElementById("csg-remote-trust-dialog");
     if (existing) existing.remove();
     const dlg = document.createElement("div");
     dlg.id = "csg-remote-trust-dialog";
     dlg.setAttribute("role", "dialog");
     dlg.setAttribute("aria-modal", "true");
-    dlg.setAttribute("aria-label", "Remote Devbox, Device Trust, MCP and Sync");
+    dlg.setAttribute("aria-label", "Remote Environments and Device Trust");
     dlg.setAttribute("data-testid", "remote-trust-dialog");
     dlg.className = "agy-overlay csg-modal";
     dlg.style.cssText =
-      "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147482100;width:min(640px,92vw);max-height:85vh;overflow-y:auto;padding:16px;border-radius:12px;border:1px solid var(--card-border,rgba(255,255,255,0.086));background:color-mix(in srgb,var(--card,#131317) 86%,transparent);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);color:var(--foreground,#fff);box-shadow:0 20px 44px -12px rgba(0,0,0,0.45);display:flex;flex-direction:column;gap:12px;";
+      "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147482100;width:min(640px,92vw);max-height:85vh;overflow-y:auto;padding:16px;border-radius:12px;border:1px solid rgba(255,255,255,0.08);background:color-mix(in srgb,var(--card,#131317) 84%,transparent);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);color:var(--foreground,#fff);box-shadow:0 20px 44px -12px rgba(0,0,0,0.45);display:flex;flex-direction:column;gap:12px;";
 
-    const trustIcon = remoteState.trustState === "TRUSTED" ? TRUST_ICONS.shield_auto : TRUST_ICONS.shield_lock;
-    const hostRow = (id, label, addr) => {
-      const sel = remoteState.selectedHost === id;
-      return (
-        `<button type="button" data-host-id="${id}" data-selected="${sel ? "true" : "false"}" class="csg-popover-item" style="justify-content:space-between;padding:8px 10px;border-radius:8px;${sel ? "background:color-mix(in srgb,var(--onyx-selected,#1F1F24) 82%,transparent);box-shadow:inset 0 0 0 1px var(--border,rgba(255,255,255,0.12));font-weight:500;" : ""}">` +
-        `<span style="display:inline-flex;align-items:center;gap:8px;">${TRUST_ICONS.globe}<span>${label}</span><span style="font-size:11px;color:var(--muted-foreground,#87888f);">${addr}</span></span>` +
-        `${sel ? TRUST_ICONS.check : ""}</button>`
-      );
-    };
-
-    const mcpRows = remoteState.mcpTools
-      .map(
-        (t) =>
-          `<div data-testid="mcp-tool-row" data-tool="${t.name}" style="display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.03);">` +
-          `<span style="display:inline-flex;align-items:center;gap:8px;font-size:13px;">${TRUST_ICONS.plugins}<span>${t.name}</span></span>` +
-          `<span style="display:inline-flex;align-items:center;gap:8px;"><span style="font-size:11px;color:var(--muted-foreground,#87888f);">${t.status}</span>` +
-          `<button type="button" data-run-mcp="${t.name}" class="csg-popover-item" style="width:auto;padding:2px 8px;min-height:24px;border:1px solid var(--border,rgba(255,255,255,0.12));">Run</button></span></div>`
-      )
+    const sshRows = remoteState.sshHosts
+      .map((h) => {
+        const sel = remoteState.selectedHost === h.id;
+        return (
+          `<button type="button" data-remote-host="${h.id}" data-host-label="${h.label}" data-selected="${sel ? "true" : "false"}" class="csg-popover-item" style="justify-content:space-between;padding:8px 10px;border-radius:8px;${sel ? "background:color-mix(in srgb,var(--onyx-selected,#1F1F24) 82%,transparent);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08);font-weight:500;" : ""}">` +
+          `<span style="display:inline-flex;align-items:center;gap:8px;">${TRUST_ICONS.computer}<span>${h.label}</span><span style="font-size:11px;color:var(--muted-foreground,#87888f);">${h.authority}</span></span>` +
+          `${sel ? TRUST_ICONS.check : ""}</button>`
+        );
+      })
       .join("");
+
+    const envRows = remoteState.cloudEnvs.length
+      ? remoteState.cloudEnvs
+          .map(
+            (e) =>
+              `<button type="button" data-env-id="${e.name || e.id}" class="csg-popover-item" style="justify-content:space-between;padding:6px 10px;border-radius:8px;">` +
+              `<span style="display:inline-flex;align-items:center;gap:8px;">${TRUST_ICONS.cloud}<span>${e.name || e.id}</span></span>` +
+              `<span style="font-size:11px;color:var(--muted-foreground,#87888f);">${e.status || "ready"}</span></button>`
+          )
+          .join("")
+      : `<div style="font-size:12px;color:var(--muted-foreground,#87888f);padding:4px 10px;">No cloud environments yet.</div>`;
 
     dlg.innerHTML =
       `<div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--border,rgba(255,255,255,0.08));">` +
-      `<span style="display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500;">${trustIcon}<span>Remote Devbox & Device Trust</span></span>` +
+      `<span style="display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500;">${TRUST_ICONS.computer}<span>Remote Environments &amp; SSH Hosts</span></span>` +
       `<button type="button" data-close-remote="1" aria-label="Close Remote Dialog" style="border:0;background:transparent;color:inherit;cursor:pointer;width:28px;height:28px;border-radius:9999px;">x</button></div>` +
-      `<section data-testid="device-trust-prompt" role="region" aria-label="Device trust prompt" style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:10px;border:1px solid var(--border,rgba(255,255,255,0.10));background:rgba(255,255,255,0.03);">` +
-      `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">` +
-      `<span style="font-size:13px;font-weight:500;">Device: ${remoteState.deviceId}</span>` +
-      `<span data-testid="device-trust-badge" style="font-size:11px;padding:2px 8px;border-radius:9999px;border:1px solid var(--border,rgba(255,255,255,0.14));">${remoteState.trustState}</span></div>` +
-      `<div style="font-size:12px;color:var(--muted-foreground,#87888f);">SHA-256 fingerprint: <code>${remoteState.fingerprintHex}</code> (HttpOnly Secure SameSite=Strict cookie; no token in DOM or localStorage)</div>` +
-      `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">` +
-      `<button type="button" data-testid="device-trust-approve" class="csg-popover-item" style="width:auto;padding:4px 12px;border:1px solid var(--csg-selection-blue,#2F71E3);background:color-mix(in srgb,#2F71E3 16%,transparent);font-weight:500;">Approve & Trust Device</button>` +
-      `<button type="button" data-testid="device-trust-deny" class="csg-popover-item" style="width:auto;padding:4px 12px;border:1px solid var(--border,rgba(255,255,255,0.12));">Deny</button>` +
-      `<button type="button" data-testid="device-trust-revoke" class="csg-popover-item" style="width:auto;padding:4px 12px;border:1px solid var(--border,rgba(255,255,255,0.12));">Revoke</button></div>` +
-      `${remoteState.lastError ? `<div data-testid="device-trust-error" style="font-size:12px;color:#f87171;">${remoteState.lastError}</div>` : ""}</section>` +
       `<section data-testid="remote-host-picker" style="display:flex;flex-direction:column;gap:4px;">` +
-      `<div style="display:flex;align-items:center;justify-content:space-between;"><span style="font-size:12px;font-weight:500;color:var(--muted-foreground,#87888f);">Remote Host Picker</span>` +
-      `<span data-testid="remote-connection-status" style="font-size:12px;">${remoteState.connected ? "Connected" : "Disconnected"}</span></div>` +
-      `${hostRow("local", "This Computer", "localhost")}` +
-      `${hostRow("devbox", "devbox", "cantseegravity.env.int.eli.gift")}` +
-      `${hostRow("mcp", "holyWisp MCP", "holywisp-mcp.int.eli.gift")}` +
-      `<div style="display:flex;gap:8px;margin-top:4px;">` +
-      `<button type="button" data-testid="remote-connect-btn" class="csg-popover-item" style="width:auto;padding:4px 12px;border:1px solid var(--border,rgba(255,255,255,0.14));">${remoteState.connected ? "Disconnect" : "Connect"}</button></div></section>` +
-      `<section data-testid="mcp-panel" style="display:flex;flex-direction:column;gap:4px;">` +
-      `<div style="display:flex;align-items:center;justify-content:space-between;"><span style="font-size:12px;font-weight:500;color:var(--muted-foreground,#87888f);">holyWisp MCP (holywisp-mcp/2.0.0-c11)</span><span style="font-size:11px;color:var(--muted-foreground,#87888f);">120 tools</span></div>` +
-      `${mcpRows}</section>` +
-      `<section data-testid="sync-state" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;border:1px solid var(--border,rgba(255,255,255,0.10));">` +
-      `<span style="display:inline-flex;align-items:center;gap:8px;font-size:12px;">${TRUST_ICONS.check}<span>Sync Chain (holyWisp Identity, E2EE Opaque): ${remoteState.syncState}</span></span>` +
-      `<button type="button" data-testid="sync-now-btn" class="csg-popover-item" style="width:auto;padding:2px 10px;min-height:24px;border:1px solid var(--border,rgba(255,255,255,0.12));">Sync Now</button></section>`;
+      `<div style="display:flex;align-items:center;justify-content:space-between;"><span style="font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted-foreground,#87888f);">SSH Hosts</span>` +
+      `<span data-testid="remote-connection-status" style="font-size:12px;color:var(--muted-foreground,#87888f);">${remoteState.connected ? "Connected" : "Ready"}</span></div>` +
+      `<button type="button" data-remote-host="local" data-host-label="This Computer" data-selected="${remoteState.selectedHost === "local" ? "true" : "false"}" class="csg-popover-item" style="justify-content:space-between;padding:8px 10px;border-radius:8px;">` +
+      `<span style="display:inline-flex;align-items:center;gap:8px;">${TRUST_ICONS.monitor}<span>This Computer</span><span style="font-size:11px;color:var(--muted-foreground,#87888f);">local</span></span>` +
+      `${remoteState.selectedHost === "local" ? TRUST_ICONS.check : ""}</button>` +
+      `${sshRows}</section>` +
+      `<section data-testid="holywisp-env-submenu" style="display:flex;flex-direction:column;gap:4px;">` +
+      `<div style="display:flex;align-items:center;justify-content:space-between;"><span style="font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted-foreground,#87888f);">holyWisp Environment</span>` +
+      `<button type="button" data-create-env="1" class="csg-popover-item" style="width:auto;padding:2px 8px;min-height:24px;border:1px solid rgba(255,255,255,0.08);font-size:12px;">+ Create New Environment...</button></div>` +
+      `${envRows}</section>` +
+      `<div style="height:1px;background:var(--border,rgba(255,255,255,0.08));"></div>` +
+      `<section data-testid="device-trust-prompt" role="region" aria-label="Device and Trust" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);">` +
+      `<div style="display:flex;flex-direction:column;gap:2px;"><span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;">${TRUST_ICONS.shield_lock}<span>Device &amp; Trust</span><span data-testid="device-trust-badge" style="font-size:11px;padding:1px 6px;border-radius:9999px;border:1px solid rgba(255,255,255,0.12);">${remoteState.trustState}</span></span>` +
+      `<span style="font-size:11px;color:var(--muted-foreground,#87888f);">${remoteState.deviceId} (${remoteState.fingerprintHex})</span></div>` +
+      `<button type="button" data-testid="pair-device-qr-btn" class="csg-popover-item" style="width:auto;padding:5px 12px;border:1px solid rgba(255,255,255,0.14);font-weight:500;">Pair Device (QR)</button></section>`;
 
     dlg.querySelector('[data-close-remote="1"]')?.addEventListener("click", () => dlg.remove());
-    dlg.querySelector('[data-testid="device-trust-approve"]')?.addEventListener("click", () => {
-      remoteState.trustState = "TRUSTED";
-      remoteState.lastError = "";
-      window.dispatchEvent(new CustomEvent("csg:device-trust-action", { detail: { action: "approve", deviceId: remoteState.deviceId } }));
-      renderRemoteTrustDialog();
-    });
-    dlg.querySelector('[data-testid="device-trust-deny"]')?.addEventListener("click", () => {
-      remoteState.trustState = "PENDING";
-      remoteState.connected = false;
-      remoteState.lastError = "Untrusted device denied.";
-      window.dispatchEvent(new CustomEvent("csg:device-trust-action", { detail: { action: "deny", deviceId: remoteState.deviceId } }));
-      renderRemoteTrustDialog();
-    });
-    dlg.querySelector('[data-testid="device-trust-revoke"]')?.addEventListener("click", () => {
-      remoteState.trustState = "REVOKED";
-      remoteState.connected = false;
-      remoteState.lastError = "Device revoked. Re-enrollment required.";
-      window.dispatchEvent(new CustomEvent("csg:device-trust-action", { detail: { action: "revoke", deviceId: remoteState.deviceId } }));
-      renderRemoteTrustDialog();
-    });
-    for (const hBtn of dlg.querySelectorAll("[data-host-id]")) {
+    for (const hBtn of dlg.querySelectorAll("[data-remote-host]")) {
       hBtn.addEventListener("click", () => {
-        remoteState.selectedHost = hBtn.getAttribute("data-host-id") || "devbox";
-        renderRemoteTrustDialog();
+        const hid = hBtn.getAttribute("data-remote-host") || "devbox";
+        const hlbl = hBtn.getAttribute("data-host-label") || hid;
+        remoteState.connected = hid !== "local";
+        connectSshHost(hid, hlbl);
+        dlg.remove();
       });
     }
-    dlg.querySelector('[data-testid="remote-connect-btn"]')?.addEventListener("click", () => {
-      if (remoteState.connected) {
-        remoteState.connected = false;
-        remoteState.lastError = "";
-      } else if (remoteState.selectedHost !== "local" && remoteState.trustState !== "TRUSTED") {
-        remoteState.lastError = "Untrusted device denied: approve device trust before connecting.";
-      } else {
-        remoteState.connected = true;
-        remoteState.lastError = "";
-      }
-      renderRemoteTrustDialog();
+    dlg.querySelector('[data-create-env="1"]')?.addEventListener("click", () => {
+      fetch("/api/envs", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "env-" + Date.now().toString(36) }),
+      })
+        .then(() => fetchLiveSshHostsAndEnvs())
+        .catch(() => null);
     });
-    for (const rBtn of dlg.querySelectorAll("[data-run-mcp]")) {
-      rBtn.addEventListener("click", () => {
-        const name = rBtn.getAttribute("data-run-mcp") || "";
-        const item = remoteState.mcpTools.find((t) => t.name === name);
-        if (item) item.status = "done";
-        window.dispatchEvent(new CustomEvent("csg:mcp-tool-call", { detail: { tool: name, host: remoteState.selectedHost } }));
-        renderRemoteTrustDialog();
-      });
-    }
-    dlg.querySelector('[data-testid="sync-now-btn"]')?.addEventListener("click", () => {
-      remoteState.syncState = "synced";
-      window.dispatchEvent(new CustomEvent("csg:sync-now", { detail: { deviceId: remoteState.deviceId } }));
-      renderRemoteTrustDialog();
+    dlg.querySelector('[data-testid="pair-device-qr-btn"]')?.addEventListener("click", () => {
+      dlg.remove();
+      if (typeof window.csgOpenQrSync === "function") {
+        window.csgOpenQrSync();
+      } else if (window.csgQrSyncModal && typeof window.csgQrSyncModal.open === "function") {
+        window.csgQrSyncModal.open();
+      } else {
+        window.dispatchEvent(new CustomEvent("csg:open-qr-sync"));
+      }
     });
     (document.getElementById("csg-slot-menus") || document.body).appendChild(dlg);
   };
 
+  /* Plugins & Skills view (#1535 A.3) */
+  const renderPluginsModal = () => {
+    const itemsHtml = remoteState.skills.length
+      ? remoteState.skills
+          .map(
+            (s) =>
+              `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);">` +
+              `<span style="display:inline-flex;align-items:center;gap:8px;font-size:13px;">${TRUST_ICONS.plugins}<span>${s.name || s.id}</span></span>` +
+              `<span style="font-size:11px;color:var(--muted-foreground,#87888f);">${s.source || "skill"}</span></div>`
+          )
+          .join("")
+      : `<div style="font-size:12px;color:var(--muted-foreground,#87888f);">Connect to SSH: devbox to load live Skills and Plugins.</div>`;
+    const prev = document.getElementById("csg-plugins-dialog");
+    if (prev) prev.remove();
+    openModalDialog(
+      "csg-plugins-dialog",
+      "Plugins & Skills",
+      `<div style="display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow-y:auto;">${itemsHtml}</div>`
+    );
+  };
+  const openPluginsAndSkillsView = () => {
+    renderPluginsModal();
+    fetch("/api/skills", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.skills)) {
+          remoteState.skills = data.skills;
+          if (document.getElementById("csg-plugins-dialog")) renderPluginsModal();
+        }
+      })
+      .catch(() => null);
+  };
+  window.addEventListener("csg:skills-updated", (ev) => {
+    const list = ev?.detail?.skills || ev?.detail;
+    if (Array.isArray(list)) remoteState.skills = list;
+  });
+
+  /* Pinned tabs sync into #agy-browser-tabstrip (#1535 A.4) */
+  window.addEventListener("csg:pinned-tabs-updated", (ev) => {
+    const tabs = ev?.detail?.tabs || ev?.detail;
+    const strip = document.getElementById("agy-tabstrip-tabs");
+    if (!strip || !Array.isArray(tabs) || !tabs.length) return;
+    for (const t of tabs.slice(0, 8)) {
+      const id = `pinned-tab-${t.id || t.conversation_id || ""}`;
+      if (!t.title || document.getElementById(id)) continue;
+      const btn = document.createElement("div");
+      btn.id = id;
+      btn.className = "agy-tab";
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("data-tab-id", id);
+      btn.innerHTML = `<span class="agy-tab-title">${String(t.title).slice(0, 28)}</span>`;
+      strip.appendChild(btn);
+    }
+  });
+
+  /* Preferences sync (#1535 A.4) */
+  window.addEventListener("csg:preferences-synced", (ev) => {
+    const prefs = ev?.detail?.preferences || ev?.detail;
+    if (prefs && prefs.theme) {
+      document.body.setAttribute("data-agy-theme", prefs.theme);
+      document.body.setAttribute("data-csg-theme", prefs.theme);
+    }
+  });
+
+  /* Aux Right Side Panel tabs: Overview, Files, Terminal, Plugins, Review, Browser (#1535 B.6) */
+  const auxScroller = document.getElementById("side-panel-tab-strip-scroller");
+  const auxSlot = document.getElementById("csg-slot-aux");
+  if (auxScroller && auxSlot && auxScroller.children.length === 0) {
+    const AUX_TABS = ["Overview", "Files", "Terminal", "Plugins", "Review", "Browser"];
+    let activeAuxTab = "Overview";
+    const renderAuxBody = (tab) => {
+      activeAuxTab = tab;
+      for (const b of auxScroller.querySelectorAll("button[data-aux-tab]")) {
+        const on = b.getAttribute("data-aux-tab") === tab;
+        b.setAttribute("aria-selected", on ? "true" : "false");
+        b.style.color = on ? "var(--foreground, #fbf3e4)" : "var(--muted-foreground, #87888f)";
+      }
+      if (tab === "Browser") {
+        auxSlot.innerHTML =
+          `<div data-testid="aux-browser-pane" style="display:flex;flex-direction:column;height:100%;padding:8px;gap:8px;">` +
+          `<div style="display:flex;gap:6px;"><input type="url" aria-label="Browser URL" placeholder="https://cantseegravity.int.eli.gift/" style="flex:1;height:28px;padding:0 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.1);background:rgba(0,0,0,0.25);color:inherit;font-size:12px;" />` +
+          `<span style="font-size:11px;align-self:center;color:var(--muted-foreground,#87888f);">Local + SSH</span></div>` +
+          `<div style="flex:1;border-radius:8px;border:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted-foreground,#87888f);">Integrated Browser Ready (/api/browser/status)</div></div>`;
+      } else {
+        auxSlot.innerHTML = `<div data-testid="aux-pane-${tab.toLowerCase()}" style="padding:12px;font-size:12px;color:var(--muted-foreground,#87888f);">${tab} pane ready</div>`;
+      }
+      window.dispatchEvent(new CustomEvent("csg:aux-tab-change", { detail: { tab } }));
+    };
+    for (const tab of AUX_TABS) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.setAttribute("data-aux-tab", tab);
+      btn.setAttribute("role", "tab");
+      btn.className = "px-2 py-1 text-xs rounded-md hover:bg-secondary cursor-pointer shrink-0";
+      btn.textContent = tab;
+      btn.addEventListener("click", () => renderAuxBody(tab));
+      auxScroller.appendChild(btn);
+    }
+    renderAuxBody(activeAuxTab);
+  }
+
+  /* Automations button (#1535 B.6) */
+  const autoBtn = document.getElementById("automations-button");
+  if (autoBtn) {
+    autoBtn.addEventListener("click", () => {
+      const chatSlot = document.getElementById("csg-slot-chat");
+      const homeScroll = document.getElementById("home-scroll");
+      if (window.CSGAutomations && typeof window.CSGAutomations.mount === "function" && chatSlot) {
+        if (homeScroll) homeScroll.classList.add("hidden");
+        chatSlot.classList.remove("hidden");
+        window.CSGAutomations.mount(chatSlot);
+      }
+    });
+  }
+
   window.CSGRemoteTrust = Object.freeze({
     openRemotePanel: () => renderRemoteTrustDialog(),
     openDeviceTrustPrompt: () => renderRemoteTrustDialog(),
-    getState: () => ({ ...remoteState, mcpTools: remoteState.mcpTools.map((t) => ({ ...t })) }),
+    getState: () => ({ ...remoteState }),
   });
   window.addEventListener("csg:open-remote-panel", () => renderRemoteTrustDialog());
   window.addEventListener("csg:open-device-trust", () => renderRemoteTrustDialog());
@@ -1615,11 +1779,11 @@ function setupShellDropdownsAndProjects() {
   if (pluginsBtn) {
     pluginsBtn.addEventListener("click", (ev) => {
       ev.preventDefault();
-      renderRemoteTrustDialog();
+      openPluginsAndSkillsView();
     });
   }
 
-  /* 9. Project, Branch, and Remote Host Switchers in NewRun Composer Bar (#1367 item 1) */
+  /* 9. Project, Branch, and Remote Host Switchers in NewRun Composer Bar (#1535 A.1) */
   const workspaceBtn = document.getElementById("csg-workspace-picker");
   const workspaceLabel = document.getElementById("csg-workspace-label");
   const branchBtn = document.getElementById("csg-branch-picker");
@@ -1627,24 +1791,15 @@ function setupShellDropdownsAndProjects() {
   const remoteBtn = document.getElementById("csg-remote-switcher");
   const remoteLabel = document.getElementById("csg-remote-label");
 
-  const REMOTE_HOST_OPTIONS = [
-    { id: "local", label: "This Computer", desc: "localhost" },
-    { id: "devbox", label: "devbox", desc: "cantseegravity.env.int.eli.gift" },
-    { id: "mcp", label: "holyWisp MCP", desc: "holywisp-mcp.int.eli.gift" },
-  ];
-
   try {
     const savedProj = window.localStorage.getItem("csg_active_project");
     if (savedProj && workspaceLabel) workspaceLabel.textContent = savedProj;
     const savedBranch = window.localStorage.getItem("csg_active_branch");
     if (savedBranch && branchLabel) branchLabel.textContent = savedBranch;
     const savedRemote = window.localStorage.getItem("csg_active_remote");
-    if (savedRemote) {
-      const found = REMOTE_HOST_OPTIONS.find((h) => h.id === savedRemote || h.label === savedRemote);
-      if (found) {
-        remoteState.selectedHost = found.id;
-        if (remoteLabel) remoteLabel.textContent = found.label;
-      }
+    if (savedRemote && remoteLabel) {
+      remoteState.selectedHost = savedRemote;
+      remoteLabel.textContent = savedRemote === "local" ? "This Computer" : savedRemote === "devbox" ? "SSH: devbox" : savedRemote;
     }
   } catch (_) {}
 
@@ -1702,33 +1857,48 @@ function setupShellDropdownsAndProjects() {
   if (remoteBtn) {
     remoteBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
+      fetchLiveSshHostsAndEnvs();
       const current = remoteState.selectedHost || "local";
+      const sshItems = remoteState.sshHosts.map((h) => ({
+        label: h.label,
+        desc: "SSH Hosts",
+        icon: "csg-icon-87",
+        active: h.id === current,
+        onSelect: () => connectSshHost(h.id, h.label),
+      }));
       openPopover(
         remoteBtn,
         "remote-host-switcher",
         [
-          ...REMOTE_HOST_OPTIONS.map((h) => ({
-            label: h.label,
-            desc: h.desc,
-            icon: "csg-icon-86",
-            active: h.id === current,
-            onSelect: () => {
-              remoteState.selectedHost = h.id;
-              if (remoteLabel) remoteLabel.textContent = h.label;
-              try {
-                window.localStorage.setItem("csg_active_remote", h.id);
-              } catch (_) {}
-              window.dispatchEvent(new CustomEvent("csg:remote-host-switch", { detail: { host: h.id, label: h.label, address: h.desc } }));
-            },
-          })),
           {
-            label: "Device Trust & MCP Settings...",
+            label: "This Computer",
+            desc: "Local workspace",
+            icon: "csg-icon-76",
+            active: current === "local",
+            onSelect: () => connectSshHost("local", "This Computer"),
+          },
+          ...sshItems,
+          {
+            label: "holyWisp Environment",
+            desc: `${remoteState.cloudEnvs.length} cloud envs / + Create New`,
             icon: "csg-icon-02",
             onSelect: () => renderRemoteTrustDialog(),
           },
         ],
         { above: true }
       );
+    });
+  }
+
+  const remoteSshBadge = document.getElementById("csg-remote-ssh-badge");
+  if (remoteSshBadge) {
+    remoteSshBadge.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (typeof window.csgOpenRemoteHub === "function") {
+        window.csgOpenRemoteHub();
+      } else {
+        renderRemoteTrustDialog();
+      }
     });
   }
 
@@ -1755,11 +1925,15 @@ function setupWorkbenchZoom() {
     const root = document.documentElement;
     if (Math.abs(level) < 1e-6) {
       level = 0;
-      root.style.removeProperty("--app-font-scale");
+      root.style.zoom = "";
+      root.style.setProperty("--csg-zoom-factor", "1");
+      root.style.setProperty("--app-font-scale", "1");
       root.style.removeProperty("--font-size");
     } else {
-      root.style.setProperty("--app-font-scale", String(factor));
-      root.style.setProperty("--font-size", `${(14 * factor).toFixed(4)}px`);
+      root.style.zoom = String(factor);
+      root.style.setProperty("--csg-zoom-factor", String(factor));
+      root.style.setProperty("--app-font-scale", "1");
+      root.style.removeProperty("--font-size");
     }
     root.dataset.csgZoomLevel = String(level);
     root.dataset.csgZoomFactor = String(Math.round(factor * 10000) / 10000);

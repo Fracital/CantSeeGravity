@@ -127,40 +127,49 @@ try {
   await cdpClick(pfpRect.x, pfpRect.y);
   await new Promise((r) => setTimeout(r, 150));
 
-  // 2. Verify #agy-account-menu is visible in elementsFromPoint and lists 5 accounts
+  // 2. Verify #agy-account-menu is visible in elementsFromPoint with Material 3 header + 4 action rows
   const menuInfo = await evalJs(`(() => {
     const menuCount = document.querySelectorAll("#agy-account-menu").length;
     const menu = document.getElementById("agy-account-menu");
     if (!menu || menu.hidden) return { open: false, menuCount };
     const r = menu.getBoundingClientRect();
     const hits = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).map(e => e.id);
-    const items = Array.from(menu.querySelectorAll('[role="menuitemradio"]')).map(el => {
+    const avatarLg = menu.querySelector(".agy-m3-avatar-lg");
+    const ar = avatarLg ? avatarLg.getBoundingClientRect() : { width: 0, height: 0 };
+    const items = Array.from(menu.querySelectorAll('[role="menuitem"]')).map(el => {
       const ir = el.getBoundingClientRect();
-      return { id: el.dataset.accountId, x: ir.left + ir.width / 2, y: ir.top + ir.height / 2, checked: el.getAttribute("aria-checked") };
+      return { testid: el.dataset.testid || "", text: el.textContent.trim(), x: ir.left + ir.width / 2, y: ir.top + ir.height / 2 };
     });
-    return { open: true, menuCount, inElementsFromPoint: hits.includes("agy-account-menu"), rect: { x: r.left, y: r.top, w: r.width, h: r.height }, items };
+    return {
+      open: true,
+      menuCount,
+      inElementsFromPoint: hits.includes("agy-account-menu"),
+      avatarLg: [Math.round(ar.width), Math.round(ar.height)],
+      rect: { x: r.left, y: r.top, w: r.width, h: r.height },
+      items
+    };
   })()`);
 
-  if (!menuInfo.open || menuInfo.menuCount !== 1 || !menuInfo.inElementsFromPoint || menuInfo.items.length !== 5) {
+  if (!menuInfo.open || menuInfo.menuCount !== 1 || !menuInfo.inElementsFromPoint ||
+      menuInfo.items.length !== 4 || menuInfo.avatarLg[0] !== 40 || menuInfo.avatarLg[1] !== 40) {
     throw new Error("Menu failed open check: " + JSON.stringify(menuInfo));
   }
 
-  // 3. CDP click on Ding Allen (acct-rot-1)
-  const ding = menuInfo.items.find((i) => i.id === "acct-rot-1");
-  await cdpClick(ding.x, ding.y);
+  // 3. CDP click on Sync action button and verify csg:open-qr-sync fires and menu closes
+  await evalJs(`window.__w19bEvents = []; window.addEventListener("csg:open-qr-sync", () => window.__w19bEvents.push("sync"));`);
+  const syncItem = menuInfo.items.find((i) => i.testid === "account-menu-sync-button");
+  if (!syncItem) throw new Error("Missing account-menu-sync-button");
+  await cdpClick(syncItem.x, syncItem.y);
   await new Promise((r) => setTimeout(r, 150));
 
-  // 4. Verify trigger pfp and name updated to Ding Allen and menu closed
   const after = await evalJs(`(() => ({
-    name: document.getElementById("sidebar-account-name").textContent,
-    alt: document.querySelector(".agy-sidebar-profile-avatar").alt,
-    srcPrefix: document.querySelector(".agy-sidebar-profile-avatar").src.slice(0, 24),
+    events: window.__w19bEvents,
     menuHidden: document.getElementById("agy-account-menu").hidden,
     expanded: document.getElementById("sidebar-account-footer-button").getAttribute("aria-expanded")
   }))()`);
 
-  if (after.name !== "Ding Allen" || after.alt !== "Ding Allen" || !after.menuHidden || after.expanded !== "false") {
-    throw new Error("Account switch failed: " + JSON.stringify(after));
+  if (!after.menuHidden || after.expanded !== "false" || after.events[0] !== "sync") {
+    throw new Error("Sync action failed: " + JSON.stringify(after));
   }
 
   if (exceptions.length > 0) {
@@ -168,7 +177,7 @@ try {
   }
 
   console.log(
-    `PASS test_profile_dropdown_cdp items=${menuInfo.items.length} menu_rect=(${Math.round(menuInfo.rect.x)},${Math.round(menuInfo.rect.y)},${Math.round(menuInfo.rect.w)}x${Math.round(menuInfo.rect.h)}) in_elementsFromPoint=${menuInfo.inElementsFromPoint} switched="${pfpRect.name} -> ${after.name}" pfp_alt="${after.alt}" exceptions=0`
+    `PASS test_profile_dropdown_cdp items=${menuInfo.items.length} avatar_lg=${menuInfo.avatarLg[0]}x${menuInfo.avatarLg[1]} menu_rect=(${Math.round(menuInfo.rect.x)},${Math.round(menuInfo.rect.y)},${Math.round(menuInfo.rect.w)}x${Math.round(menuInfo.rect.h)}) in_elementsFromPoint=${menuInfo.inElementsFromPoint} sync_fired=true exceptions=0`
   );
   ws.close();
   chrome.kill("SIGKILL");

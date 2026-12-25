@@ -341,14 +341,14 @@ static const csg_uikit_node_t k_agents_nodes[] = {
 	{
 		CSG_AGENTS_NODE_KALI_PANEL, CSG_AGENTS_NODE_AUX_PANEL, "section", "agy-kali-panel-design",
 		"flex flex-col gap-1.5 rounded-2xl border border-border bg-card p-2",
-		"Kali Workspace [DESIGN]", 1500.00f, 901.00f, 304.00f, 132.00f,
+		"Kali Workspace [DESIGN]", 1500.00f, 1063.00f, 304.00f, 132.00f,
 		CSG_AGENTS_EV_TOGGLE_KALI_PANEL, CSG_AGENTS_EVMASK_CLICK
 	},
 	/* 52: Kali status pill (DESIGN) */
 	{
 		CSG_AGENTS_NODE_KALI_STATUS_PILL, CSG_AGENTS_NODE_KALI_PANEL, "span", "agy-kali-status-pill",
 		"inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm bg-warning/15 text-warning",
-		"SANDBOX", 1712.73f, 912.00f, 76.27f, 20.00f, 0, 0
+		"SANDBOX", 1712.73f, 1074.00f, 76.27f, 20.00f, 0, 0
 	},
 	/* 53..84: Wave 8 agents-swarm-0001..0037 captured main.js testid anchors */
 	{
@@ -519,6 +519,34 @@ static const csg_uikit_node_t k_agents_nodes[] = {
 		"subagent-see-all",
 		"See all", 1509.00f, 655.00f, 286.00f, 23.00f,
 		CSG_AGENTS_EV_SUBAGENTS_SEE_MORE, CSG_AGENTS_EVMASK_CLICK
+	},
+	/* 85..89: Wave 19 Swarms & Skills live panel (/api/swarms, /api/skills, sidecar://swarm/swarm_board/) */
+	{
+		CSG_AGENTS_NODE_SWARMS_SKILLS_SECTION, CSG_AGENTS_NODE_AUX_PANEL, "section", "overview-swarms-skills-section",
+		"agy-overview-card",
+		"Swarms & Skills", 1500.00f, 901.00f, 304.00f, 152.00f, 0, 0
+	},
+	{
+		CSG_AGENTS_NODE_SWARMS_LIST, CSG_AGENTS_NODE_SWARMS_SKILLS_SECTION, "div", "agy-swarms-list",
+		"flex flex-col gap-1",
+		NULL, 1509.00f, 936.00f, 286.00f, 28.00f, 0, 0
+	},
+	{
+		CSG_AGENTS_NODE_SWARM_BOARD_LINK, CSG_AGENTS_NODE_SWARMS_SKILLS_SECTION, "a", "agy-swarm-board-link",
+		"subagent-see-all",
+		"Open Swarm Board", 1509.00f, 966.00f, 286.00f, 48.00f,
+		CSG_AGENTS_EV_OPEN_SWARM_BOARD, CSG_AGENTS_EVMASK_CLICK
+	},
+	{
+		CSG_AGENTS_NODE_SKILLS_LIST, CSG_AGENTS_NODE_SWARMS_SKILLS_SECTION, "div", "agy-skills-list",
+		"flex flex-col gap-1",
+		NULL, 1509.00f, 1016.00f, 286.00f, 28.00f, 0, 0
+	},
+	{
+		CSG_AGENTS_NODE_SWARMS_REFRESH_BTN, CSG_AGENTS_NODE_SWARMS_SKILLS_SECTION, "button", "agy-swarms-refresh-btn",
+		"subagent-mini-btn",
+		"Refresh", 1769.00f, 912.00f, 20.00f, 20.00f,
+		CSG_AGENTS_EV_REFRESH_SWARMS, CSG_AGENTS_EVMASK_CLICK
 	}
 };
 
@@ -583,7 +611,9 @@ static const csg_uikit_event_binding_t k_agents_events[] = {
 	{ CSG_AGENTS_EV_SUBAGENT_PERM_SRC,   "click", "agents.subagent_permission_source" },
 	{ CSG_AGENTS_EV_SUBAGENT_STEPS,      "click", "agents.subagent_steps_toggle" },
 	{ CSG_AGENTS_EV_SUBAGENT_OPEN_FULL,  "click", "agents.subagent_open_full_view" },
-	{ CSG_AGENTS_EV_SUBAGENTS_SEE_MORE,  "click", "agents.subagents_see_more" }
+	{ CSG_AGENTS_EV_SUBAGENTS_SEE_MORE,  "click", "agents.subagents_see_more" },
+	{ CSG_AGENTS_EV_OPEN_SWARM_BOARD,    "click", "agents.open_swarm_board" },
+	{ CSG_AGENTS_EV_REFRESH_SWARMS,      "click", "agents.refresh_swarms_skills" }
 };
 
 static const csg_uikit_surface_t k_agents_surface = {

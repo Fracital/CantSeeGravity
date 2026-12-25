@@ -566,3 +566,259 @@ body {
   overflow-y: auto;
   max-height: 256px;
 }
+
+/* Wave 19e: Slash Command (/) & @ Mention frosted autocomplete popover */
+.csg-palette-popover {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  width: min(440px, 100%);
+  max-height: 280px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.14));
+  background: color-mix(in srgb, var(--agy-theme-bg, var(--glass, #131317)) 86%, transparent);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.085), 0 12px 32px rgba(0, 0, 0, 0.45);
+  color: var(--foreground, #ffffff);
+  z-index: 2147482000;
+  box-sizing: border-box;
+}
+
+.csg-palette-popover[hidden] {
+  display: none !important;
+}
+
+.csg-palette-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted-foreground, #87888f);
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.06));
+  margin-bottom: 4px;
+}
+
+.csg-palette-list {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.csg-palette-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--foreground, #ffffff);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.csg-palette-item:hover,
+.csg-palette-item[aria-selected="true"] {
+  background: var(--secondary, rgba(255, 255, 255, 0.08));
+  box-shadow: inset 0 0 0 1px var(--border, rgba(255, 255, 255, 0.08));
+}
+
+.csg-palette-item-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.csg-palette-item-title {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.csg-palette-item-desc {
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--muted-foreground, #87888f);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.csg-palette-item-kind {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: var(--muted, rgba(255, 255, 255, 0.06));
+  color: var(--muted-foreground, #87888f);
+  flex-shrink: 0;
+}
+
+.csg-mention-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  margin: 0 2px;
+  border-radius: 6px;
+  background: rgba(47, 113, 227, 0.14);
+  border: 1px solid rgba(47, 113, 227, 0.35);
+  color: var(--foreground, #ffffff);
+  font-size: 12px;
+  line-height: 18px;
+  vertical-align: baseline;
+}
+
+/* Wave 19e: Queued Messages stack above composer */
+.csg-queued-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.10));
+  background: color-mix(in srgb, var(--agy-theme-bg, var(--card, #131317)) 76%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--foreground, #ffffff);
+}
+
+.csg-queued-stack[hidden] {
+  display: none !important;
+}
+
+.csg-queued-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted-foreground, #87888f);
+}
+
+.csg-queued-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground, #87888f);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.csg-queued-toggle:hover {
+  background: var(--secondary, rgba(255, 255, 255, 0.08));
+  color: var(--foreground, #ffffff);
+}
+
+.csg-queued-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--muted, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.06));
+  font-size: 12px;
+}
+
+.csg-queued-text {
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.csg-queued-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.csg-queued-btn {
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  background: transparent;
+  color: var(--secondary-foreground, #bcbdc6);
+  font-size: 11px;
+  line-height: 16px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.csg-queued-btn:hover {
+  background: var(--secondary, rgba(255, 255, 255, 0.08));
+  color: var(--foreground, #ffffff);
+}
+
+/* Wave 19e: 1:1 Inline Error Banner above composer */
+.csg-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(234, 67, 53, 0.35);
+  background: color-mix(in srgb, #2a1215 84%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--foreground, #ffffff);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.csg-error-banner[hidden] {
+  display: none !important;
+}
+
+.csg-error-banner-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.csg-error-banner-title {
+  font-weight: 500;
+}
+
+.csg-error-banner-msg {
+  color: var(--secondary-foreground, #bcbdc6);
+}
+
+.csg-error-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.csg-error-btn {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--foreground, #ffffff);
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.csg-error-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}

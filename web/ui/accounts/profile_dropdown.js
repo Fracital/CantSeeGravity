@@ -1,9 +1,10 @@
 /*
- * 1:1 Antigravity Sidebar Profile Bar Account Switcher Dropdown (#agy-account-menu).
+ * 1:1 Antigravity Sidebar Profile Bar Account Menu (#agy-account-menu).
  *
  * Grounded in:
- *   - parity/css/stylesheets/live.css:3969-4240 (#agy-sidebar-profile-bar, #agy-account-menu)
- *   - parity/dom/geometry.json (sidebar footer rect 8,943 240x32 at 1829x983)
+ *   - parity/css/stylesheets/live.css:244-396 (.agy-m3-* Material 3 popover)
+ *   - parity/css/stylesheets/live.css:3969-4090 (#agy-sidebar-profile-bar)
+ *   - parity/reverse/bundles/main.js:4018,4128,4157,4173 (verbatim Material Symbols)
  *   - parity/reverse/asar/dist/preload.js:2384-2416 (window.agyAccountBridge)
  *   - src/accounts/csg_accounts.h (csg_accounts_set_primary, CSG_ROLE_PRIMARY/ROTATION)
  *
@@ -13,6 +14,21 @@
   "use strict";
 
   const STORAGE_KEY = "csg.accounts.active_primary_id";
+
+  const ICONS = {
+    settings:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+      '<path d="M435.69-100q-20.46,0-35.35-13.58T382.23-147l-9.77-74.85q-16.08-5.38-32.96-15.08t-30.19-20.77L240-228.23q-18.85,8.31-37.88,1.62t-29.58-24.31l-45.08-78.15q-10.54-17.61-6.08-37.27t20.46-32.42l59.92-45q-1.38-8.92-1.96-17.92t-0.58-17.92q0-8.54 0.58-17.35t1.96-19.27l-59.92-45q-16-12.77-20.27-32.61t6.27-37.46l44.69-77q10.54-17.23 29.58-24.11T240-731l68.92,29.08q14.46-11.46 30.89-20.96t32.27-15.27L382.23-813q3.23-19.85 18.11-33.42T435.69-860h88.61q20.46,0 35.35,13.58T577.77-813l9.77,75.23q18,6.54 32.58,15.27t29.42,20.58L720.39-731q18.85-8.31 37.88-1.42t29.58,24.11l44.69,77.38q10.54,17.61 6.08,37.27t-20.46,32.42l-61.46,46.15q2.15,9.69 2.35,18.12T759.23-480q0,8.15-0.38,16.58t-2.77,19.27l60.31,45.39q16,12.77 20.65,32.42t-5.88,37.27l-45.31,77.77Q775.31-233.69 756.08-227T718-228.62l-68.46-29.46q-14.85,11.85-30.31,20.96t-31.69,14.88L577.77-147q-3.23,19.85-18.11,33.42T524.31-100H435.69ZM440-160h78.62L533-267.15q30.62-8 55.96-22.73t48.88-37.88L737.23-286l39.38-68l-86.77-65.38q5-15.54 6.81-30.46T698.46-480q0-15.62-1.81-30.15t-6.81-29.69L777.38-606L738-674L637.46-631.62q-20.08-21.46-48.12-37.92t-56.73-23.31L520-800H440.62L427.38-693.23q-30.62,7.23-56.54,22.15t-49.46,38.46L222-674l-39.38,68L269-541.62q-5,14.23-7,29.62t-2,32.38Q260-464 262-449t6.62,29.62l-86,65.38L222-286l99-42q22.77,23.38 48.69,38.31T427-266.77L440-160Zm40.46-200q49.92,0 84.96-35.04T600.46-480t-35.04-84.96T480.46-600q-50.54,0-85.27,35.04T360.46-480t34.73,84.96T480.46-360ZM480-480Z"/></svg>',
+    usage:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+      '<path d="M100-140v-60H860v60H100Zm40-115.38V-500H240v244.61H140Zm193.08,0V-700h100v444.61h-100Zm193.46,0V-580h100v324.61h-100Zm193.46,0V-820H820v564.61H720Z"/></svg>',
+    sync:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+      '<path d="M481.54-180q-125.62,0-212.81-87.17T181.54-479.94t87.19-212.83T481.54-780q70.15,0 132.77,31.19t104.15,88.04V-780h60v244.61H533.85v-60h158q-31.62-57.92-87.69-91.27T481.54-720q-100,0-170,70t-70,170t70,170t170,70q77,0 139-44t87-116h63.23Q743.54-302.08 663.5-241.04T481.54-180Z"/></svg>',
+    signout:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+      '<path d="M212.31-140Q182-140 161-161t-21-51.31V-747.69Q140-778 161-799t51.31-21H480.38v60H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85H480.38v60H212.31ZM649.23-309.23l-41.54-43.38L705.08-450H363.85v-60H705.08l-97.38-97.38l41.54-43.38L820-480L649.23-309.23Z"/></svg>'
+  };
 
   function makeMonogramAvatar(initials, bgHex) {
     const svg =
@@ -46,39 +62,6 @@
       role: "rotation",
       quotaPct: 100,
       avatarSrc: makeMonogramAvatar("DA", "#2F71E3")
-    },
-    {
-      id: "acct-aistudio-1",
-      email: "studio-rot@gmail.com",
-      displayName: "AI Studio Pool",
-      provider: "ai-studio",
-      planTier: "Google AI Pro",
-      shortTier: "Pro",
-      role: "rotation",
-      quotaPct: 100,
-      avatarSrc: makeMonogramAvatar("AS", "#34A853")
-    },
-    {
-      id: "acct-claude-1",
-      email: "claude-max@anthropic.local",
-      displayName: "Claude Code",
-      provider: "claude-code",
-      planTier: "Claude Max",
-      shortTier: "Max",
-      role: "rotation",
-      quotaPct: 88,
-      avatarSrc: makeMonogramAvatar("CC", "#D97757")
-    },
-    {
-      id: "acct-chatgpt-1",
-      email: "chatgpt-pro@openai.local",
-      displayName: "ChatGPT Web",
-      provider: "chatgpt-web",
-      planTier: "ChatGPT Plus",
-      shortTier: "Plus",
-      role: "rotation",
-      quotaPct: 95,
-      avatarSrc: makeMonogramAvatar("CG", "#10A37F")
     }
   ];
 
@@ -99,6 +82,7 @@
       "#sidebar-account-footer-button:hover,#sidebar-account-footer-button[aria-expanded='true']{" +
       "background:color-mix(in srgb,var(--agy-theme-fg,#ffffff) 9%,transparent) !important;" +
       "}" +
+      "#sidebar-account-footer-button:focus-visible{outline:2px solid var(--agy-m3-accent,#8ab4f8) !important;outline-offset:2px !important;}" +
       "#sidebar-account-footer-button .agy-sidebar-profile-avatar{" +
       "width:24px !important;height:24px !important;min-width:24px !important;min-height:24px !important;" +
       "border-radius:9999px !important;object-fit:cover !important;flex-shrink:0 !important;display:block;" +
@@ -123,35 +107,34 @@
       "#sidebar-account-footer-button[aria-expanded='true'] .agy-sidebar-profile-chevron{" +
       "transform:rotate(180deg);opacity:1;" +
       "}" +
+      /* Verbatim Google Material 3 Account Chooser popover (parity/css/stylesheets/live.css:244-396) */
       "#agy-account-menu{" +
-      "position:fixed;z-index:100020;min-width:248px;max-width:290px;padding:6px;" +
-      "border-radius:12px;border:1px solid var(--glass-border,var(--card-border,rgb(255 255 255 / 0.08)));" +
-      "background:color-mix(in srgb,var(--agy-theme-card,var(--card,#131317)) 86%,transparent);" +
-      "backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);" +
-      "color:var(--foreground,#FFFFFF);" +
-      "box-shadow:inset 0 1px 0 rgb(255 255 255 / 0.086),0 20px 44px -12px rgb(0 0 0 / 0.376),0 3px 10px -2px rgb(0 0 0 / 0.275);" +
-      "font-family:var(--font-sans,system-ui,-apple-system,sans-serif);font-size:13px;" +
-      "display:flex;flex-direction:column;gap:2px;box-sizing:border-box;" +
+      "position:fixed;z-index:2147483000;min-width:248px;max-width:290px;width:max-content;" +
+      "max-height:calc(100vh - 24px);overflow:visible;padding:4px;border-radius:10px;" +
+      "background:var(--card,var(--agy-theme-card,var(--agy-theme-surface,#131317)));" +
+      "color:var(--agy-theme-fg,var(--foreground,#FFFFFF));" +
+      "border:1px solid var(--border,var(--agy-theme-border,rgb(255 255 255 / 0.08)));" +
+      "box-shadow:0 12px 36px rgba(0,0,0,0.34),0 2px 8px rgba(0,0,0,0.2);" +
+      "font-family:'Google Sans','Roboto',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;" +
+      "font-size:var(--text-compact,13px);line-height:1.35;-webkit-font-smoothing:antialiased;" +
+      "user-select:none;contain:layout style;will-change:transform,opacity;transform:translateZ(0);" +
+      "display:flex;flex-direction:column;gap:1px;box-sizing:border-box;" +
       "}" +
-      "#agy-account-menu[hidden]{display:none !important;}" +
-      "#agy-account-menu .agy-menu-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 14px 8px;border-bottom:1px solid var(--border,rgb(255 255 255 / 0.06));margin-bottom:4px;}" +
-      "#agy-account-menu .agy-menu-identity{display:inline-flex;align-items:baseline;gap:5px;min-width:0;overflow:hidden;}" +
-      "#agy-account-menu .agy-menu-title{font-size:13px;font-weight:600;color:var(--foreground,#FFFFFF);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}" +
-      "#agy-account-menu .agy-menu-plan{font-size:13px;font-weight:400;line-height:1.25;color:var(--muted-foreground,#87888F);white-space:nowrap;flex-shrink:0;}" +
-      "#agy-account-menu .agy-acct-menu-item{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 8px;border:none;border-radius:8px;background:transparent;color:var(--foreground,#FFFFFF);cursor:pointer;text-align:left;font:inherit;box-sizing:border-box;transition:background-color 120ms ease;}" +
-      "#agy-account-menu .agy-acct-menu-item:hover{background:var(--secondary,rgb(255 255 255 / 0.075));}" +
-      "#agy-account-menu .agy-acct-menu-item[aria-checked='true']{background:color-mix(in srgb,var(--onyx-selected,#1F1F24) 82%,transparent);box-shadow:inset 0 0 0 1px var(--border,rgb(255 255 255 / 0.06));color:var(--foreground,#FFFFFF);}" +
-      "#sidebar-account-footer-button:focus-visible{outline:2px solid var(--agy-m3-accent,#8ab4f8) !important;outline-offset:2px !important;}" +
-      "#agy-account-menu .agy-acct-menu-item:focus-visible,#agy-account-menu .agy-acct-menu-action:focus-visible{outline:none !important;box-shadow:0 0 0 1px var(--focus-ring-offset-color,rgb(255 255 255 / 0.25)),0 0 0 3px var(--focus-ring-color,rgb(255 255 255 / 0.10)) !important;}" +
-      "#agy-account-menu .agy-acct-item-avatar{width:24px;height:24px;border-radius:9999px;object-fit:cover;flex:0 0 24px;display:block;}" +
-      "#agy-account-menu .agy-acct-item-meta{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;line-height:1.25;}" +
-      "#agy-account-menu .agy-acct-item-name{font-size:13px;font-weight:500;color:var(--foreground,#FFFFFF);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}" +
-      "#agy-account-menu .agy-acct-item-sub{font-size:11px;color:var(--muted-foreground,#87888F);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}" +
-      "#agy-account-menu .agy-acct-item-check{width:14px;height:14px;flex:0 0 14px;color:var(--success,#7aae66);display:inline-flex;align-items:center;justify-content:center;}" +
-      "#agy-account-menu .agy-acct-menu-sep{height:1px;background:var(--border,rgb(255 255 255 / 0.06));margin:4px -4px;}" +
-      "#agy-account-menu .agy-acct-menu-action{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;height:28px;padding:4px 8px;border:none;border-radius:7px;background:transparent;color:var(--secondary-foreground,#BCBDC6);cursor:pointer;text-align:left;font-size:13px;font-weight:400;line-height:1.25;}" +
-      "#agy-account-menu .agy-acct-menu-action:hover{background:var(--secondary,rgb(255 255 255 / 0.075));color:var(--foreground,#FFFFFF);}" +
-      "#agy-account-menu .agy-acct-menu-shortcut{font-size:11px;color:var(--muted-foreground,#87888F);flex-shrink:0;}";
+      "#agy-account-menu[hidden]{display:none !important;will-change:auto;}" +
+      "#agy-account-menu .agy-m3-profile-head{display:flex;align-items:center;gap:10px;padding:8px 10px 9px;border-bottom:1px solid var(--border,rgb(255 255 255 / 0.06));margin-bottom:3px;}" +
+      "#agy-account-menu .agy-m3-avatar-lg{width:40px;height:40px;box-sizing:border-box;border-radius:50%;object-fit:cover;border:1px solid var(--agy-m3-border,var(--border,rgb(255 255 255 / 0.12)));flex-shrink:0;display:block;}" +
+      "#agy-account-menu .agy-m3-account-meta{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto;}" +
+      "#agy-account-menu .agy-m3-account-top{display:flex;align-items:center;gap:6px;min-width:0;}" +
+      "#agy-account-menu .agy-m3-email{font-size:var(--text-compact,13px);font-weight:500;line-height:1.3;color:var(--agy-theme-fg,var(--foreground,#FFFFFF));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}" +
+      "#agy-account-menu .agy-m3-sub{font-size:var(--text-xs,11px);font-weight:400;line-height:1.3;color:var(--agy-theme-fg-muted,var(--muted-foreground,#87888F));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}" +
+      "#agy-account-menu .agy-m3-type-tag{display:inline-flex;align-items:center;padding:1px 6px;border-radius:9999px;font-size:11px;font-weight:500;line-height:1.3;color:var(--agy-plan-ultra,#c58af9);background:color-mix(in srgb,var(--agy-plan-ultra,#c58af9) 14%,transparent);white-space:nowrap;flex-shrink:0;}" +
+      "#agy-account-menu .agy-m3-account-list{display:flex;flex-direction:column;gap:1px;padding:0;contain:layout style;}" +
+      "#agy-account-menu .agy-m3-account-item{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:28px;padding:5px 8px;border:0;border-radius:6px;background:transparent;color:var(--secondary-foreground,#BCBDC6);text-align:left;cursor:pointer;font:inherit;font-size:var(--text-compact,13px);box-sizing:border-box;transition:background-color 120ms ease,color 120ms ease;}" +
+      "#agy-account-menu .agy-m3-account-item:hover:not(:disabled){background:var(--secondary,rgb(255 255 255 / 0.075));color:var(--foreground,#FFFFFF);}" +
+      "#agy-account-menu .agy-m3-account-item:focus-visible{outline:none !important;box-shadow:0 0 0 1px var(--focus-ring-offset-color,rgb(255 255 255 / 0.25)),0 0 0 3px var(--focus-ring-color,rgb(255 255 255 / 0.10)) !important;}" +
+      "#agy-account-menu .agy-m3-item-left{display:inline-flex;align-items:center;gap:8px;min-width:0;}" +
+      "#agy-account-menu .agy-m3-item-right{font-size:11px;color:var(--agy-theme-fg-muted,var(--muted-foreground,#87888F));flex-shrink:0;}" +
+      "#agy-account-menu .agy-m3-sep{height:1px;background:var(--border,rgb(255 255 255 / 0.06));margin:3px -4px;}";
     document.head.appendChild(style);
   }
 
@@ -204,7 +187,7 @@
       menu.id = "agy-account-menu";
       menu.dataset.owner = "ui-accounts";
       menu.setAttribute("role", "menu");
-      menu.setAttribute("aria-label", "Account switcher");
+      menu.setAttribute("aria-label", "Account menu");
       menu.hidden = true;
       document.body.appendChild(menu);
     }
@@ -263,131 +246,142 @@
       }
     }
 
+    function makeActionRow(label, iconSvg, rightText, testId, onClick) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "agy-m3-account-item";
+      btn.setAttribute("role", "menuitem");
+      if (testId) btn.setAttribute("data-testid", testId);
+
+      const left = document.createElement("span");
+      left.className = "agy-m3-item-left";
+      left.innerHTML = iconSvg;
+      const lbl = document.createElement("span");
+      lbl.textContent = label;
+      left.appendChild(lbl);
+      btn.appendChild(left);
+
+      if (rightText) {
+        const right = document.createElement("span");
+        right.className = "agy-m3-item-right";
+        right.textContent = rightText;
+        btn.appendChild(right);
+      }
+
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        closeMenu();
+        onClick();
+      });
+      return btn;
+    }
+
     function renderMenu() {
       const active = getActive();
       menu.textContent = "";
 
+      /* Active profile header (Material 3 .agy-m3-avatar-lg + name + Ultra badge + email) */
       const head = document.createElement("div");
-      head.className = "agy-menu-head";
-      const ident = document.createElement("div");
-      ident.className = "agy-menu-identity";
-      const title = document.createElement("span");
-      title.className = "agy-menu-title";
-      title.textContent = active.displayName;
-      const plan = document.createElement("span");
-      plan.className = "agy-menu-plan";
-      plan.textContent = "\u00b7 " + active.shortTier;
-      ident.appendChild(title);
-      ident.appendChild(plan);
-      head.appendChild(ident);
+      head.className = "agy-m3-profile-head";
+
+      const avatar = document.createElement("img");
+      avatar.className = "agy-m3-avatar-lg";
+      avatar.src = active.avatarSrc;
+      avatar.alt = active.displayName;
+      avatar.width = 40;
+      avatar.height = 40;
+      avatar.draggable = false;
+
+      const meta = document.createElement("div");
+      meta.className = "agy-m3-account-meta";
+
+      const top = document.createElement("div");
+      top.className = "agy-m3-account-top";
+      const nameEl = document.createElement("span");
+      nameEl.className = "agy-m3-email";
+      nameEl.textContent = active.displayName;
+      const badgeEl = document.createElement("span");
+      badgeEl.className = "agy-m3-type-tag";
+      badgeEl.textContent = active.shortTier;
+      top.appendChild(nameEl);
+      top.appendChild(badgeEl);
+
+      const emailEl = document.createElement("span");
+      emailEl.className = "agy-m3-sub";
+      emailEl.textContent = active.email;
+
+      meta.appendChild(top);
+      meta.appendChild(emailEl);
+      head.appendChild(avatar);
+      head.appendChild(meta);
       menu.appendChild(head);
 
-      for (const acct of accounts) {
-        const isPrimary = acct.role === "primary";
-        const row = document.createElement("button");
-        row.type = "button";
-        row.className = "agy-acct-menu-item";
-        row.setAttribute("role", "menuitemradio");
-        row.setAttribute("aria-checked", isPrimary ? "true" : "false");
-        row.dataset.accountId = acct.id;
-        row.dataset.provider = acct.provider;
+      const list = document.createElement("div");
+      list.className = "agy-m3-account-list";
 
-        const img = document.createElement("img");
-        img.className = "agy-acct-item-avatar";
-        img.src = acct.avatarSrc;
-        img.alt = acct.displayName;
-        img.width = 24;
-        img.height = 24;
-
-        const meta = document.createElement("span");
-        meta.className = "agy-acct-item-meta";
-        const nm = document.createElement("span");
-        nm.className = "agy-acct-item-name";
-        nm.textContent = acct.displayName;
-        const sub = document.createElement("span");
-        sub.className = "agy-acct-item-sub";
-        sub.textContent = acct.email + " \u00b7 " + acct.shortTier + " \u00b7 " + acct.quotaPct + "%";
-        meta.appendChild(nm);
-        meta.appendChild(sub);
-
-        const check = document.createElement("span");
-        check.className = "agy-acct-item-check";
-        check.setAttribute("aria-hidden", "true");
-        if (isPrimary) {
-          check.innerHTML =
-            '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
-            '<path d="M382-339.38L727.54-684.92q8.92-8.92 20.88-9.12t21.27,9.12T779-663.54t-9.31,21.38l-362.38,363Q396.46-268.31 382-268.31t-25.31-10.85l-167-167q-8.92-8.92-8.81-21.19t9.42-21.58t21.38-9.31t21.38,9.31L382-339.38Z"/></svg>';
-        }
-
-        row.appendChild(img);
-        row.appendChild(meta);
-        row.appendChild(check);
-        row.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          selectAccount(acct.id);
-        });
-        menu.appendChild(row);
-      }
-
-      const sep = document.createElement("div");
-      sep.className = "agy-acct-menu-sep";
-      menu.appendChild(sep);
-
-      const usageBtn = document.createElement("button");
-      usageBtn.type = "button";
-      usageBtn.className = "agy-acct-menu-action";
-      usageBtn.setAttribute("role", "menuitem");
-      usageBtn.textContent = "View Usage";
-      usageBtn.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        closeMenu();
-        if (opts && typeof opts.onOpenSettings === "function") {
-          opts.onOpenSettings("usage");
-        } else {
-          window.dispatchEvent(new CustomEvent("csg:accounts:open-settings", { detail: { tab: "usage" } }));
-        }
-      });
-      menu.appendChild(usageBtn);
-
-      const settingsBtn = document.createElement("button");
-      settingsBtn.type = "button";
-      settingsBtn.className = "agy-acct-menu-action";
-      settingsBtn.setAttribute("role", "menuitem");
-      const settingsLbl = document.createElement("span");
-      settingsLbl.textContent = "Settings";
-      const settingsKey = document.createElement("span");
-      settingsKey.className = "agy-acct-menu-shortcut";
-      settingsKey.textContent = "Ctrl+,";
-      settingsBtn.appendChild(settingsLbl);
-      settingsBtn.appendChild(settingsKey);
-      settingsBtn.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        closeMenu();
+      /* 1. Settings (Ctrl+,) */
+      const settingsBtn = makeActionRow("Settings", ICONS.settings, "Ctrl+,", "account-menu-settings-button", () => {
         if (opts && typeof opts.onOpenSettings === "function") {
           opts.onOpenSettings("general");
         } else {
-          const nativeSettings = document.getElementById("settings-button");
-          if (nativeSettings) nativeSettings.click();
+          window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "general" } }));
           window.dispatchEvent(new CustomEvent("csg:accounts:open-settings", { detail: { tab: "general" } }));
         }
       });
-      menu.appendChild(settingsBtn);
+      settingsBtn.setAttribute("data-testid", "account-menu-settings-button");
+      list.appendChild(settingsBtn);
 
-      const manageBtn = document.createElement("button");
-      manageBtn.type = "button";
-      manageBtn.className = "agy-acct-menu-action";
-      manageBtn.setAttribute("role", "menuitem");
-      manageBtn.textContent = "Manage Accounts & Providers...";
-      manageBtn.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        closeMenu();
+      /* 2. View Usage -> Settings usage tab */
+      const usageBtn = makeActionRow("View Usage", ICONS.usage, "", "account-menu-usage-button", () => {
         if (opts && typeof opts.onOpenSettings === "function") {
-          opts.onOpenSettings("account");
+          opts.onOpenSettings("usage");
         } else {
-          window.dispatchEvent(new CustomEvent("csg:accounts:open-settings", { detail: { tab: "account" } }));
+          window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "usage" } }));
+          window.dispatchEvent(new CustomEvent("csg:accounts:open-settings", { detail: { tab: "usage" } }));
         }
       });
-      menu.appendChild(manageBtn);
+      usageBtn.setAttribute("data-testid", "account-menu-usage-button");
+      list.appendChild(usageBtn);
+
+      /* 3. Sync -> QR Sync onboarding modal */
+      let syncLabel = "E2EE";
+      if (window.CSGRemoteTrust && typeof window.CSGRemoteTrust.getState === "function") {
+        const rs = window.CSGRemoteTrust.getState();
+        if (rs && rs.syncState) syncLabel = String(rs.syncState);
+      } else if (window.csgSyncState && window.csgSyncState.status) {
+        syncLabel = String(window.csgSyncState.status);
+      }
+      const syncBtn = makeActionRow("Sync", ICONS.sync, syncLabel, "account-menu-sync-button", () => {
+        if (typeof window.csgOpenQrSync === "function") {
+          window.csgOpenQrSync();
+        } else if (window.csgQrSyncModal && typeof window.csgQrSyncModal.open === "function") {
+          window.csgQrSyncModal.open();
+        } else {
+          window.dispatchEvent(new CustomEvent("csg:open-qr-sync", { detail: { source: "account-menu" } }));
+        }
+      });
+      syncBtn.setAttribute("data-testid", "account-menu-sync-button");
+      list.appendChild(syncBtn);
+
+      const sep = document.createElement("div");
+      sep.className = "agy-m3-sep";
+      list.appendChild(sep);
+
+      /* 4. Sign out */
+      const signoutBtn = makeActionRow("Sign out", ICONS.signout, "", "account-menu-signout-button", () => {
+        if (opts && typeof opts.onSignOut === "function") {
+          opts.onSignOut(active);
+        } else if (window.agyAccountBridge && typeof window.agyAccountBridge.signOut === "function") {
+          try { window.agyAccountBridge.signOut(active.id); } catch (_e) {}
+        }
+        window.dispatchEvent(new CustomEvent("csg:account:signout", {
+          detail: { accountId: active.id, email: active.email }
+        }));
+      });
+      signoutBtn.setAttribute("data-testid", "account-menu-signout-button");
+      list.appendChild(signoutBtn);
+
+      menu.appendChild(list);
     }
 
     function positionMenu() {
@@ -452,7 +446,6 @@
     };
     trigger._csgProfileDropdownApi = api;
 
-    /* Expose canonical window.csgAccountsApi backed by this single account list */
     if (!window.csgAccountsApi) {
       window.csgAccountsApi = {
         _isProfileDropdownFallback: true,

@@ -9,11 +9,32 @@
 
 export function createRemoteHubController(options = {}) {
   const apiBase = options.apiBase || "";
+  const remoteEnvBase = options.remoteEnvBase || "https://cantseegravity.env.int.eli.gift";
   const state = {
     activeHost: "This Computer",
+    remoteAuthority: "",
     connState: "connected",
     deviceId: "dev-web-current",
     deviceTrust: "pending",
+    trustedDevices: [
+      { id: "dev-web-current", label: "Current Browser", state: "pending" },
+    ],
+    sshHosts: [
+      { alias: "devbox", label: "devbox", host: "devbox" },
+    ],
+    activeEnv: "",
+    envSubmenuOpen: false,
+    hydrated: {
+      info: null,
+      projects: [],
+      conversations: [],
+      pinned: [],
+      preferences: null,
+      models: [],
+      skills: [],
+      swarms: [],
+      envs: [],
+    },
     sync: {
       joined: false,
       holywispAuthBound: true,
@@ -47,8 +68,248 @@ export function createRemoteHubController(options = {}) {
     return { ok: resp.ok, status: resp.status, data: json, raw: text };
   }
 
+  async function secureFetchAbsoluteJson(url, init = {}) {
+    const resp = await fetch(url, {
+      ...init,
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...(init.headers || {}),
+      },
+    });
+    const text = await resp.text();
+    let json = null;
+    try { json = text ? JSON.parse(text) : null; } catch (_) {}
+    return { ok: resp.ok, status: resp.status, data: json, raw: text };
+  }
+
+  function updateSshBadge(hostAlias) {
+    if (typeof document === "undefined") return;
+    const badge = document.getElementById("csg-remote-ssh-badge");
+    if (!badge) return;
+    if (hostAlias && hostAlias !== "local" && hostAlias !== "This Computer") {
+      badge.textContent = `SSH: ${hostAlias}`;
+      badge.setAttribute("data-remote-authority", `ssh-remote+${hostAlias}`);
+      badge.setAttribute("data-remote-host", hostAlias);
+    } else {
+      badge.textContent = "This Computer";
+      badge.removeAttribute("data-remote-authority");
+      badge.setAttribute("data-remote-host", "local");
+    }
+  }
+
+  function applySyncedModels(modelsList, hostAlias = "devbox") {
+    const models = Array.isArray(modelsList) ? modelsList : [];
+    state.hydrated.models = models;
+    if (typeof window !== "undefined") {
+      window.csgSyncedModels = models;
+      if (typeof window.dispatchEvent === "function") {
+        window.dispatchEvent(
+          new CustomEvent("csg:models-updated", {
+            detail: { host: hostAlias, models },
+          })
+        );
+      }
+    }
+    return models;
+  }
+
+  async function fetchSshHosts(baseOverride) {
+    const base = baseOverride || remoteEnvBase;
+    try {
+      const res = await secureFetchAbsoluteJson(`${base}/api/ssh/hosts`, { method: "GET" });
+      if (res.ok && res.data !== null) {
+        const raw = Array.isArray(res.data)
+          ? res.data
+          : Array.isArray(res.data.hosts)
+            ? res.data.hosts
+            : Array.isArray(res.data.items)
+              ? res.data.items
+              : [];
+        const normalized = [];
+        const seen = new Set();
+        for (const item of raw) {
+          const alias = typeof item === "string" ? item : item.alias || item.name || item.host || "";
+          if (!alias || seen.has(alias)) continue;
+          seen.add(alias);
+          normalized.push({
+            alias,
+            label: (typeof item === "object" && item.label) || alias,
+            host: (typeof item === "object" && (item.hostname || item.host)) || alias,
+          });
+        }
+        if (!seen.has("devbox")) {
+          normalized.unshift({ alias: "devbox", label: "devbox", host: "devbox" });
+        }
+        state.sshHosts = normalized;
+        return { ok: true, hosts: normalized };
+      }
+    } catch (_) {}
+    return { ok: false, hosts: state.sshHosts };
+  }
+
+  async function probeDevboxModels(baseOverride) {
+    const base = baseOverride || remoteEnvBase;
+    try {
+      const [modelsRes] = await Promise.allSettled([
+        secureFetchAbsoluteJson(`${base}/api/models`, { method: "GET" }),
+        fetchSshHosts(base),
+      ]);
+      if (modelsRes.status === "fulfilled" && modelsRes.value && modelsRes.value.ok && modelsRes.value.data !== null) {
+        const d = modelsRes.value.data;
+        const list = Array.isArray(d) ? d : Array.isArray(d.models) ? d.models : Array.isArray(d.items) ? d.items : [];
+        applySyncedModels(list, "devbox");
+        return { ok: true, count: list.length, models: list };
+      }
+    } catch (_) {}
+    return { ok: false, count: state.hydrated.models.length, models: state.hydrated.models };
+  }
+
+  async function hydrateDevboxRemote(hostAliasOrBase, baseOverride) {
+    const isUrl = typeof hostAliasOrBase === "string" && /^https?:\/\//i.test(hostAliasOrBase);
+    const hostAlias = !isUrl && typeof hostAliasOrBase === "string" && hostAliasOrBase ? hostAliasOrBase : "devbox";
+    const base = baseOverride || (isUrl ? hostAliasOrBase : remoteEnvBase);
+    const endpoints = [
+      ["info", "/api/remote/info"],
+      ["conversations", "/api/conversations"],
+      ["pinned", "/api/pinned"],
+      ["preferences", "/api/preferences"],
+      ["models", "/api/models"],
+      ["projects", "/api/projects"],
+      ["skills", "/api/skills"],
+      ["swarms", "/api/swarms"],
+      ["envs", "/api/envs"],
+    ];
+    const settled = await Promise.allSettled(
+      endpoints.map(([, ep]) => secureFetchAbsoluteJson(`${base}${ep}`, { method: "GET" }))
+    );
+    const out = {
+      info: null,
+      conversations: [],
+      pinned: [],
+      preferences: null,
+      models: [],
+      projects: [],
+      skills: [],
+      swarms: [],
+      envs: [],
+    };
+    for (let i = 0; i < endpoints.length; i++) {
+      const key = endpoints[i][0];
+      const item = settled[i];
+      if (item.status === "fulfilled" && item.value && item.value.ok && item.value.data !== null) {
+        const d = item.value.data;
+        if (key === "info" || key === "preferences") {
+          out[key] = d;
+        } else if (Array.isArray(d)) {
+          out[key] = d;
+        } else if (Array.isArray(d[key])) {
+          out[key] = d[key];
+        } else if (Array.isArray(d.tabs) && key === "pinned") {
+          out[key] = d.tabs;
+        } else if (Array.isArray(d.items)) {
+          out[key] = d.items;
+        }
+      }
+    }
+    state.hydrated = out;
+    state.remoteAuthority = `ssh-remote+${hostAlias}`;
+    updateSshBadge(hostAlias);
+    applySyncedModels(out.models, hostAlias);
+    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+      window.dispatchEvent(
+        new CustomEvent("csg:remote-hydrated", {
+          detail: { host: hostAlias, authority: state.remoteAuthority, ...out },
+        })
+      );
+      window.dispatchEvent(
+        new CustomEvent("csg:sidebar-set-data", {
+          detail: { host: hostAlias, projects: out.projects, conversations: out.conversations },
+        })
+      );
+      window.dispatchEvent(
+        new CustomEvent("csg:pinned-tabs-updated", {
+          detail: { host: hostAlias, pinned: out.pinned },
+        })
+      );
+      window.dispatchEvent(
+        new CustomEvent("csg:preferences-synced", {
+          detail: { host: hostAlias, preferences: out.preferences },
+        })
+      );
+      window.dispatchEvent(
+        new CustomEvent("csg:projects-updated", {
+          detail: { host: hostAlias, projects: out.projects },
+        })
+      );
+      window.dispatchEvent(
+        new CustomEvent("csg:skills-updated", {
+          detail: { host: hostAlias, skills: out.skills },
+        })
+      );
+      window.dispatchEvent(
+        new CustomEvent("csg:swarms-updated", {
+          detail: { host: hostAlias, swarms: out.swarms },
+        })
+      );
+      window.dispatchEvent(
+        new CustomEvent("csg:envs-updated", {
+          detail: { host: hostAlias, envs: out.envs },
+        })
+      );
+    }
+    return out;
+  }
+
+  async function fetchEnvs(baseOverride) {
+    const base = baseOverride || remoteEnvBase;
+    const res = await secureFetchAbsoluteJson(`${base}/api/envs`, { method: "GET" });
+    if (res.ok && res.data !== null) {
+      const list = Array.isArray(res.data)
+        ? res.data
+        : Array.isArray(res.data.envs)
+          ? res.data.envs
+          : Array.isArray(res.data.items)
+            ? res.data.items
+            : [];
+      state.hydrated.envs = list;
+      if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+        window.dispatchEvent(new CustomEvent("csg:envs-updated", { detail: { host: "devbox", envs: list } }));
+      }
+      return { ok: true, envs: list };
+    }
+    return { ok: false, status: res.status, envs: state.hydrated.envs };
+  }
+
+  function selectEnv(envName) {
+    state.activeEnv = String(envName || "");
+    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+      window.dispatchEvent(
+        new CustomEvent("csg:env-selected", { detail: { env: state.activeEnv, host: state.activeHost } })
+      );
+    }
+    return { ok: true, activeEnv: state.activeEnv };
+  }
+
+  async function createEnv(name, baseOverride) {
+    const base = baseOverride || remoteEnvBase;
+    const envName = String(name || `env-${Date.now().toString(36)}`).trim();
+    const res = await secureFetchAbsoluteJson(`${base}/api/envs`, {
+      method: "POST",
+      body: JSON.stringify({ name: envName }),
+    });
+    if (res.ok) {
+      const createdName = (res.data && (res.data.name || res.data.id)) || envName;
+      await fetchEnvs(base);
+      selectEnv(createdName);
+      return { ok: true, status: res.status, name: createdName, data: res.data };
+    }
+    return { ok: false, status: res.status, data: res.data };
+  }
+
   async function connectHost(alias) {
-    if (alias === "devbox" && state.deviceTrust !== "trusted") {
+    const isRemote = alias && alias !== "local" && alias !== "This Computer";
+    if (isRemote && state.deviceTrust !== "trusted") {
       state.connState = "revoked";
       return { ok: false, requiresTrust: true, host: alias };
     }
@@ -56,11 +317,18 @@ export function createRemoteHubController(options = {}) {
     try {
       const res = await secureFetchJson("/v1/sync/health", { method: "GET" });
       if (res.ok && res.data && res.data.ok) {
-        state.activeHost = alias;
+        state.activeHost = isRemote ? alias : "This Computer";
         state.connState = "connected";
         state.sync.joined = true;
         state.sync.cursorSeq = Number(res.data.pushes || state.sync.cursorSeq || 0);
-        return { ok: true, host: alias, status: res.status, service: res.data.service || "agy_sync" };
+        let hydrated = null;
+        if (isRemote) {
+          hydrated = await hydrateDevboxRemote(alias);
+        } else {
+          state.remoteAuthority = "";
+          updateSshBadge("local");
+        }
+        return { ok: true, host: state.activeHost, status: res.status, service: res.data.service || "agy_sync", hydrated };
       }
       state.connState = "disconnected";
       return { ok: false, host: alias, status: res.status };
@@ -149,7 +417,8 @@ export function createRemoteHubController(options = {}) {
   }
 
   let qrModalCtrl = null;
-  async function openQrPairingModal(openerEl = null) {
+  async function openQrPairingModal(openerEl = null, opts = {}) {
+    const mode = opts && opts.mode === "scan" ? "scan" : "present";
     if (!qrModalCtrl) {
       const [modalMod, renderMod] = await Promise.all([
         import("/ui/dialogs/qr_sync_modal.js").catch(() => null),
@@ -180,10 +449,19 @@ export function createRemoteHubController(options = {}) {
     }
     if (qrModalCtrl) {
       await qrModalCtrl.open(openerEl);
+      if (mode === "scan") {
+        if (typeof qrModalCtrl.startScanner === "function") {
+          await qrModalCtrl.startScanner();
+        } else if (typeof qrModalCtrl.switchMode === "function") {
+          qrModalCtrl.switchMode("scan");
+        }
+      } else if (typeof qrModalCtrl.switchMode === "function") {
+        qrModalCtrl.switchMode("present");
+      }
       return true;
     }
     if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("csg:open-qr-sync", { detail: { deviceId: state.deviceId } }));
+      window.dispatchEvent(new CustomEvent("csg:open-qr-sync", { detail: { deviceId: state.deviceId, mode } }));
     }
     return false;
   }
@@ -211,7 +489,7 @@ export function createRemoteHubController(options = {}) {
     dlg.id = "csg-remote-hub-dialog";
     dlg.setAttribute("role", "dialog");
     dlg.setAttribute("aria-modal", "true");
-    dlg.setAttribute("aria-label", "Remote Devbox, HolyWisp MCP, and Sync");
+    dlg.setAttribute("aria-label", "Remote Devbox, holyWisp Environment, and Device Trust");
     dlg.setAttribute("data-testid", "remote-devbox-hub");
     dlg.setAttribute("data-conn-state", state.connState);
     dlg.setAttribute("data-trust-state", state.deviceTrust);
@@ -224,79 +502,157 @@ export function createRemoteHubController(options = {}) {
       dlg.setAttribute("data-conn-state", state.connState);
       dlg.setAttribute("data-trust-state", state.deviceTrust);
       dlg.setAttribute("data-sync-joined", state.sync.joined ? "1" : "0");
-      const toolsHtml = state.tools
-        .map(
-          (t) =>
-            `<button type="button" data-mcp-tool="${t.name}" data-tool-state="${t.state}" style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);color:inherit;cursor:pointer;text-align:left;">` +
-            `<span>${t.name}</span><span style="opacity:0.75;font-size:11px;">${t.state}</span></button>`
-        )
+
+      const devicesHtml = state.trustedDevices
+        .map((d) => {
+          const st = d.id === state.deviceId ? state.deviceTrust : d.state;
+          return (
+            `<div data-trusted-device="${d.id}" style="display:flex;align-items:center;justify-content:space-between;padding:5px 8px;border-radius:6px;background:rgba(255,255,255,0.04);font-size:12px;">` +
+            `<span>${d.label} <span style="opacity:0.65;">(${d.id})</span></span>` +
+            `<span style="opacity:0.8;text-transform:capitalize;">${st}</span>` +
+            `</div>`
+          );
+        })
+        .join("");
+
+      const envsList = Array.isArray(state.hydrated.envs) ? state.hydrated.envs : [];
+      const envRowsHtml = envsList.length
+        ? envsList
+            .map((e) => {
+              const id = typeof e === "string" ? e : e.name || e.id || "env";
+              const status = typeof e === "object" && e.status ? e.status : "ready";
+              const selected = state.activeEnv === id;
+              return (
+                `<button type="button" data-env-select="${id}" data-selected="${selected ? "1" : "0"}" style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:6px 8px;border-radius:6px;border:1px solid ${selected ? "rgba(47,113,227,0.55)" : "rgba(255,255,255,0.08)"};background:${selected ? "rgba(47,113,227,0.14)" : "rgba(255,255,255,0.03)"};color:inherit;cursor:pointer;text-align:left;font-size:12px;">` +
+                `<span>${id}</span><span style="opacity:0.75;font-size:11px;">${selected ? "attached" : status}</span>` +
+                `</button>`
+              );
+            })
+            .join("")
+        : `<div style="padding:6px 8px;font-size:12px;opacity:0.7;">No active environments</div>`;
+
+      const sshHostsHtml = state.sshHosts
+        .map((h) => {
+          const active = state.activeHost === h.alias;
+          return (
+            `<button type="button" data-ssh-host="${h.alias}" data-selected="${active ? "1" : "0"}" style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:6px 8px;border-radius:6px;border:1px solid ${active ? "rgba(47,113,227,0.55)" : "rgba(255,255,255,0.08)"};background:${active ? "rgba(47,113,227,0.14)" : "rgba(255,255,255,0.03)"};color:inherit;cursor:pointer;text-align:left;font-size:12px;">` +
+            `<span>${h.label}</span><span style="opacity:0.75;font-size:11px;">${active ? state.connState : "SSH"}</span>` +
+            `</button>`
+          );
+        })
         .join("");
 
       dlg.innerHTML =
         `<div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,0.08);">` +
-        `<span style="font-size:14px;font-weight:500;">Remote Devbox, HolyWisp MCP &amp; Sync</span>` +
+        `<span style="font-size:14px;font-weight:500;">Remote Hosts &amp; holyWisp Environment</span>` +
         `<button type="button" data-close-remote="1" aria-label="Close Remote Hub" style="border:0;background:transparent;color:inherit;cursor:pointer;width:28px;height:28px;border-radius:9999px;">x</button>` +
         `</div>` +
         `<div style="display:flex;flex-direction:column;gap:12px;padding-top:10px;">` +
         `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">` +
-        `<div><strong>Host:</strong> ${state.activeHost} <span style="opacity:0.75;">(${state.connState})</span></div>` +
-        `<div style="display:flex;gap:6px;">` +
-        `<button type="button" data-remote-action="connect-devbox" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.08);color:inherit;cursor:pointer;">Connect devbox</button>` +
+        `<div><strong>Current Host:</strong> ${state.activeHost} <span style="opacity:0.75;">(${state.connState})</span></div>` +
         `<button type="button" data-remote-action="switch-local" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:transparent;color:inherit;cursor:pointer;">This Computer</button>` +
-        `</div></div>` +
-        `<div id="csg-device-trust-bar" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.18);">` +
-        `<div><strong>Device Trust:</strong> ${state.deviceTrust} <span style="opacity:0.7;">(HttpOnly cookie session, zero tokens in DOM/storage)</span></div>` +
-        `<div style="display:flex;gap:6px;">` +
-        `<button type="button" data-trust-action="trusted" style="padding:4px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.08);color:inherit;cursor:pointer;">Trust</button>` +
-        `<button type="button" data-qr-pair="1" style="padding:4px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.08);color:inherit;cursor:pointer;">QR Pair</button>` +
-        `<button type="button" data-trust-action="revoked" style="padding:4px 8px;border-radius:6px;border:1px solid rgba(226,58,58,0.4);background:rgba(226,58,58,0.14);color:inherit;cursor:pointer;">Revoke</button>` +
+        `</div>` +
+        `<div data-role="ssh-hosts-section" style="display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.18);">` +
+        `<div style="display:flex;align-items:center;justify-content:space-between;">` +
+        `<strong>SSH Hosts</strong><span style="font-size:11px;opacity:0.7;">${state.sshHosts.length} configured</span>` +
+        `</div>` +
+        `<div style="display:flex;flex-direction:column;gap:4px;">${sshHostsHtml}</div>` +
+        `</div>` +
+        `<div id="csg-holywisp-mcp-tools" data-role="holywisp-env-section" style="display:flex;flex-direction:column;gap:8px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.18);">` +
+        `<button type="button" data-env-submenu-trigger="1" aria-expanded="${state.envSubmenuOpen ? "true" : "false"}" style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:2px 0;border:0;background:transparent;color:inherit;cursor:pointer;font:inherit;text-align:left;">` +
+        `<span><strong>holyWisp Environment</strong>${state.activeEnv ? ` <span style="opacity:0.75;">(${state.activeEnv})</span>` : ""}</span>` +
+        `<span style="opacity:0.75;">${state.envSubmenuOpen ? "v" : ">"}</span>` +
+        `</button>` +
+        `<div data-env-submenu="1"${state.envSubmenuOpen ? "" : " hidden"} style="display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);">` +
+        `${envRowsHtml}` +
+        `<button type="button" data-env-create="1" style="padding:6px 8px;border-radius:6px;border:1px dashed rgba(255,255,255,0.2);background:transparent;color:inherit;cursor:pointer;text-align:left;font-size:12px;">+ Create New Environment...</button>` +
         `</div></div>` +
         `<div id="csg-sync-state-bar" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.18);">` +
         `<div><strong>Sync (holyWisp unified auth):</strong> ${state.sync.joined ? "joined" : "unpaired"} (seq=${state.sync.cursorSeq})</div>` +
         `<button type="button" data-sync-action="refresh" style="padding:4px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:transparent;color:inherit;cursor:pointer;">Refresh</button>` +
         `</div>` +
-        `<div id="csg-holywisp-mcp-tools" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">${toolsHtml}</div>` +
+        `<div id="csg-device-trust-bar" style="display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">` +
+        `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">` +
+        `<strong>Device &amp; Trust</strong>` +
+        `<button type="button" data-qr-pair="1" style="padding:4px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.08);color:inherit;cursor:pointer;font-size:12px;">Pair Device (QR)</button>` +
+        `</div>` +
+        `<div style="display:flex;flex-direction:column;gap:4px;">${devicesHtml}</div>` +
+        `</div>` +
         `</div>`;
 
       dlg.querySelector('[data-close-remote="1"]')?.addEventListener("click", () => dlg.remove());
-      dlg.querySelector('[data-remote-action="connect-devbox"]')?.addEventListener("click", async () => {
-        await connectHost("devbox");
-        renderBody();
+      dlg.querySelectorAll("[data-ssh-host]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const alias = btn.getAttribute("data-ssh-host") || "devbox";
+          await connectHost(alias);
+          renderBody();
+        });
       });
       dlg.querySelector('[data-remote-action="switch-local"]')?.addEventListener("click", () => {
         state.activeHost = "This Computer";
+        state.remoteAuthority = "";
         state.connState = "connected";
+        updateSshBadge("local");
+        renderBody();
+      });
+      dlg.querySelector('[data-env-submenu-trigger="1"]')?.addEventListener("click", async () => {
+        state.envSubmenuOpen = !state.envSubmenuOpen;
+        if (state.envSubmenuOpen) {
+          await fetchEnvs();
+        }
+        renderBody();
+      });
+      dlg.querySelectorAll("[data-env-select]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectEnv(btn.getAttribute("data-env-select"));
+          renderBody();
+        });
+      });
+      dlg.querySelector('[data-env-create="1"]')?.addEventListener("click", async () => {
+        await createEnv();
         renderBody();
       });
       dlg.querySelector('[data-qr-pair="1"]')?.addEventListener("click", async (ev) => {
         await openQrPairingModal(ev.currentTarget);
       });
-      dlg.querySelectorAll("[data-trust-action]").forEach((btn) => {
-        btn.addEventListener("click", async () => {
-          await setDeviceTrust(btn.getAttribute("data-trust-action"));
-          renderBody();
-        });
-      });
       dlg.querySelector('[data-sync-action="refresh"]')?.addEventListener("click", async () => {
         await refreshSyncState();
         renderBody();
-      });
-      dlg.querySelectorAll("[data-mcp-tool]").forEach((btn) => {
-        btn.addEventListener("click", async () => {
-          const name = btn.getAttribute("data-mcp-tool");
-          await invokeHolyWispTool(name, {});
-          renderBody();
-        });
       });
     };
 
     renderBody();
     host.appendChild(dlg);
+    fetchSshHosts().then((r) => {
+      if (r.ok && dlg.isConnected) renderBody();
+    });
   }
 
   return {
-    getState: () => ({ ...state, sync: { ...state.sync }, tools: state.tools.map((t) => ({ ...t })) }),
+    getState: () => ({
+      ...state,
+      sshHosts: state.sshHosts.map((h) => ({ ...h })),
+      sync: { ...state.sync },
+      hydrated: {
+        info: state.hydrated.info,
+        projects: state.hydrated.projects.slice(),
+        conversations: state.hydrated.conversations.slice(),
+        pinned: state.hydrated.pinned.slice(),
+        preferences: state.hydrated.preferences,
+        models: state.hydrated.models.slice(),
+        skills: state.hydrated.skills.slice(),
+        swarms: state.hydrated.swarms.slice(),
+        envs: state.hydrated.envs.slice(),
+      },
+      tools: state.tools.map((t) => ({ ...t })),
+    }),
     connectHost,
+    fetchSshHosts,
+    probeDevboxModels,
+    hydrateDevboxRemote,
+    fetchEnvs,
+    selectEnv,
+    createEnv,
     setDeviceTrust,
     mintQrEnrollment,
     approveQrPayload,
@@ -305,4 +661,26 @@ export function createRemoteHubController(options = {}) {
     refreshSyncState,
     openPanel,
   };
+}
+
+let defaultRemoteHub = null;
+function getDefaultRemoteHub() {
+  if (!defaultRemoteHub) {
+    defaultRemoteHub = createRemoteHubController();
+  }
+  return defaultRemoteHub;
+}
+
+export async function openQrSync(openerEl = null, opts = {}) {
+  return getDefaultRemoteHub().openQrPairingModal(openerEl, opts);
+}
+
+if (typeof window !== "undefined") {
+  window.csgOpenQrSync = openQrSync;
+  if (!window.csgRemoteHub) {
+    window.csgRemoteHub = getDefaultRemoteHub();
+  }
+  if (typeof fetch === "function") {
+    window.csgRemoteHub.probeDevboxModels().catch(() => {});
+  }
 }
