@@ -1259,8 +1259,9 @@ if (typeof document !== "undefined") {
         shellConvList.querySelectorAll('[data-testid="conversation-row-sidebar"]').forEach((el) => {
           const isSel = Boolean(activeConvId && el.dataset.cascadeId === activeConvId);
           el.dataset.selected = isSel ? "true" : "false";
-          el.classList.toggle("bg-sidebar-secondary", isSel);
-          el.classList.toggle("text-foreground", isSel);
+          el.style.setProperty("--row-bg", isSel ? "var(--sidebar-secondary)" : "var(--sidebar)");
+          el.style.backgroundColor = isSel ? "var(--sidebar-secondary)" : "";
+          el.style.color = isSel ? "var(--foreground)" : "";
         });
       };
 
@@ -1316,6 +1317,10 @@ if (typeof document !== "undefined") {
             sr.appendChild(pinnedHdr);
           }
         }
+        const settingsBtn = document.querySelector('#sidebar-footer [data-testid="settings-button"]');
+        if (settingsBtn && !settingsBtn.classList.contains("flex-grow")) {
+          settingsBtn.classList.add("flex-grow");
+        }
       };
       hydrateShellSidebarAnchors();
 
@@ -1326,12 +1331,12 @@ if (typeof document !== "undefined") {
         shellProjList.innerHTML = norm
           .map((proj) => {
             const isSel = activeProjId === proj.id;
-            const rowCls = isSel
-              ? `${AGY_SIDEBAR_ROW} bg-sidebar-secondary text-foreground`
-              : AGY_SIDEBAR_ROW;
+            const selStyle = isSel
+              ? "--row-bg: var(--sidebar-secondary); background-color: var(--sidebar-secondary); color: var(--foreground);"
+              : "--row-bg: var(--sidebar);";
             return `
               <div class="pb-[1px]" data-project-id="${escapeHtml(proj.id)}">
-                <div class="${rowCls}" data-selected="${isSel ? "true" : "false"}" style="--row-bg: var(--sidebar);">
+                <div class="${AGY_SIDEBAR_ROW}" data-selected="${isSel ? "true" : "false"}" style="${selStyle}">
                   <a href="${escapeHtml(proj.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}" draggable="false"></a>
                   <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
                     <span class="shrink-0 flex items-center text-muted-foreground opacity-72">${svgHtml("folder", 14)}</span>
@@ -1364,9 +1369,9 @@ if (typeof document !== "undefined") {
         shellConvList.innerHTML = norm
           .map((row) => {
             const isSel = Boolean(activeConvId && row.id === activeConvId);
-            const rowCls = isSel
-              ? `${AGY_SIDEBAR_ROW} bg-sidebar-secondary text-foreground`
-              : AGY_SIDEBAR_ROW;
+            const selStyle = isSel
+              ? "--row-bg: var(--sidebar-secondary); background-color: var(--sidebar-secondary); color: var(--foreground);"
+              : "--row-bg: var(--sidebar);";
             const statusParts = [];
             if (row.taskRunning) statusParts.push(AGY_STATUS_TASK_RUNNING_SVG);
             if (row.loading) statusParts.push(AGY_STATUS_LOADING_SPINNER_HTML);
@@ -1381,7 +1386,7 @@ if (typeof document !== "undefined") {
               : "";
             return `
               <div class="pb-[1px]">
-                <div draggable="true" data-testid="conversation-row-sidebar" data-cascade-id="${escapeHtml(row.id)}" data-row-id="${escapeHtml(row.id)}" data-pinned="${row.pinned ? "true" : "false"}" data-subtext="" data-selected="${isSel ? "true" : "false"}" class="${rowCls}" style="--row-bg: var(--sidebar);">
+                <div draggable="true" data-testid="conversation-row-sidebar" data-cascade-id="${escapeHtml(row.id)}" data-row-id="${escapeHtml(row.id)}" data-pinned="${row.pinned ? "true" : "false"}" data-subtext="" data-selected="${isSel ? "true" : "false"}" class="${AGY_SIDEBAR_ROW}" style="${selStyle}">
                   <a href="${escapeHtml(row.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(row.title)}" draggable="false"></a>
                   <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
                     <div class="flex flex-col items-start min-w-0 transition-opacity w-full text-secondary-foreground group-hover:text-foreground">

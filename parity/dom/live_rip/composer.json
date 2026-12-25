@@ -44,12 +44,12 @@
         ],
         "rect": [
           655,
-          835,
+          833,
           768,
-          116
+          118
         ],
         "visible": true,
-        "text": "A holiday reset, on us Your Gemini usage limits have been reset! Got it cantseegravity Local Checkout Ask anything, @ to mention, / for actions Orchestrator Gem",
+        "text": "A holiday reset, on us Your Gemini usage limits have been reset! Got it cantseegravity Local Checkout Ask anything, @ to mention, / for actions No Model Selecte",
         "attrs": {
           "data-testid": "agent-input-box",
           "class": "flex flex-col w-full shrink-0"
@@ -62,7 +62,7 @@
           "justifyContent": "normal",
           "gap": "normal",
           "width": "768px",
-          "height": "116px",
+          "height": "118px",
           "minHeight": "auto",
           "padding": "0px",
           "margin": "0px",
@@ -85,8 +85,8 @@
           "zIndex": "auto"
         }
       },
-      "nodeCount": 86,
-      "capturedNodes": 86,
+      "nodeCount": 85,
+      "capturedNodes": 85,
       "nodes": [
         {
           "tag": "div",
@@ -102,12 +102,12 @@
           ],
           "rect": [
             655,
-            835,
+            833,
             768,
-            116
+            118
           ],
           "visible": true,
-          "text": "A holiday reset, on us Your Gemini usage limits have been reset! Got it cantseegravity Local Checkout Ask anything, @ to mention, / for actions Orchestrator Gem",
+          "text": "A holiday reset, on us Your Gemini usage limits have been reset! Got it cantseegravity Local Checkout Ask anything, @ to mention, / for actions No Model Selecte",
           "attrs": {
             "data-testid": "agent-input-box",
             "class": "flex flex-col w-full shrink-0"
@@ -120,7 +120,7 @@
             "justifyContent": "normal",
             "gap": "normal",
             "width": "768px",
-            "height": "116px",
+            "height": "118px",
             "minHeight": "auto",
             "padding": "0px",
             "margin": "0px",
@@ -213,7 +213,7 @@
           ],
           "rect": [
             655,
-            835,
+            833,
             768,
             0
           ],
@@ -277,7 +277,7 @@
           ],
           "rect": [
             621,
-            793,
+            791,
             70,
             54.38
           ],
@@ -288,7 +288,7 @@
             "data-testid": "holiday-hat-button",
             "aria-label": "Holiday gift",
             "aria-expanded": "false",
-            "aria-controls": ":rbs:",
+            "aria-controls": ":r5a:",
             "class": "absolute left-0 top-0 cursor-pointer select-none rounded-xl border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring z-[5] [&_:not(.select-none,.select-none_*,img,video)]:[-webkit-touch-callout:default]",
             "style": "width: 70px; transform: translate(-34px, -42px); transform-origin: 62% 88%; filter: drop-shadow(rgba(0, 0, 0, 0.6) 0px 5px 7px); opacity: 1; pointer-events: auto; transition: opacity 300ms;"
           },
@@ -338,7 +338,7 @@
           ],
           "rect": [
             608.34,
-            787.12,
+            785.12,
             83.38,
             73.34
           ],
@@ -384,7 +384,7 @@
         },
         {
           "tag": "div",
-          "id": ":rbs:",
+          "id": ":r5a:",
           "testid": "holiday-hat-card-wrapper",
           "role": "region",
           "ariaLabel": "Holiday reset gift",
@@ -394,14 +394,14 @@
           ],
           "rect": [
             669,
-            835,
+            833,
             740,
             0
           ],
           "visible": false,
           "text": "A holiday reset, on us Your Gemini usage limits have been reset! Got it",
           "attrs": {
-            "id": ":rbs:",
+            "id": ":r5a:",
             "role": "region",
             "aria-label": "Holiday reset gift",
             "aria-hidden": "true",
@@ -457,7 +457,7 @@
           ],
           "rect": [
             669,
-            835,
+            833,
             740,
             104
           ],
@@ -481,7 +481,7 @@
             "padding": "14px 16px 19px",
             "margin": "0px",
             "color": "rgb(255, 255, 255)",
-            "backgroundColor": "rgb(19, 19, 23)",
+            "backgroundColor": "color(srgb 0.0784314 0.0784314 0.0941176 / 0.66)",
             "backgroundImage": "none",
             "borderTop": "1px solid rgba(255, 255, 255, 0.06)",
             "borderRight": "1px solid rgba(255, 255, 255, 0.06)",
@@ -512,7 +512,7 @@
           ],
           "rect": [
             686,
-            850,
+            848,
             706,
             34
           ],
@@ -571,7 +571,7 @@
           ],
           "rect": [
             686,
-            850,
+            848,
             28,
             28
           ],
@@ -594,7 +594,7 @@
             "padding": "0px",
             "margin": "0px",
             "color": "rgb(188, 189, 198)",
-            "backgroundColor": "rgba(255, 255, 255, 0.075)",
+            "backgroundColor": "color(srgb 0.101961 0.101961 0.121569 / 0.64)",
             "backgroundImage": "none",
             "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
             "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
@@ -621,7 +621,7 @@
           "classList": [],
           "rect": [
             692,
-            856,
+            854,
             16,
             16
           ],
@@ -675,7 +675,7 @@
           "classList": [],
           "rect": [
             695,
-            858.06,
+            856.06,
             10,
             11.57
           ],
@@ -727,7 +727,7 @@
           ],
           "rect": [
             726,
-            850,
+            848,
             634,
             34
           ],
@@ -780,7 +780,7 @@
           ],
           "rect": [
             726,
-            850,
+            848,
             634,
             16
           ],
@@ -834,7 +834,7 @@
           ],
           "rect": [
             726,
-            868,
+            866,
             634,
             16
           ],
@@ -912,7 +912,7 @@
           ],
           "rect": [
             1372,
-            850,
+            848,
             20,
             20
           ],
@@ -966,7 +966,7 @@
           "classList": [],
           "rect": [
             1375,
-            853,
+            851,
             14,
             14
           ],
@@ -1020,7 +1020,7 @@
           "classList": [],
           "rect": [
             1378.3,
-            856.3,
+            854.3,
             7.4,
             7.4
           ],
@@ -1076,7 +1076,7 @@
           ],
           "rect": [
             686,
-            896,
+            894,
             706,
             24
           ],
@@ -1149,7 +1149,7 @@
           ],
           "rect": [
             726,
-            896,
+            894,
             52.34,
             24
           ],
@@ -1210,12 +1210,12 @@
           ],
           "rect": [
             655,
-            835,
+            833,
             768,
-            116
+            118
           ],
           "visible": true,
-          "text": "cantseegravity Local Checkout Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medium Turbo",
+          "text": "cantseegravity Local Checkout Ask anything, @ to mention, / for actions No Model Selected Turbo",
           "attrs": {
             "id": "antigravity.agentSidePanelInputBox",
             "class": "surface-composer relative flex flex-col p-px rounded-2xl bg-card-border"
@@ -1228,7 +1228,7 @@
             "justifyContent": "normal",
             "gap": "normal",
             "width": "768px",
-            "height": "116px",
+            "height": "118px",
             "minHeight": "auto",
             "padding": "0px",
             "margin": "0px",
@@ -1265,9 +1265,9 @@
           ],
           "rect": [
             655,
-            835,
+            833,
             768,
-            116
+            118
           ],
           "visible": true,
           "text": "",
@@ -1285,7 +1285,7 @@
             "justifyContent": "normal",
             "gap": "normal",
             "width": "768px",
-            "height": "116px",
+            "height": "118px",
             "minHeight": "0px",
             "padding": "0px",
             "margin": "0px",
@@ -1321,7 +1321,7 @@
           ],
           "rect": [
             639,
-            734,
+            732,
             800,
             124
           ],
@@ -1381,7 +1381,7 @@
           ],
           "rect": [
             671,
-            827,
+            825,
             736,
             8
           ],
@@ -1459,7 +1459,7 @@
           ],
           "rect": [
             1415,
-            738,
+            736,
             20,
             20
           ],
@@ -1468,7 +1468,7 @@
           "attrs": {
             "type": "button",
             "data-testid": "holiday-frost-dismiss-button",
-            "data-tooltip-id": ":rc3:",
+            "data-tooltip-id": ":r5h:",
             "aria-label": "Hide Seasonal Touches",
             "class": "absolute z-[3] flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-sm transition-[opacity,background-color] duration-150 hover:bg-secondary hover:text-foreground focus:pointer-events-auto focus:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring pointer-events-auto can-hover:pointer-events-none can-hover:opacity-0",
             "style": "top: var(--snow-dismiss-top, -97px); right: -12px;"
@@ -1486,7 +1486,7 @@
             "padding": "0px",
             "margin": "0px",
             "color": "rgb(135, 136, 143)",
-            "backgroundColor": "oklab(0.18856 0.00217357 -0.00774932 / 0.9)",
+            "backgroundColor": "oklab(0.193056 0.00216395 -0.00770137 / 0.594)",
             "backgroundImage": "none",
             "borderTop": "1px solid rgba(255, 255, 255, 0.06)",
             "borderRight": "1px solid rgba(255, 255, 255, 0.06)",
@@ -1513,7 +1513,7 @@
           "classList": [],
           "rect": [
             1419,
-            742,
+            740,
             12,
             12
           ],
@@ -1567,7 +1567,7 @@
           "classList": [],
           "rect": [
             1421.83,
-            744.83,
+            742.83,
             6.34,
             6.34
           ],
@@ -1621,7 +1621,7 @@
           ],
           "rect": [
             655,
-            835,
+            833,
             768,
             36
           ],
@@ -1675,7 +1675,7 @@
           ],
           "rect": [
             655,
-            835,
+            833,
             768,
             36
           ],
@@ -1726,7 +1726,7 @@
           ],
           "rect": [
             655,
-            835,
+            833,
             768,
             36
           ],
@@ -1787,7 +1787,7 @@
           ],
           "rect": [
             655,
-            835,
+            833,
             768,
             36
           ],
@@ -1843,7 +1843,7 @@
           ],
           "rect": [
             659,
-            839,
+            837,
             756,
             28
           ],
@@ -1895,7 +1895,7 @@
           ],
           "rect": [
             659,
-            839,
+            837,
             284.13,
             28
           ],
@@ -1950,7 +1950,7 @@
           ],
           "rect": [
             659,
-            839,
+            837,
             284.13,
             28
           ],
@@ -2004,7 +2004,7 @@
           ],
           "rect": [
             659,
-            839,
+            837,
             143.66,
             28
           ],
@@ -2046,7 +2046,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rcc:",
+          "id": "base-ui-:r5q:",
           "testid": "project-selector-trigger",
           "role": null,
           "ariaLabel": "Select project, current: cantseegravity",
@@ -2084,7 +2084,7 @@
           ],
           "rect": [
             659,
-            839,
+            837,
             143.66,
             28
           ],
@@ -2093,13 +2093,13 @@
           "attrs": {
             "class": "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary py-1 text-base rounded-full gap-1 pl-2 pr-1.5 max-w-[300px] w-fit min-w-0 select-none font-normal text-foreground hover:text-foreground",
             "aria-label": "Select project, current: cantseegravity",
-            "data-tooltip-id": ":rc8:",
+            "data-tooltip-id": ":r5m:",
             "data-testid": "project-selector-trigger",
             "data-project-selection": "project",
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rcc:",
+            "id": "base-ui-:r5q:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -2147,7 +2147,7 @@
           ],
           "rect": [
             667,
-            845,
+            843,
             16,
             16
           ],
@@ -2196,7 +2196,7 @@
           "classList": [],
           "rect": [
             667,
-            845,
+            843,
             16,
             16
           ],
@@ -2252,7 +2252,7 @@
           "classList": [],
           "rect": [
             668.67,
-            848,
+            846,
             12.67,
             10
           ],
@@ -2305,7 +2305,7 @@
           ],
           "rect": [
             687,
-            843,
+            841,
             93.66,
             20
           ],
@@ -2354,7 +2354,7 @@
           "classList": [],
           "rect": [
             782.66,
-            846,
+            844,
             14,
             14
           ],
@@ -2409,7 +2409,7 @@
           "classList": [],
           "rect": [
             786.54,
-            851.05,
+            849.05,
             6.23,
             3.51
           ],
@@ -2516,7 +2516,7 @@
           ],
           "rect": [
             804.66,
-            839,
+            837,
             138.47,
             28
           ],
@@ -2570,7 +2570,7 @@
           ],
           "rect": [
             804.66,
-            839,
+            837,
             138.47,
             28
           ],
@@ -2612,7 +2612,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rdp:",
+          "id": "base-ui-:r77:",
           "testid": "environment-selector-trigger",
           "role": null,
           "ariaLabel": "Select Environment",
@@ -2654,7 +2654,7 @@
           ],
           "rect": [
             804.66,
-            839,
+            837,
             138.47,
             28
           ],
@@ -2663,12 +2663,12 @@
           "attrs": {
             "class": "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary w-fit min-w-0 h-6 px-1 gap-0.5 font-normal hover:!bg-transparent rounded-full flex items-center text-sm group-data-[scope-size=base]/scope:h-7 group-data-[scope-size=base]/scope:text-base text-muted-foreground hover:text-foreground cursor-pointer popover-trigger-element",
             "aria-label": "Select Environment",
-            "data-tooltip-id": ":rdn:",
+            "data-tooltip-id": ":r75:",
             "type": "button",
             "data-testid": "environment-selector-trigger",
             "tabindex": "0",
             "data-base-ui-click-trigger": "",
-            "id": "base-ui-:rdp:",
+            "id": "base-ui-:r77:",
             "aria-haspopup": "dialog",
             "aria-expanded": "false"
           },
@@ -2712,7 +2712,7 @@
           "classList": [],
           "rect": [
             808.66,
-            846,
+            844,
             14,
             14
           ],
@@ -2767,7 +2767,7 @@
           "classList": [],
           "rect": [
             809.46,
-            848.18,
+            846.18,
             12.38,
             9.63
           ],
@@ -2821,7 +2821,7 @@
           ],
           "rect": [
             824.66,
-            843,
+            841,
             98.47,
             20
           ],
@@ -2870,7 +2870,7 @@
           "classList": [],
           "rect": [
             925.13,
-            846,
+            844,
             14,
             14
           ],
@@ -2925,7 +2925,7 @@
           "classList": [],
           "rect": [
             929.01,
-            851.05,
+            849.05,
             6.23,
             3.51
           ],
@@ -2984,12 +2984,12 @@
           ],
           "rect": [
             655,
-            871,
+            869,
             768,
-            80
+            82
           ],
           "visible": true,
-          "text": "Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medium Turbo",
+          "text": "Ask anything, @ to mention, / for actions No Model Selected Turbo",
           "attrs": {
             "data-chat-mention-drop-target": "",
             "class": "surface-composer-card relative z-[1] flex flex-col gap-0 p-1 rounded-[calc(theme(borderRadius.2xl)-1px)] bg-card"
@@ -3002,20 +3002,20 @@
             "justifyContent": "normal",
             "gap": "0px",
             "width": "768px",
-            "height": "80px",
+            "height": "82px",
             "minHeight": "auto",
             "padding": "4px",
             "margin": "0px",
             "color": "rgb(255, 255, 255)",
-            "backgroundColor": "rgb(21, 21, 26)",
+            "backgroundColor": "color(srgb 0.0392157 0.0392157 0.0470588 / 0.72)",
             "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderTop": "1px solid rgba(255, 255, 255, 0.14)",
+            "borderRight": "1px solid rgba(255, 255, 255, 0.14)",
+            "borderBottom": "1px solid rgba(255, 255, 255, 0.14)",
+            "borderLeft": "1px solid rgba(255, 255, 255, 0.14)",
             "borderRadius": "20px",
-            "boxShadow": "rgba(255, 255, 255, 0.08) 0px 1px 0px 0px inset, rgba(255, 255, 255, 0.075) 0px 0px 0px 1px, rgba(0, 0, 0, 0.275) 0px 3px 10px -2px, rgba(0, 0, 0, 0.224) 0px 1px 3px 0px",
-            "backdropFilter": "none",
+            "boxShadow": "rgba(0, 0, 0, 0.16) 0px 8px 28px 0px",
+            "backdropFilter": "blur(10px)",
             "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
             "fontSize": "14px",
             "fontWeight": "350",
@@ -3040,9 +3040,9 @@
             "rounded-[inherit]"
           ],
           "rect": [
-            655,
-            871,
-            768,
+            656,
+            870,
+            766,
             80
           ],
           "visible": true,
@@ -3059,7 +3059,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "768px",
+            "width": "766px",
             "height": "80px",
             "minHeight": "0px",
             "padding": "0px",
@@ -3096,18 +3096,18 @@
             "block"
           ],
           "rect": [
-            655,
-            871,
-            768,
+            656,
+            870,
+            766,
             80
           ],
           "visible": true,
           "text": "",
           "attrs": {
             "class": "absolute left-0 top-0 block",
-            "width": "768",
+            "width": "766",
             "height": "80",
-            "style": "opacity: 1; width: 768px; height: 80px;"
+            "style": "opacity: 1; width: 766px; height: 80px;"
           },
           "style": {
             "display": "block",
@@ -3116,7 +3116,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "768px",
+            "width": "766px",
             "height": "80px",
             "minHeight": "0px",
             "padding": "0px",
@@ -3151,9 +3151,9 @@
             "w-full"
           ],
           "rect": [
-            659,
-            875,
-            760,
+            660,
+            874,
+            758,
             40
           ],
           "visible": true,
@@ -3168,7 +3168,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "760px",
+            "width": "758px",
             "height": "40px",
             "minHeight": "auto",
             "padding": "0px",
@@ -3206,9 +3206,9 @@
             "duration-10"
           ],
           "rect": [
-            659,
-            875,
-            760,
+            660,
+            874,
+            758,
             40
           ],
           "visible": true,
@@ -3223,7 +3223,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "760px",
+            "width": "758px",
             "height": "40px",
             "minHeight": "0px",
             "padding": "0px",
@@ -3259,9 +3259,9 @@
             "[&_:not(.select-none,.select-none_*,img,video)]:[-webkit-touch-callout:default]"
           ],
           "rect": [
-            659,
-            875,
-            760,
+            660,
+            874,
+            758,
             40
           ],
           "visible": true,
@@ -3276,7 +3276,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "760px",
+            "width": "758px",
             "height": "40px",
             "minHeight": "0px",
             "padding": "0px",
@@ -3311,9 +3311,9 @@
             "w-full"
           ],
           "rect": [
-            659,
-            875,
-            760,
+            660,
+            874,
+            758,
             40
           ],
           "visible": true,
@@ -3328,7 +3328,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "760px",
+            "width": "758px",
             "height": "40px",
             "minHeight": "0px",
             "padding": "0px",
@@ -3381,9 +3381,9 @@
             "[&_ul.ul2]:list-[square]"
           ],
           "rect": [
-            659,
-            875,
-            760,
+            660,
+            874,
+            758,
             40
           ],
           "visible": true,
@@ -3409,7 +3409,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "760px",
+            "width": "758px",
             "height": "40px",
             "minHeight": "0px",
             "padding": "8px",
@@ -3455,9 +3455,9 @@
             "opacity-60"
           ],
           "rect": [
-            667,
-            883,
-            744,
+            668,
+            882,
+            742,
             24
           ],
           "visible": true,
@@ -3473,7 +3473,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "744px",
+            "width": "742px",
             "height": "24px",
             "minHeight": "0px",
             "padding": "0px",
@@ -3514,13 +3514,13 @@
             "p-0.5"
           ],
           "rect": [
-            659,
-            915,
-            760,
+            660,
+            914,
+            758,
             32
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium Turbo",
+          "text": "No Model Selected Turbo",
           "attrs": {
             "data-agent-composer-root": "",
             "class": "agy-composer-footer @container/input-footer flex w-full items-center justify-between gap-1 p-0.5"
@@ -3532,7 +3532,7 @@
             "alignItems": "center",
             "justifyContent": "space-between",
             "gap": "4px",
-            "width": "760px",
+            "width": "758px",
             "height": "32px",
             "minHeight": "auto",
             "padding": "2px",
@@ -3570,13 +3570,13 @@
             "gap-0"
           ],
           "rect": [
-            661,
-            917,
-            643.33,
+            662,
+            916,
+            641.33,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "flex min-w-0 flex-1 items-center gap-0"
           },
@@ -3587,7 +3587,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "0px",
-            "width": "643.328px",
+            "width": "641.328px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -3613,7 +3613,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rco:",
+          "id": "base-ui-:r66:",
           "testid": "add-context-button",
           "role": null,
           "ariaLabel": "Add Context",
@@ -3625,8 +3625,8 @@
             "cursor-pointer"
           ],
           "rect": [
-            661,
-            917,
+            662,
+            916,
             28,
             28
           ],
@@ -3635,12 +3635,12 @@
           "attrs": {
             "aria-label": "Add Context",
             "data-testid": "add-context-button",
-            "data-tooltip-id": ":rck:",
+            "data-tooltip-id": ":r62:",
             "class": "p-1.5 rounded-full text-secondary-foreground hover:bg-secondary cursor-pointer",
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rco:",
+            "id": "base-ui-:r66:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -3683,8 +3683,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            667,
-            923,
+            668,
+            922,
             16,
             16
           ],
@@ -3738,8 +3738,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            670.67,
-            926.67,
+            671.67,
+            925.67,
             8.67,
             8.67
           ],
@@ -3845,13 +3845,13 @@
             "min-w-0"
           ],
           "rect": [
-            689,
-            917,
-            227.69,
+            690,
+            916,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "flex items-center gap-0 min-w-0"
           },
@@ -3862,7 +3862,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "0px",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -3899,13 +3899,13 @@
             "min-w-0"
           ],
           "rect": [
-            689,
-            917,
-            227.69,
+            690,
+            916,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "flex items-center gap-1 min-w-0"
           },
@@ -3916,7 +3916,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "4px",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -3951,13 +3951,13 @@
             "no-focus-agent-input"
           ],
           "rect": [
-            689,
-            917,
-            227.69,
+            690,
+            916,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "min-w-0 no-focus-agent-input"
           },
@@ -3968,7 +3968,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -4002,13 +4002,13 @@
             "min-w-0"
           ],
           "rect": [
-            689,
-            917,
-            227.69,
+            690,
+            916,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "min-w-0"
           },
@@ -4019,7 +4019,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "0px",
             "padding": "0px",
@@ -4045,10 +4045,10 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rct:",
+          "id": "base-ui-:r6b:",
           "testid": "model-selector-trigger",
           "role": null,
-          "ariaLabel": "Select model, current: Orchestrator Gemini Neon Medium",
+          "ariaLabel": "Select model, current: No Model Selected",
           "classList": [
             "flex",
             "cursor-pointer",
@@ -4072,24 +4072,24 @@
             "max-w-full"
           ],
           "rect": [
-            689,
-            917,
-            227.69,
+            690,
+            916,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rct:",
+            "id": "base-ui-:r6b:",
             "data-no-drag": "",
-            "data-model-selected": "true",
+            "data-model-selected": "false",
             "data-testid": "model-selector-trigger",
-            "data-model-label": "Orchestrator Gemini Neon Medium",
-            "data-tooltip-id": ":rd0:",
-            "aria-label": "Select model, current: Orchestrator Gemini Neon Medium",
+            "data-model-label": "No Model Selected",
+            "data-tooltip-id": ":r6e:",
+            "aria-label": "Select model, current: No Model Selected",
             "class": "flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors min-w-0 max-w-full",
             "aria-expanded": "false"
           },
@@ -4100,7 +4100,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "4px",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "0px",
             "padding": "0px 4px 0px 8px",
@@ -4139,13 +4139,13 @@
             "supports-[text-box:trim-both_cap_alphabetic]:my-[max(0px,calc((1lh-1cap)/2))]"
           ],
           "rect": [
-            697,
-            926.7,
-            197.69,
+            698,
+            925.7,
+            106.34,
             8.59
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "data-testid": "model-selector-trigger-label",
             "class": "min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap supports-[text-box:trim-both_cap_alphabetic]:[text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:my-[max(0px,calc((1lh-1cap)/2))]"
@@ -4157,7 +4157,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "197.688px",
+            "width": "106.344px",
             "height": "8.59375px",
             "minHeight": "auto",
             "padding": "0px",
@@ -4182,57 +4182,6 @@
           }
         },
         {
-          "tag": "span",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [
-            "opacity-70"
-          ],
-          "rect": [
-            769.66,
-            923.3,
-            125.03,
-            15
-          ],
-          "visible": true,
-          "text": "Gemini Neon Medium",
-          "attrs": {
-            "class": "opacity-70"
-          },
-          "style": {
-            "display": "inline",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "auto",
-            "height": "auto",
-            "minHeight": "0px",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(188, 189, 198)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "12px",
-            "fontWeight": "350",
-            "lineHeight": "16px",
-            "opacity": "0.7",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
           "tag": "svg",
           "id": null,
           "testid": null,
@@ -4240,8 +4189,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            898.69,
-            924,
+            808.34,
+            923,
             14,
             14
           ],
@@ -4295,8 +4244,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            902.57,
-            929.05,
+            812.23,
+            928.05,
             6.23,
             3.51
           ],
@@ -4349,8 +4298,8 @@
             "gap-0.5"
           ],
           "rect": [
-            1308.33,
-            917,
+            1307.33,
+            916,
             108.67,
             28
           ],
@@ -4392,7 +4341,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rdb:",
+          "id": "base-ui-:r6p:",
           "testid": "permissions-selector-trigger",
           "role": null,
           "ariaLabel": "Agent permissions preset selector, current: Turbo",
@@ -4423,8 +4372,8 @@
             "@max-[400px]/input-footer:!p-1.5"
           ],
           "rect": [
-            1308.33,
-            917,
+            1307.33,
+            916,
             78.67,
             28
           ],
@@ -4433,12 +4382,12 @@
           "attrs": {
             "type": "button",
             "data-testid": "permissions-selector-trigger",
-            "data-tooltip-id": ":rd5:",
+            "data-tooltip-id": ":r6j:",
             "aria-label": "Agent permissions preset selector, current: Turbo",
             "class": "flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors shrink-0 whitespace-nowrap @max-[400px]/input-footer:w-7 @max-[400px]/input-footer:pointer-coarse:w-9 @max-[400px]/input-footer:justify-center @max-[400px]/input-footer:!p-1.5",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rdb:",
+            "id": "base-ui-:r6p:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -4481,8 +4430,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1314.33,
-            924,
+            1313.33,
+            923,
             14,
             14
           ],
@@ -4536,8 +4485,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1316.95,
-            925.48,
+            1315.95,
+            924.48,
             8.75,
             11.05
           ],
@@ -4589,8 +4538,8 @@
             "supports-[text-box:trim-both_cap_alphabetic]:my-[max(0px,calc((1lh-1cap)/2))]"
           ],
           "rect": [
-            1332.33,
-            926.7,
+            1331.33,
+            925.7,
             32.67,
             8.59
           ],
@@ -4638,8 +4587,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1369,
-            924,
+            1368,
+            923,
             14,
             14
           ],
@@ -4693,8 +4642,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1372.89,
-            929.05,
+            1371.89,
+            928.05,
             6.23,
             3.51
           ],
@@ -4746,8 +4695,8 @@
             "gap-1.5"
           ],
           "rect": [
-            1389,
-            917,
+            1388,
+            916,
             28,
             28
           ],
@@ -4798,8 +4747,8 @@
             "[&_:not(.select-none,.select-none_*,img,video)]:[-webkit-touch-callout:default]"
           ],
           "rect": [
-            1389,
-            917,
+            1388,
+            916,
             28,
             28
           ],
@@ -4861,8 +4810,8 @@
             "cursor-not-allowed"
           ],
           "rect": [
-            1389,
-            917,
+            1388,
+            916,
             28,
             28
           ],
@@ -4915,8 +4864,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1395,
-            923,
+            1394,
+            922,
             16,
             16
           ],
@@ -4970,8 +4919,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1398,
-            926,
+            1397,
+            925,
             10,
             10
           ],
@@ -5032,12 +4981,12 @@
         ],
         "rect": [
           655,
-          835,
+          833,
           768,
-          116
+          118
         ],
         "visible": true,
-        "text": "cantseegravity Local Checkout Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medium Turbo",
+        "text": "cantseegravity Local Checkout Ask anything, @ to mention, / for actions No Model Selected Turbo",
         "attrs": {
           "id": "antigravity.agentSidePanelInputBox",
           "class": "surface-composer relative flex flex-col p-px rounded-2xl bg-card-border"
@@ -5050,7 +4999,7 @@
           "justifyContent": "normal",
           "gap": "normal",
           "width": "768px",
-          "height": "116px",
+          "height": "118px",
           "minHeight": "auto",
           "padding": "0px",
           "margin": "0px",
@@ -5073,8 +5022,8 @@
           "zIndex": "auto"
         }
       },
-      "nodeCount": 67,
-      "capturedNodes": 67,
+      "nodeCount": 66,
+      "capturedNodes": 66,
       "nodes": [
         {
           "tag": "div",
@@ -5093,12 +5042,12 @@
           ],
           "rect": [
             655,
-            835,
+            833,
             768,
-            116
+            118
           ],
           "visible": true,
-          "text": "cantseegravity Local Checkout Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medium Turbo",
+          "text": "cantseegravity Local Checkout Ask anything, @ to mention, / for actions No Model Selected Turbo",
           "attrs": {
             "id": "antigravity.agentSidePanelInputBox",
             "class": "surface-composer relative flex flex-col p-px rounded-2xl bg-card-border"
@@ -5111,7 +5060,7 @@
             "justifyContent": "normal",
             "gap": "normal",
             "width": "768px",
-            "height": "116px",
+            "height": "118px",
             "minHeight": "auto",
             "padding": "0px",
             "margin": "0px",
@@ -5148,9 +5097,9 @@
           ],
           "rect": [
             655,
-            835,
+            833,
             768,
-            116
+            118
           ],
           "visible": true,
           "text": "",
@@ -5168,7 +5117,7 @@
             "justifyContent": "normal",
             "gap": "normal",
             "width": "768px",
-            "height": "116px",
+            "height": "118px",
             "minHeight": "0px",
             "padding": "0px",
             "margin": "0px",
@@ -5204,7 +5153,7 @@
           ],
           "rect": [
             639,
-            734,
+            732,
             800,
             124
           ],
@@ -5264,7 +5213,7 @@
           ],
           "rect": [
             671,
-            827,
+            825,
             736,
             8
           ],
@@ -5342,7 +5291,7 @@
           ],
           "rect": [
             1415,
-            738,
+            736,
             20,
             20
           ],
@@ -5351,7 +5300,7 @@
           "attrs": {
             "type": "button",
             "data-testid": "holiday-frost-dismiss-button",
-            "data-tooltip-id": ":rc3:",
+            "data-tooltip-id": ":r5h:",
             "aria-label": "Hide Seasonal Touches",
             "class": "absolute z-[3] flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-sm transition-[opacity,background-color] duration-150 hover:bg-secondary hover:text-foreground focus:pointer-events-auto focus:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring pointer-events-auto can-hover:pointer-events-none can-hover:opacity-0",
             "style": "top: var(--snow-dismiss-top, -97px); right: -12px;"
@@ -5369,7 +5318,7 @@
             "padding": "0px",
             "margin": "0px",
             "color": "rgb(135, 136, 143)",
-            "backgroundColor": "oklab(0.18856 0.00217357 -0.00774932 / 0.9)",
+            "backgroundColor": "oklab(0.193056 0.00216395 -0.00770137 / 0.594)",
             "backgroundImage": "none",
             "borderTop": "1px solid rgba(255, 255, 255, 0.06)",
             "borderRight": "1px solid rgba(255, 255, 255, 0.06)",
@@ -5396,7 +5345,7 @@
           "classList": [],
           "rect": [
             1419,
-            742,
+            740,
             12,
             12
           ],
@@ -5450,7 +5399,7 @@
           "classList": [],
           "rect": [
             1421.83,
-            744.83,
+            742.83,
             6.34,
             6.34
           ],
@@ -5504,7 +5453,7 @@
           ],
           "rect": [
             655,
-            835,
+            833,
             768,
             36
           ],
@@ -5558,7 +5507,7 @@
           ],
           "rect": [
             655,
-            835,
+            833,
             768,
             36
           ],
@@ -5609,7 +5558,7 @@
           ],
           "rect": [
             655,
-            835,
+            833,
             768,
             36
           ],
@@ -5670,7 +5619,7 @@
           ],
           "rect": [
             655,
-            835,
+            833,
             768,
             36
           ],
@@ -5726,7 +5675,7 @@
           ],
           "rect": [
             659,
-            839,
+            837,
             756,
             28
           ],
@@ -5778,7 +5727,7 @@
           ],
           "rect": [
             659,
-            839,
+            837,
             284.13,
             28
           ],
@@ -5833,7 +5782,7 @@
           ],
           "rect": [
             659,
-            839,
+            837,
             284.13,
             28
           ],
@@ -5887,7 +5836,7 @@
           ],
           "rect": [
             659,
-            839,
+            837,
             143.66,
             28
           ],
@@ -5929,7 +5878,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rcc:",
+          "id": "base-ui-:r5q:",
           "testid": "project-selector-trigger",
           "role": null,
           "ariaLabel": "Select project, current: cantseegravity",
@@ -5967,7 +5916,7 @@
           ],
           "rect": [
             659,
-            839,
+            837,
             143.66,
             28
           ],
@@ -5976,13 +5925,13 @@
           "attrs": {
             "class": "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary py-1 text-base rounded-full gap-1 pl-2 pr-1.5 max-w-[300px] w-fit min-w-0 select-none font-normal text-foreground hover:text-foreground",
             "aria-label": "Select project, current: cantseegravity",
-            "data-tooltip-id": ":rc8:",
+            "data-tooltip-id": ":r5m:",
             "data-testid": "project-selector-trigger",
             "data-project-selection": "project",
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rcc:",
+            "id": "base-ui-:r5q:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -6030,7 +5979,7 @@
           ],
           "rect": [
             667,
-            845,
+            843,
             16,
             16
           ],
@@ -6079,7 +6028,7 @@
           "classList": [],
           "rect": [
             667,
-            845,
+            843,
             16,
             16
           ],
@@ -6135,7 +6084,7 @@
           "classList": [],
           "rect": [
             668.67,
-            848,
+            846,
             12.67,
             10
           ],
@@ -6188,7 +6137,7 @@
           ],
           "rect": [
             687,
-            843,
+            841,
             93.66,
             20
           ],
@@ -6237,7 +6186,7 @@
           "classList": [],
           "rect": [
             782.66,
-            846,
+            844,
             14,
             14
           ],
@@ -6292,7 +6241,7 @@
           "classList": [],
           "rect": [
             786.54,
-            851.05,
+            849.05,
             6.23,
             3.51
           ],
@@ -6399,7 +6348,7 @@
           ],
           "rect": [
             804.66,
-            839,
+            837,
             138.47,
             28
           ],
@@ -6453,7 +6402,7 @@
           ],
           "rect": [
             804.66,
-            839,
+            837,
             138.47,
             28
           ],
@@ -6495,7 +6444,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rdp:",
+          "id": "base-ui-:r77:",
           "testid": "environment-selector-trigger",
           "role": null,
           "ariaLabel": "Select Environment",
@@ -6537,7 +6486,7 @@
           ],
           "rect": [
             804.66,
-            839,
+            837,
             138.47,
             28
           ],
@@ -6546,12 +6495,12 @@
           "attrs": {
             "class": "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary w-fit min-w-0 h-6 px-1 gap-0.5 font-normal hover:!bg-transparent rounded-full flex items-center text-sm group-data-[scope-size=base]/scope:h-7 group-data-[scope-size=base]/scope:text-base text-muted-foreground hover:text-foreground cursor-pointer popover-trigger-element",
             "aria-label": "Select Environment",
-            "data-tooltip-id": ":rdn:",
+            "data-tooltip-id": ":r75:",
             "type": "button",
             "data-testid": "environment-selector-trigger",
             "tabindex": "0",
             "data-base-ui-click-trigger": "",
-            "id": "base-ui-:rdp:",
+            "id": "base-ui-:r77:",
             "aria-haspopup": "dialog",
             "aria-expanded": "false"
           },
@@ -6595,7 +6544,7 @@
           "classList": [],
           "rect": [
             808.66,
-            846,
+            844,
             14,
             14
           ],
@@ -6650,7 +6599,7 @@
           "classList": [],
           "rect": [
             809.46,
-            848.18,
+            846.18,
             12.38,
             9.63
           ],
@@ -6704,7 +6653,7 @@
           ],
           "rect": [
             824.66,
-            843,
+            841,
             98.47,
             20
           ],
@@ -6753,7 +6702,7 @@
           "classList": [],
           "rect": [
             925.13,
-            846,
+            844,
             14,
             14
           ],
@@ -6808,7 +6757,7 @@
           "classList": [],
           "rect": [
             929.01,
-            851.05,
+            849.05,
             6.23,
             3.51
           ],
@@ -6867,12 +6816,12 @@
           ],
           "rect": [
             655,
-            871,
+            869,
             768,
-            80
+            82
           ],
           "visible": true,
-          "text": "Ask anything, @ to mention, / for actions Orchestrator Gemini Neon Medium Turbo",
+          "text": "Ask anything, @ to mention, / for actions No Model Selected Turbo",
           "attrs": {
             "data-chat-mention-drop-target": "",
             "class": "surface-composer-card relative z-[1] flex flex-col gap-0 p-1 rounded-[calc(theme(borderRadius.2xl)-1px)] bg-card"
@@ -6885,20 +6834,20 @@
             "justifyContent": "normal",
             "gap": "0px",
             "width": "768px",
-            "height": "80px",
+            "height": "82px",
             "minHeight": "auto",
             "padding": "4px",
             "margin": "0px",
             "color": "rgb(255, 255, 255)",
-            "backgroundColor": "rgb(21, 21, 26)",
+            "backgroundColor": "color(srgb 0.0392157 0.0392157 0.0470588 / 0.72)",
             "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
+            "borderTop": "1px solid rgba(255, 255, 255, 0.14)",
+            "borderRight": "1px solid rgba(255, 255, 255, 0.14)",
+            "borderBottom": "1px solid rgba(255, 255, 255, 0.14)",
+            "borderLeft": "1px solid rgba(255, 255, 255, 0.14)",
             "borderRadius": "20px",
-            "boxShadow": "rgba(255, 255, 255, 0.08) 0px 1px 0px 0px inset, rgba(255, 255, 255, 0.075) 0px 0px 0px 1px, rgba(0, 0, 0, 0.275) 0px 3px 10px -2px, rgba(0, 0, 0, 0.224) 0px 1px 3px 0px",
-            "backdropFilter": "none",
+            "boxShadow": "rgba(0, 0, 0, 0.16) 0px 8px 28px 0px",
+            "backdropFilter": "blur(10px)",
             "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
             "fontSize": "14px",
             "fontWeight": "350",
@@ -6923,9 +6872,9 @@
             "rounded-[inherit]"
           ],
           "rect": [
-            655,
-            871,
-            768,
+            656,
+            870,
+            766,
             80
           ],
           "visible": true,
@@ -6942,7 +6891,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "768px",
+            "width": "766px",
             "height": "80px",
             "minHeight": "0px",
             "padding": "0px",
@@ -6979,18 +6928,18 @@
             "block"
           ],
           "rect": [
-            655,
-            871,
-            768,
+            656,
+            870,
+            766,
             80
           ],
           "visible": true,
           "text": "",
           "attrs": {
             "class": "absolute left-0 top-0 block",
-            "width": "768",
+            "width": "766",
             "height": "80",
-            "style": "opacity: 1; width: 768px; height: 80px;"
+            "style": "opacity: 1; width: 766px; height: 80px;"
           },
           "style": {
             "display": "block",
@@ -6999,7 +6948,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "768px",
+            "width": "766px",
             "height": "80px",
             "minHeight": "0px",
             "padding": "0px",
@@ -7034,9 +6983,9 @@
             "w-full"
           ],
           "rect": [
-            659,
-            875,
-            760,
+            660,
+            874,
+            758,
             40
           ],
           "visible": true,
@@ -7051,7 +7000,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "760px",
+            "width": "758px",
             "height": "40px",
             "minHeight": "auto",
             "padding": "0px",
@@ -7089,9 +7038,9 @@
             "duration-10"
           ],
           "rect": [
-            659,
-            875,
-            760,
+            660,
+            874,
+            758,
             40
           ],
           "visible": true,
@@ -7106,7 +7055,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "760px",
+            "width": "758px",
             "height": "40px",
             "minHeight": "0px",
             "padding": "0px",
@@ -7142,9 +7091,9 @@
             "[&_:not(.select-none,.select-none_*,img,video)]:[-webkit-touch-callout:default]"
           ],
           "rect": [
-            659,
-            875,
-            760,
+            660,
+            874,
+            758,
             40
           ],
           "visible": true,
@@ -7159,7 +7108,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "760px",
+            "width": "758px",
             "height": "40px",
             "minHeight": "0px",
             "padding": "0px",
@@ -7194,9 +7143,9 @@
             "w-full"
           ],
           "rect": [
-            659,
-            875,
-            760,
+            660,
+            874,
+            758,
             40
           ],
           "visible": true,
@@ -7211,7 +7160,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "760px",
+            "width": "758px",
             "height": "40px",
             "minHeight": "0px",
             "padding": "0px",
@@ -7264,9 +7213,9 @@
             "[&_ul.ul2]:list-[square]"
           ],
           "rect": [
-            659,
-            875,
-            760,
+            660,
+            874,
+            758,
             40
           ],
           "visible": true,
@@ -7292,7 +7241,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "760px",
+            "width": "758px",
             "height": "40px",
             "minHeight": "0px",
             "padding": "8px",
@@ -7338,9 +7287,9 @@
             "opacity-60"
           ],
           "rect": [
-            667,
-            883,
-            744,
+            668,
+            882,
+            742,
             24
           ],
           "visible": true,
@@ -7356,7 +7305,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "744px",
+            "width": "742px",
             "height": "24px",
             "minHeight": "0px",
             "padding": "0px",
@@ -7397,13 +7346,13 @@
             "p-0.5"
           ],
           "rect": [
-            659,
-            915,
-            760,
+            660,
+            914,
+            758,
             32
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium Turbo",
+          "text": "No Model Selected Turbo",
           "attrs": {
             "data-agent-composer-root": "",
             "class": "agy-composer-footer @container/input-footer flex w-full items-center justify-between gap-1 p-0.5"
@@ -7415,7 +7364,7 @@
             "alignItems": "center",
             "justifyContent": "space-between",
             "gap": "4px",
-            "width": "760px",
+            "width": "758px",
             "height": "32px",
             "minHeight": "auto",
             "padding": "2px",
@@ -7453,13 +7402,13 @@
             "gap-0"
           ],
           "rect": [
-            661,
-            917,
-            643.33,
+            662,
+            916,
+            641.33,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "flex min-w-0 flex-1 items-center gap-0"
           },
@@ -7470,7 +7419,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "0px",
-            "width": "643.328px",
+            "width": "641.328px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -7496,7 +7445,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rco:",
+          "id": "base-ui-:r66:",
           "testid": "add-context-button",
           "role": null,
           "ariaLabel": "Add Context",
@@ -7508,8 +7457,8 @@
             "cursor-pointer"
           ],
           "rect": [
-            661,
-            917,
+            662,
+            916,
             28,
             28
           ],
@@ -7518,12 +7467,12 @@
           "attrs": {
             "aria-label": "Add Context",
             "data-testid": "add-context-button",
-            "data-tooltip-id": ":rck:",
+            "data-tooltip-id": ":r62:",
             "class": "p-1.5 rounded-full text-secondary-foreground hover:bg-secondary cursor-pointer",
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rco:",
+            "id": "base-ui-:r66:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -7566,8 +7515,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            667,
-            923,
+            668,
+            922,
             16,
             16
           ],
@@ -7621,8 +7570,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            670.67,
-            926.67,
+            671.67,
+            925.67,
             8.67,
             8.67
           ],
@@ -7728,13 +7677,13 @@
             "min-w-0"
           ],
           "rect": [
-            689,
-            917,
-            227.69,
+            690,
+            916,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "flex items-center gap-0 min-w-0"
           },
@@ -7745,7 +7694,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "0px",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -7782,13 +7731,13 @@
             "min-w-0"
           ],
           "rect": [
-            689,
-            917,
-            227.69,
+            690,
+            916,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "flex items-center gap-1 min-w-0"
           },
@@ -7799,7 +7748,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "4px",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -7834,13 +7783,13 @@
             "no-focus-agent-input"
           ],
           "rect": [
-            689,
-            917,
-            227.69,
+            690,
+            916,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "min-w-0 no-focus-agent-input"
           },
@@ -7851,7 +7800,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "auto",
             "padding": "0px",
@@ -7885,13 +7834,13 @@
             "min-w-0"
           ],
           "rect": [
-            689,
-            917,
-            227.69,
+            690,
+            916,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "class": "min-w-0"
           },
@@ -7902,7 +7851,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "0px",
             "padding": "0px",
@@ -7928,10 +7877,10 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rct:",
+          "id": "base-ui-:r6b:",
           "testid": "model-selector-trigger",
           "role": null,
-          "ariaLabel": "Select model, current: Orchestrator Gemini Neon Medium",
+          "ariaLabel": "Select model, current: No Model Selected",
           "classList": [
             "flex",
             "cursor-pointer",
@@ -7955,24 +7904,24 @@
             "max-w-full"
           ],
           "rect": [
-            689,
-            917,
-            227.69,
+            690,
+            916,
+            136.34,
             28
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "type": "button",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rct:",
+            "id": "base-ui-:r6b:",
             "data-no-drag": "",
-            "data-model-selected": "true",
+            "data-model-selected": "false",
             "data-testid": "model-selector-trigger",
-            "data-model-label": "Orchestrator Gemini Neon Medium",
-            "data-tooltip-id": ":rd0:",
-            "aria-label": "Select model, current: Orchestrator Gemini Neon Medium",
+            "data-model-label": "No Model Selected",
+            "data-tooltip-id": ":r6e:",
+            "aria-label": "Select model, current: No Model Selected",
             "class": "flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors min-w-0 max-w-full",
             "aria-expanded": "false"
           },
@@ -7983,7 +7932,7 @@
             "alignItems": "center",
             "justifyContent": "normal",
             "gap": "4px",
-            "width": "227.688px",
+            "width": "136.344px",
             "height": "28px",
             "minHeight": "0px",
             "padding": "0px 4px 0px 8px",
@@ -8022,13 +7971,13 @@
             "supports-[text-box:trim-both_cap_alphabetic]:my-[max(0px,calc((1lh-1cap)/2))]"
           ],
           "rect": [
-            697,
-            926.7,
-            197.69,
+            698,
+            925.7,
+            106.34,
             8.59
           ],
           "visible": true,
-          "text": "Orchestrator Gemini Neon Medium",
+          "text": "No Model Selected",
           "attrs": {
             "data-testid": "model-selector-trigger-label",
             "class": "min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap supports-[text-box:trim-both_cap_alphabetic]:[text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:my-[max(0px,calc((1lh-1cap)/2))]"
@@ -8040,7 +7989,7 @@
             "alignItems": "normal",
             "justifyContent": "normal",
             "gap": "normal",
-            "width": "197.688px",
+            "width": "106.344px",
             "height": "8.59375px",
             "minHeight": "auto",
             "padding": "0px",
@@ -8065,57 +8014,6 @@
           }
         },
         {
-          "tag": "span",
-          "id": null,
-          "testid": null,
-          "role": null,
-          "ariaLabel": null,
-          "classList": [
-            "opacity-70"
-          ],
-          "rect": [
-            769.66,
-            923.3,
-            125.03,
-            15
-          ],
-          "visible": true,
-          "text": "Gemini Neon Medium",
-          "attrs": {
-            "class": "opacity-70"
-          },
-          "style": {
-            "display": "inline",
-            "position": "static",
-            "flexDirection": "row",
-            "alignItems": "normal",
-            "justifyContent": "normal",
-            "gap": "normal",
-            "width": "auto",
-            "height": "auto",
-            "minHeight": "0px",
-            "padding": "0px",
-            "margin": "0px",
-            "color": "rgb(188, 189, 198)",
-            "backgroundColor": "rgba(0, 0, 0, 0)",
-            "backgroundImage": "none",
-            "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderBottom": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderLeft": "0px solid rgba(255, 255, 255, 0.06)",
-            "borderRadius": "0px",
-            "boxShadow": "none",
-            "backdropFilter": "none",
-            "fontFamily": "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-            "fontSize": "12px",
-            "fontWeight": "350",
-            "lineHeight": "16px",
-            "opacity": "0.7",
-            "overflow": "visible",
-            "zIndex": "auto"
-          }
-        },
-        {
           "tag": "svg",
           "id": null,
           "testid": null,
@@ -8123,8 +8021,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            898.69,
-            924,
+            808.34,
+            923,
             14,
             14
           ],
@@ -8178,8 +8076,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            902.57,
-            929.05,
+            812.23,
+            928.05,
             6.23,
             3.51
           ],
@@ -8232,8 +8130,8 @@
             "gap-0.5"
           ],
           "rect": [
-            1308.33,
-            917,
+            1307.33,
+            916,
             108.67,
             28
           ],
@@ -8275,7 +8173,7 @@
         },
         {
           "tag": "button",
-          "id": "base-ui-:rdb:",
+          "id": "base-ui-:r6p:",
           "testid": "permissions-selector-trigger",
           "role": null,
           "ariaLabel": "Agent permissions preset selector, current: Turbo",
@@ -8306,8 +8204,8 @@
             "@max-[400px]/input-footer:!p-1.5"
           ],
           "rect": [
-            1308.33,
-            917,
+            1307.33,
+            916,
             78.67,
             28
           ],
@@ -8316,12 +8214,12 @@
           "attrs": {
             "type": "button",
             "data-testid": "permissions-selector-trigger",
-            "data-tooltip-id": ":rd5:",
+            "data-tooltip-id": ":r6j:",
             "aria-label": "Agent permissions preset selector, current: Turbo",
             "class": "flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>svg:first-child)]:pl-1.5 [&:has(>.google-symbols:first-child)]:pl-1.5 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors shrink-0 whitespace-nowrap @max-[400px]/input-footer:w-7 @max-[400px]/input-footer:pointer-coarse:w-9 @max-[400px]/input-footer:justify-center @max-[400px]/input-footer:!p-1.5",
             "tabindex": "0",
             "aria-haspopup": "menu",
-            "id": "base-ui-:rdb:",
+            "id": "base-ui-:r6p:",
             "data-no-drag": "",
             "aria-expanded": "false"
           },
@@ -8364,8 +8262,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1314.33,
-            924,
+            1313.33,
+            923,
             14,
             14
           ],
@@ -8419,8 +8317,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1316.95,
-            925.48,
+            1315.95,
+            924.48,
             8.75,
             11.05
           ],
@@ -8472,8 +8370,8 @@
             "supports-[text-box:trim-both_cap_alphabetic]:my-[max(0px,calc((1lh-1cap)/2))]"
           ],
           "rect": [
-            1332.33,
-            926.7,
+            1331.33,
+            925.7,
             32.67,
             8.59
           ],
@@ -8521,8 +8419,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1369,
-            924,
+            1368,
+            923,
             14,
             14
           ],
@@ -8576,8 +8474,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1372.89,
-            929.05,
+            1371.89,
+            928.05,
             6.23,
             3.51
           ],
@@ -8629,8 +8527,8 @@
             "gap-1.5"
           ],
           "rect": [
-            1389,
-            917,
+            1388,
+            916,
             28,
             28
           ],
@@ -8681,8 +8579,8 @@
             "[&_:not(.select-none,.select-none_*,img,video)]:[-webkit-touch-callout:default]"
           ],
           "rect": [
-            1389,
-            917,
+            1388,
+            916,
             28,
             28
           ],
@@ -8744,8 +8642,8 @@
             "cursor-not-allowed"
           ],
           "rect": [
-            1389,
-            917,
+            1388,
+            916,
             28,
             28
           ],
@@ -8798,8 +8696,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1395,
-            923,
+            1394,
+            922,
             16,
             16
           ],
@@ -8853,8 +8751,8 @@
           "ariaLabel": null,
           "classList": [],
           "rect": [
-            1398,
-            926,
+            1397,
+            925,
             10,
             10
           ],

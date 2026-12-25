@@ -599,7 +599,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		119u, 118u, "div", "side-panel-tab-strip-scroller",
 		"flex items-center overflow-x-auto select-none scrollbar-none min-w-0 gap-px py-1", "",
-		1836.00f, 39.50f, 0.00f, 32.00f, 0, 0
+		1836.00f, 37.50f, 0.00f, 36.00f, 0, 0
 	},
 	{
 		120u, CSG_SHELL_NODE_ROOT, "div", "csg-remote-trust-dialog",
@@ -644,7 +644,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		128u, 93u, "div", "aux-pane-overview",
 		"", "Overview pane ready",
-		1830.00f, 76.00f, 24.00f, 899.00f, 0, 0
+		1830.00f, 76.00f, 48.00f, 899.00f, 0, 0
 	},
 	{
 		129u, 93u, "div", "aux-browser-pane",
@@ -929,6 +929,26 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		185u, 179u, "button", "sidecar-new-button",
 		"", "New",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		186u, CSG_SHELL_NODE_HOME_SURFACE, "div", "agy-split-drop-overlay",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		187u, CSG_SHELL_NODE_HOME_SURFACE, "div", "csg-split-stage",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		188u, 187u, "div", "csg-split-primary",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		189u, 187u, "div", "csg-split-pane",
+		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	}
 };

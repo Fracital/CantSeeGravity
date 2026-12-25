@@ -16,7 +16,6 @@ const MOD_JS_FILES = [
   "themePresets.js",
   "backgrounds.js",
   "tabStrip.js",
-  "live.js",
 ];
 
 const SHIM_SCRIPT = `(() => {

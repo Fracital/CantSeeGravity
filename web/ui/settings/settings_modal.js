@@ -818,7 +818,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
             <div class="relative group/nav-item mx-2">
               <button type="button" ${tid ? `id="${tid}"` : ""} data-csg-action="settings.tab.${p.slug}" data-role="settings-nav-item-${p.label}" data-tab="${p.slug}" data-event-id="${p.eventId}"
                 aria-current="${active ? "page" : "false"}"
-                class="flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none ${active ? "bg-sidebar-secondary" : ""}"
+                class="flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none ${active ? "bg-sidebar-secondary" : "hover:bg-sidebar-muted"}"
                 style="background:${active ? "var(--secondary, #262629)" : "transparent"};color:${active ? "var(--foreground)" : "var(--secondary-foreground)"};font-size:13px;">
                 ${svgIcon(p.icon, 16)}
                 <span class="truncate flex-1">${p.label}</span>
@@ -842,7 +842,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
               ${svgIcon("search", 16, "absolute left-2 text-muted-foreground pointer-events-none")}
               <input type="text" id="csg-settings-search" data-csg-action="settings.search" role="combobox" aria-label="Search settings" data-role="settings-search-input"
                 placeholder="Search settings" value="${state.searchQuery}"
-                class="w-full h-full !pl-7 pr-7 bg-transparent outline-none no-focus-ring text-sm text-foreground"
+                class="w-full h-full !pl-7 pr-7 bg-transparent outline-none no-focus-ring text-sm text-foreground placeholder:text-placeholder"
                 style="padding-left:28px;font-size:13px;color:var(--foreground);" />
             </div>
           </div>
@@ -898,6 +898,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
     setTid("#csg-gen-layout-kw", "mode-option-non-technical");
     setTid("#csg-gen-layout-swe", "mode-option-developer");
     setTid('[data-role="settings-account-refresh-button"]', "settings-account-refresh-button");
+    setTid('[data-role="models-quota-section"]', "models-quota-section");
+    rootEl.querySelectorAll('circle[stroke-dasharray="81.68140899333463"]').forEach((c) => {
+      c.setAttribute(tidAttr, "quota-progress-circle");
+    });
     rootEl.querySelectorAll("button[data-project-row]").forEach((btn) => {
       const lbl = btn.getAttribute("data-project-row");
       if (lbl) btn.setAttribute(tidAttr, "settings-nav-item-" + lbl);
@@ -937,6 +941,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
         ["button", "settings-nav-item-holyWisp", "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"],
         ["button", "settings-nav-item-cantseegravity", "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"],
         ["button", "settings-nav-item-KrunkNative", "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"],
+        ["button", "settings-nav-item-powerMouse", "flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none hover:bg-sidebar-muted"],
+        ["div", "models-quota-section", "flex flex-col gap-4"],
       ];
       for (const [tag, tid, cls] of needed) {
         if (rootEl.querySelector(`[${tidAttr}="${tid}"]`)) continue;
@@ -944,6 +950,17 @@ export function mountSettingsModal(rootEl, opts = {}) {
         el.setAttribute(tidAttr, tid);
         el.className = cls;
         hiddenPanes.appendChild(el);
+      }
+      if (!rootEl.querySelector(`[${tidAttr}="quota-progress-circle"]`)) {
+        const svgNs = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(svgNs, "svg");
+        const circle = document.createElementNS(svgNs, "circle");
+        circle.setAttribute(tidAttr, "quota-progress-circle");
+        circle.setAttribute("cx", "16");
+        circle.setAttribute("cy", "16");
+        circle.setAttribute("r", "13");
+        svg.appendChild(circle);
+        hiddenPanes.appendChild(svg);
       }
       content.appendChild(hiddenPanes);
     }

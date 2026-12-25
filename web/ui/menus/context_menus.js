@@ -27,6 +27,31 @@ export const CLS_CTX_ITEM =
 export const CLS_CTX_SUBMENU_TRIGGER = CLS_CTX_ITEM + " justify-between";
 export const CLS_CTX_SEP = "h-px my-1 bg-border -mx-1";
 
+export const CLS_DROPDOWN_ITEM =
+  "agy-overlay-item group w-full pr-2 pl-2 " +
+  "[&:has(>svg:first-child)]:pl-1.5 [&:has(>[data-icon]:first-child)]:pl-1.5 " +
+  "[&:has(>.material-symbols-outlined:first-child)]:pl-1.5 " +
+  "text-left text-compact cursor-pointer data-[disabled]:cursor-not-allowed " +
+  "outline-none no-focus-ring transition-colors select-none flex items-center " +
+  "rounded-md pointer-coarse:min-h-11 data-[disabled]:opacity-50 py-1 gap-1.5 " +
+  "focus:bg-secondary focus:text-foreground " +
+  "data-[highlighted]:bg-secondary data-[highlighted]:text-foreground " +
+  "text-secondary-foreground";
+
+export const CLS_DROPDOWN_SUBMENU_TRIGGER =
+  "agy-overlay-item group w-full pr-2 pl-2 " +
+  "[&:has(>svg:first-child)]:pl-1.5 [&:has(>[data-icon]:first-child)]:pl-1.5 " +
+  "[&:has(>.material-symbols-outlined:first-child)]:pl-1.5 " +
+  "text-left text-compact cursor-pointer data-[disabled]:cursor-not-allowed " +
+  "outline-none no-focus-ring transition-colors select-none flex items-center " +
+  "rounded-md pointer-coarse:min-h-11 data-[disabled]:opacity-50 py-1 gap-1.5 " +
+  "focus:bg-secondary focus:text-foreground " +
+  "data-[highlighted]:bg-secondary data-[highlighted]:text-foreground " +
+  "[&:has(>span:first-child>svg:first-child)]:pl-1.5 " +
+  "[&:has(>span:first-child>[data-icon]:first-child)]:pl-1.5 " +
+  "[&:has(>span:first-child>.material-symbols-outlined:first-child)]:pl-1.5 " +
+  "text-secondary-foreground justify-between";
+
 export const CONVERSATION_CONTEXT_MENU = Object.freeze({
   id: "conversation_context_menu",
   title: "Conversation Actions",
@@ -123,6 +148,10 @@ export const TITLEBAR_MORE_MENU = Object.freeze({
     "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border " +
     "shadow-md outline-none no-focus-ring min-w-[160px] scrollbar-none flex flex-col " +
     "animate-slideIn origin-[var(--transform-origin)] p-1 gap-px min-w-[180px]",
+  itemCls: CLS_DROPDOWN_ITEM,
+  submenuTriggerCls: CLS_DROPDOWN_SUBMENU_TRIGGER,
+  sepCls: "h-px bg-border my-1 -mx-1",
+  dropdownStyle: true,
   panelRect: Object.freeze({ x: 1577, y: 38, w: 180, h: 256 }),
   zIndex: MENU_Z_INDEX,
   items: Object.freeze([
@@ -573,7 +602,7 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       sep.setAttribute("data-orientation", "horizontal");
       sep.setAttribute("role", "separator");
       sep.setAttribute("aria-orientation", "horizontal");
-      sep.className = CLS_CTX_SEP;
+      sep.className = def.sepCls || CLS_CTX_SEP;
       popup.appendChild(sep);
       continue;
     }
@@ -591,7 +620,9 @@ function buildVerbatimMenuPopup(def, opts = {}) {
     row.setAttribute("role", item.role || "menuitem");
     row.setAttribute("tabindex", "-1");
     if (item.testid) row.setAttribute(TESTID_ATTR, item.testid);
-    row.className = item.hasSubmenu ? CLS_CTX_SUBMENU_TRIGGER : CLS_CTX_ITEM;
+    const itemCls = def.itemCls || CLS_CTX_ITEM;
+    const subCls = def.submenuTriggerCls || CLS_CTX_SUBMENU_TRIGGER;
+    row.className = item.hasSubmenu ? subCls : itemCls;
     row.dataset.itemId = item.id;
     if (item.disabled) {
       row.setAttribute("aria-disabled", "true");
@@ -604,21 +635,45 @@ function buildVerbatimMenuPopup(def, opts = {}) {
     if (item.hasSubmenu) {
       row.setAttribute("aria-haspopup", "menu");
       row.setAttribute("aria-expanded", "false");
-      const left = document.createElement("div");
-      left.className = "flex items-center gap-1.5 min-w-0";
-      const ic = makeVerbatimIconSpan(item.iconId);
-      if (ic) left.appendChild(ic);
-      const lbl = document.createElement("span");
-      lbl.className = "truncate";
-      lbl.textContent = item.label || "";
-      left.appendChild(lbl);
-      row.appendChild(left);
-      if (MENU_ICONS.chevron_right_16) {
-        row.insertAdjacentHTML("beforeend", MENU_ICONS.chevron_right_16);
+      if (def.dropdownStyle) {
+        const left = document.createElement("span");
+        left.className = "flex items-center gap-1.5 min-w-0 flex-1 truncate";
+        if (item.iconId && MENU_ICONS[item.iconId]) {
+          left.insertAdjacentHTML("beforeend", MENU_ICONS[item.iconId]);
+        }
+        const lbl = document.createElement("span");
+        lbl.textContent = item.label || "";
+        left.appendChild(lbl);
+        row.appendChild(left);
+        if (MENU_ICONS.chevron_right) {
+          const chWrap = document.createElement("span");
+          chWrap.className = "flex shrink-0 pl-1 opacity-50";
+          chWrap.innerHTML = MENU_ICONS.chevron_right;
+          row.appendChild(chWrap);
+        }
+      } else {
+        const left = document.createElement("div");
+        left.className = "flex items-center gap-1.5 min-w-0";
+        const ic = makeVerbatimIconSpan(item.iconId);
+        if (ic) left.appendChild(ic);
+        const lbl = document.createElement("span");
+        lbl.className = "truncate";
+        lbl.textContent = item.label || "";
+        left.appendChild(lbl);
+        row.appendChild(left);
+        if (MENU_ICONS.chevron_right_16) {
+          row.insertAdjacentHTML("beforeend", MENU_ICONS.chevron_right_16);
+        }
       }
     } else {
-      const ic = makeVerbatimIconSpan(item.iconId);
-      if (ic) row.appendChild(ic);
+      if (def.dropdownStyle) {
+        if (item.iconId && MENU_ICONS[item.iconId]) {
+          row.insertAdjacentHTML("beforeend", MENU_ICONS[item.iconId]);
+        }
+      } else {
+        const ic = makeVerbatimIconSpan(item.iconId);
+        if (ic) row.appendChild(ic);
+      }
       const lbl = document.createElement("span");
       lbl.className = "truncate";
       lbl.textContent = item.label || "";

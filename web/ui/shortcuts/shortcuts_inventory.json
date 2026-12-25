@@ -237,7 +237,7 @@
       "disableInWeb": false,
       "useCapture": false,
       "hideFromCommandPalette": false,
-      "dispatchTarget": "route:/terminal-standalone",
+      "dispatchTarget": "action:toggleBottomPane",
       "source": "parity/reverse/bundles/main.js",
       "locator": "jra@2114629, sk@2119197, ygf@15030962"
     },
@@ -483,7 +483,7 @@
       "disableInWeb": false,
       "useCapture": false,
       "hideFromCommandPalette": false,
-      "dispatchTarget": "route:/terminal-standalone",
+      "dispatchTarget": "action:createSplitTerminal",
       "source": "parity/reverse/bundles/main.js",
       "locator": "jra@2114629, sk@2119197, ygf@15030962"
     },
@@ -559,7 +559,7 @@
       "disableInWeb": false,
       "useCapture": false,
       "hideFromCommandPalette": false,
-      "dispatchTarget": "route:/terminal-standalone",
+      "dispatchTarget": "action:openNewTerminalTab",
       "source": "parity/reverse/bundles/main.js",
       "locator": "jra@2114629, sk@2119197, ygf@15030962"
     },
@@ -879,8 +879,8 @@
         "Ctrl++"
       ],
       "macOS": [
-        "⌘=",
-        "⌘+"
+        "\u2318=",
+        "\u2318+"
       ],
       "disableInWeb": true,
       "useCapture": false,
@@ -900,7 +900,7 @@
         "Ctrl+-"
       ],
       "macOS": [
-        "⌘-"
+        "\u2318-"
       ],
       "disableInWeb": true,
       "useCapture": false,
@@ -920,7 +920,7 @@
         "Ctrl+0"
       ],
       "macOS": [
-        "⌘0"
+        "\u23180"
       ],
       "disableInWeb": true,
       "useCapture": false,

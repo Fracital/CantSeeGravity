@@ -243,7 +243,7 @@ const SCOPE_MAP = {
 
 /* Dispatch target mapping using parity/reverse/js_analysis/routes.json and ipc: channels */
 const TARGET_MAP = {
-  toggleBottomPane: "route:/terminal-standalone",
+  toggleBottomPane: "action:toggleBottomPane",
   openNewWindow: "ipc:menu:new-window",
   "settings.open": "route:/settings",
   "settings.search": "route:/settings?search=1",

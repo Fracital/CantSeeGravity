@@ -118,6 +118,125 @@ export function renderBackgroundTaskRowHtml(task) {
   );
 }
 
+export function renderGoalRowHtml(goal) {
+  const id = escapeHtml(goal.id || "goal");
+  const title = escapeHtml(goal.title || goal.name || goal.summary || id);
+  const done = goal.status === "done" || goal.status === "completed" || goal.completed === true;
+  return (
+    `<div data-goal-id="${id}" class="${ROW_CLASS} text-xs">` +
+    `<span class="w-1.5 h-1.5 rounded-full shrink-0 ${done ? "bg-green-500" : "bg-primary"}"></span>` +
+    `<span class="truncate flex-1 min-w-0">${title}</span>` +
+    (goal.status ? `<span class="text-muted-foreground shrink-0">${escapeHtml(goal.status)}</span>` : "") +
+    "</div>"
+  );
+}
+
+export function renderArtifactRowHtml(art) {
+  const id = escapeHtml(art.id || art.uri || art.path || "artifact");
+  const title = escapeHtml(art.title || art.name || art.displayName || id);
+  const uri = escapeHtml(art.uri || art.path || "");
+  return (
+    `<button type="button" data-artifact-id="${id}" data-artifact-uri="${uri}" class="${ROW_CLASS} text-xs">` +
+    SVG_FILES +
+    `<span class="truncate flex-1 min-w-0">${title}</span>` +
+    "</button>"
+  );
+}
+
+export function openAuxSidePanel(tab, { remoteBase = "https://cantseegravity.env.int.eli.gift", conversationId = "" } = {}) {
+  if (typeof document === "undefined") return false;
+  if (document.body) document.body.dataset.auxOpen = "true";
+  const auxToggleBtn = document.getElementById("toggle-aux-sidebar");
+  if (auxToggleBtn) auxToggleBtn.setAttribute("aria-expanded", "true");
+  const auxHost = document.querySelector("[data-aux-pane-open]");
+  if (auxHost) {
+    auxHost.setAttribute("data-aux-pane-open", "true");
+    auxHost.setAttribute("data-side-panel-open", "true");
+  }
+  const tabBtn =
+    document.querySelector(`#side-panel-tab-strip-scroller button[data-aux-tab="${tab}"]`) ||
+    document.querySelector(`[data-aux-tab="${tab}"]`);
+  if (tabBtn && typeof tabBtn.click === "function") {
+    tabBtn.click();
+    return true;
+  }
+  const auxSlot = document.getElementById("csg-slot-aux");
+  if (!auxSlot) return false;
+  if (tab === "Files") {
+    auxSlot.innerHTML =
+      '<div class="flex flex-col h-full w-full overflow-y-auto p-3 gap-2 text-sm">' +
+      '<div class="flex items-center justify-between"><span class="font-medium text-foreground">Workspace Files</span>' +
+      '<span class="text-xs text-muted-foreground" data-aux-files-status>Loading...</span></div>' +
+      '<div class="flex flex-col gap-0.5" data-aux-files-list></div></div>';
+    const listEl = auxSlot.querySelector("[data-aux-files-list]");
+    const statusEl = auxSlot.querySelector("[data-aux-files-status]");
+    if (typeof fetch === "function" && listEl) {
+      const qs = conversationId ? `?id=${encodeURIComponent(conversationId)}` : "";
+      fetch(`${remoteBase}/api/files${qs}`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : fetch(`${remoteBase}/api/diff${qs}`, { credentials: "include" }).then((d) => (d.ok ? d.json() : null))))
+        .then((data) => {
+          const items = Array.isArray(data?.files) ? data.files : Array.isArray(data?.items) ? data.items : [];
+          if (statusEl) statusEl.textContent = `${items.length} file${items.length === 1 ? "" : "s"}`;
+          listEl.innerHTML = items.length
+            ? items
+                .slice(0, 200)
+                .map((f) => {
+                  const p = typeof f === "string" ? f : String(f.path || f.name || "");
+                  return `<button type="button" data-aux-file-path="${escapeHtml(p)}" class="${ROW_CLASS} text-xs font-mono">${SVG_FILES}<span class="truncate flex-1 min-w-0">${escapeHtml(p)}</span></button>`;
+                })
+                .join("")
+            : '<div class="px-2 py-1 text-xs text-muted-foreground">No workspace files reported</div>';
+          for (const row of listEl.querySelectorAll("[data-aux-file-path]")) {
+            row.addEventListener("click", () => {
+              const file = row.getAttribute("data-aux-file-path") || "";
+              openReviewDiffView({ conversationId, file, remoteBase });
+            });
+          }
+        })
+        .catch(() => {
+          if (statusEl) statusEl.textContent = "Unavailable";
+        });
+    }
+    return true;
+  }
+  return false;
+}
+
+export function openOrToggleInlineTerminal({ forceOpen = false } = {}) {
+  if (typeof document === "undefined") return false;
+  const termBtn =
+    document.querySelector('#side-panel-tab-strip-scroller button[data-aux-tab="Terminal"]') ||
+    document.querySelector('[data-aux-tab="Terminal"]');
+  const auxOpen = document.body?.dataset?.auxOpen === "true";
+  const termActive = termBtn
+    ? (termBtn.getAttribute("aria-selected") === "true" || termBtn.dataset.active === "true")
+    : Boolean(document.querySelector('#csg-slot-aux iframe[src*="/ui/terminal/"]'));
+  const nextOpen = forceOpen ? true : !(auxOpen && termActive);
+
+  if (document.body) {
+    document.body.dataset.auxOpen = nextOpen ? "true" : "false";
+  }
+  const auxToggleBtn = document.getElementById("toggle-aux-sidebar");
+  if (auxToggleBtn) auxToggleBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+  const auxHost = document.querySelector("[data-aux-pane-open]");
+  if (auxHost) {
+    auxHost.setAttribute("data-aux-pane-open", nextOpen ? "true" : "false");
+    auxHost.setAttribute("data-side-panel-open", nextOpen ? "true" : "false");
+  }
+  if (nextOpen) {
+    if (termBtn && typeof termBtn.click === "function") {
+      termBtn.click();
+    } else {
+      const auxSlot = document.getElementById("csg-slot-aux");
+      if (auxSlot && !auxSlot.querySelector('iframe[src*="/ui/terminal/"]')) {
+        auxSlot.innerHTML =
+          '<iframe src="/ui/terminal/index.html" title="Terminal" class="w-full h-full border-0 bg-background" style="min-height:280px;"></iframe>';
+      }
+    }
+  }
+  return nextOpen;
+}
+
 export function renderOverviewPanelHtml({
   open = true,
   review = null,
@@ -128,7 +247,13 @@ export function renderOverviewPanelHtml({
   showAllSubagents = false,
   backgroundTasks = [],
   backgroundTasksTotal = null,
-  tasksExpanded = false
+  tasksExpanded = false,
+  goals = [],
+  goalsTotal = null,
+  goalsExpanded = false,
+  artifacts = [],
+  artifactsTotal = null,
+  artifactsExpanded = false
 } = {}) {
   const allSubs = subagents.length > 0 ? subagents : [{ id: "active-session", name: "Active session", running: true }];
   const subTotal = typeof subagentsTotal === "number" ? subagentsTotal : allSubs.length;
@@ -147,6 +272,24 @@ export function renderOverviewPanelHtml({
   const subChevron = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="${SECTION_CHEVRON_CLASS}${subagentsExpanded ? " rotate-90" : ""}"><path d="${SVG_CHEVRON_PATH}"></path></svg>`;
   const taskChevron = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="${SECTION_CHEVRON_CLASS}${tasksExpanded ? " rotate-90" : ""}"><path d="${SVG_CHEVRON_PATH}"></path></svg>`;
   const pluginsChevron = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 ml-auto text-muted-foreground"><path d="${SVG_CHEVRON_PATH}"></path></svg>`;
+
+  const goalsCount = typeof goalsTotal === "number" ? goalsTotal : goals.length;
+  const goalsChevron = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="${SECTION_CHEVRON_CLASS}${goalsExpanded ? " rotate-90" : ""}"><path d="${SVG_CHEVRON_PATH}"></path></svg>`;
+  const goalsSection = (goals.length > 0 || goalsCount > 0)
+    ? '<div class="p-1" data-overview-goals-section="true">' +
+      `<button type="button" data-overview-goals-toggle="true" aria-expanded="${goalsExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-sm opacity-50 font-medium select-none group-hover:opacity-100 transition-opacity">Goals</span><span class="text-[10px] font-medium opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-goals-count>${goalsCount}</span>${goalsChevron}</button>` +
+      `<div class="flex flex-col gap-px${goalsExpanded ? "" : " hidden"}" data-overview-goals-list="true">${goalsExpanded ? goals.map(renderGoalRowHtml).join("") : ""}</div>` +
+      "</div>"
+    : "";
+
+  const artifactsCount = typeof artifactsTotal === "number" ? artifactsTotal : artifacts.length;
+  const artifactsChevron = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="${SECTION_CHEVRON_CLASS}${artifactsExpanded ? " rotate-90" : ""}"><path d="${SVG_CHEVRON_PATH}"></path></svg>`;
+  const artifactsSection = (artifacts.length > 0 || artifactsCount > 0)
+    ? '<div class="p-1" data-overview-artifacts-section="true">' +
+      `<button type="button" data-overview-artifacts-toggle="true" aria-expanded="${artifactsExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-sm opacity-50 font-medium select-none group-hover:opacity-100 transition-opacity">Artifacts</span><span class="text-[10px] font-medium opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-artifacts-count>${artifactsCount}</span>${artifactsChevron}</button>` +
+      `<div class="flex flex-col gap-px${artifactsExpanded ? "" : " hidden"}" data-overview-artifacts-list="true">${artifactsExpanded ? artifacts.map(renderArtifactRowHtml).join("") : ""}</div>` +
+      "</div>"
+    : "";
 
   return (
     '<div data-testid="overview-panel-host" tabindex="-1" class="relative flex h-full w-full min-h-0 min-w-0 outline-none">' +
@@ -176,6 +319,8 @@ export function renderOverviewPanelHtml({
     `<button type="button" data-overview-tasks-toggle="true" aria-expanded="${tasksExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-sm opacity-50 font-medium select-none group-hover:opacity-100 transition-opacity">Background Tasks</span><span class="text-[10px] font-medium opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-tasks-count>${tasksTotal}</span>${taskChevron}</button>` +
     `<div class="flex flex-col gap-px${tasksExpanded ? "" : " hidden"}" data-overview-tasks-list="true">${taskRows}</div>` +
     "</div>" +
+    goalsSection +
+    artifactsSection +
     "</div></div></div></div>"
   );
 }
@@ -194,7 +339,13 @@ export function mountOverviewPanel(containerEl, options = {}) {
     showAllSubagents: false,
     backgroundTasks: options.backgroundTasks || [],
     backgroundTasksTotal: options.backgroundTasksTotal ?? null,
-    tasksExpanded: false
+    tasksExpanded: false,
+    goals: options.goals || [],
+    goalsTotal: options.goalsTotal ?? null,
+    goalsExpanded: false,
+    artifacts: options.artifacts || [],
+    artifactsTotal: options.artifactsTotal ?? null,
+    artifactsExpanded: false
   };
 
   let refreshTimer = null;
@@ -226,9 +377,19 @@ export function mountOverviewPanel(containerEl, options = {}) {
             conversationId: state.conversationId,
             remoteBase
           });
+        } else if (tab === "Terminal") {
+          openOrToggleInlineTerminal({ forceOpen: true });
+        } else if (tab === "Files") {
+          openAuxSidePanel("Files", { remoteBase, conversationId: state.conversationId });
+        } else if (tab === "Plugins") {
+          const pluginsBtn = document.getElementById("plugins-button");
+          if (pluginsBtn && typeof pluginsBtn.click === "function") {
+            pluginsBtn.click();
+          } else {
+            openAuxSidePanel("Plugins", { remoteBase, conversationId: state.conversationId });
+          }
         } else {
-          const tabBtn = document.querySelector(`#side-panel-tab-strip-scroller button[data-aux-tab="${tab}"]`);
-          if (tabBtn) tabBtn.click();
+          openAuxSidePanel(tab, { remoteBase, conversationId: state.conversationId });
         }
         window.dispatchEvent(new CustomEvent("csg:overview-nav", { detail: { tab } }));
       });
@@ -254,6 +415,50 @@ export function mountOverviewPanel(containerEl, options = {}) {
       tasksToggle.addEventListener("click", () => {
         state.tasksExpanded = !state.tasksExpanded;
         paint();
+      });
+    }
+    const goalsToggle = containerEl.querySelector('[data-overview-goals-toggle="true"]');
+    if (goalsToggle) {
+      goalsToggle.addEventListener("click", () => {
+        state.goalsExpanded = !state.goalsExpanded;
+        paint();
+      });
+    }
+    const artifactsToggle = containerEl.querySelector('[data-overview-artifacts-toggle="true"]');
+    if (artifactsToggle) {
+      artifactsToggle.addEventListener("click", () => {
+        state.artifactsExpanded = !state.artifactsExpanded;
+        paint();
+      });
+    }
+    for (const artBtn of containerEl.querySelectorAll("[data-artifact-uri]")) {
+      artBtn.addEventListener("click", () => {
+        window.dispatchEvent(new CustomEvent("csg:open-artifact", {
+          detail: {
+            id: artBtn.getAttribute("data-artifact-id") || "",
+            uri: artBtn.getAttribute("data-artifact-uri") || ""
+          }
+        }));
+      });
+    }
+    for (const subNode of containerEl.querySelectorAll('[data-testid="subagent-node"]')) {
+      const openSubagent = () => {
+        const cascadeId = subNode.getAttribute("data-cascade-id") || "";
+        if (!cascadeId || cascadeId === "active-session") return;
+        const label = subNode.querySelector(".agy-hover-label")?.textContent || cascadeId;
+        window.dispatchEvent(new CustomEvent("csg:open-conversation", {
+          detail: { id: cascadeId, conversation_id: cascadeId, title: label }
+        }));
+      };
+      subNode.addEventListener("click", (ev) => {
+        if (ev.target?.closest?.('[data-testid="subagent-stop"]')) return;
+        openSubagent();
+      });
+      subNode.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          openSubagent();
+        }
       });
     }
     for (const stopBtn of containerEl.querySelectorAll('[data-testid="subagent-stop"]')) {
@@ -288,6 +493,20 @@ export function mountOverviewPanel(containerEl, options = {}) {
           if (typeof data.backgroundTasks.total === "number") state.backgroundTasksTotal = data.backgroundTasks.total;
         }
         if (typeof data.background_tasks_total === "number") state.backgroundTasksTotal = data.background_tasks_total;
+        if (Array.isArray(data.goals)) {
+          state.goals = data.goals;
+        } else if (data.goals && Array.isArray(data.goals.items)) {
+          state.goals = data.goals.items;
+          if (typeof data.goals.total === "number") state.goalsTotal = data.goals.total;
+        }
+        if (typeof data.goals_total === "number") state.goalsTotal = data.goals_total;
+        if (Array.isArray(data.artifacts)) {
+          state.artifacts = data.artifacts;
+        } else if (data.artifacts && Array.isArray(data.artifacts.items)) {
+          state.artifacts = data.artifacts.items;
+          if (typeof data.artifacts.total === "number") state.artifactsTotal = data.artifacts.total;
+        }
+        if (typeof data.artifacts_total === "number") state.artifactsTotal = data.artifacts_total;
         paint();
       })
       .catch(() => {});
@@ -347,6 +566,19 @@ if (typeof window !== "undefined") {
     renderOverviewPanelHtml,
     renderSubagentRowHtml,
     renderBackgroundTaskRowHtml,
+    renderGoalRowHtml,
+    renderArtifactRowHtml,
+    openAuxSidePanel,
+    openOrToggleInlineTerminal,
     mountOverviewPanel
   });
+
+  if (!window.__csgOverviewTermToggleBound && typeof window.addEventListener === "function") {
+    window.__csgOverviewTermToggleBound = true;
+    window.addEventListener("csg:toggle-terminal-pane", (ev) => {
+      if (ev?.defaultPrevented) return;
+      const action = ev?.detail?.action || "toggle";
+      openOrToggleInlineTerminal({ forceOpen: action === "open" || action === "new" || action === "split" });
+    });
+  }
 }

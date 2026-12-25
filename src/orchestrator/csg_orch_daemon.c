@@ -818,11 +818,26 @@ static size_t render_pinned_json(char *out, size_t cap) {
 		sqlite3_close(db);
 	}
 
-	/* Sort by last_user_view_time desc */
+	/* Stable sort: lil xan ALWAYS first (index 0), then stable alphabetical/id order
+	 * so pinned tabs never reshuffle on every last_modified_time or view_time tick. */
 	for (size_t i = 1u; i < n; i++) {
 		pinned_row_t key = rows[i];
+		bool key_lil = (strcmp(key.id, "cc2d7e88-3b3b-467b-84ff-d5587c44944c") == 0 ||
+		                strcasecmp(key.title, "lil xan") == 0);
 		size_t j = i;
-		while (j > 0u && rows[j - 1u].view_sec < key.view_sec) {
+		while (j > 0u) {
+			bool prev_lil = (strcmp(rows[j - 1u].id, "cc2d7e88-3b3b-467b-84ff-d5587c44944c") == 0 ||
+			                 strcasecmp(rows[j - 1u].title, "lil xan") == 0);
+			bool should_swap = false;
+			if (key_lil && !prev_lil) {
+				should_swap = true;
+			} else if (!key_lil && !prev_lil) {
+				int cmp = strcasecmp(rows[j - 1u].title, key.title);
+				if (cmp > 0 || (cmp == 0 && strcmp(rows[j - 1u].id, key.id) > 0)) {
+					should_swap = true;
+				}
+			}
+			if (!should_swap) break;
 			rows[j] = rows[j - 1u];
 			j--;
 		}
@@ -2827,6 +2842,32 @@ static size_t render_single_goal_json(const csg_goal_t *g, char *out, size_t cap
 	);
 }
 
+static bool is_bare_goal_command(const char *s) {
+	if (!s) return false;
+	while (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n') s++;
+	if (strncmp(s, "/goal", 5) != 0) return false;
+	s += 5;
+	while (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n') s++;
+	return *s == '\0';
+}
+
+static size_t cancel_goal_idempotent_json(const char *gid, uint64_t now_ms, char *out, size_t cap) {
+	csg_goal_t *g = (gid && gid[0] != '\0') ? find_goal_by_id(gid) : find_active_goal();
+	if (!g) {
+		return (size_t)snprintf(out, cap, "{\"ok\":true,\"cleared\":false,\"message\":\"No active goal\"}");
+	}
+	snprintf(g->status, sizeof(g->status), "cancelled");
+	g->active = false;
+	g->updated_at = now_ms;
+	char gbuf[4096];
+	render_single_goal_json(g, gbuf, sizeof(gbuf));
+	return (size_t)snprintf(
+		out, cap,
+		"{\"ok\":true,\"cleared\":true,\"id\":\"%s\",\"status\":\"cancelled\",\"goal\":%s}",
+		g->id, gbuf
+	);
+}
+
 static size_t render_goals_json(char *out, size_t cap) {
 	size_t pos = (size_t)snprintf(out, cap, "{\"ok\":true,\"goals\":[");
 	uint32_t count = 0u;
@@ -3209,7 +3250,8 @@ int main(int argc, char **argv) {
 			url_decode_into(q_raw, q_dec, sizeof(q_dec));
 			render_mentions_json(q_dec, &mcp, out_buf, sizeof(out_buf));
 			send_json(cfd, 200, "OK", out_buf);
-		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/messages/send") == 0) {
+		} else if (strcmp(method, "POST") == 0 &&
+		           (strcmp(raw_path, "/api/messages/send") == 0 || strcmp(raw_path, "/api/conversations/send") == 0)) {
 			char conv_id[64] = "", text[512] = "", model[64] = "";
 			extract_json_str(body, "conversation_id", conv_id, sizeof(conv_id));
 			if (conv_id[0] == '\0') snprintf(conv_id, sizeof(conv_id), "active");
@@ -3219,6 +3261,9 @@ int main(int argc, char **argv) {
 			extract_json_str(body, "model", model, sizeof(model));
 			if (text[0] == '\0') {
 				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_message_text\"}");
+			} else if (is_bare_goal_command(text)) {
+				cancel_goal_idempotent_json(NULL, now_ms, out_buf, sizeof(out_buf));
+				send_json(cfd, 200, "OK", out_buf);
 			} else {
 				uint8_t pb_req[320];
 				size_t pb_len = encode_send_user_msg_pb(pb_req, sizeof(pb_req), conv_id, text);
@@ -4032,17 +4077,8 @@ int main(int argc, char **argv) {
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/goals/cancel") == 0) {
 			char gid[40] = "";
 			extract_json_str(body, "id", gid, sizeof(gid));
-			csg_goal_t *g = gid[0] ? find_goal_by_id(gid) : find_active_goal();
-			if (!g) {
-				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"goal_not_found\"}");
-			} else {
-				snprintf(g->status, sizeof(g->status), "canceled");
-				g->active = false;
-				g->updated_at = now_ms;
-				snprintf(out_buf, sizeof(out_buf),
-				         "{\"ok\":true,\"id\":\"%s\",\"status\":\"canceled\"}", g->id);
-				send_json(cfd, 200, "OK", out_buf);
-			}
+			cancel_goal_idempotent_json(gid, now_ms, out_buf, sizeof(out_buf));
+			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "GET") == 0 &&
 		           (strcmp(raw_path, "/api/schedules") == 0 || strcmp(raw_path, "/api/automations") == 0)) {
 			render_schedules_json(out_buf, sizeof(out_buf));

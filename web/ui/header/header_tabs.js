@@ -12,7 +12,8 @@
   'use strict';
 
   const ICONS = {
-    close: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>'
+    close: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
+    working: '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="agy-tab-status agy-tab-status--working" data-status="working" aria-hidden="true"><circle cx="8" cy="8" r="6" opacity="0.25" stroke-width="2"/><path d="M14 8a6 6 0 0 0-6-6" stroke-width="2"/></svg>'
   };
 
   /* Runtime-driven tab list: zero hardcoded project or conversation tabs. */
@@ -162,11 +163,7 @@
       el.appendChild(titleSpan);
 
       if (tab.running) {
-        const st = document.createElement('span');
-        st.className = 'agy-tab-status agy-tab-status--working';
-        st.setAttribute('aria-label', 'Running');
-        st.innerHTML = '<span class="agy-tab-activity-ring"></span>';
-        el.appendChild(st);
+        el.insertAdjacentHTML('beforeend', ICONS.working);
       } else if (tab.age) {
         const ageSpan = document.createElement('span');
         ageSpan.className = 'agy-tab-age';

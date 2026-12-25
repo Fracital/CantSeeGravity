@@ -151,4 +151,23 @@ assert.ok(diffHtml.includes('data-testid="changed-file-row"'));
 assert.ok(diffHtml.includes("bg-green-500/15 text-green-500"));
 assert.ok(diffHtml.includes("bg-red-500/15 text-red-500"));
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok");
+/* 5. Verify Wave 32 Goals & Artifacts conditional sections + inline terminal toggle */
+assert.ok(!collapsedHtml.includes('data-overview-goals-section="true"'));
+assert.ok(!collapsedHtml.includes('data-overview-artifacts-section="true"'));
+const withGoalsArtHtml = ovMod.renderOverviewPanelHtml({
+  open: true,
+  goals: [{ id: "g1", title: "Ship Wave 32", status: "running" }],
+  goalsExpanded: true,
+  artifacts: [{ id: "a1", title: "plan.md", uri: "file:///plan.md" }],
+  artifactsExpanded: true
+});
+assert.ok(withGoalsArtHtml.includes('data-overview-goals-section="true"'));
+assert.ok(withGoalsArtHtml.includes('data-overview-goals-count>1<'));
+assert.ok(withGoalsArtHtml.includes("Ship Wave 32"));
+assert.ok(withGoalsArtHtml.includes('data-overview-artifacts-section="true"'));
+assert.ok(withGoalsArtHtml.includes('data-overview-artifacts-count>1<'));
+assert.ok(withGoalsArtHtml.includes("plan.md"));
+assert.equal(typeof ovMod.openAuxSidePanel, "function");
+assert.equal(typeof ovMod.openOrToggleInlineTerminal, "function");
+
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok");

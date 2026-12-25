@@ -431,6 +431,13 @@ async function main() {
         ],
       ],
       [
+        "browser_tabstrip",
+        [
+          "#agy-browser-tabstrip",
+          ".agy-tab",
+        ],
+      ],
+      [
         "sidebar",
         [
           "[data-testid='conversation-list-sidebar']",
@@ -1016,6 +1023,70 @@ async function main() {
       return out;
     `);
     summary.push(saveSurface(args.out, sshFooterData));
+
+    // 9. Slash command menu (typing "/" in #agent-input-box) + "@" mention menu -> slash_menu.{html,json}
+    const slashItems = [];
+    for (const [triggerLabel, triggerChar] of [
+      ["slash_commands", "/"],
+      ["at_mentions", "@"],
+    ]) {
+      await cdp.evalJson(`
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        const ed = document.querySelector("[data-testid='agent-input-box'] [contenteditable='true'], [data-testid='agent-input-box'] textarea, #antigravity\\\\.agentSidePanelInputBox [contenteditable='true'], [role='textbox']");
+        if (ed) {
+          ed.focus();
+          if (ed.isContentEditable) {
+            document.execCommand("selectAll", false, null);
+            document.execCommand("delete", false, null);
+          } else {
+            ed.value = "";
+          }
+        }
+        return Boolean(ed);
+      `);
+      await new Promise((r) => setTimeout(r, 200));
+      await cdp.send("Input.insertText", { text: triggerChar });
+      await new Promise((r) => setTimeout(r, 600));
+      const d = await cdp.evalJson(
+        buildRipExpression(
+          `slash_${triggerLabel}`,
+          [
+            "[role='listbox']",
+            "[cmdk-list]",
+            "[role='menu']",
+            "[data-radix-popper-content-wrapper]",
+            "[data-testid*='slash']",
+            "[data-testid*='mention']",
+            "[data-testid*='command']",
+            "[data-testid*='autocomplete']",
+            "[data-testid*='popover']",
+          ],
+          350
+        )
+      );
+      slashItems.push({ trigger: triggerLabel, char: triggerChar, matchedRoots: d.matchedRoots, testids: d.testids, items: d.items, outerHtml: d.outerHtml });
+      await cdp.evalJson(`
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        const ed = document.querySelector("[data-testid='agent-input-box'] [contenteditable='true'], [data-testid='agent-input-box'] textarea, [role='textbox']");
+        if (ed && ed.isContentEditable) {
+          document.execCommand("selectAll", false, null);
+          document.execCommand("delete", false, null);
+        }
+        return true;
+      `);
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    summary.push(
+      saveSurface(args.out, {
+        surface: "slash_menu",
+        viewport: { width: args.width, height: args.height },
+        triggers: slashItems.map((x) => ({ trigger: x.trigger, char: x.char, matchedRoots: x.matchedRoots })),
+        matchedRoots: slashItems.reduce((a, x) => a + x.matchedRoots, 0),
+        testids: Object.assign({}, ...slashItems.map((x) => x.testids)),
+        items: slashItems.flatMap((x) => x.items),
+        outerHtml: slashItems.map((x) => `<!-- trigger: ${x.trigger} (${x.char}) -->\n${x.outerHtml}`).join("\n\n"),
+      })
+    );
 
     const indexObj = {
       capturedAt: new Date().toISOString(),

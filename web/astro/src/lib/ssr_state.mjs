@@ -412,10 +412,10 @@ export function injectSsrIntoShellHtml(state) {
   }
 
   if (!safeState.authenticated) {
-    /* Zero-leak anonymous SSR: strip personal account name & email from unauthenticated HTML (#1981 item 4) */
+    /* Zero-leak anonymous SSR: strip personal account name & email from unauthenticated HTML (#1981 item 4, #2043 item 2) */
     html = html
       .replace(/tickletickets@outlook\.com/g, "")
-      .replace(/Welcome back, Darcy\./g, "Welcome to CantSeeGravity.")
+      .replace(/Welcome back, Darcy\./g, "Welcome back.")
       .replace(/Account menu: Darcy Reed, Ultra/g, "Sign in")
       .replace(/title="Darcy Reed[^"]*"/g, 'title="Sign in"')
       .replace(/alt="Darcy Reed"/g, 'alt="Guest"')

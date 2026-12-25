@@ -1034,6 +1034,36 @@ export function hydrateShell() {
     });
   }
 
+  /* Inline split side-pane Terminal shortcut handler (never redirects to /terminal-standalone, #2006 item 1) */
+  const toggleInlineTerminalPane = (forceOpen = false) => {
+    const isOpen = body.dataset.auxOpen === "true";
+    const strip = document.getElementById("side-panel-strip");
+    const activeTab = strip?.getAttribute("data-active-tab-id") || "";
+    const termBtn = document.querySelector('#side-panel-tab-strip-scroller [data-tab-id="aux-pane-terminal"], #side-panel-tab-strip-scroller [data-aux-tab="terminal"]');
+    if (!forceOpen && isOpen && activeTab === "aux-pane-terminal") {
+      body.dataset.auxOpen = "false";
+      if (auxToggle) auxToggle.setAttribute("aria-expanded", "false");
+      notifyCore(SHELL_EVENTS.toggleAuxPanel, "false");
+      return;
+    }
+    body.dataset.auxOpen = "true";
+    if (auxToggle) auxToggle.setAttribute("aria-expanded", "true");
+    if (termBtn) termBtn.click();
+    else if (strip) strip.setAttribute("data-active-tab-id", "aux-pane-terminal");
+    notifyCore(SHELL_EVENTS.toggleAuxPanel, "true");
+  };
+  window.addEventListener("csg:toggle-terminal-pane", (ev) => {
+    const act = String(ev?.detail?.action || "");
+    toggleInlineTerminalPane(act === "openNewTerminalTab" || act === "createSplitTerminal" || ev?.detail?.forceOpen === true);
+  });
+  document.addEventListener("keydown", (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && (ev.key === "`" || ev.code === "Backquote" || (!ev.shiftKey && (ev.key === "j" || ev.key === "J")))) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      toggleInlineTerminalPane(ev.shiftKey);
+    }
+  }, true);
+
   const newConvBtn = document.getElementById("new-conversation-button");
   if (newConvBtn) {
     newConvBtn.addEventListener("click", (ev) => {
@@ -1201,9 +1231,136 @@ function setupShellDropdownsAndProjects() {
       localStorage.setItem(PROJECTS_KEY, JSON.stringify(list));
     } catch {}
   };
+  /* Delegated clicks on #csg-conversations-list and #csg-projects-list (SSR + hydrated rows, #2032 item 1) */
+  const setupDelegatedSidebarLists = () => {
+    const convList = document.getElementById("csg-conversations-list");
+    if (convList && convList.dataset.csgDelegatedConv !== "1") {
+      convList.dataset.csgDelegatedConv = "1";
+      convList.addEventListener("click", (ev) => {
+        const row = ev.target && ev.target.closest
+          ? ev.target.closest('[data-testid="conversation-row-sidebar"], .agy-sidebar-row, [data-conversation-id], [data-conv-id], [data-row-id], [data-cascade-id]')
+          : null;
+        if (!row || !convList.contains(row)) return;
+        const cid =
+          row.getAttribute("data-conversation-id") ||
+          row.getAttribute("data-conv-id") ||
+          row.getAttribute("data-row-id") ||
+          row.getAttribute("data-cascade-id") ||
+          "";
+        if (!cid) return;
+        ev.preventDefault();
+        for (const el of convList.querySelectorAll('[data-testid="conversation-row-sidebar"], .agy-sidebar-row')) {
+          el.removeAttribute("data-selected");
+        }
+        row.setAttribute("data-selected", "true");
+        const title =
+          row.getAttribute("data-title") ||
+          row.querySelector(".truncate")?.textContent?.trim() ||
+          row.textContent?.trim() ||
+          "Conversation";
+        const project = row.getAttribute("data-project") || row.getAttribute("data-workspace") || "";
+        if (typeof openDevboxConversation === "function") openDevboxConversation(cid, title, project);
+      });
+    }
+
+    const projList = document.getElementById("csg-projects-list");
+    if (projList && projList.dataset.csgDelegatedProj !== "1") {
+      projList.dataset.csgDelegatedProj = "1";
+      projList.addEventListener("click", (ev) => {
+        const convRow = ev.target && ev.target.closest ? ev.target.closest("[data-csg-proj-conv-id]") : null;
+        if (convRow && projList.contains(convRow)) {
+          ev.preventDefault();
+          const cid = convRow.getAttribute("data-csg-proj-conv-id") || "";
+          const title = convRow.getAttribute("data-title") || convRow.textContent?.trim() || "Conversation";
+          const proj = convRow.getAttribute("data-project") || "";
+          if (cid && typeof openDevboxConversation === "function") openDevboxConversation(cid, title, proj);
+          return;
+        }
+
+        const projRow = ev.target && ev.target.closest ? ev.target.closest('[data-testid="project-row-sidebar"]') : null;
+        if (!projRow || !projList.contains(projRow)) return;
+        ev.preventDefault();
+        const projName =
+          projRow.getAttribute("data-project-name") ||
+          projRow.getAttribute("data-project") ||
+          projRow.querySelector(".truncate")?.textContent?.trim() ||
+          projRow.textContent?.trim() ||
+          "";
+        for (const el of projList.querySelectorAll('[data-testid="project-row-sidebar"]')) {
+          el.removeAttribute("data-selected");
+        }
+        projRow.setAttribute("data-selected", "true");
+        const wsLabel = document.getElementById("csg-workspace-label");
+        if (wsLabel && projName) wsLabel.textContent = projName;
+        window.dispatchEvent(new CustomEvent("csg:project-selected", { detail: { name: projName, id: projRow.getAttribute("data-project-id") || projName } }));
+
+        const existing = projRow.nextElementSibling;
+        if (existing && existing.getAttribute("data-csg-proj-children") === "1") {
+          existing.remove();
+          projRow.setAttribute("aria-expanded", "false");
+          return;
+        }
+        projRow.setAttribute("aria-expanded", "true");
+        const box = document.createElement("div");
+        box.setAttribute("data-csg-proj-children", "1");
+        box.className = "flex flex-col gap-0.5 pl-4 py-0.5";
+
+        const populate = (convs) => {
+          const norm = projName.toLowerCase();
+          const matched = (convs || []).filter((c) => {
+            const p = String(c.project || c.workspace || c.repo || "").toLowerCase();
+            return !norm || !p || p === norm || p.endsWith("/" + norm);
+          });
+          if (!matched.length) {
+            box.innerHTML = `<div class="px-2 py-1 text-xs text-muted-foreground select-none">No conversations</div>`;
+            return;
+          }
+          box.innerHTML = "";
+          for (const c of matched.slice(0, 15)) {
+            const cid = String(c.id || c.conversation_id || c.cascade_id || "");
+            if (!cid) continue;
+            const title = String(c.title || c.summary || cid.slice(0, 8));
+            const item = document.createElement("button");
+            item.type = "button";
+            item.className = "agy-sidebar-row flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs text-sidebar-foreground/85 hover:bg-sidebar-muted hover:text-sidebar-foreground truncate cursor-pointer border-0 bg-transparent";
+            item.setAttribute("data-csg-proj-conv-id", cid);
+            item.setAttribute("data-title", title);
+            item.setAttribute("data-project", projName);
+            item.textContent = title;
+            box.appendChild(item);
+          }
+        };
+
+        const cached = [];
+        if (typeof convMetaCache !== "undefined" && convMetaCache && convMetaCache.size > 0) {
+          for (const [id, meta] of convMetaCache.entries()) {
+            cached.push({ id, title: meta.title, project: meta.project });
+          }
+        }
+        if (cached.length) {
+          populate(cached);
+        } else {
+          box.innerHTML = `<div class="px-2 py-1 text-xs text-muted-foreground select-none">Loading...</div>`;
+          fetch(`${ENV_API_BASE}/api/conversations?limit=40`, { credentials: "include" })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((data) => {
+              const list = Array.isArray(data?.conversations) ? data.conversations : Array.isArray(data) ? data : [];
+              populate(list);
+            })
+            .catch(() => {
+              box.innerHTML = `<div class="px-2 py-1 text-xs text-muted-foreground select-none">No conversations</div>`;
+            });
+        }
+        projRow.insertAdjacentElement("afterend", box);
+      });
+    }
+  };
+  setupDelegatedSidebarLists();
+
   const renderProjects = () => {
     const listEl = document.getElementById("csg-projects-list");
     if (!listEl) return;
+    if (listEl.querySelector('[data-testid="project-row-sidebar"]')) return;
     const projects = loadProjects();
     listEl.innerHTML = "";
     for (const proj of projects) {
@@ -1211,17 +1368,8 @@ function setupShellDropdownsAndProjects() {
       row.type = "button";
       row.className = "csg-conv-row w-full text-left";
       row.setAttribute("data-testid", "project-row-sidebar");
+      row.setAttribute("data-project-name", proj.name);
       row.textContent = proj.name;
-      row.addEventListener("click", () => {
-        for (const el of listEl.querySelectorAll('[data-testid="project-row-sidebar"]')) {
-          el.removeAttribute("data-selected");
-        }
-        row.setAttribute("data-selected", "true");
-        const wsLabel = document.getElementById("csg-workspace-label");
-        if (wsLabel) wsLabel.textContent = proj.name;
-        document.body.dataset.csgDestination = "NewRun";
-        window.dispatchEvent(new CustomEvent("csg:project-selected", { detail: proj }));
-      });
       listEl.appendChild(row);
     }
   };
@@ -2065,13 +2213,33 @@ function setupShellDropdownsAndProjects() {
 
   let timelineScrollBound = false;
   let timelineTurnsRef = [];
+  const DOT_INACTIVE_CLS =
+    "block h-1.5 w-1.5 rounded-full transition-[background-color,scale] duration-200 bg-muted-foreground/40 group-hover/dot:scale-125 group-hover/dot:bg-foreground/70 group-focus-visible/dot:scale-125 group-focus-visible/dot:bg-foreground/70";
+  const DOT_ACTIVE_CLS =
+    "block h-1.5 w-1.5 rounded-full transition-[background-color,scale] duration-200 bg-foreground";
+
+  const setDotActiveState = (btn, active) => {
+    const span = btn.firstElementChild;
+    if (active) {
+      btn.setAttribute("data-active", "true");
+      btn.setAttribute("aria-current", "true");
+      btn.setAttribute("tabindex", "0");
+      if (span) span.className = DOT_ACTIVE_CLS;
+    } else {
+      btn.removeAttribute("data-active");
+      btn.removeAttribute("aria-current");
+      btn.setAttribute("tabindex", "-1");
+      if (span) span.className = DOT_INACTIVE_CLS;
+    }
+  };
+
   const syncActiveTimelineDot = () => {
     const homeMain = document.getElementById("agy-home");
     const chatSlot = document.getElementById("csg-slot-chat");
     if (!homeMain || !chatSlot || !timelineTurnsRef.length) return;
     const rail = homeMain.querySelector('[data-testid="conversation-navigator"]');
     if (!rail) return;
-    const dots = Array.from(rail.querySelectorAll(".csg-chat-timeline-dot"));
+    const dots = Array.from(rail.querySelectorAll('[data-testid="conversation-navigator-turn"]'));
     if (!dots.length) return;
     const slotRect = chatSlot.getBoundingClientRect();
     const anchorY = slotRect.top + slotRect.height * 0.35;
@@ -2085,13 +2253,20 @@ function setupShellDropdownsAndProjects() {
         bestIdx = i;
       }
     }
-    const dotIdx = Math.min(dots.length - 1, Math.floor((bestIdx / Math.max(1, timelineTurnsRef.length)) * dots.length));
+    let activeDotIdx = dots.length - 1;
+    let bestTurnDist = Infinity;
     dots.forEach((dot, idx) => {
-      if (idx === dotIdx) dot.setAttribute("data-active", "1");
-      else dot.removeAttribute("data-active");
+      const tIdx = Number(dot.getAttribute("data-turn-index"));
+      const d = Math.abs((Number.isFinite(tIdx) ? tIdx : idx) - bestIdx);
+      if (d < bestTurnDist) {
+        bestTurnDist = d;
+        activeDotIdx = idx;
+      }
     });
+    dots.forEach((dot, idx) => setDotActiveState(dot, idx === activeDotIdx));
   };
 
+  /* Verbatim Antigravity 2.43.1 conversation-navigator rail from parity/dom/live_rip/chat_thread.html (#2025 item 3) */
   const renderChatTimeline = (thread) => {
     const homeMain = document.getElementById("agy-home");
     if (!homeMain) return;
@@ -2105,7 +2280,7 @@ function setupShellDropdownsAndProjects() {
       rail = document.createElement("nav");
       rail.className = "group/rail pointer-events-none absolute inset-y-0 left-0 z-10 flex w-7 flex-col items-center justify-center";
       rail.setAttribute("data-testid", "conversation-navigator");
-      rail.setAttribute("aria-label", "Conversation timeline");
+      rail.setAttribute("aria-label", "Conversation turns");
       homeMain.appendChild(rail);
     }
     const turns = Array.from(thread.children).filter((el) => el.nodeType === 1 && !el.hasAttribute("data-csg-working-glimmer"));
@@ -2113,32 +2288,74 @@ function setupShellDropdownsAndProjects() {
     rail.innerHTML = "";
     const count = turns.length;
     if (!count) return;
-    /* Scale/group timeline dots by turn count matching real Antigravity (#1943 item 3) */
-    const density = count > 24 ? "dense" : count > 12 ? "compact" : "normal";
-    rail.setAttribute("data-density", density);
-    const maxDots = 24;
-    const step = count > maxDots ? count / maxDots : 1;
-    const dotCount = Math.min(count, maxDots);
-    const group = document.createElement("div");
-    group.setAttribute("data-testid", "conversation-navigator-group");
-    group.className = "flex flex-col items-center";
-    for (let i = 0; i < dotCount; i++) {
-      const turnIdx = Math.min(count - 1, Math.floor(i * step));
-      const turnEl = turns[turnIdx];
-      const dot = document.createElement("button");
-      dot.type = "button";
-      dot.className = "csg-chat-timeline-dot";
-      dot.setAttribute("data-testid", "conversation-navigator-turn");
-      dot.setAttribute("aria-label", `Jump to turn ${turnIdx + 1}`);
-      if (i === dotCount - 1) dot.setAttribute("data-active", "1");
-      dot.addEventListener("click", () => {
-        for (const d of rail.querySelectorAll(".csg-chat-timeline-dot")) d.removeAttribute("data-active");
-        dot.setAttribute("data-active", "1");
+    const maxRecentDots = 21;
+    const hasChapters = count > maxRecentDots;
+    rail.setAttribute("data-mode", hasChapters ? "chapters" : "turns");
+    rail.setAttribute("data-turn-count", String(count));
+
+    const wrap = document.createElement("div");
+    wrap.className = "relative flex min-h-0 flex-col";
+    const list = document.createElement("ol");
+    list.className = "pointer-events-auto m-0 flex list-none flex-col items-center p-0 transition-opacity duration-300 opacity-55 group-hover/rail:opacity-100 group-focus-within/rail:opacity-100";
+    list.style.maxHeight = "400px";
+
+    if (hasChapters) {
+      const earlierCount = count - maxRecentDots;
+      const chapterCount = Math.min(4, Math.max(1, Math.ceil(earlierCount / 16)));
+      const perChapter = Math.ceil(earlierCount / chapterCount);
+      for (let c = 0; c < chapterCount; c++) {
+        const startIdx = c * perChapter;
+        const turnEl = turns[Math.min(count - 1, startIdx)];
+        const li = document.createElement("li");
+        li.className = "flex shrink-0 items-center";
+        li.style.height = "17px";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.setAttribute("data-testid", "conversation-navigator-group");
+        btn.setAttribute("data-group-key", `chapter:${startIdx}`);
+        btn.setAttribute("aria-label", `Turns ${startIdx + 1}-${Math.min(earlierCount, startIdx + perChapter)}`);
+        btn.setAttribute("tabindex", "-1");
+        btn.className = "group/bar flex h-full w-7 cursor-pointer items-center justify-center rounded-sm outline-none no-focus-ring";
+        const bar = document.createElement("span");
+        bar.setAttribute("aria-hidden", "true");
+        bar.className = "block w-1 rounded-full bg-muted-foreground/35 transition-[background-color,scale] duration-200 group-hover/bar:scale-x-150 group-hover/bar:bg-foreground/70 group-focus-visible/bar:scale-x-150 group-focus-visible/bar:bg-foreground/70";
+        bar.style.transitionTimingFunction = "var(--ease-expo-out)";
+        bar.style.height = "12px";
+        btn.appendChild(bar);
+        btn.addEventListener("click", () => turnEl.scrollIntoView({ behavior: "smooth", block: "start" }));
+        li.appendChild(btn);
+        list.appendChild(li);
+      }
+    }
+
+    const startTurn = hasChapters ? count - maxRecentDots : 0;
+    for (let i = startTurn; i < count; i++) {
+      const turnEl = turns[i];
+      const li = document.createElement("li");
+      li.className = "flex shrink-0 items-center";
+      li.style.height = "11px";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.setAttribute("data-testid", "conversation-navigator-turn");
+      btn.setAttribute("data-turn-index", String(i));
+      btn.setAttribute("aria-label", `Turn ${i + 1} of ${count}`);
+      btn.className = "group/dot flex h-full w-7 cursor-pointer items-center justify-center rounded-sm outline-none no-focus-ring";
+      const span = document.createElement("span");
+      span.setAttribute("aria-hidden", "true");
+      span.style.transitionTimingFunction = "var(--ease-expo-out)";
+      btn.appendChild(span);
+      setDotActiveState(btn, i === count - 1);
+      btn.addEventListener("click", () => {
+        for (const d of rail.querySelectorAll('[data-testid="conversation-navigator-turn"]')) setDotActiveState(d, false);
+        setDotActiveState(btn, true);
         turnEl.scrollIntoView({ behavior: "smooth", block: "start" });
       });
-      group.appendChild(dot);
+      li.appendChild(btn);
+      list.appendChild(li);
     }
-    rail.appendChild(group);
+
+    wrap.appendChild(list);
+    rail.appendChild(wrap);
     const chatSlot = document.getElementById("csg-slot-chat");
     if (chatSlot && !timelineScrollBound) {
       timelineScrollBound = true;
@@ -2158,10 +2375,28 @@ function setupShellDropdownsAndProjects() {
     syncActiveTimelineDot();
   };
 
-  /* Verbatim Antigravity animate-shimmer-text Working glimmer (compiled_tailwind.css:13300-13345, #1828 item 3) */
+  /* Verbatim Antigravity Exploring Xs > shimmer indicator inside px-2 prose column (#2006 item 2) */
+  let activeStatusTickTimer = null;
+  const formatStatusElapsed = (startedAt) => {
+    const sec = Math.max(1, Math.floor((Date.now() - startedAt) / 1000));
+    if (sec < 60) return `${sec}s`;
+    const mins = Math.floor(sec / 60);
+    const rem = sec % 60;
+    return rem > 0 ? `${mins}m ${rem}s` : `${mins}m`;
+  };
+  const stopStatusTick = () => {
+    if (activeStatusTickTimer !== null) {
+      window.clearInterval(activeStatusTickTimer);
+      activeStatusTickTimer = null;
+    }
+  };
+  const STATUS_CHEVRON_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-60"><path d="M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"></path></svg>';
+
   const updateChatStatusPill = (status) => {
     const running = String(status || "").toLowerCase() === "running" || String(status || "").toLowerCase() === "streaming";
     if (!running) {
+      stopStatusTick();
       if (activeStatusEl) {
         activeStatusEl.remove();
         activeStatusEl = null;
@@ -2171,18 +2406,32 @@ function setupShellDropdownsAndProjects() {
     }
     const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
     if (!thread) return;
+    if (!activeStatusStartedAt) activeStatusStartedAt = Date.now();
     if (!activeStatusEl || !thread.contains(activeStatusEl)) {
       activeStatusEl = document.createElement("div");
-      activeStatusEl.className = "py-2 select-none";
+      activeStatusEl.className = "px-2 py-1 select-none flex items-center gap-1 text-muted-foreground text-sm";
       activeStatusEl.setAttribute("data-csg-working-glimmer", "1");
       activeStatusEl.innerHTML =
         `<span class="animate-shimmer-text text-muted-foreground text-sm">` +
         `<span class="shimmer-text-mask"><span class="shimmer-text-track">` +
-        `<span class="shimmer-text-content">Working</span>` +
-        `</span></span></span>`;
+        `<span class="shimmer-text-content">Exploring</span>` +
+        `</span></span></span>` +
+        `<span data-csg-elapsed="1" class="text-xs text-muted-foreground tabular-nums">${formatStatusElapsed(activeStatusStartedAt)}</span>` +
+        STATUS_CHEVRON_SVG;
       thread.appendChild(activeStatusEl);
     } else if (thread.lastElementChild !== activeStatusEl) {
       thread.appendChild(activeStatusEl);
+    }
+    if (activeStatusTickTimer === null) {
+      activeStatusTickTimer = window.setInterval(() => {
+        if (!activeStatusEl || !document.body.contains(activeStatusEl)) {
+          stopStatusTick();
+          return;
+        }
+        if (document.hidden) return;
+        const el = activeStatusEl.querySelector('[data-csg-elapsed="1"]');
+        if (el && activeStatusStartedAt) el.textContent = formatStatusElapsed(activeStatusStartedAt);
+      }, 1000);
     }
   };
 
@@ -2239,11 +2488,33 @@ function setupShellDropdownsAndProjects() {
     }, 1500);
   };
 
+  let activeOpenGen = 0;
+  const convMetaCache = new Map();
+  const rememberConvMeta = (items) => {
+    if (!Array.isArray(items)) return;
+    for (const item of items) {
+      const id = String(item?.conversation_id || item?.id || "").trim();
+      if (!id) continue;
+      const prev = convMetaCache.get(id) || {};
+      convMetaCache.set(id, {
+        title: String(item.title || item.name || prev.title || "").trim(),
+        project: String(item.project || item.project_name || item.workspace || prev.project || "").trim(),
+      });
+    }
+  };
+  window.addEventListener("csg:pinned-tabs-updated", (ev) => rememberConvMeta(ev?.detail?.tabs || ev?.detail?.pinned || ev?.detail));
+  window.addEventListener("csg:remote-hydrated", (ev) => {
+    rememberConvMeta(ev?.detail?.pinned || ev?.detail?.tabs);
+    rememberConvMeta(ev?.detail?.conversations);
+  });
+  window.addEventListener("csg:conversations-status-updated", (ev) => rememberConvMeta(ev?.detail?.conversations));
+
   const pollConversationTail = () => {
     if (activeTailInFlight || !activeConversationId || document.hidden || document.body.dataset.csgDestination !== "Conversation") {
       return;
     }
     const cid = activeConversationId;
+    const gen = activeOpenGen;
     const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
     if (!thread) return;
     activeTailInFlight = true;
@@ -2252,9 +2523,9 @@ function setupShellDropdownsAndProjects() {
       headers: { Accept: "text/event-stream" },
     })
       .then((resp) => {
-        if (!resp.ok || cid !== activeConversationId) return null;
+        if (!resp.ok || gen !== activeOpenGen || cid !== activeConversationId) return null;
         return readSseStream(resp, (evName, payload) => {
-          if (cid !== activeConversationId) return;
+          if (gen !== activeOpenGen || cid !== activeConversationId) return;
           if (evName === "turn" && payload) {
             appendStructuredTurn(thread, payload, thread.children.length);
             if (payload.status) updateChatStatusPill(payload.status);
@@ -2266,7 +2537,7 @@ function setupShellDropdownsAndProjects() {
       .catch(() => null)
       .finally(() => {
         activeTailInFlight = false;
-        if (cid === activeConversationId) scheduleConversationTail();
+        if (gen === activeOpenGen && cid === activeConversationId) scheduleConversationTail();
       });
   };
 
@@ -2285,8 +2556,31 @@ function setupShellDropdownsAndProjects() {
     activeOldestSeq = 0;
   };
 
+  /* Eagerly load /ui/chat/chat_store.js for 0ms pre-warmed LRU cache + scroll restore (#2051) */
+  let lastPrewarmKey = "";
+  const maybePrewarmPinned = (ids) => {
+    if (!Array.isArray(ids) || !ids.length) return;
+    if (!window.CSGChatStore || typeof window.CSGChatStore.prewarmPinned !== "function") return;
+    const key = ids.join(",");
+    if (key === lastPrewarmKey) return;
+    lastPrewarmKey = key;
+    window.CSGChatStore.prewarmPinned(ids, ENV_API_BASE);
+  };
+  let pendingPrewarmIds = [];
+  import("/ui/chat/chat_store.js")
+    .then(() => {
+      if (pendingPrewarmIds.length) maybePrewarmPinned(pendingPrewarmIds);
+    })
+    .catch(() => {});
+
   window.addEventListener("csg:new-conversation", () => {
+    if (activeConversationId && window.CSGChatStore && typeof window.CSGChatStore.saveScrollState === "function") {
+      window.CSGChatStore.saveScrollState(activeConversationId, document.getElementById("csg-slot-chat"));
+    }
+    activeOpenGen++;
     stopConversationTail();
+    abortActiveStream();
+    stopStatusTick();
     disposeScrollCtrl();
     activeConversationId = "";
     activeLastSeq = 0;
@@ -2300,7 +2594,7 @@ function setupShellDropdownsAndProjects() {
     }
   });
 
-  /* In-memory LRU conversation turn cache (max 12 conversations) + AbortController (#1993 item 2) */
+  /* In-memory LRU conversation turn cache (max 12 conversations) + AbortController (#1993 item 2, #2012) */
   const CONV_CACHE_MAX = 12;
   const convTurnCache = new Map();
   let activeStreamAbort = null;
@@ -2317,6 +2611,9 @@ function setupShellDropdownsAndProjects() {
   };
   const cacheSetConv = (cid, entry) => {
     if (!cid || !entry) return;
+    if (window.CSGChatStore && typeof window.CSGChatStore.set === "function") {
+      try { window.CSGChatStore.set(cid, entry); } catch (_) {}
+    }
     if (convTurnCache.has(cid)) convTurnCache.delete(cid);
     convTurnCache.set(cid, entry);
     while (convTurnCache.size > CONV_CACHE_MAX) {
@@ -2325,25 +2622,34 @@ function setupShellDropdownsAndProjects() {
       else break;
     }
   };
+  /* Verbatim Antigravity single-arc progress_activity Material SVG spinner (#2025 item 1) */
   const LOADING_SPINNER_HTML =
     `<div data-csg-loading-spinner="1" class="flex items-center justify-center w-full py-16 text-muted-foreground">` +
-    `<svg class="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-label="Loading">` +
-    `<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2.5"></circle>` +
-    `<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v2.5a5.5 5.5 0 00-5.5 5.5H4z"></path>` +
-    `</svg></div>`;
+    `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="animate-spin h-6 w-6 text-muted-foreground"><path d="M332.55-129.9q-69.29-29.9-121.02-81.63T129.9-332.55T100-480.35t29.96-147.5t81.58-120.61t121.04-81.58T480-860q12.75,0 21.37,8.63T510-829.99t-8.62,21.37T480-800q-133,0-226.5,93.5T160-480t93.5,226.5T480-160t226.5-93.5T800-480q0-12.77 8.63-21.38T830.01-510t21.37,8.62T860-480q0,77.99-29.96,147.42T748.46-211.54T627.85-129.96T480.35-100t-147.8-29.9Z"/></svg>` +
+    `</div>`;
 
   const openDevboxConversation = (cid, optTitle = "", optProject = "") => {
     if (!cid) return;
+    if (activeConversationId && activeConversationId !== cid && window.CSGChatStore && typeof window.CSGChatStore.saveScrollState === "function") {
+      window.CSGChatStore.saveScrollState(activeConversationId, document.getElementById("csg-slot-chat"));
+    }
+    if (typeof setActiveMainView === "function") setActiveMainView("chat");
+    const gen = ++activeOpenGen;
     stopConversationTail();
     abortActiveStream();
+    stopStatusTick();
     disposeScrollCtrl();
     activeConversationId = cid;
     activeLastSeq = 0;
     activeStatusEl = null;
     persistActiveConversation(cid);
+    try {
+      window.history.replaceState(null, "", "/?c=" + encodeURIComponent(cid));
+    } catch (_) {}
 
-    const activeProj = optProject || document.getElementById("csg-workspace-label")?.textContent?.trim() || "cantseegravity";
-    const tabTitle = optTitle || document.querySelector(`#agy-browser-tabstrip .agy-tab[data-conversation-id="${CSS.escape(cid)}"] .agy-tab-title`)?.textContent?.trim() || activeProj;
+    const meta = convMetaCache.get(cid) || {};
+    const tabTitle = optTitle || meta.title || document.querySelector(`#agy-browser-tabstrip .agy-tab[data-conversation-id="${CSS.escape(cid)}"] .agy-tab-title`)?.textContent?.trim() || "Conversation";
+    const activeProj = optProject || meta.project || "cantseegravity";
     updateConversationBreadcrumb(activeProj, tabTitle);
 
     const strip = document.querySelector("#agy-browser-tabstrip .agy-tabstrip-tabs");
@@ -2380,16 +2686,16 @@ function setupShellDropdownsAndProjects() {
         loadOlderBtn: btn,
         hasMore: false,
         onLoadOlder: async ({ limit, prependTurns }) => {
-          if (!activeOldestSeq || cid !== activeConversationId) return { hasMore: false };
+          if (!activeOldestSeq || gen !== activeOpenGen || cid !== activeConversationId) return { hasMore: false };
           const resp = await fetch(
             `${ENV_API_BASE}/api/conversations/stream?id=${encodeURIComponent(cid)}&limit=${limit || 30}&before_seq=${activeOldestSeq}`,
             { credentials: "include", headers: { Accept: "text/event-stream" } }
           );
-          if (!resp.ok || cid !== activeConversationId) return { hasMore: false };
+          if (!resp.ok || gen !== activeOpenGen || cid !== activeConversationId) return { hasMore: false };
           const nodes = [];
           let nextHasMore = false;
           await readSseStream(resp, (evName, payload) => {
-            if (cid !== activeConversationId || !payload) return;
+            if (gen !== activeOpenGen || cid !== activeConversationId || !payload) return;
             if (evName === "turn") {
               const seq = Number(payload.seq ?? payload.step_index ?? 0);
               if (seq > 0 && (activeOldestSeq === 0 || seq < activeOldestSeq)) activeOldestSeq = seq;
@@ -2403,6 +2709,7 @@ function setupShellDropdownsAndProjects() {
               if (oSeq > 0 && (activeOldestSeq === 0 || oSeq < activeOldestSeq)) activeOldestSeq = oSeq;
             }
           });
+          if (gen !== activeOpenGen || cid !== activeConversationId) return { hasMore: false };
           if (nodes.length) {
             prependTurns(nodes);
             renderChatTimeline(thread);
@@ -2412,23 +2719,30 @@ function setupShellDropdownsAndProjects() {
       });
     };
 
-    /* Instant 0ms paint from LRU cache when returning to an already-opened tab (#1993 item 2) */
-    const cached = convTurnCache.get(cid);
+    /* Instant 0ms paint from CSGChatStore (or fallback LRU cache) + synchronous scroll restore (#1993, #2012, #2051) */
+    const storeHit = gen === activeOpenGen && window.CSGChatStore && typeof window.CSGChatStore.get === "function"
+      ? window.CSGChatStore.get(cid)
+      : null;
+    const cached = storeHit || (gen === activeOpenGen ? convTurnCache.get(cid) : null);
     const collectedTurns = [];
     let turnIdx = 0;
     let initialHasMore = false;
-    if (cached && Array.isArray(cached.turns) && cached.turns.length) {
+    if (cached && gen === activeOpenGen && Array.isArray(cached.turns) && cached.turns.length) {
       thread.innerHTML = "";
       initScrollController();
       for (const payload of cached.turns) {
         collectedTurns.push(payload);
         appendStructuredTurn(thread, payload, turnIdx++);
       }
-      activeOldestSeq = cached.oldestSeq || activeOldestSeq;
-      activeLastSeq = cached.lastSeq || activeLastSeq;
-      initialHasMore = Boolean(cached.hasMore);
+      activeOldestSeq = cached.oldestSeq || cached.oldest_seq || activeOldestSeq;
+      activeLastSeq = cached.lastSeq || cached.last_seq || activeLastSeq;
+      initialHasMore = Boolean(cached.hasMore ?? cached.has_more);
       if (activeScrollCtrl) {
         activeScrollCtrl.setHasMore(initialHasMore, cid);
+      }
+      if (chatSlot && window.CSGChatStore && typeof window.CSGChatStore.restoreScrollState === "function") {
+        window.CSGChatStore.restoreScrollState(cid, chatSlot);
+      } else if (activeScrollCtrl) {
         activeScrollCtrl.scrollToBottom(true);
       } else if (chatSlot) {
         chatSlot.scrollTop = chatSlot.scrollHeight;
@@ -2441,6 +2755,7 @@ function setupShellDropdownsAndProjects() {
     activeStreamAbort = controller;
     activeStreamTimeout = window.setTimeout(() => {
       activeStreamTimeout = null;
+      if (gen !== activeOpenGen || cid !== activeConversationId) return;
       if (controller) {
         try { controller.abort(); } catch (_) {}
       }
@@ -2457,21 +2772,29 @@ function setupShellDropdownsAndProjects() {
     })
       .then((resp) => {
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        if (cid !== activeConversationId) return null;
+        if (gen !== activeOpenGen || cid !== activeConversationId) return null;
         if (!cached) {
           thread.innerHTML = "";
           initScrollController();
         }
         return readSseStream(resp, (evName, payload) => {
-          if (cid !== activeConversationId) return;
+          if (gen !== activeOpenGen || cid !== activeConversationId) return;
           if (evName === "turn" && payload) {
             collectedTurns.push(payload);
             appendStructuredTurn(thread, payload, turnIdx++);
             if (payload.status) updateChatStatusPill(payload.status);
-          } else if (evName === "meta" || evName === "done") {
-            if (payload && payload.status) updateChatStatusPill(payload.status);
-            if (payload && typeof payload.has_more === "boolean") initialHasMore = payload.has_more;
-            const oSeq = Number(payload?.oldest_seq || payload?.next_before || 0);
+          } else if (evName === "meta" && payload) {
+            if (payload.status) updateChatStatusPill(payload.status);
+            const metaProj = String(payload.project || payload.project_name || payload.workspace || "").trim();
+            const metaTitle = String(payload.title || payload.name || "").trim();
+            if (metaProj || metaTitle) {
+              rememberConvMeta([{ id: cid, title: metaTitle || tabTitle, project: metaProj || activeProj }]);
+              updateConversationBreadcrumb(metaProj || activeProj, metaTitle || tabTitle);
+            }
+          } else if (evName === "done" && payload) {
+            if (payload.status) updateChatStatusPill(payload.status);
+            if (typeof payload.has_more === "boolean") initialHasMore = payload.has_more;
+            const oSeq = Number(payload.oldest_seq || payload.next_before || 0);
             if (oSeq > 0 && (activeOldestSeq === 0 || oSeq < activeOldestSeq)) activeOldestSeq = oSeq;
           }
         });
@@ -2484,27 +2807,26 @@ function setupShellDropdownsAndProjects() {
           }
           activeStreamAbort = null;
         }
-        if (cid === activeConversationId) {
-          const spinner = thread.querySelector('[data-csg-loading-spinner="1"]');
-          if (spinner) spinner.remove();
-          if (collectedTurns.length) {
-            cacheSetConv(cid, {
-              turns: collectedTurns.slice(-60),
-              oldestSeq: activeOldestSeq,
-              lastSeq: activeLastSeq,
-              hasMore: initialHasMore,
-            });
-          } else if (!thread.querySelector(".csg-msg, [data-testid='user-message'], [data-testid='agent-response']")) {
-            thread.innerHTML = `<div class="py-8 text-center text-sm text-muted-foreground">No messages yet.</div>`;
-          }
-          if (activeScrollCtrl) {
-            activeScrollCtrl.setHasMore(initialHasMore, cid);
-            if (!cached) activeScrollCtrl.scrollToBottom(true);
-          } else if (chatSlot && !cached) {
-            chatSlot.scrollTop = chatSlot.scrollHeight;
-          }
-          scheduleConversationTail();
+        if (gen !== activeOpenGen || cid !== activeConversationId) return;
+        const spinner = thread.querySelector('[data-csg-loading-spinner="1"]');
+        if (spinner) spinner.remove();
+        if (collectedTurns.length) {
+          cacheSetConv(cid, {
+            turns: collectedTurns.slice(-60),
+            oldestSeq: activeOldestSeq,
+            lastSeq: activeLastSeq,
+            hasMore: initialHasMore,
+          });
+        } else if (!thread.querySelector(".csg-msg, [data-testid='user-message'], [data-testid='agent-response']")) {
+          thread.innerHTML = `<div class="py-8 text-center text-sm text-muted-foreground">No messages yet.</div>`;
         }
+        if (activeScrollCtrl) {
+          activeScrollCtrl.setHasMore(initialHasMore, cid);
+          if (!cached) activeScrollCtrl.scrollToBottom(true);
+        } else if (chatSlot && !cached) {
+          chatSlot.scrollTop = chatSlot.scrollHeight;
+        }
+        scheduleConversationTail();
       })
       .catch(() => {
         if (activeStreamAbort === controller) {
@@ -2514,12 +2836,11 @@ function setupShellDropdownsAndProjects() {
           }
           activeStreamAbort = null;
         }
-        if (cid === activeConversationId) {
-          const spinner = thread.querySelector('[data-csg-loading-spinner="1"]');
-          if (spinner) spinner.remove();
-          if (!thread.querySelector(".csg-msg, [data-testid='user-message'], [data-testid='agent-response']")) {
-            thread.innerHTML = `<div class="py-8 text-center text-sm text-muted-foreground">No messages yet.</div>`;
-          }
+        if (gen !== activeOpenGen || cid !== activeConversationId) return;
+        const spinner = thread.querySelector('[data-csg-loading-spinner="1"]');
+        if (spinner) spinner.remove();
+        if (!thread.querySelector(".csg-msg, [data-testid='user-message'], [data-testid='agent-response']")) {
+          thread.innerHTML = `<div class="py-8 text-center text-sm text-muted-foreground">No messages yet.</div>`;
         }
       });
   };
@@ -2534,6 +2855,62 @@ function setupShellDropdownsAndProjects() {
       prompt.focus();
       return;
     }
+
+    /* Wave 32e (#2023): bare "/goal" clears active goal; "/goal <text>" creates/updates goal live */
+    if (text === "/goal" && !attsSnapshot.length) {
+      if ("value" in prompt && prompt.tagName !== "DIV") prompt.value = "";
+      else prompt.textContent = "";
+      prompt.dispatchEvent(new Event("input", { bubbles: true }));
+      const thread = ensureChatThreadContainer();
+      const note = document.createElement("div");
+      note.className = "px-2 py-1.5 text-xs text-muted-foreground select-none";
+      note.textContent = "Clearing goal...";
+      if (thread) {
+        thread.appendChild(note);
+        const chatSlot = document.getElementById("csg-slot-chat");
+        if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
+      }
+      try {
+        const resp = await fetch(`${ENV_API_BASE}/api/goals/cancel`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ conversation_id: activeConversationId || undefined }),
+        });
+        const data = await resp.json().catch(() => null);
+        const cleared = Boolean(data && data.cleared);
+        note.textContent = cleared ? "Goal cleared" : (data?.message || "No active goal");
+        if (activeConversationId) mountFloatingOverviewCard(activeConversationId);
+        if (window.CSGAutomations && typeof window.CSGAutomations.refreshGoalsAndSchedules === "function") {
+          window.CSGAutomations.refreshGoalsAndSchedules().catch(() => {});
+        }
+        window.dispatchEvent(new CustomEvent("csg:goals-updated", { detail: { conversation_id: activeConversationId, cleared } }));
+      } catch (_) {
+        note.textContent = "No active goal";
+      }
+      return;
+    }
+    const goalMatch = text.match(/^\/goal\s+(.+)$/i);
+    if (goalMatch && goalMatch[1]) {
+      const goalTitle = goalMatch[1].trim();
+      if (goalTitle) {
+        fetch(`${ENV_API_BASE}/api/goals`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: goalTitle, conversation_id: activeConversationId || undefined }),
+        })
+          .then(() => {
+            if (activeConversationId) mountFloatingOverviewCard(activeConversationId);
+            if (window.CSGAutomations && typeof window.CSGAutomations.refreshGoalsAndSchedules === "function") {
+              window.CSGAutomations.refreshGoalsAndSchedules().catch(() => {});
+            }
+            window.dispatchEvent(new CustomEvent("csg:goals-updated", { detail: { conversation_id: activeConversationId, title: goalTitle } }));
+          })
+          .catch(() => {});
+      }
+    }
+
     const thread = ensureChatThreadContainer();
     const userBubble = appendChatTurn(thread, "user", text || "(attached files)");
     if (userBubble && attsSnapshot.length) {
@@ -2707,6 +3084,19 @@ function setupShellDropdownsAndProjects() {
   if (promptEl) {
     promptEl.addEventListener("input", syncSendBtnEmptyState);
     promptEl.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" && !ev.shiftKey) {
+        const cur = String(promptEl.value ?? promptEl.textContent ?? "").trim();
+        if (cur === "/goal") {
+          if (window.csgComposerPalette && typeof window.csgComposerPalette.close === "function") {
+            window.csgComposerPalette.close();
+          }
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+          sendPrompt();
+        }
+      }
+    }, true);
+    promptEl.addEventListener("keydown", (ev) => {
       if (ev.defaultPrevented) return;
       if (ev.key === "Enter" && !ev.shiftKey) {
         if (window.csgComposerPalette && typeof window.csgComposerPalette.isMenuOpen === "function" && window.csgComposerPalette.isMenuOpen()) {
@@ -2715,6 +3105,46 @@ function setupShellDropdownsAndProjects() {
         ev.preventDefault();
         sendPrompt();
       }
+    });
+
+    /* Wave 32f (#2025 item 2): Type-anywhere auto-focus into #csg-shell-prompt */
+    document.addEventListener("keydown", (ev) => {
+      if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (!ev.key || ev.key.length !== 1) return;
+      const dest = document.body.dataset.csgDestination || "NewRun";
+      if (dest !== "Conversation" && dest !== "NewRun") return;
+      const t = ev.target;
+      if (t && t.nodeType === 1) {
+        if (t.matches('input, textarea, select, [contenteditable="true"], [contenteditable=""]') || t.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) {
+          return;
+        }
+      }
+      const openOverlay = document.querySelector('#csg-settings-dialog:not(.hidden), [role="dialog"]:not(.hidden), [role="menu"]:not(.hidden)');
+      if (openOverlay && openOverlay.offsetParent !== null) return;
+      if (!promptEl || promptEl.offsetParent === null) return;
+      ev.preventDefault();
+      promptEl.focus();
+      if ("value" in promptEl && promptEl.tagName !== "DIV") {
+        const cur = String(promptEl.value || "");
+        promptEl.value = cur + ev.key;
+        if (typeof promptEl.setSelectionRange === "function") {
+          const end = promptEl.value.length;
+          promptEl.setSelectionRange(end, end);
+        }
+      } else {
+        promptEl.textContent = String(promptEl.textContent || "") + ev.key;
+        try {
+          const sel = window.getSelection();
+          if (sel) {
+            const range = document.createRange();
+            range.selectNodeContents(promptEl);
+            range.collapse(false);
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+        } catch (_) {}
+      }
+      promptEl.dispatchEvent(new Event("input", { bubbles: true }));
     });
   }
 
@@ -2866,59 +3296,98 @@ function setupShellDropdownsAndProjects() {
     (document.getElementById("csg-slot-menus") || document.body).appendChild(dlg);
   };
 
-  /* Verbatim Antigravity 2.43.1 Plugins view with self-hosted catalog.json & Featured hero (#1806, #1900) */
+  /* Mutually-exclusive main view router (#2018 item 1): "home" | "chat" | "plugins" | "automations" */
+  const setActiveMainView = (view) => {
+    const homeScroll = document.getElementById("home-scroll");
+    const chatSlot = document.getElementById("csg-slot-chat");
+    const composerSlot = document.getElementById("csg-slot-composer");
+    const pluginsHost = document.getElementById("csg-plugins-view");
+    const autoHost = document.getElementById("csg-automations-view");
+    const pluginsNav = document.getElementById("plugins-button");
+    const autoNav = document.getElementById("automations-button");
+
+    const toggleEl = (el, show) => {
+      if (!el) return;
+      if (show) {
+        el.classList.remove("hidden");
+        if (el.style.display === "none") el.style.display = "";
+      } else {
+        el.classList.add("hidden");
+      }
+    };
+
+    toggleEl(homeScroll, view === "home");
+    toggleEl(chatSlot, view === "chat");
+    toggleEl(composerSlot, view === "home" || view === "chat");
+    toggleEl(pluginsHost, view === "plugins");
+    toggleEl(autoHost, view === "automations");
+    if (autoHost && view !== "automations") autoHost.style.display = "none";
+
+    if (pluginsNav) {
+      pluginsNav.classList.toggle("bg-sidebar-muted", view === "plugins");
+      pluginsNav.classList.toggle("bg-sidebar-secondary", false);
+      pluginsNav.style.border = "0";
+    }
+    if (autoNav) {
+      autoNav.classList.toggle("bg-sidebar-muted", view === "automations");
+      autoNav.classList.toggle("bg-sidebar-secondary", false);
+    }
+
+    const destMap = { home: "NewRun", chat: "Conversation", plugins: "Plugins", automations: "Automations" };
+    document.body.dataset.csgDestination = destMap[view] || "NewRun";
+    if (view !== "chat") {
+      updateConversationBreadcrumb("", "");
+      renderChatTimeline(null);
+      mountFloatingOverviewCard("");
+    }
+  };
+
+  /* Verbatim Antigravity 2.43.1 Plugins view with 2-col Featured Hero Carousel & self-hosted catalog.json (#1806, #1900, #2018 item 3) */
   let pluginsActiveTab = "browse";
   let pluginsQuery = "";
   let pluginsCatalog = null;
+  const SHELF_DESCRIPTIONS = {
+    "google-workspace": "Connect to Google Workspace, including Docs, Sheets, Slides, Drive, Calendar, and Gmail.",
+    "build-with-google": "Build, test, and deploy with Google developer tools, Firebase, and Gemini.",
+    "design-creative-media": "Create and edit visuals, 3D assets, and interactive designs.",
+    "developer-tools": "Accelerate coding, version control, debugging, and workflows.",
+    "cloud-hosting-deployment": "Provision, deploy, and monitor cloud services and infrastructure.",
+  };
   const BUILTIN_MARKETPLACE_PLUGINS = [
-    { id: "gdocs", name: "Google Docs", desc: "Read, draft, and edit docs.", installed: false },
-    { id: "gsheets", name: "Google Sheets", desc: "Analyze and update spreadsheets.", installed: false },
-    { id: "github", name: "GitHub", desc: "Inspect pull requests, issues, and repositories.", installed: true },
+    { id: "gdocs", name: "Google Docs", desc: "Read, draft, and edit docs.", icon: "/assets/plugins/google-docs-1776a343a2.svg", installed: false },
+    { id: "gsheets", name: "Google Sheets", desc: "Analyze and update spreadsheets.", icon: "/assets/plugins/google-sheets-b8bb9ebe4a.svg", installed: false },
+    { id: "firebase", name: "Firebase", desc: "Build and deploy modern apps with Firebase.", icon: "/assets/plugins/firebase-4e2c1dfed0.svg", installed: false },
     { id: "holywisp-mcp", name: "holyWisp MCP", desc: "Deploy, inspect logs, and manage cloud environments.", installed: true },
   ];
   const renderPluginCard = (p) => {
     const iconSrc = p.icon && typeof p.icon === "string" && p.icon.startsWith("/") ? p.icon : "";
     const iconHtml = iconSrc
-      ? `<img src="${escapeChatHtml(iconSrc)}" alt="" class="w-full h-full rounded-[inherit] object-contain" decoding="async" />`
+      ? `<img src="${escapeChatHtml(iconSrc)}" alt="" class="w-9 h-9 rounded-lg object-contain" decoding="async" />`
       : TRUST_ICONS.plugins;
-    const desc = p.desc || p.description || "";
+    const desc = p.desc || p.description || "Integrate and automate workflows.";
     const installed = Boolean(p.installed);
     return (
       `<div class="agy-card relative isolate rounded-xl hover:bg-muted/70 transition-colors" data-testid="customization-card" data-card-name="${escapeChatHtml(p.name)}">` +
-      `<div class="flex items-center gap-3 p-3 min-h-[72px]">` +
-      `<div class="flex items-center justify-center flex-shrink-0 overflow-hidden w-12 h-12 rounded-xl ${iconSrc ? "" : "bg-secondary/40 text-foreground"}">${iconHtml}</div>` +
-      `<div class="flex-1 min-w-0 flex flex-col gap-0.5 pr-4">` +
-      `<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0"><div title="${escapeChatHtml(p.name)}" class="font-medium text-foreground truncate min-w-0 max-w-full"><a href="#plugins" class="rounded-sm after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary text-left">${escapeChatHtml(p.name)}</a></div></div>` +
-      `<div class="text-sm text-muted-foreground truncate">${escapeChatHtml(desc)}</div></div>` +
-      `<div class="relative z-10 flex-shrink-0 flex items-center"><button type="button" class="agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md" aria-label="${installed ? "Installed" : "Install"} ${escapeChatHtml(p.name)}">${installed ? TRUST_ICONS.check : '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710V-510H710q12.75,0 21.37,8.63T740-480.01t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T480.01-220t-21.37-8.62T450-250V-450Z"/></svg>'}</button></div>` +
+      `<div class="flex items-center gap-3 p-3 min-h-[68px]">` +
+      `<div class="flex items-center justify-center flex-shrink-0 overflow-hidden w-9 h-9 rounded-lg ${iconSrc ? "" : "bg-secondary/40 text-foreground"}">${iconHtml}</div>` +
+      `<div class="flex-1 min-w-0 flex flex-col gap-0.5 pr-3">` +
+      `<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0"><div title="${escapeChatHtml(p.name)}" class="font-medium truncate min-w-0 max-w-full"><a href="#plugins" class="text-link rounded-sm after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary text-left" style="color:var(--agy-theme-link,#d8716c);">${escapeChatHtml(p.name)}</a></div></div>` +
+      `<div class="text-xs text-muted-foreground truncate">${escapeChatHtml(desc)}</div></div>` +
+      `<div class="relative z-10 flex-shrink-0 flex items-center"><button type="button" class="agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md" aria-label="${installed ? "More options for" : "Install"} ${escapeChatHtml(p.name)}">${installed ? '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-160q-33 0-56.5-23.5T400-240t23.5-56.5T480-320t56.5 23.5T560-240t-23.5 56.5T480-160Zm0-240q-33 0-56.5-23.5T400-480t23.5-56.5T480-560t56.5 23.5T560-480t-23.5 56.5T480-400Zm0-240q-33 0-56.5-23.5T400-720t23.5-56.5T480-800t56.5 23.5T560-720t-23.5 56.5T480-640Z"/></svg>' : '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710V-510H710q12.75,0 21.37,8.63T740-480.01t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T480.01-220t-21.37-8.62T450-250V-450Z"/></svg>'}</button></div>` +
       `</div></div>`
     );
   };
   const renderPluginsView = () => {
     const homeMain = document.getElementById("agy-home");
     if (!homeMain) return;
-    const homeScroll = document.getElementById("home-scroll");
-    const chatSlot = document.getElementById("csg-slot-chat");
-    const composerSlot = document.getElementById("csg-slot-composer");
-    if (homeScroll) homeScroll.classList.add("hidden");
-    if (chatSlot) chatSlot.classList.add("hidden");
-    if (composerSlot) composerSlot.classList.add("hidden");
-    document.body.dataset.csgDestination = "Plugins";
-    updateConversationBreadcrumb("", "");
-    renderChatTimeline(null);
-    mountFloatingOverviewCard("");
-
-    const pluginsHost = document.getElementById("csg-plugins-view");
-    const autoHost = document.getElementById("csg-automations-view");
-    if (autoHost) autoHost.classList.add("hidden");
-    let host = pluginsHost;
+    let host = document.getElementById("csg-plugins-view");
     if (!host) {
       host = document.createElement("div");
       host.id = "csg-plugins-view";
       host.className = "flex-1 flex flex-col overflow-hidden h-full min-h-0 w-full bg-background";
       homeMain.appendChild(host);
     }
-    host.classList.remove("hidden");
+    setActiveMainView("plugins");
 
     const liveSkills = remoteState.skills.map((s) => ({
       id: String(s.id || s.name || "skill"),
@@ -2933,32 +3402,47 @@ function setupShellDropdownsAndProjects() {
     if (pluginsActiveTab === "browse" && pluginsCatalog && Array.isArray(pluginsCatalog.sections) && pluginsCatalog.sections.length) {
       const hero = !q ? (Array.isArray(pluginsCatalog.featured) ? pluginsCatalog.featured[0] : pluginsCatalog.featured) : null;
       if (hero) {
-        const heroIcon = hero.icon && hero.icon.startsWith("/")
-          ? `<img src="${escapeChatHtml(hero.icon)}" alt="" class="w-14 h-14 rounded-xl object-contain shrink-0" />`
-          : `<div class="w-14 h-14 rounded-xl bg-secondary/40 flex items-center justify-center shrink-0">${TRUST_ICONS.plugins}</div>`;
+        const heroTiles = [
+          { name: "Firebase", icon: "/assets/plugins/firebase-4e2c1dfed0.svg", active: true },
+          { name: "Google Docs", icon: "/assets/plugins/google-docs-1776a343a2.svg", active: false },
+          { name: "Blender", icon: "/assets/plugins/blender-e6a50bce44.svg", active: false },
+          { name: "Stripe", icon: "/assets/plugins/stripe-f9bdc72d25.svg", active: false },
+          { name: "Chrome DevTools", icon: "/assets/plugins/chrome-devtools-436fb1eb56.svg", active: false },
+          { name: "Google Drive", icon: "/assets/plugins/google-drive-54781dd911.svg", active: false },
+        ];
+        const tilesHtml = heroTiles
+          .map(
+            (t) =>
+              `<div class="flex items-center justify-center w-14 h-14 rounded-xl bg-black/55 border ${t.active ? "border-primary/70 ring-1 ring-primary/50" : "border-white/10"} p-2.5 shadow-md">` +
+              `<img src="${t.icon}" alt="${escapeChatHtml(t.name)}" class="w-full h-full object-contain" decoding="async" /></div>`
+          )
+          .join("");
         bodyHtml +=
-          `<section aria-label="Featured" data-testid="featured-carousel" class="rounded-2xl border border-border bg-card/60 p-5 flex items-center justify-between gap-4">` +
-          `<div class="flex items-center gap-4 min-w-0">${heroIcon}<div class="min-w-0">` +
-          `<div data-testid="featured-carousel-eyebrow" class="text-xs font-medium uppercase tracking-wider text-muted-foreground">${escapeChatHtml(hero.eyebrow || "Featured")}</div>` +
-          `<h2 data-testid="featured-carousel-headline" class="text-lg font-medium text-foreground m-0 mt-0.5">${escapeChatHtml(hero.headline || hero.name || hero.title || "Firebase")}</h2>` +
-          `<p data-testid="featured-carousel-description" class="text-sm text-muted-foreground m-0 mt-1 truncate">${escapeChatHtml(hero.description || "")}</p>` +
-          `</div></div>` +
-          `<div data-testid="featured-carousel-actions" class="shrink-0"><button type="button" data-testid="featured-carousel-primary-action" class="agy-button inline-flex items-center justify-center h-8 px-3 rounded-lg bg-primary text-primary-foreground text-sm font-medium cursor-pointer border-0">${escapeChatHtml(hero.action || "Add")}</button></div>` +
-          `</section>`;
+          `<section aria-label="Featured" data-testid="featured-carousel" class="rounded-2xl border border-border overflow-hidden min-h-[220px] grid grid-cols-1 md:grid-cols-2" style="background:radial-gradient(circle at 22% 35%, rgba(56, 98, 214, 0.34), rgba(14, 24, 46, 0.72) 55%, rgba(12, 20, 24, 0.92));">` +
+          `<div class="flex items-center justify-center p-6"><div class="grid grid-cols-3 gap-3">${tilesHtml}</div></div>` +
+          `<div class="flex flex-col justify-center gap-2.5 p-6 bg-black/45 backdrop-blur-md border-l border-white/10">` +
+          `<div data-testid="featured-carousel-eyebrow" class="text-xs font-medium text-muted-foreground">${escapeChatHtml(hero.eyebrow || "Featured")}</div>` +
+          `<h2 data-testid="featured-carousel-headline" class="text-xl font-semibold text-foreground m-0">${escapeChatHtml(hero.headline || hero.name || hero.title || "Firebase")}</h2>` +
+          `<p data-testid="featured-carousel-description" class="text-sm text-secondary-foreground m-0 line-clamp-3 leading-5">${escapeChatHtml(hero.description || "")}</p>` +
+          `<div data-testid="featured-carousel-actions" class="flex items-center gap-2 pt-1">` +
+          `<button type="button" data-testid="featured-carousel-primary-action" class="agy-button inline-flex items-center justify-center h-8 px-3.5 rounded-full bg-primary text-primary-foreground text-xs font-medium cursor-pointer border-0 gap-1">+ ${escapeChatHtml(hero.action || "Add")}</button>` +
+          `<button type="button" class="agy-button inline-flex items-center justify-center h-8 px-3.5 rounded-full bg-white/10 text-foreground hover:bg-white/15 text-xs font-medium cursor-pointer border border-white/10">Details</button>` +
+          `</div></div></section>`;
       }
       for (const sec of pluginsCatalog.sections) {
         const items = (sec.items || sec.cards || []).filter(filterItem);
         if (!items.length) continue;
+        const secDesc = sec.description || SHELF_DESCRIPTIONS[sec.id] || "";
         bodyHtml +=
           `<section class="flex flex-col gap-3">` +
           `<div class="px-1"><h2 class="text-base font-medium text-foreground m-0">${escapeChatHtml(sec.title || sec.name || "Plugins")}</h2>` +
-          (sec.description ? `<p class="text-xs text-muted-foreground m-0 mt-0.5">${escapeChatHtml(sec.description)}</p>` : "") +
+          (secDesc ? `<p class="text-xs text-muted-foreground m-0 mt-0.5">${escapeChatHtml(secDesc)}</p>` : "") +
           `</div><div class="grid gap-2 grid-cols-1 sm:grid-cols-2">${items.map(renderPluginCard).join("")}</div></section>`;
       }
       const matchedSkills = liveSkills.filter(filterItem);
       if (matchedSkills.length) {
         bodyHtml +=
-          `<section class="flex flex-col gap-3"><div class="px-1"><h2 class="text-base font-medium text-foreground m-0">Local Skills</h2></div>` +
+          `<section class="flex flex-col gap-3"><div class="px-1"><h2 class="text-base font-medium text-foreground m-0">Local Skills</h2><p class="text-xs text-muted-foreground m-0 mt-0.5">Installed workspace and built-in agent skills.</p></div>` +
           `<div class="grid gap-2 grid-cols-1 sm:grid-cols-2">${matchedSkills.map(renderPluginCard).join("")}</div></section>`;
       }
       if (!bodyHtml) bodyHtml = `<div class="text-sm text-muted-foreground px-3 py-6">No matching plugins.</div>`;
@@ -2973,11 +3457,11 @@ function setupShellDropdownsAndProjects() {
     }
 
     const browseCls = pluginsActiveTab === "browse"
-      ? "agy-pill inline-flex items-center justify-center h-full px-2 rounded-md shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary bg-secondary text-foreground active"
-      : "agy-pill inline-flex items-center justify-center h-full px-2 rounded-md shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary text-secondary-foreground hover:text-foreground";
+      ? "agy-pill inline-flex items-center justify-center h-full px-2.5 rounded-md shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary bg-secondary text-link active"
+      : "agy-pill inline-flex items-center justify-center h-full px-2.5 rounded-md shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary text-link opacity-75 hover:opacity-100";
     const installedCls = pluginsActiveTab === "installed"
-      ? "agy-pill inline-flex items-center justify-center h-full px-2 rounded-md shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary bg-secondary text-foreground active"
-      : "agy-pill inline-flex items-center justify-center h-full px-2 rounded-md shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary text-secondary-foreground hover:text-foreground";
+      ? "agy-pill inline-flex items-center justify-center h-full px-2.5 rounded-md shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary bg-secondary text-link active"
+      : "agy-pill inline-flex items-center justify-center h-full px-2.5 rounded-md shrink-0 whitespace-nowrap no-underline transition-colors cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-primary text-link opacity-75 hover:opacity-100";
 
     host.innerHTML =
       `<div class="flex-1 overflow-y-auto min-h-0 [scrollbar-gutter:stable]">` +
@@ -2985,8 +3469,8 @@ function setupShellDropdownsAndProjects() {
       `<div class="flex flex-wrap items-center justify-between gap-2 sm:gap-4">` +
       `<h1 class="text-xl font-medium text-foreground select-none sm:px-3 m-0">Plugins</h1>` +
       `<div class="flex items-center gap-2.5"><div class="contents"><nav aria-label="Plugins views" class="agy-pill inline-flex items-center h-8 rounded-lg border border-border bg-secondary/20 p-0.5 gap-0.5 select-none" data-testid="plugins-tabs">` +
-      `<a data-testid="plugins-tab-browse" class="${browseCls}" href="#plugins">Marketplace</a>` +
-      `<a data-testid="plugins-tab-installed" class="${installedCls}" href="#plugins-installed">Installed</a>` +
+      `<a data-testid="plugins-tab-browse" class="${browseCls}" style="color:var(--agy-theme-link,#d8716c);" href="#plugins">Marketplace</a>` +
+      `<a data-testid="plugins-tab-installed" class="${installedCls}" style="color:var(--agy-theme-link,#d8716c);" href="#plugins-installed">Installed</a>` +
       `</nav></div></div></div>` +
       `<div class="contents"><div class="flex items-center gap-2"><div class="min-w-0 flex-1"><div class="flex items-center">` +
       `<div class="agy-field focus-within-ring relative flex items-center h-8 grow rounded-lg bg-muted border border-border transition-colors">` +
@@ -3020,11 +3504,9 @@ function setupShellDropdownsAndProjects() {
   const hidePluginsView = () => {
     const host = document.getElementById("csg-plugins-view");
     if (host) host.classList.add("hidden");
-    const composerSlot = document.getElementById("csg-slot-composer");
-    if (composerSlot) composerSlot.classList.remove("hidden");
   };
-  window.addEventListener("csg:new-conversation", hidePluginsView);
-  window.addEventListener("csg:open-conversation", hidePluginsView);
+  window.addEventListener("csg:new-conversation", () => setActiveMainView("home"));
+  window.addEventListener("csg:open-conversation", () => setActiveMainView("chat"));
 
   let pluginsCatalogPromise = null;
   const ensurePluginsCatalog = () => {
@@ -3070,21 +3552,10 @@ function setupShellDropdownsAndProjects() {
       .catch(() => null);
   };
 
-  /* Automations 1:1 full-pane mount (#1900 item 2, #1929 dedicated host, #1943 & #1981 immediate paint) */
+  /* Automations 1:1 full-pane mount (#1900 item 2, #1929 dedicated host, #1943, #1981, #2018 item 2) */
+  let automationsMountInFlight = false;
   const openAutomationsView = () => {
     const homeMain = document.getElementById("agy-home");
-    const homeScroll = document.getElementById("home-scroll");
-    const chatSlot = document.getElementById("csg-slot-chat");
-    const composerSlot = document.getElementById("csg-slot-composer");
-    const pluginsHost = document.getElementById("csg-plugins-view");
-    if (homeScroll) homeScroll.classList.add("hidden");
-    if (chatSlot) chatSlot.classList.add("hidden");
-    if (pluginsHost) pluginsHost.classList.add("hidden");
-    if (composerSlot) composerSlot.classList.add("hidden");
-    document.body.dataset.csgDestination = "Automations";
-    updateConversationBreadcrumb("", "");
-    renderChatTimeline(null);
-    mountFloatingOverviewCard("");
     if (!homeMain) return;
     let host = document.getElementById("csg-automations-view");
     if (!host) {
@@ -3094,7 +3565,7 @@ function setupShellDropdownsAndProjects() {
       host.style.cssText = "flex:1 1 0%;min-height:0;width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;";
       homeMain.appendChild(host);
     }
-    host.classList.remove("hidden");
+    setActiveMainView("automations");
     host.style.display = "flex";
     /* Instant verbatim Automations shell including Create with Prompt + New buttons (<30ms, #1981 item 2) */
     if (!host.childElementCount) {
@@ -3111,15 +3582,23 @@ function setupShellDropdownsAndProjects() {
         `<p class="m-0 mt-1 max-w-md text-muted-foreground">Run a prompt on a schedule, like a morning summary of yesterday's changes. Runs show up here.</p></div></div>` +
         `</div></div></div>`;
     }
+    if (host.dataset.csgAutoMounted === "1" || automationsMountInFlight) return;
+    automationsMountInFlight = true;
     const doMount = () => {
+      automationsMountInFlight = false;
+      if (document.body.dataset.csgDestination !== "Automations") return;
       if (window.CSGAutomations && typeof window.CSGAutomations.mount === "function") {
+        host.innerHTML = "";
+        host.dataset.csgAutoMounted = "1";
         window.CSGAutomations.mount(host);
       }
     };
     if (window.CSGAutomations && typeof window.CSGAutomations.mount === "function") {
       doMount();
     } else {
-      import("/ui/automations/automations.js").then(() => doMount()).catch(() => {});
+      import("/ui/automations/automations.js")
+        .then(() => doMount())
+        .catch(() => { automationsMountInFlight = false; });
     }
   };
   const hideAutomationsView = () => {
@@ -3129,8 +3608,6 @@ function setupShellDropdownsAndProjects() {
       host.style.display = "none";
     }
   };
-  window.addEventListener("csg:new-conversation", hideAutomationsView);
-  window.addEventListener("csg:open-conversation", hideAutomationsView);
   const automationsNavBtn = document.getElementById("automations-button");
   if (automationsNavBtn) {
     automationsNavBtn.addEventListener("click", (ev) => {
@@ -3229,8 +3706,7 @@ function setupShellDropdownsAndProjects() {
     }
     tabEl.setAttribute("data-active", "1");
     tabEl.setAttribute("aria-selected", "true");
-    hidePluginsView();
-    hideAutomationsView();
+    setActiveMainView("chat");
     try {
       window.history.replaceState(null, "", "/?c=" + encodeURIComponent(cid));
     } catch (_) {}
@@ -3291,16 +3767,85 @@ function setupShellDropdownsAndProjects() {
     setupDelegatedTabstrip();
   };
 
+  /* Stable pinned tab ordering matching tabStrip.js:429-432 (lil xan first + agy.tabStrip.order.v1, #2043 item 1) */
+  const TABSTRIP_ORDER_KEY = "agy.tabStrip.order.v1";
+  const LIL_XAN_ID = "cc2d7e88-3b3b-467b-84ff-d5587c44944c";
+  const isLilXanPinnedTab = (t) => {
+    if (!t) return false;
+    const cid = String(t.conversation_id || t.id || "").trim().toLowerCase();
+    const title = String(t.title || t.name || "").trim().toLowerCase();
+    return cid === LIL_XAN_ID || title === "lil xan";
+  };
+  const readSavedTabOrder = () => {
+    try {
+      const raw = window.localStorage.getItem(TABSTRIP_ORDER_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.map((x) => String(x || "").trim()).filter(Boolean);
+      if (parsed && Array.isArray(parsed.tabOrder)) return parsed.tabOrder.map((x) => String(x || "").trim()).filter(Boolean);
+    } catch (_) {}
+    return [];
+  };
+  const saveTabOrder = (orderedIds) => {
+    try {
+      const raw = window.localStorage.getItem(TABSTRIP_ORDER_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && !Array.isArray(parsed) && typeof parsed === "object") {
+          parsed.tabOrder = orderedIds;
+          window.localStorage.setItem(TABSTRIP_ORDER_KEY, JSON.stringify(parsed));
+          return;
+        }
+      }
+      window.localStorage.setItem(TABSTRIP_ORDER_KEY, JSON.stringify(orderedIds));
+    } catch (_) {}
+  };
+
   const renderPinnedTabs = (tabs) => {
     const strip = document.querySelector("#agy-browser-tabstrip .agy-tabstrip-tabs") || document.getElementById("agy-tabstrip-tabs");
     if (!strip || !Array.isArray(tabs)) return;
-    const pinnedOnly = tabs.filter((t) => {
+    const rawPinned = tabs.filter((t) => {
       if (!t || t.pinned === false) return false;
       const cid = String(t.conversation_id || t.id || "").trim();
       const title = String(t.title || t.name || cid || "").trim();
       return Boolean(cid && title);
     });
-    const pinnedIds = new Set(pinnedOnly.map((t) => String(t.conversation_id || t.id || "").trim()));
+    const byId = new Map();
+    const incomingOrder = [];
+    for (const t of rawPinned) {
+      const cid = String(t.conversation_id || t.id || "").trim();
+      if (!byId.has(cid)) {
+        byId.set(cid, t);
+        incomingOrder.push(cid);
+      }
+    }
+    const savedOrder = readSavedTabOrder();
+    const orderedIds = [];
+    const seen = new Set();
+    for (const oid of savedOrder) {
+      if (byId.has(oid) && !seen.has(oid)) {
+        seen.add(oid);
+        orderedIds.push(oid);
+      }
+    }
+    for (const oid of incomingOrder) {
+      if (!seen.has(oid)) {
+        seen.add(oid);
+        orderedIds.push(oid);
+      }
+    }
+    const lilXanIdx = orderedIds.findIndex((id) => isLilXanPinnedTab(byId.get(id)));
+    if (lilXanIdx > 0) {
+      const [lxId] = orderedIds.splice(lilXanIdx, 1);
+      orderedIds.unshift(lxId);
+    }
+    if (orderedIds.length) {
+      saveTabOrder(orderedIds);
+      pendingPrewarmIds = orderedIds.slice();
+      maybePrewarmPinned(orderedIds);
+    }
+    const pinnedOnly = orderedIds.map((id) => byId.get(id)).filter(Boolean);
+    const pinnedIds = new Set(orderedIds);
     const currentCid = getInitialConversationId();
 
     /* Reconcile: remove any unpinned/placeholder tab not in the pinned set (#1681 item 1) */
@@ -3314,7 +3859,8 @@ function setupShellDropdownsAndProjects() {
     const isTabRunning = (t) => Boolean(t && (t.is_running === true || t.status === "running" || /running/i.test(String(t.status || ""))));
     const WORKING_RING_HTML = `<span class="agy-tab-status agy-tab-status--working" aria-label="Working"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5" opacity="0.25" /><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5" /></svg></span>`;
 
-    for (const t of pinnedOnly) {
+    for (let idx = 0; idx < pinnedOnly.length; idx++) {
+      const t = pinnedOnly[idx];
       const cid = String(t.conversation_id || t.id || "").trim();
       const title = String(t.title || t.name || cid || "").trim();
       const domId = `pinned-tab-${cid}`;
@@ -3367,9 +3913,49 @@ function setupShellDropdownsAndProjects() {
           }
         }
       }
+      if (!tabEl.classList.contains("agy-tab--dragging")) {
+        const expectedAtIdx = strip.children[idx];
+        if (expectedAtIdx !== tabEl) {
+          strip.insertBefore(tabEl, expectedAtIdx || null);
+        }
+      }
       bindTabInteractions(tabEl, strip, cid, title);
     }
   };
+
+  /* Restore signed-in Darcy greeting & sidebar account footer once authenticated session hydrates (#2043 item 2) */
+  const syncSignedInGreetingAndFooter = () => {
+    const titleEl = document.getElementById("home-greeting-title") || document.querySelector("#home-greeting h1");
+    if (titleEl && titleEl.textContent !== "Welcome back, Darcy. Where should we pick up?") {
+      titleEl.textContent = "Welcome back, Darcy. Where should we pick up?";
+    }
+    const acctBtn = document.getElementById("sidebar-account-footer-button");
+    if (acctBtn) {
+      acctBtn.setAttribute("aria-label", "Account menu: Darcy Reed, Ultra");
+      acctBtn.setAttribute("title", "Darcy Reed - Ultra");
+      for (const span of acctBtn.querySelectorAll("span")) {
+        const txt = (span.textContent || "").trim();
+        if (txt === "Sign in") span.textContent = "Darcy Reed";
+        else if (txt === "Guest") span.innerHTML = "&middot; Ultra";
+      }
+    }
+  };
+
+  /* Dynamically load /ui/shell/tabstrip_dnd.js after first paint (#2043 item 3) */
+  const loadTabstripDnd = () => {
+    import("/ui/shell/tabstrip_dnd.js")
+      .then(() => {
+        if (window.CSGTabstripDnd && typeof window.CSGTabstripDnd.init === "function") {
+          window.CSGTabstripDnd.init();
+        }
+      })
+      .catch(() => {});
+  };
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(loadTabstripDnd, { timeout: 1200 });
+  } else {
+    window.setTimeout(loadTabstripDnd, 250);
+  }
 
   /* Visibility-aware 5s live session status refresh for spinning tab wheels & sidebar indicators (#1900 item 3) */
   let statusRefreshTimer = null;
@@ -3383,9 +3969,13 @@ function setupShellDropdownsAndProjects() {
     ])
       .then(([pinnedRes, convRes]) => {
         const pinned = pinnedRes?.pinned || pinnedRes?.tabs || (Array.isArray(pinnedRes) ? pinnedRes : null);
-        if (Array.isArray(pinned) && pinned.length) renderPinnedTabs(pinned);
+        if (Array.isArray(pinned) && pinned.length) {
+          syncSignedInGreetingAndFooter();
+          renderPinnedTabs(pinned);
+        }
         const convs = convRes?.conversations || (Array.isArray(convRes) ? convRes : null);
         if (Array.isArray(convs) && convs.length) {
+          syncSignedInGreetingAndFooter();
           window.dispatchEvent(new CustomEvent("csg:conversations-status-updated", { detail: { conversations: convs } }));
         }
       })
@@ -3443,6 +4033,7 @@ function setupShellDropdownsAndProjects() {
     }
   }
   if (ssrState) {
+    if (ssrState.authenticated) syncSignedInGreetingAndFooter();
     if (Array.isArray(ssrState.pinned)) renderPinnedTabs(ssrState.pinned);
     if (Array.isArray(ssrState.models) && ssrState.models.length) {
       window.csgSyncedModels = ssrState.models;
@@ -3474,11 +4065,16 @@ function setupShellDropdownsAndProjects() {
     renderPinnedTabs(tabs);
   });
   window.addEventListener("csg:remote-hydrated", (ev) => {
-    const tabs = ev?.detail?.pinned || ev?.detail?.tabs;
+    const d = ev?.detail || {};
+    const tabs = d.pinned || d.tabs;
+    if (d.authenticated || (Array.isArray(tabs) && tabs.length) || (Array.isArray(d.conversations) && d.conversations.length)) {
+      syncSignedInGreetingAndFooter();
+    }
     if (Array.isArray(tabs) && tabs.length) renderPinnedTabs(tabs);
   });
   const preHydratedPinned = window.csgRemoteHub?.getState?.()?.hydrated?.pinned;
   if (Array.isArray(preHydratedPinned) && preHydratedPinned.length) {
+    syncSignedInGreetingAndFooter();
     renderPinnedTabs(preHydratedPinned);
   }
 
@@ -3491,15 +4087,13 @@ function setupShellDropdownsAndProjects() {
     }
   });
 
-  /* Aux Right Side Panel tabs: Overview, Swarms, Files, Terminal, Plugins, Review, Browser (#1708) */
+  /* Verbatim Antigravity 2.43.1 Right Side Panel from parity/dom/live_rip/aux_panel.html (#2032 item 2) */
   const auxScroller = document.getElementById("side-panel-tab-strip-scroller");
   const auxSlot = document.getElementById("csg-slot-aux");
   const auxStrip = document.getElementById("side-panel-strip");
   const auxOpenHost = document.querySelector("[data-aux-pane-open]");
-  if (auxScroller && auxSlot && auxScroller.children.length === 0) {
-    const AUX_TABS = ["Overview", "Swarms", "Files", "Terminal", "Plugins", "Review", "Browser"];
-    let activeAuxTab = "Overview";
-    const remoteBase = "https://cantseegravity.env.int.eli.gift";
+  if (auxScroller && auxSlot) {
+    const remoteBase = ENV_API_BASE;
     const esc = (s) => String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
     const syncAuxOpenAttr = () => {
@@ -3512,122 +4106,133 @@ function setupShellDropdownsAndProjects() {
     new MutationObserver(syncAuxOpenAttr).observe(document.body, { attributes: true, attributeFilter: ["data-aux-open"] });
     syncAuxOpenAttr();
 
-    const renderAuxBody = (tab) => {
-      activeAuxTab = tab;
-      if (auxStrip) auxStrip.setAttribute("data-active-tab-id", tab.toLowerCase());
-      for (const b of auxScroller.querySelectorAll("button[data-aux-tab]")) {
-        const on = b.getAttribute("data-aux-tab") === tab;
-        b.setAttribute("aria-selected", on ? "true" : "false");
-        b.style.color = on ? "var(--foreground, #ffffff)" : "var(--muted-foreground, #87888f)";
-        b.style.backgroundColor = on ? "var(--secondary, rgba(255,255,255,0.075))" : "transparent";
-      }
+    const setAuxStripTab = (id, label) => {
+      if (auxStrip) auxStrip.setAttribute("data-active-tab-id", id);
+      auxScroller.innerHTML =
+        `<button type="button" data-aux-tab="${esc(id)}" aria-selected="true" class="inline-flex items-center gap-1.5 h-7 px-2.5 text-xs font-medium rounded-md bg-secondary text-foreground cursor-pointer border-0 shrink-0">${esc(label)}</button>` +
+        `<button type="button" data-aux-home="1" aria-label="New side panel tab" class="inline-flex items-center justify-center h-7 w-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent shrink-0"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z"/></svg></button>`;
+      auxScroller.querySelector('[data-aux-home="1"]')?.addEventListener("click", () => renderAuxBody("Launcher"));
+    };
 
-      if (tab === "Overview" || tab === "Swarms") {
+    const renderAuxBody = (view) => {
+      if (view === "Launcher" || view === "Overview") {
+        setAuxStripTab("newTab__empty", "New Tab");
         auxSlot.innerHTML =
-          `<div data-testid="aux-pane-${tab.toLowerCase()}" class="flex flex-col h-full w-full overflow-y-auto p-3 gap-3 text-sm">` +
-          `<div class="flex items-center justify-between"><span class="font-medium text-foreground">${tab === "Swarms" ? "Active Swarms & Subagents" : "Overview & Subagents"}</span>` +
-          `<span class="text-xs text-muted-foreground" data-aux-status>Loading...</span></div>` +
-          `<div data-aux-list class="flex flex-col gap-1.5"></div></div>`;
-        const listEl = auxSlot.querySelector("[data-aux-list]");
-        const statusEl = auxSlot.querySelector("[data-aux-status]");
-        fetch(`${remoteBase}/api/swarms`, { credentials: "include" })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((data) => {
-            if (!listEl) return;
-            const members = Array.isArray(data?.members) ? data.members : Array.isArray(data?.swarms) ? data.swarms : [];
-            if (statusEl) statusEl.textContent = `${members.length} active`;
-            if (members.length === 0) {
-              listEl.innerHTML = `<div class="text-xs text-muted-foreground py-2">No active subagents reported.</div>`;
-              return;
+          `<div data-testid="aux-pane-overview" class="flex flex-col items-center justify-center h-full w-full overflow-y-auto px-6 py-8">` +
+          `<div class="w-full max-w-[320px] flex flex-col gap-4">` +
+          `<div class="agy-field focus-within-ring relative flex items-center h-9 rounded-lg bg-muted border border-border transition-colors">` +
+          `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="absolute left-2.5 text-muted-foreground"><path d="M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z"/></svg>` +
+          `<input type="text" data-aux-search="1" placeholder="Search tabs, files and more" class="w-full h-full !pl-8 pr-3 bg-transparent outline-none no-focus-ring text-sm text-foreground placeholder:text-placeholder" />` +
+          `</div>` +
+          `<div data-aux-actions="1" class="flex flex-col gap-1">` +
+          `<button type="button" data-aux-action="Files" class="flex items-center gap-2.5 w-full px-3 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent text-left transition-colors">` +
+          `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M252.31-100Q222-100 201-121t-21-51.31v-615.38Q180-818 201-839t51.31-21h310.77L780-643.08v470.77Q780-142 759-121t-51.31,21H252.31ZM533.08-615.38V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-615.38H533.08Z"/></svg>` +
+          `<span>Open File</span></button>` +
+          `<button type="button" data-aux-action="Terminal" class="flex items-center gap-2.5 w-full px-3 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent text-left transition-colors">` +
+          `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H787.69Q818-780 839-759t21,51.31v455.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-640H160v387.69q0,4.62 3.85,8.46t8.46,3.85ZM309.54-322.15l-42.16-42.16L371.69-468.62L267.38-572.92l42.16-42.16L456-468.62L309.54-322.15ZM490-320v-60H690v60H490Z"/></svg>` +
+          `<span>Terminal</span></button>` +
+          `<button type="button" data-aux-action="Plugins" class="flex items-center gap-2.5 w-full px-3 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent text-left transition-colors">` +
+          `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M380-120v-120H240q-24.75,0-42.37-17.63T180-300v-140h120q29.7,0 50.85-21.15T372-512q0-29.7-21.15-50.85T300-584H180v-136q0-24.75 17.63-42.37T240-780h140v-100q0-24.75 17.63-42.37T440-940t42.37,17.63T500-880v100h140q24.75,0 42.37,17.63T700-720v140h100q24.75,0 42.37,17.63T860-520t-17.63,42.37T800-460H700v160q0,24.75-17.63,42.37T640-240H500v120H380Z"/></svg>` +
+          `<span>Plugins</span></button>` +
+          `<button type="button" data-aux-action="Review" class="flex items-center gap-2.5 w-full px-3 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent text-left transition-colors">` +
+          `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M252.31-100Q222-100 201-121t-21-51.31v-615.38Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM450-450v-110h60v110h110v60H510v110h-60v-110H340v-60h110Z"/></svg>` +
+          `<span>Review</span></button>` +
+          `</div><div data-aux-search-results="1" class="flex flex-col gap-1 empty:hidden"></div></div></div>`;
+
+        auxSlot.querySelectorAll("[data-aux-action]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const act = btn.getAttribute("data-aux-action");
+            if (act === "Plugins") {
+              document.getElementById("plugins-button")?.click();
+            } else if (act === "Terminal") {
+              renderAuxBody("Terminal");
+            } else if (act === "Files") {
+              renderAuxBody("Files");
+            } else if (act === "Review") {
+              if (window.CSGOverviewPanel && typeof window.CSGOverviewPanel.openReviewDiffView === "function") {
+                window.CSGOverviewPanel.openReviewDiffView();
+              } else {
+                renderAuxBody("Review");
+              }
             }
-            listEl.innerHTML = members.slice(0, 40).map((m) =>
-              `<div class="flex items-center justify-between px-2 py-1.5 rounded-md bg-secondary/40 text-xs">` +
-              `<span class="truncate text-foreground font-medium">${esc(m.name || m.id || "agent")}</span>` +
-              `<span class="text-muted-foreground shrink-0 ml-2">${esc(m.state || m.status || "ready")}</span></div>`
-            ).join("");
-          })
-          .catch(() => {
-            if (statusEl) statusEl.textContent = "offline";
           });
-      } else if (tab === "Terminal") {
+        });
+
+        const searchEl = auxSlot.querySelector('[data-aux-search="1"]');
+        const resultsEl = auxSlot.querySelector('[data-aux-search-results="1"]');
+        if (searchEl && resultsEl) {
+          searchEl.addEventListener("input", () => {
+            const q = String(searchEl.value || "").trim().toLowerCase();
+            auxSlot.querySelectorAll("[data-aux-action]").forEach((btn) => {
+              const label = (btn.textContent || "").toLowerCase();
+              btn.style.display = !q || label.includes(q) ? "" : "none";
+            });
+          });
+        }
+      } else if (view === "Terminal") {
+        setAuxStripTab("terminal", "Terminal");
         auxSlot.innerHTML =
           `<div data-testid="aux-pane-terminal" class="flex flex-col h-full w-full bg-background">` +
           `<iframe src="/ui/terminal/index.html" title="Integrated Terminal" class="w-full h-full border-0 flex-1 min-h-0"></iframe></div>`;
-      } else if (tab === "Files") {
+      } else if (view === "Files") {
+        setAuxStripTab("files", "Files");
         auxSlot.innerHTML =
           `<div data-testid="aux-pane-files" class="flex flex-col h-full w-full overflow-y-auto p-3 gap-2 text-sm">` +
           `<div class="flex items-center justify-between"><span class="font-medium text-foreground">Workspace Files</span><span class="text-xs text-muted-foreground" data-aux-status>Loading...</span></div>` +
           `<div data-aux-list class="flex flex-col gap-1 font-mono text-xs"></div></div>`;
         const listEl = auxSlot.querySelector("[data-aux-list]");
         const statusEl = auxSlot.querySelector("[data-aux-status]");
-        fetch(`${remoteBase}/api/projects`, { credentials: "include" })
-          .then((r) => (r.ok ? r.json() : null))
+        fetch(`${remoteBase}/api/files`, { credentials: "include" })
+          .then((r) => (r.ok ? r.json() : fetch(`${remoteBase}/api/projects`, { credentials: "include" }).then((r2) => (r2.ok ? r2.json() : null))))
           .then((data) => {
-            const projs = Array.isArray(data?.projects) ? data.projects : [];
-            if (statusEl) statusEl.textContent = `${projs.length} projects`;
+            const files = Array.isArray(data?.files) ? data.files : Array.isArray(data?.projects) ? data.projects : [];
+            if (statusEl) statusEl.textContent = `${files.length} items`;
             if (listEl) {
-              listEl.innerHTML = projs.slice(0, 30).map((p) =>
-                `<div class="px-2 py-1 rounded hover:bg-secondary truncate text-secondary-foreground">${esc(p.name || p.id)}</div>`
-              ).join("") || `<div class="text-muted-foreground">No workspace files loaded.</div>`;
+              listEl.innerHTML = files.slice(0, 60).map((f) => {
+                const label = typeof f === "string" ? f : (f.path || f.name || f.id || "");
+                return `<div class="px-2 py-1 rounded hover:bg-secondary truncate text-secondary-foreground">${esc(label)}</div>`;
+              }).join("") || `<div class="text-muted-foreground">No workspace files loaded.</div>`;
             }
           })
           .catch(() => { if (statusEl) statusEl.textContent = "offline"; });
-      } else if (tab === "Plugins") {
+      } else if (view === "Review") {
+        setAuxStripTab("review", "Review");
         auxSlot.innerHTML =
           `<div data-testid="aux-pane-plugins" class="flex flex-col h-full w-full overflow-y-auto p-3 gap-2 text-sm">` +
-          `<div class="flex items-center justify-between"><span class="font-medium text-foreground">Plugins & Skills</span><span class="text-xs text-muted-foreground" data-aux-status>Loading...</span></div>` +
-          `<div data-aux-list class="flex flex-col gap-1.5 text-xs"></div></div>`;
+          `<div class="flex items-center justify-between"><span class="font-medium text-foreground">Review Changes</span><span class="text-xs text-muted-foreground" data-aux-status>Loading...</span></div>` +
+          `<pre data-aux-list class="font-mono text-xs whitespace-pre-wrap text-secondary-foreground m-0"></pre></div>`;
         const listEl = auxSlot.querySelector("[data-aux-list]");
         const statusEl = auxSlot.querySelector("[data-aux-status]");
-        fetch(`${remoteBase}/api/skills`, { credentials: "include" })
+        fetch(`${remoteBase}/api/diff`, { credentials: "include" })
           .then((r) => (r.ok ? r.json() : null))
           .then((data) => {
-            const skills = Array.isArray(data?.skills) ? data.skills : [];
-            if (statusEl) statusEl.textContent = `${skills.length} installed`;
+            const files = Array.isArray(data?.files) ? data.files : [];
+            if (statusEl) statusEl.textContent = `${files.length} changed`;
             if (listEl) {
-              listEl.innerHTML = skills.slice(0, 40).map((s) =>
-                `<div class="px-2 py-1.5 rounded-md bg-secondary/40"><div class="text-foreground font-medium truncate">${esc(s.name || s.id)}</div>` +
-                `<div class="text-muted-foreground truncate">${esc(s.description || "")}</div></div>`
-              ).join("") || `<div class="text-muted-foreground">No skills found.</div>`;
+              listEl.textContent = files.length
+                ? files.map((f) => `${f.path || f.file || ""} (+${f.added || f.additions || 0} -${f.removed || f.deletions || 0})`).join("\n")
+                : (data?.diff || "No uncommitted changes.");
             }
           })
           .catch(() => { if (statusEl) statusEl.textContent = "offline"; });
-      } else if (tab === "Browser") {
+      } else if (view === "Browser") {
+        setAuxStripTab("browser", "Browser");
         auxSlot.innerHTML =
-          `<div data-testid="aux-browser-pane" style="display:flex;flex-direction:column;height:100%;padding:8px;gap:8px;">` +
-          `<div style="display:flex;gap:6px;"><input type="url" aria-label="Browser URL" placeholder="https://cantseegravity.int.eli.gift/" style="flex:1;height:28px;padding:0 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.1);background:rgba(0,0,0,0.25);color:inherit;font-size:12px;" />` +
-          `<span style="font-size:11px;align-self:center;color:var(--muted-foreground,#87888f);">Local + SSH</span></div>` +
-          `<div style="flex:1;border-radius:8px;border:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted-foreground,#87888f);">Integrated Browser Ready (/api/browser/status)</div></div>`;
-      } else {
-        auxSlot.innerHTML = `<div data-testid="aux-pane-${tab.toLowerCase()}" style="padding:12px;font-size:12px;color:var(--muted-foreground,#87888f);">${tab} pane ready</div>`;
+          `<div data-testid="aux-browser-pane" class="flex flex-col h-full w-full p-2 gap-2">` +
+          `<input type="url" aria-label="Browser URL" placeholder="https://cantseegravity.int.eli.gift/" class="h-7 px-2 rounded-md border border-border bg-muted text-xs text-foreground outline-none" />` +
+          `<div class="flex-1 rounded-lg border border-border flex items-center justify-center text-xs text-muted-foreground">Integrated Browser</div></div>`;
       }
-      window.dispatchEvent(new CustomEvent("csg:aux-tab-change", { detail: { tab } }));
+      window.dispatchEvent(new CustomEvent("csg:aux-tab-change", { detail: { tab: view } }));
     };
-    for (const tab of AUX_TABS) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.setAttribute("data-aux-tab", tab);
-      btn.setAttribute("role", "tab");
-      btn.className = "px-2 py-1 text-xs rounded-md hover:bg-secondary cursor-pointer shrink-0";
-      btn.textContent = tab;
-      btn.addEventListener("click", () => renderAuxBody(tab));
-      auxScroller.appendChild(btn);
-    }
-    renderAuxBody(activeAuxTab);
-  }
 
-  /* Automations button (#1535 B.6) */
-  const autoBtn = document.getElementById("automations-button");
-  if (autoBtn) {
-    autoBtn.addEventListener("click", () => {
-      const chatSlot = document.getElementById("csg-slot-chat");
-      const homeScroll = document.getElementById("home-scroll");
-      if (window.CSGAutomations && typeof window.CSGAutomations.mount === "function" && chatSlot) {
-        if (homeScroll) homeScroll.classList.add("hidden");
-        chatSlot.classList.remove("hidden");
-        window.CSGAutomations.mount(chatSlot);
-      }
+    window.addEventListener("csg:open-aux-view", (ev) => {
+      const v = ev?.detail?.view || ev?.detail?.tab || "Launcher";
+      document.body.dataset.auxOpen = "true";
+      const auxToggleBtn = document.getElementById("toggle-aux-sidebar");
+      if (auxToggleBtn) auxToggleBtn.setAttribute("aria-expanded", "true");
+      renderAuxBody(v);
     });
+    renderAuxBody("Launcher");
   }
 
   window.CSGRemoteTrust = Object.freeze({
@@ -3670,23 +4275,33 @@ function setupShellDropdownsAndProjects() {
         remoteBase: ENV_API_BASE,
         open: ovOpen,
       });
+      const updateInlineSubagentsLine = (runningCount) => {
+        const running = Number(runningCount || 0);
+        let line = document.getElementById("csg-inline-subagents-status");
+        const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
+        if (running > 0 && thread && document.body.dataset.csgDestination === "Conversation") {
+          if (!line) {
+            line = document.createElement("div");
+            line.id = "csg-inline-subagents-status";
+            line.setAttribute("data-csg-subagents-running", "1");
+            line.className = "px-2 py-1 text-sm text-muted-foreground select-none";
+          }
+          line.textContent = `${running} subagent${running === 1 ? "" : "s"} running`;
+          const glimmer = thread.querySelector('[data-csg-working-glimmer="1"]');
+          if (glimmer && glimmer.parentNode === thread) {
+            thread.insertBefore(line, glimmer);
+          } else if (line.parentNode !== thread || thread.lastElementChild !== line) {
+            thread.appendChild(line);
+          }
+        } else if (line) {
+          line.remove();
+        }
+      };
       fetch(`${ENV_API_BASE}/api/overview?id=${encodeURIComponent(cid)}`, { credentials: "include" })
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
-          const running = Number(data?.subagents?.running || 0);
-          let line = document.getElementById("csg-inline-subagents-status");
-          const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
-          if (running > 0 && thread) {
-            if (!line) {
-              line = document.createElement("div");
-              line.id = "csg-inline-subagents-status";
-              line.className = "text-xs text-muted-foreground py-1 select-none";
-              thread.appendChild(line);
-            }
-            line.textContent = `${running} subagent${running === 1 ? "" : "s"} running`;
-          } else if (line) {
-            line.remove();
-          }
+          if (cid !== activeConversationId) return;
+          updateInlineSubagentsLine(data?.subagents?.running ?? data?.runningSubagents ?? 0);
         })
         .catch(() => {});
     };

@@ -633,12 +633,14 @@ async function main() {
   try {
     // 1. Capture real Antigravity (single browser instance)
     let refCaptured = {};
+    let modReport = null;
     {
       const browser = await launchBrowser(args.width, args.height);
       try {
         const refRes = await captureRefSurfaces(browser.cdp, args, tmpDir);
         lsVersion = refRes.lsVersion;
         refCaptured = refRes.captured;
+        modReport = refRes.modReport || null;
       } finally {
         browser.cleanup();
       }
@@ -655,9 +657,17 @@ async function main() {
       }
     }
 
-    // 3. Stitch each surface horizontally
+    // 3. Save full-resolution per-side PNGs + stitch each surface horizontally
     for (const surf of args.surfaces) {
       const outPng = path.join(args.out, `${surf}.png`);
+      const refFullPng = path.join(args.out, `${surf}_ref.png`);
+      const liveFullPng = path.join(args.out, `${surf}_live.png`);
+      if (refCaptured[surf] && fs.existsSync(refCaptured[surf])) {
+        fs.copyFileSync(refCaptured[surf], refFullPng);
+      }
+      if (liveCaptured[surf] && fs.existsSync(liveCaptured[surf])) {
+        fs.copyFileSync(liveCaptured[surf], liveFullPng);
+      }
       const stats = stitchPair(
         refCaptured[surf],
         liveCaptured[surf],
@@ -668,6 +678,8 @@ async function main() {
       results.push({
         surface: surf,
         path: path.relative(ROOT, outPng),
+        refPath: path.relative(ROOT, refFullPng),
+        livePath: path.relative(ROOT, liveFullPng),
         absPath: outPng,
         bytes: fs.statSync(outPng).size,
         width: stats.width,
@@ -683,6 +695,7 @@ async function main() {
       chat: args.chat,
       viewport: { width: args.width, height: args.height },
       lsVersion,
+      modReport,
       surfaces: results,
     };
     const summaryPath = path.join(args.out, "summary.json");

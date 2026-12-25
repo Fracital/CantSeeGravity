@@ -200,10 +200,11 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
 }
 
 /* Active state for selected sidebar row (base row/hover/actions/status come verbatim from compiled_tailwind.css + live.css:4084-4115) */
-.agy-sidebar-row[data-active="true"] {
-  background: var(--sidebar-muted);
+.agy-sidebar-row[data-active="true"],
+.agy-sidebar-row[data-selected="true"] {
+  background: var(--sidebar-secondary);
   color: var(--foreground);
-  --row-bg: var(--sidebar-muted);
+  --row-bg: var(--sidebar-secondary);
 }
 
 /* Real Antigravity sidebar section header & project row density */

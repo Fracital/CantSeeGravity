@@ -29,7 +29,7 @@ Audits every reference shortcut in `parity/reverse/bundles/main.js` (`jra@211462
 | 6 | `toggleVoiceRecording` | Toggle Voice Recording | `Ctrl+M` | `Ctrl+M` | `false` | `C:ev6015 + JS:DEFAULT_SHORTCUTS[5]` | `action:toggleVoiceRecording` | `bound` |
 | 7 | `toggleVoiceMute` | Mute Voice Mic | `Alt+M` | `Opt+M` | `false` | `C:ev6016 + JS:DEFAULT_SHORTCUTS[6]` | `action:toggleVoiceMute` | `bound` |
 | 8 | `toggleVoiceAgentMute` | Mute Voice Speaker | `Alt+Shift+M` | `Opt+Shift+M` | `false` | `C:ev6017 + JS:DEFAULT_SHORTCUTS[7]` | `action:toggleVoiceAgentMute` | `bound` |
-| 9 | `toggleBottomPane` | Toggle Terminal | `Ctrl+J / Ctrl+`` | `Cmd+J / Ctrl+`` | `false` | `C:ev6018 + JS:DEFAULT_SHORTCUTS[8]` | `route:/terminal-standalone` | `bound` |
+| 9 | `toggleBottomPane` | Toggle Terminal | `Ctrl+J / Ctrl+`` | `Cmd+J / Ctrl+`` | `false` | `C:ev6018 + JS:DEFAULT_SHORTCUTS[8]` | `action:toggleBottomPane` | `bound` |
 | 10 | `toggleFileWordWrap` | Toggle Word Wrap | `Alt+Z` | `Opt+Z` | `false` | `C:ev6019 + JS:DEFAULT_SHORTCUTS[9]` | `action:toggleFileWordWrap` | `bound` |
 | 11 | `toggleProjectSelector` | Toggle Project Selector | `Ctrl+;` | `Cmd+;` | `false` | `C:ev6020 + JS:DEFAULT_SHORTCUTS[10]` | `action:toggleProjectSelector` | `bound` |
 | 12 | `toggleEnvironmentSelector` | Toggle Environment Selector | `Ctrl+.` | `Cmd+.` | `false` | `C:ev6021 + JS:DEFAULT_SHORTCUTS[11]` | `action:toggleEnvironmentSelector` | `bound` |
@@ -41,11 +41,11 @@ Audits every reference shortcut in `parity/reverse/bundles/main.js` (`jra@211462
 | 18 | `closeTab` | Close Tab | `Ctrl+W` | `Cmd+W` | `false` | `C:ev6027 + JS:DEFAULT_SHORTCUTS[17]` | `action:closeTab` | `bound` |
 | 19 | `settings.open` | Open Settings | `Ctrl+,` | `Cmd+,` | `false` | `C:ev6028 + JS:DEFAULT_SHORTCUTS[18]` | `route:/settings` | `bound` |
 | 20 | `settings.search` | Search Settings | `Ctrl+Alt+,` | `Opt+Cmd+,` | `false` | `C:ev6029 + JS:DEFAULT_SHORTCUTS[19]` | `palette:settings:` | `bound` |
-| 21 | `createSplitTerminal` | Split Terminal | `Ctrl+Shift+5` | `Cmd+\` | `false` | `C:ev6030 + JS:DEFAULT_SHORTCUTS[20]` | `route:/terminal-standalone` | `bound` |
+| 21 | `createSplitTerminal` | Split Terminal | `Ctrl+Shift+5` | `Cmd+\` | `false` | `C:ev6030 + JS:DEFAULT_SHORTCUTS[20]` | `action:createSplitTerminal` | `bound` |
 | 22 | `splitConvoVertical` | Split Conversation Vertically | `Ctrl+Shift+D` | `Shift+Cmd+D` | `false` | `C:ev6031 + JS:DEFAULT_SHORTCUTS[21]` | `action:splitConvoVertical` | `bound` |
 | 23 | `splitConvoHorizontal` | Split Conversation Horizontally | `Ctrl+D` | `Cmd+D` | `false` | `C:ev6032 + JS:DEFAULT_SHORTCUTS[22]` | `action:splitConvoHorizontal` | `bound` |
 | 24 | `equalizeSplitPanes` | Equalize Split Panes | `(unbound)` | `(unbound)` | `false` | `C:ev6033 + JS:DEFAULT_SHORTCUTS[23]` | `action:equalizeSplitPanes` | `unbound` |
-| 25 | `openNewTerminalTab` | New Terminal Tab | `Ctrl+Shift+`` | `Ctrl+Shift+`` | `false` | `C:ev6034 + JS:DEFAULT_SHORTCUTS[24]` | `route:/terminal-standalone` | `bound` |
+| 25 | `openNewTerminalTab` | New Terminal Tab | `Ctrl+Shift+`` | `Ctrl+Shift+`` | `false` | `C:ev6034 + JS:DEFAULT_SHORTCUTS[24]` | `action:openNewTerminalTab` | `bound` |
 | 26 | `openNewAuxTab` | New Tab | `Ctrl+T` | `Cmd+T` | `false` | `C:ev6035 + JS:DEFAULT_SHORTCUTS[25]` | `action:openNewAuxTab` | `bound` |
 | 27 | `reopenClosedAuxTab` | Reopen Closed Tab | `Ctrl+Shift+T` | `Shift+Cmd+T` | `false` | `C:ev6036 + JS:DEFAULT_SHORTCUTS[26]` | `action:reopenClosedAuxTab` | `bound` |
 | 28 | `openCommandPalette` | File Picker | `Ctrl+P` | `Cmd+P` | `false` | `C:ev6037 + JS:DEFAULT_SHORTCUTS[27]` | `palette:files:` | `bound` |

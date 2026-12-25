@@ -374,6 +374,12 @@
         }
       } else {
         result.kind = "action";
+        if (row.actionId === "toggleBottomPane" || row.actionId === "openNewTerminalTab" || row.actionId === "createSplitTerminal") {
+          if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+            window.dispatchEvent(new CustomEvent("csg:toggle-terminal-pane", { detail: { action: row.actionId } }));
+            result.delivered = true;
+          }
+        }
         if (typeof opts.onAction === "function") {
           opts.onAction(row.actionId, row, sourceEvent);
           result.delivered = true;

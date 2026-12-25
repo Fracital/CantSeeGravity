@@ -846,6 +846,36 @@ const AGY_BTN_GHOST_ICON_SM =
 const AGY_BTN_SECONDARY_XS =
   "agy-button agy-button-xs inline-flex items-center justify-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 bg-secondary text-secondary-foreground hover:text-foreground border-none h-6 text-sm rounded-md gap-1 px-2";
 
+/* Verbatim T_b + R_b slash/mention popover presets from parity/reverse/bundles/main.js:4853500-4858300 */
+const AGY_TYPEAHEAD_MENU_CLASS =
+  "absolute left-0 w-full bottom-full mb-2 bg-card border border-border rounded-xl shadow-lg z-30 overflow-hidden";
+const AGY_TYPEAHEAD_SCROLL_CLASS = "max-h-[200px] overflow-y-auto w-full py-1";
+const AGY_TYPEAHEAD_ROW_BASE = "flex w-full px-2 py-1 items-center gap-2 cursor-pointer text-foreground";
+const AGY_TYPEAHEAD_ICON_PATHS = Object.freeze({
+  slash: "M320-240 80-480l240-240 57 57-184 184 183 183-56 56Zm320 0-57-57 184-184-183-183 56-56 240 240-240 240Z",
+  file: "M240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z",
+  project: "M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640v400q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H447l-80-80H160v480Z",
+  conversation: "M240-400h480v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM880-80 720-240H160q-33 0-56.5-23.5T80-320v-480q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v720Z",
+  skill: "M480-80 120-280v-400l360-200 360 200v400L480-80Zm0-92 260-144v-288L480-748 220-604v288l260 144Z",
+  agent: "M480-480q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47ZM160-160v-112q0-34 17.5-62.5T224-378q62-31 126-46.5T480-440q66 0 130 15.5T736-378q29 15 46.5 43.5T800-272v112H160Z",
+  mcp: "M480-120q-150 0-255-105T120-480q0-150 105-255t255-105q150 0 255 105t105 255q0 150-105 255T480-120Zm0-80q116 0 198-82t82-198q0-116-82-198t-198-82q-116 0-198 82t-82 198q0 116 82 198t198 82Z"
+});
+
+function createTypeaheadIconSvg(kind) {
+  const pathD = AGY_TYPEAHEAD_ICON_PATHS[kind] || AGY_TYPEAHEAD_ICON_PATHS.slash;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("width", "16");
+  svg.setAttribute("height", "16");
+  svg.setAttribute("viewBox", "0 -960 960 960");
+  svg.setAttribute("fill", "currentColor");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "w-4 h-4 shrink-0");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", pathD);
+  svg.appendChild(path);
+  return svg;
+}
+
 export class CsgComposerPalette {
   constructor(opts = {}) {
     this.inputEl = opts.inputEl || null;
@@ -924,9 +954,11 @@ export class CsgComposerPalette {
     this.queuedEl.setAttribute("aria-label", COMPOSER_ERROR_STRINGS.queuedMessagesRegion);
     this.queuedEl.hidden = true;
 
+    /* Verbatim T_b slash & @ mention popover container (parity/reverse/bundles/main.js:4857677) */
     this.popoverEl = document.createElement("div");
-    this.popoverEl.className = "csg-palette-popover";
+    this.popoverEl.className = AGY_TYPEAHEAD_MENU_CLASS;
     this.popoverEl.setAttribute("role", "listbox");
+    this.popoverEl.setAttribute("data-mention-menu", "");
     this.popoverEl.hidden = true;
 
     this.hostEl.parentElement?.insertBefore(this.errorEl, this.hostEl);
@@ -1233,57 +1265,92 @@ export class CsgComposerPalette {
   _renderPopover() {
     if (!this.popoverEl) return;
     this.popoverEl.textContent = "";
-    const hdr = document.createElement("div");
-    hdr.className = "csg-palette-header";
-    hdr.textContent = this.mode === "slash" ? "Slash Commands" : "Mentions";
+    this.popoverEl.setAttribute("aria-label", this.mode === "slash" ? "Slash commands" : "Mentions");
+
+    /* Verbatim T_b scroll list + R_b option rows (parity/reverse/bundles/main.js:4853500-4858300) */
     const list = document.createElement("div");
-    list.className = "csg-palette-list";
+    list.className = AGY_TYPEAHEAD_SCROLL_CLASS;
 
     if (this.items.length === 0) {
       const empty = document.createElement("div");
-      empty.className = "csg-palette-item-desc";
-      empty.style.padding = "6px 8px";
-      empty.textContent = this.mode === "slash" ? "No matching commands" : "No matching mentions";
+      empty.className = "flex gap-1 text-sm py-1 px-2 text-muted-foreground";
+      const emptyText = document.createElement("span");
+      emptyText.textContent = this.mode === "slash" ? "No matching commands" : "No matching mentions";
+      empty.appendChild(emptyText);
       list.appendChild(empty);
     } else {
       this.items.forEach((item, idx) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "csg-palette-item";
-        btn.setAttribute("role", "option");
-        btn.setAttribute("aria-selected", String(idx === this.selectedIndex));
+        const isSelected = idx === this.selectedIndex;
+        const opt = document.createElement("div");
+        opt.setAttribute("role", "option");
+        opt.setAttribute("aria-selected", String(isSelected));
 
-        const main = document.createElement("span");
-        main.className = "csg-palette-item-main";
-        const title = document.createElement("span");
-        title.className = "csg-palette-item-title";
-        title.textContent = this.mode === "slash" ? item.name : item.label;
-        main.appendChild(title);
+        const row = document.createElement("div");
+        row.className = isSelected
+          ? `${AGY_TYPEAHEAD_ROW_BASE} bg-secondary`
+          : AGY_TYPEAHEAD_ROW_BASE;
+
+        const iconWrap = document.createElement("span");
+        iconWrap.className = "text-secondary-foreground flex items-center shrink-0";
+        iconWrap.appendChild(createTypeaheadIconSvg(this.mode === "slash" ? "slash" : (item.kind || "file")));
+        row.appendChild(iconWrap);
+
+        const label = document.createElement("span");
+        label.className = "text-sm shrink-0";
+        label.textContent = this.mode === "slash" ? item.name : item.label;
+        row.appendChild(label);
+
         if (item.description) {
           const desc = document.createElement("span");
-          desc.className = "csg-palette-item-desc";
+          desc.className = "text-sm opacity-50 min-w-0 shrink-[8] truncate";
           desc.textContent = item.description;
-          main.appendChild(desc);
-        }
-        btn.appendChild(main);
-
-        if (item.kind) {
-          const kind = document.createElement("span");
-          kind.className = "csg-palette-item-kind";
-          kind.textContent = item.kind;
-          btn.appendChild(kind);
+          row.appendChild(desc);
         }
 
-        btn.addEventListener("mousedown", (ev) => {
+        const trailing = item.sourceLabel || item.kind;
+        if (trailing) {
+          const trail = document.createElement("span");
+          trail.className = "ml-auto opacity-40 tracking-wider shrink-0 max-w-[30%] truncate select-none text-[10px] uppercase";
+          trail.textContent = trailing;
+          row.appendChild(trail);
+        }
+
+        row.addEventListener("mouseenter", () => {
+          if (this.selectedIndex !== idx) {
+            this.selectedIndex = idx;
+            this._syncPopoverSelection(list);
+          }
+        });
+        row.addEventListener("mousedown", (ev) => {
           ev.preventDefault();
           this.selectItem(idx);
         });
-        list.appendChild(btn);
+
+        opt.appendChild(row);
+        list.appendChild(opt);
       });
     }
 
-    this.popoverEl.append(hdr, list);
+    this.popoverEl.appendChild(list);
     this.popoverEl.hidden = false;
+    const activeOpt = list.children[this.selectedIndex];
+    if (activeOpt && typeof activeOpt.scrollIntoView === "function") {
+      activeOpt.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  _syncPopoverSelection(listEl) {
+    if (!listEl) return;
+    Array.from(listEl.children).forEach((opt, idx) => {
+      const selected = idx === this.selectedIndex;
+      opt.setAttribute("aria-selected", String(selected));
+      const row = opt.firstElementChild;
+      if (row) {
+        row.className = selected
+          ? `${AGY_TYPEAHEAD_ROW_BASE} bg-secondary`
+          : AGY_TYPEAHEAD_ROW_BASE;
+      }
+    });
   }
 
   parseCrossTargets(text) {

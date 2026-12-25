@@ -1272,6 +1272,7 @@ window.CSGAutomations = {
     mountContainer = el || null;
     if (mountContainer) {
       ensureStylesheetLoaded();
+      mountContainer.innerHTML = "";
       /* Match live_rip/automations.html empty state until live /api/automations responds */
       state.automations = [];
       state.viewMode = "empty";

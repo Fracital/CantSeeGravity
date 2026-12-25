@@ -194,7 +194,7 @@
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
-    "target": "route:/terminal-standalone"
+    "target": "action:toggleBottomPane"
   },
   {
     "actionId": "toggleFileWordWrap",
@@ -378,7 +378,7 @@
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
-    "target": "route:/terminal-standalone"
+    "target": "action:createSplitTerminal"
   },
   {
     "actionId": "splitConvoVertical",
@@ -434,7 +434,7 @@
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
-    "target": "route:/terminal-standalone"
+    "target": "action:openNewTerminalTab"
   },
   {
     "actionId": "openNewAuxTab",
@@ -1778,8 +1778,12 @@
     var entry = this.shortcuts.find(function (s) { return s.actionId === actionId; });
     var target = (entry && entry.target) || ("action:" + actionId);
 
-    /* 1. Built-in palette & overlay targets */
-    if (target.indexOf("palette:") === 0) {
+    /* 1. Built-in palette, overlay, and inline terminal pane targets */
+    if (actionId === "toggleBottomPane" || actionId === "openNewTerminalTab" || actionId === "createSplitTerminal") {
+      if (typeof CustomEvent === "function" && typeof global.dispatchEvent === "function") {
+        global.dispatchEvent(new CustomEvent("csg:toggle-terminal-pane", { detail: { action: actionId } }));
+      }
+    } else if (target.indexOf("palette:") === 0) {
       var pref = target.slice("palette:".length);
       var mode = FASTPICK_MODES.find(function (m) { return m.prefixes.indexOf(pref) !== -1; }) || FASTPICK_MODES[1];
       this.openPalette(mode.id);

@@ -28,9 +28,9 @@
         ],
         "rect": [
           257,
-          0,
+          36,
           1572,
-          983
+          947
         ],
         "visible": true,
         "text": "Automations Create with Prompt New No automations yet Run a prompt on a schedule, like a morning summary of yesterday's changes. Runs show up here.",
@@ -47,7 +47,7 @@
           "justifyContent": "normal",
           "gap": "normal",
           "width": "1572px",
-          "height": "983px",
+          "height": "947px",
           "minHeight": "auto",
           "padding": "0px",
           "margin": "0px",
@@ -84,9 +84,9 @@
           ],
           "rect": [
             257,
-            0,
+            36,
             1572,
-            983
+            947
           ],
           "visible": true,
           "text": "Automations Create with Prompt New No automations yet Run a prompt on a schedule, like a morning summary of yesterday's changes. Runs show up here.",
@@ -103,7 +103,7 @@
             "justifyContent": "normal",
             "gap": "normal",
             "width": "1572px",
-            "height": "983px",
+            "height": "947px",
             "minHeight": "auto",
             "padding": "0px",
             "margin": "0px",
@@ -142,9 +142,9 @@
           ],
           "rect": [
             257,
-            0,
+            36,
             1572,
-            983
+            947
           ],
           "visible": true,
           "text": "Automations Create with Prompt New No automations yet Run a prompt on a schedule, like a morning summary of yesterday's changes. Runs show up here.",
@@ -159,7 +159,7 @@
             "justifyContent": "normal",
             "gap": "normal",
             "width": "1572px",
-            "height": "983px",
+            "height": "947px",
             "minHeight": "auto",
             "padding": "0px",
             "margin": "0px",
@@ -198,9 +198,9 @@
           ],
           "rect": [
             257,
-            0,
+            36,
             1572,
-            983
+            947
           ],
           "visible": true,
           "text": "Automations Create with Prompt New No automations yet Run a prompt on a schedule, like a morning summary of yesterday's changes. Runs show up here.",
@@ -215,7 +215,7 @@
             "justifyContent": "normal",
             "gap": "normal",
             "width": "1572px",
-            "height": "983px",
+            "height": "947px",
             "minHeight": "0px",
             "padding": "0px",
             "margin": "0px",
@@ -249,7 +249,7 @@
           ],
           "rect": [
             257,
-            0,
+            36,
             1572,
             40
           ],
@@ -309,7 +309,7 @@
           ],
           "rect": [
             257,
-            0,
+            36,
             1572,
             40
           ],
@@ -367,7 +367,7 @@
           ],
           "rect": [
             257,
-            20,
+            56,
             8,
             0
           ],
@@ -421,7 +421,7 @@
           ],
           "rect": [
             265,
-            18,
+            54,
             1556,
             4
           ],
@@ -477,7 +477,7 @@
           ],
           "rect": [
             1821,
-            20,
+            56,
             8,
             0
           ],
@@ -532,7 +532,7 @@
           ],
           "rect": [
             1821,
-            20,
+            56,
             0,
             0
           ],
@@ -587,9 +587,9 @@
           ],
           "rect": [
             257,
-            40,
+            76,
             1564,
-            935
+            899
           ],
           "visible": true,
           "text": "Automations Create with Prompt New No automations yet Run a prompt on a schedule, like a morning summary of yesterday's changes. Runs show up here.",
@@ -605,12 +605,12 @@
             "justifyContent": "normal",
             "gap": "normal",
             "width": "1564px",
-            "height": "935px",
+            "height": "899px",
             "minHeight": "0px",
             "padding": "0px",
             "margin": "0px 8px 8px 0px",
             "color": "rgb(255, 255, 255)",
-            "backgroundColor": "rgb(7, 7, 8)",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
             "backgroundImage": "none",
             "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
             "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
@@ -642,7 +642,7 @@
           ],
           "rect": [
             257,
-            40,
+            76,
             1564,
             0
           ],
@@ -694,9 +694,9 @@
           ],
           "rect": [
             257,
-            40,
+            76,
             1564,
-            935
+            899
           ],
           "visible": true,
           "text": "Automations Create with Prompt New No automations yet Run a prompt on a schedule, like a morning summary of yesterday's changes. Runs show up here.",
@@ -711,7 +711,7 @@
             "justifyContent": "normal",
             "gap": "normal",
             "width": "1564px",
-            "height": "935px",
+            "height": "899px",
             "minHeight": "0px",
             "padding": "0px",
             "margin": "0px",
@@ -747,9 +747,9 @@
           ],
           "rect": [
             257,
-            40,
+            76,
             1564,
-            935
+            899
           ],
           "visible": true,
           "text": "Automations Create with Prompt New No automations yet Run a prompt on a schedule, like a morning summary of yesterday's changes. Runs show up here.",
@@ -764,7 +764,7 @@
             "justifyContent": "normal",
             "gap": "normal",
             "width": "1564px",
-            "height": "935px",
+            "height": "899px",
             "minHeight": "0px",
             "padding": "0px",
             "margin": "0px",
@@ -799,9 +799,9 @@
           ],
           "rect": [
             257,
-            40,
+            76,
             1564,
-            935
+            899
           ],
           "visible": true,
           "text": "Automations Create with Prompt New No automations yet Run a prompt on a schedule, like a morning summary of yesterday's changes. Runs show up here.",
@@ -816,7 +816,7 @@
             "justifyContent": "normal",
             "gap": "normal",
             "width": "1564px",
-            "height": "935px",
+            "height": "899px",
             "minHeight": "0px",
             "padding": "0px",
             "margin": "0px",
@@ -858,9 +858,9 @@
           ],
           "rect": [
             257,
-            40,
+            76,
             1564,
-            935
+            899
           ],
           "visible": true,
           "text": "Automations Create with Prompt New No automations yet Run a prompt on a schedule, like a morning summary of yesterday's changes. Runs show up here.",
@@ -877,12 +877,12 @@
             "justifyContent": "normal",
             "gap": "normal",
             "width": "1564px",
-            "height": "935px",
+            "height": "899px",
             "minHeight": "0px",
             "padding": "0px",
             "margin": "0px",
             "color": "rgb(255, 255, 255)",
-            "backgroundColor": "rgb(7, 7, 8)",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
             "backgroundImage": "none",
             "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
             "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
@@ -915,9 +915,9 @@
           ],
           "rect": [
             257,
-            40,
+            76,
             1564,
-            935
+            899
           ],
           "visible": true,
           "text": "Automations Create with Prompt New No automations yet Run a prompt on a schedule, like a morning summary of yesterday's changes. Runs show up here.",
@@ -932,7 +932,7 @@
             "justifyContent": "normal",
             "gap": "normal",
             "width": "1564px",
-            "height": "935px",
+            "height": "899px",
             "minHeight": "0px",
             "padding": "0px",
             "margin": "0px",
@@ -976,7 +976,7 @@
           ],
           "rect": [
             599,
-            40,
+            76,
             880,
             372
           ],
@@ -1032,7 +1032,7 @@
           ],
           "rect": [
             631,
-            72,
+            108,
             816,
             32
           ],
@@ -1084,7 +1084,7 @@
           ],
           "rect": [
             631,
-            74,
+            110,
             126.86,
             28
           ],
@@ -1139,7 +1139,7 @@
           ],
           "rect": [
             643,
-            74,
+            110,
             102.86,
             28
           ],
@@ -1194,7 +1194,7 @@
           ],
           "rect": [
             1175.38,
-            72,
+            108,
             271.63,
             32
           ],
@@ -1265,7 +1265,7 @@
           ],
           "rect": [
             1187.38,
-            72,
+            108,
             168.88,
             32
           ],
@@ -1288,7 +1288,7 @@
             "padding": "0px 12px 0px 10px",
             "margin": "0px",
             "color": "rgb(188, 189, 198)",
-            "backgroundColor": "rgba(255, 255, 255, 0.075)",
+            "backgroundColor": "color(srgb 0.101961 0.101961 0.121569 / 0.64)",
             "backgroundImage": "none",
             "borderTop": "0px none rgba(255, 255, 255, 0.06)",
             "borderRight": "0px none rgba(255, 255, 255, 0.06)",
@@ -1319,7 +1319,7 @@
           ],
           "rect": [
             1197.38,
-            81,
+            117,
             14,
             14
           ],
@@ -1368,7 +1368,7 @@
           "classList": [],
           "rect": [
             1197.38,
-            81,
+            117,
             14,
             14
           ],
@@ -1422,7 +1422,7 @@
           "classList": [],
           "rect": [
             1198.6,
-            82.04,
+            118.04,
             11.55,
             11.91
           ],
@@ -1493,7 +1493,7 @@
           ],
           "rect": [
             1364.25,
-            72,
+            108,
             70.75,
             32
           ],
@@ -1517,7 +1517,7 @@
             "padding": "0px 12px 0px 10px",
             "margin": "0px",
             "color": "rgb(188, 189, 198)",
-            "backgroundColor": "rgba(255, 255, 255, 0.075)",
+            "backgroundColor": "color(srgb 0.101961 0.101961 0.121569 / 0.64)",
             "backgroundImage": "none",
             "borderTop": "0px none rgba(255, 255, 255, 0.06)",
             "borderRight": "0px none rgba(255, 255, 255, 0.06)",
@@ -1548,7 +1548,7 @@
           ],
           "rect": [
             1374.25,
-            81,
+            117,
             14,
             14
           ],
@@ -1597,7 +1597,7 @@
           "classList": [],
           "rect": [
             1374.25,
-            81,
+            117,
             14,
             14
           ],
@@ -1651,7 +1651,7 @@
           "classList": [],
           "rect": [
             1377.46,
-            84.21,
+            120.21,
             7.58,
             7.58
           ],
@@ -1705,7 +1705,7 @@
           ],
           "rect": [
             631,
-            120,
+            156,
             816,
             0
           ],
@@ -1754,7 +1754,7 @@
           "classList": [],
           "rect": [
             631,
-            136,
+            172,
             816,
             196
           ],
@@ -1804,7 +1804,7 @@
           ],
           "rect": [
             631,
-            136,
+            172,
             816,
             196
           ],
@@ -1858,7 +1858,7 @@
           ],
           "rect": [
             641,
-            200,
+            236,
             796,
             24
           ],
@@ -1912,7 +1912,7 @@
           ],
           "rect": [
             641,
-            228,
+            264,
             448,
             40
           ],
@@ -1991,7 +1991,7 @@
         ],
         "rect": [
           8,
-          76,
+          112,
           240,
           32
         ],
@@ -2014,7 +2014,7 @@
           "padding": "6px 10px",
           "margin": "0px",
           "color": "rgb(255, 255, 255)",
-          "backgroundColor": "rgba(255, 255, 255, 0.09)",
+          "backgroundColor": "color(srgb 0.0784314 0.0784314 0.0941176 / 0.82)",
           "backgroundImage": "none",
           "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
           "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
@@ -2070,7 +2070,7 @@
           ],
           "rect": [
             8,
-            76,
+            112,
             240,
             32
           ],
@@ -2093,7 +2093,7 @@
             "padding": "6px 10px",
             "margin": "0px",
             "color": "rgb(255, 255, 255)",
-            "backgroundColor": "rgba(255, 255, 255, 0.09)",
+            "backgroundColor": "color(srgb 0.0784314 0.0784314 0.0941176 / 0.82)",
             "backgroundImage": "none",
             "borderTop": "0px solid rgba(255, 255, 255, 0.06)",
             "borderRight": "0px solid rgba(255, 255, 255, 0.06)",
@@ -2124,7 +2124,7 @@
           ],
           "rect": [
             18,
-            84,
+            120,
             16,
             16
           ],
@@ -2177,7 +2177,7 @@
           ],
           "rect": [
             18,
-            84,
+            120,
             16,
             16
           ],
@@ -2226,7 +2226,7 @@
           "classList": [],
           "rect": [
             18,
-            84,
+            120,
             16,
             16
           ],
@@ -2280,7 +2280,7 @@
           "classList": [],
           "rect": [
             19.67,
-            85.67,
+            121.67,
             12.67,
             12.67
           ],
@@ -2331,7 +2331,7 @@
           ],
           "rect": [
             42,
-            82,
+            118,
             81.63,
             20
           ],
