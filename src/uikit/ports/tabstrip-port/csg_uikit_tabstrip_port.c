@@ -162,7 +162,7 @@ static const csg_uikit_node_t g_tabstrip_nodes[] = {
 	{ CSG_TS_NODE_BAR,          0u,                      "div",    "agy-browser-tabstrip",        "agy-tabstrip agy-tabstrip--top", "", 0.0f,    0.0f,  1829.0f, 36.0f, 0u,                    0u },
 	{ CSG_TS_NODE_VIEWPORT,     CSG_TS_NODE_BAR,         "div",    "agy-tabstrip-viewport",       "agy-tabstrip-viewport",          "", 10.0f,   4.5f,  1700.0f, 26.0f, 0u,                    0u },
 	{ CSG_TS_NODE_SCROLL_LEFT,  CSG_TS_NODE_VIEWPORT,    "button", "agy-tabstrip-scroll-left",    "agy-tabstrip-scroll-btn agy-tabstrip-scroll-btn--left",  "", 10.0f, 6.5f, 22.0f, 22.0f, CSG_TS_EV_SCROLL_LEFT,  CSG_TS_EVMASK_CLICK },
-	{ CSG_TS_NODE_TABS_TRACK,   CSG_TS_NODE_VIEWPORT,    "div",    "agy-tabstrip-tabs",           "agy-tabstrip-tabs",              "", 10.0f,   5.5f,  0.0f,    24.0f, 0u,                    0u },
+	{ CSG_TS_NODE_TABS_TRACK,   CSG_TS_NODE_VIEWPORT,    "div",    "agy-tabstrip-tabs",           "agy-tabstrip-tabs",              "", 10.0f,   17.5f, 0.0f,    0.0f,  0u,                    0u },
 	{ CSG_TS_NODE_SCROLL_RIGHT, CSG_TS_NODE_VIEWPORT,    "button", "agy-tabstrip-scroll-right",   "agy-tabstrip-scroll-btn agy-tabstrip-scroll-btn--right", "", 1658.0f, 6.5f, 22.0f, 22.0f, CSG_TS_EV_SCROLL_RIGHT, CSG_TS_EVMASK_CLICK },
 	{ CSG_TS_NODE_NEW_BTN,      CSG_TS_NODE_VIEWPORT,    "button", "agy-tabstrip-new-btn",        "agy-tabstrip-new",               "+", 13.0f,   4.5f,  26.0f,   26.0f, CSG_TS_EV_NEW_TAB,      CSG_TS_EVMASK_CLICK },
 	{ CSG_TS_NODE_ACTIONS,      CSG_TS_NODE_BAR,         "div",    "agy-tabstrip-actions",        "agy-tabstrip-actions",           "", 1718.0f, 5.5f,  101.0f,  24.0f, 0u,                    0u },
