@@ -52,7 +52,21 @@ for (const p of [
 assert.equal(resolveRoute("/plugins/browse").redirect, "/customizations");
 assert.equal(resolveRoute("/settings-standalone").kind, "standalone");
 
+// Verify HMR snapshot -> re-init -> rehydrate -> remount round-trip with 0 allocs
+const snapLen = ex.csg_wasm_hmr_snapshot();
+assert.ok(snapLen > 64, `expected HMR snapshot > 64 bytes, got ${snapLen}`);
+const snapCopy = new Uint8Array(mem.buffer, ex.csg_wasm_scratch_ptr(), snapLen).slice();
+ex.csg_wasm_init(1280, 720);
+assert.equal(ex.csg_wasm_active_panel(), 0, "fresh init resets active panel to 0");
+new Uint8Array(mem.buffer, ex.csg_wasm_scratch_ptr(), snapLen).set(snapCopy);
+const rehydratePatch = ex.csg_wasm_hmr_rehydrate(snapLen);
+assert.ok(rehydratePatch > 0, "expected HMR rehydrate patch > 0");
+assert.equal(ex.csg_wasm_active_panel(), 3, "HMR rehydrate restored Review panel (3)");
+const remountPatch = ex.csg_wasm_hmr_remount_surface(4);
+assert.ok(remountPatch >= 0, "HMR remount surface succeeded");
+assert.equal(ex.csg_wasm_alloc_count(), 0, "expected 0 heap allocations after HMR");
+
 console.log(
   `[PASS] test_wasm.mjs (wasm=${bytes.byteLength}B init_ops=${initOps.length} ` +
-  `nodes=${ex.csg_wasm_dom_node_count()} allocs=${ex.csg_wasm_alloc_count()} hello=${txLen}B routes=10/10)`
+  `nodes=${ex.csg_wasm_dom_node_count()} allocs=${ex.csg_wasm_alloc_count()} hello=${txLen}B hmr=${snapLen}B routes=10/10)`
 );

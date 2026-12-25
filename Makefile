@@ -35,7 +35,10 @@ WASM_EXPORTS := \
 	-Wl,--export=csg_wasm_alloc_count \
 	-Wl,--export=csg_wasm_active_panel \
 	-Wl,--export=csg_wasm_dom_node_count \
-	-Wl,--export=csg_wasm_idle_ticks
+	-Wl,--export=csg_wasm_idle_ticks \
+	-Wl,--export=csg_wasm_hmr_snapshot \
+	-Wl,--export=csg_wasm_hmr_rehydrate \
+	-Wl,--export=csg_wasm_hmr_remount_surface
 
 .PHONY: all build release wasm test test-wasm lint clean parity
 

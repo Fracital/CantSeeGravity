@@ -309,3 +309,67 @@ uint32_t csg_web_app_dispatch_event(csg_web_app_t *app, uint16_t node_id,
 	if (!app->vdom.dirty) return 0;
 	return csg_web_app_render(app);
 }
+
+size_t csg_web_app_hmr_snapshot(const csg_web_app_t *app, uint8_t *out_buf, size_t cap) {
+	if (!app || !app->ide || !out_buf || cap < sizeof(csg_hmr_state_t)) {
+		return 0;
+	}
+	csg_hmr_state_t st;
+	memset(&st, 0, sizeof(st));
+	st.magic          = CSG_HMR_MAGIC;
+	st.version        = CSG_HMR_VERSION;
+	st.active_panel   = (uint32_t)app->ide->active_panel;
+	st.theme          = (uint32_t)app->ide->theme;
+	st.sidebar_open   = app->ide->sidebar_open ? 1u : 0u;
+	st.overview_open  = app->ide->overview_open ? 1u : 0u;
+	st.open_menu_mask = app->open_menu_mask;
+	st.chat_scroll_px = app->chat_scroll_px;
+	st.messages_sent  = app->messages_sent;
+	copy_bounded(st.active_model, sizeof(st.active_model), app->ide->active_model,
+	             strlen(app->ide->active_model));
+	copy_bounded(st.active_workspace, sizeof(st.active_workspace), app->ide->active_workspace,
+	             strlen(app->ide->active_workspace));
+	copy_bounded(st.draft_prompt, sizeof(st.draft_prompt), app->draft_prompt,
+	             strlen(app->draft_prompt));
+	copy_bounded(st.last_message, sizeof(st.last_message), app->last_message,
+	             strlen(app->last_message));
+	memcpy(out_buf, &st, sizeof(st));
+	return sizeof(st);
+}
+
+bool csg_web_app_hmr_rehydrate(csg_web_app_t *app, const uint8_t *buf, size_t len) {
+	if (!app || !app->ide || !buf || len < sizeof(csg_hmr_state_t)) {
+		return false;
+	}
+	csg_hmr_state_t st;
+	memcpy(&st, buf, sizeof(st));
+	if (st.magic != CSG_HMR_MAGIC || st.version != CSG_HMR_VERSION) {
+		return false;
+	}
+	csg_ide_select_panel(app->ide, (csg_panel_id_t)(st.active_panel & 7u));
+	csg_ide_set_theme(app->ide, (csg_theme_id_t)(st.theme % (uint32_t)CSG_THEME_COUNT));
+	app->ide->sidebar_open  = (st.sidebar_open != 0u);
+	app->ide->overview_open = (st.overview_open != 0u);
+	app->open_menu_mask     = st.open_menu_mask;
+	app->chat_scroll_px     = st.chat_scroll_px;
+	app->messages_sent      = st.messages_sent;
+	copy_bounded(app->ide->active_model, sizeof(app->ide->active_model), st.active_model,
+	             strlen(st.active_model));
+	copy_bounded(app->ide->active_workspace, sizeof(app->ide->active_workspace), st.active_workspace,
+	             strlen(st.active_workspace));
+	copy_bounded(app->draft_prompt, sizeof(app->draft_prompt), st.draft_prompt,
+	             strlen(st.draft_prompt));
+	copy_bounded(app->last_message, sizeof(app->last_message), st.last_message,
+	             strlen(st.last_message));
+	app->hmr_generation++;
+	csg_vdom_mark_dirty(&app->vdom);
+	return true;
+}
+
+uint32_t csg_web_app_hmr_remount_surface(csg_web_app_t *app, uint16_t surface_id) {
+	if (!app || !app->ide) return 0;
+	(void)surface_id;
+	app->hmr_generation++;
+	csg_vdom_mark_dirty(&app->vdom);
+	return csg_web_app_render(app);
+}

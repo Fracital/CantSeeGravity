@@ -50,6 +50,34 @@ typedef struct csg_uikit_surface {
 	size_t                           event_count;
 } csg_uikit_surface_t;
 
+/*
+ * Canonical surface ID table and non-overlapping event ID ranges shared by
+ * @hmr, @cjs-identity, and all ported UIKit surfaces.
+ */
+typedef enum csg_uikit_surface_id {
+	CSG_SURF_ID_ALL             = 0,
+	CSG_SURF_ID_SHELL           = 1,   /* events 100..199 */
+	CSG_SURF_ID_COMPOSER        = 2,   /* events 200..299 */
+	CSG_SURF_ID_CHAT            = 3,   /* events 300..399 */
+	CSG_SURF_ID_MENUS           = 4,   /* events 400..499 */
+	CSG_SURF_ID_SETTINGS        = 5,   /* events 500..699 */
+	CSG_SURF_ID_SIDEBAR         = 6,   /* events 700..799 */
+	CSG_SURF_ID_ACCOUNTS        = 7,   /* events 800..899 */
+	CSG_SURF_ID_AGENTS          = 8,   /* events 900..999 */
+	CSG_SURF_ID_HEADER          = 9,   /* events 2000..2099 */
+	CSG_SURF_ID_TABSTRIP_PORT   = 10,  /* events 2100..2199 */
+	CSG_SURF_ID_MODS_PORT       = 11,  /* events 2200..2299 */
+	CSG_SURF_ID_CTX_APP         = 12,  /* events 2300..2399 */
+	CSG_SURF_ID_CTX_CHAT        = 13,  /* events 2400..2499 */
+	CSG_SURF_ID_CTX_EDITOR      = 14,  /* events 2500..2599 */
+	CSG_SURF_ID_CTX_FILES       = 15,  /* events 2600..2699 */
+	CSG_SURF_ID_SHORTCUT_RT     = 16,  /* events 2700..2899 */
+	CSG_SURF_ID_SIDEBAR_PORT    = 17,  /* events 2900..2999 */
+	CSG_SURF_ID_CHAT_RUNTIME    = 18,  /* events 3000..3099 */
+	CSG_SURF_ID_HMR             = 19,  /* events 3100..3199 */
+	CSG_SURF_ID_COUNT           = 20
+} csg_uikit_surface_id_t;
+
 #ifdef __cplusplus
 }
 #endif

@@ -63,8 +63,30 @@ static void test_vdom_render_diff_and_no_alloc_idle(void) {
 	assert(strcmp(app.last_message, prompt) == 0);
 	assert(app.vdom.alloc_count == 0u);
 
-	printf("[PASS] test_vdom_render_diff_and_no_alloc_idle (init=%uB panel_diff=%uB idle_ticks=%llu)\n",
-	       init_bytes, panel_patch, (unsigned long long)app.vdom.idle_ticks);
+	/* HMR snapshot -> re-init -> rehydrate -> remount preserves state with 0 allocs */
+	app.open_menu_mask = 0x5u;
+	app.chat_scroll_px = 420;
+	uint8_t snap[sizeof(csg_hmr_state_t)];
+	size_t snap_len = csg_web_app_hmr_snapshot(&app, snap, sizeof(snap));
+	assert(snap_len == sizeof(csg_hmr_state_t));
+
+	csg_ide_t ide2;
+	assert(csg_ide_init_buffer(&ide2, CSG_MODE_SINGLE, g_test_arena, sizeof(g_test_arena),
+	                           1280.0f, 720.0f));
+	csg_web_app_t app2;
+	csg_web_app_init(&app2, &ide2, NULL, "hmr-reload");
+	assert(csg_web_app_hmr_rehydrate(&app2, snap, snap_len));
+	assert(ide2.active_panel == CSG_PANEL_FILES);
+	assert(app2.messages_sent == 1u);
+	assert(app2.open_menu_mask == 0x5u);
+	assert(app2.chat_scroll_px == 420);
+	assert(strcmp(app2.last_message, prompt) == 0);
+	uint32_t remount_bytes = csg_web_app_hmr_remount_surface(&app2, CSG_HMR_SURF_COMPOSER);
+	assert(remount_bytes > 100u);
+	assert(app2.vdom.alloc_count == 0u);
+
+	printf("[PASS] test_vdom_render_diff_and_no_alloc_idle (init=%uB panel_diff=%uB hmr=%zuB idle_ticks=%llu)\n",
+	       init_bytes, panel_patch, snap_len, (unsigned long long)app.vdom.idle_ticks);
 }
 
 int main(void) {

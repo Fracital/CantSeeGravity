@@ -97,3 +97,19 @@ CSG_EXPORT uint32_t csg_wasm_dom_node_count(void) {
 CSG_EXPORT uint32_t csg_wasm_idle_ticks(void) {
 	return (uint32_t)g_app.vdom.idle_ticks;
 }
+
+CSG_EXPORT uint32_t csg_wasm_hmr_snapshot(void) {
+	if (!g_initialized) return 0;
+	return (uint32_t)csg_web_app_hmr_snapshot(&g_app, g_scratch, sizeof(g_scratch));
+}
+
+CSG_EXPORT uint32_t csg_wasm_hmr_rehydrate(uint32_t len) {
+	if (!g_initialized || len == 0 || len > sizeof(g_scratch)) return 0;
+	if (!csg_web_app_hmr_rehydrate(&g_app, g_scratch, (size_t)len)) return 0;
+	return csg_web_app_render(&g_app);
+}
+
+CSG_EXPORT uint32_t csg_wasm_hmr_remount_surface(uint16_t surface_id) {
+	if (!g_initialized) return 0;
+	return csg_web_app_hmr_remount_surface(&g_app, surface_id);
+}
