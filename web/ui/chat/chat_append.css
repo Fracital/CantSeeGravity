@@ -141,6 +141,8 @@ body {
 .csg-chat-thread {
   width: 100%;
   max-width: max(30vw, var(--max-conversation-width, 48rem));
+  margin: 0 auto;
+  text-align: left;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -783,14 +785,16 @@ body {
   letter-spacing: 0.04em;
 }
 
-/* Wave 23: sidecar:// & conversation:// pills, tool-only collapsible, icon-only actions, attachments & lightbox */
+/* Wave 23/23b: sidecar:// & conversation:// pills, tool-only collapsible, icon-only actions, attachments & lightbox */
 .csg-sidecar-pill,
 .csg-convo-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  margin: 2px 2px;
+  margin: 2px 4px 2px 0;
+  margin-left: 0;
+  text-align: left;
   border-radius: 9999px;
   border: 1px solid rgb(255 255 255 / 0.12);
   background: rgb(255 255 255 / 0.06);
@@ -808,6 +812,9 @@ body {
 
 .csg-tool-group-collapsible {
   margin: 2px 0;
+  margin-left: 0;
+  padding-left: 0;
+  text-align: left;
 }
 
 .csg-tool-group-summary {
@@ -815,7 +822,10 @@ body {
   cursor: pointer;
   color: var(--muted-foreground, #87888f);
   font-size: 12.5px;
+  margin-left: 0;
   padding: 2px 0;
+  padding-left: 0;
+  text-align: left;
   user-select: none;
 }
 
@@ -830,6 +840,9 @@ body {
 .csg-icon-actions {
   gap: 4px;
   margin-top: 4px;
+  margin-left: 0;
+  padding-left: 0;
+  text-align: left;
 }
 
 .csg-icon-action-btn {
@@ -858,19 +871,26 @@ body {
   margin-bottom: 6px;
 }
 
+.csg-msg-user .csg-attachments-strip {
+  justify-content: flex-end;
+}
+
 .csg-att-thumb-btn {
+  width: 64px;
+  height: 64px;
   padding: 0;
   border: 1px solid rgb(255 255 255 / 0.1);
   border-radius: 10px;
   background: transparent;
   overflow: hidden;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .csg-att-thumb {
   display: block;
-  max-height: 180px;
-  max-width: 280px;
+  width: 64px;
+  height: 64px;
   object-fit: cover;
   border-radius: 10px;
 }

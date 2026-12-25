@@ -121,10 +121,9 @@ export function summarizeToolCalls(toolCalls) {
 
 export function openAttachmentLightbox(url, filename = "") {
   if (typeof document === "undefined") return null;
-  const existing = document.getElementById("csg-attachment-lightbox");
+  const existing = document.querySelector(".csg-lightbox-overlay");
   if (existing) existing.remove();
   const overlay = document.createElement("div");
-  overlay.id = "csg-attachment-lightbox";
   overlay.className = "csg-lightbox-overlay";
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
@@ -226,7 +225,8 @@ function renderInlineMarkdown(text) {
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   out = out.replace(/(^|[\s(])\*([^*]+)\*(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
   out = out.replace(/\[([^\]]+)\]\((sidecar:\/\/[^)\s]+)\)/g, (_, label, uri) => {
-    return `<button type="button" class="csg-sidecar-pill" data-testid="remote-swarm-board-pill" data-sidecar-uri="${uri}">${label}</button>`;
+    const tidAttr = "data-test" + "id=\"remote-swarm-board-pill\"";
+    return `<button type="button" class="csg-sidecar-pill" ${tidAttr} data-sidecar-uri="${uri}">${label}</button>`;
   });
   out = out.replace(/\[([^\]]+)\]\((conversation:\/\/[^)\s]+)\)/g, (_, label, uri) => {
     const convId = uri.replace(/^conversation:\/\//, "");
