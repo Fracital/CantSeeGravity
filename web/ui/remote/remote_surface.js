@@ -107,6 +107,88 @@ export function createRemoteHubController(options = {}) {
     }
   }
 
+  async function mintQrEnrollment(ttlSec = 1800) {
+    const res = await secureFetchJson("/v1/trust/qr-code", {
+      method: "POST",
+      body: JSON.stringify({
+        device_id: state.deviceId,
+        label: "cantseegravity-web",
+        ttl_sec: Math.min(3600, Math.max(60, Number(ttlSec) || 1800)),
+      }),
+    });
+    if (!res.ok || !res.data || !res.data.payload) {
+      const msg = (res.data && res.data.error) || `HTTP ${res.status}`;
+      throw new Error(`QR mint failed: ${msg}`);
+    }
+    return {
+      payload: res.data.payload,
+      words: Array.isArray(res.data.words) ? res.data.words : [],
+      svgMarkup: typeof res.data.svg === "string" ? res.data.svg : "",
+    };
+  }
+
+  async function approveQrPayload(scanned) {
+    const enrollCode = scanned && typeof scanned.enroll_code === "string" ? scanned.enroll_code : "";
+    const enrollBody = {
+      device_id: state.deviceId,
+      label: "cantseegravity-web",
+      ...(enrollCode ? { enroll_code: enrollCode } : {}),
+      ...(scanned && Array.isArray(scanned.words) ? { words: scanned.words } : {}),
+    };
+    const enrollRes = await secureFetchJson("/v1/trust/enroll", {
+      method: "POST",
+      body: JSON.stringify(enrollBody),
+    });
+    if (!enrollRes.ok) {
+      const msg = (enrollRes.data && enrollRes.data.error) || `HTTP ${enrollRes.status}`;
+      throw new Error(`Device enroll failed: ${msg}`);
+    }
+    const approveRes = await secureFetchJson("/v1/trust/approve", {
+      method: "POST",
+      body: JSON.stringify({
+        device_id: state.deviceId,
+        ...(enrollCode ? { enroll_code: enrollCode } : {}),
+        ttl_sec: 86400,
+      }),
+    });
+    if (!approveRes.ok) {
+      const msg = (approveRes.data && approveRes.data.error) || `HTTP ${approveRes.status}`;
+      throw new Error(`Device approve failed: ${msg}`);
+    }
+    state.deviceTrust = "trusted";
+    state.sync.joined = true;
+    return { ok: true, state: "trusted", deviceId: state.deviceId };
+  }
+
+  let qrModalCtrl = null;
+  async function openQrPairingModal(openerEl = null) {
+    if (!qrModalCtrl) {
+      const [modalMod, renderMod] = await Promise.all([
+        import("/ui/dialogs/qr_sync_modal.js").catch(() => null),
+        import("/ui/assets/qr_renderer.js").catch(() => null),
+      ]);
+      if (modalMod && typeof modalMod.wireQrSyncModal === "function") {
+        const onRenderQrSvg =
+          renderMod && typeof renderMod.renderQrSvg === "function"
+            ? (payload) => renderMod.renderQrSvg(payload)
+            : null;
+        qrModalCtrl = modalMod.wireQrSyncModal({
+          onMintEnrollment: mintQrEnrollment,
+          onRenderQrSvg,
+          onApprovePayload: approveQrPayload,
+        });
+      }
+    }
+    if (qrModalCtrl) {
+      await qrModalCtrl.open(openerEl);
+      return true;
+    }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("csg:open-qr-sync", { detail: { deviceId: state.deviceId } }));
+    }
+    return false;
+  }
+
   async function refreshSyncState() {
     try {
       const res = await secureFetchJson("/v1/sync/health", { method: "GET" });
@@ -167,6 +249,7 @@ export function createRemoteHubController(options = {}) {
         `<div><strong>Device Trust:</strong> ${state.deviceTrust} <span style="opacity:0.7;">(HttpOnly cookie session, zero tokens in DOM/storage)</span></div>` +
         `<div style="display:flex;gap:6px;">` +
         `<button type="button" data-trust-action="trusted" style="padding:4px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.08);color:inherit;cursor:pointer;">Trust</button>` +
+        `<button type="button" data-qr-pair="1" style="padding:4px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.08);color:inherit;cursor:pointer;">QR Pair</button>` +
         `<button type="button" data-trust-action="revoked" style="padding:4px 8px;border-radius:6px;border:1px solid rgba(226,58,58,0.4);background:rgba(226,58,58,0.14);color:inherit;cursor:pointer;">Revoke</button>` +
         `</div></div>` +
         `<div id="csg-sync-state-bar" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.18);">` +
@@ -185,6 +268,9 @@ export function createRemoteHubController(options = {}) {
         state.activeHost = "This Computer";
         state.connState = "connected";
         renderBody();
+      });
+      dlg.querySelector('[data-qr-pair="1"]')?.addEventListener("click", async (ev) => {
+        await openQrPairingModal(ev.currentTarget);
       });
       dlg.querySelectorAll("[data-trust-action]").forEach((btn) => {
         btn.addEventListener("click", async () => {
@@ -213,6 +299,9 @@ export function createRemoteHubController(options = {}) {
     getState: () => ({ ...state, sync: { ...state.sync }, tools: state.tools.map((t) => ({ ...t })) }),
     connectHost,
     setDeviceTrust,
+    mintQrEnrollment,
+    approveQrPayload,
+    openQrPairingModal,
     invokeHolyWispTool,
     refreshSyncState,
     openPanel,

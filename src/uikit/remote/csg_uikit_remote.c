@@ -6,27 +6,27 @@ static const csg_uikit_node_t k_remote_nodes[] = {
 	{
 		CSG_REMOTE_UIKIT_NODE_DIALOG, 0, "section", "csg-remote-hub-dialog",
 		"agy-overlay csg-modal", "Remote Devbox, HolyWisp MCP & Sync",
-		609.5f, 308.0f, 610.0f, 367.0f, 0, 0
+		609.5f, 303.0f, 610.0f, 377.0f, 0, 0
 	},
 	{
 		CSG_REMOTE_UIKIT_NODE_TESTID, CSG_REMOTE_UIKIT_NODE_DIALOG, "section", "remote-devbox-hub",
 		"agy-overlay csg-modal", "Remote Devbox, HolyWisp MCP & Sync",
-		609.5f, 308.0f, 610.0f, 367.0f, 0, 0
+		609.5f, 303.0f, 610.0f, 377.0f, 0, 0
 	},
 	{
 		CSG_REMOTE_UIKIT_NODE_TRUST_BAR, CSG_REMOTE_UIKIT_NODE_DIALOG, "div", "csg-device-trust-bar",
 		"", "Device Trust",
-		624.5f, 411.0f, 580.0f, 48.0f, CSG_REMOTE_UIKIT_EV_TRUST_DEVICE, 1u
+		624.5f, 406.0f, 580.0f, 58.0f, CSG_REMOTE_UIKIT_EV_TRUST_DEVICE, 1u
 	},
 	{
 		CSG_REMOTE_UIKIT_NODE_SYNC_BAR, CSG_REMOTE_UIKIT_NODE_DIALOG, "div", "csg-sync-state-bar",
 		"", "Sync (holyWisp unified auth)",
-		624.5f, 471.0f, 580.0f, 43.0f, CSG_REMOTE_UIKIT_EV_SYNC_REFRESH, 1u
+		624.5f, 476.0f, 580.0f, 43.0f, CSG_REMOTE_UIKIT_EV_SYNC_REFRESH, 1u
 	},
 	{
 		CSG_REMOTE_UIKIT_NODE_MCP_TOOLS, CSG_REMOTE_UIKIT_NODE_DIALOG, "div", "csg-holywisp-mcp-tools",
 		"", "",
-		624.5f, 526.0f, 580.0f, 134.0f, CSG_REMOTE_UIKIT_EV_MCP_CALL, 1u
+		624.5f, 531.0f, 580.0f, 134.0f, CSG_REMOTE_UIKIT_EV_MCP_CALL, 1u
 	}
 };
 
