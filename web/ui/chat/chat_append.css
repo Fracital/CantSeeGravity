@@ -1121,3 +1121,44 @@ strong .csg-inline-code,
 .csg-changed-files-card .review-button {
   border-color: var(--border, rgb(255 255 255 / 0.12));
 }
+
+/* Wave 33d: verbatim user-input-step hover-only actions to the left of user bubble */
+[data-testid="user-input-step"] [data-testid="user-message-actions"] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+
+[data-testid="user-input-step"]:hover [data-testid="user-message-actions"],
+[data-testid="user-input-step"]:focus-within [data-testid="user-message-actions"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Wave 33e: verbatim warm coral/rose link and file-reference colors */
+[data-markdown-root] a,
+.csg-live-chat-thread a,
+.csg-live-chat-thread .text-link,
+.csg-live-chat-thread .inline-pill,
+.csg-live-chat-thread [data-uri],
+.csg-live-chat-thread [data-file-uri] {
+  color: var(--agy-theme-link, #d8716c);
+}
+
+[data-markdown-root] a:not(.inline-pill):not(.csg-file-link):hover,
+.csg-live-chat-thread a:not(.inline-pill):not(.csg-file-link):hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.csg-live-chat-thread .inline-pill,
+.csg-live-chat-thread .csg-file-link,
+.csg-live-chat-thread .inline-pill:hover,
+.csg-live-chat-thread .csg-file-link:hover {
+  text-decoration: none;
+}
+
+.csg-live-chat-thread .inline-pill:hover,
+.csg-live-chat-thread .csg-file-link:hover {
+  background-color: var(--secondary, rgb(255 255 255 / 0.08));
+}

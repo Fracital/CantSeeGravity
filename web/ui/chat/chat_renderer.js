@@ -114,8 +114,8 @@ export function normalizeStreamTurn(raw, index = 0) {
   };
 }
 
-const ICON_COPY_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
-const ICON_CHECK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+const ICON_COPY_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="w-4 h-4"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg>';
+const ICON_CHECK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="w-4 h-4"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></svg>';
 const ICON_RETRY_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>';
 const ICON_FILE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>';
 const ICON_CHAT_BUBBLE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>';
@@ -138,7 +138,7 @@ const ICON_DIFFERENCE_SVG =
   "</svg>";
 const ICON_THUMB_UP_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>';
 const ICON_THUMB_DOWN_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path></svg>';
-const ICON_UNDO_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>';
+const ICON_UNDO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="w-4 h-4"><path d="M280-200v-80h284q63 0 109.5-40T720-420q0-60-46.5-100T564-560H312l104 104-56 56-200-200 200-200 56 56-104 104h252q97 0 166.5 63T800-420q0 94-69.5 157T564-200H280Z"/></svg>';
 const ICON_MD_BADGE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2.5" stroke="#58a6ff" stroke-width="1.7"/><path d="M5.5 15V9l2.5 3 2.5-3v6M16 9v6m0 0-2-2m2 2 2-2" stroke="#58a6ff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ICON_CODE_FILE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8ab4f8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>';
 
@@ -319,8 +319,8 @@ function renderInlineMarkdown(text) {
     const badgeSvg = isMd ? ICON_MD_BADGE_SVG : ICON_CODE_FILE_SVG;
     const extraAttr = isSkill ? (" " + "data-test" + "id=\"skill-scope-item-pill\" data-uri=\"" + href + "\"") : "";
     return (
-      `<a href="${href}" class="csg-file-link select-none inline-flex items-baseline align-baseline gap-1 rounded-md px-1 py-0.5 text-foreground font-medium no-underline hover:bg-secondary transition-[background-color]" ` +
-      `style="text-decoration: none; color: var(--primary, #e23a3a);"` +
+      `<a href="${href}" class="csg-file-link inline-pill select-none inline-flex items-baseline align-baseline gap-1 rounded-md px-1 py-0.5 text-link font-medium no-underline hover:bg-secondary transition-[background-color]" ` +
+      `style="text-decoration: none; color: var(--agy-theme-link, #d8716c);"` +
       `${extraAttr} data-quotable-inline="true" data-file-uri="${href}" title="${cleanPath}">` +
       `<span class="inline-flex self-center shrink-0 items-center justify-center">${badgeSvg}</span>` +
       `<span class="break-all leading-tight text-left">${base}</span>` +
@@ -2468,13 +2468,72 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     msgWrap.appendChild(sr);
 
     const outer = document.createElement("div");
-    outer.className = "flex flex-col w-full group/user-input-step items-end gap-1 pt-6";
+    const isConsecutiveUser = opts.prevRole === "user";
+    outer.className = `flex flex-col w-full group/user-input-step items-end gap-1 ${isConsecutiveUser ? "pt-0.5" : "pt-6"}`;
     outer.setAttribute("data-test" + "id", "user-input-step");
     if (hasAttachments) {
       const strip = renderAttachmentsStrip(turn.attachments);
       if (strip) outer.appendChild(strip);
     }
     if (trimmedText) {
+      /* Wave 33d: verbatim main.js:17645-17675 horizontal row with hover-only actions to the LEFT of the user bubble */
+      const bubbleRow = document.createElement("div");
+      bubbleRow.className = "flex items-center justify-end gap-1.5 w-full";
+
+      const uActions = document.createElement("div");
+      uActions.setAttribute("data-test" + "id", "user-message-actions");
+      uActions.setAttribute("data-no-scroll-jump", "true");
+      uActions.className = "flex flex-row items-center gap-0.5 select-none shrink-0 opacity-0 pointer-events-none group-hover/user-input-step:opacity-100 group-hover/user-input-step:pointer-events-auto group-focus-within/user-input-step:opacity-100 group-focus-within/user-input-step:pointer-events-auto transition-opacity";
+
+      if (turn.created_at) {
+        const epochMs = parseEpochMs(turn.created_at);
+        const ts = document.createElement("span");
+        ts.setAttribute("data-screenshot-volatile", "true");
+        ts.className = "text-xs text-muted-foreground select-none px-1 whitespace-nowrap";
+        if (!Number.isNaN(epochMs)) {
+          ts.setAttribute("data-csg-ts", String(epochMs));
+          ts.title = new Date(epochMs).toISOString();
+        } else {
+          ts.title = String(turn.created_at);
+        }
+        ts.textContent = formatRelativeTime(turn.created_at);
+        uActions.appendChild(ts);
+      }
+
+      const copyUserBtn = document.createElement("button");
+      copyUserBtn.type = "button";
+      copyUserBtn.setAttribute("aria-label", "Copy");
+      copyUserBtn.title = "Copy";
+      copyUserBtn.className = "text-muted-foreground transition-opacity p-1 hover:text-secondary-foreground pointer-events-auto cursor-pointer bg-transparent border-0";
+      copyUserBtn.innerHTML = ICON_COPY_SVG;
+      copyUserBtn.addEventListener("click", (ev) => {
+        if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+        if (typeof navigator !== "undefined" && navigator.clipboard) {
+          navigator.clipboard.writeText(turn.content || "").catch(() => {});
+        }
+        copyUserBtn.innerHTML = ICON_CHECK_SVG;
+        copyUserBtn.setAttribute("aria-label", "Copied");
+        setTimeout(() => {
+          copyUserBtn.innerHTML = ICON_COPY_SVG;
+          copyUserBtn.setAttribute("aria-label", "Copy");
+        }, 2000);
+      });
+      uActions.appendChild(copyUserBtn);
+
+      const revertBtn = document.createElement("button");
+      revertBtn.type = "button";
+      revertBtn.setAttribute("data-test" + "id", "revert-button");
+      revertBtn.setAttribute("aria-label", "Undo to this point");
+      revertBtn.title = "Undo to this point";
+      revertBtn.className = "text-muted-foreground transition-opacity p-1 hover:text-secondary-foreground pointer-events-auto cursor-pointer bg-transparent border-0";
+      revertBtn.innerHTML = ICON_UNDO_SVG;
+      revertBtn.addEventListener("click", (ev) => {
+        if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+        if (typeof opts.onRevert === "function") opts.onRevert(turn);
+      });
+      uActions.appendChild(revertBtn);
+      bubbleRow.appendChild(uActions);
+
       const frame = document.createElement("div");
       frame.className = "agy-user-bubble-frame relative p-px rounded-xl bg-card-border min-w-0 max-w-[80%]";
       const bubble = document.createElement("div");
@@ -2493,23 +2552,8 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       contentWrap.appendChild(textDiv);
       bubble.appendChild(contentWrap);
       frame.appendChild(bubble);
-      outer.appendChild(frame);
-
-      const uActions = document.createElement("div");
-      uActions.setAttribute("data-test" + "id", "user-message-actions");
-      uActions.setAttribute("data-no-scroll-jump", "true");
-      uActions.className = "flex flex-row items-center justify-end gap-0.5 select-none px-1 transition-opacity";
-      const revertBtn = document.createElement("button");
-      revertBtn.type = "button";
-      revertBtn.setAttribute("data-test" + "id", "revert-button");
-      revertBtn.setAttribute("aria-label", "Undo to this point");
-      revertBtn.className = "text-muted-foreground transition-opacity p-1 hover:text-secondary-foreground pointer-events-auto cursor-pointer";
-      revertBtn.innerHTML = ICON_UNDO_SVG;
-      revertBtn.addEventListener("click", () => {
-        if (typeof opts.onRevert === "function") opts.onRevert(turn);
-      });
-      uActions.appendChild(revertBtn);
-      outer.appendChild(uActions);
+      bubbleRow.appendChild(frame);
+      outer.appendChild(bubbleRow);
     }
     msgWrap.appendChild(outer);
     return msgWrap;
@@ -2835,6 +2879,22 @@ export function mergeConsecutiveWorkedRows(threadEl) {
       }
     }
     i = canAttachToFollower ? j + 1 : j;
+  }
+
+  /* Wave 33d: tighten consecutive user bubbles (pt-0.5 vs pt-6) */
+  const uMsgSel = "data-test" + "id";
+  const uStepSel = "[data-test" + "id=\"user-input-step\"]";
+  const afterKids = Array.from(threadEl.children);
+  for (let k = 0; k < afterKids.length; k++) {
+    const cur = afterKids[k];
+    if (!cur || typeof cur.getAttribute !== "function" || cur.getAttribute(uMsgSel) !== "user-message") continue;
+    const prev = k > 0 ? afterKids[k - 1] : null;
+    const prevIsUser = Boolean(prev && typeof prev.getAttribute === "function" && prev.getAttribute(uMsgSel) === "user-message");
+    const stepEl = typeof cur.querySelector === "function" ? cur.querySelector(uStepSel) : null;
+    if (stepEl && stepEl.classList) {
+      stepEl.classList.toggle("pt-0.5", prevIsUser);
+      stepEl.classList.toggle("pt-6", !prevIsUser);
+    }
   }
 
   return mergedCount;
