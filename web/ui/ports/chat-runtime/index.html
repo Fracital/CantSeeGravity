@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CantSeeGravity Chat Runtime (Surface 18)</title>
+  <link rel="stylesheet" href="./chat_runtime.css">
+</head>
+<body>
+  <main id="csg-chat-runtime-root" class="csg-chat-runtime flex flex-col relative h-full w-full">
+    <div id="csg-chat-scroller" class="csg-chat-scroller overflow-y-auto overscroll-none flex-1">
+      <div id="csg-chat-empty-greeting" class="csg-empty-greeting flex flex-col items-center justify-center">
+        <svg id="csg-greeting-mark" class="home-greeting-mark text-foreground transition-all" viewBox="0 0 180 180" width="112" height="112" aria-hidden="true"></svg>
+        Hey Tickle, what should we build today?
+      </div>
+      <div id="csg-chat-messages" class="csg-message-list mx-auto w-full max-w-[48rem] flex flex-col gap-4">
+        <article id="csg-user-turn" class="csg-turn csg-turn-user rounded-xl px-4 py-3"></article>
+        <article id="csg-assistant-turn" class="csg-turn csg-turn-assistant flex flex-col gap-2">
+          <details id="csg-thinking-block" class="csg-thinking-disclosure text-muted-foreground text-xs">Thought process</details>
+          <div id="csg-phase-status" class="csg-phase-status inline-flex items-center gap-2 text-xs">phase:idle</div>
+          <section id="csg-tool-card" class="csg-tool-card rounded-lg border border-border p-3">
+            Tool Call
+            <div id="csg-approval-bar" class="csg-approval-bar flex items-center justify-between gap-2 pt-2">
+              Permission required
+              <button id="csg-btn-approve" class="agy-button csg-btn-approve px-3 py-1 rounded" type="button">Approve</button>
+              <button id="csg-btn-deny" class="agy-button csg-btn-deny px-3 py-1 rounded" type="button">Deny</button>
+            </div>
+          </section>
+          <section id="csg-diff-panel" class="csg-diff-panel rounded-lg border border-border">Turn Diff</section>
+          <section id="csg-artifact-card" class="csg-artifact-card rounded-lg border border-border">Artifact</section>
+          <section id="csg-subagent-tree" class="csg-subagent-tree rounded-lg border border-border">
+            Subagents
+            <button id="csg-subagent-stop" class="agy-button csg-btn-stop-tree px-2 py-1 rounded text-xs" type="button">Stop Tree</button>
+          </section>
+          <div id="csg-turn-actions" class="csg-turn-actions flex items-center gap-1">Copy Revert Export</div>
+        </article>
+      </div>
+      <button id="csg-scroll-bottom" class="agy-button csg-scroll-bottom rounded-full shadow" type="button">Scroll to bottom</button>
+    </div>
+
+    <div id="csg-composer-dock" class="csg-composer-dock w-full shrink-0">
+      <div id="antigravity.agentSidePanelInputBox" class="surface-composer relative mx-auto w-full max-w-[48rem]">
+        <div id="csg-composer-header-bar" class="csg-composer-header flex items-center justify-between px-2">
+          <button id="csg-workspace-btn" class="agy-button csg-workspace-picker inline-flex items-center" type="button">cantseegravity</button>
+          <button id="csg-env-btn" class="agy-button csg-env-picker inline-flex items-center" type="button">Local Checkout</button>
+        </div>
+        <div id="csg-composer-card" class="surface-composer-card flex flex-col">
+          <div id="chat-composer-attachments" class="flex flex-wrap items-center gap-1 border-b border-border p-1"></div>
+          <textarea id="csg-composer-input" class="csg-composer-combobox w-full resize-none bg-transparent" placeholder="Ask anything, @ to mention, / for actions"></textarea>
+          <div id="csg-slash-popover" class="csg-slash-popover rounded-lg border border-border shadow-lg">/commands</div>
+          <div id="csg-composer-footer" class="agy-composer-footer flex items-center justify-between px-1">
+            <button id="csg-add-context-btn" class="agy-button agy-button-icon inline-flex items-center justify-center" type="button">+</button>
+            <button id="csg-model-picker-btn" class="agy-button csg-model-chip inline-flex items-center gap-1.5" type="button">Orchestrator Gemini Neon Medium</button>
+            <button id="csg-mode-picker-btn" class="agy-button csg-mode-chip inline-flex items-center gap-1" type="button">Turbo</button>
+            <button id="csg-send-btn" class="agy-button csg-send-btn inline-flex items-center justify-center" type="button">Send</button>
+            <button id="csg-cancel-btn" class="agy-button csg-cancel-btn inline-flex items-center justify-center" type="button">Stop</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside id="csg-overview-panel" class="overview-panel flex flex-col border-l border-border">Overview</aside>
+    <button id="csg-aux-toggle-btn" class="agy-button agy-button-icon inline-flex items-center justify-center" type="button">Toggle Overview</button>
+  </main>
+  <script type="module" src="./chat_runtime.js"></script>
+</body>
+</html>

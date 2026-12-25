@@ -1,0 +1,76 @@
+/*
+ * CantSeeGravity Chat Runtime Drop-In Styles (Surface 18).
+ * Pure ASCII, grounded 1:1 in parity/css/custom_properties.json and
+ * parity/dom/geometry.json at 1829x983.
+ */
+
+:root {
+  --background: #070708;
+  --foreground: #FFFFFF;
+  --card: #131317;
+  --border: rgb(255 255 255 / 0.06);
+  --muted: rgb(255 255 255 / 0.042);
+  --muted-foreground: #87888F;
+  --primary: #2F71E3;
+  --secondary: rgb(255 255 255 / 0.075);
+  --accent: #244235;
+  --error: #de5555;
+  --success: #7aae66;
+  --warning: #f3c949;
+  --max-conversation-width: 48rem;
+  --max-artifact-width: 56rem;
+  --composer-outer-radius: 21px;
+  --composer-inner-radius: 20px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 1829px;
+  height: 983px;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Inter, system-ui, sans-serif;
+}
+
+#csg-chat-runtime-root { position: fixed; left: 257px; top: 40px; width: 1564px; height: 935px; }
+#csg-chat-scroller { position: fixed; left: 257px; top: 40px; width: 1564px; height: 793px; overflow: hidden; }
+#csg-chat-empty-greeting { position: fixed; left: 835.1px; top: 312.5px; width: 407.9px; height: 168px; }
+#csg-greeting-mark { position: fixed; left: 983px; top: 312.5px; width: 112px; height: 112px; }
+#csg-chat-messages { position: fixed; left: 655px; top: 56px; width: 768px; height: 760px; }
+#csg-user-turn { position: fixed; left: 655px; top: 56px; width: 768px; height: 52px; }
+#csg-assistant-turn { position: fixed; left: 655px; top: 120px; width: 768px; height: 160px; }
+#csg-thinking-block { position: fixed; left: 655px; top: 120px; width: 768px; height: 28px; }
+#csg-phase-status { position: fixed; left: 655px; top: 152px; width: 240px; height: 20px; }
+#csg-tool-card { position: fixed; left: 655px; top: 178px; width: 768px; height: 84px; background: var(--card); border: 1px solid var(--border); }
+#csg-approval-bar { position: fixed; left: 667px; top: 224px; width: 744px; height: 32px; }
+#csg-btn-approve { position: fixed; left: 1240px; top: 226px; width: 80px; height: 28px; background: var(--success); border: none; }
+#csg-btn-deny { position: fixed; left: 1328px; top: 226px; width: 72px; height: 28px; background: var(--error); border: none; }
+#csg-diff-panel { position: fixed; left: 655px; top: 270px; width: 768px; height: 120px; background: var(--card); border: 1px solid var(--border); }
+#csg-artifact-card { position: fixed; left: 655px; top: 398px; width: 896px; height: 64px; background: var(--card); border: 1px solid var(--border); }
+#csg-subagent-tree { position: fixed; left: 655px; top: 470px; width: 768px; height: 88px; background: var(--card); border: 1px solid var(--border); }
+#csg-subagent-stop { position: fixed; left: 1330px; top: 478px; width: 80px; height: 24px; background: var(--error); border: none; }
+#csg-scroll-bottom { position: fixed; left: 1020px; top: 792px; width: 36px; height: 36px; background: var(--card); border: 1px solid var(--border); }
+#csg-turn-actions { position: fixed; left: 655px; top: 566px; width: 240px; height: 24px; }
+#csg-composer-dock { position: fixed; left: 257px; top: 833px; width: 1564px; height: 142px; }
+#antigravity\.agentSidePanelInputBox { position: fixed; left: 655px; top: 833px; width: 768px; height: 118px; border-radius: var(--composer-outer-radius); background: var(--card); border: 1px solid var(--border); }
+#csg-composer-header-bar { position: fixed; left: 656px; top: 834px; width: 766px; height: 36px; }
+#csg-workspace-btn { position: fixed; left: 660px; top: 838px; width: 143.7px; height: 28px; background: var(--secondary); border: none; }
+#csg-env-btn { position: fixed; left: 805.7px; top: 838px; width: 138.5px; height: 28px; background: var(--secondary); border: none; }
+#csg-composer-card { position: fixed; left: 656px; top: 870px; width: 766px; height: 80px; border-radius: var(--composer-inner-radius); }
+#chat-composer-attachments { position: fixed; left: 660px; top: 870px; width: 758px; height: 24px; }
+#csg-composer-input { position: fixed; left: 660px; top: 874px; width: 758px; height: 40px; background: transparent; color: var(--foreground); border: none; }
+#csg-slash-popover { position: fixed; left: 660px; top: 670px; width: 360px; height: 196px; background: var(--card); border: 1px solid var(--border); }
+#csg-composer-footer { position: fixed; left: 660px; top: 914px; width: 758px; height: 32px; }
+#csg-add-context-btn { position: fixed; left: 662px; top: 916px; width: 28px; height: 28px; background: var(--secondary); border: none; }
+#csg-model-picker-btn { position: fixed; left: 690px; top: 916px; width: 227.7px; height: 28px; background: var(--secondary); border: none; }
+#csg-mode-picker-btn { position: fixed; left: 1307.3px; top: 916px; width: 78.7px; height: 28px; background: var(--secondary); border: none; }
+#csg-send-btn { position: fixed; left: 1388px; top: 916px; width: 28px; height: 28px; background: var(--primary); border: none; }
+#csg-cancel-btn { position: fixed; left: 1388px; top: 916px; width: 28px; height: 28px; background: var(--error); border: none; }
+#csg-overview-panel { position: fixed; left: 1829px; top: 0px; width: 628.8px; height: 983px; background: var(--card); border-left: 1px solid var(--border); }
+#csg-aux-toggle-btn { position: fixed; left: 1793px; top: 6px; width: 28px; height: 28px; background: var(--secondary); border: none; }
