@@ -3551,6 +3551,64 @@ static size_t json_escape_bytes_into(const uint8_t *src, size_t slen, char *dst,
 	return w;
 }
 
+static bool is_safe_uuid(const char *s);
+static const char *get_brain_root_dir(void);
+
+static int open_brain_artifact_safe(const char *brain_root, const char *cid, const char *rel_under_cid, int *out_err_code) {
+	if (out_err_code) *out_err_code = 403;
+	if (!brain_root || !is_safe_uuid(cid) || !rel_under_cid || rel_under_cid[0] == '\0') {
+		return -1;
+	}
+	int d_root = open(brain_root, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+	if (d_root < 0) return -1;
+	int cur_dfd = openat(d_root, cid, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+	close(d_root);
+	if (cur_dfd < 0) {
+		if (out_err_code && errno == ENOENT) *out_err_code = 404;
+		return -1;
+	}
+
+	const char *p = rel_under_cid;
+	int depth = 0;
+	while (*p) {
+		if (depth++ > 12) {
+			close(cur_dfd);
+			return -1;
+		}
+		const char *slash = strchr(p, '/');
+		size_t slen = slash ? (size_t)(slash - p) : strlen(p);
+		if (slen == 0u || slen >= 255u ||
+		    (slen == 1u && p[0] == '.') ||
+		    (slen == 2u && p[0] == '.' && p[1] == '.')) {
+			close(cur_dfd);
+			return -1;
+		}
+		char comp[256];
+		memcpy(comp, p, slen);
+		comp[slen] = '\0';
+		if (slash) {
+			int next_dfd = openat(cur_dfd, comp, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+			close(cur_dfd);
+			if (next_dfd < 0) {
+				if (out_err_code && errno == ENOENT) *out_err_code = 404;
+				return -1;
+			}
+			cur_dfd = next_dfd;
+			p = slash + 1;
+		} else {
+			int fd = openat(cur_dfd, comp, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+			close(cur_dfd);
+			if (fd < 0) {
+				if (out_err_code && errno == ENOENT) *out_err_code = 404;
+				return -1;
+			}
+			return fd;
+		}
+	}
+	close(cur_dfd);
+	return -1;
+}
+
 static void handle_api_file(int cfd, const char *conv_id_in, const char *req_path) {
 	if (!req_path || req_path[0] == '\0') {
 		send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_path\"}");
@@ -3579,50 +3637,112 @@ static void handle_api_file(int cfd, const char *conv_id_in, const char *req_pat
 	char repo_dir[256] = "";
 	resolve_conv_workspace_dir(conv_id, repo_dir, sizeof(repo_dir));
 
-	char cand[1024];
+	const char *brain_root = get_brain_root_dir();
+	size_t br_len = strlen(brain_root);
+	static const char k_def_brain[] = "/home/dev/.gemini/antigravity/brain";
+	size_t dbr_len = sizeof(k_def_brain) - 1u;
+
+	const char *matched_brain = NULL;
+	const char *after_brain = NULL;
 	if (req_path[0] == '/') {
-		snprintf(cand, sizeof(cand), "%.1023s", req_path);
-	} else {
-		snprintf(cand, sizeof(cand), "%.255s/%.760s", repo_dir, req_path);
-	}
-
-	char resolved[PATH_MAX];
-	if (!realpath(cand, resolved)) {
-		if (errno == ENOENT || errno == ENOTDIR) {
-			send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"file_not_found\"}");
-		} else {
-			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"path_unresolvable\"}");
+		if (strncmp(req_path, brain_root, br_len) == 0 && req_path[br_len] == '/') {
+			matched_brain = brain_root;
+			after_brain = req_path + br_len + 1u;
+		} else if (strncmp(req_path, k_def_brain, dbr_len) == 0 && req_path[dbr_len] == '/') {
+			matched_brain = k_def_brain;
+			after_brain = req_path + dbr_len + 1u;
 		}
-		return;
-	}
-	if (strncmp(resolved, "/home/dev/", 10) != 0) {
-		send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"outside_home_forbidden\"}");
-		return;
-	}
-	if (is_sensitive_file_path(resolved)) {
-		send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"sensitive_path_forbidden\"}");
-		return;
-	}
-
-	struct stat st;
-	if (stat(resolved, &st) != 0) {
-		send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"file_not_found\"}");
-		return;
-	}
-	if (!S_ISREG(st.st_mode)) {
-		send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"not_regular_file\"}");
-		return;
 	}
 
 	static uint8_t file_raw_buf[262144];
 	static char file_json_buf[655360];
-	FILE *f = fopen(resolved, "rb");
-	if (!f) {
-		send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"file_unreadable\"}");
-		return;
+	char resolved[PATH_MAX];
+	struct stat st;
+	size_t rd = 0u;
+
+	if (matched_brain && after_brain) {
+		/* Conversation-scoped authorization for brain/<cid>/ artifacts */
+		if (!conv_id_in || !is_safe_uuid(conv_id_in)) {
+			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"invalid_conversation_id\"}");
+			return;
+		}
+		if (strncmp(after_brain, conv_id_in, 36u) != 0 || after_brain[36] != '/') {
+			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"cross_conversation_artifact_forbidden\"}");
+			return;
+		}
+		const char *rel_under_cid = after_brain + 37u;
+		int err_code = 403;
+		int afd = open_brain_artifact_safe(matched_brain, conv_id_in, rel_under_cid, &err_code);
+		if (afd < 0) {
+			if (err_code == 404) {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"file_not_found\"}");
+			} else {
+				send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"artifact_access_forbidden\"}");
+			}
+			return;
+		}
+		if (fstat(afd, &st) != 0 || !S_ISREG(st.st_mode)) {
+			close(afd);
+			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"not_regular_file\"}");
+			return;
+		}
+		while (rd < sizeof(file_raw_buf)) {
+			ssize_t r = read(afd, file_raw_buf + rd, sizeof(file_raw_buf) - rd);
+			if (r <= 0) break;
+			rd += (size_t)r;
+		}
+		close(afd);
+		snprintf(resolved, sizeof(resolved), "%s/%s/%s", matched_brain, conv_id_in, rel_under_cid);
+	} else {
+		char cand[1024];
+		if (req_path[0] == '/') {
+			snprintf(cand, sizeof(cand), "%.1023s", req_path);
+		} else {
+			snprintf(cand, sizeof(cand), "%.255s/%.760s", repo_dir, req_path);
+		}
+		if (!realpath(cand, resolved)) {
+			if (errno == ENOENT || errno == ENOTDIR) {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"file_not_found\"}");
+			} else {
+				send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"path_unresolvable\"}");
+			}
+			return;
+		}
+		if (strncmp(resolved, "/home/dev/", 10) != 0) {
+			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"outside_home_forbidden\"}");
+			return;
+		}
+		/* Prevent symlinks outside brain/ from resolving into another conversation's brain/ */
+		if ((strncmp(resolved, k_def_brain, dbr_len) == 0 && resolved[dbr_len] == '/') ||
+		    (strncmp(resolved, brain_root, br_len) == 0 && resolved[br_len] == '/')) {
+			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"cross_conversation_artifact_forbidden\"}");
+			return;
+		}
+		if (is_sensitive_file_path(resolved)) {
+			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"sensitive_path_forbidden\"}");
+			return;
+		}
+		int ffd = open(resolved, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+		if (ffd < 0) {
+			if (errno == ENOENT) {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"file_not_found\"}");
+			} else {
+				send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"file_unreadable\"}");
+			}
+			return;
+		}
+		if (fstat(ffd, &st) != 0 || !S_ISREG(st.st_mode)) {
+			close(ffd);
+			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"not_regular_file\"}");
+			return;
+		}
+		while (rd < sizeof(file_raw_buf)) {
+			ssize_t r = read(ffd, file_raw_buf + rd, sizeof(file_raw_buf) - rd);
+			if (r <= 0) break;
+			rd += (size_t)r;
+		}
+		close(ffd);
 	}
-	size_t rd = fread(file_raw_buf, 1u, sizeof(file_raw_buf), f);
-	fclose(f);
 
 	bool truncated = ((size_t)st.st_size > sizeof(file_raw_buf));
 	bool binary = false;
@@ -4782,12 +4902,26 @@ typedef struct {
 	int step_index;
 	size_t full_len;
 	uint64_t full_hash;
+	char kind[32];
 	char title[96];
 	char text[256];
-} csg_rev_dedupe_t;
+} rev_dedupe_key_t;
 
-static uint64_t rev_fnv1a_pair(const char *title, const char *text, size_t text_len) {
+static uint64_t rev_fnv1a_triple(
+	const char *kind,
+	const char *title,
+	const char *text,
+	size_t text_len
+) {
 	uint64_t h = 14695981039346656037ULL;
+	if (kind) {
+		for (const unsigned char *p = (const unsigned char *)kind; *p; p++) {
+			h ^= (uint64_t)*p;
+			h *= 1099511628211ULL;
+		}
+	}
+	h ^= 0xFEu;
+	h *= 1099511628211ULL;
 	if (title) {
 		for (const unsigned char *p = (const unsigned char *)title; *p; p++) {
 			h ^= (uint64_t)*p;
@@ -4807,16 +4941,20 @@ static uint64_t rev_fnv1a_pair(const char *title, const char *text, size_t text_
 
 static void rev_dedupe_make_key(
 	int step_index,
+	const char *kind,
 	const char *title,
 	const char *full_text,
 	size_t full_text_len,
-	csg_rev_dedupe_t *out_key
+	rev_dedupe_key_t *out_key
 ) {
 	memset(out_key, 0, sizeof(*out_key));
 	out_key->step_index = step_index;
 	out_key->full_len = full_text_len;
-	out_key->full_hash = rev_fnv1a_pair(title ? title : "", full_text ? full_text : "", full_text_len);
-	if (title) snprintf(out_key->title, sizeof(out_key->title), "%.95s", title);
+	const char *k = (kind && kind[0]) ? kind : "";
+	const char *t = (title && title[0]) ? title : "";
+	out_key->full_hash = rev_fnv1a_triple(k, t, full_text ? full_text : "", full_text_len);
+	snprintf(out_key->kind, sizeof(out_key->kind), "%.31s", k);
+	snprintf(out_key->title, sizeof(out_key->title), "%.95s", t);
 	if (full_text && full_text_len > 0u) {
 		size_t n = full_text_len < (sizeof(out_key->text) - 1u) ? full_text_len : (sizeof(out_key->text) - 1u);
 		memcpy(out_key->text, full_text, n);
@@ -4825,14 +4963,15 @@ static void rev_dedupe_make_key(
 }
 
 static bool rev_dedupe_contains_key(
-	const csg_rev_dedupe_t *seen,
+	const rev_dedupe_key_t *seen,
 	int seen_n,
-	const csg_rev_dedupe_t *key
+	const rev_dedupe_key_t *key
 ) {
 	for (int k = 0; k < seen_n; k++) {
 		if (seen[k].step_index == key->step_index &&
 		    seen[k].full_len == key->full_len &&
 		    seen[k].full_hash == key->full_hash &&
+		    strcmp(seen[k].kind, key->kind) == 0 &&
 		    strcmp(seen[k].title, key->title) == 0 &&
 		    strcmp(seen[k].text, key->text) == 0) {
 			return true;
@@ -4858,7 +4997,9 @@ static size_t collect_preserved_revert_events(
 	out[pos++] = '[';
 	out[pos] = '\0';
 
-	static csg_rev_dedupe_t seen[32];
+	static rev_dedupe_key_t seen[32];
+	static char caller_item[8192];
+	static char caller_text[8192];
 	int seen_n = 0;
 	int count = 0;
 	bool truncated = false;
@@ -4892,25 +5033,28 @@ static size_t collect_preserved_revert_events(
 			if (!oend) break;
 			size_t olen = (size_t)(oend - obj);
 			if (olen < 2u) continue;
-			if (olen >= 1024u) {
+			if (olen >= sizeof(caller_item)) {
 				truncated = true;
 				continue;
 			}
-			char item[1024];
-			memcpy(item, obj, olen);
-			item[olen] = '\0';
-			if (!is_valid_json_object(item, olen)) continue;
+			memcpy(caller_item, obj, olen);
+			caller_item[olen] = '\0';
+			if (!is_valid_json_object(caller_item, olen)) continue;
 			int istep = -1;
-			extract_json_int(item, "step_index", &istep);
-			char ititle[96] = "", itext[1024] = "";
-			extract_json_str(item, "title", ititle, sizeof(ititle));
-			extract_json_str(item, "text", itext, sizeof(itext));
-			size_t itext_len = strlen(itext);
-			while (itext_len > 0u && (itext[itext_len - 1u] == '\n' || itext[itext_len - 1u] == '\r' || itext[itext_len - 1u] == ' ')) {
-				itext[--itext_len] = '\0';
+			extract_json_int(caller_item, "step_index", &istep);
+			char ikind[32] = "", ititle[96] = "";
+			caller_text[0] = '\0';
+			extract_json_str(caller_item, "kind", ikind, sizeof(ikind));
+			extract_json_str(caller_item, "title", ititle, sizeof(ititle));
+			extract_json_str(caller_item, "text", caller_text, sizeof(caller_text));
+			size_t itext_len = strlen(caller_text);
+			while (itext_len > 0u && (caller_text[itext_len - 1u] == '\n' ||
+			                          caller_text[itext_len - 1u] == '\r' ||
+			                          caller_text[itext_len - 1u] == ' ')) {
+				caller_text[--itext_len] = '\0';
 			}
-			csg_rev_dedupe_t dkey;
-			rev_dedupe_make_key(istep, ititle, itext, itext_len, &dkey);
+			rev_dedupe_key_t dkey;
+			rev_dedupe_make_key(istep, ikind, ititle, caller_text, itext_len, &dkey);
 			if (rev_dedupe_contains_key(seen, seen_n, &dkey)) continue;
 			if (count >= 32 || pos + olen + 16u >= cap) {
 				truncated = true;
@@ -4920,7 +5064,7 @@ static size_t collect_preserved_revert_events(
 				seen[seen_n++] = dkey;
 			}
 			clamp_snprintf_pos(&pos, cap, snprintf(
-				out + pos, cap - pos, "%s%.*s", count ? "," : "", (int)olen, item
+				out + pos, cap - pos, "%s%.*s", count ? "," : "", (int)olen, caller_item
 			));
 			count++;
 		}
@@ -5003,8 +5147,9 @@ static size_t collect_preserved_revert_events(
 									char body_snip[256], ebody[384], etitle[128];
 									memcpy(body_snip, cp, clen);
 									body_snip[clen] = '\0';
-									csg_rev_dedupe_t dkey;
-									rev_dedupe_make_key(sidx, title, cp, raw_clen, &dkey);
+									size_t hash_len = raw_clen < (sizeof(caller_text) - 1u) ? raw_clen : (sizeof(caller_text) - 1u);
+									rev_dedupe_key_t dkey;
+									rev_dedupe_make_key(sidx, kind, title, cp, hash_len, &dkey);
 									if (!rev_dedupe_contains_key(seen, seen_n, &dkey)) {
 										if (count >= 32 || pos + 512u >= cap) {
 											truncated = true;

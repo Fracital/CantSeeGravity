@@ -340,6 +340,26 @@ int main(void) {
 	wf = fopen(pbuf, "wb");
 	assert(wf != NULL);
 	fputs("{\"step_index\":50,\"type\":\"SYSTEM_MESSAGE\",\"content\":\"<SYSTEM_MESSAGE>sender=system content=[EDGE HTTP RECOVERED] wisp.baby ok</SYSTEM_MESSAGE>\"}\n", wf);
+	/* Wave 48: >512B transcript event */
+	char big_edge[600];
+	memset(big_edge, 'X', 560u);
+	big_edge[560] = '\0';
+	fprintf(wf, "{\"step_index\":51,\"type\":\"SYSTEM_MESSAGE\",\"content\":\"<SYSTEM_MESSAGE>sender=system content=[EDGE HTTP RECOVERED] %s</SYSTEM_MESSAGE>\"}\n", big_edge);
+	fclose(wf);
+
+	/* Wave 48: artifact file under bad_cid and another under other_cid */
+	const char *other_cid = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/note.md", tmp_brain, bad_cid);
+	wf = fopen(pbuf, "wb");
+	assert(wf != NULL);
+	fputs("# My Artifact\nHello Wave 48\n", wf);
+	fclose(wf);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s", tmp_brain, other_cid);
+	mkdir(pbuf, 0700);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/other.md", tmp_brain, other_cid);
+	wf = fopen(pbuf, "wb");
+	assert(wf != NULL);
+	fputs("# Other Conv Secret\n", wf);
 	fclose(wf);
 
 	uint16_t port2 = pick_free_port();
@@ -373,13 +393,36 @@ int main(void) {
 	assert(strstr(snap_resp, "final_valid_msg") != NULL);
 	assert(strstr(snap_resp, "truncated_line_without_close") == NULL);
 
-	/* Wave 47 regression: caller included_messages matching discovered transcript event dedupes to 1 */
+	/* Wave 47/48 regression: caller included_messages matching >512B + normal transcript events dedupes cleanly */
+	char w48_rev[2048];
+	snprintf(w48_rev, sizeof(w48_rev),
+	         "{\"id\":\"11111111-2222-3333-4444-555555555555\",\"turn_index\":40,\"included_messages\":["
+	         "{\"step_index\":50,\"kind\":\"status\",\"title\":\"Edge Uptime\",\"text\":\"[EDGE HTTP RECOVERED] wisp.baby ok\"},"
+	         "{\"step_index\":51,\"kind\":\"status\",\"title\":\"Edge Uptime\",\"text\":\"[EDGE HTTP RECOVERED] %s\"}"
+	         "]}",
+	         big_edge);
 	assert(http_req_local(port2, "POST", "/api/conversations/revert", NULL, post_hdrs,
-	                      "{\"id\":\"11111111-2222-3333-4444-555555555555\",\"turn_index\":40,\"included_messages\":["
-	                      "{\"step_index\":50,\"kind\":\"status\",\"title\":\"Edge Uptime\",\"text\":\"[EDGE HTTP RECOVERED] wisp.baby ok\"}"
+	                      w48_rev, resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"preserved_count\":2") != NULL);
+
+	/* Wave 48 regression: same text/title/step with different kind BOTH preserved */
+	assert(http_req_local(port2, "POST", "/api/conversations/revert", NULL, post_hdrs,
+	                      "{\"id\":\"wave40-test-conv\",\"turn_index\":3,\"included_messages\":["
+	                      "{\"step_index\":88,\"kind\":\"status\",\"title\":\"Notice\",\"text\":\"same body\"},"
+	                      "{\"step_index\":88,\"kind\":\"agent_message\",\"title\":\"Notice\",\"text\":\"same body\"}"
 	                      "]}",
 	                      resp, sizeof(resp)) == 200);
-	assert(strstr(resp, "\"preserved_count\":1") != NULL);
+	assert(strstr(resp, "\"preserved_count\":2") != NULL);
+
+	/* Wave 48 regression: conversation-scoped artifact auth on GET /api/file */
+	char art_q[384];
+	snprintf(art_q, sizeof(art_q), "/api/file?id=%s&path=%s/%s/note.md", bad_cid, tmp_brain, bad_cid);
+	assert(http_get_local(port2, art_q, resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "Hello Wave 48") != NULL);
+	/* Cross-conversation artifact path -> 403 */
+	snprintf(art_q, sizeof(art_q), "/api/file?id=%s&path=%s/%s/other.md", bad_cid, tmp_brain, other_cid);
+	assert(http_get_local(port2, art_q, resp, sizeof(resp)) == 403);
+	assert(strstr(resp, "cross_conversation_artifact_forbidden") != NULL);
 
 	/* Wave 47 regression: two caller messages differing only after byte 255 BOTH survive dedupe */
 	char long_body[1600];
@@ -399,6 +442,9 @@ int main(void) {
 	kill(child2, SIGTERM);
 	int st2 = 0;
 	waitpid(child2, &st2, 0);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/note.md", tmp_brain, bad_cid); unlink(pbuf);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/other.md", tmp_brain, other_cid); unlink(pbuf);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s", tmp_brain, other_cid); rmdir(pbuf);
 	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/logs/transcript.jsonl", tmp_brain, bad_cid); unlink(pbuf);
 	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/logs", tmp_brain, bad_cid); rmdir(pbuf);
 	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/swarm/swarm.json", tmp_brain, bad_cid); unlink(pbuf);

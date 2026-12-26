@@ -8089,16 +8089,16 @@
             "dom_id": "csg-settings-close",
             "c_loc": "src/uikit/settings/csg_uikit_settings.c:47",
             "c_rect": [
-              1379.5,
-              113.5,
-              32,
-              32
+              1381.5,
+              115.5,
+              28,
+              28
             ],
             "js_rect": [
-              1379.5,
-              113.5,
-              32,
-              32
+              1381.5,
+              115.5,
+              28,
+              28
             ],
             "delta": [
               0,
@@ -8158,16 +8158,16 @@
             "dom_id": "csg-settings-search",
             "c_loc": "src/uikit/settings/csg_uikit_settings.c:54",
             "c_rect": [
-              420.5,
-              124.5,
-              174,
-              28
+              412.5,
+              112.5,
+              205,
+              30
             ],
             "js_rect": [
-              420.5,
-              124.5,
-              174,
-              28
+              412.5,
+              112.5,
+              205,
+              30
             ],
             "delta": [
               0,
@@ -8181,15 +8181,15 @@
             "dom_id": "csg-sec-preferences",
             "c_loc": "src/uikit/settings/csg_uikit_settings.c:57",
             "c_rect": [
-              427.5,
-              171.5,
-              160,
+              419.5,
+              155.5,
+              191,
               16
             ],
             "js_rect": [
-              427.5,
-              171.5,
-              160,
+              419.5,
+              155.5,
+              191,
               16
             ],
             "delta": [
@@ -8204,16 +8204,16 @@
             "dom_id": "csg-tab-general",
             "c_loc": "src/uikit/settings/csg_uikit_settings.c:58",
             "c_rect": [
-              419.5,
-              191.5,
-              176,
-              32
+              411.5,
+              177.5,
+              207,
+              28
             ],
             "js_rect": [
-              419.5,
-              191.5,
-              176,
-              32
+              411.5,
+              177.5,
+              207,
+              28
             ],
             "delta": [
               0,

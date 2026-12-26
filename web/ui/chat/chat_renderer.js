@@ -3216,7 +3216,9 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     tb.className = "flex flex-col px-2";
     tb.setAttribute("data-test" + "id", "cascade-system-message-toolbar");
     const bar = document.createElement("div");
-    bar.className = "-mx-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 pt-2";
+    bar.className = "-mx-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 pt-3";
+    const btnGroup = document.createElement("div");
+    btnGroup.className = "flex items-center";
 
     const copyBtn = document.createElement("button");
     copyBtn.type = "button";
@@ -3235,7 +3237,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
         copyBtn.setAttribute("aria-label", "Copy");
       }, 2000);
     });
-    bar.appendChild(copyBtn);
+    btnGroup.appendChild(copyBtn);
 
     const retryBtn = document.createElement("button");
     retryBtn.type = "button";
@@ -3249,7 +3251,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
         window.dispatchEvent(new CustomEvent("csg:retry-turn", { detail: { turn } }));
       }
     });
-    bar.appendChild(retryBtn);
+    btnGroup.appendChild(retryBtn);
 
     const upBtn = document.createElement("button");
     upBtn.type = "button";
@@ -3275,7 +3277,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
         }
       }
     });
-    bar.appendChild(upBtn);
+    btnGroup.appendChild(upBtn);
 
     const downBtn = document.createElement("button");
     downBtn.type = "button";
@@ -3301,7 +3303,8 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
         }
       }
     });
-    bar.appendChild(downBtn);
+    btnGroup.appendChild(downBtn);
+    bar.appendChild(btnGroup);
 
     if (turn.created_at) {
       const epochMs = parseEpochMs(turn.created_at);

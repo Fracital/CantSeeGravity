@@ -70,6 +70,8 @@ body {
 }
 
 [role="dialog"] [data-testid="fastpick"] {
+  width: 640px;
+  max-width: calc(100vw - 32px);
   border-radius: 12px;
   border: 1px solid var(--border, rgba(255, 255, 255, 0.06));
   font-size: 14px;
@@ -77,13 +79,32 @@ body {
   line-height: 20px;
 }
 
+[role="dialog"] [data-testid="fastpick-prefix-trigger"] {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  font-size: 14px;
+  font-weight: 450;
+  line-height: 20px;
+}
+
+[role="dialog"] [data-testid="fastpick-input"] {
+  height: 20px;
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: 350;
+  line-height: 20px;
+}
+
 [role="dialog"] [role="listbox"] {
   padding: 4px;
+  gap: 2px;
   border-color: var(--border, rgba(255, 255, 255, 0.06));
 }
 
 [role="dialog"] [role="option"] {
   min-height: 32px;
+  height: 32px;
   padding: 4px 10px;
   border-radius: 6px;
   border-color: var(--border, rgba(255, 255, 255, 0.06));
@@ -92,9 +113,8 @@ body {
   line-height: 20px;
 }
 
-.agy-overlay .agy-overlay-item:has(> svg:first-child),
-.agy-overlay .agy-overlay-item:has(> span:first-child > svg:first-child),
-.agy-overlay .agy-overlay-item:has(> div:first-child > span:first-child > svg:first-child) {
+.agy-overlay .agy-overlay-item.group:has(> svg:first-child),
+.agy-overlay .agy-overlay-item.group:has(> span:first-child > svg:first-child) {
   padding-left: 6px;
 }
 

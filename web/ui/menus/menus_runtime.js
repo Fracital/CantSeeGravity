@@ -74,10 +74,12 @@ function ensureMenuStyles() {
 }
 [role="dialog"] [role="listbox"] {
   padding: 4px;
+  gap: 2px;
   border-color: var(--border, rgba(255, 255, 255, 0.06));
 }
 [role="dialog"] [role="option"] {
   min-height: 32px;
+  height: 32px;
   padding: 4px 10px;
   border-radius: 6px;
   border-color: var(--border, rgba(255, 255, 255, 0.06));
@@ -85,9 +87,8 @@ function ensureMenuStyles() {
   font-weight: 350;
   line-height: 20px;
 }
-.agy-overlay .agy-overlay-item:has(> svg:first-child),
-.agy-overlay .agy-overlay-item:has(> span:first-child > svg:first-child),
-.agy-overlay .agy-overlay-item:has(> div:first-child > span:first-child > svg:first-child) {
+.agy-overlay .agy-overlay-item.group:has(> svg:first-child),
+.agy-overlay .agy-overlay-item.group:has(> span:first-child > svg:first-child) {
   padding-left: 6px;
 }
 .agy-overlay .agy-overlay-item:hover:not([aria-disabled="true"]),

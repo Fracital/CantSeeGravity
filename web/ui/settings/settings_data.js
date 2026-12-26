@@ -183,9 +183,9 @@ export const SETTINGS_ICONS = Object.freeze({
 export const SETTINGS_SECTIONS = Object.freeze([
   { id: "preferences", label: "Preferences", rect: { x: 420, y: 155, w: 192, h: 16 } },
   { id: "agent", label: "Agent", rect: { x: 420, y: 345, w: 192, h: 16 } },
-  { id: "system", label: "System", rect: { x: 420, y: 495, w: 192, h: 16 } },
   { id: "projects", label: "Projects", rect: { x: 420, y: 505, w: 192, h: 16 } },
   { id: "not_in_project", label: "Not in Project", rect: { x: 420, y: 661, w: 192, h: 16 } },
+  { id: "system", label: "System", rect: { x: 420, y: 731, w: 192, h: 16 } },
 ]);
 
 /* Fallback project list used only until live GET /api/projects resolves */
@@ -919,7 +919,7 @@ export const SETTINGS_PANES = Object.freeze([
   },
   {
     slug: "accounts",
-    section: "preferences",
+    section: "system",
     label: "Accounts",
     title: "Accounts",
     subtitle: "Primary IDE account, inference rotation pool, and custom API providers.",
@@ -958,7 +958,7 @@ export const SETTINGS_PANES = Object.freeze([
   },
   {
     slug: "mods",
-    section: "preferences",
+    section: "system",
     label: "Mods",
     title: "Mods",
     subtitle: "Configure Antigravity patch modules and stock-versus-mod isolation.",
@@ -988,7 +988,7 @@ export const SETTINGS_PANES = Object.freeze([
   },
   {
     slug: "multimonitor",
-    section: "preferences",
+    section: "system",
     label: "Multi-Monitor",
     title: "Multi-Monitor",
     subtitle: "Window snapping, workspace rebalancing, and display layout bindings.",
@@ -1018,7 +1018,7 @@ export const SETTINGS_PANES = Object.freeze([
   },
   {
     slug: "cos",
-    section: "preferences",
+    section: "system",
     label: "COS",
     title: "COS",
     subtitle: "Embedded COS bridge and session handoff settings.",

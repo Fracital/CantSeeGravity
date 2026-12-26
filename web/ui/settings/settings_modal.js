@@ -452,11 +452,11 @@ export function mountSettingsModal(rootEl, opts = {}) {
               </div>
             </div>
             <div class="shrink-0">
-              <div class="flex flex-row items-center gap-3 flex-shrink-0 w-24 justify-end">
+              <div class="flex flex-row items-center gap-3 flex-shrink-0 justify-end" style="width:96px;gap:12px;">
                 <span class="font-semibold text-foreground text-right">${Math.round(pct)}%</span>
-                <div class="relative w-8 h-8 flex-shrink-0">
+                <div class="relative flex-shrink-0" style="width:32px;height:32px;">
                   <div class="relative rounded-full bg-muted/20 dark:bg-muted/10 flex items-center justify-center flex-shrink-0 w-full h-full">
-                    <svg aria-hidden="true" viewBox="0 0 32 32" shape-rendering="geometricPrecision" class="w-full h-full transform -rotate-90">
+                    <svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32" shape-rendering="geometricPrecision" class="w-full h-full transform -rotate-90" style="width:32px;height:32px;">
                       <circle cx="16" cy="16" r="13" fill="transparent" stroke="currentColor" stroke-opacity="0.4" class="text-muted-foreground" stroke-width="3"></circle>
                       <circle cx="16" cy="16" r="13" fill="transparent" class="${strokeCls}" stroke-width="4" stroke-dasharray="${circumference}" stroke-dashoffset="${offset}" stroke-linecap="butt"></circle>
                     </svg>
@@ -506,25 +506,26 @@ export function mountSettingsModal(rootEl, opts = {}) {
       : "Manage your plan, model quota, and credits.";
 
     return `
-      <div class="flex flex-col gap-2 w-full mb-2 bg-transparent">
-        <div class="flex justify-between items-start gap-4 w-full bg-transparent pr-8 lg:pr-0">
-          <div class="flex-1 flex flex-col gap-1 min-w-0 bg-transparent">
-            <h2 class="text-2xl m-0 font-medium truncate text-foreground flex items-center gap-1.5">
+      <div class="flex flex-col w-full bg-transparent" style="gap:8px;margin-bottom:0;">
+        <div class="flex justify-between items-start w-full bg-transparent" style="gap:16px;">
+          <div class="flex-1 flex flex-col min-w-0 bg-transparent" style="gap:4px;">
+            <h2 class="m-0 font-medium truncate text-foreground flex items-center" style="font-size:20px;line-height:28px;gap:6px;">
               <span>${pane.title}</span>
-              <span class="shrink-0">
+              <span class="shrink-0" style="display:inline-flex;align-items:center;">
                 <button type="button" aria-label="Refresh quota and credits data" data-action="usage-refresh"
                   data-role="settings-account-refresh-button"
-                  class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary h-7 w-7 shrink-0 rounded-lg">
+                  class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary h-7 w-7 shrink-0 rounded-lg"
+                  style="width:28px;height:28px;padding:0;font-size:20px;">
                   ${svgIcon("refresh", 20, state.usageLoading ? "animate-spin" : "")}
                 </button>
               </span>
             </h2>
-            <div class="text-muted-foreground bg-transparent">${liveActivityLine}</div>
+            <div class="text-muted-foreground bg-transparent" style="font-size:14px;line-height:20px;">${liveActivityLine}</div>
           </div>
         </div>
       </div>
 
-      <div class="flex flex-col gap-8 w-full mt-4">
+      <div class="flex flex-col w-full" style="gap:32px;margin-top:24px;">
         <div class="space-y-2">
           <div class="flex flex-col gap-1">
             <div class="flex items-center justify-between">
@@ -584,7 +585,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         </div>
 
         <div class="w-full">
-          <div class="flex flex-col gap-4" data-role="models-quota-section">
+          <div class="flex flex-col" style="gap:16px;" data-role="models-quota-section">
             ${quotaSectionsHtml}
           </div>
         </div>
@@ -816,10 +817,10 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
     return `
       <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${pane.title}</div>
-      <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl font-medium text-foreground" style="font-size:20px;line-height:28px;margin-bottom:4px;">
+      <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl font-medium text-foreground" style="font-size:20px;line-height:28px;margin:0 0 4px 0;">
         ${pane.title}
       </h2>
-      <div id="csg-pane-subtitle" style="font-size:13px;color:var(--muted-foreground);margin-bottom:24px;">${pane.subtitle}</div>
+      <div id="csg-pane-subtitle" style="font-size:14px;line-height:20px;color:var(--muted-foreground);margin-bottom:24px;">${pane.subtitle}</div>
       ${shortcutSearch}
       ${groupsHtml || '<div data-role="settings-search-empty" style="font-size:13px;color:var(--muted-foreground);">No matching settings in this pane.</div>'}
       <div aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">${pane.title} settings loaded</div>
@@ -828,7 +829,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
   function renderSidebar() {
     const q = state.searchQuery.trim().toLowerCase();
-    const secHtml = SETTINGS_SECTIONS.map((sec) => {
+    const secHtml = SETTINGS_SECTIONS.map((sec, secIdx) => {
+      const hdrPad = secIdx === 0 ? "padding:4px 16px 2px 16px;" : "padding:16px 16px 2px 16px;";
       if (sec.id === "projects") {
         const projList = Array.isArray(state.projects) ? state.projects : [];
         const items = projList.length > 0
@@ -848,9 +850,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
           ).join("")
           : `<div style="padding:4px 16px;font-size:12px;color:var(--muted-foreground);">No projects found</div>`;
         return `
-          <div class="px-4 pb-0.5 pt-3"><h2 id="csg-sec-projects" class="m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none">${sec.label}</h2></div>
-          <div class="flex flex-col gap-0.5">${items}</div>
-          <button type="button" id="csg-proj-show-all" class="text-sm text-muted-foreground hover:text-foreground mx-4 py-1 cursor-pointer border-none text-left" style="background:transparent;font-size:12px;">Show All</button>
+          <div style="${hdrPad}"><h2 id="csg-sec-projects" class="m-0 font-semibold uppercase tracking-wider text-muted-foreground select-none" style="font-size:11px;line-height:16px;">${sec.label}</h2></div>
+          <div class="flex flex-col" style="gap:2px;">${items}</div>
+          <button type="button" id="csg-proj-show-all" class="text-muted-foreground hover:text-foreground cursor-pointer border-none text-left" style="background:transparent;font-size:12px;line-height:16px;height:24px;margin:0 16px;padding:4px 0;">Show All</button>
         `;
       }
 
@@ -887,8 +889,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
         .join("");
 
       return `
-        <div class="px-4 pb-0.5 pt-3"><h2 ${secDomId ? `id="${secDomId}"` : ""} class="m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none">${sec.label}</h2></div>
-        <div class="flex flex-col gap-0.5">${items}</div>
+        <div style="${hdrPad}"><h2 ${secDomId ? `id="${secDomId}"` : ""} class="m-0 font-semibold uppercase tracking-wider text-muted-foreground select-none" style="font-size:11px;line-height:16px;">${sec.label}</h2></div>
+        <div class="flex flex-col" style="gap:2px;">${items}</div>
       `;
     }).join("");
 
@@ -896,35 +898,37 @@ export function mountSettingsModal(rootEl, opts = {}) {
     return `
       <aside id="csg-settings-sidebar" class="csg-settings-sidebar-col settings-sidebar" data-role="settings-sidebar">
         <div class="csg-settings-sidebar-scroll">
-          <div class="sticky top-0 px-2 pt-3 pb-1" style="background:color-mix(in srgb, var(--agy-theme-sidebar, var(--sidebar, #0a0a0c)) 68%, transparent);z-index:6;">
-            <div class="agy-field relative flex items-center h-8 rounded-lg bg-sidebar-muted border border-border" style="height:30px;background:var(--sidebar-muted);border-color:var(--border);">
+          <div class="sticky top-0" style="padding:12px 8px 4px 8px;background:color-mix(in srgb, var(--agy-theme-sidebar, var(--sidebar, #0a0a0c)) 68%, transparent);z-index:6;box-sizing:border-box;">
+            <div class="agy-field relative flex items-center rounded-lg bg-sidebar-muted border border-border" style="height:32px;background:var(--sidebar-muted);border-color:var(--border);box-sizing:border-box;">
               ${svgIcon("search", 16, "absolute left-2 text-muted-foreground pointer-events-none")}
               <input type="text" id="csg-settings-search" data-csg-action="settings.search" role="combobox" aria-label="Search settings" data-role="settings-search-input"
                 placeholder="Search settings" value="${escHtml(state.searchQuery)}"
-                class="w-full h-full !pl-7 pr-7 bg-transparent outline-none no-focus-ring text-sm text-foreground placeholder:text-placeholder"
-                style="padding-left:28px;font-size:13px;color:var(--foreground);" />
+                class="w-full h-full bg-transparent outline-none no-focus-ring text-foreground placeholder:text-placeholder"
+                style="height:30px;padding:0 28px;font-size:12px;color:var(--foreground);box-sizing:border-box;" />
             </div>
           </div>
           ${secHtml}
         </div>
-        <div style="margin-top:auto;flex-shrink:0;padding:8px 0 0 0;border-top:1px solid var(--border);">
-          <div class="mb-1">
+        <div style="margin-top:auto;flex-shrink:0;padding:0;">
+          <div style="padding:0 8px 12px 8px;">
             <button type="button" id="csg-btn-feedback" data-csg-action="settings.feedback" data-btn-event="${SETTINGS_EVENT_IDS.FEEDBACK}"
-              class="flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left"
-              style="background:transparent;color:var(--secondary-foreground);font-size:13px;">
+              class="flex items-center w-full rounded-lg cursor-pointer border-none text-left"
+              style="height:28px;padding:4px 8px;gap:6px;background:transparent;color:var(--secondary-foreground);font-size:14px;line-height:20px;box-sizing:border-box;">
               ${svgIcon("conversations", 16)}
               <span>Give Feedback</span>
             </button>
           </div>
-          <button type="button" id="csg-btn-account" data-csg-action="settings.account_footer" data-role="settings-nav-item-Account" data-btn-event="${SETTINGS_EVENT_IDS.ACCOUNT_FOOTER}"
-            class="flex items-center gap-2 w-full px-2 py-1.5 rounded-lg cursor-pointer border-none text-left"
-            style="min-height:48px;background:transparent;color:var(--foreground);">
-            <img src="/assets/images/darcy-avatar.8e9769ba.png" alt="Darcy Reed" class="csg-settings-avatar-img" width="28" height="28" />
-            <span style="display:flex;flex-direction:column;min-width:0;">
-              <span class="truncate" style="font-size:13px;font-weight:500;">${primary ? primary.displayName : "Darcy Reed"}</span>
-              <span class="truncate" style="font-size:11px;color:var(--muted-foreground);">${primary ? primary.email : "tickletickets@outlook.com"}</span>
-            </span>
-          </button>
+          <div style="padding:8px;border-top:1px solid var(--border);">
+            <button type="button" id="csg-btn-account" data-csg-action="settings.account_footer" data-role="settings-nav-item-Account" data-btn-event="${SETTINGS_EVENT_IDS.ACCOUNT_FOOTER}"
+              class="flex items-center w-full rounded-lg cursor-pointer border-none text-left"
+              style="height:48px;min-height:48px;padding:6px 8px;gap:8px;background:transparent;color:var(--foreground);box-sizing:border-box;">
+              <img src="/assets/images/darcy-avatar.8e9769ba.png" alt="Darcy Reed" class="csg-settings-avatar-img" width="28" height="28" />
+              <span style="display:flex;flex-direction:column;min-width:0;">
+                <span class="truncate" style="font-size:13px;font-weight:500;">${primary ? primary.displayName : "Darcy Reed"}</span>
+                <span class="truncate" style="font-size:11px;color:var(--muted-foreground);">${primary ? primary.email : "tickletickets@outlook.com"}</span>
+              </span>
+            </button>
+          </div>
         </div>
       </aside>
     `;

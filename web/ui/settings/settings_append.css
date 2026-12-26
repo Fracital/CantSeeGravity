@@ -152,12 +152,12 @@ body:not([data-csg-destination]) {
 .csg-settings-close-btn,
 #csg-settings-close {
   position: absolute;
-  top: 14px;
-  right: 14px;
+  top: 16px;
+  right: 16px;
   z-index: 10;
-  width: 32px;
-  height: 32px;
-  border-radius: 9999px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   background: transparent;
   border: none;
   color: var(--muted-foreground);
@@ -227,8 +227,8 @@ body:not([data-csg-destination]) {
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  padding: 12px 8px;
-  gap: 2px;
+  padding: 0;
+  gap: 0;
   box-sizing: border-box;
 }
 
@@ -238,8 +238,13 @@ body:not([data-csg-destination]) {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding-bottom: 12px;
+  gap: 4px;
+  padding: 0 0 12px 0;
+  scrollbar-width: none;
+}
+
+.csg-settings-sidebar-scroll::-webkit-scrollbar {
+  display: none;
 }
 
 .csg-settings-content-col,
@@ -248,7 +253,15 @@ body:not([data-csg-destination]) {
   min-width: 0;
   height: 100%;
   overflow-y: auto;
-  padding: 28px 48px 40px;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+#csg-settings-content > [data-role="settings-content"] {
+  width: 100%;
+  max-width: 672px;
+  margin: 0 auto;
+  padding: 24px;
   box-sizing: border-box;
 }
 
@@ -257,6 +270,14 @@ body:not([data-csg-destination]) {
   border: 1px solid var(--agy-theme-border, var(--border, rgba(255, 255, 255, 0.08)));
   border-radius: 12px;
   overflow: hidden;
+}
+
+#csg-settings-content .agy-card {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
 }
 
 .csg-settings-row {
@@ -483,9 +504,14 @@ body:not([data-csg-destination]) {
 }
 
 /* Normal interactive styling for sidebar tabs and project rows */
+#csg-settings-sidebar .group\/nav-item {
+  margin-left: 8px;
+  margin-right: 8px;
+}
+
 #csg-settings-sidebar button[data-tab] {
-  height: 32px;
-  min-height: 32px;
+  height: 28px;
+  min-height: 28px;
   padding: 4px 8px;
   gap: 6px;
   font-size: 14px;
@@ -498,7 +524,8 @@ body:not([data-csg-destination]) {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
+  height: 28px;
+  min-height: 28px;
   padding: 4px 8px;
   font-size: 14px;
   font-weight: 350;
@@ -508,6 +535,7 @@ body:not([data-csg-destination]) {
   background: transparent;
   color: var(--secondary-foreground);
   cursor: pointer;
+  box-sizing: border-box;
 }
 
 #csg-settings-sidebar button[data-project-row]:hover {

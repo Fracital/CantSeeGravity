@@ -1,6 +1,6 @@
 # CantSeeGravity Multi-Chat Multi-Res Stress Matrix
 
-- Generated: 2026-12-26T02:06:09.779Z
+- Generated: 2026-12-26T02:20:08.550Z
 - Target: https://cantseegravity.int.eli.gift
 - Total checks: 53 (PASS: 53, FAIL: 0)
 
@@ -8,18 +8,18 @@
 
 | Chat | Viewport | overflowX | Composer Fit | Broken Imgs | Zero SVGs | Raw Leaks | Exceptions | Console Errors |
 | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| lil_xan | 1829x983 | 0 | PASS (971/983) | 0 | 29 | 0 | 0 | 0 |
-| lil_xan | 1440x900 | 0 | PASS (888/900) | 0 | 29 | 0 | 0 | 0 |
-| lil_xan | 1280x720 | 0 | PASS (708/720) | 0 | 29 | 0 | 0 | 0 |
-| lil_xan | 390x844 | 0 | PASS (832/844) | 0 | 28 | 0 | 0 | 0 |
-| cantseegravity | 1829x983 | 0 | PASS (971/983) | 0 | 20 | 0 | 0 | 0 |
-| cantseegravity | 1440x900 | 0 | PASS (888/900) | 0 | 20 | 0 | 0 | 0 |
-| cantseegravity | 1280x720 | 0 | PASS (708/720) | 0 | 20 | 0 | 0 | 0 |
-| cantseegravity | 390x844 | 0 | PASS (832/844) | 0 | 19 | 0 | 0 | 0 |
-| new_conv | 1829x983 | 0 | PASS (971/983) | 0 | 10 | 0 | 0 | 0 |
-| new_conv | 1440x900 | 0 | PASS (888/900) | 0 | 20 | 0 | 0 | 0 |
-| new_conv | 1280x720 | 0 | PASS (708/720) | 0 | 20 | 0 | 0 | 0 |
-| new_conv | 390x844 | 0 | PASS (832/844) | 0 | 20 | 0 | 0 | 0 |
+| lil_xan | 1829x983 | 0 | PASS (971/983) | 0 | 23 | 0 | 0 | 0 |
+| lil_xan | 1440x900 | 0 | PASS (888/900) | 0 | 23 | 0 | 0 | 0 |
+| lil_xan | 1280x720 | 0 | PASS (708/720) | 0 | 23 | 0 | 0 | 0 |
+| lil_xan | 390x844 | 0 | PASS (832/844) | 0 | 23 | 0 | 0 | 0 |
+| cantseegravity | 1829x983 | 0 | PASS (971/983) | 0 | 15 | 0 | 0 | 0 |
+| cantseegravity | 1440x900 | 0 | PASS (888/900) | 0 | 15 | 0 | 0 | 0 |
+| cantseegravity | 1280x720 | 0 | PASS (708/720) | 0 | 14 | 0 | 0 | 0 |
+| cantseegravity | 390x844 | 0 | PASS (832/844) | 0 | 14 | 0 | 0 | 0 |
+| new_conv | 1829x983 | 0 | PASS (971/983) | 0 | 15 | 0 | 0 | 0 |
+| new_conv | 1440x900 | 0 | PASS (888/900) | 0 | 15 | 0 | 0 | 0 |
+| new_conv | 1280x720 | 0 | PASS (708/720) | 0 | 15 | 0 | 0 | 0 |
+| new_conv | 390x844 | 0 | PASS (832/844) | 0 | 15 | 0 | 0 | 0 |
 
 ## Results Grouped by Owning Worker
 
@@ -55,7 +55,7 @@
 | PASS | matrix | new_conv@390x844: composer in viewport | `boxBottom=832 innerH=844` |
 | PASS | matrix | new_conv: zero page exceptions & console errors | `exc=0 err=0` |
 | PASS | stress | Tab-switch lands at bottom of thread | `{"distTab1":0,"distTab0":0,"lockedBottom":true}` |
-| PASS | stress | Aux panel opens with tabs | `{"auxWidth":410,"tabLabels":["Review","Open File","Terminal","Side Question","Plugins","See all","Swarm Worker (kali-turnstile-3)running","Swarm Worker (self)running","Swarm Worker (kali-mail-builder)running"]}` |
+| PASS | stress | Aux panel opens with tabs | `{"auxWidth":412,"tabLabels":["Review","Open File","Terminal","Side Question","Plugins","See all","Swarm Worker (self)running","Swarm Worker (kruger-dispatch)running","Swarm Worker (kali-mail-builder)running"]}` |
 
 ### @chat-runtime (14/14 PASS, 0 FAIL)
 
@@ -88,7 +88,7 @@
 
 | Status | Category | Check | Detail |
 | --- | --- | --- | --- |
-| PASS | stress | Ctrl+B collapses & restores sidebar | `sb0=256 sb1=0 sb2=256` |
+| PASS | stress | Ctrl+B collapses & restores sidebar | `sb0=256 sb1=0 sb2=255` |
 | PASS | stress | Projects header hover background is non-transparent | `{"bg":"rgba(255, 255, 255, 0.06)","nonTransparent":true,"hoverMatch":true,"bound":"1"}` |
 
 ### @ui-settings (1/1 PASS, 0 FAIL)
@@ -114,5 +114,5 @@
 
 | Status | Category | Check | Detail |
 | --- | --- | --- | --- |
-| PASS | stress | Open the Swarm UI renders live Swarm tab (Overview/Board/Members/Graph + counts) | `{"trigger":"link","auxW":419,"hasTabs":true,"boardCount":2577,"membersCount":83}` |
+| PASS | stress | Open the Swarm UI renders live Swarm tab (Overview/Board/Members/Graph + counts) | `{"trigger":"link","auxW":419,"hasTabs":true,"boardCount":2594,"membersCount":83}` |
 

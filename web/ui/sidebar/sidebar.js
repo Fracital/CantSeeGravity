@@ -1512,6 +1512,8 @@ if (typeof document !== "undefined") {
         if (!scrollHost) return;
         scrollHost.style.scrollbarGutter = "auto";
         scrollHost.style.scrollbarWidth = "none";
+        scrollHost.style.paddingLeft = "8px";
+        scrollHost.style.paddingRight = "8px";
         const projHeading = document.getElementById("projects-section-header");
         const projHdrRow = projHeading ? projHeading.closest(".group\\/section-header") : null;
         if (projHdrRow && !scrollHost.querySelector('[data-testid="section-header"]')) {
@@ -1528,6 +1530,11 @@ if (typeof document !== "undefined") {
           addProjBtn.style.fontSize = "14px";
           addProjBtn.style.lineHeight = "20px";
           addProjBtn.style.fontWeight = "450";
+          const addSvg = addProjBtn.querySelector("svg");
+          if (addSvg) {
+            addSvg.setAttribute("width", "16");
+            addSvg.setAttribute("height", "16");
+          }
           if (addProjBtn.parentElement && !addProjBtn.parentElement.hasAttribute("data-testid")) {
             addProjBtn.parentElement.setAttribute("data-testid", "section-hover-reveal");
             addProjBtn.parentElement.setAttribute("data-section-active", "false");
@@ -1663,6 +1670,7 @@ if (typeof document !== "undefined") {
             pinnedHdr.setAttribute("data-testid", "pinned-section-header");
             pinnedHdr.className = AGY_SECTION_HEADER.replace(" bg-sidebar", "");
             pinnedHdr.style.backgroundColor = "transparent";
+            pinnedHdr.style.paddingBottom = "4px";
             sr.appendChild(pinnedHdr);
           }
         }
@@ -1676,8 +1684,8 @@ if (typeof document !== "undefined") {
       const renderConversationRowHtml = (row) => {
         const isSel = Boolean(activeConvId && row.id === activeConvId);
         const selStyle = isSel
-          ? "--row-bg: var(--sidebar-secondary); background-color: var(--sidebar-secondary); color: var(--foreground); border-top-color: transparent;"
-          : "--row-bg: var(--sidebar); border-top-color: transparent;";
+          ? "--row-bg: var(--sidebar-secondary); background-color: var(--sidebar-secondary); color: var(--foreground); border-top-color: transparent; padding: 6px 8px;"
+          : "--row-bg: var(--sidebar); border-top-color: transparent; padding: 6px 8px;";
         const statusParts = [];
         if (row.taskRunning) statusParts.push(AGY_STATUS_TASK_RUNNING_SVG);
         if (row.loading) statusParts.push(AGY_STATUS_LOADING_SPINNER_HTML);
@@ -1686,25 +1694,25 @@ if (typeof document !== "undefined") {
         }
         if (!statusParts.length && row.age) {
           statusParts.push(
-            `<span data-screenshot-volatile="true"${row.tsMs ? ` data-csg-ts="${escapeHtml(String(row.tsMs))}"` : ""} class="text-sm text-foreground opacity-60 min-w-4 shrink-0 text-right tabular-nums">${escapeHtml(row.age)}</span>`
+            `<span data-screenshot-volatile="true"${row.tsMs ? ` data-csg-ts="${escapeHtml(String(row.tsMs))}"` : ""} class="text-sm text-foreground opacity-60 min-w-4 shrink-0 text-right tabular-nums" style="min-width:16px;line-height:16px;">${escapeHtml(row.age)}</span>`
           );
         }
         const statusHtml = statusParts.length
-          ? `<div class="${AGY_ROW_STATUS}">${statusParts.join("")}</div>`
+          ? `<div class="${AGY_ROW_STATUS}" style="gap:6px;min-height:16px;">${statusParts.join("")}</div>`
           : "";
         return `
           <div class="pb-[1px]">
             <div draggable="true" data-testid="conversation-row-sidebar" data-cascade-id="${escapeHtml(row.id)}" data-row-id="${escapeHtml(row.id)}" data-pinned="${row.pinned ? "true" : "false"}" data-subtext="" data-selected="${isSel ? "true" : "false"}" class="${AGY_SIDEBAR_ROW}" style="${selStyle}">
               <a href="${escapeHtml(row.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(row.title)}" draggable="false"></a>
-              <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
+              <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none" style="gap:8px;">
                 <div class="flex flex-col items-start min-w-0 transition-opacity w-full text-base leading-5 font-[350] text-secondary-foreground group-hover:text-foreground" style="font-size:14px;line-height:20px;font-weight:350;">
-                  <div class="flex items-center gap-1.5 min-w-0 w-full">
+                  <div class="flex items-center gap-1.5 min-w-0 w-full" style="gap:6px;">
                     <span class="truncate inline-block text-left w-full">${escapeHtml(row.title)}</span>
                   </div>
                 </div>
               </div>
-              <div class="relative flex items-center shrink-0 ml-2 pointer-events-none">
-                <div class="relative flex items-center min-h-[1lh]">
+              <div class="relative flex items-center shrink-0 ml-2 pointer-events-none" style="margin-left:8px;">
+                <div class="relative flex items-center min-h-[1lh]" style="gap:6px;min-height:16px;">
                   <div class="${AGY_ROW_ACTIONS}" style="background: linear-gradient(to right, transparent 0%, var(--row-bg) 25%);">
                     <button type="button" class="${AGY_ICON_BTN_MD}" data-testid="conversation-archive-button" data-action="archive" data-row-id="${escapeHtml(row.id)}" aria-label="Archive conversation">${svgHtml("archive", 16)}</button>
                     <button type="button" class="${AGY_ICON_BTN_MD}" data-testid="conversation-kebab" data-action="kebab" data-row-id="${escapeHtml(row.id)}" aria-label="More options" aria-haspopup="menu" aria-expanded="false">${svgHtml("moreVert", 16)}</button>
