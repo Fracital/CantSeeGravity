@@ -136,14 +136,95 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (
-      (req.method === "GET" || req.method === "HEAD") &&
-      (url.pathname === "/" || url.pathname === "/index.html" || url.pathname.startsWith("/c/"))
+      (req.method === "GET" || req.method === "PUT" || req.method === "POST") &&
+      (url.pathname === "/api/providers" ||
+        url.pathname.startsWith("/api/providers/") ||
+        url.pathname === "/api/prompts" ||
+        url.pathname.startsWith("/api/prompts/"))
     ) {
-      let convId = url.searchParams.get("c") || "";
+      const authenticated = await verifyRequestAuth(req, AUTH_VERIFY_URL);
+      if (!authenticated) {
+        const errBody = JSON.stringify({ ok: false, error: "unauthorized" });
+        res.writeHead(401, {
+          ...NO_STORE_HEADERS,
+          "Content-Type": "application/json; charset=utf-8",
+          "Content-Length": String(Buffer.byteLength(errBody)),
+        });
+        res.end(errBody);
+        return;
+      }
+      let reqBody = null;
+      if (req.method === "PUT" || req.method === "POST") {
+        const chunks = [];
+        let totalBytes = 0;
+        const MAX_BODY = 262144;
+        for await (const chunk of req) {
+          totalBytes += chunk.length;
+          if (totalBytes > MAX_BODY) {
+            const errBody = JSON.stringify({ ok: false, error: "payload_too_large" });
+            res.writeHead(413, {
+              ...NO_STORE_HEADERS,
+              "Content-Type": "application/json; charset=utf-8",
+              "Content-Length": String(Buffer.byteLength(errBody)),
+            });
+            res.end(errBody);
+            return;
+          }
+          chunks.push(chunk);
+        }
+        reqBody = Buffer.concat(chunks);
+      }
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 5000);
+      try {
+        const fwdHeaders = { Accept: "application/json" };
+        if (req.headers["content-type"]) fwdHeaders["Content-Type"] = String(req.headers["content-type"]);
+        if (req.headers.cookie) fwdHeaders.Cookie = String(req.headers.cookie);
+        if (req.headers.authorization) fwdHeaders.Authorization = String(req.headers.authorization);
+        const upstream = await fetch(`${ORCH_URL}${url.pathname}${url.search}`, {
+          method: req.method,
+          headers: fwdHeaders,
+          body: reqBody && reqBody.length > 0 ? reqBody : undefined,
+          signal: ac.signal,
+        });
+        const upstreamBuf = Buffer.from(await upstream.arrayBuffer());
+        res.writeHead(upstream.status, {
+          ...NO_STORE_HEADERS,
+          "Content-Type": upstream.headers.get("content-type") || "application/json; charset=utf-8",
+          "Content-Length": String(upstreamBuf.length),
+        });
+        res.end(upstreamBuf);
+      } catch (err) {
+        const errBody = JSON.stringify({ ok: false, error: "upstream_unavailable" });
+        res.writeHead(502, {
+          ...NO_STORE_HEADERS,
+          "Content-Type": "application/json; charset=utf-8",
+          "Content-Length": String(Buffer.byteLength(errBody)),
+        });
+        res.end(errBody);
+      } finally {
+        clearTimeout(timer);
+      }
+      return;
+    }
+
+    if (
+      (req.method === "GET" || req.method === "HEAD") &&
+      (url.pathname === "/" ||
+        url.pathname === "/index.html" ||
+        url.pathname.startsWith("/c/") ||
+        url.pathname === "/plugins" ||
+        url.pathname.startsWith("/plugins/") ||
+        url.pathname === "/automations" ||
+        url.pathname.startsWith("/automations/"))
+    ) {
+      const isPluginsRoute = url.pathname === "/plugins" || url.pathname.startsWith("/plugins/");
+      const isAutomationsRoute = url.pathname === "/automations" || url.pathname.startsWith("/automations/");
+      let convId = isPluginsRoute || isAutomationsRoute ? "" : (url.searchParams.get("c") || "");
       if (!convId && url.pathname.startsWith("/c/")) {
         convId = decodeURIComponent(url.pathname.slice(3).split("/")[0] || "");
       }
-      const explicitNew = !convId && url.searchParams.get("new") === "1";
+      const explicitNew = isPluginsRoute || isAutomationsRoute || (!convId && url.searchParams.get("new") === "1");
       const authenticated = await verifyRequestAuth(req, AUTH_VERIFY_URL);
       const lastConvCookie = authenticated && !explicitNew ? parseLastConvCookie(req) : "";
       const state = await fetchSsrState(convId, ORCH_URL, {
@@ -152,7 +233,14 @@ const server = http.createServer(async (req, res) => {
         lastConvCookie,
         headers: req.headers,
       });
-      const html = injectSsrIntoShellHtml(state);
+      let html = injectSsrIntoShellHtml(state);
+      if (isPluginsRoute) {
+        html = html.replace('data-csg-destination="NewRun"', 'data-csg-destination="Plugins"');
+        html = html.replace('data-csg-destination="Conversation"', 'data-csg-destination="Plugins"');
+      } else if (isAutomationsRoute) {
+        html = html.replace('data-csg-destination="NewRun"', 'data-csg-destination="Automations"');
+        html = html.replace('data-csg-destination="Conversation"', 'data-csg-destination="Automations"');
+      }
       const buf = Buffer.from(html, "utf8");
       res.writeHead(200, {
         ...NO_STORE_HEADERS,

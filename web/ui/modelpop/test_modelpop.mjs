@@ -217,4 +217,44 @@ assert.ok(api.renderFamilySubmenuHtml(hydratedSnap, "custom-openai").includes("E
 assert.equal(api.renderCustomPopupHtml(store).includes("OpenRouter"), true);
 assert.equal(api.renderCustomPopupHtml(store).includes("Custom OpenAI-Compatible"), true);
 
-console.log("[PASS] test_modelpop.mjs (11 providers, 16 families, 10 verbatim UI glyphs, grouped submenus, Lock Model, /api/providers hydration, all 26 checklist anchors verified)");
+/* 10. Verify Wave 66b exact 1:1 live AG model picker rows, full-color icons, and View Usage flyout */
+const liveHtml = api.renderLiveModelPickerHtml(hydratedSnap);
+const expectedOrder = [
+  "Gemini Neon",
+  "Orchestrator",
+  "Claude Sonnet 5.5",
+  "Gemini Helium",
+  "Gemini Hydrogen",
+  "Kali Neon",
+  "Kali Helium",
+  "MiniMax",
+  "ChatGPT",
+  "AI Studio",
+  "OpenCode",
+  "View Usage"
+];
+let prevIdx = -1;
+for (const lbl of expectedOrder) {
+  const idx = liveHtml.indexOf(lbl, prevIdx + 1);
+  assert.ok(idx > prevIdx, `Live picker missing or out-of-order row: ${lbl}`);
+  prevIdx = idx;
+}
+assert.ok(!liveHtml.includes("Lock Model"), "Live picker must not render invented Lock Model row");
+assert.ok(!liveHtml.includes("Manage Custom Models"), "Live picker must not render invented Manage Custom Models row");
+assert.ok(!liveHtml.includes("csg-model-group-count"), "Live picker must not render count badges on provider rows");
+assert.ok(liveHtml.includes("#EA4335") && liveHtml.includes("#d97757") && liveHtml.includes("#10a37f") && liveHtml.includes("#8b5cf6") && liveHtml.includes("#e23b7c"),
+  "Live picker must render full-color brand icons (Gemini 4-color, Claude coral, OpenAI teal, OpenCode purple, MiniMax waveform)");
+
+const usageHtml = api.renderUsageFlyoutHtml({
+  quotas: [
+    { label: "Gemini Neon", remainingFraction: 0.84, resetsIn: "3h 12m" },
+    { label: "Claude Sonnet 5.5", remainingFraction: 0.22, resetsIn: "1h 45m" }
+  ]
+});
+assert.ok(usageHtml.includes("Gemini Neon") && usageHtml.includes("84%") && usageHtml.includes("Resets in 3h 12m"));
+assert.ok(usageHtml.includes("Claude Sonnet 5.5") && usageHtml.includes("22%") && usageHtml.includes("csg-usage-bar-amber"));
+const fallbackUsageHtml = api.renderUsageFlyoutHtml(null);
+assert.ok(fallbackUsageHtml.includes("Gemini Neon") && !fallbackUsageHtml.includes("Loading usage"),
+  "Usage flyout fallback must never be empty or stuck on Loading usage");
+
+console.log("[PASS] test_modelpop.mjs (11 providers, 16 families, 10 verbatim UI glyphs, 1:1 AG live rows, full-color icons, View Usage flyout, /api/providers hydration, all 26 checklist anchors verified)");

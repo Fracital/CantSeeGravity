@@ -94,12 +94,15 @@ static uint16_t pick_free_port(void) {
 int main(void) {
 	const char *ov_test_path = "/tmp/csg_test_conv_overrides.json";
 	const char *prov_test_path = "/tmp/csg_test_w65_providers.json";
+	const char *cred_test_path = "/tmp/csg_test_w65_credentials.vault";
 	const char *prompt_test_path = "/tmp/csg_test_w65_prompts.json";
 	unlink(ov_test_path);
 	unlink(prov_test_path);
+	unlink(cred_test_path);
 	unlink(prompt_test_path);
 	setenv("CSG_CONV_OVERRIDES_PATH", ov_test_path, 1);
 	setenv("CSG_PROVIDERS_PATH", prov_test_path, 1);
+	setenv("CSG_CREDENTIALS_PATH", cred_test_path, 1);
 	setenv("CSG_PROMPTS_PATH", prompt_test_path, 1);
 
 	uint16_t port = pick_free_port();
@@ -741,6 +744,7 @@ int main(void) {
 	waitpid(child, &st, 0);
 	unlink(ov_test_path);
 	unlink(prov_test_path);
+	unlink(cred_test_path);
 	unlink(prompt_test_path);
 
 	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok wave41_git_revert_feedback=ok\n");

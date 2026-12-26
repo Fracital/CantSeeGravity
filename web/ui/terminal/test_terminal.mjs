@@ -587,4 +587,56 @@ assert.ok(ovW62Html.includes('data-overview-plugins-menu="true"'));
 assert.ok(ovW62Html.includes("Manage Plugins"));
 assert.ok(ovW62Html.includes("HolyWisp"));
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok wave52=ok wave55=ok wave56=ok wave57b=ok wave60=ok wave61d=ok wave62=ok");
+/* 21. Verify Wave 66 SSR overview immediate first-paint population + live /api/usage rendering (zero Loading usage hang) */
+globalThis.window.__CSG_SSR_STATE__ = {
+  conversation_id: "ssr-cid-1",
+  overview: {
+    conversation_id: "ssr-cid-1",
+    review: { added: 42, removed: 7 },
+    subagents: [{ id: "ssr-sub-1", name: "ui-terminal", state: "working" }],
+    subagents_total: 1,
+    artifacts: [{ name: "ssr-plan.md", title: "SSR Plan", path: "/ssr/plan.md" }]
+  }
+};
+const usageHostMock = { innerHTML: "" };
+const ssrMountEl = {
+  innerHTML: "",
+  querySelector: (sel) => (sel === '[data-agy-usage-host="right-sidebar"]' ? usageHostMock : null),
+  querySelectorAll: () => []
+};
+let overviewRequestedUrl = "";
+const ssrHandle = ovMod.mountOverviewPanel(ssrMountEl, {
+  conversationId: "ssr-cid-1",
+  pollMs: 60_000,
+  fetchFn: async (url) => {
+    const s = String(url);
+    if (s.includes("/api/usage")) {
+      return {
+        ok: true,
+        json: async () => ({
+          ok: true,
+          antigravity: [{ email: "soloudsolous@gmail.com", g_5h: 100, g_wk: 73, c_5h: 100, c_wk: 100 }],
+          providers: [{ id: "minimax", label: "MiniMax", five_hour: 100, weekly: 51 }]
+        })
+      };
+    }
+    overviewRequestedUrl = s;
+    return { ok: true, json: async () => ({ ok: true }) };
+  }
+});
+assert.ok(ssrMountEl.innerHTML.includes("Swarm Worker (ui-terminal)"), "First paint must populate subagents synchronously from __CSG_SSR_STATE__.overview");
+assert.ok(ssrMountEl.innerHTML.includes("+42") && ssrMountEl.innerHTML.includes("-7"), "First paint must populate review stats synchronously from __CSG_SSR_STATE__.overview");
+assert.ok(ssrMountEl.innerHTML.includes("SSR Plan"), "First paint must populate artifacts synchronously from __CSG_SSR_STATE__.overview");
+await new Promise((r) => setTimeout(r, 15));
+assert.ok(overviewRequestedUrl.includes("/api/conversations/ssr-cid-1/overview"), "Async refresh must use fast /api/conversations/<id>/overview endpoint");
+assert.ok(usageHostMock.innerHTML.includes("agy-usage-matrix"), "Usage host must render .agy-usage-matrix from /api/usage");
+assert.ok(usageHostMock.innerHTML.includes("100%") && usageHostMock.innerHTML.includes("MiniMax"), "Usage host must render live quota percentages and providers");
+assert.ok(!usageHostMock.innerHTML.includes("Loading usage..."), "Usage host must not remain stuck on Loading usage...");
+ssrHandle.destroy();
+delete globalThis.window.__CSG_SSR_STATE__;
+
+const pdSrc = fs.readFileSync(path.join(__dirname, "../accounts/profile_dropdown.js"), "utf8");
+assert.ok(pdSrc.includes('apiBase + "/api/usage", "https://cantseegravity.env.int.eli.gift/api/usage", "/api/usage"'), "profile_dropdown.js must try env /api/usage before 404 origin /api/usage");
+assert.ok(pdSrc.includes('csg:usage-render-request'), "profile_dropdown.js must handle csg:usage-render-request");
+
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok wave52=ok wave55=ok wave56=ok wave57b=ok wave60=ok wave61d=ok wave62=ok wave66=ok");

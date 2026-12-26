@@ -176,26 +176,50 @@
 
   let cachedUsageData = null;
   let cachedUsageAt = 0;
+  let inFlightUsagePromise = null;
 
   async function fetchLiveUsage(force) {
     const now = Date.now();
     if (!force && cachedUsageData && (now - cachedUsageAt) < 15000) {
       return cachedUsageData;
     }
-    const urls = ["/api/usage", "https://cantseegravity.env.int.eli.gift/api/usage"];
-    for (const u of urls) {
-      try {
-        const res = await fetch(u, { credentials: "include", cache: "no-store" });
-        if (!res.ok) continue;
-        const json = await res.json();
-        if (json && json.ok) {
-          cachedUsageData = json;
-          cachedUsageAt = Date.now();
-          return json;
-        }
-      } catch (_e) {}
+    if (!force && inFlightUsagePromise) {
+      return inFlightUsagePromise;
     }
-    return cachedUsageData;
+    const apiBase = (typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__)
+      ? window.__CSG_API_BASE__.replace(/\/+$/, "")
+      : "https://cantseegravity.env.int.eli.gift";
+    const urls = Array.from(new Set([apiBase + "/api/usage", "https://cantseegravity.env.int.eli.gift/api/usage", "/api/usage"]));
+    const run = (async () => {
+      for (const u of urls) {
+        let timer = null;
+        try {
+          const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+          if (ctrl) timer = setTimeout(() => { try { ctrl.abort(); } catch (_e) {} }, 6000);
+          const opts = ctrl
+            ? { credentials: "include", cache: "no-store", signal: ctrl.signal }
+            : { credentials: "include", cache: "no-store" };
+          const res = await fetch(u, opts);
+          if (timer) clearTimeout(timer);
+          if (!res || !res.ok) continue;
+          const json = await res.json().catch(() => null);
+          if (json && typeof json === "object" && (json.ok || Array.isArray(json.antigravity) || Array.isArray(json.providers) || Array.isArray(json.quotas))) {
+            cachedUsageData = json;
+            cachedUsageAt = Date.now();
+            return json;
+          }
+        } catch (_e) {
+          if (timer) clearTimeout(timer);
+        }
+      }
+      return cachedUsageData;
+    })();
+    inFlightUsagePromise = run;
+    try {
+      return await run;
+    } finally {
+      if (inFlightUsagePromise === run) inFlightUsagePromise = null;
+    }
   }
 
   function buildFallbackRingCell(val) {
@@ -359,23 +383,27 @@
 
   function hydrateUsageHost(hostEl, force) {
     if (!hostEl) return;
-    if (window.CSGUsagePanel && typeof window.CSGUsagePanel.renderInto === "function") {
-      window.CSGUsagePanel.renderInto(hostEl, force ? null : cachedUsageData);
-      if (force && typeof window.CSGUsagePanel.refresh === "function") {
-        void window.CSGUsagePanel.refresh(true);
-      }
-      return;
-    }
     if (cachedUsageData && !force) {
       renderUsageCard(hostEl, cachedUsageData);
     }
     fetchLiveUsage(force).then((data) => {
       if (!hostEl.isConnected) return;
       if (data) {
-        renderUsageCard(hostEl, data);
+        if (window.CSGUsagePanel && typeof window.CSGUsagePanel.renderMatrix === "function") {
+          window.CSGUsagePanel.renderMatrix(hostEl, data);
+        } else {
+          renderUsageCard(hostEl, data);
+        }
       } else if (!cachedUsageData) {
         renderUsageCard(hostEl, null);
       }
+    });
+  }
+
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("csg:usage-render-request", (ev) => {
+      const host = ev && ev.detail ? ev.detail.host : null;
+      if (host) hydrateUsageHost(host, Boolean(ev.detail && ev.detail.forceRefresh));
     });
   }
 

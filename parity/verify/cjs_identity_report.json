@@ -28,7 +28,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 47,
+        "js_listener_count": 48,
         "matched": 28
       },
       "token_diff": {
@@ -1279,7 +1279,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 83,
+        "js_listener_count": 84,
         "matched": 13
       },
       "token_diff": {
@@ -6036,7 +6036,7 @@
       "js_dir": "web/ui/modelpop",
       "js_entry": "web/ui/modelpop/index.html",
       "c_node_count": 67,
-      "js_node_count": 84,
+      "js_node_count": 91,
       "c_token_count": 16,
       "js_token_count": 21,
       "c_event_count": 26,
@@ -8247,7 +8247,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 210,
+        "js_listener_count": 221,
         "matched": 11
       },
       "token_diff": {

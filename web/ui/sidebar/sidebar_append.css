@@ -387,8 +387,12 @@ html.agy-custom-theme-active a#plugins-button {
   color: var(--agy-theme-link, #ea7873) !important;
 }
 
-.group\/section-header button[aria-expanded="false"] svg {
+.group\/section-header h2 button[aria-expanded="false"] svg {
   transform: rotate(-90deg);
+}
+
+[data-testid="customize-sidebar-button"] svg {
+  transform: none !important;
 }
 
 [data-sidebar-modifier-held="true"] .agy-row-shortcut-badge {

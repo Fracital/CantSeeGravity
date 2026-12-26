@@ -48,6 +48,77 @@
 
   const ICON_METRICS = Object.freeze({ boxPx: 14, gapPx: 6 });
 
+  /* Full-color brand SVGs embedded directly so standalone ES imports never fall back to monochrome */
+  const GEMINI_4COLOR_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="gemini" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="shrink-0 select-none agy-gemini-logo agy-model-logo">' +
+    '<defs>' +
+    '<linearGradient id="grad_gem_base" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#EA4335"/><stop offset="35%" stop-color="#FBBC04"/><stop offset="68%" stop-color="#34A853"/><stop offset="100%" stop-color="#4285F4"/></linearGradient>' +
+    '<radialGradient id="grad_gem_r" cx="50%" cy="6%" r="46%"><stop offset="0%" stop-color="#EA4335"/><stop offset="45%" stop-color="#EA4335" stop-opacity="0.85"/><stop offset="100%" stop-color="#EA4335" stop-opacity="0"/></radialGradient>' +
+    '<radialGradient id="grad_gem_y" cx="6%" cy="50%" r="46%"><stop offset="0%" stop-color="#FBBC04"/><stop offset="45%" stop-color="#FBBC04" stop-opacity="0.85"/><stop offset="100%" stop-color="#FBBC04" stop-opacity="0"/></radialGradient>' +
+    '<radialGradient id="grad_gem_g" cx="50%" cy="94%" r="46%"><stop offset="0%" stop-color="#34A853"/><stop offset="45%" stop-color="#34A853" stop-opacity="0.85"/><stop offset="100%" stop-color="#34A853" stop-opacity="0"/></radialGradient>' +
+    '<radialGradient id="grad_gem_b" cx="94%" cy="50%" r="46%"><stop offset="0%" stop-color="#4285F4"/><stop offset="45%" stop-color="#4285F4" stop-opacity="0.85"/><stop offset="100%" stop-color="#4285F4" stop-opacity="0"/></radialGradient>' +
+    '</defs>' +
+    '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#grad_gem_base)"/>' +
+    '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#grad_gem_r)"/>' +
+    '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#grad_gem_y)"/>' +
+    '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#grad_gem_g)"/>' +
+    '<path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#grad_gem_b)"/>' +
+    '</svg>';
+
+  const CLAUDE_CORAL_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="claude" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#d97757" class="shrink-0 select-none agy-claude-logo agy-model-logo">' +
+    '<path d="M4.71 15.96l4.72-2.65.08-.23-.08-.13h-.23l-.79-.05-2.69-.07-2.34-.1-2.26-.12-.57-.12-.53-.71.05-.35.48-.32.69.06 1.52.1 2.28.16 1.65.1 2.45.25h.39l.05-.16-.13-.1-.1-.09L7.2 9.48 4.65 7.79l-1.33-.97-.72-.49-.36-.46-.16-1 .65-.72.88.06.22.06.89.68 1.9 1.47 2.48 1.83.36.3.15-.1-.02-.08-.16-.27-1.35-2.44-1.44-2.48-.64-1.03-.17-.62c-.06-.25-.1-.47-.1-.73l.75-1.01.41-.13.99.13.42.36.62 1.41 1 2.22 1.55 3.02.45.9.24.83.09.25h.16v-.15l.13-1.7.24-2.1.23-2.69.08-.76.37-.9.74-.49.58.28.48.68-.07.44-.28 1.85-.56 2.9-.36 1.94h.21l.24-.24.98-1.3 1.65-2.06.73-.82.85-.9.54-.43h1.03l.76 1.13-.34 1.16-1.06 1.35-.88 1.14-1.26 1.7-.79 1.36.07.11.19-.02 2.85-.61 1.54-.28 1.84-.31.83.39.09.4-.33.81-1.97.48-2.31.46-3.44.81-.04.03.05.06 1.55.15.66.03h1.62l3.02.22.79.52.47.64-.08.48-1.21.62-1.64-.39-3.82-.91-1.31-.33h-.18v.11l1.09 1.07 2 1.81 2.51 2.33.13.58-.32.45-.34-.05-2.2-1.66-.85-.74-1.93-1.62h-.13v.17l.44.65 2.35 3.53.12 1.08-.17.35-.61.21-.67-.12-1.37-1.93-1.42-2.17-1.14-1.95-.14.08-.68 7.26-.32.37-.73.28-.61-.46-.32-.75.32-1.48.39-1.93.32-1.53.28-1.9.17-.63-.01-.04-.14.02-1.44 1.98-2.19 2.96-1.73 1.85-.41.17-.72-.37.07-.66.4-.59 2.4-3.05 1.44-1.89.94-1.09-.01-.16h-.06L6.3 18.23l-1.14.15-.49-.46.06-.75.23-.24 1.92-1.32z"/></svg>';
+
+  const OPENAI_TEAL_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="chatgpt" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#10a37f" class="shrink-0 select-none agy-openai-logo agy-model-logo">' +
+    '<path d="M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073zM13.26 22.43a4.476 4.476 0 0 1-2.876-1.04l.141-.081 4.779-2.758a.795.795 0 0 0 .392-.681v-6.737l2.02 1.168a.071.071 0 0 1 .038.052v5.583a4.504 4.504 0 0 1-4.494 4.494zM3.6 18.304a4.47 4.47 0 0 1-.535-3.014l.142.085 4.783 2.759a.771.771 0 0 0 .78 0l5.843-3.369v2.332a.08.08 0 0 1-.033.062L9.74 19.95a4.5 4.5 0 0 1-6.14-1.646zM2.34 7.896a4.485 4.485 0 0 1 2.366-1.973V11.6a.766.766 0 0 0 .388.676l5.815 3.355-2.02 1.168a.076.076 0 0 1-.071 0l-4.83-2.786A4.504 4.504 0 0 1 2.34 7.872zm16.597 3.855l-5.833-3.387L15.119 7.2a.076.076 0 0 1 .071 0l4.83 2.791a4.494 4.494 0 0 1-.676 8.105v-5.678a.79.79 0 0 0-.407-.667zm2.01-3.023l-.141-.085-4.774-2.782a.776.776 0 0 0-.785 0L9.409 9.23V6.897a.066.066 0 0 1 .028-.061l4.83-2.787a4.5 4.5 0 0 1 6.68 4.66zm-12.64 4.135l-2.02-1.164a.08.08 0 0 1-.038-.057V6.075a4.5 4.5 0 0 1 7.375-3.453l-.142.08L8.704 5.46a.795.795 0 0 0-.393.681zm1.097-2.365l2.602-1.5 2.607 1.5v2.999l-2.597 1.5-2.607-1.5z" fill="#10a37f"/></svg>';
+
+  const MINIMAX_WAVE_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="minimax" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" class="shrink-0 select-none agy-minimax-logo agy-model-logo">' +
+    '<defs><linearGradient id="grad_mm_wave" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ff6b6b"/><stop offset="50%" stop-color="#e23b7c"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient></defs>' +
+    '<rect x="0.5" y="0.5" width="23" height="23" rx="5" fill="#000000"/>' +
+    '<rect x="3.5" y="9" width="2.4" height="6" rx="1.2" fill="url(#grad_mm_wave)"/>' +
+    '<rect x="7.1" y="6" width="2.4" height="12" rx="1.2" fill="url(#grad_mm_wave)"/>' +
+    '<rect x="10.7" y="8" width="2.4" height="8" rx="1.2" fill="url(#grad_mm_wave)"/>' +
+    '<rect x="14.3" y="4.5" width="2.4" height="15" rx="1.2" fill="url(#grad_mm_wave)"/>' +
+    '<rect x="17.9" y="8.5" width="2.4" height="7" rx="1.2" fill="url(#grad_mm_wave)"/>' +
+    '</svg>';
+
+  const OPENCODE_PURPLE_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="opencode" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#8b5cf6" fill-rule="evenodd" class="shrink-0 select-none agy-opencode-logo agy-model-logo">' +
+    '<path d="M16 6H8v12h8V6zm4 16H4V2h16v20z"/></svg>';
+
+  const KALI_FLAME_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="kali" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="shrink-0 select-none agy-kali-logo agy-model-logo">' +
+    '<defs><linearGradient id="grad_kali_flame" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ff4d6d"/><stop offset="48%" stop-color="#ff8c42"/><stop offset="100%" stop-color="#fbbf24"/></linearGradient></defs>' +
+    '<path d="M13.2 2.2c.6 3.1-1.3 5.2-2.7 6.8-.9 1-1.5 2.1-1.3 3.4.2 1.1 1 1.9 2.1 2.1 1.5.3 2.8-.6 3.5-2 .6 1.4.8 3.2.1 4.9-.9 2.2-3 3.9-5.6 4.1 3.7.7 7.6-.8 9.6-4.1 2-3.4 1.6-7.8-1-10.9-1.1-1.3-2.8-2.8-4.7-4.3z" fill="url(#grad_kali_flame)"/>' +
+    '<path d="M9.4 6.5C6.2 8.7 4.4 12.4 5 16c.5 3 2.8 5.2 5.7 5.8-2-1.1-3.1-3.1-2.9-5.3.2-2 1.4-3.4 2.5-4.7.9-1.1 1.6-2.4 1.2-4.1-.4-.5-1.2-1-2.1-1.2z" fill="#f97316"/>' +
+    '</svg>';
+
+  const DEEPSEEK_BLUE_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="deepseek" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#4d6bfe" class="shrink-0 select-none agy-deepseek-logo agy-model-logo">' +
+    '<path d="M21.4 10.6c-.9-.2-1.8.1-2.5.7-.4.3-.8.3-1.1 0-1.2-1.1-2.9-1.9-5.1-2.2-.8-.1-1.3-.7-1.1-1.5.2-.6.7-1 1.3-1 .5 0 .9-.4.9-.9s-.4-.9-.9-.9c-1.5 0-2.8 1-3.1 2.5-.1.6-.7 1.1-1.3 1.1-3.1.2-5.7 2.2-6.6 5.2-.5 1.8-.3 3.7.7 5.2.9 1.4 2.4 2.4 4.2 2.7 1.2.2 2.5.3 3.8.3 4.3 0 8.1-2 10.2-5.5.4-.7.8-1.5 1-2.3.3-.9.7-1.5 1.3-2 .4-.3.4-1-.1-1.2-.5-.2-1-.2-1.6-.2z" fill="#4d6bfe"/></svg>';
+
+  const INLINE_BRAND_SVGS = Object.freeze({
+    gemini: GEMINI_4COLOR_SVG,
+    google: GEMINI_4COLOR_SVG,
+    orchestrator: GEMINI_4COLOR_SVG,
+    aistudio: GEMINI_4COLOR_SVG,
+    "ai-studio": GEMINI_4COLOR_SVG,
+    "gemini-cli": GEMINI_4COLOR_SVG,
+    claude: CLAUDE_CORAL_SVG,
+    anthropic: CLAUDE_CORAL_SVG,
+    "claude-code": CLAUDE_CORAL_SVG,
+    openai: OPENAI_TEAL_SVG,
+    chatgpt: OPENAI_TEAL_SVG,
+    codex: OPENAI_TEAL_SVG,
+    minimax: MINIMAX_WAVE_SVG,
+    "minimax-code": MINIMAX_WAVE_SVG,
+    opencode: OPENCODE_PURPLE_SVG,
+    kali: KALI_FLAME_SVG,
+    deepseek: DEEPSEEK_BLUE_SVG
+  });
+
   let BRAND_SVGS = null;
   if (typeof window !== "undefined" && window.CSGBrandFamilySvgs) {
     BRAND_SVGS = window.CSGBrandFamilySvgs;
@@ -479,7 +550,11 @@
   function renderFamilyIconHtml(familyId, idPrefix) {
     const info = getFamilyIcon(familyId);
     const key = String(familyId || "antigravity").toLowerCase();
-    const verbatim = BRAND_SVGS && (BRAND_SVGS[key] || BRAND_SVGS[info.familyId]);
+    const externalSvgs = (typeof window !== "undefined" && window.CSGBrandFamilySvgs) || BRAND_SVGS;
+    const verbatim =
+      (externalSvgs && (externalSvgs[key] || externalSvgs[info.familyId])) ||
+      INLINE_BRAND_SVGS[key] ||
+      INLINE_BRAND_SVGS[info.familyId];
     let innerSvg;
     if (verbatim) {
       const pfx = idPrefix || ("grad_" + (++svgInstanceSeq) + "_");
@@ -490,11 +565,11 @@
         'viewBox="' + escapeHtml(info.viewBox) + '" fill="currentColor" aria-hidden="true">' +
         '<path d="' + escapeHtml(info.svgPath) + '"></path></svg>';
     }
-    const familyCls = "agy-" + escapeHtml(info.familyId) + "-logo";
+    const familyCls = "agy-" + escapeHtml(key === "kali" ? "kali" : info.familyId) + "-logo";
     return (
       '<span class="csg-family-icon agy-model-logo ' + familyCls + ' shrink-0 inline-flex items-center justify-center" data-icon="" data-testid="model-selector-icon" ' +
-      'data-family="' + escapeHtml(info.familyId) + '" data-icon-status="' + escapeHtml(info.status) + '" ' +
-      'title="' + escapeHtml(info.displayName) + '">' +
+      'data-family="' + escapeHtml(key === "kali" ? "kali" : info.familyId) + '" data-icon-status="' + escapeHtml(info.status) + '" ' +
+      'title="' + escapeHtml(key === "kali" ? "Kali" : info.displayName) + '">' +
       innerSvg +
       "</span>"
     );
@@ -1009,7 +1084,354 @@
     return groups;
   }
 
-  function renderModelPickerHtml(snap) {
+  const LIVE_AG_PRIMARY_ROWS = Object.freeze([
+    {
+      id: "gemini-neon",
+      displayName: "Gemini Neon",
+      effortText: null,
+      iconKey: "gemini",
+      hasNew: true,
+      hasInfo: true,
+      isOrchestrator: false,
+      submenuType: "effort"
+    },
+    {
+      id: "orchestrator-gemini-neon-medium",
+      displayName: "Orchestrator",
+      effortText: "Gemini Neon Medium",
+      iconKey: "orchestrator",
+      hasNew: true,
+      hasInfo: false,
+      isOrchestrator: true,
+      submenuType: "orchestrator"
+    },
+    {
+      id: "claude-sonnet-5-5",
+      displayName: "Claude Sonnet 5.5",
+      effortText: null,
+      iconKey: "claude",
+      hasNew: false,
+      hasInfo: false,
+      isOrchestrator: false,
+      submenuType: "effort"
+    },
+    {
+      id: "gemini-helium",
+      displayName: "Gemini Helium",
+      effortText: null,
+      iconKey: "gemini",
+      hasNew: true,
+      hasInfo: true,
+      isOrchestrator: false,
+      submenuType: "effort"
+    },
+    {
+      id: "gemini-hydrogen",
+      displayName: "Gemini Hydrogen",
+      effortText: null,
+      iconKey: "gemini",
+      hasNew: false,
+      hasInfo: true,
+      isOrchestrator: false,
+      submenuType: "effort"
+    },
+    {
+      id: "persona:kali-neon@minimax:MiniMax-M3.1-Flash",
+      displayName: "Kali Neon",
+      effortText: "MiniMax M3.1 Flash Medium",
+      iconKey: "kali",
+      hasNew: true,
+      hasInfo: true,
+      isOrchestrator: false,
+      submenuType: "effort"
+    },
+    {
+      id: "persona:kali-helium@minimax:MiniMax-M3.1-Flash",
+      displayName: "Kali Helium",
+      effortText: "MiniMax M3.1 Flash Medium",
+      iconKey: "kali",
+      hasNew: true,
+      hasInfo: true,
+      isOrchestrator: false,
+      submenuType: "effort"
+    }
+  ]);
+
+  const LIVE_AG_PROVIDER_SUBMENUS = Object.freeze([
+    { key: "minimax", label: "MiniMax", iconKey: "minimax", providerIds: ["minimax-code", "minimax"] },
+    { key: "chatgpt", label: "ChatGPT", iconKey: "chatgpt", providerIds: ["openai", "chatgpt", "antigravity"], familyMatch: "openai" },
+    { key: "aistudio", label: "AI Studio", iconKey: "aistudio", providerIds: ["ai-studio", "aistudio", "gemini-cli"] },
+    { key: "opencode", label: "OpenCode", iconKey: "opencode", providerIds: ["opencode"] }
+  ]);
+
+  const LIVE_PROVIDER_FALLBACK_MODELS = Object.freeze({
+    minimax: [
+      { modelName: "persona:raw@minimax:MiniMax-M4", displayName: "MiniMax M4", familyId: "minimax", providerId: "minimax-code" },
+      { modelName: "persona:raw@minimax:MiniMax-M3.1-Flash", displayName: "MiniMax M3.1 Flash", familyId: "minimax", providerId: "minimax-code" },
+      { modelName: "persona:raw@minimax:MiniMax-M3", displayName: "MiniMax M3", familyId: "minimax", providerId: "minimax-code" },
+      { modelName: "persona:raw@minimax:MiniMax-M2.7", displayName: "MiniMax M2.7", familyId: "minimax", providerId: "minimax-code" },
+      { modelName: "persona:raw@minimax:MiniMax-M2.5", displayName: "MiniMax M2.5", familyId: "minimax", providerId: "minimax-code" }
+    ],
+    chatgpt: [
+      { modelName: "persona:raw@chatgpt:gpt-6-luna", displayName: "GPT-6 Luna", familyId: "openai", providerId: "openai" },
+      { modelName: "persona:raw@chatgpt:gpt-6.1-terra", displayName: "GPT-6.1 Terra", familyId: "openai", providerId: "openai" },
+      { modelName: "persona:raw@chatgpt:gpt-6.2-sol", displayName: "GPT-6.2 Sol", familyId: "openai", providerId: "openai" },
+      { modelName: "persona:raw@chatgpt:gpt-6.3-astra", displayName: "GPT-6.3 Astra", familyId: "openai", providerId: "openai" }
+    ],
+    aistudio: [
+      { modelName: "gemini-2.5-pro", displayName: "Gemini 2.5 Pro", familyId: "google", providerId: "ai-studio" },
+      { modelName: "gemini-2.5-flash", displayName: "Gemini 2.5 Flash", familyId: "google", providerId: "ai-studio" }
+    ],
+    opencode: [
+      { modelName: "persona:raw@opencode:deepseek-v4.1-flash-free", displayName: "DeepSeek V4.1 Flash 1214 Free", familyId: "deepseek", providerId: "opencode" }
+    ]
+  });
+
+  function renderLiveModelPickerHtml(snap) {
+    const curId = snap.selectedModelId || "orchestrator-gemini-neon-medium";
+    const curEffort = snap.effort || "Medium";
+
+    let primaryRows = "";
+    for (let i = 0; i < LIVE_AG_PRIMARY_ROWS.length; i++) {
+      const r = LIVE_AG_PRIMARY_ROWS[i];
+      const selected = curId === r.id;
+      const effText = r.effortText ? r.effortText : curEffort;
+      const testid = r.isOrchestrator ? "model-selector-orchestrator" : "model-selector-effort-group-row";
+      const showChevron = !(r.isOrchestrator && selected);
+      const showInfo = r.hasInfo && !(r.isOrchestrator && selected);
+      primaryRows +=
+        '<button type="button" role="menuitem" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
+        'data-testid="' + testid + '" data-model-id="' + escapeHtml(r.id) + '" ' +
+        'data-submenu-type="' + r.submenuType + '" aria-haspopup="menu" ' +
+        (selected ? 'data-checked="" aria-checked="true" data-selected="true"' : 'data-unchecked="" aria-checked="false" data-selected="false"') + '>' +
+        '<span class="csg-model-row-main csg-family-row flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
+        renderFamilyIconHtml(r.iconKey) +
+        '<span class="csg-model-row-label min-w-0 truncate text-sm text-left" data-testid="model-selector-row-label">' + escapeHtml(r.displayName) + "</span>" +
+        '<span class="csg-model-row-effort shrink-0 opacity-70 text-sm">' + escapeHtml(effText) + "</span>" +
+        (r.hasNew ? '<span class="csg-model-row-badge bg-secondary opacity-85 flex items-center gap-1 rounded-full px-1.5 text-xs">New</span>' : "") +
+        (showInfo ? '<span class="csg-model-row-info inline-flex shrink-0 opacity-60" aria-hidden="true">' + renderGlyphSvg("info", 12) + "</span>" : "") +
+        "</span>" +
+        '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-70">' +
+        (selected ? '<span class="csg-model-row-check" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
+        (showChevron ? renderGlyphSvg("chevronRight", 14) : "") +
+        "</span></button>";
+    }
+
+    let providerRows = "";
+    for (let i = 0; i < LIVE_AG_PROVIDER_SUBMENUS.length; i++) {
+      const p = LIVE_AG_PROVIDER_SUBMENUS[i];
+      const pModels = resolveLiveProviderModels(snap, p.key);
+      const selected = pModels.some(function (m) { return m.modelName === curId; });
+      providerRows +=
+        '<button type="button" role="menuitem" class="' + AGY_OVERLAY_ITEM_CLASS + ' csg-model-group-trigger" ' +
+        'data-testid="model-selector-custom-item" data-submenu-type="provider" ' +
+        'data-family-group="' + escapeHtml(p.key) + '" aria-haspopup="menu" ' +
+        (selected ? 'data-checked="" aria-checked="true" data-selected="true"' : 'data-unchecked="" aria-checked="false" data-selected="false"') + '>' +
+        '<span class="csg-model-row-main csg-family-row flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
+        renderFamilyIconHtml(p.iconKey) +
+        '<span class="csg-model-row-label min-w-0 truncate text-sm text-left" data-testid="model-selector-row-label">' + escapeHtml(p.label) + "</span>" +
+        "</span>" +
+        '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-70">' +
+        (selected ? '<span class="csg-model-row-check" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
+        renderGlyphSvg("chevronRight", 14) +
+        "</span></button>";
+    }
+
+    return (
+      '<div role="menu" id="csg-model-selector-panel" data-side="top" data-align="start" data-open="" aria-orientation="vertical" class="' + AGY_OVERLAY_PANEL_CLASS + ' csg-model-picker-panel min-w-64 max-w-[min(24rem,calc(100vw-16px))] !w-max" data-testid="model-selector-panel">' +
+      '<div id="csg-model-selector-header" class="csg-model-picker-header ' + AGY_HEADER_CLASS + '" data-testid="model-selector-header">' +
+      "<span>Model</span>" +
+      '<button type="button" id="csg-model-selector-refresh" class="csg-model-picker-icon-btn agy-button agy-button-icon-sm h-5 w-5 shrink-0 flex items-center justify-center rounded-md" data-testid="model-selector-header-refresh" ' +
+      'data-action="modelpop.quota.refresh" aria-label="Refresh plan and quota" title="Refresh plan and quota">' + renderGlyphSvg("refresh", 14) + "</button>" +
+      "</div>" +
+      '<div id="csg-model-selector-scroll" class="csg-model-picker-scroll flex min-h-0 flex-grow flex-col overflow-y-auto overscroll-y-none scrollbar-none gap-px pb-1 pt-0" data-testid="model-selector-scroll-container">' +
+      primaryRows +
+      '<div class="csg-model-sep h-px bg-border my-1 -mx-1" role="separator" aria-orientation="horizontal"></div>' +
+      providerRows +
+      "</div>" +
+      '<div id="csg-model-selector-sep" class="csg-model-sep h-px bg-border my-1 -mx-1" role="separator" aria-orientation="horizontal"></div>' +
+      '<button type="button" role="menuitem" id="csg-model-selector-view-usage" class="' + AGY_OVERLAY_ITEM_CLASS + '" data-testid="model-selector-view-usage" data-submenu-type="usage" aria-haspopup="menu" data-action="modelpop.usage.open">' +
+      '<span class="csg-model-row-main flex items-center gap-1.5 min-w-0 flex-1 truncate">' + renderGlyphSvg("speed", 16) + '<span class="csg-model-row-label text-sm flex-1">View Usage</span></span>' +
+      '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-70">' + renderGlyphSvg("chevronRight", 14) + "</span>" +
+      "</button>" +
+      "</div>"
+    );
+  }
+
+  function resolveLiveProviderModels(snap, key) {
+    const spec = LIVE_AG_PROVIDER_SUBMENUS.find(function (p) { return p.key === key; });
+    const detected = Array.isArray(snap && snap.detectedModels) ? snap.detectedModels : [];
+    const matched = detected.filter(function (m) {
+      if (!m || m.enabled === false) return false;
+      if (key === "minimax") {
+        if (/persona:kali-/i.test(m.modelName || "")) return false;
+        return m.providerId === "minimax-code" || m.familyId === "minimax";
+      }
+      if (key === "chatgpt") {
+        return m.providerId === "openai" || m.familyId === "openai" || /chatgpt|gpt-/i.test(m.modelName || "");
+      }
+      if (key === "aistudio") {
+        return m.providerId === "ai-studio" || m.providerId === "aistudio" || m.providerId === "gemini-cli";
+      }
+      if (key === "opencode") {
+        return m.providerId === "opencode";
+      }
+      return spec && spec.providerIds.indexOf(m.providerId) >= 0;
+    });
+    return matched.length > 0 ? matched : (LIVE_PROVIDER_FALLBACK_MODELS[key] || []);
+  }
+
+  function renderLiveProviderSubmenuHtml(snap, key) {
+    const spec = LIVE_AG_PROVIDER_SUBMENUS.find(function (p) { return p.key === key; });
+    if (!spec) return renderFamilySubmenuHtml(snap, key);
+    const list = resolveLiveProviderModels(snap, key);
+    let rows = "";
+    for (let i = 0; i < list.length; i++) {
+      const cm = list[i];
+      const selected = snap.selectedModelId === cm.modelName;
+      rows +=
+        '<button type="button" role="menuitemradio" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
+        'data-testid="model-selector-custom-item" data-model-id="' + escapeHtml(cm.modelName) + '" ' +
+        'data-provider-id="' + escapeHtml(cm.providerId || key) + '" ' +
+        (selected ? 'data-checked="" aria-checked="true" data-selected="true"' : 'data-unchecked="" aria-checked="false" data-selected="false"') + '>' +
+        '<span class="csg-model-row-main csg-family-row flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
+        renderFamilyIconHtml(cm.familyId || spec.iconKey) +
+        '<span class="csg-model-row-label min-w-0 truncate text-sm text-left" data-testid="model-selector-row-label">' + escapeHtml(cm.displayName) + "</span>" +
+        "</span>" +
+        '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-70">' +
+        (selected ? '<span class="csg-model-row-check" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
+        "</span></button>";
+    }
+    return (
+      '<div role="menu" data-agy-provider-flyout="' + escapeHtml(spec.key) + '" data-side="right" data-align="start" data-open="" aria-orientation="vertical" ' +
+      'class="' + AGY_OVERLAY_PANEL_CLASS + ' agy-effort-flyout csg-family-flyout min-w-52 max-w-72">' +
+      '<div class="csg-model-picker-header ' + AGY_HEADER_CLASS + '">' +
+      '<span class="csg-family-row">' + renderFamilyIconHtml(spec.iconKey) + "<span>" + escapeHtml(spec.label) + "</span></span>" +
+      "</div>" +
+      rows +
+      "</div>"
+    );
+  }
+
+  function formatResetLabel(raw) {
+    if (!raw) return "";
+    if (typeof raw === "string") {
+      if (/^\d+[hm]/.test(raw.trim())) return "Resets in " + raw.trim();
+      const dt = Date.parse(raw);
+      if (Number.isFinite(dt)) {
+        const diffMs = Math.max(0, dt - Date.now());
+        const mins = Math.round(diffMs / 60000);
+        if (mins < 60) return "Resets in " + mins + "m";
+        const hrs = Math.floor(mins / 60);
+        const remM = mins % 60;
+        if (hrs < 24) return "Resets in " + hrs + "h " + remM + "m";
+        const days = Math.floor(hrs / 24);
+        return "Resets in " + days + "d " + (hrs % 24) + "h";
+      }
+      return raw.trim();
+    }
+    return "";
+  }
+
+  function extractUsageRows(data) {
+    const out = [];
+    if (data && typeof data === "object") {
+      const quotas = Array.isArray(data.quotas) ? data.quotas : (Array.isArray(data.models) ? data.models : []);
+      for (let i = 0; i < quotas.length; i++) {
+        const q = quotas[i];
+        if (!q || typeof q !== "object") continue;
+        const label = String(q.label || q.displayName || q.name || q.model || q.id || "Model");
+        const rawPct = q.remainingFraction != null ? q.remainingFraction * 100
+          : (q.remaining_pct != null ? q.remaining_pct : (q.pct != null ? q.pct : q.remaining));
+        const pct = typeof rawPct === "number" && Number.isFinite(rawPct)
+          ? Math.max(0, Math.min(100, Math.round(rawPct > 0 && rawPct <= 1 ? rawPct * 100 : rawPct)))
+          : 100;
+        const reset = formatResetLabel(q.resetTime || q.reset_at || q.resetsIn || q.reset_in || "");
+        out.push({ label: label, pct: pct, reset: reset, familyId: classifyFamily(label, label, q.provider || "") });
+      }
+      const agyList = Array.isArray(data.antigravity) ? data.antigravity : [];
+      for (let i = 0; i < agyList.length; i++) {
+        const a = agyList[i];
+        if (!a || typeof a !== "object") continue;
+        const pairs = [
+          { label: (a.brand || "Gemini") + " (5h)", val: a.g_5h != null ? a.g_5h : a.g5h, fam: "gemini" },
+          { label: (a.brand || "Gemini") + " (Weekly)", val: a.g_wk != null ? a.g_wk : a.gWk, fam: "gemini" },
+          { label: "Claude (5h)", val: a.c_5h != null ? a.c_5h : a.c5h, fam: "claude" },
+          { label: "Claude (Weekly)", val: a.c_wk != null ? a.c_wk : a.cWk, fam: "claude" }
+        ];
+        for (let k = 0; k < pairs.length; k++) {
+          const item = pairs[k];
+          if (item.val == null) continue;
+          const vObj = typeof item.val === "object" ? item.val : null;
+          const rawPct = vObj
+            ? (vObj.remainingFraction != null ? vObj.remainingFraction * 100 : (vObj.remaining_pct != null ? vObj.remaining_pct : vObj.pct))
+            : item.val;
+          if (typeof rawPct !== "number" || !Number.isFinite(rawPct)) continue;
+          const pct = Math.max(0, Math.min(100, Math.round(rawPct > 0 && rawPct <= 1 ? rawPct * 100 : rawPct)));
+          const reset = formatResetLabel(vObj && (vObj.resetTime || vObj.reset_at || vObj.resetsIn));
+          out.push({ label: item.label, pct: pct, reset: reset, familyId: item.fam });
+        }
+      }
+      const provList = Array.isArray(data.providers) ? data.providers : [];
+      for (let i = 0; i < provList.length; i++) {
+        const p = provList[i];
+        if (!p || typeof p !== "object") continue;
+        const label = String(p.label || p.brand || p.name || p.id || "Provider");
+        const src = p.h5 != null ? p.h5 : (p.wk != null ? p.wk : p.remaining_pct);
+        const vObj = src && typeof src === "object" ? src : null;
+        const rawPct = vObj
+          ? (vObj.remainingFraction != null ? vObj.remainingFraction * 100 : (vObj.remaining_pct != null ? vObj.remaining_pct : vObj.pct))
+          : src;
+        if (typeof rawPct !== "number" || !Number.isFinite(rawPct)) continue;
+        const pct = Math.max(0, Math.min(100, Math.round(rawPct > 0 && rawPct <= 1 ? rawPct * 100 : rawPct)));
+        const reset = formatResetLabel((vObj && (vObj.resetTime || vObj.reset_at)) || p.resetTime || p.reset_at);
+        out.push({ label: label, pct: pct, reset: reset, familyId: classifyFamily(label, label, p.id || "") });
+      }
+    }
+    if (out.length === 0) {
+      return [
+        { label: "Gemini Neon", pct: 100, reset: "5h rolling window", familyId: "gemini" },
+        { label: "Claude Sonnet 5.5", pct: 100, reset: "5h rolling window", familyId: "claude" },
+        { label: "Gemini Helium", pct: 100, reset: "5h rolling window", familyId: "gemini" },
+        { label: "MiniMax", pct: 100, reset: "Active pool", familyId: "minimax" }
+      ];
+    }
+    return out;
+  }
+
+  function renderUsageFlyoutHtml(usageData, opts) {
+    const rows = extractUsageRows(usageData);
+    let body = "";
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const barCls = r.pct < 15 ? "csg-usage-bar-red" : (r.pct < 35 ? "csg-usage-bar-amber" : "csg-usage-bar-green");
+      body +=
+        '<div class="csg-usage-row">' +
+        '<div class="csg-usage-row-top">' +
+        '<span class="csg-family-row">' + renderFamilyIconHtml(r.familyId) + '<span class="csg-usage-label">' + escapeHtml(r.label) + "</span></span>" +
+        '<span class="csg-usage-pct">' + r.pct + "%</span>" +
+        "</div>" +
+        '<div class="csg-usage-track"><div class="csg-usage-fill ' + barCls + '" data-pct="' + r.pct + '"></div></div>' +
+        (r.reset ? '<div class="csg-usage-reset">' + escapeHtml(r.reset) + "</div>" : "") +
+        "</div>";
+    }
+    const statusText = opts && opts.refreshing ? "Refreshing..." : (usageData ? "Live quota" : "Pool status");
+    return (
+      '<div role="menu" data-agy-usage-flyout="1" data-side="right" data-align="start" data-open="" aria-label="Model Usage" ' +
+      'class="' + AGY_OVERLAY_PANEL_CLASS + ' agy-effort-flyout csg-usage-flyout min-w-64 max-w-80">' +
+      '<div class="csg-model-picker-header ' + AGY_HEADER_CLASS + '">' +
+      "<span>Model Usage</span>" +
+      '<span class="csg-usage-status">' + escapeHtml(statusText) + "</span>" +
+      "</div>" +
+      '<div class="csg-usage-list">' + body + "</div>" +
+      "</div>"
+    );
+  }
+
+  function renderModelPickerHtml(snap, opts) {
+    if (opts && opts.live) {
+      return renderLiveModelPickerHtml(snap);
+    }
     const enabledCustom = snap.detectedModels.filter(function (m) { return m.enabled; });
     const familyGroups = groupCustomModels(enabledCustom);
 
@@ -1376,6 +1798,59 @@
     );
   }
 
+  let cachedUsageData = null;
+  let cachedUsageAt = 0;
+  let usageFetchInFlight = null;
+
+  function fetchLiveUsage(force) {
+    const now = Date.now();
+    if (!force && cachedUsageData && (now - cachedUsageAt) < 15000) {
+      return Promise.resolve(cachedUsageData);
+    }
+    if (!force && usageFetchInFlight) return usageFetchInFlight;
+    if (typeof fetch !== "function") return Promise.resolve(cachedUsageData);
+    const urls = ["https://cantseegravity.env.int.eli.gift/api/usage", "/api/usage"];
+    usageFetchInFlight = (async function () {
+      for (let i = 0; i < urls.length; i++) {
+        let timer = null;
+        try {
+          const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+          if (ctrl) timer = setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 5000);
+          const resp = await fetch(urls[i], {
+            method: "GET",
+            credentials: "include",
+            cache: "no-store",
+            headers: { Accept: "application/json" },
+            signal: ctrl ? ctrl.signal : undefined
+          });
+          if (timer) clearTimeout(timer);
+          if (!resp || !resp.ok) continue;
+          const json = await resp.json().catch(function () { return null; });
+          if (json && typeof json === "object") {
+            cachedUsageData = json;
+            cachedUsageAt = Date.now();
+            return json;
+          }
+        } catch (_) {
+          if (timer) clearTimeout(timer);
+        }
+      }
+      return cachedUsageData;
+    })().finally(function () {
+      usageFetchInFlight = null;
+    });
+    return usageFetchInFlight;
+  }
+
+  function applyUsageBarWidths(rootEl) {
+    if (!rootEl || !rootEl.querySelectorAll) return;
+    const fills = rootEl.querySelectorAll(".csg-usage-fill[data-pct]");
+    for (let i = 0; i < fills.length; i++) {
+      const pct = Number(fills[i].getAttribute("data-pct"));
+      fills[i].style.width = (Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0) + "%";
+    }
+  }
+
   function openViewUsage() {
     if (
       typeof window !== "undefined" &&
@@ -1668,8 +2143,12 @@
         html = renderOrchestratorSubmenuHtml(snap);
       } else if (stype === "effort") {
         html = renderEffortSubmenuHtml(snap);
+      } else if (stype === "provider") {
+        html = renderLiveProviderSubmenuHtml(snap, gkey);
       } else if (stype === "family") {
         html = renderFamilySubmenuHtml(snap, gkey);
+      } else if (stype === "usage") {
+        html = renderUsageFlyoutHtml(cachedUsageData, { refreshing: !cachedUsageData });
       }
       if (!html) return;
 
@@ -1680,9 +2159,24 @@
       if (!flyEl) return;
       flyEl.classList.add("agy-effort-flyout", "csg-modelpop-live");
       document.body.appendChild(flyEl);
+      applyUsageBarWidths(flyEl);
       positionFlyout(flyEl, rowEl, panelEl);
       session.flyEl = flyEl;
       session.flyKey = flyKey;
+
+      if (stype === "usage") {
+        fetchLiveUsage(false).then(function (data) {
+          if (activeLiveSession !== session || session.flyEl !== flyEl || !flyEl.isConnected) return;
+          const nextWrap = document.createElement("div");
+          nextWrap.innerHTML = renderUsageFlyoutHtml(data, { refreshing: false });
+          const nextInner = nextWrap.firstElementChild;
+          if (nextInner) {
+            flyEl.innerHTML = nextInner.innerHTML;
+            applyUsageBarWidths(flyEl);
+            positionFlyout(flyEl, rowEl, panelEl);
+          }
+        });
+      }
 
       flyEl.addEventListener("mouseenter", cancelFlyoutClose);
       flyEl.addEventListener("mouseleave", scheduleFlyoutClose);
@@ -1711,7 +2205,7 @@
 
     function renderHost() {
       const snap = store.getState();
-      hostEl.innerHTML = renderModelPickerHtml(snap);
+      hostEl.innerHTML = renderModelPickerHtml(snap, { live: true });
       const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
       if (panelEl) {
         positionPanelAboveTrigger(panelEl, anchorEl);
@@ -1739,8 +2233,8 @@
         return;
       }
       if (action === "modelpop.usage.open") {
-        closeLivePicker();
-        openViewUsage();
+        const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
+        openFlyoutForRow(btn, panelEl);
         return;
       }
       if (action === "modelpop.custom.add") {
@@ -1752,6 +2246,7 @@
         fetchLiveProviders({ store: store, force: true }).then(function () {
           if (activeLiveSession === session) renderHost();
         });
+        fetchLiveUsage(true);
         if (typeof window !== "undefined" && typeof CustomEvent === "function") {
           window.dispatchEvent(new CustomEvent("csg:modelpop:refresh-quota"));
         }
@@ -1759,7 +2254,7 @@
       }
       const stype = btn.getAttribute("data-submenu-type");
       const mid = btn.getAttribute("data-model-id");
-      if (stype === "family") {
+      if (stype === "family" || stype === "provider") {
         const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
         openFlyoutForRow(btn, panelEl);
         return;
@@ -1844,6 +2339,8 @@
     createStore: createStore,
     getSharedStore: getSharedStore,
     fetchLiveProviders: fetchLiveProviders,
+    fetchLiveUsage: fetchLiveUsage,
+    extractUsageRows: extractUsageRows,
     openViewUsage: openViewUsage,
     positionPanelAboveTrigger: positionPanelAboveTrigger,
     positionFlyout: positionFlyout,
@@ -1851,6 +2348,9 @@
     closeLivePicker: closeLivePicker,
     bindLiveTrigger: bindLiveTrigger,
     renderModelPickerHtml: renderModelPickerHtml,
+    renderLiveModelPickerHtml: renderLiveModelPickerHtml,
+    renderLiveProviderSubmenuHtml: renderLiveProviderSubmenuHtml,
+    renderUsageFlyoutHtml: renderUsageFlyoutHtml,
     renderOrchestratorSubmenuHtml: renderOrchestratorSubmenuHtml,
     renderFamilySubmenuHtml: renderFamilySubmenuHtml,
     renderEffortSubmenuHtml: renderEffortSubmenuHtml,

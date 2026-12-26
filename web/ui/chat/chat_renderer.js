@@ -373,13 +373,36 @@ export function renderAttachmentsStrip(attachments) {
   const strip = document.createElement("div");
   strip.setAttribute("data-test" + "id", "user-message-media-scroll");
   strip.className = "csg-attachments-strip flex flex-wrap items-center justify-end";
+  const apiBase = resolveApiBase();
+  const makeDocChip = (filename, href) => {
+    const chip = document.createElement("a");
+    chip.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-secondary text-foreground text-xs no-underline";
+    chip.setAttribute("data-test" + "id", "user-message-document-chip");
+    if (href && /^(?:https?:\/\/|\/|data:)/i.test(href)) {
+      chip.href = href;
+      chip.target = "_blank";
+      chip.rel = "noopener noreferrer";
+    }
+    chip.innerHTML = `${ICON_FILE_SVG}<span class="truncate">${escapeHtml(filename)}</span>`;
+    return chip;
+  };
   for (const att of list) {
     if (!att) continue;
-    const rawUrl = String(att.url || att.dataUrl || att.uri || att.src || "");
-    const url = rawUrl || (att.path && /^(\/|https?:|data:)/.test(String(att.path)) ? String(att.path) : "");
-    const filename = String(att.filename || att.name || (att.path ? String(att.path).split("/").pop() : "attachment"));
-    const mime = String(att.mime || att.mimeType || "");
-    const isImage = mime.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif|svg)$/i.test(filename) || /^data:image\//i.test(url);
+    const rawPath = String(att.path || "").trim();
+    const rawUrl = String(att.url || att.dataUrl || att.uri || att.src || "").trim();
+    let url = rawUrl;
+    if (!url && rawPath) {
+      if (/^(?:https?:|data:)/i.test(rawPath)) {
+        url = rawPath;
+      } else if (rawPath.startsWith("/api/")) {
+        url = `${apiBase}${rawPath}`;
+      } else if (rawPath.startsWith("/")) {
+        url = `${apiBase}/api/attachments?path=${encodeURIComponent(rawPath)}`;
+      }
+    }
+    const filename = String(att.filename || att.name || (rawPath ? rawPath.split("/").pop() : "attachment"));
+    const mime = String(att.mime || att.mimeType || "").toLowerCase();
+    const isImage = mime.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif)$/i.test(filename) || /^data:image\//i.test(url);
     if (isImage && url) {
       /* Verbatim main.js:17628 + ref/chat_thread.json 66x66 rounded-xl thumbnail above user bubble */
       const btn = document.createElement("button");
@@ -392,6 +415,22 @@ export function renderAttachmentsStrip(attachments) {
       img.src = url;
       img.alt = filename;
       img.decoding = "async";
+      img.addEventListener("error", () => {
+        if (rawPath && !img.dataset.csgAttRetried) {
+          img.dataset.csgAttRetried = "1";
+          const encUrl = `/api/attachments?path=${encodeURIComponent(rawPath)}`;
+          if (img.src !== encUrl && !img.src.endsWith(encUrl)) {
+            img.src = encUrl;
+            return;
+          }
+        }
+        /* Replace broken <img> with clean document chip so zero brokenImgs ever remain */
+        if (btn.parentElement) {
+          btn.parentElement.replaceChild(makeDocChip(filename, url), btn);
+        } else {
+          img.remove();
+        }
+      });
       btn.appendChild(img);
       btn.addEventListener("click", (ev) => {
         ev.stopPropagation();
@@ -400,19 +439,10 @@ export function renderAttachmentsStrip(attachments) {
       strip.appendChild(btn);
     } else {
       /* Verbatim main.js:17625 user-message-document-chip */
-      const chip = document.createElement("a");
-      chip.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-secondary text-foreground text-xs no-underline";
-      chip.setAttribute("data-test" + "id", "user-message-document-chip");
-      if (url) {
-        chip.href = url;
-        chip.target = "_blank";
-        chip.rel = "noopener noreferrer";
-      }
-      chip.innerHTML = `${ICON_FILE_SVG}<span class="truncate">${escapeHtml(filename)}</span>`;
-      strip.appendChild(chip);
+      strip.appendChild(makeDocChip(filename, url));
     }
   }
-  return strip;
+  return strip.children.length > 0 ? strip : null;
 }
 
 function indexBacktickRuns(str) {
@@ -1505,6 +1535,31 @@ export function createInlineErrorBanner({ kind = "connection", message = "", det
   return banner;
 }
 
+function scrollExpandedPanelIntoView(panel) {
+  if (!panel || panel.hidden || panel.getAttribute("data-open") !== "true") return;
+  const scroller = typeof document !== "undefined" ? document.getElementById("csg-slot-chat") : null;
+  if (scroller && typeof scroller.getBoundingClientRect === "function" && typeof panel.getBoundingClientRect === "function") {
+    const sRect = scroller.getBoundingClientRect();
+    const pRect = panel.getBoundingClientRect();
+    const overflowBottom = pRect.bottom - (sRect.bottom - 16);
+    if (overflowBottom > 0) {
+      if (typeof scroller.scrollBy === "function") {
+        scroller.scrollBy({ top: Math.min(overflowBottom + 12, sRect.height * 0.65), behavior: "smooth" });
+      } else {
+        scroller.scrollTop += Math.min(overflowBottom + 12, sRect.height * 0.65);
+      }
+      return;
+    }
+  }
+  if (typeof panel.scrollIntoView === "function") {
+    try {
+      panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    } catch {
+      /* ignore in headless stubs */
+    }
+  }
+}
+
 function setCollapsiblePanelState(panel, open) {
   if (!panel) return;
   panel._csgOpenToken = (panel._csgOpenToken || 0) + 1;
@@ -1525,6 +1580,9 @@ function setCollapsiblePanelState(panel, open) {
         requestAnimationFrame(() => {
           if (panel._csgOpenToken !== tok || panel.hidden) return;
           panel.setAttribute("data-open", "true");
+          setTimeout(() => {
+            if (panel._csgOpenToken === tok) scrollExpandedPanelIntoView(panel);
+          }, 210);
         });
       });
     } else {
@@ -1767,14 +1825,40 @@ export function renderMarkdownToNodes(mdText) {
       continue;
     }
 
-    /* Ordered list */
-    if (/^\s*\d+\.\s+/.test(line)) {
+    /* Ordered list (Wave 66: merge loose blank-line / indented-subline items into single <ol> + preserve start) */
+    const olStartMatch = line.match(/^\s*(\d+)\.\s+/);
+    if (olStartMatch) {
       const ol = document.createElement("ol");
-      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
-        const li = document.createElement("li");
-        li.innerHTML = renderInlineMarkdown(lines[i].replace(/^\s*\d+\.\s+/, ""), INLINE_NO_STRIP);
-        ol.appendChild(li);
-        i++;
+      const startNum = Number(olStartMatch[1]);
+      if (Number.isInteger(startNum) && startNum !== 1) {
+        ol.setAttribute("start", String(startNum));
+      }
+      let currentLi = null;
+      while (i < lines.length) {
+        if (/^\s*\d+\.\s+/.test(lines[i])) {
+          const li = document.createElement("li");
+          li.innerHTML = renderInlineMarkdown(lines[i].replace(/^\s*\d+\.\s+/, ""), INLINE_NO_STRIP);
+          ol.appendChild(li);
+          currentLi = li;
+          i++;
+          continue;
+        }
+        if (currentLi && /^\s{2,}\S/.test(lines[i]) && !/^\s*```/.test(lines[i])) {
+          const subLine = lines[i].trim();
+          const subHtml = renderInlineMarkdown(subLine.replace(/^[-*+]\s+/, ""), INLINE_NO_STRIP);
+          currentLi.innerHTML += `<br>${subHtml}`;
+          i++;
+          continue;
+        }
+        if (!lines[i].trim()) {
+          let look = i;
+          while (look < lines.length && !lines[look].trim()) look++;
+          if (look < lines.length && /^\s*\d+\.\s+/.test(lines[look])) {
+            i = look;
+            continue;
+          }
+        }
+        break;
       }
       frag.appendChild(ol);
       continue;
@@ -2804,42 +2888,61 @@ export function formatStepRowPresentation(tc) {
       ? obj.arguments
       : ((obj.input && typeof obj.input === "object") ? obj.input : {}));
 
-  const targetPath = obj.path || args.Path || args.path || args.TargetFile || args.AbsolutePath || args.file || "";
+  const targetPath = String(obj.path || args.Path || args.path || args.TargetFile || args.AbsolutePath || args.file || "").trim();
   const targetBase = baseNameOfPath(targetPath);
-  const cmd = redactSecretText(obj.command || args.CommandLine || args.command || args.cmd || obj.summary || "").trim();
-  const query = redactSecretText(args.Query || args.query || args.Pattern || args.pattern || obj.summary || "").trim();
+  const summaryText = redactSecretText(obj.toolSummary || args.toolSummary || obj.summary || obj.label || "").trim();
+  const cmd = redactSecretText(obj.command || args.CommandLine || args.command || args.cmd || summaryText).trim();
+  const query = redactSecretText(args.Query || args.query || args.Pattern || args.pattern || summaryText).trim();
 
   if (lower === "read_board") {
     const lbl = typeof obj.message_count === "number" ? formatBoardReadStatus(obj.message_count, "board") : "Read board";
-    return { icon: STEP_ICON_BOARD_SVG, label: lbl };
+    return { icon: STEP_ICON_BOARD_SVG, label: lbl, filePath: "" };
   }
   if (lower === "post_message") {
-    return { icon: STEP_ICON_BOARD_SVG, label: "Posted to board" };
+    return { icon: STEP_ICON_BOARD_SVG, label: "Posted to board", filePath: "" };
+  }
+  if (lower === "swarm" || lower.startsWith("swarm_")) {
+    return { icon: STEP_ICON_BOARD_SVG, label: summaryText ? `Swarm ${summaryText}` : "Swarm action", filePath: "" };
+  }
+  if (lower === "enter_plan_mode") {
+    return { icon: STEP_ICON_EDIT_SVG, label: summaryText ? `Entered plan mode: ${summaryText}` : "Entered plan mode", filePath: "" };
+  }
+  if (lower === "exit_plan_mode" || lower === "update_plan") {
+    return { icon: STEP_ICON_EDIT_SVG, label: summaryText ? `Updated plan: ${summaryText}` : "Updated plan", filePath: "" };
+  }
+  if (lower === "update_steps" || lower === "update_focus") {
+    return { icon: STEP_ICON_EDIT_SVG, label: summaryText ? `Updated steps: ${summaryText}` : "Updated steps", filePath: "" };
   }
   if (lower === "run_command" || lower === "bash" || lower.includes("terminal") || lower === "command") {
-    const shortCmd = cmd ? (cmd.length > 64 ? `${cmd.slice(0, 61)}...` : cmd) : "command";
-    return { icon: STEP_ICON_TERMINAL_SVG, label: `Ran ${shortCmd}` };
+    const shortCmd = cmd ? (cmd.length > 64 ? `${cmd.slice(0, 61)}...` : cmd) : "";
+    return { icon: STEP_ICON_TERMINAL_SVG, label: shortCmd ? `Ran ${shortCmd}` : "Ran command", filePath: "" };
   }
   if (lower === "read_file" || lower === "view_file" || lower.startsWith("view_file") || lower === "read") {
-    return { icon: STEP_ICON_FILE_SVG, label: targetBase ? `Read ${targetBase}` : "Read file" };
+    return { icon: STEP_ICON_FILE_SVG, label: targetBase ? `Viewed ${targetBase}` : "Viewed file", filePath: targetPath, fileBase: targetBase };
   }
   if (lower === "edit_file" || lower === "write_file" || lower.includes("replace_file") || lower.includes("edit") || lower.includes("write")) {
-    return { icon: STEP_ICON_EDIT_SVG, label: targetBase ? `Edited ${targetBase}` : "Edited file" };
+    return { icon: STEP_ICON_EDIT_SVG, label: targetBase ? `Edited ${targetBase}` : "Edited file", filePath: targetPath, fileBase: targetBase };
   }
-  if (lower.includes("grep") || lower.includes("search") || lower.includes("find")) {
+  if (lower.includes("grep") || lower.includes("search") || lower.includes("find") || lower.includes("list_dir")) {
     const shortQ = query ? (query.length > 56 ? `${query.slice(0, 53)}...` : query) : "workspace";
-    return { icon: STEP_ICON_SEARCH_SVG, label: `Searched ${shortQ}` };
+    return { icon: STEP_ICON_SEARCH_SVG, label: `Searched ${shortQ}`, filePath: "" };
+  }
+  if (lower.includes("browser") || lower.includes("open_url") || lower.includes("read_url")) {
+    return { icon: STEP_ICON_SEARCH_SVG, label: summaryText ? `Browsed ${summaryText}` : "Browsed page", filePath: "" };
+  }
+  if (lower === "schedule" || lower === "manage_task") {
+    return { icon: STEP_ICON_TOOL_SVG, label: summaryText ? `Task: ${summaryText}` : "Managed task", filePath: "" };
   }
   if (lower === "call_mcp_tool" || lower.startsWith("mcp_") || obj.server || args.ServerName || args.server) {
     const srv = String(obj.server || args.ServerName || args.server || "").trim();
     const tName = String(obj.tool_name || args.ToolName || args.tool || (lower === "call_mcp_tool" ? "" : rawName.replace(/^mcp_/, ""))).trim();
-    if (srv && tName) return { icon: STEP_ICON_TOOL_SVG, label: `Called ${srv}/${tName}` };
-    if (tName) return { icon: STEP_ICON_TOOL_SVG, label: `Called ${tName}` };
-    return { icon: STEP_ICON_TOOL_SVG, label: "Called MCP tool" };
+    if (srv && tName) return { icon: STEP_ICON_TOOL_SVG, label: `Called ${srv}/${tName}`, filePath: "" };
+    if (tName) return { icon: STEP_ICON_TOOL_SVG, label: `Called ${tName}`, filePath: "" };
+    return { icon: STEP_ICON_TOOL_SVG, label: "Called MCP tool", filePath: "" };
   }
   const human = rawName.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
-  const detail = targetBase || (obj.summary ? String(obj.summary).slice(0, 64) : "");
-  return { icon: STEP_ICON_TOOL_SVG, label: detail ? `${human} ${detail}` : human };
+  const detail = targetBase || (summaryText ? summaryText.slice(0, 64) : "");
+  return { icon: STEP_ICON_TOOL_SVG, label: detail ? `${human} ${detail}` : human, filePath: targetPath, fileBase: targetBase };
 }
 
 function classifyToolCallCategory(tc) {
@@ -2980,11 +3083,22 @@ function buildNestedToolGroupRow(group, parentStateKey = "") {
       head.type = "button";
       head.setAttribute("aria-expanded", "false");
     }
-    head.className = "csg-worked-for-tool-head flex items-center gap-1 text-muted-foreground min-w-0 w-full text-left bg-transparent border-0" +
+    head.className = "csg-worked-for-tool-head flex items-center gap-1.5 text-muted-foreground min-w-0 w-full text-left bg-transparent border-0" +
       (hasDrawer ? " cursor-pointer hover:text-foreground" : "");
+    const iconHtml = pres.icon ? `<span class="inline-flex shrink-0 items-center opacity-75">${pres.icon}</span>` : "";
+    let labelHtml = `<span class="truncate min-w-0">${escapeHtml(pres.label)}</span>`;
+    if (pres.filePath && pres.fileBase && pres.label.endsWith(pres.fileBase)) {
+      const verb = pres.label.slice(0, pres.label.length - pres.fileBase.length).trim();
+      const fileHref = pres.filePath.startsWith("file://") ? pres.filePath : `file://${pres.filePath}`;
+      labelHtml =
+        `<span class="shrink-0">${escapeHtml(verb)}</span>` +
+        `<a href="${escapeHtml(fileHref)}" data-file-uri="${escapeHtml(fileHref)}" class="csg-file-link inline-pill inline-flex items-center gap-1 rounded px-1 text-link no-underline hover:bg-secondary truncate min-w-0" style="text-decoration:none;color:var(--agy-theme-link,#d8716c);" title="${escapeHtml(pres.filePath)}">` +
+        `<bdi class="context-scope-mention truncate">${escapeHtml(pres.fileBase)}</bdi></a>`;
+    }
     head.innerHTML =
-      `<span class="truncate min-w-0">${escapeHtml(pres.label)}</span>` +
+      `${iconHtml}${labelHtml}` +
       (hasDrawer ? `<span class="inline-flex shrink-0 items-center">${ICON_WORKED_FOR_CHEVRON_SVG}</span>` : "");
+    if (pres.filePath) wireInteractivePills(head);
     rowWrap.appendChild(head);
 
     if (hasDrawer) {
@@ -3256,15 +3370,13 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     return divOuter;
   }
 
-  /* Wave 52: mirror SSR CI Firehose / system message collapse so client hydration never re-expands them */
+  /* Wave 52 + Wave 66: mirror SSR CI Firehose / system message collapse (no ghost agent-response wrapper) */
   const collapsedSys = !turn.error ? getCollapsedSystemLabel(turn, cleanContent || rawTurn?.content || "") : null;
   if (collapsedSys) {
     const turnOuter = document.createElement("div");
     turnOuter.className = "flex flex-col gap-0.5 w-full scroll-mt-4 text-left";
     turnOuter.dataset.stepIndex = String(turn.step_index);
     const row = document.createElement("div");
-    row.setAttribute("data-test" + "id", "agent-response");
-    row.setAttribute("data-quotable", "true");
     const stepList = document.createElement("div");
     stepList.setAttribute("data-step-list", "true");
     row.appendChild(stepList);
@@ -3438,8 +3550,9 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     ? turn.duration_seconds
     : (typeof turn.thinking_seconds === "number" && turn.thinking_seconds > 0 ? turn.thinking_seconds : 0);
 
-  /* Wave 42b + Wave 44: render Edge Uptime, Message from <sender>, and scheduled/system collapsible rows verbatim */
+  /* Wave 42b + Wave 44 + Wave 66: render Edge Uptime, Message from <sender>, and scheduled/system collapsible rows without ghost agent-response */
   if (hasStatusTitle && (!trimmedText || turn.kind === "agent_message") && !turn.error && !hasAttachments) {
+    row.removeAttribute("data-test" + "id");
     const statusBody = [turn.body, trimmedText].filter((s) => s && s.trim()).join("\n\n");
     const stateKey = `${convPrefix}${turn.step_index}:${turn.kind || "status"}`;
     const statusRow = buildWorkedForCollapsible(turn.title.trim(), "", hasTools ? nonThinkingTools : [], stateKey);
@@ -3487,6 +3600,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       isRunning: turn.status === "RUNNING"
     };
     if (isWorkedOnly) {
+      row.removeAttribute("data-test" + "id");
       turnOuter.setAttribute("data-csg-worked-only", "1");
       turnOuter.appendChild(row);
       return turnOuter;

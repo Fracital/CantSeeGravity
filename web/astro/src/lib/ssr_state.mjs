@@ -828,14 +828,35 @@ export function renderSsrMarkdown(rawText) {
       continue;
     }
 
-    /* Ordered list */
-    if (/^\s*\d+\.\s+/.test(line)) {
+    /* Ordered list (Wave 66: merge loose blank-line / indented-subline items into single <ol> + preserve start) */
+    const olStartMatch = line.match(/^\s*(\d+)\.\s+/);
+    if (olStartMatch) {
+      const startNum = Number(olStartMatch[1]);
+      const startAttr = Number.isInteger(startNum) && startNum !== 1 ? ` start="${startNum}"` : "";
       const items = [];
-      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
-        items.push(`<li>${renderSsrInlineMarkdown(lines[i].replace(/^\s*\d+\.\s+/, ""))}</li>`);
-        i++;
+      while (i < lines.length) {
+        if (/^\s*\d+\.\s+/.test(lines[i])) {
+          items.push(renderSsrInlineMarkdown(lines[i].replace(/^\s*\d+\.\s+/, "")));
+          i++;
+          continue;
+        }
+        if (items.length > 0 && /^\s{2,}\S/.test(lines[i]) && !/^\s*```/.test(lines[i])) {
+          const subLine = lines[i].trim().replace(/^[-*+]\s+/, "");
+          items[items.length - 1] += `<br />${renderSsrInlineMarkdown(subLine)}`;
+          i++;
+          continue;
+        }
+        if (!lines[i].trim()) {
+          let look = i;
+          while (look < lines.length && !lines[look].trim()) look++;
+          if (look < lines.length && /^\s*\d+\.\s+/.test(lines[look])) {
+            i = look;
+            continue;
+          }
+        }
+        break;
       }
-      blocks.push(`<ol class="csg-md-ol">${items.join("")}</ol>`);
+      blocks.push(`<ol class="csg-md-ol"${startAttr}>${items.map((x) => `<li>${x}</li>`).join("")}</ol>`);
       continue;
     }
 
@@ -931,6 +952,105 @@ function formatSsrWorkedLabel(groupTurns) {
   return rem > 0 ? `Worked for ${mins}m ${rem}s` : `Worked for ${mins}m`;
 }
 
+const SSR_TOOL_ICON_TERMINAL =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 opacity-75"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H160v400Zm140-40-56-56 103-104-104-104 57-56 160 160-160 160Zm180 0v-80h240v80H480Z"/></svg>';
+const SSR_TOOL_ICON_FILE =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 opacity-75"><path d="M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z"/></svg>';
+const SSR_TOOL_ICON_EDIT =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 opacity-75"><path d="M200-200h57l391-391-57-57-391 391v57Zm-80 80v-170l528-527q12-11 26.5-17t30.5-6q16 0 31 6t26 18l55 56q12 11 17.5 26t5.5 30q0 16-5.5 30.5T817-647L290-120H120Z"/></svg>';
+const SSR_TOOL_ICON_SEARCH =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 opacity-75"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></svg>';
+const SSR_TOOL_ICON_SWARM =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 opacity-75"><path d="M240-400h320v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Z"/></svg>';
+
+function formatSsrToolActionRowHtml(tc) {
+  const obj = typeof tc === "object" && tc ? tc : { name: String(tc || "tool") };
+  const rawName = String(obj.name || obj.tool || "tool").trim();
+  const lower = rawName.toLowerCase();
+  if (/^(?:thinking|thought)$/i.test(lower)) return "";
+  const args = (obj.args && typeof obj.args === "object")
+    ? obj.args
+    : ((obj.arguments && typeof obj.arguments === "object") ? obj.arguments : {});
+  const targetPath = String(obj.path || args.Path || args.path || args.TargetFile || args.AbsolutePath || args.file || "").trim();
+  const targetBase = targetPath ? targetPath.split("/").pop() : "";
+  const summary = String(obj.toolSummary || args.toolSummary || obj.summary || obj.label || "").trim();
+  const cmd = String(obj.command || args.CommandLine || args.command || args.cmd || summary).trim();
+  const query = String(args.Query || args.query || args.Pattern || args.pattern || summary).trim();
+
+  let icon = SSR_TOOL_ICON_FILE;
+  let verb = "";
+  let detail = "";
+  let linkPath = "";
+
+  if (lower === "run_command" || lower === "bash" || lower.includes("terminal") || lower === "command") {
+    icon = SSR_TOOL_ICON_TERMINAL;
+    verb = cmd ? "Ran" : "Ran command";
+    detail = cmd.length > 64 ? `${cmd.slice(0, 61)}...` : cmd;
+  } else if (lower === "read_file" || lower === "view_file" || lower.startsWith("view_file") || lower === "read") {
+    icon = SSR_TOOL_ICON_FILE;
+    verb = targetBase ? "Viewed" : "Viewed file";
+    detail = targetBase;
+    linkPath = targetPath;
+  } else if (lower === "edit_file" || lower === "write_file" || lower.includes("replace_file") || lower.includes("edit") || lower.includes("write")) {
+    icon = SSR_TOOL_ICON_EDIT;
+    verb = targetBase ? "Edited" : "Edited file";
+    detail = targetBase;
+    linkPath = targetPath;
+  } else if (lower.includes("grep") || lower.includes("search") || lower.includes("find") || lower.includes("list_dir")) {
+    icon = SSR_TOOL_ICON_SEARCH;
+    verb = "Searched";
+    detail = query ? (query.length > 56 ? `${query.slice(0, 53)}...` : query) : "workspace";
+  } else if (lower === "enter_plan_mode") {
+    icon = SSR_TOOL_ICON_EDIT;
+    verb = "Entered plan mode";
+    detail = summary;
+  } else if (lower === "exit_plan_mode" || lower === "update_plan") {
+    icon = SSR_TOOL_ICON_EDIT;
+    verb = "Updated plan";
+    detail = summary;
+  } else if (lower === "update_steps" || lower === "update_focus") {
+    icon = SSR_TOOL_ICON_EDIT;
+    verb = "Updated steps";
+    detail = summary;
+  } else if (lower === "read_board") {
+    icon = SSR_TOOL_ICON_SWARM;
+    verb = "Read board";
+  } else if (lower === "post_message") {
+    icon = SSR_TOOL_ICON_SWARM;
+    verb = "Posted to board";
+  } else if (lower === "swarm" || lower.startsWith("swarm_")) {
+    icon = SSR_TOOL_ICON_SWARM;
+    verb = "Swarm";
+    detail = summary || "action";
+  } else if (lower.includes("browser") || lower.includes("open_url") || lower.includes("read_url")) {
+    icon = SSR_TOOL_ICON_SEARCH;
+    verb = "Browsed";
+    detail = summary || "page";
+  } else if (lower === "schedule" || lower === "manage_task") {
+    icon = SSR_TOOL_ICON_TERMINAL;
+    verb = "Managed task";
+    detail = summary;
+  } else {
+    icon = SSR_TOOL_ICON_FILE;
+    verb = rawName.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+    detail = targetBase || summary.slice(0, 64);
+    linkPath = targetPath;
+  }
+
+  let bodyHtml = `<span class="shrink-0">${escapeHtml(verb)}</span>`;
+  if (detail) {
+    if (linkPath) {
+      const href = linkPath.startsWith("file://") ? linkPath : `file://${linkPath}`;
+      bodyHtml +=
+        `<a href="${escapeHtml(href)}" data-file-uri="${escapeHtml(href)}" class="csg-file-link inline-pill inline-flex items-center gap-1 rounded px-1 text-link no-underline hover:bg-secondary truncate min-w-0" style="text-decoration:none;color:var(--agy-theme-link,#d8716c);" title="${escapeHtml(linkPath)}">` +
+        `<bdi class="context-scope-mention truncate">${escapeHtml(detail)}</bdi></a>`;
+    } else {
+      bodyHtml += `<span class="truncate min-w-0 opacity-85">${escapeHtml(detail)}</span>`;
+    }
+  }
+  return `<div class="csg-worked-for-tool-head flex items-center gap-1.5 text-muted-foreground min-w-0">${icon}${bodyHtml}</div>`;
+}
+
 function renderSsrCollapsibleRow(label, bodyHtml, stepIndex, extraAttrs = "") {
   const safeLabel = escapeHtml(label);
   const inner = bodyHtml || `<div class="text-xs text-muted-foreground px-2 py-1">${safeLabel}</div>`;
@@ -961,7 +1081,7 @@ export function renderActiveChatHtml(activeChat) {
     }
     const raw = String(t.text || "").replace(/<!--\s*GOAL_(?:COMPLETE|CANCELLED)\s*-->/gi, "").trim();
 
-    /* Wave 64: group consecutive tool-only turns into ONE verbatim "Worked for Xs" button */
+    /* Wave 64 + Wave 66b: group consecutive tool-only turns into ONE verbatim "Worked for Xs" button with human tool-action rows */
     if (isSsrToolOnlyTurn(t, raw)) {
       const group = [t];
       while (i + 1 < turns.length) {
@@ -980,9 +1100,8 @@ export function renderActiveChatHtml(activeChat) {
       for (const gt of group) {
         const calls = Array.isArray(gt.tool_calls) ? gt.tool_calls : [];
         for (const tc of calls) {
-          const nm = typeof tc === "string" ? tc : String(tc?.name || tc?.tool || "tool");
-          if (/^(?:thinking|thought)$/i.test(nm.trim())) continue;
-          toolRows.push(`<div class="csg-worked-for-tool-head text-muted-foreground truncate">${escapeHtml(nm)}</div>`);
+          const rowHtml = formatSsrToolActionRowHtml(tc);
+          if (rowHtml) toolRows.push(rowHtml);
         }
       }
       out.push(renderSsrCollapsibleRow(label, toolRows.join(""), t.step_index, ' data-csg-worked-only="1"'));
@@ -1003,17 +1122,37 @@ export function renderActiveChatHtml(activeChat) {
 
     if (role === "user") {
       const userHtml = raw ? renderSsrInlineMarkdown(raw).replace(/\n/g, "<br />") : "";
-      const attHtml = hasAtts
-        ? `<div class="flex flex-wrap items-center justify-end gap-1.5" data-testid="user-message-media-scroll">` +
-          t.attachments
+      const attItems = hasAtts
+        ? t.attachments
             .map((a) => {
-              const src = String(a?.url || a?.src || "").trim();
-              if (!src || !/^(?:https?:\/\/|\/)/i.test(src)) return "";
-              return `<span class="csg-att-thumb-btn inline-block"><img class="csg-att-thumb" src="${escapeHtml(src)}" alt="${escapeHtml(a?.filename || "Attachment")}" decoding="async" /></span>`;
+              if (!a) return "";
+              const rawPath = String(a.path || "").trim();
+              const rawUrl = String(a.url || a.src || "").trim();
+              const filename = String(a.filename || a.name || (rawPath ? rawPath.split("/").pop() : "Attachment"));
+              const mime = String(a.mime || a.mimeType || "").toLowerCase();
+              const isImg = mime.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif)$/i.test(filename);
+              let src = rawUrl;
+              if (!src && rawPath) {
+                src = rawPath.startsWith("/") ? `/api/attachments?path=${encodeURIComponent(rawPath)}` : "";
+              }
+              if (src && rawPath && /\/api\/attachments\?path=/i.test(src) && !/%2F/i.test(src)) {
+                const basePrefix = src.split("/api/attachments?")[0];
+                src = `${basePrefix}/api/attachments?path=${encodeURIComponent(rawPath)}`;
+              }
+              if (!isImg || !src || !/^(?:https?:\/\/|\/)/i.test(src)) {
+                return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-secondary text-foreground text-xs" data-testid="user-message-document-chip">${escapeHtml(filename)}</span>`;
+              }
+              const fbUrl = rawPath ? `/api/attachments?path=${encodeURIComponent(rawPath)}` : "";
+              const onErr = fbUrl
+                ? `if(!this.dataset.csgFb){this.dataset.csgFb='1';this.src='${escapeHtml(fbUrl)}';return;}this.parentElement&&this.parentElement.remove();`
+                : `this.parentElement&&this.parentElement.remove();`;
+              return `<span class="csg-att-thumb-btn inline-block"><img class="csg-att-thumb" src="${escapeHtml(src)}" alt="${escapeHtml(filename)}" decoding="async" onerror="${onErr}" /></span>`;
             })
             .filter(Boolean)
-            .join("") +
-          `</div>`
+            .join("")
+        : "";
+      const attHtml = attItems
+        ? `<div class="flex flex-wrap items-center justify-end gap-1.5" data-testid="user-message-media-scroll">${attItems}</div>`
         : "";
       const bubbleHtml = userHtml
         ? `<div class="agy-user-bubble-frame relative min-w-0 max-w-[80%]"><div class="agy-user-bubble relative flex flex-col gap-2 bg-card overflow-hidden whitespace-pre-wrap" data-testid="user-message-bubble">${userHtml}</div></div>`

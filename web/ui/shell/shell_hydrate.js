@@ -739,17 +739,141 @@ function startChristmasSnow() {
   rafId = window.requestAnimationFrame(step);
 }
 
-/* 1:1 port of the real Antigravity WebGL threads ribbon shader from backgrounds.js:709-815 */
+/* 1:1 port of the real Antigravity WebGL threads ribbon shader from backgrounds.js:709-815
+ * with automatic 2D Canvas fallback when WebGL is unavailable or context-lost (#3266) */
+function parseHexRgb01(hex, fallback) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim());
+  if (!m) return fallback;
+  const n = parseInt(m[1], 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+function readThreadsPalette() {
+  let bg = "#0c1f17";
+  let rib = "#e23a3a";
+  let c2 = "#f57c51";
+  try {
+    const cs = window.getComputedStyle(document.documentElement);
+    const vBg = cs.getPropertyValue("--agy-theme-bg").trim();
+    const vRib = cs.getPropertyValue("--agy-theme-ribbon").trim() || cs.getPropertyValue("--agy-theme-accent").trim();
+    if (/^#[0-9a-f]{6}$/i.test(vBg)) bg = vBg;
+    if (/^#[0-9a-f]{6}$/i.test(vRib)) rib = vRib;
+  } catch (_) {}
+  return {
+    bgHex: bg,
+    ribHex: rib,
+    c2Hex: c2,
+    bg: parseHexRgb01(bg, [12 / 255, 31 / 255, 23 / 255]),
+    rib: parseHexRgb01(rib, [226 / 255, 58 / 255, 58 / 255]),
+    c2: parseHexRgb01(c2, [245 / 255, 124 / 255, 81 / 255]),
+  };
+}
+
+function startThreads2DFallback(canvas) {
+  const ctx = canvas.getContext("2d", { alpha: false });
+  if (!ctx) return;
+  canvas.dataset.csgThreadsMode = "2d";
+  let mx = 0.5;
+  let my = 0.5;
+  window.addEventListener("pointermove", (ev) => {
+    mx = ev.clientX / Math.max(1, window.innerWidth);
+    my = ev.clientY / Math.max(1, window.innerHeight);
+  }, { passive: true });
+
+  let w = 1;
+  let h = 1;
+  const resize = () => {
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    w = Math.max(1, Math.round(window.innerWidth * dpr));
+    h = Math.max(1, Math.round(window.innerHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+  };
+  resize();
+  window.addEventListener("resize", resize);
+
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const startMs = performance.now();
+  let rafId = 0;
+  const draw = (now) => {
+    if (document.hidden) {
+      rafId = 0;
+      return;
+    }
+    const t = (now - startMs) * 0.00055;
+    const pal = readThreadsPalette();
+    ctx.fillStyle = pal.bgHex;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.translate(w * 0.5, h * 0.5);
+    ctx.rotate(-0.42);
+    const span = Math.hypot(w, h) * 1.15;
+    const steps = 48;
+    const count = 32;
+    const r0 = Math.round(pal.rib[0] * 255);
+    const g0 = Math.round(pal.rib[1] * 255);
+    const b0 = Math.round(pal.rib[2] * 255);
+    const r1 = Math.round(pal.c2[0] * 255);
+    const g1 = Math.round(pal.c2[1] * 255);
+    const b1 = Math.round(pal.c2[2] * 255);
+
+    for (let i = 0; i < count; i++) {
+      const perc = i / count;
+      const yBase = (perc - 0.5) * h * 0.44;
+      const taper = 1.0 - Math.pow(Math.max(perc, 0.0001), 0.35) * 0.72;
+      const alpha = Math.max(0.06, Math.min(0.85, taper * 0.62));
+      const mix = perc * 0.35;
+      const cr = Math.round(r0 + (r1 - r0) * mix);
+      const cg = Math.round(g0 + (g1 - g0) * mix);
+      const cb = Math.round(b0 + (b1 - b0) * mix);
+      ctx.strokeStyle = `rgba(${cr},${cg},${cb},${alpha.toFixed(3)})`;
+      ctx.lineWidth = Math.max(1, (2.8 - perc * 1.6) * (w / 1440));
+      ctx.beginPath();
+      for (let s = 0; s <= steps; s++) {
+        const u = s / steps;
+        const x = (u - 0.5) * span;
+        const amp = Math.min(1, Math.max(0, (u - 0.04 - perc * 0.4) / 0.5)) * h * 0.22;
+        const wave =
+          Math.sin(u * 4.2 + t * 1.7 + perc * 5.2 + (mx - 0.5) * 0.8) * 0.62 +
+          Math.sin(u * 7.8 - t * 1.1 + perc * 3.1 + (my - 0.5) * 0.6) * 0.38;
+        const y = yBase + wave * amp;
+        if (s === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+    if (!reduced) rafId = window.requestAnimationFrame(draw);
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !reduced && !rafId) rafId = window.requestAnimationFrame(draw);
+  });
+  draw(startMs);
+}
+
 function startThreadsWallpaper() {
   const canvas = document.getElementById("agy-bg-canvas");
-  if (!canvas) return;
+  if (!canvas || canvas.dataset.csgThreadsStarted === "1") return;
+  canvas.dataset.csgThreadsStarted = "1";
+  document.documentElement.classList.add("agy-bg-active", "agy-bg-glass");
   canvas.style.position = "fixed";
   canvas.style.inset = "0";
   canvas.style.width = "100%";
   canvas.style.height = "100%";
   canvas.style.zIndex = "0";
-  const gl = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false });
-  if (!gl) return;
+  canvas.style.opacity = "1";
+  canvas.style.display = "block";
+  canvas.style.visibility = "visible";
+
+  const glOpts = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "low-power" };
+  const gl = canvas.getContext("webgl", glOpts) || canvas.getContext("experimental-webgl", glOpts);
+  if (!gl) {
+    startThreads2DFallback(canvas);
+    return;
+  }
 
   const vertSrc = `
     attribute vec2 a_pos;
@@ -854,13 +978,13 @@ function startThreadsWallpaper() {
           }
         }
         float blur = smoothstep(splitPoint, splitPoint + 0.05, uv.x) * perc;
-        float thickness = mix(0.0042, 0.0012, perc) + 0.0085 * blur;
+        float thickness = mix(0.0052, 0.0018, perc) + 0.009 * blur;
         float d = abs(uv.y - y);
         if (d >= thickness) continue;
 
         float lineCov = 1.0 - smoothstep(0.0, thickness, d);
-        float taper = 1.0 - smoothstep(0.0, 1.0, pow(max(perc, 0.0001), 0.3)) * 0.82;
-        float cov = lineCov * taper * 0.58 * u_param.z;
+        float taper = 1.0 - smoothstep(0.0, 1.0, pow(max(perc, 0.0001), 0.3)) * 0.74;
+        float cov = lineCov * taper * 0.78 * u_param.z;
         vec3 lineCol = mix(u_ribbon, u_c2, perc * 0.35);
         float w = cov * (1.0 - alphaSum);
         accum += lineCol * w;
@@ -886,16 +1010,28 @@ function startThreadsWallpaper() {
 
   const compile = (type, src) => {
     const sh = gl.createShader(type);
+    if (!sh) return null;
     gl.shaderSource(sh, src);
     gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) return null;
     return sh;
   };
+  const vsh = compile(gl.VERTEX_SHADER, vertSrc);
+  const fsh = compile(gl.FRAGMENT_SHADER, fragSrc);
+  if (!vsh || !fsh) {
+    startThreads2DFallback(canvas);
+    return;
+  }
   const prog = gl.createProgram();
-  gl.attachShader(prog, compile(gl.VERTEX_SHADER, vertSrc));
-  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fragSrc));
+  gl.attachShader(prog, vsh);
+  gl.attachShader(prog, fsh);
   gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    startThreads2DFallback(canvas);
+    return;
+  }
   gl.useProgram(prog);
+  canvas.dataset.csgThreadsMode = "webgl";
 
   const buf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -913,10 +1049,15 @@ function startThreadsWallpaper() {
   const uRib = gl.getUniformLocation(prog, "u_ribbon");
   const uParam = gl.getUniformLocation(prog, "u_param");
 
-  /* Christmas palette: bg #0c1f17, ribbon #e23a3a, warm secondary #f57c51 */
-  gl.uniform3f(uBg, 12 / 255, 31 / 255, 23 / 255);
-  gl.uniform3f(uRib, 226 / 255, 58 / 255, 58 / 255);
-  gl.uniform3f(uC2, 245 / 255, 124 / 255, 81 / 255);
+  const syncPaletteUniforms = () => {
+    const pal = readThreadsPalette();
+    gl.uniform3f(uBg, pal.bg[0], pal.bg[1], pal.bg[2]);
+    gl.uniform3f(uRib, pal.rib[0], pal.rib[1], pal.rib[2]);
+    gl.uniform3f(uC2, pal.c2[0], pal.c2[1], pal.c2[2]);
+  };
+  syncPaletteUniforms();
+  window.addEventListener("csg:preferences-synced", syncPaletteUniforms);
+  window.addEventListener("csg:theme-changed", syncPaletteUniforms);
   gl.uniform3f(uParam, 1.05, 0.6, 1.0);
   gl.uniform1f(uPtr, 0.35);
 
@@ -941,11 +1082,19 @@ function startThreadsWallpaper() {
   resize();
   window.addEventListener("resize", resize);
 
+  canvas.addEventListener("webglcontextlost", (ev) => {
+    ev.preventDefault();
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    delete canvas.dataset.csgThreadsStarted;
+    startThreadsWallpaper();
+  });
+
   const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const startMs = performance.now();
   let rafId = 0;
   const draw = (now) => {
-    if (document.hidden) {
+    if (document.hidden || gl.isContextLost()) {
       rafId = 0;
       return;
     }
@@ -1122,12 +1271,47 @@ export function hydrateShell() {
     window.setTimeout(deferFx, 0);
   }
 
+  const mobileSidebarMedia =
+    typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 767px)") : null;
+  let desktopSidebarCollapsed = body.dataset.sidebarCollapsed === "true";
   const sidebarToggle = document.getElementById("sidebar-toggle");
+  const syncResponsiveSidebar = () => {
+    const isMobile = Boolean(mobileSidebarMedia ? mobileSidebarMedia.matches : window.innerWidth < 768);
+    if (isMobile) {
+      if (body.dataset.sidebarOpen !== "true") {
+        body.dataset.sidebarCollapsed = "true";
+        body.dataset.sidebarOpen = "false";
+        if (sidebarToggle) sidebarToggle.setAttribute("aria-expanded", "false");
+      }
+    } else {
+      delete body.dataset.sidebarOpen;
+      body.dataset.sidebarCollapsed = desktopSidebarCollapsed ? "true" : "false";
+      if (sidebarToggle) sidebarToggle.setAttribute("aria-expanded", desktopSidebarCollapsed ? "false" : "true");
+    }
+  };
+  if (mobileSidebarMedia) {
+    if (typeof mobileSidebarMedia.addEventListener === "function") {
+      mobileSidebarMedia.addEventListener("change", syncResponsiveSidebar);
+    } else if (typeof mobileSidebarMedia.addListener === "function") {
+      mobileSidebarMedia.addListener(syncResponsiveSidebar);
+    }
+  }
+  window.addEventListener("resize", syncResponsiveSidebar, { passive: true });
+  syncResponsiveSidebar();
   if (sidebarToggle) {
     sidebarToggle.addEventListener("click", () => {
-      const collapsed = body.dataset.sidebarCollapsed === "true";
-      body.dataset.sidebarCollapsed = collapsed ? "false" : "true";
-      sidebarToggle.setAttribute("aria-expanded", collapsed ? "true" : "false");
+      const isMobile = Boolean(mobileSidebarMedia ? mobileSidebarMedia.matches : window.innerWidth < 768);
+      if (isMobile) {
+        const nextOpen = body.dataset.sidebarOpen !== "true";
+        body.dataset.sidebarOpen = nextOpen ? "true" : "false";
+        body.dataset.sidebarCollapsed = nextOpen ? "false" : "true";
+        sidebarToggle.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+      } else {
+        const collapsed = body.dataset.sidebarCollapsed === "true";
+        desktopSidebarCollapsed = !collapsed;
+        body.dataset.sidebarCollapsed = desktopSidebarCollapsed ? "true" : "false";
+        sidebarToggle.setAttribute("aria-expanded", desktopSidebarCollapsed ? "false" : "true");
+      }
       notifyCore(SHELL_EVENTS.toggleSidebar, body.dataset.sidebarCollapsed);
     });
   }
@@ -2692,6 +2876,26 @@ function setupShellDropdownsAndProjects() {
       .replace(/\n/g, "<br />");
   };
 
+  let chatSbwObserved = false;
+  const syncChatScrollbarCompensation = () => {
+    const slot = document.getElementById("csg-slot-chat");
+    if (!slot) return;
+    const sbw = Math.max(0, Math.round(slot.offsetWidth - slot.clientWidth));
+    slot.style.setProperty("--csg-chat-sbw", `${sbw}px`);
+  };
+  const observeChatScrollbarCompensation = () => {
+    if (chatSbwObserved) return;
+    const slot = document.getElementById("csg-slot-chat");
+    if (!slot) return;
+    chatSbwObserved = true;
+    syncChatScrollbarCompensation();
+    if (typeof ResizeObserver === "function") {
+      const ro = new ResizeObserver(syncChatScrollbarCompensation);
+      ro.observe(slot);
+    }
+    window.addEventListener("resize", syncChatScrollbarCompensation, { passive: true });
+  };
+
   const ensureChatThreadContainer = () => {
     if (!document.querySelector('link[data-csg-chat-css="1"]')) {
       const link = document.createElement("link");
@@ -2714,6 +2918,12 @@ function setupShellDropdownsAndProjects() {
       thread = document.createElement("div");
       thread.className = "csg-live-chat-thread";
       chatSlot.appendChild(thread);
+    }
+    observeChatScrollbarCompensation();
+    if (typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(syncChatScrollbarCompensation);
+    } else {
+      syncChatScrollbarCompensation();
     }
     return thread;
   };
@@ -3835,6 +4045,9 @@ function setupShellDropdownsAndProjects() {
         if (targetId !== activeConversationId) return;
         rememberConvMeta([data]);
         syncActiveBreadcrumbFromCache(targetId);
+        if (typeof ensureActiveTabInStrip === "function") {
+          ensureActiveTabInStrip(targetId, data.title || convMetaCache.get(targetId)?.title || "");
+        }
       })
       .catch(() => {});
   };
@@ -4160,23 +4373,36 @@ function setupShellDropdownsAndProjects() {
 
   const ensureActiveTabInStrip = (cid, optTitle = "") => {
     const strip = document.querySelector("#agy-browser-tabstrip .agy-tabstrip-tabs") || document.getElementById("agy-tabstrip-tabs");
-    if (!strip || !cid) return;
+    const targetCid = String(cid || "").trim();
+    if (!strip || !targetCid) return;
     let matched = false;
+    const meta = convMetaCache.get(targetCid) || {};
+    const resolvedTitle = String(optTitle || meta.title || "").trim();
     for (const tab of strip.querySelectorAll(".agy-tab")) {
-      const match = tab.getAttribute("data-conversation-id") === cid;
-      if (match) matched = true;
+      const tabCid = String(tab.getAttribute("data-conversation-id") || "").trim();
+      const match = tabCid === targetCid;
+      if (match) {
+        matched = true;
+        if (resolvedTitle && resolvedTitle !== "Conversation") {
+          const titleSpan = tab.querySelector(".agy-tab-title");
+          const curTxt = titleSpan ? titleSpan.textContent.trim() : "";
+          if (titleSpan && (!curTxt || curTxt === "Conversation" || curTxt === targetCid.slice(0, 8))) {
+            titleSpan.textContent = resolvedTitle;
+            tab.title = resolvedTitle;
+          }
+        }
+      }
       tab.setAttribute("data-active", match ? "1" : "0");
       tab.setAttribute("aria-selected", match ? "true" : "false");
     }
     if (!matched) {
-      const meta = convMetaCache.get(cid) || {};
-      const title = String(optTitle || meta.title || cid.slice(0, 8)).trim();
+      const title = resolvedTitle || targetCid.slice(0, 8);
       const tabEl = document.createElement("div");
-      tabEl.id = `pinned-tab-${cid}`;
+      tabEl.id = `pinned-tab-${targetCid}`;
       tabEl.className = "agy-tab";
       tabEl.setAttribute("role", "tab");
       tabEl.setAttribute("tabindex", "0");
-      tabEl.setAttribute("data-conversation-id", cid);
+      tabEl.setAttribute("data-conversation-id", targetCid);
       tabEl.setAttribute("data-pinned", "0");
       tabEl.setAttribute("data-active", "1");
       tabEl.setAttribute("aria-selected", "true");
@@ -4186,12 +4412,12 @@ function setupShellDropdownsAndProjects() {
         `<button type="button" class="agy-tab-close" aria-label="Close tab"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.75 2.75l6.5 6.5M9.25 2.75l-6.5 6.5" /></svg></button>`;
       strip.appendChild(tabEl);
       if (typeof bindTabInteractions === "function") {
-        bindTabInteractions(tabEl, strip, cid, title);
+        bindTabInteractions(tabEl, strip, targetCid, title);
       }
     }
   };
 
-  const openDevboxConversation = (cid, optTitle = "", optProject = "") => {
+  const openDevboxConversation = (cid, optTitle = "", optProject = "", opts = {}) => {
     if (!cid) return;
     if (activeConversationId && activeConversationId !== cid && window.CSGChatStore && typeof window.CSGChatStore.saveScrollState === "function") {
       window.CSGChatStore.saveScrollState(activeConversationId, document.getElementById("csg-slot-chat"));
@@ -4205,9 +4431,17 @@ function setupShellDropdownsAndProjects() {
     activeConversationId = cid;
     activeLastSeq = 0;
     persistActiveConversation(cid);
-    try {
-      window.history.replaceState(null, "", "/?c=" + encodeURIComponent(cid));
-    } catch (_) {}
+    if (!opts.fromPopstate) {
+      try {
+        const curPath = window.location.pathname || "/";
+        const targetUrl = "/?c=" + encodeURIComponent(cid);
+        if (curPath.startsWith("/plugins") || curPath.startsWith("/automations")) {
+          window.history.pushState({ csgView: "chat", cid }, "", targetUrl);
+        } else {
+          window.history.replaceState({ csgView: "chat", cid }, "", targetUrl);
+        }
+      } catch (_) {}
+    }
 
     const meta = convMetaCache.get(cid) || {};
     const tabTitle = optTitle || meta.title || document.querySelector(`#agy-browser-tabstrip .agy-tab[data-conversation-id="${CSS.escape(cid)}"] .agy-tab-title`)?.textContent?.trim() || "Conversation";
@@ -4701,13 +4935,64 @@ function setupShellDropdownsAndProjects() {
   });
 
   let resumedInitialConv = false;
+  const parseShellRoute = (pathname, search) => {
+    const p = String(pathname || window.location.pathname || "/").replace(/\/+$/, "") || "/";
+    if (p === "/plugins" || p.startsWith("/plugins/")) {
+      const rawSlug = p.length > "/plugins".length ? p.slice("/plugins/".length) : "";
+      let slug = rawSlug;
+      try { slug = decodeURIComponent(rawSlug); } catch (_) {}
+      return { view: "plugins", slug: slug.trim(), cid: "" };
+    }
+    if (p === "/automations" || p.startsWith("/automations/")) {
+      return { view: "automations", slug: "", cid: "" };
+    }
+    if (p.startsWith("/c/")) {
+      let cid = p.slice(3);
+      try { cid = decodeURIComponent(cid); } catch (_) {}
+      return { view: "chat", slug: "", cid: cid.trim() };
+    }
+    try {
+      const qs = new URLSearchParams(search != null ? search : window.location.search);
+      const cid = String(qs.get("c") || "").trim();
+      if (cid) return { view: "chat", slug: "", cid };
+    } catch (_) {}
+    return { view: "home", slug: "", cid: "" };
+  };
+
+  const syncUrlForView = (view, opts = {}) => {
+    if (opts && opts.fromPopstate) return;
+    try {
+      if (window.location.protocol !== "http:" && window.location.protocol !== "https:") return;
+      let nextUrl = "/";
+      if (view === "plugins") {
+        const slug = String(opts?.slug || "").trim();
+        nextUrl = slug ? `/plugins/${encodeURIComponent(slug)}` : "/plugins";
+      } else if (view === "automations") {
+        nextUrl = "/automations";
+      } else if (view === "chat") {
+        const cid = String(opts?.cid || activeConversationId || "").trim();
+        nextUrl = cid ? `/?c=${encodeURIComponent(cid)}` : "/";
+      }
+      const curUrl = `${window.location.pathname}${window.location.search}`;
+      if (curUrl === nextUrl) return;
+      const state = { csgView: view, slug: opts?.slug || "", cid: opts?.cid || "" };
+      if (opts && opts.replace) {
+        window.history.replaceState(state, "", nextUrl);
+      } else {
+        window.history.pushState(state, "", nextUrl);
+      }
+    } catch (_) {}
+  };
+
   const maybeResumeActiveConversation = () => {
     if (resumedInitialConv || activeConversationId) return;
-    let targetId = "";
-    try {
-      const u = new URL(window.location.href);
-      targetId = u.searchParams.get("c") || "";
-    } catch (_) {}
+    const route = parseShellRoute();
+    const curDest = document.body.dataset.csgDestination;
+    if (route.view === "plugins" || route.view === "automations" || curDest === "Plugins" || curDest === "Automations") {
+      resumedInitialConv = true;
+      return;
+    }
+    let targetId = route.cid || "";
     if (!targetId) targetId = readLastConvCookie();
     if (!targetId) {
       try { targetId = window.localStorage.getItem("csg_active_conversation_id") || ""; } catch (_) {}
@@ -5207,7 +5492,10 @@ function setupShellDropdownsAndProjects() {
     const host = document.getElementById("csg-plugins-view");
     if (host) host.classList.add("hidden");
   };
-  window.addEventListener("csg:new-conversation", () => setActiveMainView("home"));
+  window.addEventListener("csg:new-conversation", () => {
+    setActiveMainView("home");
+    syncUrlForView("home");
+  });
   window.addEventListener("csg:open-conversation", () => setActiveMainView("chat"));
 
   let pluginsCatalogPromise = null;
@@ -5238,7 +5526,9 @@ function setupShellDropdownsAndProjects() {
     window.setTimeout(() => ensurePluginsCatalog(), 300);
   }
 
-  const openPluginsAndSkillsView = () => {
+  const openPluginsAndSkillsView = (opts = {}) => {
+    const slug = String(opts?.slug || "").trim();
+    syncUrlForView("plugins", { fromPopstate: Boolean(opts?.fromPopstate), slug });
     const homeMain = document.getElementById("agy-home");
     if (homeMain) {
       let host = document.getElementById("csg-plugins-view");
@@ -5249,13 +5539,17 @@ function setupShellDropdownsAndProjects() {
         host.style.cssText = "flex:1 1 0%;min-height:0;width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;";
         homeMain.appendChild(host);
       }
+      host.dataset.csgPluginSlug = slug;
       setActiveMainView("plugins");
       host.style.display = "flex";
       const tryMountMcp = (mod) => {
         const api = window.CSGPluginsMarketplace || (mod && (mod.CSGPluginsMarketplace || mod));
         if (api && typeof api.mount === "function") {
           if (document.body.dataset.csgDestination === "Plugins") {
-            api.mount(host, { apiBase: ENV_API_BASE });
+            api.mount(host, { apiBase: ENV_API_BASE, slug });
+            if (slug) {
+              window.dispatchEvent(new CustomEvent("csg:plugin-route", { detail: { slug } }));
+            }
           }
           return true;
         }
@@ -5290,7 +5584,8 @@ function setupShellDropdownsAndProjects() {
 
   /* Automations 1:1 full-pane mount (#1900 item 2, #1929 dedicated host, #1943, #1981, #2018 item 2) */
   let automationsMountInFlight = false;
-  const openAutomationsView = () => {
+  const openAutomationsView = (opts = {}) => {
+    syncUrlForView("automations", { fromPopstate: Boolean(opts?.fromPopstate) });
     const homeMain = document.getElementById("agy-home");
     if (!homeMain) return;
     let host = document.getElementById("csg-automations-view");
@@ -5625,15 +5920,16 @@ function setupShellDropdownsAndProjects() {
     const pinnedIds = new Set(orderedIds);
     const currentCid = activeConversationId || getInitialConversationId();
 
-    /* Reconcile: remove any unpinned/placeholder tab not in the pinned set, preserving active transient tab (#1681, #3193) */
+    /* Reconcile: remove any unpinned/placeholder tab not in the pinned set, preserving active transient tab (#1681, #3193, #3253) */
     for (const existing of Array.from(strip.querySelectorAll(".agy-tab"))) {
-      const ecid = existing.getAttribute("data-conversation-id") || "";
+      const ecid = String(existing.getAttribute("data-conversation-id") || "").trim();
       if (!ecid) {
         existing.remove();
         continue;
       }
       if (!pinnedIds.has(ecid)) {
-        if (currentCid && ecid === currentCid && existing.getAttribute("data-pinned") === "0") {
+        if (currentCid && ecid === currentCid) {
+          existing.setAttribute("data-pinned", "0");
           existing.setAttribute("data-active", "1");
           existing.setAttribute("aria-selected", "true");
         } else {
@@ -5719,6 +6015,9 @@ function setupShellDropdownsAndProjects() {
         }
       }
       bindTabInteractions(tabEl, strip, cid, title);
+    }
+    if (currentCid && !pinnedIds.has(currentCid) && (document.body.dataset.csgDestination === "Conversation" || Boolean(getInitialConversationId()))) {
+      ensureActiveTabInStrip(currentCid, convMetaCache.get(currentCid)?.title || "");
     }
   };
 
@@ -5889,7 +6188,9 @@ function setupShellDropdownsAndProjects() {
         })
       );
     }
-    if (ssrState.activeConversationId) {
+    const ssrBootRoute = parseShellRoute();
+    const isSpecialPageRoute = ssrBootRoute.view === "plugins" || ssrBootRoute.view === "automations";
+    if (ssrState.activeConversationId && !isSpecialPageRoute) {
       const chatSlot = document.getElementById("csg-slot-chat");
       const ssrTurns = Array.isArray(ssrState.active_chat?.turns) ? ssrState.active_chat.turns : [];
       if (chatSlot && (ssrTurns.length > 0 || chatSlot.querySelector(".csg-live-chat-thread"))) {
@@ -5924,6 +6225,12 @@ function setupShellDropdownsAndProjects() {
         if (hasSsrPreRendered) {
           /* Wave 61 (#3106): zero-flash in-place SSR hydration, NEVER wipe or replaceChildren() */
           hydrateSsrThreadInPlace(chatSlot, ssrThread, ssrCid);
+          observeChatScrollbarCompensation();
+          if (typeof window.requestAnimationFrame === "function") {
+            window.requestAnimationFrame(syncChatScrollbarCompensation);
+          } else {
+            syncChatScrollbarCompensation();
+          }
           const lastSeq = Number(ssrState.active_chat?.last_seq || activeLastSeq || 0);
           if (lastSeq > activeLastSeq) activeLastSeq = lastSeq;
           if (ssrTurns.length > 0) {
@@ -7736,6 +8043,29 @@ function setupShellDropdownsAndProjects() {
       ev.preventDefault();
       openPluginsAndSkillsView();
     });
+  }
+
+  /* Wave 66b (#3266): URL routing for /plugins, /plugins/<slug>, /automations, and popstate */
+  window.addEventListener("popstate", () => {
+    const route = parseShellRoute();
+    if (route.view === "plugins") {
+      openPluginsAndSkillsView({ fromPopstate: true, slug: route.slug });
+    } else if (route.view === "automations") {
+      openAutomationsView({ fromPopstate: true });
+    } else if (route.view === "chat" && route.cid) {
+      openDevboxConversation(route.cid, "", "", { fromPopstate: true });
+    } else {
+      activeConversationId = "";
+      setActiveMainView("home");
+    }
+  });
+  const bootRoute = parseShellRoute();
+  if (bootRoute.view === "plugins" || document.body.dataset.csgDestination === "Plugins") {
+    resumedInitialConv = true;
+    openPluginsAndSkillsView({ fromPopstate: true, slug: bootRoute.slug });
+  } else if (bootRoute.view === "automations" || document.body.dataset.csgDestination === "Automations") {
+    resumedInitialConv = true;
+    openAutomationsView({ fromPopstate: true });
   }
 
   /* 9. Project, Branch, and Remote Host Switchers in NewRun Composer Bar (#1535 A.1) */

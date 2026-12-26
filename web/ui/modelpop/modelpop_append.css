@@ -13,6 +13,18 @@
   line-height: 16px !important;
   gap: 4px;
   border-radius: 9999px;
+  border: 0 !important;
+  border-color: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+[data-testid="model-selector-trigger"]:focus,
+[data-testid="model-selector-trigger"]:focus-visible {
+  border: 0 !important;
+  border-color: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 .csg-modelpop-live.csg-modelpop-layer {
@@ -152,4 +164,76 @@
   bottom: 0;
   right: -12px;
   width: 16px;
+}
+
+.csg-usage-flyout.csg-modelpop-live {
+  min-width: 248px;
+  max-width: min(320px, calc(100vw - 24px));
+}
+
+.csg-modelpop-live .csg-usage-status {
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.csg-modelpop-live .csg-usage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 8px 6px 8px;
+}
+
+.csg-modelpop-live .csg-usage-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.csg-modelpop-live .csg-usage-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.csg-modelpop-live .csg-usage-label {
+  font-weight: 450;
+  color: var(--agy-theme-fg, var(--foreground, #ffffff));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.csg-modelpop-live .csg-usage-pct {
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--secondary-foreground, #bcbdc6);
+  flex-shrink: 0;
+}
+
+.csg-modelpop-live .csg-usage-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.csg-modelpop-live .csg-usage-fill {
+  height: 100%;
+  border-radius: 9999px;
+  transition: width 180ms ease;
+}
+
+.csg-modelpop-live .csg-usage-bar-green { background: #34d399; }
+.csg-modelpop-live .csg-usage-bar-amber { background: #fbbf24; }
+.csg-modelpop-live .csg-usage-bar-red { background: #f87171; }
+
+.csg-modelpop-live .csg-usage-reset {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--muted-foreground, #87888f);
 }

@@ -324,14 +324,27 @@ int csg_build_request(
         }
 
         case CSG_PROVIDER_ANTHROPIC: {
-            const char *base = (ctx && has_nonempty(ctx->base_url_override))
-                ? ctx->base_url_override
-                : spec->default_base_url;
+            const char *base = spec->default_base_url;
+            if (ctx && has_nonempty(ctx->base_url_override)) {
+                const char *ov = ctx->base_url_override;
+                if (strncmp(ov, "https://", 8u) != 0 && strncmp(ov, "http://", 7u) != 0) {
+                    return -1;
+                }
+                for (size_t i = 0u; ov[i] != '\0'; ++i) {
+                    if ((unsigned char)ov[i] <= 0x20u || (unsigned char)ov[i] == 0x7fu) {
+                        return -1;
+                    }
+                }
+                base = ov;
+            }
             size_t blen = strlen(base);
             while (blen > 0u && base[blen - 1u] == '/') {
                 --blen;
             }
-            snprintf(out->url, sizeof(out->url), "%.*s%s", (int)blen, base, spec->messages_path);
+            int ulen = snprintf(out->url, sizeof(out->url), "%.*s%s", (int)blen, base, spec->messages_path);
+            if (ulen <= 0 || (size_t)ulen >= sizeof(out->url)) {
+                return -1;
+            }
             const char *token = has_nonempty(api_key) ? api_key : access_token;
             append_header(&out->headers, "Content-Type", "application/json");
             append_header(&out->headers, "Accept", is_stream ? "text/event-stream" : "application/json");
@@ -345,14 +358,27 @@ int csg_build_request(
         case CSG_PROVIDER_OPENAI:
         case CSG_PROVIDER_OPENROUTER:
         case CSG_PROVIDER_CUSTOM_OPENAI: {
-            const char *base = (ctx && has_nonempty(ctx->base_url_override))
-                ? ctx->base_url_override
-                : spec->default_base_url;
+            const char *base = spec->default_base_url;
+            if (ctx && has_nonempty(ctx->base_url_override)) {
+                const char *ov = ctx->base_url_override;
+                if (strncmp(ov, "https://", 8u) != 0 && strncmp(ov, "http://", 7u) != 0) {
+                    return -1;
+                }
+                for (size_t i = 0u; ov[i] != '\0'; ++i) {
+                    if ((unsigned char)ov[i] <= 0x20u || (unsigned char)ov[i] == 0x7fu) {
+                        return -1;
+                    }
+                }
+                base = ov;
+            }
             size_t blen = strlen(base);
             while (blen > 0u && base[blen - 1u] == '/') {
                 --blen;
             }
-            snprintf(out->url, sizeof(out->url), "%.*s%s", (int)blen, base, spec->messages_path);
+            int ulen = snprintf(out->url, sizeof(out->url), "%.*s%s", (int)blen, base, spec->messages_path);
+            if (ulen <= 0 || (size_t)ulen >= sizeof(out->url)) {
+                return -1;
+            }
             const char *token = has_nonempty(api_key) ? api_key : access_token;
             append_header(&out->headers, "Content-Type", "application/json");
             append_header(&out->headers, "Accept", is_stream ? "text/event-stream" : "application/json");

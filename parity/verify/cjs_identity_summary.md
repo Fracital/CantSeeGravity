@@ -34,7 +34,7 @@ Verdicts: identical=43, differing=0, missing=0
 | kali | @ui-kali | 41 | 41 | 0 / 0 | 0 / 12 | 0 / 0 / 0 | 0 | identical |
 | mcp | @ui-mcp | 137 | 137 | 0 / 0 | 0 / 35 | 0 / 0 / 0 | 0 | identical |
 | menus | @ui-menus | 128 | 133 | 0 / 0 | 0 / 52 | 0 / 0 / 0 | 0 | identical |
-| modelpop | @ui-modelpop | 67 | 84 | 0 / 0 | 0 / 26 | 0 / 0 / 0 | 0.01 | identical |
+| modelpop | @ui-modelpop | 67 | 91 | 0 / 0 | 0 / 26 | 0 / 0 / 0 | 0.01 | identical |
 | mods | @ui-mods | 49 | 49 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
 | mods-port | @mods-port | 30 | 30 | 0 / 0 | 0 / 12 | 0 / 0 / 0 | 0 | identical |
 | motion | @ui-motion | 5 | 5 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |

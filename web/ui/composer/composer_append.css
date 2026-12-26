@@ -620,6 +620,34 @@ body {
   cursor: not-allowed !important;
 }
 
+/* Wave 66b: first-paint model-selector-trigger metrics and borderless focus state */
+[data-testid="model-selector-trigger"] {
+  height: 28px;
+  min-height: 28px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  padding: 0 12px 0 8px !important;
+  border-color: transparent !important;
+  outline: none !important;
+}
+
+[data-testid="model-selector-trigger"]:focus,
+[data-testid="model-selector-trigger"]:focus-visible,
+[data-testid="model-selector-trigger"]:hover {
+  border-color: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Keep composer snow and frost canvases stable without opacity/transition flicker */
+#csg-snow-canvas,
+#csg-frost-canvas {
+  opacity: 1 !important;
+  transition: none !important;
+  pointer-events: none;
+}
+
 /* Queued Messages & Error Banner use verbatim Antigravity Tailwind classes from
    compiled_tailwind.css / live.css (main.js:6270-6272, 17667, 20431, 20940-20956). */
 [role="region"][hidden],

@@ -138,6 +138,161 @@ function renderCollapsibleWrap(key, expanded, innerHtml) {
   );
 }
 
+let cachedOverviewUsageData = null;
+let cachedOverviewUsageAt = 0;
+let inFlightOverviewUsage = null;
+
+function readSsrOverviewState(conversationId) {
+  let ssr = null;
+  try {
+    if (typeof window !== "undefined" && window.__CSG_SSR_STATE__ && typeof window.__CSG_SSR_STATE__ === "object") {
+      ssr = window.__CSG_SSR_STATE__;
+    } else if (typeof document !== "undefined" && typeof document.getElementById === "function") {
+      const el = document.getElementById("__CSG_SSR_STATE__");
+      if (el && el.textContent) {
+        ssr = JSON.parse(el.textContent);
+      }
+    }
+  } catch {}
+  if (!ssr || typeof ssr !== "object") return null;
+  const ov = ssr.overview;
+  if (!ov || typeof ov !== "object") return null;
+  const ovCid = String(ov.conversation_id || ov.conversationId || ov.id || ssr.conversation_id || ssr.active_conversation_id || "");
+  if (conversationId && ovCid && ovCid !== conversationId) return null;
+  return ov;
+}
+
+function applyOverviewPayload(state, data) {
+  if (!state || !data || typeof data !== "object") return false;
+  if (data.review) state.review = data.review;
+  else if (typeof data.review_added === "number" || typeof data.review_removed === "number") {
+    state.review = { added: data.review_added || 0, removed: data.review_removed || 0 };
+  }
+  if (Array.isArray(data.plugins)) state.plugins = data.plugins;
+  if (Array.isArray(data.subagents)) {
+    state.subagents = data.subagents;
+  } else if (data.subagents && Array.isArray(data.subagents.items)) {
+    state.subagents = data.subagents.items;
+    if (typeof data.subagents.total === "number") state.subagentsTotal = data.subagents.total;
+  }
+  if (typeof data.subagents_total === "number") state.subagentsTotal = data.subagents_total;
+  if (Array.isArray(data.background_tasks)) {
+    state.backgroundTasks = data.background_tasks;
+  } else if (data.backgroundTasks && Array.isArray(data.backgroundTasks.items)) {
+    state.backgroundTasks = data.backgroundTasks.items;
+    if (typeof data.backgroundTasks.total === "number") state.backgroundTasksTotal = data.backgroundTasks.total;
+  }
+  if (typeof data.background_tasks_count === "number") state.backgroundTasksTotal = data.background_tasks_count;
+  if (typeof data.background_tasks_total === "number") state.backgroundTasksTotal = data.background_tasks_total;
+  if (Array.isArray(data.goals)) {
+    state.goals = data.goals;
+  } else if (data.goals && Array.isArray(data.goals.items)) {
+    state.goals = data.goals.items;
+    if (typeof data.goals.total === "number") state.goalsTotal = data.goals.total;
+  }
+  if (typeof data.active_goals_count === "number" && state.goalsTotal === null) state.goalsTotal = data.active_goals_count;
+  if (typeof data.goals_total === "number") state.goalsTotal = data.goals_total;
+  if (Array.isArray(data.artifacts)) {
+    state.artifacts = data.artifacts;
+  } else if (data.artifacts && Array.isArray(data.artifacts.items)) {
+    state.artifacts = data.artifacts.items;
+    if (typeof data.artifacts.total === "number") state.artifactsTotal = data.artifacts.total;
+  }
+  if (typeof data.artifacts_count === "number") state.artifactsTotal = data.artifacts_count;
+  if (typeof data.artifacts_total === "number") state.artifactsTotal = data.artifacts_total;
+  return true;
+}
+
+function renderUsageRingCellHtml(val) {
+  let pct = null;
+  if (typeof val === "number" && Number.isFinite(val)) {
+    pct = Math.max(0, Math.min(100, Math.round(val > 0 && val < 1 ? val * 100 : val)));
+  } else if (val && typeof val === "object") {
+    const raw = val.remainingFraction != null ? val.remainingFraction * 100
+      : (val.remaining_pct != null ? val.remaining_pct : val.pct);
+    if (typeof raw === "number" && Number.isFinite(raw)) {
+      pct = Math.max(0, Math.min(100, Math.round(raw)));
+    }
+  }
+  if (pct === null) {
+    return '<span class="agy-usage-cell tabular-nums"><span class="agy-usage-pct agy-usage-pct-muted" style="opacity: 0.55;">--</span></span>';
+  }
+  const r = 13;
+  const c = 2 * Math.PI * r;
+  const offset = c * (1 - pct / 100);
+  const cls = pct < 10 ? "agy-usage-ring-red" : (pct < 25 ? "agy-usage-ring-yellow" : "agy-usage-ring-green");
+  const pctCls = pct <= 20 ? "agy-usage-pct agy-usage-pct-warn" : "agy-usage-pct agy-usage-pct-muted";
+  return (
+    '<span class="agy-usage-cell tabular-nums">' +
+    `<span class="agy-usage-ring"><svg viewBox="0 0 32 32" width="14" height="14" aria-hidden="true">` +
+    '<circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-opacity="0.32" stroke-width="3.2"></circle>' +
+    `<circle cx="16" cy="16" r="13" fill="none" class="${cls}" stroke-width="4" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}" transform="rotate(-90 16 16)"></circle></svg></span>` +
+    `<span class="${pctCls}">${pct}%</span>` +
+    "</span>"
+  );
+}
+
+export function renderUsageMatrixFallbackHtml(data) {
+  if (!data || typeof data !== "object") {
+    return '<div class="agy-menu-usage-loading">Usage unavailable</div>';
+  }
+  const agyList = Array.isArray(data.antigravity) ? data.antigravity : [];
+  const provList = Array.isArray(data.providers) ? data.providers : [];
+  const legacyQuotas = Array.isArray(data.quotas) ? data.quotas : (Array.isArray(data.models) ? data.models : []);
+  const parts = [];
+  if (agyList.length > 0) {
+    parts.push(
+      '<div class="agy-usage-section-head agy-usage-cols-4">' +
+      '<span class="agy-usage-section-title">Antigravity</span>' +
+      '<span class="agy-usage-col-label">G 5h</span><span class="agy-usage-col-label">G Wk</span>' +
+      '<span class="agy-usage-col-label">C 5h</span><span class="agy-usage-col-label">C Wk</span></div>'
+    );
+    for (const a of agyList) {
+      const label = escapeHtml(a.brand || a.email || "Gemini");
+      parts.push(
+        '<div class="agy-usage-acct-row agy-usage-row agy-usage-cols-4">' +
+        `<div class="agy-usage-acct-left"><span class="agy-usage-acct-name" title="${escapeHtml(a.email || label)}">${label}</span></div>` +
+        renderUsageRingCellHtml(a.g_5h != null ? a.g_5h : a.g5h) +
+        renderUsageRingCellHtml(a.g_wk != null ? a.g_wk : a.gWk) +
+        renderUsageRingCellHtml(a.c_5h != null ? a.c_5h : a.c5h) +
+        renderUsageRingCellHtml(a.c_wk != null ? a.c_wk : a.cWk) +
+        "</div>"
+      );
+    }
+  }
+  if (provList.length > 0) {
+    parts.push(
+      '<div class="agy-usage-section-head agy-usage-cols-2">' +
+      '<span class="agy-usage-section-title">Providers</span>' +
+      '<span class="agy-usage-col-label">5h</span><span class="agy-usage-col-label">Wk</span></div>'
+    );
+    for (const p of provList) {
+      const tagHtml = p.tag ? `<span class="agy-usage-acct-tag">${escapeHtml(p.tag)}</span>` : "";
+      parts.push(
+        '<div class="agy-usage-acct-row agy-usage-row agy-usage-cols-2">' +
+        `<div class="agy-usage-acct-left"><span class="agy-usage-acct-name">${escapeHtml(p.label || p.brand || p.id || "Provider")}</span>${tagHtml}</div>` +
+        renderUsageRingCellHtml(p.five_hour != null ? p.five_hour : p.fiveHour) +
+        renderUsageRingCellHtml(p.weekly) +
+        "</div>"
+      );
+    }
+  } else if (agyList.length === 0 && legacyQuotas.length > 0) {
+    for (const q of legacyQuotas) {
+      parts.push(
+        '<div class="agy-usage-acct-row agy-usage-row agy-usage-cols-2">' +
+        `<div class="agy-usage-acct-left"><span class="agy-usage-acct-name">${escapeHtml(q.label || q.id || "Model")}</span></div>` +
+        renderUsageRingCellHtml(q) +
+        renderUsageRingCellHtml(null) +
+        "</div>"
+      );
+    }
+  }
+  if (parts.length === 0) {
+    return '<div class="agy-menu-usage-loading">No usage data yet</div>';
+  }
+  return `<div class="agy-usage-matrix">${parts.join("")}</div>`;
+}
+
 export function formatNicheStatusSummary(overview) {
   if (!overview || typeof overview !== "object") return "";
   if (typeof overview.status_summary === "string" && overview.status_summary.trim()) {
@@ -619,7 +774,7 @@ export function renderOverviewPanelHtml({
     '<span class="agy-sidebar-usage-title">Usage</span>' +
     `<button type="button" class="agy-sidebar-usage-refresh" data-usage-refresh="true" title="Refresh usage" aria-label="Refresh usage">${SVG_USAGE_REFRESH}</button>` +
     "</div>" +
-    '<div data-agy-usage-host="right-sidebar"><div class="agy-menu-usage-loading">Loading usage...</div></div>' +
+    `<div data-agy-usage-host="right-sidebar">${cachedOverviewUsageData ? renderUsageMatrixFallbackHtml(cachedOverviewUsageData) : '<div class="agy-menu-usage-loading">Loading usage...</div>'}</div>` +
     "</div></div></div>" +
     '<div tabindex="-1" class="flex flex-col overflow-y-auto scrollbar-none w-full outline-none flex-grow min-h-0 divide-y divide-border empty:hidden" style="scrollbar-width: none;">' +
     `<div class="flex flex-col gap-px px-1 pb-1 empty:hidden">${navRows}</div>` +
@@ -665,6 +820,11 @@ export function mountOverviewPanel(containerEl, options = {}) {
     showAllArtifacts: false
   };
 
+  const ssrOverview = options.overview || readSsrOverviewState(state.conversationId);
+  if (ssrOverview) {
+    applyOverviewPayload(state, ssrOverview);
+  }
+
   const fetchImpl = typeof options.fetchFn === "function"
     ? options.fetchFn
     : (typeof fetch === "function" ? fetch : null);
@@ -681,23 +841,90 @@ export function mountOverviewPanel(containerEl, options = {}) {
     }
   };
 
+  const fetchUsageData = async (forceRefresh = false) => {
+    const now = Date.now();
+    if (!forceRefresh && cachedOverviewUsageData && (now - cachedOverviewUsageAt) < 15000) {
+      return cachedOverviewUsageData;
+    }
+    if (!forceRefresh && inFlightOverviewUsage) {
+      return inFlightOverviewUsage;
+    }
+    const run = (async () => {
+      const panelApi = typeof window !== "undefined" ? window.CSGUsagePanel : null;
+      if (panelApi && typeof panelApi.fetchUsage === "function") {
+        try {
+          const d = await panelApi.fetchUsage(forceRefresh);
+          if (d && typeof d === "object") {
+            cachedOverviewUsageData = d;
+            cachedOverviewUsageAt = Date.now();
+            return d;
+          }
+        } catch {}
+      }
+      if (!fetchImpl) return cachedOverviewUsageData;
+      const urls = [`${remoteBase}/api/usage`, "/api/usage"];
+      for (const u of urls) {
+        let timer = null;
+        try {
+          const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+          if (ctrl) timer = setTimeout(() => { try { ctrl.abort(); } catch {} }, 6000);
+          const opts = ctrl
+            ? { credentials: "include", cache: "no-store", signal: ctrl.signal }
+            : { credentials: "include", cache: "no-store" };
+          const res = await fetchImpl(u, opts);
+          if (timer) clearTimeout(timer);
+          if (!res || !res.ok) continue;
+          const json = await res.json().catch(() => null);
+          if (json && typeof json === "object" && (json.ok || Array.isArray(json.antigravity) || Array.isArray(json.providers) || Array.isArray(json.quotas))) {
+            cachedOverviewUsageData = json;
+            cachedOverviewUsageAt = Date.now();
+            return json;
+          }
+        } catch {
+          if (timer) clearTimeout(timer);
+        }
+      }
+      return cachedOverviewUsageData;
+    })();
+    inFlightOverviewUsage = run;
+    try {
+      return await run;
+    } finally {
+      if (inFlightOverviewUsage === run) inFlightOverviewUsage = null;
+    }
+  };
+
   const renderUsageInsideOverview = (forceRefresh = false) => {
     const usageHost = containerEl.querySelector?.('[data-agy-usage-host="right-sidebar"]');
     if (!usageHost) return;
-    const panelApi = typeof window !== "undefined" ? window.CSGUsagePanel : null;
-    if (panelApi && typeof panelApi.renderInto === "function") {
-      if (forceRefresh && typeof panelApi.refresh === "function") {
-        Promise.resolve(panelApi.refresh())
-          .then((data) => panelApi.renderInto(usageHost, data))
-          .catch(() => panelApi.renderInto(usageHost));
+    const paintHost = (data) => {
+      const liveHost = containerEl.querySelector?.('[data-agy-usage-host="right-sidebar"]') || usageHost;
+      if (!liveHost) return;
+      const panelApi = typeof window !== "undefined" ? window.CSGUsagePanel : null;
+      if (panelApi && typeof panelApi.renderMatrix === "function" && data) {
+        panelApi.renderMatrix(liveHost, data);
       } else {
-        panelApi.renderInto(usageHost);
+        liveHost.innerHTML = renderUsageMatrixFallbackHtml(data);
       }
-    } else if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
-      window.dispatchEvent(new CustomEvent("csg:usage-render-request", {
-        detail: { host: usageHost, forceRefresh }
-      }));
+    };
+    if (cachedOverviewUsageData && !forceRefresh) {
+      paintHost(cachedOverviewUsageData);
     }
+    if (options.fetchLive === false) return;
+    fetchUsageData(forceRefresh).then((data) => {
+      if (destroyed) return;
+      paintHost(data);
+      if (data && typeof window !== "undefined" && !window.CSGUsagePanel && typeof location !== "undefined" && /^https?:/.test(location.protocol || "")) {
+        import("/ui/accounts/usage_modal.js")
+          .then(() => {
+            if (!destroyed && window.CSGUsagePanel && typeof window.CSGUsagePanel.renderMatrix === "function") {
+              const liveHost = containerEl.querySelector?.('[data-agy-usage-host="right-sidebar"]');
+              if (liveHost) window.CSGUsagePanel.renderMatrix(liveHost, data);
+            }
+          })
+          .catch(() => {});
+      }
+    });
   };
 
   const setOpen = (next, { fromSync = false } = {}) => {
@@ -851,7 +1078,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
         renderUsageInsideOverview(true);
       });
     }
-    if (state.usageOpen) renderUsageInsideOverview(false);
+    renderUsageInsideOverview(false);
     const tasksSeeAll = containerEl.querySelector('[data-overview-tasks-see-all="true"]');
     if (tasksSeeAll) tasksSeeAll.addEventListener("click", () => { state.showAllTasks = !state.showAllTasks; paint(); });
     const goalsSeeAll = containerEl.querySelector('[data-overview-goals-see-all="true"]');
@@ -989,45 +1216,22 @@ export function mountOverviewPanel(containerEl, options = {}) {
     const qs = reqCid ? `?id=${encodeURIComponent(reqCid)}` : "";
     const fetchOpts = controller ? { credentials: "include", signal: controller.signal } : { credentials: "include" };
 
-    return fetchImpl(`${remoteBase}/api/overview${qs}`, fetchOpts)
+    const primaryUrl = reqCid
+      ? `${remoteBase}/api/conversations/${encodeURIComponent(reqCid)}/overview`
+      : `${remoteBase}/api/overview`;
+    const fallbackUrl = reqCid ? `${remoteBase}/api/overview${qs}` : null;
+
+    const loadOverviewJson = () => fetchImpl(primaryUrl, fetchOpts)
       .then((r) => (r && r.ok ? r.json().catch(() => null) : null))
       .then((data) => {
+        if (data || !fallbackUrl || isStale()) return data;
+        return fetchImpl(fallbackUrl, fetchOpts).then((r2) => (r2 && r2.ok ? r2.json().catch(() => null) : null));
+      });
+
+    return loadOverviewJson()
+      .then((data) => {
         if (isStale() || !data) return;
-        if (data.review) state.review = data.review;
-        else if (typeof data.review_added === "number" || typeof data.review_removed === "number") {
-          state.review = { added: data.review_added || 0, removed: data.review_removed || 0 };
-        }
-        if (Array.isArray(data.subagents)) {
-          state.subagents = data.subagents;
-        } else if (data.subagents && Array.isArray(data.subagents.items)) {
-          state.subagents = data.subagents.items;
-          if (typeof data.subagents.total === "number") state.subagentsTotal = data.subagents.total;
-        }
-        if (typeof data.subagents_total === "number") state.subagentsTotal = data.subagents_total;
-        if (Array.isArray(data.background_tasks)) {
-          state.backgroundTasks = data.background_tasks;
-        } else if (data.backgroundTasks && Array.isArray(data.backgroundTasks.items)) {
-          state.backgroundTasks = data.backgroundTasks.items;
-          if (typeof data.backgroundTasks.total === "number") state.backgroundTasksTotal = data.backgroundTasks.total;
-        }
-        if (typeof data.background_tasks_count === "number") state.backgroundTasksTotal = data.background_tasks_count;
-        if (typeof data.background_tasks_total === "number") state.backgroundTasksTotal = data.background_tasks_total;
-        if (Array.isArray(data.goals)) {
-          state.goals = data.goals;
-        } else if (data.goals && Array.isArray(data.goals.items)) {
-          state.goals = data.goals.items;
-          if (typeof data.goals.total === "number") state.goalsTotal = data.goals.total;
-        }
-        if (typeof data.active_goals_count === "number" && state.goalsTotal === null) state.goalsTotal = data.active_goals_count;
-        if (typeof data.goals_total === "number") state.goalsTotal = data.goals_total;
-        if (Array.isArray(data.artifacts)) {
-          state.artifacts = data.artifacts;
-        } else if (data.artifacts && Array.isArray(data.artifacts.items)) {
-          state.artifacts = data.artifacts.items;
-          if (typeof data.artifacts.total === "number") state.artifactsTotal = data.artifacts.total;
-        }
-        if (typeof data.artifacts_count === "number") state.artifactsTotal = data.artifacts_count;
-        if (typeof data.artifacts_total === "number") state.artifactsTotal = data.artifacts_total;
+        applyOverviewPayload(state, data);
         if (typeof data.overview_open === "boolean" && !userToggledInSession && data.overview_open !== state.open) {
           setOpen(data.overview_open, { fromSync: true });
         }

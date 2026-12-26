@@ -381,26 +381,49 @@ static bool extract_json_obj(const char *json, const char *key, char *out, size_
 }
 
 static size_t json_escape_into(const char *src, char *dst, size_t cap) {
+	static const char hex[] = "0123456789abcdef";
 	size_t w = 0u;
-	for (const char *p = src ? src : ""; *p && w + 2u < cap; p++) {
+	if (!dst || cap == 0u) return 0u;
+	for (const char *p = src ? src : ""; *p; p++) {
 		unsigned char c = (unsigned char)*p;
 		if (c == '"' || c == '\\') {
+			if (w + 3u > cap) break;
 			dst[w++] = '\\';
 			dst[w++] = (char)c;
 		} else if (c == '\n') {
+			if (w + 3u > cap) break;
 			dst[w++] = '\\';
 			dst[w++] = 'n';
 		} else if (c == '\r') {
+			if (w + 3u > cap) break;
 			dst[w++] = '\\';
 			dst[w++] = 'r';
 		} else if (c == '\t') {
+			if (w + 3u > cap) break;
 			dst[w++] = '\\';
 			dst[w++] = 't';
-		} else if (c >= 0x20u) {
+		} else if (c == '\b') {
+			if (w + 3u > cap) break;
+			dst[w++] = '\\';
+			dst[w++] = 'b';
+		} else if (c == '\f') {
+			if (w + 3u > cap) break;
+			dst[w++] = '\\';
+			dst[w++] = 'f';
+		} else if (c < 0x20u) {
+			if (w + 7u > cap) break;
+			dst[w++] = '\\';
+			dst[w++] = 'u';
+			dst[w++] = '0';
+			dst[w++] = '0';
+			dst[w++] = hex[(c >> 4) & 0x0fu];
+			dst[w++] = hex[c & 0x0fu];
+		} else {
+			if (w + 2u > cap) break;
 			dst[w++] = (char)c;
 		}
 	}
-	if (cap > 0u) dst[w] = '\0';
+	dst[w] = '\0';
 	return w;
 }
 
@@ -3323,17 +3346,24 @@ static void extract_user_attachments_json(const char *raw_content, char *out, si
 			char apath[320];
 			memcpy(apath, p, path_len);
 			apath[path_len] = '\0';
-			const char *slash = strrchr(apath, '/');
-			const char *fname = slash ? (slash + 1) : apath;
+			/* Emit relative brain/<conv>/... token so SSR zero-leak path redaction never rewrites it to [redacted-path] */
+			char rel_att[320];
+			if (strncmp(apath, prefix, plen) == 0) {
+				snprintf(rel_att, sizeof(rel_att), "brain/%s", apath + plen);
+			} else {
+				snprintf(rel_att, sizeof(rel_att), "%s", apath);
+			}
+			const char *slash = strrchr(rel_att, '/');
+			const char *fname = slash ? (slash + 1) : rel_att;
 			const char *mime = mime_from_filename(fname);
 			char epath[384], enc_path[448], efname[160], emime[96];
-			json_escape_into(apath, epath, sizeof(epath));
-			url_encode_path_into(apath, enc_path, sizeof(enc_path));
+			json_escape_into(rel_att, epath, sizeof(epath));
+			url_encode_path_into(rel_att, enc_path, sizeof(enc_path));
 			json_escape_into(fname, efname, sizeof(efname));
 			json_escape_into(mime, emime, sizeof(emime));
 			clamp_snprintf_pos(&pos, cap, snprintf(
 				out + pos, cap - pos,
-				"%s{\"path\":\"%s\",\"url\":\"https://cantseegravity.env.int.eli.gift/api/attachments?path=%s\","
+				"%s{\"path\":\"%s\",\"url\":\"/api/attachments?path=%s\","
 				"\"filename\":\"%s\",\"mime\":\"%s\"}",
 				count ? "," : "", epath, enc_path, efname, emime
 			));
@@ -7343,6 +7373,39 @@ static int pool_pop_fd(void) {
 	return cfd;
 }
 
+static int resolve_attachment_path(const char *p_dec, char *resolved, size_t cap) {
+	if (!p_dec || p_dec[0] == '\0' || !resolved || cap < PATH_MAX) return 403;
+	if (strstr(p_dec, "..") != NULL) return 403;
+	for (size_t i = 0u; p_dec[i] != '\0'; i++) {
+		unsigned char c = (unsigned char)p_dec[i];
+		if (c < 0x20u || c == 0x7fu) return 403;
+	}
+	const char *brain_root_raw = get_brain_root_dir();
+	char brain_root[PATH_MAX];
+	if (realpath(brain_root_raw, brain_root) == NULL) {
+		snprintf(brain_root, sizeof(brain_root), "%s", brain_root_raw);
+	}
+	size_t broot_len = strlen(brain_root);
+	while (broot_len > 1u && brain_root[broot_len - 1u] == '/') {
+		brain_root[--broot_len] = '\0';
+	}
+	char candidate[PATH_MAX];
+	if (strncmp(p_dec, "brain/", 6u) == 0) {
+		int n = snprintf(candidate, sizeof(candidate), "%s/%s", brain_root, p_dec + 6u);
+		if (n <= 0 || (size_t)n >= sizeof(candidate)) return 403;
+	} else if (p_dec[0] == '/') {
+		snprintf(candidate, sizeof(candidate), "%s", p_dec);
+	} else {
+		int n = snprintf(candidate, sizeof(candidate), "%s/%s", brain_root, p_dec);
+		if (n <= 0 || (size_t)n >= sizeof(candidate)) return 403;
+	}
+	if (realpath(candidate, resolved) == NULL) return 404;
+	if (strncmp(resolved, brain_root, broot_len) != 0 || resolved[broot_len] != '/') {
+		return 403;
+	}
+	return 200;
+}
+
 static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char *raw_path, const char *query_str) {
 	if (strcmp(method, "GET") != 0) return false;
 
@@ -7399,19 +7462,14 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 		char p_raw[512] = "", p_dec[512] = "";
 		extract_query_param(query_str, "path", p_raw, sizeof(p_raw));
 		url_decode_into(p_raw, p_dec, sizeof(p_dec));
-		const char *brain_root = "/home/dev/.gemini/antigravity/brain/";
-		size_t broot_len = strlen(brain_root);
 		char resolved[PATH_MAX];
-		if (p_dec[0] == '\0' || strstr(p_dec, "..") != NULL) {
+		int rrc = resolve_attachment_path(p_dec, resolved, sizeof(resolved));
+		if (rrc == 403) {
 			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"path_forbidden\"}");
 			return true;
 		}
-		if (realpath(p_dec, resolved) == NULL) {
+		if (rrc != 200) {
 			send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"attachment_not_found\"}");
-			return true;
-		}
-		if (strncmp(resolved, brain_root, broot_len) != 0) {
-			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"outside_brain_root\"}");
 			return true;
 		}
 		int fd = open(resolved, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
@@ -7867,6 +7925,71 @@ static void w65_ensure_config_path(const char *env_var, const char *filename, ch
 	snprintf(out, cap, "%s/%s", dir, filename);
 }
 
+static void w65_load_cred_vault(void) {
+	char vpath[384];
+	w65_ensure_config_path("CSG_CREDENTIALS_PATH", ".credentials.vault", vpath, sizeof(vpath));
+	FILE *f = fopen(vpath, "rb");
+	if (!f) return;
+	char line[1024];
+	int64_t now_s = (int64_t)(now_epoch_ms() / 1000ULL);
+	while (fgets(line, sizeof(line), f) != NULL) {
+		size_t len = strlen(line);
+		while (len > 0u && (line[len - 1u] == '\n' || line[len - 1u] == '\r')) {
+			line[--len] = '\0';
+		}
+		char *tab = strchr(line, '\t');
+		if (!tab) continue;
+		*tab = '\0';
+		const char *slug = line;
+		const char *tok = tab + 1;
+		const csg_provider_spec_t *sp = csg_provider_find_by_slug(slug);
+		if (sp && tok[0] != '\0') {
+			(void)csg_cred_put_token(
+				&g_w65_cred_store, sp->id, "default", "csg-local-daemon",
+				tok, NULL, "api", now_s, 365LL * 86400LL
+			);
+		}
+	}
+	csg_secure_zero(line, sizeof(line));
+	fclose(f);
+}
+
+static bool w65_save_cred_vault(void) {
+	char vpath[384], tpath[416];
+	w65_ensure_config_path("CSG_CREDENTIALS_PATH", ".credentials.vault", vpath, sizeof(vpath));
+	snprintf(tpath, sizeof(tpath), "%s.tmp", vpath);
+	int fd = open(tpath, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	if (fd < 0) return false;
+	int64_t now_s = (int64_t)(now_epoch_ms() / 1000ULL);
+	char tok[CSG_CRED_TOKEN_LEN];
+	char row[CSG_CRED_TOKEN_LEN + 64];
+	bool ok = true;
+	for (size_t i = 0u; i < (size_t)CSG_PROVIDER_COUNT; i++) {
+		const csg_provider_spec_t *sp = csg_provider_get((csg_provider_id_t)i);
+		if (!sp) continue;
+		tok[0] = '\0';
+		if (csg_cred_get_active_token(&g_w65_cred_store, sp->id, "default", "csg-local-daemon", now_s, tok, sizeof(tok)) == CSG_CRED_OK && tok[0] != '\0') {
+			int n = snprintf(row, sizeof(row), "%s\t%s\n", sp->slug, tok);
+			if (n > 0 && (size_t)n < sizeof(row)) {
+				if (write(fd, row, (size_t)n) != (ssize_t)n) ok = false;
+			}
+		}
+	}
+	csg_secure_zero(tok, sizeof(tok));
+	csg_secure_zero(row, sizeof(row));
+	(void)fsync(fd);
+	close(fd);
+	if (!ok) {
+		unlink(tpath);
+		return false;
+	}
+	if (rename(tpath, vpath) != 0) {
+		unlink(tpath);
+		return false;
+	}
+	return true;
+}
+
 static void w65_ensure_cred_store(void) {
 	if (g_w65_cred_store_ready) return;
 	csg_cred_store_init(&g_w65_cred_store);
@@ -7876,6 +7999,7 @@ static void w65_ensure_cred_store(void) {
 	}
 	(void)csg_cred_trust_device(&g_w65_cred_store, "csg-local-daemon", "local-daemon", pub, (int64_t)(now_epoch_ms() / 1000ULL));
 	g_w65_cred_store_ready = true;
+	w65_load_cred_vault();
 }
 
 static bool w65_provider_has_credentials(csg_provider_id_t id) {
@@ -10057,15 +10181,12 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			char p_raw[512] = "", p_dec[512] = "";
 			extract_query_param(query_str, "path", p_raw, sizeof(p_raw));
 			url_decode_into(p_raw, p_dec, sizeof(p_dec));
-			const char *brain_root = "/home/dev/.gemini/antigravity/brain/";
-			size_t broot_len = strlen(brain_root);
 			char resolved[PATH_MAX];
-			if (p_dec[0] == '\0' || strstr(p_dec, "..") != NULL) {
+			int rrc = resolve_attachment_path(p_dec, resolved, sizeof(resolved));
+			if (rrc == 403) {
 				send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"path_forbidden\"}");
-			} else if (realpath(p_dec, resolved) == NULL) {
+			} else if (rrc != 200) {
 				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"attachment_not_found\"}");
-			} else if (strncmp(resolved, brain_root, broot_len) != 0) {
-				send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"outside_brain_root\"}");
 			} else {
 				struct stat ast;
 				if (stat(resolved, &ast) != 0 || !S_ISREG(ast.st_mode)) {
@@ -10142,14 +10263,17 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 						fwrite(att_bin, 1u, decoded_len, wf);
 						fclose(wf);
 						const char *out_mime = mime_in[0] ? mime_in : mime_from_filename(clean_name);
+						char rel_upload[512];
+						snprintf(rel_upload, sizeof(rel_upload), "brain/%s/.user_uploaded/upload_%llu_%s_%s",
+						         conv_id, (unsigned long long)now_ms, tok8, clean_name);
 						char epath[640], enc_path[768], efname[160], emime[128];
-						json_escape_into(full_path, epath, sizeof(epath));
-						url_encode_path_into(full_path, enc_path, sizeof(enc_path));
+						json_escape_into(rel_upload, epath, sizeof(epath));
+						url_encode_path_into(rel_upload, enc_path, sizeof(enc_path));
 						json_escape_into(clean_name, efname, sizeof(efname));
 						json_escape_into(out_mime, emime, sizeof(emime));
 						snprintf(out_buf, sizeof(out_buf),
 						         "{\"ok\":true,\"path\":\"%s\","
-						         "\"url\":\"https://cantseegravity.env.int.eli.gift/api/attachments?path=%s\","
+						         "\"url\":\"/api/attachments?path=%s\","
 						         "\"filename\":\"%s\",\"mime\":\"%s\",\"bytes\":%zu}",
 						         epath, enc_path, efname, emime, decoded_len);
 						send_json(cfd, 200, "OK", out_buf);
@@ -10343,6 +10467,7 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 						snprintf(g_w65_active_default_provider, sizeof(g_w65_active_default_provider), "%s", sp->slug);
 					}
 					bool clear_cred = false;
+					bool cred_changed = false;
 					if (extract_json_bool_field(body, "clear_credentials", &clear_cred) && clear_cred) {
 						w65_ensure_cred_store();
 						for (size_t si = 0u; si < CSG_CRED_MAX_SLOTS; si++) {
@@ -10354,26 +10479,35 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 								g_w65_cred_store.slots[si].in_use = false;
 							}
 						}
+						cred_changed = true;
 					}
 					char api_key[CSG_CRED_TOKEN_LEN];
 					api_key[0] = '\0';
 					if (extract_json_str(body, "api_key", api_key, sizeof(api_key)) && api_key[0] != '\0') {
 						w65_ensure_cred_store();
-						(void)csg_cred_put_token(
+						if (csg_cred_put_token(
 							&g_w65_cred_store, sp->id, "default", "csg-local-daemon",
 							api_key, NULL, "api", (int64_t)(now_epoch_ms() / 1000ULL), 365LL * 86400LL
-						);
+						) == CSG_CRED_OK) {
+							cred_changed = true;
+						}
 					}
 					csg_secure_zero(api_key, sizeof(api_key));
-					(void)w65_save_providers();
-					size_t pos = 0u;
-					clamp_snprintf_pos(&pos, sizeof(out_buf), snprintf(out_buf, sizeof(out_buf), "{\"ok\":true,\"provider\":"));
-					pos += w65_append_provider_json(sp->id, out_buf + pos, sizeof(out_buf) - pos);
-					if (pos + 2u < sizeof(out_buf)) {
-						out_buf[pos++] = '}';
-						out_buf[pos] = '\0';
+					if (cred_changed) {
+						(void)w65_save_cred_vault();
 					}
-					send_json(cfd, 200, "OK", out_buf);
+					if (!w65_save_providers()) {
+						send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"persist_failed\"}");
+					} else {
+						size_t pos = 0u;
+						clamp_snprintf_pos(&pos, sizeof(out_buf), snprintf(out_buf, sizeof(out_buf), "{\"ok\":true,\"provider\":"));
+						pos += w65_append_provider_json(sp->id, out_buf + pos, sizeof(out_buf) - pos);
+						if (pos + 2u < sizeof(out_buf)) {
+							out_buf[pos++] = '}';
+							out_buf[pos] = '\0';
+						}
+						send_json(cfd, 200, "OK", out_buf);
+					}
 				}
 			}
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/prompts") == 0) {
@@ -10489,9 +10623,12 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				(void)extract_json_str(body, "conversation_override_prompt", co_val, sizeof(co_val));
 				w65_set_override_kv(g_w65_conv_prompt_overrides, co_id, co_val);
 			}
-			(void)w65_save_prompts();
-			w65_render_prompts_json("", "", out_buf, sizeof(out_buf));
-			send_json(cfd, 200, "OK", out_buf);
+			if (!w65_save_prompts()) {
+				send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"persist_failed\"}");
+			} else {
+				w65_render_prompts_json("", "", out_buf, sizeof(out_buf));
+				send_json(cfd, 200, "OK", out_buf);
+			}
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/prompts/reset") == 0) {
 			w65_load_prompts();
 			char sid[48] = "", preset[48] = "";

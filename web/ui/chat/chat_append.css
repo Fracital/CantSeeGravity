@@ -1297,11 +1297,28 @@ body[data-agy-theme] .csg-live-chat-thread [data-testid="user-message-bubble"],
   height: 32px;
   padding: 4px 8px;
   gap: 4px;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
   border-radius: 8px;
   font-size: 14px;
   font-weight: 350;
   line-height: 20px;
   color: var(--agy-theme-fg, rgb(251, 243, 228));
+}
+
+[data-testid="worked-for-collapsible"]:hover {
+  background: var(--muted, rgba(255, 255, 255, 0.05));
+}
+
+[data-testid="worked-for-collapsible"]:focus,
+[data-testid="worked-for-collapsible"]:focus-visible,
+[data-testid="worked-for-collapsible"]:active,
+[data-testid="worked-for-collapsible"][aria-expanded="true"],
+[data-testid="worked-for-collapsible"][data-state="open"] {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 /* Wave 49: single CSS rotate property (0deg collapsed '>' -> 90deg expanded 'v', never double-rotated 180deg '<') */
