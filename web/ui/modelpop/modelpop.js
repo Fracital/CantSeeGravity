@@ -1365,8 +1365,30 @@
     if (s.anchorEl) s.anchorEl.setAttribute("aria-expanded", "false");
   }
 
+  function ensureLiveStylesheet() {
+    if (typeof document === "undefined" || !document.head) return;
+    if (document.querySelector('link[data-csg-modelpop-css="1"]')) return;
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "/ui/modelpop/modelpop_append.css";
+    link.setAttribute("data-csg-modelpop-css", "1");
+    document.head.appendChild(link);
+  }
+
+  function initTriggerAria(triggerEl) {
+    if (!triggerEl) return;
+    if (!triggerEl.hasAttribute("aria-haspopup")) {
+      triggerEl.setAttribute("aria-haspopup", "menu");
+    }
+    if (!triggerEl.hasAttribute("aria-expanded")) {
+      triggerEl.setAttribute("aria-expanded", "false");
+    }
+  }
+
   function openLivePicker(anchorEl, opts) {
     if (typeof document === "undefined") return null;
+    ensureLiveStylesheet();
+    initTriggerAria(anchorEl);
     const wasSame = activeLiveSession && activeLiveSession.anchorEl === anchorEl;
     closeLivePicker();
     if (wasSame && !(opts && opts.forceOpen)) return null;
@@ -1553,6 +1575,8 @@
 
   function bindLiveTrigger(triggerEl, opts) {
     if (!triggerEl || triggerEl.dataset.csgModelpopBound === "1") return false;
+    ensureLiveStylesheet();
+    initTriggerAria(triggerEl);
     triggerEl.dataset.csgModelpopBound = "1";
     triggerEl.addEventListener("click", function (ev) {
       ev.preventDefault();
@@ -1560,6 +1584,15 @@
       openLivePicker(triggerEl, opts);
     });
     return true;
+  }
+
+  if (typeof document !== "undefined") {
+    const triggerSel = '[data-' + 'testid="model-selector-trigger"]';
+    const existingTrigger = document.querySelector(triggerSel);
+    if (existingTrigger) {
+      ensureLiveStylesheet();
+      initTriggerAria(existingTrigger);
+    }
   }
 
   return {

@@ -39,19 +39,22 @@
   color: var(--foreground);
 }
 
-.csg-modelpop-trigger {
+.csg-modelpop-trigger,
+[data-testid="model-selector-trigger"] {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   height: 28px;
-  padding: 0 6px 0 8px;
+  min-height: 28px;
+  padding: 0 4px 0 8px;
   border-radius: 9999px;
   border: 0;
   background: transparent;
   color: var(--secondary-foreground);
   font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  font-weight: 400;
+  font-size: 12px;
+  font-weight: 350;
+  line-height: 16px;
   cursor: pointer;
   user-select: none;
   outline: none;
@@ -560,14 +563,14 @@ svg.agy-model-logo {
 
 /* Live interactive Antigravity model picker & flyout submenus (1:1 parity) */
 .csg-modelpop-live .csg-model-picker-panel {
-  min-width: min(320px, calc(100vw - 24px));
+  min-width: min(334px, calc(100vw - 24px));
   width: max-content;
   max-width: min(384px, calc(100vw - 24px));
   max-height: calc(100vh - 96px);
   padding: 4px;
   border-radius: 12px;
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.086));
-  background-color: var(--card, #131317);
+  border: 1px solid var(--agy-theme-border, var(--border, rgba(255, 255, 255, 0.086)));
+  background-color: var(--agy-theme-card, var(--card, #131317));
   backdrop-filter: blur(20px) saturate(1.6);
   -webkit-backdrop-filter: blur(20px) saturate(1.6);
   box-shadow: rgba(255, 255, 255, 0.086) 0px 1px 0px 0px inset,
@@ -583,19 +586,19 @@ svg.agy-model-logo {
 }
 
 .csg-modelpop-live .agy-overlay-item {
-  min-height: 28px;
-  padding: 5px 8px;
+  min-height: 26px;
+  padding: 4px 8px;
   border-radius: 7px;
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 18px;
-  gap: 8px;
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 16px;
+  gap: 6px;
 }
 
 .csg-modelpop-live .csg-model-row-label {
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 18px;
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 16px;
 }
 
 .csg-modelpop-live .csg-family-icon,

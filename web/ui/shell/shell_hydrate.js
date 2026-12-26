@@ -4116,6 +4116,39 @@ function setupShellDropdownsAndProjects() {
     `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="animate-spin h-6 w-6 text-muted-foreground"><path d="M332.55-129.9q-69.29-29.9-121.02-81.63T129.9-332.55T100-480.35t29.96-147.5t81.58-120.61t121.04-81.58T480-860q12.75,0 21.37,8.63T510-829.99t-8.62,21.37T480-800q-133,0-226.5,93.5T160-480t93.5,226.5T480-160t226.5-93.5T800-480q0-12.77 8.63-21.38T830.01-510t21.37,8.62T860-480q0,77.99-29.96,147.42T748.46-211.54T627.85-129.96T480.35-100t-147.8-29.9Z"/></svg>` +
     `</div>`;
 
+  const ensureActiveTabInStrip = (cid, optTitle = "") => {
+    const strip = document.querySelector("#agy-browser-tabstrip .agy-tabstrip-tabs") || document.getElementById("agy-tabstrip-tabs");
+    if (!strip || !cid) return;
+    let matched = false;
+    for (const tab of strip.querySelectorAll(".agy-tab")) {
+      const match = tab.getAttribute("data-conversation-id") === cid;
+      if (match) matched = true;
+      tab.setAttribute("data-active", match ? "1" : "0");
+      tab.setAttribute("aria-selected", match ? "true" : "false");
+    }
+    if (!matched) {
+      const meta = convMetaCache.get(cid) || {};
+      const title = String(optTitle || meta.title || cid.slice(0, 8)).trim();
+      const tabEl = document.createElement("div");
+      tabEl.id = `pinned-tab-${cid}`;
+      tabEl.className = "agy-tab";
+      tabEl.setAttribute("role", "tab");
+      tabEl.setAttribute("tabindex", "0");
+      tabEl.setAttribute("data-conversation-id", cid);
+      tabEl.setAttribute("data-pinned", "0");
+      tabEl.setAttribute("data-active", "1");
+      tabEl.setAttribute("aria-selected", "true");
+      tabEl.title = title;
+      tabEl.innerHTML =
+        `<span class="agy-tab-title">${escapeChatHtml(title)}</span>` +
+        `<button type="button" class="agy-tab-close" aria-label="Close tab"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.75 2.75l6.5 6.5M9.25 2.75l-6.5 6.5" /></svg></button>`;
+      strip.appendChild(tabEl);
+      if (typeof bindTabInteractions === "function") {
+        bindTabInteractions(tabEl, strip, cid, title);
+      }
+    }
+  };
+
   const openDevboxConversation = (cid, optTitle = "", optProject = "") => {
     if (!cid) return;
     if (activeConversationId && activeConversationId !== cid && window.CSGChatStore && typeof window.CSGChatStore.saveScrollState === "function") {
@@ -4142,14 +4175,12 @@ function setupShellDropdownsAndProjects() {
       fetchActiveConversationBreadcrumb(cid, gen);
     }
 
-    const strip = document.querySelector("#agy-browser-tabstrip .agy-tabstrip-tabs");
-    if (strip) {
-      for (const tab of strip.querySelectorAll(".agy-tab")) {
-        const match = tab.getAttribute("data-conversation-id") === cid;
-        tab.setAttribute("data-active", match ? "1" : "0");
-        tab.setAttribute("aria-selected", match ? "true" : "false");
+    ensureActiveTabInStrip(cid, tabTitle);
+    window.setTimeout(() => {
+      if (activeConversationId === cid && document.body.dataset.csgDestination === "Conversation" && typeof mountFloatingOverviewCard === "function") {
+        mountFloatingOverviewCard(cid);
       }
-    }
+    }, 0);
 
     const thread = ensureChatThreadContainer();
     if (!thread) return;
@@ -5552,11 +5583,20 @@ function setupShellDropdownsAndProjects() {
     const pinnedIds = new Set(orderedIds);
     const currentCid = activeConversationId || getInitialConversationId();
 
-    /* Reconcile: remove any unpinned/placeholder tab not in the pinned set (#1681 item 1) */
+    /* Reconcile: remove any unpinned/placeholder tab not in the pinned set, preserving active transient tab (#1681, #3193) */
     for (const existing of Array.from(strip.querySelectorAll(".agy-tab"))) {
       const ecid = existing.getAttribute("data-conversation-id") || "";
-      if (!ecid || !pinnedIds.has(ecid)) {
+      if (!ecid) {
         existing.remove();
+        continue;
+      }
+      if (!pinnedIds.has(ecid)) {
+        if (currentCid && ecid === currentCid && existing.getAttribute("data-pinned") === "0") {
+          existing.setAttribute("data-active", "1");
+          existing.setAttribute("aria-selected", "true");
+        } else {
+          existing.remove();
+        }
       }
     }
 
@@ -5866,15 +5906,9 @@ function setupShellDropdownsAndProjects() {
         } else if (ssrThread) {
           hydrateSsrThreadInPlace(chatSlot, ssrThread, ssrCid);
         }
-        /* Reconcile active tab state & mount floating Overview card on SSR boot (#3157) */
-        const ssrTabStrip = document.querySelector("#agy-browser-tabstrip .agy-tabstrip-tabs");
-        if (ssrTabStrip) {
-          for (const tab of ssrTabStrip.querySelectorAll(".agy-tab")) {
-            const match = tab.getAttribute("data-conversation-id") === ssrCid;
-            tab.setAttribute("data-active", match ? "1" : "0");
-            tab.setAttribute("aria-selected", match ? "true" : "false");
-          }
-        }
+        /* Reconcile active tab state & mount floating Overview card on SSR boot (#3157, #3193) */
+        const ssrTabTitle = ssrState.active_chat?.title || convMetaCache.get(ssrCid)?.title || "";
+        ensureActiveTabInStrip(ssrCid, ssrTabTitle);
         window.setTimeout(() => {
           if (activeConversationId === ssrCid && document.body.dataset.csgDestination === "Conversation") {
             mountFloatingOverviewCard(ssrCid);
@@ -7404,6 +7438,10 @@ function setupShellDropdownsAndProjects() {
     if (cid) mountFloatingOverviewCard(cid);
   });
   window.addEventListener("csg:new-conversation", () => mountFloatingOverviewCard(""));
+  /* Immediately mount floating Overview card if an SSR/initial conversation is already active (#3193) */
+  if (activeConversationId && document.body.dataset.csgDestination === "Conversation") {
+    mountFloatingOverviewCard(activeConversationId);
+  }
 
   const mountSshFooterRow = () => {
     const footer = document.getElementById("sidebar-footer");

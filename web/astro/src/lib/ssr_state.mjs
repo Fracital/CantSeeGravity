@@ -890,59 +890,172 @@ function getSsrCollapsedLabel(t, raw) {
 const SSR_ACTION_BTN_CLS =
   "agy-button agy-button-icon-sm inline-flex items-center justify-center h-6 w-6 rounded-md bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0";
 
+const SSR_WORKED_BTN_CLS =
+  "group flex items-center gap-1 text-left text-base px-2 min-h-8 py-1 rounded-lg tabular-nums select-none cursor-pointer w-full text-foreground hover:bg-muted transition-[opacity,background-color] bg-transparent border-0";
+
+function isSsrToolOnlyTurn(t, raw) {
+  if (!t || raw) return false;
+  const role = String(t.role || "").toLowerCase();
+  if (role === "user") return false;
+  const kind = String(t.kind || "").toLowerCase();
+  const title = String(t.title || "").trim().toLowerCase();
+  const hasTools = Array.isArray(t.tool_calls) && t.tool_calls.length > 0;
+  return kind === "tool" || hasTools || title === "tool execution" || title === "tool" || title === "worked";
+}
+
+function formatSsrWorkedLabel(groupTurns) {
+  let totalSec = 0;
+  let totalTools = 0;
+  let minMs = Infinity;
+  let maxMs = -Infinity;
+  for (const gt of groupTurns) {
+    const d = Number(gt.duration_seconds ?? gt.elapsed_seconds ?? 0);
+    if (Number.isFinite(d) && d > 0) totalSec += d;
+    if (Array.isArray(gt.tool_calls)) totalTools += gt.tool_calls.length;
+    else totalTools += 1;
+    if (gt.created_at) {
+      const ms = Date.parse(String(gt.created_at).replace(" ", "T"));
+      if (Number.isFinite(ms)) {
+        if (ms < minMs) minMs = ms;
+        if (ms > maxMs) maxMs = ms;
+      }
+    }
+  }
+  if (totalSec <= 0 && Number.isFinite(minMs) && Number.isFinite(maxMs) && maxMs > minMs) {
+    totalSec = Math.round((maxMs - minMs) / 1000);
+  }
+  const sec = Math.max(1, Math.round(totalSec > 0 ? totalSec : totalTools));
+  if (sec < 60) return `Worked for ${sec}s`;
+  const mins = Math.floor(sec / 60);
+  const rem = sec % 60;
+  return rem > 0 ? `Worked for ${mins}m ${rem}s` : `Worked for ${mins}m`;
+}
+
+function renderSsrCollapsibleRow(label, bodyHtml, stepIndex, extraAttrs = "") {
+  const safeLabel = escapeHtml(label);
+  const inner = bodyHtml || `<div class="text-xs text-muted-foreground px-2 py-1">${safeLabel}</div>`;
+  return (
+    `<div class="relative w-full" data-step-index="${Number(stepIndex) || 0}" data-ssr="1"${extraAttrs}>` +
+    `<button type="button" class="${SSR_WORKED_BTN_CLS}" data-testid="worked-for-collapsible" data-ssr-collapsible-btn="1" aria-expanded="false" data-state="closed">` +
+    `<span class="text-muted-foreground truncate min-w-0">${safeLabel}</span>` +
+    `<span class="inline-flex shrink-0 items-center">${SSR_CHEVRON_RIGHT_SVG}</span>` +
+    `</button>` +
+    `<div class="csg-collapsible-body overflow-y-auto outline-none rounded pl-3 csg-worked-for-panel" data-open="false" hidden>` +
+    `<div class="csg-collapsible-inner csg-worked-for-drawer flex flex-col gap-0.5">${inner}</div>` +
+    `</div>` +
+    `</div>`
+  );
+}
+
 export function renderActiveChatHtml(activeChat) {
   if (!activeChat || !Array.isArray(activeChat.turns) || activeChat.turns.length === 0) return "";
-  const items = activeChat.turns
-    .map((t) => {
-      if (!t) return "";
-      const role = String(t.role || "").toLowerCase();
-      const kind = String(t.kind || "").toLowerCase();
-      if (role === "thinking" || kind === "thinking" || t.title === "Thinking") {
-        return "";
+  const turns = activeChat.turns;
+  const out = [];
+  for (let i = 0; i < turns.length; i++) {
+    const t = turns[i];
+    if (!t) continue;
+    const role = String(t.role || "").toLowerCase();
+    const kind = String(t.kind || "").toLowerCase();
+    if (role === "thinking" || kind === "thinking" || t.title === "Thinking") {
+      continue;
+    }
+    const raw = String(t.text || "").replace(/<!--\s*GOAL_(?:COMPLETE|CANCELLED)\s*-->/gi, "").trim();
+
+    /* Wave 64: group consecutive tool-only turns into ONE verbatim "Worked for Xs" button */
+    if (isSsrToolOnlyTurn(t, raw)) {
+      const group = [t];
+      while (i + 1 < turns.length) {
+        const next = turns[i + 1];
+        if (!next) { i++; continue; }
+        const nRole = String(next.role || "").toLowerCase();
+        const nKind = String(next.kind || "").toLowerCase();
+        if (nRole === "thinking" || nKind === "thinking" || next.title === "Thinking") { i++; continue; }
+        const nRaw = String(next.text || "").replace(/<!--\s*GOAL_(?:COMPLETE|CANCELLED)\s*-->/gi, "").trim();
+        if (!isSsrToolOnlyTurn(next, nRaw)) break;
+        group.push(next);
+        i++;
       }
-      const raw = String(t.text || "").replace(/<!--\s*GOAL_(?:COMPLETE|CANCELLED)\s*-->/gi, "").trim();
-      const collapsedLabel = getSsrCollapsedLabel(t, raw);
-      if (collapsedLabel) {
-        const title = escapeHtml(collapsedLabel);
-        return (
-          `<div class="flex flex-col gap-1 px-2 py-0.5 w-full text-left" data-testid="worked-for-collapsible" data-csg-status-row="1" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
-          `<button type="button" class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground py-1 rounded-md cursor-pointer select-none w-fit" aria-expanded="false">` +
-          `<span>${title}</span>${SSR_CHEVRON_RIGHT_SVG}</button>` +
-          `<div class="csg-collapsible-body" hidden></div>` +
+      const label = formatSsrWorkedLabel(group);
+      const toolRows = [];
+      for (const gt of group) {
+        const calls = Array.isArray(gt.tool_calls) ? gt.tool_calls : [];
+        for (const tc of calls) {
+          const nm = typeof tc === "string" ? tc : String(tc?.name || tc?.tool || "tool");
+          if (/^(?:thinking|thought)$/i.test(nm.trim())) continue;
+          toolRows.push(`<div class="csg-worked-for-tool-head text-muted-foreground truncate">${escapeHtml(nm)}</div>`);
+        }
+      }
+      out.push(renderSsrCollapsibleRow(label, toolRows.join(""), t.step_index, ' data-csg-worked-only="1"'));
+      continue;
+    }
+
+    const collapsedLabel = getSsrCollapsedLabel(t, raw);
+    if (collapsedLabel) {
+      const bodyHtml = raw
+        ? `<div class="text-xs text-muted-foreground whitespace-pre-wrap px-2 py-1">${escapeHtml(raw.slice(0, 1200))}</div>`
+        : "";
+      out.push(renderSsrCollapsibleRow(collapsedLabel, bodyHtml, t.step_index, ' data-csg-status-row="1"'));
+      continue;
+    }
+
+    const hasAtts = Array.isArray(t.attachments) && t.attachments.length > 0;
+    if (!raw && !hasAtts) continue;
+
+    if (role === "user") {
+      const userHtml = raw ? renderSsrInlineMarkdown(raw).replace(/\n/g, "<br />") : "";
+      const attHtml = hasAtts
+        ? `<div class="flex flex-wrap items-center justify-end gap-1.5" data-testid="user-message-media-scroll">` +
+          t.attachments
+            .map((a) => {
+              const src = String(a?.url || a?.src || "").trim();
+              if (!src || !/^(?:https?:\/\/|\/)/i.test(src)) return "";
+              return `<span class="csg-att-thumb-btn inline-block"><img class="csg-att-thumb" src="${escapeHtml(src)}" alt="${escapeHtml(a?.filename || "Attachment")}" decoding="async" /></span>`;
+            })
+            .filter(Boolean)
+            .join("") +
           `</div>`
-        );
-      }
-      if (!raw) return "";
-      if (role === "user") {
-        const userHtml = renderSsrInlineMarkdown(raw).replace(/\n/g, "<br />");
-        return (
-          `<div class="csg-msg csg-msg-user flex flex-col items-end gap-1.5 w-full py-2" data-testid="user-message" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
-          `<div class="csg-user-bubble rounded-xl px-3 py-2 bg-card border border-border text-sm text-foreground max-w-[85%] whitespace-pre-wrap" data-testid="user-message-bubble">${userHtml}</div>` +
-          `</div>`
-        );
-      }
-      const mdHtml = renderSsrMarkdown(raw);
-      if (!mdHtml) return "";
-      const visibleText = mdHtml.replace(/<[^>]+>/g, "").replace(/&nbsp;/gi, " ").trim();
-      const hasVisibleRich = /<(?:img|svg|pre|table|button|a|hr)\b/i.test(mdHtml);
-      if (!visibleText && !hasVisibleRich) return "";
-      const actionBarHtml =
-        `<div class="csg-icon-actions flex items-center gap-1 mt-1 text-muted-foreground" data-testid="cascade-system-message-toolbar" data-ssr="1">` +
-        `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.copy" aria-label="Copy" title="Copy">${SSR_COPY_SVG}</button>` +
-        `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.fork" aria-label="Fork Conversation" title="Fork Conversation">${SSR_FORK_SVG}</button>` +
-        `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.thumb_up" aria-label="Good response" title="Good response">${SSR_THUMB_UP_SVG}</button>` +
-        `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.thumb_down" aria-label="Bad response" title="Bad response">${SSR_THUMB_DOWN_SVG}</button>` +
-        `</div>`;
-      return (
-        `<div class="csg-msg csg-msg-assistant flex flex-col gap-1 px-2 py-1 w-full text-left text-sm text-foreground" data-testid="agent-response" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
-        `<div class="prose markdown csg-msg-body" data-markdown-root="1">${mdHtml}</div>` +
-        actionBarHtml +
-        `</div>`
+        : "";
+      const bubbleHtml = userHtml
+        ? `<div class="agy-user-bubble-frame relative min-w-0 max-w-[80%]"><div class="agy-user-bubble relative flex flex-col gap-2 bg-card overflow-hidden whitespace-pre-wrap" data-testid="user-message-bubble">${userHtml}</div></div>`
+        : "";
+      out.push(
+        `<div class="mb-1 w-full" data-testid="user-message" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
+        `<div class="flex flex-col w-full group/user-input-step items-end gap-1 pt-6" data-testid="user-input-step">` +
+        attHtml +
+        bubbleHtml +
+        `</div></div>`
       );
-    })
-    .filter(Boolean)
-    .join("");
-  return `<div class="csg-live-chat-thread max-w-[768px] w-full mx-auto px-4 py-6" data-ssr-chat="1">${items}</div>`;
+      continue;
+    }
+
+    const mdHtml = renderSsrMarkdown(raw);
+    if (!mdHtml) continue;
+    const visibleText = mdHtml.replace(/<[^>]+>/g, "").replace(/&nbsp;/gi, " ").trim();
+    const hasVisibleRich = /<(?:img|svg|pre|table|button|a|hr)\b/i.test(mdHtml);
+    if (!visibleText && !hasVisibleRich) continue;
+
+    const actionBarHtml =
+      `<fieldset aria-label="Response actions" class="min-w-0 border-0 p-0 m-0">` +
+      `<div class="flex flex-col px-2" data-testid="cascade-system-message-toolbar" data-ssr="1">` +
+      `<div class="-mx-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 pt-3">` +
+      `<div class="flex items-center">` +
+      `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.copy" aria-label="Copy" title="Copy">${SSR_COPY_SVG}</button>` +
+      `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.fork" aria-label="Fork Conversation" title="Fork Conversation">${SSR_FORK_SVG}</button>` +
+      `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.thumb_up" aria-label="Good response" title="Good response">${SSR_THUMB_UP_SVG}</button>` +
+      `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.thumb_down" aria-label="Bad response" title="Bad response">${SSR_THUMB_DOWN_SVG}</button>` +
+      `</div></div></div></fieldset>`;
+
+    out.push(
+      `<div class="flex flex-col gap-0.5 w-full scroll-mt-4 text-left" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
+      `<div data-testid="agent-response" data-quotable="true">` +
+      `<div class="px-2 py-1"><div class="prose markdown text-base leading-relaxed select-text flex flex-col text-left w-full" data-markdown-root="">${mdHtml}</div></div>` +
+      `</div>` +
+      actionBarHtml +
+      `</div>`
+    );
+  }
+  const items = out.join("");
+  return `<div class="csg-live-chat-thread max-w-[768px] w-full mx-auto py-6" data-ssr-chat="1">${items}</div>`;
 }
 
 let cachedShellHtml = null;

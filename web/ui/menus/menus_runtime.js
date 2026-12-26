@@ -449,11 +449,42 @@ export function installMenusRuntime(root = document) {
   }, true);
 
   root.addEventListener("keydown", (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey) {
+      const kl = String(ev.key || "").toLowerCase();
+      if (kl === "k" || kl === "p" || ev.code === "KeyK" || ev.code === "KeyP") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        closeActiveMenu();
+        if (typeof window !== "undefined") {
+          try { window.CsgContextMenus?.close?.(); } catch {}
+          try { window.CSGProfileDropdown?.close?.(); } catch {}
+          window.dispatchEvent(new CustomEvent("csg:open-command-palette", { detail: { mode: "Conversations" } }));
+        }
+        let inp = root.querySelector('[role="dialog"]:not([hidden]) input[type="text"], [role="dialog"]:not([hidden]) input');
+        if (!inp) {
+          const searchBtn = root.querySelector("[aria-label='Search Conversations']");
+          openMenuForTrigger("search_modal", searchBtn || document.body, "center", "center");
+          inp = root.querySelector('.csg-menu-surface[role="dialog"] input, [role="dialog"]:not([hidden]) input');
+        }
+        if (inp && typeof inp.focus === "function") {
+          try { inp.focus({ preventScroll: true }); } catch { inp.focus(); }
+          if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+            window.requestAnimationFrame(() => {
+              if (inp && inp.isConnected) {
+                try { inp.focus({ preventScroll: true }); } catch { inp.focus(); }
+              }
+            });
+          }
+        }
+        return;
+      }
+    }
     if (ev.key === "Escape" && activeMenuEl) {
       ev.preventDefault();
       closeActiveMenu();
     }
-  });
+  }, true);
 
   bindContextMenus(document.body);
   window.CsgMenusRuntime = { openMenuForTrigger, closeActiveMenu, loadPersistedState, restorePersistedState, TRIGGER_MAP, MENU_REGISTRY, CONTEXT_MENU_REGISTRY };

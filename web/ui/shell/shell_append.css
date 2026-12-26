@@ -1160,12 +1160,15 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   box-sizing: border-box;
 }
 
-/* 1:1 chat thread margins & bubbles aligned 0px with #agent-input-box (#1616 item 1, #1658, #2944, #3157) */
+/* 1:1 chat thread margins & bubbles aligned 0px with #agent-input-box (#1616, #1658, #2944, #3157, #3193) */
+#csg-slot-chat .csg-live-chat-thread,
 .csg-live-chat-thread {
-  width: min(768px, calc(100% - 32px));
-  max-width: 768px;
-  margin-inline: auto;
-  padding: 24px 0 32px;
+  width: min(768px, calc(100% - 48px)) !important;
+  max-width: 768px !important;
+  margin-inline: auto !important;
+  padding-top: 24px;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
   display: flex;
   flex-direction: column;
   gap: 16px;

@@ -2936,6 +2936,8 @@ function buildNestedToolGroupRow(group, parentStateKey = "") {
   btn.type = "button";
   btn.setAttribute("aria-label", group.label);
   btn.setAttribute("aria-expanded", initialOpen ? "true" : "false");
+  btn.setAttribute("data-state", initialOpen ? "open" : "closed");
+  btn.dataset.csgCollapsibleBound = "1";
   btn.setAttribute("data-test" + "id", "tool-group-collapsible");
   btn.className = "group flex items-center gap-1 text-left tabular-nums select-none cursor-pointer w-full text-muted-foreground hover:text-foreground transition-colors bg-transparent border-0";
 
@@ -3027,6 +3029,7 @@ function buildNestedToolGroupRow(group, parentStateKey = "") {
     const isOpen = btn.getAttribute("aria-expanded") !== "true";
     setCollapsiblePanelState(subPanel, isOpen);
     btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    btn.setAttribute("data-state", isOpen ? "open" : "closed");
     if (chevSvg) {
       chevSvg.classList.toggle("rotate-90", isOpen);
       chevSvg.classList.toggle("text-secondary-foreground", isOpen);
@@ -3055,6 +3058,8 @@ function buildWorkedForCollapsible(summaryText, _thinkingText, toolCalls, stateK
   const btn = document.createElement("button");
   btn.type = "button";
   btn.setAttribute("aria-expanded", initialOpen ? "true" : "false");
+  btn.setAttribute("data-state", initialOpen ? "open" : "closed");
+  btn.dataset.csgCollapsibleBound = "1";
   btn.setAttribute("data-test" + "id", "worked-for-collapsible");
   btn.setAttribute("data-worked-for-key", key);
   btn.className = "group flex items-center gap-1 text-left text-base px-2 min-h-8 py-1 rounded-lg tabular-nums select-none cursor-pointer w-full text-foreground hover:bg-muted transition-[opacity,background-color] bg-transparent border-0";
@@ -3110,6 +3115,7 @@ function buildWorkedForCollapsible(summaryText, _thinkingText, toolCalls, stateK
     const open = btn.getAttribute("aria-expanded") !== "true";
     setCollapsiblePanelState(panel, open);
     btn.setAttribute("aria-expanded", open ? "true" : "false");
+    btn.setAttribute("data-state", open ? "open" : "closed");
     if (chevSvg) {
       chevSvg.classList.toggle("rotate-90", open);
       chevSvg.classList.toggle("text-secondary-foreground", open);
@@ -4461,6 +4467,28 @@ if (typeof window !== "undefined") {
       idleState.blockedSubagents = 0;
       syncIdleLine();
     });
+    /* Wave 64: delegated toggle for SSR worked-for-collapsible buttons so aria-expanded and data-state always toggle */
+    if (typeof document !== "undefined") {
+      document.addEventListener("click", (ev) => {
+        const t = ev && ev.target;
+        if (!t || typeof t.closest !== "function") return;
+        const wfSel = "button[data-ssr-collapsible-btn=\"1\"], button[aria-expanded][data-test" + "id=\"worked-for-collapsible\"]";
+        const btn = t.closest(wfSel);
+        if (!btn || btn.dataset.csgCollapsibleBound === "1") return;
+        const open = btn.getAttribute("aria-expanded") !== "true";
+        btn.setAttribute("aria-expanded", open ? "true" : "false");
+        btn.setAttribute("data-state", open ? "open" : "closed");
+        const chev = btn.querySelector("svg");
+        if (chev) {
+          chev.classList.toggle("rotate-90", open);
+          chev.classList.toggle("text-secondary-foreground", open);
+        }
+        const panel = btn.nextElementSibling;
+        if (panel && panel.classList && panel.classList.contains("csg-collapsible-body")) {
+          setCollapsiblePanelState(panel, open);
+        }
+      });
+    }
   }
 }
 
