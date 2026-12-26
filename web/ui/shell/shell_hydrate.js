@@ -3179,6 +3179,9 @@ function setupShellDropdownsAndProjects() {
   let chatSbwRo = null;
   let chatSbwObservedThread = null;
   let lastChatSlotClientH = 0;
+  let lastChatSlotClientW = 0;
+  let lastChatSlotScrollH = 0;
+  let lastChatSlotScrollTop = 0;
   const syncChatScrollbarCompensation = () => {
     const slot = document.getElementById("csg-slot-chat");
     if (!slot) return;
@@ -3189,13 +3192,25 @@ function setupShellDropdownsAndProjects() {
     const slot = document.getElementById("csg-slot-chat");
     if (!slot || document.body.dataset.csgDestination !== "Conversation") return;
     const curH = slot.clientHeight || 0;
+    const curW = slot.clientWidth || 0;
+    const curSH = slot.scrollHeight || 0;
     const prevH = lastChatSlotClientH;
+    const prevW = lastChatSlotClientW;
+    const prevSH = lastChatSlotScrollH;
     lastChatSlotClientH = curH;
-    if (slot.dataset.csgStickyBottom === "1" && (prevH === 0 || curH !== prevH)) {
+    lastChatSlotClientW = curW;
+    lastChatSlotScrollH = curSH;
+    const changed = prevH === 0 || curH !== prevH || curW !== prevW || curSH !== prevSH;
+    if (slot.dataset.csgStickyBottom === "1" && changed) {
       slot.scrollTop = slot.scrollHeight;
+      lastChatSlotScrollTop = slot.scrollTop || 0;
       if (typeof window.requestAnimationFrame === "function") {
         window.requestAnimationFrame(() => {
-          if (slot.dataset.csgStickyBottom === "1") slot.scrollTop = slot.scrollHeight;
+          if (slot.dataset.csgStickyBottom === "1") {
+            slot.scrollTop = slot.scrollHeight;
+            lastChatSlotScrollTop = slot.scrollTop || 0;
+            lastChatSlotScrollH = slot.scrollHeight || 0;
+          }
         });
       }
     }
@@ -3207,12 +3222,21 @@ function setupShellDropdownsAndProjects() {
     if (!chatSbwObserved) {
       chatSbwObserved = true;
       lastChatSlotClientH = slot.clientHeight || 0;
+      lastChatSlotClientW = slot.clientWidth || 0;
+      lastChatSlotScrollH = slot.scrollHeight || 0;
+      lastChatSlotScrollTop = slot.scrollTop || 0;
       if (!slot.dataset.csgStickyBottom) slot.dataset.csgStickyBottom = "1";
       slot.addEventListener(
         "scroll",
         () => {
-          const dist = Math.max(0, (slot.scrollHeight || 0) - (slot.clientHeight || 0) - (slot.scrollTop || 0));
-          slot.dataset.csgStickyBottom = dist <= 120 ? "1" : "0";
+          const curTop = slot.scrollTop || 0;
+          const dist = Math.max(0, (slot.scrollHeight || 0) - (slot.clientHeight || 0) - curTop);
+          if (dist <= 120) {
+            slot.dataset.csgStickyBottom = "1";
+          } else if (curTop < lastChatSlotScrollTop - 20) {
+            slot.dataset.csgStickyBottom = "0";
+          }
+          lastChatSlotScrollTop = curTop;
           syncChatScrollbarCompensation();
         },
         { passive: true }
@@ -3227,6 +3251,9 @@ function setupShellDropdownsAndProjects() {
       if (typeof MutationObserver === "function") {
         const mo = new MutationObserver(() => {
           syncChatScrollbarCompensation();
+          if (slot.dataset.csgStickyBottom === "1" && (slot.scrollHeight || 0) !== lastChatSlotScrollH) {
+            maybeRepinChatOnResize();
+          }
         });
         mo.observe(slot, { childList: true, subtree: true });
       }
@@ -4690,9 +4717,13 @@ function setupShellDropdownsAndProjects() {
     cancelBottomLock();
     if (!chatSlot || !thread) return;
     let snapping = false;
+    let lastSnapScrollTop = chatSlot.scrollTop || 0;
     const snap = () => {
       snapping = true;
       chatSlot.scrollTop = chatSlot.scrollHeight;
+      lastSnapScrollTop = chatSlot.scrollTop || 0;
+      lastChatSlotScrollTop = lastSnapScrollTop;
+      lastChatSlotScrollH = chatSlot.scrollHeight || 0;
       chatSlot.dataset.csgStickyBottom = "1";
       snapping = false;
       syncChatScrollbarCompensation();
@@ -4734,8 +4765,9 @@ function setupShellDropdownsAndProjects() {
     };
     const onProgrammaticScrollUp = () => {
       if (snapping || cancelled) return;
-      const dist = Math.max(0, (chatSlot.scrollHeight || 0) - (chatSlot.clientHeight || 0) - (chatSlot.scrollTop || 0));
-      if (dist > 120) {
+      const curTop = chatSlot.scrollTop || 0;
+      const dist = Math.max(0, (chatSlot.scrollHeight || 0) - (chatSlot.clientHeight || 0) - curTop);
+      if (curTop < lastSnapScrollTop - 20 && dist > 120) {
         chatSlot.dataset.csgStickyBottom = "0";
         stop();
       }
@@ -5760,22 +5792,28 @@ function setupShellDropdownsAndProjects() {
     const pluginsNav = document.getElementById("plugins-button");
     const autoNav = document.getElementById("automations-button");
 
-    const toggleEl = (el, show) => {
+    const toggleEl = (el, show, displayWhenShown = "") => {
       if (!el) return;
       if (show) {
         el.classList.remove("hidden");
-        if (el.style.display === "none") el.style.display = "";
+        el.removeAttribute("aria-hidden");
+        if (displayWhenShown) {
+          el.style.display = displayWhenShown;
+        } else if (el.style.display === "none") {
+          el.style.display = "";
+        }
       } else {
         el.classList.add("hidden");
+        el.style.display = "none";
+        el.setAttribute("aria-hidden", "true");
       }
     };
 
     toggleEl(homeScroll, view === "home");
     toggleEl(chatSlot, view === "chat");
     toggleEl(composerSlot, view === "home" || view === "chat");
-    toggleEl(pluginsHost, view === "plugins");
-    toggleEl(autoHost, view === "automations");
-    if (autoHost && view !== "automations") autoHost.style.display = "none";
+    toggleEl(pluginsHost, view === "plugins", "flex");
+    toggleEl(autoHost, view === "automations", "flex");
 
     if (pluginsNav) {
       pluginsNav.classList.toggle("bg-sidebar-muted", view === "plugins");
@@ -5981,7 +6019,11 @@ function setupShellDropdownsAndProjects() {
   };
   const hidePluginsView = () => {
     const host = document.getElementById("csg-plugins-view");
-    if (host) host.classList.add("hidden");
+    if (host) {
+      host.classList.add("hidden");
+      host.style.display = "none";
+      host.setAttribute("aria-hidden", "true");
+    }
   };
   window.addEventListener("csg:new-conversation", () => {
     setActiveMainView("home");
@@ -6049,12 +6091,15 @@ function setupShellDropdownsAndProjects() {
       if (tryMountMcp(null)) return;
       import("/ui/mcp/plugins_marketplace.js")
         .then((mod) => {
+          if (document.body.dataset.csgDestination !== "Plugins") return;
           if (!tryMountMcp(mod)) {
             renderPluginsView();
           }
         })
         .catch(() => {
-          renderPluginsView();
+          if (document.body.dataset.csgDestination === "Plugins") {
+            renderPluginsView();
+          }
         });
       return;
     }

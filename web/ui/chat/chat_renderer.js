@@ -3458,14 +3458,24 @@ export function resolveSenderUuidLabel(label, titleMap = null) {
       const el = document.querySelector(`[data-conversation-id="${uuid}"]`) ||
         document.querySelector(`[data-conversation-id^="${uuid}"]`);
       if (el) {
-        const t = String(el.getAttribute("data-title") || el.getAttribute("title") || "").trim();
-        if (t) return t;
+        const titleEl = typeof el.querySelector === "function"
+          ? el.querySelector(".agy-tab-title, .agy-sidebar-row-title, .truncate")
+          : null;
+        const t = String(
+          el.getAttribute("data-title") ||
+          el.getAttribute("title") ||
+          (titleEl ? titleEl.textContent : "") ||
+          ""
+        ).trim();
+        if (t && !/^[0-9a-f]{8}(?:-[0-9a-f-]+)?$/i.test(t)) return t;
       }
     }
-    return uuid.slice(0, 8);
+    return "";
   };
-  return s.replace(/\b(Message from\s+)([0-9a-f]{8}-[0-9a-f-]{4,27})(?:\.{3})?/gi, (_, prefix, rawUuid) => {
-    return `${prefix}${lookupUuid(rawUuid)}`;
+  return s.replace(/\b(Message from\s+)([0-9a-f]{8}(?:-[0-9a-f-]{4,27})?)(?:\.{3})?/gi, (_, prefix, rawUuid) => {
+    const resolved = lookupUuid(rawUuid);
+    if (resolved) return `${prefix}${resolved}`;
+    return `${prefix}${String(rawUuid).toLowerCase().slice(0, 8)}`;
   });
 }
 
@@ -4045,7 +4055,7 @@ export function sweepChatThreadIntegrity(rootEl) {
       const v = cur.nodeValue || "";
       const p = cur.parentElement;
       if (p && !p.closest("code, pre, script, style")) {
-        if (/Message from\s+[0-9a-f]{8}-[0-9a-f-]{4,27}/i.test(v)) {
+        if (/Message from\s+[0-9a-f]{8}(?:-[0-9a-f-]{4,27})?\b/i.test(v)) {
           const next = resolveSenderUuidLabel(v);
           if (next !== v) cur.nodeValue = next;
         }
@@ -4971,6 +4981,11 @@ if (typeof window !== "undefined") {
       sweepAllChatIntegrity();
       setTimeout(sweepAllChatIntegrity, 600);
       setTimeout(sweepAllChatIntegrity, 1800);
+      setTimeout(sweepAllChatIntegrity, 3500);
+      if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+        window.addEventListener("csg:conversations-synced", sweepAllChatIntegrity);
+        window.addEventListener("csg:sidebar-updated", sweepAllChatIntegrity);
+      }
       if (typeof MutationObserver === "function") {
         let sweepTimer = null;
         const scheduleSweep = () => {
@@ -4990,6 +5005,10 @@ if (typeof window !== "undefined") {
         });
         const slot = document.getElementById("csg-slot-chat");
         if (slot) mo.observe(slot, { childList: true, subtree: true });
+        const sidebarPane = document.getElementById("sidebar-pane");
+        if (sidebarPane) mo.observe(sidebarPane, { childList: true, subtree: true });
+        const tabstrip = document.getElementById("agy-browser-tabstrip");
+        if (tabstrip) mo.observe(tabstrip, { childList: true, subtree: true });
       }
 
       /* Wave 73 + Wave 76: delegated contextmenu handler for live/SSR/legacy chat turns -> verbatim 7-item chat_message_context_menu */

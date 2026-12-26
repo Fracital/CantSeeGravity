@@ -172,6 +172,7 @@
     ".csg-mkt-card { background: color(srgb 0.0784314 0.0784314 0.0941176 / 0.66); border: 1px solid var(--border, rgba(255,255,255,0.06)); border-radius: 12px; padding: 16px 18px; } " +
     ".csg-mkt-card:hover { background: color(srgb 0.101961 0.101961 0.121569 / 0.78); } " +
     ".csg-mkt-card-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; font-weight: 350; line-height: 18px; } " +
+    '[data-testid="marketplace-filter-menu"][hidden], [data-testid="marketplace-filter-menu"].hidden { display: none !important; } ' +
     "@media (prefers-reduced-motion: reduce) { .agy-spotlight-sway-shell, .agy-spotlight-ring-svg, .agy-spotlight-progress-ring { animation: none !important; } .agy-spotlight-progress-ring { stroke-dashoffset: 0 !important; } } " +
     "</style>";
 
@@ -420,7 +421,11 @@
     ];
 
     const filterMenuHtml =
-      '<div data-testid="marketplace-filter-menu" role="menu" class="' +
+      '<div data-testid="marketplace-filter-menu" role="menu"' +
+      (filterOpen ? "" : " hidden") +
+      ' style="display:' +
+      (filterOpen ? "flex" : "none") +
+      ';flex-direction:column;position:absolute;right:0;top:calc(100% + 6px);z-index:30;" class="' +
       (filterOpen ? "" : "hidden ") +
       'absolute right-0 top-10 z-30 min-w-[210px] rounded-xl border border-border bg-card p-1.5 shadow-xl">' +
       filterItems
@@ -662,7 +667,10 @@
           const menu = host.querySelector('[data-testid="marketplace-filter-menu"]');
           if (menu) {
             const isHidden = menu.classList.toggle("hidden");
+            menu.hidden = isHidden;
+            menu.style.display = isHidden ? "none" : "flex";
             actEl.setAttribute("aria-expanded", isHidden ? "false" : "true");
+            if (typeof cb.onFilterToggle === "function") cb.onFilterToggle(!isHidden);
           }
           return;
         }
@@ -670,7 +678,11 @@
           const fid = actEl.getAttribute("data-filter-id") || "all";
           const menu = host.querySelector('[data-testid="marketplace-filter-menu"]');
           const btn = host.querySelector('[data-testid="marketplace-filter-button"]');
-          if (menu) menu.classList.add("hidden");
+          if (menu) {
+            menu.classList.add("hidden");
+            menu.hidden = true;
+            menu.style.display = "none";
+          }
           if (btn) btn.setAttribute("aria-expanded", "false");
           if (typeof cb.onFilterChange === "function") cb.onFilterChange(fid);
           return;
@@ -726,8 +738,11 @@
       const openMenu = host.querySelector('[data-testid="marketplace-filter-menu"]:not(.hidden)');
       if (openMenu && !openMenu.contains(ev.target)) {
         openMenu.classList.add("hidden");
+        openMenu.hidden = true;
+        openMenu.style.display = "none";
         const btn = host.querySelector('[data-testid="marketplace-filter-button"]');
         if (btn) btn.setAttribute("aria-expanded", "false");
+        if (typeof cb.onFilterToggle === "function") cb.onFilterToggle(false);
       }
       if (typeof cb.onOutsideClick === "function") {
         cb.onOutsideClick(ev.target);
@@ -756,14 +771,33 @@
         const btn = host.querySelector('[data-testid="marketplace-filter-button"]');
         if (menu && !menu.classList.contains("hidden")) {
           menu.classList.add("hidden");
+          menu.hidden = true;
+          menu.style.display = "none";
           if (btn) {
             btn.setAttribute("aria-expanded", "false");
             btn.focus();
           }
+          if (typeof cb.onFilterToggle === "function") cb.onFilterToggle(false);
         }
         if (typeof cb.onEscape === "function") {
           cb.onEscape();
         }
+      }
+    }
+
+    function onDocumentClick(ev) {
+      if (host.contains(ev.target)) return;
+      const openMenu = host.querySelector('[data-testid="marketplace-filter-menu"]:not(.hidden)');
+      if (openMenu) {
+        openMenu.classList.add("hidden");
+        openMenu.hidden = true;
+        openMenu.style.display = "none";
+        const btn = host.querySelector('[data-testid="marketplace-filter-button"]');
+        if (btn) btn.setAttribute("aria-expanded", "false");
+        if (typeof cb.onFilterToggle === "function") cb.onFilterToggle(false);
+      }
+      if (typeof cb.onOutsideClick === "function") {
+        cb.onOutsideClick(ev.target);
       }
     }
 
@@ -776,6 +810,7 @@
 
     host.addEventListener("click", onClick);
     host.addEventListener("input", onInput);
+    document.addEventListener("click", onDocumentClick);
     document.addEventListener("keydown", onKeyDown);
     const spot = getSpotlight();
     if (spot) {
@@ -788,6 +823,7 @@
       if (autoTimer) clearTimeout(autoTimer);
       host.removeEventListener("click", onClick);
       host.removeEventListener("input", onInput);
+      document.removeEventListener("click", onDocumentClick);
       document.removeEventListener("keydown", onKeyDown);
       if (spot) {
         spot.removeEventListener("mouseenter", onMouseEnter);
@@ -1298,6 +1334,9 @@
           state.openCardMenuId = null;
           state.notice = "";
           render();
+        },
+        onFilterToggle: function (isOpen) {
+          state.filterOpen = Boolean(isOpen);
         },
         onFilterChange: function (fid) {
           state.filterCategory = fid || "all";

@@ -1,6 +1,6 @@
 {
-  "timestamp": "2026-12-25T21:13:43.559Z",
-  "refUrl": "http://127.0.0.1:36279",
+  "timestamp": "2026-12-26T10:02:06.523Z",
+  "refUrl": "http://127.0.0.1:37019",
   "liveUrl": "https://cantseegravity.int.eli.gift/",
   "chat": "c83b9aa3-e36d-495d-989c-24b829f94229",
   "viewport": {
@@ -8,69 +8,124 @@
     "height": 983
   },
   "lsVersion": "2.43.1",
+  "modReport": {
+    "cssInjected": true,
+    "shimInstalled": true,
+    "mods": [
+      {
+        "file": "domBus.js",
+        "ok": true
+      },
+      {
+        "file": "themePresets.js",
+        "ok": true
+      },
+      {
+        "file": "backgrounds.js",
+        "ok": true
+      },
+      {
+        "file": "tabStrip.js",
+        "ok": true
+      }
+    ],
+    "domState": {
+      "htmlClass": "overlay-scrollbars dark agy-bg-active agy-bg-glass agy-custom-theme-active",
+      "christmasApplied": true,
+      "foreground": "#fbf3e4",
+      "hasTabstrip": false,
+      "hasBgHost": true,
+      "hasProfileBar": false
+    }
+  },
   "surfaces": [
     {
       "surface": "home",
       "path": "parity/screenshots/sbs/home.png",
+      "refPath": "parity/screenshots/sbs/home_ref.png",
+      "livePath": "parity/screenshots/sbs/home_live.png",
       "absPath": "/home/dev/src/cantseegravity/parity/screenshots/sbs/home.png",
-      "bytes": 610624,
+      "bytes": 1258318,
       "width": 3662,
       "height": 1021,
-      "maeRgb": 18.3
+      "maeRgb": 18.83
     },
     {
       "surface": "chat_thread",
       "path": "parity/screenshots/sbs/chat_thread.png",
+      "refPath": "parity/screenshots/sbs/chat_thread_ref.png",
+      "livePath": "parity/screenshots/sbs/chat_thread_live.png",
       "absPath": "/home/dev/src/cantseegravity/parity/screenshots/sbs/chat_thread.png",
-      "bytes": 1007533,
+      "bytes": 1302196,
       "width": 3662,
       "height": 1021,
-      "maeRgb": 21.81
+      "maeRgb": 18.96
     },
     {
       "surface": "plugins",
       "path": "parity/screenshots/sbs/plugins.png",
+      "refPath": "parity/screenshots/sbs/plugins_ref.png",
+      "livePath": "parity/screenshots/sbs/plugins_live.png",
       "absPath": "/home/dev/src/cantseegravity/parity/screenshots/sbs/plugins.png",
-      "bytes": 706354,
+      "bytes": 1279602,
       "width": 3662,
       "height": 1021,
-      "maeRgb": 18.48
+      "maeRgb": 17.97
     },
     {
       "surface": "automations",
       "path": "parity/screenshots/sbs/automations.png",
+      "refPath": "parity/screenshots/sbs/automations_ref.png",
+      "livePath": "parity/screenshots/sbs/automations_live.png",
       "absPath": "/home/dev/src/cantseegravity/parity/screenshots/sbs/automations.png",
-      "bytes": 563116,
+      "bytes": 1248422,
       "width": 3662,
       "height": 1021,
-      "maeRgb": 18
+      "maeRgb": 20.19
     },
     {
       "surface": "profile_dropdown",
       "path": "parity/screenshots/sbs/profile_dropdown.png",
+      "refPath": "parity/screenshots/sbs/profile_dropdown_ref.png",
+      "livePath": "parity/screenshots/sbs/profile_dropdown_live.png",
       "absPath": "/home/dev/src/cantseegravity/parity/screenshots/sbs/profile_dropdown.png",
-      "bytes": 667301,
+      "bytes": 1090795,
       "width": 3662,
       "height": 1021,
-      "maeRgb": 18.63
+      "maeRgb": 20.01
     },
     {
       "surface": "settings",
       "path": "parity/screenshots/sbs/settings.png",
+      "refPath": "parity/screenshots/sbs/settings_ref.png",
+      "livePath": "parity/screenshots/sbs/settings_live.png",
       "absPath": "/home/dev/src/cantseegravity/parity/screenshots/sbs/settings.png",
-      "bytes": 684973,
+      "bytes": 865327,
       "width": 3662,
       "height": 1021,
-      "maeRgb": 18.69
+      "maeRgb": 10.09
     },
     {
       "surface": "aux_panel",
       "path": "parity/screenshots/sbs/aux_panel.png",
+      "refPath": "parity/screenshots/sbs/aux_panel_ref.png",
+      "livePath": "parity/screenshots/sbs/aux_panel_live.png",
       "absPath": "/home/dev/src/cantseegravity/parity/screenshots/sbs/aux_panel.png",
-      "bytes": 596805,
+      "bytes": 1129068,
       "width": 3662,
       "height": 1021,
-      "maeRgb": 19.15
+      "maeRgb": 20.91
+    },
+    {
+      "surface": "context_menu",
+      "path": "parity/screenshots/sbs/context_menu.png",
+      "refPath": "parity/screenshots/sbs/context_menu_ref.png",
+      "livePath": "parity/screenshots/sbs/context_menu_live.png",
+      "absPath": "/home/dev/src/cantseegravity/parity/screenshots/sbs/context_menu.png",
+      "bytes": 1138709,
+      "width": 3662,
+      "height": 1021,
+      "maeRgb": 21.02
     }
   ]
 }
