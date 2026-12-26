@@ -918,18 +918,16 @@ function setupPwaInstall() {
       "position:relative;width:min(540px,92vw);color:var(--foreground,#fbf3e4);padding:22px;display:flex;flex-direction:column;gap:16px;backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);";
 
     const COPY_ICON_SVG =
-      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>' +
-      '<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>' +
+      '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+      '<path d="M362.31-260Q332-260 311-281t-21-51.31V-787.69Q290-818 311-839t51.31-21H697.69Q728-860 749-839t21,51.31v455.38Q770-302 749-281t-51.31,21H362.31Zm0-60H697.69q4.62,0 8.46-3.85t3.85-8.46V-787.69q0-4.62-3.85-8.46T697.69-800H362.31q-4.62,0-8.46,3.85T350-787.69v455.38q0,4.62 3.85,8.46t8.46,3.85Zm-140,200Q192-120 171-141t-21-51.31V-677.69q0-12.77 8.62-21.38T180-707.69t21.38,8.62T210-677.69v485.38q0,4.62 3.85,8.46t8.46,3.85H587.69q12.77,0 21.38,8.62T617.69-150t-8.62,21.38T587.69-120H222.31Z"></path>' +
       "</svg>";
     const CHECK_ICON_SVG =
-      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      '<polyline points="20 6 9 17 4 12"></polyline>' +
+      '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+      '<path d="M382-339.38L727.54-684.92q8.92-8.92 20.88-9.12t21.27,9.12T779-663.54t-9.31,21.38l-362.38,363Q396.46-268.31 382-268.31t-25.31-10.85l-167-167q-8.92-8.92-8.81-21.19t9.42-21.58t21.38-9.31t21.38,9.31L382-339.38Z"></path>' +
       "</svg>";
     const CLOSE_ICON_SVG =
-      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      '<line x1="18" y1="6" x2="6" y2="18"></line>' +
-      '<line x1="6" y1="6" x2="18" y2="18"></line>' +
+      '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+      '<path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path>' +
       "</svg>";
 
     card.innerHTML =
@@ -1525,10 +1523,11 @@ function setupShellDropdownsAndProjects() {
       { family: "OpenAI", variant: "GPT-5.2 Codex" },
     ];
     let currentModel = "Orchestrator Gemini Neon Medium";
+    const cleanModelPrefix = (s) => String(s || "").trim().replace(/^antigravity\s+/i, "");
     try {
-      const savedModel = window.localStorage.getItem("csg_active_model");
-      if (savedModel && savedModel.trim()) {
-        currentModel = savedModel.trim();
+      const savedModel = cleanModelPrefix(window.localStorage.getItem("csg_active_model"));
+      if (savedModel) {
+        currentModel = savedModel;
         const parts = currentModel.split(" ");
         const spans = modelBtn.querySelectorAll("span");
         if (spans[0] && parts.length > 1) {
@@ -1559,21 +1558,23 @@ function setupShellDropdownsAndProjects() {
       const list = ev?.detail?.models || ev?.detail || window.csgSyncedModels;
       syncModelsFromList(list);
     });
+    let gemIconSeq = 0;
     const getModelFamilyIconSvg = (family, label) => {
       const key = `${family || ""} ${label || ""}`.toLowerCase();
       if (key.includes("claude") || key.includes("anthropic")) {
-        return '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2" stroke="#D97757" stroke-width="1.6" stroke-linecap="round"/></svg>';
+        return '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="claude" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#d97757" class="shrink-0 select-none agy-claude-logo" style="display:block;width:14px;height:14px;color:#d97757;"><path d="M4.71 15.96l4.72-2.65.08-.23-.08-.13h-.23l-.79-.05-2.69-.07-2.34-.1-2.26-.12-.57-.12-.53-.71.05-.35.48-.32.69.06 1.52.1 2.28.16 1.65.1 2.45.25h.39l.05-.16-.13-.1-.1-.09L7.2 9.48 4.65 7.79l-1.33-.97-.72-.49-.36-.46-.16-1 .65-.72.88.06.22.06.89.68 1.9 1.47 2.48 1.83.36.3.15-.1-.02-.08-.16-.27-1.35-2.44-1.44-2.48-.64-1.03-.17-.62c-.06-.25-.1-.47-.1-.73l.75-1.01.41-.13.99.13.42.36.62 1.41 1 2.22 1.55 3.02.45.9.24.83.09.25h.16v-.15l.13-1.7.24-2.1.23-2.69.08-.76.37-.9.74-.49.58.28.48.68-.07.44-.28 1.85-.56 2.9-.36 1.94h.21l.24-.24.98-1.3 1.65-2.06.73-.82.85-.9.54-.43h1.03l.76 1.13-.34 1.16-1.06 1.35-.88 1.14-1.26 1.7-.79 1.36.07.11.19-.02 2.85-.61 1.54-.28 1.84-.31.83.39.09.4-.33.81-1.97.48-2.31.46-3.44.81-.04.03.05.06 1.55.15.66.03h1.62l3.02.22.79.52.47.64-.08.48-1.21.62-1.64-.39-3.82-.91-1.31-.33h-.18v.11l1.09 1.07 2 1.81 2.51 2.33.13.58-.32.45-.34-.05-2.2-1.66-.85-.74-1.93-1.62h-.13v.17l.44.65 2.35 3.53.12 1.08-.17.35-.61.21-.67-.12-1.37-1.93-1.42-2.17-1.14-1.95-.14.08-.68 7.26-.32.37-.73.28-.61-.46-.32-.75.32-1.48.39-1.93.32-1.53.28-1.9.17-.63-.01-.04-.14.02-1.44 1.98-2.19 2.96-1.73 1.85-.41.17-.72-.37.07-.66.4-.59 2.4-3.05 1.44-1.89.94-1.09-.01-.16h-.06L6.3 18.23l-1.14.15-.49-.46.06-.75.23-.24 1.92-1.32z"/></svg>';
       }
       if (key.includes("openai") || key.includes("chatgpt") || key.includes("gpt-") || key.includes("codex") || key.includes("o3") || key.includes("o4")) {
-        return '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.5" stroke="#10A37F" stroke-width="1.5"/><path d="M5.5 6.5L8 4.8l2.5 1.7v3L8 11.2 5.5 9.5v-3Z" stroke="#10A37F" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+        return '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="chatgpt" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#10a37f" class="shrink-0 select-none agy-openai-logo" style="display:block;width:14px;height:14px;color:#10a37f;"><path d="M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073zM13.26 22.43a4.476 4.476 0 0 1-2.876-1.04l.141-.081 4.779-2.758a.795.795 0 0 0 .392-.681v-6.737l2.02 1.168a.071.071 0 0 1 .038.052v5.583a4.504 4.504 0 0 1-4.494 4.494zM3.6 18.304a4.47 4.47 0 0 1-.535-3.014l.142.085 4.783 2.759a.771.771 0 0 0 .78 0l5.843-3.369v2.332a.08.08 0 0 1-.033.062L9.74 19.95a4.5 4.5 0 0 1-6.14-1.646zM2.34 7.896a4.485 4.485 0 0 1 2.366-1.973V11.6a.766.766 0 0 0 .388.676l5.815 3.355-2.02 1.168a.076.076 0 0 1-.071 0l-4.83-2.786A4.504 4.504 0 0 1 2.34 7.872zm16.597 3.855l-5.833-3.387L15.119 7.2a.076.076 0 0 1 .071 0l4.83 2.791a4.494 4.494 0 0 1-.676 8.105v-5.678a.79.79 0 0 0-.407-.667zm2.01-3.023l-.141-.085-4.774-2.782a.776.776 0 0 0-.785 0L9.409 9.23V6.897a.066.066 0 0 1 .028-.061l4.83-2.787a4.5 4.5 0 0 1 6.68 4.66zm-12.64 4.135l-2.02-1.164a.08.08 0 0 1-.038-.057V6.075a4.5 4.5 0 0 1 7.375-3.453l-.142.08L8.704 5.46a.795.795 0 0 0-.393.681zm1.097-2.365l2.602-1.5 2.607 1.5v2.999l-2.597 1.5-2.607-1.5z" fill="#10a37f"/></svg>';
       }
       if (key.includes("kali") || key.includes("minimax")) {
-        return '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.8l5.2 3v6.4L8 14.2l-5.2-3V4.8L8 1.8Z" stroke="#e23a3a" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="2" fill="#e23a3a"/></svg>';
+        return '<svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-72" /></svg>';
       }
       if (key.includes("gemini") || key.includes("orchestrator") || key.includes("neon") || key.includes("carbon") || key.includes("hydrogen")) {
-        return '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="csg-gem-sparkle" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1BA1E3"/><stop offset="52%" stop-color="#5489D6"/><stop offset="100%" stop-color="#9B72CB"/></linearGradient></defs><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#csg-gem-sparkle)"/></svg>';
+        const gid = `gem${++gemIconSeq}`;
+        return `<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="gemini" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="shrink-0 select-none agy-gemini-logo" style="display:block;width:14px;height:14px;"><defs><linearGradient id="${gid}b" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#EA4335"/><stop offset="35%" stop-color="#FBBC04"/><stop offset="68%" stop-color="#34A853"/><stop offset="100%" stop-color="#4285F4"/></linearGradient><radialGradient id="${gid}r" cx="50%" cy="6%" r="46%"><stop offset="0%" stop-color="#EA4335"/><stop offset="45%" stop-color="#EA4335" stop-opacity="0.85"/><stop offset="100%" stop-color="#EA4335" stop-opacity="0"/></radialGradient><radialGradient id="${gid}y" cx="6%" cy="50%" r="46%"><stop offset="0%" stop-color="#FBBC04"/><stop offset="45%" stop-color="#FBBC04" stop-opacity="0.85"/><stop offset="100%" stop-color="#FBBC04" stop-opacity="0"/></radialGradient><radialGradient id="${gid}g" cx="50%" cy="94%" r="46%"><stop offset="0%" stop-color="#34A853"/><stop offset="45%" stop-color="#34A853" stop-opacity="0.85"/><stop offset="100%" stop-color="#34A853" stop-opacity="0"/></radialGradient><radialGradient id="${gid}u" cx="94%" cy="50%" r="46%"><stop offset="0%" stop-color="#4285F4"/><stop offset="45%" stop-color="#4285F4" stop-opacity="0.85"/><stop offset="100%" stop-color="#4285F4" stop-opacity="0"/></radialGradient></defs><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}b)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}u)"/></svg>`;
       }
-      return '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2.5" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="1.8" fill="currentColor"/></svg>';
+      return '<svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-72" /></svg>';
     };
 
     modelBtn.addEventListener("click", (ev) => {
@@ -2747,7 +2748,7 @@ function setupShellDropdownsAndProjects() {
     const title = escapeChatHtml(convTitle || cleanProj || "Conversation");
     slot.innerHTML =
       `<div class="flex items-center gap-1.5 pl-3 text-xs leading-5 truncate select-none">` +
-      `<span data-testid="breadcrumb-segment" style="color:var(--agy-theme-link,#d8716c);font-weight:500;">${proj}</span>` +
+      `<span data-testid="breadcrumb-segment" style="color:var(--agy-theme-link,#ea7873);font-weight:500;">${proj}</span>` +
       `<span class="text-muted-foreground">/</span>` +
       `<span data-testid="breadcrumb-segment" class="text-foreground truncate">${title}</span></div>`;
   };
@@ -3081,13 +3082,32 @@ function setupShellDropdownsAndProjects() {
     lastOverviewReconcileAt = 0;
   };
 
+  const mountStatusAboveLastToolbar = (thread, el) => {
+    if (!thread || !el) return;
+    const tbList = thread.querySelectorAll('[data-testid="cascade-system-message-toolbar"]');
+    const lastTb = tbList.length > 0 ? tbList[tbList.length - 1] : null;
+    const tbHost = lastTb && lastTb.parentElement;
+    if (tbHost && tbHost.parentElement && thread.contains(tbHost)) {
+      if (tbHost.previousElementSibling !== el) {
+        tbHost.parentElement.insertBefore(el, tbHost);
+      }
+      return;
+    }
+    if (thread.lastElementChild !== el) {
+      thread.appendChild(el);
+    }
+  };
+
   const renderSubagentsRunningButton = (thread, count) => {
     if (!thread || !count || count <= 0) return;
     const staleInline = document.getElementById("csg-inline-subagents-status");
     if (staleInline) staleInline.remove();
+    const label = `${count} subagent${count === 1 ? "" : "s"} running`;
     if (activeStatusEl && thread.contains(activeStatusEl) && activeStatusEl.getAttribute("data-csg-subagents-btn") === "1") {
-      activeStatusEl.textContent = `${count} subagent${count === 1 ? "" : "s"} running`;
-      if (thread.lastElementChild !== activeStatusEl) thread.appendChild(activeStatusEl);
+      const contentEl = activeStatusEl.querySelector(".shimmer-text-content");
+      if (contentEl) contentEl.textContent = label;
+      else activeStatusEl.textContent = label;
+      mountStatusAboveLastToolbar(thread, activeStatusEl);
       return;
     }
     if (activeStatusEl) activeStatusEl.remove();
@@ -3096,12 +3116,16 @@ function setupShellDropdownsAndProjects() {
     btn.setAttribute("data-csg-working-glimmer", "1");
     btn.setAttribute("data-csg-subagents-btn", "1");
     btn.className = "px-2 py-0.5 text-sm leading-5 font-normal text-muted-foreground hover:text-foreground cursor-pointer border-0 bg-transparent text-left select-none";
-    btn.textContent = `${count} subagent${count === 1 ? "" : "s"} running`;
+    btn.innerHTML =
+      `<span class="animate-shimmer-text text-muted-foreground text-sm leading-5 font-normal">` +
+      `<span class="shimmer-text-mask"><span class="shimmer-text-track">` +
+      `<span class="shimmer-text-content">${escapeChatHtml(label)}</span>` +
+      `</span></span></span>`;
     btn.addEventListener("click", () => {
       if (typeof openAuxTabByKind === "function") openAuxTabByKind("Subagents", "Subagents");
     });
     activeStatusEl = btn;
-    thread.appendChild(activeStatusEl);
+    mountStatusAboveLastToolbar(thread, activeStatusEl);
     notifyStreamAutoscroll();
   };
 
@@ -3116,14 +3140,15 @@ function setupShellDropdownsAndProjects() {
     }
     const subCount = activeSubagentsRunning;
     const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
+    if (subCount > 0 && thread) {
+      stopStatusTick();
+      renderSubagentsRunningButton(thread, subCount);
+      return;
+    }
     if (!running) {
       stopStatusTick();
       activeStatusStartedAt = 0;
-      activeStatusLabelText = "Exploring";
-      if (subCount > 0 && thread) {
-        renderSubagentsRunningButton(thread, subCount);
-        return;
-      }
+      activeStatusLabelText = "Working";
       if (activeStatusEl) {
         activeStatusEl.remove();
         activeStatusEl = null;
@@ -3137,80 +3162,27 @@ function setupShellDropdownsAndProjects() {
       activeStatusEl.remove();
       activeStatusEl = null;
     }
-    const serverStart = Number(opts && opts.startedAtMs ? opts.startedAtMs : 0);
-    if (serverStart > 1e12) activeStatusStartedAt = serverStart;
-    else if (!activeStatusStartedAt) activeStatusStartedAt = Date.now();
-    const labelText = String((opts && (opts.focus || opts.statusMessage)) || "").trim() || activeStatusLabelText || "Exploring";
+    stopStatusTick();
+    const labelText = "Working";
     activeStatusLabelText = labelText;
     if (!activeStatusEl || !thread.contains(activeStatusEl)) {
       activeStatusEl = document.createElement("div");
-      activeStatusEl.className = "flex flex-col";
+      activeStatusEl.className = "px-2 py-0.5 text-sm leading-5 font-normal text-muted-foreground select-none";
       activeStatusEl.setAttribute("data-csg-working-glimmer", "1");
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "px-2 py-1 flex items-center gap-2 text-sm leading-5 font-normal text-muted-foreground hover:text-foreground cursor-pointer select-none border-0 bg-transparent text-left";
-      btn.setAttribute("aria-expanded", "false");
-      btn.innerHTML =
+      activeStatusEl.innerHTML =
         `<span class="animate-shimmer-text text-muted-foreground text-sm leading-5 font-normal">` +
         `<span class="shimmer-text-mask"><span class="shimmer-text-track">` +
         `<span class="shimmer-text-content">${escapeChatHtml(labelText)}</span>` +
-        `</span></span></span>` +
-        `<span data-csg-elapsed="1" class="text-sm leading-5 font-normal text-muted-foreground tabular-nums">${formatStatusElapsed(activeStatusStartedAt)}</span>` +
-        STATUS_CHEVRON_SVG;
-      const drawer = document.createElement("div");
-      drawer.setAttribute("data-csg-status-drawer", "1");
-      drawer.className = "hidden pl-5 py-1 flex flex-col gap-1 text-xs text-muted-foreground";
-      btn.addEventListener("click", () => {
-        const open = drawer.classList.toggle("hidden") === false;
-        btn.setAttribute("aria-expanded", open ? "true" : "false");
-        const chev = btn.querySelector('[data-csg-status-chevron="1"]');
-        if (chev) chev.style.transform = open ? "rotate(90deg)" : "";
-        if (open) {
-          drawer.innerHTML = `<div>${escapeChatHtml(activeStatusLabelText)}</div>`;
-          const cid = activeConversationId;
-          if (cid) {
-            fetch(`${ENV_API_BASE}/api/overview?id=${encodeURIComponent(cid)}`, { credentials: "include" })
-              .then((r) => (r.ok ? r.json() : null))
-              .then((data) => {
-                if (!data || drawer.classList.contains("hidden")) return;
-                const subs = Array.isArray(data.subagents?.items) ? data.subagents.items : Array.isArray(data.subagents) ? data.subagents : [];
-                const runningSubs = subs.filter((s) => /running|working|active/i.test(String(s.status || s.state || "")));
-                const lines = [`<div class="text-foreground/85">${escapeChatHtml(activeStatusLabelText)}</div>`];
-                if (runningSubs.length) {
-                  lines.push(`<div>${runningSubs.length} subagent${runningSubs.length === 1 ? "" : "s"} active: ${escapeChatHtml(runningSubs.slice(0, 4).map((s) => s.title || s.name || s.id).join(", "))}</div>`);
-                }
-                drawer.innerHTML = lines.join("");
-                notifyStreamAutoscroll();
-              })
-              .catch(() => {});
-          }
-          notifyStreamAutoscroll();
-        }
-      });
-      activeStatusEl.appendChild(btn);
-      activeStatusEl.appendChild(drawer);
-      thread.appendChild(activeStatusEl);
+        `</span></span></span>`;
+      mountStatusAboveLastToolbar(thread, activeStatusEl);
     } else {
       const contentEl = activeStatusEl.querySelector(".shimmer-text-content");
-      if (contentEl && labelText && contentEl.textContent !== labelText) {
+      if (contentEl && contentEl.textContent !== labelText) {
         contentEl.textContent = labelText;
       }
-      if (thread.lastElementChild !== activeStatusEl) {
-        thread.appendChild(activeStatusEl);
-      }
+      mountStatusAboveLastToolbar(thread, activeStatusEl);
     }
     notifyStreamAutoscroll();
-    if (activeStatusTickTimer === null) {
-      activeStatusTickTimer = window.setInterval(() => {
-        if (!activeStatusEl || !document.body.contains(activeStatusEl)) {
-          stopStatusTick();
-          return;
-        }
-        if (document.hidden) return;
-        const el = activeStatusEl.querySelector('[data-csg-elapsed="1"]');
-        if (el && activeStatusStartedAt) el.textContent = formatStatusElapsed(activeStatusStartedAt);
-      }, 1000);
-    }
   };
 
   const appendStructuredTurn = (thread, payload, index, batch = false) => {
@@ -3396,7 +3368,67 @@ function setupShellDropdownsAndProjects() {
 
   let activeScrollCtrl = null;
   let activeOldestSeq = 0;
+  let activeBottomLockCleanup = null;
+  const cancelBottomLock = () => {
+    if (typeof activeBottomLockCleanup === "function") {
+      try { activeBottomLockCleanup(); } catch (_) {}
+    }
+    activeBottomLockCleanup = null;
+  };
+  const pinChatToBottom = (chatSlot, thread) => {
+    cancelBottomLock();
+    if (!chatSlot || !thread) return;
+    const snap = () => {
+      chatSlot.scrollTop = chatSlot.scrollHeight;
+      const pill = document.querySelector(".agy-scroll-bottom");
+      if (pill) {
+        const dist = Math.max(0, (chatSlot.scrollHeight || 0) - (chatSlot.clientHeight || 0) - (chatSlot.scrollTop || 0));
+        pill.setAttribute("data-at-bottom", dist <= 24 ? "1" : "0");
+      }
+    };
+    snap();
+    let cancelled = false;
+    const stop = () => {
+      if (cancelled) return;
+      cancelled = true;
+      chatSlot.removeEventListener("wheel", onUserInteract);
+      chatSlot.removeEventListener("touchstart", onUserInteract);
+      chatSlot.removeEventListener("pointerdown", onUserInteract);
+      thread.removeEventListener("load", onMediaLoad, true);
+      if (ro) { try { ro.disconnect(); } catch (_) {} }
+      if (timer) window.clearTimeout(timer);
+    };
+    const onUserInteract = (ev) => {
+      if (ev.type === "wheel" && ev.deltaY >= 0) return;
+      stop();
+    };
+    const onMediaLoad = () => {
+      if (!cancelled) snap();
+    };
+    chatSlot.addEventListener("wheel", onUserInteract, { passive: true });
+    chatSlot.addEventListener("touchstart", onUserInteract, { passive: true });
+    chatSlot.addEventListener("pointerdown", onUserInteract, { passive: true });
+    thread.addEventListener("load", onMediaLoad, true);
+    let ro = null;
+    if (typeof ResizeObserver === "function") {
+      ro = new ResizeObserver(() => {
+        if (!cancelled) snap();
+      });
+      ro.observe(thread);
+    }
+    window.requestAnimationFrame(() => {
+      if (!cancelled) {
+        snap();
+        window.requestAnimationFrame(() => {
+          if (!cancelled) snap();
+        });
+      }
+    });
+    const timer = window.setTimeout(stop, 650);
+    activeBottomLockCleanup = stop;
+  };
   const disposeScrollCtrl = () => {
+    cancelBottomLock();
     if (activeScrollCtrl && typeof activeScrollCtrl.destroy === "function") {
       activeScrollCtrl.destroy();
     }
@@ -3563,6 +3595,20 @@ function setupShellDropdownsAndProjects() {
           return { hasMore: nextHasMore && nodes.length > 0 };
         },
       });
+      /* Relocate scroll-to-bottom button above composer and keep strictly hidden within 24px of bottom (#2440 item 1) */
+      const pill = document.querySelector(".agy-scroll-bottom");
+      const composerOuter = document.getElementById("antigravity.agentSidePanelInputBox");
+      if (pill && composerOuter && pill.parentElement !== composerOuter) {
+        composerOuter.appendChild(pill);
+      }
+      if (pill) {
+        const syncAtBottom = () => {
+          const dist = Math.max(0, (chatSlot.scrollHeight || 0) - (chatSlot.clientHeight || 0) - (chatSlot.scrollTop || 0));
+          pill.setAttribute("data-at-bottom", dist <= 24 ? "1" : "0");
+        };
+        chatSlot.addEventListener("scroll", syncAtBottom, { passive: true });
+        syncAtBottom();
+      }
     };
 
     /* Zero-CLS instant 0ms paint from CSGChatStore (or fallback LRU cache) via single DocumentFragment (#1993, #2012, #2051, #2084) */
@@ -3593,11 +3639,11 @@ function setupShellDropdownsAndProjects() {
         activeScrollCtrl.setHasMore(initialHasMore, cid);
       }
       if (chatSlot && window.CSGChatStore && typeof window.CSGChatStore.restoreScrollState === "function") {
-        window.CSGChatStore.restoreScrollState(cid, chatSlot);
-      } else if (activeScrollCtrl) {
-        activeScrollCtrl.scrollToBottom(true);
-      } else if (chatSlot) {
-        chatSlot.scrollTop = chatSlot.scrollHeight;
+        const restored = window.CSGChatStore.restoreScrollState(cid, chatSlot);
+        const dist = Math.max(0, (chatSlot.scrollHeight || 0) - (chatSlot.clientHeight || 0) - (chatSlot.scrollTop || 0));
+        if (!restored || dist <= 40) pinChatToBottom(chatSlot, thread);
+      } else {
+        pinChatToBottom(chatSlot, thread);
       }
     } else {
       thread.innerHTML = LOADING_SPINNER_HTML;
@@ -3698,13 +3744,15 @@ function setupShellDropdownsAndProjects() {
             activeScrollCtrl.setHasMore(initialHasMore, cid);
             if (!cached) {
               if (chatSlot && window.CSGChatStore && typeof window.CSGChatStore.restoreScrollState === "function") {
-                window.CSGChatStore.restoreScrollState(cid, chatSlot);
+                const restored = window.CSGChatStore.restoreScrollState(cid, chatSlot);
+                const dist = Math.max(0, (chatSlot.scrollHeight || 0) - (chatSlot.clientHeight || 0) - (chatSlot.scrollTop || 0));
+                if (!restored || dist <= 40) pinChatToBottom(chatSlot, thread);
               } else {
-                activeScrollCtrl.scrollToBottom(true);
+                pinChatToBottom(chatSlot, thread);
               }
             }
           } else if (chatSlot && !cached) {
-            chatSlot.scrollTop = chatSlot.scrollHeight;
+            pinChatToBottom(chatSlot, thread);
           }
           scheduleConversationTail();
         })
@@ -4262,7 +4310,7 @@ function setupShellDropdownsAndProjects() {
       `<div class="flex items-center gap-3 p-3 min-h-[68px]">` +
       `<div class="flex items-center justify-center flex-shrink-0 overflow-hidden w-9 h-9 rounded-lg ${iconSrc ? "" : "bg-secondary/40 text-foreground"}">${iconHtml}</div>` +
       `<div class="flex-1 min-w-0 flex flex-col gap-0.5 pr-3">` +
-      `<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0"><div title="${escapeChatHtml(p.name)}" class="font-medium truncate min-w-0 max-w-full"><a href="#plugins" class="text-link rounded-sm after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary text-left" style="color:var(--agy-theme-link,#d8716c);">${escapeChatHtml(p.name)}</a></div></div>` +
+      `<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0"><div title="${escapeChatHtml(p.name)}" class="font-medium truncate min-w-0 max-w-full"><a href="#plugins" class="text-link rounded-sm after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary text-left" style="color:var(--agy-theme-link,#ea7873);">${escapeChatHtml(p.name)}</a></div></div>` +
       `<div class="text-xs text-muted-foreground truncate">${escapeChatHtml(desc)}</div></div>` +
       `<div class="relative z-10 flex-shrink-0 flex items-center"><button type="button" class="agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md" aria-label="${installed ? "More options for" : "Install"} ${escapeChatHtml(p.name)}">${installed ? '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-160q-33 0-56.5-23.5T400-240t23.5-56.5T480-320t56.5 23.5T560-240t-23.5 56.5T480-160Zm0-240q-33 0-56.5-23.5T400-480t23.5-56.5T480-560t56.5 23.5T560-480t-23.5 56.5T480-400Zm0-240q-33 0-56.5-23.5T400-720t23.5-56.5T480-800t56.5 23.5T560-720t-23.5 56.5T480-640Z"/></svg>' : '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710V-510H710q12.75,0 21.37,8.63T740-480.01t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T480.01-220t-21.37-8.62T450-250V-450Z"/></svg>'}</button></div>` +
       `</div></div>`
@@ -4362,8 +4410,8 @@ function setupShellDropdownsAndProjects() {
         `<div class="flex flex-wrap items-center justify-between gap-2 sm:gap-4">` +
         `<h1 class="text-xl font-medium text-foreground select-none sm:px-3 m-0">Plugins</h1>` +
         `<div class="flex items-center gap-2.5"><div class="contents"><nav aria-label="Plugins views" class="agy-pill inline-flex items-center h-8 rounded-lg border border-border bg-secondary/20 p-0.5 gap-0.5 select-none" data-testid="plugins-tabs">` +
-        `<a data-testid="plugins-tab-browse" class="${browseCls}" style="color:var(--agy-theme-link,#d8716c);" href="#plugins">Marketplace</a>` +
-        `<a data-testid="plugins-tab-installed" class="${installedCls}" style="color:var(--agy-theme-link,#d8716c);" href="#plugins-installed">Installed</a>` +
+        `<a data-testid="plugins-tab-browse" class="${browseCls}" style="color:var(--agy-theme-link,#ea7873);" href="#plugins">Marketplace</a>` +
+        `<a data-testid="plugins-tab-installed" class="${installedCls}" style="color:var(--agy-theme-link,#ea7873);" href="#plugins-installed">Installed</a>` +
         `</nav></div></div></div>` +
         `<div class="contents"><div class="flex items-center gap-2"><div class="min-w-0 flex-1"><div class="flex items-center">` +
         `<div class="agy-field focus-within-ring relative flex items-center h-8 grow rounded-lg bg-muted border border-border transition-colors">` +
@@ -4720,6 +4768,18 @@ function setupShellDropdownsAndProjects() {
     } catch (_) {}
   };
 
+  const parseTabRecencyMs = (t) => {
+    if (!t || typeof t !== "object") return 0;
+    const raw = t.updated_at_ms ?? t.updated_at ?? t.last_modified_time ?? t.last_user_view_time ?? t.mtime ?? t.ts ?? 0;
+    if (typeof raw === "number") return Number.isFinite(raw) ? raw : 0;
+    const s = String(raw || "").trim();
+    if (!s) return 0;
+    const num = Number(s);
+    if (Number.isFinite(num) && num > 0) return num < 1e12 ? num * 1000 : num;
+    const parsed = Date.parse(s);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+
   const renderPinnedTabs = (tabs) => {
     const strip = document.querySelector("#agy-browser-tabstrip .agy-tabstrip-tabs") || document.getElementById("agy-tabstrip-tabs");
     if (!strip || !Array.isArray(tabs)) return;
@@ -4729,6 +4789,14 @@ function setupShellDropdownsAndProjects() {
       if (!cid || locallyUnpinnedTabIds.has(cid)) return false;
       const title = String(t.title || t.name || cid || "").trim();
       return Boolean(cid && title);
+    });
+    rawPinned.sort((a, b) => {
+      const aLx = isLilXanPinnedTab(a) ? 1 : 0;
+      const bLx = isLilXanPinnedTab(b) ? 1 : 0;
+      if (aLx !== bLx) return bLx - aLx;
+      const diff = parseTabRecencyMs(b) - parseTabRecencyMs(a);
+      if (diff !== 0) return diff;
+      return String(a.title || a.name || "").localeCompare(String(b.title || b.name || ""));
     });
     const byId = new Map();
     const incomingOrder = [];
@@ -4740,12 +4808,15 @@ function setupShellDropdownsAndProjects() {
       }
     }
     const savedOrder = readSavedTabOrder();
+    const hasManualOrder = savedOrder.length > 0 && window.localStorage.getItem("agy.tabStrip.manualOrder.v1") === "1";
     const orderedIds = [];
     const seen = new Set();
-    for (const oid of savedOrder) {
-      if (byId.has(oid) && !seen.has(oid)) {
-        seen.add(oid);
-        orderedIds.push(oid);
+    if (hasManualOrder) {
+      for (const oid of savedOrder) {
+        if (byId.has(oid) && !seen.has(oid)) {
+          seen.add(oid);
+          orderedIds.push(oid);
+        }
       }
     }
     for (const oid of incomingOrder) {
@@ -4760,7 +4831,6 @@ function setupShellDropdownsAndProjects() {
       orderedIds.unshift(lxId);
     }
     if (orderedIds.length) {
-      saveTabOrder(orderedIds);
       pendingPrewarmIds = orderedIds.slice();
       maybePrewarmPinned(orderedIds);
     }
@@ -4878,10 +4948,23 @@ function setupShellDropdownsAndProjects() {
     if (acctBtn) {
       acctBtn.setAttribute("aria-label", "Account menu: Darcy Reed, Ultra");
       acctBtn.setAttribute("title", "Darcy Reed - Ultra");
+      const avatarEl = document.getElementById("sidebar-account-avatar");
+      if (avatarEl && !avatarEl.querySelector("img.agy-sidebar-profile-avatar")) {
+        avatarEl.innerHTML =
+          '<img class="agy-sidebar-profile-avatar h-full w-full object-cover" src="/assets/images/darcy-avatar.8e9769ba.png" alt="Darcy Reed" draggable="false" referrerpolicy="no-referrer" width="24" height="24" />';
+      }
       for (const span of acctBtn.querySelectorAll("span")) {
         const txt = (span.textContent || "").trim();
         if (txt === "Sign in") span.textContent = "Darcy Reed";
         else if (txt === "Guest") span.innerHTML = "&middot; Ultra";
+      }
+    }
+    const sshFooterBtn = document.getElementById("csg-ssh-footer-btn");
+    if (sshFooterBtn) {
+      const sshLbl = sshFooterBtn.querySelector('[data-ssh-label="1"]');
+      if (sshLbl && (sshLbl.textContent || "").trim() === "Connect Remote") {
+        sshLbl.textContent = "SSH: devbox";
+        sshFooterBtn.setAttribute("aria-label", "Remote host switcher: SSH: devbox");
       }
     }
   };
@@ -5095,26 +5178,34 @@ function setupShellDropdownsAndProjects() {
         if (cid && cid === activeConversationId) {
           const snapTurns = Array.isArray(snap.turns) ? snap.turns : [];
           const snapLastSeq = Number(snap.last_seq || 0);
-          if (snapTurns.length && (snapLastSeq > activeLastSeq || activeLastSeq === 0)) {
-            const thread = ensureChatThreadContainer();
-            if (thread) {
-              const frag = document.createDocumentFragment();
-              let idx = 0;
-              for (const t of snapTurns) appendStructuredTurn(frag, t, idx++, true);
-              thread.replaceChildren(frag);
-              if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
-                window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
-              }
-              renderChatTimeline(thread);
-              if (snapLastSeq > activeLastSeq) activeLastSeq = snapLastSeq;
-              const oSeq = Number(snap.oldest_seq || 0);
-              if (oSeq > 0 && (activeOldestSeq === 0 || oSeq < activeOldestSeq)) activeOldestSeq = oSeq;
-              cacheSetConv(cid, {
-                turns: snapTurns.slice(-60),
-                oldestSeq: activeOldestSeq,
-                lastSeq: activeLastSeq,
-                hasMore: Boolean(snap.has_more),
-              });
+          const thread = ensureChatThreadContainer();
+          const hasRenderedTurns = Boolean(thread && thread.querySelector("[data-turn-index], .csg-turn-row, .csg-user-turn, .csg-assistant-turn"));
+          if (snapTurns.length && thread && (!hasRenderedTurns || snapLastSeq > activeLastSeq)) {
+            const chatSlotEl = document.getElementById("csg-slot-chat");
+            const prevDist = chatSlotEl
+              ? Math.max(0, (chatSlotEl.scrollHeight || 0) - (chatSlotEl.clientHeight || 0) - (chatSlotEl.scrollTop || 0))
+              : 0;
+            const prevTop = chatSlotEl ? chatSlotEl.scrollTop : 0;
+            const frag = document.createDocumentFragment();
+            let idx = 0;
+            for (const t of snapTurns) appendStructuredTurn(frag, t, idx++, true);
+            thread.replaceChildren(frag);
+            if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
+              window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+            }
+            renderChatTimeline(thread);
+            if (snapLastSeq > activeLastSeq) activeLastSeq = snapLastSeq;
+            const oSeq = Number(snap.oldest_seq || 0);
+            if (oSeq > 0 && (activeOldestSeq === 0 || oSeq < activeOldestSeq)) activeOldestSeq = oSeq;
+            cacheSetConv(cid, {
+              turns: snapTurns.slice(-60),
+              oldestSeq: activeOldestSeq,
+              lastSeq: activeLastSeq,
+              hasMore: Boolean(snap.has_more),
+            });
+            if (chatSlotEl) {
+              if (!hasRenderedTurns || prevDist <= 40) pinChatToBottom(chatSlotEl, thread);
+              else chatSlotEl.scrollTop = prevTop;
             }
           }
           if (snap.status || typeof snap.is_running === "boolean" || snap.subagents) {
@@ -5212,7 +5303,7 @@ function setupShellDropdownsAndProjects() {
             `<div data-aux-tab-wrap="${esc(t.id)}" class="inline-flex items-center h-7 rounded-md shrink-0 ${on ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-secondary/50"}">` +
             `<button type="button" data-aux-tab="${esc(t.id)}" aria-selected="${on ? "true" : "false"}" title="${esc(t.path || t.label)}" class="inline-flex items-center h-full pl-2.5 pr-1 text-xs font-medium cursor-pointer border-0 bg-transparent text-inherit max-w-[140px] truncate">${esc(t.label)}</button>` +
             `<button type="button" data-aux-close="${esc(t.id)}" aria-label="Close ${esc(t.label)}" class="inline-flex items-center justify-center h-5 w-5 mr-1 rounded text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent">` +
-            `<svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.75 2.75l6.5 6.5M9.25 2.75l-6.5 6.5"/></svg></button></div>`
+            `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg></button></div>`
           );
         })
         .join("");
@@ -6152,7 +6243,7 @@ function setupShellDropdownsAndProjects() {
       row.innerHTML =
         `<span class="shrink-0 inline-flex items-center justify-center w-6 h-6 text-foreground/85" aria-hidden="true">${TRUST_ICONS.computer}</span>` +
         `<span data-ssh-label="1" class="min-w-0 flex-1 truncate text-left text-[13px] font-medium leading-[1.25] text-foreground">SSH: devbox</span>` +
-        `<span class="agy-sidebar-profile-chevron shrink-0 ml-auto inline-flex items-center justify-center text-muted-foreground" style="width: 12px; height: 12px; margin-left: 4px; opacity: 0.85;" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M4.5 6.25L8 9.75L11.5 6.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>`;
+        `<span class="agy-sidebar-profile-chevron shrink-0 ml-auto inline-flex items-center justify-center text-muted-foreground" style="width: 12px; height: 12px; margin-left: 4px; opacity: 0.85;" aria-hidden="true"><svg width="12" height="12" fill="currentColor" aria-hidden="true"><use href="#csg-icon-77" /></svg></span>`;
       footer.insertBefore(row, acctBtn);
     }
     if (row.dataset.csgSshBound === "1") return;
@@ -6518,6 +6609,45 @@ function setupShellDropdownsAndProjects() {
       document.getElementById("csg-remote-trust-dialog")?.remove();
     }
   });
+
+  /* Wave 41b (#2404 item 3): 1:1 Keyboard Tab focus order & inert collapsed sidebars */
+  const syncCollapsedPaneInert = () => {
+    const sb = document.getElementById("agy-sidebar");
+    if (sb) sb.inert = document.body.dataset.sidebarCollapsed === "true";
+    const aux = document.getElementById("aux-side-panel");
+    if (aux) aux.inert = document.body.dataset.auxOpen !== "true";
+  };
+  new MutationObserver(syncCollapsedPaneInert).observe(document.body, {
+    attributes: true,
+    attributeFilter: ["data-sidebar-collapsed", "data-aux-open"],
+  });
+  syncCollapsedPaneInert();
+
+  const composerTabChain = () => [
+    document.getElementById("csg-shell-prompt"),
+    document.querySelector('[data-testid="add-context-button"]'),
+    document.querySelector('[data-testid="model-selector-trigger"]'),
+    document.querySelector('[data-testid="permissions-selector-trigger"]'),
+    document.getElementById("csg-shell-mic"),
+    document.querySelector('[data-testid="send-button"]'),
+  ].filter((el) => el && !el.disabled && el.offsetParent !== null);
+
+  const composerBox = document.getElementById("agent-input-box");
+  if (composerBox && composerBox.dataset.csgTabOrderBound !== "1") {
+    composerBox.dataset.csgTabOrderBound = "1";
+    composerBox.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Tab" || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (document.querySelector(".csg-popover-menu, [data-csg-palette-open='1']")) return;
+      const chain = composerTabChain();
+      const idx = chain.indexOf(document.activeElement);
+      if (idx === -1) return;
+      const nextIdx = ev.shiftKey ? idx - 1 : idx + 1;
+      if (nextIdx >= 0 && nextIdx < chain.length) {
+        ev.preventDefault();
+        chain[nextIdx].focus();
+      }
+    });
+  }
 }
 
 function setupWorkbenchZoom() {
