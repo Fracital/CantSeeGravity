@@ -1571,8 +1571,16 @@ function setupShellDropdownsAndProjects() {
   const renderProjects = () => {
     const listEl = document.getElementById("csg-projects-list");
     if (!listEl) return;
-    if (listEl.querySelector('[data-testid="project-row-sidebar"]')) return;
-    const projects = loadProjects();
+    if (listEl.querySelector('[data-testid="project-row-sidebar"], .agy-sidebar-row, [data-project-name]')) return;
+    const synced = Array.isArray(window.csgSyncedProjects) && window.csgSyncedProjects.length
+      ? window.csgSyncedProjects
+      : (Array.isArray(window.__CSG_SSR_STATE__?.projects) && window.__CSG_SSR_STATE__.projects.length
+        ? window.__CSG_SSR_STATE__.projects
+        : []);
+    const projects = synced.length
+      ? synced.map((p) => (typeof p === "string" ? { name: p } : { name: p.name || p.id || "" })).filter((p) => p.name)
+      : loadProjects();
+    if (!projects.length) return;
     listEl.innerHTML = "";
     for (const proj of projects) {
       const row = document.createElement("button");
@@ -3570,6 +3578,33 @@ function setupShellDropdownsAndProjects() {
 
   let activeOpenGen = 0;
   const convMetaCache = new Map();
+  const syncActiveBreadcrumbFromCache = (cid) => {
+    const targetId = String(cid || activeConversationId || "").trim();
+    if (!targetId || document.body.dataset.csgDestination !== "Conversation") return;
+    const meta = convMetaCache.get(targetId);
+    const tabTitle =
+      meta?.title ||
+      document.querySelector(`#agy-browser-tabstrip .agy-tab[data-conversation-id="${CSS.escape(targetId)}"] .agy-tab-title`)?.textContent?.trim() ||
+      "";
+    const proj = normalizeProjectName(meta?.project) || "";
+    if (proj || tabTitle) {
+      updateConversationBreadcrumb(proj || "cantseegravity", tabTitle || proj || "Conversation");
+    }
+  };
+  const fetchActiveConversationBreadcrumb = (cid, gen) => {
+    const targetId = String(cid || "").trim();
+    if (!targetId) return;
+    fetch(`${ENV_API_BASE}/api/conversations/${encodeURIComponent(targetId)}`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data || data.ok === false) return;
+        if (gen != null && gen !== activeOpenGen) return;
+        if (targetId !== activeConversationId) return;
+        rememberConvMeta([data]);
+        syncActiveBreadcrumbFromCache(targetId);
+      })
+      .catch(() => {});
+  };
   const rememberConvMeta = (items) => {
     if (!Array.isArray(items)) return;
     for (const item of items) {
@@ -3582,6 +3617,9 @@ function setupShellDropdownsAndProjects() {
         pinned: typeof item.pinned === "boolean" ? item.pinned : prev.pinned,
         updated_at: item.updated_at || item.last_modified_time || prev.updated_at || "",
       });
+    }
+    if (activeConversationId && convMetaCache.has(activeConversationId)) {
+      syncActiveBreadcrumbFromCache(activeConversationId);
     }
   };
   window.addEventListener("csg:pinned-tabs-updated", (ev) => rememberConvMeta(ev?.detail?.tabs || ev?.detail?.pinned || ev?.detail));
@@ -3903,6 +3941,9 @@ function setupShellDropdownsAndProjects() {
     const tabTitle = optTitle || meta.title || document.querySelector(`#agy-browser-tabstrip .agy-tab[data-conversation-id="${CSS.escape(cid)}"] .agy-tab-title`)?.textContent?.trim() || "Conversation";
     const activeProj = normalizeProjectName(optProject || meta.project) || "cantseegravity";
     updateConversationBreadcrumb(activeProj, tabTitle);
+    if (!meta.project || !meta.title || tabTitle === "Conversation") {
+      fetchActiveConversationBreadcrumb(cid, gen);
+    }
 
     const strip = document.querySelector("#agy-browser-tabstrip .agy-tabstrip-tabs");
     if (strip) {
@@ -5519,7 +5560,10 @@ function setupShellDropdownsAndProjects() {
   }
   if (ssrState) {
     if (ssrState.authenticated) syncSignedInGreetingAndFooter();
-    if (Array.isArray(ssrState.pinned)) renderPinnedTabs(ssrState.pinned);
+    if (Array.isArray(ssrState.pinned)) {
+      rememberConvMeta(ssrState.pinned);
+      renderPinnedTabs(ssrState.pinned);
+    }
     if (Array.isArray(ssrState.models) && ssrState.models.length) {
       window.csgSyncedModels = ssrState.models;
       window.dispatchEvent(new CustomEvent("csg:models-updated", { detail: { models: ssrState.models } }));
@@ -5531,9 +5575,13 @@ function setupShellDropdownsAndProjects() {
       if (Array.isArray(ssrState.conversations) && ssrState.conversations.length) {
         rememberConvMeta(ssrState.conversations);
       }
+      const nextProjects =
+        Array.isArray(ssrState.projects) && ssrState.projects.length
+          ? ssrState.projects
+          : (Array.isArray(window.csgSyncedProjects) ? window.csgSyncedProjects : []);
       window.dispatchEvent(
         new CustomEvent("csg:sidebar-set-data", {
-          detail: { projects: ssrState.projects || [], conversations: ssrState.conversations || [] },
+          detail: { projects: nextProjects, conversations: ssrState.conversations || [] },
         })
       );
     }
@@ -5545,6 +5593,18 @@ function setupShellDropdownsAndProjects() {
         activeConversationId = ssrCid;
         resumedInitialConv = true;
         document.body.dataset.csgDestination = "Conversation";
+        if (ssrState.active_chat && (ssrState.active_chat.title || ssrState.active_chat.project || ssrState.active_chat.workspace)) {
+          rememberConvMeta([{
+            id: ssrCid,
+            title: ssrState.active_chat.title || "",
+            project: ssrState.active_chat.project || ssrState.active_chat.workspace || "",
+          }]);
+        }
+        syncActiveBreadcrumbFromCache(ssrCid);
+        const curMeta = convMetaCache.get(ssrCid);
+        if (!curMeta || !curMeta.project || !curMeta.title) {
+          fetchActiveConversationBreadcrumb(ssrCid, activeOpenGen);
+        }
         const homeScroll = document.getElementById("home-scroll");
         if (homeScroll) homeScroll.classList.add("hidden");
         chatSlot.classList.remove("hidden");
@@ -5609,6 +5669,7 @@ function setupShellDropdownsAndProjects() {
       .then((snap) => {
         if (!snap || typeof snap !== "object" || snap.ok === false) return null;
         if (Array.isArray(snap.pinned) && snap.pinned.length) {
+          rememberConvMeta(snap.pinned);
           syncSignedInGreetingAndFooter();
           renderPinnedTabs(snap.pinned);
         }
@@ -5620,13 +5681,22 @@ function setupShellDropdownsAndProjects() {
         if (snapConvs.length) {
           rememberConvMeta(snapConvs);
         }
-        if (snapProjects.length || snapConvs.length) {
+        if (cid && (snap.title || snap.project || snap.workspace)) {
+          rememberConvMeta([{ id: cid, title: snap.title || "", project: snap.project || snap.workspace || "" }]);
+        }
+        const preservedProjects = snapProjects.length
+          ? snapProjects
+          : (Array.isArray(window.csgSyncedProjects) ? window.csgSyncedProjects : []);
+        if (preservedProjects.length || snapConvs.length) {
           syncSignedInGreetingAndFooter();
           window.dispatchEvent(
             new CustomEvent("csg:sidebar-set-data", {
-              detail: { projects: snapProjects, conversations: snapConvs },
+              detail: { projects: preservedProjects, conversations: snapConvs },
             })
           );
+        }
+        if (cid && cid === activeConversationId) {
+          syncActiveBreadcrumbFromCache(cid);
         }
         if (Array.isArray(snap.models) && snap.models.length) {
           window.csgSyncedModels = snap.models;
@@ -5705,8 +5775,8 @@ function setupShellDropdownsAndProjects() {
     const convList = document.getElementById("csg-conversations-list");
     const projList = document.getElementById("csg-projects-list");
     const hasConvs = Boolean(convList && convList.querySelector('[data-testid="conversation-row-sidebar"], .agy-sidebar-row'));
-    const hasProjs = Boolean(projList && projList.querySelector('.agy-sidebar-row, [data-project-id]'));
-    return hasConvs || hasProjs;
+    const hasProjs = Boolean(projList && projList.querySelector('.agy-sidebar-row, [data-project-id], [data-project-name]'));
+    return hasConvs && hasProjs;
   };
 
   const runBootHydrationAttempt = () => {
@@ -5736,17 +5806,20 @@ function setupShellDropdownsAndProjects() {
         const conversations = convRes?.conversations || (Array.isArray(convRes) ? convRes : []);
         const pinned = pinnedRes?.pinned || pinnedRes?.tabs || (Array.isArray(pinnedRes) ? pinnedRes : []);
         if (pinned.length) renderPinnedTabs(pinned);
-        if (projects.length || conversations.length) {
-          if (projects.length) window.csgSyncedProjects = projects;
+        if (projects.length) window.csgSyncedProjects = projects;
+        const effectiveProjects = projects.length
+          ? projects
+          : (Array.isArray(window.csgSyncedProjects) ? window.csgSyncedProjects : []);
+        if (effectiveProjects.length || conversations.length) {
           syncSignedInGreetingAndFooter();
           rememberConvMeta(conversations);
-          window.dispatchEvent(new CustomEvent("csg:sidebar-set-data", { detail: { projects, conversations } }));
+          window.dispatchEvent(new CustomEvent("csg:sidebar-set-data", { detail: { projects: effectiveProjects, conversations } }));
           if (targetCid && typeof openDevboxConversation === "function") {
             const slot = document.getElementById("csg-slot-chat");
             const hasTurns = Boolean(slot && slot.querySelector(".csg-msg-user, .csg-msg-assistant, [data-testid='agent-response']"));
             if (!hasTurns) openDevboxConversation(targetCid);
           }
-          return;
+          if (effectiveProjects.length && conversations.length) return;
         }
         scheduleNextBootRetry();
       }).catch(() => {

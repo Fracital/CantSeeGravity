@@ -283,7 +283,7 @@ body {
   display: inline;
   width: auto;
   margin: 0;
-  font-family: var(--font-mono, "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-family: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 400;
   font-size: 0.9em;
   line-height: 20.475px;
@@ -299,7 +299,7 @@ body {
 .csg-inline-code {
   display: inline;
   width: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 400;
   font-size: calc(12.5px * var(--app-font-scale, 1));
   color: var(--agy-theme-code-fg, #e69d98);
@@ -313,10 +313,13 @@ body {
 .csg-live-chat-thread pre > code,
 [data-markdown-root] pre,
 [data-markdown-root] pre > code {
-  font-family: var(--font-mono, "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-family: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 400;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   color: var(--foreground);
 }
 
@@ -333,11 +336,12 @@ strong .csg-inline-code,
   color: var(--primary, #e23a3a);
 }
 
-/* Fenced code blocks with language chip and copy control */
+/* Wave 57: Real Antigravity .md-code-surface fenced code blocks */
+.md-code-surface,
 .csg-codeblock {
-  border-radius: 12px;
-  border: 1px solid var(--card-border);
-  background: var(--card);
+  border-radius: 10px;
+  border: 1px solid var(--border, rgb(255 255 255 / 0.08));
+  background: var(--code-surface, color-mix(in srgb, var(--card, #141d19) 92%, #000 8%));
   overflow: hidden;
   margin: 8px 0;
 }
@@ -346,45 +350,68 @@ strong .csg-inline-code,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--border);
-  background: rgb(255 255 255 / 0.02);
+  min-height: 28px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border, rgb(255 255 255 / 0.08));
+  background: transparent;
 }
 
 .csg-code-lang {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11px;
+  font-family: var(--font-sans, "Google Sans Flex", "Google Sans", system-ui, sans-serif);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
   color: var(--muted-foreground);
-  background: var(--muted);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 1px 7px;
-  text-transform: lowercase;
+  background: transparent;
+  border: 0;
+  padding: 0;
 }
 
 .csg-code-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   background: transparent;
-  border: 1px solid var(--border);
-  color: var(--secondary-foreground);
+  border: 0;
   border-radius: 6px;
-  padding: 2px 8px;
-  font-size: 11.5px;
+  color: var(--secondary-foreground);
   cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
 .csg-code-copy:hover {
-  background: var(--secondary);
+  background: color-mix(in srgb, var(--foreground, #fbf3e4) 8%, transparent);
   color: var(--foreground);
 }
 
 .csg-code-pre {
   margin: 0;
   padding: 12px;
-  overflow-x: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: calc(12.5px * var(--app-font-scale, 1));
-  line-height: 1.5;
+  overflow-x: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font-family: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.55;
   color: var(--foreground);
+}
+
+.csg-code-pre > code {
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
 }
 
 /* Thinking disclosure and tool call pills */

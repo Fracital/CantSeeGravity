@@ -690,18 +690,21 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
       ? { credentials: "include", signal: controller.signal }
       : { credentials: "include" };
 
+    const isStaleReq = () =>
+      destroyed || myEpoch !== fetchEpoch || isDetached() || Boolean(controller?.signal?.aborted);
+
     return fetchImpl(`${remoteBase}/api/swarm?${qs.toString()}`, fetchOpts)
       .then((r) => {
         if (!r || !r.ok) return null;
         return typeof r.json === "function" ? r.json().catch(() => null) : null;
       })
       .then((data) => {
-        if (destroyed || myEpoch !== fetchEpoch || isDetached()) {
+        if (isStaleReq()) {
           if (isDetached()) destroy();
           return false;
         }
-        if (activeAbort === controller) activeAbort = null;
         if (!isValidSwarmPayload(data)) {
+          if (activeAbort === controller) activeAbort = null;
           /* Preserve existing valid state on transient non-200 or malformed response */
           if (!state.data) {
             state.loading = false;
@@ -716,9 +719,16 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
               (Object.keys(data.members).length === 0 && !data.members.members)));
         if (data.active !== false && rawMembersEmpty && conversationId) {
           return fetchImpl(`${remoteBase}/api/conversations/${encodeURIComponent(conversationId)}/overview`, fetchOpts)
-            .then((or) => (or && or.ok && typeof or.json === "function" ? or.json().catch(() => null) : null))
+            .then((or) => {
+              if (isStaleReq()) return null;
+              return or && or.ok && typeof or.json === "function" ? or.json().catch(() => null) : null;
+            })
             .then((ov) => {
-              if (destroyed || myEpoch !== fetchEpoch || isDetached()) return false;
+              if (isStaleReq()) {
+                if (isDetached()) destroy();
+                return false;
+              }
+              if (activeAbort === controller) activeAbort = null;
               if (ov && typeof ov === "object") {
                 const enriched = {
                   ...data,
@@ -730,12 +740,23 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
               }
               return applyValidPayload(data);
             })
-            .catch(() => applyValidPayload(data));
+            .catch(() => {
+              if (isStaleReq()) {
+                if (isDetached()) destroy();
+                return false;
+              }
+              if (activeAbort === controller) activeAbort = null;
+              return applyValidPayload(data);
+            });
         }
+        if (activeAbort === controller) activeAbort = null;
         return applyValidPayload(data);
       })
       .catch(() => {
-        if (destroyed || myEpoch !== fetchEpoch) return false;
+        if (isStaleReq()) {
+          if (isDetached()) destroy();
+          return false;
+        }
         if (activeAbort === controller) activeAbort = null;
         if (!state.data) {
           state.loading = false;

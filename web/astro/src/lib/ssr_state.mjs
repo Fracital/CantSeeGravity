@@ -686,6 +686,9 @@ function renderSsrInlineMarkdown(raw) {
   return out;
 }
 
+const SSR_COPY_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="w-4 h-4"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg>';
+
 export function renderSsrMarkdown(rawText) {
   let src = String(rawText || "")
     .replace(/\r\n?/g, "\n")
@@ -718,9 +721,10 @@ export function renderSsrMarkdown(rawText) {
       }
       if (i < lines.length) i++;
       blocks.push(
-        `<div class="csg-codeblock">` +
-        `<div class="csg-codeblock-header"><span class="csg-code-lang">${lang}</span></div>` +
-        `<pre class="csg-code-pre"><code>${escapeHtml(codeLines.join("\n"))}</code></pre>` +
+        `<div class="csg-codeblock md-code-surface">` +
+        `<div class="csg-codeblock-header"><span class="csg-code-lang">${lang}</span>` +
+        `<button type="button" class="csg-code-copy" data-csg-action="chat.code.copy" aria-label="Copy" title="Copy">${SSR_COPY_SVG}</button></div>` +
+        `<pre class="csg-code-pre" style="white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;"><code>${escapeHtml(codeLines.join("\n"))}</code></pre>` +
         `</div>`
       );
       continue;
@@ -933,7 +937,7 @@ export function injectSsrIntoShellHtml(state) {
   if (html.includes("</head>") && !html.includes('data-csg-chat-css="1"')) {
     html = html.replace(
       "</head>",
-      '<link rel="stylesheet" href="/ui/chat/chat_append.css?v=51" data-csg-chat-css="1" />\n' +
+      '<link rel="stylesheet" href="/ui/chat/chat_append.css?v=57" data-csg-chat-css="1" />\n' +
       '<style data-csg-empty-conv-style="1">[data-empty-section="conversations"],[data-project-children]:not(:has(button)),#csg-conversations-list>.text-xs.text-muted-foreground{font-size:13px!important;line-height:18px!important;}</style>\n' +
       '</head>'
     );
@@ -1015,13 +1019,27 @@ export function injectSsrIntoShellHtml(state) {
         `<div id="csg-slot-chat" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto">${chatHtml}</div>${scrollBottomScript}`
       );
       const activeMeta =
-        (safeState.pinned || []).find((p) => p.id === activeId) ||
-        (safeState.conversations || []).find((c) => c.id === activeId);
-      if (activeMeta && activeMeta.title) {
-        const safeTitle = escapeHtml(activeMeta.title);
+        (safeState.pinned || []).find((p) => (p.conversation_id || p.id) === activeId) ||
+        (safeState.conversations || []).find((c) => (c.conversation_id || c.id) === activeId);
+      if (activeMeta) {
+        const rawProj = String(activeMeta.project || activeMeta.project_name || activeMeta.repo || "").trim();
+        let projName = rawProj && !SENTINEL_PROJECT_ID_RE.test(rawProj) ? rawProj : "";
+        if (!projName && activeMeta.project_id) {
+          const matchedProj = (safeState.projects || []).find((pr) => pr && (pr.id === activeMeta.project_id || pr.name === activeMeta.project_id));
+          if (matchedProj && matchedProj.name) projName = String(matchedProj.name).trim();
+        }
+        const safeProj = escapeHtml(projName);
+        const safeTitle = escapeHtml(activeMeta.title || activeMeta.name || activeId.slice(0, 8));
+        const breadcrumbHtml = safeProj
+          ? `<div class="flex items-center gap-1.5 pl-3 text-sm font-normal leading-5 truncate select-none" data-ssr="1">` +
+            `<span data-testid="breadcrumb-segment" style="color:var(--agy-theme-link,#ea7873);font-weight:400;">${safeProj}</span>` +
+            `<span class="text-muted-foreground">/</span>` +
+            `<span data-testid="breadcrumb-segment" class="text-foreground font-normal truncate">${safeTitle}</span></div>`
+          : `<div class="flex items-center gap-1.5 pl-3 text-sm font-normal leading-5 truncate select-none" data-ssr="1">` +
+            `<span data-testid="breadcrumb-segment" class="text-foreground font-normal truncate">${safeTitle}</span></div>`;
         html = html.replace(
-          'id="csg-top-breadcrumb"></span>',
-          `id="csg-top-breadcrumb">${safeTitle}</span>`
+          '<div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 py-0.5"><section aria-label="Announcements and tips" class="contents"></section></div>',
+          `<div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 py-0.5">${breadcrumbHtml}</div>`
         );
       }
     }

@@ -799,6 +799,16 @@ export function highlightCode(lang, codeText) {
   const rawLang = String(lang || "").trim().toLowerCase();
   const canonical = SYNTAX_LANG_ALIASES[rawLang] || rawLang || "plain";
 
+  if (
+    rawLang === "" ||
+    canonical === "plain" ||
+    canonical === "text" ||
+    canonical === "txt" ||
+    canonical === "log" ||
+    canonical === "plaintext"
+  ) {
+    return escapeHtml(raw);
+  }
   if (canonical === "diff") return highlightDiff(raw);
   if (canonical === "markup") return highlightMarkup(raw);
   if (canonical === "css") return highlightCss(raw);
@@ -1737,10 +1747,12 @@ export function renderMarkdownToNodes(mdText) {
 }
 
 export function createCodeBlock(lang, codeText, bindPrimaryIds = false) {
-  const isMermaid = String(lang || "").trim().toLowerCase() === "mermaid";
+  const rawLang = String(lang || "").trim();
+  const isMermaid = rawLang.toLowerCase() === "mermaid";
   const box = document.createElement("div");
+  box.setAttribute("dir", "ltr");
   if (bindPrimaryIds) box.id = "csg-codeblock-0";
-  box.className = isMermaid ? "csg-codeblock csg-mermaid-card" : "csg-codeblock";
+  box.className = isMermaid ? "md-code-surface csg-codeblock csg-mermaid-card" : "md-code-surface csg-codeblock";
   if (isMermaid) box.setAttribute("data-mermaid-block", "true");
 
   const hdr = document.createElement("div");
@@ -1750,33 +1762,41 @@ export function createCodeBlock(lang, codeText, bindPrimaryIds = false) {
   const chip = document.createElement("span");
   if (bindPrimaryIds) chip.id = "csg-code-lang-0";
   chip.className = isMermaid ? "csg-code-lang csg-mermaid-badge" : "csg-code-lang";
-  chip.textContent = isMermaid ? "Mermaid" : (lang || "text");
+  chip.textContent = isMermaid ? "Mermaid" : (rawLang || "text");
 
   const copyBtn = document.createElement("button");
   copyBtn.type = "button";
   if (bindPrimaryIds) copyBtn.id = "csg-code-copy-0";
   copyBtn.setAttribute("data-csg-action", "chat.code.copy");
+  copyBtn.setAttribute("aria-label", "Copy");
+  copyBtn.title = "Copy";
   copyBtn.className = "csg-code-copy";
-  copyBtn.textContent = "Copy";
+  copyBtn.innerHTML = ICON_COPY_SVG;
   copyBtn.addEventListener("click", () => {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(codeText).catch(() => {});
     }
-    copyBtn.textContent = "Copied";
+    copyBtn.innerHTML = ICON_CHECK_SVG;
+    copyBtn.setAttribute("aria-label", "Copied");
+    copyBtn.title = "Copied";
     setTimeout(() => {
-      copyBtn.textContent = "Copy";
-    }, 2000);
+      copyBtn.innerHTML = ICON_COPY_SVG;
+      copyBtn.setAttribute("aria-label", "Copy");
+      copyBtn.title = "Copy";
+    }, 1000);
   });
 
   hdr.appendChild(chip);
   hdr.appendChild(copyBtn);
 
   const pre = document.createElement("pre");
+  pre.setAttribute("dir", "ltr");
   if (bindPrimaryIds) pre.id = "csg-code-pre-0";
   pre.className = "csg-code-pre";
   const code = document.createElement("code");
-  code.className = `language-${lang || "text"}`;
-  code.innerHTML = highlightCode(lang, codeText);
+  code.setAttribute("dir", "ltr");
+  code.className = `language-${rawLang || "text"}`;
+  code.innerHTML = highlightCode(rawLang, codeText);
   pre.appendChild(code);
 
   box.appendChild(hdr);

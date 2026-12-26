@@ -2780,6 +2780,38 @@ static size_t render_automations_json(char *out, size_t cap) {
 	return pos;
 }
 
+static bool conversation_exists_any(const char *conv_id_in) {
+	if (!conv_id_in || !is_safe_conv_id(conv_id_in)) return false;
+	const csg_conv_override_t *ov = find_conv_override(conv_id_in);
+	if (ov) {
+		if (ov->deleted) return false;
+		if (ov->active) return true;
+	}
+	char bdir[384];
+	snprintf(bdir, sizeof(bdir), "%.240s/%.80s", get_brain_root_dir(), conv_id_in);
+	struct stat st;
+	if (stat(bdir, &st) == 0 && S_ISDIR(st.st_mode)) {
+		return true;
+	}
+	bool found = false;
+	sqlite3 *db = NULL;
+	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
+	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
+		sqlite3_busy_timeout(db, 100);
+		sqlite3_stmt *stmt = NULL;
+		if (sqlite3_prepare_v2(
+			db,
+			"SELECT 1 FROM conversation_summaries WHERE conversation_id = ? LIMIT 1;",
+			-1, &stmt, NULL) == SQLITE_OK && stmt) {
+			sqlite3_bind_text(stmt, 1, conv_id_in, -1, SQLITE_STATIC);
+			if (sqlite3_step(stmt) == SQLITE_ROW) found = true;
+			sqlite3_finalize(stmt);
+		}
+		sqlite3_close(db);
+	}
+	return found;
+}
+
 static size_t render_single_conversation_json(const char *conv_id_in, char *out, size_t cap) {
 	if (!conv_id_in || !is_safe_conv_id(conv_id_in) || !out || cap == 0u) return 0u;
 	char title[256] = "";
@@ -7765,6 +7797,8 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			extract_json_int(body, "turn_index", &turn_idx);
 			if (!is_safe_conv_id(src_id)) {
 				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_conversation_id\"}");
+			} else if (!conversation_exists_any(src_id)) {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"conversation_not_found\"}");
 			} else {
 				char h1[9], h2[5], h3[5], h4[5], h5[13], new_id[40];
 				gen_hex_token(h1, 4u);
@@ -7776,7 +7810,9 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				         h1, h2, h3 + 1, h4 + 1, h5);
 				conv_override_txn_t txn;
 				csg_conv_override_t *ov = conv_override_begin(new_id, &txn);
-				if (ov) {
+				if (!ov) {
+					send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"fork_override_table_full\"}");
+				} else {
 					if (title_in[0] != '\0') {
 						snprintf(ov->title, sizeof(ov->title), "%.159s", title_in);
 					} else {
@@ -7784,15 +7820,17 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					}
 					if (!save_conv_overrides()) {
 						conv_override_rollback(&txn);
+						send_json(cfd, 500, "Internal Server Error", "{\"ok\":false,\"error\":\"fork_persist_failed\"}");
+					} else {
+						char esrc[112], enew[64];
+						json_escape_into(src_id, esrc, sizeof(esrc));
+						json_escape_into(new_id, enew, sizeof(enew));
+						snprintf(out_buf, sizeof(out_buf),
+						         "{\"ok\":true,\"id\":\"%s\",\"forked_from\":\"%s\",\"turn_index\":%d}",
+						         enew, esrc, turn_idx);
+						send_json(cfd, 200, "OK", out_buf);
 					}
 				}
-				char esrc[112], enew[64];
-				json_escape_into(src_id, esrc, sizeof(esrc));
-				json_escape_into(new_id, enew, sizeof(enew));
-				snprintf(out_buf, sizeof(out_buf),
-				         "{\"ok\":true,\"id\":\"%s\",\"forked_from\":\"%s\",\"turn_index\":%d}",
-				         enew, esrc, turn_idx);
-				send_json(cfd, 200, "OK", out_buf);
 			}
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/conversations/feedback") == 0) {
 			char cid[80] = "", rating[16] = "";

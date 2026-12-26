@@ -635,12 +635,21 @@ int main(void) {
 
 	assert(http_get_local(port, "/api/conversations/nonexistent-wave52-conv-xyz", resp, sizeof(resp)) == 404);
 
-	/* Wave 56 regression: POST /api/conversations/fork */
+	/* Wave 56/57b regression: POST /api/conversations/fork validates source existence + persists */
 	assert(http_req_local(port, "POST", "/api/conversations/fork", NULL, post_hdrs,
-	                      "{\"id\":\"wave40-test-conv\",\"turn_index\":2,\"title\":\"Forked Wave 56\"}",
+	                      "{\"id\":\"nonexistent-wave57b-src-xyz\",\"turn_index\":1}",
+	                      resp, sizeof(resp)) == 404);
+	assert(strstr(resp, "conversation_not_found") != NULL);
+
+	/* Seed an active (non-deleted) source conversation, then fork it */
+	assert(http_req_local(port, "POST", "/api/conversations/rename", NULL, post_hdrs,
+	                      "{\"id\":\"wave57b-fork-src\",\"title\":\"Wave 57b Source\"}",
+	                      resp, sizeof(resp)) == 200);
+	assert(http_req_local(port, "POST", "/api/conversations/fork", NULL, post_hdrs,
+	                      "{\"id\":\"wave57b-fork-src\",\"turn_index\":2,\"title\":\"Forked Wave 57b\"}",
 	                      resp, sizeof(resp)) == 200);
 	assert(strstr(resp, "\"ok\":true") != NULL);
-	assert(strstr(resp, "\"forked_from\":\"wave40-test-conv\"") != NULL);
+	assert(strstr(resp, "\"forked_from\":\"wave57b-fork-src\"") != NULL);
 	assert(strstr(resp, "\"id\":\"") != NULL);
 
 	kill(child, SIGTERM);

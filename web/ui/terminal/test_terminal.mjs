@@ -492,4 +492,33 @@ const emptyMembersFallbackHtml = swarmMod.renderSwarmPanelHtml({
 });
 assert.ok(emptyMembersFallbackHtml.includes("Members 3"), "Should derive non-zero member count from plan.tasks + board when members is {}");
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok wave52=ok wave55=ok wave56=ok");
+/* 17. Verify Wave 57b overview fallback AbortController + epoch isolation on re-mount / conversation switch */
+let resolveStaleOv;
+let ovSignalAborted = false;
+const mh57 = makeMockHost();
+const h57a = swarmMod.renderSwarmPanel(mh57.host, "conv-old", {
+  pollMs: 60_000,
+  fetchFn: (url, opts) => {
+    if (String(url).includes("/overview")) {
+      opts?.signal?.addEventListener("abort", () => { ovSignalAborted = true; });
+      return new Promise((resolve) => { resolveStaleOv = resolve; });
+    }
+    return Promise.resolve({ ok: true, json: async () => ({ ok: true, active: true, members: {}, board_total: 1, board: [] }) });
+  }
+});
+await new Promise((r) => setTimeout(r, 10));
+const h57b = swarmMod.renderSwarmPanel(mh57.host, "conv-new", {
+  pollMs: 60_000,
+  initialData: { ok: true, active: true, members: { title: "New Swarm", members: { "w1": { role: "worker", wake_mode: "working" } } }, board_total: 9, board: [] },
+  fetchLive: false
+});
+assert.equal(ovSignalAborted, true, "Re-mounting for conv-new must abort in-flight conv-old overview fallback");
+if (resolveStaleOv) {
+  resolveStaleOv({ ok: true, json: async () => ({ subagents_total: 999, subagents: { items: [] } }) });
+}
+await new Promise((r) => setTimeout(r, 10));
+assert.equal(h57a.getState().destroyed, true);
+assert.equal(h57b.getState().hasData, true);
+h57b.destroy();
+
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok wave52=ok wave55=ok wave56=ok wave57b=ok");
