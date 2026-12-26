@@ -4648,7 +4648,9 @@ function setupShellDropdownsAndProjects() {
     const tailTurnSel = `[data-test` + `id="agent-response"], [data-test` + `id="user-message"], .csg-msg-assistant, .csg-msg-user`;
     if (activeLastSeq <= 0 && thread.querySelector(tailTurnSel)) {
       const snapKey = `${gen}:${cid}`;
-      if (pollConversationTail._snapWatermarkKey === snapKey) {
+      const backoffMap = pollConversationTail._snapWatermarkBackoff || (pollConversationTail._snapWatermarkBackoff = new Map());
+      const backoff = backoffMap.get(snapKey) || { retries: 0, nextAt: 0 };
+      if (pollConversationTail._snapWatermarkKey === snapKey || backoff.retries >= 3 || now < backoff.nextAt) {
         if (activeTailAbort === tailCtrl) {
           activeTailAbort = null;
           activeTailInFlight = false;
@@ -4656,7 +4658,7 @@ function setupShellDropdownsAndProjects() {
         if (gen === activeOpenGen && cid === activeConversationId) scheduleConversationTail();
         return;
       }
-      pollConversationTail._snapWatermarkKey = snapKey;
+      let snapOk = false;
       fetch(`${ENV_API_BASE}/api/thread/snapshot?id=${encodeURIComponent(cid)}&limit=60`, {
         credentials: "include",
         signal: tailCtrl ? tailCtrl.signal : undefined,
@@ -4670,7 +4672,6 @@ function setupShellDropdownsAndProjects() {
             const s = Number(t?.seq ?? t?.step_index ?? 0);
             if (s > snapSeq) snapSeq = s;
           }
-          if (snapSeq > activeLastSeq) activeLastSeq = snapSeq;
           if (snapTurns.length > 0) {
             const frag = document.createDocumentFragment();
             let idx = 0;
@@ -4683,9 +4684,18 @@ function setupShellDropdownsAndProjects() {
               renderChatTimeline(thread);
             }
           }
+          if (snapSeq > 0) {
+            if (snapSeq > activeLastSeq) activeLastSeq = snapSeq;
+            pollConversationTail._snapWatermarkKey = snapKey;
+            backoffMap.delete(snapKey);
+            snapOk = true;
+          }
         })
         .catch(() => null)
         .finally(() => {
+          if (!snapOk && gen === activeOpenGen && cid === activeConversationId) {
+            backoffMap.set(snapKey, { retries: backoff.retries + 1, nextAt: Date.now() + 5000 });
+          }
           if (activeTailAbort === tailCtrl) {
             activeTailAbort = null;
             activeTailInFlight = false;
@@ -6924,6 +6934,14 @@ function setupShellDropdownsAndProjects() {
             pinChatToBottom(chatSlot, thread, 1500);
           }
         } else if (ssrThread) {
+          let ssrBootSeq = Number(ssrState.active_chat?.last_seq || 0);
+          if (Array.isArray(ssrTurns)) {
+            for (const t of ssrTurns) {
+              const s = Number(t?.seq ?? t?.step_index ?? 0);
+              if (s > ssrBootSeq) ssrBootSeq = s;
+            }
+          }
+          if (ssrBootSeq > activeLastSeq) activeLastSeq = ssrBootSeq;
           hydrateSsrThreadInPlace(chatSlot, ssrThread, ssrCid);
         }
         /* Reconcile active tab state & mount floating Overview card on SSR boot (#3157, #3193) */
@@ -6992,7 +7010,7 @@ function setupShellDropdownsAndProjects() {
   /* Instant one-shot /api/thread/snapshot hydration (#2247 item 2), never wiping SSR lists */
   const hydrateFromThreadSnapshot = (targetCid) => {
     const cid = String(targetCid || activeConversationId || ssrState?.activeConversationId || "").trim();
-    const qs = cid ? `?id=${encodeURIComponent(cid)}&limit=120` : "?limit=120";
+    const qs = cid ? `?id=${encodeURIComponent(cid)}&limit=60` : "?limit=60";
     return fetch(`${ENV_API_BASE}/api/thread/snapshot${qs}`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((snap) => {
