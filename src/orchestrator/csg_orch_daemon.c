@@ -4003,6 +4003,53 @@ static uint64_t now_mono_ms(void) {
 	return (uint64_t)ts.tv_sec * 1000ULL + (uint64_t)(ts.tv_nsec / 1000000L);
 }
 
+static bool csg_json_is_complete_container(const char *buf, size_t len) {
+	if (!buf || len == 0u) return false;
+	size_t i = 0u;
+	while (i < len && (buf[i] == ' ' || buf[i] == '\t' || buf[i] == '\r' || buf[i] == '\n')) {
+		i++;
+	}
+	if (i >= len || (buf[i] != '{' && buf[i] != '[')) return false;
+
+	char stack[64];
+	size_t depth = 0u;
+	bool in_str = false;
+	bool escaped = false;
+	bool closed = false;
+
+	for (; i < len; i++) {
+		char c = buf[i];
+		if (c == '\0') return false;
+		if (closed) {
+			if (c != ' ' && c != '\t' && c != '\r' && c != '\n') return false;
+			continue;
+		}
+		if (in_str) {
+			if (escaped) {
+				escaped = false;
+			} else if (c == '\\') {
+				escaped = true;
+			} else if (c == '"') {
+				in_str = false;
+			} else if ((unsigned char)c < 0x20u) {
+				return false;
+			}
+			continue;
+		}
+		if (c == '"') {
+			in_str = true;
+		} else if (c == '{' || c == '[') {
+			if (depth >= sizeof(stack)) return false;
+			stack[depth++] = (c == '{') ? '}' : ']';
+		} else if (c == '}' || c == ']') {
+			if (depth == 0u || stack[depth - 1u] != c) return false;
+			depth--;
+			if (depth == 0u) closed = true;
+		}
+	}
+	return closed && !in_str && !escaped && depth == 0u;
+}
+
 static bool usage_proxy_lkg_sync(
 	usage_proxy_lkg_t *slot,
 	bool *live_io,
@@ -4013,7 +4060,7 @@ static bool usage_proxy_lkg_sync(
 ) {
 	if (!slot || !live_io || !buf || cap == 0u || !len_io) return false;
 	bool used_lkg = false;
-	bool looks_json = (*live_io && *len_io > 0u && (buf[0] == '{' || buf[0] == '['));
+	bool looks_json = (*live_io && csg_json_is_complete_container(buf, *len_io));
 	pthread_mutex_lock(&g_usage_swr_mu);
 	if (looks_json) {
 		size_t cp = *len_io < (sizeof(slot->buf) - 1u) ? *len_io : (sizeof(slot->buf) - 1u);
