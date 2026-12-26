@@ -4230,23 +4230,75 @@ static size_t render_usage_json_uncached(char *out, size_t cap) {
 	return pos;
 }
 
-static size_t render_usage_json(char *out, size_t cap, bool force_refresh) {
-	static char cached_usage[32768];
-	static size_t cached_len = 0u;
-	static uint64_t cached_ts = 0ULL;
+static pthread_mutex_t g_usage_swr_mu = PTHREAD_MUTEX_INITIALIZER;
+static char g_usage_swr_cache[32768];
+static size_t g_usage_swr_len = 0u;
+static uint64_t g_usage_swr_ts = 0ULL;
+static bool g_usage_swr_refreshing = false;
+static char g_usage_swr_scratch[32768];
+
+static void *usage_swr_refresh_worker(void *arg) {
+	(void)arg;
+	size_t n = render_usage_json_uncached(g_usage_swr_scratch, sizeof(g_usage_swr_scratch));
 	uint64_t now_s = (uint64_t)time(NULL);
-	if (!force_refresh && cached_len > 0u && now_s >= cached_ts && (now_s - cached_ts) < 15ULL) {
-		size_t cp = cached_len < (cap - 1u) ? cached_len : (cap - 1u);
-		memcpy(out, cached_usage, cp);
+	pthread_mutex_lock(&g_usage_swr_mu);
+	if (n > 0u) {
+		size_t cp = n < (sizeof(g_usage_swr_cache) - 1u) ? n : (sizeof(g_usage_swr_cache) - 1u);
+		memcpy(g_usage_swr_cache, g_usage_swr_scratch, cp);
+		g_usage_swr_cache[cp] = '\0';
+		g_usage_swr_len = cp;
+		g_usage_swr_ts = now_s;
+	}
+	g_usage_swr_refreshing = false;
+	pthread_mutex_unlock(&g_usage_swr_mu);
+	return NULL;
+}
+
+static void trigger_usage_swr_refresh_locked(void) {
+	if (g_usage_swr_refreshing) return;
+	g_usage_swr_refreshing = true;
+	pthread_attr_t attr;
+	pthread_attr_init(&attr);
+	(void)pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+	(void)pthread_attr_setstacksize(&attr, 8u * 1024u * 1024u);
+	pthread_t tid;
+	if (pthread_create(&tid, &attr, usage_swr_refresh_worker, NULL) != 0) {
+		g_usage_swr_refreshing = false;
+	}
+	pthread_attr_destroy(&attr);
+}
+
+static void usage_swr_warmup_async(void) {
+	pthread_mutex_lock(&g_usage_swr_mu);
+	trigger_usage_swr_refresh_locked();
+	pthread_mutex_unlock(&g_usage_swr_mu);
+}
+
+static size_t render_usage_json(char *out, size_t cap, bool force_refresh) {
+	if (!out || cap == 0u) return 0u;
+	uint64_t now_s = (uint64_t)time(NULL);
+	pthread_mutex_lock(&g_usage_swr_mu);
+	if (g_usage_swr_len > 0u) {
+		size_t cp = g_usage_swr_len < (cap - 1u) ? g_usage_swr_len : (cap - 1u);
+		memcpy(out, g_usage_swr_cache, cp);
 		out[cp] = '\0';
+		bool is_stale = (now_s < g_usage_swr_ts || (now_s - g_usage_swr_ts) >= 15ULL);
+		if (force_refresh || is_stale) {
+			trigger_usage_swr_refresh_locked();
+		}
+		pthread_mutex_unlock(&g_usage_swr_mu);
 		return cp;
 	}
-	cached_len = render_usage_json_uncached(cached_usage, sizeof(cached_usage));
-	cached_ts = now_s;
-	size_t cp = cached_len < (cap - 1u) ? cached_len : (cap - 1u);
-	memcpy(out, cached_usage, cp);
-	out[cp] = '\0';
-	return cp;
+	/* Cold cache before initial warmup completes: trigger async refresh and return fast fallback (<1ms) */
+	trigger_usage_swr_refresh_locked();
+	pthread_mutex_unlock(&g_usage_swr_mu);
+	int n = snprintf(
+		out, cap,
+		"{\"ok\":true,\"source\":\"warming\",\"stale\":true,\"warming\":true,"
+		"\"conversations\":{\"total\":0,\"running\":0,\"steps\":0},"
+		"\"accounts\":[],\"providers\":[],\"personas\":[]}"
+	);
+	return (n > 0 && (size_t)n < cap) ? (size_t)n : 0u;
 }
 
 /* Static zero-alloc Subagent Registry + Swarm Board + Focus/Steps state */
@@ -7430,6 +7482,16 @@ static int resolve_attachment_path(const char *p_dec, char *resolved, size_t cap
 
 static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char *raw_path, const char *query_str) {
 	if (strcmp(method, "GET") != 0) return false;
+
+	if (strcmp(raw_path, "/api/usage") == 0) {
+		char force_s[16] = "";
+		extract_query_param(query_str, "force", force_s, sizeof(force_s));
+		bool force_ref = (strcmp(force_s, "1") == 0 || strcmp(force_s, "true") == 0);
+		char usage_out[32768];
+		render_usage_json(usage_out, sizeof(usage_out), force_ref);
+		send_json(cfd, 200, "OK", usage_out);
+		return true;
+	}
 
 	if (strncmp(raw_path, "/api/stickers/", 14) == 0) {
 		const char *sname = raw_path + 14;
@@ -11099,6 +11161,7 @@ int main(int argc, char **argv) {
 	load_conv_overrides();
 	load_plugin_states();
 	load_automations();
+	usage_swr_warmup_async();
 
 	pthread_attr_t w_attr;
 	pthread_attr_init(&w_attr);

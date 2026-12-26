@@ -753,6 +753,12 @@ int main(void) {
 		assert(strstr(resp, "\"id\":\"kali-epsilon\"") != NULL);
 	}
 
+	/* Wave 75 regression: /api/usage SWR fastpath returns 200 JSON immediately */
+	assert(http_get_local(port, "/api/usage", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"ok\":true") != NULL);
+	assert(http_get_local(port, "/api/usage?force=1", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"ok\":true") != NULL);
+
 	kill(child, SIGTERM);
 	int st = 0;
 	waitpid(child, &st, 0);

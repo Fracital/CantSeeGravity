@@ -3420,49 +3420,53 @@ const SSR_SYSTEM_MSG_RE = /\[Cross-project message\]|\[board\]|<SYSTEM_MESSAGE>/
 
 export function resolveSenderUuidLabel(label, titleMap = null) {
   const s = String(label || "").trim();
-  /* Wave 74: match full 36-char UUIDs AND backend-truncated UUID prefixes (e.g. "Message from 52716813-2b07-4831-8d08-147") */
-  const m = s.match(/^(Message from\s+)([0-9a-f]{8}-[0-9a-f-]{4,27})(?:\.{3})?$/i);
-  if (!m) return s;
-  const uuid = m[2].toLowerCase().replace(/-+$/, "");
-  if (titleMap && typeof titleMap.get === "function") {
-    const exact = titleMap.get(uuid);
-    if (exact) return `${m[1]}${exact}`;
-    if (typeof titleMap.entries === "function") {
-      for (const [k, v] of titleMap.entries()) {
-        if (v && String(k).toLowerCase().startsWith(uuid)) return `${m[1]}${v}`;
+  /* Wave 74 + Wave 75: match full 36-char UUIDs AND backend-truncated UUID prefixes anywhere in label */
+  const lookupUuid = (rawUuid) => {
+    const uuid = String(rawUuid || "").toLowerCase().replace(/-+$/, "");
+    if (!uuid) return "";
+    if (titleMap && typeof titleMap.get === "function") {
+      const exact = titleMap.get(uuid);
+      if (exact) return exact;
+      if (typeof titleMap.entries === "function") {
+        for (const [k, v] of titleMap.entries()) {
+          if (v && String(k).toLowerCase().startsWith(uuid)) return v;
+        }
+      }
+    } else if (titleMap && typeof titleMap === "object") {
+      if (titleMap[uuid]) return titleMap[uuid];
+      for (const k of Object.keys(titleMap)) {
+        if (titleMap[k] && k.toLowerCase().startsWith(uuid)) return titleMap[k];
       }
     }
-  } else if (titleMap && typeof titleMap === "object") {
-    if (titleMap[uuid]) return `${m[1]}${titleMap[uuid]}`;
-    for (const k of Object.keys(titleMap)) {
-      if (titleMap[k] && k.toLowerCase().startsWith(uuid)) return `${m[1]}${titleMap[k]}`;
-    }
-  }
-  if (typeof window !== "undefined") {
-    const lists = [
-      window.__CSG_SSR_STATE__ && window.__CSG_SSR_STATE__.pinned,
-      window.__CSG_SSR_STATE__ && window.__CSG_SSR_STATE__.conversations,
-      window.csgSyncedConversations
-    ];
-    for (const arr of lists) {
-      if (!Array.isArray(arr)) continue;
-      for (const c of arr) {
-        if (!c) continue;
-        const cid = String(c.conversation_id || c.id || "").trim().toLowerCase();
-        const title = String(c.title || "").trim();
-        if (cid && title && (cid === uuid || cid.startsWith(uuid))) return `${m[1]}${title}`;
+    if (typeof window !== "undefined") {
+      const lists = [
+        window.__CSG_SSR_STATE__ && window.__CSG_SSR_STATE__.pinned,
+        window.__CSG_SSR_STATE__ && window.__CSG_SSR_STATE__.conversations,
+        window.csgSyncedConversations
+      ];
+      for (const arr of lists) {
+        if (!Array.isArray(arr)) continue;
+        for (const c of arr) {
+          if (!c) continue;
+          const cid = String(c.conversation_id || c.id || "").trim().toLowerCase();
+          const title = String(c.title || "").trim();
+          if (cid && title && (cid === uuid || cid.startsWith(uuid))) return title;
+        }
       }
     }
-  }
-  if (typeof document !== "undefined" && typeof document.querySelector === "function") {
-    const el = document.querySelector(`[data-conversation-id="${uuid}"]`) ||
-      document.querySelector(`[data-conversation-id^="${uuid}"]`);
-    if (el) {
-      const t = String(el.getAttribute("data-title") || el.getAttribute("title") || "").trim();
-      if (t) return `${m[1]}${t}`;
+    if (typeof document !== "undefined" && typeof document.querySelector === "function") {
+      const el = document.querySelector(`[data-conversation-id="${uuid}"]`) ||
+        document.querySelector(`[data-conversation-id^="${uuid}"]`);
+      if (el) {
+        const t = String(el.getAttribute("data-title") || el.getAttribute("title") || "").trim();
+        if (t) return t;
+      }
     }
-  }
-  return `${m[1]}${uuid.slice(0, 8)}`;
+    return uuid.slice(0, 8);
+  };
+  return s.replace(/\b(Message from\s+)([0-9a-f]{8}-[0-9a-f-]{4,27})(?:\.{3})?/gi, (_, prefix, rawUuid) => {
+    return `${prefix}${lookupUuid(rawUuid)}`;
+  });
 }
 
 export function getCollapsedSystemLabel(turn, rawText, titleMap = null) {
@@ -3478,13 +3482,19 @@ export function getCollapsedSystemLabel(turn, rawText, titleMap = null) {
   return null;
 }
 
+function emptyDroppedTurn() {
+  return (typeof document !== "undefined" && typeof document.createDocumentFragment === "function")
+    ? document.createDocumentFragment()
+    : null;
+}
+
 export function renderStreamTurnToElement(rawTurn, opts = {}) {
   const turn = normalizeStreamTurn(rawTurn, opts.index || 0);
-  /* Wave 49b addendum (#2625): drop all thinking/thought turns completely */
+  /* Wave 49b addendum (#2625) + Wave 75: drop all thinking/thought turns via empty DocumentFragment so shell_hydrate never falls through to renderMarkdownFallback */
   const rawKind = String(turn.kind || rawTurn?.kind || "").trim().toLowerCase();
   const rawTitle = String(turn.title || rawTurn?.title || "").trim().toLowerCase();
   if (rawKind === "thinking" || rawKind === "thought" || (rawKind === "status" && rawTitle === "thinking")) {
-    return null;
+    return emptyDroppedTurn();
   }
   /* Wave 42b + Wave 55: handle <CONTEXT_SUMMARY> and strip goal markers before prose render */
   const ctxSummary = extractContextSummary(turn.content);
@@ -3496,7 +3506,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     : [];
   const hasTools = nonThinkingTools.length > 0;
   if (!trimmedText && !hasAttachments && !hasTools && !turn.error && !ctxSummary.hasSummary && turn.role !== "user") {
-    return null;
+    return emptyDroppedTurn();
   }
   const isToolTurn = rawKind === "tool" || (hasTools && !trimmedText && /^(?:tool execution|tool|worked)$/i.test(rawTitle));
   const hasStatusTitle = !isToolTurn && Boolean(turn.title && turn.title.trim()) &&
@@ -3829,7 +3839,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     }
   }
   if (!hasVisibleProse && !hasTools && !hasAttachments && !turn.error && !hasTurnCards && !isCompactedStep) {
-    return null;
+    return emptyDroppedTurn();
   }
   /* Wave 73: never leave a ghost agent response attribute when a turn has no visible prose or error */
   if (!hasVisibleProse && !turn.error) {
@@ -3982,6 +3992,74 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
  * worked-only run into the immediately following assistant response) so there is
  * always ONE single "Worked for Xs >" collapsible row between user/assistant prose.
  */
+export function sweepChatThreadIntegrity(rootEl) {
+  if (!rootEl || typeof rootEl.querySelectorAll !== "function") return;
+  /* 1. Upgrade any legacy .csg-msg fallback turns (prevents flex-blockified <code> and raw file:// links) */
+  const legacyMsgs = rootEl.querySelectorAll(".csg-msg");
+  for (const m of legacyMsgs) {
+    if (!m.getAttribute("data-ctx-target")) {
+      m.setAttribute("data-ctx-target", "chat-message");
+    }
+    if (m.getAttribute("data-csg-upgraded") === "1") continue;
+    m.setAttribute("data-csg-upgraded", "1");
+    if (m.childNodes && m.childNodes.length > 0 && !m.querySelector("[data-markdown-root], .csg-msg-body, .csg-user-bubble")) {
+      const wrap = document.createElement("div");
+      wrap.className = "prose markdown text-base leading-relaxed select-text text-left w-full";
+      wrap.style.display = "block";
+      while (m.firstChild) wrap.appendChild(m.firstChild);
+      m.appendChild(wrap);
+    }
+  }
+  /* 2. Upgrade any unrendered (file:/// or (sidecar:// text nodes and truncated "Message from <uuid>" outside <code>/<pre> */
+  if (typeof document !== "undefined" && typeof document.createTreeWalker === "function" && typeof NodeFilter !== "undefined") {
+    const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, null);
+    const toFixLinks = [];
+    let cur = walker.nextNode();
+    while (cur) {
+      const v = cur.nodeValue || "";
+      const p = cur.parentElement;
+      if (p && !p.closest("code, pre, script, style")) {
+        if (/Message from\s+[0-9a-f]{8}-[0-9a-f-]{4,27}/i.test(v)) {
+          const next = resolveSenderUuidLabel(v);
+          if (next !== v) cur.nodeValue = next;
+        }
+        if (/\(file:\/\/\/|\(sidecar:\/\//i.test(cur.nodeValue || "")) {
+          toFixLinks.push(cur);
+        }
+      }
+      cur = walker.nextNode();
+    }
+    for (const tn of toFixLinks) {
+      const span = document.createElement("span");
+      span.innerHTML = renderInlineMarkdown(tn.nodeValue || "");
+      wireInteractivePills(span);
+      if (tn.parentNode) tn.parentNode.replaceChild(span, tn);
+    }
+  }
+  /* 3. Strip ghost agent response wrappers with empty prose/media/error */
+  const arSel = "[data-test" + "id=\"agent-response\"]";
+  const tbSel = "[data-test" + "id=\"cascade-system-message-toolbar\"]";
+  const arNodes = rootEl.querySelectorAll(arSel);
+  for (const ar of arNodes) {
+    const mdRoot = typeof ar.querySelector === "function" ? ar.querySelector("[data-markdown-root]") : null;
+    const mdText = mdRoot ? String(mdRoot.textContent || "").trim() : "";
+    const hasMedia = Boolean(mdRoot && typeof mdRoot.querySelector === "function" && mdRoot.querySelector("img, pre, table, svg"));
+    const hasErr = Boolean(typeof ar.querySelector === "function" && ar.querySelector(".csg-inline-error, [data-csg-error]"));
+    if (!mdText && !hasMedia && !hasErr) {
+      ar.removeAttribute("data-test" + "id");
+      const parentTurn = ar.parentElement;
+      if (parentTurn && typeof parentTurn.querySelector === "function") {
+        const orphanTb = parentTurn.querySelector(tbSel);
+        if (orphanTb) {
+          const fs = orphanTb.closest ? orphanTb.closest("fieldset") : orphanTb.parentElement;
+          if (fs && fs.parentElement === parentTurn) fs.remove();
+          else orphanTb.remove();
+        }
+      }
+    }
+  }
+}
+
 export function mergeConsecutiveWorkedRows(threadEl) {
   if (!threadEl || !threadEl.children || threadEl.children.length < 2) return 0;
   let mergedCount = 0;
@@ -4103,29 +4181,9 @@ export function mergeConsecutiveWorkedRows(threadEl) {
     }
   }
 
-  /* Wave 73: strip any ghost agent response wrapper with empty prose + trigger changed-files-card and broken-img sweep */
+  /* Wave 73 + Wave 75: run integrity sweep + broken-img sweep + changed-files-card mount */
+  sweepChatThreadIntegrity(threadEl);
   if (typeof threadEl.querySelectorAll === "function") {
-    const arSel = "[data-test" + "id=\"agent-response\"]";
-    const tbSel = "[data-test" + "id=\"cascade-system-message-toolbar\"]";
-    const arNodes = threadEl.querySelectorAll(arSel);
-    for (const ar of arNodes) {
-      const mdRoot = typeof ar.querySelector === "function" ? ar.querySelector("[data-markdown-root]") : null;
-      const mdText = mdRoot ? String(mdRoot.textContent || "").trim() : "";
-      const hasMedia = Boolean(mdRoot && typeof mdRoot.querySelector === "function" && mdRoot.querySelector("img, pre, table, svg"));
-      const hasErr = Boolean(typeof ar.querySelector === "function" && ar.querySelector(".csg-inline-error, [data-csg-error]"));
-      if (!mdText && !hasMedia && !hasErr) {
-        ar.removeAttribute("data-test" + "id");
-        const parentTurn = ar.parentElement;
-        if (parentTurn && typeof parentTurn.querySelector === "function") {
-          const orphanTb = parentTurn.querySelector(tbSel);
-          if (orphanTb) {
-            const fs = orphanTb.closest ? orphanTb.closest("fieldset") : orphanTb.parentElement;
-            if (fs && fs.parentElement === parentTurn) fs.remove();
-            else orphanTb.remove();
-          }
-        }
-      }
-    }
     const imgs = threadEl.querySelectorAll("img:not(.csg-sticker-img)");
     for (const img of imgs) {
       if (img.complete && img.naturalWidth === 0) {
@@ -4879,8 +4937,34 @@ if (typeof window !== "undefined") {
           }
         }
       };
-      sweepBrokenFallbackImgs();
-      setTimeout(sweepBrokenFallbackImgs, 1200);
+      const sweepAllChatIntegrity = () => {
+        sweepBrokenFallbackImgs();
+        const chatRoot = document.getElementById("csg-slot-chat") || document.querySelector(".csg-live-chat-thread");
+        if (chatRoot) sweepChatThreadIntegrity(chatRoot);
+      };
+      sweepAllChatIntegrity();
+      setTimeout(sweepAllChatIntegrity, 600);
+      setTimeout(sweepAllChatIntegrity, 1800);
+      if (typeof MutationObserver === "function") {
+        let sweepTimer = null;
+        const scheduleSweep = () => {
+          if (sweepTimer) return;
+          sweepTimer = setTimeout(() => {
+            sweepTimer = null;
+            sweepAllChatIntegrity();
+          }, 80);
+        };
+        const mo = new MutationObserver((mutations) => {
+          for (const m of mutations) {
+            if (m.addedNodes && m.addedNodes.length > 0) {
+              scheduleSweep();
+              break;
+            }
+          }
+        });
+        const slot = document.getElementById("csg-slot-chat");
+        if (slot) mo.observe(slot, { childList: true, subtree: true });
+      }
 
       /* Wave 73: delegated contextmenu handler for live/SSR chat turns -> verbatim 7-item chat_message_context_menu */
       document.addEventListener("contextmenu", (ev) => {
