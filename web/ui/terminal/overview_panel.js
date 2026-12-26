@@ -43,6 +43,7 @@ const SVG_MORE = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"
 const SVG_CHEVRON_PATH = "M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z";
 const SVG_REVIEW = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M510-530h60v-80h80v-60H570v-80H510v80H430v60h80v80ZM430-370H650v-60H430v60ZM332.31-220Q302-220 281-241t-21-51.31V-827.69Q260-858 281-879t51.31-21H610L820-690v397.69Q820-262 799-241t-51.31,21H332.31Zm0-60H747.69q4.62,0 8.46-3.85t3.85-8.46V-660L580-840H332.31q-4.62,0-8.46,3.85T320-827.69v535.38q0,4.62 3.85,8.46t8.46,3.85Zm-160,220Q142-60 121-81t-21-51.31V-660h60v527.69q0,4.62 3.85,8.46t8.46,3.85H580v60H172.31ZM320-280q0,0 0-3.85t0-8.46V-827.69q0-4.62 0-8.46t0-3.85v180v367.69q0,4.62 0,8.46t0,3.85Z"></path></svg>';
 const SVG_FILES = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M252.31-100Q222-100 201-121t-21-51.31V-787.69Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM540-620V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-620H540ZM240-800v180V-800v180v447.69q0,4.62 0,8.46t0,3.85t0-3.85t0-8.46V-787.69q0-4.62 0-8.46t0-3.85Z"></path></svg>';
+const SVG_DESCRIPTION = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-75"><path d="M330-250H630v-60H330v60Zm0-160H630v-60H330v60ZM252.31-100Q222-100 201-121t-21-51.31V-787.69Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM540-620V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-620H540ZM240-800v180V-800v180v447.69q0,4.62 0,8.46t0,3.85t0-3.85t0-8.46V-787.69q0-4.62 0-8.46t0-3.85Z"></path></svg>';
 const SVG_TERMINAL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="shrink-0"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.02975 19.9703C4.38308 20.3234 4.80908 20.5 5.30775 20.5H18.6923C19.1909 20.5 19.6169 20.3234 19.9703 19.9703C20.3234 19.6169 20.5 19.1909 20.5 18.6923V5.30775C20.5 4.80908 20.3234 4.38308 19.9703 4.02975C19.6169 3.67658 19.1909 3.5 18.6923 3.5H5.30775C4.80908 3.5 4.38308 3.67658 4.02975 4.02975C3.67658 4.38308 3.5 4.80908 3.5 5.30775V18.6923C3.5 19.1909 3.67658 19.6169 4.02975 19.9703ZM5.09625 5.09625C5.16025 5.03208 5.23075 5 5.30775 5H18.6923C18.7693 5 18.8398 5.03208 18.9038 5.09625C18.9679 5.16025 19 5.23075 19 5.30775V18.6923C19 18.7693 18.9679 18.8398 18.9038 18.9038C18.8398 18.9679 18.7693 19 18.6923 19H5.30775C5.23075 19 5.16025 18.9679 5.09625 18.9038C5.03208 18.8398 5 18.7693 5 18.6923V5.30775C5 5.23075 5.03208 5.16025 5.09625 5.09625Z" fill="currentColor"></path><path d="M11.25 15.8122C11.0375 15.8122 10.8594 15.7403 10.7158 15.5965C10.5719 15.4526 10.5 15.2745 10.5 15.062C10.5 14.8493 10.5719 14.6712 10.7158 14.5277C10.8594 14.384 11.0375 14.3122 11.25 14.3122H15.25C15.4625 14.3122 15.6406 14.3841 15.7842 14.528C15.9281 14.6718 16 14.85 16 15.0625C16 15.2751 15.9281 15.4532 15.7842 15.5967C15.6406 15.7404 15.4625 15.8122 15.25 15.8122H11.25Z" fill="currentColor"></path><path d="M7.223 8.49222L8.72689 9.99995L7.22795 11.4915C7.07928 11.6401 7.00495 11.8167 7.00495 12.0212C7.00495 12.2257 7.07928 12.4023 7.22795 12.551C7.37661 12.6996 7.5517 12.774 7.7532 12.774C7.95453 12.774 8.1307 12.6996 8.2817 12.551L10.2076 10.6327C10.3883 10.4519 10.4786 10.2409 10.4786 9.99995C10.4786 9.75895 10.3883 9.54803 10.2076 9.3672L8.27675 7.43272C8.12575 7.28405 7.94959 7.20972 7.74825 7.20972C7.54675 7.20972 7.37166 7.28405 7.223 7.43272C7.07433 7.58138 7 7.75797 7 7.96247C7 8.16697 7.07433 8.34355 7.223 8.49222Z" fill="currentColor"></path></svg>';
 const SVG_PLUGINS = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M208.85-197.69H713.46q3.85,0 6.35-2.69t2.5-6.54V-359q0-11 5.88-20.23t16.5-13.08l14.54-6.77q18.31-6.85 29.54-23.54T800-461.15q0-21.62-11.23-38.42t-29.54-24.04l-13.92-6.15q-10.62-3.85-16.81-12.77t-6.19-20.54V-715.38q0-4.23-2.5-6.73t-6.35-2.5H565.69q-13.46,0-23.23-8.35t-11.77-21.81l-3.08-20.92q-3.77-25.85-22.38-43.92t-44.08-18.08q-26.08,0-44.69,18.08t-22.38,43.92L391-754.77q-2,13.46-11.77,21.81T356-724.62H208.46q-3.46,0-5.96,2.5t-2.5,6.73V-624q51.77,17.15 84.15,62.04t32.38,100.81q0,57.31-32.19,102.19T200-297.69v90.77q0,3.85 2.5,6.54t6.35,2.69Zm0,60q-29,0-48.92-20.12T140-206.92V-323.85q0-9.85 6.65-17t16.5-9.15q39.77-8.38 66.58-38.62t26.81-72.54q0-39.77-26.81-70.08t-66.58-40.46q-9.85-2.62-16.5-9.96T140-598.85V-715.38q0-28.77 20.04-49t48.42-20.23H334.69q6.62-47.92 42.15-80.5t84.31-32.58q48.15,0 83.69,32.58t42.77,80.5H713.46q28.38,0 48.61,20.23t20.23,49v136.69q34.85,14.15 56.27,46.23T860-461.15q0,39.08-21.42,70.96t-56.27,46.58v136.69q0,29-20.23,49.11t-48.61,20.12H208.85ZM500-461.15Z"></path></svg>';
 const SVG_STOP = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M330-330H630V-630H330v300ZM480.07-100q-78.84,0-148.2-29.92T211.18-211.13T129.93-331.76T100-479.93t29.92-148.2t81.21-120.68t120.63-81.25T479.93-860t148.2,29.92t120.68,81.21t81.25,120.63T860-480.07t-29.92,148.2T748.87-211.18T628.24-129.93T480.07-100ZM480-160q134,0 227-93t93-227T707-707T480-800T253-707T160-480t93,227t227,93Zm0-320Z"></path></svg>';
@@ -133,15 +134,61 @@ export function renderGoalRowHtml(goal) {
 }
 
 export function renderArtifactRowHtml(art) {
-  const id = escapeHtml(art.id || art.uri || art.path || "artifact");
+  const id = escapeHtml(art.id || art.name || art.uri || art.path || "artifact");
   const title = escapeHtml(art.title || art.name || art.displayName || id);
-  const uri = escapeHtml(art.uri || art.path || "");
+  const uri = escapeHtml(art.path || art.uri || "");
   return (
-    `<button type="button" data-artifact-id="${id}" data-artifact-uri="${uri}" class="${ROW_CLASS} text-xs">` +
-    SVG_FILES +
-    `<span class="truncate flex-1 min-w-0">${title}</span>` +
+    `<button type="button" data-artifact-id="${id}" data-artifact-uri="${uri}" data-artifact-title="${title}" title="${title}" class="${ROW_CLASS} text-xs">` +
+    SVG_DESCRIPTION +
+    `<span class="agy-hover-label truncate flex-1 min-w-0">${title}</span>` +
     "</button>"
   );
+}
+
+export function openArtifactInAuxPanel({ path = "", uri = "", title = "", remoteBase = "https://cantseegravity.env.int.eli.gift", conversationId = "" } = {}) {
+  if (typeof document === "undefined") return false;
+  const targetPath = path || uri;
+  if (document.body) document.body.dataset.auxOpen = "true";
+  const auxToggleBtn = document.getElementById("toggle-aux-sidebar");
+  if (auxToggleBtn) auxToggleBtn.setAttribute("aria-expanded", "true");
+  const auxHost = document.querySelector("[data-aux-pane-open]");
+  if (auxHost) {
+    auxHost.setAttribute("data-aux-pane-open", "true");
+    auxHost.setAttribute("data-side-panel-open", "true");
+  }
+  const auxSlot = document.getElementById("csg-slot-aux");
+  if (auxSlot) {
+    const label = title || targetPath.split("/").pop() || "Artifact";
+    auxSlot.innerHTML =
+      '<div class="flex flex-col h-full w-full overflow-hidden bg-background text-foreground">' +
+      '<div class="flex items-center gap-2 px-3 py-2 border-b border-border shrink-0">' +
+      SVG_DESCRIPTION +
+      `<span class="text-sm font-medium truncate flex-1" title="${escapeHtml(targetPath)}">${escapeHtml(label)}</span>` +
+      "</div>" +
+      '<pre class="flex-1 min-h-0 overflow-auto p-3 m-0 text-xs font-mono whitespace-pre-wrap break-words text-secondary-foreground" data-aux-artifact-body="true">Loading artifact...</pre>' +
+      "</div>";
+    const bodyEl = auxSlot.querySelector('[data-aux-artifact-body="true"]');
+    if (bodyEl && targetPath && typeof fetch === "function") {
+      const qs = new URLSearchParams();
+      qs.set("path", targetPath);
+      if (conversationId) qs.set("id", conversationId);
+      fetch(`${remoteBase}/api/file?${qs.toString()}`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json().catch(() => null) : null))
+        .then((data) => {
+          const content = data?.content ?? data?.text ?? "";
+          bodyEl.textContent = content || targetPath;
+        })
+        .catch(() => {
+          bodyEl.textContent = targetPath;
+        });
+    } else if (bodyEl) {
+      bodyEl.textContent = targetPath || label;
+    }
+  }
+  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+    window.dispatchEvent(new CustomEvent("csg:open-file", { detail: { path: targetPath, title } }));
+  }
+  return true;
 }
 
 export function openAuxSidePanel(tab, { remoteBase = "https://cantseegravity.env.int.eli.gift", conversationId = "" } = {}) {
@@ -254,7 +301,7 @@ export function renderOverviewPanelHtml({
   goalsExpanded = false,
   artifacts = [],
   artifactsTotal = null,
-  artifactsExpanded = false
+  artifactsExpanded = true
 } = {}) {
   const allSubs = Array.isArray(subagents) ? subagents : [];
   const subTotal = typeof subagentsTotal === "number" ? subagentsTotal : allSubs.length;
@@ -348,7 +395,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
     goalsExpanded: false,
     artifacts: options.artifacts || [],
     artifactsTotal: options.artifactsTotal ?? null,
-    artifactsExpanded: false
+    artifactsExpanded: options.artifactsExpanded !== false
   };
 
   let refreshTimer = null;
@@ -436,11 +483,12 @@ export function mountOverviewPanel(containerEl, options = {}) {
     }
     for (const artBtn of containerEl.querySelectorAll("[data-artifact-uri]")) {
       artBtn.addEventListener("click", () => {
+        const id = artBtn.getAttribute("data-artifact-id") || "";
+        const uri = artBtn.getAttribute("data-artifact-uri") || "";
+        const title = artBtn.getAttribute("data-artifact-title") || id;
+        openArtifactInAuxPanel({ path: uri, uri, title, remoteBase, conversationId: state.conversationId });
         window.dispatchEvent(new CustomEvent("csg:open-artifact", {
-          detail: {
-            id: artBtn.getAttribute("data-artifact-id") || "",
-            uri: artBtn.getAttribute("data-artifact-uri") || ""
-          }
+          detail: { id, uri, path: uri, title }
         }));
       });
     }
@@ -511,6 +559,18 @@ export function mountOverviewPanel(containerEl, options = {}) {
         }
         if (typeof data.artifacts_total === "number") state.artifactsTotal = data.artifacts_total;
         paint();
+        if (state.conversationId && (!Array.isArray(state.artifacts) || state.artifacts.length === 0)) {
+          return fetch(`${remoteBase}/api/thread/snapshot?id=${encodeURIComponent(state.conversationId)}&limit=1`, { credentials: "include" })
+            .then((sr) => (sr.ok ? sr.json().catch(() => null) : null))
+            .then((snap) => {
+              if (snap && Array.isArray(snap.artifacts) && snap.artifacts.length > 0) {
+                state.artifacts = snap.artifacts;
+                state.artifactsTotal = snap.artifacts.length;
+                paint();
+              }
+            })
+            .catch(() => {});
+        }
       })
       .catch(() => {});
   };
@@ -536,6 +596,16 @@ export function mountOverviewPanel(containerEl, options = {}) {
     if (t && !containerEl.contains(t)) setOpen(!state.open);
   };
 
+  const onThreadSnapshot = (ev) => {
+    const snap = ev?.detail;
+    if (!snap || (snap.conversation_id && state.conversationId && snap.conversation_id !== state.conversationId)) return;
+    if (Array.isArray(snap.artifacts)) {
+      state.artifacts = snap.artifacts;
+      state.artifactsTotal = snap.artifacts.length;
+      paint();
+    }
+  };
+
   paint();
   syncExternalToggles();
   fetchOverview();
@@ -544,6 +614,9 @@ export function mountOverviewPanel(containerEl, options = {}) {
     document.addEventListener("visibilitychange", onVisChange);
     document.addEventListener("click", onDocToggle);
   }
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("csg:thread-snapshot", onThreadSnapshot);
+  }
 
   return {
     el: containerEl,
@@ -551,12 +624,20 @@ export function mountOverviewPanel(containerEl, options = {}) {
     setOpen,
     toggle: () => setOpen(!state.open),
     refresh: fetchOverview,
+    setArtifacts: (list) => {
+      state.artifacts = Array.isArray(list) ? list : [];
+      state.artifactsTotal = state.artifacts.length;
+      paint();
+    },
     setConversationId: (cid) => { state.conversationId = cid || ""; fetchOverview(); },
     destroy: () => {
       if (refreshTimer) clearInterval(refreshTimer);
       if (typeof document !== "undefined") {
         document.removeEventListener("visibilitychange", onVisChange);
         document.removeEventListener("click", onDocToggle);
+      }
+      if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+        window.removeEventListener("csg:thread-snapshot", onThreadSnapshot);
       }
     }
   };
@@ -571,6 +652,7 @@ if (typeof window !== "undefined") {
     renderBackgroundTaskRowHtml,
     renderGoalRowHtml,
     renderArtifactRowHtml,
+    openArtifactInAuxPanel,
     openAuxSidePanel,
     openOrToggleInlineTerminal,
     renderSwarmPanel,

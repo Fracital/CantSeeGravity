@@ -3074,10 +3074,11 @@ function setupShellDropdownsAndProjects() {
     syncActiveTimelineDot();
   };
 
-  /* Verbatim Antigravity Exploring Xs > shimmer indicator inside px-2 prose column (#2006 item 2) */
+  /* Wave 46b (#2567): Live 1s-ticking elapsed timer + strict single [data-csg-live-status="1"] lifecycle */
   let activeStatusTickTimer = null;
+  let activeStatusStepKey = "";
   const formatStatusElapsed = (startedAt) => {
-    const sec = Math.max(1, Math.floor((Date.now() - startedAt) / 1000));
+    const sec = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
     if (sec < 60) return `${sec}s`;
     const mins = Math.floor(sec / 60);
     const rem = sec % 60;
@@ -3087,6 +3088,12 @@ function setupShellDropdownsAndProjects() {
     if (activeStatusTickTimer !== null) {
       window.clearInterval(activeStatusTickTimer);
       activeStatusTickTimer = null;
+    }
+  };
+  const removeAllLiveStatusNodes = (keepEl = null) => {
+    const nodes = document.querySelectorAll('[data-csg-live-status="1"], [data-csg-working-glimmer="1"], #csg-inline-subagents-status');
+    for (const n of nodes) {
+      if (n !== keepEl) n.remove();
     }
   };
   const STATUS_CHEVRON_SVG =
@@ -3103,7 +3110,7 @@ function setupShellDropdownsAndProjects() {
     if (dist <= 60) chatSlot.scrollTop = chatSlot.scrollHeight;
   };
 
-  let activeStatusLabelText = "Exploring";
+  let activeStatusLabelText = "Working";
   let activeSubagentsRunning = 0;
   let activeCoordRunning = false;
   let lastOverviewReconcileAt = 0;
@@ -3112,19 +3119,17 @@ function setupShellDropdownsAndProjects() {
   const resetActiveStatusState = () => {
     statusEpoch++;
     stopStatusTick();
-    if (activeStatusEl) {
-      activeStatusEl.remove();
-      activeStatusEl = null;
-    }
-    const staleInline = document.getElementById("csg-inline-subagents-status");
-    if (staleInline) staleInline.remove();
+    removeAllLiveStatusNodes(null);
+    activeStatusEl = null;
     activeStatusStartedAt = 0;
-    activeStatusLabelText = "Exploring";
+    activeStatusStepKey = "";
+    activeStatusLabelText = "Working";
     activeSubagentsRunning = 0;
     activeIdleMisses = 0;
     activeCoordRunning = false;
     lastOverviewReconcileAt = 0;
   };
+  window.addEventListener("csg:new-conversation", () => resetActiveStatusState());
 
   const mountStatusAboveLastToolbar = (thread, el) => {
     if (!thread || !el) return;
@@ -3144,19 +3149,19 @@ function setupShellDropdownsAndProjects() {
 
   const renderSubagentsRunningButton = (thread, count) => {
     if (!thread || !count || count <= 0) return;
-    const staleInline = document.getElementById("csg-inline-subagents-status");
-    if (staleInline) staleInline.remove();
     const label = `${count} subagent${count === 1 ? "" : "s"} running`;
     if (activeStatusEl && thread.contains(activeStatusEl) && activeStatusEl.getAttribute("data-csg-subagents-btn") === "1") {
+      removeAllLiveStatusNodes(activeStatusEl);
       const contentEl = activeStatusEl.querySelector(".shimmer-text-content");
       if (contentEl) contentEl.textContent = label;
       else activeStatusEl.textContent = label;
       mountStatusAboveLastToolbar(thread, activeStatusEl);
       return;
     }
-    if (activeStatusEl) activeStatusEl.remove();
+    removeAllLiveStatusNodes(null);
     const btn = document.createElement("button");
     btn.type = "button";
+    btn.setAttribute("data-csg-live-status", "1");
     btn.setAttribute("data-csg-working-glimmer", "1");
     btn.setAttribute("data-csg-subagents-btn", "1");
     btn.className = "px-2 py-0.5 text-sm leading-5 font-normal text-muted-foreground hover:text-foreground cursor-pointer border-0 bg-transparent text-left select-none";
@@ -3184,47 +3189,75 @@ function setupShellDropdownsAndProjects() {
     }
     const subCount = activeSubagentsRunning;
     const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
-    if (subCount > 0 && thread) {
+
+    if (!running && subCount <= 0) {
+      stopStatusTick();
+      removeAllLiveStatusNodes(null);
+      activeStatusEl = null;
+      activeStatusStartedAt = 0;
+      activeStatusStepKey = "";
+      activeStatusLabelText = "Working";
+      return;
+    }
+
+    if (subCount > 0 && !running && thread) {
       stopStatusTick();
       renderSubagentsRunningButton(thread, subCount);
       return;
     }
-    if (!running) {
-      stopStatusTick();
-      activeStatusStartedAt = 0;
-      activeStatusLabelText = "Working";
-      if (activeStatusEl) {
-        activeStatusEl.remove();
-        activeStatusEl = null;
-      }
-      const staleInline = document.getElementById("csg-inline-subagents-status");
-      if (staleInline) staleInline.remove();
-      return;
-    }
+
     if (!thread) return;
-    if (activeStatusEl && activeStatusEl.getAttribute("data-csg-subagents-btn") === "1") {
-      activeStatusEl.remove();
-      activeStatusEl = null;
+    const rawFocus = String(opts.focus || opts.statusMessage || "").trim();
+    const labelText = rawFocus || "Working";
+    const incomingStartMs = Number(opts.stepStartedAtMs || opts.startedAtMs || 0);
+    const stepKey = `${labelText}|${incomingStartMs}`;
+    if (stepKey !== activeStatusStepKey || !activeStatusStartedAt) {
+      activeStatusStepKey = stepKey;
+      activeStatusStartedAt = incomingStartMs > 0 ? incomingStartMs : Date.now();
     }
-    stopStatusTick();
-    const labelText = "Working";
     activeStatusLabelText = labelText;
-    if (!activeStatusEl || !thread.contains(activeStatusEl)) {
-      activeStatusEl = document.createElement("div");
-      activeStatusEl.className = "px-2 py-0.5 text-sm leading-5 font-normal text-muted-foreground select-none";
-      activeStatusEl.setAttribute("data-csg-working-glimmer", "1");
-      activeStatusEl.innerHTML =
+
+    const isWorkingRow = activeStatusEl && thread.contains(activeStatusEl) && activeStatusEl.getAttribute("data-csg-subagents-btn") !== "1";
+    if (!isWorkingRow) {
+      removeAllLiveStatusNodes(null);
+      const row = document.createElement("div");
+      row.setAttribute("data-csg-live-status", "1");
+      row.setAttribute("data-csg-working-glimmer", "1");
+      row.className = "flex items-center gap-1.5 px-2 py-0.5 text-sm leading-5 font-normal text-muted-foreground select-none";
+      row.innerHTML =
         `<span class="animate-shimmer-text text-muted-foreground text-sm leading-5 font-normal">` +
         `<span class="shimmer-text-mask"><span class="shimmer-text-track">` +
         `<span class="shimmer-text-content">${escapeChatHtml(labelText)}</span>` +
-        `</span></span></span>`;
-      mountStatusAboveLastToolbar(thread, activeStatusEl);
+        `</span></span></span>` +
+        `<span data-csg-status-elapsed="1" class="text-xs tabular-nums text-muted-foreground/75">${escapeChatHtml(formatStatusElapsed(activeStatusStartedAt))}</span>` +
+        STATUS_CHEVRON_SVG;
+      activeStatusEl = row;
     } else {
+      removeAllLiveStatusNodes(activeStatusEl);
       const contentEl = activeStatusEl.querySelector(".shimmer-text-content");
       if (contentEl && contentEl.textContent !== labelText) {
         contentEl.textContent = labelText;
       }
-      mountStatusAboveLastToolbar(thread, activeStatusEl);
+      const elapsedEl = activeStatusEl.querySelector('[data-csg-status-elapsed="1"]');
+      if (elapsedEl) elapsedEl.textContent = formatStatusElapsed(activeStatusStartedAt);
+    }
+
+    /* Running status mounts strictly as LAST child of active thread container (#2567 item 2) */
+    if (thread.lastElementChild !== activeStatusEl) {
+      thread.appendChild(activeStatusEl);
+    }
+
+    if (activeStatusTickTimer === null) {
+      activeStatusTickTimer = window.setInterval(() => {
+        if (!activeCoordRunning || !activeStatusEl || !activeStatusEl.isConnected) {
+          stopStatusTick();
+          return;
+        }
+        const elapsedEl = activeStatusEl.querySelector('[data-csg-status-elapsed="1"]');
+        if (elapsedEl && activeStatusStartedAt > 0) {
+          elapsedEl.textContent = formatStatusElapsed(activeStatusStartedAt);
+        }
+      }, 1000);
     }
     notifyStreamAutoscroll();
   };
@@ -3322,7 +3355,8 @@ function setupShellDropdownsAndProjects() {
     const isRun = payload.is_running === true || st === "running" || st === "streaming";
     const opts = {
       isRunning: isRun,
-      startedAtMs: payload.turn_started_at_ms || payload.started_at_ms || 0,
+      stepStartedAtMs: Number(payload.step_started_at_ms || 0),
+      startedAtMs: Number(payload.turn_started_at_ms || payload.started_at_ms || 0),
       focus: payload.focus || "",
       statusMessage: payload.status_message || "",
       subagentsRunning: subRunning !== null ? subRunning : activeSubagentsRunning,
@@ -5260,6 +5294,7 @@ function setupShellDropdownsAndProjects() {
                 is_running: Boolean(snap.is_running),
                 focus: snap.focus || snap.status_message || "",
                 subagents_running: subRunning,
+                step_started_at_ms: Number(snap.step_started_at_ms || 0),
                 turn_started_at_ms: Number(snap.turn_started_at_ms || 0),
               },
               !snap.is_running

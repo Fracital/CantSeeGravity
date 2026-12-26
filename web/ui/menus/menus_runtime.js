@@ -50,6 +50,14 @@ function ensureMenuStyles() {
   const st = document.createElement("style");
   st.id = STYLE_ID;
   st.textContent = `
+.agy-overlay[role="menu"] {
+  border-color: var(--border, rgba(255, 255, 255, 0.06));
+  border-radius: var(--nux-radius-md, 12px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+}
+.agy-overlay [role="separator"] {
+  background-color: var(--border, rgba(255, 255, 255, 0.06));
+}
 .agy-overlay .agy-overlay-item {
   border-color: var(--border, rgba(255, 255, 255, 0.06));
   font-weight: 350;
@@ -97,7 +105,16 @@ function ensureMenuStyles() {
   background-color: color-mix(in srgb, var(--agy-theme-bg, #0a0a0c) 74%, transparent);
   backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px));
   -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px));
-  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14));
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.086));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 4px rgba(255, 255, 255, 0.03), 0 20px 44px -12px rgba(0, 0, 0, 0.376), 0 3px 10px -2px rgba(0, 0, 0, 0.275);
+}
+.csg-menu-surface.agy-overlay[role="dialog"] [role="option"] {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 350;
+  line-height: 20px;
 }
 .csg-menu-surface .agy-overlay-item {
   border-radius: 7px;

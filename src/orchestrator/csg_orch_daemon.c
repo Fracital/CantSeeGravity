@@ -650,10 +650,49 @@ static int64_t parse_iso8601_utc_ms(const char *iso) {
 	return secs * 1000;
 }
 
+static void derive_step_focus_from_line(const char *line, char *out, size_t cap) {
+	if (!line || !out || cap == 0u) return;
+	out[0] = '\0';
+	if (strstr(line, "\"read_file\"") != NULL) {
+		char pbuf[256] = "";
+		if (extract_json_str(line, "Path", pbuf, sizeof(pbuf)) && pbuf[0] != '\0') {
+			const char *base = strrchr(pbuf, '/');
+			base = base ? (base + 1) : pbuf;
+			if (base[0] != '\0') {
+				snprintf(out, cap, "Reading %.120s", base);
+				return;
+			}
+		}
+		snprintf(out, cap, "Reading file");
+	} else if (strstr(line, "\"edit_file\"") != NULL || strstr(line, "\"write_file\"") != NULL) {
+		char pbuf[256] = "";
+		if (extract_json_str(line, "Path", pbuf, sizeof(pbuf)) && pbuf[0] != '\0') {
+			const char *base = strrchr(pbuf, '/');
+			base = base ? (base + 1) : pbuf;
+			if (base[0] != '\0') {
+				snprintf(out, cap, "Editing %.120s", base);
+				return;
+			}
+		}
+		snprintf(out, cap, "Editing file");
+	} else if (strstr(line, "\"run_command\"") != NULL) {
+		snprintf(out, cap, "Running command");
+	} else if (strstr(line, "\"search_web\"") != NULL) {
+		snprintf(out, cap, "Searching web");
+	} else if (strstr(line, "\"post_message\"") != NULL ||
+	           strstr(line, "\"read_board\"") != NULL ||
+	           strstr(line, "\"swarm\"") != NULL) {
+		snprintf(out, cap, "Coordinating swarm");
+	} else if (strstr(line, "\"thinking\":") != NULL) {
+		snprintf(out, cap, "Thinking");
+	}
+}
+
 static void inspect_transcript_live(
 	const char *conv_id,
 	bool *out_recent_active,
 	int64_t *out_turn_started_ms,
+	int64_t *out_step_started_ms,
 	char *out_focus,
 	size_t focus_cap,
 	char *out_status_msg,
@@ -661,6 +700,7 @@ static void inspect_transcript_live(
 ) {
 	if (out_recent_active) *out_recent_active = false;
 	if (out_turn_started_ms) *out_turn_started_ms = 0;
+	if (out_step_started_ms) *out_step_started_ms = 0;
 	if (out_focus && focus_cap > 0u) out_focus[0] = '\0';
 	if (out_status_msg && smsg_cap > 0u) out_status_msg[0] = '\0';
 	if (!conv_id || conv_id[0] == '\0') return;
@@ -674,7 +714,8 @@ static void inspect_transcript_live(
 
 	int64_t now_sec = (int64_t)time(NULL);
 	int64_t age_sec = now_sec - (int64_t)st.st_mtime;
-	bool need_detail = (out_turn_started_ms != NULL || out_focus != NULL || out_status_msg != NULL);
+	bool need_detail = (out_turn_started_ms != NULL || out_step_started_ms != NULL ||
+	                    out_focus != NULL || out_status_msg != NULL);
 	if (!need_detail && (age_sec < 0 || age_sec > 20)) return;
 
 	FILE *f = fopen(tpath, "rb");
@@ -710,7 +751,9 @@ static void inspect_transcript_live(
 	bool found_focus = false;
 	bool found_user_turn = false;
 	bool saw_tool_call = false;
+	int64_t newest_step_ms = 0;
 	int64_t last_step_ms = 0;
+	char derived_focus[160] = "";
 	int scanned = 0;
 
 	while (cursor > 0u && scanned < 60) {
@@ -735,7 +778,10 @@ static void inspect_transcript_live(
 			extract_json_str(line_buf, "status", tstatus, sizeof(tstatus));
 			extract_json_str(line_buf, "created_at", created_at, sizeof(created_at));
 			int64_t step_ms = parse_iso8601_utc_ms(created_at);
-			if (step_ms > 0) last_step_ms = step_ms;
+			if (step_ms > 0) {
+				if (newest_step_ms == 0) newest_step_ms = step_ms;
+				last_step_ms = step_ms;
+			}
 
 			bool has_tools = (strstr(line_buf, "\"tool_calls\":[") != NULL);
 			if (has_tools) saw_tool_call = true;
@@ -756,6 +802,10 @@ static void inspect_transcript_live(
 					*out_recent_active = true;
 				}
 				if (!need_detail) break;
+			}
+
+			if (derived_focus[0] == '\0' && !found_user_turn && strcmp(ttype, "PLANNER_RESPONSE") == 0) {
+				derive_step_focus_from_line(line_buf, derived_focus, sizeof(derived_focus));
 			}
 
 			if (!found_focus && !found_user_turn && strstr(line_buf, "\"update_focus\"") != NULL) {
@@ -792,6 +842,13 @@ static void inspect_transcript_live(
 		cursor = (line_start > 0u) ? (line_start - 1u) : 0u;
 	}
 
+	if (out_step_started_ms) {
+		if (newest_step_ms > 0) {
+			*out_step_started_ms = newest_step_ms;
+		} else {
+			*out_step_started_ms = (int64_t)st.st_mtime * 1000;
+		}
+	}
 	if (out_turn_started_ms && *out_turn_started_ms == 0) {
 		if (last_step_ms > 0) {
 			*out_turn_started_ms = last_step_ms;
@@ -799,8 +856,14 @@ static void inspect_transcript_live(
 			*out_turn_started_ms = (int64_t)st.st_mtime * 1000;
 		}
 	}
-	if (out_status_msg && smsg_cap > 0u && out_status_msg[0] == '\0' && turn_in_progress) {
-		snprintf(out_status_msg, smsg_cap, "%s", saw_tool_call ? "Exploring" : "Working");
+	if (!found_focus && turn_in_progress) {
+		const char *fallback = derived_focus[0] ? derived_focus : (saw_tool_call ? "Exploring" : "Working");
+		if (out_focus && focus_cap > 0u && out_focus[0] == '\0') {
+			snprintf(out_focus, focus_cap, "%s", fallback);
+		}
+		if (out_status_msg && smsg_cap > 0u && out_status_msg[0] == '\0') {
+			snprintf(out_status_msg, smsg_cap, "%s", fallback);
+		}
 	}
 }
 
@@ -808,6 +871,7 @@ typedef struct {
 	bool is_running;
 	int subagents_running;
 	int64_t turn_started_at_ms;
+	int64_t step_started_at_ms;
 	char focus[192];
 	char status_message[192];
 } conv_live_info_t;
@@ -859,6 +923,7 @@ static bool lookup_conv_live_info(const char *conv_id, conv_live_info_t *info) {
 		conv_id,
 		&recent_active,
 		&info->turn_started_at_ms,
+		&info->step_started_at_ms,
 		info->focus,
 		sizeof(info->focus),
 		info->status_message,
@@ -867,9 +932,14 @@ static bool lookup_conv_live_info(const char *conv_id, conv_live_info_t *info) {
 
 	info->subagents_running = running_children > 0 ? running_children : 0;
 	info->is_running = !db_killed && (db_running || db_not_idle || active_children > 0 || recent_active);
-	if (info->is_running && info->status_message[0] == '\0') {
-		snprintf(info->status_message, sizeof(info->status_message), "Working");
-	} else if (!info->is_running) {
+	if (info->is_running) {
+		if (info->status_message[0] == '\0') {
+			snprintf(info->status_message, sizeof(info->status_message), "Working");
+		}
+		if (info->focus[0] == '\0') {
+			snprintf(info->focus, sizeof(info->focus), "%s", info->status_message);
+		}
+	} else {
 		info->status_message[0] = '\0';
 	}
 	return true;
@@ -1323,7 +1393,7 @@ static size_t render_conversations_json(char *out, size_t cap, int req_limit) {
 
 				bool recent_active = false;
 				if (!killed && !status_is_running(st) && not_idle == 0 && active_children == 0) {
-					inspect_transcript_live(cid, &recent_active, NULL, NULL, 0u, NULL, 0u);
+					inspect_transcript_live(cid, &recent_active, NULL, NULL, NULL, 0u, NULL, 0u);
 				}
 				bool is_run = !killed && (status_is_running(st) || not_idle != 0 || active_children > 0 || recent_active);
 				bool is_unread = (!is_pinned && !is_run && mod_sec > 0 && view_sec > 0 &&
@@ -1395,7 +1465,7 @@ static size_t render_conversations_json(char *out, size_t cap, int req_limit) {
 
 					bool recent_active = false;
 					if (!killed && !status_is_running(st) && not_idle == 0 && active_children == 0) {
-						inspect_transcript_live(cid, &recent_active, NULL, NULL, 0u, NULL, 0u);
+						inspect_transcript_live(cid, &recent_active, NULL, NULL, NULL, 0u, NULL, 0u);
 					}
 					bool is_run = !killed && (status_is_running(st) || not_idle != 0 || active_children > 0 || recent_active);
 					bool is_unread = (!is_pinned && !is_run && mod_sec > 0 && view_sec > 0 &&
@@ -1642,7 +1712,7 @@ static size_t render_pinned_json(char *out, size_t cap) {
 				}
 				bool recent_active = false;
 				if (!killed && !status_is_running(rows[i].status) && not_idle == 0 && active_children == 0) {
-					inspect_transcript_live(rows[i].id, &recent_active, NULL, NULL, 0u, NULL, 0u);
+					inspect_transcript_live(rows[i].id, &recent_active, NULL, NULL, NULL, 0u, NULL, 0u);
 				}
 				rows[i].is_running = !killed && (status_is_running(rows[i].status) || not_idle != 0 || active_children > 0 || recent_active);
 			}
@@ -4366,7 +4436,7 @@ static bool is_valid_json_object(const char *s, size_t len) {
 
 	/* Iterative RFC 8259 JSON validator (zero heap alloc, max depth 64) */
 	enum { CTX_OBJ = 1, CTX_ARR = 2 };
-	enum { ST_VAL = 0, ST_OBJ_KEY_OR_END, ST_OBJ_KEY, ST_OBJ_COLON, ST_AFTER_VAL };
+	enum { ST_VAL = 0, ST_ARR_VAL_OR_END, ST_OBJ_KEY_OR_END, ST_OBJ_KEY, ST_OBJ_COLON, ST_AFTER_VAL };
 	uint8_t ctx[64];
 	int depth = 0;
 	int st = ST_VAL;
@@ -4435,16 +4505,15 @@ static bool is_valid_json_object(const char *s, size_t len) {
 			}
 		}
 
-		/* st == ST_VAL */
-		if (c == ']' && depth > 0 && ctx[depth - 1] == CTX_ARR) {
-			/* Empty array [] only allowed immediately after '[' */
-			size_t b = i;
-			while (b > 0u && (s[b - 1u] == ' ' || s[b - 1u] == '\t' || s[b - 1u] == '\r' || s[b - 1u] == '\n')) b--;
-			if (b == 0u || s[b - 1u] != '[') return false;
-			depth--;
-			i++;
-			st = ST_AFTER_VAL;
-			continue;
+		/* st == ST_VAL or ST_ARR_VAL_OR_END */
+		if (st == ST_ARR_VAL_OR_END) {
+			if (c == ']') {
+				depth--;
+				i++;
+				st = ST_AFTER_VAL;
+				continue;
+			}
+			st = ST_VAL;
 		}
 		if (c == '{') {
 			if (depth >= 64) return false;
@@ -4457,7 +4526,7 @@ static bool is_valid_json_object(const char *s, size_t len) {
 			if (depth >= 64) return false;
 			ctx[depth++] = CTX_ARR;
 			i++;
-			st = ST_VAL;
+			st = ST_ARR_VAL_OR_END;
 			continue;
 		}
 		if (c == '"') {
@@ -4711,19 +4780,34 @@ static void handle_api_swarm(int cfd, const char *cid, int board_limit) {
 
 typedef struct {
 	int step_index;
+	size_t full_len;
+	uint64_t full_hash;
 	char title[96];
 	char text[256];
 } csg_rev_dedupe_t;
+
+static uint64_t rev_fnv1a(const char *s, size_t len) {
+	uint64_t h = 14695981039346656037ULL;
+	for (size_t i = 0u; i < len; i++) {
+		h ^= (uint64_t)(unsigned char)s[i];
+		h *= 1099511628211ULL;
+	}
+	return h;
+}
 
 static bool rev_dedupe_contains(
 	const csg_rev_dedupe_t *seen,
 	int seen_n,
 	int step_index,
 	const char *title,
-	const char *text
+	const char *text,
+	size_t full_len,
+	uint64_t full_hash
 ) {
 	for (int k = 0; k < seen_n; k++) {
 		if (seen[k].step_index == step_index &&
+		    seen[k].full_len == full_len &&
+		    seen[k].full_hash == full_hash &&
 		    strcmp(seen[k].title, title) == 0 &&
 		    strcmp(seen[k].text, text) == 0) {
 			return true;
@@ -4790,18 +4874,22 @@ static size_t collect_preserved_revert_events(
 			char item[1024];
 			memcpy(item, obj, olen);
 			item[olen] = '\0';
+			if (!is_valid_json_object(item, olen)) continue;
 			int istep = -1;
 			extract_json_int(item, "step_index", &istep);
 			char ititle[96] = "", itext[256] = "";
 			extract_json_str(item, "title", ititle, sizeof(ititle));
 			extract_json_str(item, "text", itext, sizeof(itext));
-			if (rev_dedupe_contains(seen, seen_n, istep, ititle, itext)) continue;
+			uint64_t fhash = rev_fnv1a(item, olen);
+			if (rev_dedupe_contains(seen, seen_n, istep, ititle, itext, olen, fhash)) continue;
 			if (count >= 32 || pos + olen + 16u >= cap) {
 				truncated = true;
 				break;
 			}
 			if (seen_n < 32) {
 				seen[seen_n].step_index = istep;
+				seen[seen_n].full_len = olen;
+				seen[seen_n].full_hash = fhash;
 				snprintf(seen[seen_n].title, sizeof(seen[seen_n].title), "%.95s", ititle);
 				snprintf(seen[seen_n].text, sizeof(seen[seen_n].text), "%.255s", itext);
 				seen_n++;
@@ -4887,13 +4975,16 @@ static size_t collect_preserved_revert_events(
 									char body_snip[256], ebody[384], etitle[128];
 									memcpy(body_snip, cp, clen);
 									body_snip[clen] = '\0';
-									if (!rev_dedupe_contains(seen, seen_n, sidx, title, body_snip)) {
+									uint64_t fhash = rev_fnv1a(body_snip, clen);
+									if (!rev_dedupe_contains(seen, seen_n, sidx, title, body_snip, clen, fhash)) {
 										if (count >= 32 || pos + 512u >= cap) {
 											truncated = true;
 											break;
 										}
 										if (seen_n < 32) {
 											seen[seen_n].step_index = sidx;
+											seen[seen_n].full_len = clen;
+											seen[seen_n].full_hash = fhash;
 											snprintf(seen[seen_n].title, sizeof(seen[seen_n].title), "%.95s", title);
 											snprintf(seen[seen_n].text, sizeof(seen[seen_n].text), "%.255s", body_snip);
 											seen_n++;
@@ -4923,6 +5014,121 @@ static size_t collect_preserved_revert_events(
 	}
 	if (out_count) *out_count = count;
 	if (out_truncated) *out_truncated = truncated;
+	return pos;
+}
+
+static size_t render_conv_artifacts_json(const char *conv_id, char *out, size_t cap) {
+	if (!out || cap < 3u) return 0u;
+	size_t pos = 0u;
+	out[pos++] = '[';
+	out[pos] = '\0';
+	if (!is_safe_uuid(conv_id)) {
+		out[pos++] = ']';
+		out[pos] = '\0';
+		return pos;
+	}
+	const char *root = get_brain_root_dir();
+	int d_root = open(root, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+	if (d_root < 0) {
+		out[pos++] = ']';
+		out[pos] = '\0';
+		return pos;
+	}
+	int d_cid = openat(d_root, conv_id, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+	close(d_root);
+	if (d_cid < 0) {
+		out[pos++] = ']';
+		out[pos] = '\0';
+		return pos;
+	}
+	DIR *dir = fdopendir(d_cid);
+	if (!dir) {
+		close(d_cid);
+		out[pos++] = ']';
+		out[pos] = '\0';
+		return pos;
+	}
+
+	int count = 0;
+	struct dirent *ent;
+	while ((ent = readdir(dir)) != NULL && count < 32 && pos + 512u < cap) {
+		const char *nm = ent->d_name;
+		if (nm[0] == '.') continue;
+		size_t nlen = strlen(nm);
+		if (nlen < 4u || strcasecmp(nm + nlen - 3u, ".md") != 0) continue;
+
+		int fd = openat(d_cid, nm, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+		if (fd < 0) continue;
+		struct stat st;
+		if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+			close(fd);
+			continue;
+		}
+		char head_buf[512];
+		ssize_t rd = read(fd, head_buf, sizeof(head_buf) - 1u);
+		close(fd);
+		if (rd < 0) rd = 0;
+		head_buf[rd] = '\0';
+
+		char title[128] = "";
+		const char *p = head_buf;
+		while (*p) {
+			const char *eol = strchr(p, '\n');
+			if (*p == '#') {
+				const char *tp = p;
+				while (*tp == '#' || *tp == ' ' || *tp == '\t') tp++;
+				size_t tlen = eol ? (size_t)(eol - tp) : strlen(tp);
+				while (tlen > 0u && (tp[tlen - 1u] == '\r' || tp[tlen - 1u] == ' ' || tp[tlen - 1u] == '\t')) {
+					tlen--;
+				}
+				if (tlen > 0u) {
+					if (tlen >= sizeof(title)) tlen = sizeof(title) - 1u;
+					memcpy(title, tp, tlen);
+					title[tlen] = '\0';
+					break;
+				}
+			}
+			if (!eol) break;
+			p = eol + 1;
+		}
+		if (title[0] == '\0') {
+			size_t stem_len = nlen - 3u;
+			if (stem_len >= sizeof(title)) stem_len = sizeof(title) - 1u;
+			bool cap_next = true;
+			for (size_t i = 0u; i < stem_len; i++) {
+				char c = nm[i];
+				if (c == '_' || c == '-') {
+					title[i] = ' ';
+					cap_next = true;
+				} else if (cap_next) {
+					title[i] = (char)toupper((unsigned char)c);
+					cap_next = false;
+				} else {
+					title[i] = c;
+				}
+			}
+			title[stem_len] = '\0';
+		}
+
+		char full_path[512];
+		snprintf(full_path, sizeof(full_path), "%s/%s/%s", root, conv_id, nm);
+		char ename[160], etitle[192], epath[640];
+		json_escape_into(nm, ename, sizeof(ename));
+		json_escape_into(title, etitle, sizeof(etitle));
+		json_escape_into(full_path, epath, sizeof(epath));
+		int64_t upd_ms = (int64_t)st.st_mtime * 1000;
+		clamp_snprintf_pos(&pos, cap, snprintf(
+			out + pos, cap - pos,
+			"%s{\"name\":\"%s\",\"title\":\"%s\",\"path\":\"%s\",\"updated_at_ms\":%lld}",
+			count ? "," : "", ename, etitle, epath, (long long)upd_ms
+		));
+		count++;
+	}
+	closedir(dir);
+	if (pos + 1u < cap) {
+		out[pos++] = ']';
+		out[pos] = '\0';
+	}
 	return pos;
 }
 
@@ -5221,10 +5427,12 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 	clamp_snprintf_pos(&pos, cap, snprintf(
 		snap_out + pos, cap - pos,
 		"{\"ok\":true,\"conversation_id\":\"%s\",\"status\":\"%s\",\"is_running\":%s,"
-		"\"subagents_running\":%d,\"focus\":\"%s\",\"status_message\":\"%s\",\"turn_started_at_ms\":%lld,"
+		"\"subagents_running\":%d,\"focus\":\"%s\",\"status_message\":\"%s\","
+		"\"turn_started_at_ms\":%lld,\"step_started_at_ms\":%lld,"
 		"\"has_more\":%s,\"truncated\":%s,\"oldest_seq\":%ld,\"last_seq\":%ld,\"turn_count\":%d,\"turns\":[",
 		ecid, live_status, live_info.is_running ? "true" : "false",
-		sub_running_top, efocus, esmsg, (long long)live_info.turn_started_at_ms,
+		sub_running_top, efocus, esmsg,
+		(long long)live_info.turn_started_at_ms, (long long)live_info.step_started_at_ms,
 		has_more ? "true" : "false", truncated ? "true" : "false",
 		oldest_seq, last_seq, keep_count
 	));
@@ -5276,6 +5484,14 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"goals\":%.*s", (int)slen, slice));
 	} else {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"goals\":[]"));
+	}
+
+	/* artifacts (*.md under brain/<cid>/) */
+	size_t art_len = render_conv_artifacts_json(conv_id, sub_buf, sizeof(sub_buf));
+	if (art_len >= 2u && pos + art_len + 32u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"artifacts\":%.*s", (int)art_len, sub_buf));
+	} else {
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"artifacts\":[]"));
 	}
 
 	/* diff + top-level files_changed (cached) */

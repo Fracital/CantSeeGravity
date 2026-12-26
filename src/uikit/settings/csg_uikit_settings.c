@@ -70,9 +70,9 @@ static const csg_uikit_node_t k_settings_nodes[] = {
 
 	/* Section: Projects */
 	{ 117, 104, "h2",     "csg-sec-projects",      "m-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground select-none", "Projects", 427.5f, 777.5f, 160.0f, 16.0f, 0, 0 },
-	{ 118, 104, "span",   "csg-proj-cantseegravity","transition-colors select-none truncate flex-1 text-secondary-foreground", "cantseegravity", 453.5f, 804.22f, 132.0f, 18.56f, 0, 0 },
-	{ 119, 104, "span",   "csg-proj-vibeos",       "transition-colors select-none truncate flex-1 text-secondary-foreground", "vibeos", 453.5f, 838.22f, 132.0f, 18.56f, 0, 0 },
-	{ 120, 104, "span",   "csg-proj-holywisp",     "transition-colors select-none truncate flex-1 text-secondary-foreground", "holyWisp", 453.5f, 872.22f, 132.0f, 18.56f, 0, 0 },
+	{ 118, 104, "span",   "csg-proj-cantseegravity","transition-colors select-none truncate flex-1 text-secondary-foreground", "cantseegravity", 449.5f, 803.5f, 138.0f, 20.0f, 0, 0 },
+	{ 119, 104, "span",   "csg-proj-vibeos",       "transition-colors select-none truncate flex-1 text-secondary-foreground", "vibeos", 449.5f, 837.5f, 138.0f, 20.0f, 0, 0 },
+	{ 120, 104, "span",   "csg-proj-holywisp",     "transition-colors select-none truncate flex-1 text-secondary-foreground", "holyWisp", 449.5f, 871.5f, 138.0f, 20.0f, 0, 0 },
 	{ 121, 104, "button", "csg-proj-show-all",     "text-sm text-muted-foreground hover:text-foreground mx-4 py-1 cursor-pointer border-none", "Show All", 427.5f, 899.5f, 160.0f, 24.0f, 0, 0 },
 
 	/* Section: Not in Project */

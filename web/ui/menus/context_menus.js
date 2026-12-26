@@ -189,7 +189,7 @@ export const TITLEBAR_MORE_MENU = Object.freeze({
   submenuTriggerCls: CLS_DROPDOWN_SUBMENU_TRIGGER,
   sepCls: "h-px bg-border my-1 -mx-1",
   dropdownStyle: true,
-  panelRect: Object.freeze({ x: 1577, y: 38, w: 180, h: 256 }),
+  panelRect: Object.freeze({ x: 1545, y: 66, w: 180, h: 247 }),
   zIndex: MENU_Z_INDEX,
   items: Object.freeze([
     { id: "tb_rename", kind: "action", label: "Rename", iconId: "pencil", action: "conv:rename", eventId: 1580 },

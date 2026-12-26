@@ -140,6 +140,7 @@ body:not([data-csg-destination]) {
   backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px));
   -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px));
   color: var(--foreground);
+  font-weight: 350;
   border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14));
   border-radius: 16px;
   box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
@@ -374,6 +375,7 @@ body:not([data-csg-destination]) {
 
 .csg-radio-card[aria-checked="true"] {
   border-color: var(--primary, #2F71E3);
+  box-shadow: 0 0 0 1px var(--primary, #2F71E3);
   background: color-mix(in srgb, var(--primary, #2F71E3) 10%, transparent);
 }
 
@@ -482,20 +484,25 @@ body:not([data-csg-destination]) {
 
 /* Normal interactive styling for sidebar tabs and project rows */
 #csg-settings-sidebar button[data-tab] {
-  z-index: 5;
   height: 32px;
   min-height: 32px;
-  padding: 0 10px;
-  gap: 8px;
+  padding: 4px 8px;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 350;
+  line-height: 20px;
   box-sizing: border-box;
 }
 
 #csg-settings-sidebar button[data-project-row] {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   height: 32px;
-  padding: 0 10px;
+  padding: 4px 8px;
+  font-size: 14px;
+  font-weight: 350;
+  line-height: 20px;
   border-radius: 8px;
   width: 100%;
   background: transparent;

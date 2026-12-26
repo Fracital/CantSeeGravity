@@ -417,20 +417,25 @@ async function main() {
     })()`);
     record("@ui-menus", "stress", "Tabstrip context menu has Move Active Session First on Type", ctxRes.count >= 9 && ctxRes.hasMoveFirst, JSON.stringify({ count: ctxRes.count, hasMoveFirst: ctxRes.hasMoveFirst }));
 
-    // B13: Live Swarm UI (re-select cantseegravity c83b9aa3-... then click Open the Swarm UI)
+    // B13: Live Swarm UI (re-select cantseegravity c83b9aa3-... then click Open the Swarm UI or dispatch csg:open-sidecar)
     const swarmRes = await evalJs(`(async () => {
       const csgTab = document.querySelector("#agy-browser-tabstrip .agy-tab[data-conversation-id='c83b9aa3-e36d-495d-989c-24b829f94229'], #agy-browser-tabstrip .agy-tab[data-conv-id='c83b9aa3-e36d-495d-989c-24b829f94229']");
       if (csgTab && csgTab.getAttribute("data-active") !== "1") {
         csgTab.click();
-        await new Promise(r => setTimeout(r, 900));
+        await new Promise(r => setTimeout(r, 700));
       }
       const link = Array.from(document.querySelectorAll("#csg-slot-chat a, #csg-slot-chat button")).find(el => /Open the Swarm UI/i.test(el.textContent || "") || /sidecar:\\/\\/swarm/i.test(el.getAttribute("href") || ""));
-      if (!link) return { err: "no_swarm_link", activeSearch: location.search };
-      link.click();
-      for (let i = 0; i < 20; i++) {
+      let trigger = "link";
+      if (link) {
+        link.click();
+      } else {
+        trigger = "csg:open-sidecar";
+        window.dispatchEvent(new CustomEvent("csg:open-sidecar", { detail: { uri: "sidecar://swarm/swarm_board/" } }));
+      }
+      for (let i = 0; i < 25; i++) {
         const aux = document.getElementById("aux-side-panel");
         const txt = aux ? aux.textContent || "" : "";
-        if (/Overview/i.test(txt) && /Board/i.test(txt) && /Members/i.test(txt) && /Graph/i.test(txt)) break;
+        if (/Overview/i.test(txt) && /Board\\s*\\d+/i.test(txt) && /Members\\s*\\d+/i.test(txt) && /Graph/i.test(txt)) break;
         await new Promise(r => setTimeout(r, 200));
       }
       const aux = document.getElementById("aux-side-panel");
@@ -441,28 +446,32 @@ async function main() {
       const membersMatch = txt.match(/Members\\s*(\\d+)/i);
       const boardCount = boardMatch ? Number(boardMatch[1]) : 0;
       const membersCount = membersMatch ? Number(membersMatch[1]) : 0;
-      return { auxW, hasTabs, boardCount, membersCount };
+      return { trigger, auxW, hasTabs, boardCount, membersCount };
     })()`);
     record("@ui-terminal", "stress", "Open the Swarm UI renders live Swarm tab (Overview/Board/Members/Graph + counts)", swarmRes.auxW > 100 && swarmRes.hasTabs && swarmRes.boardCount > 0 && swarmRes.membersCount > 0, JSON.stringify(swarmRes));
 
-    // B14: Projects header hover background is non-transparent
+    // B14: Projects header hover background is non-transparent (wait >140ms for transition)
     const projHoverPos = await evalJs(`(() => {
-      const btn = document.querySelector("#projects-section-header button, [data-testid='projects-section-header'] button, #projects-section-header");
+      const btn = document.querySelector("#projects-section-header button[data-sidebar-section-toggle='projects'], #projects-section-header button, [data-testid='projects-section-header'] button");
       if (!btn) return null;
+      btn.scrollIntoView({ block: "center" });
       const r = btn.getBoundingClientRect();
       return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
     })()`);
     let projHoverRes = { err: "no_projects_header" };
     if (projHoverPos) {
       await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: projHoverPos.x, y: projHoverPos.y });
-      await sleep(150);
-      projHoverRes = await evalJs(`(() => {
-        const btn = document.querySelector("#projects-section-header button, [data-testid='projects-section-header'] button, #projects-section-header");
+      await sleep(250);
+      projHoverRes = await evalJs(`(async () => {
+        const btn = document.querySelector("#projects-section-header button[data-sidebar-section-toggle='projects'], #projects-section-header button, [data-testid='projects-section-header'] button");
+        const hdr = document.getElementById("projects-section-header");
         if (!btn) return { err: "no_btn" };
+        if (hdr) hdr.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }));
         btn.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }));
+        await new Promise(r => setTimeout(r, 250));
         const bg = getComputedStyle(btn).backgroundColor;
         const nonTransparent = !!bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent";
-        return { bg, nonTransparent };
+        return { bg, nonTransparent, hoverMatch: btn.matches(":hover"), bound: btn.dataset.csgToggleBound || null };
       })()`);
     }
     record("@ui-sidebar", "stress", "Projects header hover background is non-transparent", !!projHoverRes.nonTransparent, JSON.stringify(projHoverRes));

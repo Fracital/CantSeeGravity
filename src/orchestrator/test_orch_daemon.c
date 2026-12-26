@@ -121,7 +121,7 @@ int main(void) {
 
 	static char resp[131072];
 	int ready = 0;
-	for (int i = 0; i < 40; i++) {
+	for (int i = 0; i < 120; i++) {
 		if (http_get_local(port, "/health", resp, sizeof(resp)) == 200) {
 			ready = 1;
 			break;
@@ -177,6 +177,8 @@ int main(void) {
 	assert(strstr(snap_resp, "\"status\":") != NULL);
 	assert(strstr(snap_resp, "\"is_running\":") != NULL);
 	assert(strstr(snap_resp, "\"subagents_running\":") != NULL);
+	assert(strstr(snap_resp, "\"step_started_at_ms\":") != NULL);
+	assert(strstr(snap_resp, "\"artifacts\":[") != NULL);
 	assert(strstr(snap_resp, "\"truncated\":") != NULL);
 	assert(strstr(snap_resp, "\"focus\":") != NULL);
 	assert(strstr(snap_resp, "\"subagents\":{") != NULL);
@@ -349,7 +351,7 @@ int main(void) {
 		_exit(csg_orch_daemon_main(5, argv_d2));
 	}
 	int ready2 = 0;
-	for (int i = 0; i < 40; i++) {
+	for (int i = 0; i < 120; i++) {
 		if (http_get_local(port2, "/health", resp, sizeof(resp)) == 200) { ready2 = 1; break; }
 		struct timespec ts = {0, 50000000};
 		nanosleep(&ts, NULL);
@@ -381,13 +383,45 @@ int main(void) {
 	assert(http_req_local(port, "POST", "/api/conversations/feedback", NULL, post_hdrs,
 	                      "{\"id\":\"wave40-test-conv\",\"turn_index\":2,\"rating\":\"sideways\"}", resp, sizeof(resp)) == 400);
 
-	/* 12b. Wave 45b strict JSON object validator grammar checks */
-	const char *j_ok = "{\"a\":1,\"b\":[true,false,null,\"hi\"]}";
+	/* 12b. Wave 45b/46 strict JSON object validator grammar & boundary checks */
+	const char *j_ok = "{\"a\":1,\"b\":[true,false,null,\"hi\\u0041\\n\"],\"c\":{},\"d\":[]}";
 	assert(is_valid_json_object(j_ok, strlen(j_ok)) == true);
+	assert(is_valid_json_object("{}", 2u) == true);
 	assert(is_valid_json_object("{foo}", 5u) == false);
 	assert(is_valid_json_object("{\"a\":}", 6u) == false);
+	assert(is_valid_json_object("{\"a\":1,}", 8u) == false);
 	assert(is_valid_json_object("{\"a\":1,,}", 9u) == false);
+	assert(is_valid_json_object("{\"a\":[1,]}", 10u) == false);
+	assert(is_valid_json_object("{\"a\":01}", 8u) == false);
+	assert(is_valid_json_object("{\"a\":1.}", 8u) == false);
+	assert(is_valid_json_object("{\"a\":1e+}", 9u) == false);
+	assert(is_valid_json_object("{\"a\":\"\\x41\"}", 12u) == false);
+	assert(is_valid_json_object("{\"a\":\"\\u123g\"}", 14u) == false);
 	assert(is_valid_json_object("{\"a\":1} trailing", 16u) == false);
+
+	/* Depth > 64 rejection */
+	char deep_json[256];
+	size_t dp = 0u;
+	deep_json[dp++] = '{';
+	deep_json[dp++] = '"';
+	deep_json[dp++] = 'a';
+	deep_json[dp++] = '"';
+	deep_json[dp++] = ':';
+	for (int d = 0; d < 66; d++) deep_json[dp++] = '[';
+	for (int d = 0; d < 66; d++) deep_json[dp++] = ']';
+	deep_json[dp++] = '}';
+	deep_json[dp] = '\0';
+	assert(is_valid_json_object(deep_json, dp) == false);
+
+	/* Distinct step_index messages with same title/text survive dedupe */
+	assert(http_req_local(port, "POST", "/api/conversations/revert", NULL, post_hdrs,
+	                      "{\"id\":\"wave40-test-conv\",\"turn_index\":3,\"included_messages\":["
+	                      "{\"step_index\":10,\"kind\":\"agent_message\",\"title\":\"Message from web\",\"text\":\"ping\"},"
+	                      "{\"step_index\":11,\"kind\":\"agent_message\",\"title\":\"Message from web\",\"text\":\"ping\"}"
+	                      "]}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"preserved_count\":2") != NULL);
+	assert(strstr(resp, "\"truncated\":false") != NULL);
 
 	kill(child, SIGTERM);
 	int st = 0;

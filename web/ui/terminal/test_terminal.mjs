@@ -348,4 +348,17 @@ assert.equal(ok4, false);
 assert.equal(swHandle.getState().destroyed, true);
 swHandle.destroy();
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok");
+/* 11. Verify Wave 46b Artifacts N with verbatim Material description icon + openArtifactInAuxPanel */
+const artHtml = ovMod.renderOverviewPanelHtml({
+  open: true,
+  artifacts: [
+    { name: "implementation_plan.md", title: "Implementation Plan", path: "/home/dev/.gemini/antigravity/brain/cid/implementation_plan.md", updated_at_ms: 1700000000000 }
+  ]
+});
+assert.ok(artHtml.includes('data-overview-artifacts-section="true"'));
+assert.ok(artHtml.includes('data-overview-artifacts-count>1<'));
+assert.ok(artHtml.includes("M330-250H630v-60H330v60Zm0-160H630v-60H330v60Z"));
+assert.ok(artHtml.includes("Implementation Plan"));
+assert.equal(typeof ovMod.openArtifactInAuxPanel, "function");
+
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok");

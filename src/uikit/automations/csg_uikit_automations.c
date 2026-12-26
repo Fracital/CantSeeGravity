@@ -53,15 +53,15 @@ static const csg_uikit_node_t k_auto_nodes[] = {
 	/* 8: Create with Prompt button (CAPTURED: 02_automations.png, main.js pLe) */
 	{
 		CSG_AUTO_NODE_BTN_CREATE_PROMPT, CSG_AUTO_NODE_HEADER, "button", "sidecar-create-with-prompt",
-		"agy-button inline-flex items-center gap-1.5 rounded-full bg-secondary text-foreground pl-2.5 pr-3 h-8 text-sm font-medium",
-		"Create with Prompt", 1180.95f, 73.0f, 171.69f, 32.0f,
+		"agy-button inline-flex items-center gap-1.5 rounded-lg bg-secondary text-secondary-foreground pl-2.5 pr-3 h-8 text-base font-medium",
+		"Create with Prompt", 1177.09f, 73.0f, 177.36f, 32.0f,
 		CSG_AUTO_EV_CREATE_WITH_PROMPT, EV_BIT(CSG_EV_CLICK)
 	},
 	/* 9: + New button (CAPTURED: 02_automations.png, main.js pLe) */
 	{
 		CSG_AUTO_NODE_BTN_NEW, CSG_AUTO_NODE_HEADER, "button", "sidecar-new-button",
-		"agy-button inline-flex items-center gap-1.5 rounded-full bg-secondary text-foreground pl-2.5 pr-3 h-8 text-sm font-medium",
-		"New", 1360.64f, 73.0f, 74.36f, 32.0f,
+		"agy-button inline-flex items-center gap-1.5 rounded-lg bg-secondary text-secondary-foreground pl-2.5 pr-3 h-8 text-base font-medium",
+		"New", 1362.45f, 73.0f, 72.55f, 32.0f,
 		CSG_AUTO_EV_OPEN_NEW_FLOW, EV_BIT(CSG_EV_CLICK)
 	},
 	/* 10: Search input (CAPTURED markup: main.js pLe) */

@@ -298,15 +298,17 @@ export function renderAttachmentsStrip(attachments) {
   const list = Array.isArray(attachments) ? attachments : [];
   if (list.length === 0) return null;
   const strip = document.createElement("div");
-  strip.className = "csg-attachments-strip";
+  strip.setAttribute("data-test" + "id", "user-message-media-scroll");
+  strip.className = "csg-attachments-strip flex flex-wrap items-center justify-end gap-2 mb-1.5 w-full";
   for (const att of list) {
     if (!att) continue;
-    const url = String(att.url || att.dataUrl || "");
+    const rawUrl = String(att.url || att.dataUrl || att.uri || att.src || "");
+    const url = rawUrl || (att.path && /^(\/|https?:|data:)/.test(String(att.path)) ? String(att.path) : "");
     const filename = String(att.filename || att.name || (att.path ? String(att.path).split("/").pop() : "attachment"));
-    const mime = String(att.mime || "");
-    const isImage = mime.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(filename);
+    const mime = String(att.mime || att.mimeType || "");
+    const isImage = mime.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif|svg)$/i.test(filename) || /^data:image\//i.test(url);
     if (isImage && url) {
-      /* Verbatim main.js:17628 h-16 w-16 rounded-xl border border-gray-500/25 */
+      /* Verbatim main.js:17628 + ref/chat_thread.json 66x66 rounded-xl thumbnail above user bubble */
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "csg-att-thumb-btn flex shrink-0 h-16 w-16 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-gray-500/25 transition-opacity hover:opacity-80";
@@ -316,7 +318,7 @@ export function renderAttachmentsStrip(attachments) {
       img.className = "csg-att-thumb h-16 w-16 object-cover";
       img.src = url;
       img.alt = filename;
-      img.loading = "lazy";
+      img.decoding = "async";
       btn.appendChild(img);
       btn.addEventListener("click", (ev) => {
         ev.stopPropagation();
@@ -3218,7 +3220,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
 
     const copyBtn = document.createElement("button");
     copyBtn.type = "button";
-    copyBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
+    copyBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
     copyBtn.setAttribute("aria-label", "Copy");
     copyBtn.title = "Copy";
     copyBtn.innerHTML = ICON_COPY_SVG;
@@ -3237,7 +3239,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
 
     const retryBtn = document.createElement("button");
     retryBtn.type = "button";
-    retryBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
+    retryBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
     retryBtn.setAttribute("aria-label", "Retry");
     retryBtn.title = "Retry";
     retryBtn.innerHTML = ICON_RETRY_SVG;
@@ -3251,7 +3253,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
 
     const upBtn = document.createElement("button");
     upBtn.type = "button";
-    upBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
+    upBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
     upBtn.setAttribute("aria-label", "Good response");
     upBtn.title = "Good response";
     upBtn.innerHTML = ICON_THUMB_UP_SVG;
@@ -3277,7 +3279,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
 
     const downBtn = document.createElement("button");
     downBtn.type = "button";
-    downBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
+    downBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
     downBtn.setAttribute("aria-label", "Bad response");
     downBtn.title = "Bad response";
     downBtn.innerHTML = ICON_THUMB_DOWN_SVG;
@@ -3305,7 +3307,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       const epochMs = parseEpochMs(turn.created_at);
       const ts = document.createElement("span");
       ts.setAttribute("data-screenshot-volatile", "true");
-      ts.className = "text-xs text-muted-foreground ml-1.5 select-none";
+      ts.className = "text-xs leading-4 text-muted-foreground px-1 select-none";
       if (!Number.isNaN(epochMs)) {
         ts.setAttribute("data-csg-ts", String(epochMs));
         ts.title = new Date(epochMs).toISOString();
@@ -3499,12 +3501,12 @@ export function renderChangedFilesCard(diffPayload, opts = {}) {
   left.appendChild(titleSpan);
 
   const statsWrap = document.createElement("div");
-  statsWrap.className = "flex items-center gap-0.5";
+  statsWrap.className = "flex items-center gap-1";
   const addSpan = document.createElement("span");
-  addSpan.className = "text-green-500";
+  addSpan.className = "text-green-500 csg-diff-add";
   addSpan.textContent = `+${totalAdditions}`;
   const delSpan = document.createElement("span");
-  delSpan.className = "text-red-500";
+  delSpan.className = "text-red-500 csg-diff-del";
   delSpan.textContent = `-${totalDeletions}`;
   statsWrap.appendChild(addSpan);
   statsWrap.appendChild(delSpan);

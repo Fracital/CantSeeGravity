@@ -750,15 +750,15 @@
             "dom_id": "sidecar-create-with-prompt",
             "c_loc": "src/uikit/automations/csg_uikit_automations.c:55",
             "c_rect": [
-              1180.95,
+              1177.09,
               73,
-              171.69,
+              177.36,
               32
             ],
             "js_rect": [
-              1180.95,
+              1177.09,
               73,
-              171.69,
+              177.36,
               32
             ],
             "delta": [
@@ -8247,7 +8247,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 184,
+        "js_listener_count": 185,
         "matched": 11
       },
       "token_diff": {
@@ -9563,7 +9563,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 61,
+        "js_listener_count": 62,
         "matched": 16
       },
       "token_diff": {

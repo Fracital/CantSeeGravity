@@ -410,6 +410,16 @@ body[data-csg-destination="NewRun"] #home-scroll {
   height: 14px;
 }
 
+#csg-branch-picker > svg,
+#csg-remote-switcher > svg {
+  color: var(--agy-theme-fg-muted, #cbc9bb);
+}
+
+[data-testid="input-box-bottom-toolbar"] {
+  font-size: 12px;
+  line-height: 16px;
+}
+
 .csg-workspace-bar button span,
 #csg-workspace-label {
   display: inline-flex;
@@ -802,8 +812,8 @@ body[data-agy-theme] #csg-shell-send[data-empty="1"],
 button[data-testid="send-button"][data-empty="1"],
 #csg-shell-send[data-empty="1"],
 .csg-send-btn[data-empty="1"] {
-  background: rgba(118, 52, 46, 0.92) !important;
-  background-color: rgba(118, 52, 46, 0.92) !important;
+  background: rgb(118, 51, 46) !important;
+  background-color: rgb(118, 51, 46) !important;
 }
 
 .csg-send-btn:hover {

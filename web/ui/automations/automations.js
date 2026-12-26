@@ -691,10 +691,10 @@ function renderListView(forceEmpty) {
         <h1 class="agy-page-title" id="automations-title">Automations</h1>
         <div class="agy-header-actions">
           <button type="button" class="agy-btn agy-btn-secondary" data-testid="sidecar-create-with-prompt" data-action="create-with-prompt">
-            ${iconSvg("auto_awesome", 14)}<span>Create with Prompt</span>
+            <span class="shrink-0 flex items-center">${iconSvg("auto_awesome", 14)}</span>Create with Prompt
           </button>
-          <button type="button" class="agy-btn agy-btn-secondary" data-testid="sidecar-new-button" data-action="open-create">
-            ${iconSvg("add", 14)}<span>New</span>
+          <button type="button" class="agy-btn agy-btn-secondary" aria-label="Add automation" data-testid="sidecar-new-button" data-action="open-create">
+            <span class="shrink-0 flex items-center">${iconSvg("add", 14)}</span>New
           </button>
         </div>
       </div>
@@ -1338,6 +1338,8 @@ window.CSGAutomations = {
     if (mountContainer) {
       ensureStylesheetLoaded();
       mountContainer.innerHTML = "";
+      mountContainer.setAttribute("data-testid", "sidecars-view");
+      mountContainer.setAttribute("data-sidecar-type", "automation");
       /* Match live_rip/automations.html empty state until live /api/automations responds */
       state.automations = [];
       state.viewMode = "empty";
