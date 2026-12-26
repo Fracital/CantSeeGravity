@@ -176,13 +176,51 @@ function appendSafeStepRowContent(targetEl, pres, label) {
   targetEl.appendChild(labelSpan);
 }
 
+const RAW_TOOL_NAME_SET = new Set([
+  "enter_plan_mode",
+  "exit_plan_mode",
+  "update_plan",
+  "update_steps",
+  "update_focus",
+  "run_command",
+  "read_file",
+  "view_file",
+  "edit_file",
+  "write_file",
+  "replace_file_content",
+  "multi_replace_file_content",
+  "read_board",
+  "post_message",
+  "swarm",
+  "swarm_wait",
+  "schedule",
+  "manage_task",
+  "search_web",
+  "grep_search",
+  "find_by_name",
+  "list_dir",
+  "call_mcp_tool",
+  "bash",
+  "command",
+  "read",
+  "edit",
+  "write"
+]);
+
+function isRawToolIdentifier(text) {
+  const s = String(text || "").trim();
+  if (!s || /\s/.test(s)) return false;
+  const lower = s.toLowerCase();
+  return RAW_TOOL_NAME_SET.has(lower) || /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/.test(lower);
+}
+
 function presentLiveStep(step) {
   if (!step || isGenericNoiseStep(step)) return null;
   if (typeof step === "string") {
     const raw = step.trim();
-    if (!raw) return null;
+    if (!raw || /^(?:thinking|thought|tool execution)$/i.test(raw)) return null;
     if (/^Message from\s+/i.test(raw)) {
-      return { icon: "", label: resolveSenderUuidLabel(raw), filePath: "", fileBase: "" };
+      return { icon: "board", label: resolveSenderUuidLabel(raw), filePath: "", fileBase: "" };
     }
     const pres = formatStepRowPresentation({ name: raw });
     return {
@@ -194,12 +232,36 @@ function presentLiveStep(step) {
   }
   if (step.title && String(step.title).trim() && !step.name && !step.tool) {
     const t = String(step.title).trim();
-    if (/^tool execution$/i.test(t)) return null;
+    if (/^(?:thinking|thought|tool execution)$/i.test(t)) return null;
+    if (/^Message from\s+/i.test(t)) {
+      return { icon: "board", label: resolveSenderUuidLabel(t), filePath: "", fileBase: "" };
+    }
+    if (isRawToolIdentifier(t)) {
+      const pres = formatStepRowPresentation({ ...step, name: t });
+      return {
+        icon: resolveAllowedStepIconKey(pres.icon),
+        label: resolveSenderUuidLabel(pres.label || t),
+        filePath: pres.filePath || "",
+        fileBase: pres.fileBase || ""
+      };
+    }
     return { icon: "", label: resolveSenderUuidLabel(t), filePath: "", fileBase: "" };
   }
   if (step.label && String(step.label).trim() && !step.name && !step.tool) {
     const l = String(step.label).trim();
-    if (/^tool execution$/i.test(l)) return null;
+    if (/^(?:thinking|thought|tool execution)$/i.test(l)) return null;
+    if (/^Message from\s+/i.test(l)) {
+      return { icon: "board", label: resolveSenderUuidLabel(l), filePath: "", fileBase: "" };
+    }
+    if (isRawToolIdentifier(l)) {
+      const pres = formatStepRowPresentation({ ...step, name: l });
+      return {
+        icon: resolveAllowedStepIconKey(pres.icon),
+        label: resolveSenderUuidLabel(pres.label || l),
+        filePath: pres.filePath || "",
+        fileBase: pres.fileBase || ""
+      };
+    }
     return {
       icon: resolveAllowedStepIconKey(step.icon),
       label: resolveSenderUuidLabel(l),
@@ -275,6 +337,10 @@ export function getLiveStepsFromSnapshot(snapshot) {
     if (t.title && String(t.title).trim() && !/^(?:thinking|thought|tool execution)$/i.test(String(t.title).trim())) {
       pushStep({
         title: String(t.title).trim(),
+        path: t.path || "",
+        command: t.command || "",
+        summary: t.summary || "",
+        args: t.args || t.arguments || null,
         detail: String(t.body || t.content || "").trim().slice(0, 320),
         status: t.status || ""
       });

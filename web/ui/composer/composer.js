@@ -1072,7 +1072,7 @@ const AGY_BTN_SECONDARY_XS =
 const AGY_TYPEAHEAD_MENU_CLASS =
   "bg-card border border-border rounded-xl shadow-lg overflow-hidden outline-none";
 const AGY_TYPEAHEAD_SCROLL_CLASS = "max-h-[200px] overflow-y-auto w-full py-1";
-const AGY_TYPEAHEAD_ROW_BASE = "flex w-full h-7 min-h-[28px] px-2.5 items-center gap-2 cursor-pointer text-foreground rounded-md border-0 outline-none";
+const AGY_TYPEAHEAD_ROW_BASE = "flex w-full h-7 px-2.5 items-center gap-2 cursor-pointer text-foreground rounded-md border-0 outline-none";
 /* Verbatim Material Symbols paths (distinct per built-in slash command; no <> brackets) */
 const AGY_TYPEAHEAD_ICON_PATHS = Object.freeze({
   slash: "M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-480H160v480Zm120-80h80v-160h-80v160Zm160 0h240v-80H440v80Zm0-160h240v-80H440v80Zm-160 0h80v-80h-80v80Z",
@@ -4042,7 +4042,7 @@ export class CsgChatBarSwitchersController {
       `#agent-input-box .csg-composer-att-chip:has(.csg-composer-att-thumb) .csg-composer-att-remove { position: absolute; top: -4px; right: -4px; width: 14px; height: 14px; padding: 0; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; background: rgba(19, 19, 23, 0.90); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.16); cursor: pointer; font-size: 0; }`,
       `[data-mention-menu] { z-index: 2147482000 !important; }`,
       `[data-mention-menu] > div:first-child { max-height: 200px !important; overflow-y: auto !important; }`,
-      `[data-mention-menu] [role="option"] > div { outline: none !important; box-shadow: none !important; border: 0 !important; }`
+      `[data-mention-menu] [role="option"] > div { height: 28px; min-height: 28px; outline: none !important; box-shadow: none !important; border: 0 !important; }`
     ].join("\n");
     document.head.appendChild(st);
   }

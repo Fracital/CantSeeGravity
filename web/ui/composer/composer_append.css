@@ -616,6 +616,11 @@ body {
   overflow-y: auto !important;
 }
 
+[data-mention-menu] [role="option"] > div {
+  height: 28px;
+  min-height: 28px;
+}
+
 .agy-send-button[data-empty="1"]:not(.is-running):not([data-running="true"]):not([data-streaming="true"]) {
   cursor: not-allowed !important;
 }

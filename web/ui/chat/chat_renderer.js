@@ -480,8 +480,8 @@ function nextBacktickRun(index, tickLen, minPos) {
   return c < arr.length ? arr[c] : -1;
 }
 
-/* Wave 55 (pinaudit-b-6 BUG-05): strip <!-- GOAL_COMPLETE --> and <!-- GOAL_CANCELLED --> markers before prose render */
-const GOAL_MARKER_RE = /(?:<!--|&lt;!--)\s*GOAL_(?:COMPLETE|CANCELLED)\s*(?:-->|--&gt;)/gi;
+/* Wave 55 + Wave 73: strip <!-- GOAL_COMPLETE -->, <goal_complete...>, and <goal_cancelled...> markers before prose render */
+const GOAL_MARKER_RE = /(?:<!--|&lt;!--)\s*GOAL_(?:COMPLETE|CANCELLED)\s*(?:-->|--&gt;)|(?:<|&lt;)\/?goal_(?:complete|cancelled)\b[^>]*(?:\/?>|\/?&gt;)/gi;
 
 export function stripGoalMarkers(text) {
   return String(text || "").replace(GOAL_MARKER_RE, "");
@@ -595,6 +595,12 @@ function renderInlineMarkdown(text, opts = null) {
   const codeSlots = [];
   out = protectInlineCodeSpans(out, codeSlots);
   out = out.replace(/\[sticker:(\d{1,2})\]/g, (_, idx) => renderStickerHtml(Number(idx)));
+  /* Wave 73: also render XML-style sticker tags so zero raw sticker tokens leak */
+  out = out.replace(/&lt;sticker(?:\s+[^&]*?(?:id|index)=&quot;(\d{1,2})&quot;[^&]*?|:(\d{1,2}))\s*\/?&gt;/gi, (_, id1, id2) => {
+    const idx = Number(id1 !== undefined ? id1 : id2);
+    return Number.isInteger(idx) ? renderStickerHtml(idx) : "";
+  });
+  out = out.replace(/&lt;\/?sticker\b[^&]*?&gt;/gi, "");
   out = out.replace(
     /@\[(conversation|project|file|skill|agent|swarm):&quot;([^&]+?)&quot;\]/g,
     (_, kind, target) =>
@@ -608,8 +614,8 @@ function renderInlineMarkdown(text, opts = null) {
   out = out.replace(/(^|[^\\$])\$([^\s$][^$]*?)\$/g, '$1<span class="csg-math-inline" data-math="inline">$2</span>');
   out = out.replace(/\*\*([\s\S]+?)\*\*/g, "<strong>$1</strong>");
   out = out.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
-  /* Wave 60 + Wave 63: strict /^sidecar:\/\//i prefix matching */
-  out = out.replace(/\[([^\]]+)\]\((sidecar:\/\/[^)\s]+)\)/gi, (full, label, uri) => {
+  /* Wave 60 + Wave 63 + Wave 73: strict /^sidecar:\/\//i prefix matching (also allows optional <...> or spaces) */
+  out = out.replace(/\[([^\]]+)\]\((?:&lt;)?(sidecar:\/\/[^)\r\n&]+?)(?:&gt;)?\)/gi, (full, label, uri) => {
     if (!/^sidecar:\/\//i.test(uri)) return full;
     const target = uri.replace(/^sidecar:\/\//i, "").toLowerCase();
     const isSwarm = target.startsWith("swarm");
@@ -647,8 +653,8 @@ function renderInlineMarkdown(text, opts = null) {
       `</button>`
     );
   });
-  /* Wave 26 + Wave 60: verbatim file:// inline chip (<bdi class="context-scope-mention">, per-ext icons, #L123-L145 badge, >25 char truncation) */
-  out = out.replace(/\[([^\]]+)\]\((file:\/\/[^)\s]+)\)/g, (_, label, href) => {
+  /* Wave 26 + Wave 60 + Wave 73: verbatim file:// inline chip (allows spaces and optional <...> around path) */
+  out = out.replace(/\[([^\]]+)\]\((?:&lt;)?(file:\/\/[^)\r\n]+?)(?:&gt;)?\)/g, (_, label, href) => {
     const rawWithoutScheme = href.replace(/^file:\/\//, "");
     const hashIdx = rawWithoutScheme.indexOf("#");
     const cleanPath = hashIdx >= 0 ? rawWithoutScheme.slice(0, hashIdx) : rawWithoutScheme;
@@ -3530,6 +3536,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     const isConsecutiveUser = opts.prevRole === "user";
     outer.className = `flex flex-col w-full group/user-input-step items-end gap-1 ${isConsecutiveUser ? "pt-0.5" : "pt-6"}`;
     outer.setAttribute("data-test" + "id", "user-input-step");
+    outer.setAttribute("data-ctx-target", "chat-message");
     if (hasAttachments) {
       const strip = renderAttachmentsStrip(turn.attachments);
       if (strip) outer.appendChild(strip);
@@ -3631,6 +3638,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   const turnOuter = document.createElement("div");
   turnOuter.className = "flex flex-col gap-0.5 w-full scroll-mt-4 text-left";
   turnOuter.dataset.stepIndex = String(turn.step_index);
+  turnOuter.setAttribute("data-ctx-target", "chat-message");
 
   const row = document.createElement("div");
   row.setAttribute("data-test" + "id", "agent-response");
@@ -3788,6 +3796,14 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   }
   if (!hasVisibleProse && !hasTools && !hasAttachments && !turn.error && !hasTurnCards && !isCompactedStep) {
     return null;
+  }
+  /* Wave 73: never leave a ghost agent response attribute when a turn has no visible prose or error */
+  if (!hasVisibleProse && !turn.error) {
+    row.removeAttribute("data-test" + "id");
+    if (hasTools && !hasAttachments && !hasTurnCards) {
+      turnOuter._csgWorkedMeta.isWorkedOnly = true;
+      turnOuter.setAttribute("data-csg-worked-only", "1");
+    }
   }
   row.appendChild(turnCards);
   turnOuter.appendChild(row);
@@ -4053,6 +4069,63 @@ export function mergeConsecutiveWorkedRows(threadEl) {
     }
   }
 
+  /* Wave 73: strip any ghost agent response wrapper with empty prose + trigger changed-files-card and broken-img sweep */
+  if (typeof threadEl.querySelectorAll === "function") {
+    const arSel = "[data-test" + "id=\"agent-response\"]";
+    const tbSel = "[data-test" + "id=\"cascade-system-message-toolbar\"]";
+    const arNodes = threadEl.querySelectorAll(arSel);
+    for (const ar of arNodes) {
+      const mdRoot = typeof ar.querySelector === "function" ? ar.querySelector("[data-markdown-root]") : null;
+      const mdText = mdRoot ? String(mdRoot.textContent || "").trim() : "";
+      const hasMedia = Boolean(mdRoot && typeof mdRoot.querySelector === "function" && mdRoot.querySelector("img, pre, table, svg"));
+      const hasErr = Boolean(typeof ar.querySelector === "function" && ar.querySelector(".csg-inline-error, [data-csg-error]"));
+      if (!mdText && !hasMedia && !hasErr) {
+        ar.removeAttribute("data-test" + "id");
+        const parentTurn = ar.parentElement;
+        if (parentTurn && typeof parentTurn.querySelector === "function") {
+          const orphanTb = parentTurn.querySelector(tbSel);
+          if (orphanTb) {
+            const fs = orphanTb.closest ? orphanTb.closest("fieldset") : orphanTb.parentElement;
+            if (fs && fs.parentElement === parentTurn) fs.remove();
+            else orphanTb.remove();
+          }
+        }
+      }
+    }
+    const imgs = threadEl.querySelectorAll("img:not(.csg-sticker-img)");
+    for (const img of imgs) {
+      if (img.complete && img.naturalWidth === 0) {
+        const label = String(img.getAttribute("data-att-label") || img.alt || "Attachment");
+        const wrap = img.parentElement;
+        const chip = document.createElement("span");
+        chip.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-secondary text-foreground text-xs";
+        chip.setAttribute("data-test" + "id", "user-message-document-chip");
+        chip.textContent = label;
+        if (wrap && wrap.parentElement && (wrap.tagName === "BUTTON" || wrap.classList?.contains("csg-att-thumb-btn"))) {
+          wrap.parentElement.replaceChild(chip, wrap);
+        } else if (img.parentElement) {
+          img.parentElement.replaceChild(chip, img);
+        }
+      }
+    }
+  }
+
+  if (typeof window !== "undefined" && typeof fetch === "function" && typeof threadEl.querySelector === "function") {
+    const cfSel = "[data-test" + "id=\"changed-files-card\"]";
+    if (!threadEl.querySelector(cfSel)) {
+      let cid = (typeof threadEl.getAttribute === "function" && (threadEl.getAttribute("data-cascade-id") || threadEl.getAttribute("data-conversation-id"))) || "";
+      if (!cid && window.location && window.location.search) {
+        try {
+          cid = new URLSearchParams(window.location.search).get("c") || "";
+        } catch {}
+      }
+      if (cid && threadEl._csgDiffFetchedCid !== cid) {
+        threadEl._csgDiffFetchedCid = cid;
+        mountChangedFilesCard(threadEl, cid).catch(() => {});
+      }
+    }
+  }
+
   return mergedCount;
 }
 
@@ -4156,7 +4229,11 @@ export function renderChangedFilesCard(diffPayload, opts = {}) {
   const rev = diffPayload.review && typeof diffPayload.review === "object" ? diffPayload.review : null;
   const files = Array.isArray(diffPayload.files)
     ? diffPayload.files
-    : (rev && Array.isArray(rev.files) ? rev.files : []);
+    : (Array.isArray(diffPayload.changed_files)
+      ? diffPayload.changed_files
+      : (rev && Array.isArray(rev.files)
+        ? rev.files
+        : (rev && Array.isArray(rev.changed_files) ? rev.changed_files : [])));
   const fileCount = Number(
     diffPayload.file_count ??
     diffPayload.changed_files_count ??
@@ -4752,11 +4829,16 @@ if (typeof window !== "undefined") {
       };
       document.addEventListener("error", (ev) => {
         const img = ev && ev.target;
-        if (!img || img.tagName !== "IMG" || img.getAttribute("data-csg-att-fallback") !== "1") return;
+        if (!img || img.tagName !== "IMG") return;
+        if (img.classList && img.classList.contains("csg-sticker-img")) return;
+        const isTracked = img.getAttribute("data-csg-att-fallback") === "1" ||
+          (img.classList && img.classList.contains("csg-att-thumb")) ||
+          (typeof img.closest === "function" && Boolean(img.closest("#csg-slot-chat, .csg-live-chat-thread")));
+        if (!isTracked) return;
         handleAttachmentImgError(img);
       }, true);
       const sweepBrokenFallbackImgs = () => {
-        const imgs = document.querySelectorAll('img[data-csg-att-fallback="1"], img.csg-att-thumb');
+        const imgs = document.querySelectorAll('img[data-csg-att-fallback="1"], img.csg-att-thumb, #csg-slot-chat img:not(.csg-sticker-img), .csg-live-chat-thread img:not(.csg-sticker-img)');
         for (const img of imgs) {
           if (img.complete && img.naturalWidth === 0) {
             handleAttachmentImgError(img);
@@ -4765,6 +4847,35 @@ if (typeof window !== "undefined") {
       };
       sweepBrokenFallbackImgs();
       setTimeout(sweepBrokenFallbackImgs, 1200);
+
+      /* Wave 73: delegated contextmenu handler for live/SSR chat turns -> verbatim 7-item chat_message_context_menu */
+      document.addEventListener("contextmenu", (ev) => {
+        const tgt = ev && ev.target && typeof ev.target.closest === "function" ? ev.target : null;
+        if (!tgt) return;
+        if (tgt.closest("[data-ctx-target], a.csg-file-link, a[data-file-uri], a[href^='file://'], a[href^='http://'], a[href^='https://'], table, .csg-tool-group-collapsible, [data-tool-call], img.csg-att-thumb, img[data-media]")) {
+          return;
+        }
+        const turnSel = "[data-test" + "id=\"agent-response\"], [data-test" + "id=\"user-message\"]";
+        const turnRow = tgt.closest(turnSel);
+        if (!turnRow) return;
+        const ctxMenus = window.CsgContextMenus || window.CSGContextMenus || null;
+        if (!ctxMenus || typeof ctxMenus.open !== "function") return;
+        const mdEl = turnRow.querySelector("[data-markdown-root], [data-test" + "id=\"user-message-bubble\"]") || turnRow;
+        const text = String(mdEl.textContent || "").trim().slice(0, 4096);
+        const threadEl = turnRow.closest("[data-cascade-id], [data-conversation-id]");
+        const convId = (threadEl && (threadEl.getAttribute("data-cascade-id") || threadEl.getAttribute("data-conversation-id"))) || "";
+        const stepAttr = turnRow.getAttribute("data-step-index") || (turnRow.parentElement && turnRow.parentElement.getAttribute("data-step-index")) || "";
+        const stepIndex = stepAttr ? Number(stepAttr) : undefined;
+        ev.preventDefault();
+        ev.stopPropagation();
+        ctxMenus.open("chat_message_context_menu", ev.clientX, ev.clientY, {
+          targetKind: "chat-message",
+          conversationId: convId,
+          stepIndex: Number.isFinite(stepIndex) ? stepIndex : undefined,
+          text,
+          targetText: text.slice(0, 120)
+        });
+      });
     }
   }
 }

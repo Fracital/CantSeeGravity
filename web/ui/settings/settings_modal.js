@@ -1049,7 +1049,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
           <div>
             <div style="font-size:13px;font-weight:500;">
               ${ctrl.label}
-              ${ctrl.badge ? `<span${formatRowTid("settings-row-badge")} style="margin-left:6px;padding:1px 6px;border-radius:999px;background:var(--muted);font-size:11px;">${ctrl.badge}</span>` : ""}
+              ${ctrl.badge ? `<span${formatRowTid("settings-row-badge")} class="ml-1.5 inline-flex items-center text-[10px] font-semibold leading-none bg-secondary text-secondary-foreground px-1.5 py-0.5 rounded-full select-none border border-border">${ctrl.badge}</span>` : ""}
               ${designBadge}
             </div>
             <div style="font-size:12px;color:var(--muted-foreground);margin-top:2px;">${ctrl.description}</div>
@@ -1648,13 +1648,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
             ? `<div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden" style="padding:16px;">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
                   <div style="font-size:14px;font-weight:600;color:var(--foreground);">Encrypted Sync Chain</div>
-                  <span style="padding:2px 8px;border-radius:999px;font-size:11px;background:var(--muted);color:var(--secondary-foreground);">${state.syncStatus}</span>
+                  <span class="inline-flex items-center text-[10px] font-semibold leading-none bg-secondary text-secondary-foreground px-1.5 py-0.5 rounded-full select-none border border-border">${escHtml(state.syncStatus)}</span>
                 </div>
                 <p style="font-size:12px;line-height:18px;color:var(--muted-foreground);margin:0 0 12px 0;">
                   Brave-style end-to-end encrypted sync keeps your devices aligned without storing plaintext keys on any server.
                 </p>
                 <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">
-                  ${["Preferences", "Themes & Wallpapers", "Keyboard Shortcuts", "Workspaces", "Model Presets"].map((chip) => `<span style="padding:3px 9px;border-radius:999px;font-size:11px;background:var(--muted);border:1px solid var(--card-border);color:var(--foreground);">${chip}</span>`).join("")}
+                  ${["Preferences", "Themes & Wallpapers", "Keyboard Shortcuts", "Workspaces", "Model Presets"].map((chip) => `<span class="inline-flex items-center text-[10px] font-semibold leading-none bg-secondary text-secondary-foreground px-2 py-1 rounded-full select-none border border-border">${chip}</span>`).join("")}
                 </div>
                 <div style="margin-bottom:14px;">
                   <button type="button" class="csg-select-pill" style="background:var(--primary);color:var(--primary-foreground);border-color:var(--primary);padding:4px 14px;" data-sync-action="start" data-btn-event="${SETTINGS_EVENT_IDS.SYNC_OPEN_QR}">Pair a New Device</button>
@@ -1669,7 +1669,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
                           <div style="font-size:11px;color:var(--muted-foreground);">${escHtml(d.lastSeen)}</div>
                         </div>
                         <div style="display:flex;align-items:center;gap:8px;">
-                          <span style="width:7px;height:7px;border-radius:999px;background:${d.active ? "var(--success, #7aae66)" : "var(--muted-foreground)"};display:inline-block;"></span>
+                          <span class="inline-block h-2 w-2 rounded-full ${d.active ? "bg-green-500" : "bg-muted-foreground"}"></span>
                           <button type="button" class="csg-device-unlink-btn" data-unlink-device="${escHtml(d.id)}" aria-label="Unlink ${escHtml(d.name)}">Unlink</button>
                         </div>
                       </div>`).join("")}

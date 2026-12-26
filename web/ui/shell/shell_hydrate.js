@@ -2904,7 +2904,8 @@ function setupShellDropdownsAndProjects() {
     const openerRef = document.activeElement;
     const overlay = document.createElement("div");
     overlay.setAttribute("data-csg-search-backdrop", "1");
-    overlay.className = "fixed inset-0 z-[99994] flex items-start justify-center pt-[10vh] px-4 bg-black/40 backdrop-blur-sm";
+    overlay.className = "fixed inset-0 z-[99994] flex items-start justify-center px-4 bg-black/40 backdrop-blur-sm";
+    overlay.style.paddingTop = "min(246px, 25vh)";
 
     const card = document.createElement("div");
     card.id = "csg-search-dialog";
@@ -3271,7 +3272,10 @@ function setupShellDropdownsAndProjects() {
       thread.className = "csg-live-chat-thread";
       chatSlot.appendChild(thread);
     }
-    observeChatScrollbarCompensation();
+    observeChatScrollbarCompensation(thread);
+    if (typeof ensureScrollToBottomPill === "function") {
+      ensureScrollToBottomPill(chatSlot);
+    }
     if (typeof window.requestAnimationFrame === "function") {
       window.requestAnimationFrame(syncChatScrollbarCompensation);
     } else {
@@ -3795,9 +3799,16 @@ function setupShellDropdownsAndProjects() {
       slot.innerHTML = `<section aria-label="Announcements and tips" class="contents"></section>`;
       return;
     }
-    const cleanProj = normalizeProjectName(projectName) || "cantseegravity";
-    const proj = escapeChatHtml(cleanProj);
+    const cleanProj = normalizeProjectName(projectName) || "";
     const title = escapeChatHtml(convTitle || cleanProj || "Conversation");
+    if (!cleanProj) {
+      slot.innerHTML =
+        `<nav aria-label="Breadcrumb" class="flex items-center gap-1.5 pl-3 text-sm font-normal leading-5 min-w-0 overflow-hidden select-none">` +
+        `<span data-testid="breadcrumb-segment" class="truncate text-foreground font-normal" title="${title}">${title}</span>` +
+        `</nav>`;
+      return;
+    }
+    const proj = escapeChatHtml(cleanProj);
     slot.innerHTML =
       `<nav aria-label="Breadcrumb" class="flex items-center gap-1.5 pl-3 text-sm font-normal leading-5 min-w-0 overflow-hidden select-none">` +
       `<span data-testid="breadcrumb-segment" class="truncate max-w-[40%] shrink" title="${proj}" style="color:var(--agy-theme-link,#ea7873);font-weight:400;">${proj}</span>` +
@@ -4409,9 +4420,14 @@ function setupShellDropdownsAndProjects() {
       meta?.title ||
       document.querySelector(`#agy-browser-tabstrip .agy-tab[data-conversation-id="${CSS.escape(targetId)}"] .agy-tab-title`)?.textContent?.trim() ||
       "";
-    const proj = normalizeProjectName(meta?.project) || "";
+    const domProj =
+      document
+        .querySelector(`#sidebar-pane [data-conversation-id="${CSS.escape(targetId)}"]`)
+        ?.closest("[data-project-name]")
+        ?.getAttribute("data-project-name") || "";
+    const proj = normalizeProjectName(meta?.project || domProj) || "";
     if (proj || tabTitle) {
-      updateConversationBreadcrumb(proj || "cantseegravity", tabTitle || proj || "Conversation");
+      updateConversationBreadcrumb(proj, tabTitle || proj || "Conversation");
     }
   };
   const fetchActiveConversationBreadcrumb = (cid, gen) => {
@@ -4439,7 +4455,7 @@ function setupShellDropdownsAndProjects() {
       const prev = convMetaCache.get(id) || {};
       convMetaCache.set(id, {
         title: String(item.title || item.name || prev.title || "").trim(),
-        project: normalizeProjectName(item.project || item.project_name || item.workspace || item.workspace_uris) || prev.project || "",
+        project: normalizeProjectName(item.project || item.project_name || item.workspace || item.workspace_name || item.workspace_uris || item.cwd || item.repo) || prev.project || "",
         pinned: typeof item.pinned === "boolean" ? item.pinned : prev.pinned,
         updated_at: item.updated_at || item.last_modified_time || prev.updated_at || "",
       });
@@ -4656,6 +4672,9 @@ function setupShellDropdownsAndProjects() {
     }
     return pill;
   };
+  if (document.body.dataset.csgDestination === "Conversation") {
+    ensureScrollToBottomPill(document.getElementById("csg-slot-chat"));
+  }
 
   const pinChatToBottom = (chatSlot, thread, settleMs = 2500) => {
     cancelBottomLock();
@@ -4889,9 +4908,14 @@ function setupShellDropdownsAndProjects() {
 
     const meta = convMetaCache.get(cid) || {};
     const tabTitle = optTitle || meta.title || document.querySelector(`#agy-browser-tabstrip .agy-tab[data-conversation-id="${CSS.escape(cid)}"] .agy-tab-title`)?.textContent?.trim() || "Conversation";
-    const activeProj = normalizeProjectName(optProject || meta.project) || "cantseegravity";
+    const domProj =
+      document
+        .querySelector(`#sidebar-pane [data-conversation-id="${CSS.escape(cid)}"]`)
+        ?.closest("[data-project-name]")
+        ?.getAttribute("data-project-name") || "";
+    const activeProj = normalizeProjectName(optProject || meta.project || domProj) || "";
     updateConversationBreadcrumb(activeProj, tabTitle);
-    if (!meta.project || !meta.title || tabTitle === "Conversation") {
+    if (!activeProj || !meta.title || tabTitle === "Conversation") {
       fetchActiveConversationBreadcrumb(cid, gen);
     }
 
@@ -7365,7 +7389,10 @@ function setupShellDropdownsAndProjects() {
       if (tab.kind === "Plugins") {
         activeAuxTabId = tab.id;
         renderAuxTabStrip();
-        auxSlot.innerHTML = `<div data-testid="aux-pane-plugins" class="flex flex-col h-full w-full overflow-hidden"></div>`;
+        auxSlot.innerHTML =
+          `<div data-testid="aux-pane-plugins" class="flex flex-col h-full w-full overflow-y-auto">` +
+          `<div class="px-3 py-2 text-sm font-medium text-foreground">Plugins</div>` +
+          `</div>`;
         const plugHost = auxSlot.firstElementChild;
         const tryMountPlug = (mod) => {
           const api = window.CSGPluginsMarketplace || (mod && (mod.CSGPluginsMarketplace || mod));
@@ -7917,9 +7944,14 @@ function setupShellDropdownsAndProjects() {
       }).catch(() => null);
     };
   }
-  window.addEventListener("csg:open-qr-sync", () => {
-    if (typeof window.csgOpenQrSync === "function") window.csgOpenQrSync();
-  });
+  if (!window.__csgQrSyncEventBound) {
+    window.__csgQrSyncEventBound = true;
+    window.addEventListener("csg:open-qr-sync", (ev) => {
+      if (typeof window.csgOpenQrSync === "function") {
+        window.csgOpenQrSync(null, ev && ev.detail && typeof ev.detail === "object" ? ev.detail : {});
+      }
+    });
+  }
 
   window.addEventListener("csg:shortcut", (ev) => {
     const d = ev?.detail || {};
@@ -7995,9 +8027,15 @@ function setupShellDropdownsAndProjects() {
     const homeMain = document.getElementById("agy-home");
     const host = document.getElementById("csg-floating-overview-host");
     const auxOpen = document.body.dataset.auxOpen === "true";
-    const homeW = homeMain ? homeMain.getBoundingClientRect().width : window.innerWidth;
-    /* Anti-overlap threshold (#3401): require (homeW - 768)/2 >= 356px (homeW >= 1480px) so 340px Overview never overlaps chat thread */
-    const shouldHide = auxOpen || (homeW > 0 && homeW < 1480);
+    const homeRect = homeMain ? homeMain.getBoundingClientRect() : null;
+    const homeW = homeRect ? homeRect.width : window.innerWidth;
+    const threadEl = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
+    const threadRect = threadEl ? threadEl.getBoundingClientRect() : null;
+    const wouldOverlapThread = Boolean(
+      homeRect && threadRect && threadRect.width > 0 && homeRect.right - 348 < threadRect.right + 12
+    );
+    /* Anti-overlap threshold (#3401, #3583): require (homeW - 768)/2 >= 356px (homeW >= 1480px) AND zero thread overlap */
+    const shouldHide = auxOpen || (homeW > 0 && homeW < 1480) || wouldOverlapThread;
     if (shouldHide) {
       if (!overviewAutoHidden) {
         overviewAutoHidden = true;

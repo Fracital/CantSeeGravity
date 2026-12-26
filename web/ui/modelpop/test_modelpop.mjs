@@ -257,8 +257,12 @@ const fallbackUsageHtml = api.renderUsageFlyoutHtml(null);
 assert.ok(fallbackUsageHtml.includes("Quota unknown") && !fallbackUsageHtml.includes("100%") && !fallbackUsageHtml.includes("Loading usage"),
   "Usage flyout fallback must show Quota unknown (never fake 100% green bars or Loading usage)");
 
-/* 11. Verify Wave 68 + 71 grouped multi-account usage headers, sibling resets, remainingFraction <= 0.01, five_hour/weekly, humanize */
-const multiAcctUsage = api.renderUsageFlyoutHtml({
+/* 11. Verify Wave 68 + 71 + 73 grouped multi-account usage headers, sibling resets, remainingFraction <= 0.01, five_hour/weekly, quotas[] dedup */
+const multiAcctPayload = {
+  quotas: [
+    { label: "Gemini (5h)", remainingFraction: 1.0 },
+    { label: "Claude (5h)", remainingFraction: 0.9 }
+  ],
   antigravity: [
     { label: "Primary Account", brand: "Gemini", g_5h: 0.005, g_5h_reset: "2d 4h", g_wk: 0.73, c_5h: 0.9, c_5h_reset: "3h 10m" },
     { label: "Secondary Account", brand: "Gemini", g_5h: 0.55, c_5h: 0.4 }
@@ -266,7 +270,11 @@ const multiAcctUsage = api.renderUsageFlyoutHtml({
   providers: [
     { id: "minimax", label: "MiniMax", five_hour: 0.88, weekly: 0.62 }
   ]
-});
+};
+const dedupRows = api.extractUsageRows(multiAcctPayload);
+assert.equal(dedupRows.length, 7, "extractUsageRows must skip legacy quotas[] when antigravity[] is non-empty (5 agy + 2 provider = 7 rows)");
+assert.ok(!dedupRows.some((r) => r.group === "Model Quotas"), "Legacy Model Quotas duplicates must be skipped when antigravity[] is present");
+const multiAcctUsage = api.renderUsageFlyoutHtml(multiAcctPayload);
 assert.ok(multiAcctUsage.includes("Primary Account") && multiAcctUsage.includes("Secondary Account") && multiAcctUsage.includes("Providers"),
   "Usage flyout must group repeated Gemini/Claude rows under clear account/provider headers");
 assert.ok(multiAcctUsage.includes("1%") && multiAcctUsage.includes("csg-usage-bar-red"), "remainingFraction 0.005 must render 1% red, not 50% green");

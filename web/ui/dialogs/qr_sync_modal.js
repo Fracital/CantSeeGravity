@@ -688,9 +688,11 @@ export async function openQrSyncModal(opts = {}) {
 }
 
 if (typeof window !== "undefined") {
-  if (typeof window.csgOpenQrSync !== "function") {
-    window.csgOpenQrSync = (opts = {}) => openQrSyncModal(opts);
-  }
+  window.csgOpenQrSync = (openerEl = null, opts = {}) => {
+    const merged = opts && typeof opts === "object" ? { ...opts } : {};
+    if (openerEl && !merged.openerEl) merged.openerEl = openerEl;
+    return openQrSyncModal(merged);
+  };
   if (!window.__csgQrSyncEventBound) {
     window.__csgQrSyncEventBound = true;
     window.addEventListener("csg:open-qr-sync", (ev) => {

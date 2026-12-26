@@ -107,10 +107,16 @@ export const TABSTRIP_CONTEXT_MENU = Object.freeze({
   panelRect: Object.freeze({ x: 0, y: 36, w: 276, h: 288 }),
   zIndex: MENU_Z_INDEX,
   items: Object.freeze([
+    { id: "tab_unsplit_only", kind: "action", label: "Unsplit to Only This Tab", iconId: "split_pane", action: "tab:unsplit_only", eventId: 1601 },
+    { id: "tab_unsplit", kind: "action", label: "Unsplit", iconId: "split_pane", action: "tab:unsplit", eventId: 1602 },
+    { id: "tab_sep_split", kind: "separator" },
     { id: "tab_rename", testid: "conversation-rename-menu-item", kind: "action", label: "Rename", iconId: "pencil", action: "tab:rename", eventId: 1550 },
     { id: "tab_unpin", testid: "conversation-pin-menu-item", kind: "action", label: "Unpin", iconId: "unpin", action: "tab:toggle_pin", eventId: 1551 },
     { id: "tab_archive", testid: "conversation-archive-menu-item", kind: "action", label: "Archive", iconId: "archive", action: "tab:archive", eventId: 1552 },
     { id: "tab_open_split_pane", kind: "action", label: "Open in Split Pane", iconId: "split_pane", action: "tab:open_split_pane", eventId: 1553 },
+    { id: "tab_sep_mm", kind: "separator" },
+    { id: "tab_move_mon_1", kind: "action", label: "Move to Monitor 1", iconId: "open_new_tab", action: "tab:move_monitor_1", eventId: 1603 },
+    { id: "tab_move_mon_2", kind: "action", label: "Move to Monitor 2", iconId: "open_new_tab", action: "tab:move_monitor_2", eventId: 1604 },
     { id: "tab_sep_1", kind: "separator" },
     { id: "tab_open_all_split", kind: "action", label: "Open All Pinned in Split View (0)", iconId: "split_pane", action: "tab:open_all_split", eventId: 1554 },
     { id: "tab_open_all_monitors", kind: "action", label: "Open All Pinned Across 2 Monitors (0)", iconId: "open_new_tab", action: "tab:open_all_monitors", eventId: 1555 },
@@ -966,6 +972,19 @@ function buildVerbatimMenuPopup(def, opts = {}) {
   };
 
   for (const item of def.items || []) {
+    if (def.id === "tabstrip_context_menu") {
+      const inSplit = !!contextDetail.inSplitView;
+      const mmActive = !!contextDetail.multiMonitorActive;
+      if ((item.id === "tab_unsplit_only" || item.id === "tab_unsplit" || item.id === "tab_sep_split") && !inSplit) {
+        continue;
+      }
+      if (item.id === "tab_open_split_pane" && inSplit) {
+        continue;
+      }
+      if ((item.id === "tab_sep_mm" || item.id === "tab_move_mon_1" || item.id === "tab_move_mon_2") && !mmActive) {
+        continue;
+      }
+    }
     if (item.kind === "separator") {
       const sep = document.createElement("div");
       sep.setAttribute("data-orientation", "horizontal");
@@ -1505,6 +1524,13 @@ export function bindContextMenus(rootEl = document.body) {
     const tabBarEnabled = tabstripEl ? !tabstripEl.hidden : true;
     const tabBarPosition = tabstripEl?.getAttribute("data-position") === "bottom" ? "bottom" : "top";
     const sidebarPosition = document.body.getAttribute("data-sidebar-position") === "right" ? "right" : "left";
+    const inSplitView =
+      resolved.host.getAttribute("data-in-split") === "1" ||
+      resolved.host.getAttribute("data-in-split") === "true" ||
+      resolved.host.classList.contains("agy-tab-split");
+    const multiMonitorActive =
+      !!(typeof window !== "undefined" && window.agyMultiMonitorBridge && window.agyMultiMonitorBridge.active) ||
+      document.body.getAttribute("data-multimonitor-active") === "1";
     open(resolved.def, ev.clientX, ev.clientY, {
       text: targetText,
       targetText: targetText.slice(0, 120),
@@ -1522,6 +1548,8 @@ export function bindContextMenus(rootEl = document.body) {
       tabBarPosition,
       sidebarVisible,
       sidebarPosition,
+      inSplitView,
+      multiMonitorActive,
       ...fileInfo
     });
   });

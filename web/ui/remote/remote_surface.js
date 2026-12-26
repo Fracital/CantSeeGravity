@@ -471,9 +471,6 @@ export function createRemoteHubController(options = {}) {
       }
       return true;
     }
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("csg:open-qr-sync", { detail: { deviceId: state.deviceId, mode } }));
-    }
     return false;
   }
 

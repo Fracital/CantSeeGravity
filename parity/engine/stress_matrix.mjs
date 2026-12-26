@@ -418,8 +418,8 @@ async function main() {
       const r = tab.getBoundingClientRect();
       tab.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 10, button: 2 }));
       await new Promise(r => setTimeout(r, 250));
-      const menu = document.querySelector(".agy-overlay[role='menu']:not([hidden]), [role='menu']:not([hidden])");
-      const items = menu ? Array.from(menu.querySelectorAll("button, [role='menuitem']")).filter(el => !el.closest(".agy-menu-submenu")).map(el => el.textContent.trim().replace(/\\s+/g, " ")) : [];
+      const menu = document.querySelector("[data-menu-id='tabstrip_context_menu'], [data-testid='context-menu-popup'][data-open]");
+      const items = menu ? Array.from(menu.querySelectorAll("button, [role='menuitem'], [role='menuitemcheckbox']")).filter(el => !el.closest(".agy-menu-submenu")).map(el => el.textContent.trim().replace(/\\s+/g, " ")) : [];
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       return { count: items.length, hasMoveFirst: items.some(x => /Move Active Session First on Type/i.test(x)), items };
     })()`);

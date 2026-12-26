@@ -1527,7 +1527,10 @@
       out.push({ group: g, label: l, pct: pct, reset: reset, familyId: familyId });
     }
     if (data && typeof data === "object") {
-      const quotas = Array.isArray(data.quotas) ? data.quotas : (Array.isArray(data.models) ? data.models : []);
+      const agyList = Array.isArray(data.antigravity) ? data.antigravity : [];
+      const quotas = agyList.length > 0
+        ? []
+        : (Array.isArray(data.quotas) ? data.quotas : (Array.isArray(data.models) ? data.models : []));
       for (let i = 0; i < quotas.length; i++) {
         const q = quotas[i];
         if (!q || typeof q !== "object") continue;
@@ -1538,7 +1541,6 @@
         const reset = formatResetLabel(q.resetTime || q.reset_at || q.resetsIn || q.reset_in || "");
         pushRow(group, label, pct, reset, classifyFamily(label, label, q.provider || ""));
       }
-      const agyList = Array.isArray(data.antigravity) ? data.antigravity : [];
       for (let i = 0; i < agyList.length; i++) {
         const a = agyList[i];
         if (!a || typeof a !== "object") continue;
