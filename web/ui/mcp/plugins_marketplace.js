@@ -160,7 +160,11 @@
     ".agy-spotlight-host:hover .agy-spotlight-progress-running, .agy-spotlight-host:focus-within .agy-spotlight-progress-running { animation-play-state: paused; } " +
     ".agy-spotlight-card { display: flex; flex-direction: column; height: auto; border-radius: 24px; } " +
     ".agy-spotlight-stage { position: relative; display: block; width: 100%; height: 176px; flex: none; overflow: hidden; isolation: isolate; } " +
-    ".agy-spotlight-panel { display: flex; flex-direction: column; justify-content: center; width: 100%; padding: 18px 24px 20px; flex-shrink: 0; min-width: 0; background: var(--card, color(srgb 0.0784314 0.0784314 0.0941176 / 0.84)); } " +
+    ".agy-spotlight-panel { display: flex; flex-direction: column; justify-content: center; width: 100%; padding: 18px 24px 20px; flex-shrink: 0; min-width: 0; position: relative; z-index: 2; color: var(--foreground, #f5f5f7); opacity: 1; visibility: visible; background: var(--card, color(srgb 0.0784314 0.0784314 0.0941176 / 0.84)); } " +
+    ".agy-spotlight-panel-grid { display: grid !important; grid-template-columns: minmax(0, 1fr); width: 100%; align-items: center; } " +
+    '.agy-spotlight-panel-item { grid-area: 1 / 1 / 2 / 2 !important; min-width: 0; flex-direction: column; } ' +
+    '.agy-spotlight-panel-item[aria-hidden="false"] { display: flex !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; position: relative; z-index: 2; } ' +
+    '.agy-spotlight-panel-item[aria-hidden="true"] { display: none !important; opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; } ' +
     ".agy-spotlight-tile { width: clamp(46px, 11.5cqw, 58px); height: clamp(46px, 11.5cqw, 58px); border: 0; padding: 0; background: transparent; } " +
     ".agy-spotlight-tile:focus-visible .agy-spotlight-progress-ring { animation: none; stroke-dashoffset: 0; } " +
     "@container agy-spotlight (min-width: 580px) { " +
@@ -186,7 +190,7 @@
 
   function renderProgressRingSvg() {
     return (
-      '<svg aria-hidden="true" class="agy-spotlight-ring-svg pointer-events-none overflow-visible" style="position:absolute;inset:0px;width:100%;height:100%;animation:240ms ease-out 0s 1 normal none running agy-spotlight-ring-in;">' +
+      '<svg aria-hidden="true" class="agy-spotlight-ring-svg pointer-events-none overflow-visible" style="position:absolute;inset:0px;width:100%;height:100%;opacity:1;">' +
       '<rect x="0" y="0" width="100%" height="100%" rx="18" ry="18" fill="none" stroke-width="2.5" style="stroke:var(--primary);stroke-opacity:0.24;"></rect>' +
       '<rect x="0" y="0" width="100%" height="100%" rx="18" ry="18" fill="none" stroke-width="2.5" stroke-linecap="round" pathLength="100" stroke-dasharray="100" class="agy-spotlight-progress-ring agy-spotlight-progress-running" style="stroke:var(--primary);"></rect>' +
       "</svg>"
@@ -224,13 +228,15 @@
     }
     return FEATURED_MEMBERS.map(function (m, idx) {
       const override =
-        idx === 0 && featuredList && !Array.isArray(featuredList)
-          ? featuredList
+        idx === 0 && featuredList
+          ? Array.isArray(featuredList)
+            ? featuredList[0] || null
+            : featuredList
           : null;
       return Object.assign({}, m, {
-        name: (override && (override.headline || override.name)) || m.name,
+        name: (override && (override.headline || override.name || override.title)) || m.name,
         eyebrow: (override && override.eyebrow) || m.eyebrow,
-        description: (override && override.description) || m.description,
+        description: (override && (override.description || override.desc)) || m.description,
         installed: Boolean(installedSet && installedSet.has(m.id)),
       });
     });
@@ -311,8 +317,8 @@
       .map(function (m, idx) {
         const active = idx === activeIdx;
         const panelStyle = active
-          ? "opacity:1;visibility:visible;pointer-events:auto;transition:opacity 180ms ease-out,visibility linear 0ms;"
-          : "opacity:0;visibility:hidden;pointer-events:none;transition:opacity 140ms ease-in,visibility linear 140ms;";
+          ? "display:flex;opacity:1;visibility:visible;pointer-events:auto;"
+          : "display:none;opacity:0;visibility:hidden;pointer-events:none;";
         const addLabel = m.installed ? "Added" : "Add";
         const addCls = m.installed
           ? "agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-foreground border-none h-7 text-base rounded-md gap-1.5 px-3"
@@ -322,7 +328,7 @@
           idx +
           '" aria-hidden="' +
           (active ? "false" : "true") +
-          '" class="col-start-1 row-start-1 min-w-0 flex flex-col" style="' +
+          '" class="agy-spotlight-panel-item col-start-1 row-start-1 min-w-0 flex flex-col" style="' +
           panelStyle +
           '">' +
           '<span ' +
@@ -390,7 +396,7 @@
       '<div aria-hidden="true" class="absolute inset-0 -z-10" style="background:radial-gradient(60% 75% at 15% 40%, rgba(91, 140, 255, 0.5), rgba(91, 140, 255, 0) 70%), radial-gradient(55% 65% at 90% 90%, rgba(47, 75, 230, 0.5), rgba(47, 75, 230, 0) 70%), rgb(17, 22, 40);"></div>' +
       tilesHtml +
       "</div>" +
-      '<div class="agy-spotlight-panel"><div class="grid">' +
+      '<div class="agy-spotlight-panel"><div class="agy-spotlight-panel-grid grid">' +
       panelsHtml +
       "</div></div></div></section>"
     );
@@ -613,6 +619,7 @@
       panels.forEach(function (panel, i) {
         const active = i === idx;
         panel.setAttribute("aria-hidden", active ? "false" : "true");
+        panel.style.display = active ? "flex" : "none";
         panel.style.opacity = active ? "1" : "0";
         panel.style.visibility = active ? "visible" : "hidden";
         panel.style.pointerEvents = active ? "auto" : "none";

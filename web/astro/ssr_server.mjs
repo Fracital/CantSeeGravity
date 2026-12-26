@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import http from "node:http";
 import {
   NO_STORE_HEADERS,
@@ -12,6 +13,45 @@ const PORT = Number(process.env.PORT || process.env.CSG_SSR_PORT || 23104);
 const HOST = process.env.HOST || process.env.CSG_SSR_HOST || "127.0.0.1";
 const ORCH_URL = process.env.CSG_ORCH_URL || "http://127.0.0.1:23103";
 const AUTH_VERIFY_URL = process.env.CSG_AUTH_VERIFY_URL || ORCH_URL;
+
+const AUTH_CACHE_TTL_MS = 5000;
+const AUTH_CACHE_MAX_ENTRIES = 64;
+const verifiedAuthCache = new Map();
+
+function getAuthCacheKey(req) {
+  const cookie = String(req?.headers?.cookie || "");
+  const auth = String(req?.headers?.authorization || "").trim();
+  const m = cookie.match(/(?:^|;\s*)(?:__Host-)?csg_session=(\d{9,12}\.[0-9a-f]{64})(?:$|;\s*)/i);
+  const raw = m ? `s:${m[1]}` : (auth ? `a:${auth}` : "");
+  if (!raw) return "";
+  return crypto.createHash("sha256").update(raw).digest("hex");
+}
+
+async function verifyRequestAuthCached(req) {
+  const key = getAuthCacheKey(req);
+  if (!key) return false;
+  const now = Date.now();
+  const exp = verifiedAuthCache.get(key);
+  if (typeof exp === "number" && exp > now) {
+    return true;
+  }
+  if (exp !== undefined) {
+    verifiedAuthCache.delete(key);
+  }
+  const ok = await verifyRequestAuth(req, AUTH_VERIFY_URL);
+  if (!ok) return false;
+  if (verifiedAuthCache.size >= AUTH_CACHE_MAX_ENTRIES) {
+    for (const [k, v] of verifiedAuthCache) {
+      if (v <= now) verifiedAuthCache.delete(k);
+    }
+    if (verifiedAuthCache.size >= AUTH_CACHE_MAX_ENTRIES) {
+      const oldest = verifiedAuthCache.keys().next().value;
+      if (oldest !== undefined) verifiedAuthCache.delete(oldest);
+    }
+  }
+  verifiedAuthCache.set(key, now + AUTH_CACHE_TTL_MS);
+  return true;
+}
 
 function isLoopbackHost(hostHeader) {
   const h = String(hostHeader || "").toLowerCase().trim();
@@ -149,7 +189,7 @@ const server = http.createServer(async (req, res) => {
         url.pathname === "/api/personas" ||
         url.pathname === "/api/projects");
     if (isWriteApiProxy || isReadApiProxy) {
-      const authenticated = await verifyRequestAuth(req, AUTH_VERIFY_URL);
+      const authenticated = await verifyRequestAuthCached(req);
       if (!authenticated) {
         const errBody = JSON.stringify({ ok: false, error: "unauthorized" });
         res.writeHead(401, {
@@ -232,7 +272,7 @@ const server = http.createServer(async (req, res) => {
         convId = decodeURIComponent(url.pathname.slice(3).split("/")[0] || "");
       }
       const explicitNew = isPluginsRoute || isAutomationsRoute || (!convId && url.searchParams.get("new") === "1");
-      const authenticated = await verifyRequestAuth(req, AUTH_VERIFY_URL);
+      const authenticated = await verifyRequestAuthCached(req);
       const lastConvCookie = authenticated && !explicitNew ? parseLastConvCookie(req) : "";
       const state = await fetchSsrState(convId, ORCH_URL, {
         authenticated,

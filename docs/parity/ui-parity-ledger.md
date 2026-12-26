@@ -43,6 +43,23 @@ True open-state totals on live `7afdaa5` (Wave 30 + 30b live on `edge`, all `16`
 | `ssr_zero_leak` | `@orchestrator`, `@web` | `web/astro/` + `holyWisp` `127.0.0.1:23104` | 6 `no-store` headers, anonymous unauth shell | local PASS (`GET` + `HEAD`) | `IN_PROGRESS` | `6ca90c7` | `24/24` CTest, unauth `auth=false pinned=0 turns=0`, `sw.js` zero HTML/API cache live, needs edge wire-up |
 | `desktop_instant_boot` | `@perf` | `src/app/csg_boot_snapshot.{h,c}` | `<50ms` target | `0.029 ms` warm | `VERIFIED_LOCAL` | `6ca90c7` | CTest `#24` PASS, mode `0600`, secret scrubber, `HTTP_EXPOSURE_CHECK=0` |
 
+## Wave 75-78 live verification milestone (`c9ee3f1`, `357f5e4`, `24d0998`, `8656475`)
+
+- Local gates on Wave 78 (`8656475`): `26/26` CTest PASS, `43/43 identical, missing=0` in `verify_cjs_identity.mjs`, `test_modelpop` PASS (`26/26` anchors), `test_composer_parity` `212/212`, `verify_menu_glyphs` `38/38` (`mismatches=0`), `test_terminal` PASS, zero-leak strict-HTTPS (`UNAUTH_ROOT_HTTP=200`, `ANON_DARCY=0`, `UNAUTH_ONERROR_HITS=0`, `7/7` `/api/*` `401` unauth, `7/7` `/api/*` `200` auth, `TOTAL_SECRET_LEAKS=0`).
+- Live stress matrix and visual SBS review (`verify-a`, `uiwatch-1`, `uiwatch-2`, `pinwatch-1..4`, `adv-flyout-1..6`): `53/53` PASS, `0` FAIL on `https://cantseegravity.int.eli.gift/` (`1829x983`).
+
+| Surface | Status | Commit | Wave 75-78 live verification notes |
+| --- | --- | --- | --- |
+| `home` | `VERIFIED_LIVE` | `8656475` | `53/53` PASS, `0px` left-edge drift, `13` pinned-only tabs, Threads WebGL wallpaper + snow ridge, `newConvBg=rgb(21,21,26)`, `border=0px`, `sashW=7`, zero leaks |
+| `chat_thread` | `VERIFIED_LIVE` | `8656475` | `53/53` PASS, `0px` drift, `worked-for-collapsible` single-click expand, `display:inline` code chips, coral `Open the Swarm UI` link, 4-icon action bar, `sweepChatThreadIntegrity`, B4 scroll-to-bottom pill |
+| `automations` | `VERIFIED_LIVE` | `8656475` | `53/53` PASS, clean route transition (`Plugins->Automations->Home` hides `#csg-plugins-view` and `#csg-automations-view`), immediate paint |
+| `profile_dropdown` | `VERIFIED_LIVE` | `8656475` | `53/53` PASS, `.agy-menu-usage-submenu` live with user email, zero overflow, SWR `/api/usage` (`<1ms` daemon warm) |
+| `settings` | `VERIFIED_LIVE` | `8656475` | `53/53` PASS, `1024x786` centered at `(403,99)`, `Ctrl+,` preload, C11/UI settings sync, zero MCP leak |
+| `aux_panel` | `VERIFIED_LIVE` | `8656475` | `53/53` PASS, `28x28` Hotbox + Aux Toggle with `4px` gap, Aux Pane Home 3-item list, `aux-pane-review` + `aux-pane-plugins` marketplace tabs, Overview anti-overlap |
+| `context_menu` | `VERIFIED_LIVE` | `8656475` | `53/53` PASS, `38/38` menu glyphs exact, `chat_message_context_menu` + tab/sidebar menus verified live |
+| `plugins` | `DEPLOYED` | `8656475` | `All categories` dropdown default-closed, Featured `64%` tile + `48x48` icons + Google Workspace first; Wave 79 finalizing Featured Hero right panel visibility |
+| `ssr_zero_leak` | `VERIFIED_LIVE` | `8656475` | `HTTP 200` unauth shell (`X-CSG-SSR-Auth: 0`, `6` `no-store` headers + HSTS + Permissions-Policy, `ANON_DARCY=0`, `UNAUTH_ONERROR_HITS=0`), `7/7` `/api/*` `401` unauth / `200` auth, `TOTAL_SECRET_LEAKS=0` |
+
 ## Wave 30c-d side-by-side visual review and `--raw-chat` diff (`0c0f111` / `7a77fbd`)
 
 Command 1 (`--raw-chat`):
