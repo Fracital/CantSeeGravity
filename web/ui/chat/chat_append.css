@@ -1239,3 +1239,14 @@ strong .csg-inline-code,
   padding-top: 2px;
   padding-bottom: 2px;
 }
+
+/* Wave 42b: verbatim compaction divider & error alert fallback tokens */
+.csg-compaction-divider svg.rotate-90 {
+  transform: rotate(90deg);
+}
+
+.csg-inline-error-banner {
+  border-color: color-mix(in srgb, var(--error, #de5555) 20%, transparent);
+  background: color-mix(in srgb, var(--error, #de5555) 10%, transparent);
+  color: var(--error, #de5555);
+}

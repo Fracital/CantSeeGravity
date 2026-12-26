@@ -38,7 +38,7 @@
             <button class="agy-tab" role="tab" aria-selected="true" data-tab-key="tab-1" type="button">
               <span id="browser-tab-favicon-agent" data-testid="browser-tab-favicon-agent" data-agent-favicon-mode="cursor+ring" style="position:relative;display:inline-flex;width:16px;height:16px;align-items:center;justify-content:center;">
                 <svg id="browser-tab-favicon-agent-cursor" data-testid="browser-tab-favicon-agent-cursor" width="16" height="16" viewBox="1.3 1.3 20.5 20.5" aria-hidden="true" class="agy-fav-cursor-svg">
-                  <path fill="currentColor" d="M5 3l12 7-5 1.5L10.5 17z"></path>
+                  <path fill="currentColor" d="M5.34 4.77 Q5 3 6.4 4.13 L17.8 13.27 Q19.2 14.4 17.41 14.56 L13.6 14.89 Q12.4 15 11.72 15.99 L9.42 19.32 Q8.4 20.8 8.06 19.03 Z"></path>
                 </svg>
                 <svg id="browser-tab-favicon-agent-ring" data-testid="browser-tab-favicon-agent-ring" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;">
                   <circle cx="8" cy="8" r="7" fill="none" stroke="#3B82F6" stroke-width="1.2" opacity="0.7"></circle>
@@ -56,9 +56,9 @@
 
         <!-- Browser URL Bar & Omnibox Pill (main.js L13246..L13254, L13585..L13603) -->
         <form id="browser-url-bar" data-testid="browser-url-bar" class="@container/browser-bar" autocomplete="off">
-          <button class="browser-nav-btn" data-nav="back" type="button" title="Back">&#8592;</button>
-          <button class="browser-nav-btn" data-nav="forward" type="button" title="Forward">&#8594;</button>
-          <button class="browser-nav-btn" data-nav="reload" type="button" title="Reload">&#8635;</button>
+          <button class="browser-nav-btn" data-nav="back" type="button" title="Back"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M294.92-450L522.77-222.15L480-180L180-480L480-780l42.77,42.15L294.92-510H780v60H294.92Z"/></svg></button>
+          <button class="browser-nav-btn" data-nav="forward" type="button" title="Forward"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M665.08-450H180v-60H665.08L437.23-737.85L480-780L780-480L480-180l-42.77-42.15L665.08-450Z"/></svg></button>
+          <button class="browser-nav-btn" data-nav="reload" type="button" title="Reload"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M481.54-180q-125.62,0-212.81-87.17T181.54-479.94t87.19-212.83T481.54-780q70.15,0 132.77,31.19t104.15,88.04V-780h60v244.61H533.85v-60h158q-31.62-57.92-87.69-91.27T481.54-720q-100,0-170,70t-70,170t70,170t170,70q77,0 139-44t87-116h63.23Q743.54-302.08 663.5-241.04T481.54-180Z"/></svg></button>
 
           <div id="browser-omnibox-pill" data-testid="browser-omnibox-pill" class="@container/omnibox">
             <span class="omnibox-security-badge" data-security-badge data-state="neutral"></span>
@@ -76,14 +76,14 @@
             </div>
           </div>
 
-          <button class="browser-nav-btn" id="webview-url-bar-downloads" data-testid="webview-url-bar-downloads" type="button" title="Downloads">&#8595;</button>
+          <button class="browser-nav-btn" id="webview-url-bar-downloads" data-testid="webview-url-bar-downloads" type="button" title="Downloads"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M466.54-345.85q-6.23-2.31-11.85-7.92L330.31-478.15q-8.92-8.92-8.81-20.88t8.81-21.27q9.31-9.31 21.38-9.62t21.38,9L450-444V-750q0-12.77 8.62-21.38T480-780t21.38,8.62T510-750v306l76.92-76.92q8.92-8.92 21.19-8.81t21.58,9.42q8.69,9.31 9,21.08t-9,21.08L505.31-353.77q-5.62,5.62-11.85,7.92T480-343.54t-13.46-2.31ZM252.31-180Q222-180 201-201t-21-51.31v-78.46q0-12.77 8.62-21.38T210-360.77t21.38,8.62T240-330.77v78.46q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46v-78.46q0-12.77 8.62-21.38T750-360.77t21.38,8.62T780-330.77v78.46Q780-222 759-201t-51.31,21H252.31Z"/></svg></button>
           <div id="webview-url-bar-draft-capsule" data-testid="webview-url-bar-draft-capsule">
             <button id="webview-url-bar-draft-reopen" data-testid="webview-url-bar-draft-reopen" class="agy-mode-btn" type="button">Draft</button>
             <button id="webview-url-bar-draft-discard" data-testid="webview-url-bar-draft-discard" class="agy-mode-btn" type="button">x</button>
           </div>
-          <button class="browser-nav-btn" id="webview-url-bar-inspect-button" data-testid="webview-url-bar-inspect-button" type="button" title="Inspect element">&#9635;</button>
-          <button class="browser-nav-btn" id="webview-url-bar-open-external" data-testid="webview-url-bar-open-external" type="button" title="Open externally">&#8599;</button>
-          <button class="browser-nav-btn" id="webview-url-bar-screenshot" data-testid="webview-url-bar-screenshot" type="button" title="Capture screenshot">&#128247;</button>
+          <button class="browser-nav-btn" id="webview-url-bar-inspect-button" data-testid="webview-url-bar-inspect-button" type="button" title="Inspect element"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M462.23-260.77q-85.61-7.31-143.92-69.77T260-480q0-91.67 64.17-155.83T480-700q87,0 149.46,58.11t69.77,143.73L635.62-517q-12.97-54-55.86-88.5T480-640q-66,0-113,47T320-480q0,57 34.69,100T443-324l19.23,63.23Zm48,159.15Q502.67-100 495.12-100T480-100q-78.85,0-148.2-29.92T211.15-211.13T129.93-331.76T100-479.93t29.92-148.2t81.21-120.68t120.63-81.25T479.93-860t148.2,29.92t120.68,81.22T830.07-628.2T860-480q0,7.46 0,14.92t-1.62,14.92L800-468v-12q0-134-93-227T480-800T253-707T160-480t93,227t227,93q3,0 6,0t6,0l18.23,58.38Zm295.38,7.38L624.23-276L580.77-144.62L480-480L815.38-379.23L684-335.77L865.77-154.39L805.61-94.23Z"/></svg></button>
+          <button class="browser-nav-btn" id="webview-url-bar-open-external" data-testid="webview-url-bar-open-external" type="button" title="Open externally"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M212.31-140Q182-140 161-161t-21-51.31V-747.69Q140-778 161-799t51.31-21H464.61v60H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85H747.69q4.62,0 8.46-3.85t3.85-8.46V-464.61h60v252.31Q820-182 799-161t-51.31,21H212.31ZM388.77-346.62l-42.15-42.15L717.85-760H560v-60H820v260H760V-717.85L388.77-346.62Z"/></svg></button>
+          <button class="browser-nav-btn" id="webview-url-bar-screenshot" data-testid="webview-url-bar-screenshot" type="button" title="Capture screenshot"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-275.39q68.85,0 116.73-47.88T644.61-440T596.73-556.73T480-604.61T363.27-556.73T315.39-440t47.88,116.73T480-275.39Zm0-60q-44.31,0-74.46-30.15T375.38-440t30.15-74.46T480-544.62t74.46,30.15T584.62-440t-30.15,74.46T480-335.38ZM172.31-140Q142-140 121-161t-21-51.31V-667.69Q100-698 121-719t51.31-21H294.46l74-80H591.54l74,80H787.69Q818-740 839-719t21,51.31v455.38Q860-182 839-161t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-667.69q0-5.39-3.46-8.85T787.69-680H638.77l-73.38-80H394.62l-73.38,80H172.31q-5.39,0-8.85,3.46T160-667.69v455.38q0,5.39 3.46,8.85t8.85,3.46ZM480-440Z"/></svg></button>
         </form>
 
         <!-- Body Stage (geometry.json[891]: 620.8 x 935) -->
@@ -138,8 +138,8 @@
           <div id="webview-agent-cursor-overlay" data-testid="webview-agent-cursor-overlay" data-active="false">
             <div id="webview-agent-cursor-pointer" data-testid="webview-agent-cursor-pointer">
               <div id="webview-agent-cursor-ripple" data-testid="webview-agent-cursor-ripple"></div>
-              <svg width="22" height="22" viewBox="0 0 24 24">
-                <path fill="#3B82F6" stroke="#FFFFFF" stroke-width="1.5" d="M4 2l15 9-6.5 2L10 20z"></path>
+              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#3B82F6" stroke="#FFFFFF" stroke-width="1.5" d="M5.34 4.77 Q5 3 6.4 4.13 L17.8 13.27 Q19.2 14.4 17.41 14.56 L13.6 14.89 Q12.4 15 11.72 15.99 L9.42 19.32 Q8.4 20.8 8.06 19.03 Z"></path>
               </svg>
             </div>
             <div id="webview-agent-cursor-pill" data-testid="webview-agent-cursor-pill">
@@ -207,19 +207,19 @@
             <div id="computer-live-stage" data-testid="computer-live-stage">
               <div id="computer-live-viewport-ring" data-testid="computer-live-viewport-ring">
                 <div class="muted">
-                  <strong>Computer Live Preview (DESIGN)</strong>
-                  <p>Requires native Layer 3 <code>ComputerSurfaceDriver</code> &amp; <code>ComputerViewerService</code> gRPC stream.</p>
+                  <strong>Computer Live Preview</strong>
+                  <p>Waiting for computer stream connection.</p>
                 </div>
               </div>
 
               <div class="policy-card" id="computer-confirmation-card" data-testid="computer-confirmation-card">
                 <strong>Confirm computer action</strong>
-                <span class="muted">Parked operations require user approval via <code>computer-permissions:confirm-parked-op</code>.</span>
+                <span class="muted">Pending actions require your approval before continuing.</span>
               </div>
 
               <div class="policy-card" id="computer-permissions-card" data-testid="computer-permissions-card">
                 <strong>Accessibility &amp; Screen Recording permissions</strong>
-                <span class="muted">Managed via <code>window.agyComputerPreview</code> (<code>computer-permissions:*</code>).</span>
+                <span class="muted">Grant Accessibility and Screen Recording permissions to enable computer control.</span>
                 <div style="display:flex;justify-content:flex-end;gap:6px;">
                   <button class="btn btn-primary" id="computer-permissions-continue" data-testid="computer-permissions-continue" type="button">Continue</button>
                 </div>
@@ -230,7 +230,7 @@
                   <strong>App policies</strong>
                   <button class="btn btn-secondary" id="computer-app-policies-revoke-all" data-testid="computer-app-policies-revoke-all" type="button">Revoke all Always</button>
                 </div>
-                <span class="muted">Native OS policy store not attached (DESIGN).</span>
+                <span class="muted">No app policies configured.</span>
               </div>
             </div>
           </section>

@@ -270,6 +270,8 @@ body[data-has-browser-hole="true"] .agy-inset-shell .agy-sheet[data-sheet-inset]
   left: 0;
   right: 0;
   top: calc(100% + 4px);
+  max-height: 280px;
+  overflow-y: auto;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--card);
@@ -329,7 +331,7 @@ body[data-has-browser-hole="true"] .agy-inset-shell .agy-sheet[data-sheet-inset]
   width: 100%;
   height: 100%;
   border: 0;
-  background: #FFFFFF;
+  background: var(--background);
   display: block;
 }
 
@@ -391,6 +393,7 @@ body[data-has-browser-hole="true"] .agy-inset-shell .agy-sheet[data-sheet-inset]
   bottom: 14px;
   left: 50%;
   transform: translateX(-50%);
+  max-width: calc(100% - 24px);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -434,15 +437,17 @@ body[data-has-browser-hole="true"] .agy-inset-shell .agy-sheet[data-sheet-inset]
   gap: 8px;
 }
 
-[data-testid="webview-download-drawer"] { top: 8px; right: 8px; width: 320px; }
-[data-testid="webview-device-chooser-bubble"] { top: 8px; left: 12px; width: 320px; }
-[data-testid="webview-prompt-card"] { top: 48px; left: 50%; transform: translateX(-50%); width: 384px; }
-[data-testid="browser-site-data-dialog"] { top: 64px; left: 50%; transform: translateX(-50%); width: min(480px, calc(100% - 24px)); }
+[data-testid="webview-download-drawer"] { top: 8px; right: 8px; width: min(320px, calc(100% - 16px)); max-height: calc(100% - 16px); overflow-y: auto; }
+[data-testid="webview-device-chooser-bubble"] { top: 8px; left: 12px; width: min(320px, calc(100% - 24px)); max-height: calc(100% - 16px); overflow-y: auto; }
+[data-testid="webview-prompt-card"] { top: 48px; left: 50%; transform: translateX(-50%); width: min(384px, calc(100% - 24px)); max-height: calc(100% - 64px); overflow-y: auto; }
+[data-testid="browser-site-data-dialog"] { top: 64px; left: 50%; transform: translateX(-50%); width: min(480px, calc(100% - 24px)); max-height: calc(100% - 80px); overflow-y: auto; }
 
 [data-testid="webview-picked-element-actions"] {
   position: absolute;
   bottom: 56px;
   left: 16px;
+  max-width: calc(100% - 32px);
+  flex-wrap: wrap;
   display: none;
   align-items: center;
   gap: 6px;

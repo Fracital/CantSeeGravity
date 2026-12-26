@@ -94,8 +94,27 @@ export function normalizeStreamTurn(raw, index = 0) {
   const toolCalls = Array.isArray(raw.tool_calls)
     ? raw.tool_calls
     : (Array.isArray(raw.tools) ? raw.tools : []);
+  const filesChangedRaw = raw.files_changed && typeof raw.files_changed === "object" ? raw.files_changed : null;
+  const changedFilesArr = Array.isArray(raw.changed_files)
+    ? raw.changed_files
+    : (filesChangedRaw && Array.isArray(filesChangedRaw.files) ? filesChangedRaw.files : null);
+  const diffObj = raw.diff && typeof raw.diff === "object"
+    ? raw.diff
+    : (filesChangedRaw && (Number(filesChangedRaw.file_count || filesChangedRaw.count || (Array.isArray(filesChangedRaw.files) ? filesChangedRaw.files.length : 0)) > 0)
+      ? {
+          file_count: Number(filesChangedRaw.file_count ?? filesChangedRaw.count ?? (Array.isArray(filesChangedRaw.files) ? filesChangedRaw.files.length : 0)),
+          total_additions: Number(filesChangedRaw.total_additions ?? filesChangedRaw.added ?? filesChangedRaw.additions ?? 0),
+          total_deletions: Number(filesChangedRaw.total_deletions ?? filesChangedRaw.removed ?? filesChangedRaw.deletions ?? 0),
+          files: Array.isArray(filesChangedRaw.files) ? filesChangedRaw.files : []
+        }
+      : null);
   return {
     role,
+    kind: String(raw.kind || raw.type || ""),
+    title: String(raw.title || raw.label || raw.summary_title || ""),
+    body: String(raw.body || raw.detail || ""),
+    compacted: Boolean(raw.compacted || raw.is_compaction || raw.kind === "compaction"),
+    compacted_summary: String(raw.compacted_summary || raw.context_summary || ""),
     content: String(content),
     thinking: String(thinking || ""),
     thinking_seconds: thinkingSeconds,
@@ -103,8 +122,8 @@ export function normalizeStreamTurn(raw, index = 0) {
     tool_calls: toolCalls,
     attachments: Array.isArray(raw.attachments) ? raw.attachments : [],
     files: Array.isArray(raw.files) ? raw.files : [],
-    changed_files: Array.isArray(raw.changed_files) ? raw.changed_files : null,
-    diff: raw.diff && typeof raw.diff === "object" ? raw.diff : null,
+    changed_files: changedFilesArr,
+    diff: diffObj,
     model: raw.model || raw.model_id || "",
     status: raw.status || "DONE",
     error: raw.error || "",
@@ -131,6 +150,10 @@ const ICON_WORKED_FOR_CHEVRON_SVG =
 const ICON_SCROLL_DOWN_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
   '<path d="M450-780v485.08L222.15-522.77L180-480L480-180L780-480l-42.15-42.77L510-294.92V-780H450Z"/>' +
+  "</svg>";
+const ICON_ERROR_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-4 w-4 shrink-0">' +
+  '<path d="M480-280q17 0 28.5-11.5T520-320q0-17-11.5-28.5T480-360q-17 0-28.5 11.5T440-320q0 17 11.5 28.5T480-280Zm-40-160h80v-240h-80v240Zm40 360q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z"/>' +
   "</svg>";
 const ICON_DIFFERENCE_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 opacity-70">' +
@@ -1286,53 +1309,120 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
 }
 
 export function createInlineErrorBanner({ kind = "connection", message = "", detail = "", onRetry = null, onDismiss = null } = {}) {
+  /* Wave 42b: verbatim Antigravity error alert card (main.js border-error/20 bg-error/10 p-3 text-sm text-error) */
   const banner = document.createElement("div");
-  banner.className = `csg-inline-error-banner is-${kind}`;
+  banner.className = "csg-inline-error-banner rounded-lg border border-error/20 bg-error/10 p-3 text-sm text-error flex items-start gap-2.5";
   banner.setAttribute("role", "alert");
+  banner.setAttribute("data-error-kind", String(kind || "error"));
+
+  const iconWrap = document.createElement("span");
+  iconWrap.className = "inline-flex shrink-0 mt-0.5 text-error";
+  iconWrap.innerHTML = ICON_ERROR_SVG;
+  banner.appendChild(iconWrap);
 
   const titles = {
     mcp: "MCP error",
     quota: "Model unavailable, retrying",
     connection: "Lost connection to the language server. Agent features may not work."
   };
-  const titleText = titles[kind] || "Error";
+  const copyText = String(message || detail || titles[kind] || "Error").trim();
 
   const copyWrap = document.createElement("div");
-  copyWrap.className = "csg-error-copy";
-  const titleEl = document.createElement("div");
-  titleEl.className = "csg-error-title";
-  titleEl.textContent = titleText;
-  copyWrap.appendChild(titleEl);
-  if (message || detail) {
-    const msgEl = document.createElement("div");
-    msgEl.className = "csg-error-detail";
-    msgEl.textContent = message || detail;
-    copyWrap.appendChild(msgEl);
-  }
+  copyWrap.className = "flex-1 min-w-0 leading-snug break-words";
+  copyWrap.textContent = copyText;
   banner.appendChild(copyWrap);
 
-  const actions = document.createElement("div");
-  actions.className = "csg-error-actions";
-  if (typeof onRetry === "function") {
-    const retryBtn = document.createElement("button");
-    retryBtn.type = "button";
-    retryBtn.className = "csg-action-btn csg-error-retry";
-    retryBtn.textContent = "Retry";
-    retryBtn.addEventListener("click", () => onRetry());
-    actions.appendChild(retryBtn);
+  if (typeof onRetry === "function" || typeof onDismiss === "function") {
+    const actions = document.createElement("div");
+    actions.className = "flex items-center gap-1.5 shrink-0";
+    if (typeof onRetry === "function") {
+      const retryBtn = document.createElement("button");
+      retryBtn.type = "button";
+      retryBtn.className = "px-2 py-0.5 rounded-md border border-error/30 bg-transparent text-xs font-medium text-error hover:bg-error/15 cursor-pointer";
+      retryBtn.textContent = "Retry";
+      retryBtn.addEventListener("click", () => onRetry());
+      actions.appendChild(retryBtn);
+    }
+    if (typeof onDismiss === "function") {
+      const dismissBtn = document.createElement("button");
+      dismissBtn.type = "button";
+      dismissBtn.className = "px-1.5 py-0.5 rounded-md border-0 bg-transparent text-xs text-error/80 hover:text-error cursor-pointer";
+      dismissBtn.setAttribute("aria-label", "Dismiss");
+      dismissBtn.textContent = "Dismiss";
+      dismissBtn.addEventListener("click", () => onDismiss());
+      actions.appendChild(dismissBtn);
+    }
+    banner.appendChild(actions);
   }
-  const dismissBtn = document.createElement("button");
-  dismissBtn.type = "button";
-  dismissBtn.className = "csg-action-btn csg-error-dismiss";
-  dismissBtn.textContent = "Dismiss";
-  dismissBtn.addEventListener("click", () => {
-    if (typeof onDismiss === "function") onDismiss();
-    else banner.remove();
-  });
-  actions.appendChild(dismissBtn);
-  banner.appendChild(actions);
 
   return banner;
+}
+
+/*
+ * Wave 42b: Verbatim compaction divider / collapsible summary for /compact and <CONTEXT_SUMMARY>
+ * (main.js @1390015 compactionInfo.compactedAtStepIndices).
+ */
+export function buildCompactionDivider(summaryText = "", label = "Conversation compacted") {
+  const wrap = document.createElement("div");
+  wrap.className = "csg-compaction-divider w-full flex flex-col gap-1 py-2 select-none";
+  wrap.setAttribute("data-compaction-divider", "true");
+
+  const row = document.createElement("div");
+  row.className = "flex items-center gap-2 w-full";
+
+  const lineL = document.createElement("div");
+  lineL.className = "flex-1 h-px bg-border";
+  row.appendChild(lineL);
+
+  const cleanSummary = String(summaryText || "").trim();
+  if (cleanSummary) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.setAttribute("aria-expanded", "false");
+    btn.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs text-muted-foreground hover:text-secondary-foreground hover:bg-muted cursor-pointer bg-transparent border-0 transition-colors";
+    btn.innerHTML = `<span>${escapeHtml(label)}</span>${ICON_WORKED_FOR_CHEVRON_SVG}`;
+    row.appendChild(btn);
+
+    const lineR = document.createElement("div");
+    lineR.className = "flex-1 h-px bg-border";
+    row.appendChild(lineR);
+    wrap.appendChild(row);
+
+    const panel = document.createElement("div");
+    panel.className = "csg-compaction-summary text-xs text-muted-foreground whitespace-pre-wrap px-3 py-2 rounded-lg border border-border/60 bg-muted/30";
+    panel.style.display = "none";
+    panel.textContent = cleanSummary;
+    wrap.appendChild(panel);
+
+    const chevSvg = btn.querySelector("svg");
+    btn.addEventListener("click", () => {
+      const open = panel.style.display === "none";
+      panel.style.display = open ? "block" : "none";
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (chevSvg) chevSvg.classList.toggle("rotate-90", open);
+    });
+  } else {
+    const span = document.createElement("span");
+    span.className = "text-xs text-muted-foreground px-2";
+    span.textContent = label;
+    row.appendChild(span);
+
+    const lineR = document.createElement("div");
+    lineR.className = "flex-1 h-px bg-border";
+    row.appendChild(lineR);
+    wrap.appendChild(row);
+  }
+
+  return wrap;
+}
+
+function extractContextSummary(rawText) {
+  const s = String(rawText || "");
+  const m = s.match(/<CONTEXT_SUMMARY>([\s\S]*?)<\/CONTEXT_SUMMARY>/i);
+  if (!m) return { hasSummary: false, summary: "", remainder: s };
+  const summary = m[1].trim();
+  const remainder = (s.slice(0, m.index) + s.slice(m.index + m[0].length)).trim();
+  return { hasSummary: true, summary, remainder };
 }
 
 export function renderMarkdownToNodes(mdText) {
@@ -2697,10 +2787,29 @@ export function buildConversationViewShell(conversationId = "") {
 
 export function renderStreamTurnToElement(rawTurn, opts = {}) {
   const turn = normalizeStreamTurn(rawTurn, opts.index || 0);
-  const trimmedText = (turn.content || "").trim();
+  /* Wave 42b: handle <CONTEXT_SUMMARY> and explicit compaction turns without raw tag dumps */
+  const ctxSummary = extractContextSummary(turn.content);
+  const cleanContent = ctxSummary.hasSummary ? ctxSummary.remainder : turn.content;
+  const trimmedText = (cleanContent || "").trim();
   const hasAttachments = turn.attachments && turn.attachments.length > 0;
   const hasTools = turn.tool_calls && turn.tool_calls.length > 0;
   const hasThinking = Boolean(turn.thinking && turn.thinking.trim());
+  const hasStatusTitle = Boolean(turn.title && turn.title.trim()) &&
+    (turn.kind === "status" || turn.kind === "scheduled" || turn.kind === "automation" || turn.kind === "system" || !trimmedText);
+  const compactedIndices = Array.isArray(opts.compactedAtStepIndices) ? opts.compactedAtStepIndices : null;
+  const isCompactedStep = Boolean(
+    turn.compacted ||
+    ctxSummary.hasSummary ||
+    (compactedIndices && compactedIndices.includes(turn.step_index))
+  );
+
+  if (isCompactedStep && !trimmedText && !hasTools && !hasThinking && !hasAttachments && !turn.error && !hasStatusTitle) {
+    const divOuter = document.createElement("div");
+    divOuter.className = "w-full";
+    divOuter.dataset.stepIndex = String(turn.step_index);
+    divOuter.appendChild(buildCompactionDivider(turn.compacted_summary || ctxSummary.summary));
+    return divOuter;
+  }
 
   if (turn.role === "user") {
     /* Verbatim parity/dom/live_rip/chat_thread.html user-message / user-input-step / user-message-bubble */
@@ -2809,7 +2918,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       textDiv.setAttribute("data-quotable", "true");
       textDiv.className = "whitespace-pre-wrap select-text text-left";
       textDiv.style.wordBreak = "break-word";
-      textDiv.innerHTML = renderInlineMarkdown(turn.content);
+      textDiv.innerHTML = renderInlineMarkdown(cleanContent);
       wireInteractivePills(textDiv);
       contentWrap.appendChild(textDiv);
       bubble.appendChild(contentWrap);
@@ -2840,11 +2949,25 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   stepList.setAttribute("data-step-list", "true");
   row.appendChild(stepList);
 
+  if (isCompactedStep) {
+    stepList.appendChild(buildCompactionDivider(turn.compacted_summary || ctxSummary.summary));
+  }
+
   const convPrefix = opts.conversationId ? `${opts.conversationId}:` : "";
   const createdMs = turn.created_at ? parseEpochMs(turn.created_at) : NaN;
   const durSec = typeof turn.duration_seconds === "number" && turn.duration_seconds > 0
     ? turn.duration_seconds
     : (typeof turn.thinking_seconds === "number" && turn.thinking_seconds > 0 ? turn.thinking_seconds : 0);
+
+  /* Wave 42b: render Edge Uptime / scheduled / automation / system collapsible status rows verbatim */
+  if (hasStatusTitle && !trimmedText && !turn.error && !hasAttachments) {
+    const statusBody = [turn.body, turn.thinking].filter((s) => s && s.trim()).join("\n\n");
+    const stateKey = `${convPrefix}${turn.step_index}:status`;
+    stepList.appendChild(buildWorkedForCollapsible(turn.title.trim(), statusBody, hasTools ? turn.tool_calls : [], stateKey));
+    turnOuter.setAttribute("data-csg-status-row", "1");
+    turnOuter.appendChild(row);
+    return turnOuter;
+  }
 
   /* Wave 32: single combined worked-for-collapsible row per turn (never stacked, real duration label) */
   if (hasTools || hasThinking) {
@@ -2901,7 +3024,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     const body = document.createElement("div");
     body.setAttribute("data-markdown-root", "");
     body.className = "prose markdown text-base leading-relaxed select-text flex flex-col text-left w-full";
-    body.appendChild(renderMarkdownToNodes(turn.content));
+    body.appendChild(renderMarkdownToNodes(cleanContent));
     wireInteractivePills(body);
     mdWrap.appendChild(body);
     stepList.appendChild(mdWrap);
@@ -2919,8 +3042,8 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   const turnCards = document.createElement("div");
   turnCards.setAttribute("data-test" + "id", "turn-cards-container");
   turnCards.className = "flex flex-col py-1 gap-1.5 [&:not(:empty)]:pb-2";
-  /* Wave 32g: render changed-files-card ONLY when this turn itself carries changed_files/diff metadata */
-  const turnDiffPayload = turn.diff && Array.isArray(turn.diff.files) && turn.diff.files.length > 0
+  /* Wave 32g + Wave 42b: render changed-files-card when this turn carries changed_files/files_changed/diff (>0 files) */
+  const turnDiffPayload = turn.diff && (Number(turn.diff.file_count || 0) > 0 || (Array.isArray(turn.diff.files) && turn.diff.files.length > 0))
     ? turn.diff
     : (Array.isArray(turn.changed_files) && turn.changed_files.length > 0
       ? { file_count: turn.changed_files.length, files: turn.changed_files }
@@ -3440,6 +3563,7 @@ if (typeof window !== "undefined") {
     mergeConsecutiveWorkedRows,
     formatWorkedForLabel,
     formatStepRowPresentation,
+    buildCompactionDivider,
     createInlineErrorBanner,
     dispatchChatMessage,
     formatRelativeTime,
