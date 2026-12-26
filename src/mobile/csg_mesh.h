@@ -7,7 +7,7 @@
 
 /*
  * Native C11 port of the Jetski mobile WebRTC mesh crypto and proxy codec
- * recovered from chigga.apkm:
+ * recovered from antigravity-android.apkm:
  *   - libagy_webrtc_jni.so: WebrtcNatives.nativeBuildChannelBinding (0x1452c2),
  *     DataChannel label "mesh-dc" (0x101aa)
  *   - assets/jetski_core_bundle.qbc: webrtc_proxy_codec & mesh_signaling_protocol

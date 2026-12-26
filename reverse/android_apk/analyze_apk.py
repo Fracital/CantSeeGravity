@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Deterministic parser for chigga.apkm (Google Antigravity Android split APK bundle).
+Deterministic parser for antigravity-android.apkm (Google Antigravity Android split APK bundle).
 Parses binary AXML (AndroidManifest.xml and res/*.xml), resources.arsc,
 DEX (classes*.dex), QuickJS bytecode (jetski_core_bundle.qbc),
 and native ELF shared libraries (lib/*.so).
-Outputs structured JSON and Markdown reports under reverse/chigga/reports/.
+Outputs structured JSON and Markdown reports under reverse/android_apk/reports/.
 """
 
 import hashlib
@@ -15,7 +15,7 @@ import struct
 import subprocess
 from pathlib import Path
 
-ROOT = Path("/home/dev/src/cantseegravity/reverse/chigga")
+ROOT = Path("/home/dev/src/cantseegravity/reverse/android_apk")
 APKM_DIR = ROOT / "apkm"
 UNPACKED_DIR = ROOT / "unpacked"
 BASE_DIR = UNPACKED_DIR / "base"

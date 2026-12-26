@@ -32,7 +32,7 @@ extern "C" {
  *   - parity/css/custom_properties.json (155 tokens)
  *   - parity/css/stylesheets/compiled_tailwind.css & live.css
  *   - parity/reverse/bundles/main.js (SubagentNode, CortexStepStatus, CascadeRunStatus)
- *   - reverse/chigga/reports/dex_summary.json (SavedDestination$Subagent)
+ *   - reverse/android_apk/reports/dex_summary.json (SavedDestination$Subagent)
  *
  * Zero heap allocations, zero idle timers, static const data only.
  */

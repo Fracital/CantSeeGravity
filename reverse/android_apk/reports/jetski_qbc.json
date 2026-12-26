@@ -1,5 +1,5 @@
 {
-  "file": "/home/dev/src/cantseegravity/reverse/chigga/unpacked/base/assets/jetski_core_bundle.qbc",
+  "file": "/home/dev/src/cantseegravity/reverse/android_apk/unpacked/base/assets/jetski_core_bundle.qbc",
   "size": 3664352,
   "sha256": "bba9dd90066f96ee9fd16229d18e96beaad5b6595144cf66b980f9fc7a5ad145",
   "qjs_bc_version": 5,
@@ -973,5 +973,5 @@
     "CASCADE_MCP_SERVER_INIT",
     "CASCADE_MEMORIES_EDIT"
   ],
-  "all_atoms_path": "/home/dev/src/cantseegravity/reverse/chigga/reports/jetski_qbc_atoms.txt"
+  "all_atoms_path": "/home/dev/src/cantseegravity/reverse/android_apk/reports/jetski_qbc_atoms.txt"
 }

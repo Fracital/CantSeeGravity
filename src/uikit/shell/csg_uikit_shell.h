@@ -86,7 +86,7 @@ enum {
 /* Event bitmask matching 1 << csg_dom_event_type_t in src/web/csg_vdom.h */
 #define CSG_SHELL_EVMASK_CLICK (1u << 1)
 
-/* SavedDestination routes from reverse/chigga/reports/ */
+/* SavedDestination routes from reverse/android_apk/reports/ */
 typedef enum {
 	CSG_DEST_HOME               = 0,
 	CSG_DEST_NEW_RUN            = 1,

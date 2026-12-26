@@ -1,6 +1,6 @@
 # Agent Surfaces, Orchestrator, Kali & Subagent Parity Audit
 
-Every value below is grounded in `/home/dev/src/cantseegravity/parity/` and `/home/dev/src/cantseegravity/reverse/chigga/reports/`. Surfaces absent from the live capture (`01_hub_stock_dark.png` was captured on the Home screen) are explicitly marked **DESIGN**.
+Every value below is grounded in `/home/dev/src/cantseegravity/parity/` and `/home/dev/src/cantseegravity/reverse/android_apk/reports/`. Surfaces absent from the live capture (`01_hub_stock_dark.png` was captured on the Home screen) are explicitly marked **DESIGN**.
 
 ## 1. Surface Enumeration & Geometry Table (Viewport `1829 × 983`)
 
@@ -22,7 +22,7 @@ Every value below is grounded in `/home/dev/src/cantseegravity/parity/` and `/ho
 | Local Permissions menu (`Request Review`, `Auto`, `Turbo`) | **CAPTURED** | `parity/dom/menus/diffs/10_execution_mode_menu.json`, `10_execution_mode_menu.png` | `980, 737, 406, 173` |
 | Aux / Overview panel (`overview-panel`) | **CAPTURED** | `parity/dom/geometry.json` `[geo#884, #889, #891]`, `00_live_antigravity_main.png` | `1829, 0, 628.8, 983` (collapsed; open `340px` in screenshot; header `40px`) |
 | Aux panel toggle button | **CAPTURED** | `parity/dom/geometry.json` `[geo#911]` | `1793, 6, 28, 28` |
-| Subagent tree (`SubagentNode`, `subagent-node`, `subagent-approve`, `subagent-deny`, `subagent-stop`, `subagent-expand`, `subagent-node-children-toggle`) | **CAPTURED** (markup/state) | `parity/reverse/bundles/main.js @11180000..11185500`, `00_live_antigravity_main.png`, `reverse/chigga/reports/dex_summary.json` (`SavedDestination$Subagent`) | Rendered inside `overview-panel` (`324px` card width) |
+| Subagent tree (`SubagentNode`, `subagent-node`, `subagent-approve`, `subagent-deny`, `subagent-stop`, `subagent-expand`, `subagent-node-children-toggle`) | **CAPTURED** (markup/state) | `parity/reverse/bundles/main.js @11180000..11185500`, `00_live_antigravity_main.png`, `reverse/android_apk/reports/dex_summary.json` (`SavedDestination$Subagent`) | Rendered inside `overview-panel` (`324px` card width) |
 | Background Tasks section (`aux-pane-background-tasks-section`) | **CAPTURED** (markup/screenshot) | `parity/reverse/bundles/main.js`, `00_live_antigravity_main.png` | Rendered below `Subagents` in `overview-panel` |
 | Task / Implementation Plan & Todo Checklist (`contains-task-list`, `data-is-checklist="1"`) | **DESIGN** (layout) / **CAPTURED** (classes & i18n) | `main.js @3247593`, `@4134850`, `i18n/en.json` `580546874816463195` | `485, 56, 768, 168` (**DESIGN**) |
 | Tool Call & Tool Result rows | **DESIGN** (layout) / **GROUNDED** (`@oauth` tool names & `main.js` `Tld`/`CortexStepStatus`) | `src/adapter/csg_tool_adapter.c`, `main.js @1262549`, `@8600800` | `485, 240, 768, 180` (**DESIGN**) |

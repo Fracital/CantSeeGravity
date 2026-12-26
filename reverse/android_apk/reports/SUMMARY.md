@@ -1,14 +1,14 @@
-# chigga.apkm teardown and analysis summary
+# antigravity-android.apkm teardown and analysis summary
 
 ## Tooling inventory
 
 - Available on devbox: `unzip`, `python3`, `java`, `objdump`, `readelf`, `nm`, `strings`, `r2` (radare2 6.2.6 with `r2ghidra`), `llvm-objdump-19`, `retdec-decompiler`, `gcc`, `cmake`, `ninja`, `zig` (0.16.0).
 - Not present on devbox prior to staging: `aapt2`, `apkanalyzer`, `jadx`, `apktool`, `gradle`, `adb`, Android SDK, Android NDK, `androguard`, `ida-pro-mcp`, `idalib-mcp`.
-- Parser used: `/home/dev/src/cantseegravity/reverse/chigga/analyze_apk.py` (deterministic binary AXML, `resources.arsc`, DEX, QuickJS v5 bytecode, and ELF analyzer).
+- Parser used: `/home/dev/src/cantseegravity/reverse/android_apk/analyze_apk.py` (deterministic binary AXML, `resources.arsc`, DEX, QuickJS v5 bytecode, and ELF analyzer).
 
 ## Bundle metadata and split layout
 
-Source artifact: `/home/dev/chigga.apkm` (13,651,891 bytes, APKM v5 archive, 33 entries).
+Source artifact: `antigravity-android.apkm` (13,651,891 bytes, APKM v5 archive, 33 entries).
 
 - Package name: `com.google.android.apps.antigravity` (`base/AndroidManifest.xml`, `apkm/info.json`)
 - App name: `Google Antigravity`
@@ -25,7 +25,7 @@ Source artifact: `/home/dev/chigga.apkm` (13,651,891 bytes, APKM v5 archive, 33 
 
 ## Manifest surface
 
-Full decoded XML: `reverse/chigga/reports/AndroidManifest.decoded.xml`. Structured JSON: `reverse/chigga/reports/manifest.json`.
+Full decoded XML: `reverse/android_apk/reports/AndroidManifest.decoded.xml`. Structured JSON: `reverse/android_apk/reports/manifest.json`.
 
 - Permissions (13): `INTERNET`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `CAMERA`, `USE_BIOMETRIC`, `READ_GSERVICES`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `c2dm.permission.RECEIVE`, `com.android.vending.BILLING`, `com.google.android.apps.antigravity.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
 - Core activities (16 total): `MobileMainActivity`, `ConversationBubbleActivity`, `GoogleOneHostActivity`, `ProcessTextActivity`, `ConsentTrampolineActivity`, `InternalTrampolineActivity`, `PushClickActivity`, plus Google/AndroidX host activities.
@@ -35,7 +35,7 @@ Full decoded XML: `reverse/chigga/reports/AndroidManifest.decoded.xml`. Structur
 
 ## DEX and navigation destinations
 
-Full report: `reverse/chigga/reports/dex_summary.json`.
+Full report: `reverse/android_apk/reports/dex_summary.json`.
 
 - `classes.dex`: 2,843 classes, 21,481 methods
 - `classes2.dex`: 10,151 classes, 60,221 methods (33 Antigravity classes, 201 methods)
@@ -53,7 +53,7 @@ Full report: `reverse/chigga/reports/dex_summary.json`.
 
 ## QuickJS core bundle (assets/jetski_core_bundle.qbc)
 
-Full report: `reverse/chigga/reports/jetski_qbc.json`, atom table: `reverse/chigga/reports/jetski_qbc_atoms.txt`.
+Full report: `reverse/android_apk/reports/jetski_qbc.json`, atom table: `reverse/android_apk/reports/jetski_qbc_atoms.txt`.
 
 - Size: 3,664,352 bytes, SHA-256 `bba9dd90066f96ee9fd16229d18e96beaad5b6595144cf66b980f9fc7a5ad145` (matches `assets/jetski_core_bundle.sha256`).
 - Format: QuickJS bytecode version 5 (`0x05` at offset `0x0`), 18,962 atoms (`jetski_core_bundle.js` at offset `0x5`).
@@ -70,7 +70,7 @@ Full report: `reverse/chigga/reports/jetski_qbc.json`, atom table: `reverse/chig
 
 ## Native shared libraries (split_config.x86_64/lib/x86_64/)
 
-Full report: `reverse/chigga/reports/native_so.json`.
+Full report: `reverse/android_apk/reports/native_so.json`.
 
 1. `libagy_runtime.so` (647,184 bytes, NDK r29, stripped):
    - 16 JNI exports on `com.google.android.apps.antigravity.mobile.runtime.engine.EngineNatives`:
@@ -89,7 +89,7 @@ Full report: `reverse/chigga/reports/native_so.json`.
 
 ## IDA Pro Hex-Rays decompilation recovery
 
-Full decompilations: `reverse/chigga/reports/ida_libagy_runtime.md` (16 functions), `reverse/chigga/reports/ida_libagy_runtime.json`, `reverse/chigga/reports/ida_libagy_webrtc_jni.md` (13 functions), `reverse/chigga/reports/ida_libagy_webrtc_jni.json`, and `reverse/chigga/reports/ida_channel_binding_14c53d.c`.
+Full decompilations: `reverse/android_apk/reports/ida_libagy_runtime.md` (16 functions), `reverse/android_apk/reports/ida_libagy_runtime.json`, `reverse/android_apk/reports/ida_libagy_webrtc_jni.md` (13 functions), `reverse/android_apk/reports/ida_libagy_webrtc_jni.json`, and `reverse/android_apk/reports/ida_channel_binding_14c53d.c`.
 
 - `libagy_runtime.so` (`EngineNatives`):
   - `nativeLoadBytecode` (`0x2f7a4`) and `nativeInvokeBytes` (`0x2fcd4`) enforce a single-entry reentrancy guard (`*(_BYTE *)(ctx + 36) == 1 -> abort()`), evaluate QuickJS into a per-call outbound command buffer (`ctx + 8 .. ctx + 16`) that shrinks back if capacity exceeds `0x100000` (1 MiB), and return `[header | host_commands]` as a `byte[]` to Kotlin.
@@ -103,8 +103,8 @@ Full decompilations: `reverse/chigga/reports/ida_libagy_runtime.md` (16 function
 
 ## Resources and UI tables
 
-Reports: `reverse/chigga/reports/resources_base.json`, `reverse/chigga/reports/colors_and_styles.json`, `reverse/chigga/reports/assets_inventory.json`, decoded XMLs in `reverse/chigga/decoded_res/`.
+Reports: `reverse/android_apk/reports/resources_base.json`, `reverse/android_apk/reports/colors_and_styles.json`, `reverse/android_apk/reports/assets_inventory.json`, decoded XMLs in `reverse/android_apk/decoded_res/`.
 
 - `resources.arsc`: 9,041 resource keys across 21 types, including 1,950 strings (1,014 Antigravity UI strings), 1,252 colors, 1,615 styles (GoogleMaterial3 Dark/Light base themes), 1,126 dimens, 450 drawables, 166 layouts.
-- Zero bundled WebView HTML, JS, or CSS files exist in `chigga.apkm`: the Android UI is Jetpack Compose backed by GoogleMaterial3 themes and `jetski_core_bundle.qbc` via `EngineNatives`.
+- Zero bundled WebView HTML, JS, or CSS files exist in `antigravity-android.apkm`: the Android UI is Jetpack Compose backed by GoogleMaterial3 themes and `jetski_core_bundle.qbc` via `EngineNatives`.
 - Accordingly, `web/mobile/` (`index.html`, `mobile.css`, `mobile.js`) is a faithful port of the recovered Jetpack Compose surface (8 `SavedDestination` screens, `#408cfc` accent, Material 3 dark surface tokens, and `resources.arsc` strings) into HTML and CSS bound to the C11 mobile core, rather than a copy of a pre-existing bundled web app.

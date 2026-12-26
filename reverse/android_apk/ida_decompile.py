@@ -1,9 +1,9 @@
 #!/home/dev/.local/share/ida-pro-mcp-venv/bin/python
 """
 Headless IDA Pro (idalib + Hex-Rays) decompilation of libagy_runtime.so
-and libagy_webrtc_jni.so from chigga.apkm.
+and libagy_webrtc_jni.so from antigravity-android.apkm.
 Outputs structured JSON and readable C pseudocode reports under
-reverse/chigga/reports/.
+reverse/android_apk/reports/.
 """
 
 import json
@@ -17,8 +17,8 @@ import ida_hexrays
 import ida_name
 import idautils
 
-SO_DIR = Path("/home/dev/src/cantseegravity/reverse/chigga/unpacked/split_config.x86_64/lib/x86_64")
-REPORTS = Path("/home/dev/src/cantseegravity/reverse/chigga/reports")
+SO_DIR = Path("/home/dev/src/cantseegravity/reverse/android_apk/unpacked/split_config.x86_64/lib/x86_64")
+REPORTS = Path("/home/dev/src/cantseegravity/reverse/android_apk/reports")
 
 
 def decompile_ea(ea: int):
