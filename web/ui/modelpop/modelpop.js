@@ -442,6 +442,9 @@
       selectedModelId: "orchestrator-gemini-neon-medium",
       effort: "Medium",
       execMode: "turbo",
+      modelLocked: (typeof window !== "undefined" && window.localStorage)
+        ? window.localStorage.getItem("csg_model_locked") === "1"
+        : false,
       pickerOpen: false,
       effortOpenFor: null,
       execMenuOpen: false,
@@ -486,6 +489,7 @@
         selectedModelId: state.selectedModelId,
         effort: state.effort,
         execMode: state.execMode,
+        modelLocked: state.modelLocked,
         pickerOpen: state.pickerOpen,
         effortOpenFor: state.effortOpenFor,
         execMenuOpen: state.execMenuOpen,
@@ -497,6 +501,26 @@
         syncGeneration: state.syncGeneration,
         detectedModels: state.detectedModels.map(function (m) { return Object.assign({}, m); })
       };
+    }
+
+    function setModelLocked(locked) {
+      state.modelLocked = Boolean(locked);
+      try {
+        if (typeof window !== "undefined" && window.localStorage) {
+          window.localStorage.setItem("csg_model_locked", state.modelLocked ? "1" : "0");
+        }
+      } catch (_) {}
+      if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("csg:model-lock-changed", {
+          detail: { locked: state.modelLocked, modelId: state.selectedModelId }
+        }));
+      }
+      notify("model-lock-changed");
+      return state.modelLocked;
+    }
+
+    function toggleModelLock() {
+      return setModelLocked(!state.modelLocked);
     }
 
     function syncFromAdapter(adapterModels) {
@@ -660,6 +684,8 @@
       selectModel: selectModel,
       setEffort: setEffort,
       setExecMode: setExecMode,
+      setModelLocked: setModelLocked,
+      toggleModelLock: toggleModelLock,
       setFilter: setFilter,
       openCustomPopup: openCustomPopup,
       closeAll: closeAll,
@@ -722,6 +748,18 @@
       size: 14,
       viewBox: "0 -960 960 960",
       d: "M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"
+    },
+    lock: {
+      sha8: "efff5134",
+      size: 15,
+      viewBox: "0 -960 960 960",
+      d: "M252.31-100q-29.92,0-51.11-21.19T180-172.31V-547.69q0-29.92 21.19-51.11T252.31-620H300v-80q0-74.92 52.54-127.46T480-880t127.46,52.54T660-700v80h47.69q29.92,0 51.11,21.19T780-547.69v375.38q0,29.92-21.19,51.11T707.69-100H252.31Zm0-60H707.69q5.39,0 8.85-3.46t3.46-8.85V-547.69q0-5.39-3.46-8.85T707.69-560H252.31q-5.39,0-8.85,3.46T240-547.69v375.38q0,5.39 3.46,8.85t8.85,3.46ZM529.58-310.42Q550-330.85 550-360t-20.42-49.58T480-430t-49.58,20.42T410-360t20.42,49.58T480-290t49.58-20.42ZM360-620H600v-80q0-50-35-85t-85-35t-85,35t-35,85v80ZM240-160q0,0 0-3.46t0-8.85V-547.69q0-5.39 0-8.85t0-3.46t0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z"
+    },
+    lockOpen: {
+      sha8: "556ec13c",
+      size: 15,
+      viewBox: "0 -960 960 960",
+      d: "M252.31-620H600v-80q0-50-35-85t-85-35t-85,35t-35,85H300q0-74.92 52.54-127.46T480-880t127.46,52.54T660-700v80h47.69q29.92,0 51.11,21.19T780-547.69v375.38q0,29.92-21.19,51.11T707.69-100H252.31q-29.92,0-51.11-21.19T180-172.31V-547.69q0-29.92 21.19-51.11T252.31-620Zm0,460H707.69q5.39,0 8.85-3.46t3.46-8.85V-547.69q0-5.39-3.46-8.85T707.69-560H252.31q-5.39,0-8.85,3.46T240-547.69v375.38q0,5.39 3.46,8.85t8.85,3.46ZM529.58-310.42Q550-330.85 550-360t-20.42-49.58T480-430t-49.58,20.42T410-360t20.42,49.58T480-290t49.58-20.42ZM240-160q0,0 0-3.46t0-8.85V-547.69q0-5.39 0-8.85t0-3.46t0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z"
     }
   });
 
@@ -736,14 +774,67 @@
     );
   }
 
+  const FAMILY_GROUP_META = Object.freeze({
+    kali: { key: "kali", label: "Kali", familyId: "minimax" },
+    google: { key: "google", label: "Gemini", familyId: "google" },
+    anthropic: { key: "anthropic", label: "Claude", familyId: "anthropic" },
+    openai: { key: "openai", label: "GPT", familyId: "openai" },
+    minimax: { key: "minimax", label: "MiniMax", familyId: "minimax" },
+    deepseek: { key: "deepseek", label: "DeepSeek", familyId: "deepseek" },
+    kimi: { key: "kimi", label: "Kimi", familyId: "kimi" },
+    glm: { key: "glm", label: "GLM", familyId: "glm" },
+    xai: { key: "xai", label: "xAI", familyId: "xai" },
+    qwen: { key: "qwen", label: "Qwen", familyId: "qwen" },
+    mistral: { key: "mistral", label: "Mistral", familyId: "mistral" },
+    llama: { key: "llama", label: "Llama", familyId: "llama" },
+    opencode: { key: "opencode", label: "OpenCode", familyId: "opencode" },
+    freebuff: { key: "freebuff", label: "Freebuff", familyId: "freebuff" },
+    antigravity: { key: "antigravity", label: "Antigravity", familyId: "antigravity" }
+  });
+
+  const FAMILY_GROUP_ORDER = Object.freeze([
+    "kali", "google", "anthropic", "openai", "minimax", "deepseek",
+    "kimi", "glm", "xai", "qwen", "mistral", "llama", "opencode", "freebuff", "antigravity"
+  ]);
+
+  function classifyModelGroupKey(m) {
+    const raw = ((m && m.modelName) || "") + " " + ((m && m.displayName) || "");
+    if (/persona:kali-/i.test(raw) || /^\s*kali\b/i.test((m && m.displayName) || "")) {
+      return "kali";
+    }
+    const fam = (m && m.familyId) || classifyFamily(m && m.modelName, m && m.displayName, m && m.providerId);
+    return FAMILY_GROUP_META[fam] ? fam : "antigravity";
+  }
+
+  function groupCustomModels(enabledModels) {
+    const buckets = {};
+    const list = Array.isArray(enabledModels) ? enabledModels : [];
+    for (let i = 0; i < list.length; i++) {
+      const m = list[i];
+      if (!m || m.enabled === false) continue;
+      const gkey = classifyModelGroupKey(m);
+      if (!buckets[gkey]) buckets[gkey] = [];
+      buckets[gkey].push(m);
+    }
+    const groups = [];
+    for (let i = 0; i < FAMILY_GROUP_ORDER.length; i++) {
+      const gkey = FAMILY_GROUP_ORDER[i];
+      if (buckets[gkey] && buckets[gkey].length > 0) {
+        const meta = FAMILY_GROUP_META[gkey] || { key: gkey, label: gkey, familyId: "antigravity" };
+        groups.push({
+          key: meta.key,
+          label: meta.label,
+          familyId: meta.familyId,
+          models: buckets[gkey]
+        });
+      }
+    }
+    return groups;
+  }
+
   function renderModelPickerHtml(snap) {
     const enabledCustom = snap.detectedModels.filter(function (m) { return m.enabled; });
-    const groupsByProvider = {};
-    for (let i = 0; i < enabledCustom.length; i++) {
-      const m = enabledCustom[i];
-      if (!groupsByProvider[m.providerId]) groupsByProvider[m.providerId] = [];
-      groupsByProvider[m.providerId].push(m);
-    }
+    const familyGroups = groupCustomModels(enabledCustom);
 
     const builtinDomMap = {
       "gemini-neon": { domId: "csg-model-row-gemini-neon", action: "modelpop.select.gemini-neon" },
@@ -759,9 +850,11 @@
       const selected = snap.selectedModelId === b.id;
       const testid = b.isOrchestrator ? "model-selector-orchestrator" : "model-selector-effort-group-row";
       const meta = builtinDomMap[b.id] || { domId: "csg-model-row-" + b.id, action: "modelpop.select." + b.id };
+      const submenuType = b.isOrchestrator ? "orchestrator" : "effort";
       builtinRows +=
         '<button type="button" role="menuitem" id="' + meta.domId + '" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
         'data-testid="' + testid + '" data-model-id="' + escapeHtml(b.id) + '" ' +
+        'data-submenu-type="' + submenuType + '" aria-haspopup="menu" ' +
         'data-action="' + meta.action + '" ' +
         (selected ? 'data-checked="" aria-checked="true" ' : 'data-unchecked="" aria-checked="false" ') +
         'data-selected="' + (selected ? "true" : "false") + '">' +
@@ -777,35 +870,31 @@
         "</span></button>";
     }
 
-    let customGroupsHtml = "";
-    const providerOrder = PROVIDERS.map(function (p) { return p.id; });
-    for (let p = 0; p < providerOrder.length; p++) {
-      const pid = providerOrder[p];
-      const list = groupsByProvider[pid];
-      if (!list || list.length === 0) continue;
-      const pspec = PROVIDERS.find(function (x) { return x.id === pid; });
-      customGroupsHtml +=
-        '<div class="csg-model-group-header" data-provider="' + escapeHtml(pid) + '">' +
-        "<span>" + escapeHtml(pspec ? pspec.displayName : pid) + " (" + list.length + ")</span>" +
-        "</div>";
-      for (let j = 0; j < list.length; j++) {
-        const cm = list[j];
-        const selected = snap.selectedModelId === cm.modelName;
-        customGroupsHtml +=
-          '<button type="button" role="menuitem" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
-          'data-testid="model-selector-custom-item" data-model-id="' + escapeHtml(cm.modelName) + '" ' +
-          'data-provider-id="' + escapeHtml(cm.providerId) + '" ' +
-          (selected ? 'data-checked="" aria-checked="true" ' : 'data-unchecked="" aria-checked="false" ') +
-          'data-selected="' + (selected ? "true" : "false") + '">' +
-          '<span class="csg-model-row-main flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
-          renderFamilyIconHtml(cm.familyId) +
-          '<span class="csg-model-row-label min-w-0 truncate text-sm text-left" data-testid="model-selector-row-label">' + escapeHtml(cm.displayName) + "</span>" +
-          "</span>" +
-          '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-50">' +
-          (selected ? '<span class="csg-model-row-check" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
-          "</span></button>";
-      }
+    let customGroupRows = "";
+    for (let g = 0; g < familyGroups.length; g++) {
+      const grp = familyGroups[g];
+      const activeModel = grp.models.find(function (cm) { return cm.modelName === snap.selectedModelId; });
+      const selected = Boolean(activeModel);
+      customGroupRows +=
+        '<button type="button" role="menuitem" class="' + AGY_OVERLAY_ITEM_CLASS + ' csg-model-group-trigger" ' +
+        'data-testid="model-selector-custom-item" data-submenu-type="family" ' +
+        'data-family-group="' + escapeHtml(grp.key) + '" aria-haspopup="menu" ' +
+        (selected ? 'data-checked="" aria-checked="true" ' : 'data-unchecked="" aria-checked="false" ') +
+        'data-selected="' + (selected ? "true" : "false") + '">' +
+        '<span class="csg-model-row-main csg-family-row flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
+        renderFamilyIconHtml(grp.familyId) +
+        '<span class="csg-model-row-label min-w-0 truncate text-sm text-left" data-testid="model-selector-row-label">' + escapeHtml(grp.label) + "</span>" +
+        (activeModel
+          ? '<span class="csg-model-row-effort shrink-0 opacity-70 text-sm truncate">' + escapeHtml(activeModel.displayName) + "</span>"
+          : '<span class="csg-model-group-count shrink-0 opacity-60 text-xs">' + grp.models.length + "</span>") +
+        "</span>" +
+        '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-50">' +
+        (selected ? '<span class="csg-model-row-check" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
+        renderGlyphSvg("chevronRight", 14) +
+        "</span></button>";
     }
+
+    const isLocked = Boolean(snap.modelLocked);
 
     return (
       '<div role="menu" id="csg-model-selector-panel" data-side="top" data-align="start" data-open="" aria-orientation="vertical" class="' + AGY_OVERLAY_PANEL_CLASS + ' csg-model-picker-panel min-w-64 max-w-[min(24rem,calc(100vw-16px))] !w-max" data-testid="model-selector-panel">' +
@@ -816,17 +905,106 @@
       "</div>" +
       '<div id="csg-model-selector-scroll" class="csg-model-picker-scroll flex min-h-0 flex-grow flex-col overflow-y-auto overscroll-y-none scrollbar-none gap-px pb-1 pt-0" data-testid="model-selector-scroll-container">' +
       builtinRows +
-      (customGroupsHtml ? '<div class="csg-model-sep h-px bg-border my-1 -mx-1" role="separator" aria-orientation="horizontal"></div>' + customGroupsHtml : "") +
+      (customGroupRows ? '<div class="csg-model-sep h-px bg-border my-1 -mx-1" role="separator" aria-orientation="horizontal"></div>' + customGroupRows : "") +
       "</div>" +
       '<div id="csg-model-selector-sep" class="csg-model-sep h-px bg-border my-1 -mx-1" role="separator" aria-orientation="horizontal"></div>' +
+      '<button type="button" role="menuitemcheckbox" class="' + AGY_OVERLAY_ITEM_CLASS + ' csg-model-lock-row" ' +
+      'data-role="model-selector-lock-model" data-action="modelpop.lock.toggle" ' +
+      'data-locked="' + (isLocked ? "true" : "false") + '" ' +
+      (isLocked ? 'data-checked="" aria-checked="true"' : 'data-unchecked="" aria-checked="false"') + '>' +
+      '<span class="csg-model-row-main flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
+      renderGlyphSvg(isLocked ? "lock" : "lockOpen", 15) +
+      '<span class="csg-model-row-label text-sm flex-1">Lock Model</span></span>' +
+      '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-50">' +
+      (isLocked ? '<span class="csg-model-row-check" data-checked="" aria-label="Locked">' + renderGlyphSvg("check", 14) + "</span>" : "") +
+      "</span></button>" +
       '<button type="button" role="menuitem" id="csg-model-selector-view-usage" class="' + AGY_OVERLAY_ITEM_CLASS + '" data-testid="model-selector-view-usage" data-action="modelpop.usage.open">' +
       '<span class="csg-model-row-main flex items-center gap-1.5 min-w-0 flex-1 truncate">' + renderGlyphSvg("speed", 16) + '<span class="csg-model-row-label text-sm flex-1">View Usage</span></span>' +
       '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-50">' + renderGlyphSvg("chevronRight", 14) + "</span>" +
       "</button>" +
       '<button type="button" role="menuitem" id="csg-model-selector-add-custom" class="' + AGY_OVERLAY_ITEM_CLASS + '" data-testid="model-selector-add-custom-model" data-action="modelpop.custom.add">' +
-      '<span class="csg-model-row-main flex items-center gap-1.5 min-w-0 flex-1 truncate"><span class="csg-model-row-label text-sm flex-1">Add / Remove Custom API Models (' + enabledCustom.length + "/" + snap.detectedModels.length + ")</span></span>" +
-      '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-50">' + renderGlyphSvg("add", 14) + "</span>" +
+      '<span class="csg-model-row-main flex items-center gap-1.5 min-w-0 flex-1 truncate">' + renderGlyphSvg("add", 14) + '<span class="csg-model-row-label text-sm flex-1">Manage Custom Models (' + enabledCustom.length + "/" + snap.detectedModels.length + ")</span></span>" +
+      '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-50">' + renderGlyphSvg("chevronRight", 14) + "</span>" +
       "</button>" +
+      "</div>"
+    );
+  }
+
+  function renderOrchestratorSubmenuHtml(snap) {
+    const baseModels = BUILTIN_MODELS.filter(function (b) { return !b.isOrchestrator; });
+    const orchModelId = "orchestrator-gemini-neon-medium";
+    let rows = "";
+    for (let i = 0; i < baseModels.length; i++) {
+      const b = baseModels[i];
+      const isDefault = i === 0;
+      const selected = snap.selectedModelId === orchModelId && isDefault;
+      rows +=
+        '<button type="button" role="menuitemradio" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
+        'data-role="orchestrator-submenu-item" data-model-id="' + escapeHtml(orchModelId) + '" ' +
+        'data-orch-base="' + escapeHtml(b.id) + '" ' +
+        (selected ? 'data-checked="" aria-checked="true" data-selected="true"' : 'data-unchecked="" aria-checked="false" data-selected="false"') + '>' +
+        '<span class="csg-model-row-main csg-family-row flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
+        renderFamilyIconHtml(b.familyId) +
+        '<span class="csg-model-row-label min-w-0 truncate text-sm text-left">' + escapeHtml(b.displayName) + "</span>" +
+        '<span class="csg-model-row-effort shrink-0 opacity-70 text-sm">' + escapeHtml(snap.effort) + "</span>" +
+        "</span>" +
+        '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-50">' +
+        (selected ? '<span class="csg-model-row-check" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
+        "</span></button>";
+    }
+    let effortBtns = "";
+    for (let i = 0; i < EFFORT_LEVELS.length; i++) {
+      const lv = EFFORT_LEVELS[i];
+      const active = snap.effort === lv;
+      effortBtns +=
+        '<button type="button" role="menuitemradio" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
+        'data-effort="' + escapeHtml(lv) + '" ' +
+        (active ? 'data-checked="" aria-checked="true" data-selected="true"' : 'data-unchecked="" aria-checked="false" data-selected="false"') + '>' +
+        '<span class="csg-model-row-label min-w-0 truncate">' + escapeHtml(lv) + "</span>" +
+        '<span class="csg-model-row-right">' + (active ? renderGlyphSvg("check", 14) : "") + "</span></button>";
+    }
+    return (
+      '<div role="menu" data-agy-provider-flyout="orchestrator" data-side="right" data-align="start" data-open="" aria-orientation="vertical" ' +
+      'class="' + AGY_OVERLAY_PANEL_CLASS + ' agy-effort-flyout csg-family-flyout min-w-52 max-w-72">' +
+      '<div class="csg-model-picker-header ' + AGY_HEADER_CLASS + '"><span>Orchestrator Model</span></div>' +
+      rows +
+      '<div class="csg-model-sep h-px bg-border my-1 -mx-1" role="separator" aria-orientation="horizontal"></div>' +
+      '<div class="csg-model-picker-header ' + AGY_HEADER_CLASS + '"><span>Thinking Effort</span></div>' +
+      effortBtns +
+      "</div>"
+    );
+  }
+
+  function renderFamilySubmenuHtml(snap, groupKey) {
+    const enabledCustom = snap.detectedModels.filter(function (m) { return m.enabled; });
+    const groups = groupCustomModels(enabledCustom);
+    const grp = groups.find(function (g) { return g.key === groupKey; });
+    if (!grp) return "";
+    let rows = "";
+    for (let i = 0; i < grp.models.length; i++) {
+      const cm = grp.models[i];
+      const selected = snap.selectedModelId === cm.modelName;
+      rows +=
+        '<button type="button" role="menuitemradio" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
+        'data-testid="model-selector-custom-item" data-model-id="' + escapeHtml(cm.modelName) + '" ' +
+        'data-provider-id="' + escapeHtml(cm.providerId) + '" ' +
+        (selected ? 'data-checked="" aria-checked="true" data-selected="true"' : 'data-unchecked="" aria-checked="false" data-selected="false"') + '>' +
+        '<span class="csg-model-row-main csg-family-row flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
+        renderFamilyIconHtml(cm.familyId) +
+        '<span class="csg-model-row-label min-w-0 truncate text-sm text-left" data-testid="model-selector-row-label">' + escapeHtml(cm.displayName) + "</span>" +
+        "</span>" +
+        '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-50">' +
+        (selected ? '<span class="csg-model-row-check" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
+        "</span></button>";
+    }
+    return (
+      '<div role="menu" data-agy-provider-flyout="' + escapeHtml(grp.key) + '" data-side="right" data-align="start" data-open="" aria-orientation="vertical" ' +
+      'class="' + AGY_OVERLAY_PANEL_CLASS + ' agy-effort-flyout csg-family-flyout min-w-52 max-w-72">' +
+      '<div class="csg-model-picker-header ' + AGY_HEADER_CLASS + '">' +
+      '<span class="csg-family-row">' + renderFamilyIconHtml(grp.familyId) + "<span>" + escapeHtml(grp.label) + "</span></span>" +
+      '<span class="csg-model-group-count opacity-60 text-xs">' + grp.models.length + "</span>" +
+      "</div>" +
+      rows +
       "</div>"
     );
   }
@@ -1015,6 +1193,375 @@
     );
   }
 
+  function openViewUsage() {
+    if (
+      typeof window !== "undefined" &&
+      window.CSGOverviewPanel &&
+      typeof window.CSGOverviewPanel.toggleUsageSection === "function"
+    ) {
+      window.CSGOverviewPanel.toggleUsageSection(true);
+      return true;
+    }
+    if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+      window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "usage" } }));
+      return true;
+    }
+    return false;
+  }
+
+  function positionPanelAboveTrigger(panelEl, anchorEl) {
+    if (!panelEl || typeof window === "undefined") return;
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 800;
+    const anchorRect = anchorEl && anchorEl.getBoundingClientRect
+      ? anchorEl.getBoundingClientRect()
+      : { left: 16, right: 240, top: vh - 48, bottom: vh - 20 };
+    panelEl.style.maxHeight = "calc(100vh - 96px)";
+    const panelRect = panelEl.getBoundingClientRect();
+    const panelW = Math.min(vw - 24, Math.max(panelEl.offsetWidth || 0, panelRect.width || 340));
+    const panelH = Math.min(vh - 96, Math.max(panelEl.offsetHeight || 0, panelRect.height || 260));
+    const left = Math.max(12, Math.min(anchorRect.left, vw - panelW - 12));
+    let top = anchorRect.top - panelH - 6;
+    let side = "top";
+    if (top < 12) {
+      const belowTop = anchorRect.bottom + 6;
+      if (belowTop + panelH <= vh - 12) {
+        top = belowTop;
+        side = "bottom";
+      } else {
+        top = Math.max(12, vh - panelH - 12);
+      }
+    }
+    panelEl.setAttribute("data-side", side);
+    panelEl.style.position = "fixed";
+    panelEl.style.left = Math.round(left) + "px";
+    panelEl.style.top = Math.round(top) + "px";
+  }
+
+  function positionFlyout(flyEl, rowEl, popEl) {
+    if (!flyEl || typeof window === "undefined") return;
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 800;
+    const rowRect = rowEl && rowEl.getBoundingClientRect
+      ? rowEl.getBoundingClientRect()
+      : { left: 0, right: 200, top: 80, bottom: 112 };
+    const popRect = popEl && popEl.getBoundingClientRect ? popEl.getBoundingClientRect() : rowRect;
+    flyEl.style.maxHeight = "calc(100vh - 96px)";
+    const flyRect = flyEl.getBoundingClientRect();
+    const flyW = Math.min(vw - 24, Math.max(flyEl.offsetWidth || 0, flyRect.width || 220));
+    const flyH = Math.min(vh - 96, Math.max(flyEl.offsetHeight || 0, flyRect.height || 180));
+    let left = popRect.right - 2;
+    let side = "right";
+    if (left + flyW > vw - 12) {
+      const leftCandidate = popRect.left - flyW - 4;
+      if (leftCandidate >= 12) {
+        left = leftCandidate;
+        side = "left";
+      } else {
+        left = Math.max(12, vw - flyW - 12);
+      }
+    }
+    const top = Math.max(12, Math.min(rowRect.top - 5, vh - flyH - 12));
+    flyEl.setAttribute("data-side", side);
+    flyEl.style.position = "fixed";
+    flyEl.style.left = Math.round(left) + "px";
+    flyEl.style.top = Math.round(top) + "px";
+  }
+
+  let sharedStore = null;
+  let activeLiveSession = null;
+
+  function getSharedStore() {
+    if (!sharedStore) {
+      sharedStore = createStore();
+      if (typeof window !== "undefined") {
+        if (Array.isArray(window.csgSyncedModels) && window.csgSyncedModels.length) {
+          sharedStore.syncFromAdapter(window.csgSyncedModels.map(function (m) {
+            const name = typeof m === "string" ? m : (m.id || m.modelName || m.name || m.label || "");
+            const disp = typeof m === "string" ? m : (m.label || m.displayName || m.name || name);
+            const prov = typeof m === "string" ? "antigravity" : (m.providerId || m.provider || "antigravity");
+            return { modelName: name, displayName: disp, providerId: prov, enabled: true };
+          }).filter(function (x) { return x.modelName; }));
+        }
+        window.addEventListener("csg:models-updated", function (ev) {
+          const list = (ev && ev.detail && (ev.detail.models || ev.detail)) || window.csgSyncedModels;
+          if (!Array.isArray(list) || !list.length) return;
+          sharedStore.syncFromAdapter(list.map(function (m) {
+            const name = typeof m === "string" ? m : (m.id || m.modelName || m.name || m.label || "");
+            const disp = typeof m === "string" ? m : (m.label || m.displayName || m.name || name);
+            const prov = typeof m === "string" ? "antigravity" : (m.providerId || m.provider || "antigravity");
+            return { modelName: name, displayName: disp, providerId: prov, enabled: true };
+          }).filter(function (x) { return x.modelName; }));
+        });
+      }
+    }
+    return sharedStore;
+  }
+
+  function resolveModelDisplay(snap, modelId) {
+    const builtin = BUILTIN_MODELS.find(function (b) { return b.id === modelId; });
+    if (builtin) {
+      const sub = builtin.isOrchestrator ? builtin.effortLabel : snap.effort;
+      return {
+        family: builtin.displayName,
+        variant: sub,
+        full: builtin.displayName + (sub ? " " + sub : ""),
+        familyId: builtin.familyId,
+        id: builtin.id
+      };
+    }
+    const custom = snap.detectedModels.find(function (m) { return m.modelName === modelId; });
+    if (custom) {
+      return {
+        family: custom.displayName,
+        variant: "",
+        full: custom.displayName,
+        familyId: custom.familyId,
+        id: custom.modelName
+      };
+    }
+    return { family: modelId || "Orchestrator", variant: "", full: modelId || "Orchestrator", familyId: "antigravity", id: modelId };
+  }
+
+  function applySelectionToTrigger(anchorEl, snap, modelId) {
+    if (!anchorEl || typeof document === "undefined") return;
+    const info = resolveModelDisplay(snap, modelId);
+    const leadingSvg = anchorEl.querySelector("svg");
+    if (leadingSvg) {
+      const tmp = document.createElement("span");
+      tmp.innerHTML = renderFamilyIconHtml(info.familyId);
+      const nextSvg = tmp.querySelector("svg");
+      if (nextSvg) leadingSvg.replaceWith(nextSvg);
+    }
+    const labelEl = anchorEl.querySelector('[data-testid="model-selector-trigger-label"]');
+    if (labelEl) {
+      labelEl.textContent = info.full;
+    } else {
+      const spans = anchorEl.querySelectorAll("span");
+      if (spans[0]) spans[0].textContent = info.family;
+      if (spans[1]) spans[1].textContent = info.variant;
+    }
+    anchorEl.setAttribute("aria-label", "Select model, current: " + info.full);
+    try {
+      if (typeof window !== "undefined" && window.localStorage) {
+        window.localStorage.setItem("csg_active_model", info.full);
+      }
+    } catch (_) {}
+    if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+      window.dispatchEvent(new CustomEvent("csg:model-selected", { detail: info }));
+    }
+  }
+
+  function closeLivePicker() {
+    if (!activeLiveSession) return;
+    const s = activeLiveSession;
+    activeLiveSession = null;
+    if (s.closeTimer) clearTimeout(s.closeTimer);
+    if (s.flyEl && s.flyEl.parentNode) s.flyEl.parentNode.removeChild(s.flyEl);
+    if (s.hostEl && s.hostEl.parentNode) s.hostEl.parentNode.removeChild(s.hostEl);
+    if (s.onDocClick) document.removeEventListener("mousedown", s.onDocClick, true);
+    if (s.onDocKey) document.removeEventListener("keydown", s.onDocKey, true);
+    if (s.onResize) window.removeEventListener("resize", s.onResize);
+    if (s.anchorEl) s.anchorEl.setAttribute("aria-expanded", "false");
+  }
+
+  function openLivePicker(anchorEl, opts) {
+    if (typeof document === "undefined") return null;
+    const wasSame = activeLiveSession && activeLiveSession.anchorEl === anchorEl;
+    closeLivePicker();
+    if (wasSame && !(opts && opts.forceOpen)) return null;
+
+    const store = (opts && opts.store) || getSharedStore();
+    const hostEl = document.createElement("div");
+    hostEl.className = "csg-modelpop-layer csg-modelpop-live";
+    hostEl.setAttribute("data-csg-modelpop-live", "1");
+
+    const session = {
+      anchorEl: anchorEl || null,
+      hostEl: hostEl,
+      flyEl: null,
+      flyKey: null,
+      closeTimer: null,
+      onDocClick: null,
+      onDocKey: null,
+      onResize: null
+    };
+    activeLiveSession = session;
+
+    function closeFlyout() {
+      if (session.closeTimer) {
+        clearTimeout(session.closeTimer);
+        session.closeTimer = null;
+      }
+      if (session.flyEl && session.flyEl.parentNode) {
+        session.flyEl.parentNode.removeChild(session.flyEl);
+      }
+      session.flyEl = null;
+      session.flyKey = null;
+    }
+
+    function scheduleFlyoutClose() {
+      if (session.closeTimer) clearTimeout(session.closeTimer);
+      session.closeTimer = setTimeout(closeFlyout, 180);
+    }
+
+    function cancelFlyoutClose() {
+      if (session.closeTimer) {
+        clearTimeout(session.closeTimer);
+        session.closeTimer = null;
+      }
+    }
+
+    function openFlyoutForRow(rowEl, panelEl) {
+      const stype = rowEl.getAttribute("data-submenu-type");
+      const gkey = rowEl.getAttribute("data-family-group") || rowEl.getAttribute("data-model-id") || "";
+      const flyKey = stype + ":" + gkey;
+      cancelFlyoutClose();
+      if (session.flyKey === flyKey && session.flyEl && session.flyEl.isConnected) return;
+      closeFlyout();
+
+      const snap = store.getState();
+      let html = "";
+      if (stype === "orchestrator") {
+        html = renderOrchestratorSubmenuHtml(snap);
+      } else if (stype === "effort") {
+        html = renderEffortSubmenuHtml(snap);
+      } else if (stype === "family") {
+        html = renderFamilySubmenuHtml(snap, gkey);
+      }
+      if (!html) return;
+
+      const wrap = document.createElement("div");
+      wrap.className = "csg-modelpop-layer csg-modelpop-live";
+      wrap.innerHTML = html;
+      const flyEl = wrap.firstElementChild;
+      if (!flyEl) return;
+      flyEl.classList.add("agy-effort-flyout", "csg-modelpop-live");
+      document.body.appendChild(flyEl);
+      positionFlyout(flyEl, rowEl, panelEl);
+      session.flyEl = flyEl;
+      session.flyKey = flyKey;
+
+      flyEl.addEventListener("mouseenter", cancelFlyoutClose);
+      flyEl.addEventListener("mouseleave", scheduleFlyoutClose);
+      flyEl.addEventListener("click", function (ev) {
+        const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+        if (!btn) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const eff = btn.getAttribute("data-effort");
+        const mid = btn.getAttribute("data-model-id");
+        if (eff) {
+          store.setEffort(eff);
+          const targetMid = rowEl.getAttribute("data-model-id");
+          if (targetMid) store.selectModel(targetMid);
+          applySelectionToTrigger(anchorEl, store.getState(), store.getState().selectedModelId);
+          closeLivePicker();
+          return;
+        }
+        if (mid) {
+          store.selectModel(mid);
+          applySelectionToTrigger(anchorEl, store.getState(), mid);
+          closeLivePicker();
+        }
+      });
+    }
+
+    function renderHost() {
+      const snap = store.getState();
+      hostEl.innerHTML = renderModelPickerHtml(snap);
+      const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
+      if (panelEl) {
+        positionPanelAboveTrigger(panelEl, anchorEl);
+        const rows = panelEl.querySelectorAll("[data-submenu-type]");
+        for (let i = 0; i < rows.length; i++) {
+          (function (rowEl) {
+            rowEl.addEventListener("mouseenter", function () { openFlyoutForRow(rowEl, panelEl); });
+            rowEl.addEventListener("focus", function () { openFlyoutForRow(rowEl, panelEl); });
+          })(rows[i]);
+        }
+        panelEl.addEventListener("mouseleave", scheduleFlyoutClose);
+        panelEl.addEventListener("mouseenter", cancelFlyoutClose);
+      }
+    }
+
+    hostEl.addEventListener("click", function (ev) {
+      const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+      if (!btn) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const action = btn.getAttribute("data-action");
+      if (action === "modelpop.lock.toggle") {
+        store.toggleModelLock();
+        renderHost();
+        return;
+      }
+      if (action === "modelpop.usage.open") {
+        closeLivePicker();
+        openViewUsage();
+        return;
+      }
+      if (action === "modelpop.custom.add") {
+        closeLivePicker();
+        store.openCustomPopup();
+        return;
+      }
+      if (action === "modelpop.quota.refresh") {
+        if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+          window.dispatchEvent(new CustomEvent("csg:modelpop:refresh-quota"));
+        }
+        return;
+      }
+      const stype = btn.getAttribute("data-submenu-type");
+      const mid = btn.getAttribute("data-model-id");
+      if (stype === "family") {
+        const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
+        openFlyoutForRow(btn, panelEl);
+        return;
+      }
+      if (mid) {
+        store.selectModel(mid);
+        applySelectionToTrigger(anchorEl, store.getState(), mid);
+        closeLivePicker();
+      }
+    });
+
+    document.body.appendChild(hostEl);
+    if (anchorEl) anchorEl.setAttribute("aria-expanded", "true");
+    renderHost();
+
+    session.onDocClick = function (ev) {
+      const t = ev.target;
+      if (hostEl.contains(t)) return;
+      if (session.flyEl && session.flyEl.contains(t)) return;
+      if (anchorEl && anchorEl.contains(t)) return;
+      closeLivePicker();
+    };
+    session.onDocKey = function (ev) {
+      if (ev.key === "Escape") closeLivePicker();
+    };
+    session.onResize = function () {
+      const panelEl = hostEl.querySelector('[data-testid="model-selector-panel"]');
+      if (panelEl) positionPanelAboveTrigger(panelEl, anchorEl);
+      closeFlyout();
+    };
+    document.addEventListener("mousedown", session.onDocClick, true);
+    document.addEventListener("keydown", session.onDocKey, true);
+    window.addEventListener("resize", session.onResize);
+    return session;
+  }
+
+  function bindLiveTrigger(triggerEl, opts) {
+    if (!triggerEl || triggerEl.dataset.csgModelpopBound === "1") return false;
+    triggerEl.dataset.csgModelpopBound = "1";
+    triggerEl.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openLivePicker(triggerEl, opts);
+    });
+    return true;
+  }
+
   return {
     ICON_METRICS: ICON_METRICS,
     UI_GLYPHS: UI_GLYPHS,
@@ -1023,16 +1570,29 @@
     CUSTOM_ACTIONS: CUSTOM_ACTIONS,
     CAPTURED_RECTS: CAPTURED_RECTS,
     MODEL_FAMILIES: MODEL_FAMILIES,
+    FAMILY_GROUP_META: FAMILY_GROUP_META,
+    FAMILY_GROUP_ORDER: FAMILY_GROUP_ORDER,
     PROVIDERS: PROVIDERS,
     BUILTIN_MODELS: BUILTIN_MODELS,
     EFFORT_LEVELS: EFFORT_LEVELS,
     EXEC_MODES: EXEC_MODES,
     ADAPTER_DETECTED_SEED: ADAPTER_DETECTED_SEED,
     classifyFamily: classifyFamily,
+    classifyModelGroupKey: classifyModelGroupKey,
+    groupCustomModels: groupCustomModels,
     getFamilyIcon: getFamilyIcon,
     renderFamilyIconHtml: renderFamilyIconHtml,
     createStore: createStore,
+    getSharedStore: getSharedStore,
+    openViewUsage: openViewUsage,
+    positionPanelAboveTrigger: positionPanelAboveTrigger,
+    positionFlyout: positionFlyout,
+    openLivePicker: openLivePicker,
+    closeLivePicker: closeLivePicker,
+    bindLiveTrigger: bindLiveTrigger,
     renderModelPickerHtml: renderModelPickerHtml,
+    renderOrchestratorSubmenuHtml: renderOrchestratorSubmenuHtml,
+    renderFamilySubmenuHtml: renderFamilySubmenuHtml,
     renderEffortSubmenuHtml: renderEffortSubmenuHtml,
     renderExecModeMenuHtml: renderExecModeMenuHtml,
     renderCustomPopupHtml: renderCustomPopupHtml,

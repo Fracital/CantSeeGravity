@@ -34,7 +34,7 @@ Verdicts: identical=43, differing=0, missing=0
 | kali | @ui-kali | 41 | 41 | 0 / 0 | 0 / 12 | 0 / 0 / 0 | 0 | identical |
 | mcp | @ui-mcp | 137 | 137 | 0 / 0 | 0 / 35 | 0 / 0 / 0 | 0 | identical |
 | menus | @ui-menus | 128 | 133 | 0 / 0 | 0 / 52 | 0 / 0 / 0 | 0 | identical |
-| modelpop | @ui-modelpop | 67 | 92 | 0 / 0 | 0 / 25 | 0 / 0 / 0 | 0.01 | identical |
+| modelpop | @ui-modelpop | 67 | 84 | 0 / 0 | 0 / 26 | 0 / 0 / 0 | 0.01 | identical |
 | mods | @ui-mods | 49 | 49 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
 | mods-port | @mods-port | 30 | 30 | 0 / 0 | 0 / 12 | 0 / 0 / 0 | 0 | identical |
 | motion | @ui-motion | 5 | 5 | 0 / 0 | 0 / 3 | 0 / 0 / 0 | 0 | identical |
@@ -50,7 +50,7 @@ Verdicts: identical=43, differing=0, missing=0
 | sidebar | @ui-sidebar | 101 | 101 | 0 / 0 | 0 / 30 | 0 / 0 / 0 | 0 | identical |
 | sidebar-port | @sidebar-port | 60 | 60 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0.01 | identical |
 | tabstrip-port | @tabstrip-port | 11 | 11 | 0 / 0 | 0 / 8 | 0 / 0 / 0 | 0 | identical |
-| terminal | @ui-terminal | 59 | 59 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 0.5 | identical |
+| terminal | @ui-terminal | 70 | 70 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 0.5 | identical |
 
 ## Per-Pair Mismatch Details
 

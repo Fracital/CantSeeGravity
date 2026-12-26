@@ -413,4 +413,39 @@ await new Promise((r) => setTimeout(r, 10));
 assert.deepEqual(ovIsoHandle.getArtifacts().map((a) => a.name), ["b.md"], "Stale conv-a fetch must not overwrite conv-b artifacts");
 ovIsoHandle.destroy();
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok");
+/* 13. Verify Wave 51 embedded #agy-sidebar-usage-section, toggleUsageSection(), and zero invented Workspace Files */
+const ovSrc = fs.readFileSync(path.join(__dirname, "overview_panel.js"), "utf8");
+assert.ok(!ovSrc.includes("Workspace Files"), "Must not contain invented Workspace Files markup");
+const ovUsageHtml = ovMod.renderOverviewPanelHtml({ open: true, usageOpen: true });
+assert.ok(ovUsageHtml.includes('id="agy-sidebar-usage-section"'));
+assert.ok(ovUsageHtml.includes('class="agy-sidebar-usage-collapse"'));
+assert.ok(ovUsageHtml.includes('data-agy-usage-host="right-sidebar"'));
+assert.ok(ovUsageHtml.indexOf('id="agy-sidebar-usage-section"') < ovUsageHtml.indexOf('data-testid="overview-panel-row-review"'));
+assert.equal(typeof globalThis.window.CSGOverviewPanel.toggleUsageSection, "function");
+assert.equal(typeof globalThis.window.CSGOverviewPanel.toggle, "function");
+
+/* 14. Verify Wave 51c Overview all-states parity: Customize menu, timer countdown, active goal ring, niche status summaries */
+const ovCustHtml = ovMod.renderOverviewPanelHtml({
+  open: true,
+  customizeOpen: true,
+  visibleSections: { plugins: false },
+  backgroundTasks: [{ id: "t1", label: "12s timer", kind: "timer", remaining_sec: 5, running: true }],
+  tasksExpanded: true,
+  goals: [{ id: "g1", text: "stop stopping and continue all work", active: true }],
+  goalsExpanded: true
+});
+assert.ok(ovCustHtml.includes('data-overview-customize-menu="true"'));
+assert.ok(!ovCustHtml.includes('data-testid="overview-panel-row-plugins"'), "Hidden section must not render");
+assert.ok(ovCustHtml.includes("12s timer"));
+assert.ok(ovCustHtml.includes("5s left"));
+assert.ok(ovCustHtml.includes("animate-spin"));
+assert.ok(ovCustHtml.includes("stop stopping and continue all work"));
+
+assert.equal(ovMod.formatNicheStatusSummary({ running_subagents_count: 4, active_goals_count: 1 }), "4 subagents running, 1 active goal");
+assert.equal(ovMod.formatNicheStatusSummary({ waiting_subagents_count: 3 }), "Waiting on 3 subagents");
+assert.equal(ovMod.formatNicheStatusSummary({ waiting_subagents_count: 2, active_goals_count: 1 }), "Waiting on 2 subagents, 1 active goal");
+assert.equal(ovMod.formatNicheStatusSummary({ active_goals_count: 1 }), "1 active goal");
+assert.equal(ovMod.formatNicheStatusSummary({ running_background_tasks_count: 2 }), "2 background tasks running");
+assert.equal(ovMod.formatNicheStatusSummary({}), "");
+
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok");

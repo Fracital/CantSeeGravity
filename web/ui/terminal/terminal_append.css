@@ -328,3 +328,89 @@
 .csg-term-hidden {
   display: none !important;
 }
+
+/* Verbatim floating Overview card open/close animation + embedded #agy-sidebar-usage-section collapse */
+[data-testid="overview-panel-host-gutter"].animate-overview-panel {
+  transition:
+    opacity 180ms ease,
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 220ms ease;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+  visibility: visible;
+}
+
+[data-testid="overview-panel-host-gutter"].animate-overview-panel[data-open="false"] {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+#agy-sidebar-usage-section {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 8px;
+}
+
+.agy-sidebar-usage-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+  transition:
+    grid-template-rows 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 180ms ease,
+    transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+#agy-sidebar-usage-section[data-open="true"] .agy-sidebar-usage-collapse {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.agy-sidebar-usage-inner {
+  overflow: hidden;
+  min-height: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--card) 85%, transparent);
+  margin: 4px 0 8px;
+  padding: 6px 8px;
+}
+
+.agy-sidebar-usage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 2px 4px;
+}
+
+.agy-sidebar-usage-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.agy-sidebar-usage-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.agy-sidebar-usage-refresh:hover {
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+  color: var(--foreground);
+}

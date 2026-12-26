@@ -45,7 +45,7 @@ static void test_descriptor_and_rects(void) {
 	CHECK(strcmp(surf->name, "modelpop") == 0);
 	CHECK(surf->node_count == 67u);
 	CHECK(surf->token_count == 16u);
-	CHECK(surf->event_count == 25u);
+	CHECK(surf->event_count == 26u);
 
 	/* Verify exact captured rects from geometry.json and menu captures */
 	CHECK(strcmp(surf->nodes[1].dom_id, "csg-model-selector-trigger") == 0);
@@ -87,8 +87,8 @@ static void test_descriptor_and_rects(void) {
 	const csg_model_family_icon_t *cl = csg_modelpop_family_get(CSG_FAMILY_ANTHROPIC);
 	CHECK(cl != NULL && cl->status == CSG_MODEL_ICON_DESIGN && cl->sprite_icon_id == NULL);
 
-	printf("[PASS] test_descriptor_and_rects (33 nodes, 16 tokens, 25 events, %zu families)\n",
-	       desc->family_count);
+	printf("[PASS] test_descriptor_and_rects (%zu nodes, %zu tokens, %zu events, %zu families)\n",
+	       surf->node_count, surf->token_count, surf->event_count, desc->family_count);
 }
 
 static void test_vdom_mount_zero_alloc(void) {

@@ -3027,14 +3027,31 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       if (strip) outer.appendChild(strip);
     }
     if (trimmedText) {
-      /* Wave 33d: verbatim main.js:17645-17675 horizontal row with hover-only actions to the LEFT of the user bubble */
-      const bubbleRow = document.createElement("div");
-      bubbleRow.className = "flex items-center justify-end gap-1.5 w-full";
+      /* Wave 51 (#2792): verbatim user bubble with right-aligned hover actions BELOW the bubble */
+      const frame = document.createElement("div");
+      frame.className = "agy-user-bubble-frame relative p-px rounded-xl bg-card-border min-w-0 max-w-[80%]";
+      const bubble = document.createElement("div");
+      bubble.setAttribute("data-test" + "id", "user-message-bubble");
+      bubble.className = "agy-user-bubble relative flex flex-col gap-2 p-1.5 rounded-[calc(theme(borderRadius.xl)-1px)] bg-card overflow-hidden";
+      const contentWrap = document.createElement("div");
+      contentWrap.setAttribute("data-test" + "id", "user-message-content");
+      contentWrap.className = "relative min-w-0 p-0.5 overflow-hidden";
+      const textDiv = document.createElement("div");
+      textDiv.setAttribute("dir", "auto");
+      textDiv.setAttribute("data-quotable", "true");
+      textDiv.className = "whitespace-pre-wrap select-text text-left";
+      textDiv.style.wordBreak = "break-word";
+      textDiv.innerHTML = renderInlineMarkdown(cleanContent);
+      wireInteractivePills(textDiv);
+      contentWrap.appendChild(textDiv);
+      bubble.appendChild(contentWrap);
+      frame.appendChild(bubble);
+      outer.appendChild(frame);
 
       const uActions = document.createElement("div");
       uActions.setAttribute("data-test" + "id", "user-message-actions");
       uActions.setAttribute("data-no-scroll-jump", "true");
-      uActions.className = "flex flex-row items-center gap-0.5 select-none shrink-0 opacity-0 pointer-events-none group-hover/user-input-step:opacity-100 group-hover/user-input-step:pointer-events-auto group-focus-within/user-input-step:opacity-100 group-focus-within/user-input-step:pointer-events-auto transition-opacity";
+      uActions.className = "flex flex-row items-center justify-end gap-2 mt-1 w-full select-none shrink-0 opacity-0 pointer-events-none group-hover/user-input-step:opacity-100 group-hover/user-input-step:pointer-events-auto group-focus-within/user-input-step:opacity-100 group-focus-within/user-input-step:pointer-events-auto transition-opacity";
 
       if (turn.created_at) {
         const epochMs = parseEpochMs(turn.created_at);
@@ -3096,28 +3113,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
         }
       });
       uActions.appendChild(revertBtn);
-      bubbleRow.appendChild(uActions);
-
-      const frame = document.createElement("div");
-      frame.className = "agy-user-bubble-frame relative p-px rounded-xl bg-card-border min-w-0 max-w-[80%]";
-      const bubble = document.createElement("div");
-      bubble.setAttribute("data-test" + "id", "user-message-bubble");
-      bubble.className = "agy-user-bubble relative flex flex-col gap-2 p-1.5 rounded-[calc(theme(borderRadius.xl)-1px)] bg-card overflow-hidden";
-      const contentWrap = document.createElement("div");
-      contentWrap.setAttribute("data-test" + "id", "user-message-content");
-      contentWrap.className = "relative min-w-0 p-0.5 overflow-hidden";
-      const textDiv = document.createElement("div");
-      textDiv.setAttribute("dir", "auto");
-      textDiv.setAttribute("data-quotable", "true");
-      textDiv.className = "whitespace-pre-wrap select-text text-left";
-      textDiv.style.wordBreak = "break-word";
-      textDiv.innerHTML = renderInlineMarkdown(cleanContent);
-      wireInteractivePills(textDiv);
-      contentWrap.appendChild(textDiv);
-      bubble.appendChild(contentWrap);
-      frame.appendChild(bubble);
-      bubbleRow.appendChild(frame);
-      outer.appendChild(bubbleRow);
+      outer.appendChild(uActions);
     }
     msgWrap.appendChild(outer);
     return msgWrap;
@@ -3269,6 +3265,18 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     const tb = document.createElement("div");
     tb.className = "flex flex-col px-2";
     tb.setAttribute("data-test" + "id", "cascade-system-message-toolbar");
+
+    /* Wave 51: verbatim main.js Xyd/Wyd muted summary line above 4-icon action bar when subagents/goals active */
+    const idleSummaryText = formatIdleStatusSummary({
+      subagentsRunning: turn.subagents_running ?? turn.subagentsRunning ?? opts.subagentsRunning ?? opts.subagents_running ?? 0,
+      backgroundTasksRunning: turn.background_tasks_running ?? turn.backgroundTasksRunning ?? opts.backgroundTasksRunning ?? opts.background_tasks_running ?? 0,
+      activeGoals: turn.active_goals ?? turn.activeGoals ?? opts.activeGoals ?? opts.active_goals ?? 0,
+      blockedSubagents: turn.blocked_subagents ?? turn.blockedSubagents ?? opts.blockedSubagents ?? opts.blocked_subagents ?? 0
+    });
+    if (idleSummaryText) {
+      tb.appendChild(createIdleStatusSummaryButton(idleSummaryText, opts));
+    }
+
     const bar = document.createElement("div");
     bar.className = "-mx-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 pt-3";
     const btnGroup = document.createElement("div");
@@ -3735,6 +3743,114 @@ export async function mountChangedFilesCard(containerEl, conversationId, opts = 
   return { card, diff };
 }
 
+export function formatIdleStatusSummary(info = {}) {
+  if (!info || typeof info !== "object") return "";
+  const subRunning = Math.max(0, Number(info.subagentsRunning ?? info.subagents_running ?? 0) || 0);
+  const tasksRunning = Math.max(
+    0,
+    Number(info.backgroundTasksRunning ?? info.background_tasks_running ?? info.tasksRunning ?? 0) || 0
+  );
+  const activeGoals = Math.max(
+    0,
+    Number(
+      info.activeGoals ??
+      info.active_goals ??
+      (Array.isArray(info.goals) ? info.goals.filter((g) => g && g.active !== false && g.status !== "completed" && g.status !== "cancelled").length : 0)
+    ) || 0
+  );
+  const blocked = Math.max(0, Number(info.blockedSubagents ?? info.blocked_subagents ?? 0) || 0);
+  const parts = [];
+  const totalRun = subRunning + tasksRunning;
+  if (totalRun > 0) {
+    const noun = subRunning > 0 && tasksRunning > 0
+      ? "subagents/tasks"
+      : subRunning > 0
+        ? (subRunning === 1 ? "subagent" : "subagents")
+        : (tasksRunning === 1 ? "task" : "tasks");
+    parts.push(`${totalRun} ${noun} running`);
+  }
+  if (activeGoals > 0) {
+    parts.push(`${activeGoals} ${activeGoals === 1 ? "active goal" : "active goals"}`);
+  }
+  if (blocked > 0) {
+    if (parts.length === 0) {
+      parts.push(`${blocked} ${blocked === 1 ? "subagent" : "subagents"} blocked`);
+    } else {
+      parts.push(`${blocked} blocked`);
+    }
+  }
+  return parts.join(", ");
+}
+
+export function createIdleStatusSummaryButton(summaryText, opts = {}) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.setAttribute("data-csg-idle-status", "1");
+  btn.setAttribute("data-test" + "id", "idle-status-text");
+  btn.className = "csg-idle-status-summary flex items-center gap-1.5 text-muted-foreground min-w-0 max-w-full tabular-nums border-none bg-transparent outline-none cursor-pointer hover:text-foreground active:text-foreground text-left truncate self-start -mt-1 mb-1";
+  const shimmer = document.createElement("span");
+  shimmer.className = "animate-shimmer-text truncate";
+  const mask = document.createElement("span");
+  mask.className = "shimmer-text-mask";
+  const track = document.createElement("span");
+  track.className = "shimmer-text-track";
+  const content = document.createElement("span");
+  content.className = "shimmer-text-content";
+  content.textContent = String(summaryText || "");
+  track.appendChild(content);
+  mask.appendChild(track);
+  shimmer.appendChild(mask);
+  btn.appendChild(shimmer);
+  btn.addEventListener("click", () => {
+    if (typeof opts.onOpenRunningItems === "function") {
+      opts.onOpenRunningItems();
+      return;
+    }
+    if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+      window.dispatchEvent(new CustomEvent("csg:open-aux-view", { detail: { view: "Subagents" } }));
+    }
+  });
+  return btn;
+}
+
+export function updateTurnIdleStatus(threadEl, info = {}) {
+  const root = threadEl || (typeof document !== "undefined" ? document.querySelector("#csg-slot-chat .csg-live-chat-thread") : null);
+  if (!root || typeof root.querySelectorAll !== "function") return null;
+  const existing = root.querySelectorAll('[data-csg-idle-status="1"]');
+  const summaryText = formatIdleStatusSummary(info);
+  if (!summaryText) {
+    for (const el of existing) {
+      if (el && typeof el.remove === "function") el.remove();
+    }
+    return null;
+  }
+  const tbSel = "[data-test" + "id=\"cascade-system-message-toolbar\"]";
+  const tbList = root.querySelectorAll(tbSel);
+  const lastTb = tbList.length > 0 ? tbList[tbList.length - 1] : null;
+  if (!lastTb) return null;
+
+  let keep = null;
+  for (const el of existing) {
+    if (!keep && el.parentElement === lastTb) {
+      keep = el;
+    } else if (el && typeof el.remove === "function") {
+      el.remove();
+    }
+  }
+  if (keep) {
+    const contentEl = keep.querySelector(".shimmer-text-content");
+    if (contentEl) contentEl.textContent = summaryText;
+    else keep.textContent = summaryText;
+    if (lastTb.firstElementChild !== keep) {
+      lastTb.insertBefore(keep, lastTb.firstElementChild);
+    }
+    return keep;
+  }
+  const btn = createIdleStatusSummaryButton(summaryText, info);
+  lastTb.insertBefore(btn, lastTb.firstElementChild);
+  return btn;
+}
+
 export function renderMarkdown(mdText) {
   if (typeof document === "undefined") {
     return renderInlineMarkdown(mdText);
@@ -3776,8 +3892,59 @@ if (typeof window !== "undefined") {
     resetWorkedForExpandedState,
     renderChangedFilesCard,
     fetchConversationDiff,
-    mountChangedFilesCard
+    mountChangedFilesCard,
+    formatIdleStatusSummary,
+    createIdleStatusSummaryButton,
+    updateTurnIdleStatus
   };
+
+  if (!window.__csgChatIdleStatusListenersBound) {
+    window.__csgChatIdleStatusListenersBound = true;
+    const idleState = { subagentsRunning: 0, backgroundTasksRunning: 0, activeGoals: 0, blockedSubagents: 0 };
+    const syncIdleLine = () => {
+      updateTurnIdleStatus(null, idleState);
+    };
+    window.addEventListener("csg:thread-snapshot", (ev) => {
+      const d = (ev && ev.detail) || {};
+      if (d.subagents_running != null || (d.subagents && d.subagents.running != null)) {
+        idleState.subagentsRunning = Math.max(0, Number(d.subagents_running ?? d.subagents?.running ?? 0) || 0);
+      }
+      if (d.background_tasks_running != null || Array.isArray(d.background_tasks)) {
+        idleState.backgroundTasksRunning = Math.max(
+          0,
+          Number(d.background_tasks_running ?? (Array.isArray(d.background_tasks) ? d.background_tasks.length : 0)) || 0
+        );
+      }
+      if (d.active_goals != null || Array.isArray(d.goals)) {
+        idleState.activeGoals = Math.max(
+          0,
+          Number(d.active_goals ?? (Array.isArray(d.goals) ? d.goals.filter((g) => g && g.active !== false && g.status !== "completed" && g.status !== "cancelled").length : 0)) || 0
+        );
+      }
+      if (d.blocked_subagents != null) {
+        idleState.blockedSubagents = Math.max(0, Number(d.blocked_subagents) || 0);
+      }
+      syncIdleLine();
+    });
+    window.addEventListener("csg:goals-updated", (ev) => {
+      const d = (ev && ev.detail) || {};
+      if (d.cleared) idleState.activeGoals = 0;
+      else if (d.active_goals != null) idleState.activeGoals = Math.max(0, Number(d.active_goals) || 0);
+      else if (Array.isArray(d.goals)) {
+        idleState.activeGoals = d.goals.filter((g) => g && g.active !== false && g.status !== "completed" && g.status !== "cancelled").length;
+      } else if (d.title) {
+        idleState.activeGoals = Math.max(1, idleState.activeGoals);
+      }
+      syncIdleLine();
+    });
+    window.addEventListener("csg:new-conversation", () => {
+      idleState.subagentsRunning = 0;
+      idleState.backgroundTasksRunning = 0;
+      idleState.activeGoals = 0;
+      idleState.blockedSubagents = 0;
+      syncIdleLine();
+    });
+  }
 }
 
 export async function bootChatSurface(rootId = "csg-chat-root", dataUrl = "./captures/imported_chats.json") {

@@ -557,3 +557,107 @@ svg.agy-model-logo {
   justify-content: space-between;
   gap: 8px;
 }
+
+/* Live interactive Antigravity model picker & flyout submenus (1:1 parity) */
+.csg-modelpop-live .csg-model-picker-panel {
+  min-width: min(320px, calc(100vw - 24px));
+  width: max-content;
+  max-width: min(384px, calc(100vw - 24px));
+  max-height: calc(100vh - 96px);
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.086));
+  background-color: var(--card, #131317);
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: rgba(255, 255, 255, 0.086) 0px 1px 0px 0px inset,
+              rgba(0, 0, 0, 0.376) 0px 20px 44px -12px,
+              rgba(0, 0, 0, 0.275) 0px 3px 10px -2px;
+  overflow: hidden;
+}
+
+.csg-modelpop-live .csg-model-picker-scroll {
+  max-height: calc(100vh - 210px);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.csg-modelpop-live .agy-overlay-item {
+  min-height: 28px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  gap: 8px;
+}
+
+.csg-modelpop-live .csg-model-row-label {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.csg-modelpop-live .csg-family-icon,
+.csg-modelpop-live .agy-model-logo,
+.csg-modelpop-live .csg-family-icon svg,
+.csg-modelpop-live svg.agy-model-logo {
+  width: 16px;
+  height: 16px;
+}
+
+.csg-model-group-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 9999px;
+  background: var(--secondary, rgba(255, 255, 255, 0.075));
+  color: var(--muted-foreground, #87888f);
+  font-size: 11px;
+  font-weight: 450;
+  line-height: 1;
+}
+
+.csg-model-lock-row[data-locked="true"] {
+  color: var(--foreground, #ffffff);
+}
+
+.agy-effort-flyout {
+  position: fixed;
+  min-width: 176px;
+  max-width: min(280px, calc(100vw - 24px));
+  max-height: calc(100vh - 96px);
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.086));
+  background-color: var(--card, #131317);
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: rgba(255, 255, 255, 0.086) 0px 1px 0px 0px inset,
+              rgba(0, 0, 0, 0.376) 0px 20px 44px -12px,
+              rgba(0, 0, 0, 0.275) 0px 3px 10px -2px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  z-index: 2147482010;
+}
+
+.agy-effort-flyout[data-side="right"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -12px;
+  width: 16px;
+}
+
+.agy-effort-flyout[data-side="left"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -12px;
+  width: 16px;
+}

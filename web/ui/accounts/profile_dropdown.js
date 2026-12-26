@@ -385,6 +385,16 @@
     clockBtn.addEventListener("click", (ev) => {
       ev.preventDefault();
       ev.stopImmediatePropagation();
+      if (window.CSGOverviewPanel && typeof window.CSGOverviewPanel.toggleUsageSection === "function") {
+        pop.hidden = true;
+        const isOpen = window.CSGOverviewPanel.toggleUsageSection();
+        clockBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+        clockBtn.setAttribute("aria-pressed", isOpen ? "true" : "false");
+        if (window.CSGUsagePanel && typeof window.CSGUsagePanel.refresh === "function") {
+          void window.CSGUsagePanel.refresh(false);
+        }
+        return;
+      }
       const willOpen = pop.hidden;
       pop.hidden = !willOpen;
       clockBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
@@ -539,11 +549,26 @@
 
     function positionSubmenu(wrap, sub) {
       if (!wrap || !sub) return;
-      const vw = document.documentElement.clientWidth || window.innerWidth;
-      const r = wrap.getBoundingClientRect();
-      const subW = Math.max(216, Math.round(sub.getBoundingClientRect().width || 216));
-      const side = (r.right + subW + 12 > vw && r.left >= subW + 12) ? "left" : "right";
+      const vw = window.innerWidth || document.documentElement.clientWidth;
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      const margin = 8;
+      sub.style.maxHeight = "calc(100vh - 16px)";
+      sub.style.overflowY = "auto";
+      sub.style.top = "-6px";
+      const rect = wrap.getBoundingClientRect();
+      const flyRect = sub.getBoundingClientRect();
+      const flyW = Math.max(216, Math.round(flyRect.width || 216));
+      const flyH = Math.round(flyRect.height || 0);
+      const rightSpace = vw - rect.right - 6 - margin;
+      const leftSpace = rect.left - 6 - margin;
+      const side = (rect.right + 6 + flyW > vw - margin && leftSpace >= Math.min(flyW, rightSpace))
+        ? "left"
+        : "right";
       sub.setAttribute("data-side", side);
+      const desiredTop = rect.top - 6;
+      const maxTop = Math.max(margin, vh - flyH - margin);
+      const clampedTop = Math.max(margin, Math.min(desiredTop, maxTop));
+      sub.style.top = Math.round(clampedTop - rect.top) + "px";
     }
 
     function makeSimpleRow(label, onClick, testId, check) {
@@ -957,23 +982,44 @@
     }
 
     function positionMenu() {
-      const vw = document.documentElement.clientWidth || window.innerWidth;
-      const vh = document.documentElement.clientHeight || window.innerHeight;
+      const vw = window.innerWidth || document.documentElement.clientWidth;
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      const margin = 8;
       const rect = trigger.getBoundingClientRect();
-      const menuW = Math.max(248, Math.round(menu.getBoundingClientRect().width || 248));
-      const left = Math.max(8, Math.min(Math.round(rect.left), Math.max(8, vw - menuW - 8)));
-      const bottom = Math.max(52, Math.min(Math.round(vh - rect.top + 6), Math.max(52, vh - 120)));
+      const flyRect = menu.getBoundingClientRect();
+      const menuW = Math.max(248, Math.round(flyRect.width || 248));
+      const menuH = Math.round(flyRect.height || 364);
+      let left = Math.round(rect.left);
+      if (left + menuW > vw - margin) {
+        left = Math.round(rect.right - menuW);
+      }
+      left = Math.max(margin, Math.min(left, Math.max(margin, vw - menuW - margin)));
+      const desiredTop = Math.round(rect.top - menuH - 6);
+      const maxTop = Math.max(margin, vh - menuH - margin);
+      const top = Math.max(margin, Math.min(desiredTop, maxTop));
       menu.style.position = "fixed";
       menu.style.left = left + "px";
-      menu.style.bottom = bottom + "px";
-      menu.style.top = "auto";
-      menu.style.maxHeight = Math.max(160, vh - bottom - 12) + "px";
-      const subSide = (left + menuW + 346 > vw && left >= 220) ? "left" : "right";
+      menu.style.top = top + "px";
+      menu.style.bottom = "auto";
+      menu.style.maxHeight = "calc(100vh - 16px)";
+      menu.style.overflowY = (menu.scrollHeight > vh - margin * 2) ? "auto" : "visible";
+      const subSide = (left + menuW + 346 > vw - margin && left >= 220) ? "left" : "right";
       const subs = menu.querySelectorAll(".agy-menu-submenu");
       for (const s of subs) {
         s.setAttribute("data-side", subSide);
       }
+      if (openSubmenuKey) {
+        const activeWrap = menu.querySelector('.agy-menu-item-wrap[data-open="1"]');
+        const activeSub = activeWrap ? activeWrap.querySelector(".agy-menu-submenu") : null;
+        if (activeWrap && activeSub) positionSubmenu(activeWrap, activeSub);
+      }
     }
+
+    const reclampOnViewportChange = () => {
+      if (!menu.hidden) positionMenu();
+    };
+    window.addEventListener("resize", reclampOnViewportChange);
+    window.addEventListener("scroll", reclampOnViewportChange, true);
 
     function openMenu() {
       renderMenu();

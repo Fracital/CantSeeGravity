@@ -44,7 +44,8 @@ enum {
 	EV_EXEC_TURBO          = 621,
 	EV_API_KEY_SUBMIT      = 622,
 	EV_POPUP_CLOSE         = 623,
-	EV_SETTINGS_SYNC       = 624
+	EV_SETTINGS_SYNC       = 624,
+	EV_MODEL_LOCK_TOGGLE   = 625
 };
 
 static bool contains_ci(const char *haystack, const char *needle) {
@@ -575,7 +576,7 @@ static const csg_uikit_node_t k_modelpop_nodes[] = {
 	{ 639u, 605u, "button", "model-selector-orchestrator", "agy-overlay-item", NULL, 695.0f, 745.0f, 344.0f, 24.0f, 0u, 0u },
 	{ 640u, 605u, "span", "model-selector-icon", "csg-family-icon agy-model-logo", NULL, 703.0f, 725.0f, 14.0f, 14.0f, 0u, 0u },
 	{ 641u, 605u, "span", "model-selector-row-label", "csg-model-row-label", NULL, 723.0f, 723.0f, 77.77f, 18.0f, 0u, 0u },
-	{ 642u, 605u, "button", "model-selector-custom-item", "agy-overlay-item", NULL, 695.0f, 881.0f, 344.0f, 24.0f, 0u, 0u },
+	{ 642u, 605u, "button", "model-selector-custom-item", "agy-overlay-item", NULL, 695.0f, 854.0f, 344.0f, 24.0f, 0u, 0u },
 	{ 643u, 602u, "button", "model-selector-view-usage", "agy-overlay-item", NULL, 695.0f, 857.0f, 344.0f, 24.0f, 0u, 0u },
 	{ 644u, 602u, "button", "model-selector-add-custom-model", "agy-overlay-item", NULL, 695.0f, 883.0f, 344.0f, 24.0f, 0u, 0u },
 	{ 645u, 600u, "div", "model-selector-effort-group", "agy-overlay surface-glass", NULL, 1048.0f, 720.0f, 176.0f, 124.0f, 0u, 0u },
@@ -651,7 +652,8 @@ static const csg_uikit_event_binding_t k_modelpop_events[] = {
 	{ EV_EXEC_TURBO,          "click",   "modelpop.exec.turbo" },
 	{ EV_API_KEY_SUBMIT,      "submit",  "modelpop.apikey.save" },
 	{ EV_POPUP_CLOSE,         "click",   "modelpop.popup.close" },
-	{ EV_SETTINGS_SYNC,       "csg:settings:models-sync", "modelpop.settings.sync" }
+	{ EV_SETTINGS_SYNC,       "csg:settings:models-sync", "modelpop.settings.sync" },
+	{ EV_MODEL_LOCK_TOGGLE,   "click",   "modelpop.lock.toggle" }
 };
 
 static const csg_uikit_surface_t k_modelpop_surface = {

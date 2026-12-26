@@ -28,7 +28,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 44,
+        "js_listener_count": 46,
         "matched": 28
       },
       "token_diff": {
@@ -1279,7 +1279,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 58,
+        "js_listener_count": 78,
         "matched": 13
       },
       "token_diff": {
@@ -2008,7 +2008,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 60,
+        "js_listener_count": 61,
         "matched": 14
       },
       "token_diff": {
@@ -6036,10 +6036,10 @@
       "js_dir": "web/ui/modelpop",
       "js_entry": "web/ui/modelpop/index.html",
       "c_node_count": 67,
-      "js_node_count": 92,
+      "js_node_count": 84,
       "c_token_count": 16,
       "js_token_count": 21,
-      "c_event_count": 25,
+      "c_event_count": 26,
       "node_diff": {
         "c_only": [],
         "js_only": [],
@@ -6047,8 +6047,8 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 6,
-        "matched": 25
+        "js_listener_count": 19,
+        "matched": 26
       },
       "token_diff": {
         "c_only_vs_js": [],
@@ -6060,7 +6060,7 @@
         "worst_delta": 0.01,
         "worst_node": {
           "dom_id": "csg-model-selector-trigger",
-          "c_loc": "src/uikit/modelpop/csg_uikit_modelpop.c:359",
+          "c_loc": "src/uikit/modelpop/csg_uikit_modelpop.c:360",
           "c_rect": [
             690,
             916,
@@ -6084,7 +6084,7 @@
         "top_deltas": [
           {
             "dom_id": "csg-model-selector-trigger",
-            "c_loc": "src/uikit/modelpop/csg_uikit_modelpop.c:359",
+            "c_loc": "src/uikit/modelpop/csg_uikit_modelpop.c:360",
             "c_rect": [
               690,
               916,
@@ -6107,7 +6107,7 @@
           },
           {
             "dom_id": "csg-exec-mode-trigger",
-            "c_loc": "src/uikit/modelpop/csg_uikit_modelpop.c:489",
+            "c_loc": "src/uikit/modelpop/csg_uikit_modelpop.c:490",
             "c_rect": [
               1307.3,
               916,
@@ -6130,7 +6130,7 @@
           },
           {
             "dom_id": "model-selector-trigger-label",
-            "c_loc": "src/uikit/modelpop/csg_uikit_modelpop.c:569",
+            "c_loc": "src/uikit/modelpop/csg_uikit_modelpop.c:570",
             "c_rect": [
               690,
               916,
@@ -6153,7 +6153,7 @@
           },
           {
             "dom_id": "csg-modelpop-root",
-            "c_loc": "src/uikit/modelpop/csg_uikit_modelpop.c:353",
+            "c_loc": "src/uikit/modelpop/csg_uikit_modelpop.c:354",
             "c_rect": [
               0,
               0,
@@ -6176,7 +6176,7 @@
           },
           {
             "dom_id": "csg-model-selector-panel",
-            "c_loc": "src/uikit/modelpop/csg_uikit_modelpop.c:367",
+            "c_loc": "src/uikit/modelpop/csg_uikit_modelpop.c:368",
             "c_rect": [
               690,
               690,
@@ -6199,7 +6199,7 @@
           },
           {
             "dom_id": "csg-model-selector-header",
-            "c_loc": "src/uikit/modelpop/csg_uikit_modelpop.c:374",
+            "c_loc": "src/uikit/modelpop/csg_uikit_modelpop.c:375",
             "c_rect": [
               695,
               695,
@@ -6222,7 +6222,7 @@
           },
           {
             "dom_id": "csg-model-selector-refresh",
-            "c_loc": "src/uikit/modelpop/csg_uikit_modelpop.c:381",
+            "c_loc": "src/uikit/modelpop/csg_uikit_modelpop.c:382",
             "c_rect": [
               1011,
               695,
@@ -6245,7 +6245,7 @@
           },
           {
             "dom_id": "csg-model-selector-scroll",
-            "c_loc": "src/uikit/modelpop/csg_uikit_modelpop.c:388",
+            "c_loc": "src/uikit/modelpop/csg_uikit_modelpop.c:389",
             "c_rect": [
               695,
               720,
@@ -9551,19 +9551,19 @@
       "c_file": "src/uikit/terminal/csg_uikit_terminal.c",
       "js_dir": "web/ui/terminal",
       "js_entry": "web/ui/terminal/index.html",
-      "c_node_count": 59,
-      "js_node_count": 59,
+      "c_node_count": 70,
+      "js_node_count": 70,
       "c_token_count": 21,
       "js_token_count": 394,
       "c_event_count": 14,
       "node_diff": {
         "c_only": [],
         "js_only": [],
-        "matched": 59
+        "matched": 70
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 58,
+        "js_listener_count": 81,
         "matched": 14
       },
       "token_diff": {

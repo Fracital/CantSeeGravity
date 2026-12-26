@@ -113,7 +113,20 @@ enum {
 	CSG_TERM_NODE_BTN_KILL           = 58, /* bottom-terminal-panel-menu-kill */
 	CSG_TERM_NODE_SIDEBAR_SPLIT_0    = 59, /* bottom-terminal-panel-split-0 */
 	CSG_TERM_NODE_SIDEBAR_KILL_0     = 60, /* bottom-terminal-panel-kill-0 */
-	CSG_TERM_NODE_EMPTY_STATE        = 61  /* bottom-terminal-panel-empty */
+	CSG_TERM_NODE_EMPTY_STATE        = 61, /* bottom-terminal-panel-empty */
+	/* Wave 51 embedded Usage collapse inside floating Overview card */
+	CSG_TERM_NODE_OV_USAGE_SECTION   = 62, /* agy-sidebar-usage-section */
+	/* Wave 51 Hotbox sidecar SVG/style nodes (hotbox_panel.js) */
+	CSG_TERM_NODE_HB_JB_CONE         = 63, /* hb-jb-cone */
+	CSG_TERM_NODE_HB_JB_FILTER       = 64, /* hb-jb-filter */
+	CSG_TERM_NODE_HB_JB_EMBER        = 65, /* hb-jb-ember */
+	CSG_TERM_NODE_HB_STYLES          = 66, /* csg-hotbox-styles */
+	CSG_TERM_NODE_HB_EMBER_GLOW      = 67, /* hb-ember-glow */
+	CSG_TERM_NODE_HB_ARC_LEFT        = 68, /* hb-arc-left */
+	CSG_TERM_NODE_HB_ARC_RIGHT       = 69, /* hb-arc-right */
+	CSG_TERM_NODE_HB_ARROW           = 70, /* hb-arrow */
+	CSG_TERM_NODE_HB_ARROW_ACTIVE    = 71, /* hb-arrow-active */
+	CSG_TERM_NODE_HB_ARROW_SPURT     = 72  /* hb-arrow-spurt */
 };
 
 /* Event handler IDs (5001..5016 reserved for terminal surface) */

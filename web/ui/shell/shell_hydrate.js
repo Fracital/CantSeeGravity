@@ -20,8 +20,10 @@ const SHELL_EVENTS = {
   sshSwitchToThisComputer: 1011,
 };
 
-/* Module-scoped aux tab switcher shared by hydrateShell() and setupShellDropdownsAndProjects() (#2304 item 1) */
+/* Module-scoped aux tab & floating overview helpers shared across shell closures (#2304, #2774) */
 let openAuxTabByKind = null;
+let toggleFloatingOverviewCard = null;
+let toggleFloatingOverviewUsage = null;
 
 function notifyCore(eventId, detail = "") {
   const rt = window.csgRuntime;
@@ -2012,36 +2014,24 @@ function setupShellDropdownsAndProjects() {
   const editTitleBtn = document.getElementById("titlebar-edit-button");
   if (editTitleBtn) {
     editTitleBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
       ev.stopPropagation();
-      const prompt = document.getElementById("csg-shell-prompt");
-      if (!prompt) return;
-      const prefix = "/blunt-rotation ";
-      if ("value" in prompt && prompt.tagName !== "DIV") {
-        prompt.value = prefix;
-        if (typeof prompt.setSelectionRange === "function") prompt.setSelectionRange(prefix.length, prefix.length);
-      } else {
-        prompt.textContent = prefix;
-        try {
-          const sel = window.getSelection();
-          if (sel) {
-            const range = document.createRange();
-            range.selectNodeContents(prompt);
-            range.collapse(false);
-            sel.removeAllRanges();
-            sel.addRange(range);
-          }
-        } catch (_) {}
+      if (typeof openAuxTabByKind === "function") {
+        openAuxTabByKind("Hotbox", "Hotbox");
       }
-      prompt.dispatchEvent(new Event("input", { bubbles: true }));
-      prompt.focus();
     });
   }
 
   const historyTitleBtn = document.getElementById("titlebar-history-button");
   if (historyTitleBtn) {
     historyTitleBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
       ev.stopPropagation();
-      window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "usage" } }));
+      if (typeof toggleFloatingOverviewUsage === "function") {
+        toggleFloatingOverviewUsage();
+      } else if (window.CSGOverviewPanel && typeof window.CSGOverviewPanel.toggleUsageSection === "function") {
+        window.CSGOverviewPanel.toggleUsageSection();
+      }
     });
   }
 
@@ -2791,10 +2781,10 @@ function setupShellDropdownsAndProjects() {
     const proj = escapeChatHtml(cleanProj);
     const title = escapeChatHtml(convTitle || cleanProj || "Conversation");
     slot.innerHTML =
-      `<div class="flex items-center gap-1.5 pl-3 text-xs leading-5 truncate select-none">` +
-      `<span data-testid="breadcrumb-segment" style="color:var(--agy-theme-link,#ea7873);font-weight:500;">${proj}</span>` +
+      `<div class="flex items-center gap-1.5 pl-3 text-sm font-normal leading-5 truncate select-none">` +
+      `<span data-testid="breadcrumb-segment" style="color:var(--agy-theme-link,#ea7873);font-weight:400;">${proj}</span>` +
       `<span class="text-muted-foreground">/</span>` +
-      `<span data-testid="breadcrumb-segment" class="text-foreground truncate">${title}</span></div>`;
+      `<span data-testid="breadcrumb-segment" class="text-foreground font-normal truncate">${title}</span></div>`;
   };
 
   let timelineScrollBound = false;
@@ -3238,6 +3228,7 @@ function setupShellDropdownsAndProjects() {
   };
 
   const updateChatStatusPill = (status, opts = {}) => {
+    const prevCoordRunning = activeCoordRunning;
     const running =
       opts.isRunning === true ||
       String(status || "").toLowerCase() === "running" ||
@@ -3257,6 +3248,9 @@ function setupShellDropdownsAndProjects() {
       activeStatusStartedAt = 0;
       activeStatusStepKey = "";
       activeStatusLabelText = "Working";
+      if (prevCoordRunning && window.CSGQueuedMessages && typeof window.CSGQueuedMessages.flushNext === "function") {
+        window.CSGQueuedMessages.flushNext(activeConversationId || "default");
+      }
       return;
     }
 
@@ -3987,124 +3981,147 @@ function setupShellDropdownsAndProjects() {
       }
     }
 
-    const thread = ensureChatThreadContainer();
-    const userBubble = appendChatTurn(thread, "user", text || "(attached files)");
-    if (userBubble && attsSnapshot.length) {
-      const attWrap = document.createElement("div");
-      attWrap.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;";
-      for (const att of attsSnapshot) {
-        if (att.dataUrl && att.mime.startsWith("image/")) {
-          const img = document.createElement("img");
-          img.src = att.dataUrl;
-          img.alt = att.filename;
-          img.className = "csg-att-thumb";
-          img.style.cssText = "max-height:180px;border-radius:10px;display:block;";
-          attWrap.appendChild(img);
-        } else {
-          const chip = document.createElement("span");
-          chip.className = "csg-att-chip";
-          chip.textContent = att.filename;
-          chip.style.cssText = "padding:3px 8px;border-radius:6px;background:rgba(255,255,255,0.08);font-size:12px;";
-          attWrap.appendChild(chip);
+    const sendNowToBackend = async (msgText, msgAttachments) => {
+      const thread = ensureChatThreadContainer();
+      const userBubble = appendChatTurn(thread, "user", msgText || "(attached files)");
+      if (userBubble && msgAttachments.length) {
+        const attWrap = document.createElement("div");
+        attWrap.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;";
+        for (const att of msgAttachments) {
+          if (att.dataUrl && att.mime.startsWith("image/")) {
+            const img = document.createElement("img");
+            img.src = att.dataUrl;
+            img.alt = att.filename;
+            img.className = "csg-att-thumb";
+            img.style.cssText = "max-height:180px;border-radius:10px;display:block;";
+            attWrap.appendChild(img);
+          } else {
+            const chip = document.createElement("span");
+            chip.className = "csg-att-chip";
+            chip.textContent = att.filename;
+            chip.style.cssText = "padding:3px 8px;border-radius:6px;background:rgba(255,255,255,0.08);font-size:12px;";
+            attWrap.appendChild(chip);
+          }
         }
+        userBubble.appendChild(attWrap);
       }
-      userBubble.appendChild(attWrap);
-    }
-    const assistantBubble = appendChatTurn(thread, "assistant", "Thinking...");
+      const assistantBubble = appendChatTurn(thread, "assistant", "");
+      if (assistantBubble) assistantBubble.style.display = "none";
 
-    const convList = document.getElementById("csg-conversations-list");
-    if (convList && !activeConversationId) {
-      const row = document.createElement("button");
-      row.type = "button";
-      row.className = "csg-conv-row w-full text-left truncate";
-      row.setAttribute("data-testid", "conversation-row-sidebar");
-      row.setAttribute("data-selected", "true");
-      for (const el of convList.querySelectorAll('[data-testid="conversation-row-sidebar"]')) {
-        el.removeAttribute("data-selected");
-      }
-      row.addEventListener("click", () => {
+      const convList = document.getElementById("csg-conversations-list");
+      if (convList && !activeConversationId) {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "csg-conv-row w-full text-left truncate";
+        row.setAttribute("data-testid", "conversation-row-sidebar");
+        row.setAttribute("data-selected", "true");
         for (const el of convList.querySelectorAll('[data-testid="conversation-row-sidebar"]')) {
           el.removeAttribute("data-selected");
         }
-        row.setAttribute("data-selected", "true");
-      });
-      row.textContent = (text || attsSnapshot[0]?.filename || "Attachment").slice(0, 40);
-      convList.prepend(row);
-    }
+        row.addEventListener("click", () => {
+          for (const el of convList.querySelectorAll('[data-testid="conversation-row-sidebar"]')) {
+            el.removeAttribute("data-selected");
+          }
+          row.setAttribute("data-selected", "true");
+        });
+        row.textContent = (msgText || msgAttachments[0]?.filename || "Attachment").slice(0, 40);
+        convList.prepend(row);
+      }
+
+      const uploadedAttachments = msgAttachments.length
+        ? await uploadPendingAttachments(msgAttachments, activeConversationId)
+        : [];
+      window.dispatchEvent(new CustomEvent("csg:prompt-submit", { detail: { text: msgText, conversationId: activeConversationId, attachments: uploadedAttachments } }));
+
+      let accum = "";
+      let usedFallback = false;
+      let injectedToDevbox = false;
+      const streamUrl = `${ENV_API_BASE}/api/messages/stream`;
+      fetch(streamUrl, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+        body: JSON.stringify({
+          conversation_id: activeConversationId || undefined,
+          text: msgText,
+          attachments: uploadedAttachments.length ? uploadedAttachments : undefined,
+        }),
+      })
+        .then((resp) => {
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          return readSseStream(resp, (evName, payload) => {
+            if (!assistantBubble || usedFallback) return;
+            if (evName === "injected") {
+              injectedToDevbox = true;
+              if (payload?.conversation_id) {
+                activeConversationId = payload.conversation_id;
+                persistActiveConversation(activeConversationId);
+              }
+              if (assistantBubble && !accum) assistantBubble.remove();
+              updateChatStatusPill("running");
+              scheduleConversationTail();
+              return;
+            }
+            if (evName === "fallback") {
+              if (injectedToDevbox) return;
+              usedFallback = true;
+              assistantBubble.style.display = "";
+              streamViaPuter(msgText, assistantBubble);
+              return;
+            }
+            if (evName === "thinking") {
+              updateChatStatusPill("running", { focus: "Thinking" });
+            } else if (evName === "tool") {
+              const label = payload?.tool || payload?.rpc || "Working";
+              updateChatStatusPill("running", { focus: label });
+            } else if (evName === "delta") {
+              assistantBubble.style.display = "";
+              const chunk = typeof payload === "string" ? payload : (payload?.text || payload?.delta || "");
+              accum += chunk;
+              assistantBubble.innerHTML = renderMarkdownFallback(accum);
+            } else if (evName === "done") {
+              if (payload?.conversation_id) {
+                activeConversationId = payload.conversation_id;
+                persistActiveConversation(activeConversationId);
+              }
+              if (!accum && !usedFallback && !injectedToDevbox) {
+                usedFallback = true;
+                assistantBubble.style.display = "";
+                streamViaPuter(msgText, assistantBubble);
+              }
+            } else if (evName === "error") {
+              assistantBubble.style.display = "";
+              assistantBubble.innerHTML = `<div style="padding:8px 10px;border-radius:8px;border:1px solid rgba(226,58,58,0.4);color:#f8b4b4;font-size:13px;">${escapeChatHtml(payload?.error || "Stream error")}</div>`;
+            }
+            const chatSlot = document.getElementById("csg-slot-chat");
+            if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
+          });
+        })
+        .catch(() => {
+          if (assistantBubble && !accum && !usedFallback && !injectedToDevbox) {
+            usedFallback = true;
+            assistantBubble.style.display = "";
+            streamViaPuter(msgText, assistantBubble);
+          }
+        });
+    };
+
     if ("value" in prompt && prompt.tagName !== "DIV") prompt.value = "";
     else prompt.textContent = "";
     prompt.dispatchEvent(new Event("input", { bubbles: true }));
-    const uploadedAttachments = attsSnapshot.length
-      ? await uploadPendingAttachments(attsSnapshot, activeConversationId)
-      : [];
-    window.dispatchEvent(new CustomEvent("csg:prompt-submit", { detail: { text, conversationId: activeConversationId, attachments: uploadedAttachments } }));
 
-    let accum = "";
-    let usedFallback = false;
-    let injectedToDevbox = false;
-    const streamUrl = `${ENV_API_BASE}/api/messages/stream`;
-    fetch(streamUrl, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-      body: JSON.stringify({
-        conversation_id: activeConversationId || undefined,
+    /* Wave 51b (#2790): when agent is actively running, queue into real Queued Messages card above #agent-input-box */
+    if (activeCoordRunning && window.CSGQueuedMessages && typeof window.CSGQueuedMessages.enqueue === "function") {
+      window.CSGQueuedMessages.enqueue({
+        conversationId: activeConversationId || "default",
         text,
-        attachments: uploadedAttachments.length ? uploadedAttachments : undefined,
-      }),
-    })
-      .then((resp) => {
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        return readSseStream(resp, (evName, payload) => {
-          if (!assistantBubble || usedFallback) return;
-          if (evName === "injected") {
-            injectedToDevbox = true;
-            if (payload?.conversation_id) {
-              activeConversationId = payload.conversation_id;
-              persistActiveConversation(activeConversationId);
-            }
-            assistantBubble.innerHTML = `<span style="color:var(--muted-foreground,#87888f);font-size:12.5px;">Sent to devbox...</span>`;
-            updateChatStatusPill("running");
-            scheduleConversationTail();
-            return;
-          }
-          if (evName === "fallback") {
-            if (injectedToDevbox) return;
-            usedFallback = true;
-            streamViaPuter(text, assistantBubble);
-            return;
-          }
-          if (evName === "thinking") {
-            if (!accum) assistantBubble.innerHTML = `<span style="color:var(--muted-foreground,#87888f);font-size:12.5px;">${escapeChatHtml(payload?.text || "Thinking...")}</span>`;
-          } else if (evName === "tool") {
-            const label = payload?.tool || payload?.rpc || "Running tool";
-            if (!accum) assistantBubble.innerHTML = `<span style="color:var(--muted-foreground,#87888f);font-size:12.5px;">${escapeChatHtml(label)}</span>`;
-          } else if (evName === "delta") {
-            const chunk = typeof payload === "string" ? payload : (payload?.text || payload?.delta || "");
-            accum += chunk;
-            assistantBubble.innerHTML = renderMarkdownFallback(accum);
-          } else if (evName === "done") {
-            if (payload?.conversation_id) {
-              activeConversationId = payload.conversation_id;
-              persistActiveConversation(activeConversationId);
-            }
-            if (!accum && !usedFallback && !injectedToDevbox) {
-              usedFallback = true;
-              streamViaPuter(text, assistantBubble);
-            }
-          } else if (evName === "error") {
-            assistantBubble.innerHTML = `<div style="padding:8px 10px;border-radius:8px;border:1px solid rgba(226,58,58,0.4);color:#f8b4b4;font-size:13px;">${escapeChatHtml(payload?.error || "Stream error")}</div>`;
-          }
-          const chatSlot = document.getElementById("csg-slot-chat");
-          if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
-        });
-      })
-      .catch(() => {
-        if (assistantBubble && !accum && !usedFallback && !injectedToDevbox) {
-          usedFallback = true;
-          streamViaPuter(text, assistantBubble);
-        }
+        attachments: attsSnapshot,
+        sendFn: (item) => sendNowToBackend(item.text, item.attachments || []),
       });
+      return;
+    }
+
+    await sendNowToBackend(text, attsSnapshot);
   };
 
   window.addEventListener("csg:open-conversation", (ev) => {
@@ -5512,7 +5529,9 @@ function setupShellDropdownsAndProjects() {
           activateAuxTab(next);
         } else {
           activeAuxTabId = "newTab__empty";
-          renderAuxLauncher(false);
+          auxSlot.innerHTML = "";
+          renderAuxTabStrip();
+          setAuxPanelOpen(false);
         }
       } else {
         renderAuxTabStrip();
@@ -5632,7 +5651,7 @@ function setupShellDropdownsAndProjects() {
       const cidParam = activeConversationId ? `?id=${encodeURIComponent(activeConversationId)}` : "";
       auxSlot.innerHTML =
         `<div data-testid="aux-pane-files" class="flex flex-col h-full w-full overflow-hidden p-3 gap-2 text-sm">` +
-        `<div class="flex items-center justify-between gap-2"><span class="font-medium text-foreground">Workspace Files</span><span class="text-xs text-muted-foreground" data-aux-status>Loading...</span></div>` +
+        `<div class="flex items-center justify-between gap-2"><span class="font-medium text-foreground">Files</span><span class="text-xs text-muted-foreground" data-aux-status>Loading...</span></div>` +
         `<input type="text" data-aux-files-filter="1" placeholder="Filter files..." class="h-8 px-2.5 rounded-lg border border-border bg-muted/50 text-xs text-foreground outline-none" />` +
         `<div data-aux-list class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5 font-mono text-xs"></div></div>`;
       const listEl = auxSlot.querySelector("[data-aux-list]");
@@ -5785,6 +5804,34 @@ function setupShellDropdownsAndProjects() {
         auxSlot.innerHTML =
           `<div data-testid="aux-pane-terminal" class="flex flex-col h-full w-full bg-background">` +
           `<iframe src="/ui/terminal/index.html" title="Integrated Terminal" class="w-full h-full border-0 flex-1 min-h-0"></iframe></div>`;
+        return;
+      }
+      if (tab.kind === "Hotbox") {
+        activeAuxTabId = tab.id;
+        renderAuxTabStrip();
+        auxSlot.innerHTML = `<div class="flex flex-col h-full w-full overflow-hidden" data-csg-hotbox-host="1"></div>`;
+        const hotboxHost = auxSlot.firstElementChild;
+        const cid = activeConversationId || getInitialConversationId() || "";
+        const mountFn =
+          window.CSGHotboxPanel && typeof window.CSGHotboxPanel.mountHotboxPanel === "function"
+            ? window.CSGHotboxPanel.mountHotboxPanel
+            : null;
+        if (mountFn) {
+          mountFn(hotboxHost, cid);
+        } else {
+          import("/ui/terminal/hotbox_panel.js")
+            .then((mod) => {
+              if (mod && typeof mod.mountHotboxPanel === "function" && !window.CSGHotboxPanel) {
+                window.CSGHotboxPanel = mod;
+              }
+              const fn =
+                (window.CSGHotboxPanel && typeof window.CSGHotboxPanel.mountHotboxPanel === "function"
+                  ? window.CSGHotboxPanel.mountHotboxPanel
+                  : null) || (mod && typeof mod.mountHotboxPanel === "function" ? mod.mountHotboxPanel : null);
+              if (typeof fn === "function" && activeAuxTabId === tab.id) fn(hotboxHost, cid);
+            })
+            .catch(() => {});
+        }
         return;
       }
       if (tab.kind === "Swarm") {
@@ -6059,6 +6106,13 @@ function setupShellDropdownsAndProjects() {
           window.CSGTabstripDnd.closeSplitPane();
           return true;
         }
+        const activeConvClose = document.querySelector(
+          '#agy-browser-tabstrip .agy-tab[data-active="true"] .agy-tab-close, #agy-browser-tabstrip .agy-tab[aria-selected="true"] .agy-tab-close'
+        );
+        if (activeConvClose) {
+          activeConvClose.click();
+          return true;
+        }
         return false;
       }
       case "newAuxTab":
@@ -6089,8 +6143,10 @@ function setupShellDropdownsAndProjects() {
         document.body.dataset.auxMaximized = document.body.dataset.auxMaximized === "true" ? "false" : "true";
         return true;
       case "toggleOverview": {
-        const ovBtn = document.getElementById("titlebar-overview");
-        if (ovBtn) { ovBtn.click(); return true; }
+        if (typeof toggleFloatingOverviewCard === "function") {
+          toggleFloatingOverviewCard();
+          return true;
+        }
         const ovHost = document.getElementById("csg-floating-overview-host");
         if (ovHost) { ovHost.classList.toggle("hidden"); return true; }
         return false;
@@ -6222,7 +6278,10 @@ function setupShellDropdownsAndProjects() {
     openEditorBtn.dataset.csgEditorBound = "1";
     openEditorBtn.addEventListener("click", (ev) => {
       ev.preventDefault();
-      openAuxTabByKind("Files", "Files");
+      ev.stopPropagation();
+      if (typeof toggleFloatingOverviewCard === "function") {
+        toggleFloatingOverviewCard();
+      }
     });
   }
 
@@ -6329,13 +6388,14 @@ function setupShellDropdownsAndProjects() {
   });
   window.addEventListener("csg:open-remote-panel", () => renderRemoteTrustDialog());
   window.addEventListener("csg:open-device-trust", () => renderRemoteTrustDialog());
-  /* Floating Overview card mount + inline subagent status + SSH: devbox sidebar footer (#1845 items 2 & 3) */
+  /* Floating Overview card mount + inline subagent status + SSH: devbox sidebar footer (#1845 items 2 & 3, #2774) */
   let overviewHandle = null;
-  const mountFloatingOverviewCard = (cid) => {
+  const mountFloatingOverviewCard = (cid, opts = {}) => {
     const homeMain = document.getElementById("agy-home");
     if (!homeMain) return;
     let host = document.getElementById("csg-floating-overview-host");
-    if (!cid || document.body.dataset.csgDestination !== "Conversation") {
+    const allowAnyDest = opts && opts.allowAnyDestination === true;
+    if (!allowAnyDest && (!cid || document.body.dataset.csgDestination !== "Conversation")) {
       if (overviewHandle && typeof overviewHandle.destroy === "function") {
         overviewHandle.destroy();
         overviewHandle = null;
@@ -6353,15 +6413,22 @@ function setupShellDropdownsAndProjects() {
       if (!window.CSGOverviewPanel || typeof window.CSGOverviewPanel.mountOverviewPanel !== "function") return;
       if (overviewHandle && typeof overviewHandle.destroy === "function") overviewHandle.destroy();
       let ovOpen = true;
-      try {
-        const saved = window.localStorage.getItem("csg.overview.open");
-        if (saved === "0" || saved === "false") ovOpen = false;
-      } catch (_) {}
+      if (opts && typeof opts.forceOpen === "boolean") {
+        ovOpen = opts.forceOpen;
+      } else {
+        try {
+          const saved = window.localStorage.getItem("csg.overview.open");
+          if (saved === "0" || saved === "false") ovOpen = false;
+        } catch (_) {}
+      }
       overviewHandle = window.CSGOverviewPanel.mountOverviewPanel(host, {
-        conversationId: cid,
+        conversationId: cid || "",
         remoteBase: ENV_API_BASE,
         open: ovOpen,
       });
+      if (opts && typeof opts.onMounted === "function") {
+        try { opts.onMounted(overviewHandle); } catch (_) {}
+      }
       const updateInlineSubagentsLine = (runningCount) => {
         const running = Number(runningCount || 0);
         activeSubagentsRunning = running;
@@ -6394,13 +6461,15 @@ function setupShellDropdownsAndProjects() {
           line.remove();
         }
       };
-      fetch(`${ENV_API_BASE}/api/overview?id=${encodeURIComponent(cid)}`, { credentials: "include" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (cid !== activeConversationId) return;
-          updateInlineSubagentsLine(data?.subagents?.running ?? data?.runningSubagents ?? 0);
-        })
-        .catch(() => {});
+      if (cid) {
+        fetch(`${ENV_API_BASE}/api/overview?id=${encodeURIComponent(cid)}`, { credentials: "include" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (cid !== activeConversationId) return;
+            updateInlineSubagentsLine(data?.subagents?.running ?? data?.runningSubagents ?? 0);
+          })
+          .catch(() => {});
+      }
     };
     if (window.CSGOverviewPanel && typeof window.CSGOverviewPanel.mountOverviewPanel === "function") {
       doMount();
@@ -6415,6 +6484,46 @@ function setupShellDropdownsAndProjects() {
         .catch(() => {});
     }
   };
+
+  toggleFloatingOverviewCard = () => {
+    if (overviewHandle && typeof overviewHandle.toggle === "function") {
+      overviewHandle.toggle();
+      return;
+    }
+    if (window.CSGOverviewPanel && typeof window.CSGOverviewPanel.toggle === "function") {
+      window.CSGOverviewPanel.toggle();
+      return;
+    }
+    const cid = activeConversationId || getInitialConversationId() || "";
+    mountFloatingOverviewCard(cid, { allowAnyDestination: true, forceOpen: true });
+  };
+
+  toggleFloatingOverviewUsage = () => {
+    const runUsageToggle = (handle) => {
+      if (handle && typeof handle.isOpen === "function" && !handle.isOpen() && typeof handle.setOpen === "function") {
+        handle.setOpen(true);
+      }
+      if (handle && typeof handle.toggleUsageSection === "function") {
+        handle.toggleUsageSection();
+        return;
+      }
+      if (window.CSGOverviewPanel && typeof window.CSGOverviewPanel.toggleUsageSection === "function") {
+        window.CSGOverviewPanel.toggleUsageSection();
+      }
+    };
+    if (overviewHandle) {
+      runUsageToggle(overviewHandle);
+      return;
+    }
+    const cid = activeConversationId || getInitialConversationId() || "";
+    mountFloatingOverviewCard(cid, {
+      allowAnyDestination: true,
+      forceOpen: true,
+      onMounted: (h) => runUsageToggle(h),
+    });
+  };
+  /* Load live-status click-to-expand controller (#2777, #2782) */
+  import("/ui/chat/live_status_expand.js").catch(() => {});
   window.addEventListener("csg:open-conversation", (ev) => {
     const cid = ev?.detail?.id || ev?.detail?.conversation_id || activeConversationId;
     if (cid) mountFloatingOverviewCard(cid);

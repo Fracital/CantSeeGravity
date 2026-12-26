@@ -144,7 +144,9 @@ for (const [name, expectedSha] of [
   ["speed", "7c043b63"],
   ["info", "1cb0d6b5"],
   ["add", "9d9c3f55"],
-  ["close", "f6c0ab8e"]
+  ["close", "f6c0ab8e"],
+  ["lock", "efff5134"],
+  ["lockOpen", "556ec13c"]
 ]) {
   assert.equal(api.UI_GLYPHS[name].sha8, expectedSha, `Glyph ${name} path hash mismatch`);
   assert.ok(api.renderGlyphSvg(name).includes(`data-glyph-sha="${expectedSha}"`));
@@ -154,6 +156,27 @@ assert.ok(pickerHtml.includes('data-glyph-sha="26969a89"'), "Picker rows must us
 assert.ok(pickerHtml.includes('data-glyph-sha="7c043b63"'), "View Usage must use verbatim SpeedIcon SVG");
 assert.ok(pickerHtml.includes('data-glyph-sha="8c0754e8"'), "Selected row must use verbatim CheckIcon SVG");
 assert.ok(pickerHtml.includes('data-glyph-sha="9d9c3f55"'), "Add Custom must use verbatim AddIcon SVG");
+assert.ok(pickerHtml.includes('data-action="modelpop.lock.toggle"'), "Picker must include Lock Model toggle row");
+assert.ok(pickerHtml.includes("Lock Model"), "Picker must label Lock Model row");
 assert.ok(!pickerHtml.includes("&#8250;") && !pickerHtml.includes("&#8635;") && !pickerHtml.includes("&#10003;"), "No HTML entity lookalike glyphs allowed");
 
-console.log("[PASS] test_modelpop.mjs (7 providers, 14 families, 8 verbatim UI glyphs, 16+1 detected models, all 26 checklist anchors verified)");
+/* 8. Verify grouped family submenus (no 25-row flat wall) + Lock Model toggle + View Usage wiring */
+const groups = api.groupCustomModels(snap.detectedModels);
+const groupKeys = groups.map((g) => g.key);
+assert.ok(groupKeys.includes("kali") && groupKeys.includes("openai") && groupKeys.includes("minimax") && groupKeys.includes("deepseek"),
+  "Enabled custom models must group cleanly into Kali/GPT/MiniMax/DeepSeek submenus");
+const customTriggerCount = (pickerHtml.match(/data-submenu-type="family"/g) || []).length;
+assert.equal(customTriggerCount, groups.length, "Main picker must render 1 compact submenu trigger per family group, not a flat wall");
+assert.ok(!pickerHtml.includes("MiniMax M2.5"), "Individual MiniMax models must live inside MiniMax flyout submenu, not flat in main picker");
+const minimaxFlyout = api.renderFamilySubmenuHtml(snap, "minimax");
+assert.ok(minimaxFlyout.includes("MiniMax M2.5") && minimaxFlyout.includes("MiniMax M4"), "MiniMax flyout must list all enabled MiniMax models");
+const orchFlyout = api.renderOrchestratorSubmenuHtml(snap);
+assert.ok(orchFlyout.includes("Orchestrator Model") && orchFlyout.includes("Thinking Effort"), "Orchestrator flyout must list base models and Thinking Effort");
+
+assert.equal(store.getState().modelLocked, false);
+assert.equal(store.toggleModelLock(), true);
+assert.equal(store.getState().modelLocked, true);
+assert.ok(api.renderModelPickerHtml(store.getState()).includes('data-glyph-sha="efff5134"'), "Locked state must render verbatim LockIcon SVG");
+assert.equal(store.toggleModelLock(), false);
+
+console.log("[PASS] test_modelpop.mjs (7 providers, 14 families, 10 verbatim UI glyphs, grouped submenus, Lock Model, 16+1 detected models, all 26 checklist anchors verified)");

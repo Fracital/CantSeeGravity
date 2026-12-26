@@ -246,14 +246,17 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
   height: 30px;
   padding: 4px 8px;
   font-size: 14px;
+  line-height: 20px;
   font-weight: 350;
   color: var(--agy-theme-fg, #fbf3e4);
 }
 
 #csg-conversations-list .agy-sidebar-row,
 [data-testid="sidebar-conversations-rows"] .agy-sidebar-row,
+[data-testid="conversation-row-sidebar"],
 #automations-button {
   font-size: 14px;
+  line-height: 20px;
   font-weight: 350;
   color: var(--agy-theme-fg, #fbf3e4);
 }

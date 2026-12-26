@@ -1,0 +1,143 @@
+/*
+ * CantSeeGravity Model Picker Append Stylesheet (live shell integration).
+ * Hand-written CSS (zero npm/npx, zero Tailwind CLI, zero :root token re-defs).
+ * Mirrors parity/dom/live_rip/dropdowns.html and agentic-patches live.css.
+ */
+
+.csg-modelpop-live.csg-modelpop-layer {
+  font-family: var(--font-sans, "Google Sans Flex", "Google Sans", system-ui, -apple-system, sans-serif);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--foreground, #ffffff);
+}
+
+.csg-modelpop-live .agy-overlay.surface-glass,
+.csg-modelpop-live .csg-model-picker-panel,
+.agy-effort-flyout.csg-modelpop-live {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.086));
+  background-color: var(--card, #131317);
+  color: var(--foreground, #ffffff);
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: rgba(255, 255, 255, 0.086) 0px 1px 0px 0px inset,
+              rgba(0, 0, 0, 0.376) 0px 20px 44px -12px,
+              rgba(0, 0, 0, 0.275) 0px 3px 10px -2px;
+  max-height: calc(100vh - 96px);
+  box-sizing: border-box;
+  z-index: 2147482000;
+}
+
+.csg-modelpop-live .csg-model-picker-panel {
+  min-width: min(320px, calc(100vw - 24px));
+  width: max-content;
+  max-width: min(384px, calc(100vw - 24px));
+  overflow: hidden;
+}
+
+.csg-modelpop-live .csg-model-picker-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: calc(100vh - 210px);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.csg-modelpop-live .csg-model-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+  padding: 2px 8px 4px 8px;
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--muted-foreground, #87888f);
+  user-select: none;
+}
+
+.csg-modelpop-live .agy-overlay-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--secondary-foreground, #bcbdc6);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  user-select: none;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.csg-modelpop-live .agy-overlay-item:hover,
+.csg-modelpop-live .agy-overlay-item:focus-visible,
+.csg-modelpop-live .agy-overlay-item[data-highlighted="true"] {
+  background: var(--secondary, rgba(255, 255, 255, 0.075));
+  color: var(--foreground, #ffffff);
+}
+
+.csg-modelpop-live .agy-overlay-item[data-selected="true"],
+.csg-modelpop-live .agy-overlay-item[data-checked] {
+  color: var(--foreground, #ffffff);
+}
+
+.csg-modelpop-live .csg-family-icon,
+.csg-modelpop-live .agy-model-logo,
+.csg-modelpop-live .csg-family-icon svg,
+.csg-modelpop-live svg.agy-model-logo {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.csg-modelpop-live .csg-model-sep {
+  height: 1px;
+  background: var(--border, rgba(255, 255, 255, 0.06));
+  margin: 4px -4px;
+}
+
+.agy-effort-flyout.csg-modelpop-live {
+  position: fixed;
+  min-width: 176px;
+  max-width: min(280px, calc(100vw - 24px));
+  overflow-y: auto;
+  scrollbar-width: none;
+  z-index: 2147482010;
+}
+
+.agy-effort-flyout.csg-modelpop-live[data-side="right"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -12px;
+  width: 16px;
+}
+
+.agy-effort-flyout.csg-modelpop-live[data-side="left"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -12px;
+  width: 16px;
+}

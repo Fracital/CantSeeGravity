@@ -578,6 +578,34 @@ body {
   vertical-align: baseline;
 }
 
+/* 1:1 36x36 square image attachment thumbnail with 14x14 corner close button */
+.csg-att-image-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.csg-att-image-thumb img {
+  display: block;
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.csg-att-image-close {
+  width: 14px;
+  height: 14px;
+  top: -4px;
+  right: -4px;
+  padding: 0;
+  border-radius: 9999px;
+}
+
 /* Queued Messages & Error Banner use verbatim Antigravity Tailwind classes from
    compiled_tailwind.css / live.css (main.js:6270-6272, 17667, 20431, 20940-20956). */
 [role="region"][hidden],

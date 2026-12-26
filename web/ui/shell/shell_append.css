@@ -229,6 +229,22 @@ body:not([data-csg-destination="Conversation"]) #csg-floating-overview-host {
 #agy-browser-tabstrip.agy-tabstrip--top .agy-tab {
   flex: 0 0 auto;
   max-width: 132px;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  line-height: 16px !important;
+}
+
+#agy-browser-tabstrip .agy-tab .agy-tab-title {
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  line-height: 16px !important;
+}
+
+#titlebar-service-announcement-slot,
+#titlebar-service-announcement-slot [data-testid="breadcrumb-segment"] {
+  font-size: 14px !important;
+  font-weight: 400 !important;
+  line-height: 20px !important;
 }
 
 /* Place + new-tab button as non-overlapping shrink-0 sibling outside scrollable tabs (#1740 item 5, #2745 item 3) */
@@ -362,7 +378,7 @@ body[data-csg-destination="NewRun"] #home-scroll {
 #csg-projects-list a,
 #csg-conversations-list button,
 #csg-conversations-list a {
-  font-size: 13.5px !important;
+  font-size: 14px !important;
   line-height: 20px !important;
   height: 32px;
   padding: 0 10px;
@@ -574,15 +590,25 @@ body[data-sidebar-collapsed="true"] #agy-sidebar {
   position: relative;
   z-index: 30;
   width: 0;
+  min-width: 0;
+  opacity: 0;
   flex-shrink: 0;
-  overflow: visible;
-  transition: width 200ms var(--ease-expo-out);
+  overflow: hidden;
+  pointer-events: none;
+  transition: width 300ms var(--ease-expo-out), opacity 200ms ease;
 }
 
 body[data-aux-open="true"] #aux-side-panel-wrap {
   width: min(420px, 34vw) !important;
   min-width: 280px !important;
+  opacity: 1;
+  overflow: visible;
+  pointer-events: auto;
   border-left: 1px solid var(--border);
+}
+
+#csg-floating-overview-host {
+  transition: opacity 200ms ease, transform 240ms var(--ease-expo-out);
 }
 
 body[data-aux-open="true"] #aux-side-panel {

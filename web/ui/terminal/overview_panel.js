@@ -37,6 +37,112 @@ export const OVERVIEW_TESTIDS = Object.freeze([
 ]);
 
 const OVERVIEW_STORAGE_KEY = "csg.overview.open";
+const OVERVIEW_SECTIONS_STORAGE_KEY = "csg.overview.sections";
+const SIDEBAR_USAGE_STORAGE_KEY = "agy-sidebar-usage-open";
+const SVG_USAGE_REFRESH = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-160q-134,0-227-93t-93-227t93-227t227-93q69,0 132,28.5T720-690v-110h60v230H550v-60h138q-34-54-90.5-82T480-740q-109,0-184.5,75.5T220-480t75.5,184.5T480-220q84,0 151.5-47.5T726-392h63q-29,105-115.5,168.5T480-160Z"></path></svg>';
+const SVG_GOAL_RING = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="shrink-0 animate-spin text-primary"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-opacity="0.25" stroke-width="1.8"></circle><path d="M14 8a6 6 0 0 0-6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>';
+
+export const OVERVIEW_SECTION_ITEMS = Object.freeze([
+  { key: "review", label: "Review" },
+  { key: "files", label: "Files" },
+  { key: "terminal", label: "Terminal" },
+  { key: "plugins", label: "Plugins" },
+  { key: "subagents", label: "Subagents" },
+  { key: "backgroundTasks", label: "Background Tasks" },
+  { key: "goals", label: "Goals" },
+  { key: "artifacts", label: "Artifacts" }
+]);
+
+function defaultSectionPrefs() {
+  return {
+    review: true,
+    files: true,
+    terminal: true,
+    plugins: true,
+    subagents: true,
+    backgroundTasks: true,
+    goals: true,
+    artifacts: true
+  };
+}
+
+function readSectionPrefs() {
+  const base = defaultSectionPrefs();
+  try {
+    if (typeof localStorage !== "undefined") {
+      const raw = localStorage.getItem(OVERVIEW_SECTIONS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          for (const k of Object.keys(base)) {
+            if (typeof parsed[k] === "boolean") base[k] = parsed[k];
+          }
+        }
+      }
+    }
+  } catch {}
+  return base;
+}
+
+function writeSectionPrefs(prefs) {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(OVERVIEW_SECTIONS_STORAGE_KEY, JSON.stringify(prefs));
+    }
+  } catch {}
+}
+
+export function formatNicheStatusSummary(overview) {
+  if (!overview || typeof overview !== "object") return "";
+  if (typeof overview.status_summary === "string" && overview.status_summary.trim()) {
+    return overview.status_summary.trim();
+  }
+  const subsArr = Array.isArray(overview.subagents)
+    ? overview.subagents
+    : (Array.isArray(overview.subagents?.items) ? overview.subagents.items : []);
+  const runningSubs = typeof overview.running_subagents_count === "number"
+    ? overview.running_subagents_count
+    : (typeof overview.subagents?.running === "number"
+      ? overview.subagents.running
+      : subsArr.filter((a) => a && (a.state === "running" || a.state === "working" || a.status === "running" || a.running === true)).length);
+  const waitingSubs = typeof overview.waiting_subagents_count === "number"
+    ? overview.waiting_subagents_count
+    : (typeof overview.subagents?.waiting === "number"
+      ? overview.subagents.waiting
+      : subsArr.filter((a) => a && (a.state === "waiting" || a.status === "waiting")).length);
+
+  const goalsArr = Array.isArray(overview.goals)
+    ? overview.goals
+    : (Array.isArray(overview.goals?.items) ? overview.goals.items : []);
+  const activeGoals = typeof overview.active_goals_count === "number"
+    ? overview.active_goals_count
+    : goalsArr.filter((g) => g && (g.active === true || (g.done !== true && g.completed !== true && g.status !== "done" && g.status !== "completed"))).length;
+
+  const tasksArr = Array.isArray(overview.background_tasks)
+    ? overview.background_tasks
+    : (Array.isArray(overview.backgroundTasks)
+      ? overview.backgroundTasks
+      : (Array.isArray(overview.backgroundTasks?.items) ? overview.backgroundTasks.items : []));
+  const runningTasks = typeof overview.running_background_tasks_count === "number"
+    ? overview.running_background_tasks_count
+    : (typeof overview.backgroundTasks?.running === "number"
+      ? overview.backgroundTasks.running
+      : tasksArr.filter((t) => t && (t.running === true || t.status === "running")).length);
+
+  const parts = [];
+  if (runningSubs > 0) {
+    parts.push(`${runningSubs} subagent${runningSubs === 1 ? "" : "s"} running`);
+  } else if (waitingSubs > 0) {
+    parts.push(`Waiting on ${waitingSubs} subagent${waitingSubs === 1 ? "" : "s"}`);
+  }
+  if (activeGoals > 0) {
+    parts.push(`${activeGoals} active goal${activeGoals === 1 ? "" : "s"}`);
+  }
+  if (runningTasks > 0 && parts.length === 0) {
+    parts.push(`${runningTasks} background task${runningTasks === 1 ? "" : "s"} running`);
+  }
+  return parts.join(", ");
+}
 
 const SVG_TOGGLE = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><path d="M290-290H550v-60H290v60Zm0-160H670v-60H290v60Zm0-160H670v-60H290v60ZM212.31-140Q182-140 161-161t-21-51.31V-747.69Q140-778 161-799t51.31-21H747.69Q778-820 799-799t21,51.31v535.38Q820-182 799-161t-51.31,21H212.31Zm0-60H747.69q4.62,0 8.46-3.85t3.85-8.46V-747.69q0-4.62-3.85-8.46T747.69-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85ZM200-760q0,0 0,3.46t0,8.85v535.38q0,5.39 0,8.85t0,3.46t0-3.46t0-8.85V-747.69q0-5.39 0-8.85t0-3.46Z"></path></svg>';
 const SVG_MORE = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="outline-none"><path d="M480-189.23q-24.75,0-42.37-17.62T420-249.23t17.62-42.37T480-309.23t42.37,17.62T540-249.23t-17.62,42.37T480-189.23ZM480-420q-24.75,0-42.37-17.62T420-480t17.62-42.37T480-540t42.37,17.62T540-480t-17.62,42.37T480-420Zm0-230.77q-24.75,0-42.37-17.62T420-710.77t17.62-42.37T480-770.77t42.37,17.62T540-710.77t-17.62,42.37T480-650.77Z"></path></svg>';
@@ -71,6 +177,23 @@ function writeOverviewOpenPref(open) {
   try {
     if (typeof localStorage !== "undefined") {
       localStorage.setItem(OVERVIEW_STORAGE_KEY, open ? "true" : "false");
+    }
+  } catch {}
+}
+
+function readSidebarUsageOpenPref() {
+  try {
+    if (typeof localStorage !== "undefined") {
+      return localStorage.getItem(SIDEBAR_USAGE_STORAGE_KEY) === "1";
+    }
+  } catch {}
+  return false;
+}
+
+function writeSidebarUsageOpenPref(open) {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(SIDEBAR_USAGE_STORAGE_KEY, open ? "1" : "false");
     }
   } catch {}
 }
@@ -110,26 +233,31 @@ export function renderSubagentRowHtml(agent) {
 
 export function renderBackgroundTaskRowHtml(task) {
   const id = escapeHtml(task.id || "task");
-  const title = escapeHtml(task.title || task.command || task.name || id);
-  const status = escapeHtml(task.status || "running");
+  const title = escapeHtml(task.label || task.title || task.command || task.name || id);
+  const running = task.running === true || task.status === "running";
+  const rem = typeof task.remaining_sec === "number" && Number.isFinite(task.remaining_sec)
+    ? Math.max(0, Math.ceil(task.remaining_sec))
+    : null;
+  const trailing = rem !== null ? `${rem}s left` : escapeHtml(task.status || (running ? "running" : "done"));
   return (
     `<div data-task-id="${id}" class="${ROW_CLASS} text-xs">` +
-    `<span class="w-1.5 h-1.5 rounded-full shrink-0 ${status === "running" ? "bg-primary" : "bg-muted-foreground"}"></span>` +
+    `<span class="w-1.5 h-1.5 rounded-full shrink-0 ${running ? "bg-primary" : "bg-muted-foreground"}"></span>` +
     `<span class="truncate flex-1 min-w-0 font-mono">${title}</span>` +
-    `<span class="text-muted-foreground shrink-0">${status}</span></div>`
+    `<span class="text-muted-foreground tabular-nums shrink-0" data-task-remaining="${rem !== null ? rem : ""}">${trailing}</span></div>`
   );
 }
 
 export function renderGoalRowHtml(goal) {
   const id = escapeHtml(goal.id || "goal");
-  const title = escapeHtml(goal.title || goal.name || goal.summary || id);
-  const done = goal.status === "done" || goal.status === "completed" || goal.completed === true;
+  const title = escapeHtml(goal.text || goal.title || goal.name || goal.summary || id);
+  const done = goal.done === true || goal.completed === true || goal.status === "done" || goal.status === "completed";
+  const active = goal.active === true || !done;
   return (
-    `<div data-goal-id="${id}" class="${ROW_CLASS} text-xs">` +
-    `<span class="w-1.5 h-1.5 rounded-full shrink-0 ${done ? "bg-green-500" : "bg-primary"}"></span>` +
-    `<span class="truncate flex-1 min-w-0">${title}</span>` +
-    (goal.status ? `<span class="text-muted-foreground shrink-0">${escapeHtml(goal.status)}</span>` : "") +
-    "</div>"
+    `<button type="button" data-goal-id="${id}" title="${title}" class="${ROW_CLASS} text-xs">` +
+    (active ? SVG_GOAL_RING : '<span class="w-2 h-2 rounded-full shrink-0 bg-green-500"></span>') +
+    `<span class="agy-hover-label truncate flex-1 min-w-0">${title}</span>` +
+    (done ? '<span class="text-muted-foreground shrink-0">done</span>' : "") +
+    "</button>"
   );
 }
 
@@ -234,7 +362,7 @@ export function openArtifactInAuxPanel({
   return true;
 }
 
-export function openAuxSidePanel(tab, { remoteBase = "https://cantseegravity.env.int.eli.gift", conversationId = "" } = {}) {
+export function openAuxSidePanel(tab) {
   if (typeof document === "undefined") return false;
   if (document.body) document.body.dataset.auxOpen = "true";
   const auxToggleBtn = document.getElementById("toggle-aux-sidebar");
@@ -251,46 +379,10 @@ export function openAuxSidePanel(tab, { remoteBase = "https://cantseegravity.env
     tabBtn.click();
     return true;
   }
-  const auxSlot = document.getElementById("csg-slot-aux");
-  if (!auxSlot) return false;
-  if (tab === "Files") {
-    auxSlot.innerHTML =
-      '<div class="flex flex-col h-full w-full overflow-y-auto p-3 gap-2 text-sm">' +
-      '<div class="flex items-center justify-between"><span class="font-medium text-foreground">Workspace Files</span>' +
-      '<span class="text-xs text-muted-foreground" data-aux-files-status>Loading...</span></div>' +
-      '<div class="flex flex-col gap-0.5" data-aux-files-list></div></div>';
-    const listEl = auxSlot.querySelector("[data-aux-files-list]");
-    const statusEl = auxSlot.querySelector("[data-aux-files-status]");
-    if (typeof fetch === "function" && listEl) {
-      const qs = conversationId ? `?id=${encodeURIComponent(conversationId)}` : "";
-      fetch(`${remoteBase}/api/files${qs}`, { credentials: "include" })
-        .then((r) => (r.ok ? r.json() : fetch(`${remoteBase}/api/diff${qs}`, { credentials: "include" }).then((d) => (d.ok ? d.json() : null))))
-        .then((data) => {
-          const items = Array.isArray(data?.files) ? data.files : Array.isArray(data?.items) ? data.items : [];
-          if (statusEl) statusEl.textContent = `${items.length} file${items.length === 1 ? "" : "s"}`;
-          listEl.innerHTML = items.length
-            ? items
-                .slice(0, 200)
-                .map((f) => {
-                  const p = typeof f === "string" ? f : String(f.path || f.name || "");
-                  return `<button type="button" data-aux-file-path="${escapeHtml(p)}" class="${ROW_CLASS} text-xs font-mono">${SVG_FILES}<span class="truncate flex-1 min-w-0">${escapeHtml(p)}</span></button>`;
-                })
-                .join("")
-            : '<div class="px-2 py-1 text-xs text-muted-foreground">No workspace files reported</div>';
-          for (const row of listEl.querySelectorAll("[data-aux-file-path]")) {
-            row.addEventListener("click", () => {
-              const file = row.getAttribute("data-aux-file-path") || "";
-              openReviewDiffView({ conversationId, file, remoteBase });
-            });
-          }
-        })
-        .catch(() => {
-          if (statusEl) statusEl.textContent = "Unavailable";
-        });
-    }
-    return true;
+  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+    window.dispatchEvent(new CustomEvent("csg:open-aux-tab", { detail: { tab } }));
   }
-  return false;
+  return true;
 }
 
 export function openOrToggleInlineTerminal({ forceOpen = false } = {}) {
@@ -330,6 +422,9 @@ export function openOrToggleInlineTerminal({ forceOpen = false } = {}) {
 
 export function renderOverviewPanelHtml({
   open = true,
+  usageOpen = false,
+  customizeOpen = false,
+  visibleSections = null,
   review = null,
   reviewDetail = "",
   subagents = [],
@@ -339,13 +434,17 @@ export function renderOverviewPanelHtml({
   backgroundTasks = [],
   backgroundTasksTotal = null,
   tasksExpanded = false,
+  showAllTasks = false,
   goals = [],
   goalsTotal = null,
-  goalsExpanded = false,
+  goalsExpanded = true,
+  showAllGoals = false,
   artifacts = [],
   artifactsTotal = null,
-  artifactsExpanded = true
+  artifactsExpanded = true,
+  showAllArtifacts = false
 } = {}) {
+  const sec = { ...defaultSectionPrefs(), ...(visibleSections || {}) };
   const allSubs = Array.isArray(subagents) ? subagents : [];
   const subTotal = typeof subagentsTotal === "number" ? subagentsTotal : allSubs.length;
   const visibleSubs = showAllSubagents ? allSubs : allSubs.slice(0, 6);
@@ -356,9 +455,14 @@ export function renderOverviewPanelHtml({
     ? `<button type="button" data-overview-see-all="true" aria-expanded="${showAllSubagents ? "true" : "false"}" class="inline-flex min-h-7 items-center py-1 text-sm text-muted-foreground hover:text-secondary-foreground cursor-pointer select-none text-left transition-colors pl-2 pr-2">${showAllSubagents ? "Show less" : "See all"}</button>`
     : "";
 
-  const tasksTotal = typeof backgroundTasksTotal === "number" ? backgroundTasksTotal : backgroundTasks.length;
+  const allTasks = Array.isArray(backgroundTasks) ? backgroundTasks : [];
+  const tasksTotal = typeof backgroundTasksTotal === "number" ? backgroundTasksTotal : allTasks.length;
+  const visibleTasks = showAllTasks ? allTasks : allTasks.slice(0, 5);
   const taskRows = tasksExpanded
-    ? (backgroundTasks.length ? backgroundTasks.map(renderBackgroundTaskRowHtml).join("") : '<div class="px-2 py-1 text-xs text-muted-foreground">No active background tasks</div>')
+    ? (visibleTasks.length ? visibleTasks.map(renderBackgroundTaskRowHtml).join("") : "")
+    : "";
+  const seeAllTasksBtn = tasksExpanded && (allTasks.length > 5 || tasksTotal > visibleTasks.length)
+    ? `<button type="button" data-overview-tasks-see-all="true" aria-expanded="${showAllTasks ? "true" : "false"}" class="inline-flex min-h-7 items-center py-1 text-sm text-muted-foreground hover:text-secondary-foreground cursor-pointer select-none text-left transition-colors pl-2 pr-2">${showAllTasks ? "Show less" : "See all"}</button>`
     : "";
 
   const detailHtml = review ? renderReviewDetailHtml(review) : escapeHtml(reviewDetail);
@@ -366,21 +470,62 @@ export function renderOverviewPanelHtml({
   const taskChevron = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="${SECTION_CHEVRON_CLASS}${tasksExpanded ? " rotate-90" : ""}"><path d="${SVG_CHEVRON_PATH}"></path></svg>`;
   const pluginsChevron = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 ml-auto text-muted-foreground"><path d="${SVG_CHEVRON_PATH}"></path></svg>`;
 
-  const goalsCount = typeof goalsTotal === "number" ? goalsTotal : goals.length;
+  const allGoals = Array.isArray(goals) ? goals : [];
+  const goalsCount = typeof goalsTotal === "number" ? goalsTotal : allGoals.length;
+  const visibleGoals = showAllGoals ? allGoals : allGoals.slice(0, 5);
   const goalsChevron = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="${SECTION_CHEVRON_CLASS}${goalsExpanded ? " rotate-90" : ""}"><path d="${SVG_CHEVRON_PATH}"></path></svg>`;
-  const goalsSection = (goals.length > 0 || goalsCount > 0)
+  const seeAllGoalsBtn = goalsExpanded && (allGoals.length > 5 || goalsCount > visibleGoals.length)
+    ? `<button type="button" data-overview-goals-see-all="true" aria-expanded="${showAllGoals ? "true" : "false"}" class="inline-flex min-h-7 items-center py-1 text-sm text-muted-foreground hover:text-secondary-foreground cursor-pointer select-none text-left transition-colors pl-2 pr-2">${showAllGoals ? "Show less" : "See all"}</button>`
+    : "";
+  const goalsSection = sec.goals && (allGoals.length > 0 || goalsCount > 0)
     ? '<div class="p-1" data-overview-goals-section="true">' +
       `<button type="button" data-overview-goals-toggle="true" aria-expanded="${goalsExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-sm opacity-50 font-medium select-none group-hover:opacity-100 transition-opacity">Goals</span><span class="text-[10px] font-medium opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-goals-count>${goalsCount}</span>${goalsChevron}</button>` +
-      `<div class="flex flex-col gap-px${goalsExpanded ? "" : " hidden"}" data-overview-goals-list="true">${goalsExpanded ? goals.map(renderGoalRowHtml).join("") : ""}</div>` +
+      `<div class="flex flex-col gap-px${goalsExpanded ? "" : " hidden"}" data-overview-goals-list="true">${goalsExpanded ? visibleGoals.map(renderGoalRowHtml).join("") : ""}</div>${seeAllGoalsBtn}` +
       "</div>"
     : "";
 
-  const artifactsCount = typeof artifactsTotal === "number" ? artifactsTotal : artifacts.length;
+  const allArtifacts = Array.isArray(artifacts) ? artifacts : [];
+  const artifactsCount = typeof artifactsTotal === "number" ? artifactsTotal : allArtifacts.length;
+  const visibleArtifacts = showAllArtifacts ? allArtifacts : allArtifacts.slice(0, 5);
   const artifactsChevron = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="${SECTION_CHEVRON_CLASS}${artifactsExpanded ? " rotate-90" : ""}"><path d="${SVG_CHEVRON_PATH}"></path></svg>`;
-  const artifactsSection = (artifacts.length > 0 || artifactsCount > 0)
+  const seeAllArtifactsBtn = artifactsExpanded && (allArtifacts.length > 5 || artifactsCount > visibleArtifacts.length)
+    ? `<button type="button" data-overview-artifacts-see-all="true" aria-expanded="${showAllArtifacts ? "true" : "false"}" class="inline-flex min-h-7 items-center py-1 text-sm text-muted-foreground hover:text-secondary-foreground cursor-pointer select-none text-left transition-colors pl-2 pr-2">${showAllArtifacts ? "Show less" : "See all"}</button>`
+    : "";
+  const artifactsSection = sec.artifacts && (allArtifacts.length > 0 || artifactsCount > 0)
     ? '<div class="p-1" data-overview-artifacts-section="true">' +
       `<button type="button" data-overview-artifacts-toggle="true" aria-expanded="${artifactsExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-sm opacity-50 font-medium select-none group-hover:opacity-100 transition-opacity">Artifacts</span><span class="text-[10px] font-medium opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-artifacts-count>${artifactsCount}</span>${artifactsChevron}</button>` +
-      `<div class="flex flex-col gap-px${artifactsExpanded ? "" : " hidden"}" data-overview-artifacts-list="true">${artifactsExpanded ? artifacts.map(renderArtifactRowHtml).join("") : ""}</div>` +
+      `<div class="flex flex-col gap-px${artifactsExpanded ? "" : " hidden"}" data-overview-artifacts-list="true">${artifactsExpanded ? visibleArtifacts.map(renderArtifactRowHtml).join("") : ""}</div>${seeAllArtifactsBtn}` +
+      "</div>"
+    : "";
+
+  const customizeMenu = customizeOpen
+    ? '<div role="menu" data-overview-customize-menu="true" class="mx-1.5 mb-1.5 rounded-lg border border-border bg-card p-1.5 shadow-md flex flex-col gap-0.5">' +
+      '<div class="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground select-none">Show sections</div>' +
+      OVERVIEW_SECTION_ITEMS.map((item) => {
+        const checked = !!sec[item.key];
+        return `<button type="button" role="menuitemcheckbox" aria-checked="${checked ? "true" : "false"}" data-overview-section-toggle="${item.key}" class="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-xs text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer border-0 bg-transparent text-left"><span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded border border-border text-[10px] ${checked ? "bg-primary text-primary-foreground border-primary" : "bg-transparent"}">${checked ? "x" : ""}</span><span>${item.label}</span></button>`;
+      }).join("") +
+      "</div>"
+    : "";
+
+  const navRows = [
+    sec.review ? `<button data-testid="overview-panel-row-review" data-overview-nav="Review" class="${ROW_CLASS}" type="button">${SVG_REVIEW}<span class="agy-hover-label min-w-0 truncate">Review</span><span data-testid="overview-panel-row-review-detail" class="empty:hidden min-w-0 flex-1 basis-0 truncate text-muted-foreground">${detailHtml}</span></button>` : "",
+    sec.files ? `<button data-testid="overview-panel-row-files" data-overview-nav="Files" class="${ROW_CLASS}" type="button">${SVG_FILES}<span class="truncate">Files</span></button>` : "",
+    sec.terminal ? `<button data-testid="overview-panel-row-terminal" data-overview-nav="Terminal" class="${ROW_CLASS}" type="button">${SVG_TERMINAL}<span class="truncate">Terminal</span></button>` : "",
+    sec.plugins ? `<button type="button" tabindex="0" aria-haspopup="menu" data-no-drag="" data-testid="overview-panel-row-plugins" data-overview-nav="Plugins" class="${ROW_CLASS}" aria-expanded="false">${SVG_PLUGINS}<span class="truncate">Plugins</span>${pluginsChevron}</button>` : ""
+  ].join("");
+
+  const subagentsSection = sec.subagents
+    ? '<div class="p-1" data-overview-subagents-section="true">' +
+      `<button type="button" data-overview-subagents-toggle="true" aria-expanded="${subagentsExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-sm opacity-50 font-medium select-none group-hover:opacity-100 transition-opacity">Subagents</span><span class="text-[10px] font-medium opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-subagents-count>${subTotal}</span>${subChevron}</button>` +
+      `<div class="flex flex-col gap-px${subagentsExpanded ? "" : " hidden"}" data-overview-subagents="true">${subagentRows}</div>${seeAllBtn}` +
+      "</div>"
+    : "";
+
+  const tasksSection = sec.backgroundTasks
+    ? '<div class="p-1" data-overview-tasks-section="true">' +
+      `<button type="button" data-overview-tasks-toggle="true" aria-expanded="${tasksExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-sm opacity-50 font-medium select-none group-hover:opacity-100 transition-opacity">Background Tasks</span><span class="text-[10px] font-medium opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-tasks-count>${tasksTotal}</span>${taskChevron}</button>` +
+      `<div class="flex flex-col gap-px${tasksExpanded ? "" : " hidden"}" data-overview-tasks-list="true">${taskRows}</div>${seeAllTasksBtn}` +
       "</div>"
     : "";
 
@@ -388,41 +533,45 @@ export function renderOverviewPanelHtml({
     '<div data-testid="overview-panel-host" tabindex="-1" class="relative flex h-full w-full min-h-0 min-w-0 outline-none">' +
     '<div aria-hidden="true" class="pointer-events-none absolute left-0 top-0 h-0 w-0 overflow-hidden">' +
     '<div data-testid="overview-panel-settled-sentinel" class="agy-layout-vars invisible h-0" style="width: var(--settled-content-width);"></div></div>' +
-    `<div data-testid="overview-panel-host-gutter" role="region" aria-label="Overview" class="animate-overview-panel origin-top-right absolute top-2 right-2 flex flex-col overflow-hidden max-h-[calc(100%-6rem)] rounded-xl border border-border bg-card z-30 shadow-md surface-glass" style="width: 320px; max-width: calc(100% - 16px);"${open ? "" : " hidden"}>` +
+    `<div data-testid="overview-panel-host-gutter" role="region" aria-label="Overview" data-open="${open ? "true" : "false"}" aria-hidden="${open ? "false" : "true"}" class="animate-overview-panel origin-top-right absolute top-2 right-2 flex flex-col overflow-hidden max-h-[calc(100%-6rem)] rounded-xl border border-border bg-card z-30 shadow-md surface-glass" style="width: 320px; max-width: calc(100% - 16px);">` +
     '<div data-testid="overview-panel" data-layout="single" class="flex flex-auto w-full min-h-0 flex-col">' +
     '<div class="flex shrink-0 flex-col px-1 pt-1 pb-px">' +
     '<div class="flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none focus-visible:ring-1 focus-visible:ring-ring bg-transparent py-1 pl-2 pr-1.5">' +
     '<span class="agy-hover-label text-sm opacity-50 font-medium select-none">Overview</span>' +
     '<span class="ml-auto flex items-center -my-1 pointer-coarse:-my-2">' +
     `<button type="button" aria-label="Toggle Overview Panel" data-testid="toggle-overview-panel" aria-pressed="${open ? "true" : "false"}" data-overview-panel-toggle="" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center h-5 w-5 shrink-0 rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary" style="app-region: no-drag;"><span class="relative flex items-center justify-center" style="width: 18px; height: 18px;"><span class="absolute inset-0 flex items-center justify-center">${SVG_TOGGLE}</span></span></button>` +
-    `<button type="button" aria-label="Customize Sections" data-testid="overview-panel-customize-trigger" class="group flex items-center justify-center border-none bg-transparent outline-none focus-visible:ring-1 focus-visible:ring-ring text-muted-foreground hover:text-foreground disabled:pointer-events-none transition-colors cursor-pointer h-5 w-5 rounded-md hover:bg-secondary pointer-coarse:h-7 pointer-coarse:w-7 pointer-coarse:-mr-0.5" tabindex="0" aria-haspopup="menu" data-no-drag="" aria-expanded="false">${SVG_MORE}</button>` +
+    `<button type="button" aria-label="Customize Sections" data-testid="overview-panel-customize-trigger" class="group flex items-center justify-center border-none bg-transparent outline-none focus-visible:ring-1 focus-visible:ring-ring text-muted-foreground hover:text-foreground disabled:pointer-events-none transition-colors cursor-pointer h-5 w-5 rounded-md hover:bg-secondary pointer-coarse:h-7 pointer-coarse:w-7 pointer-coarse:-mr-0.5" tabindex="0" aria-haspopup="menu" data-no-drag="" aria-expanded="${customizeOpen ? "true" : "false"}">${SVG_MORE}</button>` +
     "</span></div></div>" +
+    customizeMenu +
+    `<div id="agy-sidebar-usage-section" data-agy-own="1" data-open="${usageOpen ? "true" : "false"}">` +
+    '<div class="agy-sidebar-usage-collapse">' +
+    '<div class="agy-sidebar-usage-inner">' +
+    '<div class="agy-sidebar-usage-head">' +
+    '<span class="agy-sidebar-usage-title">Usage</span>' +
+    `<button type="button" class="agy-sidebar-usage-refresh" data-usage-refresh="true" title="Refresh usage" aria-label="Refresh usage">${SVG_USAGE_REFRESH}</button>` +
+    "</div>" +
+    '<div data-agy-usage-host="right-sidebar"><div class="agy-menu-usage-loading">Loading usage...</div></div>' +
+    "</div></div></div>" +
     '<div tabindex="-1" class="flex flex-col overflow-y-auto scrollbar-none w-full outline-none flex-grow min-h-0 divide-y divide-border empty:hidden" style="scrollbar-width: none;">' +
-    '<div class="flex flex-col gap-px px-1 pb-1 empty:hidden">' +
-    `<button data-testid="overview-panel-row-review" data-overview-nav="Review" class="${ROW_CLASS}" type="button">${SVG_REVIEW}<span class="agy-hover-label min-w-0 truncate">Review</span><span data-testid="overview-panel-row-review-detail" class="empty:hidden min-w-0 flex-1 basis-0 truncate text-muted-foreground">${detailHtml}</span></button>` +
-    `<button data-testid="overview-panel-row-files" data-overview-nav="Files" class="${ROW_CLASS}" type="button">${SVG_FILES}<span class="truncate">Files</span></button>` +
-    `<button data-testid="overview-panel-row-terminal" data-overview-nav="Terminal" class="${ROW_CLASS}" type="button">${SVG_TERMINAL}<span class="truncate">Terminal</span></button>` +
-    `<button type="button" tabindex="0" aria-haspopup="menu" data-no-drag="" data-testid="overview-panel-row-plugins" data-overview-nav="Plugins" class="${ROW_CLASS}" aria-expanded="false">${SVG_PLUGINS}<span class="truncate">Plugins</span>${pluginsChevron}</button>` +
-    "</div>" +
-    '<div class="p-1" data-overview-subagents-section="true">' +
-    `<button type="button" data-overview-subagents-toggle="true" aria-expanded="${subagentsExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-sm opacity-50 font-medium select-none group-hover:opacity-100 transition-opacity">Subagents</span><span class="text-[10px] font-medium opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-subagents-count>${subTotal}</span>${subChevron}</button>` +
-    `<div class="flex flex-col gap-px" data-overview-subagents="true">${subagentRows}</div>${seeAllBtn}` +
-    "</div>" +
-    '<div class="p-1" data-overview-tasks-section="true">' +
-    `<button type="button" data-overview-tasks-toggle="true" aria-expanded="${tasksExpanded ? "true" : "false"}" class="${SECTION_BTN_CLASS}"><span class="agy-hover-label text-sm opacity-50 font-medium select-none group-hover:opacity-100 transition-opacity">Background Tasks</span><span class="text-[10px] font-medium opacity-50 bg-border rounded-full px-1.5 py-0.5 leading-none group-hover:opacity-100 transition-opacity" data-overview-tasks-count>${tasksTotal}</span>${taskChevron}</button>` +
-    `<div class="flex flex-col gap-px${tasksExpanded ? "" : " hidden"}" data-overview-tasks-list="true">${taskRows}</div>` +
-    "</div>" +
+    `<div class="flex flex-col gap-px px-1 pb-1 empty:hidden">${navRows}</div>` +
+    subagentsSection +
+    tasksSection +
     goalsSection +
     artifactsSection +
     "</div></div></div></div>"
   );
 }
 
+let activeOverviewHandle = null;
+
 export function mountOverviewPanel(containerEl, options = {}) {
   if (!containerEl) return null;
   const remoteBase = options.remoteBase || "https://cantseegravity.env.int.eli.gift";
   const state = {
     open: typeof options.open === "boolean" ? options.open : readOverviewOpenPref(true),
+    usageOpen: typeof options.usageOpen === "boolean" ? options.usageOpen : readSidebarUsageOpenPref(),
+    customizeOpen: false,
+    visibleSections: readSectionPrefs(),
     conversationId: options.conversationId || "",
     review: options.review || null,
     reviewDetail: options.reviewDetail || "",
@@ -433,12 +582,15 @@ export function mountOverviewPanel(containerEl, options = {}) {
     backgroundTasks: options.backgroundTasks || [],
     backgroundTasksTotal: options.backgroundTasksTotal ?? null,
     tasksExpanded: false,
+    showAllTasks: false,
     goals: options.goals || [],
     goalsTotal: options.goalsTotal ?? null,
-    goalsExpanded: false,
+    goalsExpanded: true,
+    showAllGoals: false,
     artifacts: options.artifacts || [],
     artifactsTotal: options.artifactsTotal ?? null,
-    artifactsExpanded: options.artifactsExpanded !== false
+    artifactsExpanded: options.artifactsExpanded !== false,
+    showAllArtifacts: false
   };
 
   const fetchImpl = typeof options.fetchFn === "function"
@@ -456,14 +608,59 @@ export function mountOverviewPanel(containerEl, options = {}) {
     }
   };
 
+  const renderUsageInsideOverview = (forceRefresh = false) => {
+    const usageHost = containerEl.querySelector?.('[data-agy-usage-host="right-sidebar"]');
+    if (!usageHost) return;
+    const panelApi = typeof window !== "undefined" ? window.CSGUsagePanel : null;
+    if (panelApi && typeof panelApi.renderInto === "function") {
+      if (forceRefresh && typeof panelApi.refresh === "function") {
+        Promise.resolve(panelApi.refresh())
+          .then((data) => panelApi.renderInto(usageHost, data))
+          .catch(() => panelApi.renderInto(usageHost));
+      } else {
+        panelApi.renderInto(usageHost);
+      }
+    } else if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+      window.dispatchEvent(new CustomEvent("csg:usage-render-request", {
+        detail: { host: usageHost, forceRefresh }
+      }));
+    }
+  };
+
   const setOpen = (next) => {
     state.open = !!next;
     writeOverviewOpenPref(state.open);
-    paint();
+    const gutter = containerEl.querySelector?.('[data-testid="overview-panel-host-gutter"]');
+    if (gutter) {
+      gutter.setAttribute("data-open", state.open ? "true" : "false");
+      gutter.setAttribute("aria-hidden", state.open ? "false" : "true");
+    } else {
+      paint();
+    }
     syncExternalToggles();
-    if (typeof window !== "undefined") {
+    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
       window.dispatchEvent(new CustomEvent("csg:overview-toggle", { detail: { open: state.open } }));
     }
+  };
+
+  const toggleUsageSection = (force) => {
+    const next = typeof force === "boolean" ? force : !state.usageOpen;
+    state.usageOpen = next;
+    writeSidebarUsageOpenPref(next);
+    if (next && !state.open) {
+      setOpen(true);
+    }
+    const section = containerEl.querySelector?.("#agy-sidebar-usage-section");
+    if (section) {
+      section.setAttribute("data-open", next ? "true" : "false");
+    } else {
+      paint();
+    }
+    if (next) renderUsageInsideOverview(false);
+    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+      window.dispatchEvent(new CustomEvent("csg:usage-toggle", { detail: { open: next } }));
+    }
+    return next;
   };
 
   const paint = () => {
@@ -495,6 +692,46 @@ export function mountOverviewPanel(containerEl, options = {}) {
     }
     const toggleBtn = containerEl.querySelector('[data-testid="toggle-overview-panel"]');
     if (toggleBtn) toggleBtn.addEventListener("click", () => setOpen(!state.open));
+    const customizeBtn = containerEl.querySelector('[data-testid="overview-panel-customize-trigger"]');
+    if (customizeBtn) {
+      customizeBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        state.customizeOpen = !state.customizeOpen;
+        paint();
+      });
+    }
+    for (const secBtn of containerEl.querySelectorAll("[data-overview-section-toggle]")) {
+      secBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const key = secBtn.getAttribute("data-overview-section-toggle") || "";
+        if (key && Object.prototype.hasOwnProperty.call(state.visibleSections, key)) {
+          state.visibleSections[key] = !state.visibleSections[key];
+          writeSectionPrefs(state.visibleSections);
+          paint();
+        }
+      });
+    }
+    const usageRefreshBtn = containerEl.querySelector('[data-usage-refresh="true"]');
+    if (usageRefreshBtn) {
+      usageRefreshBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        renderUsageInsideOverview(true);
+      });
+    }
+    if (state.usageOpen) renderUsageInsideOverview(false);
+    const tasksSeeAll = containerEl.querySelector('[data-overview-tasks-see-all="true"]');
+    if (tasksSeeAll) tasksSeeAll.addEventListener("click", () => { state.showAllTasks = !state.showAllTasks; paint(); });
+    const goalsSeeAll = containerEl.querySelector('[data-overview-goals-see-all="true"]');
+    if (goalsSeeAll) goalsSeeAll.addEventListener("click", () => { state.showAllGoals = !state.showAllGoals; paint(); });
+    const artSeeAll = containerEl.querySelector('[data-overview-artifacts-see-all="true"]');
+    if (artSeeAll) artSeeAll.addEventListener("click", () => { state.showAllArtifacts = !state.showAllArtifacts; paint(); });
+    for (const goalBtn of containerEl.querySelectorAll("[data-goal-id]")) {
+      goalBtn.addEventListener("click", () => {
+        window.dispatchEvent(new CustomEvent("csg:goal-click", {
+          detail: { id: goalBtn.getAttribute("data-goal-id") || "", conversationId: state.conversationId }
+        }));
+      });
+    }
     const subToggle = containerEl.querySelector('[data-overview-subagents-toggle="true"]');
     if (subToggle) {
       subToggle.addEventListener("click", () => {
@@ -597,6 +834,9 @@ export function mountOverviewPanel(containerEl, options = {}) {
       .then((data) => {
         if (isStale() || !data) return;
         if (data.review) state.review = data.review;
+        else if (typeof data.review_added === "number" || typeof data.review_removed === "number") {
+          state.review = { added: data.review_added || 0, removed: data.review_removed || 0 };
+        }
         if (Array.isArray(data.subagents)) {
           state.subagents = data.subagents;
         } else if (data.subagents && Array.isArray(data.subagents.items)) {
@@ -610,6 +850,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
           state.backgroundTasks = data.backgroundTasks.items;
           if (typeof data.backgroundTasks.total === "number") state.backgroundTasksTotal = data.backgroundTasks.total;
         }
+        if (typeof data.background_tasks_count === "number") state.backgroundTasksTotal = data.background_tasks_count;
         if (typeof data.background_tasks_total === "number") state.backgroundTasksTotal = data.background_tasks_total;
         if (Array.isArray(data.goals)) {
           state.goals = data.goals;
@@ -617,6 +858,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
           state.goals = data.goals.items;
           if (typeof data.goals.total === "number") state.goalsTotal = data.goals.total;
         }
+        if (typeof data.active_goals_count === "number" && state.goalsTotal === null) state.goalsTotal = data.active_goals_count;
         if (typeof data.goals_total === "number") state.goalsTotal = data.goals_total;
         if (Array.isArray(data.artifacts)) {
           state.artifacts = data.artifacts;
@@ -624,6 +866,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
           state.artifacts = data.artifacts.items;
           if (typeof data.artifacts.total === "number") state.artifactsTotal = data.artifacts.total;
         }
+        if (typeof data.artifacts_count === "number") state.artifactsTotal = data.artifacts_count;
         if (typeof data.artifacts_total === "number") state.artifactsTotal = data.artifacts_total;
         paint();
         if (reqCid && (!Array.isArray(state.artifacts) || state.artifacts.length === 0)) {
@@ -686,11 +929,13 @@ export function mountOverviewPanel(containerEl, options = {}) {
     window.addEventListener("csg:thread-snapshot", onThreadSnapshot);
   }
 
-  return {
+  const handle = {
     el: containerEl,
     isOpen: () => state.open,
+    isUsageOpen: () => state.usageOpen,
     setOpen,
     toggle: () => setOpen(!state.open),
+    toggleUsageSection,
     refresh: fetchOverview,
     setArtifacts: (list) => {
       state.artifacts = Array.isArray(list) ? list : [];
@@ -711,6 +956,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
       destroyed = true;
       convEpoch++;
       bumpArtifactEpoch();
+      if (activeOverviewHandle === handle) activeOverviewHandle = null;
       if (overviewAbort) {
         try { overviewAbort.abort(); } catch {}
         overviewAbort = null;
@@ -725,11 +971,28 @@ export function mountOverviewPanel(containerEl, options = {}) {
       }
     }
   };
+  activeOverviewHandle = handle;
+  return handle;
+}
+
+export function toggleUsageSection(force) {
+  if (activeOverviewHandle && typeof activeOverviewHandle.toggleUsageSection === "function") {
+    return activeOverviewHandle.toggleUsageSection(force);
+  }
+  const next = typeof force === "boolean" ? force : !readSidebarUsageOpenPref();
+  writeSidebarUsageOpenPref(next);
+  if (typeof document !== "undefined") {
+    const sec = document.getElementById("agy-sidebar-usage-section");
+    if (sec) sec.setAttribute("data-open", next ? "true" : "false");
+  }
+  return next;
 }
 
 if (typeof window !== "undefined") {
   window.CSGOverviewPanel = Object.freeze({
     OVERVIEW_TESTIDS,
+    OVERVIEW_SECTION_ITEMS,
+    formatNicheStatusSummary,
     renderReviewDetailHtml,
     renderOverviewPanelHtml,
     renderSubagentRowHtml,
@@ -741,7 +1004,10 @@ if (typeof window !== "undefined") {
     openAuxSidePanel,
     openOrToggleInlineTerminal,
     renderSwarmPanel,
-    mountOverviewPanel
+    mountOverviewPanel,
+    toggle: () => (activeOverviewHandle ? activeOverviewHandle.toggle() : false),
+    setOpen: (next) => (activeOverviewHandle ? activeOverviewHandle.setOpen(next) : false),
+    toggleUsageSection
   });
 
   if (!window.__csgOverviewTermToggleBound && typeof window.addEventListener === "function") {

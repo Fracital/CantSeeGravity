@@ -14,6 +14,7 @@ const CAP_DIR = path.join(ROOT, "web/ui/menus/captures");
 const ICONS_FILE = path.join(ROOT, "web/ui/menus/menu_icons.js");
 const BRAND_FILE = path.join(ROOT, "web/ui/modelpop/brand_family_svgs.js");
 const LIVE_RIP_CTX = path.join(ROOT, "parity/dom/live_rip/context_menus.html");
+const MAIN_JS_GLYPHS = path.join(CAP_DIR, "main_js_glyphs.json");
 const MAIN_JS = path.join(ROOT, "parity/assets/fetched/main.js");
 
 function pathHash(svgHtml) {
@@ -27,13 +28,20 @@ function hashPaths(paths) {
 
 const refHashes = new Set();
 for (const f of fs.readdirSync(CAP_DIR)) {
-  if (!f.endsWith(".json") || f === "summary.json") continue;
+  if (!f.endsWith(".json") || f === "summary.json" || f === "main_js_glyphs.json") continue;
   const j = JSON.parse(fs.readFileSync(path.join(CAP_DIR, f), "utf8"));
   (function walk(n) {
     if (!n) return;
     if (n.tag === "svg" && n.svgHtml) refHashes.add(pathHash(n.svgHtml));
     for (const c of n.children || []) walk(c);
   })(j.overlays?.[0]);
+}
+
+const mainJsGlyphs = JSON.parse(fs.readFileSync(MAIN_JS_GLYPHS, "utf8"));
+for (const entry of Object.values(mainJsGlyphs.glyphs || {})) {
+  if (Array.isArray(entry?.paths) && entry.paths.length > 0) {
+    refHashes.add(hashPaths(entry.paths));
+  }
 }
 
 if (fs.existsSync(LIVE_RIP_CTX)) {

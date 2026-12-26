@@ -703,21 +703,44 @@ export class CsgComposerController {
   _renderAttachments() {
     if (!this.attachmentsEl) return;
     this.attachmentsEl.textContent = "";
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const mkCloseSvg = () => {
+      const svg = document.createElementNS(SVG_NS, "svg");
+      svg.setAttribute("width", "10");
+      svg.setAttribute("height", "10");
+      svg.setAttribute("viewBox", "0 -960 960 960");
+      svg.setAttribute("fill", "currentColor");
+      svg.setAttribute("aria-hidden", "true");
+      const p = document.createElementNS(SVG_NS, "path");
+      p.setAttribute("d", "M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z");
+      svg.appendChild(p);
+      return svg;
+    };
     for (const att of this.attachments) {
-      /* Verbatim qTb attachment chip from parity/reverse/bundles/main.js:7645-7653 */
-      const chip = document.createElement("div");
-      chip.className = "relative inline-flex h-8 max-w-[180px] items-center gap-1.5 rounded-md border border-border bg-muted px-2 text-xs font-medium text-muted-foreground";
       if (att.previewUrl) {
-        const thumbWrap = document.createElement("span");
-        thumbWrap.className = "relative block h-8 w-8 overflow-hidden rounded-md shrink-0";
+        /* Verbatim 1:1 square 36x36 image thumbnail: no filename text, no pill container, 14x14 corner close button */
+        const wrap = document.createElement("div");
+        wrap.className = "csg-att-image-thumb relative inline-block w-9 h-9 rounded-[6px] shrink-0";
         const img = document.createElement("img");
         img.src = att.previewUrl;
         img.alt = att.name;
         img.draggable = false;
-        img.className = "h-8 w-8 rounded-md object-cover";
-        thumbWrap.appendChild(img);
-        chip.appendChild(thumbWrap);
+        img.className = "block w-full h-full object-cover rounded-[6px]";
+        const rm = document.createElement("button");
+        rm.type = "button";
+        rm.className = "csg-att-image-close absolute -top-1 -right-1 inline-flex h-3.5 w-3.5 cursor-pointer items-center justify-center rounded-full border border-border bg-background/90 text-foreground shadow-sm hover:bg-background";
+        rm.setAttribute("aria-label", `Remove ${att.name}`);
+        rm.appendChild(mkCloseSvg());
+        rm.addEventListener("click", () => {
+          this.removeAttachment(att.id);
+        });
+        wrap.append(img, rm);
+        this.attachmentsEl.appendChild(wrap);
+        continue;
       }
+      /* Non-image file chip (verbatim qTb attachment chip from parity/reverse/bundles/main.js:7645-7653) */
+      const chip = document.createElement("div");
+      chip.className = "relative inline-flex h-8 max-w-[180px] items-center gap-1.5 rounded-md border border-border bg-muted px-2 text-xs font-medium text-muted-foreground";
       const label = document.createElement("span");
       label.className = "truncate";
       label.textContent = att.name;
@@ -725,7 +748,7 @@ export class CsgComposerController {
       rm.type = "button";
       rm.className = "inline-flex cursor-pointer items-center justify-center rounded-full border border-border bg-background/70 p-0.5 text-foreground shadow-sm backdrop-blur-sm hover:bg-background";
       rm.setAttribute("aria-label", `Remove ${att.name}`);
-      rm.textContent = "\u00d7";
+      rm.appendChild(mkCloseSvg());
       rm.addEventListener("click", () => {
         this.removeAttachment(att.id);
       });
@@ -844,21 +867,20 @@ export class CsgComposerController {
  * ============================================================================ */
 
 export const BUILTIN_SLASH_COMMANDS = Object.freeze([
-  { name: "/goal", description: "Start or update a long-running goal" },
-  { name: "/compact", description: "Compact conversation context" },
-  { name: "/schedule", description: "Schedule an automated task" },
-  { name: "/browser", description: "Open or control the integrated browser" },
-  { name: "/plan", description: "Draft an implementation plan before editing" },
-  { name: "/grill-me", description: "Stress-test a plan or design with focused questions" },
-  { name: "/teamwork", description: "Coordinate parallel agents on a task" },
-  { name: "/learn", description: "Inspect and summarize a codebase or concept" },
-  { name: "/boost", description: "Increase reasoning effort for this turn" },
-  { name: "/swarm", description: "Launch or manage a native agent swarm" },
-  { name: "/blunt-rotation", description: "Rotate models across turns" },
-  { name: "/site-auditor", description: "Audit live site parity and health" },
-  { name: "/theme", description: "Switch theme or wallpaper" },
-  { name: "/plugin", description: "Manage installed plugins and MCP servers" },
-  { name: "/automation", description: "Create or inspect recurring automations" }
+  { name: "/btw", icon: "cmd_btw", description: "Ask a quick side question without interrupting" },
+  { name: "/goal", icon: "cmd_goal", description: "Start or update a long-running goal" },
+  { name: "/compact", icon: "cmd_compact", description: "Compact conversation context" },
+  { name: "/schedule", icon: "cmd_schedule", description: "Schedule an automated task" },
+  { name: "/browser", icon: "cmd_browser", description: "Open or control the integrated browser" },
+  { name: "/plan", icon: "cmd_plan", description: "Draft an implementation plan before editing" },
+  { name: "/grill-me", icon: "cmd_grill", description: "Stress-test a plan or design with focused questions" },
+  { name: "/teamwork", icon: "cmd_teamwork", description: "Coordinate parallel agents on a task" },
+  { name: "/learn", icon: "cmd_learn", description: "Inspect and summarize a codebase or concept" },
+  { name: "/boost", icon: "cmd_boost", description: "Increase reasoning effort for this turn" },
+  { name: "/swarm", icon: "cmd_swarm", description: "Launch or manage a native agent swarm" },
+  { name: "/theme", icon: "cmd_theme", description: "Switch theme or wallpaper" },
+  { name: "/plugin", icon: "cmd_plugin", description: "Manage installed plugins and MCP servers" },
+  { name: "/automation", icon: "cmd_automation", description: "Create or inspect recurring automations" }
 ]);
 
 export const COMPOSER_ERROR_STRINGS = Object.freeze({
@@ -890,12 +912,26 @@ const AGY_BTN_SECONDARY_XS =
 
 /* Verbatim T_b + R_b slash/mention popover presets from parity/reverse/bundles/main.js:4853500-4858300 */
 const AGY_TYPEAHEAD_MENU_CLASS =
-  "bg-card border border-border rounded-xl shadow-lg overflow-hidden";
-const AGY_TYPEAHEAD_SCROLL_CLASS = "max-h-[240px] overflow-y-auto w-full py-1";
-const AGY_TYPEAHEAD_ROW_BASE = "flex w-full px-2.5 py-1.5 items-center gap-2 cursor-pointer text-foreground rounded-md";
-/* Verbatim Material Symbols paths (no <> brackets for slash commands; uses code_blocks/sparkle/file/folder/chat) */
+  "bg-card border border-border rounded-xl shadow-lg overflow-hidden outline-none";
+const AGY_TYPEAHEAD_SCROLL_CLASS = "max-h-[224px] overflow-y-auto w-full py-1";
+const AGY_TYPEAHEAD_ROW_BASE = "flex w-full h-7 min-h-[28px] px-2.5 items-center gap-2 cursor-pointer text-foreground rounded-md border-0 outline-none";
+/* Verbatim Material Symbols paths (distinct per built-in slash command; no <> brackets) */
 const AGY_TYPEAHEAD_ICON_PATHS = Object.freeze({
   slash: "M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-480H160v480Zm120-80h80v-160h-80v160Zm160 0h240v-80H440v80Zm0-160h240v-80H440v80Zm-160 0h80v-80h-80v80Z",
+  cmd_btw: "M240-400h480v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM880-80 720-240H160q-33 0-56.5-23.5T80-320v-480q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v720Z",
+  cmd_goal: "M200-120v-680h360l16 80h224v400H520l-16-80H280v280h-80Z",
+  cmd_compact: "M160-440v-80h640v80H160Zm280-160L320-720l56-56 64 64v-168h80v168l64-64 56 56-120 120H440Zm0 480v-168l-64 64-56-56 120-120h80l120 120-56 56-64-64v168h-80Z",
+  cmd_schedule: "M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm112-168 56-56-128-128v-188h-80v220l152 152Z",
+  cmd_browser: "M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm-40-82v-78q-33 0-56.5-23.5T360-320v-40L168-552q-3 18-5.5 36t-2.5 36q0 121 79.5 212T440-162Z",
+  cmd_plan: "M222-200 80-342l56-56 85 85 170-170 56 57-225 226Zm0-320L80-662l56-56 85 85 170-170 56 57-225 226Zm298 240v-80h360v80H520Zm0-320v-80h360v80H520Z",
+  cmd_grill: "M478-240q21 0 35.5-14.5T528-290q0-21-14.5-35.5T478-340q-21 0-35.5 14.5T428-290q0 21 14.5 35.5T478-240Zm-36-154h74q0-33 7.5-52t42.5-52q26-26 41-49.5t15-56.5q0-56-41-86t-97-30q-57 0-92.5 30T342-618l66 26q5-18 22.5-39t53.5-21q32 0 48 17.5t16 38.5q0 20-12 37.5T506-526q-44 39-54 59t-10 73Z",
+  cmd_teamwork: "M40-160v-112q0-34 17.5-62.5T104-378q62-31 126-46.5T360-440q66 0 130 15.5T616-378q29 15 46.5 43.5T680-272v112H40Zm720 0v-120q0-44-24.5-84.5T666-434q51 6 96 20.5t84 35.5q36 20 55 44.5t19 53.5v120H760ZM360-480q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47Z",
+  cmd_learn: "M480-120 200-272v-240L40-600l440-240 440 240v320h-80v-276l-80 44v240L480-120Z",
+  cmd_boost: "m280-80 160-300-320-40 480-460h80L520-580l320 40L360-80h-80Z",
+  cmd_swarm: "M480-400q-33 0-56.5-23.5T400-480q0-33 23.5-56.5T480-560q33 0 56.5 23.5T560-480q0 33-23.5 56.5T480-400ZM160-640q-33 0-56.5-23.5T80-720q0-33 23.5-56.5T160-800q33 0 56.5 23.5T240-720q0 33-23.5 56.5T160-640Zm640 0q-33 0-56.5-23.5T720-720q0-33 23.5-56.5T800-800q33 0 56.5 23.5T880-720q0 33-23.5 56.5T800-640ZM160-160q-33 0-56.5-23.5T80-240q0-33 23.5-56.5T160-320q33 0 56.5 23.5T240-240q0 33-23.5 56.5T160-160Zm640 0q-33 0-56.5-23.5T720-240q0-33 23.5-56.5T800-320q33 0 56.5 23.5T880-240q0 33-23.5 56.5T800-160Z",
+  cmd_theme: "M480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 32.5-156t88-127Q256-817 330-848.5T488-880q80 0 151 27.5t124.5 76q53.5 48.5 85 115T880-518q0 115-70 176.5T640-280h-74q-9 0-12.5 5t-3.5 11q0 12 15 34.5t15 51.5q0 50-27.5 74T480-80Z",
+  cmd_plugin: "M360-120H200q-33 0-56.5-23.5T120-200v-160q50 0 85-35t35-85q0-50-35-85t-85-35v-160q0-33 23.5-56.5T200-840h160q0-50 35-85t85-35q50 0 85 35t35 85h160q33 0 56.5 23.5T840-760v160q50 0 85 35t35 85q0 50-35 85t-85 35v160q0 33-23.5 56.5T760-120H600q0-50-35-85t-85-35q-50 0-85 35t-35 85Z",
+  cmd_automation: "m354-287 126-76 126 77-33-144 111-96-146-13-58-136-58 135-146 13 111 97-33 143ZM233-120l65-281L80-590l288-25 112-265 112 265 288 25-218 189 65 281-247-149-247 149Z",
   file: "M240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z",
   project: "M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H362q14.46,0 27.81,5.62T413-758.92L471.92-700H787.69Q818-700 839-679t21,51.31v375.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-627.69q0-5.39-3.46-8.85T787.69-640H447.38l-76.54-76.54q-1.92-1.92-4.04-2.69T362.38-720H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,5.39 3.46,8.85t8.85,3.46Z",
   conversation: "M240-400h480v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM880-80 720-240H160q-33 0-56.5-23.5T80-320v-480q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v720Z",
@@ -1234,19 +1270,35 @@ export class CsgComposerPalette {
   }
 
   async refreshSlashCommands() {
+    /* Built-in slash commands always come FIRST, followed by deduplicated live skills/commands */
+    const merged = [];
+    const seen = new Set();
+    for (const b of BUILTIN_SLASH_COMMANDS) {
+      const key = String(b.name || "").replace(/^\/+/, "").toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      merged.push({ ...b });
+    }
     try {
       const res = await fetch(`${this.apiBase}/api/slash-commands`, { credentials: "include" });
-      if (!res.ok) return this.slashCommands;
-      const data = await res.json();
-      const rows = Array.isArray(data.commands) ? data.commands : (Array.isArray(data) ? data : []);
-      if (rows.length > 0) {
-        this.slashCommands = rows.map((r) => ({
-          name: r.name && r.name.startsWith("/") ? r.name : `/${r.name || ""}`,
-          description: r.description || "",
-          kind: r.kind || "command"
-        }));
+      if (res.ok) {
+        const data = await res.json();
+        const rows = Array.isArray(data.commands) ? data.commands : (Array.isArray(data) ? data : []);
+        for (const r of rows) {
+          const cleanName = String(r.name || "").replace(/^\/+/, "").trim();
+          const key = cleanName.toLowerCase();
+          if (!key || seen.has(key)) continue;
+          seen.add(key);
+          merged.push({
+            name: `/${cleanName}`,
+            description: r.description || "",
+            icon: r.icon || "skill",
+            sourceLabel: r.sourceLabel || r.source || ""
+          });
+        }
       }
     } catch {}
+    this.slashCommands = merged;
     return this.slashCommands;
   }
 
@@ -1415,8 +1467,15 @@ export class CsgComposerPalette {
     chip.setAttribute("contenteditable", "false");
     chip.dataset.csgChip = kind;
     chip.dataset.chipToken = rawToken;
+    if (kind === "slash") chip.dataset.slashChip = "true";
     chip.className = "inline-flex items-center gap-1 rounded-md bg-secondary px-1.5 py-0.5 text-sm font-medium text-foreground align-baseline mx-0.5 select-none";
-    chip.textContent = displayLabel;
+    const iconSvg = createTypeaheadIconSvg(kind === "slash" ? "slash" : "file");
+    iconSvg.setAttribute("width", "13");
+    iconSvg.setAttribute("height", "13");
+    iconSvg.setAttribute("class", "w-3.5 h-3.5 shrink-0 text-secondary-foreground");
+    const txtSpan = document.createElement("span");
+    txtSpan.textContent = displayLabel;
+    chip.append(iconSvg, txtSpan);
 
     /* Replace trailing /query or @query in the last text node */
     const re = kind === "slash" ? /(?:^|\s)\/[a-zA-Z0-9_-]*$/ : /(?:^|\s)@[^\s@]*$/;
@@ -1506,7 +1565,7 @@ export class CsgComposerPalette {
 
         const iconWrap = document.createElement("span");
         iconWrap.className = "text-secondary-foreground flex items-center shrink-0";
-        iconWrap.appendChild(createTypeaheadIconSvg(this.mode === "slash" ? "slash" : (item.kind || "file")));
+        iconWrap.appendChild(createTypeaheadIconSvg(this.mode === "slash" ? (item.icon || "slash") : (item.kind || "file")));
         row.appendChild(iconWrap);
 
         const label = document.createElement("span");
@@ -3564,14 +3623,50 @@ export class CsgChatBarSwitchersController {
       `[${t}="project-selector-trigger"] { font-size: 14px; line-height: 20px; }`,
       `button[${t}="holiday-frost-dismiss-button"] > svg { color: var(--muted-foreground, rgb(203, 201, 187)); width: 12px; height: 12px; font-size: 14px; line-height: 20px; font-weight: 350; }`,
       `button[${t}="holiday-hat-close-button"] { font-weight: 450; }`,
-      `button[${t}="holiday-hat-close-button"] > svg { color: var(--muted-foreground, rgb(203, 201, 187)); width: 14px; height: 14px; font-size: 14px; line-height: 20px; font-weight: 450; }`
+      `button[${t}="holiday-hat-close-button"] > svg { color: var(--muted-foreground, rgb(203, 201, 187)); width: 14px; height: 14px; font-size: 14px; line-height: 20px; font-weight: 450; }`,
+      /* 1:1 36x36 square image thumbnails with 14x14 corner close button and no filename pill in live shell */
+      `#agent-input-box .csg-composer-attachments { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px 2px; }`,
+      `#agent-input-box .csg-composer-att-chip:has(.csg-composer-att-thumb) { position: relative; display: inline-block; width: 36px; height: 36px; padding: 0 !important; border-radius: 6px; overflow: visible !important; border: none !important; background: transparent !important; max-width: 36px !important; }`,
+      `#agent-input-box .csg-composer-att-chip:has(.csg-composer-att-thumb) .csg-composer-att-thumb { display: block; width: 36px; height: 36px; object-fit: cover; border-radius: 6px; overflow: hidden; }`,
+      `#agent-input-box .csg-composer-att-chip:has(.csg-composer-att-thumb) .csg-composer-att-name { display: none !important; }`,
+      `#agent-input-box .csg-composer-att-chip:has(.csg-composer-att-thumb) .csg-composer-att-remove { position: absolute; top: -4px; right: -4px; width: 14px; height: 14px; padding: 0; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; background: rgba(19, 19, 23, 0.90); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.16); cursor: pointer; font-size: 0; }`,
+      `[data-mention-menu] [role="option"] > div { outline: none !important; box-shadow: none !important; border: 0 !important; }`
     ].join("\n");
     document.head.appendChild(st);
+  }
+
+  _upgradeShellAttachmentCloseButtons() {
+    if (typeof document === "undefined") return;
+    const box = document.getElementById("agent-input-box");
+    if (!box) return;
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const upgrade = () => {
+      box.querySelectorAll(".csg-composer-att-remove").forEach((btn) => {
+        if (btn.querySelector("svg")) return;
+        btn.textContent = "";
+        const svg = document.createElementNS(SVG_NS, "svg");
+        svg.setAttribute("width", "10");
+        svg.setAttribute("height", "10");
+        svg.setAttribute("viewBox", "0 -960 960 960");
+        svg.setAttribute("fill", "currentColor");
+        svg.setAttribute("aria-hidden", "true");
+        const p = document.createElementNS(SVG_NS, "path");
+        p.setAttribute("d", "M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z");
+        svg.appendChild(p);
+        btn.appendChild(svg);
+      });
+    };
+    upgrade();
+    if (!this._attObserver && typeof MutationObserver === "function") {
+      this._attObserver = new MutationObserver(upgrade);
+      this._attObserver.observe(box, { childList: true, subtree: true });
+    }
   }
 
   attach() {
     if (typeof document === "undefined") return this;
     this._injectParityStyles();
+    this._upgradeShellAttachmentCloseButtons();
     try {
       const savedProj = window.localStorage?.getItem(SWITCHER_PROJECT_KEY);
       if (savedProj) this.setProject(savedProj, { persist: false, notify: false });

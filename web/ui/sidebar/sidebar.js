@@ -305,7 +305,7 @@ export function mountSidebar(container, initialData = {}) {
               <a href="${escapeHtml(proj.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}" draggable="false"></a>
               <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
                 <span class="shrink-0 flex items-center text-muted-foreground opacity-72">${svgHtml("folder", 14)}</span>
-                <span class="truncate text-secondary-foreground group-hover:text-foreground flex-1 min-w-0">${escapeHtml(proj.name)}</span>
+                <span class="truncate text-sm leading-5 font-[350] text-secondary-foreground group-hover:text-foreground flex-1 min-w-0" style="font-size:14px;line-height:20px;font-weight:350;">${escapeHtml(proj.name)}</span>
               </div>
               <div class="relative flex items-center shrink-0 ml-2 pointer-events-none">
                 <div class="relative flex items-center min-h-[1lh]">
@@ -361,7 +361,7 @@ export function mountSidebar(container, initialData = {}) {
             <div draggable="true" data-testid="conversation-row-sidebar" data-row-id="${escapeHtml(row.id)}" data-section="${sectionKey}" class="${AGY_SIDEBAR_ROW}" style="--row-bg: var(--sidebar);"${active}>
               <a href="${escapeHtml(row.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(row.title)}"></a>
               <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
-                <div class="flex flex-col items-start min-w-0 transition-opacity w-full text-secondary-foreground group-hover:text-foreground">
+                <div class="flex flex-col items-start min-w-0 transition-opacity w-full text-sm leading-5 font-[350] text-secondary-foreground group-hover:text-foreground" style="font-size:14px;line-height:20px;font-weight:350;">
                   <div class="flex items-center gap-1.5 min-w-0 w-full">
                     <span class="truncate inline-block text-left w-full">${escapeHtml(row.title)}</span>
                   </div>
@@ -1679,14 +1679,19 @@ if (typeof document !== "undefined") {
         if (settingsBtn && !settingsBtn.classList.contains("flex-grow")) {
           settingsBtn.classList.add("flex-grow");
         }
+        scrollHost.querySelectorAll(".agy-sidebar-row").forEach((rowEl) => {
+          rowEl.style.fontSize = "14px";
+          rowEl.style.lineHeight = "20px";
+          rowEl.style.fontWeight = "350";
+        });
       };
       hydrateShellSidebarAnchors();
 
       const renderConversationRowHtml = (row) => {
         const isSel = Boolean(activeConvId && row.id === activeConvId);
         const selStyle = isSel
-          ? "--row-bg: var(--sidebar-secondary); background-color: var(--sidebar-secondary); color: var(--foreground); border-top-color: transparent; padding: 6px 8px;"
-          : "--row-bg: var(--sidebar); border-top-color: transparent; padding: 6px 8px;";
+          ? "--row-bg: var(--sidebar-secondary); background-color: var(--sidebar-secondary); color: var(--foreground); border-top-color: transparent; padding: 6px 8px; font-size: 14px; line-height: 20px; font-weight: 350;"
+          : "--row-bg: var(--sidebar); border-top-color: transparent; padding: 6px 8px; font-size: 14px; line-height: 20px; font-weight: 350;";
         const statusParts = [];
         if (row.taskRunning) statusParts.push(AGY_STATUS_TASK_RUNNING_SVG);
         if (row.loading) statusParts.push(AGY_STATUS_LOADING_SPINNER_HTML);
@@ -1706,7 +1711,7 @@ if (typeof document !== "undefined") {
             <div draggable="true" data-testid="conversation-row-sidebar" data-cascade-id="${escapeHtml(row.id)}" data-row-id="${escapeHtml(row.id)}" data-pinned="${row.pinned ? "true" : "false"}" data-subtext="" data-selected="${isSel ? "true" : "false"}" class="${AGY_SIDEBAR_ROW}" style="${selStyle}">
               <a href="${escapeHtml(row.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(row.title)}" draggable="false"></a>
               <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none" style="gap:8px;">
-                <div class="flex flex-col items-start min-w-0 transition-opacity w-full text-base leading-5 font-[350] text-secondary-foreground group-hover:text-foreground" style="font-size:14px;line-height:20px;font-weight:350;">
+                <div class="flex flex-col items-start min-w-0 transition-opacity w-full text-sm leading-5 font-[350] text-secondary-foreground group-hover:text-foreground" style="font-size:14px;line-height:20px;font-weight:350;">
                   <div class="flex items-center gap-1.5 min-w-0 w-full" style="gap:6px;">
                     <span class="truncate inline-block text-left w-full">${escapeHtml(row.title)}</span>
                   </div>
@@ -1828,8 +1833,8 @@ if (typeof document !== "undefined") {
             const isSel = activeProjId === proj.id;
             const isExpanded = expandedProjects.has(proj.id);
             const selStyle = isSel
-              ? "--row-bg: var(--sidebar-secondary); background-color: var(--sidebar-secondary); color: var(--foreground);"
-              : "--row-bg: var(--sidebar);";
+              ? "--row-bg: var(--sidebar-secondary); background-color: var(--sidebar-secondary); color: var(--foreground); font-size: 14px; line-height: 20px; font-weight: 350;"
+              : "--row-bg: var(--sidebar); font-size: 14px; line-height: 20px; font-weight: 350;";
             let childrenHtml = "";
             if (isExpanded) {
               const pnameLower = proj.name.toLowerCase();
@@ -1860,7 +1865,7 @@ if (typeof document !== "undefined") {
                   <a href="${escapeHtml(proj.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}" aria-expanded="${isExpanded ? "true" : "false"}" draggable="false"></a>
                   <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
                     <span class="shrink-0 flex items-center text-muted-foreground opacity-72">${svgHtml("folder", 14)}</span>
-                    <span class="truncate text-secondary-foreground group-hover:text-foreground flex-1 min-w-0">${escapeHtml(proj.name)}</span>
+                    <span class="truncate text-sm leading-5 font-[350] text-secondary-foreground group-hover:text-foreground flex-1 min-w-0" style="font-size:14px;line-height:20px;font-weight:350;">${escapeHtml(proj.name)}</span>
                   </div>
                   <div class="relative flex items-center shrink-0 ml-2 pointer-events-none">
                     <div class="relative flex items-center min-h-[1lh]">

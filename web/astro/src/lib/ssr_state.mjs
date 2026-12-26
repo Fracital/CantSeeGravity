@@ -615,8 +615,8 @@ export function renderSsrMarkdown(rawText) {
       if (i < lines.length) i++;
       blocks.push(
         `<div class="csg-codeblock">` +
-        `<div class="csg-codeblock-header"><span class="csg-codeblock-lang">${lang}</span></div>` +
-        `<pre class="csg-codeblock-pre"><code>${escapeHtml(codeLines.join("\n"))}</code></pre>` +
+        `<div class="csg-codeblock-header"><span class="csg-code-lang">${lang}</span></div>` +
+        `<pre class="csg-code-pre"><code>${escapeHtml(codeLines.join("\n"))}</code></pre>` +
         `</div>`
       );
       continue;
@@ -655,26 +655,50 @@ export function renderSsrMarkdown(rawText) {
       }
       const thead = `<thead><tr>${headers.map((h) => `<th>${renderSsrInlineMarkdown(h)}</th>`).join("")}</tr></thead>`;
       const tbody = `<tbody>${bodyRows.map((r) => `<tr>${r.map((c) => `<td>${renderSsrInlineMarkdown(c)}</td>`).join("")}</tr>`).join("")}</tbody>`;
-      blocks.push(`<div class="csg-md-table-wrap"><table class="csg-md-table">${thead}${tbody}</table></div>`);
+      blocks.push(`<div class="md-table-bleed"><table class="md-table-host">${thead}${tbody}</table></div>`);
       continue;
     }
 
-    /* Blockquote */
+    /* Blockquote or GitHub alert */
     if (/^\s*>\s?/.test(line)) {
       const qLines = [];
       while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
         qLines.push(lines[i].replace(/^\s*>\s?/, ""));
         i++;
       }
-      blocks.push(`<blockquote class="csg-md-quote">${renderSsrInlineMarkdown(qLines.join("\n")).replace(/\n/g, "<br />")}</blockquote>`);
+      const alertMatch = qLines[0] && qLines[0].match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i);
+      if (alertMatch) {
+        const kind = alertMatch[1].toLowerCase();
+        const bodyLines = [];
+        if (alertMatch[2]) bodyLines.push(alertMatch[2]);
+        for (let k = 1; k < qLines.length; k++) bodyLines.push(qLines[k]);
+        blocks.push(
+          `<div class="csg-md-alert csg-md-alert-${kind}">` +
+          `<div class="csg-md-alert-title">${alertMatch[1].toUpperCase()}</div>` +
+          `<div class="csg-md-alert-body">${bodyLines.map((ln) => renderSsrInlineMarkdown(ln)).join("<br />")}</div>` +
+          `</div>`
+        );
+      } else {
+        blocks.push(`<blockquote class="csg-md-quote">${renderSsrInlineMarkdown(qLines.join("\n")).replace(/\n/g, "<br />")}</blockquote>`);
+      }
       continue;
     }
 
-    /* Unordered list */
+    /* Unordered / task list */
     if (/^\s*[-*+]\s+/.test(line)) {
       const items = [];
       while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
-        items.push(`<li>${renderSsrInlineMarkdown(lines[i].replace(/^\s*[-*+]\s+/, ""))}</li>`);
+        const rawItem = lines[i].replace(/^\s*[-*+]\s+/, "");
+        const taskMatch = rawItem.match(/^\[( |x|X)\]\s+(.*)$/);
+        if (taskMatch) {
+          const checked = taskMatch[1].toLowerCase() === "x";
+          items.push(
+            `<li class="csg-task-item"><input type="checkbox" class="csg-task-box" disabled${checked ? " checked" : ""} /> ` +
+            `<span>${renderSsrInlineMarkdown(taskMatch[2])}</span></li>`
+          );
+        } else {
+          items.push(`<li>${renderSsrInlineMarkdown(rawItem)}</li>`);
+        }
         i++;
       }
       blocks.push(`<ul class="csg-md-ul">${items.join("")}</ul>`);
@@ -716,6 +740,30 @@ export function renderSsrMarkdown(rawText) {
 const SSR_CHEVRON_RIGHT_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-70"><path d="M517.85-480 354.92-642.92q-8.3-8.31-8.5-20.89-.19-12.57 8.5-21.27 8.7-8.69 21.08-8.69 12.38 0 21.08 8.69l179.77 179.77q5.61 5.62 7.92 11.85 2.31 6.23 2.31 13.46t-2.31 13.46q-2.31 6.23-7.92 11.85L397.08-274.92q-8.31 8.3-20.89 8.5-12.57.19-21.27-8.5-8.69-8.7-8.69-21.08 0-12.38 8.69-21.08L517.85-480Z"></path></svg>';
 
+const SSR_CI_FIREHOSE_RE = /(?:^|\n)\s*###\s*`Fracital\/|\|\s*Verdict\s*\|\s*Risk\s*\|\s*Safe to Ship\s*\||\[CI RED\]|\[CI GREEN\]/i;
+const SSR_SYSTEM_MSG_RE = /\[Cross-project message\]|\[board\]|<SYSTEM_MESSAGE>/i;
+
+function getSsrCollapsedLabel(t, raw) {
+  const role = String(t.role || "").toLowerCase();
+  const kind = String(t.kind || "").toLowerCase();
+  if (SSR_CI_FIREHOSE_RE.test(raw)) {
+    return String(t.title || "").trim() || "CI Firehose";
+  }
+  if (SSR_SYSTEM_MSG_RE.test(raw) || role === "system" || kind === "system") {
+    return String(t.title || "").trim() || "Message from system";
+  }
+  const isCollapsibleStatus =
+    role === "status" ||
+    role === "agent_message" ||
+    kind === "status" ||
+    kind === "agent_message" ||
+    t.collapsible === true;
+  if (isCollapsibleStatus) {
+    return String(t.title || "").trim() || (kind === "agent_message" ? "Agent message" : "Status");
+  }
+  return "";
+}
+
 export function renderActiveChatHtml(activeChat) {
   if (!activeChat || !Array.isArray(activeChat.turns) || activeChat.turns.length === 0) return "";
   const items = activeChat.turns
@@ -726,35 +774,32 @@ export function renderActiveChatHtml(activeChat) {
       if (role === "thinking" || kind === "thinking" || t.title === "Thinking") {
         return "";
       }
-      const isCollapsibleStatus =
-        role === "status" ||
-        role === "agent_message" ||
-        kind === "status" ||
-        kind === "agent_message" ||
-        t.collapsible === true;
-      if (isCollapsibleStatus) {
-        const title = escapeHtml(String(t.title || (kind === "agent_message" ? "Agent message" : "Status")));
+      const raw = String(t.text || "").replace(/<!--\s*GOAL_COMPLETE\s*-->/gi, "").trim();
+      const collapsedLabel = getSsrCollapsedLabel(t, raw);
+      if (collapsedLabel) {
+        const title = escapeHtml(collapsedLabel);
         return (
           `<div class="flex flex-col gap-1 px-2 py-0.5 w-full text-left" data-csg-status-row="1" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
           `<button type="button" class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground py-1 rounded-md cursor-pointer select-none w-fit" aria-expanded="false">` +
-          `<span>${title}</span>${SSR_CHEVRON_RIGHT_SVG}</button></div>`
+          `<span>${title}</span>${SSR_CHEVRON_RIGHT_SVG}</button>` +
+          `<div class="csg-collapsible-body" hidden></div>` +
+          `</div>`
         );
       }
-      const raw = String(t.text || "").replace(/<!--\s*GOAL_COMPLETE\s*-->/gi, "").trim();
       if (!raw) return "";
       if (role === "user") {
         const userHtml = renderSsrInlineMarkdown(raw).replace(/\n/g, "<br />");
         return (
-          `<div class="flex flex-col items-end gap-1.5 w-full py-2" data-testid="user-message" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
-          `<div class="rounded-xl px-3 py-2 bg-card border border-border text-sm text-foreground max-w-[85%] whitespace-pre-wrap" data-testid="user-message-bubble">${userHtml}</div>` +
+          `<div class="csg-msg csg-msg-user flex flex-col items-end gap-1.5 w-full py-2" data-testid="user-message" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
+          `<div class="csg-user-bubble rounded-xl px-3 py-2 bg-card border border-border text-sm text-foreground max-w-[85%] whitespace-pre-wrap" data-testid="user-message-bubble">${userHtml}</div>` +
           `</div>`
         );
       }
       const mdHtml = renderSsrMarkdown(raw);
       if (!mdHtml) return "";
       return (
-        `<div class="flex flex-col gap-1 px-2 py-1 w-full text-left text-sm text-foreground" data-testid="agent-response" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
-        `<div class="prose markdown csg-msg-body">${mdHtml}</div>` +
+        `<div class="csg-msg csg-msg-assistant flex flex-col gap-1 px-2 py-1 w-full text-left text-sm text-foreground" data-testid="agent-response" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
+        `<div class="prose markdown csg-msg-body" data-markdown-root="1">${mdHtml}</div>` +
         `</div>`
       );
     })
@@ -784,7 +829,7 @@ export function injectSsrIntoShellHtml(state) {
   if (html.includes("</head>") && !html.includes('data-csg-chat-css="1"')) {
     html = html.replace(
       "</head>",
-      '<link rel="stylesheet" href="/ui/chat/chat_append.css?v=50c" data-csg-chat-css="1" />\n</head>'
+      '<link rel="stylesheet" href="/ui/chat/chat_append.css?v=51" data-csg-chat-css="1" />\n</head>'
     );
   }
 
@@ -845,9 +890,23 @@ export function injectSsrIntoShellHtml(state) {
         '<div id="home-scroll" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4">',
         '<div id="home-scroll" class="hidden relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4">'
       );
+      const scrollBottomScript =
+        `<script>(function(){` +
+        `var u=false;` +
+        `var sels=["#csg-slot-chat","#csg-chat-scroller",".csg-chat-scroller",".csg-chat-scroll",".csg-chat-thread",".csg-live-chat-thread","#main-sheet","#agy-home"];` +
+        `function go(){if(u)return;for(var i=0;i<sels.length;i++){var els=document.querySelectorAll(sels[i]);for(var j=0;j<els.length;j++){var el=els[j];if(el&&el.scrollHeight>el.clientHeight){el.scrollTop=el.scrollHeight;}}}}` +
+        `function stop(){u=true;}` +
+        `window.addEventListener("wheel",stop,{passive:true,once:true});` +
+        `window.addEventListener("touchstart",stop,{passive:true,once:true});` +
+        `window.addEventListener("pointerdown",stop,{passive:true,once:true});` +
+        `go();` +
+        `if(typeof requestAnimationFrame==="function"){requestAnimationFrame(function(){go();requestAnimationFrame(go);});}` +
+        `document.addEventListener("DOMContentLoaded",function(){go();if(typeof requestAnimationFrame==="function")requestAnimationFrame(go);});` +
+        `window.addEventListener("load",function(){go();setTimeout(go,50);});` +
+        `})();</script>`;
       html = html.replace(
         '<div id="csg-slot-chat" class="hidden relative z-[1] w-full flex-1 min-h-0"></div>',
-        `<div id="csg-slot-chat" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto">${chatHtml}</div><script>(function(){var s=document.getElementById("csg-slot-chat");if(s)s.scrollTop=s.scrollHeight;})();</script>`
+        `<div id="csg-slot-chat" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto">${chatHtml}</div>${scrollBottomScript}`
       );
       const activeMeta =
         (safeState.pinned || []).find((p) => p.id === activeId) ||
