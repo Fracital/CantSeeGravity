@@ -7649,6 +7649,10 @@ function setupShellDropdownsAndProjects() {
     const closedAuxTabs = [];
     let activeAuxTabId = "newTab__empty";
     let auxSearchTimer = null;
+    let auxFileAbort = null;
+    let auxFileEpoch = 0;
+    let auxSearchAbort = null;
+    let auxLauncherAbort = null;
 
     const setAuxPanelOpen = (open) => {
       document.body.dataset.auxOpen = open ? "true" : "false";
@@ -7797,9 +7801,20 @@ function setupShellDropdownsAndProjects() {
         });
       }
 
-      fetch(`${remoteBase}/api/file?path=${encodeURIComponent(tab.path || "")}${cidParam}`, { credentials: "include" })
+      if (auxFileAbort) {
+        try { auxFileAbort.abort(); } catch (_) {}
+      }
+      const myFileEpoch = ++auxFileEpoch;
+      const fileCtrl = typeof AbortController === "function" ? new AbortController() : null;
+      auxFileAbort = fileCtrl;
+      fetch(`${remoteBase}/api/file?path=${encodeURIComponent(tab.path || "")}${cidParam}`, {
+        credentials: "include",
+        ...(fileCtrl ? { signal: fileCtrl.signal } : {}),
+      })
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
+          if (myFileEpoch !== auxFileEpoch) return;
+          if (auxFileAbort === fileCtrl) auxFileAbort = null;
           const bodyEl = auxSlot.querySelector('[data-aux-file-body="1"]');
           if (!bodyEl || activeAuxTabId !== tab.id) return;
           if (!data || !data.ok) {
@@ -7854,6 +7869,8 @@ function setupShellDropdownsAndProjects() {
           }
         })
         .catch(() => {
+          if (myFileEpoch !== auxFileEpoch) return;
+          if (auxFileAbort === fileCtrl) auxFileAbort = null;
           const bodyEl = auxSlot.querySelector('[data-aux-file-body="1"]');
           if (bodyEl && activeAuxTabId === tab.id) bodyEl.innerHTML = `<div class="text-muted-foreground">Failed to load file.</div>`;
         });
@@ -7893,10 +7910,10 @@ function setupShellDropdownsAndProjects() {
       };
       if (filterEl) filterEl.addEventListener("input", () => drawFiles(filterEl.value));
       fetch(`${remoteBase}/api/files${cidParam}`, { credentials: "include" })
-        .then((r) => (r.ok ? r.json() : fetch(`${remoteBase}/api/projects`, { credentials: "include" }).then((r2) => (r2.ok ? r2.json() : null))))
+        .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
-          const raw = Array.isArray(data?.files) ? data.files : Array.isArray(data?.projects) ? data.projects : [];
-          allFiles = raw.map((f) => (typeof f === "string" ? f : String(f.path || f.name || f.id || ""))).filter(Boolean);
+          const raw = Array.isArray(data?.files) ? data.files : [];
+          allFiles = raw.map((f) => (typeof f === "string" ? f : String(f.path || f.name || ""))).filter(Boolean);
           drawFiles(filterEl ? filterEl.value : "");
         })
         .catch(() => { if (statusEl) statusEl.textContent = "offline"; });
@@ -8210,6 +8227,14 @@ function setupShellDropdownsAndProjects() {
         });
       });
 
+      const moreBtn = auxSlot.querySelector('[data-aux-more="1"]');
+      if (moreBtn) {
+        moreBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          setAuxPanelOpen(false);
+        });
+      }
+
       const searchEl = auxSlot.querySelector('[data-aux-search="1"]');
       const fileMatchesEl = auxSlot.querySelector('[data-aux-file-matches="1"]');
       if (searchEl) {
@@ -8222,6 +8247,10 @@ function setupShellDropdownsAndProjects() {
             btn.style.display = !nq || label.includes(nq) ? "" : "none";
           });
           if (auxSearchTimer !== null) window.clearTimeout(auxSearchTimer);
+          if (auxSearchAbort) {
+            try { auxSearchAbort.abort(); } catch (_) {}
+            auxSearchAbort = null;
+          }
           if (!q) {
             if (fileMatchesEl) fileMatchesEl.innerHTML = "";
             return;
@@ -8229,9 +8258,15 @@ function setupShellDropdownsAndProjects() {
           auxSearchTimer = window.setTimeout(() => {
             auxSearchTimer = null;
             const cidParam = activeConversationId ? `&id=${encodeURIComponent(activeConversationId)}` : "";
-            fetch(`${remoteBase}/api/files?q=${encodeURIComponent(q)}&limit=15${cidParam}`, { credentials: "include" })
+            const sCtrl = typeof AbortController === "function" ? new AbortController() : null;
+            auxSearchAbort = sCtrl;
+            fetch(`${remoteBase}/api/files?q=${encodeURIComponent(q)}&limit=15${cidParam}`, {
+              credentials: "include",
+              ...(sCtrl ? { signal: sCtrl.signal } : {}),
+            })
               .then((r) => (r.ok ? r.json() : null))
               .then((data) => {
+                if (auxSearchAbort === sCtrl) auxSearchAbort = null;
                 if (!fileMatchesEl || activeAuxTabId !== "newTab__empty") return;
                 const files = Array.isArray(data?.files) ? data.files : [];
                 if (!files.length) {
@@ -8256,7 +8291,15 @@ function setupShellDropdownsAndProjects() {
       /* Hydrate live Subagents (top 3 + See all) & Background Tasks (top 4 + See all) from GET /api/overview */
       const liveHost = auxSlot.querySelector('[data-aux-live-sections="1"]');
       const cidParam = activeConversationId ? `?id=${encodeURIComponent(activeConversationId)}` : "";
-      fetch(`${remoteBase}/api/overview${cidParam}`, { credentials: "include" })
+      if (auxLauncherAbort) {
+        try { auxLauncherAbort.abort(); } catch (_) {}
+      }
+      const lCtrl = typeof AbortController === "function" ? new AbortController() : null;
+      auxLauncherAbort = lCtrl;
+      fetch(`${remoteBase}/api/overview${cidParam}`, {
+        credentials: "include",
+        ...(lCtrl ? { signal: lCtrl.signal } : {}),
+      })
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (!liveHost || !data || activeAuxTabId !== "newTab__empty") return;
