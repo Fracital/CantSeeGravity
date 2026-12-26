@@ -52,7 +52,7 @@ body[data-agy-theme="stock-dark"] {
   --success: #7aae66;
   --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-weight-light: 300;
   --font-weight-normal: 400;
   --font-weight-medium: 500;
@@ -373,16 +373,88 @@ body[data-csg-destination="NewRun"] #home-scroll {
   height: 40px;
 }
 
-/* Real Antigravity Projects, Conversations & Nav typography + accent glow (#1584 D, #1591 item 3) */
-#csg-projects-list button,
-#csg-projects-list a,
-#csg-conversations-list button,
-#csg-conversations-list a {
+/* Real Antigravity Projects, Conversations & Nav typography + accent glow (#1584 D, #1591 item 3, #2912 MB-01/MB-03) */
+#csg-projects-list button:not(.agy-row-action-btn):not([data-row-action]),
+#csg-projects-list a:not(.absolute),
+#csg-conversations-list button:not(.agy-row-action-btn):not([data-row-action]),
+#csg-conversations-list a:not(.absolute) {
   font-size: 14px !important;
   line-height: 20px !important;
   height: 32px;
   padding: 0 10px;
   gap: 8px;
+}
+
+#csg-projects-list .agy-row-actions button,
+#csg-conversations-list .agy-row-actions button {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  border-radius: 9999px !important;
+  flex-shrink: 0 !important;
+}
+
+#csg-projects-list .agy-row-actions button svg,
+#csg-conversations-list .agy-row-actions button svg {
+  width: 16px !important;
+  height: 16px !important;
+  min-width: 16px !important;
+  flex-shrink: 0 !important;
+}
+
+/* Pure 36x36 1:1 square image attachment thumbnails in composer (#2912) */
+.csg-composer-att-chip[data-image="1"],
+.csg-composer-att-chip:has(.csg-composer-att-thumb) {
+  position: relative !important;
+  width: 36px !important;
+  height: 36px !important;
+  padding: 0 !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  overflow: visible !important;
+  flex-shrink: 0 !important;
+}
+
+.csg-composer-att-chip[data-image="1"] .csg-composer-att-thumb,
+.csg-composer-att-chip:has(.csg-composer-att-thumb) .csg-composer-att-thumb {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 6px !important;
+  object-fit: cover !important;
+  display: block !important;
+}
+
+.csg-composer-att-chip[data-image="1"] .csg-composer-att-name,
+.csg-composer-att-chip:has(.csg-composer-att-thumb) .csg-composer-att-name {
+  display: none !important;
+}
+
+.csg-composer-att-chip[data-image="1"] .csg-composer-att-remove,
+.csg-composer-att-chip:has(.csg-composer-att-thumb) .csg-composer-att-remove {
+  position: absolute !important;
+  top: -4px !important;
+  right: -4px !important;
+  width: 14px !important;
+  height: 14px !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
+  border: 1px solid rgb(255 255 255 / 0.16) !important;
+  background: rgb(20 20 24 / 0.92) !important;
+  color: #f4f4f5 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  z-index: 2 !important;
+}
+
+.csg-composer-att-chip[data-image="1"] .csg-composer-att-remove:hover,
+.csg-composer-att-chip:has(.csg-composer-att-thumb) .csg-composer-att-remove:hover {
+  background: #e23a3a !important;
+  color: #ffffff !important;
 }
 
 #sidebar-navigation-items a,

@@ -59,7 +59,7 @@ static const csg_uikit_node_t k_accounts_nodes[] = {
 	{
 		CSG_ACCT_NODE_NAV_USAGE, CSG_ACCT_NODE_SIDEBAR, "button", "settings-nav-item-Usage",
 		"flex items-center gap-2 mx-2 px-2 py-1.5 rounded-lg text-sm text-secondary-foreground hover:bg-sidebar-muted",
-		"Usage", 442.0f, 401.0f, 170.0f, 20.0f,
+		"Usage", 411.5f, 214.44f, 207.0f, 28.0f,
 		CSG_ACCT_EV_TAB_USAGE, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 8: Account nav item (DESIGN slot inside sidebar, CAPTURED testid main.js L14302) */
@@ -73,14 +73,14 @@ static const csg_uikit_node_t k_accounts_nodes[] = {
 	{
 		CSG_ACCT_NODE_NAV_PROVIDERS, CSG_ACCT_NODE_SIDEBAR, "button", "settings-nav-item-Providers",
 		"flex items-center gap-2 mx-2 px-2 py-1.5 rounded-lg text-sm text-secondary-foreground hover:bg-sidebar-muted",
-		"Providers", 412.0f, 213.94f, 207.0f, 28.0f,
+		"Providers", 411.5f, 244.44f, 207.0f, 28.0f,
 		CSG_ACCT_EV_TAB_PROVIDERS, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 10: Security, BeyondCorp PAC & WebAuthn nav item (DESIGN slot inside sidebar) */
 	{
 		CSG_ACCT_NODE_NAV_SECURITY, CSG_ACCT_NODE_SIDEBAR, "button", "settings-nav-item-Security",
 		"flex items-center gap-2 mx-2 px-2 py-1.5 rounded-lg text-sm text-secondary-foreground hover:bg-sidebar-muted",
-		"Security & PAC", 412.0f, 243.94f, 207.0f, 28.0f,
+		"Security & PAC", 411.5f, 274.44f, 207.0f, 28.0f,
 		CSG_ACCT_EV_TAB_SECURITY, CSG_ACCT_EVMASK_CLICK
 	},
 	/* 11: Sidebar footer profile button (CAPTURED: 08_settings_modal.json diff.moved[0].after & main.js L14302) */

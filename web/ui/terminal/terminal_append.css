@@ -332,9 +332,9 @@
 /* Verbatim floating Overview card open/close animation + embedded #agy-sidebar-usage-section collapse */
 [data-testid="overview-panel-host-gutter"].animate-overview-panel {
   transition:
-    opacity 180ms ease,
-    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
-    visibility 220ms ease;
+    opacity 400ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)),
+    transform 400ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)),
+    visibility 400ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1));
   opacity: 1;
   transform: translateY(0) scale(1);
   pointer-events: auto;

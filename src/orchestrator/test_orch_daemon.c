@@ -614,6 +614,27 @@ int main(void) {
 	assert(strstr(resp, "\"preserved_count\":2") != NULL);
 	assert(strstr(resp, "\"truncated\":false") != NULL);
 
+	/* Wave 52 regression: POST /api/messages/cancel, GET /api/conversations/<id>, /api/messages/queue client id + index + send_all */
+	assert(http_req_local(port, "POST", "/api/messages/cancel", NULL, post_hdrs,
+	                      "{\"conversation_id\":\"wave52-conv\"}", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"canceled\":true") != NULL);
+
+	assert(http_req_local(port, "POST", "/api/messages/queue", NULL, post_hdrs,
+	                      "{\"action\":\"enqueue\",\"id\":\"q-w52-1\",\"text\":\"first\"}", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"id\":\"q-w52-1\"") != NULL);
+	assert(http_req_local(port, "POST", "/api/messages/queue", NULL, post_hdrs,
+	                      "{\"action\":\"enqueue\",\"id\":\"q-w52-2\",\"text\":\"second\"}", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"id\":\"q-w52-2\"") != NULL);
+	assert(http_req_local(port, "POST", "/api/messages/queue", NULL, post_hdrs,
+	                      "{\"action\":\"reorder\",\"id\":\"q-w52-2\",\"index\":0}", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"action\":\"reorder\"") != NULL);
+	assert(http_req_local(port, "POST", "/api/messages/queue", NULL, post_hdrs,
+	                      "{\"action\":\"send_all\"}", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"sent_count\":2") != NULL);
+	assert(strstr(resp, "\"count\":0") != NULL);
+
+	assert(http_get_local(port, "/api/conversations/nonexistent-wave52-conv-xyz", resp, sizeof(resp)) == 404);
+
 	kill(child, SIGTERM);
 	int st = 0;
 	waitpid(child, &st, 0);

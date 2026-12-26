@@ -29,7 +29,7 @@
   --glass-border: rgb(255 255 255 / 0.085);
   --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --max-conversation-width: 48rem;
   --max-artifact-width: 56rem;
   --md-table-end-reserve: 0px;
@@ -57,18 +57,6 @@ body {
   color: var(--foreground);
   border-radius: 12px;
   overflow: hidden;
-}
-
-.csg-chat-shell .animate-shimmer-text,
-.csg-chat-shell .shimmer-text-mask,
-.csg-chat-shell .shimmer-text-track,
-.csg-chat-shell .shimmer-text-content {
-  display: inline-block !important;
-  width: 84px !important;
-  height: 20px !important;
-  overflow: hidden;
-  transform: none !important;
-  animation: none !important;
 }
 
 .csg-chat-topbar {
@@ -220,13 +208,30 @@ body {
 }
 
 .csg-msg-body h1,
+.prose.markdown h1 {
+  margin: 22px 0 10px;
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: var(--foreground);
+}
+
 .csg-msg-body h2,
-.csg-msg-body h3,
+.prose.markdown h2 {
+  margin: 20px 0 8px;
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  color: var(--foreground);
+}
+
 .csg-msg-body h3,
 .prose.markdown h3 {
   margin: 18px 0 8px;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.4;
   color: var(--foreground);
 }
@@ -235,6 +240,8 @@ body {
 .prose.markdown h4 {
   margin: 14px 0 6px;
   font-weight: 500;
+  font-size: 14px;
+  line-height: 1.4;
   letter-spacing: -0.015em;
   color: var(--foreground);
 }
@@ -835,9 +842,12 @@ strong .csg-inline-code,
   border-color: color-mix(in srgb, var(--agy-theme-link, #d8716c) 35%, var(--border, rgb(255 255 255 / 0.12)));
 }
 
-/* Wave 36: standalone 96x96 block [sticker:0..26] with zero border/clipping */
+/* Wave 36 + Wave 52: standalone 96x96 inline-flex [sticker:0..26] with max-width 104px and zero border/clipping */
 .csg-sticker-card {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 104px;
   width: 96px;
   height: 96px;
   margin: 6px 0;

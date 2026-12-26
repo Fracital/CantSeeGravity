@@ -2316,7 +2316,7 @@ static size_t render_mentions_json(
 
 typedef struct {
 	bool active;
-	char id[25];
+	char id[64];
 	char conversation_id[64];
 	char target[128];
 	char text[512];
@@ -2325,6 +2325,85 @@ typedef struct {
 
 static csg_queued_msg_t g_msg_queue[CSG_MSG_QUEUE_MAX];
 static size_t g_msg_queue_len = 0u;
+
+static bool is_safe_conv_id(const char *id);
+
+static size_t render_single_conversation_json(const char *conv_id_in, char *out, size_t cap) {
+	if (!conv_id_in || !is_safe_conv_id(conv_id_in) || !out || cap == 0u) return 0u;
+	char title[256] = "";
+	char preview[256] = "";
+	char status[64] = "";
+	char workspace[256] = "";
+	char agent_name[96] = "";
+	int step_count = 0;
+	bool found = false;
+
+	sqlite3 *db = NULL;
+	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
+	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
+		sqlite3_busy_timeout(db, 100);
+		sqlite3_stmt *stmt = NULL;
+		if (sqlite3_prepare_v2(
+			db,
+			"SELECT COALESCE(title,''), COALESCE(preview,''), COALESCE(status,''), "
+			"COALESCE(workspace_uris,''), COALESCE(agent_name,''), COALESCE(step_count,0) "
+			"FROM conversation_summaries WHERE conversation_id = ? LIMIT 1;",
+			-1, &stmt, NULL) == SQLITE_OK && stmt) {
+			sqlite3_bind_text(stmt, 1, conv_id_in, -1, SQLITE_STATIC);
+			if (sqlite3_step(stmt) == SQLITE_ROW) {
+				found = true;
+				const char *t = (const char *)sqlite3_column_text(stmt, 0);
+				const char *p = (const char *)sqlite3_column_text(stmt, 1);
+				const char *s = (const char *)sqlite3_column_text(stmt, 2);
+				const char *w = (const char *)sqlite3_column_text(stmt, 3);
+				const char *a = (const char *)sqlite3_column_text(stmt, 4);
+				step_count = sqlite3_column_int(stmt, 5);
+				if (t) snprintf(title, sizeof(title), "%.255s", t);
+				if (p) snprintf(preview, sizeof(preview), "%.255s", p);
+				if (s) snprintf(status, sizeof(status), "%.63s", s);
+				if (w) snprintf(workspace, sizeof(workspace), "%.255s", w);
+				if (a) snprintf(agent_name, sizeof(agent_name), "%.95s", a);
+			}
+			sqlite3_finalize(stmt);
+		}
+		sqlite3_close(db);
+	}
+	if (!found) {
+		char bdir[384];
+		snprintf(bdir, sizeof(bdir), "%.240s/%.80s", get_brain_root_dir(), conv_id_in);
+		struct stat st;
+		if (stat(bdir, &st) == 0 && S_ISDIR(st.st_mode)) {
+			found = true;
+			snprintf(title, sizeof(title), "%.80s", conv_id_in);
+		}
+	}
+	if (!found) return 0u;
+
+	const csg_conv_override_t *ov = find_conv_override(conv_id_in);
+	if (ov && ov->deleted) return 0u;
+	if (ov && ov->title[0] != '\0') {
+		snprintf(title, sizeof(title), "%.255s", ov->title);
+	}
+	bool pinned = (ov && ov->pinned > 0);
+	bool archived = (ov && ov->archived);
+
+	char ecid[112], etitle[384], eprev[384], est[96], ews[384], ean[160];
+	json_escape_into(conv_id_in, ecid, sizeof(ecid));
+	json_escape_into(title[0] ? title : conv_id_in, etitle, sizeof(etitle));
+	json_escape_into(preview, eprev, sizeof(eprev));
+	json_escape_into(status, est, sizeof(est));
+	json_escape_into(workspace, ews, sizeof(ews));
+	json_escape_into(agent_name, ean, sizeof(ean));
+
+	return (size_t)snprintf(
+		out, cap,
+		"{\"ok\":true,\"id\":\"%s\",\"conversation_id\":\"%s\",\"title\":\"%s\",\"name\":\"%s\","
+		"\"preview\":\"%s\",\"status\":\"%s\",\"workspace\":\"%s\",\"agent_name\":\"%s\","
+		"\"step_count\":%d,\"pinned\":%s,\"archived\":%s}",
+		ecid, ecid, etitle, etitle, eprev, est, ews, ean,
+		step_count, pinned ? "true" : "false", archived ? "true" : "false"
+	);
+}
 
 static size_t render_queue_json(const char *action, const csg_queued_msg_t *extra_item, const char *extra_key, char *out, size_t cap) {
 	size_t pos = (size_t)snprintf(out, cap, "{\"ok\":true,\"action\":\"%s\",", action ? action : "list");
@@ -7078,6 +7157,25 @@ int main(int argc, char **argv) {
 			url_decode_into(q_raw, q_dec, sizeof(q_dec));
 			render_mentions_json(q_dec, &mcp, out_buf, sizeof(out_buf));
 			send_json(cfd, 200, "OK", out_buf);
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/messages/cancel") == 0) {
+			char conv_id[64] = "";
+			extract_json_str(body, "conversation_id", conv_id, sizeof(conv_id));
+			if (conv_id[0] == '\0') extract_json_str(body, "id", conv_id, sizeof(conv_id));
+			if (conv_id[0] == '\0') snprintf(conv_id, sizeof(conv_id), "active");
+			uint8_t pb_req[160];
+			size_t pb_len = encode_pb_string_field(pb_req, sizeof(pb_req), 1u, conv_id);
+			size_t rlen = 0u;
+			csg_connect_status_t st = csg_orch_connectrpc_dispatch(
+				&rpc_ctx,
+				"/exa.language_server_pb.LanguageServerService/CancelCascadeInvocation",
+				pb_req, pb_len, rpc_resp, sizeof(rpc_resp), &rlen
+			);
+			char ecid[96];
+			json_escape_into(conv_id, ecid, sizeof(ecid));
+			snprintf(out_buf, sizeof(out_buf),
+			         "{\"ok\":true,\"canceled\":true,\"conversation_id\":\"%s\",\"rpc_status\":%d}",
+			         ecid, (int)st);
+			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "POST") == 0 &&
 		           (strcmp(raw_path, "/api/messages/send") == 0 || strcmp(raw_path, "/api/conversations/send") == 0)) {
 			char conv_id[64] = "", text[512] = "", model[64] = "";
@@ -7195,12 +7293,13 @@ int main(int argc, char **argv) {
 				render_queue_json("list", NULL, NULL, out_buf, sizeof(out_buf));
 				send_json(cfd, 200, "OK", out_buf);
 			} else if (strcmp(action, "enqueue") == 0) {
-				char text[512] = "", conv_id[64] = "", target[128] = "";
+				char text[512] = "", conv_id[64] = "", target[128] = "", client_id[64] = "";
 				if (!extract_json_str(body, "text", text, sizeof(text))) {
 					extract_json_str(body, "message", text, sizeof(text));
 				}
 				extract_json_str(body, "conversation_id", conv_id, sizeof(conv_id));
 				extract_json_str(body, "target", target, sizeof(target));
+				extract_json_str(body, "id", client_id, sizeof(client_id));
 				if (text[0] == '\0') {
 					send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_queue_text\"}");
 				} else if (g_msg_queue_len >= CSG_MSG_QUEUE_MAX) {
@@ -7209,7 +7308,11 @@ int main(int argc, char **argv) {
 					csg_queued_msg_t *slot = &g_msg_queue[g_msg_queue_len++];
 					memset(slot, 0, sizeof(*slot));
 					slot->active = true;
-					gen_hex_token(slot->id, 12u);
+					if (client_id[0] != '\0' && is_safe_conv_id(client_id)) {
+						snprintf(slot->id, sizeof(slot->id), "%.63s", client_id);
+					} else {
+						gen_hex_token(slot->id, 12u);
+					}
 					snprintf(slot->conversation_id, sizeof(slot->conversation_id), "%s",
 					         conv_id[0] ? conv_id : "active");
 					snprintf(slot->target, sizeof(slot->target), "%s", target);
@@ -7219,7 +7322,7 @@ int main(int argc, char **argv) {
 					send_json(cfd, 200, "OK", out_buf);
 				}
 			} else if (strcmp(action, "remove") == 0) {
-				char id[32] = "";
+				char id[64] = "";
 				int idx = -1;
 				extract_json_str(body, "id", id, sizeof(id));
 				extract_json_int(body, "index", &idx);
@@ -7243,12 +7346,15 @@ int main(int argc, char **argv) {
 					send_json(cfd, 200, "OK", out_buf);
 				}
 			} else if (strcmp(action, "reorder") == 0) {
-				char id[32] = "", dir[16] = "";
-				int from_i = -1, to_i = -1;
+				char id[64] = "", dir[16] = "";
+				int from_i = -1, to_i = -1, target_idx = -1;
 				extract_json_str(body, "id", id, sizeof(id));
 				extract_json_str(body, "direction", dir, sizeof(dir));
 				extract_json_int(body, "from_index", &from_i);
 				extract_json_int(body, "to_index", &to_i);
+				if (extract_json_int(body, "index", &target_idx) && to_i < 0) {
+					to_i = target_idx;
+				}
 				if (id[0] != '\0') {
 					for (size_t i = 0u; i < g_msg_queue_len; i++) {
 						if (strcmp(g_msg_queue[i].id, id) == 0) { from_i = (int)i; break; }
@@ -7273,7 +7379,7 @@ int main(int argc, char **argv) {
 					send_json(cfd, 200, "OK", out_buf);
 				}
 			} else if (strcmp(action, "send_now") == 0) {
-				char id[32] = "";
+				char id[64] = "";
 				extract_json_str(body, "id", id, sizeof(id));
 				size_t found = (g_msg_queue_len > 0u) ? 0u : g_msg_queue_len;
 				if (id[0] != '\0') {
@@ -7301,6 +7407,27 @@ int main(int argc, char **argv) {
 					render_queue_json("send_now", &sent, "sent", out_buf, sizeof(out_buf));
 					send_json(cfd, 200, "OK", out_buf);
 				}
+			} else if (strcmp(action, "send_all") == 0) {
+				size_t flushed = 0u;
+				for (size_t i = 0u; i < g_msg_queue_len; i++) {
+					uint8_t pb_req[320];
+					size_t pb_len = encode_send_user_msg_pb(
+						pb_req, sizeof(pb_req),
+						g_msg_queue[i].conversation_id, g_msg_queue[i].text
+					);
+					size_t rlen = 0u;
+					csg_orch_connectrpc_dispatch(
+						&rpc_ctx,
+						"/exa.language_server_pb.LanguageServerService/SendUserCascadeMessage",
+						pb_req, pb_len, rpc_resp, sizeof(rpc_resp), &rlen
+					);
+					flushed++;
+				}
+				g_msg_queue_len = 0u;
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":true,\"action\":\"send_all\",\"sent_count\":%zu,\"queue\":[],\"count\":0}",
+				         flushed);
+				send_json(cfd, 200, "OK", out_buf);
 			} else {
 				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"unknown_queue_action\"}");
 			}
@@ -7717,6 +7844,16 @@ int main(int argc, char **argv) {
 			const char *cached = NULL;
 			get_cached_overview_json(cid, &cached);
 			send_json(cfd, 200, "OK", cached);
+		} else if (strcmp(method, "GET") == 0 && strncmp(raw_path, "/api/conversations/", 19u) == 0 &&
+		           strchr(raw_path + 19u, '/') == NULL && raw_path[19] != '\0') {
+			const char *cid = raw_path + 19u;
+			if (!is_safe_conv_id(cid)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_conversation_id\"}");
+			} else if (render_single_conversation_json(cid, out_buf, sizeof(out_buf)) > 0u) {
+				send_json(cfd, 200, "OK", out_buf);
+			} else {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"conversation_not_found\"}");
+			}
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/files") == 0) {
 			char cid[80] = "", q_raw[256] = "", q_dec[256] = "", lim_s[16] = "";
 			extract_query_param(query_str, "id", cid, sizeof(cid));

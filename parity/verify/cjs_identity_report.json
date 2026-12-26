@@ -40,23 +40,23 @@
         "matched_nodes": 58,
         "worst_delta": 0.5,
         "worst_node": {
-          "dom_id": "account-plan",
-          "c_loc": "src/uikit/accounts/csg_uikit_accounts.c:147",
+          "dom_id": "agy-accounts-dialog",
+          "c_loc": "src/uikit/accounts/csg_uikit_accounts.c:33",
           "c_rect": [
-            707.5,
-            255.34,
-            624,
-            208.09
+            403,
+            98,
+            1024,
+            786
           ],
           "js_rect": [
-            707.5,
-            254.84,
-            624,
-            208.09
+            402.5,
+            98.5,
+            1024,
+            786
           ],
           "delta": [
-            0,
             -0.5,
+            0.5,
             0,
             0
           ],
@@ -64,184 +64,184 @@
         },
         "top_deltas": [
           {
-            "dom_id": "account-plan",
-            "c_loc": "src/uikit/accounts/csg_uikit_accounts.c:147",
+            "dom_id": "agy-accounts-dialog",
+            "c_loc": "src/uikit/accounts/csg_uikit_accounts.c:33",
             "c_rect": [
-              707.5,
-              255.34,
-              624,
-              208.09
+              403,
+              98,
+              1024,
+              786
             ],
             "js_rect": [
-              707.5,
-              254.84,
-              624,
-              208.09
+              402.5,
+              98.5,
+              1024,
+              786
             ],
             "delta": [
-              0,
               -0.5,
-              0,
-              0
-            ],
-            "max_delta": 0.5
-          },
-          {
-            "dom_id": "account-plan-row",
-            "c_loc": "src/uikit/accounts/csg_uikit_accounts.c:153",
-            "c_rect": [
-              708.5,
-              256.34,
-              622,
-              80.63
-            ],
-            "js_rect": [
-              708.5,
-              255.84,
-              622,
-              80.63
-            ],
-            "delta": [
-              0,
-              -0.5,
-              0,
-              0
-            ],
-            "max_delta": 0.5
-          },
-          {
-            "dom_id": "account-primary-badge",
-            "c_loc": "src/uikit/accounts/csg_uikit_accounts.c:159",
-            "c_rect": [
-              1217.59,
-              286.19,
-              96.91,
-              19.94
-            ],
-            "js_rect": [
-              1217.59,
-              285.69,
-              96.91,
-              19.94
-            ],
-            "delta": [
-              0,
-              -0.5,
-              0,
-              0
-            ],
-            "max_delta": 0.5
-          },
-          {
-            "dom_id": "account-email",
-            "c_loc": "src/uikit/accounts/csg_uikit_accounts.c:166",
-            "c_rect": [
-              708.5,
-              336.97,
-              622,
-              63.23
-            ],
-            "js_rect": [
-              708.5,
-              336.47,
-              622,
-              63.23
-            ],
-            "delta": [
-              0,
-              -0.5,
-              0,
-              0
-            ],
-            "max_delta": 0.5
-          },
-          {
-            "dom_id": "account-signout-button",
-            "c_loc": "src/uikit/accounts/csg_uikit_accounts.c:172",
-            "c_rect": [
-              1246.45,
-              354.08,
-              68.05,
-              28
-            ],
-            "js_rect": [
-              1246.45,
-              353.58,
-              68.05,
-              28
-            ],
-            "delta": [
-              0,
-              -0.5,
-              0,
-              0
-            ],
-            "max_delta": 0.5
-          },
-          {
-            "dom_id": "account-referral",
-            "c_loc": "src/uikit/accounts/csg_uikit_accounts.c:179",
-            "c_rect": [
-              708.5,
-              400.2,
-              622,
-              62.23
-            ],
-            "js_rect": [
-              708.5,
-              399.7,
-              622,
-              62.23
-            ],
-            "delta": [
-              0,
-              -0.5,
-              0,
-              0
-            ],
-            "max_delta": 0.5
-          },
-          {
-            "dom_id": "g1-referral-invite-button",
-            "c_loc": "src/uikit/accounts/csg_uikit_accounts.c:185",
-            "c_rect": [
-              1261.81,
-              417.31,
-              52.69,
-              28
-            ],
-            "js_rect": [
-              1261.81,
-              416.81,
-              52.69,
-              28
-            ],
-            "delta": [
-              0,
-              -0.5,
-              0,
-              0
-            ],
-            "max_delta": 0.5
-          },
-          {
-            "dom_id": "agy-account-switcher",
-            "c_loc": "src/uikit/accounts/csg_uikit_accounts.c:192",
-            "c_rect": [
-              707,
-              516.28,
-              624,
-              622.19
-            ],
-            "js_rect": [
-              707.5,
-              515.78,
-              624,
-              622.19
-            ],
-            "delta": [
               0.5,
+              0,
+              0
+            ],
+            "max_delta": 0.5
+          },
+          {
+            "dom_id": "agy-accounts-close",
+            "c_loc": "src/uikit/accounts/csg_uikit_accounts.c:39",
+            "c_rect": [
+              1382,
+              115,
+              28,
+              28
+            ],
+            "js_rect": [
+              1381.5,
+              115.5,
+              28,
+              28
+            ],
+            "delta": [
               -0.5,
+              0.5,
+              0,
+              0
+            ],
+            "max_delta": 0.5
+          },
+          {
+            "dom_id": "agy-accounts-sidebar",
+            "c_loc": "src/uikit/accounts/csg_uikit_accounts.c:47",
+            "c_rect": [
+              404,
+              99,
+              224,
+              784
+            ],
+            "js_rect": [
+              403.5,
+              99.5,
+              224,
+              784
+            ],
+            "delta": [
+              -0.5,
+              0.5,
+              0,
+              0
+            ],
+            "max_delta": 0.5
+          },
+          {
+            "dom_id": "agy-accounts-search",
+            "c_loc": "src/uikit/accounts/csg_uikit_accounts.c:53",
+            "c_rect": [
+              413,
+              112,
+              206,
+              30
+            ],
+            "js_rect": [
+              412.5,
+              112.5,
+              206,
+              30
+            ],
+            "delta": [
+              -0.5,
+              0.5,
+              0,
+              0
+            ],
+            "max_delta": 0.5
+          },
+          {
+            "dom_id": "settings-nav-item-Account-tab",
+            "c_loc": "src/uikit/accounts/csg_uikit_accounts.c:67",
+            "c_rect": [
+              412,
+              183.94,
+              207,
+              28
+            ],
+            "js_rect": [
+              411.5,
+              184.44,
+              207,
+              28
+            ],
+            "delta": [
+              -0.5,
+              0.5,
+              0,
+              0
+            ],
+            "max_delta": 0.5
+          },
+          {
+            "dom_id": "settings-nav-item-Account",
+            "c_loc": "src/uikit/accounts/csg_uikit_accounts.c:88",
+            "c_rect": [
+              412,
+              828,
+              208,
+              48
+            ],
+            "js_rect": [
+              411.5,
+              828.5,
+              208,
+              48
+            ],
+            "delta": [
+              -0.5,
+              0.5,
+              0,
+              0
+            ],
+            "max_delta": 0.5
+          },
+          {
+            "dom_id": "agy-profile-avatar",
+            "c_loc": "src/uikit/accounts/csg_uikit_accounts.c:95",
+            "c_rect": [
+              420,
+              838,
+              28,
+              28
+            ],
+            "js_rect": [
+              419.5,
+              838.5,
+              28,
+              28
+            ],
+            "delta": [
+              -0.5,
+              0.5,
+              0,
+              0
+            ],
+            "max_delta": 0.5
+          },
+          {
+            "dom_id": "agy-profile-name",
+            "c_loc": "src/uikit/accounts/csg_uikit_accounts.c:101",
+            "c_rect": [
+              456,
+              834,
+              156,
+              20
+            ],
+            "js_rect": [
+              455.5,
+              834.5,
+              156,
+              20
+            ],
+            "delta": [
+              -0.5,
+              0.5,
               0,
               0
             ],
@@ -1390,13 +1390,13 @@
               647.5,
               104,
               768,
-              3319.75
+              3321.75
             ],
             "js_rect": [
               647.5,
               104,
               768,
-              3319.75
+              3321.75
             ],
             "delta": [
               0,
@@ -7995,7 +7995,7 @@
       "c_node_count": 44,
       "js_node_count": 44,
       "c_token_count": 21,
-      "js_token_count": 409,
+      "js_token_count": 431,
       "c_event_count": 42,
       "node_diff": {
         "c_only": [],
@@ -8238,7 +8238,7 @@
       "c_node_count": 192,
       "js_node_count": 192,
       "c_token_count": 41,
-      "js_token_count": 466,
+      "js_token_count": 487,
       "c_event_count": 11,
       "node_diff": {
         "c_only": [],
@@ -8834,7 +8834,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 76,
+        "js_listener_count": 77,
         "matched": 30
       },
       "token_diff": {
@@ -9551,15 +9551,15 @@
       "c_file": "src/uikit/terminal/csg_uikit_terminal.c",
       "js_dir": "web/ui/terminal",
       "js_entry": "web/ui/terminal/index.html",
-      "c_node_count": 70,
-      "js_node_count": 70,
+      "c_node_count": 72,
+      "js_node_count": 72,
       "c_token_count": 21,
       "js_token_count": 394,
       "c_event_count": 14,
       "node_diff": {
         "c_only": [],
         "js_only": [],
-        "matched": 70
+        "matched": 72
       },
       "event_diff": {
         "c_unmatched": [],

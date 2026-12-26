@@ -41,6 +41,7 @@ const OVERVIEW_SECTIONS_STORAGE_KEY = "csg.overview.sections";
 const SIDEBAR_USAGE_STORAGE_KEY = "agy-sidebar-usage-open";
 const SVG_USAGE_REFRESH = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-160q-134,0-227-93t-93-227t93-227t227-93q69,0 132,28.5T720-690v-110h60v230H550v-60h138q-34-54-90.5-82T480-740q-109,0-184.5,75.5T220-480t75.5,184.5T480-220q84,0 151.5-47.5T726-392h63q-29,105-115.5,168.5T480-160Z"></path></svg>';
 const SVG_GOAL_RING = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="shrink-0 animate-spin text-primary"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-opacity="0.25" stroke-width="1.8"></circle><path d="M14 8a6 6 0 0 0-6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>';
+const SVG_CLOSE_SM = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg>';
 
 export const OVERVIEW_SECTION_ITEMS = Object.freeze([
   { key: "review", label: "Review" },
@@ -240,10 +241,10 @@ export function renderBackgroundTaskRowHtml(task) {
     : null;
   const trailing = rem !== null ? `${rem}s left` : escapeHtml(task.status || (running ? "running" : "done"));
   return (
-    `<div data-task-id="${id}" class="${ROW_CLASS} text-xs">` +
+    `<div data-testid="background-task-row" data-task-id="${id}" class="${ROW_CLASS} text-xs">` +
     `<span class="w-1.5 h-1.5 rounded-full shrink-0 ${running ? "bg-primary" : "bg-muted-foreground"}"></span>` +
     `<span class="truncate flex-1 min-w-0 font-mono">${title}</span>` +
-    `<span class="text-muted-foreground tabular-nums shrink-0" data-task-remaining="${rem !== null ? rem : ""}">${trailing}</span></div>`
+    `<span data-testid="task-deadline-remaining" class="text-muted-foreground tabular-nums shrink-0" data-task-remaining="${rem !== null ? rem : ""}">${trailing}</span></div>`
   );
 }
 
@@ -503,7 +504,7 @@ export function renderOverviewPanelHtml({
       '<div class="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground select-none">Show sections</div>' +
       OVERVIEW_SECTION_ITEMS.map((item) => {
         const checked = !!sec[item.key];
-        return `<button type="button" role="menuitemcheckbox" aria-checked="${checked ? "true" : "false"}" data-overview-section-toggle="${item.key}" class="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-xs text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer border-0 bg-transparent text-left"><span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded border border-border text-[10px] ${checked ? "bg-primary text-primary-foreground border-primary" : "bg-transparent"}">${checked ? "x" : ""}</span><span>${item.label}</span></button>`;
+        return `<button type="button" role="menuitemcheckbox" aria-checked="${checked ? "true" : "false"}" data-overview-section-toggle="${item.key}" class="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-xs text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer border-0 bg-transparent text-left"><span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded border border-border text-[10px] ${checked ? "bg-primary text-primary-foreground border-primary" : "bg-transparent"}">${checked ? SVG_CLOSE_SM : ""}</span><span>${item.label}</span></button>`;
       }).join("") +
       "</div>"
     : "";
@@ -533,7 +534,7 @@ export function renderOverviewPanelHtml({
     '<div data-testid="overview-panel-host" tabindex="-1" class="relative flex h-full w-full min-h-0 min-w-0 outline-none">' +
     '<div aria-hidden="true" class="pointer-events-none absolute left-0 top-0 h-0 w-0 overflow-hidden">' +
     '<div data-testid="overview-panel-settled-sentinel" class="agy-layout-vars invisible h-0" style="width: var(--settled-content-width);"></div></div>' +
-    `<div data-testid="overview-panel-host-gutter" role="region" aria-label="Overview" data-open="${open ? "true" : "false"}" aria-hidden="${open ? "false" : "true"}" class="animate-overview-panel origin-top-right absolute top-2 right-2 flex flex-col overflow-hidden max-h-[calc(100%-6rem)] rounded-xl border border-border bg-card z-30 shadow-md surface-glass" style="width: 320px; max-width: calc(100% - 16px);">` +
+    `<div data-testid="overview-panel-host-gutter" role="region" aria-label="Overview" data-open="${open ? "true" : "false"}" aria-hidden="${open ? "false" : "true"}" class="animate-overview-panel origin-top-right absolute top-2 right-2 flex flex-col overflow-hidden max-h-[calc(100%-1rem)] rounded-xl border border-border bg-card z-30 shadow-md" style="width: 320px; max-width: calc(100% - 16px);">` +
     '<div data-testid="overview-panel" data-layout="single" class="flex flex-auto w-full min-h-0 flex-col">' +
     '<div class="flex shrink-0 flex-col px-1 pt-1 pb-px">' +
     '<div class="flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none focus-visible:ring-1 focus-visible:ring-ring bg-transparent py-1 pl-2 pr-1.5">' +

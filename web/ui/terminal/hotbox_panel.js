@@ -54,8 +54,8 @@ const HOTBOX_CSS = `
   --hb-surface-3: var(--secondary, #e6e9ef);
   --hb-fg: var(--foreground, #17191c);
   --hb-fg-2: var(--secondary-foreground, #343b45);
-  --hb-fg-muted: color-mix(in srgb, var(--hb-fg) 78%, var(--hb-bg));
-  --hb-fg-faint: color-mix(in srgb, var(--hb-fg) 64%, var(--hb-bg));
+  --hb-fg-muted: color-mix(in srgb, var(--hb-fg) 80%, var(--hb-bg));
+  --hb-fg-faint: color-mix(in srgb, var(--hb-fg) 68%, var(--hb-bg));
   --hb-placeholder: color-mix(in srgb, var(--hb-fg) 72%, var(--hb-bg));
   --hb-input-bg: color-mix(in srgb, var(--hb-bg) 92%, var(--hb-fg) 4%);
   --hb-input-border: color-mix(in srgb, var(--hb-fg) 32%, var(--hb-bg));
@@ -2165,7 +2165,7 @@ function renderSeatsListHtml(book, tele, swarmBoard) {
         '<div class="seat-right">' +
         `<span class="seat-status${statusCls}">${esc(statusText)}</span>` +
         (isActive ? "" : `<button type="button" class="hb-btn sm" data-pass-seat="${esc(s.name)}">Pass</button>`) +
-        (canRemove ? `<button type="button" class="seat-rm" data-remove-seat="${esc(s.name)}" title="Remove seat" aria-label="Remove ${esc(s.name)}">x</button>` : "") +
+        (canRemove ? `<button type="button" class="seat-rm" data-remove-seat="${esc(s.name)}" title="Remove seat" aria-label="Remove ${esc(s.name)}"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg></button>` : "") +
         "</div></div>"
       );
     })

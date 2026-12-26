@@ -442,8 +442,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
               </div>
             </div>
             <div class="shrink-0">
-              <div class="flex flex-row items-center gap-3 flex-shrink-0 justify-end" style="width:96px;gap:12px;">
-                <span class="font-semibold text-foreground text-right">${Math.round(pct)}%</span>
+              <div class="flex flex-row flex-wrap items-center gap-3 flex-shrink-0 justify-end" style="min-width:96px;gap:12px;">
+                <span class="font-semibold text-foreground text-right whitespace-nowrap">${Math.round(pct)}%</span>
                 <div class="relative flex-shrink-0" style="width:32px;height:32px;">
                   <div class="relative rounded-full bg-muted/20 dark:bg-muted/10 flex items-center justify-center flex-shrink-0 w-full h-full">
                     <svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32" shape-rendering="geometricPrecision" class="w-full h-full transform -rotate-90" style="width:32px;height:32px;">
@@ -452,7 +452,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
                     </svg>
                   </div>
                 </div>
-                ${m.bankedReset ? `<button type="button" class="csg-select-pill" data-action="claim-reset" data-model="${modelIdAttr}">Claim Reset</button>` : ""}
+                ${m.bankedReset ? `<button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-action="claim-reset" data-model="${modelIdAttr}">Claim Reset</button>` : ""}
               </div>
             </div>
           </div>`;

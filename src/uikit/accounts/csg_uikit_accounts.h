@@ -75,10 +75,10 @@ extern "C" {
 #define CSG_ACCT_SUBTITLE_Y          155.0f
 #define CSG_ACCT_SUBTITLE_W          624.0f
 #define CSG_ACCT_SUBTITLE_H          20.0f
-#define CSG_ACCT_NAV_USAGE_X         442.0f
-#define CSG_ACCT_NAV_USAGE_Y         401.0f
-#define CSG_ACCT_NAV_USAGE_W         170.0f
-#define CSG_ACCT_NAV_USAGE_H         20.0f
+#define CSG_ACCT_NAV_USAGE_X         411.5f
+#define CSG_ACCT_NAV_USAGE_Y         214.44f
+#define CSG_ACCT_NAV_USAGE_W         207.0f
+#define CSG_ACCT_NAV_USAGE_H         28.0f
 
 /* Event bitmask helpers matching csg_dom_event_type_t in src/web/csg_vdom.h */
 #define CSG_ACCT_EVMASK_CLICK        (1u << 1)

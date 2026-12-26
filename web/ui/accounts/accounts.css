@@ -75,13 +75,11 @@ body {
   justify-content: center;
 }
 
-/* Captured 08_settings_modal.json: 1024x786 at (403, 98) */
+/* Captured 08_settings_modal.json: 1024x786 centered in flex scrim */
 .agy-accounts-dialog {
-  position: fixed;
-  left: 403px;
-  top: 98px;
-  width: 1024px;
-  height: 786px;
+  position: relative;
+  width: min(1024px, calc(100vw - 32px));
+  height: min(786px, calc(100vh - 32px));
   display: flex;
   flex-direction: row;
   background: var(--background);
@@ -194,15 +192,10 @@ body {
   color: var(--foreground);
 }
 
-/* Captured 08_settings_modal.json diff.added[12]: Usage nav item (442, 401, 170x20) */
+/* Captured 08_settings_modal.json diff.added[12]: Usage nav item in flex sidebar */
 #settings-nav-item-Usage {
-  position: fixed;
-  left: 442px;
-  top: 401px;
-  width: 170px;
-  height: 20px;
-  margin: 0;
-  padding: 0;
+  width: auto;
+  min-height: 28px;
 }
 
 .agy-nav-icon {
@@ -988,22 +981,22 @@ body {
 .agy-usage-cooldown-badge {
   display: inline-flex;
   align-items: center;
-  padding: 1px 5px;
-  border-radius: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
   font-size: 10px;
   font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;
   flex-shrink: 0;
-  background: rgba(239, 68, 68, 0.16);
-  color: #f87171;
+  background: rgba(245, 158, 11, 0.14);
+  color: #f59e0b;
 }
 
 .agy-usage-cell {
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  min-width: 44px;
+  min-width: 48px;
   max-width: 100%;
   box-sizing: border-box;
   gap: 3px;
@@ -1026,9 +1019,23 @@ body {
   display: block;
 }
 
+[data-agy-usage-host="right-sidebar"] .agy-usage-cols-4 {
+  grid-template-columns: minmax(66px, 1fr) repeat(4, minmax(48px, auto));
+}
+
+[data-agy-usage-host="right-sidebar"] .agy-usage-col-label {
+  min-width: 48px;
+}
+
+[data-agy-usage-host="right-sidebar"] .agy-usage-cell {
+  min-width: 48px;
+  gap: 2px;
+}
+
 [data-agy-usage-host="right-sidebar"] .agy-usage-pct {
   font-size: 10px;
-  width: 25px;
+  min-width: 34px;
+  width: 34px;
 }
 
 .agy-usage-pct--label {

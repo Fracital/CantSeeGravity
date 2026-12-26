@@ -70,8 +70,8 @@ static void test_surface_geometry_and_tokens(void) {
 	      feq(pemail->w, 156.0f) && feq(pemail->h, 16.0f));
 
 	const csg_uikit_node_t *nav_usage = find_node(s, CSG_ACCT_NODE_NAV_USAGE);
-	CHECK(nav_usage && feq(nav_usage->x, 442.0f) && feq(nav_usage->y, 401.0f) &&
-	      feq(nav_usage->w, 170.0f) && feq(nav_usage->h, 20.0f));
+	CHECK(nav_usage && feq(nav_usage->x, 411.5f) && feq(nav_usage->y, 214.44f) &&
+	      feq(nav_usage->w, 207.0f) && feq(nav_usage->h, 28.0f));
 
 	/* Verify sidebar footer account row (live.css:3969-4090: Darcy Reed - Ultra + chevron, 240x36) */
 	const csg_uikit_node_t *sfoot = find_node(s, CSG_ACCT_NODE_SIDEBAR_FOOTER_ROW);

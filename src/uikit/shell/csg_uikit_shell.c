@@ -1008,7 +1008,7 @@ static const csg_uikit_token_t k_shell_tokens[] = {
 	{ "--success",                 "#7aae66" },
 	{ "--ease-expo-out",           "cubic-bezier(0.16, 1, 0.3, 1)" },
 	{ "--ease-cubic-out",          "cubic-bezier(0.23, 1, 0.32, 1)" },
-	{ "--font-sans",               "system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif" },
+	{ "--font-sans",               "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif" },
 	{ "--font-weight-light",       "300" },
 	{ "--font-weight-normal",      "400" },
 	{ "--font-weight-medium",      "500" },

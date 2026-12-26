@@ -50,7 +50,7 @@ Verdicts: identical=43, differing=0, missing=0
 | sidebar | @ui-sidebar | 101 | 101 | 0 / 0 | 0 / 30 | 0 / 0 / 0 | 0 | identical |
 | sidebar-port | @sidebar-port | 60 | 60 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0.01 | identical |
 | tabstrip-port | @tabstrip-port | 11 | 11 | 0 / 0 | 0 / 8 | 0 / 0 / 0 | 0 | identical |
-| terminal | @ui-terminal | 70 | 70 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 0.5 | identical |
+| terminal | @ui-terminal | 72 | 72 | 0 / 0 | 0 / 14 | 0 / 0 / 0 | 0.5 | identical |
 
 ## Per-Pair Mismatch Details
 

@@ -69,22 +69,25 @@
 
 [data-csg-theme="christmas"] {
   --background: #0c1f17;
-  --foreground: #F4FBF7;
+  --foreground: #fbf3e4;
   --primary: #e23a3a;
-  --primary-foreground: #FFFFFF;
+  --primary-foreground: #ffffff;
+  --accent: #37241e;
+  --link: #ea7873;
+  --agy-theme-link: #ea7873;
   --ribbon: #e23a3a;
-  --secondary-foreground: #CFE3D8;
-  --muted: rgb(255 255 255 / 0.06);
-  --muted-foreground: #8FB3A0;
-  --border: rgb(255 255 255 / 0.10);
-  --card: rgb(16 39 29 / 0.78);
-  --card-border: rgb(255 255 255 / 0.12);
-  --sidebar: #091711;
-  --sidebar-secondary: rgb(226 58 58 / 0.22);
-  --sidebar-muted: rgb(255 255 255 / 0.06);
-  --glass-border: rgb(255 255 255 / 0.14);
+  --secondary-foreground: #fbf3e4;
+  --muted: #1f3027;
+  --muted-foreground: #cbc9bb;
+  --border: #303f36;
+  --card: #1d2e25;
+  --card-border: #303f36;
+  --sidebar: #16271f;
+  --sidebar-secondary: #33241d;
+  --sidebar-muted: #cbc9bb;
+  --glass-border: #3c4940;
   --color-background: #0c1f17;
-  --color-sidebar: #091711;
+  --color-sidebar: #16271f;
 }
 
 [data-csg-theme="snow"] {

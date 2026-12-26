@@ -610,7 +610,10 @@ static const csg_uikit_node_t k_terminal_nodes[] = {
 	{ .id = CSG_TERM_NODE_HB_ARC_RIGHT,      .parent_id = CSG_TERM_NODE_ROOT,             .tag = "path",           .dom_id = "hb-arc-right",      .classes = "", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
 	{ .id = CSG_TERM_NODE_HB_ARROW,          .parent_id = CSG_TERM_NODE_ROOT,             .tag = "marker",         .dom_id = "hb-arrow",          .classes = "", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
 	{ .id = CSG_TERM_NODE_HB_ARROW_ACTIVE,   .parent_id = CSG_TERM_NODE_ROOT,             .tag = "marker",         .dom_id = "hb-arrow-active",   .classes = "", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
-	{ .id = CSG_TERM_NODE_HB_ARROW_SPURT,    .parent_id = CSG_TERM_NODE_ROOT,             .tag = "marker",         .dom_id = "hb-arrow-spurt",    .classes = "", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 }
+	{ .id = CSG_TERM_NODE_HB_ARROW_SPURT,    .parent_id = CSG_TERM_NODE_ROOT,             .tag = "marker",         .dom_id = "hb-arrow-spurt",    .classes = "", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
+	/* 73..74: Wave 52 Overview background task row + deadline remaining */
+	{ .id = CSG_TERM_NODE_BG_TASK_ROW,       .parent_id = CSG_TERM_NODE_OV_PANEL,         .tag = "div",            .dom_id = "background-task-row",     .classes = "flex w-full items-center gap-1.5 rounded-lg py-1.5 px-2 text-xs", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 },
+	{ .id = CSG_TERM_NODE_TASK_DEADLINE_REM, .parent_id = CSG_TERM_NODE_BG_TASK_ROW,      .tag = "span",           .dom_id = "task-deadline-remaining", .classes = "text-muted-foreground tabular-nums shrink-0", .text = "", .x = 0.0f, .y = 0.0f, .w = 0.0f, .h = 0.0f, .event_id = 0, .event_mask = 0 }
 };
 
 /* Exact CSS custom properties from parity/css/custom_properties.json & compiled_tailwind.css */

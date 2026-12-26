@@ -165,7 +165,7 @@ function svgHtml(iconKey, size = 16) {
   const icon = SIDEBAR_ICONS[iconKey];
   if (!icon) return "";
   const paths = icon.paths.map((d) => `<path d="${d}" fill="currentColor"></path>`).join("");
-  return `<svg viewBox="${icon.viewBox}" width="${size}" height="${size}" aria-hidden="true">${paths}</svg>`;
+  return `<svg viewBox="${icon.viewBox}" width="${size}" height="${size}" style="width:${size}px;height:${size}px;min-width:${size}px;flex-shrink:0;" aria-hidden="true">${paths}</svg>`;
 }
 
 function escapeHtml(str) {
@@ -310,8 +310,8 @@ export function mountSidebar(container, initialData = {}) {
               <div class="relative flex items-center shrink-0 ml-2 pointer-events-none">
                 <div class="relative flex items-center min-h-[1lh]">
                   <div class="${AGY_ROW_ACTIONS}" style="background: linear-gradient(to right, transparent 0%, var(--row-bg) 25%);">
-                    <button type="button" class="${AGY_ICON_BTN_MD}" data-action="project-new-conv" data-project-id="${escapeHtml(proj.id)}" aria-label="New conversation in ${escapeHtml(proj.name)}">${svgHtml("add", 16)}</button>
-                    <button type="button" class="${AGY_ICON_BTN_MD}" data-action="project-kebab" data-project-id="${escapeHtml(proj.id)}" aria-label="More options" aria-haspopup="menu" aria-expanded="false">${svgHtml("moreVert", 16)}</button>
+                    <button type="button" class="${AGY_ICON_BTN_MD} agy-row-action-btn" style="width:24px;height:24px;min-width:24px;padding:0;border-radius:9999px;flex-shrink:0;color:var(--agy-theme-link,#ea7873);" data-action="project-new-conv" data-project-id="${escapeHtml(proj.id)}" aria-label="New conversation in ${escapeHtml(proj.name)}" title="New conversation">${svgHtml("add", 16)}</button>
+                    <button type="button" class="${AGY_ICON_BTN_MD} agy-row-action-btn" style="width:24px;height:24px;min-width:24px;padding:0;border-radius:9999px;flex-shrink:0;" data-action="project-kebab" data-project-id="${escapeHtml(proj.id)}" aria-label="More options" title="More options" aria-haspopup="menu" aria-expanded="false">${svgHtml("moreVert", 16)}</button>
                   </div>
                 </div>
               </div>
@@ -370,8 +370,8 @@ export function mountSidebar(container, initialData = {}) {
               <div class="relative flex items-center shrink-0 ml-2 pointer-events-none">
                 <div class="relative flex items-center min-h-[1lh]">
                   <div class="${AGY_ROW_ACTIONS}" style="background: linear-gradient(to right, transparent 0%, var(--row-bg) 25%);">
-                    <button type="button" class="${AGY_ICON_BTN_MD}" data-testid="conversation-archive-button" data-action="archive" data-row-id="${escapeHtml(row.id)}" aria-label="Archive conversation">${svgHtml("archive", 16)}</button>
-                    <button type="button" class="${AGY_ICON_BTN_MD}" data-testid="conversation-kebab" data-action="kebab" data-row-id="${escapeHtml(row.id)}" aria-label="More options" tabindex="0" aria-haspopup="menu" data-no-drag="" aria-expanded="false">${svgHtml("moreVert", 16)}</button>
+                    <button type="button" class="${AGY_ICON_BTN_MD} agy-row-action-btn" style="width:24px;height:24px;min-width:24px;padding:0;border-radius:9999px;flex-shrink:0;" data-testid="conversation-archive-button" data-action="archive" data-row-id="${escapeHtml(row.id)}" aria-label="Archive conversation" title="Archive">${svgHtml("archive", 16)}</button>
+                    <button type="button" class="${AGY_ICON_BTN_MD} agy-row-action-btn" style="width:24px;height:24px;min-width:24px;padding:0;border-radius:9999px;flex-shrink:0;" data-testid="conversation-kebab" data-action="kebab" data-row-id="${escapeHtml(row.id)}" aria-label="More options" title="More options" tabindex="0" aria-haspopup="menu" data-no-drag="" aria-expanded="false">${svgHtml("moreVert", 16)}</button>
                   </div>
                   ${statusIndicator}
                 </div>
@@ -1684,6 +1684,32 @@ if (typeof document !== "undefined") {
           rowEl.style.lineHeight = "20px";
           rowEl.style.fontWeight = "350";
         });
+        if (!document.querySelector('style[data-csg-sidebar-row-actions-style="1"]')) {
+          const st = document.createElement("style");
+          st.setAttribute("data-csg-sidebar-row-actions-style", "1");
+          st.textContent = [
+            "#csg-projects-list .agy-row-actions .agy-row-action-btn, #csg-conversations-list .agy-row-actions .agy-row-action-btn {",
+            "  width: 24px !important; height: 24px !important; min-width: 24px !important;",
+            "  padding: 0 !important; border-radius: 9999px !important; flex-shrink: 0 !important;",
+            "  display: inline-flex !important; align-items: center !important; justify-content: center !important;",
+            "}",
+            "#csg-projects-list .agy-row-actions .agy-row-action-btn svg, #csg-conversations-list .agy-row-actions .agy-row-action-btn svg {",
+            "  width: 16px !important; height: 16px !important; min-width: 16px !important; flex-shrink: 0 !important; opacity: 1 !important;",
+            "}",
+            "#csg-projects-list .agy-sidebar-row:hover {",
+            "  background-color: color-mix(in srgb, var(--accent, #37241e) 75%, transparent) !important;",
+            "  --row-bg: color-mix(in srgb, var(--accent, #37241e) 75%, transparent) !important;",
+            "}",
+            "#csg-projects-list .agy-row-action-btn[data-action=\"project-new-conv\"] {",
+            "  color: var(--agy-theme-link, #ea7873) !important;",
+            "}",
+            "#csg-projects-list .agy-row-action-btn[data-action=\"project-new-conv\"]:hover {",
+            "  background-color: color-mix(in srgb, var(--agy-theme-link, #ea7873) 14%, transparent) !important;",
+            "  color: var(--agy-theme-link, #ea7873) !important;",
+            "}",
+          ].join("\n");
+          document.head.appendChild(st);
+        }
       };
       hydrateShellSidebarAnchors();
 
@@ -1720,8 +1746,8 @@ if (typeof document !== "undefined") {
               <div class="relative flex items-center shrink-0 ml-2 pointer-events-none" style="margin-left:8px;">
                 <div class="relative flex items-center min-h-[1lh]" style="gap:6px;min-height:16px;">
                   <div class="${AGY_ROW_ACTIONS}" style="background: linear-gradient(to right, transparent 0%, var(--row-bg) 25%);">
-                    <button type="button" class="${AGY_ICON_BTN_MD}" data-testid="conversation-archive-button" data-action="archive" data-row-id="${escapeHtml(row.id)}" aria-label="Archive conversation">${svgHtml("archive", 16)}</button>
-                    <button type="button" class="${AGY_ICON_BTN_MD}" data-testid="conversation-kebab" data-action="kebab" data-row-id="${escapeHtml(row.id)}" aria-label="More options" tabindex="0" aria-haspopup="menu" data-no-drag="" aria-expanded="false">${svgHtml("moreVert", 16)}</button>
+                    <button type="button" class="${AGY_ICON_BTN_MD} agy-row-action-btn" style="width:24px;height:24px;min-width:24px;padding:0;border-radius:9999px;flex-shrink:0;" data-testid="conversation-archive-button" data-action="archive" data-row-id="${escapeHtml(row.id)}" aria-label="Archive conversation" title="Archive">${svgHtml("archive", 16)}</button>
+                    <button type="button" class="${AGY_ICON_BTN_MD} agy-row-action-btn" style="width:24px;height:24px;min-width:24px;padding:0;border-radius:9999px;flex-shrink:0;" data-testid="conversation-kebab" data-action="kebab" data-row-id="${escapeHtml(row.id)}" aria-label="More options" title="More options" tabindex="0" aria-haspopup="menu" data-no-drag="" aria-expanded="false">${svgHtml("moreVert", 16)}</button>
                   </div>
                   ${statusHtml}
                 </div>
@@ -1733,13 +1759,15 @@ if (typeof document !== "undefined") {
       const openShellConversationContextMenu = (row, x, y, triggerEl) => {
         if (!row) return;
         const ctxApi = window.CsgContextMenus;
-        if (ctxApi && typeof ctxApi.renderContextMenu === "function" && ctxApi.CONVERSATION_CONTEXT_MENU) {
-          ctxApi.renderContextMenu(ctxApi.CONVERSATION_CONTEXT_MENU, x, y, {
+        if (ctxApi && typeof ctxApi.open === "function" && ctxApi.CONVERSATION_CONTEXT_MENU) {
+          ctxApi.open(ctxApi.CONVERSATION_CONTEXT_MENU, x, y, {
             conversationId: row.id,
+            conversationTitle: row.title,
             title: row.title,
             pinned: Boolean(row.pinned),
             unread: Boolean(row.hasUnread),
             project: row.project || "",
+            projectName: row.project || "",
             triggerEl,
           });
           return;
@@ -1747,6 +1775,25 @@ if (typeof document !== "undefined") {
         window.dispatchEvent(
           new CustomEvent("csg:conversation-context-menu", {
             detail: { conversationId: row.id, row, x, y, triggerEl },
+          })
+        );
+      };
+
+      const openShellProjectContextMenu = (proj, x, y, triggerEl) => {
+        if (!proj) return;
+        const ctxApi = window.CsgContextMenus;
+        if (ctxApi && typeof ctxApi.open === "function") {
+          const opened = ctxApi.open("project_row_context_menu", x, y, {
+            projectId: proj.id,
+            projectName: proj.name,
+            projectPath: proj.path || "",
+            triggerEl,
+          });
+          if (opened) return;
+        }
+        window.dispatchEvent(
+          new CustomEvent("csg:project-menu", {
+            detail: { projectId: proj.id, project: proj, x, y, triggerEl },
           })
         );
       };
@@ -1870,8 +1917,8 @@ if (typeof document !== "undefined") {
                   <div class="relative flex items-center shrink-0 ml-2 pointer-events-none">
                     <div class="relative flex items-center min-h-[1lh]">
                       <div class="${AGY_ROW_ACTIONS}" style="background: linear-gradient(to right, transparent 0%, var(--row-bg) 25%);">
-                        <button type="button" class="${AGY_ICON_BTN_MD}" data-action="project-new-conv" data-project-id="${escapeHtml(proj.id)}" aria-label="New conversation in ${escapeHtml(proj.name)}">${svgHtml("add", 16)}</button>
-                        <button type="button" class="${AGY_ICON_BTN_MD}" data-action="project-kebab" data-project-id="${escapeHtml(proj.id)}" aria-label="More options" aria-haspopup="menu" aria-expanded="false">${svgHtml("moreVert", 16)}</button>
+                        <button type="button" class="${AGY_ICON_BTN_MD} agy-row-action-btn" style="width:24px;height:24px;min-width:24px;padding:0;border-radius:9999px;flex-shrink:0;color:var(--agy-theme-link,#ea7873);" data-action="project-new-conv" data-project-id="${escapeHtml(proj.id)}" aria-label="New conversation in ${escapeHtml(proj.name)}" title="New conversation">${svgHtml("add", 16)}</button>
+                        <button type="button" class="${AGY_ICON_BTN_MD} agy-row-action-btn" style="width:24px;height:24px;min-width:24px;padding:0;border-radius:9999px;flex-shrink:0;" data-action="project-kebab" data-project-id="${escapeHtml(proj.id)}" aria-label="More options" title="More options" aria-haspopup="menu" aria-expanded="false">${svgHtml("moreVert", 16)}</button>
                       </div>
                     </div>
                   </div>
@@ -1917,13 +1964,20 @@ if (typeof document !== "undefined") {
             ev.preventDefault();
             ev.stopPropagation();
             const pid = btn.dataset.projectId;
+            const proj = norm.find((x) => x.id === pid) || null;
             const rect = btn.getBoundingClientRect();
             notifyCore(SIDEBAR_EVENTS.selectProject, pid);
-            window.dispatchEvent(
-              new CustomEvent("csg:project-menu", {
-                detail: { projectId: pid, x: Math.round(rect.right + 4), y: Math.round(rect.top) },
-              })
-            );
+            openShellProjectContextMenu(proj, Math.round(rect.right + 4), Math.round(rect.top), btn);
+          });
+        });
+        shellProjList.querySelectorAll('[data-project-row="true"] > .agy-sidebar-row').forEach((rowEl) => {
+          rowEl.addEventListener("contextmenu", (ev) => {
+            ev.preventDefault();
+            const wrap = rowEl.closest("[data-project-id]");
+            const pid = wrap ? wrap.dataset.projectId : "";
+            const proj = norm.find((x) => x.id === pid) || null;
+            notifyCore(SIDEBAR_EVENTS.selectProject, pid);
+            openShellProjectContextMenu(proj, Math.round(ev.clientX), Math.round(ev.clientY), rowEl);
           });
         });
         bindConversationRowActions(shellProjList);

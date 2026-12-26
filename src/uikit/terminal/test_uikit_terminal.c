@@ -21,7 +21,7 @@ int main(void) {
 		fprintf(stderr, "FAIL surface name\n");
 		return 1;
 	}
-	if (s->node_count != 70u || s->token_count != 21u || s->event_count != 14u) {
+	if (s->node_count != 72u || s->token_count != 21u || s->event_count != 14u) {
 		fprintf(stderr, "FAIL counts: nodes=%zu tokens=%zu events=%zu\n",
 		        s->node_count, s->token_count, s->event_count);
 		return 1;

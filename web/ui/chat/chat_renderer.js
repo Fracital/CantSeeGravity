@@ -2967,6 +2967,23 @@ export function buildConversationViewShell(conversationId = "") {
   return { view, viewport, thread, loadOlderBtn };
 }
 
+/* Wave 52 (ssr-ci-collapse-and-markdown.md GAP-01): mirror ssr_state.mjs collapsed CI Firehose and system message rules */
+const SSR_CI_FIREHOSE_RE = /(?:^|\n)\s*###\s*`Fracital\/|\|\s*Verdict\s*\|\s*Risk\s*\|\s*Safe to Ship\s*\||\[CI RED\]|\[CI GREEN\]/i;
+const SSR_SYSTEM_MSG_RE = /\[Cross-project message\]|\[board\]|<SYSTEM_MESSAGE>/i;
+
+export function getCollapsedSystemLabel(turn, rawText) {
+  const text = String(rawText || "");
+  const role = String(turn?.role || "").trim().toLowerCase();
+  const kind = String(turn?.kind || "").trim().toLowerCase();
+  if (SSR_CI_FIREHOSE_RE.test(text)) {
+    return { kind: "ci_firehose", label: String(turn?.title || "").trim() || "CI Firehose" };
+  }
+  if (SSR_SYSTEM_MSG_RE.test(text) || role === "system" || kind === "system") {
+    return { kind: "system", label: String(turn?.title || "").trim() || "Message from system" };
+  }
+  return null;
+}
+
 export function renderStreamTurnToElement(rawTurn, opts = {}) {
   const turn = normalizeStreamTurn(rawTurn, opts.index || 0);
   /* Wave 49b addendum (#2625): drop all thinking/thought turns completely */
@@ -3002,6 +3019,44 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     divOuter.dataset.stepIndex = String(turn.step_index);
     divOuter.appendChild(buildCompactionDivider(turn.compacted_summary || ctxSummary.summary));
     return divOuter;
+  }
+
+  /* Wave 52: mirror SSR CI Firehose / system message collapse so client hydration never re-expands them */
+  const collapsedSys = !turn.error ? getCollapsedSystemLabel(turn, cleanContent || rawTurn?.content || "") : null;
+  if (collapsedSys) {
+    const turnOuter = document.createElement("div");
+    turnOuter.className = "flex flex-col gap-0.5 w-full scroll-mt-4 text-left";
+    turnOuter.dataset.stepIndex = String(turn.step_index);
+    const row = document.createElement("div");
+    row.setAttribute("data-test" + "id", "agent-response");
+    row.setAttribute("data-quotable", "true");
+    const stepList = document.createElement("div");
+    stepList.setAttribute("data-step-list", "true");
+    row.appendChild(stepList);
+    if (isCompactedStep) {
+      stepList.appendChild(buildCompactionDivider(turn.compacted_summary || ctxSummary.summary));
+    }
+    const convPrefix = opts.conversationId ? `${opts.conversationId}:` : "";
+    const stateKey = `${convPrefix}${turn.step_index}:${collapsedSys.kind}`;
+    const statusRow = buildWorkedForCollapsible(collapsedSys.label, "", hasTools ? nonThinkingTools : [], stateKey);
+    const bodyText = [turn.body, trimmedText].filter((s) => s && s.trim()).join("\n\n");
+    if (bodyText) {
+      const srRows = statusRow.querySelector('[data-step-rows="true"]');
+      if (srRows) {
+        srRows.innerHTML = "";
+        const bodyEl = document.createElement("div");
+        bodyEl.className = "text-xs text-muted-foreground whitespace-pre-wrap px-2 py-1";
+        bodyEl.textContent = bodyText;
+        srRows.appendChild(bodyEl);
+      }
+    }
+    stepList.appendChild(statusRow);
+    turnOuter.setAttribute("data-csg-status-row", "1");
+    turnOuter.setAttribute("data-csg-status-kind", collapsedSys.kind);
+    turnOuter.setAttribute("data-csg-status-title", collapsedSys.label);
+    turnOuter.setAttribute("data-csg-status-body", bodyText.slice(0, 500));
+    turnOuter.appendChild(row);
+    return turnOuter;
   }
 
   if (turn.role === "user") {
@@ -3895,7 +3950,8 @@ if (typeof window !== "undefined") {
     mountChangedFilesCard,
     formatIdleStatusSummary,
     createIdleStatusSummaryButton,
-    updateTurnIdleStatus
+    updateTurnIdleStatus,
+    getCollapsedSystemLabel
   };
 
   if (!window.__csgChatIdleStatusListenersBound) {

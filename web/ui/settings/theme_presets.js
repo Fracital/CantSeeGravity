@@ -315,6 +315,9 @@ export function derivePresetTokens(raw, overrides) {
   const newChatBg = ensureSurfaceContrast(light ? mixHex(accent, "#ffffff", 0.12) : mixHex(accent, bg, 0.16), fg, 4.5);
   const newChatBorder = mixHex(accent, bg, 0.34);
   const newChatFg = pickContrastFg(newChatBg, lightInk, "#ffffff");
+  const sshPillBg = ensureSurfaceContrast(light ? mixHex(accent, bg, 0.12) : mixHex(accent, bg, 0.14), fg, 4.5);
+  const sshPillBorder = mixHex(accent, bg, 0.30);
+  const sshPillFg = pickContrastFg(sshPillBg, lightInk, "#ffffff");
   const accentFg = pickAccentFg(accent);
 
   return {
@@ -338,6 +341,9 @@ export function derivePresetTokens(raw, overrides) {
     newChatFg,
     composerBg,
     composerBorder,
+    sshPillBg,
+    sshPillBorder,
+    sshPillFg,
     inputBg,
     inputFocusBg,
     inputBorder,
@@ -385,7 +391,7 @@ export function resolveThemeTokens(presetOrName, customOpts) {
 
 export function buildThemeCss(presetOrName, customOpts) {
   const t = resolveThemeTokens(presetOrName, customOpts);
-  return `:root, html.agy-custom-theme-active, body[data-agy-theme], [data-csg-theme="${t.name}"] {
+  return `:root, html.agy-custom-theme-active, html.agy-custom-theme-active body, body[data-agy-theme], [data-csg-theme="${t.name}"] {
   --agy-theme-bg: ${t.bg};
   --agy-theme-sidebar: ${t.sidebar};
   --agy-theme-sidebar-active: ${t.selectedBg};
@@ -393,7 +399,21 @@ export function buildThemeCss(presetOrName, customOpts) {
   --agy-theme-hover-fg: ${t.hoverFg};
   --agy-theme-selected-bg: ${t.selectedBg};
   --agy-theme-selected-fg: ${t.selectedFg};
+  --agy-theme-new-chat-bg: ${t.newChatBg};
+  --agy-theme-new-chat-border: ${t.newChatBorder};
+  --agy-theme-new-chat-fg: ${t.newChatFg};
+  --agy-theme-composer-bg: ${t.composerBg};
+  --agy-theme-composer-border: ${t.composerBorder};
+  --agy-theme-ssh-pill-bg: ${t.sshPillBg};
+  --agy-theme-ssh-pill-border: ${t.sshPillBorder};
+  --agy-theme-ssh-pill-fg: ${t.sshPillFg};
+  --agy-theme-input-bg: ${t.inputBg};
+  --agy-theme-input-focus-bg: ${t.inputFocusBg};
+  --agy-theme-input-border: ${t.inputBorder};
+  --agy-theme-placeholder: ${t.placeholder};
   --agy-theme-card: ${t.card};
+  --agy-theme-surface: ${t.card};
+  --agy-theme-raised: ${t.secondary};
   --agy-theme-secondary: ${t.secondary};
   --agy-theme-muted: ${t.muted};
   --agy-theme-border: ${t.border};
@@ -401,7 +421,12 @@ export function buildThemeCss(presetOrName, customOpts) {
   --agy-theme-fg-muted: ${t.fgMuted};
   --agy-theme-accent: ${t.accent};
   --agy-theme-accent-fg: ${t.accentFg};
+  --agy-theme-link: ${t.linkColor};
   --agy-theme-ribbon: ${t.ribbon};
+  --agy-hover-bg: ${t.hoverBg};
+  --agy-hover-fg: ${t.hoverFg};
+  --agy-text: ${t.fg};
+  --agy-accent: ${t.accent};
   --background: ${t.bg};
   --color-background: ${t.bg};
   --shell: ${t.bg};
@@ -410,19 +435,39 @@ export function buildThemeCss(presetOrName, customOpts) {
   --color-sidebar: ${t.sidebar};
   --sidebar-secondary: ${t.selectedBg};
   --sidebar-accent: ${t.hoverBg};
-  --sidebar-muted: ${t.muted};
+  --sidebar-muted: ${t.fgMuted};
+  --color-sidebar-muted: ${t.fgMuted};
   --card: ${t.card};
   --card-border: ${t.border};
+  --glass: ${t.card};
+  --glass-border: ${t.composerBorder};
   --secondary: ${t.secondary};
   --secondary-foreground: ${t.fg};
   --muted: ${t.muted};
   --muted-foreground: ${t.fgMuted};
+  --placeholder: ${t.placeholder};
+  --color-placeholder: ${t.placeholder};
   --foreground: ${t.fg};
   --border: ${t.border};
   --primary: ${t.accent};
   --primary-foreground: ${t.accentFg};
-  --accent: ${t.accent};
+  --accent: ${t.hoverBg};
+  --color-accent: ${t.hoverBg};
+  --accent-foreground: ${t.hoverFg};
+  --accent-hover: ${t.accentHover};
+  --link: ${t.linkColor};
+  --color-link: ${t.linkColor};
   --ribbon: ${t.ribbon};
+  --agy-m3-accent: ${t.accent};
+  --agy-m3-accent-fg: ${t.accentFg};
+  --agy-m3-text: ${t.fg};
+  --agy-m3-text-muted: ${t.fgMuted};
+  --agy-m3-surface: ${t.card};
+  --agy-m3-surface-subtle: ${t.secondary};
+  --agy-m3-surface-hover: ${t.hoverBg};
+  --agy-m3-surface-active: ${t.selectedBg};
+  --agy-m3-input-bg: ${t.inputBg};
+  --agy-m3-border: ${t.border};
 }`;
 }
 

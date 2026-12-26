@@ -1170,6 +1170,12 @@ function setupShellDropdownsAndProjects() {
     if (activePopover && activePopover.parentNode) {
       activePopover.parentNode.removeChild(activePopover);
     }
+    const moreMenu = document.getElementById("titlebar-more-menu");
+    if (moreMenu && moreMenu.parentNode) {
+      moreMenu.parentNode.removeChild(moreMenu);
+    }
+    const moreBtnEl = document.getElementById("titlebar-more-actions");
+    if (moreBtnEl) moreBtnEl.setAttribute("aria-expanded", "false");
     if (activeTrigger) activeTrigger.setAttribute("aria-expanded", "false");
     activePopover = null;
     activeTrigger = null;
@@ -1260,9 +1266,13 @@ function setupShellDropdownsAndProjects() {
       closePopover();
     }
   });
-  window.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape") closePopover();
-  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") {
+      if (activePopover || document.getElementById("titlebar-more-menu")) {
+        closePopover();
+      }
+    }
+  }, true);
 
   /* 1. Projects list state (persisted in localStorage, empty by default) */
   const PROJECTS_KEY = "csg_user_projects_v1";
@@ -1602,8 +1612,7 @@ function setupShellDropdownsAndProjects() {
       return '<svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-72" /></svg>';
     };
 
-    modelBtn.addEventListener("click", (ev) => {
-      ev.stopPropagation();
+    const openFallbackModelPopover = () => {
       if (Array.isArray(window.csgSyncedModels) && window.csgSyncedModels.length) {
         syncModelsFromList(window.csgSyncedModels);
       }
@@ -1639,11 +1648,38 @@ function setupShellDropdownsAndProjects() {
           {
             label: "View Usage",
             icon: "csg-icon-01",
-            onSelect: () => window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "usage" } })),
+            onSelect: () => {
+              if (typeof toggleFloatingOverviewUsage === "function") toggleFloatingOverviewUsage();
+              else window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "usage" } }));
+            },
           },
         ]),
         { above: true }
       );
+    };
+
+    modelBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (window.CSGModelPop && typeof window.CSGModelPop.openLivePicker === "function") {
+        window.CSGModelPop.openLivePicker(modelBtn);
+        return;
+      }
+      import("/ui/modelpop/modelpop.js")
+        .then((mod) => {
+          if (mod && typeof mod.openLivePicker === "function" && !window.CSGModelPop) {
+            window.CSGModelPop = mod;
+          }
+          const fn =
+            (window.CSGModelPop && typeof window.CSGModelPop.openLivePicker === "function"
+              ? window.CSGModelPop.openLivePicker
+              : null) || (mod && typeof mod.openLivePicker === "function" ? mod.openLivePicker : null);
+          if (fn) {
+            fn(modelBtn);
+          } else {
+            openFallbackModelPopover();
+          }
+        })
+        .catch(() => openFallbackModelPopover());
     });
   }
 
@@ -2500,29 +2536,40 @@ function setupShellDropdownsAndProjects() {
     return strip;
   };
 
+  let syncSendBtnEmptyState = () => {};
+  const ATT_CLOSE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg>';
+
   const renderComposerAttachments = () => {
     const strip = ensureComposerAttachmentStrip();
-    if (!strip) return;
+    if (!strip) {
+      syncSendBtnEmptyState();
+      return;
+    }
     strip.innerHTML = "";
     pendingAttachments.forEach((att, idx) => {
+      const isImg = Boolean(att.mime && att.mime.startsWith("image/"));
       const chip = document.createElement("div");
       chip.className = "csg-composer-att-chip";
-      if (att.dataUrl && att.mime.startsWith("image/")) {
-        const img = document.createElement("img");
-        img.className = "csg-composer-att-thumb";
-        img.src = att.dataUrl;
-        img.alt = att.filename;
-        chip.appendChild(img);
+      if (isImg) {
+        chip.setAttribute("data-image", "1");
+        if (att.dataUrl) {
+          const img = document.createElement("img");
+          img.className = "csg-composer-att-thumb";
+          img.src = att.dataUrl;
+          img.alt = att.filename;
+          chip.appendChild(img);
+        }
+      } else {
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "csg-composer-att-name";
+        nameSpan.textContent = att.filename;
+        chip.appendChild(nameSpan);
       }
-      const nameSpan = document.createElement("span");
-      nameSpan.className = "csg-composer-att-name";
-      nameSpan.textContent = att.filename;
-      chip.appendChild(nameSpan);
       const rmBtn = document.createElement("button");
       rmBtn.type = "button";
       rmBtn.className = "csg-composer-att-remove";
       rmBtn.setAttribute("aria-label", `Remove ${att.filename}`);
-      rmBtn.textContent = "x";
+      rmBtn.innerHTML = ATT_CLOSE_SVG;
       rmBtn.addEventListener("click", (ev) => {
         ev.stopPropagation();
         pendingAttachments.splice(idx, 1);
@@ -2531,6 +2578,7 @@ function setupShellDropdownsAndProjects() {
       chip.appendChild(rmBtn);
       strip.appendChild(chip);
     });
+    syncSendBtnEmptyState();
   };
 
   const addFilesToPending = (fileList) => {
@@ -2681,9 +2729,9 @@ function setupShellDropdownsAndProjects() {
     return uploaded;
   };
 
-  /* Wire sidecar://swarm/swarm_board/ to real Antigravity Swarm UI tab (#2497 item 2) */
+  /* Wire sidecar://swarm/swarm_board/ to real Antigravity Swarm UI tab (#2497 item 2, #2912) */
   window.addEventListener("csg:open-sidecar", (ev) => {
-    const uri = String(ev?.detail?.uri || ev?.detail || "");
+    const uri = String(ev?.detail?.uri || ev?.detail?.url || (typeof ev?.detail === "string" ? ev.detail : "") || "");
     if (!uri || uri.includes("swarm")) {
       if (typeof openAuxTabByKind === "function") {
         openAuxTabByKind("Swarm", "Swarm");
@@ -4156,7 +4204,7 @@ function setupShellDropdownsAndProjects() {
   const sendBtn = document.getElementById("csg-shell-send");
   if (sendBtn) sendBtn.addEventListener("click", sendPrompt);
   const promptEl = document.getElementById("csg-shell-prompt");
-  const syncSendBtnEmptyState = () => {
+  syncSendBtnEmptyState = () => {
     if (!sendBtn || !promptEl) return;
     const hasText = String(promptEl.value ?? promptEl.textContent ?? "").trim().length > 0 || pendingAttachments.length > 0;
     sendBtn.setAttribute("data-empty", hasText ? "0" : "1");
@@ -6107,7 +6155,7 @@ function setupShellDropdownsAndProjects() {
           return true;
         }
         const activeConvClose = document.querySelector(
-          '#agy-browser-tabstrip .agy-tab[data-active="true"] .agy-tab-close, #agy-browser-tabstrip .agy-tab[aria-selected="true"] .agy-tab-close'
+          '#agy-browser-tabstrip .agy-tab[data-active="1"] .agy-tab-close, #agy-browser-tabstrip .agy-tab[aria-selected="true"] .agy-tab-close'
         );
         if (activeConvClose) {
           activeConvClose.click();
@@ -6356,10 +6404,12 @@ function setupShellDropdownsAndProjects() {
       if (kl === "m") { ev.preventDefault(); handleShellShortcutAction("maximizeAuxSidebar"); return; }
       if (kl === "d") { ev.preventDefault(); handleShellShortcutAction("openReview"); return; }
       if (kl === "l") { ev.preventDefault(); handleShellShortcutAction("openNewConversation"); return; }
+      if (kl === "o") { ev.preventDefault(); handleShellShortcutAction("openNewConversation"); return; }
       if (k === "`" || k === "~") { ev.preventDefault(); handleShellShortcutAction("toggleTerminal"); return; }
       return;
     }
 
+    if (kl === "k") { ev.preventDefault(); window.dispatchEvent(new CustomEvent("csg:open-command-palette")); return; }
     if (kl === "w") { if (handleShellShortcutAction("closeTab")) ev.preventDefault(); return; }
     if (kl === "t") { ev.preventDefault(); handleShellShortcutAction("newAuxTab"); return; }
     if (kl === "b") { ev.preventDefault(); handleShellShortcutAction("toggleSidebar"); return; }
@@ -6757,16 +6807,20 @@ function setupShellDropdownsAndProjects() {
 
     document.addEventListener("click", (ev) => {
       if (ev.target && trigger.contains(ev.target)) {
+        /* Unblock real profile_dropdown.js (with viewport clamping) when mounted (#2912) */
+        if (window.CSGProfileDropdown || trigger.dataset.csgProfileDropdownBound === "1") return;
         ev.preventDefault();
-        ev.stopImmediatePropagation();
         openAccountMenu();
         return;
       }
       const menu = document.getElementById("agy-account-menu");
-      if (menu && !menu.contains(ev.target)) closeAccountMenu();
-    }, true);
+      if (menu && menu.dataset.owner !== "ui-accounts" && !menu.contains(ev.target)) closeAccountMenu();
+    });
     document.addEventListener("keydown", (ev) => {
-      if (ev.key === "Escape") closeAccountMenu();
+      if (ev.key === "Escape") {
+        const menu = document.getElementById("agy-account-menu");
+        if (menu && menu.dataset.owner !== "ui-accounts") closeAccountMenu();
+      }
     });
   };
   setupVerbatimProfileDropdown();
@@ -6915,9 +6969,9 @@ function setupShellDropdownsAndProjects() {
     }
   });
 
-  /* Wave 41b (#2404 item 3): 1:1 Keyboard Tab focus order & inert collapsed sidebars */
+  /* Wave 41b (#2404 item 3, #2912): 1:1 Keyboard Tab focus order & inert collapsed sidebars */
   const syncCollapsedPaneInert = () => {
-    const sb = document.getElementById("agy-sidebar");
+    const sb = document.getElementById("sidebar-pane") || document.getElementById("agy-sidebar");
     if (sb) sb.inert = document.body.dataset.sidebarCollapsed === "true";
     const aux = document.getElementById("aux-side-panel");
     if (aux) aux.inert = document.body.dataset.auxOpen !== "true";

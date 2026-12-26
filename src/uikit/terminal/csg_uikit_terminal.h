@@ -126,7 +126,10 @@ enum {
 	CSG_TERM_NODE_HB_ARC_RIGHT       = 69, /* hb-arc-right */
 	CSG_TERM_NODE_HB_ARROW           = 70, /* hb-arrow */
 	CSG_TERM_NODE_HB_ARROW_ACTIVE    = 71, /* hb-arrow-active */
-	CSG_TERM_NODE_HB_ARROW_SPURT     = 72  /* hb-arrow-spurt */
+	CSG_TERM_NODE_HB_ARROW_SPURT     = 72, /* hb-arrow-spurt */
+	/* Wave 52 Overview background task row + deadline remaining testids */
+	CSG_TERM_NODE_BG_TASK_ROW        = 73, /* background-task-row */
+	CSG_TERM_NODE_TASK_DEADLINE_REM  = 74  /* task-deadline-remaining */
 };
 
 /* Event handler IDs (5001..5016 reserved for terminal surface) */

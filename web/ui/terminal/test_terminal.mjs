@@ -436,10 +436,20 @@ const ovCustHtml = ovMod.renderOverviewPanelHtml({
 });
 assert.ok(ovCustHtml.includes('data-overview-customize-menu="true"'));
 assert.ok(!ovCustHtml.includes('data-testid="overview-panel-row-plugins"'), "Hidden section must not render");
+assert.ok(ovCustHtml.includes('data-testid="background-task-row"'));
+assert.ok(ovCustHtml.includes('data-testid="task-deadline-remaining"'));
+assert.ok(ovCustHtml.includes("max-h-[calc(100%-1rem)]"));
+assert.ok(!ovCustHtml.includes("surface-glass"), "Overview gutter must be solid bg-card without surface-glass");
+assert.ok(ovCustHtml.includes("M480-437.85L277.08-234.92"));
 assert.ok(ovCustHtml.includes("12s timer"));
 assert.ok(ovCustHtml.includes("5s left"));
 assert.ok(ovCustHtml.includes("animate-spin"));
 assert.ok(ovCustHtml.includes("stop stopping and continue all work"));
+
+const hbSrc = fs.readFileSync(path.join(__dirname, "hotbox_panel.js"), "utf8");
+assert.ok(hbSrc.includes("--hb-fg-muted: color-mix(in srgb, var(--hb-fg) 80%, var(--hb-bg));"));
+assert.ok(hbSrc.includes("--hb-fg-faint: color-mix(in srgb, var(--hb-fg) 68%, var(--hb-bg));"));
+assert.ok(!hbSrc.includes('class="seat-rm"') || hbSrc.includes("M480-437.85L277.08-234.92"));
 
 assert.equal(ovMod.formatNicheStatusSummary({ running_subagents_count: 4, active_goals_count: 1 }), "4 subagents running, 1 active goal");
 assert.equal(ovMod.formatNicheStatusSummary({ waiting_subagents_count: 3 }), "Waiting on 3 subagents");
@@ -448,4 +458,4 @@ assert.equal(ovMod.formatNicheStatusSummary({ active_goals_count: 1 }), "1 activ
 assert.equal(ovMod.formatNicheStatusSummary({ running_background_tasks_count: 2 }), "2 background tasks running");
 assert.equal(ovMod.formatNicheStatusSummary({}), "");
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok");
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok wave52=ok");

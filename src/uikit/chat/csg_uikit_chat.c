@@ -29,7 +29,7 @@ static const csg_uikit_token_t k_chat_tokens[] = {
 	{ "--glass-border",            "rgb(255 255 255 / 0.085)" },
 	{ "--ease-expo-out",           "cubic-bezier(0.16, 1, 0.3, 1)" },
 	{ "--ease-cubic-out",          "cubic-bezier(0.23, 1, 0.32, 1)" },
-	{ "--font-sans",               "system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif" },
+	{ "--font-sans",               "\"Google Sans Flex\", \"Google Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif" },
 	{ "--max-conversation-width",  "48rem" },
 	{ "--max-artifact-width",      "56rem" },
 	{ "--md-table-end-reserve",    "0px" }
@@ -92,7 +92,7 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	/* Centered 48rem (768px) conversation thread */
 	{ 102, 101, "div", "csg-chat-thread",
 	  "csg-chat-thread w-full flex flex-col gap-6 pt-6 pb-8",
-	  NULL, 647.5f, 104.0f, 768.0f, 3319.75f, 0, 0 },
+	  NULL, 647.5f, 104.0f, 768.0f, 3321.75f, 0, 0 },
 
 	/* Surface view bar: Conversation / TurnDiff / ConversationFiles (DESIGN) */
 	{ 104, 100, "div", "csg-chat-viewbar",
@@ -196,13 +196,13 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	/* Streaming shimmer state (verbatim DOM from parity/reverse/bundles/main.js @4099477) */
 	{ 136, 102, "span", "csg-streaming-shimmer",
 	  "animate-shimmer-text text-sm text-muted-foreground",
-	  NULL, 647.5f, 3403.75f, 84.0f, 20.0f, 0, 0 },
+	  NULL, 647.5f, 3409.75f, 768.0f, 16.0f, 0, 0 },
 	{ 137, 136, "span", "csg-shimmer-mask",
-	  "shimmer-text-mask", NULL, 647.5f, 3403.75f, 84.0f, 20.0f, 0, 0 },
+	  "shimmer-text-mask", NULL, -888.5f, 3409.75f, 3072.0f, 16.0f, 0, 0 },
 	{ 138, 137, "span", "csg-shimmer-track",
-	  "shimmer-text-track", NULL, 647.5f, 3403.75f, 84.0f, 20.0f, 0, 0 },
+	  "shimmer-text-track", NULL, 647.5f, 3409.75f, 3072.0f, 16.0f, 0, 0 },
 	{ 139, 138, "span", "csg-shimmer-content",
-	  "shimmer-text-content", "Working", 647.5f, 3403.75f, 21.0f, 20.0f, 0, 0 },
+	  "shimmer-text-content", "Working", 647.5f, 3409.75f, 48.95f, 16.0f, 0, 0 },
 
 	/* Connection status banner (visual truth: 00_live_antigravity_main.png) */
 	{ 140, 102, "div", "csg-status-banner",
