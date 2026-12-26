@@ -805,7 +805,30 @@ strong .csg-inline-code,
 .csg-file-link { color: var(--agy-theme-link, #d8716c); text-decoration: none; }
 .csg-file-link:hover { text-decoration: none; background: var(--secondary, rgb(255 255 255 / 0.075)); }
 .csg-math-inline, .csg-math-block { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: #e5c07b; }
-.csg-math-block { display: block; padding: 8px 12px; margin: 6px 0; background: var(--muted, rgb(255 255 255 / 0.042)); border-radius: 8px; }
+.csg-math-block {
+  display: block;
+  padding: 10px 14px;
+  margin: 8px 0;
+  border: 1px solid var(--card-border, rgb(255 255 255 / 0.1));
+  background: var(--muted, rgb(255 255 255 / 0.042));
+  border-radius: 10px;
+  white-space: pre-wrap;
+  overflow-x: auto;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.csg-mermaid-card {
+  border-color: var(--card-border, rgb(255 255 255 / 0.12));
+  background: var(--card, rgb(19 19 23 / 0.85));
+}
+
+.csg-mermaid-badge {
+  text-transform: none;
+  font-weight: 600;
+  color: var(--agy-theme-link, #d8716c);
+  border-color: color-mix(in srgb, var(--agy-theme-link, #d8716c) 35%, var(--border, rgb(255 255 255 / 0.12)));
+}
 
 /* Wave 36: standalone 96x96 block [sticker:0..26] with zero border/clipping */
 .csg-sticker-card {

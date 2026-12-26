@@ -1359,6 +1359,23 @@ export function renderMarkdownToNodes(mdText) {
       continue;
     }
 
+    /* Multi-line display math block: $$ ... $$ */
+    if (/^\s*\$\$\s*$/.test(line)) {
+      const mathLines = [];
+      i++;
+      while (i < lines.length && !/^\s*\$\$\s*$/.test(lines[i])) {
+        mathLines.push(lines[i]);
+        i++;
+      }
+      if (i < lines.length) i++;
+      const mathEl = document.createElement("div");
+      mathEl.className = "csg-math-block";
+      mathEl.setAttribute("data-math", "display");
+      mathEl.textContent = mathLines.join("\n").trim();
+      frag.appendChild(mathEl);
+      continue;
+    }
+
     /* Blank line */
     if (!line.trim()) {
       i++;
@@ -1497,9 +1514,11 @@ export function renderMarkdownToNodes(mdText) {
 }
 
 export function createCodeBlock(lang, codeText, bindPrimaryIds = false) {
+  const isMermaid = String(lang || "").trim().toLowerCase() === "mermaid";
   const box = document.createElement("div");
   if (bindPrimaryIds) box.id = "csg-codeblock-0";
-  box.className = "csg-codeblock";
+  box.className = isMermaid ? "csg-codeblock csg-mermaid-card" : "csg-codeblock";
+  if (isMermaid) box.setAttribute("data-mermaid-block", "true");
 
   const hdr = document.createElement("div");
   if (bindPrimaryIds) hdr.id = "csg-codeblock-hdr-0";
@@ -1507,8 +1526,8 @@ export function createCodeBlock(lang, codeText, bindPrimaryIds = false) {
 
   const chip = document.createElement("span");
   if (bindPrimaryIds) chip.id = "csg-code-lang-0";
-  chip.className = "csg-code-lang";
-  chip.textContent = lang || "text";
+  chip.className = isMermaid ? "csg-code-lang csg-mermaid-badge" : "csg-code-lang";
+  chip.textContent = isMermaid ? "Mermaid" : (lang || "text");
 
   const copyBtn = document.createElement("button");
   copyBtn.type = "button";
@@ -2759,16 +2778,19 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       revertBtn.innerHTML = ICON_UNDO_SVG;
       revertBtn.addEventListener("click", (ev) => {
         if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
-        if (typeof opts.onRevert === "function") opts.onRevert(turn);
-        if (typeof window !== "undefined" && typeof CustomEvent === "function") {
-          window.dispatchEvent(new CustomEvent("csg:turn-revert", {
-            detail: {
-              conversationId: opts.conversationId || "",
-              turnIndex: turn.step_index,
-              rating: null,
-              turn
-            }
-          }));
+        try {
+          if (typeof opts.onRevert === "function") opts.onRevert(turn);
+        } finally {
+          if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+            window.dispatchEvent(new CustomEvent("csg:turn-revert", {
+              detail: {
+                conversationId: opts.conversationId || "",
+                turnIndex: turn.step_index,
+                rating: null,
+                turn
+              }
+            }));
+          }
         }
       });
       uActions.appendChild(revertBtn);
@@ -2963,16 +2985,19 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     upBtn.addEventListener("click", () => {
       upBtn.style.color = "var(--primary, #e23a3a)";
       downBtn.style.color = "";
-      if (typeof opts.onFeedback === "function") opts.onFeedback(turn, "up");
-      if (typeof window !== "undefined" && typeof CustomEvent === "function") {
-        window.dispatchEvent(new CustomEvent("csg:turn-feedback", {
-          detail: {
-            conversationId: opts.conversationId || "",
-            turnIndex: turn.step_index,
-            rating: "up",
-            turn
-          }
-        }));
+      try {
+        if (typeof opts.onFeedback === "function") opts.onFeedback(turn, "up");
+      } finally {
+        if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+          window.dispatchEvent(new CustomEvent("csg:turn-feedback", {
+            detail: {
+              conversationId: opts.conversationId || "",
+              turnIndex: turn.step_index,
+              rating: "up",
+              turn
+            }
+          }));
+        }
       }
     });
     bar.appendChild(upBtn);
@@ -2986,16 +3011,19 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     downBtn.addEventListener("click", () => {
       downBtn.style.color = "var(--primary, #e23a3a)";
       upBtn.style.color = "";
-      if (typeof opts.onFeedback === "function") opts.onFeedback(turn, "down");
-      if (typeof window !== "undefined" && typeof CustomEvent === "function") {
-        window.dispatchEvent(new CustomEvent("csg:turn-feedback", {
-          detail: {
-            conversationId: opts.conversationId || "",
-            turnIndex: turn.step_index,
-            rating: "down",
-            turn
-          }
-        }));
+      try {
+        if (typeof opts.onFeedback === "function") opts.onFeedback(turn, "down");
+      } finally {
+        if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+          window.dispatchEvent(new CustomEvent("csg:turn-feedback", {
+            detail: {
+              conversationId: opts.conversationId || "",
+              turnIndex: turn.step_index,
+              rating: "down",
+              turn
+            }
+          }));
+        }
       }
     });
     bar.appendChild(downBtn);
@@ -3389,7 +3417,10 @@ export function renderMarkdown(mdText) {
   }
   const tmp = document.createElement("div");
   tmp.appendChild(renderMarkdownToNodes(mdText));
-  return tmp.innerHTML;
+  if (typeof tmp.innerHTML === "string" && tmp.innerHTML.length > 0) {
+    return tmp.innerHTML;
+  }
+  return renderInlineMarkdown(mdText);
 }
 
 if (typeof window !== "undefined") {

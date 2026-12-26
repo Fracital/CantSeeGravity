@@ -625,7 +625,11 @@ export class BrowserActuatorController {
         tab.url = tab.history[tab.historyIndex];
         if (this.urlInput) this.urlInput.value = tab.url;
       }
+      const isNavAction = action === 'goBack' || action === 'back' || action === 'goForward' || action === 'forward' || action === 'reload';
       this._log('wcv:control', { impl: 'REAL', mode: 'devbox-remote', tabKey, action });
+      if (isNavAction) {
+        return this._remoteApi('navigate', { tabKey, action, url: tab.url });
+      }
       return this._remoteApi('control', { tabKey, action });
     }
     const win = this._getWin();
@@ -988,6 +992,12 @@ function init() {
   byId('browser-url-bar')?.addEventListener('submit', (e) => {
     e.preventDefault();
     void ctrl.navigate('tab-1', urlInput.value);
+  });
+  byId('browser-url-input')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      void ctrl.navigate('tab-1', urlInput.value);
+    }
   });
   byId('browser-url-input')?.addEventListener('input', () => {
     ctrl._log('browser:omnibox-input', { value: urlInput.value });

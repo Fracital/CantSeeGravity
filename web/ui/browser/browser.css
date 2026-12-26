@@ -282,6 +282,13 @@ body[data-has-browser-hole="true"] .agy-inset-shell .agy-sheet[data-sheet-inset]
   display: block;
 }
 
+.browser-autocomplete-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
 [data-testid="browser-autocomplete-option"] {
   width: 100%;
   display: flex;
@@ -557,4 +564,22 @@ body[data-has-browser-hole="true"] .agy-inset-shell .agy-sheet[data-sheet-inset]
   border-radius: 8px;
   border: 1px solid var(--border);
   display: none;
+}
+
+@media (max-width: 768px) {
+  :root {
+    --browser-panel-width: 100%;
+    --browser-body-height: auto;
+  }
+
+  .browser-surface-root {
+    flex-direction: column;
+  }
+
+  .browser-aux-panel,
+  .browser-body-stage {
+    width: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
 }
