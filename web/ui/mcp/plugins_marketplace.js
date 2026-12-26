@@ -261,7 +261,7 @@
         const imgHtml = m.icon
           ? '<img src="' +
             esc(m.icon) +
-            '" alt="" class="w-full h-full rounded-[inherit] object-contain" decoding="async" referrerpolicy="no-referrer" />'
+            '" alt="" class="w-full h-full rounded-[inherit] object-contain" style="width:100%;height:100%;display:block;object-fit:contain;" decoding="sync" loading="eager" referrerpolicy="no-referrer" />'
           : '<span class="text-base font-semibold text-foreground">' +
             esc(m.fallbackGlyph) +
             "</span>";
@@ -298,7 +298,7 @@
           " cubic-bezier(0.37, 0, 0.63, 1) " +
           m.swayDelay +
           ' infinite alternate none running agy-spotlight-sway;">' +
-          '<div class="flex items-center justify-center flex-shrink-0 overflow-hidden w-[64%] h-[64%] rounded-[10px]">' +
+          '<div class="flex items-center justify-center flex-shrink-0 overflow-hidden w-[64%] h-[64%] rounded-[10px]" style="width:64%;height:64%;">' +
           imgHtml +
           "</div>" +
           (active ? renderProgressRingSvg() : "") +
@@ -496,7 +496,7 @@
     const iconHtml = iconSrc
       ? '<img src="' +
         esc(iconSrc) +
-        '" alt="" class="w-full h-full rounded-[inherit] object-contain" decoding="async" referrerpolicy="no-referrer" />'
+        '" alt="" class="w-full h-full rounded-[inherit] object-contain" style="width:48px;height:48px;display:block;object-fit:contain;" width="48" height="48" decoding="sync" loading="eager" referrerpolicy="no-referrer" />'
       : FALLBACK_ICON_SVG;
 
     return (
@@ -506,7 +506,7 @@
       esc(slug) +
       '">' +
       '<div class="flex items-center gap-3 min-h-[72px]">' +
-      '<div class="flex items-center justify-center flex-shrink-0 overflow-hidden w-12 h-12 rounded-xl">' +
+      '<div class="flex items-center justify-center flex-shrink-0 overflow-hidden w-12 h-12 rounded-xl" style="width:48px;height:48px;">' +
       iconHtml +
       "</div>" +
       '<div class="flex-1 min-w-0 flex flex-col gap-0.5 pr-2">' +
@@ -840,21 +840,99 @@
       .replace(/^-+|-+$/g, "");
   }
 
+  let cachedCatalog = null;
+
   function buildFallbackCatalog() {
     return {
       featured: FEATURED_MEMBERS.slice(),
       sections: [
         {
-          id: "developer-tools",
-          title: "Developer Tools",
-          cards: FEATURED_MEMBERS.map(function (m) {
-            return {
-              id: m.id,
-              name: m.name,
-              description: m.description,
-              icon: m.icon,
-            };
-          }),
+          id: "google-workspace",
+          title: "Google Workspace",
+          cards: [
+            {
+              id: "google-docs",
+              name: "Google Docs",
+              description: "Read, draft, and edit docs.",
+              icon: "/assets/plugins/google-docs-1776a343a2.svg",
+            },
+            {
+              id: "google-sheets",
+              name: "Google Sheets",
+              description: "Read, write, and format spreadsheets.",
+              icon: "/assets/plugins/google-sheets-b8bb9ebe4a.svg",
+            },
+            {
+              id: "google-slides",
+              name: "Google Slides",
+              description: "Read, edit, and export presentations.",
+              icon: "/assets/plugins/google-slides-70dda24bb9.svg",
+            },
+            {
+              id: "google-drive",
+              name: "Google Drive",
+              description: "Search, upload, download, and share files.",
+              icon: "/assets/plugins/google-drive-54781dd911.svg",
+            },
+            {
+              id: "google-calendar",
+              name: "Google Calendar",
+              description: "Check availability, schedule events, and RSVP.",
+              icon: "/assets/plugins/google-calendar-ed077fc37f.svg",
+            },
+            {
+              id: "gmail",
+              name: "Gmail",
+              description: "Search, read, draft, and send emails in Gmail.",
+              icon: "/assets/plugins/gmail-6d1c562e58.svg",
+            },
+          ],
+        },
+        {
+          id: "build-with-google",
+          title: "Build with Google",
+          cards: [
+            {
+              id: "gemini-api",
+              name: "Gemini API",
+              description:
+                "Build applications and shell workflows with the Gemini Interactions API, Decisions API, Live API, Embeddings and File Search RAG, Genie 4 interactive worlds, and Gemini API CLI.",
+              icon: "/assets/plugins/gemini-api-b3be9f0dee.png",
+            },
+            {
+              id: "chrome-devtools",
+              name: "Chrome DevTools",
+              description:
+                "Reliable automation, in-depth debugging, and performance analysis in Chrome using Chrome DevTools and Puppeteer",
+              icon: "/assets/plugins/chrome-devtools-436fb1eb56.svg",
+            },
+            {
+              id: "android-cli",
+              name: "Android CLI",
+              description: "Core tools and knowledge required to develop for Android.",
+              icon: "/assets/plugins/android-cli-18f80fdfd1.png",
+            },
+            {
+              id: "firebase",
+              name: "Firebase",
+              description:
+                "Prototype, build & run modern apps that users love with Firebase's backend, AI, and operational infrastructure.",
+              icon: "/assets/plugins/firebase-4e2c1dfed0.svg",
+            },
+            {
+              id: "google-antigravity-sdk",
+              name: "Google Antigravity SDK",
+              description: "Using the Google Antigravity Python SDK to build AI agents",
+              icon: "/assets/plugins/google-antigravity-sdk-4a83ae6b02.png",
+            },
+            {
+              id: "google-developer-knowledge",
+              name: "Google Developer Knowledge",
+              description:
+                "Search and retrieve official documentation across Google Cloud, Gemini, Android, Firebase, Flutter, and Web.",
+              icon: "/assets/plugins/google-developer-knowledge-d5c2169284.svg",
+            },
+          ],
         },
       ],
     };
@@ -903,7 +981,10 @@
       activeFeaturedIdx: 0,
       selectedPluginId: null,
       openCardMenuId: null,
-      catalog: o.catalog && Array.isArray(o.catalog.sections) ? o.catalog : buildFallbackCatalog(),
+      catalog:
+        o.catalog && Array.isArray(o.catalog.sections)
+          ? o.catalog
+          : cachedCatalog || buildFallbackCatalog(),
       installedMap: new Map(),
       installedLoaded: false,
       busyIds: new Set(),
@@ -1410,7 +1491,7 @@
       state.installedLoaded = true;
     }
 
-    function fetchInstalled() {
+    function fetchInstalled(skipRender) {
       if (typeof fetch !== "function") return Promise.resolve([]);
       return fetch(apiUrl("/api/plugins"), { credentials: "include" })
         .then(function (r) {
@@ -1420,7 +1501,7 @@
           if (state.destroyed) return [];
           if (data && Array.isArray(data.plugins)) {
             applyInstalledList(data.plugins);
-            render();
+            if (!skipRender) render();
             return data.plugins;
           }
           return [];
@@ -1430,9 +1511,13 @@
         });
     }
 
-    function fetchCatalog() {
+    function fetchCatalog(skipRender) {
       if (o.catalog && Array.isArray(o.catalog.sections)) {
         return Promise.resolve(o.catalog);
+      }
+      if (cachedCatalog && Array.isArray(cachedCatalog.sections)) {
+        state.catalog = cachedCatalog;
+        return Promise.resolve(cachedCatalog);
       }
       if (typeof fetch !== "function") return Promise.resolve(state.catalog);
       return fetch("/assets/plugins/catalog.json", { credentials: "same-origin" })
@@ -1442,8 +1527,9 @@
         .then(function (cat) {
           if (state.destroyed) return state.catalog;
           if (cat && Array.isArray(cat.sections)) {
+            cachedCatalog = cat;
             state.catalog = cat;
-            render();
+            if (!skipRender) render();
           }
           return state.catalog;
         })
@@ -1611,7 +1697,10 @@
     const controller = {
       render: render,
       refresh: function () {
-        return Promise.all([fetchCatalog(), fetchInstalled()]);
+        return Promise.all([fetchCatalog(true), fetchInstalled(true)]).then(function (res) {
+          if (!state.destroyed) render();
+          return res;
+        });
       },
       setApiBase: function (nextBase) {
         state.apiBase = String(nextBase || "").replace(/\/+$/, "");

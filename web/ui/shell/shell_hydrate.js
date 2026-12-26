@@ -3230,13 +3230,15 @@ function setupShellDropdownsAndProjects() {
         "scroll",
         () => {
           const curTop = slot.scrollTop || 0;
-          const dist = Math.max(0, (slot.scrollHeight || 0) - (slot.clientHeight || 0) - curTop);
-          if (dist <= 120) {
+          const curSH = slot.scrollHeight || 0;
+          const dist = Math.max(0, curSH - (slot.clientHeight || 0) - curTop);
+          if (dist <= 48) {
             slot.dataset.csgStickyBottom = "1";
-          } else if (curTop < lastChatSlotScrollTop - 20) {
+          } else if (curTop < lastChatSlotScrollTop - 2 || curSH === lastChatSlotScrollH) {
             slot.dataset.csgStickyBottom = "0";
           }
           lastChatSlotScrollTop = curTop;
+          lastChatSlotScrollH = curSH;
           syncChatScrollbarCompensation();
         },
         { passive: true }
@@ -4697,8 +4699,8 @@ function setupShellDropdownsAndProjects() {
         pill.classList.toggle("opacity-100", !atBottom);
         pill.classList.toggle("pointer-events-none", atBottom);
         pill.classList.toggle("pointer-events-auto", !atBottom);
-        pill.style.display = atBottom ? "none" : "inline-flex";
-        pill.style.opacity = atBottom ? "0" : "1";
+        pill.style.setProperty("display", atBottom ? "none" : "inline-flex", "important");
+        pill.style.setProperty("opacity", atBottom ? "0" : "1", "important");
         pill.style.transform = atBottom ? "translate(-50%, 16px)" : "translate(-50%, 0)";
         pill.setAttribute("aria-hidden", atBottom ? "true" : "false");
         pill.tabIndex = atBottom ? -1 : 0;
@@ -4718,12 +4720,14 @@ function setupShellDropdownsAndProjects() {
     if (!chatSlot || !thread) return;
     let snapping = false;
     let lastSnapScrollTop = chatSlot.scrollTop || 0;
+    let lastSnapScrollH = chatSlot.scrollHeight || 0;
     const snap = () => {
       snapping = true;
       chatSlot.scrollTop = chatSlot.scrollHeight;
       lastSnapScrollTop = chatSlot.scrollTop || 0;
+      lastSnapScrollH = chatSlot.scrollHeight || 0;
       lastChatSlotScrollTop = lastSnapScrollTop;
-      lastChatSlotScrollH = chatSlot.scrollHeight || 0;
+      lastChatSlotScrollH = lastSnapScrollH;
       chatSlot.dataset.csgStickyBottom = "1";
       snapping = false;
       syncChatScrollbarCompensation();
@@ -4766,8 +4770,9 @@ function setupShellDropdownsAndProjects() {
     const onProgrammaticScrollUp = () => {
       if (snapping || cancelled) return;
       const curTop = chatSlot.scrollTop || 0;
-      const dist = Math.max(0, (chatSlot.scrollHeight || 0) - (chatSlot.clientHeight || 0) - curTop);
-      if (curTop < lastSnapScrollTop - 20 && dist > 120) {
+      const curSH = chatSlot.scrollHeight || 0;
+      const dist = Math.max(0, curSH - (chatSlot.clientHeight || 0) - curTop);
+      if (dist > 48 && (curTop < lastSnapScrollTop - 2 || curSH === lastSnapScrollH)) {
         chatSlot.dataset.csgStickyBottom = "0";
         stop();
       }
@@ -7548,11 +7553,24 @@ function setupShellDropdownsAndProjects() {
     const renderAuxLauncher = (focusSearch) => {
       activeAuxTabId = "newTab__empty";
       renderAuxTabStrip();
+      const isConv = Boolean(activeConversationId) && document.body.dataset.csgDestination === "Conversation";
+      const launcherMode = isConv ? "chat" : "home";
       const existingSearch = auxSlot.querySelector('[data-aux-search="1"]');
-      if (existingSearch) {
+      if (existingSearch && auxSlot.dataset.auxLauncherMode === launcherMode) {
         if (focusSearch) window.setTimeout(() => existingSearch.focus(), 20);
         return;
       }
+      auxSlot.dataset.auxLauncherMode = launcherMode;
+      const reviewBtnHtml = isConv
+        ? `<button type="button" data-aux-action="Review" class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">` +
+          `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M252.31-100Q222-100 201-121t-21-51.31v-615.38Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM450-450v-110h60v110h110v60H510v110h-60v-110H340v-60h110Z"/></svg>` +
+          `<span class="flex-1 truncate">Review</span></button>`
+        : "";
+      const sideQuestionBtnHtml = isConv
+        ? `<button type="button" data-aux-action="SideQuestion" class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">` +
+          `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M120-160v-640q0-24.75 17.63-42.37T180-860h600q24.75,0 42.37,17.63T840-800v480q0,24.75-17.63,42.37T780-260H220L120-160Zm80-160h580v-480H180v500l20-20Z"/></svg>` +
+          `<span class="flex-1 truncate">Side Question</span></button>`
+        : "";
       auxSlot.innerHTML =
         `<div data-testid="aux-pane-overview" class="flex flex-col justify-start h-full w-full overflow-y-auto pt-8 px-6 pb-6 gap-5 bg-transparent">` +
         `<div class="w-full flex items-center gap-1.5">` +
@@ -7563,18 +7581,14 @@ function setupShellDropdownsAndProjects() {
         `<button type="button" data-aux-more="1" aria-label="Side panel options" class="inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent shrink-0"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-189.23q-24.75,0-42.37-17.62T420-249.23t17.62-42.37T480-309.23t42.37,17.62T540-249.23t-17.62,42.37T480-189.23ZM480-420q-24.75,0-42.37-17.62T420-480t17.62-42.37T480-540t42.37,17.62T540-480t-17.62,42.37T480-420Zm0-230.77q-24.75,0-42.37-17.62T420-710.77t17.62-42.37T480-770.77t42.37,17.62T540-710.77t-17.62,42.37T480-650.77Z"/></svg></button>` +
         `</div>` +
         `<div data-aux-actions="1" class="flex flex-col gap-0.5">` +
-        `<button type="button" data-aux-action="Review" class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">` +
-        `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M252.31-100Q222-100 201-121t-21-51.31v-615.38Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM450-450v-110h60v110h110v60H510v110h-60v-110H340v-60h110Z"/></svg>` +
-        `<span class="flex-1 truncate">Review</span></button>` +
+        reviewBtnHtml +
         `<button type="button" data-aux-action="Files" class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">` +
         `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M252.31-100Q222-100 201-121t-21-51.31v-615.38Q180-818 201-839t51.31-21h310.77L780-643.08v470.77Q780-142 759-121t-51.31,21H252.31ZM533.08-615.38V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-615.38H533.08Z"/></svg>` +
         `<span class="flex-1 truncate">Open File</span></button>` +
         `<button type="button" data-aux-action="Terminal" class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">` +
         `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H787.69Q818-780 839-759t21,51.31v455.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-640H160v387.69q0,4.62 3.85,8.46t8.46,3.85ZM309.54-322.15l-42.16-42.16L371.69-468.62L267.38-572.92l42.16-42.16L456-468.62L309.54-322.15ZM490-320v-60H690v60H490Z"/></svg>` +
         `<span class="flex-1 truncate">Terminal</span></button>` +
-        `<button type="button" data-aux-action="SideQuestion" class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">` +
-        `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M120-160v-640q0-24.75 17.63-42.37T180-860h600q24.75,0 42.37,17.63T840-800v480q0,24.75-17.63,42.37T780-260H220L120-160Zm80-160h580v-480H180v500l20-20Z"/></svg>` +
-        `<span class="flex-1 truncate">Side Question</span></button>` +
+        sideQuestionBtnHtml +
         `<button type="button" data-aux-action="Plugins" class="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-sm text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left transition-colors">` +
         `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M380-120v-120H240q-24.75,0-42.37-17.63T180-300v-140h120q29.7,0 50.85-21.15T372-512q0-29.7-21.15-50.85T300-584H180v-136q0-24.75 17.63-42.37T240-780h140v-100q0-24.75 17.63-42.37T440-940t42.37,17.63T500-880v100h140q24.75,0 42.37,17.63T700-720v140h100q24.75,0 42.37,17.63T860-520t-17.63,42.37T800-460H700v160q0,24.75-17.63,42.37T640-240H500v120H380Z"/></svg>` +
         `<span class="flex-1 truncate">Plugins</span>` +
