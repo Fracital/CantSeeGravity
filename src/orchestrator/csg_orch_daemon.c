@@ -3484,6 +3484,15 @@ static void unquote_json_arg_str(char *s) {
 	}
 }
 
+static bool is_json_quote_escaped(const char *start, const char *p) {
+	size_t bs = 0u;
+	while (p > start && p[-1] == '\\') {
+		bs++;
+		p--;
+	}
+	return (bs & 1u) != 0u;
+}
+
 static void extract_tool_call_names_json(const char *line, char *out, size_t cap) {
 	if (!out || cap < 3u) return;
 	out[0] = '[';
@@ -3499,7 +3508,7 @@ static void extract_tool_call_names_json(const char *line, char *out, size_t cap
 	bool in_str = false;
 	const char *end = lb;
 	for (; *end; end++) {
-		if (*end == '"' && (end == lb || end[-1] != '\\')) in_str = !in_str;
+		if (*end == '"' && !is_json_quote_escaped(lb, end)) in_str = !in_str;
 		else if (!in_str) {
 			if (*end == '[') depth++;
 			else if (*end == ']') {
@@ -3521,7 +3530,7 @@ static void extract_tool_call_names_json(const char *line, char *out, size_t cap
 		bool oin_str = false;
 		const char *obj_end = obj_start;
 		for (; obj_end < end; obj_end++) {
-			if (*obj_end == '"' && (obj_end == obj_start || obj_end[-1] != '\\')) oin_str = !oin_str;
+			if (*obj_end == '"' && !is_json_quote_escaped(obj_start, obj_end)) oin_str = !oin_str;
 			else if (!oin_str) {
 				if (*obj_end == '{') odepth++;
 				else if (*obj_end == '}') {
@@ -3539,7 +3548,7 @@ static void extract_tool_call_names_json(const char *line, char *out, size_t cap
 		int kdepth = 0;
 		bool kin_str = false;
 		for (const char *q = obj_start; q < obj_end; q++) {
-			if (*q == '"' && (q == obj_start || q[-1] != '\\')) {
+			if (*q == '"' && !is_json_quote_escaped(obj_start, q)) {
 				if (!kin_str && kdepth == 1 && (size_t)(obj_end - q) >= 6u && memcmp(q, "\"name\"", 6u) == 0) {
 					nk = q;
 					break;

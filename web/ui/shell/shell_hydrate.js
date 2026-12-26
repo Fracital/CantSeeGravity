@@ -8361,7 +8361,10 @@ function setupShellDropdownsAndProjects() {
     window.addEventListener("csg:open-file", (ev) => {
       const d = ev?.detail || {};
       const p = typeof d === "string" ? d : (d.path || d.uri || d.file || "");
-      if (p) openFileInAuxPane(p, { startLine: d.startLine || d.line || 0, endLine: d.endLine || 0 });
+      if (p) {
+        if (typeof ev?.preventDefault === "function") ev.preventDefault();
+        openFileInAuxPane(p, { startLine: d.startLine || d.line || 0, endLine: d.endLine || 0 });
+      }
     });
     renderAuxLauncher(false);
   }

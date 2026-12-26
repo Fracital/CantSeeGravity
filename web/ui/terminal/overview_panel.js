@@ -554,6 +554,11 @@ export function openArtifactInAuxPanel({
     auxHost.setAttribute("data-aux-pane-open", "true");
     auxHost.setAttribute("data-side-panel-open", "true");
   }
+  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+    const openEv = new CustomEvent("csg:open-file", { detail: { path: targetPath, title }, cancelable: true });
+    window.dispatchEvent(openEv);
+    if (openEv.defaultPrevented) return true;
+  }
   const auxSlot = document.getElementById("csg-slot-aux");
   const fetcher = typeof fetchFn === "function" ? fetchFn : (typeof fetch === "function" ? fetch : null);
   if (auxSlot) {
@@ -591,9 +596,6 @@ export function openArtifactInAuxPanel({
     } else if (bodyEl) {
       bodyEl.textContent = targetPath || label;
     }
-  }
-  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
-    window.dispatchEvent(new CustomEvent("csg:open-file", { detail: { path: targetPath, title } }));
   }
   return true;
 }
