@@ -313,4 +313,13 @@ assert.ok(liveEffortHtml.includes("Reasoning Effort") && liveEffortHtml.includes
   liveEffortHtml.includes('aria-label="Reasoning effort"') && liveEffortHtml.includes('agy-model-selector-effort-flyout'),
   "Live effort flyout must match real AG attributes");
 
-console.log("[PASS] test_modelpop.mjs (11 providers, 16 families, 3 bundled personas, REAL Kali icon, 1 divider, [New (i)] pill, Wave 71 flyouts & quota fixes, all 26 checklist anchors verified)");
+/* 13. Verify Wave 80 shared window.__CSG_USAGE_CACHE__ read/write */
+globalThis.window = globalThis.window || {};
+globalThis.window.__CSG_USAGE_CACHE__ = { data: multiAcctPayload, at: Date.now() };
+const sharedRead = api.readSharedUsageCache();
+assert.ok(sharedRead && Array.isArray(sharedRead.antigravity) && sharedRead.antigravity.length === 2,
+  "readSharedUsageCache must read window.__CSG_USAGE_CACHE__ populated by profile_dropdown.js");
+api.writeSharedUsageCache({ antigravity: [{ label: "Updated", brand: "Gemini", g_5h: 0.77 }] });
+assert.equal(globalThis.window.__CSG_USAGE_CACHE__.data.antigravity[0].label, "Updated");
+
+console.log("[PASS] test_modelpop.mjs (11 providers, 16 families, 3 bundled personas, REAL Kali icon, 1 divider, [New (i)] pill, Wave 80 shared usage cache, all 26 checklist anchors verified)");

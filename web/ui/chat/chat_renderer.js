@@ -4016,6 +4016,9 @@ export function sweepChatThreadIntegrity(rootEl) {
     if (!hasDirectInlineCode && m.getAttribute("data-csg-upgraded") === "1") continue;
     m.setAttribute("data-csg-upgraded", "1");
     if (hasDirectInlineCode || (m.childNodes && m.childNodes.length > 0 && !m.querySelector("[data-markdown-root], .csg-msg-body, .csg-user-bubble"))) {
+      if (m.classList && m.classList.contains("csg-msg-assistant")) {
+        m.style.display = "block";
+      }
       const wrap = document.createElement("div");
       wrap.className = "prose markdown text-base leading-relaxed select-text text-left w-full";
       wrap.style.display = "block";
@@ -4973,42 +4976,56 @@ if (typeof window !== "undefined") {
           }
         }
       };
+      let isSweepingChat = false;
       const sweepAllChatIntegrity = () => {
-        sweepBrokenFallbackImgs();
-        const chatRoot = document.getElementById("csg-slot-chat") || document.querySelector(".csg-live-chat-thread");
-        if (chatRoot) sweepChatThreadIntegrity(chatRoot);
+        if (isSweepingChat) return;
+        isSweepingChat = true;
+        try {
+          sweepBrokenFallbackImgs();
+          const chatRoot = document.getElementById("csg-slot-chat") || document.querySelector(".csg-live-chat-thread");
+          if (chatRoot) sweepChatThreadIntegrity(chatRoot);
+        } finally {
+          isSweepingChat = false;
+        }
       };
-      sweepAllChatIntegrity();
-      setTimeout(sweepAllChatIntegrity, 600);
-      setTimeout(sweepAllChatIntegrity, 1800);
-      setTimeout(sweepAllChatIntegrity, 3500);
-      if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-        window.addEventListener("csg:conversations-synced", sweepAllChatIntegrity);
-        window.addEventListener("csg:sidebar-updated", sweepAllChatIntegrity);
-      }
-      if (typeof MutationObserver === "function") {
-        let sweepTimer = null;
-        const scheduleSweep = () => {
-          if (sweepTimer) return;
-          sweepTimer = setTimeout(() => {
-            sweepTimer = null;
-            sweepAllChatIntegrity();
-          }, 80);
-        };
+      let chatObserverBound = false;
+      const bindChatIntegrityObserver = () => {
+        if (chatObserverBound || typeof MutationObserver !== "function") return;
+        const slot = document.getElementById("csg-slot-chat");
+        if (!slot) return;
+        chatObserverBound = true;
         const mo = new MutationObserver((mutations) => {
+          if (isSweepingChat) return;
           for (const m of mutations) {
             if (m.addedNodes && m.addedNodes.length > 0) {
-              scheduleSweep();
+              sweepAllChatIntegrity();
               break;
             }
           }
         });
-        const slot = document.getElementById("csg-slot-chat");
-        if (slot) mo.observe(slot, { childList: true, subtree: true });
+        mo.observe(slot, { childList: true, subtree: true });
         const sidebarPane = document.getElementById("sidebar-pane");
         if (sidebarPane) mo.observe(sidebarPane, { childList: true, subtree: true });
         const tabstrip = document.getElementById("agy-browser-tabstrip");
         if (tabstrip) mo.observe(tabstrip, { childList: true, subtree: true });
+      };
+      sweepAllChatIntegrity();
+      bindChatIntegrityObserver();
+      setTimeout(() => { bindChatIntegrityObserver(); sweepAllChatIntegrity(); }, 250);
+      setTimeout(sweepAllChatIntegrity, 1200);
+      setTimeout(sweepAllChatIntegrity, 3000);
+      if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+        document.addEventListener("DOMContentLoaded", () => {
+          bindChatIntegrityObserver();
+          sweepAllChatIntegrity();
+        });
+      }
+      if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+        window.addEventListener("load", () => { bindChatIntegrityObserver(); sweepAllChatIntegrity(); });
+        window.addEventListener("csg:conversations-synced", sweepAllChatIntegrity);
+        window.addEventListener("csg:sidebar-updated", sweepAllChatIntegrity);
+        window.addEventListener("csg:chat-rendered", sweepAllChatIntegrity);
+        window.addEventListener("csg:hydration-complete", sweepAllChatIntegrity);
       }
 
       /* Wave 73 + Wave 76: delegated contextmenu handler for live/SSR/legacy chat turns -> verbatim 7-item chat_message_context_menu */

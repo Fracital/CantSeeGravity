@@ -2023,7 +2023,76 @@
   let cachedUsageAt = 0;
   let usageFetchInFlight = null;
 
+  function readSharedUsageCache() {
+    try {
+      if (typeof window !== "undefined" && window.__CSG_USAGE_CACHE__) {
+        const entry = window.__CSG_USAGE_CACHE__;
+        const data = entry && typeof entry === "object" && entry.data ? entry.data : entry;
+        const at = entry && typeof entry === "object" && typeof entry.at === "number" ? entry.at : Date.now();
+        if (data && typeof data === "object" && (!cachedUsageData || at >= cachedUsageAt)) {
+          cachedUsageData = data;
+          cachedUsageAt = at;
+        }
+      }
+    } catch (_) {}
+    return cachedUsageData;
+  }
+
+  function writeSharedUsageCache(json) {
+    if (!json || typeof json !== "object") return;
+    cachedUsageData = json;
+    cachedUsageAt = Date.now();
+    try {
+      if (typeof window !== "undefined") {
+        window.__CSG_USAGE_CACHE__ = { data: json, at: cachedUsageAt };
+        if (typeof CustomEvent === "function") {
+          window.dispatchEvent(new CustomEvent("csg:usage-updated", { detail: json }));
+        }
+      }
+    } catch (_) {}
+  }
+
+  function repaintOpenUsageFlyout(data) {
+    if (!activeLiveSession || !data) return;
+    const s = activeLiveSession;
+    const curFly = s.flyEl && s.flyEl.isConnected && s.flyEl.hasAttribute("data-agy-usage-flyout")
+      ? s.flyEl
+      : (typeof document !== "undefined" ? document.querySelector('[data-agy-usage-flyout="1"]') : null);
+    if (!curFly || !curFly.isConnected) return;
+    const nextWrap = document.createElement("div");
+    nextWrap.innerHTML = renderUsageFlyoutHtml(data, { refreshing: false });
+    const nextInner = nextWrap.firstElementChild;
+    if (!nextInner) return;
+    curFly.innerHTML = nextInner.innerHTML;
+    applyUsageBarWidths(curFly);
+    const panelEl = s.hostEl && s.hostEl.querySelector ? s.hostEl.querySelector('[data-testid="model-selector-panel"]') : null;
+    const usageRow = panelEl ? panelEl.querySelector('[data-testid="model-selector-view-usage"]') : null;
+    if (panelEl) {
+      positionFlyout(curFly, usageRow || panelEl, panelEl);
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(function () {
+          if (curFly.isConnected && panelEl.isConnected) {
+            positionFlyout(curFly, usageRow || panelEl, panelEl);
+          }
+        });
+      }
+    }
+  }
+
+  if (typeof window !== "undefined") {
+    window.addEventListener("csg:usage-updated", function (ev) {
+      const detail = ev && ev.detail;
+      const data = detail && typeof detail === "object" && detail.data ? detail.data : detail;
+      if (data && typeof data === "object") {
+        cachedUsageData = data;
+        cachedUsageAt = Date.now();
+        repaintOpenUsageFlyout(data);
+      }
+    });
+  }
+
   function fetchLiveUsage(force) {
+    readSharedUsageCache();
     const now = Date.now();
     if (!force && cachedUsageData && (now - cachedUsageAt) < 15000) {
       return Promise.resolve(cachedUsageData);
@@ -2048,8 +2117,7 @@
           if (!resp || !resp.ok) continue;
           const json = await resp.json().catch(function () { return null; });
           if (json && typeof json === "object") {
-            cachedUsageData = json;
-            cachedUsageAt = Date.now();
+            writeSharedUsageCache(json);
             return json;
           }
         } catch (_) {
@@ -2390,7 +2458,8 @@
       } else if (stype === "family") {
         html = renderFamilySubmenuHtml(snap, gkey);
       } else if (stype === "usage") {
-        html = renderUsageFlyoutHtml(cachedUsageData, { refreshing: !cachedUsageData });
+        const shared = readSharedUsageCache();
+        html = renderUsageFlyoutHtml(shared, { refreshing: !shared });
       }
       if (!html) return;
 
@@ -2408,22 +2477,10 @@
 
       if (stype === "usage") {
         fetchLiveUsage(false).then(function (data) {
-          if (activeLiveSession !== session || session.flyEl !== flyEl || !flyEl.isConnected) return;
-          const nextWrap = document.createElement("div");
-          nextWrap.innerHTML = renderUsageFlyoutHtml(data, { refreshing: false });
-          const nextInner = nextWrap.firstElementChild;
-          if (nextInner) {
-            flyEl.innerHTML = nextInner.innerHTML;
-            applyUsageBarWidths(flyEl);
-            positionFlyout(flyEl, rowEl, panelEl);
-            if (typeof requestAnimationFrame === "function") {
-              requestAnimationFrame(function () {
-                if (activeLiveSession === session && session.flyEl === flyEl && flyEl.isConnected) {
-                  positionFlyout(flyEl, rowEl, panelEl);
-                }
-              });
-            }
-          }
+          if (activeLiveSession !== session) return;
+          const payload = data || readSharedUsageCache();
+          if (!payload) return;
+          repaintOpenUsageFlyout(payload);
         });
       }
 
@@ -2518,6 +2575,10 @@
     document.body.appendChild(hostEl);
     if (anchorEl) anchorEl.setAttribute("aria-expanded", "true");
     renderHost();
+    readSharedUsageCache();
+    fetchLiveUsage(false).then(function (data) {
+      if (activeLiveSession === session && data) repaintOpenUsageFlyout(data);
+    });
     fetchLiveProviders({ store: store }).then(function () {
       if (activeLiveSession === session) renderHost();
     });
@@ -2592,6 +2653,8 @@
     getSharedStore: getSharedStore,
     fetchLiveProviders: fetchLiveProviders,
     fetchLiveUsage: fetchLiveUsage,
+    readSharedUsageCache: readSharedUsageCache,
+    writeSharedUsageCache: writeSharedUsageCache,
     humanizeModelLabel: humanizeModelLabel,
     normalizeQuotaPct: normalizeQuotaPct,
     formatResetLabel: formatResetLabel,
