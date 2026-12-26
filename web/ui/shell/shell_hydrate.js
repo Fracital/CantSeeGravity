@@ -4650,7 +4650,7 @@ function setupShellDropdownsAndProjects() {
       const snapKey = `${gen}:${cid}`;
       const backoffMap = pollConversationTail._snapWatermarkBackoff || (pollConversationTail._snapWatermarkBackoff = new Map());
       const backoff = backoffMap.get(snapKey) || { retries: 0, nextAt: 0 };
-      if (pollConversationTail._snapWatermarkKey === snapKey || backoff.retries >= 3 || now < backoff.nextAt) {
+      if (pollConversationTail._snapWatermarkKey === snapKey || now < backoff.nextAt) {
         if (activeTailAbort === tailCtrl) {
           activeTailAbort = null;
           activeTailInFlight = false;
@@ -4694,7 +4694,15 @@ function setupShellDropdownsAndProjects() {
         .catch(() => null)
         .finally(() => {
           if (!snapOk && gen === activeOpenGen && cid === activeConversationId) {
-            backoffMap.set(snapKey, { retries: backoff.retries + 1, nextAt: Date.now() + 5000 });
+            const nextRetries = backoff.retries + 1;
+            const delayMs = Math.min(30000, 5000 * Math.pow(2, Math.min(backoff.retries, 3)));
+            if (backoffMap.has(snapKey)) backoffMap.delete(snapKey);
+            backoffMap.set(snapKey, { retries: nextRetries, nextAt: Date.now() + delayMs });
+            while (backoffMap.size > 16) {
+              const oldest = backoffMap.keys().next().value;
+              if (oldest === undefined) break;
+              backoffMap.delete(oldest);
+            }
           }
           if (activeTailAbort === tailCtrl) {
             activeTailAbort = null;
@@ -5057,6 +5065,12 @@ function setupShellDropdownsAndProjects() {
     disposeScrollCtrl();
     const prevActiveCid = activeConversationId;
     const prevLastSeq = activeLastSeq;
+    if (prevActiveCid !== cid) {
+      if (pollConversationTail._snapWatermarkBackoff instanceof Map) {
+        pollConversationTail._snapWatermarkBackoff.clear();
+      }
+      pollConversationTail._snapWatermarkKey = "";
+    }
     activeConversationId = cid;
     activeLastSeq = 0;
     persistActiveConversation(cid);
