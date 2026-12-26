@@ -1181,6 +1181,8 @@ function setupShellDropdownsAndProjects() {
     activeTrigger = null;
   };
 
+  const POPOVER_CHECK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" style="margin-left:auto;flex-shrink:0;"><path d="M382-253.85L168.62-467.23q-8.31-8.31-8.5-20.88t8.5-21.27T189.69-518t21.08,8.69L382-338.15l367.23-367.23q8.31-8.31 20.88-8.5t21.27,8.5T800-684.31t-8.69,21.08L403.08-275q-9.62,9.62-21.08,9.62T360.92-275Z"></path></svg>';
+
   const openPopover = (trigger, menuId, items, opts = {}) => {
     if (activeTrigger === trigger && activePopover) {
       closePopover();
@@ -1199,6 +1201,7 @@ function setupShellDropdownsAndProjects() {
         btn.type = "button";
         btn.className = "csg-popover-item";
         btn.setAttribute("role", "menuitem");
+        btn.tabIndex = -1;
         if (it.active) btn.setAttribute("data-active", "1");
         if (it.iconHtml) {
           const holder = document.createElement("span");
@@ -1224,6 +1227,8 @@ function setupShellDropdownsAndProjects() {
           wrap.style.display = "flex";
           wrap.style.flexDirection = "column";
           wrap.style.alignItems = "flex-start";
+          wrap.style.flex = "1 1 auto";
+          wrap.style.minWidth = "0";
           btn.style.minHeight = "46.5625px";
           btn.style.padding = "6px 8px";
           const title = document.createElement("span");
@@ -1236,8 +1241,20 @@ function setupShellDropdownsAndProjects() {
           btn.appendChild(wrap);
         } else {
           const lbl = document.createElement("span");
+          lbl.style.flex = "1 1 auto";
+          lbl.style.minWidth = "0";
+          lbl.style.textAlign = "left";
           lbl.textContent = it.label;
           btn.appendChild(lbl);
+        }
+        if (it.active) {
+          const chk = document.createElement("span");
+          chk.style.display = "inline-flex";
+          chk.style.alignItems = "center";
+          chk.style.marginLeft = "auto";
+          chk.style.flexShrink = "0";
+          chk.innerHTML = POPOVER_CHECK_SVG;
+          btn.appendChild(chk);
         }
         btn.addEventListener("click", (ev) => {
           ev.stopPropagation();
@@ -1247,6 +1264,38 @@ function setupShellDropdownsAndProjects() {
         pop.appendChild(btn);
       }
     }
+    pop.addEventListener("keydown", (ev) => {
+      const menuItems = Array.from(pop.querySelectorAll('[role="menuitem"]:not([disabled])'));
+      if (!menuItems.length) return;
+      const curIdx = menuItems.indexOf(document.activeElement);
+      if (ev.key === "ArrowDown") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        menuItems[(curIdx + 1 + menuItems.length) % menuItems.length].focus();
+      } else if (ev.key === "ArrowUp") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        menuItems[(curIdx - 1 + menuItems.length) % menuItems.length].focus();
+      } else if (ev.key === "Home") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        menuItems[0].focus();
+      } else if (ev.key === "End") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        menuItems[menuItems.length - 1].focus();
+      } else if (ev.key === "Tab") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const delta = ev.shiftKey ? -1 : 1;
+        menuItems[(curIdx + delta + menuItems.length) % menuItems.length].focus();
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closePopover();
+        if (trigger && typeof trigger.focus === "function") trigger.focus();
+      }
+    });
     document.body.appendChild(pop);
     const tr = trigger.getBoundingClientRect();
     const pr = pop.getBoundingClientRect();
@@ -1258,6 +1307,10 @@ function setupShellDropdownsAndProjects() {
     trigger.setAttribute("aria-expanded", "true");
     activePopover = pop;
     activeTrigger = trigger;
+    const firstFocus = pop.querySelector('[role="menuitem"][data-active="1"]') || pop.querySelector('[role="menuitem"]');
+    if (firstFocus && typeof firstFocus.focus === "function") {
+      try { firstFocus.focus({ preventScroll: true }); } catch (_) { firstFocus.focus(); }
+    }
     return pop;
   };
 
@@ -5249,7 +5302,7 @@ function setupShellDropdownsAndProjects() {
     }
   };
 
-  /* Restore signed-in Darcy greeting & sidebar account footer + auto-bootstrap HMAC SSR cookie (#2043, #2153 item 1) */
+  /* Restore signed-in Darcy greeting & sidebar account footer + auto-bootstrap HMAC SSR cookie (#2043, #2153 item 1, #3040) */
   let ssrSessionBootstrapped = false;
   const bootstrapSsrSessionOnce = () => {
     if (ssrSessionBootstrapped) return;
@@ -5259,7 +5312,13 @@ function setupShellDropdownsAndProjects() {
       return;
     }
     ssrSessionBootstrapped = true;
-    fetch("/api/ssr/session", { method: "POST", credentials: "include", headers: { "X-CSG-CSRF": "1" } }).catch(() => {});
+    fetch("/api/ssr/session", { method: "POST", credentials: "include", headers: { "X-CSG-CSRF": "1" } })
+      .then((r) => {
+        if (!r || !r.ok) ssrSessionBootstrapped = false;
+      })
+      .catch(() => {
+        ssrSessionBootstrapped = false;
+      });
   };
   const syncSignedInGreetingAndFooter = () => {
     bootstrapSsrSessionOnce();
@@ -5562,30 +5621,66 @@ function setupShellDropdownsAndProjects() {
       .catch(() => null);
   };
 
-  /* Auto-retry / background one-shot snapshot hydration, falling back to individual endpoints only on error */
-  let bootHydrationRetried = false;
-  window.setTimeout(() => {
-    if (bootHydrationRetried) return;
-    bootHydrationRetried = true;
+  /* Auto-retry / background one-shot snapshot hydration with backoff on transient 502/503/network failure (#3040) */
+  const BOOT_RETRY_DELAYS_MS = [1000, 2500, 5000, 5000, 5000];
+  let bootRetryAttempt = 0;
+  let bootRetryTimer = null;
+
+  const hasHydratedSidebarData = () => {
     const convList = document.getElementById("csg-conversations-list");
+    const projList = document.getElementById("csg-projects-list");
     const hasConvs = Boolean(convList && convList.querySelector('[data-testid="conversation-row-sidebar"], .agy-sidebar-row'));
-    hydrateFromThreadSnapshot(activeConversationId || ssrState?.activeConversationId || "").then((snap) => {
-      if (snap || hasConvs) return;
+    const hasProjs = Boolean(projList && projList.querySelector('.agy-sidebar-row, [data-project-id]'));
+    return hasConvs || hasProjs;
+  };
+
+  const runBootHydrationAttempt = () => {
+    const targetCid = activeConversationId || ssrState?.activeConversationId || getInitialConversationId() || "";
+    const hadSidebarBefore = hasHydratedSidebarData();
+    const scheduleNextBootRetry = () => {
+      if (hasHydratedSidebarData() || bootRetryAttempt >= BOOT_RETRY_DELAYS_MS.length) return;
+      const delay = BOOT_RETRY_DELAYS_MS[bootRetryAttempt++];
+      if (bootRetryTimer !== null) window.clearTimeout(bootRetryTimer);
+      bootRetryTimer = window.setTimeout(() => {
+        bootRetryTimer = null;
+        runBootHydrationAttempt();
+      }, delay);
+    };
+
+    hydrateFromThreadSnapshot(targetCid).then((snap) => {
+      if (snap && (hasHydratedSidebarData() || (Array.isArray(snap.conversations) && snap.conversations.length) || (Array.isArray(snap.projects) && snap.projects.length))) {
+        return;
+      }
+      if (snap && hadSidebarBefore) return;
       Promise.all([
         fetch(`${ENV_API_BASE}/api/projects`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch(`${ENV_API_BASE}/api/conversations?limit=40`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      ]).then(([projRes, convRes]) => {
+        fetch(`${ENV_API_BASE}/api/pinned`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]).then(([projRes, convRes, pinnedRes]) => {
         const projects = projRes?.projects || (Array.isArray(projRes) ? projRes : []);
         const conversations = convRes?.conversations || (Array.isArray(convRes) ? convRes : []);
+        const pinned = pinnedRes?.pinned || pinnedRes?.tabs || (Array.isArray(pinnedRes) ? pinnedRes : []);
+        if (pinned.length) renderPinnedTabs(pinned);
         if (projects.length || conversations.length) {
           if (projects.length) window.csgSyncedProjects = projects;
           syncSignedInGreetingAndFooter();
           rememberConvMeta(conversations);
           window.dispatchEvent(new CustomEvent("csg:sidebar-set-data", { detail: { projects, conversations } }));
+          if (targetCid && typeof openDevboxConversation === "function") {
+            const slot = document.getElementById("csg-slot-chat");
+            const hasTurns = Boolean(slot && slot.querySelector(".csg-msg-user, .csg-msg-assistant, [data-testid='agent-response']"));
+            if (!hasTurns) openDevboxConversation(targetCid);
+          }
+          return;
         }
-      }).catch(() => {});
+        scheduleNextBootRetry();
+      }).catch(() => {
+        scheduleNextBootRetry();
+      });
     });
-  }, ssrState?.authenticated ? 600 : 120);
+  };
+
+  window.setTimeout(runBootHydrationAttempt, ssrState?.authenticated ? 600 : 120);
 
   /* Verbatim Antigravity 2.43.1 Multi-Tab Right Side Panel + Chat Link Wiring + Shortcuts (#2032, #2076, #2123) */
   const auxScroller = document.getElementById("side-panel-tab-strip-scroller");
@@ -6340,8 +6435,16 @@ function setupShellDropdownsAndProjects() {
   const syncNavHistoryButtons = () => {
     const backBtn = document.getElementById("nav-back-button");
     const fwdBtn = document.getElementById("nav-forward-button");
-    if (backBtn) backBtn.disabled = navHistoryIdx <= 0;
-    if (fwdBtn) fwdBtn.disabled = navHistoryIdx >= navHistoryStack.length - 1;
+    const applyNavBtnState = (btn, isDisabled) => {
+      if (!btn) return;
+      btn.disabled = isDisabled;
+      btn.setAttribute("aria-disabled", isDisabled ? "true" : "false");
+      btn.classList.toggle("opacity-40", isDisabled);
+      btn.classList.toggle("cursor-default", isDisabled);
+      btn.classList.toggle("cursor-pointer", !isDisabled);
+    };
+    applyNavBtnState(backBtn, navHistoryIdx <= 0);
+    applyNavBtnState(fwdBtn, navHistoryIdx >= navHistoryStack.length - 1);
   };
 
   const pushNavHistory = (entry) => {

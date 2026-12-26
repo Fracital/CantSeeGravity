@@ -866,6 +866,10 @@ strong .csg-inline-code,
   background: transparent;
 }
 
+.csg-sticker-card[data-csg-sticker-error="1"] > .csg-sticker-pill {
+  display: inline-flex !important;
+}
+
 .csg-sticker-pill {
   display: inline-flex;
   align-items: center;
@@ -1151,7 +1155,13 @@ body[data-agy-theme] .csg-live-chat-thread [data-testid="user-message-bubble"],
 #csg-slot-chat [data-testid="user-message-actions"] button,
 .csg-live-chat-thread [data-testid="user-message-actions"] button {
   padding: 4px;
-  border-radius: 0;
+  border-radius: 6px;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+#csg-slot-chat [data-testid="user-message-actions"] button:hover,
+.csg-live-chat-thread [data-testid="user-message-actions"] button:hover {
+  background-color: color-mix(in srgb, var(--foreground, #fbf3e4) 8%, transparent);
 }
 
 [data-testid="agent-response"] [data-step-list="true"] {
@@ -1546,6 +1556,13 @@ svg.csg-wf-chevron.rotate-90,
   color: var(--agy-theme-fg, rgb(251, 243, 228));
   font-weight: 450;
   padding: 0;
+  border-radius: 6px;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+#csg-slot-chat [data-testid="cascade-system-message-toolbar"] button:not([data-csg-idle-status="1"]):hover,
+.csg-live-chat-thread [data-testid="cascade-system-message-toolbar"] button:not([data-csg-idle-status="1"]):hover {
+  background-color: color-mix(in srgb, var(--foreground, #fbf3e4) 8%, transparent);
 }
 
 /* Wave 51: verbatim [data-csg-live-status="1"] 14px / 350 / 20px aligned 0px left with Worked for Xs */

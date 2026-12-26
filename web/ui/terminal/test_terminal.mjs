@@ -159,8 +159,8 @@ const diffHtml = revMod.renderReviewChangesHtml({
 });
 assert.ok(diffHtml.includes('data-testid="review-changes-section-agentEdits"'));
 assert.ok(diffHtml.includes('data-testid="changed-file-row"'));
-assert.ok(diffHtml.includes("bg-green-500/15 text-green-500"));
-assert.ok(diffHtml.includes("bg-red-500/15 text-red-500"));
+assert.ok(diffHtml.includes("--diffEditor-insertedLineBackground"));
+assert.ok(diffHtml.includes("--diffEditor-removedLineBackground"));
 
 /* 5. Verify Wave 32 Goals & Artifacts conditional sections + inline terminal toggle */
 assert.ok(!collapsedHtml.includes('data-overview-goals-section="true"'));
@@ -460,4 +460,22 @@ assert.equal(ovMod.formatNicheStatusSummary({ active_goals_count: 1 }), "1 activ
 assert.equal(ovMod.formatNicheStatusSummary({ running_background_tasks_count: 2 }), "2 background tasks running");
 assert.equal(ovMod.formatNicheStatusSummary({}), "");
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok wave52=ok");
+/* 15. Verify Wave 55 deepaudit-c-4 fixes in swarm_panel.js: valid SVG icon, matching ARIA tab/tabpanel IDs, null board guard */
+const spSrc = fs.readFileSync(path.join(__dirname, "swarm_panel.js"), "utf8");
+const iconM = spSrc.match(/const SWARM_BOARD_ICON_URI = "([^"]+)";/);
+assert.ok(iconM, "SWARM_BOARD_ICON_URI must exist");
+const iconDecoded = Buffer.from(iconM[1].split(",")[1], "base64").toString("utf8");
+assert.ok(!iconDecoded.includes("wight="), "SWARM_BOARD_ICON_URI must not contain wight= typo");
+
+for (const tabId of ["overview", "board", "members", "graph"]) {
+  const htmlTab = swarmMod.renderSwarmPanelHtml({
+    data: { ...sampleSwarm, board: [null, undefined, { seq: 3031, agent: "ui-terminal", time: "23:30", text: "Null guard ok" }] },
+    activeTab: tabId
+  });
+  assert.ok(htmlTab.includes(`id="swarm-tab-${tabId}"`), `Missing tab id for ${tabId}`);
+  assert.ok(htmlTab.includes(`aria-controls="swarm-tabpanel-${tabId}"`), `Missing aria-controls for ${tabId}`);
+  assert.ok(htmlTab.includes(`id="swarm-tabpanel-${tabId}"`), `Missing tabpanel id for ${tabId}`);
+  assert.ok(htmlTab.includes(`aria-labelledby="swarm-tab-${tabId}"`), `Missing aria-labelledby for ${tabId}`);
+}
+
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok wave52=ok wave55=ok");

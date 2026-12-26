@@ -69,7 +69,7 @@ export class CsgComposerController {
     this.rootEl = rootEl || document.getElementById("csg-composer-root");
     this.onSubmit = opts.onSubmit || null;
     this.onViewUsage = opts.onViewUsage || null;
-    this.wasmUrl = opts.wasmUrl || "csg_composer_snow.wasm";
+    this.wasmUrl = opts.wasmUrl || "/ui/composer/csg_composer_snow.wasm";
     this.wasm = null;
     this.rafId = 0;
     this.lastTs = 0;
@@ -913,7 +913,7 @@ const AGY_BTN_SECONDARY_XS =
 /* Verbatim T_b + R_b slash/mention popover presets from parity/reverse/bundles/main.js:4853500-4858300 */
 const AGY_TYPEAHEAD_MENU_CLASS =
   "bg-card border border-border rounded-xl shadow-lg overflow-hidden outline-none";
-const AGY_TYPEAHEAD_SCROLL_CLASS = "max-h-[224px] overflow-y-auto w-full py-1";
+const AGY_TYPEAHEAD_SCROLL_CLASS = "max-h-[200px] overflow-y-auto w-full py-1";
 const AGY_TYPEAHEAD_ROW_BASE = "flex w-full h-7 min-h-[28px] px-2.5 items-center gap-2 cursor-pointer text-foreground rounded-md border-0 outline-none";
 /* Verbatim Material Symbols paths (distinct per built-in slash command; no <> brackets) */
 const AGY_TYPEAHEAD_ICON_PATHS = Object.freeze({
@@ -1045,7 +1045,7 @@ export class CsgComposerPalette {
     this.popoverEl.style.bottom = "calc(100% + 8px)";
     this.popoverEl.style.left = "0";
     this.popoverEl.style.right = "0";
-    this.popoverEl.style.zIndex = "60";
+    this.popoverEl.style.zIndex = "2147482000";
     this.popoverEl.style.borderRadius = "12px";
     this.popoverEl.style.border = "1px solid rgba(255, 255, 255, 0.10)";
     this.popoverEl.style.background = "color-mix(in srgb, var(--agy-theme-bg, var(--card, #131317)) 86%, transparent)";
@@ -1328,8 +1328,24 @@ export class CsgComposerPalette {
     return `@[${kind}:"${label}"]`;
   }
 
+  _getTextBeforeCaret() {
+    if (!this.inputEl) return "";
+    if (typeof this.inputEl.value === "string") {
+      const pos = typeof this.inputEl.selectionStart === "number" ? this.inputEl.selectionStart : this.inputEl.value.length;
+      return this.inputEl.value.slice(0, pos);
+    }
+    const sel = typeof window !== "undefined" ? window.getSelection?.() : null;
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      if (range.startContainer && range.startContainer.nodeType === Node.TEXT_NODE && this.inputEl.contains(range.startContainer)) {
+        return (range.startContainer.textContent || "").slice(0, range.startOffset);
+      }
+    }
+    return this._getText();
+  }
+
   _onInput() {
-    const text = this._getText();
+    const text = this._getTextBeforeCaret();
     const slashMatch = text.match(/(?:^|\s)\/([a-zA-Z0-9_-]*)$/);
     if (slashMatch) {
       this.openSlash(slashMatch[1] || "");
@@ -1477,27 +1493,62 @@ export class CsgComposerPalette {
     txtSpan.textContent = displayLabel;
     chip.append(iconSvg, txtSpan);
 
-    /* Replace trailing /query or @query in the last text node */
+    /* Insert inline chip at the caret / trigger position instead of always appending to the end */
     const re = kind === "slash" ? /(?:^|\s)\/[a-zA-Z0-9_-]*$/ : /(?:^|\s)@[^\s@]*$/;
-    let targetTextNode = null;
-    for (let i = this.inputEl.childNodes.length - 1; i >= 0; i--) {
-      const n = this.inputEl.childNodes[i];
-      if (n.nodeType === Node.TEXT_NODE && re.test(n.textContent || "")) {
-        targetTextNode = n;
-        break;
+    const trailingSpace = document.createTextNode(" ");
+    let inserted = false;
+    const sel = typeof window !== "undefined" ? window.getSelection?.() : null;
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      const node = range.startContainer;
+      if (node && node.nodeType === Node.TEXT_NODE && this.inputEl.contains(node)) {
+        const full = node.textContent || "";
+        const before = full.slice(0, range.startOffset);
+        const after = full.slice(range.startOffset);
+        const m = before.match(re);
+        if (m) {
+          const keepSpace = m[0].startsWith(" ") ? " " : "";
+          const prefix = before.slice(0, before.length - m[0].length) + keepSpace;
+          const parent = node.parentNode || this.inputEl;
+          if (prefix) {
+            node.textContent = prefix;
+            parent.insertBefore(chip, node.nextSibling);
+          } else {
+            parent.insertBefore(chip, node);
+            node.remove();
+          }
+          parent.insertBefore(trailingSpace, chip.nextSibling);
+          if (after) {
+            const afterNode = document.createTextNode(after);
+            parent.insertBefore(afterNode, trailingSpace.nextSibling);
+          }
+          inserted = true;
+        }
       }
     }
-    if (targetTextNode) {
-      targetTextNode.textContent = (targetTextNode.textContent || "").replace(re, (m) => (m.startsWith(" ") ? " " : ""));
-      if (!targetTextNode.textContent) targetTextNode.remove();
-    } else {
-      this.inputEl.textContent = (this.inputEl.textContent || "").replace(re, (m) => (m.startsWith(" ") ? " " : ""));
+    if (!inserted) {
+      let targetTextNode = null;
+      for (let i = this.inputEl.childNodes.length - 1; i >= 0; i--) {
+        const n = this.inputEl.childNodes[i];
+        if (n.nodeType === Node.TEXT_NODE && re.test(n.textContent || "")) {
+          targetTextNode = n;
+          break;
+        }
+      }
+      if (targetTextNode) {
+        const parent = targetTextNode.parentNode || this.inputEl;
+        const nextSib = targetTextNode.nextSibling;
+        targetTextNode.textContent = (targetTextNode.textContent || "").replace(re, (m) => (m.startsWith(" ") ? " " : ""));
+        if (!targetTextNode.textContent) targetTextNode.remove();
+        parent.insertBefore(chip, nextSib);
+        parent.insertBefore(trailingSpace, nextSib);
+      } else {
+        this.inputEl.textContent = (this.inputEl.textContent || "").replace(re, (m) => (m.startsWith(" ") ? " " : ""));
+        this.inputEl.append(chip, trailingSpace);
+      }
     }
-    const trailingSpace = document.createTextNode(" ");
-    this.inputEl.append(chip, trailingSpace);
     this.inputEl.focus();
     try {
-      const sel = window.getSelection();
       if (sel) {
         const r = document.createRange();
         r.setStart(trailingSpace, 1);
@@ -1543,6 +1594,22 @@ export class CsgComposerPalette {
     /* Verbatim T_b scroll list + R_b option rows (parity/reverse/bundles/main.js:4853500-4858300) */
     const list = document.createElement("div");
     list.className = AGY_TYPEAHEAD_SCROLL_CLASS;
+    list.style.maxHeight = "200px";
+    list.style.overflowY = "auto";
+    const syncScrollMask = () => {
+      const hasTop = list.scrollTop > 2;
+      const hasBottom = list.scrollHeight - list.scrollTop - list.clientHeight > 2;
+      const mask = hasTop && hasBottom
+        ? "linear-gradient(to bottom, transparent, black 10%, black 90%, transparent)"
+        : hasTop
+          ? "linear-gradient(to bottom, transparent, black 10%)"
+          : hasBottom
+            ? "linear-gradient(to bottom, black 90%, transparent)"
+            : "";
+      list.style.maskImage = mask;
+      list.style.webkitMaskImage = mask;
+    };
+    list.addEventListener("scroll", syncScrollMask, { passive: true });
 
     if (this.items.length === 0) {
       const empty = document.createElement("div");
@@ -1616,6 +1683,7 @@ export class CsgComposerPalette {
 
     this.popoverEl.appendChild(list);
     this.popoverEl.hidden = false;
+    syncScrollMask();
     const activeOpt = list.children[this.selectedIndex];
     if (activeOpt && typeof activeOpt.scrollIntoView === "function") {
       activeOpt.scrollIntoView({ block: "nearest" });
@@ -3655,6 +3723,8 @@ export class CsgChatBarSwitchersController {
       `#agent-input-box .csg-composer-att-chip:has(.csg-composer-att-thumb) .csg-composer-att-thumb { display: block; width: 36px; height: 36px; object-fit: cover; border-radius: 6px; overflow: hidden; }`,
       `#agent-input-box .csg-composer-att-chip:has(.csg-composer-att-thumb) .csg-composer-att-name { display: none !important; }`,
       `#agent-input-box .csg-composer-att-chip:has(.csg-composer-att-thumb) .csg-composer-att-remove { position: absolute; top: -4px; right: -4px; width: 14px; height: 14px; padding: 0; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; background: rgba(19, 19, 23, 0.90); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.16); cursor: pointer; font-size: 0; }`,
+      `[data-mention-menu] { z-index: 2147482000 !important; }`,
+      `[data-mention-menu] > div { max-height: 200px !important; overflow-y: auto !important; }`,
       `[data-mention-menu] [role="option"] > div { outline: none !important; box-shadow: none !important; border: 0 !important; }`
     ].join("\n");
     document.head.appendChild(st);

@@ -1147,6 +1147,23 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       const prev = enabled[(cur - 1 + enabled.length) % enabled.length];
       setHighlighted(prev);
       prev.focus({ preventScroll: true });
+    } else if (ev.key === "Tab") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const step = ev.shiftKey ? -1 : 1;
+      const nextIdx = cur < 0 ? (ev.shiftKey ? enabled.length - 1 : 0) : (cur + step + enabled.length) % enabled.length;
+      const target = enabled[nextIdx];
+      setHighlighted(target);
+      target.focus({ preventScroll: true });
+    } else if (ev.key === "Home") {
+      ev.preventDefault();
+      setHighlighted(enabled[0]);
+      enabled[0].focus({ preventScroll: true });
+    } else if (ev.key === "End") {
+      ev.preventDefault();
+      const last = enabled[enabled.length - 1];
+      setHighlighted(last);
+      last.focus({ preventScroll: true });
     } else if (ev.key === "Enter" || ev.key === " ") {
       if (cur >= 0) {
         ev.preventDefault();

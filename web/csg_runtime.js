@@ -837,8 +837,6 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
   initMultiMonitorBridge();
   initPwa();
   const runBoot = () => {
-    import("/ui/composer/composer.js").catch(() => {});
-    import("/ui/sidebar/sidebar.js").catch(() => {});
     bootBrowser().catch((err) => console.error("[csg-web]", err));
   };
   if (document.readyState === "loading") {

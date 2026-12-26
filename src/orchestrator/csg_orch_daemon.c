@@ -292,6 +292,8 @@ static void send_http_public_cached(
 	}
 }
 
+static void clamp_snprintf_pos(size_t *pos, size_t cap, int n);
+
 static void send_json(int fd, int code, const char *status_text, const char *json) {
 	send_http(fd, code, status_text, "application/json; charset=utf-8",
 	          (const uint8_t *)json, strlen(json));
@@ -568,17 +570,19 @@ static size_t render_projects_json(char *out, size_t cap) {
 			json_escape_into(furi, efuri, sizeof(efuri));
 			json_escape_into(fs_path, epath, sizeof(epath));
 			json_escape_into(branch, ebr, sizeof(ebr));
-			pos += (size_t)snprintf(
+			clamp_snprintf_pos(&pos, cap, snprintf(
 				out + pos, cap - pos,
 				"%s{\"id\":\"%s\",\"name\":\"%s\",\"folder_uri\":\"%s\","
 				"\"path\":\"%s\",\"default_branch\":\"%s\"}",
 				count ? "," : "", epid, epname, efuri, epath, ebr
-			);
+			));
 			count++;
 		}
 		closedir(d);
 	}
-	pos += (size_t)snprintf(out + pos, cap - pos, "],\"count\":%u}", count);
+	if (pos + 24u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
+	}
 	return pos;
 }
 
@@ -1568,7 +1572,7 @@ static size_t render_conversations_json(char *out, size_t cap, int req_limit) {
 				json_escape_into(r->workspace_uris, ewsu, sizeof(ewsu));
 				json_escape_into(r->updated_at, emtime, sizeof(emtime));
 				json_escape_into(r->project_id, epid, sizeof(epid));
-				pos += (size_t)snprintf(
+				clamp_snprintf_pos(&pos, cap, snprintf(
 					out + pos, cap - pos,
 					"%s{\"id\":\"%s\",\"title\":\"%s\",\"pinned\":%s,\"group\":\"%s\","
 					"\"project_id\":\"%s\",\"project\":\"%s\",\"workspace\":\"%s\",\"workspace_uris\":\"%s\","
@@ -1579,10 +1583,12 @@ static size_t render_conversations_json(char *out, size_t cap, int req_limit) {
 					r->is_running ? "true" : "false",
 					r->has_unread ? "true" : "false", r->has_unread ? "true" : "false",
 					r->steps, emtime, (long long)r->view_sec
-				);
+				));
 				count++;
 			}
-			pos += (size_t)snprintf(out + pos, cap - pos, "],\"count\":%u}", count);
+			if (pos + 24u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
+	}
 			return pos;
 		}
 		sqlite3_close(db);
@@ -1602,16 +1608,18 @@ static size_t render_conversations_json(char *out, size_t cap, int req_limit) {
 			if (stat(full, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
 			char esc_id[128];
 			json_escape_into(ent->d_name, esc_id, sizeof(esc_id));
-			pos += (size_t)snprintf(
+			clamp_snprintf_pos(&pos, cap, snprintf(
 				out + pos, cap - pos,
 				"%s{\"id\":\"%s\",\"mtime\":%lld}",
 				count ? "," : "", esc_id, (long long)st.st_mtime
-			);
+			));
 			count++;
 		}
 		closedir(d);
 	}
-	pos += (size_t)snprintf(out + pos, cap - pos, "],\"count\":%u}", count);
+	if (pos + 24u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
+	}
 	return pos;
 }
 
@@ -1644,18 +1652,20 @@ static size_t render_ssh_hosts_json(char *out, size_t cap) {
 				}
 				char etok[96];
 				json_escape_into(tok, etok, sizeof(etok));
-				pos += (size_t)snprintf(
+				clamp_snprintf_pos(&pos, cap, snprintf(
 					out + pos, cap - pos,
 					",{\"host\":\"%s\",\"authority\":\"ssh-remote+%s\","
 					"\"label\":\"SSH: %s\",\"available\":true,\"current\":false}",
 					etok, etok, etok
-				);
+				));
 				count++;
 			}
 		}
 		fclose(f);
 	}
-	pos += (size_t)snprintf(out + pos, cap - pos, "],\"count\":%u}", count);
+	if (pos + 24u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
+	}
 	return pos;
 }
 
@@ -1811,7 +1821,7 @@ static size_t render_pinned_json(char *out, size_t cap) {
 		json_escape_into(rows[i].project_id, epid, sizeof(epid));
 		json_escape_into(rows[i].workspace_uris, ews, sizeof(ews));
 		json_escape_into(rows[i].last_modified_time, emtime, sizeof(emtime));
-		pos += (size_t)snprintf(
+		clamp_snprintf_pos(&pos, cap, snprintf(
 			out + pos, cap - pos,
 			"%s{\"id\":\"%s\",\"title\":\"%s\",\"pinned\":true,\"project_id\":\"%s\","
 			"\"workspace_uris\":\"%s\",\"workspace\":\"%s\",\"status\":\"%s\","
@@ -1821,10 +1831,12 @@ static size_t render_pinned_json(char *out, size_t cap) {
 			is_run ? "running" : "idle", is_run ? "true" : "false",
 			is_unread ? "true" : "false", emtime, emtime,
 			(long long)rows[i].view_sec
-		);
+		));
 		count++;
 	}
-	pos += (size_t)snprintf(out + pos, cap - pos, "],\"count\":%u}", count);
+	if (pos + 24u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
+	}
 	return pos;
 }
 
@@ -1913,12 +1925,12 @@ static size_t render_models_json(char *out, size_t cap) {
 				char eid[160], elbl[160];
 				json_escape_into(cur_id, eid, sizeof(eid));
 				json_escape_into(cur_label[0] ? cur_label : cur_id, elbl, sizeof(elbl));
-				pos += (size_t)snprintf(
+				clamp_snprintf_pos(&pos, cap, snprintf(
 					out + pos, cap - pos,
 					",{\"id\":\"%s\",\"label\":\"%s\",\"family\":\"%s\","
 					"\"provider\":\"%s\",\"is_orchestrator\":false,\"usable\":true}",
 					eid, elbl, fam, prov
-				);
+				));
 				count++;
 				cur_id[0] = '\0';
 				cur_label[0] = '\0';
@@ -1926,7 +1938,9 @@ static size_t render_models_json(char *out, size_t cap) {
 		}
 		fclose(f);
 	}
-	pos += (size_t)snprintf(out + pos, cap - pos, "],\"count\":%u}", count);
+	if (pos + 24u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
+	}
 	return pos;
 }
 
@@ -2001,11 +2015,11 @@ static void scan_skills_dir(const char *base_dir, const char *source_tag, char *
 		json_escape_into(sname, ename, sizeof(ename));
 		json_escape_into(sdesc, edesc, sizeof(edesc));
 		json_escape_into(md_path, epath, sizeof(epath));
-		*pos += (size_t)snprintf(
+		clamp_snprintf_pos(pos, cap, snprintf(
 			out + *pos, cap - *pos,
 			"%s{\"name\":\"%s\",\"source\":\"%s\",\"description\":\"%s\",\"path\":\"%s\"}",
 			(*count) ? "," : "", ename, source_tag, edesc, epath
-		);
+		));
 		(*count)++;
 	}
 	closedir(d);
@@ -2028,7 +2042,9 @@ static size_t render_skills_json(char *out, size_t cap) {
 		}
 		closedir(pd);
 	}
-	pos += (size_t)snprintf(out + pos, cap - pos, "],\"count\":%u}", count);
+	if (pos + 24u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
+	}
 	return pos;
 }
 
@@ -2099,12 +2115,12 @@ static void scan_slash_skills(
 		if (sname[0] == '\0') snprintf(sname, sizeof(sname), "%.95s", ent->d_name);
 		json_escape_into(sname, ename, sizeof(ename));
 		json_escape_into(sdesc, edesc, sizeof(edesc));
-		*pos += (size_t)snprintf(
+		clamp_snprintf_pos(pos, cap, snprintf(
 			out + *pos, cap - *pos,
 			"%s{\"name\":\"/%s\",\"command\":\"%s\",\"description\":\"%s\","
 			"\"category\":\"skill\",\"source\":\"%s\"}",
 			(*count) ? "," : "", ename, ename, edesc, source_tag
-		);
+		));
 		(*count)++;
 	}
 	closedir(d);
@@ -2134,12 +2150,12 @@ static size_t render_slash_commands_json(char *out, size_t cap) {
 	size_t pos = (size_t)snprintf(out, cap, "{\"ok\":true,\"commands\":[");
 	uint32_t count = 0u;
 	for (size_t i = 0u; i < sizeof(builtins) / sizeof(builtins[0]) && pos + 256u < cap; i++) {
-		pos += (size_t)snprintf(
+		clamp_snprintf_pos(&pos, cap, snprintf(
 			out + pos, cap - pos,
 			"%s{\"name\":\"/%s\",\"command\":\"%s\",\"description\":\"%s\","
 			"\"category\":\"builtin\",\"source\":\"antigravity\"}",
 			count ? "," : "", builtins[i].cmd, builtins[i].cmd, builtins[i].desc
-		);
+		));
 		count++;
 	}
 	scan_slash_skills("/home/dev/.gemini/antigravity/builtin/skills", "builtin-skill", out, cap, &pos, &count);
@@ -2156,7 +2172,9 @@ static size_t render_slash_commands_json(char *out, size_t cap) {
 		}
 		closedir(pd);
 	}
-	pos += (size_t)snprintf(out + pos, cap - pos, "],\"count\":%u}", count);
+	if (pos + 24u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
+	}
 	return pos;
 }
 
@@ -2184,11 +2202,11 @@ static void append_mention_item(
 	json_escape_into(label, elbl, sizeof(elbl));
 	json_escape_into(token, etok, sizeof(etok));
 	json_escape_into(detail ? detail : "", edet, sizeof(edet));
-	*pos += (size_t)snprintf(
+	clamp_snprintf_pos(pos, cap, snprintf(
 		out + *pos, cap - *pos,
 		"%s{\"type\":\"%s\",\"id\":\"%s\",\"label\":\"%s\",\"token\":\"%s\",\"detail\":\"%s\"}",
 		(*count) ? "," : "", type, eid, elbl, etok, edet
-	);
+	));
 	(*count)++;
 }
 
@@ -2308,7 +2326,9 @@ static size_t render_mentions_json(
 		                    "mcp", "holywisp-mcp", "holywisp-mcp", "@[mcp:\"holywisp-mcp\"]", det);
 	}
 
-	pos += (size_t)snprintf(out + pos, cap - pos, "],\"count\":%u}", count);
+	if (pos + 24u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
+	}
 	return pos;
 }
 
@@ -2589,7 +2609,9 @@ static size_t render_plugins_json(char *out, size_t cap) {
 		count++;
 	}
 
-	clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
+	if (pos + 24u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
+	}
 	return pos;
 }
 
@@ -2752,7 +2774,9 @@ static size_t render_automations_json(char *out, size_t cap) {
 		));
 		count++;
 	}
-	clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
+	if (pos + 24u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
+	}
 	return pos;
 }
 
@@ -2840,29 +2864,31 @@ static size_t render_queue_json(const char *action, const csg_queued_msg_t *extr
 		json_escape_into(extra_item->conversation_id, ecid, sizeof(ecid));
 		json_escape_into(extra_item->target, etgt, sizeof(etgt));
 		json_escape_into(extra_item->text, etxt, sizeof(etxt));
-		pos += (size_t)snprintf(
+		clamp_snprintf_pos(&pos, cap, snprintf(
 			out + pos, cap - pos,
 			"\"%s\":{\"id\":\"%s\",\"conversation_id\":\"%s\",\"target\":\"%s\","
 			"\"text\":\"%s\",\"created_ms\":%llu},",
 			extra_key, extra_item->id, ecid, etgt, etxt,
 			(unsigned long long)extra_item->created_ms
-		);
+		));
 	}
-	pos += (size_t)snprintf(out + pos, cap - pos, "\"queue\":[");
+	if (pos + 16u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "\"queue\":["));
+	}
 	for (size_t i = 0u; i < g_msg_queue_len && pos + 1024u < cap; i++) {
 		char ecid[96], etgt[192], etxt[768];
 		json_escape_into(g_msg_queue[i].conversation_id, ecid, sizeof(ecid));
 		json_escape_into(g_msg_queue[i].target, etgt, sizeof(etgt));
 		json_escape_into(g_msg_queue[i].text, etxt, sizeof(etxt));
-		pos += (size_t)snprintf(
+		clamp_snprintf_pos(&pos, cap, snprintf(
 			out + pos, cap - pos,
 			"%s{\"id\":\"%s\",\"index\":%zu,\"conversation_id\":\"%s\","
 			"\"target\":\"%s\",\"text\":\"%s\",\"created_ms\":%llu}",
 			i ? "," : "", g_msg_queue[i].id, i, ecid, etgt, etxt,
 			(unsigned long long)g_msg_queue[i].created_ms
-		);
+		));
 	}
-	pos += (size_t)snprintf(out + pos, cap - pos, "],\"count\":%zu}", g_msg_queue_len);
+	clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%zu}", g_msg_queue_len));
 	return pos;
 }
 
@@ -3262,12 +3288,12 @@ static void extract_user_attachments_json(const char *raw_content, char *out, si
 			url_encode_path_into(apath, enc_path, sizeof(enc_path));
 			json_escape_into(fname, efname, sizeof(efname));
 			json_escape_into(mime, emime, sizeof(emime));
-			pos += (size_t)snprintf(
+			clamp_snprintf_pos(&pos, cap, snprintf(
 				out + pos, cap - pos,
 				"%s{\"path\":\"%s\",\"url\":\"https://cantseegravity.env.int.eli.gift/api/attachments?path=%s\","
 				"\"filename\":\"%s\",\"mime\":\"%s\"}",
 				count ? "," : "", epath, enc_path, efname, emime
-			);
+			));
 			count++;
 		}
 		p = end;
@@ -3337,7 +3363,7 @@ static void extract_tool_call_names_json(const char *line, char *out, size_t cap
 		if (extract_json_str(nk, "name", tname, sizeof(tname)) && tname[0] != '\0') {
 			char et[96];
 			json_escape_into(tname, et, sizeof(et));
-			pos += (size_t)snprintf(out + pos, cap - pos, "%s\"%s\"", count ? "," : "", et);
+			clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "%s\"%s\"", count ? "," : "", et));
 			count++;
 		}
 		p = nk + 6;
@@ -4208,29 +4234,29 @@ static size_t render_tools_catalog_json(const csg_mcp_client_t *mcp, char *out, 
 		if (!csg_orch_agy_tool_at(i, &info)) continue;
 		char edesc[256];
 		json_escape_into(info.description ? info.description : "", edesc, sizeof(edesc));
-		pos += (size_t)snprintf(
+		clamp_snprintf_pos(&pos, cap, snprintf(
 			out + pos, cap - pos,
 			"%s{\"name\":\"%s\",\"category\":\"%s\",\"source\":\"antigravity\","
 			"\"description\":\"%s\",\"schema\":%s}",
 			emitted ? "," : "", info.name, info.category, edesc,
 			info.params_schema_json ? info.params_schema_json : "{}"
-		);
+		));
 		emitted++;
 	}
 	if (mcp && mcp->connected) {
 		for (uint32_t i = 0u; i < mcp->tool_count && pos + 256u < cap; i++) {
 			char ename[96];
 			json_escape_into(mcp->tools[i].name, ename, sizeof(ename));
-			pos += (size_t)snprintf(
+			clamp_snprintf_pos(&pos, cap, snprintf(
 				out + pos, cap - pos,
 				"%s{\"name\":\"%s\",\"category\":\"mcp\",\"source\":\"holywisp-mcp\","
 				"\"description\":\"holyWisp MCP tool\"}",
 				emitted ? "," : "", ename
-			);
+			));
 			emitted++;
 		}
 	}
-	pos += (size_t)snprintf(out + pos, cap - pos, "]}");
+	clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "]}"));
 	return pos;
 }
 
@@ -4531,18 +4557,18 @@ static size_t render_files_json(
 				json_escape_into(fpath, epath, sizeof(epath));
 				json_escape_into(name, ename, sizeof(ename));
 				json_escape_into(ext, eext, sizeof(eext));
-				pos += (size_t)snprintf(
+				clamp_snprintf_pos(&pos, cap, snprintf(
 					out + pos, cap - pos,
 					"%s{\"path\":\"%s\",\"name\":\"%s\",\"ext\":\"%s\"}",
 					count ? "," : "", epath, ename, eext
-				);
+				));
 				count++;
 			}
 		}
 		if (!eol) break;
 		p = eol + 1;
 	}
-	pos += (size_t)snprintf(out + pos, cap - pos, "]}");
+	clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "]}"));
 	return pos;
 }
 
@@ -5544,13 +5570,15 @@ static size_t render_subagents_json(char *out, size_t cap) {
 		json_escape_into(g_subagent_defs[i].name, ename, sizeof(ename));
 		json_escape_into(g_subagent_defs[i].description, edesc, sizeof(edesc));
 		json_escape_into(g_subagent_defs[i].model, emod, sizeof(emod));
-		pos += (size_t)snprintf(
+		clamp_snprintf_pos(&pos, cap, snprintf(
 			out + pos, cap - pos,
 			"%s{\"name\":\"%s\",\"description\":\"%s\",\"model\":\"%s\"}",
 			i ? "," : "", ename, edesc, emod
-		);
+		));
 	}
-	pos += (size_t)snprintf(out + pos, cap - pos, "],\"subagents\":[");
+	if (pos + 24u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"subagents\":["));
+	}
 	uint32_t running = 0u;
 	for (size_t i = 0u; i < g_subagent_len && pos + 768u < cap; i++) {
 		const csg_subagent_inst_t *s = &g_subagents[i];
@@ -5560,20 +5588,20 @@ static size_t render_subagents_json(char *out, size_t cap) {
 		json_escape_into(s->model, emod, sizeof(emod));
 		json_escape_into(s->prompt, eprompt, sizeof(eprompt));
 		json_escape_into(s->last_message, elast, sizeof(elast));
-		pos += (size_t)snprintf(
+		clamp_snprintf_pos(&pos, cap, snprintf(
 			out + pos, cap - pos,
 			"%s{\"id\":\"%s\",\"name\":\"%s\",\"status\":\"%s\",\"model\":\"%s\","
 			"\"prompt\":\"%s\",\"last_message\":\"%s\",\"message_count\":%u,"
 			"\"created_ms\":%llu,\"updated_ms\":%llu}",
 			i ? "," : "", s->id, ename, s->status, emod, eprompt, elast,
 			s->message_count, (unsigned long long)s->created_ms, (unsigned long long)s->updated_ms
-		);
+		));
 	}
-	pos += (size_t)snprintf(
+	clamp_snprintf_pos(&pos, cap, snprintf(
 		out + pos, cap - pos,
 		"],\"count\":%zu,\"running\":%u,\"board_seq\":%u}",
 		g_subagent_len, running, g_board_seq
-	);
+	));
 	return pos;
 }
 
@@ -5733,7 +5761,9 @@ static size_t render_goals_json(char *out, size_t cap) {
 		pos += render_single_goal_json(&g_goals[i], out + pos, cap - pos);
 		count++;
 	}
-	pos += (size_t)snprintf(out + pos, cap - pos, "],\"count\":%u}", count);
+	if (pos + 24u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
+	}
 	return pos;
 }
 
@@ -7174,17 +7204,19 @@ static size_t render_schedules_json(char *out, size_t cap) {
 		char ecron[96], eprompt[384];
 		json_escape_into(g_schedules[i].cron, ecron, sizeof(ecron));
 		json_escape_into(g_schedules[i].prompt, eprompt, sizeof(eprompt));
-		pos += (size_t)snprintf(
+		clamp_snprintf_pos(&pos, cap, snprintf(
 			out + pos, cap - pos,
 			"%s{\"id\":\"%s\",\"cron\":\"%s\",\"duration_seconds\":%d,"
 			"\"prompt\":\"%s\",\"is_daemon\":%s,\"status\":\"%s\",\"created_at\":%llu}",
 			count ? "," : "", g_schedules[i].id, ecron, g_schedules[i].duration_seconds,
 			eprompt, g_schedules[i].is_daemon ? "true" : "false",
 			g_schedules[i].status, (unsigned long long)g_schedules[i].created_at
-		);
+		));
 		count++;
 	}
-	pos += (size_t)snprintf(out + pos, cap - pos, "],\"count\":%u}", count);
+	if (pos + 24u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
+	}
 	return pos;
 }
 
@@ -7254,7 +7286,7 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 			return true;
 		}
 		char spath[256];
-		snprintf(spath, sizeof(spath), "/home/dev/.local/share/antigravity-patch/stickers/%s", sname);
+		snprintf(spath, sizeof(spath), "/home/dev/.local/share/antigravity-patch/stickers/%.32s", sname);
 		int fd = open(spath, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
 		if (fd < 0) {
 			send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"sticker_not_found\"}");
@@ -7266,19 +7298,33 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 			send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"sticker_not_found\"}");
 			return true;
 		}
-		if (sst.st_size < 0 || (size_t)sst.st_size > 262144u) {
+		if (sst.st_size < 0 || (size_t)sst.st_size > 4u * 1024u * 1024u) {
 			close(fd);
-			return false;
+			send_json(cfd, 413, "Payload Too Large", "{\"ok\":false,\"error\":\"sticker_too_large\"}");
+			return true;
 		}
-		uint8_t sbuf[262144];
-		size_t rd = 0u;
-		while (rd < (size_t)sst.st_size) {
-			ssize_t r = read(fd, sbuf + rd, (size_t)sst.st_size - rd);
-			if (r <= 0) break;
-			rd += (size_t)r;
+		char hdr[512];
+		int hlen = snprintf(
+			hdr, sizeof(hdr),
+			"HTTP/1.1 200 OK\r\n"
+			"Content-Type: image/gif\r\n"
+			"Content-Length: %lld\r\n"
+			"Access-Control-Allow-Origin: %s\r\n"
+			"Access-Control-Allow-Credentials: true\r\n"
+			"X-Content-Type-Options: nosniff\r\n"
+			"Cache-Control: public, max-age=86400\r\n"
+			"Connection: close\r\n\r\n",
+			(long long)sst.st_size, g_cors_origin
+		);
+		if (hlen > 0 && (size_t)hlen < sizeof(hdr)) {
+			(void)send_all(cfd, (const uint8_t *)hdr, (size_t)hlen);
+			uint8_t chunk[32768];
+			ssize_t r;
+			while ((r = read(fd, chunk, sizeof(chunk))) > 0) {
+				if (!send_all(cfd, chunk, (size_t)r)) break;
+			}
 		}
 		close(fd);
-		send_http_public_cached(cfd, "image/gif", sbuf, rd);
 		return true;
 	}
 
@@ -7317,12 +7363,15 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 			send_json(cfd, 413, "Payload Too Large", "{\"ok\":false,\"error\":\"attachment_too_large\"}");
 			return true;
 		}
-		char hdr[512];
+		const char *mime = mime_from_filename(resolved);
+		bool is_svg = (strcmp(mime, "image/svg+xml") == 0);
+		char hdr[768];
 		int hlen = snprintf(
 			hdr, sizeof(hdr),
 			"HTTP/1.1 200 OK\r\n"
 			"Content-Type: %s\r\n"
 			"Content-Length: %lld\r\n"
+			"%s"
 			"Access-Control-Allow-Origin: %s\r\n"
 			"Access-Control-Allow-Credentials: true\r\n"
 			"X-Content-Type-Options: nosniff\r\n"
@@ -7333,7 +7382,9 @@ static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char 
 			"Surrogate-Control: no-store\r\n"
 			"CDN-Cache-Control: no-store\r\n"
 			"Connection: close\r\n\r\n",
-			mime_from_filename(resolved), (long long)ast.st_size, g_cors_origin
+			mime, (long long)ast.st_size,
+			is_svg ? "Content-Disposition: attachment\r\nContent-Security-Policy: sandbox\r\n" : "",
+			g_cors_origin
 		);
 		if (hlen > 0 && (size_t)hlen < sizeof(hdr)) {
 			(void)send_all(cfd, (const uint8_t *)hdr, (size_t)hlen);
@@ -8505,12 +8556,12 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					char es[96], et[384];
 					json_escape_into(g_board_posts[i].sender, es, sizeof(es));
 					json_escape_into(g_board_posts[i].text, et, sizeof(et));
-					pos += (size_t)snprintf(
+					clamp_snprintf_pos(&pos, sizeof(out_buf), snprintf(
 						out_buf + pos, sizeof(out_buf) - pos,
 						"%s{\"seq\":%u,\"agent\":\"%s\",\"text\":\"%s\",\"ts_ms\":%llu}",
 						i ? "," : "", g_board_posts[i].seq, es, et,
 						(unsigned long long)g_board_posts[i].ts_ms
-					);
+					));
 				}
 				snprintf(out_buf + pos, sizeof(out_buf) - pos, "]}");
 				send_json(cfd, 200, "OK", out_buf);
@@ -9202,8 +9253,8 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				mcp.server_name, mcp.server_version, mcp.tool_count
 			);
 			for (uint32_t i = 0u; i < mcp.tool_count && pos + 80u < sizeof(out_buf); i++) {
-				pos += (size_t)snprintf(out_buf + pos, sizeof(out_buf) - pos,
-				                        "%s\"%s\"", i ? "," : "", mcp.tools[i].name);
+				clamp_snprintf_pos(&pos, sizeof(out_buf), snprintf(out_buf + pos, sizeof(out_buf) - pos,
+				                        "%s\"%s\"", i ? "," : "", mcp.tools[i].name));
 			}
 			snprintf(out_buf + pos, sizeof(out_buf) - pos, "]}");
 			send_json(cfd, 200, "OK", out_buf);
@@ -9332,13 +9383,18 @@ int main(int argc, char **argv) {
 	load_plugin_states();
 	load_automations();
 
+	pthread_attr_t w_attr;
+	pthread_attr_init(&w_attr);
+	(void)pthread_attr_setstacksize(&w_attr, 8u * 1024u * 1024u);
+
 	pthread_t workers[CSG_POOL_WORKERS];
 	int started_workers = 0;
 	for (int i = 0; i < CSG_POOL_WORKERS; i++) {
-		if (pthread_create(&workers[i], NULL, daemon_worker_thread, NULL) == 0) {
+		if (pthread_create(&workers[i], &w_attr, daemon_worker_thread, NULL) == 0) {
 			started_workers++;
 		}
 	}
+	pthread_attr_destroy(&w_attr);
 
 	while (!g_stop) {
 		int cfd = accept(lfd, NULL, NULL);

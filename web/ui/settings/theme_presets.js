@@ -378,12 +378,25 @@ export function resolvePreset(nameOrPreset) {
 }
 
 export function resolveThemeTokens(presetOrName, customOpts) {
-  const preset = resolvePreset(presetOrName);
   const opts = customOpts && typeof customOpts === "object" ? customOpts : {};
   const ov = {};
-  if (opts.bgOverride && HEX_RE.test(String(opts.bgOverride).trim())) ov.bg = opts.bgOverride;
-  if (opts.accentOverride && HEX_RE.test(String(opts.accentOverride).trim())) ov.accent = opts.accentOverride;
-  if (opts.ribbonOverride && HEX_RE.test(String(opts.ribbonOverride).trim())) ov.ribbon = opts.ribbonOverride;
+  const bgOv = opts.bgOverride || opts.bg || opts.background;
+  const accentOv = opts.accentOverride || opts.accent;
+  const ribbonOv = opts.ribbonOverride || opts.ribbon;
+  if (bgOv && HEX_RE.test(String(bgOv).trim())) ov.bg = bgOv;
+  if (accentOv && HEX_RE.test(String(accentOv).trim())) ov.accent = accentOv;
+  if (ribbonOv && HEX_RE.test(String(ribbonOv).trim())) ov.ribbon = ribbonOv;
+  if (
+    Object.keys(ov).length === 0 &&
+    presetOrName &&
+    typeof presetOrName === "object" &&
+    presetOrName.bg &&
+    presetOrName.accent &&
+    presetOrName.sidebar
+  ) {
+    return presetOrName;
+  }
+  const preset = resolvePreset(presetOrName);
   if (Object.keys(ov).length === 0) return preset;
   const raw = RAW_THEME_PRESETS.find((p) => p.name === preset.name) || preset;
   return derivePresetTokens(raw, ov);
@@ -474,15 +487,16 @@ export function buildThemeCss(presetOrName, customOpts) {
 export function applyThemeToDocument(presetOrName, customOpts) {
   if (typeof document === "undefined") return null;
   const t = resolveThemeTokens(presetOrName, customOpts);
-  let styleEl = document.querySelector('style[data-role="agy-theme-style"]');
+  let styleEl = document.getElementById("agy-theme-style") || document.querySelector('style[data-role="agy-theme-style"]');
   if (!styleEl) {
     styleEl = document.createElement("style");
     styleEl.setAttribute("data-role", "agy-theme-style");
     document.head.appendChild(styleEl);
   }
-  styleEl.textContent = buildThemeCss(t);
+  styleEl.textContent = buildThemeCss(t, customOpts);
   document.documentElement.classList.add("agy-custom-theme-active", "agy-bg-active", "agy-bg-glass");
   document.documentElement.classList.toggle("dark", !t.light);
+  document.documentElement.style.colorScheme = t.light ? "light" : "dark";
   document.documentElement.setAttribute("data-csg-theme", t.name);
   document.documentElement.style.setProperty("--agy-panel-blur", "10px");
   document.body?.setAttribute("data-agy-theme", t.name);

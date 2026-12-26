@@ -46,18 +46,49 @@ export function resolveApiBase() {
   return "";
 }
 
+/* Wave 55 (deepaudit-c-6): exact 27-entry sticker table from agentic-patches/stickers/manifest.json */
+const STICKER_FILES = [
+  "file_4486138.gif",
+  "file_4486139.gif",
+  "file_4486136.gif",
+  "file_4486140.gif",
+  "file_4486137.gif",
+  "file_4486135.gif",
+  "file_4486142.gif",
+  "file_4486141.gif",
+  "file_4486145.gif",
+  "file_4486144.gif",
+  "file_4486143.gif",
+  "file_4486146.gif",
+  "file_4486147.gif",
+  "file_4486148.gif",
+  "file_4486149.gif",
+  "file_4486150.gif",
+  "file_4486151.gif",
+  "file_4486152.gif",
+  "file_4486153.gif",
+  "file_4486154.gif",
+  "file_4486155.gif",
+  "file_4486156.gif",
+  "file_4486157.gif",
+  "file_4486158.gif",
+  "file_4486159.gif",
+  "file_4486161.gif",
+  "file_4486160.gif"
+];
+
 export function renderStickerHtml(index) {
   const n = Number(index);
-  if (!Number.isInteger(n) || n < 0 || n > STICKER_MAX_INDEX) {
+  if (!Number.isInteger(n) || n < 0 || n >= STICKER_FILES.length || n > STICKER_MAX_INDEX) {
     return escapeHtml(`[sticker:${index}]`);
   }
-  const fileName = `file_${4486135 + n}.gif`;
+  const fileName = STICKER_FILES[n];
   const apiBase = resolveApiBase();
   const gifSrc = `${apiBase}/api/stickers/${fileName}`;
   const fallbackSrc = `/api/stickers/${fileName}`;
   const onError = apiBase
-    ? `if(!this.dataset.csgFb){this.dataset.csgFb='1';this.src='${fallbackSrc}';return;}this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'`
-    : `this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'`;
+    ? `if(!this.dataset.csgFb){this.dataset.csgFb='1';this.src='${fallbackSrc}';return;}this.style.display='none';if(this.parentElement)this.parentElement.setAttribute('data-csg-sticker-error','1');if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'`
+    : `this.style.display='none';if(this.parentElement)this.parentElement.setAttribute('data-csg-sticker-error','1');if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'`;
   return (
     `<span class="csg-sticker-card" data-sticker-index="${n}">` +
     `<img class="csg-sticker-img" src="${gifSrc}" alt="Sticker ${n}" decoding="async" ` +
@@ -159,8 +190,8 @@ const ICON_DIFFERENCE_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 opacity-70">' +
   '<path d="M500-520h80v-80h80v-80h-80v-80h-80v80h-80v80h80v80Zm-80 160h240v-80H420v80ZM320-200q-33 0-56.5-23.5T240-280v-560q0-33 23.5-56.5T320-920h280l240 240v400q0 33-23.5 56.5T760-200H320Zm0-80h440v-360L560-840H320v560ZM160-40q-33 0-56.5-23.5T80-120v-560h80v560h440v80H160Zm160-240v-560 560Z"></path>' +
   "</svg>";
-const ICON_THUMB_UP_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>';
-const ICON_THUMB_DOWN_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path></svg>';
+const ICON_THUMB_UP_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-4 w-4"><path d="M709.23-140H288.46V-620L553.85-883.84L587.69-850q6.23,6.23 10.35,16.5t4.12,19.35V-804L559.69-620h268q28.54,0 50.42,21.88T900-547.69v64.61q0,6.23-1.62,13.46t-3.62,13.46L780.15-185.69q-8.62,19.23-28.85,32.46T709.23-140ZM348.46-200H709.23q4.23,0 8.65-2.31t6.73-7.69L840-480v-67.69q0-5.39-3.46-8.85T827.69-560H483.85L534-779.23L348.46-594.46V-200Zm0-394.46V-560q0,0 0,3.46t0,8.85V-480v270q0,5.39 0,7.69t0,2.31V-594.46Zm-60-25.54v60H160v360H288.46v60H100V-620H288.46Z"/></svg>';
+const ICON_THUMB_DOWN_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-4 w-4"><path d="M250.77-803.84H671.54v480L406.15-60L372.31-93.85q-6.23-6.23-10.35-16.5t-4.12-19.35v-10.15l42.46-184h-268q-28.54,0-50.42-21.88T60-396.15v-64.61q0-6.23 1.62-13.46t3.62-13.46L179.85-758.15q8.62-19.23 28.85-32.46t42.08-13.23Zm360.77,60H250.77q-4.23,0-8.65,2.31t-6.73,7.69L120-463.84v67.69q0,5.39 3.46,8.85t8.85,3.46H476.15L426-164.61L611.54-349.38V-743.84Zm0,394.46v-34.46q0,0 0-3.46t0-8.85v-67.69v-270q0-5.39 0-7.69t0-2.31v394.46Zm60,25.54v-60H800v-360H671.54v-60H860v480H671.54Z"/></svg>';
 const ICON_UNDO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="w-4 h-4"><path d="M280-200v-80h284q63 0 109.5-40T720-420q0-60-46.5-100T564-560H312l104 104-56 56-200-200 200-200 56 56-104 104h252q97 0 166.5 63T800-420q0 94-69.5 157T564-200H280Z"/></svg>';
 const ICON_MD_BADGE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2.5" stroke="#58a6ff" stroke-width="1.7"/><path d="M5.5 15V9l2.5 3 2.5-3v6M16 9v6m0 0-2-2m2 2 2-2" stroke="#58a6ff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ICON_CODE_FILE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0"><path d="M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z"/></svg>';
@@ -373,8 +404,15 @@ function nextBacktickRun(index, tickLen, minPos) {
   return c < arr.length ? arr[c] : -1;
 }
 
+/* Wave 55 (pinaudit-b-6 BUG-05): strip <!-- GOAL_COMPLETE --> and <!-- GOAL_CANCELLED --> markers before prose render */
+const GOAL_MARKER_RE = /(?:<!--|&lt;!--)\s*GOAL_(?:COMPLETE|CANCELLED)\s*(?:-->|--&gt;)/gi;
+
+export function stripGoalMarkers(text) {
+  return String(text || "").replace(GOAL_MARKER_RE, "");
+}
+
 function stripHtmlCommentsOutsideCode(mdText) {
-  const src = String(mdText || "").replace(/\r\n/g, "\n");
+  const src = stripGoalMarkers(mdText).replace(/\r\n/g, "\n");
   const lines = src.split("\n");
   const out = [];
   let inFence = false;
@@ -3001,9 +3039,9 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   if (rawKind === "thinking" || rawKind === "thought" || (rawKind === "status" && rawTitle === "thinking")) {
     return null;
   }
-  /* Wave 42b: handle <CONTEXT_SUMMARY> and explicit compaction turns without raw tag dumps */
+  /* Wave 42b + Wave 55: handle <CONTEXT_SUMMARY> and strip goal markers before prose render */
   const ctxSummary = extractContextSummary(turn.content);
-  const cleanContent = ctxSummary.hasSummary ? ctxSummary.remainder : turn.content;
+  const cleanContent = stripGoalMarkers(ctxSummary.hasSummary ? ctxSummary.remainder : turn.content);
   const trimmedText = (cleanContent || "").trim();
   const hasAttachments = turn.attachments && turn.attachments.length > 0;
   const nonThinkingTools = Array.isArray(turn.tool_calls)

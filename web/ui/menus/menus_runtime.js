@@ -96,6 +96,12 @@ function ensureMenuStyles() {
   background-color: var(--secondary, rgba(255, 255, 255, 0.06));
   color: var(--foreground, #ffffff);
 }
+.agy-overlay-item[data-destructive="true"],
+.agy-overlay-item[data-destructive="true"]:hover,
+.agy-overlay-item[data-destructive="true"][data-highlighted],
+.agy-overlay-item[data-destructive="true"] svg {
+  color: #f87171 !important;
+}
 @media (pointer: coarse) {
   .agy-overlay .agy-overlay-item {
     min-height: 40px;
