@@ -1270,7 +1270,7 @@ export function injectSsrIntoShellHtml(state) {
     if (tabsHtml) {
       html = html.replace(
         '<div class="agy-tabstrip-tabs">',
-        `<div class="agy-tabstrip-tabs">${tabsHtml}`
+        () => `<div class="agy-tabstrip-tabs">${tabsHtml}`
       );
     }
 
@@ -1278,7 +1278,7 @@ export function injectSsrIntoShellHtml(state) {
     if (projHtml) {
       html = html.replace(
         '<div id="csg-projects-list" data-state-driven="1" class="relative z-[1] flex flex-col gap-0.5 mb-3"></div>',
-        `<div id="csg-projects-list" data-state-driven="1" class="relative z-[1] flex flex-col gap-0.5 mb-3">${projHtml}</div>`
+        () => `<div id="csg-projects-list" data-state-driven="1" class="relative z-[1] flex flex-col gap-0.5 mb-3">${projHtml}</div>`
       );
     }
 
@@ -1286,7 +1286,7 @@ export function injectSsrIntoShellHtml(state) {
     if (convHtml) {
       html = html.replace(
         '<div id="csg-conversations-list" data-state-driven="1" class="relative z-[1] flex flex-col gap-0.5"></div>',
-        `<div id="csg-conversations-list" data-state-driven="1" class="relative z-[1] flex flex-col gap-0.5">${convHtml}</div>`
+        () => `<div id="csg-conversations-list" data-state-driven="1" class="relative z-[1] flex flex-col gap-0.5">${convHtml}</div>`
       );
     }
 
@@ -1312,7 +1312,7 @@ export function injectSsrIntoShellHtml(state) {
     );
     html = html.replace(
       /(<span data-testid="model-selector-trigger-label"[^>]*>)[^<]*(<\/span>\s*<span class="opacity-70">)[^<]*(<\/span>)/,
-      `$1${modelPrimary}$2${modelSub}$3`
+      (m, a, b, c) => a + modelPrimary + b + modelSub + c
     );
 
     const convTitleMap = buildConvTitleMap(safeState);
@@ -1331,14 +1331,16 @@ export function injectSsrIntoShellHtml(state) {
       );
       const scrollBottomScript =
         `<script>(function(){` +
-        `var u=false,ro=null;` +
+        `var u=false,inGo=false,ro=null;` +
         `var sels=["#csg-slot-chat","#csg-chat-scroller",".csg-chat-scroller",".csg-chat-scroll",".csg-chat-thread",".csg-live-chat-thread","#main-sheet","#agy-home"];` +
-        `function go(){if(u)return;for(var i=0;i<sels.length;i++){var els=document.querySelectorAll(sels[i]);for(var j=0;j<els.length;j++){var el=els[j];if(el&&el.scrollHeight>el.clientHeight){el.scrollTop=el.scrollHeight;}}}}` +
+        `function go(){if(u)return;inGo=true;try{for(var i=0;i<sels.length;i++){var els=document.querySelectorAll(sels[i]);for(var j=0;j<els.length;j++){var el=els[j];if(el&&el.scrollHeight>el.clientHeight){el.scrollTop=el.scrollHeight;}}}}finally{inGo=false;}}` +
         `function stop(){u=true;if(ro){try{ro.disconnect();}catch(e){}}}` +
         `window.addEventListener("wheel",stop,{passive:true,once:true});` +
         `window.addEventListener("touchstart",stop,{passive:true,once:true});` +
         `window.addEventListener("pointerdown",stop,{passive:true,once:true});` +
         `go();` +
+        `var sc0=document.getElementById("csg-slot-chat");` +
+        `if(sc0){sc0.addEventListener("scroll",function(){if(!inGo&&sc0.scrollHeight-sc0.clientHeight-sc0.scrollTop>48){stop();}},{passive:true});}` +
         `if(typeof requestAnimationFrame==="function"){requestAnimationFrame(function(){go();requestAnimationFrame(go);});}` +
         `document.addEventListener("DOMContentLoaded",function(){go();if(typeof requestAnimationFrame==="function")requestAnimationFrame(go);});` +
         `window.addEventListener("load",function(){go();setTimeout(go,50);});` +
@@ -1347,7 +1349,7 @@ export function injectSsrIntoShellHtml(state) {
         `})();</script>`;
       html = html.replace(
         '<div id="csg-slot-chat" class="hidden relative z-[1] w-full flex-1 min-h-0"></div>',
-        `<div id="csg-slot-chat" data-ssr-chat="1" data-ssr-conv-id="${safeActiveId}" data-ssr-turn-count="${ssrTurnCount}" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto">${chatHtml}</div>${scrollBottomScript}`
+        () => `<div id="csg-slot-chat" data-ssr-chat="1" data-ssr-conv-id="${safeActiveId}" data-ssr-turn-count="${ssrTurnCount}" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto">${chatHtml}</div>${scrollBottomScript}`
       );
       const activeMeta =
         (safeState.pinned || []).find((p) => (p.conversation_id || p.id) === activeId) ||
@@ -1370,7 +1372,7 @@ export function injectSsrIntoShellHtml(state) {
             `<span data-testid="breadcrumb-segment" class="text-foreground font-normal min-w-0 truncate flex-1" title="${safeTitle}">${safeTitle}</span></nav>`;
         html = html.replace(
           '<div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 py-0.5"><section aria-label="Announcements and tips" class="contents"></section></div>',
-          `<div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 py-0.5">${breadcrumbHtml}</div>`
+          () => `<div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 py-0.5">${breadcrumbHtml}</div>`
         );
       }
     }
@@ -1397,7 +1399,7 @@ export function injectSsrIntoShellHtml(state) {
   const safeJson = JSON.stringify(safeState).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
   const stateTag = `<script id="__CSG_SSR_STATE__" type="application/json">${safeJson}</script>`;
   if (html.includes("</body>")) {
-    html = html.replace("</body>", `${stateTag}\n</body>`);
+    html = html.replace("</body>", () => `${stateTag}\n</body>`);
   } else {
     html += stateTag;
   }

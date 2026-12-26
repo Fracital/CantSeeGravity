@@ -1574,6 +1574,10 @@ function setupPwaInstall() {
 }
 
 export function hydrateShell() {
+  if (typeof window !== "undefined") {
+    if (window.__csgShellHydrated) return;
+    window.__csgShellHydrated = true;
+  }
   const body = document.body;
   setupWorkbenchZoom();
   trackGoogleSansFlex();
@@ -4702,6 +4706,10 @@ function setupShellDropdownsAndProjects() {
         const st = chatSlot.scrollTop || 0;
         const dist = Math.max(0, sh - ch - st);
         const atBottom = sh <= ch + 48 || dist <= 48;
+        if (!atBottom && (st < lastChatSlotScrollTop - 2 || sh === lastChatSlotScrollH)) {
+          chatSlot.dataset.csgStickyBottom = "0";
+          cancelBottomLock();
+        }
         pill.setAttribute("data-at-bottom", atBottom ? "1" : "0");
         pill.setAttribute("data-visible", atBottom ? "false" : "true");
         pill.classList.toggle("opacity-0", atBottom);
@@ -4784,6 +4792,7 @@ function setupShellDropdownsAndProjects() {
       if (dist > 48 && (curTop < lastSnapScrollTop - 2 || curSH === lastSnapScrollH)) {
         chatSlot.dataset.csgStickyBottom = "0";
         stop();
+        if (typeof activeSyncAtBottomFn === "function") activeSyncAtBottomFn();
       }
     };
     const onMediaLoad = () => {
@@ -5184,17 +5193,20 @@ function setupShellDropdownsAndProjects() {
           }
           if (gen !== activeOpenGen || cid !== activeConversationId) return;
           if (initialFrag) {
-            if (streamedTurns.length) {
+            if (initialFrag.childNodes.length > 0) {
               collectedTurns.length = 0;
               for (const t of streamedTurns) collectedTurns.push(t);
               turnIdx = streamedTurns.length;
+              thread.replaceChildren(initialFrag);
+              if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
+                window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+              }
+              initScrollController();
+              renderChatTimeline(thread);
+            } else {
+              const spinner = thread.querySelector('[data-csg-loading-spinner="1"]');
+              if (spinner) spinner.remove();
             }
-            thread.replaceChildren(initialFrag);
-            if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
-              window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
-            }
-            initScrollController();
-            renderChatTimeline(thread);
           } else {
             const spinner = thread.querySelector('[data-csg-loading-spinner="1"]');
             if (spinner) spinner.remove();
