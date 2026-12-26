@@ -294,6 +294,18 @@ svg.agy-model-logo {
 .agy-qwen-logo { color: #7c5cff; }
 .agy-mistral-logo { color: #f57c20; }
 .agy-llama-logo { color: #0ea5e9; }
+.agy-openrouter-logo { color: #6366f1; }
+.agy-custom-openai-logo { color: #94a3b8; }
+
+.csg-provider-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #22c55e;
+  margin-left: 2px;
+  flex-shrink: 0;
+}
 
 .csg-model-empty {
   padding: 14px;

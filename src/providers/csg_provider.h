@@ -19,6 +19,10 @@ typedef enum csg_provider_id {
     CSG_PROVIDER_MINIMAX_CODE,
     CSG_PROVIDER_OPENCODE,
     CSG_PROVIDER_FREEBUFF,
+    CSG_PROVIDER_ANTHROPIC,
+    CSG_PROVIDER_OPENAI,
+    CSG_PROVIDER_OPENROUTER,
+    CSG_PROVIDER_CUSTOM_OPENAI,
     CSG_PROVIDER_COUNT
 } csg_provider_id_t;
 
@@ -125,6 +129,7 @@ typedef struct csg_request_ctx {
     bool has_timezone_offset;
     const char *if_none_match;
     const char *cache_control;
+    const char *base_url_override;
 } csg_request_ctx_t;
 
 const csg_provider_spec_t *csg_provider_get(csg_provider_id_t id);

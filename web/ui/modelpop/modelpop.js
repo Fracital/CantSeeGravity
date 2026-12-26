@@ -188,14 +188,33 @@
       viewBox: "0 -960 960 960",
       svgPath: "M180-140V-320.85q0-29.84 21.24-51.03t51.07-21.19H707.69q29.83,0 51.07,21.24T780-320.77V-140H180ZM365.77-448.46q-77.09,0-131.43-54.34T180-634.23t54.34-131.43T365.77-820H594.23q77.09,0 131.43,54.34T780-634.23T725.66-502.8T594.23-448.46H365.77Z",
       accent: "#0ea5e9"
+    },
+    openrouter: {
+      familyId: "openrouter",
+      displayName: "OpenRouter",
+      spriteIconId: null,
+      status: "DESIGN",
+      viewBox: "0 -960 960 960",
+      svgPath: "M208.85-197.69H713.46q3.85,0 6.35-2.69t2.5-6.54V-383.23l36.92-15.85q18.31-6.85 29.54-23.54T800-461.15q0-21.62-11.23-38.42t-29.54-24.04l-36.92-15.23V-715.38q0-4.23-2.5-6.73t-6.35-2.5H534.92l-7.31-51.08q-3.77-25.85-22.38-43.92t-44.08-18.08q-26.08,0-44.69,18.08t-22.38,43.92l-7.31,51.08H208.46q-3.46,0-5.96,2.5t-2.5,6.73V-624q51.77,17.15 84.15,62.04t32.38,100.81q0,57.31-32.19,102.19T200-297.69v90.77q0,3.85 2.5,6.54t6.35,2.69Zm0,60q-29,0-48.92-20.12T140-206.92V-347q48-1.54 82.27-33.58t34.27-80.58q0-45.62-34.46-78.12T140-575.69V-715.38q0-28.77 20.04-49t48.42-20.23H334.69q6.62-47.92 42.15-80.5t84.31-32.58q48.15,0 83.69,32.58t42.77,80.5H713.46q28.38,0 48.61,20.23t20.23,49v136.69q34.85,14.15 56.27,46.23T860-461.15q0,39.08-21.42,70.96t-56.27,46.58v136.69q0,29-20.23,49.11t-48.61,20.12H208.85ZM500-461.15Z",
+      accent: "#6366f1"
+    },
+    "custom-openai": {
+      familyId: "custom-openai",
+      displayName: "Custom OpenAI-Compatible",
+      spriteIconId: null,
+      status: "DESIGN",
+      viewBox: "0 -960 960 960",
+      svgPath: "M450-130V-350h60v80H830v60H510v80H450ZM130-210v-60H350v60H130ZM290-370v-80H130v-60H290v-80h60v220H290Zm160-80v-60H830v60H450ZM610-610V-830h60v80H830v60H670v80H610ZM130-690v-60H510v60H130Z",
+      accent: "#94a3b8"
     }
   });
 
-  /* 7 real providers from src/providers/csg_provider_table.c (@oauth) */
+  /* 11 real providers matching GET /api/providers and src/providers/csg_provider_table.c */
   const PROVIDERS = Object.freeze([
     {
       id: "antigravity",
-      displayName: "Google Antigravity",
+      displayName: "Antigravity",
+      familyId: "antigravity",
       baseUrl: "https://daily-cloudcode-pa.googleapis.com",
       modelsPath: "/v1internal:fetchAvailableModels",
       wire: "google-cloud-code",
@@ -204,6 +223,7 @@
     {
       id: "gemini-cli",
       displayName: "Gemini CLI",
+      familyId: "google",
       baseUrl: "https://cloudcode-pa.googleapis.com",
       modelsPath: "/v1internal:fetchAvailableModels",
       wire: "google-cloud-code",
@@ -211,7 +231,8 @@
     },
     {
       id: "ai-studio",
-      displayName: "Google AI Studio",
+      displayName: "AI Studio",
+      familyId: "google",
       baseUrl: "https://generativelanguage.googleapis.com",
       modelsPath: "/v1beta/models",
       wire: "google-genai",
@@ -220,6 +241,7 @@
     {
       id: "claude-code",
       displayName: "Claude Code",
+      familyId: "anthropic",
       baseUrl: "https://api.anthropic.com",
       modelsPath: "/v1/models",
       wire: "anthropic-messages",
@@ -227,7 +249,8 @@
     },
     {
       id: "minimax-code",
-      displayName: "MiniMax Agent",
+      displayName: "MiniMax Code",
+      familyId: "minimax",
       baseUrl: "https://agent.minimax.io",
       modelsPath: "/mavis/api/v1/llm/v1/models",
       wire: "anthropic-messages",
@@ -236,6 +259,7 @@
     {
       id: "opencode",
       displayName: "OpenCode",
+      familyId: "opencode",
       baseUrl: "https://opencode.ai",
       modelsPath: "/inference/openai/v1/models",
       wire: "openai-chat",
@@ -244,10 +268,47 @@
     {
       id: "freebuff",
       displayName: "Freebuff",
+      familyId: "freebuff",
       baseUrl: "https://api.codebuff.com",
       modelsPath: "/v1/models",
       wire: "openai-chat",
       role: "rotation"
+    },
+    {
+      id: "anthropic",
+      displayName: "Anthropic API",
+      familyId: "anthropic",
+      baseUrl: "https://api.anthropic.com",
+      modelsPath: "/v1/models",
+      wire: "anthropic-messages",
+      role: "api-key"
+    },
+    {
+      id: "openai",
+      displayName: "OpenAI / Codex",
+      familyId: "openai",
+      baseUrl: "https://api.openai.com",
+      modelsPath: "/v1/models",
+      wire: "openai-chat",
+      role: "api-key"
+    },
+    {
+      id: "openrouter",
+      displayName: "OpenRouter",
+      familyId: "openrouter",
+      baseUrl: "https://openrouter.ai/api",
+      modelsPath: "/v1/models",
+      wire: "openai-chat",
+      role: "api-key"
+    },
+    {
+      id: "custom-openai",
+      displayName: "Custom OpenAI-Compatible",
+      familyId: "custom-openai",
+      baseUrl: "https://api.openai.com",
+      modelsPath: "/v1/models",
+      wire: "openai-chat",
+      role: "custom"
     }
   ]);
 
@@ -370,8 +431,11 @@
     if (s.includes("llama")) return "llama";
     if (s.includes("orchestrator") || s.includes("antigravity")) return "antigravity";
     if (providerId === "minimax-code") return "minimax";
-    if (providerId === "claude-code") return "anthropic";
+    if (providerId === "claude-code" || providerId === "anthropic") return "anthropic";
     if (providerId === "gemini-cli" || providerId === "ai-studio") return "google";
+    if (providerId === "openai") return "openai";
+    if (providerId === "openrouter") return "openrouter";
+    if (providerId === "custom-openai") return "custom-openai";
     if (providerId === "opencode") return "opencode";
     if (providerId === "freebuff") return "freebuff";
     return "antigravity";
@@ -454,6 +518,24 @@
       customEndpoint: "https://api.openai.com/v1/models",
       customApiKeyStatus: "Not configured",
       syncGeneration: 0,
+      providersHydrated: false,
+      providers: PROVIDERS.map(function (p) {
+        return {
+          id: p.id,
+          slug: p.id,
+          displayName: p.displayName,
+          familyId: p.familyId || "antigravity",
+          wire: p.wire,
+          role: p.role,
+          authMode: p.role === "api-key" || p.role === "custom" ? "api-key" : "oauth",
+          baseUrl: p.baseUrl,
+          customBaseUrl: "",
+          enabled: true,
+          hasCredentials: p.id === "antigravity" || p.id === "minimax-code" || p.id === "opencode",
+          connected: p.id === "antigravity" || p.id === "minimax-code" || p.id === "opencode",
+          activeDefault: p.id === "antigravity"
+        };
+      }),
       detectedModels: seed.map(function (m) {
         const fam = m.familyId || classifyFamily(m.modelName, m.displayName, m.providerId);
         const iconInfo = getFamilyIcon(fam);
@@ -499,8 +581,100 @@
         customEndpoint: state.customEndpoint,
         customApiKeyStatus: state.customApiKeyStatus,
         syncGeneration: state.syncGeneration,
+        providersHydrated: state.providersHydrated,
+        providers: state.providers.map(function (p) { return Object.assign({}, p); }),
         detectedModels: state.detectedModels.map(function (m) { return Object.assign({}, m); })
       };
+    }
+
+    function hydrateProviders(payload) {
+      const list = Array.isArray(payload)
+        ? payload
+        : (payload && Array.isArray(payload.providers) ? payload.providers : null);
+      if (!list) return state.providers.length;
+
+      const modelsToMerge = [];
+      for (let i = 0; i < list.length; i++) {
+        const raw = list[i];
+        if (!raw || typeof raw !== "object") continue;
+        const slug = String(raw.slug || raw.id || "").trim();
+        if (!slug) continue;
+        const displayName = String(raw.display_name || raw.displayName || raw.name || slug).trim();
+        const wire = String(raw.wire || "openai-chat");
+        const baseUrl = String(raw.default_base_url || raw.defaultBaseUrl || raw.baseUrl || "");
+        const customBaseUrl = String(raw.custom_base_url || raw.customBaseUrl || "");
+        const authMode = String(raw.auth_mode || raw.authMode || "auto");
+        const enabled = raw.enabled !== false;
+        const hasCreds = Boolean(raw.has_credentials || raw.hasCredentials || raw.connected);
+        const activeDefault = Boolean(raw.active_default || raw.activeDefault);
+
+        let entry = state.providers.find(function (p) { return p.id === slug || p.slug === slug; });
+        if (entry) {
+          entry.displayName = displayName || entry.displayName;
+          entry.wire = wire || entry.wire;
+          entry.authMode = authMode || entry.authMode;
+          if (baseUrl) entry.baseUrl = baseUrl;
+          entry.customBaseUrl = customBaseUrl;
+          entry.enabled = enabled;
+          entry.hasCredentials = hasCreds;
+          entry.connected = hasCreds && enabled;
+          entry.activeDefault = activeDefault;
+        } else {
+          const fam = classifyFamily(slug, displayName, slug);
+          entry = {
+            id: slug,
+            slug: slug,
+            displayName: displayName,
+            familyId: fam,
+            wire: wire,
+            role: "custom",
+            authMode: authMode,
+            baseUrl: baseUrl,
+            customBaseUrl: customBaseUrl,
+            enabled: enabled,
+            hasCredentials: hasCreds,
+            connected: hasCreds && enabled,
+            activeDefault: activeDefault
+          };
+          state.providers.push(entry);
+        }
+
+        if (slug === "custom-openai" && customBaseUrl) {
+          state.customEndpoint = customBaseUrl;
+          state.customApiKeyStatus = hasCreds ? "API Key Set" : "Configured";
+        }
+
+        const pModels = Array.isArray(raw.models) ? raw.models : [];
+        for (let j = 0; j < pModels.length; j++) {
+          const pm = pModels[j];
+          const mid = typeof pm === "string"
+            ? pm.trim()
+            : String((pm && (pm.id || pm.modelName || pm.model_name || pm.name)) || "").trim();
+          if (!mid) continue;
+          const mLabel = typeof pm === "string"
+            ? mid
+            : String((pm && (pm.display_name || pm.displayName || pm.label || pm.name || mid)) || mid).trim();
+          const mFam = (typeof pm === "object" && pm && (pm.familyId || pm.family))
+            ? String(pm.familyId || pm.family)
+            : classifyFamily(mid, mLabel, slug);
+          const mEnabled = enabled && (typeof pm !== "object" || !pm || pm.enabled !== false);
+          modelsToMerge.push({
+            modelName: mid,
+            displayName: mLabel,
+            providerId: slug,
+            familyId: mFam,
+            enabled: mEnabled
+          });
+        }
+      }
+
+      state.providersHydrated = true;
+      if (modelsToMerge.length > 0) {
+        syncFromAdapter(modelsToMerge);
+      } else {
+        notify("providers-hydrated");
+      }
+      return state.providers.length;
     }
 
     function setModelLocked(locked) {
@@ -677,6 +851,7 @@
 
     return {
       getState: getState,
+      hydrateProviders: hydrateProviders,
       syncFromAdapter: syncFromAdapter,
       setModelEnabled: setModelEnabled,
       addModel: addModel,
@@ -789,12 +964,14 @@
     llama: { key: "llama", label: "Llama", familyId: "llama" },
     opencode: { key: "opencode", label: "OpenCode", familyId: "opencode" },
     freebuff: { key: "freebuff", label: "Freebuff", familyId: "freebuff" },
+    openrouter: { key: "openrouter", label: "OpenRouter", familyId: "openrouter" },
+    "custom-openai": { key: "custom-openai", label: "Custom API", familyId: "custom-openai" },
     antigravity: { key: "antigravity", label: "Antigravity", familyId: "antigravity" }
   });
 
   const FAMILY_GROUP_ORDER = Object.freeze([
     "kali", "google", "anthropic", "openai", "minimax", "deepseek",
-    "kimi", "glm", "xai", "qwen", "mistral", "llama", "opencode", "freebuff", "antigravity"
+    "kimi", "glm", "xai", "qwen", "mistral", "llama", "opencode", "freebuff", "openrouter", "custom-openai", "antigravity"
   ]);
 
   function classifyModelGroupKey(m) {
@@ -1096,13 +1273,19 @@
       '<button type="button" class="agy-opencode-free-status" data-provider-filter="all" data-enabled="' +
       (snap.providerFilter === "all" ? "true" : "false") + '">All (' + snap.detectedModels.length + ")</button>";
 
-    for (let i = 0; i < PROVIDERS.length; i++) {
-      const p = PROVIDERS[i];
+    const providerList = Array.isArray(snap.providers) && snap.providers.length ? snap.providers : PROVIDERS;
+    for (let i = 0; i < providerList.length; i++) {
+      const p = providerList[i];
       const cnt = snap.detectedModels.filter(function (m) { return m.providerId === p.id; }).length;
+      const connected = Boolean(p.connected || p.hasCredentials);
       pills +=
         '<button type="button" class="agy-opencode-free-status" data-provider-filter="' + escapeHtml(p.id) + '" ' +
+        'data-connected="' + (connected ? "true" : "false") + '" ' +
         'data-enabled="' + (snap.providerFilter === p.id ? "true" : "false") + '">' +
-        escapeHtml(p.displayName) + " (" + cnt + ")</button>";
+        renderFamilyIconHtml(p.familyId || p.id) + " " +
+        escapeHtml(p.displayName) + " (" + cnt + ")" +
+        (connected ? ' <span class="csg-provider-dot" aria-label="Connected"></span>' : "") +
+        "</button>";
     }
 
     let rows = "";
@@ -1270,6 +1453,43 @@
 
   let sharedStore = null;
   let activeLiveSession = null;
+  let lastProvidersFetchMs = 0;
+  let providersFetchInFlight = null;
+
+  function fetchLiveProviders(opts) {
+    const store = (opts && opts.store) || getSharedStore();
+    const force = Boolean(opts && opts.force);
+    const now = Date.now();
+    if (!force && providersFetchInFlight) return providersFetchInFlight;
+    if (!force && lastProvidersFetchMs > 0 && (now - lastProvidersFetchMs) < 15000) {
+      return Promise.resolve(store.getState().providers);
+    }
+    if (typeof fetch !== "function") {
+      return Promise.resolve(store.getState().providers);
+    }
+    const url = (opts && opts.url) || "/api/providers";
+    lastProvidersFetchMs = now;
+    providersFetchInFlight = fetch(url, {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" }
+    })
+      .then(function (resp) {
+        if (!resp || !resp.ok) return null;
+        return resp.json();
+      })
+      .then(function (data) {
+        if (data) store.hydrateProviders(data);
+        return store.getState().providers;
+      })
+      .catch(function () {
+        return store.getState().providers;
+      })
+      .finally(function () {
+        providersFetchInFlight = null;
+      });
+    return providersFetchInFlight;
+  }
 
   function getSharedStore() {
     if (!sharedStore) {
@@ -1529,6 +1749,9 @@
         return;
       }
       if (action === "modelpop.quota.refresh") {
+        fetchLiveProviders({ store: store, force: true }).then(function () {
+          if (activeLiveSession === session) renderHost();
+        });
         if (typeof window !== "undefined" && typeof CustomEvent === "function") {
           window.dispatchEvent(new CustomEvent("csg:modelpop:refresh-quota"));
         }
@@ -1551,6 +1774,9 @@
     document.body.appendChild(hostEl);
     if (anchorEl) anchorEl.setAttribute("aria-expanded", "true");
     renderHost();
+    fetchLiveProviders({ store: store }).then(function () {
+      if (activeLiveSession === session) renderHost();
+    });
 
     session.onDocClick = function (ev) {
       const t = ev.target;
@@ -1617,6 +1843,7 @@
     renderFamilyIconHtml: renderFamilyIconHtml,
     createStore: createStore,
     getSharedStore: getSharedStore,
+    fetchLiveProviders: fetchLiveProviders,
     openViewUsage: openViewUsage,
     positionPanelAboveTrigger: positionPanelAboveTrigger,
     positionFlyout: positionFlyout,

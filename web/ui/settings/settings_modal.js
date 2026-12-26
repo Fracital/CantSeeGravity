@@ -14,6 +14,9 @@ import {
   SETTINGS_ICONS,
   SETTINGS_PANES,
   SETTINGS_PROJECTS,
+  SETTINGS_PROMPT_PRESETS,
+  SETTINGS_PROMPT_SECTIONS_DEFAULT,
+  SETTINGS_PROVIDERS_DEFAULT,
   SETTINGS_SECTIONS,
 } from "./settings_data.js";
 import { applyThemeToDocument } from "./theme_presets.js";
@@ -88,13 +91,48 @@ function queueBehaviorToLabel(val) {
 function savePersistedSettings(state) {
   try {
     if (typeof window !== "undefined" && window.localStorage) {
-      const { usage, open, searchQuery, shortcutQuery, ...persist } = state;
+      const {
+        usage,
+        open,
+        searchQuery,
+        shortcutQuery,
+        promptsLoaded,
+        promptsLoading,
+        promptsSaving,
+        promptsSections,
+        promptsCustomOverride,
+        promptsAppend,
+        promptsPerProviderOverrides,
+        promptsEffectivePreview,
+        providersLoaded,
+        providersLoading,
+        providersList,
+        providerDraftKeys,
+        providerTestStatus,
+        providerSavingSlug,
+        ...persist
+      } = state;
       persist.queuedMessageBehavior = normalizeQueueBehavior(
         state.queuedMessages || state.queuedMessageBehavior
       );
       window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(persist));
     }
   } catch {}
+}
+
+function showSettingsToast(msg, type = "info") {
+  try {
+    if (typeof window !== "undefined" && typeof window.csgToast === "function") {
+      window.csgToast(String(msg || ""), { type });
+    }
+  } catch {}
+}
+
+function formatCharTokenCount(text) {
+  const s = String(text || "");
+  const chars = s.length;
+  const estTokens = Math.ceil(chars / 4);
+  return `${chars} chars / ~${estTokens} tok`;
 }
 
 export function mountSettingsModal(rootEl, opts = {}) {
@@ -169,6 +207,23 @@ export function mountSettingsModal(rootEl, opts = {}) {
     usageLoaded: false,
     usageLoading: false,
     usageLiveStats: null,
+    promptsLoaded: false,
+    promptsLoading: false,
+    promptsSaving: false,
+    promptsPreviewOpen: false,
+    promptsActivePreset: "antigravity-gemini",
+    promptsProviderOverride: "global",
+    promptsSections: SETTINGS_PROMPT_SECTIONS_DEFAULT.map((s) => ({ ...s })),
+    promptsCustomOverride: "",
+    promptsAppend: "",
+    promptsPerProviderOverrides: {},
+    promptsEffectivePreview: "",
+    providersLoaded: false,
+    providersLoading: false,
+    providersList: SETTINGS_PROVIDERS_DEFAULT.map((p) => ({ ...p })),
+    providerDraftKeys: {},
+    providerTestStatus: {},
+    providerSavingSlug: "",
   };
 
   function formatResetCountdown(sec) {
@@ -821,6 +876,513 @@ export function mountSettingsModal(rootEl, opts = {}) {
     return "";
   }
 
+  function compileEffectivePrompt() {
+    const provKey = state.promptsProviderOverride;
+    if (provKey && provKey !== "global") {
+      const ov = state.promptsPerProviderOverrides[provKey];
+      if (typeof ov === "string" && ov.trim().length > 0) return ov;
+    }
+    if (state.promptsCustomOverride && state.promptsCustomOverride.trim().length > 0) {
+      return state.promptsAppend && state.promptsAppend.trim().length > 0
+        ? `${state.promptsCustomOverride.trim()}\n\n${state.promptsAppend.trim()}`
+        : state.promptsCustomOverride.trim();
+    }
+    const parts = [];
+    for (const sec of state.promptsSections) {
+      if (!sec.enabled) continue;
+      const body = String(sec.content || "").trim();
+      if (!body) continue;
+      parts.push(`<${sec.id}>\n${body}\n</${sec.id}>`);
+    }
+    if (state.promptsAppend && state.promptsAppend.trim().length > 0) {
+      parts.push(state.promptsAppend.trim());
+    }
+    return parts.join("\n\n");
+  }
+
+  function applyLivePromptsPayload(data) {
+    if (!data || typeof data !== "object") return;
+    if (typeof data.active_preset === "string" && data.active_preset) {
+      state.promptsActivePreset = data.active_preset;
+    }
+    if (typeof data.custom_system_prompt === "string") {
+      state.promptsCustomOverride = data.custom_system_prompt;
+    }
+    if (typeof data.append_prompt === "string") {
+      state.promptsAppend = data.append_prompt;
+    }
+    if (data.per_provider_overrides && typeof data.per_provider_overrides === "object") {
+      state.promptsPerProviderOverrides = { ...data.per_provider_overrides };
+    }
+    if (typeof data.effective_preview === "string") {
+      state.promptsEffectivePreview = data.effective_preview;
+    }
+    if (Array.isArray(data.sections) && data.sections.length > 0) {
+      const byId = new Map(data.sections.map((s) => [String(s.id || s.key || ""), s]));
+      state.promptsSections = SETTINGS_PROMPT_SECTIONS_DEFAULT.map((def) => {
+        const hit = byId.get(def.id);
+        if (!hit) return { ...def };
+        return {
+          id: def.id,
+          label: hit.label || def.label,
+          enabled: hit.enabled !== undefined ? Boolean(hit.enabled) : def.enabled,
+          content: typeof hit.content === "string" ? hit.content : (typeof hit.text === "string" ? hit.text : def.content),
+        };
+      });
+    } else if (data.sections && typeof data.sections === "object") {
+      state.promptsSections = SETTINGS_PROMPT_SECTIONS_DEFAULT.map((def) => {
+        const hit = data.sections[def.id];
+        if (!hit) return { ...def };
+        if (typeof hit === "string") return { ...def, content: hit };
+        return {
+          id: def.id,
+          label: hit.label || def.label,
+          enabled: hit.enabled !== undefined ? Boolean(hit.enabled) : def.enabled,
+          content: typeof hit.content === "string" ? hit.content : (typeof hit.text === "string" ? hit.text : def.content),
+        };
+      });
+    }
+  }
+
+  async function fetchLivePrompts(force = false) {
+    if ((!force && state.promptsLoaded) || typeof fetch !== "function" || opts.disableFetch) return;
+    state.promptsLoaded = true;
+    state.promptsLoading = true;
+    if (state.open && state.activeTab === "prompts") render();
+    try {
+      const resp = await fetch("/api/prompts", { credentials: "same-origin", headers: { Accept: "application/json" } }).catch(() => null);
+      if (resp && resp.ok) {
+        const data = await resp.json();
+        applyLivePromptsPayload(data);
+      }
+    } catch {}
+    state.promptsLoading = false;
+    if (state.open && state.activeTab === "prompts") render();
+  }
+
+  async function saveLivePrompts() {
+    if (typeof fetch !== "function" || opts.disableFetch) return;
+    state.promptsSaving = true;
+    if (state.open && state.activeTab === "prompts") render();
+    try {
+      const sectionsObj = {};
+      for (const s of state.promptsSections) {
+        sectionsObj[s.id] = { enabled: Boolean(s.enabled), content: String(s.content || "") };
+      }
+      const payload = {
+        active_preset: state.promptsActivePreset,
+        sections: state.promptsSections.map((s) => ({
+          id: s.id,
+          label: s.label,
+          enabled: Boolean(s.enabled),
+          content: String(s.content || ""),
+        })),
+        sections_map: sectionsObj,
+        custom_system_prompt: state.promptsCustomOverride,
+        append_prompt: state.promptsAppend,
+        per_provider_overrides: state.promptsPerProviderOverrides,
+      };
+      const resp = await fetch("/api/prompts", {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (resp.ok) {
+        const data = await resp.json().catch(() => null);
+        if (data) applyLivePromptsPayload(data);
+        showSettingsToast("System prompts saved", "success");
+      } else {
+        showSettingsToast(`Failed to save system prompts (HTTP ${resp.status})`, "error");
+      }
+    } catch {
+      showSettingsToast("Failed to save system prompts", "error");
+    }
+    state.promptsSaving = false;
+    if (state.open && state.activeTab === "prompts") render();
+  }
+
+  async function resetLivePrompts(sectionId) {
+    if (typeof fetch !== "function" || opts.disableFetch) {
+      if (sectionId) {
+        const def = SETTINGS_PROMPT_SECTIONS_DEFAULT.find((s) => s.id === sectionId);
+        const cur = state.promptsSections.find((s) => s.id === sectionId);
+        if (def && cur) { cur.enabled = def.enabled; cur.content = def.content; }
+      } else {
+        state.promptsActivePreset = "antigravity-gemini";
+        state.promptsSections = SETTINGS_PROMPT_SECTIONS_DEFAULT.map((s) => ({ ...s }));
+        state.promptsCustomOverride = "";
+        state.promptsAppend = "";
+        state.promptsPerProviderOverrides = {};
+      }
+      if (state.open && state.activeTab === "prompts") render();
+      return;
+    }
+    try {
+      const body = sectionId ? { section: sectionId } : { all: true };
+      const resp = await fetch("/api/prompts/reset", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (resp.ok) {
+        const data = await resp.json().catch(() => null);
+        if (data && (data.sections || data.active_preset)) {
+          applyLivePromptsPayload(data);
+        } else {
+          await fetchLivePrompts(true);
+        }
+        showSettingsToast(sectionId ? `Reset ${sectionId} section to built-in default` : "Reset all system prompts to built-in Gemini default", "success");
+      } else {
+        showSettingsToast(`Failed to reset prompts (HTTP ${resp.status})`, "error");
+      }
+    } catch {
+      showSettingsToast("Failed to reset system prompts", "error");
+    }
+    if (state.open && state.activeTab === "prompts") render();
+  }
+
+  function renderPromptsPane(pane) {
+    if (!state.promptsLoaded && !opts.disableFetch) {
+      fetchLivePrompts(false);
+    }
+    const presetOpts = SETTINGS_PROMPT_PRESETS.map(
+      (p) => `<option value="${escHtml(p.id)}" ${p.id === state.promptsActivePreset ? "selected" : ""}>${escHtml(p.label)}</option>`
+    ).join("");
+    const providerOpts = [
+      `<option value="global" ${state.promptsProviderOverride === "global" ? "selected" : ""}>Global (All Providers)</option>`,
+      ...state.providersList.map(
+        (p) => `<option value="${escHtml(p.slug)}" ${p.slug === state.promptsProviderOverride ? "selected" : ""}>${escHtml(p.display_name)}</option>`
+      ),
+    ].join("");
+    const sectionCardsHtml = state.promptsSections.map((sec) => {
+      const counter = formatCharTokenCount(sec.content);
+      return `
+        <div class="csg-settings-row" style="flex-direction:column;align-items:stretch;gap:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+              <span class="text-sm font-medium text-foreground">${escHtml(sec.label)}</span>
+              <span class="text-xs text-muted-foreground" data-prompt-sec-count="${escHtml(sec.id)}">${escHtml(counter)}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+              <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-prompt-reset-sec="${escHtml(sec.id)}">Reset Section</button>
+              <button type="button" role="switch" aria-checked="${Boolean(sec.enabled)}" aria-label="Toggle ${escHtml(sec.label)} section"
+                class="csg-switch relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 cursor-pointer"
+                data-prompt-sec-toggle="${escHtml(sec.id)}">
+                <span class="csg-switch-thumb inline-block rounded-full bg-white transition-transform duration-200 ease-in-out shadow-sm h-4 w-4"></span>
+              </button>
+            </div>
+          </div>
+          <textarea class="csg-settings-textarea" rows="3" aria-label="${escHtml(sec.label)} prompt content"
+            data-prompt-sec-input="${escHtml(sec.id)}">${escHtml(sec.content)}</textarea>
+        </div>`;
+    }).join("");
+    const activeProviderOverrideText = state.promptsProviderOverride !== "global"
+      ? String(state.promptsPerProviderOverrides[state.promptsProviderOverride] || "")
+      : "";
+    const compiledText = compileEffectivePrompt();
+    const compiledCount = formatCharTokenCount(compiledText);
+    return `
+      <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${escHtml(pane.title)}</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px;">
+        <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl text-foreground" style="font-size:20px;font-weight:450;line-height:28px;letter-spacing:-0.3px;">${escHtml(pane.title)}</h2>
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+          <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-prompt-reset-all="1">Reset All to Built-in Gemini Default</button>
+          <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" style="background:var(--primary);color:var(--primary-foreground);" data-prompt-save="1">${state.promptsSaving ? "Saving..." : "Save Prompts"}</button>
+        </div>
+      </div>
+      <div id="csg-pane-subtitle" style="font-size:14px;line-height:20px;color:var(--muted-foreground);margin-bottom:24px;">${escHtml(pane.subtitle)}</div>
+
+      <div style="margin-bottom:24px;">
+        <h3 style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;letter-spacing:-0.112px;margin:0 0 8px 0;">Preset &amp; Scope</h3>
+        <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden">
+          <div class="csg-settings-row">
+            <div>
+              <div class="text-sm font-medium text-foreground">Prompt Preset</div>
+              <div class="text-xs text-muted-foreground">Select the base system prompt profile.</div>
+            </div>
+            <span class="csg-select-wrap">
+              <select class="csg-select-pill" aria-label="Prompt Preset" data-prompt-preset="1">${presetOpts}</select>
+              ${svgIcon("chevron_down", 12, "csg-select-chevron")}
+            </span>
+          </div>
+          <div class="csg-settings-row">
+            <div>
+              <div class="text-sm font-medium text-foreground">Per-Provider Override</div>
+              <div class="text-xs text-muted-foreground">Inspect or override the system prompt for a specific provider.</div>
+            </div>
+            <span class="csg-select-wrap">
+              <select class="csg-select-pill" aria-label="Per-Provider Override" data-prompt-provider-select="1">${providerOpts}</select>
+              ${svgIcon("chevron_down", 12, "csg-select-chevron")}
+            </span>
+          </div>
+          ${state.promptsProviderOverride !== "global" ? `
+          <div class="csg-settings-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span class="text-sm font-medium text-foreground">Provider Override (${escHtml(state.promptsProviderOverride)})</span>
+              <span class="text-xs text-muted-foreground" data-prompt-provider-count="1">${escHtml(formatCharTokenCount(activeProviderOverrideText))}</span>
+            </div>
+            <textarea class="csg-settings-textarea" rows="3" placeholder="Leave empty to inherit global sections..."
+              aria-label="Provider specific prompt override" data-prompt-provider-text="1">${escHtml(activeProviderOverrideText)}</textarea>
+          </div>` : ""}
+        </div>
+      </div>
+
+      <div style="margin-bottom:24px;">
+        <h3 style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;letter-spacing:-0.112px;margin:0 0 8px 0;">Built-in Gemini Prompt Sections</h3>
+        <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden">
+          ${sectionCardsHtml}
+        </div>
+      </div>
+
+      <div style="margin-bottom:24px;">
+        <h3 style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;letter-spacing:-0.112px;margin:0 0 8px 0;">Custom Override / Append</h3>
+        <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden">
+          <div class="csg-settings-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span class="text-sm font-medium text-foreground">Custom Full System Prompt Override</span>
+              <span class="text-xs text-muted-foreground" data-prompt-custom-count="1">${escHtml(formatCharTokenCount(state.promptsCustomOverride))}</span>
+            </div>
+            <textarea class="csg-settings-textarea" rows="3" placeholder="Optional full replacement for all built-in sections..."
+              aria-label="Custom Override" data-prompt-custom="1">${escHtml(state.promptsCustomOverride)}</textarea>
+          </div>
+          <div class="csg-settings-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span class="text-sm font-medium text-foreground">Append Instructions</span>
+              <span class="text-xs text-muted-foreground" data-prompt-append-count="1">${escHtml(formatCharTokenCount(state.promptsAppend))}</span>
+            </div>
+            <textarea class="csg-settings-textarea" rows="3" placeholder="Appended to the end of the compiled system prompt..."
+              aria-label="Append Instructions" data-prompt-append="1">${escHtml(state.promptsAppend)}</textarea>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:24px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+          <h3 style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;letter-spacing:-0.112px;margin:0;">Compiled System Prompt Preview</h3>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="text-xs text-muted-foreground" data-prompt-preview-count="1">${escHtml(compiledCount)}</span>
+            <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-prompt-preview-toggle="1">${state.promptsPreviewOpen ? "Hide Preview" : "Show Preview"}</button>
+          </div>
+        </div>
+        ${state.promptsPreviewOpen ? `
+        <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden">
+          <pre data-prompt-preview-body="1" style="margin:0;white-space:pre-wrap;word-break:break-word;font-family:'Google Sans Code', ui-monospace, monospace;font-size:12px;line-height:18px;color:var(--secondary-foreground);max-height:320px;overflow-y:auto;">${escHtml(compiledText || "(Empty system prompt)")}</pre>
+        </div>` : ""}
+      </div>
+    `;
+  }
+
+  function applyLiveProvidersPayload(data) {
+    const rawList = Array.isArray(data) ? data : (data && Array.isArray(data.providers) ? data.providers : null);
+    if (!rawList || rawList.length === 0) return;
+    const bySlug = new Map(rawList.map((p) => [String(p.slug || p.id || ""), p]));
+    const merged = SETTINGS_PROVIDERS_DEFAULT.map((def) => {
+      const hit = bySlug.get(def.slug);
+      if (!hit) return { ...def };
+      bySlug.delete(def.slug);
+      return {
+        ...def,
+        ...hit,
+        slug: def.slug,
+        display_name: hit.display_name || def.display_name,
+        default_base_url: hit.default_base_url || def.default_base_url,
+        custom_base_url: typeof hit.custom_base_url === "string" ? hit.custom_base_url : (typeof hit.base_url === "string" ? hit.base_url : ""),
+        auth_mode: hit.auth_mode || def.auth_mode,
+        enabled: hit.enabled !== undefined ? Boolean(hit.enabled) : def.enabled,
+        has_credentials: Boolean(hit.has_credentials),
+        connected: Boolean(hit.connected),
+      };
+    });
+    for (const extra of bySlug.values()) {
+      if (extra && (extra.slug || extra.id)) {
+        merged.push({
+          slug: String(extra.slug || extra.id),
+          display_name: String(extra.display_name || extra.slug || extra.id),
+          wire: String(extra.wire || "openai"),
+          auth_mode: String(extra.auth_mode || "auto"),
+          default_base_url: String(extra.default_base_url || ""),
+          custom_base_url: String(extra.custom_base_url || extra.base_url || ""),
+          enabled: Boolean(extra.enabled),
+          has_credentials: Boolean(extra.has_credentials),
+          connected: Boolean(extra.connected),
+          models: Array.isArray(extra.models) ? extra.models : [],
+        });
+      }
+    }
+    state.providersList = merged;
+  }
+
+  async function fetchLiveProviders(force = false) {
+    if ((!force && state.providersLoaded) || typeof fetch !== "function" || opts.disableFetch) return;
+    state.providersLoaded = true;
+    state.providersLoading = true;
+    if (state.open && state.activeTab === "providers") render();
+    try {
+      const resp = await fetch("/api/providers", { credentials: "same-origin", headers: { Accept: "application/json" } }).catch(() => null);
+      if (resp && resp.ok) {
+        const data = await resp.json();
+        applyLiveProvidersPayload(data);
+      }
+    } catch {}
+    state.providersLoading = false;
+    if (state.open && state.activeTab === "providers") render();
+  }
+
+  async function saveProviderConfig(slug) {
+    if (typeof fetch !== "function" || opts.disableFetch) return;
+    const prov = state.providersList.find((p) => p.slug === slug);
+    if (!prov) return;
+    state.providerSavingSlug = slug;
+    if (state.open && state.activeTab === "providers") render();
+    try {
+      const draftKey = String(state.providerDraftKeys[slug] || "").trim();
+      const body = {
+        enabled: Boolean(prov.enabled),
+        base_url: String(prov.custom_base_url || "").trim(),
+        auth_mode: String(prov.auth_mode || "auto"),
+      };
+      if (draftKey) body.api_key = draftKey;
+      const resp = await fetch(`/api/providers/${encodeURIComponent(slug)}`, {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (resp.ok) {
+        delete state.providerDraftKeys[slug];
+        if (draftKey) prov.has_credentials = true;
+        const data = await resp.json().catch(() => null);
+        if (data && data.provider) applyLiveProvidersPayload([data.provider]);
+        else await fetchLiveProviders(true);
+        showSettingsToast(`Saved ${prov.display_name} provider settings`, "success");
+      } else {
+        showSettingsToast(`Failed to save ${prov.display_name} (HTTP ${resp.status})`, "error");
+      }
+    } catch {
+      showSettingsToast(`Failed to save ${prov.display_name}`, "error");
+    }
+    state.providerSavingSlug = "";
+    if (state.open && state.activeTab === "providers") render();
+  }
+
+  async function testProviderConnection(slug) {
+    if (typeof fetch !== "function" || opts.disableFetch) return;
+    const prov = state.providersList.find((p) => p.slug === slug);
+    if (!prov) return;
+    state.providerTestStatus[slug] = { testing: true, ok: null, text: "Testing..." };
+    if (state.open && state.activeTab === "providers") render();
+    try {
+      const resp = await fetch(`/api/providers/${encodeURIComponent(slug)}/test`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = await resp.json().catch(() => ({}));
+      const ms = Number.isFinite(Number(data.latency_ms)) ? `${Math.round(Number(data.latency_ms))}ms` : "";
+      if (resp.ok && data.ok !== false) {
+        const msg = `Connected${ms ? ` (${ms})` : ""}`;
+        state.providerTestStatus[slug] = { testing: false, ok: true, text: msg };
+        showSettingsToast(`${prov.display_name}: ${msg}`, "success");
+      } else {
+        const err = String(data.error || `HTTP ${resp.status}`);
+        state.providerTestStatus[slug] = { testing: false, ok: false, text: `Failed: ${err}` };
+        showSettingsToast(`${prov.display_name}: ${err}`, "error");
+      }
+    } catch {
+      state.providerTestStatus[slug] = { testing: false, ok: false, text: "Connection check failed" };
+      showSettingsToast(`${prov.display_name}: connection check failed`, "error");
+    }
+    if (state.open && state.activeTab === "providers") render();
+  }
+
+  function renderProvidersPane(pane) {
+    if (!state.providersLoaded && !opts.disableFetch) {
+      fetchLiveProviders(false);
+    }
+    const cardsHtml = state.providersList.map((p) => {
+      const slug = escHtml(p.slug);
+      const authMode = String(p.auth_mode || "auto").toLowerCase();
+      let statusCode = "not_configured";
+      let statusLabel = "Not Configured";
+      if (p.connected || (p.has_credentials && authMode === "oauth")) {
+        statusCode = "connected";
+        statusLabel = "Connected";
+      } else if (p.has_credentials) {
+        statusCode = "key_set";
+        statusLabel = "API Key Set";
+      }
+      const testInfo = state.providerTestStatus[p.slug];
+      const testText = testInfo ? testInfo.text : "";
+      const testColor = testInfo ? (testInfo.ok === true ? "var(--success, #7aae66)" : testInfo.ok === false ? "var(--error, #de5555)" : "var(--muted-foreground)") : "var(--muted-foreground)";
+      const isSaving = state.providerSavingSlug === p.slug;
+      return `
+        <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden" style="margin-bottom:14px;">
+          <div class="csg-settings-row">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+              <span class="text-sm font-medium text-foreground">${escHtml(p.display_name)}</span>
+              <span class="csg-settings-status-pill" data-status="${statusCode}">${statusLabel}</span>
+            </div>
+            <button type="button" role="switch" aria-checked="${Boolean(p.enabled)}" aria-label="Enable ${escHtml(p.display_name)}"
+              class="csg-switch relative inline-flex items-center rounded-full transition-colors duration-200 ease-in-out shrink-0 h-6 w-11 cursor-pointer"
+              data-prov-toggle="${slug}">
+              <span class="csg-switch-thumb inline-block rounded-full bg-white transition-transform duration-200 ease-in-out shadow-sm h-4 w-4"></span>
+            </button>
+          </div>
+          <div class="csg-settings-row">
+            <div style="min-width:110px;">
+              <div class="text-xs font-medium text-foreground">Base URL</div>
+              <div class="text-xs text-muted-foreground">Optional override</div>
+            </div>
+            <input type="url" class="csg-settings-input" style="max-width:340px;" placeholder="${escHtml(p.default_base_url || "https://...")}"
+              value="${escHtml(p.custom_base_url || "")}" aria-label="${escHtml(p.display_name)} Base URL" data-prov-url="${slug}" />
+          </div>
+          <div class="csg-settings-row">
+            <div>
+              <div class="text-xs font-medium text-foreground">Auth Mode</div>
+              <div class="text-xs text-muted-foreground">Auto, OAuth, or API Key</div>
+            </div>
+            <span class="csg-select-wrap">
+              <select class="csg-select-pill" aria-label="${escHtml(p.display_name)} Auth Mode" data-prov-auth="${slug}">
+                <option value="auto" ${authMode === "auto" ? "selected" : ""}>Auto</option>
+                <option value="oauth" ${authMode === "oauth" ? "selected" : ""}>OAuth</option>
+                <option value="api_key" ${authMode === "api_key" ? "selected" : ""}>API Key</option>
+              </select>
+              ${svgIcon("chevron_down", 12, "csg-select-chevron")}
+            </span>
+          </div>
+          <div class="csg-settings-row">
+            <div style="min-width:110px;">
+              <div class="text-xs font-medium text-foreground">API Key</div>
+              <div class="text-xs text-muted-foreground">Write-only (never shown)</div>
+            </div>
+            <input type="password" autocomplete="new-password" class="csg-settings-input" style="max-width:340px;"
+              placeholder="${p.has_credentials ? "Key stored (enter new key to replace)" : "Enter API key..."}"
+              value="" aria-label="${escHtml(p.display_name)} API Key" data-prov-key="${slug}" />
+          </div>
+          <div class="csg-settings-row">
+            <div class="text-xs" style="color:${testColor};">${escHtml(testText || `Wire: ${p.wire || "openai"}`)}</div>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+              <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-prov-test="${slug}">${testInfo && testInfo.testing ? "Testing..." : "Test Connection"}</button>
+              <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" style="background:var(--primary);color:var(--primary-foreground);" data-prov-save="${slug}">${isSaving ? "Saving..." : "Save"}</button>
+            </div>
+          </div>
+        </div>`;
+    }).join("");
+
+    return `
+      <div data-role="settings-fullscreen-breadcrumbs" style="display:none;">Settings / ${escHtml(pane.title)}</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px;">
+        <h2 id="csg-pane-title" data-role="settings-title-bar-text" class="m-0 text-xl text-foreground" style="font-size:20px;font-weight:450;line-height:28px;letter-spacing:-0.3px;">${escHtml(pane.title)}</h2>
+        <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" data-prov-refresh="1">${state.providersLoading ? "Refreshing..." : "Refresh"}</button>
+      </div>
+      <div id="csg-pane-subtitle" style="font-size:14px;line-height:20px;color:var(--muted-foreground);margin-bottom:24px;">${escHtml(pane.subtitle)}</div>
+      ${cardsHtml}
+    `;
+  }
+
   function renderPaneContent(pane) {
     if (pane.slug === "usage") {
       return renderUsagePane(pane);
@@ -828,6 +1390,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
     if (pane.slug === "environments") {
       if (!state.holywispEnvsLoaded) refreshHolywispEnvs();
       return renderEnvironmentsPane(pane);
+    }
+    if (pane.slug === "prompts") {
+      return renderPromptsPane(pane);
+    }
+    if (pane.slug === "providers") {
+      return renderProvidersPane(pane);
     }
 
     const q = state.searchQuery.trim().toLowerCase();
@@ -957,7 +1525,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       const tabDomId = (slug) => {
         if (slug === "keyboard_shortcuts") return "csg-tab-shortcuts";
         if (slug === "sync_chain") return "csg-tab-sync";
-        if (slug === "accounts" || slug === "mods" || slug === "multimonitor" || slug === "cos" || slug === "environments") return "";
+        if (slug === "accounts" || slug === "mods" || slug === "multimonitor" || slug === "cos" || slug === "environments" || slug === "prompts" || slug === "providers") return "";
         return `csg-tab-${slug}`;
       };
       const secDomId = sec.id === "not_in_project" ? "csg-sec-not-in-project" : (sec.id === "system" ? "" : `csg-sec-${sec.id}`);
@@ -1462,6 +2030,147 @@ export function mountSettingsModal(rootEl, opts = {}) {
         emit(SETTINGS_EVENT_IDS.USAGE_REFRESH);
       });
     }
+
+    const syncPromptPreviewDom = () => {
+      const compiled = compileEffectivePrompt();
+      const cntEl = rootEl.querySelector("[data-prompt-preview-count]");
+      if (cntEl) cntEl.textContent = formatCharTokenCount(compiled);
+      const bodyEl = rootEl.querySelector("[data-prompt-preview-body]");
+      if (bodyEl) bodyEl.textContent = compiled || "(Empty system prompt)";
+    };
+
+    const promptPresetSel = rootEl.querySelector("[data-prompt-preset]");
+    if (promptPresetSel) {
+      promptPresetSel.addEventListener("change", () => {
+        state.promptsActivePreset = promptPresetSel.value;
+        syncPromptPreviewDom();
+      });
+    }
+    const promptProvSel = rootEl.querySelector("[data-prompt-provider-select]");
+    if (promptProvSel) {
+      promptProvSel.addEventListener("change", () => {
+        state.promptsProviderOverride = promptProvSel.value;
+        render();
+      });
+    }
+    const promptProvText = rootEl.querySelector("[data-prompt-provider-text]");
+    if (promptProvText) {
+      promptProvText.addEventListener("input", () => {
+        state.promptsPerProviderOverrides[state.promptsProviderOverride] = promptProvText.value;
+        const cnt = rootEl.querySelector("[data-prompt-provider-count]");
+        if (cnt) cnt.textContent = formatCharTokenCount(promptProvText.value);
+        syncPromptPreviewDom();
+      });
+    }
+    rootEl.querySelectorAll("[data-prompt-sec-toggle]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sid = btn.dataset.promptSecToggle;
+        const sec = state.promptsSections.find((s) => s.id === sid);
+        if (sec) {
+          sec.enabled = !sec.enabled;
+          render();
+        }
+      });
+    });
+    rootEl.querySelectorAll("[data-prompt-sec-input]").forEach((ta) => {
+      ta.addEventListener("input", () => {
+        const sid = ta.dataset.promptSecInput;
+        const sec = state.promptsSections.find((s) => s.id === sid);
+        if (sec) sec.content = ta.value;
+        const cnt = rootEl.querySelector(`[data-prompt-sec-count="${sid}"]`);
+        if (cnt) cnt.textContent = formatCharTokenCount(ta.value);
+        syncPromptPreviewDom();
+      });
+    });
+    rootEl.querySelectorAll("[data-prompt-reset-sec]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        resetLivePrompts(btn.dataset.promptResetSec);
+      });
+    });
+    const promptResetAll = rootEl.querySelector("[data-prompt-reset-all]");
+    if (promptResetAll) {
+      promptResetAll.addEventListener("click", () => {
+        resetLivePrompts(null);
+      });
+    }
+    const promptSaveBtn = rootEl.querySelector("[data-prompt-save]");
+    if (promptSaveBtn) {
+      promptSaveBtn.addEventListener("click", () => {
+        saveLivePrompts();
+      });
+    }
+    const promptCustomTa = rootEl.querySelector("[data-prompt-custom]");
+    if (promptCustomTa) {
+      promptCustomTa.addEventListener("input", () => {
+        state.promptsCustomOverride = promptCustomTa.value;
+        const cnt = rootEl.querySelector("[data-prompt-custom-count]");
+        if (cnt) cnt.textContent = formatCharTokenCount(promptCustomTa.value);
+        syncPromptPreviewDom();
+      });
+    }
+    const promptAppendTa = rootEl.querySelector("[data-prompt-append]");
+    if (promptAppendTa) {
+      promptAppendTa.addEventListener("input", () => {
+        state.promptsAppend = promptAppendTa.value;
+        const cnt = rootEl.querySelector("[data-prompt-append-count]");
+        if (cnt) cnt.textContent = formatCharTokenCount(promptAppendTa.value);
+        syncPromptPreviewDom();
+      });
+    }
+    const promptPreviewToggle = rootEl.querySelector("[data-prompt-preview-toggle]");
+    if (promptPreviewToggle) {
+      promptPreviewToggle.addEventListener("click", () => {
+        state.promptsPreviewOpen = !state.promptsPreviewOpen;
+        render();
+      });
+    }
+
+    const provRefreshBtn = rootEl.querySelector("[data-prov-refresh]");
+    if (provRefreshBtn) {
+      provRefreshBtn.addEventListener("click", () => {
+        fetchLiveProviders(true);
+      });
+    }
+    rootEl.querySelectorAll("[data-prov-toggle]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const slug = btn.dataset.provToggle;
+        const prov = state.providersList.find((p) => p.slug === slug);
+        if (prov) {
+          prov.enabled = !prov.enabled;
+          render();
+        }
+      });
+    });
+    rootEl.querySelectorAll("[data-prov-url]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const slug = inp.dataset.provUrl;
+        const prov = state.providersList.find((p) => p.slug === slug);
+        if (prov) prov.custom_base_url = inp.value;
+      });
+    });
+    rootEl.querySelectorAll("[data-prov-auth]").forEach((sel) => {
+      sel.addEventListener("change", () => {
+        const slug = sel.dataset.provAuth;
+        const prov = state.providersList.find((p) => p.slug === slug);
+        if (prov) prov.auth_mode = sel.value;
+      });
+    });
+    rootEl.querySelectorAll("[data-prov-key]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const slug = inp.dataset.provKey;
+        state.providerDraftKeys[slug] = inp.value;
+      });
+    });
+    rootEl.querySelectorAll("[data-prov-test]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        testProviderConnection(btn.dataset.provTest);
+      });
+    });
+    rootEl.querySelectorAll("[data-prov-save]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        saveProviderConfig(btn.dataset.provSave);
+      });
+    });
   }
 
   const onKeyDown = (ev) => {

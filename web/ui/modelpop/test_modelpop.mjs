@@ -38,8 +38,14 @@ for (const [k, v] of Object.entries(api.MODEL_FAMILIES)) {
 const gemSvg = api.renderFamilyIconHtml("google", "t1_");
 assert.ok(gemSvg.includes("linearGradient") && gemSvg.includes('id="t1_'), "Gemini icon must carry verbatim gradient with prefixed defs ID");
 
-/* 3. Verify 7 real providers & 16 imported custom models */
-assert.equal(api.PROVIDERS.length, 7);
+/* 3. Verify 11 real providers & 16 imported custom models */
+assert.equal(api.PROVIDERS.length, 11);
+for (const slug of [
+  "antigravity", "gemini-cli", "ai-studio", "claude-code", "minimax-code",
+  "opencode", "freebuff", "anthropic", "openai", "openrouter", "custom-openai"
+]) {
+  assert.ok(api.PROVIDERS.some((p) => p.id === slug), `Missing provider ${slug}`);
+}
 assert.equal(api.ADAPTER_DETECTED_SEED.length, 16);
 
 const store = api.createStore();
@@ -179,4 +185,36 @@ assert.equal(store.getState().modelLocked, true);
 assert.ok(api.renderModelPickerHtml(store.getState()).includes('data-glyph-sha="efff5134"'), "Locked state must render verbatim LockIcon SVG");
 assert.equal(store.toggleModelLock(), false);
 
-console.log("[PASS] test_modelpop.mjs (7 providers, 14 families, 10 verbatim UI glyphs, grouped submenus, Lock Model, 16+1 detected models, all 26 checklist anchors verified)");
+/* 9. Verify GET /api/providers 11-provider live hydration & brand icons */
+const hydratedCount = store.hydrateProviders({
+  providers: [
+    { slug: "antigravity", display_name: "Antigravity", enabled: true, has_credentials: true, models: [] },
+    { slug: "gemini-cli", display_name: "Gemini CLI", enabled: true, has_credentials: true, models: ["gemini-2.5-pro"] },
+    { slug: "ai-studio", display_name: "AI Studio", enabled: true, has_credentials: false, models: [] },
+    { slug: "claude-code", display_name: "Claude Code", enabled: true, has_credentials: true, models: [] },
+    { slug: "minimax-code", display_name: "MiniMax Code", enabled: true, has_credentials: true, models: [] },
+    { slug: "opencode", display_name: "OpenCode", enabled: true, has_credentials: true, models: [] },
+    { slug: "freebuff", display_name: "Freebuff", enabled: true, has_credentials: false, models: [] },
+    { slug: "anthropic", display_name: "Anthropic API", enabled: true, has_credentials: true, models: [{ id: "claude-opus-4-6", display_name: "Claude Opus 4.6" }] },
+    { slug: "openai", display_name: "OpenAI / Codex", enabled: true, has_credentials: true, models: [{ id: "o4-mini", display_name: "OpenAI o4-mini" }] },
+    { slug: "openrouter", display_name: "OpenRouter", enabled: true, has_credentials: true, models: [{ id: "openrouter/auto", display_name: "OpenRouter Auto" }] },
+    { slug: "custom-openai", display_name: "Custom OpenAI-Compatible", enabled: true, has_credentials: true, custom_base_url: "https://estro.local/v1", models: [{ id: "estro-coder-1", display_name: "Estro Coder 1" }] }
+  ]
+});
+assert.equal(hydratedCount, 11);
+const hydratedSnap = store.getState();
+assert.equal(hydratedSnap.providersHydrated, true);
+assert.equal(hydratedSnap.providers.length, 11);
+assert.equal(hydratedSnap.customEndpoint, "https://estro.local/v1");
+assert.equal(hydratedSnap.customApiKeyStatus, "API Key Set");
+assert.ok(hydratedSnap.detectedModels.some((m) => m.modelName === "openrouter/auto" && m.providerId === "openrouter"));
+assert.ok(hydratedSnap.detectedModels.some((m) => m.modelName === "estro-coder-1" && m.providerId === "custom-openai"));
+const hydratedPicker = api.renderModelPickerHtml(hydratedSnap);
+assert.ok(hydratedPicker.includes('data-family-group="openrouter"'), "Hydrated OpenRouter models must render OpenRouter family group");
+assert.ok(hydratedPicker.includes('data-family-group="custom-openai"'), "Hydrated Custom OpenAI-Compatible models must render Custom API family group");
+assert.ok(api.renderFamilySubmenuHtml(hydratedSnap, "openrouter").includes("OpenRouter Auto"));
+assert.ok(api.renderFamilySubmenuHtml(hydratedSnap, "custom-openai").includes("Estro Coder 1"));
+assert.equal(api.renderCustomPopupHtml(store).includes("OpenRouter"), true);
+assert.equal(api.renderCustomPopupHtml(store).includes("Custom OpenAI-Compatible"), true);
+
+console.log("[PASS] test_modelpop.mjs (11 providers, 16 families, 10 verbatim UI glyphs, grouped submenus, Lock Model, /api/providers hydration, all 26 checklist anchors verified)");

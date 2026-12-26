@@ -521,9 +521,43 @@ static void test_caching_and_harness_drift(void) {
 }
 
 int main(void) {
+    assert(csg_provider_count() == 11u);
     assert(csg_provider_count() == (size_t)CSG_PROVIDER_COUNT);
     assert(csg_provider_find_by_slug("claude-code")->id == CSG_PROVIDER_CLAUDE_CODE);
     assert(csg_provider_find_by_slug("minimax-code")->id == CSG_PROVIDER_MINIMAX_CODE);
+    assert(csg_provider_find_by_slug("anthropic")->id == CSG_PROVIDER_ANTHROPIC);
+    assert(csg_provider_find_by_slug("openai")->id == CSG_PROVIDER_OPENAI);
+    assert(csg_provider_find_by_slug("openrouter")->id == CSG_PROVIDER_OPENROUTER);
+    assert(csg_provider_find_by_slug("custom-openai")->id == CSG_PROVIDER_CUSTOM_OPENAI);
+
+    /* Verify request builder for the 4 Wave 65 providers */
+    {
+        csg_request_ctx_t w65;
+        csg_built_request_t req;
+        memset(&w65, 0, sizeof(w65));
+        w65.is_stream = true;
+        w65.api_key = "sk-ant-test-key";
+        assert(csg_build_request(CSG_PROVIDER_ANTHROPIC, &w65, &req) == 0);
+        assert(strcmp(req.url, "https://api.anthropic.com/v1/messages") == 0);
+        assert(strcmp(csg_header_list_find_exact(&req.headers, "x-api-key"), "sk-ant-test-key") == 0);
+        assert(strcmp(csg_header_list_find_exact(&req.headers, "anthropic-version"), "2023-06-01") == 0);
+
+        w65.api_key = "sk-openai-test";
+        assert(csg_build_request(CSG_PROVIDER_OPENAI, &w65, &req) == 0);
+        assert(strcmp(req.url, "https://api.openai.com/v1/chat/completions") == 0);
+        assert(strcmp(csg_header_list_find_exact(&req.headers, "Authorization"), "Bearer sk-openai-test") == 0);
+
+        w65.api_key = "sk-or-test";
+        assert(csg_build_request(CSG_PROVIDER_OPENROUTER, &w65, &req) == 0);
+        assert(strcmp(req.url, "https://openrouter.ai/api/v1/chat/completions") == 0);
+        assert(strcmp(csg_header_list_find_exact(&req.headers, "X-Title"), "CantSeeGravity") == 0);
+
+        w65.api_key = "sk-estro-test";
+        w65.base_url_override = "https://estro.local:8443/";
+        assert(csg_build_request(CSG_PROVIDER_CUSTOM_OPENAI, &w65, &req) == 0);
+        assert(strcmp(req.url, "https://estro.local:8443/v1/chat/completions") == 0);
+        assert(strcmp(csg_header_list_find_exact(&req.headers, "Authorization"), "Bearer sk-estro-test") == 0);
+    }
 
     test_header_specs_exact();
     test_oauth_and_pkce();

@@ -491,6 +491,64 @@ button.csg-select-pill {
   border-color: var(--error, #de5555) !important;
 }
 
+.csg-settings-textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--agy-theme-border, var(--border));
+  background: color-mix(in srgb, var(--agy-theme-input-bg, var(--sidebar-muted, var(--muted))) 68%, transparent);
+  color: var(--foreground);
+  font-family: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  resize: vertical;
+  box-sizing: border-box;
+  outline: none;
+}
+
+.csg-settings-textarea:focus-visible,
+.csg-settings-input:focus-visible {
+  border-color: var(--primary, #e23a3a);
+  outline: 1px solid var(--primary, #e23a3a);
+}
+
+.csg-settings-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--agy-theme-border, var(--border));
+  background: color-mix(in srgb, var(--agy-theme-input-bg, var(--sidebar-muted, var(--muted))) 68%, transparent);
+  color: var(--foreground);
+  font-size: 13px;
+  box-sizing: border-box;
+  outline: none;
+}
+
+.csg-settings-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.csg-settings-status-pill[data-status="connected"] {
+  background: color-mix(in srgb, var(--success, #7aae66) 20%, transparent);
+  color: var(--success, #7aae66);
+}
+
+.csg-settings-status-pill[data-status="key_set"] {
+  background: color-mix(in srgb, var(--primary, #2F71E3) 20%, transparent);
+  color: var(--foreground);
+}
+
 .csg-settings-section-divider {
   border: none;
   border-top: 1px solid var(--border);

@@ -93,8 +93,14 @@ static uint16_t pick_free_port(void) {
 
 int main(void) {
 	const char *ov_test_path = "/tmp/csg_test_conv_overrides.json";
+	const char *prov_test_path = "/tmp/csg_test_w65_providers.json";
+	const char *prompt_test_path = "/tmp/csg_test_w65_prompts.json";
 	unlink(ov_test_path);
+	unlink(prov_test_path);
+	unlink(prompt_test_path);
 	setenv("CSG_CONV_OVERRIDES_PATH", ov_test_path, 1);
+	setenv("CSG_PROVIDERS_PATH", prov_test_path, 1);
+	setenv("CSG_PROMPTS_PATH", prompt_test_path, 1);
 
 	uint16_t port = pick_free_port();
 	char port_str[16];
@@ -657,10 +663,85 @@ int main(void) {
 	assert(strstr(resp, "\"subagents_total\":0") != NULL);
 	assert(strstr(resp, "\"items\":[]") != NULL);
 
+	/* Wave 65 regression: 11-provider backend + zero-leak credentials + 1:1 System Prompts API */
+	assert(http_get_local(port, "/api/providers", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"count\":11") != NULL);
+	assert(strstr(resp, "\"slug\":\"antigravity\"") != NULL);
+	assert(strstr(resp, "\"slug\":\"anthropic\"") != NULL);
+	assert(strstr(resp, "\"slug\":\"openai\"") != NULL);
+	assert(strstr(resp, "\"slug\":\"openrouter\"") != NULL);
+	assert(strstr(resp, "\"slug\":\"custom-openai\"") != NULL);
+
+	assert(http_req_local(port, "PUT", "/api/providers/custom-openai", NULL, post_hdrs,
+	                      "{\"enabled\":true,\"base_url\":\"https://estro.local:8443\","
+	                      "\"auth_mode\":\"api_key\",\"default_model\":\"estro-v2\","
+	                      "\"api_key\":\"sk-super-secret-wave65-never-echo\"}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"ok\":true") != NULL);
+	assert(strstr(resp, "\"has_credentials\":true") != NULL);
+	assert(strstr(resp, "sk-super-secret-wave65-never-echo") == NULL);
+
+	assert(http_get_local(port, "/api/providers", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "https://estro.local:8443") != NULL);
+	assert(strstr(resp, "sk-super-secret-wave65-never-echo") == NULL);
+
+	/* Confirm providers.json on disk contains ZERO secret api_key */
+	{
+		FILE *pf = fopen(prov_test_path, "rb");
+		assert(pf != NULL);
+		char pbuf[16384];
+		size_t pn = fread(pbuf, 1u, sizeof(pbuf) - 1u, pf);
+		fclose(pf);
+		pbuf[pn] = '\0';
+		assert(strstr(pbuf, "https://estro.local:8443") != NULL);
+		assert(strstr(pbuf, "sk-super-secret-wave65-never-echo") == NULL);
+	}
+
+	assert(http_req_local(port, "POST", "/api/providers/custom-openai/test", NULL, post_hdrs,
+	                      "{}", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"ok\":true") != NULL);
+	assert(strstr(resp, "\"status\":200") != NULL);
+	assert(strstr(resp, "https://estro.local:8443/v1/chat/completions") != NULL);
+	assert(strstr(resp, "sk-super-secret-wave65-never-echo") == NULL);
+
+	assert(http_get_local(port, "/api/prompts", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"active_preset\":\"antigravity-gemini\"") != NULL);
+	assert(strstr(resp, "\"id\":\"identity\"") != NULL);
+	assert(strstr(resp, "\"id\":\"user_rules\"") != NULL);
+	assert(strstr(resp, "\"id\":\"openai-codex\"") != NULL);
+	assert(strstr(resp, "\"effective_preview\":\"") != NULL);
+
+	assert(http_req_local(port, "PUT", "/api/prompts", NULL, post_hdrs,
+	                      "{\"section_id\":\"identity\",\"content\":\"Custom Wave65 Identity\","
+	                      "\"append_prompt\":\"Always verify.\"}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "Custom Wave65 Identity") != NULL);
+	assert(strstr(resp, "Always verify.") != NULL);
+
+	assert(http_req_local(port, "POST", "/api/prompts/reset", NULL, post_hdrs,
+	                      "{\"section_id\":\"identity\"}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "Custom Wave65 Identity") == NULL);
+	assert(strstr(resp, "You are Antigravity") != NULL);
+
+	assert(http_req_local(port, "POST", "/api/prompts/reset", NULL, post_hdrs,
+	                      "{\"scope\":\"all\"}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"append_prompt\":\"\"") != NULL);
+
+	assert(http_req_local(port, "POST", "/api/messages/send", NULL, post_hdrs,
+	                      "{\"conversation_id\":\"wave65-conv\",\"text\":\"hello\",\"provider\":\"openai\"}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"active_preset\":\"antigravity-gemini\"") != NULL);
+	assert(strstr(resp, "\"provider\":\"openai\"") != NULL);
+	assert(strstr(resp, "\"system_prompt_chars\":") != NULL);
+
 	kill(child, SIGTERM);
 	int st = 0;
 	waitpid(child, &st, 0);
 	unlink(ov_test_path);
+	unlink(prov_test_path);
+	unlink(prompt_test_path);
 
 	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok wave41_git_revert_feedback=ok\n");
 	return 0;

@@ -1821,17 +1821,59 @@ function setupShellDropdownsAndProjects() {
       }
     });
 
+    if (!modelBtn.hasAttribute("aria-haspopup")) modelBtn.setAttribute("aria-haspopup", "menu");
+    if (!modelBtn.hasAttribute("aria-expanded")) modelBtn.setAttribute("aria-expanded", "false");
+
+    let modelPopPreloadPromise = null;
+    const ensureModelPopCss = (applyNow) => {
+      let link = document.querySelector('link[data-csg-modelpop-css="1"], link[href*="modelpop_append.css"]');
+      if (!link) {
+        link = document.createElement("link");
+        link.dataset.csgModelpopCss = "1";
+        link.href = "/ui/modelpop/modelpop_append.css";
+        if (applyNow) {
+          link.rel = "stylesheet";
+        } else {
+          link.rel = "preload";
+          link.as = "style";
+        }
+        document.head.appendChild(link);
+      } else if (applyNow && link.rel !== "stylesheet") {
+        link.rel = "stylesheet";
+      }
+    };
+    const ensureModelPopPreloaded = (applyStyles) => {
+      ensureModelPopCss(Boolean(applyStyles));
+      if (!modelPopPreloadPromise) {
+        modelPopPreloadPromise = import("/ui/modelpop/modelpop.js")
+          .then((mod) => {
+            if (mod && typeof mod.openLivePicker === "function" && !window.CSGModelPop) {
+              window.CSGModelPop = mod;
+            }
+            return mod;
+          })
+          .catch(() => {
+            modelPopPreloadPromise = null;
+            return null;
+          });
+      }
+      return modelPopPreloadPromise;
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(() => { ensureModelPopPreloaded(false); }, { timeout: 1200 });
+    } else {
+      window.setTimeout(() => { ensureModelPopPreloaded(false); }, 400);
+    }
+
     modelBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
+      ensureModelPopCss(true);
       if (window.CSGModelPop && typeof window.CSGModelPop.openLivePicker === "function") {
         window.CSGModelPop.openLivePicker(modelBtn);
         return;
       }
-      import("/ui/modelpop/modelpop.js")
+      ensureModelPopPreloaded(true)
         .then((mod) => {
-          if (mod && typeof mod.openLivePicker === "function" && !window.CSGModelPop) {
-            window.CSGModelPop = mod;
-          }
           const fn =
             (window.CSGModelPop && typeof window.CSGModelPop.openLivePicker === "function"
               ? window.CSGModelPop.openLivePicker

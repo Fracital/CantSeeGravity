@@ -323,6 +323,50 @@ int csg_build_request(
             return 0;
         }
 
+        case CSG_PROVIDER_ANTHROPIC: {
+            const char *base = (ctx && has_nonempty(ctx->base_url_override))
+                ? ctx->base_url_override
+                : spec->default_base_url;
+            size_t blen = strlen(base);
+            while (blen > 0u && base[blen - 1u] == '/') {
+                --blen;
+            }
+            snprintf(out->url, sizeof(out->url), "%.*s%s", (int)blen, base, spec->messages_path);
+            const char *token = has_nonempty(api_key) ? api_key : access_token;
+            append_header(&out->headers, "Content-Type", "application/json");
+            append_header(&out->headers, "Accept", is_stream ? "text/event-stream" : "application/json");
+            append_header(&out->headers, "anthropic-version", "2023-06-01");
+            if (has_nonempty(token)) {
+                append_header(&out->headers, "x-api-key", token);
+            }
+            return 0;
+        }
+
+        case CSG_PROVIDER_OPENAI:
+        case CSG_PROVIDER_OPENROUTER:
+        case CSG_PROVIDER_CUSTOM_OPENAI: {
+            const char *base = (ctx && has_nonempty(ctx->base_url_override))
+                ? ctx->base_url_override
+                : spec->default_base_url;
+            size_t blen = strlen(base);
+            while (blen > 0u && base[blen - 1u] == '/') {
+                --blen;
+            }
+            snprintf(out->url, sizeof(out->url), "%.*s%s", (int)blen, base, spec->messages_path);
+            const char *token = has_nonempty(api_key) ? api_key : access_token;
+            append_header(&out->headers, "Content-Type", "application/json");
+            append_header(&out->headers, "Accept", is_stream ? "text/event-stream" : "application/json");
+            if (provider == CSG_PROVIDER_OPENROUTER) {
+                append_header(&out->headers, "HTTP-Referer", "https://cantseegravity.int.eli.gift");
+                append_header(&out->headers, "X-Title", "CantSeeGravity");
+            }
+            if (has_nonempty(token)) {
+                snprintf(val, sizeof(val), "Bearer %s", token);
+                append_header(&out->headers, "Authorization", val);
+            }
+            return 0;
+        }
+
         case CSG_PROVIDER_COUNT:
         default:
             return -1;

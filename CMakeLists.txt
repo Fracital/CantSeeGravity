@@ -413,6 +413,9 @@ if(CSG_BUILD_TESTS AND NOT CSG_WASM AND NOT EMSCRIPTEN)
       src/accounts/csg_accounts.c
       src/providers/csg_provider_table.c
       src/providers/csg_harness.c
+      src/providers/csg_request_builder.c
+      src/providers/csg_cred_store.c
+      src/infra/csg_device_trust.c
       src/adapter/csg_tool_adapter.c
       src/sync/csg_sync.c
     )

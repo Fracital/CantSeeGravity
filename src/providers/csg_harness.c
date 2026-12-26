@@ -387,6 +387,18 @@ int csg_harness_format_user_agent(
         case CSG_PROVIDER_FREEBUFF:
             n = snprintf(out_buf, out_cap, "freebuff/1.0");
             break;
+        case CSG_PROVIDER_ANTHROPIC:
+            n = snprintf(out_buf, out_cap, "cantseegravity/anthropic-api");
+            break;
+        case CSG_PROVIDER_OPENAI:
+            n = snprintf(out_buf, out_cap, "cantseegravity/openai-api");
+            break;
+        case CSG_PROVIDER_OPENROUTER:
+            n = snprintf(out_buf, out_cap, "cantseegravity/openrouter");
+            break;
+        case CSG_PROVIDER_CUSTOM_OPENAI:
+            n = snprintf(out_buf, out_cap, "cantseegravity/custom-openai");
+            break;
         case CSG_PROVIDER_AI_STUDIO:
         default:
             if (out_cap > 0u) {

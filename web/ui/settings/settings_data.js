@@ -111,6 +111,8 @@ export const SETTINGS_EVENT_IDS = Object.freeze({
   TAB_MULTIMONITOR: 634,
   TAB_COS: 635,
   TAB_ENVIRONMENTS: 636,
+  TAB_PROMPTS: 637,
+  TAB_PROVIDERS: 638,
   FEEDBACK: 630,
   ACCOUNT_FOOTER: 631,
 });
@@ -1162,6 +1164,78 @@ export const SETTINGS_PANES = Object.freeze([
       },
     ],
   },
+  {
+    slug: "prompts",
+    section: "system",
+    label: "System Prompts",
+    title: "System Prompts",
+    subtitle: "Inspect, toggle, and customize built-in Antigravity Gemini prompt sections and per-provider overrides.",
+    icon: "conversations",
+    navRect: { x: 442, y: 935, w: 170, h: 20 },
+    eventId: SETTINGS_EVENT_IDS.TAB_PROMPTS,
+    isDesign: true,
+    groups: [
+      {
+        title: "System Prompts",
+        layout: "prompts",
+        controls: [],
+      },
+    ],
+  },
+  {
+    slug: "providers",
+    section: "system",
+    label: "Providers",
+    title: "Providers",
+    subtitle: "Configure all 11 model providers, base URL overrides, auth modes, and write-only API keys.",
+    icon: "models",
+    navRect: { x: 442, y: 965, w: 170, h: 20 },
+    eventId: SETTINGS_EVENT_IDS.TAB_PROVIDERS,
+    isDesign: true,
+    groups: [
+      {
+        title: "Providers",
+        layout: "providers",
+        controls: [],
+      },
+    ],
+  },
+]);
+
+export const SETTINGS_PROMPT_PRESETS = Object.freeze([
+  { id: "antigravity-gemini", label: "Antigravity Gemini (1:1)" },
+  { id: "gemini-cli", label: "Gemini CLI" },
+  { id: "ai-studio-gemini", label: "AI Studio" },
+  { id: "claude-code", label: "Claude Code" },
+  { id: "openai-codex", label: "OpenAI / Codex" },
+  { id: "custom", label: "Custom" },
+]);
+
+export const SETTINGS_PROMPT_SECTIONS_DEFAULT = Object.freeze([
+  { id: "identity", label: "Identity", enabled: true, content: "You are Antigravity, an agentic AI coding assistant. Prioritize the user request accurately and concisely." },
+  { id: "artifacts", label: "Artifacts", enabled: true, content: "Use markdown artifacts for extensive reports, plans, and persistent logs; reply directly for concise answers." },
+  { id: "work_efficiently", label: "Work Efficiently", enabled: true, content: "Batch independent reads, searches, and edits in parallel; chain dependent shell checks cleanly." },
+  { id: "communication_style", label: "Communication Style", enabled: true, content: "Keep responses concise, ask when intent is ambiguous, and link referenced files with file:// links." },
+  { id: "plan_execute", label: "Plan/Execute", enabled: true, content: "Understand the codebase before editing, make targeted surgical changes, and verify every edit before reporting done." },
+  { id: "subagents", label: "Subagents", enabled: true, content: "Delegate independent parallel slices to focused subagents when work splits cleanly." },
+  { id: "skills", label: "Skills", enabled: true, content: "Read relevant SKILL.md instructions before executing specialized workflows." },
+  { id: "messaging", label: "Messaging", enabled: true, content: "React to incoming messages and background task notifications without busy-polling." },
+  { id: "swarm", label: "Swarm", enabled: true, content: "Coordinate peer handoffs via @mentions, post concrete results with file:line references, and never post @all." },
+  { id: "user_rules", label: "User Rules", enabled: true, content: "Follow all workspace AGENTS.md rules strictly: plain ASCII punctuation, zero npm/npx, zero leaked secrets." },
+]);
+
+export const SETTINGS_PROVIDERS_DEFAULT = Object.freeze([
+  { slug: "antigravity", display_name: "Antigravity", wire: "connectrpc", auth_mode: "oauth", default_base_url: "https://daily-cloudcode-pa.sandbox.googleapis.com", custom_base_url: "", enabled: true, has_credentials: false, models: [] },
+  { slug: "gemini-cli", display_name: "Gemini CLI", wire: "gemini-cli", auth_mode: "oauth", default_base_url: "https://cloudcode-pa.googleapis.com", custom_base_url: "", enabled: true, has_credentials: false, models: [] },
+  { slug: "ai-studio", display_name: "AI Studio", wire: "gemini-rest", auth_mode: "api_key", default_base_url: "https://generativelanguage.googleapis.com", custom_base_url: "", enabled: true, has_credentials: false, models: [] },
+  { slug: "claude-code", display_name: "Claude Code", wire: "anthropic", auth_mode: "oauth", default_base_url: "https://api.anthropic.com", custom_base_url: "", enabled: true, has_credentials: false, models: [] },
+  { slug: "minimax-code", display_name: "MiniMax Code", wire: "openai", auth_mode: "api_key", default_base_url: "https://api.minimax.io/v1", custom_base_url: "", enabled: true, has_credentials: false, models: [] },
+  { slug: "opencode", display_name: "OpenCode", wire: "openai", auth_mode: "api_key", default_base_url: "https://api.opencode.ai/v1", custom_base_url: "", enabled: true, has_credentials: false, models: [] },
+  { slug: "freebuff", display_name: "Freebuff", wire: "openai", auth_mode: "auto", default_base_url: "https://api.freebuff.ai/v1", custom_base_url: "", enabled: true, has_credentials: false, models: [] },
+  { slug: "anthropic", display_name: "Anthropic API", wire: "anthropic", auth_mode: "api_key", default_base_url: "https://api.anthropic.com", custom_base_url: "", enabled: false, has_credentials: false, models: [] },
+  { slug: "openai", display_name: "OpenAI / Codex", wire: "openai", auth_mode: "api_key", default_base_url: "https://api.openai.com/v1", custom_base_url: "", enabled: false, has_credentials: false, models: [] },
+  { slug: "openrouter", display_name: "OpenRouter", wire: "openai", auth_mode: "api_key", default_base_url: "https://openrouter.ai/api/v1", custom_base_url: "", enabled: false, has_credentials: false, models: [] },
+  { slug: "custom-openai", display_name: "Custom OpenAI-Compatible / Estro", wire: "openai", auth_mode: "api_key", default_base_url: "http://127.0.0.1:8080/v1", custom_base_url: "", enabled: false, has_credentials: false, models: [] },
 ]);
 
 /* All 22 preference keys from docs/checklist/feature_parity.json (settings-keys-0057..0078) */

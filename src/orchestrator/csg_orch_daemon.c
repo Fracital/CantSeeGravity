@@ -36,6 +36,9 @@
 #include "orchestrator/csg_orch_connectrpc.h"
 #include "orchestrator/csg_orch_ls_batch1.h"
 #include "orchestrator/csg_orch_mcp.h"
+#include "providers/csg_cred_store.h"
+#include "providers/csg_provider.h"
+#include "providers/csg_request_builder.h"
 
 #include <arpa/inet.h>
 #include <ctype.h>
@@ -210,7 +213,7 @@ static void send_http(
 		"Content-Length: %zu\r\n"
 		"Access-Control-Allow-Origin: %s\r\n"
 		"Access-Control-Allow-Credentials: true\r\n"
-		"Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+		"Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\n"
 		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF\r\n"
 		"Vary: Origin, Cookie, Authorization\r\n"
 		"Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0\r\n"
@@ -238,7 +241,7 @@ static void send_options_204(int fd) {
 		"HTTP/1.1 204 No Content\r\n"
 		"Access-Control-Allow-Origin: %s\r\n"
 		"Access-Control-Allow-Credentials: true\r\n"
-		"Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+		"Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\n"
 		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF\r\n"
 		"Vary: Origin\r\n"
 		"X-Content-Type-Options: nosniff\r\n"
@@ -305,26 +308,34 @@ static bool extract_json_str(const char *json, const char *key, char *out, size_
 	char needle[64];
 	int nlen = snprintf(needle, sizeof(needle), "\"%s\"", key);
 	if (nlen <= 0) return false;
-	const char *p = strstr(json, needle);
-	if (!p) return false;
-	p += (size_t)nlen;
-	while (*p == ' ' || *p == '\t' || *p == ':') p++;
-	if (*p != '"') return false;
-	p++;
-	size_t w = 0u;
-	while (*p && *p != '"') {
-		char c = *p++;
-		if (c == '\\' && *p) {
-			char esc = *p++;
-			if (esc == 'n') c = '\n';
-			else if (esc == 'r') c = '\r';
-			else if (esc == 't') c = '\t';
-			else c = esc;
+	const char *p = json;
+	while ((p = strstr(p, needle)) != NULL) {
+		const char *q = p + (size_t)nlen;
+		while (*q == ' ' || *q == '\t') q++;
+		if (*q != ':') {
+			p += (size_t)nlen;
+			continue;
 		}
-		if (w + 1u < cap) out[w++] = c;
+		p = q + 1;
+		while (*p == ' ' || *p == '\t') p++;
+		if (*p != '"') return false;
+		p++;
+		size_t w = 0u;
+		while (*p && *p != '"') {
+			char c = *p++;
+			if (c == '\\' && *p) {
+				char esc = *p++;
+				if (esc == 'n') c = '\n';
+				else if (esc == 'r') c = '\r';
+				else if (esc == 't') c = '\t';
+				else c = esc;
+			}
+			if (w + 1u < cap) out[w++] = c;
+		}
+		out[w] = '\0';
+		return *p == '"';
 	}
-	out[w] = '\0';
-	return *p == '"';
+	return false;
 }
 
 static bool extract_json_obj(const char *json, const char *key, char *out, size_t cap) {
@@ -3146,7 +3157,7 @@ static void send_sse_headers(int fd) {
 		"Content-Type: text/event-stream; charset=utf-8\r\n"
 		"Access-Control-Allow-Origin: %s\r\n"
 		"Access-Control-Allow-Credentials: true\r\n"
-		"Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+		"Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS\r\n"
 		"Access-Control-Allow-Headers: Content-Type, Authorization, X-CSG-CSRF\r\n"
 		"Vary: Origin, Cookie, Authorization\r\n"
 		"Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0\r\n"
@@ -7605,6 +7616,869 @@ static void *daemon_worker_thread(void *arg) {
 	return NULL;
 }
 
+/* =========================================================================
+ * Wave 65: 11-Provider C11 Backend + 1:1 Built-in Gemini/Antigravity
+ *          Editable System Prompts API
+ * ========================================================================= */
+
+#define CSG_W65_MAX_OVERRIDES 16u
+#define CSG_W65_SECTION_COUNT 10u
+#define CSG_W65_PRESET_COUNT   6u
+
+typedef struct csg_w65_provider_cfg {
+	bool enabled;
+	char custom_base_url[256];
+	csg_auth_mode_t auth_mode;
+	char default_model[96];
+	char extra_headers[512];
+} csg_w65_provider_cfg_t;
+
+typedef struct csg_w65_prompt_section_def {
+	const char *id;
+	const char *title;
+	const char *default_content;
+} csg_w65_prompt_section_def_t;
+
+typedef struct csg_w65_prompt_preset_def {
+	const char *id;
+	const char *name;
+	const char *description;
+	uint32_t default_section_mask;
+} csg_w65_prompt_preset_def_t;
+
+typedef struct csg_w65_prompt_override_kv {
+	bool used;
+	char key[96];
+	char value[2048];
+} csg_w65_prompt_override_kv_t;
+
+static csg_w65_provider_cfg_t g_w65_providers[CSG_PROVIDER_COUNT];
+static char g_w65_active_default_provider[48] = "antigravity";
+static char g_w65_providers_loaded_path[384] = "";
+static csg_cred_store_t g_w65_cred_store;
+static bool g_w65_cred_store_ready = false;
+
+static char g_w65_active_preset[48] = "antigravity-gemini";
+static char g_w65_section_text[CSG_W65_SECTION_COUNT][2048];
+static bool g_w65_section_enabled[CSG_W65_SECTION_COUNT];
+static char g_w65_custom_system_prompt[4096] = "";
+static char g_w65_append_prompt[2048] = "";
+static csg_w65_prompt_override_kv_t g_w65_provider_prompt_overrides[CSG_W65_MAX_OVERRIDES];
+static csg_w65_prompt_override_kv_t g_w65_conv_prompt_overrides[CSG_W65_MAX_OVERRIDES];
+static char g_w65_prompts_loaded_path[384] = "";
+
+static const csg_w65_prompt_section_def_t k_w65_builtin_sections[CSG_W65_SECTION_COUNT] = {
+	{
+		"identity",
+		"Identity",
+		"You are Antigravity, a powerful agentic AI coding assistant designed by the Google Deepmind team. You are working with a USER to solve their task. Prioritize addressing user requests enclosed within <USER_REQUEST> tags."
+	},
+	{
+		"artifacts",
+		"Artifacts",
+		"Artifacts are structured markdown documents stored in <appDataDir>/brain/<conversation-id>. Use artifacts for extensive plans, reports, analysis summaries, and persistent logs. Do not re-summarize an artifact after creating or updating it; point the user to it and highlight key decisions."
+	},
+	{
+		"work_efficiently",
+		"Work Efficiently",
+		"Batch independent searches, reads, and edits in parallel within a single turn. Chain dependent shell steps with && and independent checks with ; so execution, validation, and status checks complete in one command. Fix all reported errors before re-running."
+	},
+	{
+		"communication_style",
+		"Communication Style",
+		"Keep responses concise and direct. Ask for clarification instead of guessing when user intent is ambiguous. Use clickable file:// markdown links for referenced files and line ranges. Use plain ASCII punctuation."
+	},
+	{
+		"plan_execute",
+		"Plan & Execute",
+		"Understand the codebase before editing. Form a focused implementation plan, make minimal targeted changes that match existing conventions, and verify every change with builds, linters, and tests before reporting completion."
+	},
+	{
+		"subagents",
+		"Subagents",
+		"Delegate independent, self-contained investigations or edits to focused subagents when parallel execution saves time. Give each subagent clear file ownership, constraints, and verification criteria, then integrate and verify its output."
+	},
+	{
+		"skills",
+		"Skills",
+		"When a task matches an available skill, read its SKILL.md instructions before proceeding using the exact path listed in Available skills. Follow the documented workflow rather than inventing ad-hoc steps."
+	},
+	{
+		"messaging",
+		"Messaging",
+		"Messages from subagents, background tasks, and queued user inputs arrive automatically. Do not poll in a loop while waiting; end your turn or park cleanly and let reactive wakeup resume execution when results arrive."
+	},
+	{
+		"swarm",
+		"Swarm",
+		"Coordinate through the shared message board with concise, actionable updates. Cite earlier posts by sequence number (#N), address only the next peer by @name, never post @all for routine status, and start final deliverables with [done]."
+	},
+	{
+		"user_rules",
+		"User Rules",
+		"Follow all workspace AGENTS.md and user-defined rules without exception: verify against live DOM and C-vs-JS identity gates, enforce zero-leak no-store SSR headers, keep zero heap allocations in hot paths, never invoke npm or npx, and never expose tokens or secrets."
+	}
+};
+
+static const csg_w65_prompt_preset_def_t k_w65_builtin_presets[CSG_W65_PRESET_COUNT] = {
+	{
+		"antigravity-gemini",
+		"Antigravity Gemini (2.43.1)",
+		"Full 1:1 Antigravity 2.43.1 Gemini system prompt with all 10 built-in sections enabled.",
+		0x3ffu
+	},
+	{
+		"gemini-cli",
+		"Gemini CLI",
+		"Streamlined terminal coding preset for Google Gemini CLI workflows.",
+		(1u << 0) | (1u << 2) | (1u << 3) | (1u << 4) | (1u << 6) | (1u << 9)
+	},
+	{
+		"ai-studio-gemini",
+		"Google AI Studio (Gemini)",
+		"Direct Gemini API preset with identity, communication style, and user rules.",
+		(1u << 0) | (1u << 3) | (1u << 9)
+	},
+	{
+		"claude-code",
+		"Claude Code",
+		"Anthropic Claude Code coding preset with planning, subagents, skills, and user rules.",
+		(1u << 0) | (1u << 2) | (1u << 3) | (1u << 4) | (1u << 5) | (1u << 6) | (1u << 9)
+	},
+	{
+		"openai-codex",
+		"OpenAI / Codex",
+		"OpenAI and Codex coding preset focused on concise execution and verification.",
+		(1u << 0) | (1u << 2) | (1u << 3) | (1u << 4) | (1u << 9)
+	},
+	{
+		"custom",
+		"Custom",
+		"Fully customizable user-defined system prompt and section overrides.",
+		0x3ffu
+	}
+};
+
+static const char *w65_wire_name(csg_protocol_wire_t w) {
+	switch (w) {
+	case CSG_WIRE_GOOGLE_CLOUD_CODE: return "google-cloud-code";
+	case CSG_WIRE_GOOGLE_GENAI:      return "google-genai";
+	case CSG_WIRE_ANTHROPIC_MESSAGES: return "anthropic-messages";
+	case CSG_WIRE_OPENAI_CHAT:       return "openai-chat";
+	default:                         return "openai-chat";
+	}
+}
+
+static const char *w65_auth_mode_name(csg_auth_mode_t m) {
+	switch (m) {
+	case CSG_AUTH_OAUTH:   return "oauth";
+	case CSG_AUTH_API_KEY: return "api_key";
+	case CSG_AUTH_AUTO:
+	default:               return "auto";
+	}
+}
+
+static csg_auth_mode_t w65_parse_auth_mode(const char *s, csg_auth_mode_t fallback) {
+	if (!s || !s[0]) return fallback;
+	if (strcmp(s, "oauth") == 0) return CSG_AUTH_OAUTH;
+	if (strcmp(s, "api_key") == 0) return CSG_AUTH_API_KEY;
+	if (strcmp(s, "auto") == 0) return CSG_AUTH_AUTO;
+	return fallback;
+}
+
+static const char *w65_oauth_flow_name(csg_oauth_flow_kind_t f) {
+	switch (f) {
+	case CSG_OAUTH_LOOPBACK_PKCE:    return "loopback_pkce";
+	case CSG_OAUTH_CODE_COPY_PKCE:   return "code_copy_pkce";
+	case CSG_OAUTH_DEVICE_CODE_PKCE: return "device_code_pkce";
+	case CSG_OAUTH_API_KEY_OR_BEARER:
+	default:                         return "api_key_or_bearer";
+	}
+}
+
+static const char *w65_default_models_json(csg_provider_id_t id) {
+	switch (id) {
+	case CSG_PROVIDER_ANTIGRAVITY:
+		return "[\"gemini-3-flash\",\"gemini-3.1-pro-high\",\"gemini-3.1-pro-low\",\"claude-sonnet-4-6\",\"claude-opus-4-6-thinking\"]";
+	case CSG_PROVIDER_GEMINI_CLI:
+		return "[\"gemini-2.5-pro\",\"gemini-2.5-flash\",\"gemini-3-flash\"]";
+	case CSG_PROVIDER_AI_STUDIO:
+		return "[\"gemini-2.5-pro\",\"gemini-2.5-flash\",\"gemini-2.0-flash\"]";
+	case CSG_PROVIDER_CLAUDE_CODE:
+		return "[\"claude-sonnet-4-6\",\"claude-opus-4-6-thinking\",\"claude-haiku-4-5\"]";
+	case CSG_PROVIDER_MINIMAX_CODE:
+		return "[\"MiniMax-M2.7-highspeed\",\"MiniMax-M2.5\",\"MiniMax-M1\"]";
+	case CSG_PROVIDER_OPENCODE:
+		return "[\"opencode-big-pickle\",\"gpt-5.4\",\"claude-sonnet-4-6\"]";
+	case CSG_PROVIDER_FREEBUFF:
+		return "[\"freebuff-default\",\"gemini-2.5-flash\"]";
+	case CSG_PROVIDER_ANTHROPIC:
+		return "[\"claude-sonnet-4-6\",\"claude-opus-4-6\",\"claude-haiku-4-5\"]";
+	case CSG_PROVIDER_OPENAI:
+		return "[\"gpt-5.4\",\"gpt-5.4-mini\",\"o3\",\"codex-mini-latest\"]";
+	case CSG_PROVIDER_OPENROUTER:
+		return "[\"anthropic/claude-sonnet-4.6\",\"google/gemini-2.5-pro\",\"openai/gpt-5.4\"]";
+	case CSG_PROVIDER_CUSTOM_OPENAI:
+		return "[\"default\",\"estro-default\"]";
+	case CSG_PROVIDER_COUNT:
+	default:
+		return "[]";
+	}
+}
+
+static const char *w65_default_model_for_provider(csg_provider_id_t id) {
+	switch (id) {
+	case CSG_PROVIDER_ANTIGRAVITY:   return "gemini-3-flash";
+	case CSG_PROVIDER_GEMINI_CLI:    return "gemini-2.5-pro";
+	case CSG_PROVIDER_AI_STUDIO:     return "gemini-2.5-pro";
+	case CSG_PROVIDER_CLAUDE_CODE:   return "claude-sonnet-4-6";
+	case CSG_PROVIDER_MINIMAX_CODE:  return "MiniMax-M2.7-highspeed";
+	case CSG_PROVIDER_OPENCODE:      return "opencode-big-pickle";
+	case CSG_PROVIDER_FREEBUFF:      return "freebuff-default";
+	case CSG_PROVIDER_ANTHROPIC:     return "claude-sonnet-4-6";
+	case CSG_PROVIDER_OPENAI:        return "gpt-5.4";
+	case CSG_PROVIDER_OPENROUTER:    return "anthropic/claude-sonnet-4.6";
+	case CSG_PROVIDER_CUSTOM_OPENAI: return "estro-default";
+	case CSG_PROVIDER_COUNT:
+	default:                         return "";
+	}
+}
+
+static void w65_ensure_config_path(const char *env_var, const char *filename, char *out, size_t cap) {
+	const char *env_p = getenv(env_var);
+	if (env_p && env_p[0] != '\0') {
+		snprintf(out, cap, "%s", env_p);
+		return;
+	}
+	const char *xdg = getenv("XDG_CONFIG_HOME");
+	const char *home = getenv("HOME");
+	char dir[320];
+	if (xdg && xdg[0] != '\0') {
+		snprintf(dir, sizeof(dir), "%.240s/cantseegravity", xdg);
+	} else if (home && home[0] != '\0') {
+		char cfg_root[300];
+		snprintf(cfg_root, sizeof(cfg_root), "%.240s/.config", home);
+		(void)mkdir(cfg_root, 0700);
+		snprintf(dir, sizeof(dir), "%.240s/.config/cantseegravity", home);
+	} else {
+		snprintf(dir, sizeof(dir), "/tmp/cantseegravity-config");
+	}
+	(void)mkdir(dir, 0700);
+	snprintf(out, cap, "%s/%s", dir, filename);
+}
+
+static void w65_ensure_cred_store(void) {
+	if (g_w65_cred_store_ready) return;
+	csg_cred_store_init(&g_w65_cred_store);
+	uint8_t pub[32];
+	for (size_t i = 0u; i < sizeof(pub); i++) {
+		pub[i] = (uint8_t)(0xA5u ^ (uint8_t)i);
+	}
+	(void)csg_cred_trust_device(&g_w65_cred_store, "csg-local-daemon", "local-daemon", pub, (int64_t)(now_epoch_ms() / 1000ULL));
+	g_w65_cred_store_ready = true;
+}
+
+static bool w65_provider_has_credentials(csg_provider_id_t id) {
+	w65_ensure_cred_store();
+	char tok[CSG_CRED_TOKEN_LEN];
+	int64_t now_s = (int64_t)(now_epoch_ms() / 1000ULL);
+	csg_cred_err_t rc = csg_cred_get_active_token(&g_w65_cred_store, id, "default", "csg-local-daemon", now_s, tok, sizeof(tok));
+	csg_secure_zero(tok, sizeof(tok));
+	if (rc == CSG_CRED_OK) return true;
+	if (id == CSG_PROVIDER_ANTIGRAVITY) {
+		const char *home = getenv("HOME");
+		if (home && home[0]) {
+			char dbp[384];
+			struct stat st;
+			snprintf(dbp, sizeof(dbp), "%.280s/.config/Antigravity/User/globalStorage/state.vscdb", home);
+			if (stat(dbp, &st) == 0 && st.st_size > 0) return true;
+		}
+	}
+	return false;
+}
+
+static void w65_init_provider_defaults(void) {
+	snprintf(g_w65_active_default_provider, sizeof(g_w65_active_default_provider), "antigravity");
+	for (size_t i = 0u; i < (size_t)CSG_PROVIDER_COUNT; i++) {
+		csg_provider_id_t pid = (csg_provider_id_t)i;
+		const csg_provider_spec_t *sp = csg_provider_get(pid);
+		memset(&g_w65_providers[i], 0, sizeof(g_w65_providers[i]));
+		g_w65_providers[i].enabled = (pid == CSG_PROVIDER_ANTIGRAVITY ||
+		                              pid == CSG_PROVIDER_GEMINI_CLI ||
+		                              pid == CSG_PROVIDER_CLAUDE_CODE ||
+		                              pid == CSG_PROVIDER_OPENAI ||
+		                              pid == CSG_PROVIDER_ANTHROPIC);
+		g_w65_providers[i].auth_mode = (sp && sp->oauth.flow_kind == CSG_OAUTH_API_KEY_OR_BEARER)
+		                               ? CSG_AUTH_API_KEY
+		                               : CSG_AUTH_AUTO;
+		snprintf(g_w65_providers[i].default_model, sizeof(g_w65_providers[i].default_model),
+		         "%s", w65_default_model_for_provider(pid));
+		snprintf(g_w65_providers[i].extra_headers, sizeof(g_w65_providers[i].extra_headers), "{}");
+	}
+}
+
+static bool w65_is_safe_base_url(const char *u) {
+	if (!u || u[0] == '\0') return true;
+	if (strncmp(u, "https://", 8u) != 0 && strncmp(u, "http://", 7u) != 0) return false;
+	for (size_t i = 0u; u[i]; i++) {
+		unsigned char c = (unsigned char)u[i];
+		if (c <= 0x20u || c == 0x7fu || c == '"' || c == '\\' || c == '<' || c == '>') {
+			return false;
+		}
+	}
+	return strlen(u) < 240u;
+}
+
+static void w65_load_providers(void) {
+	char path[384];
+	w65_ensure_config_path("CSG_PROVIDERS_PATH", "providers.json", path, sizeof(path));
+	if (strcmp(g_w65_providers_loaded_path, path) == 0) return;
+	snprintf(g_w65_providers_loaded_path, sizeof(g_w65_providers_loaded_path), "%s", path);
+	w65_ensure_cred_store();
+	w65_init_provider_defaults();
+	FILE *f = fopen(path, "rb");
+	if (!f) return;
+	static char fbuf[32768];
+	size_t n = fread(fbuf, 1u, sizeof(fbuf) - 1u, f);
+	fclose(f);
+	fbuf[n] = '\0';
+	char def_slug[48] = "";
+	if (extract_json_str(fbuf, "active_default", def_slug, sizeof(def_slug)) &&
+	    csg_provider_find_by_slug(def_slug) != NULL) {
+		snprintf(g_w65_active_default_provider, sizeof(g_w65_active_default_provider), "%s", def_slug);
+	}
+	const char *p = fbuf;
+	while ((p = strstr(p, "\"slug\":\"")) != NULL) {
+		const char *obj_start = p;
+		while (obj_start > fbuf && *obj_start != '{') obj_start--;
+		const char *obj_end = obj_start;
+		int depth = 0;
+		bool in_str = false;
+		while (*obj_end) {
+			char c = *obj_end++;
+			if (in_str) {
+				if (c == '\\' && *obj_end) obj_end++;
+				else if (c == '"') in_str = false;
+				continue;
+			}
+			if (c == '"') in_str = true;
+			else if (c == '{') depth++;
+			else if (c == '}') {
+				depth--;
+				if (depth == 0) break;
+			}
+		}
+		if (depth != 0) break;
+		char seg[1536];
+		size_t sl = (size_t)(obj_end - obj_start);
+		if (sl >= sizeof(seg)) sl = sizeof(seg) - 1u;
+		memcpy(seg, obj_start, sl);
+		seg[sl] = '\0';
+		char slug[48] = "";
+		if (extract_json_str(seg, "slug", slug, sizeof(slug))) {
+			const csg_provider_spec_t *sp = csg_provider_find_by_slug(slug);
+			if (sp) {
+				csg_w65_provider_cfg_t *cfg = &g_w65_providers[sp->id];
+				(void)extract_json_bool_field(seg, "enabled", &cfg->enabled);
+				char bu[256] = "";
+				if (extract_json_str(seg, "custom_base_url", bu, sizeof(bu)) && w65_is_safe_base_url(bu)) {
+					snprintf(cfg->custom_base_url, sizeof(cfg->custom_base_url), "%s", bu);
+				}
+				char am[32] = "";
+				if (extract_json_str(seg, "auth_mode", am, sizeof(am))) {
+					cfg->auth_mode = w65_parse_auth_mode(am, cfg->auth_mode);
+				}
+				char dm[96] = "";
+				if (extract_json_str(seg, "default_model", dm, sizeof(dm)) && dm[0]) {
+					snprintf(cfg->default_model, sizeof(cfg->default_model), "%s", dm);
+				}
+				char eh[512] = "";
+				if (extract_json_obj(seg, "extra_headers", eh, sizeof(eh)) && is_valid_json_object(eh, strlen(eh))) {
+					snprintf(cfg->extra_headers, sizeof(cfg->extra_headers), "%s", eh);
+				}
+			}
+		}
+		p = obj_end;
+	}
+}
+
+static bool w65_save_providers(void) {
+	char path[384], tpath[416];
+	w65_ensure_config_path("CSG_PROVIDERS_PATH", "providers.json", path, sizeof(path));
+	snprintf(tpath, sizeof(tpath), "%s.tmp", path);
+	int fd = open(tpath, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	if (fd < 0) return false;
+	static char out[32768];
+	size_t pos = 0u;
+	char edef[64];
+	json_escape_into(g_w65_active_default_provider, edef, sizeof(edef));
+	clamp_snprintf_pos(&pos, sizeof(out), snprintf(out, sizeof(out),
+		"{\"active_default\":\"%s\",\"providers\":[", edef));
+	for (size_t i = 0u; i < (size_t)CSG_PROVIDER_COUNT && pos + 1024u < sizeof(out); i++) {
+		const csg_provider_spec_t *sp = csg_provider_get((csg_provider_id_t)i);
+		const csg_w65_provider_cfg_t *cfg = &g_w65_providers[i];
+		if (!sp) continue;
+		char eslug[64], eurl[320], emod[144];
+		json_escape_into(sp->slug, eslug, sizeof(eslug));
+		json_escape_into(cfg->custom_base_url, eurl, sizeof(eurl));
+		json_escape_into(cfg->default_model, emod, sizeof(emod));
+		const char *eh = is_valid_json_object(cfg->extra_headers, strlen(cfg->extra_headers))
+		                 ? cfg->extra_headers : "{}";
+		clamp_snprintf_pos(&pos, sizeof(out), snprintf(
+			out + pos, sizeof(out) - pos,
+			"%s{\"slug\":\"%s\",\"enabled\":%s,\"custom_base_url\":\"%s\","
+			"\"auth_mode\":\"%s\",\"default_model\":\"%s\",\"extra_headers\":%s}",
+			i ? "," : "", eslug, cfg->enabled ? "true" : "false",
+			eurl, w65_auth_mode_name(cfg->auth_mode), emod, eh
+		));
+	}
+	if (pos + 4u < sizeof(out)) {
+		out[pos++] = ']';
+		out[pos++] = '}';
+		out[pos++] = '\n';
+		out[pos] = '\0';
+	}
+	ssize_t wr = write(fd, out, pos);
+	(void)fsync(fd);
+	close(fd);
+	if (wr != (ssize_t)pos) {
+		unlink(tpath);
+		return false;
+	}
+	if (rename(tpath, path) != 0) {
+		unlink(tpath);
+		return false;
+	}
+	return true;
+}
+
+static size_t w65_append_provider_json(csg_provider_id_t id, char *out, size_t cap) {
+	const csg_provider_spec_t *sp = csg_provider_get(id);
+	if (!sp || !out || cap == 0u) return 0u;
+	const csg_w65_provider_cfg_t *cfg = &g_w65_providers[id];
+	char eslug[64], ename[128], edefurl[320], ecusturl[320], emod[144];
+	json_escape_into(sp->slug, eslug, sizeof(eslug));
+	json_escape_into(sp->display_name, ename, sizeof(ename));
+	json_escape_into(sp->default_base_url, edefurl, sizeof(edefurl));
+	json_escape_into(cfg->custom_base_url, ecusturl, sizeof(ecusturl));
+	json_escape_into(cfg->default_model, emod, sizeof(emod));
+	const char *eh = is_valid_json_object(cfg->extra_headers, strlen(cfg->extra_headers))
+	                 ? cfg->extra_headers : "{}";
+	bool has_creds = w65_provider_has_credentials(id);
+	bool is_active = (strcmp(g_w65_active_default_provider, sp->slug) == 0);
+	size_t pos = 0u;
+	clamp_snprintf_pos(&pos, cap, snprintf(
+		out, cap,
+		"{\"id\":%d,\"slug\":\"%s\",\"display_name\":\"%s\",\"wire\":\"%s\","
+		"\"auth_mode\":\"%s\",\"oauth_flow\":\"%s\",\"default_base_url\":\"%s\","
+		"\"custom_base_url\":\"%s\",\"enabled\":%s,\"has_credentials\":%s,"
+		"\"models\":%s,\"default_model\":\"%s\",\"extra_headers\":%s,\"active_default\":%s}",
+		(int)sp->id, eslug, ename, w65_wire_name(sp->default_wire),
+		w65_auth_mode_name(cfg->auth_mode), w65_oauth_flow_name(sp->oauth.flow_kind),
+		edefurl, ecusturl, cfg->enabled ? "true" : "false",
+		has_creds ? "true" : "false", w65_default_models_json(id),
+		emod, eh, is_active ? "true" : "false"
+	));
+	return pos;
+}
+
+static void w65_render_providers_json(char *out, size_t cap) {
+	w65_load_providers();
+	size_t pos = 0u;
+	char edef[64];
+	json_escape_into(g_w65_active_default_provider, edef, sizeof(edef));
+	clamp_snprintf_pos(&pos, cap, snprintf(
+		out, cap,
+		"{\"ok\":true,\"active_default\":\"%s\",\"count\":%zu,\"providers\":[",
+		edef, csg_provider_count()
+	));
+	for (size_t i = 0u; i < (size_t)CSG_PROVIDER_COUNT && pos + 1536u < cap; i++) {
+		if (i > 0u && pos + 2u < cap) out[pos++] = ',';
+		pos += w65_append_provider_json((csg_provider_id_t)i, out + pos, cap - pos);
+	}
+	if (pos + 3u < cap) {
+		out[pos++] = ']';
+		out[pos++] = '}';
+		out[pos] = '\0';
+	}
+}
+
+static bool w65_extract_query_param(const char *qs, const char *key, char *out, size_t cap) {
+	if (!qs || !key || !out || cap == 0u) return false;
+	out[0] = '\0';
+	size_t klen = strlen(key);
+	const char *p = qs;
+	while (*p) {
+		if (strncmp(p, key, klen) == 0 && p[klen] == '=') {
+			p += klen + 1u;
+			size_t w = 0u;
+			while (*p && *p != '&' && w + 1u < cap) {
+				out[w++] = *p++;
+			}
+			out[w] = '\0';
+			return w > 0u;
+		}
+		const char *amp = strchr(p, '&');
+		if (!amp) break;
+		p = amp + 1;
+	}
+	return false;
+}
+
+static int w65_find_section_index(const char *id) {
+	if (!id || !id[0]) return -1;
+	for (size_t i = 0u; i < CSG_W65_SECTION_COUNT; i++) {
+		if (strcmp(k_w65_builtin_sections[i].id, id) == 0) return (int)i;
+	}
+	return -1;
+}
+
+static int w65_find_preset_index(const char *id) {
+	if (!id || !id[0]) return -1;
+	for (size_t i = 0u; i < CSG_W65_PRESET_COUNT; i++) {
+		if (strcmp(k_w65_builtin_presets[i].id, id) == 0) return (int)i;
+	}
+	return -1;
+}
+
+static void w65_reset_prompts_in_memory(void) {
+	snprintf(g_w65_active_preset, sizeof(g_w65_active_preset), "antigravity-gemini");
+	for (size_t i = 0u; i < CSG_W65_SECTION_COUNT; i++) {
+		snprintf(g_w65_section_text[i], sizeof(g_w65_section_text[i]),
+		         "%s", k_w65_builtin_sections[i].default_content);
+		g_w65_section_enabled[i] = true;
+	}
+	g_w65_custom_system_prompt[0] = '\0';
+	g_w65_append_prompt[0] = '\0';
+	memset(g_w65_provider_prompt_overrides, 0, sizeof(g_w65_provider_prompt_overrides));
+	memset(g_w65_conv_prompt_overrides, 0, sizeof(g_w65_conv_prompt_overrides));
+}
+
+static void w65_set_override_kv(csg_w65_prompt_override_kv_t *arr, const char *key, const char *val) {
+	if (!arr || !key || !key[0]) return;
+	for (size_t i = 0u; i < CSG_W65_MAX_OVERRIDES; i++) {
+		if (arr[i].used && strcmp(arr[i].key, key) == 0) {
+			if (!val || val[0] == '\0') {
+				arr[i].used = false;
+				arr[i].key[0] = '\0';
+				arr[i].value[0] = '\0';
+			} else {
+				snprintf(arr[i].value, sizeof(arr[i].value), "%s", val);
+			}
+			return;
+		}
+	}
+	if (!val || val[0] == '\0') return;
+	for (size_t i = 0u; i < CSG_W65_MAX_OVERRIDES; i++) {
+		if (!arr[i].used) {
+			arr[i].used = true;
+			snprintf(arr[i].key, sizeof(arr[i].key), "%.95s", key);
+			snprintf(arr[i].value, sizeof(arr[i].value), "%s", val);
+			return;
+		}
+	}
+}
+
+static const char *w65_get_override_kv(const csg_w65_prompt_override_kv_t *arr, const char *key) {
+	if (!arr || !key || !key[0]) return NULL;
+	for (size_t i = 0u; i < CSG_W65_MAX_OVERRIDES; i++) {
+		if (arr[i].used && strcmp(arr[i].key, key) == 0 && arr[i].value[0]) {
+			return arr[i].value;
+		}
+	}
+	return NULL;
+}
+
+static void w65_parse_override_map_obj(const char *obj_json, csg_w65_prompt_override_kv_t *arr) {
+	if (!obj_json || !arr) return;
+	const char *p = obj_json;
+	while (*p && *p != '{') p++;
+	if (*p != '{') return;
+	p++;
+	while (*p) {
+		while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r' || *p == ',') p++;
+		if (*p == '}' || *p == '\0') break;
+		if (*p != '"') break;
+		p++;
+		char key[96];
+		size_t kw = 0u;
+		while (*p && *p != '"') {
+			char c = *p++;
+			if (c == '\\' && *p) c = *p++;
+			if (kw + 1u < sizeof(key)) key[kw++] = c;
+		}
+		key[kw] = '\0';
+		if (*p == '"') p++;
+		while (*p == ' ' || *p == '\t' || *p == ':') p++;
+		if (*p != '"') break;
+		p++;
+		char val[2048];
+		size_t vw = 0u;
+		while (*p && *p != '"') {
+			char c = *p++;
+			if (c == '\\' && *p) {
+				char esc = *p++;
+				if (esc == 'n') c = '\n';
+				else if (esc == 'r') c = '\r';
+				else if (esc == 't') c = '\t';
+				else c = esc;
+			}
+			if (vw + 1u < sizeof(val)) val[vw++] = c;
+		}
+		val[vw] = '\0';
+		if (*p == '"') p++;
+		if (key[0]) w65_set_override_kv(arr, key, val);
+	}
+}
+
+static void w65_load_prompts(void) {
+	char path[384];
+	w65_ensure_config_path("CSG_PROMPTS_PATH", "prompts.json", path, sizeof(path));
+	if (strcmp(g_w65_prompts_loaded_path, path) == 0) return;
+	snprintf(g_w65_prompts_loaded_path, sizeof(g_w65_prompts_loaded_path), "%s", path);
+	w65_reset_prompts_in_memory();
+	FILE *f = fopen(path, "rb");
+	if (!f) return;
+	static char fbuf[65536];
+	size_t n = fread(fbuf, 1u, sizeof(fbuf) - 1u, f);
+	fclose(f);
+	fbuf[n] = '\0';
+	char preset[48] = "";
+	if (extract_json_str(fbuf, "active_preset", preset, sizeof(preset)) &&
+	    w65_find_preset_index(preset) >= 0) {
+		snprintf(g_w65_active_preset, sizeof(g_w65_active_preset), "%s", preset);
+	}
+	(void)extract_json_str(fbuf, "custom_system_prompt", g_w65_custom_system_prompt, sizeof(g_w65_custom_system_prompt));
+	(void)extract_json_str(fbuf, "append_prompt", g_w65_append_prompt, sizeof(g_w65_append_prompt));
+	static char map_buf[8192];
+	if (extract_json_obj(fbuf, "per_provider_overrides", map_buf, sizeof(map_buf))) {
+		w65_parse_override_map_obj(map_buf, g_w65_provider_prompt_overrides);
+	}
+	if (extract_json_obj(fbuf, "per_conversation_overrides", map_buf, sizeof(map_buf))) {
+		w65_parse_override_map_obj(map_buf, g_w65_conv_prompt_overrides);
+	}
+	const char *sec_arr = strstr(fbuf, "\"sections\"");
+	if (sec_arr) {
+		const char *p = sec_arr;
+		while ((p = strstr(p, "\"id\":\"")) != NULL) {
+			const char *obj_start = p;
+			while (obj_start > sec_arr && *obj_start != '{') obj_start--;
+			const char *obj_end = obj_start;
+			int depth = 0;
+			bool in_str = false;
+			while (*obj_end) {
+				char c = *obj_end++;
+				if (in_str) {
+					if (c == '\\' && *obj_end) obj_end++;
+					else if (c == '"') in_str = false;
+					continue;
+				}
+				if (c == '"') in_str = true;
+				else if (c == '{') depth++;
+				else if (c == '}') {
+					depth--;
+					if (depth == 0) break;
+				}
+			}
+			if (depth != 0) break;
+			static char seg[4096];
+			size_t sl = (size_t)(obj_end - obj_start);
+			if (sl >= sizeof(seg)) sl = sizeof(seg) - 1u;
+			memcpy(seg, obj_start, sl);
+			seg[sl] = '\0';
+			char sid[48] = "";
+			if (extract_json_str(seg, "id", sid, sizeof(sid))) {
+				int idx = w65_find_section_index(sid);
+				if (idx >= 0) {
+					(void)extract_json_bool_field(seg, "enabled", &g_w65_section_enabled[idx]);
+					char content[2048] = "";
+					if (extract_json_str(seg, "content", content, sizeof(content))) {
+						snprintf(g_w65_section_text[idx], sizeof(g_w65_section_text[idx]), "%s", content);
+					}
+				}
+			}
+			p = obj_end;
+		}
+	}
+}
+
+static size_t w65_append_override_map_json(const csg_w65_prompt_override_kv_t *arr, char *out, size_t cap) {
+	size_t pos = 0u;
+	if (cap < 3u) return 0u;
+	out[pos++] = '{';
+	bool first = true;
+	for (size_t i = 0u; i < CSG_W65_MAX_OVERRIDES && pos + 256u < cap; i++) {
+		if (!arr[i].used || !arr[i].key[0]) continue;
+		static char ek[160], ev[4096];
+		json_escape_into(arr[i].key, ek, sizeof(ek));
+		json_escape_into(arr[i].value, ev, sizeof(ev));
+		clamp_snprintf_pos(&pos, cap, snprintf(
+			out + pos, cap - pos, "%s\"%s\":\"%s\"", first ? "" : ",", ek, ev
+		));
+		first = false;
+	}
+	if (pos + 2u < cap) {
+		out[pos++] = '}';
+		out[pos] = '\0';
+	}
+	return pos;
+}
+
+static void w65_append_lit(char *out, size_t *pos, size_t cap, const char *lit) {
+	if (!out || !pos || !lit || cap == 0u) return;
+	size_t len = strlen(lit);
+	if (*pos + len + 1u > cap) return;
+	memcpy(out + *pos, lit, len);
+	*pos += len;
+	out[*pos] = '\0';
+}
+
+static bool w65_save_prompts(void) {
+	char path[384], tpath[416];
+	w65_ensure_config_path("CSG_PROMPTS_PATH", "prompts.json", path, sizeof(path));
+	snprintf(tpath, sizeof(tpath), "%s.tmp", path);
+	int fd = open(tpath, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	if (fd < 0) return false;
+	static char out[65536];
+	static char ecust[8192], eapp[4096], econtent[4096];
+	char epreset[64];
+	json_escape_into(g_w65_active_preset, epreset, sizeof(epreset));
+	json_escape_into(g_w65_custom_system_prompt, ecust, sizeof(ecust));
+	json_escape_into(g_w65_append_prompt, eapp, sizeof(eapp));
+	size_t pos = 0u;
+	clamp_snprintf_pos(&pos, sizeof(out), snprintf(
+		out, sizeof(out),
+		"{\"active_preset\":\"%s\",\"custom_system_prompt\":\"%s\","
+		"\"append_prompt\":\"%s\",\"sections\":[",
+		epreset, ecust, eapp
+	));
+	for (size_t i = 0u; i < CSG_W65_SECTION_COUNT && pos + 4096u < sizeof(out); i++) {
+		json_escape_into(g_w65_section_text[i], econtent, sizeof(econtent));
+		clamp_snprintf_pos(&pos, sizeof(out), snprintf(
+			out + pos, sizeof(out) - pos,
+			"%s{\"id\":\"%s\",\"enabled\":%s,\"content\":\"%s\"}",
+			i ? "," : "", k_w65_builtin_sections[i].id,
+			g_w65_section_enabled[i] ? "true" : "false", econtent
+		));
+	}
+	w65_append_lit(out, &pos, sizeof(out), "],\"per_provider_overrides\":");
+	pos += w65_append_override_map_json(g_w65_provider_prompt_overrides, out + pos, sizeof(out) - pos);
+	w65_append_lit(out, &pos, sizeof(out), ",\"per_conversation_overrides\":");
+	pos += w65_append_override_map_json(g_w65_conv_prompt_overrides, out + pos, sizeof(out) - pos);
+	if (pos + 3u < sizeof(out)) {
+		out[pos++] = '}';
+		out[pos++] = '\n';
+		out[pos] = '\0';
+	}
+	ssize_t wr = write(fd, out, pos);
+	(void)fsync(fd);
+	close(fd);
+	if (wr != (ssize_t)pos) {
+		unlink(tpath);
+		return false;
+	}
+	if (rename(tpath, path) != 0) {
+		unlink(tpath);
+		return false;
+	}
+	return true;
+}
+
+static size_t w65_resolve_effective_system_prompt(
+	const char *provider_slug,
+	const char *conv_id,
+	char *out,
+	size_t cap
+) {
+	w65_load_prompts();
+	if (!out || cap == 0u) return 0u;
+	out[0] = '\0';
+	size_t pos = 0u;
+	const char *conv_ov = w65_get_override_kv(g_w65_conv_prompt_overrides, conv_id);
+	const char *prov_ov = w65_get_override_kv(g_w65_provider_prompt_overrides, provider_slug);
+	if (conv_ov && conv_ov[0]) {
+		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "%s", conv_ov));
+	} else if (prov_ov && prov_ov[0]) {
+		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "%s", prov_ov));
+	} else if (g_w65_custom_system_prompt[0] != '\0') {
+		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "%s", g_w65_custom_system_prompt));
+	} else {
+		for (size_t i = 0u; i < CSG_W65_SECTION_COUNT && pos + 128u < cap; i++) {
+			if (!g_w65_section_enabled[i] || g_w65_section_text[i][0] == '\0') continue;
+			clamp_snprintf_pos(&pos, cap, snprintf(
+				out + pos, cap - pos, "%s<%s>\n%s\n</%s>",
+				pos > 0u ? "\n\n" : "",
+				k_w65_builtin_sections[i].id,
+				g_w65_section_text[i],
+				k_w65_builtin_sections[i].id
+			));
+		}
+	}
+	if (g_w65_append_prompt[0] != '\0' && pos + 32u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(
+			out + pos, cap - pos, "%s%s", pos > 0u ? "\n\n" : "", g_w65_append_prompt
+		));
+	}
+	return pos;
+}
+
+static void w65_render_prompts_json(const char *provider_slug, const char *conv_id, char *out, size_t cap) {
+	w65_load_prompts();
+	static char eff[16384];
+	static char eeff[24576];
+	static char ecust[8192], eapp[4096], econtent[4096], edefault[4096];
+	char epreset[64];
+	w65_resolve_effective_system_prompt(provider_slug, conv_id, eff, sizeof(eff));
+	json_escape_into(g_w65_active_preset, epreset, sizeof(epreset));
+	json_escape_into(g_w65_custom_system_prompt, ecust, sizeof(ecust));
+	json_escape_into(g_w65_append_prompt, eapp, sizeof(eapp));
+	json_escape_into(eff, eeff, sizeof(eeff));
+	size_t pos = 0u;
+	clamp_snprintf_pos(&pos, cap, snprintf(
+		out, cap,
+		"{\"ok\":true,\"active_preset\":\"%s\",\"presets\":[",
+		epreset
+	));
+	for (size_t i = 0u; i < CSG_W65_PRESET_COUNT && pos + 512u < cap; i++) {
+		char ename[128], edesc[256];
+		json_escape_into(k_w65_builtin_presets[i].name, ename, sizeof(ename));
+		json_escape_into(k_w65_builtin_presets[i].description, edesc, sizeof(edesc));
+		clamp_snprintf_pos(&pos, cap, snprintf(
+			out + pos, cap - pos,
+			"%s{\"id\":\"%s\",\"name\":\"%s\",\"description\":\"%s\",\"builtin\":true}",
+			i ? "," : "", k_w65_builtin_presets[i].id, ename, edesc
+		));
+	}
+	w65_append_lit(out, &pos, cap, "],\"sections\":[");
+	for (size_t i = 0u; i < CSG_W65_SECTION_COUNT && pos + 8192u < cap; i++) {
+		bool customized = (strcmp(g_w65_section_text[i], k_w65_builtin_sections[i].default_content) != 0);
+		json_escape_into(g_w65_section_text[i], econtent, sizeof(econtent));
+		json_escape_into(k_w65_builtin_sections[i].default_content, edefault, sizeof(edefault));
+		clamp_snprintf_pos(&pos, cap, snprintf(
+			out + pos, cap - pos,
+			"%s{\"id\":\"%s\",\"title\":\"%s\",\"enabled\":%s,\"customized\":%s,"
+			"\"content\":\"%s\",\"default_content\":\"%s\"}",
+			i ? "," : "",
+			k_w65_builtin_sections[i].id,
+			k_w65_builtin_sections[i].title,
+			g_w65_section_enabled[i] ? "true" : "false",
+			customized ? "true" : "false",
+			econtent, edefault
+		));
+	}
+	w65_append_lit(out, &pos, cap, "],\"custom_system_prompt\":\"");
+	w65_append_lit(out, &pos, cap, ecust);
+	w65_append_lit(out, &pos, cap, "\",\"append_prompt\":\"");
+	w65_append_lit(out, &pos, cap, eapp);
+	w65_append_lit(out, &pos, cap, "\",\"per_provider_overrides\":");
+	pos += w65_append_override_map_json(g_w65_provider_prompt_overrides, out + pos, cap - pos);
+	w65_append_lit(out, &pos, cap, ",\"per_conversation_overrides\":");
+	pos += w65_append_override_map_json(g_w65_conv_prompt_overrides, out + pos, cap - pos);
+	w65_append_lit(out, &pos, cap, ",\"effective_preview\":\"");
+	w65_append_lit(out, &pos, cap, eeff);
+	w65_append_lit(out, &pos, cap, "\"}");
+}
+
 static void handle_client_fd_locked(int cfd, const char *method, const char *raw_path, const char *query_str, const char *body, size_t body_len, bool is_mutating) {
 	csg_mcp_client_t *mcp_ptr = &g_main_mcp;
 	csg_orch_rpc_ctx_t *rpc_ptr = &g_main_rpc_ctx;
@@ -8061,19 +8935,28 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "POST") == 0 &&
 		           (strcmp(raw_path, "/api/messages/send") == 0 || strcmp(raw_path, "/api/conversations/send") == 0)) {
-			char conv_id[64] = "", text[512] = "", model[64] = "";
+			char conv_id[64] = "", text[512] = "", model[64] = "", provider_slug[48] = "";
 			extract_json_str(body, "conversation_id", conv_id, sizeof(conv_id));
 			if (conv_id[0] == '\0') snprintf(conv_id, sizeof(conv_id), "active");
 			if (!extract_json_str(body, "text", text, sizeof(text))) {
 				extract_json_str(body, "message", text, sizeof(text));
 			}
 			extract_json_str(body, "model", model, sizeof(model));
+			extract_json_str(body, "provider", provider_slug, sizeof(provider_slug));
+			w65_load_providers();
+			if (provider_slug[0] == '\0') {
+				snprintf(provider_slug, sizeof(provider_slug), "%s", g_w65_active_default_provider);
+			}
 			if (text[0] == '\0') {
 				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_message_text\"}");
 			} else if (is_bare_goal_command(text)) {
 				cancel_goal_idempotent_json(NULL, now_ms, out_buf, sizeof(out_buf));
 				send_json(cfd, 200, "OK", out_buf);
 			} else {
+				static char eff_sys_prompt[16384];
+				size_t sys_len = w65_resolve_effective_system_prompt(
+					provider_slug, conv_id, eff_sys_prompt, sizeof(eff_sys_prompt)
+				);
 				uint8_t pb_req[320];
 				size_t pb_len = encode_send_user_msg_pb(pb_req, sizeof(pb_req), conv_id, text);
 				size_t rlen = 0u;
@@ -8084,18 +8967,21 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 				);
 				char mid[25];
 				gen_hex_token(mid, 12u);
-				char ecid[96], emod[96];
+				char ecid[96], emod[96], eprov[64], epreset[64];
 				json_escape_into(conv_id, ecid, sizeof(ecid));
 				json_escape_into(model, emod, sizeof(emod));
+				json_escape_into(provider_slug, eprov, sizeof(eprov));
+				json_escape_into(g_w65_active_preset, epreset, sizeof(epreset));
 				uint32_t mcnt = count_cross_mentions(text);
 				snprintf(out_buf, sizeof(out_buf),
 				         "{\"ok\":%s,\"message_id\":\"%s\",\"conversation_id\":\"%s\","
-				         "\"model\":\"%s\",\"transport\":\"connectrpc\","
+				         "\"model\":\"%s\",\"provider\":\"%s\",\"active_preset\":\"%s\","
+				         "\"system_prompt_chars\":%zu,\"transport\":\"connectrpc\","
 				         "\"rpc\":\"SendUserCascadeMessage\",\"rpc_status\":%d,"
 				         "\"response_bytes\":%zu,\"turns_completed\":%u,"
 				         "\"mentions_detected\":%u}",
 				         (st == CSG_CONNECT_OK) ? "true" : "false",
-				         mid, ecid, emod, (int)st, rlen,
+				         mid, ecid, emod, eprov, epreset, sys_len, (int)st, rlen,
 				         orch_srv.turns_completed, mcnt);
 				send_json(cfd, (st == CSG_CONNECT_OK) ? 200 : 502,
 				          (st == CSG_CONNECT_OK) ? "OK" : "Bad Gateway", out_buf);
@@ -9349,6 +10235,303 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					         epid);
 					send_json(cfd, 200, "OK", out_buf);
 				}
+			}
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/providers") == 0) {
+			w65_render_providers_json(out_buf, sizeof(out_buf));
+			send_json(cfd, 200, "OK", out_buf);
+		} else if (strcmp(method, "POST") == 0 &&
+		           strncmp(raw_path, "/api/providers/", 15u) == 0 &&
+		           strlen(raw_path) > 20u &&
+		           strcmp(raw_path + strlen(raw_path) - 5u, "/test") == 0) {
+			w65_load_providers();
+			char slug[48] = "";
+			size_t slen = strlen(raw_path) - 15u - 5u;
+			if (slen >= sizeof(slug)) slen = sizeof(slug) - 1u;
+			memcpy(slug, raw_path + 15u, slen);
+			slug[slen] = '\0';
+			const csg_provider_spec_t *sp = csg_provider_find_by_slug(slug);
+			if (!sp) {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"unknown_provider\"}");
+			} else {
+				struct timespec t0, t1;
+				clock_gettime(CLOCK_MONOTONIC, &t0);
+				csg_w65_provider_cfg_t *cfg = &g_w65_providers[sp->id];
+				bool has_creds = w65_provider_has_credentials(sp->id);
+				char tok[CSG_CRED_TOKEN_LEN];
+				tok[0] = '\0';
+				int64_t now_s = (int64_t)(now_epoch_ms() / 1000ULL);
+				if (csg_cred_get_active_token(&g_w65_cred_store, sp->id, "default", "csg-local-daemon", now_s, tok, sizeof(tok)) != CSG_CRED_OK) {
+					snprintf(tok, sizeof(tok), "csg-dry-check-token");
+				}
+				csg_request_ctx_t rctx;
+				memset(&rctx, 0, sizeof(rctx));
+				rctx.is_stream = true;
+				rctx.auth_mode = cfg->auth_mode;
+				rctx.model_id = cfg->default_model[0] ? cfg->default_model : w65_default_model_for_provider(sp->id);
+				rctx.base_url_override = cfg->custom_base_url[0] ? cfg->custom_base_url : NULL;
+				if (cfg->auth_mode == CSG_AUTH_API_KEY) {
+					rctx.api_key = tok;
+				} else {
+					rctx.access_token = tok;
+					rctx.api_key = tok;
+				}
+				csg_built_request_t built;
+				int brc = csg_build_request(sp->id, &rctx, &built);
+				csg_secure_zero(tok, sizeof(tok));
+				csg_secure_zero(&built.headers, sizeof(built.headers));
+				clock_gettime(CLOCK_MONOTONIC, &t1);
+				double lat_ms = (double)(t1.tv_sec - t0.tv_sec) * 1000.0 +
+				                (double)(t1.tv_nsec - t0.tv_nsec) / 1000000.0;
+				char eslug[64], eurl[384];
+				json_escape_into(sp->slug, eslug, sizeof(eslug));
+				json_escape_into(brc == 0 ? built.url : sp->default_base_url, eurl, sizeof(eurl));
+				bool ok = (brc == 0 && built.url[0] != '\0');
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":%s,\"slug\":\"%s\",\"url\":\"%s\","
+				         "\"has_credentials\":%s,\"latency_ms\":%.3f,"
+				         "\"status\":%d,\"error\":\"%s\"}",
+				         ok ? "true" : "false", eslug, eurl,
+				         has_creds ? "true" : "false", lat_ms,
+				         ok ? 200 : 422,
+				         ok ? "" : "request_builder_failed");
+				send_json(cfd, ok ? 200 : 422, ok ? "OK" : "Unprocessable Entity", out_buf);
+			}
+		} else if ((strcmp(method, "PUT") == 0 || strcmp(method, "POST") == 0) &&
+		           strncmp(raw_path, "/api/providers/", 15u) == 0 &&
+		           raw_path[15] != '\0' && strchr(raw_path + 15, '/') == NULL) {
+			w65_load_providers();
+			const char *slug = raw_path + 15;
+			const csg_provider_spec_t *sp = csg_provider_find_by_slug(slug);
+			if (!sp) {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"unknown_provider\"}");
+			} else {
+				csg_w65_provider_cfg_t *cfg = &g_w65_providers[sp->id];
+				bool ok_url = true;
+				char new_url[256] = "";
+				if (extract_json_str(body, "base_url", new_url, sizeof(new_url)) ||
+				    extract_json_str(body, "custom_base_url", new_url, sizeof(new_url))) {
+					if (!w65_is_safe_base_url(new_url)) {
+						ok_url = false;
+					} else {
+						snprintf(cfg->custom_base_url, sizeof(cfg->custom_base_url), "%s", new_url);
+					}
+				}
+				if (!ok_url) {
+					send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_base_url\"}");
+				} else {
+					bool en_val = cfg->enabled;
+					if (extract_json_bool_field(body, "enabled", &en_val)) {
+						cfg->enabled = en_val;
+					}
+					char am[32] = "";
+					if (extract_json_str(body, "auth_mode", am, sizeof(am))) {
+						cfg->auth_mode = w65_parse_auth_mode(am, cfg->auth_mode);
+					}
+					char dm[96] = "";
+					if (extract_json_str(body, "default_model", dm, sizeof(dm))) {
+						snprintf(cfg->default_model, sizeof(cfg->default_model), "%s", dm);
+					}
+					if (strstr(body, "\"extra_headers\"") != NULL) {
+						char eh[512] = "";
+						if (extract_json_obj(body, "extra_headers", eh, sizeof(eh)) &&
+						    is_valid_json_object(eh, strlen(eh))) {
+							snprintf(cfg->extra_headers, sizeof(cfg->extra_headers), "%s", eh);
+						}
+					}
+					bool make_def = false;
+					if (extract_json_bool_field(body, "active_default", &make_def) && make_def) {
+						snprintf(g_w65_active_default_provider, sizeof(g_w65_active_default_provider), "%s", sp->slug);
+					}
+					bool clear_cred = false;
+					if (extract_json_bool_field(body, "clear_credentials", &clear_cred) && clear_cred) {
+						w65_ensure_cred_store();
+						for (size_t si = 0u; si < CSG_CRED_MAX_SLOTS; si++) {
+							if (g_w65_cred_store.slots[si].in_use &&
+							    g_w65_cred_store.slots[si].provider == sp->id) {
+								csg_secure_zero(g_w65_cred_store.slots[si].access_token,
+								                sizeof(g_w65_cred_store.slots[si].access_token));
+								g_w65_cred_store.slots[si].revoked = true;
+								g_w65_cred_store.slots[si].in_use = false;
+							}
+						}
+					}
+					char api_key[CSG_CRED_TOKEN_LEN];
+					api_key[0] = '\0';
+					if (extract_json_str(body, "api_key", api_key, sizeof(api_key)) && api_key[0] != '\0') {
+						w65_ensure_cred_store();
+						(void)csg_cred_put_token(
+							&g_w65_cred_store, sp->id, "default", "csg-local-daemon",
+							api_key, NULL, "api", (int64_t)(now_epoch_ms() / 1000ULL), 365LL * 86400LL
+						);
+					}
+					csg_secure_zero(api_key, sizeof(api_key));
+					(void)w65_save_providers();
+					size_t pos = 0u;
+					clamp_snprintf_pos(&pos, sizeof(out_buf), snprintf(out_buf, sizeof(out_buf), "{\"ok\":true,\"provider\":"));
+					pos += w65_append_provider_json(sp->id, out_buf + pos, sizeof(out_buf) - pos);
+					if (pos + 2u < sizeof(out_buf)) {
+						out_buf[pos++] = '}';
+						out_buf[pos] = '\0';
+					}
+					send_json(cfd, 200, "OK", out_buf);
+				}
+			}
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/prompts") == 0) {
+			char qprov[48] = "", qconv[64] = "";
+			(void)w65_extract_query_param(query_str, "provider", qprov, sizeof(qprov));
+			(void)w65_extract_query_param(query_str, "conversation_id", qconv, sizeof(qconv));
+			w65_render_prompts_json(qprov, qconv, out_buf, sizeof(out_buf));
+			send_json(cfd, 200, "OK", out_buf);
+		} else if ((strcmp(method, "PUT") == 0 || strcmp(method, "POST") == 0) &&
+		           strcmp(raw_path, "/api/prompts") == 0) {
+			w65_load_prompts();
+			char preset[48] = "";
+			if (extract_json_str(body, "active_preset", preset, sizeof(preset))) {
+				int pi = w65_find_preset_index(preset);
+				if (pi >= 0) {
+					snprintf(g_w65_active_preset, sizeof(g_w65_active_preset), "%s", preset);
+					if (strstr(body, "\"apply_preset_mask\":true") != NULL) {
+						uint32_t mask = k_w65_builtin_presets[pi].default_section_mask;
+						for (size_t i = 0u; i < CSG_W65_SECTION_COUNT; i++) {
+							g_w65_section_enabled[i] = ((mask & (1u << i)) != 0u);
+						}
+					}
+				}
+			}
+			char sid[48] = "";
+			if (extract_json_str(body, "section_id", sid, sizeof(sid))) {
+				int idx = w65_find_section_index(sid);
+				if (idx >= 0) {
+					char content[2048] = "";
+					if (extract_json_str(body, "content", content, sizeof(content))) {
+						snprintf(g_w65_section_text[idx], sizeof(g_w65_section_text[idx]), "%s", content);
+					}
+					bool en = g_w65_section_enabled[idx];
+					if (extract_json_bool_field(body, "enabled", &en)) {
+						g_w65_section_enabled[idx] = en;
+					}
+				}
+			}
+			const char *sec_arr = strstr(body, "\"sections\"");
+			if (sec_arr) {
+				const char *p = sec_arr;
+				while ((p = strstr(p, "\"id\":\"")) != NULL) {
+					const char *obj_start = p;
+					while (obj_start > sec_arr && *obj_start != '{') obj_start--;
+					const char *obj_end = obj_start;
+					int depth = 0;
+					bool in_str = false;
+					while (*obj_end) {
+						char c = *obj_end++;
+						if (in_str) {
+							if (c == '\\' && *obj_end) obj_end++;
+							else if (c == '"') in_str = false;
+							continue;
+						}
+						if (c == '"') in_str = true;
+						else if (c == '{') depth++;
+						else if (c == '}') {
+							depth--;
+							if (depth == 0) break;
+						}
+					}
+					if (depth != 0) break;
+					static char seg[4096];
+					size_t sl = (size_t)(obj_end - obj_start);
+					if (sl >= sizeof(seg)) sl = sizeof(seg) - 1u;
+					memcpy(seg, obj_start, sl);
+					seg[sl] = '\0';
+					char item_id[48] = "";
+					if (extract_json_str(seg, "id", item_id, sizeof(item_id))) {
+						int idx = w65_find_section_index(item_id);
+						if (idx >= 0) {
+							(void)extract_json_bool_field(seg, "enabled", &g_w65_section_enabled[idx]);
+							char content[2048] = "";
+							if (extract_json_str(seg, "content", content, sizeof(content))) {
+								snprintf(g_w65_section_text[idx], sizeof(g_w65_section_text[idx]), "%s", content);
+							}
+						}
+					}
+					p = obj_end;
+				}
+			}
+			if (strstr(body, "\"custom_system_prompt\"") != NULL) {
+				char cust[4096] = "";
+				if (extract_json_str(body, "custom_system_prompt", cust, sizeof(cust))) {
+					snprintf(g_w65_custom_system_prompt, sizeof(g_w65_custom_system_prompt), "%s", cust);
+				}
+			}
+			if (strstr(body, "\"append_prompt\"") != NULL) {
+				char app[2048] = "";
+				if (extract_json_str(body, "append_prompt", app, sizeof(app))) {
+					snprintf(g_w65_append_prompt, sizeof(g_w65_append_prompt), "%s", app);
+				}
+			}
+			if (strstr(body, "\"per_provider_overrides\"") != NULL) {
+				static char map_buf[8192];
+				if (extract_json_obj(body, "per_provider_overrides", map_buf, sizeof(map_buf))) {
+					w65_parse_override_map_obj(map_buf, g_w65_provider_prompt_overrides);
+				}
+			}
+			if (strstr(body, "\"per_conversation_overrides\"") != NULL) {
+				static char map_buf[8192];
+				if (extract_json_obj(body, "per_conversation_overrides", map_buf, sizeof(map_buf))) {
+					w65_parse_override_map_obj(map_buf, g_w65_conv_prompt_overrides);
+				}
+			}
+			char po_slug[48] = "", po_val[2048] = "";
+			if (extract_json_str(body, "provider_override_slug", po_slug, sizeof(po_slug)) && po_slug[0]) {
+				(void)extract_json_str(body, "provider_override_prompt", po_val, sizeof(po_val));
+				w65_set_override_kv(g_w65_provider_prompt_overrides, po_slug, po_val);
+			}
+			char co_id[64] = "", co_val[2048] = "";
+			if (extract_json_str(body, "conversation_override_id", co_id, sizeof(co_id)) && co_id[0]) {
+				(void)extract_json_str(body, "conversation_override_prompt", co_val, sizeof(co_val));
+				w65_set_override_kv(g_w65_conv_prompt_overrides, co_id, co_val);
+			}
+			(void)w65_save_prompts();
+			w65_render_prompts_json("", "", out_buf, sizeof(out_buf));
+			send_json(cfd, 200, "OK", out_buf);
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/prompts/reset") == 0) {
+			w65_load_prompts();
+			char sid[48] = "", preset[48] = "";
+			bool has_sid = extract_json_str(body, "section_id", sid, sizeof(sid)) && sid[0] != '\0';
+			bool has_preset = extract_json_str(body, "preset", preset, sizeof(preset)) && preset[0] != '\0';
+			if (has_sid) {
+				int idx = w65_find_section_index(sid);
+				if (idx < 0) {
+					send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"unknown_section\"}");
+				} else {
+					snprintf(g_w65_section_text[idx], sizeof(g_w65_section_text[idx]),
+					         "%s", k_w65_builtin_sections[idx].default_content);
+					g_w65_section_enabled[idx] = true;
+					(void)w65_save_prompts();
+					w65_render_prompts_json("", "", out_buf, sizeof(out_buf));
+					send_json(cfd, 200, "OK", out_buf);
+				}
+			} else if (has_preset) {
+				int pi = w65_find_preset_index(preset);
+				if (pi < 0) {
+					send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"unknown_preset\"}");
+				} else {
+					snprintf(g_w65_active_preset, sizeof(g_w65_active_preset), "%s", preset);
+					uint32_t mask = k_w65_builtin_presets[pi].default_section_mask;
+					for (size_t i = 0u; i < CSG_W65_SECTION_COUNT; i++) {
+						snprintf(g_w65_section_text[i], sizeof(g_w65_section_text[i]),
+						         "%s", k_w65_builtin_sections[i].default_content);
+						g_w65_section_enabled[i] = ((mask & (1u << i)) != 0u);
+					}
+					g_w65_custom_system_prompt[0] = '\0';
+					g_w65_append_prompt[0] = '\0';
+					(void)w65_save_prompts();
+					w65_render_prompts_json("", "", out_buf, sizeof(out_buf));
+					send_json(cfd, 200, "OK", out_buf);
+				}
+			} else {
+				w65_reset_prompts_in_memory();
+				(void)w65_save_prompts();
+				w65_render_prompts_json("", "", out_buf, sizeof(out_buf));
+				send_json(cfd, 200, "OK", out_buf);
 			}
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/mcp/holywisp/tools") == 0) {
 			size_t pos = (size_t)snprintf(
