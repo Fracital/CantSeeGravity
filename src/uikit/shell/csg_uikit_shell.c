@@ -739,7 +739,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		147u, 143u, "button", "model-selector-trigger",
 		"", "",
-		696.50f, 922.00f, 227.88f, 28.00f, 0, 0
+		696.50f, 922.00f, 226.73f, 28.00f, 0, 0
 	},
 	{
 		148u, 147u, "span", "model-selector-trigger-label",

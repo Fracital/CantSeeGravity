@@ -120,13 +120,19 @@ body,
   color: var(--foreground);
   font-family: var(--font-sans);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 350;
   line-height: 20px;
   overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
 }
 
-body[data-font-loaded="google-sans-flex"] {
+body[data-font-loaded="google-sans-flex"],
+body[data-font-loaded="google-sans-flex"] #root {
+  font-weight: 350;
+}
+
+#agy-browser-tabstrip {
+  font-family: var(--font-sans) !important;
   font-weight: 350;
 }
 
@@ -439,14 +445,14 @@ html.agy-custom-theme-active [data-testid="sidebar-add-project-button"] > svg {
 
 html.agy-custom-theme-active #projects-section-header,
 html.agy-custom-theme-active #conversations-section-header {
-  color: #87888f !important;
+  color: var(--agy-theme-fg-muted, #cbc9bb) !important;
 }
 
 html.agy-bg-active.agy-bg-glass #sidebar-pane {
   --border: rgba(255, 255, 255, 0.05);
-  background: color-mix(in srgb, #0c1f17 48%, transparent) !important;
-  backdrop-filter: blur(18px) saturate(1.3) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(1.3) !important;
+  background: color-mix(in srgb, var(--agy-theme-bg, #0c1f17) 42%, transparent) !important;
+  backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
+  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 10px), 12px)) !important;
   border-right: none !important;
   box-shadow: none !important;
 }

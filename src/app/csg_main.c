@@ -15,6 +15,7 @@
 
 #if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(CSG_WASM)
 #include "app/csg_boot_snapshot.h"
+#include <sys/stat.h>
 #define CSG_HAVE_BOOT_SNAPSHOT 1
 #else
 #define CSG_HAVE_BOOT_SNAPSHOT 0
@@ -62,6 +63,7 @@ int main(int argc, char **argv) {
         return 0;
     }
 
+    bool snap_exists = false;
     bool snap_hit = false;
     size_t snap_len = 0u;
 #if CSG_HAVE_BOOT_SNAPSHOT
@@ -73,6 +75,8 @@ int main(int argc, char **argv) {
         (void)csg_boot_default_snapshot_path(snap_path, sizeof(snap_path));
     }
     if (snap_path[0]) {
+        struct stat st;
+        snap_exists = (stat(snap_path, &st) == 0);
         snap_hit = csg_boot_load_snapshot_sync(
             snap_path, g_snapshot_buf, sizeof(g_snapshot_buf), &snap_len);
     }
@@ -89,22 +93,30 @@ int main(int argc, char **argv) {
     }
 
     bool rendered = csg_ide_tick(&ide, 0.016f);
+    bool snapshot_ok = (!snap_exists || snap_hit);
+    bool health_ok = rendered && (ide.dom_count > 0u) && snapshot_ok;
 
     if (want_health) {
-        printf("{\"ok\":true,\"version\":\"%s\",\"dom_nodes\":%u,\"rendered\":%s,"
-               "\"snapshot_hit\":%s,\"snapshot_bytes\":%zu,\"heap_allocs\":0}\n",
+        printf("{\"ok\":%s,\"version\":\"%s\",\"dom_nodes\":%u,\"rendered\":%s,"
+               "\"snapshot_exists\":%s,\"snapshot_hit\":%s,\"snapshot_ok\":%s,"
+               "\"snapshot_bytes\":%zu,\"heap_allocs\":0}\n",
+               health_ok ? "true" : "false",
                CSG_APP_VERSION,
                (unsigned)ide.dom_count,
                rendered ? "true" : "false",
+               snap_exists ? "true" : "false",
                snap_hit ? "true" : "false",
+               snapshot_ok ? "true" : "false",
                snap_len);
-    } else {
-        printf("cantseegravity %s ready (dom_nodes=%u snapshot_hit=%d snapshot_bytes=%zu)\n",
-               CSG_APP_VERSION,
-               (unsigned)ide.dom_count,
-               snap_hit ? 1 : 0,
-               snap_len);
+        csg_ide_destroy(&ide);
+        return health_ok ? 0 : 1;
     }
+
+    printf("cantseegravity %s ready (dom_nodes=%u snapshot_hit=%d snapshot_bytes=%zu)\n",
+           CSG_APP_VERSION,
+           (unsigned)ide.dom_count,
+           snap_hit ? 1 : 0,
+           snap_len);
 
     csg_ide_destroy(&ide);
     return 0;

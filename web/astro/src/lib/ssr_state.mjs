@@ -482,32 +482,41 @@ export function renderProjectsHtml(projects) {
       return (
         `<div data-testid="project-row-sidebar" data-project-name="${name}" data-ssr="1" ` +
         `class="relative w-full select-none cursor-pointer flex flex-row justify-between rounded-[7px] agy-sidebar-row group px-2 py-1.5 items-center hover:bg-sidebar-muted">` +
-        `<div class="relative flex gap-2 grow min-w-0 items-center">${folderSvg}<span class="truncate text-[13px]">${name}</span></div>` +
+        `<div class="relative flex gap-2 grow min-w-0 items-center">${folderSvg}<span class="truncate text-[14px] font-[350]">${name}</span></div>` +
         `</div>`
       );
     })
     .join("");
 }
 
+const SENTINEL_PROJECT_ID_RE = /^(?:outside-of-project|default-cli-project|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
+function isUngroupedConversation(c) {
+  if (!c || c.pinned === true || c.archived === true) return false;
+  const proj = String(c.project || "").trim();
+  const ws = String(c.workspace || "").trim();
+  if (proj && !SENTINEL_PROJECT_ID_RE.test(proj)) return false;
+  if (ws) return false;
+  const pid = String(c.project_id || "").trim();
+  return !pid || SENTINEL_PROJECT_ID_RE.test(pid);
+}
+
 export function renderConversationsHtml(conversations, activeConvId = "") {
   if (!Array.isArray(conversations) || conversations.length === 0) return "";
-  const nonProject = conversations.filter((c) => {
-    if (!c || c.pinned === true) return false;
-    const proj = String(c.project || "").trim();
-    const ws = String(c.workspace || "").trim();
-    return !proj && !ws;
-  });
+  const nonProject = conversations
+    .filter(isUngroupedConversation)
+    .sort((a, b) => pinnedRecencyMs(b) - pinnedRecencyMs(a));
   if (nonProject.length === 0) return "";
   return nonProject
     .map((c) => {
       const id = escapeHtml(c.id || "");
       const title = escapeHtml(c.title || c.id || "Conversation");
-      const age = escapeHtml(formatRelativeAge(c.updated_at || c.last_modified_time));
+      const age = escapeHtml(formatRelativeAge(c.updated_at || c.last_modified_time || c.last_user_view_time));
       const activeCls = activeConvId && c.id === activeConvId ? " bg-sidebar-muted" : "";
       return (
         `<div data-testid="conversation-row-sidebar" data-conv-id="${id}" data-ssr="1" ` +
         `class="relative w-full select-none cursor-pointer flex flex-row justify-between rounded-[7px] agy-sidebar-row group px-2 py-1.5 items-center hover:bg-sidebar-muted${activeCls}">` +
-        `<div class="relative flex gap-2 grow min-w-0 items-center"><span class="truncate text-[13px]">${title}</span></div>` +
+        `<div class="relative flex gap-2 grow min-w-0 items-center"><span class="truncate text-[14px] font-[350]">${title}</span></div>` +
         (age
           ? `<div class="relative flex items-center shrink-0 ml-2 text-[11px] text-muted-foreground">${age}</div>`
           : "") +
@@ -526,49 +535,61 @@ function sanitizeSsrHref(rawUrl) {
   return "";
 }
 
+function applySsrInlineEmphasis(s) {
+  let out = s;
+  out = out.replace(/\*\*\*([^*]+?)\*\*\*/g, "<strong><em>$1</em></strong>");
+  out = out.replace(/\*\*([^*]+?)\*\*/g, "<strong>$1</strong>");
+  out = out.replace(/~~([^~]+?)~~/g, "<del>$1</del>");
+  out = out.replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\*)/g, "$1<em>$2</em>");
+  return out;
+}
+
 function renderSsrInlineMarkdown(raw) {
   let out = escapeHtml(String(raw || ""));
-  const codeSlots = [];
+  const htmlSlots = [];
+  const stashHtml = (snippet) => {
+    const idx = htmlSlots.length;
+    htmlSlots.push(snippet);
+    return `\x00SLOT${idx}\x00`;
+  };
   /* Protect backtick inline code spans first so bold/italic/links never corrupt code */
-  out = out.replace(/(`+)([^`]+?)\1/g, (_, _ticks, inner) => {
-    const idx = codeSlots.length;
-    codeSlots.push(`<code class="csg-inline-code">${inner.trim()}</code>`);
-    return `\x00CODE${idx}\x00`;
-  });
-  /* Stickers [sticker:N] */
+  out = out.replace(/(`+)([^`]+?)\1/g, (_, _ticks, inner) =>
+    stashHtml(`<code class="csg-inline-code">${inner.trim()}</code>`)
+  );
+  /* Protect sticker HTML elements before emphasis passes */
   out = out.replace(/\[sticker:(\d{1,2})\]/g, (_, numStr) => {
     const n = Number(numStr);
     if (!Number.isInteger(n) || n < 0 || n > 99) return "";
     const fileName = `file_${4486135 + n}.gif`;
-    return (
+    return stashHtml(
       `<span class="csg-sticker-card" data-sticker-index="${n}">` +
       `<img class="csg-sticker-img" src="/api/stickers/${fileName}" alt="Sticker ${n}" loading="lazy" />` +
       `</span>`
     );
   });
-  /* Markdown links [label](url) */
+  /* Protect constructed anchor elements before emphasis passes so hrefs are never corrupted */
   out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, rawHref) => {
     const decodedHref = rawHref.replace(/&amp;/g, "&");
     const safeHref = sanitizeSsrHref(decodedHref);
-    if (!safeHref) return label;
+    const formattedLabel = applySsrInlineEmphasis(label);
+    if (!safeHref) return formattedLabel;
     if (/^sidecar:\/\//i.test(decodedHref)) {
-      return `<a class="csg-sidecar-link" href="${safeHref}" data-sidecar-url="${safeHref}">${label}</a>`;
+      return stashHtml(`<a class="csg-sidecar-link" href="${safeHref}" data-sidecar-url="${safeHref}">${formattedLabel}</a>`);
     }
     if (/^file:\/\//i.test(decodedHref)) {
-      return `<a class="csg-file-link" href="${safeHref}" data-file-url="${safeHref}">${label}</a>`;
+      return stashHtml(`<a class="csg-file-link" href="${safeHref}" data-file-url="${safeHref}">${formattedLabel}</a>`);
     }
     if (/^conversation:\/\//i.test(decodedHref)) {
-      return `<a class="csg-conv-link" href="${safeHref}" data-conv-url="${safeHref}">${label}</a>`;
+      return stashHtml(`<a class="csg-conv-link" href="${safeHref}" data-conv-url="${safeHref}">${formattedLabel}</a>`);
     }
-    return `<a class="csg-md-link" href="${safeHref}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+    return stashHtml(`<a class="csg-md-link" href="${safeHref}" target="_blank" rel="noopener noreferrer">${formattedLabel}</a>`);
   });
-  /* Bold + italic, bold, italic, strikethrough */
-  out = out.replace(/\*\*\*([^*]+?)\*\*\*/g, "<strong><em>$1</em></strong>");
-  out = out.replace(/\*\*([^*]+?)\*\*/g, "<strong>$1</strong>");
-  out = out.replace(/~~([^~]+?)~~/g, "<del>$1</del>");
-  out = out.replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\*)/g, "$1<em>$2</em>");
-  /* Restore inline code spans */
-  out = out.replace(/\x00CODE(\d+)\x00/g, (_, idx) => codeSlots[Number(idx)] || "");
+  /* Run bold/italic/strikethrough on remaining plain text only */
+  out = applySsrInlineEmphasis(out);
+  /* Restore protected HTML elements (code, sticker img, anchors) */
+  out = out.replace(/\x00SLOT(\d+)\x00/g, (_, idx) => htmlSlots[Number(idx)] || "");
+  /* Resolve any nested inline code placeholders inside link labels */
+  out = out.replace(/\x00SLOT(\d+)\x00/g, (_, idx) => htmlSlots[Number(idx)] || "");
   return out;
 }
 

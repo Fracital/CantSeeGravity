@@ -1314,13 +1314,20 @@ if (typeof document !== "undefined") {
         const title = String(c.title || c.name || "").trim();
         if (!title || UUID_TITLE_RE.test(title)) return null;
         const extractProjectName = (rec) => {
-          const direct = String(rec.project || rec.project_name || rec.project_id || "").trim();
-          if (direct && !direct.includes("/")) return direct;
+          const direct = String(rec.project || rec.project_name || "").trim();
+          if (direct && !direct.includes("/") && !UUID_TITLE_RE.test(direct) && direct !== "outside-of-project" && direct !== "default-cli-project") {
+            return direct;
+          }
           const rawWs = String(rec.workspace || rec.workspace_uris || "").trim();
-          if (!rawWs) return "";
-          const first = rawWs.split(/[,\s]+/)[0].replace(/^file:\/\//i, "").replace(/\/+$/, "");
-          const m = first.match(/\/(?:home\/[^/]+\/src|src|workspace)\/([^/]+)$/);
-          if (m && m[1]) return m[1];
+          if (rawWs) {
+            const first = rawWs.replace(/^\[?"?/, "").split(/[",\s]+/)[0].replace(/^file:\/\//i, "").replace(/\/+$/, "");
+            const m = first.match(/\/(?:home\/[^/]+\/src|src|workspace)\/([^/]+)$/);
+            if (m && m[1]) return m[1];
+          }
+          const pid = String(rec.project_id || "").trim();
+          if (pid && !pid.includes("/") && !UUID_TITLE_RE.test(pid) && pid !== "outside-of-project" && pid !== "default-cli-project") {
+            return pid;
+          }
           return "";
         };
 

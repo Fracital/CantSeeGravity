@@ -1029,6 +1029,38 @@ static csg_conv_override_t *upsert_conv_override(const char *id) {
 	return ov;
 }
 
+typedef struct {
+	csg_conv_override_t *slot;
+	csg_conv_override_t prev;
+	size_t prev_len;
+	bool existed;
+} conv_override_txn_t;
+
+static csg_conv_override_t *conv_override_begin(const char *id, conv_override_txn_t *txn) {
+	if (!txn) return NULL;
+	memset(txn, 0, sizeof(*txn));
+	txn->prev_len = g_conv_overrides_len;
+	csg_conv_override_t *ex = find_conv_override(id);
+	if (ex) {
+		txn->existed = true;
+		txn->prev = *ex;
+		txn->slot = ex;
+		return ex;
+	}
+	csg_conv_override_t *nv = upsert_conv_override(id);
+	txn->slot = nv;
+	return nv;
+}
+
+static void conv_override_rollback(const conv_override_txn_t *txn) {
+	if (!txn) return;
+	if (txn->existed && txn->slot) {
+		*txn->slot = txn->prev;
+	} else {
+		g_conv_overrides_len = txn->prev_len;
+	}
+}
+
 static bool extract_json_int(const char *json, const char *key, int *out_val);
 
 static void load_conv_overrides(void) {
@@ -5002,13 +5034,15 @@ int main(int argc, char **argv) {
 			if (!is_safe_conv_id(cid)) {
 				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_conversation_id\"}");
 			} else {
-				csg_conv_override_t *ov = upsert_conv_override(cid);
+				conv_override_txn_t txn;
+				csg_conv_override_t *ov = conv_override_begin(cid, &txn);
 				if (!ov) {
 					send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_table_full\"}");
 				} else {
 					ov->pinned = pinned_val ? 1 : 0;
 					ov->deleted = false;
 					if (!save_conv_overrides()) {
+						conv_override_rollback(&txn);
 						send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_persist_failed\"}");
 					} else {
 						invalidate_read_caches();
@@ -5029,13 +5063,15 @@ int main(int argc, char **argv) {
 			if (!is_safe_conv_id(cid)) {
 				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_conversation_id\"}");
 			} else {
-				csg_conv_override_t *ov = upsert_conv_override(cid);
+				conv_override_txn_t txn;
+				csg_conv_override_t *ov = conv_override_begin(cid, &txn);
 				if (!ov) {
 					send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_table_full\"}");
 				} else {
 					ov->archived = arch_val ? 1 : 0;
 					if (arch_val) ov->pinned = 0;
 					if (!save_conv_overrides()) {
+						conv_override_rollback(&txn);
 						send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_persist_failed\"}");
 					} else {
 						invalidate_read_caches();
@@ -5055,12 +5091,14 @@ int main(int argc, char **argv) {
 			if (!is_safe_conv_id(cid) || title[0] == '\0') {
 				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_rename_params\"}");
 			} else {
-				csg_conv_override_t *ov = upsert_conv_override(cid);
+				conv_override_txn_t txn;
+				csg_conv_override_t *ov = conv_override_begin(cid, &txn);
 				if (!ov) {
 					send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_table_full\"}");
 				} else {
 					snprintf(ov->title, sizeof(ov->title), "%.159s", title);
 					if (!save_conv_overrides()) {
+						conv_override_rollback(&txn);
 						send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_persist_failed\"}");
 					} else {
 						invalidate_read_caches();
@@ -5080,13 +5118,15 @@ int main(int argc, char **argv) {
 			if (!is_safe_conv_id(cid)) {
 				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_conversation_id\"}");
 			} else {
-				csg_conv_override_t *ov = upsert_conv_override(cid);
+				conv_override_txn_t txn;
+				csg_conv_override_t *ov = conv_override_begin(cid, &txn);
 				if (!ov) {
 					send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_table_full\"}");
 				} else {
 					ov->deleted = true;
 					ov->pinned = 0;
 					if (!save_conv_overrides()) {
+						conv_override_rollback(&txn);
 						send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_persist_failed\"}");
 					} else {
 						invalidate_read_caches();
@@ -5107,12 +5147,14 @@ int main(int argc, char **argv) {
 			if (!is_safe_conv_id(cid) || turn_idx < 0) {
 				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_revert_params\"}");
 			} else {
-				csg_conv_override_t *ov = upsert_conv_override(cid);
+				conv_override_txn_t txn;
+				csg_conv_override_t *ov = conv_override_begin(cid, &txn);
 				if (!ov) {
 					send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_table_full\"}");
 				} else {
 					ov->revert_turn_index = turn_idx;
 					if (!save_conv_overrides()) {
+						conv_override_rollback(&txn);
 						send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_persist_failed\"}");
 					} else {
 						invalidate_read_caches();
@@ -5135,13 +5177,15 @@ int main(int argc, char **argv) {
 			if (!is_safe_conv_id(cid) || turn_idx < 0 || !valid_rating) {
 				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_feedback_params\"}");
 			} else {
-				csg_conv_override_t *ov = upsert_conv_override(cid);
+				conv_override_txn_t txn;
+				csg_conv_override_t *ov = conv_override_begin(cid, &txn);
 				if (!ov) {
 					send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_table_full\"}");
 				} else {
 					ov->feedback_turn_index = turn_idx;
 					snprintf(ov->feedback_rating, sizeof(ov->feedback_rating), "%.7s", rating);
 					if (!save_conv_overrides()) {
+						conv_override_rollback(&txn);
 						send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_persist_failed\"}");
 					} else {
 						char ecid[112];

@@ -71,7 +71,7 @@ body,
   color: var(--foreground);
   font-family: var(--font-sans);
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 350;
   line-height: 20px;
   overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
@@ -220,14 +220,31 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
 #conversations-section-header {
   font-size: 12px;
   font-weight: 500;
-  color: var(--muted-foreground, #87888f);
+  color: var(--agy-theme-fg-muted, #cbc9bb);
 }
 
 #csg-projects-list .agy-sidebar-row,
 [data-testid="sidebar-projects-rows"] .agy-sidebar-row {
   height: 30px;
   padding: 4px 8px;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 350;
+  color: var(--agy-theme-fg, #fbf3e4);
+}
+
+#csg-conversations-list .agy-sidebar-row,
+[data-testid="sidebar-conversations-rows"] .agy-sidebar-row,
+#automations-button {
+  font-size: 14px;
+  font-weight: 350;
+  color: var(--agy-theme-fg, #fbf3e4);
+}
+
+#csg-conversations-list .agy-row-status,
+[data-testid="sidebar-conversations-rows"] .agy-row-status,
+#csg-conversations-list .agy-row-status span,
+[data-testid="sidebar-conversations-rows"] .agy-row-status span {
+  color: var(--agy-theme-fg-muted, #cbc9bb);
 }
 
 #csg-projects-list .agy-sidebar-row svg,

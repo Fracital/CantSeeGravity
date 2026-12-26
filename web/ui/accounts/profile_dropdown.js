@@ -192,15 +192,20 @@
     return cachedUsageData;
   }
 
-  function renderUsageCard(hostEl, data) {
-    if (!hostEl) return;
+  function renderUsageCard(hostElOrData, maybeData) {
+    const isDomHost = Boolean(hostElOrData && typeof hostElOrData.appendChild === "function");
+    const hostEl = isDomHost ? hostElOrData : document.createElement("div");
+    const data = isDomHost ? maybeData : hostElOrData;
     hostEl.textContent = "";
-    if (!data || !Array.isArray(data.quotas)) {
+    const quotas = data && Array.isArray(data.quotas)
+      ? data.quotas
+      : (data && Array.isArray(data.models) ? data.models : null);
+    if (!data || !quotas) {
       const loading = document.createElement("div");
       loading.className = "agy-menu-usage-loading";
       loading.textContent = "Usage unavailable";
       hostEl.appendChild(loading);
-      return;
+      return isDomHost ? hostEl : hostEl.innerHTML;
     }
     const card = document.createElement("div");
     card.className = "agy-usage-card";
@@ -217,14 +222,14 @@
     header.appendChild(plan);
     card.appendChild(header);
 
-    if (data.quotas.length === 0) {
+    if (quotas.length === 0) {
       const empty = document.createElement("div");
       empty.className = "agy-menu-usage-loading";
       empty.textContent = "No usage data yet";
       card.appendChild(empty);
     }
 
-    for (const q of data.quotas) {
+    for (const q of quotas) {
       const pct = Math.max(0, Math.min(100, Math.round(Number(q.remaining_pct != null ? q.remaining_pct : 100))));
       const row = document.createElement("div");
       row.className = "agy-usage-row";
@@ -270,6 +275,7 @@
     }
 
     hostEl.appendChild(card);
+    return isDomHost ? hostEl : hostEl.innerHTML;
   }
 
   function hydrateUsageHost(hostEl, force) {

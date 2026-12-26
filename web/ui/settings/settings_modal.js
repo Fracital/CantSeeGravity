@@ -1031,30 +1031,39 @@ export function mountSettingsModal(rootEl, opts = {}) {
       return;
     }
     const activePane = SETTINGS_PANES.find((p) => p.slug === state.activeTab) || SETTINGS_PANES[0];
-    rootEl.innerHTML = `
-      <div id="csg-settings-backdrop" role="presentation" class="csg-settings-backdrop">
-        <div id="csg-settings-dialog" role="dialog" aria-label="Settings" data-modal-shell=""
-          class="agy-dialog settings-modal-container csg-settings-dialog-frame">
-          <button type="button" id="csg-settings-close" data-csg-action="settings.close" aria-label="Close" data-action="close"
-            class="agy-button agy-button-icon-lg csg-settings-close-btn absolute z-30 top-4 right-4">
-            ${svgIcon("close", 20)}
-          </button>
-          <div id="csg-settings-split" style="display:flex;">
-            ${renderSidebar()}
-            <section id="csg-settings-content" class="csg-settings-content-col" data-role="settings-main-scroller">
-              <div data-role="settings-content">${renderPaneContent(activePane)}</div>
-            </section>
+    const splitHtml = `
+      ${renderSidebar()}
+      <section id="csg-settings-content" class="csg-settings-content-col" data-role="settings-main-scroller">
+        <div data-role="settings-content">${renderPaneContent(activePane)}</div>
+      </section>
+    `;
+    const existingSplit = rootEl.querySelector("#csg-settings-split");
+    if (existingSplit && rootEl.querySelector("#csg-settings-dialog")) {
+      existingSplit.innerHTML = splitHtml;
+    } else {
+      rootEl.innerHTML = `
+        <div id="csg-settings-backdrop" role="presentation" class="csg-settings-backdrop">
+          <div id="csg-settings-dialog" role="dialog" aria-label="Settings" data-modal-shell=""
+            class="agy-dialog settings-modal-container csg-settings-dialog-frame">
+            <button type="button" id="csg-settings-close" data-csg-action="settings.close" aria-label="Close" data-action="close"
+              class="agy-button agy-button-icon-lg csg-settings-close-btn absolute z-30 top-4 right-4">
+              ${svgIcon("close", 20)}
+            </button>
+            <div id="csg-settings-split" style="display:flex;">
+              ${splitHtml}
+            </div>
           </div>
         </div>
-      </div>
-    `;
+      `;
+    }
     applyLiveShellTestids();
     wireDomEvents();
   }
 
   function wireDomEvents() {
     const closeBtn = rootEl.querySelector('[data-action="close"]');
-    if (closeBtn) {
+    if (closeBtn && !closeBtn.dataset.csgBound) {
+      closeBtn.dataset.csgBound = "1";
       closeBtn.addEventListener("click", () => {
         state.open = false;
         emit(SETTINGS_EVENT_IDS.CLOSE);
@@ -1103,7 +1112,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
     });
 
     const backdrop = rootEl.querySelector("#csg-settings-backdrop");
-    if (backdrop) {
+    if (backdrop && !backdrop.dataset.csgBound) {
+      backdrop.dataset.csgBound = "1";
       backdrop.addEventListener("click", (ev) => {
         if (ev.target === backdrop) {
           state.open = false;
