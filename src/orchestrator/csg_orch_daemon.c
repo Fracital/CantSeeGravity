@@ -3511,20 +3511,57 @@ static void extract_tool_call_names_json(const char *line, char *out, size_t cap
 	size_t pos = 0u;
 	out[pos++] = '[';
 	uint32_t count = 0u;
-	const char *p = lb;
+	const char *p = lb + 1;
 	while (p < end && count < 16u && pos + 256u < cap) {
-		const char *nk = strstr(p, "\"name\"");
-		if (!nk || nk >= end) break;
-		/* Bound args lookup to this tool_call object (up to next "name" or end) */
-		const char *next_nk = strstr(nk + 6, "\"name\"");
-		const char *obj_end = (next_nk && next_nk < end) ? next_nk : end;
+		/* Find next top-level object '{' inside the tool_calls array */
+		while (p < end && *p != '{') p++;
+		if (p >= end) break;
+		const char *obj_start = p;
+		int odepth = 0;
+		bool oin_str = false;
+		const char *obj_end = obj_start;
+		for (; obj_end < end; obj_end++) {
+			if (*obj_end == '"' && (obj_end == obj_start || obj_end[-1] != '\\')) oin_str = !oin_str;
+			else if (!oin_str) {
+				if (*obj_end == '{') odepth++;
+				else if (*obj_end == '}') {
+					odepth--;
+					if (odepth == 0) {
+						obj_end++;
+						break;
+					}
+				}
+			}
+		}
+		if (odepth != 0) break;
+		/* Find top-level "name" key at brace depth 1 inside this tool_call object */
+		const char *nk = NULL;
+		int kdepth = 0;
+		bool kin_str = false;
+		for (const char *q = obj_start; q < obj_end; q++) {
+			if (*q == '"' && (q == obj_start || q[-1] != '\\')) {
+				if (!kin_str && kdepth == 1 && (size_t)(obj_end - q) >= 6u && memcmp(q, "\"name\"", 6u) == 0) {
+					nk = q;
+					break;
+				}
+				kin_str = !kin_str;
+			} else if (!kin_str) {
+				if (*q == '{') kdepth++;
+				else if (*q == '}') kdepth--;
+			}
+		}
 		char tname[64] = "";
-		if (extract_json_str(nk, "name", tname, sizeof(tname)) && tname[0] != '\0') {
+		if (nk && extract_json_str(nk, "name", tname, sizeof(tname)) && tname[0] != '\0') {
+			unquote_json_arg_str(tname);
+			if (tname[0] == '\0') {
+				p = obj_end;
+				continue;
+			}
 			char et[96];
 			json_escape_into(tname, et, sizeof(et));
 			char tsum[160] = "", tpath[256] = "", tcmd[160] = "", tqry[128] = "";
 			int tstart_line = 0, tend_line = 0;
-			const char *ak = strstr(nk, "\"args\"");
+			const char *ak = strstr(obj_start, "\"args\"");
 			if (ak && ak < obj_end) {
 				size_t seg = (size_t)(obj_end - ak);
 				char argbuf[2048];
@@ -3587,7 +3624,7 @@ static void extract_tool_call_names_json(const char *line, char *out, size_t cap
 				break;
 			}
 		}
-		p = nk + 6;
+		p = obj_end;
 	}
 	if (pos + 2u <= cap) {
 		out[pos++] = ']';

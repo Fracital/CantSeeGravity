@@ -26,7 +26,7 @@ const REF_URL = process.env.CSG_REF_URL || "http://127.0.0.1:37019";
 const PINNED_CHATS = [
   { name: "lil xan", id: "cc2d7e88-3b3b-467b-84ff-d5587c44944c" },
   { name: "cantseegravity", id: "c83b9aa3-e36d-495d-989c-24b829f94229" },
-  { name: "holyWisp", id: "a3f03923-9833-4a9c-9621-25b887a7a7c2" },
+  { name: "holyWisp", id: "2411d36b-d176-4ac1-ad5c-993c757cc7ed" },
 ];
 
 function findBrowserBinary() {

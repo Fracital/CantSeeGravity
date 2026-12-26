@@ -1243,7 +1243,7 @@ function ssrFileExtBadge(basename) {
 
 function formatSsrToolActionRowHtml(tc) {
   const obj = typeof tc === "object" && tc ? tc : { name: String(tc || "tool") };
-  const rawName = String(obj.name || obj.tool || "tool").trim();
+  const rawName = unquoteSsrArg(obj.name || obj.tool || "tool") || "tool";
   const lower = rawName.toLowerCase();
   if (/^(?:thinking|thought)$/i.test(lower)) return "";
   const args = (obj.args && typeof obj.args === "object")

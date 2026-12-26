@@ -448,10 +448,9 @@ html [data-testid="sidebar-navigation-items"] button svg {
   color: var(--agy-theme-fg, var(--foreground));
 }
 
-html #new-conversation-button:hover,
 html #automations-button:hover,
 html #plugins-button:hover,
-html [data-testid="sidebar-navigation-items"] a:hover,
+html [data-testid="sidebar-navigation-items"] a:not(#new-conversation-button):hover,
 html [data-testid="sidebar-navigation-items"] button:hover {
   background-color: var(--agy-theme-hover-bg, var(--sidebar-muted, rgba(255, 255, 255, 0.048)));
 }

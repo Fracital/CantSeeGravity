@@ -8130,7 +8130,7 @@ function setupShellDropdownsAndProjects() {
 
     openFileInAuxPane = (rawPath, opts = {}) => {
       const cleanPath = String(rawPath || "").replace(/^file:\/\//i, "").split("#")[0].trim();
-      if (!cleanPath) return;
+      if (!cleanPath || /[\x00-\x1f]/.test(cleanPath) || /(^|[\\/])\.\.([\\/]|$)/.test(cleanPath)) return;
       setAuxPanelOpen(true);
       const id = `file:${cleanPath}`;
       const label = cleanPath.split(/[\\/]/).filter(Boolean).pop() || cleanPath;

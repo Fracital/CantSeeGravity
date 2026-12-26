@@ -3067,7 +3067,7 @@ function fileExtBadge(basename) {
 
 export function formatStepRowPresentation(tc) {
   const obj = typeof tc === "object" && tc ? tc : { name: String(tc || "tool") };
-  const rawName = String(obj.name || obj.tool || "tool");
+  const rawName = unquoteArg(obj.name || obj.tool || "tool") || "tool";
   const lower = rawName.toLowerCase();
   const args = (obj.args && typeof obj.args === "object")
     ? obj.args
@@ -3560,8 +3560,8 @@ export function resolveSenderUuidLabel(label, titleMap = null) {
       }
     }
     if (typeof document !== "undefined" && typeof document.querySelector === "function") {
-      const el = document.querySelector(`[data-conversation-id="${uuid}"]`) ||
-        document.querySelector(`[data-conversation-id^="${uuid}"]`);
+      const el = document.querySelector(`#agy-browser-tabstrip [data-conversation-id="${uuid}"], #sidebar-pane [data-conversation-id="${uuid}"]`) ||
+        document.querySelector(`#agy-browser-tabstrip [data-conversation-id^="${uuid}"], #sidebar-pane [data-conversation-id^="${uuid}"]`);
       if (el) {
         const titleEl = typeof el.querySelector === "function"
           ? el.querySelector(".agy-tab-title, .truncate")
@@ -3572,7 +3572,7 @@ export function resolveSenderUuidLabel(label, titleMap = null) {
           (titleEl ? titleEl.textContent : "") ||
           ""
         ).trim();
-        if (t && !/^[0-9a-f]{8}(?:-[0-9a-f-]+)?$/i.test(t)) return t;
+        if (t && !/^[0-9a-f]{8}(?:-[0-9a-f-]+)?$/i.test(t) && !/^Worked for\b/i.test(t)) return t;
       }
     }
     return "";
