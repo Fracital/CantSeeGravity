@@ -503,33 +503,35 @@
     else if (node.status === "killed") icon = '<span style="opacity:0.5">⊘</span>';
     else icon = '<span style="color:var(--success);opacity:0.8">✓</span>';
 
+    const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    const safeId = esc(node.id);
     const hasChildren = node.children && node.children.length > 0;
     const selectedCls = node.id === state.selectedSubagentId ? " selected" : "";
     const modelIcon = familyIconHTML(node.modelFamily || "orchestrator");
     let html =
-      '<div data-cascade-id="' + node.id + '">' +
-      '<div class="subagent-node-row csg-family-row' + selectedCls + '" data-testid="subagent-node" data-subagent-select="' + node.id + '" title="' + (node.modelLabel || "Orchestrator") + '">' +
+      '<div data-cascade-id="' + safeId + '">' +
+      '<div class="subagent-node-row csg-family-row' + selectedCls + '" data-testid="subagent-node" data-subagent-select="' + safeId + '" title="' + esc(node.modelLabel || "Orchestrator") + '">' +
       icon +
       modelIcon +
-      '<span class="subagent-node-label">' + node.title + "</span>" +
+      '<span class="subagent-node-label">' + esc(node.title) + "</span>" +
       (hasChildren
-        ? '<button type="button" class="subagent-mini-btn" data-testid="subagent-expand" data-subagent-expand="' + node.id + '">' + (node.expanded ? "▾" : "▸") + "</button>"
+        ? '<button type="button" class="subagent-mini-btn" data-testid="subagent-expand" data-subagent-expand="' + safeId + '">' + (node.expanded ? "▾" : "▸") + "</button>"
         : "") +
       (node.id === "sa-1"
         ? '<button type="button" class="subagent-mini-btn" id="subagent-steps-toggle" data-testid="subagent-steps-toggle" title="Toggle steps">⋯</button>'
         : "") +
       (node.status === "running"
-        ? '<button type="button" class="subagent-mini-btn" data-testid="subagent-stop" data-subagent-stop="' + node.id + '" title="Stop Subagent">◉</button>'
+        ? '<button type="button" class="subagent-mini-btn" data-testid="subagent-stop" data-subagent-stop="' + safeId + '" title="Stop Subagent">◉</button>'
         : "") +
       "</div>";
 
     if (node.needsAttention) {
       html +=
         '<div class="agy-approval-card" style="margin:2px 4px 4px 20px;padding:6px 8px">' +
-        '<span style="font-size:12px;color:var(--muted-foreground)">Needs attention · ' + nativeToolName(node.genericTool || "run_command") + "</span>" +
+        '<span style="font-size:12px;color:var(--muted-foreground)">Needs attention · ' + esc(nativeToolName(node.genericTool || "run_command")) + "</span>" +
         '<div class="agy-approval-actions">' +
-        '<button type="button" class="agy-btn-primary" data-testid="subagent-approve" data-sa-approve="' + node.id + '">Approve</button>' +
-        '<button type="button" class="agy-btn-secondary" data-testid="subagent-deny" data-sa-deny="' + node.id + '">Deny</button>' +
+        '<button type="button" class="agy-btn-primary" data-testid="subagent-approve" data-sa-approve="' + safeId + '">Approve</button>' +
+        '<button type="button" class="agy-btn-secondary" data-testid="subagent-deny" data-sa-deny="' + safeId + '">Deny</button>' +
         "</div></div>";
     }
 
@@ -613,8 +615,9 @@
     document.querySelector('[data-role="bg-tasks-count-pill"]').textContent = String(state.backgroundTasks.length);
     const bgList = document.querySelector('[data-role="bg-tasks-list"]');
     bgList.style.display = state.showBgTasks ? "flex" : "none";
+    const escBg = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     bgList.innerHTML = state.backgroundTasks.map((t) =>
-      '<div class="agy-overview-row">' + taskRunningSVG() + '<span class="subagent-node-label">' + t.title + "</span></div>"
+      '<div class="agy-overview-row">' + taskRunningSVG() + '<span class="subagent-node-label">' + escBg(t.title) + "</span></div>"
     ).join("");
   }
 
