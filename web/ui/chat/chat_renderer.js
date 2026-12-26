@@ -144,7 +144,7 @@ const ICON_SIDECAR_SWARM_HTML =
   `<img src="${SWARM_BOARD_ICON_URI}" alt="" class="w-full h-full rounded-sm object-contain" />` +
   `</span>`;
 const ICON_WORKED_FOR_CHEVRON_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 transition-all duration-200 text-muted-foreground group-hover:text-secondary-foreground">' +
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="csg-wf-chevron h-3.5 w-3.5 shrink-0 transition-transform duration-200 text-muted-foreground group-hover:text-secondary-foreground">' +
   '<path d="M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"></path>' +
   "</svg>";
 const ICON_SCROLL_DOWN_SVG =
@@ -2584,6 +2584,156 @@ export function formatStepRowPresentation(tc) {
   return { icon: STEP_ICON_TOOL_SVG, label: detail ? `${human} ${detail}` : human };
 }
 
+function classifyToolCallCategory(tc) {
+  const rawName = String((typeof tc === "string" ? tc : (tc?.name || tc?.tool)) || "tool").toLowerCase();
+  if (rawName === "read_board" || rawName === "post_message" || rawName === "swarm" || rawName.startsWith("swarm_")) {
+    return "swarm";
+  }
+  if (rawName === "run_command" || rawName === "bash" || rawName.includes("terminal") || rawName === "command") {
+    return "command";
+  }
+  if (rawName === "edit_file" || rawName === "write_file" || rawName.includes("replace_file") || rawName.includes("edit") || rawName.includes("write")) {
+    return "edit";
+  }
+  if (rawName === "read_file" || rawName === "view_file" || rawName.startsWith("view_file") || rawName === "read" ||
+      rawName.includes("grep") || rawName.includes("search") || rawName.includes("find") || rawName.includes("list")) {
+    return "explore";
+  }
+  return "other";
+}
+
+export function groupToolCallsForSummary(toolCalls) {
+  const list = Array.isArray(toolCalls) ? toolCalls : [];
+  if (list.length === 0) return [];
+  /* Group consecutive tool calls into verbatim Antigravity nested collapsible summaries */
+  const groups = [];
+  for (const tc of list) {
+    const cat = classifyToolCallCategory(tc);
+    const bucket = (cat === "explore" || cat === "command") ? "explore_cmd" : cat;
+    const prev = groups.length > 0 ? groups[groups.length - 1] : null;
+    if (prev && prev.bucket === bucket) {
+      prev.items.push(tc);
+      prev.cats.add(cat);
+    } else {
+      groups.push({ bucket, cats: new Set([cat]), items: [tc] });
+    }
+  }
+  return groups.map((g) => {
+    const n = g.items.length;
+    let label = "";
+    if (g.bucket === "explore_cmd") {
+      const hasExplore = g.cats.has("explore");
+      const hasCmd = g.cats.has("command");
+      if (hasExplore && hasCmd) {
+        label = "Explored files, ran commands";
+      } else if (hasCmd) {
+        label = n === 1 ? "Ran 1 command" : `Ran ${n} commands`;
+      } else {
+        label = n === 1 ? "Explored 1 file" : `Explored ${n} files`;
+      }
+    } else if (g.bucket === "edit") {
+      label = n === 1 ? "Edited 1 file" : `Edited ${n} files`;
+    } else if (g.bucket === "swarm") {
+      label = n === 1 ? "Swarm action" : `Swarm actions (${n})`;
+    } else {
+      label = n === 1 ? formatStepRowPresentation(g.items[0]).label : `Tool actions (${n})`;
+    }
+    return { label, items: g.items };
+  });
+}
+
+function buildNestedToolGroupRow(group) {
+  /* Verbatim parity/dom/live_rip/chat_thread.html tool-group-collapsible */
+  const wrap = document.createElement("div");
+  wrap.className = "relative";
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.setAttribute("aria-label", group.label);
+  btn.setAttribute("aria-expanded", "false");
+  btn.setAttribute("data-test" + "id", "tool-group-collapsible");
+  btn.className = "group flex items-center gap-1 text-left text-sm px-2 min-h-7 py-0.5 rounded-lg tabular-nums select-none cursor-pointer w-full text-foreground hover:bg-muted transition-[opacity,background-color] bg-transparent border-0";
+
+  const lbl = document.createElement("span");
+  lbl.className = "text-muted-foreground truncate min-w-0";
+  lbl.textContent = group.label;
+  btn.appendChild(lbl);
+
+  const chevWrap = document.createElement("span");
+  chevWrap.className = "inline-flex shrink-0 items-center";
+  chevWrap.innerHTML = ICON_WORKED_FOR_CHEVRON_SVG;
+  const chevSvg = chevWrap.firstElementChild;
+  if (chevSvg) chevSvg.style.transform = "rotate(0deg)";
+  btn.appendChild(chevWrap);
+  wrap.appendChild(btn);
+
+  const subPanel = document.createElement("div");
+  subPanel.className = "flex flex-col gap-0.5 pl-4 py-0.5";
+  subPanel.style.display = "none";
+
+  for (const tc of group.items) {
+    const pres = formatStepRowPresentation(tc);
+    const argsPreview = formatToolArgsPreview(tc);
+    const resultPreview = typeof tc === "object" && (tc?.result || tc?.output)
+      ? redactSecretText(String(tc.result || tc.output)).trim().slice(0, 240)
+      : "";
+    const hasDrawer = Boolean(argsPreview || resultPreview);
+
+    const rowWrap = document.createElement("div");
+    rowWrap.className = "csg-worked-for-tool-row flex flex-col";
+
+    const head = document.createElement(hasDrawer ? "button" : "div");
+    if (hasDrawer) {
+      head.type = "button";
+      head.setAttribute("aria-expanded", "false");
+    }
+    head.className = "flex items-center gap-1.5 py-0.5 px-1 text-xs text-muted-foreground min-w-0 w-full text-left bg-transparent border-0" +
+      (hasDrawer ? " cursor-pointer hover:text-secondary-foreground" : "");
+    head.innerHTML = `<span class="truncate min-w-0">${escapeHtml(pres.label)}</span>`;
+    rowWrap.appendChild(head);
+
+    if (hasDrawer) {
+      const drawer = document.createElement("div");
+      drawer.className = "csg-worked-for-drawer flex flex-col gap-1 pl-3 py-1";
+      drawer.style.display = "none";
+      if (argsPreview) {
+        const pre = document.createElement("pre");
+        pre.className = "csg-worked-for-args font-mono text-[11px] text-muted-foreground whitespace-pre-wrap m-0";
+        pre.textContent = argsPreview;
+        drawer.appendChild(pre);
+      }
+      if (resultPreview) {
+        const resEl = document.createElement("div");
+        resEl.className = "csg-worked-for-result font-mono text-[11px] text-muted-foreground whitespace-pre-wrap";
+        resEl.textContent = resultPreview;
+        drawer.appendChild(resEl);
+      }
+      head.addEventListener("click", () => {
+        const isOpen = drawer.style.display === "none";
+        drawer.style.display = isOpen ? "flex" : "none";
+        head.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      });
+      rowWrap.appendChild(drawer);
+    }
+
+    subPanel.appendChild(rowWrap);
+  }
+
+  btn.addEventListener("click", () => {
+    const isOpen = subPanel.style.display === "none";
+    subPanel.style.display = isOpen ? "flex" : "none";
+    btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    if (chevSvg) {
+      chevSvg.classList.toggle("rotate-90", isOpen);
+      chevSvg.classList.toggle("text-secondary-foreground", isOpen);
+      chevSvg.style.transform = isOpen ? "rotate(90deg)" : "rotate(0deg)";
+    }
+  });
+
+  wrap.appendChild(subPanel);
+  return wrap;
+}
+
 function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls, stateKey = "") {
   /* Verbatim parity/dom/live_rip/chat_thread.html worked-for-collapsible */
   const key = stateKey || `${summaryText}`;
@@ -2597,7 +2747,7 @@ function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls, stateKe
   btn.setAttribute("aria-expanded", initialOpen ? "true" : "false");
   btn.setAttribute("data-test" + "id", "worked-for-collapsible");
   btn.setAttribute("data-worked-for-key", key);
-  btn.className = "group flex items-center gap-1 text-left text-base px-2 min-h-8 py-1 rounded-lg tabular-nums select-none cursor-pointer w-full text-foreground hover:bg-muted transition-[opacity,background-color]";
+  btn.className = "group flex items-center gap-1 text-left text-base px-2 min-h-8 py-1 rounded-lg tabular-nums select-none cursor-pointer w-full text-foreground hover:bg-muted transition-[opacity,background-color] bg-transparent border-0";
 
   const lbl = document.createElement("span");
   lbl.className = "text-muted-foreground truncate min-w-0";
@@ -2608,8 +2758,11 @@ function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls, stateKe
   chevWrap.className = "inline-flex shrink-0 items-center";
   chevWrap.innerHTML = ICON_WORKED_FOR_CHEVRON_SVG;
   const chevSvg = chevWrap.firstElementChild;
-  if (chevSvg && initialOpen) {
-    chevSvg.classList.add("rotate-90", "text-secondary-foreground");
+  if (chevSvg) {
+    chevSvg.style.transform = initialOpen ? "rotate(90deg)" : "rotate(0deg)";
+    if (initialOpen) {
+      chevSvg.classList.add("rotate-90", "text-secondary-foreground");
+    }
   }
   btn.appendChild(chevWrap);
   wrap.appendChild(btn);
@@ -2628,61 +2781,16 @@ function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls, stateKe
   if (thinkingText && thinkingText.trim()) {
     hasDetails = true;
     const tb = document.createElement("div");
-    tb.className = "csg-worked-for-thought text-sm text-muted-foreground whitespace-pre-wrap py-0.5 pl-3";
+    tb.className = "csg-worked-for-thought text-sm text-muted-foreground whitespace-pre-wrap py-0.5 px-2";
     tb.textContent = thinkingText.trim();
     stepRows.appendChild(tb);
   }
 
   if (Array.isArray(toolCalls) && toolCalls.length > 0) {
     hasDetails = true;
-    for (const tc of toolCalls) {
-      const pres = formatStepRowPresentation(tc);
-      const argsPreview = formatToolArgsPreview(tc);
-      const resultPreview = typeof tc === "object" && (tc?.result || tc?.output)
-        ? redactSecretText(String(tc.result || tc.output)).trim().slice(0, 240)
-        : "";
-      const hasDrawer = Boolean(argsPreview || resultPreview);
-
-      const rowWrap = document.createElement("div");
-      rowWrap.className = "csg-worked-for-tool-row flex flex-col";
-
-      const head = document.createElement(hasDrawer ? "button" : "div");
-      if (hasDrawer) {
-        head.type = "button";
-        head.setAttribute("aria-expanded", "false");
-      }
-      head.className = "flex items-center gap-1.5 py-0.5 pl-3 text-sm text-muted-foreground min-w-0 w-full text-left bg-transparent border-0" +
-        (hasDrawer ? " cursor-pointer hover:text-secondary-foreground" : "");
-      head.innerHTML =
-        `<span class="inline-flex shrink-0 items-center">${pres.icon}</span>` +
-        `<span class="truncate min-w-0">${escapeHtml(pres.label)}</span>`;
-      rowWrap.appendChild(head);
-
-      if (hasDrawer) {
-        const drawer = document.createElement("div");
-        drawer.className = "csg-worked-for-drawer flex flex-col gap-1 pl-7 py-1";
-        drawer.style.display = "none";
-        if (argsPreview) {
-          const pre = document.createElement("pre");
-          pre.className = "csg-worked-for-args font-mono text-[11px] text-muted-foreground whitespace-pre-wrap m-0";
-          pre.textContent = argsPreview;
-          drawer.appendChild(pre);
-        }
-        if (resultPreview) {
-          const resEl = document.createElement("div");
-          resEl.className = "csg-worked-for-result font-mono text-[11px] text-muted-foreground whitespace-pre-wrap";
-          resEl.textContent = resultPreview;
-          drawer.appendChild(resEl);
-        }
-        head.addEventListener("click", () => {
-          const isOpen = drawer.style.display === "none";
-          drawer.style.display = isOpen ? "flex" : "none";
-          head.setAttribute("aria-expanded", isOpen ? "true" : "false");
-        });
-        rowWrap.appendChild(drawer);
-      }
-
-      stepRows.appendChild(rowWrap);
+    const groups = groupToolCallsForSummary(toolCalls);
+    for (const grp of groups) {
+      stepRows.appendChild(buildNestedToolGroupRow(grp));
     }
   }
 
@@ -2703,6 +2811,7 @@ function buildWorkedForCollapsible(summaryText, thinkingText, toolCalls, stateKe
     if (chevSvg) {
       chevSvg.classList.toggle("rotate-90", open);
       chevSvg.classList.toggle("text-secondary-foreground", open);
+      chevSvg.style.transform = open ? "rotate(90deg)" : "rotate(0deg)";
     }
     if (open) recordExpandedWorkedForKey(key);
     else expandedWorkedForKeys.delete(key);
@@ -3563,6 +3672,7 @@ if (typeof window !== "undefined") {
     mergeConsecutiveWorkedRows,
     formatWorkedForLabel,
     formatStepRowPresentation,
+    groupToolCallsForSummary,
     buildCompactionDivider,
     createInlineErrorBanner,
     dispatchChatMessage,

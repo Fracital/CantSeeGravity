@@ -1073,7 +1073,16 @@ strong .csg-inline-code,
   line-height: 1.4;
 }
 
-[data-testid="worked-for-collapsible"] svg.rotate-90 {
+[data-testid="worked-for-collapsible"] svg.csg-wf-chevron,
+[data-testid="tool-group-collapsible"] svg.csg-wf-chevron {
+  transform: rotate(0deg);
+  transition: transform 180ms ease;
+}
+
+[data-testid="worked-for-collapsible"][aria-expanded="true"] svg.csg-wf-chevron,
+[data-testid="tool-group-collapsible"][aria-expanded="true"] svg.csg-wf-chevron,
+[data-testid="worked-for-collapsible"] svg.rotate-90,
+[data-testid="tool-group-collapsible"] svg.rotate-90 {
   transform: rotate(90deg);
 }
 
