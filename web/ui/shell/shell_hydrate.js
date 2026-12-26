@@ -3483,7 +3483,7 @@ function setupShellDropdownsAndProjects() {
     }
     activeBottomLockCleanup = null;
   };
-  const pinChatToBottom = (chatSlot, thread) => {
+  const pinChatToBottom = (chatSlot, thread, settleMs = 1500) => {
     cancelBottomLock();
     if (!chatSlot || !thread) return;
     const snap = () => {
@@ -3524,6 +3524,11 @@ function setupShellDropdownsAndProjects() {
       });
       ro.observe(thread);
     }
+    if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === "function") {
+      document.fonts.ready.then(() => {
+        if (!cancelled) snap();
+      }).catch(() => {});
+    }
     window.requestAnimationFrame(() => {
       if (!cancelled) {
         snap();
@@ -3532,7 +3537,7 @@ function setupShellDropdownsAndProjects() {
         });
       }
     });
-    const timer = window.setTimeout(stop, 650);
+    const timer = window.setTimeout(stop, settleMs);
     activeBottomLockCleanup = stop;
   };
   const disposeScrollCtrl = () => {
@@ -5225,8 +5230,11 @@ function setupShellDropdownsAndProjects() {
             const lastSeq = Number(ssrState.active_chat?.last_seq || activeLastSeq || 0);
             if (lastSeq > activeLastSeq) activeLastSeq = lastSeq;
             cacheSetConv(ssrCid, { turns: ssrTurns.slice(-60), oldestSeq: activeOldestSeq, lastSeq: activeLastSeq, hasMore: false });
-            chatSlot.scrollTop = chatSlot.scrollHeight;
+            pinChatToBottom(chatSlot, thread, 1500);
           }
+        } else {
+          const ssrThread = chatSlot.querySelector(".csg-live-chat-thread");
+          if (ssrThread) pinChatToBottom(chatSlot, ssrThread, 1500);
         }
         scheduleConversationTail();
       }
@@ -5324,8 +5332,16 @@ function setupShellDropdownsAndProjects() {
               hasMore: Boolean(snap.has_more),
             });
             if (chatSlotEl) {
-              if (!hasRenderedTurns || prevDist <= 40) pinChatToBottom(chatSlotEl, thread);
+              if (!hasRenderedTurns || prevDist <= 40) pinChatToBottom(chatSlotEl, thread, 1500);
               else chatSlotEl.scrollTop = prevTop;
+            }
+          } else if (thread && hasRenderedTurns) {
+            const chatSlotEl = document.getElementById("csg-slot-chat");
+            const prevDist = chatSlotEl
+              ? Math.max(0, (chatSlotEl.scrollHeight || 0) - (chatSlotEl.clientHeight || 0) - (chatSlotEl.scrollTop || 0))
+              : 0;
+            if (chatSlotEl && prevDist <= 80) {
+              pinChatToBottom(chatSlotEl, thread, 1500);
             }
           }
           if (snap.status || typeof snap.is_running === "boolean" || snap.subagents) {

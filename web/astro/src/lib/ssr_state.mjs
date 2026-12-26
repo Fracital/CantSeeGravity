@@ -724,13 +724,36 @@ export function renderSsrMarkdown(rawText) {
   return blocks.join("");
 }
 
+const SSR_CHEVRON_RIGHT_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-70"><path d="M517.85-480 354.92-642.92q-8.3-8.31-8.5-20.89-.19-12.57 8.5-21.27 8.7-8.69 21.08-8.69 12.38 0 21.08 8.69l179.77 179.77q5.61 5.62 7.92 11.85 2.31 6.23 2.31 13.46t-2.31 13.46q-2.31 6.23-7.92 11.85L397.08-274.92q-8.31 8.3-20.89 8.5-12.57.19-21.27-8.5-8.69-8.7-8.69-21.08 0-12.38 8.69-21.08L517.85-480Z"></path></svg>';
+
 export function renderActiveChatHtml(activeChat) {
   if (!activeChat || !Array.isArray(activeChat.turns) || activeChat.turns.length === 0) return "";
   const items = activeChat.turns
     .map((t) => {
+      if (!t) return "";
+      const role = String(t.role || "").toLowerCase();
+      const kind = String(t.kind || "").toLowerCase();
+      if (role === "thinking" || kind === "thinking" || t.title === "Thinking") {
+        return "";
+      }
+      const isCollapsibleStatus =
+        role === "status" ||
+        role === "agent_message" ||
+        kind === "status" ||
+        kind === "agent_message" ||
+        t.collapsible === true;
+      if (isCollapsibleStatus) {
+        const title = escapeHtml(String(t.title || (kind === "agent_message" ? "Agent message" : "Status")));
+        return (
+          `<div class="flex flex-col gap-1 px-2 py-0.5 w-full text-left" data-csg-status-row="1" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
+          `<button type="button" class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground py-1 rounded-md cursor-pointer select-none w-fit" aria-expanded="false">` +
+          `<span>${title}</span>${SSR_CHEVRON_RIGHT_SVG}</button></div>`
+        );
+      }
       const raw = String(t.text || "").replace(/<!--\s*GOAL_COMPLETE\s*-->/gi, "").trim();
       if (!raw) return "";
-      if (t.role === "user") {
+      if (role === "user") {
         const userHtml = renderSsrInlineMarkdown(raw).replace(/\n/g, "<br />");
         return (
           `<div class="flex flex-col items-end gap-1.5 w-full py-2" data-testid="user-message" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
@@ -768,6 +791,13 @@ export function injectSsrIntoShellHtml(state) {
   let html = loadShellTemplate();
   const safeState = sanitizeSsrValue(state || anonymousSsrState());
   const activeId = safeState.authenticated ? (safeState.active_conversation_id || "") : "";
+
+  if (html.includes("</head>") && !html.includes('data-csg-chat-css="1"')) {
+    html = html.replace(
+      "</head>",
+      '<link rel="stylesheet" href="/ui/chat/chat_append.css?v=50c" data-csg-chat-css="1" />\n</head>'
+    );
+  }
 
   if (safeState.authenticated) {
     const tabsHtml = renderPinnedTabsHtml(safeState.pinned, activeId);
@@ -828,7 +858,7 @@ export function injectSsrIntoShellHtml(state) {
       );
       html = html.replace(
         '<div id="csg-slot-chat" class="hidden relative z-[1] w-full flex-1 min-h-0"></div>',
-        `<div id="csg-slot-chat" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto">${chatHtml}</div>`
+        `<div id="csg-slot-chat" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto">${chatHtml}</div><script>(function(){var s=document.getElementById("csg-slot-chat");if(s)s.scrollTop=s.scrollHeight;})();</script>`
       );
       const activeMeta =
         (safeState.pinned || []).find((p) => p.id === activeId) ||
