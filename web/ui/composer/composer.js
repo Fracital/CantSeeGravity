@@ -3633,7 +3633,7 @@ export class CsgChatBarSwitchersController {
 
     const hdr = document.createElement("div");
     hdr.className = "text-xs px-2 pb-1 text-muted-foreground font-medium select-none";
-    hdr.textContent = "Thinking Effort";
+    hdr.textContent = "Reasoning Effort";
     flyout.appendChild(hdr);
 
     for (const eff of efforts) {

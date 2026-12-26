@@ -508,6 +508,8 @@ body[data-csg-destination="NewRun"] #home-scroll {
   text-shadow: none !important;
 }
 
+#sidebar-pane #sidebar-navigation-items a#new-conversation-button,
+#sidebar-pane #new-conversation-button.agy-sidebar-raised,
 #new-conversation-button {
   border: 0 !important;
   background: rgb(21, 21, 26) !important;
@@ -516,8 +518,12 @@ body[data-csg-destination="NewRun"] #home-scroll {
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.067) inset, 0 0 0 1px rgba(255, 255, 255, 0.06) inset, 0 1px 2px rgba(0, 0, 0, 0.3) !important;
 }
 
+#sidebar-pane #sidebar-navigation-items a#new-conversation-button:hover,
+#sidebar-pane #new-conversation-button.agy-sidebar-raised:hover,
 #new-conversation-button:hover {
+  border: 0 !important;
   background: var(--sidebar-muted, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.067) inset, 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 1px 2px rgba(0, 0, 0, 0.3) !important;
 }
 
 #agy-browser-tabstrip .agy-tab[data-active="1"] {
@@ -1576,6 +1582,12 @@ button[aria-label^="Agent permissions"] > span {
   display: none !important;
   opacity: 0 !important;
   pointer-events: none !important;
+}
+
+.agy-scroll-bottom:not(.opacity-0):not([data-at-bottom="1"]) {
+  display: inline-flex !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
 }
 
 /* Wave 50c (#2745 item 2): Byte-1 mirror of .csg-collapsible-body so 0fr collapsed state is always enforced */

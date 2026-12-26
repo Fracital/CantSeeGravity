@@ -4630,7 +4630,11 @@ function setupShellDropdownsAndProjects() {
   const ensureScrollToBottomPill = (chatSlot) => {
     if (!chatSlot) return null;
     const dt = "data-test" + "id";
-    let pill = document.querySelector(".agy-scroll-bottom") || document.querySelector(`[${dt}="scroll-to-bottom-button"]`);
+    const existing = Array.from(document.querySelectorAll(`.agy-scroll-bottom, [${dt}="scroll-to-bottom-button"]`));
+    let pill = existing[0] || null;
+    for (let i = 1; i < existing.length; i++) {
+      try { existing[i].remove(); } catch (_) {}
+    }
     const composerOuter = document.getElementById("antigravity.agentSidePanelInputBox") || document.getElementById("csg-slot-composer");
     if (!pill && composerOuter) {
       pill = document.createElement("button");
@@ -4638,7 +4642,7 @@ function setupShellDropdownsAndProjects() {
       pill.setAttribute(dt, "scroll-to-bottom-button");
       pill.setAttribute("aria-label", "Scroll to bottom");
       pill.className = "agy-scroll-bottom agy-button agy-button-icon-md inline-flex items-center justify-center h-8 w-8 rounded-full border border-border bg-card/90 text-foreground shadow-md backdrop-blur-md hover:bg-secondary cursor-pointer transition-opacity opacity-0 pointer-events-none";
-      pill.style.transform = "translateX(-50%)";
+      pill.style.transform = "translate(-50%, 16px)";
       pill.innerHTML = `<svg width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-200 240-440l56-56 184 183 184-183 56 56-240 240Zm0-240L240-680l56-56 184 183 184-183 56 56-240 240Z"/></svg>`;
       pill.addEventListener("click", (ev) => {
         ev.preventDefault();
@@ -4661,8 +4665,14 @@ function setupShellDropdownsAndProjects() {
         const dist = Math.max(0, sh - ch - st);
         const atBottom = sh <= ch + 48 || dist <= 48;
         pill.setAttribute("data-at-bottom", atBottom ? "1" : "0");
+        pill.setAttribute("data-visible", atBottom ? "false" : "true");
         pill.classList.toggle("opacity-0", atBottom);
+        pill.classList.toggle("opacity-100", !atBottom);
         pill.classList.toggle("pointer-events-none", atBottom);
+        pill.classList.toggle("pointer-events-auto", !atBottom);
+        pill.style.display = atBottom ? "none" : "inline-flex";
+        pill.style.opacity = atBottom ? "0" : "1";
+        pill.style.transform = atBottom ? "translate(-50%, 16px)" : "translate(-50%, 0)";
         pill.setAttribute("aria-hidden", atBottom ? "true" : "false");
         pill.tabIndex = atBottom ? -1 : 0;
       };
@@ -4686,13 +4696,22 @@ function setupShellDropdownsAndProjects() {
       chatSlot.dataset.csgStickyBottom = "1";
       snapping = false;
       syncChatScrollbarCompensation();
-      const pill = document.querySelector(".agy-scroll-bottom");
-      if (pill) {
-        const dist = Math.max(0, (chatSlot.scrollHeight || 0) - (chatSlot.clientHeight || 0) - (chatSlot.scrollTop || 0));
-        const atBottom = dist <= 48;
-        pill.setAttribute("data-at-bottom", atBottom ? "1" : "0");
-        pill.classList.toggle("opacity-0", atBottom);
-        pill.classList.toggle("pointer-events-none", atBottom);
+      if (typeof activeSyncAtBottomFn === "function") {
+        activeSyncAtBottomFn();
+      } else {
+        const pill = document.querySelector(".agy-scroll-bottom");
+        if (pill) {
+          const dist = Math.max(0, (chatSlot.scrollHeight || 0) - (chatSlot.clientHeight || 0) - (chatSlot.scrollTop || 0));
+          const atBottom = dist <= 48;
+          pill.setAttribute("data-at-bottom", atBottom ? "1" : "0");
+          pill.setAttribute("data-visible", atBottom ? "false" : "true");
+          pill.classList.toggle("opacity-0", atBottom);
+          pill.classList.toggle("opacity-100", !atBottom);
+          pill.classList.toggle("pointer-events-none", atBottom);
+          pill.classList.toggle("pointer-events-auto", !atBottom);
+          pill.style.display = atBottom ? "none" : "inline-flex";
+          pill.style.opacity = atBottom ? "0" : "1";
+        }
       }
     };
     snap();
@@ -4946,9 +4965,12 @@ function setupShellDropdownsAndProjects() {
     const initScrollController = () => {
       if (!chatSlot || !window.CSGChatRenderer || typeof window.CSGChatRenderer.attachConversationScrollController !== "function") return;
       const btn = ensureLoadOlderButton();
+      const scrollPill = ensureScrollToBottomPill(chatSlot);
       activeScrollCtrl = window.CSGChatRenderer.attachConversationScrollController(chatSlot, thread, {
         conversationId: cid,
         loadOlderBtn: btn,
+        scrollToBottomBtn: scrollPill,
+        showPillThreshold: 48,
         hasMore: false,
         onLoadOlder: async ({ limit, prependTurns }) => {
           if (!activeOldestSeq || gen !== activeOpenGen || cid !== activeConversationId) return { hasMore: false };
@@ -6757,12 +6779,35 @@ function setupShellDropdownsAndProjects() {
     renderPinnedTabs(preHydratedPinned);
   }
 
-  /* Preferences sync (#1535 A.4) */
+  /* Preferences sync (#1535 A.4, #3705 Overview open-state single source of truth) */
   window.addEventListener("csg:preferences-synced", (ev) => {
     const prefs = ev?.detail?.preferences || ev?.detail;
     if (prefs && prefs.theme) {
       document.body.setAttribute("data-agy-theme", prefs.theme);
       document.body.setAttribute("data-csg-theme", prefs.theme);
+    }
+    const prefOv = typeof prefs?.overview_open === "boolean"
+      ? prefs.overview_open
+      : (typeof prefs?.overviewOpen === "boolean" ? prefs.overviewOpen : null);
+    if (prefOv !== null) {
+      document.body.dataset.overviewOpen = prefOv ? "true" : "false";
+      try { window.localStorage.setItem("csg.overview.open", prefOv ? "1" : "0"); } catch (_) {}
+      if (overviewHandle && typeof overviewHandle.setOpen === "function") {
+        overviewHandle.setOpen(prefOv, { fromSync: true });
+      }
+    }
+  });
+  window.addEventListener("csg:overview-toggle", (ev) => {
+    if (typeof ev?.detail?.open === "boolean") {
+      document.body.dataset.overviewOpen = ev.detail.open ? "true" : "false";
+    }
+  });
+  window.addEventListener("storage", (ev) => {
+    if (ev.key !== "csg.overview.open") return;
+    const nextOpen = !(ev.newValue === "0" || ev.newValue === "false");
+    document.body.dataset.overviewOpen = nextOpen ? "true" : "false";
+    if (overviewHandle && typeof overviewHandle.setOpen === "function") {
+      overviewHandle.setOpen(nextOpen, { fromSync: true });
     }
   });
 
@@ -8186,6 +8231,7 @@ function setupShellDropdownsAndProjects() {
           if (saved === "0" || saved === "false") ovOpen = false;
         } catch (_) {}
       }
+      document.body.dataset.overviewOpen = ovOpen ? "true" : "false";
       overviewHandle = window.CSGOverviewPanel.mountOverviewPanel(host, {
         conversationId: cid || "",
         remoteBase: ENV_API_BASE,

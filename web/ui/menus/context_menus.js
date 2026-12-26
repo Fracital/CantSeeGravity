@@ -1428,7 +1428,15 @@ function resolveContextMenuForElement(el) {
     if (cur.hasAttribute("data-project-row") || (cur.tagName === "BUTTON" && cur.closest("#csg-projects-list"))) {
       return { def: findContextMenuById("project_row_context_menu"), host: cur };
     }
-    if (cur.classList.contains("csg-msg") || cur.classList.contains("csg-msg-user") || cur.classList.contains("csg-msg-assistant")) {
+    if (
+      cur.getAttribute("data-ctx-target") === "chat-message" ||
+      tid === "agent-response" ||
+      tid === "user-message" ||
+      cur.classList.contains("agy-user-bubble") ||
+      cur.classList.contains("csg-msg") ||
+      cur.classList.contains("csg-msg-user") ||
+      cur.classList.contains("csg-msg-assistant")
+    ) {
       return { def: findContextMenuById("chat_message_context_menu"), host: cur };
     }
     if (cur.classList.contains("csg-tool-group-collapsible") || cur.hasAttribute("data-tool-call")) {

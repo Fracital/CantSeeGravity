@@ -1858,7 +1858,7 @@
         '<span class="csg-model-row-right" ' + (active ? 'data-checked="" ' : "") + 'aria-hidden="true">' + (active ? renderGlyphSvg("check", 14) : "") + "</span>" +
         "</button>";
     }
-    const headerTitle = isLive ? "Reasoning Effort" : "Thinking Effort";
+    const headerTitle = "Reasoning Effort";
     const liveAttrs = isLive
       ? ' ' + 'data-' + 'testid="agy-model-selector-effort-flyout" data-agy-effort-flyout="1" aria-label="Reasoning effort"'
       : ' id="csg-effort-submenu" data-testid="model-selector-effort-group"';
@@ -2030,7 +2030,7 @@
     }
     if (!force && usageFetchInFlight) return usageFetchInFlight;
     if (typeof fetch !== "function") return Promise.resolve(cachedUsageData);
-    const urls = ["https://cantseegravity.env.int.eli.gift/api/usage", "/api/usage"];
+    const urls = ["/api/usage", "https://cantseegravity.env.int.eli.gift/api/usage"];
     usageFetchInFlight = (async function () {
       for (let i = 0; i < urls.length; i++) {
         let timer = null;

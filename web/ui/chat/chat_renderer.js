@@ -678,6 +678,30 @@ function renderInlineMarkdown(text, opts = null) {
       `</a>`
     );
   });
+  /* Wave 74: convert any bare (file:///...) outside HTML tags into a clean file chip so zero raw (file:/// leaks */
+  out = out.replace(/(<[^>]+>)|(\((file:\/\/\/[^)\s<>]+)\))/g, (match, tag, parenFull, href) => {
+    if (tag) return tag;
+    const rawWithoutScheme = href.replace(/^file:\/\//, "");
+    const hashIdx = rawWithoutScheme.indexOf("#");
+    const cleanPath = hashIdx >= 0 ? rawWithoutScheme.slice(0, hashIdx) : rawWithoutScheme;
+    const hashFrag = hashIdx >= 0 ? rawWithoutScheme.slice(hashIdx + 1) : "";
+    const lineMatch = hashFrag.match(/^L(\d+)(?:-L(\d+))?$/i);
+    const lineBadge = lineMatch
+      ? `<span class="csg-file-lines text-xs text-muted-foreground font-mono">:${lineMatch[1]}${lineMatch[2] ? "-" + lineMatch[2] : ""}</span>`
+      : "";
+    const rawBase = cleanPath.split("/").pop() || cleanPath;
+    const displayBase = truncateFileChipLabel(rawBase, 25);
+    const badgeSvg = getFileExtensionIconSvg(cleanPath);
+    return (
+      `(<a href="${href}" class="csg-file-link inline-pill select-none inline-flex items-baseline align-baseline gap-1 rounded-md px-1 py-0.5 text-link font-medium no-underline hover:bg-secondary transition-[background-color]" ` +
+      `style="text-decoration: none; color: var(--agy-theme-link, #d8716c);"` +
+      ` data-quotable-inline="true" data-file-uri="${href}" title="${cleanPath}${lineMatch ? "#" + hashFrag : ""}">` +
+      `<span class="inline-flex self-center shrink-0 items-center justify-center">${badgeSvg}</span>` +
+      `<bdi class="context-scope-mention break-all leading-tight text-left">${displayBase}</bdi>` +
+      `${lineBadge}` +
+      `</a>)`
+    );
+  });
   out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-link hover:underline">$1</a>');
   /* Wave 34d+34e: entity-safe, O(n) bare URL auto-linking outside inline code and interactive elements */
   const segments = out.split(/(<[^>]+>)/g);
@@ -3396,14 +3420,23 @@ const SSR_SYSTEM_MSG_RE = /\[Cross-project message\]|\[board\]|<SYSTEM_MESSAGE>/
 
 export function resolveSenderUuidLabel(label, titleMap = null) {
   const s = String(label || "").trim();
-  const m = s.match(/^(Message from\s+)([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
+  /* Wave 74: match full 36-char UUIDs AND backend-truncated UUID prefixes (e.g. "Message from 52716813-2b07-4831-8d08-147") */
+  const m = s.match(/^(Message from\s+)([0-9a-f]{8}-[0-9a-f-]{4,27})(?:\.{3})?$/i);
   if (!m) return s;
-  const uuid = m[2].toLowerCase();
+  const uuid = m[2].toLowerCase().replace(/-+$/, "");
   if (titleMap && typeof titleMap.get === "function") {
-    const hit = titleMap.get(uuid);
-    if (hit) return `${m[1]}${hit}`;
-  } else if (titleMap && typeof titleMap === "object" && titleMap[uuid]) {
-    return `${m[1]}${titleMap[uuid]}`;
+    const exact = titleMap.get(uuid);
+    if (exact) return `${m[1]}${exact}`;
+    if (typeof titleMap.entries === "function") {
+      for (const [k, v] of titleMap.entries()) {
+        if (v && String(k).toLowerCase().startsWith(uuid)) return `${m[1]}${v}`;
+      }
+    }
+  } else if (titleMap && typeof titleMap === "object") {
+    if (titleMap[uuid]) return `${m[1]}${titleMap[uuid]}`;
+    for (const k of Object.keys(titleMap)) {
+      if (titleMap[k] && k.toLowerCase().startsWith(uuid)) return `${m[1]}${titleMap[k]}`;
+    }
   }
   if (typeof window !== "undefined") {
     const lists = [
@@ -3417,12 +3450,13 @@ export function resolveSenderUuidLabel(label, titleMap = null) {
         if (!c) continue;
         const cid = String(c.conversation_id || c.id || "").trim().toLowerCase();
         const title = String(c.title || "").trim();
-        if (cid === uuid && title) return `${m[1]}${title}`;
+        if (cid && title && (cid === uuid || cid.startsWith(uuid))) return `${m[1]}${title}`;
       }
     }
   }
   if (typeof document !== "undefined" && typeof document.querySelector === "function") {
-    const el = document.querySelector(`[data-conversation-id="${uuid}"]`);
+    const el = document.querySelector(`[data-conversation-id="${uuid}"]`) ||
+      document.querySelector(`[data-conversation-id^="${uuid}"]`);
     if (el) {
       const t = String(el.getAttribute("data-title") || el.getAttribute("title") || "").trim();
       if (t) return `${m[1]}${t}`;
@@ -3503,8 +3537,8 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       const srRows = statusRow.querySelector('[data-step-rows="true"]');
       if (srRows) {
         srRows.innerHTML = "";
-        const bodyEl = document.createElement("div");
-        bodyEl.className = "text-xs text-muted-foreground whitespace-pre-wrap px-2 py-1";
+        const bodyEl = document.createElement("pre");
+        bodyEl.className = "text-xs text-muted-foreground whitespace-pre-wrap px-2 py-1 font-sans m-0";
         bodyEl.textContent = bodyText;
         srRows.appendChild(bodyEl);
       }
@@ -3675,8 +3709,8 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       const srRows = statusRow.querySelector('[data-step-rows="true"]');
       if (srRows) {
         srRows.innerHTML = "";
-        const bodyEl = document.createElement("div");
-        bodyEl.className = "text-xs text-muted-foreground whitespace-pre-wrap px-2 py-1";
+        const bodyEl = document.createElement("pre");
+        bodyEl.className = "text-xs text-muted-foreground whitespace-pre-wrap px-2 py-1 font-sans m-0";
         bodyEl.textContent = statusBody;
         srRows.appendChild(bodyEl);
       }
