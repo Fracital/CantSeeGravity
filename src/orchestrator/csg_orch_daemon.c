@@ -4988,19 +4988,21 @@ static size_t render_diff_json(const char *conv_id_in, const char *file_filter, 
 	ns_argv[nsa] = NULL;
 	run_git_capture(ns_argv, numstat_buf, sizeof(numstat_buf));
 
-	const char *st_argv[8];
-	int sta = 0;
-	st_argv[sta++] = "/usr/bin/git";
-	st_argv[sta++] = "-C";
-	st_argv[sta++] = repo_dir;
-	st_argv[sta++] = "diff";
-	st_argv[sta++] = "--name-status";
 	if (file_filter && file_filter[0] != '\0') {
+		const char *st_argv[8];
+		int sta = 0;
+		st_argv[sta++] = "/usr/bin/git";
+		st_argv[sta++] = "-C";
+		st_argv[sta++] = repo_dir;
+		st_argv[sta++] = "diff";
+		st_argv[sta++] = "--name-status";
 		st_argv[sta++] = "--";
 		st_argv[sta++] = file_filter;
+		st_argv[sta] = NULL;
+		run_git_capture(st_argv, name_status_buf, sizeof(name_status_buf));
+	} else {
+		name_status_buf[0] = '\0';
 	}
-	st_argv[sta] = NULL;
-	run_git_capture(st_argv, name_status_buf, sizeof(name_status_buf));
 
 	typedef struct {
 		char path[256];
@@ -5079,12 +5081,12 @@ static size_t render_diff_json(const char *conv_id_in, const char *file_filter, 
 		fcount, total_add, total_del, total_add, total_del
 	));
 
-	bool want_hunks_all = (file_filter && file_filter[0] != '\0') || fcount <= 8u;
+	bool want_hunks = (file_filter && file_filter[0] != '\0');
 	for (size_t i = 0u; i < fcount && pos + 512u < cap; i++) {
 		char epath[320];
 		json_escape_into(files[i].path, epath, sizeof(epath));
 		ehunks[0] = '\0';
-		if ((want_hunks_all || i < 4u) && pos + 4096u < cap) {
+		if (want_hunks && pos + 4096u < cap) {
 			const char *h_argv[] = {
 				"/usr/bin/git", "-C", repo_dir, "diff", "-U3", "--", files[i].path, NULL
 			};
@@ -5217,39 +5219,49 @@ static bool detect_active_transcript_goal(const char *conv_id, char *out_text, s
 	struct stat tst;
 	if (stat(tpath, &tst) != 0 || tst.st_size <= 0) return false;
 
-	/* Fast per-conversation mtime+size cache so repeated calls take <0.01ms */
-	static char g_goal_cid[80];
-	static int64_t g_goal_mtime = 0;
-	static int64_t g_goal_size = 0;
-	static bool g_goal_cached_active = false;
-	static char g_goal_cached_text[256];
-	if (strcmp(g_goal_cid, conv_id) == 0 &&
-	    g_goal_mtime == (int64_t)tst.st_mtime &&
-	    g_goal_size == (int64_t)tst.st_size) {
-		if (g_goal_cached_active && out_text && cap > 0u) {
-			snprintf(out_text, cap, "%s", g_goal_cached_text);
+	/* Fast 8-slot per-conversation (mtime, size) cache so repeated calls take <0.01ms */
+	typedef struct {
+		char conv_id[80];
+		int64_t mtime;
+		int64_t size;
+		bool active;
+		char text[256];
+	} goal_cache_slot_t;
+	static goal_cache_slot_t g_goal_cache[8];
+	static size_t g_goal_next = 0u;
+
+	goal_cache_slot_t *slot = NULL;
+	for (size_t i = 0u; i < 8u; i++) {
+		if (strcmp(g_goal_cache[i].conv_id, conv_id) == 0) {
+			slot = &g_goal_cache[i];
+			break;
 		}
-		return g_goal_cached_active;
+	}
+	if (slot && slot->mtime == (int64_t)tst.st_mtime && slot->size == (int64_t)tst.st_size) {
+		if (slot->active && out_text && cap > 0u) {
+			snprintf(out_text, cap, "%s", slot->text);
+		}
+		return slot->active;
 	}
 
 	FILE *f = fopen(tpath, "rb");
 	if (!f) return false;
 	long fsize = (long)tst.st_size;
-	/* Tail-seek last 64 KiB only so transcript scan stays <1ms and never blocks accept() */
-	long start_off = (fsize > 65536L) ? (fsize - 65536L) : 0L;
+	/* Tail-seek last 256 KiB only so transcript scan stays <2ms and never blocks accept() */
+	static char tail_buf[262145];
+	long start_off = (fsize > 262144L) ? (fsize - 262144L) : 0L;
 	if (start_off > 0L && fseek(f, start_off, SEEK_SET) != 0) { fclose(f); return false; }
 
-	static char tail_buf[65537];
-	size_t got = fread(tail_buf, 1u, 65536u, f);
+	size_t got = fread(tail_buf, 1u, 262144u, f);
 	fclose(f);
 	tail_buf[got] = '\0';
 
 	bool goal_active = false;
 	char latest_goal[256] = "";
-	/* If we already saw an active goal on this conv earlier, keep it unless cleared in tail */
-	if (strcmp(g_goal_cid, conv_id) == 0 && g_goal_cached_active) {
+	/* If we already saw a genuine /goal on this conv earlier, keep it unless cleared in tail */
+	if (slot && slot->active) {
 		goal_active = true;
-		snprintf(latest_goal, sizeof(latest_goal), "%s", g_goal_cached_text);
+		snprintf(latest_goal, sizeof(latest_goal), "%s", slot->text);
 	}
 
 	const char *p = tail_buf;
@@ -5304,33 +5316,15 @@ static bool detect_active_transcript_goal(const char *conv_id, char *out_text, s
 		p = nl + 1;
 	}
 
-	/* Also check swarm/plan.json goal if tail didn't show a /goal line yet */
-	if (!goal_active) {
-		char ppath[384];
-		snprintf(ppath, sizeof(ppath), "%.240s/%.80s/.system_generated/swarm/plan.json",
-		         get_brain_root_dir(), conv_id);
-		FILE *pf = fopen(ppath, "rb");
-		if (pf) {
-			char pbuf[2048];
-			size_t pr = fread(pbuf, 1u, sizeof(pbuf) - 1u, pf);
-			fclose(pf);
-			pbuf[pr] = '\0';
-			const char *gp = strstr(pbuf, "\"goal\"");
-			if (gp) {
-				char gtitle[256] = "";
-				if (extract_json_str(gp, "title", gtitle, sizeof(gtitle)) && gtitle[0] != '\0') {
-					snprintf(latest_goal, sizeof(latest_goal), "%s", gtitle);
-					goal_active = true;
-				}
-			}
-		}
+	if (!slot) {
+		slot = &g_goal_cache[g_goal_next];
+		g_goal_next = (g_goal_next + 1u) % 8u;
 	}
-
-	snprintf(g_goal_cid, sizeof(g_goal_cid), "%.79s", conv_id);
-	g_goal_mtime = (int64_t)tst.st_mtime;
-	g_goal_size = (int64_t)tst.st_size;
-	g_goal_cached_active = goal_active;
-	snprintf(g_goal_cached_text, sizeof(g_goal_cached_text), "%s", latest_goal);
+	snprintf(slot->conv_id, sizeof(slot->conv_id), "%.79s", conv_id);
+	slot->mtime = (int64_t)tst.st_mtime;
+	slot->size = (int64_t)tst.st_size;
+	slot->active = goal_active;
+	snprintf(slot->text, sizeof(slot->text), "%s", latest_goal);
 
 	if (goal_active && out_text && cap > 0u) {
 		snprintf(out_text, cap, "%s", latest_goal);
@@ -5565,9 +5559,9 @@ static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap
 	uint32_t art_count = 0u;
 	if (art_len > 2u) {
 		const char *ap = art_buf;
-		while ((ap = strstr(ap, "\"filename\":\"")) != NULL) {
+		while ((ap = strstr(ap, "\"path\":\"")) != NULL) {
 			art_count++;
-			ap += 12;
+			ap += 8;
 		}
 	}
 	clamp_snprintf_pos(&pos, cap, snprintf(
@@ -5576,6 +5570,22 @@ static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap
 		art_count, (art_len >= 2u) ? art_buf : "[]"
 	));
 
+	/* Overview open preference (defaults true on active conversations, reads antigravity_state.pbtxt if present) */
+	bool overview_open = (conv_id[0] != '\0');
+	if (overview_open) {
+		FILE *sf = fopen("/home/dev/.gemini/antigravity/antigravity_state.pbtxt", "rb");
+		if (sf) {
+			static char sbuf[16384];
+			size_t sr = fread(sbuf, 1u, sizeof(sbuf) - 1u, sf);
+			fclose(sf);
+			sbuf[sr] = '\0';
+			if (strstr(sbuf, "overview_panel_open: false") != NULL ||
+			    strstr(sbuf, "overview_open: false") != NULL) {
+				overview_open = false;
+			}
+		}
+	}
+
 	/* Niche status summary string */
 	char niche_sum[256];
 	format_niche_status_summary(sub_running, sub_waiting, active_goals, task_running, niche_sum, sizeof(niche_sum));
@@ -5583,8 +5593,8 @@ static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap
 	json_escape_into(niche_sum, eniche, sizeof(eniche));
 	clamp_snprintf_pos(&pos, cap, snprintf(
 		out + pos, cap - pos,
-		"\"status_summary\":\"%s\"}",
-		eniche
+		"\"overview_open\":%s,\"status_summary\":\"%s\"}",
+		overview_open ? "true" : "false", eniche
 	));
 	return pos;
 }
@@ -5826,19 +5836,27 @@ static struct {
 	char buf[32768];
 } g_cache_models;
 
-static struct {
+#define CSG_CONV_CACHE_SLOTS 8u
+#define CSG_CONV_CACHE_TTL_MS 10000ULL
+
+typedef struct {
 	uint64_t ts_ms;
 	size_t len;
 	char conv_id[80];
 	char buf[32768];
-} g_cache_overview;
+} csg_ov_cache_slot_t;
 
-static struct {
+typedef struct {
 	uint64_t ts_ms;
 	size_t len;
 	char conv_id[80];
 	char buf[65536];
-} g_cache_diff;
+} csg_diff_cache_slot_t;
+
+static csg_ov_cache_slot_t   g_cache_overview[CSG_CONV_CACHE_SLOTS];
+static size_t                g_cache_overview_next = 0u;
+static csg_diff_cache_slot_t g_cache_diff[CSG_CONV_CACHE_SLOTS];
+static size_t                g_cache_diff_next = 0u;
 
 static struct {
 	uint64_t ts_ms;
@@ -5861,8 +5879,10 @@ static void invalidate_read_caches(void) {
 	g_cache_conversations.ts_ms = 0u;
 	g_cache_projects.ts_ms = 0u;
 	g_cache_models.ts_ms = 0u;
-	g_cache_overview.ts_ms = 0u;
-	g_cache_diff.ts_ms = 0u;
+	for (size_t i = 0u; i < CSG_CONV_CACHE_SLOTS; i++) {
+		g_cache_overview[i].ts_ms = 0u;
+		g_cache_diff[i].ts_ms = 0u;
+	}
 	g_cache_branches.ts_ms = 0u;
 	g_cache_snapshot.ts_ms = 0u;
 }
@@ -5884,7 +5904,7 @@ static size_t get_cached_branches_json(const char *conv_id, const char **out_ptr
 static size_t get_cached_pinned_json(const char **out_ptr) {
 	uint64_t now = now_epoch_ms();
 	if (g_cache_pinned.ts_ms == 0u || now < g_cache_pinned.ts_ms ||
-	    (now - g_cache_pinned.ts_ms) >= CSG_CACHE_TTL_MS) {
+	    (now - g_cache_pinned.ts_ms) >= 10000ULL) {
 		g_cache_pinned.len = render_pinned_json(g_cache_pinned.buf, sizeof(g_cache_pinned.buf));
 		g_cache_pinned.ts_ms = now;
 	}
@@ -5898,7 +5918,7 @@ static size_t get_cached_conversations_json(int req_limit, const char **out_ptr)
 	uint64_t now = now_epoch_ms();
 	if (g_cache_conversations.ts_ms == 0u || g_cache_conversations.limit != req_limit ||
 	    now < g_cache_conversations.ts_ms ||
-	    (now - g_cache_conversations.ts_ms) >= CSG_CACHE_TTL_MS) {
+	    (now - g_cache_conversations.ts_ms) >= 10000ULL) {
 		g_cache_conversations.len = render_conversations_json(
 			g_cache_conversations.buf, sizeof(g_cache_conversations.buf), req_limit);
 		g_cache_conversations.limit = req_limit;
@@ -5911,7 +5931,7 @@ static size_t get_cached_conversations_json(int req_limit, const char **out_ptr)
 static size_t get_cached_projects_json(const char **out_ptr) {
 	uint64_t now = now_epoch_ms();
 	if (g_cache_projects.ts_ms == 0u || now < g_cache_projects.ts_ms ||
-	    (now - g_cache_projects.ts_ms) >= CSG_CACHE_TTL_MS) {
+	    (now - g_cache_projects.ts_ms) >= 30000ULL) {
 		g_cache_projects.len = render_projects_json(g_cache_projects.buf, sizeof(g_cache_projects.buf));
 		g_cache_projects.ts_ms = now;
 	}
@@ -5922,7 +5942,7 @@ static size_t get_cached_projects_json(const char **out_ptr) {
 static size_t get_cached_models_json(const char **out_ptr) {
 	uint64_t now = now_epoch_ms();
 	if (g_cache_models.ts_ms == 0u || now < g_cache_models.ts_ms ||
-	    (now - g_cache_models.ts_ms) >= CSG_CACHE_TTL_MS) {
+	    (now - g_cache_models.ts_ms) >= 30000ULL) {
 		g_cache_models.len = render_models_json(g_cache_models.buf, sizeof(g_cache_models.buf));
 		g_cache_models.ts_ms = now;
 	}
@@ -5933,29 +5953,49 @@ static size_t get_cached_models_json(const char **out_ptr) {
 static size_t get_cached_overview_json(const char *conv_id, const char **out_ptr) {
 	const char *cid = (conv_id && conv_id[0]) ? conv_id : "";
 	uint64_t now = now_epoch_ms();
-	if (g_cache_overview.ts_ms == 0u || strcmp(g_cache_overview.conv_id, cid) != 0 ||
-	    now < g_cache_overview.ts_ms ||
-	    (now - g_cache_overview.ts_ms) >= 5000ULL) {
-		g_cache_overview.len = render_overview_json(cid, g_cache_overview.buf, sizeof(g_cache_overview.buf));
-		snprintf(g_cache_overview.conv_id, sizeof(g_cache_overview.conv_id), "%.79s", cid);
-		g_cache_overview.ts_ms = now;
+	csg_ov_cache_slot_t *slot = NULL;
+	for (size_t i = 0u; i < CSG_CONV_CACHE_SLOTS; i++) {
+		if (g_cache_overview[i].ts_ms != 0u && strcmp(g_cache_overview[i].conv_id, cid) == 0) {
+			slot = &g_cache_overview[i];
+			break;
+		}
 	}
-	if (out_ptr) *out_ptr = g_cache_overview.buf;
-	return g_cache_overview.len;
+	if (!slot) {
+		slot = &g_cache_overview[g_cache_overview_next];
+		g_cache_overview_next = (g_cache_overview_next + 1u) % CSG_CONV_CACHE_SLOTS;
+	}
+	if (slot->ts_ms == 0u || strcmp(slot->conv_id, cid) != 0 ||
+	    now < slot->ts_ms || (now - slot->ts_ms) >= CSG_CONV_CACHE_TTL_MS) {
+		slot->len = render_overview_json(cid, slot->buf, sizeof(slot->buf));
+		snprintf(slot->conv_id, sizeof(slot->conv_id), "%.79s", cid);
+		slot->ts_ms = now;
+	}
+	if (out_ptr) *out_ptr = slot->buf;
+	return slot->len;
 }
 
 static size_t get_cached_diff_json(const char *conv_id, const char **out_ptr) {
 	const char *cid = (conv_id && conv_id[0]) ? conv_id : "";
 	uint64_t now = now_epoch_ms();
-	if (g_cache_diff.ts_ms == 0u || strcmp(g_cache_diff.conv_id, cid) != 0 ||
-	    now < g_cache_diff.ts_ms ||
-	    (now - g_cache_diff.ts_ms) >= CSG_CACHE_TTL_MS) {
-		g_cache_diff.len = render_diff_json(cid, "", g_cache_diff.buf, sizeof(g_cache_diff.buf));
-		snprintf(g_cache_diff.conv_id, sizeof(g_cache_diff.conv_id), "%.79s", cid);
-		g_cache_diff.ts_ms = now;
+	csg_diff_cache_slot_t *slot = NULL;
+	for (size_t i = 0u; i < CSG_CONV_CACHE_SLOTS; i++) {
+		if (g_cache_diff[i].ts_ms != 0u && strcmp(g_cache_diff[i].conv_id, cid) == 0) {
+			slot = &g_cache_diff[i];
+			break;
+		}
 	}
-	if (out_ptr) *out_ptr = g_cache_diff.buf;
-	return g_cache_diff.len;
+	if (!slot) {
+		slot = &g_cache_diff[g_cache_diff_next];
+		g_cache_diff_next = (g_cache_diff_next + 1u) % CSG_CONV_CACHE_SLOTS;
+	}
+	if (slot->ts_ms == 0u || strcmp(slot->conv_id, cid) != 0 ||
+	    now < slot->ts_ms || (now - slot->ts_ms) >= CSG_CONV_CACHE_TTL_MS) {
+		slot->len = render_diff_json(cid, "", slot->buf, sizeof(slot->buf));
+		snprintf(slot->conv_id, sizeof(slot->conv_id), "%.79s", cid);
+		slot->ts_ms = now;
+	}
+	if (out_ptr) *out_ptr = slot->buf;
+	return slot->len;
 }
 
 static bool extract_json_value_slice(
@@ -6756,8 +6796,8 @@ static size_t render_conv_artifacts_json(const char *conv_id, char *out, size_t 
 		int64_t upd_ms = (int64_t)st.st_mtime * 1000;
 		clamp_snprintf_pos(&pos, cap, snprintf(
 			out + pos, cap - pos,
-			"%s{\"name\":\"%s\",\"title\":\"%s\",\"path\":\"%s\",\"updated_at_ms\":%lld}",
-			count ? "," : "", ename, etitle, epath, (long long)upd_ms
+			"%s{\"name\":\"%s\",\"filename\":\"%s\",\"title\":\"%s\",\"path\":\"%s\",\"updated_at_ms\":%lld}",
+			count ? "," : "", ename, ename, etitle, epath, (long long)upd_ms
 		));
 		count++;
 	}
@@ -6767,6 +6807,49 @@ static size_t render_conv_artifacts_json(const char *conv_id, char *out, size_t 
 		out[pos] = '\0';
 	}
 	return pos;
+}
+
+static size_t extract_latest_update_steps_json(const char *tail, size_t tail_len, char *out, size_t cap) {
+	if (!out || cap < 3u) return 0u;
+	snprintf(out, cap, "[]");
+	if (!tail || tail_len == 0u) return 2u;
+	const char *last = NULL;
+	const char *p = tail;
+	while ((p = strstr(p, "\"update_steps\"")) != NULL) {
+		last = p;
+		p += 14;
+	}
+	if (!last) return 2u;
+	/* Bound search to end of this JSONL line */
+	const char *eol = strchr(last, '\n');
+	size_t seg_len = eol ? (size_t)(eol - last) : strlen(last);
+	static char uline[32768];
+	if (seg_len >= sizeof(uline)) seg_len = sizeof(uline) - 1u;
+	memcpy(uline, last, seg_len);
+	uline[seg_len] = '\0';
+
+	static char sbuf[16384];
+	sbuf[0] = '\0';
+	const char *slice = NULL;
+	size_t slen = 0u;
+	if (extract_json_value_slice(uline, "steps", &slice, &slen) && slice[0] == '[' && slen < sizeof(sbuf)) {
+		memcpy(sbuf, slice, slen);
+		sbuf[slen] = '\0';
+	} else if (extract_json_str(uline, "steps", sbuf, sizeof(sbuf))) {
+		/* Unescaped string containing JSON array "[{\"status\":...}]" */
+	} else {
+		return 2u;
+	}
+	size_t rlen = strlen(sbuf);
+	while (rlen > 0u && (sbuf[rlen - 1u] == ' ' || sbuf[rlen - 1u] == '\r' || sbuf[rlen - 1u] == '\n')) {
+		sbuf[--rlen] = '\0';
+	}
+	if (rlen >= 2u && sbuf[0] == '[' && sbuf[rlen - 1u] == ']' && rlen < cap) {
+		memcpy(out, sbuf, rlen + 1u);
+		return rlen;
+	}
+	snprintf(out, cap, "[]");
+	return 2u;
 }
 
 static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limit) {
@@ -6857,6 +6940,7 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 	bool has_more = false;
 	long oldest_seq = 0;
 	long last_seq = 0;
+	snap_tail[0] = '\0';
 
 	FILE *f = fopen(tpath, "rb");
 	if (f) {
@@ -7143,6 +7227,15 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"artifacts\":%.*s", (int)art_len, sub_buf));
 	} else {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"artifacts\":[]"));
+	}
+
+	/* update_steps checklist (latest in transcript tail) */
+	static char steps_buf[16384];
+	size_t steps_len = extract_latest_update_steps_json(snap_tail, strlen(snap_tail), steps_buf, sizeof(steps_buf));
+	if (steps_len >= 2u && pos + steps_len + 32u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"steps\":%.*s", (int)steps_len, steps_buf));
+	} else {
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"steps\":[]"));
 	}
 
 	/* diff + top-level files_changed (cached) */

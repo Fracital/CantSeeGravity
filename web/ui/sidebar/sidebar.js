@@ -240,6 +240,27 @@ function moveIdInOrder(currentIds, draggedId, targetId, insertAfter) {
   return next;
 }
 
+function bindCtrlHeldShortcutReveal() {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  if (window.__csgSidebarCtrlHeldBound) return;
+  window.__csgSidebarCtrlHeldBound = true;
+  const setCtrlHeld = (held) => {
+    if (!document.body) return;
+    if (held) document.body.dataset.ctrlHeld = "1";
+    else delete document.body.dataset.ctrlHeld;
+  };
+  window.addEventListener("keydown", (ev) => {
+    if (ev.key === "Control" || ev.ctrlKey) setCtrlHeld(true);
+  }, true);
+  window.addEventListener("keyup", (ev) => {
+    if (!ev.ctrlKey) setCtrlHeld(false);
+  }, true);
+  window.addEventListener("blur", () => setCtrlHeld(false));
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) setCtrlHeld(false);
+  });
+}
+
 function notifyCore(eventId, detail = "") {
   const rt = window.csgRuntime;
   if (rt && typeof rt.dispatchEvent === "function") {
@@ -250,6 +271,7 @@ function notifyCore(eventId, detail = "") {
 
 export function mountSidebar(container, initialData = {}) {
   if (!container) return null;
+  bindCtrlHeldShortcutReveal();
 
   const state = {
     projects: (initialData.projects || DEFAULT_SIDEBAR_PROJECTS).map((p) => ({ ...p })),
@@ -450,7 +472,7 @@ export function mountSidebar(container, initialData = {}) {
 
             <div class="px-2">
               <div class="flex flex-col gap-1" data-testid="sidebar-navigation-items">
-                <a href="/" id="new-conversation-button" data-testid="new-conversation-button" class="${AGY_NAV_BTN_RAISED}">${svgHtml("add", 16)}<span class="truncate">New Conversation</span><kbd aria-hidden="true" data-testid="new-conversation-shortcut" class="agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans ml-auto -mr-0.5 shrink-0 items-center justify-center hidden group-hover/sidebar-button:inline-flex group-focus-visible/sidebar-button:inline-flex">Ctrl+Shift+O</kbd></a>
+                <a href="/" id="new-conversation-button" data-testid="new-conversation-button" class="${AGY_NAV_BTN_RAISED}">${svgHtml("add", 16)}<span class="truncate">New Conversation</span><kbd aria-hidden="true" data-testid="new-conversation-shortcut" class="agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans text-xs text-muted-foreground ml-auto -mr-0.5 shrink-0 items-center justify-center hidden group-hover/sidebar-button:inline-flex group-focus-visible/sidebar-button:inline-flex">Ctrl+N</kbd></a>
                 <button type="button" id="automations-button" data-testid="automations-button" class="${AGY_NAV_BTN_GHOST}">${svgHtml("schedule", 16)}<span class="truncate">Automations</span></button>
                 <a href="/customizations" id="plugins-button" data-testid="plugins-button" class="${AGY_NAV_BTN_GHOST}">${svgHtml("plugins", 16)}<span class="truncate">Plugins</span></a>
               </div>
@@ -1259,6 +1281,7 @@ if (typeof document !== "undefined") {
       document.querySelector('[data-testid="sidebar-projects-rows"]');
     if ((shellConvList || shellProjList) && document.body.dataset.csgSidebarHydrated !== "1") {
       document.body.dataset.csgSidebarHydrated = "1";
+      bindCtrlHeldShortcutReveal();
       if (shellProjList) {
         shellProjList.style.setProperty("overflow", "visible", "important");
         shellProjList.style.setProperty("max-height", "none", "important");
@@ -1694,6 +1717,20 @@ if (typeof document !== "undefined") {
         if (settingsBtn && !settingsBtn.classList.contains("flex-grow")) {
           settingsBtn.classList.add("flex-grow");
         }
+        const newConvBtn = document.getElementById("new-conversation-button");
+        if (newConvBtn) {
+          let kbd = newConvBtn.querySelector('[data-testid="new-conversation-shortcut"]');
+          if (!kbd) {
+            kbd = document.createElement("kbd");
+            kbd.setAttribute("aria-hidden", "true");
+            kbd.setAttribute("data-testid", "new-conversation-shortcut");
+            kbd.className = "agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans text-xs text-muted-foreground ml-auto -mr-0.5 shrink-0 items-center justify-center hidden group-hover/sidebar-button:inline-flex group-focus-visible/sidebar-button:inline-flex";
+            newConvBtn.appendChild(kbd);
+          } else {
+            kbd.classList.add("text-xs", "text-muted-foreground");
+          }
+          kbd.textContent = "Ctrl+N";
+        }
         const sidebarPane = document.getElementById("sidebar-pane");
         if (sidebarPane) {
           sidebarPane.querySelectorAll("button[aria-label]").forEach((btn) => {
@@ -1726,6 +1763,14 @@ if (typeof document !== "undefined") {
           st.textContent = [
             "#projects-section-header, #conversations-section-header, #projects-section-header button, #conversations-section-header button {",
             "  font-size: 12px !important; font-weight: 450 !important; line-height: 16px !important;",
+            "}",
+            "#new-conversation-button [data-testid=\"new-conversation-shortcut\"] {",
+            "  opacity: 0; pointer-events: none; transition: opacity 120ms ease;",
+            "}",
+            "#new-conversation-button:hover [data-testid=\"new-conversation-shortcut\"],",
+            "#new-conversation-button:focus-visible [data-testid=\"new-conversation-shortcut\"],",
+            "body[data-ctrl-held=\"1\"] #new-conversation-button [data-testid=\"new-conversation-shortcut\"] {",
+            "  display: inline-flex !important; opacity: 1 !important;",
             "}",
             "#csg-projects-list, [data-testid=\"sidebar-projects-rows\"] {",
             "  overflow: visible !important; max-height: none !important; height: auto !important; flex: 0 0 auto !important;",

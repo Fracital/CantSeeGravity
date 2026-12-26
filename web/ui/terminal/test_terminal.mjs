@@ -537,4 +537,54 @@ const hbW60Src = fs.readFileSync(path.join(__dirname, "hotbox_panel.js"), "utf8"
 assert.ok(hbW60Src.includes("min-width: 48px;"));
 assert.ok(hbW60Src.includes("transition: stroke-dashoffset"));
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok wave52=ok wave55=ok wave56=ok wave57b=ok wave60=ok");
+/* 19. Verify Wave 61d 4-dot grid for waiting subagents, Math.max Artifacts count, terminal task icon, 16px goal progress_activity */
+const ovW61dHtml = ovMod.renderOverviewPanelHtml({
+  open: true,
+  subagents: [{ id: "sub-idle", name: "ui-shell", state: "waiting" }],
+  backgroundTasks: [{ id: "t-1", label: "ctest", kind: "command", running: true, remaining_sec: 4 }],
+  tasksExpanded: true,
+  goals: [{ id: "g-1", text: "Ship Wave 61d", active: true }],
+  goalsExpanded: true,
+  artifacts: [{ name: "a.md", title: "Plan A", path: "/a.md" }, { name: "b.md", title: "Plan B", path: "/b.md" }],
+  artifactsTotal: 0
+});
+assert.ok(ovW61dHtml.includes('data-agent-state-grid="idle"'), "Waiting subagent must use 4-dot grid icon, not white circle");
+assert.ok(!ovW61dHtml.includes("w-2 h-2 rounded-full bg-muted-foreground"), "Must not render single dot for waiting subagent");
+assert.ok(ovW61dHtml.includes("data-overview-artifacts-count>2<"), "Artifacts count must use Math.max(artifactsCount, artifacts.length)");
+assert.ok(ovW61dHtml.includes('viewBox="0 -960 960 960"') && ovW61dHtml.includes("M480-80q-82,0-155-31.5"), "Active goal must use 16px Material progress_activity SVG");
+assert.ok(ovW61dHtml.includes('role="button" tabindex="0" class="flex w-full items-center'));
+
+/* 20. Verify Wave 62 + 62b Hotbox header nowrap, 0 tab badges, N working pill, and Overview smooth collapsible sections + Plugins submenu */
+const hbW62Src = fs.readFileSync(path.join(__dirname, "hotbox_panel.js"), "utf8");
+assert.ok(hbW62Src.includes(".csg-hotbox-root .hb-header-top {\n  display: flex;\n  flex-wrap: nowrap;"), "Hotbox header top must use flex-wrap: nowrap");
+assert.ok(hbW62Src.includes('data-hb-el="tab-count-board">${esc(boardCount)}</span>'), "Hotbox Board tab-count must render 0 when count is 0");
+assert.ok(hbW62Src.includes('data-hb-el="tab-count-notes">${esc(notesCount)}</span>'), "Hotbox Notes tab-count must render 0 when count is 0");
+assert.ok(hbW62Src.includes('if (tcBoard) tcBoard.textContent = String(boardCount);'), "Live DOM update must render numeric Board tab-count including 0");
+assert.ok(hbW62Src.includes('if (tcNotes) tcNotes.textContent = String(notesCount);'), "Live DOM update must render numeric Notes tab-count including 0");
+assert.ok(hbW62Src.includes('if (workingCount > 0) {\n        actWorkers.textContent = `${workingCount} working`;'), "Green N working pill must render whenever workingCount > 0");
+assert.ok(!hbW62Src.includes('data-hb-live="true"'), "Hotbox must not contain invented Live badge");
+
+const ovW62Html = ovMod.renderOverviewPanelHtml({
+  open: true,
+  pluginsOpen: true,
+  plugins: [{ id: "p-1", title: "HolyWisp" }],
+  subagents: [{ id: "s1", name: "ui-shell", state: "running" }],
+  subagentsExpanded: false,
+  backgroundTasks: [{ id: "t1", label: "make test", running: true }],
+  tasksExpanded: true,
+  goals: [{ id: "g1", text: "Ship Wave 62b", active: true }],
+  goalsExpanded: false,
+  artifacts: [{ name: "a.md", title: "Plan", path: "/a.md" }],
+  artifactsExpanded: true
+});
+assert.ok(ovW62Html.includes('data-overview-collapse="subagents" data-expanded="false"'));
+assert.ok(ovW62Html.includes('data-overview-collapse="backgroundTasks" data-expanded="true"'));
+assert.ok(ovW62Html.includes('data-overview-collapse="goals" data-expanded="false"'));
+assert.ok(ovW62Html.includes('data-overview-collapse="artifacts" data-expanded="true"'));
+assert.ok(ovW62Html.includes('grid-template-rows: 0fr'));
+assert.ok(ovW62Html.includes('grid-template-rows: 1fr'));
+assert.ok(ovW62Html.includes('data-overview-plugins-menu="true"'));
+assert.ok(ovW62Html.includes("Manage Plugins"));
+assert.ok(ovW62Html.includes("HolyWisp"));
+
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok wave52=ok wave55=ok wave56=ok wave57b=ok wave60=ok wave61d=ok wave62=ok");

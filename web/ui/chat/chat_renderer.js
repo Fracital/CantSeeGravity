@@ -2927,7 +2927,7 @@ function buildNestedToolGroupRow(group, parentStateKey = "") {
   btn.setAttribute("aria-label", group.label);
   btn.setAttribute("aria-expanded", initialOpen ? "true" : "false");
   btn.setAttribute("data-test" + "id", "tool-group-collapsible");
-  btn.className = "group flex items-center gap-1 text-left text-sm px-2 min-h-7 py-0.5 rounded-lg tabular-nums select-none cursor-pointer w-full text-foreground hover:bg-muted transition-[opacity,background-color] bg-transparent border-0";
+  btn.className = "group flex items-center gap-1 text-left tabular-nums select-none cursor-pointer w-full text-muted-foreground hover:text-foreground transition-colors bg-transparent border-0";
 
   const lbl = document.createElement("span");
   lbl.className = "text-muted-foreground truncate min-w-0";
@@ -2968,9 +2968,11 @@ function buildNestedToolGroupRow(group, parentStateKey = "") {
       head.type = "button";
       head.setAttribute("aria-expanded", "false");
     }
-    head.className = "flex items-center gap-1.5 py-0.5 px-1 text-xs text-muted-foreground min-w-0 w-full text-left bg-transparent border-0" +
-      (hasDrawer ? " cursor-pointer hover:text-secondary-foreground" : "");
-    head.innerHTML = `<span class="truncate min-w-0">${escapeHtml(pres.label)}</span>`;
+    head.className = "csg-worked-for-tool-head flex items-center gap-1 text-muted-foreground min-w-0 w-full text-left bg-transparent border-0" +
+      (hasDrawer ? " cursor-pointer hover:text-foreground" : "");
+    head.innerHTML =
+      `<span class="truncate min-w-0">${escapeHtml(pres.label)}</span>` +
+      (hasDrawer ? `<span class="inline-flex shrink-0 items-center">${ICON_WORKED_FOR_CHEVRON_SVG}</span>` : "");
     rowWrap.appendChild(head);
 
     if (hasDrawer) {
@@ -2982,21 +2984,26 @@ function buildNestedToolGroupRow(group, parentStateKey = "") {
       drawerInner.className = "csg-collapsible-inner csg-worked-for-drawer flex flex-col gap-1 pl-3";
       if (argsPreview) {
         const pre = document.createElement("pre");
-        pre.className = "csg-worked-for-args font-mono text-[11px] text-muted-foreground whitespace-pre-wrap m-0";
+        pre.className = "csg-worked-for-args font-mono text-xs text-muted-foreground whitespace-pre-wrap m-0";
         pre.textContent = argsPreview;
         drawerInner.appendChild(pre);
       }
       if (resultPreview) {
         const resEl = document.createElement("div");
-        resEl.className = "csg-worked-for-result font-mono text-[11px] text-muted-foreground whitespace-pre-wrap";
+        resEl.className = "csg-worked-for-result font-mono text-xs text-muted-foreground whitespace-pre-wrap";
         resEl.textContent = resultPreview;
         drawerInner.appendChild(resEl);
       }
       drawer.appendChild(drawerInner);
+      const rowChev = head.querySelector("svg.csg-wf-chevron");
       head.addEventListener("click", () => {
         const isOpen = head.getAttribute("aria-expanded") !== "true";
         setCollapsiblePanelState(drawer, isOpen);
         head.setAttribute("aria-expanded", isOpen ? "true" : "false");
+        if (rowChev) {
+          rowChev.classList.toggle("rotate-90", isOpen);
+          rowChev.classList.toggle("text-secondary-foreground", isOpen);
+        }
       });
       rowWrap.appendChild(drawer);
     }
@@ -3510,7 +3517,14 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   const turnCards = document.createElement("div");
   turnCards.setAttribute("data-test" + "id", "turn-cards-container");
   turnCards.className = "flex flex-col py-1 gap-1.5 [&:not(:empty)]:pb-2";
-  /* Wave 32g + Wave 42b: render changed-files-card when this turn carries changed_files/files_changed/diff (>0 files) */
+  /* Wave 32g + Wave 42b + Wave 62c: render steps-checklist-card & changed-files-card inside turn-cards-container */
+  const turnSteps = Array.isArray(turn.steps) && turn.steps.length > 0
+    ? turn.steps
+    : (Array.isArray(rawTurn?.steps) && rawTurn.steps.length > 0 ? rawTurn.steps : null);
+  if (turnSteps) {
+    const stepsCard = renderStepsChecklistCard(turnSteps);
+    if (stepsCard) turnCards.appendChild(stepsCard);
+  }
   const turnDiffPayload = turn.diff && (Number(turn.diff.file_count || 0) > 0 || (Array.isArray(turn.diff.files) && turn.diff.files.length > 0))
     ? turn.diff
     : (Array.isArray(turn.changed_files) && turn.changed_files.length > 0
@@ -3788,22 +3802,130 @@ export function mergeConsecutiveWorkedRows(threadEl) {
 }
 
 /*
+ * Wave 62c (#3124): Verbatim Antigravity update_steps Todo/Checklist Card
+ * (media_1798263845796_893817ad.jpg).
+ */
+const ICON_STEP_CHECK_CIRCLE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="csg-step-icon csg-step-icon-done shrink-0">' +
+  '<path d="m424-296 282-282-56-56-226 226-114-114-56 56 170 170Zm56 216q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z"/></svg>';
+const ICON_STEP_PROGRESS_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="csg-step-icon csg-step-icon-progress animate-spin shrink-0">' +
+  '<path d="M480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-155.5t86-127Q252-817 325-848.5T480-880q17 0 28.5 11.5T520-840q0 17-11.5 28.5T480-800q-133 0-226.5 93.5T160-480q0 133 93.5 226.5T480-160q133 0 226.5-93.5T800-480q0-17 11.5-28.5T840-520q17 0 28.5 11.5T880-480q0 82-31.5 155t-86 127.5q-54.5 54.5-127 86T480-80Z"/></svg>';
+const ICON_STEP_PENDING_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true" class="csg-step-icon csg-step-icon-pending shrink-0">' +
+  '<circle cx="12" cy="12" r="8.5"/></svg>';
+const ICON_STEP_CANCEL_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="csg-step-icon csg-step-icon-cancel shrink-0">' +
+  '<path d="m336-280 144-144 144 144 56-56-144-144 144-144-56-56-144 144-144-144-56 56 144 144-144 144 56 56ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z"/></svg>';
+
+export function renderStepsChecklistCard(steps) {
+  if (!Array.isArray(steps) || steps.length === 0 || typeof document === "undefined") return null;
+  const normalized = steps
+    .map((s) => {
+      if (!s) return null;
+      if (typeof s === "string") return { title: s.trim(), status: "pending" };
+      const title = String(s.title ?? s.step ?? s.label ?? s.text ?? "").trim();
+      if (!title) return null;
+      const raw = String(s.status ?? s.state ?? "pending").trim().toLowerCase();
+      const status = raw === "done" || raw === "completed" || raw === "complete"
+        ? "done"
+        : raw === "in_progress" || raw === "running" || raw === "active"
+          ? "in_progress"
+          : raw === "failed" || raw === "error"
+            ? "failed"
+            : raw === "skipped" || raw === "cancelled" || raw === "canceled"
+              ? "skipped"
+              : "pending";
+      return { title, status };
+    })
+    .filter(Boolean);
+  if (normalized.length === 0) return null;
+
+  const card = document.createElement("div");
+  card.setAttribute("data-test" + "id", "steps-checklist-card");
+  card.className = "csg-steps-checklist-card";
+
+  for (const item of normalized) {
+    const row = document.createElement("div");
+    row.className = `csg-steps-checklist-row is-${item.status}`;
+    row.setAttribute("data-step-status", item.status);
+    const iconSvg = item.status === "done"
+      ? ICON_STEP_CHECK_CIRCLE_SVG
+      : item.status === "in_progress"
+        ? ICON_STEP_PROGRESS_SVG
+        : (item.status === "failed" || item.status === "skipped")
+          ? ICON_STEP_CANCEL_SVG
+          : ICON_STEP_PENDING_SVG;
+    row.innerHTML =
+      `<span class="csg-steps-checklist-icon inline-flex shrink-0 items-center justify-center">${iconSvg}</span>` +
+      `<span class="csg-steps-checklist-title min-w-0">${escapeHtml(item.title)}</span>`;
+    card.appendChild(row);
+  }
+  return card;
+}
+
+export function mountStepsChecklistCard(threadEl, steps) {
+  const root = threadEl || (typeof document !== "undefined" ? document.querySelector("#csg-slot-chat .csg-live-chat-thread") : null);
+  if (!root || typeof root.querySelectorAll !== "function") return null;
+  const cardSel = "[data-test" + "id=\"steps-checklist-card\"]";
+  for (const existing of root.querySelectorAll(cardSel)) {
+    if (existing && typeof existing.remove === "function") existing.remove();
+  }
+  const card = renderStepsChecklistCard(steps);
+  if (!card) return null;
+  const turnCardsSel = "[data-test" + "id=\"turn-cards-container\"]";
+  const turnCardsList = root.querySelectorAll(turnCardsSel);
+  const lastTurnCards = turnCardsList.length > 0 ? turnCardsList[turnCardsList.length - 1] : null;
+  if (lastTurnCards && typeof lastTurnCards.insertBefore === "function") {
+    lastTurnCards.insertBefore(card, lastTurnCards.firstElementChild);
+    return card;
+  }
+  const tbSel = "[data-test" + "id=\"cascade-system-message-toolbar\"]";
+  const tbList = root.querySelectorAll(tbSel);
+  const lastTb = tbList.length > 0 ? tbList[tbList.length - 1] : null;
+  const tbHost = lastTb && lastTb.parentElement;
+  if (tbHost && tbHost.parentElement && typeof tbHost.parentElement.insertBefore === "function") {
+    tbHost.parentElement.insertBefore(card, tbHost);
+  } else {
+    root.appendChild(card);
+  }
+  return card;
+}
+
+/*
  * Wave 31b: Verbatim changed-files-card from parity/reverse/bundles/main.js:17833-17837.
  * Renders ONLY when file_count > 0 from live GET /api/diff?id=<cid> (never fabricated).
  */
 export function renderChangedFilesCard(diffPayload, opts = {}) {
   if (!diffPayload || typeof diffPayload !== "object") return null;
-  const files = Array.isArray(diffPayload.files) ? diffPayload.files : [];
-  const fileCount = typeof diffPayload.file_count === "number" ? diffPayload.file_count : files.length;
-  if (fileCount <= 0 || files.length === 0) return null;
+  const rev = diffPayload.review && typeof diffPayload.review === "object" ? diffPayload.review : null;
+  const files = Array.isArray(diffPayload.files)
+    ? diffPayload.files
+    : (rev && Array.isArray(rev.files) ? rev.files : []);
+  const fileCount = Number(
+    diffPayload.file_count ??
+    diffPayload.changed_files_count ??
+    rev?.files_changed ??
+    rev?.file_count ??
+    files.length
+  ) || 0;
+  if (fileCount <= 0) return null;
 
-  const conversationId = opts.conversationId || diffPayload.conversation_id || "";
-  const totalAdditions = typeof diffPayload.total_additions === "number"
-    ? diffPayload.total_additions
-    : files.reduce((acc, f) => acc + (Number(f.additions) || 0), 0);
-  const totalDeletions = typeof diffPayload.total_deletions === "number"
-    ? diffPayload.total_deletions
-    : files.reduce((acc, f) => acc + (Number(f.deletions) || 0), 0);
+  const conversationId = opts.conversationId || diffPayload.conversation_id || diffPayload.id || "";
+  const totalAdditions = Number(
+    diffPayload.total_additions ??
+    diffPayload.review_added ??
+    rev?.added ??
+    rev?.additions ??
+    files.reduce((acc, f) => acc + (Number(f.additions) || 0), 0)
+  ) || 0;
+  const totalDeletions = Number(
+    diffPayload.total_deletions ??
+    diffPayload.review_removed ??
+    rev?.removed ??
+    rev?.deletions ??
+    files.reduce((acc, f) => acc + (Number(f.deletions) || 0), 0)
+  ) || 0;
 
   let expanded = Boolean(opts.expanded);
 
@@ -3980,20 +4102,27 @@ function removeAllChangedFilesCards(root) {
   }
 }
 
-export async function mountChangedFilesCard(containerEl, conversationId, opts = {}) {
-  if (!containerEl || !conversationId) return { card: null, diff: null };
+export async function mountChangedFilesCard(containerEl, conversationIdOrOverview, opts = {}) {
+  if (!containerEl || !conversationIdOrOverview) return { card: null, diff: null };
+  const isOverviewObj = typeof conversationIdOrOverview === "object" && conversationIdOrOverview !== null;
+  const conversationId = isOverviewObj
+    ? String(conversationIdOrOverview.conversation_id || conversationIdOrOverview.id || opts.conversationId || "")
+    : String(conversationIdOrOverview || "");
   const gen = ++changedFilesMountGen;
   const scopeRoot = containerEl.parentElement || containerEl;
   removeAllChangedFilesCards(scopeRoot);
   removeAllChangedFilesCards(containerEl);
 
-  const diff = opts.diffPayload || await fetchConversationDiff(conversationId, opts);
+  let diff = opts.diffPayload || (isOverviewObj ? conversationIdOrOverview : null);
+  if (!diff && conversationId) {
+    diff = await fetchConversationDiff(conversationId, opts);
+  }
   if (gen !== changedFilesMountGen) return { card: null, diff, stale: true };
 
   const activeCid = (typeof containerEl.getAttribute === "function" && containerEl.getAttribute("data-cascade-id")) ||
     (scopeRoot && typeof scopeRoot.getAttribute === "function" && scopeRoot.getAttribute("data-cascade-id")) ||
     "";
-  if (activeCid && activeCid !== conversationId) return { card: null, diff, stale: true };
+  if (activeCid && conversationId && activeCid !== conversationId) return { card: null, diff, stale: true };
 
   removeAllChangedFilesCards(scopeRoot);
   removeAllChangedFilesCards(containerEl);
@@ -4001,7 +4130,7 @@ export async function mountChangedFilesCard(containerEl, conversationId, opts = 
   const card = renderChangedFilesCard(diff, { ...opts, conversationId });
   if (!card) return { card: null, diff };
 
-  /* Wave 32f: place changed-files-card ABOVE the final 4-icon response action bar */
+  /* Wave 32f + Wave 61b: place changed-files-card ABOVE the idle status summary & final 4-icon response action bar */
   if (opts.beforeNode && opts.beforeNode.parentElement === containerEl) {
     containerEl.insertBefore(card, opts.beforeNode);
   } else {
@@ -4031,11 +4160,13 @@ export async function mountChangedFilesCard(containerEl, conversationId, opts = 
 
 export function formatIdleStatusSummary(info = {}) {
   if (!info || typeof info !== "object") return "";
-  const explicitSummary = String(info.status_summary ?? info.statusSummary ?? "").trim();
-  if (explicitSummary) return explicitSummary;
   const subRunning = Math.max(
     0,
     Number(info.running_subagents_count ?? info.subagentsRunning ?? info.subagents_running ?? 0) || 0
+  );
+  const subWaiting = Math.max(
+    0,
+    Number(info.waiting_subagents_count ?? info.waitingSubagents ?? 0) || 0
   );
   const tasksRunning = Math.max(
     0,
@@ -4056,6 +4187,13 @@ export function formatIdleStatusSummary(info = {}) {
     ) || 0
   );
   const blocked = Math.max(0, Number(info.blockedSubagents ?? info.blocked_subagents ?? 0) || 0);
+
+  /* Wave 61b (#3108): when running_subagents_count > 0, ALWAYS prefer "<N> subagent(s) running" over "Waiting on ..." */
+  const explicitSummary = String(info.status_summary ?? info.statusSummary ?? "").trim();
+  if (explicitSummary && !(subRunning > 0 && /^waiting\s+on\b/i.test(explicitSummary))) {
+    return explicitSummary;
+  }
+
   const parts = [];
   const totalRun = subRunning + tasksRunning;
   if (totalRun > 0) {
@@ -4065,6 +4203,8 @@ export function formatIdleStatusSummary(info = {}) {
         ? (subRunning === 1 ? "subagent" : "subagents")
         : (tasksRunning === 1 ? "task" : "tasks");
     parts.push(`${totalRun} ${noun} running`);
+  } else if (subWaiting > 0) {
+    parts.push(`Waiting on ${subWaiting} ${subWaiting === 1 ? "subagent" : "subagents"}`);
   }
   if (activeGoals > 0) {
     parts.push(`${activeGoals} ${activeGoals === 1 ? "active goal" : "active goals"}`);
@@ -4220,6 +4360,8 @@ if (typeof window !== "undefined") {
     renderChangedFilesCard,
     fetchConversationDiff,
     mountChangedFilesCard,
+    renderStepsChecklistCard,
+    mountStepsChecklistCard,
     formatIdleStatusSummary,
     createIdleStatusSummaryButton,
     updateTurnIdleStatus,
@@ -4258,6 +4400,9 @@ if (typeof window !== "undefined") {
       }
       if (d.blocked_subagents != null) {
         idleState.blockedSubagents = Math.max(0, Number(d.blocked_subagents) || 0);
+      }
+      if (Array.isArray(d.steps)) {
+        mountStepsChecklistCard(null, d.steps);
       }
       syncIdleLine();
     };

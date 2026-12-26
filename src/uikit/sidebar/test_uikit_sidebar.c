@@ -70,7 +70,7 @@ int main(void) {
 	const csg_uikit_node_t *rev = csg_uikit_sidebar_find_node(CSG_SIDEBAR_NODE_SECTION_HOVER_REVEAL);
 	const csg_uikit_node_t *arc = csg_uikit_sidebar_find_node(CSG_SIDEBAR_NODE_CONV_ARCHIVE_BTN);
 	const csg_uikit_node_t *keb = csg_uikit_sidebar_find_node(CSG_SIDEBAR_NODE_CONV_KEBAB_BTN);
-	if (!kbd || strcmp(kbd->text, "Ctrl+Shift+O") != 0 ||
+	if (!kbd || strcmp(kbd->text, "Ctrl+N") != 0 ||
 	    strlen(kbd->classes) >= CSG_VDOM_VAL_MAX ||
 	    !strstr(kbd->classes, "hidden") ||
 	    !strstr(kbd->classes, "group-hover/sidebar-button:inline-flex") ||

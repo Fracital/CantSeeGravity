@@ -159,7 +159,7 @@ const HOTBOX_CSS = `
 
 .csg-hotbox-root .hb-header-top {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
@@ -280,7 +280,9 @@ const HOTBOX_CSS = `
   font-weight: 500;
   padding-left: 6px;
   border-left: 1px solid color-mix(in srgb, var(--hb-emerald) 28%, transparent);
-  opacity: 0.92;
+  color: var(--hb-emerald);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.95;
 }
 
 @keyframes csg-hb-dot-pulse {
@@ -337,6 +339,7 @@ const HOTBOX_CSS = `
 .csg-hotbox-root .header-actions {
   display: flex;
   align-items: center;
+  flex: none;
   gap: 7px;
   flex: none;
 }
@@ -800,24 +803,24 @@ const HOTBOX_CSS = `
   margin-top: 10px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
+  gap: 6px;
 }
-@media (max-width: 440px) {
+@media (max-width: 460px) {
   .csg-hotbox-root .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .csg-hotbox-root .qbtn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
   min-height: 32px;
-  padding: 6px 9px;
+  padding: 6px 7px;
   border-radius: var(--r-sm);
   border: 1px solid var(--hb-border-strong);
   background: var(--hb-surface-2);
   color: var(--hb-fg-2);
-  font-size: 12px;
+  font-size: 11.5px;
   line-height: 1.3;
   font-weight: 550;
   white-space: nowrap;
@@ -2267,8 +2270,10 @@ export function renderHotboxHtml(options = {}) {
   const activeTab = options.activeTab || "overview";
   const bar = book.targetBar || { label: "Target Bar", current: "", target: "", status: "grinding" };
   const barStatus = bar.status || "grinding";
-  const boardCount = (book.entries || []).length || swarmBoard.length;
-  const notesCount = countNotesTabItems(book);
+  const boardCount = Math.max(0, Number((book.entries || []).length || swarmBoard.length) || 0);
+  const notesCount = Math.max(0, Number(countNotesTabItems(book)) || 0);
+  const workingCount = Math.max(0, Number(tele.activeWorkersCount) || 0);
+  const isActive = Boolean(tele.isActive || workingCount > 0);
   const graphRes = renderGraphSvgHtml(book, tele, swarmMembers);
   const theme = options.theme || "dark";
 
@@ -2289,10 +2294,10 @@ export function renderHotboxHtml(options = {}) {
     '<span class="book-subtitle">John Book</span>' +
     "</div>" +
     '<div class="header-pills" data-hb-el="header-pills">' +
-    `<span class="hdr-pill hdr-pill-activity ${tele.isActive ? "is-active" : "is-idle"}" data-hb-el="activity-pill" role="status" aria-live="polite">` +
+    `<span class="hdr-pill hdr-pill-activity ${isActive ? "is-active" : "is-idle"}" data-hb-el="activity-pill" role="status" aria-live="polite">` +
     '<span class="activity-dot" aria-hidden="true"></span>' +
-    `<span data-hb-el="activity-label">${tele.isActive ? "Active" : "Idle"}</span>` +
-    `<span class="activity-workers${tele.isActive && tele.activeWorkersCount > 0 ? "" : " hb-hidden"}" data-hb-el="activity-workers">${tele.activeWorkersCount > 0 ? `${tele.activeWorkersCount} working` : ""}</span>` +
+    `<span data-hb-el="activity-label">${isActive ? "Active" : "Idle"}</span>` +
+    `<span class="activity-workers${workingCount > 0 ? "" : " hb-hidden"}" data-hb-el="activity-workers">${workingCount > 0 ? `${workingCount} working` : ""}</span>` +
     "</span>" +
     `<span class="hdr-pill hdr-pill-status" data-hb-el="status-pill" data-status="${esc(barStatus)}">${esc(formatStatusLabel(barStatus))}</span>` +
     `<span class="hdr-pill hdr-pill-mode" data-hb-el="mode-pill">${tele.holdingContext ? "Holding Context" : "Hotbox"}</span>` +
@@ -2321,8 +2326,8 @@ export function renderHotboxHtml(options = {}) {
 
     '<nav class="hb-tabs" role="tablist" aria-label="Hotbox views">' +
     `<button type="button" role="tab" aria-selected="${activeTab === "overview" ? "true" : "false"}" data-hb-tab="overview" class="hb-tab${activeTab === "overview" ? " active" : ""}">Overview</button>` +
-    `<button type="button" role="tab" aria-selected="${activeTab === "board" ? "true" : "false"}" data-hb-tab="board" class="hb-tab${activeTab === "board" ? " active" : ""}">Board<span class="tab-count" data-hb-el="tab-count-board">${boardCount ? esc(boardCount) : ""}</span></button>` +
-    `<button type="button" role="tab" aria-selected="${activeTab === "notes" ? "true" : "false"}" data-hb-tab="notes" class="hb-tab${activeTab === "notes" ? " active" : ""}">Notes<span class="tab-count" data-hb-el="tab-count-notes">${notesCount ? esc(notesCount) : ""}</span></button>` +
+    `<button type="button" role="tab" aria-selected="${activeTab === "board" ? "true" : "false"}" data-hb-tab="board" class="hb-tab${activeTab === "board" ? " active" : ""}">Board<span class="tab-count" data-hb-el="tab-count-board">${esc(boardCount)}</span></button>` +
+    `<button type="button" role="tab" aria-selected="${activeTab === "notes" ? "true" : "false"}" data-hb-tab="notes" class="hb-tab${activeTab === "notes" ? " active" : ""}">Notes<span class="tab-count" data-hb-el="tab-count-notes">${esc(notesCount)}</span></button>` +
     "</nav></header>" +
 
     '<div class="hb-toast hb-hidden" data-hb-el="toast" role="status" aria-live="polite"></div>' +
@@ -2626,17 +2631,19 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
     state.seshSyncedAt = Date.now();
     state.lastUpdateMs = tele.lastActivityAt || Date.now();
 
+    const workingCount = Math.max(0, Number(tele.activeWorkersCount) || 0);
+    const isActive = Boolean(tele.isActive || workingCount > 0);
     const actPill = q("activity-pill");
     if (actPill) {
-      actPill.classList.toggle("is-active", tele.isActive);
-      actPill.classList.toggle("is-idle", !tele.isActive);
+      actPill.classList.toggle("is-active", isActive);
+      actPill.classList.toggle("is-idle", !isActive);
     }
     const actLbl = q("activity-label");
-    if (actLbl) actLbl.textContent = tele.isActive ? "Active" : "Idle";
+    if (actLbl) actLbl.textContent = isActive ? "Active" : "Idle";
     const actWorkers = q("activity-workers");
     if (actWorkers) {
-      if (tele.isActive && tele.activeWorkersCount > 0) {
-        actWorkers.textContent = `${tele.activeWorkersCount} working`;
+      if (workingCount > 0) {
+        actWorkers.textContent = `${workingCount} working`;
         actWorkers.classList.remove("hb-hidden");
       } else {
         actWorkers.textContent = "";
@@ -2662,12 +2669,12 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
     const agePill = q("age-pill");
     if (agePill) agePill.textContent = fmtRelativeAge(state.lastUpdateMs);
 
-    const boardCount = (book.entries || []).length || state.swarmBoard.length;
-    const notesCount = countNotesTabItems(book);
+    const boardCount = Math.max(0, Number((book.entries || []).length || state.swarmBoard.length) || 0);
+    const notesCount = Math.max(0, Number(countNotesTabItems(book)) || 0);
     const tcBoard = q("tab-count-board");
-    if (tcBoard) tcBoard.textContent = boardCount ? String(boardCount) : "";
+    if (tcBoard) tcBoard.textContent = String(boardCount);
     const tcNotes = q("tab-count-notes");
-    if (tcNotes) tcNotes.textContent = notesCount ? String(notesCount) : "";
+    if (tcNotes) tcNotes.textContent = String(notesCount);
 
     if (!state.editingBlunt) {
       const bluntText = q("blunt-text");

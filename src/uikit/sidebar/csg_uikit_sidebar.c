@@ -402,7 +402,7 @@ static const csg_uikit_node_t k_sidebar_nodes[] = {
 	{ CSG_SIDEBAR_NODE_STATUS_LOADING_SPINNER, CSG_SIDEBAR_NODE_CONV_ROW_SIDEBAR, "span", "status-loading-spinner", "grid place-content-center shrink-0 opacity-70", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_PROJ_NAME_INPUT, CSG_SIDEBAR_NODE_PROJECT_FOLDER_STEP, "input", "project-folder-name-input", "w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground outline-none", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_PROJ_PATH_INPUT, CSG_SIDEBAR_NODE_PROJECT_FOLDER_STEP, "input", "project-folder-path-input", "w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground outline-none", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
-	{ CSG_SIDEBAR_NODE_NEW_CONV_SHORTCUT, CSG_SIDEBAR_NODE_BTN_NEW_CONV, "kbd", "new-conversation-shortcut", "agy-sidebar-shortcut-hint hidden group-hover/sidebar-button:inline-flex", "Ctrl+Shift+O", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
+	{ CSG_SIDEBAR_NODE_NEW_CONV_SHORTCUT, CSG_SIDEBAR_NODE_BTN_NEW_CONV, "kbd", "new-conversation-shortcut", "agy-sidebar-shortcut-hint hidden group-hover/sidebar-button:inline-flex", "Ctrl+N", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_SECTION_HEADER, CSG_SIDEBAR_NODE_LIST_SCROLL, "div", "section-header", "", "", 7.0f, 174.0f, 242.0f, 26.0f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_SECTION_HOVER_REVEAL, CSG_SIDEBAR_NODE_PROJECTS_HEADER, "span", "section-hover-reveal", "flex items-center gap-1 opacity-0 group-hover/section-header:opacity-100", "", 202.5f, 179.25f, 17.5f, 17.5f, 0, 0 },
 	{ CSG_SIDEBAR_NODE_STATUS_TASK_RUNNING, CSG_SIDEBAR_NODE_CONV_ROW_SIDEBAR, "svg", "status-task-running", "shrink-0 opacity-70", "", 0.0f, 0.0f, 0.0f, 0.0f, 0, 0 }

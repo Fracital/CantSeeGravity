@@ -181,8 +181,10 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
 }
 
 #new-conversation-button:hover [data-testid="new-conversation-shortcut"],
-#new-conversation-button:focus-visible [data-testid="new-conversation-shortcut"] {
-  opacity: 1;
+#new-conversation-button:focus-visible [data-testid="new-conversation-shortcut"],
+body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation-shortcut"] {
+  display: inline-flex !important;
+  opacity: 1 !important;
 }
 
 #csg-projects-list,

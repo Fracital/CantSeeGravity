@@ -657,11 +657,16 @@ body[data-font-loaded="google-sans-flex"] .home-greeting-title {
 
 #sidebar-pane-wrap {
   --sidebar-width: min(256px, max(0px, 100vw - 320px));
-  width: var(--sidebar-width, 256px);
+  width: var(--sidebar-width-user, var(--sidebar-width, 256px));
   min-width: 0;
   flex-shrink: 0;
   overflow: hidden;
   transition: width 200ms var(--ease-expo-out);
+}
+
+body[data-sash-dragging="1"] #sidebar-pane-wrap,
+body[data-sash-dragging="1"] #aux-side-panel-wrap {
+  transition: none !important;
 }
 
 body[data-sidebar-collapsed="true"] #sidebar-pane-wrap,
@@ -672,6 +677,52 @@ body[data-sidebar-collapsed="true"] #agy-sidebar {
   overflow: hidden !important;
   border-right: 0 !important;
   padding: 0 !important;
+}
+
+#sidebar-sash,
+[data-split-sash="aux"] {
+  cursor: col-resize;
+  user-select: none;
+  touch-action: none;
+}
+
+#sidebar-sash::after,
+[data-split-sash="aux"]::after {
+  content: "";
+  position: absolute;
+  top: 40px;
+  bottom: 8px;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  background: transparent;
+  transition: background-color 140ms ease;
+  pointer-events: none;
+}
+
+#sidebar-sash:hover::after,
+[data-split-sash="aux"]:hover::after {
+  background: color-mix(in srgb, var(--foreground, #fbf3e4) 22%, transparent);
+}
+
+#sidebar-sash[data-dragging="1"]::after,
+[data-split-sash="aux"][data-dragging="1"]::after {
+  background: var(--agy-theme-accent, #e23a3a);
+}
+
+[data-split-sash="aux"] {
+  position: relative;
+  width: 8px;
+  margin-left: -4px;
+  margin-right: -4px;
+  flex-shrink: 0;
+  z-index: 35;
+  display: none;
+}
+
+body[data-aux-open="true"] [data-split-sash="aux"] {
+  display: block;
 }
 
 #aux-side-panel-wrap,
@@ -690,29 +741,70 @@ body[data-sidebar-collapsed="true"] #agy-sidebar {
   flex-shrink: 0;
   overflow: hidden;
   pointer-events: none;
+  border-left: 0 !important;
   transition: width 300ms var(--ease-expo-out), opacity 200ms ease;
 }
 
 body[data-aux-open="true"] #aux-side-panel-wrap {
-  width: min(420px, 34vw) !important;
-  min-width: 280px !important;
+  width: var(--aux-pane-width-user, min(720px, 44vw)) !important;
+  min-width: 360px !important;
+  max-width: 65vw !important;
   opacity: 1;
   overflow: visible;
   pointer-events: auto;
-  border-left: 1px solid var(--border);
+  border-left: 0 !important;
+}
+
+body[data-aux-open="true"] #csg-slot-aux {
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  margin: 0 8px 8px 0;
+  overflow: hidden;
+}
+
+#side-panel-tab-strip-scroller .csg-aux-tab-pill {
+  border-radius: 9999px !important;
+}
+
+#side-panel-tab-strip-scroller .csg-aux-tab-close {
+  opacity: 0;
+  width: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: width 140ms ease, opacity 140ms ease, margin 140ms ease;
+}
+
+#side-panel-tab-strip-scroller .csg-aux-tab-pill:hover .csg-aux-tab-close,
+#side-panel-tab-strip-scroller .csg-aux-tab-pill:focus-within .csg-aux-tab-close {
+  opacity: 0.85;
+  width: 18px;
+  margin-left: 2px;
+  margin-right: 4px;
+  pointer-events: auto;
 }
 
 #csg-floating-overview-host {
   transition: opacity 200ms ease, transform 240ms var(--ease-expo-out);
 }
 
+body[data-aux-open="true"] #csg-floating-overview-host,
+#csg-floating-overview-host[data-auto-hidden="1"] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
 body[data-aux-open="true"] #aux-side-panel {
   width: 100% !important;
-  min-width: 280px !important;
+  min-width: 360px !important;
 }
 
 body[data-aux-open="true"][data-aux-maximized="true"] #aux-side-panel-wrap {
-  width: min(920px, 68vw);
+  width: min(960px, 68vw) !important;
+  max-width: 72vw !important;
 }
 
 /* Composer shell with snow ridge + subtle frost highlight + glass backdrop */
@@ -1053,11 +1145,14 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
 #csg-slot-chat {
   flex: 1 1 0%;
   min-height: 0;
+  width: 100%;
+  margin-right: 0;
   font-size: var(--font-size, 14px);
   overflow-y: auto;
-  padding-inline: 16px;
+  padding-left: 16px;
+  padding-right: 0;
   scrollbar-width: thin;
-  scrollbar-gutter: stable both-edges;
+  scrollbar-gutter: auto;
   box-sizing: border-box;
 }
 

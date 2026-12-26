@@ -132,10 +132,12 @@ const server = http.createServer(async (req, res) => {
       if (!convId && url.pathname.startsWith("/c/")) {
         convId = decodeURIComponent(url.pathname.slice(3).split("/")[0] || "");
       }
+      const explicitNew = !convId && url.searchParams.get("new") === "1";
       const authenticated = await verifyRequestAuth(req, AUTH_VERIFY_URL);
-      const lastConvCookie = authenticated ? parseLastConvCookie(req) : "";
+      const lastConvCookie = authenticated && !explicitNew ? parseLastConvCookie(req) : "";
       const state = await fetchSsrState(convId, ORCH_URL, {
         authenticated,
+        explicitNew,
         lastConvCookie,
         headers: req.headers,
       });

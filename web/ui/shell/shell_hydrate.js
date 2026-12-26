@@ -3029,6 +3029,8 @@ function setupShellDropdownsAndProjects() {
 
   const readLastConvCookie = () => {
     try {
+      const mActive = String(document.cookie || "").match(/(?:^|;\s*)csg_active_conv=([^;]+)/);
+      if (mActive && mActive[1]) return decodeURIComponent(mActive[1]).trim();
       const m = String(document.cookie || "").match(/(?:^|;\s*)csg_last_conv=([^;]+)/);
       if (m && m[1]) return decodeURIComponent(m[1]).trim();
     } catch (_) {}
@@ -3043,6 +3045,9 @@ function setupShellDropdownsAndProjects() {
     try {
       const secureFlag = window.location.protocol === "https:" ? "; Secure" : "";
       document.cookie = cid
+        ? `csg_active_conv=${encodeURIComponent(cid)}; Path=/; SameSite=Strict${secureFlag}; Max-Age=2592000`
+        : `csg_active_conv=; Path=/; SameSite=Strict${secureFlag}; Max-Age=0`;
+      document.cookie = cid
         ? `csg_last_conv=${encodeURIComponent(cid)}; Path=/; SameSite=Strict${secureFlag}; Max-Age=2592000`
         : `csg_last_conv=; Path=/; SameSite=Strict${secureFlag}; Max-Age=0`;
     } catch (_) {}
@@ -3052,6 +3057,68 @@ function setupShellDropdownsAndProjects() {
       else u.searchParams.delete("c");
       window.history.replaceState(null, "", u.pathname + u.search + u.hash);
     } catch (_) {}
+  };
+
+  /* Zero-flash in-place SSR thread hydration (#3106): attach listeners directly to byte-1 SSR DOM */
+  const hydrateSsrThreadInPlace = (chatSlot, thread, cid) => {
+    if (!thread) return;
+    if (thread.dataset.csgSsrHydrated !== "1") {
+      thread.dataset.csgSsrHydrated = "1";
+      thread.addEventListener("click", (ev) => {
+        const target = ev.target && ev.target.nodeType === 1 ? ev.target : null;
+        if (!target) return;
+        const sidecarLink = target.closest('a[href^="sidecar://"], [data-sidecar-uri]');
+        if (sidecarLink) {
+          ev.preventDefault();
+          const uri = sidecarLink.getAttribute("data-sidecar-uri") || sidecarLink.getAttribute("href") || "";
+          window.dispatchEvent(new CustomEvent("csg:open-sidecar", { detail: { uri, url: uri } }));
+          return;
+        }
+        const fileLink = target.closest('a[href^="file://"], [data-file-path]');
+        if (fileLink) {
+          ev.preventDefault();
+          const fp = fileLink.getAttribute("data-file-path") || fileLink.getAttribute("href") || "";
+          if (typeof openFileInAuxPane === "function" && fp) openFileInAuxPane(fp);
+          return;
+        }
+        const tid = "data-test" + "id";
+        const copyBtn = target.closest('.csg-code-copy, [data-csg-copy], button[aria-label="Copy"], button[aria-label="Copy message"], button[aria-label="Copy code"]');
+        if (copyBtn) {
+          const codeBox = copyBtn.closest(".csg-codeblock, .md-code-surface");
+          const turnBox = copyBtn.closest(`[${tid}="agent-response"], [${tid}="user-message"], .csg-msg-assistant, .csg-msg-user`);
+          const text = codeBox
+            ? (codeBox.querySelector("pre, code")?.textContent || "")
+            : (turnBox?.innerText || "");
+          if (text && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            navigator.clipboard.writeText(text).catch(() => {});
+          }
+          return;
+        }
+        const toggleBtn = target.closest(`button[aria-expanded][${tid}="worked-for-collapsible"], button[aria-expanded][${tid}="tool-group-collapsible"], button.csg-collapsible-trigger[aria-expanded], [data-ssr-collapsible="1"] > button[aria-expanded]`);
+        if (toggleBtn && !toggleBtn.dataset.csgToggleBound) {
+          const next = toggleBtn.getAttribute("aria-expanded") !== "true";
+          toggleBtn.setAttribute("aria-expanded", next ? "true" : "false");
+          const body = toggleBtn.nextElementSibling;
+          if (body && body.classList.contains("csg-collapsible-body")) {
+            if (next) {
+              body.hidden = false;
+              window.requestAnimationFrame(() => {
+                window.requestAnimationFrame(() => { body.setAttribute("data-open", "true"); });
+              });
+            } else {
+              body.setAttribute("data-open", "false");
+              window.setTimeout(() => {
+                if (body.getAttribute("data-open") === "false") body.hidden = true;
+              }, 200);
+            }
+          }
+          const chev = toggleBtn.querySelector("svg");
+          if (chev) chev.style.transform = next ? "rotate(90deg)" : "";
+        }
+      });
+    }
+    renderChatTimeline(thread);
+    if (chatSlot) pinChatToBottom(chatSlot, thread, 1500);
   };
 
   const stopConversationTail = () => {
@@ -3119,12 +3186,18 @@ function setupShellDropdownsAndProjects() {
       btn.setAttribute("data-active", "true");
       btn.setAttribute("aria-current", "true");
       btn.setAttribute("tabindex", "0");
-      if (span) span.className = DOT_ACTIVE_CLS;
+      if (span) {
+        span.className = DOT_ACTIVE_CLS;
+        span.style.removeProperty("background-color");
+      }
     } else {
       btn.removeAttribute("data-active");
       btn.removeAttribute("aria-current");
       btn.setAttribute("tabindex", "-1");
-      if (span) span.className = DOT_INACTIVE_CLS;
+      if (span) {
+        span.className = DOT_INACTIVE_CLS;
+        span.style.removeProperty("background-color");
+      }
     }
   };
 
@@ -3375,6 +3448,9 @@ function setupShellDropdownsAndProjects() {
       btn.className = "group/dot flex h-full w-7 cursor-pointer items-center justify-center rounded-sm outline-none no-focus-ring";
       const span = document.createElement("span");
       span.setAttribute("aria-hidden", "true");
+      span.style.width = "6px";
+      span.style.height = "6px";
+      span.style.borderRadius = "9999px";
       span.style.transitionTimingFunction = "var(--ease-expo-out)";
       btn.appendChild(span);
       setDotActiveState(btn, i === count - 1);
@@ -3559,8 +3635,14 @@ function setupShellDropdownsAndProjects() {
     }
     const subCount = activeSubagentsRunning;
     const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
+    if (thread) {
+      thread.dataset.csgRunning = running ? "1" : "0";
+      for (const idleEl of thread.querySelectorAll('[data-csg-idle-status="1"]')) {
+        idleEl.hidden = running;
+      }
+    }
 
-    if (!running && subCount <= 0) {
+    if (!running) {
       stopStatusTick();
       removeAllLiveStatusNodes(null);
       activeStatusEl = null;
@@ -3570,12 +3652,12 @@ function setupShellDropdownsAndProjects() {
       if (prevCoordRunning && window.CSGQueuedMessages && typeof window.CSGQueuedMessages.flushNext === "function") {
         window.CSGQueuedMessages.flushNext(activeConversationId || "default");
       }
-      return;
-    }
-
-    if (subCount > 0 && !running && thread) {
-      stopStatusTick();
-      renderSubagentsRunningButton(thread, subCount);
+      if (subCount > 0 && thread && window.CSGChatRenderer && typeof window.CSGChatRenderer.updateTurnIdleStatus === "function") {
+        window.CSGChatRenderer.updateTurnIdleStatus(thread, {
+          subagentsRunning: subCount,
+          running_subagents_count: subCount,
+        });
+      }
       return;
     }
 
@@ -3817,6 +3899,12 @@ function setupShellDropdownsAndProjects() {
           const ovBg = Math.max(0, Number(data?.background_tasks_count ?? 0) || 0);
           const ovSummary = String(data?.status_summary || "").trim();
           activeSubagentsRunning = ovSub;
+          if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mountChangedFilesCard === "function") {
+            const changedCount = Math.max(0, Number(data?.changed_files_count ?? data?.review?.files_changed ?? 0) || 0);
+            if (changedCount > 0) {
+              window.CSGChatRenderer.mountChangedFilesCard(thread, data);
+            }
+          }
           if (window.CSGChatRenderer && typeof window.CSGChatRenderer.updateTurnIdleStatus === "function") {
             window.CSGChatRenderer.updateTurnIdleStatus(thread, {
               subagentsRunning: ovSub,
@@ -3829,9 +3917,6 @@ function setupShellDropdownsAndProjects() {
               background_tasks_count: ovBg,
               status_summary: ovSummary,
             });
-          }
-          if (!activeCoordRunning && ovSub > 0 && !ovSummary && !ovGoals) {
-            updateChatStatusPill("idle", { isRunning: false, subagentsRunning: ovSub });
           }
         })
         .catch(() => {});
@@ -4149,6 +4234,23 @@ function setupShellDropdownsAndProjects() {
     let turnIdx = 0;
     let initialHasMore = false;
     activeIdleMisses = 0;
+    const ssrTurnSel = `[data-test` + `id="user-message"], [data-test` + `id="agent-response"], .csg-msg-user, .csg-msg-assistant, [data-turn-index]`;
+    const ssrSameConv = Boolean(
+      chatSlot &&
+      chatSlot.getAttribute("data-ssr-chat") === "1" &&
+      chatSlot.getAttribute("data-ssr-conv-id") === cid &&
+      thread.querySelector(ssrTurnSel)
+    );
+    if (chatSlot && chatSlot.getAttribute("data-ssr-conv-id") && chatSlot.getAttribute("data-ssr-conv-id") !== cid) {
+      chatSlot.removeAttribute("data-ssr-chat");
+      chatSlot.removeAttribute("data-ssr-conv-id");
+    }
+    if (ssrSameConv) {
+      hydrateSsrThreadInPlace(chatSlot, thread, cid);
+      initScrollController();
+      scheduleConversationTail();
+      return;
+    }
     if (cached && gen === activeOpenGen && Array.isArray(cached.turns) && cached.turns.length) {
       const frag = document.createDocumentFragment();
       for (const payload of cached.turns) {
@@ -4599,11 +4701,16 @@ function setupShellDropdownsAndProjects() {
       const dest = document.body.dataset.csgDestination || "NewRun";
       if (dest !== "Conversation" && dest !== "NewRun") return;
       const t = ev.target;
-      if (t && t.nodeType === 1) {
-        if (t.matches('input, textarea, select, [contenteditable="true"], [contenteditable=""]') || t.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) {
-          return;
-        }
-      }
+      const ae = document.activeElement;
+      const isEditableOrAux = (el) => {
+        if (!el || el.nodeType !== 1) return false;
+        if (el.closest("#csg-slot-aux, #aux-side-panel")) return true;
+        return Boolean(
+          el.matches('input, textarea, select, [contenteditable="true"], [contenteditable=""]') ||
+          el.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')
+        );
+      };
+      if (isEditableOrAux(t) || isEditableOrAux(ae)) return;
       const openOverlays = document.querySelectorAll('#csg-settings-dialog:not(.hidden), [role="dialog"]:not(.hidden), [role="menu"]:not(.hidden)');
       for (const ov of openOverlays) {
         if (isElementVisibleInLayout(ov)) return;
@@ -5720,7 +5827,24 @@ function setupShellDropdownsAndProjects() {
         const homeScroll = document.getElementById("home-scroll");
         if (homeScroll) homeScroll.classList.add("hidden");
         chatSlot.classList.remove("hidden");
-        if (ssrState.authenticated && ssrTurns.length > 0) {
+        const ssrThread = chatSlot.querySelector(".csg-live-chat-thread");
+        const ssrTurnSelBoot = `[data-test` + `id="user-message"], [data-test` + `id="agent-response"], .csg-msg-user, .csg-msg-assistant`;
+        const hasSsrPreRendered = Boolean(
+          chatSlot.getAttribute("data-ssr-chat") === "1" &&
+          (!chatSlot.getAttribute("data-ssr-conv-id") || chatSlot.getAttribute("data-ssr-conv-id") === ssrCid) &&
+          ssrThread &&
+          ssrThread.querySelector(ssrTurnSelBoot)
+        );
+        persistActiveConversation(ssrCid);
+        if (hasSsrPreRendered) {
+          /* Wave 61 (#3106): zero-flash in-place SSR hydration, NEVER wipe or replaceChildren() */
+          hydrateSsrThreadInPlace(chatSlot, ssrThread, ssrCid);
+          const lastSeq = Number(ssrState.active_chat?.last_seq || activeLastSeq || 0);
+          if (lastSeq > activeLastSeq) activeLastSeq = lastSeq;
+          if (ssrTurns.length > 0) {
+            cacheSetConv(ssrCid, { turns: ssrTurns.slice(-60), oldestSeq: activeOldestSeq, lastSeq: activeLastSeq, hasMore: false });
+          }
+        } else if (ssrState.authenticated && ssrTurns.length > 0) {
           const thread = ensureChatThreadContainer();
           if (thread) {
             const frag = document.createDocumentFragment();
@@ -5736,9 +5860,8 @@ function setupShellDropdownsAndProjects() {
             cacheSetConv(ssrCid, { turns: ssrTurns.slice(-60), oldestSeq: activeOldestSeq, lastSeq: activeLastSeq, hasMore: false });
             pinChatToBottom(chatSlot, thread, 1500);
           }
-        } else {
-          const ssrThread = chatSlot.querySelector(".csg-live-chat-thread");
-          if (ssrThread) pinChatToBottom(chatSlot, ssrThread, 1500);
+        } else if (ssrThread) {
+          hydrateSsrThreadInPlace(chatSlot, ssrThread, ssrCid);
         }
         scheduleConversationTail();
       }
@@ -5821,17 +5944,28 @@ function setupShellDropdownsAndProjects() {
           const snapTurns = Array.isArray(snap.turns) ? snap.turns : [];
           const snapLastSeq = Number(snap.last_seq || 0);
           const thread = ensureChatThreadContainer();
-          const hasRenderedTurns = Boolean(thread && thread.querySelector("[data-turn-index], .csg-turn-row, .csg-user-turn, .csg-assistant-turn"));
+          const snapTurnSel = `[data-turn-index], .csg-turn-row, .csg-user-turn, .csg-assistant-turn, [data-test` + `id="user-message"], [data-test` + `id="agent-response"], .csg-msg-user, .csg-msg-assistant`;
+          const hasRenderedTurns = Boolean(thread && thread.querySelector(snapTurnSel));
           if (snapTurns.length && thread && (!hasRenderedTurns || snapLastSeq > activeLastSeq)) {
             const chatSlotEl = document.getElementById("csg-slot-chat");
             const prevDist = chatSlotEl
               ? Math.max(0, (chatSlotEl.scrollHeight || 0) - (chatSlotEl.clientHeight || 0) - (chatSlotEl.scrollTop || 0))
               : 0;
             const prevTop = chatSlotEl ? chatSlotEl.scrollTop : 0;
-            const frag = document.createDocumentFragment();
-            let idx = 0;
-            for (const t of snapTurns) appendStructuredTurn(frag, t, idx++, true);
-            thread.replaceChildren(frag);
+            if (hasRenderedTurns && activeLastSeq > 0) {
+              const newer = snapTurns.filter((t) => Number(t?.seq ?? t?.step_index ?? 0) > activeLastSeq);
+              if (newer.length > 0) {
+                const frag = document.createDocumentFragment();
+                let idx = thread.children.length;
+                for (const t of newer) appendStructuredTurn(frag, t, idx++, true);
+                thread.appendChild(frag);
+              }
+            } else {
+              const frag = document.createDocumentFragment();
+              let idx = 0;
+              for (const t of snapTurns) appendStructuredTurn(frag, t, idx++, true);
+              thread.replaceChildren(frag);
+            }
             if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
               window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
             }
@@ -5851,12 +5985,7 @@ function setupShellDropdownsAndProjects() {
             }
           } else if (thread && hasRenderedTurns) {
             const chatSlotEl = document.getElementById("csg-slot-chat");
-            const prevDist = chatSlotEl
-              ? Math.max(0, (chatSlotEl.scrollHeight || 0) - (chatSlotEl.clientHeight || 0) - (chatSlotEl.scrollTop || 0))
-              : 0;
-            if (chatSlotEl && prevDist <= 80) {
-              pinChatToBottom(chatSlotEl, thread, 1500);
-            }
+            hydrateSsrThreadInPlace(chatSlotEl, thread, cid);
           }
           if (snap.status || typeof snap.is_running === "boolean" || snap.subagents) {
             const subRunning = Number(snap.subagents_running ?? snap.subagents?.running ?? 0);
@@ -5976,6 +6105,14 @@ function setupShellDropdownsAndProjects() {
     new MutationObserver(syncAuxOpenAttr).observe(document.body, { attributes: true, attributeFilter: ["data-aux-open"] });
     syncAuxOpenAttr();
 
+    const AUX_TAB_ICONS = {
+      Hotbox: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M240-160q-33 0-56.5-23.5T160-240v-480q0-33 23.5-56.5T240-800h480q33 0 56.5 23.5T800-720v480q0 33-23.5 56.5T720-160H240Zm80-160h320v-80H320v80Zm0-160h320v-80H320v80Z"/></svg>',
+      Swarm: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M480-360q-50 0-85-35t-35-85q0-50 35-85t85-35q50 0 85 35t35 85q0 50-35 85t-85 35Zm0-360q-33 0-56.5-23.5T400-800q0-33 23.5-56.5T480-880q33 0 56.5 23.5T560-800q0 33-23.5 56.5T480-720Zm0 640q-33 0-56.5-23.5T400-160q0-33 23.5-56.5T480-240q33 0 56.5 23.5T560-160q0 33-23.5 56.5T480-80Z"/></svg>',
+      Review: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M510-530h60v-80h80v-60H570v-80H510v80H430v60h80v80ZM430-370H650v-60H430v60ZM332.31-220Q302-220 281-241t-21-51.31V-827.69Q260-858 281-879t51.31-21H610L820-690v397.69Q820-262 799-241t-51.31,21H332.31Z"/></svg>',
+      Files: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M252.31-100Q222-100 201-121t-21-51.31V-787.69Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31Z"/></svg>',
+      Terminal: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-480H160v480Zm120-80 160-160-160-160-56 56 104 104-104 104 56 56Zm200 0h200v-80H480v80Z"/></svg>',
+    };
+
     const renderAuxTabStrip = () => {
       const showStrip = auxTabs.length > 0;
       if (auxStrip) {
@@ -5989,18 +6126,31 @@ function setupShellDropdownsAndProjects() {
       const tabsHtml = auxTabs
         .map((t) => {
           const on = t.id === activeAuxTabId;
+          const ico = AUX_TAB_ICONS[t.kind] || AUX_TAB_ICONS.Files;
           return (
-            `<div data-aux-tab-wrap="${esc(t.id)}" class="inline-flex items-center h-7 rounded-md shrink-0 ${on ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-secondary/50"}">` +
-            `<button type="button" data-aux-tab="${esc(t.id)}" aria-selected="${on ? "true" : "false"}" title="${esc(t.path || t.label)}" class="inline-flex items-center h-full pl-2.5 pr-1 text-xs font-medium cursor-pointer border-0 bg-transparent text-inherit max-w-[140px] truncate">${esc(t.label)}</button>` +
-            `<button type="button" data-aux-close="${esc(t.id)}" aria-label="Close ${esc(t.label)}" class="inline-flex items-center justify-center h-5 w-5 mr-1 rounded text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent">` +
+            `<div data-aux-tab-wrap="${esc(t.id)}" class="csg-aux-tab-pill inline-flex items-center h-7 rounded-full shrink-0 transition-colors ${on ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-secondary/50"}">` +
+            `<button type="button" data-aux-tab="${esc(t.id)}" aria-selected="${on ? "true" : "false"}" title="${esc(t.path || t.label)}" class="inline-flex items-center gap-1.5 h-full px-2.5 text-xs font-medium cursor-pointer border-0 bg-transparent text-inherit max-w-[160px] truncate">${ico}<span class="truncate">${esc(t.label)}</span></button>` +
+            `<button type="button" data-aux-close="${esc(t.id)}" aria-label="Close ${esc(t.label)}" class="csg-aux-tab-close inline-flex items-center justify-center h-[18px] rounded-full text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent">` +
             `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg></button></div>`
           );
         })
         .join("");
       auxScroller.innerHTML =
         tabsHtml +
-        `<button type="button" data-aux-home="1" aria-label="New side panel tab" class="inline-flex items-center justify-center h-7 w-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent shrink-0"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z"/></svg></button>`;
+        `<button type="button" data-aux-home="1" aria-label="New side panel tab" class="inline-flex items-center justify-center h-7 w-7 rounded-full text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent shrink-0"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z"/></svg></button>`;
 
+      auxScroller.querySelectorAll("[data-aux-tab-wrap]").forEach((wrap) => {
+        const tid = wrap.getAttribute("data-aux-tab-wrap");
+        wrap.addEventListener("mousedown", (e) => {
+          if (e.button === 1) e.preventDefault();
+        });
+        wrap.addEventListener("auxclick", (e) => {
+          if (e.button !== 1) return;
+          e.preventDefault();
+          e.stopPropagation();
+          closeAuxTabById(tid);
+        });
+      });
       auxScroller.querySelectorAll("[data-aux-tab]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const tid = btn.getAttribute("data-aux-tab");
@@ -6151,11 +6301,18 @@ function setupShellDropdownsAndProjects() {
     const renderAuxFilesBrowser = (tab) => {
       activeAuxTabId = tab.id;
       renderAuxTabStrip();
+      const existingFilter = auxSlot.querySelector('[data-aux-files-filter="1"]');
+      if (existingFilter) {
+        return;
+      }
       const cidParam = activeConversationId ? `?id=${encodeURIComponent(activeConversationId)}` : "";
       auxSlot.innerHTML =
         `<div data-testid="aux-pane-files" class="flex flex-col h-full w-full overflow-hidden p-3 gap-2 text-sm">` +
         `<div class="flex items-center justify-between gap-2"><span class="font-medium text-foreground">Files</span><span class="text-xs text-muted-foreground" data-aux-status>Loading...</span></div>` +
-        `<input type="text" data-aux-files-filter="1" placeholder="Filter files..." class="h-8 px-2.5 rounded-lg border border-border bg-muted/50 text-xs text-foreground outline-none" />` +
+        `<div class="flex items-center gap-2 h-9 px-3 rounded-lg border border-border bg-secondary/40 text-sm text-foreground transition-colors">` +
+        `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground"><path d="M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z"/></svg>` +
+        `<input type="text" data-aux-files-filter="1" placeholder="Filter files..." class="w-full h-full bg-transparent border-0 outline-none no-focus-ring text-sm text-foreground placeholder:text-placeholder" style="outline:none;box-shadow:none;" />` +
+        `</div>` +
         `<div data-aux-list class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5 font-mono text-xs"></div></div>`;
       const listEl = auxSlot.querySelector("[data-aux-list]");
       const statusEl = auxSlot.querySelector("[data-aux-status]");
@@ -6406,12 +6563,17 @@ function setupShellDropdownsAndProjects() {
     const renderAuxLauncher = (focusSearch) => {
       activeAuxTabId = "newTab__empty";
       renderAuxTabStrip();
+      const existingSearch = auxSlot.querySelector('[data-aux-search="1"]');
+      if (existingSearch) {
+        if (focusSearch) window.setTimeout(() => existingSearch.focus(), 20);
+        return;
+      }
       auxSlot.innerHTML =
         `<div data-testid="aux-pane-overview" class="flex flex-col justify-start h-full w-full overflow-y-auto pt-8 px-6 pb-6 gap-5 bg-transparent">` +
         `<div class="w-full flex items-center gap-1.5">` +
-        `<div class="agy-field focus-within-ring relative flex items-center h-9 flex-1 min-w-0 rounded-lg bg-muted/40 border border-border/70 transition-colors">` +
-        `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="absolute left-2.5 text-muted-foreground"><path d="M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z"/></svg>` +
-        `<input type="text" data-aux-search="1" placeholder="Search tabs, files and more" class="w-full h-full !pl-8 pr-3 bg-transparent outline-none no-focus-ring text-sm text-foreground placeholder:text-placeholder" />` +
+        `<div class="flex items-center gap-2 h-9 px-3 flex-1 min-w-0 rounded-lg border border-border bg-secondary/40 text-sm text-foreground transition-colors">` +
+        `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground"><path d="M380.77-335.39q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L802.77-200.15q8.31,8.31 8.5,20.88T802.77-158t-21.08,8.69T760.62-158L530.46-388.16q-30,24.77-69,38.77t-80.69,14Zm0-60q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z"/></svg>` +
+        `<input type="text" data-aux-search="1" placeholder="Search tabs, files and more" class="w-full h-full bg-transparent border-0 outline-none no-focus-ring text-sm text-foreground placeholder:text-placeholder" style="outline:none;box-shadow:none;" />` +
         `</div>` +
         `<button type="button" data-aux-more="1" aria-label="Side panel options" class="inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent shrink-0"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-189.23q-24.75,0-42.37-17.62T420-249.23t17.62-42.37T480-309.23t42.37,17.62T540-249.23t-17.62,42.37T480-189.23ZM480-420q-24.75,0-42.37-17.62T420-480t17.62-42.37T480-540t42.37,17.62T540-480t-17.62,42.37T480-420Zm0-230.77q-24.75,0-42.37-17.62T420-710.77t17.62-42.37T480-770.77t42.37,17.62T540-710.77t-17.62,42.37T480-650.77Z"/></svg></button>` +
         `</div>` +
@@ -6599,6 +6761,31 @@ function setupShellDropdownsAndProjects() {
     });
   }
 
+  /* Universal middle-click on browser tabstrip (#3124, #3125): pinned -> New Conversation, unpinned -> close */
+  const browserTabstripEl = document.getElementById("agy-browser-tabstrip");
+  if (browserTabstripEl && browserTabstripEl.dataset.csgAuxClickBound !== "1") {
+    browserTabstripEl.dataset.csgAuxClickBound = "1";
+    browserTabstripEl.addEventListener("mousedown", (ev) => {
+      if (ev.button === 1 && ev.target && ev.target.closest(".agy-tab")) {
+        ev.preventDefault();
+      }
+    });
+    browserTabstripEl.addEventListener("auxclick", (ev) => {
+      if (ev.button !== 1) return;
+      const tab = ev.target && ev.target.closest(".agy-tab");
+      if (!tab) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (tab.getAttribute("data-pinned") !== "0") {
+        const newConvBtnEl = document.getElementById("new-conversation-button");
+        if (newConvBtnEl) newConvBtnEl.click();
+        else window.dispatchEvent(new CustomEvent("csg:new-conversation"));
+        return;
+      }
+      tab.querySelector(".agy-tab-close")?.click();
+    });
+  }
+
   /* Sidebar, Aux, and Navigation Shortcuts (#2123 item 3; NEVER intercept Ctrl+R/Shift+R/Meta+R/F5/F12/Ctrl+Shift+I) */
   const handleShellShortcutAction = (actionId) => {
     switch (actionId) {
@@ -6609,12 +6796,22 @@ function setupShellDropdownsAndProjects() {
           window.CSGTabstripDnd.closeSplitPane();
           return true;
         }
-        const activeConvClose = document.querySelector(
-          '#agy-browser-tabstrip .agy-tab[data-active="1"] .agy-tab-close, #agy-browser-tabstrip .agy-tab[aria-selected="true"] .agy-tab-close'
+        const activeConvTab = document.querySelector(
+          '#agy-browser-tabstrip .agy-tab[data-active="1"], #agy-browser-tabstrip .agy-tab[aria-selected="true"]'
         );
-        if (activeConvClose) {
-          activeConvClose.click();
-          return true;
+        if (activeConvTab) {
+          /* Pinned tab rule (#3125): do NOT unpin; navigate to New Conversation */
+          if (activeConvTab.getAttribute("data-pinned") !== "0") {
+            const newConvBtnEl = document.getElementById("new-conversation-button");
+            if (newConvBtnEl) newConvBtnEl.click();
+            else window.dispatchEvent(new CustomEvent("csg:new-conversation"));
+            return true;
+          }
+          const closeBtn = activeConvTab.querySelector(".agy-tab-close");
+          if (closeBtn) {
+            closeBtn.click();
+            return true;
+          }
         }
         return false;
       }
@@ -6921,8 +7118,136 @@ function setupShellDropdownsAndProjects() {
   });
   window.addEventListener("csg:open-remote-panel", () => renderRemoteTrustDialog());
   window.addEventListener("csg:open-device-trust", () => renderRemoteTrustDialog());
-  /* Floating Overview card mount + inline subagent status + SSH: devbox sidebar footer (#1845 items 2 & 3, #2774) */
+  /* Floating Overview card mount + auto-hide on aux/narrow + draggable left/right sashes (#1845, #2774, #3121) */
   let overviewHandle = null;
+  let overviewAutoHidden = false;
+  let overviewWasOpenBeforeAutoHide = false;
+
+  const syncOverviewAutoHide = () => {
+    const homeMain = document.getElementById("agy-home");
+    const host = document.getElementById("csg-floating-overview-host");
+    const auxOpen = document.body.dataset.auxOpen === "true";
+    const homeW = homeMain ? homeMain.getBoundingClientRect().width : window.innerWidth;
+    const shouldHide = auxOpen || (homeW > 0 && homeW < 1080);
+    if (shouldHide) {
+      if (!overviewAutoHidden) {
+        overviewAutoHidden = true;
+        overviewWasOpenBeforeAutoHide = Boolean(overviewHandle && typeof overviewHandle.isOpen === "function" && overviewHandle.isOpen());
+        if (overviewWasOpenBeforeAutoHide && overviewHandle && typeof overviewHandle.setOpen === "function") {
+          overviewHandle.setOpen(false);
+        }
+      }
+      if (host) host.setAttribute("data-auto-hidden", "1");
+    } else if (overviewAutoHidden) {
+      overviewAutoHidden = false;
+      if (host) host.removeAttribute("data-auto-hidden");
+      if (overviewWasOpenBeforeAutoHide && overviewHandle && typeof overviewHandle.setOpen === "function") {
+        overviewHandle.setOpen(true);
+      }
+      overviewWasOpenBeforeAutoHide = false;
+    }
+  };
+
+  new MutationObserver(syncOverviewAutoHide).observe(document.body, {
+    attributes: true,
+    attributeFilter: ["data-aux-open"],
+  });
+  const homeMainForObs = document.getElementById("agy-home");
+  if (homeMainForObs && typeof ResizeObserver === "function") {
+    new ResizeObserver(syncOverviewAutoHide).observe(homeMainForObs);
+  }
+  window.addEventListener("resize", syncOverviewAutoHide, { passive: true });
+
+  /* Draggable left (#sidebar-sash) and right ([data-split-sash="aux"]) resize sashes (#3121) */
+  const setupDraggableSashes = () => {
+    const sbWrap = document.getElementById("sidebar-pane-wrap");
+    const sbSash = document.getElementById("sidebar-sash");
+    const auxSplit = document.getElementById("aux-pane-split");
+    const auxWrap = document.getElementById("aux-side-panel-wrap");
+
+    const applySidebarWidth = (px) => {
+      const clamped = Math.max(200, Math.min(440, Math.round(px)));
+      if (sbWrap) sbWrap.style.setProperty("--sidebar-width-user", `${clamped}px`);
+      if (sbSash) sbSash.style.left = `${clamped - 4}px`;
+      return clamped;
+    };
+    const applyAuxWidth = (px) => {
+      const maxW = Math.max(420, Math.round(window.innerWidth * 0.65));
+      const clamped = Math.max(360, Math.min(maxW, Math.round(px)));
+      if (auxWrap) auxWrap.style.setProperty("--aux-pane-width-user", `${clamped}px`);
+      return clamped;
+    };
+
+    try {
+      const savedSb = Number(window.localStorage.getItem("csg.sidebarWidth") || 0);
+      if (savedSb >= 200 && savedSb <= 440) applySidebarWidth(savedSb);
+      const savedAux = Number(window.localStorage.getItem("csg.auxWidth") || 0);
+      if (savedAux >= 360) applyAuxWidth(savedAux);
+    } catch (_) {}
+
+    if (sbSash && sbWrap && sbSash.dataset.csgSashBound !== "1") {
+      sbSash.dataset.csgSashBound = "1";
+      sbSash.addEventListener("pointerdown", (ev) => {
+        if (ev.button !== 0 || document.body.dataset.sidebarCollapsed === "true") return;
+        ev.preventDefault();
+        const startX = ev.clientX;
+        const startW = sbWrap.getBoundingClientRect().width || 256;
+        let lastW = startW;
+        sbSash.setAttribute("data-dragging", "1");
+        document.body.dataset.sashDragging = "1";
+        try { sbSash.setPointerCapture(ev.pointerId); } catch (_) {}
+        const onMove = (mev) => {
+          lastW = applySidebarWidth(startW + (mev.clientX - startX));
+        };
+        const onUp = () => {
+          sbSash.removeAttribute("data-dragging");
+          delete document.body.dataset.sashDragging;
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onUp);
+          try { window.localStorage.setItem("csg.sidebarWidth", String(lastW)); } catch (_) {}
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+      });
+    }
+
+    if (auxSplit && auxWrap && !auxSplit.querySelector('[data-split-sash="aux"]')) {
+      const auxSash = document.createElement("div");
+      auxSash.setAttribute("data-split-sash", "aux");
+      auxSash.setAttribute("role", "separator");
+      auxSash.setAttribute("aria-orientation", "vertical");
+      auxSash.setAttribute("aria-label", "Resize side panel");
+      auxSplit.insertBefore(auxSash, auxWrap);
+      auxSash.addEventListener("pointerdown", (ev) => {
+        if (ev.button !== 0 || document.body.dataset.auxOpen !== "true") return;
+        ev.preventDefault();
+        const startX = ev.clientX;
+        const startW = auxWrap.getBoundingClientRect().width || 720;
+        let lastW = startW;
+        auxSash.setAttribute("data-dragging", "1");
+        document.body.dataset.sashDragging = "1";
+        try { auxSash.setPointerCapture(ev.pointerId); } catch (_) {}
+        const onMove = (mev) => {
+          lastW = applyAuxWidth(startW - (mev.clientX - startX));
+        };
+        const onUp = () => {
+          auxSash.removeAttribute("data-dragging");
+          delete document.body.dataset.sashDragging;
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onUp);
+          try { window.localStorage.setItem("csg.auxWidth", String(lastW)); } catch (_) {}
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+      });
+    }
+  };
+  setupDraggableSashes();
+
   const mountFloatingOverviewCard = (cid, opts = {}) => {
     const homeMain = document.getElementById("agy-home");
     if (!homeMain) return;

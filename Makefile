@@ -235,7 +235,7 @@ lint:
 	@for d in docs src tests tools cmake web; do \
 		test -d "$$d" || { echo "[lint] missing required directory: $$d"; exit 1; }; \
 	done
-	@if grep -rnPiI --exclude-dir=captures --exclude-dir=upstream --exclude-dir=pristine --exclude-dir=woff2 --exclude-dir=i18n --exclude-dir=plugins --exclude-dir=audit --exclude-dir=menu-audit --exclude-dir=pinned-audit --exclude=jetbox.css --exclude=imported_chats.json --exclude=generate_parity_checklist.mjs '\x{2014}|\x{2013}|[\x{201C}\x{201D}\x{2018}\x{2019}\x{2026}]|\b(delve|pivotal|crucial|seamless|robust|testament|landscape|leverage|showcase|underscore|tapestry|vibrant|foster|garner|interplay|meticulous|boasts|additionally|ensuring|highlighting|empower|unlock|elevate)\b' docs/ src/ tests/ tools/ cmake/ web/ README.md; then \
+	@if grep -rnPiI --exclude-dir=captures --exclude-dir=upstream --exclude-dir=pristine --exclude-dir=woff2 --exclude-dir=i18n --exclude-dir=plugins --exclude-dir=audit --exclude-dir=menu-audit --exclude-dir=pinned-audit --exclude-dir=pinned-watch --exclude=jetbox.css --exclude=imported_chats.json --exclude=generate_parity_checklist.mjs '\x{2014}|\x{2013}|[\x{201C}\x{201D}\x{2018}\x{2019}\x{2026}]|\b(delve|pivotal|crucial|seamless|robust|testament|landscape|leverage|showcase|underscore|tapestry|vibrant|foster|garner|interplay|meticulous|boasts|additionally|ensuring|highlighting|empower|unlock|elevate)\b' docs/ src/ tests/ tools/ cmake/ web/ README.md; then \
 		echo "[lint] prose hygiene violation found"; exit 1; \
 	fi
 	@if [ -d web/ui/assets ]; then \

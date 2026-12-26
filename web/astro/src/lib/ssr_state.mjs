@@ -201,7 +201,9 @@ export function parseLastConvCookie(reqOrHeaders) {
     const h = reqOrHeaders.headers || reqOrHeaders;
     cookie = String(h.cookie || h.Cookie || "");
   }
-  const m = cookie.match(/(?:^|;\s*)csg_last_conv=([^;\s]+)/);
+  const m =
+    cookie.match(/(?:^|;\s*)csg_active_conv=([^;\s]+)/) ||
+    cookie.match(/(?:^|;\s*)csg_last_conv=([^;\s]+)/);
   if (!m) return "";
   let val = "";
   try {
@@ -425,13 +427,15 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
   }
   const t0 = performance.now();
   const fwdHeaders = extractForwardAuthHeaders(opts.headers || opts.req);
-  const lastConvCookie = opts.lastConvCookie && /^[0-9a-f-]{8,64}$/i.test(opts.lastConvCookie)
+  const explicitNew = Boolean(opts.explicitNew) && !activeConvId;
+  const lastConvCookie = !explicitNew && opts.lastConvCookie && /^[0-9a-f-]{8,64}$/i.test(opts.lastConvCookie)
     ? opts.lastConvCookie
     : "";
-  const knownConvId =
-    (activeConvId && /^[0-9a-f-]{8,64}$/i.test(activeConvId) ? activeConvId : "") ||
-    lastConvCookie;
-  const cacheKey = knownConvId || "__default__";
+  const knownConvId = explicitNew
+    ? ""
+    : (activeConvId && /^[0-9a-f-]{8,64}$/i.test(activeConvId) ? activeConvId : "") ||
+      lastConvCookie;
+  const cacheKey = explicitNew ? "__new__" : (knownConvId || "__default__");
 
   const snapUrl = `${baseUrl}/api/thread/snapshot?id=${encodeURIComponent(knownConvId)}&limit=60`;
   const snap = await fetchJsonFast(snapUrl, 1500, fwdHeaders);
@@ -440,17 +444,20 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
     const projects = Array.isArray(snap.projects) ? snap.projects : [];
     const conversations = Array.isArray(snap.conversations) ? snap.conversations : [];
     const models = Array.isArray(snap.models) ? snap.models : [];
-    const resolvedConvId =
-      knownConvId ||
-      (snap.conversation_id && /^[0-9a-f-]{8,64}$/i.test(String(snap.conversation_id)) ? String(snap.conversation_id) : "") ||
-      (pinned[0]?.conversation_id || pinned[0]?.id || "");
-    let activeChat = {
-      turns: Array.isArray(snap.turns) ? snap.turns : [],
-      status: String(snap.status || (snap.is_running ? "running" : "idle")),
-      last_seq: Number(snap.last_seq || 0),
-      subagents_running: Number(snap.subagents_running ?? snap.subagents?.running ?? 0),
-      focus: String(snap.focus || snap.status_message || ""),
-    };
+    const resolvedConvId = explicitNew
+      ? ""
+      : knownConvId ||
+        (snap.conversation_id && /^[0-9a-f-]{8,64}$/i.test(String(snap.conversation_id)) ? String(snap.conversation_id) : "") ||
+        (pinned[0]?.conversation_id || pinned[0]?.id || "");
+    let activeChat = explicitNew
+      ? { turns: [], status: "idle", last_seq: 0, subagents_running: 0, focus: "" }
+      : {
+          turns: Array.isArray(snap.turns) ? snap.turns : [],
+          status: String(snap.status || (snap.is_running ? "running" : "idle")),
+          last_seq: Number(snap.last_seq || 0),
+          subagents_running: Number(snap.subagents_running ?? snap.subagents?.running ?? 0),
+          focus: String(snap.focus || snap.status_message || ""),
+        };
     if (!knownConvId && resolvedConvId && activeChat.turns.length === 0) {
       const fetched = await fetchActiveTurns(baseUrl, resolvedConvId, 60, 1500, fwdHeaders);
       if (fetched && Array.isArray(fetched.turns) && fetched.turns.length > 0) {
@@ -493,10 +500,12 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
   const conversations = Array.isArray(convRes?.conversations) ? convRes.conversations : [];
   const models = Array.isArray(modelsRes?.models) ? modelsRes.models : [];
 
-  const resolvedConvId = knownConvId || (pinned[0]?.conversation_id || pinned[0]?.id || "");
-  const activeRes = knownConvId
-    ? parallelActiveRes
-    : (resolvedConvId ? await fetchActiveTurns(baseUrl, resolvedConvId, 120, 1500, fwdHeaders) : null);
+  const resolvedConvId = explicitNew ? "" : (knownConvId || (pinned[0]?.conversation_id || pinned[0]?.id || ""));
+  const activeRes = explicitNew
+    ? null
+    : knownConvId
+      ? parallelActiveRes
+      : (resolvedConvId ? await fetchActiveTurns(baseUrl, resolvedConvId, 120, 1500, fwdHeaders) : null);
   const elapsedMs = Number((performance.now() - t0).toFixed(2));
   const fallbackFresh = sanitizeSsrValue({
     ssr: true,
@@ -688,6 +697,12 @@ function renderSsrInlineMarkdown(raw) {
 
 const SSR_COPY_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="w-4 h-4"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg>';
+const SSR_FORK_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-4 w-4"><path d="M530-140V-290.77q-18.77-68.62-66-101.81T360.85-425.77q-16.39,0-33.15,1.88t-32.77,4.65l73.39,74l-42.15,42.15L180-449.23L326.15-595.38l42.15,42.15l-73.39,74q14.77-2.77 30.54-4.15t32.92-1.38q49.39,0 93.96,18.69T530-407.54V-704.69l-74,74l-42.15-42.77L560-819.61L706.15-673.46L664-631.31l-74-73.39V-140H530Z"></path></svg>';
+const SSR_THUMB_UP_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-4 w-4"><path d="M709.23-140H288.46V-620L553.85-883.84L587.69-850q6.23,6.23 10.35,16.5t4.12,19.35V-804L559.69-620h268q28.54,0 50.42,21.88T900-547.69v64.61q0,6.23-1.62,13.46t-3.62,13.46L780.15-185.69q-8.62,19.23-28.85,32.46T709.23-140ZM348.46-200H709.23q4.23,0 8.65-2.31t6.73-7.69L840-480v-67.69q0-5.39-3.46-8.85T827.69-560H483.85L534-779.23L348.46-594.46V-200Zm0-394.46V-560q0,0 0,3.46t0,8.85V-480v270q0,5.39 0,7.69t0,2.31V-594.46Zm-60-25.54v60H160v360H288.46v60H100V-620H288.46Z"/></svg>';
+const SSR_THUMB_DOWN_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-4 w-4"><path d="M250.77-803.84H671.54v480L406.15-60L372.31-93.85q-6.23-6.23-10.35-16.5t-4.12-19.35v-10.15l42.46-184h-268q-28.54,0-50.42-21.88T60-396.15v-64.61q0-6.23 1.62-13.46t3.62-13.46L179.85-758.15q8.62-19.23 28.85-32.46t42.08-13.23Zm360.77,60H250.77q-4.23,0-8.65,2.31t-6.73,7.69L120-463.84v67.69q0,5.39 3.46,8.85t8.85,3.46H476.15L426-164.61L611.54-349.38V-743.84Zm0,394.46v-34.46q0,0 0-3.46t0-8.85v-67.69v-270q0-5.39 0-7.69t0-2.31v394.46Zm60,25.54v-60H800v-360H671.54v-60H860v480H671.54Z"/></svg>';
 
 export function renderSsrMarkdown(rawText) {
   let src = String(rawText || "")
@@ -872,6 +887,9 @@ function getSsrCollapsedLabel(t, raw) {
   return "";
 }
 
+const SSR_ACTION_BTN_CLS =
+  "agy-button agy-button-icon-sm inline-flex items-center justify-center h-6 w-6 rounded-md bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0";
+
 export function renderActiveChatHtml(activeChat) {
   if (!activeChat || !Array.isArray(activeChat.turns) || activeChat.turns.length === 0) return "";
   const items = activeChat.turns
@@ -887,7 +905,7 @@ export function renderActiveChatHtml(activeChat) {
       if (collapsedLabel) {
         const title = escapeHtml(collapsedLabel);
         return (
-          `<div class="flex flex-col gap-1 px-2 py-0.5 w-full text-left" data-csg-status-row="1" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
+          `<div class="flex flex-col gap-1 px-2 py-0.5 w-full text-left" data-testid="worked-for-collapsible" data-csg-status-row="1" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
           `<button type="button" class="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground py-1 rounded-md cursor-pointer select-none w-fit" aria-expanded="false">` +
           `<span>${title}</span>${SSR_CHEVRON_RIGHT_SVG}</button>` +
           `<div class="csg-collapsible-body" hidden></div>` +
@@ -905,9 +923,17 @@ export function renderActiveChatHtml(activeChat) {
       }
       const mdHtml = renderSsrMarkdown(raw);
       if (!mdHtml) return "";
+      const actionBarHtml =
+        `<div class="csg-icon-actions flex items-center gap-1 mt-1 text-muted-foreground" data-testid="cascade-system-message-toolbar" data-ssr="1">` +
+        `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.copy" aria-label="Copy" title="Copy">${SSR_COPY_SVG}</button>` +
+        `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.fork" aria-label="Fork Conversation" title="Fork Conversation">${SSR_FORK_SVG}</button>` +
+        `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.thumb_up" aria-label="Good response" title="Good response">${SSR_THUMB_UP_SVG}</button>` +
+        `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.thumb_down" aria-label="Bad response" title="Bad response">${SSR_THUMB_DOWN_SVG}</button>` +
+        `</div>`;
       return (
         `<div class="csg-msg csg-msg-assistant flex flex-col gap-1 px-2 py-1 w-full text-left text-sm text-foreground" data-testid="agent-response" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
         `<div class="prose markdown csg-msg-body" data-markdown-root="1">${mdHtml}</div>` +
+        actionBarHtml +
         `</div>`
       );
     })
@@ -937,7 +963,9 @@ export function injectSsrIntoShellHtml(state) {
   if (html.includes("</head>") && !html.includes('data-csg-chat-css="1"')) {
     html = html.replace(
       "</head>",
-      '<link rel="stylesheet" href="/ui/chat/chat_append.css?v=57" data-csg-chat-css="1" />\n' +
+      '<link rel="stylesheet" href="/ui/chat/chat_append.css?v=61" data-csg-chat-css="1" />\n' +
+      '<link rel="stylesheet" href="/ui/sidebar/sidebar_append.css?v=61" data-csg-sidebar-css="1" />\n' +
+      '<link rel="stylesheet" href="/ui/composer/composer_append.css?v=61" data-csg-composer-css="1" />\n' +
       '<style data-csg-empty-conv-style="1">[data-empty-section="conversations"],[data-project-children]:not(:has(button)),#csg-conversations-list>.text-xs.text-muted-foreground{font-size:13px!important;line-height:18px!important;}</style>\n' +
       '</head>'
     );
@@ -994,18 +1022,24 @@ export function injectSsrIntoShellHtml(state) {
     );
 
     const chatHtml = renderActiveChatHtml(safeState.active_chat);
+    const ssrTurnCount = Array.isArray(safeState.active_chat?.turns) ? safeState.active_chat.turns.length : 0;
     if (activeId && chatHtml) {
+      const safeActiveId = escapeHtml(activeId);
       html = html.replace('data-csg-destination="NewRun"', 'data-csg-destination="Conversation"');
       html = html.replace(
         '<div id="home-scroll" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4">',
-        '<div id="home-scroll" class="hidden relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4">'
+        '<div id="home-scroll" hidden class="hidden relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4">'
+      );
+      html = html.replace(
+        '<div id="home-greeting" data-testid="home-greeting"',
+        '<div id="home-greeting" hidden data-testid="home-greeting"'
       );
       const scrollBottomScript =
         `<script>(function(){` +
-        `var u=false;` +
+        `var u=false,ro=null;` +
         `var sels=["#csg-slot-chat","#csg-chat-scroller",".csg-chat-scroller",".csg-chat-scroll",".csg-chat-thread",".csg-live-chat-thread","#main-sheet","#agy-home"];` +
         `function go(){if(u)return;for(var i=0;i<sels.length;i++){var els=document.querySelectorAll(sels[i]);for(var j=0;j<els.length;j++){var el=els[j];if(el&&el.scrollHeight>el.clientHeight){el.scrollTop=el.scrollHeight;}}}}` +
-        `function stop(){u=true;}` +
+        `function stop(){u=true;if(ro){try{ro.disconnect();}catch(e){}}}` +
         `window.addEventListener("wheel",stop,{passive:true,once:true});` +
         `window.addEventListener("touchstart",stop,{passive:true,once:true});` +
         `window.addEventListener("pointerdown",stop,{passive:true,once:true});` +
@@ -1013,10 +1047,12 @@ export function injectSsrIntoShellHtml(state) {
         `if(typeof requestAnimationFrame==="function"){requestAnimationFrame(function(){go();requestAnimationFrame(go);});}` +
         `document.addEventListener("DOMContentLoaded",function(){go();if(typeof requestAnimationFrame==="function")requestAnimationFrame(go);});` +
         `window.addEventListener("load",function(){go();setTimeout(go,50);});` +
+        `if(document.fonts&&document.fonts.ready){document.fonts.ready.then(function(){go();}).catch(function(){});}` +
+        `if(typeof ResizeObserver==="function"){try{ro=new ResizeObserver(function(){go();});var sc=document.getElementById("csg-slot-chat");if(sc)ro.observe(sc);var th=document.querySelector(".csg-live-chat-thread");if(th)ro.observe(th);setTimeout(function(){if(ro)try{ro.disconnect();}catch(e){}},4000);}catch(e){}}` +
         `})();</script>`;
       html = html.replace(
         '<div id="csg-slot-chat" class="hidden relative z-[1] w-full flex-1 min-h-0"></div>',
-        `<div id="csg-slot-chat" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto">${chatHtml}</div>${scrollBottomScript}`
+        `<div id="csg-slot-chat" data-ssr-chat="1" data-ssr-conv-id="${safeActiveId}" data-ssr-turn-count="${ssrTurnCount}" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto">${chatHtml}</div>${scrollBottomScript}`
       );
       const activeMeta =
         (safeState.pinned || []).find((p) => (p.conversation_id || p.id) === activeId) ||
@@ -1031,12 +1067,12 @@ export function injectSsrIntoShellHtml(state) {
         const safeProj = escapeHtml(projName);
         const safeTitle = escapeHtml(activeMeta.title || activeMeta.name || activeId.slice(0, 8));
         const breadcrumbHtml = safeProj
-          ? `<div class="flex items-center gap-1.5 pl-3 text-sm font-normal leading-5 truncate select-none" data-ssr="1">` +
-            `<span data-testid="breadcrumb-segment" style="color:var(--agy-theme-link,#ea7873);font-weight:400;">${safeProj}</span>` +
-            `<span class="text-muted-foreground">/</span>` +
-            `<span data-testid="breadcrumb-segment" class="text-foreground font-normal truncate">${safeTitle}</span></div>`
-          : `<div class="flex items-center gap-1.5 pl-3 text-sm font-normal leading-5 truncate select-none" data-ssr="1">` +
-            `<span data-testid="breadcrumb-segment" class="text-foreground font-normal truncate">${safeTitle}</span></div>`;
+          ? `<nav aria-label="Breadcrumb" class="flex items-center gap-1.5 pl-3 text-sm font-normal leading-5 truncate select-none min-w-0" data-ssr="1">` +
+            `<span data-testid="breadcrumb-segment" class="max-w-[40%] truncate shrink" title="${safeProj}" style="color:var(--agy-theme-link,#ea7873);font-weight:400;">${safeProj}</span>` +
+            `<span class="text-muted-foreground shrink-0">/</span>` +
+            `<span data-testid="breadcrumb-segment" class="text-foreground font-normal min-w-0 truncate flex-1" title="${safeTitle}">${safeTitle}</span></nav>`
+          : `<nav aria-label="Breadcrumb" class="flex items-center gap-1.5 pl-3 text-sm font-normal leading-5 truncate select-none min-w-0" data-ssr="1">` +
+            `<span data-testid="breadcrumb-segment" class="text-foreground font-normal min-w-0 truncate flex-1" title="${safeTitle}">${safeTitle}</span></nav>`;
         html = html.replace(
           '<div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 py-0.5"><section aria-label="Announcements and tips" class="contents"></section></div>',
           `<div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 py-0.5">${breadcrumbHtml}</div>`
