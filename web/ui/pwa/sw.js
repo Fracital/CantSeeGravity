@@ -11,7 +11,7 @@
  *   so deploys take effect immediately with zero stale UI.
  */
 
-const CSG_CACHE_NAME = "csg-pwa-v4";
+const CSG_CACHE_NAME = "csg-pwa-v5";
 
 const CSG_PRECACHE_URLS = [
   "/cantseegravity.wasm",
@@ -30,6 +30,7 @@ const CSG_HASHED_ASSET_RE = /\.[0-9a-f]{8}\.(css|js|svg|png|woff2)$/i;
 const CSG_MUTABLE_ASSET_RE = /\.(js|mjs|css)$/i;
 
 function isImmutableAsset(pathname) {
+  if (pathname.startsWith("/ui/")) return false;
   if (CSG_HASHED_ASSET_RE.test(pathname)) return true;
   if (pathname === "/cantseegravity.wasm") return true;
   if (pathname.startsWith("/assets/fonts/")) return true;
@@ -120,18 +121,26 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  /* Network-first (no-store revalidation) for all unhashed .js/.mjs/.css routes. */
+  /* Network-first (no-store revalidation) for all unhashed .js/.mjs/.css routes (/ui/**, etc.). */
   if (CSG_MUTABLE_ASSET_RE.test(url.pathname)) {
     event.respondWith(
-      fetch(req, { cache: "no-store" }).catch(async () => {
-        const cache = await caches.open(CSG_CACHE_NAME);
-        const cached = await cache.match(req, { ignoreSearch: false });
-        if (cached) return cached;
-        return new Response("Offline", {
-          status: 503,
-          headers: { "Content-Type": "text/plain" },
-        });
-      })
+      fetch(req, { cache: "no-store" })
+        .then((resp) => {
+          if (isResponseCacheable(resp)) {
+            const copy = resp.clone();
+            caches.open(CSG_CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+          }
+          return resp;
+        })
+        .catch(async () => {
+          const cache = await caches.open(CSG_CACHE_NAME);
+          const cached = await cache.match(req, { ignoreSearch: false });
+          if (cached) return cached;
+          return new Response("Offline", {
+            status: 503,
+            headers: { "Content-Type": "text/plain" },
+          });
+        })
     );
     return;
   }

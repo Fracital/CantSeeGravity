@@ -1188,9 +1188,20 @@ svg.csg-wf-chevron.rotate-90,
   pointer-events: auto;
 }
 
+.csg-collapsible-body[hidden] {
+  display: none !important;
+}
+
 .csg-collapsible-inner {
   overflow: hidden;
   min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.csg-collapsible-body[data-open="true"] > .csg-collapsible-inner.csg-worked-for-drawer {
+  padding-top: 4px;
+  padding-bottom: 4px;
 }
 
 .csg-worked-for-panel {

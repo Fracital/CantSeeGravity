@@ -2080,7 +2080,7 @@ function setupShellDropdownsAndProjects() {
       const link = document.createElement("link");
       link.dataset.csgSettingsCss = "1";
       link.rel = "stylesheet";
-      link.href = "/ui/settings/settings_append.css";
+      link.href = "/ui/settings/settings_append.css?v=50c";
       document.head.appendChild(link);
     }
     if (settingsCtrl && document.getElementById("csg-settings-dialog")) {
@@ -2365,7 +2365,7 @@ function setupShellDropdownsAndProjects() {
       const link = document.createElement("link");
       link.dataset.csgChatCss = "1";
       link.rel = "stylesheet";
-      link.href = "/ui/chat/chat_append.css";
+      link.href = "/ui/chat/chat_append.css?v=50c";
       document.head.appendChild(link);
     }
     const homeScroll = document.getElementById("home-scroll");

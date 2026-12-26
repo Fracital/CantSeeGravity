@@ -1364,6 +1364,50 @@ export function createInlineErrorBanner({ kind = "connection", message = "", det
   return banner;
 }
 
+function setCollapsiblePanelState(panel, open) {
+  if (!panel) return;
+  if (panel._csgCloseTimer) {
+    clearTimeout(panel._csgCloseTimer);
+    panel._csgCloseTimer = null;
+  }
+  if (panel._csgCloseHandler && typeof panel.removeEventListener === "function") {
+    panel.removeEventListener("transitionend", panel._csgCloseHandler);
+    panel._csgCloseHandler = null;
+  }
+  if (open) {
+    panel.hidden = false;
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => {
+        if (!panel.hidden) panel.setAttribute("data-open", "true");
+      });
+    } else {
+      panel.setAttribute("data-open", "true");
+    }
+    return;
+  }
+  panel.setAttribute("data-open", "false");
+  const finishClose = () => {
+    if (panel._csgCloseTimer) {
+      clearTimeout(panel._csgCloseTimer);
+      panel._csgCloseTimer = null;
+    }
+    if (panel._csgCloseHandler && typeof panel.removeEventListener === "function") {
+      panel.removeEventListener("transitionend", panel._csgCloseHandler);
+      panel._csgCloseHandler = null;
+    }
+    if (panel.getAttribute("data-open") !== "true") {
+      panel.hidden = true;
+    }
+  };
+  if (typeof panel.addEventListener === "function") {
+    panel._csgCloseHandler = (ev) => {
+      if (!ev || ev.target === panel) finishClose();
+    };
+    panel.addEventListener("transitionend", panel._csgCloseHandler);
+  }
+  panel._csgCloseTimer = setTimeout(finishClose, 200);
+}
+
 /*
  * Wave 42b: Verbatim compaction divider / collapsible summary for /compact and <CONTEXT_SUMMARY>
  * (main.js @1390015 compactionInfo.compactedAtStepIndices).
@@ -1397,6 +1441,7 @@ export function buildCompactionDivider(summaryText = "", label = "Conversation c
     const panel = document.createElement("div");
     panel.className = "csg-collapsible-body";
     panel.setAttribute("data-open", "false");
+    panel.hidden = true;
     const panelInner = document.createElement("div");
     panelInner.className = "csg-collapsible-inner";
     const summaryEl = document.createElement("div");
@@ -1408,8 +1453,8 @@ export function buildCompactionDivider(summaryText = "", label = "Conversation c
 
     const chevSvg = btn.querySelector("svg");
     btn.addEventListener("click", () => {
-      const open = panel.getAttribute("data-open") !== "true";
-      panel.setAttribute("data-open", open ? "true" : "false");
+      const open = btn.getAttribute("aria-expanded") !== "true";
+      setCollapsiblePanelState(panel, open);
       btn.setAttribute("aria-expanded", open ? "true" : "false");
       if (chevSvg) {
         chevSvg.classList.toggle("rotate-90", open);
@@ -2691,9 +2736,10 @@ function buildNestedToolGroupRow(group, parentStateKey = "") {
   const subPanel = document.createElement("div");
   subPanel.className = "csg-collapsible-body";
   subPanel.setAttribute("data-open", initialOpen ? "true" : "false");
+  subPanel.hidden = !initialOpen;
 
   const subPanelInner = document.createElement("div");
-  subPanelInner.className = "csg-collapsible-inner flex flex-col gap-0.5 pl-4 py-0.5";
+  subPanelInner.className = "csg-collapsible-inner flex flex-col gap-0.5 pl-4";
 
   for (const tc of group.items) {
     const pres = formatStepRowPresentation(tc);
@@ -2720,8 +2766,9 @@ function buildNestedToolGroupRow(group, parentStateKey = "") {
       const drawer = document.createElement("div");
       drawer.className = "csg-collapsible-body";
       drawer.setAttribute("data-open", "false");
+      drawer.hidden = true;
       const drawerInner = document.createElement("div");
-      drawerInner.className = "csg-collapsible-inner csg-worked-for-drawer flex flex-col gap-1 pl-3 py-1";
+      drawerInner.className = "csg-collapsible-inner csg-worked-for-drawer flex flex-col gap-1 pl-3";
       if (argsPreview) {
         const pre = document.createElement("pre");
         pre.className = "csg-worked-for-args font-mono text-[11px] text-muted-foreground whitespace-pre-wrap m-0";
@@ -2736,8 +2783,8 @@ function buildNestedToolGroupRow(group, parentStateKey = "") {
       }
       drawer.appendChild(drawerInner);
       head.addEventListener("click", () => {
-        const isOpen = drawer.getAttribute("data-open") !== "true";
-        drawer.setAttribute("data-open", isOpen ? "true" : "false");
+        const isOpen = head.getAttribute("aria-expanded") !== "true";
+        setCollapsiblePanelState(drawer, isOpen);
         head.setAttribute("aria-expanded", isOpen ? "true" : "false");
       });
       rowWrap.appendChild(drawer);
@@ -2749,8 +2796,8 @@ function buildNestedToolGroupRow(group, parentStateKey = "") {
   subPanel.appendChild(subPanelInner);
 
   btn.addEventListener("click", () => {
-    const isOpen = subPanel.getAttribute("data-open") !== "true";
-    subPanel.setAttribute("data-open", isOpen ? "true" : "false");
+    const isOpen = btn.getAttribute("aria-expanded") !== "true";
+    setCollapsiblePanelState(subPanel, isOpen);
     btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
     if (chevSvg) {
       chevSvg.classList.toggle("rotate-90", isOpen);
@@ -2801,8 +2848,9 @@ function buildWorkedForCollapsible(summaryText, _thinkingText, toolCalls, stateK
 
   /* Verbatim expanded container from parity/dom/live_rip/chat_thread.html with smooth J0/grid transition */
   const panel = document.createElement("div");
-  panel.className = "csg-collapsible-body overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-ring rounded bleed-contain pl-3 pt-0.5 csg-worked-for-panel";
+  panel.className = "csg-collapsible-body overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-ring rounded bleed-contain pl-3 csg-worked-for-panel";
   panel.setAttribute("data-open", initialOpen ? "true" : "false");
+  panel.hidden = !initialOpen;
 
   const panelInner = document.createElement("div");
   panelInner.className = "csg-collapsible-inner";
@@ -2831,8 +2879,8 @@ function buildWorkedForCollapsible(summaryText, _thinkingText, toolCalls, stateK
   panel.appendChild(panelInner);
 
   btn.addEventListener("click", () => {
-    const open = panel.getAttribute("data-open") !== "true";
-    panel.setAttribute("data-open", open ? "true" : "false");
+    const open = btn.getAttribute("aria-expanded") !== "true";
+    setCollapsiblePanelState(panel, open);
     btn.setAttribute("aria-expanded", open ? "true" : "false");
     if (chevSvg) {
       chevSvg.classList.toggle("rotate-90", open);

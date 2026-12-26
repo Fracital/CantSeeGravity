@@ -441,24 +441,49 @@ int main(void) {
 	assert(strstr(resp, "cross_conversation_artifact_forbidden") != NULL);
 
 	/* Wave 49b regression: ordinary file branch rejects FIFO & directory with 403 not_regular_file (non-blocking) */
-	char ord_fifo[256];
-	char ord_dir[256];
-	snprintf(ord_fifo, sizeof(ord_fifo), "/home/dev/.cache/csg_w49b_fifo_%d", (int)getpid());
-	snprintf(ord_dir, sizeof(ord_dir), "/home/dev/.cache/csg_w49b_dir_%d", (int)getpid());
-	(void)mkdir("/home/dev/.cache", 0755);
-	unlink(ord_fifo);
-	assert(mkfifo(ord_fifo, 0600) == 0);
+	char ord_cwd[256] = "";
+	if (!getcwd(ord_cwd, sizeof(ord_cwd)) || strncmp(ord_cwd, "/home/dev/", 10u) != 0) {
+		snprintf(ord_cwd, sizeof(ord_cwd), "/home/dev/src/cantseegravity");
+	}
+	char ord_root[320];
+	snprintf(ord_root, sizeof(ord_root), "%s/.csg_w49b_XXXXXX", ord_cwd);
+	if (!mkdtemp(ord_root)) {
+		fprintf(stderr, "mkdtemp(%s) failed: %s\n", ord_root, strerror(errno));
+		assert(0);
+	}
+	char ord_fifo[360];
+	char ord_dir[360];
+	snprintf(ord_fifo, sizeof(ord_fifo), "%s/fifo", ord_root);
+	snprintf(ord_dir, sizeof(ord_dir), "%s/subdir", ord_root);
+	if (mkfifo(ord_fifo, 0600) != 0) {
+		fprintf(stderr, "mkfifo(%s) failed: %s\n", ord_fifo, strerror(errno));
+		rmdir(ord_root);
+		assert(0);
+	}
 	snprintf(art_q, sizeof(art_q), "/api/file?path=%s", ord_fifo);
 	assert(http_get_local(port2, art_q, resp, sizeof(resp)) == 403);
 	assert(strstr(resp, "not_regular_file") != NULL);
-	unlink(ord_fifo);
+	if (unlink(ord_fifo) != 0) {
+		fprintf(stderr, "unlink(%s) failed: %s\n", ord_fifo, strerror(errno));
+		assert(0);
+	}
 
-	rmdir(ord_dir);
-	assert(mkdir(ord_dir, 0700) == 0);
+	if (mkdir(ord_dir, 0700) != 0) {
+		fprintf(stderr, "mkdir(%s) failed: %s\n", ord_dir, strerror(errno));
+		rmdir(ord_root);
+		assert(0);
+	}
 	snprintf(art_q, sizeof(art_q), "/api/file?path=%s", ord_dir);
 	assert(http_get_local(port2, art_q, resp, sizeof(resp)) == 403);
 	assert(strstr(resp, "not_regular_file") != NULL);
-	rmdir(ord_dir);
+	if (rmdir(ord_dir) != 0) {
+		fprintf(stderr, "rmdir(%s) failed: %s\n", ord_dir, strerror(errno));
+		assert(0);
+	}
+	if (rmdir(ord_root) != 0) {
+		fprintf(stderr, "rmdir(%s) failed: %s\n", ord_root, strerror(errno));
+		assert(0);
+	}
 
 	/* Wave 47 regression: two caller messages differing only after byte 255 BOTH survive dedupe */
 	char long_body[1600];
