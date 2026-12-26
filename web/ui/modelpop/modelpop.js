@@ -2167,8 +2167,13 @@
     const panelRect = panelEl.getBoundingClientRect();
     const panelW = Math.min(vw - 24, Math.max(panelEl.offsetWidth || 0, panelRect.width || 340));
     const panelH = Math.min(vh - 96, Math.max(panelEl.offsetHeight || 0, panelRect.height || 260));
+    const composerBox = (anchorEl && typeof anchorEl.closest === "function")
+      ? anchorEl.closest("#agent-input-box, .surface-composer-card")
+      : null;
+    const composerTop = composerBox && composerBox.getBoundingClientRect ? composerBox.getBoundingClientRect().top : anchorRect.top;
+    const effectiveTop = Math.min(anchorRect.top, composerTop);
     const left = Math.max(12, Math.min(anchorRect.left, vw - panelW - 12));
-    let top = anchorRect.top - panelH - 6;
+    let top = effectiveTop - panelH - 8;
     let side = "top";
     if (top < 12) {
       const belowTop = anchorRect.bottom + 6;
