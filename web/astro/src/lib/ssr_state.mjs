@@ -563,7 +563,7 @@ function renderSsrInlineMarkdown(raw) {
     const fileName = `file_${4486135 + n}.gif`;
     return stashHtml(
       `<span class="csg-sticker-card" data-sticker-index="${n}">` +
-      `<img class="csg-sticker-img" src="/api/stickers/${fileName}" alt="Sticker ${n}" loading="lazy" />` +
+      `<img class="csg-sticker-img" src="https://cantseegravity.env.int.eli.gift/api/stickers/${fileName}" alt="Sticker ${n}" decoding="async" />` +
       `</span>`
     );
   });

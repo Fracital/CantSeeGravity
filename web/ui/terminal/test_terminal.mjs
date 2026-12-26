@@ -226,4 +226,39 @@ assert.ok(!emptyOvHtml.includes("Active session"), "Must not fabricate Active se
 assert.ok(emptyOvHtml.includes("No active subagents"));
 assert.ok(emptyOvHtml.includes('data-overview-subagents-count>0<'));
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok");
+/* 9. Verify Wave 44 real Antigravity Swarm UI (swarm_panel.js) */
+const swarmMod = await import(path.join(__dirname, "swarm_panel.js"));
+assert.equal(typeof globalThis.window.csgRenderSwarmPanel, "function");
+const sampleSwarm = {
+  ok: true,
+  active: true,
+  plan: { goal: { title: "Antigravity 1:1 port in C", line: "Port every surface 1:1 from the capture." }, tasks: { "ui-terminal": "Terminal + Swarm UI", "ui-shell": "Shell layout" } },
+  members: {
+    title: "Antigravity 1:1 Port (C, UDP, web)",
+    members: {
+      "ui-terminal": { conversation_id: "c-term", role: "worker", wake_mode: "working", applied_model: "gemini-4-neon-medium", last_post_seq: 2494 },
+      "ui-shell": { conversation_id: "c-shell", role: "worker", wake_mode: "waiting", applied_model: "gemini-4-neon-medium", last_post_seq: 2490 }
+    }
+  },
+  board_total: 2498,
+  board: [{ seq: 2494, agent: "ui-terminal", time: "20:19", text: "In review: Swarm UI ready" }]
+};
+const swOv = swarmMod.renderSwarmPanelHtml({ data: sampleSwarm, activeTab: "overview" });
+assert.ok(swOv.includes("Antigravity 1:1 Port (C, UDP, web)"));
+assert.ok(swOv.includes("Live"));
+assert.ok(swOv.includes("Board 2498"));
+assert.ok(swOv.includes("Members 2"));
+assert.ok(swOv.includes("GOAL"));
+assert.ok(swOv.includes("Running 1"));
+assert.ok(swOv.includes("Compare with now"));
+const swBoard = swarmMod.renderSwarmPanelHtml({ data: sampleSwarm, activeTab: "board" });
+assert.ok(swBoard.includes("#2494"));
+assert.ok(swBoard.includes("@ui-terminal"));
+const swMembers = swarmMod.renderSwarmPanelHtml({ data: sampleSwarm, activeTab: "members" });
+assert.ok(swMembers.includes("Working (1)"));
+assert.ok(swMembers.includes("Waiting (1)"));
+const swGraph = swarmMod.renderSwarmPanelHtml({ data: sampleSwarm, activeTab: "graph" });
+assert.ok(swGraph.includes("<svg"));
+assert.ok(swGraph.includes("coordinator"));
+
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok");

@@ -4346,6 +4346,291 @@ static bool extract_json_value_slice(
 	return false;
 }
 
+static bool is_safe_uuid(const char *s) {
+	if (!s || strlen(s) != 36u) return false;
+	for (size_t i = 0u; i < 36u; i++) {
+		if (i == 8u || i == 13u || i == 18u || i == 23u) {
+			if (s[i] != '-') return false;
+		} else if (!isxdigit((unsigned char)s[i])) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static size_t read_small_json_file(const char *path, char *out, size_t cap) {
+	if (!path || !out || cap < 3u) return 0u;
+	int fd = open(path, O_RDONLY | O_NOFOLLOW);
+	if (fd < 0) return 0u;
+	size_t tot = 0u;
+	while (tot + 1u < cap) {
+		ssize_t r = read(fd, out + tot, cap - 1u - tot);
+		if (r <= 0) break;
+		tot += (size_t)r;
+	}
+	close(fd);
+	out[tot] = '\0';
+	const char *p = out;
+	while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+	if (*p != '{' && *p != '[') return 0u;
+	return tot;
+}
+
+static void handle_api_swarm(int cfd, const char *cid, int board_limit) {
+	if (!is_safe_uuid(cid)) {
+		send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_swarm_id\"}");
+		return;
+	}
+	if (board_limit <= 0) board_limit = 50;
+	if (board_limit > 200) board_limit = 200;
+
+	char sdir[320];
+	snprintf(sdir, sizeof(sdir),
+	         "/home/dev/.gemini/antigravity/brain/%s/.system_generated/swarm", cid);
+	struct stat dst;
+	if (stat(sdir, &dst) != 0 || !S_ISDIR(dst.st_mode)) {
+		char resp[256];
+		snprintf(resp, sizeof(resp),
+		         "{\"ok\":true,\"active\":false,\"conversation_id\":\"%s\"}", cid);
+		send_json(cfd, 200, "OK", resp);
+		return;
+	}
+
+	static char swarm_json[4096];
+	static char plan_json[32768];
+	static char members_json[98304];
+	static char board_chunk[65536];
+	static char board_tail[262144];
+	static char swarm_out[524288];
+
+	char fpath[384];
+	snprintf(fpath, sizeof(fpath), "%s/swarm.json", sdir);
+	size_t sw_len = read_small_json_file(fpath, swarm_json, sizeof(swarm_json));
+	snprintf(fpath, sizeof(fpath), "%s/plan.json", sdir);
+	size_t pl_len = read_small_json_file(fpath, plan_json, sizeof(plan_json));
+	snprintf(fpath, sizeof(fpath), "%s/members.json", sdir);
+	size_t mb_len = read_small_json_file(fpath, members_json, sizeof(members_json));
+
+	/* Count total lines in board.jsonl and read tail window */
+	uint32_t board_total = 0u;
+	size_t tail_got = 0u;
+	long fsize = 0;
+	long start_off = 0;
+	snprintf(fpath, sizeof(fpath), "%s/board.jsonl", sdir);
+	int bfd = open(fpath, O_RDONLY | O_NOFOLLOW);
+	if (bfd >= 0) {
+		struct stat bst;
+		if (fstat(bfd, &bst) == 0 && S_ISREG(bst.st_mode) && bst.st_size > 0) {
+			fsize = (long)bst.st_size;
+			bool line_has_content = false;
+			for (;;) {
+				ssize_t r = read(bfd, board_chunk, sizeof(board_chunk));
+				if (r <= 0) break;
+				for (ssize_t i = 0; i < r; i++) {
+					if (board_chunk[i] == '\n') {
+						if (line_has_content) board_total++;
+						line_has_content = false;
+					} else if (board_chunk[i] != '\r' && board_chunk[i] != ' ') {
+						line_has_content = true;
+					}
+				}
+			}
+			if (line_has_content) board_total++;
+
+			long win = (long)(sizeof(board_tail) - 1u);
+			start_off = (fsize > win) ? (fsize - win) : 0;
+			if (lseek(bfd, (off_t)start_off, SEEK_SET) >= 0) {
+				long diff = fsize - start_off;
+				size_t to_read = (diff > 0) ? (size_t)diff : 0u;
+				if (to_read >= sizeof(board_tail)) to_read = sizeof(board_tail) - 1u;
+				while (tail_got < to_read) {
+					ssize_t r = read(bfd, board_tail + tail_got, to_read - tail_got);
+					if (r <= 0) break;
+					tail_got += (size_t)r;
+				}
+			}
+		}
+		close(bfd);
+	}
+	board_tail[tail_got] = '\0';
+
+	/* Collect pointers to last board_limit JSON lines in board_tail */
+	static const char *blines[200];
+	static size_t blens[200];
+	int bcount = 0;
+	size_t cursor = tail_got;
+	while (cursor > 0u && (board_tail[cursor - 1u] == '\n' || board_tail[cursor - 1u] == '\r')) {
+		cursor--;
+	}
+	while (cursor > 0u && bcount < board_limit) {
+		size_t line_end = cursor;
+		size_t line_start = cursor;
+		while (line_start > 0u && board_tail[line_start - 1u] != '\n') {
+			line_start--;
+		}
+		if (line_start == 0u && start_off > 0) break;
+		size_t llen = line_end - line_start;
+		while (llen > 0u && (board_tail[line_start + llen - 1u] == '\r' || board_tail[line_start + llen - 1u] == ' ')) {
+			llen--;
+		}
+		if (llen >= 2u && board_tail[line_start] == '{' && board_tail[line_start + llen - 1u] == '}') {
+			blines[bcount] = board_tail + line_start;
+			blens[bcount] = llen;
+			bcount++;
+		}
+		cursor = (line_start > 0u) ? (line_start - 1u) : 0u;
+	}
+
+	size_t cap = sizeof(swarm_out);
+	size_t pos = 0u;
+	swarm_out[0] = '\0';
+	clamp_snprintf_pos(&pos, cap, snprintf(
+		swarm_out + pos, cap - pos,
+		"{\"ok\":true,\"active\":true,\"conversation_id\":\"%s\","
+		"\"swarm\":%s,\"plan\":%s,\"members\":%s,\"board_total\":%u,\"board\":[",
+		cid,
+		sw_len > 0u ? swarm_json : "{}",
+		pl_len > 0u ? plan_json : "{}",
+		mb_len > 0u ? members_json : "{}",
+		board_total
+	));
+
+	int emitted = 0;
+	for (int i = bcount - 1; i >= 0; i--) {
+		if (pos + blens[i] + 16u >= cap) break;
+		clamp_snprintf_pos(&pos, cap, snprintf(
+			swarm_out + pos, cap - pos,
+			"%s%.*s", emitted ? "," : "", (int)blens[i], blines[i]
+		));
+		emitted++;
+	}
+	if (pos + 2u < cap) {
+		swarm_out[pos++] = ']';
+		swarm_out[pos++] = '}';
+		swarm_out[pos] = '\0';
+	}
+	send_http(cfd, 200, "OK", "application/json; charset=utf-8",
+	          (const uint8_t *)swarm_out, pos);
+}
+
+static size_t collect_preserved_revert_events(
+	const char *conv_id,
+	int from_step,
+	char *out,
+	size_t cap,
+	int *out_count
+) {
+	if (out_count) *out_count = 0;
+	if (!out || cap < 4u) return 0u;
+	size_t pos = 0u;
+	out[pos++] = '[';
+	out[pos] = '\0';
+	if (!conv_id || conv_id[0] == '\0') {
+		out[pos++] = ']';
+		out[pos] = '\0';
+		return pos;
+	}
+	char tpath[384];
+	snprintf(tpath, sizeof(tpath),
+	         "/home/dev/.gemini/antigravity/brain/%.80s/.system_generated/logs/transcript.jsonl",
+	         conv_id);
+	FILE *f = fopen(tpath, "rb");
+	if (!f) {
+		out[pos++] = ']';
+		out[pos] = '\0';
+		return pos;
+	}
+	static char rev_tail[131072];
+	static char rev_line[32768];
+	static char rev_content[16384];
+	long fsize = -1;
+	if (fseek(f, 0, SEEK_END) == 0) fsize = ftell(f);
+	if (fsize < 0) fsize = 0;
+	long win = (long)(sizeof(rev_tail) - 1u);
+	long start_off = (fsize > win) ? (fsize - win) : 0;
+	size_t got = 0u;
+	if (fsize > start_off && fseek(f, start_off, SEEK_SET) == 0) {
+		long diff = fsize - start_off;
+		size_t to_read = (diff > 0) ? (size_t)diff : 0u;
+		if (to_read >= sizeof(rev_tail)) to_read = sizeof(rev_tail) - 1u;
+		if (to_read > 0u) got = fread(rev_tail, 1u, to_read, f);
+	}
+	fclose(f);
+	rev_tail[got] = '\0';
+
+	int count = 0;
+	const char *p = rev_tail;
+	if (start_off > 0) {
+		const char *nl = strchr(p, '\n');
+		if (nl) p = nl + 1;
+	}
+	while (*p && count < 32 && pos + 512u < cap) {
+		const char *eol = strchr(p, '\n');
+		size_t llen = eol ? (size_t)(eol - p) : strlen(p);
+		if (llen > 2u) {
+			size_t cn = llen < (sizeof(rev_line) - 1u) ? llen : (sizeof(rev_line) - 1u);
+			memcpy(rev_line, p, cn);
+			rev_line[cn] = '\0';
+			char ttype[32] = "";
+			extract_json_str(rev_line, "type", ttype, sizeof(ttype));
+			if (strcmp(ttype, "SYSTEM_MESSAGE") == 0) {
+				int sidx = 0;
+				extract_json_int(rev_line, "step_index", &sidx);
+				if (sidx >= from_step) {
+					rev_content[0] = '\0';
+					extract_json_str(rev_line, "content", rev_content, sizeof(rev_content));
+					const char *cp = strstr(rev_content, "content=");
+					if (cp) {
+						cp += 8;
+						const char *cend = strstr(cp, "</SYSTEM_MESSAGE>");
+						size_t clen = cend ? (size_t)(cend - cp) : strlen(cp);
+						if (clen > 240u) clen = 240u;
+						const char *kind = NULL;
+						char title[96] = "";
+						if (strstr(cp, "[EDGE HTTP") != NULL) {
+							kind = "status";
+							snprintf(title, sizeof(title), "Edge Uptime");
+						} else if (strstr(cp, "[CI ") != NULL) {
+							kind = "status";
+							snprintf(title, sizeof(title), "CI Watchdog");
+						} else if (strstr(cp, "[swarm]") != NULL) {
+							kind = "board";
+							snprintf(title, sizeof(title), "Swarm Board");
+						} else if (strstr(cp, "Message from ") != NULL ||
+						           (strstr(rev_content, "sender=") != NULL &&
+						            strstr(rev_content, "sender=system") == NULL &&
+						            strstr(rev_content, "/task-") == NULL)) {
+							kind = "agent_message";
+							snprintf(title, sizeof(title), "Message from agent");
+						}
+						if (kind && clen > 0u) {
+							char body_snip[256], ebody[384], etitle[128];
+							memcpy(body_snip, cp, clen);
+							body_snip[clen] = '\0';
+							json_escape_into(body_snip, ebody, sizeof(ebody));
+							json_escape_into(title, etitle, sizeof(etitle));
+							clamp_snprintf_pos(&pos, cap, snprintf(
+								out + pos, cap - pos,
+								"%s{\"step_index\":%d,\"kind\":\"%s\",\"title\":\"%s\",\"text\":\"%s\"}",
+								count ? "," : "", sidx, kind, etitle, ebody
+							));
+							count++;
+						}
+					}
+				}
+			}
+		}
+		if (!eol) break;
+		p = eol + 1;
+	}
+	if (pos + 1u < cap) {
+		out[pos++] = ']';
+		out[pos] = '\0';
+	}
+	if (out_count) *out_count = count;
+	return pos;
+}
+
 static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limit) {
 	char conv_id[80] = "";
 	if (conv_id_in && is_safe_conv_id(conv_id_in)) {
@@ -4505,9 +4790,45 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 					} else if (strcmp(ttype, "SYSTEM_MESSAGE") == 0) {
 						raw_content[0] = '\0';
 						extract_json_str(raw_line, "content", raw_content, sizeof(raw_content));
-						/* Extract real scheduled/automation/status notifications (e.g. Edge Uptime, CI Watchdog) */
 						const char *cp = strstr(raw_content, "content=");
-						if (cp && strstr(raw_content, "sender=system") != NULL &&
+						const char *sp = strstr(raw_content, "sender=");
+						bool is_self_task = (strstr(raw_content, "/task-") != NULL && strstr(raw_content, "Task id \"") != NULL);
+						bool is_agent_msg = false;
+						char sender_lbl[64] = "";
+						if (cp && sp && !is_self_task &&
+						    strncmp(sp + 7, "system", 6) != 0 &&
+						    strstr(cp, "[swarm]") == NULL) {
+							const char *ss = sp + 7;
+							size_t sw = 0u;
+							while (*ss && *ss != ' ' && *ss != '\n' && *ss != '\r' && sw + 1u < sizeof(sender_lbl)) {
+								sender_lbl[sw++] = *ss++;
+							}
+							sender_lbl[sw] = '\0';
+							if (sender_lbl[0] != '\0') is_agent_msg = true;
+						} else if (cp && strncmp(cp + 8, "Message from ", 13) == 0) {
+							is_agent_msg = true;
+							snprintf(sender_lbl, sizeof(sender_lbl), "agent");
+						}
+
+						if (is_agent_msg && cp) {
+							cp += 8;
+							const char *cend = strstr(cp, "</SYSTEM_MESSAGE>");
+							size_t clen = cend ? (size_t)(cend - cp) : strlen(cp);
+							while (clen > 0u && (cp[clen - 1u] == '\n' || cp[clen - 1u] == '\r' || cp[clen - 1u] == ' ')) {
+								clen--;
+							}
+							if (clen >= sizeof(ct->text)) clen = sizeof(ct->text) - 1u;
+							if (clen > 0u) {
+								memcpy(ct->text, cp, clen);
+								ct->text[clen] = '\0';
+								snprintf(ct->role, sizeof(ct->role), "agent_message");
+								snprintf(ct->kind, sizeof(ct->kind), "agent_message");
+								snprintf(ct->title, sizeof(ct->title), "Message from %.40s", sender_lbl);
+								ct->collapsible = true;
+								turn_count++;
+								oldest_seq = start_off + (long)line_start;
+							}
+						} else if (cp && strstr(raw_content, "sender=system") != NULL &&
 						    strstr(cp, "[swarm]") == NULL &&
 						    strstr(cp, "Task id \"") == NULL &&
 						    (strstr(cp, "[EDGE HTTP") != NULL ||
@@ -5139,6 +5460,12 @@ int main(int argc, char **argv) {
 					}
 				}
 			}
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/swarm") == 0) {
+			char cid[80] = "", blim_s[16] = "";
+			extract_query_param(query_str, "id", cid, sizeof(cid));
+			extract_query_param(query_str, "board_limit", blim_s, sizeof(blim_s));
+			int blim = blim_s[0] ? atoi(blim_s) : 50;
+			handle_api_swarm(cfd, cid, blim);
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/conversations/revert") == 0) {
 			char cid[80] = "";
 			int turn_idx = -1;
@@ -5158,11 +5485,25 @@ int main(int argc, char **argv) {
 						send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_persist_failed\"}");
 					} else {
 						invalidate_read_caches();
+						static char pres_buf[32768];
+						int pres_count = 0;
+						collect_preserved_revert_events(cid, turn_idx, pres_buf, sizeof(pres_buf), &pres_count);
+						const char *inc_slice = NULL;
+						size_t inc_len = 0u;
+						bool has_inc = extract_json_value_slice(body, "included_messages", &inc_slice, &inc_len);
 						char ecid[112];
 						json_escape_into(cid, ecid, sizeof(ecid));
-						snprintf(out_buf, sizeof(out_buf),
-						         "{\"ok\":true,\"id\":\"%s\",\"turn_index\":%d}",
-						         ecid, turn_idx);
+						if (has_inc && inc_len >= 2u && inc_len < 32768u) {
+							snprintf(out_buf, sizeof(out_buf),
+							         "{\"ok\":true,\"id\":\"%s\",\"turn_index\":%d,"
+							         "\"included_messages\":%.*s,\"preserved_events\":%s,\"preserved_count\":%d}",
+							         ecid, turn_idx, (int)inc_len, inc_slice, pres_buf, pres_count);
+						} else {
+							snprintf(out_buf, sizeof(out_buf),
+							         "{\"ok\":true,\"id\":\"%s\",\"turn_index\":%d,"
+							         "\"included_messages\":%s,\"preserved_events\":%s,\"preserved_count\":%d}",
+							         ecid, turn_idx, pres_buf, pres_buf, pres_count);
+						}
 						send_json(cfd, 200, "OK", out_buf);
 					}
 				}

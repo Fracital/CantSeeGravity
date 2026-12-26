@@ -1518,6 +1518,12 @@ export class CsgComposerPalette {
         });
         row.addEventListener("mousedown", (ev) => {
           ev.preventDefault();
+          this._lastMousedownSelectTs = performance.now();
+          this.selectItem(idx);
+        });
+        opt.addEventListener("click", (ev) => {
+          if (this._lastMousedownSelectTs && performance.now() - this._lastMousedownSelectTs < 300) return;
+          ev.preventDefault();
           this.selectItem(idx);
         });
 

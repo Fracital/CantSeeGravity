@@ -1473,6 +1473,15 @@ if (typeof document !== "undefined") {
         const btn = document.querySelector(`[data-sidebar-section-toggle="${sectionKey}"]`);
         if (!btn || btn.dataset.csgToggleBound === "1") return;
         btn.dataset.csgToggleBound = "1";
+        btn.classList.add("rounded-[6px]", "px-1.5", "py-0.5", "-ml-1.5", "transition-colors");
+        btn.addEventListener("mouseenter", () => {
+          btn.style.backgroundColor = "var(--agy-theme-hover, rgba(255, 255, 255, 0.06))";
+          btn.style.color = "var(--agy-theme-fg, #fbf3e4)";
+        });
+        btn.addEventListener("mouseleave", () => {
+          btn.style.backgroundColor = "";
+          btn.style.color = "";
+        });
         btn.addEventListener("click", () => {
           const expanded = btn.getAttribute("aria-expanded") !== "false";
           const next = !expanded;

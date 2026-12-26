@@ -16,6 +16,7 @@
  */
 
 import { openReviewDiffView } from "./review_diff_view.js";
+import { renderSwarmPanel } from "./swarm_panel.js";
 
 export const OVERVIEW_TESTIDS = Object.freeze([
   "toggle-overview-panel",
@@ -572,6 +573,7 @@ if (typeof window !== "undefined") {
     renderArtifactRowHtml,
     openAuxSidePanel,
     openOrToggleInlineTerminal,
+    renderSwarmPanel,
     mountOverviewPanel
   });
 

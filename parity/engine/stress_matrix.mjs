@@ -226,9 +226,10 @@ async function main() {
 
     // B1: Slash popout (/, /sw, inline chip + Backspace, anchored ABOVE #agent-input-box)
     const slashRes = await evalJs(`(async () => {
-      const input = document.getElementById("agent-input-box");
-      if (!input) return { err: "no_input" };
-      const boxRect = input.getBoundingClientRect();
+      const box = document.getElementById("agent-input-box");
+      const input = document.getElementById("csg-shell-prompt") || box?.querySelector("[contenteditable='true'], textarea");
+      if (!box || !input) return { err: "no_input" };
+      const boxRect = box.getBoundingClientRect();
       input.focus();
       input.textContent = "/";
       input.dispatchEvent(new InputEvent("input", { bubbles: true, data: "/" }));
@@ -244,7 +245,7 @@ async function main() {
       const firstOpt = pop ? pop.querySelector("button, [role='option']") : null;
       if (firstOpt) firstOpt.click();
       await new Promise(r => setTimeout(r, 200));
-      const chipPresent = !!document.querySelector(".csg-slash-chip, [data-slash-chip], #agent-input-box [data-chip], #agent-input-box span[contenteditable='false']");
+      const chipPresent = !!document.querySelector(".csg-slash-chip, [data-slash-chip], #csg-shell-prompt [data-chip], #csg-shell-prompt span[contenteditable='false'], #agent-input-box [data-chip]");
       // Clear input
       input.textContent = "";
       input.dispatchEvent(new InputEvent("input", { bubbles: true }));
@@ -327,13 +328,13 @@ async function main() {
 
     // B7: Collapsed sidebar (Ctrl+B)
     await evalJs(`document.activeElement?.blur?.()`);
-    const sb0 = await evalJs(`Math.round(document.getElementById("agy-sidebar")?.getBoundingClientRect()?.width || 0)`);
+    const sb0 = await evalJs(`Math.round((document.getElementById("sidebar-pane") || document.getElementById("agy-sidebar"))?.getBoundingClientRect()?.width || 0)`);
     await pressKey("b", "KeyB", 66, 2);
     await sleep(250);
-    const sb1 = await evalJs(`Math.round(document.getElementById("agy-sidebar")?.getBoundingClientRect()?.width || 0)`);
+    const sb1 = await evalJs(`Math.round((document.getElementById("sidebar-pane") || document.getElementById("agy-sidebar"))?.getBoundingClientRect()?.width || 0)`);
     await pressKey("b", "KeyB", 66, 2);
     await sleep(250);
-    const sb2 = await evalJs(`Math.round(document.getElementById("agy-sidebar")?.getBoundingClientRect()?.width || 0)`);
+    const sb2 = await evalJs(`Math.round((document.getElementById("sidebar-pane") || document.getElementById("agy-sidebar"))?.getBoundingClientRect()?.width || 0)`);
     record("@ui-sidebar", "stress", "Ctrl+B collapses & restores sidebar", sb0 > 200 && sb1 === 0 && sb2 > 200, `sb0=${sb0} sb1=${sb1} sb2=${sb2}`);
 
     // B8: Aux panel tabs (Overview/Review/Files/Terminal) + Plugins
@@ -411,6 +412,51 @@ async function main() {
       return { count: items.length, hasMoveFirst: items.some(x => /Move Active Session First on Type/i.test(x)), items };
     })()`);
     record("@ui-menus", "stress", "Tabstrip context menu has Move Active Session First on Type", ctxRes.count >= 9 && ctxRes.hasMoveFirst, JSON.stringify({ count: ctxRes.count, hasMoveFirst: ctxRes.hasMoveFirst }));
+
+    // B13: Live Swarm UI (clicking Open the Swarm UI opens real Swarm tab with Overview/Board/Members/Graph + non-zero counts)
+    const swarmRes = await evalJs(`(async () => {
+      const link = Array.from(document.querySelectorAll("#csg-slot-chat a, #csg-slot-chat button")).find(el => /Open the Swarm UI/i.test(el.textContent || "") || /sidecar:\\/\\/swarm/i.test(el.getAttribute("href") || ""));
+      if (!link) return { err: "no_swarm_link" };
+      link.click();
+      for (let i = 0; i < 20; i++) {
+        const aux = document.getElementById("aux-side-panel");
+        const txt = aux ? aux.textContent || "" : "";
+        if (/Overview/i.test(txt) && /Board/i.test(txt) && /Members/i.test(txt) && /Graph/i.test(txt)) break;
+        await new Promise(r => setTimeout(r, 200));
+      }
+      const aux = document.getElementById("aux-side-panel");
+      const txt = aux ? aux.textContent || "" : "";
+      const auxW = aux ? Math.round(aux.getBoundingClientRect().width) : 0;
+      const hasTabs = /Overview/i.test(txt) && /Board/i.test(txt) && /Members/i.test(txt) && /Graph/i.test(txt);
+      const boardMatch = txt.match(/Board\\s*(\\d+)/i);
+      const membersMatch = txt.match(/Members\\s*(\\d+)/i);
+      const boardCount = boardMatch ? Number(boardMatch[1]) : 0;
+      const membersCount = membersMatch ? Number(membersMatch[1]) : 0;
+      return { auxW, hasTabs, boardCount, membersCount };
+    })()`);
+    record("@ui-terminal", "stress", "Open the Swarm UI renders live Swarm tab (Overview/Board/Members/Graph + counts)", swarmRes.auxW > 100 && swarmRes.hasTabs && swarmRes.boardCount > 0 && swarmRes.membersCount > 0, JSON.stringify(swarmRes));
+
+    // B14: Projects header hover background is non-transparent
+    const projHoverPos = await evalJs(`(() => {
+      const btn = document.querySelector("#projects-section-header button, [data-testid='projects-section-header'] button, #projects-section-header");
+      if (!btn) return null;
+      const r = btn.getBoundingClientRect();
+      return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+    })()`);
+    let projHoverRes = { err: "no_projects_header" };
+    if (projHoverPos) {
+      await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: projHoverPos.x, y: projHoverPos.y });
+      await sleep(150);
+      projHoverRes = await evalJs(`(() => {
+        const btn = document.querySelector("#projects-section-header button, [data-testid='projects-section-header'] button, #projects-section-header");
+        if (!btn) return { err: "no_btn" };
+        btn.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }));
+        const bg = getComputedStyle(btn).backgroundColor;
+        const nonTransparent = !!bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent";
+        return { bg, nonTransparent };
+      })()`);
+    }
+    record("@ui-sidebar", "stress", "Projects header hover background is non-transparent", !!projHoverRes.nonTransparent, JSON.stringify(projHoverRes));
 
     const passCount = checks.filter((c) => c.pass).length;
     const failCount = checks.length - passCount;

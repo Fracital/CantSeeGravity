@@ -272,10 +272,25 @@ int main(void) {
 	assert(strstr(resp, "\"branches\":[") != NULL);
 
 	assert(http_req_local(port, "POST", "/api/conversations/revert", NULL, post_hdrs,
-	                      "{\"id\":\"wave40-test-conv\",\"turn_index\":3}", resp, sizeof(resp)) == 200);
+	                      "{\"id\":\"wave40-test-conv\",\"turn_index\":3,\"included_messages\":[{\"kind\":\"agent_message\",\"title\":\"Message from web\",\"text\":\"keep me\"}]}",
+	                      resp, sizeof(resp)) == 200);
 	assert(strstr(resp, "\"turn_index\":3") != NULL);
+	assert(strstr(resp, "\"included_messages\":[") != NULL);
+	assert(strstr(resp, "Message from web") != NULL);
+	assert(strstr(resp, "\"preserved_events\":[") != NULL);
 	assert(http_req_local(port, "POST", "/api/conversations/revert", NULL, post_hdrs,
 	                      "{\"id\":\"../bad\",\"turn_index\":3}", resp, sizeof(resp)) == 400);
+
+	/* 12. Wave 44 GET /api/swarm real files + traversal rejection */
+	assert(http_get_local(port, "/api/swarm?id=c83b9aa3-e36d-495d-989c-24b829f94229&board_limit=5", snap_resp, sizeof(snap_resp)) == 200);
+	assert(strstr(snap_resp, "\"ok\":true") != NULL);
+	assert(strstr(snap_resp, "\"active\":true") != NULL);
+	assert(strstr(snap_resp, "\"swarm\":{") != NULL);
+	assert(strstr(snap_resp, "\"plan\":{") != NULL);
+	assert(strstr(snap_resp, "\"members\":{") != NULL);
+	assert(strstr(snap_resp, "\"board_total\":") != NULL);
+	assert(strstr(snap_resp, "\"board\":[") != NULL);
+	assert(http_get_local(port, "/api/swarm?id=../../etc/passwd", resp, sizeof(resp)) == 400);
 
 	assert(http_req_local(port, "POST", "/api/conversations/feedback", NULL, post_hdrs,
 	                      "{\"id\":\"wave40-test-conv\",\"turn_index\":2,\"rating\":\"up\"}", resp, sizeof(resp)) == 200);
