@@ -2,6 +2,35 @@ BUILD_DIR ?= build
 CMAKE_FLAGS ?=
 ZIG ?= zig
 WASM_OUT ?= dist/web/cantseegravity.wasm
+COMPOSER_WASM_OUT ?= web/ui/composer/csg_composer_snow.wasm
+
+COMPOSER_WASM_SOURCES := \
+	src/snow/csg_snow.c \
+	src/ui/csg_theme.c \
+	src/web/csg_vdom.c \
+	src/uikit/composer/csg_uikit_composer.c \
+	src/uikit/composer/csg_composer_wasm.c
+
+COMPOSER_WASM_EXPORTS := \
+	-Wl,--export=csg_composer_snow_init \
+	-Wl,--export=csg_composer_snow_resize \
+	-Wl,--export=csg_composer_snow_step \
+	-Wl,--export=csg_composer_snow_pack_vertices \
+	-Wl,--export=csg_composer_snow_vertices_ptr \
+	-Wl,--export=csg_composer_snow_drift_ptr \
+	-Wl,--export=csg_composer_snow_corner_profile_ptr \
+	-Wl,--export=csg_composer_snow_drift_bins \
+	-Wl,--export=csg_composer_snow_puff \
+	-Wl,--export=csg_composer_snow_pack_puffs \
+	-Wl,--export=csg_composer_snow_puffs_ptr \
+	-Wl,--export=csg_composer_snow_set_theme \
+	-Wl,--export=csg_composer_snow_set_enabled \
+	-Wl,--export=csg_composer_snow_set_idle \
+	-Wl,--export=csg_composer_snow_set_hat \
+	-Wl,--export=csg_composer_snow_hat_enabled \
+	-Wl,--export=csg_composer_snow_is_enabled \
+	-Wl,--export=csg_composer_descriptor_node_count \
+	-Wl,--export=csg_composer_show_scope_header
 
 WASM_SOURCES := \
 	src/ide/csg_arena.c \
@@ -76,12 +105,19 @@ release:
 	cmake --build cmake-build-release
 
 wasm:
-	mkdir -p dist/web $(BUILD_DIR)/zig-cache/local $(BUILD_DIR)/zig-cache/global
+	mkdir -p dist/web web/ui/composer $(BUILD_DIR)/zig-cache/local $(BUILD_DIR)/zig-cache/global
 	ZIG_LOCAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/local \
 	ZIG_GLOBAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/global \
-	$(ZIG) cc -target wasm32-wasi -mexec-model=reactor -std=c11 -Os -Wl,--strip-all -Wall -Wextra -Werror -Wpedantic \
+	$(ZIG) cc -target wasm32-wasi -mexec-model=reactor -std=c11 -Os -Wl,--strip-all -Wl,--strip-debug -Wall -Wextra -Werror -Wpedantic \
 		-DCSG_WASM=1 -Isrc $(WASM_EXPORTS) \
 		-o $(WASM_OUT) $(WASM_SOURCES)
+	if command -v wasm-strip >/dev/null 2>&1; then wasm-strip $(WASM_OUT); fi
+	ZIG_LOCAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/local \
+	ZIG_GLOBAL_CACHE_DIR=$(CURDIR)/$(BUILD_DIR)/zig-cache/global \
+	$(ZIG) cc -target wasm32-wasi -mexec-model=reactor -std=c11 -Os -Wl,--strip-all -Wl,--strip-debug -Wall -Wextra -Werror -Wpedantic \
+		-DCSG_WASM=1 -Isrc $(COMPOSER_WASM_EXPORTS) \
+		-o $(COMPOSER_WASM_OUT) $(COMPOSER_WASM_SOURCES)
+	if command -v wasm-strip >/dev/null 2>&1; then wasm-strip $(COMPOSER_WASM_OUT); fi
 	cp web/styles.css web/csg_runtime.js dist/web/
 	cp web/ui/pwa/sw.js dist/web/sw.js
 	if [ -f web/ui/motion/holiday_snow.js ]; then cp web/ui/motion/holiday_snow.js dist/web/; fi

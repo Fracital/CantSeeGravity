@@ -91,6 +91,17 @@ function installShellToastRenderer() {
 }
 installShellToastRenderer();
 
+function isElementVisibleInLayout(el) {
+  if (!el || el.nodeType !== 1) return false;
+  if (el.hidden || el.closest("[hidden]")) return false;
+  if (typeof el.getClientRects === "function" && el.getClientRects().length === 0) return false;
+  try {
+    const cs = window.getComputedStyle(el);
+    if (cs && (cs.display === "none" || cs.visibility === "hidden")) return false;
+  } catch (_) {}
+  return true;
+}
+
 /* Module-scoped aux tab & floating overview helpers shared across shell closures (#2304, #2774) */
 let openAuxTabByKind = null;
 let toggleFloatingOverviewCard = null;
@@ -2811,7 +2822,7 @@ function setupShellDropdownsAndProjects() {
   document.addEventListener("paste", (ev) => {
     if (ev.defaultPrevented) return;
     const promptEl = document.getElementById("csg-shell-prompt");
-    if (!promptEl || promptEl.offsetParent === null) return;
+    if (!promptEl || !isElementVisibleInLayout(promptEl)) return;
     const t = ev.target && ev.target.nodeType === 1 ? ev.target : null;
     if (t && t !== promptEl && !promptEl.contains(t)) {
       if (
@@ -4459,6 +4470,7 @@ function setupShellDropdownsAndProjects() {
   if (promptEl) {
     promptEl.addEventListener("input", syncSendBtnEmptyState);
     promptEl.addEventListener("keydown", (ev) => {
+      if (ev.isComposing || ev.keyCode === 229) return;
       if (ev.key === "Enter" && !ev.shiftKey) {
         const cur = String(promptEl.value ?? promptEl.textContent ?? "").trim();
         if (cur === "/goal") {
@@ -4472,7 +4484,7 @@ function setupShellDropdownsAndProjects() {
       }
     }, true);
     promptEl.addEventListener("keydown", (ev) => {
-      if (ev.defaultPrevented) return;
+      if (ev.defaultPrevented || ev.isComposing || ev.keyCode === 229) return;
       if (ev.key === "Enter" && !ev.shiftKey) {
         if (window.csgComposerPalette && typeof window.csgComposerPalette.isMenuOpen === "function" && window.csgComposerPalette.isMenuOpen()) {
           return;
@@ -4482,9 +4494,9 @@ function setupShellDropdownsAndProjects() {
       }
     });
 
-    /* Wave 32f (#2025 item 2): Type-anywhere auto-focus into #csg-shell-prompt */
+    /* Wave 32f (#2025 item 2, #3072): Type-anywhere auto-focus into #csg-shell-prompt */
     document.addEventListener("keydown", (ev) => {
-      if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (ev.defaultPrevented || ev.isComposing || ev.keyCode === 229 || ev.ctrlKey || ev.metaKey || ev.altKey) return;
       if (!ev.key || ev.key.length !== 1) return;
       const dest = document.body.dataset.csgDestination || "NewRun";
       if (dest !== "Conversation" && dest !== "NewRun") return;
@@ -4494,9 +4506,11 @@ function setupShellDropdownsAndProjects() {
           return;
         }
       }
-      const openOverlay = document.querySelector('#csg-settings-dialog:not(.hidden), [role="dialog"]:not(.hidden), [role="menu"]:not(.hidden)');
-      if (openOverlay && openOverlay.offsetParent !== null) return;
-      if (!promptEl || promptEl.offsetParent === null) return;
+      const openOverlays = document.querySelectorAll('#csg-settings-dialog:not(.hidden), [role="dialog"]:not(.hidden), [role="menu"]:not(.hidden)');
+      for (const ov of openOverlays) {
+        if (isElementVisibleInLayout(ov)) return;
+      }
+      if (!promptEl || !isElementVisibleInLayout(promptEl)) return;
       ev.preventDefault();
       promptEl.focus();
       if ("value" in promptEl && promptEl.tagName !== "DIV") {
@@ -7339,7 +7353,7 @@ function setupShellDropdownsAndProjects() {
     document.querySelector('[data-testid="permissions-selector-trigger"]'),
     document.getElementById("csg-shell-mic"),
     document.querySelector('[data-testid="send-button"]'),
-  ].filter((el) => el && !el.disabled && el.offsetParent !== null);
+  ].filter((el) => el && !el.disabled && isElementVisibleInLayout(el));
 
   const composerBox = document.getElementById("agent-input-box");
   if (composerBox && composerBox.dataset.csgTabOrderBound !== "1") {

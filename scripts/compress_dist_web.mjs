@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Generates pre-compressed .br and .gz sidecars for top-level dist/web/ assets
-// so holyWisp edge serves Brotli/Gzip directly without runtime CPU cost.
+// plus /ui/ and /stomp/ assets (>= 10 KB) so holyWisp edge serves Brotli/Gzip
+// directly without runtime CPU cost.
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 
 const distDir = process.argv[2] || "dist/web";
-const targets = [
+const topTargets = [
   "index.html",
   "cantseegravity.wasm",
   "csg_runtime.js",
@@ -21,14 +22,15 @@ const targets = [
   "styles.css",
 ];
 
+const SUBDIR_MIN_BYTES = 10 * 1024;
+const COMPRESSIBLE_EXTS = new Set([".js", ".mjs", ".css", ".json", ".wasm", ".svg", ".html"]);
+
 let rawTotal = 0;
 let brTotal = 0;
 let gzTotal = 0;
 let count = 0;
 
-for (const name of targets) {
-  const full = path.join(distDir, name);
-  if (!fs.existsSync(full)) continue;
+function compressFile(full) {
   const raw = fs.readFileSync(full);
   const br = zlib.brotliCompressSync(raw, {
     params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 },
@@ -41,6 +43,35 @@ for (const name of targets) {
   gzTotal += gz.length;
   count++;
 }
+
+function walkSubdir(dir) {
+  if (!fs.existsSync(dir)) return;
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  for (const ent of entries) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) {
+      walkSubdir(full);
+    } else if (ent.isFile()) {
+      if (ent.name.endsWith(".br") || ent.name.endsWith(".gz")) continue;
+      const ext = path.extname(ent.name);
+      if (!COMPRESSIBLE_EXTS.has(ext)) continue;
+      const st = fs.statSync(full);
+      if (st.size >= SUBDIR_MIN_BYTES) {
+        compressFile(full);
+      }
+    }
+  }
+}
+
+for (const name of topTargets) {
+  const full = path.join(distDir, name);
+  if (!fs.existsSync(full)) continue;
+  compressFile(full);
+}
+
+walkSubdir(path.join(distDir, "ui"));
+walkSubdir(path.join(distDir, "stomp"));
 
 console.log(
   `[compress-web] files=${count} raw=${rawTotal}B br=${brTotal}B gz=${gzTotal}B`

@@ -97,7 +97,12 @@
       meshBadge.textContent = st === "connected" ? "Mesh connected" : "Mesh " + st;
     }
     const convCount = document.getElementById("conv-count");
-    if (convCount) convCount.textContent = (snap.conversations || 0) + " active";
+    if (convCount) {
+      const nConv = Array.isArray(snap.conversations)
+        ? snap.conversations.length
+        : (snap.conversationCount || 0);
+      convCount.textContent = nConv + " active";
+    }
     const cardCount = document.getElementById("card-count");
     if (cardCount) cardCount.textContent = (snap.pendingCards || 0) + " pending";
     if (dest === "WorkspaceFile" && snap.target) {

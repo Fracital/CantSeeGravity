@@ -492,7 +492,11 @@ export class OverlayController {
       const root = document.getElementById(topId);
       if (!root) return;
       const focusables = Array.from(root.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
-        (n) => n.offsetParent !== null
+        (n) =>
+          n.getClientRects().length > 0 &&
+          !n.closest("[hidden]") &&
+          (typeof getComputedStyle !== "function" ||
+            (getComputedStyle(n).visibility !== "hidden" && getComputedStyle(n).display !== "none"))
       );
       if (focusables.length === 0) return;
       const first = focusables[0];

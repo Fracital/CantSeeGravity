@@ -211,12 +211,18 @@ export class QrSyncModalController {
   async open(openerEl = null) {
     const root = this.getRoot();
     if (!root) return false;
-    this.returnFocusEl =
-      openerEl instanceof HTMLElement
-        ? openerEl
-        : typeof document !== "undefined" && document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null;
+    const alreadyOpen = root.hasAttribute("data-open") && !root.classList.contains("agy-overlay-hidden");
+    if (!alreadyOpen || !this.returnFocusEl) {
+      const candidate =
+        openerEl instanceof HTMLElement
+          ? openerEl
+          : typeof document !== "undefined" && document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
+      if (candidate && !root.contains(candidate)) {
+        this.returnFocusEl = candidate;
+      }
+    }
 
     root.classList.remove("agy-overlay-hidden");
     root.removeAttribute("data-closed");
@@ -582,7 +588,11 @@ export class QrSyncModalController {
       const root = this.getRoot();
       if (!root) return;
       const focusables = Array.from(root.querySelectorAll(FOCUSABLE_SEL)).filter(
-        (n) => n.offsetParent !== null
+        (n) =>
+          n.getClientRects().length > 0 &&
+          !n.closest("[hidden]") &&
+          (typeof getComputedStyle !== "function" ||
+            (getComputedStyle(n).visibility !== "hidden" && getComputedStyle(n).display !== "none"))
       );
       if (focusables.length === 0) return;
       const first = focusables[0];

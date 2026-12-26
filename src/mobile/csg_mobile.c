@@ -361,6 +361,22 @@ uint32_t csg_mobile_add_card(
     return c->id;
 }
 
+bool csg_mobile_set_conversation_pinned(
+    csg_mobile_app_t *app,
+    const char *id,
+    bool pinned
+) {
+    if (!app || !id || !id[0]) return false;
+    for (uint32_t i = 0u; i < app->conversation_count; ++i) {
+        if (strcmp(app->conversations[i].id, id) == 0) {
+            app->conversations[i].pinned = pinned;
+            app->ui_dirty = true;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool csg_mobile_answer_card(csg_mobile_app_t *app, uint32_t card_id, csg_card_status_t status) {
     if (!app || card_id == 0u) return false;
     for (uint32_t i = 0u; i < app->card_count; ++i) {
@@ -504,7 +520,9 @@ size_t csg_mobile_snapshot_json_ex(
         jw_append_escaped(&w, c->workspace);
         jw_append_raw(&w, "\",\"model\":\"");
         jw_append_escaped(&w, c->model);
-        jw_append_raw(&w, "\",\"asleep\":");
+        jw_append_raw(&w, "\",\"pinned\":");
+        jw_append_raw(&w, c->pinned ? "true" : "false");
+        jw_append_raw(&w, ",\"asleep\":");
         jw_append_raw(&w, c->cloud_asleep ? "true}" : "false}");
     }
 
@@ -512,7 +530,7 @@ size_t csg_mobile_snapshot_json_ex(
     uint32_t pinned_emitted = 0u;
     for (uint32_t i = 0u; i < app->conversation_count; ++i) {
         const csg_mobile_conversation_t *c = &app->conversations[i];
-        if (!c->active) continue;
+        if (!c->active || !c->pinned) continue;
         if (pinned_emitted++ > 0u) jw_append_raw(&w, ",");
         jw_append_raw(&w, "{\"id\":\"");
         jw_append_escaped(&w, c->id);

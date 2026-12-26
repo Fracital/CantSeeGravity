@@ -1334,6 +1334,7 @@ void knwp2_tans_uniform_freqs(uint16_t freqs[256]) {
 
 int knwp2_tans_build(knwp2_tans_table_t *tbl, const uint16_t freqs[256]) {
     if (!tbl || !freqs) return KNWP2_ERR_BAD_ARG;
+    memset(tbl->enc_syms, 0, sizeof(tbl->enc_syms));
     uint16_t sym_next[256];
     uint16_t cum[256];
     uint32_t total = 0;
@@ -1743,12 +1744,14 @@ int knwp2_stream_send_s2c(knwp2_stream_t *s, const knwp2_s2c_frame_t *frame, int
         uint32_t k = knwp2_afec_k(&s->afec);
         if (k > 0u) {
             if (knwp2_fec_feed(&s->fec_tx, s->tx_buf, (size_t)n) == KNWP2_OK && s->fec_tx.count >= k) {
-                /* Emit lightweight parity packet tagged with 0xFE on unreliable channel. */
-                if (s->fec_tx.max_len + 2u <= sizeof(s->tx_buf)) {
+                /* Emit lightweight parity packet tagged with 0xFE + 2-byte LE len_parity on unreliable channel. */
+                if (s->fec_tx.max_len + 3u <= sizeof(s->tx_buf) && s->fec_tx.len_parity <= 0xFFFFu) {
+                    uint16_t lp = (uint16_t)s->fec_tx.len_parity;
                     s->tx_buf[0] = 0xFEu;
-                    s->tx_buf[1] = (uint8_t)s->fec_tx.len_parity;
-                    memcpy(s->tx_buf + 2u, s->fec_tx.parity, s->fec_tx.max_len);
-                    (void)s->send_cb(s->io_ctx, s->tx_buf, s->fec_tx.max_len + 2u, 0);
+                    s->tx_buf[1] = (uint8_t)(lp & 0xFFu);
+                    s->tx_buf[2] = (uint8_t)((lp >> 8) & 0xFFu);
+                    memcpy(s->tx_buf + 3u, s->fec_tx.parity, s->fec_tx.max_len);
+                    (void)s->send_cb(s->io_ctx, s->tx_buf, s->fec_tx.max_len + 3u, 0);
                 }
                 knwp2_fec_reset(&s->fec_tx);
             }

@@ -76,6 +76,7 @@ typedef struct csg_mobile_conversation {
     uint64_t updated_ms;
     uint32_t unread_cards;
     bool active;
+    bool pinned;
     bool cloud_asleep;
 } csg_mobile_conversation_t;
 
@@ -201,6 +202,11 @@ bool csg_mobile_upsert_conversation(
     const char *model,
     uint64_t updated_ms,
     bool cloud_asleep
+);
+bool csg_mobile_set_conversation_pinned(
+    csg_mobile_app_t *app,
+    const char *id,
+    bool pinned
 );
 uint32_t csg_mobile_add_card(
     csg_mobile_app_t *app,

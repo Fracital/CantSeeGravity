@@ -186,6 +186,8 @@ static void test_mobile_lifecycle_nav_and_budget(void) {
     CHECK(csg_mobile_set_safe_area(&g_app, 44.0f, 0.0f, 34.0f, 0.0f));
     CHECK(g_app.safe_area.top == 44.0f && g_app.safe_area.bottom == 34.0f);
     CHECK(csg_mobile_upsert_conversation(&g_app, "conv-42", "Port \"mobile\"\n<script>", "/home/dev/src/cantseegravity", "gemini-2.5-pro", 1700000001000ull, false));
+    CHECK(csg_mobile_upsert_conversation(&g_app, "conv-unpinned", "Unpinned chat", "/home/dev/src/cantseegravity", "gemini-2.5-pro", 1700000002000ull, false));
+    CHECK(csg_mobile_set_conversation_pinned(&g_app, "conv-42", true));
     uint32_t cid = csg_mobile_add_card(&g_app, "conv-42", "APPROVAL", "Run make test", "Execute C11 unit tests");
     CHECK(cid == 1u);
     CHECK(csg_mobile_dispatch_ui_action(&g_app, "card.approve", "1"));
@@ -198,7 +200,9 @@ static void test_mobile_lifecycle_nav_and_budget(void) {
     CHECK(strstr(snap, "\"package\":\"com.google.android.apps.antigravity\"") != NULL);
     CHECK(strstr(snap, "\"channelBound\":true") != NULL);
     CHECK(strstr(snap, "\"conversations\":[{") != NULL);
-    CHECK(strstr(snap, "\"pinned\":[{") != NULL);
+    CHECK(strstr(snap, "\"pinned\":[{\"id\":\"conv-42\"") != NULL);
+    const char *pinned_sec = strstr(snap, "\"pinned\":[");
+    CHECK(pinned_sec != NULL && strstr(pinned_sec, "conv-unpinned") == NULL);
 
     /* Fail-closed truncation check: undersized buffer returns 0 + required length, never partial JSON */
     char tiny[64];
