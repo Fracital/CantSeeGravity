@@ -1155,8 +1155,9 @@ body[data-agy-theme] #csg-shell-send[data-empty="1"],
 button[data-testid="send-button"][data-empty="1"],
 #csg-shell-send[data-empty="1"],
 .csg-send-btn[data-empty="1"] {
-  background: rgb(118, 51, 46) !important;
-  background-color: rgb(118, 51, 46) !important;
+  background: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 45%, var(--agy-theme-card, var(--card)));
+  background-color: color-mix(in srgb, var(--agy-theme-accent, var(--primary)) 45%, var(--agy-theme-card, var(--card)));
+  opacity: 0.72;
 }
 
 .csg-send-btn:hover {
