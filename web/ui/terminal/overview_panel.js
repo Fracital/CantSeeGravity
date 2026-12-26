@@ -774,7 +774,7 @@ export function renderOverviewPanelHtml({
     '<span class="agy-sidebar-usage-title">Usage</span>' +
     `<button type="button" class="agy-sidebar-usage-refresh" data-usage-refresh="true" title="Refresh usage" aria-label="Refresh usage">${SVG_USAGE_REFRESH}</button>` +
     "</div>" +
-    `<div data-agy-usage-host="right-sidebar">${cachedOverviewUsageData ? renderUsageMatrixFallbackHtml(cachedOverviewUsageData) : '<div class="agy-menu-usage-loading">Loading usage...</div>'}</div>` +
+    `<div data-agy-usage-host="right-sidebar">${(cachedOverviewUsageData || (typeof window !== "undefined" && window.__CSG_USAGE_CACHE__?.data)) ? renderUsageMatrixFallbackHtml(cachedOverviewUsageData || window.__CSG_USAGE_CACHE__.data) : '<div class="agy-menu-usage-loading">Loading usage...</div>'}</div>` +
     "</div></div></div>" +
     '<div tabindex="-1" class="flex flex-col overflow-y-auto scrollbar-none w-full outline-none flex-grow min-h-0 divide-y divide-border empty:hidden" style="scrollbar-width: none;">' +
     `<div class="flex flex-col gap-px px-1 pb-1 empty:hidden">${navRows}</div>` +
@@ -898,7 +898,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
           if (timer) clearTimeout(timer);
           if (!res || !res.ok) continue;
           const json = await res.json().catch(() => null);
-          if (json && typeof json === "object" && (json.ok || Array.isArray(json.antigravity) || Array.isArray(json.providers) || Array.isArray(json.quotas))) {
+          if (json && typeof json === "object" && (Array.isArray(json.antigravity) || Array.isArray(json.providers) || Array.isArray(json.quotas) || Array.isArray(json.models))) {
             writeSharedUsageCache(json);
             return json;
           }
@@ -1408,6 +1408,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
     paintUsageHost(data);
   };
 
+  readSharedUsageCache();
   paint();
   syncExternalToggles();
   fetchOverview();

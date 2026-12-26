@@ -4624,13 +4624,74 @@ function setupShellDropdownsAndProjects() {
       lastOverviewReconcileAt = now;
       syncOverviewToIdleStatus(cid, thread, statusEpoch, gen);
     }
+    if (activeLastSeq <= 0) {
+      let recoveredSeq = 0;
+      const ssrState = window.__CSG_SSR_STATE__;
+      const ssrActiveChat = ssrState?.active_chat;
+      const ssrCid = String(ssrActiveChat?.conversation_id || ssrActiveChat?.id || ssrState?.activeConversationId || "").trim();
+      if (ssrActiveChat && (!ssrCid || ssrCid === cid)) {
+        const ssrLast = Number(ssrActiveChat.last_seq || 0);
+        if (ssrLast > recoveredSeq) recoveredSeq = ssrLast;
+        if (Array.isArray(ssrActiveChat.turns)) {
+          for (const t of ssrActiveChat.turns) {
+            const s = Number(t?.seq ?? t?.step_index ?? 0);
+            if (s > recoveredSeq) recoveredSeq = s;
+          }
+        }
+      }
+      for (const el of thread.querySelectorAll("[data-turn-seq]")) {
+        const s = Number(el.getAttribute("data-turn-seq") || 0);
+        if (s > recoveredSeq) recoveredSeq = s;
+      }
+      if (recoveredSeq > activeLastSeq) activeLastSeq = recoveredSeq;
+    }
     const tailTurnSel = `[data-test` + `id="agent-response"], [data-test` + `id="user-message"], .csg-msg-assistant, .csg-msg-user`;
     if (activeLastSeq <= 0 && thread.querySelector(tailTurnSel)) {
-      if (activeTailAbort === tailCtrl) {
-        activeTailAbort = null;
-        activeTailInFlight = false;
+      const snapKey = `${gen}:${cid}`;
+      if (pollConversationTail._snapWatermarkKey === snapKey) {
+        if (activeTailAbort === tailCtrl) {
+          activeTailAbort = null;
+          activeTailInFlight = false;
+        }
+        if (gen === activeOpenGen && cid === activeConversationId) scheduleConversationTail();
+        return;
       }
-      if (gen === activeOpenGen && cid === activeConversationId) scheduleConversationTail();
+      pollConversationTail._snapWatermarkKey = snapKey;
+      fetch(`${ENV_API_BASE}/api/thread/snapshot?id=${encodeURIComponent(cid)}&limit=60`, {
+        credentials: "include",
+        signal: tailCtrl ? tailCtrl.signal : undefined,
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((snap) => {
+          if (!snap || gen !== activeOpenGen || cid !== activeConversationId) return;
+          const snapTurns = Array.isArray(snap.turns) ? snap.turns : [];
+          let snapSeq = Number(snap.last_seq || 0);
+          for (const t of snapTurns) {
+            const s = Number(t?.seq ?? t?.step_index ?? 0);
+            if (s > snapSeq) snapSeq = s;
+          }
+          if (snapSeq > activeLastSeq) activeLastSeq = snapSeq;
+          if (snapTurns.length > 0) {
+            const frag = document.createDocumentFragment();
+            let idx = 0;
+            for (const t of snapTurns) appendStructuredTurn(frag, t, idx++, true);
+            if (frag.childNodes.length > 0) {
+              thread.replaceChildren(frag);
+              if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
+                window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+              }
+              renderChatTimeline(thread);
+            }
+          }
+        })
+        .catch(() => null)
+        .finally(() => {
+          if (activeTailAbort === tailCtrl) {
+            activeTailAbort = null;
+            activeTailInFlight = false;
+          }
+          if (gen === activeOpenGen && cid === activeConversationId) scheduleConversationTail();
+        });
       return;
     }
     fetch(`${ENV_API_BASE}/api/conversations/stream?id=${encodeURIComponent(cid)}&limit=30&since_seq=${activeLastSeq}`, {
@@ -4646,8 +4707,8 @@ function setupShellDropdownsAndProjects() {
           if (evName === "turn" && payload) {
             const turnSeq = Number(payload.seq ?? payload.step_index ?? 0);
             if (turnSeq > 0 && turnSeq <= activeLastSeq) return;
-            if (turnSeq > activeLastSeq) activeLastSeq = turnSeq;
             appendStructuredTurn(thread, payload, thread.children.length);
+            if (turnSeq > activeLastSeq) activeLastSeq = turnSeq;
             appendedAny = true;
             if (payload.status || payload.is_running != null) applyStatusWithHysteresis(payload, false);
             notifyStreamAutoscroll();

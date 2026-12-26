@@ -493,28 +493,51 @@ async function main() {
     })()`);
     record("@ui-terminal", "stress", "Open the Swarm UI renders live Swarm tab (Overview/Board/Members/Graph + counts)", swarmRes.auxW > 100 && swarmRes.hasTabs && swarmRes.boardCount > 0 && swarmRes.membersCount > 0, JSON.stringify(swarmRes));
 
-    // B14: Projects header hover background is non-transparent (wait >140ms for transition)
+    // B14: Projects header hover background is non-transparent (wait for layout + 140ms transition settle)
+    await evalJs(`(() => {
+      const btn = document.querySelector("#projects-section-header button[data-sidebar-section-toggle='projects'], #projects-section-header button, [data-testid='projects-section-header'] button");
+      if (btn) btn.scrollIntoView({ block: "center" });
+    })()`);
+    await sleep(150);
     const projHoverPos = await evalJs(`(() => {
       const btn = document.querySelector("#projects-section-header button[data-sidebar-section-toggle='projects'], #projects-section-header button, [data-testid='projects-section-header'] button");
       if (!btn) return null;
-      btn.scrollIntoView({ block: "center" });
       const r = btn.getBoundingClientRect();
       return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
     })()`);
     let projHoverRes = { err: "no_projects_header" };
     if (projHoverPos) {
+      await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
+      await sleep(50);
       await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: projHoverPos.x, y: projHoverPos.y });
-      await sleep(250);
+      await sleep(150);
       projHoverRes = await evalJs(`(async () => {
         const btn = document.querySelector("#projects-section-header button[data-sidebar-section-toggle='projects'], #projects-section-header button, [data-testid='projects-section-header'] button");
         const hdr = document.getElementById("projects-section-header");
         if (!btn) return { err: "no_btn" };
-        if (hdr) hdr.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }));
+        if (hdr) {
+          hdr.dispatchEvent(new PointerEvent("pointerenter", { bubbles: false }));
+          hdr.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }));
+        }
+        btn.dispatchEvent(new PointerEvent("pointerenter", { bubbles: false }));
         btn.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }));
-        await new Promise(r => setTimeout(r, 250));
-        const bg = getComputedStyle(btn).backgroundColor;
-        const nonTransparent = !!bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent";
-        return { bg, nonTransparent, hoverMatch: btn.matches(":hover"), bound: btn.dataset.csgToggleBound || null };
+        const t0 = Date.now();
+        let bg = getComputedStyle(btn).backgroundColor;
+        let nonTransparent = !!bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent";
+        for (let i = 0; i < 12 && !nonTransparent; i++) {
+          await new Promise(r => setTimeout(r, 50));
+          bg = getComputedStyle(btn).backgroundColor;
+          nonTransparent = !!bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent";
+        }
+        return {
+          bg,
+          nonTransparent,
+          hoverMatch: btn.matches(":hover"),
+          dataAgyHover: btn.getAttribute("data-agy-hover"),
+          transition: getComputedStyle(btn).transition,
+          waitedMs: Date.now() - t0,
+          bound: btn.dataset.csgToggleBound || null,
+        };
       })()`);
     }
     record("@ui-sidebar", "stress", "Projects header hover background is non-transparent", !!projHoverRes.nonTransparent, JSON.stringify(projHoverRes));

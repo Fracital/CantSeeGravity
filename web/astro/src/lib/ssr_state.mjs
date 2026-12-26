@@ -257,7 +257,7 @@ async function fetchJsonFast(url, timeoutMs = 1200, fwdHeaders = null) {
   }
 }
 
-async function fetchActiveTurns(baseUrl, convId, limit = 120, timeoutMs = 1500, fwdHeaders = null) {
+async function fetchActiveTurns(baseUrl, convId, limit = 60, timeoutMs = 1500, fwdHeaders = null) {
   if (!convId || !/^[a-zA-Z0-9_-]+$/.test(convId)) return { turns: [], status: "idle", last_seq: 0 };
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), timeoutMs);
@@ -494,7 +494,7 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
     fetchJsonFast(`${baseUrl}/api/projects`, 1200, fwdHeaders),
     fetchJsonFast(`${baseUrl}/api/conversations`, 1200, fwdHeaders),
     fetchJsonFast(`${baseUrl}/api/models`, 1200, fwdHeaders),
-    knownConvId ? fetchActiveTurns(baseUrl, knownConvId, 120, 1500, fwdHeaders) : Promise.resolve(null),
+    knownConvId ? fetchActiveTurns(baseUrl, knownConvId, 60, 1500, fwdHeaders) : Promise.resolve(null),
   ]);
   const pinned = sortPinnedWithLilXanFirst(Array.isArray(pinnedRes?.pinned) ? pinnedRes.pinned : []);
   const projects = Array.isArray(projRes?.projects) ? projRes.projects : [];
@@ -510,7 +510,7 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
     ? null
     : knownConvId
       ? parallelActiveRes
-      : (resolvedConvId ? await fetchActiveTurns(baseUrl, resolvedConvId, 120, 1500, fwdHeaders) : null);
+      : (resolvedConvId ? await fetchActiveTurns(baseUrl, resolvedConvId, 60, 1500, fwdHeaders) : null);
   const elapsedMs = Number((performance.now() - t0).toFixed(2));
   const fallbackFresh = sanitizeSsrValue({
     ssr: true,
