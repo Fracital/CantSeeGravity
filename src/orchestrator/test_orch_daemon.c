@@ -381,6 +381,14 @@ int main(void) {
 	assert(http_req_local(port, "POST", "/api/conversations/feedback", NULL, post_hdrs,
 	                      "{\"id\":\"wave40-test-conv\",\"turn_index\":2,\"rating\":\"sideways\"}", resp, sizeof(resp)) == 400);
 
+	/* 12b. Wave 45b strict JSON object validator grammar checks */
+	const char *j_ok = "{\"a\":1,\"b\":[true,false,null,\"hi\"]}";
+	assert(is_valid_json_object(j_ok, strlen(j_ok)) == true);
+	assert(is_valid_json_object("{foo}", 5u) == false);
+	assert(is_valid_json_object("{\"a\":}", 6u) == false);
+	assert(is_valid_json_object("{\"a\":1,,}", 9u) == false);
+	assert(is_valid_json_object("{\"a\":1} trailing", 16u) == false);
+
 	kill(child, SIGTERM);
 	int st = 0;
 	waitpid(child, &st, 0);

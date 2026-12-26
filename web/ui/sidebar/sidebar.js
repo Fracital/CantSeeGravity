@@ -1473,7 +1473,7 @@ if (typeof document !== "undefined") {
         const btn = document.querySelector(`[data-sidebar-section-toggle="${sectionKey}"]`);
         if (!btn || btn.dataset.csgToggleBound === "1") return;
         btn.dataset.csgToggleBound = "1";
-        btn.classList.add("rounded-[6px]", "px-1.5", "py-0.5", "-ml-1.5", "transition-colors");
+        btn.classList.add("rounded-[6px]", "px-1.5", "-ml-1.5", "transition-colors");
         const applyHover = (on) => {
           if (on) {
             btn.style.setProperty("background-color", "var(--agy-theme-hover, rgba(255, 255, 255, 0.06))", "important");

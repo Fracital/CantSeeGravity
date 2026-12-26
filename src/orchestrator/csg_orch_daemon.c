@@ -4364,40 +4364,170 @@ static bool is_valid_json_object(const char *s, size_t len) {
 	while (i < len && (s[i] == ' ' || s[i] == '\t' || s[i] == '\r' || s[i] == '\n')) i++;
 	if (i >= len || s[i] != '{') return false;
 
+	/* Iterative RFC 8259 JSON validator (zero heap alloc, max depth 64) */
+	enum { CTX_OBJ = 1, CTX_ARR = 2 };
+	enum { ST_VAL = 0, ST_OBJ_KEY_OR_END, ST_OBJ_KEY, ST_OBJ_COLON, ST_AFTER_VAL };
+	uint8_t ctx[64];
 	int depth = 0;
-	bool in_str = false;
-	bool closed = false;
-	for (; i < len; i++) {
-		unsigned char c = (unsigned char)s[i];
-		if (closed) {
-			if (c != ' ' && c != '\t' && c != '\r' && c != '\n') return false;
-			continue;
+	int st = ST_VAL;
+
+	while (i < len) {
+		while (i < len && (s[i] == ' ' || s[i] == '\t' || s[i] == '\r' || s[i] == '\n')) i++;
+		if (i >= len) break;
+
+		if (depth == 0 && st == ST_AFTER_VAL) {
+			/* Trailing non-whitespace garbage after closing root '}' */
+			return false;
 		}
-		if (in_str) {
-			if (c < 0x20u) return false;
-			if (c == '\\') {
-				if (i + 1u >= len) return false;
+
+		unsigned char c = (unsigned char)s[i];
+		if (st == ST_OBJ_KEY_OR_END) {
+			if (c == '}') {
+				depth--;
 				i++;
+				st = ST_AFTER_VAL;
 				continue;
 			}
-			if (c == '"') in_str = false;
-		} else {
-			if (c == '"') {
-				in_str = true;
-			} else if (c == '{' || c == '[') {
-				depth++;
-				if (depth > 64) return false;
-			} else if (c == '}' || c == ']') {
-				depth--;
-				if (depth < 0) return false;
-				if (depth == 0) {
-					if (c != '}') return false;
-					closed = true;
+			st = ST_OBJ_KEY;
+		}
+		if (st == ST_OBJ_KEY) {
+			if (c != '"') return false;
+			i++;
+			bool closed_str = false;
+			while (i < len) {
+				unsigned char sc = (unsigned char)s[i++];
+				if (sc < 0x20u) return false;
+				if (sc == '"') { closed_str = true; break; }
+				if (sc == '\\') {
+					if (i >= len) return false;
+					unsigned char ec = (unsigned char)s[i++];
+					if (ec == 'u') {
+						if (i + 4u > len) return false;
+						for (size_t k = 0u; k < 4u; k++) {
+							if (!isxdigit((unsigned char)s[i++])) return false;
+						}
+					} else if (ec != '"' && ec != '\\' && ec != '/' && ec != 'b' &&
+					           ec != 'f' && ec != 'n' && ec != 'r' && ec != 't') {
+						return false;
+					}
 				}
 			}
+			if (!closed_str) return false;
+			st = ST_OBJ_COLON;
+			continue;
 		}
+		if (st == ST_OBJ_COLON) {
+			if (c != ':') return false;
+			i++;
+			st = ST_VAL;
+			continue;
+		}
+		if (st == ST_AFTER_VAL) {
+			if (depth <= 0) return false;
+			if (ctx[depth - 1] == CTX_OBJ) {
+				if (c == ',') { i++; st = ST_OBJ_KEY; continue; }
+				if (c == '}') { depth--; i++; st = ST_AFTER_VAL; continue; }
+				return false;
+			} else {
+				if (c == ',') { i++; st = ST_VAL; continue; }
+				if (c == ']') { depth--; i++; st = ST_AFTER_VAL; continue; }
+				return false;
+			}
+		}
+
+		/* st == ST_VAL */
+		if (c == ']' && depth > 0 && ctx[depth - 1] == CTX_ARR) {
+			/* Empty array [] only allowed immediately after '[' */
+			size_t b = i;
+			while (b > 0u && (s[b - 1u] == ' ' || s[b - 1u] == '\t' || s[b - 1u] == '\r' || s[b - 1u] == '\n')) b--;
+			if (b == 0u || s[b - 1u] != '[') return false;
+			depth--;
+			i++;
+			st = ST_AFTER_VAL;
+			continue;
+		}
+		if (c == '{') {
+			if (depth >= 64) return false;
+			ctx[depth++] = CTX_OBJ;
+			i++;
+			st = ST_OBJ_KEY_OR_END;
+			continue;
+		}
+		if (c == '[') {
+			if (depth >= 64) return false;
+			ctx[depth++] = CTX_ARR;
+			i++;
+			st = ST_VAL;
+			continue;
+		}
+		if (c == '"') {
+			i++;
+			bool closed_str = false;
+			while (i < len) {
+				unsigned char sc = (unsigned char)s[i++];
+				if (sc < 0x20u) return false;
+				if (sc == '"') { closed_str = true; break; }
+				if (sc == '\\') {
+					if (i >= len) return false;
+					unsigned char ec = (unsigned char)s[i++];
+					if (ec == 'u') {
+						if (i + 4u > len) return false;
+						for (size_t k = 0u; k < 4u; k++) {
+							if (!isxdigit((unsigned char)s[i++])) return false;
+						}
+					} else if (ec != '"' && ec != '\\' && ec != '/' && ec != 'b' &&
+					           ec != 'f' && ec != 'n' && ec != 'r' && ec != 't') {
+						return false;
+					}
+				}
+			}
+			if (!closed_str) return false;
+			st = ST_AFTER_VAL;
+			continue;
+		}
+		if (c == '-' || isdigit(c)) {
+			if (c == '-') {
+				i++;
+				if (i >= len || !isdigit((unsigned char)s[i])) return false;
+			}
+			if (s[i] == '0') {
+				i++;
+				if (i < len && isdigit((unsigned char)s[i])) return false;
+			} else {
+				while (i < len && isdigit((unsigned char)s[i])) i++;
+			}
+			if (i < len && s[i] == '.') {
+				i++;
+				if (i >= len || !isdigit((unsigned char)s[i])) return false;
+				while (i < len && isdigit((unsigned char)s[i])) i++;
+			}
+			if (i < len && (s[i] == 'e' || s[i] == 'E')) {
+				i++;
+				if (i < len && (s[i] == '+' || s[i] == '-')) i++;
+				if (i >= len || !isdigit((unsigned char)s[i])) return false;
+				while (i < len && isdigit((unsigned char)s[i])) i++;
+			}
+			st = ST_AFTER_VAL;
+			continue;
+		}
+		if (i + 4u <= len && memcmp(s + i, "true", 4u) == 0) {
+			i += 4u;
+			st = ST_AFTER_VAL;
+			continue;
+		}
+		if (i + 5u <= len && memcmp(s + i, "false", 5u) == 0) {
+			i += 5u;
+			st = ST_AFTER_VAL;
+			continue;
+		}
+		if (i + 4u <= len && memcmp(s + i, "null", 4u) == 0) {
+			i += 4u;
+			st = ST_AFTER_VAL;
+			continue;
+		}
+		return false;
 	}
-	return closed && !in_str && depth == 0;
+	return depth == 0 && st == ST_AFTER_VAL;
 }
 
 static const char *get_brain_root_dir(void) {
@@ -4425,7 +4555,7 @@ static int open_swarm_dir_safe(const char *cid) {
 
 static size_t read_json_obj_at(int dfd, const char *fname, char *out, size_t cap) {
 	if (dfd < 0 || !fname || !out || cap < 3u) return 0u;
-	int fd = openat(dfd, fname, O_RDONLY | O_NOFOLLOW);
+	int fd = openat(dfd, fname, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
 	if (fd < 0) return 0u;
 	struct stat st;
 	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 ||
@@ -4480,7 +4610,7 @@ static void handle_api_swarm(int cfd, const char *cid, int board_limit) {
 	size_t tail_got = 0u;
 	long fsize = 0;
 	long start_off = 0;
-	int bfd = openat(swarm_dfd, "board.jsonl", O_RDONLY | O_NOFOLLOW);
+	int bfd = openat(swarm_dfd, "board.jsonl", O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
 	close(swarm_dfd);
 	if (bfd >= 0) {
 		struct stat bst;
@@ -4579,23 +4709,27 @@ static void handle_api_swarm(int cfd, const char *cid, int board_limit) {
 	          (const uint8_t *)swarm_out, pos);
 }
 
-static uint64_t fnv1a_pair_hash(const char *a, const char *b) {
-	uint64_t h = 14695981039346656037ULL;
-	if (a) {
-		for (const unsigned char *p = (const unsigned char *)a; *p; p++) {
-			h ^= (uint64_t)*p;
-			h *= 1099511628211ULL;
+typedef struct {
+	int step_index;
+	char title[96];
+	char text[256];
+} csg_rev_dedupe_t;
+
+static bool rev_dedupe_contains(
+	const csg_rev_dedupe_t *seen,
+	int seen_n,
+	int step_index,
+	const char *title,
+	const char *text
+) {
+	for (int k = 0; k < seen_n; k++) {
+		if (seen[k].step_index == step_index &&
+		    strcmp(seen[k].title, title) == 0 &&
+		    strcmp(seen[k].text, text) == 0) {
+			return true;
 		}
 	}
-	h ^= 0xFFu;
-	h *= 1099511628211ULL;
-	if (b) {
-		for (const unsigned char *p = (const unsigned char *)b; *p; p++) {
-			h ^= (uint64_t)*p;
-			h *= 1099511628211ULL;
-		}
-	}
-	return h;
+	return false;
 }
 
 static size_t collect_preserved_revert_events(
@@ -4615,7 +4749,7 @@ static size_t collect_preserved_revert_events(
 	out[pos++] = '[';
 	out[pos] = '\0';
 
-	static uint64_t seen_hashes[64];
+	static csg_rev_dedupe_t seen[32];
 	int seen_n = 0;
 	int count = 0;
 	bool truncated = false;
@@ -4648,29 +4782,34 @@ static size_t collect_preserved_revert_events(
 			}
 			if (!oend) break;
 			size_t olen = (size_t)(oend - obj);
-			if (olen >= 2u && olen < 1024u) {
-				char item[1024];
-				memcpy(item, obj, olen);
-				item[olen] = '\0';
-				char ititle[128] = "", itext[256] = "";
-				extract_json_str(item, "title", ititle, sizeof(ititle));
-				extract_json_str(item, "text", itext, sizeof(itext));
-				uint64_t h = fnv1a_pair_hash(ititle, itext);
-				bool dup = false;
-				for (int k = 0; k < seen_n; k++) {
-					if (seen_hashes[k] == h) { dup = true; break; }
-				}
-				if (dup) continue;
-				if (count >= 32 || pos + olen + 16u >= cap) {
-					truncated = true;
-					break;
-				}
-				if (seen_n < 64) seen_hashes[seen_n++] = h;
-				clamp_snprintf_pos(&pos, cap, snprintf(
-					out + pos, cap - pos, "%s%.*s", count ? "," : "", (int)olen, item
-				));
-				count++;
+			if (olen < 2u) continue;
+			if (olen >= 1024u) {
+				truncated = true;
+				continue;
 			}
+			char item[1024];
+			memcpy(item, obj, olen);
+			item[olen] = '\0';
+			int istep = -1;
+			extract_json_int(item, "step_index", &istep);
+			char ititle[96] = "", itext[256] = "";
+			extract_json_str(item, "title", ititle, sizeof(ititle));
+			extract_json_str(item, "text", itext, sizeof(itext));
+			if (rev_dedupe_contains(seen, seen_n, istep, ititle, itext)) continue;
+			if (count >= 32 || pos + olen + 16u >= cap) {
+				truncated = true;
+				break;
+			}
+			if (seen_n < 32) {
+				seen[seen_n].step_index = istep;
+				snprintf(seen[seen_n].title, sizeof(seen[seen_n].title), "%.95s", ititle);
+				snprintf(seen[seen_n].text, sizeof(seen[seen_n].text), "%.255s", itext);
+				seen_n++;
+			}
+			clamp_snprintf_pos(&pos, cap, snprintf(
+				out + pos, cap - pos, "%s%.*s", count ? "," : "", (int)olen, item
+			));
+			count++;
 		}
 	}
 
@@ -4748,17 +4887,17 @@ static size_t collect_preserved_revert_events(
 									char body_snip[256], ebody[384], etitle[128];
 									memcpy(body_snip, cp, clen);
 									body_snip[clen] = '\0';
-									uint64_t h = fnv1a_pair_hash(title, body_snip);
-									bool dup = false;
-									for (int k = 0; k < seen_n; k++) {
-										if (seen_hashes[k] == h) { dup = true; break; }
-									}
-									if (!dup) {
+									if (!rev_dedupe_contains(seen, seen_n, sidx, title, body_snip)) {
 										if (count >= 32 || pos + 512u >= cap) {
 											truncated = true;
 											break;
 										}
-										if (seen_n < 64) seen_hashes[seen_n++] = h;
+										if (seen_n < 32) {
+											seen[seen_n].step_index = sidx;
+											snprintf(seen[seen_n].title, sizeof(seen[seen_n].title), "%.95s", title);
+											snprintf(seen[seen_n].text, sizeof(seen[seen_n].text), "%.255s", body_snip);
+											seen_n++;
+										}
 										json_escape_into(body_snip, ebody, sizeof(ebody));
 										json_escape_into(title, etitle, sizeof(etitle));
 										clamp_snprintf_pos(&pos, cap, snprintf(

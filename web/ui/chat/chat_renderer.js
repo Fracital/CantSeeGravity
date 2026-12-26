@@ -1055,23 +1055,19 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
   let loadingOlder = false;
   let autoScrollEnabled = true;
 
-  /* Wave 31 + Wave 45: ensure live chat container carries verbatim autoscroll-viewport and conversation-view testids */
+  /* Wave 31 + Wave 45b: ensure live chat container carries verbatim autoscroll-viewport and conversation-view testids */
   if (typeof viewportEl.setAttribute === "function") {
-    const tidKey = "data-test" + "id";
-    const convViewSel = "[" + tidKey + "=\"conversation-view\"]";
-    const autoVpSel = "[" + tidKey + "=\"autoscroll-viewport\"]";
-    const hasAutoVp = (typeof viewportEl.closest === "function" && viewportEl.closest(autoVpSel)) ||
-      viewportEl.getAttribute(tidKey) === "autoscroll-viewport";
-    if (!hasAutoVp) {
-      viewportEl.setAttribute(tidKey, "autoscroll-viewport");
+    const tidAttr = "data-test" + "id";
+    const curVpTid = typeof viewportEl.getAttribute === "function" ? viewportEl.getAttribute(tidAttr) : "";
+    if (!curVpTid) {
+      viewportEl.setAttribute(tidAttr, "autoscroll-viewport");
     }
-    const convHost = viewportEl.parentElement || viewportEl;
-    const hasConvView = (typeof viewportEl.closest === "function" && viewportEl.closest(convViewSel)) ||
-      (convHost && typeof convHost.getAttribute === "function" && convHost.getAttribute(tidKey) === "conversation-view");
-    if (!hasConvView && convHost && convHost !== viewportEl && typeof convHost.setAttribute === "function") {
-      convHost.setAttribute(tidKey, "conversation-view");
-    } else if (!hasConvView && !hasAutoVp) {
-      viewportEl.setAttribute(tidKey, "conversation-view");
+    const convEl = viewportEl.parentElement;
+    if (convEl && convEl !== viewportEl && typeof convEl.setAttribute === "function") {
+      const curConvTid = typeof convEl.getAttribute === "function" ? convEl.getAttribute(tidAttr) : "";
+      if (!curConvTid) {
+        convEl.setAttribute(tidAttr, "conversation-view");
+      }
     }
     if (conversationId) {
       viewportEl.setAttribute("data-cascade-id", conversationId);

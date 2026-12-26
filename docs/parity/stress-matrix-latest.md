@@ -1,29 +1,29 @@
 # CantSeeGravity Multi-Chat Multi-Res Stress Matrix
 
-- Generated: 2026-12-26T01:24:43.992Z
+- Generated: 2026-12-26T01:37:16.522Z
 - Target: https://cantseegravity.int.eli.gift
-- Total checks: 53 (PASS: 42, FAIL: 11)
+- Total checks: 53 (PASS: 52, FAIL: 1)
 
 ## Resolution x Chat Matrix
 
 | Chat | Viewport | overflowX | Composer Fit | Broken Imgs | Zero SVGs | Raw Leaks | Exceptions | Console Errors |
 | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| lil_xan | 1829x983 | 0 | PASS (971/983) | 0 | 16 | 0 | 0 | 0 |
-| lil_xan | 1440x900 | 0 | PASS (888/900) | 0 | 16 | 0 | 0 | 0 |
-| lil_xan | 1280x720 | 0 | PASS (708/720) | 0 | 16 | 0 | 0 | 0 |
-| lil_xan | 390x844 | 0 | PASS (832/844) | 0 | 16 | 0 | 0 | 0 |
-| cantseegravity | 1829x983 | 0 | PASS (971/983) | 0 | 22 | 1 | 0 | 0 |
-| cantseegravity | 1440x900 | 0 | PASS (888/900) | 0 | 22 | 1 | 0 | 0 |
-| cantseegravity | 1280x720 | 0 | PASS (708/720) | 0 | 22 | 1 | 0 | 0 |
-| cantseegravity | 390x844 | 0 | PASS (832/844) | 0 | 22 | 1 | 0 | 0 |
-| new_conv | 1829x983 | 0 | PASS (971/983) | 0 | 22 | 1 | 0 | 0 |
-| new_conv | 1440x900 | 0 | PASS (888/900) | 0 | 22 | 1 | 0 | 0 |
-| new_conv | 1280x720 | 0 | PASS (708/720) | 0 | 22 | 1 | 0 | 0 |
-| new_conv | 390x844 | 0 | PASS (832/844) | 0 | 22 | 1 | 0 | 0 |
+| lil_xan | 1829x983 | 0 | PASS (971/983) | 0 | 29 | 0 | 0 | 0 |
+| lil_xan | 1440x900 | 0 | PASS (888/900) | 0 | 29 | 0 | 0 | 0 |
+| lil_xan | 1280x720 | 0 | PASS (708/720) | 0 | 29 | 0 | 0 | 0 |
+| lil_xan | 390x844 | 0 | PASS (832/844) | 0 | 28 | 0 | 0 | 0 |
+| cantseegravity | 1829x983 | 0 | PASS (971/983) | 0 | 16 | 0 | 0 | 0 |
+| cantseegravity | 1440x900 | 0 | PASS (888/900) | 0 | 16 | 0 | 0 | 0 |
+| cantseegravity | 1280x720 | 0 | PASS (708/720) | 0 | 16 | 0 | 0 | 0 |
+| cantseegravity | 390x844 | 0 | PASS (832/844) | 0 | 16 | 0 | 0 | 0 |
+| new_conv | 1829x983 | 0 | PASS (971/983) | 0 | 16 | 0 | 0 | 0 |
+| new_conv | 1440x900 | 0 | PASS (888/900) | 0 | 16 | 0 | 0 | 0 |
+| new_conv | 1280x720 | 0 | PASS (708/720) | 0 | 16 | 0 | 0 | 0 |
+| new_conv | 390x844 | 0 | PASS (832/844) | 0 | 16 | 0 | 0 | 0 |
 
 ## Results Grouped by Owning Worker
 
-### @ui-shell (28/29 PASS, 1 FAIL)
+### @ui-shell (29/29 PASS, 0 FAIL)
 
 | Status | Category | Check | Detail |
 | --- | --- | --- | --- |
@@ -55,9 +55,9 @@
 | PASS | matrix | new_conv@390x844: composer in viewport | `boxBottom=832 innerH=844` |
 | PASS | matrix | new_conv: zero page exceptions & console errors | `exc=0 err=0` |
 | PASS | stress | Tab-switch lands at bottom of thread | `{"distTab1":0,"distTab0":0,"lockedBottom":true}` |
-| FAIL | stress | Aux panel opens with tabs | `{"auxWidth":1,"tabLabels":["Review","Open File","Terminal","Side Question","Plugins","See all","Swarm Worker (js2wasm-classexpr)running","Swarm Worker (verify-a)running","Swarm Worker (w9-server-avatar-sync)running"]}` |
+| PASS | stress | Aux panel opens with tabs | `{"auxWidth":407,"tabLabels":["Review","Open File","Terminal","Side Question","Plugins","See all","Swarm Worker (chat-runtime)running","Swarm Worker (thread-eip-re)running","Swarm Worker (verify-a)running"]}` |
 
-### @chat-runtime (6/14 PASS, 8 FAIL)
+### @chat-runtime (14/14 PASS, 0 FAIL)
 
 | Status | Category | Check | Detail |
 | --- | --- | --- | --- |
@@ -65,16 +65,16 @@
 | PASS | matrix | lil_xan@1440x900: zero broken imgs & raw markdown | `brokenImgs=0 rawLeaks=0` |
 | PASS | matrix | lil_xan@1280x720: zero broken imgs & raw markdown | `brokenImgs=0 rawLeaks=0` |
 | PASS | matrix | lil_xan@390x844: zero broken imgs & raw markdown | `brokenImgs=0 rawLeaks=0` |
-| FAIL | matrix | cantseegravity@1829x983: zero broken imgs & raw markdown | `brokenImgs=0 rawLeaks=1` |
-| FAIL | matrix | cantseegravity@1440x900: zero broken imgs & raw markdown | `brokenImgs=0 rawLeaks=1` |
-| FAIL | matrix | cantseegravity@1280x720: zero broken imgs & raw markdown | `brokenImgs=0 rawLeaks=1` |
-| FAIL | matrix | cantseegravity@390x844: zero broken imgs & raw markdown | `brokenImgs=0 rawLeaks=1` |
-| FAIL | matrix | new_conv@1829x983: zero broken imgs & raw markdown | `brokenImgs=0 rawLeaks=1` |
-| FAIL | matrix | new_conv@1440x900: zero broken imgs & raw markdown | `brokenImgs=0 rawLeaks=1` |
-| FAIL | matrix | new_conv@1280x720: zero broken imgs & raw markdown | `brokenImgs=0 rawLeaks=1` |
-| FAIL | matrix | new_conv@390x844: zero broken imgs & raw markdown | `brokenImgs=0 rawLeaks=1` |
+| PASS | matrix | cantseegravity@1829x983: zero broken imgs & raw markdown | `brokenImgs=0 rawLeaks=0` |
+| PASS | matrix | cantseegravity@1440x900: zero broken imgs & raw markdown | `brokenImgs=0 rawLeaks=0` |
+| PASS | matrix | cantseegravity@1280x720: zero broken imgs & raw markdown | `brokenImgs=0 rawLeaks=0` |
+| PASS | matrix | cantseegravity@390x844: zero broken imgs & raw markdown | `brokenImgs=0 rawLeaks=0` |
+| PASS | matrix | new_conv@1829x983: zero broken imgs & raw markdown | `brokenImgs=0 rawLeaks=0` |
+| PASS | matrix | new_conv@1440x900: zero broken imgs & raw markdown | `brokenImgs=0 rawLeaks=0` |
+| PASS | matrix | new_conv@1280x720: zero broken imgs & raw markdown | `brokenImgs=0 rawLeaks=0` |
+| PASS | matrix | new_conv@390x844: zero broken imgs & raw markdown | `brokenImgs=0 rawLeaks=0` |
 | PASS | stress | Scroll-to-bottom hidden at bottom, visible when scrolled up | `{"pillFound":true,"visAtBottom":false,"visWhenUp":true}` |
-| PASS | stress | Thread chrome (worked-for + status pill) | `{"wfCount":6,"hasStatusPill":true}` |
+| PASS | stress | Thread chrome (worked-for + status pill) | `{"wfCount":8,"hasStatusPill":true}` |
 
 ### @ui-composer (3/3 PASS, 0 FAIL)
 
@@ -110,9 +110,9 @@
 | PASS | stress | Ctrl+P opens & focuses search palette | `{"tag":"INPUT","placeholder":"Search tabs, files and more"}` |
 | PASS | stress | Tabstrip context menu has Move Active Session First on Type | `{"count":10,"hasMoveFirst":true}` |
 
-### @ui-terminal (0/1 PASS, 1 FAIL)
+### @ui-terminal (1/1 PASS, 0 FAIL)
 
 | Status | Category | Check | Detail |
 | --- | --- | --- | --- |
-| FAIL | stress | Open the Swarm UI renders live Swarm tab (Overview/Board/Members/Graph + counts) | `{"err":"no_swarm_link"}` |
+| PASS | stress | Open the Swarm UI renders live Swarm tab (Overview/Board/Members/Graph + counts) | `{"auxW":419,"hasTabs":true,"boardCount":2530,"membersCount":83}` |
 

@@ -448,6 +448,25 @@ html.agy-custom-theme-active #conversations-section-header {
   color: var(--agy-theme-fg-muted, #cbc9bb) !important;
 }
 
+#projects-section-header button,
+#conversations-section-header button {
+  border-radius: 6px;
+  padding: 0 6px !important;
+  margin-left: -6px;
+  margin-right: -6px;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+#projects-section-header:hover button,
+#projects-section-header button:hover,
+#projects-section-header button[data-agy-hover="1"],
+#conversations-section-header:hover button,
+#conversations-section-header button:hover,
+#conversations-section-header button[data-agy-hover="1"] {
+  background-color: var(--agy-theme-hover, rgba(255, 255, 255, 0.06)) !important;
+  color: var(--agy-theme-fg, #fbf3e4) !important;
+}
+
 html.agy-bg-active.agy-bg-glass #sidebar-pane {
   --border: rgba(255, 255, 255, 0.05);
   background: color-mix(in srgb, var(--agy-theme-bg, #0c1f17) 42%, transparent) !important;
