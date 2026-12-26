@@ -1147,12 +1147,12 @@ body[data-agy-theme] #agent-input-box,
 }
 
 /* Bright Christmas red send button (#1740 item 4) and muted empty state (#2376 item 3) */
-.surface-composer-card #csg-shell-send.csg-send-btn,
-body[data-agy-theme] #csg-shell-send.csg-send-btn,
-#csg-shell-send {
-  background: var(--primary, #e23a3a) !important;
-  background-color: var(--primary, #e23a3a) !important;
-  color: #ffffff !important;
+.surface-composer-card #csg-shell-send.csg-send-btn:not([data-empty="1"]),
+body[data-agy-theme] #csg-shell-send.csg-send-btn:not([data-empty="1"]),
+#csg-shell-send:not([data-empty="1"]) {
+  background: var(--primary, #e23a3a);
+  background-color: var(--primary, #e23a3a);
+  color: #ffffff;
 }
 
 .surface-composer-card #csg-shell-send[data-empty="1"],

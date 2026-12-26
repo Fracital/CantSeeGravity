@@ -3287,9 +3287,9 @@ export class CsgChatBarSwitchersController {
     menu.dataset.composerSwitcherMenu = kind;
     menu.style.position = "fixed";
     menu.style.zIndex = "9999";
-    menu.style.background = "color-mix(in srgb, var(--agy-theme-bg, var(--card, #131317)) 84%, transparent)";
-    menu.style.backdropFilter = "blur(20px) saturate(1.4)";
-    menu.style.webkitBackdropFilter = "blur(20px) saturate(1.4)";
+    menu.style.background = "var(--popover, var(--agy-theme-card, var(--card, #131317)))";
+    menu.style.backdropFilter = "none";
+    menu.style.webkitBackdropFilter = "none";
     return menu;
   }
 
@@ -3627,9 +3627,9 @@ export class CsgChatBarSwitchersController {
     flyout.style.position = "fixed";
     flyout.style.zIndex = "10000";
     flyout.style.minWidth = "150px";
-    flyout.style.background = "color-mix(in srgb, var(--agy-theme-bg, var(--card, #131317)) 88%, transparent)";
-    flyout.style.backdropFilter = "blur(20px) saturate(1.4)";
-    flyout.style.webkitBackdropFilter = "blur(20px) saturate(1.4)";
+    flyout.style.background = "var(--popover, var(--agy-theme-card, var(--card, #131317)))";
+    flyout.style.backdropFilter = "none";
+    flyout.style.webkitBackdropFilter = "none";
 
     const hdr = document.createElement("div");
     hdr.className = "text-xs px-2 pb-1 text-muted-foreground font-medium select-none";
