@@ -284,10 +284,13 @@
 }
 
 .csg-family-icon svg,
-svg.agy-model-logo {
+svg.agy-model-logo,
+.csg-family-icon img,
+img.agy-model-logo {
   width: 14px;
   height: 14px;
   display: block;
+  object-fit: contain;
 }
 
 /* Verbatim family logo color classes (parity/css/stylesheets/live.css:1503-1525) */
@@ -632,9 +635,12 @@ svg.agy-model-logo {
 .csg-modelpop-live .csg-family-icon,
 .csg-modelpop-live .agy-model-logo,
 .csg-modelpop-live .csg-family-icon svg,
-.csg-modelpop-live svg.agy-model-logo {
+.csg-modelpop-live svg.agy-model-logo,
+.csg-modelpop-live .csg-family-icon img,
+.csg-modelpop-live img.agy-model-logo {
   width: 16px;
   height: 16px;
+  object-fit: contain;
 }
 
 .csg-model-group-count {

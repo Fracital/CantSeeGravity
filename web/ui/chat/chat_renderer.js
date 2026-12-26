@@ -2077,6 +2077,34 @@ export class ChatSurfaceController {
     this.streaming = false;
     this.scrollerEl = null;
     this.scrollBtnEl = null;
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      this._onMenuAction = (ev) => {
+        const d = ev && ev.detail;
+        if (!d || typeof d.action !== "string" || !d.action.startsWith("chat:")) return;
+        const chat = this.activeChat;
+        if (!chat || (d.conversationId && d.conversationId !== chat.conversation_id)) return;
+        const idx = typeof d.turnIndex === "number"
+          ? d.turnIndex
+          : (typeof d.stepIndex === "number"
+              ? (chat.turns || []).findIndex((t) => t.step_index === d.stepIndex)
+              : -1);
+        if (d.action === "chat:fork_step" && idx >= 0) {
+          this.forkFromTurn(idx);
+        } else if (d.action === "chat:revert_step" && idx >= 0) {
+          this.revertToTurn(idx);
+        } else if (d.action === "chat:retry_step" && idx >= 0) {
+          const prevUser = (chat.turns || []).slice(0, idx + 1).reverse().find((t) => t.role === "user");
+          if (prevUser && prevUser.content) this.sendMessage(prevUser.content);
+        } else if (d.action === "chat:quote_reply" && d.text) {
+          this.emitAction("csg:chat:quote", {
+            conversationId: chat.conversation_id,
+            stepIndex: d.stepIndex,
+            text: String(d.text)
+          });
+        }
+      };
+      window.addEventListener("csg:menu-action", this._onMenuAction);
+    }
     this.render();
   }
 
@@ -2357,16 +2385,40 @@ export class ChatSurfaceController {
   }
 
   openContextMenu(ev, detail, items) {
-    ev.preventDefault();
-    ev.stopPropagation();
     this.closeContextMenu();
+    const ctxMenus = typeof window !== "undefined"
+      ? (window.CsgContextMenus || window.CSGContextMenus || null)
+      : null;
+    const targetKind = detail && detail.targetKind ? String(detail.targetKind) : "";
+    const verbatimMenuId = targetKind === "chat-message"
+      ? "chat_message_context_menu"
+      : targetKind === "tool-call-card"
+        ? "tool_call_card_context_menu"
+        : targetKind === "artifact-card"
+          ? "file_link_context_menu"
+          : "";
+    if (ctxMenus && typeof ctxMenus.open === "function" && verbatimMenuId) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const opened = ctxMenus.open(verbatimMenuId, ev.clientX, ev.clientY, detail || {});
+      if (opened) return;
+    }
     if (typeof window !== "undefined" && typeof CustomEvent === "function") {
       const evt = new CustomEvent("csg:contextmenu", {
         detail: { ...detail, x: ev.clientX, y: ev.clientY, items: items.map((it) => it.id || it.label) },
         cancelable: true
       });
-      if (!window.dispatchEvent(evt)) return; /* handled by ctx-chat */
+      if (!window.dispatchEvent(evt)) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        return; /* handled by ctx-chat */
+      }
     }
+    /* If no external handler claimed it and this is a chat-message with no CsgContextMenus
+     * global yet, let the event bubble if a delegated contextmenu listener can serve it;
+     * otherwise render the minimal standalone fallback. */
+    ev.preventDefault();
+    ev.stopPropagation();
     const menu = document.createElement("div");
     menu.className = "csg-ctx-menu";
     menu.setAttribute("role", "menu");
@@ -2440,6 +2492,10 @@ export class ChatSurfaceController {
       art.className = turn.role === "user" ? "csg-msg csg-msg-user" : "csg-msg csg-msg-assistant";
       art.dataset.stepIndex = String(turn.step_index);
       art.addEventListener("contextmenu", (ev) => {
+        const tgt = ev && ev.target && typeof ev.target.closest === "function" ? ev.target : null;
+        if (tgt && tgt.closest("[data-ctx-target], a.csg-file-link, a[data-file-uri], a[href^='file://'], a[href^='http://'], a[href^='https://'], table, .csg-tool-group-collapsible, [data-tool-call], img.csg-att-thumb, img[data-media]")) {
+          return; /* let context_menus.js handle nested specialized targets */
+        }
         const copyText = turn.content || "";
         const items = [
           { id: "copy-message", label: "Copy message", action: () => { if (navigator.clipboard) navigator.clipboard.writeText(copyText).catch(() => {}); } },
@@ -2447,7 +2503,15 @@ export class ChatSurfaceController {
           { separator: true },
           { id: "revert-turn", label: "Revert to this step", action: () => this.revertToTurn(idx) }
         ];
-        this.openContextMenu(ev, { targetKind: "chat-message", role: turn.role, conversationId: chat.conversation_id, stepIndex: turn.step_index, text: copyText }, items);
+        this.openContextMenu(ev, {
+          targetKind: "chat-message",
+          role: turn.role,
+          conversationId: chat.conversation_id,
+          stepIndex: turn.step_index,
+          turnIndex: idx,
+          text: copyText,
+          targetText: copyText.slice(0, 120)
+        }, items);
       });
 
       if (turn.role === "user") {

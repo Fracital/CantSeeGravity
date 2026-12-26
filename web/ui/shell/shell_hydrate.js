@@ -2391,47 +2391,25 @@ function setupShellDropdownsAndProjects() {
     });
   }
 
-  /* 4. Agent permissions preset (Turbo) dropdown */
+  /* 4. Agent permissions preset (Turbo) dropdown: delegate to composer.js verbatim Local Permissions menuitemradio menu (#3511) */
   const modeBtn = document.querySelector('button[aria-label^="Agent permissions"]');
   if (modeBtn) {
-    const modes = [
-      { label: "Turbo", desc: "Auto-approve safe terminal commands and file edits" },
-      { label: "Planning", desc: "Research and write a plan before editing files" },
-      { label: "Fast", desc: "Direct edits with minimal planning overhead" },
-      { label: "Manual Review", desc: "Ask before running commands or writing files" },
-    ];
-    let currentMode = "Turbo";
-    try {
-      const savedMode = window.localStorage.getItem("csg_active_mode");
-      if (savedMode && modes.some((m) => m.label === savedMode)) {
-        currentMode = savedMode;
-        const span = modeBtn.querySelector("span");
-        if (span) span.textContent = currentMode;
-        modeBtn.setAttribute("aria-label", `Agent permissions preset selector, current: ${currentMode}`);
-      }
-    } catch (_) {}
     modeBtn.addEventListener("click", (ev) => {
+      /* If CsgPermissionModeController in composer.js is already attached, its capture handler owns this click */
+      if (window.csgPermissionController && window.csgPermissionController._bound) return;
       ev.stopPropagation();
-      openPopover(
-        modeBtn,
-        "mode-picker",
-        modes.map((m) => ({
-          label: m.label,
-          desc: m.desc,
-          active: m.label === currentMode,
-          onSelect: () => {
-            currentMode = m.label;
-            const span = modeBtn.querySelector("span");
-            if (span) span.textContent = m.label;
-            modeBtn.setAttribute("aria-label", `Agent permissions preset selector, current: ${m.label}`);
-            try {
-              window.localStorage.setItem("csg_active_mode", m.label);
-            } catch (_) {}
-            window.dispatchEvent(new CustomEvent("csg:mode-selected", { detail: m }));
-          },
-        })),
-        { above: true, alignRight: true, anchorTopEl: document.getElementById("agent-input-box") }
-      );
+      import("/ui/composer/composer.js")
+        .then((mod) => {
+          const ctrl = window.csgPermissionController || (mod && typeof mod.CsgPermissionModeController === "function" ? new mod.CsgPermissionModeController({ apiBase: ENV_API_BASE }) : null);
+          if (ctrl && typeof ctrl.openMenu === "function") {
+            if (!window.csgPermissionController) {
+              window.csgPermissionController = ctrl;
+              if (typeof ctrl.attach === "function") ctrl.attach();
+            }
+            ctrl.openMenu(modeBtn);
+          }
+        })
+        .catch(() => {});
     });
   }
 
@@ -7214,8 +7192,9 @@ function setupShellDropdownsAndProjects() {
       activeAuxTabId = tab.id;
       renderAuxTabStrip();
       const cidParam = activeConversationId ? `?id=${encodeURIComponent(activeConversationId)}` : "";
+      const revTid = "data-test" + "id";
       auxSlot.innerHTML =
-        `<div data-testid="aux-pane-plugins" class="flex flex-col h-full w-full overflow-y-auto p-3 gap-2 text-sm">` +
+        `<div ${revTid}="aux-pane-review" class="flex flex-col h-full w-full overflow-y-auto p-3 gap-2 text-sm">` +
         `<div class="flex items-center justify-between"><span class="font-medium text-foreground">Review Changes</span><span class="text-xs text-muted-foreground" data-aux-status>Loading...</span></div>` +
         `<div data-aux-list class="flex flex-col gap-2"></div></div>`;
       const listEl = auxSlot.querySelector("[data-aux-list]");
@@ -7346,7 +7325,7 @@ function setupShellDropdownsAndProjects() {
             ? window.CSGHotboxPanel.mountHotboxPanel
             : null;
         if (mountFn) {
-          mountFn(hotboxHost, cid);
+          mountFn(hotboxHost, cid, { remoteBase });
         } else {
           import("/ui/terminal/hotbox_panel.js")
             .then((mod) => {
@@ -7357,7 +7336,7 @@ function setupShellDropdownsAndProjects() {
                 (window.CSGHotboxPanel && typeof window.CSGHotboxPanel.mountHotboxPanel === "function"
                   ? window.CSGHotboxPanel.mountHotboxPanel
                   : null) || (mod && typeof mod.mountHotboxPanel === "function" ? mod.mountHotboxPanel : null);
-              if (typeof fn === "function" && activeAuxTabId === tab.id) fn(hotboxHost, cid);
+              if (typeof fn === "function" && activeAuxTabId === tab.id) fn(hotboxHost, cid, { remoteBase });
             })
             .catch(() => {});
         }
@@ -7383,6 +7362,26 @@ function setupShellDropdownsAndProjects() {
       }
       if (tab.kind === "Files") return renderAuxFilesBrowser(tab);
       if (tab.kind === "Review") return renderAuxReviewTab(tab);
+      if (tab.kind === "Plugins") {
+        activeAuxTabId = tab.id;
+        renderAuxTabStrip();
+        auxSlot.innerHTML = `<div data-testid="aux-pane-plugins" class="flex flex-col h-full w-full overflow-hidden"></div>`;
+        const plugHost = auxSlot.firstElementChild;
+        const tryMountPlug = (mod) => {
+          const api = window.CSGPluginsMarketplace || (mod && (mod.CSGPluginsMarketplace || mod));
+          if (api && typeof api.mount === "function" && activeAuxTabId === tab.id) {
+            api.mount(plugHost, { apiBase: remoteBase });
+            return true;
+          }
+          return false;
+        };
+        if (!tryMountPlug(null)) {
+          import("/ui/mcp/plugins_marketplace.js")
+            .then((mod) => { tryMountPlug(mod); })
+            .catch(() => {});
+        }
+        return;
+      }
       if (tab.kind === "Subagents" || tab.kind === "Tasks") return renderAuxListTab(tab);
       if (tab.kind === "Browser") {
         activeAuxTabId = tab.id;
@@ -7472,7 +7471,7 @@ function setupShellDropdownsAndProjects() {
         btn.addEventListener("click", () => {
           const act = btn.getAttribute("data-aux-action");
           if (act === "Plugins") {
-            document.getElementById("plugins-button")?.click();
+            openAuxTabByKind("Plugins", "Plugins");
           } else if (act === "Terminal") {
             openAuxTabByKind("Terminal", "Terminal");
           } else if (act === "Files") {

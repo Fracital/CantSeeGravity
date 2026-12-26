@@ -401,7 +401,7 @@
       const paused = p.paused === true || p.inPool === false || p.in_pool === false || statusStr === "off" || statusStr === "paused";
       const suspended = p.suspended === true || statusStr === "suspended";
       agyRows.push({
-        brand: p.brand || "Gemini",
+        brand: p.email || p.label || p.brand || "Gemini",
         plan: p.plan || p.tier || "",
         active: Boolean(p.active && !paused),
         paused,
@@ -473,8 +473,18 @@
             suspended,
             statusTag: !paused && !suspended && pr.tag ? pr.tag : "",
             cooldownUntilMs: Number(pr.cooldownUntilMs || pr.cooldown_until_ms || 0),
-            h5: u.fiveHour || u.five_hour || u.h5 || u.daily || null,
-            wk: u.weekly || u.wk || u.wallet || null
+            h5: u.fiveHour !== undefined && u.fiveHour !== null
+              ? u.fiveHour
+              : (u.five_hour !== undefined && u.five_hour !== null
+                ? u.five_hour
+                : (u.h5 !== undefined && u.h5 !== null
+                  ? u.h5
+                  : (u.daily !== undefined && u.daily !== null ? u.daily : null))),
+            wk: u.weekly !== undefined && u.weekly !== null
+              ? u.weekly
+              : (u.wk !== undefined && u.wk !== null
+                ? u.wk
+                : (u.wallet !== undefined && u.wallet !== null ? u.wallet : null))
           });
         }
       }

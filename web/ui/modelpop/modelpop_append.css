@@ -136,13 +136,16 @@
 .csg-modelpop-live .csg-family-icon,
 .csg-modelpop-live .agy-model-logo,
 .csg-modelpop-live .csg-family-icon svg,
-.csg-modelpop-live svg.agy-model-logo {
+.csg-modelpop-live svg.agy-model-logo,
+.csg-modelpop-live .csg-family-icon img,
+.csg-modelpop-live img.agy-model-logo {
   width: 16px;
   height: 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  object-fit: contain;
 }
 
 .csg-modelpop-live .csg-model-sep {

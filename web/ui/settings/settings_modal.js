@@ -470,7 +470,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
             <div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
               <div class="min-w-0 flex-1 flex flex-col gap-0.5">
                 <div class="text-sm font-medium text-foreground">${name} <span class="text-xs text-muted-foreground">(${st})</span></div>
-                <div class="text-xs text-muted-foreground">${url || "Same-origin /api/mcp/holywisp/call"}</div>
+                <div class="text-xs text-muted-foreground">${url || "Managed holyWisp environment"}</div>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
                 <button type="button" class="csg-select-pill" data-hw-env-action="hw_env_start_dev" data-hw-env-name="${name}">Start Dev</button>
@@ -480,7 +480,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
             </div>`;
         }).join("")
       : `<div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
-           <div class="text-xs text-muted-foreground">${escHtml(state.holywispEnvStatus || "Click Refresh to query /api/mcp/holywisp/call (hw_env_list).")}</div>
+           <div class="text-xs text-muted-foreground">${escHtml(state.holywispEnvStatus || "Click Refresh to load active holyWisp environments.")}</div>
          </div>`;
 
     return `
@@ -490,7 +490,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         <button type="button" class="csg-select-pill" data-hw-env-action="hw_env_list">Refresh</button>
       </div>
       <div id="csg-pane-subtitle" style="font-size:13px;color:var(--muted-foreground);margin-bottom:24px;">${pane.subtitle}</div>
-      <h3 style="font-size:14px;font-weight:500;margin:0 0 8px 0;">holyWisp Environments (MCP /api/mcp/holywisp/)</h3>
+      <h3 style="font-size:14px;font-weight:500;margin:0 0 8px 0;">holyWisp Environments</h3>
       <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border" style="margin-bottom:20px;">
         <div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
           <input type="text" placeholder="New environment name..." value="${escHtml(state.holywispNewEnvName)}" data-hw-env-input="1"

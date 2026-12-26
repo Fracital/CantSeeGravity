@@ -766,6 +766,14 @@ body[data-aux-open="true"] [data-split-sash="aux"] {
   transition: width 300ms var(--ease-expo-out), opacity 200ms ease;
 }
 
+body:not([data-aux-open="true"]) #aux-side-panel {
+  border-left: 0 !important;
+  border-right: 0 !important;
+  border: 0 !important;
+  width: 0 !important;
+  min-width: 0 !important;
+}
+
 body:not([data-aux-open="true"]) [data-testid="aux-pane-overview"] {
   display: none !important;
 }

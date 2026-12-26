@@ -1279,7 +1279,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 85,
+        "js_listener_count": 86,
         "matched": 13
       },
       "token_diff": {
@@ -2008,7 +2008,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 65,
+        "js_listener_count": 66,
         "matched": 14
       },
       "token_diff": {
@@ -5804,7 +5804,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 19,
+        "js_listener_count": 20,
         "matched": 52
       },
       "token_diff": {
@@ -8257,31 +8257,77 @@
       },
       "geometry_diff": {
         "matched_nodes": 140,
-        "worst_delta": 0.42,
+        "worst_delta": 1,
         "worst_node": {
-          "dom_id": "model-selector-trigger-label",
-          "c_loc": "src/uikit/shell/csg_uikit_shell.c:745",
+          "dom_id": "aux-side-panel",
+          "c_loc": "src/uikit/shell/csg_uikit_shell.c:155",
           "c_rect": [
-            720.5,
-            931.7,
-            73.08,
-            8.59
+            1829,
+            36,
+            1,
+            947
           ],
           "js_rect": [
-            720.5,
-            931.7,
-            72.66,
-            8.59
+            1829,
+            36,
+            0,
+            947
           ],
           "delta": [
             0,
             0,
-            -0.42,
+            -1,
             0
           ],
-          "max_delta": 0.42
+          "max_delta": 1
         },
         "top_deltas": [
+          {
+            "dom_id": "aux-side-panel",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:155",
+            "c_rect": [
+              1829,
+              36,
+              1,
+              947
+            ],
+            "js_rect": [
+              1829,
+              36,
+              0,
+              947
+            ],
+            "delta": [
+              0,
+              0,
+              -1,
+              0
+            ],
+            "max_delta": 1
+          },
+          {
+            "dom_id": "csg-slot-aux",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:470",
+            "c_rect": [
+              1830,
+              36,
+              0,
+              939
+            ],
+            "js_rect": [
+              1829,
+              36,
+              0,
+              939
+            ],
+            "delta": [
+              -1,
+              0,
+              0,
+              0
+            ],
+            "max_delta": 1
+          },
           {
             "dom_id": "model-selector-trigger-label",
             "c_loc": "src/uikit/shell/csg_uikit_shell.c:745",
@@ -8400,52 +8446,6 @@
           {
             "dom_id": "agy-shell",
             "c_loc": "src/uikit/shell/csg_uikit_shell.c:30",
-            "c_rect": [
-              0,
-              36,
-              1829,
-              947
-            ],
-            "js_rect": [
-              0,
-              36,
-              1829,
-              947
-            ],
-            "delta": [
-              0,
-              0,
-              0,
-              0
-            ],
-            "max_delta": 0
-          },
-          {
-            "dom_id": "agy-inset-shell",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:35",
-            "c_rect": [
-              0,
-              36,
-              1829,
-              947
-            ],
-            "js_rect": [
-              0,
-              36,
-              1829,
-              947
-            ],
-            "delta": [
-              0,
-              0,
-              0,
-              0
-            ],
-            "max_delta": 0
-          },
-          {
-            "dom_id": "sidebar-split",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:40",
             "c_rect": [
               0,
               36,

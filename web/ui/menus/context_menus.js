@@ -122,6 +122,68 @@ export const TABSTRIP_CONTEXT_MENU = Object.freeze({
   ])
 });
 
+export const TABSTRIP_GROUP_COLORS = Object.freeze([
+  Object.freeze({ id: "blue", hex: "#4285f4" }),
+  Object.freeze({ id: "pink", hex: "#f43f5e" }),
+  Object.freeze({ id: "green", hex: "#34a853" }),
+  Object.freeze({ id: "amber", hex: "#fbbc04" }),
+  Object.freeze({ id: "purple", hex: "#a855f7" }),
+  Object.freeze({ id: "cyan", hex: "#06b6d4" }),
+  Object.freeze({ id: "orange", hex: "#fb923c" }),
+  Object.freeze({ id: "teal", hex: "#14b8a6" })
+]);
+
+export const TABSTRIP_BAR_CONTEXT_MENU = Object.freeze({
+  id: "tabstrip_bar_context_menu",
+  title: "Tab Bar Options",
+  targetAttr: "tabstrip-bar",
+  role: "menu",
+  testid: POPUP_TESTID,
+  cls: CLS_CTX_PANEL + " agy-ctx-menu",
+  itemCls: CLS_DROPDOWN_ITEM,
+  submenuTriggerCls: CLS_DROPDOWN_SUBMENU_TRIGGER,
+  sepCls: "h-px bg-border my-1 -mx-1",
+  dropdownStyle: true,
+  panelRect: Object.freeze({ x: 0, y: 36, w: 268, h: 332 }),
+  zIndex: MENU_Z_INDEX,
+  items: Object.freeze([
+    { id: "bar_show_tabs", kind: "checkbox", role: "menuitemcheckbox", label: "Show Browser Tabs", checked: true, action: "tabbar:toggle_tabs", eventId: 1590 },
+    { id: "bar_tabs_top", kind: "checkbox", role: "menuitemcheckbox", label: "Tabs on Top", checked: true, action: "tabbar:tabs_top", eventId: 1591 },
+    { id: "bar_tabs_bottom", kind: "checkbox", role: "menuitemcheckbox", label: "Tabs on Bottom", checked: false, action: "tabbar:tabs_bottom", eventId: 1592 },
+    { id: "bar_sep_1", kind: "separator" },
+    { id: "bar_show_sidebar", kind: "checkbox", role: "menuitemcheckbox", label: "Show Sidebar", checked: true, action: "tabbar:toggle_sidebar", eventId: 1593 },
+    { id: "bar_sidebar_left", kind: "checkbox", role: "menuitemcheckbox", label: "Sidebar Left", checked: true, action: "tabbar:sidebar_left", eventId: 1594 },
+    { id: "bar_sidebar_right", kind: "checkbox", role: "menuitemcheckbox", label: "Sidebar Right", checked: false, action: "tabbar:sidebar_right", eventId: 1595 },
+    { id: "bar_sep_2", kind: "separator" },
+    { id: "tab_open_all_split", kind: "action", label: "Open All Pinned in Split View (0)", iconId: "split_pane", action: "tab:open_all_split", eventId: 1554 },
+    { id: "tab_open_all_monitors", kind: "action", label: "Open All Pinned Across 2 Monitors (0)", iconId: "open_new_tab", action: "tab:open_all_monitors", eventId: 1555 },
+    { id: "tab_move_active_first", kind: "checkbox", role: "menuitemcheckbox", label: "Move Active Session First on Type", checked: false, action: "tab:toggle_move_active_first", eventId: 1556 },
+    { id: "bar_mm_bridge", kind: "checkbox", role: "menuitemcheckbox", label: "Multi-Monitor Bridge", checked: false, action: "tabbar:toggle_multimonitor", eventId: 1596 },
+    { id: "bar_mm_settings", kind: "action", label: "Multi-Monitor Settings", action: "tabbar:open_multimonitor_settings", eventId: 1597 }
+  ])
+});
+
+export const TABSTRIP_GROUP_CONTEXT_MENU = Object.freeze({
+  id: "tabstrip_group_context_menu",
+  title: "Folder Group Actions",
+  targetAttr: "tabstrip-group",
+  role: "menu",
+  testid: POPUP_TESTID,
+  cls: CLS_CTX_PANEL + " agy-ctx-menu",
+  itemCls: CLS_DROPDOWN_ITEM,
+  submenuTriggerCls: CLS_DROPDOWN_SUBMENU_TRIGGER,
+  sepCls: "h-px bg-border my-1 -mx-1",
+  dropdownStyle: true,
+  panelRect: Object.freeze({ x: 0, y: 36, w: 204, h: 132 }),
+  zIndex: MENU_Z_INDEX,
+  items: Object.freeze([
+    { id: "grp_toggle_collapse", kind: "action", label: "Collapse", action: "group:toggle_collapse", eventId: 1598 },
+    { id: "grp_swatches", kind: "swatches", action: "group:set_color" },
+    { id: "grp_rename", kind: "action", label: "Rename Group", action: "group:rename", eventId: 1599 },
+    { id: "grp_ungroup_all", kind: "action", label: "Ungroup All", action: "group:ungroup_all", eventId: 1600 }
+  ])
+});
+
 export const FILE_LINK_CONTEXT_MENU = Object.freeze({
   id: "file_link_context_menu",
   title: "File Link Actions",
@@ -585,6 +647,8 @@ export const WSL_DISTROS_SUBMENU = Object.freeze({
 const EXTRA_CONTEXT_MENUS = Object.freeze([
   CONVERSATION_CONTEXT_MENU,
   TABSTRIP_CONTEXT_MENU,
+  TABSTRIP_BAR_CONTEXT_MENU,
+  TABSTRIP_GROUP_CONTEXT_MENU,
   TABSTRIP_FOLDER_GROUPS_SUBMENU,
   FILE_LINK_CONTEXT_MENU,
   FILES_CONTEXT_MENU,
@@ -712,6 +776,29 @@ export function executeMenuAction(action, detail = {}) {
     }
   } else if (action === "tab:toggle_move_active_first") {
     toggleMoveActiveFirstOnType();
+  } else if (action === "tabbar:toggle_sidebar") {
+    if (typeof document !== "undefined") {
+      (document.getElementById("toggle-left-sidebar") || document.getElementById("sidebar-toggle"))?.click();
+    }
+  } else if (action === "tabbar:tabs_top" || action === "tabbar:tabs_bottom") {
+    if (typeof document !== "undefined") {
+      const pos = action === "tabbar:tabs_bottom" ? "bottom" : "top";
+      const strip = document.getElementById("agy-browser-tabstrip");
+      if (strip) { strip.hidden = false; strip.setAttribute("data-position", pos); }
+    }
+  } else if (action === "tabbar:toggle_tabs") {
+    if (typeof document !== "undefined") {
+      const strip = document.getElementById("agy-browser-tabstrip");
+      if (strip) strip.hidden = !strip.hidden;
+    }
+  } else if (action === "tabbar:sidebar_left" || action === "tabbar:sidebar_right") {
+    if (typeof document !== "undefined") {
+      document.body.setAttribute("data-sidebar-position", action === "tabbar:sidebar_right" ? "right" : "left");
+    }
+  } else if (action === "tabbar:open_multimonitor_settings") {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { pane: "appearance" } }));
+    }
   } else if (action === "conv:toggle_pin" || action === "tab:toggle_pin") {
     if (cid) {
       const nextPinned = detail.pinned === undefined ? false : !detail.pinned;
@@ -868,8 +955,8 @@ function buildVerbatimMenuPopup(def, opts = {}) {
     }
   };
 
-  const pinnedCount = def.id === "tabstrip_context_menu" ? getPinnedTabCount() : 0;
-  const moveFirstEnabled = def.id === "tabstrip_context_menu" ? getMoveActiveFirstOnType() : false;
+  const pinnedCount = (def.id === "tabstrip_context_menu" || def.id === "tabstrip_bar_context_menu") ? getPinnedTabCount() : 0;
+  const moveFirstEnabled = (def.id === "tabstrip_context_menu" || def.id === "tabstrip_bar_context_menu") ? getMoveActiveFirstOnType() : false;
   const focusableItems = [];
   const setHighlighted = (targetRow) => {
     for (const el of focusableItems) {
@@ -898,6 +985,36 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       continue;
     }
 
+    if (item.kind === "swatches") {
+      const swatchRow = document.createElement("div");
+      swatchRow.className = "agy-ctx-swatches";
+      const activeColor = String(contextDetail.groupColor || "").toLowerCase();
+      for (const c of TABSTRIP_GROUP_COLORS) {
+        const sw = document.createElement("button");
+        sw.type = "button";
+        sw.className = "agy-ctx-swatch";
+        sw.style.backgroundColor = c.hex;
+        sw.dataset.color = c.id;
+        sw.dataset.active = c.id === activeColor ? "1" : "0";
+        sw.title = c.id;
+        sw.setAttribute("aria-label", `Color ${c.id}`);
+        sw.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          executeMenuAction(item.action || "group:set_color", {
+            menuId: def.id,
+            itemId: item.id,
+            color: c.id,
+            hex: c.hex,
+            ...contextDetail
+          });
+          onClose();
+        });
+        swatchRow.appendChild(sw);
+      }
+      popup.appendChild(swatchRow);
+      continue;
+    }
+
     if (item.id === "conv_stop" && contextDetail.running === false) {
       continue;
     }
@@ -910,8 +1027,10 @@ function buildVerbatimMenuPopup(def, opts = {}) {
     } else if (item.id === "conv_mark_read" || item.id === "tb_mark_read") {
       if (contextDetail.unread === true) resolvedLabel = "Mark Read";
       else if (contextDetail.unread === false) resolvedLabel = "Mark Unread";
+    } else if (item.id === "grp_toggle_collapse") {
+      resolvedLabel = contextDetail.groupCollapsed ? "Expand" : "Collapse";
     }
-    if (def.id === "tabstrip_context_menu") {
+    if (def.id === "tabstrip_context_menu" || def.id === "tabstrip_bar_context_menu") {
       if ((item.id === "tab_open_all_split" || item.id === "tab_open_all_monitors") && pinnedCount < 2) {
         continue;
       }
@@ -922,6 +1041,19 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       } else if (item.id === "tab_move_active_first") {
         resolvedChecked = moveFirstEnabled;
       }
+    }
+    if (def.id === "tabstrip_bar_context_menu") {
+      const tabPos = contextDetail.tabBarPosition || "top";
+      const tabEnabled = contextDetail.tabBarEnabled !== false;
+      const sbVis = contextDetail.sidebarVisible !== false;
+      const sbPos = contextDetail.sidebarPosition || "left";
+      if (item.id === "bar_show_tabs") resolvedChecked = tabEnabled;
+      else if (item.id === "bar_tabs_top") resolvedChecked = tabEnabled && tabPos === "top";
+      else if (item.id === "bar_tabs_bottom") resolvedChecked = tabEnabled && tabPos === "bottom";
+      else if (item.id === "bar_show_sidebar") resolvedChecked = sbVis;
+      else if (item.id === "bar_sidebar_left") resolvedChecked = sbVis && sbPos === "left";
+      else if (item.id === "bar_sidebar_right") resolvedChecked = sbVis && sbPos === "right";
+      else if (item.id === "bar_mm_bridge") resolvedChecked = !!contextDetail.multiMonitorActive;
     }
 
     const isCheckbox = item.kind === "checkbox" || item.role === "menuitemcheckbox";
@@ -1268,6 +1400,12 @@ function resolveContextMenuForElement(el) {
     if (cur.classList.contains("agy-tab") && cur.closest("#agy-browser-tabstrip")) {
       return { def: TABSTRIP_CONTEXT_MENU, host: cur };
     }
+    if ((cur.classList.contains("agy-tab-group-pill") || cur.classList.contains("agy-tab-group") || cur.hasAttribute("data-group-id")) && cur.closest("#agy-browser-tabstrip")) {
+      return { def: TABSTRIP_GROUP_CONTEXT_MENU, host: cur };
+    }
+    if (cur.id === "agy-browser-tabstrip" || cur.classList.contains("agy-tabstrip-tabs")) {
+      return { def: TABSTRIP_BAR_CONTEXT_MENU, host: cur };
+    }
     if (cur.hasAttribute("data-project-row") || (cur.tagName === "BUTTON" && cur.closest("#csg-projects-list"))) {
       return { def: findContextMenuById("project_row_context_menu"), host: cur };
     }
@@ -1358,6 +1496,15 @@ export function bindContextMenus(rootEl = document.body) {
     const running = runningAttr === "true" || runningAttr === "1" || !!resolved.host.querySelector(`[${TESTID_ATTR}='status-loading-spinner'], .agy-row-running`);
     const unreadAttr = resolved.host.getAttribute("data-unread");
     const unread = unreadAttr === "true" || unreadAttr === "1" || !!resolved.host.querySelector(`[${TESTID_ATTR}='status-unread-dot']`);
+    const groupId = resolved.host.getAttribute("data-group-id") || "";
+    const groupColor = resolved.host.getAttribute("data-group-color") || "";
+    const groupCollapsed = resolved.host.getAttribute("data-collapsed") === "1" || resolved.host.getAttribute("data-collapsed") === "true";
+    const sidebarEl = document.getElementById("sidebar-pane");
+    const sidebarVisible = sidebarEl ? !sidebarEl.hidden && sidebarEl.getBoundingClientRect().width > 10 : true;
+    const tabstripEl = document.getElementById("agy-browser-tabstrip");
+    const tabBarEnabled = tabstripEl ? !tabstripEl.hidden : true;
+    const tabBarPosition = tabstripEl?.getAttribute("data-position") === "bottom" ? "bottom" : "top";
+    const sidebarPosition = document.body.getAttribute("data-sidebar-position") === "right" ? "right" : "left";
     open(resolved.def, ev.clientX, ev.clientY, {
       text: targetText,
       targetText: targetText.slice(0, 120),
@@ -1368,6 +1515,13 @@ export function bindContextMenus(rootEl = document.body) {
       pinned,
       running,
       unread,
+      groupId,
+      groupColor,
+      groupCollapsed,
+      tabBarEnabled,
+      tabBarPosition,
+      sidebarVisible,
+      sidebarPosition,
       ...fileInfo
     });
   });
@@ -1392,6 +1546,9 @@ export function bindContextMenus(rootEl = document.body) {
       CONTEXT_MENU_REGISTRY,
       CONVERSATION_CONTEXT_MENU,
       TABSTRIP_CONTEXT_MENU,
+      TABSTRIP_BAR_CONTEXT_MENU,
+      TABSTRIP_GROUP_CONTEXT_MENU,
+      TABSTRIP_GROUP_COLORS,
       TABSTRIP_FOLDER_GROUPS_SUBMENU,
       FILE_LINK_CONTEXT_MENU,
       FILES_CONTEXT_MENU,

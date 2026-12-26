@@ -1337,14 +1337,15 @@ export class CsgComposerPalette {
         "Content-Type": "application/json",
         "X-CSG-CSRF": "1"
       };
-      let res = await fetch(`${this.apiBase}/api/attachments/upload`, {
+      const uploadBase = this.apiBase || "https://cantseegravity.env.int.eli.gift";
+      let res = await fetch(`${uploadBase}/api/attachments/upload`, {
         method: "POST",
         credentials: "include",
         headers,
         body: payloadJson
       });
       if (res.status === 404) {
-        res = await fetch(`${this.apiBase}/api/upload`, {
+        res = await fetch(`${uploadBase}/api/upload`, {
           method: "POST",
           credentials: "include",
           headers,
@@ -1466,6 +1467,46 @@ export class CsgComposerPalette {
     return this.slashCommands;
   }
 
+  _sanitizeMentionText(raw) {
+    if (raw == null) return "";
+    let val = raw;
+    if (typeof val === "string") {
+      const trimmed = val.trim();
+      if ((trimmed.startsWith("[") && trimmed.endsWith("]")) || (trimmed.startsWith("{") && trimmed.endsWith("}"))) {
+        try {
+          val = JSON.parse(trimmed);
+        } catch {}
+      }
+    }
+    const toSafeBasename = (s) => {
+      let str = String(s || "").trim();
+      if (!str) return "";
+      if (str.startsWith("file://")) str = str.slice(7);
+      try { str = decodeURIComponent(str); } catch {}
+      if (str.startsWith("/") || /^[A-Za-z]:[\\/]/.test(str)) {
+        const parts = str.replace(/\\/g, "/").split("/").filter(Boolean);
+        return parts.length ? parts[parts.length - 1] : "";
+      }
+      return str;
+    };
+    if (Array.isArray(val)) {
+      const names = val
+        .map((entry) => {
+          if (typeof entry === "string") return toSafeBasename(entry);
+          if (entry && typeof entry === "object") {
+            return toSafeBasename(entry.name || entry.label || entry.path || entry.uri || "");
+          }
+          return "";
+        })
+        .filter(Boolean);
+      return names.slice(0, 3).join(", ");
+    }
+    if (val && typeof val === "object") {
+      return toSafeBasename(val.name || val.label || val.path || val.uri || "");
+    }
+    return toSafeBasename(val);
+  }
+
   async fetchMentions(q = "") {
     try {
       const url = `${this.apiBase}/api/mentions${q ? `?q=${encodeURIComponent(q)}` : ""}`;
@@ -1473,13 +1514,19 @@ export class CsgComposerPalette {
       if (!res.ok) return this.mentionCache;
       const data = await res.json();
       const rows = Array.isArray(data.mentions) ? data.mentions : (Array.isArray(data) ? data : []);
-      this.mentionCache = rows.map((r) => ({
-        id: r.id || r.name || "",
-        label: r.label || r.title || r.name || r.id || "",
-        kind: r.kind || r.type || "mention",
-        description: r.description || r.workspace || r.path || "",
-        token: r.token || this._formatMentionToken(r)
-      }));
+      this.mentionCache = rows.map((r) => {
+        const rawLabel = r.label || r.title || r.name || r.id || "";
+        const safeLabel = this._sanitizeMentionText(rawLabel) || String(r.id || "");
+        const rawDesc = r.description || r.workspace || r.detail || r.path || "";
+        const safeDesc = this._sanitizeMentionText(rawDesc);
+        return {
+          id: r.id || r.name || "",
+          label: safeLabel,
+          kind: r.kind || r.type || "mention",
+          description: safeDesc === safeLabel ? "" : safeDesc,
+          token: r.token || this._formatMentionToken({ ...r, label: safeLabel })
+        };
+      });
     } catch {}
     return this.mentionCache;
   }
@@ -3397,6 +3444,19 @@ export class CsgChatBarSwitchersController {
   openAddContextPicker(triggerEl) {
     this._ensureHiddenInputs();
     const menu = this._createOverlayShell("add-context", "Add Context");
+    menu.style.width = "160px";
+    menu.style.minWidth = "160px";
+    menu.style.maxWidth = "160px";
+    menu.style.padding = "4px";
+
+    const hdr = document.createElement("div");
+    hdr.className = "text-xs text-muted-foreground font-medium select-none";
+    hdr.setAttribute("role", "presentation");
+    hdr.style.padding = "4px 8px 4px 6px";
+    hdr.style.lineHeight = "16px";
+    hdr.textContent = "Add Context";
+    menu.appendChild(hdr);
+
     const promptEl = document.getElementById("csg-shell-prompt") || document.getElementById("csg-composer-input");
     const insertAndTrigger = (prefix) => {
       this.closePopover();
@@ -3412,19 +3472,18 @@ export class CsgChatBarSwitchersController {
       promptEl.dispatchEvent(new Event("input", { bubbles: true }));
     };
 
+    const driveIconPath = "M260-160q-91 0-155.5-63T40-377q0-78 47-139t123-78q25-92 100-149t170-57q117 0 198.5 81.5T760-520q69 8 114.5 59.5T920-340q0 75-52.5 127.5T740-160H260Zm0-80h480q42 0 71-29t29-71q0-42-29-71t-71-29h-60v-80q0-83-58.5-141.5T480-720q-83 0-141.5 58.5T280-520h-20q-58 0-99 41t-41 99q0 58 41 99t99 41Z";
     const items = [
       {
-        label: "Attach Image / File",
-        desc: "Upload images or files to composer",
-        icon: SWITCHER_ICONS.attach,
+        label: "Files",
+        icon: AGY_TYPEAHEAD_ICON_PATHS.file,
         action: () => {
           this.closePopover();
           if (this.fileInput) this.fileInput.click();
         }
       },
       {
-        label: "Attach Folder",
-        desc: "Add files from a local folder",
+        label: "Folder",
         icon: SWITCHER_ICONS.folder,
         action: () => {
           this.closePopover();
@@ -3432,40 +3491,70 @@ export class CsgChatBarSwitchersController {
         }
       },
       {
-        label: "@ Mention Files & Context",
-        desc: "Search files, projects, conversations",
-        icon: AGY_TYPEAHEAD_ICON_PATHS.file,
+        label: "Mentions",
+        icon: AGY_TYPEAHEAD_ICON_PATHS.symbol,
         action: () => insertAndTrigger("@")
       },
       {
-        label: "Skills & Slash Commands",
-        desc: "Insert / command or skill",
+        label: "Actions",
         icon: AGY_TYPEAHEAD_ICON_PATHS.slash,
         action: () => insertAndTrigger("/")
       },
       {
-        label: "Terminal Output",
-        desc: "Reference active terminal",
-        icon: SWITCHER_ICONS.terminal,
-        action: () => insertAndTrigger("@terminal ")
+        label: "Browser",
+        icon: AGY_TYPEAHEAD_ICON_PATHS.cmd_browser,
+        action: () => insertAndTrigger("/browser ")
       },
       {
-        label: "MCP Resources",
-        desc: "Attach connected MCP resource",
-        icon: AGY_TYPEAHEAD_ICON_PATHS.mcp,
-        action: () => insertAndTrigger("@mcp:")
+        label: "Drive",
+        badge: "Log in",
+        icon: driveIconPath,
+        action: () => {
+          this.closePopover();
+          window.dispatchEvent(new CustomEvent("csg:composer:drive-login"));
+        }
       }
     ];
 
     for (const it of items) {
-      menu.appendChild(this._buildMenuItem({
-        label: it.label,
-        desc: it.desc,
-        iconSvg: createSwitcherIconSvg(it.icon, 14),
-        checked: null,
-        dataAttrs: { contextOption: it.label },
-        onSelect: it.action
-      }));
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.setAttribute("role", "menuitem");
+      btn.className = "flex w-full items-center gap-2 rounded-md text-left text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent outline-none";
+      btn.style.height = "26.6px";
+      btn.style.minHeight = "26.6px";
+      btn.style.padding = "4px 8px 4px 6px";
+      btn.style.fontSize = "13px";
+      btn.style.lineHeight = "18px";
+      btn.style.fontWeight = "400";
+      btn.dataset.contextOption = it.label;
+
+      const iconWrap = document.createElement("span");
+      iconWrap.className = "inline-flex items-center justify-center shrink-0 text-muted-foreground";
+      iconWrap.appendChild(createSwitcherIconSvg(it.icon, 14));
+      btn.appendChild(iconWrap);
+
+      const lbl = document.createElement("span");
+      lbl.className = "truncate";
+      lbl.textContent = it.label;
+      btn.appendChild(lbl);
+
+      if (it.badge) {
+        const badge = document.createElement("span");
+        badge.className = "ml-auto shrink-0";
+        badge.style.color = "#f59e0b";
+        badge.style.fontSize = "12px";
+        badge.style.lineHeight = "16px";
+        badge.textContent = it.badge;
+        btn.appendChild(badge);
+      }
+
+      btn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        it.action();
+      });
+      menu.appendChild(btn);
     }
 
     this._positionPopover(menu, triggerEl);

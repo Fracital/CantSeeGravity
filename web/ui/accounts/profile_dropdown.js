@@ -336,7 +336,7 @@
         left.className = "agy-usage-acct-left";
         const name = document.createElement("span");
         name.className = "agy-usage-acct-name";
-        name.textContent = String(a.brand || "Gemini");
+        name.textContent = String(a.email || a.label || a.brand || "Gemini");
         left.appendChild(name);
         row.appendChild(left);
         row.appendChild(buildFallbackRingCell(a.g_5h != null ? a.g_5h : a.g5h, "Gemini 5h", a.g_5h_reset || a.g5hReset));
@@ -373,8 +373,9 @@
           left.appendChild(tag);
         }
         row.appendChild(left);
-        row.appendChild(buildFallbackRingCell(p.five_hour != null ? p.five_hour : p.fiveHour));
-        row.appendChild(buildFallbackRingCell(p.weekly));
+        const provLabel = String(p.label || p.brand || p.id || "Provider");
+        row.appendChild(buildFallbackRingCell(p.five_hour != null ? p.five_hour : p.fiveHour, provLabel + " 5h", p.five_hour_reset || p.fiveHourReset));
+        row.appendChild(buildFallbackRingCell(p.weekly != null ? p.weekly : p.wk, provLabel + " Weekly", p.weekly_reset || p.weeklyReset));
         matrix.appendChild(row);
       }
     } else if (agyList.length === 0 && legacyQuotas.length > 0) {

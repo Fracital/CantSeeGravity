@@ -77,6 +77,29 @@ body {
   line-height: 1.35;
 }
 
+.agy-ctx-swatches {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 7px;
+}
+
+.agy-ctx-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 110ms ease;
+}
+
+.agy-ctx-swatch:hover,
+.agy-ctx-swatch[data-active="1"] {
+  transform: scale(1.18);
+  border-color: #ffffff;
+}
+
 .agy-overlay [role="separator"],
 #agy-account-menu .agy-m3-divider {
   background-color: var(--border, rgba(255, 255, 255, 0.06));

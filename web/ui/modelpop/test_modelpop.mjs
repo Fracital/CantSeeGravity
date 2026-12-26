@@ -280,7 +280,8 @@ const sepCount = (liveHtml.match(/role="separator"/g) || []).length;
 assert.equal(sepCount, 1, "Live picker must have ONLY ONE divider (right above View Usage)");
 assert.ok(liveHtml.includes('data-agy-new-badge="1"') && liveHtml.includes('<span>New</span><span class="inline-flex h-3 w-3'),
   "Info icon (i) must sit INSIDE the New pill");
-assert.ok(liveHtml.includes("data:image/webp;base64,UklGRjQG"), "Kali rows must use REAL Kali webp icon from agentic-patches live.js");
+assert.ok(liveHtml.includes('<img src="data:image/webp;base64,UklGRjQG') && liveHtml.includes('data-agy-model-logo="kali"'),
+  "Kali rows must emit bare <img data-agy-model-logo=\"kali\" src=\"data:image/webp;base64,...\"> matching real AG live.js:11650");
 assert.ok(!liveHtml.includes("grad_kali_flame"), "Fake orange fire flame must be removed");
 assert.equal(api.BUNDLED_PERSONAS.length, 3);
 assert.ok(api.BUNDLED_PERSONAS.some((p) => p.id === "kali-neon" && p.modelId === "persona:kali-neon@minimax:MiniMax-M4"));
