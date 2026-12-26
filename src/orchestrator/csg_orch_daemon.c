@@ -4013,9 +4013,9 @@ static size_t render_usage_json_uncached(char *out, size_t cap) {
 		if (pv > 0 && pv <= 65535) proxy_port = (uint16_t)pv;
 	}
 
-	static char qsum_buf[65536];
-	static char pstate_buf[65536];
-	static char persona_buf[65536];
+	char qsum_buf[65536];
+	char pstate_buf[65536];
+	char persona_buf[65536];
 	size_t qsum_len = 0u, pstate_len = 0u, persona_len = 0u;
 	bool live_ag = http_local_proxy_req(proxy_port, "POST", "/v1internal:retrieveUserQuotaSummary", "{}",
 	                                    qsum_buf, sizeof(qsum_buf), &qsum_len);
@@ -4231,66 +4231,110 @@ static size_t render_usage_json_uncached(char *out, size_t cap) {
 }
 
 static pthread_mutex_t g_usage_swr_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t  g_usage_swr_cv = PTHREAD_COND_INITIALIZER;
 static char g_usage_swr_cache[32768];
 static size_t g_usage_swr_len = 0u;
-static uint64_t g_usage_swr_ts = 0ULL;
-static bool g_usage_swr_refreshing = false;
-static char g_usage_swr_scratch[32768];
+static uint64_t g_usage_swr_mono_ms = 0ULL;
+static bool g_usage_swr_want_refresh = false;
+static bool g_usage_swr_stop = false;
+static bool g_usage_swr_started = false;
+static pthread_t g_usage_swr_tid;
+
+static uint64_t now_mono_ms(void) {
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (uint64_t)ts.tv_sec * 1000ULL + (uint64_t)(ts.tv_nsec / 1000000L);
+}
 
 static void *usage_swr_refresh_worker(void *arg) {
 	(void)arg;
-	size_t n = render_usage_json_uncached(g_usage_swr_scratch, sizeof(g_usage_swr_scratch));
-	uint64_t now_s = (uint64_t)time(NULL);
-	pthread_mutex_lock(&g_usage_swr_mu);
-	if (n > 0u) {
-		size_t cp = n < (sizeof(g_usage_swr_cache) - 1u) ? n : (sizeof(g_usage_swr_cache) - 1u);
-		memcpy(g_usage_swr_cache, g_usage_swr_scratch, cp);
-		g_usage_swr_cache[cp] = '\0';
-		g_usage_swr_len = cp;
-		g_usage_swr_ts = now_s;
+	char scratch[32768];
+	for (;;) {
+		pthread_mutex_lock(&g_usage_swr_mu);
+		while (!g_usage_swr_want_refresh && !g_usage_swr_stop) {
+			pthread_cond_wait(&g_usage_swr_cv, &g_usage_swr_mu);
+		}
+		if (g_usage_swr_stop) {
+			pthread_mutex_unlock(&g_usage_swr_mu);
+			break;
+		}
+		g_usage_swr_want_refresh = false;
+		pthread_mutex_unlock(&g_usage_swr_mu);
+
+		size_t n = render_usage_json_uncached(scratch, sizeof(scratch));
+		uint64_t fetched_ms = now_mono_ms();
+
+		pthread_mutex_lock(&g_usage_swr_mu);
+		if (!g_usage_swr_stop && n > 0u) {
+			size_t cp = n < (sizeof(g_usage_swr_cache) - 1u) ? n : (sizeof(g_usage_swr_cache) - 1u);
+			memcpy(g_usage_swr_cache, scratch, cp);
+			g_usage_swr_cache[cp] = '\0';
+			g_usage_swr_len = cp;
+			if (fetched_ms >= g_usage_swr_mono_ms) {
+				g_usage_swr_mono_ms = fetched_ms;
+			}
+		}
+		pthread_mutex_unlock(&g_usage_swr_mu);
 	}
-	g_usage_swr_refreshing = false;
-	pthread_mutex_unlock(&g_usage_swr_mu);
 	return NULL;
 }
 
-static void trigger_usage_swr_refresh_locked(void) {
-	if (g_usage_swr_refreshing) return;
-	g_usage_swr_refreshing = true;
+static void usage_swr_start(void) {
+	pthread_mutex_lock(&g_usage_swr_mu);
+	if (g_usage_swr_started) {
+		g_usage_swr_want_refresh = true;
+		pthread_cond_signal(&g_usage_swr_cv);
+		pthread_mutex_unlock(&g_usage_swr_mu);
+		return;
+	}
+	g_usage_swr_stop = false;
+	g_usage_swr_want_refresh = true;
 	pthread_attr_t attr;
 	pthread_attr_init(&attr);
-	(void)pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
 	(void)pthread_attr_setstacksize(&attr, 8u * 1024u * 1024u);
-	pthread_t tid;
-	if (pthread_create(&tid, &attr, usage_swr_refresh_worker, NULL) != 0) {
-		g_usage_swr_refreshing = false;
+	if (pthread_create(&g_usage_swr_tid, &attr, usage_swr_refresh_worker, NULL) == 0) {
+		g_usage_swr_started = true;
+	} else {
+		g_usage_swr_want_refresh = false;
 	}
 	pthread_attr_destroy(&attr);
+	pthread_mutex_unlock(&g_usage_swr_mu);
 }
 
-static void usage_swr_warmup_async(void) {
+static void usage_swr_shutdown(void) {
 	pthread_mutex_lock(&g_usage_swr_mu);
-	trigger_usage_swr_refresh_locked();
+	bool started = g_usage_swr_started;
+	g_usage_swr_stop = true;
+	pthread_cond_broadcast(&g_usage_swr_cv);
 	pthread_mutex_unlock(&g_usage_swr_mu);
+	if (started) {
+		pthread_join(g_usage_swr_tid, NULL);
+		pthread_mutex_lock(&g_usage_swr_mu);
+		g_usage_swr_started = false;
+		pthread_mutex_unlock(&g_usage_swr_mu);
+	}
 }
 
 static size_t render_usage_json(char *out, size_t cap, bool force_refresh) {
 	if (!out || cap == 0u) return 0u;
-	uint64_t now_s = (uint64_t)time(NULL);
+	uint64_t now_ms = now_mono_ms();
 	pthread_mutex_lock(&g_usage_swr_mu);
 	if (g_usage_swr_len > 0u) {
 		size_t cp = g_usage_swr_len < (cap - 1u) ? g_usage_swr_len : (cap - 1u);
 		memcpy(out, g_usage_swr_cache, cp);
 		out[cp] = '\0';
-		bool is_stale = (now_s < g_usage_swr_ts || (now_s - g_usage_swr_ts) >= 15ULL);
-		if (force_refresh || is_stale) {
-			trigger_usage_swr_refresh_locked();
+		bool is_stale = (now_ms >= g_usage_swr_mono_ms && (now_ms - g_usage_swr_mono_ms) >= 15000ULL);
+		if (!g_usage_swr_stop && (force_refresh || is_stale)) {
+			g_usage_swr_want_refresh = true;
+			pthread_cond_signal(&g_usage_swr_cv);
 		}
 		pthread_mutex_unlock(&g_usage_swr_mu);
 		return cp;
 	}
-	/* Cold cache before initial warmup completes: trigger async refresh and return fast fallback (<1ms) */
-	trigger_usage_swr_refresh_locked();
+	if (!g_usage_swr_stop) {
+		g_usage_swr_want_refresh = true;
+		pthread_cond_signal(&g_usage_swr_cv);
+	}
 	pthread_mutex_unlock(&g_usage_swr_mu);
 	int n = snprintf(
 		out, cap,
@@ -11161,7 +11205,7 @@ int main(int argc, char **argv) {
 	load_conv_overrides();
 	load_plugin_states();
 	load_automations();
-	usage_swr_warmup_async();
+	usage_swr_start();
 
 	pthread_attr_t w_attr;
 	pthread_attr_init(&w_attr);
@@ -11192,6 +11236,7 @@ int main(int argc, char **argv) {
 	for (int i = 0; i < started_workers; i++) {
 		pthread_join(workers[i], NULL);
 	}
+	usage_swr_shutdown();
 
 	close(lfd);
 	csg_mcp_client_disconnect(&g_main_mcp);

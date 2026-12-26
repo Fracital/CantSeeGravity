@@ -4000,14 +4000,40 @@ export function sweepChatThreadIntegrity(rootEl) {
     if (!m.getAttribute("data-ctx-target")) {
       m.setAttribute("data-ctx-target", "chat-message");
     }
-    if (m.getAttribute("data-csg-upgraded") === "1") continue;
+    const hasDirectInlineCode = Boolean(
+      m.children && Array.from(m.children).some((ch) => ch.tagName === "CODE" || ch.tagName === "SPAN" || ch.tagName === "A" || ch.tagName === "STRONG" || ch.tagName === "EM")
+    );
+    if (!hasDirectInlineCode && m.getAttribute("data-csg-upgraded") === "1") continue;
     m.setAttribute("data-csg-upgraded", "1");
-    if (m.childNodes && m.childNodes.length > 0 && !m.querySelector("[data-markdown-root], .csg-msg-body, .csg-user-bubble")) {
+    if (hasDirectInlineCode || (m.childNodes && m.childNodes.length > 0 && !m.querySelector("[data-markdown-root], .csg-msg-body, .csg-user-bubble"))) {
       const wrap = document.createElement("div");
       wrap.className = "prose markdown text-base leading-relaxed select-text text-left w-full";
       wrap.style.display = "block";
       while (m.firstChild) wrap.appendChild(m.firstChild);
       m.appendChild(wrap);
+    }
+  }
+  /* 1b. Belt-and-suspenders: if any :not(pre) > code still sits directly inside a flex container, wrap that flex container's inline children in a block div */
+  if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+    const inlineCodes = rootEl.querySelectorAll(":not(pre) > code");
+    const flexParents = new Set();
+    for (const c of inlineCodes) {
+      const p = c.parentElement;
+      if (!p || p.tagName === "PRE" || flexParents.has(p)) continue;
+      const disp = window.getComputedStyle(p).display || "";
+      if (disp.includes("flex") || disp.includes("grid")) {
+        flexParents.add(p);
+      }
+    }
+    for (const p of flexParents) {
+      if (p.classList && (p.classList.contains("csg-msg") || p.hasAttribute("data-markdown-root"))) {
+        p.style.display = "block";
+      } else {
+        const wrap = document.createElement("div");
+        wrap.style.display = "block";
+        while (p.firstChild) wrap.appendChild(p.firstChild);
+        p.appendChild(wrap);
+      }
     }
   }
   /* 2. Upgrade any unrendered (file:/// or (sidecar:// text nodes and truncated "Message from <uuid>" outside <code>/<pre> */
@@ -4966,14 +4992,14 @@ if (typeof window !== "undefined") {
         if (slot) mo.observe(slot, { childList: true, subtree: true });
       }
 
-      /* Wave 73: delegated contextmenu handler for live/SSR chat turns -> verbatim 7-item chat_message_context_menu */
+      /* Wave 73 + Wave 76: delegated contextmenu handler for live/SSR/legacy chat turns -> verbatim 7-item chat_message_context_menu */
       document.addEventListener("contextmenu", (ev) => {
         const tgt = ev && ev.target && typeof ev.target.closest === "function" ? ev.target : null;
         if (!tgt) return;
-        if (tgt.closest("[data-ctx-target], a.csg-file-link, a[data-file-uri], a[href^='file://'], a[href^='http://'], a[href^='https://'], table, .csg-tool-group-collapsible, [data-tool-call], img.csg-att-thumb, img[data-media]")) {
+        if (tgt.closest("[data-ctx-target]:not([data-ctx-target='chat-message']), a.csg-file-link, a[data-file-uri], a[href^='file://'], a[href^='http://'], a[href^='https://'], table, .csg-tool-group-collapsible, [data-tool-call], img.csg-att-thumb, img[data-media]")) {
           return;
         }
-        const turnSel = "[data-test" + "id=\"agent-response\"], [data-test" + "id=\"user-message\"]";
+        const turnSel = "[data-test" + "id=\"agent-response\"], [data-test" + "id=\"user-message\"], .csg-msg, [data-ctx-target=\"chat-message\"]";
         const turnRow = tgt.closest(turnSel);
         if (!turnRow) return;
         const ctxMenus = window.CsgContextMenus || window.CSGContextMenus || null;

@@ -882,9 +882,9 @@ export function mountOverviewPanel(containerEl, options = {}) {
       if (!fetchImpl) return cachedOverviewUsageData;
       const base = String(remoteBase || "https://cantseegravity.env.int.eli.gift").replace(/\/+$/, "");
       const urls = Array.from(new Set([
+        "/api/usage",
         `${base}/api/usage`,
-        "https://cantseegravity.env.int.eli.gift/api/usage",
-        "/api/usage"
+        "https://cantseegravity.env.int.eli.gift/api/usage"
       ]));
       for (const u of urls) {
         let timer = null;
