@@ -42,7 +42,7 @@ static int http_req_local(
 		snprintf(host_buf, sizeof(host_buf), "127.0.0.1:%u", (unsigned)port);
 	}
 	size_t blen = body ? strlen(body) : 0u;
-	char req[1024];
+	char req[4096];
 	int rlen = snprintf(
 		req, sizeof(req),
 		"%s %s HTTP/1.1\r\n"
@@ -334,6 +334,14 @@ int main(void) {
 	fputs("{\"seq\":2602,\"agent\":\"w\",\"text\":\"final_valid_msg\"}\n", wf);
 	fclose(wf);
 
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/logs", tmp_brain, bad_cid);
+	mkdir(pbuf, 0700);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/logs/transcript.jsonl", tmp_brain, bad_cid);
+	wf = fopen(pbuf, "wb");
+	assert(wf != NULL);
+	fputs("{\"step_index\":50,\"type\":\"SYSTEM_MESSAGE\",\"content\":\"<SYSTEM_MESSAGE>sender=system content=[EDGE HTTP RECOVERED] wisp.baby ok</SYSTEM_MESSAGE>\"}\n", wf);
+	fclose(wf);
+
 	uint16_t port2 = pick_free_port();
 	char port2_str[16];
 	snprintf(port2_str, sizeof(port2_str), "%u", (unsigned)port2);
@@ -365,9 +373,34 @@ int main(void) {
 	assert(strstr(snap_resp, "final_valid_msg") != NULL);
 	assert(strstr(snap_resp, "truncated_line_without_close") == NULL);
 
+	/* Wave 47 regression: caller included_messages matching discovered transcript event dedupes to 1 */
+	assert(http_req_local(port2, "POST", "/api/conversations/revert", NULL, post_hdrs,
+	                      "{\"id\":\"11111111-2222-3333-4444-555555555555\",\"turn_index\":40,\"included_messages\":["
+	                      "{\"step_index\":50,\"kind\":\"status\",\"title\":\"Edge Uptime\",\"text\":\"[EDGE HTTP RECOVERED] wisp.baby ok\"}"
+	                      "]}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"preserved_count\":1") != NULL);
+
+	/* Wave 47 regression: two caller messages differing only after byte 255 BOTH survive dedupe */
+	char long_body[1600];
+	char prefix260[261];
+	memset(prefix260, 'A', 260u);
+	prefix260[260] = '\0';
+	snprintf(long_body, sizeof(long_body),
+	         "{\"id\":\"wave40-test-conv\",\"turn_index\":3,\"included_messages\":["
+	         "{\"step_index\":77,\"kind\":\"agent_message\",\"title\":\"Message from web\",\"text\":\"%s_ONE\"},"
+	         "{\"step_index\":77,\"kind\":\"agent_message\",\"title\":\"Message from web\",\"text\":\"%s_TWO\"}"
+	         "]}",
+	         prefix260, prefix260);
+	assert(http_req_local(port2, "POST", "/api/conversations/revert", NULL, post_hdrs,
+	                      long_body, resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"preserved_count\":2") != NULL);
+
 	kill(child2, SIGTERM);
 	int st2 = 0;
 	waitpid(child2, &st2, 0);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/logs/transcript.jsonl", tmp_brain, bad_cid); unlink(pbuf);
+	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/logs", tmp_brain, bad_cid); rmdir(pbuf);
 	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/swarm/swarm.json", tmp_brain, bad_cid); unlink(pbuf);
 	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/swarm/plan.json", tmp_brain, bad_cid); unlink(pbuf);
 	snprintf(pbuf, sizeof(pbuf), "%s/%s/.system_generated/swarm/members.json", tmp_brain, bad_cid); unlink(pbuf);

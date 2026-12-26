@@ -4786,30 +4786,55 @@ typedef struct {
 	char text[256];
 } csg_rev_dedupe_t;
 
-static uint64_t rev_fnv1a(const char *s, size_t len) {
+static uint64_t rev_fnv1a_pair(const char *title, const char *text, size_t text_len) {
 	uint64_t h = 14695981039346656037ULL;
-	for (size_t i = 0u; i < len; i++) {
-		h ^= (uint64_t)(unsigned char)s[i];
-		h *= 1099511628211ULL;
+	if (title) {
+		for (const unsigned char *p = (const unsigned char *)title; *p; p++) {
+			h ^= (uint64_t)*p;
+			h *= 1099511628211ULL;
+		}
+	}
+	h ^= 0xFFu;
+	h *= 1099511628211ULL;
+	if (text) {
+		for (size_t i = 0u; i < text_len; i++) {
+			h ^= (uint64_t)(unsigned char)text[i];
+			h *= 1099511628211ULL;
+		}
 	}
 	return h;
 }
 
-static bool rev_dedupe_contains(
-	const csg_rev_dedupe_t *seen,
-	int seen_n,
+static void rev_dedupe_make_key(
 	int step_index,
 	const char *title,
-	const char *text,
-	size_t full_len,
-	uint64_t full_hash
+	const char *full_text,
+	size_t full_text_len,
+	csg_rev_dedupe_t *out_key
+) {
+	memset(out_key, 0, sizeof(*out_key));
+	out_key->step_index = step_index;
+	out_key->full_len = full_text_len;
+	out_key->full_hash = rev_fnv1a_pair(title ? title : "", full_text ? full_text : "", full_text_len);
+	if (title) snprintf(out_key->title, sizeof(out_key->title), "%.95s", title);
+	if (full_text && full_text_len > 0u) {
+		size_t n = full_text_len < (sizeof(out_key->text) - 1u) ? full_text_len : (sizeof(out_key->text) - 1u);
+		memcpy(out_key->text, full_text, n);
+		out_key->text[n] = '\0';
+	}
+}
+
+static bool rev_dedupe_contains_key(
+	const csg_rev_dedupe_t *seen,
+	int seen_n,
+	const csg_rev_dedupe_t *key
 ) {
 	for (int k = 0; k < seen_n; k++) {
-		if (seen[k].step_index == step_index &&
-		    seen[k].full_len == full_len &&
-		    seen[k].full_hash == full_hash &&
-		    strcmp(seen[k].title, title) == 0 &&
-		    strcmp(seen[k].text, text) == 0) {
+		if (seen[k].step_index == key->step_index &&
+		    seen[k].full_len == key->full_len &&
+		    seen[k].full_hash == key->full_hash &&
+		    strcmp(seen[k].title, key->title) == 0 &&
+		    strcmp(seen[k].text, key->text) == 0) {
 			return true;
 		}
 	}
@@ -4877,22 +4902,22 @@ static size_t collect_preserved_revert_events(
 			if (!is_valid_json_object(item, olen)) continue;
 			int istep = -1;
 			extract_json_int(item, "step_index", &istep);
-			char ititle[96] = "", itext[256] = "";
+			char ititle[96] = "", itext[1024] = "";
 			extract_json_str(item, "title", ititle, sizeof(ititle));
 			extract_json_str(item, "text", itext, sizeof(itext));
-			uint64_t fhash = rev_fnv1a(item, olen);
-			if (rev_dedupe_contains(seen, seen_n, istep, ititle, itext, olen, fhash)) continue;
+			size_t itext_len = strlen(itext);
+			while (itext_len > 0u && (itext[itext_len - 1u] == '\n' || itext[itext_len - 1u] == '\r' || itext[itext_len - 1u] == ' ')) {
+				itext[--itext_len] = '\0';
+			}
+			csg_rev_dedupe_t dkey;
+			rev_dedupe_make_key(istep, ititle, itext, itext_len, &dkey);
+			if (rev_dedupe_contains_key(seen, seen_n, &dkey)) continue;
 			if (count >= 32 || pos + olen + 16u >= cap) {
 				truncated = true;
 				break;
 			}
 			if (seen_n < 32) {
-				seen[seen_n].step_index = istep;
-				seen[seen_n].full_len = olen;
-				seen[seen_n].full_hash = fhash;
-				snprintf(seen[seen_n].title, sizeof(seen[seen_n].title), "%.95s", ititle);
-				snprintf(seen[seen_n].text, sizeof(seen[seen_n].text), "%.255s", itext);
-				seen_n++;
+				seen[seen_n++] = dkey;
 			}
 			clamp_snprintf_pos(&pos, cap, snprintf(
 				out + pos, cap - pos, "%s%.*s", count ? "," : "", (int)olen, item
@@ -4951,8 +4976,11 @@ static size_t collect_preserved_revert_events(
 							if (cp) {
 								cp += 8;
 								const char *cend = strstr(cp, "</SYSTEM_MESSAGE>");
-								size_t clen = cend ? (size_t)(cend - cp) : strlen(cp);
-								if (clen > 240u) clen = 240u;
+								size_t raw_clen = cend ? (size_t)(cend - cp) : strlen(cp);
+								while (raw_clen > 0u && (cp[raw_clen - 1u] == '\n' || cp[raw_clen - 1u] == '\r' || cp[raw_clen - 1u] == ' ')) {
+									raw_clen--;
+								}
+								size_t clen = raw_clen > 240u ? 240u : raw_clen;
 								const char *kind = NULL;
 								char title[96] = "";
 								if (strstr(cp, "[EDGE HTTP") != NULL) {
@@ -4975,19 +5003,15 @@ static size_t collect_preserved_revert_events(
 									char body_snip[256], ebody[384], etitle[128];
 									memcpy(body_snip, cp, clen);
 									body_snip[clen] = '\0';
-									uint64_t fhash = rev_fnv1a(body_snip, clen);
-									if (!rev_dedupe_contains(seen, seen_n, sidx, title, body_snip, clen, fhash)) {
+									csg_rev_dedupe_t dkey;
+									rev_dedupe_make_key(sidx, title, cp, raw_clen, &dkey);
+									if (!rev_dedupe_contains_key(seen, seen_n, &dkey)) {
 										if (count >= 32 || pos + 512u >= cap) {
 											truncated = true;
 											break;
 										}
 										if (seen_n < 32) {
-											seen[seen_n].step_index = sidx;
-											seen[seen_n].full_len = clen;
-											seen[seen_n].full_hash = fhash;
-											snprintf(seen[seen_n].title, sizeof(seen[seen_n].title), "%.95s", title);
-											snprintf(seen[seen_n].text, sizeof(seen[seen_n].text), "%.255s", body_snip);
-											seen_n++;
+											seen[seen_n++] = dkey;
 										}
 										json_escape_into(body_snip, ebody, sizeof(ebody));
 										json_escape_into(title, etitle, sizeof(etitle));

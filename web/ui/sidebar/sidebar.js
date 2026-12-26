@@ -159,7 +159,7 @@ const AGY_STATUS_TASK_RUNNING_SVG =
 const AGY_STATUS_LOADING_SPINNER_HTML =
   '<span aria-hidden="true" class="grid place-content-center shrink-0 opacity-70" data-testid="status-loading-spinner" style="width:16px;height:16px;grid-template-columns:repeat(2,4px);gap:2px;"><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out 0s infinite normal none running agentStateDot;"></span><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out -1.05s infinite normal none running agentStateDot;"></span><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out -0.35s infinite normal none running agentStateDot;"></span><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out -0.7s infinite normal none running agentStateDot;"></span></span>';
 const AGY_STATUS_UNREAD_DOT_HTML =
-  '<div data-testid="status-unread-dot" data-tone="primary" class="relative flex items-center justify-center" style="width:16px;height:16px;"><div class="absolute h-3.5 w-3.5 bg-primary rounded-full opacity-10" style="background-color:var(--primary,#e23a3a);border-radius:9999px;"></div><div class="h-1.5 w-1.5 bg-primary rounded-full" style="background-color:var(--primary,#e23a3a);border-radius:9999px;"></div></div>';
+  '<div data-testid="status-unread-dot" data-tone="primary" class="relative flex items-center justify-center" style="width:16px;height:16px;"><div class="absolute h-3.5 w-3.5 bg-primary rounded-full opacity-10" style="position:absolute;display:block;width:14px;height:14px;opacity:0.1;pointer-events:none;background-color:var(--primary,#e23a3a);border-radius:9999px;"></div><div class="h-1.5 w-1.5 bg-primary rounded-full" style="display:block;width:6px;height:6px;background-color:var(--primary,#e23a3a);border-radius:9999px;"></div></div>';
 
 function svgHtml(iconKey, size = 16) {
   const icon = SIDEBAR_ICONS[iconKey];
@@ -1524,7 +1524,10 @@ if (typeof document !== "undefined") {
         }
         const addProjBtn = scrollHost.querySelector('[data-testid="sidebar-add-project-button"]');
         if (addProjBtn) {
-          addProjBtn.style.color = "var(--agy-theme-fg-muted, #cbc9bb)";
+          addProjBtn.style.setProperty("color", "var(--agy-theme-fg-muted, #cbc9bb)", "important");
+          addProjBtn.style.fontSize = "14px";
+          addProjBtn.style.lineHeight = "20px";
+          addProjBtn.style.fontWeight = "450";
           if (addProjBtn.parentElement && !addProjBtn.parentElement.hasAttribute("data-testid")) {
             addProjBtn.parentElement.setAttribute("data-testid", "section-hover-reveal");
             addProjBtn.parentElement.setAttribute("data-section-active", "false");
@@ -1534,7 +1537,7 @@ if (typeof document !== "undefined") {
         if (customBtn && !customBtn.hasAttribute("data-testid")) {
           customBtn.setAttribute("data-testid", "customize-sidebar-button");
           customBtn.className = AGY_ICON_BTN_SM;
-          customBtn.style.color = "var(--agy-theme-fg-muted, #cbc9bb)";
+          customBtn.style.setProperty("color", "var(--agy-theme-fg-muted, #cbc9bb)", "important");
         }
         /* Ensure a visible Customize Sidebar trigger exists in Projects header actions and opens the popover */
         let visibleCustomBtn = projHdrRow ? projHdrRow.querySelector('[data-testid="customize-sidebar-button"]') : null;
@@ -1544,7 +1547,10 @@ if (typeof document !== "undefined") {
             visibleCustomBtn = document.createElement("button");
             visibleCustomBtn.type = "button";
             visibleCustomBtn.className = AGY_ICON_BTN_SM;
-            visibleCustomBtn.style.color = "var(--agy-theme-fg-muted, #cbc9bb)";
+            visibleCustomBtn.style.setProperty("color", "var(--agy-theme-fg-muted, #cbc9bb)", "important");
+            visibleCustomBtn.style.fontSize = "14px";
+            visibleCustomBtn.style.lineHeight = "20px";
+            visibleCustomBtn.style.fontWeight = "450";
             visibleCustomBtn.setAttribute("data-testid", "customize-sidebar-button");
             visibleCustomBtn.setAttribute("aria-label", "Customize Sidebar");
             visibleCustomBtn.setAttribute("aria-haspopup", "menu");
@@ -1670,8 +1676,8 @@ if (typeof document !== "undefined") {
       const renderConversationRowHtml = (row) => {
         const isSel = Boolean(activeConvId && row.id === activeConvId);
         const selStyle = isSel
-          ? "--row-bg: var(--sidebar-secondary); background-color: var(--sidebar-secondary); color: var(--foreground);"
-          : "--row-bg: var(--sidebar);";
+          ? "--row-bg: var(--sidebar-secondary); background-color: var(--sidebar-secondary); color: var(--foreground); border-top-color: transparent;"
+          : "--row-bg: var(--sidebar); border-top-color: transparent;";
         const statusParts = [];
         if (row.taskRunning) statusParts.push(AGY_STATUS_TASK_RUNNING_SVG);
         if (row.loading) statusParts.push(AGY_STATUS_LOADING_SPINNER_HTML);
@@ -1691,7 +1697,7 @@ if (typeof document !== "undefined") {
             <div draggable="true" data-testid="conversation-row-sidebar" data-cascade-id="${escapeHtml(row.id)}" data-row-id="${escapeHtml(row.id)}" data-pinned="${row.pinned ? "true" : "false"}" data-subtext="" data-selected="${isSel ? "true" : "false"}" class="${AGY_SIDEBAR_ROW}" style="${selStyle}">
               <a href="${escapeHtml(row.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(row.title)}" draggable="false"></a>
               <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
-                <div class="flex flex-col items-start min-w-0 transition-opacity w-full text-sm leading-5 font-[350] text-secondary-foreground group-hover:text-foreground">
+                <div class="flex flex-col items-start min-w-0 transition-opacity w-full text-base leading-5 font-[350] text-secondary-foreground group-hover:text-foreground" style="font-size:14px;line-height:20px;font-weight:350;">
                   <div class="flex items-center gap-1.5 min-w-0 w-full">
                     <span class="truncate inline-block text-left w-full">${escapeHtml(row.title)}</span>
                   </div>

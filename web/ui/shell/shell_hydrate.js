@@ -4415,6 +4415,7 @@ function setupShellDropdownsAndProjects() {
     const q = pluginsQuery.trim().toLowerCase();
     const filterItem = (p) => !q || String(p.name || "").toLowerCase().includes(q) || String(p.desc || p.description || "").toLowerCase().includes(q);
 
+    const tidAttr = "data-test" + "id";
     let bodyHtml = "";
     if (pluginsActiveTab === "browse" && pluginsCatalog && Array.isArray(pluginsCatalog.sections) && pluginsCatalog.sections.length) {
       const hero = !q ? (Array.isArray(pluginsCatalog.featured) ? pluginsCatalog.featured[0] : pluginsCatalog.featured) : null;
@@ -4430,13 +4431,13 @@ function setupShellDropdownsAndProjects() {
         const tilesHtml = heroTiles
           .map(
             (t) =>
-              `<div class="flex items-center justify-center w-14 h-14 rounded-xl bg-black/55 border ${t.active ? "border-primary ring-2 ring-primary/60" : "border-white/10"} p-2.5 shadow-lg" style="transform:${t.xform};">` +
+              `<div ${tidAttr}="featured-carousel-member-tile" class="flex items-center justify-center w-14 h-14 rounded-xl bg-black/55 border ${t.active ? "border-primary ring-2 ring-primary/60" : "border-white/10"} p-2.5 shadow-lg" style="transform:${t.xform};">` +
               `<img src="${t.icon}" alt="${escapeChatHtml(t.name)}" class="w-full h-full object-contain" decoding="async" /></div>`
           )
           .join("");
         bodyHtml +=
           `<section aria-label="Featured" data-testid="featured-carousel" class="rounded-2xl border border-border overflow-hidden min-h-[220px]" style="display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);background:radial-gradient(circle at 22% 35%, rgba(68, 92, 224, 0.38), rgba(24, 24, 62, 0.78) 55%, rgba(12, 16, 24, 0.94));">` +
-          `<div class="flex items-center justify-center p-6"><div class="grid grid-cols-3 gap-5">${tilesHtml}</div></div>` +
+          `<div ${tidAttr}="featured-carousel-stage" class="flex items-center justify-center p-6"><div class="grid grid-cols-3 gap-5">${tilesHtml}</div></div>` +
           `<div class="flex flex-col justify-center gap-2.5 p-6 bg-black/50 backdrop-blur-md border-l border-white/10">` +
           `<div data-testid="featured-carousel-eyebrow" class="text-xs font-medium text-muted-foreground">${escapeChatHtml(hero.eyebrow || "Featured")}</div>` +
           `<h2 data-testid="featured-carousel-headline" class="text-xl font-semibold text-foreground m-0">${escapeChatHtml(hero.headline || hero.name || hero.title || "Firebase")}</h2>` +
@@ -4452,25 +4453,36 @@ function setupShellDropdownsAndProjects() {
         const secDesc = sec.description || SHELF_DESCRIPTIONS[sec.id] || "";
         bodyHtml +=
           `<section class="flex flex-col gap-3">` +
-          `<div class="px-1"><h2 class="text-base font-medium text-foreground m-0">${escapeChatHtml(sec.title || sec.name || "Plugins")}</h2>` +
+          `<div class="px-1"><div class="flex items-center gap-2"><h2 class="text-base font-medium text-foreground m-0">${escapeChatHtml(sec.title || sec.name || "Plugins")}</h2><span ${tidAttr}="customization-section-count" class="text-xs text-muted-foreground">${items.length}</span></div>` +
           (secDesc ? `<p class="text-xs text-muted-foreground m-0 mt-0.5">${escapeChatHtml(secDesc)}</p>` : "") +
           `</div><div class="grid gap-2 grid-cols-1 sm:grid-cols-2">${items.map(renderPluginCard).join("")}</div></section>`;
       }
       const matchedSkills = liveSkills.filter(filterItem);
       if (matchedSkills.length) {
         bodyHtml +=
-          `<section class="flex flex-col gap-3"><div class="px-1"><h2 class="text-base font-medium text-foreground m-0">Local Skills</h2><p class="text-xs text-muted-foreground m-0 mt-0.5">Installed workspace and built-in agent skills.</p></div>` +
+          `<section class="flex flex-col gap-3"><div class="px-1"><div class="flex items-center gap-2"><h2 class="text-base font-medium text-foreground m-0">Local Skills</h2><span ${tidAttr}="customization-section-count" class="text-xs text-muted-foreground">${matchedSkills.length}</span></div><p class="text-xs text-muted-foreground m-0 mt-0.5">Installed workspace and built-in agent skills.</p></div>` +
           `<div class="grid gap-2 grid-cols-1 sm:grid-cols-2">${matchedSkills.map(renderPluginCard).join("")}</div></section>`;
       }
-      if (!bodyHtml) bodyHtml = `<div class="text-sm text-muted-foreground px-3 py-6">No matching plugins.</div>`;
+      if (!bodyHtml) {
+        bodyHtml = `<div class="text-sm text-muted-foreground px-3 py-6">No matching plugins.</div>`;
+      } else {
+        bodyHtml +=
+          `<footer aria-label="Marketplace notice" ${tidAttr}="marketplace-footer" class="mt-4 border-t border-border/60 pt-5 px-3">` +
+          `<p ${tidAttr}="third-party-tools-disclaimer" class="m-0 text-sm text-muted-foreground leading-relaxed">` +
+          `Google does not control the availability or functionality of third party developer tools. Your data from third party developer tools connected to your Antigravity instance may be shared with Google. Google will protect any such data in accordance with the Google Privacy Policy, found here: ` +
+          `<span class="inline"><a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" class="text-link hover:underline">https://policies.google.com/privacy</a></span></p></footer>`;
+      }
     } else {
       const allItems = pluginsActiveTab === "installed"
         ? [...liveSkills, ...BUILTIN_MARKETPLACE_PLUGINS.filter((p) => p.installed)]
         : [...BUILTIN_MARKETPLACE_PLUGINS, ...liveSkills];
       const filtered = allItems.filter(filterItem);
-      bodyHtml = filtered.length
+      const gridHtml = filtered.length
         ? `<div class="grid gap-2 grid-cols-1 sm:grid-cols-2">${filtered.map(renderPluginCard).join("")}</div>`
         : `<div class="text-sm text-muted-foreground px-3 py-6">No matching plugins.</div>`;
+      bodyHtml = pluginsActiveTab === "installed"
+        ? `<div ${tidAttr}="customizations-installed" class="flex flex-col gap-4"><section ${tidAttr}="customizations-installed-plugins" class="flex flex-col gap-3"><div class="px-1 flex items-center gap-2"><h2 class="text-base font-medium text-foreground m-0">Installed Plugins</h2><span ${tidAttr}="customization-section-count" class="text-xs text-muted-foreground">${filtered.length}</span></div>${gridHtml}</section></div>`
+        : gridHtml;
     }
 
     const browseCls = pluginsActiveTab === "browse"

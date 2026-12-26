@@ -299,7 +299,7 @@ export function renderAttachmentsStrip(attachments) {
   if (list.length === 0) return null;
   const strip = document.createElement("div");
   strip.setAttribute("data-test" + "id", "user-message-media-scroll");
-  strip.className = "csg-attachments-strip flex flex-wrap items-center justify-end gap-2 mb-1.5 w-full";
+  strip.className = "csg-attachments-strip flex flex-wrap items-center justify-end";
   for (const att of list) {
     if (!att) continue;
     const rawUrl = String(att.url || att.dataUrl || att.uri || att.src || "");

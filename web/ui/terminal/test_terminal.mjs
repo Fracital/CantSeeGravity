@@ -51,7 +51,10 @@ assert.ok(jsSrc.includes("0x5452"), "Missing TR terminal wire magic");
 /* Stub minimal DOM so we can import the exported wire functions directly */
 globalThis.document = {
   getElementById: () => null,
+  querySelector: () => null,
+  querySelectorAll: () => [],
   addEventListener: () => {},
+  removeEventListener: () => {},
   createElement: () => ({ className: "", dataset: {}, style: {}, setAttribute() {}, addEventListener() {}, append() {}, appendChild() {}, classList: { toggle() {}, add() {}, remove() {} } }),
   createTextNode: (t) => ({ t })
 };
@@ -361,4 +364,45 @@ assert.ok(artHtml.includes("M330-250H630v-60H330v60Zm0-160H630v-60H330v60Z"));
 assert.ok(artHtml.includes("Implementation Plan"));
 assert.equal(typeof ovMod.openArtifactInAuxPanel, "function");
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok");
+/* 12. Verify Wave 47 COS HIGH artifact conversation isolation + path traversal guard */
+assert.equal(ovMod.isSafeArtifactPath(""), false);
+assert.equal(ovMod.isSafeArtifactPath("   "), false);
+assert.equal(ovMod.isSafeArtifactPath("../etc/passwd"), false);
+assert.equal(ovMod.isSafeArtifactPath("/home/dev/../../etc/passwd"), false);
+assert.equal(ovMod.isSafeArtifactPath("/home/dev/.gemini/antigravity/brain/cid/plan.md"), true);
+
+let traversalFetched = false;
+assert.equal(ovMod.openArtifactInAuxPanel({
+  path: "../secret.md",
+  conversationId: "conv-a",
+  fetchFn: async () => { traversalFetched = true; return { ok: true, json: async () => ({ content: "leak" }) }; }
+}), false);
+assert.equal(traversalFetched, false, "Path traversal must be rejected before fetch");
+
+/* Stale conversation switch must never leak conv-a artifacts into conv-b */
+let resolveConvAOverview;
+const convAMountEl = { innerHTML: "", querySelector: () => null, querySelectorAll: () => [] };
+const ovIsoHandle = ovMod.mountOverviewPanel(convAMountEl, {
+  conversationId: "conv-a",
+  pollMs: 60_000,
+  fetchFn: (url) => {
+    if (String(url).includes("conv-a")) {
+      return new Promise((resolve) => { resolveConvAOverview = resolve; });
+    }
+    return Promise.resolve({
+      ok: true,
+      json: async () => ({ ok: true, artifacts: [{ name: "b.md", title: "Conv B Artifact", path: "/brain/conv-b/b.md" }] })
+    });
+  }
+});
+await ovIsoHandle.setConversationId("conv-b");
+assert.deepEqual(ovIsoHandle.getArtifacts().map((a) => a.name), ["b.md"]);
+resolveConvAOverview({
+  ok: true,
+  json: async () => ({ ok: true, artifacts: [{ name: "a-leak.md", title: "Conv A Leak", path: "/brain/conv-a/a-leak.md" }] })
+});
+await new Promise((r) => setTimeout(r, 10));
+assert.deepEqual(ovIsoHandle.getArtifacts().map((a) => a.name), ["b.md"], "Stale conv-a fetch must not overwrite conv-b artifacts");
+ovIsoHandle.destroy();
+
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok");

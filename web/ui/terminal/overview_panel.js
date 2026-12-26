@@ -145,9 +145,43 @@ export function renderArtifactRowHtml(art) {
   );
 }
 
-export function openArtifactInAuxPanel({ path = "", uri = "", title = "", remoteBase = "https://cantseegravity.env.int.eli.gift", conversationId = "" } = {}) {
+export function isSafeArtifactPath(p) {
+  if (typeof p !== "string") return false;
+  const trimmed = p.trim();
+  if (!trimmed) return false;
+  if (/[\x00-\x1f]/.test(trimmed)) return false;
+  if (/(^|[\\/])\.\.([\\/]|$)/.test(trimmed)) return false;
+  return true;
+}
+
+let activeArtifactEpoch = 0;
+let activeArtifactAbort = null;
+
+export function bumpArtifactEpoch() {
+  activeArtifactEpoch++;
+  if (activeArtifactAbort) {
+    try { activeArtifactAbort.abort(); } catch {}
+    activeArtifactAbort = null;
+  }
+  return activeArtifactEpoch;
+}
+
+export function openArtifactInAuxPanel({
+  path = "",
+  uri = "",
+  title = "",
+  remoteBase = "https://cantseegravity.env.int.eli.gift",
+  conversationId = "",
+  fetchFn = null,
+  getActiveConversationId = null
+} = {}) {
+  const targetPath = String(path || uri || "").trim();
+  if (!isSafeArtifactPath(targetPath)) return false;
   if (typeof document === "undefined") return false;
-  const targetPath = path || uri;
+  const epoch = bumpArtifactEpoch();
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  activeArtifactAbort = controller;
+
   if (document.body) document.body.dataset.auxOpen = "true";
   const auxToggleBtn = document.getElementById("toggle-aux-sidebar");
   if (auxToggleBtn) auxToggleBtn.setAttribute("aria-expanded", "true");
@@ -157,6 +191,7 @@ export function openArtifactInAuxPanel({ path = "", uri = "", title = "", remote
     auxHost.setAttribute("data-side-panel-open", "true");
   }
   const auxSlot = document.getElementById("csg-slot-aux");
+  const fetcher = typeof fetchFn === "function" ? fetchFn : (typeof fetch === "function" ? fetch : null);
   if (auxSlot) {
     const label = title || targetPath.split("/").pop() || "Artifact";
     auxSlot.innerHTML =
@@ -168,17 +203,25 @@ export function openArtifactInAuxPanel({ path = "", uri = "", title = "", remote
       '<pre class="flex-1 min-h-0 overflow-auto p-3 m-0 text-xs font-mono whitespace-pre-wrap break-words text-secondary-foreground" data-aux-artifact-body="true">Loading artifact...</pre>' +
       "</div>";
     const bodyEl = auxSlot.querySelector('[data-aux-artifact-body="true"]');
-    if (bodyEl && targetPath && typeof fetch === "function") {
+    const isStale = () => {
+      if (epoch !== activeArtifactEpoch) return true;
+      if (typeof getActiveConversationId === "function" && getActiveConversationId() !== conversationId) return true;
+      return false;
+    };
+    if (bodyEl && fetcher) {
       const qs = new URLSearchParams();
       qs.set("path", targetPath);
       if (conversationId) qs.set("id", conversationId);
-      fetch(`${remoteBase}/api/file?${qs.toString()}`, { credentials: "include" })
-        .then((r) => (r.ok ? r.json().catch(() => null) : null))
+      const opts = controller ? { credentials: "include", signal: controller.signal } : { credentials: "include" };
+      fetcher(`${remoteBase}/api/file?${qs.toString()}`, opts)
+        .then((r) => (r && r.ok ? r.json().catch(() => null) : null))
         .then((data) => {
+          if (isStale()) return;
           const content = data?.content ?? data?.text ?? "";
           bodyEl.textContent = content || targetPath;
         })
         .catch(() => {
+          if (isStale()) return;
           bodyEl.textContent = targetPath;
         });
     } else if (bodyEl) {
@@ -398,10 +441,16 @@ export function mountOverviewPanel(containerEl, options = {}) {
     artifactsExpanded: options.artifactsExpanded !== false
   };
 
+  const fetchImpl = typeof options.fetchFn === "function"
+    ? options.fetchFn
+    : (typeof fetch === "function" ? fetch : null);
   let refreshTimer = null;
+  let convEpoch = 0;
+  let overviewAbort = null;
+  let destroyed = false;
 
   const syncExternalToggles = () => {
-    if (typeof document === "undefined") return;
+    if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return;
     for (const el of document.querySelectorAll('[data-testid="toggle-overview-panel"]')) {
       el.setAttribute("aria-pressed", state.open ? "true" : "false");
     }
@@ -486,7 +535,15 @@ export function mountOverviewPanel(containerEl, options = {}) {
         const id = artBtn.getAttribute("data-artifact-id") || "";
         const uri = artBtn.getAttribute("data-artifact-uri") || "";
         const title = artBtn.getAttribute("data-artifact-title") || id;
-        openArtifactInAuxPanel({ path: uri, uri, title, remoteBase, conversationId: state.conversationId });
+        openArtifactInAuxPanel({
+          path: uri,
+          uri,
+          title,
+          remoteBase,
+          conversationId: state.conversationId,
+          fetchFn: fetchImpl,
+          getActiveConversationId: () => state.conversationId
+        });
         window.dispatchEvent(new CustomEvent("csg:open-artifact", {
           detail: { id, uri, path: uri, title }
         }));
@@ -522,13 +579,23 @@ export function mountOverviewPanel(containerEl, options = {}) {
   };
 
   const fetchOverview = () => {
-    if (options.fetchLive === false || typeof fetch !== "function") return Promise.resolve();
+    if (destroyed || options.fetchLive === false || !fetchImpl) return Promise.resolve();
     if (typeof document !== "undefined" && document.hidden) return Promise.resolve();
-    const qs = state.conversationId ? `?id=${encodeURIComponent(state.conversationId)}` : "";
-    return fetch(`${remoteBase}/api/overview${qs}`, { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
+    if (overviewAbort) {
+      try { overviewAbort.abort(); } catch {}
+    }
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    overviewAbort = controller;
+    const reqEpoch = convEpoch;
+    const reqCid = state.conversationId;
+    const isStale = () => destroyed || reqEpoch !== convEpoch || reqCid !== state.conversationId;
+    const qs = reqCid ? `?id=${encodeURIComponent(reqCid)}` : "";
+    const fetchOpts = controller ? { credentials: "include", signal: controller.signal } : { credentials: "include" };
+
+    return fetchImpl(`${remoteBase}/api/overview${qs}`, fetchOpts)
+      .then((r) => (r && r.ok ? r.json().catch(() => null) : null))
       .then((data) => {
-        if (!data) return;
+        if (isStale() || !data) return;
         if (data.review) state.review = data.review;
         if (Array.isArray(data.subagents)) {
           state.subagents = data.subagents;
@@ -559,10 +626,11 @@ export function mountOverviewPanel(containerEl, options = {}) {
         }
         if (typeof data.artifacts_total === "number") state.artifactsTotal = data.artifacts_total;
         paint();
-        if (state.conversationId && (!Array.isArray(state.artifacts) || state.artifacts.length === 0)) {
-          return fetch(`${remoteBase}/api/thread/snapshot?id=${encodeURIComponent(state.conversationId)}&limit=1`, { credentials: "include" })
-            .then((sr) => (sr.ok ? sr.json().catch(() => null) : null))
+        if (reqCid && (!Array.isArray(state.artifacts) || state.artifacts.length === 0)) {
+          return fetchImpl(`${remoteBase}/api/thread/snapshot?id=${encodeURIComponent(reqCid)}&limit=1`, fetchOpts)
+            .then((sr) => (sr && sr.ok ? sr.json().catch(() => null) : null))
             .then((snap) => {
+              if (isStale()) return;
               if (snap && Array.isArray(snap.artifacts) && snap.artifacts.length > 0) {
                 state.artifacts = snap.artifacts;
                 state.artifactsTotal = snap.artifacts.length;
@@ -629,8 +697,24 @@ export function mountOverviewPanel(containerEl, options = {}) {
       state.artifactsTotal = state.artifacts.length;
       paint();
     },
-    setConversationId: (cid) => { state.conversationId = cid || ""; fetchOverview(); },
+    setConversationId: (cid) => {
+      convEpoch++;
+      bumpArtifactEpoch();
+      state.conversationId = cid || "";
+      state.artifacts = [];
+      state.artifactsTotal = 0;
+      paint();
+      return fetchOverview();
+    },
+    getArtifacts: () => state.artifacts.slice(),
     destroy: () => {
+      destroyed = true;
+      convEpoch++;
+      bumpArtifactEpoch();
+      if (overviewAbort) {
+        try { overviewAbort.abort(); } catch {}
+        overviewAbort = null;
+      }
       if (refreshTimer) clearInterval(refreshTimer);
       if (typeof document !== "undefined") {
         document.removeEventListener("visibilitychange", onVisChange);
@@ -652,6 +736,7 @@ if (typeof window !== "undefined") {
     renderBackgroundTaskRowHtml,
     renderGoalRowHtml,
     renderArtifactRowHtml,
+    isSafeArtifactPath,
     openArtifactInAuxPanel,
     openAuxSidePanel,
     openOrToggleInlineTerminal,
