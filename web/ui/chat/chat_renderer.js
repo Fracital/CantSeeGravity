@@ -3500,6 +3500,8 @@ export function getCollapsedSystemLabel(turn, rawText, titleMap = null) {
   return null;
 }
 
+const RICH_CONTENT_SEL = "img, pre, table, a, button.inline-pill, .csg-sticker-card";
+
 function emptyDroppedTurn() {
   return (typeof document !== "undefined" && typeof document.createDocumentFragment === "function")
     ? document.createDocumentFragment()
@@ -3812,7 +3814,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     wireInteractivePills(body);
     const bodyText = String(body.textContent || "").trim();
     const hasRichEl = typeof body.querySelector === "function" &&
-      Boolean(body.querySelector("img, pre, table, a, button.inline-pill, .csg-sticker-card"));
+      Boolean(body.querySelector(RICH_CONTENT_SEL));
     if (bodyText.length > 0 || hasRichEl) {
       hasVisibleProse = true;
       mdWrap.appendChild(body);
@@ -4090,7 +4092,7 @@ export function sweepChatThreadIntegrity(rootEl) {
     if (!scope || typeof scope.querySelector !== "function") return false;
     const mdRoot = scope.querySelector("[data-markdown-root], .prose.markdown, .csg-msg-body");
     const mdText = mdRoot ? String(mdRoot.textContent || "").trim() : "";
-    const hasMedia = Boolean(mdRoot && typeof mdRoot.querySelector === "function" && mdRoot.querySelector("img, pre, table, a.csg-file-link, button.inline-pill, .csg-sticker-card"));
+    const hasMedia = Boolean(mdRoot && typeof mdRoot.querySelector === "function" && mdRoot.querySelector(RICH_CONTENT_SEL));
     const hasErr = Boolean(scope.querySelector(".csg-inline-error, [data-csg-error]"));
     return mdText.length > 0 || hasMedia || hasErr;
   };
@@ -4100,12 +4102,19 @@ export function sweepChatThreadIntegrity(rootEl) {
     if (fs && typeof fs.remove === "function") fs.remove();
     else if (typeof tb.remove === "function") tb.remove();
   };
+  const isThreadContainer = (el) => {
+    if (!el) return true;
+    if (el === rootEl) return true;
+    if (el.id === "csg-slot-chat") return true;
+    if (el.classList && el.classList.contains("csg-live-chat-thread")) return true;
+    return false;
+  };
   const arNodes = rootEl.querySelectorAll(arSel);
   for (const ar of arNodes) {
     if (!hasTurnVisibleProse(ar)) {
       ar.removeAttribute("data-test" + "id");
       const parentTurn = ar.parentElement;
-      if (parentTurn && typeof parentTurn.querySelector === "function") {
+      if (parentTurn && !isThreadContainer(parentTurn) && typeof parentTurn.querySelector === "function") {
         removeToolbarEl(parentTurn.querySelector(tbSel));
       }
     }
@@ -4113,12 +4122,17 @@ export function sweepChatThreadIntegrity(rootEl) {
   const allToolbars = rootEl.querySelectorAll(tbSel);
   for (const tb of allToolbars) {
     const fs = tb.closest ? tb.closest("fieldset[aria-label='Response actions']") : null;
-    const turnWrap = (fs && fs.parentElement) ||
+    const rawWrap = (fs && fs.parentElement) ||
       (tb.closest ? tb.closest("[data-step-index], [data-turn-index], [data-ctx-target='chat-message']") : null) ||
       tb.parentElement;
-    if (!turnWrap || !hasTurnVisibleProse(turnWrap)) {
+    const turnWrap = isThreadContainer(rawWrap) ? null : rawWrap;
+    if (!turnWrap) {
       removeToolbarEl(tb);
-      if (turnWrap && typeof turnWrap.querySelectorAll === "function") {
+      continue;
+    }
+    if (!hasTurnVisibleProse(turnWrap)) {
+      removeToolbarEl(tb);
+      if (typeof turnWrap.querySelectorAll === "function") {
         for (const ghostAr of turnWrap.querySelectorAll(arSel)) {
           ghostAr.removeAttribute("data-test" + "id");
         }

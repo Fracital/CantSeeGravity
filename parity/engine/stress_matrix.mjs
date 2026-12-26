@@ -237,9 +237,15 @@ async function main() {
       input.focus();
       input.textContent = "/";
       input.dispatchEvent(new InputEvent("input", { bubbles: true, data: "/" }));
-      await new Promise(r => setTimeout(r, 250));
-      const pop = document.querySelector("[data-testid='slash-command-popover'], .csg-slash-popover, [data-csg-slash-popover], [role='listbox']:not([hidden])");
-      const popRect = pop ? pop.getBoundingClientRect() : null;
+      const popSel = "[data-testid='slash-command-popover'], .csg-slash-popover, [data-csg-slash-popover], [role='listbox']:not([hidden])";
+      let pop = null;
+      let popRect = null;
+      for (let i = 0; i < 8; i++) {
+        await new Promise(r => setTimeout(r, 100));
+        pop = document.querySelector(popSel);
+        popRect = pop ? pop.getBoundingClientRect() : null;
+        if (pop && (popRect?.height || 0) > 0) break;
+      }
       const anchoredAbove = popRect ? (popRect.bottom <= boxRect.top + 8) : false;
 
       input.textContent = "/sw";
