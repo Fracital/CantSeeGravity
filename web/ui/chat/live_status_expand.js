@@ -92,82 +92,25 @@ function isGenericNoiseStep(tc) {
   return /^(?:thinking|thought|tool execution|update_focus|update_steps|updated steps)$/i.test(n.trim());
 }
 
-const SVG_NS = "http://www.w3.org/2000/svg";
+const ICON_DESCRIPTION_FILE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="none" stroke="currentColor" stroke-width="56" aria-hidden="true" class="shrink-0 stroke-1 opacity-75">' +
+  '<path d="M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z"/></svg>';
 
-const SAFE_STEP_ICON_PATHS = Object.freeze({
-  terminal: "M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H160v400Zm140-40-56-56 103-104-104-104 57-56 160 160-160 160Zm180 0v-80h240v80H480Z",
-  file: "M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z",
-  edit: "M200-200h57l391-391-57-57-391 391v57Zm-80 80v-170l528-527q12-11 26.5-17t30.5-6q16 0 31 6t26 18l55 56q12 11 17.5 26t5.5 30q0 16-5.5 30.5T817-647L290-120H120Z",
-  search: "M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z",
-  board: "M240-400h320v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Z",
-  tool: "M756-120 537-339l84-84 219 219-84 84Zm-552 0-84-84 276-276-68-68-28 28-51-51v82l-28 28-121-121 28-28h82l-50-50 142-142q20-20 43-29t47-9q24 0 47 9t43 29l-92 92 50 50-28 28 68 68 90-90q-4-11-6.5-23t-2.5-24q0-59 40.5-99.5T701-841q15 0 28.5 3t27.5 9l-99 99 72 72 99-99q7 14 9.5 27.5T841-701q0 59-40.5 99.5T701-561q-12 0-24-2t-23-7L204-120Z"
-});
+const ICON_CHEVRON_RIGHT_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 transition-all duration-200 text-muted-foreground group-hover:text-secondary-foreground">' +
+  '<path d="M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"/></svg>';
 
-const SAFE_STEP_ICON_SVG_TO_KEY = new Map(
-  Object.entries(SAFE_STEP_ICON_PATHS).map(([key, d]) => [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 opacity-75"><path d="${d}"/></svg>`,
-    key
-  ])
-);
+const ICON_STOP_CIRCLE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-4 w-4">' +
+  '<path d="M320-320h320v-320H320v320Zm160 240q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z"/></svg>';
 
 function resolveAllowedStepIconKey(rawIcon) {
   if (typeof rawIcon !== "string" || !rawIcon) return "";
-  if (Object.prototype.hasOwnProperty.call(SAFE_STEP_ICON_PATHS, rawIcon)) {
-    return rawIcon;
-  }
-  return SAFE_STEP_ICON_SVG_TO_KEY.get(rawIcon) || "";
-}
-
-function createSafeStepIconEl(rawIcon) {
-  const key = resolveAllowedStepIconKey(rawIcon);
-  if (!key || typeof document === "undefined" || typeof document.createElementNS !== "function") {
-    return null;
-  }
-  const wrap = document.createElement("span");
-  wrap.className = "inline-flex shrink-0 items-center opacity-75";
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("xmlns", SVG_NS);
-  svg.setAttribute("width", "14");
-  svg.setAttribute("height", "14");
-  svg.setAttribute("viewBox", "0 -960 960 960");
-  svg.setAttribute("fill", "currentColor");
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("class", "h-3.5 w-3.5 shrink-0 opacity-75");
-  const path = document.createElementNS(SVG_NS, "path");
-  path.setAttribute("d", SAFE_STEP_ICON_PATHS[key]);
-  svg.appendChild(path);
-  wrap.appendChild(svg);
-  return wrap;
-}
-
-function createExtBadgeEl(ext) {
-  const e = String(ext || "").trim().toUpperCase();
-  if (!e) return null;
-  const colorMap = {
-    JS: "#f7df1e",
-    MJS: "#f7df1e",
-    CJS: "#f7df1e",
-    TS: "#3178c6",
-    TSX: "#3178c6",
-    CSS: "#38bdf8",
-    HTML: "#f97316",
-    JSON: "#f59e0b",
-    C: "#60a5fa",
-    H: "#60a5fa",
-    RS: "#fb923c",
-    PY: "#60a5fa",
-    SH: "#4ade80",
-    MD: "#a1a1aa",
-  };
-  const badge = document.createElement("span");
-  badge.className = "inline-flex items-center justify-center shrink-0 font-mono font-semibold select-none";
-  badge.style.cssText = `font-size:10px;line-height:1;letter-spacing:-0.02em;color:${colorMap[e] || "#a1a1aa"};min-width:14px;`;
-  badge.textContent = e === "JSON" ? "{}" : e;
-  return badge;
+  return /^(?:terminal|file|edit|search|board|tool)$/.test(rawIcon) ? rawIcon : "";
 }
 
 function appendSafeStepRowContent(targetEl, pres, label) {
-  /* Real Antigravity tool rows: plain verb + compact colored ext badge + plain filename (no red link pills or Material icons) */
+  /* Verbatim Qpd / eL / DLb / M0 (main.js L17315-17318, L7065-7070) */
   const rawPath = pres && pres.filePath ? String(pres.filePath).trim() : "";
   const fileBase = pres && pres.fileBase ? String(pres.fileBase) : "";
   const safeHref = rawPath
@@ -181,30 +124,41 @@ function appendSafeStepRowContent(targetEl, pres, label) {
     const suffix = label.slice(idx + fileBase.length).trim();
     const parts = prefixRaw.split(/\s+/);
     const verb = parts[0] || "Analyzed";
-    const ext = parts.length > 1 ? parts[parts.length - 1] : (fileBase.includes(".") ? fileBase.split(".").pop() : "");
+    const row = document.createElement("span");
+    row.className = "flex flex-row items-center gap-1 min-w-0";
     const verbSpan = document.createElement("span");
     verbSpan.className = "shrink-0 text-muted-foreground";
     verbSpan.textContent = verb;
-    targetEl.appendChild(verbSpan);
-    const badge = createExtBadgeEl(ext);
-    if (badge) targetEl.appendChild(badge);
-    const link = document.createElement("a");
-    link.setAttribute("href", safeHref);
-    link.setAttribute("data-file-uri", safeHref);
-    link.className = "csg-file-link inline-flex items-center gap-1 text-foreground/85 hover:text-foreground no-underline truncate min-w-0";
-    link.style.textDecoration = "none";
-    link.setAttribute("title", rawPath);
+    row.appendChild(verbSpan);
+    const pill = document.createElement("button");
+    pill.type = "button";
+    pill.setAttribute("data-uri", safeHref);
+    pill.setAttribute("data-file-uri", safeHref);
+    pill.setAttribute("data-quotable-inline", "true");
+    pill.setAttribute("title", rawPath);
+    pill.className = "select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-0.5 rounded-md p-0.5 text-foreground cursor-pointer hover:bg-secondary data-[popup-open]:bg-secondary transition-[background-color,opacity] bg-transparent border-0 min-w-0";
+    const iconWrap = document.createElement("span");
+    iconWrap.className = "flex shrink-0 self-center items-center";
+    iconWrap.innerHTML = ICON_DESCRIPTION_FILE_SVG;
+    pill.appendChild(iconWrap);
     const bdi = document.createElement("bdi");
     bdi.className = "truncate";
     bdi.textContent = suffix ? `${fileBase} ${suffix}` : fileBase;
-    link.appendChild(bdi);
-    targetEl.appendChild(link);
+    pill.appendChild(bdi);
+    pill.addEventListener("click", (ev) => {
+      if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+      if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("csg:open-file", { detail: { uri: safeHref, path: rawPath } }));
+      }
+    });
+    row.appendChild(pill);
+    targetEl.appendChild(row);
     return;
   }
-  const labelSpan = document.createElement("span");
-  labelSpan.className = "truncate min-w-0 text-muted-foreground";
-  labelSpan.textContent = label;
-  targetEl.appendChild(labelSpan);
+  const labelDiv = document.createElement("div");
+  labelDiv.className = "flex flex-row items-center gap-1 overflow-hidden whitespace-nowrap text-muted-foreground min-w-0";
+  labelDiv.textContent = label;
+  targetEl.appendChild(labelDiv);
 }
 
 const RAW_TOOL_NAME_SET = new Set([
@@ -399,19 +353,35 @@ export function setCollapsibleOpen(panel, open) {
   if (open) {
     panel.hidden = false;
     panel.setAttribute("data-open", "false");
+    if (panel.classList) panel.classList.remove("hidden");
+    if (panel.style) {
+      panel.style.opacity = "0";
+      panel.style.transform = "translateY(-6px)";
+      panel.style.transition = "opacity 150ms ease-out, transform 150ms ease-out";
+    }
+    const reveal = () => {
+      if (panel.hidden) return;
+      panel.setAttribute("data-open", "true");
+      if (panel.style) {
+        panel.style.opacity = "1";
+        panel.style.transform = "translateY(0)";
+      }
+    };
     if (typeof requestAnimationFrame === "function") {
       requestAnimationFrame(() => {
-        if (panel.hidden) return;
-        requestAnimationFrame(() => {
-          if (!panel.hidden) panel.setAttribute("data-open", "true");
-        });
+        if (!panel.hidden) requestAnimationFrame(reveal);
       });
     } else {
-      panel.setAttribute("data-open", "true");
+      reveal();
     }
     return;
   }
   panel.setAttribute("data-open", "false");
+  if (panel.style) {
+    panel.style.opacity = "0";
+    panel.style.transform = "translateY(-6px)";
+    panel.style.transition = "opacity 150ms ease-out, transform 150ms ease-out";
+  }
   const finishClose = () => {
     if (panel._csgCloseTimer) {
       clearTimeout(panel._csgCloseTimer);
@@ -423,17 +393,18 @@ export function setCollapsibleOpen(panel, open) {
     }
     if (panel.getAttribute("data-open") !== "true") {
       panel.hidden = true;
+      if (panel.classList) panel.classList.add("hidden");
     }
   };
   if (typeof panel.addEventListener === "function") {
     panel._csgCloseHandler = (ev) => {
-      if (!ev || (ev.target === panel && (!ev.propertyName || ev.propertyName === "grid-template-rows"))) {
+      if (!ev || (ev.target === panel && (!ev.propertyName || ev.propertyName === "opacity"))) {
         finishClose();
       }
     };
     panel.addEventListener("transitionend", panel._csgCloseHandler);
   }
-  panel._csgCloseTimer = setTimeout(finishClose, 220);
+  panel._csgCloseTimer = setTimeout(finishClose, 180);
 }
 
 function syncChevron(rowEl, open) {
@@ -443,40 +414,30 @@ function syncChevron(rowEl, open) {
   if (!rowEl.getAttribute("tabindex")) rowEl.setAttribute("tabindex", "0");
   if (rowEl.style) rowEl.style.cursor = "pointer";
   const svg = typeof rowEl.querySelector === "function" ? rowEl.querySelector("svg") : null;
-  if (svg) {
-    if (svg.classList) {
-      svg.classList.add("csg-wf-chevron");
-      svg.classList.toggle("rotate-90", open);
-      svg.classList.toggle("text-secondary-foreground", open);
-    }
-    if (svg.style) {
-      svg.style.transform = "none";
-      svg.style.rotate = open ? "90deg" : "0deg";
-      svg.style.transition = "rotate 200ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms ease";
-    }
+  if (svg && svg.classList) {
+    svg.classList.add("h-3.5", "w-3.5", "shrink-0", "transition-all", "duration-200");
+    svg.classList.toggle("rotate-90", open);
+    svg.classList.toggle("text-secondary-foreground", open);
+    svg.classList.toggle("text-muted-foreground", !open);
   }
 }
 
-export function renderLiveStepsInto(panelEl, steps) {
+export function renderLiveStepsInto(panelEl, steps, fallbackLabel = "") {
   if (!panelEl) return;
-  let inner = typeof panelEl.querySelector === "function"
-    ? panelEl.querySelector(".csg-collapsible-inner")
-    : null;
+  let inner = panelEl.firstElementChild;
   if (!inner) {
     inner = document.createElement("div");
-    inner.className = "csg-collapsible-inner";
     panelEl.appendChild(inner);
   }
   const list = Array.isArray(steps) ? steps : [];
   const rowsHost = document.createElement("div");
-  rowsHost.className = "flex flex-col gap-0.5 pl-3 py-1";
-  rowsHost.setAttribute("data-csg-live-steps-list", "1");
+  rowsHost.className = "flex flex-col gap-0.5";
 
   if (list.length === 0) {
     const empty = document.createElement("div");
-    empty.className = "text-[13px] leading-5 text-muted-foreground px-1 py-0.5";
-    empty.textContent = "Working...";
-    rowsHost.appendChild(empty);
+    empty.className = "text-base leading-relaxed text-muted-foreground px-2 py-1";
+    empty.textContent = String(fallbackLabel || "").trim();
+    if (empty.textContent) rowsHost.appendChild(empty);
   } else {
     for (const s of list) {
       const pres = typeof s === "object" && s && s.label
@@ -484,41 +445,70 @@ export function renderLiveStepsInto(panelEl, steps) {
         : (presentLiveStep(s) || { icon: "", label: String(s || ""), filePath: "", fileBase: "" });
       const label = resolveSenderUuidLabel(pres.label || "");
       const detail = typeof s === "object" && s ? String(s.detail || "").trim() : "";
-      const itemWrap = document.createElement("div");
-      itemWrap.className = "csg-worked-for-tool-row flex flex-col";
+      const outer = document.createElement("div");
+      outer.className = "flex flex-row";
+      const grow = document.createElement("div");
+      grow.className = "min-w-0 grow";
 
       if (detail) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.setAttribute("aria-expanded", "false");
-        btn.className = "csg-worked-for-tool-head flex items-center gap-1.5 py-0.5 px-1 text-[13px] leading-5 text-muted-foreground hover:text-foreground min-w-0 w-full text-left bg-transparent border-0 cursor-pointer";
-        appendSafeStepRowContent(btn, pres, label);
-        const drawer = document.createElement("div");
-        drawer.className = "csg-collapsible-body";
-        drawer.setAttribute("data-open", "false");
-        drawer.hidden = true;
-        const dInner = document.createElement("div");
-        dInner.className = "csg-collapsible-inner csg-worked-for-drawer flex flex-col gap-1 pl-3";
+        const trigger = document.createElement("div");
+        trigger.setAttribute("role", "button");
+        trigger.setAttribute("tabindex", "0");
+        trigger.setAttribute("aria-expanded", "false");
+        trigger.className = "group flex w-full min-w-0 items-center min-h-8 py-1 px-2 select-none transition-[background-color] cursor-pointer rounded-lg hover:bg-muted";
+        const contentRow = document.createElement("div");
+        contentRow.className = "flex min-w-0 items-center gap-x-1";
+        appendSafeStepRowContent(contentRow, pres, label);
+        const chevWrap = document.createElement("span");
+        chevWrap.className = "inline-flex shrink-0 items-center";
+        chevWrap.innerHTML = ICON_CHEVRON_RIGHT_SVG;
+        contentRow.appendChild(chevWrap);
+        trigger.appendChild(contentRow);
+
+        const rel = document.createElement("div");
+        rel.className = "relative hidden";
+        rel.setAttribute("data-open", "false");
+        rel.hidden = true;
+        const scroller = document.createElement("div");
+        scroller.className = "overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-ring rounded pl-3";
+        scroller.style.maxHeight = "300px";
         const pre = document.createElement("pre");
-        pre.className = "csg-worked-for-args font-mono text-xs text-muted-foreground whitespace-pre-wrap m-0";
+        pre.className = "font-mono text-xs text-muted-foreground whitespace-pre-wrap m-0 py-1";
         pre.textContent = detail;
-        dInner.appendChild(pre);
-        drawer.appendChild(dInner);
-        btn.addEventListener("click", (ev) => {
+        scroller.appendChild(pre);
+        rel.appendChild(scroller);
+
+        const toggleRow = (ev) => {
           if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
-          const next = btn.getAttribute("aria-expanded") !== "true";
-          btn.setAttribute("aria-expanded", next ? "true" : "false");
-          setCollapsibleOpen(drawer, next);
+          const next = trigger.getAttribute("aria-expanded") !== "true";
+          trigger.setAttribute("aria-expanded", next ? "true" : "false");
+          const chevSvg = chevWrap.firstElementChild;
+          if (chevSvg && chevSvg.classList) {
+            chevSvg.classList.toggle("rotate-90", next);
+            chevSvg.classList.toggle("text-secondary-foreground", next);
+          }
+          setCollapsibleOpen(rel, next);
+        };
+        trigger.addEventListener("click", toggleRow);
+        trigger.addEventListener("keydown", (ev) => {
+          if (ev && (ev.key === "Enter" || ev.key === " ")) {
+            ev.preventDefault();
+            toggleRow(ev);
+          }
         });
-        itemWrap.appendChild(btn);
-        itemWrap.appendChild(drawer);
+        grow.appendChild(trigger);
+        grow.appendChild(rel);
       } else {
         const line = document.createElement("div");
-        line.className = "csg-worked-for-tool-head flex items-center gap-1.5 py-0.5 px-1 text-[13px] leading-5 text-muted-foreground min-w-0 w-full text-left";
-        appendSafeStepRowContent(line, pres, label);
-        itemWrap.appendChild(line);
+        line.className = "group flex w-full min-w-0 items-center min-h-8 py-1 px-2 select-none rounded-lg";
+        const contentRow = document.createElement("div");
+        contentRow.className = "flex min-w-0 items-center gap-x-1";
+        appendSafeStepRowContent(contentRow, pres, label);
+        line.appendChild(contentRow);
+        grow.appendChild(line);
       }
-      rowsHost.appendChild(itemWrap);
+      outer.appendChild(grow);
+      rowsHost.appendChild(outer);
     }
   }
 
@@ -535,12 +525,14 @@ function findOrCreatePanelForRow(rowEl) {
   if (!panel) {
     panel = document.createElement("div");
     panel.setAttribute(LIVE_PANEL_ATTR, "1");
-    panel.className = "csg-collapsible-body csg-worked-for-panel";
+    panel.className = "overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-ring rounded bleed-contain pl-3 pt-0.5 hidden";
+    panel.style.maxHeight = "500px";
+    panel.style.opacity = "0";
+    panel.style.transform = "translateY(-6px)";
+    panel.style.transition = "opacity 150ms ease-out, transform 150ms ease-out";
     panel.setAttribute("data-open", "false");
     panel.hidden = true;
-    const inner = document.createElement("div");
-    inner.className = "csg-collapsible-inner";
-    panel.appendChild(inner);
+    panel.appendChild(document.createElement("div"));
   }
   if (rowEl.nextElementSibling !== panel) {
     if (typeof rowEl.after === "function") {
@@ -645,28 +637,32 @@ export function attach(rowEl, getStepsFn = null) {
 }
 
 /*
- * Wave 53b (#2930): Anchored running-items-card popover (main.js Wyd @8991730)
+ * Verbatim running-items-card popover (main.js kI/Wyd/LGe/P3/Q3/Rld/Sld/Ryd)
  * Opens directly above/beside [data-csg-idle-status="1"] / idle-status-text.
  */
-const ICON_GOAL_RING_SVG =
-  '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="shrink-0 animate-spin" style="animation-duration:2.4s;">' +
-  '<circle cx="8" cy="8" r="6" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.75"/>' +
-  '<path d="M8 2a6 6 0 0 1 6 6" stroke="var(--primary,#e23a3a)" stroke-width="1.75" stroke-linecap="round"/></svg>';
+const ICON_SUBAGENT_SPINNER_HTML =
+  `<span aria-hidden="true" class="grid place-content-center shrink-0 opacity-70" style="width:16px;height:16px;grid-template-columns:repeat(2,4px);gap:2px" ${TID_ATTR}="status-loading-spinner">` +
+  '<span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:agentStateDot 1.4s ease-in-out 0s infinite"></span>' +
+  '<span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:agentStateDot 1.4s ease-in-out 0.2s infinite"></span>' +
+  '<span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:agentStateDot 1.4s ease-in-out 0.4s infinite"></span>' +
+  '<span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:agentStateDot 1.4s ease-in-out 0.6s infinite"></span>' +
+  "</span>";
 
-const ICON_SUBAGENT_DOTS_SVG =
-  '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground">' +
-  '<circle cx="5" cy="5" r="1.5"/><circle cx="11" cy="5" r="1.5"/><circle cx="5" cy="11" r="1.5"/><circle cx="11" cy="11" r="1.5"/></svg>';
-
-const ICON_TIMER_SVG =
-  '<svg width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground">' +
-  '<path d="M360-840v-80h240v80H360Zm80 440h80v-240h-80v240Zm40 320q-74 0-139.5-28.5T226-186q-49-49-77.5-114.5T120-440q0-74 28.5-139.5T226-694q49-49 114.5-77.5T480-800q62 0 119 20t107 58l56-56 56 56-56 56q38 50 58 107t20 119q0 74-28.5 139.5T734-186q-49 49-114.5 77.5T480-80Zm0-80q116 0 198-82t82-198q0-116-82-198t-198-82q-116 0-198 82t-82 198q0 116 82 198t198 82Z"/></svg>';
+const ICON_TASK_RUNNING_SVG =
+  `<svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 opacity-70" ${TID_ATTR}="status-task-running">` +
+  '<path d="M3.7 5.2L6.7 8L3.7 10.8"/><path data-agent-state-caret="" d="M8.3 10.8H12.3" style="animation:agentStateCaret 2.8s ease-in-out infinite"/></svg>';
 
 function formatRemainingSec(sec) {
   const s = Math.max(0, Math.floor(Number(sec) || 0));
   if (s < 60) return `${s}s left`;
   const m = Math.floor(s / 60);
-  const r = s % 60;
-  return r > 0 ? `${m}m ${r}s left` : `${m}m left`;
+  if (m < 60) return `${m}m left`;
+  const h = Math.floor(m / 60);
+  const rm = m % 60;
+  if (h < 24) return rm > 0 ? `${h}h ${rm}m left` : `${h}h left`;
+  const d = Math.floor(h / 24);
+  const rh = h % 24;
+  return `${d}d ${rh}h ${rm}m left`;
 }
 
 export function closeRunningItemsPopover() {
@@ -707,46 +703,56 @@ function positionRunningPopover(popover, triggerEl) {
 }
 
 export function renderRunningItemsCardContent(cardEl, overviewData) {
-  if (!cardEl) return;
+  if (!cardEl) return 0;
   const data = overviewData && typeof overviewData === "object" ? overviewData : {};
   const subagents = (Array.isArray(data.subagents) ? data.subagents : []).filter((sa) => {
     const st = String(sa?.state || sa?.status || "").toLowerCase();
     return st === "running" || st === "working" || st === "waiting" || st === "active";
   });
-  const goals = (Array.isArray(data.goals) ? data.goals : []).filter((g) => g && g.active !== false && !g.done);
   const tasks = (Array.isArray(data.background_tasks) ? data.background_tasks : []).filter((t) => t && t.running !== false);
 
   cardEl.innerHTML = "";
+  const divider = document.createElement("div");
+  divider.className = "divide-y divide-border";
 
-  const addSection = (heading, count, rowsBuilder) => {
+  const addSection = (sectionTestId, heading, rowsBuilder) => {
     const sec = document.createElement("div");
-    sec.className = "flex flex-col border-b border-border/50 last:border-b-0 py-1.5";
+    sec.setAttribute(TID_ATTR, sectionTestId);
+    sec.className = "p-1";
     const hdr = document.createElement("div");
-    hdr.className = "px-2.5 py-1 text-[11px] font-medium text-muted-foreground flex items-center justify-between";
-    hdr.innerHTML = `<span>${escapeHtml(heading)}</span><span class="tabular-nums">${count}</span>`;
+    hdr.className = "flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none focus-visible:ring-1 focus-visible:ring-ring bg-transparent py-1 pl-2 pr-1.5";
+    hdr.innerHTML = `<span class="text-sm opacity-50 font-medium select-none">${escapeHtml(heading)}</span>`;
     sec.appendChild(hdr);
     rowsBuilder(sec);
-    cardEl.appendChild(sec);
+    divider.appendChild(sec);
   };
 
   if (subagents.length > 0) {
-    addSection("Subagents", subagents.length, (sec) => {
+    addSection("running-items-subagents", "Subagents", (sec) => {
       for (const sa of subagents) {
         const name = String(sa.role || sa.name || sa.agent || sa.id || "Subagent").trim();
-        const st = String(sa.state || sa.status || "running").toLowerCase();
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "flex items-center gap-2 w-full px-2.5 py-1.5 text-xs text-foreground hover:bg-secondary/60 text-left bg-transparent border-0 cursor-pointer";
-        btn.innerHTML =
-          `${ICON_SUBAGENT_DOTS_SVG}` +
-          `<span class="truncate flex-1 min-w-0">${escapeHtml(name)}</span>` +
-          `<span class="text-[11px] text-muted-foreground shrink-0">${escapeHtml(st)}</span>`;
-        btn.addEventListener("click", () => {
+        const row = document.createElement("div");
+        row.setAttribute(TID_ATTR, "subagent-node");
+        row.setAttribute("role", "button");
+        row.setAttribute("tabindex", "0");
+        row.className = "flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none focus-visible:ring-1 focus-visible:ring-ring py-1.5 min-h-[calc(1lh+0.75rem)] group agy-hover-row relative px-2 select-none bg-transparent text-secondary-foreground hover:bg-secondary cursor-pointer";
+        row.innerHTML =
+          `${ICON_SUBAGENT_SPINNER_HTML}` +
+          `<span class="truncate flex-1 min-w-0 text-sm">${escapeHtml(name)}</span>` +
+          `<button type="button" ${TID_ATTR}="subagent-stop" aria-label="Stop subagent" class="opacity-0 group-hover:opacity-100 shrink-0 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground bg-transparent border-0 p-0.5 cursor-pointer">${ICON_STOP_CIRCLE_SVG}</button>`;
+        const stopBtn = row.querySelector(`[${TID_ATTR}="subagent-stop"]`);
+        if (stopBtn) {
+          stopBtn.addEventListener("click", (ev) => {
+            if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+            if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+              window.dispatchEvent(new CustomEvent("csg:stop-subagent", { detail: { subagentId: sa.id || name } }));
+            }
+          });
+        }
+        row.addEventListener("click", () => {
           closeRunningItemsPopover();
           if (typeof window !== "undefined") {
-            if (typeof window.csgOpenAuxTab === "function") {
-              window.csgOpenAuxTab("Subagents");
-            }
+            if (typeof window.csgOpenAuxTab === "function") window.csgOpenAuxTab("Subagents");
             if (typeof CustomEvent === "function") {
               window.dispatchEvent(new CustomEvent("csg:open-aux-tab", {
                 detail: { kind: "Subagents", title: "Subagents", subagentId: sa.id || name }
@@ -754,45 +760,39 @@ export function renderRunningItemsCardContent(cardEl, overviewData) {
             }
           }
         });
-        sec.appendChild(btn);
-      }
-    });
-  }
-
-  if (goals.length > 0) {
-    addSection("Active Goals", goals.length, (sec) => {
-      for (const g of goals) {
-        const txt = String(g.text || g.title || "Active goal").trim();
-        const row = document.createElement("div");
-        row.className = "flex items-center gap-2 px-2.5 py-1.5 text-xs text-foreground";
-        row.innerHTML = `${ICON_GOAL_RING_SVG}<span class="truncate flex-1 min-w-0">${escapeHtml(txt)}</span>`;
         sec.appendChild(row);
       }
     });
   }
 
   if (tasks.length > 0) {
-    addSection("Background Tasks", tasks.length, (sec) => {
+    addSection("running-items-tasks", "Background Tasks", (sec) => {
       for (const t of tasks) {
         const lbl = String(t.label || t.name || "Background task").trim();
+        const hasSummary = Boolean(t.summary);
         const rem = Number(t.remaining_sec);
         const row = document.createElement("div");
-        row.className = "flex items-center gap-2 px-2.5 py-1.5 text-xs text-foreground";
+        row.setAttribute(TID_ATTR, "background-task-row");
+        row.setAttribute("role", "button");
+        row.setAttribute("tabindex", "0");
+        row.className = "flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none focus-visible:ring-1 focus-visible:ring-ring py-1.5 min-h-[calc(1lh+0.75rem)] group agy-hover-row relative px-2 select-none bg-transparent text-secondary-foreground hover:bg-secondary cursor-pointer";
         const remSpan = Number.isFinite(rem) && rem > 0
-          ? `<span data-csg-pop-rem="${Math.floor(rem)}" class="text-[11px] tabular-nums text-muted-foreground shrink-0">${escapeHtml(formatRemainingSec(rem))}</span>`
+          ? `<span ${TID_ATTR}="task-deadline-remaining" data-csg-pop-rem="${Math.floor(rem)}" class="text-muted-foreground whitespace-nowrap tabular-nums text-xs shrink-0">${escapeHtml(formatRemainingSec(rem))}</span>`
           : "";
-        row.innerHTML = `${ICON_TIMER_SVG}<span class="truncate flex-1 min-w-0">${escapeHtml(lbl)}</span>${remSpan}`;
+        row.innerHTML =
+          `${ICON_TASK_RUNNING_SVG}` +
+          `<span class="truncate flex-1 min-w-0 text-sm${hasSummary ? "" : " font-mono"}">${escapeHtml(lbl)}</span>` +
+          `${remSpan}` +
+          `<button type="button" aria-label="Stop task" class="opacity-0 group-hover:opacity-100 shrink-0 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground bg-transparent border-0 p-0.5 cursor-pointer">${ICON_STOP_CIRCLE_SVG}</button>`;
         sec.appendChild(row);
       }
     });
   }
 
-  if (subagents.length === 0 && goals.length === 0 && tasks.length === 0) {
-    const empty = document.createElement("div");
-    empty.className = "px-3 py-2.5 text-xs text-muted-foreground";
-    empty.textContent = String(data.status_summary || "No active items");
-    cardEl.appendChild(empty);
+  if (subagents.length > 0 || tasks.length > 0) {
+    cardEl.appendChild(divider);
   }
+  return subagents.length + tasks.length;
 }
 
 export async function openRunningItemsPopover(triggerEl, cid = getActiveConversationId(), overrideData = null) {
@@ -804,19 +804,13 @@ export async function openRunningItemsPopover(triggerEl, cid = getActiveConversa
   closeRunningItemsPopover();
 
   const popover = document.createElement("div");
-  popover.setAttribute("data-csg-running-popover", "1");
+  popover.setAttribute("data-hover-card-popup", "");
   popover.setAttribute("role", "dialog");
   popover.setAttribute("aria-label", "Running items");
-  popover.className = "agy-overlay surface-glass rounded-xl border border-border shadow-lg overflow-y-auto";
-  popover.style.cssText =
-    "position:fixed;z-index:99990;width:320px;max-width:90vw;max-height:min(15rem,calc(100vh - 16px));" +
-    "background:color-mix(in srgb, var(--agy-theme-card, #111f19) 92%, transparent);" +
-    "backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);" +
-    "border:1px solid rgba(255,255,255,0.10);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,0.45);";
+  popover.className = "agy-overlay surface-glass bg-card text-foreground border flex flex-col gap-1.5 w-72 outline-none animate-slideIn p-2.5 rounded-xl no-focus-ring !p-0 !gap-0 !w-80 max-w-[90vw] max-h-[min(15rem,calc(var(--available-height,15rem)-8px))] overflow-y-auto fixed z-[99990]";
 
   const card = document.createElement("div");
   card.setAttribute(TID_ATTR, "running-items-card");
-  card.innerHTML = '<div class="px-3 py-2.5 text-xs text-muted-foreground">Loading...</div>';
   popover.appendChild(card);
 
   (document.body || document.documentElement).appendChild(popover);
@@ -843,7 +837,11 @@ export async function openRunningItemsPopover(triggerEl, cid = getActiveConversa
   };
 
   if (overrideData) {
-    renderRunningItemsCardContent(card, overrideData);
+    const count = renderRunningItemsCardContent(card, overrideData);
+    if (count === 0) {
+      closeRunningItemsPopover();
+      return null;
+    }
     positionRunningPopover(popover, triggerEl);
     startCountdown();
     return popover;
@@ -861,7 +859,11 @@ export async function openRunningItemsPopover(triggerEl, cid = getActiveConversa
     if (!resp || !resp.ok || myEpoch !== runningPopoverEpoch || !popover.isConnected) return popover;
     const data = await resp.json();
     if (myEpoch !== runningPopoverEpoch || !popover.isConnected) return popover;
-    renderRunningItemsCardContent(card, data);
+    const count = renderRunningItemsCardContent(card, data);
+    if (count === 0) {
+      closeRunningItemsPopover();
+      return null;
+    }
     positionRunningPopover(popover, triggerEl);
     startCountdown();
   } catch (_) {}
@@ -907,7 +909,7 @@ export function installLiveStatusDelegation(rootEl = null) {
       }
 
       if (activeRunningPopover && evTarget && typeof evTarget.closest === "function" &&
-          !evTarget.closest('[data-csg-running-popover="1"]')) {
+          !evTarget.closest("[data-hover-card-popup]")) {
         closeRunningItemsPopover();
       }
 
@@ -955,19 +957,36 @@ export function installLiveStatusDelegation(rootEl = null) {
         const cid = String(snap.conversation_id || getActiveConversationId());
         const steps = getLiveStepsFromSnapshot(snap);
         LAST_STEPS_BY_CONV.set(cid, steps);
-        /* Wave 70b: replace generic "Working" label with real status_summary when waiting on subagents */
-        const summary = String(snap.status_summary || "").trim();
+        /* Wave 70b + continuous parity: keep live status label fresh (Compacting / N subagents running / fresh focus) */
+        const summary = String(snap.status_summary || snap.statusSummary || "").trim();
         const rawFocus = String(snap.focus || snap.status_message || "").trim();
-        if (summary && (!rawFocus || /^working$/i.test(rawFocus))) {
+        const isCompacting = Boolean(snap.compacting);
+        const subRunning = Math.max(
+          0,
+          Number(snap.running_subagents_count ?? snap.subagents_running ?? snap.subagentsRunning ?? 0) || 0
+        );
+        let desiredLabel = "";
+        if (isCompacting && (!rawFocus || /^working$/i.test(rawFocus))) {
+          desiredLabel = summary || "Compacting";
+        } else if (subRunning > 0 && (!rawFocus || /^working$/i.test(rawFocus))) {
+          desiredLabel = (summary && !/^waiting\s+on\b/i.test(summary))
+            ? summary
+            : `${subRunning} ${subRunning === 1 ? "subagent" : "subagents"} running`;
+        } else if (rawFocus && !/^working$/i.test(rawFocus)) {
+          desiredLabel = rawFocus;
+        } else if (summary) {
+          desiredLabel = summary;
+        }
+        if (desiredLabel) {
           const liveRow = document.querySelector(LIVE_STATUS_SEL);
           const lblEl = liveRow && liveRow.querySelector(".shimmer-text-content");
-          if (lblEl && /^working$/i.test(String(lblEl.textContent || "").trim())) {
-            lblEl.textContent = summary;
+          if (lblEl && String(lblEl.textContent || "").trim() !== desiredLabel) {
+            lblEl.textContent = desiredLabel;
           }
         }
         if (isExpanded(cid)) {
           const panel = document.querySelector(`[${LIVE_PANEL_ATTR}="1"]`);
-          if (panel) renderLiveStepsInto(panel, steps);
+          if (panel) renderLiveStepsInto(panel, steps, desiredLabel);
         }
       });
       window.addEventListener("csg:new-conversation", () => {

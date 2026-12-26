@@ -3345,7 +3345,7 @@ function setupShellDropdownsAndProjects() {
       const link = document.createElement("link");
       link.dataset.csgChatCss = "1";
       link.rel = "stylesheet";
-      link.href = "/ui/chat/chat_append.css?v=50c";
+      link.href = "/ui/chat/chat_append.css?v=62";
       document.head.appendChild(link);
     }
     const homeScroll = document.getElementById("home-scroll");
@@ -3888,7 +3888,7 @@ function setupShellDropdownsAndProjects() {
     return parts.length ? parts[parts.length - 1] : s;
   };
 
-  /* Top breadcrumb header (project / title) and left vertical turn timeline dots (#1740 items 2 & 3, #1806, #1943) */
+  /* Top breadcrumb header (project / title) verbatim S5d/R5d from main.js:10220800-10224200 */
   const updateConversationBreadcrumb = (projectName, convTitle) => {
     const slot = document.getElementById("titlebar-service-announcement-slot");
     if (!slot) return;
@@ -3900,17 +3900,24 @@ function setupShellDropdownsAndProjects() {
     const title = escapeChatHtml(convTitle || cleanProj || "Conversation");
     if (!cleanProj) {
       slot.innerHTML =
-        `<nav aria-label="Breadcrumb" class="flex items-center gap-1.5 pl-3 text-sm font-normal leading-5 min-w-0 overflow-hidden select-none">` +
-        `<span data-testid="breadcrumb-segment" class="truncate text-foreground font-normal" title="${title}">${title}</span>` +
-        `</nav>`;
+        `<nav aria-label="Breadcrumb" class="flex items-center overflow-hidden min-w-0 pl-2 text-secondary-foreground">` +
+        `<ol class="flex items-center whitespace-nowrap overflow-hidden min-w-0 list-none m-0 p-0">` +
+        `<li class="flex items-center min-w-0 overflow-hidden">` +
+        `<span data-testid="breadcrumb-segment" class="h-7 flex items-center min-w-0 px-1.5 overflow-hidden font-medium text-foreground" title="${title}"><span class="truncate">${title}</span></span>` +
+        `</li></ol></nav>`;
       return;
     }
     const proj = escapeChatHtml(cleanProj);
     slot.innerHTML =
-      `<nav aria-label="Breadcrumb" class="flex items-center gap-1.5 pl-3 text-sm font-normal leading-5 min-w-0 overflow-hidden select-none">` +
-      `<span data-testid="breadcrumb-segment" class="truncate max-w-[40%] shrink" title="${proj}" style="color:var(--agy-theme-link,#ea7873);font-weight:400;">${proj}</span>` +
-      `<span class="text-muted-foreground shrink-0" aria-hidden="true">/</span>` +
-      `<span data-testid="breadcrumb-segment" class="text-foreground font-normal truncate min-w-0 flex-1" title="${title}">${title}</span></nav>`;
+      `<nav aria-label="Breadcrumb" class="flex items-center overflow-hidden min-w-0 pl-2 text-secondary-foreground">` +
+      `<ol class="flex items-center whitespace-nowrap overflow-hidden min-w-0 list-none m-0 p-0">` +
+      `<li class="flex items-center min-w-10 overflow-hidden shrink-[6]">` +
+      `<span data-testid="breadcrumb-segment" class="h-7 flex items-center min-w-0 px-1.5 overflow-hidden cursor-pointer hover:text-foreground focus-visible:text-foreground hover:bg-secondary rounded-lg transition-colors text-secondary-foreground" title="${proj}"><span class="truncate">${proj}</span></span>` +
+      `<span aria-hidden="true" class="font-light text-secondary-foreground mx-0.5 flex-shrink-0 -translate-y-px">/</span>` +
+      `</li>` +
+      `<li class="flex items-center min-w-0 overflow-hidden">` +
+      `<span data-testid="breadcrumb-segment" class="h-7 flex items-center min-w-0 px-1.5 overflow-hidden font-medium text-foreground" title="${title}"><span class="truncate">${title}</span></span>` +
+      `</li></ol></nav>`;
   };
 
   const timelineNavTid = "data-test" + "id";
@@ -6824,7 +6831,8 @@ function setupShellDropdownsAndProjects() {
           : tabEl.previousElementSibling?.classList.contains("agy-tab")
             ? tabEl.previousElementSibling
             : null;
-        if (cid) {
+        const wasPinned = tabEl.getAttribute("data-pinned") !== "0";
+        if (cid && wasPinned) {
           locallyUnpinnedTabIds.add(cid);
           fetch(`${ENV_API_BASE}/api/conversations/pin`, {
             method: "POST",
@@ -7650,7 +7658,7 @@ function setupShellDropdownsAndProjects() {
     syncAuxOpenAttr();
 
     const AUX_TAB_ICONS = {
-      Hotbox: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M240-160q-33 0-56.5-23.5T160-240v-480q0-33 23.5-56.5T240-800h480q33 0 56.5 23.5T800-720v480q0 33-23.5 56.5T720-160H240Zm80-160h320v-80H320v80Zm0-160h320v-80H320v80Z"/></svg>',
+      Hotbox: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0"><defs><linearGradient id="tab-jb-cone" x1="5" y1="19" x2="18" y2="6" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#e5dac6"/><stop offset="100%" stop-color="#fbf7ee"/></linearGradient><linearGradient id="tab-jb-filter" x1="3" y1="21" x2="7.5" y2="16.5" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#b88146"/><stop offset="100%" stop-color="#dfb178"/></linearGradient><radialGradient id="tab-jb-ember" cx="50%" cy="50%" r="55%"><stop offset="0%" stop-color="#fff4b8"/><stop offset="50%" stop-color="#ff8a24"/><stop offset="100%" stop-color="#e0311d"/></radialGradient></defs><path d="M18.4 5.2 C18.1 3.7, 19.6 3.1, 19.2 1.7" stroke="#9ca3af" stroke-width="1.25" stroke-linecap="round" opacity="0.7"/><path d="M20.6 6.4 C21.4 5.2, 20.5 4.2, 21.3 3.1" stroke="#9ca3af" stroke-width="1.05" stroke-linecap="round" opacity="0.5"/><path d="M6.2 15.6 L15.9 5.5 L18.7 8.3 L8.6 18.0 Z" fill="url(#tab-jb-cone)" stroke="#a3947c" stroke-width="0.9" stroke-linejoin="round"/><path d="M9.6 12.1 L12.2 14.5 M12.8 8.8 L15.5 11.3" stroke="#cbbda5" stroke-width="0.7" stroke-linecap="round"/><path d="M3.2 18.7 L6.2 15.6 L8.6 18.0 L5.5 21.0 C4.9 21.5, 4.0 21.4, 3.5 20.8 C2.9 20.2, 2.8 19.3, 3.2 18.7 Z" fill="url(#tab-jb-filter)" stroke="#8c5e2d" stroke-width="0.9" stroke-linejoin="round"/><path d="M15.6 5.8 L18.4 8.6 L19.4 7.6 L16.6 4.8 Z" fill="#52525b"/><path d="M16.6 4.8 L19.4 7.6 C20.3 6.8, 20.2 5.4, 19.3 4.6 C18.5 3.8, 17.3 3.9, 16.6 4.8 Z" fill="url(#tab-jb-ember)"/><circle cx="18.3" cy="5.8" r="0.9" fill="#fff7cc" opacity="0.95"/></svg>',
       Swarm: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M480-360q-50 0-85-35t-35-85q0-50 35-85t85-35q50 0 85 35t35 85q0 50-35 85t-85 35Zm0-360q-33 0-56.5-23.5T400-800q0-33 23.5-56.5T480-880q33 0 56.5 23.5T560-800q0 33-23.5 56.5T480-720Zm0 640q-33 0-56.5-23.5T400-160q0-33 23.5-56.5T480-240q33 0 56.5 23.5T560-160q0 33-23.5 56.5T480-80Z"/></svg>',
       Review: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M510-530h60v-80h80v-60H570v-80H510v80H430v60h80v80ZM430-370H650v-60H430v60ZM332.31-220Q302-220 281-241t-21-51.31V-827.69Q260-858 281-879t51.31-21H610L820-690v397.69Q820-262 799-241t-51.31,21H332.31Z"/></svg>',
       Files: '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-80"><path d="M252.31-100Q222-100 201-121t-21-51.31V-787.69Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31Z"/></svg>',
@@ -7672,10 +7680,10 @@ function setupShellDropdownsAndProjects() {
           const on = t.id === activeAuxTabId;
           const ico = AUX_TAB_ICONS[t.kind] || AUX_TAB_ICONS.Files;
           return (
-            `<div data-aux-tab-wrap="${esc(t.id)}" class="csg-aux-tab-pill inline-flex items-center h-7 rounded-full shrink-0 transition-colors ${on ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-secondary/50"}">` +
-            `<button type="button" data-aux-tab="${esc(t.id)}" aria-selected="${on ? "true" : "false"}" title="${esc(t.path || t.label)}" class="inline-flex items-center gap-1.5 h-full px-2.5 text-xs font-medium cursor-pointer border-0 bg-transparent text-inherit max-w-[160px] truncate">${ico}<span class="truncate">${esc(t.label)}</span></button>` +
-            `<button type="button" data-aux-close="${esc(t.id)}" aria-label="Close ${esc(t.label)}" class="csg-aux-tab-close inline-flex items-center justify-center h-[18px] rounded-full text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent">` +
-            `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg></button></div>`
+            `<div data-aux-tab-wrap="${esc(t.id)}" data-active="${on ? "true" : "false"}" class="csg-aux-tab-pill group relative inline-flex items-center h-7 rounded-md shrink-0 transition-colors ${on ? "text-foreground" : "text-muted-foreground hover:text-foreground"}">` +
+            `<button type="button" data-aux-tab="${esc(t.id)}" aria-selected="${on ? "true" : "false"}" title="${esc(t.path || t.label)}" class="inline-flex items-center gap-1.5 h-full px-2 text-xs font-medium cursor-pointer border-0 bg-transparent text-inherit max-w-[160px] truncate">${ico}<span class="truncate">${esc(t.label)}</span></button>` +
+            `<button type="button" data-aux-close="${esc(t.id)}" aria-label="Close ${esc(t.label)}" class="csg-aux-tab-close inline-flex items-center justify-center w-[18px] h-[18px] rounded text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent">` +
+            `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg></button></div>`
           );
         })
         .join("");
@@ -8570,6 +8578,7 @@ function setupShellDropdownsAndProjects() {
       ["nav-back-button", "Go Back (Alt+Left)"],
       ["nav-forward-button", "Go Forward (Alt+Right)"],
       ["titlebar-more-actions", "More actions"],
+      ["agy-sidebar-usage-toggle-btn", "View Usage"],
       ["titlebar-open-editor", "Toggle Overview (Ctrl+Alt+O)"],
       ["titlebar-edit-button", "Hotbox"],
       ["titlebar-history-button", "Toggle Usage"],
@@ -8577,12 +8586,30 @@ function setupShellDropdownsAndProjects() {
     ];
     for (const [id, tip] of tips) {
       const el = document.getElementById(id);
-      if (el && !el.getAttribute("title")) {
+      if (!el) continue;
+      const cur = el.getAttribute("title");
+      if (!cur || (id === "titlebar-open-editor" && cur === "Open Editor")) {
         el.setAttribute("title", tip);
       }
     }
   };
   applyHeaderButtonTooltips();
+
+  const usageToggleBtn = document.getElementById("agy-sidebar-usage-toggle-btn");
+  if (usageToggleBtn && usageToggleBtn.dataset.csgUsageBound !== "1") {
+    usageToggleBtn.dataset.csgUsageBound = "1";
+    usageToggleBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (typeof toggleFloatingOverviewUsage === "function") {
+        toggleFloatingOverviewUsage();
+      }
+    });
+    window.addEventListener("csg:usage-toggle", (ev) => {
+      const isOpen = Boolean(ev && ev.detail && ev.detail.open);
+      usageToggleBtn.setAttribute("aria-pressed", isOpen ? "true" : "false");
+    });
+  }
 
   const openEditorBtn = document.getElementById("titlebar-open-editor");
   if (openEditorBtn && openEditorBtn.dataset.csgEditorBound !== "1") {
@@ -8722,24 +8749,35 @@ function setupShellDropdownsAndProjects() {
     const wouldOverlapThread = Boolean(
       homeRect && threadRect && threadRect.width > 0 && homeRect.right - 348 < threadRect.right + 12
     );
-    /* Anti-overlap threshold (#3401, #3583): require (homeW - 768)/2 >= 356px (homeW >= 1480px) AND zero thread overlap */
-    const shouldHide = auxOpen || (homeW > 0 && homeW < 1480) || wouldOverlapThread;
+    /* Anti-overlap threshold (#3401, #3583): require viewport > 1736px (256px sidebar + 1480px pane), homeW >= 1480px, AND zero thread overlap */
+    const shouldHide = auxOpen || window.innerWidth <= 1736 || (homeW > 0 && homeW < 1480) || wouldOverlapThread;
     if (shouldHide) {
       if (!overviewAutoHidden) {
         overviewAutoHidden = true;
         overviewWasOpenBeforeAutoHide = Boolean(overviewHandle && typeof overviewHandle.isOpen === "function" && overviewHandle.isOpen());
         if (overviewWasOpenBeforeAutoHide && overviewHandle && typeof overviewHandle.setOpen === "function") {
-          overviewHandle.setOpen(false);
+          overviewHandle.setOpen(false, { fromSync: true, persist: false });
         }
       }
       if (host) host.setAttribute("data-auto-hidden", "1");
-    } else if (overviewAutoHidden) {
-      overviewAutoHidden = false;
-      if (host) host.removeAttribute("data-auto-hidden");
-      if (overviewWasOpenBeforeAutoHide && overviewHandle && typeof overviewHandle.setOpen === "function") {
-        overviewHandle.setOpen(true);
+      if (homeMain) homeMain.style.setProperty("--csg-overview-reserve", "0px");
+    } else {
+      if (overviewAutoHidden) {
+        overviewAutoHidden = false;
+        if (host) host.removeAttribute("data-auto-hidden");
+        if (overviewWasOpenBeforeAutoHide && overviewHandle && typeof overviewHandle.setOpen === "function") {
+          overviewHandle.setOpen(true, { fromSync: true, persist: false });
+        }
+        overviewWasOpenBeforeAutoHide = false;
+      } else if (host && host.getAttribute("data-auto-hidden") === "1") {
+        host.removeAttribute("data-auto-hidden");
       }
-      overviewWasOpenBeforeAutoHide = false;
+      const isVisiblyOpen = Boolean(
+        overviewHandle && typeof overviewHandle.isOpen === "function" && overviewHandle.isOpen()
+      );
+      if (homeMain) {
+        homeMain.style.setProperty("--csg-overview-reserve", isVisiblyOpen && wouldOverlapThread ? "336px" : "0px");
+      }
     }
   };
 
@@ -8767,8 +8805,8 @@ function setupShellDropdownsAndProjects() {
       return clamped;
     };
     const applyAuxWidth = (px) => {
-      const maxW = Math.max(420, Math.round(window.innerWidth * 0.65));
-      const clamped = Math.max(360, Math.min(maxW, Math.round(px)));
+      const maxW = Math.max(420, Math.min(Math.round(window.innerWidth * 0.65), window.innerWidth - 301));
+      const clamped = Math.max(308, Math.min(maxW, Math.round(px)));
       if (auxWrap) auxWrap.style.setProperty("--aux-pane-width-user", `${clamped}px`);
       return clamped;
     };
@@ -8777,7 +8815,7 @@ function setupShellDropdownsAndProjects() {
       const savedSb = Number(window.localStorage.getItem("csg.sidebarWidth") || 0);
       if (savedSb >= 200 && savedSb <= 440) applySidebarWidth(savedSb);
       const savedAux = Number(window.localStorage.getItem("csg.auxWidth") || 0);
-      if (savedAux >= 360) applyAuxWidth(savedAux);
+      if (savedAux >= 560) applyAuxWidth(savedAux);
     } catch (_) {}
 
     if (sbSash && sbWrap && sbSash.dataset.csgSashBound !== "1") {
@@ -8880,6 +8918,7 @@ function setupShellDropdownsAndProjects() {
         remoteBase: ENV_API_BASE,
         open: ovOpen,
       });
+      syncOverviewAutoHide();
       if (opts && typeof opts.onMounted === "function") {
         try { opts.onMounted(overviewHandle); } catch (_) {}
       }

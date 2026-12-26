@@ -131,83 +131,7 @@
     flexCredits: 0,
     pacState: "UNCONFIGURED",
     cableQrActive: false,
-    accounts: [
-      {
-        id: "acct-primary",
-        email: "tickletickets@outlook.com",
-        displayName: "Tickle Tipson",
-        label: "primary",
-        provider: "antigravity",
-        planTier: "Google AI Ultra",
-        role: "primary",
-        state: "active",
-        geminiWeeklyPct: 90,
-        gemini5hPct: 83,
-        claudeWeeklyPct: 13,
-        resetIn: "2h 48m",
-        bankedResetAvailable: true
-      },
-      {
-        id: "acct-rot-1",
-        email: "dingallen47@gmail.com",
-        displayName: "Ding Allen",
-        label: "rotation-1",
-        provider: "antigravity",
-        planTier: "Google AI Ultra",
-        role: "rotation",
-        state: "active",
-        geminiWeeklyPct: 100,
-        gemini5hPct: 100,
-        claudeWeeklyPct: 0,
-        resetIn: "4h 59m",
-        bankedResetAvailable: true
-      },
-      {
-        id: "acct-aistudio-1",
-        email: "studio-rot@gmail.com",
-        displayName: "AI Studio Pool",
-        label: "ai-studio",
-        provider: "ai-studio",
-        planTier: "AI Studio Tier 1",
-        role: "rotation",
-        state: "active",
-        geminiWeeklyPct: 100,
-        gemini5hPct: 100,
-        claudeWeeklyPct: 0,
-        resetIn: "Ready",
-        bankedResetAvailable: false
-      },
-      {
-        id: "acct-claude-1",
-        email: "claude-max@anthropic.local",
-        displayName: "Claude Code",
-        label: "claude",
-        provider: "claude-code",
-        planTier: "Claude Max",
-        role: "rotation",
-        state: "active",
-        geminiWeeklyPct: 0,
-        gemini5hPct: 0,
-        claudeWeeklyPct: 88,
-        resetIn: "3h 12m",
-        bankedResetAvailable: false
-      },
-      {
-        id: "acct-chatgpt-1",
-        email: "chatgpt-pro@openai.local",
-        displayName: "ChatGPT Web",
-        label: "chatgpt",
-        provider: "chatgpt-web",
-        planTier: "ChatGPT Plus",
-        role: "rotation",
-        state: "active",
-        geminiWeeklyPct: 0,
-        gemini5hPct: 0,
-        claudeWeeklyPct: 95,
-        resetIn: "1h 40m",
-        bankedResetAvailable: false
-      }
-    ]
+    accounts: []
   };
 
   function $(id) {
@@ -230,7 +154,41 @@
     return src.slice(0, 2).toUpperCase();
   }
 
+  function loadAuthenticatedSessionAccounts() {
+    if (window.csgAccountsApi && typeof window.csgAccountsApi.list === "function") {
+      try {
+        const list = window.csgAccountsApi.list();
+        if (Array.isArray(list) && list.length > 0) return list;
+      } catch (_e) {}
+    }
+    const ssr = typeof window !== "undefined" ? window.__CSG_SSR_STATE__ : null;
+    if (ssr && ssr.authenticated === true && ssr.account && typeof ssr.account === "object") {
+      const a = ssr.account;
+      return [{
+        id: a.id || "acct-session",
+        email: a.email || "",
+        displayName: a.displayName || a.display_name || a.name || "",
+        label: "primary",
+        provider: a.provider || "antigravity",
+        planTier: a.planTier || a.plan_tier || a.plan || "",
+        role: "primary",
+        state: "active",
+        geminiWeeklyPct: 0,
+        gemini5hPct: 0,
+        claudeWeeklyPct: 0,
+        resetIn: "",
+        bankedResetAvailable: false,
+        avatarUrl: a.avatarUrl || a.avatar_url || a.avatarSrc || ""
+      }];
+    }
+    return [];
+  }
+
   function getPrimaryAccount() {
+    if (state.accounts.length === 0) {
+      const sessionAccounts = loadAuthenticatedSessionAccounts();
+      if (sessionAccounts.length > 0) state.accounts = sessionAccounts;
+    }
     return state.accounts.find((a) => a.role === "primary") || state.accounts[0] || null;
   }
 
@@ -843,8 +801,8 @@
   function renderSidebarAccountFooter(containerEl, opts) {
     if (!containerEl) return null;
     const primary = getPrimaryAccount();
-    const name = (opts && opts.displayName) || (primary ? primary.displayName : "Darcy Reed");
-    const tier = (opts && opts.tier) || (primary ? shortTierName(primary.planTier) : "Ultra");
+    const name = (opts && opts.displayName) || (primary ? primary.displayName : "Sign in");
+    const tier = (opts && opts.tier) || (primary ? shortTierName(primary.planTier) : "Guest");
     const avatarUrl = sanitizeAvatarUrl((opts && opts.avatarUrl) || (primary && primary.avatarUrl) || DEFAULT_AVATAR_SRC);
 
     containerEl.textContent = "";

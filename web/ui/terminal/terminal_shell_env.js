@@ -51,7 +51,10 @@ const WSL_SKIPPED_ENV_VARS = new Set([
   "CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS",
   "CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS",
   "HOME",
-  "IFS"
+  "IFS",
+  "WSL_DISTRO_NAME",
+  "WSL_INTEROP",
+  "WSLENV"
 ]);
 
 const OSC_SEQUENCE = /\x1b\][^\x07\x1b\n]*(?:\x07|\x1b\\)?/g;

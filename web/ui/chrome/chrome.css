@@ -1,11 +1,11 @@
 /*
- * Antigravity Workbench Window Chrome & Traffic Lights
+ * Antigravity Workbench Window Chrome
  * Recycled verbatim tokens and layout rules from:
  *   - parity/css/custom_properties.json (Stock Dark)
- *   - parity/css/stylesheets/compiled_tailwind.css (--color-window-close, @container/titlebar)
- *   - parity/css/stylesheets/live.css (drag regions, layout-vars, pane-titlebar-toolbar)
- *   - parity/reverse/asar/dist/customWindowControls.js (frameless button geometry)
- *   - parity/reverse/bundles/main.js:L19240-19247, L22126-22140, L23559-23591
+ *   - parity/css/stylesheets/compiled_tailwind.css (--color-window-close, .agy-shell, .agy-inset-shell, .agy-overlay, @container/titlebar)
+ *   - parity/css/stylesheets/jetbox.css (.zoom-controls-group, .zoom-input-field)
+ *   - parity/css/stylesheets/live.css (.agy-tabstrip-wincontrols, .agy-tabstrip-winbtn)
+ *   - parity/reverse/bundles/main.js:L6135-6142, L6256-6257, L7071, L13552, L19243-19247, L21985-21989, L22126-22140, L23556-23604, L29957
  * Hand-written CSS: zero Tailwind CLI, zero PostCSS, zero bundler.
  */
 
@@ -27,9 +27,7 @@
   --sidebar: #111114;
   --color-sidebar: #111114;
   --shell: #111114;
-  --shell-canvas: #111114;
   --color-window-close: #c42b1c;
-  --color-window-close-fallback: #e81123;
   --error: #de5555;
   --warning: #f3c949;
   --success: #7aae66;
@@ -46,7 +44,7 @@
   --aux-pane-width: 0px;
   --right-cluster-width: 44px;
   --card-gap-right: 0px;
-  --static-cluster-width: 168px;
+  --static-cluster-width: 150px;
   --agy-tabstrip-h: 36px;
   --agy-tabstrip-border: rgba(255, 255, 255, 0.16);
   --agy-tabstrip-surface-hover: rgba(255, 255, 255, 0.14);
@@ -74,16 +72,44 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Shell container hierarchy matching parity/dom/geometry.json[0..7] */
+/* Shell container hierarchy: compiled_tailwind.css:14408-14457, main.js:L23587-23593 */
 .agy-shell {
   position: relative;
   display: flex;
   flex-direction: column;
-  width: 100vw;
-  height: 100dvh;
+  align-self: flex-start;
+  width: 100%;
+  height: 100%;
+  padding-top: env(safe-area-inset-top);
   background: var(--background);
   color: var(--foreground);
   overflow: hidden;
+}
+
+body[data-agy-theme] .agy-shell {
+  background-color: var(--shell);
+}
+
+.agy-shell,
+.agy-inset-shell {
+  --shell-canvas: var(--sidebar);
+}
+
+.dark .agy-shell,
+.dark .agy-inset-shell {
+  --shell-canvas: #000;
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .dark .agy-shell,
+  .dark .agy-inset-shell {
+    --shell-canvas: color-mix(in srgb, #000 38%, var(--background));
+  }
+}
+
+body[data-agy-theme] .agy-shell,
+body[data-agy-theme] .agy-inset-shell {
+  --shell-canvas: var(--shell);
 }
 
 .agy-inset-shell {
@@ -92,35 +118,49 @@ body {
   flex: 1 1 0%;
   min-width: 0;
   min-height: 0;
-  background: var(--shell-canvas);
+  background-color: var(--shell-canvas);
+  --card-edge: rgb(0 0 0 / 0.12);
+  --card-gap: 0.5rem;
+  --card-radius: 0.75rem;
+  --peek-shadow: 8px 0 24px -8px rgb(0 0 0 / 0.16);
+  --peek-enter: 200ms;
+  --peek-exit: 160ms;
 }
 
-/* Top-left floating chrome cluster: geom[894] (0, 0, 159.6, 40) */
-.chrome-top-left-cluster {
-  position: absolute;
-  left: 0;
-  top: 0;
-  height: var(--titlebar-row-height);
-  padding-top: var(--titlebar-row-top-padding);
+.agy-inset-shell[data-has-browser-hole="true"] {
+  --peek-enter: 0s;
+  --peek-exit: 0s;
+}
+
+.dark .agy-inset-shell {
+  --card-edge: rgb(255 255 255 / 0.1);
+  --peek-shadow: 8px 0 28px -6px rgb(0 0 0 / 0.55);
+}
+
+.agy-sheet {
+  position: relative;
+  z-index: 0;
   display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  z-index: 50;
-  -webkit-app-region: drag;
-  app-region: drag;
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: clip;
 }
 
-.chrome-top-left-inner {
-  display: flex;
-  align-items: center;
-  padding-left: 8px;
-  height: 28px;
+body[data-agy-theme] .agy-sheet {
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background-color: var(--background);
 }
 
-/* macOS traffic light reserve: main.js:L23591 (width: 96px) */
-[data-testid="window-controls-reserve"],
+body[data-agy-theme] .agy-sheet[data-sheet-inset] {
+  background-color: transparent;
+}
+
+/* Legacy and right-side window controls reserve: main.js:L23591, L23600-23601 */
 [data-testid="legacy-window-controls-reserve"] {
-  display: none;
   flex-shrink: 0;
   width: 96px;
   height: 100%;
@@ -129,75 +169,54 @@ body {
   app-region: drag;
 }
 
-body[data-chrome-platform="macos"] [data-testid="window-controls-reserve"] {
-  display: flex;
-  align-items: center;
-  padding-left: 14px;
-  gap: 8px;
+.agy-inset-shell [data-testid="legacy-window-controls-reserve"] {
+  background: var(--shell-canvas);
 }
 
-body[data-chrome-platform="macos"] [data-testid="custom-window-controls"] {
-  display: none;
-}
-
-/* macOS traffic-light placeholder visual (reserve indicator only; native AppKit renders on macOS) */
-.macos-traffic-lights {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
-}
-
-.macos-traffic-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 9999px;
-  border: 0.5px solid rgb(0 0 0 / 0.28);
-  padding: 0;
-  cursor: default;
-}
-
-.macos-traffic-dot--close { background: #ff5f57; }
-.macos-traffic-dot--minimize { background: #febc2e; }
-.macos-traffic-dot--zoom { background: #28c840; }
-
-/* Brand title / App Logo Menu trigger: geom[896..897] (x=16, y=10, w=73.6, h=20) */
-.chrome-brand-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+[data-testid="window-controls-reserve"] {
   flex-shrink: 0;
-  padding: 0 6px 0 8px;
+  align-self: flex-start;
+  background: var(--background);
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.agy-inset-shell [data-testid="window-controls-reserve"] {
+  background: var(--shell-canvas);
+}
+
+/* App Logo Menu trigger: main.js:L23556 */
+[data-testid="app-logo-menu-trigger"] {
+  flex-shrink: 0;
+  margin-left: 4px;
   margin-right: 4px;
+  padding-left: 4px;
+  padding-right: 2px;
   height: 28px;
+  display: flex;
+  align-items: center;
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: var(--foreground);
-  font-family: var(--font-sans);
-  font-size: calc(0.9375rem * var(--app-font-scale, 1) + var(--app-mobile-font-offset, 0rem));
-  font-weight: 600;
-  line-height: 20px;
+  color: var(--secondary-foreground);
   cursor: pointer;
-  user-select: none;
+  outline: none;
   -webkit-app-region: no-drag;
   app-region: no-drag;
-  transition: background-color 120ms ease-out;
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.chrome-brand-trigger:hover,
-.chrome-brand-trigger[aria-expanded="true"] {
+[data-testid="app-logo-menu-trigger"]:hover,
+[data-testid="app-logo-menu-trigger"]:focus-visible {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+
+[data-testid="app-logo-menu-trigger"][data-popup-open] {
   background: var(--secondary);
 }
 
-.chrome-cluster-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-/* Shared icon button matching parity/dom/live_dom.json (.agy-button.agy-button-icon-lg) */
+/* Shared icon button: compiled_tailwind.css:15060-15062, parity/dom/live_dom.json */
 .agy-button {
   display: inline-flex;
   align-items: center;
@@ -210,7 +229,7 @@ body[data-chrome-platform="macos"] [data-testid="custom-window-controls"] {
   border-radius: 8px;
   background: transparent;
   color: var(--secondary-foreground);
-  transition: background-color 120ms ease-out, color 120ms ease-out;
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1);
   -webkit-app-region: no-drag;
   app-region: no-drag;
   -webkit-user-drag: none;
@@ -224,6 +243,18 @@ body[data-chrome-platform="macos"] [data-testid="custom-window-controls"] {
   border-radius: 8px;
 }
 
+body[data-agy-theme] :is(
+  .agy-button-xs,
+  .agy-button-sm,
+  .agy-button-md,
+  .agy-button-lg,
+  .agy-button-icon-sm,
+  .agy-button-icon,
+  .agy-button-icon-lg
+):not([class*="rounded-none"]):not([class*="rounded-l-none"]):not([class*="rounded-r-none"]) {
+  border-radius: var(--nux-radius-pill);
+}
+
 .agy-button-icon-lg:hover,
 .agy-button-icon-lg:focus-visible {
   color: var(--foreground);
@@ -235,147 +266,84 @@ body[data-chrome-platform="macos"] [data-testid="custom-window-controls"] {
   cursor: default;
 }
 
-.agy-icon-box {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  pointer-events: none;
-}
-
-/* Sidebar split and main stage */
-.chrome-sidebar-split {
-  display: flex;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-}
-
-.chrome-sidebar-pane {
-  width: 256px;
-  flex-shrink: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  background: var(--sidebar);
-  border-right: 1px solid var(--border);
-  transition: width 220ms var(--ease-expo-out);
-}
-
-body[data-sidebar-collapsed="true"] .chrome-sidebar-pane {
-  width: 0;
-  border-right-width: 0;
-  overflow: hidden;
-}
-
-/* Sidebar top drag spacer: geom[11] (0, 0, 256, 40) */
-.chrome-sidebar-top-spacer {
-  flex-shrink: 0;
-  height: var(--titlebar-row-height);
-  display: flex;
-  align-items: center;
-  padding-right: 8px;
-  -webkit-app-region: drag;
-  app-region: drag;
-}
-
-.chrome-main-sheet {
-  position: relative;
-  z-index: 0;
-  flex: 1 1 0%;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--background);
-}
-
-/* Main pane titlebar: geom[761..765] (257, 0, 1572, 40) */
-.chrome-titlebar-wrap {
-  flex-shrink: 0;
-  height: var(--titlebar-row-height);
-  padding-top: var(--pane-titlebar-top-padding, 0px);
-  display: flex;
-  width: 100%;
-}
-
-.chrome-titlebar {
+/* Main pane titlebar: main.js:L22139-22140, L21988-21989 */
+[data-testid="pane-title-bar"] {
   container-type: inline-size;
   container-name: titlebar;
   display: flex;
   width: 100%;
   min-width: 0;
-  height: 100%;
+  user-select: none;
   align-items: center;
   justify-content: space-between;
   overflow: hidden;
-  user-select: none;
+  min-height: 40px;
   -webkit-app-region: drag;
   app-region: drag;
 }
 
-/* Titlebar left slot: geom[763] */
-.chrome-titlebar-left {
+[data-testid="pane-title-bar"] > .agy-layout-vars:first-child {
   display: flex;
   align-items: center;
   gap: 4px;
   min-width: 0;
-  padding-left: 8px;
+  padding-left: max(8px, calc(var(--static-cluster-width, 150px) - var(--sidebar-width) - var(--card-gap-left, 0px)));
   color: var(--secondary-foreground);
-  transition: padding-left 220ms var(--ease-expo-out);
+  transition: padding-left 500ms var(--ease-expo-out);
 }
 
-body[data-sidebar-collapsed="true"] .chrome-titlebar-left {
-  padding-left: max(8px, var(--static-cluster-width, 168px));
-}
-
-/* Titlebar center drag / announcement slot: geom[764], main.js:L22140 */
+/* Titlebar service announcement slot: main.js:L22140, parity/dom/live_rip/header.html:L5 */
 [data-testid="titlebar-service-announcement-slot"] {
   flex: 1 1 0%;
   min-width: 0;
   padding: 2px 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  -webkit-app-region: drag;
-  app-region: drag;
 }
 
 /* Titlebar cloud icon: main.js:L21985 */
 [data-testid="titlebar-cloud-icon"] {
-  display: inline-flex;
+  display: flex;
+  flex-shrink: 0;
   align-items: center;
-  justify-content: center;
-  color: var(--secondary-foreground);
+  margin-left: 6px;
+  color: var(--muted-foreground);
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }
 
-/* Pane titlebar toolbar: geom[765], main.js:L22127, live.css:4928 */
+/* Pane titlebar toolbar: main.js:L22126-22128, parity/dom/live_rip/header.html:L2 */
 [data-testid="pane-titlebar-toolbar"] {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   flex-shrink: 0;
-  margin-left: auto;
-  height: 28px;
-  padding-right: max(8px, calc(var(--right-cluster-width, 44px) - 4px - var(--aux-pane-width, 0px) - var(--card-gap-right, 0px)));
+  padding-right: max(8px, calc(var(--right-cluster-width, 44px) - 4px - var(--aux-pane-width) - var(--card-gap-right, 0px)));
   transition: padding-right 500ms var(--ease-expo-out), opacity 80ms ease-out;
 }
 
-body[data-chrome-platform="windows"] [data-testid="pane-titlebar-toolbar"],
-body[data-chrome-platform="linux"] [data-testid="pane-titlebar-toolbar"] {
-  padding-right: 140px;
+[data-testid="pane-titlebar-toolbar"][data-reveal-on-hover] {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  z-index: 10;
+  background-color: var(--background);
+  opacity: 0;
+  pointer-events: none;
+  padding-top: var(--pane-titlebar-top-padding, 0px);
 }
 
-.chrome-toolbar-group {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+.group\/pane:hover [data-testid="pane-titlebar-toolbar"][data-reveal-on-hover],
+[data-testid="pane-titlebar-toolbar"][data-reveal-on-hover]:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+[data-testid="pane-titlebar-toolbar"][data-reveal-on-hover] > [aria-hidden="true"]:first-child {
+  position: absolute;
+  inset-block: 0;
+  right: 100%;
+  width: 24px;
+  pointer-events: none;
+  background: linear-gradient(to left, var(--background), transparent);
 }
 
 /* Custom controls divider: main.js:L22126 */
@@ -387,38 +355,9 @@ body[data-chrome-platform="linux"] [data-testid="pane-titlebar-toolbar"] {
   background: var(--border);
 }
 
-/* Top-right chrome cluster: geom[909..911] (1793, 0, 36, 40) */
-.chrome-top-right-cluster {
-  position: absolute;
-  right: 0;
-  top: 0;
-  height: var(--titlebar-row-height);
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  -webkit-app-region: drag;
-  app-region: drag;
-}
-
-body[data-chrome-platform="windows"] .chrome-top-right-cluster,
-body[data-chrome-platform="linux"] .chrome-top-right-cluster {
-  right: 98px;
-}
-
-.chrome-top-right-inner {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding-right: 8px;
-  height: 28px;
-}
-
 /*
  * Custom frameless window controls (Windows / Linux):
- * Verbatim from parity/reverse/bundles/main.js:L19240-19247 and
- * parity/reverse/asar/dist/customWindowControls.js:L48-81
+ * Verbatim from parity/reverse/bundles/main.js:L19243-19247
  */
 [data-testid="custom-window-controls"] {
   position: fixed;
@@ -436,11 +375,8 @@ body[data-chrome-platform="linux"] .chrome-top-right-cluster {
   app-region: drag;
 }
 
-body[data-window-maximized="true"] [data-testid="custom-window-controls"] {
-  padding-right: 0;
-}
-
-.window-control-btn {
+[data-testid="window-control-minimize"],
+[data-testid="window-control-maximize"] {
   flex-shrink: 0;
   width: 28px;
   height: 28px;
@@ -456,20 +392,20 @@ body[data-window-maximized="true"] [data-testid="custom-window-controls"] {
   outline: none;
   -webkit-app-region: no-drag;
   app-region: no-drag;
-  -webkit-user-drag: none;
-  transition: background-color 120ms ease-out, color 120ms ease-out;
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.window-control-btn:hover {
+[data-testid="window-control-minimize"]:hover,
+[data-testid="window-control-maximize"]:hover {
   background: var(--secondary);
   color: var(--foreground);
 }
 
-.window-control-btn:focus-visible {
+[data-testid="window-control-minimize"]:focus-visible,
+[data-testid="window-control-maximize"]:focus-visible {
   box-shadow: inset 0 0 0 1px var(--primary);
 }
 
-/* Close button wrapper supports maximized Fitts-law corner hit target (w-9 = 36px) */
 [data-testid="window-control-close"] {
   flex-shrink: 0;
   display: flex;
@@ -486,15 +422,16 @@ body[data-window-maximized="true"] [data-testid="custom-window-controls"] {
   app-region: no-drag;
 }
 
-body[data-window-maximized="true"] [data-testid="window-control-close"] {
+[data-testid="window-control-close"][data-maximized="true"] {
   align-self: flex-start;
   width: 36px;
-  height: 34px;
-  padding-top: 6px;
   padding-right: 8px;
+  padding-bottom: 0;
+  padding-left: 0;
+  margin-top: calc(-1 * var(--titlebar-row-top-padding, 0px));
 }
 
-.window-control-close-inner {
+[data-testid="window-control-close"] > span {
   flex-shrink: 0;
   width: 28px;
   height: 28px;
@@ -502,20 +439,25 @@ body[data-window-maximized="true"] [data-testid="window-control-close"] {
   align-items: center;
   justify-content: center;
   border-radius: 8px;
+  border: none;
+  background: transparent;
+  padding: 0;
   color: var(--secondary-foreground);
-  transition: background-color 120ms ease-out, color 120ms ease-out;
+  cursor: default;
+  outline: none;
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-[data-testid="window-control-close"]:hover .window-control-close-inner {
+[data-testid="window-control-close"]:hover > span {
   background: var(--color-window-close);
   color: #ffffff;
 }
 
-[data-testid="window-control-close"]:focus-visible .window-control-close-inner {
+[data-testid="window-control-close"]:focus-visible > span {
   box-shadow: inset 0 0 0 1px var(--primary);
 }
 
-/* Context menu & app logo menu popups: main.js:L6016, L6136, L23559 (z-index: 8000) */
+/* Context menu & app logo menu popups: main.js:L6135-6142, compiled_tailwind.css:15108-15114 */
 .agy-overlay {
   position: fixed;
   z-index: 8000;
@@ -523,8 +465,8 @@ body[data-window-maximized="true"] [data-testid="window-control-close"] {
   color: var(--foreground);
   border-radius: 10px;
   border: 1px solid var(--border);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
-  min-width: 180px;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+  min-width: 160px;
   padding: 4px;
   display: flex;
   flex-direction: column;
@@ -536,209 +478,109 @@ body[data-window-maximized="true"] [data-testid="window-control-close"] {
   display: none;
 }
 
-.agy-menu-item {
+.agy-overlay .agy-overlay-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
-  padding: 6px 8px;
+  padding: 4px 8px;
   border: none;
   border-radius: 6px;
   background: transparent;
   color: var(--foreground);
   font-family: var(--font-sans);
-  font-size: 13px;
   text-align: left;
   cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.agy-menu-item:hover,
-.agy-menu-item:focus-visible {
+.agy-overlay .agy-overlay-item:hover,
+.agy-overlay .agy-overlay-item:focus,
+.agy-overlay .agy-overlay-item:focus-visible {
   background: var(--secondary);
+  color: var(--foreground);
   outline: none;
 }
 
-.agy-menu-shortcut {
-  margin-left: auto;
-  padding-left: 16px;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  white-space: nowrap;
+body[data-agy-theme] .agy-overlay {
+  --nux-overlay-inset: 5px;
+  border-radius: var(--nux-radius-md);
 }
 
-.agy-menu-sep {
-  height: 1px;
-  background: var(--border);
-  margin: 4px 2px;
+body[data-agy-theme] .agy-overlay .agy-overlay-item {
+  border-radius: calc(var(--nux-radius-md) - var(--nux-overlay-inset));
 }
 
 [data-testid="link-context-menu-default-hint"] {
-  font-size: 12px;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   color: var(--muted-foreground);
-  padding: 4px 8px;
 }
 
-/* Media / Modal / Toolbar Zoom Controls: main.js:L6256, L17132, L30843 */
+/* Media / Modal / Toolbar Zoom Controls: main.js:L6256-6257, jetbox.css:L1502-1506, L1574-1587 */
 [data-testid="media-zoom-controls"],
 [data-testid="media-modal-zoom-controls"] {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 2px;
   border-radius: 9999px;
   border: 1px solid var(--border);
   background: var(--card);
   padding: 4px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
 }
 
 .zoom-controls-group {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 4px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--card);
-  padding: 2px 6px;
+  gap: 2px;
 }
 
 .zoom-input-field {
-  width: 52px;
-  background: transparent;
+  width: 100%;
+  height: 100%;
+  padding: 0 4px;
   border: none;
-  color: var(--foreground);
-  font-family: var(--font-sans);
-  font-size: 12px;
+  background: transparent;
+  color: var(--sdk-nav-input-color, var(--foreground));
+  font-size: var(--sdk-font-size-sm, 0.875rem);
+  font-family: var(--sdk-font-family, var(--font-sans));
   text-align: center;
+  font-weight: var(--sdk-font-weight-medium, 500);
+  font-variant-numeric: tabular-nums;
   outline: none;
 }
 
-/* SSH Machine Switcher: main.js:L29956-29957 */
+/* SSH Machine Switcher: main.js:L29957 */
 [data-testid="ssh-machine-switcher-status"] {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   color: var(--muted-foreground);
+  contain: inline-size;
 }
 
-/* URL Security Chrome Import Panel: main.js:L13550-13559 */
+/* URL Security Chrome Import Panel: main.js:L13552 */
 [data-testid="url-security-chrome-import"] {
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--card);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-/* Stage & Aux panel for standalone interactive harness */
-.chrome-stage {
-  flex: 1 1 0%;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 20px 24px;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 16px;
-  align-content: start;
-}
-
-.chrome-card {
-  background: var(--card);
-  border: 1px solid var(--card-border);
-  border-radius: 12px;
-  padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  padding: 10px 12px;
 }
 
-.chrome-card h2 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--foreground);
-}
-
-.chrome-card p {
-  margin: 0;
-  font-size: 12px;
-  color: var(--muted-foreground);
-}
-
-.chrome-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.chrome-pill-btn {
-  padding: 5px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--secondary);
-  color: var(--foreground);
-  font-family: var(--font-sans);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.chrome-pill-btn:hover {
-  background: rgb(255 255 255 / 0.14);
-}
-
-.chrome-pill-btn[aria-pressed="true"] {
-  border-color: var(--primary);
-  background: rgb(47 113 227 / 0.22);
-}
-
-.chrome-aux-panel {
-  width: 0;
-  overflow: hidden;
-  background: var(--sidebar);
-  border-left: 0 solid var(--border);
-  transition: width 220ms var(--ease-expo-out);
-  display: flex;
-  flex-direction: column;
-}
-
-body[data-aux-open="true"] .chrome-aux-panel {
-  width: 320px;
-  border-left-width: 1px;
-}
-
-.chrome-status-log {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  color: var(--secondary-foreground);
-  background: var(--background);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px;
-  max-height: 140px;
-  overflow-y: auto;
-  white-space: pre-wrap;
-}
-
-[data-testid="detached-window-spacer"] {
-  width: 100%;
-  flex-shrink: 0;
-}
-
-/* Verbatim top-tabstrip window controls from parity/css/stylesheets/live.css:L4787-4829 */
+/* Top-tabstrip window controls from parity/css/stylesheets/live.css:L4787-4829 */
 .agy-tabstrip-wincontrols {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   margin-left: 6px;
   padding-left: 6px;
-  border-left: 1px solid var(--agy-tabstrip-border, rgba(255, 255, 255, 0.16));
-  flex-shrink: 0;
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
+  border-left: 1px solid var(--agy-tabstrip-border);
 }
 
 .agy-tabstrip-winbtn {
@@ -752,11 +594,9 @@ body[data-aux-open="true"] .chrome-aux-panel {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--agy-tabstrip-fg, var(--agy-theme-fg, #f3f4f6));
+  color: var(--agy-tabstrip-fg);
   opacity: 0.82;
   cursor: pointer;
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
   transition: background 120ms ease, opacity 120ms ease;
 }
 
@@ -769,58 +609,63 @@ body[data-aux-open="true"] .chrome-aux-panel {
 
 .agy-tabstrip-winbtn:hover {
   opacity: 1;
-  background: var(--agy-tabstrip-surface-hover, rgba(255, 255, 255, 0.14));
+  background: var(--agy-tabstrip-surface-hover);
 }
 
 .agy-tabstrip-winbtn--close:hover {
-  opacity: 1;
   background: #e81123;
   color: #ffffff;
 }
 
-/* Circular PWA install/download button immediately left of window controls (live.css:L5624-5645) */
-[data-testid="window-control-install"] {
-  position: fixed;
-  top: 8px;
-  right: 102px;
-  z-index: 9000;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  max-width: 24px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--secondary-foreground);
-  cursor: pointer;
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
-  transition: background 130ms ease, color 130ms ease, border-color 130ms ease;
-}
-
-[data-testid="window-control-install"]:hover {
-  background: var(--agy-tabstrip-surface-hover, rgba(255, 255, 255, 0.14));
-  color: var(--foreground);
-}
-
+/* Container titlebar breakpoints: compiled_tailwind.css:10787-10938 */
 @container titlebar (width < 880px) {
-  .titlebar-hide-narrow {
+  .\@max-\[880px\]\/titlebar\:hidden {
     display: none;
   }
+  .\@max-\[880px\]\/titlebar\:min-w-0 {
+    min-width: 0;
+  }
+  .\@max-\[880px\]\/titlebar\:shrink-0 {
+    flex-shrink: 0;
+  }
+  .\@max-\[880px\]\/titlebar\:px-1 {
+    padding-inline: 0.25rem;
+  }
 }
 
-@media (max-width: 768px) {
-  .agy-shell,
-  .chrome-titlebar-wrap {
-    padding-top: env(safe-area-inset-top, 0px);
+@container titlebar (width >= 500px) {
+  .\@min-\[500px\]\/titlebar\:last\:me-1:last-child {
+    margin-inline-end: 0.25rem;
   }
+}
 
-  .agy-button-icon-lg {
-    min-width: 44px;
-    min-height: 44px;
+@container titlebar (width >= 600px) {
+  .\@min-\[600px\]\/titlebar\:pointer-events-auto {
+    pointer-events: auto;
+  }
+  .\@min-\[600px\]\/titlebar\:static {
+    position: static;
+  }
+  .\@min-\[600px\]\/titlebar\:hidden {
+    display: none;
+  }
+  .\@min-\[600px\]\/titlebar\:bg-transparent {
+    background-color: transparent;
+  }
+  .\@min-\[600px\]\/titlebar\:pt-0 {
+    padding-top: 0;
+  }
+  .\@min-\[600px\]\/titlebar\:opacity-100 {
+    opacity: 100%;
+  }
+  [data-testid="pane-titlebar-toolbar"][data-reveal-on-hover] {
+    position: static;
+    background-color: transparent;
+    opacity: 1;
+    pointer-events: auto;
+    padding-top: 0;
+  }
+  [data-testid="pane-titlebar-toolbar"][data-reveal-on-hover] > [aria-hidden="true"]:first-child {
+    display: none;
   }
 }

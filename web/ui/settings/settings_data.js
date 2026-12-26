@@ -336,7 +336,7 @@ export const SETTINGS_PANES = Object.freeze([
               { label: "Christmas", value: "christmas", eventId: SETTINGS_EVENT_IDS.THEME_SNOW },
               { label: "Dark", value: "stock-dark", eventId: SETTINGS_EVENT_IDS.THEME_DARK },
               { label: "Light", value: "stock-light", eventId: SETTINGS_EVENT_IDS.THEME_LIGHT },
-              { label: "Darcy Pink", value: "darcy-pink", eventId: SETTINGS_EVENT_IDS.THEME_DARCY_PINK },
+              { label: "Pink", value: "darcy-pink", eventId: SETTINGS_EVENT_IDS.THEME_DARCY_PINK },
               { label: "Snow", value: "snow", eventId: SETTINGS_EVENT_IDS.THEME_SNOW },
             ],
             rect: { x: 1220, y: 407, w: 106, h: 32 },

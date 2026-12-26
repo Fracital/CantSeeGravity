@@ -35,16 +35,13 @@
       .replace(/'/g, "&#39;");
   }
 
-  const CHEVRON_ICON_PATH =
-    "M466.54-375.23q-6.23-2.31-11.85-7.92L274.92-562.92q-8.31-8.31-8.5-20.88t8.5-21.27T296-613.77t21.08,8.69L480-442.15L642.92-605.08q8.31-8.31 20.88-8.5t21.27,8.5T693.77-584t-8.69,21.08L505.31-383.15q-5.62,5.62-11.85,7.92T480-372.92t-13.46-2.31Z";
-
   function renderProjectsIntoShell(projects) {
     const listEl =
       document.getElementById("csg-projects-list") ||
       document.querySelector('[data-testid="sidebar-projects-rows"]');
     if (!listEl) return;
     const visible = (Array.isArray(projects) ? projects : []).filter(
-      (p) => p && p.name && !String(p.name).includes("/")
+      (p) => p && p.name
     );
     if (!visible.length) {
       if (listEl.children.length === 0) listEl.innerHTML = "";
@@ -54,9 +51,9 @@
       .map(
         (p) => `
       <div class="pb-[1px]" data-project-row="true" data-project-id="${escapeHtml(p.id)}">
-        <div class="relative w-full select-none [-webkit-touch-callout:none] cursor-pointer flex flex-row justify-between rounded-lg agy-sidebar-row group rounded-[7px] px-2 py-1.5 items-center hover:bg-sidebar-muted hover:![--row-bg:var(--sidebar-muted)]" style="--row-bg: var(--sidebar); font-size:14px; line-height:20px; font-weight:350;">
-          <a href="${escapeHtml(p.href || "/p/" + encodeURIComponent(p.name))}" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 absolute inset-0 no-underline focus-visible:![--tw-ring-inset:inset] rounded-lg" aria-label="${escapeHtml(p.name)}" draggable="false"></a>
-          <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
+        <div class="relative w-full select-none [-webkit-touch-callout:none] cursor-pointer flex flex-row justify-between rounded-lg agy-sidebar-row group px-2 py-1.5 items-center hover:bg-sidebar-muted" style="--row-bg: var(--sidebar); font-size:14px; line-height:20px; font-weight:350;">
+          <a href="${escapeHtml(p.href || "/?project=" + encodeURIComponent(p.id || p.name))}" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 absolute inset-0 no-underline focus-visible:![--tw-ring-inset:inset] rounded-lg" aria-label="${escapeHtml(p.name)}" draggable="false"></a>
+          <div class="relative flex gap-1.5 grow min-w-0 items-center pointer-events-none">
             <svg viewBox="0 -960 960 960" width="14" height="14" fill="currentColor" class="shrink-0 text-muted-foreground" style="opacity:0.72;" aria-hidden="true"><path d="${FOLDER_ICON_PATH}"/></svg>
             <span class="truncate text-sm leading-5 font-[350] text-secondary-foreground group-hover:text-foreground flex-1 min-w-0" style="font-size:14px;line-height:20px;font-weight:350;">${escapeHtml(p.name)}</span>
           </div>

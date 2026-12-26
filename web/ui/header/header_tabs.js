@@ -1,18 +1,18 @@
 /*
  * Data-driven Workbench Top Tab Strip & Header Row controller.
- * Matches master's live running Antigravity instance:
- *   - 13 top pill tabs with relative ages and red active activity indicator on cantseegravity
+ * Matches live Antigravity 2.43.1:
+ *   - Runtime-driven pinned-only top pill tabs with relative ages and active state
  *   - Circular "+" new tab button + minimize/maximize/close window controls
- *   - Header row: logo mark + chevron dropdown (no Antigravity text wordmark),
- *     sidebar toggle, dimmed back/forward chevrons, search magnifier on left;
- *     vertical 3-dots menu, pencil, history clock, split panel toggle on right.
+ *   - Header row: logo mark + chevron dropdown, sidebar toggle, back/forward arrows,
+ *     search magnifier on left; more actions, view usage, overview, hotbox,
+ *     and split panel toggle on right.
  */
 
 (function () {
   'use strict';
 
   const ICONS = {
-    close: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
+    close: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.75 2.75l6.5 6.5M9.25 2.75l-6.5 6.5"/></svg>',
     working: '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="agy-tab-status agy-tab-status--working" data-status="working" aria-hidden="true"><circle cx="8" cy="8" r="6" opacity="0.25" stroke-width="2"/><path d="M14 8a6 6 0 0 0-6-6" stroke-width="2"/></svg>'
   };
 
@@ -313,10 +313,12 @@
       });
     }
 
-    const historyBtn = document.querySelector('[data-testid="header-history-button"]');
-    if (historyBtn) {
-      historyBtn.addEventListener('click', function () {
-        emitAction('header.open_history', {});
+    const usageBtn = document.querySelector('[data-testid="titlebar-usage-toggle"]');
+    if (usageBtn) {
+      usageBtn.addEventListener('click', function () {
+        const next = usageBtn.getAttribute('aria-pressed') !== 'true';
+        usageBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
+        emitAction('header.toggle_usage', { open: next });
       });
     }
 

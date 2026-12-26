@@ -22,16 +22,22 @@ function escapeHtml(s) {
 
 function statusMeta(status) {
   const s = String(status || "M").trim().toUpperCase();
-  if (s.startsWith("A") || s === "ADDED" || s === "UNTRACKED" || s === "?") {
-    return { ch: "A", cls: "text-green-500" };
+  if (s === "UNTRACKED" || s === "?" || s === "U") {
+    return { ch: "U", cls: "text-green-500 font-bold" };
+  }
+  if (s.startsWith("A") || s === "ADDED") {
+    return { ch: "A", cls: "text-green-500 font-bold" };
   }
   if (s.startsWith("D") || s === "DELETED") {
-    return { ch: "D", cls: "text-red-500" };
+    return { ch: "D", cls: "text-red-500 font-bold" };
   }
   if (s.startsWith("R") || s === "RENAMED") {
-    return { ch: "R", cls: "text-primary" };
+    return { ch: "R", cls: "text-blue-500 font-bold" };
   }
-  return { ch: "M", cls: "text-warning" };
+  if (s.startsWith("C") || s === "COPIED") {
+    return { ch: "C", cls: "text-blue-500 font-bold" };
+  }
+  return { ch: "M", cls: "text-yellow-500 font-bold" };
 }
 
 function normalizeHunkLines(file) {

@@ -30,6 +30,7 @@ const openEditorButtonHtml = getOpenEditorButtonHtml();
 const defaultThemeCss = buildThemeCss(CSG_DEFAULT_APPEARANCE.theme);
 const orchestratorFamilySvg = '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="gemini" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="shrink-0 select-none agy-gemini-logo" style="display:block;width:14px;height:14px;"><defs><linearGradient id="csg-gem-sparkle" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#EA4335"/><stop offset="35%" stop-color="#FBBC04"/><stop offset="68%" stop-color="#34A853"/><stop offset="100%" stop-color="#4285F4"/></linearGradient><radialGradient id="csg-gem-r" cx="50%" cy="6%" r="48%"><stop offset="0%" stop-color="#EA4335"/><stop offset="48%" stop-color="#EA4335" stop-opacity="0.92"/><stop offset="100%" stop-color="#EA4335" stop-opacity="0"/></radialGradient><radialGradient id="csg-gem-y" cx="6%" cy="50%" r="48%"><stop offset="0%" stop-color="#FBBC04"/><stop offset="48%" stop-color="#FBBC04" stop-opacity="0.92"/><stop offset="100%" stop-color="#FBBC04" stop-opacity="0"/></radialGradient><radialGradient id="csg-gem-g" cx="50%" cy="94%" r="48%"><stop offset="0%" stop-color="#34A853"/><stop offset="48%" stop-color="#34A853" stop-opacity="0.92"/><stop offset="100%" stop-color="#34A853" stop-opacity="0"/></radialGradient><radialGradient id="csg-gem-b" cx="94%" cy="50%" r="48%"><stop offset="0%" stop-color="#4285F4"/><stop offset="48%" stop-color="#4285F4" stop-opacity="0.95"/><stop offset="100%" stop-color="#4285F4" stop-opacity="0"/></radialGradient></defs><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#csg-gem-sparkle)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#csg-gem-r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#csg-gem-y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#csg-gem-g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#csg-gem-b)"/></svg>';
 const jointIconSvg = getJointIconSvg({ size: 18 });
+const usageBarChartSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><path d="M120-120v-200h120v200H120Zm200 0v-400h120v400H320Zm200 0v-560h120v560H520Zm200 0v-720h120v720H720Z"/></svg>';
 const sidebarFooterHtml = fs
   .readFileSync(path.join(__dirname, "../accounts/sidebar_footer.html"), "utf8")
   .replace(/<!--[\s\S]*?-->\s*/g, "")
@@ -140,17 +141,17 @@ ${tabsHtml}
 
               <!-- 2. Top-left Header Cluster: Logo mark + dropdown, sidebar toggle, back/forward, search (#316 item 2) -->
               <div id="top-left-cluster" class="absolute left-0 top-0 flex items-center shrink-0 z-50" style="height: 40px; padding-top: 0px;">
-                <div class="flex items-center gap-1 pl-2">
-                  <button id="app-logo-menu-trigger" type="button" data-testid="app-logo-menu-trigger" aria-label="Antigravity menu" aria-haspopup="menu" class="agy-button inline-flex items-center gap-0.5 px-1.5 h-7 rounded-lg bg-transparent text-foreground hover:bg-secondary cursor-pointer">
-                    <svg width="18" height="18" viewBox="0 0 180 180" fill="currentColor" aria-hidden="true"><use href="#csg-icon-72" /></svg>
-                    ${iconUse("csg-icon-77", 12, "opacity-70")}
+                <div class="flex items-center gap-1 pl-2" data-no-drag="" style="app-region: no-drag;">
+                  <button id="app-logo-menu-trigger" type="button" data-testid="app-logo-menu-trigger" aria-label="Application Menu" aria-haspopup="menu" data-no-drag="" style="app-region: no-drag;" class="shrink-0 ml-1 mr-1 pl-1 pr-0.5 h-7 flex items-center rounded-lg text-secondary-foreground cursor-pointer outline-none hover:bg-secondary hover:text-foreground focus-visible:bg-secondary focus-visible:text-foreground data-[popup-open]:bg-secondary transition-[background-color,color]">
+                    <svg width="22" height="22" viewBox="0 0 180 180" fill="currentColor" aria-hidden="true"><use href="#csg-icon-72" /></svg>
+                    ${iconUse("csg-icon-77", 14)}
                   </button>
-                  <button id="sidebar-toggle" type="button" data-testid="sidebar-toggle" aria-label="Toggle Sidebar" aria-expanded="true" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
-                    ${iconUse("csg-icon-85", 17, "pointer-events-none outline-none")}
+                  <button id="sidebar-toggle" type="button" data-testid="sidebar-toggle" aria-label="Toggle Sidebar" aria-expanded="true" data-no-drag="" style="app-region: no-drag;" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                    <span class="relative flex items-center justify-center" style="width: 18px; height: 18px;"><span class="absolute inset-0 flex items-center justify-center">${iconUse("csg-icon-85", 18, "pointer-events-none outline-none")}</span></span>
                   </button>
                   ${navArrowsHtml}
-                  <button id="sidebar-search-button" type="button" data-testid="sidebar-search-button" aria-label="Search Conversations" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
-                    ${iconUse("csg-icon-86", 17, "pointer-events-none outline-none")}
+                  <button id="sidebar-search-button" type="button" data-testid="sidebar-search-button" aria-label="Search Conversations" data-no-drag="" style="app-region: no-drag;" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
+                    <span class="relative flex items-center justify-center" style="width: 18px; height: 18px;"><span class="absolute inset-0 flex items-center justify-center">${iconUse("csg-icon-86", 18, "pointer-events-none outline-none")}</span></span>
                   </button>
                 </div>
               </div>
@@ -158,7 +159,7 @@ ${tabsHtml}
               <!-- Split layout: Left Sidebar + Main Sheet + Aux Panel -->
               <div id="sidebar-split" data-testid="sidebar-split" class="relative flex w-full h-full outline-none">
 
-                <!-- 4. Left Sidebar: Nav + Projects + Conversations + Darcy Reed Ultra Footer (#316 items 4 & 5) -->
+                <!-- 4. Left Sidebar: Nav + Projects + Conversations + Account Footer (#316 items 4 & 5) -->
                 <div id="sidebar-pane-wrap" class="flex">
                   <aside id="sidebar-pane" role="navigation" aria-label="Sidebar" class="h-full w-full flex flex-col pb-2 bg-sidebar">
                     <div id="sidebar-top-spacer" class="shrink-0 flex items-center pr-2 z-50" style="height: 40px;">
@@ -167,7 +168,7 @@ ${tabsHtml}
 
                     <div class="px-2">
                       <div id="sidebar-navigation-items" data-testid="sidebar-navigation-items" class="flex flex-col gap-1">
-                        <a id="new-conversation-button" href="/?new=1" data-testid="new-conversation-button" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 group/sidebar-button @container/sidebar-button select-none font-normal rounded-lg py-1.5 flex-grow w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted" style="height: 32px;">
+                        <a id="new-conversation-button" href="/?new=1" data-testid="new-conversation-button" class="agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer disabled:opacity-50 group/sidebar-button @container/sidebar-button select-none font-normal rounded-lg py-1.5 flex-grow w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden agy-sidebar-raised bg-background text-foreground shadow-sm ring-1 ring-inset ring-border hover:bg-card" style="height: 32px;">
                           <span class="shrink-0 flex items-center"><span class="flex shrink-0 [&_svg]:size-4">${iconUse("csg-icon-00", 16)}</span></span>
                           <span class="truncate">New Conversation</span>
                           <kbd id="new-conversation-shortcut" aria-hidden="true" data-testid="new-conversation-shortcut" class="agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans ml-auto -mr-0.5 shrink-0 items-center justify-center hidden group-hover/sidebar-button:inline-flex group-focus-visible/sidebar-button:inline-flex">Ctrl+Shift+O</kbd>
@@ -242,25 +243,25 @@ ${tabsHtml}
 
                 <!-- Main Sheet -->
                 <div id="main-sheet" class="agy-sheet browser-hole-ancestor relative z-0 flex-1 flex flex-col min-w-0 min-h-0 overflow-x-clip h-full bg-transparent" style="margin-right: 8px; margin-bottom: 8px;">
-                  <!-- 2b. Right Header Controls: service announcement slot + 5 utility icons -->
-                  <div class="relative shrink-0 flex items-center justify-end gap-1" style="height: 40px;">
+                  <!-- 2b. Right Header Controls: breadcrumb/service announcement slot + toolbar -->
+                  <div class="relative shrink-0 flex items-center justify-end gap-1 @container/titlebar" data-main-content-header="true" style="height: 40px; app-region: drag;">
                     <div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 py-0.5"><section aria-label="Announcements and tips" class="contents"></section></div>
-                    <div id="pane-titlebar-toolbar" data-testid="pane-titlebar-toolbar" class="agy-layout-vars flex items-center justify-end shrink-0">
-                      <div class="flex items-center gap-1">
-                        <button id="titlebar-more-actions" type="button" data-testid="titlebar-more-actions" aria-label="More actions" aria-haspopup="menu" aria-expanded="false" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary">
-                          ${iconUse("csg-icon-71", 17, "pointer-events-none outline-none")}
+                    <div id="pane-titlebar-toolbar" data-testid="pane-titlebar-toolbar" class="agy-layout-vars flex items-center justify-end shrink-0" style="transition: padding-right 500ms var(--ease-expo-out), opacity 80ms ease-out; padding-right: max(8px, calc(var(--right-cluster-width, 44px) - 4px - var(--aux-pane-width) - var(--card-gap-right, 0px)));">
+                      <div class="flex items-center gap-1" data-agy-usage-cluster="1" style="app-region: no-drag;">
+                        <button id="titlebar-more-actions" type="button" data-testid="titlebar-more-actions" aria-label="More actions" tabindex="0" aria-haspopup="menu" aria-expanded="false" data-no-drag="" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary" style="app-region: no-drag;">
+                          <span class="relative flex items-center justify-center" style="width: 18px; height: 18px;"><span class="absolute inset-0 flex items-center justify-center">${iconUse("csg-icon-71", 18, "pointer-events-none outline-none")}</span></span>
+                        </button>
+                        <button id="agy-sidebar-usage-toggle-btn" type="button" data-testid="titlebar-usage-toggle" aria-label="View Usage" title="View Usage" aria-pressed="false" data-no-drag="" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary" style="app-region: no-drag;">
+                          <span class="relative flex items-center justify-center" style="width: 18px; height: 18px;"><span class="absolute inset-0 flex items-center justify-center">${usageBarChartSvg}</span></span>
                         </button>
                         ${openEditorButtonHtml}
-                        <button id="titlebar-edit-button" type="button" data-testid="titlebar-extension-shortcut" aria-label="Hotbox" title="Hotbox" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary">
-                          ${jointIconSvg}
-                        </button>
-                        <button id="titlebar-history-button" type="button" aria-label="History" class="agy-button agy-button-icon-lg inline-flex items-center justify-center h-7 w-7 shrink-0 rounded-lg bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary cursor-pointer">
-                          ${iconUse("csg-icon-01", 16, "pointer-events-none outline-none")}
+                        <button id="titlebar-edit-button" type="button" data-testid="titlebar-extension-shortcut" aria-label="Hotbox" title="Hotbox" aria-pressed="false" data-no-drag="" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary" style="app-region: no-drag;">
+                          <span class="relative flex items-center justify-center" style="width: 18px; height: 18px;"><span class="absolute inset-0 flex items-center justify-center">${jointIconSvg}</span></span>
                         </button>
                       </div>
                     </div>
-                    <button id="toggle-aux-sidebar" type="button" data-testid="toggle-aux-sidebar" aria-label="Toggle Side Panel" aria-expanded="false" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary" style="app-region: no-drag;">
-                      ${iconUse("csg-icon-87", 17, "pointer-events-none outline-none")}
+                    <button id="toggle-aux-sidebar" type="button" data-testid="toggle-aux-sidebar" aria-label="Toggle Side Panel" aria-expanded="false" data-no-drag="" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary" style="app-region: no-drag;">
+                      <span class="relative flex items-center justify-center" style="width: 18px; height: 18px;"><span class="absolute inset-0 flex items-center justify-center">${iconUse("csg-icon-87", 18, "pointer-events-none outline-none")}</span></span>
                     </button>
                   </div>
 
@@ -269,7 +270,7 @@ ${tabsHtml}
                     <div id="home-scroll" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4">
                       <div id="home-greeting" data-testid="home-greeting" class="flex flex-col items-center select-none">
                         <svg id="home-greeting-mark" width="112" height="112" viewBox="0 0 180 180" fill="none" aria-hidden="true" class="home-greeting-mark text-foreground transition-all"><use href="#csg-icon-72" /></svg>
-                        <h1 id="home-greeting-title" class="home-greeting-title text-3xl font-normal tracking-tight text-center text-foreground">Welcome back, Darcy. Where should we pick up?</h1>
+                        <h1 id="home-greeting-title" class="home-greeting-title text-3xl font-normal tracking-tight text-center text-foreground">Where should we pick up?</h1>
                       </div>
                     </div>
 
@@ -408,7 +409,6 @@ console.log(JSON.stringify({
   htmlBytes: { raw: rawBuf.length, gzip: gzBuf.length, brotli: brBuf.length },
   appendCssBytes: { raw: appendBuf.length, gzip: appendGz.length, brotli: appendBr.length },
   uniqueSymbolCount,
-  containsWelcomeDarcy: html.includes("Welcome back, Darcy. Where should we pick up?"),
   usesSpriteMark72: html.includes('href="#csg-icon-72"'),
   defersJetbox: html.includes('rel="preload" as="style"')
 }, null, 2));

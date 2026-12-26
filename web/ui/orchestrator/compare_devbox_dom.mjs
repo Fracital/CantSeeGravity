@@ -13,13 +13,12 @@
 
 import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { spawn, execFileSync } from "node:child_process";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../..");
 const DIST_WEB = path.join(ROOT, "dist/web");
-const OUT_DIR = "/tmp/csg_devbox_dom_diff";
-fs.mkdirSync(OUT_DIR, { recursive: true });
 
 const VIEWPORT = { width: 1829, height: 983 };
 const REMOTE_URL = process.env.CSG_REMOTE_URL || "https://cantseegravity.int.eli.gift/";
@@ -108,10 +107,10 @@ class CdpClient {
   }
 }
 
-async function capturePage(url, label, screenshotPath) {
+async function capturePage(url, label, screenshotPath, outDir) {
   const chromeBin = findChrome();
   const cdpPort = 9300 + Math.floor(Math.random() * 400);
-  const userDataDir = path.join(OUT_DIR, `profile_${label}_${process.pid}`);
+  const userDataDir = path.join(outDir, `profile_${label}_${process.pid}`);
   fs.mkdirSync(userDataDir, { recursive: true });
 
   const proc = spawn(chromeBin, [
@@ -193,7 +192,6 @@ async function capturePage(url, label, screenshotPath) {
           title: document.title,
           url: location.href,
           nodeCount: nodes.length,
-          hasRemoteHub: Boolean(window.CsgRemoteSurface || document.getElementById("csg-remote-hub-btn")),
           nodes
         };
       })()`
@@ -275,14 +273,15 @@ function diffCaptures(localCap, remoteCap) {
 
 async function main() {
   const { server, port } = await startStaticServer(DIST_WEB);
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "csg_devbox_dom_diff_"));
   const localUrl = `http://127.0.0.1:${port}/`;
-  const localPng = path.join(OUT_DIR, "local_1829x983.png");
-  const remotePng = path.join(OUT_DIR, "devbox_remote_1829x983.png");
-  const reportPath = path.join(OUT_DIR, "devbox_vs_local_dom_diff.json");
+  const localPng = path.join(outDir, "local_1829x983.png");
+  const remotePng = path.join(outDir, "devbox_remote_1829x983.png");
+  const reportPath = path.join(outDir, "devbox_vs_local_dom_diff.json");
 
   try {
-    const localCap = await capturePage(localUrl, "local", localPng);
-    const remoteCap = await capturePage(REMOTE_URL, "remote", remotePng);
+    const localCap = await capturePage(localUrl, "local", localPng, outDir);
+    const remoteCap = await capturePage(REMOTE_URL, "remote", remotePng, outDir);
     const diff = diffCaptures(localCap, remoteCap);
 
     const out = {
@@ -308,6 +307,7 @@ async function main() {
     if (diff.sampleRectDiffs.length) console.log("SAMPLE_RECT_DIFFS:", JSON.stringify(diff.sampleRectDiffs));
   } finally {
     server.close();
+    fs.rmSync(outDir, { recursive: true, force: true });
   }
 }
 

@@ -1499,9 +1499,24 @@ export class CsgComposerVoiceDock {
   setVoiceState(patch = {}) {
     Object.assign(this.state, patch);
     if (this.hostEl) {
-      this.hostEl.dataset.voiceCallOpen = String(Boolean(this.state.callOpen));
-      this.hostEl.dataset.voiceMuted = String(Boolean(this.state.muted));
-      this.hostEl.dataset.voiceSpeed = String(this.state.speed);
+      const muteBtn = typeof this.hostEl.querySelector === 'function'
+        ? this.hostEl.querySelector('[data-testid="voice-mute-button"], [data-testid="voice-dock-mute"]')
+        : null;
+      if (muteBtn && typeof muteBtn.setAttribute === 'function') {
+        muteBtn.setAttribute('aria-pressed', String(Boolean(this.state.muted)));
+      }
+      const speedBtn = typeof this.hostEl.querySelector === 'function'
+        ? this.hostEl.querySelector('[data-testid="voice-speed-button"]')
+        : null;
+      if (speedBtn && typeof speedBtn.setAttribute === 'function') {
+        speedBtn.setAttribute('aria-label', 'Playback speed ' + String(this.state.speed) + 'x');
+      }
+      const dock = typeof this.hostEl.querySelector === 'function'
+        ? this.hostEl.querySelector('[data-testid="voice-dock"]')
+        : null;
+      if (dock) {
+        dock.hidden = !this.state.callOpen;
+      }
     }
     return this.state;
   }

@@ -659,6 +659,28 @@ function main() {
     }
   }
 
+  // Prune stale hashed CSS files and their .br/.gz sidecars not referenced by the current build
+  const activeCssFiles = new Set();
+  for (const a of servedAssets) {
+    if (!a.path.startsWith("css/")) continue;
+    activeCssFiles.add(path.basename(a.path));
+    if (a.hashedPath) activeCssFiles.add(path.basename(a.hashedPath));
+  }
+  const cssOutDir = path.join(OUT_DIR, "css");
+  let prunedCssFiles = 0;
+  for (const name of fs.readdirSync(cssOutDir)) {
+    const full = path.join(cssOutDir, name);
+    if (!fs.statSync(full).isFile()) continue;
+    const base = name.replace(/\.(br|gz)$/, "");
+    if (!activeCssFiles.has(base)) {
+      fs.unlinkSync(full);
+      prunedCssFiles++;
+    }
+  }
+  if (prunedCssFiles > 0) {
+    console.log(`Pruned ${prunedCssFiles} orphaned hashed CSS file(s) from web/ui/assets/css/`);
+  }
+
   // Write web/ui/assets/manifest.json
   const outManifest = {
     version: 1,

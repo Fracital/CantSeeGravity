@@ -48,23 +48,15 @@
     window: 2
   };
 
-  var ALT_TAB_ACTIONS = [
-    "tab.select1",
-    "tab.select2",
-    "tab.select3",
-    "tab.select4",
-    "tab.select5",
-    "tab.select6",
-    "tab.select7",
-    "tab.select8",
-    "tab.select9",
-    "tab.select0"
-  ];
-
   function collectTabs(doc) {
     if (!doc || typeof doc.querySelectorAll !== "function") return [];
-    var tabs = doc.querySelectorAll("#agy-browser-tabstrip .agy-tab[role=\"tab\"], [role=\"tablist\"] .agy-tab[role=\"tab\"]");
+    var tabs = doc.querySelectorAll("#agy-browser-tabstrip .agy-tab");
     if (tabs && tabs.length > 0) return Array.prototype.slice.call(tabs);
+    return [];
+  }
+
+  function collectSidebarRows(doc) {
+    if (!doc || typeof doc.querySelectorAll !== "function") return [];
     var rows = doc.querySelectorAll("[data-testid=\"conversation-row-sidebar\"]");
     if (rows && rows.length > 0) return Array.prototype.slice.call(rows);
     return [];
@@ -76,34 +68,22 @@
     var tabs = collectTabs(doc);
     var count = tabs.length;
     var targetIndex = -1;
-    var mode = "tab";
 
     if (digit >= 1 && digit <= 8) {
       targetIndex = digit - 1;
     } else if (digit === 9) {
       targetIndex = count > 9 ? count - 1 : 8;
-    } else if (digit === 0) {
-      if (count >= 10) {
-        targetIndex = 9;
-      } else {
-        mode = "overview";
-      }
     }
 
     var activatedEl = null;
     var label = "";
-    if (mode === "tab" && targetIndex >= 0 && targetIndex < count) {
+    if (targetIndex >= 0 && targetIndex < count) {
       activatedEl = tabs[targetIndex];
       for (var i = 0; i < count; i++) {
         var isActive = (i === targetIndex);
         var el = tabs[i];
         if (el.setAttribute) {
-          el.setAttribute("aria-selected", isActive ? "true" : "false");
           el.setAttribute("data-active", isActive ? "1" : "0");
-        }
-        if (el.classList) {
-          if (isActive) el.classList.add("is-active");
-          else el.classList.remove("is-active");
         }
       }
       if (activatedEl) {
@@ -119,19 +99,14 @@
       surfaceId: SURFACE_ID,
       digit: digit,
       index: targetIndex,
-      mode: mode,
+      mode: "tab",
       totalTabs: count,
       label: label,
-      switched: mode === "overview" || Boolean(activatedEl)
+      switched: Boolean(activatedEl)
     };
 
     if (win && typeof win.dispatchEvent === "function" && typeof CustomEvent === "function") {
       win.dispatchEvent(new CustomEvent("csg:tab-switched", { detail: detail }));
-      if (mode === "overview") {
-        win.dispatchEvent(new CustomEvent("csg:shortcut-dispatch", {
-          detail: { surfaceId: SURFACE_ID, actionId: "toggleOverviewPanel", dispatchTarget: "action:toggleOverviewPanel", kind: "action", delivered: true }
-        }));
-      }
     }
     if (sourceEvent && typeof sourceEvent.preventDefault === "function") {
       sourceEvent.preventDefault();
@@ -139,16 +114,51 @@
     return detail;
   }
 
-  function resolveAltTabDigit(ev) {
-    if (!ev || !ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return -1;
-    var k = ev.key || "";
-    if (k.length === 1 && k >= "0" && k <= "9") return k.charCodeAt(0) - 48;
-    var c = ev.code || "";
-    if (c.indexOf("Digit") === 0 && c.length === 6) {
-      var d = c.charCodeAt(5) - 48;
-      if (d >= 0 && d <= 9) return d;
+  function selectSidebarItemByDigit(digit, sourceEvent) {
+    var doc = typeof document !== "undefined" ? document : null;
+    var win = typeof window !== "undefined" ? window : null;
+    var rows = collectSidebarRows(doc);
+    var count = rows.length;
+    var targetIndex = (digit >= 1 && digit <= 9) ? (digit - 1) : -1;
+    var activatedEl = null;
+    var cascadeId = "";
+    var label = "";
+
+    if (targetIndex >= 0 && targetIndex < count) {
+      activatedEl = rows[targetIndex];
+      for (var i = 0; i < count; i++) {
+        var isSelected = (i === targetIndex);
+        var rowEl = rows[i];
+        if (rowEl.setAttribute) {
+          rowEl.setAttribute("data-selected", isSelected ? "true" : "false");
+        }
+      }
+      if (activatedEl) {
+        cascadeId = activatedEl.getAttribute ? (activatedEl.getAttribute("data-cascade-id") || "") : "";
+        label = (activatedEl.textContent || "").trim();
+        if (typeof activatedEl.focus === "function") {
+          try { activatedEl.focus({ preventScroll: true }); } catch (_e) {}
+        }
+      }
     }
-    return -1;
+
+    var detail = {
+      surfaceId: SURFACE_ID,
+      digit: digit,
+      index: targetIndex,
+      totalRows: count,
+      cascadeId: cascadeId,
+      label: label,
+      selected: Boolean(activatedEl)
+    };
+
+    if (win && typeof win.dispatchEvent === "function" && typeof CustomEvent === "function") {
+      win.dispatchEvent(new CustomEvent("csg:sidebar-item-selected", { detail: detail }));
+    }
+    if (sourceEvent && typeof sourceEvent.preventDefault === "function") {
+      sourceEvent.preventDefault();
+    }
+    return detail;
   }
 
   var ZOOM_STEP = 0.5;
@@ -191,21 +201,14 @@
     } catch (_err) {
       /* ignore storage errors */
     }
-    if (typeof document !== "undefined" && document.documentElement) {
-      document.documentElement.style.zoom = (next === 0) ? "" : String(factor);
-      document.documentElement.style.height = (next === 0) ? "" : ("calc(100dvh / " + factor + ")");
-      document.documentElement.style.setProperty("--app-font-scale", "1");
-      document.documentElement.style.setProperty("--app-zoom-factor", String(factor));
-      document.documentElement.dataset.zoomLevel = String(next);
-    }
     if (typeof window !== "undefined") {
-      if (window.electronNativeAPI) {
-        if (action === "in" && typeof window.electronNativeAPI.zoomIn === "function") {
-          window.electronNativeAPI.zoomIn();
-        } else if (action === "out" && typeof window.electronNativeAPI.zoomOut === "function") {
-          window.electronNativeAPI.zoomOut();
-        } else if (action === "reset" && typeof window.electronNativeAPI.resetZoom === "function") {
-          window.electronNativeAPI.resetZoom();
+      if (window.electronNative) {
+        if (action === "in" && typeof window.electronNative.zoomIn === "function") {
+          window.electronNative.zoomIn();
+        } else if (action === "out" && typeof window.electronNative.zoomOut === "function") {
+          window.electronNative.zoomOut();
+        } else if (action === "reset" && typeof window.electronNative.resetZoom === "function") {
+          window.electronNative.resetZoom();
         }
       }
       if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
@@ -282,17 +285,17 @@
       ? ev.target
       : (document.activeElement && typeof document.activeElement.closest === "function" ? document.activeElement : null);
     if (el) {
-      if (el.closest("#csg-fastpick-backdrop, #csg-fastpick, .agy-fastpick, [role='dialog'][aria-label='Command Palette']")) return "palette";
-      if (el.closest("#csg-settings-dialog, #csg-settings-backdrop, .settings-modal-container, [aria-label='Settings']")) return "settings";
+      if (el.closest("[data-testid='fastpick'], .agy-fastpick")) return "palette";
+      if (el.closest("[role='dialog'][aria-label='Settings'][data-open], #csg-settings-dialog, #csg-settings-backdrop, .settings-modal-container, [aria-label='Settings']")) return "settings";
       if (el.closest("#csg-terminal-panel, .csg-terminal-panel, .xterm, [data-csg-surface='terminal']")) return "terminal";
       if (el.closest("#csg-editor-panel, .csg-editor-surface, .monaco-editor, [data-csg-surface='editor']")) return "editor";
-      if (el.closest("#agent-input-box, #csg-shell-prompt, #csg-slot-composer, .surface-composer")) return "composer";
-      if (el.closest("#csg-slot-chat, .csg-chat-scroller, [data-csg-surface='chat']")) return "conversation";
+      if (el.closest("[data-testid='agent-input-box'], #antigravity\\.agentSidePanelInputBox, .surface-composer")) return "composer";
+      if (el.closest("[data-testid='conversation-view'], #csg-slot-chat, .csg-chat-scroller, [data-csg-surface='chat']")) return "conversation";
     }
     if (typeof document.querySelector === "function") {
-      var settingsOpen = document.querySelector("#csg-settings-dialog:not([hidden])");
+      var settingsOpen = document.querySelector("[role='dialog'][aria-label='Settings'][data-open], #csg-settings-dialog:not([hidden])");
       if (settingsOpen && settingsOpen.offsetParent !== null) return "settings";
-      var chatVisible = document.querySelector("#csg-slot-chat:not(.hidden)");
+      var chatVisible = document.querySelector("[data-testid='conversation-view'], #csg-slot-chat:not(.hidden)");
       if (chatVisible) return "conversation";
     }
     return "window";
@@ -369,9 +372,6 @@
           if (window.CSGIpcBridge && typeof window.CSGIpcBridge.invoke === "function") {
             window.CSGIpcBridge.invoke(channel, { actionId: row.actionId });
             result.delivered = true;
-          } else if (window.electronNativeAPI && typeof window.electronNativeAPI.send === "function") {
-            window.electronNativeAPI.send(channel, { actionId: row.actionId });
-            result.delivered = true;
           }
         }
       } else if (target.indexOf("palette:") === 0) {
@@ -379,9 +379,6 @@
         var prefix = target.slice("palette:".length);
         if (typeof opts.onPalette === "function") {
           opts.onPalette(prefix, row, sourceEvent);
-          result.delivered = true;
-        } else if (typeof window !== "undefined" && window.AntigravityShortcuts && typeof window.AntigravityShortcuts.openPalette === "function") {
-          window.AntigravityShortcuts.openPalette(prefix);
           result.delivered = true;
         }
         if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
@@ -402,12 +399,20 @@
         if (typeof opts.onOverlay === "function") {
           opts.onOverlay(overlayName, row, sourceEvent);
           result.delivered = true;
-        } else if (typeof window !== "undefined" && window.AntigravityShortcuts && typeof window.AntigravityShortcuts.openShortcutsOverlay === "function") {
-          window.AntigravityShortcuts.openShortcutsOverlay();
+        }
+        if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+          window.dispatchEvent(new CustomEvent("csg:open-shortcuts-overlay", {
+            detail: { actionId: row.actionId, overlay: overlayName }
+          }));
           result.delivered = true;
         }
       } else {
         result.kind = "action";
+        var sidebarIdx = SIDEBAR_SELECT_ACTIONS.indexOf(row.actionId);
+        if (sidebarIdx !== -1) {
+          result.sidebarItem = selectSidebarItemByDigit(sidebarIdx + 1, sourceEvent);
+          result.delivered = true;
+        }
         if (row.actionId === "openNewConversation") {
           if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
             window.dispatchEvent(new CustomEvent("csg:new-conversation", { detail: { action: row.actionId, source: "shortcut" } }));
@@ -519,30 +524,15 @@
         return function noop() {};
       }
       var onKeyDown = function (ev) {
-        if (typeof document !== "undefined" && document.documentElement) {
-          if (ev.key === "Control" || ev.key === "Meta") {
-            document.documentElement.dataset.sidebarModifierHeld = "true";
-          }
-        }
         if (ev && ev.defaultPrevented) {
           return;
         }
         if (isBrowserReservedKey(ev)) {
           return;
         }
-        var altDigit = resolveAltTabDigit(ev);
-        if (altDigit >= 0) {
-          switchTabByDigit(altDigit, ev);
-          return;
-        }
         dispatchEvent(ev);
       };
       var onKeyUp = function (ev) {
-        if (typeof document !== "undefined" && document.documentElement) {
-          if (ev.key === "Control" || ev.key === "Meta") {
-            document.documentElement.dataset.sidebarModifierHeld = "false";
-          }
-        }
         if (ev && ev.defaultPrevented) {
           return;
         }
@@ -587,9 +577,10 @@
     EVENT_BASE: EVENT_BASE,
     EVENT_MAX: EVENT_MAX,
     SIDEBAR_SELECT_ACTIONS: SIDEBAR_SELECT_ACTIONS,
-    ALT_TAB_ACTIONS: ALT_TAB_ACTIONS,
+    collectTabs: collectTabs,
+    collectSidebarRows: collectSidebarRows,
     switchTabByDigit: switchTabByDigit,
-    resolveAltTabDigit: resolveAltTabDigit,
+    selectSidebarItemByDigit: selectSidebarItemByDigit,
     MOD_NONE: MOD_NONE,
     MOD_CTRL: MOD_CTRL,
     MOD_ALT: MOD_ALT,

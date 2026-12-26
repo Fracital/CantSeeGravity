@@ -68,38 +68,6 @@ export function shouldDenyGuestPermission(permission, isAgentControlled) {
   return Boolean(isAgentControlled) && AGENT_DENIED_PERMISSIONS.has(permission);
 }
 
-const DEFAULT_SANDBOX_SRCDOC = `<!doctype html>
-<html>
-<head>
-<meta charset="utf-8" />
-<style>
-  body { font-family: system-ui, sans-serif; margin: 24px; color: #111; line-height: 1.5; }
-  .card { border: 1px solid #d4d4d8; border-radius: 10px; padding: 16px; margin-bottom: 16px; background: #fafafa; }
-  input { padding: 8px 10px; border: 1px solid #a1a1aa; border-radius: 6px; width: 260px; }
-  button { padding: 8px 14px; border-radius: 6px; border: 0; background: #111; color: #fff; cursor: pointer; }
-  .spacer { height: 700px; background: linear-gradient(#f4f4f5, #e4e4e7); border-radius: 8px; padding: 16px; }
-</style>
-</head>
-<body>
-  <div class="card">
-    <h2 style="margin-top:0;">Sandbox Preview Target</h2>
-    <p data-click-status>Clicks: 0</p>
-    <button data-demo-btn type="button">Click Target</button>
-    <div style="margin-top:12px;">
-      <input data-demo-input type="text" placeholder="Type target..." />
-    </div>
-  </div>
-  <div class="spacer">Scrollable viewport region (for wcv:send-mouse wheel / axScroll)</div>
-  <script>
-    let clicks = 0;
-    document.querySelector('[data-demo-btn]').addEventListener('click', () => {
-      clicks++;
-      document.querySelector('[data-click-status]').textContent = 'Clicks: ' + clicks;
-    });
-  </script>
-</body>
-</html>`;
-
 export class BrowserActuatorController {
   constructor(opts) {
     this.iframe = opts.iframe;
@@ -114,9 +82,9 @@ export class BrowserActuatorController {
 
     this.tabs = new Map();
     this.activeTabKey = 'tab-1';
-      this.tabs.set(this.activeTabKey, {
-      url: 'about:srcdoc',
-      history: ['about:srcdoc'],
+    this.tabs.set(this.activeTabKey, {
+      url: 'about:blank',
+      history: ['about:blank'],
       historyIndex: 0,
       agentControlling: false,
       muted: false,
@@ -135,7 +103,7 @@ export class BrowserActuatorController {
     this.stompReady = false;
     this.frameImgEl = opts.frameImgEl || null;
     this.frameCanvasEl = opts.frameCanvasEl || null;
-    this.leaseIndicatorEl = opts.leaseIndicatorEl || null;
+    this.leaseContainerEl = opts.leaseContainerEl || null;
     this.leaseBtnEl = opts.leaseBtnEl || null;
     this.controlLease = { holder: 'user', active: false, expiresAt: 0 };
     this._eventSource = null;
@@ -144,7 +112,10 @@ export class BrowserActuatorController {
     this._frameRafId = 0;
     this.paneState = {
       open: true,
-      widthPx: 628.8,
+      defaultAuxPaneWidth: 50,
+      auxPaneWidth: 50,
+      auxPaneWidthUnit: '%',
+      sidePanelWidth: 360,
       tabStripScrollLeft: 0,
       stageScrollTop: 0,
     };
@@ -158,27 +129,19 @@ export class BrowserActuatorController {
 
   _renderControlLease() {
     const isRemote = this._isDevboxRemote();
-    const isStomp = this.mode === 'stomp-web';
     const holder = this.controlLease.holder || 'user';
     const active = Boolean(this.controlLease.active);
     const agentHeld = active && holder !== 'user';
-    if (this.leaseIndicatorEl) {
-      this.leaseIndicatorEl.dataset.browserMode = this.mode;
-      this.leaseIndicatorEl.dataset.leaseHolder = holder;
-      this.leaseIndicatorEl.dataset.leaseActive = active ? 'true' : 'false';
-      if (isRemote) {
-        this.leaseIndicatorEl.textContent = agentHeld
-          ? 'SSH: devbox | Devbox / Agent'
-          : 'SSH: devbox | User Control';
-      } else if (isStomp) {
-        this.leaseIndicatorEl.textContent = `STOMP Web | ${this.stompRelayUrl}`;
-      } else {
-        this.leaseIndicatorEl.textContent = active ? `Local | Lease: ${holder}` : 'Local | Interactive';
-      }
+    const showTakeControl = isRemote && agentHeld;
+    if (this.leaseContainerEl) {
+      this.leaseContainerEl.hidden = !showTakeControl;
+      this.leaseContainerEl.dataset.visible = showTakeControl ? 'true' : 'false';
     }
     if (this.leaseBtnEl) {
-      this.leaseBtnEl.hidden = !isRemote;
-      this.leaseBtnEl.textContent = agentHeld ? 'Take Control' : 'Devbox / Agent';
+      this.leaseBtnEl.hidden = !showTakeControl;
+      if (showTakeControl) {
+        this.leaseBtnEl.textContent = 'Take control';
+      }
     }
   }
 
@@ -477,18 +440,16 @@ export class BrowserActuatorController {
 
   _restorePaneState() {
     try {
-      const raw = globalThis.localStorage?.getItem('csg.browser.paneState');
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (typeof parsed.open === 'boolean') this.paneState.open = parsed.open;
-      if (typeof parsed.widthPx === 'number' && parsed.widthPx >= 360 && parsed.widthPx <= 1400) {
-        this.paneState.widthPx = Math.round(parsed.widthPx * 10) / 10;
-      }
-      if (typeof parsed.tabStripScrollLeft === 'number' && parsed.tabStripScrollLeft >= 0) {
-        this.paneState.tabStripScrollLeft = parsed.tabStripScrollLeft;
-      }
-      if (typeof parsed.stageScrollTop === 'number' && parsed.stageScrollTop >= 0) {
-        this.paneState.stageScrollTop = parsed.stageScrollTop;
+      const raw = globalThis.localStorage?.getItem('auxPaneWidth');
+      if (raw !== null && raw !== '') {
+        const num = Number(raw);
+        if (!Number.isNaN(num) && num > 0 && num <= 100) {
+          this.paneState.auxPaneWidth = num;
+          this.paneState.auxPaneWidthUnit = '%';
+        } else if (!Number.isNaN(num) && num >= 360) {
+          this.paneState.sidePanelWidth = Math.round(num * 10) / 10;
+          this.paneState.auxPaneWidthUnit = 'px';
+        }
       }
     } catch {
       /* ignore storage errors */
@@ -498,7 +459,10 @@ export class BrowserActuatorController {
 
   _persistPaneState() {
     try {
-      globalThis.localStorage?.setItem('csg.browser.paneState', JSON.stringify(this.paneState));
+      const val = this.paneState.auxPaneWidthUnit === '%'
+        ? this.paneState.auxPaneWidth
+        : this.paneState.sidePanelWidth;
+      globalThis.localStorage?.setItem('auxPaneWidth', String(val));
     } catch {
       /* ignore storage errors */
     }
@@ -507,8 +471,11 @@ export class BrowserActuatorController {
   _applyPaneState() {
     if (this.panelEl) {
       this.panelEl.hidden = !this.paneState.open;
-      this.panelEl.style.width = `${this.paneState.widthPx}px`;
-      this.panelEl.style.flexBasis = `${this.paneState.widthPx}px`;
+      const widthValue = this.paneState.auxPaneWidthUnit === '%'
+        ? `${this.paneState.auxPaneWidth}%`
+        : `${Math.max(360, this.paneState.sidePanelWidth)}px`;
+      this.panelEl.style.width = widthValue;
+      this.panelEl.style.flexBasis = widthValue;
     }
     if (this.tabStripEl) {
       this.tabStripEl.scrollLeft = this.paneState.tabStripScrollLeft;
@@ -523,14 +490,31 @@ export class BrowserActuatorController {
     return { ok: true, open: this.paneState.open };
   }
 
-  resizePane(widthPx) {
-    const clamped = Math.max(360, Math.min(1400, Math.round(Number(widthPx) * 10) / 10));
-    if (!Number.isFinite(clamped)) return { ok: false };
-    this.paneState.widthPx = clamped;
+  resizePane(widthValue) {
+    const num = Number(widthValue);
+    if (!Number.isFinite(num) || num <= 0) return { ok: false };
+    if (num <= 100) {
+      const pct = Math.max(1, Math.min(100, Math.round(num * 10) / 10));
+      this.paneState.auxPaneWidth = pct;
+      this.paneState.auxPaneWidthUnit = '%';
+    } else {
+      const px = Math.max(360, Math.round(num * 10) / 10);
+      this.paneState.sidePanelWidth = px;
+      this.paneState.auxPaneWidthUnit = 'px';
+    }
     this._applyPaneState();
     this._persistPaneState();
-    this._log('browser:pane-resize', { widthPx: clamped });
-    return { ok: true, widthPx: clamped };
+    this._log('browser:pane-resize', {
+      auxPaneWidth: this.paneState.auxPaneWidth,
+      auxPaneWidthUnit: this.paneState.auxPaneWidthUnit,
+      sidePanelWidth: this.paneState.sidePanelWidth,
+    });
+    return {
+      ok: true,
+      auxPaneWidth: this.paneState.auxPaneWidth,
+      auxPaneWidthUnit: this.paneState.auxPaneWidthUnit,
+      sidePanelWidth: this.paneState.sidePanelWidth,
+    };
   }
 
   setTabStripScroll(scrollLeft) {
@@ -553,10 +537,22 @@ export class BrowserActuatorController {
     try { return this.iframe.contentWindow || null; } catch { return null; }
   }
 
-  _showCursor(x, y, label, pulse = false) {
+  _showCursor(x, y, label, pulse = false, opts = {}) {
     if (!this.cursorOverlay) return;
-    this.cursorOverlay.dataset.active = 'true';
-    this.cursorPointer.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    const rx = Math.round(x);
+    const ry = Math.round(y);
+    this.cursorOverlay.dataset.cursorActive = 'true';
+    this.cursorOverlay.dataset.cursorPhase = opts.phase || 'idle';
+    if (this.cursorPointer) {
+      this.cursorPointer.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
+      const isDark = typeof document !== 'undefined' && document.documentElement?.classList?.contains('dark');
+      this.cursorPointer.dataset.theme = opts.theme || (isDark ? 'dark' : 'light');
+      this.cursorPointer.dataset.state = opts.state || 'idle';
+      this.cursorPointer.dataset.pill = label ? 'on' : 'off';
+      const overlayWidth = this.cursorOverlay.clientWidth || 0;
+      this.cursorPointer.dataset.pillSide =
+        overlayWidth > 0 && rx > overlayWidth - 150 && rx > overlayWidth / 2 ? 'left' : 'right';
+    }
     if (label && this.cursorPillLabel) this.cursorPillLabel.textContent = label;
     if (this.cursorRipple) {
       this.cursorRipple.dataset.pulse = pulse ? 'true' : 'false';
@@ -573,7 +569,7 @@ export class BrowserActuatorController {
       if (check.dangerous && this.dangerousSchemeEl) {
         this.dangerousSchemeEl.textContent = check.scheme;
         this.dangerousSchemeEl.hidden = false;
-        if (this.dangerousSchemeEl.parentElement?.id === 'browser-url-display') {
+        if (this.dangerousSchemeEl.parentElement?.dataset?.testid === 'browser-url-display') {
           this.dangerousSchemeEl.parentElement.hidden = false;
         }
       }
@@ -582,7 +578,7 @@ export class BrowserActuatorController {
     }
     if (this.dangerousSchemeEl) {
       this.dangerousSchemeEl.hidden = true;
-      if (this.dangerousSchemeEl.parentElement?.id === 'browser-url-display') {
+      if (this.dangerousSchemeEl.parentElement?.dataset?.testid === 'browser-url-display') {
         this.dangerousSchemeEl.parentElement.hidden = true;
       }
     }
@@ -613,13 +609,8 @@ export class BrowserActuatorController {
       this._log('wcv:navigate', { impl: 'REAL', mode: 'stomp-web', tabKey, url: check.normalized, proxiedUrl });
       return { ok: true, impl: 'REAL', mode: 'stomp-web', url: check.normalized, proxiedUrl };
     }
-    if (check.normalized === 'about:srcdoc') {
-      this.iframe.removeAttribute('src');
-      this.iframe.srcdoc = DEFAULT_SANDBOX_SRCDOC;
-    } else {
-      this.iframe.removeAttribute('srcdoc');
-      this.iframe.src = check.normalized;
-    }
+    this.iframe.removeAttribute('srcdoc');
+    this.iframe.src = check.normalized;
     this._log('wcv:navigate', { impl: 'REAL', tabKey, url: check.normalized, security: check.security });
     return { ok: true, impl: 'REAL', url: check.normalized };
   }
@@ -665,8 +656,12 @@ export class BrowserActuatorController {
         }
         break;
       case 'reload':
-        if (tab.url === 'about:srcdoc') this.iframe.srcdoc = DEFAULT_SANDBOX_SRCDOC;
-        else if (win) win.location.reload();
+        if (tab.url === 'about:blank') {
+          this.iframe.removeAttribute('srcdoc');
+          this.iframe.src = 'about:blank';
+        } else if (win) {
+          win.location.reload();
+        }
         break;
       case 'stop':
         win?.stop?.();
@@ -948,25 +943,27 @@ export class BrowserActuatorController {
 }
 
 function init() {
-  const byId = (id) => document.getElementById(id);
-  const iframe = byId('browser-webview-frame');
+  const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+  const iframe = document.querySelector('[data-testid="builtin-browser-webview-pool"] iframe, iframe[title]');
   if (!iframe) return;
-  const urlInput = byId('browser-url-input');
-  const dangerousSchemeEl = byId('browser-url-dangerous-scheme');
+  const urlInput = byTestId('browser-url-input');
+  const dangerousSchemeEl = byTestId('browser-url-dangerous-scheme');
   const securityBadgeEl = document.querySelector('[data-security-badge]');
-  const cursorOverlay = byId('webview-agent-cursor-overlay');
-  const cursorPointer = byId('webview-agent-cursor-pointer');
-  const cursorRipple = byId('webview-agent-cursor-ripple');
-  const cursorPillLabel = document.querySelector('[data-cursor-pill-label]');
+  const cursorOverlay = byTestId('webview-agent-cursor-overlay');
+  const cursorPointer = byTestId('webview-agent-cursor-pointer');
+  const cursorRipple = byTestId('webview-agent-cursor-ripple');
+  const cursorPillLabel = byTestId('webview-agent-cursor-pill-label') || document.querySelector('[data-cursor-pill-label]');
   const logEl = document.querySelector('[data-act-log]');
   const shotImg = document.querySelector('[data-act-shot-img]');
-  const downloadDrawer = byId('webview-download-drawer');
-  const certPanel = byId('browser-cert-advanced-panel');
-  const computerPane = byId('computer-live-pane');
-  const siteDataDialog = byId('browser-site-data-dialog');
-  const deviceChooser = byId('webview-device-chooser-bubble');
-  const promptCard = byId('webview-prompt-card');
-  const pickedActions = byId('webview-picked-element-actions');
+  const downloadDrawer = byTestId('webview-download-drawer');
+  const certPanel = byTestId('browser-cert-advanced-panel');
+  const computerPane = byTestId('computer-live-pane');
+  const siteDataDialog = byTestId('browser-site-data-dialog');
+  const deviceChooser = byTestId('webview-device-chooser-bubble');
+  const promptCard = byTestId('webview-prompt-card');
+  const pickedActions = byTestId('webview-picked-element-actions');
+  const panelEl = computerPane || document.querySelector('[data-side-panel-docked], .browser-aux-panel');
+  const tabStripEl = byTestId('agy-browser-tabstrip') || document.querySelector('[role="tablist"][aria-label="Browser tabs"]');
 
   const ctrl = new BrowserActuatorController({
     iframe,
@@ -977,8 +974,10 @@ function init() {
     cursorPointer,
     cursorRipple,
     cursorPillLabel,
-    panelEl: byId('browser-panel-root'),
-    tabStripEl: byId('agy-browser-tabstrip'),
+    leaseContainerEl: byTestId('remote-stream-take-control-container'),
+    leaseBtnEl: byTestId('remote-stream-take-control-button'),
+    panelEl,
+    tabStripEl,
     onLog: (line) => {
       if (!logEl) return;
       logEl.textContent += line + '\n';
@@ -986,7 +985,7 @@ function init() {
     },
   });
 
-  byId('agy-browser-tabstrip')?.addEventListener('scroll', (ev) => {
+  tabStripEl?.addEventListener('scroll', (ev) => {
     ctrl.paneState.tabStripScrollLeft = Math.round(ev.currentTarget.scrollLeft);
     ctrl._persistPaneState();
   });
@@ -1001,7 +1000,7 @@ function init() {
     runScriptInJail: (code) => ctrl.runScriptInJail(code),
     abortScriptJail: () => ctrl.abortScriptJail(),
     setPaneOpen: (open) => ctrl.setPaneOpen(open),
-    resizePane: (widthPx) => ctrl.resizePane(widthPx),
+    resizePane: (widthVal) => ctrl.resizePane(widthVal),
     setTabStripScroll: (scrollLeft) => ctrl.setTabStripScroll(scrollLeft),
     getPaneState: () => ({ ...ctrl.paneState }),
   };
@@ -1017,7 +1016,7 @@ function init() {
     revokeAllAlways: () => ctrl.invokeComputerVerb('computer-permissions:revoke-all-always'),
   };
 
-  void ctrl.navigate('tab-1', 'about:srcdoc');
+  void ctrl.navigate('tab-1', 'about:blank');
 
   const runScreenshot = async () => {
     const res = await ctrl.capturePage('tab-1');
@@ -1027,21 +1026,21 @@ function init() {
     }
   };
 
-  // All 31 C-descriptor event bindings wired 1:1 to their canonical dom_ids
-  const acDropdown = byId('browser-autocomplete-dropdown');
+  // All 31 C-descriptor event bindings wired 1:1 to their canonical data-testid attributes
+  const acDropdown = byTestId('browser-autocomplete-dropdown');
   const setDropdownOpen = (open) => {
     if (acDropdown) acDropdown.dataset.open = open ? 'true' : 'false';
     if (urlInput) urlInput.setAttribute('aria-expanded', open ? 'true' : 'false');
   };
-  byId('browser-url-bar')?.addEventListener('submit', (e) => {
+  byTestId('browser-url-bar')?.addEventListener('submit', (e) => {
     e.preventDefault();
     setDropdownOpen(false);
     void ctrl.navigate('tab-1', urlInput.value);
   });
-  byId('browser-url-input')?.addEventListener('focus', (e) => {
+  urlInput?.addEventListener('focus', (e) => {
     e.currentTarget.select?.();
   });
-  byId('browser-url-input')?.addEventListener('keydown', (e) => {
+  urlInput?.addEventListener('keydown', (e) => {
     const isOpen = acDropdown?.dataset.open === 'true';
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -1064,118 +1063,124 @@ function init() {
       }
     }
   });
-  byId('browser-url-input')?.addEventListener('input', () => {
+  urlInput?.addEventListener('input', () => {
     setDropdownOpen(urlInput.value.trim().length > 0);
     ctrl._log('browser:omnibox-input', { value: urlInput.value });
   });
-  byId('browser-autocomplete-option')?.addEventListener('click', () => {
+  byTestId('browser-autocomplete-option')?.addEventListener('click', () => {
     setDropdownOpen(false);
     ctrl._log('browser:autocomplete-select', { url: 'http://127.0.0.1:3000' });
     void ctrl.navigate('tab-1', 'http://127.0.0.1:3000');
   });
-  byId('browser-history-delete-item')?.addEventListener('click', (e) => {
+  byTestId('browser-history-delete-item')?.addEventListener('click', (e) => {
     e.stopPropagation();
     ctrl._log('browser:history-delete', { ok: true });
   });
-  byId('webview-url-bar-downloads')?.addEventListener('click', () => {
-    downloadDrawer.dataset.open = downloadDrawer.dataset.open === 'true' ? 'false' : 'true';
-    ctrl._log('webview:downloads-toggle', { open: downloadDrawer.dataset.open });
+  byTestId('webview-url-bar-downloads')?.addEventListener('click', () => {
+    if (downloadDrawer) {
+      downloadDrawer.dataset.open = downloadDrawer.dataset.open === 'true' ? 'false' : 'true';
+      ctrl._log('webview:downloads-toggle', { open: downloadDrawer.dataset.open });
+    }
   });
-  byId('webview-url-bar-draft-reopen')?.addEventListener('click', () => {
+  byTestId('webview-url-bar-draft-reopen')?.addEventListener('click', () => {
     ctrl._log('webview:draft-reopen', { ok: true });
   });
-  byId('webview-url-bar-draft-discard')?.addEventListener('click', () => {
+  byTestId('webview-url-bar-draft-discard')?.addEventListener('click', () => {
     ctrl._log('webview:draft-discard', { ok: true });
   });
-  byId('webview-url-bar-inspect-button')?.addEventListener('click', () => {
-    pickedActions.dataset.open = pickedActions.dataset.open === 'true' ? 'false' : 'true';
-    ctrl._log('webview:inspect-toggle', { open: pickedActions.dataset.open });
+  byTestId('webview-url-bar-inspect-button')?.addEventListener('click', () => {
+    if (pickedActions) {
+      pickedActions.dataset.open = pickedActions.dataset.open === 'true' ? 'false' : 'true';
+      ctrl._log('webview:inspect-toggle', { open: pickedActions.dataset.open });
+    }
   });
-  byId('webview-url-bar-open-external')?.addEventListener('click', () => {
-    ctrl._log('shell:open-external', { url: urlInput.value });
+  byTestId('webview-url-bar-open-external')?.addEventListener('click', () => {
+    ctrl._log('shell:open-external', { url: urlInput?.value || '' });
   });
-  byId('webview-url-bar-screenshot')?.addEventListener('click', runScreenshot);
-  byId('browser-unembeddable-open-workspace')?.addEventListener('click', () => {
+  byTestId('webview-url-bar-screenshot')?.addEventListener('click', runScreenshot);
+  byTestId('browser-unembeddable-open-workspace')?.addEventListener('click', () => {
     ctrl._log('browser:unembeddable-open-workspace', { ok: true });
   });
-  byId('browser-error-retry-button')?.addEventListener('click', () => {
+  byTestId('browser-error-retry-button')?.addEventListener('click', () => {
     ctrl._log('wcv:control:reload', { ok: true });
     ctrl.control('tab-1', 'reload');
   });
-  byId('browser-error-open-external-button')?.addEventListener('click', () => {
-    ctrl._log('shell:open-external', { url: urlInput.value });
+  byTestId('browser-error-open-external-button')?.addEventListener('click', () => {
+    ctrl._log('shell:open-external', { url: urlInput?.value || '' });
   });
-  byId('browser-cert-advanced-button')?.addEventListener('click', () => {
-    certPanel.hidden = !certPanel.hidden;
-    ctrl._log('browser:cert-advanced-toggle', { open: !certPanel.hidden });
+  byTestId('browser-cert-advanced-button')?.addEventListener('click', () => {
+    if (certPanel) {
+      certPanel.hidden = !certPanel.hidden;
+      ctrl._log('browser:cert-advanced-toggle', { open: !certPanel.hidden });
+    }
   });
-  byId('browser-cert-back-button')?.addEventListener('click', () => {
+  byTestId('browser-cert-back-button')?.addEventListener('click', () => {
     ctrl._log('wcv:control:goBack', { ok: true });
     ctrl.control('tab-1', 'goBack');
   });
-  byId('browser-cert-proceed-button')?.addEventListener('click', () => {
+  byTestId('browser-cert-proceed-button')?.addEventListener('click', () => {
     ctrl._log('webview:allow-certificate', { ok: true });
   });
-  byId('webview-agent-cursor-stop-button')?.addEventListener('click', () => {
-    cursorOverlay.dataset.active = 'false';
+  byTestId('webview-agent-cursor-stop-button')?.addEventListener('click', () => {
+    if (cursorOverlay) cursorOverlay.dataset.cursorActive = 'false';
     ctrl._log('wcv:reclaim-remote-control', { impl: 'REAL', reason: 'local-reclaim' });
   });
-  byId('webview-downloads-clear-all')?.addEventListener('click', () => {
+  byTestId('webview-downloads-clear-all')?.addEventListener('click', () => {
     ctrl._log('webview:downloads-clear-all', { ok: true });
   });
-  byId('webview-downloads-close')?.addEventListener('click', () => {
-    downloadDrawer.dataset.open = 'false';
+  byTestId('webview-downloads-close')?.addEventListener('click', () => {
+    if (downloadDrawer) downloadDrawer.dataset.open = 'false';
     ctrl._log('webview:downloads-close', { ok: true });
   });
-  byId('webview-picked-element-add-to-chat')?.addEventListener('click', () => {
+  byTestId('webview-picked-element-add-to-chat')?.addEventListener('click', () => {
     ctrl._log('webview:picked-add-to-chat', { ok: true });
   });
-  byId('webview-picked-element-comment')?.addEventListener('click', () => {
+  byTestId('webview-picked-element-comment')?.addEventListener('click', () => {
     ctrl._log('webview:picked-comment', { ok: true });
   });
-  byId('webview-device-chooser-connect')?.addEventListener('click', () => {
-    deviceChooser.dataset.open = 'false';
+  byTestId('webview-device-chooser-connect')?.addEventListener('click', () => {
+    if (deviceChooser) deviceChooser.dataset.open = 'false';
     ctrl._log('webview:device-chooser-response', { connected: true });
   });
-  byId('webview-device-chooser-cancel')?.addEventListener('click', () => {
-    deviceChooser.dataset.open = 'false';
+  byTestId('webview-device-chooser-cancel')?.addEventListener('click', () => {
+    if (deviceChooser) deviceChooser.dataset.open = 'false';
     ctrl._log('webview:device-chooser-cancel', { ok: true });
   });
-  byId('webview-prompt-ok')?.addEventListener('click', () => {
-    promptCard.dataset.open = 'false';
+  byTestId('webview-prompt-ok')?.addEventListener('click', () => {
+    if (promptCard) promptCard.dataset.open = 'false';
     ctrl._log('webview:prompt-ok', { ok: true });
   });
-  byId('webview-prompt-cancel')?.addEventListener('click', () => {
-    promptCard.dataset.open = 'false';
+  byTestId('webview-prompt-cancel')?.addEventListener('click', () => {
+    if (promptCard) promptCard.dataset.open = 'false';
     ctrl._log('webview:prompt-cancel', { ok: true });
   });
-  byId('browser-clear-data-button')?.addEventListener('click', () => {
+  byTestId('browser-clear-data-button')?.addEventListener('click', () => {
     ctrl._log('webview:clear-site-data', { ok: true });
   });
-  byId('browser-clear-data-confirm')?.addEventListener('click', () => {
-    siteDataDialog.dataset.open = 'false';
+  byTestId('browser-clear-data-confirm')?.addEventListener('click', () => {
+    if (siteDataDialog) siteDataDialog.dataset.open = 'false';
     ctrl._log('webview:clear-site-data-confirm', { ok: true });
   });
-  byId('computer-live-window-tab')?.addEventListener('click', () => {
+  byTestId('computer-live-window-tab')?.addEventListener('click', () => {
     window.agyComputerPreview.open({ tab: 'desktop' });
   });
-  byId('computer-live-stop-button')?.addEventListener('click', () => {
+  byTestId('computer-live-stop-button')?.addEventListener('click', () => {
     window.agyComputerPreview.stopAll();
   });
-  byId('computer-live-reconnect-button')?.addEventListener('click', () => {
+  byTestId('computer-live-reconnect-button')?.addEventListener('click', () => {
     window.agyComputerPreview.renew();
   });
-  byId('computer-permissions-continue')?.addEventListener('click', () => {
+  byTestId('computer-permissions-continue')?.addEventListener('click', () => {
     window.agyComputerPreview.closeGuide();
   });
-  byId('computer-app-policies-revoke-all')?.addEventListener('click', () => {
+  byTestId('computer-app-policies-revoke-all')?.addEventListener('click', () => {
     window.agyComputerPreview.revokeAllAlways();
   });
 
   // Nav & mode controls
-  document.querySelector('[data-nav="back"]')?.addEventListener('click', () => ctrl.control('tab-1', 'goBack'));
-  document.querySelector('[data-nav="forward"]')?.addEventListener('click', () => ctrl.control('tab-1', 'goForward'));
-  document.querySelector('[data-nav="reload"]')?.addEventListener('click', () => ctrl.control('tab-1', 'reload'));
+  (byTestId('builtin-browser-back') || document.querySelector('[data-nav="back"]'))?.addEventListener('click', () => ctrl.control('tab-1', 'goBack'));
+  (byTestId('builtin-browser-forward') || document.querySelector('[data-nav="forward"]'))?.addEventListener('click', () => ctrl.control('tab-1', 'goForward'));
+  (byTestId('builtin-browser-reload') || document.querySelector('[data-nav="reload"]'))?.addEventListener('click', () => ctrl.control('tab-1', 'reload'));
 
   const modeBrowser = document.querySelector('[data-mode="browser"]');
   const modeComputer = document.querySelector('[data-mode="computer"]');
@@ -1226,36 +1231,48 @@ if (typeof document !== 'undefined') {
 export function mountIntegratedBrowserWidget(container, opts = {}) {
   if (!container || typeof document === 'undefined') return null;
   const initialMode = opts.mode === 'remote' ? 'devbox-remote' : (opts.mode || 'stomp-web');
+  const navBtnClass =
+    'flex items-center justify-center rounded p-1 pointer-coarse:p-2 text-secondary-foreground hover:bg-muted transition-colors shrink-0 disabled:opacity-40 disabled:pointer-events-none';
   const wrap = document.createElement('div');
-  wrap.className = 'csg-integrated-browser-widget';
+  wrap.className = 'flex h-full min-h-0 w-full flex-col overflow-hidden bg-background text-foreground';
+  wrap.dataset.testid = 'computer-live-pane';
   wrap.dataset.browserMode = initialMode;
-  wrap.style.cssText = 'display:flex;flex-direction:column;width:100%;height:100%;min-height:320px;background:var(--background);color:var(--foreground);font-family:"Google Sans Flex",system-ui,sans-serif;font-weight:350;';
   wrap.innerHTML =
-    `<div style="display:flex;align-items:center;gap:4px;padding:4px 6px;border-bottom:1px solid var(--border,rgba(255,255,255,0.06));">` +
-    `<button type="button" data-ibw-nav="back" aria-label="Back" style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;border:0;background:transparent;color:var(--secondary-foreground);cursor:pointer;"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M294.92-450L522.77-222.15L480-180L180-480L480-780l42.77,42.15L294.92-510H780v60H294.92Z"/></svg></button>` +
-    `<button type="button" data-ibw-nav="forward" aria-label="Forward" style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;border:0;background:transparent;color:var(--secondary-foreground);cursor:pointer;"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M665.08-450H180v-60H665.08L437.23-737.85L480-780L780-480L480-180l-42.77-42.15L665.08-450Z"/></svg></button>` +
-    `<button type="button" data-ibw-nav="reload" aria-label="Reload" style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;border:0;background:transparent;color:var(--secondary-foreground);cursor:pointer;"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M481.54-180q-125.62,0-212.81-87.17T181.54-479.94t87.19-212.83T481.54-780q70.15,0 132.77,31.19t104.15,88.04V-780h60v244.61H533.85v-60h158q-31.62-57.92-87.69-91.27T481.54-720q-100,0-170,70t-70,170t70,170t170,70q77,0 139-44t87-116h63.23Q743.54-302.08 663.5-241.04T481.54-180Z"/></svg></button>` +
-    `<input type="text" data-ibw-url aria-label="Browser URL" placeholder="https://..." style="flex:1;min-width:0;height:28px;padding:0 10px;border-radius:9999px;border:1px solid var(--border,rgba(255,255,255,0.06));background:var(--secondary,rgba(255,255,255,0.075));color:var(--foreground);font-size:12px;font-weight:350;" />` +
-    `<button type="button" data-ibw-mode="stomp-web" style="height:26px;padding:0 8px;border-radius:6px;border:1px solid var(--border,rgba(255,255,255,0.08));background:var(--secondary,rgba(255,255,255,0.08));color:var(--foreground);font-size:11px;font-weight:500;cursor:pointer;">STOMP Web</button>` +
-    `<button type="button" data-ibw-mode="devbox-remote" style="height:26px;padding:0 8px;border-radius:6px;border:1px solid var(--border,rgba(255,255,255,0.08));background:transparent;color:var(--foreground);font-size:11px;font-weight:500;cursor:pointer;">SSH: devbox (Stream)</button>` +
-    `<button type="button" data-ibw-lease-btn hidden style="height:26px;padding:0 8px;border-radius:6px;border:1px solid var(--primary,#2f71e3);background:color-mix(in srgb,var(--primary,#2f71e3) 18%,transparent);color:var(--foreground);font-size:11px;font-weight:500;cursor:pointer;">Take Control</button>` +
-    `<span data-ibw-lease style="font-size:11px;color:var(--muted-foreground);white-space:nowrap;">STOMP Web</span>` +
+    `<div class="flex items-center gap-1 w-full min-w-0">` +
+    `<button type="button" data-testid="builtin-browser-back" aria-label="Back" title="Back" class="${navBtnClass}"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M294.92-450L522.77-222.15L480-180L180-480L480-780l42.77,42.15L294.92-510H780v60H294.92Z"/></svg></button>` +
+    `<button type="button" data-testid="builtin-browser-forward" aria-label="Forward" title="Forward" class="${navBtnClass}"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M665.08-450H180v-60H665.08L437.23-737.85L480-780L780-480L480-180l-42.77-42.15L665.08-450Z"/></svg></button>` +
+    `<button type="button" data-testid="builtin-browser-reload" aria-label="Reload" title="Reload" class="${navBtnClass}"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M481.54-180q-125.62,0-212.81-87.17T181.54-479.94t87.19-212.83T481.54-780q70.15,0 132.77,31.19t104.15,88.04V-780h60v244.61H533.85v-60h158q-31.62-57.92-87.69-91.27T481.54-720q-100,0-170,70t-70,170t70,170t170,70q77,0 139-44t87-116h63.23Q743.54-302.08 663.5-241.04T481.54-180Z"/></svg></button>` +
+    `<form data-testid="browser-url-bar" class="flex items-center gap-1 w-full min-w-0">` +
+    `<div data-testid="browser-omnibox-pill" class="relative flex-1 min-w-0 h-7 pl-1 pr-7 rounded-full bg-secondary/50 border border-border focus-within:bg-background focus-within:border-transparent focus-within:ring-2 focus-within:ring-focusBorder flex items-center gap-1 transition-colors">` +
+    `<span class="relative flex-1 min-w-0 h-full flex items-center">` +
+    `<input type="text" role="combobox" aria-autocomplete="list" spellcheck="false" autocomplete="off" data-testid="browser-url-input" class="w-full min-w-0 bg-transparent border-0 no-focus-ring focus:outline-none px-1 text-foreground" />` +
+    `</span>` +
     `</div>` +
-    `<div data-ibw-stage tabindex="0" style="position:relative;flex:1;min-height:0;overflow:hidden;background:var(--background);">` +
-    `<iframe data-ibw-iframe sandbox="allow-scripts allow-same-origin allow-forms allow-popups" style="width:100%;height:100%;border:0;background:var(--background);"></iframe>` +
-    `<canvas data-ibw-canvas hidden style="width:100%;height:100%;display:block;object-fit:contain;cursor:default;"></canvas>` +
-    `<img data-ibw-frame alt="Remote browser frame" hidden style="width:100%;height:100%;object-fit:contain;user-select:none;" />` +
+    `<button type="button" data-testid="webview-url-bar-downloads" aria-label="Downloads" title="Downloads" class="${navBtnClass} relative"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M466.54-345.85q-6.23-2.31-11.85-7.92L330.31-478.15q-8.92-8.92-8.81-20.88t8.81-21.27q9.31-9.31 21.38-9.62t21.38,9L450-444V-750q0-12.77 8.62-21.38T480-780t21.38,8.62T510-750v306l76.92-76.92q8.92-8.92 21.19-8.81t21.58,9.42q8.69,9.31 9,21.08t-9,21.08L505.31-353.77q-5.62,5.62-11.85,7.92T480-343.54t-13.46-2.31ZM252.31-180Q222-180 201-201t-21-51.31v-78.46q0-12.77 8.62-21.38T210-360.77t21.38,8.62T240-330.77v78.46q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46v-78.46q0-12.77 8.62-21.38T750-360.77t21.38,8.62T780-330.77v78.46Q780-222 759-201t-51.31,21H252.31Z"/></svg></button>` +
+    `<button type="button" data-testid="webview-url-bar-inspect-button" aria-label="Inspect element" title="Inspect element" class="${navBtnClass}"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M462.23-260.77q-85.61-7.31-143.92-69.77T260-480q0-91.67 64.17-155.83T480-700q87,0 149.46,58.11t69.77,143.73L635.62-517q-12.97-54-55.86-88.5T480-640q-66,0-113,47T320-480q0,57 34.69,100T443-324l19.23,63.23Zm48,159.15Q502.67-100 495.12-100T480-100q-78.85,0-148.2-29.92T211.15-211.13T129.93-331.76T100-479.93t29.92-148.2t81.21-120.68t120.63-81.25T479.93-860t148.2,29.92t120.68,81.22T830.07-628.2T860-480q0,7.46 0,14.92t-1.62,14.92L800-468v-12q0-134-93-227T480-800T253-707T160-480t93,227t227,93q3,0 6,0t6,0l18.23,58.38Zm295.38,7.38L624.23-276L580.77-144.62L480-480L815.38-379.23L684-335.77L865.77-154.39L805.61-94.23Z"/></svg></button>` +
+    `<button type="button" data-testid="webview-url-bar-screenshot" aria-label="Capture screenshot" title="Capture screenshot" class="${navBtnClass}"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-275.39q68.85,0 116.73-47.88T644.61-440T596.73-556.73T480-604.61T363.27-556.73T315.39-440t47.88,116.73T480-275.39Zm0-60q-44.31,0-74.46-30.15T375.38-440t30.15-74.46T480-544.62t74.46,30.15T584.62-440t-30.15,74.46T480-335.38ZM172.31-140Q142-140 121-161t-21-51.31V-667.69Q100-698 121-719t51.31-21H294.46l74-80H591.54l74,80H787.69Q818-740 839-719t21,51.31v455.38Q860-182 839-161t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-667.69q0-5.39-3.46-8.85T787.69-680H638.77l-73.38-80H394.62l-73.38,80H172.31q-5.39,0-8.85,3.46T160-667.69v455.38q0,5.39 3.46,8.85t8.85,3.46ZM480-440Z"/></svg></button>` +
+    `<button type="button" data-testid="webview-url-bar-open-external" aria-label="Open externally" title="Open externally" class="${navBtnClass}"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M212.31-140Q182-140 161-161t-21-51.31V-747.69Q140-778 161-799t51.31-21H464.61v60H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85H747.69q4.62,0 8.46-3.85t3.85-8.46V-464.61h60v252.31Q820-182 799-161t-51.31,21H212.31ZM388.77-346.62l-42.15-42.15L717.85-760H560v-60H820v260H760V-717.85L388.77-346.62Z"/></svg></button>` +
+    `</form>` +
+    `</div>` +
+    `<div data-testid="computer-live-stage" tabindex="-1" class="no-focus-ring relative min-h-0 flex-1 overflow-hidden bg-computer-live-stage outline-none">` +
+    `<div data-testid="builtin-browser-webview-pool" class="w-full h-full">` +
+    `<iframe sandbox="allow-scripts allow-same-origin allow-forms allow-popups" class="w-full h-full border-0 bg-background"></iframe>` +
+    `</div>` +
+    `<canvas hidden class="w-full h-full block object-contain cursor-default"></canvas>` +
+    `<img alt="Remote browser frame" hidden class="w-full h-full object-contain select-none" />` +
+    `<div class="agc-stop-wrap" data-testid="remote-stream-take-control-container" data-visible="false" hidden>` +
+    `<button type="button" data-testid="remote-stream-take-control-button" class="shadow-lg backdrop-blur-sm">Take control</button>` +
+    `</div>` +
     `</div>`;
 
-  const iframe = wrap.querySelector('[data-ibw-iframe]');
-  const urlInput = wrap.querySelector('[data-ibw-url]');
-  const canvas = wrap.querySelector('[data-ibw-canvas]');
-  const frameImg = wrap.querySelector('[data-ibw-frame]');
-  const leaseEl = wrap.querySelector('[data-ibw-lease]');
-  const leaseBtn = wrap.querySelector('[data-ibw-lease-btn]');
-  const modeStompBtn = wrap.querySelector('[data-ibw-mode="stomp-web"]');
-  const modeDevboxBtn = wrap.querySelector('[data-ibw-mode="devbox-remote"]');
-  const stage = wrap.querySelector('[data-ibw-stage]');
+  const iframe = wrap.querySelector('[data-testid="builtin-browser-webview-pool"] iframe');
+  const urlForm = wrap.querySelector('[data-testid="browser-url-bar"]');
+  const urlInput = wrap.querySelector('[data-testid="browser-url-input"]');
+  const canvas = wrap.querySelector('canvas');
+  const frameImg = wrap.querySelector('img');
+  const leaseContainer = wrap.querySelector('[data-testid="remote-stream-take-control-container"]');
+  const leaseBtn = wrap.querySelector('[data-testid="remote-stream-take-control-button"]');
+  const stage = wrap.querySelector('[data-testid="computer-live-stage"]');
 
   const ctrl = new BrowserActuatorController({
     iframe,
@@ -1263,7 +1280,7 @@ export function mountIntegratedBrowserWidget(container, opts = {}) {
     panelEl: wrap,
     frameCanvasEl: canvas,
     frameImgEl: frameImg,
-    leaseIndicatorEl: leaseEl,
+    leaseContainerEl: leaseContainer,
     leaseBtnEl: leaseBtn,
     mode: initialMode,
     remoteBaseUrl: opts.remoteBaseUrl || 'https://cantseegravity.env.int.eli.gift',
@@ -1273,38 +1290,38 @@ export function mountIntegratedBrowserWidget(container, opts = {}) {
     onLog: opts.onLog,
   });
 
-  const syncModeButtons = () => {
-    const isRemote = ctrl._isDevboxRemote();
-    if (modeStompBtn) modeStompBtn.style.background = isRemote ? 'transparent' : 'rgba(255,255,255,0.12)';
-    if (modeDevboxBtn) modeDevboxBtn.style.background = isRemote ? 'rgba(255,255,255,0.12)' : 'transparent';
-  };
-
   if (ctrl._isDevboxRemote()) {
     ctrl.setTransportMode('devbox-remote');
     void ctrl.startRemoteStream('tab-1');
   } else {
     ctrl.setTransportMode(ctrl.mode);
-    iframe.srcdoc = DEFAULT_SANDBOX_SRCDOC;
+    void ctrl.navigate('tab-1', 'about:blank');
   }
-  syncModeButtons();
 
-  wrap.querySelector('[data-ibw-nav="back"]')?.addEventListener('click', () => void ctrl.control('tab-1', 'goBack'));
-  wrap.querySelector('[data-ibw-nav="forward"]')?.addEventListener('click', () => void ctrl.control('tab-1', 'goForward'));
-  wrap.querySelector('[data-ibw-nav="reload"]')?.addEventListener('click', () => void ctrl.control('tab-1', 'reload'));
+  wrap.querySelector('[data-testid="builtin-browser-back"]')?.addEventListener('click', () => void ctrl.control('tab-1', 'goBack'));
+  wrap.querySelector('[data-testid="builtin-browser-forward"]')?.addEventListener('click', () => void ctrl.control('tab-1', 'goForward'));
+  wrap.querySelector('[data-testid="builtin-browser-reload"]')?.addEventListener('click', () => void ctrl.control('tab-1', 'reload'));
+  urlForm?.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    void ctrl.navigate('tab-1', urlInput?.value || '');
+  });
   urlInput?.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter') {
       ev.preventDefault();
       void ctrl.navigate('tab-1', urlInput.value);
     }
   });
-  modeStompBtn?.addEventListener('click', () => {
-    ctrl.setTransportMode('stomp-web');
-    syncModeButtons();
+  wrap.querySelector('[data-testid="webview-url-bar-downloads"]')?.addEventListener('click', () => {
+    ctrl._log('webview:downloads-toggle', {});
   });
-  modeDevboxBtn?.addEventListener('click', () => {
-    ctrl.setTransportMode('devbox-remote');
-    syncModeButtons();
-    void ctrl.startRemoteStream('tab-1');
+  wrap.querySelector('[data-testid="webview-url-bar-inspect-button"]')?.addEventListener('click', () => {
+    ctrl._log('webview:inspect-toggle', {});
+  });
+  wrap.querySelector('[data-testid="webview-url-bar-screenshot"]')?.addEventListener('click', () => {
+    void ctrl.capturePage('tab-1');
+  });
+  wrap.querySelector('[data-testid="webview-url-bar-open-external"]')?.addEventListener('click', () => {
+    ctrl._log('shell:open-external', { url: urlInput?.value || '' });
   });
   leaseBtn?.addEventListener('click', () => {
     void ctrl.toggleControlLease();

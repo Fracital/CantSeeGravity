@@ -3,15 +3,13 @@
  * (minimize, maximize, close) in #agy-browser-tabstrip.agy-tabstrip--top.
  *
  * Grounded verbatim in:
- *   - parity/css/stylesheets/live.css:L4669-4695 (#agy-browser-tabstrip.agy-tabstrip--top)
- *   - parity/css/stylesheets/live.css:L4787-4829 (.agy-tabstrip-wincontrols, .agy-tabstrip-winbtn)
- *   - parity/css/stylesheets/live.css:L4966-4994 (body padding-top: var(--agy-tabstrip-h))
- *   - parity/reverse/bundles/main.js:L19240-19247 (13x13 SVG glyphs & data-testids)
- *   - parity/reverse/asar/dist/customWindowControls.js:L22-26
- *
- * Imported by @ui-header and @ui-shell (web/ui/shell/build_shell.mjs) so the
- * top tab strip window controls paint on byte 1 with zero duplication and zero
- * collision with the 40px header row below (y = 36..76px).
+ *   - parity/css/stylesheets/live.css:L4669-4713 (#agy-browser-tabstrip.agy-tabstrip--top)
+ *   - parity/css/stylesheets/live.css:L4787-4828 (.agy-tabstrip-wincontrols, .agy-tabstrip-winbtn)
+ *   - parity/css/stylesheets/live.css:L4966-4996 (body padding-top: var(--agy-tabstrip-h))
+ *   - parity/css/stylesheets/live.css:L5504-5645 (.agy-tab-close, .agy-tabstrip-actions, .agy-tabstrip-action)
+ *   - parity/reverse/bundles/main.js:L4010 (HYa ArrowBackIcon, JYa ArrowForwardIcon)
+ *   - parity/reverse/bundles/main.js:L6270-6275 (WI/VI Button), L16260 (HZ), L21973 (aqe), L22075-22077 (xre/yre)
+ *   - parity/dom/live_rip/tabstrip.html (side-panel-tab-strip-scroller)
  */
 
 export const TABSTRIP_WIN_GLYPHS = Object.freeze({
@@ -28,38 +26,32 @@ export const TABSTRIP_WIN_GLYPHS = Object.freeze({
   tabWorking:
     '<circle cx="8" cy="8" r="6" opacity="0.25" stroke-width="2"/>' +
     '<path d="M14 8a6 6 0 0 0-6-6" stroke-width="2"/>',
-  /* Full-stem arrow_back and arrow_forward matching real screenshot & header_ssr.mjs:33-34 */
-  arrowBack: '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
-  arrowForward: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
-  /* Verbatim Material Symbols download path from parity/reverse/bundles/main.js */
-  pwaDownload:
-    '<path d="M480-328.46L309.23-499.23l42.15-43.38L450-444V-780h60v336l98.61-98.61l42.15,43.38L480-328.46ZM252.31-180Q222-180 201-201t-21-51.31V-360.77h60v108.46q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-360.77h60v108.46Q780-222 759-201t-51.31,21H252.31Z"/>',
-  /* Verbatim Material Symbols article/open-editor path from parity/reverse/bundles/main.js */
-  openEditor:
-    '<path d="M290-290H550v-60H290v60Zm0-160H670v-60H290v60Zm0-160H670v-60H290v60ZM212.31-140Q182-140 161-161t-21-51.31V-747.69Q140-778 161-799t51.31-21H747.69Q778-820 799-799t21,51.31v535.38Q820-182 799-161t-51.31,21H212.31Zm0-60H747.69q4.62,0 8.46-3.85t3.85-8.46V-747.69q0-4.62-3.85-8.46T747.69-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85ZM200-760q0,0 0,3.46t0,8.85v535.38q0,5.39 0,8.85t0,3.46t0-3.46t0-8.85V-747.69q0-5.39 0-8.85t0-3.46Z"/>',
+  /* Verbatim Material Symbols HYa ArrowBackIcon & JYa ArrowForwardIcon from parity/reverse/bundles/main.js:L4010 */
+  arrowBack: '<path d="M294.92-450L522.77-222.15L480-180L180-480L480-780l42.77,42.15L294.92-510H780v60H294.92Z"/>',
+  arrowForward: '<path d="M665.08-450H180v-60H665.08L437.23-737.85L480-780L780-480L480-180l-42.77-42.15L665.08-450Z"/>',
 });
 
 export function getOpenEditorButtonHtml() {
-  return (
-    '<button id="titlebar-open-editor" type="button" data-testid="open-editor-single" aria-label="Open Editor" title="Open Editor" data-no-drag="" style="app-region: no-drag;" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary">' +
-    `<span class="relative flex items-center justify-center" style="width: 18px; height: 18px;"><span class="absolute inset-0 flex items-center justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none">${TABSTRIP_WIN_GLYPHS.openEditor}</svg></span></span>` +
-    "</button>"
-  );
+  return '<button type="button" data-testid="open-editor-single" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-7 text-base rounded-md gap-1.5 px-2 whitespace-nowrap !text-compact !font-normal text-secondary-foreground">Open Editor</button>';
 }
 
 export function getNavArrowsHtml() {
+  const btnClass =
+    "agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 pointer-events-none h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary";
   return (
-    '<button id="nav-back-button" type="button" data-testid="header-nav-back" aria-label="Back" disabled aria-disabled="true" data-no-drag="" style="app-region: no-drag;" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none justify-center disabled:opacity-50 h-7 w-7 shrink-0 rounded-lg group bg-transparent text-muted-foreground opacity-40 cursor-default">' +
-    `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TABSTRIP_WIN_GLYPHS.arrowBack}</svg>` +
+    '<div class="flex items-center gap-1">' +
+    `<button type="button" disabled aria-label="Back" style="-webkit-app-region: no-drag;" class="${btnClass}">` +
+    `<span class="relative flex items-center justify-center" style="width: 18px; height: 18px;"><span class="absolute inset-0 flex items-center justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none">${TABSTRIP_WIN_GLYPHS.arrowBack}</svg></span></span>` +
     "</button>" +
-    '<button id="nav-forward-button" type="button" data-testid="header-nav-forward" aria-label="Forward" disabled aria-disabled="true" data-no-drag="" style="app-region: no-drag;" class="agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none justify-center disabled:opacity-50 h-7 w-7 shrink-0 rounded-lg group bg-transparent text-muted-foreground opacity-40 cursor-default">' +
-    `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TABSTRIP_WIN_GLYPHS.arrowForward}</svg>` +
-    "</button>"
+    `<button type="button" disabled aria-label="Forward" style="-webkit-app-region: no-drag;" class="${btnClass}">` +
+    `<span class="relative flex items-center justify-center" style="width: 18px; height: 18px;"><span class="absolute inset-0 flex items-center justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none">${TABSTRIP_WIN_GLYPHS.arrowForward}</svg></span></span>` +
+    "</button>" +
+    "</div>"
   );
 }
 
 export function getTabCloseButtonCss() {
-  return `/* Verbatim from parity/css/stylesheets/live.css:L5504-5546 */
+  return `/* Verbatim from parity/css/stylesheets/live.css:L5504-5543 */
 .agy-tab-close {
   position: absolute;
   right: 3px;
@@ -81,8 +73,6 @@ export function getTabCloseButtonCss() {
   pointer-events: none;
   transition: opacity 120ms ease, background 120ms ease;
   flex: 0 0 auto;
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
 }
 .agy-tab-close svg {
   width: 10px;
@@ -147,36 +137,70 @@ export function renderPinnedTabHtml(tab) {
 
 /* Verbatim side-panel-tab-strip-scroller markup from parity/dom/live_rip/tabstrip.html */
 export function getSidePanelTabScrollerHtml() {
-  return '<div id="side-panel-tab-strip-scroller" data-testid="side-panel-tab-strip-scroller" class="flex items-center overflow-x-auto select-none scrollbar-none min-w-0 gap-px py-1" style="scrollbar-width: none; overscroll-behavior-y: none;"></div>';
+  return '<div data-testid="side-panel-tab-strip-scroller" class="flex items-center overflow-x-auto select-none scrollbar-none min-w-0 gap-px py-1" style="scrollbar-width: none; overscroll-behavior-y: none;"></div>';
 }
 
 export function getTabstripWinControlsCss() {
-  return `/* Verbatim from parity/css/stylesheets/live.css:L4669-4829, L4966-4994 */
-html[data-agy-browser-tabs="top"] body,
+  return `/* Verbatim from parity/css/stylesheets/live.css:L4669-4713, L4787-4828, L4967-4996, L5593-5645 */
 html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] body {
-  padding-top: var(--agy-tabstrip-h, 36px) !important;
+  padding-top: var(--agy-tabstrip-h) !important;
   height: 100vh !important;
   max-height: 100vh !important;
   box-sizing: border-box !important;
   overflow: hidden !important;
 }
-html[data-agy-browser-tabs="top"] #root,
-html[data-agy-browser-tabs="top"] #csg-viewport,
 html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #root,
-html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
-  height: calc(100dvh - var(--agy-tabstrip-h, 36px)) !important;
-  max-height: calc(100dvh - var(--agy-tabstrip-h, 36px)) !important;
+html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #root > div:first-child,
+html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #root > div[class*="h-[100dvh]"],
+html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #root > div[class*="h-screen"] {
+  height: calc(100vh - var(--agy-tabstrip-h)) !important;
+  height: calc(100dvh - var(--agy-tabstrip-h)) !important;
+  max-height: calc(100vh - var(--agy-tabstrip-h)) !important;
+  max-height: calc(100dvh - var(--agy-tabstrip-h)) !important;
+  min-height: 0 !important;
 }
-#agy-browser-tabstrip.agy-tabstrip--top {
+#agy-browser-tabstrip {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: var(--agy-tabstrip-h, 36px);
   z-index: 99980;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  box-sizing: border-box;
+  background: var(--agy-tabstrip-bg);
+  color: var(--agy-tabstrip-fg);
+  border: 0 solid var(--agy-tabstrip-border);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  font-family: "Google Sans", "Inter", system-ui, -apple-system, sans-serif;
+  user-select: none;
+}
+#agy-browser-tabstrip.agy-tabstrip--top {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--agy-tabstrip-h);
+  border-bottom-width: 1px;
+  flex-direction: row;
+  -webkit-app-region: drag;
+}
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-viewport,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-tabs,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-pinned,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab-group,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab-group-members,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab *,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab-group-pill,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-action,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-actions,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-scroll-btn,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-new,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-profile,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-profile *,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tabstrip-winbtn,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close {
+  -webkit-app-region: no-drag;
 }
 .agy-tabstrip-wincontrols {
   display: inline-flex;
@@ -184,10 +208,7 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
   gap: 2px;
   margin-left: 6px;
   padding-left: 6px;
-  border-left: 1px solid var(--agy-tabstrip-border, rgba(255, 255, 255, 0.16));
-  flex-shrink: 0;
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
+  border-left: 1px solid var(--agy-tabstrip-border);
 }
 .agy-tabstrip-winbtn {
   display: inline-flex;
@@ -200,11 +221,9 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--agy-tabstrip-fg, var(--agy-theme-fg, #f3f4f6));
+  color: var(--agy-tabstrip-fg);
   opacity: 0.82;
   cursor: pointer;
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
   transition: background 120ms ease, opacity 120ms ease;
 }
 .agy-tabstrip-winbtn svg {
@@ -215,65 +234,55 @@ html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] #csg-viewport {
 }
 .agy-tabstrip-winbtn:hover {
   opacity: 1;
-  background: var(--agy-tabstrip-surface-hover, rgba(255, 255, 255, 0.14));
+  background: var(--agy-tabstrip-surface-hover);
 }
 .agy-tabstrip-winbtn--close:hover {
-  opacity: 1;
   background: #e81123;
   color: #ffffff;
 }
-/* Verbatim from parity/css/stylesheets/live.css:L5595-5645 */
 .agy-tabstrip-actions {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   flex: 0 0 auto;
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
+  padding-left: 8px;
+  border-left: 1px solid var(--agy-tabstrip-border);
+}
+.agy-tabstrip-actions:empty {
+  display: none;
+}
+.agy-tabstrip-actions:has(> .agy-tabstrip-wincontrols:first-child),
+html[data-agy-sidebar-visible="1"] .agy-tabstrip-actions:not(:has(> .agy-tabstrip-action)) {
+  border-left: 0;
+  padding-left: 0;
 }
 .agy-tabstrip-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  max-width: 24px;
-  padding: 0;
+  width: 30px;
+  height: 30px;
   border: 1px solid transparent;
   border-radius: 50%;
   background: transparent;
-  color: var(--agy-tabstrip-muted, rgba(243, 244, 246, 0.76));
+  color: var(--agy-tabstrip-muted);
   cursor: pointer;
-  flex: 0 0 24px;
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
   transition: background 130ms ease, color 130ms ease, border-color 130ms ease;
 }
 .agy-tabstrip-action svg {
-  width: 14px;
-  height: 14px;
-  display: block;
+  width: 16px;
+  height: 16px;
 }
 .agy-tabstrip-action:hover {
-  background: var(--agy-tabstrip-surface-hover, rgba(255, 255, 255, 0.14));
-  color: var(--agy-tabstrip-fg, var(--agy-theme-fg, #f3f4f6));
+  background: var(--agy-tabstrip-surface-hover);
+  color: var(--agy-tabstrip-fg);
 }`;
-}
-
-export function getTabstripInstallButtonHtml() {
-  return (
-    '<button type="button" id="csg-pwa-install-btn" class="agy-tabstrip-action agy-tabstrip-install-btn" data-testid="window-control-install" aria-label="Install Antigravity App" title="Install Antigravity App">' +
-    `<svg aria-hidden="true" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor">${TABSTRIP_WIN_GLYPHS.pwaDownload}</svg>` +
-    "</button>"
-  );
 }
 
 export function getTabstripWinControlsHtml() {
   return (
     '<div class="agy-tabstrip-actions">' +
-    getTabstripInstallButtonHtml() +
-    '<div class="agy-tabstrip-wincontrols" data-testid="custom-window-controls" data-window-controls="">' +
+    '<div class="agy-tabstrip-wincontrols" data-window-controls="">' +
     '<button type="button" class="agy-tabstrip-winbtn agy-tabstrip-winbtn--min" data-testid="window-control-minimize" aria-label="Minimize" title="Minimize">' +
     `<svg aria-hidden="true" width="12" height="12" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${TABSTRIP_WIN_GLYPHS.minimize}</svg>` +
     "</button>" +

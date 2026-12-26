@@ -1,351 +1,94 @@
 /*
- * CantSeeGravity Kali / Security Tooling Surface [DESIGN]
- * Zero external dependencies, zero idle timers.
- *
- * Grounded in:
- *   - src/providers/csg_provider_table.c (7 real providers)
- *   - src/adapter/csg_tool_adapter.c (real native tool names & parameter maps)
- *   - src/providers/csg_harness.c (real harness defaults)
- *   - src/uikit/kali/csg_uikit_kali.c (fail-closed scope verification logic)
+ * Antigravity 2.43.1 aux-pane-split and side-panel extension-shortcut host.
+ * Matches parity/reverse/bundles/main.js (XIe, uGe, tGe) and
+ * parity/dom/live_rip/aux_panel.html.
  */
 
-export const PROVIDERS = [
-  { id: 'antigravity', display: 'Google Antigravity', wire: 'CSG_WIRE_GOOGLE_CLOUD_CODE', baseUrl: 'https://daily-cloudcode-pa.googleapis.com' },
-  { id: 'gemini-cli', display: 'Gemini CLI', wire: 'CSG_WIRE_GOOGLE_CLOUD_CODE', baseUrl: 'https://cloudcode-pa.googleapis.com' },
-  { id: 'ai-studio', display: 'Google AI Studio', wire: 'CSG_WIRE_GOOGLE_GENAI', baseUrl: 'https://generativelanguage.googleapis.com' },
-  { id: 'claude-code', display: 'Claude Code', wire: 'CSG_WIRE_ANTHROPIC_MESSAGES', baseUrl: 'https://api.anthropic.com' },
-  { id: 'minimax-code', display: 'MiniMax Agent', wire: 'CSG_WIRE_ANTHROPIC_MESSAGES', baseUrl: 'https://agent.minimax.io' },
-  { id: 'opencode', display: 'OpenCode', wire: 'CSG_WIRE_OPENAI_CHAT', baseUrl: 'https://opencode.ai' },
-  { id: 'freebuff', display: 'Freebuff', wire: 'CSG_WIRE_OPENAI_CHAT', baseUrl: 'https://api.codebuff.com' }
-];
+const AUX_PANE_WIDTH_KEY = 'auxPaneWidth';
+const DEFAULT_AUX_PANE_WIDTH_PCT = 50;
+const AUX_PANE_MIN_SIZE_PX = 308;
+const AUX_PANE_COMPACT_MIN_SIZE_PX = 180;
+const AUX_PANE_MAIN_MIN_FILL_PX = 300;
+const AUX_PANE_TRANSITION =
+  'width 500ms var(--ease-expo-out), height 500ms var(--ease-expo-out), visibility 500ms step-end';
 
-export const TOOL_BINDINGS = {
-  antigravity: {
-    run_command: { native: 'run_command', params: (cmd) => ({ CommandLine: cmd, WaitMsBeforeAsync: 5000, toolSummary: 'Authorized security audit command' }) },
-    read_file: { native: 'read_file', params: (cmd) => ({ Path: cmd, StartLine: 1, EndLine: 200 }) },
-    edit_file: { native: 'edit_file', params: (cmd) => ({ Path: cmd, Target: 'PermitRootLogin yes', Replacement: 'PermitRootLogin no' }) },
-    grep_search: { native: 'grep_search', params: (cmd) => ({ pattern: cmd }) },
-    glob_files: { native: 'find_by_name', params: (cmd) => ({ pattern: cmd }) },
-    web_fetch: { native: 'read_url_content', params: (cmd) => ({ url: cmd }) }
-  },
-  'gemini-cli': {
-    run_command: { native: 'run_shell_command', params: (cmd) => ({ command: cmd, description: 'Authorized security audit command', dir_path: '.' }) },
-    read_file: { native: 'read_file', params: (cmd) => ({ file_path: cmd, start_line: 1, end_line: 200 }) },
-    edit_file: { native: 'replace', params: (cmd) => ({ file_path: cmd, old_string: 'PermitRootLogin yes', new_string: 'PermitRootLogin no', expected_replacements: 1 }) },
-    grep_search: { native: 'grep_search', params: (cmd) => ({ pattern: cmd, dir_path: '.' }) },
-    glob_files: { native: 'glob', params: (cmd) => ({ pattern: cmd, dir_path: '.' }) },
-    web_fetch: { native: 'web_fetch', params: (cmd) => ({ prompt: cmd }) }
-  },
-  'ai-studio': {
-    run_command: { native: 'run_command', params: (cmd) => ({ CommandLine: cmd, WaitMsBeforeAsync: 5000, toolSummary: 'Authorized security audit command' }) },
-    read_file: { native: 'read_file', params: (cmd) => ({ Path: cmd, StartLine: 1, EndLine: 200 }) },
-    edit_file: { native: 'edit_file', params: (cmd) => ({ Path: cmd, Target: 'PermitRootLogin yes', Replacement: 'PermitRootLogin no' }) },
-    grep_search: { native: 'grep_search', params: (cmd) => ({ pattern: cmd }) },
-    glob_files: { native: 'find_by_name', params: (cmd) => ({ pattern: cmd }) },
-    web_fetch: { native: 'read_url_content', params: (cmd) => ({ url: cmd }) }
-  },
-  'claude-code': {
-    run_command: { native: 'Bash', params: (cmd) => ({ command: cmd, timeout: 30000, description: 'Authorized security audit command' }) },
-    read_file: { native: 'Read', params: (cmd) => ({ file_path: cmd, offset: 1, limit: 200 }) },
-    edit_file: { native: 'Edit', params: (cmd) => ({ file_path: cmd, old_string: 'PermitRootLogin yes', new_string: 'PermitRootLogin no', replace_all: false }) },
-    grep_search: { native: 'Grep', params: (cmd) => ({ pattern: cmd }) },
-    glob_files: { native: 'Glob', params: (cmd) => ({ pattern: cmd }) },
-    web_fetch: { native: 'WebFetch', params: (cmd) => ({ url: cmd, prompt: 'Inspect response headers' }) }
-  },
-  'minimax-code': {
-    run_command: { native: 'run_command', params: (cmd) => ({ CommandLine: cmd, WaitMsBeforeAsync: 5000, toolSummary: 'Authorized security audit command' }) },
-    read_file: { native: 'read_file', params: (cmd) => ({ Path: cmd, StartLine: 1, EndLine: 200 }) },
-    edit_file: { native: 'edit_file', params: (cmd) => ({ Path: cmd, Target: 'PermitRootLogin yes', Replacement: 'PermitRootLogin no' }) },
-    grep_search: { native: 'grep_search', params: (cmd) => ({ pattern: cmd }) },
-    glob_files: { native: 'find_by_name', params: (cmd) => ({ pattern: cmd }) },
-    web_fetch: { native: 'read_url_content', params: (cmd) => ({ url: cmd }) }
-  },
-  opencode: {
-    run_command: { native: 'bash', params: (cmd) => ({ command: cmd, timeout: 30000, description: 'Authorized security audit command' }) },
-    read_file: { native: 'read', params: (cmd) => ({ filePath: cmd, offset: 1, limit: 200 }) },
-    edit_file: { native: 'edit', params: (cmd) => ({ filePath: cmd, oldString: 'PermitRootLogin yes', newString: 'PermitRootLogin no' }) },
-    grep_search: { native: 'grep', params: (cmd) => ({ pattern: cmd }) },
-    glob_files: { native: 'glob', params: (cmd) => ({ pattern: cmd }) },
-    web_fetch: { native: 'webfetch', params: (cmd) => ({ url: cmd, prompt: 'Inspect response headers' }) }
-  },
-  freebuff: {
-    run_command: { native: 'run_terminal_command', params: (cmd) => ({ command: cmd, timeout_seconds: 30 }) },
-    read_file: { native: 'read_files', params: (cmd) => ({ paths: [cmd] }) },
-    edit_file: { native: 'str_replace', params: (cmd) => ({ path: cmd, old: 'PermitRootLogin yes', new: 'PermitRootLogin no' }) },
-    grep_search: { native: 'code_search', params: (cmd) => ({ pattern: cmd }) },
-    glob_files: { native: 'glob', params: (cmd) => ({ pattern: cmd }) },
-    web_fetch: { native: 'read_url', params: (cmd) => ({ url: cmd }) }
-  }
-};
+export const AUX_PANEL_TABS = ['overview', 'fileExplorer', 'review', 'terminal'];
 
-function parseIpv4(str) {
-  const parts = str.split('.');
-  if (parts.length !== 4) return null;
-  let out = 0;
-  for (const p of parts) {
-    if (!/^\d+$/.test(p)) return null;
-    const n = Number(p);
-    if (n < 0 || n > 255) return null;
-    out = ((out << 8) | n) >>> 0;
+function clampAuxPanePercent(value) {
+  const num = Number(value);
+  if (Number.isNaN(num) || num <= 0 || num > 100) {
+    return DEFAULT_AUX_PANE_WIDTH_PCT;
   }
-  return out;
+  return num;
 }
 
-function matchCidr(target, rule) {
-  const idx = rule.indexOf('/');
-  if (idx <= 0 || idx === rule.length - 1) return false;
-  const targetIp = parseIpv4(target);
-  const netIp = parseIpv4(rule.slice(0, idx));
-  if (targetIp === null || netIp === null) return false;
-  const prefixStr = rule.slice(idx + 1);
-  if (!/^\d+$/.test(prefixStr)) return false;
-  const prefix = Number(prefixStr);
-  if (prefix < 0 || prefix > 32) return false;
-  const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
-  return (targetIp & mask) === (netIp & mask);
+function buildAuxPaneWidthCss(widthPct, compact) {
+  const minPx = compact ? AUX_PANE_COMPACT_MIN_SIZE_PX : AUX_PANE_MIN_SIZE_PX;
+  const maxExpr = `calc(var(--split-root-size, 100%) - ${AUX_PANE_MAIN_MIN_FILL_PX}px - 1px)`;
+  return `min(max(${minPx}px, calc(var(--split-root-size, 100%) * ${widthPct} / 100)), ${maxExpr})`;
 }
 
-function normalizeTargetHost(raw) {
-  let t = String(raw || '').trim();
-  if (/^https?:\/\//i.test(t)) {
-    t = t.replace(/^https?:\/\//i, '');
-  }
-  const stop = t.search(/[/:]/);
-  if (stop !== -1) {
-    t = t.slice(0, stop);
-  }
-  return t.toLowerCase();
-}
+function applyAuxPaneAttributes(containerEl, isOpen, widthPct, compact) {
+  if (!containerEl) return;
+  const openStr = isOpen ? 'true' : 'false';
+  const scopeEl =
+    typeof containerEl.querySelector === 'function'
+      ? containerEl.querySelector('[data-aux-pane-open], [data-side-panel-open]') || containerEl
+      : containerEl;
 
-export function verifyTargetScope(targetRaw, scopeRaw, authRefRaw) {
-  const target = normalizeTargetHost(targetRaw);
-  const scope = String(scopeRaw || '').trim();
-  const authRef = String(authRefRaw || '').trim();
-  if (!target || !scope || !authRef) {
-    return { state: 'INVALID_INPUT', matchedRule: null, target };
+  if (typeof scopeEl.setAttribute === 'function') {
+    scopeEl.setAttribute('data-aux-pane-open', openStr);
+    scopeEl.setAttribute('data-side-panel-open', openStr);
+  }
+  if (typeof containerEl.setAttribute === 'function' && containerEl !== scopeEl) {
+    containerEl.setAttribute('data-aux-pane-open', openStr);
+    containerEl.setAttribute('data-side-panel-open', openStr);
   }
 
-  const rules = scope.split(/[\s,;]+/).map((r) => r.trim().toLowerCase()).filter(Boolean);
-  for (const rule of rules) {
-    if (target === rule) {
-      return { state: 'VERIFIED_IN_SCOPE', matchedRule: rule, target };
-    }
-    if (rule.startsWith('*.') && rule.length > 2) {
-      const suffix = rule.slice(1);
-      if (target.length > suffix.length && target.endsWith(suffix)) {
-        return { state: 'VERIFIED_IN_SCOPE', matchedRule: rule, target };
-      }
-    }
-    if (rule.includes('/') && matchCidr(target, rule)) {
-      return { state: 'VERIFIED_IN_SCOPE', matchedRule: rule, target };
-    }
-  }
-  return { state: 'BLOCKED_OUT_OF_SCOPE', matchedRule: null, target };
-}
-
-export function translateAuditToolCall(providerId, genericTool, commandArg) {
-  const table = TOOL_BINDINGS[providerId] || TOOL_BINDINGS.antigravity;
-  const entry = table[genericTool] || table.run_command;
-  const provider = PROVIDERS.find((p) => p.id === providerId) || PROVIDERS[0];
-  return {
-    provider: provider.id,
-    providerDisplay: provider.display,
-    wire: provider.wire,
-    genericTool,
-    nativeTool: entry.native,
-    params: entry.params(commandArg)
-  };
-}
-
-function initDom() {
-  if (typeof document === 'undefined') return;
-
-  const targetInput = document.getElementById('kali-target-input');
-  if (!targetInput) return;
-  const scopeInput = document.getElementById('kali-scope-input');
-  const authRefInput = document.getElementById('kali-auth-ref-input');
-  const stateBadge = document.getElementById('kali-gate-state-badge');
-  const gateDetail = document.getElementById('kali-gate-detail');
-  const verifyBtn = document.getElementById('kali-verify-scope-btn');
-  const resetBtn = document.getElementById('kali-reset-scope-btn');
-  const providerSelect = document.getElementById('kali-provider-select');
-  const toolSelect = document.getElementById('kali-tool-select');
-  const commandInput = document.getElementById('kali-command-input');
-  const nativeToolPill = document.getElementById('kali-native-tool-pill');
-  const nativePreview = document.getElementById('kali-native-preview');
-  const runBtn = document.getElementById('kali-run-audit-btn');
-  const outputPre = document.getElementById('kali-output-pre');
-  const exitBadge = document.getElementById('kali-exit-badge');
-  const copyBtn = document.getElementById('kali-copy-output-btn');
-  const clearBtn = document.getElementById('kali-clear-output-btn');
-  const sandboxPolicy = document.getElementById('kali-sandbox-policy');
-
-  let gateState = 'UNVERIFIED';
-
-  for (const p of PROVIDERS) {
-    const opt = document.createElement('option');
-    opt.value = p.id;
-    opt.textContent = `${p.id} (${p.display})`;
-    providerSelect.appendChild(opt);
-  }
-
-  const genericTools = ['run_command', 'read_file', 'edit_file', 'grep_search', 'glob_files', 'web_fetch'];
-  for (const t of genericTools) {
-    const opt = document.createElement('option');
-    opt.value = t;
-    opt.textContent = t;
-    toolSelect.appendChild(opt);
-  }
-
-  function setGateState(nextState, message) {
-    gateState = nextState;
-    stateBadge.textContent = nextState;
-    stateBadge.classList.remove('kali-gate-unverified', 'kali-gate-verified', 'kali-gate-blocked');
-    if (nextState === 'VERIFIED_IN_SCOPE') {
-      stateBadge.classList.add('kali-gate-verified');
-      runBtn.disabled = false;
-      runBtn.textContent = 'Run Routed Audit (Scope Verified)';
-    } else if (nextState === 'BLOCKED_OUT_OF_SCOPE' || nextState === 'INVALID_INPUT') {
-      stateBadge.classList.add('kali-gate-blocked');
-      runBtn.disabled = true;
-      runBtn.textContent = 'Run Routed Audit (Blocked Out of Scope)';
+  if (containerEl.style) {
+    containerEl.style.transition = AUX_PANE_TRANSITION;
+    if (isOpen) {
+      containerEl.style.visibility = 'visible';
+      containerEl.style.width = buildAuxPaneWidthCss(widthPct, compact);
     } else {
-      stateBadge.classList.add('kali-gate-unverified');
-      runBtn.disabled = true;
-      runBtn.textContent = 'Run Routed Audit (Scope Locked)';
-    }
-    gateDetail.textContent = message;
-  }
-
-  function updatePreview() {
-    const routed = translateAuditToolCall(providerSelect.value, toolSelect.value, commandInput.value);
-    nativeToolPill.textContent = `native: ${routed.nativeTool}`;
-    nativePreview.textContent = JSON.stringify(routed, null, 2);
-  }
-
-  function invalidateScope() {
-    if (gateState !== 'UNVERIFIED') {
-      setGateState('UNVERIFIED', 'Scope inputs changed. Re-verify target against authorized scope before running.');
+      containerEl.style.width = '0px';
+      containerEl.style.visibility = 'hidden';
     }
   }
-
-  targetInput.addEventListener('input', invalidateScope);
-  scopeInput.addEventListener('input', invalidateScope);
-  authRefInput.addEventListener('input', invalidateScope);
-
-  verifyBtn.addEventListener('click', () => {
-    const res = verifyTargetScope(targetInput.value, scopeInput.value, authRefInput.value);
-    if (res.state === 'VERIFIED_IN_SCOPE') {
-      setGateState(
-        'VERIFIED_IN_SCOPE',
-        `Verified target "${res.target}" matches allowlist rule "${res.matchedRule}" under ref "${authRefInput.value.trim()}".`
-      );
-    } else if (res.state === 'BLOCKED_OUT_OF_SCOPE') {
-      setGateState(
-        'BLOCKED_OUT_OF_SCOPE',
-        `Blocked: target "${res.target}" is outside authorized scope "${scopeInput.value.trim()}".`
-      );
-    } else {
-      setGateState(
-        'INVALID_INPUT',
-        'Invalid input: target, authorized scope, and authorization reference are all required.'
-      );
-    }
-  });
-
-  resetBtn.addEventListener('click', () => {
-    setGateState(
-      'UNVERIFIED',
-      'Fail-closed gate reset. Verify target against authorized scope before dispatching any scan.'
-    );
-  });
-
-  providerSelect.addEventListener('change', updatePreview);
-  toolSelect.addEventListener('change', updatePreview);
-  commandInput.addEventListener('input', updatePreview);
-
-  runBtn.addEventListener('click', () => {
-    if (gateState !== 'VERIFIED_IN_SCOPE') return;
-    const routed = translateAuditToolCall(providerSelect.value, toolSelect.value, commandInput.value);
-    const ro = document.getElementById('kali-opt-ro').checked;
-    const egress = document.getElementById('kali-opt-egress').checked;
-    const lines = [
-      `[DESIGN-PREVIEW] CSG1 dispatch -> ${routed.provider} :: ${routed.nativeTool}`,
-      `scope_gate=VERIFIED_IN_SCOPE target=${targetInput.value.trim()} ref=${authRefInput.value.trim()}`,
-      `sandbox: ro_workspace=${ro} egress_allowlist_only=${egress} harness=Linux/x64`,
-      `payload: ${JSON.stringify(routed.params)}`,
-      'status: dry-run dispatch recorded (no live external packet emitted from static surface).'
-    ];
-    outputPre.textContent = lines.join('\n');
-    exitBadge.textContent = 'exit 0';
-  });
-
-  copyBtn.addEventListener('click', () => {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(outputPre.textContent).catch(() => {});
-    }
-  });
-
-  clearBtn.addEventListener('click', () => {
-    outputPre.textContent = '';
-    exitBadge.textContent = 'cleared';
-  });
-
-  sandboxPolicy.addEventListener('click', () => {
-    updatePreview();
-  });
-
-  updatePreview();
 }
 
-/*
- * Side-pane lifecycle controller (open, close, resize, persisted width and
- * scroll position) for integration into the main shell aux side pane.
- * Reference aux pane geometry from parity/dom/geometry.json[884]: 628.8x983.
- */
-const KALI_PANE_STORAGE_KEY = 'csg.kali.pane.v1';
-
-export function createKaliPaneController(options = {}) {
+export function createAuxPaneController(options = {}) {
   const storage = options.storage || (typeof localStorage !== 'undefined' ? localStorage : null);
-  const minW = options.minWidth || 320;
-  const maxW = options.maxWidth || 960;
-  const defaultW = options.defaultWidth || 628.8;
+  const compact = Boolean(options.compact);
+  const defaultWidthPct = clampAuxPanePercent(
+    options.defaultAuxPaneWidth !== undefined ? options.defaultAuxPaneWidth : DEFAULT_AUX_PANE_WIDTH_PCT
+  );
 
   const state = {
     open: false,
-    width: defaultW,
-    scrollTop: 0,
-    activeTab: 'scope-gate',
-    tabs: ['scope-gate', 'routing', 'sandbox', 'output', 'diff']
+    auxPaneWidth: defaultWidthPct,
+    auxPaneWidthUnit: '%',
+    minSize: compact ? AUX_PANE_COMPACT_MIN_SIZE_PX : AUX_PANE_MIN_SIZE_PX,
+    maxSize: `calc(var(--split-root-size, 100%) - ${AUX_PANE_MAIN_MIN_FILL_PX}px - 1px)`,
+    activeTabId: AUX_PANEL_TABS[0],
+    tabs: [...AUX_PANEL_TABS]
   };
 
   if (storage && typeof storage.getItem === 'function') {
     try {
-      const saved = JSON.parse(storage.getItem(KALI_PANE_STORAGE_KEY) || 'null');
-      if (saved && typeof saved === 'object') {
-        if (typeof saved.width === 'number' && saved.width >= minW && saved.width <= maxW) {
-          state.width = saved.width;
-        }
-        if (typeof saved.scrollTop === 'number' && saved.scrollTop >= 0) {
-          state.scrollTop = saved.scrollTop;
-        }
-        if (typeof saved.activeTab === 'string' && state.tabs.includes(saved.activeTab)) {
-          state.activeTab = saved.activeTab;
-        }
+      const savedWidth = storage.getItem(AUX_PANE_WIDTH_KEY);
+      if (savedWidth !== null && savedWidth !== '') {
+        state.auxPaneWidth = clampAuxPanePercent(savedWidth);
       }
     } catch (_) {
       /* ignore malformed storage */
     }
   }
 
-  function persist() {
+  function persistWidth() {
     if (storage && typeof storage.setItem === 'function') {
       try {
-        storage.setItem(KALI_PANE_STORAGE_KEY, JSON.stringify({
-          width: state.width,
-          scrollTop: state.scrollTop,
-          activeTab: state.activeTab
-        }));
+        storage.setItem(AUX_PANE_WIDTH_KEY, String(state.auxPaneWidth));
       } catch (_) {
         /* ignore storage quota errors */
       }
@@ -354,67 +97,116 @@ export function createKaliPaneController(options = {}) {
 
   function open(containerEl) {
     state.open = true;
-    if (containerEl) {
-      containerEl.hidden = false;
-      containerEl.style.width = `${state.width}px`;
-      containerEl.scrollTop = state.scrollTop;
-    }
+    applyAuxPaneAttributes(containerEl, true, state.auxPaneWidth, compact);
     return { ...state };
   }
 
   function close(containerEl) {
-    if (containerEl) {
-      state.scrollTop = containerEl.scrollTop || state.scrollTop;
-      containerEl.hidden = true;
-    }
     state.open = false;
-    persist();
+    applyAuxPaneAttributes(containerEl, false, state.auxPaneWidth, compact);
+    persistWidth();
     return { ...state };
   }
 
-  function resize(nextWidth, containerEl) {
-    const clamped = Math.max(minW, Math.min(maxW, Number(nextWidth) || defaultW));
-    state.width = clamped;
-    if (containerEl) {
-      containerEl.style.width = `${clamped}px`;
+  function resize(nextWidthPct, containerEl) {
+    const clamped = clampAuxPanePercent(nextWidthPct);
+    state.auxPaneWidth = clamped;
+    if (state.open) {
+      applyAuxPaneAttributes(containerEl, true, clamped, compact);
     }
-    persist();
+    persistWidth();
     return clamped;
   }
 
-  function setScrollTop(y, containerEl) {
-    const clamped = Math.max(0, Number(y) || 0);
-    state.scrollTop = clamped;
-    if (containerEl) {
-      containerEl.scrollTop = clamped;
+  function selectTab(tabId, rootEl) {
+    if (!state.tabs.includes(tabId)) {
+      return state.activeTabId;
     }
-    persist();
-    return clamped;
-  }
-
-  function selectTab(tabId) {
-    if (state.tabs.includes(tabId)) {
-      state.activeTab = tabId;
-      persist();
+    state.activeTabId = tabId;
+    if (rootEl && typeof rootEl.querySelector === 'function') {
+      const stripEl = rootEl.querySelector('[data-side-panel-strip="true"]');
+      if (stripEl) {
+        stripEl.setAttribute('data-active-tab-id', tabId);
+      }
+      const tabButtons = rootEl.querySelectorAll('.agy-aux-tab > button[data-tab-id]');
+      for (const btn of tabButtons) {
+        const isCurrent = btn.getAttribute('data-tab-id') === tabId;
+        const tabWrapper = btn.closest('.agy-aux-tab');
+        if (isCurrent) {
+          btn.setAttribute('aria-current', 'page');
+        } else {
+          btn.removeAttribute('aria-current');
+        }
+        if (tabWrapper) {
+          tabWrapper.classList.toggle('bg-secondary', isCurrent);
+          tabWrapper.classList.toggle('text-foreground', isCurrent);
+          tabWrapper.classList.toggle('bg-transparent', !isCurrent);
+          tabWrapper.classList.toggle('text-secondary-foreground', !isCurrent);
+        }
+      }
     }
-    return state.activeTab;
+    return state.activeTabId;
   }
 
   function getState() {
     return { ...state };
   }
 
-  return { open, close, resize, setScrollTop, selectTab, getState };
+  return { open, close, resize, selectTab, getState };
 }
 
-if (typeof window !== 'undefined') {
-  window.CSGKaliSurface = {
-    PROVIDERS,
-    TOOL_BINDINGS,
-    verifyTargetScope,
-    translateAuditToolCall,
-    createKaliPaneController
-  };
+function initAuxPaneHost() {
+  if (typeof document === 'undefined') return null;
+
+  const splitRoot = document.querySelector('[data-testid="aux-pane-split"]');
+  if (!splitRoot) return null;
+
+  const controller = createAuxPaneController();
+  const sidePanelHost =
+    splitRoot.querySelector('[data-aux-pane-open]')?.closest('[style*="transition"]') ||
+    splitRoot.querySelector('[data-side-panel-open]')?.parentElement ||
+    null;
+
+  const toggleBtn = document.querySelector('[data-testid="toggle-aux-sidebar"]');
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', () => {
+      const nextOpen = !controller.getState().open;
+      if (nextOpen) {
+        controller.open(sidePanelHost);
+      } else {
+        controller.close(sidePanelHost);
+      }
+      toggleBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+    });
+  }
+
+  const extensionShortcuts = document.querySelectorAll('[data-testid="titlebar-extension-shortcut"]');
+  for (const shortcutBtn of extensionShortcuts) {
+    shortcutBtn.addEventListener('click', () => {
+      const pressed = shortcutBtn.getAttribute('aria-pressed') === 'true';
+      const nextPressed = !pressed;
+      shortcutBtn.setAttribute('aria-pressed', nextPressed ? 'true' : 'false');
+      if (nextPressed) {
+        controller.open(sidePanelHost);
+      } else {
+        controller.close(sidePanelHost);
+      }
+    });
+  }
+
+  const tabScroller = splitRoot.querySelector('[data-testid="side-panel-tab-strip-scroller"]');
+  if (tabScroller) {
+    tabScroller.addEventListener('click', (ev) => {
+      const target = ev.target instanceof Element ? ev.target.closest('button[data-tab-id]') : null;
+      if (!target) return;
+      const tabId = target.getAttribute('data-tab-id');
+      if (tabId) {
+        controller.selectTab(tabId, splitRoot);
+      }
+    });
+  }
+
+  return controller;
 }
 
-initDom();
+initAuxPaneHost();

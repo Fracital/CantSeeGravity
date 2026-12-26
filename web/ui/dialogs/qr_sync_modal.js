@@ -1,7 +1,7 @@
 /*
  * Antigravity QR Sync Enrollment & Scanner Modal
- * Dead-center 560px glass modal grounded in docs/sync/qr-enrollment-spec.md,
- * parity/css/custom_properties.json, and parity/css/stylesheets/live.css.
+ * StandardModal (max-w-lg, 512px) on bg-card grounded in docs/sync/qr-enrollment-spec.md,
+ * parity/reverse/bundles/main.js, and parity/css/stylesheets/compiled_tailwind.css.
  *
  * Renders:
  *   - 240x240px crisp inline SVG QR (from C11 core via @orchestrator / @ui-assets)
@@ -28,7 +28,7 @@ export const QR_SPEC_LIMITS = Object.freeze({
   WORD_COUNT: 25,
   DEFAULT_TTL_SEC: 1800,
   MAX_TTL_SEC: 3600,
-  MODAL_WIDTH_PX: 560,
+  MODAL_WIDTH_PX: 512,
   QR_SIZE_PX: 240,
   QUIET_ZONE_MODULES: 4,
 });
@@ -36,62 +36,89 @@ export const QR_SPEC_LIMITS = Object.freeze({
 const FOCUSABLE_SEL =
   'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-const QR_MODAL_STYLESHEET_HREF = "/ui/dialogs/dialogs.css";
+const QR_MODAL_SHELL_STYLE_ID = "qr-modal-shell-style";
 
-const QR_PRESENT_NODE_IDS = Object.freeze([
-  "#qr-sync-svg-slot",
-  "#qr-sync-ttl",
-  "#qr-sync-words-grid",
-  "#qr-copy-all-words",
-  "#qr-sync-regenerate",
-]);
+const QR_MODAL_SHELL_CSS = `
+@keyframes modalFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes modalScaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+.animate-modalFadeIn {
+  animation: modalFadeIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.animate-backdropFadeIn {
+  animation: modalFadeIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.animate-modalScaleIn {
+  animation: modalScaleIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+[data-modal-shell][data-closed] {
+  animation: none;
+  transition: none;
+  pointer-events: none;
+}
+`;
 
-const QR_SCAN_NODE_IDS = Object.freeze([
-  "#qr-scan-video",
-  "#qr-scan-camera-status",
-  "#qr-scan-manual-input",
-  "#qr-scan-manual-submit",
-]);
+const BTN_PRIMARY_CLASS =
+  "agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-7 text-base rounded-md gap-1.5 px-2.5";
 
-const QR_MODAL_HTML = `<div id="qr-sync-modal" class="agy-overlay-hidden" data-modal-shell="" data-qr-state="generating" data-qr-mode="present" aria-hidden="true">
-  <div id="qr-sync-backdrop" class="agy-modal-backdrop agy-modal-backdrop--blur"></div>
-  <div id="qr-sync-frame" class="agy-dialog agy-qr-modal surface-glass" role="dialog" aria-modal="true" aria-labelledby="qr-sync-title" tabindex="-1">
-    <div id="qr-sync-header" class="agy-dialog-header">
-      <h2 id="qr-sync-title" class="agy-dialog-title">Link Device with Sync Chain</h2>
-      <button id="qr-sync-close" type="button" class="agy-dialog-close" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg></button>
+const BTN_SECONDARY_CLASS =
+  "agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-secondary text-secondary-foreground hover:text-foreground border-none h-7 text-base rounded-md gap-1.5 px-2.5";
+
+const QR_MODAL_HTML = `<div id="qr-sync-modal" hidden data-qr-state="generating" data-qr-mode="present" aria-hidden="true">
+  <div id="qr-sync-backdrop" role="presentation" data-modal-shell="" data-closed="" data-testid="modal-backdrop" hidden class="fixed inset-0 animate-backdropFadeIn bg-black/25 z-[5000]" style="user-select: none; -webkit-user-select: none;"></div>
+  <div id="qr-sync-positioner" class="flex items-center justify-center p-4 animate-modalFadeIn z-[5000] fixed inset-0">
+    <div id="qr-sync-frame" role="dialog" aria-modal="true" aria-labelledby="qr-sync-title" tabindex="-1" data-modal-shell="" data-closed="" data-base-ui-focusable="" hidden class="agy-dialog relative shadow-lg max-h-full bg-card border border-border rounded-xl flex flex-col outline-none w-full p-4 max-w-lg animate-modalScaleIn">
+      <div id="qr-sync-header" class="flex items-center mb-4 justify-between">
+        <h2 id="qr-sync-title" class="text-lg font-medium text-foreground">Link Device with Sync Chain</h2>
+        <button id="qr-sync-close" type="button" data-autofocus="true" class="agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg></button>
+      </div>
+      <div class="overflow-y-auto flex-1 min-h-0">
+        <div role="tablist" class="flex items-center gap-2 mb-3">
+          <button id="qr-tab-present" type="button" class="${BTN_PRIMARY_CLASS}" role="tab" aria-selected="true" aria-controls="qr-panel-present">Show QR &amp; Words</button>
+          <button id="qr-tab-scan" type="button" class="${BTN_SECONDARY_CLASS}" role="tab" aria-selected="false" aria-controls="qr-panel-scan">Scan / Paste Code</button>
+        </div>
+        <div id="qr-sync-status-badge" class="text-sm text-muted-foreground mb-3" role="status" aria-live="polite">Generating enrollment code...</div>
+        <div id="qr-panel-present" role="tabpanel" aria-labelledby="qr-tab-present" class="flex flex-col gap-3">
+          <div id="qr-sync-svg-slot" class="mx-auto flex h-[240px] w-[240px] items-center justify-center overflow-hidden rounded-xl bg-white text-[#0d0d11] shadow-md" aria-label="Enrollment QR code"></div>
+          <div id="qr-sync-ttl" class="text-center text-sm text-muted-foreground tabular-nums">Expires in 30:00</div>
+          <div id="qr-sync-words-grid" class="grid grid-cols-5 gap-2 w-full" aria-label="25 sync chain words"></div>
+          <div class="flex items-center justify-end gap-2">
+            <button id="qr-sync-regenerate" type="button" class="${BTN_SECONDARY_CLASS}" hidden>Regenerate</button>
+            <button id="qr-copy-all-words" type="button" class="${BTN_PRIMARY_CLASS}">Copy all 25 words</button>
+          </div>
+        </div>
+        <div id="qr-panel-scan" role="tabpanel" aria-labelledby="qr-tab-scan" class="flex flex-col gap-3" hidden>
+          <video id="qr-scan-video" class="mx-auto h-[240px] w-[240px] rounded-xl bg-black object-cover" playsinline muted></video>
+          <div id="qr-scan-camera-status" class="text-center text-sm text-secondary-foreground">Point camera at the Antigravity enrollment QR code</div>
+          <textarea id="qr-scan-manual-input" class="w-full h-24 p-3 rounded-md bg-muted text-foreground border border-border focus:outline-none focus:ring-1 resize-none font-mono text-sm" placeholder="Paste QR JSON payload or 25 space-separated sync chain words..." aria-label="Manual sync code or 25 words"></textarea>
+          <div class="flex items-center justify-end gap-2">
+            <button id="qr-scan-manual-submit" type="button" class="${BTN_PRIMARY_CLASS}">Link Device</button>
+          </div>
+        </div>
+      </div>
     </div>
-    <button id="qr-tab-present" type="button" class="agy-btn agy-btn--secondary" role="tab" aria-selected="true" data-autofocus="true">Show QR &amp; Words</button>
-    <button id="qr-tab-scan" type="button" class="agy-btn agy-btn--secondary" role="tab" aria-selected="false">Scan / Paste Code</button>
-    <div id="qr-sync-status-badge" class="agy-qr-status-badge" role="status" aria-live="polite">Generating enrollment code...</div>
-    <div id="qr-sync-svg-slot" class="agy-qr-svg-slot" aria-label="Enrollment QR code"></div>
-    <div id="qr-sync-ttl" class="agy-qr-ttl">Expires in 30:00</div>
-    <div id="qr-sync-words-grid" class="agy-qr-words-grid" aria-label="25 sync chain words"></div>
-    <button id="qr-copy-all-words" type="button" class="agy-btn agy-btn--primary">Copy all 25 words</button>
-    <button id="qr-sync-regenerate" type="button" class="agy-btn agy-btn--secondary">Regenerate</button>
-    <video id="qr-scan-video" class="agy-qr-scan-video" playsinline muted></video>
-    <div id="qr-scan-camera-status" class="agy-qr-scan-status">Point camera at the Antigravity enrollment QR code</div>
-    <textarea id="qr-scan-manual-input" class="agy-qr-manual-input" placeholder="Paste QR JSON payload or 25 space-separated sync chain words..." aria-label="Manual sync code or 25 words"></textarea>
-    <button id="qr-scan-manual-submit" type="button" class="agy-btn agy-btn--primary">Link Device</button>
   </div>
 </div>`;
 
-function ensureQrModalStylesheet() {
+function ensureQrModalShellStyle() {
   if (typeof document === "undefined" || !document.head) return;
-  const existing = document.head.querySelector(
-    'link[rel="stylesheet"][href="/ui/dialogs/dialogs.css"], link[rel="stylesheet"][href="./dialogs.css"]'
-  );
-  if (existing) return;
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = QR_MODAL_STYLESHEET_HREF;
-  document.head.appendChild(link);
+  if (document.getElementById(QR_MODAL_SHELL_STYLE_ID)) return;
+  const style = document.createElement("style");
+  style.id = QR_MODAL_SHELL_STYLE_ID;
+  style.textContent = QR_MODAL_SHELL_CSS;
+  document.head.appendChild(style);
 }
 
 export function ensureQrModalRoot(rootId = "qr-sync-modal") {
   if (typeof document === "undefined") return null;
   let root = document.getElementById(rootId);
   if (root) return root;
-  ensureQrModalStylesheet();
+  ensureQrModalShellStyle();
   if (!document.body) return null;
   const tpl = document.createElement("template");
   tpl.innerHTML = QR_MODAL_HTML.trim();
@@ -211,7 +238,7 @@ export class QrSyncModalController {
   async open(openerEl = null) {
     const root = this.getRoot();
     if (!root) return false;
-    const alreadyOpen = root.hasAttribute("data-open") && !root.classList.contains("agy-overlay-hidden");
+    const alreadyOpen = root.hasAttribute("data-open") && !root.hidden;
     if (!alreadyOpen || !this.returnFocusEl) {
       const candidate =
         openerEl instanceof HTMLElement
@@ -224,13 +251,20 @@ export class QrSyncModalController {
       }
     }
 
-    root.classList.remove("agy-overlay-hidden");
+    const backdrop = root.querySelector("#qr-sync-backdrop");
+    const dialog = root.querySelector("#qr-sync-frame");
+    root.hidden = false;
     root.removeAttribute("data-closed");
     root.setAttribute("data-open", "");
     root.setAttribute("aria-hidden", "false");
+    for (const el of [backdrop, dialog]) {
+      if (!el) continue;
+      el.hidden = false;
+      el.removeAttribute("data-closed");
+      el.setAttribute("data-open", "");
+    }
 
     document.addEventListener("keydown", this._onKeyDown, true);
-    const backdrop = root.querySelector("#qr-sync-backdrop");
     backdrop?.addEventListener("click", this._onBackdropClick);
 
     this.switchMode("present");
@@ -250,11 +284,18 @@ export class QrSyncModalController {
     this.stopScanner();
     this._clearTimers();
     if (root) {
+      const backdrop = root.querySelector("#qr-sync-backdrop");
+      const dialog = root.querySelector("#qr-sync-frame");
+      for (const el of [backdrop, dialog]) {
+        if (!el) continue;
+        el.setAttribute("data-closed", "");
+        el.removeAttribute("data-open");
+        el.hidden = true;
+      }
       root.setAttribute("data-closed", "");
       root.removeAttribute("data-open");
       root.setAttribute("aria-hidden", "true");
-      root.classList.add("agy-overlay-hidden");
-      const backdrop = root.querySelector("#qr-sync-backdrop");
+      root.hidden = true;
       backdrop?.removeEventListener("click", this._onBackdropClick);
     }
     if (typeof document !== "undefined") {
@@ -275,22 +316,24 @@ export class QrSyncModalController {
     const root = this.getRoot();
     if (!root) return;
     root.setAttribute("data-qr-mode", this.mode);
+    const isPresent = this.mode === "present";
     const presentTab = root.querySelector("#qr-tab-present");
     const scanTab = root.querySelector("#qr-tab-scan");
-    presentTab?.setAttribute("aria-selected", this.mode === "present" ? "true" : "false");
-    scanTab?.setAttribute("aria-selected", this.mode === "scan" ? "true" : "false");
+    if (presentTab) {
+      presentTab.setAttribute("aria-selected", isPresent ? "true" : "false");
+      presentTab.className = isPresent ? BTN_PRIMARY_CLASS : BTN_SECONDARY_CLASS;
+    }
+    if (scanTab) {
+      scanTab.setAttribute("aria-selected", !isPresent ? "true" : "false");
+      scanTab.className = !isPresent ? BTN_PRIMARY_CLASS : BTN_SECONDARY_CLASS;
+    }
+    const presentPanel = root.querySelector("#qr-panel-present");
+    const scanPanel = root.querySelector("#qr-panel-scan");
+    if (presentPanel) presentPanel.hidden = !isPresent;
+    if (scanPanel) scanPanel.hidden = isPresent;
     const showRegen = this.state === "expired" || this.state === "failed";
-    for (const sel of QR_PRESENT_NODE_IDS) {
-      const el = root.querySelector(sel);
-      if (!el) continue;
-      el.hidden = sel === "#qr-sync-regenerate"
-        ? this.mode !== "present" || !showRegen
-        : this.mode !== "present";
-    }
-    for (const sel of QR_SCAN_NODE_IDS) {
-      const el = root.querySelector(sel);
-      if (el) el.hidden = this.mode !== "scan";
-    }
+    const regenBtn = root.querySelector("#qr-sync-regenerate");
+    if (regenBtn) regenBtn.hidden = !isPresent || !showRegen;
   }
 
   async generate() {
@@ -355,15 +398,16 @@ export class QrSyncModalController {
     this.words.forEach((word, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "agy-qr-word-cell";
+      btn.className =
+        "flex items-center gap-1.5 h-9 px-2.5 rounded-lg border border-border bg-muted text-foreground hover:bg-secondary text-sm font-mono cursor-pointer transition-colors";
       btn.setAttribute("data-word-index", String(idx + 1));
       btn.setAttribute("data-word-value", word);
       btn.setAttribute("aria-label", `Copy word ${idx + 1}: ${word}`);
       const num = document.createElement("span");
-      num.className = "agy-qr-word-num";
+      num.className = "text-xs text-muted-foreground tabular-nums";
       num.textContent = String(idx + 1);
       const txt = document.createElement("span");
-      txt.className = "agy-qr-word-text";
+      txt.className = "truncate";
       txt.textContent = word;
       btn.append(num, txt);
       btn.addEventListener("click", () => this.copyWord(idx, btn));

@@ -87,26 +87,18 @@
 }
 
 .xterm .xterm-viewport {
+  background-color: #000;
+  overflow-y: scroll;
+  cursor: default;
   position: absolute;
   right: 0;
   left: 0;
   top: 0;
   bottom: 0;
-  overflow-y: auto;
-  background-color: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  line-height: 1.4;
-  user-select: text;
-  -webkit-user-select: text;
 }
 
 .xterm .xterm-screen {
   position: relative;
-  min-height: 100%;
-  padding: 8px 12px 12px 12px;
-  box-sizing: border-box;
 }
 
 .xterm .xterm-screen canvas {
@@ -154,9 +146,14 @@
 }
 
 .xterm .xterm-accessibility-tree {
-  font-family: var(--font-mono);
+  font-family: monospace;
   user-select: text;
   white-space: pre;
+}
+
+.xterm .xterm-accessibility-tree > div {
+  transform-origin: left;
+  width: fit-content;
 }
 
 .xterm .live-region {
@@ -168,7 +165,7 @@
 }
 
 .xterm-dim {
-  opacity: 0.6;
+  opacity: 1 !important;
 }
 
 .xterm-underline-1 { text-decoration: underline; }
@@ -178,10 +175,6 @@
 .xterm-underline-5 { text-decoration: dashed underline; }
 .xterm-overline    { text-decoration: overline; }
 .xterm-strikethrough { text-decoration: line-through; }
-
-.xterm .xterm-viewport ::selection {
-  background-color: var(--terminal-selection-bg);
-}
 
 /* --- Terminal surface typography & ANSI SGR colors --- */
 .csg-term-line {
@@ -326,24 +319,26 @@
 }
 
 .csg-term-hidden {
-  display: none !important;
+  display: none;
 }
 
 /* Verbatim floating Overview card open/close animation + embedded #agy-sidebar-usage-section collapse */
 [data-testid="overview-panel-host-gutter"].animate-overview-panel {
   transition:
     opacity 400ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)),
-    transform 400ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)),
-    visibility 400ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1));
+    transform 400ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1));
+  transform-origin: top right;
   opacity: 1;
   transform: translateY(0) scale(1);
   pointer-events: auto;
   visibility: visible;
 }
 
-[data-testid="overview-panel-host-gutter"].animate-overview-panel[data-open="false"] {
+[data-testid="overview-panel-host-gutter"].animate-overview-panel[data-open="false"],
+[data-testid="overview-panel-host-gutter"].animate-overview-panel[data-starting-style],
+[data-testid="overview-panel-host-gutter"].animate-overview-panel[data-ending-style] {
   opacity: 0;
-  transform: translateY(-6px) scale(0.98);
+  transform: translateY(-8px) scale(0.95);
   pointer-events: none;
   visibility: hidden;
 }

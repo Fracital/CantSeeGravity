@@ -15,46 +15,32 @@
 
   var IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "");
 
-  /* Exact prefix modes from parity/reverse/bundles/main.js (DX @7577000) */
+  function i18nMsg(id, fallback) {
+    if (typeof global !== "undefined") {
+      if (global.chrome && global.chrome.i18n && typeof global.chrome.i18n.getMessage === "function") {
+        var msg = global.chrome.i18n.getMessage(id);
+        if (msg) return msg;
+      }
+      if (global.csgI18n && typeof global.csgI18n.getMessage === "function") {
+        var csgMsg = global.csgI18n.getMessage(id);
+        if (csgMsg) return csgMsg;
+      }
+    }
+    return fallback;
+  }
+
+  function isElectronHost() {
+    return typeof global !== "undefined" && Boolean(global.electron || global.electronNative);
+  }
+
+  /* Exact prefix modes from parity/reverse/bundles/main.js (DX @7576931) */
   var FASTPICK_MODES = [
-    { id: "Conversations", title: "Conversations", prefixes: ["conversations:"], placeholder: "Search for conversations...", hasSections: false },
-    { id: "Commands",      title: "Commands",      prefixes: ["commands:", ">"], placeholder: "Type a command...",           hasSections: true  },
-    { id: "Files",         title: "Files",         prefixes: ["files:"],         placeholder: "Search files by name...",     hasSections: true  },
-    { id: "Projects",      title: "Projects",      prefixes: ["projects:"],      placeholder: "Switch workspace or project...", hasSections: false },
-    { id: "Code Search",   title: "Code Search",   prefixes: ["search:"],        placeholder: "Search code across workspace...", hasSections: false },
-    { id: "Settings",      title: "Settings",      prefixes: ["settings:"],      placeholder: "Search settings...",          hasSections: false }
-  ];
-
-  /* Captured conversations from parity/dom/menus/07_search_modal.json for visual parity */
-  var CAPTURED_CONVERSATIONS = [
-    { id: "conv:cantseegravity", title: "cantseegravity", subtitle: "cantseegravity", detail: "3m",  pinned: true },
-    { id: "conv:kruger",         title: "kruger",         subtitle: "KrunkNative",    detail: "7m",  pinned: true },
-    { id: "conv:holywisp",       title: "holyWisp",       subtitle: "holyWisp",       detail: "8m",  pinned: true },
-    { id: "conv:vibeos",         title: "vibeOS",         subtitle: "vibeos",         detail: "12m", pinned: true },
-    { id: "conv:powermouse",     title: "powerMouse",     subtitle: "powerMouse",     detail: "1h",  pinned: true },
-    { id: "conv:lilxan",         title: "lil xan",        subtitle: "infra",          detail: "1h",  pinned: true },
-    { id: "conv:holt",           title: "holt",           subtitle: "holt",           detail: "20h", pinned: true },
-    { id: "conv:greeting1",      title: "General Greeting", subtitle: "infra",        detail: "1d",  pinned: false },
-    { id: "conv:h",              title: "h",              subtitle: "infra",          detail: "1d",  pinned: false },
-    { id: "conv:casual1",        title: "Casual Greeting", subtitle: "infra",         detail: "1d",  pinned: false },
-    { id: "conv:casual2",        title: "Casual Greeting", subtitle: "KrunkNative",   detail: "1d",  pinned: false },
-    { id: "conv:fracital",       title: "fracital",       subtitle: "fracital",       detail: "2d",  pinned: true },
-    { id: "conv:poppytroppy",    title: "poppytroppy",    subtitle: "poppytroppy",    detail: "2d",  pinned: true },
-    { id: "conv:kewl",           title: "kewl",           subtitle: "kewl",           detail: "2d",  pinned: false }
-  ];
-
-  /* Captured routes from parity/reverse/js_analysis/routes.json */
-  var CAPTURED_ROUTES = [
-    "/auth",
-    "/files",
-    "/oauth-callback",
-    "/plugins",
-    "/plugins/",
-    "/plugins/browse",
-    "/plugins/installed",
-    "/settings",
-    "/settings-standalone",
-    "/terminal-standalone"
+    { id: "Commands",      titleKey: "3294786816985037956", title: i18nMsg("3294786816985037956", "Commands"),      prefixes: ["commands:", ">"], placeholderKey: "7401191091186349127", placeholder: i18nMsg("7401191091186349127", "Search for commands..."),   hasSections: true  },
+    { id: "Files",         titleKey: "2777406473032765709", title: i18nMsg("2777406473032765709", "Files"),         prefixes: ["files:"],         placeholderKey: "3709733994957225974", placeholder: i18nMsg("3709733994957225974", "Search files..."),          hasSections: true  },
+    { id: "Conversations", titleKey: "4547748698240945961", title: i18nMsg("4547748698240945961", "Conversations"), prefixes: ["conversations:"], placeholderKey: "6602360965609730841", placeholder: i18nMsg("6602360965609730841", "Search for conversations..."), hasSections: false },
+    { id: "Projects",      titleKey: "5922003481925687452", title: i18nMsg("5922003481925687452", "Projects"),      prefixes: ["projects:"],      placeholderKey: "7377550125558074167", placeholder: i18nMsg("7377550125558074167", "Search projects..."),       hasSections: false },
+    { id: "Code Search",   titleKey: "8837286194543493996", title: i18nMsg("8837286194543493996", "Code Search"),   prefixes: ["search:"],        placeholderKey: "3256506774769487581", placeholder: i18nMsg("3256506774769487581", "Search file contents..."),  hasSections: false },
+    { id: "Settings",      titleKey: "8899861604675451396", title: i18nMsg("8899861604675451396", "Settings"),      prefixes: ["settings:"],      placeholderKey: "7571736014379657757", placeholder: i18nMsg("7571736014379657757", "Search settings..."),       hasSections: false }
   ];
 
   /* Complete 105-entry grounded keybinding registry (all 96 jra + 9 extra captured) */
@@ -68,7 +54,7 @@
       "Alt+Enter"
     ],
     "macOS": [
-      "⌥Enter"
+      "\u2325Enter"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -83,7 +69,7 @@
       "Alt+Shift+Backspace"
     ],
     "macOS": [
-      "⌥⇧Backspace"
+      "\u2325\u21e7Backspace"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -98,7 +84,7 @@
       "Ctrl+/"
     ],
     "macOS": [
-      "⌘/"
+      "\u2318/"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -113,7 +99,7 @@
       "Ctrl+M"
     ],
     "macOS": [
-      "⌃M"
+      "\u2303M"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -143,7 +129,7 @@
       "Ctrl+M"
     ],
     "macOS": [
-      "⌃M"
+      "\u2303M"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -158,7 +144,7 @@
       "Alt+M"
     ],
     "macOS": [
-      "⌥M"
+      "\u2325M"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -173,7 +159,7 @@
       "Alt+Shift+M"
     ],
     "macOS": [
-      "⌥⇧M"
+      "\u2325\u21e7M"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -189,8 +175,8 @@
       "Ctrl+`"
     ],
     "macOS": [
-      "⌘J",
-      "⌃`"
+      "\u2318J",
+      "\u2303`"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -205,7 +191,7 @@
       "Alt+Z"
     ],
     "macOS": [
-      "⌥Z"
+      "\u2325Z"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -220,7 +206,7 @@
       "Ctrl+;"
     ],
     "macOS": [
-      "⌘;"
+      "\u2318;"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -235,7 +221,7 @@
       "Ctrl+."
     ],
     "macOS": [
-      "⌘."
+      "\u2318."
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -251,8 +237,8 @@
       "Ctrl+Alt+B"
     ],
     "macOS": [
-      "⇧⌘B",
-      "⌥⌘B"
+      "\u21e7\u2318B",
+      "\u2325\u2318B"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -267,9 +253,9 @@
       "Ctrl+Shift+M"
     ],
     "macOS": [
-      "⇧⌘M"
+      "\u21e7\u2318M"
     ],
-    "disableInWeb": false,
+    "disableInWeb": true,
     "hideFromCommandPalette": false,
     "target": "action:toggleMaximizeAuxPane"
   },
@@ -282,7 +268,7 @@
       "Ctrl+Alt+O"
     ],
     "macOS": [
-      "⌥⌘O"
+      "\u2325\u2318O"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -295,11 +281,21 @@
     "scope": "global",
     "winLinux": [
       "Ctrl+N",
+      "Ctrl+Shift+O",
       "Ctrl+Shift+L"
     ],
     "macOS": [
-      "⌘N",
-      "⇧⌘L"
+      "\u2318N",
+      "\u21e7\u2318O",
+      "\u21e7\u2318L"
+    ],
+    "webWinLinux": [
+      "Ctrl+Shift+O",
+      "Ctrl+Shift+L"
+    ],
+    "webMacOS": [
+      "\u21e7\u2318O",
+      "\u21e7\u2318L"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -314,7 +310,7 @@
       "Ctrl+Shift+N"
     ],
     "macOS": [
-      "⇧⌘N"
+      "\u21e7\u2318N"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -329,9 +325,9 @@
       "Ctrl+W"
     ],
     "macOS": [
-      "⌘W"
+      "\u2318W"
     ],
-    "disableInWeb": false,
+    "disableInWeb": true,
     "hideFromCommandPalette": false,
     "target": "action:closeTab"
   },
@@ -344,7 +340,7 @@
       "Ctrl+,"
     ],
     "macOS": [
-      "⌘,"
+      "\u2318,"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -359,7 +355,7 @@
       "Ctrl+Alt+,"
     ],
     "macOS": [
-      "⌥⌘,"
+      "\u2325\u2318,"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -374,7 +370,7 @@
       "Ctrl+Shift+5"
     ],
     "macOS": [
-      "⌘\\"
+      "\u2318\\"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -389,7 +385,7 @@
       "Ctrl+Shift+D"
     ],
     "macOS": [
-      "⇧⌘D"
+      "\u21e7\u2318D"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -404,7 +400,7 @@
       "Ctrl+D"
     ],
     "macOS": [
-      "⌘D"
+      "\u2318D"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -430,7 +426,7 @@
       "Ctrl+Shift+`"
     ],
     "macOS": [
-      "⌃⇧`"
+      "\u2303\u21e7`"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -445,7 +441,7 @@
       "Ctrl+T"
     ],
     "macOS": [
-      "⌘T"
+      "\u2318T"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -460,7 +456,7 @@
       "Ctrl+Shift+T"
     ],
     "macOS": [
-      "⇧⌘T"
+      "\u21e7\u2318T"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -475,7 +471,7 @@
       "Ctrl+P"
     ],
     "macOS": [
-      "⌘P"
+      "\u2318P"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -490,7 +486,7 @@
       "Ctrl+Shift+P"
     ],
     "macOS": [
-      "⇧⌘P"
+      "\u21e7\u2318P"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -505,7 +501,7 @@
       "Ctrl+K"
     ],
     "macOS": [
-      "⌘K"
+      "\u2318K"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -520,7 +516,7 @@
       "Ctrl+Alt+K"
     ],
     "macOS": [
-      "⌥⌘K"
+      "\u2325\u2318K"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -535,7 +531,7 @@
       "Ctrl+Shift+K"
     ],
     "macOS": [
-      "⇧⌘K"
+      "\u21e7\u2318K"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -550,7 +546,7 @@
       "Alt+Shift+C"
     ],
     "macOS": [
-      "⌥⇧C"
+      "\u2325\u21e7C"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -577,8 +573,8 @@
       "Ctrl+I"
     ],
     "macOS": [
-      "⌘L",
-      "⌘I"
+      "\u2318L",
+      "\u2318I"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -594,8 +590,8 @@
       "Ctrl+I"
     ],
     "macOS": [
-      "⌘L",
-      "⌘I"
+      "\u2318L",
+      "\u2318I"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -610,7 +606,7 @@
       "Ctrl+E"
     ],
     "macOS": [
-      "⌘E"
+      "\u2318E"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -625,7 +621,7 @@
       "Alt+C"
     ],
     "macOS": [
-      "⌥C"
+      "\u2325C"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -642,7 +638,7 @@
     ],
     "macOS": [
       "C",
-      "⌥⌘M"
+      "\u2325\u2318M"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -658,8 +654,8 @@
       "Ctrl+I"
     ],
     "macOS": [
-      "⌘L",
-      "⌘I"
+      "\u2318L",
+      "\u2318I"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -675,8 +671,8 @@
       "Ctrl++"
     ],
     "macOS": [
-      "⌘=",
-      "⌘+"
+      "\u2318=",
+      "\u2318+"
     ],
     "disableInWeb": true,
     "hideFromCommandPalette": false,
@@ -691,7 +687,7 @@
       "Ctrl+-"
     ],
     "macOS": [
-      "⌘-"
+      "\u2318-"
     ],
     "disableInWeb": true,
     "hideFromCommandPalette": false,
@@ -706,7 +702,7 @@
       "Ctrl+0"
     ],
     "macOS": [
-      "⌘0"
+      "\u23180"
     ],
     "disableInWeb": true,
     "hideFromCommandPalette": false,
@@ -721,7 +717,7 @@
       "Ctrl+F"
     ],
     "macOS": [
-      "⌘F"
+      "\u2318F"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -737,8 +733,8 @@
       "Alt+ArrowLeft"
     ],
     "macOS": [
-      "⌘[",
-      "⌥ArrowLeft"
+      "\u2318[",
+      "\u2325ArrowLeft"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -754,8 +750,8 @@
       "Alt+ArrowRight"
     ],
     "macOS": [
-      "⌘]",
-      "⌥ArrowRight"
+      "\u2318]",
+      "\u2325ArrowRight"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -770,7 +766,7 @@
       "Ctrl+Shift+F"
     ],
     "macOS": [
-      "⇧⌘F"
+      "\u21e7\u2318F"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -796,7 +792,7 @@
       "Alt+ArrowDown"
     ],
     "macOS": [
-      "⌥ArrowDown"
+      "\u2325ArrowDown"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -811,7 +807,7 @@
       "Alt+ArrowUp"
     ],
     "macOS": [
-      "⌥ArrowUp"
+      "\u2325ArrowUp"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -826,7 +822,7 @@
       "Ctrl+1"
     ],
     "macOS": [
-      "⌘1"
+      "\u23181"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": true,
@@ -841,7 +837,7 @@
       "Ctrl+2"
     ],
     "macOS": [
-      "⌘2"
+      "\u23182"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": true,
@@ -856,7 +852,7 @@
       "Ctrl+3"
     ],
     "macOS": [
-      "⌘3"
+      "\u23183"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": true,
@@ -871,7 +867,7 @@
       "Ctrl+4"
     ],
     "macOS": [
-      "⌘4"
+      "\u23184"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": true,
@@ -886,7 +882,7 @@
       "Ctrl+5"
     ],
     "macOS": [
-      "⌘5"
+      "\u23185"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": true,
@@ -901,7 +897,7 @@
       "Ctrl+6"
     ],
     "macOS": [
-      "⌘6"
+      "\u23186"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": true,
@@ -916,7 +912,7 @@
       "Ctrl+7"
     ],
     "macOS": [
-      "⌘7"
+      "\u23187"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": true,
@@ -931,7 +927,7 @@
       "Ctrl+8"
     ],
     "macOS": [
-      "⌘8"
+      "\u23188"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": true,
@@ -946,7 +942,7 @@
       "Ctrl+9"
     ],
     "macOS": [
-      "⌘9"
+      "\u23189"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": true,
@@ -961,7 +957,7 @@
       "Alt+Shift+ArrowUp"
     ],
     "macOS": [
-      "⌥⇧ArrowUp"
+      "\u2325\u21e7ArrowUp"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -976,7 +972,7 @@
       "Alt+Shift+ArrowDown"
     ],
     "macOS": [
-      "⌥⇧ArrowDown"
+      "\u2325\u21e7ArrowDown"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -991,11 +987,11 @@
       "Ctrl+Shift+/"
     ],
     "macOS": [
-      "⌥⌘/"
+      "\u2325\u2318/"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
-    "target": "overlay:shortcuts"
+    "target": "route:/settings?screen=Shortcuts"
   },
   {
     "actionId": "terminal.sendSelectionToAgent",
@@ -1006,7 +1002,7 @@
       "Ctrl+L"
     ],
     "macOS": [
-      "⌘L"
+      "\u2318L"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -1032,7 +1028,7 @@
       "Ctrl+B"
     ],
     "macOS": [
-      "⌘B"
+      "\u2318B"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -1069,7 +1065,7 @@
       "Ctrl+Alt+A"
     ],
     "macOS": [
-      "⌥⌘A"
+      "\u2325\u2318A"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -1084,7 +1080,7 @@
       "Alt+Shift+P"
     ],
     "macOS": [
-      "⌥⌘P"
+      "\u2325\u2318P"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -1099,7 +1095,7 @@
       "Alt+Shift+P"
     ],
     "macOS": [
-      "⌥⌘P"
+      "\u2325\u2318P"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -1114,7 +1110,7 @@
       "Ctrl+Alt+R"
     ],
     "macOS": [
-      "⌥⌘R"
+      "\u2325\u2318R"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -1129,7 +1125,7 @@
       "Ctrl+F"
     ],
     "macOS": [
-      "⌘F"
+      "\u2318F"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -1244,7 +1240,7 @@
       "["
     ],
     "macOS": [
-      "⌥⌘[",
+      "\u2325\u2318[",
       "["
     ],
     "disableInWeb": false,
@@ -1261,7 +1257,7 @@
       "]"
     ],
     "macOS": [
-      "⌥⌘]",
+      "\u2325\u2318]",
       "]"
     ],
     "disableInWeb": false,
@@ -1333,8 +1329,8 @@
       "Ctrl+Shift+,"
     ],
     "macOS": [
-      "⌃⇧Tab",
-      "⇧⌘,"
+      "\u2303\u21e7Tab",
+      "\u21e7\u2318,"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -1350,8 +1346,8 @@
       "Ctrl+Shift+."
     ],
     "macOS": [
-      "⌃Tab",
-      "⇧⌘."
+      "\u2303Tab",
+      "\u21e7\u2318."
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -1388,7 +1384,7 @@
       "Ctrl+A"
     ],
     "macOS": [
-      "⌘A"
+      "\u2318A"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -1403,8 +1399,8 @@
       "Ctrl+Shift+A"
     ],
     "macOS": [
-      "⌘A",
-      "⌃⇧A"
+      "\u2318A",
+      "\u2303\u21e7A"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -1419,7 +1415,7 @@
       "Ctrl+D"
     ],
     "macOS": [
-      "⌃C"
+      "\u2303C"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": false,
@@ -1445,7 +1441,7 @@
       "Ctrl+Enter"
     ],
     "macOS": [
-      "⌘Enter"
+      "\u2318Enter"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": true,
@@ -1460,58 +1456,11 @@
       "Ctrl+Shift+I"
     ],
     "macOS": [
-      "⌥⌘I"
+      "\u2325\u2318I"
     ],
     "disableInWeb": true,
     "hideFromCommandPalette": true,
     "target": "ipc:menu:hub-toggle-devtools"
-  },
-  {
-    "actionId": "electron.zoomReset",
-    "label": "Actual Size",
-    "category": "layout",
-    "scope": "window",
-    "winLinux": [
-      "Ctrl+0"
-    ],
-    "macOS": [
-      "⌘0"
-    ],
-    "disableInWeb": true,
-    "hideFromCommandPalette": false,
-    "target": "ipc:menu:hub-reset-zoom"
-  },
-  {
-    "actionId": "electron.zoomIn",
-    "label": "Zoom In",
-    "category": "layout",
-    "scope": "window",
-    "winLinux": [
-      "Ctrl++",
-      "Ctrl+="
-    ],
-    "macOS": [
-      "⌘+",
-      "⌘="
-    ],
-    "disableInWeb": true,
-    "hideFromCommandPalette": false,
-    "target": "ipc:menu:hub-zoom-in"
-  },
-  {
-    "actionId": "electron.zoomOut",
-    "label": "Zoom Out",
-    "category": "layout",
-    "scope": "window",
-    "winLinux": [
-      "Ctrl+-"
-    ],
-    "macOS": [
-      "⌘-"
-    ],
-    "disableInWeb": true,
-    "hideFromCommandPalette": false,
-    "target": "ipc:menu:hub-zoom-out"
   },
   {
     "actionId": "composer.sendMessage",
@@ -1524,7 +1473,7 @@
     ],
     "macOS": [
       "Enter",
-      "⌘Enter"
+      "\u2318Enter"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": true,
@@ -1539,7 +1488,7 @@
       "Shift+Enter"
     ],
     "macOS": [
-      "⇧Enter"
+      "\u21e7Enter"
     ],
     "disableInWeb": false,
     "hideFromCommandPalette": true,
@@ -1566,7 +1515,7 @@
       "Home",
       "End",
       "Enter",
-      "⌘Enter",
+      "\u2318Enter",
       "Escape",
       "Backspace"
     ],
@@ -1592,10 +1541,10 @@
     if (!str) return spec;
     if (isMac) {
       var s = str;
-      if (s.indexOf("⌃") !== -1) { spec.ctrl = true;  s = s.replace("⌃", ""); }
-      if (s.indexOf("⌥") !== -1) { spec.alt = true;   s = s.replace("⌥", ""); }
-      if (s.indexOf("⇧") !== -1) { spec.shift = true; s = s.replace("⇧", ""); }
-      if (s.indexOf("⌘") !== -1) { spec.meta = true;  s = s.replace("⌘", ""); }
+      if (s.indexOf("\u2303") !== -1) { spec.ctrl = true;  s = s.replace("\u2303", ""); }
+      if (s.indexOf("\u2325") !== -1) { spec.alt = true;   s = s.replace("\u2325", ""); }
+      if (s.indexOf("\u21e7") !== -1) { spec.shift = true; s = s.replace("\u21e7", ""); }
+      if (s.indexOf("\u2318") !== -1) { spec.meta = true;  s = s.replace("\u2318", ""); }
       spec.key = s.toLowerCase();
       return spec;
     }
@@ -1657,38 +1606,74 @@
     return tag === "input" || tag === "textarea" || el.isContentEditable;
   }
 
-  function displayHint(entry) {
+  function getCombosForEntry(entry) {
+    if (!entry) return [];
+    if (!isElectronHost()) {
+      if (entry.disableInWeb) return [];
+      var webList = IS_MAC ? entry.webMacOS : entry.webWinLinux;
+      if (Array.isArray(webList)) return webList;
+    }
     var list = IS_MAC ? entry.macOS : entry.winLinux;
+    return Array.isArray(list) ? list : [];
+  }
+
+  function displayHint(entry) {
+    var list = getCombosForEntry(entry);
     if (!list || list.length === 0) return "";
-    /* openNewConversation displays Ctrl+N (Cmd+N on macOS); Ctrl+Shift+O is never shown */
     return list[0];
+  }
+
+  function createSvgIcon(doc, pathD, size, testId, cls) {
+    var svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    svg.setAttribute("width", String(size || 16));
+    svg.setAttribute("height", String(size || 16));
+    svg.setAttribute("viewBox", "0 -960 960 960");
+    svg.setAttribute("fill", "currentColor");
+    svg.setAttribute("aria-hidden", "true");
+    if (cls) svg.setAttribute("class", cls);
+    if (testId) svg.setAttribute("data-testid", testId);
+    var path = doc.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", pathD);
+    svg.appendChild(path);
+    return svg;
   }
 
   /* Exact stock DOM anchor builders for all 14 ui-shortcuts data-testid checklist rows (main.js) */
   var SHORTCUT_ANCHOR_SPECS = [
-    { checklistId: "ui-shortcuts-keys-0003", testId: "ask-question-shortcut-badge",         tag: "div",    cls: "rounded bg-border shrink-0 select-none w-4 h-4 flex items-center justify-center", locator: "parity/reverse/bundles/main.js:L17723" },
+    { checklistId: "ui-shortcuts-keys-0003", testId: "ask-question-shortcut-badge",         tag: "div",    cls: "rounded bg-border shrink-0 select-none w-4 h-4 flex items-center justify-center mt-[max(0px,calc((1lh-1rem)/2))] can-hover:mt-0", locator: "parity/reverse/bundles/main.js:L17723" },
     { checklistId: "ui-shortcuts-keys-0004", testId: "ask-question-writein-shortcut-badge", tag: "div",    cls: "rounded bg-border shrink-0 select-none w-4 h-4 flex items-center justify-center", locator: "parity/reverse/bundles/main.js:L17727" },
     { checklistId: "search-nav-0004",        testId: "breadcrumb-collapsible-label",        tag: "span",   cls: "ml-1.5 flex min-w-0 items-center overflow-hidden @max-[880px]/titlebar:hidden", locator: "parity/reverse/bundles/main.js:L20076" },
     { checklistId: "search-nav-0005",        testId: "breadcrumb-name-skeleton",            tag: "span",   cls: "inline-block h-3.5 w-20 rounded bg-muted animate-pulse", locator: "parity/reverse/bundles/main.js:L21978" },
     { checklistId: "search-nav-0006",        testId: "breadcrumb-segment",                  tag: "a",      cls: "no-underline focus-visible:![--tw-ring-inset:inset]", locator: "parity/reverse/bundles/main.js:L20077" },
     { checklistId: "ui-shortcuts-keys-0005", testId: "empty-file-open-shortcut",            tag: "span",   cls: "shrink-0 whitespace-nowrap text-sm text-muted-foreground", locator: "parity/reverse/bundles/main.js:L23139" },
     { checklistId: "search-nav-0007",        testId: "palette-conversation-icon",           tag: "svg",    cls: "shrink-0", locator: "parity/reverse/bundles/main.js:L19969" },
-    { checklistId: "search-nav-0008",        testId: "palette-delete-button",               tag: "button", cls: "agy-fastpick-delete-btn", locator: "parity/reverse/bundles/main.js:L19953" },
-    { checklistId: "search-nav-0009",        testId: "palette-filter-archived",             tag: "span",   cls: "agy-fastpick-filter-opt", locator: "parity/reverse/bundles/main.js:L19987" },
-    { checklistId: "search-nav-0010",        testId: "palette-filter-scheduled",            tag: "span",   cls: "agy-fastpick-filter-opt", locator: "parity/reverse/bundles/main.js:L19988" },
-    { checklistId: "search-nav-0011",        testId: "palette-filter-unread",               tag: "span",   cls: "agy-fastpick-filter-opt", locator: "parity/reverse/bundles/main.js:L19987" },
-    { checklistId: "search-nav-0012",        testId: "palette-sort-last_updated",           tag: "span",   cls: "agy-fastpick-sort-opt", locator: "parity/reverse/bundles/main.js:L19986" },
-    { checklistId: "search-nav-0013",        testId: "palette-sort-last_user_prompt",       tag: "span",   cls: "agy-fastpick-sort-opt", locator: "parity/reverse/bundles/main.js:L19986" },
+    { checklistId: "search-nav-0008",        testId: "palette-delete-button",               tag: "button", cls: "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-6 w-6 shrink-0 flex items-center justify-center rounded-md", locator: "parity/reverse/bundles/main.js:L19953" },
+    { checklistId: "search-nav-0009",        testId: "palette-filter-archived",             tag: "span",   cls: "", locator: "parity/reverse/bundles/main.js:L19987" },
+    { checklistId: "search-nav-0010",        testId: "palette-filter-scheduled",            tag: "span",   cls: "", locator: "parity/reverse/bundles/main.js:L19988" },
+    { checklistId: "search-nav-0011",        testId: "palette-filter-unread",               tag: "span",   cls: "", locator: "parity/reverse/bundles/main.js:L19987" },
+    { checklistId: "search-nav-0012",        testId: "palette-sort-last_updated",           tag: "span",   cls: "", locator: "parity/reverse/bundles/main.js:L19986" },
+    { checklistId: "search-nav-0013",        testId: "palette-sort-last_user_prompt",       tag: "span",   cls: "", locator: "parity/reverse/bundles/main.js:L19986" },
     { checklistId: "ui-shortcuts-keys-0006", testId: "sidebar-row-shortcut-badge",          tag: "div",    cls: "agy-row-shortcut-badge absolute top-0 bottom-0 right-0 pl-7 flex items-center justify-end z-20 opacity-0 pointer-events-none", locator: "parity/reverse/bundles/main.js:L20197" }
   ];
 
   function createStockAnchorElement(doc, testId, text) {
     var spec = SHORTCUT_ANCHOR_SPECS.find(function (a) { return a.testId === testId; });
     if (!spec || !doc) return null;
-    var el = doc.createElement(spec.tag);
+    var el = spec.tag === "svg"
+      ? doc.createElementNS("http://www.w3.org/2000/svg", "svg")
+      : doc.createElement(spec.tag);
     el.setAttribute("data-testid", spec.testId);
-    el.className = spec.cls;
-    if (text != null) el.textContent = String(text);
+    if (spec.cls) {
+      if (spec.tag === "svg") el.setAttribute("class", spec.cls);
+      else el.className = spec.cls;
+    }
+    if (testId === "palette-delete-button" && text == null && doc.createElementNS) {
+      el.setAttribute("type", "button");
+      el.appendChild(createSvgIcon(doc, "M280-120q-33 0-56.5-23.5T200-200v-520h-40v-80h200v-40h240v40h200v80h-40v520q0 33-23.5 56.5T680-120H280Zm400-600H280v520h400v-520ZM360-280h80v-360h-80v360Zm160 0h80v-360h-80v360ZM280-720v520-520Z", 16));
+    } else if (text != null) {
+      el.textContent = String(text);
+    }
     return el;
   }
 
@@ -1706,16 +1691,19 @@
         if (Number.isFinite(savedZoom)) this.zoomLevel = savedZoom;
       }
     } catch (_) {}
-    this.conversations = (opts.conversations || CAPTURED_CONVERSATIONS).map(function (c, i) {
-      return Object.assign({ updatedRank: i, promptRank: i, unread: i % 3 === 0, archived: false, scheduled: false }, c);
+    var rawConversations = Array.isArray(opts.conversations) ? opts.conversations : [];
+    this.conversations = rawConversations.map(function (c, i) {
+      return Object.assign({ updatedRank: i, promptRank: i, unread: false, archived: false, scheduled: false }, c);
     });
+    this.files = Array.isArray(opts.files) ? opts.files : [];
+    this.projects = Array.isArray(opts.projects) ? opts.projects : [];
+    this.codeSearchResults = Array.isArray(opts.codeSearchResults) ? opts.codeSearchResults : [];
     this.sortBy = "last_updated";
     this.activeFilters = [];
     this.filterMenuOpen = false;
     this.onAction = opts.onAction || null;
     this.paletteOpen = false;
-    this.overlayOpen = false;
-    this.mode = FASTPICK_MODES[0]; /* Default: Conversations (07_search_modal.png) */
+    this.mode = FASTPICK_MODES[0]; /* Default: Commands (main.js DX) */
     this.query = "";
     this.highlightedIndex = 0;
     this.expandedGroups = {};
@@ -1786,12 +1774,11 @@
       return { actionId: actionId, target: "palette:deleteConversation", payload: { id: payload.id, removed: removed }, timestamp: Date.now() };
     }
     if (actionId === "palette.expandGroup") { this.expandedGroups[(payload && payload.groupId) || "conversations"] = true; this.renderResults(); return { actionId: actionId, target: "palette:expandGroup", payload: payload || null, timestamp: Date.now() }; }
-    if (actionId === "overlay.closeShortcuts") { this.closeShortcutsOverlay(); return { actionId: actionId, target: "overlay:closeShortcuts", payload: payload || null, timestamp: Date.now() }; }
 
     var entry = this.shortcuts.find(function (s) { return s.actionId === actionId; });
     var target = (entry && entry.target) || ("action:" + actionId);
 
-    /* 1. Built-in palette, overlay, new conversation, and inline terminal pane targets */
+    /* 1. Built-in palette, new conversation, settings, and inline terminal pane targets */
     if (actionId === "openNewConversation") {
       if (typeof CustomEvent === "function" && typeof global.dispatchEvent === "function") {
         global.dispatchEvent(new CustomEvent("csg:new-conversation", { detail: { action: actionId, source: "shortcut" } }));
@@ -1802,22 +1789,18 @@
       }
     } else if (target.indexOf("palette:") === 0) {
       var pref = target.slice("palette:".length);
-      var mode = FASTPICK_MODES.find(function (m) { return m.prefixes.indexOf(pref) !== -1; }) || FASTPICK_MODES[1];
+      var mode = FASTPICK_MODES.find(function (m) { return m.prefixes.indexOf(pref) !== -1; }) || FASTPICK_MODES[0];
       this.openPalette(mode.id);
       if (typeof CustomEvent === "function" && typeof global.dispatchEvent === "function") {
         global.dispatchEvent(new CustomEvent("csg:open-command-palette", {
           detail: { actionId: actionId, prefix: pref, mode: mode.id }
         }));
       }
-    } else if (target === "overlay:shortcuts") {
-      this.toggleShortcutsOverlay();
-      if (typeof CustomEvent === "function" && typeof global.dispatchEvent === "function") {
-        global.dispatchEvent(new CustomEvent("csg:open-shortcuts-overlay", {
-          detail: { actionId: actionId, open: this.overlayOpen }
-        }));
-      }
     } else if (target.indexOf("route:") === 0) {
       var route = target.slice("route:".length);
+      if (actionId === "openShortcutsOverlay" && typeof CustomEvent === "function" && typeof global.dispatchEvent === "function") {
+        global.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { targetScreen: "Shortcuts" } }));
+      }
       if (global.csgRouter && typeof global.csgRouter.navigate === "function") {
         global.csgRouter.navigate(route);
       } else if (typeof global.location !== "undefined") {
@@ -1857,17 +1840,50 @@
     return detail;
   };
 
+  CsgShortcutsController.prototype.handleGlobalKeydown = function (e) {
+    if (isBrowserReservedKey(e)) return null;
+    if (typeof document !== "undefined" && document.documentElement) {
+      if ((IS_MAC && e.key === "Meta") || (!IS_MAC && e.key === "Control")) {
+        document.documentElement.setAttribute("data-sidebar-modifier-held", "true");
+      }
+    }
+    if (this.paletteOpen && e.key === "Escape") {
+      if (typeof e.preventDefault === "function") e.preventDefault();
+      this.closePalette();
+      return null;
+    }
+
+    /* Match against registered shortcuts */
+    var inInput = isTextInput(e.target);
+    var isWeb = !isElectronHost();
+    for (var i = 0; i < this.shortcuts.length; i++) {
+      var entry = this.shortcuts[i];
+      if (isWeb && entry.disableInWeb) continue;
+      var combos = getCombosForEntry(entry);
+      if (!combos || combos.length === 0) continue;
+      for (var j = 0; j < combos.length; j++) {
+        var spec = parseCombo(combos[j], IS_MAC);
+        if (!matchesEvent(e, spec)) continue;
+        /* Allow modifier shortcuts inside inputs; block bare-key shortcuts inside inputs */
+        if (inInput && !spec.ctrl && !spec.meta && !spec.alt) continue;
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        if (typeof e.stopPropagation === "function") e.stopPropagation();
+        return this.dispatchAction(entry.actionId, { shortcut: combos[j] });
+      }
+    }
+    return null;
+  };
+
   CsgShortcutsController.prototype.mount = function (root) {
     var self = this;
-    this.els.backdrop = root.querySelector("#csg-fastpick-backdrop");
-    this.els.prefixBtn = root.querySelector("#csg-fastpick-prefix");
-    this.els.prefixLabel = root.querySelector("[data-fastpick-prefix-label]");
-    this.els.prefixMenu = root.querySelector("[data-fastpick-prefix-menu]");
-    this.els.input = root.querySelector("#csg-fastpick-input");
-    this.els.listbox = root.querySelector("#csg-fastpick-listbox");
-    this.els.overlay = root.querySelector("#csg-shortcuts-overlay");
-    this.els.overlayList = root.querySelector("[data-shortcuts-overlay-list]");
-    this.els.overlayClose = root.querySelector("#csg-shortcuts-close");
+    this.els.viewport = root.querySelector('[data-testid="fast-pick-viewport"]');
+    this.els.backdrop = this.els.viewport;
+    this.els.fastpick = root.querySelector('[data-testid="fastpick"]');
+    this.els.prefixBtn = root.querySelector('[data-testid="fastpick-prefix-trigger"]');
+    this.els.prefixLabel = this.els.prefixBtn ? this.els.prefixBtn.querySelector("span") : null;
+    this.els.prefixMenu = root.querySelector('[data-testid="fastpick-prefix-menu"]') || root.querySelector('[role="listbox"][data-prefix-menu]');
+    this.els.input = root.querySelector('[data-testid="fastpick-input"]');
+    this.els.listbox = this.els.fastpick ? this.els.fastpick.querySelector('[role="listbox"]') : root.querySelector('[role="listbox"]');
 
     if (this.els.backdrop) {
       this.els.backdrop.addEventListener("mousedown", function (e) {
@@ -1878,17 +1894,18 @@
     if (this.els.prefixBtn && this.els.prefixMenu) {
       this.els.prefixMenu.innerHTML = "";
       FASTPICK_MODES.forEach(function (m) {
-        var btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "agy-fastpick-prefix-opt";
-        btn.setAttribute("data-prefix-option", m.title);
-        btn.textContent = m.title;
-        btn.addEventListener("click", function () {
+        var item = document.createElement("div");
+        item.setAttribute("role", "option");
+        item.setAttribute("data-testid", "fastpick-prefix-option-" + m.title);
+        item.setAttribute("data-value", m.title);
+        item.setAttribute("aria-selected", self.mode.id === m.id ? "true" : "false");
+        item.textContent = m.title;
+        item.addEventListener("click", function () {
           self.setMode(m.id);
           self.els.prefixMenu.hidden = true;
           if (self.els.input) self.els.input.focus();
         });
-        self.els.prefixMenu.appendChild(btn);
+        self.els.prefixMenu.appendChild(item);
       });
       this.els.prefixBtn.addEventListener("click", function (e) {
         e.stopPropagation();
@@ -1929,70 +1946,29 @@
       });
     }
 
-    if (this.els.overlayClose) {
-      this.els.overlayClose.addEventListener("click", function () {
-        self.closeShortcutsOverlay();
-      });
-    }
-    if (this.els.overlay) {
-      this.els.overlay.addEventListener("mousedown", function (e) {
-        if (e.target === self.els.overlay) self.closeShortcutsOverlay();
-      });
-    }
-
-    CsgShortcutsController.prototype.handleGlobalKeydown = function (e) {
-      if (isBrowserReservedKey(e)) return null;
-      if (typeof document !== "undefined" && document.documentElement) {
-        if ((IS_MAC && e.key === "Meta") || (!IS_MAC && e.key === "Control")) {
-          document.documentElement.setAttribute("data-sidebar-modifier-held", "true");
-        }
-      }
-      if (this.overlayOpen && e.key === "Escape") {
-        if (typeof e.preventDefault === "function") e.preventDefault();
-        this.closeShortcutsOverlay();
-        return null;
-      }
-      if (this.paletteOpen && e.key === "Escape") {
-        if (typeof e.preventDefault === "function") e.preventDefault();
-        this.closePalette();
-        return null;
-      }
-
-      /* Match against registered shortcuts */
-      var inInput = isTextInput(e.target);
-      for (var i = 0; i < this.shortcuts.length; i++) {
-        var entry = this.shortcuts[i];
-        var combos = IS_MAC ? entry.macOS : entry.winLinux;
-        if (!combos || combos.length === 0) continue;
-        for (var j = 0; j < combos.length; j++) {
-          var spec = parseCombo(combos[j], IS_MAC);
-          if (!matchesEvent(e, spec)) continue;
-          /* Allow modifier shortcuts inside inputs; block bare-key shortcuts inside inputs */
-          if (inInput && !spec.ctrl && !spec.meta && !spec.alt) continue;
-          if (typeof e.preventDefault === "function") e.preventDefault();
-          if (typeof e.stopPropagation === "function") e.stopPropagation();
-          return this.dispatchAction(entry.actionId, { shortcut: combos[j] });
-        }
-      }
-      return null;
-    };
-
     /* Global keydown + modifier-held sidebar hint tracking */
-    document.addEventListener("keydown", function (e) {
-      self.handleGlobalKeydown(e);
-    }, true);
+    if (typeof document !== "undefined") {
+      document.addEventListener("keydown", function (e) {
+        self.handleGlobalKeydown(e);
+      }, true);
 
-    document.addEventListener("keyup", function (e) {
-      if ((IS_MAC && e.key === "Meta") || (!IS_MAC && e.key === "Control")) {
-        document.documentElement.removeAttribute("data-sidebar-modifier-held");
-      }
-    });
-    window.addEventListener("blur", function () {
-      document.documentElement.removeAttribute("data-sidebar-modifier-held");
-    });
+      document.addEventListener("keyup", function (e) {
+        if ((IS_MAC && e.key === "Meta") || (!IS_MAC && e.key === "Control")) {
+          if (document.documentElement) {
+            document.documentElement.removeAttribute("data-sidebar-modifier-held");
+          }
+        }
+      });
+    }
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("blur", function () {
+        if (typeof document !== "undefined" && document.documentElement) {
+          document.documentElement.removeAttribute("data-sidebar-modifier-held");
+        }
+      });
+    }
 
     this.renderResults();
-    this.renderShortcutsOverlay();
   };
 
   CsgShortcutsController.prototype.setMode = function (modeId) {
@@ -2001,9 +1977,12 @@
     if (this.els.prefixLabel) this.els.prefixLabel.textContent = m.title;
     if (this.els.input) this.els.input.placeholder = m.placeholder;
     if (this.els.prefixMenu) {
-      var opts = this.els.prefixMenu.querySelectorAll(".agy-fastpick-prefix-opt");
+      var opts = this.els.prefixMenu.querySelectorAll('[data-testid^="fastpick-prefix-option-"]');
       opts.forEach(function (o) {
-        o.setAttribute("aria-selected", o.textContent === m.title ? "true" : "false");
+        var isSel = o.getAttribute("data-value") === m.title || o.textContent === m.title;
+        o.setAttribute("aria-selected", isSel ? "true" : "false");
+        if (isSel) o.setAttribute("data-selected", "");
+        else o.removeAttribute("data-selected");
       });
     }
     this.highlightedIndex = 0;
@@ -2026,17 +2005,6 @@
     this.paletteOpen = false;
     if (this.els.backdrop) this.els.backdrop.hidden = true;
     if (this.els.prefixMenu) this.els.prefixMenu.hidden = true;
-  };
-
-  CsgShortcutsController.prototype.toggleShortcutsOverlay = function () {
-    this.overlayOpen = !this.overlayOpen;
-    if (this.els.overlay) this.els.overlay.hidden = !this.overlayOpen;
-    if (this.overlayOpen) this.renderShortcutsOverlay();
-  };
-
-  CsgShortcutsController.prototype.closeShortcutsOverlay = function () {
-    this.overlayOpen = false;
-    if (this.els.overlay) this.els.overlay.hidden = true;
   };
 
   CsgShortcutsController.prototype.buildGroups = function () {
@@ -2102,17 +2070,33 @@
     if (this.mode.id === "Settings") {
       var settingsItems = [
         { id: "set:general",   label: "General Settings",   subtitle: "/settings", actionId: "settings.open", payload: { tab: "General" } },
-        { id: "set:shortcuts", label: "Keyboard Shortcuts", subtitle: "/settings", actionId: "openShortcutsOverlay" },
-        { id: "set:plugins",   label: "Installed Plugins",  subtitle: "/plugins/installed", actionId: "plugins.browse" }
+        { id: "set:shortcuts", label: "Keyboard Shortcuts", subtitle: "/settings?screen=Shortcuts", actionId: "openShortcutsOverlay" },
+        { id: "set:plugins",   label: "Plugins",            subtitle: "/customizations", actionId: "plugins.browse" }
       ].filter(function (x) { return filterFn(x.label + " " + x.subtitle); });
       return settingsItems.length ? [{ id: "settings", barrier: { type: "label", label: "Settings" }, items: settingsItems, showMoreCount: 0 }] : [];
     }
 
-    /* Files / Projects / Code Search */
-    var routeItems = CAPTURED_ROUTES.filter(filterFn).map(function (r) {
-      return { id: "route:" + r, label: r, subtitle: "Captured route", actionId: "files.open", payload: { route: r } };
+    /* Files / Projects / Code Search: live authenticated store lists only */
+    var sourceItems = this.mode.id === "Files"
+      ? this.files
+      : (this.mode.id === "Projects" ? this.projects : this.codeSearchResults);
+    var matchedItems = sourceItems.filter(function (item) {
+      var text = typeof item === "string" ? item : ((item.label || item.title || "") + " " + (item.subtitle || item.path || ""));
+      return filterFn(text);
+    }).map(function (item, idx) {
+      if (typeof item === "string") {
+        return { id: "item:" + idx + ":" + item, label: item, subtitle: "", actionId: "files.open", payload: { path: item } };
+      }
+      return {
+        id: item.id || ("item:" + idx),
+        label: item.label || item.title || "",
+        subtitle: item.subtitle || item.path || "",
+        detail: item.detail || "",
+        actionId: item.actionId || (item.route ? "route:" + item.route : "files.open"),
+        payload: item.payload || item
+      };
     });
-    return routeItems.length ? [{ id: "routes", barrier: { type: "label", label: this.mode.title }, items: routeItems, showMoreCount: 0 }] : [];
+    return matchedItems.length ? [{ id: this.mode.id.toLowerCase(), barrier: { type: "label", label: this.mode.title }, items: matchedItems, showMoreCount: 0 }] : [];
   };
 
   CsgShortcutsController.prototype.renderResults = function () {
@@ -2124,10 +2108,10 @@
 
     if (groups.length === 0) {
       var empty = document.createElement("div");
-      empty.id = "csg-fastpick-empty";
-      empty.className = "agy-fastpick-empty";
+      empty.className = "flex items-center justify-center p-3";
       var p = document.createElement("p");
-      p.textContent = "No results found";
+      p.className = "m-0 text-sm text-muted-foreground";
+      p.textContent = i18nMsg("7025715991004691269", "No results found");
       empty.appendChild(p);
       this.els.listbox.appendChild(empty);
       return;
@@ -2136,19 +2120,18 @@
     var flatIndex = 0;
     groups.forEach(function (g, gi) {
       var groupEl = document.createElement("div");
-      if (gi === 0) groupEl.id = "csg-fastpick-group-0";
-      groupEl.className = "agy-fastpick-group";
+      groupEl.className = "flex flex-col gap-0.5";
       groupEl.setAttribute("role", "group");
 
       if (g.barrier) {
         if (g.barrier.type === "label") {
           var lbl = document.createElement("div");
-          lbl.className = "agy-fastpick-barrier-label";
+          lbl.className = "text-muted-foreground font-medium text-sm px-2.5 pt-3 pb-1";
           lbl.textContent = g.barrier.label;
           groupEl.appendChild(lbl);
         } else if (gi > 0) {
           var line = document.createElement("div");
-          line.className = "agy-fastpick-barrier-line";
+          line.className = "min-h-[1px] h-[1px] bg-border";
           groupEl.appendChild(line);
         }
       }
@@ -2157,43 +2140,54 @@
         var idx = flatIndex++;
         self.renderedItems.push({ kind: "item", item: item });
         var row = document.createElement("div");
-        row.className = "agy-fastpick-item";
+        row.className = "group px-2.5 cursor-pointer flex items-center justify-between rounded-lg min-h-8 py-1 " + (item.muted ? "text-muted-foreground" : "text-foreground") + " data-[highlighted]:bg-secondary data-[highlighted]:text-foreground";
         row.setAttribute("role", "option");
         row.setAttribute("data-item-id", item.id);
+        row.setAttribute("data-testid", "fastpick-item-" + item.id);
         row.setAttribute("data-index", String(idx));
         if (idx === self.highlightedIndex) row.setAttribute("data-highlighted", "true");
 
         var left = document.createElement("div");
-        left.className = "agy-fastpick-item-left";
+        left.className = "flex items-center gap-2 min-w-0 flex-1";
+        if (self.mode.id === "Conversations" && typeof document.createElementNS === "function") {
+          left.appendChild(createSvgIcon(document, "M240-400h320v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Z", 16, "palette-conversation-icon", "shrink-0"));
+        }
+
+        var col = document.createElement("div");
+        col.className = "flex flex-col gap-1 min-w-0 flex-1";
         var titleRow = document.createElement("div");
-        titleRow.className = "agy-fastpick-item-title-row";
+        titleRow.className = "flex flex-row gap-2 items-center min-w-0";
 
         var labelSpan = document.createElement("span");
-        labelSpan.className = "agy-fastpick-item-label";
-        labelSpan.textContent = item.label;
+        labelSpan.className = "font-normal truncate flex items-center gap-1.5 " + (item.subtitle ? "flex-shrink-0 min-w-0 max-w-[70%]" : "shrink min-w-0 max-w-full");
+        var labelText = document.createElement("span");
+        labelText.className = "min-w-0 truncate";
+        labelText.textContent = item.label;
+        labelSpan.appendChild(labelText);
         titleRow.appendChild(labelSpan);
 
         if (item.subtitle) {
           var subSpan = document.createElement("span");
-          subSpan.className = "agy-fastpick-item-subtitle";
+          subSpan.className = "font-normal text-muted-foreground shrink min-w-0 truncate flex items-center gap-1";
           subSpan.textContent = item.subtitle;
           titleRow.appendChild(subSpan);
         }
-        left.appendChild(titleRow);
+        col.appendChild(titleRow);
+        left.appendChild(col);
         row.appendChild(left);
 
         var right = document.createElement("div");
-        right.className = "agy-fastpick-item-right";
+        right.className = "flex items-center justify-end gap-1.5 ml-4 flex-shrink-0";
         if (item.shortcut) {
           var kbd = document.createElement("kbd");
-          kbd.className = "agy-shortcut-keycap";
+          kbd.className = "agy-shortcut-keycap font-sans inline-flex items-center justify-center";
           if (IS_MAC) kbd.setAttribute("data-compact-glyphs", "true");
           kbd.textContent = item.shortcut;
           right.appendChild(kbd);
         }
         if (item.detail) {
           var det = document.createElement("span");
-          det.className = "agy-fastpick-item-detail";
+          det.className = "text-sm opacity-50";
           det.textContent = item.detail;
           right.appendChild(det);
         }
@@ -2212,8 +2206,7 @@
         var smIdx = flatIndex++;
         self.renderedItems.push({ kind: "showMore", groupId: g.id });
         var sm = document.createElement("div");
-        if (gi === 0) sm.id = "csg-fastpick-show-more";
-        sm.className = "agy-fastpick-show-more";
+        sm.className = "text-muted-foreground px-2.5 py-1.5 cursor-pointer rounded data-[highlighted]:bg-secondary data-[highlighted]:text-foreground";
         sm.setAttribute("role", "option");
         sm.setAttribute("data-index", String(smIdx));
         if (smIdx === self.highlightedIndex) sm.setAttribute("data-highlighted", "true");
@@ -2227,15 +2220,6 @@
 
       self.els.listbox.appendChild(groupEl);
     });
-
-    var emptyNode = document.createElement("div");
-    emptyNode.id = "csg-fastpick-empty";
-    emptyNode.className = "agy-fastpick-empty";
-    emptyNode.hidden = true;
-    var emptyP = document.createElement("p");
-    emptyP.textContent = "No results found";
-    emptyNode.appendChild(emptyP);
-    this.els.listbox.appendChild(emptyNode);
 
     if (this.highlightedIndex >= this.renderedItems.length) {
       this.highlightedIndex = Math.max(0, this.renderedItems.length - 1);
@@ -2300,48 +2284,6 @@
       }
       this.lastBackspaceTs = now;
     }
-  };
-
-  CsgShortcutsController.prototype.renderShortcutsOverlay = function () {
-    if (!this.els.overlayList) return;
-    this.els.overlayList.innerHTML = "";
-    var byCat = { navigation: [], conversation: [], layout: [], other: [] };
-    this.shortcuts.forEach(function (s) {
-      var combos = IS_MAC ? s.macOS : s.winLinux;
-      if (!combos || combos.length === 0) return;
-      (byCat[s.category] || byCat.other).push(s);
-    });
-    var titles = { navigation: "Navigation", conversation: "Conversation & Composer", layout: "Layout & Terminal", other: "Editor & Other" };
-    ["navigation", "conversation", "layout", "other"].forEach(function (cat) {
-      if (byCat[cat].length === 0) return;
-      var sec = document.createElement("div");
-      var h = document.createElement("div");
-      h.className = "agy-fastpick-barrier-label";
-      h.textContent = titles[cat];
-      sec.appendChild(h);
-
-      byCat[cat].forEach(function (s) {
-        var row = document.createElement("div");
-        row.className = "agy-shortcuts-row";
-        var lbl = document.createElement("span");
-        lbl.textContent = s.label;
-        row.appendChild(lbl);
-
-        var keys = document.createElement("span");
-        keys.className = "agy-shortcuts-keys";
-        var combos = IS_MAC ? s.macOS : s.winLinux;
-        combos.forEach(function (c) {
-          var kbd = document.createElement("kbd");
-          kbd.className = "agy-shortcut-keycap";
-          if (IS_MAC) kbd.setAttribute("data-compact-glyphs", "true");
-          kbd.textContent = c;
-          keys.appendChild(kbd);
-        });
-        row.appendChild(keys);
-        sec.appendChild(row);
-      });
-      this.els.overlayList.appendChild(sec);
-    }, this);
   };
 
   global.CsgShortcutsController = CsgShortcutsController;

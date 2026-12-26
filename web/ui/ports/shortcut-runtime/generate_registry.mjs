@@ -123,7 +123,13 @@ const ygfStart = mainJs.indexOf("var ygf={", 15025000);
 const [ygfObjStr] = extractBalanced(mainJs, mainJs.indexOf("{", ygfStart), "{", "}");
 const ygf = eval("(" + ygfObjStr + ")");
 
-function resolveYgf(entry, host, os) {
+const ENABLED_CUSTOM_FLAGS = new Set(
+  process.env.CSG_CUSTOM_FLAGS
+    ? process.env.CSG_CUSTOM_FLAGS.split(",").map(s => s.trim()).filter(Boolean)
+    : ["enable-enhanced-file-viewer", "enable-sidebar-redesign"]
+);
+
+function resolveYgf(entry, host, os, enabledFlags = ENABLED_CUSTOM_FLAGS) {
   if (!entry) return [];
   let val = entry.feature;
   if (entry.applyFirst) {
@@ -131,7 +137,8 @@ function resolveYgf(entry, host, os) {
       const g = rule.runtimeGating || {};
       const hostOk = !g.host || g.host.includes(host);
       const osOk = !g.os || g.os.includes(os);
-      if (hostOk && osOk) {
+      const flagOk = !g.customFlag || enabledFlags.has(g.customFlag);
+      if (hostOk && osOk && flagOk) {
         val = rule.feature;
         break;
       }
@@ -142,7 +149,8 @@ function resolveYgf(entry, host, os) {
       const g = rule.runtimeGating || {};
       const hostOk = !g.host || g.host.includes(host);
       const osOk = !g.os || g.os.includes(os);
-      if (hostOk && osOk) {
+      const flagOk = !g.customFlag || enabledFlags.has(g.customFlag);
+      if (hostOk && osOk && flagOk) {
         val = rule.feature;
       }
     }
@@ -244,7 +252,7 @@ const SCOPE_MAP = {
 /* Dispatch target mapping using parity/reverse/js_analysis/routes.json and ipc: channels */
 const TARGET_MAP = {
   toggleBottomPane: "action:toggleBottomPane",
-  openNewWindow: "ipc:menu:new-window",
+  openNewWindow: "action:electron.newWindow",
   "settings.open": "route:/settings",
   "settings.search": "route:/settings?search=1",
   openCommandPalette: "palette:files:",
@@ -252,11 +260,11 @@ const TARGET_MAP = {
   openConvoPicker: "palette:conversations:",
   openConvoPickerV2: "palette:conversations:",
   openWorkspaceSelector: "palette:projects:",
-  zoomIn: "ipc:menu:hub-zoom-in",
-  zoomOut: "ipc:menu:hub-zoom-out",
-  zoomReset: "ipc:menu:hub-reset-zoom",
+  zoomIn: "ipc:window:zoom-in",
+  zoomOut: "ipc:window:zoom-out",
+  zoomReset: "ipc:window:reset-zoom",
   codeSearch: "palette:search:",
-  openScheduledTasks: "route:/automations",
+  openScheduledTasks: "action:openScheduledTasks",
   openShortcutsOverlay: "overlay:shortcuts",
   "sshRemote.connectToHost": "ipc:ssh:connect",
   "sshRemote.stopServer": "ipc:ssh:stop-server",
@@ -345,13 +353,10 @@ for (const [constName, actionId] of Object.entries(jra)) {
   const pwaMac = resolveYgf(entry, "web-pwa", "darwin");
   const webMac = resolveYgf(entry, "web", "darwin");
 
-  const fullWin = (elWin.length ? elWin : pwaWin).filter(
-    x => !(actionId === "openNewConversation" && x.binding && (x.binding.ctrl || x.binding.mod) && x.binding.shift && String(x.binding.key || "").toLowerCase() === "o")
-  );
-  const fullMac = (elMac.length ? elMac : pwaMac).filter(
-    x => !(actionId === "openNewConversation" && x.binding && (x.binding.ctrl || x.binding.mod) && x.binding.shift && String(x.binding.key || "").toLowerCase() === "o")
-  );
+  const fullWin = elWin.length ? elWin : pwaWin;
+  const fullMac = elMac.length ? elMac : pwaMac;
   const webWinSigs = new Set(webWin.map(x => bindingSignature(x, "linux")));
+  const webMacSigs = new Set(webMac.map(x => bindingSignature(x, "darwin")));
 
   const chordCount = Math.max(fullWin.length, fullMac.length);
   if (chordCount === 0) {
@@ -382,21 +387,24 @@ for (const [constName, actionId] of Object.entries(jra)) {
   }
 
   for (let i = 0; i < chordCount; i++) {
-    const wItem = fullWin[i] || fullWin[0];
-    const mItem = fullMac[i] || fullMac[0];
-    const wMods = modsFromBinding(wItem.binding, "linux");
-    const wKey = normalizeKey(wItem.binding);
-    const wCode = wItem.binding.code || "";
-    const mMods = modsFromBinding(mItem.binding, "darwin");
-    const mKey = normalizeKey(mItem.binding);
-    const mCode = mItem.binding.code || "";
-    const eventType = wItem.eventType || mItem.eventType || "keydown";
-    const isHold = Boolean(wItem.isHold || mItem.isHold);
-    const looseMatch = Boolean(wItem.looseMatch || mItem.looseMatch);
-    const wSig = bindingSignature(wItem, "linux");
-    /* Wave 33f: Ctrl+N / Cmd+N is active in web mode as the primary New Conversation shortcut */
-    const forceWebActive = actionId === "openNewConversation" && wKey === "n";
-    const disableInWeb = forceWebActive ? false : Boolean(wItem.disableInWeb || mItem.disableInWeb || !webWinSigs.has(wSig));
+    const wItem = i < fullWin.length ? fullWin[i] : null;
+    const mItem = i < fullMac.length ? fullMac[i] : null;
+    const wMods = wItem ? modsFromBinding(wItem.binding, "linux") : 0;
+    const wKey = wItem ? normalizeKey(wItem.binding) : "";
+    const wCode = (wItem && wItem.binding.code) || "";
+    const mMods = mItem ? modsFromBinding(mItem.binding, "darwin") : 0;
+    const mKey = mItem ? normalizeKey(mItem.binding) : "";
+    const mCode = (mItem && mItem.binding.code) || "";
+    const eventType = (wItem && wItem.eventType) || (mItem && mItem.eventType) || "keydown";
+    const isHold = Boolean((wItem && wItem.isHold) || (mItem && mItem.isHold));
+    const looseMatch = Boolean((wItem && wItem.looseMatch) || (mItem && mItem.looseMatch));
+    const winDisabledInWeb = wItem
+      ? Boolean(wItem.disableInWeb || !webWinSigs.has(bindingSignature(wItem, "linux")))
+      : false;
+    const macDisabledInWeb = mItem
+      ? Boolean(mItem.disableInWeb || !webMacSigs.has(bindingSignature(mItem, "darwin")))
+      : false;
+    const disableInWeb = winDisabledInWeb || macDisabledInWeb;
 
     rows.push({
       id: nextId++,
@@ -410,11 +418,11 @@ for (const [constName, actionId] of Object.entries(jra)) {
       winMods: wMods,
       winKey: wKey,
       winCode: wCode,
-      winCombo: formatCombo(wMods, wKey, wCode, "linux", isHold, eventType),
+      winCombo: wItem ? formatCombo(wMods, wKey, wCode, "linux", isHold, eventType) : "",
       macMods: mMods,
       macKey: mKey,
       macCode: mCode,
-      macCombo: formatCombo(mMods, mKey, mCode, "darwin", isHold, eventType),
+      macCombo: mItem ? formatCombo(mMods, mKey, mCode, "darwin", isHold, eventType) : "",
       eventType,
       disableInWeb,
       isHold,
@@ -424,7 +432,7 @@ for (const [constName, actionId] of Object.entries(jra)) {
   }
 }
 
-/* 3. Append captured non-ygf reference shortcuts from main.js, menu.js, keybindings.js, computerTray.js, 08_settings_modal.json */
+/* 3. Append captured non-ygf reference shortcuts from main.js, menu.js, keybindings.js, computerTray.js */
 const EXTRAS = [
   {
     actionId: "proceedPlanArtifact",
@@ -442,7 +450,7 @@ const EXTRAS = [
     constName: "ELECTRON_NEW_WINDOW",
     label: "New Window",
     scope: "window",
-    dispatchTarget: "ipc:menu:new-window",
+    dispatchTarget: "action:electron.newWindow",
     winMods: MOD_CTRL | MOD_SHIFT, winKey: "n", winCode: "",
     macMods: MOD_META | MOD_SHIFT, macKey: "n", macCode: "",
     eventType: "keydown", disableInWeb: true, isHold: false, looseMatch: false,
@@ -453,7 +461,7 @@ const EXTRAS = [
     constName: "ELECTRON_QUIT",
     label: "Quit Application",
     scope: "window",
-    dispatchTarget: "ipc:app:quit",
+    dispatchTarget: "action:electron.quit",
     winMods: MOD_CTRL, winKey: "q", winCode: "",
     macMods: MOD_META, macKey: "q", macCode: "",
     eventType: "keydown", disableInWeb: true, isHold: false, looseMatch: false,
@@ -464,7 +472,7 @@ const EXTRAS = [
     constName: "ELECTRON_RELOAD",
     label: "Reload Window",
     scope: "window",
-    dispatchTarget: "ipc:menu:reload",
+    dispatchTarget: "action:electron.reload",
     winMods: MOD_CTRL, winKey: "r", winCode: "",
     macMods: MOD_META, macKey: "r", macCode: "",
     eventType: "keydown", disableInWeb: true, isHold: false, looseMatch: false,
@@ -475,7 +483,7 @@ const EXTRAS = [
     constName: "ELECTRON_FORCE_RELOAD",
     label: "Force Reload Window",
     scope: "window",
-    dispatchTarget: "ipc:menu:force-reload",
+    dispatchTarget: "action:electron.forceReload",
     winMods: MOD_CTRL | MOD_SHIFT, winKey: "r", winCode: "",
     macMods: MOD_META | MOD_SHIFT, macKey: "r", macCode: "",
     eventType: "keydown", disableInWeb: true, isHold: false, looseMatch: false,
@@ -486,7 +494,7 @@ const EXTRAS = [
     constName: "ELECTRON_TOGGLE_DEVTOOLS",
     label: "Toggle Developer Tools",
     scope: "window",
-    dispatchTarget: "ipc:menu:hub-toggle-devtools",
+    dispatchTarget: "ipc:window:toggle-devtools",
     winMods: MOD_CTRL | MOD_SHIFT, winKey: "i", winCode: "",
     macMods: MOD_ALT | MOD_META, macKey: "i", macCode: "",
     eventType: "keydown", disableInWeb: true, isHold: false, looseMatch: false,
@@ -497,7 +505,7 @@ const EXTRAS = [
     constName: "ELECTRON_ZOOM_RESET",
     label: "Actual Size",
     scope: "window",
-    dispatchTarget: "ipc:menu:hub-reset-zoom",
+    dispatchTarget: "ipc:window:reset-zoom",
     winMods: MOD_CTRL, winKey: "0", winCode: "",
     macMods: MOD_META, macKey: "0", macCode: "",
     eventType: "keydown", disableInWeb: true, isHold: false, looseMatch: false,
@@ -508,7 +516,7 @@ const EXTRAS = [
     constName: "ELECTRON_ZOOM_IN_PLUS",
     label: "Zoom In",
     scope: "window",
-    dispatchTarget: "ipc:menu:hub-zoom-in",
+    dispatchTarget: "ipc:window:zoom-in",
     winMods: MOD_CTRL, winKey: "+", winCode: "",
     macMods: MOD_META, macKey: "+", macCode: "",
     eventType: "keydown", disableInWeb: true, isHold: false, looseMatch: false,
@@ -519,7 +527,7 @@ const EXTRAS = [
     constName: "ELECTRON_ZOOM_IN_EQUAL",
     label: "Zoom In",
     scope: "window",
-    dispatchTarget: "ipc:menu:hub-zoom-in",
+    dispatchTarget: "ipc:window:zoom-in",
     winMods: MOD_CTRL, winKey: "=", winCode: "",
     macMods: MOD_META, macKey: "=", macCode: "",
     eventType: "keydown", disableInWeb: true, isHold: false, looseMatch: false,
@@ -530,33 +538,33 @@ const EXTRAS = [
     constName: "ELECTRON_ZOOM_OUT",
     label: "Zoom Out",
     scope: "window",
-    dispatchTarget: "ipc:menu:hub-zoom-out",
+    dispatchTarget: "ipc:window:zoom-out",
     winMods: MOD_CTRL, winKey: "-", winCode: "",
     macMods: MOD_META, macKey: "-", macCode: "",
     eventType: "keydown", disableInWeb: true, isHold: false, looseMatch: false,
     refSource: "parity/reverse/asar/dist/menu.js:235"
   },
   {
-    actionId: "composer.sendMessage",
-    constName: "COMPOSER_SEND_ENTER",
-    label: "Send Message (Enter / Ctrl+Enter)",
+    actionId: "submitPrompt",
+    constName: "SUBMIT_PROMPT_ENTER",
+    label: (sk.submitPrompt && sk.submitPrompt.label) || "Submit Prompt",
     scope: "composer",
-    dispatchTarget: "action:composer.sendMessage",
+    dispatchTarget: "action:submitPrompt",
     winMods: MOD_NONE, winKey: "enter", winCode: "",
     macMods: MOD_NONE, macKey: "enter", macCode: "",
     eventType: "keydown", disableInWeb: false, isHold: false, looseMatch: false,
-    refSource: "parity/dom/menus/diffs/08_settings_modal.json"
+    refSource: "parity/reverse/bundles/main.js (jra@2114629, sk@2119197)"
   },
   {
-    actionId: "composer.sendMessage",
-    constName: "COMPOSER_SEND_MOD_ENTER",
-    label: "Send Message (Enter / Ctrl+Enter)",
+    actionId: "submitPrompt",
+    constName: "SUBMIT_PROMPT_MOD_ENTER",
+    label: (sk.submitPrompt && sk.submitPrompt.label) || "Submit Prompt",
     scope: "composer",
-    dispatchTarget: "action:composer.sendMessage",
+    dispatchTarget: "action:submitPrompt",
     winMods: MOD_CTRL, winKey: "enter", winCode: "",
     macMods: MOD_META, macKey: "enter", macCode: "",
     eventType: "keydown", disableInWeb: false, isHold: false, looseMatch: false,
-    refSource: "parity/dom/menus/diffs/08_settings_modal.json"
+    refSource: "parity/reverse/bundles/main.js (jra@2114629, sk@2119197)"
   },
   {
     actionId: "composer.insertNewline",
@@ -567,7 +575,7 @@ const EXTRAS = [
     winMods: MOD_SHIFT, winKey: "enter", winCode: "",
     macMods: MOD_SHIFT, macKey: "enter", macCode: "",
     eventType: "keydown", disableInWeb: false, isHold: false, looseMatch: false,
-    refSource: "parity/dom/menus/diffs/08_settings_modal.json"
+    refSource: "parity/reverse/bundles/main.js"
   },
   {
     actionId: "palette.navigate",
@@ -607,7 +615,7 @@ const EXTRAS = [
     constName: "COMPUTER_USE_STOP_ALL",
     label: "Stop All Computer Use Agents",
     scope: "global",
-    dispatchTarget: "ipc:computer:stopAll",
+    dispatchTarget: "ipc:computer-preview:stop-all",
     winMods: MOD_NONE, winKey: "", winCode: "",
     macMods: MOD_NONE, macKey: "", macCode: "",
     eventType: "action", disableInWeb: true, isHold: false, looseMatch: false,
@@ -615,7 +623,10 @@ const EXTRAS = [
   }
 ];
 
+const extraChordCounts = new Map();
 for (const ex of EXTRAS) {
+  const chordIndex = extraChordCounts.get(ex.actionId) || 0;
+  extraChordCounts.set(ex.actionId, chordIndex + 1);
   const hasKeybinding = Boolean(ex.winKey || ex.macKey);
   rows.push({
     id: nextId++,
@@ -624,7 +635,7 @@ for (const ex of EXTRAS) {
     label: ex.label,
     scope: ex.scope,
     dispatchTarget: ex.dispatchTarget,
-    chordIndex: 0,
+    chordIndex,
     hasKeybinding,
     winMods: ex.winMods,
     winKey: ex.winKey,
@@ -709,7 +720,6 @@ const registryPayload = {
     "parity/reverse/asar/dist/keybindings.js",
     "parity/reverse/asar/dist/computer/computerTray.js",
     "parity/dom/live_dom.json",
-    "parity/dom/menus/diffs/08_settings_modal.json",
     "parity/reverse/js_analysis/routes.json"
   ],
   routes: routesJson.routes,
@@ -735,7 +745,7 @@ const md = [
   "",
   "Before installing the `shortcut-runtime` drop-in helper, the IDE had four concrete divergences from the reference:",
   "",
-  "1. `web/csg_runtime.js:326-333` bound `Cmd/Ctrl+Shift+N` to `ide.new_conversation`, whereas the reference (`menu.js:264`, `keybindings.js:14`, `ygf.openNewWindow`) binds `Cmd/Ctrl+Shift+N` to **New Window** (`ipc:menu:new-window`) and binds **New Conversation** to `Ctrl+N` / `Ctrl+Shift+L` (`Ctrl+Shift+O` removed per Wave 9 #1024).",
+  "1. `web/csg_runtime.js:326-333` bound `Cmd/Ctrl+Shift+N` to `ide.new_conversation`, whereas the reference (`menu.js:264`, `keybindings.js:14`, `ygf.openNewWindow`) binds `Cmd/Ctrl+Shift+N` to **New Window** (`action:electron.newWindow`) and binds **New Conversation** (`ygf.openNewConversation`) to `Ctrl+N`/`Cmd+N` (Electron/PWA), `Ctrl+Shift+O`/`Cmd+Shift+O` (all hosts), and `Ctrl+Shift+L`/`Cmd+Shift+L` (all hosts).",
   "2. `web/ui/shell/shell_hydrate.js:388-393` only registered `Ctrl+Shift+O`, leaving 73 other bound `ygf` actions and all Electron menu/keybinding accelerators unbound in the live shell.",
   "3. `web/ui/shortcuts/shortcuts_inventory.json` omitted keybindings for `mentionSelection` (`Ctrl+L` / `Cmd+L`), `zoomIn` (`Ctrl+=` / `Ctrl++`), `zoomOut` (`Ctrl+-`), and `zoomReset` (`Ctrl+0`), and did not carry `electron.quit` (`Ctrl+Q`), `electron.reload` (`Ctrl+R`), `electron.forceReload` (`Ctrl+Shift+R`), or physical `code: \"Digit5\"` for `createSplitTerminal`.",
   "4. Web-disabled (`disableInWeb` / `host:[ej.Web]` gated) shortcuts were skipped in browser hosts instead of being bound and dispatchable through our shortcut runtime.",

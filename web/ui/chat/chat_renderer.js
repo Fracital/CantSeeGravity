@@ -90,10 +90,10 @@ export function renderStickerHtml(index) {
     ? `if(!this.dataset.csgFb){this.dataset.csgFb='1';this.src='${fallbackSrc}';return;}this.style.display='none';if(this.parentElement)this.parentElement.setAttribute('data-csg-sticker-error','1');if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'`
     : `this.style.display='none';if(this.parentElement)this.parentElement.setAttribute('data-csg-sticker-error','1');if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex'`;
   return (
-    `<span class="csg-sticker-card" data-sticker-index="${n}">` +
-    `<img class="csg-sticker-img" src="${gifSrc}" alt="Sticker ${n}" decoding="async" ` +
+    `<span class="csg-sticker-card" data-sticker-index="${n}" style="display:block;width:fit-content;max-width:104px;margin:4px 0;text-align:left;">` +
+    `<img class="csg-sticker-img" data-agy-sticker="1" src="${gifSrc}" alt="Sticker ${n}" decoding="async" ` +
     `onerror="${onError}">` +
-    `<span class="csg-sticker-pill" style="display:none"><span class="csg-sticker-gif-tag">GIF</span><span>Sticker ${n}</span></span>` +
+    `<span class="csg-sticker-pill"><span class="csg-sticker-gif-tag">GIF</span><span>Sticker ${n}</span></span>` +
     `</span>`
   );
 }
@@ -169,6 +169,14 @@ const ICON_FORK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height
 const ICON_RETRY_SVG = ICON_FORK_SVG;
 const ICON_FILE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>';
 const ICON_CHAT_BUBBLE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>';
+const ICON_GITHUB_LINK_SVG = '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>';
+const ICON_EXTERNAL_LINK_SVG = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 opacity-75"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
+const ICON_CANCEL_CIRCLE_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+function renderExternalLinkHtml(url, label) {
+  const isGitHub = /^https?:\/\/(?:www\.)?github\.com(?:\/|$)/i.test(String(url || ""));
+  const ghIcon = isGitHub ? ICON_GITHUB_LINK_SVG : "";
+  return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300 no-underline align-baseline">${ghIcon}<span>${label}</span>${ICON_EXTERNAL_LINK_SVG}</a>`;
+}
 const SWARM_BOARD_ICON_URI = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MDAiIGhlaWdodD0iNjAwIiB2aWV3Qm94PSI0IDMuNSAyMCAyMCIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48dGl0bGU+c3dhcm08L3RpdGxlPjxyZWN0IHg9IjkiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTAiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTEiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTIiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNWM0YTNkIi8+PHJlY3QgeD0iMTMiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNWM0YTNkIi8+PHJlY3QgeD0iMTQiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTUiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSJyZ2JhKDE0MCwxNjAsMTkyLDAuOSkiLz48cmVjdCB4PSIxNiIgeT0iMTAiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9InJnYmEoMTQwLDE2MCwxOTIsMC45KSIvPjxyZWN0IHg9IjciIHk9IjExIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iOCIgeT0iMTEiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSI5IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZlZjVjZCIvPjxyZWN0IHg9IjEwIiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZlZjVjZCIvPjxyZWN0IHg9IjExIiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZlZjVjZCIvPjxyZWN0IHg9IjEyIiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzVjNGEzZCIvPjxyZWN0IHg9IjEzIiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzVjNGEzZCIvPjxyZWN0IHg9IjE0IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2Y4ZTA4MSIvPjxyZWN0IHg9IjE1IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjE2IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzM5MjQyMyIvPjxyZWN0IHg9IjE3IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzM5MjQyMyIvPjxyZWN0IHg9IjE4IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjYiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iNyIgeT0iMTIiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSI4IiB5PSIxMiIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2Y4ZTA4MSIvPjxyZWN0IHg9IjkiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZmVmNWNkIi8+PHJlY3QgeD0iMTAiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTEiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTIiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNWM0YTNkIi8+PHJlY3QgeD0iMTMiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNWM0YTNkIi8+PHJlY3QgeD0iMTQiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTUiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTYiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMzkyNDIzIi8+PHJlY3QgeD0iMTciIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMzkyNDIzIi8+PHJlY3QgeD0iMTgiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTkiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iNiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSI3IiB5PSIxMyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2Y4ZTA4MSIvPjxyZWN0IHg9IjgiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjRkZGRkZGIi8+PHJlY3QgeD0iOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxMCIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSIxMSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSIxMiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSIxMyIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxNCIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxNSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxNiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxNyIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxOCIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI2IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjciIHk9IjE0IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iOCIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSI5IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjEwIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjExIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjEzIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzM5MjQyMyIvPjxyZWN0IHg9IjE0IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjE1IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjE2IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzM5MjQyMyIvPjxyZWN0IHg9IjE3IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE5IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjYiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSJyZ2JhKDI1NSwxMjgsMTUwLDAuMzUpIi8+PHJlY3QgeD0iNyIgeT0iMTUiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9InJnYmEoMjU1LDEyOCwxNTAsMC41NSkiLz48cmVjdCB4PSI4IiB5PSIxNSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjkiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTAiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTEiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTIiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTMiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMzkyNDIzIi8+PHJlY3QgeD0iMTQiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTUiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTYiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMjIxMTE2Ii8+PHJlY3QgeD0iMTciIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMjIxMTE2Ii8+PHJlY3QgeD0iMTgiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iMTkiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iNiIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI3IiB5PSIxNiIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjgiIHk9IjE2IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iOSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxMCIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxMSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxMiIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxMyIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxNCIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxNSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxNiIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxNyIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxOCIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxOSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI3IiB5PSIxNyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjgiIHk9IjE3IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iOSIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxMCIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxMSIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxMiIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxMyIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxNCIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxNSIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxNiIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxNyIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxOCIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI5IiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjEwIiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjExIiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjEyIiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjEzIiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjE0IiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE1IiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE2IiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjkiIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNFNDU2NkEiLz48cmVjdCB4PSIxMCIgeT0iOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI0Y3Q0U1QiIvPjxyZWN0IHg9IjExIiB5PSI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjQzk4QTJCIi8+PHJlY3QgeD0iMTIiIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIxMyIgeT0iOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE0IiB5PSI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iMTUiIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIxNiIgeT0iOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0icmdiYSgxNDAsMTYwLDE5MiwwLjkpIi8+PHJlY3QgeD0iNyIgeT0iMTAiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI4IiB5PSIxMCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE3IiB5PSIxMCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0icmdiYSgxNDAsMTYwLDE5MiwwLjkpIi8+PHJlY3QgeD0iMTgiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSJyZ2JhKDE0MCwxNjAsMTkyLDAuOSkiLz48cmVjdCB4PSI2IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE5IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjUiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iMjAiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNDUxYzFlIi8+PHJlY3QgeD0iNSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIyMCIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSI1IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjIwIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjUiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNDUxYzFlIi8+PHJlY3QgeD0iMjAiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNDUxYzFlIi8+PHJlY3QgeD0iNSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIyMCIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSI2IiB5PSIxNyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE5IiB5PSIxNyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjciIHk9IjE4IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNDUxYzFlIi8+PHJlY3QgeD0iOCIgeT0iMTgiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIxNyIgeT0iMTgiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIxOCIgeT0iMTgiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSI5IiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjEwIiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjExIiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjEyIiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjEzIiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE0IiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE1IiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE2IiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjIxIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjIyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjciIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNDOThBMkIiLz48cmVjdCB4PSI4IiB5PSI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjRjdDRTVCIi8+PHJlY3QgeD0iNyIgeT0iOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI0ZGRTlBNiIvPjxyZWN0IHg9IjkiIHk9IjgiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNGRkU5QTYiLz48cmVjdCB4PSIxMSIgeT0iOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI0ZGRTlBNiIvPjxyZWN0IHg9IjkiIHk9IjciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNGRkU5QTYiLz48cmVjdCB4PSIxNyIgeT0iOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0icmdiYSgxNDAsMTYwLDE5MiwwLjkpIi8+PHJlY3QgeD0iMTgiIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9InJnYmEoMTQwLDE2MCwxOTIsMC45KSIvPjxyZWN0IHg9IjE5IiB5PSI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSJyZ2JhKDE0MCwxNjAsMTkyLDAuOSkiLz48cmVjdCB4PSIxOSIgeT0iMTAiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9InJnYmEoMTQwLDE2MCwxOTIsMC45KSIvPjxyZWN0IHg9IjIwIiB5PSIxMCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0icmdiYSgxNDAsMTYwLDE5MiwwLjkpIi8+PC9zdmc+Cg==";
 const ICON_SIDECAR_SWARM_HTML =
   `<span class="flex" style="width: 14px; height: 14px;">` +
@@ -702,7 +710,7 @@ function renderInlineMarkdown(text, opts = null) {
       `</a>)`
     );
   });
-  out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-link hover:underline">$1</a>');
+  out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, label, url) => renderExternalLinkHtml(url, label));
   /* Wave 34d+34e: entity-safe, O(n) bare URL auto-linking outside inline code and interactive elements */
   const segments = out.split(/(<[^>]+>)/g);
   let interactiveDepth = 0;
@@ -751,7 +759,7 @@ function renderInlineMarkdown(text, opts = null) {
         }
       }
       if (!/^https?:\/\/\S+$/i.test(url)) return rawUrl;
-      return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="text-link hover:underline">${url}</a>${trail}`;
+      return `${renderExternalLinkHtml(url, url)}${trail}`;
     });
   }
   out = segments.join("");
@@ -1308,15 +1316,16 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
 
   function syncLoadOlderBtn() {
     if (!loadOlderBtn) return;
+    const wrap = loadOlderBtn.parentElement;
     if (hasMore) {
-      loadOlderBtn.classList.remove("opacity-0", "pointer-events-none", "sr-only");
-      loadOlderBtn.classList.add("opacity-100", "pointer-events-auto");
+      if (wrap) wrap.className = "flex w-full justify-center pt-3 pb-1";
+      loadOlderBtn.className = "not-sr-only agy-pill min-h-8 max-w-full scroll-mt-4 gap-1.5 rounded-full px-3.5 py-1.5 text-sm shadow-sm hover:bg-secondary active:opacity-90 inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50";
       loadOlderBtn.setAttribute("aria-disabled", loadingOlder ? "true" : "false");
       loadOlderBtn.disabled = loadingOlder;
       loadOlderBtn.textContent = loadingOlder ? "Loading older messages..." : "Load older messages";
     } else {
-      loadOlderBtn.classList.add("opacity-0", "pointer-events-none");
-      loadOlderBtn.classList.remove("opacity-100", "pointer-events-auto");
+      if (wrap) wrap.className = "relative h-0 w-full overflow-visible";
+      loadOlderBtn.className = "sr-only opacity-0 pointer-events-none";
       loadOlderBtn.setAttribute("aria-disabled", "true");
       loadOlderBtn.disabled = true;
     }
@@ -1328,13 +1337,8 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
     const show = dist > showPillThreshold;
     scrollPill.className = `${SCROLL_BTN_BASE_CLS} ${show ? "opacity-100 pointer-events-auto shadow-lg" : "opacity-0 pointer-events-none shadow-none"}`;
     scrollPill.style.transform = show ? "translate(-50%, 0)" : "translate(-50%, 16px)";
-    if (typeof scrollPill.style.setProperty === "function") {
-      scrollPill.style.setProperty("display", show ? "inline-flex" : "none", "important");
-      scrollPill.style.setProperty("opacity", show ? "1" : "0", "important");
-    } else {
-      scrollPill.style.display = show ? "inline-flex" : "none";
-      scrollPill.style.opacity = show ? "1" : "0";
-    }
+    scrollPill.style.removeProperty?.("display");
+    scrollPill.style.removeProperty?.("opacity");
     scrollPill.setAttribute("data-at-bottom", show ? "0" : "1");
     scrollPill.setAttribute("data-visible", show ? "true" : "false");
     scrollPill.setAttribute("aria-hidden", show ? "false" : "true");
@@ -1615,12 +1619,19 @@ function setCollapsiblePanelState(panel, open) {
   }
   if (open) {
     panel.hidden = false;
+    if (panel.classList) {
+      panel.classList.remove("hidden");
+    }
     if (typeof requestAnimationFrame === "function") {
       requestAnimationFrame(() => {
         if (panel._csgOpenToken !== tok || panel.hidden) return;
         requestAnimationFrame(() => {
           if (panel._csgOpenToken !== tok || panel.hidden) return;
           panel.setAttribute("data-open", "true");
+          if (panel.classList) {
+            panel.classList.remove("grid-rows-[0fr]", "opacity-0", "pointer-events-none");
+            panel.classList.add("grid-rows-[1fr]", "opacity-100");
+          }
           setTimeout(() => {
             if (panel._csgOpenToken === tok) scrollExpandedPanelIntoView(panel);
           }, 210);
@@ -1628,10 +1639,18 @@ function setCollapsiblePanelState(panel, open) {
       });
     } else {
       panel.setAttribute("data-open", "true");
+      if (panel.classList) {
+        panel.classList.remove("grid-rows-[0fr]", "opacity-0", "pointer-events-none");
+        panel.classList.add("grid-rows-[1fr]", "opacity-100");
+      }
     }
     return;
   }
   panel.setAttribute("data-open", "false");
+  if (panel.classList) {
+    panel.classList.remove("grid-rows-[1fr]", "opacity-100");
+    panel.classList.add("grid-rows-[0fr]", "opacity-0", "pointer-events-none");
+  }
   const finishClose = () => {
     if (panel._csgCloseTimer) {
       clearTimeout(panel._csgCloseTimer);
@@ -1643,6 +1662,7 @@ function setCollapsiblePanelState(panel, open) {
     }
     if (panel._csgOpenToken === tok && panel.getAttribute("data-open") !== "true") {
       panel.hidden = true;
+      if (panel.classList) panel.classList.add("hidden");
     }
   };
   if (typeof panel.addEventListener === "function") {
@@ -1687,11 +1707,11 @@ export function buildCompactionDivider(summaryText = "", label = "Conversation c
     wrap.appendChild(row);
 
     const panel = document.createElement("div");
-    panel.className = "csg-collapsible-body";
+    panel.className = "csg-collapsible-body grid grid-rows-[0fr] opacity-0 pointer-events-none transition-[grid-template-rows,opacity] duration-150 ease-out hidden";
     panel.setAttribute("data-open", "false");
     panel.hidden = true;
     const panelInner = document.createElement("div");
-    panelInner.className = "csg-collapsible-inner";
+    panelInner.className = "csg-collapsible-inner overflow-hidden min-h-0";
     const summaryEl = document.createElement("div");
     summaryEl.className = "csg-compaction-summary text-xs text-muted-foreground whitespace-pre-wrap px-3 py-2 rounded-lg border border-border/60 bg-muted/30";
     summaryEl.textContent = cleanSummary;
@@ -1813,6 +1833,15 @@ export function renderMarkdownToNodes(mdText) {
 
     /* Blank line */
     if (!line.trim()) {
+      i++;
+      continue;
+    }
+
+    /* Horizontal rule */
+    if (/^\s*(?:---+|\*\*\*+|___+)\s*$/.test(line)) {
+      const hr = document.createElement("hr");
+      hr.className = "my-3 border-0 border-t border-border";
+      frag.appendChild(hr);
       i++;
       continue;
     }
@@ -1984,6 +2013,8 @@ export function renderMarkdownToNodes(mdText) {
       lines[i].trim() &&
       !/^```/.test(lines[i]) &&
       !/^#{1,4}\s+/.test(lines[i]) &&
+      !/^\s*(?:---+|\*\*\*+|___+)\s*$/.test(lines[i]) &&
+      !/^\s*\d+\.\s+/.test(lines[i]) &&
       !/^\s*[-*]\s+/.test(lines[i]) &&
       !/^\s*>\s?/.test(lines[i]) &&
       !(lines[i].includes("|") && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1]))
@@ -2005,16 +2036,18 @@ export function createCodeBlock(lang, codeText, bindPrimaryIds = false) {
   const box = document.createElement("div");
   box.setAttribute("dir", "ltr");
   if (bindPrimaryIds) box.id = "csg-codeblock-0";
-  box.className = isMermaid ? "md-code-surface csg-codeblock csg-mermaid-card" : "md-code-surface csg-codeblock";
+  box.className = isMermaid
+    ? "md-code-surface relative whitespace-pre-wrap word-break-all my-2 rounded-xl bg-muted border csg-mermaid-card"
+    : "md-code-surface relative whitespace-pre-wrap word-break-all my-2 rounded-xl bg-muted border";
   if (isMermaid) box.setAttribute("data-mermaid-block", "true");
 
   const hdr = document.createElement("div");
   if (bindPrimaryIds) hdr.id = "csg-codeblock-hdr-0";
-  hdr.className = "csg-codeblock-header";
+  hdr.className = "min-h-7 relative box-border flex flex-row items-center justify-between rounded-t border-b border-border px-2 py-0.5";
 
-  const chip = document.createElement("span");
+  const chip = document.createElement("div");
   if (bindPrimaryIds) chip.id = "csg-code-lang-0";
-  chip.className = isMermaid ? "csg-code-lang csg-mermaid-badge" : "csg-code-lang";
+  chip.className = isMermaid ? "font-sans text-base text-muted-foreground csg-mermaid-badge" : "font-sans text-base text-muted-foreground";
   chip.textContent = isMermaid ? "Mermaid" : (rawLang || "text");
 
   const copyBtn = document.createElement("button");
@@ -2022,8 +2055,7 @@ export function createCodeBlock(lang, codeText, bindPrimaryIds = false) {
   if (bindPrimaryIds) copyBtn.id = "csg-code-copy-0";
   copyBtn.setAttribute("data-csg-action", "chat.code.copy");
   copyBtn.setAttribute("aria-label", "Copy");
-  copyBtn.title = "Copy";
-  copyBtn.className = "csg-code-copy";
+  copyBtn.className = "appearance-none bg-transparent border-0 p-0 cursor-pointer text-secondary-foreground hover:text-foreground transition-colors";
   copyBtn.innerHTML = ICON_COPY_SVG;
   copyBtn.addEventListener("click", () => {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -2031,29 +2063,30 @@ export function createCodeBlock(lang, codeText, bindPrimaryIds = false) {
     }
     copyBtn.innerHTML = ICON_CHECK_SVG;
     copyBtn.setAttribute("aria-label", "Copied");
-    copyBtn.title = "Copied";
     setTimeout(() => {
       copyBtn.innerHTML = ICON_COPY_SVG;
       copyBtn.setAttribute("aria-label", "Copy");
-      copyBtn.title = "Copy";
     }, 1000);
   });
 
   hdr.appendChild(chip);
   hdr.appendChild(copyBtn);
 
+  const codeWrap = document.createElement("div");
+  codeWrap.className = "p-3";
   const pre = document.createElement("pre");
   pre.setAttribute("dir", "ltr");
   if (bindPrimaryIds) pre.id = "csg-code-pre-0";
-  pre.className = "csg-code-pre";
+  pre.className = "m-0 whitespace-pre-wrap break-words font-mono text-sm";
   const code = document.createElement("code");
   code.setAttribute("dir", "ltr");
   code.className = `language-${rawLang || "text"}`;
   code.innerHTML = highlightCode(rawLang, codeText);
   pre.appendChild(code);
+  codeWrap.appendChild(pre);
 
   box.appendChild(hdr);
-  box.appendChild(pre);
+  box.appendChild(codeWrap);
   return box;
 }
 
@@ -2985,17 +3018,26 @@ function baseNameOfPath(p) {
 
 function unquoteArg(v) {
   let s = String(v || "").trim();
-  if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) {
-    try {
-      const p = JSON.parse(s);
-      if (typeof p === "string") s = p.trim();
-    } catch {
-      s = s.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, "\\").trim();
+  for (let i = 0; i < 4; i++) {
+    if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) {
+      try {
+        const p = JSON.parse(s);
+        if (typeof p === "string") {
+          s = p.trim();
+          continue;
+        }
+      } catch {
+        s = s.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, "\\").trim();
+        continue;
+      }
     }
-  } else {
-    if (s.endsWith('"')) s = s.slice(0, -1).trim();
-    if (s.startsWith('"')) s = s.slice(1).trim();
+    if (s.length >= 2 && s.startsWith("'") && s.endsWith("'")) {
+      s = s.slice(1, -1).replace(/\\'/g, "'").replace(/\\\\/g, "\\").trim();
+      continue;
+    }
+    break;
   }
+  s = s.replace(/^\\?"+/, "").replace(/\\?"+$/, "").replace(/\\"/g, '"').trim();
   return s;
 }
 
@@ -3198,12 +3240,13 @@ function buildNestedToolGroupRow(group, parentStateKey = "") {
   wrap.appendChild(btn);
 
   const subPanel = document.createElement("div");
-  subPanel.className = "csg-collapsible-body";
+  subPanel.className = "csg-collapsible-body grid transition-[grid-template-rows,opacity] duration-150 ease-out " +
+    (initialOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0 pointer-events-none hidden");
   subPanel.setAttribute("data-open", initialOpen ? "true" : "false");
   subPanel.hidden = !initialOpen;
 
   const subPanelInner = document.createElement("div");
-  subPanelInner.className = "csg-collapsible-inner flex flex-col gap-0.5 pl-4";
+  subPanelInner.className = "csg-collapsible-inner overflow-hidden min-h-0 flex flex-col gap-0.5 pl-4";
 
   for (const tc of group.items) {
     const pres = formatStepRowPresentation(tc);
@@ -3241,11 +3284,11 @@ function buildNestedToolGroupRow(group, parentStateKey = "") {
 
     if (hasDrawer) {
       const drawer = document.createElement("div");
-      drawer.className = "csg-collapsible-body";
+      drawer.className = "csg-collapsible-body grid grid-rows-[0fr] opacity-0 pointer-events-none transition-[grid-template-rows,opacity] duration-150 ease-out hidden";
       drawer.setAttribute("data-open", "false");
       drawer.hidden = true;
       const drawerInner = document.createElement("div");
-      drawerInner.className = "csg-collapsible-inner csg-worked-for-drawer flex flex-col gap-1 pl-3";
+      drawerInner.className = "csg-collapsible-inner overflow-hidden min-h-0 flex flex-col gap-1 pl-3 py-1";
       if (argsPreview) {
         const pre = document.createElement("pre");
         pre.className = "csg-worked-for-args font-mono text-xs text-muted-foreground whitespace-pre-wrap m-0";
@@ -3339,12 +3382,13 @@ function buildWorkedForCollapsible(summaryText, _thinkingText, toolCalls, stateK
 
   /* Verbatim expanded container from parity/dom/live_rip/chat_thread.html with smooth J0/grid transition */
   const panel = document.createElement("div");
-  panel.className = "csg-collapsible-body overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-ring rounded bleed-contain pl-3 csg-worked-for-panel";
+  panel.className = "csg-collapsible-body grid overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-ring rounded bleed-contain pl-3 transition-[grid-template-rows,opacity] duration-150 ease-out " +
+    (initialOpen ? "grid-rows-[1fr] opacity-100 mt-0.5 mb-1 pt-0.5" : "grid-rows-[0fr] opacity-0 pointer-events-none hidden");
   panel.setAttribute("data-open", initialOpen ? "true" : "false");
   panel.hidden = !initialOpen;
 
   const panelInner = document.createElement("div");
-  panelInner.className = "csg-collapsible-inner";
+  panelInner.className = "csg-collapsible-inner overflow-hidden min-h-0";
   const stepRows = document.createElement("div");
   stepRows.setAttribute("data-step-rows", "true");
   stepRows.className = "flex flex-col gap-0.5";
@@ -3418,14 +3462,14 @@ export function buildConversationViewShell(conversationId = "") {
   quotableRoot.setAttribute("data-quotable-root", "true");
 
   const loadOlderWrap = document.createElement("div");
-  loadOlderWrap.className = "relative w-full flex justify-center py-1";
+  loadOlderWrap.className = "relative h-0 w-full overflow-visible";
 
   const loadOlderBtn = document.createElement("button");
   loadOlderBtn.type = "button";
   loadOlderBtn.setAttribute("data-test" + "id", "load-older-messages-button");
   loadOlderBtn.setAttribute("aria-label", "Load older messages");
-  loadOlderBtn.setAttribute("aria-disabled", "false");
-  loadOlderBtn.className = "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 opacity-0 pointer-events-none text-xs text-muted-foreground hover:text-foreground px-2.5 py-1 rounded-md";
+  loadOlderBtn.setAttribute("aria-disabled", "true");
+  loadOlderBtn.className = "sr-only opacity-0 pointer-events-none";
   loadOlderBtn.textContent = "Load older messages";
   loadOlderWrap.appendChild(loadOlderBtn);
   quotableRoot.appendChild(loadOlderWrap);
@@ -3504,7 +3548,7 @@ export function resolveSenderUuidLabel(label, titleMap = null) {
         document.querySelector(`[data-conversation-id^="${uuid}"]`);
       if (el) {
         const titleEl = typeof el.querySelector === "function"
-          ? el.querySelector(".agy-tab-title, .agy-sidebar-row-title, .truncate")
+          ? el.querySelector(".agy-tab-title, .truncate")
           : null;
         const t = String(
           el.getAttribute("data-title") ||
@@ -3528,11 +3572,25 @@ export function getCollapsedSystemLabel(turn, rawText, titleMap = null) {
   const text = String(rawText || "");
   const role = String(turn?.role || "").trim().toLowerCase();
   const kind = String(turn?.kind || "").trim().toLowerCase();
+  const rawTitle = String(turn?.title || "").trim();
+  const isGenericWatchdog = /^ci\s+watchdog$/i.test(rawTitle);
+  const auditMatch = text.match(/(holyWisp\s+Audit:\s*[^\n\r|]+)/i);
+  const extractedAudit = auditMatch ? auditMatch[1].replace(/[`*_]+$/g, "").trim() : "";
+  const isCrossProject = /\[Cross-project message\]|^Cross-project message\b/im.test(text) || /^Cross-project message\b/i.test(rawTitle);
+  if (isCrossProject) {
+    const label = (rawTitle && !isGenericWatchdog && !/^system$/i.test(rawTitle)) ? rawTitle : "Cross-project message";
+    return { kind: "system", label: resolveSenderUuidLabel(label, titleMap) };
+  }
+  if (extractedAudit && (!rawTitle || isGenericWatchdog)) {
+    return { kind: "ci_firehose", label: resolveSenderUuidLabel(extractedAudit, titleMap) };
+  }
   if (SSR_CI_FIREHOSE_RE.test(text)) {
-    return { kind: "ci_firehose", label: resolveSenderUuidLabel(String(turn?.title || "").trim() || "CI Firehose", titleMap) };
+    const label = (rawTitle && !isGenericWatchdog) ? rawTitle : "CI Firehose";
+    return { kind: "ci_firehose", label: resolveSenderUuidLabel(label, titleMap) };
   }
   if (SSR_SYSTEM_MSG_RE.test(text) || role === "system" || kind === "system") {
-    return { kind: "system", label: resolveSenderUuidLabel(String(turn?.title || "").trim() || "Message from system", titleMap) };
+    const label = (rawTitle && !isGenericWatchdog) ? rawTitle : "Message from system";
+    return { kind: "system", label: resolveSenderUuidLabel(label, titleMap) };
   }
   return null;
 }
@@ -3604,9 +3662,10 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       const srRows = statusRow.querySelector('[data-step-rows="true"]');
       if (srRows) {
         srRows.innerHTML = "";
-        const bodyEl = document.createElement("pre");
-        bodyEl.className = "text-xs text-muted-foreground whitespace-pre-wrap px-2 py-1 font-sans m-0";
-        bodyEl.textContent = bodyText;
+        const bodyEl = document.createElement("div");
+        bodyEl.className = "prose markdown text-xs text-muted-foreground px-2 py-1 m-0 leading-relaxed";
+        bodyEl.appendChild(renderMarkdownToNodes(bodyText));
+        wireInteractivePills(bodyEl);
         srRows.appendChild(bodyEl);
       }
     }
@@ -3744,6 +3803,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   const row = document.createElement("div");
   row.setAttribute("data-test" + "id", "agent-response");
   row.setAttribute("data-quotable", "true");
+  row.className = "flex flex-col gap-1 w-full";
 
   const sr = document.createElement("h6");
   sr.className = "sr-only select-none m-0";
@@ -3776,9 +3836,10 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       const srRows = statusRow.querySelector('[data-step-rows="true"]');
       if (srRows) {
         srRows.innerHTML = "";
-        const bodyEl = document.createElement("pre");
-        bodyEl.className = "text-xs text-muted-foreground whitespace-pre-wrap px-2 py-1 font-sans m-0";
-        bodyEl.textContent = statusBody;
+        const bodyEl = document.createElement("div");
+        bodyEl.className = "prose markdown text-xs text-muted-foreground px-2 py-1 m-0 leading-relaxed";
+        bodyEl.appendChild(renderMarkdownToNodes(statusBody));
+        wireInteractivePills(bodyEl);
         srRows.appendChild(bodyEl);
       }
     }
@@ -3923,7 +3984,10 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
 
     /* Wave 51: verbatim main.js Xyd/Wyd muted summary line above 4-icon action bar when subagents/goals active */
     const idleSummaryText = formatIdleStatusSummary({
-      subagentsRunning: turn.subagents_running ?? turn.subagentsRunning ?? opts.subagentsRunning ?? opts.subagents_running ?? 0,
+      status_summary: turn.status_summary ?? opts.status_summary ?? opts.statusSummary ?? "",
+      compacting: Boolean(turn.compacting ?? opts.compacting),
+      running_subagents_count: turn.running_subagents_count ?? turn.subagents_running ?? turn.subagentsRunning ?? opts.running_subagents_count ?? opts.subagentsRunning ?? opts.subagents_running ?? 0,
+      waiting_subagents_count: turn.waiting_subagents_count ?? opts.waiting_subagents_count ?? opts.waitingSubagents ?? 0,
       backgroundTasksRunning: turn.background_tasks_running ?? turn.backgroundTasksRunning ?? opts.backgroundTasksRunning ?? opts.background_tasks_running ?? 0,
       activeGoals: turn.active_goals ?? turn.activeGoals ?? opts.activeGoals ?? opts.active_goals ?? 0,
       blockedSubagents: turn.blocked_subagents ?? turn.blockedSubagents ?? opts.blockedSubagents ?? opts.blocked_subagents ?? 0
@@ -3973,13 +4037,16 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
 
     const upBtn = document.createElement("button");
     upBtn.type = "button";
-    upBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
+    upBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
     upBtn.setAttribute("aria-label", "Good response");
+    upBtn.setAttribute("aria-pressed", "false");
     upBtn.title = "Good response";
     upBtn.innerHTML = ICON_THUMB_UP_SVG;
     upBtn.addEventListener("click", () => {
-      upBtn.style.color = "var(--primary, #e23a3a)";
-      downBtn.style.color = "";
+      upBtn.setAttribute("aria-pressed", "true");
+      downBtn.setAttribute("aria-pressed", "false");
+      upBtn.classList.add("text-primary");
+      downBtn.classList.remove("text-primary");
       try {
         if (typeof opts.onFeedback === "function") opts.onFeedback(turn, "up");
       } finally {
@@ -3999,13 +4066,16 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
 
     const downBtn = document.createElement("button");
     downBtn.type = "button";
-    downBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
+    downBtn.className = "agy-button agy-button-icon inline-flex items-center justify-center w-6 h-6 rounded-md text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer";
     downBtn.setAttribute("aria-label", "Bad response");
+    downBtn.setAttribute("aria-pressed", "false");
     downBtn.title = "Bad response";
     downBtn.innerHTML = ICON_THUMB_DOWN_SVG;
     downBtn.addEventListener("click", () => {
-      downBtn.style.color = "var(--primary, #e23a3a)";
-      upBtn.style.color = "";
+      downBtn.setAttribute("aria-pressed", "true");
+      upBtn.setAttribute("aria-pressed", "false");
+      downBtn.classList.add("text-primary");
+      upBtn.classList.remove("text-primary");
       try {
         if (typeof opts.onFeedback === "function") opts.onFeedback(turn, "down");
       } finally {
@@ -4024,8 +4094,9 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     btnGroup.appendChild(downBtn);
     bar.appendChild(btnGroup);
 
-    if (turn.created_at) {
-      const epochMs = parseEpochMs(turn.created_at);
+    const tsRaw = turn.created_at || turn.timestamp || rawTurn?.created_at || rawTurn?.createdAt || rawTurn?.timestamp || rawTurn?.updated_at || rawTurn?.updatedAt || rawTurn?.time || "";
+    if (tsRaw) {
+      const epochMs = parseEpochMs(tsRaw);
       const ts = document.createElement("span");
       ts.setAttribute("data-screenshot-volatile", "true");
       ts.className = "text-xs leading-4 text-muted-foreground px-1 select-none";
@@ -4033,9 +4104,9 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
         ts.setAttribute("data-csg-ts", String(epochMs));
         ts.title = new Date(epochMs).toISOString();
       } else {
-        ts.title = String(turn.created_at);
+        ts.title = String(tsRaw);
       }
-      ts.textContent = formatRelativeTime(turn.created_at);
+      ts.textContent = formatRelativeTime(tsRaw);
       bar.appendChild(ts);
     }
 
@@ -4133,7 +4204,7 @@ export function sweepChatThreadIntegrity(rootEl) {
     const mdRoot = scope.querySelector("[data-markdown-root], .prose.markdown, .csg-msg-body");
     const mdText = mdRoot ? String(mdRoot.textContent || "").trim() : "";
     const hasMedia = Boolean(mdRoot && typeof mdRoot.querySelector === "function" && mdRoot.querySelector(RICH_CONTENT_SEL));
-    const hasErr = Boolean(scope.querySelector(".csg-inline-error, [data-csg-error]"));
+    const hasErr = Boolean(scope.querySelector(".csg-inline-error, .csg-inline-error-banner, [data-csg-error]"));
     return mdText.length > 0 || hasMedia || hasErr;
   };
   const removeToolbarEl = (tb) => {
@@ -4178,6 +4249,61 @@ export function sweepChatThreadIntegrity(rootEl) {
         }
       }
     }
+  }
+  /* 4. Keep response action bar ONLY on the final assistant message in each response group */
+  const uMsgAttr = "data-test" + "id";
+  const isUserBoundary = (el) => {
+    if (!el || typeof el.getAttribute !== "function") return false;
+    if (el.getAttribute(uMsgAttr) === "user-message") return true;
+    if (el.classList && el.classList.contains("csg-msg-user")) return true;
+    if (typeof el.hasAttribute === "function" && el.hasAttribute("data-compaction-divider")) return true;
+    return false;
+  };
+  if (rootEl.children && rootEl.children.length > 0) {
+    const kids = Array.from(rootEl.children);
+    let groupToolbars = [];
+    let groupLatestTs = "";
+    const flushGroup = () => {
+      if (groupToolbars.length > 0) {
+        const keeper = groupToolbars[groupToolbars.length - 1];
+        for (let gi = 0; gi < groupToolbars.length - 1; gi++) {
+          removeToolbarEl(groupToolbars[gi]);
+        }
+        if (keeper && groupLatestTs && typeof keeper.querySelector === "function" && !keeper.querySelector("[data-csg-ts], [data-screenshot-volatile='true']")) {
+          const barEl = keeper.querySelector("div.flex.flex-wrap") || keeper;
+          const epochMs = parseEpochMs(groupLatestTs);
+          const ts = document.createElement("span");
+          ts.setAttribute("data-screenshot-volatile", "true");
+          ts.className = "text-xs leading-4 text-muted-foreground px-1 select-none";
+          if (!Number.isNaN(epochMs)) {
+            ts.setAttribute("data-csg-ts", String(epochMs));
+            ts.title = new Date(epochMs).toISOString();
+          } else {
+            ts.title = String(groupLatestTs);
+          }
+          ts.textContent = formatRelativeTime(groupLatestTs);
+          barEl.appendChild(ts);
+        }
+      }
+      groupToolbars = [];
+      groupLatestTs = "";
+    };
+    for (const child of kids) {
+      if (isUserBoundary(child)) {
+        flushGroup();
+        continue;
+      }
+      if (typeof child.querySelector === "function") {
+        const tsEl = child.querySelector("[data-csg-ts]");
+        if (tsEl) {
+          const val = tsEl.getAttribute("data-csg-ts");
+          if (val) groupLatestTs = val;
+        }
+        const tb = child.querySelector(tbSel);
+        if (tb) groupToolbars.push(tb);
+      }
+    }
+    flushGroup();
   }
 }
 
@@ -4388,13 +4514,19 @@ export function renderStepsChecklistCard(steps) {
   if (normalized.length === 0) return null;
 
   const card = document.createElement("div");
-  card.setAttribute("data-test" + "id", "steps-checklist-card");
-  card.className = "csg-steps-checklist-card";
+  card.setAttribute("data-test" + "id", "step-plan");
+  card.setAttribute("data-csg-steps-card", "1");
+  card.className = "rounded-xl border border-border px-3 py-2 my-1.5";
+
+  const ol = document.createElement("ol");
+  ol.className = "m-0 flex list-none flex-col gap-2 p-0";
 
   for (const item of normalized) {
-    const row = document.createElement("div");
-    row.className = `csg-steps-checklist-row is-${item.status}`;
+    const row = document.createElement("li");
+    row.setAttribute("data-test" + "id", "step-plan-item");
+    row.setAttribute("data-status", item.status);
     row.setAttribute("data-step-status", item.status);
+    row.className = "flex min-w-0 items-center gap-3 text-base";
     const iconSvg = item.status === "done"
       ? ICON_STEP_CHECK_CIRCLE_SVG
       : item.status === "in_progress"
@@ -4402,19 +4534,31 @@ export function renderStepsChecklistCard(steps) {
         : (item.status === "failed" || item.status === "skipped")
           ? ICON_STEP_CANCEL_SVG
           : ICON_STEP_PENDING_SVG;
+    const iconColorCls = item.status === "failed"
+      ? "text-error"
+      : item.status === "done"
+        ? "text-secondary-foreground"
+        : item.status === "in_progress"
+          ? "text-foreground"
+          : "text-muted-foreground";
+    const titleCls = item.status === "skipped"
+      ? "min-w-0 text-muted-foreground line-through opacity-70"
+      : item.status === "done" || item.status === "pending"
+        ? "min-w-0 text-muted-foreground"
+        : "min-w-0 text-foreground";
     row.innerHTML =
-      `<span class="csg-steps-checklist-icon inline-flex shrink-0 items-center justify-center">${iconSvg}</span>` +
-      `<span class="csg-steps-checklist-title min-w-0">${escapeHtml(item.title)}</span>`;
-    card.appendChild(row);
+      `<span class="inline-flex shrink-0 items-center justify-center ${iconColorCls}">${iconSvg}</span>` +
+      `<span class="${titleCls}">${escapeHtml(item.title)}</span>`;
+    ol.appendChild(row);
   }
+  card.appendChild(ol);
   return card;
 }
 
 export function mountStepsChecklistCard(threadEl, steps) {
   const root = threadEl || (typeof document !== "undefined" ? document.querySelector("#csg-slot-chat .csg-live-chat-thread") : null);
   if (!root || typeof root.querySelectorAll !== "function") return null;
-  const cardSel = "[data-test" + "id=\"steps-checklist-card\"]";
-  for (const existing of root.querySelectorAll(cardSel)) {
+  for (const existing of root.querySelectorAll('[data-csg-steps-card="1"]')) {
     if (existing && typeof existing.remove === "function") existing.remove();
   }
   const hasActiveStep = Array.isArray(steps) && steps.some((s) => {
@@ -4552,50 +4696,44 @@ export function renderChangedFilesCard(diffPayload, opts = {}) {
 
   for (const f of files) {
     const filePath = String(f.path || "");
+    const slashIdx = filePath.lastIndexOf("/");
+    const fileBaseName = slashIdx >= 0 ? filePath.slice(slashIdx + 1) : filePath;
+    const dirPath = slashIdx > 0 ? filePath.slice(0, slashIdx) : "";
+    const fileUri = filePath.startsWith("file://") ? filePath : `file://${filePath}`;
     const fAdd = Number(f.additions) || 0;
     const fDel = Number(f.deletions) || 0;
     const iconSvg = getFileExtensionIconSvg(filePath);
-    const rawStatus = String(f.status || "").trim().toUpperCase();
-    const statusLetter = rawStatus === "A" || rawStatus === "ADDED"
-      ? "A"
-      : rawStatus === "U" || rawStatus === "UNTRACKED"
-        ? "U"
-        : rawStatus === "D" || rawStatus === "DELETED"
-          ? "D"
-          : rawStatus === "R" || rawStatus === "RENAMED"
-            ? "R"
-            : "M";
-    const statusColor = statusLetter === "A" || statusLetter === "U"
-      ? "#4ade80"
-      : statusLetter === "D"
-        ? "#f87171"
-        : statusLetter === "R"
-          ? "#60a5fa"
-          : "#eab308";
 
-    const rowBtn = document.createElement("button");
-    rowBtn.type = "button";
+    const rowBtn = document.createElement("div");
+    rowBtn.setAttribute("role", "button");
+    rowBtn.setAttribute("tabindex", "0");
     rowBtn.setAttribute("data-test" + "id", "changed-files-card-file");
+    rowBtn.setAttribute("data-file-uri", fileUri);
     rowBtn.setAttribute("data-file-path", filePath);
-    rowBtn.className = "flex items-center justify-between gap-2 px-2 py-1 rounded-md text-xs text-secondary-foreground hover:bg-muted cursor-pointer w-full text-left bg-transparent border-0";
+    rowBtn.className = "flex w-full items-center justify-between gap-1.5 px-2 py-1 min-w-0 cursor-pointer group/file-title rounded-md hover:bg-muted";
     rowBtn.innerHTML =
-      `<span class="inline-flex items-center gap-1.5 min-w-0">` +
+      `<span class="inline-flex items-center gap-1.5 min-w-0 flex-1">` +
       `<span class="inline-flex shrink-0 items-center">${iconSvg}</span>` +
-      `<span class="truncate font-mono">${escapeHtml(filePath)}</span>` +
+      `<span data-test` + `id="file-title-name" class="truncate min-w-0 text-secondary-foreground group-hover/file-title:text-foreground">${escapeHtml(fileBaseName)}</span>` +
+      (dirPath ? `<span class="truncate text-sm text-muted-foreground flex-1 min-w-0">${escapeHtml(dirPath)}</span>` : "") +
       `</span>` +
-      `<span class="flex items-center gap-1.5 shrink-0 font-mono">` +
-      `<span class="flex items-center gap-0.5">` +
+      `<div class="flex items-center gap-1 text-sm font-medium shrink-0">` +
       `<span class="text-green-500">+${fAdd}</span>` +
       `<span class="text-red-500">-${fDel}</span>` +
-      `</span>` +
-      `<span class="csg-diff-status-badge font-semibold" style="color:${statusColor};min-width:12px;text-align:center;">${statusLetter}</span>` +
-      `</span>`;
-    rowBtn.addEventListener("click", () => {
+      `</div>`;
+    const openRow = () => {
       if (typeof opts.onFileClick === "function") opts.onFileClick(filePath, diffPayload);
       if (typeof window !== "undefined" && typeof CustomEvent === "function") {
         window.dispatchEvent(new CustomEvent("csg:open-review-diff", {
           detail: { conversation_id: conversationId, file: filePath, diff: diffPayload }
         }));
+      }
+    };
+    rowBtn.addEventListener("click", openRow);
+    rowBtn.addEventListener("keydown", (ev) => {
+      if (ev && (ev.key === "Enter" || ev.key === " ")) {
+        ev.preventDefault();
+        openRow();
       }
     });
     listInner.appendChild(rowBtn);
@@ -4665,8 +4803,20 @@ export async function mountChangedFilesCard(containerEl, conversationIdOrOvervie
     : String(conversationIdOrOverview || "");
   const gen = ++changedFilesMountGen;
   const scopeRoot = containerEl.parentElement || containerEl;
-  removeAllChangedFilesCards(scopeRoot);
-  removeAllChangedFilesCards(containerEl);
+  const activeCidBefore = (typeof containerEl.getAttribute === "function" && containerEl.getAttribute("data-cascade-id")) ||
+    (scopeRoot && typeof scopeRoot.getAttribute === "function" && scopeRoot.getAttribute("data-cascade-id")) ||
+    "";
+  const cardSel = "[data-test" + "id=\"changed-files-card\"]";
+  const existingCard = (typeof scopeRoot.querySelector === "function" && scopeRoot.querySelector(cardSel)) ||
+    (typeof containerEl.querySelector === "function" && containerEl.querySelector(cardSel)) ||
+    null;
+  const existingCid = existingCard && typeof existingCard.getAttribute === "function"
+    ? existingCard.getAttribute("data-csg-conv-id") || ""
+    : "";
+  if (existingCard && existingCid && conversationId && existingCid !== conversationId) {
+    removeAllChangedFilesCards(scopeRoot);
+    removeAllChangedFilesCards(containerEl);
+  }
 
   let diff = opts.diffPayload || (isOverviewObj ? conversationIdOrOverview : null);
   if (!diff && conversationId) {
@@ -4676,14 +4826,57 @@ export async function mountChangedFilesCard(containerEl, conversationIdOrOvervie
 
   const activeCid = (typeof containerEl.getAttribute === "function" && containerEl.getAttribute("data-cascade-id")) ||
     (scopeRoot && typeof scopeRoot.getAttribute === "function" && scopeRoot.getAttribute("data-cascade-id")) ||
-    "";
+    activeCidBefore;
   if (activeCid && conversationId && activeCid !== conversationId) return { card: null, diff, stale: true };
+
+  if (!diff) {
+    /* Transient poll failure: preserve existing card for same conversation (zero flicker) */
+    const keep = (typeof scopeRoot.querySelector === "function" && scopeRoot.querySelector(cardSel)) || null;
+    if (keep && keep.getAttribute("data-csg-conv-id") === conversationId) {
+      return { card: keep, diff: null, kept: true };
+    }
+    return { card: null, diff: null };
+  }
+
+  const card = renderChangedFilesCard(diff, { ...opts, conversationId });
+  if (!card) {
+    const revCheck = diff.review && typeof diff.review === "object" ? diff.review : null;
+    const hasExplicitDiffCount =
+      Object.prototype.hasOwnProperty.call(diff, "file_count") ||
+      Object.prototype.hasOwnProperty.call(diff, "changed_files_count") ||
+      (revCheck && (
+        Object.prototype.hasOwnProperty.call(revCheck, "files_changed") ||
+        Object.prototype.hasOwnProperty.call(revCheck, "file_count")
+      )) ||
+      Array.isArray(diff.files) ||
+      Array.isArray(diff.changed_files);
+    if (!hasExplicitDiffCount) {
+      const keep = (typeof scopeRoot.querySelector === "function" && scopeRoot.querySelector(cardSel)) || null;
+      if (keep && keep.getAttribute("data-csg-conv-id") === conversationId) {
+        return { card: keep, diff, kept: true };
+      }
+    }
+    removeAllChangedFilesCards(scopeRoot);
+    removeAllChangedFilesCards(containerEl);
+    return { card: null, diff };
+  }
+  const rev = diff.review && typeof diff.review === "object" ? diff.review : null;
+  const fCount = Number(diff.file_count ?? diff.changed_files_count ?? rev?.files_changed ?? rev?.file_count ?? (Array.isArray(diff.files) ? diff.files.length : 0)) || 0;
+  const fAdd = Number(diff.total_additions ?? diff.review_added ?? rev?.added ?? rev?.additions ?? 0) || 0;
+  const fDel = Number(diff.total_deletions ?? diff.review_removed ?? rev?.removed ?? rev?.deletions ?? 0) || 0;
+  const diffKey = `${conversationId}:${fCount}:${fAdd}:${fDel}`;
+  card.setAttribute("data-csg-conv-id", conversationId);
+  card.setAttribute("data-csg-diff-key", diffKey);
+
+  const curCard = (typeof scopeRoot.querySelector === "function" && scopeRoot.querySelector(cardSel)) ||
+    (typeof containerEl.querySelector === "function" && containerEl.querySelector(cardSel)) ||
+    null;
+  if (curCard && typeof curCard.getAttribute === "function" && curCard.getAttribute("data-csg-diff-key") === diffKey) {
+    return { card: curCard, diff, unchanged: true };
+  }
 
   removeAllChangedFilesCards(scopeRoot);
   removeAllChangedFilesCards(containerEl);
-
-  const card = renderChangedFilesCard(diff, { ...opts, conversationId });
-  if (!card) return { card: null, diff };
 
   /* Wave 32f + Wave 61b: place changed-files-card ABOVE the idle status summary & final 4-icon response action bar */
   if (opts.beforeNode && opts.beforeNode.parentElement === containerEl) {
@@ -4749,6 +4942,10 @@ export function formatIdleStatusSummary(info = {}) {
     return explicitSummary;
   }
 
+  if (info.compacting === true && subRunning === 0 && tasksRunning === 0) {
+    return "Compacting";
+  }
+
   const parts = [];
   const totalRun = subRunning + tasksRunning;
   if (totalRun > 0) {
@@ -4805,11 +5002,17 @@ export async function syncTurnIdleStatusFromOverview(conversationId, opts = {}) 
 }
 
 export function createIdleStatusSummaryButton(summaryText, opts = {}) {
-  const btn = document.createElement("button");
-  btn.type = "button";
+  const row = document.createElement("div");
+  row.setAttribute("data-csg-idle-status-row", "1");
+  row.className = "flex items-center gap-1.5 w-full -mt-1 mb-1";
+
+  const btn = document.createElement("div");
+  btn.setAttribute("role", "button");
+  btn.setAttribute("tabindex", "0");
+  btn.setAttribute("aria-expanded", "false");
   btn.setAttribute("data-csg-idle-status", "1");
   btn.setAttribute("data-test" + "id", "idle-status-text");
-  btn.className = "csg-idle-status-summary flex items-center gap-1.5 text-muted-foreground min-w-0 max-w-full tabular-nums border-none bg-transparent outline-none cursor-pointer hover:text-foreground active:text-foreground text-left truncate self-start -mt-1 mb-1";
+  btn.className = "flex items-center gap-1.5 text-muted-foreground min-w-0 max-w-full tabular-nums border-none bg-transparent outline-none cursor-pointer hover:text-foreground active:text-foreground text-left truncate";
   const shimmer = document.createElement("span");
   shimmer.className = "animate-shimmer-text truncate";
   const mask = document.createElement("span");
@@ -4823,7 +5026,7 @@ export function createIdleStatusSummaryButton(summaryText, opts = {}) {
   mask.appendChild(track);
   shimmer.appendChild(mask);
   btn.appendChild(shimmer);
-  btn.addEventListener("click", () => {
+  const activate = () => {
     if (typeof opts.onOpenRunningItems === "function") {
       opts.onOpenRunningItems();
       return;
@@ -4831,17 +5034,26 @@ export function createIdleStatusSummaryButton(summaryText, opts = {}) {
     if (typeof window !== "undefined" && typeof CustomEvent === "function") {
       window.dispatchEvent(new CustomEvent("csg:open-aux-view", { detail: { view: "Subagents" } }));
     }
+  };
+  btn.addEventListener("click", activate);
+  btn.addEventListener("keydown", (ev) => {
+    if (ev && (ev.key === "Enter" || ev.key === " ")) {
+      ev.preventDefault();
+      activate();
+    }
   });
-  return btn;
+  row.appendChild(btn);
+
+  return row;
 }
 
 export function updateTurnIdleStatus(threadEl, info = {}) {
   const root = threadEl || (typeof document !== "undefined" ? document.querySelector("#csg-slot-chat .csg-live-chat-thread") : null);
   if (!root || typeof root.querySelectorAll !== "function") return null;
-  const existing = root.querySelectorAll('[data-csg-idle-status="1"]');
+  const existingRows = root.querySelectorAll('[data-csg-idle-status-row="1"], [data-csg-idle-status="1"]');
   const summaryText = formatIdleStatusSummary(info);
   if (!summaryText) {
-    for (const el of existing) {
+    for (const el of existingRows) {
       if (el && typeof el.remove === "function") el.remove();
     }
     return null;
@@ -4852,25 +5064,24 @@ export function updateTurnIdleStatus(threadEl, info = {}) {
   if (!lastTb) return null;
 
   let keep = null;
-  for (const el of existing) {
-    if (!keep && el.parentElement === lastTb) {
+  for (const el of existingRows) {
+    if (!keep && el.getAttribute("data-csg-idle-status-row") === "1" && el.parentElement === lastTb) {
       keep = el;
-    } else if (el && typeof el.remove === "function") {
+    } else if (el && (!keep || !keep.contains(el)) && typeof el.remove === "function") {
       el.remove();
     }
   }
   if (keep) {
     const contentEl = keep.querySelector(".shimmer-text-content");
     if (contentEl) contentEl.textContent = summaryText;
-    else keep.textContent = summaryText;
     if (lastTb.firstElementChild !== keep) {
       lastTb.insertBefore(keep, lastTb.firstElementChild);
     }
     return keep;
   }
-  const btn = createIdleStatusSummaryButton(summaryText, info);
-  lastTb.insertBefore(btn, lastTb.firstElementChild);
-  return btn;
+  const rowEl = createIdleStatusSummaryButton(summaryText, info);
+  lastTb.insertBefore(rowEl, lastTb.firstElementChild);
+  return rowEl;
 }
 
 export function renderMarkdown(mdText) {

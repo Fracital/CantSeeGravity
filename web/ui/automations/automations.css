@@ -1161,8 +1161,8 @@ body:has(> #csg-automations-root.agy-shell) {
     box-sizing: border-box;
   }
 
-  .agy-sidecars-view,
-  .agy-content-wrap {
+  .agy-automations-view,
+  .agy-container {
     width: 100%;
     max-width: 100%;
     padding-left: 12px;
@@ -1170,7 +1170,7 @@ body:has(> #csg-automations-root.agy-shell) {
     box-sizing: border-box;
   }
 
-  .agy-header-bar {
+  .agy-header-row {
     flex-wrap: wrap;
     gap: 8px;
   }

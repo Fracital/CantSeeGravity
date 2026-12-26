@@ -1,76 +1,279 @@
 /*
- * CantSeeGravity Chat Runtime Drop-In Styles (Surface 18).
- * Pure ASCII, grounded 1:1 in parity/css/custom_properties.json and
- * parity/dom/geometry.json at 1829x983.
+ * CantSeeGravity Chat Runtime Styles (Surface 18).
+ * Imports upstream Antigravity 2.43.1 stylesheets and applies
+ * parity/css/custom_properties.json tokens and main.js rules.
+ * Pure ASCII only.
  */
+
+@import "../../../../parity/css/stylesheets/compiled_tailwind.css";
+@import "../../../../parity/css/stylesheets/jetbox.css";
+@import "../../../../parity/css/stylesheets/live.css";
 
 :root {
   --background: #070708;
   --foreground: #FFFFFF;
-  --card: #131317;
-  --border: rgb(255 255 255 / 0.06);
+  --primary: #2F71E3;
+  --primary-foreground: #FFFFFF;
+  --accent: var(--primary);
+  --secondary: rgb(255 255 255 / 0.075);
+  --secondary-foreground: #BCBDC6;
   --muted: rgb(255 255 255 / 0.042);
   --muted-foreground: #87888F;
-  --primary: #2F71E3;
-  --secondary: rgb(255 255 255 / 0.075);
-  --accent: #244235;
+  --placeholder: #636470;
+  --border: rgb(255 255 255 / 0.06);
+  --card: #131317;
+  --card-border: rgb(255 255 255 / 0.08);
+  --sidebar: #111114;
+  --sidebar-secondary: rgb(255 255 255 / 0.09);
+  --sidebar-muted: rgb(255 255 255 / 0.048);
+  --shell: #111114;
+  --glass: #131317;
+  --glass-border: rgb(255 255 255 / 0.085);
+  --glass-highlight: rgb(255 255 255 / 0.085);
+  --scrim: rgb(0 0 0 / 0.64);
   --error: #de5555;
   --success: #7aae66;
   --warning: #f3c949;
+  --link: #6a9fcb;
+  --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
   --max-conversation-width: 48rem;
   --max-artifact-width: 56rem;
-  --composer-outer-radius: 21px;
-  --composer-inner-radius: 20px;
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+.light,
+.theme-light,
+body.theme-light {
+  --background: #FFFFFF;
+  --foreground: #0A0A0C;
+  --primary: #2F75C3;
+  --primary-foreground: #FFFFFF;
+  --accent: var(--primary);
+  --secondary: rgb(10 10 12 / 0.06);
+  --secondary-foreground: #3F3F46;
+  --muted: rgb(10 10 12 / 0.038);
+  --muted-foreground: #71717A;
+  --placeholder: #8E8E95;
+  --border: rgb(10 10 12 / 0.06);
+  --card: #FFFFFF;
+  --card-border: rgb(10 10 12 / 0.07);
+  --sidebar: #FAFAFA;
+  --sidebar-secondary: rgb(10 10 12 / 0.075);
+  --sidebar-muted: rgb(10 10 12 / 0.042);
+  --shell: #FAFAFA;
+  --glass: #FFFFFF;
+  --glass-border: rgb(10 10 12 / 0.065);
+  --glass-highlight: rgb(255 255 255 / 1);
+  --scrim: rgb(10 10 12 / 0.28);
 }
 
-html, body {
-  width: 1829px;
-  height: 983px;
+html,
+body {
+  width: 100%;
+  height: 100%;
   overflow: hidden;
-  background: var(--background);
+  background-color: var(--background);
   color: var(--foreground);
-  font-family: Inter, system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
-#csg-chat-runtime-root { position: fixed; left: 257px; top: 40px; width: 1564px; height: 935px; }
-#csg-chat-scroller { position: fixed; left: 257px; top: 40px; width: 1564px; height: 793px; overflow: hidden; }
-#csg-chat-empty-greeting { position: fixed; left: 835.1px; top: 312.5px; width: 407.9px; height: 168px; }
-#csg-greeting-mark { position: fixed; left: 983px; top: 312.5px; width: 112px; height: 112px; }
-#csg-chat-messages { position: fixed; left: 655px; top: 56px; width: 768px; height: 760px; }
-#csg-user-turn { position: fixed; left: 655px; top: 56px; width: 768px; height: 52px; }
-#csg-assistant-turn { position: fixed; left: 655px; top: 120px; width: 768px; height: 160px; }
-#csg-thinking-block { position: fixed; left: 655px; top: 120px; width: 768px; height: 28px; }
-#csg-phase-status { position: fixed; left: 655px; top: 152px; width: 240px; height: 20px; }
-#csg-tool-card { position: fixed; left: 655px; top: 178px; width: 768px; height: 84px; background: var(--card); border: 1px solid var(--border); }
-#csg-approval-bar { position: fixed; left: 667px; top: 224px; width: 744px; height: 32px; }
-#csg-btn-approve { position: fixed; left: 1240px; top: 226px; width: 80px; height: 28px; background: var(--success); border: none; }
-#csg-btn-deny { position: fixed; left: 1328px; top: 226px; width: 72px; height: 28px; background: var(--error); border: none; }
-#csg-diff-panel { position: fixed; left: 655px; top: 270px; width: 768px; height: 120px; background: var(--card); border: 1px solid var(--border); }
-#csg-artifact-card { position: fixed; left: 655px; top: 398px; width: 896px; height: 64px; background: var(--card); border: 1px solid var(--border); }
-#csg-subagent-tree { position: fixed; left: 655px; top: 470px; width: 768px; height: 88px; background: var(--card); border: 1px solid var(--border); }
-#csg-subagent-stop { position: fixed; left: 1330px; top: 478px; width: 80px; height: 24px; background: var(--error); border: none; }
-#csg-scroll-bottom { position: fixed; left: 1020px; top: 792px; width: 36px; height: 36px; background: var(--card); border: 1px solid var(--border); }
-#csg-turn-actions { position: fixed; left: 655px; top: 566px; width: 240px; height: 24px; }
-#csg-composer-dock { position: fixed; left: 257px; top: 833px; width: 1564px; height: 142px; }
-#antigravity\.agentSidePanelInputBox { position: fixed; left: 655px; top: 833px; width: 768px; height: 118px; border-radius: var(--composer-outer-radius); background: var(--card); border: 1px solid var(--border); }
-#csg-composer-header-bar { position: fixed; left: 656px; top: 834px; width: 766px; height: 36px; }
-#csg-workspace-btn { position: fixed; left: 660px; top: 838px; width: 143.7px; height: 28px; background: var(--secondary); border: none; }
-#csg-env-btn { position: fixed; left: 805.7px; top: 838px; width: 138.5px; height: 28px; background: var(--secondary); border: none; }
-#csg-composer-card { position: fixed; left: 656px; top: 870px; width: 766px; height: 80px; border-radius: var(--composer-inner-radius); }
-#chat-composer-attachments { position: fixed; left: 660px; top: 870px; width: 758px; height: 24px; }
-#csg-composer-input { position: fixed; left: 660px; top: 874px; width: 758px; height: 40px; background: transparent; color: var(--foreground); border: none; }
-#csg-slash-popover { position: fixed; left: 660px; top: 670px; width: 360px; height: 196px; background: var(--card); border: 1px solid var(--border); }
-#csg-composer-footer { position: fixed; left: 660px; top: 914px; width: 758px; height: 32px; }
-#csg-add-context-btn { position: fixed; left: 662px; top: 916px; width: 28px; height: 28px; background: var(--secondary); border: none; }
-#csg-model-picker-btn { position: fixed; left: 690px; top: 916px; width: 227.7px; height: 28px; background: var(--secondary); border: none; }
-#csg-mode-picker-btn { position: fixed; left: 1307.3px; top: 916px; width: 78.7px; height: 28px; background: var(--secondary); border: none; }
-#csg-send-btn { position: fixed; left: 1388px; top: 916px; width: 28px; height: 28px; background: var(--primary); border: none; }
-#csg-cancel-btn { position: fixed; left: 1388px; top: 916px; width: 28px; height: 28px; background: var(--error); border: none; }
-#csg-overview-panel { position: fixed; left: 1829px; top: 0px; width: 628.8px; height: 983px; background: var(--card); border-left: 1px solid var(--border); }
-#csg-aux-toggle-btn { position: fixed; left: 1793px; top: 6px; width: 28px; height: 28px; background: var(--secondary); border: none; }
+[data-testid="aux-pane-split"] {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
+[data-testid="conversation-view"] {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  outline: none;
+}
+
+/* Home greeting watermark and frosted title (main.js:22410) */
+.home-greeting-mark {
+  opacity: 0.2;
+  -webkit-mask-image: linear-gradient(rgb(0, 0, 0) 35%, transparent 100%);
+  mask-image: linear-gradient(rgb(0, 0, 0) 35%, transparent 100%);
+}
+
+.dark .home-greeting-mark {
+  opacity: 0.15;
+}
+
+.home-greeting-title {
+  margin-top: 24px;
+}
+
+.home-greeting-title.home-greeting-frosted {
+  margin-top: 0;
+  background-color: color-mix(in srgb, var(--card) 52%, transparent);
+  border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--card) 65%, transparent),
+    var(--glass-shadow, 0 8px 24px -8px rgb(0 0 0 / 0.14));
+}
+
+.dark .home-greeting-title.home-greeting-frosted {
+  background-color: color-mix(in srgb, var(--background) 42%, transparent);
+  border-color: color-mix(in srgb, var(--foreground) 16%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--foreground) 10%, transparent),
+    var(--glass-shadow, 0 12px 32px -10px rgb(0 0 0 / 0.45));
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .home-greeting-title.home-greeting-frosted,
+  .dark .home-greeting-title.home-greeting-frosted {
+    background-color: var(--card);
+    border-color: var(--border);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .home-greeting-title.home-greeting-frosted,
+  .dark .home-greeting-title.home-greeting-frosted {
+    background-color: var(--card);
+    border-color: var(--border);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (max-height: 560px) {
+  .home-greeting-mark {
+    display: none !important;
+  }
+  .home-greeting-title {
+    margin-top: 0;
+  }
+}
+
+@media (max-height: 720px) and (min-height: 561px) {
+  .home-greeting-mark {
+    width: auto !important;
+    height: 64px !important;
+  }
+}
+
+/* Composer shell, card, and selector triggers (compiled_tailwind.css) */
+#antigravity\.agentSidePanelInputBox,
+[data-testid="agent-input-box"] {
+  position: relative;
+  width: 100%;
+  max-width: var(--max-conversation-width, 48rem);
+}
+
+[data-testid="project-selector-trigger"],
+[data-testid="environment-selector-trigger"] {
+  background-color: transparent;
+  color: var(--muted-foreground);
+  border-radius: var(--nux-radius-pill, 9999px);
+  transition: background-color 150ms var(--ease-cubic-out), color 150ms var(--ease-cubic-out);
+}
+
+[data-testid="project-selector-trigger"]:hover:not(:disabled),
+[data-testid="environment-selector-trigger"]:hover:not(:disabled),
+[data-testid="project-selector-trigger"]:focus-visible,
+[data-testid="environment-selector-trigger"]:focus-visible {
+  background-color: var(--secondary);
+  color: var(--foreground);
+}
+
+[data-testid="project-selector-trigger"]:active:not(:disabled),
+[data-testid="environment-selector-trigger"]:active:not(:disabled) {
+  opacity: 0.85;
+}
+
+[data-testid="project-selector-trigger"]:disabled,
+[data-testid="environment-selector-trigger"]:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+[data-testid="chat-composer-attachments"] {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* Titlebar breadcrumb segments and '/' separator (chat_thread.html) */
+[data-testid="breadcrumb-segment"] {
+  display: flex;
+  align-items: center;
+  height: 1.75rem;
+  min-width: 0;
+  padding: 0 0.375rem;
+  border-radius: 0.5rem;
+  color: var(--secondary-foreground);
+  text-decoration: none;
+  cursor: pointer;
+  overflow: hidden;
+  transition: background-color 150ms var(--ease-cubic-out), color 150ms var(--ease-cubic-out);
+}
+
+[data-testid="breadcrumb-segment"]:hover,
+[data-testid="breadcrumb-segment"]:focus-visible {
+  color: var(--foreground);
+  background-color: var(--secondary);
+}
+
+[data-testid="breadcrumb-segment"]:active {
+  opacity: 0.85;
+}
+
+[data-testid="breadcrumb-segment"] + span[aria-hidden="true"] {
+  margin-inline: 0.125rem;
+  flex-shrink: 0;
+  font-weight: var(--font-weight-light, 300);
+  color: var(--secondary-foreground);
+  transform: translateY(-1px);
+}
+
+/* Titlebar toolbar and View Usage button left of Overview */
+[data-testid="pane-titlebar-toolbar"] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+[data-testid="pane-titlebar-toolbar"] .agy-button:disabled,
+#agy-sidebar-usage-toggle-btn:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+[data-testid="pane-titlebar-toolbar"] .agy-button:active:not(:disabled),
+#agy-sidebar-usage-toggle-btn:active:not(:disabled) {
+  opacity: 0.85;
+}
+
+#agy-sidebar-usage-toggle-btn:focus-visible {
+  outline: 2px solid var(--nux-focus-ring, var(--primary));
+  outline-offset: 2px;
+  color: var(--foreground);
+  background-color: var(--secondary);
+}
+
+/* Subagent stop button and node states */
+[data-testid="subagent-stop"]:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+[data-testid="subagent-stop"]:active:not(:disabled) {
+  opacity: 0.85;
+}

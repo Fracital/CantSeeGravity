@@ -370,15 +370,54 @@ const SCENARIOS = [
     id: "08_aux_panel_toggle",
     desc: "Toggle right aux / overview pane",
     run: async (cdp) => {
-      const pt = await cdp.evalJs(`(() => { const el = document.querySelector('#toggle-aux-sidebar, [data-testid="toggle-aux-sidebar"], button[aria-label*="Overview"], button[aria-label*="Side"]'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x + r.width/2, y: r.y + r.height/2 }; })()`);
+      const pt = await cdp.evalJs(`(() => { const el = document.querySelector('#toggle-aux-sidebar, [data-testid="toggle-aux-sidebar"], button[aria-label*="Overview"], button[aria-label*="Toggle right"], button[aria-label*="Auxiliary"], button[aria-label*="aux"]'); if (!el) return null; const r = el.getBoundingClientRect(); if (r.width === 0 || r.height === 0) return null; document.querySelectorAll('[data-csg-crawl-aux]').forEach(x => x.removeAttribute('data-csg-crawl-aux')); el.setAttribute('data-csg-crawl-aux', '1'); return { x: r.x + r.width/2, y: r.y + r.height/2, label: el.getAttribute("aria-label") || el.id || "" }; })()`);
       if (!pt) return { skipped: "missing aux toggle button" };
       await cdp.clickAt(pt.x, pt.y);
       await new Promise((r) => setTimeout(r, 350));
       return { clicked: pt };
     },
     cleanup: async (cdp) => {
-      const pt = await cdp.evalJs(`(() => { const el = document.querySelector('#toggle-aux-sidebar, [data-testid="toggle-aux-sidebar"]'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x + r.width/2, y: r.y + r.height/2 }; })()`);
+      const pt = await cdp.evalJs(`(() => { const el = document.querySelector('[data-csg-crawl-aux="1"]') || document.querySelector('#toggle-aux-sidebar, [data-testid="toggle-aux-sidebar"]'); if (!el) return null; const r = el.getBoundingClientRect(); if (r.width === 0 || r.height === 0) return null; return { x: r.x + r.width/2, y: r.y + r.height/2 }; })()`);
       if (pt) { await cdp.clickAt(pt.x, pt.y); await new Promise((r) => setTimeout(r, 250)); }
+      await cdp.evalJs(`document.querySelectorAll('[data-csg-crawl-aux]').forEach(x => x.removeAttribute('data-csg-crawl-aux'));`);
+    },
+  },
+  {
+    id: "11_sidebar_collapse",
+    desc: "Collapse left sidebar on chat view and check breadcrumb does not overlap toolbar icons",
+    run: async (cdp) => {
+      const info = await cdp.evalJs(`(() => {
+        const btn = document.querySelector('#toggle-sidebar, [data-testid="toggle-sidebar"], button[aria-label="Toggle Sidebar"], button[aria-label*="Toggle left"]');
+        if (!btn) return null;
+        const r = btn.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) return null;
+        btn.setAttribute('data-csg-crawl-sb', '1');
+        return { x: r.x + r.width/2, y: r.y + r.height/2 };
+      })()`);
+      if (!info) return { skipped: "missing sidebar toggle button" };
+      await cdp.clickAt(info.x, info.y);
+      await new Promise((r) => setTimeout(r, 350));
+      const check = await cdp.evalJs(`(() => {
+        const bc = document.querySelector('[data-testid="breadcrumb-segment"]') || document.querySelector('#titlebar-service-announcement-slot');
+        const bcR = bc ? bc.getBoundingClientRect() : null;
+        let maxLeftIconRight = 0;
+        if (bcR) {
+          for (const el of document.querySelectorAll('header button, [role="banner"] button, #titlebar button, #agy-titlebar button, #sidebar-toggle, #nav-back-button, #nav-forward-button, #sidebar-search-button')) {
+            const r = el.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0 && r.top < 80 && r.left < bcR.left + 120 && r.right < 260) {
+              maxLeftIconRight = Math.max(maxLeftIconRight, Math.round(r.right));
+            }
+          }
+        }
+        const overlap = (bcR && maxLeftIconRight > 0) ? Math.max(0, Math.round(maxLeftIconRight - bcR.left)) : 0;
+        return { collapsed: document.body.getAttribute('data-sidebar-collapsed'), bcLeft: bcR ? Math.round(bcR.left) : null, maxLeftIconRight, overlapPx: overlap };
+      })()`);
+      return { clicked: info, ...check };
+    },
+    cleanup: async (cdp) => {
+      const pt = await cdp.evalJs(`(() => { const el = document.querySelector('[data-csg-crawl-sb="1"]'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x + r.width/2, y: r.y + r.height/2 }; })()`);
+      if (pt) { await cdp.clickAt(pt.x, pt.y); await new Promise((r) => setTimeout(r, 250)); }
+      await cdp.evalJs(`document.querySelectorAll('[data-csg-crawl-sb]').forEach(x => x.removeAttribute('data-csg-crawl-sb'));`);
     },
   },
   {

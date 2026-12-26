@@ -42,7 +42,7 @@
   --success: #7aae66;
   --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--vscode-font-family, "Google Sans Flex", "Google Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   --font-weight-light: 300;
   --font-weight-normal: 400;
   --font-weight-medium: 500;
@@ -54,15 +54,15 @@
   --max-conversation-width: 48rem;
   --max-artifact-width: 56rem;
   --agy-tabstrip-h: 36px;
+  --agy-tabstrip-w: 248px;
   --agy-tabstrip-bg: color-mix(in srgb, var(--agy-theme-bg, #131317) 86%, #0b0d14);
   --agy-tabstrip-fg: var(--agy-theme-fg, #f3f4f6);
   --agy-tabstrip-muted: color-mix(in srgb, var(--agy-theme-fg, #f3f4f6) 76%, transparent);
   --agy-tabstrip-border: rgba(255, 255, 255, 0.16);
   --agy-tabstrip-surface: rgba(255, 255, 255, 0.08);
   --agy-tabstrip-surface-hover: rgba(255, 255, 255, 0.14);
+  --agy-tabstrip-active-bg: color-mix(in srgb, var(--agy-theme-bg, #1a1a22) 64%, #0b0d14);
   --agy-tabstrip-accent: var(--agy-theme-accent, #8ab4f8);
-  --static-cluster-width: 196px;
-  --right-cluster-width: 140px;
   --card-gap-left: 0px;
   --card-gap-right: 0px;
 }
@@ -101,50 +101,59 @@ body {
   app-region: no-drag;
 }
 
-/* Top full-width browser tab strip (Row 1, y=0..36, aligned with live.css:L4669 & @ui-chrome) */
+/* Top full-width browser tab strip (Row 1, y=0..36, verbatim live.css:4669-4694) */
 #agy-browser-tabstrip.agy-tabstrip--top {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  width: 100%;
   z-index: 99980;
-  height: var(--agy-tabstrip-h, 36px);
+  height: var(--agy-tabstrip-h);
   display: flex;
+  flex-direction: row;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  padding: 0 5px 0 8px;
+  gap: 8px;
+  padding: 5px 10px;
+  box-sizing: border-box;
   background: var(--agy-tabstrip-bg);
-  border-bottom: 1px solid var(--agy-tabstrip-border);
+  color: var(--agy-tabstrip-fg);
+  border: 0 solid var(--agy-tabstrip-border);
+  border-bottom-width: 1px;
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  font-family: "Google Sans", "Inter", system-ui, -apple-system, sans-serif;
   user-select: none;
   -webkit-app-region: drag;
 }
 
-/* Push body below the 36px fixed tabstrip (matches live.css:L4966-4994 & @ui-chrome) */
-html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] body,
-html[data-agy-browser-tabs="top"] body {
-  padding-top: var(--agy-tabstrip-h, 36px) !important;
+/* Push body below the 36px fixed tabstrip (verbatim live.css:4967-4973) */
+html[data-agy-tabbar-enabled="1"][data-agy-tabbar-pos="top"] body {
+  padding-top: var(--agy-tabstrip-h) !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
   box-sizing: border-box !important;
+  overflow: hidden !important;
 }
 
 #agy-browser-tabstrip .agy-tabstrip-viewport {
   position: relative;
+  display: flex;
   flex: 1 1 auto;
   min-width: 0;
-  height: 36px;
-  display: flex;
+  min-height: 0;
   align-items: center;
-  gap: 6px;
+  gap: 3px;
 }
 
 #agy-browser-tabstrip .agy-tabstrip-tabs {
+  position: relative;
   display: flex;
-  flex: 1 1 auto;
-  height: 26px;
+  flex: 0 1 auto;
+  max-width: 100%;
   min-width: 0;
+  min-height: 0;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -155,29 +164,22 @@ html[data-agy-browser-tabs="top"] body {
   display: none;
 }
 
-/* High-specificity focused/running/idle tab rules verbatim from live.css:4669-5546 (survives compiled_tailwind.css) */
-html #agy-browser-tabstrip.agy-tabstrip--top {
-  background: var(--agy-tabstrip-bg) !important;
-  backdrop-filter: blur(22px) saturate(145%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(145%) !important;
-  border-bottom: 1px solid var(--agy-tabstrip-border) !important;
-}
-
-html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab {
+/* Focused/running/idle tab rules matching live.css:5266-5337 */
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;
   box-sizing: border-box;
   gap: 4px;
-  height: 24px !important;
+  height: 24px;
   min-width: 0;
   max-width: 132px;
-  padding: 0 22px 0 8px !important;
+  padding: 0 22px 0 8px;
   border: 1px solid transparent;
-  border-radius: 6px !important;
-  background: var(--agy-tabstrip-surface) !important;
-  color: var(--agy-tabstrip-muted) !important;
+  border-radius: 6px;
+  background: var(--agy-tabstrip-surface);
+  color: var(--agy-tabstrip-muted);
   font-size: 11.5px;
   font-weight: 500;
   line-height: 1;
@@ -189,39 +191,38 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab {
   transition: background 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
 
-html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab[data-running="1"],
-html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab[data-unread="1"] {
-  color: var(--agy-tabstrip-fg) !important;
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab[data-running="1"],
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab[data-unread="1"] {
+  color: var(--agy-tabstrip-fg);
   font-weight: 600;
 }
 
-html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab:hover {
-  background: var(--agy-tabstrip-surface-hover) !important;
-  color: var(--agy-tabstrip-fg) !important;
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab:hover {
+  background: var(--agy-tabstrip-surface-hover);
+  color: var(--agy-tabstrip-fg);
 }
 
-html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab[data-active="1"] {
-  background: var(--agy-theme-selected-bg, color-mix(in srgb, var(--agy-theme-accent, #8ab4f8) 18%, var(--agy-theme-bg, #1a1a22))) !important;
-  color: var(--agy-tabstrip-fg) !important;
-  font-weight: 600;
-  border-color: color-mix(in srgb, var(--agy-tabstrip-accent) 42%, var(--agy-tabstrip-border)) !important;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.22) !important;
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab[data-active="1"] {
+  background: var(--agy-tabstrip-active-bg);
+  color: var(--agy-tabstrip-fg);
+  border-color: color-mix(in srgb, var(--agy-tabstrip-accent) 42%, var(--agy-tabstrip-border));
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.22);
 }
 
-html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab[data-active="1"] .agy-tab-close,
-html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab:hover .agy-tab-close {
-  opacity: 0.85 !important;
-  pointer-events: auto !important;
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab[data-active="1"] .agy-tab-close,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab:hover .agy-tab-close {
+  opacity: 0.85;
+  pointer-events: auto;
 }
 
-html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab[data-active="1"] .agy-tab-status,
-html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab[data-active="1"] .agy-tab-age,
-html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab:hover .agy-tab-status,
-html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab:hover .agy-tab-age {
-  opacity: 0 !important;
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab[data-active="1"] .agy-tab-status,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab[data-active="1"] .agy-tab-age,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab:hover .agy-tab-status,
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab:hover .agy-tab-age {
+  opacity: 0;
 }
 
-html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-title {
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab-title {
   display: block;
   flex: 1 1 auto;
   min-width: 0;
@@ -298,17 +299,18 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close svg {
   display: block;
 }
 
-html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close:hover {
+#agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close:hover {
   opacity: 1 !important;
-  background: color-mix(in srgb, var(--agy-tabstrip-fg) 16%, transparent) !important;
-  color: var(--agy-tabstrip-fg) !important;
+  background: color-mix(in srgb, var(--agy-tabstrip-fg) 16%, transparent);
+  color: var(--agy-tabstrip-fg);
 }
 
-/* Circular "+" new tab button */
+/* Circular "+" new tab button (live.css:5545-5570) */
 #agy-browser-tabstrip .agy-tabstrip-new {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   width: 26px;
   height: 26px;
   padding: 0;
@@ -316,32 +318,42 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close:hover {
   border-radius: 50%;
   background: var(--agy-tabstrip-surface);
   color: var(--agy-tabstrip-fg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
   cursor: pointer;
   flex: 0 0 auto;
   -webkit-app-region: no-drag;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+#agy-browser-tabstrip .agy-tabstrip-new svg {
+  width: 14px;
+  height: 14px;
+  display: block;
 }
 
 #agy-browser-tabstrip .agy-tabstrip-new:hover {
   background: var(--agy-tabstrip-surface-hover);
 }
 
-/* Hard-right window controls aligned with @ui-chrome */
+/* Hard-right window controls aligned with live.css:5593-5600 & 4787-4794 */
 #agy-browser-tabstrip .agy-tabstrip-actions {
   display: inline-flex;
   align-items: center;
+  gap: 5px;
+  padding-left: 8px;
+  border-left: 1px solid var(--agy-tabstrip-border);
   flex: 0 0 auto;
   -webkit-app-region: no-drag;
 }
 
 #agy-browser-tabstrip .agy-tabstrip-wincontrols {
-  position: relative;
-  width: 97px;
-  height: 24px;
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  margin-left: 0;
-  padding-left: 7px;
+  margin-left: 6px;
+  padding-left: 6px;
   border-left: 1px solid var(--agy-tabstrip-border);
 }
 
@@ -450,7 +462,6 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close:hover {
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
-  height: 4px;
   display: flex;
   align-items: center;
 }
@@ -459,7 +470,6 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close:hover {
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
-  margin-left: 61px;
   height: 40px;
   display: flex;
   align-items: center;
@@ -484,12 +494,12 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close:hover {
 
 #pane-titlebar-toolbar,
 #pane-titlebar-toolbar-group {
-  width: 124px;
+  width: auto;
   height: 28px;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: flex-end;
   gap: 4px;
 }
 
@@ -497,12 +507,11 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close:hover {
   position: absolute;
   right: 0;
   top: 0;
-  width: 36px;
   height: 40px;
   padding-right: 8px;
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: flex-end;
 }
 
 #side-panel-tab-strip-scroller {
@@ -528,11 +537,11 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close:hover {
   gap: 4px;
 }
 
-/* Exact 28x28 agy-button-icon-lg (h-7 w-7 resolves to 24.5px under 14px html font-size unless sized explicitly) */
+/* Exact 28x28 agy-button-icon-lg */
 #titlebar-more-actions,
 #titlebar-extension-shortcut {
-  width: 28px !important;
-  height: 28px !important;
+  width: 28px;
+  height: 28px;
   flex-shrink: 0;
   padding: 0;
 }
@@ -545,7 +554,7 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close:hover {
   height: 28px;
   flex-shrink: 0;
   border: none;
-  border-radius: 9999px;
+  border-radius: 8px;
   background: transparent;
   color: var(--secondary-foreground, #bcbdc6);
   cursor: pointer;

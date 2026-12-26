@@ -5,8 +5,8 @@
  * Mirrored 1:1 with src/uikit/ports/chat-runtime/csg_uikit_chat_runtime.{h,c}:
  *   - Surface ID: 18 (CHAT_RUNTIME)
  *   - Event IDs:  3000..3025 (reserved range 3000..3099)
- *   - Node IDs:   8100..8135 (36 nodes grounded in parity/dom/geometry.json)
- *   - Tokens:     16 resolved tokens from parity/css/custom_properties.json
+ *   - Node IDs:   8100..8135 (36 nodes grounded in parity/dom/live_rip/{chat_thread,composer,header,aux_panel}.html)
+ *   - Tokens:     14 resolved tokens from parity/css/custom_properties.json + main.js:7419
  *   - Channels:   30 reference RPC / IPC / route targets
  *
  * Reference anchors:
@@ -36,6 +36,7 @@ export const CSG_CR_SURFACE_ID = 18;
 export const CSG_CR_EVENT_BASE = 3000;
 export const CSG_CR_EVENT_MAX = 3099;
 export const CSG_CR_VIEWPORT = Object.freeze({ w: 1829, h: 983 });
+/* Verified against parity/reverse/bundles/main.js:8447 (YO hook: threshold = 25, scrollToBottomThreshold = 100) */
 export const CSG_CR_AUTO_SCROLL_PX = 25;
 export const CSG_CR_SCROLL_BTN_PX = 100;
 
@@ -44,35 +45,37 @@ const EV_INPUT = 1 << 2;
 const EV_SUBMIT = 1 << 3;
 const EV_KEYDOWN = 1 << 4;
 
+/* Upstream command IDs (main.js:1761 jra) and LanguageServerService/ApiServerService RPC names */
 export const CSG_CR_EVENTS = Object.freeze([
-  { eventId: 3000, domEvent: "click", actionName: "chat.sendUserCascadeMessage" },
-  { eventId: 3001, domEvent: "click", actionName: "chat.cancelCascadeInvocation" },
-  { eventId: 3002, domEvent: "click", actionName: "chat.handleCascadeUserInteraction.approve" },
-  { eventId: 3003, domEvent: "click", actionName: "chat.handleCascadeUserInteraction.deny" },
-  { eventId: 3004, domEvent: "click", actionName: "chat.getTurnDiff" },
-  { eventId: 3005, domEvent: "click", actionName: "chat.getArtifactSnapshots" },
-  { eventId: 3006, domEvent: "click", actionName: "chat.addAttachment" },
-  { eventId: 3007, domEvent: "click", actionName: "chat.removeAttachment" },
-  { eventId: 3008, domEvent: "click", actionName: "chat.setSelectedModel" },
-  { eventId: 3009, domEvent: "click", actionName: "chat.setPermissionPreset" },
-  { eventId: 3010, domEvent: "input", actionName: "chat.getSlashCommands" },
-  { eventId: 3011, domEvent: "click", actionName: "chat.execSlashCommand" },
-  { eventId: 3012, domEvent: "click", actionName: "chat.forceStopCascadeTree" },
-  { eventId: 3013, domEvent: "click", actionName: "chat.selectSubagent" },
-  { eventId: 3014, domEvent: "click", actionName: "chat.revertToCascadeStep" },
-  { eventId: 3015, domEvent: "click", actionName: "chat.recordChatFeedback.up" },
-  { eventId: 3016, domEvent: "click", actionName: "chat.recordChatFeedback.down" },
-  { eventId: 3017, domEvent: "click", actionName: "chat.copyMessage" },
-  { eventId: 3018, domEvent: "click", actionName: "chat.toggleThinking" },
-  { eventId: 3019, domEvent: "click", actionName: "chat.scrollToBottom" },
-  { eventId: 3020, domEvent: "click", actionName: "chat.switchWorkspace" },
-  { eventId: 3021, domEvent: "click", actionName: "chat.switchEnvironment" },
-  { eventId: 3022, domEvent: "click", actionName: "chat.toggleOverviewPanel" },
-  { eventId: 3023, domEvent: "click", actionName: "chat.convertTrajectoryToMarkdown" },
-  { eventId: 3024, domEvent: "input", actionName: "chat.inputChange" },
-  { eventId: 3025, domEvent: "click", actionName: "chat.startCascade" }
+  { eventId: 3000, domEvent: "click", actionName: "SendUserCascadeMessage" },
+  { eventId: 3001, domEvent: "click", actionName: "CancelCascadeInvocation" },
+  { eventId: 3002, domEvent: "click", actionName: "acceptAgentStep" },
+  { eventId: 3003, domEvent: "click", actionName: "rejectAgentStep" },
+  { eventId: 3004, domEvent: "click", actionName: "GetTurnDiff" },
+  { eventId: 3005, domEvent: "click", actionName: "GetArtifactSnapshots" },
+  { eventId: 3006, domEvent: "click", actionName: "addContext" },
+  { eventId: 3007, domEvent: "click", actionName: "removeAttachment" },
+  { eventId: 3008, domEvent: "click", actionName: "toggleModelSelector" },
+  { eventId: 3009, domEvent: "click", actionName: "GetPermissionSettings" },
+  { eventId: 3010, domEvent: "input", actionName: "GetSlashCommands" },
+  { eventId: 3011, domEvent: "click", actionName: "GetAllWorkflows" },
+  { eventId: 3012, domEvent: "click", actionName: "ForceStopCascadeTree" },
+  { eventId: 3013, domEvent: "click", actionName: "selectSubagent" },
+  { eventId: 3014, domEvent: "click", actionName: "RevertToCascadeStep" },
+  { eventId: 3015, domEvent: "click", actionName: "RecordChatFeedback.up" },
+  { eventId: 3016, domEvent: "click", actionName: "RecordChatFeedback.down" },
+  { eventId: 3017, domEvent: "click", actionName: "copyMessage" },
+  { eventId: 3018, domEvent: "click", actionName: "toggleWorkedForCollapsible" },
+  { eventId: 3019, domEvent: "click", actionName: "scrollToBottom" },
+  { eventId: 3020, domEvent: "click", actionName: "toggleProjectSelector" },
+  { eventId: 3021, domEvent: "click", actionName: "toggleEnvironmentSelector" },
+  { eventId: 3022, domEvent: "click", actionName: "toggleOverviewPanel" },
+  { eventId: 3023, domEvent: "click", actionName: "ConvertTrajectoryToMarkdown" },
+  { eventId: 3024, domEvent: "input", actionName: "inputChange" },
+  { eventId: 3025, domEvent: "click", actionName: "openNewConversation" }
 ]);
 
+/* Resolved from parity/css/custom_properties.json and main.js:7419 (--accent falls back to --primary) */
 export const CSG_CR_TOKENS = Object.freeze({
   "--background": "#070708",
   "--foreground": "#FFFFFF",
@@ -82,53 +85,51 @@ export const CSG_CR_TOKENS = Object.freeze({
   "--muted-foreground": "#87888F",
   "--primary": "#2F71E3",
   "--secondary": "rgb(255 255 255 / 0.075)",
-  "--accent": "#244235",
+  "--accent": "#2F71E3",
   "--error": "#de5555",
   "--success": "#7aae66",
   "--warning": "#f3c949",
   "--max-conversation-width": "48rem",
-  "--max-artifact-width": "56rem",
-  "--composer-outer-radius": "21px",
-  "--composer-inner-radius": "20px"
+  "--max-artifact-width": "56rem"
 });
 
 export const CSG_CR_NODES = Object.freeze([
-  { id: 8100, parentId: 0, tag: "main", domId: "csg-chat-runtime-root", classes: "csg-chat-runtime flex flex-col relative h-full w-full", text: "", x: 257, y: 40, w: 1564, h: 935, eventId: 0, eventMask: 0 },
-  { id: 8101, parentId: 8100, tag: "div", domId: "csg-chat-scroller", classes: "csg-chat-scroller overflow-y-auto overscroll-none flex-1", text: "", x: 257, y: 40, w: 1564, h: 793, eventId: 0, eventMask: 0 },
-  { id: 8102, parentId: 8101, tag: "div", domId: "csg-chat-empty-greeting", classes: "csg-empty-greeting flex flex-col items-center justify-center", text: "Hey Tickle, what should we build today?", x: 835.1, y: 312.5, w: 407.9, h: 168, eventId: 0, eventMask: 0 },
-  { id: 8103, parentId: 8102, tag: "svg", domId: "csg-greeting-mark", classes: "home-greeting-mark text-foreground transition-all", text: "", x: 983, y: 312.5, w: 112, h: 112, eventId: 0, eventMask: 0 },
-  { id: 8104, parentId: 8101, tag: "div", domId: "csg-chat-messages", classes: "csg-message-list mx-auto w-full max-w-[48rem] flex flex-col gap-4", text: "", x: 655, y: 56, w: 768, h: 760, eventId: 0, eventMask: 0 },
-  { id: 8105, parentId: 8104, tag: "article", domId: "csg-user-turn", classes: "csg-turn csg-turn-user rounded-xl px-4 py-3", text: "", x: 655, y: 56, w: 768, h: 52, eventId: 3017, eventMask: EV_CLICK },
-  { id: 8106, parentId: 8104, tag: "article", domId: "csg-assistant-turn", classes: "csg-turn csg-turn-assistant flex flex-col gap-2", text: "", x: 655, y: 120, w: 768, h: 160, eventId: 0, eventMask: 0 },
-  { id: 8107, parentId: 8106, tag: "details", domId: "csg-thinking-block", classes: "csg-thinking-disclosure text-muted-foreground text-xs", text: "Thought Process", x: 655, y: 120, w: 768, h: 28, eventId: 3018, eventMask: EV_CLICK },
-  { id: 8108, parentId: 8106, tag: "div", domId: "csg-phase-status", classes: "csg-phase-status inline-flex items-center gap-2 text-xs", text: "phase:idle", x: 655, y: 152, w: 240, h: 20, eventId: 0, eventMask: 0 },
-  { id: 8109, parentId: 8106, tag: "section", domId: "csg-tool-card", classes: "csg-tool-card rounded-lg border border-border p-3", text: "Tool Call", x: 655, y: 178, w: 768, h: 84, eventId: 0, eventMask: 0 },
-  { id: 8110, parentId: 8109, tag: "div", domId: "csg-approval-bar", classes: "csg-approval-bar flex items-center justify-between gap-2 pt-2", text: "Permission required", x: 667, y: 224, w: 744, h: 32, eventId: 0, eventMask: 0 },
-  { id: 8111, parentId: 8110, tag: "button", domId: "csg-btn-approve", classes: "agy-button csg-btn-approve px-3 py-1 rounded", text: "Approve", x: 1240, y: 226, w: 80, h: 28, eventId: 3002, eventMask: EV_CLICK },
-  { id: 8112, parentId: 8110, tag: "button", domId: "csg-btn-deny", classes: "agy-button csg-btn-deny px-3 py-1 rounded", text: "Deny", x: 1328, y: 226, w: 72, h: 28, eventId: 3003, eventMask: EV_CLICK },
-  { id: 8113, parentId: 8106, tag: "section", domId: "csg-diff-panel", classes: "csg-diff-panel rounded-lg border border-border", text: "Turn Diff", x: 655, y: 270, w: 768, h: 120, eventId: 3004, eventMask: EV_CLICK },
-  { id: 8114, parentId: 8106, tag: "section", domId: "csg-artifact-card", classes: "csg-artifact-card rounded-lg border border-border", text: "Artifact", x: 655, y: 398, w: 896, h: 64, eventId: 3005, eventMask: EV_CLICK },
-  { id: 8115, parentId: 8106, tag: "section", domId: "csg-subagent-tree", classes: "csg-subagent-tree rounded-lg border border-border", text: "Subagents", x: 655, y: 470, w: 768, h: 88, eventId: 3013, eventMask: EV_CLICK },
-  { id: 8116, parentId: 8115, tag: "button", domId: "csg-subagent-stop", classes: "agy-button csg-btn-stop-tree px-2 py-1 rounded text-xs", text: "Stop Tree", x: 1330, y: 478, w: 80, h: 24, eventId: 3012, eventMask: EV_CLICK },
-  { id: 8117, parentId: 8101, tag: "button", domId: "csg-scroll-bottom", classes: "agy-button csg-scroll-bottom rounded-full shadow", text: "Scroll to bottom", x: 1020, y: 792, w: 36, h: 36, eventId: 3019, eventMask: EV_CLICK },
-  { id: 8118, parentId: 8106, tag: "div", domId: "csg-turn-actions", classes: "csg-turn-actions flex items-center gap-1", text: "Copy Revert Export", x: 655, y: 566, w: 240, h: 24, eventId: 3014, eventMask: EV_CLICK },
-  { id: 8119, parentId: 8100, tag: "div", domId: "csg-composer-dock", classes: "csg-composer-dock w-full shrink-0", text: "", x: 257, y: 833, w: 1564, h: 142, eventId: 0, eventMask: 0 },
-  { id: 8120, parentId: 8119, tag: "div", domId: "antigravity.agentSidePanelInputBox", classes: "surface-composer relative mx-auto w-full max-w-[48rem]", text: "", x: 655, y: 833, w: 768, h: 118, eventId: 0, eventMask: 0 },
-  { id: 8121, parentId: 8120, tag: "div", domId: "csg-composer-header-bar", classes: "csg-composer-header flex items-center justify-between px-2", text: "", x: 656, y: 834, w: 766, h: 36, eventId: 0, eventMask: 0 },
-  { id: 8122, parentId: 8121, tag: "button", domId: "csg-workspace-btn", classes: "agy-button csg-workspace-picker inline-flex items-center", text: "cantseegravity", x: 660, y: 838, w: 143.7, h: 28, eventId: 3020, eventMask: EV_CLICK },
-  { id: 8123, parentId: 8121, tag: "button", domId: "csg-env-btn", classes: "agy-button csg-env-picker inline-flex items-center", text: "Local Checkout", x: 805.7, y: 838, w: 138.5, h: 28, eventId: 3021, eventMask: EV_CLICK },
-  { id: 8124, parentId: 8120, tag: "div", domId: "csg-composer-card", classes: "surface-composer-card flex flex-col", text: "", x: 656, y: 870, w: 766, h: 80, eventId: 0, eventMask: 0 },
-  { id: 8125, parentId: 8124, tag: "div", domId: "chat-composer-attachments", classes: "flex flex-wrap items-center gap-1 border-b border-border p-1", text: "", x: 660, y: 870, w: 758, h: 24, eventId: 3007, eventMask: EV_CLICK },
-  { id: 8126, parentId: 8124, tag: "textarea", domId: "csg-composer-input", classes: "csg-composer-combobox w-full resize-none bg-transparent", text: "Ask anything, @ to mention, / for actions", x: 660, y: 874, w: 758, h: 40, eventId: 3024, eventMask: EV_INPUT | EV_KEYDOWN | EV_SUBMIT },
-  { id: 8127, parentId: 8124, tag: "div", domId: "csg-slash-popover", classes: "csg-slash-popover rounded-lg border border-border shadow-lg", text: "/commands", x: 660, y: 670, w: 360, h: 196, eventId: 3011, eventMask: EV_CLICK },
-  { id: 8128, parentId: 8124, tag: "div", domId: "csg-composer-footer", classes: "agy-composer-footer flex items-center justify-between px-1", text: "", x: 660, y: 914, w: 758, h: 32, eventId: 0, eventMask: 0 },
-  { id: 8129, parentId: 8128, tag: "button", domId: "csg-add-context-btn", classes: "agy-button agy-button-icon inline-flex items-center justify-center", text: "+", x: 662, y: 916, w: 28, h: 28, eventId: 3006, eventMask: EV_CLICK },
-  { id: 8130, parentId: 8128, tag: "button", domId: "csg-model-picker-btn", classes: "agy-button csg-model-chip inline-flex items-center gap-1.5", text: "Orchestrator Gemini Neon Medium", x: 690, y: 916, w: 227.7, h: 28, eventId: 3008, eventMask: EV_CLICK },
-  { id: 8131, parentId: 8128, tag: "button", domId: "csg-mode-picker-btn", classes: "agy-button csg-mode-chip inline-flex items-center gap-1", text: "Turbo", x: 1307.3, y: 916, w: 78.7, h: 28, eventId: 3009, eventMask: EV_CLICK },
-  { id: 8132, parentId: 8128, tag: "button", domId: "csg-send-btn", classes: "agy-button csg-send-btn inline-flex items-center justify-center", text: "Send", x: 1388, y: 916, w: 28, h: 28, eventId: 3000, eventMask: EV_CLICK },
-  { id: 8133, parentId: 8128, tag: "button", domId: "csg-cancel-btn", classes: "agy-button csg-cancel-btn inline-flex items-center justify-center", text: "Stop", x: 1388, y: 916, w: 28, h: 28, eventId: 3001, eventMask: EV_CLICK },
-  { id: 8134, parentId: 8100, tag: "aside", domId: "csg-overview-panel", classes: "overview-panel flex flex-col border-l border-border", text: "Overview", x: 1829, y: 0, w: 628.8, h: 983, eventId: 0, eventMask: 0 },
-  { id: 8135, parentId: 8100, tag: "button", domId: "csg-aux-toggle-btn", classes: "agy-button agy-button-icon inline-flex items-center justify-center", text: "Toggle Overview", x: 1793, y: 6, w: 28, h: 28, eventId: 3022, eventMask: EV_CLICK }
+  { id: 8100, parentId: 0, tag: "div", domId: "", testId: "conversation-view", classes: "w-full flex h-full min-h-0 flex-col items-center relative isolate outline-none overflow-y-auto", text: "", x: 257, y: 40, w: 1564, h: 935, eventId: 0, eventMask: 0 },
+  { id: 8101, parentId: 8100, tag: "div", domId: "", testId: "", classes: "h-full overflow-y-auto min-h-0 w-full scrollbar-hide pl-4 md-table-bleed", text: "", x: 257, y: 40, w: 1564, h: 793, eventId: 0, eventMask: 0 },
+  { id: 8102, parentId: 8101, tag: "div", domId: "", testId: "", classes: "flex flex-col items-center justify-center", childTag: "h1", childClasses: "home-greeting-title text-3xl font-normal tracking-tight text-center text-foreground", text: "", x: 835.1, y: 312.5, w: 407.9, h: 168, eventId: 0, eventMask: 0 },
+  { id: 8103, parentId: 8102, tag: "svg", domId: "", testId: "", ariaHidden: true, classes: "home-greeting-mark text-foreground transition-all", text: "", x: 983, y: 312.5, w: 112, h: 112, eventId: 0, eventMask: 0 },
+  { id: 8104, parentId: 8101, tag: "div", domId: "", testId: "", classes: "mx-auto w-full flex flex-col", maxWidth: "max(30vw, var(--max-conversation-width, 48rem))", text: "", x: 655, y: 56, w: 768, h: 760, eventId: 0, eventMask: 0 },
+  { id: 8105, parentId: 8104, tag: "div", domId: "", testId: "agent-message-bubble", classes: "min-w-0 px-3 py-2 text-foreground overflow-hidden bg-muted max-w-[90%] agy-highlight-surface bleed-contain", text: "", x: 655, y: 56, w: 768, h: 52, eventId: 3017, eventMask: EV_CLICK },
+  { id: 8106, parentId: 8104, tag: "div", domId: "", testId: "", classes: "min-w-0 w-full px-2 py-1 text-foreground", text: "", x: 655, y: 120, w: 768, h: 160, eventId: 0, eventMask: 0 },
+  { id: 8107, parentId: 8106, tag: "div", domId: "", testId: "worked-for-collapsible", classes: "text-muted-foreground truncate min-w-0", text: "", x: 655, y: 120, w: 768, h: 28, eventId: 3018, eventMask: EV_CLICK },
+  { id: 8108, parentId: 8106, tag: "div", domId: "", testId: "worked-for-collapsible", classes: "inline-flex items-center gap-2 text-xs animate-shimmer-text text-muted-foreground", text: "", x: 655, y: 152, w: 240, h: 20, eventId: 0, eventMask: 0 },
+  { id: 8109, parentId: 8106, tag: "div", domId: "", testId: "", classes: "rounded-lg border border-border p-3", text: "", x: 655, y: 178, w: 768, h: 84, eventId: 0, eventMask: 0 },
+  { id: 8110, parentId: 8109, tag: "div", domId: "", testId: "", classes: "flex items-center justify-between gap-2 pt-2", text: "", x: 667, y: 224, w: 744, h: 32, eventId: 0, eventMask: 0 },
+  { id: 8111, parentId: 8110, tag: "button", domId: "", testId: "", classes: "agy-button agy-button-xs inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-primary text-primary-foreground rounded-md px-2.5 h-6", text: "Approve", x: 1240, y: 226, w: 80, h: 28, eventId: 3002, eventMask: EV_CLICK },
+  { id: 8112, parentId: 8110, tag: "button", domId: "", testId: "", classes: "agy-button agy-button-xs inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-secondary text-secondary-foreground rounded-md px-2.5 h-6", text: "Deny", x: 1328, y: 226, w: 72, h: 28, eventId: 3003, eventMask: EV_CLICK },
+  { id: 8113, parentId: 8106, tag: "div", domId: "", testId: "", classes: "rounded-lg border border-border", text: "", x: 655, y: 270, w: 768, h: 120, eventId: 3004, eventMask: EV_CLICK },
+  { id: 8114, parentId: 8106, tag: "div", domId: "", testId: "bubble-artifact-cards", classes: "flex flex-col gap-1.5 w-full", text: "", x: 655, y: 398, w: 896, h: 64, eventId: 3005, eventMask: EV_CLICK },
+  { id: 8115, parentId: 8106, tag: "div", domId: "", testId: "subagent-node", classes: "flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none focus-visible:ring-1 focus-visible:ring-ring py-1.5 min-h-[calc(1lh+0.75rem)] group agy-hover-row relative px-2 select-none bg-transparent text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer min-w-0 flex-1", text: "", x: 655, y: 470, w: 768, h: 88, eventId: 3013, eventMask: EV_CLICK },
+  { id: 8116, parentId: 8115, tag: "button", domId: "", testId: "subagent-stop", ariaLabel: "Stop Subagent", classes: "flex items-center justify-center cursor-pointer transition-colors rounded-md text-muted-foreground hover:text-foreground hover:bg-border/50 p-1", text: "", x: 1330, y: 478, w: 24, h: 24, eventId: 3012, eventMask: EV_CLICK },
+  { id: 8117, parentId: 8101, tag: "button", domId: "", testId: "", ariaLabel: "Scroll to bottom", classes: "agy-button rounded-full shadow", text: "", x: 1020, y: 792, w: 36, h: 36, eventId: 3019, eventMask: EV_CLICK },
+  { id: 8118, parentId: 8106, tag: "div", domId: "", testId: "", classes: "flex items-center gap-1", actions: ["Copy", "Retry", "Thumbs up", "Thumbs down"], text: "", x: 655, y: 566, w: 240, h: 24, eventId: 3014, eventMask: EV_CLICK },
+  { id: 8119, parentId: 8100, tag: "div", domId: "", testId: "agent-input-box", classes: "flex flex-col w-full shrink-0", maxWidth: "max(30vw, var(--max-conversation-width, 48rem))", text: "", x: 257, y: 833, w: 1564, h: 142, eventId: 0, eventMask: 0 },
+  { id: 8120, parentId: 8119, tag: "div", domId: "antigravity.agentSidePanelInputBox", testId: "", classes: "surface-composer relative flex flex-col p-px rounded-2xl bg-card-border", text: "", x: 655, y: 833, w: 768, h: 118, eventId: 0, eventMask: 0 },
+  { id: 8121, parentId: 8120, tag: "div", domId: "", testId: "input-box-bottom-toolbar", classes: "relative z-[1] flex w-full items-center justify-between py-1 gap-2 text-sm pl-1 pr-2", text: "", x: 656, y: 834, w: 766, h: 36, eventId: 0, eventMask: 0 },
+  { id: 8122, parentId: 8121, tag: "button", domId: "", testId: "project-selector-trigger", classes: "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary py-1 text-base rounded-full gap-1 pl-2 pr-1.5 max-w-[300px] w-fit min-w-0 font-normal text-foreground", text: "", x: 660, y: 838, w: 143.7, h: 28, eventId: 3020, eventMask: EV_CLICK },
+  { id: 8123, parentId: 8121, tag: "button", domId: "", testId: "environment-selector-trigger", classes: "inline-flex items-center gap-1 rounded-full px-2 py-1 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer popover-trigger-element", text: "Local Checkout", x: 805.7, y: 838, w: 138.5, h: 28, eventId: 3021, eventMask: EV_CLICK },
+  { id: 8124, parentId: 8120, tag: "div", domId: "", testId: "", attrs: { "data-chat-mention-drop-target": "" }, classes: "surface-composer-card relative z-[1] flex flex-col gap-0 p-1 rounded-[calc(theme(borderRadius.2xl)-1px)] bg-card", text: "", x: 656, y: 870, w: 766, h: 80, eventId: 0, eventMask: 0 },
+  { id: 8125, parentId: 8124, tag: "div", domId: "", testId: "chat-composer-attachments", classes: "flex flex-wrap items-center gap-1 border-b border-border p-1", text: "", x: 660, y: 870, w: 758, h: 24, eventId: 3007, eventMask: EV_CLICK },
+  { id: 8126, parentId: 8124, tag: "div", domId: "", testId: "", attrs: { contenteditable: "true", role: "combobox", "data-lexical-editor": "true", "aria-label": "Message input" }, classes: "max-h-[300px] rounded-md cursor-text overflow-x-hidden overflow-y-auto leading-6 p-2 outline-none transition-all duration-100", placeholder: "Ask anything, @ to mention, / for actions", text: "", x: 660, y: 874, w: 758, h: 40, eventId: 3024, eventMask: EV_INPUT | EV_KEYDOWN | EV_SUBMIT },
+  { id: 8127, parentId: 8124, tag: "div", domId: "", testId: "", classes: "rounded-lg border border-border bg-card shadow-lg", text: "", x: 660, y: 670, w: 360, h: 196, eventId: 3011, eventMask: EV_CLICK },
+  { id: 8128, parentId: 8124, tag: "div", domId: "", testId: "", attrs: { "data-agent-composer-root": "" }, classes: "agy-composer-footer @container/input-footer flex w-full items-center justify-between gap-1 p-0.5", text: "", x: 660, y: 914, w: 758, h: 32, eventId: 0, eventMask: 0 },
+  { id: 8129, parentId: 8128, tag: "button", domId: "", testId: "add-context-button", ariaLabel: "Add Context", classes: "p-1.5 rounded-full text-secondary-foreground hover:bg-secondary cursor-pointer", text: "", x: 662, y: 916, w: 28, h: 28, eventId: 3006, eventMask: EV_CLICK },
+  { id: 8130, parentId: 8128, tag: "button", domId: "", testId: "model-selector-trigger", classes: "flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors min-w-0 max-w-full", text: "No Model Selected", x: 690, y: 916, w: 140, h: 28, eventId: 3008, eventMask: EV_CLICK },
+  { id: 8131, parentId: 8128, tag: "button", domId: "", testId: "permissions-selector-trigger", classes: "flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors shrink-0 whitespace-nowrap", text: "Turbo", x: 1307.3, y: 916, w: 78.7, h: 28, eventId: 3009, eventMask: EV_CLICK },
+  { id: 8132, parentId: 8128, tag: "button", domId: "", testId: "send-button", ariaLabel: "Send message", classes: "agy-send-button flex items-center justify-center w-7 h-7 p-1.5 rounded-full transition-all duration-150", text: "", x: 1388, y: 916, w: 28, h: 28, eventId: 3000, eventMask: EV_CLICK },
+  { id: 8133, parentId: 8128, tag: "button", domId: "", testId: "send-button-loading", ariaLabel: "Stop", classes: "agy-send-button flex items-center justify-center w-7 h-7 p-1.5 rounded-full transition-all duration-150", text: "", x: 1388, y: 916, w: 28, h: 28, eventId: 3001, eventMask: EV_CLICK },
+  { id: 8134, parentId: 8100, tag: "div", domId: "", testId: "overview-panel", attrs: { "data-layout": "single" }, classes: "flex flex-auto w-full min-h-0 flex-col", hostStyle: "width: 320px; max-width: calc(100% - 16px);", text: "Overview", x: 1509, y: 0, w: 320, h: 983, eventId: 0, eventMask: 0 },
+  { id: 8135, parentId: 8100, tag: "button", domId: "", testId: "toggle-overview-panel", ariaLabel: "Toggle Overview Panel", toolbarTestId: "pane-titlebar-toolbar", toolbarButtons: ["view-usage", "toggle-overview-panel", "titlebar-more-actions", "titlebar-extension-shortcut", "toggle-aux-sidebar"], classes: "agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary", text: "", x: 1793, y: 6, w: 28, h: 28, eventId: 3022, eventMask: EV_CLICK }
 ]);
 
 export const CSG_CR_CHANNELS = Object.freeze([
@@ -169,7 +170,7 @@ export function subagentSortBucket(sa) {
   if (!sa) return 2;
   if (sa.killed) return 3;
   if (sa.needsAttention) return 0;
-  if (sa.status === "CASCADE_RUN_STATUS_RUNNING" || sa.status === "CASCADE_RUN_STATUS_BUSY") return 1;
+  if (sa.status === 2 || sa.status === "CASCADE_RUN_STATUS_RUNNING" || sa.status === "CASCADE_RUN_STATUS_BUSY") return 1;
   return 2;
 }
 

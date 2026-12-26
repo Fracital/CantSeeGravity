@@ -130,6 +130,7 @@ body:not([data-csg-destination]) {
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 32px;
   background: rgb(0 0 0 / 0.30);
   z-index: 2147482000;
 }
@@ -146,7 +147,7 @@ body:not([data-csg-destination]) {
   color: var(--foreground);
   font-weight: 350;
   border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14));
-  border-radius: 24px;
+  border-radius: 16px;
   box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
   overflow: hidden;
   display: flex;
@@ -158,7 +159,7 @@ body:not([data-csg-destination]) {
   position: absolute;
   top: 16px;
   right: 16px;
-  z-index: 10;
+  z-index: 30;
   width: 28px;
   height: 28px;
   border-radius: 9999px;
@@ -181,7 +182,7 @@ body:not([data-csg-destination]) {
 .csg-settings-nav-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
   height: 32px;
   padding: 0 10px;
@@ -488,8 +489,10 @@ button.csg-select-pill {
   white-space: nowrap;
 }
 
+input.csg-select-pill.csg-color-invalid,
+.csg-settings-input.csg-color-invalid,
 .csg-color-invalid {
-  border-color: var(--error, #de5555) !important;
+  border-color: var(--error, #de5555);
 }
 
 .csg-settings-textarea {
@@ -838,7 +841,7 @@ button.csg-select-pill {
   }
 
   #csg-gen-layout-group {
-    flex-direction: column !important;
+    flex-direction: column;
   }
 
   .csg-radio-card {

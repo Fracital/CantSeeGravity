@@ -1,25 +1,20 @@
 /*
  * CantSeeGravity Model Picker Append Stylesheet (live shell integration).
  * Hand-written CSS (zero npm/npx, zero Tailwind CLI, zero :root token re-defs).
- * Mirrors parity/dom/live_rip/dropdowns.html and AG 127.0.0.1:37019 computed values.
+ * Mirrors parity/dom/live_rip/dropdowns.html and AG 127.0.0.1:36279 computed values.
  */
 
 [data-testid="model-selector-trigger"] {
   height: 28px;
   min-height: 28px;
-  padding: 0 12px 0 8px;
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 18px;
+  padding: 0 4px 0 8px;
+  font-size: 12px;
+  font-weight: 350;
+  line-height: 16px;
   gap: 4px;
   border-radius: 9999px;
   border: 0;
   border-color: transparent;
-}
-
-[data-testid="model-selector-trigger"]:focus:not(:focus-visible) {
-  outline: none;
-  box-shadow: none;
 }
 
 .csg-modelpop-live.csg-modelpop-layer {
@@ -94,7 +89,7 @@
   min-height: 26px;
   padding: 4px 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: calc(var(--nux-radius-md, 8px) - var(--nux-overlay-inset, 1px));
   background: transparent;
   color: var(--secondary-foreground, #bcbdc6);
   font-family: inherit;
@@ -118,11 +113,13 @@
 
 .csg-modelpop-live .agy-overlay-item:hover,
 .csg-modelpop-live .agy-overlay-item:focus-visible,
+.csg-modelpop-live .agy-overlay-item[data-highlighted],
 .csg-modelpop-live .agy-overlay-item[data-highlighted="true"] {
   background: var(--secondary, rgba(255, 255, 255, 0.075));
   color: var(--agy-theme-fg, var(--foreground, #ffffff));
 }
 
+.csg-modelpop-live .agy-overlay-item[data-selected],
 .csg-modelpop-live .agy-overlay-item[data-selected="true"],
 .csg-modelpop-live .agy-overlay-item[data-checked] {
   color: var(--agy-theme-fg, var(--foreground, #ffffff));
@@ -145,17 +142,17 @@
 
 .csg-modelpop-live .csg-model-sep {
   height: 1px;
-  background: var(--agy-theme-border, var(--border, rgba(255, 255, 255, 0.06)));
+  background: var(--border);
   margin: 4px -4px;
 }
 
 .agy-effort-flyout.csg-modelpop-live {
   position: fixed;
   min-width: 160px;
-  max-width: min(280px, calc(100vw - 24px));
+  max-width: min(260px, calc(100vw - 24px));
   overflow-y: auto;
   scrollbar-width: none;
-  z-index: 2147482010;
+  z-index: 2147482100;
 }
 
 .agy-effort-flyout.csg-modelpop-live .csg-model-picker-header {
@@ -165,19 +162,21 @@
 .agy-effort-flyout.csg-modelpop-live[data-side="right"]::before {
   content: "";
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: -8px;
+  bottom: -8px;
   left: -12px;
   width: 16px;
+  pointer-events: auto;
 }
 
 .agy-effort-flyout.csg-modelpop-live[data-side="left"]::before {
   content: "";
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: -8px;
+  bottom: -8px;
   right: -12px;
   width: 16px;
+  pointer-events: auto;
 }
 
 .csg-usage-flyout.csg-modelpop-live {

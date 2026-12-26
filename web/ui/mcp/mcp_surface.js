@@ -960,7 +960,7 @@ export function mountMcpSurface(root, initialOptions = {}) {
       if (s) {
         s.status = "connected";
         s.enabled = true;
-        s.account = s.account || "darcy@cantseegravity.dev";
+        s.account = s.account || "Connected";
         render();
       }
     } else if (action === "server-fix") {

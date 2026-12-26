@@ -1,26 +1,29 @@
 /*
- * CantSeeGravity Remote Devbox + Trusted Devices + HolyWisp MCP + Sync UI.
+ * CantSeeGravity Remote SSH Host & Sync Controller.
  * Security invariants:
  * - Zero bearer tokens, cookies, or sync seeds in URLs, localStorage, DOM, or logs.
- * - Every remote, MCP, and sync request uses credentials: "include" (HttpOnly,
+ * - Every remote and sync request uses credentials: "include" (HttpOnly,
  *   Secure, SameSite cookie session bound to a trusted device).
- * - Matches captured frosted-glass overlay styling (parity/css/stylesheets/live.css:2252-2285).
  */
 
 const REMOTE_HUB_ICONS = Object.freeze({
-  monitor:
-    '<svg width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" style="flex-shrink:0;"><path d="M55.39-150.77v-60H904.61v60H55.39Zm116.92-100q-30.31,0-51.31-21t-21-51.31V-738.46q0-30.31 21-51.31t51.31-21H787.69q30.31,0 51.31,21t21,51.31v415.38q0,30.31-21,51.31t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-738.46q0-4.62-3.85-8.46t-8.46-3.85H172.31q-4.62,0-8.46,3.85T160-738.46v415.38q0,4.62 3.85,8.46t8.46,3.85Zm-12.31,0q0,0 0-3.85t0-8.46V-738.46q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v415.38q0,4.62 0,8.46t0,3.85Z"/></svg>',
+  computer14:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M55.39-150.77v-60H904.61v60H55.39Zm116.92-100q-30.31,0-51.31-21t-21-51.31V-738.46q0-30.31 21-51.31t51.31-21H787.69q30.31,0 51.31,21t21,51.31v415.38q0,30.31-21,51.31t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-738.46q0-4.62-3.85-8.46t-8.46-3.85H172.31q-4.62,0-8.46,3.85T160-738.46v415.38q0,4.62 3.85,8.46t8.46,3.85Zm-12.31,0q0,0 0-3.85t0-8.46V-738.46q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v415.38q0,4.62 0,8.46t0,3.85Z"/></svg>',
   terminal:
-    '<svg width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" style="flex-shrink:0;"><path d="M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H787.69Q818-780 839-759t21,51.31v455.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-640H160v387.69q0,4.62 3.85,8.46t8.46,3.85ZM300-294.23L258.23-336l103-104l-104-104L300-585.77L445.77-440L300-294.23ZM490-290v-60H710v60H490Z"/></svg>',
-  cloud:
-    '<svg width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" style="flex-shrink:0;"><path d="M260-180q-82.92,0-141.46-57.61T60-378.15q0-73.38 47-130.54t119.92-67.61Q246.15-666 317.12-723T480-780q108.54,0 184.27,75.73T740-520v20h12.31q63.23,4.92 105.46,50.85T900-340q0,66.92-46.54,113.46T740-180H260Zm0-60H740q42,0 71-29t29-71t-29-71t-71-29H680v-80q0-83-58.5-141.5T480-720T338.5-661.5T280-520H260q-58,0-99,41t-41,99t41,99t99,41ZM480-480Z"/></svg>',
-  shieldLock:
-    '<svg width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" style="flex-shrink:0;"><path d="M480-100.77Q350.23-136.16 265.12-253.54T180-516V-746.15L480-858.46L780-746.15V-516q0,145.08-85.11,262.46T480-100.77ZM480-164q104-33 172-132t68-220V-705L480-794.62L240-705v189q0,121 68,220T480-164Zm0-315.62ZM400.77-326.92H559.23q15.37,0 25.76-10.39t10.39-25.76V-481.54q0-15.37-10.39-25.76t-25.76-10.39h-3.46v-40q0-31.46-21.96-53.42t-53.42-21.96t-53.42,21.96T405-557.69v40h-4.23q-15.37,0-25.76,10.39t-10.39,25.76v118.46q0,15.37 10.39,25.76t25.76,10.39Zm39.62-190.77v-40q0-17 11.5-28.5t28.5-11.5t28.5,11.5t11.5,28.5v40h-80Z"/></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-secondary-foreground"><path d="M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H787.69Q818-780 839-759t21,51.31v455.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-640H160v387.69q0,4.62 3.85,8.46t8.46,3.85ZM300-294.23L258.23-336l103-104l-104-104L300-585.77L445.77-440L300-294.23ZM490-290v-60H710v60H490Z"/></svg>',
+  terminal14:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H787.69Q818-780 839-759t21,51.31v455.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-640H160v387.69q0,4.62 3.85,8.46t8.46,3.85ZM300-294.23L258.23-336l103-104l-104-104L300-585.77L445.77-440L300-294.23ZM490-290v-60H710v60H490Z"/></svg>',
+  close:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"/></svg>',
+  checkCircle14:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M423.23-309.85L692.15-578.77L650-620.92L423.23-394.15l-114-114L267.08-466L423.23-309.85ZM480.07-100q-78.84,0-148.2-29.92T211.18-211.13T129.93-331.76T100-479.93t29.92-148.2t81.21-120.68t120.63-81.25T479.93-860t148.2,29.92t120.68,81.21t81.25,120.63T860-480.07t-29.92,148.2T748.87-211.18T628.24-129.93T480.07-100ZM480-160q134,0 227-93t93-227T707-707T480-800T253-707T160-480t93,227t227,93Zm0-320Z"/></svg>',
+  chevronRight14:
+    '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 transition-transform"><path d="M517.85-480l-184-184L376-706.15L602.15-480L376-253.85L333.85-296l184-184Z"/></svg>',
 });
 
 export function createRemoteHubController(options = {}) {
   const apiBase = options.apiBase || "";
-  const remoteEnvBase = options.remoteEnvBase || "https://cantseegravity.env.int.eli.gift";
+  const remoteEnvBase = options.remoteEnvBase || "";
   const state = {
     activeHost: "This Computer",
     remoteAuthority: "",
@@ -52,16 +55,6 @@ export function createRemoteHubController(options = {}) {
       cursorSeq: 0,
       chainPrefix: "unpaired",
     },
-    tools: [
-      { name: "hw_list", server: "holywisp-mcp", state: "ready", lastResult: "" },
-      { name: "hw_stats", server: "holywisp-mcp", state: "ready", lastResult: "" },
-      { name: "hw_edge_status", server: "holywisp-mcp", state: "ready", lastResult: "" },
-      { name: "hw_verify", server: "holywisp-mcp", state: "ready", lastResult: "" },
-      { name: "hw_deploy", server: "holywisp-mcp", state: "ready", lastResult: "" },
-      { name: "hw_logs", server: "holywisp-mcp", state: "ready", lastResult: "" },
-      { name: "hw_config_read", server: "holywisp-mcp", state: "ready", lastResult: "" },
-      { name: "hw_ci", server: "holywisp-mcp", state: "ready", lastResult: "" },
-    ],
   };
 
   async function secureFetchJson(endpoint, init = {}) {
@@ -96,17 +89,24 @@ export function createRemoteHubController(options = {}) {
 
   function updateSshBadge(hostAlias) {
     if (typeof document === "undefined") return;
-    const badge = document.getElementById("csg-remote-ssh-badge");
+    const badge = document.querySelector('[data-testid="ssh-host-label"]');
     if (!badge) return;
+    badge.className =
+      "flex min-w-0 items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-sm font-medium text-muted-foreground";
     if (hostAlias && hostAlias !== "local" && hostAlias !== "This Computer") {
-      badge.textContent = `SSH: ${hostAlias}`;
-      badge.setAttribute("data-remote-authority", `ssh-remote+${hostAlias}`);
-      badge.setAttribute("data-remote-host", hostAlias);
+      badge.innerHTML = `${REMOTE_HUB_ICONS.terminal14}<span class="truncate">SSH: ${escapeHtml(hostAlias)}</span>`;
     } else {
-      badge.textContent = "This Computer";
-      badge.removeAttribute("data-remote-authority");
-      badge.setAttribute("data-remote-host", "local");
+      badge.innerHTML = `${REMOTE_HUB_ICONS.computer14}<span class="truncate">This Computer</span>`;
     }
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   function applySyncedModels(modelsList, hostAlias = "devbox") {
@@ -364,28 +364,6 @@ export function createRemoteHubController(options = {}) {
     return { deviceId: state.deviceId, trust: state.deviceTrust };
   }
 
-  async function invokeHolyWispTool(toolName, args = {}) {
-    const entry = state.tools.find((t) => t.name === toolName);
-    if (entry) entry.state = "running";
-    try {
-      const res = await secureFetchJson("/api/mcp/holywisp/call", {
-        method: "POST",
-        body: JSON.stringify({ name: toolName, tool: toolName, arguments: args }),
-      });
-      if (entry) {
-        entry.state = res.ok ? "ok" : "error";
-        entry.lastResult = res.ok ? JSON.stringify(res.data || { ok: true }).slice(0, 200) : `HTTP ${res.status}`;
-      }
-      return res;
-    } catch (_) {
-      if (entry) {
-        entry.state = "error";
-        entry.lastResult = "network_error";
-      }
-      return { ok: false, status: 0, data: null };
-    }
-  }
-
   async function mintQrEnrollment(ttlSec = 1800) {
     const res = await secureFetchJson("/v1/trust/qr-code", {
       method: "POST",
@@ -487,150 +465,158 @@ export function createRemoteHubController(options = {}) {
   }
 
   function openPanel(mountRoot) {
-    const host = mountRoot || document.getElementById("csg-slot-settings") || document.body;
-    const existing = document.getElementById("csg-remote-hub-dialog");
-    if (existing) {
-      existing.remove();
+    const host =
+      mountRoot ||
+      document.querySelector("[data-overlay-container]") ||
+      document.querySelector("[data-base-ui-portal]") ||
+      document.body;
+    const existingPortal = host.querySelector('[data-testid="ssh-connect-dialog"]')?.closest("[data-base-ui-portal]");
+    if (existingPortal) {
+      existingPortal.remove();
       return;
     }
-    const dlg = document.createElement("section");
-    dlg.id = "csg-remote-hub-dialog";
+
+    const portal = document.createElement("div");
+    portal.setAttribute("data-base-ui-portal", "");
+
+    const backdrop = document.createElement("div");
+    backdrop.setAttribute("data-modal-shell", "");
+    backdrop.setAttribute("data-testid", "modal-backdrop");
+    backdrop.className = "fixed inset-0 animate-backdropFadeIn bg-black/25 z-[5000]";
+
+    const centerWrap = document.createElement("div");
+    centerWrap.className = "flex items-center justify-center p-4 animate-modalFadeIn z-[5000] fixed inset-0";
+
+    const dlg = document.createElement("div");
     dlg.setAttribute("role", "dialog");
     dlg.setAttribute("aria-modal", "true");
-    dlg.setAttribute("aria-label", "Remote Devbox, holyWisp Environment, and Device Trust");
-    dlg.setAttribute("data-testid", "remote-devbox-hub");
-    dlg.setAttribute("data-conn-state", state.connState);
-    dlg.setAttribute("data-trust-state", state.deviceTrust);
-    dlg.setAttribute("data-sync-joined", state.sync.joined ? "1" : "0");
-    dlg.className = "agy-overlay csg-modal";
-    dlg.style.cssText =
-      "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147482100;width:min(580px,92vw);max-height:80vh;overflow:auto;padding:14px;border-radius:12px;border:1px solid var(--card-border,rgba(255,255,255,0.086));background:color-mix(in srgb,var(--card,#131317) 78%,transparent);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);color:var(--foreground,#fbf3e4);box-shadow:0 20px 44px -12px rgba(0,0,0,0.45);font-size:13px;";
+    dlg.setAttribute("aria-label", "Connect to SSH Host");
+    dlg.setAttribute("data-modal-shell", "");
+    dlg.setAttribute("tabindex", "-1");
+    dlg.className =
+      "agy-dialog relative shadow-lg max-h-full bg-card border border-border rounded-xl flex flex-col outline-none w-full p-4 max-w-md animate-modalScaleIn";
+
+    const closePortal = () => {
+      document.removeEventListener("keydown", onKeyDown);
+      portal.remove();
+    };
+
+    const onKeyDown = (ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        closePortal();
+      }
+    };
+
+    backdrop.addEventListener("click", closePortal);
+    centerWrap.addEventListener("click", (ev) => {
+      if (ev.target === centerWrap) {
+        closePortal();
+      }
+    });
+    document.addEventListener("keydown", onKeyDown);
 
     const renderBody = () => {
-      dlg.setAttribute("data-conn-state", state.connState);
-      dlg.setAttribute("data-trust-state", state.deviceTrust);
-      dlg.setAttribute("data-sync-joined", state.sync.joined ? "1" : "0");
-
-      const devicesHtml = state.trustedDevices
-        .map((d) => {
-          const st = d.id === state.deviceId ? state.deviceTrust : d.state;
-          return (
-            `<div data-trusted-device="${d.id}" style="display:flex;align-items:center;justify-content:space-between;padding:5px 8px;border-radius:6px;background:rgba(255,255,255,0.04);font-size:12px;">` +
-            `<span>${d.label} <span style="opacity:0.65;">(${d.id})</span></span>` +
-            `<span style="opacity:0.8;text-transform:capitalize;">${st}</span>` +
-            `</div>`
-          );
-        })
-        .join("");
-
-      const envsList = Array.isArray(state.hydrated.envs) ? state.hydrated.envs : [];
-      const envRowsHtml = envsList.length
-        ? envsList
-            .map((e) => {
-              const id = typeof e === "string" ? e : e.name || e.id || "env";
-              const status = typeof e === "object" && e.status ? e.status : "ready";
-              const selected = state.activeEnv === id;
+      const sshHostsHtml = state.sshHosts.length
+        ? state.sshHosts
+            .map((h) => {
+              const active = state.activeHost === h.alias;
+              const label = escapeHtml(h.label || h.alias);
+              const aliasAttr = escapeHtml(h.alias);
               return (
-                `<button type="button" data-env-select="${id}" data-selected="${selected ? "1" : "0"}" style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:6px 8px;border-radius:6px;border:1px solid ${selected ? "rgba(47,113,227,0.55)" : "rgba(255,255,255,0.08)"};background:${selected ? "rgba(47,113,227,0.14)" : "rgba(255,255,255,0.03)"};color:inherit;cursor:pointer;text-align:left;font-size:12px;">` +
-                `<span>${id}</span><span style="opacity:0.75;font-size:11px;">${selected ? "attached" : status}</span>` +
-                `</button>`
+                `<div class="group relative flex items-center rounded-md hover:bg-secondary has-[:focus-visible]:bg-secondary">` +
+                `<button type="button" data-testid="ssh-connect-host-option" data-ssh-host="${aliasAttr}"` +
+                (active ? ` data-ssh-connected="true"` : "") +
+                ` class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-start w-full px-2 h-7 text-base rounded-md gap-1.5 text-foreground aria-disabled:opacity-50 aria-disabled:pointer-events-none">` +
+                `<span class="shrink-0 flex items-center">${REMOTE_HUB_ICONS.terminal}</span>` +
+                `<span class="flex flex-col flex-1 min-w-0 text-left"><span class="truncate">${label}</span></span>` +
+                (active ? `<span class="shrink-0 text-sm text-muted-foreground">Connected</span>` : "") +
+                `</button>` +
+                `</div>`
               );
             })
             .join("")
-        : `<div style="padding:6px 8px;font-size:12px;opacity:0.7;">No active environments</div>`;
+        : `<div class="text-sm px-2 py-2 text-muted-foreground">No configured SSH hosts</div>`;
 
-      const sshHostsHtml = state.sshHosts
-        .map((h) => {
-          const active = state.activeHost === h.alias;
-          return (
-            `<button type="button" data-ssh-host="${h.alias}" data-selected="${active ? "1" : "0"}" style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:6px 8px;border-radius:6px;border:1px solid ${active ? "rgba(47,113,227,0.55)" : "rgba(255,255,255,0.08)"};background:${active ? "rgba(47,113,227,0.14)" : "rgba(255,255,255,0.03)"};color:inherit;cursor:pointer;text-align:left;font-size:12px;">` +
-            `<span style="display:inline-flex;align-items:center;gap:6px;">${REMOTE_HUB_ICONS.terminal}<span>${h.label}</span></span><span style="opacity:0.75;font-size:11px;">${active ? state.connState : "SSH"}</span>` +
-            `</button>`
-          );
-        })
-        .join("");
+      const statusText =
+        state.activeHost && state.activeHost !== "This Computer"
+          ? `Connected to ${escapeHtml(state.activeHost)}`
+          : "Connected to This Computer";
 
       dlg.innerHTML =
-        `<div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,0.08);">` +
-        `<span style="font-size:14px;font-weight:500;">Remote Hosts &amp; holyWisp Environment</span>` +
-        `<button type="button" data-close-remote="1" aria-label="Close Remote Hub" style="border:0;background:transparent;color:inherit;cursor:pointer;width:28px;height:28px;border-radius:9999px;">x</button>` +
+        `<div class="flex items-center mb-4 justify-between">` +
+        `<h2 class="text-lg font-medium text-foreground">Connect to SSH Host</h2>` +
+        `<button type="button" data-close-remote="1" class="agy-button agy-button-icon inline-flex items-center justify-center rounded-lg bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary h-7 w-7" aria-label="Close">${REMOTE_HUB_ICONS.close}</button>` +
         `</div>` +
-        `<div style="display:flex;flex-direction:column;gap:12px;padding-top:10px;">` +
-        `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">` +
-        `<div><strong>Current Host:</strong> ${state.activeHost} <span style="opacity:0.75;">(${state.connState})</span></div>` +
-        `<button type="button" data-remote-action="switch-local" style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:transparent;color:inherit;cursor:pointer;">${REMOTE_HUB_ICONS.monitor}<span>This Computer</span></button>` +
+        `<div class="overflow-y-auto flex-1 min-h-0 px-2 py-1 -mx-2 -my-1">` +
+        `<div data-testid="ssh-connect-dialog" class="flex flex-col gap-3">` +
+        `<p class="text-sm text-muted-foreground">Enter a host to connect via SSH or select a configured host.</p>` +
+        `<div class="flex flex-col gap-1">` +
+        `<div class="flex items-center gap-2">` +
+        `<input type="text" data-autofocus="true" data-testid="ssh-connect-host-input" placeholder="user@host:port" autocomplete="off" autocapitalize="off" spellcheck="false" class="flex-1 min-w-0 rounded-md border border-border bg-background px-2 py-1 text-base text-foreground outline-none focus:border-foreground/40" />` +
+        `<button type="button" data-testid="ssh-connect-button" class="agy-button agy-button-md inline-flex items-center justify-center font-medium transition-colors select-none outline-none cursor-pointer bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-8 text-base rounded-lg gap-1.5 px-2.5 aria-disabled:opacity-50 aria-disabled:pointer-events-none">Connect</button>` +
         `</div>` +
-        `<div data-role="ssh-hosts-section" style="display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.18);">` +
-        `<div style="display:flex;align-items:center;justify-content:space-between;">` +
-        `<span style="display:inline-flex;align-items:center;gap:6px;">${REMOTE_HUB_ICONS.terminal}<strong>SSH Hosts</strong></span><span style="font-size:11px;opacity:0.7;">${state.sshHosts.length} configured</span>` +
+        `<div role="group" data-testid="ssh-config-file" class="flex items-center gap-1 min-w-0 text-sm text-muted-foreground">` +
+        `<span class="flex items-center gap-1 min-w-0 pr-1"><span class="shrink-0">Config: </span><span data-testid="ssh-config-file-name" class="min-w-0 truncate text-foreground">~/.ssh/config</span></span>` +
         `</div>` +
-        `<div style="display:flex;flex-direction:column;gap:4px;">${sshHostsHtml}</div>` +
         `</div>` +
-        `<div id="csg-holywisp-mcp-tools" data-role="holywisp-env-section" style="display:flex;flex-direction:column;gap:8px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.18);">` +
-        `<button type="button" data-env-submenu-trigger="1" aria-expanded="${state.envSubmenuOpen ? "true" : "false"}" style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:2px 0;border:0;background:transparent;color:inherit;cursor:pointer;font:inherit;text-align:left;">` +
-        `<span style="display:inline-flex;align-items:center;gap:6px;">${REMOTE_HUB_ICONS.cloud}<strong>holyWisp Environment</strong>${state.activeEnv ? ` <span style="opacity:0.75;">(${state.activeEnv})</span>` : ""}</span>` +
-        `<span style="opacity:0.75;">${state.envSubmenuOpen ? "v" : ">"}</span>` +
-        `</button>` +
-        `<div data-env-submenu="1"${state.envSubmenuOpen ? "" : " hidden"} style="display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);">` +
-        `${envRowsHtml}` +
-        `<button type="button" data-env-create="1" style="padding:6px 8px;border-radius:6px;border:1px dashed rgba(255,255,255,0.2);background:transparent;color:inherit;cursor:pointer;text-align:left;font-size:12px;">+ Create New Environment...</button>` +
-        `</div></div>` +
-        `<div id="csg-sync-state-bar" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.18);">` +
-        `<div><strong>Sync (holyWisp unified auth):</strong> ${state.sync.joined ? "joined" : "unpaired"} (seq=${state.sync.cursorSeq})</div>` +
-        `<button type="button" data-sync-action="refresh" style="padding:4px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:transparent;color:inherit;cursor:pointer;">Refresh</button>` +
+        `<div class="-mx-2 flex flex-col gap-2 max-h-64 overflow-y-auto">` +
+        `<div role="group" class="flex flex-col">` +
+        `<div data-testid="ssh-connect-host-group-label" class="px-2 pb-1 text-sm font-medium text-muted-foreground">SSH Hosts</div>` +
+        `${sshHostsHtml}` +
         `</div>` +
-        `<div id="csg-device-trust-bar" style="display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">` +
-        `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">` +
-        `<span style="display:inline-flex;align-items:center;gap:6px;">${REMOTE_HUB_ICONS.shieldLock}<strong>Device &amp; Trust</strong></span>` +
-        `<button type="button" data-qr-pair="1" style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.08);color:inherit;cursor:pointer;font-size:12px;">${REMOTE_HUB_ICONS.shieldLock}<span>Pair Device (QR)</span></button>` +
         `</div>` +
-        `<div style="display:flex;flex-direction:column;gap:4px;">${devicesHtml}</div>` +
+        `<div class="flex items-center justify-between gap-2 pt-2 border-t border-border">` +
+        `<div role="presentation" data-testid="ssh-machine-switcher-status" class="flex items-center gap-1.5 px-2 py-1 text-sm text-muted-foreground contain-inline-size">` +
+        `<span class="flex shrink-0">${REMOTE_HUB_ICONS.checkCircle14}</span>` +
+        `<span class="min-w-0 break-words">${statusText}</span>` +
+        `</div>` +
+        `<button type="button" data-testid="ssh-machine-switcher-this-computer" class="agy-button agy-button-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary h-7 text-base rounded-md gap-1.5 px-2">${REMOTE_HUB_ICONS.computer14}<span>This Computer</span></button>` +
+        `</div>` +
         `</div>` +
         `</div>`;
 
-      dlg.querySelector('[data-close-remote="1"]')?.addEventListener("click", () => dlg.remove());
-      dlg.querySelectorAll("[data-ssh-host]").forEach((btn) => {
+      dlg.querySelector('[data-close-remote="1"]')?.addEventListener("click", closePortal);
+
+      const hostInput = dlg.querySelector('[data-testid="ssh-connect-host-input"]');
+      const connectBtn = dlg.querySelector('[data-testid="ssh-connect-button"]');
+      const submitHost = async () => {
+        const val = hostInput ? hostInput.value.trim() : "";
+        if (!val) return;
+        await connectHost(val);
+        renderBody();
+      };
+      connectBtn?.addEventListener("click", submitHost);
+      hostInput?.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" && !ev.isComposing) {
+          ev.preventDefault();
+          submitHost();
+        }
+      });
+
+      dlg.querySelectorAll('[data-testid="ssh-connect-host-option"]').forEach((btn) => {
         btn.addEventListener("click", async () => {
           const alias = btn.getAttribute("data-ssh-host") || "devbox";
           await connectHost(alias);
           renderBody();
         });
       });
-      dlg.querySelector('[data-remote-action="switch-local"]')?.addEventListener("click", () => {
+
+      dlg.querySelector('[data-testid="ssh-machine-switcher-this-computer"]')?.addEventListener("click", () => {
         state.activeHost = "This Computer";
         state.remoteAuthority = "";
         state.connState = "connected";
         updateSshBadge("local");
         renderBody();
       });
-      dlg.querySelector('[data-env-submenu-trigger="1"]')?.addEventListener("click", async () => {
-        state.envSubmenuOpen = !state.envSubmenuOpen;
-        if (state.envSubmenuOpen) {
-          await fetchEnvs();
-        }
-        renderBody();
-      });
-      dlg.querySelectorAll("[data-env-select]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          selectEnv(btn.getAttribute("data-env-select"));
-          renderBody();
-        });
-      });
-      dlg.querySelector('[data-env-create="1"]')?.addEventListener("click", async () => {
-        await createEnv();
-        renderBody();
-      });
-      dlg.querySelector('[data-qr-pair="1"]')?.addEventListener("click", async (ev) => {
-        await openQrPairingModal(ev.currentTarget);
-      });
-      dlg.querySelector('[data-sync-action="refresh"]')?.addEventListener("click", async () => {
-        await refreshSyncState();
-        renderBody();
-      });
     };
 
     renderBody();
-    host.appendChild(dlg);
+    centerWrap.appendChild(dlg);
+    portal.appendChild(backdrop);
+    portal.appendChild(centerWrap);
+    host.appendChild(portal);
+
     fetchSshHosts().then((r) => {
       if (r.ok && dlg.isConnected) renderBody();
     });
@@ -652,7 +638,6 @@ export function createRemoteHubController(options = {}) {
         swarms: state.hydrated.swarms.slice(),
         envs: state.hydrated.envs.slice(),
       },
-      tools: state.tools.map((t) => ({ ...t })),
     }),
     connectHost,
     fetchSshHosts,
@@ -665,7 +650,6 @@ export function createRemoteHubController(options = {}) {
     mintQrEnrollment,
     approveQrPayload,
     openQrPairingModal,
-    invokeHolyWispTool,
     refreshSyncState,
     openPanel,
   };

@@ -23,7 +23,7 @@
   --radius-sm: 4px;
   --radius-md: 6px;
   --overlay-radius: 12px;
-  --overlay-backdrop: blur(20px) saturate(1.6);
+  --overlay-backdrop: none;
   --overlay-shadow: rgba(255, 255, 255, 0.086) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.376) 0px 20px 44px -12px, rgba(0, 0, 0, 0.275) 0px 3px 10px -2px;
   --text-xs: 11px;
   --text-sm: 12px;
@@ -162,7 +162,7 @@
   min-height: 24px;
   padding: 4px 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: calc(var(--nux-radius-md, 8px) - var(--nux-overlay-inset, 1px));
   background: transparent;
   color: var(--secondary-foreground);
   font-family: var(--font-sans);
@@ -194,22 +194,13 @@
   background: var(--secondary);
 }
 
-[data-testid="model-selector-trigger"],
-[data-testid="model-selector-trigger"]:focus,
-[data-testid="model-selector-trigger"]:focus-visible {
-  border: 0 !important;
-  border-color: transparent !important;
-  outline: none !important;
-  box-shadow: none !important;
-}
-
 .csg-modelpop-trigger:focus-visible,
 .csg-exec-mode-row:focus-visible,
 .agy-opencode-action-btn:focus-visible,
 .csg-model-picker-icon-btn:focus-visible,
 .agy-overlay-item:focus-visible {
-  outline: 2px solid var(--agy-m3-accent, #8ab4f8);
-  outline-offset: 1px;
+  outline: 2px solid var(--nux-focus-ring, var(--agy-m3-accent, #8ab4f8));
+  outline-offset: 2px;
 }
 
 .csg-model-row-main {
@@ -334,7 +325,7 @@ img.agy-model-logo {
 
 .csg-model-sep {
   height: 1px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--border);
   margin: 4px -4px;
 }
 
@@ -617,9 +608,9 @@ img.agy-model-logo {
   min-height: 26px;
   padding: 4px 8px;
   border-radius: 7px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 450;
-  line-height: 16px;
+  line-height: 18px;
   gap: 6px;
 }
 
@@ -627,9 +618,9 @@ img.agy-model-logo {
 .agy-effort-flyout.csg-modelpop-live .csg-model-row-label,
 .csg-modelpop-live .csg-model-row-effort,
 .agy-effort-flyout.csg-modelpop-live .csg-model-row-effort {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 450;
-  line-height: 16px;
+  line-height: 18px;
 }
 
 .csg-modelpop-live .csg-family-icon,
@@ -664,11 +655,12 @@ img.agy-model-logo {
 
 .agy-effort-flyout {
   position: fixed;
+  width: max-content;
   min-width: 160px;
-  max-width: min(280px, calc(100vw - 24px));
+  max-width: min(260px, calc(100vw - 24px));
   max-height: calc(100vh - 96px);
   padding: 4px;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 1px solid var(--border, rgba(255, 255, 255, 0.086));
   background-color: var(--popover, var(--card, #131317));
   backdrop-filter: none;
@@ -678,32 +670,34 @@ img.agy-model-logo {
               rgba(0, 0, 0, 0.275) 0px 3px 10px -2px;
   overflow-y: auto;
   scrollbar-width: none;
-  z-index: 2147482010;
+  z-index: 2147482100;
 }
 
 .agy-effort-flyout[data-side="right"]::before {
   content: "";
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: -8px;
+  bottom: -8px;
   left: -12px;
   width: 16px;
+  pointer-events: auto;
 }
 
 .agy-effort-flyout[data-side="left"]::before {
   content: "";
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: -8px;
+  bottom: -8px;
   right: -12px;
   width: 16px;
+  pointer-events: auto;
 }
 
 .csg-usage-flyout {
   min-width: 256px;
   max-width: min(320px, calc(100vw - 24px));
-  max-height: min(360px, calc(100vh - 120px)) !important;
-  overflow-y: auto !important;
+  max-height: min(360px, calc(100vh - 120px));
+  overflow-y: auto;
   overscroll-behavior: contain;
 }
 

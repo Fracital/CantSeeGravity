@@ -28,6 +28,7 @@ export const NO_STORE_HEADERS = Object.freeze({
 
 const SECRET_KEY_RE = /(token|secret|cookie|password|passwd|api[_-]?key|csrf|sync[_-]?words?|oauth|credential|private[_-]?key|session[_-]?id|^authorization$)/i;
 const PRIVATE_PATH_INLINE_RE = /(?:file:\/\/)?\/(?:home|Users|root)\/[^\s"'`<>)}\]]+/g;
+const SECRET_VALUE_INLINE_RE = /\b(?:Bearer\s+[A-Za-z0-9._~+/=-]{16,}|ya29\.[A-Za-z0-9._-]{16,}|AIza[0-9A-Za-z_-]{20,}|sk-ant-[A-Za-z0-9_-]{16,}|sk-[A-Za-z0-9_-]{20,}|gh[po]_[A-Za-z0-9]{20,}|csgdt_[A-Za-z0-9._-]{12,})/g;
 
 export function escapeHtml(str) {
   return String(str ?? "")
@@ -41,7 +42,9 @@ export function escapeHtml(str) {
 export function sanitizeSsrValue(val) {
   if (val === null || val === undefined) return val;
   if (typeof val === "string") {
-    return val.replace(PRIVATE_PATH_INLINE_RE, "[redacted-path]");
+    return val
+      .replace(PRIVATE_PATH_INLINE_RE, "[redacted-path]")
+      .replace(SECRET_VALUE_INLINE_RE, "[redacted-token]");
   }
   if (Array.isArray(val)) return val.map(sanitizeSsrValue);
   if (typeof val === "object") {
@@ -95,10 +98,7 @@ function getSsrHmacKey() {
         }
       } catch {}
     }
-    try {
-      fs.writeFileSync(SSR_HMAC_KEY_PATH, fresh, { mode: 0o600 });
-      fs.chmodSync(SSR_HMAC_KEY_PATH, 0o600);
-    } catch {}
+    /* Fail closed on disk: do not fall back to non-exclusive writeFileSync (symlink risk). Keep ephemeral key in memory. */
     cachedSsrHmacKey = fresh;
     return cachedSsrHmacKey;
   }
@@ -174,22 +174,13 @@ export async function verifyRequestAuth(reqOrHeaders, verifyBaseUrl = process.en
 export function isRequestAuthenticated(reqOrHeaders) {
   if (!reqOrHeaders) return false;
   let cookie = "";
-  let auth = "";
   if (typeof reqOrHeaders.get === "function") {
     cookie = reqOrHeaders.get("cookie") || "";
-    auth = reqOrHeaders.get("authorization") || "";
   } else {
     const h = reqOrHeaders.headers || reqOrHeaders;
     cookie = String(h.cookie || h.Cookie || "");
-    auth = String(h.authorization || h.Authorization || "");
   }
-  if (/\b(csg_session|csg_device_trust|__Host-csg_session)=[A-Za-z0-9._-]{16,}/.test(cookie)) {
-    return true;
-  }
-  if (/^Bearer\s+[A-Za-z0-9._-]{16,}$/i.test(auth.trim())) {
-    return true;
-  }
-  return false;
+  return cookie ? verifySsrSessionCookie(cookie) : false;
 }
 
 export function parseLastConvCookie(reqOrHeaders) {
@@ -239,6 +230,22 @@ export function formatRelativeAge(raw) {
   return `${Math.floor(diffSec / 86400)}d`;
 }
 
+export function formatRelativeTime(raw, nowMs = Date.now()) {
+  const ms = parseTimestampMs(raw);
+  if (!ms) return "";
+  const diffSec = Math.max(0, Math.floor((nowMs - ms) / 1000));
+  if (diffSec < 60) return "just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 30) return `${diffDay}d ago`;
+  const diffMo = Math.floor(diffDay / 30);
+  if (diffMo < 12) return `${diffMo}mo ago`;
+  return `${Math.floor(diffDay / 365)}y ago`;
+}
+
 async function fetchJsonFast(url, timeoutMs = 1200, fwdHeaders = null) {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), timeoutMs);
@@ -275,7 +282,7 @@ async function fetchActiveTurns(baseUrl, convId, limit = 60, timeoutMs = 1500, f
     const turns = [];
     let status = "idle";
     let lastSeq = 0;
-    for (const block of text.split(/\n\n+/)) {
+    for (const block of text.split(/\r?\n\r?\n+/)) {
       const evM = block.match(/^event:\s*(.+)$/m);
       const dtM = block.match(/^data:\s*(.+)$/m);
       if (!evM || !dtM) continue;
@@ -349,7 +356,12 @@ export function sortPinnedWithLilXanFirst(pinned) {
     if (isLilXanTab(p)) head.push(p);
     else rest.push({ p, ts: pinnedRecencyMs(p), idx: i });
   }
-  rest.sort((a, b) => (b.ts - a.ts) || (a.idx - b.idx));
+  rest.sort((a, b) => {
+    const diff = b.ts - a.ts;
+    if (diff !== 0) return diff;
+    const tCmp = String(a.p?.title || a.p?.name || "").localeCompare(String(b.p?.title || b.p?.name || ""));
+    return tCmp !== 0 ? tCmp : a.idx - b.idx;
+  });
   const sortedRest = rest.map((r) => r.p);
   return head.length ? [...head, ...sortedRest] : sortedRest;
 }
@@ -473,25 +485,40 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
     let activeChat = explicitNew
       ? { turns: [], steps: [], status: "idle", last_seq: 0, subagents_running: 0, focus: "" }
       : {
+          title: String(snap.title || snap.name || ""),
+          project: String(snap.project || snap.project_name || snap.repo || ""),
+          project_id: String(snap.project_id || ""),
           turns: Array.isArray(snap.turns) ? snap.turns : [],
           steps: Array.isArray(snap.steps) ? snap.steps : [],
           status: String(snap.status || (snap.is_running ? "running" : "idle")),
           last_seq: Number(snap.last_seq || 0),
           subagents_running: Number(snap.subagents_running ?? snap.subagents?.running ?? 0),
           focus: String(snap.focus || snap.status_message || ""),
+          diff: snap.diff && typeof snap.diff === "object" ? snap.diff : null,
+          files_changed: snap.files_changed && typeof snap.files_changed === "object" ? snap.files_changed : null,
+          changed_files: Array.isArray(snap.changed_files) ? snap.changed_files : null,
         };
     if (!explicitNew && resolvedConvId && (resolvedConvId !== snapCid || activeChat.turns.length === 0)) {
-      const targetSnap = await fetchJsonFast(`${baseUrl}/api/thread/snapshot?id=${encodeURIComponent(resolvedConvId)}&limit=60`, 4500, fwdHeaders);
-      if (targetSnap && targetSnap.ok !== false && Array.isArray(targetSnap.turns) && targetSnap.turns.length > 0) {
-        activeChat = {
-          turns: targetSnap.turns,
-          steps: Array.isArray(targetSnap.steps) ? targetSnap.steps : [],
-          status: String(targetSnap.status || (targetSnap.is_running ? "running" : "idle")),
-          last_seq: Number(targetSnap.last_seq || 0),
-          subagents_running: Number(targetSnap.subagents_running ?? targetSnap.subagents?.running ?? 0),
-          focus: String(targetSnap.focus || targetSnap.status_message || ""),
-        };
-      } else {
+      if (resolvedConvId !== snapCid) {
+        const targetSnap = await fetchJsonFast(`${baseUrl}/api/thread/snapshot?id=${encodeURIComponent(resolvedConvId)}&limit=60`, 4500, fwdHeaders);
+        if (targetSnap && targetSnap.ok !== false && Array.isArray(targetSnap.turns) && targetSnap.turns.length > 0) {
+          activeChat = {
+            title: String(targetSnap.title || targetSnap.name || ""),
+            project: String(targetSnap.project || targetSnap.project_name || targetSnap.repo || ""),
+            project_id: String(targetSnap.project_id || ""),
+            turns: targetSnap.turns,
+            steps: Array.isArray(targetSnap.steps) ? targetSnap.steps : [],
+            status: String(targetSnap.status || (targetSnap.is_running ? "running" : "idle")),
+            last_seq: Number(targetSnap.last_seq || 0),
+            subagents_running: Number(targetSnap.subagents_running ?? targetSnap.subagents?.running ?? 0),
+            focus: String(targetSnap.focus || targetSnap.status_message || ""),
+            diff: targetSnap.diff && typeof targetSnap.diff === "object" ? targetSnap.diff : null,
+            files_changed: targetSnap.files_changed && typeof targetSnap.files_changed === "object" ? targetSnap.files_changed : null,
+            changed_files: Array.isArray(targetSnap.changed_files) ? targetSnap.changed_files : null,
+          };
+        }
+      }
+      if (activeChat.turns.length === 0) {
         const fetched = await fetchActiveTurns(baseUrl, resolvedConvId, 60, 4500, fwdHeaders);
         if (fetched && Array.isArray(fetched.turns) && fetched.turns.length > 0) {
           activeChat = { ...activeChat, ...fetched };
@@ -594,13 +621,15 @@ export function renderPinnedTabsHtml(pinned, activeConvId = "") {
       const rawId = String(p.conversation_id || p.id || "").trim();
       const id = escapeHtml(rawId);
       const title = escapeHtml(p.title || rawId || "Chat");
-      const age = escapeHtml(formatRelativeAge(p.last_user_view_time || p.updated_at || p.last_modified_time));
+      const rawTs = p.last_user_view_time || p.updated_at || p.last_modified_time;
+      const tsMs = parseTimestampMs(rawTs);
+      const age = escapeHtml(formatRelativeAge(rawTs));
       const isActive = activeConvId && rawId === activeConvId ? "1" : "0";
       const isRunning = Boolean(p.is_running === true || p.status === "running" || /running/i.test(String(p.status || "")));
       const statusHtml = isRunning
         ? workingSvg
         : age
-          ? `<span class="agy-tab-age" data-screenshot-volatile="true">${age}</span>`
+          ? `<span class="agy-tab-age" data-screenshot-volatile="true"${tsMs ? ` data-csg-ts="${tsMs}"` : ""}>${age}</span>`
           : "";
       return (
         `<div id="pinned-tab-${id}" class="agy-tab" role="tab" tabindex="0" data-tab-id="pinned-tab-${id}" ` +
@@ -618,14 +647,14 @@ export function renderPinnedTabsHtml(pinned, activeConvId = "") {
 export function renderProjectsHtml(projects) {
   if (!Array.isArray(projects) || projects.length === 0) return "";
   const folderSvg =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 opacity-75"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>';
+    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-75"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640v400q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H447l-80-80H160v480Zm0 0v-480 480Z"/></svg>';
   return projects
     .map((p) => {
       const name = escapeHtml(p.name || p.id || "");
       return (
         `<div data-testid="project-row-sidebar" data-project-name="${name}" data-ssr="1" ` +
         `class="relative w-full select-none cursor-pointer flex flex-row justify-between rounded-[7px] agy-sidebar-row group px-2 py-1.5 items-center hover:bg-sidebar-muted">` +
-        `<div class="relative flex gap-2 grow min-w-0 items-center">${folderSvg}<span class="truncate text-[14px] font-[350]">${name}</span></div>` +
+        `<div class="relative flex gap-2 grow min-w-0 items-center text-secondary-foreground group-hover:text-foreground">${folderSvg}<span class="truncate inline-block text-left">${name}</span></div>` +
         `</div>`
       );
     })
@@ -655,13 +684,17 @@ export function renderConversationsHtml(conversations, activeConvId = "") {
       const id = escapeHtml(c.id || "");
       const title = escapeHtml(c.title || c.id || "Conversation");
       const age = escapeHtml(formatRelativeAge(c.updated_at || c.last_modified_time || c.last_user_view_time));
-      const activeCls = activeConvId && c.id === activeConvId ? " bg-sidebar-muted" : "";
+      const isSelected = Boolean(activeConvId && c.id === activeConvId);
+      const activeCls = isSelected ? " bg-sidebar-muted" : "";
       return (
-        `<div data-testid="conversation-row-sidebar" data-conv-id="${id}" data-ssr="1" ` +
+        `<div data-testid="conversation-row-sidebar" data-cascade-id="${id}" data-conv-id="${id}" data-selected="${isSelected ? "true" : "false"}" data-ssr="1" ` +
         `class="relative w-full select-none cursor-pointer flex flex-row justify-between rounded-[7px] agy-sidebar-row group px-2 py-1.5 items-center hover:bg-sidebar-muted${activeCls}">` +
-        `<div class="relative flex gap-2 grow min-w-0 items-center"><span class="truncate text-[14px] font-[350]">${title}</span></div>` +
+        `<a href="/c/${id}" draggable="false" aria-label="${title}" class="agy-button agy-button-custom absolute inset-0 no-underline rounded-[inherit]"></a>` +
+        `<div class="flex flex-col items-start min-w-0 transition-opacity w-full text-secondary-foreground group-hover:text-foreground">` +
+        `<div class="flex items-center gap-1.5 min-w-0 w-full"><span class="truncate inline-block text-left w-full">${title}</span></div>` +
+        `</div>` +
         (age
-          ? `<div class="relative flex items-center shrink-0 ml-2 text-[11px] text-muted-foreground">${age}</div>`
+          ? `<div class="agy-row-status items-center gap-1.5 flex group-hover:opacity-0 shrink-0 ml-2"><span data-screenshot-volatile="true" class="text-sm text-foreground opacity-60 min-w-4 shrink-0 text-right tabular-nums">${age}</span></div>`
           : "") +
         `</div>`
       );
@@ -698,6 +731,33 @@ const STICKER_FILES = Object.freeze([
   "file_4486159.gif", "file_4486161.gif", "file_4486160.gif",
 ]);
 
+const SSR_CHAT_BUBBLE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0"><path d="M240-400h320v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Zm126-240h594v-480H160v525l46-45Zm-46 0v-480 480Z"/></svg>';
+const SSR_SIDECAR_DASHBOARD_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0"><path d="M520-600v-240h320v240H520ZM120-440v-400h320v400H120Zm400 320v-400h320v400H520Zm-400 0v-240h320v240H120Zm80-400h160v-240H200v240Zm400 320h160v-240H600v240Zm0-480h160v-80H600v80ZM200-200h160v-80H200v80Z"/></svg>';
+const SSR_SIDECAR_EXTENSION_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0"><path d="M360-120H200q-33 0-56.5-23.5T120-200v-160q48 0 84-30t36-70q0-40-36-70t-84-30v-160q0-33 23.5-56.5T200-800h160q0-48 30-84t70-36q40 0 70 36t30 84h160q33 0 56.5 23.5T800-720v160q48 0 84 30t36 70q0-40-36 70t-84 30v160q0 33-23.5 56.5T720-120H560q0-48-30-84t-70-36q-40 0-70 36t-30 84Z"/></svg>';
+const SSR_SWARM_BOARD_ICON_URI =
+  "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MDAiIGhlaWdodD0iNjAwIiB2aWV3Qm94PSI0IDMuNSAyMCAyMCIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48dGl0bGU+c3dhcm08L3RpdGxlPjxyZWN0IHg9IjkiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTAiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTEiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTIiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNWM0YTNkIi8+PHJlY3QgeD0iMTMiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNWM0YTNkIi8+PHJlY3QgeD0iMTQiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTUiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSJyZ2JhKDE0MCwxNjAsMTkyLDAuOSkiLz48cmVjdCB4PSIxNiIgeT0iMTAiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9InJnYmEoMTQwLDE2MCwxOTIsMC45KSIvPjxyZWN0IHg9IjciIHk9IjExIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iOCIgeT0iMTEiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSI5IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZlZjVjZCIvPjxyZWN0IHg9IjEwIiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZlZjVjZCIvPjxyZWN0IHg9IjExIiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZlZjVjZCIvPjxyZWN0IHg9IjEyIiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzVjNGEzZCIvPjxyZWN0IHg9IjEzIiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzVjNGEzZCIvPjxyZWN0IHg9IjE0IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2Y4ZTA4MSIvPjxyZWN0IHg9IjE1IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjE2IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzM5MjQyMyIvPjxyZWN0IHg9IjE3IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzM5MjQyMyIvPjxyZWN0IHg9IjE4IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjYiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iNyIgeT0iMTIiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSI4IiB5PSIxMiIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2Y4ZTA4MSIvPjxyZWN0IHg9IjkiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZmVmNWNkIi8+PHJlY3QgeD0iMTAiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTEiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTIiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNWM0YTNkIi8+PHJlY3QgeD0iMTMiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNWM0YTNkIi8+PHJlY3QgeD0iMTQiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTUiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTYiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMzkyNDIzIi8+PHJlY3QgeD0iMTciIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMzkyNDIzIi8+PHJlY3QgeD0iMTgiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTkiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iNiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSI3IiB5PSIxMyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2Y4ZTA4MSIvPjxyZWN0IHg9IjgiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjRkZGRkZGIi8+PHJlY3QgeD0iOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxMCIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSIxMSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSIxMiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSIxMyIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxNCIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxNSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxNiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxNyIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxOCIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI2IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjciIHk9IjE0IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iOCIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSI5IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjEwIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjExIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjEzIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzM5MjQyMyIvPjxyZWN0IHg9IjE0IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjE1IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjE2IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzM5MjQyMyIvPjxyZWN0IHg9IjE3IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE5IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjYiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSJyZ2JhKDI1NSwxMjgsMTUwLDAuMzUpIi8+PHJlY3QgeD0iNyIgeT0iMTUiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9InJnYmEoMjU1LDEyOCwxNTAsMC41NSkiLz48cmVjdCB4PSI4IiB5PSIxNSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjkiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTAiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTEiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTIiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTMiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMzkyNDIzIi8+PHJlY3QgeD0iMTQiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTUiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTYiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMjIxMTE2Ii8+PHJlY3QgeD0iMTciIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMjIxMTE2Ii8+PHJlY3QgeD0iMTgiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iMTkiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iNiIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI3IiB5PSIxNiIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjgiIHk9IjE2IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iOSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxMCIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxMSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxMiIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxMyIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxNCIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxNSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxNiIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxNyIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxOCIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxOSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI3IiB5PSIxNyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjgiIHk9IjE3IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iOSIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxMCIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxMSIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxMiIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxMyIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxNCIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxNSIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxNiIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxNyIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxOCIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI5IiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjEwIiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjExIiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjEyIiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjEzIiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjE0IiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE1IiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE2IiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjkiIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNFNDU2NkEiLz48cmVjdCB4PSIxMCIgeT0iOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI0Y3Q0U1QiIvPjxyZWN0IHg9IjExIiB5PSI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjQzk4QTJCIi8+PHJlY3QgeD0iMTIiIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIxMyIgeT0iOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE0IiB5PSI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iMTUiIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIxNiIgeT0iOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0icmdiYSgxNDAsMTYwLDE5MiwwLjkpIi8+PHJlY3QgeD0iNyIgeT0iMTAiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI4IiB5PSIxMCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE3IiB5PSIxMCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0icmdiYSgxNDAsMTYwLDE5MiwwLjkpIi8+PHJlY3QgeD0iMTgiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSJyZ2JhKDE0MCwxNjAsMTkyLDAuOSkiLz48cmVjdCB4PSI2IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE5IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjUiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iMjAiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNDUxYzFlIi8+PHJlY3QgeD0iNSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIyMCIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSI1IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjIwIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjUiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNDUxYzFlIi8+PHJlY3QgeD0iMjAiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNDUxYzFlIi8+PHJlY3QgeD0iNSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIyMCIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSI2IiB5PSIxNyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE5IiB5PSIxNyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjciIHk9IjE4IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNDUxYzFlIi8+PHJlY3QgeD0iOCIgeT0iMTgiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIxNyIgeT0iMTgiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIxOCIgeT0iMTgiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSI5IiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjEwIiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjExIiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjEyIiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjEzIiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE0IiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE1IiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE2IiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjIxIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjIyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjciIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNDOThBMkIiLz48cmVjdCB4PSI4IiB5PSI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjRjdDRTVCIi8+PHJlY3QgeD0iNyIgeT0iOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI0ZGRTlBNiIvPjxyZWN0IHg9IjkiIHk9IjgiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNGRkU5QTYiLz48cmVjdCB4PSIxMSIgeT0iOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI0ZGRTlBNiIvPjxyZWN0IHg9IjkiIHk9IjciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNGRkU5QTYiLz48cmVjdCB4PSIxNyIgeT0iOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0icmdiYSgxNDAsMTYwLDE5MiwwLjkpIi8+PHJlY3QgeD0iMTgiIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9InJnYmEoMTQwLDE2MCwxOTIsMC45KSIvPjxyZWN0IHg9IjE5IiB5PSI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSJyZ2JhKDE0MCwxNjAsMTkyLDAuOSkiLz48cmVjdCB4PSIxOSIgeT0iMTAiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9InJnYmEoMTQwLDE2MCwxOTIsMC45KSIvPjxyZWN0IHg9IjIwIiB5PSIxMCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0icmdiYSgxNDAsMTYwLDE5MiwwLjkpIi8+PC9zdmc+Cg==";
+const SSR_SIDECAR_SWARM_HTML =
+  `<span class="flex w-3.5 h-3.5"><img src="${SSR_SWARM_BOARD_ICON_URI}" alt="" class="w-full h-full rounded-sm object-contain" /></span>`;
+const SSR_DIFFERENCE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 opacity-70"><path d="M500-520h80v-80h80v-80h-80v-80h-80v80h-80v80h80v80Zm-80 160h240v-80H420v80ZM320-200q-33 0-56.5-23.5T240-280v-560q0-33 23.5-56.5T320-920h280l240 240v400q0 33-23.5 56.5T760-200H320Zm0-80h440v-360L560-840H320v560ZM160-40q-33 0-56.5-23.5T80-120v-560h80v560h440v80H160Zm160-240v-560 560Z"></path></svg>';
+
+function renderSsrStickerHtml(index) {
+  const n = Number(index);
+  if (!Number.isInteger(n) || n < 0 || n >= STICKER_FILES.length) return "";
+  const fileName = STICKER_FILES[n];
+  return (
+    `<span class="csg-sticker-card block my-1.5" data-sticker-index="${n}">` +
+    `<img class="csg-sticker-img block" data-agy-sticker="1" src="/api/stickers/${fileName}" alt="Sticker ${n}" decoding="async" />` +
+    `<span class="csg-sticker-pill hidden"><span class="csg-sticker-gif-tag">GIF</span><span>Sticker ${n}</span></span>` +
+    `</span>`
+  );
+}
+
+const SSR_STICKER_LINE_RE = /^\s*(?:\[sticker:(\d{1,2})\]|<sticker(?:\s+[^>]*(?:id|index)="(\d{1,2})"[^>]*|:(\d{1,2}))\s*\/?>)\s*$/i;
+
 function renderSsrInlineMarkdown(raw) {
   let out = escapeHtml(String(raw || ""));
   const htmlSlots = [];
@@ -710,37 +770,74 @@ function renderSsrInlineMarkdown(raw) {
   out = out.replace(/(`+)([^`]+?)\1/g, (_, _ticks, inner) =>
     stashHtml(`<code class="csg-inline-code">${inner.trim()}</code>`)
   );
-  /* Protect sticker HTML elements before emphasis passes */
+  /* Protect sticker HTML elements before emphasis passes (block layout, zero line-height inflation) */
   out = out.replace(/\[sticker:(\d{1,2})\]/g, (_, numStr) => {
-    const n = Number(numStr);
-    if (!Number.isInteger(n) || n < 0 || n >= STICKER_FILES.length) return "";
-    const fileName = STICKER_FILES[n];
-    return stashHtml(
-      `<span class="csg-sticker-card" data-sticker-index="${n}">` +
-      `<img class="csg-sticker-img" src="https://cantseegravity.env.int.eli.gift/api/stickers/${fileName}" alt="Sticker ${n}" decoding="async" />` +
-      `</span>`
-    );
+    const html = renderSsrStickerHtml(numStr);
+    return html ? stashHtml(html) : "";
   });
-  /* Protect constructed anchor elements before emphasis passes so hrefs are never corrupted */
-  out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, rawHref) => {
-    const decodedHref = rawHref.replace(/&amp;/g, "&");
-    const safeHref = sanitizeSsrHref(decodedHref);
+  out = out.replace(/&lt;sticker(?:\s+[^&]*?(?:id|index)=&quot;(\d{1,2})&quot;[^&]*?|:(\d{1,2}))\s*\/?&gt;/gi, (_, id1, id2) => {
+    const numStr = id1 !== undefined ? id1 : id2;
+    const html = renderSsrStickerHtml(numStr);
+    return html ? stashHtml(html) : "";
+  });
+  out = out.replace(/&lt;\/?sticker\b[^&]*?&gt;/gi, "");
+  /* Protect constructed pill/anchor elements before emphasis passes so hrefs are never corrupted */
+  out = out.replace(/(!?)\[([^\]]+)\]\((?:&lt;)?([^)\r\n<>]+?)(?:&gt;)?\)/g, (_, bang, label, rawHref) => {
+    const decodedHref = rawHref.replace(/&amp;/g, "&").trim();
     const formattedLabel = applySsrInlineEmphasis(label);
+    if (decodedHref === "[redacted-path]") {
+      return stashHtml(
+        `<span class="csg-file-link csg-file-link-redacted" title="Local path redacted">${formattedLabel}</span>`
+      );
+    }
+    const safeHref = sanitizeSsrHref(decodedHref);
+    if (bang === "!") {
+      return formattedLabel;
+    }
     if (!safeHref) return formattedLabel;
     if (/^sidecar:\/\//i.test(decodedHref)) {
-      return stashHtml(`<a class="csg-sidecar-link" href="${safeHref}" data-sidecar-url="${safeHref}">${formattedLabel}</a>`);
+      const target = decodedHref.replace(/^sidecar:\/\//i, "").toLowerCase();
+      const isSwarm = target.startsWith("swarm");
+      const isDashboard = target.startsWith("dashboard");
+      if (isDashboard) {
+        return stashHtml(
+          `<button type="button" class="csg-sidecar-dashboard-pill select-none inline-flex items-center align-baseline text-sm font-medium inline-pill gap-1 rounded-full border border-border px-2 py-0.5 text-foreground cursor-pointer hover:bg-secondary transition-[background-color,opacity]" ` +
+          `title="Dashboard" data-quotable-inline="true" data-sidecar-uri="${safeHref}">` +
+          `<span class="inline-flex self-center shrink-0 items-center justify-center">${SSR_SIDECAR_DASHBOARD_SVG}</span>` +
+          `<span class="break-all leading-tight text-left">${formattedLabel}</span>` +
+          `</button>`
+        );
+      }
+      const iconHtml = isSwarm ? SSR_SIDECAR_SWARM_HTML : SSR_SIDECAR_EXTENSION_SVG;
+      const titleStr = isSwarm ? "Swarm" : "Sidecar";
+      const tidAttr = isSwarm ? ' data-testid="remote-swarm-board-pill"' : "";
+      return stashHtml(
+        `<button type="button" class="select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-0.5 rounded-md p-0.5 text-link cursor-pointer hover:bg-secondary data-[popup-open]:bg-secondary transition-[background-color,opacity] bg-transparent border-0" ` +
+        `style="color: var(--agy-theme-link, #d8716c); background: transparent; border: 0;" ` +
+        `title="${titleStr}"${tidAttr} data-quotable-inline="true" data-sidecar-uri="${safeHref}">` +
+        `<span class="inline-flex self-center shrink-0 items-center justify-center">${iconHtml}</span>` +
+        `<span class="break-all leading-tight text-left">${formattedLabel}</span>` +
+        `</button>`
+      );
     }
     if (/^file:\/\//i.test(decodedHref)) {
-      return stashHtml(`<a class="csg-file-link" href="${safeHref}" data-file-url="${safeHref}">${formattedLabel}</a>`);
+      return stashHtml(`<a class="csg-file-link" href="${safeHref}" data-file-uri="${safeHref}" data-file-url="${safeHref}" title="${safeHref}">${formattedLabel}</a>`);
     }
     if (/^conversation:\/\//i.test(decodedHref)) {
-      return stashHtml(`<a class="csg-conv-link" href="${safeHref}" data-conv-url="${safeHref}">${formattedLabel}</a>`);
+      const convId = escapeHtml(decodedHref.replace(/^conversation:\/\//i, ""));
+      return stashHtml(
+        `<button type="button" class="select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-0.5 rounded-md p-0.5 text-link cursor-pointer hover:bg-secondary data-[popup-open]:bg-secondary transition-[background-color,opacity] bg-transparent border-0" ` +
+        `data-quotable-inline="true" data-conversation-id="${convId}">` +
+        `<span class="inline-flex self-center shrink-0 items-center justify-center">${SSR_CHAT_BUBBLE_SVG}</span>` +
+        `<span class="break-all leading-tight text-left">${formattedLabel}</span>` +
+        `</button>`
+      );
     }
     return stashHtml(`<a class="csg-md-link" href="${safeHref}" target="_blank" rel="noopener noreferrer">${formattedLabel}</a>`);
   });
   /* Run bold/italic/strikethrough on remaining plain text only */
   out = applySsrInlineEmphasis(out);
-  /* Restore protected HTML elements (code, sticker img, anchors) */
+  /* Restore protected HTML elements (code, sticker img, pill buttons, anchors) */
   out = out.replace(/\x00SLOT(\d+)\x00/g, (_, idx) => htmlSlots[Number(idx)] || "");
   /* Resolve any nested inline code placeholders inside link labels */
   out = out.replace(/\x00SLOT(\d+)\x00/g, (_, idx) => htmlSlots[Number(idx)] || "");
@@ -788,10 +885,10 @@ export function renderSsrMarkdown(rawText) {
       }
       if (i < lines.length) i++;
       blocks.push(
-        `<div class="csg-codeblock md-code-surface">` +
+        `<div dir="ltr" class="csg-codeblock md-code-surface relative whitespace-pre-wrap word-break-all my-2 rounded-xl bg-muted border">` +
         `<div class="csg-codeblock-header"><span class="csg-code-lang">${lang}</span>` +
         `<button type="button" class="csg-code-copy" data-csg-action="chat.code.copy" aria-label="Copy" title="Copy">${SSR_COPY_SVG}</button></div>` +
-        `<pre class="csg-code-pre" style="white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;"><code>${escapeHtml(codeLines.join("\n"))}</code></pre>` +
+        `<div class="p-3"><pre class="csg-code-pre m-0 whitespace-pre-wrap break-words"><code>${escapeHtml(codeLines.join("\n"))}</code></pre></div>` +
         `</div>`
       );
       continue;
@@ -912,6 +1009,16 @@ export function renderSsrMarkdown(rawText) {
       continue;
     }
 
+    /* Standalone sticker line: render as block element outside <p> so line-height never inflates */
+    const stickerLineM = line.match(SSR_STICKER_LINE_RE);
+    if (stickerLineM) {
+      const idx = stickerLineM[1] ?? stickerLineM[2] ?? stickerLineM[3];
+      const stickerHtml = renderSsrStickerHtml(idx);
+      if (stickerHtml) blocks.push(stickerHtml);
+      i++;
+      continue;
+    }
+
     /* Paragraph */
     const pLines = [];
     while (
@@ -922,7 +1029,9 @@ export function renderSsrMarkdown(rawText) {
       !/^\s*(?:---+|\*\*\*+|___+)\s*$/.test(lines[i]) &&
       !/^\s*>\s?/.test(lines[i]) &&
       !/^\s*[-*+]\s+/.test(lines[i]) &&
-      !/^\s*\d+\.\s+/.test(lines[i])
+      !/^\s*\d+\.\s+/.test(lines[i]) &&
+      !SSR_STICKER_LINE_RE.test(lines[i]) &&
+      !(lines[i].includes("|") && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(lines[i + 1]))
     ) {
       pLines.push(lines[i]);
       i++;
@@ -934,10 +1043,11 @@ export function renderSsrMarkdown(rawText) {
 }
 
 const SSR_CHEVRON_RIGHT_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-70"><path d="M517.85-480 354.92-642.92q-8.3-8.31-8.5-20.89-.19-12.57 8.5-21.27 8.7-8.69 21.08-8.69 12.38 0 21.08 8.69l179.77 179.77q5.61 5.62 7.92 11.85 2.31 6.23 2.31 13.46t-2.31 13.46q-2.31 6.23-7.92 11.85L397.08-274.92q-8.31 8.3-20.89 8.5-12.57.19-21.27-8.5-8.69-8.7-8.69-21.08 0-12.38 8.69-21.08L517.85-480Z"></path></svg>';
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 transition-all duration-200 text-muted-foreground group-hover:text-secondary-foreground"><path d="M517.85-480 354.92-642.92q-8.3-8.31-8.5-20.89-.19-12.57 8.5-21.27 8.7-8.69 21.08-8.69 12.38 0 21.08 8.69l179.77 179.77q5.61 5.62 7.92 11.85 2.31 6.23 2.31 13.46t-2.31 13.46q-2.31 6.23-7.92 11.85L397.08-274.92q-8.31 8.3-20.89 8.5-12.57.19-21.27-8.5-8.69-8.7-8.69-21.08 0-12.38 8.69-21.08L517.85-480Z"></path></svg>';
 
-const SSR_CI_FIREHOSE_RE = /(?:^|\n)\s*###\s*`Fracital\/|\|\s*Verdict\s*\|\s*Risk\s*\|\s*Safe to Ship\s*\||\[CI RED\]|\[CI GREEN\]/i;
+const SSR_CI_FIREHOSE_RE = /(?:^|\n)\s*(?:###\s*`Fracital\/|\|\s*Verdict\s*\|\s*Risk\s*\|\s*Safe to Ship\s*\||\[CI (?:RED|GREEN)\])/i;
 const SSR_SYSTEM_MSG_RE = /\[Cross-project message\]|\[board\]|<SYSTEM_MESSAGE>/i;
+const SSR_GENERIC_TITLE_RE = /^(?:ci\s+watchdog|ci\s+firehose|system|status|message|notification|agent\s+message|message\s+from\s+system)$/i;
 
 function buildConvTitleMap(state) {
   const map = new Map();
@@ -956,24 +1066,76 @@ function buildConvTitleMap(state) {
   return map;
 }
 
+function lookupSsrConvTitle(rawUuid, convTitleMap) {
+  const uuid = String(rawUuid || "").toLowerCase().replace(/-+$/, "");
+  if (!uuid || !convTitleMap || typeof convTitleMap.get !== "function") return "";
+  const exact = convTitleMap.get(uuid);
+  if (exact) return exact;
+  if (typeof convTitleMap.entries === "function") {
+    for (const [k, v] of convTitleMap.entries()) {
+      if (v && String(k).toLowerCase().startsWith(uuid)) return v;
+    }
+  }
+  return "";
+}
+
 function resolveSsrSenderUuidLabel(label, convTitleMap) {
   const s = String(label || "").trim();
   const m = s.match(/^(Message from\s+)([0-9a-f]{8}(?:-[0-9a-f-]{4,27})?)(?:\/[a-z0-9_-]+)?(?:\.{3})?$/i);
   if (!m) return s;
   const uuid = m[2].toLowerCase();
-  const resolved = convTitleMap && typeof convTitleMap.get === "function" ? convTitleMap.get(uuid) : "";
+  const resolved = lookupSsrConvTitle(uuid, convTitleMap);
   if (resolved) return `${m[1]}${resolved}`;
   return `${m[1]}${uuid.slice(0, 8)}`;
+}
+
+function extractSsrTriggerHeader(t, raw, convTitleMap) {
+  const explicit = [
+    t.trigger_title,
+    t.subagent_name,
+    t.sender_name,
+    t.sender_title,
+    t.agent_name,
+    t.header,
+  ]
+    .map((v) => String(v || "").trim())
+    .find((v) => v && !SSR_GENERIC_TITLE_RE.test(v));
+  if (explicit) return resolveSsrSenderUuidLabel(explicit, convTitleMap);
+
+  const rawText = String(raw || "");
+  const senderAttrM = rawText.match(/sender=([0-9a-f]{8}(?:-[0-9a-f-]{4,27})?|[a-zA-Z0-9._-]+)/i);
+  if (senderAttrM) {
+    const rawSender = senderAttrM[1].trim();
+    const resolved = lookupSsrConvTitle(rawSender, convTitleMap);
+    return `Message from ${resolved || (/^[0-9a-f-]{12,}$/i.test(rawSender) ? rawSender.slice(0, 8) : rawSender)}`;
+  }
+  const crossM = rawText.match(/\[Cross-project message\]\s*(?:from\s+)?([^\n:]+)/i);
+  if (crossM) {
+    return resolveSsrSenderUuidLabel(`Message from ${crossM[1].trim()}`, convTitleMap);
+  }
+  const subM = rawText.match(/(?:^|\n)\s*(Subagent\s+[^\n:]{1,64})/i);
+  if (subM) return subM[1].trim();
+  const repoM = rawText.match(/(?:^|\n)\s*###\s*`?(Fracital\/[^\s`]+)`?/i);
+  if (repoM) return repoM[1].trim();
+  return "";
 }
 
 function getSsrCollapsedLabel(t, raw, convTitleMap = null) {
   const role = String(t.role || "").toLowerCase();
   const kind = String(t.kind || "").toLowerCase();
+  const rawTitle = String(t.title || "").trim();
+  const specificTitle = rawTitle && !SSR_GENERIC_TITLE_RE.test(rawTitle) ? rawTitle : "";
   if (SSR_CI_FIREHOSE_RE.test(raw)) {
-    return resolveSsrSenderUuidLabel(String(t.title || "").trim() || "CI Firehose", convTitleMap);
+    return resolveSsrSenderUuidLabel(
+      specificTitle || extractSsrTriggerHeader(t, raw, convTitleMap) || rawTitle || "CI Firehose",
+      convTitleMap
+    );
   }
   if (SSR_SYSTEM_MSG_RE.test(raw) || role === "system" || kind === "system") {
-    return resolveSsrSenderUuidLabel(String(t.title || "").trim() || "Message from system", convTitleMap);
+    return resolveSsrSenderUuidLabel(
+      specificTitle || extractSsrTriggerHeader(t, raw, convTitleMap) || rawTitle || "Message from system",
+      convTitleMap
+    );
   }
   const isCollapsibleStatus =
     role === "status" ||
@@ -982,14 +1144,14 @@ function getSsrCollapsedLabel(t, raw, convTitleMap = null) {
     kind === "agent_message" ||
     t.collapsible === true;
   if (isCollapsibleStatus) {
-    const base = String(t.title || "").trim() || (kind === "agent_message" ? "Agent message" : "Status");
+    const base = specificTitle || extractSsrTriggerHeader(t, raw, convTitleMap) || rawTitle || (kind === "agent_message" ? "Agent message" : "Status");
     return resolveSsrSenderUuidLabel(base, convTitleMap);
   }
   return "";
 }
 
 const SSR_ACTION_BTN_CLS =
-  "agy-button agy-button-icon-sm inline-flex items-center justify-center h-6 w-6 rounded-md bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer border-0";
+  "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 rounded-md";
 
 const SSR_WORKED_BTN_CLS =
   "group flex items-center gap-1 text-left text-base px-2 min-h-8 py-1 rounded-lg tabular-nums select-none cursor-pointer w-full text-foreground hover:bg-muted transition-[opacity,background-color] bg-transparent border-0";
@@ -1032,31 +1194,31 @@ function formatSsrWorkedLabel(groupTurns) {
   return rem > 0 ? `Worked for ${mins}m ${rem}s` : `Worked for ${mins}m`;
 }
 
-const SSR_TOOL_ICON_TERMINAL =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 opacity-75"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H160v400Zm140-40-56-56 103-104-104-104 57-56 160 160-160 160Zm180 0v-80h240v80H480Z"/></svg>';
-const SSR_TOOL_ICON_FILE =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 opacity-75"><path d="M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z"/></svg>';
-const SSR_TOOL_ICON_EDIT =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 opacity-75"><path d="M200-200h57l391-391-57-57-391 391v57Zm-80 80v-170l528-527q12-11 26.5-17t30.5-6q16 0 31 6t26 18l55 56q12 11 17.5 26t5.5 30q0 16-5.5 30.5T817-647L290-120H120Z"/></svg>';
-const SSR_TOOL_ICON_SEARCH =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 opacity-75"><path d="M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z"/></svg>';
-const SSR_TOOL_ICON_SWARM =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 opacity-75"><path d="M240-400h320v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Z"/></svg>';
-
 function unquoteSsrArg(v) {
-  let s = String(v || "").trim();
-  if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) {
-    try {
-      const p = JSON.parse(s);
-      if (typeof p === "string") s = p.trim();
-    } catch {
+  if (v === null || v === undefined) return "";
+  let s = String(v).trim();
+  for (let pass = 0; pass < 4; pass++) {
+    const prev = s;
+    if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) {
+      try {
+        const p = JSON.parse(s);
+        if (typeof p === "string") {
+          s = p.trim();
+          continue;
+        }
+      } catch {}
       s = s.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, "\\").trim();
+    } else if (s.length >= 2 && s.startsWith("'") && s.endsWith("'")) {
+      s = s.slice(1, -1).replace(/\\'/g, "'").trim();
+    } else {
+      if (s.startsWith('\\"')) s = s.slice(2).trim();
+      if (s.endsWith('\\"')) s = s.slice(0, -2).trim();
+      while (s.startsWith('"')) s = s.slice(1).trim();
+      while (s.endsWith('"')) s = s.slice(0, -1).trim();
     }
-  } else {
-    if (s.endsWith('"')) s = s.slice(0, -1).trim();
-    if (s.startsWith('"')) s = s.slice(1).trim();
+    if (s === prev) break;
   }
-  return s;
+  return s.replace(/\\"/g, '"').replace(/^"+|"+$/g, "").trim();
 }
 
 function ssrFileExtBadge(basename) {
@@ -1136,7 +1298,7 @@ function formatSsrToolActionRowHtml(tc) {
     if (linkPath) {
       const href = linkPath.startsWith("file://") ? linkPath : `file://${linkPath}`;
       bodyHtml +=
-        `<a href="${escapeHtml(href)}" data-file-uri="${escapeHtml(href)}" class="csg-file-link inline-pill inline-flex items-center gap-1 rounded px-1 text-link no-underline hover:bg-secondary truncate min-w-0" style="text-decoration:none;color:var(--agy-theme-link,#d8716c);" title="${escapeHtml(linkPath)}">` +
+        `<a href="${escapeHtml(href)}" data-file-uri="${escapeHtml(href)}" class="csg-file-link inline-pill inline-flex items-center gap-1 rounded px-1 text-link no-underline hover:bg-secondary truncate min-w-0" title="${escapeHtml(linkPath)}">` +
         `<bdi class="context-scope-mention truncate">${escapeHtml(detail)}</bdi></a>`;
     } else {
       bodyHtml += `<span class="truncate min-w-0 opacity-85">${escapeHtml(detail)}</span>`;
@@ -1151,13 +1313,13 @@ function renderSsrCollapsibleRow(label, bodyHtml, stepIndex, extraAttrs = "", tu
   const resolvedSeq = Number(turnSeq || stepIndex) || 0;
   const inner = bodyHtml || `<div class="text-xs text-muted-foreground px-2 py-1">${safeLabel}</div>`;
   return (
-    `<div class="relative w-full" data-step-index="${Number(stepIndex) || 0}" data-turn-seq="${resolvedSeq}" data-ssr="1"${extraAttrs}>` +
-    `<button type="button" class="${SSR_WORKED_BTN_CLS}" data-testid="worked-for-collapsible" data-ssr-collapsible-btn="1" aria-expanded="false" data-state="closed">` +
+    `<div class="relative" data-step-index="${Number(stepIndex) || 0}" data-turn-seq="${resolvedSeq}" data-ssr="1"${extraAttrs}>` +
+    `<button type="button" class="${SSR_WORKED_BTN_CLS}" data-testid="worked-for-collapsible" data-ssr-collapsible-btn="1" aria-expanded="false">` +
     `<span class="text-muted-foreground truncate min-w-0">${safeLabel}</span>` +
-    `<span class="inline-flex shrink-0 items-center">${SSR_CHEVRON_RIGHT_SVG}</span>` +
+    `${SSR_CHEVRON_RIGHT_SVG}` +
     `</button>` +
-    `<div class="csg-collapsible-body overflow-y-auto outline-none rounded pl-3 csg-worked-for-panel" data-open="false" hidden>` +
-    `<div class="csg-collapsible-inner csg-worked-for-drawer flex flex-col gap-0.5">${inner}</div>` +
+    `<div class="overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-ring rounded bleed-contain pl-3 pt-0.5 csg-collapsible-body" data-open="false" hidden>` +
+    `<div class="flex flex-col gap-0.5">${inner}</div>` +
     `</div>` +
     `</div>`
   );
@@ -1211,10 +1373,106 @@ function renderSsrStepsChecklistHtml(steps) {
   return `<div data-testid="steps-checklist-card" class="csg-steps-checklist-card">${rows.join("")}</div>`;
 }
 
-export function renderActiveChatHtml(activeChat, convTitleMap = null) {
+function extractSsrDiffPayload(obj) {
+  if (!obj || typeof obj !== "object") return null;
+  if (obj.diff && typeof obj.diff === "object") return obj.diff;
+  if (obj.files_changed && typeof obj.files_changed === "object") return obj.files_changed;
+  if (Array.isArray(obj.changed_files) && obj.changed_files.length > 0) {
+    return { file_count: obj.changed_files.length, files: obj.changed_files };
+  }
+  return null;
+}
+
+function renderSsrChangedFilesCardHtml(diffObj) {
+  if (!diffObj || typeof diffObj !== "object") return "";
+  const rev = diffObj.review && typeof diffObj.review === "object" ? diffObj.review : null;
+  const files = Array.isArray(diffObj.files)
+    ? diffObj.files
+    : (Array.isArray(diffObj.changed_files)
+      ? diffObj.changed_files
+      : (rev && Array.isArray(rev.files)
+        ? rev.files
+        : (rev && Array.isArray(rev.changed_files) ? rev.changed_files : [])));
+  const fileCount = Number(
+    diffObj.file_count ??
+    diffObj.changed_files_count ??
+    diffObj.count ??
+    rev?.files_changed ??
+    rev?.file_count ??
+    files.length
+  ) || 0;
+  if (fileCount <= 0) return "";
+  const totalAdditions = Number(
+    diffObj.total_additions ??
+    diffObj.review_added ??
+    diffObj.added ??
+    diffObj.additions ??
+    rev?.added ??
+    rev?.additions ??
+    files.reduce((acc, f) => acc + (Number(f?.additions) || 0), 0)
+  ) || 0;
+  const totalDeletions = Number(
+    diffObj.total_deletions ??
+    diffObj.review_removed ??
+    diffObj.removed ??
+    diffObj.deletions ??
+    rev?.removed ??
+    rev?.deletions ??
+    files.reduce((acc, f) => acc + (Number(f?.deletions) || 0), 0)
+  ) || 0;
+  const label = `${fileCount} ${fileCount === 1 ? "file" : "files"} changed`;
+  return (
+    `<div data-testid="changed-files-card" class="flex flex-col w-full select-none" data-ssr="1">` +
+    `<div data-testid="changed-files-card-header" class="flex flex-wrap items-center justify-between pl-3 p-2 border files-changed-header gap-1 transition-colors duration-200 cursor-pointer hover:bg-muted active:bg-secondary/80 rounded-xl">` +
+    `<div class="flex items-center gap-1.5 overflow-hidden">` +
+    `<span class="text-secondary-foreground truncate">${escapeHtml(label)}</span>` +
+    `<div class="flex items-center gap-0.5">` +
+    `<span class="text-green-500">+${totalAdditions}</span>` +
+    `<span class="text-red-500">-${totalDeletions}</span>` +
+    `</div>` +
+    `${SSR_CHEVRON_RIGHT_SVG}` +
+    `</div>` +
+    `<button type="button" data-testid="changed-files-card-review" class="shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded-md cursor-pointer select-none border bg-muted hover:bg-secondary transition-colors text-secondary-foreground hover:text-foreground review-button">` +
+    `${SSR_DIFFERENCE_SVG}<span>Review</span>` +
+    `</button>` +
+    `</div>` +
+    `</div>`
+  );
+}
+
+function buildSsrActionBarHtml(rawTimestamp) {
+  const epochMs = parseTimestampMs(rawTimestamp);
+  const relAge = rawTimestamp ? formatRelativeTime(rawTimestamp) : "";
+  const ageHtml = relAge
+    ? `<span data-screenshot-volatile="true" class="text-sm text-muted-foreground select-none px-1 whitespace-nowrap"${
+        epochMs ? ` data-csg-ts="${epochMs}" title="${escapeHtml(new Date(epochMs).toISOString())}"` : ` title="${escapeHtml(String(rawTimestamp))}"`
+      }>${escapeHtml(relAge)}</span>`
+    : "";
+  return (
+    `<div class="flex flex-col px-2" data-testid="cascade-system-message-toolbar" data-ssr="1">` +
+    `<div class="-mx-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 pt-3">` +
+    `<div class="flex shrink-0 items-center">` +
+    `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.copy" aria-label="Copy" title="Copy">${SSR_COPY_SVG}</button>` +
+    `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.fork" aria-label="Fork Conversation" title="Fork Conversation">${SSR_FORK_SVG}</button>` +
+    `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.thumb_up" aria-label="Good response" title="Good response">${SSR_THUMB_UP_SVG}</button>` +
+    `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.thumb_down" aria-label="Bad response" title="Bad response">${SSR_THUMB_DOWN_SVG}</button>` +
+    `</div>${ageHtml}</div></div>`
+  );
+}
+
+export function renderActiveChatHtml(activeChat, convTitleMap = null, activeConvId = "") {
   if (!activeChat || !Array.isArray(activeChat.turns) || activeChat.turns.length === 0) return "";
   const turns = activeChat.turns;
   const out = [];
+  let hasTurnDiffCard = false;
+  let pendingGroupHasProse = false;
+  let pendingGroupTimestamp = "";
+  const flushAssistantActionBar = () => {
+    if (!pendingGroupHasProse) return;
+    out.push(buildSsrActionBarHtml(pendingGroupTimestamp));
+    pendingGroupHasProse = false;
+    pendingGroupTimestamp = "";
+  };
   for (let i = 0; i < turns.length; i++) {
     const t = turns[i];
     if (!t) continue;
@@ -1223,7 +1481,7 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null) {
     if (role === "thinking" || kind === "thinking" || t.title === "Thinking") {
       continue;
     }
-    const raw = String(t.text || "").replace(/<!--\s*GOAL_(?:COMPLETE|CANCELLED)\s*-->/gi, "").trim();
+    const raw = String(t.text ?? t.content ?? t.message ?? t.response ?? "").replace(/<!--\s*GOAL_(?:COMPLETE|CANCELLED)\s*-->/gi, "").trim();
 
     /* Wave 64 + Wave 66b: group consecutive tool-only turns into ONE verbatim "Worked for Xs" button with human tool-action rows */
     if (isSsrToolOnlyTurn(t, raw)) {
@@ -1234,7 +1492,7 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null) {
         const nRole = String(next.role || "").toLowerCase();
         const nKind = String(next.kind || "").toLowerCase();
         if (nRole === "thinking" || nKind === "thinking" || next.title === "Thinking") { i++; continue; }
-        const nRaw = String(next.text || "").replace(/<!--\s*GOAL_(?:COMPLETE|CANCELLED)\s*-->/gi, "").trim();
+        const nRaw = String(next.text ?? next.content ?? next.message ?? next.response ?? "").replace(/<!--\s*GOAL_(?:COMPLETE|CANCELLED)\s*-->/gi, "").trim();
         if (!isSsrToolOnlyTurn(next, nRaw)) break;
         group.push(next);
         i++;
@@ -1255,10 +1513,15 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null) {
 
     const collapsedLabel = getSsrCollapsedLabel(t, raw, convTitleMap);
     if (collapsedLabel) {
+      const statusKind = SSR_CI_FIREHOSE_RE.test(raw)
+        ? "ci"
+        : (SSR_SYSTEM_MSG_RE.test(raw) || role === "system" || kind === "system" ? "system" : (kind || role || "status"));
       const bodyHtml = raw
-        ? `<div class="text-xs text-muted-foreground whitespace-pre-wrap px-2 py-1">${escapeHtml(raw.slice(0, 1200))}</div>`
+        ? `<div class="text-xs text-muted-foreground whitespace-pre-wrap px-2 py-1" data-step-rows="true">${escapeHtml(raw.slice(0, 1200))}</div>`
         : "";
-      out.push(renderSsrCollapsibleRow(collapsedLabel, bodyHtml, t.step_index, ' data-csg-status-row="1"', Number(t.seq ?? t.step_index) || 0));
+      const extraStatusAttrs =
+        ` data-csg-status-row="1" data-csg-status-kind="${escapeHtml(statusKind)}" data-csg-status-title="${escapeHtml(collapsedLabel)}"`;
+      out.push(renderSsrCollapsibleRow(collapsedLabel, bodyHtml, t.step_index, extraStatusAttrs, Number(t.seq ?? t.step_index) || 0));
       continue;
     }
 
@@ -1266,6 +1529,7 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null) {
     if (!raw && !hasAtts) continue;
 
     if (role === "user") {
+      flushAssistantActionBar();
       const userHtml = raw ? renderSsrInlineMarkdown(raw).replace(/\n/g, "<br />") : "";
       const attItems = hasAtts
         ? t.attachments
@@ -1284,17 +1548,14 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null) {
                 const basePrefix = src.split("/api/attachments?")[0];
                 src = `${basePrefix}/api/attachments?path=${encodeURIComponent(rawPath)}`;
               }
-              if (src && src.startsWith("/api/attachments")) {
-                src = `https://cantseegravity.env.int.eli.gift${src}`;
-              }
               if (!isImg || !src || !/^(?:https?:\/\/|\/)/i.test(src)) {
                 return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-border bg-secondary text-foreground text-xs" data-testid="user-message-document-chip">${escapeHtml(filename)}</span>`;
               }
-              const fbUrl = rawPath ? `https://cantseegravity.env.int.eli.gift/api/attachments?path=${encodeURIComponent(rawPath)}` : "";
-              const fbAttr = fbUrl ? ` data-att-fb-src="${escapeHtml(fbUrl)}"` : "";
+              const fbUrl = rawPath ? `/api/attachments?path=${encodeURIComponent(rawPath)}` : "";
+              const fbAttr = fbUrl && fbUrl !== src ? ` data-att-fb-src="${escapeHtml(fbUrl)}"` : "";
               return (
-                `<span class="csg-att-thumb-btn inline-block">` +
-                `<img class="csg-att-thumb" src="${escapeHtml(src)}" alt="${escapeHtml(filename)}" decoding="async" ` +
+                `<span class="inline-block">` +
+                `<img class="rounded-lg object-cover max-h-32 max-w-[16rem]" src="${escapeHtml(src)}" alt="${escapeHtml(filename)}" decoding="async" ` +
                 `data-csg-att-fallback="1" data-att-label="${escapeHtml(filename)}"${fbAttr} />` +
                 `</span>`
               );
@@ -1306,7 +1567,7 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null) {
         ? `<div class="flex flex-wrap items-center justify-end gap-1.5" data-testid="user-message-media-scroll">${attItems}</div>`
         : "";
       const bubbleHtml = userHtml
-        ? `<div class="agy-user-bubble-frame relative min-w-0 max-w-[80%]"><div class="agy-user-bubble relative flex flex-col gap-2 bg-card overflow-hidden whitespace-pre-wrap" data-testid="user-message-bubble">${userHtml}</div></div>`
+        ? `<div class="flex items-center justify-end gap-1.5 w-full"><div class="flex flex-col items-end gap-1 min-w-0 max-w-[80%] relative"><div class="agy-user-bubble-frame relative p-px rounded-xl bg-card-border min-w-0 max-w-full"><div class="agy-user-bubble relative flex flex-col gap-2 p-1.5 rounded-[calc(theme(borderRadius.xl)-1px)] bg-card overflow-hidden" data-testid="user-message-bubble"><div data-testid="user-message-content" class="relative min-w-0 p-0.5">${userHtml}</div></div></div></div></div>`
         : "";
       out.push(
         `<div class="mb-1 w-full" data-testid="user-message" data-step-index="${Number(t.step_index) || 0}" data-turn-seq="${Number(t.seq ?? t.step_index) || 0}" data-ssr="1">` +
@@ -1324,29 +1585,40 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null) {
     const hasVisibleRich = /<(?:img|svg|pre|table|button|a|hr)\b/i.test(mdHtml);
     if (!visibleText && !hasVisibleRich) continue;
 
-    const actionBarHtml =
-      `<fieldset aria-label="Response actions" class="min-w-0 border-0 p-0 m-0">` +
-      `<div class="flex flex-col px-2" data-testid="cascade-system-message-toolbar" data-ssr="1">` +
-      `<div class="-mx-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 pt-3">` +
-      `<div class="flex items-center">` +
-      `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.copy" aria-label="Copy" title="Copy">${SSR_COPY_SVG}</button>` +
-      `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.fork" aria-label="Fork Conversation" title="Fork Conversation">${SSR_FORK_SVG}</button>` +
-      `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.thumb_up" aria-label="Good response" title="Good response">${SSR_THUMB_UP_SVG}</button>` +
-      `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.thumb_down" aria-label="Bad response" title="Bad response">${SSR_THUMB_DOWN_SVG}</button>` +
-      `</div></div></div></fieldset>`;
+    const turnDiffHtml = renderSsrChangedFilesCardHtml(extractSsrDiffPayload(t));
+    if (turnDiffHtml) hasTurnDiffCard = true;
+    const turnCardsHtml = turnDiffHtml
+      ? `<div data-testid="turn-cards-container" class="flex flex-col py-1 gap-1.5 [&:not(:empty)]:pb-2">${turnDiffHtml}</div>`
+      : "";
 
     out.push(
       `<div class="flex flex-col gap-0.5 w-full scroll-mt-4 text-left" data-step-index="${Number(t.step_index) || 0}" data-turn-seq="${Number(t.seq ?? t.step_index) || 0}" data-ssr="1">` +
       `<div data-testid="agent-response" data-quotable="true">` +
       `<div class="px-2 py-1"><div class="prose markdown text-base leading-relaxed select-text flex flex-col text-left w-full" data-markdown-root="">${mdHtml}</div></div>` +
       `</div>` +
-      actionBarHtml +
+      turnCardsHtml +
       `</div>`
     );
+    pendingGroupHasProse = true;
+    const turnTs = t.created_at || t.timestamp || t.updated_at || t.ts || "";
+    if (turnTs) {
+      pendingGroupTimestamp = turnTs;
+    }
+  }
+  if (!hasTurnDiffCard) {
+    const convDiffHtml = renderSsrChangedFilesCardHtml(extractSsrDiffPayload(activeChat));
+    if (convDiffHtml) {
+      out.push(`<div data-testid="turn-cards-container" class="flex flex-col py-1 gap-1.5 [&:not(:empty)]:pb-2">${convDiffHtml}</div>`);
+    }
   }
   const stepsHtml = renderSsrStepsChecklistHtml(activeChat?.steps);
-  const items = out.join("") + stepsHtml;
-  return `<div class="csg-live-chat-thread max-w-[768px] w-full mx-auto py-6" data-ssr-chat="1">${items}</div>`;
+  if (stepsHtml) out.push(stepsHtml);
+  flushAssistantActionBar();
+  const items = out.join("");
+  const cidAttrs = activeConvId
+    ? ` data-conversation-id="${escapeHtml(activeConvId)}" data-cascade-id="${escapeHtml(activeConvId)}"`
+    : "";
+  return `<div class="csg-live-chat-thread w-full mx-auto py-6" style="max-width: max(30vw, var(--max-conversation-width, 48rem));" data-ssr-chat="1"${cidAttrs}>${items}</div>`;
 }
 
 let cachedShellHtml = null;
@@ -1370,7 +1642,7 @@ export function injectSsrIntoShellHtml(state) {
   if (html.includes("</head>") && !html.includes('data-csg-chat-css="1"')) {
     html = html.replace(
       "</head>",
-      '<link rel="stylesheet" href="/ui/chat/chat_append.css?v=61" data-csg-chat-css="1" />\n' +
+      '<link rel="stylesheet" href="/ui/chat/chat_append.css?v=62" data-csg-chat-css="1" />\n' +
       '<link rel="stylesheet" href="/ui/sidebar/sidebar_append.css?v=61" data-csg-sidebar-css="1" />\n' +
       '<link rel="stylesheet" href="/ui/composer/composer_append.css?v=61" data-csg-composer-css="1" />\n' +
       '</head>'
@@ -1423,15 +1695,21 @@ export function injectSsrIntoShellHtml(state) {
         : ""
     );
     html = html.replace(
-      /(<span data-testid="model-selector-trigger-label"[^>]*>)[^<]*(<\/span>\s*<span class="opacity-70">)[^<]*(<\/span>)/,
-      (m, a, b, c) => a + modelPrimary + b + modelSub + c
+      /(<span data-testid="model-selector-trigger-label"[^>]*>)[^<]*((?:\s*<\/span>)?\s*<span class="opacity-70">)[^<]*(<\/span>)/,
+      (m, a, b, c) => a + modelPrimary + b + (modelSub ? (b.trimStart().startsWith("</") ? modelSub : ` ${modelSub}`) : "") + c
+    );
+    const fullModelAria = modelSub ? `${modelPrimary} ${modelSub}` : modelPrimary;
+    html = html.replace(
+      /aria-label="Select model, current: [^"]*"/,
+      `aria-label="Select model, current: ${fullModelAria}"`
     );
 
     const convTitleMap = buildConvTitleMap(safeState);
-    const chatHtml = renderActiveChatHtml(safeState.active_chat, convTitleMap);
+    const chatHtml = renderActiveChatHtml(safeState.active_chat, convTitleMap, activeId);
     const ssrTurnCount = Array.isArray(safeState.active_chat?.turns) ? safeState.active_chat.turns.length : 0;
-    if (activeId && chatHtml) {
+    if (activeId) {
       const safeActiveId = escapeHtml(activeId);
+      const activeIdLower = String(activeId).trim().toLowerCase();
       html = html.replace('data-csg-destination="NewRun"', 'data-csg-destination="Conversation"');
       html = html.replace(
         '<div id="home-scroll" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center px-4 gap-6 pt-6 pb-4">',
@@ -1441,31 +1719,45 @@ export function injectSsrIntoShellHtml(state) {
         '<div id="home-greeting" data-testid="home-greeting"',
         '<div id="home-greeting" hidden data-testid="home-greeting"'
       );
-      const scrollBottomScript =
-        `<script>(function(){` +
-        `var u=false,inGo=false,ro=null;` +
-        `var sels=["#csg-slot-chat","#csg-chat-scroller",".csg-chat-scroller",".csg-chat-scroll",".csg-chat-thread",".csg-live-chat-thread","#main-sheet","#agy-home"];` +
-        `function go(){if(u)return;inGo=true;try{for(var i=0;i<sels.length;i++){var els=document.querySelectorAll(sels[i]);for(var j=0;j<els.length;j++){var el=els[j];if(el&&el.scrollHeight>el.clientHeight){el.scrollTop=el.scrollHeight;}}}}finally{inGo=false;}}` +
-        `function stop(){u=true;if(ro){try{ro.disconnect();}catch(e){}}}` +
-        `window.addEventListener("wheel",stop,{passive:true,once:true});` +
-        `window.addEventListener("touchstart",stop,{passive:true,once:true});` +
-        `window.addEventListener("pointerdown",stop,{passive:true,once:true});` +
-        `go();` +
-        `var sc0=document.getElementById("csg-slot-chat");` +
-        `if(sc0){sc0.addEventListener("scroll",function(){if(!inGo&&sc0.scrollHeight-sc0.clientHeight-sc0.scrollTop>48){stop();}},{passive:true});}` +
-        `if(typeof requestAnimationFrame==="function"){requestAnimationFrame(function(){go();requestAnimationFrame(go);});}` +
-        `document.addEventListener("DOMContentLoaded",function(){go();if(typeof requestAnimationFrame==="function")requestAnimationFrame(go);});` +
-        `window.addEventListener("load",function(){go();setTimeout(go,50);});` +
-        `if(document.fonts&&document.fonts.ready){document.fonts.ready.then(function(){go();}).catch(function(){});}` +
-        `if(typeof ResizeObserver==="function"){try{ro=new ResizeObserver(function(){go();});var sc=document.getElementById("csg-slot-chat");if(sc)ro.observe(sc);var th=document.querySelector(".csg-live-chat-thread");if(th)ro.observe(th);setTimeout(function(){if(ro)try{ro.disconnect();}catch(e){}},4000);}catch(e){}}` +
-        `})();</script>`;
-      html = html.replace(
-        '<div id="csg-slot-chat" class="hidden relative z-[1] w-full flex-1 min-h-0"></div>',
-        () => `<div id="csg-slot-chat" data-ssr-chat="1" data-ssr-conv-id="${safeActiveId}" data-ssr-turn-count="${ssrTurnCount}" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto">${chatHtml}</div>${scrollBottomScript}`
-      );
+      if (chatHtml) {
+        const scrollBottomScript =
+          `<script>(function(){` +
+          `var u=false,inGo=false,ro=null;` +
+          `var sels=["#csg-slot-chat","#csg-chat-scroller",".csg-chat-scroller",".csg-chat-scroll",".csg-chat-thread",".csg-live-chat-thread","#main-sheet","#agy-home"];` +
+          `function go(){if(u)return;inGo=true;try{for(var i=0;i<sels.length;i++){var els=document.querySelectorAll(sels[i]);for(var j=0;j<els.length;j++){var el=els[j];if(el&&el.scrollHeight>el.clientHeight){el.scrollTop=el.scrollHeight;}}}}finally{inGo=false;}}` +
+          `function stop(){u=true;if(ro){try{ro.disconnect();}catch(e){}}}` +
+          `window.addEventListener("wheel",stop,{passive:true,once:true});` +
+          `window.addEventListener("touchstart",stop,{passive:true,once:true});` +
+          `window.addEventListener("pointerdown",stop,{passive:true,once:true});` +
+          `go();` +
+          `var sc0=document.getElementById("csg-slot-chat");` +
+          `if(sc0){sc0.addEventListener("scroll",function(){if(!inGo&&sc0.scrollHeight-sc0.clientHeight-sc0.scrollTop>48){stop();}},{passive:true});}` +
+          `if(typeof requestAnimationFrame==="function"){requestAnimationFrame(function(){go();requestAnimationFrame(go);});}` +
+          `document.addEventListener("DOMContentLoaded",function(){go();if(typeof requestAnimationFrame==="function")requestAnimationFrame(go);});` +
+          `window.addEventListener("load",function(){go();setTimeout(go,50);});` +
+          `if(document.fonts&&document.fonts.ready){document.fonts.ready.then(function(){go();}).catch(function(){});}` +
+          `if(typeof ResizeObserver==="function"){try{ro=new ResizeObserver(function(){go();});var sc=document.getElementById("csg-slot-chat");if(sc)ro.observe(sc);var th=document.querySelector(".csg-live-chat-thread");if(th)ro.observe(th);setTimeout(function(){if(ro)try{ro.disconnect();}catch(e){}},4000);}catch(e){}}` +
+          `})();</script>`;
+        html = html.replace(
+          '<div id="csg-slot-chat" class="hidden relative z-[1] w-full flex-1 min-h-0"></div>',
+          () => `<div id="csg-slot-chat" data-ssr-chat="1" data-ssr-conv-id="${safeActiveId}" data-ssr-turn-count="${ssrTurnCount}" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto">${chatHtml}</div>${scrollBottomScript}`
+        );
+      } else {
+        html = html.replace(
+          '<div id="csg-slot-chat" class="hidden relative z-[1] w-full flex-1 min-h-0"></div>',
+          () => `<div id="csg-slot-chat" data-ssr-conv-id="${safeActiveId}" data-ssr-turn-count="0" class="relative z-[1] w-full flex-1 min-h-0 overflow-y-auto"></div>`
+        );
+      }
       const activeMeta =
-        (safeState.pinned || []).find((p) => (p.conversation_id || p.id) === activeId) ||
-        (safeState.conversations || []).find((c) => (c.conversation_id || c.id) === activeId);
+        (safeState.pinned || []).find((p) => String(p.conversation_id || p.id || "").trim().toLowerCase() === activeIdLower) ||
+        (safeState.conversations || []).find((c) => String(c.conversation_id || c.id || "").trim().toLowerCase() === activeIdLower) ||
+        ((safeState.active_chat && (safeState.active_chat.title || safeState.active_chat.project || safeState.active_chat.project_id))
+          ? {
+              title: safeState.active_chat.title || "",
+              project: safeState.active_chat.project || "",
+              project_id: safeState.active_chat.project_id || "",
+            }
+          : null);
       if (activeMeta) {
         const rawProj = String(activeMeta.project || activeMeta.project_name || activeMeta.repo || "").trim();
         let projName = rawProj && !SENTINEL_PROJECT_ID_RE.test(rawProj) ? rawProj : "";
@@ -1476,12 +1768,19 @@ export function injectSsrIntoShellHtml(state) {
         const safeProj = escapeHtml(projName);
         const safeTitle = escapeHtml(activeMeta.title || activeMeta.name || activeId.slice(0, 8));
         const breadcrumbHtml = safeProj
-          ? `<nav aria-label="Breadcrumb" class="flex items-center gap-1.5 pl-3 text-sm font-normal leading-5 truncate select-none min-w-0" data-ssr="1">` +
-            `<span data-testid="breadcrumb-segment" class="max-w-[40%] truncate shrink" title="${safeProj}" style="color:var(--agy-theme-link,#ea7873);font-weight:400;">${safeProj}</span>` +
-            `<span class="text-muted-foreground shrink-0">/</span>` +
-            `<span data-testid="breadcrumb-segment" class="text-foreground font-normal min-w-0 truncate flex-1" title="${safeTitle}">${safeTitle}</span></nav>`
-          : `<nav aria-label="Breadcrumb" class="flex items-center gap-1.5 pl-3 text-sm font-normal leading-5 truncate select-none min-w-0" data-ssr="1">` +
-            `<span data-testid="breadcrumb-segment" class="text-foreground font-normal min-w-0 truncate flex-1" title="${safeTitle}">${safeTitle}</span></nav>`;
+          ? `<nav aria-label="Breadcrumb" class="flex items-center overflow-hidden min-w-0 text-secondary-foreground" data-ssr="1">` +
+            `<ol class="flex items-center whitespace-nowrap overflow-hidden min-w-0 list-none m-0 p-0">` +
+            `<li class="flex items-center min-w-10 overflow-hidden shrink-[6]">` +
+            `<a href="/?project=${encodeURIComponent(projName)}" draggable="false" data-testid="breadcrumb-segment" class="h-7 flex items-center min-w-0 px-1.5 overflow-hidden cursor-pointer hover:text-foreground focus-visible:text-foreground hover:bg-secondary rounded-lg transition-colors text-secondary-foreground no-underline" style="app-region: no-drag;" title="${safeProj}"><span class="truncate inline-block">${safeProj}</span></a>` +
+            `<span aria-hidden="true" class="font-light text-secondary-foreground mx-0.5 flex-shrink-0 -translate-y-px">/</span></li>` +
+            `<li class="flex items-center min-w-0 overflow-hidden">` +
+            `<span data-testid="breadcrumb-segment" role="button" tabindex="0" class="h-7 flex items-center min-w-0 px-1.5 overflow-hidden cursor-pointer hover:text-foreground focus-visible:text-foreground hover:bg-secondary rounded-lg transition-colors text-secondary-foreground" style="app-region: no-drag;" title="${safeTitle}"><span class="truncate inline-block">${safeTitle}</span></span></li>` +
+            `</ol></nav>`
+          : `<nav aria-label="Breadcrumb" class="flex items-center overflow-hidden min-w-0 text-secondary-foreground" data-ssr="1">` +
+            `<ol class="flex items-center whitespace-nowrap overflow-hidden min-w-0 list-none m-0 p-0">` +
+            `<li class="flex items-center min-w-0 overflow-hidden">` +
+            `<span data-testid="breadcrumb-segment" role="button" tabindex="0" class="h-7 flex items-center min-w-0 px-1.5 overflow-hidden cursor-pointer hover:text-foreground focus-visible:text-foreground hover:bg-secondary rounded-lg transition-colors text-secondary-foreground" style="app-region: no-drag;" title="${safeTitle}"><span class="truncate inline-block">${safeTitle}</span></span></li>` +
+            `</ol></nav>`;
         html = html.replace(
           '<div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 py-0.5"><section aria-label="Announcements and tips" class="contents"></section></div>',
           () => `<div id="titlebar-service-announcement-slot" data-testid="titlebar-service-announcement-slot" class="flex-1 min-w-0 py-0.5">${breadcrumbHtml}</div>`
@@ -1505,10 +1804,19 @@ export function injectSsrIntoShellHtml(state) {
       .replace(/<img[^>]*darcy-avatar[^>]*>/gi, '<span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;line-height:1;font-size:12px;font-weight:500;">?</span>')
       .replace(/SSH: devbox/g, "Connect Remote")
       .replace(/\s*data-active-account="acct-primary"/g, "")
-      .replace(/(<span id="csg-workspace-label"[^>]*>)cantseegravity(<\/span>)/g, "$1No Project$2");
+      .replace(/(<span id="csg-workspace-label"[^>]*>)cantseegravity(<\/span>)/g, "$1No Project$2")
+      .replace(/aria-label="Select model, current: [^"]*"/g, 'aria-label="Select model"')
+      .replace(
+        /(<span data-testid="model-selector-trigger-label"[^>]*>)[^<]*((?:\s*<\/span>)?\s*<span class="opacity-70">)[^<]*(<\/span>)/,
+        "$1Select model$2$3"
+      );
   }
 
-  const safeJson = JSON.stringify(safeState).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
+  const safeJson = JSON.stringify(safeState)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
   const stateTag = `<script id="__CSG_SSR_STATE__" type="application/json">${safeJson}</script>`;
   if (html.includes("</body>")) {
     html = html.replace("</body>", () => `${stateTag}\n</body>`);

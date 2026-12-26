@@ -47,7 +47,7 @@ export function getRawMessage(key) {
 
 /*
  * Chrome i18n $PLACEHOLDER$ interpolation.
- * Accepts either a named map ({ FIRST_NAME: "Darcy" }) or positional array (["Darcy"]).
+ * Accepts a named map ({ FIRST_NAME: "User" }), positional array (["User"]), or single string ("User").
  * Falls back to empty string for missing keys (matching chrome.i18n.getMessage).
  */
 export function getMessage(key, substitutions = null) {
@@ -56,24 +56,27 @@ export function getMessage(key, substitutions = null) {
     return "";
   }
   let msg = entry.message;
-  if (!substitutions) {
+  if (substitutions === null || substitutions === undefined) {
     return msg;
   }
-  if (Array.isArray(substitutions)) {
+  const subs = typeof substitutions === "string" ? [substitutions] : substitutions;
+  if (Array.isArray(subs)) {
     const ph = entry.placeholders || {};
     for (const [name, spec] of Object.entries(ph)) {
       const m = String((spec && spec.content) || "").match(/^\$(\d+)$/);
       if (m) {
         const idx = Number(m[1]) - 1;
-        if (idx >= 0 && idx < substitutions.length) {
-          msg = msg.replace(new RegExp(`\\$${name}\\$`, "gi"), String(substitutions[idx]));
+        if (idx >= 0 && idx < subs.length) {
+          msg = msg.replace(new RegExp(`\\$${name}\\$`, "gi"), String(subs[idx]));
         }
       }
     }
     return msg;
   }
-  for (const [name, val] of Object.entries(substitutions)) {
-    msg = msg.replace(new RegExp(`\\$${name}\\$`, "gi"), String(val));
+  if (typeof subs === "object") {
+    for (const [name, val] of Object.entries(subs)) {
+      msg = msg.replace(new RegExp(`\\$${name}\\$`, "gi"), String(val));
+    }
   }
   return msg;
 }

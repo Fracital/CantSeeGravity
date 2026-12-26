@@ -3,10 +3,12 @@
  *
  * Grounded verbatim in:
  *   - ~/.local/share/antigravity-patch/live.js:L2486 (OPTIONS "threads", p: [1.05, 0.6, 1.0])
- *   - ~/.local/share/antigravity-patch/live.js:L2555-2579 (TIERS, POINTER_STRENGTHS, DEFAULT_CONFIG)
- *   - ~/.local/share/antigravity-patch/live.js:L2872-2925 (VERT_SRC, FRAG_HEADER)
- *   - ~/.local/share/antigravity-patch/live.js:L3176-3279 (SHADERS.threads: 32 Perlin2D threads + starfield dust)
- *   - parity/css/stylesheets/live.css:L2078-2230 (#agy-fx-bg-host, .agy-fx-bg-canvas, #agy-fx-bg-dim)
+ *   - ~/.local/share/antigravity-patch/live.js:L2574-2603 (TIERS, POINTER_STRENGTHS, DEFAULT_CONFIG)
+ *   - ~/.local/share/antigravity-patch/live.js:L2780-2893 (hexToRgb01, rgbToHsl, hslToRgb01, computePalette)
+ *   - ~/.local/share/antigravity-patch/live.js:L2895-2945 (VERT_SRC, FRAG_HEADER)
+ *   - ~/.local/share/antigravity-patch/live.js:L3275-3375 (SHADERS.threads: 32 Perlin2D threads + starfield dust)
+ *   - ~/.local/share/antigravity-patch/live.js:L4943-4968, L5256-5271, L5598-5663 (DOM host, WebGL program, resize)
+ *   - parity/css/stylesheets/live.css:L2078-2228 (#agy-fx-bg-host, .agy-fx-bg-canvas, #agy-fx-bg-dim, transparency)
  *
  * Zero bundler, zero npm, zero idle timers when document is hidden.
  */
@@ -18,11 +20,11 @@ export const THREADS_DEFAULTS = Object.freeze({
   opacity: 1.0,
   dim: 0.08,
   dprCap: 1.5,           /* balanced tier */
-  bg: "#0c1f17",
-  ribbon: "#e23a3a",
-  c1: "#e23a3a",
-  c2: "#ff8a8a",
-  c3: "#143326",
+  accent: "#f4f5f6",
+  bgColor: "",
+  ribbonColor: "",
+  isLight: false,
+  bg: "#08080a",
 });
 
 export const THREADS_VERT_SRC = `
@@ -151,7 +153,7 @@ export const THREADS_FRAG_SRC = `
     float dust = 0.0;
     if (sr > 0.945) {
       float tw = 0.45 + 0.55 * sin(u_time * (0.9 + sr * 2.0) + sr * 40.0);
-      dust = smoothstep(0.14, 0.0, length(sf)) * tw * 0.28;
+      dust = (1.0 - smoothstep(0.0, 0.14, length(sf))) * tw * 0.28;
     }
 
     vec3 col = u_bg * (1.0 - alphaSum) + accum;
@@ -160,37 +162,139 @@ export const THREADS_FRAG_SRC = `
   }
 `;
 
-export function hexToRgb01(hex, fallback = [0.047, 0.122, 0.09]) {
+function clamp01(v, lo, hi) {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+export function hexToRgb01(hex, fallback = [0.66, 0.33, 0.97]) {
   if (typeof hex !== "string") return fallback;
   const h = hex.trim().replace(/^#/, "");
-  if (h.length === 3) {
-    return [
-      parseInt(h[0] + h[0], 16) / 255,
-      parseInt(h[1] + h[1], 16) / 255,
-      parseInt(h[2] + h[2], 16) / 255,
-    ];
+  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h.length === 6 ? h : "";
+  if (full.length !== 6) return fallback;
+  const n = parseInt(full, 16);
+  if (!Number.isFinite(n)) return fallback;
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+function rgbToHsl(r, g, b) {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = 0;
+  if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+
+function hslToRgb01(h, s, l) {
+  const hh = ((h % 360) + 360) % 360;
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((hh / 60) % 2) - 1));
+  const m = l - c / 2;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (hh < 60) [r, g, b] = [c, x, 0];
+  else if (hh < 120) [r, g, b] = [x, c, 0];
+  else if (hh < 180) [r, g, b] = [0, c, x];
+  else if (hh < 240) [r, g, b] = [0, x, c];
+  else if (hh < 300) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+  return [clamp01(r + m, 0, 1), clamp01(g + m, 0, 1), clamp01(b + m, 0, 1)];
+}
+
+export function computePalette(accentHex, isLight = false, bgColorHex = "", ribbonColorHex = "") {
+  const hasCustomBg = Boolean(bgColorHex);
+  const hasCustomRibbon = Boolean(ribbonColorHex);
+  const bg = hasCustomBg
+    ? hexToRgb01(bgColorHex)
+    : isLight
+      ? [0.961, 0.961, 0.957]
+      : [0.031, 0.031, 0.039];
+
+  const accentRgb = hexToRgb01(accentHex);
+
+  if (hasCustomRibbon) {
+    const [rr, rg, rb] = hexToRgb01(ribbonColorHex);
+    const [rh, rs, rl] = rgbToHsl(rr, rg, rb);
+    if (rs < 0.12) {
+      const warm = [
+        clamp01(rr * 0.96 + (rl > 0.5 ? 0.03 : 0.08), 0, 1),
+        clamp01(rg * 0.96 + (rl > 0.5 ? 0.03 : 0.08), 0, 1),
+        clamp01(rb * 0.98 + (rl > 0.5 ? 0.02 : 0.10), 0, 1),
+      ];
+      const cool = [
+        clamp01(rr * 0.88 + (rl > 0.5 ? 0.04 : 0.14), 0, 1),
+        clamp01(rg * 0.88 + (rl > 0.5 ? 0.04 : 0.14), 0, 1),
+        clamp01(rb * 0.92 + (rl > 0.5 ? 0.04 : 0.16), 0, 1),
+      ];
+      return { main: [rr, rg, rb], warm, cool, bg, ribbon: [rr, rg, rb], accent: accentRgb };
+    }
+    return {
+      main: [rr, rg, rb],
+      warm: hslToRgb01(rh + 24, clamp01(rs, 0.25, 0.95), clamp01(rl + 0.04, 0.2, 0.92)),
+      cool: hslToRgb01(rh - 24, clamp01(rs * 0.9, 0.2, 0.9), clamp01(rl - 0.06, 0.15, 0.85)),
+      bg,
+      ribbon: [rr, rg, rb],
+      accent: accentRgb,
+    };
   }
-  if (h.length === 6) {
-    return [
-      parseInt(h.slice(0, 2), 16) / 255,
-      parseInt(h.slice(2, 4), 16) / 255,
-      parseInt(h.slice(4, 6), 16) / 255,
-    ];
+
+  const [r, g, b] = accentRgb;
+  const [h, s] = rgbToHsl(r, g, b);
+  const grey = s < 0.12;
+  if (grey) {
+    const bgLum = 0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2];
+    const useDarkForeground = hasCustomBg ? bgLum > 0.72 : isLight;
+    if (useDarkForeground) {
+      const main = [0.247, 0.247, 0.275];
+      return {
+        main,
+        warm: [0.322, 0.322, 0.357],
+        cool: [0.443, 0.443, 0.478],
+        bg,
+        ribbon: main,
+        accent: accentRgb,
+      };
+    }
+    const main = [0.957, 0.961, 0.965];
+    return {
+      main,
+      warm: [0.831, 0.831, 0.847],
+      cool: [0.545, 0.553, 0.580],
+      bg,
+      ribbon: main,
+      accent: accentRgb,
+    };
   }
-  return fallback;
+  const L = isLight && !hasCustomBg ? 0.42 : 0.62;
+  const S = clamp01(s * 0.85, 0.35, 0.78);
+  const main = hslToRgb01(h, S, L);
+  return {
+    main,
+    warm: hslToRgb01(h + 32, S, L),
+    cool: hslToRgb01(h - 32, S * 0.9, L - 0.06),
+    bg,
+    ribbon: main,
+    accent: accentRgb,
+  };
 }
 
 export function getThreadsHostHtml() {
   return (
-    '<div id="agy-fx-bg-host" data-testid="agy-fx-bg-host" aria-hidden="true">' +
-    '<canvas id="agy-fx-bg-canvas" class="agy-fx-bg-canvas" aria-hidden="true"></canvas>' +
+    '<div id="agy-fx-bg-host" aria-hidden="true" style="display: block; visibility: visible; opacity: 1;">' +
+    '<canvas class="agy-fx-bg-canvas" style="z-index: 0; opacity: 1;"></canvas>' +
     '<div id="agy-fx-bg-dim" style="opacity:0.08"></div>' +
     "</div>"
   );
 }
 
 export function getThreadsHostCss() {
-  return `/* Verbatim from parity/css/stylesheets/live.css:L2078-2230 */
+  return `/* Verbatim from parity/css/stylesheets/live.css:L2078-2228 */
 #agy-fx-bg-host {
   position: fixed !important;
   inset: 0 !important;
@@ -199,11 +303,17 @@ export function getThreadsHostCss() {
   z-index: 0 !important;
   pointer-events: none !important;
   overflow: hidden !important;
-  background-color: var(--agy-bg-fallback, var(--agy-theme-bg, #0c1f17)) !important;
+  background-color: var(--agy-bg-fallback, var(--agy-theme-bg, #08080a)) !important;
   contain: strict !important;
   isolation: isolate !important;
   will-change: transform !important;
   transform: translateZ(0) !important;
+  transition: none !important;
+}
+.agy-fx-bg-canvas {
+  will-change: transform !important;
+  transform: translateZ(0) !important;
+  backface-visibility: hidden !important;
 }
 .agy-fx-bg-canvas,
 #agy-fx-bg-dim {
@@ -213,6 +323,7 @@ export function getThreadsHostCss() {
   height: 100% !important;
   display: block !important;
   pointer-events: none !important;
+  transition: none !important;
 }
 #agy-fx-bg-dim {
   background: #000000 !important;
@@ -221,12 +332,51 @@ export function getThreadsHostCss() {
 html.agy-bg-active #root {
   position: relative;
   z-index: 1;
+}
+html.agy-bg-active,
+html.agy-bg-active body,
+html.agy-bg-active #root,
+html.agy-bg-active #root > div {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+html.agy-bg-active.agy-bg-active,
+html.agy-bg-active.agy-bg-active body,
+html.agy-bg-active.agy-custom-theme-active,
+html.agy-bg-active.agy-custom-theme-active body,
+html.agy-bg-active[data-agy-theme],
+html.agy-bg-active[data-agy-theme] body,
+html.agy-bg-active.agy-bg-active [data-theme] {
+  --body-background: transparent !important;
+  --background: transparent !important;
+  --color-background: transparent !important;
+  --shell: transparent !important;
+  --shell-canvas: transparent !important;
+  --bg-primary: transparent !important;
+}
+html.agy-bg-active .agy-shell,
+html.agy-bg-active .agy-inset-shell,
+html.agy-bg-active .agy-sheet,
+html.agy-bg-active .bg-background,
+html.agy-bg-active .bg-shell,
+html.agy-bg-active .bg-shell-canvas,
+html.agy-bg-active[data-agy-theme] .agy-shell,
+html.agy-bg-active[data-agy-theme] .agy-inset-shell,
+html.agy-bg-active[data-agy-theme] .agy-sheet,
+html.agy-bg-active[data-agy-theme] .bg-background,
+html.agy-bg-active[data-agy-theme] .bg-shell,
+html.agy-bg-active[data-agy-theme] .bg-shell-canvas {
+  background-color: transparent !important;
+  --shell: transparent !important;
+  --shell-canvas: transparent !important;
+  --background: transparent !important;
+  --color-background: transparent !important;
 }`;
 }
 
 export function mountThreadsRibbon(opts = {}) {
   if (typeof document === "undefined") return null;
-  const canvas = opts.canvas || document.getElementById("agy-fx-bg-canvas");
+  const canvas = opts.canvas || document.querySelector("#agy-fx-bg-host > .agy-fx-bg-canvas");
   if (!canvas) return null;
   const gl = canvas.getContext("webgl", { alpha: false, antialias: false, preserveDrawingBuffer: false });
   if (!gl) return null;
@@ -244,13 +394,22 @@ export function mountThreadsRibbon(opts = {}) {
 
   const vs = compile(gl.VERTEX_SHADER, THREADS_VERT_SRC);
   const fs = compile(gl.FRAGMENT_SHADER, THREADS_FRAG_SRC);
-  if (!vs || !fs) return null;
+  if (!vs || !fs) {
+    if (vs) gl.deleteShader(vs);
+    if (fs) gl.deleteShader(fs);
+    return null;
+  }
 
   const prog = gl.createProgram();
   gl.attachShader(prog, vs);
   gl.attachShader(prog, fs);
   gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    gl.deleteProgram(prog);
+    return null;
+  }
   gl.useProgram(prog);
 
   const buf = gl.createBuffer();
@@ -272,11 +431,17 @@ export function mountThreadsRibbon(opts = {}) {
   const uParam = gl.getUniformLocation(prog, "u_param");
 
   const cfg = { ...THREADS_DEFAULTS, ...opts };
-  const c1 = hexToRgb01(cfg.c1);
-  const c2 = hexToRgb01(cfg.c2);
-  const c3 = hexToRgb01(cfg.c3);
-  const bg = hexToRgb01(cfg.bg);
-  const ribbon = hexToRgb01(cfg.ribbon);
+  const palette = computePalette(
+    cfg.accent,
+    Boolean(cfg.isLight),
+    cfg.bgColor || (opts.bg ?? ""),
+    cfg.ribbonColor || (opts.ribbon ?? "")
+  );
+  const c1 = opts.c1 ? hexToRgb01(opts.c1) : palette.main;
+  const c2 = opts.c2 ? hexToRgb01(opts.c2) : palette.warm;
+  const c3 = opts.c3 ? hexToRgb01(opts.c3) : palette.cool;
+  const bg = palette.bg;
+  const ribbon = palette.ribbon;
 
   let mouseX = 0.5;
   let mouseY = 0.5;
@@ -290,8 +455,8 @@ export function mountThreadsRibbon(opts = {}) {
 
   const resize = () => {
     const dpr = Math.min(window.devicePixelRatio || 1, cfg.dprCap);
-    const w = Math.max(1, Math.round((window.innerWidth || 1829) * dpr));
-    const h = Math.max(1, Math.round((window.innerHeight || 983) * dpr));
+    const w = Math.max(64, Math.floor((window.innerWidth || 1) * dpr));
+    const h = Math.max(64, Math.floor((window.innerHeight || 1) * dpr));
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;

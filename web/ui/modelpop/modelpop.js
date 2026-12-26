@@ -2099,7 +2099,7 @@
     }
     if (!force && usageFetchInFlight) return usageFetchInFlight;
     if (typeof fetch !== "function") return Promise.resolve(cachedUsageData);
-    const urls = ["/api/usage", "https://cantseegravity.env.int.eli.gift/api/usage"];
+    const urls = ["/api/usage"];
     usageFetchInFlight = (async function () {
       for (let i = 0; i < urls.length; i++) {
         let timer = null;

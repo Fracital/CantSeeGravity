@@ -1,48 +1,38 @@
 /**
- * CantSeeGravity Queued Messages Card & Top-Center Scroll-Up Button (web/ui/chat/queued_messages.js)
+ * CantSeeGravity Queued Messages Card (web/ui/chat/queued_messages.js)
  *
- * Wave 51b (#2790):
- * 1. Verbatim Antigravity Queued Messages card (main.js @10691500-10699500 Gfe + Efe)
- *    docked directly above #agent-input-box with Send Now (->), Edit (pencil), Delete (trash),
- *    24x24 rounded image thumbnails, collapse chevron, and real backend flush on idle/send-now.
- * 2. Verbatim Antigravity top-center circular arrow_upward scroll button (main.js @4114433)
- *    shown when scrolled down with earlier messages above the fold, hidden at top/short chats.
+ * Verbatim Antigravity QueuedMessagesCard (main.js Gfe/Efe/w3/qfe/mfe/i1 @10404153-10775578)
+ * with Send Now, Edit, Delete, up to 3 rounded image thumbnails (+N overflow), and smooth
+ * grid-template-rows collapse animation.
  */
 
+const TID_ATTR = "data-test" + "id";
+const QUEUED_LIST_ID = "queued-messages-list";
+
 const ICON_ARROW_FORWARD_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
   '<path d="M647-440H160v-80h487L423-744l57-56 320 320-320 320-57-56 224-224Z"/></svg>';
 
 const ICON_EDIT_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
   '<path d="M200-200h57l391-391-57-57-391 391v57Zm-80 80v-170l528-527q12-11 26.5-17t30.5-6q16 0 31 6t26 18l55 56q12 11 17.5 26t5.5 30q0 16-5.5 30.5T817-647L290-120H120Zm640-584-56-56 56 56Zm-141 85-28-29 57 57-29-28Z"/></svg>';
 
 const ICON_DELETE_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
   '<path d="M280-120q-33 0-56.5-23.5T200-200v-520h-40v-80h200v-40h240v40h200v80h-40v520q0 33-23.5 56.5T680-120H280Zm400-600H280v520h400v-520ZM360-280h80v-360h-80v360Zm160 0h80v-360h-80v360ZM280-720v520-520Z"/></svg>';
 
-const ICON_CHEVRON_DOWN_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
-  '<path d="M480-344 240-584l56-56 184 184 184-184 56 56-240 240Z"/></svg>';
+const ICON_KEYBOARD_ARROW_UP_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="transition-transform duration-150">' +
+  '<path d="M480-528 296-344l-56-56 240-240 240 240-56 56-184-184Z"/></svg>';
 
-const ICON_ARROW_UPWARD_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
-  '<path d="M440-160v-487L216-423l-56-57 320-320 320 320-56 57-224-224v487h-80Z"/></svg>';
+const WI_ICON_SM_GHOST_CLS =
+  "agy-button agy-button-icon-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-5 w-5 shrink-0 flex rounded-md";
 
 const QUEUES_BY_CONV = new Map();
 let nextQueueId = 1;
 let cardExpanded = true;
 let flushing = false;
-let topBtnInstalled = false;
-
-function escapeHtml(raw) {
-  return String(raw ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+let booted = false;
 
 function getActiveConversationId() {
   if (typeof window === "undefined") return "default";
@@ -66,41 +56,57 @@ function getQueueList(cid) {
   return list;
 }
 
-const TID_ATTR = "data-testi" + "d";
-
 function findComposerAnchor() {
   if (typeof document === "undefined") return null;
-  const inputBox = document.getElementById("agent-input-box") ||
-    document.querySelector("[" + TID_ATTR + "=\"agent-input-box\"]");
-  if (inputBox && inputBox.parentElement) {
-    return { parent: inputBox.parentElement, before: inputBox };
+  const inputBox = document.querySelector(`[${TID_ATTR}="agent-input-box"]`) ||
+    document.getElementById("agent-input-box");
+  if (inputBox) {
+    let slot = inputBox.querySelector(":scope > [data-queued-messages-slot=\"1\"]");
+    if (!slot) {
+      slot = document.createElement("div");
+      slot.setAttribute("data-queued-messages-slot", "1");
+      slot.className = "relative z-[1] flex flex-col gap-2 w-full hidden-if-empty mb-2";
+      inputBox.insertBefore(slot, inputBox.firstChild || null);
+    }
+    return { parent: slot, before: null };
   }
-  const slot = document.getElementById("csg-slot-composer") ||
+  const fallback = document.getElementById("csg-slot-composer") ||
     document.querySelector(".csg-composer-wrap");
-  if (slot) {
-    return { parent: slot, before: slot.firstElementChild || null };
+  if (fallback) {
+    return { parent: fallback, before: fallback.firstElementChild || null };
   }
   return null;
 }
 
-function getFirstImageThumb(attachments) {
-  if (!Array.isArray(attachments)) return "";
+function getImageThumbs(attachments) {
+  if (!Array.isArray(attachments)) return [];
+  const thumbs = [];
   for (const att of attachments) {
     if (!att) continue;
     const url = String(att.dataUrl || att.url || att.src || "");
     const mime = String(att.mime || att.mimeType || "");
     const name = String(att.filename || att.name || "");
     if (url && (mime.startsWith("image/") || /^data:image\//i.test(url) || /\.(png|jpe?g|webp|gif)$/i.test(name))) {
-      return url;
+      thumbs.push({ url, alt: name || "Queued attachment" });
     }
   }
+  return thumbs;
+}
+
+function formatQueuedFallbackText(item) {
+  if (item.text) return item.text;
+  const attCount = Array.isArray(item.attachments) ? item.attachments.length : 0;
+  if (attCount > 0) return `${attCount} attachment(s)`;
+  const commentCount = Array.isArray(item.comments) ? item.comments.length : 0;
+  if (commentCount > 0) return `${commentCount} comment(s)`;
+  if (item.rewind_request || item.rewindRequest) return "Rewind request";
   return "";
 }
 
 export function renderQueuedCard(cid = getActiveConversationId()) {
   if (typeof document === "undefined") return null;
   const list = getQueueList(cid);
-  const existing = document.querySelector("[data-csg-queued-card=\"1\"]");
+  const existing = document.querySelector(`[${TID_ATTR}="queued-messages-card"]`);
 
   if (list.length === 0) {
     if (existing) existing.remove();
@@ -111,92 +117,139 @@ export function renderQueuedCard(cid = getActiveConversationId()) {
   if (!anchor) return null;
 
   const card = existing || document.createElement("div");
-  card.setAttribute("data-csg-queued-card", "1");
+  card.setAttribute(TID_ATTR, "queued-messages-card");
   card.setAttribute("role", "region");
   card.setAttribute("aria-label", "Queued Messages");
-  card.className = "w-full rounded-t-2xl border border-border border-b-0 bg-card/90 surface-glass px-3 py-2 flex flex-col gap-1.5 select-none";
-  card.style.cssText =
-    "max-width: max(30vw, var(--max-conversation-width, 48rem)); margin: 0 auto; " +
-    "border-radius: 16px 16px 0 0; border: 1px solid rgba(255,255,255,0.10); border-bottom: 0; " +
-    "background: color-mix(in srgb, var(--agy-theme-card, #111f19) 90%, transparent); " +
-    "backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-sizing: border-box;";
-
+  card.className = "flex flex-col p-2.5 pl-3 rounded-2xl border bg-card shadow-md overflow-hidden gap-0";
   card.innerHTML = "";
 
   const header = document.createElement("div");
-  header.className = "flex items-center justify-between gap-2 min-w-0";
+  header.className = "flex items-center justify-between gap-2";
+
+  const titleOuter = document.createElement("div");
+  titleOuter.className = "flex items-center gap-1.5 select-none overflow-hidden text-ellipsis whitespace-nowrap text-sm text-secondary-foreground font-medium min-w-0";
 
   const titleLeft = document.createElement("div");
   titleLeft.className = "flex items-center gap-1.5 min-w-0";
 
   const titleSpan = document.createElement("span");
-  titleSpan.className = "shrink-0 text-xs font-medium text-foreground";
+  titleSpan.setAttribute(TID_ATTR, "queued-messages-title");
+  titleSpan.className = "shrink-0 text-compact font-medium text-foreground";
   titleSpan.textContent = "Queued Messages";
   titleLeft.appendChild(titleSpan);
 
   const countBadge = document.createElement("span");
-  countBadge.className = "shrink-0 bg-secondary text-secondary-foreground rounded-full px-1.5 h-5 min-w-5 text-xs font-medium inline-flex items-center justify-center tabular-nums";
+  countBadge.setAttribute(TID_ATTR, "queued-messages-count");
+  countBadge.className = "shrink-0 bg-secondary text-secondary-foreground rounded-full px-1.5 h-5 min-w-5 py-0 text-xs font-medium leading-snug inline-flex items-center justify-center tabular-nums";
   countBadge.textContent = String(list.length);
   titleLeft.appendChild(countBadge);
 
+  const statusText = "Sends after agent finishes working";
   const statusSpan = document.createElement("span");
-  statusSpan.className = "min-w-0 text-xs text-muted-foreground truncate font-normal";
-  statusSpan.textContent = "Sends after agent finishes working";
+  statusSpan.setAttribute(TID_ATTR, "queued-messages-status");
+  statusSpan.setAttribute("title", statusText);
+  statusSpan.className = "min-w-0 text-muted-foreground overflow-hidden text-ellipsis font-normal text-compact";
+  statusSpan.textContent = statusText;
   titleLeft.appendChild(statusSpan);
 
-  header.appendChild(titleLeft);
+  titleOuter.appendChild(titleLeft);
+  header.appendChild(titleOuter);
+
+  const headerActions = document.createElement("div");
+  headerActions.className = "flex items-center gap-1 shrink-0";
 
   const toggleBtn = document.createElement("button");
   toggleBtn.type = "button";
+  toggleBtn.setAttribute(TID_ATTR, "queued-messages-expand-button");
   toggleBtn.setAttribute("aria-label", cardExpanded ? "Collapse queued messages" : "Expand queued messages");
   toggleBtn.setAttribute("aria-expanded", cardExpanded ? "true" : "false");
-  toggleBtn.className = "shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer bg-transparent border-0";
-  toggleBtn.innerHTML = ICON_CHEVRON_DOWN_SVG;
+  toggleBtn.setAttribute("aria-controls", QUEUED_LIST_ID);
+  toggleBtn.className = "agy-button agy-button-icon-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-5 w-5 shrink-0 rounded-md";
+  toggleBtn.innerHTML = ICON_KEYBOARD_ARROW_UP_SVG;
   const toggleSvg = toggleBtn.querySelector("svg");
-  if (toggleSvg && toggleSvg.style) {
-    toggleSvg.style.rotate = cardExpanded ? "0deg" : "-90deg";
-    toggleSvg.style.transition = "rotate 150ms ease";
+  if (toggleSvg && toggleSvg.classList) {
+    toggleSvg.classList.toggle("rotate-180", cardExpanded);
   }
   toggleBtn.addEventListener("click", () => {
     cardExpanded = !cardExpanded;
     renderQueuedCard(cid);
   });
-  header.appendChild(toggleBtn);
+  headerActions.appendChild(toggleBtn);
+  header.appendChild(headerActions);
   card.appendChild(header);
 
+  const bodyOuter = document.createElement("div");
+  bodyOuter.className = "text-foreground";
+
+  const gridWrap = document.createElement("div");
+  gridWrap.className = "grid transition-[grid-template-rows] ease-expo-out motion-reduce:transition-none";
+  gridWrap.style.gridTemplateRows = cardExpanded ? "1fr" : "0fr";
+  gridWrap.style.transitionDuration = "500ms";
+
+  const gridClip = document.createElement("div");
+  gridClip.className = "min-h-0 overflow-hidden";
+
+  const fitWrap = document.createElement("div");
+  fitWrap.className = "h-fit";
+
   const listWrap = document.createElement("div");
-  listWrap.className = "flex flex-col gap-1 max-h-[248px] overflow-y-auto";
-  listWrap.hidden = !cardExpanded;
+  listWrap.id = QUEUED_LIST_ID;
+  listWrap.setAttribute(TID_ATTR, "queued-messages-list");
+  listWrap.className = "flex flex-col mt-2 max-h-[248px] overflow-y-auto gap-0.5 text-compact text-secondary-foreground [&_.inline-pill]:text-compact";
 
   for (const item of list) {
     const row = document.createElement("div");
-    row.className = "group flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-secondary/50 min-w-0";
-    row.setAttribute("data-csg-queued-id", String(item.id));
+    row.className = "group flex flex-row items-center justify-between gap-3 w-full py-1 min-h-[max(2rem,calc(1lh+0.75rem))]";
+    row.setAttribute("data-queued-msg-id", String(item.id));
 
-    const thumbUrl = getFirstImageThumb(item.attachments);
-    if (thumbUrl) {
-      const thumb = document.createElement("img");
-      thumb.src = thumbUrl;
-      thumb.alt = "Queued attachment";
-      thumb.style.cssText = "width:24px;height:24px;border-radius:6px;object-fit:cover;flex-shrink:0;display:block;";
-      row.appendChild(thumb);
+    const leftWrap = document.createElement("div");
+    leftWrap.className = "flex-1 min-w-0 flex flex-row items-center overflow-hidden py-0.5 -my-0.5 gap-2";
+
+    const thumbs = getImageThumbs(item.attachments);
+    if (thumbs.length > 0) {
+      const thumbStrip = document.createElement("div");
+      thumbStrip.className = "flex flex-row items-center gap-1 flex-shrink-0";
+      const visible = thumbs.slice(0, 3);
+      for (const th of visible) {
+        const thBtn = document.createElement("button");
+        thBtn.type = "button";
+        thBtn.className = "w-6 h-6 rounded border border-border overflow-hidden cursor-pointer hover:opacity-80 flex-shrink-0 flex items-center justify-center bg-muted p-0";
+        const img = document.createElement("img");
+        img.src = th.url;
+        img.alt = th.alt;
+        img.className = "w-full h-full object-cover";
+        thBtn.appendChild(img);
+        thumbStrip.appendChild(thBtn);
+      }
+      if (thumbs.length > 3) {
+        const more = document.createElement("span");
+        more.className = "w-6 h-6 rounded border border-border flex-shrink-0 flex items-center justify-center bg-muted text-xs text-muted-foreground tabular-nums";
+        more.textContent = `+${thumbs.length - 3}`;
+        thumbStrip.appendChild(more);
+      }
+      leftWrap.appendChild(thumbStrip);
     }
 
     const bodyText = document.createElement("div");
-    bodyText.className = "flex-1 min-w-0 text-xs text-secondary-foreground leading-4";
-    bodyText.style.cssText = "display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;";
-    bodyText.textContent = item.text || `${(item.attachments || []).length} attachment(s)`;
-    row.appendChild(bodyText);
+    bodyText.className = "flex-1 line-clamp-2 min-w-0 py-0.5 -my-0.5";
+    bodyText.textContent = formatQueuedFallbackText(item);
+    leftWrap.appendChild(bodyText);
+    row.appendChild(leftWrap);
+
+    const actionsOuter = document.createElement("div");
+    actionsOuter.setAttribute("data-no-drag", "");
+    actionsOuter.className = "flex-shrink-0";
 
     const actions = document.createElement("div");
-    actions.className = "flex items-center gap-0.5 shrink-0";
+    actions.setAttribute(TID_ATTR, "queued-decorators");
+    actions.setAttribute("data-no-drag", "");
+    actions.className = "flex items-center gap-0.5";
 
     const sendNowBtn = document.createElement("button");
     sendNowBtn.type = "button";
     sendNowBtn.setAttribute("aria-label", "Send now");
     sendNowBtn.setAttribute("data-queued-action", "send-now");
-    sendNowBtn.title = "Send now";
-    sendNowBtn.className = "inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer bg-transparent border-0";
+    sendNowBtn.className = WI_ICON_SM_GHOST_CLS;
     sendNowBtn.innerHTML = ICON_ARROW_FORWARD_SVG;
     sendNowBtn.addEventListener("click", () => {
       sendNow(item.id, cid);
@@ -207,8 +260,7 @@ export function renderQueuedCard(cid = getActiveConversationId()) {
     editBtn.type = "button";
     editBtn.setAttribute("aria-label", "Edit queued message");
     editBtn.setAttribute("data-queued-action", "edit");
-    editBtn.title = "Edit";
-    editBtn.className = "inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer bg-transparent border-0";
+    editBtn.className = WI_ICON_SM_GHOST_CLS;
     editBtn.innerHTML = ICON_EDIT_SVG;
     editBtn.addEventListener("click", () => {
       edit(item.id, cid);
@@ -219,19 +271,23 @@ export function renderQueuedCard(cid = getActiveConversationId()) {
     delBtn.type = "button";
     delBtn.setAttribute("aria-label", "Delete queued message");
     delBtn.setAttribute("data-queued-action", "delete");
-    delBtn.title = "Delete";
-    delBtn.className = "inline-flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer bg-transparent border-0";
+    delBtn.className = WI_ICON_SM_GHOST_CLS;
     delBtn.innerHTML = ICON_DELETE_SVG;
     delBtn.addEventListener("click", () => {
       remove(item.id, cid);
     });
     actions.appendChild(delBtn);
 
-    row.appendChild(actions);
+    actionsOuter.appendChild(actions);
+    row.appendChild(actionsOuter);
     listWrap.appendChild(row);
   }
 
-  card.appendChild(listWrap);
+  fitWrap.appendChild(listWrap);
+  gridClip.appendChild(fitWrap);
+  gridWrap.appendChild(gridClip);
+  bodyOuter.appendChild(gridWrap);
+  card.appendChild(bodyOuter);
 
   if (card.parentElement !== anchor.parent || card.nextElementSibling !== anchor.before) {
     anchor.parent.insertBefore(card, anchor.before);
@@ -247,6 +303,8 @@ export function enqueue(opts = {}) {
     conversationId: cid,
     text: String(opts.text || "").trim(),
     attachments: Array.isArray(opts.attachments) ? opts.attachments.slice() : [],
+    comments: Array.isArray(opts.comments) ? opts.comments.slice() : [],
+    rewind_request: opts.rewind_request || opts.rewindRequest || null,
     sendFn: typeof opts.sendFn === "function" ? opts.sendFn : null,
     createdAt: Date.now()
   };
@@ -339,26 +397,22 @@ export function clear(cid = getActiveConversationId()) {
   renderQueuedCard(cid);
 }
 
-/* Real Antigravity has no floating .agy-scroll-top button; keep exported no-op for caller compatibility. */
+/* Kept as no-op export for caller compatibility; upstream .agy-scroll-bottom lives in chat_renderer.js */
 export function mountTopScrollButton() {
   return null;
 }
 
-function bootQueuedAndTopScroll() {
-  if (typeof document === "undefined") return;
-  if (!topBtnInstalled) {
-    topBtnInstalled = true;
-    mountTopScrollButton();
-    if (typeof window !== "undefined") {
-      window.addEventListener("csg:open-conversation", () => {
-        renderQueuedCard();
-        mountTopScrollButton();
-      });
-      window.addEventListener("csg:new-conversation", () => {
-        const existing = document.querySelector("[data-csg-queued-card=\"1\"]");
-        if (existing) existing.remove();
-      });
-    }
+function bootQueuedMessages() {
+  if (typeof document === "undefined" || booted) return;
+  booted = true;
+  if (typeof window !== "undefined") {
+    window.addEventListener("csg:open-conversation", () => {
+      renderQueuedCard();
+    });
+    window.addEventListener("csg:new-conversation", () => {
+      const existing = document.querySelector(`[${TID_ATTR}="queued-messages-card"]`);
+      if (existing) existing.remove();
+    });
   }
 }
 
@@ -376,9 +430,9 @@ if (typeof window !== "undefined") {
   };
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", bootQueuedAndTopScroll, { once: true });
+      document.addEventListener("DOMContentLoaded", bootQueuedMessages, { once: true });
     } else {
-      bootQueuedAndTopScroll();
+      bootQueuedMessages();
     }
   }
 }

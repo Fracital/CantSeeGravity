@@ -2,16 +2,17 @@
  * Antigravity IPC, Notifications, Mic & Local Storage UI Surfaces
  *
  * Grounded verbatim in:
- *   - parity/css/stylesheets/compiled_tailwind.css (offset 381710..383400, 411508, 419966)
+ *   - parity/css/stylesheets/compiled_tailwind.css
+ *   - parity/css/stylesheets/live.css (.agy-card)
  *   - parity/css/custom_properties.json (resolved dark theme tokens)
- *   - parity/reverse/bundles/main.js (L19833..L19910 Toast.Viewport/Root/Content/Title/Description/Close/Action)
+ *   - parity/reverse/bundles/main.js (L6269-6275 Button, L19833-19906 Toast/NUX)
  *
  * Hand-written CSS only (no Tailwind CLI, no PostCSS, no bundler).
  */
 
 :root,
 body[data-agy-theme="dark"] {
-  /* Resolved from parity/css/custom_properties.json */
+  /* Resolved from parity/css/custom_properties.json and compiled_tailwind.css */
   --background: #070708;
   --sidebar: #111114;
   --foreground: #FFFFFF;
@@ -30,8 +31,10 @@ body[data-agy-theme="dark"] {
   --glass: #131317;
   --glass-border: rgb(255 255 255 / 0.085);
   --glass-highlight: rgb(255 255 255 / 0.085);
-  --glass-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.6), 0 2px 8px -2px rgb(0 0 0 / 0.4);
+  --glass-shadow: 0 20px 44px -12px rgb(0 0 0 / 0.375), 0 3px 10px -2px rgb(0 0 0 / 0.275);
   --nux-radius-lg: 16px;
+  --text-base: 0.875rem;
+  --text-base--line-height: calc(1.25 / 0.875);
   --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-cubic-out: cubic-bezier(0.23, 1, 0.32, 1);
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -51,8 +54,8 @@ body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: var(--text-base, 0.875rem);
+  line-height: var(--text-base--line-height, calc(1.25 / 0.875));
   -webkit-font-smoothing: antialiased;
 }
 
@@ -89,7 +92,7 @@ body {
   --toast-swipe-movement-y: 0px;
   --scale: calc(max(0, 1 - (var(--toast-index) * 0.05)));
   --shrink: calc(1 - var(--scale));
-  --height: var(--toast-frontmost-height, var(--toast-height, auto));
+  --height: var(--toast-frontmost-height, var(--toast-height));
   --expanded-y: calc(
     var(--toast-offset-y) * -1 - (var(--toast-index) * var(--gap)) +
       var(--toast-swipe-movement-y)
@@ -111,7 +114,7 @@ body {
   color: var(--foreground);
   border-radius: 12px; /* rounded-xl */
   border: 1px solid var(--border);
-  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.35), 0 4px 6px -4px rgb(0 0 0 / 0.25);
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
   user-select: none;
   touch-action: none;
   pointer-events: auto;
@@ -127,7 +130,7 @@ body {
 }
 
 .toast-root[data-expanded] {
-  height: var(--toast-height, auto);
+  height: var(--toast-height);
   transform: translateX(var(--toast-swipe-movement-x)) translateY(var(--expanded-y));
 }
 
@@ -170,7 +173,7 @@ body {
   height: calc(var(--gap) + 1px);
 }
 
-/* Verbatim from compiled_tailwind.css @411508 and @419966 */
+/* Verbatim from compiled_tailwind.css @14967 and @15703-15714 */
 body[data-agy-theme] .surface-glass {
   background-color: var(--glass);
   border-color: var(--glass-border);
@@ -179,13 +182,27 @@ body[data-agy-theme] .surface-glass {
   box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
 }
 
+@supports not (backdrop-filter: blur(1px)) {
+  body[data-agy-theme] .surface-glass {
+    background: var(--card);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  body[data-agy-theme] .surface-glass {
+    background: var(--card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 body[data-agy-theme] .agy-toast,
 body[data-agy-theme] .agy-tip-card {
   border-radius: var(--nux-radius-lg);
 }
 
 /* ============================================================================
- * Toast inner layout - verbatim Tailwind utility equivalents from main.js L19885-L19904
+ * Toast inner layout - verbatim from main.js L19885-L19904 & L6269-L6275
  * ============================================================================ */
 
 .toast-content {
@@ -201,17 +218,23 @@ body[data-agy-theme] .agy-tip-card {
   opacity: 0;
 }
 
-.toast-content--avatar-overflow {
-  overflow: visible;
+/* main.js L19899: !overflow-visible data-behind:[&:not([data-expanded])]:!overflow-hidden */
+.\!overflow-visible {
+  overflow: visible !important;
 }
 
-.toast-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px; /* gap-2.5 */
+.\!overflow-visible[data-behind]:not([data-expanded]),
+[data-testid="toast-notification"] > .toast-content:has([data-testid="toast-notification-agent-avatar"]) {
+  overflow: visible !important;
 }
 
-.toast-agent-avatar {
+[data-testid="toast-notification"] > .toast-content[data-behind]:not([data-expanded]):has([data-testid="toast-notification-agent-avatar"]),
+.data-behind\:\[\&\:not\(\[data-expanded\]\)\]\:\!overflow-hidden[data-behind]:not([data-expanded]) {
+  overflow: hidden !important;
+}
+
+/* main.js L19900: relative mt-0.5 flex size-8 shrink-0 items-center justify-center overflow-visible */
+[data-testid="toast-notification-agent-avatar"] {
   position: relative;
   margin-top: 2px; /* mt-0.5 */
   display: flex;
@@ -221,61 +244,52 @@ body[data-agy-theme] .agy-tip-card {
   align-items: center;
   justify-content: center;
   overflow: visible;
-  border-radius: 9999px;
-  background-color: var(--secondary);
-  border: 1px solid var(--glass-border);
 }
 
-.toast-body-col {
-  margin: -4px;
-  padding: 4px;
-  display: flex;
-  min-width: 0;
-  flex: 1 1 0%;
-  flex-direction: column;
-  gap: 4px;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-
-.toast-header-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
+/* main.js L19885 d2d: font-medium leading-normal select-text */
 .toast-title {
   flex: 1 1 0%;
   min-width: 0;
   margin: 0;
-  font-size: 13px;
   font-weight: 500;
   line-height: 1.5;
   color: var(--foreground);
   user-select: text;
 }
 
+/* main.js L19886 e2d: text-secondary-foreground leading-snug select-text flex flex-col gap-1 */
 .toast-description {
   margin: 0;
-  font-size: 13px;
   color: var(--secondary-foreground);
   line-height: 1.375; /* leading-snug */
   user-select: text;
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* main.js L19902: whitespace-pre-line on inner span */
+.toast-description > span,
+.whitespace-pre-line {
   white-space: pre-line;
 }
 
-.toast-workspace-uri {
+/* main.js L19902: text-[10px] opacity-75 font-mono */
+.text-\[10px\] {
   font-size: 10px;
-  opacity: 0.75;
-  font-family: var(--font-mono);
-  color: var(--muted-foreground);
 }
 
-.toast-close {
+.opacity-75 {
+  opacity: 0.75;
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+/* main.js L19886 f2d: text-secondary-foreground hover:text-foreground p-0.5 leading-none shrink-0 cursor-pointer transition-colors rounded-sm focus:outline-none focus-visible:outline-2 focus-visible:outline-primary */
+.toast-close,
+[data-testid="toast-notification-dismiss"] {
   background: transparent;
   border: none;
   color: var(--secondary-foreground);
@@ -285,58 +299,90 @@ body[data-agy-theme] .agy-tip-card {
   cursor: pointer;
   border-radius: 4px;
   transition: color 150ms ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
 }
 
-.toast-close:hover {
+.toast-close:hover,
+[data-testid="toast-notification-dismiss"]:hover {
   color: var(--foreground);
 }
 
-.toast-close:focus-visible {
+.toast-close:focus,
+[data-testid="toast-notification-dismiss"]:focus {
+  outline: none;
+}
+
+.toast-close:focus-visible,
+[data-testid="toast-notification-dismiss"]:focus-visible {
   outline: 2px solid var(--primary);
 }
 
-.toast-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  padding-top: 4px;
-}
-
-.toast-btn {
+/* main.js L6269-6275 WI/VI/VEb/WEb (size="sm") */
+.agy-button,
+[data-testid="toast-notification-action"],
+[data-testid="toast-notification-secondary-action"],
+[data-testid="toast-permission-allow"],
+[data-testid="toast-permission-deny"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 28px;
-  padding: 0 10px;
-  font-size: 12px;
+  height: 1.75rem; /* h-7 */
+  padding: 0 0.625rem; /* px-2.5 */
+  font-size: var(--text-base, 0.875rem); /* text-base */
+  line-height: var(--text-base--line-height, calc(1.25 / 0.875));
   font-weight: 500;
-  border-radius: 8px;
+  border-radius: 0.375rem; /* rounded-md */
+  gap: 6px; /* gap-1.5 */
+  border: none;
+  user-select: none;
+  outline: none;
   cursor: pointer;
-  border: 1px solid transparent;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition: color 150ms ease, background-color 150ms ease, opacity 150ms ease;
 }
 
-.toast-btn--primary {
+[data-testid="toast-permission-allow"] {
   background-color: var(--primary);
   color: var(--primary-foreground);
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
 }
 
-.toast-btn--secondary {
+[data-testid="toast-permission-allow"]:hover {
+  opacity: 0.9;
+}
+
+[data-testid="toast-notification-action"],
+[data-testid="toast-notification-secondary-action"],
+[data-testid="toast-permission-deny"] {
   background-color: var(--secondary);
   color: var(--secondary-foreground);
 }
 
-.toast-btn--secondary:hover {
+[data-testid="toast-notification-action"]:hover,
+[data-testid="toast-notification-secondary-action"]:hover,
+[data-testid="toast-permission-deny"]:hover {
   color: var(--foreground);
 }
 
-/* NUX bottom-right toast - verbatim from main.js L19833-L19834 */
-.nux-toast {
+/* Tailwind layout utilities used in main.js L19897-L19902 */
+.flex { display: flex; }
+.flex-col { flex-direction: column; }
+.flex-wrap { flex-wrap: wrap; }
+.flex-1 { flex: 1 1 0%; }
+.min-w-0 { min-width: 0; }
+.items-start { align-items: flex-start; }
+.items-center { align-items: center; }
+.justify-start { justify-content: flex-start; }
+.justify-between { justify-content: space-between; }
+.gap-1 { gap: 4px; }
+.gap-2 { gap: 8px; }
+.gap-2\.5 { gap: 10px; }
+.-m-1 { margin: -4px; }
+.p-1 { padding: 4px; }
+.pt-1 { padding-top: 4px; }
+.overflow-hidden { overflow: hidden; }
+.\[overflow-wrap\:anywhere\] { overflow-wrap: anywhere; }
+
+/* NUX bottom-right toast - verbatim from main.js L19833-L19834 B1d */
+#nux-toast {
   position: fixed;
   bottom: 12px;
   right: 12px;
@@ -348,95 +394,26 @@ body[data-agy-theme] .agy-tip-card {
   color: var(--foreground);
   border-radius: 12px;
   border: 1px solid var(--border);
-  box-shadow: var(--glass-shadow);
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
   overflow: hidden;
 }
 
 @media (min-width: 640px) {
-  .nux-toast {
+  #nux-toast {
     left: auto;
     width: 100%;
   }
 }
 
-/* ============================================================================
- * DESIGN: Mic Permission Banner & Local Storage Inspector
- * Not captured in parity/dom/live_dom.json or parity/dom/geometry.json.
- * Styled strictly with captured Antigravity tokens from custom_properties.json.
- * ============================================================================ */
-
-.ipc-harness-shell {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.ipc-panel {
-  background-color: var(--card);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--nux-radius-lg);
-  padding: 16px;
+/* Verbatim from parity/css/stylesheets/live.css L1188-1198 */
+.agy-card,
+body[data-agy-theme] .agy-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl, 12px);
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.ipc-panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.ipc-panel-title {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
   color: var(--foreground);
-}
-
-.ipc-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 8px;
-  border-radius: 9999px;
-  font-size: 11px;
-  font-family: var(--font-mono);
-  background-color: var(--secondary);
-  color: var(--secondary-foreground);
-  border: 1px solid var(--border);
-}
-
-.ipc-badge--granted { color: var(--success); }
-.ipc-badge--denied  { color: var(--error); }
-.ipc-badge--unknown { color: var(--warning); }
-
-.ipc-kv-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
-
-.ipc-kv-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background-color: var(--muted);
-  border: 1px solid var(--border);
-}
-
-.ipc-kv-key {
-  color: var(--foreground);
-}
-
-.ipc-kv-val {
-  color: var(--muted-foreground);
 }

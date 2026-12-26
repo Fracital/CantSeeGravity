@@ -228,24 +228,27 @@ body:not([data-csg-destination="Conversation"]) #csg-floating-overview-host {
 }
 
 #agy-browser-tabstrip.agy-tabstrip--top .agy-tab {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   max-width: 132px;
-  padding-right: 22px !important;
-  font-size: 12px !important;
-  font-weight: 400 !important;
-  line-height: 16px !important;
+  padding-right: 22px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
 }
 
 #agy-browser-tabstrip .agy-tab .agy-tab-title {
-  font-size: 12px !important;
-  font-weight: 400 !important;
-  line-height: 16px !important;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.25;
 }
 
-#titlebar-service-announcement-slot,
+#titlebar-service-announcement-slot {
+  font-size: 14px;
+  line-height: 20px;
+}
+
 #titlebar-service-announcement-slot [data-testid="breadcrumb-segment"] {
   font-size: 14px;
-  font-weight: 400;
   line-height: 20px;
 }
 
@@ -509,45 +512,19 @@ body[data-csg-destination="NewRun"] #home-scroll {
 
 #new-conversation-button,
 #plugins-button {
-  color: var(--agy-theme-link, #ea7873) !important;
-  text-shadow: none !important;
-}
-
-#sidebar-pane #sidebar-navigation-items a#new-conversation-button,
-#sidebar-pane #new-conversation-button.agy-sidebar-raised,
-#new-conversation-button {
-  border: 0 !important;
-  background: rgb(21, 21, 26) !important;
-  border-radius: 8px !important;
-  padding: 6px 10px !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.067) inset, 0 0 0 1px rgba(255, 255, 255, 0.06) inset, 0 1px 2px rgba(0, 0, 0, 0.3) !important;
-}
-
-#sidebar-pane #sidebar-navigation-items a#new-conversation-button:hover,
-#sidebar-pane #new-conversation-button.agy-sidebar-raised:hover,
-#new-conversation-button:hover,
-html.agy-custom-theme-active #new-conversation-button:hover {
-  border: 0 !important;
-  background: rgba(255, 255, 255, 0.06) !important;
-  color: var(--agy-theme-fg, var(--foreground, #fbf3e4)) !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.14) inset, 0 0 0 1px rgba(255, 255, 255, 0.14) inset, 0 1px 2px rgba(0, 0, 0, 0.35) !important;
-}
-
-#new-conversation-button:hover > span.truncate,
-#new-conversation-button:focus-visible > span.truncate {
-  text-decoration: underline !important;
-  text-underline-offset: 2px;
+  color: var(--agy-theme-link, #ea7873);
+  text-shadow: none;
 }
 
 #new-conversation-button:hover svg,
 #new-conversation-button:focus-visible svg {
-  color: var(--agy-theme-fg, var(--foreground, #fbf3e4)) !important;
+  color: var(--agy-theme-fg, var(--foreground, #fbf3e4));
 }
 
 #agy-browser-tabstrip .agy-tab[data-active="1"] {
-  text-shadow: none !important;
-  background: color-mix(in srgb, var(--agy-tabstrip-accent, #ea7873) 14%, var(--agy-tabstrip-active-bg, #131317)) !important;
-  border-color: color-mix(in srgb, var(--agy-tabstrip-accent, #ea7873) 45%, var(--agy-tabstrip-border)) !important;
+  text-shadow: none;
+  background: var(--agy-tabstrip-active-bg);
+  border-color: color-mix(in srgb, var(--agy-tabstrip-accent) 42%, var(--agy-tabstrip-border));
 }
 
 /* Icon/text alignment on buttons above the chatbar (#1584 C) */
@@ -735,25 +712,34 @@ body[data-sidebar-collapsed="true"] #agy-sidebar {
 [data-split-sash="aux"]::after {
   content: "";
   position: absolute;
-  top: 40px;
-  bottom: 8px;
-  left: 50%;
-  width: 2px;
-  transform: translateX(-50%);
+  top: var(--sash-line-top, 40px);
+  bottom: var(--card-gap, 8px);
+  left: calc(50% - 0.75px);
+  width: 1.5px;
   border-radius: 9999px;
-  background: transparent;
-  transition: background-color 140ms ease;
+  background-color: var(--sash-line, rgb(255 255 255 / 0.22));
+  box-shadow: 0 0 6px 1px var(--sash-glow, rgb(255 255 255 / 0.05));
+  clip-path: inset(0 -12px round 9999px);
+  opacity: 0;
+  transform: scaleY(0);
+  transition: transform 80ms ease-out, opacity 80ms ease-out;
   pointer-events: none;
 }
 
 #sidebar-sash:hover::after,
 [data-split-sash="aux"]:hover::after {
-  background: color-mix(in srgb, var(--foreground, #fbf3e4) 22%, transparent);
+  opacity: 1;
+  transform: scaleY(1);
+  transition-duration: 120ms;
+  transition-delay: 60ms;
 }
 
 #sidebar-sash[data-dragging="1"]::after,
 [data-split-sash="aux"][data-dragging="1"]::after {
-  background: var(--agy-theme-accent, #e23a3a);
+  opacity: 1;
+  transform: scaleY(1);
+  transition-duration: 120ms;
+  transition-delay: 0ms;
 }
 
 [data-split-sash="aux"] {
@@ -773,8 +759,8 @@ body[data-aux-open="true"] [data-split-sash="aux"] {
 #aux-side-panel-wrap,
 #aux-side-panel,
 #csg-slot-aux {
-  background: transparent !important;
-  background-color: transparent !important;
+  background: transparent;
+  background-color: transparent;
 }
 
 #aux-side-panel-wrap {
@@ -786,30 +772,28 @@ body[data-aux-open="true"] [data-split-sash="aux"] {
   flex-shrink: 0;
   overflow: hidden;
   pointer-events: none;
-  border-left: 0 !important;
-  transition: width 300ms var(--ease-expo-out), opacity 200ms ease;
+  border-left: 0;
+  transition: width 500ms var(--ease-expo-out), opacity 200ms ease;
 }
 
 body:not([data-aux-open="true"]) #aux-side-panel {
-  border-left: 0 !important;
-  border-right: 0 !important;
-  border: 0 !important;
-  width: 0 !important;
-  min-width: 0 !important;
+  border: 0;
+  width: 0;
+  min-width: 0;
 }
 
 body:not([data-aux-open="true"]) [data-testid="aux-pane-overview"] {
-  display: none !important;
+  display: none;
 }
 
 body[data-aux-open="true"] #aux-side-panel-wrap {
-  width: var(--aux-pane-width-user, min(720px, 44vw)) !important;
-  min-width: 360px !important;
-  max-width: 65vw !important;
+  width: var(--aux-pane-width-user, min(max(560px, 44vw), 760px));
+  min-width: 308px;
+  max-width: min(65vw, calc(100vw - 301px));
   opacity: 1;
-  overflow: visible;
+  overflow: hidden;
   pointer-events: auto;
-  border-left: 0 !important;
+  border-left: 0;
 }
 
 /* Fix right-pane border: single crisp 1px edge below the 40px top toolbar row */
@@ -834,14 +818,24 @@ body[data-aux-open="true"] #csg-slot-aux {
 
 #side-panel-tab-strip-scroller .csg-aux-tab-pill {
   position: relative;
-  padding-right: 26px !important;
-  border-radius: 9999px !important;
+  height: 28px;
+  padding-right: 22px;
+  border-radius: 6px;
+  background: transparent;
+}
+
+#side-panel-tab-strip-scroller .csg-aux-tab-pill[data-active="true"] {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+#side-panel-tab-strip-scroller .csg-aux-tab-pill:hover {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 
 /* Inline overlay close X: 0px width jump on hover for both aux tabs and browser tabs */
 #side-panel-tab-strip-scroller .csg-aux-tab-close {
   position: absolute;
-  right: 5px;
+  right: 3px;
   top: 50%;
   transform: translateY(-50%);
   opacity: 0;
@@ -866,14 +860,14 @@ body[data-aux-open="true"] #csg-slot-aux {
 
 #agy-browser-tabstrip .agy-tab .agy-tab-close {
   position: absolute;
-  right: 5px;
+  right: 3px;
   top: 50%;
   transform: translateY(-50%);
   width: 16px;
   min-width: 16px;
   height: 16px;
-  margin: 0 !important;
-  padding: 0 !important;
+  margin: 0;
+  padding: 0;
   opacity: 0;
   pointer-events: none;
   transition: opacity 120ms ease;
@@ -895,12 +889,12 @@ body[data-aux-open="true"] #csg-slot-aux {
   pointer-events: auto;
 }
 
-/* Auto-hide floating Overview whenever viewport cannot fit 256px sidebar + 768px centered thread + 352px card without overlap */
-@media (max-width: 1720px) {
+/* Auto-hide floating Overview whenever viewport cannot fit 256px sidebar + 1480px main pane (1736px total) without overlap */
+@media (max-width: 1736px) {
   #csg-floating-overview-host {
-    opacity: 0 !important;
-    pointer-events: none !important;
-    visibility: hidden !important;
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
   }
 }
 
@@ -910,19 +904,19 @@ body[data-aux-open="true"] #csg-slot-aux {
 
 body[data-aux-open="true"] #csg-floating-overview-host,
 #csg-floating-overview-host[data-auto-hidden="1"] {
-  opacity: 0 !important;
-  pointer-events: none !important;
-  visibility: hidden !important;
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
 }
 
 body[data-aux-open="true"] #aux-side-panel {
-  width: 100% !important;
-  min-width: 360px !important;
+  width: 100%;
+  min-width: 308px;
 }
 
 body[data-aux-open="true"][data-aux-maximized="true"] #aux-side-panel-wrap {
-  width: min(960px, 68vw) !important;
-  max-width: 72vw !important;
+  width: min(960px, 68vw);
+  max-width: 72vw;
 }
 
 /* Composer shell with snow ridge + subtle frost highlight + glass backdrop */
@@ -1126,24 +1120,23 @@ body[data-agy-theme] #agent-input-box,
   background: color-mix(in srgb, var(--primary) 45%, transparent);
 }
 
-/* Hide New Conversation shortcut pill at rest, reveal only on hover (#1806) */
+/* Upstream .agy-shortcut-keycap styling; visibility controlled by hidden group-hover/sidebar-button:inline-flex */
 [data-testid="new-conversation-shortcut"] {
-  opacity: 0;
+  box-sizing: border-box;
+  height: calc(1.125rem * var(--app-font-scale, 1));
+  padding-inline: 0.3125rem;
+  border: 0;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--foreground) 9%, transparent);
+  color: color-mix(in srgb, var(--secondary-foreground) 55%, var(--muted-foreground));
+  font-size: calc(var(--text-xs, 0.75rem) - 0.0625rem);
+  font-weight: var(--font-weight-medium, 500);
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   pointer-events: none;
-  transition: opacity 120ms ease;
-  background: rgba(255, 255, 255, 0.08) !important;
-  color: var(--agy-theme-fg, var(--foreground, #fbf3e4)) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  border-radius: 9999px !important;
-  padding: 1px 7px !important;
-  font-size: 11px !important;
-  line-height: 16px !important;
-  box-shadow: none !important;
-}
-
-#new-conversation-button:hover [data-testid="new-conversation-shortcut"],
-#new-conversation-button:focus-visible [data-testid="new-conversation-shortcut"] {
-  opacity: 1;
+  box-shadow: none;
 }
 
 /* Bright Christmas red send button (#1740 item 4) and muted empty state (#2376 item 3) */
@@ -1277,7 +1270,7 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   font-size: var(--font-size, 14px);
   overflow-y: auto;
   padding-left: var(--csg-chat-sbw, 0px) !important;
-  padding-right: 0 !important;
+  padding-right: var(--csg-overview-reserve, 0px);
   scrollbar-width: thin;
   scrollbar-gutter: auto;
   box-sizing: border-box;
@@ -1516,14 +1509,9 @@ button[aria-label^="Agent permissions"] > span {
   margin-bottom: 3.7px;
 }
 
-/* Circular icon-only buttons matching computed_styles.json (9999px); titlebar-more-actions & titlebar-edit-button use verbatim rounded-lg (#1697) */
-#nav-back-button,
-#nav-forward-button,
-#sidebar-toggle,
-#sidebar-search-button,
-#toggle-aux-sidebar,
+/* Titlebar icon buttons keep verbatim rounded-lg (8px) per header.html; composer mic stays rounded-full */
 #csg-shell-mic {
-  border-radius: 9999px !important;
+  border-radius: 9999px;
 }
 
 #titlebar-history-button {
@@ -1535,6 +1523,7 @@ button[aria-label^="Agent permissions"] > span {
 }
 
 #titlebar-more-actions,
+#agy-sidebar-usage-toggle-btn,
 #titlebar-open-editor,
 #titlebar-edit-button,
 #toggle-aux-sidebar {
@@ -1542,6 +1531,21 @@ button[aria-label^="Agent permissions"] > span {
   height: 28px !important;
   min-width: 28px !important;
   min-height: 28px !important;
+  border-radius: 8px;
+}
+
+#agy-sidebar-usage-toggle-btn {
+  color: var(--secondary-foreground);
+}
+
+#agy-sidebar-usage-toggle-btn:hover {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+
+#agy-sidebar-usage-toggle-btn[aria-pressed="true"] {
+  background: var(--secondary);
+  color: var(--foreground);
 }
 
 /* Snow dismiss X button hover state (verbatim main.js:20767-20768) */

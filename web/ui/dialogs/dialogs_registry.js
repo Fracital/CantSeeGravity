@@ -36,7 +36,7 @@ export const VERBATIM_DROPDOWN_CLASSES = Object.freeze({
   menu: "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] scrollbar-none flex flex-col animate-slideIn origin-[var(--transform-origin)] overflow-y-auto max-h-[min(var(--available-height,calc(100dvh-16px)),calc(100dvh-16px))] p-1 gap-px",
   group: "flex flex-col gap-px",
   heading: "text-sm px-2 pb-1 text-muted-foreground font-medium select-none",
-  item: "agy-overlay-item group w-full pr-2 pl-2 text-left text-compact cursor-pointer data-[disabled]:cursor-not-allowed outline-none no-focus-ring transition-colors select-none flex items-center rounded-md pointer-coarse:min-h-11 data-[disabled]:opacity-50 py-1 gap-1.5 focus:bg-secondary focus:text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground text-secondary-foreground justify-between data-[checked]:text-foreground",
+  item: "agy-overlay-item group w-full pr-2 pl-2 [&:has(>svg:first-child)]:pl-1.5 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>.material-symbols-outlined:first-child)]:pl-1.5 text-left text-compact cursor-pointer data-[disabled]:cursor-not-allowed outline-none no-focus-ring transition-colors select-none flex items-center rounded-md pointer-coarse:min-h-11 data-[disabled]:opacity-50 py-1 gap-1.5 focus:bg-secondary focus:text-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-foreground [&:has(>span:first-child>svg:first-child)]:pl-1.5 [&:has(>span:first-child>[data-icon]:first-child)]:pl-1.5 [&:has(>span:first-child>.material-symbols-outlined:first-child)]:pl-1.5",
   label: "min-w-0 truncate",
   settingsSearchResults: "m-0 p-0 list-none flex flex-col gap-0.5",
 });
@@ -63,10 +63,6 @@ export function buildVerbatimDropdownMenu({ ariaLabel, heading, items = [], extr
     group.appendChild(hdr);
   }
 
-  const listGroup = document.createElement("div");
-  listGroup.setAttribute("role", "group");
-  listGroup.className = VERBATIM_DROPDOWN_CLASSES.group;
-
   for (const item of items) {
     const row = document.createElement("div");
     row.setAttribute("role", item.role || "menuitem");
@@ -86,20 +82,19 @@ export function buildVerbatimDropdownMenu({ ariaLabel, heading, items = [], extr
     if (typeof item.onSelect === "function") {
       row.addEventListener("click", () => item.onSelect(item));
     }
-    listGroup.appendChild(row);
+    group.appendChild(row);
   }
 
-  group.appendChild(listGroup);
   menu.appendChild(group);
   return menu;
 }
 
 export const OVERLAY_REGISTRY = Object.freeze([
   Object.freeze({
-    id: "modal-dialog-standard",
+    id: "agy-dialog",
     kind: "dialog",
     title: "Modal Dialog",
-    triggerId: "trigger-modal-standard",
+    triggerId: null,
     layer: "MODAL",
     zIndex: OVERLAY_LAYERS.MODAL,
     backdropZ: OVERLAY_LAYERS.MODAL,
@@ -111,10 +106,10 @@ export const OVERLAY_REGISTRY = Object.freeze([
     source: "parity/reverse/bundles/main.js@4082600 (ZI)",
   }),
   Object.freeze({
-    id: "confirm-alert-dialog",
+    id: "voice-delete-recordings-modal",
     kind: "alertdialog",
     title: "Delete Voice Recordings",
-    triggerId: "trigger-confirm-alert",
+    triggerId: null,
     layer: "MODAL",
     zIndex: OVERLAY_LAYERS.MODAL,
     backdropZ: OVERLAY_LAYERS.MODAL,
@@ -129,7 +124,7 @@ export const OVERLAY_REGISTRY = Object.freeze([
     id: "confirm-delete-conversation",
     kind: "alertdialog",
     title: "Delete Conversation",
-    triggerId: "trigger-delete-conversation",
+    triggerId: null,
     layer: "MODAL",
     zIndex: OVERLAY_LAYERS.MODAL,
     backdropZ: OVERLAY_LAYERS.MODAL,
@@ -144,7 +139,7 @@ export const OVERLAY_REGISTRY = Object.freeze([
     id: "confirm-archive-conversation",
     kind: "alertdialog",
     title: "Archive Conversation",
-    triggerId: "trigger-archive-conversation",
+    triggerId: null,
     layer: "MODAL",
     zIndex: OVERLAY_LAYERS.MODAL,
     backdropZ: OVERLAY_LAYERS.MODAL,
@@ -156,10 +151,10 @@ export const OVERLAY_REGISTRY = Object.freeze([
     source: "parity/reverse/bundles/main.js@10156585 (confirm-archive-conversation)",
   }),
   Object.freeze({
-    id: "rename-conversation-dialog",
+    id: "rename-conversation-input",
     kind: "dialog",
     title: "Rename Conversation",
-    triggerId: "trigger-rename-conversation",
+    triggerId: null,
     layer: "MODAL",
     zIndex: OVERLAY_LAYERS.MODAL,
     backdropZ: OVERLAY_LAYERS.MODAL,
@@ -174,7 +169,7 @@ export const OVERLAY_REGISTRY = Object.freeze([
     id: "ssh-connect-dialog",
     kind: "dialog",
     title: "Connect via SSH",
-    triggerId: "trigger-ssh-connect",
+    triggerId: null,
     layer: "MODAL",
     zIndex: OVERLAY_LAYERS.MODAL,
     backdropZ: OVERLAY_LAYERS.MODAL,
@@ -186,10 +181,10 @@ export const OVERLAY_REGISTRY = Object.freeze([
     source: "parity/reverse/bundles/main.js@9923334 (ssh-connect-dialog)",
   }),
   Object.freeze({
-    id: "permissions-form-dialog",
+    id: "declared-permissions-dialog",
     kind: "dialog",
     title: "Declared Permissions",
-    triggerId: "trigger-permissions-dialog",
+    triggerId: null,
     layer: "MODAL",
     zIndex: OVERLAY_LAYERS.MODAL,
     backdropZ: OVERLAY_LAYERS.MODAL,
@@ -201,10 +196,10 @@ export const OVERLAY_REGISTRY = Object.freeze([
     source: "parity/reverse/bundles/main.js@9150658 (declared-permissions-dialog)",
   }),
   Object.freeze({
-    id: "media-lightbox-modal",
+    id: "media-modal",
     kind: "dialog",
     title: "Media Preview",
-    triggerId: "trigger-media-lightbox",
+    triggerId: null,
     layer: "MODAL",
     zIndex: OVERLAY_LAYERS.MODAL,
     backdropZ: OVERLAY_LAYERS.MODAL,
@@ -216,10 +211,10 @@ export const OVERLAY_REGISTRY = Object.freeze([
     source: "parity/reverse/bundles/main.js@4095997 (media-modal)",
   }),
   Object.freeze({
-    id: "search-quick-input-modal",
+    id: "quick-input-widget",
     kind: "dialog",
     title: "Search Conversations",
-    triggerId: "trigger-search-modal",
+    triggerId: null,
     layer: "QUICK_INPUT",
     zIndex: OVERLAY_LAYERS.QUICK_INPUT,
     backdropZ: OVERLAY_LAYERS.QUICK_INPUT,
@@ -231,10 +226,10 @@ export const OVERLAY_REGISTRY = Object.freeze([
     source: "parity/reverse/bundles/main.js@10070368; parity/screenshots/07_search_modal.png",
   }),
   Object.freeze({
-    id: "popover-dropdown-panel",
+    id: "data-popover-popup",
     kind: "popover",
     title: "Add Context",
-    triggerId: "trigger-popover-panel",
+    triggerId: null,
     layer: "POPOVER",
     zIndex: OVERLAY_LAYERS.POPOVER,
     backdropZ: 0,
@@ -246,10 +241,10 @@ export const OVERLAY_REGISTRY = Object.freeze([
     source: "parity/reverse/bundles/main.js@6658461; parity/dom/menus/diffs/09_composer_plus_menu.json",
   }),
   Object.freeze({
-    id: "bottom-sheet-aux-drawer",
+    id: "bottom-sheet",
     kind: "sheet",
     title: "Aux Bottom Sheet",
-    triggerId: "trigger-bottom-sheet",
+    triggerId: null,
     layer: "SHEET_VIEWPORT",
     zIndex: OVERLAY_LAYERS.SHEET_VIEWPORT,
     backdropZ: OVERLAY_LAYERS.SHEET_BACKDROP,
@@ -261,10 +256,10 @@ export const OVERLAY_REGISTRY = Object.freeze([
     source: "parity/reverse/bundles/main.js@4588497 (bottom-sheet)",
   }),
   Object.freeze({
-    id: "mobile-sidebar-drawer",
+    id: "sidebar-popover-backdrop",
     kind: "drawer",
     title: "Navigation Sidebar",
-    triggerId: "trigger-sidebar-drawer",
+    triggerId: null,
     layer: "SIDEBAR_DRAWER",
     zIndex: OVERLAY_LAYERS.SIDEBAR_DRAWER,
     backdropZ: OVERLAY_LAYERS.SIDEBAR_BACKDROP,
@@ -279,7 +274,7 @@ export const OVERLAY_REGISTRY = Object.freeze([
     id: "webview-prompt-card",
     kind: "dialog",
     title: "Embedded Browser Prompt",
-    triggerId: "trigger-webview-prompt",
+    triggerId: null,
     layer: "WEBVIEW_CARD",
     zIndex: OVERLAY_LAYERS.WEBVIEW_CARD,
     backdropZ: 0,
@@ -291,10 +286,10 @@ export const OVERLAY_REGISTRY = Object.freeze([
     source: "parity/reverse/bundles/main.js@6878018 (webview-prompt-card)",
   }),
   Object.freeze({
-    id: "toast-notification-stack",
+    id: "toast-viewport",
     kind: "toast",
     title: "Notifications",
-    triggerId: "trigger-toast-push",
+    triggerId: null,
     layer: "TOAST",
     zIndex: OVERLAY_LAYERS.TOAST,
     backdropZ: 0,
@@ -306,10 +301,10 @@ export const OVERLAY_REGISTRY = Object.freeze([
     source: "parity/reverse/bundles/main.js@10123406, @10133586 (limit: 5)",
   }),
   Object.freeze({
-    id: "agent-input-banner",
+    id: "holiday-reset-banner",
     kind: "banner",
     title: "A holiday reset, on us",
-    triggerId: "trigger-input-banner",
+    triggerId: null,
     layer: "BASE",
     zIndex: 10,
     backdropZ: 0,
@@ -355,6 +350,7 @@ export class OverlayController {
     this.toastExpanded = false;
     this.tooltipTimer = null;
     this.activeTooltipEl = null;
+    this._activeTooltipAnchor = null;
     this.persisted = this._loadState();
 
     this._onKeyDown = this._onKeyDown.bind(this);
@@ -386,7 +382,11 @@ export class OverlayController {
     if (typeof document === "undefined") return;
     if (Array.isArray(this.persisted.dismissedBanners)) {
       for (const bid of this.persisted.dismissedBanners) {
-        document.getElementById(bid)?.classList.add("agy-overlay-hidden");
+        const bEl = document.getElementById(bid);
+        if (bEl) {
+          bEl.setAttribute("data-closed", "");
+          bEl.hidden = true;
+        }
       }
     }
     const cfgName = document.getElementById("ssh-config-file-name");
@@ -395,9 +395,14 @@ export class OverlayController {
     if (hostInput && this.persisted.sshLastHost) hostInput.value = this.persisted.sshLastHost;
   }
 
+  _resolveOverlayElement(id) {
+    if (typeof document === "undefined") return null;
+    return document.getElementById(id) || document.querySelector(`[data-testid="${id}"]`);
+  }
+
   open(id, openerEl = document.activeElement) {
     const def = this.registry.get(id);
-    const el = document.getElementById(id);
+    const el = this._resolveOverlayElement(id);
     if (!def || !el) return false;
 
     if (!this.stack.includes(id)) {
@@ -405,7 +410,8 @@ export class OverlayController {
       this.returnFocusMap.set(id, openerEl instanceof HTMLElement ? openerEl : null);
     }
 
-    el.classList.remove("agy-overlay-hidden");
+    el.hidden = false;
+    el.removeAttribute("hidden");
     el.removeAttribute("data-closed");
     el.setAttribute("data-open", "");
     const dialogEl = el.querySelector('[role="dialog"], [role="alertdialog"], [data-popover-popup]');
@@ -427,12 +433,12 @@ export class OverlayController {
 
   close(id) {
     const def = this.registry.get(id);
-    const el = document.getElementById(id);
+    const el = this._resolveOverlayElement(id);
     if (!def || !el) return false;
 
     el.setAttribute("data-closed", "");
     el.removeAttribute("data-open");
-    el.classList.add("agy-overlay-hidden");
+    el.hidden = true;
     const dialogEl = el.querySelector('[role="dialog"], [role="alertdialog"], [data-popover-popup]');
     if (dialogEl) dialogEl.setAttribute("aria-hidden", "true");
 
@@ -516,10 +522,10 @@ export class OverlayController {
     const topId = this.stack[this.stack.length - 1];
     const def = this.registry.get(topId);
     if (!def || !def.dismiss.outsidePress) return;
-    const root = document.getElementById(topId);
+    const root = this._resolveOverlayElement(topId);
     if (!root) return;
     const panel =
-      root.querySelector('[role="dialog"], [role="alertdialog"], [data-popover-popup], .aux-drawer-popup, .agy-sidebar-drawer, .quick-input-widget') ||
+      root.querySelector('[role="dialog"].surface-opaque, [data-testid="sidebar-popover-backdrop"] + [role="dialog"], [role="dialog"], [role="alertdialog"], [data-popover-popup], .aux-drawer-popup, .quick-input-widget') ||
       root;
     const trigger = def.triggerId ? document.getElementById(def.triggerId) : null;
     if (!panel.contains(ev.target) && (!trigger || !trigger.contains(ev.target))) {
@@ -527,22 +533,27 @@ export class OverlayController {
     }
   }
 
-  /* --- Toast Stack (max 4 visible, click-to-dismiss, 3500ms default, duration: 0 sticky) --- */
+  _getToastViewport() {
+    if (typeof document === "undefined") return null;
+    return document.getElementById("toast-viewport") || document.querySelector(".toast-viewport");
+  }
+
+  /* --- Toast Stack (max 5 visible, close-button/swipe dismiss, 5000ms default, duration: 0 sticky) --- */
   pushToast({ title = "", description = "", message = "", actionLabel, duration, timeoutMs } = {}) {
-    const viewport = typeof document !== "undefined" ? document.getElementById("toast-notification-stack") : null;
+    const viewport = this._getToastViewport();
     const effectiveMs =
-      duration !== undefined ? Number(duration) : timeoutMs !== undefined ? Number(timeoutMs) : 3500;
+      duration !== undefined ? Number(duration) : timeoutMs !== undefined ? Number(timeoutMs) : 5000;
     const id = `toast-${++this.toastSeq}`;
     const entry = {
       id,
       title: String(title),
       description: String(description || message || ""),
       actionLabel,
-      timeoutMs: Number.isFinite(effectiveMs) ? effectiveMs : 3500,
+      timeoutMs: Number.isFinite(effectiveMs) ? effectiveMs : 5000,
       timer: 0,
     };
     this.toasts.unshift(entry);
-    while (this.toasts.length > 4) {
+    while (this.toasts.length > 5) {
       const dropped = this.toasts.pop();
       if (dropped && dropped.timer) clearTimeout(dropped.timer);
     }
@@ -554,7 +565,7 @@ export class OverlayController {
   }
 
   dismissToast(id) {
-    const viewport = typeof document !== "undefined" ? document.getElementById("toast-notification-stack") : null;
+    const viewport = this._getToastViewport();
     for (const t of this.toasts) {
       if (t.id === id && t.timer) clearTimeout(t.timer);
     }
@@ -566,24 +577,27 @@ export class OverlayController {
     viewport.innerHTML = "";
     this.toasts.forEach((t, idx) => {
       const root = document.createElement("div");
-      root.className = "toast-root agy-toast surface-glass";
+      root.className =
+        "toast-root agy-toast surface-glass bg-card text-foreground rounded-xl border border-border shadow-lg w-full box-border select-none touch-none pointer-events-auto data-[ending-style]:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-primary";
       root.style.setProperty("--toast-index", String(idx));
       root.style.setProperty("--toast-offset-y", `${idx * 78}px`);
       root.setAttribute("data-toast-id", t.id);
       if (this.toastExpanded) root.setAttribute("data-expanded", "");
-      root.addEventListener("click", () => this.dismissToast(t.id));
 
       const content = document.createElement("div");
-      content.className = "toast-content";
+      content.className =
+        "p-3 flex flex-col gap-2 overflow-hidden transition-opacity duration-[250ms] data-behind:opacity-0 data-behind:data-expanded:opacity-100";
       const header = document.createElement("div");
-      header.className = "toast-header flex items-start justify-between gap-2";
+      header.className = "flex items-start justify-between gap-2";
       const titleEl = document.createElement("div");
-      titleEl.className = "toast-title";
+      titleEl.className = "font-medium leading-normal select-text flex-1 min-w-0";
       titleEl.textContent = t.title;
       const closeBtn = document.createElement("button");
       closeBtn.type = "button";
-      closeBtn.className = "agy-dialog-close";
+      closeBtn.className =
+        "text-secondary-foreground hover:text-foreground p-0.5 leading-none shrink-0 cursor-pointer transition-colors rounded-sm focus:outline-none focus-visible:outline-2 focus-visible:outline-primary";
       closeBtn.setAttribute("aria-label", "Dismiss notification");
+      closeBtn.setAttribute("data-testid", "toast-notification-dismiss");
       closeBtn.setAttribute("data-toast-dismiss", t.id);
       closeBtn.innerHTML = AGY_CLOSE_ICON_SVG;
       closeBtn.addEventListener("click", (ev) => {
@@ -595,7 +609,7 @@ export class OverlayController {
 
       if (t.description) {
         const desc = document.createElement("div");
-        desc.className = "toast-description";
+        desc.className = "text-secondary-foreground leading-snug select-text flex flex-col gap-1";
         desc.textContent = t.description;
         content.append(desc);
       }
@@ -608,19 +622,34 @@ export class OverlayController {
   bindTooltips() {
     const tip = document.getElementById("compact-tooltip");
     if (!tip) return;
+    if (!tip.id) tip.id = "compact-tooltip";
+    tip.setAttribute("role", "tooltip");
+    tip.className =
+      "compact-tooltip surface-glass bg-card text-secondary-foreground border border-border rounded-md px-2 py-1 text-sm leading-[1.4] select-none max-w-[320px] break-words [overflow-wrap:anywhere] pointer-events-none";
     this.activeTooltipEl = tip;
 
     document.addEventListener("pointerover", (ev) => {
-      const target = ev.target instanceof Element ? ev.target.closest("[data-tooltip-text]") : null;
+      const target = ev.target instanceof Element ? ev.target.closest("[data-tooltip-id]") : null;
       if (!target) return;
       clearTimeout(this.tooltipTimer);
       this.tooltipTimer = setTimeout(() => {
         if (!target.isConnected) return;
-        const text = target.getAttribute("data-tooltip-text");
+        const text =
+          target.getAttribute("data-tooltip-content") ||
+          target.getAttribute("aria-label") ||
+          target.getAttribute("data-tooltip-id");
         if (!text) return;
         const r = target.getBoundingClientRect();
         tip.textContent = text;
-        tip.classList.remove("agy-overlay-hidden");
+        tip.hidden = false;
+        tip.removeAttribute("hidden");
+        tip.removeAttribute("data-closed");
+        tip.setAttribute("data-open", "");
+        const prevDescribed = (target.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!prevDescribed.includes(tip.id)) {
+          target.setAttribute("aria-describedby", [...prevDescribed, tip.id].join(" "));
+        }
+        this._activeTooltipAnchor = target;
         const tw = tip.offsetWidth || 120;
         const th = tip.offsetHeight || 28;
         const vw = typeof window !== "undefined" ? window.innerWidth : 1829;
@@ -633,7 +662,7 @@ export class OverlayController {
     }, true);
 
     document.addEventListener("pointerout", (ev) => {
-      const target = ev.target instanceof Element ? ev.target.closest("[data-tooltip-text]") : null;
+      const target = ev.target instanceof Element ? ev.target.closest("[data-tooltip-id]") : null;
       if (target) this.hideTooltip();
     }, true);
 
@@ -642,7 +671,19 @@ export class OverlayController {
 
   hideTooltip() {
     clearTimeout(this.tooltipTimer);
-    if (this.activeTooltipEl) this.activeTooltipEl.classList.add("agy-overlay-hidden");
+    if (this._activeTooltipAnchor && this.activeTooltipEl?.id) {
+      const ids = (this._activeTooltipAnchor.getAttribute("aria-describedby") || "")
+        .split(/\s+/)
+        .filter((x) => x && x !== this.activeTooltipEl.id);
+      if (ids.length > 0) this._activeTooltipAnchor.setAttribute("aria-describedby", ids.join(" "));
+      else this._activeTooltipAnchor.removeAttribute("aria-describedby");
+      this._activeTooltipAnchor = null;
+    }
+    if (this.activeTooltipEl) {
+      this.activeTooltipEl.setAttribute("data-closed", "");
+      this.activeTooltipEl.removeAttribute("data-open");
+      this.activeTooltipEl.hidden = true;
+    }
   }
 }
 
@@ -690,19 +731,27 @@ export function installGlobalDialogBridge(controller) {
     el.setAttribute("data-action", actionName);
     el.addEventListener(evType, (ev) => {
       if (actionName === "overlay.modal.close" || actionName === "overlay.modal.outside_press" || actionName === "overlay.modal.confirm") {
-        controller.close("modal-dialog-standard");
+        controller.close("agy-dialog");
       } else if (actionName === "overlay.sheet.dismiss") {
-        controller.close("bottom-sheet-aux-drawer");
+        controller.close("bottom-sheet");
       } else if (actionName === "overlay.drawer.dismiss") {
-        controller.close("mobile-sidebar-drawer");
+        controller.close("sidebar-popover-backdrop");
       } else if (actionName === "overlay.banner.dismiss") {
-        document.getElementById("agent-input-banner")?.classList.add("agy-overlay-hidden");
-        if (!controller.persisted.dismissedBanners.includes("agent-input-banner")) {
-          controller.persisted.dismissedBanners.push("agent-input-banner");
+        const bannerEl = document.getElementById("holiday-reset-banner");
+        if (bannerEl) {
+          bannerEl.setAttribute("data-closed", "");
+          bannerEl.hidden = true;
+        }
+        if (!controller.persisted.dismissedBanners.includes("holiday-reset-banner")) {
+          controller.persisted.dismissedBanners.push("holiday-reset-banner");
           controller._saveState();
         }
       } else if (actionName === "overlay.toast.dismiss") {
-        document.getElementById("toast-item-0")?.classList.add("agy-overlay-hidden");
+        const toastEl = document.getElementById("toast-item-0");
+        if (toastEl) {
+          toastEl.setAttribute("data-closed", "");
+          toastEl.hidden = true;
+        }
       } else if (actionName === "browser:text") {
         ev.preventDefault();
         controller.close("webview-prompt-card");
@@ -721,7 +770,8 @@ export function installGlobalDialogBridge(controller) {
         const expanded = el.getAttribute("aria-expanded") === "true";
         el.setAttribute("aria-expanded", expanded ? "false" : "true");
       } else if (actionName === "ssh:select-host" || actionName === "ssh:open-host-project") {
-        const host = el.getAttribute("data-ssh-host") || "devbox";
+        const host = (el.getAttribute("data-ssh-host") || "").trim();
+        if (!host) return;
         controller.persisted.sshLastHost = host;
         controller._saveState();
         const hostInput = document.getElementById("ssh-connect-host-input");
@@ -736,10 +786,11 @@ export function installGlobalDialogBridge(controller) {
   if (typeof window !== "undefined") {
     window.csgToast = (opts) => {
       const payload = typeof opts === "string" ? { title: opts } : opts || {};
-      if (typeof document !== "undefined" && !document.getElementById("toast-notification-stack") && document.body) {
+      if (typeof document !== "undefined" && !controller._getToastViewport() && document.body) {
         const vp = document.createElement("div");
-        vp.id = "toast-notification-stack";
-        vp.className = "toast-viewport";
+        vp.id = "toast-viewport";
+        vp.className =
+          "z-[7000] toast-viewport fixed bottom-3 right-3 left-3 sm:left-auto sm:w-full max-w-sm ml-auto pointer-events-none";
         vp.setAttribute("role", "region");
         vp.setAttribute("aria-live", "polite");
         vp.setAttribute("aria-label", "Notifications");
@@ -768,38 +819,47 @@ export function installGlobalDialogBridge(controller) {
         host.dataset.role = "csg-confirm-modal-host";
         host.setAttribute("data-modal-shell", "");
         const backdrop = document.createElement("div");
-        backdrop.className = "agy-modal-backdrop animate-backdropFadeIn";
+        backdrop.setAttribute("data-modal-shell", "");
+        backdrop.setAttribute("data-testid", "modal-backdrop");
+        backdrop.className = "absolute inset-0 animate-backdropFadeIn bg-black/25 z-[5000]";
         const pos = document.createElement("div");
-        pos.className = "agy-modal-positioner animate-modalFadeIn";
+        pos.className = "flex items-center justify-center p-4 animate-modalFadeIn z-[5000] absolute inset-0";
         const dlg = document.createElement("div");
-        dlg.className = "agy-dialog agy-dialog--md animate-modalScaleIn";
+        dlg.setAttribute("data-modal-shell", "");
+        dlg.className =
+          "agy-dialog relative shadow-lg max-h-full bg-card border border-border rounded-xl flex flex-col outline-none w-full p-4 max-w-md animate-modalScaleIn";
         dlg.setAttribute("role", "alertdialog");
         dlg.setAttribute("aria-modal", "true");
         dlg.setAttribute("aria-label", title);
         dlg.tabIndex = -1;
         const hdr = document.createElement("div");
-        hdr.className = "agy-dialog-header";
+        hdr.className = "flex items-center mb-4 justify-between";
         const h2 = document.createElement("h2");
-        h2.className = "agy-dialog-title";
+        h2.className = "text-lg font-medium text-foreground";
         h2.textContent = title;
         const closeBtn = document.createElement("button");
         closeBtn.type = "button";
-        closeBtn.className = "agy-dialog-close";
+        closeBtn.className =
+          "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md";
         closeBtn.setAttribute("aria-label", "Close");
         closeBtn.innerHTML = AGY_CLOSE_ICON_SVG;
         hdr.append(h2, closeBtn);
         const body = document.createElement("div");
-        body.className = "agy-dialog-body";
+        body.className = "overflow-y-auto flex-1 min-h-0";
         body.textContent = message;
         const footer = document.createElement("div");
-        footer.className = "agy-dialog-footer";
+        footer.className = "flex justify-end gap-3";
         const cancelBtn = document.createElement("button");
         cancelBtn.type = "button";
-        cancelBtn.className = "agy-btn agy-btn--secondary";
+        cancelBtn.className =
+          "agy-button agy-button-md inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-secondary text-secondary-foreground hover:text-foreground border-none h-8 text-base rounded-lg gap-1.5 px-2.5";
         cancelBtn.textContent = cancelLabel;
         const okBtn = document.createElement("button");
         okBtn.type = "button";
-        okBtn.className = destructive ? "agy-btn agy-btn--destructive" : "agy-btn agy-btn--primary";
+        okBtn.setAttribute("data-autofocus", "true");
+        okBtn.className = destructive
+          ? "agy-button agy-button-md inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-red-500 hover:bg-red-600 text-white border-none h-8 text-base rounded-lg gap-1.5 px-2.5"
+          : "agy-button agy-button-md inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-primary text-primary-foreground hover:opacity-90 shadow-sm border-none h-8 text-base rounded-lg gap-1.5 px-2.5";
         okBtn.textContent = confirmLabel;
         footer.append(cancelBtn, okBtn);
         dlg.append(hdr, body, footer);
@@ -841,7 +901,7 @@ export function installGlobalDialogBridge(controller) {
         cancelBtn.addEventListener("click", () => finish(false));
         okBtn.addEventListener("click", () => finish(true));
         document.addEventListener("keydown", onKey, true);
-        cancelBtn.focus({ preventScroll: true });
+        okBtn.focus({ preventScroll: true });
       });
     };
   }

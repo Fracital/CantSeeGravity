@@ -399,8 +399,8 @@ export function createMultiMonitorBridge(onLog = () => {}) {
       maxPanesPerWindow: 2,
     },
     panes: {
-      primary: ["conv-alpha", "conv-beta"],
-      secondary: ["conv-gamma"],
+      primary: [],
+      secondary: [],
     },
     pinned: {},
     lastActivity: {},
@@ -558,14 +558,9 @@ export function hydrateChrome() {
   if (typeof document === "undefined") return null;
   if (window.__csgChromeBooted) return window.__csgChromeBooted;
   const body = document.body;
-  const logEl = document.getElementById("chrome-log");
-  const appendLog = (msg) => {
-    if (!logEl) return;
-    logEl.textContent = `[chrome] ${msg}\n${logEl.textContent}`.slice(0, 2400);
-  };
 
-  const ipc = createChromeIpcBridge(appendLog);
-  const mm = createMultiMonitorBridge(appendLog);
+  const ipc = createChromeIpcBridge();
+  const mm = createMultiMonitorBridge();
   window.electronNativeAPI = ipc.electronNativeAPI;
   window.agyMultiMonitorBridge = mm.bridge;
 
@@ -604,81 +599,59 @@ export function hydrateChrome() {
     btnClose.addEventListener("click", () => ipc.electronNativeAPI.close());
   }
 
-  /* Sidebar & aux panel toggles coordinated with @ui-shell (skip if shell_hydrate owns them) */
-  const isStandaloneChrome = Boolean(document.getElementById("csg-chrome-root"));
-  const sidebarToggle = isStandaloneChrome
-    ? document.querySelector('[data-testid="sidebar-toggle"]')
-    : null;
+  /* Sidebar & aux panel toggles inside .agy-shell */
+  const sidebarToggle = document.querySelector('[data-testid="sidebar-toggle"]');
   if (sidebarToggle) {
     sidebarToggle.addEventListener("click", () => {
       const collapsed = body.dataset.sidebarCollapsed === "true";
       body.dataset.sidebarCollapsed = collapsed ? "false" : "true";
       sidebarToggle.setAttribute("aria-expanded", collapsed ? "true" : "false");
       notifyCore(CHROME_EVENTS.SHELL_TOGGLE_SIDEBAR, body.dataset.sidebarCollapsed);
-      appendLog(`sidebar-toggle collapsed=${body.dataset.sidebarCollapsed}`);
     });
   }
 
-  const searchBtn = isStandaloneChrome
-    ? document.querySelector('[data-testid="sidebar-search-button"]')
-    : null;
+  const searchBtn = document.querySelector('[data-testid="sidebar-search-button"]');
   if (searchBtn) {
     searchBtn.addEventListener("click", () => {
       notifyCore(CHROME_EVENTS.SHELL_OPEN_SEARCH, "search");
-      appendLog("sidebar-search-button clicked");
     });
   }
 
-  document.getElementById("app-menu-zoom-in")?.addEventListener("click", () => {
-    ipc.electronNativeAPI.zoomIn();
-  });
-  document.getElementById("app-menu-zoom-out")?.addEventListener("click", () => {
-    ipc.electronNativeAPI.zoomOut();
-  });
-  document.getElementById("app-menu-zoom-reset")?.addEventListener("click", () => {
-    ipc.electronNativeAPI.resetZoom();
-  });
-  document.getElementById("app-menu-devtools")?.addEventListener("click", () => {
-    void ipc.electronNativeAPI.toggleDevTools();
-  });
-  document.getElementById("app-menu-relaunch")?.addEventListener("click", () => {
-    void ipc.electronNativeAPI.relaunchApp();
-  });
-
-  const auxToggle = isStandaloneChrome
-    ? document.querySelector('[data-testid="toggle-aux-sidebar"]')
-    : null;
+  const auxToggle = document.querySelector('[data-testid="toggle-aux-sidebar"]');
   if (auxToggle) {
     auxToggle.addEventListener("click", () => {
       const open = body.dataset.auxOpen === "true";
       body.dataset.auxOpen = open ? "false" : "true";
       auxToggle.setAttribute("aria-expanded", open ? "false" : "true");
       notifyCore(CHROME_EVENTS.SHELL_TOGGLE_AUX_PANEL, body.dataset.auxOpen);
-      appendLog(`toggle-aux-sidebar open=${body.dataset.auxOpen}`);
     });
   }
 
-  /* Platform switcher for testing Windows/Linux custom controls vs macOS traffic lights reserve */
-  document.querySelectorAll("[data-set-platform]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const plat = btn.getAttribute("data-set-platform");
-      body.dataset.chromePlatform = plat;
-      document.querySelectorAll("[data-set-platform]").forEach((b) => {
-        b.setAttribute("aria-pressed", b === btn ? "true" : "false");
-      });
-      appendLog(`platform=${plat}`);
-    });
-  });
-
-  /* App Logo Menu & Zoom Submenu (shell-chrome-0027..0033) */
-  const brandTrigger = document.getElementById("app-logo-menu-trigger");
-  const appMenu = document.getElementById("app-logo-menu");
+  /* App Logo Menu & Zoom Submenu (main.js:23556-23559) */
+  const brandTrigger = document.querySelector('[data-testid="app-logo-menu-trigger"]');
+  const appMenu = document.querySelector('[data-testid="app-logo-menu"]');
   const zoomTrigger = document.querySelector('[data-testid="app-logo-menu-zoom-trigger"]');
   const zoomSubmenu = document.querySelector('[data-testid="app-logo-menu-zoom-submenu"]');
   const moreBtn = document.querySelector('[data-testid="titlebar-more-actions"]');
-  const moreMenu = document.getElementById("titlebar-more-menu");
+  const moreMenuId = moreBtn?.getAttribute("aria-controls");
+  const moreMenu = moreMenuId
+    ? document.getElementById(moreMenuId)
+    : moreBtn?.parentElement?.querySelector('[role="menu"]') ?? null;
   const ctxPopup = document.querySelector('[data-testid="context-menu-popup"]');
   const ctxSubPopup = document.querySelector('[data-testid="context-menu-submenu-popup"]');
+
+  if (zoomSubmenu) {
+    const zoomItems = zoomSubmenu.querySelectorAll('[role="menuitem"]');
+    zoomItems[0]?.addEventListener("click", () => {
+      ipc.electronNativeAPI.zoomIn();
+    });
+    zoomItems[1]?.addEventListener("click", () => {
+      ipc.electronNativeAPI.zoomOut();
+    });
+    zoomItems[2]?.addEventListener("click", () => {
+      ipc.electronNativeAPI.resetZoom();
+    });
+  }
 
   const closeAllMenus = () => {
     [appMenu, zoomSubmenu, moreMenu, ctxPopup, ctxSubPopup].forEach((m) => {
@@ -721,13 +694,12 @@ export function hydrateChrome() {
   if (copyLinkItem) {
     copyLinkItem.addEventListener("click", () => {
       notifyCore(CHROME_EVENTS.COPY_TITLEBAR_LINK, "copy");
-      appendLog("title-bar-copy-link-menu-item clicked");
       closeAllMenus();
     });
   }
 
-  /* Context menu & submenu demo trigger */
-  const shellEl = document.getElementById("agy-shell") || document;
+  /* Context menu & submenu (main.js:6155-6159) */
+  const shellEl = document.querySelector(".agy-shell") || document;
   shellEl.addEventListener("contextmenu", (e) => {
     if (!ctxPopup) return;
     e.preventDefault();
@@ -735,10 +707,18 @@ export function hydrateChrome() {
     ctxPopup.style.left = `${Math.min(e.clientX, window.innerWidth - 200)}px`;
     ctxPopup.style.top = `${Math.min(e.clientY, window.innerHeight - 160)}px`;
     ctxPopup.hidden = false;
-    void ipc.electronNativeAPI.showContextMenu([{ id: "copy", label: "Copy" }]);
+    const menuItems = Array.from(ctxPopup.querySelectorAll('[role="menuitem"]')).map((el, idx) => ({
+      id: el.getAttribute("data-testid") || `item-${idx}`,
+      label: (el.textContent || "").trim(),
+    }));
+    if (menuItems.length > 0) {
+      void ipc.electronNativeAPI.showContextMenu(menuItems);
+    }
   });
 
-  const ctxSubTrigger = document.getElementById("context-menu-submenu-trigger");
+  const ctxSubTriggers = ctxPopup
+    ? ctxPopup.querySelectorAll('[role="menuitem"][aria-haspopup="menu"]')
+    : [];
   if (ctxPopup) {
     ctxPopup.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
@@ -747,13 +727,15 @@ export function hydrateChrome() {
       }
     });
   }
-  if (ctxSubTrigger && ctxSubPopup && ctxPopup) {
-    ctxSubTrigger.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const r = ctxPopup.getBoundingClientRect();
-      ctxSubPopup.style.left = `${Math.min(r.right - 4, window.innerWidth - 180)}px`;
-      ctxSubPopup.style.top = `${r.top + 32}px`;
-      ctxSubPopup.hidden = !ctxSubPopup.hidden;
+  if (ctxSubPopup && ctxPopup) {
+    ctxSubTriggers.forEach((trigger) => {
+      trigger.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const r = ctxPopup.getBoundingClientRect();
+        ctxSubPopup.style.left = `${Math.min(r.right - 4, window.innerWidth - 180)}px`;
+        ctxSubPopup.style.top = `${r.top + 32}px`;
+        ctxSubPopup.hidden = !ctxSubPopup.hidden;
+      });
     });
   }
 
@@ -782,86 +764,60 @@ export function hydrateChrome() {
     }
   });
 
-  /* Media, modal, and toolbar zoom controls (shell-chrome-0040..0048, 0054..0056) */
-  let mediaPct = 100;
-  const mediaPctEl = document.querySelector('[data-testid="media-zoom-percent"]');
-  const toolbarZoomInput = document.querySelector('[data-testid="toolbar-zoom-level"]');
-  const updateZoomReadout = (pct) => {
-    mediaPct = Math.max(25, Math.min(500, Math.round(pct)));
-    if (mediaPctEl) mediaPctEl.textContent = `${mediaPct}%`;
-    if (toolbarZoomInput) toolbarZoomInput.value = `${mediaPct}%`;
-  };
-
-  document.querySelector('[data-testid="media-zoom-in"]')?.addEventListener("click", () => updateZoomReadout(mediaPct + 25));
-  document.querySelector('[data-testid="media-zoom-out"]')?.addEventListener("click", () => updateZoomReadout(mediaPct - 25));
-  document.querySelector('[data-testid="media-zoom-reset"]')?.addEventListener("click", () => updateZoomReadout(100));
-  document.querySelector('[data-testid="media-modal-zoom-in"]')?.addEventListener("click", () => updateZoomReadout(mediaPct + 25));
-  document.querySelector('[data-testid="media-modal-zoom-out"]')?.addEventListener("click", () => updateZoomReadout(mediaPct - 25));
-  document.querySelector('[data-testid="media-modal-zoom-reset"]')?.addEventListener("click", () => updateZoomReadout(100));
-  document.querySelector('[data-testid="toolbar-zoom-in"]')?.addEventListener("click", () => updateZoomReadout(mediaPct + 25));
-  document.querySelector('[data-testid="toolbar-zoom-out"]')?.addEventListener("click", () => updateZoomReadout(mediaPct - 25));
-
-  /* Multi-monitor UI bindings (shell-grid-0016..0028) */
-  const mmStatusEl = document.getElementById("mm-state-readout");
-  const renderMm = (st) => {
-    if (!mmStatusEl) return;
-    mmStatusEl.textContent =
-      `enabled=${st.enabled} role=${st.windowRole} ` +
-      `primary=[${st.panes.primary.join(",")}] secondary=[${st.panes.secondary.join(",")}] ` +
-      `resnaps=${st.resnapCount} rebalances=${st.rebalanceCount}`;
-  };
-  mm.bridge.onStateChange(renderMm);
-  renderMm(mm.state);
-
-  document.getElementById("mm-toggle-btn")?.addEventListener("click", () => {
-    void mm.bridge.setEnabled(!mm.state.enabled);
-  });
-  document.getElementById("mm-swap-btn")?.addEventListener("click", () => {
-    void mm.bridge.swapMonitors();
-  });
-  document.getElementById("mm-resnap-btn")?.addEventListener("click", () => {
-    void mm.bridge.resnapWindows();
-  });
-  document.getElementById("mm-rebalance-btn")?.addEventListener("click", () => {
-    void mm.bridge.rebalanceNow();
-  });
-
-  /* PWA Install button immediately left of window controls (#786 item 6) */
-  let deferredInstallPrompt = null;
-  window.addEventListener("beforeinstallprompt", (ev) => {
-    ev.preventDefault();
-    deferredInstallPrompt = ev;
-    const installBtn = document.querySelector('[data-testid="window-control-install"]');
-    if (installBtn) installBtn.dataset.installReady = "1";
-    appendLog("pwa beforeinstallprompt captured");
-  });
-
-  const triggerPwaInstall = async () => {
-    notifyCore(CHROME_EVENTS.PWA_INSTALL, "install");
-    if (deferredInstallPrompt && typeof deferredInstallPrompt.prompt === "function") {
-      await deferredInstallPrompt.prompt();
-      deferredInstallPrompt = null;
-      appendLog("pwa install prompt shown");
-      return true;
-    }
-    window.dispatchEvent(new CustomEvent("csg:pwa-install-request"));
-    appendLog("pwa install requested");
-    return false;
-  };
-  window.csgTriggerPwaInstall = triggerPwaInstall;
-
-  const installBtn = document.querySelector('[data-testid="window-control-install"]');
-  if (installBtn) {
-    installBtn.addEventListener("mousedown", (e) => e.preventDefault());
-    installBtn.addEventListener("click", () => {
-      void triggerPwaInstall();
+  /* Independent zoom controls: zoomable-media-viewport (main.js:17134-17136), media-modal-zoom-controls (main.js:6256-6258), PDF toolbar-zoom-level (main.js:30844) */
+  let mediaViewportPct = 100;
+  const mediaPctEls = document.querySelectorAll('[data-testid="media-zoom-percent"]');
+  const updateMediaViewportZoom = (pct, eventId) => {
+    mediaViewportPct = Math.max(25, Math.min(500, Math.round(pct)));
+    mediaPctEls.forEach((el) => {
+      el.textContent = `${mediaViewportPct}%`;
     });
-  }
+    if (eventId !== undefined) notifyCore(eventId, String(mediaViewportPct));
+  };
+  document.querySelector('[data-testid="media-zoom-in"]')?.addEventListener("click", () =>
+    updateMediaViewportZoom(mediaViewportPct + 25, CHROME_EVENTS.MEDIA_ZOOM_IN)
+  );
+  document.querySelector('[data-testid="media-zoom-out"]')?.addEventListener("click", () =>
+    updateMediaViewportZoom(mediaViewportPct - 25, CHROME_EVENTS.MEDIA_ZOOM_OUT)
+  );
+  document.querySelector('[data-testid="media-zoom-reset"]')?.addEventListener("click", () =>
+    updateMediaViewportZoom(100, CHROME_EVENTS.MEDIA_ZOOM_RESET)
+  );
+
+  let mediaModalPct = 100;
+  const mediaModalResetBtn = document.querySelector('[data-testid="media-modal-zoom-reset"]');
+  const updateMediaModalZoom = (pct, eventId) => {
+    mediaModalPct = Math.max(25, Math.min(500, Math.round(pct)));
+    if (mediaModalResetBtn) mediaModalResetBtn.textContent = `${mediaModalPct}%`;
+    if (eventId !== undefined) notifyCore(eventId, String(mediaModalPct));
+  };
+  document.querySelector('[data-testid="media-modal-zoom-in"]')?.addEventListener("click", () =>
+    updateMediaModalZoom(mediaModalPct + 25, CHROME_EVENTS.MODAL_ZOOM_IN)
+  );
+  document.querySelector('[data-testid="media-modal-zoom-out"]')?.addEventListener("click", () =>
+    updateMediaModalZoom(mediaModalPct - 25, CHROME_EVENTS.MODAL_ZOOM_OUT)
+  );
+  mediaModalResetBtn?.addEventListener("click", () =>
+    updateMediaModalZoom(100, CHROME_EVENTS.MODAL_ZOOM_RESET)
+  );
+
+  let toolbarZoomPct = 100;
+  const toolbarZoomInput = document.querySelector('[data-testid="toolbar-zoom-level"]');
+  const updateToolbarZoom = (pct) => {
+    toolbarZoomPct = Math.max(25, Math.min(500, Math.round(pct)));
+    if (toolbarZoomInput) toolbarZoomInput.value = `${toolbarZoomPct}%`;
+    notifyCore(CHROME_EVENTS.TOOLBAR_ZOOM_CHANGE, String(toolbarZoomPct));
+  };
+  document.querySelector('[data-testid="toolbar-zoom-in"]')?.addEventListener("click", () =>
+    updateToolbarZoom(toolbarZoomPct + 25)
+  );
+  document.querySelector('[data-testid="toolbar-zoom-out"]')?.addEventListener("click", () =>
+    updateToolbarZoom(toolbarZoomPct - 25)
+  );
 
   /* SSH Machine Switcher (ui-shell-0001..0002) */
   document.querySelector('[data-testid="ssh-machine-switcher-this-computer"]')?.addEventListener("click", () => {
     notifyCore(CHROME_EVENTS.SSH_SWITCH_LOCAL, "this-computer");
-    appendLog("sshRemote.switchToThisComputer");
   });
 
   body.dataset.csgChromeHydrated = "true";

@@ -207,12 +207,10 @@ class HmrVdomHost {
 }
 
 function captureUiState() {
-  const body = document.body;
   const scrollTargets = [
-    "#home-scroll",
-    "#csg-slot-chat",
-    "#conversation-list-sidebar",
-    ".csg-feed",
+    '[data-testid="conversation-view"]',
+    '[data-testid="conversation-list-sidebar"]',
+    '[data-testid="aux-pane-split"]',
   ];
   const scroll = {};
   for (const sel of scrollTargets) {
@@ -225,30 +223,50 @@ function captureUiState() {
     expandedIds.push(el.id);
   }
   const openMenus = [];
-  for (const el of document.querySelectorAll('[data-menu-open="true"][id]')) {
+  for (const el of document.querySelectorAll('[data-state="open"][id]')) {
     openMenus.push(el.id);
   }
 
   const modelBtn =
-    document.getElementById("csg-model-picker") ||
-    document.querySelector('button[aria-label*="Select model"]');
+    document.querySelector('[data-testid="model-selector-trigger"]') ||
+    document.querySelector('button[aria-label^="Select model"]');
   const modelText = modelBtn ? modelBtn.textContent.trim() : "";
   const modelLabel = modelBtn ? (modelBtn.getAttribute("aria-label") || "") : "";
 
-  const activeConvEl = document.querySelector("#csg-conversations-list [data-conversation][aria-current='true'], #csg-conversations-list .is-active");
-  const activeTabEl = document.querySelector('#agy-browser-tabstrip [role="tab"][aria-selected="true"]');
-  const convList = document.getElementById("csg-conversations-list");
+  const convList = document.querySelector('[data-testid="conversation-list-sidebar"]');
+  const activeConvEl = document.querySelector(
+    '[data-testid="conversation-list-sidebar"] [data-testid="conversation-row-sidebar"][data-selected="true"]'
+  );
+  const activeTabEl = document.querySelector('#agy-browser-tabstrip .agy-tab[data-active="1"]');
 
-  const promptEl = document.getElementById("csg-shell-prompt") || document.querySelector(".csg-input");
-  const promptState = promptEl
-    ? {
-        id: promptEl.id || "",
-        value: promptEl.value || "",
-        focused: document.activeElement === promptEl,
-        selStart: typeof promptEl.selectionStart === "number" ? promptEl.selectionStart : null,
-        selEnd: typeof promptEl.selectionEnd === "number" ? promptEl.selectionEnd : null,
+  const promptEl = document.querySelector('[data-testid="agent-input-box"] [contenteditable="true"][role="combobox"]');
+  let promptState = null;
+  if (promptEl) {
+    const focused = document.activeElement === promptEl;
+    let selStart = null;
+    let selEnd = null;
+    if (focused && window.getSelection) {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && promptEl.contains(sel.anchorNode)) {
+        const range = sel.getRangeAt(0);
+        const preStart = document.createRange();
+        preStart.selectNodeContents(promptEl);
+        preStart.setEnd(range.startContainer, range.startOffset);
+        selStart = preStart.toString().length;
+        const preEnd = document.createRange();
+        preEnd.selectNodeContents(promptEl);
+        preEnd.setEnd(range.endContainer, range.endOffset);
+        selEnd = preEnd.toString().length;
       }
-    : null;
+    }
+    promptState = {
+      id: promptEl.id || "",
+      text: promptEl.textContent || "",
+      focused,
+      selStart,
+      selEnd,
+    };
+  }
 
   return {
     scroll,
@@ -256,27 +274,24 @@ function captureUiState() {
     openMenus,
     modelText,
     modelLabel,
-    activeConversation: activeConvEl ? (activeConvEl.dataset.conversation || "") : "",
+    activeConversation: activeConvEl ? (activeConvEl.dataset.cascadeId || "") : "",
     activeTabText: activeTabEl ? activeTabEl.textContent.trim() : "",
-    conversationCount: convList ? convList.children.length : 0,
-    sidebarCollapsed: body ? body.dataset.sidebarCollapsed || "" : "",
-    auxOpen: body ? body.dataset.auxOpen || "" : "",
-    destination: body ? body.dataset.csgDestination || "" : "",
-    theme: document.documentElement.dataset.csgTheme || "",
+    conversationCount: convList
+      ? convList.querySelectorAll('[data-testid="conversation-row-sidebar"]').length
+      : 0,
+    agySidebarVisible: document.documentElement.dataset.agySidebarVisible || "",
+    agyTheme: document.documentElement.dataset.agyTheme || "",
     prompt: promptState,
   };
 }
 
 function restoreUiState(state) {
   if (!state) return;
-  const body = document.body;
-  if (body) {
-    if (state.sidebarCollapsed) body.dataset.sidebarCollapsed = state.sidebarCollapsed;
-    if (state.auxOpen) body.dataset.auxOpen = state.auxOpen;
-    if (state.destination) body.dataset.csgDestination = state.destination;
+  if (state.agySidebarVisible) {
+    document.documentElement.dataset.agySidebarVisible = state.agySidebarVisible;
   }
-  if (state.theme) {
-    document.documentElement.dataset.csgTheme = state.theme;
+  if (state.agyTheme) {
+    document.documentElement.dataset.agyTheme = state.agyTheme;
   }
 
   for (const [sel, pos] of Object.entries(state.scroll || {})) {
@@ -293,13 +308,13 @@ function restoreUiState(state) {
   }
   for (const id of state.openMenus || []) {
     const el = document.getElementById(id);
-    if (el) el.dataset.menuOpen = "true";
+    if (el) el.setAttribute("data-state", "open");
   }
 
   if (state.modelLabel) {
     const modelBtn =
-      document.getElementById("csg-model-picker") ||
-      document.querySelector('button[aria-label*="Select model"]');
+      document.querySelector('[data-testid="model-selector-trigger"]') ||
+      document.querySelector('button[aria-label^="Select model"]');
     if (modelBtn && modelBtn.getAttribute("aria-label") !== state.modelLabel) {
       modelBtn.setAttribute("aria-label", state.modelLabel);
     }
@@ -308,14 +323,36 @@ function restoreUiState(state) {
   if (state.prompt) {
     const promptEl =
       (state.prompt.id && document.getElementById(state.prompt.id)) ||
-      document.getElementById("csg-shell-prompt") ||
-      document.querySelector(".csg-input");
+      document.querySelector('[data-testid="agent-input-box"] [contenteditable="true"][role="combobox"]');
     if (promptEl) {
-      promptEl.value = state.prompt.value;
+      if (typeof state.prompt.text === "string" && promptEl.textContent !== state.prompt.text) {
+        promptEl.textContent = state.prompt.text;
+      }
       if (state.prompt.focused) {
         promptEl.focus();
-        if (state.prompt.selStart !== null && typeof promptEl.setSelectionRange === "function") {
-          promptEl.setSelectionRange(state.prompt.selStart, state.prompt.selEnd ?? state.prompt.selStart);
+        if (state.prompt.selStart !== null && window.getSelection) {
+          const resolveOffset = (root, targetOffset) => {
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            let remaining = targetOffset;
+            let node = walker.nextNode();
+            while (node) {
+              const len = node.textContent.length;
+              if (remaining <= len) return { node, offset: remaining };
+              remaining -= len;
+              node = walker.nextNode();
+            }
+            return { node: root, offset: root.childNodes.length };
+          };
+          const startPos = resolveOffset(promptEl, state.prompt.selStart);
+          const endPos = resolveOffset(promptEl, state.prompt.selEnd ?? state.prompt.selStart);
+          const range = document.createRange();
+          range.setStart(startPos.node, startPos.offset);
+          range.setEnd(endPos.node, endPos.offset);
+          const sel = window.getSelection();
+          if (sel) {
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
         }
       }
     }
@@ -474,8 +511,8 @@ function createHmrClient() {
       curThemeStyle.textContent = nextThemeStyle.textContent;
     }
 
-    const nextHeading = nextDoc.getElementById("home-greeting-title") || nextDoc.getElementById("csg-welcome-heading");
-    const curHeading = document.getElementById("home-greeting-title") || document.getElementById("csg-welcome-heading");
+    const nextHeading = nextDoc.querySelector(".home-greeting-title");
+    const curHeading = document.querySelector(".home-greeting-title");
     if (nextHeading && curHeading && curHeading.textContent !== nextHeading.textContent) {
       curHeading.textContent = nextHeading.textContent;
     }
@@ -488,7 +525,7 @@ function createHmrClient() {
 
     const entry = {
       type: "html",
-      moduleId: patch.moduleId || "web/ui/shell/index.html",
+      moduleId: patch.moduleId || window.location.pathname || "/",
       hash: patch.hash,
       mode: "dom-morph",
       durationMs: Number((performance.now() - t0).toFixed(2)),

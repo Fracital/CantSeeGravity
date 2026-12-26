@@ -68,10 +68,18 @@ function extractLiveJsLogoSvgs(liveJsPath) {
       if (!m) throw new Error(`Could not parse KALI_LOGO_DATA_URI in ${liveJsPath}`);
       const dataUri = m[1];
       const svg =
-        `<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="kali" aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" class="shrink-0 select-none" style="display:block;width:14px;height:14px;">` +
-        `<image href="${dataUri}" width="14" height="14"/>` +
+        `<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="kali" aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" class="shrink-0 select-none" style="display:block;width:14px;height:14px;object-fit:contain;">` +
+        `<image href="${dataUri}" width="14" height="14" preserveAspectRatio="xMidYMid meet"/>` +
         `</svg>`;
-      out.push({ slug, constName, svg, viewBox: "0 0 14 14", offset: kIdx });
+      out.push({
+        slug,
+        constName,
+        svg,
+        viewBox: "0 0 14 14",
+        offset: kIdx,
+        design: true,
+        sourceNote: "synthesized SVG wrapper around verbatim KALI_LOGO_DATA_URI (live.js KALI_LOGO_SVG uses <img>)"
+      });
       continue;
     }
     const idx = src.lastIndexOf(`const ${constName} =`);
@@ -260,11 +268,7 @@ function main() {
         contentType: "image/png",
         asarPath: null,
         sourceArtifact: pwaIcon.note,
-        width: pwaIcon.sz,
-        height: pwaIcon.sz,
-        viewBox: "",
-        spriteId: "",
-        design: false
+        design: true
       });
     }
   }
@@ -377,7 +381,7 @@ function main() {
 
   // Verbatim ChromeProductIcon / AntigravityBrowserIcon from parity/reverse/bundles/main.js @2969061 (sZa)
   const chromeProductIconSvg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="none">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor">` +
     `<path d="M375.46-372.46Q418.62-329.31 480-329.31t104.54-43.15T627.69-477T584.54-581.54T480-624.69T375.46-581.54T332.31-477t43.15,104.54ZM480-255.46q11.85,0 23.08-1.19t22.08-3.81L438.46-110.77Q299-126.62 204.89-230.08t-94.11-246.8q0-38.84 7.42-75.37t22.27-69.82l147.62,255.8q28.6,49.87 79.35,80.34T480-255.46Zm0.09-443.07q-73.82,0-131.04,42.92T269.69-546.23L183-695.92q50.77-68.61 127.78-109.46t169.23-40.85q91.3,0 167.76,40.23T775.38-698.54H480.09Zm337.83,73.85q15.46,33.92 23.38,71.04t7.92,76.78q0,142.99-93.61,246.31T524.15-110.77L671.97-366.3q13.86-23.98 21.71-52.12T701.54-477q0-43.33-15.15-80.66t-41.85-67.03H817.92Z"/>` +
     `</svg>`;
 
@@ -441,8 +445,8 @@ function main() {
   // QR center brand badge (high-contrast Antigravity A mark on white rounded plate for ECC H center hole)
   const qrCenterBadgeSvg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 180 180" fill="none">` +
-    `<rect x="4" y="4" width="172" height="172" rx="34" fill="#FFFFFF" stroke="#0c1f17" stroke-width="6"/>` +
-    `<path d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z" fill="#0c1f17"/>` +
+    `<rect x="4" y="4" width="172" height="172" rx="34" fill="#FFFFFF" stroke="#070708" stroke-width="6"/>` +
+    `<path d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z" fill="#070708"/>` +
     `</svg>`;
 
   // Extract verbatim John Book / Blunt Rotation joint SVG from parity/dom/live_dom.json
@@ -579,7 +583,8 @@ function main() {
       height: 44,
       viewBox: "0 0 180 180",
       spriteId: "csg-qr-center-badge",
-      sourceArtifact: "Verbatim AntigravityIcon path (svg_icons.json[72]) on high-contrast ECC-H center plate"
+      design: true,
+      sourceArtifact: "DESIGN (synthesized ECC-H center plate using verbatim AntigravityIcon path from svg_icons.json[72] and --background #070708)"
     },
     ...qrGlyphDefs,
     {
@@ -609,7 +614,10 @@ function main() {
       height: 14,
       viewBox: fam.viewBox,
       spriteId: `csg-family-${fam.slug}`,
-      sourceArtifact: `~/.local/share/antigravity-patch/live.js@${fam.offset} (${fam.constName}, unified 14x14 box)`
+      design: Boolean(fam.design),
+      sourceArtifact: fam.sourceNote
+        ? `~/.local/share/antigravity-patch/live.js@${fam.offset} (${fam.constName}, ${fam.sourceNote})`
+        : `~/.local/share/antigravity-patch/live.js@${fam.offset} (${fam.constName}, unified 14x14 box)`
     });
   }
 
@@ -633,7 +641,7 @@ function main() {
       sha256: actualSha,
       expectedSha256: expectedSha,
       verified: true,
-      design: false,
+      design: Boolean(item.design),
       width: item.width,
       height: item.height,
       viewBox: item.viewBox,
@@ -642,10 +650,20 @@ function main() {
     });
 
     // Extract inner SVG markup verbatim for the brand sprite symbol
+    const rootSvgMatch = item.content.match(/^<svg\b([^>]*)>/);
+    const rootAttrs = rootSvgMatch ? rootSvgMatch[1] : "";
     const inner = item.content
       .replace(/^<svg\b[^>]*>/, "")
       .replace(/<\/svg>\s*$/, "");
-    const fillAttr = item.content.includes('fill="none"') ? ' fill="none"' : "";
+    const rootHasFillNone = /\bfill="none"/.test(rootAttrs);
+    const rootHasCurrentColor = /\bfill="currentColor"/.test(rootAttrs);
+    const innerHasCurrentColor = /\bfill="currentColor"/.test(inner);
+    const innerHasExplicitFill = /\bfill="(?!none"|currentColor")[^"]+"/.test(inner);
+    const fillAttr = rootHasCurrentColor
+      ? ' fill="currentColor"'
+      : rootHasFillNone && !innerHasCurrentColor && innerHasExplicitFill
+        ? ' fill="none"'
+        : "";
     const aliasAttr =
       item.spriteId === "csg-brand-mark" ? ' data-assets-sprite-id="csg-icon-72"' : "";
     spriteSymbols.push(
@@ -699,8 +717,8 @@ function main() {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#0c1f17",
-    theme_color: "#0c1f17",
+    background_color: "#070708",
+    theme_color: "#070708",
     icons: [
       { src: "/brand/icons/antigravity-32x32.png", sizes: "32x32", type: "image/png" },
       { src: "/brand/icons/antigravity-48x48.png", sizes: "48x48", type: "image/png" },
@@ -750,7 +768,7 @@ function main() {
       sha256: cssSha,
       expectedSha256: cssSha,
       verified: true,
-      design: false,
+      design: true,
       width: 0,
       height: 0,
       viewBox: "",

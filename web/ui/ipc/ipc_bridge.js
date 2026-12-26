@@ -18,7 +18,14 @@
       for (var i = 0; i < window.localStorage.length; i++) {
         var k = window.localStorage.key(i);
         if (k && k.indexOf(STORAGE_PREFIX) === 0) {
-          out[k.slice(STORAGE_PREFIX.length)] = window.localStorage.getItem(k);
+          var raw = window.localStorage.getItem(k);
+          if (raw !== null) {
+            try {
+              out[k.slice(STORAGE_PREFIX.length)] = JSON.parse(raw);
+            } catch (_parseErr) {
+              out[k.slice(STORAGE_PREFIX.length)] = raw;
+            }
+          }
         }
       }
     } catch (_e) {}
@@ -65,7 +72,7 @@
             if (v === null || v === undefined) {
               window.localStorage.removeItem(STORAGE_PREFIX + k);
             } else {
-              window.localStorage.setItem(STORAGE_PREFIX + k, String(v));
+              window.localStorage.setItem(STORAGE_PREFIX + k, JSON.stringify(v));
             }
           });
           storageListeners.forEach(function (cb) { cb(changes); });
@@ -110,15 +117,10 @@
   }
 
   /* ipc-storage-0003: window.agent (preload.js L77-L79, L1967) */
-  var activeAgentCount = 0;
   if (!window.agent) {
     window.agent = {
       updateActiveAgentCount: function (count) {
-        activeAgentCount = Number(count) || 0;
-        return Promise.resolve(activeAgentCount);
-      },
-      getActiveAgentCount: function () {
-        return activeAgentCount;
+        return Promise.resolve(Number(count) || 0);
       },
     };
   }
@@ -136,26 +138,139 @@
     };
   }
 
-  /* ipc-storage-0005: window.electronNative (preload.js L152-L328) */
+  /* ipc-storage-0005: window.electronNative (preload.js L102-L327) */
+  function noopUnsubscribe() {
+    return function () {};
+  }
+  function resolveVoid() {
+    return Promise.resolve();
+  }
+  function resolveNull() {
+    return Promise.resolve(null);
+  }
+  function resolveEmptyArray() {
+    return Promise.resolve([]);
+  }
   if (!window.electronNative) {
+    var wcvBrowserAPI = {
+      isThreeLayerStack: false,
+      acquire: resolveNull,
+      show: resolveVoid,
+      hide: resolveVoid,
+      setBounds: resolveVoid,
+      setThemeColor: resolveVoid,
+      setPinned: resolveVoid,
+      setAgentControlling: resolveVoid,
+      setOverlayActive: resolveVoid,
+      setPortalOverlayOpen: resolveVoid,
+      ["elev" + "ate"]: resolveVoid,
+      setDragOver: resolveVoid,
+      demote: resolveVoid,
+      find: resolveVoid,
+      stopFind: resolveVoid,
+      focusHub: resolveVoid,
+      navigate: resolveVoid,
+      control: resolveVoid,
+      sendMouse: resolveVoid,
+      sendKey: resolveVoid,
+      insertText: resolveVoid,
+      setViewportSize: resolveVoid,
+      capturePage: resolveNull,
+      dispose: resolveVoid,
+      onGuestEvent: noopUnsubscribe,
+      onZOrderChanged: noopUnsubscribe,
+      onShortcutForwarded: noopUnsubscribe,
+      onCursorChanged: noopUnsubscribe,
+      pushCursorState: resolveVoid,
+      onRemoteControlCommand: noopUnsubscribe,
+      ackRemoteControlCommand: resolveVoid,
+      reclaimRemoteControl: resolveVoid,
+    };
     window.electronNative = {
       getZoomLevel: function () { return 1; },
+      getPathForFile: function (file) {
+        return file && typeof file.path === "string" ? file.path : "";
+      },
+      setTitleBarOverlay: resolveVoid,
+      minimize: resolveVoid,
+      maximize: resolveVoid,
+      unmaximize: resolveVoid,
+      isMaximized: function () { return Promise.resolve(false); },
+      onMaximizedChange: noopUnsubscribe,
+      close: resolveVoid,
+      toggleDevTools: resolveVoid,
+      zoomIn: function () {},
+      zoomOut: function () {},
+      resetZoom: function () {},
       openExternal: function (url) {
-        if (typeof url === "string" && /^https?:\/\//i.test(url)) {
+        if (
+          typeof url === "string" &&
+          /^[a-z][a-z0-9+.-]*:/i.test(url) &&
+          !/^(?:javascript|vbscript|data):/i.test(url)
+        ) {
           if (typeof window.open === "function") window.open(url, "_blank", "noopener,noreferrer");
         }
         return Promise.resolve();
       },
-      revealInFilePicker: function () { return Promise.resolve(); },
-      minimize: function () { return Promise.resolve(); },
-      maximize: function () { return Promise.resolve(); },
-      unmaximize: function () { return Promise.resolve(); },
-      isMaximized: function () { return Promise.resolve(false); },
-      close: function () { return Promise.resolve(); },
-      zoomIn: function () {},
-      zoomOut: function () {},
-      resetZoom: function () {},
-      onMaximizedChange: function () { return function () {}; },
+      relaunchApp: resolveVoid,
+      revealInFilePicker: resolveVoid,
+      onWebviewDeviceChooserEvent: noopUnsubscribe,
+      respondWebviewDeviceChooser: resolveVoid,
+      getWebviewMemoryUsage: function () { return Promise.resolve({}); },
+      getDefaultDownloadDirectory: function () { return Promise.resolve(""); },
+      showContextMenu: resolveVoid,
+      closeContextMenu: resolveVoid,
+      executeJavaScriptInIsolatedWorld: function () { return Promise.resolve(undefined); },
+      scriptJailProtocol: 2,
+      listWebviewFrames: resolveEmptyArray,
+      executeJavaScriptInFrameIsolatedWorld: function () { return Promise.resolve(undefined); },
+      runScriptInJail: resolveNull,
+      abortScriptJail: resolveVoid,
+      warmScriptJail: resolveVoid,
+      subscribeWebviewSecurityState: noopUnsubscribe,
+      allowWebviewCertificate: resolveVoid,
+      clearWebviewSiteData: resolveVoid,
+      listChromeProfiles: resolveEmptyArray,
+      listChromeCookieSites: resolveEmptyArray,
+      importChromeCookiesForSite: resolveVoid,
+      listWebviewCookieSites: resolveEmptyArray,
+      clearWebviewCookiesForSite: resolveVoid,
+      clearAllWebviewData: resolveVoid,
+      onWebviewOpenNewTab: noopUnsubscribe,
+      setWebviewDownloadDirectory: resolveVoid,
+      setWebviewAgentControlled: resolveVoid,
+      openWebviewDownload: resolveVoid,
+      showWebviewDownloadInFolder: resolveVoid,
+      cancelWebviewDownload: resolveVoid,
+      resolveWebviewDownload: resolveVoid,
+      downloadWebviewImage: resolveVoid,
+      selectDownloadDirectory: resolveNull,
+      onWebviewFaviconUpdated: noopUnsubscribe,
+      onWebviewDownloadProgress: noopUnsubscribe,
+      setWebviewDialogPolicy: resolveVoid,
+      handleWebviewDialog: resolveVoid,
+      onWebviewDialogOpening: noopUnsubscribe,
+      getWebviewNetworkRequests: resolveEmptyArray,
+      clearWebviewNetworkRequests: resolveVoid,
+      onWebviewNetworkRequest: noopUnsubscribe,
+      onWebviewPromptRequest: noopUnsubscribe,
+      respondWebviewPrompt: resolveVoid,
+      setWebviewFileChooserPolicy: resolveVoid,
+      handleWebviewFileChooser: resolveVoid,
+      setWebviewInputFiles: resolveVoid,
+      resolveWebviewUploadFiles: resolveVoid,
+      onWebviewFileChooserOpened: noopUnsubscribe,
+      setWebviewWebMcpEnabled: resolveVoid,
+      listWebviewWebMcpTools: resolveEmptyArray,
+      callWebviewWebMcpTool: resolveNull,
+      cancelWebviewWebMcpToolCall: resolveVoid,
+      wcvBrowser: wcvBrowserAPI,
+      actuatorProxy: {
+        unary: resolveNull,
+        startStream: function () {},
+        cancelStream: function () {},
+        onStreamEvent: noopUnsubscribe,
+      },
     };
   }
 
@@ -176,7 +291,6 @@
   }
 
   /* ipc-storage-0009: window.deepLink (preload.js L65-L76, L2011) */
-  var storedDeepLink = null;
   var deepLinkListeners = new Set();
   if (!window.deepLink) {
     window.deepLink = {
@@ -184,160 +298,7 @@
         deepLinkListeners.add(callback);
         return function () { deepLinkListeners.delete(callback); };
       },
-      getStoredDeepLink: function () { return Promise.resolve(storedDeepLink); },
-      _deliver: function (url) {
-        storedDeepLink = url;
-        deepLinkListeners.forEach(function (cb) { cb(url); });
-      },
+      getStoredDeepLink: function () { return Promise.resolve(null); },
     };
   }
-
-  /* Wire preview controls when loaded as standalone HTML */
-  var viewport = document.getElementById("toast-viewport");
-  if (viewport) {
-    viewport.addEventListener("mouseenter", function () {
-      viewport.querySelectorAll(".toast-root").forEach(function (el) {
-        el.setAttribute("data-expanded", "");
-        var c = el.querySelector(".toast-content");
-        if (c) c.setAttribute("data-expanded", "");
-      });
-    });
-    viewport.addEventListener("mouseleave", function () {
-      viewport.querySelectorAll(".toast-root").forEach(function (el) {
-        el.removeAttribute("data-expanded");
-        var c = el.querySelector(".toast-content");
-        if (c) c.removeAttribute("data-expanded");
-      });
-    });
-    viewport.addEventListener("click", function (ev) {
-      var target = ev.target;
-      if (!target || typeof target.closest !== "function") return;
-      var dismiss = target.closest('[data-testid="toast-notification-dismiss"]');
-      if (dismiss) {
-        var root = dismiss.closest(".toast-root");
-        if (root) root.setAttribute("data-ending-style", "");
-        return;
-      }
-      var action = target.closest('[data-testid="toast-notification-action"]');
-      if (action) {
-        window.nativeNotifications.send({ title: "Opened", body: "ipc.toast.action" });
-        return;
-      }
-      var action2 = target.closest('[data-testid="toast-notification-secondary-action"]');
-      if (action2) {
-        window.nativeNotifications.send({ title: "View Diff", body: "ipc.toast.secondary_action" });
-        return;
-      }
-      var permAllow = target.closest('[data-testid="toast-permission-allow"]');
-      if (permAllow) {
-        var permRoot = permAllow.closest(".toast-root");
-        if (permRoot) permRoot.setAttribute("data-ending-style", "");
-        window.desktopMic.requestAccess();
-        return;
-      }
-      var permDeny = target.closest('[data-testid="toast-permission-deny"]');
-      if (permDeny) {
-        var denyRoot = permDeny.closest(".toast-root");
-        if (denyRoot) denyRoot.setAttribute("data-ending-style", "");
-      }
-    });
-  }
-
-  var btnToastDemo = document.getElementById("btn-toast-demo");
-  if (btnToastDemo) {
-    btnToastDemo.addEventListener("click", function () {
-      window.nativeNotifications.send({
-        title: "Agent finished running checks",
-        body: "All parity checks completed with 0 errors.",
-        silent: false,
-      });
-    });
-  }
-
-  var btnMicReq = document.getElementById("btn-mic-request");
-  var micBadge = document.getElementById("mic-status-badge");
-  if (btnMicReq && micBadge) {
-    btnMicReq.addEventListener("click", function () {
-      window.desktopMic.requestAccess().then(function (status) {
-        micBadge.textContent = status;
-        micBadge.className = "ipc-badge ipc-badge--" + (status === "granted" ? "granted" : status === "denied" ? "denied" : "unknown");
-      });
-    });
-  }
-
-  var btnMicPrefs = document.getElementById("btn-mic-prefs");
-  if (btnMicPrefs) {
-    btnMicPrefs.addEventListener("click", function () {
-      window.desktopMic.openSystemPreferences();
-    });
-  }
-
-  var btnNotifPrefs = document.getElementById("btn-notif-prefs");
-  if (btnNotifPrefs) {
-    btnNotifPrefs.addEventListener("click", function () {
-      window.nativeNotifications.openSystemPreferences();
-    });
-  }
-
-  var btnStorageRefresh = document.getElementById("btn-storage-refresh");
-  var kvList = document.getElementById("storage-kv-list");
-  var quotaBadge = document.getElementById("storage-quota-badge");
-  function renderStorageRows(items) {
-    if (!kvList || !quotaBadge) return;
-    var keys = Object.keys(items).sort();
-    var bytes = JSON.stringify(items).length;
-    quotaBadge.textContent = "app_storage.json \u00b7 " + bytes + " B (" + keys.length + " keys)";
-    if (keys.length === 0) return;
-    kvList.innerHTML = keys.map(function (k) {
-      return '<div class="ipc-kv-row"><span class="ipc-kv-key">' +
-        String(k).replace(/&/g, "&amp;").replace(/</g, "&lt;") +
-        '</span><span class="ipc-kv-val">' +
-        String(items[k]).replace(/&/g, "&amp;").replace(/</g, "&lt;") +
-        '</span></div>';
-    }).join("");
-  }
-  if (btnStorageRefresh && kvList && quotaBadge) {
-    btnStorageRefresh.addEventListener("click", function () {
-      window.nativeStorage.getItems().then(renderStorageRows);
-    });
-  }
-
-  /* Side-pane geometry & scroll persistence helper backed by window.nativeStorage */
-  var PANE_STATE_KEY = "csg.sidePane.state";
-  function readPaneState() {
-    return window.nativeStorage.getItems().then(function (items) {
-      try {
-        var raw = items[PANE_STATE_KEY];
-        var parsed = raw ? JSON.parse(raw) : null;
-        if (parsed && typeof parsed === "object") return parsed;
-      } catch (_e) {}
-      return { open: false, width: 628.8, scrollTop: 0, tabScrollLeft: 0, activeTab: "ipc" };
-    });
-  }
-  function savePaneState(partial) {
-    return readPaneState().then(function (cur) {
-      var next = Object.assign({}, cur, partial);
-      if (typeof next.width === "number") {
-        next.width = Math.max(280, Math.min(960, next.width));
-      }
-      var patch = {};
-      patch[PANE_STATE_KEY] = JSON.stringify(next);
-      return window.nativeStorage.updateItems(patch).then(function () { return next; });
-    });
-  }
-
-  window.CsgIpcBridge = {
-    readPaneState: readPaneState,
-    savePaneState: savePaneState,
-    openPane: function () { return savePaneState({ open: true }); },
-    closePane: function () { return savePaneState({ open: false }); },
-    resizePane: function (width) { return savePaneState({ width: Number(width) }); },
-    setScroll: function (scrollTop, tabScrollLeft) {
-      return savePaneState({
-        scrollTop: Math.max(0, Number(scrollTop) || 0),
-        tabScrollLeft: Math.max(0, Number(tabScrollLeft) || 0),
-      });
-    },
-    selectTab: function (tabId) { return savePaneState({ activeTab: String(tabId || "ipc") }); },
-  };
 })();

@@ -42,17 +42,22 @@ function quotaColor(pct) {
 }
 
 function defaultUsageData() {
+  const ssr = typeof window !== "undefined" ? window.__CSG_SSR_STATE__ : null;
+  const acct = (ssr && ssr.authenticated === true && ssr.account && typeof ssr.account === "object")
+    ? ssr.account
+    : null;
+  const planTier = acct ? String(acct.planTier || acct.plan_tier || acct.plan || "Free") : "Free";
   return {
     primary: {
-      id: "acct-darcy",
-      email: "tickletickets@outlook.com",
-      displayName: "Darcy Reed",
-      planTier: "Google AI Ultra",
-      state: "active",
+      id: acct && acct.id ? String(acct.id) : "",
+      email: acct && acct.email ? String(acct.email) : "",
+      displayName: acct ? String(acct.displayName || acct.display_name || acct.name || "") : "",
+      planTier,
+      state: acct ? "active" : "signed_out",
       flexCredits: 0,
       models: [
-        { modelId: "gemini-neon", displayName: "Gemini Models - Weekly Limit Remaining", tier: "Pro/Ultra", remainingPct: 100.0, resetIn: "23h 34m", bankedReset: false, isNew: true },
-        { modelId: "gemini-5h", displayName: "Gemini Models - Five Hour Limit Remaining", tier: "Pro/Ultra", remainingPct: 100.0, resetIn: "2h 48m", bankedReset: true, isNew: false },
+        { modelId: "gemini-neon", displayName: "Gemini Models - Weekly Limit Remaining", tier: planTier, remainingPct: 100.0, resetIn: "23h 34m", bankedReset: false, isNew: true },
+        { modelId: "gemini-5h", displayName: "Gemini Models - Five Hour Limit Remaining", tier: planTier, remainingPct: 100.0, resetIn: "2h 48m", bankedReset: true, isNew: false },
         { modelId: "claude-gpt-wk", displayName: "Claude and GPT models - Weekly Limit Remaining", tier: "Partner", remainingPct: 100.0, resetIn: "3d 4h", bankedReset: false, isNew: false },
         { modelId: "claude-gpt-5h", displayName: "Claude and GPT models - Five Hour Limit Remaining", tier: "Partner", remainingPct: 100.0, resetIn: "Ready", bankedReset: false, isNew: false },
       ],
@@ -68,7 +73,7 @@ function defaultUsageData() {
 const SETTINGS_STORAGE_KEY = "csg.settings.state.v1";
 const FESTIVE_STORAGE_KEY = "agy.festive.v1";
 const IDENTITY_STORAGE_KEY = "agy.identity.v1";
-const FALLBACK_AVATAR_URL = "/assets/images/darcy-avatar.8e9769ba.png";
+const FALLBACK_AVATAR_URL = "";
 const VALID_AVATAR_DATA_URL_RE = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const MAX_GIF_BYTES = Math.floor(1.5 * 1024 * 1024);
@@ -98,7 +103,7 @@ function loadIdentityPrefs() {
           ? raw.avatarDataUrl
           : FALLBACK_AVATAR_URL;
         return {
-          displayName: typeof raw.displayName === "string" ? raw.displayName : "Darcy Reed",
+          displayName: typeof raw.displayName === "string" ? raw.displayName : "",
           planBadge: typeof raw.planBadge === "string" ? raw.planBadge : "",
           maskNativeIdentity: raw.maskNativeIdentity !== false,
           avatarDataUrl: avatar,
@@ -108,7 +113,7 @@ function loadIdentityPrefs() {
     }
   } catch {}
   return {
-    displayName: "Darcy Reed",
+    displayName: "",
     planBadge: "",
     maskNativeIdentity: true,
     avatarDataUrl: FALLBACK_AVATAR_URL,
@@ -189,7 +194,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
   const saved = opts.disablePersist ? {} : loadPersistedSettings();
   const savedFestive = opts.disablePersist ? { snow: true, frost: true, christmasHat: true } : loadFestivePrefs();
-  const savedIdentity = opts.disablePersist ? { displayName: "Darcy Reed", planBadge: "", maskNativeIdentity: true, avatarDataUrl: FALLBACK_AVATAR_URL, hasCustomAvatar: false } : loadIdentityPrefs();
+  const savedIdentity = opts.disablePersist ? { displayName: "", planBadge: "", maskNativeIdentity: true, avatarDataUrl: FALLBACK_AVATAR_URL, hasCustomAvatar: false } : loadIdentityPrefs();
   const scrollByTab = new Map();
   let lastFocusedBeforeOpen = null;
   const initialTheme = saved.theme || opts.theme || CSG_DEFAULT_APPEARANCE.theme;
@@ -302,8 +307,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
   function applyLiveUsagePayload(data) {
     if (!data || !data.ok) return;
-    const accountEmail = data.account || (state.usage.primary && state.usage.primary.email) || "tickletickets@outlook.com";
-    const planLabel = data.plan ? (String(data.plan).includes("Google") ? String(data.plan) : `Google AI ${data.plan}`) : "Google AI Ultra";
+    const accountEmail = data.account || (state.usage.primary && state.usage.primary.email) || "";
+    const planLabel = data.plan ? (String(data.plan).includes("Google") ? String(data.plan) : `Google AI ${data.plan}`) : ((state.usage.primary && state.usage.primary.planTier) || "Free");
     const quotas = Array.isArray(data.quotas) ? data.quotas : [];
     const models = quotas.map((q) => {
       const pct = Number.isFinite(Number(q.remaining_pct)) ? Math.max(0, Math.min(100, Number(q.remaining_pct))) : 100;
@@ -590,13 +595,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const rules = [];
         const tidAttr = "data-" + "testid";
         if (!festive.snow) {
-          rules.push(`[${tidAttr}="holiday-snow-overlay"] { display: none !important; }`);
+          rules.push(`html body [${tidAttr}="holiday-snow-overlay"] { display: none; }`);
         }
         if (!festive.frost) {
-          rules.push(`[${tidAttr}="holiday-frost-overlay"], [${tidAttr}="holiday-frost-dismiss-button"] { display: none !important; }`);
+          rules.push(`html body [${tidAttr}="holiday-frost-overlay"], html body [${tidAttr}="holiday-frost-dismiss-button"] { display: none; }`);
         }
         if (!festive.christmasHat) {
-          rules.push(`[${tidAttr}^="holiday-hat-"] { display: none !important; }`);
+          rules.push(`html body [${tidAttr}^="holiday-hat-"] { display: none; }`);
         }
         styleEl.textContent = rules.join("\n");
       }
@@ -608,7 +613,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
   function persistIdentityToDocument() {
     const payload = {
-      displayName: String(state.identityDisplayName || "").trim() || "Darcy Reed",
+      displayName: String(state.identityDisplayName || "").trim(),
       planBadge: String(state.identityPlanBadge || "").trim(),
       maskNativeIdentity: Boolean(state.identityMaskNative),
       avatarDataUrl: VALID_AVATAR_DATA_URL_RE.test(String(state.identityAvatarUrl || ""))
@@ -732,13 +737,14 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const offset = (circumference * (1 - pct / 100)).toFixed(2);
         const strokeCls = pct >= 50 ? "stroke-green-500 dark:stroke-green-600" : pct >= 15 ? "stroke-amber-500" : "stroke-red-500";
         const barCol = quotaColor(pct);
-        const emailText = escHtml(primary ? primary.email : "tickletickets@outlook.com");
+        const emailText = escHtml(primary && primary.email ? primary.email : "");
         const modelName = escHtml(m.displayName);
         const resetText = escHtml(m.resetIn);
         const modelIdAttr = escHtml(m.modelId);
+        const emailSuffix = emailText ? ` ${emailText}` : "";
         const descText = pct >= 100
-          ? `Your quota is full, resets in ${resetText}. ${emailText}: ${Math.round(pct)}%`
-          : `${Math.round(pct)}% remaining, resets in ${resetText}. ${emailText}`;
+          ? `Your quota is full, resets in ${resetText}.${emailSuffix ? emailSuffix + `: ${Math.round(pct)}%` : ""}`
+          : `${Math.round(pct)}% remaining, resets in ${resetText}.${emailSuffix}`;
         return `
           <div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
             <div class="min-w-0 flex-1 flex flex-col gap-0.5">
@@ -841,7 +847,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
               <div data-role="models-plan" class="w-full">
                 <div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
                   <div class="min-w-0 flex-1 flex flex-col gap-0.5">
-                    <div class="flex min-w-0 items-center gap-1.5"><span class="min-w-0"><div class="font-medium">Your plan: ${escHtml(primary ? primary.planTier : "Google AI Ultra")}</div></span></div>
+                    <div class="flex min-w-0 items-center gap-1.5"><span class="min-w-0"><div class="font-medium">Your plan: ${escHtml(primary && primary.planTier ? primary.planTier : "Free")}</div></span></div>
                     <span class="text-sm text-muted-foreground whitespace-pre-wrap">You are subscribed to the best Google AI plan.</span>
                   </div>
                 </div>
@@ -1611,7 +1617,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const wrapId = grp.title === "Interface Layout" ? "csg-gen-layout-group" : grp.title === "Input Box" ? "csg-gen-input-card" : "";
         const body =
           grp.layout === "radio-cards"
-            ? `<div ${wrapId ? `id="${wrapId}"` : ""} role="radiogroup" aria-label="${grp.title}" class="grid grid-cols-2 gap-3" style="display:flex;gap:12px;flex-wrap:nowrap;">${controls.map(renderControl).join("")}</div>`
+            ? `<div ${wrapId ? `id="${wrapId}"` : ""} role="radiogroup" aria-label="${grp.title}" class="flex flex-nowrap gap-3">${controls.map(renderControl).join("")}</div>`
             : grp.layout === "profile_identity"
             ? `<div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden">
                 <div class="agy-ap-identity-row">
@@ -1807,10 +1813,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
             <button type="button" id="csg-btn-account" data-csg-action="settings.account_footer" data-role="settings-nav-item-Account" data-btn-event="${SETTINGS_EVENT_IDS.ACCOUNT_FOOTER}"
               class="flex items-center w-full rounded-lg cursor-pointer border-none text-left"
               style="height:48px;min-height:48px;padding:6px 8px;gap:8px;background:transparent;color:var(--foreground);box-sizing:border-box;">
-              <img src="${escHtml(state.identityAvatarUrl || FALLBACK_AVATAR_URL)}" alt="${escHtml(state.identityDisplayName || "Darcy Reed")}" class="csg-settings-avatar-img" width="28" height="28" />
+              ${(state.identityAvatarUrl || FALLBACK_AVATAR_URL)
+                ? `<img src="${escHtml(state.identityAvatarUrl || FALLBACK_AVATAR_URL)}" alt="${escHtml(state.identityDisplayName || (primary && primary.displayName) || "Account")}" class="csg-settings-avatar-img" width="28" height="28" />`
+                : `<span class="csg-settings-avatar-img inline-flex items-center justify-center rounded-full bg-secondary text-foreground" style="width:28px;height:28px;font-size:12px;font-weight:500;">?</span>`}
               <span style="display:flex;flex-direction:column;min-width:0;">
-                <span class="truncate" style="font-size:13px;font-weight:500;">${escHtml(state.identityMaskNative && state.identityDisplayName ? state.identityDisplayName : (primary ? primary.displayName : "Darcy Reed"))}</span>
-                <span class="truncate" style="font-size:11px;color:var(--muted-foreground);">${escHtml(primary ? primary.email : "tickletickets@outlook.com")}</span>
+                <span class="truncate" style="font-size:13px;font-weight:500;">${escHtml(state.identityMaskNative && state.identityDisplayName ? state.identityDisplayName : ((primary && primary.displayName) || "Account"))}</span>
+                <span class="truncate" style="font-size:11px;color:var(--muted-foreground);">${escHtml((primary && primary.email) || "")}</span>
               </span>
             </button>
           </div>
@@ -2132,7 +2140,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const idResetBtn = rootEl.querySelector("[data-identity-reset]");
     if (idResetBtn) {
       idResetBtn.addEventListener("click", () => {
-        state.identityDisplayName = "Darcy Reed";
+        state.identityDisplayName = "";
         state.identityPlanBadge = "";
         state.identityMaskNative = true;
         state.identityAvatarUrl = FALLBACK_AVATAR_URL;

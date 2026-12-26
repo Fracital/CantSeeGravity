@@ -1,192 +1,15 @@
 /*
- * Workbench Status Bar & Footer runtime (web/ui/footer/footer.js).
+ * Composer Toolbar, Banners, Toasts & Usage Footer runtime (web/ui/footer/footer.js).
  * Zero npm/npx, zero bundler, pure vanilla script.
  *
- * Data-driven status bar items: add a new indicator by appending one object to
- * FOOTER_STATUS_ITEMS. Live quota/usage values come from @infra
- * (csg_usage_render_json / csg_usage_render_html in src/accounts/csg_usage_ui.h),
- * and model/mode/provider values come from @oauth (src/providers/csg_provider.h).
+ * Uses upstream Antigravity 2.43.1 selectors and classes from
+ * parity/dom/live_rip/{composer,usage}.html and parity/reverse/bundles/main.js.
  */
 (function () {
 	"use strict";
 
 	/*
-	 * Data-driven status bar indicator table.
-	 * Maps 1:1 to src/uikit/footer/csg_uikit_footer.c k_footer_status_items[] and k_footer_nodes[].
-	 */
-	const FOOTER_STATUS_ITEMS = [
-		{
-			id: "status-branch-repo",
-			key: "branch-repo",
-			action: "footer.status.open_branch",
-			align: "left",
-			x: 265,
-			w: 156,
-			ariaLabel: "Current repository and git branch",
-			artifact: "parity/dom/geometry.json",
-			locator: "elements[832..846]",
-			provenance: "CAPTURED",
-			value: "cantseegravity / main",
-			dot: null,
-			onClick: function (api) {
-				api.pushToast({
-					tag: "branch",
-					title: "Workspace Branch",
-					message: "Repository cantseegravity on branch " + api.state.branch + " (" + api.state.environment + ")."
-				});
-			}
-		},
-		{
-			id: "status-sync-indicator",
-			key: "sync-status",
-			action: "footer.status.sync",
-			align: "left",
-			x: 425,
-			w: 72,
-			ariaLabel: "Workspace and local bridge sync status",
-			artifact: "parity/reverse/bundles/main.js",
-			locator: "L15364",
-			provenance: "DESIGN",
-			value: "Synced",
-			dot: "ok",
-			onClick: function (api) {
-				api.setSyncState("Syncing...");
-				window.setTimeout(function () {
-					api.setSyncState("Synced");
-				}, 350);
-			}
-		},
-		{
-			id: "status-model-mode",
-			key: "model-mode",
-			action: "footer.composer.select_model",
-			align: "left",
-			x: 505,
-			w: 260,
-			ariaLabel: "Current model and execution mode",
-			artifact: "parity/dom/geometry.json",
-			locator: "elements[865..874]",
-			provenance: "CAPTURED",
-			value: "Orchestrator Gemini Neon Medium | Turbo",
-			dot: null,
-			onClick: function (api) {
-				api.toggleUsagePopover();
-			}
-		},
-		{
-			id: "status-quota-usage",
-			key: "token-quota",
-			action: "footer.status.open_usage",
-			align: "left",
-			x: 773,
-			w: 148,
-			ariaLabel: "Live model quota and usage readout",
-			artifact: "parity/dom/menus/05_model_picker.json",
-			locator: "overlay.nodes[2].items[6]",
-			provenance: "CAPTURED",
-			value: "Quota: 100%",
-			dot: "ok",
-			onClick: function (api) {
-				api.toggleUsagePopover();
-			}
-		},
-		{
-			id: "status-connection-latency",
-			key: "connection-latency",
-			action: "footer.status.open_connection",
-			align: "right",
-			x: 1320,
-			w: 124,
-			ariaLabel: "Language server connection and latency",
-			artifact: "parity/screenshots/00_live_antigravity_main.png",
-			locator: "connection-banner+main.js:L22045",
-			provenance: "DESIGN",
-			value: "Connected 12ms",
-			dot: "ok",
-			onClick: function (api) {
-				api.toggleConnectionBanner();
-			}
-		},
-		{
-			id: "status-problems-counter",
-			key: "problems",
-			action: "footer.status.open_problems",
-			align: "right",
-			x: 1450,
-			w: 96,
-			ariaLabel: "Error and warning counters",
-			artifact: "parity/reverse/bundles/main.js",
-			locator: "L18356",
-			provenance: "DESIGN",
-			value: "0 err 0 warn",
-			dot: null,
-			onClick: function (api) {
-				api.toggleBottomTerminal();
-			}
-		},
-		{
-			id: "app-version",
-			key: "app-version",
-			action: "footer.status.open_version",
-			align: "right",
-			x: 1552,
-			w: 64,
-			ariaLabel: "Application version",
-			artifact: "parity/reverse/bundles/main.js",
-			locator: "L14224",
-			provenance: "DESIGN",
-			value: "v2.42.0",
-			dot: null,
-			onClick: function (api) {
-				api.pushToast({
-					tag: "version",
-					title: "Antigravity Version",
-					message: "CantSeeGravity Workbench " + api.state.appVersion
-				});
-			}
-		},
-		{
-			id: "status-tray-agents",
-			key: "tray-agents",
-			action: "footer.status.open_tray",
-			align: "right",
-			x: 1622,
-			w: 126,
-			ariaLabel: "System tray running agent status",
-			artifact: "parity/reverse/asar/dist/tray.js",
-			locator: "L50-54",
-			provenance: "DESIGN",
-			value: "No agents running",
-			dot: null,
-			onClick: function (api) {
-				api.toggleBottomSheet();
-			}
-		},
-		{
-			id: "status-notifications-trigger",
-			key: "notifications",
-			action: "footer.status.toggle_notifications",
-			align: "right",
-			x: 1754,
-			w: 64,
-			ariaLabel: "Notifications and bottom-right toast region",
-			artifact: "parity/reverse/bundles/main.js",
-			locator: "L19899-L19906",
-			provenance: "DESIGN",
-			value: "0",
-			dot: null,
-			onClick: function (api) {
-				api.pushToast({
-					tag: "quota-status",
-					title: "Usage & Quota Status",
-					message: api.state.quotaSummary || "Primary account quota active."
-				});
-			}
-		}
-	];
-
-	/*
-	 * Complete 87-row checklist anchor table (shell-footer-0001..shell-footer-0087).
+	 * Complete 85-row checklist anchor table (shell-footer-0001..shell-footer-0085).
 	 */
 	const FOOTER_CHECKLIST_ANCHORS = [
 		["shell-footer-0001", "agents-section-badge", "span", "parity/reverse/bundles/main.js", "L22579", "DESIGN"],
@@ -276,19 +99,25 @@
 		["shell-footer-0085", "system-tray-menu", "menu", "parity/reverse/asar/dist/tray.js", "module root", "DESIGN"]
 	];
 
-	function formatRunningAgentsLabel(count) {
-		return (count > 0 ? String(count) : "No") + " agent" + (count === 1 ? "" : "s") + " running";
+	/*
+	 * Upstream AgentPermissionPreset values (main.js:L7280-7291).
+	 */
+	const PERMISSION_PRESETS = ["request_review", "default", "auto", "turbo"];
+	const PERMISSION_LABELS = {
+		request_review: "Request Review",
+		"default": "Default",
+		auto: "Auto",
+		turbo: "Turbo"
+	};
+
+	function byTestId(id) {
+		return document.querySelector('[data-testid="' + id + '"]');
 	}
 
-	function formatTrayToolTip(appName, title) {
-		var base = appName || "Antigravity";
-		return title ? base + " (" + title + ")" : base;
-	}
-
-	function quotaColor(pct) {
-		if (pct >= 50) return "#7aae66";
-		if (pct >= 15) return "#f3c949";
-		return "#de5555";
+	function quotaToneClass(pct) {
+		if (pct >= 50) return "bg-success";
+		if (pct >= 15) return "bg-warning";
+		return "bg-error";
 	}
 
 	function escapeHtml(s) {
@@ -300,88 +129,45 @@
 	}
 
 	var state = {
-		repo: "cantseegravity",
-		branch: "main",
-		environment: "Local Checkout",
+		project: "",
+		environment: "",
 		sync: "Synced",
 		provider: "Google Antigravity",
-		model: "Orchestrator Gemini Neon Medium",
+		model: "No Model Selected",
+		permissionPreset: "turbo",
 		mode: "Turbo",
-		latencyMs: 12,
+		latencyMs: 0,
 		connected: true,
-		errors: 0,
-		warnings: 0,
-		appVersion: "v2.42.0",
-		runningAgents: 0,
+		appVersion: "2.43.1",
 		quotaSummary: ""
 	};
 
-	var itemMap = {};
-	FOOTER_STATUS_ITEMS.forEach(function (it) {
-		itemMap[it.key] = it;
-	});
-
-	function renderStatusBar() {
-		var bar = document.getElementById("csg-workbench-statusbar");
-		if (!bar) return;
-		bar.innerHTML = "";
-
-		FOOTER_STATUS_ITEMS.forEach(function (item) {
-			var btn = document.createElement("button");
-			btn.type = "button";
-			btn.className = "csg-status-item";
-			btn.id = item.id;
-			btn.style.left = item.x + "px";
-			btn.style.width = item.w + "px";
-			btn.setAttribute("data-action", item.action);
-			btn.setAttribute("data-provenance", item.provenance);
-			btn.setAttribute("aria-label", item.ariaLabel);
-			btn.title = item.ariaLabel + " (" + item.artifact + " " + item.locator + ")";
-
-			if (item.dot) {
-				var dot = document.createElement("span");
-				dot.className = "csg-status-dot";
-				dot.setAttribute("data-state", item.dot);
-				dot.setAttribute("aria-hidden", "true");
-				btn.appendChild(dot);
-			}
-
-			var txt = document.createElement("span");
-			txt.textContent = item.value;
-			btn.appendChild(txt);
-
-			btn.addEventListener("click", function () {
-				if (typeof item.onClick === "function") {
-					item.onClick(api);
-				}
-			});
-
-			bar.appendChild(btn);
-		});
-	}
-
 	function pushToast(opts) {
-		var item = document.getElementById("toast-notification");
+		var item = byTestId("toast-notification");
 		if (!item) return 0;
 		item.hidden = false;
-		var titleEl = item.querySelector(".csg-toast-title");
+		if (opts && opts.tag) {
+			item.setAttribute("data-notification-tag", String(opts.tag));
+		}
+		var titleEl = item.querySelector(".flex-1.min-w-0 span");
 		if (titleEl) {
 			titleEl.textContent = (opts && opts.title) ? opts.title : "Notification";
 		}
-		if (itemMap.notifications) {
-			itemMap.notifications.value = "1";
-			renderStatusBar();
+		var msgEl = item.querySelector(".whitespace-pre-line");
+		if (msgEl && opts && opts.message != null) {
+			msgEl.textContent = String(opts.message);
 		}
 		return 1;
 	}
 
 	function dismissToast() {
-		var item = document.getElementById("toast-notification");
+		var item = byTestId("toast-notification");
 		if (item) item.hidden = true;
-		if (itemMap.notifications) {
-			itemMap.notifications.value = "0";
-			renderStatusBar();
-		}
+	}
+
+	function getUsageHost() {
+		return document.querySelector('[data-agy-usage-host="sidebar-menu"]')
+			|| document.querySelector("[data-agy-usage-host]");
 	}
 
 	function updateUsageFromJson(payload) {
@@ -397,95 +183,112 @@
 		if (active) {
 			var pct = Number(active.remainingPct || 0);
 			var tier = primary.planTier || "Ultra";
-			var summary = "Quota " + Math.round(pct) + "% (" + active.used + "/" + active.limit + ") | " + tier;
-			state.quotaSummary = summary;
-			if (itemMap["token-quota"]) {
-				itemMap["token-quota"].value = summary;
-				itemMap["token-quota"].dot = pct >= 50 ? "ok" : (pct >= 15 ? "warning" : "error");
-			}
+			state.quotaSummary = "Quota " + Math.round(pct) + "% (" + active.used + "/" + active.limit + ") | " + tier;
 		}
 
-		var body = document.querySelector("[data-role=\"usage-popover-body\"]");
-		if (body && !body.getAttribute("data-infra-html")) {
+		var host = getUsageHost();
+		if (host && !host.getAttribute("data-infra-html")) {
 			var rows = models.map(function (m) {
-				var pct = Number(m.remainingPct || 0);
-				var col = quotaColor(pct);
-				return "<div style=\"margin-bottom:8px\">"
-					+ "<div style=\"display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px\">"
-					+ "<span>" + escapeHtml(m.displayName || m.modelId) + "</span>"
-					+ "<span style=\"color:" + col + "\">" + Math.round(pct) + "% (" + escapeHtml(m.resetIn || "Ready") + ")</span>"
-					+ "</div>"
-					+ "<div style=\"height:4px;border-radius:99px;background:rgb(255 255 255 / 0.08);overflow:hidden\">"
-					+ "<div style=\"height:100%;width:" + Math.max(0, Math.min(100, pct)) + "%;background:" + col + "\"></div>"
-					+ "</div></div>";
+				var pct = Math.max(0, Math.min(100, Number(m.remainingPct || 0)));
+				var tone = quotaToneClass(pct);
+				return '<div class="agy-usage-row">'
+					+ '<div class="agy-usage-row-head">'
+					+ '<span class="agy-usage-model">' + escapeHtml(m.displayName || m.modelId) + '</span>'
+					+ '<span class="agy-usage-pct">' + Math.round(pct) + '%</span>'
+					+ '</div>'
+					+ '<div class="agy-usage-bar">'
+					+ '<div class="agy-usage-bar-fill ' + tone + '" style="width:' + pct + '%"></div>'
+					+ '</div>'
+					+ '<div class="agy-usage-reset">' + escapeHtml(m.resetIn || "Ready") + '</div>'
+					+ '</div>';
 			}).join("");
-			body.innerHTML = "<div style=\"font-size:12px;color:#87888F;margin-bottom:8px\">"
-				+ escapeHtml(primary.email || "") + " | " + escapeHtml(primary.planTier || "Ultra")
-				+ "</div>" + rows;
+
+			var plan = escapeHtml(primary.planTier || "Ultra");
+			var emailLine = primary.email
+				? '<div class="text-xs text-muted-foreground mb-2">' + escapeHtml(primary.email) + '</div>'
+				: "";
+
+			host.innerHTML = '<div class="agy-usage-card">'
+				+ '<div class="agy-usage-header">'
+				+ '<span class="agy-usage-title">Model Usage</span>'
+				+ '<span class="agy-usage-plan">' + plan + '</span>'
+				+ '</div>'
+				+ emailLine
+				+ rows
+				+ '</div>';
 		}
-		renderStatusBar();
 	}
 
 	function updateUsageHtml(htmlFragment) {
-		var body = document.querySelector("[data-role=\"usage-popover-body\"]");
-		if (!body) return;
-		body.setAttribute("data-infra-html", "1");
-		body.innerHTML = htmlFragment;
+		var host = getUsageHost();
+		if (!host) return;
+		host.setAttribute("data-infra-html", "1");
+		host.innerHTML = htmlFragment;
 	}
 
 	function updateModelAndMode(modelName, modeName, providerName) {
 		if (modelName) state.model = modelName;
-		if (modeName) state.mode = modeName;
+		if (modeName) {
+			var normalized = String(modeName).toLowerCase();
+			if (PERMISSION_LABELS[normalized]) {
+				state.permissionPreset = normalized;
+				state.mode = PERMISSION_LABELS[normalized];
+			} else {
+				state.mode = modeName;
+			}
+		}
 		if (providerName) state.provider = providerName;
 
-		var modelLabel = document.getElementById("composer-model-label");
+		var modelLabel = byTestId("model-selector-trigger-label");
 		if (modelLabel) modelLabel.textContent = state.model;
-		var modeLabel = document.getElementById("composer-mode-label");
-		if (modeLabel) modeLabel.textContent = state.mode;
-
-		if (itemMap["model-mode"]) {
-			itemMap["model-mode"].value = state.model + " | " + state.mode;
+		var modelTrigger = byTestId("model-selector-trigger");
+		if (modelTrigger) {
+			modelTrigger.setAttribute("data-model-label", state.model);
+			modelTrigger.setAttribute("data-model-selected", state.model !== "No Model Selected" ? "true" : "false");
+			modelTrigger.setAttribute("aria-label", "Select model, current: " + state.model);
 		}
-		renderStatusBar();
+
+		var permTrigger = byTestId("permissions-selector-trigger");
+		if (permTrigger) {
+			permTrigger.setAttribute("aria-label", "Agent permissions preset selector, current: " + state.mode);
+			var permLabel = permTrigger.querySelector("span");
+			if (permLabel) permLabel.textContent = state.mode;
+		}
 	}
 
 	function setSyncState(syncText) {
 		state.sync = syncText;
-		if (itemMap["sync-status"]) {
-			itemMap["sync-status"].value = syncText;
-			itemMap["sync-status"].dot = syncText === "Synced" ? "ok" : "warning";
-		}
-		renderStatusBar();
+		var bridgeStatus = byTestId("local-machine-bridge-status-text");
+		if (bridgeStatus) bridgeStatus.textContent = syncText;
 	}
 
 	function setConnectionState(connected, latencyMs) {
 		state.connected = !!connected;
 		if (typeof latencyMs === "number") state.latencyMs = latencyMs;
-		if (itemMap["connection-latency"]) {
-			itemMap["connection-latency"].value = state.connected
-				? ("Connected " + state.latencyMs + "ms")
-				: "Disconnected";
-			itemMap["connection-latency"].dot = state.connected ? "ok" : "error";
-		}
-		var connBanner = document.getElementById("sidecar-error-banner");
+		var connBanner = byTestId("sidecar-error-banner");
 		if (connBanner) {
 			connBanner.hidden = state.connected;
 		}
-		renderStatusBar();
-	}
-
-	function setRunningAgents(count) {
-		state.runningAgents = Math.max(0, Number(count) || 0);
-		if (itemMap["tray-agents"]) {
-			itemMap["tray-agents"].value = formatRunningAgentsLabel(state.runningAgents);
+		var rcPill = byTestId("rc-status-pill");
+		if (rcPill) {
+			rcPill.setAttribute("data-connected", state.connected ? "true" : "false");
 		}
-		renderStatusBar();
 	}
 
 	function toggleUsagePopover(forceOpen) {
-		var el = document.querySelector("[data-role=\"usage-popover\"]");
-		if (!el) return;
-		el.hidden = typeof forceOpen === "boolean" ? !forceOpen : !el.hidden;
+		var wrap = document.querySelector('[data-submenu-key="View Usage"]');
+		if (!wrap) return;
+		var isOpen = wrap.getAttribute("data-open") === "1";
+		var nextOpen = typeof forceOpen === "boolean" ? forceOpen : !isOpen;
+		wrap.setAttribute("data-open", nextOpen ? "1" : "0");
+		var trigger = wrap.querySelector(".agy-menu-item");
+		if (trigger) {
+			trigger.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+		}
+		var submenu = wrap.querySelector(".agy-menu-usage-submenu");
+		if (submenu) {
+			submenu.hidden = !nextOpen;
+		}
 	}
 
 	function toggleConnectionBanner() {
@@ -493,41 +296,24 @@
 	}
 
 	function toggleBottomTerminal() {
-		var el = document.getElementById("bottom-terminal-panel");
+		var el = byTestId("bottom-terminal-panel");
 		if (el) el.hidden = !el.hidden;
 	}
 
 	function toggleBottomSheet() {
-		var el = document.getElementById("bottom-sheet");
+		var el = byTestId("bottom-sheet");
 		if (el) el.hidden = !el.hidden;
-	}
-
-	function registerStatusItem(entry) {
-		if (!entry || !entry.id) return false;
-		var k = entry.key || entry.id;
-		if (itemMap[k]) {
-			Object.assign(itemMap[k], entry);
-		} else {
-			FOOTER_STATUS_ITEMS.push(entry);
-			itemMap[k] = entry;
-		}
-		renderStatusBar();
-		return true;
 	}
 
 	var api = {
 		state: state,
-		items: FOOTER_STATUS_ITEMS,
 		anchors: FOOTER_CHECKLIST_ANCHORS,
-		formatRunningAgentsLabel: formatRunningAgentsLabel,
-		formatTrayToolTip: formatTrayToolTip,
-		registerStatusItem: registerStatusItem,
+		permissionPresets: PERMISSION_PRESETS,
 		updateUsageFromJson: updateUsageFromJson,
 		updateUsageHtml: updateUsageHtml,
 		updateModelAndMode: updateModelAndMode,
 		setSyncState: setSyncState,
 		setConnectionState: setConnectionState,
-		setRunningAgents: setRunningAgents,
 		pushToast: pushToast,
 		dismissToast: dismissToast,
 		toggleUsagePopover: toggleUsagePopover,
@@ -538,57 +324,83 @@
 
 	window.CsgFooterSurface = api;
 
-	function bindClick(id, fn) {
-		var el = document.getElementById(id);
+	function bindClickByTestId(testid, fn) {
+		var el = byTestId(testid);
 		if (el) el.addEventListener("click", fn);
 	}
 
-	document.addEventListener("DOMContentLoaded", function () {
-		renderStatusBar();
+	function toggleExpanded(el) {
+		if (!el) return;
+		var expanded = el.getAttribute("aria-expanded") === "true";
+		el.setAttribute("aria-expanded", expanded ? "false" : "true");
+	}
 
-		var holidayCard = document.getElementById("holiday-hat-card-wrapper");
-		bindClick("holiday-hat-dismiss", function () { if (holidayCard) holidayCard.hidden = true; });
-		bindClick("holiday-hat-got-it", function () { if (holidayCard) holidayCard.hidden = true; });
-		bindClick("workspace-trust-banner-trust-btn", function () {
-			var b = document.getElementById("workspace-trust-restricted-banner");
+	document.addEventListener("DOMContentLoaded", function () {
+		var versionEl = byTestId("app-version");
+		if (versionEl && !versionEl.textContent.trim()) {
+			versionEl.textContent = state.appVersion;
+		}
+
+		var holidayCard = byTestId("holiday-hat-card-wrapper");
+		function dismissHolidayCard() {
+			if (!holidayCard) return;
+			holidayCard.hidden = true;
+			holidayCard.setAttribute("data-open", "false");
+			holidayCard.setAttribute("aria-hidden", "true");
+		}
+		bindClickByTestId("holiday-hat-close-button", dismissHolidayCard);
+		bindClickByTestId("holiday-hat-celebrate-button", dismissHolidayCard);
+
+		bindClickByTestId("workspace-trust-banner-trust-btn", function () {
+			var b = byTestId("workspace-trust-restricted-banner");
 			if (b) b.hidden = true;
 		});
-		bindClick("banked-reset-success-banner-dismiss", function () {
-			var b = document.getElementById("banked-reset-success-banner");
+		bindClickByTestId("banked-reset-success-banner-dismiss", function () {
+			var b = byTestId("banked-reset-success-banner");
 			if (b) b.hidden = true;
 		});
-		bindClick("project-selector-trigger", function () {
-			pushToast({ title: "Project: " + state.repo });
+
+		bindClickByTestId("project-selector-trigger", function (ev) {
+			toggleExpanded(ev.currentTarget);
 		});
-		bindClick("environment-selector-trigger", function () {
-			pushToast({ title: "Environment: " + state.environment });
+		bindClickByTestId("environment-selector-trigger", function (ev) {
+			toggleExpanded(ev.currentTarget);
 		});
-		bindClick("composer-add-context-btn", function () {
-			pushToast({ title: "Add Context" });
+		bindClickByTestId("add-context-button", function (ev) {
+			toggleExpanded(ev.currentTarget);
 		});
-		bindClick("composer-model-selector", function () {
-			toggleUsagePopover();
+		bindClickByTestId("model-selector-trigger", function (ev) {
+			toggleExpanded(ev.currentTarget);
 		});
-		bindClick("composer-mode-selector", function () {
-			updateModelAndMode(state.model, state.mode === "Turbo" ? "Review" : "Turbo", state.provider);
+		bindClickByTestId("permissions-selector-trigger", function () {
+			var idx = PERMISSION_PRESETS.indexOf(state.permissionPreset);
+			var nextPreset = PERMISSION_PRESETS[(idx + 1) % PERMISSION_PRESETS.length];
+			updateModelAndMode(state.model, nextPreset, state.provider);
 		});
-		bindClick("composer-send-button", function () {
-			pushToast({ title: "Message Dispatched" });
+		bindClickByTestId("send-button", function () {
+			var btn = byTestId("send-button");
+			if (btn && btn.disabled) return;
+			pushToast({ tag: "composer", title: "Message Dispatched" });
 		});
-		bindClick("toast-notification-dismiss", function () {
+
+		bindClickByTestId("rc-status-pill", function () {
+			var pop = byTestId("rc-status-popover");
+			if (pop) pop.hidden = !pop.hidden;
+		});
+		bindClickByTestId("toast-notification-dismiss", function () {
 			dismissToast();
 		});
-		bindClick("toast-notification-action", function () {
+		bindClickByTestId("toast-notification-action", function () {
 			toggleUsagePopover(true);
 		});
-		bindClick("bottom-terminal-panel-active-shell", function () {
+		bindClickByTestId("bottom-terminal-panel-active-shell", function () {
 			toggleBottomTerminal();
 		});
 
-		var usageClose = document.querySelector("[data-role=\"usage-popover-close\"]");
-		if (usageClose) {
-			usageClose.addEventListener("click", function () {
-				toggleUsagePopover(false);
+		var usageTrigger = document.querySelector('[data-submenu-key="View Usage"] .agy-menu-item');
+		if (usageTrigger) {
+			usageTrigger.addEventListener("click", function () {
+				toggleUsagePopover();
 			});
 		}
 

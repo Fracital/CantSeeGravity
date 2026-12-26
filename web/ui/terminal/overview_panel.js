@@ -41,7 +41,7 @@ const OVERVIEW_SECTIONS_STORAGE_KEY = "csg.overview.sections";
 const OVERVIEW_COLLAPSE_STORAGE_KEY = "csg.overview.collapsed";
 const SIDEBAR_USAGE_STORAGE_KEY = "agy-sidebar-usage-open";
 const SVG_USAGE_REFRESH = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-160q-134,0-227-93t-93-227t93-227t227-93q69,0 132,28.5T720-690v-110h60v230H550v-60h138q-34-54-90.5-82T480-740q-109,0-184.5,75.5T220-480t75.5,184.5T480-220q84,0 151.5-47.5T726-392h63q-29,105-115.5,168.5T480-160Z"></path></svg>';
-const SVG_GOAL_RING = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 animate-spin text-primary"><path d="M480-80q-82,0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-155.5t86-127Q252-817 325-848.5T480-880q17,0 28.5,11.5T520-840q0,17-11.5,28.5T480-800q-133,0-226.5,93.5T160-480q0,133 93.5,226.5T480-160q133,0 226.5-93.5T800-480q0-17 11.5-28.5T840-520q17,0 28.5,11.5T880-480q0,82-31.5,155t-86,127.5q-54.5,54.5-127,86T480-80Z"></path></svg>';
+const SVG_GOAL_RING = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 animate-spin opacity-50"><path d="M332.55-129.9q-69.29-29.9-121.02-81.63T129.9-332.55T100-480.35t29.96-147.5t81.58-120.61t121.04-81.58T480-860q12.75,0 21.37,8.63T510-829.99t-8.62,21.37T480-800q-133,0-226.5,93.5T160-480t93.5,226.5T480-160t226.5-93.5T800-480q0-12.77 8.63-21.38T830.01-510t21.37,8.62T860-480q0,77.99-29.96,147.42T748.46-211.54T627.85-129.96T480.35-100t-147.8-29.9Z"></path></svg>';
 const SVG_CHECK_SM = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M382-253.85L168.62-467.23l42.77-42.77L382-339.38L748.62-706l42.77,42.77L382-253.85Z"></path></svg>';
 
 export const OVERVIEW_SECTION_ITEMS = Object.freeze([
@@ -215,18 +215,18 @@ function renderUsageRingCellHtml(val) {
     }
   }
   if (pct === null) {
-    return '<span class="agy-usage-cell tabular-nums"><span class="agy-usage-pct agy-usage-pct-muted" style="opacity: 0.55;">--</span></span>';
+    return '<span class="agy-usage-cell tabular-nums"><span class="agy-usage-pct opacity-55">--</span></span>';
   }
   const r = 13;
   const c = 2 * Math.PI * r;
   const offset = c * (1 - pct / 100);
-  const cls = pct < 10 ? "agy-usage-ring-red" : (pct < 25 ? "agy-usage-ring-yellow" : "agy-usage-ring-green");
-  const pctCls = pct <= 20 ? "agy-usage-pct agy-usage-pct-warn" : "agy-usage-pct agy-usage-pct-muted";
+  const strokeColor = pct < 10 ? "#de5555" : (pct < 25 ? "#f3c949" : "#7aae66");
+  const pctCls = pct <= 20 ? "agy-usage-pct text-warning" : "agy-usage-pct text-muted-foreground";
   return (
     '<span class="agy-usage-cell tabular-nums">' +
     `<span class="agy-usage-ring"><svg viewBox="0 0 32 32" width="14" height="14" aria-hidden="true">` +
     '<circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-opacity="0.32" stroke-width="3.2"></circle>' +
-    `<circle cx="16" cy="16" r="13" fill="none" class="${cls}" stroke-width="4" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}" transform="rotate(-90 16 16)"></circle></svg></span>` +
+    `<circle cx="16" cy="16" r="13" fill="none" stroke="${strokeColor}" stroke-width="4" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}" transform="rotate(-90 16 16)"></circle></svg></span>` +
     `<span class="${pctCls}">${pct}%</span>` +
     "</span>"
   );
@@ -427,13 +427,18 @@ export function renderSubagentRowHtml(agent) {
       '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px;"></span>' +
       '<span data-agent-state-dot="" class="rounded-full bg-current" style="width: 4px; height: 4px;"></span>' +
       "</span>";
+  const stopAction = running
+    ? '<div title="" class="can-hover:opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 has-[:focus-visible]:opacity-100 agy-hover-actions absolute top-0 bottom-0 right-0 flex items-center gap-0.5 pr-2 pl-4 rounded-r-lg z-10" style="background: linear-gradient(to right, transparent 0%, var(--secondary) 25%);">' +
+      `<button type="button" data-testid="subagent-stop" data-subagent-id="${id}" aria-label="Stop Subagent" class="flex items-center justify-center cursor-pointer transition-colors rounded-md text-muted-foreground hover:text-foreground hover:bg-border/50 p-1">${SVG_STOP}</button>` +
+      "</div>"
+    : "";
   return (
+    '<div class="flex flex-col w-full">' +
     '<div class="flex w-full items-center gap-0.5">' +
     `<div data-cascade-id="${id}" data-testid="subagent-node" class="${ROW_CLASS} agy-hover-row min-w-0 flex-1" role="button" tabindex="0">` +
     dotGrid +
     `<span class="agy-hover-label min-w-0 truncate flex-1">${escapeHtml(label)}</span>` +
-    '<div title="" class="can-hover:opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 has-[:focus-visible]:opacity-100 agy-hover-actions absolute top-0 bottom-0 right-0 flex items-center gap-0.5 pr-2 pl-4 rounded-r-lg z-10" style="background: linear-gradient(to right, transparent 0%, var(--secondary) 25%);">' +
-    `<button type="button" data-testid="subagent-stop" data-subagent-id="${id}" aria-label="Stop Subagent" class="flex items-center justify-center cursor-pointer transition-colors rounded-md text-muted-foreground hover:text-foreground hover:bg-border/50 p-1">${SVG_STOP}</button>` +
+    stopAction +
     "</div></div></div>"
   );
 }
@@ -447,15 +452,18 @@ export function renderBackgroundTaskRowHtml(task) {
     : null;
   const trailing = rem !== null ? `${rem}s left` : escapeHtml(task.status || (running ? "running" : "done"));
   const cancelBtn = running
-    ? '<div class="can-hover:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 agy-hover-actions absolute top-0 bottom-0 right-0 flex items-center pr-1.5 pl-4 rounded-r-lg z-10" style="background: linear-gradient(to right, transparent 0%, var(--secondary) 25%);">' +
+    ? '<div class="can-hover:opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 has-[:focus-visible]:opacity-100 agy-hover-actions absolute top-0 bottom-0 right-0 flex items-center pr-2 pl-4 rounded-r-lg z-10" style="background: linear-gradient(to right, transparent 0%, var(--secondary) 25%);">' +
       `<button type="button" data-task-cancel-id="${id}" title="Cancel Background Task" aria-label="Cancel Background Task" class="flex items-center justify-center cursor-pointer transition-colors rounded-md text-muted-foreground hover:text-foreground hover:bg-border/50 p-1">${SVG_STOP}</button>` +
       "</div>"
     : "";
+  const deadlineHtml = (running && rem !== null)
+    ? `<span data-testid="task-deadline-remaining" class="text-muted-foreground whitespace-nowrap tabular-nums" data-task-remaining="${rem}">${trailing}</span>`
+    : `<span class="text-muted-foreground whitespace-nowrap tabular-nums shrink-0">${trailing}</span>`;
   return (
-    `<div data-testid="background-task-row" data-task-id="${id}" data-task-kind="${escapeHtml(task.kind || "command")}" role="button" tabindex="0" class="${ROW_CLASS} agy-hover-row text-xs">` +
-    `<span class="shrink-0 opacity-75">${SVG_TERMINAL}</span>` +
-    `<span class="agy-hover-label truncate flex-1 min-w-0 font-mono">${title}</span>` +
-    `<span data-testid="task-deadline-remaining" class="text-muted-foreground tabular-nums shrink-0" data-task-remaining="${rem !== null ? rem : ""}">${trailing}</span>` +
+    `<div data-testid="background-task-row" data-task-id="${id}" data-task-kind="${escapeHtml(task.kind || "command")}" role="button" tabindex="0" class="${ROW_CLASS} agy-hover-row">` +
+    `<span class="shrink-0 opacity-70">${SVG_TERMINAL}</span>` +
+    `<span class="agy-hover-label truncate flex-1 min-w-0 font-mono text-compact">${title}</span>` +
+    deadlineHtml +
     cancelBtn +
     "</div>"
   );
@@ -467,10 +475,9 @@ export function renderGoalRowHtml(goal) {
   const done = goal.done === true || goal.completed === true || goal.status === "done" || goal.status === "completed";
   const active = goal.active === true || !done;
   return (
-    `<button type="button" data-goal-id="${id}" title="${title}" class="${ROW_CLASS} text-xs">` +
-    (active ? SVG_GOAL_RING : '<span class="w-2 h-2 rounded-full shrink-0 bg-green-500"></span>') +
+    `<button type="button" data-testid="accumulated-item-all_goals" data-goal-id="${id}" title="${title}" class="${ROW_CLASS}">` +
+    (active ? SVG_GOAL_RING : `<span class="shrink-0 opacity-70 inline-flex items-center">${SVG_CHECK_SM}</span>`) +
     `<span class="agy-hover-label truncate flex-1 min-w-0">${title}</span>` +
-    (done ? '<span class="text-muted-foreground shrink-0">done</span>' : "") +
     "</button>"
   );
 }
@@ -480,7 +487,7 @@ export function renderArtifactRowHtml(art) {
   const title = escapeHtml(art.title || art.name || art.displayName || id);
   const uri = escapeHtml(art.path || art.uri || "");
   return (
-    `<button type="button" data-artifact-id="${id}" data-artifact-uri="${uri}" data-artifact-title="${title}" title="${title}" class="${ROW_CLASS} text-xs">` +
+    `<button type="button" data-testid="artifact-row" data-artifact-id="${id}" data-artifact-uri="${uri}" data-artifact-title="${title}" title="${title}" class="${ROW_CLASS}">` +
     SVG_DESCRIPTION +
     `<span class="agy-hover-label truncate flex-1 min-w-0">${title}</span>` +
     "</button>"
@@ -673,7 +680,7 @@ export function renderOverviewPanelHtml({
   const visibleSubs = showAllSubagents ? allSubs : (previewSubs.length > 0 ? previewSubs : allSubs.slice(0, 2));
   const subagentRows = visibleSubs.length
     ? visibleSubs.map(renderSubagentRowHtml).join("")
-    : '<div class="px-2 py-1 text-xs text-muted-foreground">No active subagents</div>';
+    : '<div class="text-muted-foreground text-sm px-2">No active subagents</div>';
   const seeAllBtn = (allSubs.length > visibleSubs.length || subTotal > visibleSubs.length)
     ? `<button type="button" data-overview-see-all="true" aria-expanded="${showAllSubagents ? "true" : "false"}" class="inline-flex min-h-7 items-center py-1 text-sm text-muted-foreground hover:text-secondary-foreground cursor-pointer select-none text-left transition-colors pl-2 pr-2">${showAllSubagents ? "Show less" : "See all"}</button>`
     : "";
@@ -765,8 +772,8 @@ export function renderOverviewPanelHtml({
     '<div data-testid="overview-panel-host" tabindex="-1" class="relative flex h-full w-full min-h-0 min-w-0 outline-none">' +
     '<div aria-hidden="true" class="pointer-events-none absolute left-0 top-0 h-0 w-0 overflow-hidden">' +
     '<div data-testid="overview-panel-settled-sentinel" class="agy-layout-vars invisible h-0" style="width: var(--settled-content-width);"></div></div>' +
-    `<div data-testid="overview-panel-host-gutter" role="region" aria-label="Overview" data-open="${open ? "true" : "false"}" aria-hidden="${open ? "false" : "true"}" class="animate-overview-panel origin-top-right absolute top-2 right-2 flex flex-col overflow-visible max-h-[calc(100%-1rem)] rounded-xl border border-border bg-card z-30 shadow-md" style="width: 320px; max-width: calc(100% - 16px);">` +
-    '<div data-testid="overview-panel" data-layout="single" class="relative flex flex-auto w-full min-h-0 flex-col">' +
+    `<div data-testid="overview-panel-host-gutter" role="region" aria-label="Overview" data-open="${open ? "true" : "false"}" aria-hidden="${open ? "false" : "true"}" class="animate-overview-panel origin-top-right absolute top-2 right-2 flex flex-col overflow-hidden max-h-[calc(100%-1rem)] rounded-xl border border-border bg-card z-30 shadow-md" style="width: 320px; max-width: calc(100% - 16px);">` +
+    '<div data-testid="overview-panel" data-layout="single" class="flex flex-auto w-full min-h-0 flex-col">' +
     '<div class="flex shrink-0 flex-col px-1 pt-1 pb-px">' +
     '<div class="flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none focus-visible:ring-1 focus-visible:ring-ring bg-transparent py-1 pl-2 pr-1.5">' +
     '<span class="agy-hover-label text-sm opacity-50 font-medium select-none">Overview</span>' +
@@ -966,10 +973,10 @@ export function mountOverviewPanel(containerEl, options = {}) {
       });
   };
 
-  const setOpen = (next, { fromSync = false } = {}) => {
+  const setOpen = (next, { fromSync = false, persist = true } = {}) => {
     if (!fromSync) userToggledInSession = true;
     state.open = !!next;
-    writeOverviewOpenPref(state.open);
+    if (persist) writeOverviewOpenPref(state.open);
     const gutter = containerEl.querySelector?.('[data-testid="overview-panel-host-gutter"]');
     if (gutter) {
       gutter.setAttribute("data-open", state.open ? "true" : "false");

@@ -341,7 +341,6 @@ const HOTBOX_CSS = `
   align-items: center;
   flex: none;
   gap: 7px;
-  flex: none;
 }
 
 .csg-hotbox-root .blunt-banner {
@@ -2302,8 +2301,6 @@ export function renderHotboxHtml(options = {}) {
     `<span class="hdr-pill hdr-pill-status" data-hb-el="status-pill" data-status="${esc(barStatus)}">${esc(formatStatusLabel(barStatus))}</span>` +
     `<span class="hdr-pill hdr-pill-mode" data-hb-el="mode-pill">${tele.holdingContext ? "Holding Context" : "Hotbox"}</span>` +
     `<span class="hdr-pill hdr-pill-round" data-hb-el="round-pill">R${esc(book.round || 1)}</span>` +
-    `<span class="hdr-pill hdr-pill-tokens" data-hb-el="tokens-pill">${esc(fmtTokens(tele.tokensCrunched))} tok</span>` +
-    `<span class="hdr-pill hdr-pill-age tabular" data-hb-el="age-pill">${esc(fmtRelativeAge(tele.lastActivityAt))}</span>` +
     "</div></div></div>" +
     '<div class="header-actions">' +
     '<button type="button" class="hb-btn btn-icon" data-hb-el="btn-refresh" title="Refresh now" aria-label="Refresh">' +
@@ -2661,13 +2658,6 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
     if (modePill) modePill.textContent = tele.holdingContext ? "Holding Context" : "Hotbox";
     const roundPill = q("round-pill");
     if (roundPill) roundPill.textContent = `R${book.round || 1}`;
-    const tokPill = q("tokens-pill");
-    if (tokPill) {
-      tokPill.textContent = `${fmtTokens(tele.tokensCrunched)} tok`;
-      tokPill.title = `Tokens Crunched: ${fmtInt(tele.tokensCrunched)} | Puff Rate: ${fmtInt(tele.puffRate)} tok/s | Smoke Density: ${tele.smokeDensityPct}%`;
-    }
-    const agePill = q("age-pill");
-    if (agePill) agePill.textContent = fmtRelativeAge(state.lastUpdateMs);
 
     const boardCount = Math.max(0, Number((book.entries || []).length || state.swarmBoard.length) || 0);
     const notesCount = Math.max(0, Number(countNotesTabItems(book)) || 0);
@@ -3234,8 +3224,6 @@ export function mountHotboxPanel(hostEl, conversationId = "", options = {}) {
     if (destroyed || isDetached()) { destroy(); return; }
     if (typeof document !== "undefined" && document.hidden) return;
     const nowMs = Date.now();
-    const agePill = q("age-pill");
-    if (agePill && state.lastUpdateMs > 0) agePill.textContent = fmtRelativeAge(state.lastUpdateMs, nowMs);
     const seshEl = q("sesh-duration");
     if (seshEl) {
       const elapsed = state.seshBaseMs + Math.max(0, nowMs - state.seshSyncedAt);

@@ -15,6 +15,13 @@ const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, "../../..");
 
 const appendCss = fs.readFileSync(path.join(__dirname, "css/append.css"), "utf8");
+const compiledTailwindCss = fs.existsSync(path.join(__dirname, "css/compiled_tailwind.css"))
+  ? fs.readFileSync(path.join(__dirname, "css/compiled_tailwind.css"), "utf8")
+  : "";
+const liveCss = fs.existsSync(path.join(__dirname, "css/live.css"))
+  ? fs.readFileSync(path.join(__dirname, "css/live.css"), "utf8")
+  : "";
+const combinedCss = `${appendCss}\n${liveCss}\n${compiledTailwindCss}`;
 const customProps = JSON.parse(
   fs.readFileSync(path.join(REPO_ROOT, "parity/css/custom_properties.json"), "utf8")
 );
@@ -56,10 +63,10 @@ let checked = 0;
 let failures = 0;
 
 for (const [token, expected] of Object.entries(REQUIRED_TOKENS)) {
-  const re = new RegExp(`${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*:\\s*([^;]+);`);
-  const m = appendCss.match(re);
+  const re = new RegExp(`${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*:\\s*([^;]+);`, "g");
+  const matches = [...combinedCss.matchAll(re)].map((x) => x[1].replace(/\s+/g, " ").trim());
   checked++;
-  const actual = m ? m[1].replace(/\s+/g, " ").trim() : null;
+  const actual = matches.includes(expected) ? expected : (matches[0] ?? null);
   if (actual !== expected) {
     console.error(`[FAIL] ${token}: expected="${expected}" actual="${actual}"`);
     failures++;

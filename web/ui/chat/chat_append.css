@@ -946,36 +946,56 @@ html:not(.dark) .markdown-alert-caution .markdown-alert-title { color: #d1242f; 
   border-color: color-mix(in srgb, var(--agy-theme-link, #d8716c) 35%, var(--border, rgb(255 255 255 / 0.12)));
 }
 
-/* Wave 36 + Wave 52: standalone 96x96 inline-flex [sticker:0..26] with max-width 104px and zero border/clipping */
+/* Verbatim upstream sticker rules ported from agentic-patches/patches/antigravity/live.css:4-72 */
 .csg-sticker-card {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  max-width: 104px;
-  width: 96px;
-  height: 96px;
-  margin: 6px 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
+  display: block !important;
+  max-width: 104px !important;
+  width: fit-content !important;
+  height: auto !important;
+  margin: 4px 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  contain: layout style !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  cursor: default !important;
+  text-align: left !important;
 }
 
-.csg-sticker-img {
+.csg-sticker-img,
+img[data-agy-sticker="1"] {
   display: block;
-  width: 96px;
-  height: 96px;
+  max-width: 96px;
+  max-height: 96px;
+  width: auto;
+  height: auto;
+  margin: 4px 0;
+  padding: 0;
   object-fit: contain;
   border-radius: 0;
   border: 0;
+  outline: 0;
   background: transparent;
-}
-
-.csg-sticker-card[data-csg-sticker-error="1"] > .csg-sticker-pill {
-  display: inline-flex !important;
+  box-shadow: none;
+  transition: none;
+  mix-blend-mode: normal;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  cursor: default;
 }
 
 .csg-sticker-pill {
-  display: inline-flex;
+  display: none;
   align-items: center;
   gap: 6px;
   padding: 2px 8px;
@@ -985,6 +1005,10 @@ html:not(.dark) .markdown-alert-caution .markdown-alert-title { color: #d1242f; 
   color: var(--foreground, #ffffff);
   font-size: 11.5px;
   font-weight: 500;
+}
+
+.csg-sticker-card[data-csg-sticker-error="1"] > .csg-sticker-pill {
+  display: inline-flex;
 }
 
 .csg-sticker-gif-tag {
@@ -1333,51 +1357,7 @@ svg.csg-wf-chevron.rotate-90,
   rotate: 90deg;
 }
 
-/* Wave 49: verbatim Antigravity J0 + grid-rows collapsible animation (0fr -> 1fr + opacity + translateY(-6px) -> 0) */
-.csg-collapsible-body {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transform: translateY(-6px);
-  pointer-events: none;
-  transition: grid-template-rows 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 150ms ease-out, transform 150ms ease-out;
-}
-
-.csg-collapsible-body[data-open="true"] {
-  grid-template-rows: 1fr;
-  opacity: 1;
-  transform: translateY(0);
-  pointer-events: auto;
-}
-
-.csg-collapsible-body[hidden] {
-  display: none !important;
-}
-
-.csg-collapsible-inner {
-  overflow: hidden;
-  min-height: 0;
-  padding-top: 0;
-  padding-bottom: 0;
-}
-
-.csg-collapsible-body[data-open="true"] > .csg-collapsible-inner.csg-worked-for-drawer {
-  padding-top: 4px;
-  padding-bottom: 4px;
-}
-
-.csg-worked-for-panel {
-  margin-top: 0;
-  margin-bottom: 0;
-  padding-left: 12px;
-  padding-top: 0;
-}
-
-.csg-worked-for-panel[data-open="true"] {
-  margin-top: 2px;
-  margin-bottom: 4px;
-  padding-top: 2px;
-}
+/* Collapsible drawers now use upstream Tailwind classes (grid, grid-rows-[0fr]/[1fr], opacity-0/100, overflow-hidden, min-h-0) */
 
 .csg-worked-for-thought {
   background: transparent;
@@ -1493,34 +1473,7 @@ svg.csg-wf-chevron.rotate-90,
   padding: 0;
 }
 
-[data-testid="cascade-system-message-toolbar"] > div {
-  padding-top: 4px;
-}
-
-/* Wave 32b: verbatim main.js:6346-6348 ScrollToBottomButton (circular 32x32 icon-only) */
-.agy-scroll-bottom {
-  position: absolute;
-  left: 50%;
-  bottom: 16px;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border-radius: 9999px;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  outline: none;
-  background: var(--muted, rgb(32 32 38 / 0.92));
-  border: 1px solid var(--border, rgb(255 255 255 / 0.14));
-  color: var(--foreground, #f5f5f5);
-  transition: opacity 300ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)), transform 300ms var(--ease-expo-out, cubic-bezier(0.16, 1, 0.3, 1)), background-color 150ms ease, color 150ms ease;
-}
-
-.agy-scroll-bottom:hover {
-  background: var(--secondary, rgb(46 46 54 / 0.95));
-}
+/* .agy-scroll-bottom is styled verbatim in compiled_tailwind.css:15146-15155 */
 
 /* Wave 31b + Wave 32f + Wave 46b: verbatim full-width dark rounded changed-files-card */
 .csg-changed-files-card {
@@ -1829,7 +1782,6 @@ svg.csg-wf-chevron.rotate-90,
 }
 
 /* Wave 46 + Wave 47 + Wave 49b: verbatim ref/dot_hover_preview.json opaque frosted conversation-navigator-card & narrow-mode auto-hide */
-[data-testid="conversation-navigator"] > button,
 [data-testid="conversation-navigator-card"] {
   background: color-mix(in srgb, var(--agy-theme-card, #111f19) 92%, transparent);
   backdrop-filter: blur(16px);
@@ -1874,93 +1826,4 @@ svg.csg-wf-chevron.rotate-90,
   color: var(--error, #de5555);
 }
 
-/* Wave 61b (#3108): verbatim running-items-card popover styling matching media_1798263353787_43cc4602.png */
-/* Wave 62c (#3124): Verbatim Antigravity update_steps Todo/Checklist Card */
-[data-testid="steps-checklist-card"],
-.csg-steps-checklist-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  padding: 12px 16px;
-  margin: 10px 0;
-  background: transparent;
-  box-sizing: border-box;
-}
-
-.csg-steps-checklist-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  font-weight: 350;
-  line-height: 20px;
-  color: var(--agy-theme-fg, rgb(251, 243, 228));
-}
-
-.csg-steps-checklist-row.is-pending,
-.csg-steps-checklist-row.is-skipped {
-  color: var(--agy-theme-muted-fg, rgb(203, 201, 187));
-}
-
-.csg-steps-checklist-row.is-skipped .csg-steps-checklist-title {
-  text-decoration: line-through;
-  opacity: 0.7;
-}
-
-.csg-steps-checklist-row.is-failed .csg-steps-checklist-icon {
-  color: var(--error, #f87171);
-}
-
-.csg-steps-checklist-icon {
-  color: var(--agy-theme-muted-fg, rgb(203, 201, 187));
-}
-
-.csg-steps-checklist-row.is-done .csg-steps-checklist-icon {
-  color: var(--agy-theme-fg, rgb(251, 243, 228));
-  opacity: 0.85;
-}
-
-.csg-steps-checklist-row.is-in_progress .csg-steps-checklist-icon {
-  color: var(--agy-theme-fg, rgb(251, 243, 228));
-}
-
-[data-testid="running-items-card"] {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: color-mix(in srgb, var(--agy-theme-card, #111f19) 96%, transparent);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-  color: var(--agy-theme-fg, rgb(251, 243, 228));
-}
-
-[data-testid="running-items-card"] button,
-[data-testid="running-items-card"] [data-testid="subagent-node"] {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--agy-theme-fg, rgb(251, 243, 228));
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 20px;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease;
-}
-
-[data-testid="running-items-card"] button:hover,
-[data-testid="running-items-card"] [data-testid="subagent-node"]:hover {
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(255, 255, 255, 0.12);
-}
+/* running-items-card uses upstream Tailwind classes directly in live_status_expand.js (kI/Wyd/LGe/Q3) */

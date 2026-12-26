@@ -1,149 +1,30 @@
 /*
  * CantSeeGravity brand & identity surface styles.
- * Hand-written verbatim from captured Antigravity 2.43.1 sources:
+ * Verbatim from captured Antigravity 2.43.1 sources:
+ * - parity/css/stylesheets/compiled_tailwind.css:6, 13991-13992 (:root, body[data-agy-font="google-sans"])
  * - parity/reverse/bundles/main.js @11481593-11484371 (.home-greeting-mark, .home-greeting-title)
- * - parity/css/computed_styles.json [788, 789, 791, 896, 897]
- * - parity/reverse/asar/dist/loadingOverlay.js:84-112 (.csg-loading-splash)
- * - parity/reverse/asar/dist/provisionSplash.js:32-69 (.csg-provision-splash)
- *
- * NOTE: Keyframe animations (@keyframes logo-pulse, @keyframes rotate) belong
- * to @ui-motion and are intentionally omitted here; surfaces remain crisp
- * static marks until @ui-motion attaches motion classes.
+ * - parity/reverse/bundles/main.js @12055540 ([data-testid="app-logo-menu-trigger"])
+ * - parity/reverse/asar/dist/loadingOverlay.js:88-112 (body, .logo, @keyframes logo-pulse)
+ * - parity/reverse/asar/dist/provisionSplash.js:35-71 (body, .stack, .spinner, #status, @keyframes rotate)
+ * - parity/css/stylesheets/live.css:1457-1531 (.agy-model-logo, orch label host, provider logo colors)
  */
 
 :root {
   --background: #070708;
   --foreground: #FFFFFF;
   --sidebar: #111114;
-  --brand-mark-opacity-dark: 0.15;
-  --brand-mark-opacity-light: 0.2;
-  --brand-mark-mask: linear-gradient(rgb(0, 0, 0) 35%, transparent 100%);
-  --brand-mark-size: 112px;
-  --brand-mark-size-compact: 64px;
-  --brand-splash-logo-size: 64px;
-  --csg-family-icon-size: 14px;
-  --csg-family-icon-gap: 6px;
-  --brand-provision-bg-dark: #131313;
-  --brand-provision-fg-dark: #FAFAFA;
-  --brand-provision-sub-dark: #9A9A9A;
-  --brand-provision-bg-light: #FAFAFA;
-  --brand-provision-fg-light: #383A42;
-  --brand-provision-sub-light: #6B6E76;
+  --font-sans: var(--vscode-font-family, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+}
+
+body[data-agy-font="google-sans"] {
   --font-sans: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
-/* Exact 1829x983 surface layout matching src/uikit/brand/csg_uikit_brand.c */
-#csg-brand-root {
-  position: relative;
-  width: 1829px;
-  height: 983px;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-}
-
-#app-logo-menu-trigger {
-  position: absolute;
-  left: 12px;
-  top: 6px;
-  width: 42px;
-  height: 28px;
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-#app-logo-menu-mark {
-  position: absolute;
-  left: 4px;
-  top: 3px;
-  width: 22px;
-  height: 22px;
-  display: block;
-}
-
-#app-logo-menu-chevron {
-  position: absolute;
-  left: 26px;
-  top: 7px;
-  width: 14px;
-  height: 14px;
-  display: block;
-}
-
-#home-greeting {
-  position: absolute;
-  left: 835.1px;
-  top: 312.5px;
-  width: 407.9px;
-  height: 168px;
-}
-
-#home-greeting-mark {
-  position: absolute;
-  left: 147.9px;
-  top: 0;
-  width: 112px;
-  height: 112px;
-}
-
-#brand-titlebar-color-mark {
-  position: absolute;
-  left: 8px;
-  top: 11px;
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  border-radius: 9999px;
-}
-
-#brand-loading-splash {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 1829px;
-  height: 983px;
-  pointer-events: none;
-  opacity: 0;
-}
-
-#brand-loading-splash-logo {
-  position: absolute;
-  left: 882.5px;
-  top: 459.5px;
-  width: 64px;
-  height: 64px;
-}
-
-#brand-provision-splash {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 380px;
-  height: 150px;
-  pointer-events: none;
-  opacity: 0;
-}
-
-#brand-provision-spinner {
-  position: absolute;
-  left: 179px;
-  top: 40px;
-  width: 22px;
-  height: 22px;
-  box-sizing: border-box;
-}
-
-/* Welcome hero watermark mark - main.js @11481593, computed_styles.json[789] */
+/* Welcome hero watermark mark - main.js @11481593 */
 .home-greeting-mark {
-  display: block;
-  width: 112px;
-  height: 112px;
-  color: var(--foreground, #FFFFFF);
   opacity: 0.2;
   -webkit-mask-image: linear-gradient(rgb(0, 0, 0) 35%, transparent 100%);
   mask-image: linear-gradient(rgb(0, 0, 0) 35%, transparent 100%);
-  overflow: hidden;
 }
 
 .dark .home-greeting-mark {
@@ -152,16 +33,13 @@
 
 .home-greeting-title {
   margin-top: 24px;
-  font-family: var(--font-sans, "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
-  font-size: 24px;
-  font-weight: 350;
-  line-height: 32px;
-  letter-spacing: -0.36px;
-  color: var(--foreground, #FFFFFF);
 }
 
 .home-greeting-title.home-greeting-frosted {
   margin-top: 0;
+  border-radius: var(--radius-2xl, 1rem);
+  padding-inline: calc(var(--spacing, 0.25rem) * 5);
+  padding-block: calc(var(--spacing, 0.25rem) * 2.5);
   background-color: color-mix(in srgb, var(--card) 52%, transparent);
   border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(1.4);
@@ -213,10 +91,9 @@
   }
 }
 
-/* Header logo mark + chevron dropdown trigger - main.js @12054538 (function EIe) */
-.csg-app-logo-menu-trigger,
+/* Header logo mark + chevron dropdown trigger - main.js @12055540 */
 [data-testid="app-logo-menu-trigger"] {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   flex-shrink: 0;
   height: 28px;
@@ -230,30 +107,23 @@
   color: var(--secondary-foreground, #BCBDC6);
   cursor: pointer;
   outline: none;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition:
+    background-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+    color 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.csg-app-logo-menu-trigger:hover,
-.csg-app-logo-menu-trigger:focus-visible,
-.csg-app-logo-menu-trigger[data-popup-open],
 [data-testid="app-logo-menu-trigger"]:hover,
-[data-testid="app-logo-menu-trigger"]:focus-visible,
-[data-testid="app-logo-menu-trigger"][data-popup-open] {
+[data-testid="app-logo-menu-trigger"]:focus-visible {
   background-color: var(--secondary, rgb(255 255 255 / 0.075));
   color: var(--foreground, #FFFFFF);
 }
 
-/* Titlebar full-color 18x18 mark - main.js @11338877 */
-.csg-brand-mark-color-18 {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  margin-left: 8px;
-  margin-right: 8px;
+[data-testid="app-logo-menu-trigger"][data-popup-open] {
+  background-color: var(--secondary, rgb(255 255 255 / 0.075));
 }
 
-/* Initial loading overlay splash - parity/reverse/asar/dist/loadingOverlay.js:84-112 */
-.csg-loading-splash {
+/* Initial loading overlay splash - parity/reverse/asar/dist/loadingOverlay.js:88-112 */
+body:has(> .logo) {
   margin: 0;
   padding: 0;
   background: var(--background, #070708);
@@ -263,74 +133,103 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 100%;
   height: 100vh;
   overflow: hidden;
-  user-select: none;
+  -webkit-app-region: drag;
+  -webkit-user-select: none;
 }
 
-.csg-loading-splash-logo {
+.logo {
   width: 64px;
   height: 64px;
   color: var(--foreground, #FFFFFF);
-  opacity: 0.35; /* Static fallback; @ui-motion owns logo-pulse (0.25 <-> 0.5, 2.2s) */
+  animation: logo-pulse 2.2s infinite ease-in-out;
 }
 
-/* WSL provisioning splash - parity/reverse/asar/dist/provisionSplash.js:32-69 (380x150) */
-.csg-provision-splash {
-  width: 380px;
-  height: 150px;
+@keyframes logo-pulse {
+  0%, 100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* WSL provisioning splash - parity/reverse/asar/dist/provisionSplash.js:35-71 */
+body:has(> .stack) {
   margin: 0;
+  height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
   background: #131313;
   color: #FAFAFA;
   font: 500 13px system-ui, sans-serif;
+  -webkit-app-region: drag;
   user-select: none;
   cursor: default;
 }
 
-.csg-provision-splash-stack {
+.stack {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
 }
 
-.csg-provision-spinner {
+.spinner {
   width: 22px;
   height: 22px;
   border: 2px solid #9A9A9A;
   border-top-color: #FAFAFA;
   border-radius: 50%;
-  /* @ui-motion owns @keyframes rotate 1s linear infinite */
+  animation: rotate 1s linear infinite;
 }
 
-.csg-provision-status {
+#status {
   color: #9A9A9A;
   font-weight: 400;
   font-size: 12px;
 }
 
-/* Unified model family & orchestrator icon box - parity/css/stylesheets/live.css:1471-1525 & main.js @7488660 (zX size=14) */
-.csg-family-icon,
+@keyframes rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Unified model family & orchestrator icon box - parity/css/stylesheets/live.css:1457-1531 */
 .agy-model-logo {
+  width: 16px;
+  height: 16px;
+  display: block;
+  object-fit: contain;
+  flex-shrink: 0;
+  shape-rendering: geometricPrecision;
+}
+
+[data-agy-orch-label-host="1"],
+[data-testid="model-selector-trigger-label"]:has(> img[data-agy-orch-family-icon="1"]) {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  margin-left: 0;
+  padding-left: 0;
+}
+
+[data-agy-orch-label-host="1"] > span:not([data-agy-hidden-for-persona="1"]),
+[data-testid="model-selector-trigger-label"]:has(> img[data-agy-orch-family-icon="1"]) > span:not([data-agy-hidden-for-persona="1"]) {
+  margin-left: 4px;
+}
+
+img[data-testid="model-selector-icon"][data-agy-model-logo],
+img[data-agy-orch-family-icon="1"] {
   display: inline-block;
   width: 14px;
   height: 14px;
-  min-width: 14px;
-  min-height: 14px;
+  object-fit: contain;
   flex-shrink: 0;
   vertical-align: middle;
-  user-select: none;
-}
-
-.csg-family-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
 }
 
 .agy-claude-logo { color: #d97757; }
@@ -338,3 +237,5 @@
 .agy-deepseek-logo { color: #4d6bfe; }
 .agy-qwen-logo { color: #7c5cff; }
 .agy-glm-logo { color: #3b82f6; }
+.agy-opencode-logo { color: var(--primary); }
+.agy-mistral-logo { color: #f57c20; }

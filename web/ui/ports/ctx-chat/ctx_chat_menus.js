@@ -14,7 +14,6 @@
  *   - Agent message context menu: L17674-17695 (Uxd, Hxd, Pxd)
  *   - Conversation row context menu: L20115-20146 (H6d, D6d, q6d, B6d, s6d, A6d), L16746-16747 (Lhd)
  *   - Sidebar agent / subagent row context menu: L20221-20225 (A7d)
- *   - Tool call card context menu: L14499, L18350, L18545
  *   - Conversation group header context menu: L22560-22571 (fye, eye, kye)
  */
 
@@ -51,70 +50,80 @@ export const CTX_CHAT_TOKENS = Object.freeze([
 
 const tidSel = (v) => "[" + "data-testid" + '="' + v + '"]';
 
-/* Exact 1:1 menu descriptors matching src/uikit/ports/ctx-chat/csg_uikit_ctx_chat.c */
+function formatSnoozeClock(ms) {
+  return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+function formatRelativeTime(ts) {
+  const ms = Number(ts);
+  if (!Number.isFinite(ms) || ms <= 0) return "Just now";
+  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  if (diffSec < 60) return "Just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return diffMin + "m ago";
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return diffHr + "h ago";
+  return Math.floor(diffHr / 24) + "d ago";
+}
+
+function e6dTestId(prefix, item) {
+  const slug = String(item.id ?? item.label ?? "")
+    .toLowerCase()
+    .replace(/\s+/g, "-");
+  return `conversation-${prefix}-${slug}`;
+}
+
+/* Menu descriptors aligned to parity/reverse/bundles/main.js */
 export const CTX_CHAT_MENUS = Object.freeze([
   Object.freeze({
     target: 0,
     name: "user_message",
-    selector: `${tidSel("user-message")},${tidSel("user-message-bubble")},.csg-msg-user`,
+    selector: `${tidSel("user-message")},${tidSel("user-message-bubble")}`,
     refAnchor: "parity/reverse/bundles/main.js:17642",
     items: Object.freeze([
-      { id: "copy-message", label: "Copy Message", icon: "content_copy", shortcut: "Ctrl+C", testId: "user-message-copy-menu-item", action: "chat.user_message.copy", refAnchor: "parity/reverse/bundles/main.js:17642", kind: "normal", eventId: 2400, destructive: false },
-      { id: "quote-message", label: "Quote Selection", icon: "format_quote", shortcut: "Ctrl+L", testId: "user-message-quote-menu-item", action: "chat.user_message.quote", refAnchor: "parity/reverse/bundles/main.js:13704", kind: "normal", eventId: 2401, destructive: false },
-      { id: "edit-message", label: "Edit", icon: "edit", shortcut: "E", testId: "user-message-edit-menu-item", action: "chat.user_message.edit", refAnchor: "parity/reverse/bundles/main.js:17642", kind: "normal", eventId: 2402, destructive: false },
-      { id: "retry-message", label: "Retry", icon: "refresh", shortcut: "R", testId: "user-message-retry-menu-item", action: "chat.user_message.retry", refAnchor: "parity/reverse/bundles/main.js:17645", kind: "normal", eventId: 2403, destructive: false },
+      { id: "copy-message", label: "Copy Message", icon: "content_copy", shortcut: null, testId: null, action: "chat.user_message.copy", refAnchor: "parity/reverse/bundles/main.js:17642", kind: "normal", eventId: 2400, destructive: false },
       { id: "undo-to-here", label: "Undo to Here", icon: "undo", shortcut: null, testId: "user-message-undo-menu-item", action: "chat.user_message.undo_to_here", refAnchor: "parity/reverse/bundles/main.js:17643", kind: "normal", eventId: 2404, destructive: false },
-      { id: "delete-message", label: "Delete", icon: "delete", shortcut: null, testId: "user-message-delete-menu-item", action: "chat.user_message.delete", refAnchor: "parity/reverse/bundles/main.js:17645", kind: "normal", eventId: 2405, destructive: true },
       { id: "user-msg-sep", label: null, icon: null, shortcut: null, testId: null, action: null, refAnchor: "parity/reverse/bundles/main.js:17643", kind: "separator", eventId: 0, destructive: false },
-      { id: "message-timestamp", label: "Time", icon: null, shortcut: null, testId: "user-message-timestamp-label", action: null, refAnchor: "parity/reverse/bundles/main.js:17643", kind: "label", eventId: 0, destructive: false },
+      { id: "message-timestamp", label: "Just now", icon: null, shortcut: null, testId: null, action: null, refAnchor: "parity/reverse/bundles/main.js:17643", kind: "label", eventId: 0, destructive: false },
     ]),
   }),
 
   Object.freeze({
     target: 1,
     name: "agent_message",
-    selector: `${tidSel("agent-response")},.csg-msg-assistant,.csg-msg-agent`,
+    selector: `${tidSel("agent-response")}`,
     refAnchor: "parity/reverse/bundles/main.js:17693",
     items: Object.freeze([
-      { id: "copy-agent-message", label: "Copy", icon: "content_copy", shortcut: "Ctrl+C", testId: "agent-message-copy-menu-item", action: "chat.agent_message.copy", refAnchor: "parity/reverse/bundles/main.js:17693", kind: "normal", eventId: 2406, destructive: false },
-      { id: "copy-agent-markdown", label: "Copy as Markdown", icon: "markdown", shortcut: null, testId: "agent-message-copy-markdown-menu-item", action: "chat.agent_message.copy_markdown", refAnchor: "parity/reverse/bundles/main.js:1782", kind: "normal", eventId: 2407, destructive: false },
-      { id: "quote-agent-message", label: "Quote", icon: "format_quote", shortcut: "Ctrl+L", testId: "agent-message-quote-menu-item", action: "chat.agent_message.quote", refAnchor: "parity/reverse/bundles/main.js:13704", kind: "normal", eventId: 2408, destructive: false },
-      { id: "regenerate-response", label: "Retry", icon: "refresh", shortcut: null, testId: "agent-message-regenerate-menu-item", action: "chat.agent_message.regenerate", refAnchor: "parity/reverse/bundles/main.js:17688", kind: "normal", eventId: 2409, destructive: false },
-      {
-        id: "fork-submenu", label: "Fork", icon: "fork_left", shortcut: null, testId: "agent-message-fork-submenu", action: null, refAnchor: "parity/reverse/bundles/main.js:17694", kind: "submenu", eventId: 0, destructive: false,
-        items: Object.freeze([
-          { id: "fork-1", label: "Fork in Current Workspace", icon: "fork_left", shortcut: null, testId: "agent-fork-current", action: "chat.agent_message.fork_current", refAnchor: "parity/reverse/bundles/main.js:17674", kind: "normal", eventId: 2410, destructive: false },
-          { id: "fork-2", label: "Fork in Shared Workspace", icon: "fork_left", shortcut: null, testId: "agent-fork-worktree", action: "chat.agent_message.fork_worktree", refAnchor: "parity/reverse/bundles/main.js:17674", kind: "normal", eventId: 2411, destructive: false },
-          { id: "fork-3", label: "Fork in New Workspace", icon: "fork_left", shortcut: null, testId: "agent-fork-new-workspace", action: "chat.agent_message.fork_new_workspace", refAnchor: "parity/reverse/bundles/main.js:17674", kind: "normal", eventId: 2412, destructive: false },
-        ]),
-      },
-      { id: "agent-msg-sep", label: null, icon: null, shortcut: null, testId: null, action: null, refAnchor: "parity/reverse/bundles/main.js:17694", kind: "separator", eventId: 0, destructive: false },
-      { id: "feedback-good", label: "Good Response", icon: "thumb_up", shortcut: null, testId: "agent-message-feedback-good", action: "chat.agent_message.feedback_good", refAnchor: "parity/reverse/bundles/main.js:17694", kind: "checkbox", eventId: 2413, destructive: false },
-      { id: "feedback-bad", label: "Bad Response", icon: "thumb_down", shortcut: null, testId: "agent-message-feedback-bad", action: "chat.agent_message.feedback_bad", refAnchor: "parity/reverse/bundles/main.js:17694", kind: "checkbox", eventId: 2414, destructive: false },
+      { id: "copy-agent-message", label: "Copy", icon: "content_copy", shortcut: null, testId: null, action: "chat.agent_message.copy", refAnchor: "parity/reverse/bundles/main.js:17693", kind: "normal", eventId: 2406, destructive: false },
+      { id: "fork-1", label: "Fork in Current Workspace", icon: "fork_left", shortcut: null, testId: null, action: "chat.agent_message.fork_current", refAnchor: "parity/reverse/bundles/main.js:17674", kind: "normal", eventId: 2410, destructive: false },
+      { id: "fork-2", label: "Fork in Shared Workspace", icon: "fork_left", shortcut: null, testId: null, action: "chat.agent_message.fork_worktree", refAnchor: "parity/reverse/bundles/main.js:17674", kind: "normal", eventId: 2411, destructive: false },
+      { id: "fork-3", label: "Fork in New Workspace", icon: "fork_left", shortcut: null, testId: null, action: "chat.agent_message.fork_new_workspace", refAnchor: "parity/reverse/bundles/main.js:17674", kind: "normal", eventId: 2412, destructive: false },
+      { id: "feedback-good", label: "Good Response", icon: "thumb_up", shortcut: null, testId: null, action: "chat.agent_message.feedback_good", refAnchor: "parity/reverse/bundles/main.js:17694", kind: "checkbox", eventId: 2413, destructive: false },
+      { id: "feedback-bad", label: "Bad Response", icon: "thumb_down", shortcut: null, testId: null, action: "chat.agent_message.feedback_bad", refAnchor: "parity/reverse/bundles/main.js:17694", kind: "checkbox", eventId: 2414, destructive: false },
     ]),
   }),
 
   Object.freeze({
     target: 2,
     name: "conversation_row",
-    selector: `${tidSel("conversation-row-sidebar")},[data-cascade-id],.csg-conv-row`,
+    selector: `${tidSel("conversation-row-sidebar")},[data-cascade-id]`,
     refAnchor: "parity/reverse/bundles/main.js:20135",
     items: Object.freeze([
       { id: "inbox-unsnooze", label: "Wake now", icon: "inbox", shortcut: null, testId: "conversation-unsnooze-menu-item", action: "chat.conversation.unsnooze", refAnchor: "parity/reverse/bundles/main.js:20140", kind: "normal", eventId: 2415, destructive: false },
-      { id: "inbox-resolve", label: "Resolve", icon: "check", shortcut: "E", testId: "conversation-resolve-menu-item", action: "chat.conversation.resolve", refAnchor: "parity/reverse/bundles/main.js:20140", kind: "normal", eventId: 2416, destructive: false },
+      { id: "inbox-resolve", label: "Resolve", icon: "check", shortcut: "Ctrl+Alt+R", testId: "conversation-resolve-menu-item", action: "chat.conversation.resolve", refAnchor: "parity/reverse/bundles/main.js:20140", kind: "normal", eventId: 2416, destructive: false },
       {
-        id: "inbox-snooze", label: "Snooze", icon: "schedule", shortcut: null, testId: "conversation-snooze-submenu", action: null, refAnchor: "parity/reverse/bundles/main.js:20140", kind: "submenu", eventId: 0, destructive: false,
+        id: "inbox-snooze", label: "Snooze", icon: "schedule", shortcut: null, testId: "conversation-snooze-submenu", action: null, refAnchor: "parity/reverse/bundles/main.js:20140", kind: "submenu", submenuClassName: "min-w-[210px]", eventId: 0, destructive: false,
         items: Object.freeze([
-          { id: "snooze-one_hour", label: "In 1 hour", icon: null, shortcut: "1h", testId: "conversation-snooze-menu-one_hour", action: "chat.conversation.snooze_1h", refAnchor: "parity/reverse/bundles/main.js:16746", kind: "normal", eventId: 2417, destructive: false },
-          { id: "snooze-three_hours", label: "In 3 hours", icon: null, shortcut: "3h", testId: "conversation-snooze-menu-three_hours", action: "chat.conversation.snooze_3h", refAnchor: "parity/reverse/bundles/main.js:16747", kind: "normal", eventId: 2418, destructive: false },
-          { id: "snooze-tomorrow", label: "Tomorrow", icon: null, shortcut: "9:00 AM", testId: "conversation-snooze-menu-tomorrow", action: "chat.conversation.snooze_tomorrow", refAnchor: "parity/reverse/bundles/main.js:16747", kind: "normal", eventId: 2419, destructive: false },
-          { id: "snooze-next_week", label: "Next week", icon: null, shortcut: "Mon 9:00 AM", testId: "conversation-snooze-menu-next_week", action: "chat.conversation.snooze_next_week", refAnchor: "parity/reverse/bundles/main.js:16747", kind: "normal", eventId: 2420, destructive: false },
+          { id: "snooze-one_hour", label: "In 1 hour", icon: null, shortcut: null, trailing: formatSnoozeClock(Date.now() + 3600000), snoozeOffsetMs: 3600000, testId: "conversation-snooze-menu-one_hour", action: "chat.conversation.snooze_1h", refAnchor: "parity/reverse/bundles/main.js:16746", kind: "normal", eventId: 2417, destructive: false },
+          { id: "snooze-three_hours", label: "In 3 hours", icon: null, shortcut: null, trailing: formatSnoozeClock(Date.now() + 10800000), snoozeOffsetMs: 10800000, testId: "conversation-snooze-menu-three_hours", action: "chat.conversation.snooze_3h", refAnchor: "parity/reverse/bundles/main.js:16747", kind: "normal", eventId: 2418, destructive: false },
+          { id: "snooze-tomorrow", label: "Tomorrow", icon: null, shortcut: null, trailing: "9:00 AM", testId: "conversation-snooze-menu-tomorrow", action: "chat.conversation.snooze_tomorrow", refAnchor: "parity/reverse/bundles/main.js:16747", kind: "normal", eventId: 2419, destructive: false },
+          { id: "snooze-next_week", label: "Next week", icon: null, shortcut: null, trailing: "Mon 9:00 AM", testId: "conversation-snooze-menu-next_week", action: "chat.conversation.snooze_next_week", refAnchor: "parity/reverse/bundles/main.js:16747", kind: "normal", eventId: 2420, destructive: false },
         ]),
       },
       { id: "mark-read", label: "Mark Unread", icon: "mark_chat_unread", shortcut: null, testId: "conversation-mark-read-menu-item", action: "chat.conversation.toggle_read", refAnchor: "parity/reverse/bundles/main.js:20141", kind: "normal", eventId: 2421, destructive: false },
       { id: "conv-sep-1", label: null, icon: null, shortcut: null, testId: null, action: null, refAnchor: "parity/reverse/bundles/main.js:20144", kind: "separator", eventId: 0, destructive: false },
       { id: "rename", label: "Rename", icon: "edit", shortcut: null, testId: "conversation-rename-menu-item", action: "chat.conversation.rename", refAnchor: "parity/reverse/bundles/main.js:20141", kind: "normal", eventId: 2422, destructive: false },
-      { id: "pin", label: "Pin", icon: "keep", shortcut: "P", testId: "conversation-pin-menu-item", action: "chat.conversation.toggle_pin", refAnchor: "parity/reverse/bundles/main.js:20141", kind: "normal", eventId: 2423, destructive: false },
+      { id: "pin", label: "Pin", icon: "keep", shortcut: "Alt+Shift+P", testId: "conversation-pin-menu-item", action: "chat.conversation.toggle_pin", refAnchor: "parity/reverse/bundles/main.js:20141", kind: "normal", eventId: 2423, destructive: false },
       { id: "pin-workspace", label: "Pin Entire Project", icon: "keep", shortcut: null, testId: "conversation-pin-workspace-menu-item", action: "chat.conversation.toggle_pin_workspace", refAnchor: "parity/reverse/bundles/main.js:20141", kind: "normal", eventId: 2424, destructive: false },
       {
         id: "move-to-group", label: "Move to Group", icon: "folder", shortcut: null, testId: "conversation-groups-submenu", action: null, refAnchor: "parity/reverse/bundles/main.js:20117", kind: "submenu", eventId: 0, destructive: false,
@@ -143,11 +152,11 @@ export const CTX_CHAT_MENUS = Object.freeze([
         ]),
       },
       {
-        id: "fork", label: "Fork", icon: "fork_left", shortcut: null, testId: "conversation-fork-submenu", action: null, refAnchor: "parity/reverse/bundles/main.js:20142", kind: "submenu", eventId: 0, destructive: false,
+        id: "fork", label: "Fork", icon: "fork_left", shortcut: null, testId: null, action: null, refAnchor: "parity/reverse/bundles/main.js:20142", kind: "submenu", eventId: 0, destructive: false,
         items: Object.freeze([
-          { id: "fork-0", label: "Fork in Current Workspace", icon: null, shortcut: null, testId: "conversation-fork-current", action: "chat.conversation.fork_current", refAnchor: "parity/reverse/bundles/main.js:20143", kind: "normal", eventId: 2435, destructive: false },
-          { id: "fork-1", label: "Fork in Shared Workspace", icon: null, shortcut: null, testId: "conversation-fork-worktree", action: "chat.conversation.fork_worktree", refAnchor: "parity/reverse/bundles/main.js:20143", kind: "normal", eventId: 2436, destructive: false },
-          { id: "fork-2", label: "Fork in New Workspace", icon: null, shortcut: null, testId: "conversation-fork-new", action: "chat.conversation.fork_new_workspace", refAnchor: "parity/reverse/bundles/main.js:20143", kind: "normal", eventId: 2437, destructive: false },
+          { id: "fork-0", label: "Fork in Current Workspace", icon: null, shortcut: null, testId: e6dTestId("fork", { label: "Fork in Current Workspace" }), action: "chat.conversation.fork_current", refAnchor: "parity/reverse/bundles/main.js:20143", kind: "normal", eventId: 2435, destructive: false },
+          { id: "fork-1", label: "Fork in Shared Workspace", icon: null, shortcut: null, testId: e6dTestId("fork", { label: "Fork in Shared Workspace" }), action: "chat.conversation.fork_worktree", refAnchor: "parity/reverse/bundles/main.js:20143", kind: "normal", eventId: 2436, destructive: false },
+          { id: "fork-2", label: "Fork in New Workspace", icon: null, shortcut: null, testId: e6dTestId("fork", { label: "Fork in New Workspace" }), action: "chat.conversation.fork_new_workspace", refAnchor: "parity/reverse/bundles/main.js:20143", kind: "normal", eventId: 2437, destructive: false },
         ]),
       },
       {
@@ -160,20 +169,20 @@ export const CTX_CHAT_MENUS = Object.freeze([
         ]),
       },
       { id: "share", label: "Share", icon: "link_2", shortcut: null, testId: "conversation-share-menu-item", action: "chat.conversation.share", refAnchor: "parity/reverse/bundles/main.js:20143", kind: "normal", eventId: 2442, destructive: false },
-      { id: "view-debug", label: "View Debug", icon: "bug_report", shortcut: null, testId: "conversation-view-debug-menu-item", action: "chat.conversation.view_debug", refAnchor: "parity/reverse/bundles/main.js:20142", kind: "normal", eventId: 2443, destructive: false },
+      { id: "view-debug", label: "View Debug", icon: "bug_report", shortcut: null, testId: null, action: "chat.conversation.view_debug", refAnchor: "parity/reverse/bundles/main.js:20142", kind: "normal", eventId: 2443, destructive: false },
       { id: "conv-sep-3", label: null, icon: null, shortcut: null, testId: null, action: null, refAnchor: "parity/reverse/bundles/main.js:20144", kind: "separator", eventId: 0, destructive: false },
       { id: "stop", label: "Stop", icon: "stop_circle", shortcut: null, testId: "conversation-stop-menu-item", action: "chat.conversation.stop", refAnchor: "parity/reverse/bundles/main.js:20144", kind: "normal", eventId: 2444, destructive: false },
-      { id: "archive", label: "Archive", icon: "archive", shortcut: "Ctrl+Shift+A", testId: "conversation-archive-menu-item", action: "chat.conversation.archive", refAnchor: "parity/reverse/bundles/main.js:20144", kind: "normal", eventId: 2445, destructive: false },
+      { id: "archive", label: "Archive", icon: "archive", shortcut: "Ctrl+Alt+A", testId: "conversation-archive-menu-item", action: "chat.conversation.archive", refAnchor: "parity/reverse/bundles/main.js:20144", kind: "normal", eventId: 2445, destructive: false },
       { id: "delete", label: "Delete", icon: "delete", shortcut: null, testId: "conversation-delete-menu-item", action: "chat.conversation.delete", refAnchor: "parity/reverse/bundles/main.js:20145", kind: "normal", eventId: 2446, destructive: true },
       { id: "conv-sep-4", label: null, icon: null, shortcut: null, testId: null, action: null, refAnchor: "parity/reverse/bundles/main.js:20145", kind: "separator", eventId: 0, destructive: false },
-      { id: "telemetry", label: "Telemetry", icon: "visibility", shortcut: null, testId: "conversation-telemetry-menu-item", action: "chat.conversation.toggle_telemetry", refAnchor: "parity/reverse/bundles/main.js:20145", kind: "checkbox", eventId: 2447, destructive: false },
+      { id: "telemetry", label: "Telemetry", icon: "visibility", shortcut: null, testId: "conversation-telemetry-toggle-row", switchTestId: "conversation-telemetry-switch", action: "chat.conversation.toggle_telemetry", refAnchor: "parity/reverse/bundles/main.js:20133", kind: "toggle_row", eventId: 2447, destructive: false },
     ]),
   }),
 
   Object.freeze({
     target: 3,
     name: "conversation_row_archived",
-    selector: `${tidSel("conversation-row-sidebar")}[data-archived="true"],.csg-conv-row.is-archived`,
+    selector: `${tidSel("conversation-row-sidebar")}[data-archived="true"],[data-cascade-id][data-archived="true"]`,
     refAnchor: "parity/reverse/bundles/main.js:20139",
     items: Object.freeze([
       { id: "restore", label: "Restore", icon: "unarchive", shortcut: null, testId: "conversation-restore-menu-item", action: "chat.conversation.restore", refAnchor: "parity/reverse/bundles/main.js:20139", kind: "normal", eventId: 2448, destructive: false },
@@ -184,10 +193,10 @@ export const CTX_CHAT_MENUS = Object.freeze([
   Object.freeze({
     target: 4,
     name: "conversation_group",
-    selector: `${tidSel("conversation-group-header")},.csg-conv-group`,
+    selector: `${tidSel("conversation-group-header")}`,
     refAnchor: "parity/reverse/bundles/main.js:22566",
     items: Object.freeze([
-      { id: "sort-label", label: "Sort By", icon: null, shortcut: null, testId: "group-header-sort-label", action: null, refAnchor: "parity/reverse/bundles/main.js:22566", kind: "label", eventId: 0, destructive: false },
+      { id: "sort-label", label: "Sort By", icon: null, shortcut: null, testId: null, action: null, refAnchor: "parity/reverse/bundles/main.js:22566", kind: "label", eventId: 0, destructive: false },
       { id: "sort-last_updated", label: "Last Updated", icon: null, shortcut: null, testId: "group-header-sort-last_updated-item", action: "chat.group.sort_last_updated", refAnchor: "parity/reverse/bundles/main.js:22561", kind: "radio", eventId: 2450, destructive: false },
       { id: "sort-last_user_prompt", label: "Last Prompt", icon: null, shortcut: null, testId: "group-header-sort-last_user_prompt-item", action: "chat.group.sort_last_prompt", refAnchor: "parity/reverse/bundles/main.js:22561", kind: "radio", eventId: 2451, destructive: false },
       { id: "sort-custom", label: "Custom Order", icon: null, shortcut: null, testId: "group-header-sort-custom-item", action: "chat.group.sort_custom", refAnchor: "parity/reverse/bundles/main.js:22561", kind: "radio", eventId: 2452, destructive: false },
@@ -202,16 +211,9 @@ export const CTX_CHAT_MENUS = Object.freeze([
   Object.freeze({
     target: 5,
     name: "agent_row",
-    selector: `${tidSel("subagent-node")},${tidSel("sidebar-agent-row")},.csg-agent-row`,
+    selector: `[data-testid^="sidebar-agent-row-"]`,
     refAnchor: "parity/reverse/bundles/main.js:20223",
     items: Object.freeze([
-      { id: "agent-open", label: "Open", icon: "open_in_new", shortcut: null, testId: "agent-row-open-menu-item", action: "chat.agent.open", refAnchor: "parity/reverse/bundles/main.js:20222", kind: "normal", eventId: 2457, destructive: false },
-      { id: "agent-toggle-children", label: "Expand", icon: "unfold_more", shortcut: null, testId: "agent-row-toggle-children-menu-item", action: "chat.agent.toggle_children", refAnchor: "parity/reverse/bundles/main.js:20222", kind: "normal", eventId: 2458, destructive: false },
-      { id: "agent-copy-id", label: "Conversation ID", icon: "content_copy", shortcut: null, testId: "agent-row-copy-id-menu-item", action: "chat.agent.copy_id", refAnchor: "parity/reverse/bundles/main.js:20131", kind: "normal", eventId: 2459, destructive: false },
-      { id: "agent-approve", label: "Approve", icon: "check_circle", shortcut: null, testId: "agent-row-approve-menu-item", action: "chat.agent.approve", refAnchor: "parity/reverse/bundles/main.js:17695", kind: "normal", eventId: 2460, destructive: false },
-      { id: "agent-deny", label: "Deny", icon: "cancel", shortcut: null, testId: "agent-row-deny-menu-item", action: "chat.agent.deny", refAnchor: "parity/reverse/bundles/main.js:17695", kind: "normal", eventId: 2461, destructive: false },
-      { id: "agent-stop", label: "Stop Subagent", icon: "stop_circle", shortcut: null, testId: "agent-row-stop-menu-item", action: "chat.agent.stop", refAnchor: "parity/reverse/bundles/main.js:20144", kind: "normal", eventId: 2462, destructive: true },
-      { id: "separator-hide", label: null, icon: null, shortcut: null, testId: null, action: null, refAnchor: "parity/reverse/bundles/main.js:20223", kind: "separator", eventId: 0, destructive: false },
       { id: "hide", label: "Hide from Sidebar", icon: "visibility_off", shortcut: null, testId: "sidebar-agent-context-hide", action: "chat.agent.hide", refAnchor: "parity/reverse/bundles/main.js:20223", kind: "normal", eventId: 2463, destructive: false },
       { id: "separator-move", label: null, icon: null, shortcut: null, testId: null, action: null, refAnchor: "parity/reverse/bundles/main.js:20223", kind: "separator", eventId: 0, destructive: false },
       { id: "move-up", label: "Move Up", icon: "arrow_upward", shortcut: null, testId: "sidebar-agent-context-move-up", action: "chat.agent.move_up", refAnchor: "parity/reverse/bundles/main.js:20224", kind: "normal", eventId: 2464, destructive: false },
@@ -222,130 +224,113 @@ export const CTX_CHAT_MENUS = Object.freeze([
   }),
 
   Object.freeze({
-    target: 6,
-    name: "tool_call_card",
-    selector: `${tidSel("tool-call-card")},.csg-tool-card,.agy-tool-card,.agy-tool-head`,
-    refAnchor: "parity/reverse/bundles/main.js:18545",
-    items: Object.freeze([
-      { id: "tool-toggle-output", label: "Expand", icon: "unfold_more", shortcut: null, testId: "tool-call-toggle-output", action: "chat.tool.toggle_output", refAnchor: "parity/reverse/bundles/main.js:18545", kind: "normal", eventId: 2467, destructive: false },
-      { id: "tool-copy-command", label: "Copy Command", icon: "terminal", shortcut: null, testId: "tool-call-copy-command", action: "chat.tool.copy_command", refAnchor: "parity/reverse/bundles/main.js:18545", kind: "normal", eventId: 2468, destructive: false },
-      { id: "tool-copy-name", label: "Copy", icon: "content_copy", shortcut: null, testId: "tool-call-copy-name", action: "chat.tool.copy_name", refAnchor: "parity/reverse/bundles/main.js:18350", kind: "normal", eventId: 2469, destructive: false },
-      { id: "tool-copy-result", label: "Copy output", icon: "content_copy", shortcut: null, testId: "tool-call-copy-result", action: "chat.tool.copy_result", refAnchor: "parity/reverse/bundles/main.js:14499", kind: "normal", eventId: 2470, destructive: false },
-      { id: "tool-sep-1", label: null, icon: null, shortcut: null, testId: null, action: null, refAnchor: "parity/reverse/bundles/main.js:18350", kind: "separator", eventId: 0, destructive: false },
-      { id: "tool-retry", label: "Retry", icon: "refresh", shortcut: null, testId: "tool-call-retry", action: "chat.tool.retry", refAnchor: "parity/reverse/bundles/main.js:18350", kind: "normal", eventId: 2471, destructive: false },
-      { id: "tool-view-logs", label: "View Logs", icon: "description", shortcut: null, testId: "tool-call-view-logs", action: "chat.tool.view_logs", refAnchor: "parity/reverse/bundles/main.js:18350", kind: "normal", eventId: 2472, destructive: false },
-      { id: "tool-sep-2", label: null, icon: null, shortcut: null, testId: null, action: null, refAnchor: "parity/reverse/bundles/main.js:18350", kind: "separator", eventId: 0, destructive: false },
-      { id: "tool-approve", label: "Approve", icon: "check_circle", shortcut: null, testId: "tool-call-approve", action: "chat.tool.approve", refAnchor: "parity/reverse/bundles/main.js:17695", kind: "normal", eventId: 2473, destructive: false },
-      { id: "tool-deny", label: "Deny", icon: "cancel", shortcut: null, testId: "tool-call-deny", action: "chat.tool.deny", refAnchor: "parity/reverse/bundles/main.js:17695", kind: "normal", eventId: 2474, destructive: true },
-    ]),
-  }),
-
-  Object.freeze({
     target: 7,
     name: "composer_attachment",
-    selector: `.csg-attachment-chip,${tidSel("composer-attachment")},[data-attachment-id]`,
+    selector: `${tidSel("chat-composer-attachment")},[data-attachment-id]`,
     refAnchor: "parity/reverse/bundles/main.js:8515",
     items: Object.freeze([
-      { id: "attachment-open", label: "Open in Tab", icon: "open_in_new", shortcut: null, testId: "composer-attachment-open", action: "chat.attachment.open", refAnchor: "parity/reverse/bundles/main.js:6181", kind: "normal", eventId: 2475, destructive: false },
-      { id: "attachment-copy-path", label: "Copy Path", icon: "content_copy", shortcut: null, testId: "composer-attachment-copy-path", action: "chat.attachment.copy_path", refAnchor: "parity/reverse/bundles/main.js:8515", kind: "normal", eventId: 2476, destructive: false },
-      { id: "attachment-copy-name", label: "Name", icon: "content_copy", shortcut: null, testId: "composer-attachment-copy-name", action: "chat.attachment.copy_name", refAnchor: "parity/reverse/bundles/main.js:8515", kind: "normal", eventId: 2477, destructive: false },
-      { id: "attachment-quote", label: "Quote", icon: "format_quote", shortcut: null, testId: "composer-attachment-quote", action: "chat.attachment.quote", refAnchor: "parity/reverse/bundles/main.js:13704", kind: "normal", eventId: 2478, destructive: false },
-      { id: "attachment-sep", label: null, icon: null, shortcut: null, testId: null, action: null, refAnchor: "parity/reverse/bundles/main.js:8313", kind: "separator", eventId: 0, destructive: false },
-      { id: "attachment-remove", label: "Remove", icon: "delete", shortcut: null, testId: "composer-attachment-remove", action: "chat.attachment.remove", refAnchor: "parity/reverse/bundles/main.js:8313", kind: "normal", eventId: 2479, destructive: true },
+      { id: "open-in-tab", label: "Open in Tab", icon: null, shortcut: null, testId: null, action: "chat.media.open_in_tab", refAnchor: "parity/reverse/bundles/main.js:6181", kind: "normal", eventId: 2490, destructive: false },
+      { id: "copy-image", label: "Copy Image", icon: null, shortcut: null, testId: null, action: "chat.media.copy_image", refAnchor: "parity/reverse/bundles/main.js:6180", kind: "normal", eventId: 2492, destructive: false },
+      { id: "save-image", label: "Save Image", icon: null, shortcut: null, testId: null, action: "chat.media.save", refAnchor: "parity/reverse/bundles/main.js:6180", kind: "normal", eventId: 2493, destructive: false },
+      { id: "media-link-separator", label: null, icon: null, shortcut: null, testId: null, action: null, refAnchor: "parity/reverse/bundles/main.js:8515", kind: "separator", eventId: 0, destructive: false },
+      { id: "copy-selection", label: "Copy", icon: null, shortcut: null, testId: "link-context-menu-copy-selection", action: "chat.link.copy_selection", refAnchor: "parity/reverse/bundles/main.js:7075", kind: "normal", eventId: 2484, destructive: false },
+      {
+        id: "link-context-menu-open-in", label: "Open In", icon: null, shortcut: null, testId: "link-context-menu-open-in", action: null, refAnchor: "parity/reverse/bundles/main.js:7078", kind: "submenu", eventId: 0, destructive: false,
+        items: Object.freeze([
+          { id: "open-in-builtin-browser", label: "Built-in Browser", icon: null, shortcut: null, testId: "link-context-menu-open-in-builtin-browser", action: "chat.link.open_preview", refAnchor: "parity/reverse/bundles/main.js:7075", kind: "normal", eventId: 2485, destructive: false },
+          { id: "open-in-new-tab", label: "New Tab", icon: null, shortcut: null, testId: "link-context-menu-open-in-new-tab", action: "chat.link.open_external", refAnchor: "parity/reverse/bundles/main.js:7076", kind: "normal", eventId: 2486, destructive: false },
+          { id: "link-context-menu-open-in-separator", label: null, icon: null, shortcut: null, testId: null, action: null, refAnchor: "parity/reverse/bundles/main.js:7078", kind: "separator", eventId: 0, destructive: false },
+          { id: "link-context-menu-open-settings", label: "Settings", icon: null, shortcut: null, testId: "link-context-menu-open-settings", action: "chat.link.open_settings", refAnchor: "parity/reverse/bundles/main.js:7078", kind: "normal", eventId: 2488, destructive: false },
+        ]),
+      },
+      { id: "copy-link", label: "Copy Link", icon: null, shortcut: null, testId: "link-context-menu-copy-link", action: "chat.link.copy_link", refAnchor: "parity/reverse/bundles/main.js:7077", kind: "normal", eventId: 2489, destructive: false },
     ]),
   }),
 
   Object.freeze({
     target: 8,
     name: "composer_input",
-    selector: `.csg-composer-input,${tidSel("agent-input-box")},#antigravity\\.agentSidePanelInputBox,#csg-shell-prompt`,
+    selector: `${tidSel("agent-input-box")},#antigravity\\.agentSidePanelInputBox`,
     refAnchor: "parity/reverse/bundles/main.js:8274",
     items: Object.freeze([
-      { id: "cut", label: "Cut", icon: "content_cut", shortcut: "Ctrl+X", testId: "composer-context-cut", action: "chat.composer.cut", refAnchor: "parity/reverse/bundles/main.js:8217", kind: "normal", eventId: 2480, destructive: false },
-      { id: "copy", label: "Copy", icon: "content_copy", shortcut: "Ctrl+C", testId: "composer-context-copy", action: "chat.composer.copy", refAnchor: "parity/reverse/bundles/main.js:7253", kind: "normal", eventId: 2481, destructive: false },
-      { id: "paste", label: "Paste", icon: "content_paste", shortcut: "Ctrl+V", testId: "composer-context-paste", action: "chat.composer.paste", refAnchor: "parity/reverse/bundles/main.js:8217", kind: "normal", eventId: 2482, destructive: false },
-      { id: "select-all", label: "Select All", icon: "select_all", shortcut: "Ctrl+A", testId: "composer-context-select-all", action: "chat.composer.select_all", refAnchor: "parity/reverse/bundles/main.js:8275", kind: "normal", eventId: 2483, destructive: false },
+      { id: "cut", label: "Cut", icon: null, shortcut: null, testId: null, action: "chat.composer.cut", refAnchor: "parity/reverse/bundles/main.js:8217", kind: "normal", eventId: 2480, destructive: false },
+      { id: "copy", label: "Copy", icon: null, shortcut: null, testId: null, action: "chat.composer.copy", refAnchor: "parity/reverse/bundles/main.js:7253", kind: "normal", eventId: 2481, destructive: false },
+      { id: "paste", label: "Paste", icon: null, shortcut: null, testId: null, action: "chat.composer.paste", refAnchor: "parity/reverse/bundles/main.js:8217", kind: "normal", eventId: 2482, destructive: false },
+      { id: "select-all", label: "Select All", icon: null, shortcut: null, testId: null, action: "chat.composer.select_all", refAnchor: "parity/reverse/bundles/main.js:8275", kind: "normal", eventId: 2483, destructive: false },
     ]),
   }),
 
   Object.freeze({
     target: 9,
     name: "chat_link",
-    selector: `a[href],${tidSel("artifact-card")},${tidSel("bubble-artifact-card")},.csg-artifact-card`,
+    selector: `a[href],${tidSel("artifact-card")},${tidSel("bubble-artifact-card")}`,
     refAnchor: "parity/reverse/bundles/main.js:7072",
     items: Object.freeze([
-      { id: "copy-selection", label: "Copy", icon: "content_copy", shortcut: "Ctrl+C", testId: "link-context-menu-copy-selection", action: "chat.link.copy_selection", refAnchor: "parity/reverse/bundles/main.js:7075", kind: "normal", eventId: 2484, destructive: false },
+      { id: "copy-selection", label: "Copy", icon: null, shortcut: null, testId: "link-context-menu-copy-selection", action: "chat.link.copy_selection", refAnchor: "parity/reverse/bundles/main.js:7075", kind: "normal", eventId: 2484, destructive: false },
       {
-        id: "link-context-menu-open-in", label: "Open In", icon: "open_in_new", shortcut: null, testId: "link-context-menu-open-in", action: null, refAnchor: "parity/reverse/bundles/main.js:7078", kind: "submenu", eventId: 0, destructive: false,
+        id: "link-context-menu-open-in", label: "Open In", icon: null, shortcut: null, testId: "link-context-menu-open-in", action: null, refAnchor: "parity/reverse/bundles/main.js:7078", kind: "submenu", eventId: 0, destructive: false,
         items: Object.freeze([
           { id: "open-in-builtin-browser", label: "Built-in Browser", icon: null, shortcut: null, testId: "link-context-menu-open-in-builtin-browser", action: "chat.link.open_preview", refAnchor: "parity/reverse/bundles/main.js:7075", kind: "normal", eventId: 2485, destructive: false },
           { id: "open-in-new-tab", label: "New Tab", icon: null, shortcut: null, testId: "link-context-menu-open-in-new-tab", action: "chat.link.open_external", refAnchor: "parity/reverse/bundles/main.js:7076", kind: "normal", eventId: 2486, destructive: false },
-          { id: "open-in-new-window", label: "Open in New Window", icon: null, shortcut: null, testId: "open-in-new-window-action", action: "chat.link.open_new_window", refAnchor: "parity/reverse/bundles/main.js:17495", kind: "normal", eventId: 2487, destructive: false },
           { id: "link-context-menu-open-in-separator", label: null, icon: null, shortcut: null, testId: null, action: null, refAnchor: "parity/reverse/bundles/main.js:7078", kind: "separator", eventId: 0, destructive: false },
-          { id: "link-context-menu-open-settings", label: "Settings", icon: "settings", shortcut: null, testId: "link-context-menu-open-settings", action: "chat.link.open_settings", refAnchor: "parity/reverse/bundles/main.js:7078", kind: "normal", eventId: 2488, destructive: false },
+          { id: "link-context-menu-open-settings", label: "Settings", icon: null, shortcut: null, testId: "link-context-menu-open-settings", action: "chat.link.open_settings", refAnchor: "parity/reverse/bundles/main.js:7078", kind: "normal", eventId: 2488, destructive: false },
         ]),
       },
-      { id: "copy-link", label: "Copy Link", icon: "link", shortcut: null, testId: "link-context-menu-copy-link", action: "chat.link.copy_link", refAnchor: "parity/reverse/bundles/main.js:7077", kind: "normal", eventId: 2489, destructive: false },
+      { id: "copy-link", label: "Copy Link", icon: null, shortcut: null, testId: "link-context-menu-copy-link", action: "chat.link.copy_link", refAnchor: "parity/reverse/bundles/main.js:7077", kind: "normal", eventId: 2489, destructive: false },
     ]),
   }),
 
   Object.freeze({
     target: 10,
     name: "media_item",
-    selector: `.csg-chat-root img,.csg-chat-root video,${tidSel("user-message-media-scroll")} img`,
+    selector: `${tidSel("user-message-media-scroll")} img,${tidSel("agent-response")} img,${tidSel("agent-response")} video,${tidSel("user-message")} img`,
     refAnchor: "parity/reverse/bundles/main.js:6181",
     items: Object.freeze([
-      { id: "open-in-tab", label: "Open in Tab", icon: "open_in_new", shortcut: null, testId: "media-open-in-tab", action: "chat.media.open_in_tab", refAnchor: "parity/reverse/bundles/main.js:6181", kind: "normal", eventId: 2490, destructive: false },
-      { id: "open-in-new-tab", label: "Open in New Tab", icon: "open_in_new", shortcut: null, testId: "media-open-in-new-tab", action: "chat.media.open_in_new_tab", refAnchor: "parity/reverse/bundles/main.js:6181", kind: "normal", eventId: 2491, destructive: false },
-      { id: "copy-image", label: "Copy Image", icon: "content_copy", shortcut: null, testId: "media-copy-image", action: "chat.media.copy_image", refAnchor: "parity/reverse/bundles/main.js:6180", kind: "normal", eventId: 2492, destructive: false },
-      { id: "save-image", label: "Save Image", icon: "download", shortcut: null, testId: "media-save-image", action: "chat.media.save", refAnchor: "parity/reverse/bundles/main.js:6180", kind: "normal", eventId: 2493, destructive: false },
+      { id: "open-in-tab", label: "Open in Tab", icon: null, shortcut: null, testId: null, action: "chat.media.open_in_tab", refAnchor: "parity/reverse/bundles/main.js:6181", kind: "normal", eventId: 2490, destructive: false },
+      { id: "open-in-new-tab", label: "Open in New Tab", icon: null, shortcut: null, testId: null, action: "chat.media.open_in_new_tab", refAnchor: "parity/reverse/bundles/main.js:6181", kind: "normal", eventId: 2491, destructive: false },
+      { id: "copy-image", label: "Copy Image", icon: null, shortcut: null, testId: null, action: "chat.media.copy_image", refAnchor: "parity/reverse/bundles/main.js:6180", kind: "normal", eventId: 2492, destructive: false },
+      { id: "save-image", label: "Save Image", icon: null, shortcut: null, testId: null, action: "chat.media.save", refAnchor: "parity/reverse/bundles/main.js:6180", kind: "normal", eventId: 2493, destructive: false },
     ]),
   }),
 
   Object.freeze({
     target: 11,
     name: "text_selection",
-    selector: '.csg-chat-root,[data-quotable="true"]',
+    selector: `[data-quotable="true"]`,
     refAnchor: "parity/reverse/bundles/main.js:7253",
     items: Object.freeze([
-      { id: "copy", label: "Copy", icon: "content_copy", shortcut: "Ctrl+C", testId: "selection-copy-menu-item", action: "chat.selection.copy", refAnchor: "parity/reverse/bundles/main.js:7253", kind: "normal", eventId: 2494, destructive: false },
-      { id: "quote-selection", label: "Quote Selection", icon: "format_quote", shortcut: null, testId: "selection-quote-menu-item", action: "chat.selection.quote", refAnchor: "parity/reverse/bundles/main.js:13704", kind: "normal", eventId: 2495, destructive: false },
-      { id: "add-to-chat", label: "Add to Chat", icon: "ads_click", shortcut: "Ctrl+L", testId: "selection-add-to-chat-menu-item", action: "chat.selection.add_to_chat", refAnchor: "parity/reverse/bundles/main.js:1776", kind: "normal", eventId: 2496, destructive: false },
+      { id: "copy", label: "Copy", icon: null, shortcut: null, testId: null, action: "chat.selection.copy", refAnchor: "parity/reverse/bundles/main.js:7253", kind: "normal", eventId: 2494, destructive: false },
     ]),
   }),
 ]);
 
-/* Exact 1:1 VDOM surface descriptor matching k_ctx_chat_surface in csg_uikit_ctx_chat.c */
+const MENU_PANEL_CLASSES = "agy-overlay bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[160px] p-1 flex flex-col gap-px scrollbar-none animate-slideIn origin-[var(--transform-origin)]";
+const MENU_ITEM_BASE_CLASSES = "agy-overlay-item w-full px-2 py-1 text-left text-compact pointer-coarse:min-h-10 pointer-coarse:py-2 pointer-coarse:text-base cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 outline-none no-focus-ring transition-colors select-none flex items-center gap-1.5 rounded-md";
+const MENU_ITEM_CLASSES = `${MENU_ITEM_BASE_CLASSES} focus:bg-secondary focus:text-foreground`;
+const MENU_ITEM_DESTRUCTIVE_CLASSES = `${MENU_ITEM_BASE_CLASSES} text-destructive focus:bg-destructive/10 focus:text-destructive`;
+
+/* VDOM surface descriptor matching upstream context_menus.html and main.js:6136-6158 */
 export const CTX_CHAT_SURFACE_DESC = Object.freeze({
   surfaceId: CSG_SURF_ID_CTX_CHAT,
   name: "ctx-chat",
   tokens: CTX_CHAT_TOKENS,
   nodes: Object.freeze([
-    { id: 1300, parentId: 0, tag: "div", domId: "csg-ctx-chat-portal", classes: "csg-ctx-chat-portal fixed inset-0 pointer-events-none z-50", text: null, x: 0, y: 0, w: 1829, h: 983, eventId: 0, eventMask: 0 },
-    { id: 1301, parentId: 1300, tag: "div", domId: "csg-ctx-chat-menu", classes: "agy-overlay bg-card text-foreground rounded-[10px] border border-border shadow-md p-1", text: null, x: 662, y: 320, w: 210, h: 232, eventId: 0, eventMask: 0 },
-    { id: 1302, parentId: 1300, tag: "div", domId: "csg-ctx-chat-submenu", classes: "agy-overlay bg-card text-foreground rounded-[10px] border border-border shadow-md p-1", text: null, x: 876, y: 348, w: 210, h: 120, eventId: 0, eventMask: 0 },
-    { id: 1310, parentId: 1301, tag: "button", domId: "ctx-user-copy", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact", text: "Copy Message", x: 666, y: 324, w: 202, h: 28, eventId: 2400, eventMask: 2 },
-    { id: 1311, parentId: 1301, tag: "button", domId: "ctx-user-quote", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact", text: "Quote Selection", x: 666, y: 353, w: 202, h: 28, eventId: 2401, eventMask: 2 },
-    { id: 1312, parentId: 1301, tag: "button", domId: "ctx-user-edit", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact", text: "Edit", x: 666, y: 382, w: 202, h: 28, eventId: 2402, eventMask: 2 },
-    { id: 1313, parentId: 1301, tag: "button", domId: "ctx-user-retry", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact", text: "Retry", x: 666, y: 411, w: 202, h: 28, eventId: 2403, eventMask: 2 },
-    { id: 1314, parentId: 1301, tag: "button", domId: "ctx-user-undo", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact", text: "Undo to Here", x: 666, y: 440, w: 202, h: 28, eventId: 2404, eventMask: 2 },
-    { id: 1315, parentId: 1301, tag: "button", domId: "ctx-user-delete", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact text-error", text: "Delete", x: 666, y: 469, w: 202, h: 28, eventId: 2405, eventMask: 2 },
-    { id: 1316, parentId: 1301, tag: "div", domId: "ctx-sep-primary", classes: "h-px my-1 bg-border -mx-1", text: null, x: 662, y: 501, w: 210, h: 1, eventId: 0, eventMask: 0 },
-    { id: 1317, parentId: 1301, tag: "button", domId: "ctx-agent-regenerate", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact", text: "Retry", x: 666, y: 506, w: 202, h: 28, eventId: 2409, eventMask: 2 },
-    { id: 1318, parentId: 1301, tag: "button", domId: "ctx-conv-rename", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact", text: "Rename", x: 666, y: 535, w: 202, h: 28, eventId: 2422, eventMask: 2 },
-    { id: 1319, parentId: 1301, tag: "button", domId: "ctx-conv-archive", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact", text: "Archive", x: 666, y: 564, w: 202, h: 28, eventId: 2445, eventMask: 2 },
-    { id: 1320, parentId: 1301, tag: "button", domId: "ctx-conv-delete", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact text-error", text: "Delete", x: 666, y: 593, w: 202, h: 28, eventId: 2446, eventMask: 2 },
-    { id: 1321, parentId: 1301, tag: "button", domId: "ctx-agent-row-stop", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact text-error", text: "Stop Subagent", x: 666, y: 622, w: 202, h: 28, eventId: 2462, eventMask: 2 },
-    { id: 1322, parentId: 1301, tag: "button", domId: "ctx-tool-copy-command", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact", text: "Copy Command", x: 666, y: 651, w: 202, h: 28, eventId: 2468, eventMask: 2 },
-    { id: 1323, parentId: 1301, tag: "button", domId: "ctx-attach-remove", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact text-error", text: "Remove", x: 666, y: 680, w: 202, h: 28, eventId: 2479, eventMask: 2 },
-    { id: 1324, parentId: 1301, tag: "button", domId: "ctx-comp-paste", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact", text: "Paste", x: 666, y: 709, w: 202, h: 28, eventId: 2482, eventMask: 2 },
-    { id: 1325, parentId: 1301, tag: "button", domId: "ctx-link-copy", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact", text: "Copy Link", x: 666, y: 738, w: 202, h: 28, eventId: 2489, eventMask: 2 },
-    { id: 1326, parentId: 1301, tag: "button", domId: "ctx-media-save", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact", text: "Save Image", x: 666, y: 767, w: 202, h: 28, eventId: 2493, eventMask: 2 },
-    { id: 1327, parentId: 1301, tag: "button", domId: "ctx-sel-add-to-chat", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact", text: "Add to Chat", x: 666, y: 796, w: 202, h: 28, eventId: 2496, eventMask: 2 },
-    { id: 1330, parentId: 1302, tag: "button", domId: "ctx-sub-fork-current", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact", text: "Fork in Current Workspace", x: 880, y: 352, w: 202, h: 28, eventId: 2410, eventMask: 2 },
-    { id: 1331, parentId: 1302, tag: "button", domId: "ctx-sub-fork-worktree", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact", text: "Fork in Shared Workspace", x: 880, y: 381, w: 202, h: 28, eventId: 2411, eventMask: 2 },
-    { id: 1332, parentId: 1302, tag: "button", domId: "ctx-sub-fork-new", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact", text: "Fork in New Workspace", x: 880, y: 410, w: 202, h: 28, eventId: 2412, eventMask: 2 },
-    { id: 1333, parentId: 1302, tag: "button", domId: "ctx-sub-split-right", classes: "agy-overlay-item w-full px-2 py-1 text-left text-compact", text: "Split Right", x: 880, y: 439, w: 202, h: 28, eventId: 2438, eventMask: 2 },
+    { id: 1300, parentId: 0, tag: "div", domId: "context-menu-positioner", classes: "z-[8000]", text: null, x: 0, y: 0, w: 1829, h: 983, eventId: 0, eventMask: 0 },
+    { id: 1301, parentId: 1300, tag: "div", domId: "context-menu-popup", classes: MENU_PANEL_CLASSES, text: null, x: 662, y: 320, w: 210, h: 232, eventId: 0, eventMask: 0 },
+    { id: 1302, parentId: 1300, tag: "div", domId: "context-menu-submenu-popup", classes: MENU_PANEL_CLASSES, text: null, x: 876, y: 348, w: 210, h: 120, eventId: 0, eventMask: 0 },
+    { id: 1310, parentId: 1301, tag: "div", domId: "ctx-user-copy", classes: MENU_ITEM_CLASSES, text: "Copy Message", x: 666, y: 324, w: 202, h: 28, eventId: 2400, eventMask: 2 },
+    { id: 1314, parentId: 1301, tag: "div", domId: "ctx-user-undo", classes: MENU_ITEM_CLASSES, text: "Undo to Here", x: 666, y: 353, w: 202, h: 28, eventId: 2404, eventMask: 2 },
+    { id: 1316, parentId: 1301, tag: "div", domId: "ctx-sep-primary", classes: "h-px my-1 bg-border -mx-1", text: null, x: 662, y: 385, w: 210, h: 1, eventId: 0, eventMask: 0 },
+    { id: 1318, parentId: 1301, tag: "div", domId: "ctx-conv-rename", classes: MENU_ITEM_CLASSES, text: "Rename", x: 666, y: 390, w: 202, h: 28, eventId: 2422, eventMask: 2 },
+    { id: 1319, parentId: 1301, tag: "div", domId: "ctx-conv-archive", classes: MENU_ITEM_CLASSES, text: "Archive", x: 666, y: 419, w: 202, h: 28, eventId: 2445, eventMask: 2 },
+    { id: 1320, parentId: 1301, tag: "div", domId: "ctx-conv-delete", classes: MENU_ITEM_DESTRUCTIVE_CLASSES, text: "Delete", x: 666, y: 448, w: 202, h: 28, eventId: 2446, eventMask: 2 },
+    { id: 1324, parentId: 1301, tag: "div", domId: "ctx-comp-paste", classes: MENU_ITEM_CLASSES, text: "Paste", x: 666, y: 477, w: 202, h: 28, eventId: 2482, eventMask: 2 },
+    { id: 1325, parentId: 1301, tag: "div", domId: "ctx-link-copy", classes: MENU_ITEM_CLASSES, text: "Copy Link", x: 666, y: 506, w: 202, h: 28, eventId: 2489, eventMask: 2 },
+    { id: 1326, parentId: 1301, tag: "div", domId: "ctx-media-save", classes: MENU_ITEM_CLASSES, text: "Save Image", x: 666, y: 535, w: 202, h: 28, eventId: 2493, eventMask: 2 },
+    { id: 1330, parentId: 1302, tag: "div", domId: "ctx-sub-fork-current", classes: MENU_ITEM_CLASSES, text: "Fork in Current Workspace", x: 880, y: 352, w: 202, h: 28, eventId: 2435, eventMask: 2 },
+    { id: 1331, parentId: 1302, tag: "div", domId: "ctx-sub-fork-worktree", classes: MENU_ITEM_CLASSES, text: "Fork in Shared Workspace", x: 880, y: 381, w: 202, h: 28, eventId: 2436, eventMask: 2 },
+    { id: 1332, parentId: 1302, tag: "div", domId: "ctx-sub-fork-new", classes: MENU_ITEM_CLASSES, text: "Fork in New Workspace", x: 880, y: 410, w: 202, h: 28, eventId: 2437, eventMask: 2 },
+    { id: 1333, parentId: 1302, tag: "div", domId: "ctx-sub-split-right", classes: MENU_ITEM_CLASSES, text: "Split Right", x: 880, y: 439, w: 202, h: 28, eventId: 2438, eventMask: 2 },
   ]),
 });
 
@@ -367,11 +352,29 @@ for (const menu of CTX_CHAT_MENUS) {
 /* Reference item normalizer matching tI in parity/reverse/bundles/main.js:6130 */
 export function normalizeMenuItems(items, ctx = {}) {
   const list = typeof items === "function" ? items(ctx) : items;
-  return (list || []).filter(Boolean).map((item) => ({
-    ...item,
-    disabled: item.disabled ?? (item.enabled !== undefined ? !item.enabled : false),
-    items: item.items ? normalizeMenuItems(item.items, ctx) : undefined,
-  }));
+  const agentId = ctx.agentId || "";
+  return (list || []).filter(Boolean).map((item) => {
+    let label = item.label;
+    let testId = item.testId;
+    let trailing = item.trailing;
+    if (item.id === "message-timestamp" && ctx.timestamp) {
+      label = formatRelativeTime(ctx.timestamp);
+    }
+    if (typeof item.snoozeOffsetMs === "number") {
+      trailing = formatSnoozeClock(Date.now() + item.snoozeOffsetMs);
+    }
+    if (testId && testId.startsWith("sidebar-agent-context-") && agentId && !testId.endsWith("-" + agentId)) {
+      testId = `${testId}-${agentId}`;
+    }
+    return {
+      ...item,
+      label,
+      testId,
+      trailing,
+      disabled: item.disabled ?? (item.enabled !== undefined ? !item.enabled : false),
+      items: item.items ? normalizeMenuItems(item.items, ctx) : undefined,
+    };
+  });
 }
 
 export function getChatMenuByName(name) {
@@ -384,7 +387,6 @@ const TARGET_PRIORITY = [
   "composer_input",
   "media_item",
   "chat_link",
-  "tool_call_card",
   "user_message",
   "agent_message",
   "conversation_row_archived",
@@ -451,10 +453,9 @@ function insertIntoComposer(text, opts = {}) {
   }
   if (typeof document !== "undefined") {
     const input =
-      document.querySelector("#csg-shell-prompt") ||
-      document.querySelector(".csg-composer-input") ||
       document.querySelector(tidSel("agent-input-box") + ' [contenteditable="true"]') ||
-      document.querySelector('#antigravity\\.agentSidePanelInputBox [contenteditable="true"]');
+      document.querySelector('#antigravity\\.agentSidePanelInputBox [contenteditable="true"]') ||
+      document.querySelector(tidSel("agent-input-box"));
     if (input) {
       if (typeof input.value === "string") {
         input.value = opts.replace ? value : (input.value ? input.value + "\n" + value : value);
@@ -477,16 +478,40 @@ function quoteText(raw) {
     .join("\n") + "\n\n";
 }
 
+function resolveActiveWorkspace() {
+  if (typeof window !== "undefined") {
+    const ssr = window.__CSG_SSR_STATE__;
+    if (ssr && typeof ssr.activeProject === "string" && ssr.activeProject) return ssr.activeProject;
+    if (ssr && typeof ssr.workspace === "string" && ssr.workspace) return ssr.workspace;
+    const cfg = window.__APP_CONFIG__;
+    if (cfg && typeof cfg.workspace === "string" && cfg.workspace) return cfg.workspace;
+  }
+  if (typeof document !== "undefined") {
+    const activeRow =
+      document.querySelector('[data-testid="sidebar-project-name"]') ||
+      document.querySelector('[data-workspace]');
+    if (activeRow) {
+      const ws = activeRow.getAttribute("data-workspace") || activeRow.textContent;
+      if (ws && ws.trim()) return ws.trim();
+    }
+  }
+  return "";
+}
+
 function extractElementContext(el) {
   const ds = (el && el.dataset) || {};
   const attr = (k) => (el && typeof el.getAttribute === "function" ? el.getAttribute(k) : null);
   const sel = typeof window !== "undefined" && window.getSelection ? window.getSelection().toString().trim() : "";
   const text = (el && (el.textContent || el.value) ? String(el.textContent || el.value).trim() : "");
+  const testIdAttr = attr("data-testid") || "";
+  const agentFromTestId = testIdAttr.startsWith("sidebar-agent-row-")
+    ? testIdAttr.slice("sidebar-agent-row-".length)
+    : "";
   return {
     selection: sel,
     text,
     cascadeId: ds.cascadeId || attr("data-cascade-id") || ds.sessionId || attr("data-session-id") || "conv-active",
-    agentId: ds.agentId || attr("data-agent-id") || ds.subagentId || attr("data-subagent-id") || "agent-active",
+    agentId: ds.agentId || attr("data-agent-id") || ds.subagentId || attr("data-subagent-id") || agentFromTestId || "agent-active",
     toolCallId: ds.toolCallId || attr("data-tool-call-id") || "tool-active",
     toolName: ds.toolName || attr("data-tool-name") || "run_command",
     command: ds.command || attr("data-command") || text,
@@ -497,7 +522,8 @@ function extractElementContext(el) {
     href: (el && el.href) || attr("href") || ds.uri || attr("data-uri") || "",
     src: (el && (el.currentSrc || el.src)) || attr("src") || "",
     title: ds.title || attr("data-title") || text,
-    workspace: ds.workspace || attr("data-workspace") || "cantseegravity",
+    workspace: ds.workspace || attr("data-workspace") || resolveActiveWorkspace(),
+    timestamp: ds.timestamp || attr("data-timestamp") || attr("datetime") || "",
     stepIndex: ds.stepIndex || attr("data-step-index") || "0",
   };
 }
@@ -1020,86 +1046,235 @@ function clampPosition(x, y, width, height) {
   return { x: clampedX, y: clampedY };
 }
 
-function buildMenuPanel(doc, items, menu, isSubmenu, onActivate) {
-  const panel = doc.createElement("div");
-  panel.setAttribute("role", "menu");
-  panel.setAttribute("data-testid", isSubmenu ? "context-submenu" : "context-menu");
-  panel.setAttribute("data-ctx-menu", menu.name);
-  panel.className = isSubmenu
-    ? "csg-ctx-chat-submenu agy-overlay bg-card text-foreground rounded-[10px] border border-border shadow-md p-1"
-    : "csg-ctx-chat-menu agy-overlay bg-card text-foreground rounded-[10px] border border-border shadow-md p-1";
+const ICON_PATHS = {
+  content_copy: "M362.31-260Q332-260 311-281t-21-51.31V-787.69Q290-818 311-839t51.31-21H697.69Q728-860 749-839t21,51.31v455.38Q770-302 749-281t-51.31,21H362.31Zm0-60H697.69q4.62,0 8.46-3.85t3.85-8.46V-787.69q0-4.62-3.85-8.46T697.69-800H362.31q-4.62,0-8.46,3.85T350-787.69v455.38q0,4.62 3.85,8.46t8.46,3.85Zm-140,200Q192-120 171-141t-21-51.31V-677.69q0-12.77 8.62-21.38T180-707.69t21.38,8.62T210-677.69v485.38q0,4.62 3.85,8.46t8.46,3.85H587.69q12.77,0 21.38,8.62T617.69-150t-8.62,21.38T587.69-120H222.31Z",
+  undo: "M280-200v-80h284q63,0 109.5-40T720-420q0-60-46.5-100T564-560H312l104,104-56,56-200-200 200-200 56,56-104,104h252q97,0 166.5,63T800-420q0,94-69.5,157T564-200H280Z",
+  fork_left: "M530-140V-290.77q-18.77-68.62-66-101.81T360.85-425.77q-16.39,0-33.15,1.88t-32.77,4.65l73.39,74l-42.15,42.15L180-449.23L326.15-595.38l42.15,42.15l-73.39,74q14.77-2.77 30.54-4.15t32.92-1.38q49.39,0 93.96,18.69T530-407.54V-704.69l-74,74l-42.15-42.77L560-819.61L706.15-673.46L664-631.31l-74-73.39V-140H530Z",
+  thumb_up: "M720-120H280v-520l280-280 50,50q7,7 11.5,19t4.5,23v14l-44,174h258q32,0 56,24t24,56v80q0,7-2,15t-4,15L794-168q-9,20-30,34t-44,14Zm-360-80h360l120-280v-80H480l54-220-174,174v406Zm0-406v406-406Zm-80-34v80H160v360h120v80H80v-520h200Z",
+  thumb_down: "M240-840h440v520L400-40l-50-50q-7-7-11.5-19t-4.5-23v-14l44-174H120q-32,0-56-24t-24-56v-80q0-7 2-15t4-15l120-280q9-20 30-34t44-14Zm360,80H240L120-480v80h360l-54,220 174-174v-406Zm0,406v-406 406Zm80,34v-80h120v-360H680v-80h200v520H680Z",
+  inbox: "M200-120q-33,0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33,0 56.5,23.5T840-760v560q0,33-23.5,56.5T760-120H200Zm0-80h560v-120H640q-30,38-71.5,59T480-240q-47,0-88.5-21T320-320H200v120Zm280-120q38,0 69-22t43-58h168v-360H200v360h168q12,36 43,58t69,22Z",
+  check: "M382-240 154-468l57-57 171,171 367-367 57,57-424,424Z",
+  schedule: "M480-80q-83,0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83,0 156,31.5T763-763q54,54 85.5,127T880-480q0,83-31.5,156T763-197q-54,54-127,85.5T480-80Zm0-80q134,0 227-93t93-227q0-134-93-227t-227-93q-134,0-227,93t-93,227q0,134 93,227t227,93Zm112-168L440-480v-200h80v168l128,128-56,56Z",
+  mark_chat_unread: "M100-118.46V-787.69Q100-818 121-839t51.31-21H574q-3.23,15-3.42,29.81T572.46-800H172.31q-4.62,0-8.46,3.85T160-787.69v523.08L216-320H787.69q4.62,0 8.46-3.85t3.85-8.46V-635.15Q817.23-639 832.04-645T860-660.77v328.46Q860-302 839-281t-51.31,21H241.54L100-118.46Zm582.12-624.42Q650-775 650-820.77t32.12-77.88T760-930.77t77.88,32.12T870-820.77t-32.12,77.88T760-710.77t-77.88-32.12Z",
+  edit: "M200-200h50.46L659.92-609.46l-50.46-50.46L200-250.46V-200Zm-60,60V-275.38L667.62-802.77q9.07-8.24 20.04-12.74T710.65-820t23.31,4.27t19.97,13.58l48.85,49.46q9.31,8.69 13.27,20T820-710.07q0,12.07-4.12,23.03T802.77-667L275.38-140H140Z",
+  keep: "M660-820v60H620v307l-60-60V-760H400v87l-64.31-64.31l-20.31-43H300V-820H660ZM480-90l-30-30V-340H268.46v-60L340-471.54v-62.92l-254.77-256l42.15-42.15L817.23-142.77l-43.38,42.15L534.46-340H510v220L480-90Z",
+  folder: "M160-160q-33,0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80,80h320q33,0 56.5,23.5T880-640v400q0,33-23.5,56.5T800-160H160Zm0-80h640v-400H447l-80-80H160v480Z",
+  add: "M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z",
+  remove: "M200-440v-80h560v80H200Z",
+  cloud: "M260-160q-91,0-155.5-63T40-377q0-78 47-139t123-78q25-92 100-149t170-57q117,0 198.5,81.5T760-520q69,8 114.5,59.5T920-340q0,75-52.5,127.5T740-160H260Zm0-80h480q42,0 71-29t29-71q0-42-29-71t-71-29h-60v-80q0-83-58.5-141.5T480-720q-83,0-141.5,58.5T280-520h-20q-58,0-99,41t-41,99q0,58 41,99t99,41Z",
+  open_in_new: "M212.31-140Q182-140 161-161t-21-51.31V-747.69Q140-778 161-799t51.31-21H464.61v60H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85H747.69q4.62,0 8.46-3.85t3.85-8.46V-464.61h60v252.31Q820-182 799-161t-51.31,21H212.31ZM388.77-346.62l-42.15-42.15L717.85-760H560v-60H820v260H760V-717.85L388.77-346.62Z",
+  link: "M440-280H280q-83,0-141.5-58.5T80-480q0-83 58.5-141.5T280-680h160v80H280q-50,0-85,35t-35,85q0,50 35,85t85,35h160v80ZM320-440v-80h320v80H320Zm200,160v-80h160q50,0 85-35t35-85q0-50-35-85t-85-35H520v-80h160q83,0 141.5,58.5T880-480q0,83-58.5,141.5T680-280H520Z",
+  splitscreen_vertical_add: "M527.69-747.69q0-30.31 21-51.31T600-820H747.69Q778-820 799-799t21,51.31v375.38h-60V-747.69q0-5.39-3.46-8.85T747.69-760H600q-5.39,0-8.85,3.46t-3.46,8.85v604.61q-25.69-3.08-42.85-22.73t-17.15-46.5V-747.69ZM212.31-140Q182-140 161-161t-21-51.31V-747.69Q140-778 161-799t51.31-21H360.38q30.31,0 51.31,21t21,51.31v535.38q0,30.31-21,51.31t-51.31,21H212.31ZM760-55.39V-140H675.38v-60H760v-84.62h60V-200h84.62v60H820v84.62H760Z",
+  link_2: "M440-280H280q-83,0-141.5-58.5T80-480q0-83 58.5-141.5T280-680h160v80H280q-50,0-85,35t-35,85q0,50 35,85t85,35h160v80ZM320-440v-80h320v80H320Zm200,160v-80h160q50,0 85-35t35-85q0-50-35-85t-85-35H520v-80h160q83,0 141.5,58.5T880-480q0,83-58.5,141.5T680-280H520Z",
+  bug_report: "M480-200q66,0 113-47t47-113v-160q0-66-47-113t-113-47q-66,0-113,47t-47,113v160q0,66 47,113t113,47Zm-80-120h160v-80H400v80Zm0-160h160v-80H400v80Zm80,360q-65,0-120.5-32T272-240H160v-80h84q-3-20-3.5-40t-.5-40h-80v-80h80q0-20 .5-40t3.5-40h-84v-80h112q14-23 31.5-43t40.5-35l-64-66 56-56 86,86q28-9 57-9t57,9l88-86 56,56-66,66q23,15 41.5,34.5T688-640h112v80h-84q3,20 3.5,40t.5,40h80v80h-80q0,20-.5,40t-3.5,40h84v80H688q-32,56-87.5,88T480-120Z",
+  stop_circle: "M330-330H630V-630H330v300ZM480.07-100q-78.84,0-148.2-29.92T211.18-211.13T129.93-331.76T100-479.93t29.92-148.2t81.21-120.68t120.63-81.25T479.93-860t148.2,29.92t120.68,81.21t81.25,120.63T860-480.07t-29.92,148.2T748.87-211.18T628.24-129.93T480.07-100ZM480-160q134,0 227-93t93-227T707-707T480-800T253-707T160-480t93,227t227,93Z",
+  archive: "M480-256.16L626.15-402.31L584-444.46l-74,74v-178H450v178l-74-74l-42.15,42.15L480-256.16ZM200-643.85v431.54q0,5.39 3.46,8.85t8.85,3.46H747.69q5.39,0 8.85-3.46t3.46-8.85V-643.85H200ZM215.39-140q-29.92,0-52.65-22.73T140-215.39V-679.77q0-12.85 4.12-24.5t12.35-21.5l56.15-67.92q9.85-12.85 24.62-19.58T268.46-820h422.3q16.46,0 31.42,6.73T747-793.69L803.54-725q8.23,9.85 12.35,21.69T820-678.61v463.23q0,29.92-22.73,52.65T744.61-140H215.39Z",
+  delete: "M292.31-140q-29.92,0-51.11-21.19T220-212.31V-720H180v-60H360v-35.38H600V-780H780v60H740v507.69Q740-182 719-161t-51.31,21H292.31ZM680-720H280v507.69q0,5.39 3.46,8.85t8.85,3.46H667.69q4.62,0 8.46-3.85t3.85-8.46V-720ZM376.16-280h60V-640h-60v360Zm147.69,0h60V-640h-60v360Z",
+  visibility: "M480-320q75,0 127.5-52.5T660-500q0-75-52.5-127.5T480-680q-75,0-127.5,52.5T300-500q0,75 52.5,127.5T480-320Zm0-72q-45,0-76.5-31.5T372-500q0-45 31.5-76.5T480-608q45,0 76.5,31.5T588-500q0,45-31.5,76.5T480-392Zm0,192q-146,0-266-81.5T40-500q54-137 174-218.5T480-800q146,0 266,81.5T920-500q-54,137-174,218.5T480-200Z",
+  visibility_off: "m644-428-58-58q9-47-27-88t-93-32l-58-58q17-8 34.5-12t37.5-4q75,0 127.5,52.5T660-500q0,20-4,37.5T644-428Zm128,126-58-56q38-29 67.5-63.5T832-500q-50-101-143.5-160.5T480-720q-29,0-57,4t-55,12l-62-62q41-17 84-25.5t90-8.5q151,0 269,83.5T920-500q-23,59-60.5,109.5T772-302Zm20,246L624-222q-35,11-70.5,16.5T480-200q-151,0-269-83.5T40-500q21-53 53-98.5t73-81.5L56-792l56-56 736,736-56,56Z",
+  unarchive: "M480-560 320-400l56,56 64-64v168h80v-168l64,64 56-56-160-160Zm-280-80v440h560v-440H200Zm0,520q-33,0-56.5-23.5T120-200v-499q0-14 4.5-27t13.5-24l50-61q11-14 27.5-21.5T250-840h460q18,0 34.5,7.5T772-811l50,61q9,11 13.5,24t4.5,27v499q0,33-23.5,56.5T760-120H200Z",
+  arrow_upward: "M440-160v-487L216-423l-56-57 320-320 320,320-56,57-224-224v487h-80Z",
+  arrow_downward: "M440-800v487L216-537l-56,57 320,320 320-320-56-57-224,224v-487h-80Z",
+  chevron_right: "M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z",
+};
 
-  for (const item of normalizeMenuItems(items)) {
+function createSvgIcon(doc, name, size = 16, className = "text-secondary-foreground shrink-0", extraTestId = null) {
+  const pathData = ICON_PATHS[name] || ICON_PATHS.check;
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = typeof doc.createElementNS === "function"
+    ? doc.createElementNS(ns, "svg")
+    : doc.createElement("svg");
+  svg.setAttribute("xmlns", ns);
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
+  svg.setAttribute("viewBox", "0 -960 960 960");
+  svg.setAttribute("fill", "currentColor");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", className);
+  if (extraTestId) svg.setAttribute("data-testid", extraTestId);
+  const path = typeof doc.createElementNS === "function"
+    ? doc.createElementNS(ns, "path")
+    : doc.createElement("path");
+  path.setAttribute("d", pathData);
+  svg.appendChild(path);
+  return svg;
+}
+
+function getFocusableMenuItems(panel) {
+  if (!panel || !panel.children) return [];
+  return Array.from(panel.children).filter((el) => {
+    const role = el.getAttribute && el.getAttribute("role");
+    const disabled = el.getAttribute && el.getAttribute("aria-disabled") === "true";
+    return (role === "menuitem" || role === "menuitemcheckbox") && !disabled;
+  });
+}
+
+function buildMenuPanel(doc, items, menu, isSubmenu, onActivate, ctx = {}, parentTrigger = null) {
+  const side = isSubmenu ? "right" : "bottom";
+  const panel = doc.createElement("div");
+  panel.setAttribute("data-side", side);
+  panel.setAttribute("data-align", "start");
+  panel.setAttribute("data-open", "");
+  if (isSubmenu) panel.setAttribute("data-nested", "");
+  panel.setAttribute("tabindex", "-1");
+  panel.setAttribute("data-base-ui-focusable", "");
+  panel.setAttribute("role", "menu");
+  panel.setAttribute("aria-orientation", "vertical");
+  panel.setAttribute("data-testid", isSubmenu ? "context-menu-submenu-popup" : "context-menu-popup");
+  panel.className = isSubmenu && menu.submenuClassName
+    ? `${MENU_PANEL_CLASSES} ${menu.submenuClassName}`
+    : MENU_PANEL_CLASSES;
+
+  const openSubTriggers = new Map();
+
+  for (const item of normalizeMenuItems(items, ctx)) {
     if (item.kind === "separator") {
       const sep = doc.createElement("div");
+      sep.setAttribute("data-orientation", "horizontal");
       sep.setAttribute("role", "separator");
-      sep.className = "csg-ctx-chat-sep h-px my-1 bg-border -mx-1";
+      sep.setAttribute("aria-orientation", "horizontal");
+      sep.className = "h-px my-1 bg-border -mx-1";
       panel.appendChild(sep);
       continue;
     }
     if (item.kind === "label") {
       const lbl = doc.createElement("div");
-      lbl.className = "csg-ctx-chat-label";
+      lbl.className = "px-2 py-1 text-sm text-muted-foreground select-none pointer-events-none";
       if (item.testId) lbl.setAttribute("data-testid", item.testId);
       lbl.textContent = item.label || "";
       panel.appendChild(lbl);
       continue;
     }
-
-    const btn = doc.createElement("button");
-    btn.type = "button";
-    btn.className = "csg-ctx-chat-item agy-overlay-item" + (item.destructive ? " is-destructive text-error" : "");
-    btn.setAttribute(
-      "role",
-      item.kind === "checkbox" ? "menuitemcheckbox" : item.kind === "radio" ? "menuitemradio" : "menuitem"
-    );
-    if (item.testId) btn.setAttribute("data-testid", item.testId);
-    if (item.eventId) btn.setAttribute("data-event-id", String(item.eventId));
-    if (item.disabled) btn.disabled = true;
-
-    if (item.icon) {
-      const ico = doc.createElement("span");
-      ico.className = "csg-ctx-chat-item-icon";
-      ico.setAttribute("data-icon", item.icon);
-      ico.textContent = item.icon;
-      btn.appendChild(ico);
+    if (item.kind === "toggle_row") {
+      const row = doc.createElement("div");
+      row.className = "w-full pr-2 pl-2 py-1 text-left text-compact outline-none transition-colors select-none flex items-center justify-between gap-1.5 rounded-md text-secondary-foreground hover:bg-secondary";
+      if (item.testId) row.setAttribute("data-testid", item.testId);
+      const left = doc.createElement("div");
+      left.className = "flex items-center gap-1.5";
+      const enabled = runtimeState.telemetry.get(ctx.cascadeId || "conv-active") ?? true;
+      left.appendChild(createSvgIcon(doc, enabled ? "visibility" : "visibility_off", 16, "text-secondary-foreground shrink-0"));
+      const lblSpan = doc.createElement("span");
+      lblSpan.textContent = item.label || "";
+      left.appendChild(lblSpan);
+      row.appendChild(left);
+      const sw = doc.createElement("button");
+      sw.type = "button";
+      sw.setAttribute("role", "switch");
+      sw.setAttribute("aria-checked", enabled ? "true" : "false");
+      sw.setAttribute("aria-label", item.label || "Telemetry");
+      sw.setAttribute("data-testid", item.switchTestId || "conversation-telemetry-switch");
+      sw.className = "inline-flex shrink-0 cursor-pointer items-center rounded-full transition-colors";
+      sw.addEventListener("click", (ev) => {
+        if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+        const res = onActivate(item);
+        const next = runtimeState.telemetry.get(ctx.cascadeId || "conv-active") ?? !enabled;
+        sw.setAttribute("aria-checked", next ? "true" : "false");
+        return res;
+      });
+      row.appendChild(sw);
+      panel.appendChild(row);
+      continue;
     }
 
-    const labelSpan = doc.createElement("span");
-    labelSpan.className = "csg-ctx-chat-item-label";
-    labelSpan.textContent = item.label || "";
-    btn.appendChild(labelSpan);
+    const isCheckable = item.kind === "checkbox" || item.kind === "radio";
+    const el = doc.createElement("div");
+    el.setAttribute("role", isCheckable ? "menuitemcheckbox" : "menuitem");
+    el.setAttribute("tabindex", "-1");
+    if (isCheckable) {
+      el.setAttribute("aria-checked", item.checked ? "true" : "false");
+    }
+    if (item.testId) el.setAttribute("data-testid", item.testId);
+    if (item.disabled) {
+      el.setAttribute("data-disabled", "");
+      el.setAttribute("aria-disabled", "true");
+    }
+    const baseCls = item.destructive ? MENU_ITEM_DESTRUCTIVE_CLASSES : MENU_ITEM_CLASSES;
+    el.className = item.kind === "submenu" ? `${baseCls} justify-between` : baseCls;
 
-    if (item.shortcut || item.kind === "submenu") {
-      const trailing = doc.createElement("span");
-      trailing.className = "csg-ctx-chat-item-trailing";
-      trailing.textContent = item.kind === "submenu" ? ">" : item.shortcut;
-      btn.appendChild(trailing);
+    const iconNode = item.icon
+      ? (() => {
+          const ico = doc.createElement("span");
+          ico.className = "shrink-0 flex items-center";
+          ico.appendChild(createSvgIcon(doc, item.icon, 16, item.destructive ? "text-destructive shrink-0" : "text-secondary-foreground shrink-0"));
+          return ico;
+        })()
+      : null;
+
+    const labelSpan = doc.createElement("span");
+    labelSpan.className = "truncate";
+    labelSpan.textContent = item.label || "";
+
+    if (item.kind === "submenu") {
+      const wrap = doc.createElement("div");
+      wrap.className = "flex items-center gap-1.5 min-w-0";
+      if (iconNode) wrap.appendChild(iconNode);
+      wrap.appendChild(labelSpan);
+      el.appendChild(wrap);
+      el.appendChild(createSvgIcon(doc, "chevron_right", 16, "shrink-0 text-muted-foreground ml-auto"));
+    } else {
+      if (iconNode) el.appendChild(iconNode);
+      el.appendChild(labelSpan);
+      if (item.trailing || item.shortcut || item.checked) {
+        const trailingWrap = doc.createElement("span");
+        trailingWrap.className = "ml-auto flex shrink-0 items-center gap-2 pl-4";
+        if (item.trailing) {
+          const tr = doc.createElement("span");
+          tr.className = "text-sm text-muted-foreground tabular-nums";
+          tr.textContent = item.trailing;
+          trailingWrap.appendChild(tr);
+        }
+        if (item.shortcut) {
+          const sc = doc.createElement("span");
+          sc.className = "text-sm text-muted-foreground";
+          sc.textContent = item.shortcut;
+          trailingWrap.appendChild(sc);
+        }
+        if (item.checked) {
+          trailingWrap.appendChild(createSvgIcon(doc, "check", 14, "text-secondary-foreground shrink-0", "menu-item-check"));
+        }
+        el.appendChild(trailingWrap);
+      }
     }
 
     if (item.kind === "submenu" && Array.isArray(item.items)) {
-      btn.setAttribute("aria-haspopup", "menu");
-      const openSub = () => {
+      el.setAttribute("aria-haspopup", "menu");
+      el.setAttribute("aria-expanded", "false");
+      const openSub = (focusFirst = false) => {
         if (activeSubmenu && activeSubmenu.parentNode) {
           activeSubmenu.parentNode.removeChild(activeSubmenu);
         }
-        const sub = buildMenuPanel(doc, item.items, menu, true, onActivate);
-        const rect = typeof btn.getBoundingClientRect === "function"
-          ? btn.getBoundingClientRect()
+        el.setAttribute("aria-expanded", "true");
+        const subPos = doc.createElement("div");
+        subPos.setAttribute("data-open", "");
+        subPos.setAttribute("data-side", "right");
+        subPos.setAttribute("data-align", "start");
+        subPos.setAttribute("data-nested", "");
+        subPos.setAttribute("role", "presentation");
+        subPos.className = "z-[8000]";
+        subPos.style.position = "fixed";
+        const sub = buildMenuPanel(doc, item.items, { ...menu, submenuClassName: item.submenuClassName }, true, onActivate, ctx, el);
+        const rect = typeof el.getBoundingClientRect === "function"
+          ? el.getBoundingClientRect()
           : { right: 872, top: 348 };
         const pos = clampPosition((rect.right || 872) - 4, rect.top || 348, 210, item.items.length * 28 + 8);
-        sub.style.left = pos.x + "px";
-        sub.style.top = pos.y + "px";
-        if (activePortal) activePortal.appendChild(sub);
-        activeSubmenu = sub;
+        subPos.style.left = pos.x + "px";
+        subPos.style.top = pos.y + "px";
+        subPos.appendChild(sub);
+        if (activePortal) activePortal.appendChild(subPos);
+        activeSubmenu = subPos;
+        if (focusFirst) {
+          const subItems = getFocusableMenuItems(sub);
+          if (subItems[0] && typeof subItems[0].focus === "function") subItems[0].focus();
+        }
       };
-      btn.addEventListener("mouseenter", openSub);
-      btn.addEventListener("click", (ev) => {
+      openSubTriggers.set(el, openSub);
+      el.addEventListener("mouseenter", () => openSub(false));
+      el.addEventListener("click", (ev) => {
         if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
-        openSub();
+        openSub(true);
       });
-    } else {
-      btn.addEventListener("click", (ev) => {
+    } else if (!item.disabled) {
+      el.addEventListener("click", (ev) => {
         if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
         const res = onActivate(item);
         closeChatContextMenu();
@@ -1107,8 +1282,50 @@ function buildMenuPanel(doc, items, menu, isSubmenu, onActivate) {
       });
     }
 
-    panel.appendChild(btn);
+    panel.appendChild(el);
   }
+
+  panel.addEventListener("keydown", (ev) => {
+    if (!ev || typeof ev.key !== "string") return;
+    const focusables = getFocusableMenuItems(panel);
+    if (focusables.length === 0) return;
+    const active = doc.activeElement;
+    const idx = focusables.indexOf(active);
+
+    if (ev.key === "ArrowDown") {
+      if (typeof ev.preventDefault === "function") ev.preventDefault();
+      const next = focusables[(idx + 1) % focusables.length];
+      if (next && typeof next.focus === "function") next.focus();
+    } else if (ev.key === "ArrowUp") {
+      if (typeof ev.preventDefault === "function") ev.preventDefault();
+      const prev = focusables[(idx - 1 + focusables.length) % focusables.length];
+      if (prev && typeof prev.focus === "function") prev.focus();
+    } else if (ev.key === "Home") {
+      if (typeof ev.preventDefault === "function") ev.preventDefault();
+      if (typeof focusables[0].focus === "function") focusables[0].focus();
+    } else if (ev.key === "End") {
+      if (typeof ev.preventDefault === "function") ev.preventDefault();
+      const last = focusables[focusables.length - 1];
+      if (last && typeof last.focus === "function") last.focus();
+    } else if (ev.key === "ArrowRight" && active && openSubTriggers.has(active)) {
+      if (typeof ev.preventDefault === "function") ev.preventDefault();
+      openSubTriggers.get(active)(true);
+    } else if (ev.key === "ArrowLeft" && isSubmenu) {
+      if (typeof ev.preventDefault === "function") ev.preventDefault();
+      if (activeSubmenu && activeSubmenu.parentNode) {
+        activeSubmenu.parentNode.removeChild(activeSubmenu);
+      }
+      activeSubmenu = null;
+      if (parentTrigger) {
+        parentTrigger.setAttribute("aria-expanded", "false");
+        if (typeof parentTrigger.focus === "function") parentTrigger.focus();
+      }
+    } else if ((ev.key === "Enter" || ev.key === " ") && active && focusables.includes(active)) {
+      if (typeof ev.preventDefault === "function") ev.preventDefault();
+      if (typeof active.click === "function") active.click();
+    }
+  });
+
   return panel;
 }
 
@@ -1127,25 +1344,33 @@ export function openChatContextMenu(targetOrName, x = 0, y = 0, options = {}) {
   activeTargetEl = options.element || null;
   activeMenu = menu;
 
+  const ctx = { ...extractElementContext(activeTargetEl), ...(options.meta || {}) };
+
   const portal = doc.createElement("div");
-  portal.id = "csg-ctx-chat-portal";
-  portal.className = "csg-ctx-chat-portal";
+  portal.setAttribute("data-open", "");
+  portal.setAttribute("data-side", "bottom");
+  portal.setAttribute("data-align", "start");
+  portal.setAttribute("role", "presentation");
+  portal.className = "z-[8000]";
+  portal.style.position = "fixed";
 
   const panel = buildMenuPanel(doc, menu.items, menu, false, (item) =>
     dispatchChatContextAction(item.eventId, {
       element: activeTargetEl,
       meta: options.meta,
       preserveDom: options.preserveDom,
-    })
+    }),
+    ctx
   );
 
   const pos = clampPosition(x, y, 210, menu.items.length * 28 + 8);
-  panel.style.left = pos.x + "px";
-  panel.style.top = pos.y + "px";
+  portal.style.left = pos.x + "px";
+  portal.style.top = pos.y + "px";
 
   portal.appendChild(panel);
   doc.body.appendChild(portal);
   activePortal = portal;
+  if (typeof panel.focus === "function") panel.focus();
   return { portal, panel, menu };
 }
 

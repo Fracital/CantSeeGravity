@@ -9,7 +9,7 @@
 @property --sidebar-width {
   syntax: '<length>';
   inherits: false;
-  initial-value: 256px;
+  initial-value: 0px;
 }
 
 @property --aux-pane-width {
@@ -157,49 +157,34 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
   border-radius: 9999px;
 }
 
-/* Verbatim Antigravity New Conversation button height and hover-only shortcut hint */
+/* Verbatim Antigravity New Conversation button (.agy-sidebar-raised) and hover-only shortcut hint */
 #new-conversation-button,
 #new-conversation-button.agy-sidebar-raised {
   height: 32px;
   border: 0;
   border-radius: 8px;
-  background: rgb(21, 21, 26);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.067) inset, 0 0 0 1px rgba(255, 255, 255, 0.06) inset, 0 1px 2px rgba(0, 0, 0, 0.3);
-  color: var(--agy-theme-link, #ea7873);
+  background-color: var(--onyx-raised, #15151A);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.065), inset 0 0 0 1px rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.3);
+  color: var(--foreground);
 }
 
 #new-conversation-button:hover,
 #new-conversation-button.agy-sidebar-raised:hover {
   border: 0;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--agy-theme-fg, var(--foreground, #fbf3e4));
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.14) inset, 0 0 0 1px rgba(255, 255, 255, 0.14) inset, 0 1px 2px rgba(0, 0, 0, 0.35);
-}
-
-#new-conversation-button:hover > span.truncate,
-#new-conversation-button:focus-visible > span.truncate {
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.09), inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 1px 3px rgb(0 0 0 / 0.4);
 }
 
 #new-conversation-button [data-testid="new-conversation-shortcut"] {
   opacity: 0;
   pointer-events: none;
   transition: opacity 120ms ease;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--agy-theme-fg, var(--foreground, #fbf3e4));
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 9999px;
-  padding: 1px 7px;
-  font-size: 11px;
-  line-height: 16px;
 }
 
 #new-conversation-button:hover [data-testid="new-conversation-shortcut"],
 #new-conversation-button:focus-visible [data-testid="new-conversation-shortcut"],
 body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation-shortcut"] {
-  display: inline-flex !important;
-  opacity: 1 !important;
+  display: inline-flex;
+  opacity: 1;
 }
 
 #csg-projects-list,
@@ -213,10 +198,10 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
 /* Projects and Conversations share one unified vertical scroll container (#conversation-list-sidebar) */
 #csg-projects-list,
 [data-testid="sidebar-projects-rows"] {
-  overflow: visible !important;
-  max-height: none !important;
-  height: auto !important;
-  flex: 0 0 auto !important;
+  overflow: visible;
+  max-height: none;
+  height: auto;
+  flex: 0 0 auto;
 }
 
 /* Active state for selected sidebar row (base row/hover/actions/status come verbatim from compiled_tailwind.css + live.css:4084-4115) */
@@ -241,7 +226,7 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
   font-size: 12px;
   font-weight: 450;
   line-height: 16px;
-  color: var(--agy-theme-fg-muted, #cbc9bb);
+  color: var(--agy-theme-fg-muted, var(--muted-foreground));
 }
 
 [data-testid="projects-section-header"] h2 button,
@@ -262,8 +247,8 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
 #conversations-section-header:hover button,
 #conversations-section-header button:hover,
 #conversations-section-header button[data-agy-hover="1"] {
-  background-color: var(--agy-theme-hover-bg, var(--agy-theme-hover, rgba(255, 255, 255, 0.08))) !important;
-  color: var(--agy-theme-fg, #fbf3e4) !important;
+  background-color: var(--agy-theme-hover-bg, var(--agy-theme-hover, var(--sidebar-muted)));
+  color: var(--agy-theme-fg, var(--foreground));
 }
 
 #csg-projects-list .agy-sidebar-row,
@@ -273,7 +258,7 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
   font-size: 14px;
   line-height: 20px;
   font-weight: 350;
-  color: var(--agy-theme-fg, #fbf3e4);
+  color: var(--agy-theme-fg, var(--foreground));
 }
 
 #csg-conversations-list .agy-sidebar-row,
@@ -283,14 +268,14 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
   font-size: 14px;
   line-height: 20px;
   font-weight: 350;
-  color: var(--agy-theme-fg, #fbf3e4);
+  color: var(--agy-theme-fg, var(--foreground));
 }
 
 #csg-conversations-list .agy-row-status,
 [data-testid="sidebar-conversations-rows"] .agy-row-status,
 #csg-conversations-list .agy-row-status span,
 [data-testid="sidebar-conversations-rows"] .agy-row-status span {
-  color: var(--agy-theme-fg-muted, #cbc9bb);
+  color: var(--agy-theme-fg-muted, var(--muted-foreground));
 }
 
 #csg-projects-list .agy-sidebar-row > div:first-of-type svg,
@@ -328,8 +313,11 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
   height: 24px;
   min-width: 24px;
   padding: 0;
-  border-radius: 9999px;
+  border-radius: 6px;
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .agy-row-actions .agy-row-action-btn svg {
@@ -342,46 +330,45 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
 
 #csg-projects-list .agy-sidebar-row:hover,
 [data-testid="sidebar-projects-rows"] .agy-sidebar-row:hover {
-  background-color: color-mix(in srgb, var(--accent, #37241e) 75%, transparent);
-  --row-bg: color-mix(in srgb, var(--accent, #37241e) 75%, transparent);
+  background-color: var(--sidebar-muted);
+  --row-bg: var(--sidebar-muted);
 }
 
 #csg-projects-list .agy-row-action-btn[data-action="project-new-conv"],
 [data-testid="sidebar-projects-rows"] .agy-row-action-btn[data-action="project-new-conv"] {
-  color: var(--agy-theme-link, #ea7873);
+  color: var(--agy-theme-link, var(--primary));
 }
 
 #csg-projects-list .agy-row-action-btn[data-action="project-new-conv"]:hover,
 [data-testid="sidebar-projects-rows"] .agy-row-action-btn[data-action="project-new-conv"]:hover {
-  background-color: color-mix(in srgb, var(--agy-theme-link, #ea7873) 14%, transparent);
-  color: var(--agy-theme-link, #ea7873);
+  background-color: color-mix(in srgb, var(--agy-theme-link, var(--primary)) 14%, transparent);
+  color: var(--agy-theme-link, var(--primary));
 }
 
 #plugins-button {
-  color: var(--agy-theme-link, #ea7873);
+  color: var(--agy-theme-link, var(--primary));
 }
 
 html.agy-custom-theme-active #sidebar-pane {
-  background-color: var(--agy-theme-sidebar, #0b1d15);
-  border-right: 0 !important;
-  color: #fbf3e4;
+  background-color: var(--agy-theme-sidebar, var(--sidebar));
+  border-right: 0;
+  color: var(--agy-theme-fg, var(--foreground));
 }
 
 html.agy-custom-theme-active [data-testid="pinned-section-header"],
 html.agy-custom-theme-active [data-testid="conversation-row-sidebar"] {
-  color: #fbf3e4;
+  color: var(--agy-theme-fg, var(--foreground));
 }
 
 html.agy-custom-theme-active [data-testid="sidebar-add-project-button"] svg,
 html.agy-custom-theme-active [data-testid="customize-sidebar-button"] svg {
-  color: #cbc9bb;
+  color: var(--agy-theme-fg-muted, var(--muted-foreground));
 }
 
 /* Verbatim live.css:2252-2258 frosted glass on sidebar pane and popovers in glass mode */
 html.agy-bg-active.agy-bg-glass #sidebar-pane {
-  background-color: color-mix(in srgb, var(--agy-theme-sidebar, #0b1d15) 68%, transparent) !important;
-  backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px)) saturate(1.25) !important;
-  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px)) saturate(1.25) !important;
+  backdrop-filter: blur(min(var(--agy-panel-blur, 8px), 12px)) !important;
+  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 8px), 12px)) !important;
   isolation: isolate;
 }
 
@@ -393,31 +380,27 @@ html.agy-bg-active.agy-bg-glass #agy-account-menu {
 }
 
 html.agy-custom-theme-active #sidebar-footer {
-  background: linear-gradient(to bottom, #181f17, #1c1f18);
   flex-shrink: 0;
-}
-
-html.agy-custom-theme-active a#new-conversation-button,
-html.agy-custom-theme-active a#plugins-button {
-  color: var(--agy-theme-link, #ea7873) !important;
 }
 
 .group\/section-header h2 button[aria-expanded="false"] svg {
   transform: rotate(-90deg);
 }
 
-[data-testid="customize-sidebar-button"] svg {
-  transform: none !important;
+#sidebar-pane [data-testid="customize-sidebar-button"] svg {
+  transform: none;
 }
 
 [data-sidebar-modifier-held="true"] .agy-row-shortcut-badge {
   opacity: 1;
 }
 
-[data-sidebar-modifier-held="true"] .agy-row-actions,
-[data-sidebar-modifier-held="true"] .agy-row-status {
-  opacity: 0 !important;
-  pointer-events: none !important;
+#sidebar-pane[data-sidebar-modifier-held="true"] .agy-sidebar-row .agy-row-actions,
+#sidebar-pane[data-sidebar-modifier-held="true"] .agy-sidebar-row .agy-row-status,
+[data-sidebar-modifier-held="true"] .agy-sidebar-row .agy-row-actions,
+[data-sidebar-modifier-held="true"] .agy-sidebar-row .agy-row-status {
+  opacity: 0;
+  pointer-events: none;
 }
 
 body[data-sidebar-resizing="true"] [data-testid="sidebar-sash"] .bg-border {
@@ -493,7 +476,7 @@ body[data-aux-open="true"] .csg-aux-panel {
 }
 
 .csg-hidden {
-  display: none !important;
+  display: none;
 }
 
 /* Sidebar profile bar and account menu positioning (base rules come verbatim from live.css:3980-4160) */

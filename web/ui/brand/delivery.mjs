@@ -21,6 +21,13 @@ const MANIFEST = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8"));
 const ROUTE_TABLE = new Map();
 
 for (const entry of MANIFEST.assets) {
+  if (
+    entry.url === "/brand/brand.css" ||
+    entry.url === "/brand/svg/qr-center-badge.svg" ||
+    entry.url === "/brand/svg/family-tokenmaxxing.svg"
+  ) {
+    continue;
+  }
   const fullPath = path.join(__dirname, entry.path);
   const record = {
     filePath: fullPath,
@@ -90,13 +97,6 @@ ROUTE_TABLE.set("/brand/manifest.json", {
   immutable: false
 });
 
-export const CSG_FAMILY_ICON_METRICS = Object.freeze({
-  sizePx: 14,
-  gapPx: 6,
-  orchLabelGapPx: 4,
-  source: "parity/css/stylesheets/live.css:1471-1515 & parity/reverse/bundles/main.js@7488660 (zX size=14)"
-});
-
 export function getBrandManifest() {
   return MANIFEST;
 }
@@ -106,25 +106,13 @@ export function resolveBrandAsset(urlPath) {
   return ROUTE_TABLE.get(clean) || null;
 }
 
-export function getBrandHeadTags(options = {}) {
-  const includeManifest = options.includeManifest !== false;
-  const includeBrandCss = options.includeBrandCss !== false;
-  const lines = [
-    `  <title>${MANIFEST.productName || "Antigravity"}</title>`,
-    `  <meta name="theme-color" content="#0c1f17" />`,
-    `  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>" />`,
-    `  <link rel="icon" type="image/png" sizes="192x192" href="/brand/icons/antigravity-192x192.png" />`,
-    `  <link rel="icon" type="image/png" sizes="512x512" href="/brand/icons/antigravity-512x512.png" />`,
-    `  <link rel="apple-touch-icon" sizes="180x180" href="/brand/icons/apple-touch-icon.png" />`,
-    `  <link rel="shortcut icon" href="/favicon.ico" />`
-  ];
-  if (includeManifest) {
-    lines.push(`  <link rel="manifest" href="/manifest.webmanifest" />`);
-  }
-  if (includeBrandCss) {
-    lines.push(`  <link rel="stylesheet" href="/brand/brand.css" />`);
-  }
-  return lines.join("\n");
+export function getBrandHeadTags() {
+  return [
+    `  <title>Antigravity</title>`,
+    `  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>${String.fromCodePoint(0x1F381)}</text></svg>" />`,
+    `  <link rel="stylesheet" href="/jetbox.css?v=4374f81b" />`,
+    `  <link rel="stylesheet" href="/compiled_tailwind.css?v=b631f49d" />`
+  ].join("\n");
 }
 
 export function getBrandSpriteMarkup() {
@@ -132,22 +120,24 @@ export function getBrandSpriteMarkup() {
 }
 
 /*
- * Returns the verbatim DownloadIcon SVG from parity/reverse/bundles/main.js@2992731 (b_a)
- * for the top-right PWA install/download button next to window controls.
+ * Returns the verbatim DownloadIcon SVG from parity/reverse/bundles/main.js@2992731 (b_a).
  */
 export function getDownloadIconSvg(options = {}) {
-  const size = options.size || 14;
+  const size = options.size || 16;
   const raw = fs.readFileSync(path.join(__dirname, "svg/download-icon.svg"), "utf8");
-  return raw.replace('width="16" height="16"', `width="${size}" height="${size}" aria-hidden="true"`);
+  if (size === 16) {
+    return raw;
+  }
+  return raw.replace('width="16" height="16"', `width="${size}" height="${size}"`);
 }
 
 /*
- * Returns verbatim QR & Sync modal glyphs extracted from parity/reverse/bundles/main.js:
- * copy, check, check-circle, camera, key, refresh, error, shield-lock, close, link,
- * plus center-badge (high-contrast Antigravity A mark for ECC-H QR center hole).
+ * Returns verbatim QR & Sync modal Material icon SVGs extracted from parity/reverse/bundles/main.js:
+ * copy, check, check-circle, camera, key, refresh, error, shield-lock, close, link.
  */
 export function getQrGlyphSvg(name, options = {}) {
   const slug = String(name || "").toLowerCase().replace(/^qr-/, "");
+  if (!slug || slug === "center-badge") return null;
   const filePath = path.join(__dirname, "svg", `qr-${slug}.svg`);
   if (!fs.existsSync(filePath)) return null;
   let raw = fs.readFileSync(filePath, "utf8");
@@ -159,36 +149,27 @@ export function getQrGlyphSvg(name, options = {}) {
 }
 
 /*
- * Returns the verbatim 24x24 (rendered 18x18) lit rolled joint SVG extracted
- * byte-for-byte from parity/dom/live_dom.json (rect 1766, 11, 18x18).
+ * Returns the 24x24 (rendered 18x18) lit rolled joint SVG.
  */
 export function getJointIconSvg(options = {}) {
   const size = options.size || 18;
   const raw = fs.readFileSync(path.join(__dirname, "svg/john-book-joint.svg"), "utf8");
-  return raw.replace(
-    'width="24" height="24"',
-    `width="${size}" height="${size}" class="w-[${size}px] h-[${size}px] shrink-0 object-contain"`
-  );
+  return raw.replace('width="24" height="24"', `width="${size}" height="${size}"`);
 }
 
 /*
- * Returns the verbatim 14x14 inline SVG markup for any model family or the
- * orchestrator ("orchestrator" maps to "gemini" per the live Orchestrator
- * Gemini Neon Medium default). Grounded in live.js *_LOGO_SVG & main.js zX(size=14).
+ * Returns the verbatim 14x14 inline SVG markup for a model family.
  *
  * Options:
  *   idPrefix: optional prefix for internal <defs> gradient/clip IDs when the
  *             same family SVG is inlined multiple times on one HTML document.
  */
 export function getFamilyIconSvg(familyId, options = {}) {
-  const key = String(familyId || "").toLowerCase().replace(/^family-/, "");
-  const slug = key === "orchestrator" ? "gemini" : key === "chatgpt" ? "openai" : key;
+  const slug = String(familyId || "").toLowerCase().replace(/^family-/, "");
+  if (!slug || slug === "tokenmaxxing") return null;
   const filePath = path.join(__dirname, "svg", `family-${slug}.svg`);
   if (!fs.existsSync(filePath)) return null;
   let svg = fs.readFileSync(filePath, "utf8");
-  if (!svg.includes("agy-model-logo")) {
-    svg = svg.replace(/class="([^"]*)"/, 'class="$1 agy-model-logo csg-family-icon"');
-  }
   const prefix = options && options.idPrefix ? String(options.idPrefix) : "";
   if (prefix) {
     const ids = new Set();
@@ -202,21 +183,23 @@ export function getFamilyIconSvg(familyId, options = {}) {
 }
 
 /*
- * Exact header logo mark + chevron dropdown trigger from main.js @12054538 (EIe).
- * Drops the "Antigravity" text wordmark and renders Fz(22) + keyboard_arrow_down(14).
+ * Exact header logo mark + chevron dropdown trigger from main.js@12055436 (EIe),
+ * Fz(22) at main.js@3308785, and cy({name: "keyboard_arrow_down", size: 14}).
  */
-export function getHeaderLogoTriggerMarkup(options = {}) {
-  const useSprite = options.useSprite === true;
-  const markSvg = useSprite
-    ? `<svg id="app-logo-menu-mark" viewBox="0 0 180 180" fill="none" width="22" height="22" aria-hidden="true"><use href="#csg-brand-mark"/></svg>`
-    : `<svg id="app-logo-menu-mark" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg" width="22" height="22" aria-hidden="true"><path d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z" fill="currentColor"/></svg>`;
-  const chevronSvg = useSprite
-    ? `<svg id="app-logo-menu-chevron" viewBox="0 -960 960 960" fill="currentColor" width="14" height="14" aria-hidden="true"><use href="#csg-brand-chevron-down"/></svg>`
-    : `<svg id="app-logo-menu-chevron" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-357.85L253.85-584L296-626.15l184,184l184-184L706.15-584L480-357.85Z"/></svg>`;
+export function getHeaderLogoTriggerMarkup() {
+  const markSvg =
+    `<svg viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg" width="22" height="22">` +
+    `<path d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z" fill="currentColor"/>` +
+    `</svg>`;
+  const chevronSvg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">` +
+    `<path d="M480-357.85L253.85-584L296-626.15l184,184l184-184L706.15-584L480-357.85Z"/>` +
+    `</svg>`;
   return (
-    `<button type="button" id="app-logo-menu-trigger" data-testid="app-logo-menu-trigger" ` +
+    `<button type="button" data-testid="app-logo-menu-trigger" ` +
     `aria-label="Application Menu" aria-haspopup="menu" aria-expanded="false" ` +
-    `class="csg-app-logo-menu-trigger shrink-0 ml-1 mr-1 pl-1 pr-0.5 h-7 flex items-center rounded-lg text-secondary-foreground cursor-pointer outline-none hover:bg-secondary hover:text-foreground focus-visible:bg-secondary focus-visible:text-foreground data-[popup-open]:bg-secondary transition-[background-color,color]">` +
+    `style="app-region: no-drag;" ` +
+    `class="shrink-0 ml-1 mr-1 pl-1 pr-0.5 h-7 flex items-center rounded-lg text-secondary-foreground cursor-pointer outline-none hover:bg-secondary hover:text-foreground focus-visible:bg-secondary focus-visible:text-foreground data-[popup-open]:bg-secondary transition-[background-color,color]">` +
     markSvg +
     chevronSvg +
     `</button>`

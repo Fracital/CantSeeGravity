@@ -54,8 +54,9 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.hidden {
-  display: none !important;
+.hidden,
+[hidden] {
+  display: none;
 }
 
 .agy-accounts-root {
@@ -84,7 +85,7 @@ body {
   flex-direction: row;
   background: var(--background);
   border: 1px solid var(--glass-border, var(--card-border));
-  border-radius: 24px;
+  border-radius: 16px;
   overflow: hidden;
   box-shadow: 0 24px 64px rgb(0 0 0 / 0.65);
 }
@@ -100,11 +101,11 @@ body {
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
   color: var(--muted-foreground);
   cursor: pointer;
-  z-index: 5;
+  z-index: 30;
   transition: background 120ms var(--ease-cubic-out), color 120ms var(--ease-cubic-out);
 }
 
@@ -131,7 +132,7 @@ body {
 
 .agy-search-input {
   width: 206px;
-  height: 30px;
+  height: 32px;
   padding: 0 10px;
   border-radius: 8px;
   border: 1px solid var(--border);
@@ -154,7 +155,8 @@ body {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
+  padding-bottom: 12px;
 }
 
 .agy-nav-group-label {
@@ -1050,7 +1052,7 @@ body {
 }
 
 .agy-usage-ring-green { stroke: #22c55e; }
-.agy-usage-ring-yellow { stroke: #eab308; }
+.agy-usage-ring-yellow { stroke: var(--warning, #f3c949); }
 .agy-usage-ring-red { stroke: #ef4444; }
 .agy-usage-ring-muted { stroke: currentColor; }
 .agy-usage-pct-warn { color: #f3c949; font-weight: 500; }

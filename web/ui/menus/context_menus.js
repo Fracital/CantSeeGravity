@@ -73,7 +73,7 @@ export const CONVERSATION_CONTEXT_MENU = Object.freeze({
     { id: "conv_sep_2", kind: "separator" },
     { id: "conv_stop", testid: "conversation-stop-menu-item", kind: "action", label: "Stop", iconId: "stop_circle", action: "conv:stop", eventId: 1399 },
     { id: "conv_archive", testid: "conversation-archive-menu-item", kind: "action", label: "Archive", iconId: "archive", action: "conv:archive", eventId: 1397 },
-    { id: "conv_delete", testid: "conversation-delete-menu-item", kind: "action", label: "Delete", iconId: "trash", destructive: true, action: "conv:delete", eventId: 1398 }
+    { id: "conv_delete", testid: "conversation-delete-menu-item", kind: "action", label: "Delete", iconId: "trash", action: "conv:delete", eventId: 1398 }
   ])
 });
 
@@ -124,7 +124,7 @@ export const TABSTRIP_CONTEXT_MENU = Object.freeze({
     { id: "tab_sep_2", kind: "separator" },
     { id: "tab_folder_groups", kind: "action", label: "Folder Groups", iconId: "folder", hasSubmenu: true, submenuId: "tabstrip_folder_groups_submenu", action: "tab:folder_groups", eventId: 1557 },
     { id: "tab_sep_3", kind: "separator" },
-    { id: "tab_delete", testid: "conversation-delete-menu-item", kind: "action", label: "Delete", iconId: "trash", destructive: true, action: "tab:delete", eventId: 1558 }
+    { id: "tab_delete", testid: "conversation-delete-menu-item", kind: "action", label: "Delete", iconId: "trash", action: "tab:delete", eventId: 1558 }
   ])
 });
 

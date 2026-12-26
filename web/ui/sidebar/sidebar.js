@@ -1282,18 +1282,6 @@ if (typeof document !== "undefined") {
     if ((shellConvList || shellProjList) && document.body.dataset.csgSidebarHydrated !== "1") {
       document.body.dataset.csgSidebarHydrated = "1";
       bindCtrlHeldShortcutReveal();
-      if (shellProjList) {
-        shellProjList.style.setProperty("overflow", "visible", "important");
-        shellProjList.style.setProperty("max-height", "none", "important");
-        shellProjList.style.setProperty("height", "auto", "important");
-        shellProjList.style.setProperty("flex", "0 0 auto", "important");
-        const projWrap = shellProjList.parentElement;
-        if (projWrap && projWrap.id !== "conversation-list-sidebar") {
-          projWrap.style.setProperty("overflow", "visible", "important");
-          projWrap.style.setProperty("max-height", "none", "important");
-          projWrap.style.setProperty("flex", "0 0 auto", "important");
-        }
-      }
 
       const formatRelativeAge = (raw) => {
         if (raw === null || raw === undefined || raw === "") return "";
@@ -1515,28 +1503,12 @@ if (typeof document !== "undefined") {
         const btn = document.querySelector(`[data-sidebar-section-toggle="${sectionKey}"]`);
         if (!btn || btn.dataset.csgToggleBound === "1") return;
         btn.dataset.csgToggleBound = "1";
-        btn.classList.add("rounded-[6px]", "px-1.5", "-ml-1.5", "transition-colors");
-        const resolveHoverBg = () => {
-          const rootStyle = getComputedStyle(document.documentElement);
-          const candidates = [
-            rootStyle.getPropertyValue("--agy-theme-hover-bg"),
-            rootStyle.getPropertyValue("--agy-theme-hover"),
-          ];
-          for (const raw of candidates) {
-            const val = String(raw || "").trim();
-            if (val && val !== "transparent" && val !== "rgba(0, 0, 0, 0)") return val;
-          }
-          return "rgba(255, 255, 255, 0.08)";
-        };
+        btn.classList.add("rounded-[6px]", "px-1.5", "-ml-1.5", "transition-colors", "hover:bg-sidebar-muted", "hover:text-foreground");
         const applyHover = (on) => {
           if (on) {
             btn.setAttribute("data-agy-hover", "1");
-            btn.style.setProperty("background-color", resolveHoverBg(), "important");
-            btn.style.setProperty("color", "var(--agy-theme-fg, #fbf3e4)", "important");
           } else {
             btn.removeAttribute("data-agy-hover");
-            btn.style.removeProperty("background-color");
-            btn.style.removeProperty("color");
           }
         };
         btn.addEventListener("mouseenter", () => applyHover(true));
@@ -1582,7 +1554,7 @@ if (typeof document !== "undefined") {
         }
         const addProjBtn = scrollHost.querySelector('[data-testid="sidebar-add-project-button"]');
         if (addProjBtn) {
-          addProjBtn.style.setProperty("color", "var(--agy-theme-fg-muted, #cbc9bb)", "important");
+          addProjBtn.classList.add("text-muted-foreground");
           addProjBtn.style.fontSize = "14px";
           addProjBtn.style.lineHeight = "20px";
           addProjBtn.style.fontWeight = "450";
@@ -1599,7 +1571,6 @@ if (typeof document !== "undefined") {
           if (!customBtn.hasAttribute("data-testid")) {
             customBtn.setAttribute("data-testid", "customize-sidebar-button");
             customBtn.className = AGY_ICON_BTN_SM;
-            customBtn.style.setProperty("color", "var(--agy-theme-fg-muted, #cbc9bb)", "important");
           }
         }
         /* Ensure a visible Customize Sidebar trigger exists in Projects header actions and opens the popover */
@@ -1610,7 +1581,6 @@ if (typeof document !== "undefined") {
             visibleCustomBtn = document.createElement("button");
             visibleCustomBtn.type = "button";
             visibleCustomBtn.className = AGY_ICON_BTN_SM;
-            visibleCustomBtn.style.setProperty("color", "var(--agy-theme-fg-muted, #cbc9bb)", "important");
             visibleCustomBtn.style.fontSize = "14px";
             visibleCustomBtn.style.lineHeight = "20px";
             visibleCustomBtn.style.fontWeight = "450";
@@ -1775,68 +1745,6 @@ if (typeof document !== "undefined") {
           rowEl.style.lineHeight = "20px";
           rowEl.style.fontWeight = "350";
         });
-        if (!document.querySelector('style[data-csg-sidebar-row-actions-style="1"]')) {
-          const st = document.createElement("style");
-          st.setAttribute("data-csg-sidebar-row-actions-style", "1");
-          st.textContent = [
-            "#projects-section-header, #conversations-section-header, #projects-section-header button, #conversations-section-header button {",
-            "  font-size: 12px !important; font-weight: 450 !important; line-height: 16px !important;",
-            "}",
-            "[data-testid=\"customize-sidebar-button\"] svg {",
-            "  transform: none !important;",
-            "}",
-            "#projects-section-header:hover button, #projects-section-header button:hover, #projects-section-header button[data-agy-hover=\"1\"],",
-            "#conversations-section-header:hover button, #conversations-section-header button:hover, #conversations-section-header button[data-agy-hover=\"1\"] {",
-            "  background-color: var(--agy-theme-hover-bg, var(--agy-theme-hover, rgba(255, 255, 255, 0.08))) !important;",
-            "  color: var(--agy-theme-fg, #fbf3e4) !important;",
-            "}",
-            "#new-conversation-button [data-testid=\"new-conversation-shortcut\"] {",
-            "  opacity: 0; pointer-events: none; transition: opacity 120ms ease;",
-            "}",
-            "#new-conversation-button:hover [data-testid=\"new-conversation-shortcut\"],",
-            "#new-conversation-button:focus-visible [data-testid=\"new-conversation-shortcut\"],",
-            "body[data-ctrl-held=\"1\"] #new-conversation-button [data-testid=\"new-conversation-shortcut\"] {",
-            "  display: inline-flex !important; opacity: 1 !important;",
-            "}",
-            "#csg-projects-list, [data-testid=\"sidebar-projects-rows\"] {",
-            "  overflow: visible !important; max-height: none !important; height: auto !important; flex: 0 0 auto !important;",
-            "}",
-            "#csg-projects-list .agy-sidebar-row .agy-row-actions, #csg-conversations-list .agy-sidebar-row .agy-row-actions {",
-            "  transition: opacity 140ms ease !important; opacity: 0; pointer-events: none;",
-            "}",
-            "#csg-projects-list .agy-sidebar-row:hover .agy-row-actions, #csg-projects-list .agy-sidebar-row:focus-within .agy-row-actions,",
-            "#csg-conversations-list .agy-sidebar-row:hover .agy-row-actions, #csg-conversations-list .agy-sidebar-row:focus-within .agy-row-actions {",
-            "  opacity: 1 !important; pointer-events: auto !important;",
-            "}",
-            "#csg-projects-list .agy-sidebar-row .agy-row-status, #csg-conversations-list .agy-sidebar-row .agy-row-status {",
-            "  transition: opacity 140ms ease !important; opacity: 1;",
-            "}",
-            "#csg-projects-list .agy-sidebar-row:hover .agy-row-status, #csg-projects-list .agy-sidebar-row:focus-within .agy-row-status,",
-            "#csg-conversations-list .agy-sidebar-row:hover .agy-row-status, #csg-conversations-list .agy-sidebar-row:focus-within .agy-row-status {",
-            "  opacity: 0 !important;",
-            "}",
-            "#csg-projects-list .agy-row-actions .agy-row-action-btn, #csg-conversations-list .agy-row-actions .agy-row-action-btn {",
-            "  width: 24px !important; height: 24px !important; min-width: 24px !important;",
-            "  padding: 0 !important; border-radius: 9999px !important; flex-shrink: 0 !important;",
-            "  display: inline-flex !important; align-items: center !important; justify-content: center !important;",
-            "}",
-            "#csg-projects-list .agy-row-actions .agy-row-action-btn svg, #csg-conversations-list .agy-row-actions .agy-row-action-btn svg {",
-            "  width: 16px !important; height: 16px !important; min-width: 16px !important; flex-shrink: 0 !important; opacity: 1 !important;",
-            "}",
-            "#csg-projects-list .agy-sidebar-row:hover {",
-            "  background-color: color-mix(in srgb, var(--accent, #37241e) 75%, transparent) !important;",
-            "  --row-bg: color-mix(in srgb, var(--accent, #37241e) 75%, transparent) !important;",
-            "}",
-            "#csg-projects-list .agy-row-action-btn[data-action=\"project-new-conv\"] {",
-            "  color: var(--agy-theme-link, #ea7873) !important;",
-            "}",
-            "#csg-projects-list .agy-row-action-btn[data-action=\"project-new-conv\"]:hover {",
-            "  background-color: color-mix(in srgb, var(--agy-theme-link, #ea7873) 14%, transparent) !important;",
-            "  color: var(--agy-theme-link, #ea7873) !important;",
-            "}",
-          ].join("\n");
-          document.head.appendChild(st);
-        }
       };
       hydrateShellSidebarAnchors();
 

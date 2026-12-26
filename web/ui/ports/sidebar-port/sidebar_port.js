@@ -36,9 +36,38 @@ import {
 const SVG_NS = "http://www.w3.org/2000/svg";
 const SIDEBAR_ORDER_KEY = "agy.sidebar.order.v1";
 
+const EXTRA_GLYPHS = [
+  {
+    name: "dock_to_right",
+    viewBox: "0 -960 960 960",
+    width: 18,
+    height: 18,
+    d: "M212.31-140q-29.92,0-51.11-21.19T140-212.31V-747.69q0-29.92 21.19-51.11T212.31-820H747.69q29.92,0 51.11,21.19T820-747.69v535.38q0,29.92-21.19,51.11T747.69-140H212.31ZM320-200V-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85H320Zm60,0H747.69q4.62,0 8.46-3.85t3.85-8.46V-747.69q0-4.62-3.85-8.46T747.69-760H380v560Zm-60,0H212.31q-4.62,0-8.46,0T200-200t3.85,0t8.46,0H320Z"
+  },
+  {
+    name: "dock_to_left_fill",
+    viewBox: "0 -960 960 960",
+    width: 18,
+    height: 18,
+    d: "M212.31-140q-29.92,0-51.11-21.19T140-212.31V-747.69q0-29.92 21.19-51.11T212.31-820H747.69q29.92,0 51.11,21.19T820-747.69v535.38q0,29.92-21.19,51.11T747.69-140H212.31ZM580-200V-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85H580Z"
+  }
+];
+
 const GLYPH_BY_NAME = Object.freeze(
-  Object.fromEntries(SIDEBAR_PORT_GLYPHS.map((g) => [g.name, g]))
+  Object.fromEntries([...SIDEBAR_PORT_GLYPHS, ...EXTRA_GLYPHS].map((g) => [g.name, g]))
 );
+
+const SECTION_CHEVRON_CLS =
+  "shrink-0 transition-[opacity,transform] duration-150 opacity-0 group-hover/section-header:opacity-100 group-focus-within/section-header:opacity-100";
+
+const ICON_BTN_SM_CLS =
+  "agy-button agy-button-icon-sm inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-5 w-5 shrink-0 flex items-center justify-center rounded-md hover:bg-sidebar-secondary";
+
+const ICON_BTN_LG_CLS =
+  "agy-button agy-button-icon-lg inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 h-7 w-7 shrink-0 flex items-center justify-center rounded-lg group bg-transparent text-secondary-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary";
+
+const ROW_ACTION_BTN_CLS =
+  "agy-button agy-button-icon inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary focus-visible:text-foreground focus-visible:bg-secondary h-6 w-6 shrink-0 flex items-center justify-center rounded-md";
 
 export const SIDEBAR_PORT_EVENT_IDS = Object.freeze({
   NEW_CONVERSATION: 2901,
@@ -245,7 +274,7 @@ function createSvg(doc, glyphNames, extraClass) {
   svg.setAttribute("width", String(first.width));
   svg.setAttribute("height", String(first.height));
   svg.setAttribute("viewBox", first.viewBox);
-  svg.setAttribute("fill", "currentColor");
+  svg.setAttribute("fill", first.viewBox === "0 0 24 24" ? "none" : "currentColor");
   svg.setAttribute("aria-hidden", "true");
   if (extraClass) svg.setAttribute("class", extraClass);
   for (const name of names) {
@@ -260,11 +289,36 @@ function createSvg(doc, glyphNames, extraClass) {
   return svg;
 }
 
+function wrapIcon18(doc, svg) {
+  const outer = createEl(doc, "span", {
+    class: "relative flex items-center justify-center",
+    style: "width: 18px; height: 18px;"
+  });
+  const inner = createEl(doc, "span", {
+    class: "absolute inset-0 flex items-center justify-center"
+  });
+  inner.appendChild(svg);
+  outer.appendChild(inner);
+  return { outer, inner };
+}
+
+function replaceChildIcon(doc, innerSpan, glyphName) {
+  while (innerSpan.firstChild && typeof innerSpan.removeChild === "function") {
+    innerSpan.removeChild(innerSpan.firstChild);
+  }
+  if (!innerSpan.firstChild && Array.isArray(innerSpan.children)) {
+    innerSpan.children.length = 0;
+  }
+  innerSpan.appendChild(createSvg(doc, glyphName, "pointer-events-none outline-none"));
+}
+
 /* Line-by-line port of c4 (SideBarButton, main.js@11513381) */
 function renderSideBarButton(doc, { tag, testId, href, glyphName, label, shortcut, raised, onClick }) {
+  const baseCls =
+    "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 group/sidebar-button @container/sidebar-button select-none font-normal rounded-lg py-1.5 flex-grow w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden";
   const cls = raised
-    ? "agy-button agy-button-custom inline-flex items-center font-normal rounded-lg py-1.5 flex-grow w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden agy-sidebar-raised bg-background text-foreground shadow-sm ring-1 ring-inset ring-border hover:bg-card"
-    : "agy-button agy-button-custom inline-flex items-center font-normal rounded-lg py-1.5 flex-grow w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted";
+    ? `${baseCls} agy-sidebar-raised bg-background text-foreground shadow-sm ring-1 ring-inset ring-border hover:bg-card`
+    : `${baseCls} bg-transparent text-foreground hover:bg-sidebar-muted`;
   const attrs = { class: cls, "data-testid": testId };
   if (tag === "a") attrs.href = href || "/";
   if (tag === "button") attrs.type = "button";
@@ -282,7 +336,8 @@ function renderSideBarButton(doc, { tag, testId, href, glyphName, label, shortcu
         "kbd",
         {
           "data-testid": "new-conversation-shortcut",
-          class: "agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans ml-auto -mr-0.5 shrink-0 hidden group-hover/sidebar-button:inline-flex"
+          "aria-hidden": "true",
+          class: "agy-sidebar-shortcut-hint agy-shortcut-keycap font-sans ml-auto -mr-0.5 shrink-0 items-center justify-center hidden group-hover/sidebar-button:inline-flex group-focus-visible/sidebar-button:inline-flex"
         },
         shortcut
       )
@@ -300,15 +355,17 @@ function renderConversationRow(doc, row, dispatch) {
     "data-testid": "conversation-row-sidebar",
     "data-cascade-id": row.id,
     "data-pinned": row.section === "pinned" ? "true" : "false",
-    draggable: "true",
-    class: "relative w-full select-none cursor-pointer flex flex-row justify-between rounded-[7px] agy-sidebar-row group px-2 py-1.5 items-center hover:bg-sidebar-muted",
+    "data-subtext": row.subtext || "",
+    "data-selected": row.selected ? "true" : "false",
+    class: "relative w-full select-none [-webkit-touch-callout:none] cursor-pointer flex flex-row justify-between rounded-lg agy-sidebar-row group rounded-[7px] px-2 py-1.5 items-center hover:bg-sidebar-muted hover:![--row-bg:var(--sidebar-muted)]",
     style: "--row-bg: var(--sidebar);"
   });
 
   const link = createEl(doc, "a", {
     href: row.href,
     "aria-label": row.title,
-    class: "agy-button agy-button-custom absolute inset-0 no-underline rounded-lg"
+    draggable: "false",
+    class: "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 absolute inset-0 no-underline focus-visible:![--tw-ring-inset:inset] rounded-lg"
   });
   link.addEventListener("click", (ev) => {
     if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
@@ -323,17 +380,28 @@ function renderConversationRow(doc, row, dispatch) {
   const titleWrap = createEl(doc, "div", {
     class: "relative flex gap-2 grow min-w-0 items-center pointer-events-none"
   });
-  titleWrap.appendChild(
-    createEl(doc, "span", { class: "truncate inline-block text-left w-full" }, row.title)
+  const titleCol = createEl(doc, "div", {
+    class: "flex flex-col items-start min-w-0 transition-opacity w-full text-secondary-foreground group-hover:text-foreground"
+  });
+  const titleInner = createEl(doc, "div", {
+    class: "flex items-center gap-1.5 min-w-0 w-full"
+  });
+  titleInner.appendChild(
+    createEl(doc, "span", { class: "truncate inline-block truncate text-left w-full" }, row.title)
   );
+  titleCol.appendChild(titleInner);
+  titleWrap.appendChild(titleCol);
   rowEl.appendChild(titleWrap);
 
   const rightWrap = createEl(doc, "div", {
     class: "relative flex items-center shrink-0 ml-2 pointer-events-none"
   });
+  const rightInner = createEl(doc, "div", {
+    class: "relative flex items-center min-h-[1lh]"
+  });
 
   const actions = createEl(doc, "div", {
-    class: "agy-row-actions flex items-center justify-end gap-0.5 z-10 absolute top-0 bottom-0 -right-1 pl-6",
+    class: "agy-row-actions flex items-center justify-end gap-0.5 z-10 absolute top-0 bottom-0 -right-1 pl-6 [&>*]:pointer-events-auto can-hover:opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 has-[:focus-visible]:opacity-100",
     style: "background: linear-gradient(to right, transparent 0%, var(--row-bg) 25%);"
   });
 
@@ -341,7 +409,7 @@ function renderConversationRow(doc, row, dispatch) {
     type: "button",
     "data-testid": "conversation-archive-button",
     "aria-label": "Archive conversation",
-    class: "agy-button agy-button-icon h-6 w-6 shrink-0 flex items-center justify-center rounded-md"
+    class: ROW_ACTION_BTN_CLS
   });
   archiveBtn.appendChild(createSvg(doc, "archive"));
   archiveBtn.addEventListener("click", (ev) => {
@@ -359,7 +427,7 @@ function renderConversationRow(doc, row, dispatch) {
     "aria-label": "More options",
     "aria-haspopup": "menu",
     "aria-expanded": "false",
-    class: "agy-button agy-button-icon h-6 w-6 shrink-0 flex items-center justify-center rounded-md"
+    class: ROW_ACTION_BTN_CLS
   });
   kebabBtn.appendChild(createSvg(doc, "more_vert"));
   kebabBtn.addEventListener("click", (ev) => {
@@ -370,10 +438,10 @@ function renderConversationRow(doc, row, dispatch) {
     });
   });
   actions.appendChild(kebabBtn);
-  rightWrap.appendChild(actions);
+  rightInner.appendChild(actions);
 
   const statusWrap = createEl(doc, "div", {
-    class: "agy-row-status items-center gap-1.5 flex"
+    class: "agy-row-status items-center gap-1.5 flex group-hover:opacity-0 group-has-[:focus-visible]:opacity-0 has-[:focus-visible]:opacity-0"
   });
   if (row.status === "spinner") {
     const spinner = createEl(doc, "span", {
@@ -395,6 +463,7 @@ function renderConversationRow(doc, row, dispatch) {
   } else if (row.status === "unread") {
     const dot = createEl(doc, "div", {
       "data-testid": "status-unread-dot",
+      "data-tone": row.tone || "primary",
       class: "relative flex items-center justify-center",
       style: "width: 16px; height: 16px;"
     });
@@ -416,7 +485,8 @@ function renderConversationRow(doc, row, dispatch) {
       )
     );
   }
-  rightWrap.appendChild(statusWrap);
+  rightInner.appendChild(statusWrap);
+  rightWrap.appendChild(rightInner);
   rowEl.appendChild(rightWrap);
   return rowEl;
 }
@@ -460,6 +530,12 @@ export function mountSidebarPort(hostEl, options = {}) {
       state.activeRoute = "/customizations";
     } else if (eventId === SIDEBAR_PORT_EVENT_IDS.PINNED_TOGGLE) {
       state.pinnedCollapsed = !state.pinnedCollapsed;
+      pinnedSectionWrap.setAttribute("data-collapsed", state.pinnedCollapsed ? "true" : "false");
+      pinnedToggle.setAttribute("aria-expanded", state.pinnedCollapsed ? "false" : "true");
+      pinnedChevron.setAttribute(
+        "class",
+        state.pinnedCollapsed ? `${SECTION_CHEVRON_CLS} -rotate-90` : SECTION_CHEVRON_CLS
+      );
       syncNativeSidebarPinnedVisibility(split, state.pinnedCollapsed);
     } else if (eventId === SIDEBAR_PORT_EVENT_IDS.PINNED_ACTIONS) {
       state.pinnedMenuOpen = !state.pinnedMenuOpen;
@@ -470,30 +546,55 @@ export function mountSidebarPort(hostEl, options = {}) {
       state.activeRoute = detail.href || "/c/";
     } else if (eventId === SIDEBAR_PORT_EVENT_IDS.UNREAD_TOGGLE) {
       state.unreadCollapsed = !state.unreadCollapsed;
+      unreadSectionWrap.setAttribute("data-collapsed", state.unreadCollapsed ? "true" : "false");
+      unreadToggle.setAttribute("aria-expanded", state.unreadCollapsed ? "false" : "true");
+      unreadChevron.setAttribute(
+        "class",
+        state.unreadCollapsed ? `${SECTION_CHEVRON_CLS} -rotate-90` : SECTION_CHEVRON_CLS
+      );
     } else if (eventId === SIDEBAR_PORT_EVENT_IDS.CREATE_PROJECT) {
       state.createProjectOpen = !state.createProjectOpen;
     } else if (eventId === SIDEBAR_PORT_EVENT_IDS.SETTINGS_OPEN) {
       state.activeRoute = "/settings";
     } else if (eventId === SIDEBAR_PORT_EVENT_IDS.SASH_RESIZE) {
       state.sidebarWidth = clampSidebarWidth(detail.width);
-      pane.style.width = `${state.sidebarWidth}px`;
+      if (state.sidebarOpen) {
+        pane.style.width = `${state.sidebarWidth}px`;
+      }
     } else if (eventId === SIDEBAR_PORT_EVENT_IDS.SIDEBAR_TOGGLE) {
       state.sidebarOpen = !state.sidebarOpen;
       split.setAttribute("data-sidebar-closed", state.sidebarOpen ? "false" : "true");
       toggleBtn.setAttribute("aria-expanded", state.sidebarOpen ? "true" : "false");
+      pane.style.width = state.sidebarOpen ? `${state.sidebarWidth}px` : "0px";
+      pane.style.display = state.sidebarOpen ? "" : "none";
+      replaceChildIcon(
+        doc,
+        toggleIconInner,
+        state.sidebarOpen ? "dock_to_right_fill" : "dock_to_right"
+      );
     } else if (eventId === SIDEBAR_PORT_EVENT_IDS.SEARCH_CONVERSATIONS) {
       state.searchOpen = !state.searchOpen;
     } else if (eventId === SIDEBAR_PORT_EVENT_IDS.TOGGLE_AUX_SIDEBAR) {
       state.auxSidebarOpen = !state.auxSidebarOpen;
       auxBtn.setAttribute("aria-expanded", state.auxSidebarOpen ? "true" : "false");
+      replaceChildIcon(
+        doc,
+        auxIconInner,
+        state.auxSidebarOpen ? "dock_to_left_fill" : "dock_to_left"
+      );
     }
     onEvent({ surfaceId: SIDEBAR_PORT_SURFACE_ID, eventId, detail, state: { ...state } });
   };
 
   /* 1. Sidebar Pane (main.js@11715300) */
+  if (!state.sidebarOpen) {
+    split.setAttribute("data-sidebar-closed", "true");
+  }
   const pane = createEl(doc, "div", {
     class: "flex",
-    style: `position: relative; width: ${state.sidebarWidth}px;`
+    style: state.sidebarOpen
+      ? `position: relative; width: ${state.sidebarWidth}px;`
+      : "position: relative; width: 0px; display: none;"
   });
   const paneInner = createEl(doc, "div", { class: "h-full w-full" });
   const contentsVars = createEl(doc, "div", {
@@ -564,47 +665,71 @@ export function mountSidebarPort(hostEl, options = {}) {
 
   /* Conversation list scroll region (main.js@10317178) */
   const scrollOuter = createEl(doc, "div", {
+    tabindex: "-1",
     class: "relative flex-1 min-h-0 overflow-y-auto outline-none flex flex-col py-3",
     style: "gap: 14px;"
   });
   const convList = createEl(doc, "div", {
+    tabindex: "-1",
     "data-testid": "conversation-list-sidebar",
-    class: "relative w-full h-full overflow-y-auto overscroll-none px-2"
+    "data-sidebar-scroll-container": "true",
+    class: "relative w-full h-full overflow-y-auto overscroll-none outline-none px-2"
   });
 
   /* Pinned section header (main.js@11568329) */
+  const pinnedSectionWrap = createEl(doc, "div", {
+    "data-testid": "section-header",
+    "data-title": "Pinned",
+    "data-collapsed": "false"
+  });
   const pinnedHeader = createEl(doc, "div", {
     "data-testid": "pinned-section-header",
     class: "group/section-header flex items-center justify-between select-none pl-2 py-1 pr-1 bg-sidebar"
   });
+  const pinnedTitleWrap = createEl(doc, "div", {
+    class: "flex min-w-0 flex-1 items-center gap-1.5"
+  });
+  const pinnedH2 = createEl(doc, "h2", {
+    class: "text-sm select-none m-0 min-w-0 flex items-center text-foreground/50 font-medium"
+  });
   const pinnedToggle = createEl(doc, "button", {
     type: "button",
-    class: "flex min-w-0 items-center border-none bg-transparent p-0 text-left cursor-pointer gap-1.5"
+    "aria-expanded": "true",
+    class: "flex min-w-0 items-center border-none bg-transparent p-0 text-left cursor-pointer font-inherit text-inherit rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring gap-1.5"
   });
   pinnedToggle.appendChild(createEl(doc, "span", { class: "truncate" }, "Pinned"));
-  pinnedToggle.appendChild(createSvg(doc, "keyboard_arrow_down", "shrink-0"));
+  const pinnedChevron = createSvg(doc, "keyboard_arrow_down", SECTION_CHEVRON_CLS);
+  pinnedToggle.appendChild(pinnedChevron);
   pinnedToggle.addEventListener("click", () =>
     dispatch(SIDEBAR_PORT_EVENT_IDS.PINNED_TOGGLE, { action: "sidebar:section.toggle.pinned" })
   );
-  pinnedHeader.appendChild(pinnedToggle);
+  pinnedH2.appendChild(pinnedToggle);
+  pinnedTitleWrap.appendChild(pinnedH2);
+  pinnedHeader.appendChild(pinnedTitleWrap);
 
-  const pinnedActionsWrap = createEl(doc, "div", { class: "flex items-center justify-end shrink-0 gap-1" });
+  const pinnedActionsWrap = createEl(doc, "div", {
+    class: "flex items-center justify-end shrink-0 gap-1 -my-1"
+  });
+  const pinnedActionsHover = createEl(doc, "span", {
+    class: "flex items-center gap-1 opacity-0 group-hover/section-header:opacity-100 group-focus-within/section-header:opacity-100"
+  });
   const pinnedActionsBtn = createEl(doc, "button", {
     type: "button",
     "aria-label": "Pinned Actions",
-    class: "agy-button agy-button-icon-sm h-5 w-5 shrink-0 flex items-center justify-center rounded-md hover:bg-sidebar-secondary"
+    class: ICON_BTN_SM_CLS
   });
   pinnedActionsBtn.appendChild(createSvg(doc, "more_vert"));
   pinnedActionsBtn.addEventListener("click", () =>
     dispatch(SIDEBAR_PORT_EVENT_IDS.PINNED_ACTIONS, { action: "sidebar:pinned.actions" })
   );
-  pinnedActionsWrap.appendChild(pinnedActionsBtn);
+  pinnedActionsHover.appendChild(pinnedActionsBtn);
+  pinnedActionsWrap.appendChild(pinnedActionsHover);
 
   const customizeBtn = createEl(doc, "button", {
     type: "button",
     "data-testid": "customize-sidebar-button",
     "aria-label": "Customize Sidebar",
-    class: "agy-button agy-button-icon-sm h-5 w-5 shrink-0 flex items-center justify-center rounded-md hover:bg-sidebar-secondary"
+    class: ICON_BTN_SM_CLS
   });
   customizeBtn.appendChild(createSvg(doc, "tune"));
   customizeBtn.addEventListener("click", () =>
@@ -612,7 +737,8 @@ export function mountSidebarPort(hostEl, options = {}) {
   );
   pinnedActionsWrap.appendChild(customizeBtn);
   pinnedHeader.appendChild(pinnedActionsWrap);
-  convList.appendChild(pinnedHeader);
+  pinnedSectionWrap.appendChild(pinnedHeader);
+  convList.appendChild(pinnedSectionWrap);
 
   const savedOrder = loadSidebarOrder(options.storage);
   const pinnedRows = applySidebarOrderToRows(
@@ -623,37 +749,62 @@ export function mountSidebarPort(hostEl, options = {}) {
     convList.appendChild(renderConversationRow(doc, row, dispatch));
   }
 
-  /* Section gap (14px) */
-  convList.appendChild(createEl(doc, "div", { style: "height: 14px;" }));
-
   /* Unread section header (main.js@11560737) */
+  const unreadSectionWrap = createEl(doc, "div", {
+    "data-testid": "section-header",
+    "data-section-id": "status-unread",
+    "data-title": "Unread",
+    "data-collapsed": "false"
+  });
   const unreadHeader = createEl(doc, "div", {
-    "data-testid": "unread-section-header",
     class: "group/section-header flex items-center justify-between select-none pl-2 py-1 pr-1 bg-sidebar"
+  });
+  const unreadTitleWrap = createEl(doc, "div", {
+    class: "flex min-w-0 flex-1 items-center gap-1.5"
+  });
+  const unreadH2 = createEl(doc, "h2", {
+    class: "text-sm select-none m-0 min-w-0 flex items-center text-foreground/50 font-medium"
   });
   const unreadToggle = createEl(doc, "button", {
     type: "button",
-    class: "flex min-w-0 items-center border-none bg-transparent p-0 text-left cursor-pointer gap-1.5"
+    "aria-expanded": "true",
+    class: "flex min-w-0 items-center border-none bg-transparent p-0 text-left cursor-pointer font-inherit text-inherit rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring gap-1.5"
   });
   unreadToggle.appendChild(createEl(doc, "span", { class: "truncate" }, "Unread"));
-  unreadToggle.appendChild(createSvg(doc, "keyboard_arrow_down", "shrink-0"));
+  const unreadChevron = createSvg(doc, "keyboard_arrow_down", SECTION_CHEVRON_CLS);
+  unreadToggle.appendChild(unreadChevron);
   unreadToggle.addEventListener("click", () =>
     dispatch(SIDEBAR_PORT_EVENT_IDS.UNREAD_TOGGLE, { action: "sidebar:section.toggle.unread" })
   );
-  unreadHeader.appendChild(unreadToggle);
+  unreadH2.appendChild(unreadToggle);
+  unreadTitleWrap.appendChild(unreadH2);
+  unreadHeader.appendChild(unreadTitleWrap);
 
+  const unreadActionsWrap = createEl(doc, "div", {
+    class: "flex items-center justify-end shrink-0 gap-1 -my-1"
+  });
+  const unreadActionsOuter = createEl(doc, "span", { class: "flex items-center gap-1" });
+  const unreadHoverReveal = createEl(doc, "span", {
+    "data-testid": "section-hover-reveal",
+    "data-section-active": "false",
+    class: "flex items-center gap-1 transition-opacity duration-100 opacity-0 group-hover/section-header:opacity-100 group-focus-within/section-header:opacity-100"
+  });
   const addProjectBtn = createEl(doc, "button", {
     type: "button",
     "data-testid": "sidebar-add-project-button",
     "aria-label": "Create New Project",
-    class: "agy-button agy-button-icon-sm h-5 w-5 shrink-0 flex items-center justify-center rounded-md hover:bg-sidebar-secondary"
+    class: ICON_BTN_SM_CLS
   });
   addProjectBtn.appendChild(createSvg(doc, ["create_new_folder_base", "create_new_folder_plus"]));
   addProjectBtn.addEventListener("click", () =>
     dispatch(SIDEBAR_PORT_EVENT_IDS.CREATE_PROJECT, { action: "action:project.create" })
   );
-  unreadHeader.appendChild(addProjectBtn);
-  convList.appendChild(unreadHeader);
+  unreadHoverReveal.appendChild(addProjectBtn);
+  unreadActionsOuter.appendChild(unreadHoverReveal);
+  unreadActionsWrap.appendChild(unreadActionsOuter);
+  unreadHeader.appendChild(unreadActionsWrap);
+  unreadSectionWrap.appendChild(unreadHeader);
+  convList.appendChild(unreadSectionWrap);
 
   for (const row of initialRows.filter((r) => r.section !== "pinned")) {
     convList.appendChild(renderConversationRow(doc, row, dispatch));
@@ -682,19 +833,45 @@ export function mountSidebarPort(hostEl, options = {}) {
   pane.appendChild(paneInner);
   split.appendChild(pane);
 
-  /* 2. Resize Sash (main.js@12075270) */
+  /* 2. Resize Sash (main.js@12075270, dOd @9562000) */
   const sashWrap = createEl(doc, "div", {
     class: "flex-shrink-0 relative z-30 bg-transparent w-[1px] h-full"
   });
   const sash = createEl(doc, "div", {
     "data-testid": "sidebar-sash",
     class: "absolute z-10 bg-transparent flex items-center justify-center cursor-col-resize",
-    style: "left: calc(50% - 4px); width: 8px;"
+    style: "left: calc(50% - 4px); width: 8px; top: 0px; bottom: 0px;"
   });
-  sash.addEventListener("pointermove", (ev) => {
-    if (ev && typeof ev.clientX === "number") {
-      dispatch(SIDEBAR_PORT_EVENT_IDS.SASH_RESIZE, { action: "sidebar:resize", width: ev.clientX });
-    }
+  let cleanupSashDrag = () => {};
+  const dragTarget =
+    doc && typeof doc.addEventListener === "function"
+      ? doc
+      : typeof window !== "undefined"
+        ? window
+        : null;
+  sash.addEventListener("mousedown", (ev) => {
+    if (ev && ev.button !== 0) return;
+    if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+    cleanupSashDrag();
+    if (!dragTarget || typeof dragTarget.addEventListener !== "function") return;
+    const onMouseMove = (moveEv) => {
+      if (moveEv && typeof moveEv.clientX === "number") {
+        dispatch(SIDEBAR_PORT_EVENT_IDS.SASH_RESIZE, {
+          action: "sidebar:resize",
+          width: moveEv.clientX
+        });
+      }
+    };
+    const onMouseUp = () => {
+      cleanupSashDrag();
+    };
+    dragTarget.addEventListener("mousemove", onMouseMove);
+    dragTarget.addEventListener("mouseup", onMouseUp);
+    cleanupSashDrag = () => {
+      dragTarget.removeEventListener("mousemove", onMouseMove);
+      dragTarget.removeEventListener("mouseup", onMouseUp);
+      cleanupSashDrag = () => {};
+    };
   });
   sashWrap.appendChild(sash);
   split.appendChild(sashWrap);
@@ -728,9 +905,17 @@ export function mountSidebarPort(hostEl, options = {}) {
     "aria-label": "Toggle Sidebar",
     "aria-expanded": state.sidebarOpen ? "true" : "false",
     style: "app-region: no-drag;",
-    class: "agy-button agy-button-icon-lg h-7 w-7 shrink-0 flex items-center justify-center rounded-lg"
+    class: ICON_BTN_LG_CLS
   });
-  toggleBtn.appendChild(createSvg(doc, "dock_to_right_fill", "pointer-events-none outline-none"));
+  const { outer: toggleIconOuter, inner: toggleIconInner } = wrapIcon18(
+    doc,
+    createSvg(
+      doc,
+      state.sidebarOpen ? "dock_to_right_fill" : "dock_to_right",
+      "pointer-events-none outline-none"
+    )
+  );
+  toggleBtn.appendChild(toggleIconOuter);
   toggleBtn.addEventListener("click", () =>
     dispatch(SIDEBAR_PORT_EVENT_IDS.SIDEBAR_TOGGLE, { action: "action:sidebar.toggleSidebar" })
   );
@@ -741,9 +926,13 @@ export function mountSidebarPort(hostEl, options = {}) {
     "data-testid": "sidebar-search-button",
     "aria-label": "Search Conversations",
     style: "app-region: no-drag;",
-    class: "agy-button agy-button-icon-lg h-7 w-7 shrink-0 flex items-center justify-center rounded-lg"
+    class: ICON_BTN_LG_CLS
   });
-  searchBtn.appendChild(createSvg(doc, "search", "pointer-events-none outline-none"));
+  const { outer: searchIconOuter } = wrapIcon18(
+    doc,
+    createSvg(doc, "search", "pointer-events-none outline-none")
+  );
+  searchBtn.appendChild(searchIconOuter);
   searchBtn.addEventListener("click", () =>
     dispatch(SIDEBAR_PORT_EVENT_IDS.SEARCH_CONVERSATIONS, { action: "command:openConvoPicker" })
   );
@@ -768,9 +957,17 @@ export function mountSidebarPort(hostEl, options = {}) {
     "aria-label": "Toggle Side Panel",
     "aria-expanded": state.auxSidebarOpen ? "true" : "false",
     style: "app-region: no-drag;",
-    class: "agy-button agy-button-icon-lg h-7 w-7 shrink-0 flex items-center justify-center rounded-lg"
+    class: ICON_BTN_LG_CLS
   });
-  auxBtn.appendChild(createSvg(doc, "dock_to_left", "pointer-events-none outline-none"));
+  const { outer: auxIconOuter, inner: auxIconInner } = wrapIcon18(
+    doc,
+    createSvg(
+      doc,
+      state.auxSidebarOpen ? "dock_to_left_fill" : "dock_to_left",
+      "pointer-events-none outline-none"
+    )
+  );
+  auxBtn.appendChild(auxIconOuter);
   auxBtn.addEventListener("click", () =>
     dispatch(SIDEBAR_PORT_EVENT_IDS.TOGGLE_AUX_SIDEBAR, { action: "action:auxSidebar.toggle" })
   );
@@ -789,6 +986,7 @@ export function mountSidebarPort(hostEl, options = {}) {
     state,
     dispatch,
     destroy() {
+      cleanupSashDrag();
       unbindDrag();
       if (split.parentNode && typeof split.parentNode.removeChild === "function") {
         split.parentNode.removeChild(split);

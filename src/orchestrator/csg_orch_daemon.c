@@ -1038,9 +1038,20 @@ static bool lookup_conv_live_info(const char *conv_id, conv_live_info_t *info) {
 	info->is_running = !db_killed && (db_running || db_not_idle || active_children > 0 || recent_active);
 	if (info->is_running) {
 		if (info->status_message[0] == '\0') {
-			snprintf(info->status_message, sizeof(info->status_message), "Working");
+			if (info->subagents_running > 0) {
+				snprintf(info->status_message, sizeof(info->status_message),
+				         "%d %s running", info->subagents_running,
+				         info->subagents_running == 1 ? "subagent" : "subagents");
+			} else {
+				snprintf(info->status_message, sizeof(info->status_message), "Working");
+			}
+		} else if (strcmp(info->status_message, "Working") == 0 && info->subagents_running > 0) {
+			snprintf(info->status_message, sizeof(info->status_message),
+			         "%d %s running", info->subagents_running,
+			         info->subagents_running == 1 ? "subagent" : "subagents");
 		}
-		if (info->focus[0] == '\0') {
+		if (info->focus[0] == '\0' ||
+		    (strcmp(info->focus, "Working") == 0 && info->subagents_running > 0)) {
 			snprintf(info->focus, sizeof(info->focus), "%s", info->status_message);
 		}
 	} else {
