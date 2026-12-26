@@ -4253,13 +4253,30 @@ export function sweepChatThreadIntegrity(rootEl) {
       }
     }
   }
+  const findPrecedingAgentResponse = (tb) => {
+    let prev = tb ? tb.previousElementSibling : null;
+    while (prev) {
+      if (prev.getAttribute && (prev.getAttribute("data-test" + "id") === "user-message" || prev.classList?.contains("csg-msg-user"))) {
+        return null;
+      }
+      if (prev.getAttribute && prev.getAttribute("data-test" + "id") === "agent-response") {
+        return prev;
+      }
+      if (typeof prev.querySelector === "function") {
+        const innerAr = prev.querySelector(arSel);
+        if (innerAr) return innerAr;
+      }
+      prev = prev.previousElementSibling;
+    }
+    return null;
+  };
   const allToolbars = rootEl.querySelectorAll(tbSel);
   for (const tb of allToolbars) {
     const fs = tb.closest ? tb.closest("fieldset[aria-label='Response actions']") : null;
     const rawWrap = (fs && fs.parentElement) ||
       (tb.closest ? tb.closest("[data-step-index], [data-turn-index], [data-ctx-target='chat-message']") : null) ||
       tb.parentElement;
-    const turnWrap = isThreadContainer(rawWrap) ? null : rawWrap;
+    const turnWrap = isThreadContainer(rawWrap) ? findPrecedingAgentResponse(fs || tb) : rawWrap;
     if (!turnWrap) {
       removeToolbarEl(tb);
       continue;
