@@ -1544,7 +1544,7 @@ svg.csg-wf-chevron.rotate-90,
   padding: 8px 14px;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.10);
-  background: var(--agy-theme-card, rgba(20, 34, 27, 0.85));
+  background: transparent;
   color: var(--agy-theme-fg, rgb(251, 243, 228));
   box-sizing: border-box;
 }

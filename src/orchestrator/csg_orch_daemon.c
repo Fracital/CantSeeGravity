@@ -3424,6 +3424,36 @@ static void strip_user_request_xml(const char *in, char *out, size_t cap) {
 	out[n] = '\0';
 }
 
+static void unquote_json_arg_str(char *s) {
+	if (!s || s[0] == '\0') return;
+	size_t len = strlen(s);
+	/* Strip matching surrounding literal quotes added when args are JSON-encoded strings */
+	if (len >= 2u && s[0] == '"' && s[len - 1u] == '"') {
+		size_t w = 0u;
+		for (size_t i = 1u; i + 1u < len; i++) {
+			if (s[i] == '\\' && i + 2u < len) {
+				char nxt = s[i + 1u];
+				if (nxt == '"' || nxt == '\\' || nxt == '/') {
+					s[w++] = nxt;
+					i++;
+					continue;
+				}
+				if (nxt == 'n' || nxt == 'r' || nxt == 't') {
+					s[w++] = ' ';
+					i++;
+					continue;
+				}
+			}
+			s[w++] = s[i];
+		}
+		s[w] = '\0';
+	} else {
+		/* Trim stray trailing literal quote from truncated JSON-encoded arg */
+		if (len > 0u && s[len - 1u] == '"') s[--len] = '\0';
+		if (len > 0u && s[0] == '"') memmove(s, s + 1u, len);
+	}
+}
+
 static void extract_tool_call_names_json(const char *line, char *out, size_t cap) {
 	if (!out || cap < 3u) return;
 	out[0] = '[';
@@ -3463,6 +3493,7 @@ static void extract_tool_call_names_json(const char *line, char *out, size_t cap
 			char et[96];
 			json_escape_into(tname, et, sizeof(et));
 			char tsum[160] = "", tpath[256] = "", tcmd[160] = "", tqry[128] = "";
+			int tstart_line = 0, tend_line = 0;
 			const char *ak = strstr(nk, "\"args\"");
 			if (ak && ak < obj_end) {
 				size_t seg = (size_t)(obj_end - ak);
@@ -3476,6 +3507,12 @@ static void extract_tool_call_names_json(const char *line, char *out, size_t cap
 				extract_json_str(argbuf, "CommandLine", tcmd, sizeof(tcmd));
 				extract_json_str(argbuf, "Query", tqry, sizeof(tqry));
 				if (!tqry[0]) extract_json_str(argbuf, "query", tqry, sizeof(tqry));
+				extract_json_int(argbuf, "StartLine", &tstart_line);
+				extract_json_int(argbuf, "EndLine", &tend_line);
+				unquote_json_arg_str(tsum);
+				unquote_json_arg_str(tpath);
+				unquote_json_arg_str(tcmd);
+				unquote_json_arg_str(tqry);
 			}
 			char esum[220], epath[320], ecmd[220], eqry[180];
 			char obj[1408];
@@ -3497,6 +3534,12 @@ static void extract_tool_call_names_json(const char *line, char *out, size_t cap
 				if (tqry[0] && opos + 256u < sizeof(obj)) {
 					json_escape_into(tqry, eqry, sizeof(eqry));
 					clamp_snprintf_pos(&opos, sizeof(obj), snprintf(obj + opos, sizeof(obj) - opos, ",\"query\":\"%s\"", eqry));
+				}
+				if (tstart_line > 0 && opos + 64u < sizeof(obj)) {
+					clamp_snprintf_pos(&opos, sizeof(obj), snprintf(obj + opos, sizeof(obj) - opos, ",\"startLine\":%d", tstart_line));
+				}
+				if (tend_line > 0 && opos + 64u < sizeof(obj)) {
+					clamp_snprintf_pos(&opos, sizeof(obj), snprintf(obj + opos, sizeof(obj) - opos, ",\"endLine\":%d", tend_line));
 				}
 				if (opos + 2u <= sizeof(obj)) {
 					obj[opos++] = '}';
@@ -7231,8 +7274,24 @@ static size_t extract_latest_update_steps_json(const char *tail, size_t tail_len
 	if (!out || cap < 3u) return 0u;
 	snprintf(out, cap, "[]");
 	if (!tail || tail_len == 0u) return 2u;
+	/* Only return update_steps called inside the CURRENT (latest) user turn; never leak stale todos. */
+	const char *search_start = tail;
+	const char *u = tail;
+	while ((u = strstr(u, "\"USER_INPUT\"")) != NULL) {
+		const char *line_start = u;
+		while (line_start > tail && line_start[-1] != '\n') line_start--;
+		const char *line_end = strchr(u, '\n');
+		size_t llen = line_end ? (size_t)(line_end - line_start) : strlen(line_start);
+		if (llen > 0u) {
+			const char *ue = strstr(line_start, "\"USER_EXPLICIT\"");
+			if (ue && (size_t)(ue - line_start) < llen) {
+				search_start = line_end ? (line_end + 1) : (line_start + llen);
+			}
+		}
+		u += 12;
+	}
 	const char *last = NULL;
-	const char *p = tail;
+	const char *p = search_start;
 	while ((p = strstr(p, "\"update_steps\"")) != NULL) {
 		last = p;
 		p += 14;

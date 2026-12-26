@@ -1001,6 +1001,30 @@ const SSR_TOOL_ICON_SEARCH =
 const SSR_TOOL_ICON_SWARM =
   '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 opacity-75"><path d="M240-400h320v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Z"/></svg>';
 
+function unquoteSsrArg(v) {
+  let s = String(v || "").trim();
+  if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) {
+    try {
+      const p = JSON.parse(s);
+      if (typeof p === "string") s = p.trim();
+    } catch {
+      s = s.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, "\\").trim();
+    }
+  } else {
+    if (s.endsWith('"')) s = s.slice(0, -1).trim();
+    if (s.startsWith('"')) s = s.slice(1).trim();
+  }
+  return s;
+}
+
+function ssrFileExtBadge(basename) {
+  const m = String(basename || "").match(/\.([a-z0-9]+)$/i);
+  if (!m) return "";
+  const ext = m[1].toUpperCase();
+  if (ext === "JSON") return "{}";
+  return ext.length <= 4 ? ext : "";
+}
+
 function formatSsrToolActionRowHtml(tc) {
   const obj = typeof tc === "object" && tc ? tc : { name: String(tc || "tool") };
   const rawName = String(obj.name || obj.tool || "tool").trim();
@@ -1009,67 +1033,57 @@ function formatSsrToolActionRowHtml(tc) {
   const args = (obj.args && typeof obj.args === "object")
     ? obj.args
     : ((obj.arguments && typeof obj.arguments === "object") ? obj.arguments : {});
-  const targetPath = String(obj.path || args.Path || args.path || args.TargetFile || args.AbsolutePath || args.file || "").trim();
+  const targetPath = unquoteSsrArg(obj.path || args.Path || args.path || args.TargetFile || args.AbsolutePath || args.file || "");
   const targetBase = targetPath ? targetPath.split("/").pop() : "";
-  const summary = String(obj.toolSummary || args.toolSummary || obj.summary || obj.label || "").trim();
-  const cmd = String(obj.command || args.CommandLine || args.command || args.cmd || summary).trim();
-  const query = String(args.Query || args.query || args.Pattern || args.pattern || summary).trim();
+  const startLine = Number(obj.startLine || args.StartLine || 0) || 0;
+  const endLine = Number(obj.endLine || args.EndLine || 0) || 0;
+  const lineRange = startLine > 0 ? (endLine > startLine ? ` #L${startLine}-${endLine}` : ` #L${startLine}`) : "";
+  const extBadge = ssrFileExtBadge(targetBase);
+  const summary = unquoteSsrArg(obj.toolSummary || args.toolSummary || obj.summary || obj.label || "");
+  const cmd = unquoteSsrArg(summary || obj.command || args.CommandLine || args.command || args.cmd || "");
+  const query = unquoteSsrArg(args.Query || args.query || args.Pattern || args.pattern || summary);
 
-  let icon = SSR_TOOL_ICON_FILE;
   let verb = "";
   let detail = "";
   let linkPath = "";
 
   if (lower === "run_command" || lower === "bash" || lower.includes("terminal") || lower === "command") {
-    icon = SSR_TOOL_ICON_TERMINAL;
     verb = cmd ? "Ran" : "Ran command";
-    detail = cmd.length > 64 ? `${cmd.slice(0, 61)}...` : cmd;
+    detail = cmd.length > 72 ? `${cmd.slice(0, 69)}...` : cmd;
   } else if (lower === "read_file" || lower === "view_file" || lower.startsWith("view_file") || lower === "read") {
-    icon = SSR_TOOL_ICON_FILE;
-    verb = targetBase ? "Viewed" : "Viewed file";
-    detail = targetBase;
+    verb = targetBase ? "Analyzed" : "Analyzed file";
+    detail = targetBase ? `${extBadge ? `${extBadge} ` : ""}${targetBase}${lineRange}` : "";
     linkPath = targetPath;
   } else if (lower === "edit_file" || lower === "write_file" || lower.includes("replace_file") || lower.includes("edit") || lower.includes("write")) {
-    icon = SSR_TOOL_ICON_EDIT;
     verb = targetBase ? "Edited" : "Edited file";
-    detail = targetBase;
+    detail = targetBase ? `${extBadge ? `${extBadge} ` : ""}${targetBase}` : "";
     linkPath = targetPath;
   } else if (lower.includes("grep") || lower.includes("search") || lower.includes("find") || lower.includes("list_dir")) {
-    icon = SSR_TOOL_ICON_SEARCH;
     verb = "Searched";
     detail = query ? (query.length > 56 ? `${query.slice(0, 53)}...` : query) : "workspace";
   } else if (lower === "enter_plan_mode") {
-    icon = SSR_TOOL_ICON_EDIT;
     verb = "Entered plan mode";
     detail = summary;
   } else if (lower === "exit_plan_mode" || lower === "update_plan") {
-    icon = SSR_TOOL_ICON_EDIT;
     verb = "Updated plan";
     detail = summary;
   } else if (lower === "update_steps" || lower === "update_focus") {
-    icon = SSR_TOOL_ICON_EDIT;
     verb = "Updated steps";
     detail = summary;
   } else if (lower === "read_board") {
-    icon = SSR_TOOL_ICON_SWARM;
     verb = "Read board";
   } else if (lower === "post_message") {
-    icon = SSR_TOOL_ICON_SWARM;
     verb = "Posted to board";
   } else if (lower === "swarm" || lower.startsWith("swarm_")) {
-    icon = SSR_TOOL_ICON_SWARM;
     verb = "Swarm";
     detail = summary || "action";
   } else if (lower.includes("browser") || lower.includes("open_url") || lower.includes("read_url")) {
-    icon = SSR_TOOL_ICON_SEARCH;
     verb = "Browsed";
     detail = summary || "page";
   } else if (lower === "schedule" || lower === "manage_task") {
-    icon = SSR_TOOL_ICON_TERMINAL;
     verb = "Managed task";
     detail = summary;
   } else {
-    icon = SSR_TOOL_ICON_FILE;
     verb = rawName.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
     detail = targetBase || summary.slice(0, 64);
     linkPath = targetPath;
@@ -1086,7 +1100,7 @@ function formatSsrToolActionRowHtml(tc) {
       bodyHtml += `<span class="truncate min-w-0 opacity-85">${escapeHtml(detail)}</span>`;
     }
   }
-  return `<div class="csg-worked-for-tool-head flex items-center gap-1.5 text-muted-foreground min-w-0">${icon}${bodyHtml}</div>`;
+  return `<div class="csg-worked-for-tool-head flex items-center gap-1.5 text-muted-foreground min-w-0">${bodyHtml}</div>`;
 }
 
 function renderSsrCollapsibleRow(label, bodyHtml, stepIndex, extraAttrs = "", turnSeq = 0) {

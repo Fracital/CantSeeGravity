@@ -2983,6 +2983,31 @@ function baseNameOfPath(p) {
   return parts.length > 0 ? parts[parts.length - 1] : s;
 }
 
+function unquoteArg(v) {
+  let s = String(v || "").trim();
+  if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) {
+    try {
+      const p = JSON.parse(s);
+      if (typeof p === "string") s = p.trim();
+    } catch {
+      s = s.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, "\\").trim();
+    }
+  } else {
+    if (s.endsWith('"')) s = s.slice(0, -1).trim();
+    if (s.startsWith('"')) s = s.slice(1).trim();
+  }
+  return s;
+}
+
+function fileExtBadge(basename) {
+  const m = String(basename || "").match(/\.([a-z0-9]+)$/i);
+  if (!m) return "";
+  const ext = m[1].toUpperCase();
+  if (ext === "JSON") return "{}";
+  if (ext.length <= 4) return ext;
+  return "";
+}
+
 export function formatStepRowPresentation(tc) {
   const obj = typeof tc === "object" && tc ? tc : { name: String(tc || "tool") };
   const rawName = String(obj.name || obj.tool || "tool");
@@ -2993,61 +3018,68 @@ export function formatStepRowPresentation(tc) {
       ? obj.arguments
       : ((obj.input && typeof obj.input === "object") ? obj.input : {}));
 
-  const targetPath = String(obj.path || args.Path || args.path || args.TargetFile || args.AbsolutePath || args.file || "").trim();
+  const targetPath = unquoteArg(obj.path || args.Path || args.path || args.TargetFile || args.AbsolutePath || args.file || "");
   const targetBase = baseNameOfPath(targetPath);
-  const summaryText = redactSecretText(obj.toolSummary || args.toolSummary || obj.summary || obj.label || "").trim();
-  const cmd = redactSecretText(obj.command || args.CommandLine || args.command || args.cmd || summaryText).trim();
-  const query = redactSecretText(args.Query || args.query || args.Pattern || args.pattern || summaryText).trim();
+  const startLine = Number(obj.startLine || args.StartLine || 0) || 0;
+  const endLine = Number(obj.endLine || args.EndLine || 0) || 0;
+  const lineRange = startLine > 0 ? (endLine > startLine ? ` #L${startLine}-${endLine}` : ` #L${startLine}`) : "";
+  const extBadge = fileExtBadge(targetBase);
+  const summaryText = redactSecretText(unquoteArg(obj.toolSummary || args.toolSummary || obj.summary || obj.label || "")).trim();
+  const cmd = redactSecretText(unquoteArg(summaryText || obj.command || args.CommandLine || args.command || args.cmd || "")).trim();
+  const query = redactSecretText(unquoteArg(args.Query || args.query || args.Pattern || args.pattern || summaryText)).trim();
 
+  /* Real Antigravity Worked-for rows have zero invented left-side icons */
   if (lower === "read_board") {
     const lbl = typeof obj.message_count === "number" ? formatBoardReadStatus(obj.message_count, "board") : "Read board";
-    return { icon: STEP_ICON_BOARD_SVG, label: lbl, filePath: "" };
+    return { icon: "", label: lbl, filePath: "" };
   }
   if (lower === "post_message") {
-    return { icon: STEP_ICON_BOARD_SVG, label: "Posted to board", filePath: "" };
+    return { icon: "", label: "Posted to board", filePath: "" };
   }
   if (lower === "swarm" || lower.startsWith("swarm_")) {
-    return { icon: STEP_ICON_BOARD_SVG, label: summaryText ? `Swarm ${summaryText}` : "Swarm action", filePath: "" };
+    return { icon: "", label: summaryText ? `Swarm ${summaryText}` : "Swarm action", filePath: "" };
   }
   if (lower === "enter_plan_mode") {
-    return { icon: STEP_ICON_EDIT_SVG, label: summaryText ? `Entered plan mode: ${summaryText}` : "Entered plan mode", filePath: "" };
+    return { icon: "", label: summaryText ? `Entered plan mode: ${summaryText}` : "Entered plan mode", filePath: "" };
   }
   if (lower === "exit_plan_mode" || lower === "update_plan") {
-    return { icon: STEP_ICON_EDIT_SVG, label: summaryText ? `Updated plan: ${summaryText}` : "Updated plan", filePath: "" };
+    return { icon: "", label: summaryText ? `Updated plan: ${summaryText}` : "Updated plan", filePath: "" };
   }
   if (lower === "update_steps" || lower === "update_focus") {
-    return { icon: STEP_ICON_EDIT_SVG, label: summaryText ? `Updated steps: ${summaryText}` : "Updated steps", filePath: "" };
+    return { icon: "", label: summaryText ? `Updated steps: ${summaryText}` : "Updated steps", filePath: "" };
   }
   if (lower === "run_command" || lower === "bash" || lower.includes("terminal") || lower === "command") {
-    const shortCmd = cmd ? (cmd.length > 64 ? `${cmd.slice(0, 61)}...` : cmd) : "";
-    return { icon: STEP_ICON_TERMINAL_SVG, label: shortCmd ? `Ran ${shortCmd}` : "Ran command", filePath: "" };
+    const shortCmd = cmd ? (cmd.length > 72 ? `${cmd.slice(0, 69)}...` : cmd) : "";
+    return { icon: "", label: shortCmd ? `Ran ${shortCmd}` : "Ran command", filePath: "" };
   }
   if (lower === "read_file" || lower === "view_file" || lower.startsWith("view_file") || lower === "read") {
-    return { icon: STEP_ICON_FILE_SVG, label: targetBase ? `Viewed ${targetBase}` : "Viewed file", filePath: targetPath, fileBase: targetBase };
+    const bPrefix = extBadge ? `${extBadge} ` : "";
+    return { icon: "", label: targetBase ? `Analyzed ${bPrefix}${targetBase}${lineRange}` : "Analyzed file", filePath: targetPath, fileBase: targetBase };
   }
   if (lower === "edit_file" || lower === "write_file" || lower.includes("replace_file") || lower.includes("edit") || lower.includes("write")) {
-    return { icon: STEP_ICON_EDIT_SVG, label: targetBase ? `Edited ${targetBase}` : "Edited file", filePath: targetPath, fileBase: targetBase };
+    const bPrefix = extBadge ? `${extBadge} ` : "";
+    return { icon: "", label: targetBase ? `Edited ${bPrefix}${targetBase}` : "Edited file", filePath: targetPath, fileBase: targetBase };
   }
   if (lower.includes("grep") || lower.includes("search") || lower.includes("find") || lower.includes("list_dir")) {
     const shortQ = query ? (query.length > 56 ? `${query.slice(0, 53)}...` : query) : "workspace";
-    return { icon: STEP_ICON_SEARCH_SVG, label: `Searched ${shortQ}`, filePath: "" };
+    return { icon: "", label: `Searched ${shortQ}`, filePath: "" };
   }
   if (lower.includes("browser") || lower.includes("open_url") || lower.includes("read_url")) {
-    return { icon: STEP_ICON_SEARCH_SVG, label: summaryText ? `Browsed ${summaryText}` : "Browsed page", filePath: "" };
+    return { icon: "", label: summaryText ? `Browsed ${summaryText}` : "Browsed page", filePath: "" };
   }
   if (lower === "schedule" || lower === "manage_task") {
-    return { icon: STEP_ICON_TOOL_SVG, label: summaryText ? `Task: ${summaryText}` : "Managed task", filePath: "" };
+    return { icon: "", label: summaryText ? `Task: ${summaryText}` : "Managed task", filePath: "" };
   }
   if (lower === "call_mcp_tool" || lower.startsWith("mcp_") || obj.server || args.ServerName || args.server) {
     const srv = String(obj.server || args.ServerName || args.server || "").trim();
     const tName = String(obj.tool_name || args.ToolName || args.tool || (lower === "call_mcp_tool" ? "" : rawName.replace(/^mcp_/, ""))).trim();
-    if (srv && tName) return { icon: STEP_ICON_TOOL_SVG, label: `Called ${srv}/${tName}`, filePath: "" };
-    if (tName) return { icon: STEP_ICON_TOOL_SVG, label: `Called ${tName}`, filePath: "" };
-    return { icon: STEP_ICON_TOOL_SVG, label: "Called MCP tool", filePath: "" };
+    if (srv && tName) return { icon: "", label: `Called ${srv}/${tName}`, filePath: "" };
+    if (tName) return { icon: "", label: `Called ${tName}`, filePath: "" };
+    return { icon: "", label: "Called MCP tool", filePath: "" };
   }
   const human = rawName.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
   const detail = targetBase || (summaryText ? summaryText.slice(0, 64) : "");
-  return { icon: STEP_ICON_TOOL_SVG, label: detail ? `${human} ${detail}` : human, filePath: targetPath, fileBase: targetBase };
+  return { icon: "", label: detail ? `${human} ${detail}` : human, filePath: targetPath, fileBase: targetBase };
 }
 
 function classifyToolCallCategory(tc) {
@@ -4290,7 +4322,11 @@ export function mergeConsecutiveWorkedRows(threadEl) {
 
   if (typeof window !== "undefined" && typeof fetch === "function" && typeof threadEl.querySelector === "function") {
     const cfSel = "[data-test" + "id=\"changed-files-card\"]";
-    if (!threadEl.querySelector(cfSel)) {
+    const isLiveRunning = Boolean(document.querySelector('[data-csg-live-status="1"]'));
+    if (isLiveRunning) {
+      const existingCf = threadEl.querySelector(cfSel);
+      if (existingCf) existingCf.remove();
+    } else if (!threadEl.querySelector(cfSel)) {
       let cid = (typeof threadEl.getAttribute === "function" && (threadEl.getAttribute("data-cascade-id") || threadEl.getAttribute("data-conversation-id"))) || "";
       if (!cid && window.location && window.location.search) {
         try {

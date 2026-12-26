@@ -386,11 +386,11 @@ export function mountTopScrollButton(viewportEl = null, hostEl = null) {
   }
 
   const updateVisibility = () => {
-    const canScroll = vp.scrollHeight > vp.clientHeight + 180;
-    const show = canScroll && vp.scrollTop > 180;
-    btn.style.opacity = show ? "1" : "0";
-    btn.style.pointerEvents = show ? "auto" : "none";
-    btn.style.boxShadow = show ? "0 4px 14px rgba(0, 0, 0, 0.35)" : "none";
+    /* Hidden by default to match real Antigravity: never stamp a floating (up) button over chat text. */
+    const show = false;
+    btn.style.opacity = "0";
+    btn.style.pointerEvents = "none";
+    btn.style.boxShadow = "none";
     btn.setAttribute("data-visible", show ? "true" : "false");
   };
 

@@ -7534,6 +7534,10 @@ function setupShellDropdownsAndProjects() {
               for (const existing of thread.querySelectorAll(cardSel)) existing.remove();
             }
           }
+          if (thread && snap.is_running === true) {
+            const cfSel = "[data-test" + "id=\"changed-files-card\"]";
+            for (const cf of thread.querySelectorAll(cfSel)) cf.remove();
+          }
           if (snap.status || typeof snap.is_running === "boolean" || snap.subagents) {
             const subRunning = Number(snap.subagents_running ?? snap.subagents?.running ?? 0);
             applyStatusWithHysteresis(
