@@ -1328,6 +1328,14 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
     const show = dist > showPillThreshold;
     scrollPill.className = `${SCROLL_BTN_BASE_CLS} ${show ? "opacity-100 pointer-events-auto shadow-lg" : "opacity-0 pointer-events-none shadow-none"}`;
     scrollPill.style.transform = show ? "translate(-50%, 0)" : "translate(-50%, 16px)";
+    if (typeof scrollPill.style.setProperty === "function") {
+      scrollPill.style.setProperty("display", show ? "inline-flex" : "none", "important");
+      scrollPill.style.setProperty("opacity", show ? "1" : "0", "important");
+    } else {
+      scrollPill.style.display = show ? "inline-flex" : "none";
+      scrollPill.style.opacity = show ? "1" : "0";
+    }
+    scrollPill.setAttribute("data-at-bottom", show ? "0" : "1");
     scrollPill.setAttribute("data-visible", show ? "true" : "false");
     scrollPill.setAttribute("aria-hidden", show ? "false" : "true");
     scrollPill.tabIndex = show ? 0 : -1;

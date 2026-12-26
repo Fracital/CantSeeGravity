@@ -290,6 +290,24 @@ async function main() {
     record("@ui-composer", "stress", "Snow ridge pointer-events:none & error banner outside input", snowRes.pointerEvents === "none" && !snowRes.errInsideInput, JSON.stringify(snowRes));
 
     // B4: Scroll-to-bottom visibility (hidden at bottom, visible when scrolled up)
+    let switchedForB4 = false;
+    const preScroll = await evalJs(`(() => {
+      const scroller = document.getElementById("csg-slot-chat");
+      return scroller ? { sh: scroller.scrollHeight, ch: scroller.clientHeight } : { sh: 0, ch: 0 };
+    })()`);
+    if (preScroll.sh <= preScroll.ch + 120) {
+      switchedForB4 = true;
+      await cdp("Page.navigate", { url: CHATS[0].url });
+      for (let i = 0; i < 40; i++) {
+        const ok = await evalJs(`(() => {
+          const s = document.getElementById("csg-slot-chat");
+          return Boolean(s && s.scrollHeight > s.clientHeight + 120);
+        })()`);
+        if (ok) break;
+        await sleep(250);
+      }
+      await sleep(600);
+    }
     const scrollRes = await evalJs(`(async () => {
       const scroller = document.getElementById("csg-slot-chat");
       if (!scroller) return { err: "no_scroller" };
@@ -302,8 +320,25 @@ async function main() {
       scroller.dispatchEvent(new Event("scroll"));
       await new Promise(r => setTimeout(r, 200));
       const visWhenUp = pill ? (getComputedStyle(pill).display !== "none" && getComputedStyle(pill).opacity !== "0" && pill.getBoundingClientRect().height > 0) : false;
-      return { pillFound: !!pill, visAtBottom, visWhenUp };
+      return {
+        pillFound: !!pill,
+        visAtBottom,
+        visWhenUp,
+        sh: Math.round(scroller.scrollHeight),
+        ch: Math.round(scroller.clientHeight),
+        st: Math.round(scroller.scrollTop),
+      };
     })()`);
+    scrollRes.switchedForB4 = switchedForB4;
+    if (switchedForB4) {
+      await cdp("Page.navigate", { url: CHATS[1].url });
+      for (let i = 0; i < 40; i++) {
+        const ok = await evalJs(`document.querySelectorAll("[data-testid='worked-for-collapsible'], [data-markdown-root], .csg-msg").length > 0 && document.querySelectorAll("#agy-browser-tabstrip .agy-tab").length >= 2`);
+        if (ok) break;
+        await sleep(250);
+      }
+      await sleep(600);
+    }
     record("@chat-runtime", "stress", "Scroll-to-bottom hidden at bottom, visible when scrolled up", scrollRes.pillFound && !scrollRes.visAtBottom && scrollRes.visWhenUp, JSON.stringify(scrollRes));
 
     // B5: Tab-switch bottom-scroll lock

@@ -1578,6 +1578,7 @@ export function hydrateShell() {
     if (window.__csgShellHydrated) return;
     window.__csgShellHydrated = true;
   }
+  try {
   const body = document.body;
   setupWorkbenchZoom();
   trackGoogleSansFlex();
@@ -1747,6 +1748,10 @@ export function hydrateShell() {
   setupShellDropdownsAndProjects();
 
   body.dataset.csgShellHydrated = "true";
+  } catch (err) {
+    if (typeof window !== "undefined") window.__csgShellHydrated = false;
+    throw err;
+  }
 }
 
 /* Interactive dropdowns, Create New Project, Settings sheet, and prompt submit (zero hardcoded fake rows) */
@@ -4619,6 +4624,15 @@ function setupShellDropdownsAndProjects() {
       lastOverviewReconcileAt = now;
       syncOverviewToIdleStatus(cid, thread, statusEpoch, gen);
     }
+    const tailTurnSel = `[data-test` + `id="agent-response"], [data-test` + `id="user-message"], .csg-msg-assistant, .csg-msg-user`;
+    if (activeLastSeq <= 0 && thread.querySelector(tailTurnSel)) {
+      if (activeTailAbort === tailCtrl) {
+        activeTailAbort = null;
+        activeTailInFlight = false;
+      }
+      if (gen === activeOpenGen && cid === activeConversationId) scheduleConversationTail();
+      return;
+    }
     fetch(`${ENV_API_BASE}/api/conversations/stream?id=${encodeURIComponent(cid)}&limit=30&since_seq=${activeLastSeq}`, {
       credentials: "include",
       headers: { Accept: "text/event-stream" },
@@ -4630,6 +4644,9 @@ function setupShellDropdownsAndProjects() {
         return readSseStream(resp, (evName, payload) => {
           if (gen !== activeOpenGen || cid !== activeConversationId) return;
           if (evName === "turn" && payload) {
+            const turnSeq = Number(payload.seq ?? payload.step_index ?? 0);
+            if (turnSeq > 0 && turnSeq <= activeLastSeq) return;
+            if (turnSeq > activeLastSeq) activeLastSeq = turnSeq;
             appendStructuredTurn(thread, payload, thread.children.length);
             appendedAny = true;
             if (payload.status || payload.is_running != null) applyStatusWithHysteresis(payload, false);
@@ -4637,6 +4654,8 @@ function setupShellDropdownsAndProjects() {
           } else if (evName === "meta" && payload) {
             applyStatusWithHysteresis(payload, false);
           } else if (evName === "done" && payload) {
+            const doneLastSeq = Number(payload.last_seq || 0);
+            if (doneLastSeq > activeLastSeq) activeLastSeq = doneLastSeq;
             applyStatusWithHysteresis(payload, true);
           }
         }).then(() => {
@@ -4965,6 +4984,8 @@ function setupShellDropdownsAndProjects() {
     abortActiveStream();
     resetActiveStatusState();
     disposeScrollCtrl();
+    const prevActiveCid = activeConversationId;
+    const prevLastSeq = activeLastSeq;
     activeConversationId = cid;
     activeLastSeq = 0;
     persistActiveConversation(cid);
@@ -5084,6 +5105,19 @@ function setupShellDropdownsAndProjects() {
       chatSlot.removeAttribute("data-ssr-conv-id");
     }
     if (ssrSameConv) {
+      let maxSeqFromSsrTurns = 0;
+      const ssrActiveChat = window.__CSG_SSR_STATE__?.active_chat;
+      if (ssrActiveChat && Array.isArray(ssrActiveChat.turns)) {
+        for (const t of ssrActiveChat.turns) {
+          const s = Number(t?.seq ?? t?.step_index ?? 0);
+          if (s > maxSeqFromSsrTurns) maxSeqFromSsrTurns = s;
+        }
+      }
+      activeLastSeq = Math.max(
+        prevActiveCid === cid ? prevLastSeq : 0,
+        Number(ssrActiveChat?.last_seq || 0),
+        maxSeqFromSsrTurns
+      );
       hydrateSsrThreadInPlace(chatSlot, thread, cid);
       initScrollController();
       scheduleConversationTail();
