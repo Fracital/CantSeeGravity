@@ -3807,7 +3807,7 @@ static bool http_local_proxy_req(
 		sent += (size_t)w;
 	}
 
-	static char raw_resp[131072];
+	char raw_resp[262144];
 	size_t total = 0u;
 	while (total + 1u < sizeof(raw_resp)) {
 		ssize_t r = recv(fd, raw_resp + total, sizeof(raw_resp) - 1u - total, 0);
@@ -3984,6 +3984,54 @@ static bool extract_json_bool_field(const char *json, const char *key, bool *out
 	return false;
 }
 
+#define CSG_USAGE_LKG_TTL_MS 120000ULL
+
+typedef struct {
+	char buf[196608];
+	size_t len;
+	uint64_t mono_ms;
+} usage_proxy_lkg_t;
+
+static pthread_mutex_t g_usage_swr_mu = PTHREAD_MUTEX_INITIALIZER;
+static usage_proxy_lkg_t g_usage_lkg_qsum;
+static usage_proxy_lkg_t g_usage_lkg_pstate;
+static usage_proxy_lkg_t g_usage_lkg_persona;
+
+static uint64_t now_mono_ms(void) {
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (uint64_t)ts.tv_sec * 1000ULL + (uint64_t)(ts.tv_nsec / 1000000L);
+}
+
+static void usage_proxy_lkg_sync(
+	usage_proxy_lkg_t *slot,
+	bool *live_io,
+	char *buf,
+	size_t cap,
+	size_t *len_io,
+	uint64_t now_ms
+) {
+	if (!slot || !live_io || !buf || cap == 0u || !len_io) return;
+	pthread_mutex_lock(&g_usage_swr_mu);
+	if (*live_io && *len_io > 0u) {
+		size_t cp = *len_io < (sizeof(slot->buf) - 1u) ? *len_io : (sizeof(slot->buf) - 1u);
+		memcpy(slot->buf, buf, cp);
+		slot->buf[cp] = '\0';
+		slot->len = cp;
+		if (now_ms >= slot->mono_ms) {
+			slot->mono_ms = now_ms;
+		}
+	} else if (slot->len > 0u && now_ms >= slot->mono_ms &&
+	           (now_ms - slot->mono_ms) <= CSG_USAGE_LKG_TTL_MS) {
+		size_t cp = slot->len < (cap - 1u) ? slot->len : (cap - 1u);
+		memcpy(buf, slot->buf, cp);
+		buf[cp] = '\0';
+		*len_io = cp;
+		*live_io = true;
+	}
+	pthread_mutex_unlock(&g_usage_swr_mu);
+}
+
 static size_t render_usage_json_uncached(char *out, size_t cap) {
 	int total_convs = 0, running_convs = 0, total_steps = 0;
 	sqlite3 *db = NULL;
@@ -4014,8 +4062,8 @@ static size_t render_usage_json_uncached(char *out, size_t cap) {
 	}
 
 	char qsum_buf[65536];
-	char pstate_buf[65536];
-	char persona_buf[65536];
+	char pstate_buf[196608];
+	char persona_buf[196608];
 	size_t qsum_len = 0u, pstate_len = 0u, persona_len = 0u;
 	bool live_ag = http_local_proxy_req(proxy_port, "POST", "/v1internal:retrieveUserQuotaSummary", "{}",
 	                                    qsum_buf, sizeof(qsum_buf), &qsum_len);
@@ -4023,6 +4071,11 @@ static size_t render_usage_json_uncached(char *out, size_t cap) {
 	                                      pstate_buf, sizeof(pstate_buf), &pstate_len);
 	bool live_pers = http_local_proxy_req(proxy_port, "GET", "/_agy/persona/state", NULL,
 	                                      persona_buf, sizeof(persona_buf), &persona_len);
+
+	uint64_t lkg_now_ms = now_mono_ms();
+	usage_proxy_lkg_sync(&g_usage_lkg_qsum, &live_ag, qsum_buf, sizeof(qsum_buf), &qsum_len, lkg_now_ms);
+	usage_proxy_lkg_sync(&g_usage_lkg_pstate, &live_prov, pstate_buf, sizeof(pstate_buf), &pstate_len, lkg_now_ms);
+	usage_proxy_lkg_sync(&g_usage_lkg_persona, &live_pers, persona_buf, sizeof(persona_buf), &persona_len, lkg_now_ms);
 
 	ag_usage_acct_t ag_accts[16];
 	int ag_count = 0;
@@ -4230,7 +4283,6 @@ static size_t render_usage_json_uncached(char *out, size_t cap) {
 	return pos;
 }
 
-static pthread_mutex_t g_usage_swr_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t  g_usage_swr_cv = PTHREAD_COND_INITIALIZER;
 static char g_usage_swr_cache[32768];
 static size_t g_usage_swr_len = 0u;
@@ -4240,12 +4292,6 @@ static bool g_usage_swr_refreshing = false;
 static bool g_usage_swr_stop = false;
 static bool g_usage_swr_started = false;
 static pthread_t g_usage_swr_tid;
-
-static uint64_t now_mono_ms(void) {
-	struct timespec ts;
-	clock_gettime(CLOCK_MONOTONIC, &ts);
-	return (uint64_t)ts.tv_sec * 1000ULL + (uint64_t)(ts.tv_nsec / 1000000L);
-}
 
 static void usage_swr_request_refresh_locked(void) {
 	if (g_usage_swr_stop || !g_usage_swr_started) return;
