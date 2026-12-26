@@ -3976,7 +3976,7 @@ function setupShellDropdownsAndProjects() {
     }
     activeBottomLockCleanup = null;
   };
-  const pinChatToBottom = (chatSlot, thread, settleMs = 1500) => {
+  const pinChatToBottom = (chatSlot, thread, settleMs = 2500) => {
     cancelBottomLock();
     if (!chatSlot || !thread) return;
     const snap = () => {
@@ -3995,7 +3995,8 @@ function setupShellDropdownsAndProjects() {
       chatSlot.removeEventListener("wheel", onUserInteract);
       chatSlot.removeEventListener("touchstart", onUserInteract);
       chatSlot.removeEventListener("pointerdown", onUserInteract);
-      thread.removeEventListener("load", onMediaLoad, true);
+      chatSlot.removeEventListener("load", onMediaLoad, true);
+      window.removeEventListener("load", onMediaLoad);
       if (ro) { try { ro.disconnect(); } catch (_) {} }
       if (timer) window.clearTimeout(timer);
     };
@@ -4009,13 +4010,15 @@ function setupShellDropdownsAndProjects() {
     chatSlot.addEventListener("wheel", onUserInteract, { passive: true });
     chatSlot.addEventListener("touchstart", onUserInteract, { passive: true });
     chatSlot.addEventListener("pointerdown", onUserInteract, { passive: true });
-    thread.addEventListener("load", onMediaLoad, true);
+    chatSlot.addEventListener("load", onMediaLoad, true);
+    window.addEventListener("load", onMediaLoad, { once: true });
     let ro = null;
     if (typeof ResizeObserver === "function") {
       ro = new ResizeObserver(() => {
         if (!cancelled) snap();
       });
       ro.observe(thread);
+      ro.observe(chatSlot);
     }
     if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === "function") {
       document.fonts.ready.then(() => {
@@ -5547,7 +5550,7 @@ function setupShellDropdownsAndProjects() {
     }
     const pinnedOnly = orderedIds.map((id) => byId.get(id)).filter(Boolean);
     const pinnedIds = new Set(orderedIds);
-    const currentCid = getInitialConversationId();
+    const currentCid = activeConversationId || getInitialConversationId();
 
     /* Reconcile: remove any unpinned/placeholder tab not in the pinned set (#1681 item 1) */
     for (const existing of Array.from(strip.querySelectorAll(".agy-tab"))) {
@@ -5863,6 +5866,20 @@ function setupShellDropdownsAndProjects() {
         } else if (ssrThread) {
           hydrateSsrThreadInPlace(chatSlot, ssrThread, ssrCid);
         }
+        /* Reconcile active tab state & mount floating Overview card on SSR boot (#3157) */
+        const ssrTabStrip = document.querySelector("#agy-browser-tabstrip .agy-tabstrip-tabs");
+        if (ssrTabStrip) {
+          for (const tab of ssrTabStrip.querySelectorAll(".agy-tab")) {
+            const match = tab.getAttribute("data-conversation-id") === ssrCid;
+            tab.setAttribute("data-active", match ? "1" : "0");
+            tab.setAttribute("aria-selected", match ? "true" : "false");
+          }
+        }
+        window.setTimeout(() => {
+          if (activeConversationId === ssrCid && document.body.dataset.csgDestination === "Conversation") {
+            mountFloatingOverviewCard(ssrCid);
+          }
+        }, 0);
         scheduleConversationTail();
       }
     }

@@ -745,6 +745,10 @@ body[data-aux-open="true"] [data-split-sash="aux"] {
   transition: width 300ms var(--ease-expo-out), opacity 200ms ease;
 }
 
+body:not([data-aux-open="true"]) [data-testid="aux-pane-overview"] {
+  display: none !important;
+}
+
 body[data-aux-open="true"] #aux-side-panel-wrap {
   width: var(--aux-pane-width-user, min(720px, 44vw)) !important;
   min-width: 360px !important;
@@ -1149,16 +1153,16 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   margin-right: 0;
   font-size: var(--font-size, 14px);
   overflow-y: auto;
-  padding-left: 16px;
+  padding-left: 0;
   padding-right: 0;
   scrollbar-width: thin;
   scrollbar-gutter: auto;
   box-sizing: border-box;
 }
 
-/* 1:1 chat thread margins & bubbles aligned 0px with #agent-input-box (#1616 item 1, #1658, #2944) */
+/* 1:1 chat thread margins & bubbles aligned 0px with #agent-input-box (#1616 item 1, #1658, #2944, #3157) */
 .csg-live-chat-thread {
-  width: min(768px, calc(100% - 16px));
+  width: min(768px, calc(100% - 32px));
   max-width: 768px;
   margin-inline: auto;
   padding: 24px 0 32px;

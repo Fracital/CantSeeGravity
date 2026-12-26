@@ -652,6 +652,11 @@ int main(void) {
 	assert(strstr(resp, "\"forked_from\":\"wave57b-fork-src\"") != NULL);
 	assert(strstr(resp, "\"id\":\"") != NULL);
 
+	/* Wave 63b regression: unscoped /api/overview must NOT leak global subagents */
+	assert(http_get_local(port, "/api/overview", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"subagents_total\":0") != NULL);
+	assert(strstr(resp, "\"items\":[]") != NULL);
+
 	kill(child, SIGTERM);
 	int st = 0;
 	waitpid(child, &st, 0);

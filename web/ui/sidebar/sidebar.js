@@ -1512,11 +1512,25 @@ if (typeof document !== "undefined") {
         if (!btn || btn.dataset.csgToggleBound === "1") return;
         btn.dataset.csgToggleBound = "1";
         btn.classList.add("rounded-[6px]", "px-1.5", "-ml-1.5", "transition-colors");
+        const resolveHoverBg = () => {
+          const rootStyle = getComputedStyle(document.documentElement);
+          const candidates = [
+            rootStyle.getPropertyValue("--agy-theme-hover-bg"),
+            rootStyle.getPropertyValue("--agy-theme-hover"),
+          ];
+          for (const raw of candidates) {
+            const val = String(raw || "").trim();
+            if (val && val !== "transparent" && val !== "rgba(0, 0, 0, 0)") return val;
+          }
+          return "rgba(255, 255, 255, 0.08)";
+        };
         const applyHover = (on) => {
           if (on) {
-            btn.style.setProperty("background-color", "var(--agy-theme-hover, rgba(255, 255, 255, 0.06))", "important");
+            btn.setAttribute("data-agy-hover", "1");
+            btn.style.setProperty("background-color", resolveHoverBg(), "important");
             btn.style.setProperty("color", "var(--agy-theme-fg, #fbf3e4)", "important");
           } else {
+            btn.removeAttribute("data-agy-hover");
             btn.style.removeProperty("background-color");
             btn.style.removeProperty("color");
           }
@@ -1763,6 +1777,11 @@ if (typeof document !== "undefined") {
           st.textContent = [
             "#projects-section-header, #conversations-section-header, #projects-section-header button, #conversations-section-header button {",
             "  font-size: 12px !important; font-weight: 450 !important; line-height: 16px !important;",
+            "}",
+            "#projects-section-header:hover button, #projects-section-header button:hover, #projects-section-header button[data-agy-hover=\"1\"],",
+            "#conversations-section-header:hover button, #conversations-section-header button:hover, #conversations-section-header button[data-agy-hover=\"1\"] {",
+            "  background-color: var(--agy-theme-hover-bg, var(--agy-theme-hover, rgba(255, 255, 255, 0.08))) !important;",
+            "  color: var(--agy-theme-fg, #fbf3e4) !important;",
             "}",
             "#new-conversation-button [data-testid=\"new-conversation-shortcut\"] {",
             "  opacity: 0; pointer-events: none; transition: opacity 120ms ease;",

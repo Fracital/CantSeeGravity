@@ -644,7 +644,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		128u, 93u, "div", "aux-pane-overview",
 		"", "Overview pane ready",
-		1830.00f, 36.00f, 48.00f, 939.00f, 0, 0
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
 		129u, 93u, "div", "aux-browser-pane",

@@ -923,6 +923,9 @@ export function renderActiveChatHtml(activeChat) {
       }
       const mdHtml = renderSsrMarkdown(raw);
       if (!mdHtml) return "";
+      const visibleText = mdHtml.replace(/<[^>]+>/g, "").replace(/&nbsp;/gi, " ").trim();
+      const hasVisibleRich = /<(?:img|svg|pre|table|button|a|hr)\b/i.test(mdHtml);
+      if (!visibleText && !hasVisibleRich) return "";
       const actionBarHtml =
         `<div class="csg-icon-actions flex items-center gap-1 mt-1 text-muted-foreground" data-testid="cascade-system-message-toolbar" data-ssr="1">` +
         `<button type="button" class="${SSR_ACTION_BTN_CLS}" data-csg-action="chat.msg.copy" aria-label="Copy" title="Copy">${SSR_COPY_SVG}</button>` +

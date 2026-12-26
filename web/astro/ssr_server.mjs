@@ -80,16 +80,27 @@ const server = http.createServer(async (req, res) => {
         res.end(errBody);
         return;
       }
-      const ac = new AbortController();
-      const timer = setTimeout(() => ac.abort(), 1200);
       let orchOk = false;
-      try {
-        const r = await fetch(`${ORCH_URL}/api/remote/info`, { method: "GET", signal: ac.signal });
-        orchOk = r.status === 200;
-      } catch {
-        orchOk = false;
-      } finally {
-        clearTimeout(timer);
+      for (let attempt = 0; attempt < 2 && !orchOk; attempt++) {
+        const ac = new AbortController();
+        const timer = setTimeout(() => ac.abort(), 5000);
+        try {
+          const r = await fetch(`${ORCH_URL}/api/remote/info`, { method: "GET", signal: ac.signal });
+          orchOk = r.status === 200;
+        } catch (err) {
+          orchOk = false;
+          const code = String(err?.cause?.code || err?.code || "");
+          if (attempt === 0 && (code === "ECONNREFUSED" || code === "ECONNRESET" || /ECONNREFUSED|ECONNRESET/i.test(String(err?.message || "")))) {
+            clearTimeout(timer);
+            await new Promise((r) => setTimeout(r, 50));
+            continue;
+          }
+        } finally {
+          clearTimeout(timer);
+        }
+        if (!orchOk && attempt === 0) {
+          await new Promise((r) => setTimeout(r, 50));
+        }
       }
       if (!orchOk) {
         const errBody = JSON.stringify({ ok: false, error: "orchestrator_unavailable" });

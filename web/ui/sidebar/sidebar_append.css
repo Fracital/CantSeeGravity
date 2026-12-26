@@ -241,9 +241,13 @@ body[data-ctrl-held="1"] #new-conversation-button [data-testid="new-conversation
 
 [data-testid="projects-section-header"] h2 button:hover,
 [data-testid="conversations-section-header"] h2 button:hover,
+#projects-section-header:hover button,
 #projects-section-header button:hover,
-#conversations-section-header button:hover {
-  background-color: var(--agy-theme-hover, rgba(255, 255, 255, 0.06)) !important;
+#projects-section-header button[data-agy-hover="1"],
+#conversations-section-header:hover button,
+#conversations-section-header button:hover,
+#conversations-section-header button[data-agy-hover="1"] {
+  background-color: var(--agy-theme-hover-bg, var(--agy-theme-hover, rgba(255, 255, 255, 0.08))) !important;
   color: var(--agy-theme-fg, #fbf3e4) !important;
 }
 

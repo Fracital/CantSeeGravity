@@ -222,12 +222,21 @@ export function getFileExtensionIconSvg(filePath) {
   return ICON_CODE_FILE_SVG;
 }
 
+function unescapeBasicHtmlEntities(s) {
+  return String(s || "")
+    .replace(/&quot;/g, "\"")
+    .replace(/&#39;/g, "'")
+    .replace(/&gt;/g, ">")
+    .replace(/&lt;/g, "<")
+    .replace(/&amp;/g, "&");
+}
+
 function truncateFileChipLabel(label, maxLen = 25) {
-  const s = String(label || "");
-  if (s.length <= maxLen) return s;
+  const plain = unescapeBasicHtmlEntities(label);
+  if (plain.length <= maxLen) return escapeHtml(plain);
   const keepStart = Math.max(8, Math.floor((maxLen - 3) * 0.55));
   const keepEnd = Math.max(6, maxLen - 3 - keepStart);
-  return `${s.slice(0, keepStart)}...${s.slice(s.length - keepEnd)}`;
+  return escapeHtml(`${plain.slice(0, keepStart)}...${plain.slice(plain.length - keepEnd)}`);
 }
 
 export function formatWorkedForLabel({ seconds = null, toolCount = 0, isRunning = false } = {}) {
@@ -566,8 +575,9 @@ function renderInlineMarkdown(text, opts = null) {
   out = out.replace(/(^|[^\\$])\$([^\s$][^$]*?)\$/g, '$1<span class="csg-math-inline" data-math="inline">$2</span>');
   out = out.replace(/\*\*([\s\S]+?)\*\*/g, "<strong>$1</strong>");
   out = out.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
-  /* Wave 60: verbatim sidecar:// links (Swarm red link, dashboard outlined pill, unknown extension fallback) */
-  out = out.replace(/\[([^\]]+)\]\((sidecar:\/\/[^)\s]+)\)/g, (_, label, uri) => {
+  /* Wave 60 + Wave 63: strict /^sidecar:\/\//i prefix matching */
+  out = out.replace(/\[([^\]]+)\]\((sidecar:\/\/[^)\s]+)\)/gi, (full, label, uri) => {
+    if (!/^sidecar:\/\//i.test(uri)) return full;
     const target = uri.replace(/^sidecar:\/\//i, "").toLowerCase();
     const isSwarm = target.startsWith("swarm");
     const isDashboard = target.startsWith("dashboard");
@@ -3222,8 +3232,9 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   if (!trimmedText && !hasAttachments && !hasTools && !turn.error && !ctxSummary.hasSummary && turn.role !== "user") {
     return null;
   }
-  const hasStatusTitle = Boolean(turn.title && turn.title.trim()) &&
-    (turn.kind === "status" || turn.kind === "agent_message" || turn.kind === "scheduled" || turn.kind === "automation" || turn.kind === "system" || !trimmedText);
+  const isToolTurn = rawKind === "tool" || (hasTools && !trimmedText && /^(?:tool execution|tool|worked)$/i.test(rawTitle));
+  const hasStatusTitle = !isToolTurn && Boolean(turn.title && turn.title.trim()) &&
+    (turn.kind === "status" || turn.kind === "agent_message" || turn.kind === "scheduled" || turn.kind === "automation" || turn.kind === "system" || (!trimmedText && !hasTools));
   const compactedIndices = Array.isArray(opts.compactedAtStepIndices) ? opts.compactedAtStepIndices : null;
   const isCompactedStep = Boolean(
     turn.compacted ||
@@ -3493,6 +3504,7 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     if (strip) stepList.appendChild(strip);
   }
 
+  let hasVisibleProse = false;
   if (trimmedText) {
     const mdWrap = document.createElement("div");
     mdWrap.className = "px-2 py-1";
@@ -3501,8 +3513,14 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     body.className = "prose markdown text-base leading-relaxed select-text flex flex-col text-left w-full";
     body.appendChild(renderMarkdownToNodes(cleanContent));
     wireInteractivePills(body);
-    mdWrap.appendChild(body);
-    stepList.appendChild(mdWrap);
+    const bodyText = String(body.textContent || "").trim();
+    const hasRichEl = typeof body.querySelector === "function" &&
+      Boolean(body.querySelector("img, svg, pre, table, button, a, hr"));
+    if (bodyText.length > 0 || hasRichEl) {
+      hasVisibleProse = true;
+      mdWrap.appendChild(body);
+      stepList.appendChild(mdWrap);
+    }
   }
 
   if (turn.error) {
@@ -3518,12 +3536,16 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   turnCards.setAttribute("data-test" + "id", "turn-cards-container");
   turnCards.className = "flex flex-col py-1 gap-1.5 [&:not(:empty)]:pb-2";
   /* Wave 32g + Wave 42b + Wave 62c: render steps-checklist-card & changed-files-card inside turn-cards-container */
+  let hasTurnCards = false;
   const turnSteps = Array.isArray(turn.steps) && turn.steps.length > 0
     ? turn.steps
     : (Array.isArray(rawTurn?.steps) && rawTurn.steps.length > 0 ? rawTurn.steps : null);
   if (turnSteps) {
     const stepsCard = renderStepsChecklistCard(turnSteps);
-    if (stepsCard) turnCards.appendChild(stepsCard);
+    if (stepsCard) {
+      turnCards.appendChild(stepsCard);
+      hasTurnCards = true;
+    }
   }
   const turnDiffPayload = turn.diff && (Number(turn.diff.file_count || 0) > 0 || (Array.isArray(turn.diff.files) && turn.diff.files.length > 0))
     ? turn.diff
@@ -3532,13 +3554,19 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       : null);
   if (turnDiffPayload) {
     const cfCard = renderChangedFilesCard(turnDiffPayload, { conversationId: opts.conversationId || "" });
-    if (cfCard) turnCards.appendChild(cfCard);
+    if (cfCard) {
+      turnCards.appendChild(cfCard);
+      hasTurnCards = true;
+    }
+  }
+  if (!hasVisibleProse && !hasTools && !hasAttachments && !turn.error && !hasTurnCards && !isCompactedStep) {
+    return null;
   }
   row.appendChild(turnCards);
   turnOuter.appendChild(row);
 
   /* Verbatim parity/dom/live_rip/chat_thread.html @40360 cascade-system-message-toolbar */
-  if (trimmedText) {
+  if (hasVisibleProse) {
     const fs = document.createElement("fieldset");
     fs.setAttribute("aria-label", "Response actions");
     fs.className = "min-w-0 border-0 p-0 m-0";

@@ -29,6 +29,7 @@ let rawTotal = 0;
 let brTotal = 0;
 let gzTotal = 0;
 let count = 0;
+let pruned = 0;
 
 function compressFile(full) {
   const raw = fs.readFileSync(full);
@@ -42,6 +43,23 @@ function compressFile(full) {
   brTotal += br.length;
   gzTotal += gz.length;
   count++;
+}
+
+function pruneOrphanSidecars(dir) {
+  if (!fs.existsSync(dir)) return;
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  for (const ent of entries) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) {
+      pruneOrphanSidecars(full);
+    } else if (ent.isFile() && (ent.name.endsWith(".br") || ent.name.endsWith(".gz"))) {
+      const srcPath = full.slice(0, -3);
+      if (!fs.existsSync(srcPath)) {
+        fs.unlinkSync(full);
+        pruned++;
+      }
+    }
+  }
 }
 
 function walkSubdir(dir) {
@@ -59,10 +77,21 @@ function walkSubdir(dir) {
       const st = fs.statSync(full);
       if (st.size >= SUBDIR_MIN_BYTES) {
         compressFile(full);
+      } else {
+        // Prune stale sidecars if an asset shrank below the threshold.
+        for (const sfx of [".br", ".gz"]) {
+          const sc = `${full}${sfx}`;
+          if (fs.existsSync(sc)) {
+            fs.unlinkSync(sc);
+            pruned++;
+          }
+        }
       }
     }
   }
 }
+
+pruneOrphanSidecars(distDir);
 
 for (const name of topTargets) {
   const full = path.join(distDir, name);
@@ -74,5 +103,5 @@ walkSubdir(path.join(distDir, "ui"));
 walkSubdir(path.join(distDir, "stomp"));
 
 console.log(
-  `[compress-web] files=${count} raw=${rawTotal}B br=${brTotal}B gz=${gzTotal}B`
+  `[compress-web] files=${count} pruned=${pruned} raw=${rawTotal}B br=${brTotal}B gz=${gzTotal}B`
 );

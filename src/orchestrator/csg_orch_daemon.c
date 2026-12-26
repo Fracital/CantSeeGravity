@@ -4292,72 +4292,6 @@ static size_t render_tools_catalog_json(const csg_mcp_client_t *mcp, char *out, 
 	return pos;
 }
 
-static void get_git_diff_numstat(const char *repo_dir, int *out_files, int *out_added, int *out_deleted) {
-	if (out_files) *out_files = 0;
-	if (out_added) *out_added = 0;
-	if (out_deleted) *out_deleted = 0;
-	if (!repo_dir || repo_dir[0] == '\0') return;
-
-	int pipefd[2];
-	if (pipe(pipefd) != 0) return;
-	pid_t pid = fork();
-	if (pid < 0) {
-		close(pipefd[0]);
-		close(pipefd[1]);
-		return;
-	}
-	if (pid == 0) {
-		close(pipefd[0]);
-		dup2(pipefd[1], STDOUT_FILENO);
-		int dn = open("/dev/null", O_WRONLY);
-		if (dn >= 0) {
-			dup2(dn, STDERR_FILENO);
-			close(dn);
-		}
-		close(pipefd[1]);
-		const char *argv_list[] = { "/usr/bin/git", "-C", repo_dir, "diff", "--numstat", NULL };
-		execv("/usr/bin/git", (char *const *)argv_list);
-		_exit(127);
-	}
-	close(pipefd[1]);
-	static char buf[32768];
-	size_t tot = 0u;
-	while (tot + 1u < sizeof(buf)) {
-		ssize_t r = read(pipefd[0], buf + tot, sizeof(buf) - 1u - tot);
-		if (r <= 0) break;
-		tot += (size_t)r;
-	}
-	buf[tot] = '\0';
-	close(pipefd[0]);
-	int st = 0;
-	waitpid(pid, &st, 0);
-
-	/* Parse lines of "<added>\t<deleted>\t<path>" (binary files use "-") */
-	int files = 0, added = 0, deleted = 0;
-	const char *p = buf;
-	while (*p) {
-		const char *eol = strchr(p, '\n');
-		size_t llen = eol ? (size_t)(eol - p) : strlen(p);
-		if (llen > 0u) {
-			const char *tab1 = memchr(p, '\t', llen);
-			if (tab1) {
-				size_t rem = llen - (size_t)(tab1 + 1 - p);
-				const char *tab2 = memchr(tab1 + 1, '\t', rem);
-				if (tab2) {
-					files++;
-					if (isdigit((unsigned char)*p)) added += atoi(p);
-					if (isdigit((unsigned char)tab1[1])) deleted += atoi(tab1 + 1);
-				}
-			}
-		}
-		if (!eol) break;
-		p = eol + 1;
-	}
-	if (out_files) *out_files = files;
-	if (out_added) *out_added = added;
-	if (out_deleted) *out_deleted = deleted;
-}
-
 static void resolve_conv_workspace_dir(const char *conv_id, char *out_dir, size_t cap) {
 	snprintf(out_dir, cap, "/home/dev/src/cantseegravity");
 	if (!conv_id || conv_id[0] == '\0') return;
@@ -5332,15 +5266,20 @@ static bool detect_active_transcript_goal(const char *conv_id, char *out_text, s
 	return goal_active;
 }
 
+static size_t get_cached_diff_json(const char *conv_id, const char **out_ptr);
+
 static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap) {
 	char conv_id[80] = "";
 	if (conv_id_in && is_safe_conv_id(conv_id_in)) {
 		snprintf(conv_id, sizeof(conv_id), "%.79s", conv_id_in);
 	}
-	char repo_dir[256] = "";
-	resolve_conv_workspace_dir(conv_id, repo_dir, sizeof(repo_dir));
 	int rev_files = 0, rev_added = 0, rev_deleted = 0;
-	get_git_diff_numstat(repo_dir, &rev_files, &rev_added, &rev_deleted);
+	const char *cached_diff = NULL;
+	if (get_cached_diff_json(conv_id, &cached_diff) > 2u && cached_diff) {
+		extract_json_int(cached_diff, "file_count", &rev_files);
+		extract_json_int(cached_diff, "total_additions", &rev_added);
+		extract_json_int(cached_diff, "total_deletions", &rev_deleted);
+	}
 
 	static char members_buf[524288];
 	members_buf[0] = '\0';
@@ -5375,22 +5314,18 @@ static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap
 	uint32_t sub_total = 0u, sub_running = 0u, sub_waiting = 0u;
 	uint32_t db_total_count = 0u, db_running_count = 0u, db_waiting_count = 0u;
 	sqlite3 *db = NULL;
-	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
+	if (conv_id[0] != '\0' &&
+	    sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
 	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
 		sqlite3_busy_timeout(db, 100);
 		const char *cnt_sql =
-			conv_id[0]
-			? "SELECT COUNT(*), "
-			  "SUM(CASE WHEN status LIKE '%RUNNING%' THEN 1 ELSE 0 END), "
-			  "SUM(CASE WHEN status NOT LIKE '%RUNNING%' AND not_fully_idle = 1 THEN 1 ELSE 0 END) "
-			  "FROM conversation_summaries WHERE parent_conversation_id = ?;"
-			: "SELECT COUNT(*), "
-			  "SUM(CASE WHEN status LIKE '%RUNNING%' THEN 1 ELSE 0 END), "
-			  "SUM(CASE WHEN status NOT LIKE '%RUNNING%' AND not_fully_idle = 1 THEN 1 ELSE 0 END) "
-			  "FROM conversation_summaries WHERE parent_conversation_id != '';";
+			"SELECT COUNT(*), "
+			"SUM(CASE WHEN status LIKE '%RUNNING%' THEN 1 ELSE 0 END), "
+			"SUM(CASE WHEN status NOT LIKE '%RUNNING%' AND not_fully_idle = 1 THEN 1 ELSE 0 END) "
+			"FROM conversation_summaries WHERE parent_conversation_id = ?;";
 		sqlite3_stmt *cstmt = NULL;
 		if (sqlite3_prepare_v2(db, cnt_sql, -1, &cstmt, NULL) == SQLITE_OK && cstmt) {
-			if (conv_id[0]) sqlite3_bind_text(cstmt, 1, conv_id, -1, SQLITE_STATIC);
+			sqlite3_bind_text(cstmt, 1, conv_id, -1, SQLITE_STATIC);
 			if (sqlite3_step(cstmt) == SQLITE_ROW) {
 				db_total_count = (uint32_t)sqlite3_column_int(cstmt, 0);
 				db_running_count = (uint32_t)sqlite3_column_int(cstmt, 1);
@@ -5399,16 +5334,12 @@ static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap
 			sqlite3_finalize(cstmt);
 		}
 		const char *sql =
-			conv_id[0]
-			? "SELECT conversation_id, COALESCE(agent_name,''), COALESCE(title,''), COALESCE(status,''), COALESCE(not_fully_idle,0) "
-			  "FROM conversation_summaries WHERE parent_conversation_id = ? "
-			  "ORDER BY CASE WHEN status LIKE '%RUNNING%' THEN 0 WHEN not_fully_idle = 1 THEN 1 ELSE 2 END, last_modified_time DESC LIMIT 128;"
-			: "SELECT conversation_id, COALESCE(agent_name,''), COALESCE(title,''), COALESCE(status,''), COALESCE(not_fully_idle,0) "
-			  "FROM conversation_summaries WHERE parent_conversation_id != '' "
-			  "ORDER BY CASE WHEN status LIKE '%RUNNING%' THEN 0 WHEN not_fully_idle = 1 THEN 1 ELSE 2 END, last_modified_time DESC LIMIT 128;";
+			"SELECT conversation_id, COALESCE(agent_name,''), COALESCE(title,''), COALESCE(status,''), COALESCE(not_fully_idle,0) "
+			"FROM conversation_summaries WHERE parent_conversation_id = ? "
+			"ORDER BY CASE WHEN status LIKE '%RUNNING%' THEN 0 WHEN not_fully_idle = 1 THEN 1 ELSE 2 END, last_modified_time DESC LIMIT 128;";
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
-			if (conv_id[0]) sqlite3_bind_text(stmt, 1, conv_id, -1, SQLITE_STATIC);
+			sqlite3_bind_text(stmt, 1, conv_id, -1, SQLITE_STATIC);
 			while (sqlite3_step(stmt) == SQLITE_ROW && pos + 512u < cap) {
 				const char *sid = (const char *)sqlite3_column_text(stmt, 0);
 				const char *aname = (const char *)sqlite3_column_text(stmt, 1);
@@ -5837,7 +5768,7 @@ static struct {
 } g_cache_models;
 
 #define CSG_CONV_CACHE_SLOTS 8u
-#define CSG_CONV_CACHE_TTL_MS 10000ULL
+#define CSG_CONV_CACHE_TTL_MS 30000ULL
 
 typedef struct {
 	uint64_t ts_ms;
@@ -6917,7 +6848,7 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 	uint64_t snap_now = now_epoch_ms();
 	if (g_cache_snapshot.ts_ms != 0u &&
 	    snap_now >= g_cache_snapshot.ts_ms &&
-	    (snap_now - g_cache_snapshot.ts_ms) < CSG_CACHE_TTL_MS &&
+	    (snap_now - g_cache_snapshot.ts_ms) < 10000ULL &&
 	    g_cache_snapshot.limit == limit &&
 	    g_cache_snapshot.f_mtime == cur_mtime &&
 	    g_cache_snapshot.f_size == cur_size &&
