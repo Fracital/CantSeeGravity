@@ -1085,7 +1085,8 @@ function formatSsrToolActionRowHtml(tc) {
 }
 
 function renderSsrCollapsibleRow(label, bodyHtml, stepIndex, extraAttrs = "") {
-  const safeLabel = escapeHtml(label);
+  const resolvedLabel = String(label || "").trim() || "Worked for 1s";
+  const safeLabel = escapeHtml(resolvedLabel);
   const inner = bodyHtml || `<div class="text-xs text-muted-foreground px-2 py-1">${safeLabel}</div>`;
   return (
     `<div class="relative w-full" data-step-index="${Number(stepIndex) || 0}" data-ssr="1"${extraAttrs}>` +

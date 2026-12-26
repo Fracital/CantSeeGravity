@@ -3269,7 +3269,12 @@ function isThinkingToolCall(tc) {
 
 function buildWorkedForCollapsible(summaryText, _thinkingText, toolCalls, stateKey = "") {
   /* Verbatim parity/dom/live_rip/chat_thread.html worked-for-collapsible + main.js J0 animation */
-  const key = stateKey || `${summaryText}`;
+  const resolvedSummary = String(summaryText || "").trim() || (
+    Array.isArray(toolCalls) && toolCalls.length
+      ? (toolCalls.length === 1 ? "Ran 1 tool" : `Ran ${toolCalls.length} tools`)
+      : "Worked for 1s"
+  );
+  const key = stateKey || `${resolvedSummary}`;
   const initialOpen = expandedWorkedForKeys.has(key);
 
   const wrap = document.createElement("div");
@@ -3287,7 +3292,7 @@ function buildWorkedForCollapsible(summaryText, _thinkingText, toolCalls, stateK
 
   const lbl = document.createElement("span");
   lbl.className = "text-muted-foreground truncate min-w-0";
-  lbl.textContent = summaryText;
+  lbl.textContent = resolvedSummary;
   btn.appendChild(lbl);
 
   const chevWrap = document.createElement("span");
