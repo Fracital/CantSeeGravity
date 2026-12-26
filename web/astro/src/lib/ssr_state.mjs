@@ -916,7 +916,7 @@ function buildConvTitleMap(state) {
 
 function resolveSsrSenderUuidLabel(label, convTitleMap) {
   const s = String(label || "").trim();
-  const m = s.match(/^(Message from\s+)([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
+  const m = s.match(/^(Message from\s+)([0-9a-f]{8}(?:-[0-9a-f-]{4,27})?)(?:\/[a-z0-9_-]+)?(?:\.{3})?$/i);
   if (!m) return s;
   const uuid = m[2].toLowerCase();
   const resolved = convTitleMap && typeof convTitleMap.get === "function" ? convTitleMap.get(uuid) : "";
@@ -1240,7 +1240,51 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null) {
       `</div>`
     );
   }
-  const items = out.join("");
+const SSR_STEP_CHECK_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="csg-step-icon csg-step-icon-done shrink-0"><path d="m424-296 282-282-56-56-226 226-114-114-56 56 170 170Zm56 216q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z"/></svg>';
+const SSR_STEP_PROGRESS_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class="csg-step-icon csg-step-icon-progress shrink-0"><circle cx="5.5" cy="5.5" r="1.45"/><circle cx="10.5" cy="5.5" r="1.45" opacity="0.55"/><circle cx="5.5" cy="10.5" r="1.45" opacity="0.55"/><circle cx="10.5" cy="10.5" r="1.45"/></svg>';
+const SSR_STEP_PENDING_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true" class="csg-step-icon csg-step-icon-pending shrink-0"><circle cx="12" cy="12" r="8.5"/></svg>';
+const SSR_STEP_CANCEL_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="csg-step-icon csg-step-icon-cancel shrink-0"><path d="m336-280 144-144 144 144 56-56-144-144 144-144-56-56-144 144-144-144-56 56 144 144-144 144 56 56ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z"/></svg>';
+
+function renderSsrStepsChecklistHtml(steps) {
+  if (!Array.isArray(steps) || steps.length === 0) return "";
+  const rows = [];
+  for (const s of steps) {
+    if (!s) continue;
+    const title = String(typeof s === "string" ? s : (s.title ?? s.step ?? s.label ?? s.text ?? "")).trim();
+    if (!title) continue;
+    const raw = String(typeof s === "string" ? "pending" : (s.status ?? s.state ?? "pending")).trim().toLowerCase();
+    const status = raw === "done" || raw === "completed" || raw === "complete"
+      ? "done"
+      : raw === "in_progress" || raw === "running" || raw === "active"
+        ? "in_progress"
+        : raw === "failed" || raw === "error"
+          ? "failed"
+          : raw === "skipped" || raw === "cancelled" || raw === "canceled"
+            ? "skipped"
+            : "pending";
+    const iconSvg = status === "done"
+      ? SSR_STEP_CHECK_SVG
+      : status === "in_progress"
+        ? SSR_STEP_PROGRESS_SVG
+        : (status === "failed" || status === "skipped")
+          ? SSR_STEP_CANCEL_SVG
+          : SSR_STEP_PENDING_SVG;
+    rows.push(
+      `<div class="csg-steps-checklist-row is-${status}" data-step-status="${status}">` +
+      `<span class="csg-steps-checklist-icon inline-flex shrink-0 items-center justify-center">${iconSvg}</span>` +
+      `<span class="csg-steps-checklist-title min-w-0">${esc(title)}</span></div>`
+    );
+  }
+  if (!rows.length) return "";
+  return `<div data-testid="steps-checklist-card" class="csg-steps-checklist-card">${rows.join("")}</div>`;
+}
+
+  const stepsHtml = renderSsrStepsChecklistHtml(state?.steps);
+  const items = out.join("") + stepsHtml;
   return `<div class="csg-live-chat-thread max-w-[768px] w-full mx-auto py-6" data-ssr-chat="1">${items}</div>`;
 }
 

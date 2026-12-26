@@ -520,10 +520,23 @@ body[data-csg-destination="NewRun"] #home-scroll {
 
 #sidebar-pane #sidebar-navigation-items a#new-conversation-button:hover,
 #sidebar-pane #new-conversation-button.agy-sidebar-raised:hover,
-#new-conversation-button:hover {
+#new-conversation-button:hover,
+html.agy-custom-theme-active #new-conversation-button:hover {
   border: 0 !important;
-  background: var(--sidebar-muted, rgba(255, 255, 255, 0.08)) !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.067) inset, 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 1px 2px rgba(0, 0, 0, 0.3) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: var(--agy-theme-fg, var(--foreground, #fbf3e4)) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.14) inset, 0 0 0 1px rgba(255, 255, 255, 0.14) inset, 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+}
+
+#new-conversation-button:hover > span.truncate,
+#new-conversation-button:focus-visible > span.truncate {
+  text-decoration: underline !important;
+  text-underline-offset: 2px;
+}
+
+#new-conversation-button:hover svg,
+#new-conversation-button:focus-visible svg {
+  color: var(--agy-theme-fg, var(--foreground, #fbf3e4)) !important;
 }
 
 #agy-browser-tabstrip .agy-tab[data-active="1"] {
@@ -1052,6 +1065,14 @@ body[data-agy-theme] #agent-input-box,
   opacity: 0;
   pointer-events: none;
   transition: opacity 120ms ease;
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: var(--agy-theme-fg, var(--foreground, #fbf3e4)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 9999px !important;
+  padding: 1px 7px !important;
+  font-size: 11px !important;
+  line-height: 16px !important;
+  box-shadow: none !important;
 }
 
 #new-conversation-button:hover [data-testid="new-conversation-shortcut"],

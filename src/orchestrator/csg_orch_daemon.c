@@ -3452,15 +3452,67 @@ static void extract_tool_call_names_json(const char *line, char *out, size_t cap
 	out[pos++] = '[';
 	uint32_t count = 0u;
 	const char *p = lb;
-	while (p < end && count < 16u && pos + 80u < cap) {
+	while (p < end && count < 16u && pos + 256u < cap) {
 		const char *nk = strstr(p, "\"name\"");
 		if (!nk || nk >= end) break;
+		/* Bound args lookup to this tool_call object (up to next "name" or end) */
+		const char *next_nk = strstr(nk + 6, "\"name\"");
+		const char *obj_end = (next_nk && next_nk < end) ? next_nk : end;
 		char tname[64] = "";
 		if (extract_json_str(nk, "name", tname, sizeof(tname)) && tname[0] != '\0') {
 			char et[96];
 			json_escape_into(tname, et, sizeof(et));
-			clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "%s\"%s\"", count ? "," : "", et));
-			count++;
+			char tsum[160] = "", tpath[256] = "", tcmd[160] = "", tqry[128] = "";
+			const char *ak = strstr(nk, "\"args\"");
+			if (ak && ak < obj_end) {
+				size_t seg = (size_t)(obj_end - ak);
+				char argbuf[2048];
+				if (seg >= sizeof(argbuf)) seg = sizeof(argbuf) - 1u;
+				memcpy(argbuf, ak, seg);
+				argbuf[seg] = '\0';
+				extract_json_str(argbuf, "toolSummary", tsum, sizeof(tsum));
+				extract_json_str(argbuf, "Path", tpath, sizeof(tpath));
+				if (!tpath[0]) extract_json_str(argbuf, "path", tpath, sizeof(tpath));
+				extract_json_str(argbuf, "CommandLine", tcmd, sizeof(tcmd));
+				extract_json_str(argbuf, "Query", tqry, sizeof(tqry));
+				if (!tqry[0]) extract_json_str(argbuf, "query", tqry, sizeof(tqry));
+			}
+			char esum[220], epath[320], ecmd[220], eqry[180];
+			char obj[1408];
+			size_t opos = 0u;
+			if (tsum[0] || tpath[0] || tcmd[0] || tqry[0]) {
+				clamp_snprintf_pos(&opos, sizeof(obj), snprintf(obj + opos, sizeof(obj) - opos, "%s{\"name\":\"%s\"", count ? "," : "", et));
+				if (tsum[0] && opos + 256u < sizeof(obj)) {
+					json_escape_into(tsum, esum, sizeof(esum));
+					clamp_snprintf_pos(&opos, sizeof(obj), snprintf(obj + opos, sizeof(obj) - opos, ",\"toolSummary\":\"%s\"", esum));
+				}
+				if (tpath[0] && opos + 384u < sizeof(obj)) {
+					json_escape_into(tpath, epath, sizeof(epath));
+					clamp_snprintf_pos(&opos, sizeof(obj), snprintf(obj + opos, sizeof(obj) - opos, ",\"path\":\"%s\"", epath));
+				}
+				if (tcmd[0] && opos + 256u < sizeof(obj)) {
+					json_escape_into(tcmd, ecmd, sizeof(ecmd));
+					clamp_snprintf_pos(&opos, sizeof(obj), snprintf(obj + opos, sizeof(obj) - opos, ",\"command\":\"%s\"", ecmd));
+				}
+				if (tqry[0] && opos + 256u < sizeof(obj)) {
+					json_escape_into(tqry, eqry, sizeof(eqry));
+					clamp_snprintf_pos(&opos, sizeof(obj), snprintf(obj + opos, sizeof(obj) - opos, ",\"query\":\"%s\"", eqry));
+				}
+				if (opos + 2u <= sizeof(obj)) {
+					obj[opos++] = '}';
+					obj[opos] = '\0';
+				}
+			} else {
+				clamp_snprintf_pos(&opos, sizeof(obj), snprintf(obj + opos, sizeof(obj) - opos, "%s\"%s\"", count ? "," : "", et));
+			}
+			if (opos + 2u < cap - pos) {
+				memcpy(out + pos, obj, opos);
+				pos += opos;
+				out[pos] = '\0';
+				count++;
+			} else {
+				break;
+			}
 		}
 		p = nk + 6;
 	}
@@ -3584,7 +3636,7 @@ static void stream_conversation_sse(
 			char role[16];
 			char text[32768];
 			char thinking[2048];
-			char tool_calls[512];
+			char tool_calls[4096];
 			char attachments[1024];
 			char created_at[48];
 		} clean_turn_t;
@@ -3657,7 +3709,7 @@ static void stream_conversation_sse(
 		if (next_before > 0 && since_seq == 0) has_more = true;
 
 		/* Emit in chronological order (oldest -> newest) */
-		static char ev_data[73728];
+		static char ev_data[81920];
 		static char etext[65536];
 		static char ethink[4096];
 		for (int i = turn_count - 1; i >= 0; i--) {
@@ -7007,6 +7059,174 @@ static size_t render_conv_artifacts_json(const char *conv_id, char *out, size_t 
 	return pos;
 }
 
+static int64_t parse_iso8601_ms(const char *s) {
+	if (!s || strlen(s) < 19u) return 0;
+	int y = 0, mo = 0, d = 0, hh = 0, mm = 0, ss = 0;
+	if (sscanf(s, "%d-%d-%dT%d:%d:%d", &y, &mo, &d, &hh, &mm, &ss) != 6) return 0;
+	if (y < 1970 || mo < 1 || mo > 12 || d < 1 || d > 31) return 0;
+	/* Howard Hinnant pure ISO C11 civil-from-days UTC epoch conversion */
+	int64_t cy = (int64_t)y - (mo <= 2 ? 1 : 0);
+	int64_t era = (cy >= 0 ? cy : cy - 399) / 400;
+	int64_t yoe = cy - era * 400;
+	int64_t mp = (int64_t)mo + (mo > 2 ? -3 : 9);
+	int64_t doy = (153 * mp + 2) / 5 + (int64_t)d - 1;
+	int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+	int64_t days = era * 146097 + doe - 719468;
+	int64_t secs = days * 86400 + (int64_t)hh * 3600 + (int64_t)mm * 60 + (int64_t)ss;
+	if (secs < 0) return 0;
+	return secs * 1000;
+}
+
+static size_t nav_turns_clean_snippet(const char *in, char *out, size_t cap) {
+	if (!out || cap == 0u) return 0u;
+	out[0] = '\0';
+	if (!in) return 0u;
+	const char *p = in;
+	const char *ur = strstr(p, "<USER_REQUEST>");
+	if (ur) p = ur + 14;
+	const char *end = ur ? strstr(p, "</USER_REQUEST>") : NULL;
+	const char *limit = end ? end : (p + strlen(p));
+	size_t w = 0u;
+	bool prev_sp = true;
+	while (p < limit && w + 1u < cap) {
+		unsigned char c = (unsigned char)*p++;
+		if (c == '<') {
+			if (strncmp(p - 1, "<ADDITIONAL_METADATA>", 21u) == 0 ||
+			    strncmp(p - 1, "<CONTEXT_SUMMARY>", 17u) == 0) {
+				break;
+			}
+		}
+		if (c == '\n' || c == '\r' || c == '\t' || c == ' ') {
+			if (!prev_sp) {
+				out[w++] = ' ';
+				prev_sp = true;
+			}
+			continue;
+		}
+		if (c < 0x20u) continue;
+		out[w++] = (char)c;
+		prev_sp = false;
+	}
+	while (w > 0u && out[w - 1u] == ' ') w--;
+	out[w] = '\0';
+	return w;
+}
+
+typedef struct {
+	char conv_id[80];
+	int64_t f_mtime;
+	int64_t f_size;
+	size_t len;
+} nav_turns_cache_t;
+
+static nav_turns_cache_t g_cache_nav_turns;
+static char g_nav_turns_json[262144];
+
+static size_t get_cached_nav_turns_json(const char *conv_id, const char **out_arr_ptr) {
+	static const char empty_arr[] = "[]";
+	if (out_arr_ptr) *out_arr_ptr = empty_arr;
+	if (!conv_id || !is_safe_conv_id(conv_id)) return 2u;
+
+	char tpath[384];
+	snprintf(tpath, sizeof(tpath),
+	         "%.240s/%.80s/.system_generated/logs/transcript.jsonl",
+	         get_brain_root_dir(), conv_id);
+	struct stat tst;
+	if (stat(tpath, &tst) != 0) return 2u;
+	int64_t cur_mtime = (int64_t)tst.st_mtime;
+	int64_t cur_size = (int64_t)tst.st_size;
+
+	if (g_cache_nav_turns.len >= 2u &&
+	    g_cache_nav_turns.f_mtime == cur_mtime &&
+	    g_cache_nav_turns.f_size == cur_size &&
+	    strcmp(g_cache_nav_turns.conv_id, conv_id) == 0) {
+		if (out_arr_ptr) *out_arr_ptr = g_nav_turns_json;
+		return g_cache_nav_turns.len;
+	}
+
+	typedef struct {
+		long seq;
+		int64_t ts_ms;
+		char prompt[144];
+		char preview[164];
+	} nav_entry_t;
+	static nav_entry_t entries[512];
+	static char line[65536];
+	static char raw_content[16384];
+	static char ts_buf[48];
+	static char snip[200];
+
+	uint32_t total = 0u;
+	FILE *f = fopen(tpath, "rb");
+	if (f) {
+		long off = 0;
+		while (fgets(line, (int)sizeof(line), f)) {
+			long line_off = off;
+			size_t llen = strlen(line);
+			off += (long)llen;
+			/* Fast skip non-user / non-planner lines */
+			bool is_user = (strstr(line, "\"USER_INPUT\"") != NULL &&
+			                strstr(line, "\"USER_EXPLICIT\"") != NULL);
+			bool is_planner = (!is_user && total > 0u &&
+			                   strstr(line, "\"PLANNER_RESPONSE\"") != NULL);
+			if (!is_user && !is_planner) continue;
+			if (is_user) {
+				raw_content[0] = '\0';
+				if (!extract_json_str(line, "content", raw_content, sizeof(raw_content))) continue;
+				size_t slen = nav_turns_clean_snippet(raw_content, snip, sizeof(snip));
+				if (slen == 0u) continue;
+				ts_buf[0] = '\0';
+				extract_json_str(line, "created_at", ts_buf, sizeof(ts_buf));
+				int64_t ts_ms = parse_iso8601_ms(ts_buf);
+				nav_entry_t *e = &entries[total % 512u];
+				e->seq = line_off;
+				e->ts_ms = ts_ms;
+				snprintf(e->prompt, sizeof(e->prompt), "%.140s", snip);
+				e->preview[0] = '\0';
+				total++;
+			} else if (is_planner) {
+				nav_entry_t *last = &entries[(total - 1u) % 512u];
+				if (last->preview[0] != '\0') continue;
+				raw_content[0] = '\0';
+				if (!extract_json_str(line, "content", raw_content, sizeof(raw_content))) continue;
+				size_t slen = nav_turns_clean_snippet(raw_content, snip, sizeof(snip));
+				if (slen == 0u) continue;
+				snprintf(last->preview, sizeof(last->preview), "%.160s", snip);
+			}
+		}
+		fclose(f);
+	}
+
+	uint32_t keep = total < 512u ? total : 512u;
+	uint32_t start = total > 512u ? (total - 512u) : 0u;
+	size_t pos = 0u;
+	g_nav_turns_json[pos++] = '[';
+	uint32_t emitted = 0u;
+	for (uint32_t k = 0u; k < keep && pos + 512u < sizeof(g_nav_turns_json); k++) {
+		uint32_t idx = (start + k) % 512u;
+		const nav_entry_t *e = &entries[idx];
+		char eprompt[288], eprev[328];
+		json_escape_into(e->prompt, eprompt, sizeof(eprompt));
+		json_escape_into(e->preview, eprev, sizeof(eprev));
+		clamp_snprintf_pos(&pos, sizeof(g_nav_turns_json), snprintf(
+			g_nav_turns_json + pos, sizeof(g_nav_turns_json) - pos,
+			"%s{\"i\":%u,\"seq\":%ld,\"ts\":%lld,\"prompt\":\"%s\",\"preview\":\"%s\"}",
+			emitted ? "," : "", emitted, e->seq, (long long)e->ts_ms, eprompt, eprev
+		));
+		emitted++;
+	}
+	if (pos + 2u <= sizeof(g_nav_turns_json)) {
+		g_nav_turns_json[pos++] = ']';
+		g_nav_turns_json[pos] = '\0';
+	}
+	g_cache_nav_turns.f_mtime = cur_mtime;
+	g_cache_nav_turns.f_size = cur_size;
+	g_cache_nav_turns.len = pos;
+	snprintf(g_cache_nav_turns.conv_id, sizeof(g_cache_nav_turns.conv_id), "%.79s", conv_id);
+	if (out_arr_ptr) *out_arr_ptr = g_nav_turns_json;
+	return pos;
+}
+
 static size_t extract_latest_update_steps_json(const char *tail, size_t tail_len, char *out, size_t cap) {
 	if (!out || cap < 3u) return 0u;
 	snprintf(out, cap, "[]");
@@ -7089,7 +7309,7 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		bool collapsible;
 		char text[16384];
 		char thinking[1024];
-		char tool_calls[512];
+		char tool_calls[4096];
 		char attachments[1024];
 		char created_at[48];
 	} snap_turn_t;
@@ -7434,6 +7654,15 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"steps\":%.*s", (int)steps_len, steps_buf));
 	} else {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"steps\":[]"));
+	}
+
+	/* nav_turns: full-conversation user-turn index for 1:1 conversation-navigator rail */
+	const char *nav_arr = NULL;
+	size_t nav_len = get_cached_nav_turns_json(conv_id, &nav_arr);
+	if (nav_arr && nav_len >= 2u && pos + nav_len + 32u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"nav_turns\":%.*s", (int)nav_len, nav_arr));
+	} else {
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"nav_turns\":[]"));
 	}
 
 	/* diff + top-level files_changed (cached) */
@@ -10231,6 +10460,29 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			const char *cached = NULL;
 			get_cached_overview_json(cid, &cached);
 			send_json(cfd, 200, "OK", cached);
+		} else if (strcmp(method, "GET") == 0 && strncmp(raw_path, "/api/conversations/", 19u) == 0 &&
+		           strlen(raw_path) > 29u && strcmp(raw_path + strlen(raw_path) - 10u, "/nav-turns") == 0) {
+			size_t cid_len = strlen(raw_path) - 19u - 10u;
+			char cid[80] = "";
+			if (cid_len > 0u && cid_len < sizeof(cid)) {
+				memcpy(cid, raw_path + 19u, cid_len);
+				cid[cid_len] = '\0';
+			}
+			if (!is_safe_conv_id(cid)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_conversation_id\"}");
+			} else {
+				const char *nav_arr = NULL;
+				size_t nav_len = get_cached_nav_turns_json(cid, &nav_arr);
+				char ecid[112];
+				json_escape_into(cid, ecid, sizeof(ecid));
+				static char nav_resp[266240];
+				int n = snprintf(nav_resp, sizeof(nav_resp),
+				                 "{\"ok\":true,\"conversation_id\":\"%s\",\"nav_turns\":%.*s}",
+				                 ecid, (int)nav_len, nav_arr ? nav_arr : "[]");
+				if (n > 0) send_http(cfd, 200, "OK", "application/json; charset=utf-8",
+				                     (const uint8_t *)nav_resp, (size_t)n);
+				else send_json(cfd, 500, "Internal Server Error", "{\"ok\":false}");
+			}
 		} else if (strcmp(method, "GET") == 0 && strncmp(raw_path, "/api/conversations/", 19u) == 0 &&
 		           strlen(raw_path) > 28u && strcmp(raw_path + strlen(raw_path) - 9u, "/overview") == 0) {
 			size_t cid_len = strlen(raw_path) - 19u - 9u;

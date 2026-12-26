@@ -3913,12 +3913,25 @@ function setupShellDropdownsAndProjects() {
       `<span data-testid="breadcrumb-segment" class="text-foreground font-normal truncate min-w-0 flex-1" title="${title}">${title}</span></nav>`;
   };
 
+  const timelineNavTid = "data-test" + "id";
+  const tidNav = timelineNavTid;
   let timelineScrollBound = false;
   let timelineTurnsRef = [];
+  let timelineNavTurns = [];
+  let timelineActiveTurnIdx = -1;
+  let timelineRailConvId = "";
+  let timelineNavListScrollTop = 0;
+  let timelinePulseAnim = null;
+  let timelinePendingJump = null;
   const DOT_INACTIVE_CLS =
     "block h-1.5 w-1.5 rounded-full transition-[background-color,scale] duration-200 bg-muted-foreground/40 group-hover/dot:scale-125 group-hover/dot:bg-foreground/70 group-focus-visible/dot:scale-125 group-focus-visible/dot:bg-foreground/70";
   const DOT_ACTIVE_CLS =
     "block h-1.5 w-1.5 rounded-full transition-[background-color,scale] duration-200 bg-foreground";
+
+  const NAV_CHEVRON_UP_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-528 296-344l-56-56 240-240 240 240-56 56-184-184Z"/></svg>';
+  const NAV_CHEVRON_DOWN_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-344 240-584l56-56 184 184 184-184 56 56-240 240Z"/></svg>';
 
   const setDotActiveState = (btn, active) => {
     const span = btn.firstElementChild;
@@ -3941,40 +3954,235 @@ function setupShellDropdownsAndProjects() {
     }
   };
 
+  /* Verbatim Antigravity 2.43.1 chapter grouping (ote) & flattening (ste) */
+  const navSameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+  const navBuildChapters = (navList) => {
+    if (!Array.isArray(navList) || navList.length === 0) return [];
+    const breaks = [0];
+    let prevTs = Number(navList[0]?.ts || 0);
+    for (let f = 1; f < navList.length; f++) {
+      const ts = Number(navList[f]?.ts || 0);
+      if (prevTs > 0 && ts > 0 && (ts - prevTs >= 57600000 || !navSameDay(prevTs, ts))) {
+        breaks.push(f);
+      }
+      if (ts > 0) prevTs = ts;
+    }
+    const chapters = [];
+    for (let b = 0; b < breaks.length; b++) {
+      let start = breaks[b];
+      const end = b + 1 < breaks.length ? breaks[b + 1] : navList.length;
+      const runLen = end - start;
+      const k = Math.max(1, Math.ceil(runLen / 24));
+      const base = Math.floor(runLen / k);
+      for (let m = 0; m < k; m++) {
+        const nextStart = start + base + (m < runLen % k ? 1 : 0);
+        chapters.push({
+          key: `chapter:${navList[start]?.seq ?? start}`,
+          startIndex: start,
+          endIndexExclusive: nextStart,
+          closed: end < navList.length,
+        });
+        start = nextStart;
+      }
+    }
+    return chapters;
+  };
+
+  const navFormatClock = (ms) => {
+    if (!ms || !Number.isFinite(ms) || ms <= 0) return "";
+    try {
+      return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    } catch {
+      return "";
+    }
+  };
+
+  const navFormatChapterTitle = (chap, navList) => {
+    let firstTs = 0;
+    let lastTs = 0;
+    for (let i = chap.startIndex; i < chap.endIndexExclusive; i++) {
+      const t = Number(navList[i]?.ts || 0);
+      if (t > 0) {
+        if (!firstTs) firstTs = t;
+        lastTs = t;
+      }
+    }
+    if (!firstTs || !lastTs) {
+      const s = chap.startIndex + 1;
+      return s === chap.endIndexExclusive ? `Turn ${s}` : `Turns ${s}-${chap.endIndexExclusive}`;
+    }
+    const f = new Date(firstTs);
+    const l = new Date(lastTs);
+    const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
+    const fDay = dayFmt.format(f);
+    const fClock = navFormatClock(firstTs);
+    const lClock = navFormatClock(lastTs);
+    const endPrefix = navSameDay(firstTs, lastTs) ? "" : `${dayFmt.format(l)}, `;
+    const endStr = `${endPrefix}${lClock}`;
+    return `${fDay}, ${fClock === endStr ? fClock : `${fClock} - ${endStr}`}`;
+  };
+
+  const getUserMessageEls = (thread) => {
+    if (!thread) return [];
+    const sel = '[data-test' + 'id="user-message"], [data-test' + 'id="user-input-step"]';
+    return Array.from(thread.querySelectorAll(sel));
+  };
+
+  const findDomTurnByNavEntry = (thread, entry) => {
+    if (!thread || !entry) return null;
+    const seq = Number(entry.seq);
+    const userEls = getUserMessageEls(thread);
+    if (Number.isFinite(seq) && seq >= 0) {
+      const exact = thread.querySelector(`[data-turn-seq="${seq}"]`);
+      if (exact) return exact;
+      for (const el of userEls) {
+        const eseq = Number(el.getAttribute("data-turn-seq") || el.closest?.("[data-turn-seq]")?.getAttribute("data-turn-seq"));
+        if (Number.isFinite(eseq) && eseq === seq) return el;
+      }
+    }
+    const needle = String(entry.prompt || "").trim().slice(0, 48).toLowerCase();
+    if (needle.length >= 6) {
+      for (const el of userEls) {
+        const txt = String(el.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+        if (txt.includes(needle)) return el;
+      }
+    }
+    return null;
+  };
+
+  const scrollChatAndPulse = (targetEl) => {
+    const chatSlot = document.getElementById("csg-slot-chat");
+    if (!chatSlot || !targetEl) return false;
+    stickyRepinActive = false;
+    if (activeScrollCtrl && typeof activeScrollCtrl.stopAutoScroll === "function") {
+      activeScrollCtrl.stopAutoScroll();
+    }
+    const top = Math.max(
+      0,
+      targetEl.getBoundingClientRect().top - chatSlot.getBoundingClientRect().top + chatSlot.scrollTop - 16
+    );
+    chatSlot.scrollTo({ top, behavior: "auto" });
+    if (timelinePulseAnim && typeof timelinePulseAnim.cancel === "function") {
+      timelinePulseAnim.cancel();
+    }
+    const pulseTarget = targetEl.querySelector?.(`[${tidNav}="user-input-step"], [${tidNav}="user-message-bubble"]`) || targetEl;
+    if (typeof pulseTarget.animate === "function") {
+      timelinePulseAnim = pulseTarget.animate(
+        [{ opacity: 1 }, { opacity: 0.35 }, { opacity: 1 }],
+        { duration: 700, easing: "ease-in-out" }
+      );
+    }
+    return true;
+  };
+
+  const loadOlderAndJumpToNavEntry = (entry, turnIdx) => {
+    const cid = activeConversationId;
+    if (!cid || !entry || !Number.isFinite(Number(entry.seq))) return;
+    const targetSeq = Number(entry.seq);
+    const thread = ensureChatThreadContainer();
+    if (!thread) return;
+    const beforeParam = targetSeq + 1024;
+    fetch(`${ENV_API_BASE}/api/conversations/stream?id=${encodeURIComponent(cid)}&before=${beforeParam}&limit=60`, {
+      credentials: "include",
+    })
+      .then((r) => (r.ok ? r.text() : ""))
+      .then((text) => {
+        if (cid !== activeConversationId || !text) return;
+        const turns = [];
+        for (const line of text.split("\n")) {
+          if (!line.startsWith("data:")) continue;
+          try {
+            const evt = JSON.parse(line.slice(5).trim());
+            if (evt && evt.type === "turn") turns.push(evt);
+            else if (evt && Array.isArray(evt.turns)) turns.push(...evt.turns);
+          } catch {}
+        }
+        if (!turns.length) return;
+        const frag = document.createDocumentFragment();
+        let idx = 0;
+        for (const t of turns) appendStructuredTurn(frag, t, idx++, true);
+        if (frag.childNodes.length > 0) {
+          thread.replaceChildren(frag);
+          if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
+            window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+          }
+          const found = findDomTurnByNavEntry(thread, entry);
+          if (found) scrollChatAndPulse(found);
+          timelineActiveTurnIdx = turnIdx;
+          renderChatTimeline(thread, timelineNavTurns);
+        }
+      })
+      .catch(() => {});
+  };
+
+  const jumpToNavTurn = (turnIdx) => {
+    const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
+    const entry = timelineNavTurns[turnIdx];
+    if (!entry) return;
+    timelineActiveTurnIdx = turnIdx;
+    const el = findDomTurnByNavEntry(thread, entry);
+    if (el) {
+      scrollChatAndPulse(el);
+      renderChatTimeline(thread, timelineNavTurns);
+    } else if (timelineTurnsRef[turnIdx]) {
+      scrollChatAndPulse(timelineTurnsRef[turnIdx]);
+      renderChatTimeline(thread, timelineNavTurns);
+    } else if (Number.isFinite(Number(entry.seq))) {
+      loadOlderAndJumpToNavEntry(entry, turnIdx);
+    }
+  };
+
   const syncActiveTimelineDot = () => {
     const homeMain = document.getElementById("agy-home");
     const chatSlot = document.getElementById("csg-slot-chat");
-    if (!homeMain || !chatSlot || !timelineTurnsRef.length) return;
+    const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
+    if (!homeMain || !chatSlot || !thread) return;
     const rail = homeMain.querySelector('[data-testid="conversation-navigator"]');
     if (!rail) return;
-    const dots = Array.from(rail.querySelectorAll('[data-testid="conversation-navigator-turn"]'));
-    if (!dots.length) return;
+    const userEls = getUserMessageEls(thread);
+    if (!userEls.length || !timelineNavTurns.length) return;
     const slotRect = chatSlot.getBoundingClientRect();
     const anchorY = slotRect.top + slotRect.height * 0.35;
-    let bestIdx = 0;
+    let bestEl = null;
     let bestDist = Infinity;
-    for (let i = 0; i < timelineTurnsRef.length; i++) {
-      const r = timelineTurnsRef[i].getBoundingClientRect();
+    for (const el of userEls) {
+      const r = el.getBoundingClientRect();
       const d = Math.abs(r.top - anchorY);
       if (d < bestDist) {
         bestDist = d;
-        bestIdx = i;
+        bestEl = el;
       }
     }
-    let activeDotIdx = dots.length - 1;
-    let bestTurnDist = Infinity;
-    dots.forEach((dot, idx) => {
-      const tIdx = Number(dot.getAttribute("data-turn-index"));
-      const d = Math.abs((Number.isFinite(tIdx) ? tIdx : idx) - bestIdx);
-      if (d < bestTurnDist) {
-        bestTurnDist = d;
-        activeDotIdx = idx;
+    if (!bestEl) return;
+    const elSeq = Number(bestEl.getAttribute("data-turn-seq") || bestEl.closest?.("[data-turn-seq]")?.getAttribute("data-turn-seq"));
+    let matchedIdx = -1;
+    if (Number.isFinite(elSeq) && elSeq >= 0) {
+      let bestSeqDist = Infinity;
+      for (let i = 0; i < timelineNavTurns.length; i++) {
+        const s = Number(timelineNavTurns[i]?.seq);
+        if (!Number.isFinite(s)) continue;
+        const d = Math.abs(s - elSeq);
+        if (d < bestSeqDist) {
+          bestSeqDist = d;
+          matchedIdx = i;
+        }
       }
+    }
+    if (matchedIdx < 0) return;
+    const dots = Array.from(rail.querySelectorAll('[data-testid="conversation-navigator-turn"]'));
+    const hasDot = dots.some((d) => Number(d.getAttribute("data-turn-index")) === matchedIdx);
+    if (!hasDot && rail.getAttribute("data-mode") === "chapters") {
+      timelineActiveTurnIdx = matchedIdx;
+      renderChatTimeline(thread, timelineNavTurns);
+      return;
+    }
+    timelineActiveTurnIdx = matchedIdx;
+    dots.forEach((dot) => {
+      setDotActiveState(dot, Number(dot.getAttribute("data-turn-index")) === matchedIdx);
     });
-    dots.forEach((dot, idx) => setDotActiveState(dot, idx === activeDotIdx));
   };
 
-  /* Verbatim Antigravity 2.43.1 conversation-navigator rail + Gte/Zte hover preview card + narrow-pane auto-hide (#2025, #2171) */
+  /* Verbatim Antigravity 2.43.1 conversation-navigator rail + Gte/Ete hover cards + chapter bars + fade masks */
   let timelineResizeObserved = false;
   const syncTimelineNarrowVisibility = () => {
     const homeMain = document.getElementById("agy-home");
@@ -3985,7 +4193,7 @@ function setupShellDropdownsAndProjects() {
     rail.style.display = narrow ? "none" : "";
   };
 
-  const renderChatTimeline = (thread) => {
+  const renderChatTimeline = (thread, navTurnsData = null) => {
     const homeMain = document.getElementById("agy-home");
     if (!homeMain) return;
     if (!timelineResizeObserved && typeof ResizeObserver === "function") {
@@ -3998,6 +4206,28 @@ function setupShellDropdownsAndProjects() {
       if (rail) rail.innerHTML = "";
       return;
     }
+    if (activeConversationId !== timelineRailConvId) {
+      timelineRailConvId = activeConversationId;
+      timelineActiveTurnIdx = -1;
+      timelineNavListScrollTop = 0;
+      timelineNavTurns = [];
+    }
+    if (Array.isArray(navTurnsData) && navTurnsData.length > 0) {
+      timelineNavTurns = navTurnsData;
+    } else if (!timelineNavTurns.length) {
+      /* Fallback strictly to user-message DOM nodes (never mix assistant/tool rows as dots) */
+      const userEls = getUserMessageEls(thread);
+      timelineTurnsRef = userEls;
+      timelineNavTurns = userEls.map((el, i) => ({
+        i,
+        seq: Number(el.getAttribute("data-turn-seq") || el.closest?.("[data-turn-seq]")?.getAttribute("data-turn-seq") || i),
+        ts: parseTimestampMs(el.querySelector?.("[data-csg-ts]")?.getAttribute("data-csg-ts") || el.getAttribute("data-csg-ts") || ""),
+        prompt: (el.textContent || "").replace(/^\s*You said\s*/i, "").replace(/\s+/g, " ").trim().slice(0, 140),
+        preview: "",
+      }));
+    } else {
+      timelineTurnsRef = getUserMessageEls(thread);
+    }
     if (!rail) {
       rail = document.createElement("nav");
       rail.className = "group/rail pointer-events-none absolute inset-y-0 left-0 z-10 flex w-7 flex-col items-center justify-center";
@@ -4006,39 +4236,99 @@ function setupShellDropdownsAndProjects() {
       homeMain.appendChild(rail);
     }
     syncTimelineNarrowVisibility();
-    const turns = Array.from(thread.children).filter((el) => {
-      if (el.nodeType !== 1 || el.hasAttribute("data-csg-working-glimmer")) return false;
-      return el.matches('[data-testid="user-message"], [data-testid="agent-response"], .csg-msg') || true;
-    });
-    timelineTurnsRef = turns;
     rail.innerHTML = "";
-    const count = turns.length;
-    if (!count) return;
-    const maxRecentDots = 21;
-    const hasChapters = count > maxRecentDots;
-    rail.setAttribute("data-mode", hasChapters ? "chapters" : "turns");
+    const count = timelineNavTurns.length;
+    if (count < 2) return;
+
+    const railH = homeMain.clientHeight || 720;
+    const maxListH = Math.max(1, Math.min(railH - 48, Math.round(railH * 0.45), 400));
+    const chapters = navBuildChapters(timelineNavTurns);
+    const mode = maxListH <= 0 || count * 11 <= maxListH || chapters.length < 2 ? "dots" : "chapters";
+    const activeIdx = timelineActiveTurnIdx >= 0 && timelineActiveTurnIdx < count ? timelineActiveTurnIdx : count - 1;
+    const activeChapterIdx = mode === "dots"
+      ? -1
+      : Math.max(0, chapters.findIndex((c) => activeIdx >= c.startIndex && activeIdx < c.endIndexExclusive));
+
+    const items = [];
+    if (mode === "dots") {
+      for (let i = 0; i < count; i++) items.push({ kind: "dot", index: i });
+    } else {
+      for (let ci = 0; ci < chapters.length; ci++) {
+        const chap = chapters[ci];
+        if (ci === activeChapterIdx) {
+          for (let i = chap.startIndex; i < chap.endIndexExclusive; i++) {
+            items.push({ kind: "dot", index: i });
+          }
+        } else {
+          items.push({ kind: "bar", chapter: chap });
+        }
+      }
+    }
+
+    let contentH = 0;
+    for (const it of items) contentH += it.kind === "dot" ? 11 : 17;
+    const listH = Math.min(contentH, maxListH);
+    const scrollable = contentH > listH;
+
+    rail.setAttribute("data-mode", mode);
     rail.setAttribute("data-turn-count", String(count));
 
     const wrap = document.createElement("div");
     wrap.className = "relative flex min-h-0 flex-col";
     const list = document.createElement("ol");
-    list.className = "pointer-events-auto m-0 flex list-none flex-col items-center p-0 transition-opacity duration-300 opacity-55 group-hover/rail:opacity-100 group-focus-within/rail:opacity-100";
-    list.style.maxHeight = "400px";
+    list.className = "pointer-events-auto m-0 flex list-none flex-col items-center overflow-y-auto p-0 transition-opacity duration-300 opacity-55 group-hover/rail:opacity-100 group-focus-within/rail:opacity-100";
+    list.style.maxHeight = `${listH}px`;
+    list.style.scrollbarWidth = "none";
+    list.style.msOverflowStyle = "none";
 
-    /* Verbatim Gte/Zte opaque frosted hover preview card (main.js @11389988, #2171, #2622) */
-    const card = document.createElement("button");
-    card.type = "button";
+    const upBtn = document.createElement("button");
+    upBtn.type = "button";
+    upBtn.tabIndex = -1;
+    upBtn.setAttribute("aria-label", "Scroll turns up");
+    upBtn.className = "pointer-events-auto absolute left-0 bottom-full flex h-3.5 w-7 cursor-pointer items-center justify-center border-0 bg-transparent text-muted-foreground opacity-0 outline-none no-focus-ring transition-opacity duration-150 hover:text-foreground group-hover/rail:opacity-100";
+    upBtn.innerHTML = NAV_CHEVRON_UP_SVG;
+
+    const downBtn = document.createElement("button");
+    downBtn.type = "button";
+    downBtn.tabIndex = -1;
+    downBtn.setAttribute("aria-label", "Scroll turns down");
+    downBtn.className = "pointer-events-auto absolute left-0 top-full flex h-3.5 w-7 cursor-pointer items-center justify-center border-0 bg-transparent text-muted-foreground opacity-0 outline-none no-focus-ring transition-opacity duration-150 hover:text-foreground group-hover/rail:opacity-100";
+    downBtn.innerHTML = NAV_CHEVRON_DOWN_SVG;
+
+    const updateMasks = () => {
+      const topFade = scrollable && list.scrollTop > 4;
+      const botFade = scrollable && list.scrollTop + listH < contentH - 4;
+      if (topFade || botFade) {
+        const mask = `linear-gradient(to bottom, ${topFade ? "transparent" : "black"}, black 20px, black calc(100% - 20px), ${botFade ? "transparent" : "black"})`;
+        list.style.maskImage = mask;
+        list.style.webkitMaskImage = mask;
+      } else {
+        list.style.maskImage = "";
+        list.style.webkitMaskImage = "";
+      }
+      upBtn.style.display = topFade ? "flex" : "none";
+      downBtn.style.display = botFade ? "flex" : "none";
+    };
+
+    upBtn.addEventListener("click", () => list.scrollBy({ top: -132, behavior: "smooth" }));
+    downBtn.addEventListener("click", () => list.scrollBy({ top: 132, behavior: "smooth" }));
+    list.addEventListener("scroll", () => {
+      timelineNavListScrollTop = list.scrollTop;
+      updateMasks();
+    }, { passive: true });
+
+    /* Verbatim Gte/Ete frosted hover popover card container */
+    const card = document.createElement("div");
     card.setAttribute("data-test" + "id", "conversation-navigator-card");
-    card.className = "pointer-events-auto hidden absolute z-30 w-72 flex flex-col gap-1.5 bg-popover border border-border rounded-xl shadow-lg text-left outline-none no-focus-ring cursor-pointer transition-colors";
+    card.className = "pointer-events-auto hidden absolute z-30 w-72 flex flex-col gap-1.5 bg-popover border border-border rounded-xl shadow-lg text-left outline-none";
     card.style.left = "38px";
     card.style.transform = "translateY(-50%)";
     card.style.background = "color-mix(in srgb, var(--agy-theme-card, var(--popover)) 92%, transparent)";
     card.style.backdropFilter = "blur(16px)";
     card.style.webkitBackdropFilter = "blur(16px)";
     card.style.padding = "10px 12px";
-    let hideCardTimer = null;
-    let cardTargetTurnEl = null;
 
+    let hideCardTimer = null;
     const cancelHideCard = () => {
       if (hideCardTimer !== null) {
         window.clearTimeout(hideCardTimer);
@@ -4050,166 +4340,147 @@ function setupShellDropdownsAndProjects() {
       hideCardTimer = window.setTimeout(() => {
         hideCardTimer = null;
         card.classList.add("hidden");
-      }, 140);
+      }, 160);
     };
     card.addEventListener("mouseenter", cancelHideCard);
     card.addEventListener("mouseleave", scheduleHideCard);
-    card.addEventListener("click", () => {
-      if (cardTargetTurnEl) cardTargetTurnEl.scrollIntoView({ behavior: "smooth", block: "start" });
-      card.classList.add("hidden");
-    });
 
-    const formatPreviewClockTime = (el) => {
-      const tsEl = el?.querySelector?.("[data-csg-ts]");
-      const tsRaw = tsEl?.getAttribute("data-csg-ts") || el?.getAttribute?.("data-csg-ts") || "";
-      const ms = parseTimestampMs(tsRaw);
-      if (!ms) return "";
-      try {
-        return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-      } catch {
-        return "";
-      }
-    };
-
-    const readCleanUserPrompt = (el) => {
-      if (!el) return "";
-      const sel = "[data-test" + "id=\"user-message-content\"], [data-test" + "id=\"user-message-bubble\"]";
-      const contentEl = el.querySelector?.(sel);
-      if (contentEl) return (contentEl.textContent || "").replace(/\s+/g, " ").trim().slice(0, 180);
-      return (el.textContent || "")
-        .replace(/^\s*You said\s*/i, "")
-        .replace(/^\s*(just now|\d+[smhd]\s+ago)\s*/i, "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 180);
-    };
-
-    const readCleanAssistantReply = (el) => {
-      if (!el) return "";
-      const mdEl = el.querySelector?.("[data-markdown-root]");
-      if (mdEl) return (mdEl.textContent || "").replace(/\s+/g, " ").trim().slice(0, 220);
-      return (el.textContent || "")
-        .replace(/^\s*Agent said\s*/i, "")
-        .replace(/^(?:Worked|Thought)\s+for\s+[0-9smhd\s]+/i, "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 220);
-    };
-
-    const extractTurnTexts = (turnIdx, fallbackLabel) => {
-      const el = turns[turnIdx];
-      const nextEl = turns[turnIdx + 1];
-      const isUser = Boolean(el && (el.matches?.('[data-testid="user-message"], [data-testid="user-input-step"], .csg-msg-user') || el.querySelector?.('[data-testid="user-message"]')));
-      let promptText = "";
-      let respText = "";
-      if (isUser) {
-        promptText = readCleanUserPrompt(el);
-        if (nextEl && !nextEl.matches?.('[data-testid="user-message"], [data-testid="user-input-step"], .csg-msg-user')) {
-          respText = readCleanAssistantReply(nextEl);
-        }
-      } else {
-        const prevEl = turnIdx > 0 ? turns[turnIdx - 1] : null;
-        if (prevEl && prevEl.matches?.('[data-testid="user-message"], [data-testid="user-input-step"], .csg-msg-user')) {
-          promptText = readCleanUserPrompt(prevEl);
-          respText = readCleanAssistantReply(el);
-        } else {
-          promptText = readCleanAssistantReply(el) || fallbackLabel;
-        }
-      }
-      return { promptText: promptText || fallbackLabel, respText, clockText: formatPreviewClockTime(el) };
-    };
-
-    const showNavCard = (btn, turnIdx, footerLabel) => {
-      cancelHideCard();
-      cardTargetTurnEl = turns[turnIdx] || null;
-      const { promptText, respText, clockText } = extractTurnTexts(turnIdx, footerLabel);
-      card.innerHTML =
-        `<span class="line-clamp-2 break-words text-sm font-medium leading-[19px] text-foreground">${escapeChatHtml(promptText)}</span>` +
-        (respText ? `<span class="line-clamp-3 select-text break-words text-sm leading-[16.5px] text-muted-foreground">${escapeChatHtml(respText)}</span>` : "") +
-        `<span class="flex items-center justify-between gap-2 pt-0.5 text-[11px] leading-none tabular-nums text-muted-foreground"><span>${escapeChatHtml(footerLabel)}</span>` +
-        (clockText ? `<span>${escapeChatHtml(clockText)}</span>` : "") +
-        `</span>`;
+    const positionCard = (anchorEl) => {
       const rr = rail.getBoundingClientRect();
-      const br = btn.getBoundingClientRect();
+      const br = anchorEl.getBoundingClientRect();
       const rawTop = br.top - rr.top + br.height / 2;
-      const minTop = 76;
-      const maxTop = Math.max(minTop, homeMain.clientHeight - 76);
+      const minTop = 90;
+      const maxTop = Math.max(minTop, railH - 90);
       card.style.top = `${Math.round(Math.max(minTop, Math.min(maxTop, rawTop)))}px`;
       card.classList.remove("hidden");
     };
 
-    if (hasChapters) {
-      const earlierCount = count - maxRecentDots;
-      const chapterCount = Math.min(4, Math.max(1, Math.ceil(earlierCount / 16)));
-      const perChapter = Math.ceil(earlierCount / chapterCount);
-      for (let c = 0; c < chapterCount; c++) {
-        const startIdx = c * perChapter;
-        const endIdx = Math.min(earlierCount, startIdx + perChapter);
-        const turnEl = turns[Math.min(count - 1, startIdx)];
+    const showDotCard = (btn, turnIdx) => {
+      cancelHideCard();
+      const entry = timelineNavTurns[turnIdx];
+      if (!entry) return;
+      const promptText = entry.prompt || `Turn ${turnIdx + 1}`;
+      const respText = entry.preview || "";
+      const clockText = navFormatClock(Number(entry.ts || 0));
+      card.setAttribute("data-test" + "id", "conversation-navigator-card");
+      card.innerHTML =
+        `<button type="button" data-nav-jump="${turnIdx}" class="flex min-w-0 flex-col gap-1.5 -m-1.5 w-[calc(100%+0.75rem)] cursor-pointer rounded-lg border-0 bg-transparent p-1.5 text-left outline-none hover:bg-foreground/5">` +
+        `<span class="line-clamp-2 break-words text-sm font-medium leading-[19px] text-foreground">${escapeChatHtml(promptText)}</span>` +
+        (respText ? `<span class="line-clamp-3 select-text break-words text-sm leading-[16.5px] text-secondary-foreground">${escapeChatHtml(respText)}</span>` : "") +
+        `<span class="flex items-center justify-between gap-2 pt-0.5 text-[11px] leading-none tabular-nums text-muted-foreground"><span>Turn ${turnIdx + 1} of ${count}</span>` +
+        (clockText ? `<span>${escapeChatHtml(clockText)}</span>` : "") +
+        `</span></button>`;
+      card.querySelector("[data-nav-jump]")?.addEventListener("click", () => {
+        card.classList.add("hidden");
+        jumpToNavTurn(turnIdx);
+      });
+      positionCard(btn);
+    };
+
+    const showChapterCard = (btn, chap) => {
+      cancelHideCard();
+      const chapTurns = chap.endIndexExclusive - chap.startIndex;
+      const chapTitle = navFormatChapterTitle(chap, timelineNavTurns);
+      let rowsHtml = "";
+      for (let i = chap.startIndex; i < chap.endIndexExclusive; i++) {
+        const e = timelineNavTurns[i];
+        const tLabel = navFormatClock(Number(e?.ts || 0)) || String(i + 1);
+        const pText = (e?.prompt || `Turn ${i + 1}`).slice(0, 80);
+        rowsHtml +=
+          `<li><button type="button" data-nav-jump="${i}" class="flex w-full min-w-0 cursor-pointer items-baseline gap-2 rounded-md border-0 bg-transparent px-1.5 py-1 text-left text-sm outline-none hover:bg-foreground/5">` +
+          `<span class="shrink-0 text-[11px] tabular-nums text-muted-foreground">${escapeChatHtml(tLabel)}</span>` +
+          `<span class="min-w-0 truncate text-secondary-foreground">${escapeChatHtml(pText)}</span></button></li>`;
+      }
+      card.setAttribute("data-test" + "id", "conversation-navigator-group-card");
+      card.innerHTML =
+        `<div class="flex min-w-0 flex-col gap-1">` +
+        `<button type="button" ${tidNav}="conversation-navigator-group-card-header" data-nav-jump="${chap.startIndex}" class="-mx-1.5 -mt-1 flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-md border-0 bg-transparent px-1.5 py-1 text-left outline-none hover:bg-foreground/5">` +
+        `<span class="font-medium leading-snug text-foreground">${escapeChatHtml(chapTitle)}</span>` +
+        `<span class="text-[11px] leading-none tabular-nums text-muted-foreground">${chapTurns} turn${chapTurns === 1 ? "" : "s"}</span>` +
+        `</button>` +
+        `<ul class="-mx-1.5 my-0 flex max-h-56 list-none flex-col overflow-y-auto p-0">${rowsHtml}</ul></div>`;
+      card.querySelectorAll("[data-nav-jump]").forEach((jb) => {
+        jb.addEventListener("click", () => {
+          const idx = Number(jb.getAttribute("data-nav-jump"));
+          card.classList.add("hidden");
+          if (Number.isFinite(idx)) jumpToNavTurn(idx);
+        });
+      });
+      positionCard(btn);
+    };
+
+    for (const it of items) {
+      if (it.kind === "bar") {
+        const chap = it.chapter;
+        const chapTurns = chap.endIndexExclusive - chap.startIndex;
+        const chapLabel = `${navFormatChapterTitle(chap, timelineNavTurns)} (${chapTurns} turn${chapTurns === 1 ? "" : "s"})`;
         const li = document.createElement("li");
         li.className = "flex shrink-0 items-center";
         li.style.height = "17px";
         const btn = document.createElement("button");
         btn.type = "button";
         btn.setAttribute("data-testid", "conversation-navigator-group");
-        btn.setAttribute("data-group-key", `chapter:${startIdx}`);
-        const chapLabel = `Turns ${startIdx + 1}-${endIdx}`;
+        btn.setAttribute("data-group-key", chap.key);
         btn.setAttribute("aria-label", chapLabel);
         btn.setAttribute("tabindex", "-1");
-        btn.className = "group/bar flex h-full w-7 cursor-pointer items-center justify-center rounded-sm outline-none no-focus-ring";
+        btn.className = "group/bar flex h-full w-7 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent outline-none no-focus-ring";
         const bar = document.createElement("span");
         bar.setAttribute("aria-hidden", "true");
         bar.className = "block w-1 rounded-full bg-muted-foreground/35 transition-[background-color,scale] duration-200 group-hover/bar:scale-x-150 group-hover/bar:bg-foreground/70 group-focus-visible/bar:scale-x-150 group-focus-visible/bar:bg-foreground/70";
         bar.style.transitionTimingFunction = "var(--ease-expo-out)";
         bar.style.height = "12px";
         btn.appendChild(bar);
-        btn.addEventListener("mouseenter", () => showNavCard(btn, Math.min(count - 1, startIdx), chapLabel));
-        btn.addEventListener("focus", () => showNavCard(btn, Math.min(count - 1, startIdx), chapLabel));
+        btn.addEventListener("mouseenter", () => showChapterCard(btn, chap));
+        btn.addEventListener("focus", () => showChapterCard(btn, chap));
         btn.addEventListener("mouseleave", scheduleHideCard);
         btn.addEventListener("blur", scheduleHideCard);
-        btn.addEventListener("click", () => turnEl.scrollIntoView({ behavior: "smooth", block: "start" }));
+        btn.addEventListener("click", () => {
+          card.classList.add("hidden");
+          jumpToNavTurn(chap.startIndex);
+        });
+        li.appendChild(btn);
+        list.appendChild(li);
+      } else {
+        const i = it.index;
+        const li = document.createElement("li");
+        li.className = "flex shrink-0 items-center";
+        li.style.height = "11px";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.setAttribute("data-testid", "conversation-navigator-turn");
+        btn.setAttribute("data-turn-index", String(i));
+        btn.setAttribute("aria-label", `Turn ${i + 1} of ${count}`);
+        btn.className = "group/dot flex h-full w-7 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent outline-none no-focus-ring";
+        const span = document.createElement("span");
+        span.setAttribute("aria-hidden", "true");
+        span.style.width = "6px";
+        span.style.height = "6px";
+        span.style.borderRadius = "9999px";
+        span.style.transitionTimingFunction = "var(--ease-expo-out)";
+        btn.appendChild(span);
+        setDotActiveState(btn, i === activeIdx);
+        btn.addEventListener("mouseenter", () => showDotCard(btn, i));
+        btn.addEventListener("focus", () => showDotCard(btn, i));
+        btn.addEventListener("mouseleave", scheduleHideCard);
+        btn.addEventListener("blur", scheduleHideCard);
+        btn.addEventListener("click", () => {
+          card.classList.add("hidden");
+          jumpToNavTurn(i);
+        });
         li.appendChild(btn);
         list.appendChild(li);
       }
     }
 
-    const startTurn = hasChapters ? count - maxRecentDots : 0;
-    for (let i = startTurn; i < count; i++) {
-      const turnEl = turns[i];
-      const li = document.createElement("li");
-      li.className = "flex shrink-0 items-center";
-      li.style.height = "11px";
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.setAttribute("data-testid", "conversation-navigator-turn");
-      btn.setAttribute("data-turn-index", String(i));
-      const turnLabel = `${i + 1} of ${count}`;
-      btn.setAttribute("aria-label", turnLabel);
-      btn.className = "group/dot flex h-full w-7 cursor-pointer items-center justify-center rounded-sm outline-none no-focus-ring";
-      const span = document.createElement("span");
-      span.setAttribute("aria-hidden", "true");
-      span.style.width = "6px";
-      span.style.height = "6px";
-      span.style.borderRadius = "9999px";
-      span.style.transitionTimingFunction = "var(--ease-expo-out)";
-      btn.appendChild(span);
-      setDotActiveState(btn, i === count - 1);
-      btn.addEventListener("mouseenter", () => showNavCard(btn, i, turnLabel));
-      btn.addEventListener("focus", () => showNavCard(btn, i, turnLabel));
-      btn.addEventListener("mouseleave", scheduleHideCard);
-      btn.addEventListener("blur", scheduleHideCard);
-      btn.addEventListener("click", () => {
-        for (const d of rail.querySelectorAll('[data-testid="conversation-navigator-turn"]')) setDotActiveState(d, false);
-        setDotActiveState(btn, true);
-        turnEl.scrollIntoView({ behavior: "smooth", block: "start" });
-      });
-      li.appendChild(btn);
-      list.appendChild(li);
-    }
-
+    wrap.appendChild(upBtn);
     wrap.appendChild(list);
+    wrap.appendChild(downBtn);
     rail.appendChild(wrap);
     rail.appendChild(card);
+
+    list.scrollTop = timelineNavListScrollTop;
+    updateMasks();
+
     const chatSlot = document.getElementById("csg-slot-chat");
     if (chatSlot && !timelineScrollBound) {
       timelineScrollBound = true;
@@ -4226,7 +4497,6 @@ function setupShellDropdownsAndProjects() {
         { passive: true }
       );
     }
-    syncActiveTimelineDot();
   };
 
   /* Wave 46b (#2567): Live 1s-ticking elapsed timer + strict single [data-csg-live-status="1"] lifecycle */
@@ -7253,6 +7523,17 @@ function setupShellDropdownsAndProjects() {
             const chatSlotEl = document.getElementById("csg-slot-chat");
             hydrateSsrThreadInPlace(chatSlotEl, thread, cid);
           }
+          if (Array.isArray(snap.nav_turns) && snap.nav_turns.length > 0 && thread) {
+            renderChatTimeline(thread, snap.nav_turns);
+          }
+          if (thread && typeof window.CSGChatRenderer?.mountStepsChecklistCard === "function") {
+            if (Array.isArray(snap.steps) && snap.steps.length > 0) {
+              window.CSGChatRenderer.mountStepsChecklistCard(thread, snap.steps);
+            } else {
+              const cardSel = "[data-test" + "id=\"steps-checklist-card\"]";
+              for (const existing of thread.querySelectorAll(cardSel)) existing.remove();
+            }
+          }
           if (snap.status || typeof snap.is_running === "boolean" || snap.subagents) {
             const subRunning = Number(snap.subagents_running ?? snap.subagents?.running ?? 0);
             applyStatusWithHysteresis(
@@ -7969,7 +8250,13 @@ function setupShellDropdownsAndProjects() {
           const tasks = Array.isArray(data.background_tasks) ? data.background_tasks : Array.isArray(data.tasks) ? data.tasks : [];
           let html = "";
           if (subagents.length) {
-            const rows = subagents.slice(0, 3).map((s) =>
+            const activeSubs = subagents.filter((s) => {
+              const st = String(s.status || s.state || "").toLowerCase();
+              const nm = String(s.title || s.name || "").toLowerCase();
+              return (st === "running" || st === "waiting") && !nm.includes("(self)");
+            });
+            const displaySubs = activeSubs.length > 0 ? activeSubs : subagents.slice(0, 3);
+            const rows = displaySubs.slice(0, 6).map((s) =>
               `<button type="button" data-aux-subagent-id="${esc(s.id || s.conversation_id || "")}" class="flex items-center justify-between gap-2 w-full px-2.5 py-1.5 rounded-lg text-xs text-secondary-foreground hover:text-foreground hover:bg-secondary/60 cursor-pointer border-0 bg-transparent text-left">` +
               `<span class="truncate">${esc(s.title || s.name || s.id || "Subagent")}</span>` +
               `<span class="text-muted-foreground shrink-0">${esc(s.status || s.state || "")}</span></button>`
@@ -7977,7 +8264,7 @@ function setupShellDropdownsAndProjects() {
             html +=
               `<div class="flex flex-col gap-1"><div class="flex items-center justify-between px-2.5 text-xs text-muted-foreground">` +
               `<span>Subagents ${subagents.length}</span>` +
-              (subagents.length > 3 ? `<button type="button" data-aux-see-all="subagents" class="text-xs text-muted-foreground hover:text-foreground cursor-pointer border-0 bg-transparent">See all</button>` : "") +
+              (subagents.length > displaySubs.length ? `<button type="button" data-aux-see-all="subagents" class="text-xs text-muted-foreground hover:text-foreground cursor-pointer border-0 bg-transparent">See all</button>` : "") +
               `</div>${rows}</div>`;
           }
           if (tasks.length) {

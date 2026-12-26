@@ -423,8 +423,11 @@ int main(void) {
 	memset(big_edge, 'X', 560u);
 	big_edge[560] = '\0';
 	fprintf(wf, "{\"step_index\":51,\"type\":\"SYSTEM_MESSAGE\",\"content\":\"<SYSTEM_MESSAGE>sender=system content=[EDGE HTTP RECOVERED] %s</SYSTEM_MESSAGE>\"}\n", big_edge);
+	/* Wave 95: nav_turns user turn index + assistant preview (before step 52 so live focus stays Thinking) */
+	fputs("{\"step_index\":51,\"source\":\"USER_EXPLICIT\",\"type\":\"USER_INPUT\",\"created_at\":\"2026-12-26T18:00:00Z\",\"content\":\"<USER_REQUEST>\\nhello nav turn\\n</USER_REQUEST>\"}\n", wf);
+	fputs("{\"step_index\":52,\"source\":\"MODEL\",\"type\":\"PLANNER_RESPONSE\",\"created_at\":\"2026-12-26T18:00:05Z\",\"content\":\"reply preview text\"}\n", wf);
 	/* Wave 49b addendum: pure thinking step must NOT appear in turns[], only in live focus */
-	fputs("{\"step_index\":52,\"type\":\"PLANNER_RESPONSE\",\"status\":\"RUNNING\",\"thinking\":\"internal chain of thought\",\"content\":\"\"}\n", wf);
+	fputs("{\"step_index\":53,\"type\":\"PLANNER_RESPONSE\",\"status\":\"RUNNING\",\"thinking\":\"internal chain of thought\",\"content\":\"\"}\n", wf);
 	fclose(wf);
 
 	/* Wave 48: artifact file under bad_cid and another under other_cid */
@@ -498,11 +501,19 @@ int main(void) {
 	char art_q[384];
 	snprintf(art_q, sizeof(art_q), "/api/thread/snapshot?id=%s&limit=20", bad_cid);
 	assert(http_get_local(port2, art_q, resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"nav_turns\":[") != NULL);
+	assert(strstr(resp, "hello nav turn") != NULL);
+	assert(strstr(resp, "reply preview text") != NULL);
 	assert(strstr(resp, "\"focus\":\"Thinking\"") != NULL);
 	char *turns_end = strstr(resp, ",\"subagents\":");
 	assert(turns_end != NULL);
 	*turns_end = '\0';
 	assert(strstr(resp, "\"kind\":\"thinking\"") == NULL);
+	snprintf(art_q, sizeof(art_q), "/api/conversations/%s/nav-turns", bad_cid);
+	assert(http_get_local(port2, art_q, resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"nav_turns\":[") != NULL);
+	assert(strstr(resp, "\"prompt\":\"hello nav turn\"") != NULL);
+	assert(strstr(resp, "\"preview\":\"reply preview text\"") != NULL);
 	assert(strstr(resp, "\"title\":\"Thinking\"") == NULL);
 	assert(strstr(resp, "internal chain of thought") == NULL);
 
