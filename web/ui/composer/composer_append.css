@@ -611,9 +611,13 @@ body {
   z-index: 2147482000 !important;
 }
 
-[data-mention-menu] > div {
+[data-mention-menu] > div:first-child {
   max-height: 200px !important;
   overflow-y: auto !important;
+}
+
+.agy-send-button[data-empty="1"]:not(.is-running):not([data-running="true"]):not([data-streaming="true"]) {
+  cursor: not-allowed !important;
 }
 
 /* Queued Messages & Error Banner use verbatim Antigravity Tailwind classes from

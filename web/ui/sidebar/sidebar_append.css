@@ -222,7 +222,8 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
 #projects-section-header,
 #conversations-section-header {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 450;
+  line-height: 16px;
   color: var(--agy-theme-fg-muted, #cbc9bb);
 }
 
@@ -277,6 +278,28 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
   height: 14px;
   opacity: 0.72;
   flex-shrink: 0;
+}
+
+.agy-sidebar-row .agy-row-actions {
+  transition: opacity 140ms ease;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.agy-sidebar-row:hover .agy-row-actions,
+.agy-sidebar-row:focus-within .agy-row-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.agy-sidebar-row .agy-row-status {
+  transition: opacity 140ms ease;
+  opacity: 1;
+}
+
+.agy-sidebar-row:hover .agy-row-status,
+.agy-sidebar-row:focus-within .agy-row-status {
+  opacity: 0;
 }
 
 .agy-row-actions .agy-row-action-btn {

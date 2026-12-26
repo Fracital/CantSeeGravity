@@ -195,6 +195,40 @@ const ICON_THUMB_DOWN_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="16" 
 const ICON_UNDO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="w-4 h-4"><path d="M280-200v-80h284q63 0 109.5-40T720-420q0-60-46.5-100T564-560H312l104 104-56 56-200-200 200-200 56 56-104 104h252q97 0 166.5 63T800-420q0 94-69.5 157T564-200H280Z"/></svg>';
 const ICON_MD_BADGE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2.5" stroke="#58a6ff" stroke-width="1.7"/><path d="M5.5 15V9l2.5 3 2.5-3v6M16 9v6m0 0-2-2m2 2 2-2" stroke="#58a6ff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ICON_CODE_FILE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0"><path d="M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z"/></svg>';
+const ICON_SIDECAR_DASHBOARD_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0"><path d="M520-600v-240h320v240H520ZM120-440v-400h320v400H120Zm400 320v-400h320v400H520Zm-400 0v-240h320v240H120Zm80-400h160v-240H200v240Zm400 320h160v-240H600v240Zm0-480h160v-80H600v80ZM200-200h160v-80H200v80Z"/></svg>';
+const ICON_SIDECAR_EXTENSION_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0"><path d="M360-120H200q-33 0-56.5-23.5T120-200v-160q48 0 84-30t36-70q0-40-36-70t-84-30v-160q0-33 23.5-56.5T200-800h160q0-48 30-84t70-36q40 0 70 36t30 84h160q33 0 56.5 23.5T800-720v160q48 0 84 30t36 70q0 40-36 70t-84 30v160q0 33-23.5 56.5T720-120H560q0-48-30-84t-70-36q-40 0-70 36t-30 84Z"/></svg>';
+
+function makeExtGlyphSvg(color, glyph) {
+  return (
+    `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0">` +
+    `<rect x="1" y="2" width="14" height="12" rx="2.5" stroke="${color}" stroke-width="1.35"/>` +
+    `<text x="8" y="10.8" text-anchor="middle" fill="${color}" font-family="ui-monospace,monospace" font-size="6.8" font-weight="700">${glyph}</text>` +
+    `</svg>`
+  );
+}
+
+export function getFileExtensionIconSvg(filePath) {
+  const p = String(filePath || "").toLowerCase();
+  if (/\.mdx?$/.test(p)) return ICON_MD_BADGE_SVG;
+  if (/\.(?:c|h|cc|cpp|hpp)$/.test(p)) return makeExtGlyphSvg("#60a5fa", p.endsWith(".h") || p.endsWith(".hpp") ? "H" : "C");
+  if (/\.(?:mjs|cjs|js|jsx)$/.test(p)) return makeExtGlyphSvg("#eab308", "JS");
+  if (/\.tsx?$/.test(p)) return makeExtGlyphSvg("#3b82f6", "TS");
+  if (/\.s?css$/.test(p)) return makeExtGlyphSvg("#38bdf8", "#");
+  if (/\.jsonc?$/.test(p)) return makeExtGlyphSvg("#f59e0b", "{}");
+  if (/\.html?$/.test(p)) return makeExtGlyphSvg("#f97316", "<>");
+  if (/\.rs$/.test(p)) return makeExtGlyphSvg("#fb923c", "RS");
+  if (/\.py$/.test(p)) return makeExtGlyphSvg("#60a5fa", "PY");
+  if (/\.(?:sh|bash|zsh)$/.test(p)) return makeExtGlyphSvg("#4ade80", "$");
+  return ICON_CODE_FILE_SVG;
+}
+
+function truncateFileChipLabel(label, maxLen = 25) {
+  const s = String(label || "");
+  if (s.length <= maxLen) return s;
+  const keepStart = Math.max(8, Math.floor((maxLen - 3) * 0.55));
+  const keepEnd = Math.max(6, maxLen - 3 - keepStart);
+  return `${s.slice(0, keepStart)}...${s.slice(s.length - keepEnd)}`;
+}
 
 export function formatWorkedForLabel({ seconds = null, toolCount = 0, isRunning = false } = {}) {
   if (isRunning) return "Exploring";
@@ -532,14 +566,28 @@ function renderInlineMarkdown(text, opts = null) {
   out = out.replace(/(^|[^\\$])\$([^\s$][^$]*?)\$/g, '$1<span class="csg-math-inline" data-math="inline">$2</span>');
   out = out.replace(/\*\*([\s\S]+?)\*\*/g, "<strong>$1</strong>");
   out = out.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
-  /* Verbatim parity/dom/live_rip/chat_thread.html & main.js:17104 Nmd swarm/swarm_board inline link */
+  /* Wave 60: verbatim sidecar:// links (Swarm red link, dashboard outlined pill, unknown extension fallback) */
   out = out.replace(/\[([^\]]+)\]\((sidecar:\/\/[^)\s]+)\)/g, (_, label, uri) => {
-    const tidAttr = "data-test" + "id=\"remote-swarm-board-pill\"";
+    const target = uri.replace(/^sidecar:\/\//i, "").toLowerCase();
+    const isSwarm = target.startsWith("swarm");
+    const isDashboard = target.startsWith("dashboard");
+    const tidAttr = isSwarm ? ("data-test" + "id=\"remote-swarm-board-pill\"") : "";
+    if (isDashboard) {
+      return (
+        `<button type="button" class="csg-sidecar-dashboard-pill select-none inline-flex items-center align-baseline text-sm font-medium inline-pill gap-1 rounded-full border border-border px-2 py-0.5 text-foreground cursor-pointer hover:bg-secondary transition-[background-color,opacity]" ` +
+        `title="Dashboard" data-quotable-inline="true" data-sidecar-uri="${uri}">` +
+        `<span class="inline-flex self-center shrink-0 items-center justify-center">${ICON_SIDECAR_DASHBOARD_SVG}</span>` +
+        `<span class="break-all leading-tight text-left">${label}</span>` +
+        `</button>`
+      );
+    }
+    const iconHtml = isSwarm ? ICON_SIDECAR_SWARM_HTML : ICON_SIDECAR_EXTENSION_SVG;
+    const titleStr = isSwarm ? "Swarm" : "Sidecar";
     return (
       `<button type="button" class="select-none inline-flex items-baseline align-baseline text-base font-medium inline-pill gap-0.5 rounded-md p-0.5 text-link cursor-pointer hover:bg-secondary data-[popup-open]:bg-secondary transition-[background-color,opacity]" ` +
       `style="color: var(--agy-theme-link, #d8716c); background: transparent; border: 0;" ` +
-      `title="Swarm" ${tidAttr} data-quotable-inline="true" data-sidecar-uri="${uri}">` +
-      `<span class="inline-flex self-center shrink-0 items-center justify-center">${ICON_SIDECAR_SWARM_HTML}</span>` +
+      `title="${titleStr}" ${tidAttr} data-quotable-inline="true" data-sidecar-uri="${uri}">` +
+      `<span class="inline-flex self-center shrink-0 items-center justify-center">${iconHtml}</span>` +
       `<span class="break-all leading-tight text-left">${label}</span>` +
       `</button>`
     );
@@ -556,20 +604,28 @@ function renderInlineMarkdown(text, opts = null) {
       `</button>`
     );
   });
-  /* Wave 26: verbatim file:// inline chip (zero underline, M-down blue icon for .md, code icon for source, clean filename) */
+  /* Wave 26 + Wave 60: verbatim file:// inline chip (<bdi class="context-scope-mention">, per-ext icons, #L123-L145 badge, >25 char truncation) */
   out = out.replace(/\[([^\]]+)\]\((file:\/\/[^)\s]+)\)/g, (_, label, href) => {
-    const cleanPath = href.replace(/^file:\/\//, "").split("#")[0];
-    const base = label || cleanPath.split("/").pop() || cleanPath;
-    const isMd = /\.md$/i.test(cleanPath);
+    const rawWithoutScheme = href.replace(/^file:\/\//, "");
+    const hashIdx = rawWithoutScheme.indexOf("#");
+    const cleanPath = hashIdx >= 0 ? rawWithoutScheme.slice(0, hashIdx) : rawWithoutScheme;
+    const hashFrag = hashIdx >= 0 ? rawWithoutScheme.slice(hashIdx + 1) : "";
+    const lineMatch = hashFrag.match(/^L(\d+)(?:-L(\d+))?$/i);
+    const lineBadge = lineMatch
+      ? `<span class="csg-file-lines text-xs text-muted-foreground font-mono">:${lineMatch[1]}${lineMatch[2] ? "-" + lineMatch[2] : ""}</span>`
+      : "";
+    const rawBase = label || cleanPath.split("/").pop() || cleanPath;
+    const displayBase = truncateFileChipLabel(rawBase, 25);
     const isSkill = /\/SKILL\.md$/i.test(cleanPath);
-    const badgeSvg = isMd ? ICON_MD_BADGE_SVG : ICON_CODE_FILE_SVG;
+    const badgeSvg = getFileExtensionIconSvg(cleanPath);
     const extraAttr = isSkill ? (" " + "data-test" + "id=\"skill-scope-item-pill\" data-uri=\"" + href + "\"") : "";
     return (
       `<a href="${href}" class="csg-file-link inline-pill select-none inline-flex items-baseline align-baseline gap-1 rounded-md px-1 py-0.5 text-link font-medium no-underline hover:bg-secondary transition-[background-color]" ` +
       `style="text-decoration: none; color: var(--agy-theme-link, #d8716c);"` +
-      `${extraAttr} data-quotable-inline="true" data-file-uri="${href}" title="${cleanPath}">` +
+      `${extraAttr} data-quotable-inline="true" data-file-uri="${href}" title="${cleanPath}${lineMatch ? "#" + hashFrag : ""}">` +
       `<span class="inline-flex self-center shrink-0 items-center justify-center">${badgeSvg}</span>` +
-      `<span class="break-all leading-tight text-left">${base}</span>` +
+      `<bdi class="context-scope-mention break-all leading-tight text-left">${displayBase}</bdi>` +
+      `${lineBadge}` +
       `</a>`
     );
   });
@@ -3769,7 +3825,7 @@ export function renderChangedFilesCard(diffPayload, opts = {}) {
   left.appendChild(titleSpan);
 
   const statsWrap = document.createElement("div");
-  statsWrap.className = "flex items-center gap-1";
+  statsWrap.className = "flex items-center gap-0.5";
   const addSpan = document.createElement("span");
   addSpan.className = "text-green-500 csg-diff-add";
   addSpan.textContent = `+${totalAdditions}`;
@@ -3821,8 +3877,24 @@ export function renderChangedFilesCard(diffPayload, opts = {}) {
     const filePath = String(f.path || "");
     const fAdd = Number(f.additions) || 0;
     const fDel = Number(f.deletions) || 0;
-    const isMd = /\.md$/i.test(filePath);
-    const iconSvg = isMd ? ICON_MD_BADGE_SVG : ICON_CODE_FILE_SVG;
+    const iconSvg = getFileExtensionIconSvg(filePath);
+    const rawStatus = String(f.status || "").trim().toUpperCase();
+    const statusLetter = rawStatus === "A" || rawStatus === "ADDED"
+      ? "A"
+      : rawStatus === "U" || rawStatus === "UNTRACKED"
+        ? "U"
+        : rawStatus === "D" || rawStatus === "DELETED"
+          ? "D"
+          : rawStatus === "R" || rawStatus === "RENAMED"
+            ? "R"
+            : "M";
+    const statusColor = statusLetter === "A" || statusLetter === "U"
+      ? "#4ade80"
+      : statusLetter === "D"
+        ? "#f87171"
+        : statusLetter === "R"
+          ? "#60a5fa"
+          : "#eab308";
 
     const rowBtn = document.createElement("button");
     rowBtn.type = "button";
@@ -3834,9 +3906,12 @@ export function renderChangedFilesCard(diffPayload, opts = {}) {
       `<span class="inline-flex shrink-0 items-center">${iconSvg}</span>` +
       `<span class="truncate font-mono">${escapeHtml(filePath)}</span>` +
       `</span>` +
-      `<span class="flex items-center gap-0.5 shrink-0 font-mono">` +
+      `<span class="flex items-center gap-1.5 shrink-0 font-mono">` +
+      `<span class="flex items-center gap-0.5">` +
       `<span class="text-green-500">+${fAdd}</span>` +
       `<span class="text-red-500">-${fDel}</span>` +
+      `</span>` +
+      `<span class="csg-diff-status-badge font-semibold" style="color:${statusColor};min-width:12px;text-align:center;">${statusLetter}</span>` +
       `</span>`;
     rowBtn.addEventListener("click", () => {
       if (typeof opts.onFileClick === "function") opts.onFileClick(filePath, diffPayload);

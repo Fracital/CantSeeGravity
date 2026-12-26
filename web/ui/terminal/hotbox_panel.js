@@ -329,6 +329,9 @@ const HOTBOX_CSS = `
   padding: 2px 6px;
   color: var(--hb-fg-muted);
   opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+  min-width: 48px;
+  text-align: center;
 }
 
 .csg-hotbox-root .header-actions {
@@ -652,6 +655,7 @@ const HOTBOX_CSS = `
   fill: none;
   stroke-width: 5.5;
   stroke-linecap: round;
+  transition: stroke-dashoffset 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .csg-hotbox-root .svg-arc-label {
   fill: var(--hb-fg-muted);

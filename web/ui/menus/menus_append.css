@@ -58,15 +58,39 @@ body {
   line-height: 20px;
 }
 
+.agy-overlay[data-testid="context-menu-popup"],
+.agy-overlay[data-testid="context-menu-submenu-popup"] {
+  border-radius: 10px;
+}
+
 .agy-overlay [role="separator"],
 #agy-account-menu .agy-m3-divider {
   background-color: var(--border, rgba(255, 255, 255, 0.06));
   border-color: var(--border, rgba(255, 255, 255, 0.06));
 }
 
+.agy-overlay .agy-overlay-item {
+  font-size: 13px;
+  font-weight: 350;
+  line-height: 18.5714px;
+}
+
 .agy-overlay .agy-overlay-item,
 .agy-overlay .agy-overlay-item * {
   border-color: var(--border, rgba(255, 255, 255, 0.06));
+}
+
+.agy-overlay .csg-ctx-shortcut {
+  margin-left: auto;
+  padding-left: 16px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--muted-foreground, #87888f);
+  opacity: 0.85;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .agy-overlay-item[data-destructive="true"],

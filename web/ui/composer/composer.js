@@ -959,7 +959,10 @@ const AGY_TYPEAHEAD_ICON_PATHS = Object.freeze({
   cmd_plugin: "M360-120H200q-33 0-56.5-23.5T120-200v-160q50 0 85-35t35-85q0-50-35-85t-85-35v-160q0-33 23.5-56.5T200-840h160q0-50 35-85t85-35q50 0 85 35t35 85h160q33 0 56.5 23.5T840-760v160q50 0 85 35t35 85q0 50-35 85t-85 35v160q0 33-23.5 56.5T760-120H600q0-50-35-85t-85-35q-50 0-85 35t-35 85Z",
   cmd_automation: "m354-287 126-76 126 77-33-144 111-96-146-13-58-136-58 135-146 13 111 97-33 143ZM233-120l65-281L80-590l288-25 112-265 112 265 288 25-218 189 65 281-247-149-247 149Z",
   file: "M240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z",
+  folder: "M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H362q14.46,0 27.81,5.62T413-758.92L471.92-700H787.69Q818-700 839-679t21,51.31v375.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-627.69q0-5.39-3.46-8.85T787.69-640H447.38l-76.54-76.54q-1.92-1.92-4.04-2.69T362.38-720H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,5.39 3.46,8.85t8.85,3.46Z",
   project: "M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H362q14.46,0 27.81,5.62T413-758.92L471.92-700H787.69Q818-700 839-679t21,51.31v375.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-627.69q0-5.39-3.46-8.85T787.69-640H447.38l-76.54-76.54q-1.92-1.92-4.04-2.69T362.38-720H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,5.39 3.46,8.85t8.85,3.46Z",
+  symbol: "M320-160q-33 0-56.5-23.5T240-240v-120q0-33-23.5-56.5T160-440v-80q33 0 56.5-23.5T240-600v-120q0-33 23.5-56.5T320-800h80v80h-80v160q0 28-11 52t-31 40q20 16 31 40t11 52v160h80v80h-80Zm240 0v-80h80v-160q0-28 11-52t31-40q-20-16-31-40t-11-52v-160h-80v-80h80q33 0 56.5 23.5T720-720v120q0 33 23.5 56.5T800-520v80q-33 0-56.5 23.5T720-360v120q0 33-23.5 56.5T640-160h-80Z",
+  url: "M440-280H280q-83 0-141.5-58.5T80-480q0-83 58.5-141.5T280-680h160v80H280q-50 0-85 35t-35 85q0 50 35 85t85 35h160v80ZM320-440v-80h320v80H320Zm200 160v-80h160q50 0 85-35t35-85q0-50-35-85t-85-35H520v-80h160q83 0 141.5 58.5T880-480q0 83-58.5 141.5T680-280H520Z",
   conversation: "M240-400h480v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM880-80 720-240H160q-33 0-56.5-23.5T80-320v-480q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v720Z",
   skill: "M480-80 120-280v-400l360-200 360 200v400L480-80Zm0-92 260-144v-288L480-748 220-604v288l260 144Z",
   agent: "M480-480q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47ZM160-160v-112q0-34 17.5-62.5T224-378q62-31 126-46.5T480-440q66 0 130 15.5T736-378q29 15 46.5 43.5T800-272v112H160Z",
@@ -1509,7 +1512,7 @@ export class CsgComposerPalette {
     return false;
   }
 
-  _embedInlineChip(kind, displayLabel, rawToken) {
+  _embedInlineChip(kind, displayLabel, rawToken, iconKind = "") {
     if (!this.inputEl || this.inputEl.tagName === "INPUT" || this.inputEl.tagName === "TEXTAREA") return false;
     const chip = document.createElement("span");
     chip.setAttribute("contenteditable", "false");
@@ -1517,11 +1520,14 @@ export class CsgComposerPalette {
     chip.dataset.chipToken = rawToken;
     if (kind === "slash") chip.dataset.slashChip = "true";
     if (kind === "mention") chip.dataset.mentionChip = "true";
-    chip.className = "inline-flex items-center gap-1 rounded-md bg-secondary px-1.5 py-0.5 text-sm font-medium text-foreground align-baseline mx-0.5 select-none";
-    const iconSvg = createTypeaheadIconSvg(kind === "slash" ? "slash" : "file");
-    iconSvg.setAttribute("width", "13");
-    iconSvg.setAttribute("height", "13");
-    iconSvg.setAttribute("class", "w-3.5 h-3.5 shrink-0 text-secondary-foreground");
+    chip.className = kind === "slash"
+      ? "inline-flex items-center gap-1 rounded-md bg-transparent hover:bg-secondary px-1.5 py-0.5 text-sm font-medium text-foreground align-baseline mx-0.5 select-none transition-colors"
+      : "inline-flex items-center gap-1 rounded-md bg-secondary/70 hover:bg-secondary px-1.5 py-0.5 text-sm font-medium text-foreground align-baseline mx-0.5 select-none transition-colors";
+    const resolvedIcon = iconKind || (kind === "slash" ? "slash" : "file");
+    const iconSvg = createTypeaheadIconSvg(resolvedIcon);
+    iconSvg.setAttribute("width", "16");
+    iconSvg.setAttribute("height", "16");
+    iconSvg.setAttribute("class", "w-4 h-4 shrink-0 text-secondary-foreground");
     const txtSpan = document.createElement("span");
     txtSpan.textContent = displayLabel;
     chip.append(iconSvg, txtSpan);
@@ -1598,8 +1604,10 @@ export class CsgComposerPalette {
     const item = this.items[index];
     if (!item) return;
     if (this.mode === "slash") {
-      const cmdToken = item.name.startsWith("/") ? item.name : `/${item.name}`;
-      if (!this._embedInlineChip("slash", cmdToken, cmdToken)) {
+      const cleanName = String(item.name || "").replace(/^\/+/, "");
+      const cmdToken = `/${cleanName}`;
+      const iconKey = item.icon || "slash";
+      if (!this._embedInlineChip("slash", cleanName, cmdToken, iconKey)) {
         const text = this._getText();
         const next = text.replace(/(?:^|\s)\/[a-zA-Z0-9_-]*$/, (m) => (m.startsWith(" ") ? ` ${cmdToken} ` : `${cmdToken} `));
         this._setText(next);
@@ -1608,7 +1616,8 @@ export class CsgComposerPalette {
     } else if (this.mode === "mention") {
       const tok = item.token || this._formatMentionToken(item);
       const disp = `@${item.label}`;
-      if (!this._embedInlineChip("mention", disp, tok)) {
+      const mentionIconKey = String(item.kind || item.type || "file").toLowerCase();
+      if (!this._embedInlineChip("mention", disp, tok, mentionIconKey)) {
         const text = this._getText();
         const next = text.replace(/(?:^|\s)@[^\s@]*$/, (m) => (m.startsWith(" ") ? ` ${tok} ` : `${tok} `));
         this._setText(next);
@@ -1715,6 +1724,19 @@ export class CsgComposerPalette {
     }
 
     this.popoverEl.appendChild(list);
+
+    /* Verbatim T_b popout footer ("esc to exit", parity/reverse/bundles/main.js:4857800) */
+    const footer = document.createElement("div");
+    footer.className = "flex items-center gap-1.5 text-xs text-muted-foreground border-t border-border py-1 px-2.5 select-none";
+    footer.dataset.mentionMenuFooter = "1";
+    const escKbd = document.createElement("kbd");
+    escKbd.className = "border border-border rounded px-1 text-[11px] leading-4 text-muted-foreground";
+    escKbd.textContent = "esc";
+    const escLbl = document.createElement("span");
+    escLbl.textContent = "to exit";
+    footer.append(escKbd, escLbl);
+    this.popoverEl.appendChild(footer);
+
     this.popoverEl.hidden = false;
     syncScrollMask();
     const activeOpt = list.children[this.selectedIndex];
@@ -3743,7 +3765,7 @@ export class CsgChatBarSwitchersController {
       `#agent-input-box [${t}="add-context-button"] { background-color: var(--primary, #e23a3a) !important; color: #ffffff !important; border-radius: 9999px; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; padding: 6px; font-size: 14px; line-height: 20px; font-weight: 350; }`,
       `#agent-input-box [${t}="add-context-button"]:hover { background-color: var(--primary, #e23a3a) !important; color: #ffffff !important; opacity: 0.92; }`,
       `#agent-input-box [${t}="send-button"] { font-size: 14px; line-height: 20px; font-weight: 350; }`,
-      `#agent-input-box [${t}="send-button"][data-empty="1"]:not(.is-running):not([data-running="true"]):not([data-streaming="true"]), #agent-input-box [${t}="send-button"]:disabled:not(.is-running):not([data-running="true"]):not([data-streaming="true"]) { background-color: color(srgb 0.461373 0.201569 0.182157) !important; opacity: 1; }`,
+      `#agent-input-box [${t}="send-button"][data-empty="1"]:not(.is-running):not([data-running="true"]):not([data-streaming="true"]), #agent-input-box [${t}="send-button"]:disabled:not(.is-running):not([data-running="true"]):not([data-streaming="true"]) { background-color: color(srgb 0.461373 0.201569 0.182157) !important; opacity: 1; cursor: not-allowed !important; }`,
       `#agent-input-box [${t}="send-button"].is-running, #agent-input-box [${t}="send-button"][data-running="true"], #agent-input-box [${t}="send-button"][data-streaming="true"] { background-color: var(--primary, var(--accent, #e23a3a)) !important; color: #ffffff !important; opacity: 1 !important; cursor: pointer !important; border-radius: 9999px; }`,
       `#agent-input-box [${t}="send-button"].is-running:hover, #agent-input-box [${t}="send-button"][data-running="true"]:hover, #agent-input-box [${t}="send-button"][data-streaming="true"]:hover { opacity: 0.92 !important; }`,
       `[${t}="project-selector-trigger"] { font-size: 14px; line-height: 20px; }`,
@@ -3757,7 +3779,7 @@ export class CsgChatBarSwitchersController {
       `#agent-input-box .csg-composer-att-chip:has(.csg-composer-att-thumb) .csg-composer-att-name { display: none !important; }`,
       `#agent-input-box .csg-composer-att-chip:has(.csg-composer-att-thumb) .csg-composer-att-remove { position: absolute; top: -4px; right: -4px; width: 14px; height: 14px; padding: 0; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; background: rgba(19, 19, 23, 0.90); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.16); cursor: pointer; font-size: 0; }`,
       `[data-mention-menu] { z-index: 2147482000 !important; }`,
-      `[data-mention-menu] > div { max-height: 200px !important; overflow-y: auto !important; }`,
+      `[data-mention-menu] > div:first-child { max-height: 200px !important; overflow-y: auto !important; }`,
       `[data-mention-menu] [role="option"] > div { outline: none !important; box-shadow: none !important; border: 0 !important; }`
     ].join("\n");
     document.head.appendChild(st);

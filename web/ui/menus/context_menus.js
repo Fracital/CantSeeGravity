@@ -62,7 +62,7 @@ export const CONVERSATION_CONTEXT_MENU = Object.freeze({
   panelRect: Object.freeze({ x: 22, y: 209, w: 160, h: 305 }),
   zIndex: MENU_Z_INDEX,
   items: Object.freeze([
-    { id: "conv_rename", testid: "conversation-rename-menu-item", kind: "action", label: "Rename", iconId: "pencil", action: "conv:rename", eventId: 1390 },
+    { id: "conv_rename", testid: "conversation-rename-menu-item", kind: "action", label: "Rename", shortcut: "F2", iconId: "pencil", action: "conv:rename", eventId: 1390 },
     { id: "conv_pin", testid: "conversation-pin-menu-item", kind: "action", label: "Unpin", iconId: "unpin", action: "conv:toggle_pin", eventId: 1391 },
     { id: "conv_mark_read", testid: "conversation-mark-read-menu-item", kind: "action", label: "Mark Unread", iconId: "mark_unread", action: "conv:mark_unread", eventId: 1392 },
     { id: "conv_sep_1", kind: "separator" },
@@ -73,7 +73,7 @@ export const CONVERSATION_CONTEXT_MENU = Object.freeze({
     { id: "conv_sep_2", kind: "separator" },
     { id: "conv_stop", testid: "conversation-stop-menu-item", kind: "action", label: "Stop", iconId: "stop_circle", action: "conv:stop", eventId: 1399 },
     { id: "conv_archive", testid: "conversation-archive-menu-item", kind: "action", label: "Archive", iconId: "archive", action: "conv:archive", eventId: 1397 },
-    { id: "conv_delete", testid: "conversation-delete-menu-item", kind: "action", label: "Delete", iconId: "trash", destructive: true, action: "conv:delete", eventId: 1398 }
+    { id: "conv_delete", testid: "conversation-delete-menu-item", kind: "action", label: "Delete", shortcut: "Del", iconId: "trash", destructive: true, action: "conv:delete", eventId: 1398 }
   ])
 });
 
@@ -107,18 +107,18 @@ export const TABSTRIP_CONTEXT_MENU = Object.freeze({
   panelRect: Object.freeze({ x: 0, y: 36, w: 276, h: 288 }),
   zIndex: MENU_Z_INDEX,
   items: Object.freeze([
-    { id: "tab_rename", testid: "conversation-rename-menu-item", kind: "action", label: "Rename", iconId: "pencil", action: "tab:rename", eventId: 1550 },
-    { id: "tab_unpin", testid: "conversation-pin-menu-item", kind: "action", label: "Unpin", iconId: "unpin", action: "tab:toggle_pin", eventId: 1551 },
+    { id: "tab_rename", testid: "conversation-rename-menu-item", kind: "action", label: "Rename", shortcut: "F2", iconId: "pencil", action: "tab:rename", eventId: 1550 },
+    { id: "tab_unpin", testid: "conversation-pin-menu-item", kind: "action", label: "Unpin", shortcut: "Ctrl+W", iconId: "unpin", action: "tab:toggle_pin", eventId: 1551 },
     { id: "tab_archive", testid: "conversation-archive-menu-item", kind: "action", label: "Archive", iconId: "archive", action: "tab:archive", eventId: 1552 },
     { id: "tab_open_split_pane", kind: "action", label: "Open in Split Pane", iconId: "split_pane", action: "tab:open_split_pane", eventId: 1553 },
     { id: "tab_sep_1", kind: "separator" },
     { id: "tab_open_all_split", kind: "action", label: "Open All Pinned in Split View (0)", iconId: "split_pane", action: "tab:open_all_split", eventId: 1554 },
     { id: "tab_open_all_monitors", kind: "action", label: "Open All Pinned Across 2 Monitors (0)", iconId: "open_new_tab", action: "tab:open_all_monitors", eventId: 1555 },
-    { id: "tab_move_active_first", kind: "checkbox", role: "menuitem", label: "Move Active Session First on Type", checked: false, action: "tab:toggle_move_active_first", eventId: 1556 },
+    { id: "tab_move_active_first", kind: "checkbox", role: "menuitemcheckbox", label: "Move Active Session First on Type", checked: false, action: "tab:toggle_move_active_first", eventId: 1556 },
     { id: "tab_sep_2", kind: "separator" },
     { id: "tab_folder_groups", kind: "action", label: "Folder Groups", iconId: "folder", hasSubmenu: true, submenuId: "tabstrip_folder_groups_submenu", action: "tab:folder_groups", eventId: 1557 },
     { id: "tab_sep_3", kind: "separator" },
-    { id: "tab_delete", testid: "conversation-delete-menu-item", kind: "action", label: "Delete", iconId: "trash", destructive: true, action: "tab:delete", eventId: 1558 }
+    { id: "tab_delete", testid: "conversation-delete-menu-item", kind: "action", label: "Delete", shortcut: "Del", iconId: "trash", destructive: true, action: "tab:delete", eventId: 1558 }
   ])
 });
 
@@ -921,8 +921,14 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       }
     }
 
-    const row = document.createElement("div");
-    row.setAttribute("role", item.role || "menuitem");
+    const isCheckbox = item.kind === "checkbox" || item.role === "menuitemcheckbox";
+    const row = document.createElement(isCheckbox ? "button" : "div");
+    if (isCheckbox) {
+      row.type = "button";
+      row.style.background = "transparent";
+      row.style.border = "0";
+    }
+    row.setAttribute("role", item.role || (isCheckbox ? "menuitemcheckbox" : "menuitem"));
     row.setAttribute("tabindex", "-1");
     if (item.testid) row.setAttribute(TESTID_ATTR, item.testid);
     const itemCls = def.itemCls || CLS_CTX_ITEM;
@@ -988,14 +994,16 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       lbl.textContent = resolvedLabel;
       row.appendChild(lbl);
       if (item.shortcut) {
-        const sc = document.createElement("span");
-        sc.className = "ml-auto pl-4 text-xs text-muted-foreground";
+        const sc = document.createElement("kbd");
+        sc.className = "csg-ctx-shortcut ml-auto pl-4 text-xs text-muted-foreground";
         sc.textContent = item.shortcut;
         row.appendChild(sc);
       }
-      if (resolvedChecked && MENU_ICONS.check) {
+      if ((isCheckbox || resolvedChecked) && MENU_ICONS.check) {
         const ck = document.createElement("span");
         ck.className = "shrink-0 flex items-center ml-auto";
+        ck.setAttribute("aria-hidden", "true");
+        ck.style.opacity = resolvedChecked ? "1" : "0";
         ck.innerHTML = MENU_ICONS.check;
         row.appendChild(ck);
       }
@@ -1318,7 +1326,7 @@ export function bindContextMenus(rootEl = document.body) {
     clampContextMenuToViewport(pos);
     activeEl = pos;
     const popup = pos.firstElementChild;
-    const firstItem = popup?.querySelector("[role='menuitem']:not([aria-disabled='true'])");
+    const firstItem = popup?.querySelector("[role='menuitem']:not([aria-disabled='true']), [role='menuitemcheckbox']:not([aria-disabled='true'])");
     if (firstItem && typeof firstItem.focus === "function") {
       firstItem.setAttribute("data-highlighted", "");
       firstItem.focus({ preventScroll: true });

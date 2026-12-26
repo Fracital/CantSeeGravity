@@ -2262,6 +2262,21 @@ function setupShellDropdownsAndProjects() {
 
   let settingsCtrl = null;
   let settingsLoading = null;
+  let settingsModulePromise = null;
+  const preloadSettingsModule = () => {
+    if (!settingsModulePromise) {
+      settingsModulePromise = import("/ui/settings/settings_modal.js").catch(() => {
+        settingsModulePromise = null;
+        return null;
+      });
+    }
+    return settingsModulePromise;
+  };
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(() => { preloadSettingsModule(); }, { timeout: 1500 });
+  } else {
+    window.setTimeout(() => { preloadSettingsModule(); }, 600);
+  }
   const openRealSettingsModal = async () => {
     const slot = document.getElementById("csg-slot-settings");
     if (!slot) return;
@@ -2284,8 +2299,12 @@ function setupShellDropdownsAndProjects() {
       settingsLoading = null;
     }
     if (!settingsLoading) {
-      settingsLoading = import("/ui/settings/settings_modal.js")
+      settingsLoading = preloadSettingsModule()
         .then((mod) => {
+          if (!mod || typeof mod.mountSettingsModal !== "function") {
+            settingsLoading = null;
+            return null;
+          }
           settingsCtrl = mod.mountSettingsModal(slot, { open: true });
           return settingsCtrl;
         })
@@ -2306,17 +2325,15 @@ function setupShellDropdownsAndProjects() {
     });
   }
 
-  window.addEventListener(
-    "keydown",
-    (ev) => {
-      if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && (ev.key === "," || ev.code === "Comma")) {
-        ev.preventDefault();
-        ev.stopImmediatePropagation();
-        openRealSettingsModal();
-      }
-    },
-    true
-  );
+  const handleOpenSettingsKeydown = (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && (ev.key === "," || ev.code === "Comma" || ev.keyCode === 188)) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      openRealSettingsModal();
+    }
+  };
+  window.addEventListener("keydown", handleOpenSettingsKeydown, true);
+  document.addEventListener("keydown", handleOpenSettingsKeydown, true);
 
   window.addEventListener("csg:open-settings", (ev) => {
     const tab = ev?.detail?.tab || ev?.detail?.pane || null;
@@ -3083,10 +3100,10 @@ function setupShellDropdownsAndProjects() {
     const proj = escapeChatHtml(cleanProj);
     const title = escapeChatHtml(convTitle || cleanProj || "Conversation");
     slot.innerHTML =
-      `<div class="flex items-center gap-1.5 pl-3 text-sm font-normal leading-5 truncate select-none">` +
-      `<span data-testid="breadcrumb-segment" style="color:var(--agy-theme-link,#ea7873);font-weight:400;">${proj}</span>` +
-      `<span class="text-muted-foreground">/</span>` +
-      `<span data-testid="breadcrumb-segment" class="text-foreground font-normal truncate">${title}</span></div>`;
+      `<nav aria-label="Breadcrumb" class="flex items-center gap-1.5 pl-3 text-sm font-normal leading-5 min-w-0 overflow-hidden select-none">` +
+      `<span data-testid="breadcrumb-segment" class="truncate max-w-[40%] shrink" title="${proj}" style="color:var(--agy-theme-link,#ea7873);font-weight:400;">${proj}</span>` +
+      `<span class="text-muted-foreground shrink-0" aria-hidden="true">/</span>` +
+      `<span data-testid="breadcrumb-segment" class="text-foreground font-normal truncate min-w-0 flex-1" title="${title}">${title}</span></nav>`;
   };
 
   let timelineScrollBound = false;
@@ -6765,6 +6782,27 @@ function setupShellDropdownsAndProjects() {
     });
   }
   syncNavHistoryButtons();
+
+  const applyHeaderButtonTooltips = () => {
+    const tips = [
+      ["toggle-left-sidebar", "Toggle Sidebar (Ctrl+B)"],
+      ["sidebar-toggle", "Toggle Sidebar (Ctrl+B)"],
+      ["nav-back-button", "Go Back (Alt+Left)"],
+      ["nav-forward-button", "Go Forward (Alt+Right)"],
+      ["titlebar-more-actions", "More actions"],
+      ["titlebar-open-editor", "Toggle Overview (Ctrl+Alt+O)"],
+      ["titlebar-edit-button", "Hotbox"],
+      ["titlebar-history-button", "Toggle Usage"],
+      ["toggle-aux-sidebar", "Toggle Side Panel (Ctrl+Shift+B)"],
+    ];
+    for (const [id, tip] of tips) {
+      const el = document.getElementById(id);
+      if (el && !el.getAttribute("title")) {
+        el.setAttribute("title", tip);
+      }
+    }
+  };
+  applyHeaderButtonTooltips();
 
   const openEditorBtn = document.getElementById("titlebar-open-editor");
   if (openEditorBtn && openEditorBtn.dataset.csgEditorBound !== "1") {

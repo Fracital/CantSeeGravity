@@ -664,9 +664,11 @@ export function mountSettingsModal(rootEl, opts = {}) {
       const checked = state[ctrl.groupKey] === ctrl.value;
       const domId = ctrl.id === "layout_knowledge" ? "csg-gen-layout-kw" : ctrl.id === "layout_swe" ? "csg-gen-layout-swe" : `csg-${ctrl.id}`;
       const act = ctrl.id === "layout_knowledge" ? "settings.general.layout.knowledge_work" : "settings.general.layout.software_engineering";
+      const cardIcon = ctrl.id === "layout_knowledge" ? "layout_kw" : ctrl.id === "layout_swe" ? "layout_swe" : "";
       return `
         <button type="button" id="${domId}" data-csg-action="${act}" role="radio" aria-checked="${checked}" aria-label="${escHtml(ctrl.label)}"
           class="csg-radio-card flex flex-col p-3.5 rounded-xl border text-left select-none cursor-pointer transition-all duration-150 border-border bg-transparent hover:bg-secondary/60" data-radio-group="${escHtml(ctrl.groupKey)}" data-radio-value="${escHtml(ctrl.value)}" data-event-id="${ctrl.eventId}">
+          ${cardIcon ? `<div class="flex items-center text-foreground" style="height:18px;margin-bottom:2px;">${svgIcon(cardIcon, 18)}</div>` : ""}
           <span class="text-sm font-medium text-foreground">${escHtml(ctrl.label)}</span>
           <span class="text-xs leading-4 text-muted-foreground">${escHtml(ctrl.description)}</span>
         </button>`;
@@ -690,6 +692,27 @@ export function mountSettingsModal(rootEl, opts = {}) {
             data-seg-key="${escHtml(ctrl.stateKey)}" data-seg-val="${escHtml(val)}" data-event-id="${opt.eventId}">${escHtml(opt.label)}</button>`;
         })
         .join("");
+      const helperRow = ctrl.id === "queued_messages"
+        ? `<div class="px-3 pb-2 w-full" style="margin-top:-4px;box-sizing:border-box;">
+             <span class="flex items-center gap-1 text-muted-foreground" style="font-size:12px;line-height:16px;">
+               <span>Keyboard shortcuts</span>
+               <span class="cursor-pointer inline-flex items-center hover:text-foreground" title="Press Enter to queue follow-up messages while the agent is running, or Ctrl+Enter to send immediately.">${svgIcon("info", 14, "w-3.5 h-3.5")}</span>
+             </span>
+           </div>`
+        : "";
+      if (helperRow) {
+        return `
+          <div class="w-full" style="border-bottom:1px solid var(--border);">
+            <div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center" style="border-bottom:none;">
+              <div class="min-w-0 flex-1 flex flex-col gap-0.5">
+                <span ${lblId ? `id="${lblId}"` : ""} class="min-w-0 text-sm font-medium text-foreground" style="display:inline-block;">${ctrl.label}${designBadge}</span>
+                ${ctrl.description ? `<span ${descId ? `id="${descId}"` : ""} class="text-sm text-muted-foreground whitespace-pre-wrap" style="display:inline-block;font-size:12px;">${ctrl.description}</span>` : ""}
+              </div>
+              <div role="group" data-orientation="horizontal" aria-orientation="horizontal" data-slot="toggle-group" class="csg-segmented inline-flex items-center rounded-lg border border-border bg-secondary/20 p-0.5 gap-0.5 select-none h-8">${btns}</div>
+            </div>
+            ${helperRow}
+          </div>`;
+      }
       return `
         <div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
           <div class="min-w-0 flex-1 flex flex-col gap-0.5">
@@ -787,7 +810,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     }
     if (ctrl.kind === "shortcut") {
       const keys = ctrl.keys
-        .map((k) => `<kbd style="padding:2px 6px;border-radius:5px;background:var(--muted);border:1px solid var(--card-border);font-size:11px;">${escHtml(k)}</kbd>`)
+        .map((k) => `<kbd class="csg-kbd-chip">${escHtml(k)}</kbd>`)
         .join(' <span style="color:var(--muted-foreground);font-size:11px;">+</span> ');
       return `
         <div class="csg-settings-row">
@@ -875,8 +898,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
     const shortcutSearch =
       pane.slug === "keyboard_shortcuts"
-        ? `<input type="text" aria-label="Search shortcuts" placeholder="Search shortcuts..." value="${escHtml(state.shortcutQuery)}"
-            data-shortcut-search="true" class="csg-select-pill" style="width:100%;height:30px;margin-bottom:18px;box-sizing:border-box;" />`
+        ? `<div class="agy-field relative flex items-center rounded-full border border-border" style="height:32px;margin-bottom:18px;border-radius:9999px;background:color-mix(in srgb, var(--agy-theme-sidebar, var(--sidebar-muted)) 58%, transparent);border-color:var(--agy-theme-border, var(--border));box-sizing:border-box;">
+            ${svgIcon("search", 16, "absolute left-2.5 text-muted-foreground pointer-events-none")}
+            <input type="text" aria-label="Search shortcuts" placeholder="Search shortcuts..." value="${escHtml(state.shortcutQuery)}"
+              data-shortcut-search="true" class="w-full h-full bg-transparent outline-none no-focus-ring text-foreground placeholder:text-placeholder"
+              style="height:30px;padding:0 12px 0 32px;font-size:13px;color:var(--foreground);box-sizing:border-box;" />
+          </div>`
         : "";
 
     return `

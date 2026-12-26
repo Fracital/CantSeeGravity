@@ -150,9 +150,9 @@ const AGY_SIDEBAR_ROW =
 const AGY_ROW_OVERLAY_LINK =
   "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 absolute inset-0 no-underline focus-visible:![--tw-ring-inset:inset] rounded-lg";
 const AGY_ROW_ACTIONS =
-  "agy-row-actions flex items-center justify-end gap-0.5 z-10 absolute top-0 bottom-0 -right-1 pl-6 [&>*]:pointer-events-auto can-hover:opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 has-[:focus-visible]:opacity-100";
+  "agy-row-actions flex items-center justify-end gap-0.5 z-10 absolute top-0 bottom-0 -right-1 pl-6 [&>*]:pointer-events-auto transition-opacity duration-150 can-hover:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 has-[:focus-visible]:opacity-100";
 const AGY_ROW_STATUS =
-  "agy-row-status items-center gap-1.5 flex group-hover:opacity-0 group-has-[:focus-visible]:opacity-0 has-[:focus-visible]:opacity-0";
+  "agy-row-status items-center gap-1.5 flex transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0 group-has-[:focus-visible]:opacity-0 has-[:focus-visible]:opacity-0";
 
 const AGY_STATUS_TASK_RUNNING_SVG =
   '<svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 opacity-70" data-testid="status-task-running"><path d="M3.7 5.2L6.7 8L3.7 10.8"></path><path data-agent-state-caret="" d="M8.3 10.8H12.3" style="animation: 2.8s ease-in-out 0s infinite normal none running agentStateCaret;"></path></svg>';
@@ -443,7 +443,7 @@ export function mountSidebar(container, initialData = {}) {
                 ${wslBadge}
               </div>
               <div class="flex items-center gap-1 shrink-0">
-                <button type="button" id="sidebar-toggle" data-testid="sidebar-toggle" class="${AGY_ICON_BTN_LG}" style="app-region: no-drag;" aria-label="Toggle Sidebar" aria-expanded="true">${svgHtml("leftPanel", 18)}</button>
+                <button type="button" id="sidebar-toggle" data-testid="sidebar-toggle" class="${AGY_ICON_BTN_LG}" style="app-region: no-drag;" aria-label="Toggle Sidebar" title="Toggle Sidebar" aria-expanded="true">${svgHtml("leftPanel", 18)}</button>
                 <button type="button" id="sidebar-search-button" data-testid="sidebar-search-button" class="${AGY_ICON_BTN_LG}" style="app-region: no-drag;" aria-label="Search Conversations">${svgHtml("search", 18)}</button>
               </div>
             </div>
@@ -475,9 +475,9 @@ export function mountSidebar(container, initialData = {}) {
                     </div>
                     <div class="flex items-center justify-end shrink-0 gap-1 -my-1">
                       <span data-testid="section-hover-reveal" data-section-active="false" class="flex items-center gap-1 transition-opacity duration-100 opacity-0 group-hover/section-header:opacity-100 group-focus-within/section-header:opacity-100">
-                        <button type="button" class="${AGY_ICON_BTN_SM}" data-testid="sidebar-add-project-button" data-action="open-project-modal" aria-label="Create New Project">${svgHtml("createFolder", 16)}</button>
+                        <button type="button" class="${AGY_ICON_BTN_SM}" data-testid="sidebar-add-project-button" data-action="open-project-modal" aria-label="Create New Project" title="Create New Project">${svgHtml("createFolder", 16)}</button>
                       </span>
-                      <button type="button" class="${AGY_ICON_BTN_SM}" data-testid="customize-sidebar-button" data-action="toggle-customize" aria-label="Customize Sidebar" aria-expanded="${state.customizeOpen ? "true" : "false"}">${svgHtml("tune", 14)}</button>
+                      <button type="button" class="${AGY_ICON_BTN_SM}" data-testid="customize-sidebar-button" data-action="toggle-customize" aria-label="Customize Sidebar" title="Customize Sidebar" aria-expanded="${state.customizeOpen ? "true" : "false"}">${svgHtml("tune", 14)}</button>
                     </div>
                   </div>
                 </div>
@@ -492,7 +492,7 @@ export function mountSidebar(container, initialData = {}) {
                     </h2>
                   </div>
                   <div class="flex items-center justify-end shrink-0 gap-1 -my-1">
-                    <button type="button" class="${AGY_ICON_BTN_SM}" data-testid="conversations-add-button" data-action="conversations-add" aria-label="New Conversation">${svgHtml("add", 14)}</button>
+                    <button type="button" class="${AGY_ICON_BTN_SM}" data-testid="conversations-add-button" data-action="conversations-add" aria-label="New Conversation" title="New Conversation">${svgHtml("add", 14)}</button>
                   </div>
                 </div>
                 <div data-testid="sidebar-conversations-rows" class="flex flex-col gap-px">${conversationsHtml}</div>
@@ -508,7 +508,7 @@ export function mountSidebar(container, initialData = {}) {
                       </h2>
                     </div>
                     <div class="flex items-center justify-end shrink-0 gap-1 -my-1">
-                      <button type="button" id="pinned-actions-btn" class="${AGY_ICON_BTN_SM}" data-action="pinned-actions" aria-label="Pinned Actions">${svgHtml("moreVert", 14)}</button>
+                      <button type="button" id="pinned-actions-btn" class="${AGY_ICON_BTN_SM}" data-action="pinned-actions" aria-label="Pinned Actions" title="Pinned Actions">${svgHtml("moreVert", 14)}</button>
                     </div>
                   </div>
                   <div data-testid="sidebar-pinned-rows" class="flex flex-col gap-px">${pinnedHtml}</div>
@@ -550,7 +550,7 @@ export function mountSidebar(container, initialData = {}) {
 
         <div class="relative flex-1 flex flex-col min-w-0 h-full bg-background">
           <div class="shrink-0 flex items-center justify-end px-2" style="height:40px;border-bottom:1px solid var(--border);">
-            <button type="button" id="toggle-aux-sidebar" data-testid="toggle-aux-sidebar" class="${AGY_ICON_BTN_LG}" style="app-region: no-drag;" aria-label="Toggle Side Panel" aria-expanded="false">${svgHtml("rightPanel", 18)}</button>
+            <button type="button" id="toggle-aux-sidebar" data-testid="toggle-aux-sidebar" class="${AGY_ICON_BTN_LG}" style="app-region: no-drag;" aria-label="Toggle Side Panel" title="Toggle Side Panel" aria-expanded="false">${svgHtml("rightPanel", 18)}</button>
           </div>
           <div class="flex-1 flex items-center justify-center text-sm text-muted-foreground select-none">
             Workbench Stage (mounted by @ui-shell)
@@ -1545,21 +1545,21 @@ if (typeof document !== "undefined") {
           addProjBtn.style.fontSize = "14px";
           addProjBtn.style.lineHeight = "20px";
           addProjBtn.style.fontWeight = "450";
-          const addSvg = addProjBtn.querySelector("svg");
-          if (addSvg) {
-            addSvg.setAttribute("width", "16");
-            addSvg.setAttribute("height", "16");
-          }
+          addProjBtn.setAttribute("title", addProjBtn.getAttribute("aria-label") || "Create New Project");
+          addProjBtn.innerHTML = svgHtml("createFolder", 16);
           if (addProjBtn.parentElement && !addProjBtn.parentElement.hasAttribute("data-testid")) {
             addProjBtn.parentElement.setAttribute("data-testid", "section-hover-reveal");
             addProjBtn.parentElement.setAttribute("data-section-active", "false");
           }
         }
         const customBtn = scrollHost.querySelector('button[aria-label="Customize Sidebar"]');
-        if (customBtn && !customBtn.hasAttribute("data-testid")) {
-          customBtn.setAttribute("data-testid", "customize-sidebar-button");
-          customBtn.className = AGY_ICON_BTN_SM;
-          customBtn.style.setProperty("color", "var(--agy-theme-fg-muted, #cbc9bb)", "important");
+        if (customBtn) {
+          customBtn.setAttribute("title", "Customize Sidebar");
+          if (!customBtn.hasAttribute("data-testid")) {
+            customBtn.setAttribute("data-testid", "customize-sidebar-button");
+            customBtn.className = AGY_ICON_BTN_SM;
+            customBtn.style.setProperty("color", "var(--agy-theme-fg-muted, #cbc9bb)", "important");
+          }
         }
         /* Ensure a visible Customize Sidebar trigger exists in Projects header actions and opens the popover */
         let visibleCustomBtn = projHdrRow ? projHdrRow.querySelector('[data-testid="customize-sidebar-button"]') : null;
@@ -1575,6 +1575,7 @@ if (typeof document !== "undefined") {
             visibleCustomBtn.style.fontWeight = "450";
             visibleCustomBtn.setAttribute("data-testid", "customize-sidebar-button");
             visibleCustomBtn.setAttribute("aria-label", "Customize Sidebar");
+            visibleCustomBtn.setAttribute("title", "Customize Sidebar");
             visibleCustomBtn.setAttribute("aria-haspopup", "menu");
             visibleCustomBtn.setAttribute("aria-expanded", "false");
             visibleCustomBtn.innerHTML = svgHtml("tune", 16);
@@ -1693,6 +1694,27 @@ if (typeof document !== "undefined") {
         if (settingsBtn && !settingsBtn.classList.contains("flex-grow")) {
           settingsBtn.classList.add("flex-grow");
         }
+        const sidebarPane = document.getElementById("sidebar-pane");
+        if (sidebarPane) {
+          sidebarPane.querySelectorAll("button[aria-label]").forEach((btn) => {
+            if (!btn.getAttribute("title")) {
+              btn.setAttribute("title", btn.getAttribute("aria-label"));
+            }
+          });
+        }
+        ["projects-section-header", "conversations-section-header"].forEach((hid) => {
+          const h = document.getElementById(hid);
+          if (!h) return;
+          h.style.fontSize = "12px";
+          h.style.fontWeight = "450";
+          h.style.lineHeight = "16px";
+          const btn = h.querySelector("button");
+          if (btn) {
+            btn.style.fontSize = "12px";
+            btn.style.fontWeight = "450";
+            btn.style.lineHeight = "16px";
+          }
+        });
         scrollHost.querySelectorAll(".agy-sidebar-row").forEach((rowEl) => {
           rowEl.style.fontSize = "14px";
           rowEl.style.lineHeight = "20px";
@@ -1702,8 +1724,25 @@ if (typeof document !== "undefined") {
           const st = document.createElement("style");
           st.setAttribute("data-csg-sidebar-row-actions-style", "1");
           st.textContent = [
+            "#projects-section-header, #conversations-section-header, #projects-section-header button, #conversations-section-header button {",
+            "  font-size: 12px !important; font-weight: 450 !important; line-height: 16px !important;",
+            "}",
             "#csg-projects-list, [data-testid=\"sidebar-projects-rows\"] {",
             "  overflow: visible !important; max-height: none !important; height: auto !important; flex: 0 0 auto !important;",
+            "}",
+            "#csg-projects-list .agy-sidebar-row .agy-row-actions, #csg-conversations-list .agy-sidebar-row .agy-row-actions {",
+            "  transition: opacity 140ms ease !important; opacity: 0; pointer-events: none;",
+            "}",
+            "#csg-projects-list .agy-sidebar-row:hover .agy-row-actions, #csg-projects-list .agy-sidebar-row:focus-within .agy-row-actions,",
+            "#csg-conversations-list .agy-sidebar-row:hover .agy-row-actions, #csg-conversations-list .agy-sidebar-row:focus-within .agy-row-actions {",
+            "  opacity: 1 !important; pointer-events: auto !important;",
+            "}",
+            "#csg-projects-list .agy-sidebar-row .agy-row-status, #csg-conversations-list .agy-sidebar-row .agy-row-status {",
+            "  transition: opacity 140ms ease !important; opacity: 1;",
+            "}",
+            "#csg-projects-list .agy-sidebar-row:hover .agy-row-status, #csg-projects-list .agy-sidebar-row:focus-within .agy-row-status,",
+            "#csg-conversations-list .agy-sidebar-row:hover .agy-row-status, #csg-conversations-list .agy-sidebar-row:focus-within .agy-row-status {",
+            "  opacity: 0 !important;",
             "}",
             "#csg-projects-list .agy-row-actions .agy-row-action-btn, #csg-conversations-list .agy-row-actions .agy-row-action-btn {",
             "  width: 24px !important; height: 24px !important; min-width: 24px !important;",

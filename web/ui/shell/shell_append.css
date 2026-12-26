@@ -153,7 +153,8 @@ body[data-font-loaded="google-sans-flex"] #root {
 }
 
 .agy-tab[data-active="1"] .agy-tab-close,
-.agy-tab:hover .agy-tab-close {
+.agy-tab:hover .agy-tab-close,
+.agy-tab:focus-within .agy-tab-close {
   opacity: 0.85;
   pointer-events: auto;
 }
@@ -222,13 +223,14 @@ body:not([data-csg-destination="Conversation"]) #csg-floating-overview-host {
 }
 
 #agy-browser-tabstrip .agy-tab:focus-visible {
-  outline: 1px solid var(--agy-tabstrip-accent, #e23a3a);
-  outline-offset: -1px;
+  outline: none !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
 }
 
 #agy-browser-tabstrip.agy-tabstrip--top .agy-tab {
   flex: 0 0 auto;
   max-width: 132px;
+  padding-right: 22px !important;
   font-size: 12px !important;
   font-weight: 400 !important;
   line-height: 16px !important;

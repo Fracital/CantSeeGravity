@@ -240,11 +240,18 @@ export function renderBackgroundTaskRowHtml(task) {
     ? Math.max(0, Math.ceil(task.remaining_sec))
     : null;
   const trailing = rem !== null ? `${rem}s left` : escapeHtml(task.status || (running ? "running" : "done"));
+  const cancelBtn = running
+    ? '<div class="can-hover:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 agy-hover-actions absolute top-0 bottom-0 right-0 flex items-center pr-1.5 pl-4 rounded-r-lg z-10" style="background: linear-gradient(to right, transparent 0%, var(--secondary) 25%);">' +
+      `<button type="button" data-task-cancel-id="${id}" title="Cancel Background Task" aria-label="Cancel Background Task" class="flex items-center justify-center cursor-pointer transition-colors rounded-md text-muted-foreground hover:text-foreground hover:bg-border/50 p-1">${SVG_STOP}</button>` +
+      "</div>"
+    : "";
   return (
-    `<div data-testid="background-task-row" data-task-id="${id}" class="${ROW_CLASS} text-xs">` +
+    `<div data-testid="background-task-row" data-task-id="${id}" class="${ROW_CLASS} agy-hover-row text-xs">` +
     `<span class="w-1.5 h-1.5 rounded-full shrink-0 ${running ? "bg-primary" : "bg-muted-foreground"}"></span>` +
-    `<span class="truncate flex-1 min-w-0 font-mono">${title}</span>` +
-    `<span data-testid="task-deadline-remaining" class="text-muted-foreground tabular-nums shrink-0" data-task-remaining="${rem !== null ? rem : ""}">${trailing}</span></div>`
+    `<span class="agy-hover-label truncate flex-1 min-w-0 font-mono">${title}</span>` +
+    `<span data-testid="task-deadline-remaining" class="text-muted-foreground tabular-nums shrink-0" data-task-remaining="${rem !== null ? rem : ""}">${trailing}</span>` +
+    cancelBtn +
+    "</div>"
   );
 }
 
@@ -469,7 +476,7 @@ export function renderOverviewPanelHtml({
   const detailHtml = review ? renderReviewDetailHtml(review) : escapeHtml(reviewDetail);
   const subChevron = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="${SECTION_CHEVRON_CLASS}${subagentsExpanded ? " rotate-90" : ""}"><path d="${SVG_CHEVRON_PATH}"></path></svg>`;
   const taskChevron = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="${SECTION_CHEVRON_CLASS}${tasksExpanded ? " rotate-90" : ""}"><path d="${SVG_CHEVRON_PATH}"></path></svg>`;
-  const pluginsChevron = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 ml-auto text-muted-foreground"><path d="${SVG_CHEVRON_PATH}"></path></svg>`;
+  const pluginsChevron = `<div class="ml-auto flex items-center justify-center shrink-0 text-muted-foreground" style="width: 14px; height: 14px;"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="${SVG_CHEVRON_PATH}"></path></svg></div>`;
 
   const allGoals = Array.isArray(goals) ? goals : [];
   const goalsCount = typeof goalsTotal === "number" ? goalsTotal : allGoals.length;
@@ -509,10 +516,10 @@ export function renderOverviewPanelHtml({
     : "";
 
   const navRows = [
-    sec.review ? `<button data-testid="overview-panel-row-review" data-overview-nav="Review" class="${ROW_CLASS}" type="button">${SVG_REVIEW}<span class="agy-hover-label min-w-0 truncate">Review</span><span data-testid="overview-panel-row-review-detail" class="empty:hidden min-w-0 flex-1 basis-0 truncate text-muted-foreground">${detailHtml}</span></button>` : "",
-    sec.files ? `<button data-testid="overview-panel-row-files" data-overview-nav="Files" class="${ROW_CLASS}" type="button">${SVG_FILES}<span class="truncate">Files</span></button>` : "",
-    sec.terminal ? `<button data-testid="overview-panel-row-terminal" data-overview-nav="Terminal" class="${ROW_CLASS}" type="button">${SVG_TERMINAL}<span class="truncate">Terminal</span></button>` : "",
-    sec.plugins ? `<button type="button" tabindex="0" aria-haspopup="menu" data-no-drag="" data-testid="overview-panel-row-plugins" data-overview-nav="Plugins" class="${ROW_CLASS}" aria-expanded="false">${SVG_PLUGINS}<span class="truncate">Plugins</span>${pluginsChevron}</button>` : ""
+    sec.review ? `<button data-testid="overview-panel-row-review" data-overview-nav="Review" class="${ROW_CLASS}" type="button">${SVG_REVIEW}<span class="agy-hover-label min-w-0 flex-1 truncate">Review</span><span data-testid="overview-panel-row-review-detail" class="empty:hidden min-w-0 flex-1 basis-0 truncate text-muted-foreground">${detailHtml}</span></button>` : "",
+    sec.files ? `<button data-testid="overview-panel-row-files" data-overview-nav="Files" class="${ROW_CLASS}" type="button">${SVG_FILES}<span class="agy-hover-label min-w-0 flex-1 truncate">Files</span></button>` : "",
+    sec.terminal ? `<button data-testid="overview-panel-row-terminal" data-overview-nav="Terminal" class="${ROW_CLASS}" type="button">${SVG_TERMINAL}<span class="agy-hover-label min-w-0 flex-1 truncate">Terminal</span></button>` : "",
+    sec.plugins ? `<button type="button" tabindex="0" aria-haspopup="menu" data-no-drag="" data-testid="overview-panel-row-plugins" data-overview-nav="Plugins" class="${ROW_CLASS}" aria-expanded="false">${SVG_PLUGINS}<span class="agy-hover-label min-w-0 flex-1 truncate">Plugins</span>${pluginsChevron}</button>` : ""
   ].join("");
 
   const subagentsSection = sec.subagents
@@ -810,6 +817,15 @@ export function mountOverviewPanel(containerEl, options = {}) {
         ev.stopPropagation();
         const id = stopBtn.getAttribute("data-subagent-id") || "";
         window.dispatchEvent(new CustomEvent("csg:subagent-stop", { detail: { id } }));
+      });
+    }
+    for (const cancelBtn of containerEl.querySelectorAll("[data-task-cancel-id]")) {
+      cancelBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const id = cancelBtn.getAttribute("data-task-cancel-id") || "";
+        window.dispatchEvent(new CustomEvent("csg:background-task-cancel", {
+          detail: { id, conversationId: state.conversationId }
+        }));
       });
     }
   };

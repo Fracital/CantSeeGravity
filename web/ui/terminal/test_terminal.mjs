@@ -521,4 +521,20 @@ assert.equal(h57a.getState().destroyed, true);
 assert.equal(h57b.getState().hasData, true);
 h57b.destroy();
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok wave52=ok wave55=ok wave56=ok wave57b=ok");
+/* 18. Verify Wave 60 Overview nav row labels, 14x14 Plugins chevron wrapper, task cancel button, and Hotbox pill/arc CSS */
+const ovW60Html = ovMod.renderOverviewPanelHtml({
+  open: true,
+  backgroundTasks: [{ id: "t-run", label: "build", running: true, remaining_sec: 8 }],
+  tasksExpanded: true
+});
+assert.ok(ovW60Html.includes('<span class="agy-hover-label min-w-0 flex-1 truncate">Review</span>'));
+assert.ok(ovW60Html.includes('<span class="agy-hover-label min-w-0 flex-1 truncate">Files</span>'));
+assert.ok(ovW60Html.includes('<span class="agy-hover-label min-w-0 flex-1 truncate">Terminal</span>'));
+assert.ok(ovW60Html.includes('<span class="agy-hover-label min-w-0 flex-1 truncate">Plugins</span>'));
+assert.ok(ovW60Html.includes('style="width: 14px; height: 14px;"'));
+assert.ok(ovW60Html.includes('data-task-cancel-id="t-run"'));
+const hbW60Src = fs.readFileSync(path.join(__dirname, "hotbox_panel.js"), "utf8");
+assert.ok(hbW60Src.includes("min-width: 48px;"));
+assert.ok(hbW60Src.includes("transition: stroke-dashoffset"));
+
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok wave52=ok wave55=ok wave56=ok wave57b=ok wave60=ok");

@@ -58,6 +58,21 @@ function ensureMenuStyles() {
   font-weight: 350;
   line-height: 20px;
 }
+.agy-overlay[data-menu-id] {
+  border-radius: 10px;
+}
+.agy-overlay .csg-ctx-shortcut {
+  margin-left: auto;
+  padding-left: 16px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--muted-foreground, #87888f);
+  opacity: 0.85;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 .agy-overlay [role="separator"],
 #agy-account-menu .agy-m3-divider {
   background-color: var(--border, rgba(255, 255, 255, 0.06));

@@ -290,10 +290,10 @@ body {
   vertical-align: baseline;
   white-space: pre-wrap;
   color: var(--agy-theme-code-fg, #e69d98);
-  background-color: var(--agy-theme-code-bg, rgb(31, 48, 39));
+  background-color: var(--agy-theme-code-bg, color-mix(in srgb, var(--foreground, #fbf3e4) 7%, transparent));
   border: 0;
-  padding: 2px 4px;
-  border-radius: 4px;
+  padding: 1px 5px;
+  border-radius: 5px;
 }
 
 .csg-inline-code {
