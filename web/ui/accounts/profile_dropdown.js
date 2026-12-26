@@ -130,8 +130,8 @@
       "#agy-account-menu .agy-menu-submenu{" +
       "position:absolute;top:-6px;left:calc(100% + 6px);min-width:216px;max-width:calc(100vw - 24px);" +
       "overflow-y:auto;padding:6px;border-radius:12px;" +
-      "background:color-mix(in srgb,var(--agy-theme-card,var(--card,#0e1d17)) 74%,transparent);" +
-      "backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);" +
+      "background:var(--popover,var(--agy-theme-card,var(--card,#0e0e11)));" +
+      "backdrop-filter:none;-webkit-backdrop-filter:none;" +
       "color:var(--agy-theme-fg,var(--foreground,#f3f4f6));" +
       "border:1px solid rgba(255,255,255,0.08);" +
       "box-shadow:inset 0 1px 0 rgba(255,255,255,0.08),0 16px 40px rgba(0,0,0,0.42),0 2px 10px rgba(0,0,0,0.24);" +

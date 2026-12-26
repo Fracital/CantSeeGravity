@@ -387,9 +387,9 @@ html.agy-bg-active.agy-bg-glass #sidebar-pane {
 
 html.agy-bg-active.agy-bg-glass .csg-popover-card,
 html.agy-bg-active.agy-bg-glass #agy-account-menu {
-  background-color: color-mix(in srgb, var(--agy-theme-card, #131317) 72%, transparent) !important;
-  backdrop-filter: blur(18px) saturate(1.4) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
+  background-color: var(--popover, var(--agy-theme-card, #131317));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 html.agy-custom-theme-active #sidebar-footer {

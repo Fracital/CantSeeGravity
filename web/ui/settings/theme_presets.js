@@ -454,8 +454,8 @@ export function buildThemeCss(presetOrName, customOpts) {
   --color-sidebar: ${t.sidebar};
   --sidebar-secondary: ${t.selectedBg};
   --sidebar-accent: ${t.hoverBg};
-  --sidebar-muted: ${t.fgMuted};
-  --color-sidebar-muted: ${t.fgMuted};
+  --sidebar-muted: rgb(255 255 255 / 0.048);
+  --color-sidebar-muted: rgb(255 255 255 / 0.048);
   --card: ${t.card};
   --card-border: ${t.border};
   --glass: ${t.card};

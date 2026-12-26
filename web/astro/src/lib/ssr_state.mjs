@@ -830,7 +830,7 @@ export function renderSsrMarkdown(rawText) {
       }
       const thead = `<thead><tr>${headers.map((h) => `<th>${renderSsrInlineMarkdown(h)}</th>`).join("")}</tr></thead>`;
       const tbody = `<tbody>${bodyRows.map((r) => `<tr>${r.map((c) => `<td>${renderSsrInlineMarkdown(c)}</td>`).join("")}</tr>`).join("")}</tbody>`;
-      blocks.push(`<div class="md-table-bleed"><table class="md-table-host">${thead}${tbody}</table></div>`);
+      blocks.push(`<div class="md-table-bleed"><div class="md-table-host"><div class="md-table-scroll"><table>${thead}${tbody}</table></div></div></div>`);
       continue;
     }
 
@@ -848,9 +848,9 @@ export function renderSsrMarkdown(rawText) {
         if (alertMatch[2]) bodyLines.push(alertMatch[2]);
         for (let k = 1; k < qLines.length; k++) bodyLines.push(qLines[k]);
         blocks.push(
-          `<div class="csg-md-alert csg-md-alert-${kind}">` +
-          `<div class="csg-md-alert-title">${alertMatch[1].toUpperCase()}</div>` +
-          `<div class="csg-md-alert-body">${bodyLines.map((ln) => renderSsrInlineMarkdown(ln)).join("<br />")}</div>` +
+          `<div class="markdown-alert markdown-alert-${kind}">` +
+          `<p class="markdown-alert-title">${alertMatch[1].toUpperCase()}</p>` +
+          `<p>${bodyLines.map((ln) => renderSsrInlineMarkdown(ln)).join("<br />")}</p>` +
           `</div>`
         );
       } else {

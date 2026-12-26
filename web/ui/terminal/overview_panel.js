@@ -1449,6 +1449,14 @@ export function mountOverviewPanel(containerEl, options = {}) {
       state.conversationId = cid || "";
       state.artifacts = [];
       state.artifactsTotal = 0;
+      state.subagents = [];
+      state.subagentsTotal = 0;
+      state.backgroundTasks = [];
+      state.backgroundTasksTotal = 0;
+      state.goals = [];
+      state.goalsTotal = 0;
+      state.review = { files: 0, additions: 0, deletions: 0 };
+      state.reviewDetail = null;
       paint();
       return fetchOverview();
     },
