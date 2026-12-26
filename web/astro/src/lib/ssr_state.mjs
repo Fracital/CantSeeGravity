@@ -1176,7 +1176,7 @@ function renderSsrStepsChecklistHtml(steps) {
   if (!Array.isArray(steps) || steps.length === 0) return "";
   const hasActiveStep = steps.some((s) => {
     const raw = String(typeof s === "string" ? "pending" : (s?.status ?? s?.state ?? "pending")).trim().toLowerCase();
-    return raw === "in_progress" || raw === "running" || raw === "active" || raw === "pending";
+    return raw === "in_progress" || raw === "running" || raw === "active" || raw === "pending" || raw === "failed" || raw === "error";
   });
   if (!hasActiveStep) return "";
   const rows = [];

@@ -1465,7 +1465,7 @@ function setupPwaInstall() {
     const card = document.createElement("div");
     card.className = "agy-overlay csg-modal rounded-2xl border border-border bg-card/95 backdrop-blur-xl shadow-2xl";
     card.style.cssText =
-      "position:relative;width:min(540px,92vw);color:var(--foreground,#fbf3e4);padding:22px;display:flex;flex-direction:column;gap:16px;backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);";
+      "position:relative;width:min(540px,92vw);color:var(--foreground,#f3f4f6);padding:22px;display:flex;flex-direction:column;gap:16px;background:var(--popover,var(--card,#131317));backdrop-filter:none;-webkit-backdrop-filter:none;";
 
     const COPY_ICON_SVG =
       '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">' +
@@ -2780,7 +2780,7 @@ function setupShellDropdownsAndProjects() {
     dlg.setAttribute("aria-label", title);
     dlg.className = "agy-overlay csg-modal";
     dlg.style.cssText =
-      "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147482100;width:min(520px,90vw);padding:12px;border-radius:12px;border:1px solid var(--card-border,rgba(255,255,255,0.086));background:color-mix(in srgb,var(--card,#131317) 78%,transparent);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);color:var(--foreground,#fff);box-shadow:0 20px 44px -12px rgba(0,0,0,0.45);";
+      "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147482100;width:min(520px,90vw);padding:12px;border-radius:12px;border:1px solid var(--card-border,rgba(255,255,255,0.086));background:var(--popover,var(--card,#131317));backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--foreground,#fff);box-shadow:0 20px 44px -12px rgba(0,0,0,0.45);";
     dlg.innerHTML =
       `<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 6px 10px;border-bottom:1px solid var(--border,rgba(255,255,255,0.08));">` +
       `<span style="font-size:14px;font-weight:500;">${title}</span>` +
@@ -4323,9 +4323,9 @@ function setupShellDropdownsAndProjects() {
     card.className = "pointer-events-auto hidden absolute z-30 w-72 flex flex-col gap-1.5 bg-popover border border-border rounded-xl shadow-lg text-left outline-none";
     card.style.left = "38px";
     card.style.transform = "translateY(-50%)";
-    card.style.background = "color-mix(in srgb, var(--agy-theme-card, var(--popover)) 92%, transparent)";
-    card.style.backdropFilter = "blur(16px)";
-    card.style.webkitBackdropFilter = "blur(16px)";
+    card.style.background = "var(--popover, var(--agy-theme-card, #131317))";
+    card.style.backdropFilter = "none";
+    card.style.webkitBackdropFilter = "none";
     card.style.padding = "10px 12px";
 
     let hideCardTimer = null;
@@ -6222,7 +6222,7 @@ function setupShellDropdownsAndProjects() {
     dlg.setAttribute("data-testid", "remote-trust-dialog");
     dlg.className = "agy-overlay csg-modal";
     dlg.style.cssText =
-      "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147482100;width:min(640px,92vw);max-height:85vh;overflow-y:auto;padding:16px;border-radius:12px;border:1px solid rgba(255,255,255,0.08);background:color-mix(in srgb,var(--card,#131317) 84%,transparent);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);color:var(--foreground,#fff);box-shadow:0 20px 44px -12px rgba(0,0,0,0.45);display:flex;flex-direction:column;gap:12px;";
+      "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147482100;width:min(640px,92vw);max-height:85vh;overflow-y:auto;padding:16px;border-radius:12px;border:1px solid rgba(255,255,255,0.08);background:var(--popover,var(--card,#131317));backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--foreground,#fff);box-shadow:0 20px 44px -12px rgba(0,0,0,0.45);display:flex;flex-direction:column;gap:12px;";
 
     const sshRows = remoteState.sshHosts
       .map((h) => {

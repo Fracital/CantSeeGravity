@@ -3876,7 +3876,10 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   const turnSteps = Array.isArray(turn.steps) && turn.steps.length > 0
     ? turn.steps
     : (Array.isArray(rawTurn?.steps) && rawTurn.steps.length > 0 ? rawTurn.steps : null);
-  if (turnSteps) {
+  if (turnSteps && turnSteps.some((s) => {
+    const raw = String(typeof s === "string" ? "pending" : (s?.status ?? s?.state ?? "pending")).trim().toLowerCase();
+    return raw === "in_progress" || raw === "running" || raw === "active" || raw === "pending" || raw === "failed" || raw === "error";
+  })) {
     const stepsCard = renderStepsChecklistCard(turnSteps);
     if (stepsCard) {
       turnCards.appendChild(stepsCard);
@@ -4416,7 +4419,7 @@ export function mountStepsChecklistCard(threadEl, steps) {
   }
   const hasActiveStep = Array.isArray(steps) && steps.some((s) => {
     const raw = String(typeof s === "string" ? "pending" : (s?.status ?? s?.state ?? "pending")).trim().toLowerCase();
-    return raw === "in_progress" || raw === "running" || raw === "active" || raw === "pending";
+    return raw === "in_progress" || raw === "running" || raw === "active" || raw === "pending" || raw === "failed" || raw === "error";
   });
   if (!hasActiveStep) return null;
   const card = renderStepsChecklistCard(steps);
