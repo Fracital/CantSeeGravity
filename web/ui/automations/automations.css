@@ -6,7 +6,8 @@
  * and parity/reverse/bundles/main.js (L22877-22878, L23650-23890).
  */
 
-:root {
+.csg-automations-root,
+#csg-automations-root {
   --background: #070708;
   --foreground: #FFFFFF;
   --card: #131317;
@@ -32,19 +33,6 @@
   --radius-xl: 12px;
   --font-sans: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-}
-
-*, *::before, *::after {
-  box-sizing: border-box;
-}
-
-html, body {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background-color: var(--sidebar);
   color: var(--foreground);
   font-family: var(--font-sans);
   font-size: 14px;
@@ -53,7 +41,27 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
-.agy-shell {
+.csg-automations-root *,
+.csg-automations-root *::before,
+.csg-automations-root *::after,
+#csg-automations-root *,
+#csg-automations-root *::before,
+#csg-automations-root *::after {
+  box-sizing: border-box;
+}
+
+html:has(> body > #csg-automations-root.agy-shell),
+body:has(> #csg-automations-root.agy-shell) {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #111114;
+}
+
+.csg-automations-root.agy-shell,
+#csg-automations-root.agy-shell {
   display: flex;
   width: 100vw;
   height: 100dvh;
@@ -62,6 +70,12 @@ html, body {
   overflow: hidden;
 }
 
+
+@keyframes agy-spin {
+  to { transform: rotate(360deg); }
+}
+
+:is(.csg-automations-root, #csg-automations-root) {
 /* Left Sidebar: geo[10] (0, 0, 256, 983) */
 .agy-sidebar {
   width: 256px;
@@ -948,9 +962,6 @@ html, body {
   animation: agy-spin 700ms linear infinite;
 }
 
-@keyframes agy-spin {
-  to { transform: rotate(360deg); }
-}
 
 .agy-pill-required {
   display: inline-flex;
@@ -1185,4 +1196,5 @@ html, body {
     flex-wrap: wrap;
     justify-content: flex-start;
   }
+}
 }

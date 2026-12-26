@@ -256,7 +256,7 @@ const sampleSwarm = {
 };
 const swOv = swarmMod.renderSwarmPanelHtml({ data: sampleSwarm, activeTab: "overview" });
 assert.ok(swOv.includes("Antigravity 1:1 Port (C, UDP, web)"));
-assert.ok(swOv.includes("Live"));
+assert.ok(!swOv.includes("data-swarm-live"));
 assert.ok(swOv.includes("Board 2498"));
 assert.ok(swOv.includes("Members 2"));
 assert.ok(swOv.includes("GOAL"));
@@ -435,12 +435,14 @@ const ovCustHtml = ovMod.renderOverviewPanelHtml({
   goalsExpanded: true
 });
 assert.ok(ovCustHtml.includes('data-overview-customize-menu="true"'));
+assert.ok(ovCustHtml.includes("agy-overlay surface-glass rounded-[10px] p-1 gap-px"));
+assert.ok(ovCustHtml.includes("position: absolute; top: 36px; right: 8px; z-index: 40;"));
+assert.ok(ovCustHtml.includes("M382-253.85L168.62-467.23"), "Customize checkbox must use verbatim Material check icon");
+assert.ok(!ovCustHtml.includes('data-testid="toggle-overview-panel"'), "Duplicate toggle-overview-panel must be removed from card header");
 assert.ok(!ovCustHtml.includes('data-testid="overview-panel-row-plugins"'), "Hidden section must not render");
 assert.ok(ovCustHtml.includes('data-testid="background-task-row"'));
 assert.ok(ovCustHtml.includes('data-testid="task-deadline-remaining"'));
 assert.ok(ovCustHtml.includes("max-h-[calc(100%-1rem)]"));
-assert.ok(!ovCustHtml.includes("surface-glass"), "Overview gutter must be solid bg-card without surface-glass");
-assert.ok(ovCustHtml.includes("M480-437.85L277.08-234.92"));
 assert.ok(ovCustHtml.includes("12s timer"));
 assert.ok(ovCustHtml.includes("5s left"));
 assert.ok(ovCustHtml.includes("animate-spin"));

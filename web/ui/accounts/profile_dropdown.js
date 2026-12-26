@@ -183,7 +183,7 @@
         const res = await fetch(u, { credentials: "include", cache: "no-store" });
         if (!res.ok) continue;
         const json = await res.json();
-        if (json && json.ok && Array.isArray(json.quotas)) {
+        if (json && json.ok) {
           cachedUsageData = json;
           cachedUsageAt = Date.now();
           return json;
@@ -194,93 +194,46 @@
   }
 
   function renderUsageCard(hostElOrData, maybeData) {
+    if (window.CSGUsagePanel && typeof window.CSGUsagePanel.renderMatrix === "function") {
+      return window.CSGUsagePanel.renderMatrix(hostElOrData, maybeData);
+    }
     const isDomHost = Boolean(hostElOrData && typeof hostElOrData.appendChild === "function");
     const hostEl = isDomHost ? hostElOrData : document.createElement("div");
     const data = isDomHost ? maybeData : hostElOrData;
     hostEl.textContent = "";
-    const quotas = data && Array.isArray(data.quotas)
-      ? data.quotas
-      : (data && Array.isArray(data.models) ? data.models : null);
-    if (!data || !quotas) {
+    if (!data || typeof data !== "object") {
       const loading = document.createElement("div");
       loading.className = "agy-menu-usage-loading";
       loading.textContent = "Usage unavailable";
       hostEl.appendChild(loading);
       return isDomHost ? hostEl : hostEl.innerHTML;
     }
-    const card = document.createElement("div");
-    card.className = "agy-usage-card";
-
-    const header = document.createElement("div");
-    header.className = "agy-usage-header";
-    const title = document.createElement("span");
-    title.className = "agy-usage-title";
-    title.textContent = "Model Usage";
-    const plan = document.createElement("span");
-    plan.className = "agy-usage-plan";
-    plan.textContent = String(data.plan || "Ultra");
-    header.appendChild(title);
-    header.appendChild(plan);
-    card.appendChild(header);
-
-    if (quotas.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "agy-menu-usage-loading";
-      empty.textContent = "No usage data yet";
-      card.appendChild(empty);
-    }
-
-    for (const q of quotas) {
-      const pct = Math.max(0, Math.min(100, Math.round(Number(q.remaining_pct != null ? q.remaining_pct : 100))));
-      const row = document.createElement("div");
-      row.className = "agy-usage-row";
-
-      const rowHead = document.createElement("div");
-      rowHead.className = "agy-usage-row-head";
-      const model = document.createElement("span");
-      model.className = "agy-usage-model";
-      model.textContent = String(q.label || q.id || "Model");
-      const pctEl = document.createElement("span");
-      pctEl.className = "agy-usage-pct";
-      pctEl.textContent = pct + "%";
-      rowHead.appendChild(model);
-      rowHead.appendChild(pctEl);
-
-      const bar = document.createElement("div");
-      bar.className = "agy-usage-bar";
-      const fill = document.createElement("div");
-      fill.className = "agy-usage-bar-fill";
-      fill.style.width = pct + "%";
-      bar.appendChild(fill);
-
-      const reset = document.createElement("div");
-      reset.className = "agy-usage-reset";
-      reset.textContent = formatResetTimer(q.reset_in_seconds != null ? q.reset_in_seconds : data.reset_in_seconds);
-
-      row.appendChild(rowHead);
-      row.appendChild(bar);
-      row.appendChild(reset);
-      card.appendChild(row);
-    }
-
-    if (data.reset_in_seconds != null) {
-      const footer = document.createElement("div");
-      footer.className = "agy-usage-footer";
-      const acct = document.createElement("span");
-      acct.textContent = String(data.account || "");
-      const rst = document.createElement("span");
-      rst.textContent = formatResetTimer(data.reset_in_seconds);
-      footer.appendChild(acct);
-      footer.appendChild(rst);
-      card.appendChild(footer);
-    }
-
-    hostEl.appendChild(card);
+    /* Lazy-load real circular-ring usage matrix module if not yet loaded */
+    try {
+      import("/ui/accounts/usage_modal.js")
+        .then(() => {
+          if (isDomHost && hostEl.isConnected && window.CSGUsagePanel && typeof window.CSGUsagePanel.renderMatrix === "function") {
+            window.CSGUsagePanel.renderMatrix(hostEl, data);
+          }
+        })
+        .catch(() => {});
+    } catch (_e) {}
+    const msg = document.createElement("div");
+    msg.className = "agy-menu-usage-loading";
+    msg.textContent = "Loading usage...";
+    hostEl.appendChild(msg);
     return isDomHost ? hostEl : hostEl.innerHTML;
   }
 
   function hydrateUsageHost(hostEl, force) {
     if (!hostEl) return;
+    if (window.CSGUsagePanel && typeof window.CSGUsagePanel.renderInto === "function") {
+      window.CSGUsagePanel.renderInto(hostEl, force ? null : cachedUsageData);
+      if (force && typeof window.CSGUsagePanel.refresh === "function") {
+        void window.CSGUsagePanel.refresh(true);
+      }
+      return;
+    }
     if (cachedUsageData && !force) {
       renderUsageCard(hostEl, cachedUsageData);
     }
@@ -575,6 +528,8 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "agy-menu-item";
+      btn.setAttribute("role", "menuitem");
+      btn.tabIndex = -1;
       if (testId) btn.setAttribute("data-testid", testId);
 
       const left = document.createElement("span");
@@ -597,7 +552,7 @@
       return btn;
     }
 
-    function makeSubmenuRow(key, rightMeta, submenuClass, buildSubmenu, testId, onOpen) {
+    function makeSubmenuRow(key, rightMeta, submenuClass, buildSubmenu, testId, onOpen, onTriggerClick) {
       const wrap = document.createElement("div");
       wrap.className = "agy-menu-item-wrap";
       wrap.setAttribute("data-submenu-key", key);
@@ -605,6 +560,8 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "agy-menu-item";
+      btn.setAttribute("role", "menuitem");
+      btn.tabIndex = -1;
       btn.setAttribute("aria-haspopup", "menu");
       btn.setAttribute("aria-expanded", "false");
       if (testId) btn.setAttribute("data-testid", testId);
@@ -664,6 +621,9 @@
       btn.addEventListener("click", (ev) => {
         ev.stopPropagation();
         clearSubmenuTimer();
+        if (typeof onTriggerClick === "function" && onTriggerClick() === true) {
+          return;
+        }
         const isOpen = wrap.dataset.open === "1";
         closeOthers();
         openSubmenuKey = isOpen ? null : key;
@@ -741,6 +701,7 @@
 
       const div1 = document.createElement("div");
       div1.className = "agy-m3-divider";
+      div1.setAttribute("role", "separator");
       menu.appendChild(div1);
 
       /* Group 1: Accounts, View Usage, Multi-Monitor, Tabs & Sidebar */
@@ -770,6 +731,17 @@
         "account-menu-usage-button",
         () => {
           if (usageHost) hydrateUsageHost(usageHost, false);
+        },
+        () => {
+          if (window.CSGOverviewPanel && typeof window.CSGOverviewPanel.toggleUsageSection === "function") {
+            closeMenu();
+            window.CSGOverviewPanel.toggleUsageSection(true);
+            if (window.CSGUsagePanel && typeof window.CSGUsagePanel.refresh === "function") {
+              void window.CSGUsagePanel.refresh(false);
+            }
+            return true;
+          }
+          return false;
         }
       );
       const usageBtn = usageRow.querySelector("button.agy-menu-item");
@@ -799,6 +771,7 @@
           }, null, mmEnabled));
           const md1 = document.createElement("div");
           md1.className = "agy-m3-divider";
+          md1.setAttribute("role", "separator");
           sub.appendChild(md1);
           const modes = [
             ["active-vs-inactive", "Active / Inactive Split"],
@@ -820,6 +793,7 @@
           }
           const md2 = document.createElement("div");
           md2.className = "agy-m3-divider";
+          md2.setAttribute("role", "separator");
           sub.appendChild(md2);
           sub.appendChild(makeSimpleRow("Swap Monitors", () => {
             const bridge = getMmBridge();
@@ -871,6 +845,7 @@
           }
           const td1 = document.createElement("div");
           td1.className = "agy-m3-divider";
+          td1.setAttribute("role", "separator");
           sub.appendChild(td1);
           sub.appendChild(makeSimpleRow("Sidebar", () => {
             if (window.__agyTabStrip && typeof window.__agyTabStrip.toggleSidebar === "function") {
@@ -899,6 +874,7 @@
 
       const div2 = document.createElement("div");
       div2.className = "agy-m3-divider";
+      div2.setAttribute("role", "separator");
       menu.appendChild(div2);
 
       /* Group 2: Appearance, Settings, SSH / Remote, Sync */
@@ -1021,6 +997,14 @@
     window.addEventListener("resize", reclampOnViewportChange);
     window.addEventListener("scroll", reclampOnViewportChange, true);
 
+    function getTopLevelItems() {
+      return Array.from(
+        menu.querySelectorAll(
+          ":scope > .agy-menu-compact-list > button.agy-menu-item, :scope > .agy-menu-compact-list > .agy-menu-item-wrap > button.agy-menu-item"
+        )
+      );
+    }
+
     function openMenu() {
       renderMenu();
       menu.hidden = false;
@@ -1028,6 +1012,10 @@
       trigger.setAttribute("aria-expanded", "true");
       const usageHost = menu.querySelector('[data-agy-usage-host="sidebar-menu"]');
       if (usageHost) hydrateUsageHost(usageHost, false);
+      const topItems = getTopLevelItems();
+      if (topItems.length > 0 && typeof topItems[0].focus === "function") {
+        topItems[0].focus();
+      }
     }
 
     function closeMenu() {
@@ -1044,6 +1032,115 @@
         closeMenu();
       }
     }
+
+    menu.addEventListener("keydown", (ev) => {
+      if (menu.hidden) return;
+      const key = ev.key;
+      const active = document.activeElement;
+      const inSub = active && typeof active.closest === "function" ? active.closest(".agy-menu-submenu") : null;
+
+      if (inSub) {
+        const subItems = Array.from(inSub.querySelectorAll('button.agy-menu-item[role="menuitem"]'));
+        const idx = subItems.indexOf(active);
+        if (key === "ArrowDown") {
+          ev.preventDefault();
+          if (subItems.length > 0) subItems[(idx + 1) % subItems.length].focus();
+          return;
+        }
+        if (key === "ArrowUp") {
+          ev.preventDefault();
+          if (subItems.length > 0) subItems[(idx - 1 + subItems.length) % subItems.length].focus();
+          return;
+        }
+        if (key === "Home") {
+          ev.preventDefault();
+          if (subItems.length > 0) subItems[0].focus();
+          return;
+        }
+        if (key === "End") {
+          ev.preventDefault();
+          if (subItems.length > 0) subItems[subItems.length - 1].focus();
+          return;
+        }
+        if (key === "ArrowLeft" || key === "Escape") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const wrap = inSub.closest(".agy-menu-item-wrap");
+          if (wrap) {
+            wrap.dataset.open = "0";
+            const parentBtn = wrap.querySelector(":scope > button.agy-menu-item");
+            if (parentBtn) {
+              parentBtn.setAttribute("aria-expanded", "false");
+              parentBtn.focus();
+            }
+          }
+          openSubmenuKey = null;
+          return;
+        }
+        if (key === "Enter" || key === " ") {
+          ev.preventDefault();
+          if (active && typeof active.click === "function") active.click();
+          return;
+        }
+        return;
+      }
+
+      const topItems = getTopLevelItems();
+      const idx = topItems.indexOf(active);
+      if (key === "ArrowDown") {
+        ev.preventDefault();
+        if (topItems.length > 0) topItems[(idx + 1) % topItems.length].focus();
+      } else if (key === "ArrowUp") {
+        ev.preventDefault();
+        if (topItems.length > 0) topItems[(idx - 1 + topItems.length) % topItems.length].focus();
+      } else if (key === "Home") {
+        ev.preventDefault();
+        if (topItems.length > 0) topItems[0].focus();
+      } else if (key === "End") {
+        ev.preventDefault();
+        if (topItems.length > 0) topItems[topItems.length - 1].focus();
+      } else if (key === "ArrowRight") {
+        const wrap = active && typeof active.closest === "function" ? active.closest(".agy-menu-item-wrap") : null;
+        if (wrap) {
+          ev.preventDefault();
+          const sub = wrap.querySelector(".agy-menu-submenu");
+          const subKey = wrap.getAttribute("data-submenu-key");
+          for (const other of menu.querySelectorAll('.agy-menu-item-wrap[data-open="1"]')) {
+            if (other !== wrap) {
+              other.dataset.open = "0";
+              const ob = other.querySelector(":scope > button.agy-menu-item");
+              if (ob) ob.setAttribute("aria-expanded", "false");
+            }
+          }
+          openSubmenuKey = subKey;
+          wrap.dataset.open = "1";
+          if (active) active.setAttribute("aria-expanded", "true");
+          if (sub) {
+            positionSubmenu(wrap, sub);
+            const firstSub = sub.querySelector('button.agy-menu-item[role="menuitem"]');
+            if (firstSub && typeof firstSub.focus === "function") firstSub.focus();
+          }
+        }
+      } else if (key === "ArrowLeft") {
+        if (openSubmenuKey) {
+          ev.preventDefault();
+          for (const other of menu.querySelectorAll('.agy-menu-item-wrap[data-open="1"]')) {
+            other.dataset.open = "0";
+            const ob = other.querySelector(":scope > button.agy-menu-item");
+            if (ob) ob.setAttribute("aria-expanded", "false");
+          }
+          openSubmenuKey = null;
+        }
+      } else if (key === "Enter" || key === " ") {
+        ev.preventDefault();
+        if (active && typeof active.click === "function") active.click();
+      } else if (key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeMenu();
+        trigger.focus();
+      }
+    });
 
     trigger.addEventListener("click", (ev) => {
       ev.preventDefault();
@@ -1077,6 +1174,11 @@
       menuEl: menu
     };
     trigger._csgProfileDropdownApi = api;
+    window.CSGProfileDropdown = {
+      open: openMenu,
+      close: closeMenu,
+      toggle: toggleMenu
+    };
 
     if (!window.csgAccountsApi) {
       window.csgAccountsApi = {
@@ -1115,6 +1217,20 @@
   }
 
   window.csgMountProfileDropdown = mountProfileDropdown;
+  window.CSGProfileDropdown = window.CSGProfileDropdown || {
+    open: () => {
+      const api = mountProfileDropdown();
+      if (api) api.open();
+    },
+    close: () => {
+      const api = mountProfileDropdown();
+      if (api) api.close();
+    },
+    toggle: () => {
+      const api = mountProfileDropdown();
+      if (api) api.toggle();
+    }
+  };
   window.csgFetchUsage = fetchLiveUsage;
   window.csgRenderUsageCard = renderUsageCard;
   if (typeof window.csgOpenQrSync !== "function") {

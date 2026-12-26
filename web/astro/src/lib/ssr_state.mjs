@@ -345,6 +345,78 @@ export function sortPinnedWithLilXanFirst(pinned) {
   return head.length ? [...head, ...sortedRest] : sortedRest;
 }
 
+const SSR_AUTH_CACHE_TTL_MS = 30000;
+const SSR_AUTH_CACHE_MAX_ENTRIES = 32;
+const ssrAuthSnapshotCache = new Map();
+let ssrAuthLastGoodSidebar = null;
+
+export function clearAuthSsrCacheForTests() {
+  ssrAuthSnapshotCache.clear();
+  ssrAuthLastGoodSidebar = null;
+}
+
+function isPopulatedSsrState(st) {
+  if (!st || st.authenticated !== true) return false;
+  return (
+    (Array.isArray(st.pinned) && st.pinned.length > 0) ||
+    (Array.isArray(st.projects) && st.projects.length > 0) ||
+    (Array.isArray(st.conversations) && st.conversations.length > 0) ||
+    (Array.isArray(st.active_chat?.turns) && st.active_chat.turns.length > 0)
+  );
+}
+
+function recordAuthSsrCache(cacheKey, sanitizedState, nowMs = Date.now()) {
+  if (!isPopulatedSsrState(sanitizedState)) return;
+  const key = cacheKey || "__default__";
+  if (ssrAuthSnapshotCache.has(key)) ssrAuthSnapshotCache.delete(key);
+  ssrAuthSnapshotCache.set(key, { ts: nowMs, state: sanitizedState });
+  while (ssrAuthSnapshotCache.size > SSR_AUTH_CACHE_MAX_ENTRIES) {
+    const oldest = ssrAuthSnapshotCache.keys().next().value;
+    if (oldest === undefined) break;
+    ssrAuthSnapshotCache.delete(oldest);
+  }
+  if (
+    (Array.isArray(sanitizedState.pinned) && sanitizedState.pinned.length > 0) ||
+    (Array.isArray(sanitizedState.projects) && sanitizedState.projects.length > 0) ||
+    (Array.isArray(sanitizedState.conversations) && sanitizedState.conversations.length > 0)
+  ) {
+    ssrAuthLastGoodSidebar = {
+      ts: nowMs,
+      pinned: sanitizedState.pinned,
+      projects: sanitizedState.projects,
+      conversations: sanitizedState.conversations,
+      models: sanitizedState.models,
+    };
+  }
+}
+
+function readAuthSsrCache(cacheKey, nowMs = Date.now()) {
+  const key = cacheKey || "__default__";
+  const exact = ssrAuthSnapshotCache.get(key);
+  if (exact && nowMs - exact.ts <= SSR_AUTH_CACHE_TTL_MS) {
+    return exact.state;
+  }
+  if (exact) ssrAuthSnapshotCache.delete(key);
+  if (ssrAuthLastGoodSidebar && nowMs - ssrAuthLastGoodSidebar.ts <= SSR_AUTH_CACHE_TTL_MS) {
+    const fallbackId =
+      (key !== "__default__" ? key : "") ||
+      (ssrAuthLastGoodSidebar.pinned?.[0]?.conversation_id || ssrAuthLastGoodSidebar.pinned?.[0]?.id || "");
+    return {
+      ssr: true,
+      authenticated: true,
+      fetched_ms: 0,
+      active_conversation_id: fallbackId,
+      activeConversationId: fallbackId,
+      pinned: ssrAuthLastGoodSidebar.pinned,
+      projects: ssrAuthLastGoodSidebar.projects,
+      conversations: ssrAuthLastGoodSidebar.conversations,
+      models: ssrAuthLastGoodSidebar.models,
+      active_chat: { turns: [], status: "idle", last_seq: 0 },
+    };
+  }
+  return null;
+}
+
 export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0.1:3000", opts = {}) {
   if (!opts.authenticated) {
     return anonymousSsrState();
@@ -357,6 +429,7 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
   const knownConvId =
     (activeConvId && /^[0-9a-f-]{8,64}$/i.test(activeConvId) ? activeConvId : "") ||
     lastConvCookie;
+  const cacheKey = knownConvId || "__default__";
 
   const snapUrl = `${baseUrl}/api/thread/snapshot?id=${encodeURIComponent(knownConvId)}&limit=60`;
   const snap = await fetchJsonFast(snapUrl, 1500, fwdHeaders);
@@ -383,7 +456,7 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
       }
     }
     const elapsedMs = Number((performance.now() - t0).toFixed(2));
-    return sanitizeSsrValue({
+    const fresh = sanitizeSsrValue({
       ssr: true,
       authenticated: true,
       fetched_ms: elapsedMs,
@@ -395,6 +468,15 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
       models,
       active_chat: activeChat,
     });
+    if (isPopulatedSsrState(fresh)) {
+      recordAuthSsrCache(resolvedConvId || cacheKey, fresh);
+      return fresh;
+    }
+    const cached = readAuthSsrCache(cacheKey);
+    if (cached) {
+      return { ...cached, stale_cache: true, fetched_ms: elapsedMs };
+    }
+    return fresh;
   }
 
   const [pinnedRes, projRes, convRes, modelsRes, parallelActiveRes] = await Promise.all([
@@ -414,7 +496,7 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
     ? parallelActiveRes
     : (resolvedConvId ? await fetchActiveTurns(baseUrl, resolvedConvId, 120, 1500, fwdHeaders) : null);
   const elapsedMs = Number((performance.now() - t0).toFixed(2));
-  return sanitizeSsrValue({
+  const fallbackFresh = sanitizeSsrValue({
     ssr: true,
     authenticated: true,
     fetched_ms: elapsedMs,
@@ -426,6 +508,15 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
     models,
     active_chat: activeRes || { turns: [], status: "idle", last_seq: 0 },
   });
+  if (isPopulatedSsrState(fallbackFresh)) {
+    recordAuthSsrCache(resolvedConvId || cacheKey, fallbackFresh);
+    return fallbackFresh;
+  }
+  const cached = readAuthSsrCache(cacheKey);
+  if (cached) {
+    return { ...cached, stale_cache: true, fetched_ms: elapsedMs };
+  }
+  return fallbackFresh;
 }
 
 export function renderPinnedTabsHtml(pinned, activeConvId = "") {
@@ -829,7 +920,9 @@ export function injectSsrIntoShellHtml(state) {
   if (html.includes("</head>") && !html.includes('data-csg-chat-css="1"')) {
     html = html.replace(
       "</head>",
-      '<link rel="stylesheet" href="/ui/chat/chat_append.css?v=51" data-csg-chat-css="1" />\n</head>'
+      '<link rel="stylesheet" href="/ui/chat/chat_append.css?v=51" data-csg-chat-css="1" />\n' +
+      '<style data-csg-empty-conv-style="1">[data-empty-section="conversations"],[data-project-children]:not(:has(button)),#csg-conversations-list>.text-xs.text-muted-foreground{font-size:13px!important;line-height:18px!important;}</style>\n' +
+      '</head>'
     );
   }
 

@@ -486,7 +486,7 @@ strong .csg-inline-code,
 /* Context menu surface (dispatches to ctx-chat when mounted, built-in fallback otherwise) */
 .csg-ctx-menu {
   position: fixed;
-  z-index: 60;
+  z-index: 2147483000;
   min-width: 204px;
   padding: 5px;
   border-radius: 12px;

@@ -1606,8 +1606,8 @@ function setupShellDropdownsAndProjects() {
         return '<svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-72" /></svg>';
       }
       if (key.includes("gemini") || key.includes("orchestrator") || key.includes("neon") || key.includes("carbon") || key.includes("hydrogen")) {
-        const gid = `gem${++gemIconSeq}`;
-        return `<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="gemini" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="shrink-0 select-none agy-gemini-logo" style="display:block;width:14px;height:14px;"><defs><linearGradient id="${gid}b" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#EA4335"/><stop offset="35%" stop-color="#FBBC04"/><stop offset="68%" stop-color="#34A853"/><stop offset="100%" stop-color="#4285F4"/></linearGradient><radialGradient id="${gid}r" cx="50%" cy="6%" r="46%"><stop offset="0%" stop-color="#EA4335"/><stop offset="45%" stop-color="#EA4335" stop-opacity="0.85"/><stop offset="100%" stop-color="#EA4335" stop-opacity="0"/></radialGradient><radialGradient id="${gid}y" cx="6%" cy="50%" r="46%"><stop offset="0%" stop-color="#FBBC04"/><stop offset="45%" stop-color="#FBBC04" stop-opacity="0.85"/><stop offset="100%" stop-color="#FBBC04" stop-opacity="0"/></radialGradient><radialGradient id="${gid}g" cx="50%" cy="94%" r="46%"><stop offset="0%" stop-color="#34A853"/><stop offset="45%" stop-color="#34A853" stop-opacity="0.85"/><stop offset="100%" stop-color="#34A853" stop-opacity="0"/></radialGradient><radialGradient id="${gid}u" cx="94%" cy="50%" r="46%"><stop offset="0%" stop-color="#4285F4"/><stop offset="45%" stop-color="#4285F4" stop-opacity="0.85"/><stop offset="100%" stop-color="#4285F4" stop-opacity="0"/></radialGradient></defs><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}b)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}u)"/></svg>`;
+        const gid = `csg-sh-gem-${++gemIconSeq}-`;
+        return `<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="gemini" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="shrink-0 select-none agy-gemini-logo" style="display:block;width:14px;height:14px;"><defs><linearGradient id="${gid}b" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#EA4335"/><stop offset="35%" stop-color="#FBBC04"/><stop offset="68%" stop-color="#34A853"/><stop offset="100%" stop-color="#4285F4"/></linearGradient><radialGradient id="${gid}r" cx="50%" cy="6%" r="48%"><stop offset="0%" stop-color="#EA4335"/><stop offset="48%" stop-color="#EA4335" stop-opacity="0.92"/><stop offset="100%" stop-color="#EA4335" stop-opacity="0"/></radialGradient><radialGradient id="${gid}y" cx="6%" cy="50%" r="48%"><stop offset="0%" stop-color="#FBBC04"/><stop offset="48%" stop-color="#FBBC04" stop-opacity="0.92"/><stop offset="100%" stop-color="#FBBC04" stop-opacity="0"/></radialGradient><radialGradient id="${gid}g" cx="50%" cy="94%" r="48%"><stop offset="0%" stop-color="#34A853"/><stop offset="48%" stop-color="#34A853" stop-opacity="0.92"/><stop offset="100%" stop-color="#34A853" stop-opacity="0"/></radialGradient><radialGradient id="${gid}u" cx="94%" cy="50%" r="48%"><stop offset="0%" stop-color="#4285F4"/><stop offset="48%" stop-color="#4285F4" stop-opacity="0.95"/><stop offset="100%" stop-color="#4285F4" stop-opacity="0"/></radialGradient></defs><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}b)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}r)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}y)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}g)"/><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="url(#${gid}u)"/></svg>`;
       }
       return '<svg width="14" height="14" fill="currentColor" aria-hidden="true"><use href="#csg-icon-72" /></svg>';
     };
@@ -1657,6 +1657,26 @@ function setupShellDropdownsAndProjects() {
         { above: true }
       );
     };
+
+    const syncModelBtnIcon = (family, label) => {
+      const leadingSvg = modelBtn.querySelector("svg");
+      if (!leadingSvg) return;
+      const tmp = document.createElement("span");
+      tmp.innerHTML = getModelFamilyIconSvg(family, label);
+      if (tmp.firstElementChild) leadingSvg.replaceWith(tmp.firstElementChild);
+    };
+    if (!modelBtn.querySelector('svg[data-agy-model-logo="gemini"]')) {
+      syncModelBtnIcon(currentModel, currentModel);
+    }
+    window.addEventListener("csg:model-selected", (ev) => {
+      const d = ev?.detail || {};
+      const fam = String(d.family || d.provider || "").trim();
+      const label = String(d.label || d.name || d.variant || d.id || currentModel).trim();
+      if (label) {
+        currentModel = fam && !label.toLowerCase().startsWith(fam.toLowerCase()) ? `${fam} ${label}` : label;
+        syncModelBtnIcon(fam || currentModel, currentModel);
+      }
+    });
 
     modelBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
@@ -2507,6 +2527,8 @@ function setupShellDropdownsAndProjects() {
   let activeLastSeq = 0;
   let activeTailTimer = null;
   let activeTailInFlight = false;
+  let activeTailAbort = null;
+  let activeSyncAtBottomFn = null;
   let activeStatusEl = null;
   let activeStatusStartedAt = 0;
 
@@ -2793,6 +2815,11 @@ function setupShellDropdownsAndProjects() {
       window.clearTimeout(activeTailTimer);
       activeTailTimer = null;
     }
+    if (activeTailAbort) {
+      try { activeTailAbort.abort(); } catch (_) {}
+      activeTailAbort = null;
+    }
+    activeTailInFlight = false;
   };
 
   /* Sanitize project names (e.g. '["file:///home/dev/src/infra"]' -> 'infra', #2105 item 1) */
@@ -3493,26 +3520,57 @@ function setupShellDropdownsAndProjects() {
     const gen = activeOpenGen;
     const thread = document.querySelector("#csg-slot-chat .csg-live-chat-thread");
     if (!thread) return;
+    if (activeTailAbort) {
+      try { activeTailAbort.abort(); } catch (_) {}
+      activeTailAbort = null;
+    }
+    const tailCtrl = typeof AbortController === "function" ? new AbortController() : null;
+    activeTailAbort = tailCtrl;
     activeTailInFlight = true;
     const now = Date.now();
-    if (now - lastOverviewReconcileAt >= 3000) {
-      lastOverviewReconcileAt = now;
-      const reqEpoch = statusEpoch;
-      fetch(`${ENV_API_BASE}/api/overview?id=${encodeURIComponent(cid)}`, { credentials: "include" })
-        .then((r) => (r.ok ? r.json() : null))
+    const syncOverviewToIdleStatus = (cid, thread, reqEpoch, gen) => {
+      if (!cid || !thread) return;
+      fetch(`${ENV_API_BASE}/api/conversations/${encodeURIComponent(cid)}/overview`, { credentials: "include" })
+        .then((r) => (r.ok ? r.json() : fetch(`${ENV_API_BASE}/api/overview?id=${encodeURIComponent(cid)}`, { credentials: "include" }).then((r2) => (r2.ok ? r2.json() : null))))
         .then((data) => {
           if (!data || reqEpoch !== statusEpoch || gen !== activeOpenGen || cid !== activeConversationId) return;
-          const ovSub = Math.max(0, Number(data?.subagents?.running ?? data?.runningSubagents ?? 0) || 0);
+          const ovSub = Math.max(
+            0,
+            Number(data?.running_subagents_count ?? data?.subagents?.running ?? data?.runningSubagents ?? 0) || 0
+          );
+          const ovWait = Math.max(0, Number(data?.waiting_subagents_count ?? data?.subagents?.waiting ?? 0) || 0);
+          const ovGoals = Math.max(0, Number(data?.active_goals_count ?? data?.goals?.active ?? 0) || 0);
+          const ovBg = Math.max(0, Number(data?.background_tasks_count ?? 0) || 0);
+          const ovSummary = String(data?.status_summary || "").trim();
           activeSubagentsRunning = ovSub;
-          if (!activeCoordRunning) {
+          if (window.CSGChatRenderer && typeof window.CSGChatRenderer.updateTurnIdleStatus === "function") {
+            window.CSGChatRenderer.updateTurnIdleStatus(thread, {
+              subagentsRunning: ovSub,
+              running_subagents_count: ovSub,
+              waitingSubagents: ovWait,
+              waiting_subagents_count: ovWait,
+              activeGoals: ovGoals,
+              active_goals_count: ovGoals,
+              backgroundTasks: ovBg,
+              background_tasks_count: ovBg,
+              status_summary: ovSummary,
+            });
+          }
+          if (!activeCoordRunning && ovSub > 0 && !ovSummary && !ovGoals) {
             updateChatStatusPill("idle", { isRunning: false, subagentsRunning: ovSub });
           }
         })
         .catch(() => {});
+    };
+
+    if (now - lastOverviewReconcileAt >= 3000) {
+      lastOverviewReconcileAt = now;
+      syncOverviewToIdleStatus(cid, thread, statusEpoch, gen);
     }
     fetch(`${ENV_API_BASE}/api/conversations/stream?id=${encodeURIComponent(cid)}&limit=30&since_seq=${activeLastSeq}`, {
       credentials: "include",
       headers: { Accept: "text/event-stream" },
+      signal: tailCtrl ? tailCtrl.signal : undefined,
     })
       .then((resp) => {
         if (!resp.ok || gen !== activeOpenGen || cid !== activeConversationId) return null;
@@ -3537,7 +3595,10 @@ function setupShellDropdownsAndProjects() {
       })
       .catch(() => null)
       .finally(() => {
-        activeTailInFlight = false;
+        if (activeTailAbort === tailCtrl) {
+          activeTailAbort = null;
+          activeTailInFlight = false;
+        }
         if (gen === activeOpenGen && cid === activeConversationId) scheduleConversationTail();
       });
   };
@@ -3677,7 +3738,7 @@ function setupShellDropdownsAndProjects() {
   const cacheSetConv = (cid, entry) => {
     if (!cid || !entry) return;
     if (window.CSGChatStore && typeof window.CSGChatStore.set === "function") {
-      try { window.CSGChatStore.set(cid, entry); } catch (_) {}
+      try { window.CSGChatStore.set(cid, Array.isArray(entry.turns) ? entry.turns : [], entry); } catch (_) {}
     }
     if (convTurnCache.has(cid)) convTurnCache.delete(cid);
     convTurnCache.set(cid, entry);
@@ -3788,10 +3849,15 @@ function setupShellDropdownsAndProjects() {
         composerOuter.appendChild(pill);
       }
       if (pill) {
+        if (activeSyncAtBottomFn) {
+          chatSlot.removeEventListener("scroll", activeSyncAtBottomFn);
+          activeSyncAtBottomFn = null;
+        }
         const syncAtBottom = () => {
           const dist = Math.max(0, (chatSlot.scrollHeight || 0) - (chatSlot.clientHeight || 0) - (chatSlot.scrollTop || 0));
           pill.setAttribute("data-at-bottom", dist <= 24 ? "1" : "0");
         };
+        activeSyncAtBottomFn = syncAtBottom;
         chatSlot.addEventListener("scroll", syncAtBottom, { passive: true });
         syncAtBottom();
       }
@@ -4173,7 +4239,7 @@ function setupShellDropdownsAndProjects() {
   };
 
   window.addEventListener("csg:open-conversation", (ev) => {
-    const cid = ev?.detail?.id || ev?.detail?.conversation_id || "";
+    const cid = ev?.detail?.conversationId || ev?.detail?.id || ev?.detail?.conversation_id || "";
     const title = ev?.detail?.title || ev?.detail?.name || "";
     const project = ev?.detail?.project || ev?.detail?.project_id || "";
     if (cid) openDevboxConversation(cid, title, project);
@@ -4709,6 +4775,40 @@ function setupShellDropdownsAndProjects() {
   }
 
   const openPluginsAndSkillsView = () => {
+    const homeMain = document.getElementById("agy-home");
+    if (homeMain) {
+      let host = document.getElementById("csg-plugins-view");
+      if (!host) {
+        host = document.createElement("div");
+        host.id = "csg-plugins-view";
+        host.className = "flex-1 flex flex-col overflow-hidden h-full min-h-0 w-full bg-background";
+        host.style.cssText = "flex:1 1 0%;min-height:0;width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;";
+        homeMain.appendChild(host);
+      }
+      setActiveMainView("plugins");
+      host.style.display = "flex";
+      const tryMountMcp = (mod) => {
+        const api = window.CSGPluginsMarketplace || (mod && (mod.CSGPluginsMarketplace || mod));
+        if (api && typeof api.mount === "function") {
+          if (document.body.dataset.csgDestination === "Plugins") {
+            api.mount(host, { apiBase: ENV_API_BASE });
+          }
+          return true;
+        }
+        return false;
+      };
+      if (tryMountMcp(null)) return;
+      import("/ui/mcp/plugins_marketplace.js")
+        .then((mod) => {
+          if (!tryMountMcp(mod)) {
+            renderPluginsView();
+          }
+        })
+        .catch(() => {
+          renderPluginsView();
+        });
+      return;
+    }
     renderPluginsView();
     ensurePluginsCatalog().then((cat) => {
       if (cat && document.body.dataset.csgDestination === "Plugins") renderPluginsView();
@@ -6296,7 +6396,7 @@ function setupShellDropdownsAndProjects() {
   };
 
   window.addEventListener("csg:open-conversation", (ev) => {
-    const cid = String(ev?.detail?.id || ev?.detail?.conversation_id || "").trim();
+    const cid = String(ev?.detail?.conversationId || ev?.detail?.id || ev?.detail?.conversation_id || "").trim();
     if (cid) pushNavHistory({ type: "conv", id: cid, title: String(ev?.detail?.title || "") });
   });
   window.addEventListener("csg:new-conversation", () => {
@@ -6575,7 +6675,7 @@ function setupShellDropdownsAndProjects() {
   /* Load live-status click-to-expand controller (#2777, #2782) */
   import("/ui/chat/live_status_expand.js").catch(() => {});
   window.addEventListener("csg:open-conversation", (ev) => {
-    const cid = ev?.detail?.id || ev?.detail?.conversation_id || activeConversationId;
+    const cid = ev?.detail?.conversationId || ev?.detail?.id || ev?.detail?.conversation_id || activeConversationId;
     if (cid) mountFloatingOverviewCard(cid);
   });
   window.addEventListener("csg:new-conversation", () => mountFloatingOverviewCard(""));

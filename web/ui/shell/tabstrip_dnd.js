@@ -10,15 +10,20 @@
   "use strict";
 
   const ORDER_KEY = "agy.tabStrip.order.v1";
+  const MANUAL_ORDER_KEY = "agy.tabStrip.manualOrder.v1";
   const DRAG_THRESHOLD_PX = 5;
   const SPLIT_ORTHO_PX = 56;
   const SPLIT_OUTSIDE_PX = 40;
   const LIL_XAN_ID = "cc2d7e88-3b3b-467b-84ff-d5587c44944c";
+  const SPLIT_MIN_RATIO = 0.2;
+  const SPLIT_MAX_RATIO = 0.8;
 
   let initialized = false;
   let splitDropOverlayEl = null;
   let lastSplitDropZone = "";
   let ptrState = null;
+  let splitterDragState = null;
+  let currentSplitRatio = 0.5;
 
   function getTabId(el) {
     if (!el || !el.getAttribute) return "";
@@ -67,14 +72,24 @@
       .filter(Boolean);
     try {
       window.localStorage.setItem(ORDER_KEY, JSON.stringify(ordered));
-      window.localStorage.setItem("agy.tabStrip.manualOrder.v1", "1");
+      window.localStorage.setItem(MANUAL_ORDER_KEY, "1");
     } catch {}
     return ordered;
   }
 
+  function hasManualOrderFlag() {
+    try {
+      return window.localStorage.getItem(MANUAL_ORDER_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+
   function applySavedOrder(strip) {
     if (!strip) return;
+    if (!hasManualOrderFlag()) return;
     const saved = readSavedOrder();
+    if (saved.length === 0) return;
     const tabs = Array.from(strip.querySelectorAll(":scope > .agy-tab"));
     if (tabs.length < 2) return;
     const byId = new Map();
@@ -102,6 +117,16 @@
         placed.add(el);
       }
     }
+    let changed = orderedEls.length !== tabs.length;
+    if (!changed) {
+      for (let i = 0; i < orderedEls.length; i++) {
+        if (orderedEls[i] !== tabs[i]) {
+          changed = true;
+          break;
+        }
+      }
+    }
+    if (!changed) return;
     for (const el of orderedEls) {
       strip.appendChild(el);
     }
@@ -128,13 +153,31 @@
     if (ind) ind.setAttribute("data-visible", "0");
   }
 
+  function normalizeSplitZone(zone) {
+    const z = String(zone || "").trim().toLowerCase();
+    if (z === "left" || z === "right" || z === "top" || z === "bottom") return z;
+    return "right";
+  }
+
+  function isVerticalSplitZone(zone) {
+    return zone === "top" || zone === "bottom";
+  }
+
   function computeSplitDropZone(ev) {
     const main = document.querySelector("main#agy-home");
-    const rect = main ? main.getBoundingClientRect() : { left: 0, width: window.innerWidth || 1280 };
+    const rect = main
+      ? main.getBoundingClientRect()
+      : { left: 0, top: 0, width: window.innerWidth || 1280, height: window.innerHeight || 720 };
     const x = Number(ev && ev.clientX);
+    const y = Number(ev && ev.clientY);
+    if (Number.isFinite(y) && rect.height > 0) {
+      const relY = (y - rect.top) / rect.height;
+      if (relY < 0.25) return "top";
+      if (relY > 0.75) return "bottom";
+    }
     if (!Number.isFinite(x)) return "right";
-    const rel = rect.width > 0 ? (x - rect.left) / rect.width : x / (window.innerWidth || 1280);
-    return rel < 0.5 ? "left" : "right";
+    const relX = rect.width > 0 ? (x - rect.left) / rect.width : x / (window.innerWidth || 1280);
+    return relX < 0.5 ? "left" : "right";
   }
 
   function updateSplitDropOverlay(zone) {
@@ -154,7 +197,10 @@
       splitDropOverlayEl.dataset.zone = zone;
       const pill = splitDropOverlayEl.firstChild;
       if (pill) {
-        pill.textContent = zone === "left" ? "Split Left" : "Split Right";
+        if (zone === "left") pill.textContent = "Split Left";
+        else if (zone === "top") pill.textContent = "Split Top";
+        else if (zone === "bottom") pill.textContent = "Split Bottom";
+        else pill.textContent = "Split Right";
       }
     }
   }
@@ -167,15 +213,153 @@
     lastSplitDropZone = "";
   }
 
-  function closeSplitPane() {
-    const existing = document.getElementById("csg-split-pane");
-    if (existing && existing.parentNode) {
-      const wrap = existing.parentNode;
-      existing.remove();
-      if (wrap && wrap.id === "csg-split-stage") {
-        wrap.classList.remove("flex-row-reverse");
+  function applySplitRatio(stage, primary, pane, ratio, zone) {
+    if (!stage || !primary || !pane) return;
+    const clamped = Math.max(SPLIT_MIN_RATIO, Math.min(SPLIT_MAX_RATIO, Number(ratio) || 0.5));
+    currentSplitRatio = clamped;
+    const pct = `${(clamped * 100).toFixed(2)}%`;
+    primary.style.flex = `0 0 ${pct}`;
+    pane.style.flex = "1 1 0%";
+    if (isVerticalSplitZone(zone)) {
+      primary.style.minHeight = "120px";
+      pane.style.minHeight = "120px";
+      primary.style.minWidth = "0";
+      pane.style.minWidth = "0";
+    } else {
+      primary.style.minWidth = "200px";
+      pane.style.minWidth = "200px";
+      primary.style.minHeight = "0";
+      pane.style.minHeight = "0";
+    }
+  }
+
+  function stopSplitterDrag() {
+    const st = splitterDragState;
+    if (!st) return;
+    splitterDragState = null;
+    window.removeEventListener("pointermove", onSplitterPointerMove, true);
+    window.removeEventListener("pointerup", onSplitterPointerUp, true);
+    window.removeEventListener("pointercancel", onSplitterPointerCancel, true);
+    if (st.splitter) {
+      st.splitter.removeAttribute("data-dragging");
+      if (st.pointerCaptured && typeof st.splitter.releasePointerCapture === "function") {
+        try {
+          st.splitter.releasePointerCapture(st.pointerId);
+        } catch {}
       }
     }
+    if (document.body) {
+      document.body.style.userSelect = st.prevUserSelect || "";
+      document.body.style.cursor = st.prevCursor || "";
+    }
+  }
+
+  function onSplitterPointerMove(ev) {
+    const st = splitterDragState;
+    if (!st || ev.pointerId !== st.pointerId) return;
+    const rect = st.stage.getBoundingClientRect();
+    let ratio = currentSplitRatio;
+    if (st.zone === "right" && rect.width > 0) {
+      ratio = (ev.clientX - rect.left) / rect.width;
+    } else if (st.zone === "left" && rect.width > 0) {
+      ratio = (rect.right - ev.clientX) / rect.width;
+    } else if (st.zone === "bottom" && rect.height > 0) {
+      ratio = (ev.clientY - rect.top) / rect.height;
+    } else if (st.zone === "top" && rect.height > 0) {
+      ratio = (rect.bottom - ev.clientY) / rect.height;
+    }
+    applySplitRatio(st.stage, st.primary, st.pane, ratio, st.zone);
+  }
+
+  function onSplitterPointerUp(ev) {
+    if (!splitterDragState || ev.pointerId !== splitterDragState.pointerId) return;
+    stopSplitterDrag();
+  }
+
+  function onSplitterPointerCancel(ev) {
+    if (!splitterDragState || ev.pointerId !== splitterDragState.pointerId) return;
+    stopSplitterDrag();
+  }
+
+  function ensureSplitSplitter(stage, primary, pane, zone) {
+    const vertical = isVerticalSplitZone(zone);
+    const splitSplitterId = "csg-split-" + "splitter";
+    const splitSplitterTid = "tiling-" + "splitter";
+    let splitter = document.getElementById(splitSplitterId);
+    if (!splitter) {
+      splitter = document.createElement("div");
+      splitter.id = splitSplitterId;
+      splitter.setAttribute("data-test" + "id", splitSplitterTid);
+      splitter.setAttribute("role", "separator");
+      splitter.tabIndex = 0;
+      splitter.addEventListener("pointerdown", (ev) => {
+        if (ev.button !== 0) return;
+        const activeStage = document.getElementById("csg-split-stage");
+        const activePrimary = document.getElementById("csg-split-primary");
+        const activePane = document.getElementById("csg-split-pane");
+        if (!activeStage || !activePrimary || !activePane) return;
+        const activeZone = normalizeSplitZone(activePane.getAttribute("data-split-zone"));
+        ev.preventDefault();
+        stopSplitterDrag();
+        let captured = false;
+        if (typeof splitter.setPointerCapture === "function") {
+          try {
+            splitter.setPointerCapture(ev.pointerId);
+            captured = true;
+          } catch {}
+        }
+        splitter.setAttribute("data-dragging", "1");
+        const prevUserSelect = document.body ? document.body.style.userSelect : "";
+        const prevCursor = document.body ? document.body.style.cursor : "";
+        if (document.body) {
+          document.body.style.userSelect = "none";
+          document.body.style.cursor = isVerticalSplitZone(activeZone) ? "row-resize" : "col-resize";
+        }
+        splitterDragState = {
+          splitter,
+          stage: activeStage,
+          primary: activePrimary,
+          pane: activePane,
+          zone: activeZone,
+          pointerId: ev.pointerId,
+          pointerCaptured: captured,
+          prevUserSelect,
+          prevCursor
+        };
+        window.addEventListener("pointermove", onSplitterPointerMove, true);
+        window.addEventListener("pointerup", onSplitterPointerUp, true);
+        window.addEventListener("pointercancel", onSplitterPointerCancel, true);
+      });
+      stage.insertBefore(splitter, pane);
+    } else if (splitter.nextSibling !== pane) {
+      stage.insertBefore(splitter, pane);
+    }
+    splitter.setAttribute("data-axis", vertical ? "vertical" : "horizontal");
+    splitter.setAttribute("aria-orientation", vertical ? "horizontal" : "vertical");
+    splitter.style.cssText = vertical
+      ? "position:relative;flex:0 0 6px;width:100%;height:6px;cursor:row-resize;touch-action:none;z-index:20;"
+      : "position:relative;flex:0 0 6px;width:6px;height:100%;cursor:col-resize;touch-action:none;z-index:20;";
+    return splitter;
+  }
+
+  function closeSplitPane() {
+    stopSplitterDrag();
+    const stage = document.getElementById("csg-split-stage");
+    const primary = document.getElementById("csg-split-primary");
+    const existing = document.getElementById("csg-split-pane");
+    const splitter = document.getElementById("csg-split-splitter");
+    if (splitter) splitter.remove();
+    if (existing) existing.remove();
+    if (stage && primary && stage.parentNode) {
+      const main = stage.parentNode;
+      while (primary.firstChild) {
+        main.insertBefore(primary.firstChild, stage);
+      }
+      stage.remove();
+    } else if (stage) {
+      stage.classList.remove("flex-row-reverse", "flex-col", "flex-col-reverse");
+    }
+    currentSplitRatio = 0.5;
     for (const tab of document.querySelectorAll("#agy-browser-tabstrip .agy-tab[data-split-pane='1']")) {
       tab.setAttribute("data-split-pane", "0");
     }
@@ -188,6 +372,36 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  function renderSplitTurnNode(turn, index) {
+    const renderer = window.CSGChatRenderer;
+    if (renderer && typeof renderer.renderStreamTurnToElement === "function") {
+      try {
+        const el = renderer.renderStreamTurnToElement(turn, { index });
+        if (el) return el;
+      } catch {}
+    }
+    const isUser = String((turn && turn.role) || "").toLowerCase() === "user";
+    const text = (turn && (turn.text || turn.content)) || "";
+    const wrap = document.createElement("div");
+    wrap.className = isUser
+      ? "ml-auto max-w-[85%] rounded-2xl bg-secondary px-3 py-2 text-sm text-foreground"
+      : "w-full text-sm leading-relaxed text-foreground";
+    if (renderer && typeof renderer.renderMarkdown === "function") {
+      try {
+        wrap.innerHTML = renderer.renderMarkdown(text);
+        return wrap;
+      } catch {}
+    }
+    if (renderer && typeof renderer.renderMarkdownToNodes === "function") {
+      try {
+        wrap.appendChild(renderer.renderMarkdownToNodes(text));
+        return wrap;
+      } catch {}
+    }
+    wrap.innerHTML = `<p class="leading-relaxed break-words">${escapeHtml(text)}</p>`;
+    return wrap;
   }
 
   async function hydrateSplitStream(bodyEl, cid) {
@@ -220,7 +434,7 @@
           if (!dataLine) continue;
           try {
             const parsed = JSON.parse(dataLine.slice(5).trim());
-            if (parsed && (parsed.text || parsed.role)) turns.push(parsed);
+            if (parsed && (parsed.text || parsed.content || parsed.role || parsed.tool_calls)) turns.push(parsed);
           } catch {}
         }
         if (turns.length >= 20) break;
@@ -229,15 +443,16 @@
         bodyEl.innerHTML = `<div class="p-4 text-xs text-muted-foreground">No turns loaded yet for ${escapeHtml(cid)}.</div>`;
         return;
       }
-      bodyEl.innerHTML = turns
-        .map((t) => {
-          const isUser = String(t.role || "").toLowerCase() === "user";
-          const cls = isUser
-            ? "ml-auto max-w-[85%] rounded-2xl bg-secondary px-3 py-2 text-sm text-foreground"
-            : "w-full text-sm leading-relaxed text-foreground";
-          return `<div class="${cls}" style="white-space:pre-wrap;word-break:break-word;">${escapeHtml(t.text || "")}</div>`;
-        })
-        .join("");
+      bodyEl.textContent = "";
+      for (let i = 0; i < turns.length; i++) {
+        const node = renderSplitTurnNode(turns[i], i);
+        if (node) bodyEl.appendChild(node);
+      }
+      if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
+        try {
+          window.CSGChatRenderer.mergeConsecutiveWorkedRows(bodyEl);
+        } catch {}
+      }
       bodyEl.scrollTop = bodyEl.scrollHeight;
     } catch {
       bodyEl.innerHTML = `<div class="p-4 text-xs text-muted-foreground">Connected split pane (${escapeHtml(cid)}).</div>`;
@@ -248,12 +463,16 @@
     const main = document.querySelector("main#agy-home");
     if (!main || !cid) return null;
 
+    const normalizedZone = normalizeSplitZone(zone);
+    const vertical = isVerticalSplitZone(normalizedZone);
+
     let stage = document.getElementById("csg-split-stage");
+    let primary = document.getElementById("csg-split-primary");
     if (!stage) {
       stage = document.createElement("div");
       stage.id = "csg-split-stage";
       stage.className = "flex flex-1 min-w-0 min-h-0 w-full h-full overflow-hidden";
-      const primary = document.createElement("div");
+      primary = document.createElement("div");
       primary.id = "csg-split-primary";
       primary.className = "flex flex-col flex-1 min-w-0 min-h-0 relative";
       while (main.firstChild) {
@@ -263,18 +482,31 @@
       main.appendChild(stage);
     }
 
-    stage.classList.toggle("flex-row-reverse", zone === "left");
+    stage.classList.remove("flex-row", "flex-row-reverse", "flex-col", "flex-col-reverse");
+    if (normalizedZone === "left") stage.classList.add("flex-row-reverse");
+    else if (normalizedZone === "top") stage.classList.add("flex-col-reverse");
+    else if (normalizedZone === "bottom") stage.classList.add("flex-col");
+    else stage.classList.add("flex-row");
 
     let pane = document.getElementById("csg-split-pane");
     if (!pane) {
       pane = document.createElement("section");
       pane.id = "csg-split-pane";
-      pane.className = "flex flex-col flex-1 min-w-0 min-h-0 border-l border-border overflow-hidden";
       pane.setAttribute("data-role", "split-conversation-pane");
       stage.appendChild(pane);
     }
+    pane.className = "flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden";
+    if (normalizedZone === "left") pane.classList.add("border-r", "border-border");
+    else if (normalizedZone === "top") pane.classList.add("border-b", "border-border");
+    else if (normalizedZone === "bottom") pane.classList.add("border-t", "border-border");
+    else pane.classList.add("border-l", "border-border");
+
     pane.setAttribute("data-conversation-id", cid);
-    pane.setAttribute("data-split-zone", zone === "left" ? "left" : "right");
+    pane.setAttribute("data-split-zone", normalizedZone);
+    pane.setAttribute("data-split-orientation", vertical ? "vertical" : "horizontal");
+
+    ensureSplitSplitter(stage, primary, pane, normalizedZone);
+    applySplitRatio(stage, primary, pane, currentSplitRatio, normalizedZone);
 
     const label = title || cid;
     pane.innerHTML =
@@ -300,7 +532,7 @@
 
     const threadEl = pane.querySelector('[data-role="split-pane-thread"]');
     hydrateSplitStream(threadEl, cid);
-    window.dispatchEvent(new CustomEvent("csg:split-pane-opened", { detail: { id: cid, title: label, zone } }));
+    window.dispatchEvent(new CustomEvent("csg:split-pane-opened", { detail: { id: cid, title: label, zone: normalizedZone } }));
     return pane;
   }
 

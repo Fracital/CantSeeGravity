@@ -171,7 +171,7 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	  CSG_CHAT_EV_FEEDBACK_DOWN, CHAT_EV_CLICK_MASK },
 	{ 127, 122, "span", "csg-act-time-0",
 	  "csg-msg-time text-xs text-muted-foreground",
-	  "just now", 1039.3f, 1076.77f, 201.52f, 17.14f, 0, 0 },
+	  "just now", 1039.3f, 1076.77f, 193.91f, 17.14f, 0, 0 },
 
 	/* User message bubble (right-aligned rounded-2xl card - 00_live_antigravity_main.png) */
 	{ 130, 102, "article", "csg-msg-user-1",
@@ -182,10 +182,10 @@ static const csg_uikit_node_t k_conversation_nodes[] = {
 	  NULL, 816.47f, 104.0f, 599.03f, 503.13f, 0, 0 },
 	{ 132, 130, "div", "csg-user-actions-1",
 	  "csg-msg-actions flex items-center justify-end gap-2 text-xs text-muted-foreground",
-	  NULL, 1263.27f, 617.13f, 152.23f, 22.42f, 0, 0 },
+	  NULL, 1270.89f, 617.13f, 144.61f, 22.42f, 0, 0 },
 	{ 133, 132, "span", "csg-user-time-1",
 	  "csg-msg-time text-xs text-muted-foreground",
-	  "1m ago", 1263.27f, 619.77f, 49.02f, 17.14f, 0, 0 },
+	  "1m ago", 1270.89f, 619.77f, 41.39f, 17.14f, 0, 0 },
 	{ 134, 132, "button", "csg-user-copy-1",
 	  "csg-action-btn", "Copy", 1320.28f, 617.13f, 43.17f, 22.42f,
 	  CSG_CHAT_EV_COPY_MESSAGE, CHAT_EV_CLICK_MASK },

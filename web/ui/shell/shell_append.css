@@ -315,11 +315,30 @@ html.agy-bg-active.agy-bg-glass #agy-home {
   background-color: transparent !important;
 }
 
+html,
+body,
+#root,
+#csg-viewport {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+#agy-shell {
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
 #agy-inset-shell,
+#main-sheet,
 main#agy-home {
   min-width: 0;
   min-height: 0;
   flex: 1 1 0%;
+  overflow: hidden;
 }
 
 /* Subtle top/left inset hairline below top-right buttons; zero bottom border (#1584 B, #1589, #2076 item 3) */
@@ -340,7 +359,9 @@ main#agy-home {
 }
 
 #csg-slot-composer {
-  padding-bottom: 12px !important;
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  padding-bottom: 16px !important;
 }
 
 body[data-csg-destination="NewRun"] #csg-slot-composer {
@@ -1028,17 +1049,21 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
 }
 
 #csg-slot-chat {
+  flex: 1 1 0%;
+  min-height: 0;
   font-size: var(--font-size, 14px);
   overflow-y: auto;
+  padding-inline: 16px;
   scrollbar-width: thin;
   scrollbar-gutter: stable both-edges;
+  box-sizing: border-box;
 }
 
-/* 1:1 chat thread margins & bubbles aligned with #agent-input-box (#1616 item 1, #1658) */
+/* 1:1 chat thread margins & bubbles aligned 0px with #agent-input-box (#1616 item 1, #1658, #2944) */
 .csg-live-chat-thread {
-  max-width: max(30vw, var(--max-conversation-width, 48rem));
-  width: 100%;
-  margin: 0 auto;
+  width: min(768px, calc(100% - 16px));
+  max-width: 768px;
+  margin-inline: auto;
   padding: 24px 0 32px;
   display: flex;
   flex-direction: column;

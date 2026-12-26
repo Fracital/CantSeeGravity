@@ -1,17 +1,19 @@
 /*
  * Antigravity PWA Service Worker (web/ui/pwa/sw.js)
  * - Strictly zero caching for HTML navigations (/, /index.html, /c/*, /?c=*),
- *   document requests, /api/*, /v1/*, /sandbox/*, or any response marked
- *   Cache-Control: no-store / private.
+ *   document requests, /api/*, /_ssr/*, /v1/*, /sandbox/*, or any response
+ *   marked Cache-Control: no-store / private, Set-Cookie, or
+ *   Vary: Cookie / Authorization.
  * - Cache-first ONLY for static immutable content-hashed assets
  *   (/assets/...<sha8>..., /assets/fonts/*, /pwa/icons/*, /favicon.ico,
- *   /apple-touch-icon.png) and /cantseegravity.wasm.
- * - Network-first (cache: "no-store") for ALL unhashed .js and .css routes
- *   (/shell_hydrate.js, /shell_append.css, /csg_runtime.js, /ui/ JS and CSS)
- *   so deploys take effect immediately with zero stale UI.
+ *   /apple-touch-icon.png).
+ * - Network-first (cache: "no-store") for ALL unhashed .js, .mjs, .css, and
+ *   .wasm routes (/cantseegravity.wasm, /shell_hydrate.js, /shell_append.css,
+ *   /csg_runtime.js, /ui/ JS and CSS) so deploys take effect immediately with
+ *   zero stale UI.
  */
 
-const CSG_CACHE_NAME = "csg-pwa-v5";
+const CSG_CACHE_NAME = "csg-pwa-v6";
 
 const CSG_PRECACHE_URLS = [
   "/cantseegravity.wasm",
@@ -26,13 +28,12 @@ const CSG_PRECACHE_URLS = [
   "/pwa/icons/install-glyph.svg"
 ];
 
-const CSG_HASHED_ASSET_RE = /\.[0-9a-f]{8}\.(css|js|svg|png|woff2)$/i;
-const CSG_MUTABLE_ASSET_RE = /\.(js|mjs|css)$/i;
+const CSG_HASHED_ASSET_RE = /\.[0-9a-f]{8}\.(css|js|svg|png|woff2|wasm)$/i;
+const CSG_MUTABLE_ASSET_RE = /\.(js|mjs|css|wasm)$/i;
 
 function isImmutableAsset(pathname) {
   if (pathname.startsWith("/ui/")) return false;
   if (CSG_HASHED_ASSET_RE.test(pathname)) return true;
-  if (pathname === "/cantseegravity.wasm") return true;
   if (pathname.startsWith("/assets/fonts/")) return true;
   if (pathname.startsWith("/pwa/icons/")) return true;
   if (pathname === "/favicon.ico" || pathname === "/apple-touch-icon.png") return true;
@@ -43,7 +44,13 @@ function isSensitiveOrDocumentRequest(req, url) {
   if (req.mode === "navigate" || req.destination === "document") return true;
   const p = url.pathname;
   if (p === "/" || p === "/index.html" || p.startsWith("/c/") || p.endsWith(".html")) return true;
-  if (p.startsWith("/api/") || p.startsWith("/v1/") || p.startsWith("/sandbox/")) return true;
+  if (
+    p.startsWith("/api/") ||
+    p.startsWith("/_ssr/") ||
+    p === "/_ssr" ||
+    p.startsWith("/v1/") ||
+    p.startsWith("/sandbox/")
+  ) return true;
   const accept = (req.headers.get("accept") || "").toLowerCase();
   if (accept.includes("text/html")) return true;
   return false;
@@ -53,6 +60,9 @@ function isResponseCacheable(resp) {
   if (!resp || !resp.ok || resp.type !== "basic") return false;
   const cc = (resp.headers.get("cache-control") || "").toLowerCase();
   if (cc.includes("no-store") || cc.includes("private")) return false;
+  if (resp.headers.has("set-cookie")) return false;
+  const vary = (resp.headers.get("vary") || "").toLowerCase();
+  if (/\b(cookie|authorization)\b/.test(vary)) return false;
   const ct = (resp.headers.get("content-type") || "").toLowerCase();
   if (ct.includes("text/html")) return false;
   return true;
@@ -102,10 +112,10 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  /* Strictly network-only for HTML navigations, documents, /api/*, /v1/*, /sandbox/*. */
+  /* Strictly network-only for HTML navigations, documents, /api/*, /_ssr/*, /v1/*, /sandbox/*. */
   if (isSensitiveOrDocumentRequest(req, url)) return;
 
-  /* Cache-first ONLY for static immutable content-hashed assets, fonts, icons, and WASM. */
+  /* Cache-first ONLY for static immutable content-hashed assets, fonts, and icons. */
   if (isImmutableAsset(url.pathname)) {
     event.respondWith(
       caches.open(CSG_CACHE_NAME).then(async (cache) => {
@@ -121,7 +131,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  /* Network-first (no-store revalidation) for all unhashed .js/.mjs/.css routes (/ui/**, etc.). */
+  /* Network-first (no-store revalidation) for all unhashed .js/.mjs/.css/.wasm routes. */
   if (CSG_MUTABLE_ASSET_RE.test(url.pathname)) {
     event.respondWith(
       fetch(req, { cache: "no-store" })

@@ -74,10 +74,24 @@ function loadPersistedSettings() {
   return {};
 }
 
+function normalizeQueueBehavior(val) {
+  const s = String(val || "").trim().toLowerCase();
+  return s === "send immediately" || s === "send_immediately" || s === "immediate"
+    ? "send_immediately"
+    : "queue";
+}
+
+function queueBehaviorToLabel(val) {
+  return normalizeQueueBehavior(val) === "send_immediately" ? "Send Immediately" : "Queue";
+}
+
 function savePersistedSettings(state) {
   try {
     if (typeof window !== "undefined" && window.localStorage) {
       const { usage, open, searchQuery, shortcutQuery, ...persist } = state;
+      persist.queuedMessageBehavior = normalizeQueueBehavior(
+        state.queuedMessages || state.queuedMessageBehavior
+      );
       window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(persist));
     }
   } catch {}
@@ -88,7 +102,11 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
   const saved = opts.disablePersist ? {} : loadPersistedSettings();
   const scrollByTab = new Map();
+  let lastFocusedBeforeOpen = null;
   const initialTheme = saved.theme || opts.theme || CSG_DEFAULT_APPEARANCE.theme;
+  const initialQueuedBehavior = normalizeQueueBehavior(
+    saved.queuedMessageBehavior || saved.queuedMessages || "queue"
+  );
 
   const state = {
     open: opts.open !== false,
@@ -96,7 +114,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
     searchQuery: "",
     shortcutQuery: "",
     interfaceLayout: saved.interfaceLayout || "software_engineering",
-    queuedMessages: saved.queuedMessages || "Queue",
+    queuedMessages: queueBehaviorToLabel(initialQueuedBehavior),
+    queuedMessageBehavior: initialQueuedBehavior,
     sendKey: saved.sendKey || "Enter",
     conversationSteps: saved.conversationSteps || "Default",
     language: saved.language || "System default",
@@ -231,30 +250,41 @@ export function mountSettingsModal(rootEl, opts = {}) {
     }
   }
 
-  let mcpRpcSeq = 1;
-  async function callHolywispMcp(toolName, args = {}) {
+  async function fetchHolywispTools() {
     if (typeof fetch !== "function" || opts.disableFetch) {
-      return { ok: false, error: "fetch_unavailable" };
+      return { ok: false, tools: [] };
     }
-    const payload = {
-      jsonrpc: "2.0",
-      id: mcpRpcSeq++,
-      method: "tools/call",
-      params: { name: toolName, arguments: args },
-    };
-    const resp = await fetch("/api/mcp/holywisp/", {
-      method: "POST",
+    const resp = await fetch("/api/mcp/holywisp/tools", {
+      method: "GET",
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify(payload),
+      headers: { Accept: "application/json" },
     });
     const text = await resp.text();
     let parsed = null;
     try { parsed = JSON.parse(text); } catch {}
-    if (!resp.ok || (parsed && parsed.error)) {
-      return { ok: false, status: resp.status, error: (parsed && parsed.error && parsed.error.message) || text || ("HTTP " + resp.status) };
+    if (!resp.ok || !parsed || !parsed.ok) {
+      return { ok: false, status: resp.status, tools: [] };
     }
-    let inner = parsed && parsed.result ? parsed.result : parsed;
+    return { ok: true, tools: Array.isArray(parsed.tools) ? parsed.tools : [] };
+  }
+
+  async function callHolywispMcp(toolName, args = {}) {
+    if (typeof fetch !== "function" || opts.disableFetch) {
+      return { ok: false, error: "fetch_unavailable" };
+    }
+    const resp = await fetch("/api/mcp/holywisp/call", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ name: toolName, arguments: args }),
+    });
+    const text = await resp.text();
+    let parsed = null;
+    try { parsed = JSON.parse(text); } catch {}
+    if (!resp.ok || (parsed && parsed.ok === false) || (parsed && parsed.error)) {
+      return { ok: false, status: resp.status, error: (parsed && parsed.error && (parsed.error.message || parsed.error)) || text || ("HTTP " + resp.status) };
+    }
+    let inner = parsed && parsed.result !== undefined ? parsed.result : parsed;
     if (inner && Array.isArray(inner.content) && inner.content[0] && typeof inner.content[0].text === "string") {
       try { inner = JSON.parse(inner.content[0].text); } catch { inner = inner.content[0].text; }
     }
@@ -267,6 +297,14 @@ export function mountSettingsModal(rootEl, opts = {}) {
     state.holywispEnvStatus = "Loading environments...";
     if (state.open && state.activeTab === "environments") render();
     try {
+      const toolsInfo = await fetchHolywispTools();
+      if (!toolsInfo.ok) {
+        state.holywispEnvStatus = toolsInfo.status === 401
+          ? "Connect to a trusted device to manage holyWisp environments."
+          : "holyWisp MCP bridge is not connected right now.";
+        if (state.open && state.activeTab === "environments") render();
+        return;
+      }
       const res = await callHolywispMcp("hw_env_list", {});
       if (res.ok) {
         const raw = res.result;
@@ -295,7 +333,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
             <div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
               <div class="min-w-0 flex-1 flex flex-col gap-0.5">
                 <div class="text-sm font-medium text-foreground">${name} <span class="text-xs text-muted-foreground">(${st})</span></div>
-                <div class="text-xs text-muted-foreground">${url || "Same-origin /api/mcp/holywisp/"}</div>
+                <div class="text-xs text-muted-foreground">${url || "Same-origin /api/mcp/holywisp/call"}</div>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
                 <button type="button" class="csg-select-pill" data-hw-env-action="hw_env_start_dev" data-hw-env-name="${name}">Start Dev</button>
@@ -305,7 +343,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
             </div>`;
         }).join("")
       : `<div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
-           <div class="text-xs text-muted-foreground">${escHtml(state.holywispEnvStatus || "Click Refresh to query /api/mcp/holywisp/ (hw_env_list).")}</div>
+           <div class="text-xs text-muted-foreground">${escHtml(state.holywispEnvStatus || "Click Refresh to query /api/mcp/holywisp/call (hw_env_list).")}</div>
          </div>`;
 
     return `
@@ -986,6 +1024,49 @@ export function mountSettingsModal(rootEl, opts = {}) {
     }
   }
 
+  function getFocusableInDialog() {
+    const dlg = rootEl.querySelector("#csg-settings-dialog");
+    if (!dlg) return [];
+    const sel = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    return Array.from(dlg.querySelectorAll(sel)).filter((el) => {
+      if (el.offsetParent === null && el !== document.activeElement) return false;
+      const st = typeof getComputedStyle === "function" ? getComputedStyle(el) : null;
+      return !st || (st.display !== "none" && st.visibility !== "hidden");
+    });
+  }
+
+  function closeModal() {
+    if (!state.open) return;
+    state.open = false;
+    emit(SETTINGS_EVENT_IDS.CLOSE);
+    render();
+    if (lastFocusedBeforeOpen && lastFocusedBeforeOpen.isConnected && typeof lastFocusedBeforeOpen.focus === "function") {
+      try { lastFocusedBeforeOpen.focus(); } catch {}
+    }
+    lastFocusedBeforeOpen = null;
+  }
+
+  function openLiveModelPicker(anchorEl) {
+    if (typeof window === "undefined") return;
+    const openNow = () => {
+      if (window.CSGModelPop && typeof window.CSGModelPop.openLivePicker === "function") {
+        window.CSGModelPop.openLivePicker(anchorEl || null);
+        return true;
+      }
+      return false;
+    };
+    if (openNow()) return;
+    import("/ui/modelpop/modelpop.js")
+      .then(() => {
+        if (!openNow()) {
+          window.dispatchEvent(new CustomEvent("csg:settings:models-sync", { detail: { action: "open-popup" } }));
+        }
+      })
+      .catch(() => {
+        window.dispatchEvent(new CustomEvent("csg:settings:models-sync", { detail: { action: "open-popup" } }));
+      });
+  }
+
   function render() {
     if (!state.open) {
       rootEl.innerHTML = "";
@@ -999,13 +1080,18 @@ export function mountSettingsModal(rootEl, opts = {}) {
       </section>
     `;
     const existingSplit = rootEl.querySelector("#csg-settings-split");
+    let freshlyMounted = false;
     if (existingSplit && rootEl.querySelector("#csg-settings-dialog")) {
       existingSplit.innerHTML = splitHtml;
     } else {
+      freshlyMounted = true;
+      if (typeof document !== "undefined" && document.activeElement && !rootEl.contains(document.activeElement)) {
+        lastFocusedBeforeOpen = document.activeElement;
+      }
       rootEl.innerHTML = `
         <div id="csg-settings-backdrop" role="presentation" class="csg-settings-backdrop">
-          <div id="csg-settings-dialog" role="dialog" aria-label="Settings" data-modal-shell=""
-            class="agy-dialog settings-modal-container csg-settings-dialog-frame">
+          <div id="csg-settings-dialog" role="dialog" aria-modal="true" aria-label="Settings" data-modal-shell=""
+            class="agy-dialog settings-modal-container csg-settings-dialog-frame animate-modalScaleIn">
             <button type="button" id="csg-settings-close" data-csg-action="settings.close" aria-label="Close" data-action="close"
               class="agy-button agy-button-icon-lg csg-settings-close-btn absolute z-30 top-4 right-4">
               ${svgIcon("close", 20)}
@@ -1019,6 +1105,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
     }
     applyLiveShellTestids();
     wireDomEvents();
+    if (freshlyMounted && typeof document !== "undefined") {
+      const initialEl = rootEl.querySelector("#csg-settings-search") || getFocusableInDialog()[0];
+      if (initialEl && typeof initialEl.focus === "function") {
+        try { initialEl.focus({ preventScroll: true }); } catch {}
+      }
+    }
   }
 
   function wireDomEvents() {
@@ -1026,9 +1118,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     if (closeBtn && !closeBtn.dataset.csgBound) {
       closeBtn.dataset.csgBound = "1";
       closeBtn.addEventListener("click", () => {
-        state.open = false;
-        emit(SETTINGS_EVENT_IDS.CLOSE);
-        render();
+        closeModal();
       });
     }
 
@@ -1091,9 +1181,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       backdrop.dataset.csgBound = "1";
       backdrop.addEventListener("click", (ev) => {
         if (ev.target === backdrop) {
-          state.open = false;
-          emit(SETTINGS_EVENT_IDS.CLOSE);
-          render();
+          closeModal();
         }
       });
     }
@@ -1126,6 +1214,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
           applyTheme(val);
         } else {
           state[key] = val;
+          if (key === "queuedMessages") {
+            state.queuedMessageBehavior = normalizeQueueBehavior(val);
+          }
           if (key === "browserTabs" || key === "sidebarPosition") applyLayoutPrefsToDocument();
         }
         emit(Number(btn.dataset.eventId), val);
@@ -1247,14 +1338,14 @@ export function mountSettingsModal(rootEl, opts = {}) {
         } else if (evId === SETTINGS_EVENT_IDS.MODEL_OPEN_PICKER) {
           if (typeof opts.onOpenModelPicker === "function") {
             opts.onOpenModelPicker({ ...state });
-          } else if (typeof window !== "undefined") {
-            window.dispatchEvent(new CustomEvent("csg:settings:models-sync", { detail: { action: "open-popup" } }));
+          } else {
+            openLiveModelPicker(btn);
           }
         } else if (evId === SETTINGS_EVENT_IDS.MODEL_AUTODETECT) {
           if (typeof opts.onAutoDetectModels === "function") {
             opts.onAutoDetectModels({ ...state });
-          } else if (typeof window !== "undefined") {
-            window.dispatchEvent(new CustomEvent("csg:settings:models-sync", { detail: { action: "open-popup", autodetect: true } }));
+          } else {
+            openLiveModelPicker(btn);
           }
         } else if (evId === SETTINGS_EVENT_IDS.ACCOUNT_SWITCHER || evId === SETTINGS_EVENT_IDS.ACCOUNT_FOOTER) {
           if (typeof opts.onOpenAccountSwitcher === "function") {
@@ -1324,9 +1415,35 @@ export function mountSettingsModal(rootEl, opts = {}) {
     if (!state.open) return;
     if (ev.key === "Escape") {
       ev.preventDefault();
-      state.open = false;
-      emit(SETTINGS_EVENT_IDS.CLOSE);
-      render();
+      ev.stopPropagation();
+      closeModal();
+      return;
+    }
+    if ((ev.ctrlKey || ev.metaKey) && String(ev.key || "").toLowerCase() === "f") {
+      const searchEl = rootEl.querySelector("#csg-settings-search");
+      if (searchEl) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        searchEl.focus();
+        if (typeof searchEl.select === "function") searchEl.select();
+      }
+      return;
+    }
+    if (ev.key === "Tab") {
+      const focusables = getFocusableInDialog();
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (ev.shiftKey) {
+        if (active === first || !rootEl.contains(active)) {
+          ev.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !rootEl.contains(active)) {
+        ev.preventDefault();
+        first.focus();
+      }
     }
   };
   if (typeof document !== "undefined") {
@@ -1377,8 +1494,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       render();
     },
     close: () => {
-      state.open = false;
-      render();
+      closeModal();
     },
     destroy: () => {
       if (typeof document !== "undefined") {

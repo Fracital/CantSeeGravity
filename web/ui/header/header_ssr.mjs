@@ -16,7 +16,7 @@ import { getJointIconSvg } from '../brand/delivery.mjs';
 /* Runtime-driven tab list: zero hardcoded project or conversation tabs. */
 export const HEADER_TABS = [];
 
-const SVG_MARK = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 180 180" fill="currentColor" aria-hidden="true"><path d="M90 18c-8 0-15 4-19 11L23 151c-2 5 2 11 8 11h24c4 0 8-3 10-7l14-31c4-9 18-9 22 0l14 31c2 4 6 7 10 7h24c6 0 10-6 8-11L109 29c-4-7-11-11-19-11Z"/></svg>';
+const SVG_MARK = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 180 180" fill="none" aria-hidden="true"><path d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z" fill="currentColor"/></svg>';
 const SVG_CHEVRON_DOWN = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const SVG_SIDEBAR_TOGGLE = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="pointer-events-none outline-none"><path d="M212.31-140q-29.92,0-51.11-21.19T140-212.31V-747.69q0-29.92 21.19-51.11T212.31-820H747.69q29.92,0 51.11,21.19T820-747.69v535.38q0,29.92-21.19,51.11T747.69-140H212.31ZM380-200H747.69q4.62,0 8.46-3.85t3.85-8.46V-747.69q0-4.62-3.85-8.46T747.69-760H380v560Z"></path></svg>';
 const SVG_BACK = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>';
@@ -86,7 +86,7 @@ export function renderHeaderRowHtml() {
     `      <button type="button" class="csg-icon-btn" data-testid="toggle-aux-sidebar" aria-label="Toggle Side Panel" aria-expanded="false">${SVG_AUX_TOGGLE}</button>`,
     '    </div>',
     '  </div>',
-    '  <div id="side-panel-strip" data-side-panel-strip="true" class="agy-layout-vars shrink-0 flex items-center gap-0.5 border-b pl-1.5" style="position:fixed;left:1829px;top:0;width:628.8px;height:40px;"><div id="side-panel-tab-strip-scroller" data-testid="side-panel-tab-strip-scroller" class="flex items-center overflow-x-auto select-none scrollbar-none min-w-0 gap-px py-1"></div></div>',
+    '  <div id="side-panel-strip" data-side-panel-strip="true" class="agy-layout-vars shrink-0 flex items-center gap-0.5 border-b pl-1.5" style="position:fixed;left:100%;top:0;width:var(--aux-pane-width, 0px);height:40px;"><div id="side-panel-tab-strip-scroller" data-testid="side-panel-tab-strip-scroller" class="flex items-center overflow-x-auto select-none scrollbar-none min-w-0 gap-px py-1"></div></div>',
     '</header>'
   ].join('\n');
 }

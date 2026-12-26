@@ -28,7 +28,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 46,
+        "js_listener_count": 47,
         "matched": 28
       },
       "token_diff": {
@@ -1279,7 +1279,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 78,
+        "js_listener_count": 82,
         "matched": 13
       },
       "token_diff": {
@@ -3457,7 +3457,7 @@
       "c_node_count": 64,
       "js_node_count": 64,
       "c_token_count": 34,
-      "js_token_count": 405,
+      "js_token_count": 407,
       "c_event_count": 24,
       "node_diff": {
         "c_only": [],
@@ -4691,76 +4691,76 @@
       },
       "geometry_diff": {
         "matched_nodes": 36,
-        "worst_delta": 0,
+        "worst_delta": 1,
         "worst_node": {
-          "dom_id": "workbench-header-root",
-          "c_loc": "src/uikit/header/csg_uikit_header.c:17",
+          "dom_id": "side-panel-custom-trailing-tabs",
+          "c_loc": "src/uikit/header/csg_uikit_header.c:199",
           "c_rect": [
-            0,
-            0,
-            1829,
-            76
+            1867,
+            6,
+            32,
+            28
           ],
           "js_rect": [
-            0,
-            0,
-            1829,
-            76
+            1868,
+            5.5,
+            32,
+            28
           ],
           "delta": [
-            0,
-            0,
+            1,
+            -0.5,
             0,
             0
           ],
-          "max_delta": 0
+          "max_delta": 1
         },
         "top_deltas": [
           {
-            "dom_id": "workbench-header-root",
-            "c_loc": "src/uikit/header/csg_uikit_header.c:17",
+            "dom_id": "side-panel-custom-trailing-tabs",
+            "c_loc": "src/uikit/header/csg_uikit_header.c:199",
             "c_rect": [
-              0,
-              0,
-              1829,
-              76
+              1867,
+              6,
+              32,
+              28
             ],
             "js_rect": [
-              0,
-              0,
-              1829,
-              76
+              1868,
+              5.5,
+              32,
+              28
             ],
             "delta": [
-              0,
-              0,
+              1,
+              -0.5,
               0,
               0
             ],
-            "max_delta": 0
+            "max_delta": 1
           },
           {
-            "dom_id": "agy-browser-tabstrip",
-            "c_loc": "src/uikit/header/csg_uikit_header.c:23",
+            "dom_id": "side-panel-tab-strip-scroller",
+            "c_loc": "src/uikit/header/csg_uikit_header.c:194",
             "c_rect": [
+              1835,
+              15.5,
               0,
-              0,
-              1829,
-              36
+              8
             ],
             "js_rect": [
+              1834.25,
+              15.5,
               0,
-              0,
-              1829,
-              36
+              8
             ],
             "delta": [
-              0,
+              -0.75,
               0,
               0,
               0
             ],
-            "max_delta": 0
+            "max_delta": 0.75
           },
           {
             "dom_id": "agy-tabstrip-viewport",
@@ -4773,17 +4773,17 @@
             ],
             "js_rect": [
               8,
-              0,
+              -0.5,
               1715,
               36
             ],
             "delta": [
               0,
-              0,
+              -0.5,
               0,
               0
             ],
-            "max_delta": 0
+            "max_delta": 0.5
           },
           {
             "dom_id": "agy-tabstrip-tabs",
@@ -4796,17 +4796,17 @@
             ],
             "js_rect": [
               8,
-              5,
+              4.5,
               1683,
               26
             ],
             "delta": [
               0,
-              0,
+              -0.5,
               0,
               0
             ],
-            "max_delta": 0
+            "max_delta": 0.5
           },
           {
             "dom_id": "tabstrip-new-tab-button",
@@ -4819,17 +4819,17 @@
             ],
             "js_rect": [
               1697,
-              5,
+              4.5,
               26,
               26
             ],
             "delta": [
               0,
-              0,
+              -0.5,
               0,
               0
             ],
-            "max_delta": 0
+            "max_delta": 0.5
           },
           {
             "dom_id": "custom-window-controls",
@@ -4842,17 +4842,17 @@
             ],
             "js_rect": [
               1727,
-              6,
+              5.5,
               97,
               24
             ],
             "delta": [
               0,
-              0,
+              -0.5,
               0,
               0
             ],
-            "max_delta": 0
+            "max_delta": 0.5
           },
           {
             "dom_id": "window-control-minimize",
@@ -4865,17 +4865,17 @@
             ],
             "js_rect": [
               1735,
-              6,
+              5.5,
               28,
               24
             ],
             "delta": [
               0,
-              0,
+              -0.5,
               0,
               0
             ],
-            "max_delta": 0
+            "max_delta": 0.5
           },
           {
             "dom_id": "window-control-maximize",
@@ -4888,17 +4888,17 @@
             ],
             "js_rect": [
               1765,
-              6,
+              5.5,
               28,
               24
             ],
             "delta": [
               0,
-              0,
+              -0.5,
               0,
               0
             ],
-            "max_delta": 0
+            "max_delta": 0.5
           }
         ],
         "capture_deltas": []
@@ -5561,7 +5561,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 3,
+        "js_listener_count": 8,
         "matched": 35
       },
       "token_diff": {
@@ -8247,7 +8247,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 185,
+        "js_listener_count": 190,
         "matched": 11
       },
       "token_diff": {
@@ -9563,7 +9563,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 81,
+        "js_listener_count": 84,
         "matched": 14
       },
       "token_diff": {

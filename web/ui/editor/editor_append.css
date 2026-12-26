@@ -50,6 +50,8 @@
   --editor-font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
   /* Tailwind diffEditor bindings (parity/css/stylesheets/compiled_tailwind.css @8461) */
+  --diffEditor-insertedLineBackground: var(--editor-diff-inserted-line-background);
+  --diffEditor-removedLineBackground: var(--editor-diff-removed-line-background);
   --color-editorLineNumber-foreground: var(--editor-line-number-foreground);
   --color-selection-background: var(--editor-selection-background);
   --color-diffEditor-insertedLineBackground: var(--editor-diff-inserted-line-background);
@@ -100,6 +102,8 @@
   --editor-line-number-active: #383A42;
   --editor-selection-background: #E5E5E6;
   --editor-find-match-background: #526FFF33;
+  --diffEditor-insertedLineBackground: var(--editor-diff-inserted-line-background);
+  --diffEditor-removedLineBackground: var(--editor-diff-removed-line-background);
   --csg-stat-added: #15803d;
   --csg-stat-removed: #b91c1c;
   --csg-stat-modified: #a16207;
@@ -580,6 +584,18 @@ body {
   background: var(--muted);
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
+}
+
+/* Review Changes modal frame & focus ring (web/ui/terminal/review_diff_view.js) */
+.csg-review-diff-frame {
+  max-width: 1152px;
+  height: 85vh;
+  width: calc(100vw - 48px);
+}
+
+.csg-review-file-row:focus-visible {
+  outline: 1px solid var(--ring, var(--primary, #2F71E3));
+  outline-offset: -1px;
 }
 
 /* Responsive mobile single-column stacked diff (does not affect 1829x983 desktop) */

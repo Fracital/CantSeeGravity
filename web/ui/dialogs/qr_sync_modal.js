@@ -38,6 +38,21 @@ const FOCUSABLE_SEL =
 
 const QR_MODAL_STYLESHEET_HREF = "/ui/dialogs/dialogs.css";
 
+const QR_PRESENT_NODE_IDS = Object.freeze([
+  "#qr-sync-svg-slot",
+  "#qr-sync-ttl",
+  "#qr-sync-words-grid",
+  "#qr-copy-all-words",
+  "#qr-sync-regenerate",
+]);
+
+const QR_SCAN_NODE_IDS = Object.freeze([
+  "#qr-scan-video",
+  "#qr-scan-camera-status",
+  "#qr-scan-manual-input",
+  "#qr-scan-manual-submit",
+]);
+
 const QR_MODAL_HTML = `<div id="qr-sync-modal" class="agy-overlay-hidden" data-modal-shell="" data-qr-state="generating" data-qr-mode="present" aria-hidden="true">
   <div id="qr-sync-backdrop" class="agy-modal-backdrop agy-modal-backdrop--blur"></div>
   <div id="qr-sync-frame" class="agy-dialog agy-qr-modal surface-glass" role="dialog" aria-modal="true" aria-labelledby="qr-sync-title" tabindex="-1">
@@ -256,12 +271,20 @@ export class QrSyncModalController {
     root.setAttribute("data-qr-mode", this.mode);
     const presentTab = root.querySelector("#qr-tab-present");
     const scanTab = root.querySelector("#qr-tab-scan");
-    const presentPane = root.querySelector("#qr-present-pane");
-    const scanPane = root.querySelector("#qr-scan-pane");
     presentTab?.setAttribute("aria-selected", this.mode === "present" ? "true" : "false");
     scanTab?.setAttribute("aria-selected", this.mode === "scan" ? "true" : "false");
-    if (presentPane) presentPane.hidden = this.mode !== "present";
-    if (scanPane) scanPane.hidden = this.mode !== "scan";
+    const showRegen = this.state === "expired" || this.state === "failed";
+    for (const sel of QR_PRESENT_NODE_IDS) {
+      const el = root.querySelector(sel);
+      if (!el) continue;
+      el.hidden = sel === "#qr-sync-regenerate"
+        ? this.mode !== "present" || !showRegen
+        : this.mode !== "present";
+    }
+    for (const sel of QR_SCAN_NODE_IDS) {
+      const el = root.querySelector(sel);
+      if (el) el.hidden = this.mode !== "scan";
+    }
   }
 
   async generate() {
@@ -532,7 +555,8 @@ export class QrSyncModalController {
     }
     const regenBtn = root.querySelector("#qr-sync-regenerate");
     if (regenBtn) {
-      regenBtn.hidden = this.state !== "expired" && this.state !== "failed";
+      regenBtn.hidden =
+        this.mode !== "present" || (this.state !== "expired" && this.state !== "failed");
     }
   }
 

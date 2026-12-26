@@ -12,7 +12,28 @@
  */
 
 const SVG_CHEVRON = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground"><path d="M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"></path></svg>';
-const SVG_SWARM = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground"><path d="M480-80q-33,0-56.5-23.5T400-160q0-21 10.5-39.5T440-228v-112L264-442q-11,10-25,16t-31,6q-33,0-56.5-23.5T128-500q0-33 23.5-56.5T208-580q33,0 56.5,23.5T288-500q0,4-0.5,8t-1.5,8l154,90v-182q-20-10-30-28.5T400-644q0-33 23.5-56.5T480-724q33,0 56.5,23.5T560-644q0,21-10,39.5T520-576v182l154-90q-1-4-1.5-8t-0.5-8q0-33 23.5-56.5T752-580q33,0 56.5,23.5T832-500q0,33-23.5,56.5T752-420q-17,0-31-6t-25-16L520-340v112q19,9 29.5,27.5T560-160q0,33-23.5,56.5T480-80Z"></path></svg>';
+const SWARM_BOARD_ICON_URI = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MDAiIGhlaWdodD0iNjAwIiB2aWV3Qm94PSI0IDMuNSAyMCAyMCIgc2hhcGUtcmVuZGVyaW5nPSJjcmlzcEVkZ2VzIj48dGl0bGU+c3dhcm08L3RpdGxlPjxyZWN0IHg9IjkiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTAiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTEiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTIiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNWM0YTNkIi8+PHJlY3QgeD0iMTMiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNWM0YTNkIi8+PHJlY3QgeD0iMTQiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTUiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSJyZ2JhKDE0MCwxNjAsMTkyLDAuOSkiLz48cmVjdCB4PSIxNiIgeT0iMTAiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9InJnYmEoMTQwLDE2MCwxOTIsMC45KSIvPjxyZWN0IHg9IjciIHk9IjExIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iOCIgeT0iMTEiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSI5IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZlZjVjZCIvPjxyZWN0IHg9IjEwIiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZlZjVjZCIvPjxyZWN0IHg9IjExIiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2ZlZjVjZCIvPjxyZWN0IHg9IjEyIiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzVjNGEzZCIvPjxyZWN0IHg9IjEzIiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzVjNGEzZCIvPjxyZWN0IHg9IjE0IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2Y4ZTA4MSIvPjxyZWN0IHg9IjE1IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjE2IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzM5MjQyMyIvPjxyZWN0IHg9IjE3IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzM5MjQyMyIvPjxyZWN0IHg9IjE4IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjYiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iNyIgeT0iMTIiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSI4IiB5PSIxMiIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2Y4ZTA4MSIvPjxyZWN0IHg9IjkiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZmVmNWNkIi8+PHJlY3QgeD0iMTAiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTEiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZjhlMDgxIi8+PHJlY3QgeD0iMTIiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNWM0YTNkIi8+PHJlY3QgeD0iMTMiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNWM0YTNkIi8+PHJlY3QgeD0iMTQiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTUiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTYiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMzkyNDIzIi8+PHJlY3QgeD0iMTciIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMzkyNDIzIi8+PHJlY3QgeD0iMTgiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTkiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iNiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSI3IiB5PSIxMyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2Y4ZTA4MSIvPjxyZWN0IHg9IjgiIHk9IjEzIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjRkZGRkZGIi8+PHJlY3QgeD0iOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxMCIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSIxMSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSIxMiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNmOGUwODEiLz48cmVjdCB4PSIxMyIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxNCIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxNSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxNiIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxNyIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxOCIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxOSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI2IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjciIHk9IjE0IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iOCIgeT0iMTQiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSI5IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjEwIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjExIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjEyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjEzIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzM5MjQyMyIvPjxyZWN0IHg9IjE0IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjE1IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjE2IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzM5MjQyMyIvPjxyZWN0IHg9IjE3IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjE4IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE5IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjYiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSJyZ2JhKDI1NSwxMjgsMTUwLDAuMzUpIi8+PHJlY3QgeD0iNyIgeT0iMTUiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9InJnYmEoMjU1LDEyOCwxNTAsMC41NSkiLz48cmVjdCB4PSI4IiB5PSIxNSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjkiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTAiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTEiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTIiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTMiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMzkyNDIzIi8+PHJlY3QgeD0iMTQiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTUiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iMTYiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMjIxMTE2Ii8+PHJlY3QgeD0iMTciIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjMjIxMTE2Ii8+PHJlY3QgeD0iMTgiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iMTkiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iNiIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI3IiB5PSIxNiIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2U5YzM0OSIvPjxyZWN0IHg9IjgiIHk9IjE2IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjZTljMzQ5Ii8+PHJlY3QgeD0iOSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxMCIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxMSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNlOWMzNDkiLz48cmVjdCB4PSIxMiIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxMyIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMzOTI0MjMiLz48cmVjdCB4PSIxNCIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxNSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxNiIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxNyIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxOCIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxOSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI3IiB5PSIxNyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjgiIHk9IjE3IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iOSIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxMCIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxMSIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxMiIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxMyIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxNCIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxNSIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIxNiIgeT0iMTciIHdpZ2h0PSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxNyIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiMyMjExMTYiLz48cmVjdCB4PSIxOCIgeT0iMTciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI5IiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjEwIiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjExIiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjEyIiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjEzIiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjE0IiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE1IiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE2IiB5PSIxOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzIyMTExNiIvPjxyZWN0IHg9IjkiIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNFNDU2NkEiLz48cmVjdCB4PSIxMCIgeT0iOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI0Y3Q0U1QiIvPjxyZWN0IHg9IjExIiB5PSI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjQzk4QTJCIi8+PHJlY3QgeD0iMTIiIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIxMyIgeT0iOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE0IiB5PSI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iMTUiIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIxNiIgeT0iOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0icmdiYSgxNDAsMTYwLDE5MiwwLjkpIi8+PHJlY3QgeD0iNyIgeT0iMTAiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSI4IiB5PSIxMCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE3IiB5PSIxMCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0icmdiYSgxNDAsMTYwLDE5MiwwLjkpIi8+PHJlY3QgeD0iMTgiIHk9IjEwIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSJyZ2JhKDE0MCwxNjAsMTkyLDAuOSkiLz48cmVjdCB4PSI2IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI2IxNTAyZiIvPjxyZWN0IHg9IjE5IiB5PSIxMSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjUiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjYjE1MDJmIi8+PHJlY3QgeD0iMjAiIHk9IjEyIiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNDUxYzFlIi8+PHJlY3QgeD0iNSIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNiMTUwMmYiLz48cmVjdCB4PSIyMCIgeT0iMTMiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSI1IiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjIwIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjUiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNDUxYzFlIi8+PHJlY3QgeD0iMjAiIHk9IjE1IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNDUxYzFlIi8+PHJlY3QgeD0iNSIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIyMCIgeT0iMTYiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSI2IiB5PSIxNyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE5IiB5PSIxNyIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjciIHk9IjE4IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjNDUxYzFlIi8+PHJlY3QgeD0iOCIgeT0iMTgiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIxNyIgeT0iMTgiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSIxOCIgeT0iMTgiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiM0NTFjMWUiLz48cmVjdCB4PSI5IiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjEwIiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjExIiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjEyIiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjEzIiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE0IiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE1IiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjE2IiB5PSIxOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjIxIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjIyIiB5PSIxNCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iIzQ1MWMxZSIvPjxyZWN0IHg9IjciIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNDOThBMkIiLz48cmVjdCB4PSI4IiB5PSI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSIjRjdDRTVCIi8+PHJlY3QgeD0iNyIgeT0iOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI0ZGRTlBNiIvPjxyZWN0IHg9IjkiIHk9IjgiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNGRkU5QTYiLz48cmVjdCB4PSIxMSIgeT0iOCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0iI0ZGRTlBNiIvPjxyZWN0IHg9IjkiIHk9IjciIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9IiNGRkU5QTYiLz48cmVjdCB4PSIxNyIgeT0iOSIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0icmdiYSgxNDAsMTYwLDE5MiwwLjkpIi8+PHJlY3QgeD0iMTgiIHk9IjkiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9InJnYmEoMTQwLDE2MCwxOTIsMC45KSIvPjxyZWN0IHg9IjE5IiB5PSI5IiB3aWR0aD0iMSIgaGVpZ2h0PSIxIiBmaWxsPSJyZ2JhKDE0MCwxNjAsMTkyLDAuOSkiLz48cmVjdCB4PSIxOSIgeT0iMTAiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiIGZpbGw9InJnYmEoMTQwLDE2MCwxOTIsMC45KSIvPjxyZWN0IHg9IjIwIiB5PSIxMCIgd2lkdGg9IjEiIGhlaWdodD0iMSIgZmlsbD0icmdiYSgxNDAsMTYwLDE5MiwwLjkpIi8+PC9zdmc+Cg==";
+const SVG_SWARM = `<span class="flex shrink-0" style="width:16px;height:16px;" aria-hidden="true"><img src="${SWARM_BOARD_ICON_URI}" alt="" class="w-full h-full rounded-sm object-contain" style="image-rendering:pixelated;" /></span>`;
+
+const SWARM_TAB_ORDER = ["overview", "board", "members", "graph"];
+const SWARM_CARD_BG_50 = "background:color-mix(in srgb,var(--card,var(--background,#1f2328)) 50%,transparent);";
+const SWARM_CARD_BG_60 = "background:color-mix(in srgb,var(--card,var(--background,#1f2328)) 60%,transparent);";
+const SWARM_CARD_BG_70 = "background:color-mix(in srgb,var(--card,var(--background,#1f2328)) 70%,transparent);";
+const SWARM_BORDER_70 = "border-color:color-mix(in srgb,var(--border,#30363d) 70%,transparent);";
+
+function resolveApiBase(overrideBase) {
+  if (typeof overrideBase === "string" && overrideBase.length > 0) {
+    return overrideBase.replace(/\/+$/, "");
+  }
+  const winBase = typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string"
+    ? window.__CSG_API_BASE__.trim()
+    : "";
+  if (winBase) return winBase.replace(/\/+$/, "");
+  const host = typeof location !== "undefined" && typeof location.hostname === "string"
+    ? location.hostname
+    : "";
+  return host === "cantseegravity.int.eli.gift" ? "https://cantseegravity.env.int.eli.gift" : "";
+}
 
 function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -28,35 +49,69 @@ function isValidSwarmPayload(data) {
 }
 
 function normalizeMemberState(m) {
-  const wake = String(m?.wake_mode || m?.state || "").toLowerCase();
+  const wake = String(m?.wake_mode || m?.state || m?.status || "").toLowerCase();
   const phase = String(m?.phase || m?.desired_state || "").toLowerCase();
   if (phase === "killed" || wake === "killed") return "killed";
   if (phase === "stopped" || wake === "stopped") return "stopped";
-  if (wake === "working" || wake === "running" || phase === "working") return "working";
+  if (wake === "working" || wake === "running" || phase === "working" || m?.running === true) return "working";
   if (wake === "waiting" || wake === "parked" || phase === "running") return "waiting";
   return "waiting";
 }
 
 function extractMembersArray(data) {
-  const raw = data?.members?.members || data?.members || {};
-  if (Array.isArray(raw)) {
-    return raw.map((m) => ({
-      name: String(m.name || m.id || "worker"),
-      state: normalizeMemberState(m),
-      model: String(m.applied_model || m.desired_model || m.model || ""),
-      role: String(m.role || "worker"),
-      conversationId: String(m.conversation_id || m.conversationId || ""),
-      lastPostSeq: m.last_post_seq ?? m.lastPostSeq ?? null
-    }));
+  let raw = [];
+  if (Array.isArray(data?.members)) {
+    raw = data.members;
+  } else if (Array.isArray(data?.members?.members)) {
+    raw = data.members.members;
+  } else if (data?.members?.members && typeof data.members.members === "object") {
+    raw = data.members.members;
+  } else if (Array.isArray(data?.members?.roster)) {
+    raw = data.members.roster;
+  } else if (data?.members?.roster && typeof data.members.roster === "object") {
+    raw = data.members.roster;
+  } else if (data?.members && typeof data.members === "object") {
+    raw = data.members;
+  } else if (Array.isArray(data?.swarm?.members)) {
+    raw = data.swarm.members;
+  } else if (data?.swarm?.members && typeof data.swarm.members === "object") {
+    raw = data.swarm.members;
   }
-  return Object.entries(raw).map(([name, m]) => ({
-    name,
+  const mapEntry = (name, m) => ({
+    name: String(name || m?.name || m?.id || "worker"),
     state: normalizeMemberState(m),
     model: String(m?.applied_model || m?.desired_model || m?.model || ""),
     role: String(m?.role || "worker"),
     conversationId: String(m?.conversation_id || m?.conversationId || ""),
     lastPostSeq: m?.last_post_seq ?? m?.lastPostSeq ?? null
-  }));
+  });
+  if (Array.isArray(raw)) {
+    return raw
+      .filter((m) => m && typeof m === "object")
+      .map((m) => mapEntry(m.name || m.id || "worker", m));
+  }
+  return Object.entries(raw)
+    .filter(([, m]) => m && typeof m === "object" && !Array.isArray(m))
+    .map(([name, m]) => mapEntry(name, m));
+}
+
+function resolveRunningCount(data, members) {
+  const workingLen = members.filter((m) => m.state === "working").length;
+  const rawCount = data?.running_count;
+  if (rawCount !== undefined && rawCount !== null && rawCount !== "") {
+    const n = Number(rawCount);
+    if (Number.isFinite(n) && n >= 0) return Math.max(workingLen, Math.floor(n));
+  }
+  return workingLen;
+}
+
+function resolveMembersCount(data, members) {
+  const rawCount = data?.members_count;
+  if (rawCount !== undefined && rawCount !== null && rawCount !== "") {
+    const n = Number(rawCount);
+    if (Number.isFinite(n) && n >= 0) return Math.max(members.length, Math.floor(n));
+  }
+  return members.length;
 }
 
 function latestBoardByAgent(board) {
@@ -91,10 +146,11 @@ function renderOverviewTab({ data, members, board, showAllRunning }) {
 
   const running = members.filter((m) => m.state === "working");
   const waiting = members.filter((m) => m.state === "waiting");
+  const runningCount = resolveRunningCount(data, members);
   const visibleRunning = showAllRunning ? running : running.slice(0, 5);
   const moreCount = Math.max(0, running.length - visibleRunning.length);
 
-  const totalTasks = Math.max(Object.keys(tasksMap).length, members.length);
+  const totalTasks = Math.max(Object.keys(tasksMap).length, members.length, runningCount);
   const doneCount = members.filter((m) => {
     const last = latestMap.get(m.name);
     return m.state === "killed" || (last && String(last.text || "").includes("[done]"));
@@ -114,7 +170,7 @@ function renderOverviewTab({ data, members, board, showAllRunning }) {
           const isReview = last && /review|verify|audit/i.test(String(last.text || ""));
           const badge = isReview ? "In review" : "Running";
           return (
-            `<button type="button" data-swarm-member-cid="${escapeHtml(m.conversationId)}" data-swarm-member-name="${escapeHtml(m.name)}" class="w-full text-left flex flex-col gap-1 rounded-lg border border-border/70 bg-card/60 hover:bg-secondary/60 px-2.5 py-2 cursor-pointer transition-colors">` +
+            `<button type="button" data-swarm-member-cid="${escapeHtml(m.conversationId)}" data-swarm-member-name="${escapeHtml(m.name)}" class="w-full text-left flex flex-col gap-1 rounded-lg border border-border hover:bg-secondary/60 px-2.5 py-2 cursor-pointer transition-colors" style="${SWARM_BORDER_70}${SWARM_CARD_BG_60}">` +
             '<div class="flex items-center gap-1.5 min-w-0">' +
             '<span class="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0"></span>' +
             renderMiniSpinner() +
@@ -135,25 +191,25 @@ function renderOverviewTab({ data, members, board, showAllRunning }) {
     : "";
 
   return (
-    '<div class="flex flex-col gap-3 p-3 overflow-y-auto flex-1 min-h-0" data-swarm-tab-panel="overview">' +
-    '<div class="rounded-lg border border-border bg-card/70 p-2.5 flex flex-col gap-1" data-swarm-goal="true">' +
+    '<div class="flex flex-col gap-3 p-3 overflow-y-auto flex-1 min-h-0" role="tabpanel" aria-labelledby="swarm-tab-overview" data-swarm-tab-panel="overview">' +
+    `<div class="rounded-lg border border-border p-2.5 flex flex-col gap-1" style="${SWARM_CARD_BG_70}" data-swarm-goal="true">` +
     '<span class="text-[10px] font-semibold tracking-wider uppercase text-muted-foreground">GOAL</span>' +
     `<div class="text-sm font-medium text-foreground">${escapeHtml(goalTitle)}</div>` +
     (goalLine ? `<div class="text-xs text-muted-foreground">${escapeHtml(goalLine)}</div>` : "") +
     "</div>" +
     '<div class="flex flex-col gap-1.5">' +
-    `<div class="flex items-center justify-between px-0.5"><span class="text-xs font-medium text-secondary-foreground">Running ${running.length}</span><span class="text-[11px] text-muted-foreground">${waiting.length} waiting</span></div>` +
+    `<div class="flex items-center justify-between px-0.5"><span class="text-xs font-medium text-secondary-foreground">Running ${runningCount}</span><span class="text-[11px] text-muted-foreground">${waiting.length} waiting</span></div>` +
     `<div class="flex flex-col gap-1.5">${runningRows}</div>` +
     moreBtn +
     "</div>" +
-    '<div class="rounded-lg border border-border bg-card/50 px-2.5 py-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">' +
-    `<span class="truncate">${doneCount} of ${totalTasks} tasks done - ${inReviewCount} in review - ${running.length + waiting.length} threads open</span>` +
+    `<div class="rounded-lg border border-border px-2.5 py-2 flex items-center justify-between gap-2 text-xs text-muted-foreground" style="${SWARM_CARD_BG_50}">` +
+    `<span class="truncate">${doneCount} of ${totalTasks} tasks done - ${inReviewCount} in review - ${runningCount + waiting.length} threads open</span>` +
     SVG_CHEVRON +
     "</div>" +
     '<div class="flex flex-col gap-1.5 pt-1" data-swarm-progress="true">' +
     '<div class="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">' +
     `<span>PROGRESS (${pct}%)</span>` +
-    '<button type="button" data-swarm-compare="true" class="text-[11px] normal-case tracking-normal text-secondary-foreground hover:text-foreground cursor-pointer bg-transparent border-0 p-0">Compare with now</button>' +
+    '<button type="button" data-swarm-compare="true" class="text-[11px] normal-case text-secondary-foreground hover:text-foreground cursor-pointer bg-transparent border-0 p-0" style="letter-spacing:normal;">Compare with now</button>' +
     "</div>" +
     `<div class="h-1.5 w-full rounded-full bg-border overflow-hidden"><div class="h-full bg-primary rounded-full transition-all" style="width:${pct}%;"></div></div>` +
     "</div></div>"
@@ -174,7 +230,7 @@ function renderBoardRowsHtml({ board, filter }) {
     ? [...filtered]
         .reverse()
         .map((m) => (
-          '<div class="rounded-lg border border-border/60 bg-card/50 p-2 flex flex-col gap-1" data-swarm-board-seq="' + escapeHtml(m.seq) + '">' +
+          `<div class="rounded-lg border border-border/60 p-2 flex flex-col gap-1" style="${SWARM_CARD_BG_50}" data-swarm-board-seq="` + escapeHtml(m.seq) + '">' +
           '<div class="flex items-center gap-1.5 text-[11px]">' +
           `<span class="font-mono text-muted-foreground">#${escapeHtml(m.seq)}</span>` +
           `<span class="font-mono font-medium text-foreground">@${escapeHtml(m.agent)}</span>` +
@@ -189,8 +245,8 @@ function renderBoardRowsHtml({ board, filter }) {
 
 function renderBoardTab({ board, filter }) {
   return (
-    '<div class="flex flex-col gap-2 p-3 overflow-y-auto flex-1 min-h-0" data-swarm-tab-panel="board">' +
-    `<input type="search" data-swarm-board-filter="true" value="${escapeHtml(filter)}" placeholder="Filter board messages..." class="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary" />` +
+    '<div class="flex flex-col gap-2 p-3 overflow-y-auto flex-1 min-h-0" role="tabpanel" aria-labelledby="swarm-tab-board" data-swarm-tab-panel="board">' +
+    `<input type="search" aria-label="Filter board messages" data-swarm-board-filter="true" value="${escapeHtml(filter)}" placeholder="Filter board messages..." class="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary" />` +
     `<div class="flex flex-col gap-1.5" data-swarm-board-list="true">${renderBoardRowsHtml({ board, filter })}</div>` +
     "</div>"
   );
@@ -213,7 +269,7 @@ function renderMembersTab({ members, board }) {
             `<button type="button" data-swarm-member-cid="${escapeHtml(m.conversationId)}" data-swarm-member-name="${escapeHtml(m.name)}" class="w-full text-left flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-secondary/70 cursor-pointer bg-transparent border-0 transition-colors">` +
             `<span class="w-2 h-2 rounded-full shrink-0 ${dots[g]}"></span>` +
             `<span class="text-xs font-mono text-foreground truncate flex-1">@${escapeHtml(m.name)}</span>` +
-            (m.model ? `<span class="text-[10px] text-muted-foreground truncate max-w-[110px]">${escapeHtml(m.model)}</span>` : "") +
+            (m.model ? `<span class="text-[10px] text-muted-foreground truncate" style="max-width:110px;">${escapeHtml(m.model)}</span>` : "") +
             (seq !== "" ? `<span class="text-[10px] font-mono text-muted-foreground shrink-0">#${escapeHtml(seq)}</span>` : "") +
             "</button>"
           );
@@ -230,14 +286,16 @@ function renderMembersTab({ members, board }) {
     .join("");
 
   return (
-    '<div class="flex flex-col gap-3 p-3 overflow-y-auto flex-1 min-h-0" data-swarm-tab-panel="members">' +
+    '<div class="flex flex-col gap-3 p-3 overflow-y-auto flex-1 min-h-0" role="tabpanel" aria-labelledby="swarm-tab-members" data-swarm-tab-panel="members">' +
     (sections || '<div class="px-2 py-4 text-xs text-muted-foreground text-center">No swarm members</div>') +
     "</div>"
   );
 }
 
 function renderGraphTab({ members }) {
-  const active = members.filter((m) => m.state === "working" || m.state === "waiting").slice(0, 14);
+  const allActive = members.filter((m) => m.state === "working" || m.state === "waiting");
+  const active = allActive.slice(0, 14);
+  const overflow = Math.max(0, allActive.length - active.length);
   const cx = 180;
   const cy = 130;
   const rx = 128;
@@ -250,24 +308,28 @@ function renderGraphTab({ members }) {
     const x = Math.round(cx + rx * Math.cos(angle));
     const y = Math.round(cy + ry * Math.sin(angle));
     const fill = m.state === "working" ? "#22c55e" : "#2F71E3";
+    const tooltip = `${m.name} (${m.state}${m.model ? ", " + m.model : ""})`;
+    const clickable = Boolean(m.conversationId);
     edges.push(`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.2" />`);
     nodes.push(
-      `<g data-swarm-graph-node="${escapeHtml(m.name)}">` +
+      `<g data-swarm-graph-node="${escapeHtml(m.name)}" data-swarm-member-cid="${escapeHtml(m.conversationId)}" data-swarm-member-name="${escapeHtml(m.name)}"${clickable ? ' role="button" tabindex="0" style="cursor:pointer;"' : ""}>` +
+      `<title>${escapeHtml(tooltip)}</title>` +
       `<circle cx="${x}" cy="${y}" r="6" fill="${fill}" />` +
       `<text x="${x}" y="${y + 15}" text-anchor="middle" fill="currentColor" font-size="9" opacity="0.85">${escapeHtml(m.name.slice(0, 12))}</text>` +
       "</g>"
     );
   });
 
+  const overflowNote = overflow > 0 ? ` (+${overflow} more not shown)` : "";
   return (
-    '<div class="flex flex-col gap-2 p-3 overflow-y-auto flex-1 min-h-0 items-center" data-swarm-tab-panel="graph">' +
+    '<div class="flex flex-col gap-2 p-3 overflow-y-auto flex-1 min-h-0 items-center" role="tabpanel" aria-labelledby="swarm-tab-graph" data-swarm-tab-panel="graph">' +
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 260" class="w-full max-w-[360px] h-auto text-foreground">' +
     edges.join("") +
     `<circle cx="${cx}" cy="${cy}" r="11" fill="#e23a3a" />` +
     `<text x="${cx}" y="${cy + 22}" text-anchor="middle" fill="currentColor" font-size="10" font-weight="600">coordinator</text>` +
     nodes.join("") +
     "</svg>" +
-    `<div class="text-[11px] text-muted-foreground">${active.length} active/waiting workers connected to coordinator</div>` +
+    `<div class="text-[11px] text-muted-foreground">${allActive.length} active/waiting workers connected to coordinator${overflowNote}</div>` +
     "</div>"
   );
 }
@@ -295,22 +357,22 @@ export function renderSwarmPanelHtml({
   }
 
   const members = extractMembersArray(data);
+  const membersCount = resolveMembersCount(data, members);
   const board = Array.isArray(data.board) ? data.board : [];
   const boardTotal = Number(data.board_total ?? board.length);
   const title = data?.members?.title || data?.plan?.goal?.title || "Swarm";
-  const isLive = data.active !== false;
 
   const tabs = [
     { id: "overview", label: "Overview" },
     { id: "board", label: `Board ${boardTotal}` },
-    { id: "members", label: `Members ${members.length}` },
+    { id: "members", label: `Members ${membersCount}` },
     { id: "graph", label: "Graph" }
   ];
 
   const tabBtns = tabs
     .map((t) => {
       const on = activeTab === t.id;
-      return `<button type="button" data-swarm-tab="${t.id}" aria-selected="${on ? "true" : "false"}" class="px-2.5 py-1.5 text-xs font-medium border-b-2 transition-colors cursor-pointer bg-transparent ${on ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}">${escapeHtml(t.label)}</button>`;
+      return `<button type="button" role="tab" data-swarm-tab="${t.id}" aria-selected="${on ? "true" : "false"}" aria-controls="swarm-tabpanel-${t.id}" tabindex="${on ? "0" : "-1"}" class="px-2.5 py-1.5 text-xs font-medium border-b-2 transition-colors cursor-pointer bg-transparent ${on ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}">${escapeHtml(t.label)}</button>`;
     })
     .join("");
 
@@ -325,7 +387,6 @@ export function renderSwarmPanelHtml({
     '<div class="flex items-center gap-2 px-3 py-2 border-b border-border shrink-0" data-swarm-header="true">' +
     SVG_SWARM +
     `<span class="text-sm font-medium text-foreground truncate flex-1" data-swarm-title="true" title="${escapeHtml(title)}">${escapeHtml(title)}</span>` +
-    `<span class="inline-flex items-center gap-1 text-[11px] shrink-0 ${isLive ? "text-green-500" : "text-muted-foreground"}" data-swarm-live="true"><span class="w-1.5 h-1.5 rounded-full ${isLive ? "bg-green-500" : "bg-muted-foreground"}"></span>${isLive ? "Live" : "Idle"}</span>` +
     "</div>" +
     `<div class="flex items-center gap-1 px-2 border-b border-border shrink-0 overflow-x-auto" role="tablist" data-swarm-tablist="true">${tabBtns}</div>` +
     `<div class="flex flex-col flex-1 min-h-0 overflow-hidden" data-swarm-body="true">${body}</div>` +
@@ -340,7 +401,7 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
   const prev = hostHandles.get(hostEl);
   if (prev && typeof prev.destroy === "function") prev.destroy();
 
-  const remoteBase = options.remoteBase || "https://cantseegravity.env.int.eli.gift";
+  const remoteBase = resolveApiBase(options.remoteBase);
   const boardLimit = Number(options.boardLimit || 50);
   const fetchImpl = typeof options.fetchFn === "function"
     ? options.fetchFn
@@ -395,25 +456,52 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
       });
     }
     for (const row of scopeEl.querySelectorAll("[data-swarm-member-cid]")) {
-      row.addEventListener("click", () => {
+      const openMember = () => {
         const cid = row.getAttribute("data-swarm-member-cid") || "";
         const name = row.getAttribute("data-swarm-member-name") || "";
         if (!cid) return;
         if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
           window.dispatchEvent(new CustomEvent("csg:open-conversation", {
-            detail: { id: cid, conversation_id: cid, title: `Swarm Worker (${name})` }
+            detail: { id: cid, conversation_id: cid, conversationId: cid, title: `Swarm Worker (${name})` }
           }));
         }
-      });
+      };
+      row.addEventListener("click", openMember);
+      if (row.getAttribute("role") === "button") {
+        row.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            openMember();
+          }
+        });
+      }
     }
   };
 
   const bindShellControls = () => {
     if (typeof hostEl.querySelectorAll !== "function") return;
-    for (const btn of hostEl.querySelectorAll("[data-swarm-tab]")) {
+    const tabBtns = Array.from(hostEl.querySelectorAll("[data-swarm-tab]"));
+    for (const btn of tabBtns) {
       btn.addEventListener("click", () => {
         state.activeTab = btn.getAttribute("data-swarm-tab") || "overview";
         paint();
+      });
+      btn.addEventListener("keydown", (ev) => {
+        const curId = btn.getAttribute("data-swarm-tab") || "overview";
+        const idx = SWARM_TAB_ORDER.indexOf(curId);
+        if (idx < 0) return;
+        let nextIdx = -1;
+        if (ev.key === "ArrowRight") nextIdx = (idx + 1) % SWARM_TAB_ORDER.length;
+        else if (ev.key === "ArrowLeft") nextIdx = (idx - 1 + SWARM_TAB_ORDER.length) % SWARM_TAB_ORDER.length;
+        else if (ev.key === "Home") nextIdx = 0;
+        else if (ev.key === "End") nextIdx = SWARM_TAB_ORDER.length - 1;
+        else return;
+        ev.preventDefault();
+        const nextId = SWARM_TAB_ORDER[nextIdx];
+        state.activeTab = nextId;
+        paint();
+        const target = hostEl.querySelector?.(`[data-swarm-tab="${nextId}"]`);
+        if (target && typeof target.focus === "function") target.focus();
       });
     }
   };
@@ -447,6 +535,7 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
     }
 
     const members = extractMembersArray(state.data);
+    const membersCount = resolveMembersCount(state.data, members);
     const board = Array.isArray(state.data.board) ? state.data.board : [];
     const boardTotal = Number(state.data.board_total ?? board.length);
     const title = state.data?.members?.title || state.data?.plan?.goal?.title || "Swarm";
@@ -476,7 +565,7 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
     const labels = {
       overview: "Overview",
       board: `Board ${boardTotal}`,
-      members: `Members ${members.length}`,
+      members: `Members ${membersCount}`,
       graph: "Graph"
     };
     for (const btn of hostEl.querySelectorAll("[data-swarm-tab]")) {
@@ -484,6 +573,7 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
       const on = state.activeTab === id;
       if (labels[id]) btn.textContent = labels[id];
       btn.setAttribute("aria-selected", on ? "true" : "false");
+      btn.setAttribute("tabindex", on ? "0" : "-1");
       btn.className = `px-2.5 py-1.5 text-xs font-medium border-b-2 transition-colors cursor-pointer bg-transparent ${on ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`;
     }
 
@@ -512,6 +602,7 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
       bindBodyActions(bodyHost);
     } else if (state.activeTab === "graph") {
       bodyHost.innerHTML = renderGraphTab({ members });
+      bindBodyActions(bodyHost);
     } else {
       bodyHost.innerHTML = renderOverviewTab({ data: state.data, members, board, showAllRunning: state.showAllRunning });
       bindBodyActions(bodyHost);

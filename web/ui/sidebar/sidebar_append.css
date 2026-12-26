@@ -193,10 +193,13 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
   z-index: 1;
 }
 
-/* Cap Projects list height so Conversations (+) always stays visible above footer */
-#csg-projects-list {
-  max-height: 46vh;
-  overflow-y: auto;
+/* Projects and Conversations share one unified vertical scroll container (#conversation-list-sidebar) */
+#csg-projects-list,
+[data-testid="sidebar-projects-rows"] {
+  overflow: visible !important;
+  max-height: none !important;
+  height: auto !important;
+  flex: 0 0 auto !important;
 }
 
 /* Active state for selected sidebar row (base row/hover/actions/status come verbatim from compiled_tailwind.css + live.css:4084-4115) */
@@ -471,7 +474,7 @@ body[data-aux-open="true"] .csg-aux-panel {
   position: absolute;
   bottom: 76px;
   left: 8px;
-  z-index: 8000;
+  z-index: 2147482000;
   min-width: 248px;
   max-width: 290px;
   padding: 6px;

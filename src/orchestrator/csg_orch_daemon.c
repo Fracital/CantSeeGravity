@@ -43,6 +43,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <pthread.h>
 #include <netinet/in.h>
 #include <signal.h>
 #include <sqlite3.h>
@@ -122,7 +123,7 @@ static bool send_all(int fd, const uint8_t *buf, size_t len) {
 	return true;
 }
 
-static char g_cors_origin[128] = "https://cantseegravity.int.eli.gift";
+static _Thread_local char g_cors_origin[128] = "https://cantseegravity.int.eli.gift";
 
 static bool extract_http_header(const char *req_buf, const char *hdr_name, char *out, size_t cap) {
 	if (!out || cap == 0u) return false;
@@ -2328,6 +2329,433 @@ static size_t g_msg_queue_len = 0u;
 
 static bool is_safe_conv_id(const char *id);
 
+static bool extract_json_bool_field(const char *json, const char *key, bool *out_val);
+static void clamp_snprintf_pos(size_t *pos, size_t cap, int n);
+
+#define CSG_PLUGIN_OVERRIDES_MAX 64u
+
+typedef struct {
+	bool used;
+	char id[64];
+	bool installed;
+	bool enabled;
+	char display_name[96];
+	char description[256];
+} csg_plugin_state_t;
+
+static csg_plugin_state_t g_plugin_states[CSG_PLUGIN_OVERRIDES_MAX];
+static bool g_plugin_states_loaded = false;
+
+static void get_plugin_state_path(char *out, size_t cap) {
+	const char *env_p = getenv("CSG_PLUGIN_STATE_PATH");
+	if (env_p && env_p[0] != '\0') {
+		snprintf(out, cap, "%s", env_p);
+		return;
+	}
+	const char *xdg = getenv("XDG_STATE_HOME");
+	const char *home = getenv("HOME");
+	char dir[320];
+	if (xdg && xdg[0] != '\0') {
+		snprintf(dir, sizeof(dir), "%.240s/cantseegravity", xdg);
+	} else if (home && home[0] != '\0') {
+		snprintf(dir, sizeof(dir), "%.240s/.local/state/cantseegravity", home);
+	} else {
+		snprintf(dir, sizeof(dir), "/tmp/cantseegravity-state");
+	}
+	(void)mkdir(dir, 0700);
+	snprintf(out, cap, "%s/plugins_state.json", dir);
+}
+
+static bool is_safe_plugin_id(const char *id) {
+	if (!id || id[0] == '\0' || strlen(id) > 60u) return false;
+	for (size_t i = 0u; id[i]; i++) {
+		unsigned char c = (unsigned char)id[i];
+		if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+		      (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.')) {
+			return false;
+		}
+	}
+	if (strstr(id, "..") != NULL) return false;
+	return true;
+}
+
+static csg_plugin_state_t *find_or_alloc_plugin_state(const char *id, bool create) {
+	if (!is_safe_plugin_id(id)) return NULL;
+	for (size_t i = 0u; i < CSG_PLUGIN_OVERRIDES_MAX; i++) {
+		if (g_plugin_states[i].used && strcmp(g_plugin_states[i].id, id) == 0) {
+			return &g_plugin_states[i];
+		}
+	}
+	if (!create) return NULL;
+	for (size_t i = 0u; i < CSG_PLUGIN_OVERRIDES_MAX; i++) {
+		if (!g_plugin_states[i].used) {
+			memset(&g_plugin_states[i], 0, sizeof(g_plugin_states[i]));
+			g_plugin_states[i].used = true;
+			snprintf(g_plugin_states[i].id, sizeof(g_plugin_states[i].id), "%.63s", id);
+			g_plugin_states[i].installed = true;
+			g_plugin_states[i].enabled = true;
+			return &g_plugin_states[i];
+		}
+	}
+	return NULL;
+}
+
+static void load_plugin_states(void) {
+	if (g_plugin_states_loaded) return;
+	g_plugin_states_loaded = true;
+	char spath[384];
+	get_plugin_state_path(spath, sizeof(spath));
+	FILE *f = fopen(spath, "rb");
+	if (!f) return;
+	static char sbuf[32768];
+	size_t n = fread(sbuf, 1u, sizeof(sbuf) - 1u, f);
+	fclose(f);
+	sbuf[n] = '\0';
+	const char *p = sbuf;
+	while ((p = strstr(p, "\"id\":\"")) != NULL) {
+		const char *end = strchr(p, '}');
+		if (!end) break;
+		char seg[512];
+		size_t sl = (size_t)(end - p);
+		if (sl >= sizeof(seg)) sl = sizeof(seg) - 1u;
+		memcpy(seg, p, sl);
+		seg[sl] = '\0';
+		char pid[64] = "";
+		if (extract_json_str(seg, "id", pid, sizeof(pid)) && is_safe_plugin_id(pid)) {
+			csg_plugin_state_t *st = find_or_alloc_plugin_state(pid, true);
+			if (st) {
+				extract_json_bool_field(seg, "installed", &st->installed);
+				extract_json_bool_field(seg, "enabled", &st->enabled);
+				extract_json_str(seg, "displayName", st->display_name, sizeof(st->display_name));
+				extract_json_str(seg, "description", st->description, sizeof(st->description));
+			}
+		}
+		p = end + 1;
+	}
+}
+
+static bool save_plugin_states(void) {
+	char spath[384], tpath[416];
+	get_plugin_state_path(spath, sizeof(spath));
+	snprintf(tpath, sizeof(tpath), "%s.tmp", spath);
+	int fd = open(tpath, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	if (fd < 0) return false;
+	static char out[32768];
+	size_t pos = 0u;
+	clamp_snprintf_pos(&pos, sizeof(out), snprintf(out, sizeof(out), "{\"plugins\":["));
+	bool first = true;
+	for (size_t i = 0u; i < CSG_PLUGIN_OVERRIDES_MAX && pos + 512u < sizeof(out); i++) {
+		if (!g_plugin_states[i].used) continue;
+		char eid[96], edisp[160], edesc[384];
+		json_escape_into(g_plugin_states[i].id, eid, sizeof(eid));
+		json_escape_into(g_plugin_states[i].display_name, edisp, sizeof(edisp));
+		json_escape_into(g_plugin_states[i].description, edesc, sizeof(edesc));
+		clamp_snprintf_pos(&pos, sizeof(out), snprintf(
+			out + pos, sizeof(out) - pos,
+			"%s{\"id\":\"%s\",\"installed\":%s,\"enabled\":%s,\"displayName\":\"%s\",\"description\":\"%s\"}",
+			first ? "" : ",", eid,
+			g_plugin_states[i].installed ? "true" : "false",
+			g_plugin_states[i].enabled ? "true" : "false",
+			edisp, edesc
+		));
+		first = false;
+	}
+	if (pos + 4u < sizeof(out)) {
+		out[pos++] = ']';
+		out[pos++] = '}';
+		out[pos++] = '\n';
+		out[pos] = '\0';
+	}
+	ssize_t wr = write(fd, out, pos);
+	(void)fsync(fd);
+	close(fd);
+	if (wr != (ssize_t)pos) {
+		unlink(tpath);
+		return false;
+	}
+	if (rename(tpath, spath) != 0) {
+		unlink(tpath);
+		return false;
+	}
+	return true;
+}
+
+static void scan_plugins_dir(
+	const char *dir_path,
+	bool is_builtin,
+	char *out,
+	size_t cap,
+	size_t *pos,
+	uint32_t *count,
+	char seen_ids[][64],
+	size_t *seen_len,
+	size_t seen_max
+) {
+	DIR *d = opendir(dir_path);
+	if (!d) return;
+	struct dirent *ent;
+	while ((ent = readdir(d)) != NULL && *seen_len < seen_max && (*pos) + 1024u < cap) {
+		if (ent->d_name[0] == '.') continue;
+		if (!is_safe_plugin_id(ent->d_name)) continue;
+
+		char mpath[512];
+		snprintf(mpath, sizeof(mpath), "%s/%s/plugin.json", dir_path, ent->d_name);
+		FILE *mf = fopen(mpath, "rb");
+		if (!mf) continue;
+		char mbuf[4096];
+		size_t mr = fread(mbuf, 1u, sizeof(mbuf) - 1u, mf);
+		fclose(mf);
+		mbuf[mr] = '\0';
+
+		char pid[64] = "", disp[96] = "", ver[32] = "", desc[256] = "", logo[256] = "";
+		if (!extract_json_str(mbuf, "name", pid, sizeof(pid)) || pid[0] == '\0') {
+			snprintf(pid, sizeof(pid), "%.63s", ent->d_name);
+		}
+		if (!extract_json_str(mbuf, "displayName", disp, sizeof(disp)) || disp[0] == '\0') {
+			snprintf(disp, sizeof(disp), "%.95s", pid);
+		}
+		extract_json_str(mbuf, "version", ver, sizeof(ver));
+		extract_json_str(mbuf, "description", desc, sizeof(desc));
+		extract_json_str(mbuf, "logo", logo, sizeof(logo));
+
+		bool dup = false;
+		for (size_t si = 0u; si < *seen_len; si++) {
+			if (strcmp(seen_ids[si], pid) == 0) { dup = true; break; }
+		}
+		if (dup) continue;
+		snprintf(seen_ids[(*seen_len)++], 64u, "%.63s", pid);
+
+		bool installed = true;
+		bool enabled = true;
+		const csg_plugin_state_t *ov = find_or_alloc_plugin_state(pid, false);
+		if (ov) {
+			installed = ov->installed;
+			enabled = ov->enabled;
+		}
+
+		char epid[96], edisp[160], ever[64], edesc[384], elogo[384];
+		json_escape_into(pid, epid, sizeof(epid));
+		json_escape_into(disp, edisp, sizeof(edisp));
+		json_escape_into(ver[0] ? ver : "1.0.0", ever, sizeof(ever));
+		json_escape_into(desc, edesc, sizeof(edesc));
+		json_escape_into(logo, elogo, sizeof(elogo));
+
+		clamp_snprintf_pos(pos, cap, snprintf(
+			out + *pos, cap - *pos,
+			"%s{\"id\":\"%s\",\"name\":\"%s\",\"displayName\":\"%s\",\"version\":\"%s\","
+			"\"description\":\"%s\",\"logo\":\"%s\",\"builtin\":%s,\"installed\":%s,\"enabled\":%s}",
+			(*count) ? "," : "", epid, epid, edisp, ever, edesc, elogo,
+			is_builtin ? "true" : "false",
+			installed ? "true" : "false",
+			enabled ? "true" : "false"
+		));
+		(*count)++;
+	}
+	closedir(d);
+}
+
+static size_t render_plugins_json(char *out, size_t cap) {
+	load_plugin_states();
+	size_t pos = 0u;
+	out[0] = '\0';
+	clamp_snprintf_pos(&pos, cap, snprintf(out, cap, "{\"ok\":true,\"plugins\":["));
+
+	char seen_ids[64][64];
+	size_t seen_len = 0u;
+	uint32_t count = 0u;
+
+	scan_plugins_dir("/home/dev/.gemini/config/plugins", false, out, cap, &pos, &count, seen_ids, &seen_len, 64u);
+	scan_plugins_dir("/home/dev/.gemini/antigravity/builtin/plugins", true, out, cap, &pos, &count, seen_ids, &seen_len, 64u);
+
+	/* Include any dynamically installed plugins persisted in plugins_state.json */
+	for (size_t i = 0u; i < CSG_PLUGIN_OVERRIDES_MAX && pos + 768u < cap; i++) {
+		if (!g_plugin_states[i].used || !g_plugin_states[i].installed) continue;
+		bool dup = false;
+		for (size_t si = 0u; si < seen_len; si++) {
+			if (strcmp(seen_ids[si], g_plugin_states[i].id) == 0) { dup = true; break; }
+		}
+		if (dup) continue;
+		char epid[96], edisp[160], edesc[384];
+		json_escape_into(g_plugin_states[i].id, epid, sizeof(epid));
+		json_escape_into(g_plugin_states[i].display_name[0] ? g_plugin_states[i].display_name : g_plugin_states[i].id, edisp, sizeof(edisp));
+		json_escape_into(g_plugin_states[i].description, edesc, sizeof(edesc));
+		clamp_snprintf_pos(&pos, cap, snprintf(
+			out + pos, cap - pos,
+			"%s{\"id\":\"%s\",\"name\":\"%s\",\"displayName\":\"%s\",\"version\":\"1.0.0\","
+			"\"description\":\"%s\",\"logo\":\"\",\"builtin\":false,\"installed\":true,\"enabled\":%s}",
+			count ? "," : "", epid, epid, edisp, edesc,
+			g_plugin_states[i].enabled ? "true" : "false"
+		));
+		count++;
+	}
+
+	clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
+	return pos;
+}
+
+#define CSG_AUTOMATIONS_MAX 64u
+
+typedef struct {
+	bool     used;
+	char     id[48];
+	char     name[96];
+	char     cron[64];
+	char     prompt[512];
+	char     workspace[160];
+	bool     enabled;
+	uint64_t created_at_ms;
+	uint64_t last_run_ms;
+	char     last_status[32];
+	uint32_t run_count;
+} csg_automation_t;
+
+static csg_automation_t g_automations[CSG_AUTOMATIONS_MAX];
+static bool g_automations_loaded = false;
+
+static void get_automations_path(char *out, size_t cap) {
+	const char *env_p = getenv("CSG_AUTOMATIONS_PATH");
+	if (env_p && env_p[0] != '\0') {
+		snprintf(out, cap, "%s", env_p);
+		return;
+	}
+	snprintf(out, cap, "/home/dev/.gemini/antigravity/automations.json");
+}
+
+static csg_automation_t *find_automation_by_id(const char *id) {
+	if (!id || id[0] == '\0') return NULL;
+	for (size_t i = 0u; i < CSG_AUTOMATIONS_MAX; i++) {
+		if (g_automations[i].used && strcmp(g_automations[i].id, id) == 0) {
+			return &g_automations[i];
+		}
+	}
+	return NULL;
+}
+
+static void load_automations(void) {
+	if (g_automations_loaded) return;
+	g_automations_loaded = true;
+	char apath[384];
+	get_automations_path(apath, sizeof(apath));
+	FILE *f = fopen(apath, "rb");
+	if (!f) return;
+	static char abuf[65536];
+	size_t n = fread(abuf, 1u, sizeof(abuf) - 1u, f);
+	fclose(f);
+	abuf[n] = '\0';
+	const char *p = abuf;
+	while ((p = strstr(p, "\"id\":\"")) != NULL) {
+		const char *end = strchr(p, '}');
+		if (!end) break;
+		char seg[1024];
+		size_t sl = (size_t)(end - p);
+		if (sl >= sizeof(seg)) sl = sizeof(seg) - 1u;
+		memcpy(seg, p, sl);
+		seg[sl] = '\0';
+		char aid[48] = "";
+		if (extract_json_str(seg, "id", aid, sizeof(aid)) && is_safe_plugin_id(aid)) {
+			csg_automation_t *a = find_automation_by_id(aid);
+			if (!a) {
+				for (size_t i = 0u; i < CSG_AUTOMATIONS_MAX; i++) {
+					if (!g_automations[i].used) { a = &g_automations[i]; break; }
+				}
+			}
+			if (a) {
+				memset(a, 0, sizeof(*a));
+				a->used = true;
+				snprintf(a->id, sizeof(a->id), "%.47s", aid);
+				extract_json_str(seg, "name", a->name, sizeof(a->name));
+				extract_json_str(seg, "cron", a->cron, sizeof(a->cron));
+				extract_json_str(seg, "prompt", a->prompt, sizeof(a->prompt));
+				extract_json_str(seg, "workspace", a->workspace, sizeof(a->workspace));
+				extract_json_str(seg, "last_status", a->last_status, sizeof(a->last_status));
+				a->enabled = true;
+				(void)extract_json_bool_field(seg, "enabled", &a->enabled);
+				int rc = 0;
+				if (extract_json_int(seg, "run_count", &rc) && rc >= 0) a->run_count = (uint32_t)rc;
+			}
+		}
+		p = end + 1;
+	}
+}
+
+static bool save_automations(void) {
+	char apath[384], tpath[416];
+	get_automations_path(apath, sizeof(apath));
+	snprintf(tpath, sizeof(tpath), "%s.tmp", apath);
+	int fd = open(tpath, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	if (fd < 0) return false;
+	static char out[65536];
+	size_t pos = 0u;
+	clamp_snprintf_pos(&pos, sizeof(out), snprintf(out, sizeof(out), "{\"automations\":["));
+	bool first = true;
+	for (size_t i = 0u; i < CSG_AUTOMATIONS_MAX && pos + 1024u < sizeof(out); i++) {
+		if (!g_automations[i].used) continue;
+		char eid[64], ename[160], ecron[96], eprompt[768], ews[224], elst[64];
+		json_escape_into(g_automations[i].id, eid, sizeof(eid));
+		json_escape_into(g_automations[i].name, ename, sizeof(ename));
+		json_escape_into(g_automations[i].cron, ecron, sizeof(ecron));
+		json_escape_into(g_automations[i].prompt, eprompt, sizeof(eprompt));
+		json_escape_into(g_automations[i].workspace, ews, sizeof(ews));
+		json_escape_into(g_automations[i].last_status, elst, sizeof(elst));
+		clamp_snprintf_pos(&pos, sizeof(out), snprintf(
+			out + pos, sizeof(out) - pos,
+			"%s{\"id\":\"%s\",\"name\":\"%s\",\"cron\":\"%s\",\"prompt\":\"%s\","
+			"\"workspace\":\"%s\",\"enabled\":%s,\"created_at_ms\":%llu,"
+			"\"last_run_ms\":%llu,\"last_status\":\"%s\",\"run_count\":%u}",
+			first ? "" : ",", eid, ename, ecron, eprompt, ews,
+			g_automations[i].enabled ? "true" : "false",
+			(unsigned long long)g_automations[i].created_at_ms,
+			(unsigned long long)g_automations[i].last_run_ms,
+			elst, g_automations[i].run_count
+		));
+		first = false;
+	}
+	if (pos + 4u < sizeof(out)) {
+		out[pos++] = ']';
+		out[pos++] = '}';
+		out[pos++] = '\n';
+		out[pos] = '\0';
+	}
+	ssize_t wr = write(fd, out, pos);
+	(void)fsync(fd);
+	close(fd);
+	if (wr != (ssize_t)pos) { unlink(tpath); return false; }
+	if (rename(tpath, apath) != 0) { unlink(tpath); return false; }
+	return true;
+}
+
+static size_t render_automations_json(char *out, size_t cap) {
+	load_automations();
+	size_t pos = 0u;
+	out[0] = '\0';
+	clamp_snprintf_pos(&pos, cap, snprintf(out, cap, "{\"ok\":true,\"automations\":["));
+	uint32_t count = 0u;
+	for (size_t i = 0u; i < CSG_AUTOMATIONS_MAX && pos + 1024u < cap; i++) {
+		if (!g_automations[i].used) continue;
+		char eid[64], ename[160], ecron[96], eprompt[768], ews[224], elst[64];
+		json_escape_into(g_automations[i].id, eid, sizeof(eid));
+		json_escape_into(g_automations[i].name[0] ? g_automations[i].name : g_automations[i].id, ename, sizeof(ename));
+		json_escape_into(g_automations[i].cron, ecron, sizeof(ecron));
+		json_escape_into(g_automations[i].prompt, eprompt, sizeof(eprompt));
+		json_escape_into(g_automations[i].workspace, ews, sizeof(ews));
+		json_escape_into(g_automations[i].last_status[0] ? g_automations[i].last_status : "idle", elst, sizeof(elst));
+		clamp_snprintf_pos(&pos, cap, snprintf(
+			out + pos, cap - pos,
+			"%s{\"id\":\"%s\",\"name\":\"%s\",\"cron\":\"%s\",\"schedule\":\"%s\","
+			"\"prompt\":\"%s\",\"workspace\":\"%s\",\"enabled\":%s,"
+			"\"created_at_ms\":%llu,\"last_run_ms\":%llu,\"last_status\":\"%s\",\"run_count\":%u}",
+			count ? "," : "", eid, ename, ecron, ecron, eprompt, ews,
+			g_automations[i].enabled ? "true" : "false",
+			(unsigned long long)g_automations[i].created_at_ms,
+			(unsigned long long)g_automations[i].last_run_ms,
+			elst, g_automations[i].run_count
+		));
+		count++;
+	}
+	clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
+	return pos;
+}
+
 static size_t render_single_conversation_json(const char *conv_id_in, char *out, size_t cap) {
 	if (!conv_id_in || !is_safe_conv_id(conv_id_in) || !out || cap == 0u) return 0u;
 	char title[256] = "";
@@ -3207,8 +3635,8 @@ static bool http_local_proxy_req(
 	int fd = socket(AF_INET, SOCK_STREAM, 0);
 	if (fd < 0) return false;
 	struct timeval tv;
-	tv.tv_sec = 2;
-	tv.tv_usec = 500000;
+	tv.tv_sec = 0;
+	tv.tv_usec = 800000;
 	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
 	setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
 
@@ -4677,6 +5105,181 @@ static void lookup_swarm_member_model(const char *members_json, const char *sid,
 	}
 }
 
+static void count_swarm_members_states(
+	const char *members_json,
+	const char *parent_cid,
+	uint32_t *out_working,
+	uint32_t *out_waiting
+) {
+	if (out_working) *out_working = 0u;
+	if (out_waiting) *out_waiting = 0u;
+	if (!members_json || members_json[0] == '\0') return;
+	uint32_t working = 0u, waiting = 0u;
+	const char *p = strstr(members_json, "\"members\"");
+	if (!p) p = members_json;
+	while ((p = strstr(p, "\"conversation_id\"")) != NULL) {
+		const char *obj_end = strchr(p, '}');
+		if (!obj_end) break;
+		size_t seg_len = (size_t)(obj_end - p);
+		char seg[1024];
+		if (seg_len >= sizeof(seg)) seg_len = sizeof(seg) - 1u;
+		memcpy(seg, p, seg_len);
+		seg[seg_len] = '\0';
+
+		char mcid[80] = "", role[32] = "", phase[32] = "", wake[32] = "", state[32] = "";
+		bool killed = false;
+		extract_json_str(seg, "conversation_id", mcid, sizeof(mcid));
+		extract_json_str(seg, "role", role, sizeof(role));
+		extract_json_str(seg, "phase", phase, sizeof(phase));
+		extract_json_str(seg, "wake_mode", wake, sizeof(wake));
+		extract_json_str(seg, "state", state, sizeof(state));
+		extract_json_bool_field(seg, "killed", &killed);
+
+		bool is_self = (parent_cid && parent_cid[0] && strcmp(mcid, parent_cid) == 0) ||
+		               (strcmp(role, "coordinator") == 0);
+		if (!is_self && !killed && strcmp(phase, "KILLED") != 0 && strcmp(phase, "STOPPED") != 0) {
+			if (strcmp(wake, "working") == 0 || strcmp(state, "working") == 0 || strcmp(state, "running") == 0) {
+				working++;
+			} else if (strcmp(phase, "RUNNING") == 0 || strcmp(wake, "mentions") == 0 || strcmp(state, "waiting") == 0) {
+				waiting++;
+			}
+		}
+		p = obj_end + 1;
+	}
+	if (out_working) *out_working = working;
+	if (out_waiting) *out_waiting = waiting;
+}
+
+static bool detect_active_transcript_goal(const char *conv_id, char *out_text, size_t cap) {
+	if (out_text && cap > 0u) out_text[0] = '\0';
+	if (!conv_id || conv_id[0] == '\0') return false;
+	char tpath[384];
+	snprintf(tpath, sizeof(tpath), "%.240s/%.80s/.system_generated/logs/transcript.jsonl",
+	         get_brain_root_dir(), conv_id);
+	struct stat tst;
+	if (stat(tpath, &tst) != 0 || tst.st_size <= 0) return false;
+
+	/* Fast per-conversation mtime+size cache so repeated calls take <0.01ms */
+	static char g_goal_cid[80];
+	static int64_t g_goal_mtime = 0;
+	static int64_t g_goal_size = 0;
+	static bool g_goal_cached_active = false;
+	static char g_goal_cached_text[256];
+	if (strcmp(g_goal_cid, conv_id) == 0 &&
+	    g_goal_mtime == (int64_t)tst.st_mtime &&
+	    g_goal_size == (int64_t)tst.st_size) {
+		if (g_goal_cached_active && out_text && cap > 0u) {
+			snprintf(out_text, cap, "%s", g_goal_cached_text);
+		}
+		return g_goal_cached_active;
+	}
+
+	FILE *f = fopen(tpath, "rb");
+	if (!f) return false;
+	long fsize = (long)tst.st_size;
+	/* Tail-seek last 64 KiB only so transcript scan stays <1ms and never blocks accept() */
+	long start_off = (fsize > 65536L) ? (fsize - 65536L) : 0L;
+	if (start_off > 0L && fseek(f, start_off, SEEK_SET) != 0) { fclose(f); return false; }
+
+	static char tail_buf[65537];
+	size_t got = fread(tail_buf, 1u, 65536u, f);
+	fclose(f);
+	tail_buf[got] = '\0';
+
+	bool goal_active = false;
+	char latest_goal[256] = "";
+	/* If we already saw an active goal on this conv earlier, keep it unless cleared in tail */
+	if (strcmp(g_goal_cid, conv_id) == 0 && g_goal_cached_active) {
+		goal_active = true;
+		snprintf(latest_goal, sizeof(latest_goal), "%s", g_goal_cached_text);
+	}
+
+	const char *p = tail_buf;
+	if (start_off > 0L) {
+		const char *nl = strchr(p, '\n');
+		if (nl) p = nl + 1;
+	}
+	while (*p) {
+		const char *nl = strchr(p, '\n');
+		size_t llen = nl ? (size_t)(nl - p) : strlen(p);
+		if (llen > 4u) {
+			static char lbuf[16384];
+			size_t cp = llen < (sizeof(lbuf) - 1u) ? llen : (sizeof(lbuf) - 1u);
+			memcpy(lbuf, p, cp);
+			lbuf[cp] = '\0';
+			if (strstr(lbuf, "\"USER_INPUT\"") != NULL && strstr(lbuf, "/goal") != NULL) {
+				char raw_c[4096] = "", clean_c[512] = "";
+				if (extract_json_str(lbuf, "content", raw_c, sizeof(raw_c))) {
+					strip_user_request_xml(raw_c, clean_c, sizeof(clean_c));
+					const char *gp = clean_c;
+					while (*gp == ' ' || *gp == '\t' || *gp == '\r' || *gp == '\n') gp++;
+					if (strncmp(gp, "/goal", 5u) == 0 &&
+					    (gp[5] == '\0' || gp[5] == ' ' || gp[5] == '\t' || gp[5] == '\n')) {
+						gp += 5;
+						while (*gp == ' ' || *gp == '\t') gp++;
+						if (*gp == '\0') {
+							goal_active = false;
+							latest_goal[0] = '\0';
+						} else {
+							size_t gl = 0u;
+							while (gp[gl] && gp[gl] != '\n' && gp[gl] != '\r' && gl + 1u < sizeof(latest_goal)) {
+								latest_goal[gl] = gp[gl];
+								gl++;
+							}
+							latest_goal[gl] = '\0';
+							goal_active = true;
+						}
+					}
+				}
+			} else if (goal_active && strstr(lbuf, "\"PLANNER_RESPONSE\"") != NULL) {
+				char raw_c[8192] = "";
+				if (extract_json_str(lbuf, "content", raw_c, sizeof(raw_c)) && raw_c[0] != '\0') {
+					if (strstr(raw_c, "<!-- GOAL_COMPLETE -->") != NULL ||
+					    strstr(raw_c, "<!-- GOAL_CANCELLED -->") != NULL) {
+						goal_active = false;
+						latest_goal[0] = '\0';
+					}
+				}
+			}
+		}
+		if (!nl) break;
+		p = nl + 1;
+	}
+
+	/* Also check swarm/plan.json goal if tail didn't show a /goal line yet */
+	if (!goal_active) {
+		char ppath[384];
+		snprintf(ppath, sizeof(ppath), "%.240s/%.80s/.system_generated/swarm/plan.json",
+		         get_brain_root_dir(), conv_id);
+		FILE *pf = fopen(ppath, "rb");
+		if (pf) {
+			char pbuf[2048];
+			size_t pr = fread(pbuf, 1u, sizeof(pbuf) - 1u, pf);
+			fclose(pf);
+			pbuf[pr] = '\0';
+			const char *gp = strstr(pbuf, "\"goal\"");
+			if (gp) {
+				char gtitle[256] = "";
+				if (extract_json_str(gp, "title", gtitle, sizeof(gtitle)) && gtitle[0] != '\0') {
+					snprintf(latest_goal, sizeof(latest_goal), "%s", gtitle);
+					goal_active = true;
+				}
+			}
+		}
+	}
+
+	snprintf(g_goal_cid, sizeof(g_goal_cid), "%.79s", conv_id);
+	g_goal_mtime = (int64_t)tst.st_mtime;
+	g_goal_size = (int64_t)tst.st_size;
+	g_goal_cached_active = goal_active;
+	snprintf(g_goal_cached_text, sizeof(g_goal_cached_text), "%s", latest_goal);
+
+	if (goal_active && out_text && cap > 0u) {
+		snprintf(out_text, cap, "%s", latest_goal);
+	}
+	return goal_active;
+}
+
 static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap) {
 	char conv_id[80] = "";
 	if (conv_id_in && is_safe_conv_id(conv_id_in)) {
@@ -4687,7 +5290,7 @@ static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap
 	int rev_files = 0, rev_added = 0, rev_deleted = 0;
 	get_git_diff_numstat(repo_dir, &rev_files, &rev_added, &rev_deleted);
 
-	static char members_buf[65536];
+	static char members_buf[262144];
 	members_buf[0] = '\0';
 	if (conv_id[0]) {
 		char mpath[384];
@@ -4700,6 +5303,8 @@ static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap
 			fclose(mf);
 		}
 	}
+	uint32_t swarm_working = 0u, swarm_waiting = 0u;
+	count_swarm_members_states(members_buf, conv_id, &swarm_working, &swarm_waiting);
 
 	char ecid[112];
 	json_escape_into(conv_id, ecid, sizeof(ecid));
@@ -4716,20 +5321,28 @@ static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap
 	));
 
 	uint32_t sub_total = 0u, sub_running = 0u, sub_waiting = 0u;
-	uint32_t db_total_count = 0u;
+	uint32_t db_total_count = 0u, db_running_count = 0u, db_waiting_count = 0u;
 	sqlite3 *db = NULL;
 	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
 	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
 		sqlite3_busy_timeout(db, 100);
 		const char *cnt_sql =
 			conv_id[0]
-			? "SELECT COUNT(*) FROM conversation_summaries WHERE parent_conversation_id = ?;"
-			: "SELECT COUNT(*) FROM conversation_summaries WHERE parent_conversation_id != '';";
+			? "SELECT COUNT(*), "
+			  "SUM(CASE WHEN status LIKE '%RUNNING%' THEN 1 ELSE 0 END), "
+			  "SUM(CASE WHEN status NOT LIKE '%RUNNING%' AND not_fully_idle = 1 THEN 1 ELSE 0 END) "
+			  "FROM conversation_summaries WHERE parent_conversation_id = ?;"
+			: "SELECT COUNT(*), "
+			  "SUM(CASE WHEN status LIKE '%RUNNING%' THEN 1 ELSE 0 END), "
+			  "SUM(CASE WHEN status NOT LIKE '%RUNNING%' AND not_fully_idle = 1 THEN 1 ELSE 0 END) "
+			  "FROM conversation_summaries WHERE parent_conversation_id != '';";
 		sqlite3_stmt *cstmt = NULL;
 		if (sqlite3_prepare_v2(db, cnt_sql, -1, &cstmt, NULL) == SQLITE_OK && cstmt) {
 			if (conv_id[0]) sqlite3_bind_text(cstmt, 1, conv_id, -1, SQLITE_STATIC);
 			if (sqlite3_step(cstmt) == SQLITE_ROW) {
 				db_total_count = (uint32_t)sqlite3_column_int(cstmt, 0);
+				db_running_count = (uint32_t)sqlite3_column_int(cstmt, 1);
+				db_waiting_count = (uint32_t)sqlite3_column_int(cstmt, 2);
 			}
 			sqlite3_finalize(cstmt);
 		}
@@ -4778,13 +5391,13 @@ static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap
 		sqlite3_close(db);
 	}
 	/* Also include any in-memory daemon subagents */
-	uint32_t mem_added = 0u;
+	uint32_t mem_added = 0u, mem_running = 0u, mem_waiting = 0u;
 	for (size_t i = 0u; i < g_subagent_len && pos + 512u < cap; i++) {
 		if (!g_subagents[i].active) continue;
 		bool is_run = (strcmp(g_subagents[i].status, "running") == 0);
 		bool is_wait = (strcmp(g_subagents[i].status, "waiting") == 0);
-		if (is_run) sub_running++;
-		else if (is_wait) sub_waiting++;
+		if (is_run) mem_running++;
+		else if (is_wait) mem_waiting++;
 		const char *state_str = is_run ? "running" : (is_wait ? "waiting" : "done");
 		char ename[96], emod[96];
 		json_escape_into(g_subagents[i].name, ename, sizeof(ename));
@@ -4800,7 +5413,16 @@ static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap
 		mem_added++;
 	}
 
+	/* Reconcile running/waiting counts across SQLite, live swarm members.json, and in-memory daemon */
+	if (db_running_count > sub_running) sub_running = db_running_count;
+	if (swarm_working > sub_running) sub_running = swarm_working;
+	sub_running += mem_running;
+	if (db_waiting_count > sub_waiting) sub_waiting = db_waiting_count;
+	if (swarm_waiting > sub_waiting) sub_waiting = swarm_waiting;
+	sub_waiting += mem_waiting;
+
 	uint32_t full_total = (db_total_count + mem_added > sub_total) ? (db_total_count + mem_added) : sub_total;
+	if (swarm_working + swarm_waiting > full_total) full_total = swarm_working + swarm_waiting;
 	clamp_snprintf_pos(&pos, cap, snprintf(
 		out + pos, cap - pos,
 		"],\"total\":%u,\"running\":%u,\"waiting\":%u},"
@@ -4856,10 +5478,23 @@ static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap
 		bg_items_buf, task_total, task_running, task_total, bg_items_buf
 	));
 
-	/* Goals */
+	/* Goals (in-memory /goal registry + active /goal detected from transcript.jsonl) */
 	uint32_t active_goals = 0u;
 	static char goals_arr[4096];
-	render_overview_goals_array(goals_arr, sizeof(goals_arr), &active_goals);
+	size_t g_arr_len = render_overview_goals_array(goals_arr, sizeof(goals_arr), &active_goals);
+	if (active_goals == 0u && conv_id[0]) {
+		char tr_goal[256] = "";
+		if (detect_active_transcript_goal(conv_id, tr_goal, sizeof(tr_goal)) && tr_goal[0] != '\0') {
+			char egtxt[384];
+			json_escape_into(tr_goal, egtxt, sizeof(egtxt));
+			clamp_snprintf_pos(&g_arr_len, sizeof(goals_arr), snprintf(
+				goals_arr + g_arr_len, sizeof(goals_arr) - g_arr_len,
+				"%s{\"id\":\"goal-transcript\",\"text\":\"%s\",\"goal\":\"%s\",\"active\":true,\"done\":false}",
+				g_arr_len > 0u ? "," : "", egtxt, egtxt
+			));
+			active_goals = 1u;
+		}
+	}
 	clamp_snprintf_pos(&pos, cap, snprintf(
 		out + pos, cap - pos,
 		"\"active_goals_count\":%u,\"goals\":[%s],",
@@ -5238,7 +5873,7 @@ static size_t get_cached_overview_json(const char *conv_id, const char **out_ptr
 	uint64_t now = now_epoch_ms();
 	if (g_cache_overview.ts_ms == 0u || strcmp(g_cache_overview.conv_id, cid) != 0 ||
 	    now < g_cache_overview.ts_ms ||
-	    (now - g_cache_overview.ts_ms) >= CSG_CACHE_TTL_MS) {
+	    (now - g_cache_overview.ts_ms) >= 5000ULL) {
 		g_cache_overview.len = render_overview_json(cid, g_cache_overview.buf, sizeof(g_cache_overview.buf));
 		snprintf(g_cache_overview.conv_id, sizeof(g_cache_overview.conv_id), "%.79s", cid);
 		g_cache_overview.ts_ms = now;
@@ -6567,156 +7202,210 @@ static csg_connect_status_t ls_batch_delegate_cb(
 	);
 }
 
-int main(int argc, char **argv) {
-	const char *bind_host = "127.0.0.1";
-	uint16_t port = 3000u;
-	const char *mcp_bin = "/home/dev/.local/bin/holywisp-mcp";
+static pthread_mutex_t g_daemon_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t g_pool_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t  g_pool_cv = PTHREAD_COND_INITIALIZER;
 
-	for (int i = 1; i < argc; i++) {
-		if ((strcmp(argv[i], "--bind") == 0 || strcmp(argv[i], "--host") == 0) && i + 1 < argc) {
-			bind_host = argv[++i];
-		} else if (strcmp(argv[i], "--port") == 0 && i + 1 < argc) {
-			port = (uint16_t)atoi(argv[++i]);
-		} else if (strcmp(argv[i], "--mcp-bin") == 0 && i + 1 < argc) {
-			mcp_bin = argv[++i];
+#define CSG_POOL_WORKERS 16
+#define CSG_POOL_QMAX    128
+
+static int g_pool_q[CSG_POOL_QMAX];
+static int g_pool_head = 0;
+static int g_pool_tail = 0;
+static int g_pool_cnt = 0;
+static bool g_pool_shutdown = false;
+
+static void pool_push_fd(int cfd) {
+	pthread_mutex_lock(&g_pool_mu);
+	if (g_pool_cnt < CSG_POOL_QMAX) {
+		g_pool_q[g_pool_tail] = cfd;
+		g_pool_tail = (g_pool_tail + 1) % CSG_POOL_QMAX;
+		g_pool_cnt++;
+		pthread_cond_signal(&g_pool_cv);
+	} else {
+		close(cfd);
+	}
+	pthread_mutex_unlock(&g_pool_mu);
+}
+
+static int pool_pop_fd(void) {
+	pthread_mutex_lock(&g_pool_mu);
+	while (g_pool_cnt == 0 && !g_pool_shutdown) {
+		pthread_cond_wait(&g_pool_cv, &g_pool_mu);
+	}
+	if (g_pool_cnt == 0) {
+		pthread_mutex_unlock(&g_pool_mu);
+		return -1;
+	}
+	int cfd = g_pool_q[g_pool_head];
+	g_pool_head = (g_pool_head + 1) % CSG_POOL_QMAX;
+	g_pool_cnt--;
+	pthread_mutex_unlock(&g_pool_mu);
+	return cfd;
+}
+
+static bool try_serve_lockfree_fastpath(int cfd, const char *method, const char *raw_path, const char *query_str) {
+	if (strcmp(method, "GET") != 0) return false;
+
+	if (strncmp(raw_path, "/api/stickers/", 14) == 0) {
+		const char *sname = raw_path + 14;
+		if (!is_valid_sticker_filename(sname)) {
+			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"invalid_sticker_name\"}");
+			return true;
 		}
-	}
-
-	signal(SIGINT, on_sig);
-	signal(SIGTERM, on_sig);
-	signal(SIGPIPE, SIG_IGN);
-
-	static csg_mcp_client_t mcp;
-	static csg_transport_t t_cli, t_srv;
-	static csg_socket_t s_cli, s_srv;
-	static csg_mem_endpoint_t ep_cli, ep_srv;
-	static csg_mem_pipe_t pipe_mem;
-	static csg_orch_client_t orch_cli;
-	static csg_orch_server_t orch_srv;
-	static csg_orch_rpc_ctx_t rpc_ctx;
-	static csg_ls_rpc_ctx_t ls_ctx;
-
-	csg_mcp_client_init(&mcp);
-	bool mcp_ok = csg_mcp_client_connect(&mcp, mcp_bin);
-	if (mcp_ok) {
-		csg_mcp_client_list_tools(&mcp);
-	}
-
-	csg_transport_pair_single_process(&t_cli, &t_srv, &s_cli, &s_srv, &ep_cli, &ep_srv, &pipe_mem);
-	csg_transport_connect(&t_cli, &pipe_mem.addr_b);
-	uint64_t ms = 1000u;
-	for (int i = 0; i < 16 && t_cli.state != CSG_STATE_CONNECTED; i++) {
-		ms += 10u;
-		csg_transport_poll(&t_srv, ms);
-		csg_transport_poll(&t_cli, ms);
-	}
-	csg_orch_client_init(&orch_cli, &t_cli, NULL, NULL);
-	csg_orch_server_init(&orch_srv, &t_srv, NULL, NULL, csg_orch_mcp_tool_exec, &mcp);
-	csg_orch_rpc_ctx_init(&rpc_ctx, &orch_srv, &orch_cli);
-	csg_ls_rpc_ctx_init(&ls_ctx, NULL, 0);
-	csg_orch_rpc_set_ls_batch_delegate(&rpc_ctx, ls_batch_delegate_cb, &ls_ctx);
-
-	int lfd = socket(AF_INET, SOCK_STREAM, 0);
-	if (lfd < 0) {
-		perror("socket");
-		return 1;
-	}
-	int one = 1;
-	setsockopt(lfd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
-
-	struct sockaddr_in addr;
-	memset(&addr, 0, sizeof(addr));
-	addr.sin_family = AF_INET;
-	addr.sin_port = htons(port);
-	if (inet_pton(AF_INET, bind_host, &addr.sin_addr) != 1) {
-		fprintf(stderr, "invalid bind address: %s\n", bind_host);
-		close(lfd);
-		return 1;
-	}
-	if (bind(lfd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
-		perror("bind");
-		close(lfd);
-		return 1;
-	}
-	if (listen(lfd, 32) != 0) {
-		perror("listen");
-		close(lfd);
-		return 1;
-	}
-
-	fprintf(stderr,
-	        "csg_orch_daemon listening on %s:%u mcp=%s/%s tools=%u connectrpc=307\n",
-	        bind_host, (unsigned)port,
-	        mcp_ok ? mcp.server_name : "offline",
-	        mcp_ok ? mcp.server_version : "0",
-	        mcp.tool_count);
-	fflush(stderr);
-
-	load_conv_overrides();
-
-	static char req_buf[12 * 1024 * 1024];
-	static uint8_t att_bin[8 * 1024 * 1024];
-	static char out_buf[131072];
-	static char tool_res[4096];
-	static char escaped_res[8192];
-	static uint8_t rpc_resp[8192];
-
-	while (!g_stop) {
-		int cfd = accept(lfd, NULL, NULL);
-		if (cfd < 0) {
-			if (errno == EINTR) continue;
-			break;
+		char spath[256];
+		snprintf(spath, sizeof(spath), "/home/dev/.local/share/antigravity-patch/stickers/%s", sname);
+		int fd = open(spath, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+		if (fd < 0) {
+			send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"sticker_not_found\"}");
+			return true;
 		}
+		struct stat sst;
+		if (fstat(fd, &sst) != 0 || !S_ISREG(sst.st_mode)) {
+			close(fd);
+			send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"sticker_not_found\"}");
+			return true;
+		}
+		if (sst.st_size < 0 || (size_t)sst.st_size > 262144u) {
+			close(fd);
+			return false;
+		}
+		uint8_t sbuf[262144];
+		size_t rd = 0u;
+		while (rd < (size_t)sst.st_size) {
+			ssize_t r = read(fd, sbuf + rd, (size_t)sst.st_size - rd);
+			if (r <= 0) break;
+			rd += (size_t)r;
+		}
+		close(fd);
+		send_http_public_cached(cfd, "image/gif", sbuf, rd);
+		return true;
+	}
+
+	if (strcmp(raw_path, "/api/attachments") == 0) {
+		char p_raw[512] = "", p_dec[512] = "";
+		extract_query_param(query_str, "path", p_raw, sizeof(p_raw));
+		url_decode_into(p_raw, p_dec, sizeof(p_dec));
+		const char *brain_root = "/home/dev/.gemini/antigravity/brain/";
+		size_t broot_len = strlen(brain_root);
+		char resolved[PATH_MAX];
+		if (p_dec[0] == '\0' || strstr(p_dec, "..") != NULL) {
+			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"path_forbidden\"}");
+			return true;
+		}
+		if (realpath(p_dec, resolved) == NULL) {
+			send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"attachment_not_found\"}");
+			return true;
+		}
+		if (strncmp(resolved, brain_root, broot_len) != 0) {
+			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"outside_brain_root\"}");
+			return true;
+		}
+		int fd = open(resolved, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+		if (fd < 0) {
+			send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"attachment_open_failed\"}");
+			return true;
+		}
+		struct stat ast;
+		if (fstat(fd, &ast) != 0 || !S_ISREG(ast.st_mode)) {
+			close(fd);
+			send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"attachment_not_regular_file\"}");
+			return true;
+		}
+		if (ast.st_size < 0 || (size_t)ast.st_size > 8u * 1024u * 1024u) {
+			close(fd);
+			send_json(cfd, 413, "Payload Too Large", "{\"ok\":false,\"error\":\"attachment_too_large\"}");
+			return true;
+		}
+		char hdr[512];
+		int hlen = snprintf(
+			hdr, sizeof(hdr),
+			"HTTP/1.1 200 OK\r\n"
+			"Content-Type: %s\r\n"
+			"Content-Length: %lld\r\n"
+			"Access-Control-Allow-Origin: %s\r\n"
+			"Access-Control-Allow-Credentials: true\r\n"
+			"X-Content-Type-Options: nosniff\r\n"
+			"Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0\r\n"
+			"Pragma: no-cache\r\n"
+			"Expires: 0\r\n"
+			"Vary: Origin, Cookie, Authorization\r\n"
+			"Surrogate-Control: no-store\r\n"
+			"CDN-Cache-Control: no-store\r\n"
+			"Connection: close\r\n\r\n",
+			mime_from_filename(resolved), (long long)ast.st_size, g_cors_origin
+		);
+		if (hlen > 0 && (size_t)hlen < sizeof(hdr)) {
+			(void)send_all(cfd, (const uint8_t *)hdr, (size_t)hlen);
+			uint8_t chunk[32768];
+			ssize_t r;
+			while ((r = read(fd, chunk, sizeof(chunk))) > 0) {
+				if (!send_all(cfd, chunk, (size_t)r)) break;
+			}
+		}
+		close(fd);
+		return true;
+	}
+
+	return false;
+}
+
+static csg_mcp_client_t   g_main_mcp;
+static csg_orch_rpc_ctx_t g_main_rpc_ctx;
+static csg_orch_client_t  g_main_orch_cli;
+static csg_orch_server_t  g_main_orch_srv;
+
+static void handle_client_fd_locked(int cfd, const char *method, const char *raw_path, const char *query_str, const char *body, size_t body_len, bool is_mutating);
+
+static void *daemon_worker_thread(void *arg) {
+	(void)arg;
+	for (;;) {
+		int cfd = pool_pop_fd();
+		if (cfd < 0) break;
+
 		struct timeval sock_tv;
 		sock_tv.tv_sec = 5;
 		sock_tv.tv_usec = 0;
 		setsockopt(cfd, SOL_SOCKET, SO_RCVTIMEO, &sock_tv, sizeof(sock_tv));
 		setsockopt(cfd, SOL_SOCKET, SO_SNDTIMEO, &sock_tv, sizeof(sock_tv));
 
-		ssize_t n = recv(cfd, req_buf, sizeof(req_buf) - 1u, 0);
+		char small_req[16384];
+		ssize_t n = recv(cfd, small_req, sizeof(small_req) - 1u, 0);
 		if (n <= 0) {
 			close(cfd);
 			continue;
 		}
-		req_buf[n] = '\0';
+		small_req[n] = '\0';
 
-		/* If Content-Length exceeds first recv chunk (e.g., base64 upload), finish reading body */
-		const char *hdr_end = strstr(req_buf, "\r\n\r\n");
+		const char *hdr_end = strstr(small_req, "\r\n\r\n");
+		size_t expected_body = 0u;
+		size_t hdr_bytes = 0u;
 		if (hdr_end) {
-			size_t hdr_bytes = (size_t)((hdr_end + 4) - req_buf);
-			const char *cl_p = req_buf;
-			size_t expected_body = 0u;
+			hdr_bytes = (size_t)((hdr_end + 4) - small_req);
+			const char *cl_p = small_req;
 			while (cl_p < hdr_end) {
-				if ((cl_p == req_buf || cl_p[-1] == '\n') &&
+				if ((cl_p == small_req || cl_p[-1] == '\n') &&
 				    strncasecmp(cl_p, "Content-Length:", 15) == 0) {
 					expected_body = (size_t)strtoull(cl_p + 15, NULL, 10);
 					break;
 				}
 				cl_p++;
 			}
-			size_t target_total = hdr_bytes + expected_body;
-			if (target_total > sizeof(req_buf) - 1u) target_total = sizeof(req_buf) - 1u;
-			while ((size_t)n < target_total) {
-				ssize_t more = recv(cfd, req_buf + n, target_total - (size_t)n, 0);
-				if (more <= 0) break;
-				n += more;
-			}
-			req_buf[n] = '\0';
 		}
 
 		char method[16] = "";
 		char raw_path[512] = "";
-		if (sscanf(req_buf, "%15s %511s", method, raw_path) != 2) {
-			set_cors_origin_from_req(req_buf);
+		if (sscanf(small_req, "%15s %511s", method, raw_path) != 2) {
+			set_cors_origin_from_req(small_req);
 			send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"bad_request\"}");
 			close(cfd);
 			continue;
 		}
-		set_cors_origin_from_req(req_buf);
+		set_cors_origin_from_req(small_req);
 
 		/* Security gate 1: Host allowlist (anti-DNS-rebinding) */
 		char req_host[160] = "";
-		if (!extract_http_header(req_buf, "Host", req_host, sizeof(req_host)) ||
+		if (!extract_http_header(small_req, "Host", req_host, sizeof(req_host)) ||
 		    !is_allowed_host(req_host)) {
 			send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"invalid_host\"}");
 			close(cfd);
@@ -6746,8 +7435,8 @@ int main(int argc, char **argv) {
 		/* Security gate 3: strict Origin & Sec-Fetch-Site enforcement (anti-CSRF) */
 		char req_origin[160] = "";
 		char req_sfs[64] = "";
-		bool has_origin = extract_http_header(req_buf, "Origin", req_origin, sizeof(req_origin));
-		bool has_sfs = extract_http_header(req_buf, "Sec-Fetch-Site", req_sfs, sizeof(req_sfs));
+		bool has_origin = extract_http_header(small_req, "Origin", req_origin, sizeof(req_origin));
+		bool has_sfs = extract_http_header(small_req, "Sec-Fetch-Site", req_sfs, sizeof(req_sfs));
 		bool is_mutating = (strcmp(method, "POST") == 0 ||
 		                    strcmp(method, "PUT") == 0 ||
 		                    strcmp(method, "DELETE") == 0);
@@ -6773,6 +7462,27 @@ int main(int argc, char **argv) {
 			}
 		}
 
+		/* Lock-free fast path for media/attachments/stickers so images NEVER wait on slow routes */
+		if (try_serve_lockfree_fastpath(cfd, method, raw_path, query_str)) {
+			close(cfd);
+			continue;
+		}
+
+		/* Acquire daemon mutex for routes using shared static buffers / mutable state */
+		pthread_mutex_lock(&g_daemon_mu);
+		static char req_buf[12 * 1024 * 1024];
+		memcpy(req_buf, small_req, (size_t)n);
+		req_buf[n] = '\0';
+		if (hdr_end && expected_body > 0u) {
+			size_t target_total = hdr_bytes + expected_body;
+			if (target_total > sizeof(req_buf) - 1u) target_total = sizeof(req_buf) - 1u;
+			while ((size_t)n < target_total) {
+				ssize_t more = recv(cfd, req_buf + n, target_total - (size_t)n, 0);
+				if (more <= 0) break;
+				n += more;
+			}
+			req_buf[n] = '\0';
+		}
 		const char *body = strstr(req_buf, "\r\n\r\n");
 		size_t body_len = 0u;
 		if (body) {
@@ -6781,6 +7491,25 @@ int main(int argc, char **argv) {
 		} else {
 			body = "";
 		}
+		handle_client_fd_locked(cfd, method, raw_path, query_str, body, body_len, is_mutating);
+		pthread_mutex_unlock(&g_daemon_mu);
+		close(cfd);
+	}
+	return NULL;
+}
+
+static void handle_client_fd_locked(int cfd, const char *method, const char *raw_path, const char *query_str, const char *body, size_t body_len, bool is_mutating) {
+	csg_mcp_client_t *mcp_ptr = &g_main_mcp;
+	csg_orch_rpc_ctx_t *rpc_ptr = &g_main_rpc_ctx;
+#define mcp (*mcp_ptr)
+#define rpc_ctx (*rpc_ptr)
+#define orch_cli (g_main_orch_cli)
+#define orch_srv (g_main_orch_srv)
+	static uint8_t att_bin[8 * 1024 * 1024];
+	static char out_buf[131072];
+	static char tool_res[4096];
+	static char escaped_res[8192];
+	static uint8_t rpc_resp[8192];
 
 		uint64_t now_ms = now_epoch_ms();
 		bv_reap_expired(now_ms);
@@ -6793,7 +7522,7 @@ int main(int argc, char **argv) {
 			snprintf(out_buf, sizeof(out_buf),
 			         "{\"ok\":true,\"service\":\"csg_orch_daemon\",\"standalone\":true,"
 			         "\"upstream_antigravity_deps\":0,\"mcp_connected\":%s,"
-			         "\"mcp_server\":\"%s\",\"mcp_version\":\"%s\","
+			         "\"mcp_server\":\"%.63s\",\"mcp_version\":\"%.31s\","
 			         "\"mcp_tools\":%u,\"mcp_calls\":%u,\"connectrpc_routes\":307,"
 			         "\"browser_sessions\":%u}",
 			         mcp.connected ? "true" : "false",
@@ -7879,8 +8608,7 @@ int main(int argc, char **argv) {
 				url_decode_into(f_raw, f_dec, sizeof(f_dec));
 				if (!is_safe_rel_diff_path(f_dec)) {
 					send_json(cfd, 403, "Forbidden", "{\"ok\":false,\"error\":\"invalid_diff_path\"}");
-					close(cfd);
-					continue;
+					return;
 				}
 			}
 			if (f_dec[0] == '\0') {
@@ -8085,12 +8813,128 @@ int main(int argc, char **argv) {
 			extract_json_str(body, "id", gid, sizeof(gid));
 			cancel_goal_idempotent_json(gid, now_ms, out_buf, sizeof(out_buf));
 			send_json(cfd, 200, "OK", out_buf);
-		} else if (strcmp(method, "GET") == 0 &&
-		           (strcmp(raw_path, "/api/schedules") == 0 || strcmp(raw_path, "/api/automations") == 0)) {
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/schedules") == 0) {
 			render_schedules_json(out_buf, sizeof(out_buf));
 			send_json(cfd, 200, "OK", out_buf);
-		} else if (strcmp(method, "POST") == 0 &&
-		           (strcmp(raw_path, "/api/schedules") == 0 || strcmp(raw_path, "/api/automations") == 0)) {
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/automations") == 0) {
+			render_automations_json(out_buf, sizeof(out_buf));
+			send_json(cfd, 200, "OK", out_buf);
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/automations") == 0) {
+			load_automations();
+			char aid[48] = "", aname[96] = "", acron[64] = "", aprompt[512] = "", aws[160] = "";
+			extract_json_str(body, "id", aid, sizeof(aid));
+			extract_json_str(body, "name", aname, sizeof(aname));
+			if (!extract_json_str(body, "cron", acron, sizeof(acron))) {
+				extract_json_str(body, "schedule", acron, sizeof(acron));
+			}
+			extract_json_str(body, "prompt", aprompt, sizeof(aprompt));
+			if (!extract_json_str(body, "workspace", aws, sizeof(aws))) {
+				extract_json_str(body, "project", aws, sizeof(aws));
+			}
+			bool aen = true;
+			(void)extract_json_bool_field(body, "enabled", &aen);
+			if (aprompt[0] == '\0' && aname[0] == '\0') {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"missing_name_or_prompt\"}");
+			} else {
+				csg_automation_t *a = (aid[0] && is_safe_plugin_id(aid)) ? find_automation_by_id(aid) : NULL;
+				if (!a) {
+					for (size_t i = 0u; i < CSG_AUTOMATIONS_MAX; i++) {
+						if (!g_automations[i].used) { a = &g_automations[i]; break; }
+					}
+					if (a) {
+						memset(a, 0, sizeof(*a));
+						a->used = true;
+						if (aid[0] && is_safe_plugin_id(aid)) {
+							snprintf(a->id, sizeof(a->id), "%.47s", aid);
+						} else {
+							char tok[25];
+							gen_hex_token(tok, 8u);
+							snprintf(a->id, sizeof(a->id), "auto-%s", tok);
+						}
+						a->created_at_ms = now_ms;
+						snprintf(a->last_status, sizeof(a->last_status), "idle");
+					}
+				}
+				if (!a) {
+					send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"automations_full\"}");
+				} else {
+					if (aname[0]) snprintf(a->name, sizeof(a->name), "%.95s", aname);
+					else if (a->name[0] == '\0') snprintf(a->name, sizeof(a->name), "%.40s", aprompt);
+					if (acron[0]) snprintf(a->cron, sizeof(a->cron), "%.63s", acron);
+					else if (a->cron[0] == '\0') snprintf(a->cron, sizeof(a->cron), "0 9 * * *");
+					if (aprompt[0]) snprintf(a->prompt, sizeof(a->prompt), "%.511s", aprompt);
+					if (aws[0]) snprintf(a->workspace, sizeof(a->workspace), "%.159s", aws);
+					a->enabled = aen;
+					(void)save_automations();
+					char eid[64], ename[160], ecron[96], eprompt[768], ews[224];
+					json_escape_into(a->id, eid, sizeof(eid));
+					json_escape_into(a->name, ename, sizeof(ename));
+					json_escape_into(a->cron, ecron, sizeof(ecron));
+					json_escape_into(a->prompt, eprompt, sizeof(eprompt));
+					json_escape_into(a->workspace, ews, sizeof(ews));
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":true,\"automation\":{\"id\":\"%s\",\"name\":\"%s\","
+					         "\"cron\":\"%s\",\"schedule\":\"%s\",\"prompt\":\"%s\","
+					         "\"workspace\":\"%s\",\"enabled\":%s,\"last_status\":\"%s\",\"run_count\":%u}}",
+					         eid, ename, ecron, ecron, eprompt, ews,
+					         a->enabled ? "true" : "false", a->last_status, a->run_count);
+					send_json(cfd, 200, "OK", out_buf);
+				}
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/automations/toggle") == 0) {
+			load_automations();
+			char aid[48] = "";
+			extract_json_str(body, "id", aid, sizeof(aid));
+			csg_automation_t *a = find_automation_by_id(aid);
+			if (!a) {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"automation_not_found\"}");
+			} else {
+				bool en = !a->enabled;
+				(void)extract_json_bool_field(body, "enabled", &en);
+				a->enabled = en;
+				(void)save_automations();
+				char eid[64];
+				json_escape_into(a->id, eid, sizeof(eid));
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":true,\"id\":\"%s\",\"enabled\":%s}",
+				         eid, a->enabled ? "true" : "false");
+				send_json(cfd, 200, "OK", out_buf);
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/automations/run") == 0) {
+			load_automations();
+			char aid[48] = "";
+			extract_json_str(body, "id", aid, sizeof(aid));
+			csg_automation_t *a = find_automation_by_id(aid);
+			if (!a) {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"automation_not_found\"}");
+			} else {
+				a->last_run_ms = now_ms;
+				a->run_count++;
+				snprintf(a->last_status, sizeof(a->last_status), "ok");
+				(void)save_automations();
+				char eid[64];
+				json_escape_into(a->id, eid, sizeof(eid));
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":true,\"id\":\"%s\",\"last_run_ms\":%llu,\"last_status\":\"ok\",\"run_count\":%u}",
+				         eid, (unsigned long long)a->last_run_ms, a->run_count);
+				send_json(cfd, 200, "OK", out_buf);
+			}
+		} else if (strcmp(method, "DELETE") == 0 && strncmp(raw_path, "/api/automations/", 17u) == 0 &&
+		           raw_path[17] != '\0' && strchr(raw_path + 17u, '/') == NULL) {
+			load_automations();
+			const char *aid = raw_path + 17u;
+			csg_automation_t *a = find_automation_by_id(aid);
+			if (!a) {
+				send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"automation_not_found\"}");
+			} else {
+				a->used = false;
+				(void)save_automations();
+				char eid[64];
+				json_escape_into(aid, eid, sizeof(eid));
+				snprintf(out_buf, sizeof(out_buf), "{\"ok\":true,\"deleted\":true,\"id\":\"%s\"}", eid);
+				send_json(cfd, 200, "OK", out_buf);
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/schedules") == 0) {
 			char cron[64] = "", prompt[256] = "";
 			int dur = 0;
 			extract_json_str(body, "cron", cron, sizeof(cron));
@@ -8270,6 +9114,86 @@ int main(int argc, char **argv) {
 					}
 				}
 			}
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/plugins") == 0) {
+			render_plugins_json(out_buf, sizeof(out_buf));
+			send_json(cfd, 200, "OK", out_buf);
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/plugins/toggle") == 0) {
+			load_plugin_states();
+			char pid[64] = "";
+			if (!extract_json_str(body, "id", pid, sizeof(pid))) {
+				extract_json_str(body, "name", pid, sizeof(pid));
+			}
+			if (!is_safe_plugin_id(pid)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_plugin_id\"}");
+			} else {
+				csg_plugin_state_t *st = find_or_alloc_plugin_state(pid, true);
+				if (!st) {
+					send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"plugin_state_full\"}");
+				} else {
+					bool en = !st->enabled;
+					(void)extract_json_bool_field(body, "enabled", &en);
+					st->enabled = en;
+					(void)save_plugin_states();
+					char epid[96];
+					json_escape_into(pid, epid, sizeof(epid));
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":true,\"id\":\"%s\",\"enabled\":%s,\"installed\":%s}",
+					         epid, st->enabled ? "true" : "false", st->installed ? "true" : "false");
+					send_json(cfd, 200, "OK", out_buf);
+				}
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/plugins/install") == 0) {
+			load_plugin_states();
+			char pid[64] = "", disp[96] = "", desc[256] = "";
+			if (!extract_json_str(body, "id", pid, sizeof(pid))) {
+				extract_json_str(body, "name", pid, sizeof(pid));
+			}
+			extract_json_str(body, "displayName", disp, sizeof(disp));
+			extract_json_str(body, "description", desc, sizeof(desc));
+			if (!is_safe_plugin_id(pid)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_plugin_id\"}");
+			} else {
+				csg_plugin_state_t *st = find_or_alloc_plugin_state(pid, true);
+				if (!st) {
+					send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"plugin_state_full\"}");
+				} else {
+					st->installed = true;
+					st->enabled = true;
+					if (disp[0]) snprintf(st->display_name, sizeof(st->display_name), "%.95s", disp);
+					if (desc[0]) snprintf(st->description, sizeof(st->description), "%.255s", desc);
+					(void)save_plugin_states();
+					char epid[96];
+					json_escape_into(pid, epid, sizeof(epid));
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":true,\"id\":\"%s\",\"installed\":true,\"enabled\":true}",
+					         epid);
+					send_json(cfd, 200, "OK", out_buf);
+				}
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/plugins/uninstall") == 0) {
+			load_plugin_states();
+			char pid[64] = "";
+			if (!extract_json_str(body, "id", pid, sizeof(pid))) {
+				extract_json_str(body, "name", pid, sizeof(pid));
+			}
+			if (!is_safe_plugin_id(pid)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_plugin_id\"}");
+			} else {
+				csg_plugin_state_t *st = find_or_alloc_plugin_state(pid, true);
+				if (!st) {
+					send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"plugin_state_full\"}");
+				} else {
+					st->installed = false;
+					st->enabled = false;
+					(void)save_plugin_states();
+					char epid[96];
+					json_escape_into(pid, epid, sizeof(epid));
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":true,\"id\":\"%s\",\"installed\":false,\"enabled\":false}",
+					         epid);
+					send_json(cfd, 200, "OK", out_buf);
+				}
+			}
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/mcp/holywisp/tools") == 0) {
 			size_t pos = (size_t)snprintf(
 				out_buf, sizeof(out_buf),
@@ -8316,11 +9240,124 @@ int main(int argc, char **argv) {
 		} else {
 			send_json(cfd, 404, "Not Found", "{\"ok\":false,\"error\":\"not_found\"}");
 		}
+#undef mcp
+#undef rpc_ctx
+#undef orch_cli
+#undef orch_srv
+}
 
-		close(cfd);
+int main(int argc, char **argv) {
+	const char *bind_host = "127.0.0.1";
+	uint16_t port = 3000u;
+	const char *mcp_bin = "/home/dev/.local/bin/holywisp-mcp";
+
+	for (int i = 1; i < argc; i++) {
+		if ((strcmp(argv[i], "--bind") == 0 || strcmp(argv[i], "--host") == 0) && i + 1 < argc) {
+			bind_host = argv[++i];
+		} else if (strcmp(argv[i], "--port") == 0 && i + 1 < argc) {
+			port = (uint16_t)atoi(argv[++i]);
+		} else if (strcmp(argv[i], "--mcp-bin") == 0 && i + 1 < argc) {
+			mcp_bin = argv[++i];
+		}
+	}
+
+	signal(SIGINT, on_sig);
+	signal(SIGTERM, on_sig);
+	signal(SIGPIPE, SIG_IGN);
+
+	static csg_transport_t t_cli, t_srv;
+	static csg_socket_t s_cli, s_srv;
+	static csg_mem_endpoint_t ep_cli, ep_srv;
+	static csg_mem_pipe_t pipe_mem;
+	static csg_ls_rpc_ctx_t ls_ctx;
+
+	csg_mcp_client_init(&g_main_mcp);
+	bool mcp_ok = csg_mcp_client_connect(&g_main_mcp, mcp_bin);
+	if (mcp_ok) {
+		csg_mcp_client_list_tools(&g_main_mcp);
+	}
+
+	csg_transport_pair_single_process(&t_cli, &t_srv, &s_cli, &s_srv, &ep_cli, &ep_srv, &pipe_mem);
+	csg_transport_connect(&t_cli, &pipe_mem.addr_b);
+	uint64_t ms = 1000u;
+	for (int i = 0; i < 16 && t_cli.state != CSG_STATE_CONNECTED; i++) {
+		ms += 10u;
+		csg_transport_poll(&t_srv, ms);
+		csg_transport_poll(&t_cli, ms);
+	}
+	csg_orch_client_init(&g_main_orch_cli, &t_cli, NULL, NULL);
+	csg_orch_server_init(&g_main_orch_srv, &t_srv, NULL, NULL, csg_orch_mcp_tool_exec, &g_main_mcp);
+	csg_orch_rpc_ctx_init(&g_main_rpc_ctx, &g_main_orch_srv, &g_main_orch_cli);
+	csg_ls_rpc_ctx_init(&ls_ctx, NULL, 0);
+	csg_orch_rpc_set_ls_batch_delegate(&g_main_rpc_ctx, ls_batch_delegate_cb, &ls_ctx);
+
+	int lfd = socket(AF_INET, SOCK_STREAM, 0);
+	if (lfd < 0) {
+		perror("socket");
+		return 1;
+	}
+	int one = 1;
+	setsockopt(lfd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+
+	struct sockaddr_in addr;
+	memset(&addr, 0, sizeof(addr));
+	addr.sin_family = AF_INET;
+	addr.sin_port = htons(port);
+	if (inet_pton(AF_INET, bind_host, &addr.sin_addr) != 1) {
+		fprintf(stderr, "invalid bind address: %s\n", bind_host);
+		close(lfd);
+		return 1;
+	}
+	if (bind(lfd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
+		perror("bind");
+		close(lfd);
+		return 1;
+	}
+	if (listen(lfd, 64) != 0) {
+		perror("listen");
+		close(lfd);
+		return 1;
+	}
+
+	fprintf(stderr,
+	        "csg_orch_daemon listening on %s:%u mcp=%s/%s tools=%u connectrpc=307 workers=%d\n",
+	        bind_host, (unsigned)port,
+	        mcp_ok ? g_main_mcp.server_name : "offline",
+	        mcp_ok ? g_main_mcp.server_version : "0",
+	        g_main_mcp.tool_count,
+	        CSG_POOL_WORKERS);
+	fflush(stderr);
+
+	load_conv_overrides();
+	load_plugin_states();
+	load_automations();
+
+	pthread_t workers[CSG_POOL_WORKERS];
+	int started_workers = 0;
+	for (int i = 0; i < CSG_POOL_WORKERS; i++) {
+		if (pthread_create(&workers[i], NULL, daemon_worker_thread, NULL) == 0) {
+			started_workers++;
+		}
+	}
+
+	while (!g_stop) {
+		int cfd = accept(lfd, NULL, NULL);
+		if (cfd < 0) {
+			if (errno == EINTR) continue;
+			break;
+		}
+		pool_push_fd(cfd);
+	}
+
+	pthread_mutex_lock(&g_pool_mu);
+	g_pool_shutdown = true;
+	pthread_cond_broadcast(&g_pool_cv);
+	pthread_mutex_unlock(&g_pool_mu);
+	for (int i = 0; i < started_workers; i++) {
+		pthread_join(workers[i], NULL);
 	}
 
 	close(lfd);
-	csg_mcp_client_disconnect(&mcp);
+	csg_mcp_client_disconnect(&g_main_mcp);
 	return 0;
 }

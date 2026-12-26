@@ -301,7 +301,7 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
       { id: "msg_quote_reply", kind: "action", label: "Quote Reply", iconId: "at_sign", action: "chat:quote_reply", eventId: 1432 },
       { id: "msg_sep_1", kind: "separator" },
       { id: "msg_retry", kind: "action", label: "Retry from Here", iconId: "refresh", action: "chat:retry_step", eventId: 1433 },
-      { id: "msg_revert", kind: "action", label: "Revert to Here", iconId: "unpin", action: "chat:revert_step", eventId: 1434 },
+      { id: "msg_revert", kind: "action", label: "Revert to Here", iconId: "unpin", destructive: true, action: "chat:revert_step", eventId: 1434 },
       { id: "msg_fork", kind: "action", label: "Fork Conversation", iconId: "git_fork", hasSubmenu: true, submenuId: "conversation_fork_submenu", action: "chat:fork_step", eventId: 1435 }
     ])
   }),
@@ -663,8 +663,31 @@ function parseFileLinkTarget(el) {
   return { fileUri: rawUri, filePath, fileRelPath };
 }
 
+function getMenuApiBase() {
+  if (typeof window === "undefined") return "";
+  if (typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__) {
+    return window.__CSG_API_BASE__.replace(/\/+$/, "");
+  }
+  const host = window.location?.hostname || "";
+  if (host === "cantseegravity.int.eli.gift") return "https://cantseegravity.env.int.eli.gift";
+  return "";
+}
+
+function postConversationApi(endpoint, payload) {
+  if (typeof fetch !== "function") return;
+  const base = getMenuApiBase();
+  fetch(`${base}/api/conversations/${endpoint}`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  }).catch(() => {});
+}
+
 export function executeMenuAction(action, detail = {}) {
   if (!action) return false;
+  const cid = String(detail.conversationId || detail.id || "").trim();
+  const title = String(detail.conversationTitle || detail.targetText || "").trim();
   if (action === "file_link:open") {
     if (typeof window !== "undefined") {
       window.dispatchEvent(
@@ -689,6 +712,63 @@ export function executeMenuAction(action, detail = {}) {
     }
   } else if (action === "tab:toggle_move_active_first") {
     toggleMoveActiveFirstOnType();
+  } else if (action === "conv:toggle_pin" || action === "tab:toggle_pin") {
+    if (cid) {
+      const nextPinned = detail.pinned === undefined ? false : !detail.pinned;
+      postConversationApi("pin", { id: cid, pinned: nextPinned });
+      if (!nextPinned && typeof document !== "undefined") {
+        document.querySelectorAll(`.agy-tab[data-conversation-id="${CSS.escape(cid)}"]`).forEach((el) => el.remove());
+      }
+    }
+  } else if (action === "conv:archive" || action === "tab:archive") {
+    if (cid) {
+      postConversationApi("archive", { id: cid, archived: true });
+      if (typeof document !== "undefined") {
+        document.querySelectorAll(`.agy-tab[data-conversation-id="${CSS.escape(cid)}"]`).forEach((el) => el.remove());
+      }
+    }
+  } else if (action === "conv:delete" || action === "tab:delete") {
+    if (cid) {
+      const ok = typeof window !== "undefined" && typeof window.confirm === "function"
+        ? window.confirm(`Delete "${title || cid}"?`)
+        : true;
+      if (ok) {
+        postConversationApi("delete", { id: cid });
+        if (typeof document !== "undefined") {
+          document.querySelectorAll(`.agy-tab[data-conversation-id="${CSS.escape(cid)}"]`).forEach((el) => el.remove());
+        }
+      }
+    }
+  } else if (action === "conv:rename" || action === "tab:rename") {
+    if (cid && typeof window !== "undefined" && typeof window.prompt === "function") {
+      const nextTitle = window.prompt("Rename conversation:", title);
+      const trimmed = String(nextTitle || "").trim();
+      if (trimmed && trimmed !== title) {
+        postConversationApi("rename", { id: cid, title: trimmed });
+        if (typeof document !== "undefined") {
+          document.querySelectorAll(`.agy-tab[data-conversation-id="${CSS.escape(cid)}"] .agy-tab-title`).forEach((el) => {
+            el.textContent = trimmed;
+          });
+        }
+      }
+    }
+  } else if (action === "conv:open_new_tab") {
+    if (cid && typeof window !== "undefined") {
+      window.open(`/?c=${encodeURIComponent(cid)}`, "_blank", "noopener,noreferrer");
+    }
+  } else if (action === "tab:open_split_pane" || action === "conv:split_right" || action === "conv:split_down") {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("csg:open-split-pane", { detail: { action, conversationId: cid, ...detail } }));
+    }
+  } else if (action === "tab:close") {
+    if (cid && typeof document !== "undefined") {
+      document.querySelectorAll(`.agy-tab[data-conversation-id="${CSS.escape(cid)}"]`).forEach((el) => el.remove());
+    }
+  } else if (action === "browser:open_pane" || action === "ipc:shell.openExternal") {
+    const href = String(detail.href || "").trim();
+    if (/^https?:\/\//i.test(href) && typeof window !== "undefined") {
+      window.open(href, "_blank", "noopener,noreferrer");
+    }
   } else if (action.startsWith("route:")) {
     const path = action.slice(6);
     if (typeof window !== "undefined" && window.history?.pushState) {
@@ -818,8 +898,19 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       continue;
     }
 
+    if (item.id === "conv_stop" && contextDetail.running === false) {
+      continue;
+    }
+
     let resolvedLabel = item.label || "";
     let resolvedChecked = !!item.checked;
+    if (item.id === "conv_pin" || item.id === "tb_pin" || item.id === "tab_unpin") {
+      if (contextDetail.pinned === false) resolvedLabel = "Pin";
+      else if (contextDetail.pinned === true) resolvedLabel = "Unpin";
+    } else if (item.id === "conv_mark_read" || item.id === "tb_mark_read") {
+      if (contextDetail.unread === true) resolvedLabel = "Mark Read";
+      else if (contextDetail.unread === false) resolvedLabel = "Mark Unread";
+    }
     if (def.id === "tabstrip_context_menu") {
       if (item.id === "tab_open_all_split") {
         resolvedLabel = `Open All Pinned in Split View (${pinnedCount})`;
@@ -838,6 +929,10 @@ function buildVerbatimMenuPopup(def, opts = {}) {
     const subCls = def.submenuTriggerCls || CLS_CTX_SUBMENU_TRIGGER;
     row.className = item.hasSubmenu ? subCls : itemCls;
     row.dataset.itemId = item.id;
+    if (item.destructive) {
+      row.setAttribute("data-destructive", "true");
+      row.style.color = "#f87171";
+    }
     if (item.disabled) {
       row.setAttribute("aria-disabled", "true");
       row.setAttribute("data-disabled", "");
@@ -1134,7 +1229,7 @@ function resolveContextMenuForElement(el) {
         return { def: FILE_LINK_CONTEXT_MENU, host: cur };
       }
       if (/^https?:\/\//i.test(href)) {
-        return null;
+        return { def: findContextMenuById("link_context_menu"), host: cur };
       }
     }
     const tid = cur.getAttribute(TESTID_ATTR) || "";
@@ -1197,6 +1292,14 @@ export function bindContextMenus(rootEl = document.body) {
     document.body.appendChild(pos);
     clampContextMenuToViewport(pos);
     activeEl = pos;
+    const popup = pos.firstElementChild;
+    const firstItem = popup?.querySelector("[role='menuitem']:not([aria-disabled='true'])");
+    if (firstItem && typeof firstItem.focus === "function") {
+      firstItem.setAttribute("data-highlighted", "");
+      firstItem.focus({ preventScroll: true });
+    } else if (popup && typeof popup.focus === "function") {
+      popup.focus({ preventScroll: true });
+    }
     return pos;
   };
 
@@ -1216,6 +1319,13 @@ export function bindContextMenus(rootEl = document.body) {
       resolved.host.getAttribute("data-project") ||
       "";
     const href = resolved.host.getAttribute("href") || "";
+    const isTab = resolved.host.classList.contains("agy-tab");
+    const pinnedAttr = resolved.host.getAttribute("data-pinned");
+    const pinned = isTab || pinnedAttr === "true" || pinnedAttr === "1" || !!resolved.host.closest("[data-section='pinned'], #csg-pinned-list");
+    const runningAttr = resolved.host.getAttribute("data-running");
+    const running = runningAttr === "true" || runningAttr === "1" || !!resolved.host.querySelector(`[${TESTID_ATTR}='status-loading-spinner'], .agy-row-running`);
+    const unreadAttr = resolved.host.getAttribute("data-unread");
+    const unread = unreadAttr === "true" || unreadAttr === "1" || !!resolved.host.querySelector(`[${TESTID_ATTR}='status-unread-dot']`);
     open(resolved.def, ev.clientX, ev.clientY, {
       text: targetText,
       targetText: targetText.slice(0, 120),
@@ -1223,6 +1333,9 @@ export function bindContextMenus(rootEl = document.body) {
       conversationTitle: convTitle,
       projectName,
       href,
+      pinned,
+      running,
+      unread,
       ...fileInfo
     });
   });

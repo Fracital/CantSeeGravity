@@ -3534,13 +3534,13 @@ export class CsgChatBarSwitchersController {
       return;
     }
 
-    const modelBtn = target.closest(`${this._sel("model-selector-trigger")}, button[aria-label^="Select model"]`);
+    const modelBtn = target.closest(`${this._sel("model-selector-trigger")}, #csg-model-btn, button[aria-label^="Select model"]`);
     if (modelBtn) {
       ev.preventDefault();
       ev.stopPropagation();
       ev.stopImmediatePropagation();
-      if (this.activePopover && this.activeTrigger === modelBtn) this.closePopover();
-      else this.openModelPicker(modelBtn);
+      this.closePopover();
+      this._openModelPopOrFallback(modelBtn);
       return;
     }
 
@@ -3588,6 +3588,31 @@ export class CsgChatBarSwitchersController {
     if (sendBtn) {
       this.handleStopIfStreaming(sendBtn, ev);
     }
+  }
+
+  _openModelPopOrFallback(modelBtn) {
+    if (typeof window !== "undefined" && window.CSGModelPop && typeof window.CSGModelPop.openLivePicker === "function") {
+      window.CSGModelPop.openLivePicker(modelBtn);
+      return;
+    }
+    if (typeof document !== "undefined" && !document.querySelector('link[href*="/ui/modelpop/modelpop.css"]')) {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = "/ui/modelpop/modelpop.css";
+      document.head.appendChild(link);
+    }
+    import("/ui/modelpop/modelpop.js")
+      .then(() => {
+        if (window.CSGModelPop && typeof window.CSGModelPop.openLivePicker === "function") {
+          window.CSGModelPop.openLivePicker(modelBtn);
+        } else {
+          this.openModelPicker(modelBtn);
+        }
+      })
+      .catch(() => {
+        if (this.activePopover && this.activeTrigger === modelBtn) this.closePopover();
+        else this.openModelPicker(modelBtn);
+      });
   }
 
   _handleDocOutsideClick(ev) {
@@ -3683,8 +3708,13 @@ export class CsgChatBarSwitchersController {
       else window.__csgThinkingEffort = this.activeEffort;
       const savedLock = window.localStorage?.getItem(SWITCHER_MODEL_LOCK_KEY);
       if (savedLock === "1") this.setModelLocked(true, { persist: false, notify: false });
-      document.querySelectorAll(`${this._sel("model-selector-trigger")}, button[aria-label^="Select model"]`).forEach((btn) => {
+      document.querySelectorAll(`${this._sel("model-selector-trigger")}, #csg-model-btn, button[aria-label^="Select model"]`).forEach((btn) => {
         this.stripModelTriggerChevron(btn);
+        if (btn.closest("#csg-composer-root")) return;
+        const leading = btn.querySelector("svg");
+        if (leading && (leading.getAttribute("data-agy-model-logo") === "gemini" || leading.classList.contains("agy-gemini-logo"))) {
+          leading.replaceWith(createFourColorGeminiSparkleSvg(14));
+        }
       });
     } catch {}
 

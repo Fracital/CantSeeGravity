@@ -202,11 +202,22 @@ function getGroup(item) {
   return "live";
 }
 
+function resolveEnvApiBase() {
+  if (typeof window !== "undefined") {
+    if (typeof window.CSG_ORCH_API_BASE === "string" && window.CSG_ORCH_API_BASE) return window.CSG_ORCH_API_BASE;
+    if (typeof window.CSG_ENV_API_BASE === "string" && window.CSG_ENV_API_BASE) return window.CSG_ENV_API_BASE;
+    if (window.location && window.location.hostname === "cantseegravity.int.eli.gift") {
+      return "https://cantseegravity.env.int.eli.gift";
+    }
+  }
+  return "";
+}
+
 const state = {
   automations: JSON.parse(JSON.stringify(DEFAULT_AUTOMATIONS)),
   goals: [],
   schedules: [],
-  apiBase: (typeof window !== "undefined" && typeof window.CSG_ORCH_API_BASE === "string") ? window.CSG_ORCH_API_BASE : "",
+  apiBase: resolveEnvApiBase(),
   viewMode: new URLSearchParams(window.location.search).get("empty") === "1" ? "empty" : "list",
   selectedId: null,
   searchQuery: "",
@@ -223,13 +234,63 @@ const state = {
     kind: "local",
     triggerType: "cron",
     eventTriggerName: "On PR review requested",
+    cronExpr: "0 9 * * *",
+    projectName: "cantseegravity",
+    enabled: true,
     prompt: "",
     schedule: { repeat: "daily", hour: 9, minute: 0, everyHours: 2, days: [1], dayOfMonth: 1, timeZone: "America/Los_Angeles" }
   }
 };
 
 function apiUrl(p) {
-  return `${String(state.apiBase || "").replace(/\/+$/, "")}${p}`;
+  const base = state.apiBase || resolveEnvApiBase();
+  return `${String(base || "").replace(/\/+$/, "")}${p}`;
+}
+
+function normalizeServerAutomation(s) {
+  const sid = s.id || s.schedule_id || `auto-${Date.now()}`;
+  const isEnabled = s.enabled !== undefined
+    ? Boolean(s.enabled)
+    : (s.status !== "paused" && s.status !== "disabled" && s.status !== "cancelled" && s.status !== "canceled");
+  const cronStr = s.cron || s.schedule_cron || "";
+  const lastStatus = s.last_status || s.lastStatus || s.status || "";
+  const runs = Array.isArray(s.runs) ? s.runs : [];
+  if (!runs.length && (s.last_run || s.lastRun || lastStatus === "ok" || lastStatus === "failed")) {
+    runs.push({
+      key: `last-${sid}`,
+      timestamp: s.last_run || s.lastRun || "Recent",
+      outcome: lastStatus === "failed" || lastStatus === "error" ? "failed" : (lastStatus === "running" ? "running" : "ok"),
+      summary: s.last_summary || lastStatus || "Completed",
+      conversationId: s.conversation_id || ""
+    });
+  }
+  return {
+    id: sid,
+    name: s.name || s.title || s.prompt || sid,
+    kind: s.kind === "cloud" ? "cloud" : "local",
+    mode: s.mode || "agent",
+    triggerType: s.trigger_type || s.triggerType || "cron",
+    enabled: isEnabled,
+    status: lastStatus === "failed" || lastStatus === "error" ? "ERRORED" : (isEnabled ? "RUNNING" : "STOPPED"),
+    projectName: s.project || s.workspace || s.projectName || "cantseegravity",
+    model: s.model || "Gemini Neon Medium",
+    modelUnavailable: "",
+    conversationMode: s.conversation_mode || "new",
+    untrusted: false,
+    reads: [],
+    readOnly: false,
+    cronExpr: cronStr,
+    schedule: s.schedule && typeof s.schedule === "object"
+      ? s.schedule
+      : { repeat: "daily", hour: 9, minute: 0, everyHours: 2, days: [1], dayOfMonth: 1, timeZone: "UTC" },
+    nextRunLabel: s.next_run || s.nextRun || cronStr || (s.duration_seconds ? `In ${s.duration_seconds}s` : "Scheduled"),
+    prompt: s.prompt || "",
+    commandArgs: [],
+    rawArgs: [],
+    lastError: s.last_error || "",
+    retryCount: Number(s.retry_count || 0),
+    runs
+  };
 }
 
 async function fetchLiveGoals() {
@@ -252,62 +313,15 @@ async function fetchLiveSchedules() {
     state.schedules = raw;
     if (mountContainer) {
       /* Mounted inside live shell: render ONLY real devbox automations (zero demo rows) */
-      state.automations = raw.map(s => {
-        const sid = s.id || s.schedule_id || `sched-${Date.now()}`;
-        return {
-          id: sid,
-          name: s.title || s.name || s.prompt || sid,
-          kind: "local",
-          mode: "agent",
-          triggerType: "cron",
-          enabled: s.status !== "paused" && s.status !== "cancelled" && s.status !== "canceled",
-          status: s.status === "failed" ? "ERRORED" : "RUNNING",
-          projectName: "devbox",
-          model: "Gemini Neon Medium",
-          modelUnavailable: "",
-          conversationMode: "new",
-          untrusted: false,
-          reads: [],
-          readOnly: false,
-          schedule: { repeat: "daily", hour: 9, minute: 0, everyHours: 2, days: [1], dayOfMonth: 1, timeZone: "UTC" },
-          nextRunLabel: s.cron || (s.duration_seconds ? `In ${s.duration_seconds}s` : "Scheduled"),
-          prompt: s.prompt || "",
-          commandArgs: [],
-          rawArgs: [],
-          lastError: "",
-          retryCount: 0,
-          runs: []
-        };
-      });
-      state.viewMode = state.automations.length ? "list" : "empty";
+      state.automations = raw.map(normalizeServerAutomation);
+      if (state.viewMode !== "create" && state.viewMode !== "detail") {
+        state.viewMode = state.automations.length ? "list" : "empty";
+      }
     } else {
       for (const s of raw) {
         const sid = s.id || s.schedule_id;
         if (!sid || state.automations.some(a => a.id === sid)) continue;
-        state.automations.push({
-          id: sid,
-          name: s.title || s.name || s.prompt || sid,
-          kind: "local",
-          mode: "agent",
-          triggerType: "cron",
-          enabled: s.status !== "paused" && s.status !== "cancelled" && s.status !== "canceled",
-          status: s.status === "failed" ? "ERRORED" : "RUNNING",
-          projectName: "devbox",
-          model: "Gemini Neon Medium",
-          modelUnavailable: "",
-          conversationMode: "new",
-          untrusted: false,
-          reads: [],
-          readOnly: false,
-          schedule: { repeat: "daily", hour: 9, minute: 0, everyHours: 2, days: [1], dayOfMonth: 1, timeZone: "UTC" },
-          nextRunLabel: s.cron || (s.duration_seconds ? `In ${s.duration_seconds}s` : "Scheduled"),
-          prompt: s.prompt || "",
-          commandArgs: [],
-          rawArgs: [],
-          lastError: "",
-          retryCount: 0,
-          runs: []
-        });
+        state.automations.push(normalizeServerAutomation(s));
       }
     }
     render();
@@ -392,10 +406,48 @@ async function postLiveAutomation(payload) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
     });
-    return res.ok;
+    return res.ok ? (await res.json().catch(() => ({ ok: true }))) : false;
   } catch (_) {
     return false;
   }
+}
+
+async function toggleLiveAutomation(id, enabled) {
+  try {
+    const res = await fetch(apiUrl("/api/automations/toggle"), {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, enabled: Boolean(enabled) })
+    });
+    if (res.ok) return true;
+  } catch (_) {}
+  return Boolean(await postLiveAutomation({ action: enabled ? "resume" : "pause", id, enabled: Boolean(enabled) }));
+}
+
+async function runLiveAutomation(id, prompt = "") {
+  try {
+    const res = await fetch(apiUrl("/api/automations/run"), {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, prompt })
+    });
+    if (res.ok) return await res.json().catch(() => ({ ok: true }));
+  } catch (_) {}
+  return await postLiveAutomation({ action: "run_now", id, prompt });
+}
+
+async function deleteLiveAutomation(id) {
+  try {
+    const res = await fetch(apiUrl(`/api/automations/${encodeURIComponent(id)}`), {
+      method: "DELETE",
+      credentials: "include"
+    });
+    if (res.ok) return true;
+  } catch (_) {}
+  await cancelLiveSchedule(id);
+  return Boolean(await postLiveAutomation({ action: "delete", id }));
 }
 
 async function cancelLiveSchedule(id) {
@@ -647,7 +699,7 @@ function renderListView(forceEmpty) {
             : "");
 
         const metaParts = [
-          a.triggerType === "event" ? `When ${(a.eventTriggerName || "event").toLowerCase()}` : scheduleToSummary(a.schedule),
+          a.triggerType === "event" ? `When ${(a.eventTriggerName || "event").toLowerCase()}` : (a.cronExpr || scheduleToSummary(a.schedule)),
           a.kind === "cloud" ? "Cloud" : a.projectName
         ].filter(Boolean);
 
@@ -664,7 +716,11 @@ function renderListView(forceEmpty) {
             <span class="agy-cell-time" data-testid="automation-next-run">${a.enabled && a.nextRunLabel ? esc(a.nextRunLabel) : '<span class="agy-cell-muted">-</span>'}</span>
             <span class="agy-cell-last" data-testid="automation-last-run">${lastHtml}</span>
             <span class="agy-row-actions">
-              <span class="agy-row-hover-actions">${primaryAction}</span>
+              <span class="agy-row-hover-actions">
+                <button type="button" class="agy-btn agy-btn-ghost agy-btn-icon" data-action="edit-row" data-id="${esc(a.id)}" aria-label="Edit ${esc(a.name)}" title="Edit">${iconSvg("edit", 16)}</button>
+                <button type="button" class="agy-btn agy-btn-ghost agy-btn-icon" data-action="delete-item" data-id="${esc(a.id)}" aria-label="Delete ${esc(a.name)}" title="Delete">${iconSvg("delete", 16)}</button>
+                ${primaryAction}
+              </span>
               <button type="button" role="switch" aria-checked="${String(a.enabled)}" class="agy-switch" data-testid="${a.kind === "cloud" ? "cloud-trigger-enable-toggle" : "sidecar-enable-toggle"}" data-action="toggle-row" data-id="${esc(a.id)}" aria-label="${a.enabled ? "Pause" : "Resume"} ${esc(a.name)}">
                 <span class="agy-switch-thumb"></span>
               </button>
@@ -950,6 +1006,18 @@ function renderCreateView() {
       </section>
 
       <section style="display:flex;flex-direction:column;gap:8px;">
+        <h2 class="agy-section-heading">Schedule &amp; Workspace</h2>
+        <div class="agy-inline-group" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+          <input type="text" class="agy-select" data-role="new-sidecar-cron" placeholder="Cron expression (e.g. 0 9 * * *)" value="${esc(d.cronExpr || scheduleToCron(d.schedule))}" aria-label="Cron expression" style="flex:1;min-width:180px;font-family:var(--font-mono);" />
+          <input type="text" class="agy-select" data-role="new-sidecar-project" placeholder="Workspace / project" value="${esc(d.projectName || "cantseegravity")}" aria-label="Workspace or project" style="flex:1;min-width:160px;" />
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+            <input type="checkbox" data-role="new-sidecar-enabled" ${d.enabled !== false ? "checked" : ""} />
+            <span>Enabled</span>
+          </label>
+        </div>
+      </section>
+
+      <section style="display:flex;flex-direction:column;gap:8px;">
         <h2 class="agy-section-heading">
           Instructions
           ${missingPrompt ? `<span class="agy-pill-required" data-testid="new-sidecar-instructions-required"><span class="agy-pill-required-dot"></span>Required</span>` : ""}
@@ -1051,7 +1119,45 @@ document.addEventListener("click", (ev) => {
     return;
   }
   if (action === "create-with-prompt") {
-    showToast("Opened prompt composer with /automation");
+    const newConvBtn = document.querySelector('[data-testid="new-conversation-button"]');
+    if (newConvBtn && !newConvBtn.closest("#csg-automations-sidebar")) {
+      newConvBtn.click();
+    } else if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("csg:new-conversation", { detail: { prefill: "/automation " } }));
+    }
+    const focusComposer = () => {
+      const promptEl =
+        document.getElementById("csg-shell-prompt") ||
+        document.querySelector('#agent-input-box textarea, #agent-input-box [contenteditable="true"], textarea[aria-label*="Ask"]');
+      if (!promptEl) return false;
+      if ("value" in promptEl) {
+        promptEl.value = "/automation ";
+        promptEl.focus();
+        if (typeof promptEl.setSelectionRange === "function") {
+          promptEl.setSelectionRange(promptEl.value.length, promptEl.value.length);
+        }
+      } else {
+        promptEl.textContent = "/automation ";
+        promptEl.focus();
+      }
+      promptEl.dispatchEvent(new Event("input", { bubbles: true }));
+      return true;
+    };
+    if (!focusComposer()) setTimeout(focusComposer, 60);
+    return;
+  }
+  if (action === "edit-row") {
+    ev.stopPropagation();
+    state.selectedId = id;
+    state.viewMode = "detail";
+    state.editingSettings = true;
+    const item = state.automations.find(a => a.id === id);
+    if (item) {
+      state.draftSchedule = JSON.parse(JSON.stringify(item.schedule || { repeat: "daily", hour: 9, minute: 0, everyHours: 2, days: [1], dayOfMonth: 1, timeZone: "America/Los_Angeles" }));
+      state.draftModel = item.model || "Gemini Neon Medium";
+      state.draftConvMode = item.conversationMode || "continue";
+    }
+    render();
     return;
   }
   if (action === "toggle-row") {
@@ -1060,13 +1166,7 @@ document.addEventListener("click", (ev) => {
     if (item) {
       item.enabled = !item.enabled;
       if (item.enabled && item.status === "STOPPED") item.status = "RUNNING";
-      postLiveAutomation({
-        action: item.enabled ? "resume" : "pause",
-        id: item.id,
-        enabled: item.enabled,
-        status: item.enabled ? "active" : "paused"
-      });
-      showToast(item.enabled ? `Resumed "${item.name}"` : `Paused "${item.name}"`);
+      toggleLiveAutomation(item.id, item.enabled).then(() => fetchLiveSchedules());
       render();
     }
     return;
@@ -1076,12 +1176,7 @@ document.addEventListener("click", (ev) => {
     const item = state.automations.find(a => a.id === id);
     if (item) {
       item.runs.unshift({ key: `run-${Date.now()}`, timestamp: "Just now", outcome: "starting", summary: "Starting...", conversationId: `conv-${Date.now()}` });
-      postLiveAutomation({
-        action: "run_now",
-        id: item.id,
-        prompt: item.prompt || ""
-      });
-      showToast(`Started "${item.name}"`);
+      runLiveAutomation(item.id, item.prompt || "").then(() => fetchLiveSchedules());
       render();
     }
     return;
@@ -1092,8 +1187,7 @@ document.addEventListener("click", (ev) => {
     if (item) {
       item.status = "RUNNING";
       item.uptimeLabel = "Up 0m";
-      postLiveAutomation({ action: "restart", id: item.id });
-      showToast(`Restarted "${item.name}"`);
+      runLiveAutomation(item.id, item.prompt || "").then(() => fetchLiveSchedules());
       render();
     }
     return;
@@ -1106,19 +1200,21 @@ document.addEventListener("click", (ev) => {
       item.lastError = "";
       item.retryCount = 0;
       item.runs.unshift({ key: `retry-${Date.now()}`, timestamp: "Just now", outcome: "running", summary: "Retrying run...", conversationId: `conv-${Date.now()}` });
-      postLiveAutomation({ action: "run_now", id: item.id, retry: true, prompt: item.prompt || "" });
-      showToast(`Retrying "${item.name}"`);
+      runLiveAutomation(item.id, item.prompt || "").then(() => fetchLiveSchedules());
       render();
     }
     return;
   }
   if (action === "delete-item") {
+    ev.stopPropagation();
     state.automations = state.automations.filter(a => a.id !== id);
-    state.viewMode = "list";
-    state.selectedId = null;
-    cancelLiveSchedule(id);
-    postLiveAutomation({ action: "delete", id });
-    showToast("Deleted automation");
+    if (state.selectedId === id) {
+      state.viewMode = state.automations.length ? "list" : "empty";
+      state.selectedId = null;
+    } else if (state.automations.length === 0) {
+      state.viewMode = "empty";
+    }
+    deleteLiveAutomation(id).then(() => fetchLiveSchedules());
     render();
     return;
   }
@@ -1138,11 +1234,20 @@ document.addEventListener("click", (ev) => {
     const item = state.automations.find(a => a.id === state.selectedId);
     if (item && state.draftSchedule) {
       item.schedule = JSON.parse(JSON.stringify(state.draftSchedule));
+      item.cronExpr = scheduleToCron(item.schedule);
       item.model = state.draftModel;
       item.modelUnavailable = "";
       item.conversationMode = state.draftConvMode;
       state.editingSettings = false;
-      showToast("Automation saved");
+      postLiveAutomation({
+        action: "update",
+        id: item.id,
+        name: item.name,
+        cron: item.cronExpr,
+        prompt: item.prompt || "",
+        project: item.projectName || "cantseegravity",
+        enabled: item.enabled
+      }).then(() => fetchLiveSchedules());
       render();
     }
     return;
@@ -1167,7 +1272,15 @@ document.addEventListener("click", (ev) => {
     if (item && ta) {
       item.prompt = ta.value.trim();
       state.editingInstructions = false;
-      showToast("Instructions saved");
+      postLiveAutomation({
+        action: "update",
+        id: item.id,
+        name: item.name,
+        cron: item.cronExpr || (item.schedule ? scheduleToCron(item.schedule) : ""),
+        prompt: item.prompt,
+        project: item.projectName || "cantseegravity",
+        enabled: item.enabled
+      }).then(() => fetchLiveSchedules());
       render();
     }
     return;
@@ -1234,6 +1347,9 @@ document.addEventListener("click", (ev) => {
   if (action === "submit-create") {
     const d = state.createDraft;
     if (!d.name.trim() || !d.prompt.trim()) return;
+    const cronVal = (d.cronExpr && d.cronExpr.trim()) || (d.triggerType === "cron" && d.schedule ? scheduleToCron(d.schedule) : "");
+    const projVal = (d.projectName && d.projectName.trim()) || "cantseegravity";
+    const enabledVal = d.enabled !== false;
     const newItem = {
       id: d.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-"),
       name: d.name.trim(),
@@ -1241,17 +1357,18 @@ document.addEventListener("click", (ev) => {
       mode: "agent",
       triggerType: d.triggerType,
       eventTriggerName: d.eventTriggerName,
-      enabled: true,
-      status: "RUNNING",
-      projectName: "cantseegravity",
+      enabled: enabledVal,
+      status: enabledVal ? "RUNNING" : "STOPPED",
+      projectName: projVal,
       model: "Gemini Neon Medium",
       modelUnavailable: "",
       conversationMode: "new",
       untrusted: false,
       reads: [],
       readOnly: false,
+      cronExpr: cronVal,
       schedule: d.triggerType === "cron" ? JSON.parse(JSON.stringify(d.schedule)) : null,
-      nextRunLabel: d.triggerType === "cron" ? "Scheduled" : "On event",
+      nextRunLabel: d.triggerType === "cron" ? (cronVal || "Scheduled") : "On event",
       prompt: d.prompt.trim(),
       commandArgs: [],
       rawArgs: [],
@@ -1261,23 +1378,26 @@ document.addEventListener("click", (ev) => {
     };
     state.automations.unshift(newItem);
     createLiveSchedule(
-      newItem.triggerType === "cron" && newItem.schedule ? scheduleToCron(newItem.schedule) : "",
+      cronVal,
       newItem.prompt,
       true,
       {
         id: newItem.id,
         name: newItem.name,
         title: newItem.name,
+        project: projVal,
+        workspace: projVal,
         kind: newItem.kind,
         trigger_type: newItem.triggerType,
-        enabled: true
+        enabled: enabledVal
       }
-    );
+    ).then(() => fetchLiveSchedules());
     state.createDraft.name = "";
     state.createDraft.prompt = "";
+    state.createDraft.cronExpr = "0 9 * * *";
+    state.createDraft.enabled = true;
     state.selectedId = newItem.id;
-    state.viewMode = "detail";
-    showToast(`Created automation "${newItem.name}"`);
+    state.viewMode = "list";
     render();
   }
 });
@@ -1331,6 +1451,12 @@ document.addEventListener("input", (ev) => {
     state.createDraft.prompt = t.value;
     const btn = resolveMount()?.querySelector('[data-testid="new-sidecar-submit"]');
     if (btn) btn.disabled = !state.createDraft.name.trim() || !state.createDraft.prompt.trim();
+  } else if (t.dataset.role === "new-sidecar-cron") {
+    state.createDraft.cronExpr = t.value;
+  } else if (t.dataset.role === "new-sidecar-project") {
+    state.createDraft.projectName = t.value;
+  } else if (t.dataset.role === "new-sidecar-enabled") {
+    state.createDraft.enabled = Boolean(t.checked);
   }
 });
 
@@ -1343,6 +1469,12 @@ document.addEventListener("compositionend", (ev) => {
 });
 
 document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && state.viewMode === "create") {
+    ev.preventDefault();
+    state.viewMode = state.automations.length ? "list" : "empty";
+    render();
+    return;
+  }
   const t = ev.target;
   if (!(t instanceof Element) || !isInAutomationsScope(t)) return;
   if (t.dataset.role === "title-input" && ev.key === "Enter") {
@@ -1382,6 +1514,7 @@ window.CSGAutomations = {
     mountContainer = el || null;
     if (mountContainer) {
       ensureStylesheetLoaded();
+      mountContainer.classList.add("csg-automations-root");
       mountContainer.innerHTML = "";
       mountContainer.setAttribute("data-testid", "sidecars-view");
       mountContainer.setAttribute("data-sidecar-type", "automation");

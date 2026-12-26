@@ -76,10 +76,10 @@ export function renderUnifiedDiffHtml(file) {
         return `<div class="px-3 py-0.5 bg-secondary/50 text-muted-foreground font-mono text-xs whitespace-pre overflow-x-auto">${safe}</div>`;
       }
       if (line.startsWith("+") && !line.startsWith("+++")) {
-        return `<div class="px-3 bg-green-500/15 text-green-500 font-mono text-xs leading-5 whitespace-pre overflow-x-auto">${safe}</div>`;
+        return `<div class="px-3 text-foreground font-mono text-xs leading-5 whitespace-pre overflow-x-auto" style="background:var(--diffEditor-insertedLineBackground, var(--editor-diff-inserted-line-background, rgba(46,160,67,0.16)))">${safe}</div>`;
       }
       if (line.startsWith("-") && !line.startsWith("---")) {
-        return `<div class="px-3 bg-red-500/15 text-red-500 font-mono text-xs leading-5 whitespace-pre overflow-x-auto">${safe}</div>`;
+        return `<div class="px-3 text-foreground font-mono text-xs leading-5 whitespace-pre overflow-x-auto" style="background:var(--diffEditor-removedLineBackground, var(--editor-diff-removed-line-background, rgba(248,81,73,0.16)))">${safe}</div>`;
       }
       if (line.startsWith("diff --git") || line.startsWith("index ") || line.startsWith("---") || line.startsWith("+++")) {
         return `<div class="px-3 text-muted-foreground font-mono text-xs leading-5 whitespace-pre overflow-x-auto opacity-75">${safe}</div>`;
@@ -113,7 +113,7 @@ export function renderReviewChangesHtml({ loading = false, error = "", diff = nu
           const base = p.split("/").pop() || p;
           const dir = p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "";
           return (
-            `<button type="button" data-testid="changed-file-row" data-diff-jump="${escapeHtml(p)}" title="${escapeHtml(p)}" class="flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none focus-visible:ring-1 focus-visible:ring-ring py-1.5 px-2 select-none cursor-pointer ${isActive ? "bg-secondary text-foreground" : "bg-transparent text-secondary-foreground hover:bg-secondary hover:text-foreground"}">` +
+            `<button type="button" data-testid="changed-file-row" data-diff-jump="${escapeHtml(p)}" title="${escapeHtml(p)}" class="csg-review-file-row flex w-full items-center gap-1.5 rounded-lg border-none text-left outline-none focus-visible:ring-1 focus-visible:ring-border/80 py-1.5 px-2 select-none cursor-pointer ${isActive ? "bg-secondary text-foreground" : "bg-transparent text-secondary-foreground hover:bg-secondary hover:text-foreground"}">` +
             SVG_FILE +
             `<span class="min-w-0 flex-1 truncate text-sm">${escapeHtml(base)}${dir ? `<span class="ml-1.5 text-xs text-muted-foreground">${escapeHtml(dir)}</span>` : ""}</span>` +
             `<span class="inline-flex items-center gap-1 text-xs font-mono tabular-nums shrink-0">${add ? `<span class="text-green-500">+${add}</span>` : ""}${del ? `<span class="text-red-500">-${del}</span>` : ""}</span>` +
@@ -207,7 +207,8 @@ export function openReviewDiffView(options = {}) {
   overlay.className = "fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4";
 
   const frame = document.createElement("div");
-  frame.className = "flex flex-col w-full max-w-6xl h-[85vh] overflow-hidden rounded-xl border border-border bg-background shadow-2xl";
+  frame.className = "csg-review-diff-frame flex flex-col overflow-hidden rounded-xl border border-border bg-background shadow-2xl";
+  frame.style.cssText = "max-width: 1152px; height: 85vh; width: calc(100vw - 48px);";
   overlay.appendChild(frame);
   document.body.appendChild(overlay);
   activeModalEl = overlay;

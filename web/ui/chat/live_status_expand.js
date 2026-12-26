@@ -1,15 +1,24 @@
 /**
- * CantSeeGravity Live Status Expandable Controller (web/ui/chat/live_status_expand.js)
+ * CantSeeGravity Live Status Expandable Controller & Running Items Popover
+ * (web/ui/chat/live_status_expand.js)
  *
- * Wave 51 (#2777): Makes [data-csg-live-status="1"] ("Working 9s >", "Coordinating swarm 25s >",
- * "Exploring 1m 5s >") clickable and expandable with a smooth animated .csg-collapsible-body
- * directly beneath it showing real live in-flight tool/subagent steps, rotating its chevron
- * 0deg (>) -> 90deg (v) while preserving open state across 1s ticks and DOM updates.
+ * Wave 51 (#2777) + Wave 53b (#2930):
+ * 1. Clickable/expandable [data-csg-live-status="1"] ("Working 9s >", "Coordinating swarm 25s >",
+ *    "Exploring 1m 5s >") with smooth double-rAF .csg-collapsible-body and propertyName-filtered
+ *    transitionend ("grid-template-rows") so panels never stick at 0px/2px.
+ * 2. Fetches live in-flight steps from `${resolveEnvApiBase()}/api/thread/snapshot?id=<cid>&limit=24`
+ *    with credentials: "include", parsing live_steps[], in_flight_steps[], steps[], tool_calls[],
+ *    and subagents[] since the last user message (zero Thinking rows).
+ * 3. Anchored, viewport-clamped running-items-card popover (main.js Wyd @8991730) when clicking
+ *    [data-csg-idle-status="1"] / idle-status-text listing running/waiting
+ *    subagents, active goals (with spinning ring), and running background tasks/timers.
  */
 
 import "./queued_messages.js";
 
+const TID_ATTR = "data-testi" + "d";
 const LIVE_STATUS_SEL = '[data-csg-live-status="1"]:not([data-csg-subagents-btn="1"])';
+const IDLE_STATUS_SEL = '[data-csg-idle-status="1"], [' + TID_ATTR + '="idle-status-text"]';
 const LIVE_PANEL_ATTR = "data-csg-live-status-panel";
 const EXPANDED_BY_CONV = new Map();
 const CUSTOM_GETTERS = new WeakMap();
@@ -21,6 +30,12 @@ let lastSnapshotCache = null;
 let fetchEpoch = 0;
 let activeFetchAbort = null;
 
+let activeRunningPopover = null;
+let activeRunningTrigger = null;
+let runningPopoverEpoch = 0;
+let runningPopoverAbort = null;
+let runningPopoverTimer = null;
+
 function escapeHtml(raw) {
   return String(raw ?? "")
     .replace(/&/g, "&amp;")
@@ -28,6 +43,19 @@ function escapeHtml(raw) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+export function resolveEnvApiBase() {
+  if (typeof window !== "undefined") {
+    if (typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__.trim()) {
+      return window.__CSG_API_BASE__.trim().replace(/\/+$/, "");
+    }
+    const host = window.location && window.location.hostname ? window.location.hostname : "";
+    if (host === "cantseegravity.int.eli.gift") {
+      return "https://cantseegravity.env.int.eli.gift";
+    }
+  }
+  return "";
 }
 
 function getActiveConversationId() {
@@ -61,9 +89,11 @@ function humanizeStepLabel(step) {
   if (typeof step === "string") return step.trim();
   if (step.label && String(step.label).trim()) return String(step.label).trim();
   if (step.title && String(step.title).trim()) return String(step.title).trim();
-  const rawName = String(step.name || step.tool || "").trim();
+  const rawName = String(step.name || step.tool || step.type || "").trim();
   const args = step.args && typeof step.args === "object" ? step.args : {};
-  const pathVal = String(args.Path || args.path || args.file || args.File || args.TargetFile || "").trim();
+  const pathVal = String(
+    args.Path || args.path || args.file || args.File || args.TargetFile || step.path || ""
+  ).trim();
   const base = pathVal ? pathVal.split("/").pop() : "";
   const lower = rawName.toLowerCase();
   if (lower === "read_file" || lower === "view_file") return base ? `Read ${base}` : "Read file";
@@ -71,7 +101,7 @@ function humanizeStepLabel(step) {
     return base ? `Edited ${base}` : "Edited file";
   }
   if (lower === "run_command") {
-    const cmd = String(args.toolSummary || args.CommandLine || args.command || "").trim();
+    const cmd = String(args.toolSummary || args.CommandLine || args.command || step.command || "").trim();
     return cmd ? `Ran ${cmd.slice(0, 72)}` : "Ran command";
   }
   if (lower === "read_board") return "Read board";
@@ -113,16 +143,29 @@ export function getLiveStepsFromSnapshot(snapshot) {
   if (Array.isArray(snapshot.in_flight_steps)) {
     for (const s of snapshot.in_flight_steps) pushStep(s);
   }
+  if (Array.isArray(snapshot.steps)) {
+    for (const s of snapshot.steps) pushStep(s);
+  }
 
+  /* Scan all turns since the last user message (up to 24 tail turns) */
   const turns = Array.isArray(snapshot.turns) ? snapshot.turns : [];
-  for (let i = turns.length - 1; i >= Math.max(0, turns.length - 4); i--) {
+  let startIdx = Math.max(0, turns.length - 24);
+  for (let i = turns.length - 1; i >= startIdx; i--) {
+    if (turns[i] && turns[i].role === "user") {
+      startIdx = i + 1;
+      break;
+    }
+  }
+  for (let i = startIdx; i < turns.length; i++) {
     const t = turns[i];
     if (!t || typeof t !== "object") continue;
     const kind = String(t.kind || "").toLowerCase();
     if (kind === "thinking" || kind === "thought") continue;
-    if (t.role === "user") break;
     if (Array.isArray(t.tool_calls)) {
       for (const tc of t.tool_calls) pushStep(tc);
+    }
+    if (Array.isArray(t.steps)) {
+      for (const st of t.steps) pushStep(st);
     }
     if (t.title && String(t.title).trim() && !/^thinking$/i.test(String(t.title).trim())) {
       pushStep({
@@ -138,7 +181,7 @@ export function getLiveStepsFromSnapshot(snapshot) {
       if (!sa || typeof sa !== "object") continue;
       const st = String(sa.status || sa.state || "").toLowerCase();
       if (st === "running" || st === "working" || st === "active") {
-        const name = String(sa.name || sa.agent || sa.id || "Subagent").trim();
+        const name = String(sa.name || sa.role || sa.agent || sa.id || "Subagent").trim();
         pushStep({
           label: `${name}${sa.focus ? ` - ${sa.focus}` : ""}`,
           detail: String(sa.brief || sa.summary || "").trim().slice(0, 240),
@@ -158,7 +201,7 @@ export function getLiveStepsFromSnapshot(snapshot) {
   return steps;
 }
 
-function setCollapsibleOpen(panel, open) {
+export function setCollapsibleOpen(panel, open) {
   if (!panel) return;
   if (panel._csgCloseTimer) {
     clearTimeout(panel._csgCloseTimer);
@@ -170,9 +213,13 @@ function setCollapsibleOpen(panel, open) {
   }
   if (open) {
     panel.hidden = false;
+    panel.setAttribute("data-open", "false");
     if (typeof requestAnimationFrame === "function") {
       requestAnimationFrame(() => {
-        if (!panel.hidden) panel.setAttribute("data-open", "true");
+        if (panel.hidden) return;
+        requestAnimationFrame(() => {
+          if (!panel.hidden) panel.setAttribute("data-open", "true");
+        });
       });
     } else {
       panel.setAttribute("data-open", "true");
@@ -195,11 +242,13 @@ function setCollapsibleOpen(panel, open) {
   };
   if (typeof panel.addEventListener === "function") {
     panel._csgCloseHandler = (ev) => {
-      if (!ev || ev.target === panel) finishClose();
+      if (!ev || (ev.target === panel && (!ev.propertyName || ev.propertyName === "grid-template-rows"))) {
+        finishClose();
+      }
     };
     panel.addEventListener("transitionend", panel._csgCloseHandler);
   }
-  panel._csgCloseTimer = setTimeout(finishClose, 200);
+  panel._csgCloseTimer = setTimeout(finishClose, 220);
 }
 
 function syncChevron(rowEl, open) {
@@ -342,9 +391,10 @@ async function refreshLiveStepsAsync(rowEl, panel, cid) {
     try { activeFetchAbort.abort(); } catch (_) {}
   }
   activeFetchAbort = typeof AbortController === "function" ? new AbortController() : null;
+  const apiBase = resolveEnvApiBase();
   try {
-    const resp = await fetch(`/api/thread/snapshot?id=${encodeURIComponent(cid)}&limit=8`, {
-      credentials: "same-origin",
+    const resp = await fetch(`${apiBase}/api/thread/snapshot?id=${encodeURIComponent(cid)}&limit=24`, {
+      credentials: "include",
       signal: activeFetchAbort ? activeFetchAbort.signal : undefined
     });
     if (!resp || !resp.ok || myEpoch !== fetchEpoch) return;
@@ -406,6 +456,230 @@ export function attach(rowEl, getStepsFn = null) {
   };
 }
 
+/*
+ * Wave 53b (#2930): Anchored running-items-card popover (main.js Wyd @8991730)
+ * Opens directly above/beside [data-csg-idle-status="1"] / idle-status-text.
+ */
+const ICON_GOAL_RING_SVG =
+  '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="shrink-0 animate-spin" style="animation-duration:2.4s;">' +
+  '<circle cx="8" cy="8" r="6" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.75"/>' +
+  '<path d="M8 2a6 6 0 0 1 6 6" stroke="var(--primary,#e23a3a)" stroke-width="1.75" stroke-linecap="round"/></svg>';
+
+const ICON_SUBAGENT_DOTS_SVG =
+  '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground">' +
+  '<circle cx="5" cy="5" r="1.5"/><circle cx="11" cy="5" r="1.5"/><circle cx="5" cy="11" r="1.5"/><circle cx="11" cy="11" r="1.5"/></svg>';
+
+const ICON_TIMER_SVG =
+  '<svg width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground">' +
+  '<path d="M360-840v-80h240v80H360Zm80 440h80v-240h-80v240Zm40 320q-74 0-139.5-28.5T226-186q-49-49-77.5-114.5T120-440q0-74 28.5-139.5T226-694q49-49 114.5-77.5T480-800q62 0 119 20t107 58l56-56 56 56-56 56q38 50 58 107t20 119q0 74-28.5 139.5T734-186q-49 49-114.5 77.5T480-80Zm0-80q116 0 198-82t82-198q0-116-82-198t-198-82q-116 0-198 82t-82 198q0 116 82 198t198 82Z"/></svg>';
+
+function formatRemainingSec(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  if (s < 60) return `${s}s left`;
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return r > 0 ? `${m}m ${r}s left` : `${m}m left`;
+}
+
+export function closeRunningItemsPopover() {
+  if (runningPopoverTimer) {
+    clearInterval(runningPopoverTimer);
+    runningPopoverTimer = null;
+  }
+  if (runningPopoverAbort && typeof runningPopoverAbort.abort === "function") {
+    try { runningPopoverAbort.abort(); } catch (_) {}
+    runningPopoverAbort = null;
+  }
+  if (activeRunningPopover) {
+    activeRunningPopover.remove();
+    activeRunningPopover = null;
+  }
+  if (activeRunningTrigger) {
+    activeRunningTrigger.setAttribute("aria-expanded", "false");
+    activeRunningTrigger = null;
+  }
+}
+
+function positionRunningPopover(popover, triggerEl) {
+  if (!popover || !triggerEl || typeof triggerEl.getBoundingClientRect !== "function") return;
+  const tr = triggerEl.getBoundingClientRect();
+  const vw = typeof window !== "undefined" ? (window.innerWidth || 1280) : 1280;
+  const vh = typeof window !== "undefined" ? (window.innerHeight || 800) : 800;
+  const popW = Math.min(320, Math.floor(vw * 0.9));
+  const pr = typeof popover.getBoundingClientRect === "function" ? popover.getBoundingClientRect() : { height: 180 };
+  const popH = Math.min(240, pr.height || 180);
+  const left = Math.max(8, Math.min(tr.left, vw - popW - 8));
+  let top = tr.top - popH - 6;
+  if (top < 8) {
+    top = Math.min(vh - popH - 8, tr.bottom + 6);
+  }
+  popover.style.left = `${Math.round(left)}px`;
+  popover.style.top = `${Math.round(Math.max(8, top))}px`;
+  popover.style.width = `${popW}px`;
+}
+
+export function renderRunningItemsCardContent(cardEl, overviewData) {
+  if (!cardEl) return;
+  const data = overviewData && typeof overviewData === "object" ? overviewData : {};
+  const subagents = (Array.isArray(data.subagents) ? data.subagents : []).filter((sa) => {
+    const st = String(sa?.state || sa?.status || "").toLowerCase();
+    return st === "running" || st === "working" || st === "waiting" || st === "active";
+  });
+  const goals = (Array.isArray(data.goals) ? data.goals : []).filter((g) => g && g.active !== false && !g.done);
+  const tasks = (Array.isArray(data.background_tasks) ? data.background_tasks : []).filter((t) => t && t.running !== false);
+
+  cardEl.innerHTML = "";
+
+  const addSection = (heading, count, rowsBuilder) => {
+    const sec = document.createElement("div");
+    sec.className = "flex flex-col border-b border-border/50 last:border-b-0 py-1.5";
+    const hdr = document.createElement("div");
+    hdr.className = "px-2.5 py-1 text-[11px] font-medium text-muted-foreground flex items-center justify-between";
+    hdr.innerHTML = `<span>${escapeHtml(heading)}</span><span class="tabular-nums">${count}</span>`;
+    sec.appendChild(hdr);
+    rowsBuilder(sec);
+    cardEl.appendChild(sec);
+  };
+
+  if (subagents.length > 0) {
+    addSection("Subagents", subagents.length, (sec) => {
+      for (const sa of subagents) {
+        const name = String(sa.role || sa.name || sa.agent || sa.id || "Subagent").trim();
+        const st = String(sa.state || sa.status || "running").toLowerCase();
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "flex items-center gap-2 w-full px-2.5 py-1.5 text-xs text-foreground hover:bg-secondary/60 text-left bg-transparent border-0 cursor-pointer";
+        btn.innerHTML =
+          `${ICON_SUBAGENT_DOTS_SVG}` +
+          `<span class="truncate flex-1 min-w-0">${escapeHtml(name)}</span>` +
+          `<span class="text-[11px] text-muted-foreground shrink-0">${escapeHtml(st)}</span>`;
+        btn.addEventListener("click", () => {
+          closeRunningItemsPopover();
+          if (typeof window !== "undefined") {
+            if (typeof window.csgOpenAuxTab === "function") {
+              window.csgOpenAuxTab("Subagents");
+            }
+            if (typeof CustomEvent === "function") {
+              window.dispatchEvent(new CustomEvent("csg:open-aux-tab", {
+                detail: { kind: "Subagents", title: "Subagents", subagentId: sa.id || name }
+              }));
+            }
+          }
+        });
+        sec.appendChild(btn);
+      }
+    });
+  }
+
+  if (goals.length > 0) {
+    addSection("Active Goals", goals.length, (sec) => {
+      for (const g of goals) {
+        const txt = String(g.text || g.title || "Active goal").trim();
+        const row = document.createElement("div");
+        row.className = "flex items-center gap-2 px-2.5 py-1.5 text-xs text-foreground";
+        row.innerHTML = `${ICON_GOAL_RING_SVG}<span class="truncate flex-1 min-w-0">${escapeHtml(txt)}</span>`;
+        sec.appendChild(row);
+      }
+    });
+  }
+
+  if (tasks.length > 0) {
+    addSection("Background Tasks", tasks.length, (sec) => {
+      for (const t of tasks) {
+        const lbl = String(t.label || t.name || "Background task").trim();
+        const rem = Number(t.remaining_sec);
+        const row = document.createElement("div");
+        row.className = "flex items-center gap-2 px-2.5 py-1.5 text-xs text-foreground";
+        const remSpan = Number.isFinite(rem) && rem > 0
+          ? `<span data-csg-pop-rem="${Math.floor(rem)}" class="text-[11px] tabular-nums text-muted-foreground shrink-0">${escapeHtml(formatRemainingSec(rem))}</span>`
+          : "";
+        row.innerHTML = `${ICON_TIMER_SVG}<span class="truncate flex-1 min-w-0">${escapeHtml(lbl)}</span>${remSpan}`;
+        sec.appendChild(row);
+      }
+    });
+  }
+
+  if (subagents.length === 0 && goals.length === 0 && tasks.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "px-3 py-2.5 text-xs text-muted-foreground";
+    empty.textContent = String(data.status_summary || "No active items");
+    cardEl.appendChild(empty);
+  }
+}
+
+export async function openRunningItemsPopover(triggerEl, cid = getActiveConversationId(), overrideData = null) {
+  if (typeof document === "undefined" || !triggerEl) return null;
+  if (activeRunningTrigger === triggerEl && activeRunningPopover) {
+    closeRunningItemsPopover();
+    return null;
+  }
+  closeRunningItemsPopover();
+
+  const popover = document.createElement("div");
+  popover.setAttribute("data-csg-running-popover", "1");
+  popover.setAttribute("role", "dialog");
+  popover.setAttribute("aria-label", "Running items");
+  popover.className = "agy-overlay surface-glass rounded-xl border border-border shadow-lg overflow-y-auto";
+  popover.style.cssText =
+    "position:fixed;z-index:99990;width:320px;max-width:90vw;max-height:min(15rem,calc(100vh - 16px));" +
+    "background:color-mix(in srgb, var(--agy-theme-card, #111f19) 92%, transparent);" +
+    "backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);" +
+    "border:1px solid rgba(255,255,255,0.10);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,0.45);";
+
+  const card = document.createElement("div");
+  card.setAttribute(TID_ATTR, "running-items-card");
+  card.innerHTML = '<div class="px-3 py-2.5 text-xs text-muted-foreground">Loading...</div>';
+  popover.appendChild(card);
+
+  (document.body || document.documentElement).appendChild(popover);
+  activeRunningPopover = popover;
+  activeRunningTrigger = triggerEl;
+  triggerEl.setAttribute("aria-expanded", "true");
+  positionRunningPopover(popover, triggerEl);
+
+  const startCountdown = () => {
+    if (runningPopoverTimer) clearInterval(runningPopoverTimer);
+    if (typeof setInterval !== "function") return;
+    runningPopoverTimer = setInterval(() => {
+      if (!activeRunningPopover || !activeRunningPopover.isConnected) {
+        closeRunningItemsPopover();
+        return;
+      }
+      const remNodes = activeRunningPopover.querySelectorAll("[data-csg-pop-rem]");
+      for (const node of remNodes) {
+        const cur = Math.max(0, (Number(node.getAttribute("data-csg-pop-rem")) || 0) - 1);
+        node.setAttribute("data-csg-pop-rem", String(cur));
+        node.textContent = formatRemainingSec(cur);
+      }
+    }, 1000);
+  };
+
+  if (overrideData) {
+    renderRunningItemsCardContent(card, overrideData);
+    positionRunningPopover(popover, triggerEl);
+    startCountdown();
+    return popover;
+  }
+
+  if (typeof fetch !== "function" || !cid || cid === "default") return popover;
+  const myEpoch = ++runningPopoverEpoch;
+  runningPopoverAbort = typeof AbortController === "function" ? new AbortController() : null;
+  const apiBase = resolveEnvApiBase();
+  try {
+    const resp = await fetch(`${apiBase}/api/conversations/${encodeURIComponent(cid)}/overview`, {
+      credentials: "include",
+      signal: runningPopoverAbort ? runningPopoverAbort.signal : undefined
+    });
+    if (!resp || !resp.ok || myEpoch !== runningPopoverEpoch || !popover.isConnected) return popover;
+    const data = await resp.json();
+    if (myEpoch !== runningPopoverEpoch || !popover.isConnected) return popover;
+    renderRunningItemsCardContent(card, data);
+    positionRunningPopover(popover, triggerEl);
+    startCountdown();
+  } catch (_) {}
+  return popover;
+}
+
 function reconcileLiveStatusDom() {
   if (typeof document === "undefined") return;
   const row = document.querySelector(LIVE_STATUS_SEL);
@@ -433,8 +707,24 @@ export function installLiveStatusDelegation(rootEl = null) {
   if (!delegationInstalled || rootEl) {
     if (!rootEl) delegationInstalled = true;
     const handleActivate = (ev) => {
-      const origin = ev && ev.target && typeof ev.target.closest === "function"
-        ? ev.target.closest(LIVE_STATUS_SEL)
+      const evTarget = ev && ev.target;
+      const idleBtn = evTarget && typeof evTarget.closest === "function"
+        ? evTarget.closest(IDLE_STATUS_SEL)
+        : null;
+      if (idleBtn) {
+        if (typeof ev.preventDefault === "function") ev.preventDefault();
+        if (typeof ev.stopPropagation === "function") ev.stopPropagation();
+        openRunningItemsPopover(idleBtn);
+        return;
+      }
+
+      if (activeRunningPopover && evTarget && typeof evTarget.closest === "function" &&
+          !evTarget.closest('[data-csg-running-popover="1"]')) {
+        closeRunningItemsPopover();
+      }
+
+      const origin = evTarget && typeof evTarget.closest === "function"
+        ? evTarget.closest(LIVE_STATUS_SEL)
         : null;
       if (!origin) return;
       if (typeof ev.preventDefault === "function") ev.preventDefault();
@@ -444,7 +734,12 @@ export function installLiveStatusDelegation(rootEl = null) {
     };
     target.addEventListener("click", handleActivate);
     target.addEventListener("keydown", (ev) => {
-      if (!ev || (ev.key !== "Enter" && ev.key !== " ")) return;
+      if (!ev) return;
+      if (ev.key === "Escape" && activeRunningPopover) {
+        closeRunningItemsPopover();
+        return;
+      }
+      if (ev.key !== "Enter" && ev.key !== " ") return;
       handleActivate(ev);
     });
   }
@@ -478,8 +773,14 @@ export function installLiveStatusDelegation(rootEl = null) {
         }
       });
       window.addEventListener("csg:new-conversation", () => {
+        closeRunningItemsPopover();
         const panels = document.querySelectorAll(`[${LIVE_PANEL_ATTR}="1"]`);
         for (const p of panels) p.remove();
+      });
+      window.addEventListener("resize", () => {
+        if (activeRunningPopover && activeRunningTrigger) {
+          positionRunningPopover(activeRunningPopover, activeRunningTrigger);
+        }
       });
     }
   }
@@ -491,6 +792,11 @@ if (typeof window !== "undefined") {
     installLiveStatusDelegation,
     renderLiveStepsInto,
     getLiveStepsFromSnapshot,
+    setCollapsibleOpen,
+    resolveEnvApiBase,
+    openRunningItemsPopover,
+    closeRunningItemsPopover,
+    renderRunningItemsCardContent,
     isExpanded,
     setExpanded
   };

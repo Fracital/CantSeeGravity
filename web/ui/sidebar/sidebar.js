@@ -716,10 +716,16 @@ export function mountSidebar(container, initialData = {}) {
     }
     const row = state.rows.find((r) => r.id === id);
     if (!row) return "";
+    const isPinned = Boolean(row.pinned || row.section === "pinned");
+    const isRunning = Boolean(row.taskRunning || row.loading || row.is_running || row.status === "task_running");
+    const stopItem = isRunning
+      ? `<button type="button" class="csg-menu-item" role="menuitem" data-ctx-action="row-stop" data-ctx-id="${escapeHtml(id)}">Stop</button>`
+      : "";
     return `
       <div data-testid="sidebar-conversation-context-menu" class="csg-popover-card" role="menu" style="top:${y}px;left:${x}px;width:200px;">
         <button type="button" class="csg-menu-item" role="menuitem" data-ctx-action="row-open" data-ctx-id="${escapeHtml(id)}">Open Conversation</button>
-        <button type="button" class="csg-menu-item" role="menuitem" data-ctx-action="row-toggle-pin" data-ctx-id="${escapeHtml(id)}">${row.section === "pinned" ? "Unpin" : "Pin"}</button>
+        ${stopItem}
+        <button type="button" class="csg-menu-item" role="menuitem" data-ctx-action="row-toggle-pin" data-ctx-id="${escapeHtml(id)}">${isPinned ? "Unpin" : "Pin"}</button>
         <button type="button" class="csg-menu-item" role="menuitem" data-ctx-action="row-toggle-unread" data-ctx-id="${escapeHtml(id)}">${row.unread ? "Mark as Read" : "Mark as Unread"}</button>
         <div class="my-1 h-px" style="background:var(--border);"></div>
         <button type="button" class="csg-menu-item" role="menuitem" data-ctx-action="row-archive" data-ctx-id="${escapeHtml(id)}">Archive Conversation</button>
@@ -1254,8 +1260,16 @@ if (typeof document !== "undefined") {
     if ((shellConvList || shellProjList) && document.body.dataset.csgSidebarHydrated !== "1") {
       document.body.dataset.csgSidebarHydrated = "1";
       if (shellProjList) {
-        shellProjList.style.maxHeight = "46vh";
-        shellProjList.style.overflowY = "auto";
+        shellProjList.style.setProperty("overflow", "visible", "important");
+        shellProjList.style.setProperty("max-height", "none", "important");
+        shellProjList.style.setProperty("height", "auto", "important");
+        shellProjList.style.setProperty("flex", "0 0 auto", "important");
+        const projWrap = shellProjList.parentElement;
+        if (projWrap && projWrap.id !== "conversation-list-sidebar") {
+          projWrap.style.setProperty("overflow", "visible", "important");
+          projWrap.style.setProperty("max-height", "none", "important");
+          projWrap.style.setProperty("flex", "0 0 auto", "important");
+        }
       }
 
       const formatRelativeAge = (raw) => {
@@ -1688,6 +1702,9 @@ if (typeof document !== "undefined") {
           const st = document.createElement("style");
           st.setAttribute("data-csg-sidebar-row-actions-style", "1");
           st.textContent = [
+            "#csg-projects-list, [data-testid=\"sidebar-projects-rows\"] {",
+            "  overflow: visible !important; max-height: none !important; height: auto !important; flex: 0 0 auto !important;",
+            "}",
             "#csg-projects-list .agy-row-actions .agy-row-action-btn, #csg-conversations-list .agy-row-actions .agy-row-action-btn {",
             "  width: 24px !important; height: 24px !important; min-width: 24px !important;",
             "  padding: 0 !important; border-radius: 9999px !important; flex-shrink: 0 !important;",
@@ -1759,12 +1776,15 @@ if (typeof document !== "undefined") {
       const openShellConversationContextMenu = (row, x, y, triggerEl) => {
         if (!row) return;
         const ctxApi = window.CsgContextMenus;
+        const isRunning = Boolean(row.taskRunning || row.loading);
         if (ctxApi && typeof ctxApi.open === "function" && ctxApi.CONVERSATION_CONTEXT_MENU) {
           ctxApi.open(ctxApi.CONVERSATION_CONTEXT_MENU, x, y, {
             conversationId: row.id,
             conversationTitle: row.title,
             title: row.title,
             pinned: Boolean(row.pinned),
+            running: isRunning,
+            isRunning,
             unread: Boolean(row.hasUnread),
             project: row.project || "",
             projectName: row.project || "",

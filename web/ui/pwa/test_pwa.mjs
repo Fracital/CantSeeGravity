@@ -299,7 +299,7 @@ async function main() {
 
     assert(swInfo.manifestHref === "/manifest.webmanifest", `manifest link=${swInfo.manifestHref}`);
     assert(swInfo.regCount === 1, `SW registrations=${swInfo.regCount}`);
-    assert(swInfo.cacheNames.includes("csg-pwa-v4"), `expected csg-pwa-v4 cache, got ${JSON.stringify(swInfo.cacheNames)}`);
+    assert(swInfo.cacheNames.includes("csg-pwa-v6"), `expected csg-pwa-v6 cache, got ${JSON.stringify(swInfo.cacheNames)}`);
     assert(swInfo.hasWasmCached && swInfo.hasManifestCached && swInfo.hasIcon192Cached, `precache missing immutable assets: ${JSON.stringify(swInfo)}`);
     assert(!swInfo.hasHtmlCached, `zero-leak SSR violation: HTML navigation was cached: ${JSON.stringify(swInfo)}`);
 

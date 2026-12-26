@@ -113,8 +113,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 5px 10px;
+  gap: 4px;
+  padding: 0 5px 0 8px;
   background: var(--agy-tabstrip-bg);
   border-bottom: 1px solid var(--agy-tabstrip-border);
   user-select: none;
@@ -129,10 +129,9 @@ html[data-agy-browser-tabs="top"] body {
 }
 
 #agy-browser-tabstrip .agy-tabstrip-viewport {
-  position: fixed;
-  left: 8px;
-  top: 0;
-  width: 1715px;
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
   height: 36px;
   display: flex;
   align-items: center;
@@ -141,8 +140,7 @@ html[data-agy-browser-tabs="top"] body {
 
 #agy-browser-tabstrip .agy-tabstrip-tabs {
   display: flex;
-  flex: 0 0 1683px;
-  width: 1683px;
+  flex: 1 1 auto;
   height: 26px;
   min-width: 0;
   align-items: center;
@@ -336,9 +334,7 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close:hover {
 }
 
 #agy-browser-tabstrip .agy-tabstrip-wincontrols {
-  position: fixed;
-  left: 1727px;
-  top: 6px;
+  position: relative;
   width: 97px;
   height: 24px;
   display: inline-flex;
@@ -403,9 +399,7 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close:hover {
 }
 
 .csg-top-left-cluster {
-  position: fixed;
-  left: 0;
-  top: 36px;
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -453,39 +447,46 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close:hover {
 }
 
 #titlebar-service-announcement-slot {
-  position: fixed;
-  left: 265px;
-  top: 54px;
-  width: 1432px;
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
   height: 4px;
   display: flex;
   align-items: center;
 }
 
-#main-content-header,
-#titlebar-container {
-  position: fixed;
-  left: 257px;
-  top: 36px;
-  width: 1572px;
+#main-content-header {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: 61px;
   height: 40px;
+  display: flex;
+  align-items: center;
+}
+
+#titlebar-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding-right: 8px;
 }
 
 #titlebar-leading {
-  position: fixed;
-  left: 257px;
-  top: 56px;
+  flex: 0 0 8px;
   width: 8px;
   height: 0;
+  padding: 0;
 }
 
 #pane-titlebar-toolbar,
 #pane-titlebar-toolbar-group {
-  position: fixed;
-  left: 1697px;
-  top: 42px;
   width: 124px;
   height: 28px;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;
@@ -493,28 +494,27 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close:hover {
 }
 
 #top-right-cluster {
-  position: fixed;
-  left: 1793px;
-  top: 36px;
+  position: absolute;
+  right: 0;
+  top: 0;
   width: 36px;
   height: 40px;
   padding-right: 8px;
+  display: flex;
+  align-items: center;
   justify-content: flex-start;
 }
 
 #side-panel-tab-strip-scroller {
-  position: fixed;
-  left: 1835px;
-  top: 15.5px;
+  position: relative;
   width: 0;
   height: 8px;
   padding: 0;
 }
 
 #side-panel-custom-trailing-tabs {
-  position: fixed;
-  left: 1867px;
-  top: 6px;
+  position: relative;
+  margin-left: 32px;
   width: 32px;
   height: 28px;
   padding: 0;
@@ -579,7 +579,7 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close:hover {
 .csg-header-more-menu {
   position: fixed;
   top: 38px;
-  left: 1577px;
+  right: 72px;
   width: 180px;
   height: 37px;
   min-height: 37px;
