@@ -1054,10 +1054,37 @@ strong .csg-inline-code,
   cursor: default;
 }
 
-/* Wave 30 + Wave 32: compact verbatim worked-for-collapsible spacing, prose margins, and scroll-to-bottom pill */
+/* Wave 30 + Wave 32 + Wave 45: verbatim ref/chat_thread.json typography, padding, and colors */
 [data-testid="agent-response"] {
   margin: 0;
   padding: 0;
+}
+
+.csg-live-chat-thread [data-testid="agent-response"] {
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 350;
+  line-height: 20px;
+  color: var(--agy-theme-fg, rgb(251, 243, 228));
+}
+
+.csg-live-chat-thread [data-testid="user-message"] {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 350;
+  line-height: 20px;
+  color: var(--agy-theme-fg, rgb(251, 243, 228));
+}
+
+.csg-live-chat-thread [data-testid="user-message-bubble"] {
+  background-color: var(--agy-theme-card, rgb(29, 46, 37));
+  color: var(--agy-theme-fg, rgb(251, 243, 228));
+  font-size: 14px;
+  font-weight: 350;
+  line-height: 20px;
+  padding: 8px 12px;
+  gap: 8px;
 }
 
 [data-testid="agent-response"] [data-step-list="true"] {
@@ -1067,10 +1094,13 @@ strong .csg-inline-code,
 }
 
 [data-testid="worked-for-collapsible"] {
-  min-height: 26px;
-  padding: 2px 8px;
-  font-size: 13.5px;
-  line-height: 1.4;
+  min-height: 32px;
+  padding: 4px 8px;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 350;
+  line-height: 20px;
+  color: var(--agy-theme-fg, rgb(251, 243, 228));
 }
 
 [data-testid="worked-for-collapsible"] svg.csg-wf-chevron,
@@ -1115,8 +1145,10 @@ strong .csg-inline-code,
 
 [data-markdown-root].prose.markdown {
   gap: 0;
-  font-size: 13.75px;
-  line-height: 1.5;
+  font-size: 14px;
+  font-weight: 350;
+  line-height: 20px;
+  color: var(--agy-theme-fg, rgb(251, 243, 228));
 }
 
 [data-markdown-root].prose.markdown > p {
@@ -1240,13 +1272,25 @@ strong .csg-inline-code,
   gap: 6px;
 }
 
-.csg-live-chat-thread [data-testid="agent-response"],
-.csg-live-chat-thread [data-testid="worked-for-collapsible"],
+.csg-live-chat-thread [data-testid="agent-response"] {
+  margin-top: 0;
+  margin-bottom: 0;
+  padding: 0;
+}
+
+.csg-live-chat-thread [data-testid="worked-for-collapsible"] {
+  margin-top: 0;
+  margin-bottom: 0;
+  padding: 4px 8px;
+}
+
 .csg-live-chat-thread [data-testid="cascade-system-message-toolbar"] {
   margin-top: 0;
   margin-bottom: 0;
-  padding-top: 2px;
-  padding-bottom: 2px;
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: 350;
+  line-height: 20px;
 }
 
 /* Wave 42b: verbatim compaction divider & error alert fallback tokens */
