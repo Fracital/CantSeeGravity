@@ -359,14 +359,13 @@ export function getLiveStepsFromSnapshot(snapshot) {
     }
   }
 
-  if (steps.length === 0) {
-    const focus = String(snapshot.status_summary || snapshot.focus || snapshot.status_message || "").trim();
-    if (focus && !/^thinking$/i.test(focus)) {
-      steps.push({ icon: "", label: focus, filePath: "", fileBase: "", detail: "", status: "running", expandable: false });
-    }
-  }
+  /* Never repeat the live status header's own focus text inside its expanded drawer */
+  const headerFocus = String(snapshot.status_summary || snapshot.focus || snapshot.status_message || "").trim().toLowerCase();
+  const filtered = headerFocus
+    ? steps.filter((s) => String(s?.label || "").trim().toLowerCase() !== headerFocus)
+    : steps;
 
-  return steps;
+  return filtered;
 }
 
 export function setCollapsibleOpen(panel, open) {

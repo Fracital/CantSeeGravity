@@ -890,8 +890,8 @@ body[data-aux-open="true"] #csg-slot-aux {
   pointer-events: auto;
 }
 
-/* Auto-hide floating Overview on narrow viewports so it never overlaps steps-checklist/changed-files */
-@media (max-width: 1400px) {
+/* Auto-hide floating Overview whenever viewport cannot fit 256px sidebar + 768px centered thread + 352px card without overlap */
+@media (max-width: 1720px) {
   #csg-floating-overview-host {
     opacity: 0 !important;
     pointer-events: none !important;

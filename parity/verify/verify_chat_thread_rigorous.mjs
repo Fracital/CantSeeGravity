@@ -79,7 +79,7 @@ function requestRaw(urlStr, opts = {}) {
 async function mintAuthCookie() {
   const res = await requestRaw(`${LIVE_URL}/api/ssr/session`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "Origin": LIVE_URL, "X-CSG-CSRF": "1" },
     body: "{}",
   });
   const setCookie = res.headers["set-cookie"] || [];
@@ -245,7 +245,7 @@ async function run() {
     /* Authenticate in browser context */
     await cdp.send("Page.navigate", { url: `${LIVE_URL}/` });
     await new Promise((r) => setTimeout(r, 1500));
-    await cdp.evalJs(`fetch("/api/ssr/session", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: "{}" }).then(r => r.status)`);
+    await cdp.evalJs(`fetch("/api/ssr/session", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", "X-CSG-CSRF": "1" }, body: "{}" }).then(r => r.status)`);
 
     /* Reload / with auth cookie so full SSR + hydration runs */
     await cdp.send("Page.navigate", { url: `${LIVE_URL}/` });

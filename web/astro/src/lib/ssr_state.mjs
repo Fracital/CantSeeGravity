@@ -56,7 +56,7 @@ export function sanitizeSsrValue(val) {
   return val;
 }
 
-const SSR_HMAC_KEY_PATH = process.env.CSG_SSR_HMAC_KEY_PATH || "/tmp/csg_ssr_hmac.key";
+const SSR_HMAC_KEY_PATH = process.env.CSG_SSR_HMAC_KEY_PATH || (fs.existsSync("/var/lib/cantseegravity") ? "/var/lib/cantseegravity/ssr_hmac.key" : "/tmp/csg_ssr_hmac.key");
 const SSR_SESSION_TTL_SEC = 30 * 24 * 60 * 60;
 let cachedSsrHmacKey = null;
 
