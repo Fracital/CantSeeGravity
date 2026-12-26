@@ -352,17 +352,17 @@ const SCENARIOS = [
   },
   {
     id: "07_worked_for_expand",
-    desc: "Click first Worked-for collapsible and inspect expanded drawer",
+    desc: "Click Worked-for collapsible and inspect expanded drawer",
     run: async (cdp) => {
-      const info = await cdp.evalJs(`(() => { const el = document.querySelector('[data-testid="worked-for-collapsible"]'); if (!el) return null; el.scrollIntoView({ block: "center" }); const r = el.getBoundingClientRect(); return { x: r.x + Math.min(40, r.width/2), y: r.y + r.height/2, before: el.getAttribute("aria-expanded") }; })()`);
+      const info = await cdp.evalJs(`(() => { const els = Array.from(document.querySelectorAll('[data-testid="worked-for-collapsible"]')).filter(e => e.getBoundingClientRect().height > 0); const el = els[els.length - 1] || els[0]; if (!el) return null; document.querySelectorAll('[data-csg-crawl-wf]').forEach(x => x.removeAttribute('data-csg-crawl-wf')); el.setAttribute('data-csg-crawl-wf', '1'); el.scrollIntoView({ block: "center" }); const r = el.getBoundingClientRect(); return { x: r.x + Math.min(40, r.width/2), y: r.y + r.height/2, before: el.getAttribute("aria-expanded"), label: (el.textContent || "").trim().slice(0, 60) }; })()`);
       if (!info) return { skipped: "no worked-for-collapsible" };
       await cdp.clickAt(info.x, info.y);
-      await new Promise((r) => setTimeout(r, 320));
-      const after = await cdp.evalJs(`(() => { const el = document.querySelector('[data-testid="worked-for-collapsible"]'); const d = el ? el.nextElementSibling : null; return { expanded: el ? el.getAttribute("aria-expanded") : null, drawerH: d ? Math.round(d.getBoundingClientRect().height) : 0, rows: d ? d.children.length : 0 }; })()`);
+      await new Promise((r) => setTimeout(r, 350));
+      const after = await cdp.evalJs(`(() => { const el = document.querySelector('[data-csg-crawl-wf="1"]') || document.querySelector('[data-testid="worked-for-collapsible"]'); const d = el ? el.nextElementSibling : null; return { expanded: el ? el.getAttribute("aria-expanded") : null, drawerH: d ? Math.round(d.getBoundingClientRect().height) : 0, rows: d ? d.children.length : 0, labelAfter: el ? (el.textContent || "").trim().slice(0, 60) : null }; })()`);
       return { ...info, ...after };
     },
     cleanup: async (cdp) => {
-      await cdp.evalJs(`(() => { const el = document.querySelector('[data-testid="worked-for-collapsible"][aria-expanded="true"]'); if (el) el.click(); })()`);
+      await cdp.evalJs(`(() => { const el = document.querySelector('[data-csg-crawl-wf="1"][aria-expanded="true"]') || document.querySelector('[data-testid="worked-for-collapsible"][aria-expanded="true"]'); if (el) el.click(); document.querySelectorAll('[data-csg-crawl-wf]').forEach(x => x.removeAttribute('data-csg-crawl-wf')); })()`);
       await new Promise((r) => setTimeout(r, 200));
     },
   },
@@ -385,7 +385,7 @@ const SCENARIOS = [
     id: "09_plugins_view",
     desc: "Click Plugins in sidebar",
     run: async (cdp) => {
-      const pt = await cdp.evalJs(`(() => { const el = document.querySelector('[data-testid="sidebar-plugins-button"], #sidebar-plugins-button, button[aria-label="Plugins"]'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x + r.width/2, y: r.y + r.height/2 }; })()`);
+      const pt = await cdp.evalJs(`(() => { const el = document.querySelector('[data-testid="sidebar-plugins-button"], #sidebar-plugins-button, button[aria-label="Plugins"]') || Array.from(document.querySelectorAll('#sidebar-pane button, #sidebar-pane a, aside button, aside a, [role="button"]')).find(e => e.getBoundingClientRect().width > 0 && (e.textContent || "").trim() === "Plugins"); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x + r.width/2, y: r.y + r.height/2 }; })()`);
       if (!pt) return { skipped: "missing Plugins button" };
       await cdp.clickAt(pt.x, pt.y);
       await new Promise((r) => setTimeout(r, 500));
@@ -396,7 +396,7 @@ const SCENARIOS = [
     id: "10_automations_view",
     desc: "Click Automations in sidebar",
     run: async (cdp) => {
-      const pt = await cdp.evalJs(`(() => { const el = document.querySelector('[data-testid="sidebar-automations-button"], #sidebar-automations-button, button[aria-label="Automations"]'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x + r.width/2, y: r.y + r.height/2 }; })()`);
+      const pt = await cdp.evalJs(`(() => { const el = document.querySelector('[data-testid="sidebar-automations-button"], #sidebar-automations-button, button[aria-label="Automations"]') || Array.from(document.querySelectorAll('#sidebar-pane button, #sidebar-pane a, aside button, aside a, [role="button"]')).find(e => e.getBoundingClientRect().width > 0 && (e.textContent || "").trim() === "Automations"); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x + r.width/2, y: r.y + r.height/2 }; })()`);
       if (!pt) return { skipped: "missing Automations button" };
       await cdp.clickAt(pt.x, pt.y);
       await new Promise((r) => setTimeout(r, 500));
@@ -438,31 +438,49 @@ async function captureTarget(kind, url, args, scenarios) {
   try {
     if (kind === "ref") {
       const u = new URL(url);
-      const ls = findLiveLanguageServer(Number(u.port));
-      if (ls && ls.csrfToken) {
+      const isLoopback = u.hostname === "127.0.0.1" || u.hostname === "localhost" || u.hostname === "::1" || u.hostname === "[::1]";
+      const ls = isLoopback ? findLiveLanguageServer(Number(u.port)) : null;
+      if (isLoopback && ls && ls.csrfToken) {
         const mint = await requestRaw(`${url}/auth/mint`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "x-codeium-csrf-token": ls.csrfToken },
+          headers: { "Content-Type": "application/json", "x-codeium-csrf-token": ls.csrfToken, "Content-Length": "2" },
           body: "{}",
         });
-        const sc = mint.headers["set-cookie"] || [];
-        const list = Array.isArray(sc) ? sc : [sc];
-        for (const c of list) {
-          const [nv] = String(c).split(";");
-          const eq = nv.indexOf("=");
-          if (eq > 0) {
-            await cdp.send("Network.setCookie", {
-              name: nv.slice(0, eq).trim(),
-              value: nv.slice(eq + 1).trim(),
-              url,
-            });
-          }
+        let token = null;
+        if (mint.status === 200) {
+          try {
+            const j = JSON.parse(mint.body || "{}");
+            token = j.token || j.bootstrapToken || j.bootstrap_token || null;
+          } catch {}
         }
+        const bootUrl = token ? `${url}/?hostTheme=dark#t=${encodeURIComponent(token)}` : `${url}/?hostTheme=dark`;
+        await cdp.send("Page.navigate", { url: bootUrl });
+        for (let i = 0; i < 30; i++) {
+          await new Promise((r) => setTimeout(r, 400));
+          const ready = await cdp.evalJs(`document.querySelectorAll('[data-testid="new-conversation-button"], [data-testid="agent-input-box"], #agent-input-box').length >= 1`);
+          if (ready) break;
+        }
+        await new Promise((r) => setTimeout(r, 1000));
+      } else {
+        await cdp.send("Page.navigate", { url: `${url}/?hostTheme=dark` });
+        await new Promise((r) => setTimeout(r, 4000));
       }
-      await cdp.send("Page.navigate", { url: `${url}/?c=${args.chat}` });
-      await new Promise((r) => setTimeout(r, 4000));
+      await cdp.evalJs(`(() => {
+        const chatId = ${JSON.stringify(args.chat)};
+        const byId = document.querySelector('[data-conversation-id="' + chatId + '"], [data-id="' + chatId + '"], a[href*="' + chatId + '"]');
+        if (byId) { byId.click(); return true; }
+        const rows = Array.from(document.querySelectorAll('[data-testid="conversation-row-sidebar"]'));
+        const row = rows.find(r => (r.getAttribute('href') || '').includes(chatId) || (r.dataset && r.dataset.conversationId === chatId)) || rows[0];
+        if (row) {
+          const inner = row.querySelector("button:not([data-testid='conversation-archive-button']):not([data-testid='conversation-kebab']), a") || row;
+          inner.click();
+          return true;
+        }
+        return false;
+      })()`);
+      await new Promise((r) => setTimeout(r, 2500));
       try {
-        await injectAntigravityMods(cdp);
+        await injectAntigravityMods(cdp, { includeJs: true });
       } catch {}
       await new Promise((r) => setTimeout(r, 800));
     } else {
@@ -529,6 +547,9 @@ function compareScenario(id, ref, live, sbsPng) {
   if (id === "07_worked_for_expand" && live.actionRes && !live.actionRes.skipped && live.actionRes.expanded !== "true") {
     diffs.push({ sev: "P0", kind: "worked_for_not_expanded", detail: JSON.stringify(live.actionRes) });
   }
+  if (typeof pixelDiffPct === "number" && pixelDiffPct > 15.0) {
+    diffs.push({ sev: "P1", kind: "visual_pixel_diff", detail: `pixelDiffPct=${pixelDiffPct}% (>15%)` });
+  }
   return { id, pixelDiffPct, diffs, refAction: ref.actionRes, liveAction: live.actionRes, sbsPng };
 }
 
@@ -582,8 +603,8 @@ async function main() {
   }
   fs.writeFileSync(REPORT_MD, lines.join("\n") + "\n");
 
-  console.log(JSON.stringify({ p0Count, p1Count, report: path.join(args.out, "report.json"), markdown: REPORT_MD }, null, 2));
-  process.exit(p0Count > 0 ? 1 : 0);
+  console.log(JSON.stringify({ p0Count, p1Count, pageErrors: summary.livePageErrors.length, report: path.join(args.out, "report.json"), markdown: REPORT_MD }, null, 2));
+  process.exit(p0Count > 0 || p1Count > 0 || summary.livePageErrors.length > 0 ? 1 : 0);
 }
 
 main().catch((err) => {

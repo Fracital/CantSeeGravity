@@ -89,7 +89,7 @@ function isGenericNoiseStep(tc) {
   const n = typeof tc === "string"
     ? tc
     : String(tc?.name || tc?.tool || tc?.kind || tc?.title || "");
-  return /^(?:thinking|thought|tool execution)$/i.test(n.trim());
+  return /^(?:thinking|thought|tool execution|update_focus|update_steps|updated steps)$/i.test(n.trim());
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -140,8 +140,34 @@ function createSafeStepIconEl(rawIcon) {
   return wrap;
 }
 
+function createExtBadgeEl(ext) {
+  const e = String(ext || "").trim().toUpperCase();
+  if (!e) return null;
+  const colorMap = {
+    JS: "#f7df1e",
+    MJS: "#f7df1e",
+    CJS: "#f7df1e",
+    TS: "#3178c6",
+    TSX: "#3178c6",
+    CSS: "#38bdf8",
+    HTML: "#f97316",
+    JSON: "#f59e0b",
+    C: "#60a5fa",
+    H: "#60a5fa",
+    RS: "#fb923c",
+    PY: "#60a5fa",
+    SH: "#4ade80",
+    MD: "#a1a1aa",
+  };
+  const badge = document.createElement("span");
+  badge.className = "inline-flex items-center justify-center shrink-0 font-mono font-semibold select-none";
+  badge.style.cssText = `font-size:10px;line-height:1;letter-spacing:-0.02em;color:${colorMap[e] || "#a1a1aa"};min-width:14px;`;
+  badge.textContent = e === "JSON" ? "{}" : e;
+  return badge;
+}
+
 function appendSafeStepRowContent(targetEl, pres, label) {
-  /* Real Antigravity tool rows do not render invented left-side Material icons */
+  /* Real Antigravity tool rows: plain verb + compact colored ext badge + plain filename (no red link pills or Material icons) */
   const rawPath = pres && pres.filePath ? String(pres.filePath).trim() : "";
   const fileBase = pres && pres.fileBase ? String(pres.fileBase) : "";
   const safeHref = rawPath
@@ -149,28 +175,34 @@ function appendSafeStepRowContent(targetEl, pres, label) {
         ? rawPath
         : (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawPath) ? "" : `file://${rawPath}`))
     : "";
-  if (safeHref && fileBase && label.endsWith(fileBase)) {
-    const verb = label.slice(0, label.length - fileBase.length).trim();
+  if (safeHref && fileBase && label.includes(fileBase)) {
+    const idx = label.indexOf(fileBase);
+    const prefixRaw = label.slice(0, idx).trim();
+    const suffix = label.slice(idx + fileBase.length).trim();
+    const parts = prefixRaw.split(/\s+/);
+    const verb = parts[0] || "Analyzed";
+    const ext = parts.length > 1 ? parts[parts.length - 1] : (fileBase.includes(".") ? fileBase.split(".").pop() : "");
     const verbSpan = document.createElement("span");
-    verbSpan.className = "shrink-0";
+    verbSpan.className = "shrink-0 text-muted-foreground";
     verbSpan.textContent = verb;
+    targetEl.appendChild(verbSpan);
+    const badge = createExtBadgeEl(ext);
+    if (badge) targetEl.appendChild(badge);
     const link = document.createElement("a");
     link.setAttribute("href", safeHref);
     link.setAttribute("data-file-uri", safeHref);
-    link.className = "csg-file-link inline-pill inline-flex items-center gap-1 rounded px-1 text-link no-underline hover:bg-secondary truncate min-w-0";
+    link.className = "csg-file-link inline-flex items-center gap-1 text-foreground/85 hover:text-foreground no-underline truncate min-w-0";
     link.style.textDecoration = "none";
-    link.style.color = "var(--agy-theme-link,#d8716c)";
     link.setAttribute("title", rawPath);
     const bdi = document.createElement("bdi");
-    bdi.className = "context-scope-mention truncate";
-    bdi.textContent = fileBase;
+    bdi.className = "truncate";
+    bdi.textContent = suffix ? `${fileBase} ${suffix}` : fileBase;
     link.appendChild(bdi);
-    targetEl.appendChild(verbSpan);
     targetEl.appendChild(link);
     return;
   }
   const labelSpan = document.createElement("span");
-  labelSpan.className = "truncate min-w-0";
+  labelSpan.className = "truncate min-w-0 text-muted-foreground";
   labelSpan.textContent = label;
   targetEl.appendChild(labelSpan);
 }
@@ -343,21 +375,7 @@ export function getLiveStepsFromSnapshot(snapshot) {
     }
   }
 
-  const subList = Array.isArray(snapshot.subagents)
-    ? snapshot.subagents
-    : (Array.isArray(snapshot.subagents?.items) ? snapshot.subagents.items : []);
-  for (const sa of subList) {
-    if (!sa || typeof sa !== "object") continue;
-    const st = String(sa.status || sa.state || "").toLowerCase();
-    if (st === "running" || st === "working" || st === "active") {
-      const name = String(sa.name || sa.role || sa.agent || sa.id || "Subagent").trim();
-      pushStep({
-        label: `${name}${sa.focus ? ` - ${sa.focus}` : ""}`,
-        detail: String(sa.brief || sa.summary || "").trim().slice(0, 240),
-        status: st
-      });
-    }
-  }
+  /* Real Antigravity does not mix Swarm Worker subagent rows into the expanded Working tool drawer */
 
   /* Never repeat the live status header's own focus text inside its expanded drawer */
   const headerFocus = String(snapshot.status_summary || snapshot.focus || snapshot.status_message || "").trim().toLowerCase();
@@ -451,7 +469,7 @@ export function renderLiveStepsInto(panelEl, steps) {
   }
   const list = Array.isArray(steps) ? steps : [];
   const rowsHost = document.createElement("div");
-  rowsHost.className = "flex flex-col gap-0.5 pl-4 py-0.5";
+  rowsHost.className = "flex flex-col gap-0.5 pl-3 py-1";
   rowsHost.setAttribute("data-csg-live-steps-list", "1");
 
   if (list.length === 0) {

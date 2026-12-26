@@ -101,6 +101,10 @@ const html = `<!doctype html>
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/woff2/google-sans-53.70ed1327.woff2" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/woff2/google-sans-26.6dc293df.woff2" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/woff2/google-sans-code-75.98eee6fe.woff2" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="/assets/fonts/woff2/google-sans-flex-85.6d0e3e0d.woff2" crossorigin />
 ${headTags}
   <link rel="stylesheet" href="shell_append.css" />
   <style id="agy-theme-style">${defaultThemeCss}</style>

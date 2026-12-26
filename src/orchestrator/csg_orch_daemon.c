@@ -900,9 +900,18 @@ static void inspect_transcript_live(
 				derive_step_focus_from_line(line_buf, derived_focus, sizeof(derived_focus));
 			}
 
+			if (!found_focus && !found_user_turn &&
+			    (strstr(ttype, "COMPACT") != NULL || strstr(ttype, "CHECKPOINT") != NULL || strstr(ttype, "SUMMAR") != NULL)) {
+				if (out_focus && focus_cap > 0u) snprintf(out_focus, focus_cap, "Compacting");
+				if (out_status_msg && smsg_cap > 0u) snprintf(out_status_msg, smsg_cap, "Compacting");
+				found_focus = true;
+			}
+
 			if (!found_focus && !found_user_turn && strstr(line_buf, "\"update_focus\"") != NULL) {
+				/* Ignore stale update_focus older than 90s when newer steps have already occurred */
+				bool focus_is_fresh = (step_ms <= 0) || (newest_step_ms <= 0) || ((newest_step_ms - step_ms) <= 90000LL);
 				char raw_focus[224] = "";
-				if (extract_json_str(line_buf, "focus", raw_focus, sizeof(raw_focus)) && raw_focus[0] != '\0') {
+				if (focus_is_fresh && extract_json_str(line_buf, "focus", raw_focus, sizeof(raw_focus)) && raw_focus[0] != '\0') {
 					const char *fp = raw_focus;
 					size_t flen = strlen(fp);
 					if (flen >= 2u && fp[0] == '"' && fp[flen - 1u] == '"') {
