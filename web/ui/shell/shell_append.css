@@ -244,9 +244,14 @@ body:not([data-csg-destination="Conversation"]) #csg-floating-overview-host {
 
 #titlebar-service-announcement-slot,
 #titlebar-service-announcement-slot [data-testid="breadcrumb-segment"] {
-  font-size: 14px !important;
-  font-weight: 400 !important;
-  line-height: 20px !important;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+/* Keep breadcrumb clear of fixed #top-left-cluster icons when sidebar is collapsed */
+body[data-sidebar-collapsed="true"] #titlebar-service-announcement-slot {
+  padding-left: 196px;
 }
 
 /* Place + new-tab button as non-overlapping shrink-0 sibling outside scrollable tabs (#1740 item 5, #2745 item 3) */
