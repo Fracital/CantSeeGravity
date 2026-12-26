@@ -281,7 +281,12 @@ async function fetchActiveTurns(baseUrl, convId, limit = 60, timeoutMs = 1500, f
       if (!evM || !dtM) continue;
       try {
         const obj = JSON.parse(dtM[1]);
-        if (evM[1] === "turn") turns.push(sanitizeSsrValue(obj));
+        if (evM[1] === "turn") {
+          const sanitized = sanitizeSsrValue(obj);
+          turns.push(sanitized);
+          const tSeq = Number(sanitized?.seq ?? sanitized?.step_index ?? 0);
+          if (tSeq > lastSeq) lastSeq = tSeq;
+        }
         if (evM[1] === "done") {
           status = obj.status || status;
           lastSeq = obj.last_seq || lastSeq;
@@ -1084,12 +1089,13 @@ function formatSsrToolActionRowHtml(tc) {
   return `<div class="csg-worked-for-tool-head flex items-center gap-1.5 text-muted-foreground min-w-0">${icon}${bodyHtml}</div>`;
 }
 
-function renderSsrCollapsibleRow(label, bodyHtml, stepIndex, extraAttrs = "") {
+function renderSsrCollapsibleRow(label, bodyHtml, stepIndex, extraAttrs = "", turnSeq = 0) {
   const resolvedLabel = String(label || "").trim() || "Worked for 1s";
   const safeLabel = escapeHtml(resolvedLabel);
+  const resolvedSeq = Number(turnSeq || stepIndex) || 0;
   const inner = bodyHtml || `<div class="text-xs text-muted-foreground px-2 py-1">${safeLabel}</div>`;
   return (
-    `<div class="relative w-full" data-step-index="${Number(stepIndex) || 0}" data-ssr="1"${extraAttrs}>` +
+    `<div class="relative w-full" data-step-index="${Number(stepIndex) || 0}" data-turn-seq="${resolvedSeq}" data-ssr="1"${extraAttrs}>` +
     `<button type="button" class="${SSR_WORKED_BTN_CLS}" data-testid="worked-for-collapsible" data-ssr-collapsible-btn="1" aria-expanded="false" data-state="closed">` +
     `<span class="text-muted-foreground truncate min-w-0">${safeLabel}</span>` +
     `<span class="inline-flex shrink-0 items-center">${SSR_CHEVRON_RIGHT_SVG}</span>` +
@@ -1138,7 +1144,8 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null) {
           if (rowHtml) toolRows.push(rowHtml);
         }
       }
-      out.push(renderSsrCollapsibleRow(label, toolRows.join(""), t.step_index, ' data-csg-worked-only="1"'));
+      const groupMaxSeq = group.reduce((m, g) => Math.max(m, Number(g?.seq ?? g?.step_index ?? 0)), 0);
+      out.push(renderSsrCollapsibleRow(label, toolRows.join(""), t.step_index, ' data-csg-worked-only="1"', groupMaxSeq));
       continue;
     }
 
@@ -1147,7 +1154,7 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null) {
       const bodyHtml = raw
         ? `<div class="text-xs text-muted-foreground whitespace-pre-wrap px-2 py-1">${escapeHtml(raw.slice(0, 1200))}</div>`
         : "";
-      out.push(renderSsrCollapsibleRow(collapsedLabel, bodyHtml, t.step_index, ' data-csg-status-row="1"'));
+      out.push(renderSsrCollapsibleRow(collapsedLabel, bodyHtml, t.step_index, ' data-csg-status-row="1"', Number(t.seq ?? t.step_index) || 0));
       continue;
     }
 
@@ -1198,7 +1205,7 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null) {
         ? `<div class="agy-user-bubble-frame relative min-w-0 max-w-[80%]"><div class="agy-user-bubble relative flex flex-col gap-2 bg-card overflow-hidden whitespace-pre-wrap" data-testid="user-message-bubble">${userHtml}</div></div>`
         : "";
       out.push(
-        `<div class="mb-1 w-full" data-testid="user-message" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
+        `<div class="mb-1 w-full" data-testid="user-message" data-step-index="${Number(t.step_index) || 0}" data-turn-seq="${Number(t.seq ?? t.step_index) || 0}" data-ssr="1">` +
         `<div class="flex flex-col w-full group/user-input-step items-end gap-1 pt-6" data-testid="user-input-step">` +
         attHtml +
         bubbleHtml +
@@ -1225,7 +1232,7 @@ export function renderActiveChatHtml(activeChat, convTitleMap = null) {
       `</div></div></div></fieldset>`;
 
     out.push(
-      `<div class="flex flex-col gap-0.5 w-full scroll-mt-4 text-left" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
+      `<div class="flex flex-col gap-0.5 w-full scroll-mt-4 text-left" data-step-index="${Number(t.step_index) || 0}" data-turn-seq="${Number(t.seq ?? t.step_index) || 0}" data-ssr="1">` +
       `<div data-testid="agent-response" data-quotable="true">` +
       `<div class="px-2 py-1"><div class="prose markdown text-base leading-relaxed select-text flex flex-col text-left w-full" data-markdown-root="">${mdHtml}</div></div>` +
       `</div>` +

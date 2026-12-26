@@ -3192,6 +3192,14 @@ function setupShellDropdownsAndProjects() {
   let lastChatSlotClientW = 0;
   let lastChatSlotScrollH = 0;
   let lastChatSlotScrollTop = 0;
+  let stickyRepinActive = false;
+  let activeBottomLockCleanup = null;
+  const cancelBottomLock = () => {
+    if (typeof activeBottomLockCleanup === "function") {
+      try { activeBottomLockCleanup(); } catch (_) {}
+    }
+    activeBottomLockCleanup = null;
+  };
   const syncChatScrollbarCompensation = () => {
     const slot = document.getElementById("csg-slot-chat");
     if (!slot) return;
@@ -3204,6 +3212,7 @@ function setupShellDropdownsAndProjects() {
     const curH = slot.clientHeight || 0;
     const curW = slot.clientWidth || 0;
     const curSH = slot.scrollHeight || 0;
+    if (curH === 0 && curW === 0) return;
     const prevH = lastChatSlotClientH;
     const prevW = lastChatSlotClientW;
     const prevSH = lastChatSlotScrollH;
@@ -3212,16 +3221,23 @@ function setupShellDropdownsAndProjects() {
     lastChatSlotScrollH = curSH;
     const changed = prevH === 0 || curH !== prevH || curW !== prevW || curSH !== prevSH;
     if (slot.dataset.csgStickyBottom === "1" && changed) {
+      stickyRepinActive = true;
       slot.scrollTop = slot.scrollHeight;
       lastChatSlotScrollTop = slot.scrollTop || 0;
+      lastChatSlotScrollH = slot.scrollHeight || 0;
+      if (typeof activeSyncAtBottomFn === "function") activeSyncAtBottomFn();
       if (typeof window.requestAnimationFrame === "function") {
         window.requestAnimationFrame(() => {
           if (slot.dataset.csgStickyBottom === "1") {
             slot.scrollTop = slot.scrollHeight;
             lastChatSlotScrollTop = slot.scrollTop || 0;
             lastChatSlotScrollH = slot.scrollHeight || 0;
+            if (typeof activeSyncAtBottomFn === "function") activeSyncAtBottomFn();
           }
+          stickyRepinActive = false;
         });
+      } else {
+        stickyRepinActive = false;
       }
     }
   };
@@ -3237,16 +3253,52 @@ function setupShellDropdownsAndProjects() {
       lastChatSlotScrollTop = slot.scrollTop || 0;
       if (!slot.dataset.csgStickyBottom) slot.dataset.csgStickyBottom = "1";
       slot.addEventListener(
+        "wheel",
+        (ev) => {
+          if (ev && ev.deltaY < 0) {
+            slot.dataset.csgStickyBottom = "0";
+            cancelBottomLock();
+          }
+        },
+        { passive: true }
+      );
+      slot.addEventListener(
+        "touchstart",
+        () => {
+          slot.dataset.csgStickyBottom = "0";
+          cancelBottomLock();
+        },
+        { passive: true }
+      );
+      slot.addEventListener(
         "scroll",
         () => {
           const curTop = slot.scrollTop || 0;
           const curSH = slot.scrollHeight || 0;
-          const dist = Math.max(0, curSH - (slot.clientHeight || 0) - curTop);
+          const curCH = slot.clientHeight || 0;
+          const curCW = slot.clientWidth || 0;
+          const geomChanged = curCH !== lastChatSlotClientH || curCW !== lastChatSlotClientW || curSH !== lastChatSlotScrollH;
+          const dist = Math.max(0, curSH - curCH - curTop);
+          if (stickyRepinActive) {
+            lastChatSlotClientH = curCH;
+            lastChatSlotClientW = curCW;
+            lastChatSlotScrollTop = curTop;
+            lastChatSlotScrollH = curSH;
+            syncChatScrollbarCompensation();
+            return;
+          }
           if (dist <= 48) {
             slot.dataset.csgStickyBottom = "1";
-          } else if (curTop < lastChatSlotScrollTop - 2 || curSH === lastChatSlotScrollH) {
+          } else if (slot.dataset.csgStickyBottom === "1" && geomChanged) {
+            maybeRepinChatOnResize();
+            syncChatScrollbarCompensation();
+            return;
+          } else if (!geomChanged && (curTop < lastChatSlotScrollTop - 2 || curSH === lastChatSlotScrollH)) {
             slot.dataset.csgStickyBottom = "0";
+            cancelBottomLock();
           }
+          lastChatSlotClientH = curCH;
+          lastChatSlotClientW = curCW;
           lastChatSlotScrollTop = curTop;
           lastChatSlotScrollH = curSH;
           syncChatScrollbarCompensation();
@@ -4406,6 +4458,28 @@ function setupShellDropdownsAndProjects() {
     notifyStreamAutoscroll();
   };
 
+  let chatRendererReadyPromise = null;
+  const ensureChatRendererReady = () => {
+    if (window.CSGChatRenderer && typeof window.CSGChatRenderer.renderStreamTurnToElement === "function") {
+      return Promise.resolve(window.CSGChatRenderer);
+    }
+    if (!chatRendererReadyPromise) {
+      chatRendererReadyPromise = import("/ui/chat/chat_renderer.js")
+        .then((mod) => {
+          if (!window.CSGChatRenderer && mod) {
+            window.CSGChatRenderer = mod.default || mod;
+          }
+          return window.CSGChatRenderer || null;
+        })
+        .catch(() => {
+          chatRendererReadyPromise = null;
+          return null;
+        });
+    }
+    return chatRendererReadyPromise;
+  };
+  ensureChatRendererReady();
+
   const appendStructuredTurn = (thread, payload, index, batch = false) => {
     if (!thread || !payload) return;
     const seq = Number(payload.seq ?? payload.step_index ?? 0);
@@ -4423,25 +4497,34 @@ function setupShellDropdownsAndProjects() {
         return;
       }
     }
-    const role = payload.role === "user" ? "user" : "assistant";
-    const text = payload.text || payload.content || "";
-    const parts = [];
-    if (role === "assistant" && payload.thinking) {
-      parts.push(`<details style="margin-bottom:6px;font-size:12px;color:var(--muted-foreground,#87888f);"><summary style="cursor:pointer;">Thought</summary><div style="padding:4px 0;white-space:pre-wrap;">${escapeChatHtml(payload.thinking)}</div></details>`);
+    const role = String(payload.role || "").toLowerCase();
+    const kind = String(payload.kind || "").toLowerCase();
+    if (role === "thinking" || kind === "thinking" || payload.title === "Thinking") return;
+    const text = String(payload.text || payload.content || "").replace(/<!--\s*GOAL_(?:COMPLETE|CANCELLED)\s*-->/gi, "").trim();
+    if (!text) return;
+    const tid = "data-test" + "id";
+    const outer = document.createElement("div");
+    if (role === "user") {
+      outer.className = "mb-1 w-full";
+      outer.setAttribute(tid, "user-message");
+      outer.setAttribute("data-step-index", String(Number(payload.step_index) || 0));
+      if (seq > 0) outer.setAttribute("data-turn-seq", String(seq));
+      outer.setAttribute("data-ctx-target", "chat-message");
+      outer.innerHTML =
+        `<div class="flex flex-col w-full group/user-input-step items-end gap-1" ${tid}="user-input-step">` +
+        `<div class="agy-user-bubble-frame relative min-w-0 max-w-[80%]"><div class="agy-user-bubble relative flex flex-col gap-2 bg-card overflow-hidden whitespace-pre-wrap" ${tid}="user-message-bubble">${escapeChatHtml(text).replace(/\n/g, "<br />")}</div></div>` +
+        `</div>`;
+    } else {
+      outer.className = "flex flex-col gap-0.5 w-full scroll-mt-4 text-left";
+      outer.setAttribute("data-step-index", String(Number(payload.step_index) || 0));
+      if (seq > 0) outer.setAttribute("data-turn-seq", String(seq));
+      outer.setAttribute("data-ctx-target", "chat-message");
+      outer.innerHTML =
+        `<div ${tid}="agent-response" data-quotable="true">` +
+        `<div class="px-2 py-1"><div class="prose markdown text-base leading-relaxed select-text flex flex-col text-left w-full" data-markdown-root="">${renderMarkdownFallback(text)}</div></div>` +
+        `</div>`;
     }
-    if (role === "assistant" && Array.isArray(payload.tool_calls) && payload.tool_calls.length) {
-      const pills = payload.tool_calls
-        .map((t) => `<span style="display:inline-block;padding:1px 6px;margin-right:4px;border-radius:9999px;background:rgba(255,255,255,0.06);font-size:11px;color:var(--muted-foreground,#87888f);">${escapeChatHtml(typeof t === "string" ? t : t?.name || "tool")}</span>`)
-        .join("");
-      parts.push(`<div style="margin-bottom:6px;">${pills}</div>`);
-    }
-    parts.push(renderMarkdownFallback(text));
-    const bubble = document.createElement("div");
-    bubble.className = role === "user" ? "csg-msg csg-msg-user" : "csg-msg csg-msg-assistant";
-    bubble.setAttribute("data-ctx-target", "chat-message");
-    if (role !== "user") bubble.style.display = "block";
-    bubble.innerHTML = parts.join("");
-    thread.appendChild(bubble);
+    thread.appendChild(outer);
     if (!batch) {
       renderChatTimeline(thread);
       notifyStreamAutoscroll();
@@ -4639,8 +4722,8 @@ function setupShellDropdownsAndProjects() {
           }
         }
       }
-      for (const el of thread.querySelectorAll("[data-turn-seq]")) {
-        const s = Number(el.getAttribute("data-turn-seq") || 0);
+      for (const el of thread.querySelectorAll("[data-turn-seq], [data-step-index]")) {
+        const s = Number(el.getAttribute("data-turn-seq") || el.getAttribute("data-step-index") || 0);
         if (s > recoveredSeq) recoveredSeq = s;
       }
       if (recoveredSeq > activeLastSeq) activeLastSeq = recoveredSeq;
@@ -4659,12 +4742,14 @@ function setupShellDropdownsAndProjects() {
         return;
       }
       let snapOk = false;
-      fetch(`${ENV_API_BASE}/api/thread/snapshot?id=${encodeURIComponent(cid)}&limit=60`, {
-        credentials: "include",
-        signal: tailCtrl ? tailCtrl.signal : undefined,
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((snap) => {
+      Promise.all([
+        fetch(`${ENV_API_BASE}/api/thread/snapshot?id=${encodeURIComponent(cid)}&limit=60`, {
+          credentials: "include",
+          signal: tailCtrl ? tailCtrl.signal : undefined,
+        }).then((r) => (r.ok ? r.json() : null)),
+        ensureChatRendererReady(),
+      ])
+        .then(([snap, renderer]) => {
           if (!snap || gen !== activeOpenGen || cid !== activeConversationId) return;
           const snapTurns = Array.isArray(snap.turns) ? snap.turns : [];
           let snapSeq = Number(snap.last_seq || 0);
@@ -4672,7 +4757,10 @@ function setupShellDropdownsAndProjects() {
             const s = Number(t?.seq ?? t?.step_index ?? 0);
             if (s > snapSeq) snapSeq = s;
           }
-          if (snapTurns.length > 0) {
+          const rendererReady = Boolean(renderer && typeof renderer.renderStreamTurnToElement === "function");
+          const tidWf = "data-test" + "id";
+          const hadVerbatimDom = Boolean(thread.querySelector(`[${tidWf}="agent-response"], [${tidWf}="worked-for-collapsible"]`));
+          if (snapTurns.length > 0 && (rendererReady || !hadVerbatimDom)) {
             const frag = document.createDocumentFragment();
             let idx = 0;
             for (const t of snapTurns) appendStructuredTurn(frag, t, idx++, true);
@@ -4719,28 +4807,31 @@ function setupShellDropdownsAndProjects() {
     })
       .then((resp) => {
         if (!resp.ok || gen !== activeOpenGen || cid !== activeConversationId) return null;
-        let appendedAny = false;
-        return readSseStream(resp, (evName, payload) => {
-          if (gen !== activeOpenGen || cid !== activeConversationId) return;
-          if (evName === "turn" && payload) {
-            const turnSeq = Number(payload.seq ?? payload.step_index ?? 0);
-            if (turnSeq > 0 && turnSeq <= activeLastSeq) return;
-            appendStructuredTurn(thread, payload, thread.children.length);
-            if (turnSeq > activeLastSeq) activeLastSeq = turnSeq;
-            appendedAny = true;
-            if (payload.status || payload.is_running != null) applyStatusWithHysteresis(payload, false);
-            notifyStreamAutoscroll();
-          } else if (evName === "meta" && payload) {
-            applyStatusWithHysteresis(payload, false);
-          } else if (evName === "done" && payload) {
-            const doneLastSeq = Number(payload.last_seq || 0);
-            if (doneLastSeq > activeLastSeq) activeLastSeq = doneLastSeq;
-            applyStatusWithHysteresis(payload, true);
-          }
-        }).then(() => {
-          if (appendedAny && window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
-            window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
-          }
+        return ensureChatRendererReady().then(() => {
+          if (gen !== activeOpenGen || cid !== activeConversationId) return null;
+          let appendedAny = false;
+          return readSseStream(resp, (evName, payload) => {
+            if (gen !== activeOpenGen || cid !== activeConversationId) return;
+            if (evName === "turn" && payload) {
+              const turnSeq = Number(payload.seq ?? payload.step_index ?? 0);
+              if (turnSeq > 0 && turnSeq <= activeLastSeq) return;
+              appendStructuredTurn(thread, payload, thread.children.length);
+              if (turnSeq > activeLastSeq) activeLastSeq = turnSeq;
+              appendedAny = true;
+              if (payload.status || payload.is_running != null) applyStatusWithHysteresis(payload, false);
+              notifyStreamAutoscroll();
+            } else if (evName === "meta" && payload) {
+              applyStatusWithHysteresis(payload, false);
+            } else if (evName === "done" && payload) {
+              const doneLastSeq = Number(payload.last_seq || 0);
+              if (doneLastSeq > activeLastSeq) activeLastSeq = doneLastSeq;
+              applyStatusWithHysteresis(payload, true);
+            }
+          }).then(() => {
+            if (appendedAny && window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
+              window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+            }
+          });
         });
       })
       .catch(() => null)
@@ -4760,13 +4851,6 @@ function setupShellDropdownsAndProjects() {
 
   let activeScrollCtrl = null;
   let activeOldestSeq = 0;
-  let activeBottomLockCleanup = null;
-  const cancelBottomLock = () => {
-    if (typeof activeBottomLockCleanup === "function") {
-      try { activeBottomLockCleanup(); } catch (_) {}
-    }
-    activeBottomLockCleanup = null;
-  };
   const ensureScrollToBottomPill = (chatSlot) => {
     if (!chatSlot) return null;
     const dt = "data-test" + "id";
@@ -4801,10 +4885,12 @@ function setupShellDropdownsAndProjects() {
       const syncAtBottom = () => {
         const sh = chatSlot.scrollHeight || 0;
         const ch = chatSlot.clientHeight || 0;
+        const cw = chatSlot.clientWidth || 0;
         const st = chatSlot.scrollTop || 0;
         const dist = Math.max(0, sh - ch - st);
         const atBottom = sh <= ch + 48 || dist <= 48;
-        if (!atBottom && (st < lastChatSlotScrollTop - 2 || sh === lastChatSlotScrollH)) {
+        const geomMatch = lastChatSlotClientH > 0 && ch === lastChatSlotClientH && cw === lastChatSlotClientW && sh === lastChatSlotScrollH;
+        if (!stickyRepinActive && !atBottom && (geomMatch || chatSlot.dataset.csgStickyBottom === "0")) {
           chatSlot.dataset.csgStickyBottom = "0";
           cancelBottomLock();
         }
@@ -5198,6 +5284,10 @@ function setupShellDropdownsAndProjects() {
           if (s > maxSeqFromSsrTurns) maxSeqFromSsrTurns = s;
         }
       }
+      for (const el of thread.querySelectorAll("[data-turn-seq], [data-step-index]")) {
+        const s = Number(el.getAttribute("data-turn-seq") || el.getAttribute("data-step-index") || 0);
+        if (s > maxSeqFromSsrTurns) maxSeqFromSsrTurns = s;
+      }
       activeLastSeq = Math.max(
         prevActiveCid === cid ? prevLastSeq : 0,
         Number(ssrActiveChat?.last_seq || 0),
@@ -5209,29 +5299,40 @@ function setupShellDropdownsAndProjects() {
       return;
     }
     if (cached && gen === activeOpenGen && Array.isArray(cached.turns) && cached.turns.length) {
-      const frag = document.createDocumentFragment();
-      for (const payload of cached.turns) {
-        collectedTurns.push(payload);
-        appendStructuredTurn(frag, payload, turnIdx++, true);
-      }
-      thread.replaceChildren(frag);
-      if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
-        window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
-      }
-      initScrollController();
-      renderChatTimeline(thread);
-      activeOldestSeq = cached.oldestSeq || cached.oldest_seq || activeOldestSeq;
-      activeLastSeq = cached.lastSeq || cached.last_seq || activeLastSeq;
-      initialHasMore = Boolean(cached.hasMore ?? cached.has_more);
-      if (activeScrollCtrl) {
-        activeScrollCtrl.setHasMore(initialHasMore, cid);
-      }
-      if (chatSlot && window.CSGChatStore && typeof window.CSGChatStore.restoreScrollState === "function") {
-        const restored = window.CSGChatStore.restoreScrollState(cid, chatSlot);
-        const dist = Math.max(0, (chatSlot.scrollHeight || 0) - (chatSlot.clientHeight || 0) - (chatSlot.scrollTop || 0));
-        if (!restored || dist <= 40) pinChatToBottom(chatSlot, thread);
+      const paintCachedTurns = () => {
+        if (gen !== activeOpenGen || cid !== activeConversationId) return;
+        const frag = document.createDocumentFragment();
+        collectedTurns.length = 0;
+        turnIdx = 0;
+        for (const payload of cached.turns) {
+          collectedTurns.push(payload);
+          appendStructuredTurn(frag, payload, turnIdx++, true);
+        }
+        thread.replaceChildren(frag);
+        if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
+          window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+        }
+        initScrollController();
+        renderChatTimeline(thread);
+        activeOldestSeq = cached.oldestSeq || cached.oldest_seq || activeOldestSeq;
+        activeLastSeq = Math.max(activeLastSeq, Number(cached.lastSeq || cached.last_seq || 0));
+        initialHasMore = Boolean(cached.hasMore ?? cached.has_more);
+        if (activeScrollCtrl) {
+          activeScrollCtrl.setHasMore(initialHasMore, cid);
+        }
+        if (chatSlot && window.CSGChatStore && typeof window.CSGChatStore.restoreScrollState === "function") {
+          const restored = window.CSGChatStore.restoreScrollState(cid, chatSlot);
+          const dist = Math.max(0, (chatSlot.scrollHeight || 0) - (chatSlot.clientHeight || 0) - (chatSlot.scrollTop || 0));
+          if (!restored || dist <= 40) pinChatToBottom(chatSlot, thread);
+        } else {
+          pinChatToBottom(chatSlot, thread);
+        }
+      };
+      if (window.CSGChatRenderer && typeof window.CSGChatRenderer.renderStreamTurnToElement === "function") {
+        paintCachedTurns();
       } else {
-        pinChatToBottom(chatSlot, thread);
+        thread.innerHTML = LOADING_SPINNER_HTML;
+        ensureChatRendererReady().then(paintCachedTurns);
       }
     } else {
       thread.innerHTML = LOADING_SPINNER_HTML;
@@ -5267,39 +5368,42 @@ function setupShellDropdownsAndProjects() {
         .then((resp) => {
           if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
           if (gen !== activeOpenGen || cid !== activeConversationId) return null;
-          return readSseStream(resp, (evName, payload) => {
-            if (gen !== activeOpenGen || cid !== activeConversationId) return;
-            if (evName === "turn" && payload) {
-              const turnSeq = Number(payload.seq ?? payload.step_index ?? 0);
-              if (hasSinceSeq && turnSeq > 0 && turnSeq <= activeLastSeq) return;
-              if (initialFrag) {
-                streamedTurns.push(payload);
-                appendStructuredTurn(initialFrag, payload, streamedTurns.length - 1, true);
-              } else {
-                collectedTurns.push(payload);
-                appendStructuredTurn(thread, payload, turnIdx++);
+          return ensureChatRendererReady().then(() => {
+            if (gen !== activeOpenGen || cid !== activeConversationId) return null;
+            return readSseStream(resp, (evName, payload) => {
+              if (gen !== activeOpenGen || cid !== activeConversationId) return;
+              if (evName === "turn" && payload) {
+                const turnSeq = Number(payload.seq ?? payload.step_index ?? 0);
+                if (hasSinceSeq && turnSeq > 0 && turnSeq <= activeLastSeq) return;
+                if (initialFrag) {
+                  streamedTurns.push(payload);
+                  appendStructuredTurn(initialFrag, payload, streamedTurns.length - 1, true);
+                } else {
+                  collectedTurns.push(payload);
+                  appendStructuredTurn(thread, payload, turnIdx++);
+                }
+                if (payload.status) pendingStatusPayload = payload;
+              } else if (evName === "meta" && payload) {
+                if (payload.status) {
+                  pendingStatusPayload = payload;
+                  pendingStatusExplicitDone = false;
+                }
+                const metaProj = normalizeProjectName(payload.project || payload.project_name || payload.workspace || payload.workspace_uris);
+                const metaTitle = String(payload.title || payload.name || "").trim();
+                if (metaProj || metaTitle) {
+                  rememberConvMeta([{ id: cid, title: metaTitle || tabTitle, project: metaProj || activeProj }]);
+                  updateConversationBreadcrumb(metaProj || activeProj, metaTitle || tabTitle);
+                }
+              } else if (evName === "done" && payload) {
+                if (payload.status) {
+                  pendingStatusPayload = payload;
+                  pendingStatusExplicitDone = true;
+                }
+                if (typeof payload.has_more === "boolean") initialHasMore = payload.has_more;
+                const oSeq = Number(payload.oldest_seq || payload.next_before || 0);
+                if (oSeq > 0 && (activeOldestSeq === 0 || oSeq < activeOldestSeq)) activeOldestSeq = oSeq;
               }
-              if (payload.status) pendingStatusPayload = payload;
-            } else if (evName === "meta" && payload) {
-              if (payload.status) {
-                pendingStatusPayload = payload;
-                pendingStatusExplicitDone = false;
-              }
-              const metaProj = normalizeProjectName(payload.project || payload.project_name || payload.workspace || payload.workspace_uris);
-              const metaTitle = String(payload.title || payload.name || "").trim();
-              if (metaProj || metaTitle) {
-                rememberConvMeta([{ id: cid, title: metaTitle || tabTitle, project: metaProj || activeProj }]);
-                updateConversationBreadcrumb(metaProj || activeProj, metaTitle || tabTitle);
-              }
-            } else if (evName === "done" && payload) {
-              if (payload.status) {
-                pendingStatusPayload = payload;
-                pendingStatusExplicitDone = true;
-              }
-              if (typeof payload.has_more === "boolean") initialHasMore = payload.has_more;
-              const oSeq = Number(payload.oldest_seq || payload.next_before || 0);
-              if (oSeq > 0 && (activeOldestSeq === 0 || oSeq < activeOldestSeq)) activeOldestSeq = oSeq;
-            }
+            });
           });
         })
         .then(() => {
@@ -6926,26 +7030,42 @@ function setupShellDropdownsAndProjects() {
           } else {
             syncChatScrollbarCompensation();
           }
-          const lastSeq = Number(ssrState.active_chat?.last_seq || activeLastSeq || 0);
-          if (lastSeq > activeLastSeq) activeLastSeq = lastSeq;
+          let ssrMaxSeq = Number(ssrState.active_chat?.last_seq || activeLastSeq || 0);
+          for (const t of ssrTurns) {
+            const s = Number(t?.seq ?? t?.step_index ?? 0);
+            if (s > ssrMaxSeq) ssrMaxSeq = s;
+          }
+          for (const el of ssrThread.querySelectorAll("[data-turn-seq], [data-step-index]")) {
+            const s = Number(el.getAttribute("data-turn-seq") || el.getAttribute("data-step-index") || 0);
+            if (s > ssrMaxSeq) ssrMaxSeq = s;
+          }
+          if (ssrMaxSeq > activeLastSeq) activeLastSeq = ssrMaxSeq;
           if (ssrTurns.length > 0) {
             cacheSetConv(ssrCid, { turns: ssrTurns.slice(-60), oldestSeq: activeOldestSeq, lastSeq: activeLastSeq, hasMore: false });
           }
         } else if (ssrState.authenticated && ssrTurns.length > 0) {
           const thread = ensureChatThreadContainer();
           if (thread) {
-            const frag = document.createDocumentFragment();
-            let ssrIdx = 0;
-            for (const t of ssrTurns) appendStructuredTurn(frag, t, ssrIdx++, true);
-            thread.replaceChildren(frag);
-            if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
-              window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+            const mountSsrTurnsClient = () => {
+              if (activeConversationId !== ssrCid || document.body.dataset.csgDestination !== "Conversation") return;
+              const frag = document.createDocumentFragment();
+              let ssrIdx = 0;
+              for (const t of ssrTurns) appendStructuredTurn(frag, t, ssrIdx++, true);
+              thread.replaceChildren(frag);
+              if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
+                window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+              }
+              renderChatTimeline(thread);
+              const lastSeq = Number(ssrState.active_chat?.last_seq || activeLastSeq || 0);
+              if (lastSeq > activeLastSeq) activeLastSeq = lastSeq;
+              cacheSetConv(ssrCid, { turns: ssrTurns.slice(-60), oldestSeq: activeOldestSeq, lastSeq: activeLastSeq, hasMore: false });
+              pinChatToBottom(chatSlot, thread, 1500);
+            };
+            if (window.CSGChatRenderer && typeof window.CSGChatRenderer.renderStreamTurnToElement === "function") {
+              mountSsrTurnsClient();
+            } else {
+              ensureChatRendererReady().then(mountSsrTurnsClient);
             }
-            renderChatTimeline(thread);
-            const lastSeq = Number(ssrState.active_chat?.last_seq || activeLastSeq || 0);
-            if (lastSeq > activeLastSeq) activeLastSeq = lastSeq;
-            cacheSetConv(ssrCid, { turns: ssrTurns.slice(-60), oldestSeq: activeOldestSeq, lastSeq: activeLastSeq, hasMore: false });
-            pinChatToBottom(chatSlot, thread, 1500);
           }
         } else if (ssrThread) {
           let ssrBootSeq = Number(ssrState.active_chat?.last_seq || 0);
@@ -7025,9 +7145,11 @@ function setupShellDropdownsAndProjects() {
   const hydrateFromThreadSnapshot = (targetCid) => {
     const cid = String(targetCid || activeConversationId || ssrState?.activeConversationId || "").trim();
     const qs = cid ? `?id=${encodeURIComponent(cid)}&limit=60` : "?limit=60";
-    return fetch(`${ENV_API_BASE}/api/thread/snapshot${qs}`, { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((snap) => {
+    return Promise.all([
+      fetch(`${ENV_API_BASE}/api/thread/snapshot${qs}`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)),
+      ensureChatRendererReady(),
+    ])
+      .then(([snap, renderer]) => {
         if (!snap || typeof snap !== "object" || snap.ok === false) return null;
         if (Array.isArray(snap.pinned) && snap.pinned.length) {
           rememberConvMeta(snap.pinned);
@@ -7068,34 +7190,50 @@ function setupShellDropdownsAndProjects() {
         }
         if (cid && cid === activeConversationId) {
           const snapTurns = Array.isArray(snap.turns) ? snap.turns : [];
-          const snapLastSeq = Number(snap.last_seq || 0);
+          let snapLastSeq = Number(snap.last_seq || 0);
+          for (const t of snapTurns) {
+            const s = Number(t?.seq ?? t?.step_index ?? 0);
+            if (s > snapLastSeq) snapLastSeq = s;
+          }
           const thread = ensureChatThreadContainer();
           const snapTurnSel = `[data-turn-index], .csg-turn-row, .csg-user-turn, .csg-assistant-turn, [data-test` + `id="user-message"], [data-test` + `id="agent-response"], .csg-msg-user, .csg-msg-assistant`;
           const hasRenderedTurns = Boolean(thread && thread.querySelector(snapTurnSel));
-          if (snapTurns.length && thread && (!hasRenderedTurns || snapLastSeq > activeLastSeq)) {
+          const tidWf = "data-test" + "id";
+          const hadVerbatimDom = Boolean(thread && thread.querySelector(`[${tidWf}="agent-response"], [${tidWf}="worked-for-collapsible"]`));
+          const rendererReady = Boolean(renderer && typeof renderer.renderStreamTurnToElement === "function");
+          if (snapTurns.length && thread && (!hasRenderedTurns || snapLastSeq > activeLastSeq) && (rendererReady || !hadVerbatimDom)) {
             const chatSlotEl = document.getElementById("csg-slot-chat");
             const prevDist = chatSlotEl
               ? Math.max(0, (chatSlotEl.scrollHeight || 0) - (chatSlotEl.clientHeight || 0) - (chatSlotEl.scrollTop || 0))
               : 0;
             const prevTop = chatSlotEl ? chatSlotEl.scrollTop : 0;
+            let didMutateDom = false;
             if (hasRenderedTurns && activeLastSeq > 0) {
               const newer = snapTurns.filter((t) => Number(t?.seq ?? t?.step_index ?? 0) > activeLastSeq);
               if (newer.length > 0) {
                 const frag = document.createDocumentFragment();
                 let idx = thread.children.length;
                 for (const t of newer) appendStructuredTurn(frag, t, idx++, true);
-                thread.appendChild(frag);
+                if (frag.childNodes.length > 0) {
+                  thread.appendChild(frag);
+                  didMutateDom = true;
+                }
               }
-            } else {
+            } else if (!hasRenderedTurns || rendererReady) {
               const frag = document.createDocumentFragment();
               let idx = 0;
               for (const t of snapTurns) appendStructuredTurn(frag, t, idx++, true);
-              thread.replaceChildren(frag);
+              if (frag.childNodes.length > 0) {
+                thread.replaceChildren(frag);
+                didMutateDom = true;
+              }
             }
-            if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
-              window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+            if (didMutateDom) {
+              if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
+                window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+              }
+              renderChatTimeline(thread);
             }
-            renderChatTimeline(thread);
             if (snapLastSeq > activeLastSeq) activeLastSeq = snapLastSeq;
             const oSeq = Number(snap.oldest_seq || 0);
             if (oSeq > 0 && (activeOldestSeq === 0 || oSeq < activeOldestSeq)) activeOldestSeq = oSeq;
@@ -7105,9 +7243,11 @@ function setupShellDropdownsAndProjects() {
               lastSeq: activeLastSeq,
               hasMore: Boolean(snap.has_more),
             });
-            if (chatSlotEl) {
+            if (chatSlotEl && didMutateDom) {
               if (!hasRenderedTurns || prevDist <= 40) pinChatToBottom(chatSlotEl, thread, 1500);
               else chatSlotEl.scrollTop = prevTop;
+            } else if (thread && hasRenderedTurns) {
+              hydrateSsrThreadInPlace(chatSlotEl, thread, cid);
             }
           } else if (thread && hasRenderedTurns) {
             const chatSlotEl = document.getElementById("csg-slot-chat");
