@@ -85,14 +85,51 @@ function extractMembersArray(data) {
     conversationId: String(m?.conversation_id || m?.conversationId || ""),
     lastPostSeq: m?.last_post_seq ?? m?.lastPostSeq ?? null
   });
-  if (Array.isArray(raw)) {
-    return raw
-      .filter((m) => m && typeof m === "object")
-      .map((m) => mapEntry(m.name || m.id || "worker", m));
+  const result = Array.isArray(raw)
+    ? raw
+        .filter((m) => m && typeof m === "object")
+        .map((m) => mapEntry(m.name || m.id || "worker", m))
+    : Object.entries(raw)
+        .filter(([, m]) => m && typeof m === "object" && !Array.isArray(m))
+        .map(([name, m]) => mapEntry(name, m));
+
+  if (result.length > 0) return result;
+
+  /* Fallback if backend members.json exceeded buffer cap: derive roster from overview subagents, plan.tasks, or board */
+  const subItems = Array.isArray(data?.subagents)
+    ? data.subagents
+    : (Array.isArray(data?.subagents?.items) ? data.subagents.items : []);
+  if (subItems.length > 0) {
+    return subItems
+      .filter((s) => s && typeof s === "object")
+      .map((s) => mapEntry(s.role || s.name || s.id || "worker", {
+        ...s,
+        conversation_id: s.id || s.conversation_id || "",
+        state: s.state || s.status || "waiting"
+      }));
   }
-  return Object.entries(raw)
-    .filter(([, m]) => m && typeof m === "object" && !Array.isArray(m))
-    .map(([name, m]) => mapEntry(name, m));
+
+  const seen = new Map();
+  const tasksMap = data?.plan?.tasks && typeof data.plan.tasks === "object" ? data.plan.tasks : null;
+  if (tasksMap) {
+    for (const key of Object.keys(tasksMap)) {
+      if (!key || key === "coordinator") continue;
+      seen.set(key, mapEntry(key, { role: "worker", state: "waiting" }));
+    }
+  }
+  const boardArr = Array.isArray(data?.board) ? data.board : [];
+  for (const msg of boardArr) {
+    const ag = msg && typeof msg.agent === "string" ? msg.agent.trim() : "";
+    if (!ag || ag === "coordinator") continue;
+    const prev = seen.get(ag);
+    const seq = msg.seq ?? null;
+    if (prev) {
+      if (seq !== null) prev.lastPostSeq = seq;
+    } else {
+      seen.set(ag, mapEntry(ag, { role: "worker", state: "waiting", last_post_seq: seq }));
+    }
+  }
+  return Array.from(seen.values());
 }
 
 function resolveRunningCount(data, members) {
@@ -624,6 +661,13 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
     if (nextPanel && prevScrollTop > 0) nextPanel.scrollTop = prevScrollTop;
   };
 
+  const applyValidPayload = (data) => {
+    state.loading = false;
+    state.data = data;
+    paint();
+    return true;
+  };
+
   const fetchSwarm = () => {
     if (destroyed || options.fetchLive === false || !fetchImpl) return Promise.resolve(false);
     if (isDetached()) {
@@ -666,10 +710,29 @@ export function renderSwarmPanel(hostEl, conversationId = "", options = {}) {
           }
           return false;
         }
-        state.loading = false;
-        state.data = data;
-        paint();
-        return true;
+        const rawMembersEmpty =
+          (!Array.isArray(data.members) &&
+            (!data.members || typeof data.members !== "object" ||
+              (Object.keys(data.members).length === 0 && !data.members.members)));
+        if (data.active !== false && rawMembersEmpty && conversationId) {
+          return fetchImpl(`${remoteBase}/api/conversations/${encodeURIComponent(conversationId)}/overview`, fetchOpts)
+            .then((or) => (or && or.ok && typeof or.json === "function" ? or.json().catch(() => null) : null))
+            .then((ov) => {
+              if (destroyed || myEpoch !== fetchEpoch || isDetached()) return false;
+              if (ov && typeof ov === "object") {
+                const enriched = {
+                  ...data,
+                  subagents: ov.subagents || data.subagents,
+                  members_count: typeof ov.subagents_total === "number" ? ov.subagents_total : data.members_count,
+                  running_count: typeof ov.running_subagents_count === "number" ? ov.running_subagents_count : data.running_count
+                };
+                return applyValidPayload(enriched);
+              }
+              return applyValidPayload(data);
+            })
+            .catch(() => applyValidPayload(data));
+        }
+        return applyValidPayload(data);
       })
       .catch(() => {
         if (destroyed || myEpoch !== fetchEpoch) return false;

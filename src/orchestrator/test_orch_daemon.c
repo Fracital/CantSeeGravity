@@ -635,6 +635,14 @@ int main(void) {
 
 	assert(http_get_local(port, "/api/conversations/nonexistent-wave52-conv-xyz", resp, sizeof(resp)) == 404);
 
+	/* Wave 56 regression: POST /api/conversations/fork */
+	assert(http_req_local(port, "POST", "/api/conversations/fork", NULL, post_hdrs,
+	                      "{\"id\":\"wave40-test-conv\",\"turn_index\":2,\"title\":\"Forked Wave 56\"}",
+	                      resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"ok\":true") != NULL);
+	assert(strstr(resp, "\"forked_from\":\"wave40-test-conv\"") != NULL);
+	assert(strstr(resp, "\"id\":\"") != NULL);
+
 	kill(child, SIGTERM);
 	int st = 0;
 	waitpid(child, &st, 0);

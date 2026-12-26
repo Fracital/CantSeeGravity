@@ -770,6 +770,7 @@ export const SETTINGS_PANES = Object.freeze([
       {
         title: "Global Permissions",
         description: "Configure global allowed and denied resource permissions.",
+        learnMoreUrl: "https://antigravity.google/docs/permissions",
         layout: "card",
         controls: [
           {

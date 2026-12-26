@@ -20,6 +20,77 @@ const SHELL_EVENTS = {
   sshSwitchToThisComputer: 1011,
 };
 
+/* Lightweight frosted toast renderer so window.csgToast() never silently drops (#3045, featgap-b-5) */
+function installShellToastRenderer() {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  if (typeof window.csgToast === "function") return;
+  const TOAST_MAX = 4;
+  const DEFAULT_DURATION_MS = 3500;
+  const ensureHost = () => {
+    let host = document.querySelector('[data-csg-toast-host="1"]');
+    if (!host) {
+      host = document.createElement("div");
+      host.setAttribute("data-csg-toast-host", "1");
+      host.setAttribute("role", "status");
+      host.setAttribute("aria-live", "polite");
+      host.style.cssText =
+        "position:fixed;right:16px;bottom:16px;z-index:2147482200;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none;max-width:min(360px,calc(100vw - 32px));";
+      document.body.appendChild(host);
+    }
+    return host;
+  };
+  window.csgToast = (msgOrOpts, maybeOpts = {}) => {
+    const opts = typeof msgOrOpts === "object" && msgOrOpts !== null ? msgOrOpts : { message: String(msgOrOpts ?? ""), ...maybeOpts };
+    const text = String(opts.message || opts.text || opts.title || "").trim();
+    if (!text) return null;
+    const host = ensureHost();
+    while (host.children.length >= TOAST_MAX) {
+      host.firstElementChild?.remove();
+    }
+    const pill = document.createElement("div");
+    pill.setAttribute("data-csg-toast", "1");
+    pill.style.cssText =
+      "pointer-events:auto;display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;border:1px solid var(--border,rgba(255,255,255,0.12));background:var(--card,rgba(19,19,23,0.92));color:var(--foreground,#fbf3e4);font-size:13px;line-height:18px;box-shadow:0 8px 24px rgba(0,0,0,0.36);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;transform:translateY(6px);transition:opacity 160ms ease,transform 160ms ease;";
+    const span = document.createElement("span");
+    span.textContent = text;
+    pill.appendChild(span);
+    if (opts.actionLabel && typeof opts.onAction === "function") {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = String(opts.actionLabel);
+      btn.style.cssText =
+        "border:0;background:transparent;color:var(--agy-theme-link,#ea7873);font-size:12px;font-weight:500;cursor:pointer;padding:0 2px;";
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        try { opts.onAction(); } catch (_) {}
+        dismiss();
+      });
+      pill.appendChild(btn);
+    }
+    let timer = null;
+    const dismiss = () => {
+      if (timer !== null) {
+        window.clearTimeout(timer);
+        timer = null;
+      }
+      pill.style.opacity = "0";
+      pill.style.transform = "translateY(6px)";
+      window.setTimeout(() => {
+        if (pill.parentNode) pill.parentNode.removeChild(pill);
+      }, 170);
+    };
+    host.appendChild(pill);
+    window.requestAnimationFrame(() => {
+      pill.style.opacity = "1";
+      pill.style.transform = "translateY(0)";
+    });
+    const dur = Math.max(800, Number(opts.duration || DEFAULT_DURATION_MS) || DEFAULT_DURATION_MS);
+    timer = window.setTimeout(dismiss, dur);
+    return { el: pill, dismiss };
+  };
+}
+installShellToastRenderer();
+
 /* Module-scoped aux tab & floating overview helpers shared across shell closures (#2304, #2774) */
 let openAuxTabByKind = null;
 let toggleFloatingOverviewCard = null;
@@ -2179,7 +2250,7 @@ function setupShellDropdownsAndProjects() {
       const link = document.createElement("link");
       link.dataset.csgSettingsCss = "1";
       link.rel = "stylesheet";
-      link.href = "/ui/settings/settings_append.css?v=50c";
+      link.href = "/ui/settings/settings_append.css?v=56";
       document.head.appendChild(link);
     }
     if (settingsCtrl && document.getElementById("csg-settings-dialog")) {
@@ -2187,6 +2258,9 @@ function setupShellDropdownsAndProjects() {
       return;
     }
     if (settingsCtrl && !document.getElementById("csg-settings-dialog")) {
+      if (typeof settingsCtrl.destroy === "function") {
+        try { settingsCtrl.destroy(); } catch (_) {}
+      }
       settingsCtrl = null;
       settingsLoading = null;
     }
@@ -4541,11 +4615,12 @@ function setupShellDropdownsAndProjects() {
       });
     }
     dlg.querySelector('[data-create-env="1"]')?.addEventListener("click", () => {
+      const envName = "env-" + Date.now().toString(36);
       fetch("/api/envs", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "env-" + Date.now().toString(36) }),
+        body: JSON.stringify({ id: envName, name: envName }),
       })
         .then(() => fetchLiveSshHostsAndEnvs())
         .catch(() => null);
@@ -6405,7 +6480,6 @@ function setupShellDropdownsAndProjects() {
         return true;
       case "openSettings":
         window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "appearance" } }));
-        document.getElementById("settings-button")?.click();
         return true;
       case "openModelSelector":
         document.querySelector('[data-testid="model-selector-trigger"]')?.click();
@@ -6620,7 +6694,7 @@ function setupShellDropdownsAndProjects() {
     if (kl === "d") { ev.preventDefault(); handleShellShortcutAction("openReview"); return; }
     if (kl === "j" || k === "`") { ev.preventDefault(); handleShellShortcutAction("toggleTerminal"); return; }
     if (kl === "n") { ev.preventDefault(); handleShellShortcutAction("openNewConversation"); return; }
-    if (k === ",") { ev.preventDefault(); handleShellShortcutAction("openSettings"); return; }
+    if (k === "," || ev.code === "Comma") { ev.preventDefault(); handleShellShortcutAction("openSettings"); return; }
     if (k === "/") { ev.preventDefault(); handleShellShortcutAction("openModelSelector"); return; }
     if (k === ";") { ev.preventDefault(); handleShellShortcutAction("openProjectSelector"); return; }
     if (k === ".") { ev.preventDefault(); handleShellShortcutAction("openEnvironmentSelector"); return; }

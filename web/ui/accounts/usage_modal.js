@@ -142,7 +142,7 @@
       ".agy-usage-cols-4{grid-template-columns:minmax(84px,1fr) repeat(4,minmax(44px,auto));}" +
       ".agy-usage-cols-3{grid-template-columns:minmax(94px,1fr) repeat(3,minmax(48px,auto));}" +
       ".agy-usage-cols-2{grid-template-columns:minmax(110px,1fr) repeat(2,minmax(52px,auto));}" +
-      ".agy-usage-acct-row{display:grid;align-items:center;gap:4px;min-height:26px;padding:3px 6px;border-radius:6px;font-size:12px;line-height:1.25;color:var(--foreground,#fbf3e4);transition:background-color 120ms ease;}" +
+      ".agy-usage-acct-row,.agy-usage-acct-row.agy-usage-row{display:grid;flex-direction:unset;align-items:center;gap:4px;min-height:26px;padding:3px 6px;border-radius:6px;font-size:12px;line-height:1.25;color:var(--foreground,#fbf3e4);transition:background-color 120ms ease;}" +
       ".agy-usage-acct-row:hover{background:color-mix(in oklab,var(--foreground,#ffffff) 5%,transparent);}" +
       ".agy-usage-acct-row[data-excluded='true']{opacity:0.58;}" +
       "[data-agy-usage-host='right-sidebar'] .agy-usage-acct-row,[data-agy-usage-host='right-sidebar'] .agy-usage-section-head{padding-left:2px;padding-right:2px;gap:3px;}" +
@@ -206,7 +206,7 @@
   function extractPct(win) {
     if (win == null) return null;
     if (typeof win === "number" && Number.isFinite(win)) {
-      return Math.max(0, Math.min(100, Math.round(win <= 1 && win >= 0 ? win * 100 : win)));
+      return Math.max(0, Math.min(100, Math.round(win > 0 && win < 1 ? win * 100 : win)));
     }
     if (typeof win !== "object") return null;
     if (win.disabled === true) return null;
@@ -299,7 +299,7 @@
 
   function buildUsageAcctRow(cfg) {
     const row = document.createElement("div");
-    row.className = "agy-usage-acct-row " + cfg.colsClass;
+    row.className = "agy-usage-acct-row agy-usage-row " + cfg.colsClass;
     if (cfg.active) row.setAttribute("data-active", "true");
     if (cfg.paused) row.setAttribute("data-excluded", "true");
     if (cfg.suspended) row.setAttribute("data-suspended", "true");

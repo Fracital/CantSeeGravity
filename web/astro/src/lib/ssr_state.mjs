@@ -22,6 +22,8 @@ export const NO_STORE_HEADERS = Object.freeze({
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Permissions-Policy": "camera=(), geolocation=()",
 });
 
 const SECRET_KEY_RE = /(token|secret|cookie|password|passwd|api[_-]?key|csrf|sync[_-]?words?|oauth|credential|private[_-]?key|session[_-]?id|^authorization$)/i;
@@ -624,6 +626,17 @@ function applySsrInlineEmphasis(s) {
   return out;
 }
 
+/* Exact 27-entry sticker filename table synced from /home/dev/src/agentic-patches/stickers/manifest.json */
+const STICKER_FILES = Object.freeze([
+  "file_4486138.gif", "file_4486139.gif", "file_4486136.gif", "file_4486140.gif",
+  "file_4486137.gif", "file_4486135.gif", "file_4486142.gif", "file_4486141.gif",
+  "file_4486145.gif", "file_4486144.gif", "file_4486143.gif", "file_4486146.gif",
+  "file_4486147.gif", "file_4486148.gif", "file_4486149.gif", "file_4486150.gif",
+  "file_4486151.gif", "file_4486152.gif", "file_4486153.gif", "file_4486154.gif",
+  "file_4486155.gif", "file_4486156.gif", "file_4486157.gif", "file_4486158.gif",
+  "file_4486159.gif", "file_4486161.gif", "file_4486160.gif",
+]);
+
 function renderSsrInlineMarkdown(raw) {
   let out = escapeHtml(String(raw || ""));
   const htmlSlots = [];
@@ -639,8 +652,8 @@ function renderSsrInlineMarkdown(raw) {
   /* Protect sticker HTML elements before emphasis passes */
   out = out.replace(/\[sticker:(\d{1,2})\]/g, (_, numStr) => {
     const n = Number(numStr);
-    if (!Number.isInteger(n) || n < 0 || n > 99) return "";
-    const fileName = `file_${4486135 + n}.gif`;
+    if (!Number.isInteger(n) || n < 0 || n >= STICKER_FILES.length) return "";
+    const fileName = STICKER_FILES[n];
     return stashHtml(
       `<span class="csg-sticker-card" data-sticker-index="${n}">` +
       `<img class="csg-sticker-img" src="https://cantseegravity.env.int.eli.gift/api/stickers/${fileName}" alt="Sticker ${n}" decoding="async" />` +
@@ -676,7 +689,7 @@ function renderSsrInlineMarkdown(raw) {
 export function renderSsrMarkdown(rawText) {
   let src = String(rawText || "")
     .replace(/\r\n?/g, "\n")
-    .replace(/<!--\s*GOAL_COMPLETE\s*-->/gi, "")
+    .replace(/<!--\s*GOAL_(?:COMPLETE|CANCELLED)\s*-->/gi, "")
     .trim();
   if (!src) return "";
 
@@ -865,7 +878,7 @@ export function renderActiveChatHtml(activeChat) {
       if (role === "thinking" || kind === "thinking" || t.title === "Thinking") {
         return "";
       }
-      const raw = String(t.text || "").replace(/<!--\s*GOAL_COMPLETE\s*-->/gi, "").trim();
+      const raw = String(t.text || "").replace(/<!--\s*GOAL_(?:COMPLETE|CANCELLED)\s*-->/gi, "").trim();
       const collapsedLabel = getSsrCollapsedLabel(t, raw);
       if (collapsedLabel) {
         const title = escapeHtml(collapsedLabel);

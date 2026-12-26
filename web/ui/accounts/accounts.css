@@ -891,8 +891,10 @@ body {
   grid-template-columns: minmax(110px, 1fr) repeat(2, minmax(52px, auto));
 }
 
-.agy-usage-acct-row {
+.agy-usage-acct-row,
+.agy-usage-acct-row.agy-usage-row {
   display: grid;
+  flex-direction: unset;
   align-items: center;
   gap: 4px;
   min-height: 26px;

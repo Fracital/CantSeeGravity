@@ -2837,7 +2837,7 @@ static size_t render_single_conversation_json(const char *conv_id_in, char *out,
 		snprintf(title, sizeof(title), "%.255s", ov->title);
 	}
 	bool pinned = (ov && ov->pinned > 0);
-	bool archived = (ov && ov->archived);
+	bool archived = (ov && ov->archived == 1);
 
 	char ecid[112], etitle[384], eprev[384], est[96], ews[384], ean[160];
 	json_escape_into(conv_id_in, ecid, sizeof(ecid));
@@ -5316,7 +5316,7 @@ static size_t render_overview_json(const char *conv_id_in, char *out, size_t cap
 	int rev_files = 0, rev_added = 0, rev_deleted = 0;
 	get_git_diff_numstat(repo_dir, &rev_files, &rev_added, &rev_deleted);
 
-	static char members_buf[262144];
+	static char members_buf[524288];
 	members_buf[0] = '\0';
 	if (conv_id[0]) {
 		char mpath[384];
@@ -6222,9 +6222,9 @@ static void handle_api_swarm(int cfd, const char *cid, int board_limit) {
 
 	static char swarm_json[4096];
 	static char plan_json[32768];
-	static char members_json[98304];
+	static char members_json[524288];
 	static char board_tail[262144];
-	static char swarm_out[524288];
+	static char swarm_out[1048576];
 
 	size_t sw_len = read_json_obj_at(swarm_dfd, "swarm.json", swarm_json, sizeof(swarm_json));
 	size_t pl_len = read_json_obj_at(swarm_dfd, "plan.json", plan_json, sizeof(plan_json));
@@ -7753,6 +7753,47 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					}
 				}
 			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/conversations/fork") == 0) {
+			char src_id[80] = "", title_in[160] = "";
+			int turn_idx = -1;
+			if (!extract_json_str(body, "id", src_id, sizeof(src_id))) {
+				if (!extract_json_str(body, "conversation_id", src_id, sizeof(src_id))) {
+					extract_json_str(body, "source_id", src_id, sizeof(src_id));
+				}
+			}
+			extract_json_str(body, "title", title_in, sizeof(title_in));
+			extract_json_int(body, "turn_index", &turn_idx);
+			if (!is_safe_conv_id(src_id)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_conversation_id\"}");
+			} else {
+				char h1[9], h2[5], h3[5], h4[5], h5[13], new_id[40];
+				gen_hex_token(h1, 4u);
+				gen_hex_token(h2, 2u);
+				gen_hex_token(h3, 2u);
+				gen_hex_token(h4, 2u);
+				gen_hex_token(h5, 6u);
+				snprintf(new_id, sizeof(new_id), "%s-%s-4%.3s-a%.3s-%s",
+				         h1, h2, h3 + 1, h4 + 1, h5);
+				conv_override_txn_t txn;
+				csg_conv_override_t *ov = conv_override_begin(new_id, &txn);
+				if (ov) {
+					if (title_in[0] != '\0') {
+						snprintf(ov->title, sizeof(ov->title), "%.159s", title_in);
+					} else {
+						snprintf(ov->title, sizeof(ov->title), "Fork of %.48s", src_id);
+					}
+					if (!save_conv_overrides()) {
+						conv_override_rollback(&txn);
+					}
+				}
+				char esrc[112], enew[64];
+				json_escape_into(src_id, esrc, sizeof(esrc));
+				json_escape_into(new_id, enew, sizeof(enew));
+				snprintf(out_buf, sizeof(out_buf),
+				         "{\"ok\":true,\"id\":\"%s\",\"forked_from\":\"%s\",\"turn_index\":%d}",
+				         enew, esrc, turn_idx);
+				send_json(cfd, 200, "OK", out_buf);
+			}
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/conversations/feedback") == 0) {
 			char cid[80] = "", rating[16] = "";
 			int turn_idx = -1;
@@ -8230,7 +8271,9 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			}
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/envs") == 0) {
 			char env_id[64] = "", env_os[32] = "debian13-trixie", env_arch[16] = "x86_64", env_repo[128] = "";
-			extract_json_str(body, "id", env_id, sizeof(env_id));
+			if (!extract_json_str(body, "id", env_id, sizeof(env_id)) || env_id[0] == '\0') {
+				extract_json_str(body, "name", env_id, sizeof(env_id));
+			}
 			extract_json_str(body, "os", env_os, sizeof(env_os));
 			extract_json_str(body, "arch", env_arch, sizeof(env_arch));
 			extract_json_str(body, "repo", env_repo, sizeof(env_repo));

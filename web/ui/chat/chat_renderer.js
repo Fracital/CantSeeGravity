@@ -690,96 +690,121 @@ const LANG_TYPES = new Set([
   "INT","INTEGER","TEXT","VARCHAR","BOOLEAN","TIMESTAMP","BIGINT","JSONB","UUID","BYTEA"
 ]);
 
-function highlightDiff(escaped) {
-  return escaped.split("\n").map((line) => {
-    if (line.startsWith("@@")) return `<span class="tok-diff-hunk">${line}</span>`;
-    if (line.startsWith("+") && !line.startsWith("+++")) return `<span class="tok-diff-add">${line}</span>`;
-    if (line.startsWith("-") && !line.startsWith("---")) return `<span class="tok-diff-del">${line}</span>`;
-    if (line.startsWith("diff ") || line.startsWith("+++") || line.startsWith("---")) return `<span class="tok-cm">${line}</span>`;
-    return line;
+/* Wave 56 (deepaudit-c-1): tokenize raw source and escapeHtml every emitted slice so HTML entities are never corrupted */
+function highlightByTokens(raw, rx, formatMatch) {
+  const src = String(raw || "");
+  rx.lastIndex = 0;
+  let out = "";
+  let last = 0;
+  let m;
+  while ((m = rx.exec(src)) !== null) {
+    if (m.index > last) out += escapeHtml(src.slice(last, m.index));
+    out += formatMatch(m);
+    last = rx.lastIndex;
+    if (m[0].length === 0) {
+      rx.lastIndex++;
+    }
+  }
+  if (last < src.length) out += escapeHtml(src.slice(last));
+  return out;
+}
+
+function highlightDiff(raw) {
+  return String(raw || "").split("\n").map((line) => {
+    const esc = escapeHtml(line);
+    if (line.startsWith("@@")) return `<span class="tok-diff-hunk">${esc}</span>`;
+    if (line.startsWith("+") && !line.startsWith("+++")) return `<span class="tok-diff-add">${esc}</span>`;
+    if (line.startsWith("-") && !line.startsWith("---")) return `<span class="tok-diff-del">${esc}</span>`;
+    if (line.startsWith("diff ") || line.startsWith("+++") || line.startsWith("---")) return `<span class="tok-cm">${esc}</span>`;
+    return esc;
   }).join("\n");
 }
 
-function highlightMarkup(escaped) {
-  return escaped.replace(
-    /(&lt;!--[\s\S]*?--&gt;)|(&lt;\/?)([a-zA-Z0-9:_-]+)([\s\S]*?)(\/?&gt;)/g,
-    (m, cm, open, tag, attrs, close) => {
-      if (cm) return `<span class="tok-cm">${cm}</span>`;
-      const hlAttrs = attrs.replace(
-        /([a-zA-Z0-9:_-]+)(=)(&quot;[^&]*?&quot;|&#39;[^&]*?&#39;|[^\s]+)/g,
-        '<span class="tok-attr">$1</span><span class="tok-op">$2</span><span class="tok-str">$3</span>'
-      );
-      return `<span class="tok-punct">${open}</span><span class="tok-tag">${tag}</span>${hlAttrs}<span class="tok-punct">${close}</span>`;
-    }
-  );
-}
-
-function highlightCss(escaped) {
-  return escaped.replace(
-    /(\/\*[\s\S]*?\*\/)|(&quot;(?:\\.|[^&])*?&quot;|'(?:\\.|[^'])*')|(@[a-zA-Z-]+)|(--[a-zA-Z0-9_-]+)|([a-zA-Z-]+)(\s*:)|(#[0-9a-fA-F]{3,8}\b|\b\d+(?:\.\d+)?(?:px|rem|em|vh|vw|dvh|%|ms|s|deg)?\b)/g,
-    (m, cm, str, at, cssVar, prop, colon, num) => {
-      if (cm) return `<span class="tok-cm">${cm}</span>`;
-      if (str) return `<span class="tok-str">${str}</span>`;
-      if (at) return `<span class="tok-kw">${at}</span>`;
-      if (cssVar) return `<span class="tok-var">${cssVar}</span>`;
-      if (prop) return `<span class="tok-attr">${prop}</span><span class="tok-punct">${colon}</span>`;
-      if (num) return `<span class="tok-num">${num}</span>`;
-      return m;
-    }
-  );
-}
-
-function highlightJson(escaped) {
-  return escaped.replace(
-    /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|(&quot;(?:\\.|[^&])*?&quot;)(\s*:)?|\b(true|false|null)\b|\b(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b|([{}[\]:,])/g,
-    (m, cm, str, colon, kw, num, punct) => {
-      if (cm) return `<span class="tok-cm">${cm}</span>`;
-      if (str) return colon ? `<span class="tok-attr">${str}</span><span class="tok-punct">${colon}</span>` : `<span class="tok-str">${str}</span>`;
-      if (kw) return `<span class="tok-kw">${kw}</span>`;
-      if (num) return `<span class="tok-num">${num}</span>`;
-      if (punct) return `<span class="tok-punct">${punct}</span>`;
-      return m;
-    }
-  );
-}
-
-function highlightConfig(escaped) {
-  return escaped.split("\n").map((line) => {
-    if (/^\s*[#;]/.test(line)) return `<span class="tok-cm">${line}</span>`;
-    if (/^\s*\[[^\]]+\]\s*$/.test(line)) return `<span class="tok-tag">${line}</span>`;
-    return line.replace(
-      /^(\s*)([a-zA-Z0-9_.-]+)(\s*[:=]\s*)(.*)$/,
-      (_, sp, key, sep, val) => {
-        const hlVal = val.replace(
-          /(&quot;[^&]*?&quot;|'[^']*')|\b(true|false|null|yes|no|on|off)\b|\b(\d+(?:\.\d+)?)\b/gi,
-          (mm, s, b, n) => s ? `<span class="tok-str">${s}</span>` : b ? `<span class="tok-kw">${b}</span>` : `<span class="tok-num">${n}</span>`
-        );
-        return `${sp}<span class="tok-attr">${key}</span><span class="tok-op">${sep}</span>${hlVal}`;
-      }
+function highlightMarkup(raw) {
+  const tagRx = /(<!--[\s\S]*?-->)|(<\/?)([a-zA-Z0-9:_-]+)((?:"[^"]*"|'[^']*'|[^>"'])*)(\/?>)/g;
+  const attrRx = /([a-zA-Z0-9:_-]+)(=)("(?:\\.|[^"])*"|'(?:\\.|[^'])*'|[^\s]+)/g;
+  return highlightByTokens(raw, tagRx, (m) => {
+    const [, cm, open, tag, attrs, close] = m;
+    if (cm) return `<span class="tok-cm">${escapeHtml(cm)}</span>`;
+    const hlAttrs = highlightByTokens(attrs, attrRx, (am) =>
+      `<span class="tok-attr">${escapeHtml(am[1])}</span><span class="tok-op">${escapeHtml(am[2])}</span><span class="tok-str">${escapeHtml(am[3])}</span>`
     );
+    return `<span class="tok-punct">${escapeHtml(open)}</span><span class="tok-tag">${escapeHtml(tag)}</span>${hlAttrs}<span class="tok-punct">${escapeHtml(close)}</span>`;
+  });
+}
+
+function highlightCss(raw) {
+  const rx = /(\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(@[a-zA-Z-]+)|(--[a-zA-Z0-9_-]+)|([a-zA-Z-]+)(\s*:)|(#[0-9a-fA-F]{3,8}\b|\b\d+(?:\.\d+)?(?:px|rem|em|vh|vw|dvh|%|ms|s|deg)?\b)/g;
+  return highlightByTokens(raw, rx, (m) => {
+    const [full, cm, str, at, cssVar, prop, colon, num] = m;
+    if (cm) return `<span class="tok-cm">${escapeHtml(cm)}</span>`;
+    if (str) return `<span class="tok-str">${escapeHtml(str)}</span>`;
+    if (at) return `<span class="tok-kw">${escapeHtml(at)}</span>`;
+    if (cssVar) return `<span class="tok-var">${escapeHtml(cssVar)}</span>`;
+    if (prop) return `<span class="tok-attr">${escapeHtml(prop)}</span><span class="tok-punct">${escapeHtml(colon)}</span>`;
+    if (num) return `<span class="tok-num">${escapeHtml(num)}</span>`;
+    return escapeHtml(full);
+  });
+}
+
+function highlightJson(raw) {
+  const rx = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*")(\s*:)?|\b(true|false|null)\b|\b(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b|([{}[\]:,])/g;
+  return highlightByTokens(raw, rx, (m) => {
+    const [full, cm, str, colon, kw, num, punct] = m;
+    if (cm) return `<span class="tok-cm">${escapeHtml(cm)}</span>`;
+    if (str) {
+      return colon
+        ? `<span class="tok-attr">${escapeHtml(str)}</span><span class="tok-punct">${escapeHtml(colon)}</span>`
+        : `<span class="tok-str">${escapeHtml(str)}</span>`;
+    }
+    if (kw) return `<span class="tok-kw">${escapeHtml(kw)}</span>`;
+    if (num) return `<span class="tok-num">${escapeHtml(num)}</span>`;
+    if (punct) return `<span class="tok-punct">${escapeHtml(punct)}</span>`;
+    return escapeHtml(full);
+  });
+}
+
+function highlightConfig(raw) {
+  const valRx = /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|\b(true|false|null|yes|no|on|off)\b|\b(\d+(?:\.\d+)?)\b/gi;
+  return String(raw || "").split("\n").map((line) => {
+    if (/^\s*[#;]/.test(line)) return `<span class="tok-cm">${escapeHtml(line)}</span>`;
+    if (/^\s*\[[^\]]+\]\s*$/.test(line)) return `<span class="tok-tag">${escapeHtml(line)}</span>`;
+    const km = line.match(/^(\s*)([a-zA-Z0-9_.-]+)(\s*[:=]\s*)(.*)$/);
+    if (!km) return escapeHtml(line);
+    const [, sp, key, sep, val] = km;
+    const hlVal = highlightByTokens(val, valRx, (vm) => {
+      if (vm[1]) return `<span class="tok-str">${escapeHtml(vm[1])}</span>`;
+      if (vm[2]) return `<span class="tok-kw">${escapeHtml(vm[2])}</span>`;
+      return `<span class="tok-num">${escapeHtml(vm[3])}</span>`;
+    });
+    return `${escapeHtml(sp)}<span class="tok-attr">${escapeHtml(key)}</span><span class="tok-op">${escapeHtml(sep)}</span>${hlVal}`;
   }).join("\n");
 }
 
-function highlightMarkdownSrc(escaped) {
-  return escaped.split("\n").map((line) => {
-    if (/^#{1,6}\s/.test(line)) return `<span class="tok-kw">${line}</span>`;
-    if (/^\s*[-*+]\s/.test(line)) return line.replace(/^(\s*[-*+])/, '<span class="tok-op">$1</span>');
-    if (/^&gt;/.test(line)) return `<span class="tok-cm">${line}</span>`;
-    return line.replace(/`([^`]+)`/g, '<span class="tok-str">`$1`</span>');
+function highlightMarkdownSrc(raw) {
+  const inlineCodeRx = /(`[^`]+`)/g;
+  return String(raw || "").split("\n").map((line) => {
+    if (/^#{1,6}\s/.test(line)) return `<span class="tok-kw">${escapeHtml(line)}</span>`;
+    if (/^\s*[-*+]\s/.test(line)) {
+      const lm = line.match(/^(\s*[-*+])(.*)$/);
+      return `<span class="tok-op">${escapeHtml(lm[1])}</span>${escapeHtml(lm[2])}`;
+    }
+    if (/^>/.test(line)) return `<span class="tok-cm">${escapeHtml(line)}</span>`;
+    return highlightByTokens(line, inlineCodeRx, (m) => `<span class="tok-str">${escapeHtml(m[1])}</span>`);
   }).join("\n");
 }
 
 export function highlightCode(lang, codeText) {
-  const escaped = escapeHtml(codeText);
+  const raw = String(codeText || "");
   const rawLang = String(lang || "").trim().toLowerCase();
   const canonical = SYNTAX_LANG_ALIASES[rawLang] || rawLang || "plain";
 
-  if (canonical === "diff") return highlightDiff(escaped);
-  if (canonical === "markup") return highlightMarkup(escaped);
-  if (canonical === "css") return highlightCss(escaped);
-  if (canonical === "json") return highlightJson(escaped);
-  if (canonical === "yaml" || canonical === "toml" || canonical === "ini") return highlightConfig(escaped);
-  if (canonical === "markdown") return highlightMarkdownSrc(escaped);
+  if (canonical === "diff") return highlightDiff(raw);
+  if (canonical === "markup") return highlightMarkup(raw);
+  if (canonical === "css") return highlightCss(raw);
+  if (canonical === "json") return highlightJson(raw);
+  if (canonical === "yaml" || canonical === "toml" || canonical === "ini") return highlightConfig(raw);
+  if (canonical === "markdown") return highlightMarkdownSrc(raw);
 
   const kwSet = LANG_KEYWORDS[canonical] || LANG_KEYWORDS.js;
   const caseInsensitive = canonical === "sql" || canonical === "dockerfile" || canonical === "cmake" || canonical === "asm";
@@ -787,38 +812,39 @@ export function highlightCode(lang, codeText) {
   const dashComment = canonical === "lua" || canonical === "sql";
   const semiComment = canonical === "asm" || canonical === "wasm";
 
-  const tokenRx = /(&quot;(?:\\.|[^&\n])*?&quot;|'(?:\\.|[^'\n])*'|`(?:\\.|[^`])*`)|(\/\*[\s\S]*?\*\/|\/\/[^\n]*)|(#[^\n]*)|(--[^\n]*)|(;;?[^\n]*)|(\$[a-zA-Z_][a-zA-Z0-9_]*|\$\{[^}]+\})|\b(0x[0-9a-fA-F_]+|0b[01_]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?[uUlLfF]*)\b|\b([a-zA-Z_][a-zA-Z0-9_]*)(?=\s*\()|\b([a-zA-Z_][a-zA-Z0-9_]*)\b|([=+\-*/%&|^!~<>?:]+)|([{}()[\];,.])/g;
+  const tokenRx = /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(\/\*[\s\S]*?\*\/|\/\/[^\n]*)|(#[^\n]*)|(--[^\n]*)|(;;?[^\n]*)|(\$[a-zA-Z_][a-zA-Z0-9_]*|\$\{[^}]+\})|\b(0x[0-9a-fA-F_]+|0b[01_]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?[uUlLfF]*)\b|\b([a-zA-Z_][a-zA-Z0-9_]*)(?=\s*\()|\b([a-zA-Z_][a-zA-Z0-9_]*)\b|([=+\-*/%&|^!~<>?:]+)|([{}()[\];,.])/g;
 
-  return escaped.replace(tokenRx, (m, str, cCm, hCm, dCm, sCm, envVar, num, fnName, ident, op, punct) => {
-    if (str) return `<span class="tok-str">${str}</span>`;
-    if (cCm) return `<span class="tok-cm">${cCm}</span>`;
+  return highlightByTokens(raw, tokenRx, (m) => {
+    const [full, str, cCm, hCm, dCm, sCm, envVar, num, fnName, ident, op, punct] = m;
+    if (str) return `<span class="tok-str">${escapeHtml(str)}</span>`;
+    if (cCm) return `<span class="tok-cm">${escapeHtml(cCm)}</span>`;
     if (hCm) {
-      if (hashComment) return `<span class="tok-cm">${hCm}</span>`;
+      if (hashComment) return `<span class="tok-cm">${escapeHtml(hCm)}</span>`;
       if ((canonical === "c" || canonical === "cpp") && /^#\s*(?:include|define|ifdef|ifndef|if|elif|else|endif|pragma|undef|error)\b/.test(hCm)) {
-        return `<span class="tok-kw">${hCm}</span>`;
+        return `<span class="tok-kw">${escapeHtml(hCm)}</span>`;
       }
-      return hCm;
+      return escapeHtml(hCm);
     }
-    if (dCm) return dashComment ? `<span class="tok-cm">${dCm}</span>` : `<span class="tok-op">${dCm}</span>`;
-    if (sCm) return semiComment ? `<span class="tok-cm">${sCm}</span>` : m;
-    if (envVar) return `<span class="tok-var">${envVar}</span>`;
-    if (num) return `<span class="tok-num">${num}</span>`;
+    if (dCm) return dashComment ? `<span class="tok-cm">${escapeHtml(dCm)}</span>` : `<span class="tok-op">${escapeHtml(dCm)}</span>`;
+    if (sCm) return semiComment ? `<span class="tok-cm">${escapeHtml(sCm)}</span>` : escapeHtml(full);
+    if (envVar) return `<span class="tok-var">${escapeHtml(envVar)}</span>`;
+    if (num) return `<span class="tok-num">${escapeHtml(num)}</span>`;
     if (fnName) {
       const lookup = caseInsensitive ? fnName.toUpperCase() : fnName;
-      if (kwSet.has(fnName) || kwSet.has(lookup)) return `<span class="tok-kw">${fnName}</span>`;
-      return `<span class="tok-fn">${fnName}</span>`;
+      if (kwSet.has(fnName) || kwSet.has(lookup)) return `<span class="tok-kw">${escapeHtml(fnName)}</span>`;
+      return `<span class="tok-fn">${escapeHtml(fnName)}</span>`;
     }
     if (ident) {
       const lookup = caseInsensitive ? ident.toUpperCase() : ident;
-      if (kwSet.has(ident) || kwSet.has(lookup)) return `<span class="tok-kw">${ident}</span>`;
+      if (kwSet.has(ident) || kwSet.has(lookup)) return `<span class="tok-kw">${escapeHtml(ident)}</span>`;
       if (LANG_TYPES.has(ident) || LANG_TYPES.has(lookup) || /^[A-Z][A-Za-z0-9_]*_t$/.test(ident)) {
-        return `<span class="tok-type">${ident}</span>`;
+        return `<span class="tok-type">${escapeHtml(ident)}</span>`;
       }
-      return ident;
+      return escapeHtml(ident);
     }
-    if (op) return `<span class="tok-op">${op}</span>`;
-    if (punct) return `<span class="tok-punct">${punct}</span>`;
-    return m;
+    if (op) return `<span class="tok-op">${escapeHtml(op)}</span>`;
+    if (punct) return `<span class="tok-punct">${escapeHtml(punct)}</span>`;
+    return escapeHtml(full);
   });
 }
 

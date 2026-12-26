@@ -1332,13 +1332,16 @@ export class CsgComposerPalette {
     if (!this.inputEl) return "";
     if (typeof this.inputEl.value === "string") {
       const pos = typeof this.inputEl.selectionStart === "number" ? this.inputEl.selectionStart : this.inputEl.value.length;
+      if (pos === 0 && this.inputEl.value.length > 0) return this.inputEl.value;
       return this.inputEl.value.slice(0, pos);
     }
     const sel = typeof window !== "undefined" ? window.getSelection?.() : null;
     if (sel && sel.rangeCount > 0) {
       const range = sel.getRangeAt(0);
       if (range.startContainer && range.startContainer.nodeType === Node.TEXT_NODE && this.inputEl.contains(range.startContainer)) {
-        return (range.startContainer.textContent || "").slice(0, range.startOffset);
+        if (range.startOffset > 0) {
+          return (range.startContainer.textContent || "").slice(0, range.startOffset);
+        }
       }
     }
     return this._getText();

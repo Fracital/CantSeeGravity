@@ -226,7 +226,7 @@ body:not([data-csg-destination]) {
   width: 224px;
   flex-shrink: 0;
   background-color: color-mix(in srgb, var(--agy-theme-sidebar, var(--agy-theme-bg, var(--sidebar, #0a0a0c))) 58%, transparent);
-  border-right: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.08));
+  border-right: none;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -434,7 +434,16 @@ body:not([data-csg-destination]) {
   font-size: 14px;
   font-weight: 350;
   height: 28px;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
+}
+
+button.csg-select-pill {
+  padding: 4px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .csg-select-pill:hover {

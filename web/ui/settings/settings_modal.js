@@ -237,17 +237,40 @@ export function mountSettingsModal(rootEl, opts = {}) {
   }
 
   function openQrSyncModal(mode) {
-    if (typeof window !== "undefined") {
+    if (typeof window === "undefined") return;
+    const raiseAboveSettings = () => {
+      if (typeof document === "undefined") return;
+      const modal = document.getElementById("qr-sync-modal");
+      if (modal) modal.style.zIndex = "2147482100";
+    };
+    const openNow = () => {
       if (typeof window.csgOpenQrSync === "function") {
         window.csgOpenQrSync({ mode });
-        return;
+        raiseAboveSettings();
+        return true;
       }
       if (window.csgQrSyncModal && typeof window.csgQrSyncModal.open === "function") {
         window.csgQrSyncModal.open({ mode });
-        return;
+        raiseAboveSettings();
+        return true;
       }
-      window.dispatchEvent(new CustomEvent("csg:open-qr-sync", { detail: { mode } }));
-    }
+      return false;
+    };
+    if (openNow()) return;
+    import("/ui/dialogs/qr_sync_modal.js")
+      .then((mod) => {
+        if (openNow()) return;
+        if (mod && typeof mod.openQrSyncModal === "function") {
+          mod.openQrSyncModal({ mode });
+          raiseAboveSettings();
+          return;
+        }
+        window.dispatchEvent(new CustomEvent("csg:open-qr-sync", { detail: { mode } }));
+        raiseAboveSettings();
+      })
+      .catch(() => {
+        window.dispatchEvent(new CustomEvent("csg:open-qr-sync", { detail: { mode } }));
+      });
   }
 
   async function fetchHolywispTools() {
@@ -759,7 +782,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
             </div>
             <div style="font-size:12px;color:var(--muted-foreground);margin-top:2px;">${ctrl.description}</div>
           </div>
-          <button type="button" class="csg-select-pill" ${ctrl.testid ? `data-role="${ctrl.testid}"` : ""} data-btn-event="${ctrl.eventId}">${ctrl.buttonLabel}</button>
+          <button type="button" class="csg-select-pill whitespace-nowrap shrink-0" style="white-space:nowrap;flex-shrink:0;" ${ctrl.testid ? `data-role="${ctrl.testid}"` : ""} data-btn-event="${ctrl.eventId}">${ctrl.buttonLabel}</button>
         </div>`;
     }
     if (ctrl.kind === "shortcut") {
@@ -838,10 +861,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
               </div>
               <hr class="csg-settings-section-divider" />`
             : `<div ${wrapId ? `id="${wrapId}"` : ""} class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">${controls.map(renderControl).join("")}</div>`;
+        const learnMoreHtml = grp.learnMoreUrl
+          ? ` <a href="${escHtml(grp.learnMoreUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--link, #ea7873);text-decoration:none;">Learn more.</a>`
+          : "";
         return `
           <div style="margin-bottom:24px;">
             <h3 ${h3Id ? `id="${h3Id}"` : ""} style="display:inline-block;font-size:14px;font-weight:450;line-height:20px;letter-spacing:-0.112px;margin:0 0 8px 0;">${grp.title}</h3>
-            ${grp.description ? `<div style="font-size:12px;color:var(--muted-foreground);margin-bottom:10px;">${grp.description}</div>` : ""}
+            ${grp.description ? `<div style="font-size:12px;color:var(--muted-foreground);margin-bottom:10px;">${grp.description}${learnMoreHtml}</div>` : ""}
             ${body}
           </div>`;
       })

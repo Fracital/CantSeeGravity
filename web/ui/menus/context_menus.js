@@ -1230,15 +1230,16 @@ export function clampContextMenuToViewport(positioner) {
 }
 
 function resolveContextMenuForElement(el) {
-  if (!(el instanceof Element)) return null;
+  const startEl = el instanceof Element ? el : (el && el.parentElement instanceof Element ? el.parentElement : null);
+  if (!startEl) return null;
 
-  const explicit = el.closest("[data-ctx-target]");
+  const explicit = startEl.closest("[data-ctx-target]");
   if (explicit) {
     const def = findContextMenuByTarget(explicit.getAttribute("data-ctx-target"));
     if (def) return { def, host: explicit };
   }
 
-  let cur = el;
+  let cur = startEl;
   while (cur && cur !== document.body) {
     if (cur.tagName === "A") {
       const href = cur.getAttribute("href") || "";
@@ -1305,8 +1306,15 @@ export function bindContextMenus(rootEl = document.body) {
     const def = typeof menuIdOrDef === "string" ? findContextMenuById(menuIdOrDef) : menuIdOrDef;
     if (!def) return null;
     close();
+    if (typeof window !== "undefined" && typeof window.CSGProfileDropdown?.close === "function") {
+      try { window.CSGProfileDropdown.close(); } catch {}
+    }
     const pos = renderContextMenu(def, { x, y, onClose: close, context });
-    document.body.appendChild(pos);
+    if (document.body.firstChild) {
+      document.body.insertBefore(pos, document.body.firstChild);
+    } else {
+      document.body.appendChild(pos);
+    }
     clampContextMenuToViewport(pos);
     activeEl = pos;
     const popup = pos.firstElementChild;

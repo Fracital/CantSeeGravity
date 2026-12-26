@@ -478,4 +478,18 @@ for (const tabId of ["overview", "board", "members", "graph"]) {
   assert.ok(htmlTab.includes(`aria-labelledby="swarm-tab-${tabId}"`), `Missing aria-labelledby for ${tabId}`);
 }
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok wave52=ok wave55=ok");
+/* 16. Verify B13 fallback when /api/swarm returns empty members:{} (plan.tasks + board + overview subagents) */
+const emptyMembersFallbackHtml = swarmMod.renderSwarmPanelHtml({
+  data: {
+    ok: true,
+    active: true,
+    plan: { goal: { title: "Antigravity 1:1 port in C" }, tasks: { "ui-terminal": "Terminal", "ui-shell": "Shell" } },
+    members: {},
+    board_total: 3049,
+    board: [{ seq: 3049, agent: "ui-composer", time: "23:41", text: "Slash fix" }]
+  },
+  activeTab: "overview"
+});
+assert.ok(emptyMembersFallbackHtml.includes("Members 3"), "Should derive non-zero member count from plan.tasks + board when members is {}");
+
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok wave52=ok wave55=ok wave56=ok");
