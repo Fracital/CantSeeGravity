@@ -3,6 +3,7 @@
 #include "csg_orch_daemon.c"
 #undef main
 
+#include "orchestrator/csg_json_validate.h"
 #include <assert.h>
 #include <signal.h>
 #include <stdio.h>
@@ -91,7 +92,75 @@ static uint16_t pick_free_port(void) {
 	return port;
 }
 
+static void test_json_validator_unit(void) {
+	/* Valid containers */
+	const char *v1 = "{}";
+	const char *v2 = "[]";
+	const char *v3 = "  {\"ok\":true,\"n\":-12.5e+2,\"s\":\"a\\nb\\u0041\",\"nil\":null,\"arr\":[1,0,false]}  ";
+	assert(csg_json_is_complete_container(v1, strlen(v1)));
+	assert(csg_json_is_complete_container(v2, strlen(v2)));
+	assert(csg_json_is_complete_container(v3, strlen(v3)));
+
+	/* Nesting depth exactly 64 is accepted; 65 is rejected */
+	char nest64[129];
+	for (size_t i = 0u; i < 64u; i++) {
+		nest64[i] = '[';
+		nest64[64u + i] = ']';
+	}
+	nest64[128] = '\0';
+	assert(csg_json_is_complete_container(nest64, 128u));
+
+	char nest65[131];
+	for (size_t i = 0u; i < 65u; i++) {
+		nest65[i] = '[';
+		nest65[65u + i] = ']';
+	}
+	nest65[130] = '\0';
+	assert(!csg_json_is_complete_container(nest65, 130u));
+
+	/* NULL / zero-length */
+	assert(!csg_json_is_complete_container(NULL, 0u));
+	assert(!csg_json_is_complete_container(v1, 0u));
+
+	/* Root primitives */
+	assert(!csg_json_is_complete_container("\"hi\"", 4u));
+	assert(!csg_json_is_complete_container("123", 3u));
+	assert(!csg_json_is_complete_container("true", 4u));
+	assert(!csg_json_is_complete_container("null", 4u));
+
+	/* Truncated containers */
+	assert(!csg_json_is_complete_container("{\"a\":1", 6u));
+	assert(!csg_json_is_complete_container("[1,2", 4u));
+
+	/* Trailing garbage */
+	assert(!csg_json_is_complete_container("{}x", 3u));
+	assert(!csg_json_is_complete_container("{} {}", 5u));
+
+	/* Embedded NUL */
+	const char nul_in[] = "{\"a\":\0}";
+	assert(!csg_json_is_complete_container(nul_in, 7u));
+
+	/* Unescaped control char */
+	const char ctrl_in[] = "{\"a\":\"\x01\"}";
+	assert(!csg_json_is_complete_container(ctrl_in, strlen(ctrl_in)));
+
+	/* Bad escapes */
+	assert(!csg_json_is_complete_container("{\"a\":\"\\x\"}", 10u));
+	assert(!csg_json_is_complete_container("{\"a\":\"\\u123\"}", 13u));
+
+	/* Malformed numbers */
+	assert(!csg_json_is_complete_container("{\"n\":01}", 8u));
+	assert(!csg_json_is_complete_container("{\"n\":1.}", 8u));
+	assert(!csg_json_is_complete_container("{\"n\":1e}", 8u));
+	assert(!csg_json_is_complete_container("{\"n\":-}", 7u));
+
+	/* Trailing commas */
+	assert(!csg_json_is_complete_container("{\"a\":1,}", 8u));
+	assert(!csg_json_is_complete_container("[1,]", 4u));
+}
+
 int main(void) {
+	test_json_validator_unit();
 	const char *ov_test_path = "/tmp/csg_test_conv_overrides.json";
 	const char *prov_test_path = "/tmp/csg_test_w65_providers.json";
 	const char *cred_test_path = "/tmp/csg_test_w65_credentials.vault";
@@ -756,8 +825,12 @@ int main(void) {
 	/* Wave 75 regression: /api/usage SWR fastpath returns 200 JSON immediately */
 	assert(http_get_local(port, "/api/usage", resp, sizeof(resp)) == 200);
 	assert(strstr(resp, "\"ok\":true") != NULL);
+	assert(strstr(resp, "\"source\":\"") != NULL);
+	assert(strstr(resp, "\"stale\":") != NULL);
 	assert(http_get_local(port, "/api/usage?force=1", resp, sizeof(resp)) == 200);
 	assert(strstr(resp, "\"ok\":true") != NULL);
+	assert(strstr(resp, "\"source\":\"") != NULL);
+	assert(strstr(resp, "\"stale\":") != NULL);
 
 	kill(child, SIGTERM);
 	int st = 0;
