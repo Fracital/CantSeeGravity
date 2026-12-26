@@ -272,4 +272,24 @@ assert.ok(multiAcctUsage.includes("Primary Account") && multiAcctUsage.includes(
 assert.ok(multiAcctUsage.includes("justify-between gap-3"), "Usage row header must separate label and percentage cleanly");
 assert.ok(multiAcctUsage.includes("max-h-[min(360px,calc(100vh-120px))]"), "Usage flyout must clamp height and scroll");
 
-console.log("[PASS] test_modelpop.mjs (11 providers, 16 families, 10 verbatim UI glyphs, 1:1 AG live rows, full-color icons, grouped View Usage flyout, /api/providers hydration, all 26 checklist anchors verified)");
+/* 12. Verify Wave 70: ONLY ONE divider (above View Usage), [New (i)] pill, REAL Kali webp icon, bundled personas */
+const sepCount = (liveHtml.match(/role="separator"/g) || []).length;
+assert.equal(sepCount, 1, "Live picker must have ONLY ONE divider (right above View Usage)");
+assert.ok(liveHtml.includes('data-agy-new-badge="1"') && liveHtml.includes('<span>New</span><span class="inline-flex h-3 w-3'),
+  "Info icon (i) must sit INSIDE the New pill");
+assert.ok(liveHtml.includes("data:image/webp;base64,UklGRjQG"), "Kali rows must use REAL Kali webp icon from agentic-patches live.js");
+assert.ok(!liveHtml.includes("grad_kali_flame"), "Fake orange fire flame must be removed");
+assert.equal(api.BUNDLED_PERSONAS.length, 3);
+assert.ok(api.BUNDLED_PERSONAS.some((p) => p.id === "kali-neon" && p.modelId === "persona:kali-neon@minimax:MiniMax-M4"));
+assert.ok(api.BUNDLED_PERSONAS.some((p) => p.id === "kali-epsilon" && p.baseModel === "glm-5.3"));
+assert.ok(liveHtml.includes("MiniMax M4 Medium"), "Kali Neon live row must show MiniMax M4 Medium");
+for (const legacy of ["kali-beta", "kali-epsilon", "kali-gamma"]) {
+  const row = api.ADAPTER_DETECTED_SEED.find((m) => m.modelName.includes(legacy));
+  assert.ok(row && row.pickerHidden === true, `Legacy ${legacy} must have pickerHidden=true`);
+}
+const mmSub = api.renderLiveProviderSubmenuHtml(hydratedSnap, "minimax");
+assert.ok(mmSub.indexOf("MiniMax M4") < mmSub.indexOf("MiniMax M2.5"), "MiniMax submenu must be newest-first (M4 -> M2.5)");
+assert.deepEqual(api.getThinkingLevelsForModel("persona:kali-epsilon@minimax:MiniMax-M3.1-Flash"), ["Low", "High", "Max"]);
+assert.ok(api.renderEffortSubmenuHtml(hydratedSnap, { live: true, modelId: "gemini-neon" }).includes("Reasoning Effort"));
+
+console.log("[PASS] test_modelpop.mjs (11 providers, 16 families, 3 bundled personas, REAL Kali icon, 1 divider, [New (i)] pill, grouped View Usage flyout, all 26 checklist anchors verified)");

@@ -15,6 +15,7 @@
  */
 
 import "./queued_messages.js";
+import { formatStepRowPresentation, resolveSenderUuidLabel } from "./chat_renderer.js";
 
 const TID_ATTR = "data-testi" + "d";
 const LIVE_STATUS_SEL = '[data-csg-live-status="1"]:not([data-csg-subagents-btn="1"])';
@@ -84,34 +85,46 @@ function isThinkingStep(tc) {
   return /^(?:thinking|thought)$/i.test(n.trim());
 }
 
-function humanizeStepLabel(step) {
-  if (!step) return "";
-  if (typeof step === "string") return step.trim();
-  if (step.label && String(step.label).trim()) return String(step.label).trim();
-  if (step.title && String(step.title).trim()) return String(step.title).trim();
-  const rawName = String(step.name || step.tool || step.type || "").trim();
-  const args = step.args && typeof step.args === "object" ? step.args : {};
-  const pathVal = String(
-    args.Path || args.path || args.file || args.File || args.TargetFile || step.path || ""
-  ).trim();
-  const base = pathVal ? pathVal.split("/").pop() : "";
-  const lower = rawName.toLowerCase();
-  if (lower === "read_file" || lower === "view_file") return base ? `Read ${base}` : "Read file";
-  if (lower === "edit_file" || lower === "replace_file_content" || lower === "write_file") {
-    return base ? `Edited ${base}` : "Edited file";
+function isGenericNoiseStep(tc) {
+  const n = typeof tc === "string"
+    ? tc
+    : String(tc?.name || tc?.tool || tc?.kind || tc?.title || "");
+  return /^(?:thinking|thought|tool execution)$/i.test(n.trim());
+}
+
+function presentLiveStep(step) {
+  if (!step || isGenericNoiseStep(step)) return null;
+  if (typeof step === "string") {
+    const raw = step.trim();
+    if (!raw) return null;
+    if (/^Message from\s+/i.test(raw)) {
+      return { icon: "", label: resolveSenderUuidLabel(raw), filePath: "", fileBase: "" };
+    }
+    const pres = formatStepRowPresentation({ name: raw });
+    return {
+      icon: pres.icon || "",
+      label: resolveSenderUuidLabel(pres.label || raw),
+      filePath: pres.filePath || "",
+      fileBase: pres.fileBase || ""
+    };
   }
-  if (lower === "run_command") {
-    const cmd = String(args.toolSummary || args.CommandLine || args.command || step.command || "").trim();
-    return cmd ? `Ran ${cmd.slice(0, 72)}` : "Ran command";
+  if (step.title && String(step.title).trim() && !step.name && !step.tool) {
+    const t = String(step.title).trim();
+    if (/^tool execution$/i.test(t)) return null;
+    return { icon: "", label: resolveSenderUuidLabel(t), filePath: "", fileBase: "" };
   }
-  if (lower === "read_board") return "Read board";
-  if (lower === "post_message") return "Posted board message";
-  if (lower === "swarm" || lower === "swarm_wait") return `Swarm ${args.action || rawName}`.trim();
-  if (lower === "grep_search" || lower === "find_by_name") {
-    const q = String(args.Query || args.Pattern || args.query || "").trim();
-    return q ? `Searched ${q.slice(0, 60)}` : "Searched workspace";
+  if (step.label && String(step.label).trim() && !step.name && !step.tool) {
+    const l = String(step.label).trim();
+    if (/^tool execution$/i.test(l)) return null;
+    return { icon: step.icon || "", label: resolveSenderUuidLabel(l), filePath: step.filePath || "", fileBase: step.fileBase || "" };
   }
-  return rawName || "Step";
+  const pres = formatStepRowPresentation(step);
+  return {
+    icon: pres.icon || "",
+    label: resolveSenderUuidLabel(pres.label || ""),
+    filePath: pres.filePath || "",
+    fileBase: pres.fileBase || ""
+  };
 }
 
 export function getLiveStepsFromSnapshot(snapshot) {
@@ -120,17 +133,20 @@ export function getLiveStepsFromSnapshot(snapshot) {
 
   const seen = new Set();
   const pushStep = (item) => {
-    if (!item || isThinkingStep(item)) return;
-    const label = humanizeStepLabel(item);
-    if (!label) return;
+    if (!item || isThinkingStep(item) || isGenericNoiseStep(item)) return;
+    const pres = presentLiveStep(item);
+    if (!pres || !pres.label) return;
     const detail = typeof item === "object"
       ? String(item.detail || item.result || item.output || item.body || "").trim().slice(0, 320)
       : "";
-    const key = `${label}|${detail.slice(0, 64)}`;
+    const key = `${pres.label}|${detail.slice(0, 64)}`;
     if (seen.has(key)) return;
     seen.add(key);
     steps.push({
-      label,
+      icon: pres.icon || "",
+      label: pres.label,
+      filePath: pres.filePath || "",
+      fileBase: pres.fileBase || "",
       detail,
       status: typeof item === "object" ? String(item.status || "") : "",
       expandable: Boolean(detail)
@@ -167,7 +183,7 @@ export function getLiveStepsFromSnapshot(snapshot) {
     if (Array.isArray(t.steps)) {
       for (const st of t.steps) pushStep(st);
     }
-    if (t.title && String(t.title).trim() && !/^thinking$/i.test(String(t.title).trim())) {
+    if (t.title && String(t.title).trim() && !/^(?:thinking|thought|tool execution)$/i.test(String(t.title).trim())) {
       pushStep({
         title: String(t.title).trim(),
         detail: String(t.body || t.content || "").trim().slice(0, 320),
@@ -192,9 +208,9 @@ export function getLiveStepsFromSnapshot(snapshot) {
   }
 
   if (steps.length === 0) {
-    const focus = String(snapshot.focus || snapshot.status_message || "").trim();
+    const focus = String(snapshot.status_summary || snapshot.focus || snapshot.status_message || "").trim();
     if (focus && !/^thinking$/i.test(focus)) {
-      steps.push({ label: focus, detail: "", status: "running", expandable: false });
+      steps.push({ icon: "", label: focus, filePath: "", fileBase: "", detail: "", status: "running", expandable: false });
     }
   }
 
@@ -289,13 +305,26 @@ export function renderLiveStepsInto(panelEl, steps) {
 
   if (list.length === 0) {
     const empty = document.createElement("div");
-    empty.className = "text-xs text-muted-foreground px-1 py-0.5";
+    empty.className = "text-[13px] leading-5 text-muted-foreground px-1 py-0.5";
     empty.textContent = "Working...";
     rowsHost.appendChild(empty);
   } else {
     for (const s of list) {
-      const label = typeof s === "string" ? s : String(s.label || humanizeStepLabel(s));
-      const detail = typeof s === "object" ? String(s.detail || "").trim() : "";
+      const pres = typeof s === "object" && s && s.label
+        ? s
+        : (presentLiveStep(s) || { icon: "", label: String(s || ""), filePath: "", fileBase: "" });
+      const label = resolveSenderUuidLabel(pres.label || "");
+      const detail = typeof s === "object" && s ? String(s.detail || "").trim() : "";
+      const iconHtml = pres.icon ? `<span class="inline-flex shrink-0 items-center opacity-75">${pres.icon}</span>` : "";
+      let labelHtml = `<span class="truncate min-w-0">${escapeHtml(label)}</span>`;
+      if (pres.filePath && pres.fileBase && label.endsWith(pres.fileBase)) {
+        const verb = label.slice(0, label.length - pres.fileBase.length).trim();
+        const fileHref = pres.filePath.startsWith("file://") ? pres.filePath : `file://${pres.filePath}`;
+        labelHtml =
+          `<span class="shrink-0">${escapeHtml(verb)}</span>` +
+          `<a href="${escapeHtml(fileHref)}" data-file-uri="${escapeHtml(fileHref)}" class="csg-file-link inline-pill inline-flex items-center gap-1 rounded px-1 text-link no-underline hover:bg-secondary truncate min-w-0" style="text-decoration:none;color:var(--agy-theme-link,#d8716c);" title="${escapeHtml(pres.filePath)}">` +
+          `<bdi class="context-scope-mention truncate">${escapeHtml(pres.fileBase)}</bdi></a>`;
+      }
       const itemWrap = document.createElement("div");
       itemWrap.className = "csg-worked-for-tool-row flex flex-col";
 
@@ -303,8 +332,8 @@ export function renderLiveStepsInto(panelEl, steps) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.setAttribute("aria-expanded", "false");
-        btn.className = "flex items-center gap-1.5 py-0.5 px-1 text-xs text-muted-foreground hover:text-secondary-foreground min-w-0 w-full text-left bg-transparent border-0 cursor-pointer";
-        btn.innerHTML = `<span class="truncate min-w-0">${escapeHtml(label)}</span>`;
+        btn.className = "csg-worked-for-tool-head flex items-center gap-1.5 py-0.5 px-1 text-[13px] leading-5 text-muted-foreground hover:text-foreground min-w-0 w-full text-left bg-transparent border-0 cursor-pointer";
+        btn.innerHTML = `${iconHtml}${labelHtml}`;
         const drawer = document.createElement("div");
         drawer.className = "csg-collapsible-body";
         drawer.setAttribute("data-open", "false");
@@ -312,7 +341,7 @@ export function renderLiveStepsInto(panelEl, steps) {
         const dInner = document.createElement("div");
         dInner.className = "csg-collapsible-inner csg-worked-for-drawer flex flex-col gap-1 pl-3";
         const pre = document.createElement("pre");
-        pre.className = "csg-worked-for-args font-mono text-[11px] text-muted-foreground whitespace-pre-wrap m-0";
+        pre.className = "csg-worked-for-args font-mono text-xs text-muted-foreground whitespace-pre-wrap m-0";
         pre.textContent = detail;
         dInner.appendChild(pre);
         drawer.appendChild(dInner);
@@ -326,8 +355,8 @@ export function renderLiveStepsInto(panelEl, steps) {
         itemWrap.appendChild(drawer);
       } else {
         const line = document.createElement("div");
-        line.className = "flex items-center gap-1.5 py-0.5 px-1 text-xs text-muted-foreground min-w-0 w-full text-left";
-        line.innerHTML = `<span class="truncate min-w-0">${escapeHtml(label)}</span>`;
+        line.className = "csg-worked-for-tool-head flex items-center gap-1.5 py-0.5 px-1 text-[13px] leading-5 text-muted-foreground min-w-0 w-full text-left";
+        line.innerHTML = `${iconHtml}${labelHtml}`;
         itemWrap.appendChild(line);
       }
       rowsHost.appendChild(itemWrap);
@@ -767,6 +796,16 @@ export function installLiveStatusDelegation(rootEl = null) {
         const cid = String(snap.conversation_id || getActiveConversationId());
         const steps = getLiveStepsFromSnapshot(snap);
         LAST_STEPS_BY_CONV.set(cid, steps);
+        /* Wave 70b: replace generic "Working" label with real status_summary when waiting on subagents */
+        const summary = String(snap.status_summary || "").trim();
+        const rawFocus = String(snap.focus || snap.status_message || "").trim();
+        if (summary && (!rawFocus || /^working$/i.test(rawFocus))) {
+          const liveRow = document.querySelector(LIVE_STATUS_SEL);
+          const lblEl = liveRow && liveRow.querySelector(".shimmer-text-content");
+          if (lblEl && /^working$/i.test(String(lblEl.textContent || "").trim())) {
+            lblEl.textContent = summary;
+          }
+        }
         if (isExpanded(cid)) {
           const panel = document.querySelector(`[${LIVE_PANEL_ATTR}="1"]`);
           if (panel) renderLiveStepsInto(panel, steps);

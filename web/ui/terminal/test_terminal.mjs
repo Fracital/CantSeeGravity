@@ -643,4 +643,56 @@ const ovW68Src = fs.readFileSync(path.join(__dirname, "overview_panel.js"), "utf
 assert.ok(ovW68Src.includes('(url, init) => fetch(url, init)'), "overview_panel.js must wrap global fetch to avoid detached Illegal invocation");
 assert.ok(ovW68Src.includes('window.addEventListener("csg:usage-updated", onUsageUpdated)'), "overview_panel.js must sync right-sidebar usage host on csg:usage-updated");
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok wave52=ok wave55=ok wave56=ok wave57b=ok wave60=ok wave61d=ok wave62=ok wave66=ok wave68=ok");
+/* 22. Verify Customize Sections button flips aria-expanded in-place and mounts/removes menu without replacing trigger node */
+let custBtnExpanded = "false";
+let custClickHandler = null;
+let custMenuMounted = null;
+const custBtnMock = {
+  getAttribute: (k) => (k === "aria-expanded" ? custBtnExpanded : null),
+  setAttribute: (k, v) => { if (k === "aria-expanded") custBtnExpanded = String(v); },
+  addEventListener: (ev, fn) => { if (ev === "click") custClickHandler = fn; }
+};
+const custPanelMock = {
+  appendChild: (node) => { custMenuMounted = node; }
+};
+const origCreateEl = globalThis.document.createElement;
+globalThis.document.createElement = (tag) => {
+  const el = {
+    tagName: tag.toUpperCase(),
+    _html: "",
+    firstElementChild: null,
+    set innerHTML(v) {
+      this._html = v;
+      this.firstElementChild = {
+        html: v,
+        querySelectorAll: () => [],
+        remove: () => { custMenuMounted = null; }
+      };
+    },
+    get innerHTML() { return this._html; }
+  };
+  return el;
+};
+const custMountEl = {
+  innerHTML: "",
+  querySelector: (sel) => {
+    if (sel === '[data-testid="overview-panel-customize-trigger"]') return custBtnMock;
+    if (sel === '[data-testid="overview-panel"]') return custPanelMock;
+    if (sel === '[data-overview-customize-menu="true"]') return custMenuMounted;
+    return null;
+  },
+  querySelectorAll: () => []
+};
+const custHandle = ovMod.mountOverviewPanel(custMountEl, { fetchLive: false });
+assert.equal(typeof custClickHandler, "function", "Customize Sections trigger must bind click handler");
+assert.equal(custBtnMock.getAttribute("aria-expanded"), "false");
+custClickHandler({ stopPropagation() {} });
+assert.equal(custBtnMock.getAttribute("aria-expanded"), "true", "Clicking Customize Sections must flip aria-expanded=true in-place on the same trigger node");
+assert.ok(custMenuMounted && custMenuMounted.html.includes('data-overview-customize-menu="true"') && custMenuMounted.html.includes("Review"), "Customize Sections popover must mount with section items");
+custClickHandler({ stopPropagation() {} });
+assert.equal(custBtnMock.getAttribute("aria-expanded"), "false", "Second click must flip aria-expanded=false in-place");
+assert.equal(custMenuMounted, null, "Second click must remove Customize Sections popover");
+custHandle.destroy();
+globalThis.document.createElement = origCreateEl;
+
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok wave44=ok wave45=ok wave46b=ok wave47=ok wave51=ok wave51c=ok wave52=ok wave55=ok wave56=ok wave57b=ok wave60=ok wave61d=ok wave62=ok wave66=ok wave68=ok wave70=ok");

@@ -448,7 +448,8 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
       ? ""
       : knownConvId ||
         (snap.conversation_id && /^[0-9a-f-]{8,64}$/i.test(String(snap.conversation_id)) ? String(snap.conversation_id) : "") ||
-        (pinned[0]?.conversation_id || pinned[0]?.id || "");
+        (pinned[0]?.conversation_id || pinned[0]?.id || "") ||
+        (conversations[0]?.conversation_id || conversations[0]?.id || "");
     let activeChat = explicitNew
       ? { turns: [], status: "idle", last_seq: 0, subagents_running: 0, focus: "" }
       : {
@@ -500,7 +501,11 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
   const conversations = Array.isArray(convRes?.conversations) ? convRes.conversations : [];
   const models = Array.isArray(modelsRes?.models) ? modelsRes.models : [];
 
-  const resolvedConvId = explicitNew ? "" : (knownConvId || (pinned[0]?.conversation_id || pinned[0]?.id || ""));
+  const resolvedConvId = explicitNew
+    ? ""
+    : knownConvId ||
+      (pinned[0]?.conversation_id || pinned[0]?.id || "") ||
+      (conversations[0]?.conversation_id || conversations[0]?.id || "");
   const activeRes = explicitNew
     ? null
     : knownConvId

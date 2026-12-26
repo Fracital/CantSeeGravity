@@ -508,6 +508,18 @@ body[data-csg-destination="NewRun"] #home-scroll {
   text-shadow: none !important;
 }
 
+#new-conversation-button {
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  border-radius: 8px !important;
+  padding: 6px 10px !important;
+}
+
+#new-conversation-button:hover {
+  background: var(--sidebar-muted, rgba(255, 255, 255, 0.06)) !important;
+}
+
 #agy-browser-tabstrip .agy-tab[data-active="1"] {
   text-shadow: none !important;
   background: color-mix(in srgb, var(--agy-tabstrip-accent, #ea7873) 14%, var(--agy-tabstrip-active-bg, #131317)) !important;
@@ -1163,7 +1175,7 @@ body[data-agy-theme] .csg-popover-item:focus-visible,
   font-size: var(--font-size, 14px);
   overflow-y: auto;
   padding-left: var(--csg-chat-sbw, 0px) !important;
-  padding-right: 0;
+  padding-right: 0 !important;
   scrollbar-width: thin;
   scrollbar-gutter: auto;
   box-sizing: border-box;

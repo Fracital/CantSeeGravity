@@ -88,11 +88,13 @@
     '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="opencode" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#8b5cf6" fill-rule="evenodd" class="shrink-0 select-none agy-opencode-logo agy-model-logo">' +
     '<path d="M16 6H8v12h8V6zm4 16H4V2h16v20z"/></svg>';
 
-  const KALI_FLAME_SVG =
-    '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="kali" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" class="shrink-0 select-none agy-kali-logo agy-model-logo">' +
-    '<defs><linearGradient id="grad_kali_flame" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ff4d6d"/><stop offset="48%" stop-color="#ff8c42"/><stop offset="100%" stop-color="#fbbf24"/></linearGradient></defs>' +
-    '<path d="M13.2 2.2c.6 3.1-1.3 5.2-2.7 6.8-.9 1-1.5 2.1-1.3 3.4.2 1.1 1 1.9 2.1 2.1 1.5.3 2.8-.6 3.5-2 .6 1.4.8 3.2.1 4.9-.9 2.2-3 3.9-5.6 4.1 3.7.7 7.6-.8 9.6-4.1 2-3.4 1.6-7.8-1-10.9-1.1-1.3-2.8-2.8-4.7-4.3z" fill="url(#grad_kali_flame)"/>' +
-    '<path d="M9.4 6.5C6.2 8.7 4.4 12.4 5 16c.5 3 2.8 5.2 5.7 5.8-2-1.1-3.1-3.1-2.9-5.3.2-2 1.4-3.4 2.5-4.7.9-1.1 1.6-2.4 1.2-4.1-.4-.5-1.2-1-2.1-1.2z" fill="#f97316"/>' +
+  /* Verbatim KALI_LOGO_DATA_URI from /home/dev/src/agentic-patches/patches/antigravity/live.js:11648 */
+  const KALI_LOGO_DATA_URI =
+    "data:image/webp;base64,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";
+
+  const KALI_LOGO_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" data-icon="" data-agy-model-logo="kali" aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" class="shrink-0 select-none agy-kali-logo agy-model-logo">' +
+    '<image href="' + KALI_LOGO_DATA_URI + '" width="14" height="14"/>' +
     '</svg>';
 
   const DEEPSEEK_BLUE_SVG =
@@ -115,7 +117,7 @@
     minimax: MINIMAX_WAVE_SVG,
     "minimax-code": MINIMAX_WAVE_SVG,
     opencode: OPENCODE_PURPLE_SVG,
-    kali: KALI_FLAME_SVG,
+    kali: KALI_LOGO_SVG,
     deepseek: DEEPSEEK_BLUE_SVG
   });
 
@@ -469,11 +471,11 @@
    * 11 minimax-code, 1 opencode, 4 antigravity primary entries.
    */
   const ADAPTER_DETECTED_SEED = Object.freeze([
-    { modelName: "persona:kali-beta@minimax:MiniMax-M3.1-Flash", displayName: "Kali Beta (MiniMax M3.1 Flash)", providerId: "minimax-code", familyId: "minimax", enabled: true },
-    { modelName: "persona:kali-epsilon@minimax:MiniMax-M3.1-Flash", displayName: "Kali Epsilon (MiniMax M3.1 Flash)", providerId: "minimax-code", familyId: "minimax", enabled: true },
-    { modelName: "persona:kali-gamma@minimax:MiniMax-M3.1-Flash", displayName: "Kali Gamma (MiniMax M3.1 Flash)", providerId: "minimax-code", familyId: "minimax", enabled: true },
+    { modelName: "persona:kali-beta@minimax:MiniMax-M3.1-Flash", displayName: "Kali Beta (MiniMax M3.1 Flash)", providerId: "minimax-code", familyId: "minimax", enabled: true, pickerHidden: true },
+    { modelName: "persona:kali-epsilon@minimax:MiniMax-M3.1-Flash", displayName: "Kali Epsilon (MiniMax M3.1 Flash)", providerId: "minimax-code", familyId: "minimax", enabled: true, pickerHidden: true },
+    { modelName: "persona:kali-gamma@minimax:MiniMax-M3.1-Flash", displayName: "Kali Gamma (MiniMax M3.1 Flash)", providerId: "minimax-code", familyId: "minimax", enabled: true, pickerHidden: true },
     { modelName: "persona:kali-helium@minimax:MiniMax-M3.1-Flash", displayName: "Kali Helium (MiniMax M3.1 Flash)", providerId: "minimax-code", familyId: "minimax", enabled: true },
-    { modelName: "persona:kali-neon@minimax:MiniMax-M3.1-Flash", displayName: "Kali Neon (MiniMax M3.1 Flash)", providerId: "minimax-code", familyId: "minimax", enabled: true },
+    { modelName: "persona:kali-neon@minimax:MiniMax-M4", displayName: "Kali Neon (MiniMax M4)", providerId: "minimax-code", familyId: "minimax", enabled: true },
     { modelName: "persona:raw@chatgpt:gpt-6-luna", displayName: "GPT-6 Luna", providerId: "antigravity", familyId: "openai", enabled: true },
     { modelName: "persona:raw@chatgpt:gpt-6.1-terra", displayName: "GPT-6.1 Terra", providerId: "antigravity", familyId: "openai", enabled: true },
     { modelName: "persona:raw@chatgpt:gpt-6.2-sol", displayName: "GPT-6.2 Sol", providerId: "antigravity", familyId: "openai", enabled: true },
@@ -621,7 +623,8 @@
           familyId: fam,
           iconId: iconInfo.spriteIconId,
           iconStatus: iconInfo.status,
-          enabled: m.enabled !== false
+          enabled: m.enabled !== false,
+          pickerHidden: Boolean(m.pickerHidden)
         };
       })
     };
@@ -1084,6 +1087,82 @@
     return groups;
   }
 
+  /* Verbatim bundled personas from agentic-patches/patches/antigravity/personaMod.js & personas/kali-epsilon.json */
+  const BUNDLED_PERSONAS = Object.freeze([
+    {
+      id: "kali-neon",
+      name: "Kali Neon",
+      modelId: "persona:kali-neon@minimax:MiniMax-M4",
+      baseModel: "MiniMax-M4",
+      defaultBaseModel: "minimax:MiniMax-M4",
+      defaultThinkingLevel: "medium",
+      coordinatorOnly: true,
+      pickerHidden: false,
+      description: "Kali Epsilon orchestrator (MiniMax M4, medium thinking): pure coordinator that fans out Gemini and Kali Helium subagents.",
+      short: "Kali Epsilon orchestrator (M4, medium)",
+      contextWindow: 400000,
+      maxOutput: 128000,
+      levels: ["low", "medium", "high", "max"],
+      thinkingOff: false
+    },
+    {
+      id: "kali-helium",
+      name: "Kali Helium",
+      modelId: "persona:kali-helium@minimax:MiniMax-M3.1-Flash",
+      baseModel: "MiniMax-M3.1-Flash",
+      defaultBaseModel: "minimax:MiniMax-M3.1-Flash",
+      defaultThinkingLevel: "medium",
+      coordinatorOnly: false,
+      pickerHidden: false,
+      description: "Kali Epsilon fast worker (MiniMax M3.1 Flash, medium thinking): hands-on execution worker delegated by Kali Neon.",
+      short: "Kali Epsilon fast worker (M3.1 Flash, medium)",
+      contextWindow: 512000,
+      maxOutput: 128000,
+      levels: ["low", "medium", "high", "max"],
+      thinkingOff: false
+    },
+    {
+      id: "kali-epsilon",
+      name: "Kali Epsilon",
+      modelId: "persona:kali-epsilon@minimax:MiniMax-M3.1-Flash",
+      baseModel: "glm-5.3",
+      provider: "zai",
+      defaultThinkingLevel: "high",
+      coordinatorOnly: false,
+      pickerHidden: true,
+      description: "Fast, lightweight model for quick answers and iteration.",
+      short: "Fast answers",
+      contextWindow: 1048576,
+      maxOutput: 128000,
+      levels: ["low", "high", "max"],
+      thinkingOff: false
+    }
+  ]);
+
+  const THINKING_LEVEL_LABELS = Object.freeze({
+    off: "Off",
+    light: "Light",
+    low: "Low",
+    standard: "Standard",
+    medium: "Medium",
+    extended: "Extended",
+    high: "High",
+    xhigh: "XHigh",
+    heavy: "Heavy",
+    max: "Max"
+  });
+
+  function getThinkingLevelsForModel(modelId) {
+    const raw = String(modelId || "").toLowerCase();
+    const persona = BUNDLED_PERSONAS.find(function (p) {
+      return raw === p.modelId.toLowerCase() || raw.includes(p.id);
+    });
+    if (persona && Array.isArray(persona.levels) && persona.levels.length) {
+      return persona.levels.map(function (lv) { return THINKING_LEVEL_LABELS[lv] || lv; });
+    }
+    return EFFORT_LEVELS.slice();
+  }
+
   const LIVE_AG_PRIMARY_ROWS = Object.freeze([
     {
       id: "gemini-neon",
@@ -1136,9 +1215,9 @@
       submenuType: "effort"
     },
     {
-      id: "persona:kali-neon@minimax:MiniMax-M3.1-Flash",
+      id: "persona:kali-neon@minimax:MiniMax-M4",
       displayName: "Kali Neon",
-      effortText: "MiniMax M3.1 Flash Medium",
+      effortText: "MiniMax M4 Medium",
       iconKey: "kali",
       hasNew: true,
       hasInfo: true,
@@ -1208,8 +1287,12 @@
         renderFamilyIconHtml(r.iconKey) +
         '<span class="csg-model-row-label min-w-0 truncate text-sm text-left" data-testid="model-selector-row-label">' + escapeHtml(r.displayName) + "</span>" +
         '<span class="csg-model-row-effort shrink-0 opacity-70 text-sm">' + escapeHtml(effText) + "</span>" +
-        (r.hasNew ? '<span class="csg-model-row-badge bg-secondary opacity-85 flex items-center gap-1 rounded-full px-1.5 text-xs">New</span>' : "") +
-        (showInfo ? '<span class="csg-model-row-info inline-flex shrink-0 opacity-60" aria-hidden="true">' + renderGlyphSvg("info", 12) + "</span>" : "") +
+        (r.hasNew
+          ? '<span data-agy-new-badge="1" class="csg-model-row-badge bg-secondary opacity-70 flex shrink-0 items-center gap-1 rounded-full px-1.5 text-sm whitespace-nowrap">' +
+            '<span>New</span>' +
+            (showInfo ? '<span class="inline-flex h-3 w-3 flex-none items-center justify-center" aria-hidden="true">' + renderGlyphSvg("info", 12) + "</span>" : "") +
+            "</span>"
+          : (showInfo ? '<span class="csg-model-row-info inline-flex h-3 w-3 flex-none items-center justify-center opacity-60" aria-hidden="true">' + renderGlyphSvg("info", 12) + "</span>" : "")) +
         "</span>" +
         '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-70">' +
         (selected ? '<span class="csg-model-row-check" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
@@ -1246,7 +1329,6 @@
       "</div>" +
       '<div id="csg-model-selector-scroll" class="csg-model-picker-scroll flex min-h-0 flex-grow flex-col overflow-y-auto overscroll-y-none scrollbar-none gap-px pb-1 pt-0" data-testid="model-selector-scroll-container">' +
       primaryRows +
-      '<div class="csg-model-sep h-px bg-border my-1 -mx-1" role="separator" aria-orientation="horizontal"></div>' +
       providerRows +
       "</div>" +
       '<div id="csg-model-selector-sep" class="csg-model-sep h-px bg-border my-1 -mx-1" role="separator" aria-orientation="horizontal"></div>' +
@@ -1258,11 +1340,29 @@
     );
   }
 
+  const MINIMAX_NEWEST_FIRST = Object.freeze([
+    "minimax-m4-highspeed",
+    "minimax-m4",
+    "minimax-m3.1-flash",
+    "minimax-m3",
+    "minimax-m2.7",
+    "minimax-m2.5",
+    "deepseek-flash"
+  ]);
+
+  function minimaxSortRank(m) {
+    const raw = String((m && (m.modelName || m.displayName)) || "").toLowerCase();
+    for (let i = 0; i < MINIMAX_NEWEST_FIRST.length; i++) {
+      if (raw.includes(MINIMAX_NEWEST_FIRST[i])) return i;
+    }
+    return MINIMAX_NEWEST_FIRST.length;
+  }
+
   function resolveLiveProviderModels(snap, key) {
     const spec = LIVE_AG_PROVIDER_SUBMENUS.find(function (p) { return p.key === key; });
     const detected = Array.isArray(snap && snap.detectedModels) ? snap.detectedModels : [];
     const matched = detected.filter(function (m) {
-      if (!m || m.enabled === false) return false;
+      if (!m || m.enabled === false || m.pickerHidden === true) return false;
       if (key === "minimax") {
         if (/persona:kali-/i.test(m.modelName || "")) return false;
         return m.providerId === "minimax-code" || m.familyId === "minimax";
@@ -1278,7 +1378,11 @@
       }
       return spec && spec.providerIds.indexOf(m.providerId) >= 0;
     });
-    return matched.length > 0 ? matched : (LIVE_PROVIDER_FALLBACK_MODELS[key] || []);
+    const out = matched.length > 0 ? matched.slice() : (LIVE_PROVIDER_FALLBACK_MODELS[key] || []).slice();
+    if (key === "minimax") {
+      out.sort(function (a, b) { return minimaxSortRank(a) - minimaxSortRank(b); });
+    }
+    return out;
   }
 
   function renderLiveProviderSubmenuHtml(snap, key) {
@@ -1649,28 +1753,31 @@
     sync: "modelpop.settings.sync"
   });
 
-  function renderEffortSubmenuHtml(snap) {
+  function renderEffortSubmenuHtml(snap, opts) {
+    const isLive = Boolean(opts && opts.live);
+    const levels = isLive && opts.modelId ? getThinkingLevelsForModel(opts.modelId) : EFFORT_LEVELS;
     let rows = "";
-    for (let i = 0; i < EFFORT_LEVELS.length; i++) {
-      const lv = EFFORT_LEVELS[i];
+    for (let i = 0; i < levels.length; i++) {
+      const lv = levels[i];
       const active = snap.effort === lv;
       const domId = EFFORT_DOM_IDS[lv];
-      const actionName = EFFORT_ACTIONS[lv];
+      const actionName = EFFORT_ACTIONS[lv] || ("modelpop.effort." + lv.toLowerCase());
       rows +=
-        '<button type="button" role="menuitemradio" id="' + domId + '" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
+        '<button type="button" role="menuitemradio"' + (domId && !isLive ? ' id="' + domId + '"' : "") + ' class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
         'data-testid="model-selector-effort-option" data-effort="' + escapeHtml(lv) + '" ' +
-        'data-action="' + actionName + '" ' +
+        'data-action="' + escapeHtml(actionName) + '" ' +
         (active ? 'data-checked="" aria-checked="true" ' : 'data-unchecked="" aria-checked="false" ') +
         'data-selected="' + (active ? "true" : "false") + '">' +
         '<span class="csg-model-row-label min-w-0 truncate">' + escapeHtml(lv) + "</span>" +
         '<span class="csg-model-row-right" ' + (active ? 'data-checked="" ' : "") + 'aria-hidden="true">' + (active ? renderGlyphSvg("check", 14) : "") + "</span>" +
         "</button>";
     }
+    const headerTitle = isLive ? "Reasoning Effort" : "Thinking Effort";
     return (
       '<div role="menu" id="csg-effort-submenu" data-side="right" data-align="start" data-open="" aria-orientation="vertical" class="' + AGY_OVERLAY_PANEL_CLASS + ' csg-effort-submenu min-w-40 max-w-60" data-testid="model-selector-effort-group">' +
       '<div id="csg-effort-header" class="csg-model-picker-header ' + AGY_HEADER_CLASS + '" data-testid="model-selector-effort-header" data-action="modelpop.effort.info">' +
-      "<span>Thinking Effort</span>" +
-      '<span data-testid="model-selector-effort-info" title="Controls reasoning budget per turn">' + renderGlyphSvg("info", 13) + "</span>" +
+      "<span>" + headerTitle + "</span>" +
+      '<span data-testid="model-selector-effort-info" title="Controls how much thinking the model uses before answering.">' + renderGlyphSvg("info", 13) + "</span>" +
       "</div>" +
       rows +
       "</div>"
@@ -2185,7 +2292,7 @@
       if (stype === "orchestrator") {
         html = renderOrchestratorSubmenuHtml(snap);
       } else if (stype === "effort") {
-        html = renderEffortSubmenuHtml(snap);
+        html = renderEffortSubmenuHtml(snap, { live: true, modelId: gkey });
       } else if (stype === "provider") {
         html = renderLiveProviderSubmenuHtml(snap, gkey);
       } else if (stype === "family") {
@@ -2378,6 +2485,9 @@
     FAMILY_GROUP_ORDER: FAMILY_GROUP_ORDER,
     PROVIDERS: PROVIDERS,
     BUILTIN_MODELS: BUILTIN_MODELS,
+    BUNDLED_PERSONAS: BUNDLED_PERSONAS,
+    THINKING_LEVEL_LABELS: THINKING_LEVEL_LABELS,
+    getThinkingLevelsForModel: getThinkingLevelsForModel,
     EFFORT_LEVELS: EFFORT_LEVELS,
     EXEC_MODES: EXEC_MODES,
     ADAPTER_DETECTED_SEED: ADAPTER_DETECTED_SEED,

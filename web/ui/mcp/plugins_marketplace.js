@@ -452,12 +452,12 @@
       '<nav aria-label="Plugins views" class="agy-pill inline-flex items-center h-8 rounded-full border border-border bg-secondary/20 p-0.5 gap-0.5 select-none" style="border-radius:9999px;" data-testid="plugins-tabs">' +
       '<a ' +
       (activeTab === "browse" ? 'aria-current="page" data-status="active" ' : "") +
-      'data-testid="plugins-tab-browse" data-mkt-action="switch-tab" data-tab="browse" href="/customizations" class="' +
+      'data-testid="plugins-tab-browse" data-mkt-action="switch-tab" data-tab="browse" href="/plugins" class="' +
       browseCls +
       '" style="border-radius:9999px;font-size:14px;font-weight:350;line-height:20px;">Marketplace</a>' +
       '<a ' +
       (activeTab === "installed" ? 'aria-current="page" data-status="active" ' : "") +
-      'data-testid="plugins-tab-installed" data-mkt-action="switch-tab" data-tab="installed" href="/customizations/installed" class="' +
+      'data-testid="plugins-tab-installed" data-mkt-action="switch-tab" data-tab="installed" href="/plugins/installed" class="' +
       installedCls +
       '" style="border-radius:9999px;font-size:14px;font-weight:350;line-height:20px;">Installed</a>' +
       "</nav></div></div>" +

@@ -1030,6 +1030,58 @@ export function mountOverviewPanel(containerEl, options = {}) {
     }
   };
 
+  const buildCustomizeMenuHtml = () => {
+    const sec = { ...defaultSectionPrefs(), ...(state.visibleSections || {}) };
+    return (
+      '<div role="menu" data-overview-customize-menu="true" class="agy-overlay surface-glass rounded-[10px] p-1 gap-px border border-border shadow-md flex flex-col min-w-[180px]" style="position: absolute; top: 36px; right: 8px; z-index: 40;">' +
+      OVERVIEW_SECTION_ITEMS.map((item) => {
+        const checked = !!sec[item.key];
+        return `<button type="button" role="menuitemcheckbox" aria-checked="${checked ? "true" : "false"}" data-overview-section-toggle="${item.key}" class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-xs text-secondary-foreground hover:bg-secondary hover:text-foreground cursor-pointer border-0 bg-transparent text-left"><span>${item.label}</span><span class="inline-flex items-center justify-center w-4 h-4 text-foreground">${checked ? SVG_CHECK_SM : ""}</span></button>`;
+      }).join("") +
+      "</div>"
+    );
+  };
+
+  const bindCustomizeMenuItems = (menuEl) => {
+    if (!menuEl || typeof menuEl.querySelectorAll !== "function") return;
+    for (const secBtn of menuEl.querySelectorAll("[data-overview-section-toggle]")) {
+      secBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const key = secBtn.getAttribute("data-overview-section-toggle") || "";
+        if (key && Object.prototype.hasOwnProperty.call(state.visibleSections, key)) {
+          state.visibleSections[key] = !state.visibleSections[key];
+          writeSectionPrefs(state.visibleSections);
+          paint();
+        }
+      });
+    }
+  };
+
+  const syncCustomizePopover = () => {
+    const trig = containerEl.querySelector?.('[data-testid="overview-panel-customize-trigger"]');
+    if (trig && typeof trig.setAttribute === "function") {
+      trig.setAttribute("aria-expanded", state.customizeOpen ? "true" : "false");
+    }
+    const existing = containerEl.querySelector?.('[data-overview-customize-menu="true"]');
+    if (!state.customizeOpen) {
+      if (existing && typeof existing.remove === "function") existing.remove();
+      return;
+    }
+    if (existing) return;
+    const panel = containerEl.querySelector?.('[data-testid="overview-panel"]');
+    if (panel && typeof document !== "undefined" && typeof document.createElement === "function") {
+      const wrap = document.createElement("div");
+      wrap.innerHTML = buildCustomizeMenuHtml();
+      const menuEl = wrap.firstElementChild;
+      if (menuEl) {
+        bindCustomizeMenuItems(menuEl);
+        panel.appendChild(menuEl);
+        return;
+      }
+    }
+    paint();
+  };
+
   const paint = () => {
     containerEl.innerHTML = renderOverviewPanelHtml(state);
     for (const btn of containerEl.querySelectorAll("button[data-overview-nav]")) {
@@ -1080,21 +1132,20 @@ export function mountOverviewPanel(containerEl, options = {}) {
     if (customizeBtn) {
       customizeBtn.addEventListener("click", (ev) => {
         ev.stopPropagation();
-        state.pluginsOpen = false;
+        if (state.pluginsOpen) {
+          state.pluginsOpen = false;
+          const plugBtn = containerEl.querySelector?.('[data-testid="overview-panel-row-plugins"]');
+          if (plugBtn) plugBtn.setAttribute("aria-expanded", "false");
+          const plugMenu = containerEl.querySelector?.('[data-overview-plugins-menu="true"]');
+          if (plugMenu && typeof plugMenu.remove === "function") plugMenu.remove();
+        }
         state.customizeOpen = !state.customizeOpen;
-        paint();
+        syncCustomizePopover();
       });
     }
-    for (const secBtn of containerEl.querySelectorAll("[data-overview-section-toggle]")) {
-      secBtn.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        const key = secBtn.getAttribute("data-overview-section-toggle") || "";
-        if (key && Object.prototype.hasOwnProperty.call(state.visibleSections, key)) {
-          state.visibleSections[key] = !state.visibleSections[key];
-          writeSectionPrefs(state.visibleSections);
-          paint();
-        }
-      });
+    const existingCustMenu = containerEl.querySelector('[data-overview-customize-menu="true"]');
+    if (existingCustMenu) {
+      bindCustomizeMenuItems(existingCustMenu);
     }
     const usageHead = containerEl.querySelector(".agy-sidebar-usage-head");
     if (usageHead) {
@@ -1312,7 +1363,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
       const inTrig = ev.target?.closest?.('[data-testid="overview-panel-customize-trigger"]');
       if (!inMenu && !inTrig) {
         state.customizeOpen = false;
-        paint();
+        syncCustomizePopover();
       }
     }
     if (state.pluginsOpen) {
@@ -1329,7 +1380,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
     if (state.customizeOpen && ev.key === "Escape") {
       ev.stopPropagation();
       state.customizeOpen = false;
-      paint();
+      syncCustomizePopover();
       containerEl.querySelector?.('[data-testid="overview-panel-customize-trigger"]')?.focus?.();
     } else if (state.pluginsOpen && ev.key === "Escape") {
       ev.stopPropagation();

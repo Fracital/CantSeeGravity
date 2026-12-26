@@ -6036,7 +6036,7 @@
       "js_dir": "web/ui/modelpop",
       "js_entry": "web/ui/modelpop/index.html",
       "c_node_count": 67,
-      "js_node_count": 91,
+      "js_node_count": 90,
       "c_token_count": 16,
       "js_token_count": 21,
       "c_event_count": 26,
@@ -8238,7 +8238,7 @@
       "c_node_count": 192,
       "js_node_count": 192,
       "c_token_count": 41,
-      "js_token_count": 489,
+      "js_token_count": 487,
       "c_event_count": 11,
       "node_diff": {
         "c_only": [],
@@ -8247,7 +8247,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 229,
+        "js_listener_count": 231,
         "matched": 11
       },
       "token_diff": {

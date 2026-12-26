@@ -3662,24 +3662,29 @@ function setupShellDropdownsAndProjects() {
   };
 
   const persistActiveConversation = (cid) => {
+    const cleanCid = String(cid || "").trim();
+    if (cleanCid) {
+      try {
+        window.localStorage.setItem("csg_active_conversation_id", cleanCid);
+      } catch (_) {}
+      try {
+        const secureFlag = window.location.protocol === "https:" ? "; Secure" : "";
+        document.cookie = `csg_active_conv=${encodeURIComponent(cleanCid)}; Path=/; SameSite=Strict${secureFlag}; Max-Age=2592000`;
+        document.cookie = `csg_last_conv=${encodeURIComponent(cleanCid)}; Path=/; SameSite=Strict${secureFlag}; Max-Age=2592000`;
+      } catch (_) {}
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.delete("new");
+        u.searchParams.set("c", cleanCid);
+        window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+      } catch (_) {}
+      return;
+    }
+    /* Wave 70 (#3389): Do NOT wipe csg_active_conv on + New Conversation; navigate to /?new=1 so bare / always opens last active chat */
     try {
-      if (cid) window.localStorage.setItem("csg_active_conversation_id", cid);
-      else window.localStorage.removeItem("csg_active_conversation_id");
-    } catch (_) {}
-    try {
-      const secureFlag = window.location.protocol === "https:" ? "; Secure" : "";
-      document.cookie = cid
-        ? `csg_active_conv=${encodeURIComponent(cid)}; Path=/; SameSite=Strict${secureFlag}; Max-Age=2592000`
-        : `csg_active_conv=; Path=/; SameSite=Strict${secureFlag}; Max-Age=0`;
-      document.cookie = cid
-        ? `csg_last_conv=${encodeURIComponent(cid)}; Path=/; SameSite=Strict${secureFlag}; Max-Age=2592000`
-        : `csg_last_conv=; Path=/; SameSite=Strict${secureFlag}; Max-Age=0`;
-    } catch (_) {}
-    try {
-      const u = new URL(window.location.href);
-      if (cid) u.searchParams.set("c", cid);
-      else u.searchParams.delete("c");
-      window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+      if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+        window.history.replaceState({ csgView: "home", explicitNew: true }, "", "/?new=1");
+      }
     } catch (_) {}
   };
 
@@ -5396,17 +5401,19 @@ function setupShellDropdownsAndProjects() {
     }
     try {
       const qs = new URLSearchParams(search != null ? search : window.location.search);
-      const cid = String(qs.get("c") || "").trim();
-      if (cid) return { view: "chat", slug: "", cid };
+      const explicitNew = qs.get("new") === "1";
+      const cid = explicitNew ? "" : String(qs.get("c") || "").trim();
+      if (cid) return { view: "chat", slug: "", cid, explicitNew: false };
+      return { view: "home", slug: "", cid: "", explicitNew };
     } catch (_) {}
-    return { view: "home", slug: "", cid: "" };
+    return { view: "home", slug: "", cid: "", explicitNew: false };
   };
 
   const syncUrlForView = (view, opts = {}) => {
     if (opts && opts.fromPopstate) return;
     try {
       if (window.location.protocol !== "http:" && window.location.protocol !== "https:") return;
-      let nextUrl = "/";
+      let nextUrl = opts && opts.explicitNew ? "/?new=1" : "/";
       if (view === "plugins") {
         const slug = String(opts?.slug || "").trim();
         nextUrl = slug ? `/plugins/${encodeURIComponent(slug)}` : "/plugins";
@@ -5431,21 +5438,36 @@ function setupShellDropdownsAndProjects() {
     if (resumedInitialConv || activeConversationId) return;
     const route = parseShellRoute();
     const curDest = document.body.dataset.csgDestination;
-    if (route.view === "plugins" || route.view === "automations" || curDest === "Plugins" || curDest === "Automations") {
+    if (route.explicitNew || route.view === "plugins" || route.view === "automations" || curDest === "Plugins" || curDest === "Automations") {
       resumedInitialConv = true;
       return;
     }
-    let targetId = route.cid || "";
+    const ssr = window.__CSG_SSR_STATE__;
+    let targetId = String(route.cid || "").trim();
+    if (!targetId && ssr && ssr.activeConversationId) {
+      targetId = String(ssr.activeConversationId).trim();
+    }
     if (!targetId) targetId = readLastConvCookie();
     if (!targetId) {
-      try { targetId = window.localStorage.getItem("csg_active_conversation_id") || ""; } catch (_) {}
+      try { targetId = String(window.localStorage.getItem("csg_active_conversation_id") || "").trim(); } catch (_) {}
+    }
+    if (!targetId) {
+      const firstSsrPinned = Array.isArray(ssr?.pinned) && ssr.pinned[0] ? (ssr.pinned[0].conversation_id || ssr.pinned[0].id || "") : "";
+      const firstDomPinned = document.querySelector("#agy-browser-tabstrip .agy-tab[data-conversation-id]")?.getAttribute("data-conversation-id") || "";
+      targetId = String(firstSsrPinned || firstDomPinned || "").trim();
+    }
+    if (!targetId && Array.isArray(window.csgSyncedConversations) && window.csgSyncedConversations[0]) {
+      targetId = String(window.csgSyncedConversations[0].id || window.csgSyncedConversations[0].conversation_id || "").trim();
     }
     if (targetId) {
       resumedInitialConv = true;
+      persistActiveConversation(targetId);
       openDevboxConversation(targetId);
     }
   };
   window.addEventListener("csg:remote-hydrated", () => maybeResumeActiveConversation());
+  window.addEventListener("csg:pinned-tabs-updated", () => maybeResumeActiveConversation());
+  window.addEventListener("csg:sidebar-set-data", () => maybeResumeActiveConversation());
   if (window.csgRemoteHub?.getState?.()?.hydrated) {
     maybeResumeActiveConversation();
   }
@@ -5937,7 +5959,7 @@ function setupShellDropdownsAndProjects() {
   };
   window.addEventListener("csg:new-conversation", () => {
     setActiveMainView("home");
-    syncUrlForView("home");
+    syncUrlForView("home", { explicitNew: true });
   });
   window.addEventListener("csg:open-conversation", () => setActiveMainView("chat"));
 
@@ -6464,7 +6486,7 @@ function setupShellDropdownsAndProjects() {
     }
   };
 
-  /* Restore signed-in Darcy greeting & sidebar account footer + auto-bootstrap HMAC SSR cookie (#2043, #2153 item 1, #3040) */
+  /* Restore signed-in Darcy greeting & sidebar account footer + auto-bootstrap HMAC SSR cookie (#2043, #2153 item 1, #3040, #3389) */
   let ssrSessionBootstrapped = false;
   const bootstrapSsrSessionOnce = () => {
     if (ssrSessionBootstrapped) return;
@@ -6482,6 +6504,7 @@ function setupShellDropdownsAndProjects() {
         ssrSessionBootstrapped = false;
       });
   };
+  bootstrapSsrSessionOnce();
   const syncSignedInGreetingAndFooter = () => {
     bootstrapSsrSessionOnce();
     const titleEl = document.getElementById("home-greeting-title") || document.querySelector("#home-greeting h1");
@@ -7972,7 +7995,8 @@ function setupShellDropdownsAndProjects() {
     const host = document.getElementById("csg-floating-overview-host");
     const auxOpen = document.body.dataset.auxOpen === "true";
     const homeW = homeMain ? homeMain.getBoundingClientRect().width : window.innerWidth;
-    const shouldHide = auxOpen || (homeW > 0 && homeW < 1080);
+    /* Anti-overlap threshold (#3401): require (homeW - 768)/2 >= 356px (homeW >= 1480px) so 340px Overview never overlaps chat thread */
+    const shouldHide = auxOpen || (homeW > 0 && homeW < 1480);
     if (shouldHide) {
       if (!overviewAutoHidden) {
         overviewAutoHidden = true;
@@ -8510,6 +8534,8 @@ function setupShellDropdownsAndProjects() {
   } else if (bootRoute.view === "automations" || document.body.dataset.csgDestination === "Automations") {
     resumedInitialConv = true;
     openAutomationsView({ fromPopstate: true });
+  } else if (!bootRoute.explicitNew) {
+    maybeResumeActiveConversation();
   }
 
   /* 9. Project, Branch, and Remote Host Switchers in NewRun Composer Bar (#1535 A.1) */

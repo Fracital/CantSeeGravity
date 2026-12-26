@@ -102,6 +102,8 @@
   gap: 8px;
   height: 24px;
   padding: 0 8px 4px 8px;
+  border: 0;
+  border-bottom: 0;
   font-size: var(--text-sm);
   font-weight: 450;
   color: var(--muted-foreground);
@@ -606,7 +608,9 @@ svg.agy-model-logo {
   scrollbar-width: none;
 }
 
-.csg-modelpop-live .agy-overlay-item {
+.csg-modelpop-live .agy-overlay-item,
+.agy-effort-flyout.csg-modelpop-live .agy-overlay-item {
+  height: 26px;
   min-height: 26px;
   padding: 4px 8px;
   border-radius: 7px;
@@ -616,7 +620,10 @@ svg.agy-model-logo {
   gap: 6px;
 }
 
-.csg-modelpop-live .csg-model-row-label {
+.csg-modelpop-live .csg-model-row-label,
+.agy-effort-flyout.csg-modelpop-live .csg-model-row-label,
+.csg-modelpop-live .csg-model-row-effort,
+.agy-effort-flyout.csg-modelpop-live .csg-model-row-effort {
   font-size: 12px;
   font-weight: 450;
   line-height: 16px;

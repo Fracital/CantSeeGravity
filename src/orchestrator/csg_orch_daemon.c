@@ -1844,7 +1844,29 @@ static size_t render_pinned_json(char *out, size_t cap) {
 		rows[j] = key;
 	}
 
-	size_t pos = (size_t)snprintf(out, cap, "{\"ok\":true,\"source\":\"annotations_pbtxt\",\"pinned\":[");
+	/* Determine last-focused pinned tab: highest last_user_view_time, then highest mod_sec, then rows[0] */
+	char active_cid[80] = "";
+	int64_t best_view = -1;
+	int64_t best_mod = -1;
+	for (size_t i = 0u; i < n; i++) {
+		if (rows[i].view_sec > best_view ||
+		    (rows[i].view_sec == best_view && rows[i].mod_sec > best_mod)) {
+			best_view = rows[i].view_sec;
+			best_mod = rows[i].mod_sec;
+			snprintf(active_cid, sizeof(active_cid), "%.79s", rows[i].id);
+		}
+	}
+	if (active_cid[0] == '\0' && n > 0u) {
+		snprintf(active_cid, sizeof(active_cid), "%.79s", rows[0].id);
+	}
+	char eactive[112];
+	json_escape_into(active_cid, eactive, sizeof(eactive));
+
+	size_t pos = (size_t)snprintf(
+		out, cap,
+		"{\"ok\":true,\"source\":\"annotations_pbtxt\",\"active_conversation_id\":\"%s\",\"pinned\":[",
+		eactive
+	);
 	uint32_t count = 0u;
 	for (size_t i = 0u; i < n && pos + 640u < cap; i++) {
 		bool is_run = rows[i].is_running;
@@ -8603,6 +8625,269 @@ static void w65_render_prompts_json(const char *provider_slug, const char *conv_
 	w65_append_lit(out, &pos, cap, "\"}");
 }
 
+static void resolve_ag_active_conversation_id(char *out, size_t cap) {
+	if (!out || cap == 0u) return;
+	out[0] = '\0';
+	const char *pinned_json = NULL;
+	get_cached_pinned_json(&pinned_json);
+	if (pinned_json && extract_json_str(pinned_json, "active_conversation_id", out, cap) && out[0] != '\0') {
+		return;
+	}
+	sqlite3 *db = NULL;
+	if (sqlite3_open_v2("/home/dev/.gemini/antigravity/conversation_summaries.db",
+	                    &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
+		sqlite3_busy_timeout(db, 100);
+		sqlite3_stmt *stmt = NULL;
+		const char *sql =
+			"SELECT conversation_id FROM conversation_summaries "
+			"WHERE COALESCE(parent_conversation_id, '') = '' AND COALESCE(killed, 0) = 0 "
+			"ORDER BY last_modified_time DESC LIMIT 1";
+		if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
+			if (sqlite3_step(stmt) == SQLITE_ROW) {
+				const char *cid = (const char *)sqlite3_column_text(stmt, 0);
+				if (cid && cid[0]) snprintf(out, cap, "%s", cid);
+			}
+			sqlite3_finalize(stmt);
+		}
+		sqlite3_close(db);
+	}
+}
+
+typedef struct csg_w70_persona {
+	char id[64];
+	char name[96];
+	char base_model[96];
+	char default_base_model[128];
+	char default_thinking_level[32];
+	char provider[48];
+	char description[256];
+	char short_desc[128];
+	char source_file[96];
+	int context_window;
+	int max_output;
+	bool tool_use;
+	bool vision;
+	bool reasoning;
+	bool coordinator_only;
+	bool picker_hidden;
+	bool thinking_off;
+	bool levels_4;
+	size_t system_chars;
+} csg_w70_persona_t;
+
+static void w70_load_personas_from_dir(
+	const char *dir_path,
+	csg_w70_persona_t *arr,
+	size_t *count,
+	size_t max_count
+) {
+	if (!dir_path || !dir_path[0] || !arr || !count) return;
+	DIR *d = opendir(dir_path);
+	if (!d) return;
+	struct dirent *ent;
+	while ((ent = readdir(d)) != NULL && *count < max_count) {
+		size_t nlen = strlen(ent->d_name);
+		if (nlen < 6u || strcmp(ent->d_name + nlen - 5u, ".json") != 0) continue;
+		char pid[64];
+		size_t id_len = nlen - 5u;
+		if (id_len >= sizeof(pid)) id_len = sizeof(pid) - 1u;
+		memcpy(pid, ent->d_name, id_len);
+		pid[id_len] = '\0';
+		bool dup = false;
+		for (size_t i = 0u; i < *count; i++) {
+			if (strcmp(arr[i].id, pid) == 0) { dup = true; break; }
+		}
+		if (dup) continue;
+		char full[512];
+		snprintf(full, sizeof(full), "%.380s/%.95s", dir_path, ent->d_name);
+		FILE *f = fopen(full, "rb");
+		if (!f) continue;
+		static char pbuf[32768];
+		size_t rd = fread(pbuf, 1u, sizeof(pbuf) - 1u, f);
+		fclose(f);
+		pbuf[rd] = '\0';
+		csg_w70_persona_t *p = &arr[*count];
+		memset(p, 0, sizeof(*p));
+		snprintf(p->id, sizeof(p->id), "%s", pid);
+		snprintf(p->source_file, sizeof(p->source_file), "%.95s", ent->d_name);
+		if (!extract_json_str(pbuf, "name", p->name, sizeof(p->name)) || p->name[0] == '\0') {
+			snprintf(p->name, sizeof(p->name), "%s", pid);
+		}
+		(void)extract_json_str(pbuf, "base_model", p->base_model, sizeof(p->base_model));
+		(void)extract_json_str(pbuf, "provider", p->provider, sizeof(p->provider));
+		(void)extract_json_str(pbuf, "description", p->description, sizeof(p->description));
+		(void)extract_json_str(pbuf, "short", p->short_desc, sizeof(p->short_desc));
+		p->context_window = 1048576;
+		p->max_output = 128000;
+		(void)extract_json_int(pbuf, "context_window", &p->context_window);
+		(void)extract_json_int(pbuf, "max_output", &p->max_output);
+		p->tool_use = true;
+		p->vision = false;
+		p->reasoning = true;
+		p->thinking_off = false;
+		(void)extract_json_bool_field(pbuf, "tool_use", &p->tool_use);
+		(void)extract_json_bool_field(pbuf, "vision", &p->vision);
+		(void)extract_json_bool_field(pbuf, "reasoning", &p->reasoning);
+		(void)extract_json_bool_field(pbuf, "thinking_off", &p->thinking_off);
+		p->levels_4 = (strstr(pbuf, "\"medium\"") != NULL);
+		p->picker_hidden = (strcmp(pid, "kali-epsilon") == 0 ||
+		                    strcmp(pid, "kali-gamma") == 0 ||
+		                    strcmp(pid, "kali-beta") == 0);
+		snprintf(p->default_thinking_level, sizeof(p->default_thinking_level), "high");
+		if (p->provider[0] && p->base_model[0]) {
+			snprintf(p->default_base_model, sizeof(p->default_base_model),
+			         "%.47s:%.78s", p->provider, p->base_model);
+		} else {
+			snprintf(p->default_base_model, sizeof(p->default_base_model), "%.127s", p->base_model);
+		}
+		static char sys_tmp[16384];
+		if (extract_json_str(pbuf, "system", sys_tmp, sizeof(sys_tmp))) {
+			p->system_chars = strlen(sys_tmp);
+		}
+		(*count)++;
+	}
+	closedir(d);
+}
+
+static void w70_render_personas_json(char *out, size_t cap) {
+	static csg_w70_persona_t raw[16];
+	size_t raw_n = 0u;
+	const char *env_dir = getenv("CSG_PERSONAS_DIR");
+	if (env_dir && env_dir[0]) {
+		w70_load_personas_from_dir(env_dir, raw, &raw_n, 16u);
+	}
+	const char *home = getenv("HOME");
+	if (home && home[0]) {
+		char user_dir[320];
+		snprintf(user_dir, sizeof(user_dir), "%.240s/.config/agentic-patches/personas", home);
+		w70_load_personas_from_dir(user_dir, raw, &raw_n, 16u);
+	}
+	w70_load_personas_from_dir("/home/dev/src/agentic-patches/patches/antigravity/personas", raw, &raw_n, 16u);
+
+	/* Derive kali-neon & kali-helium from kali-epsilon (matching personaMod.js:2349-2405) */
+	const csg_w70_persona_t *kali_base = NULL;
+	bool has_neon = false, has_helium = false;
+	for (size_t i = 0u; i < raw_n; i++) {
+		if (strcmp(raw[i].id, "kali-neon") == 0) has_neon = true;
+		if (strcmp(raw[i].id, "kali-helium") == 0) has_helium = true;
+		if (!kali_base && (strcmp(raw[i].id, "kali-epsilon") == 0 ||
+		                   strcmp(raw[i].id, "kali-gamma") == 0 ||
+		                   strcmp(raw[i].id, "kali-beta") == 0)) {
+			kali_base = &raw[i];
+		}
+	}
+	if (kali_base && !has_neon && raw_n < 16u) {
+		csg_w70_persona_t *p = &raw[raw_n++];
+		memset(p, 0, sizeof(*p));
+		snprintf(p->id, sizeof(p->id), "kali-neon");
+		snprintf(p->name, sizeof(p->name), "Kali Neon");
+		snprintf(p->base_model, sizeof(p->base_model), "MiniMax-M4");
+		snprintf(p->default_base_model, sizeof(p->default_base_model), "minimax:MiniMax-M4");
+		snprintf(p->default_thinking_level, sizeof(p->default_thinking_level), "medium");
+		snprintf(p->provider, sizeof(p->provider), "%s", kali_base->provider[0] ? kali_base->provider : "minimax");
+		snprintf(p->description, sizeof(p->description),
+		         "Kali Epsilon orchestrator (MiniMax M4, medium thinking): pure coordinator that fans out Gemini and Kali Helium subagents.");
+		snprintf(p->short_desc, sizeof(p->short_desc), "Kali Epsilon orchestrator (M4, medium)");
+		snprintf(p->source_file, sizeof(p->source_file), "%s", kali_base->source_file);
+		p->context_window = 400000;
+		p->max_output = 128000;
+		p->tool_use = true;
+		p->vision = true;
+		p->reasoning = true;
+		p->coordinator_only = true;
+		p->picker_hidden = false;
+		p->thinking_off = false;
+		p->levels_4 = true;
+		p->system_chars = kali_base->system_chars;
+	}
+	if (kali_base && !has_helium && raw_n < 16u) {
+		csg_w70_persona_t *p = &raw[raw_n++];
+		memset(p, 0, sizeof(*p));
+		snprintf(p->id, sizeof(p->id), "kali-helium");
+		snprintf(p->name, sizeof(p->name), "Kali Helium");
+		snprintf(p->base_model, sizeof(p->base_model), "MiniMax-M3.1-Flash");
+		snprintf(p->default_base_model, sizeof(p->default_base_model), "minimax:MiniMax-M3.1-Flash");
+		snprintf(p->default_thinking_level, sizeof(p->default_thinking_level), "medium");
+		snprintf(p->provider, sizeof(p->provider), "%s", kali_base->provider[0] ? kali_base->provider : "minimax");
+		snprintf(p->description, sizeof(p->description),
+		         "Kali Epsilon fast worker (MiniMax M3.1 Flash, medium thinking): hands-on execution worker delegated by Kali Neon.");
+		snprintf(p->short_desc, sizeof(p->short_desc), "Kali Epsilon fast worker (M3.1 Flash, medium)");
+		snprintf(p->source_file, sizeof(p->source_file), "%s", kali_base->source_file);
+		p->context_window = 512000;
+		p->max_output = 128000;
+		p->tool_use = true;
+		p->vision = true;
+		p->reasoning = true;
+		p->coordinator_only = false;
+		p->picker_hidden = false;
+		p->thinking_off = false;
+		p->levels_4 = true;
+		p->system_chars = kali_base->system_chars;
+	}
+
+	/* Order matching DEFAULT_PERSONA_ORDER: kali-neon, kali-helium, kali-epsilon, kali-gamma, kali-beta, then rest */
+	static const char *const k_order[] = { "kali-neon", "kali-helium", "kali-epsilon", "kali-gamma", "kali-beta" };
+	static csg_w70_persona_t ordered[16];
+	bool used[16];
+	memset(used, 0, sizeof(used));
+	size_t ord_n = 0u;
+	for (size_t oi = 0u; oi < sizeof(k_order) / sizeof(k_order[0]); oi++) {
+		for (size_t i = 0u; i < raw_n; i++) {
+			if (!used[i] && strcmp(raw[i].id, k_order[oi]) == 0) {
+				ordered[ord_n++] = raw[i];
+				used[i] = true;
+				break;
+			}
+		}
+	}
+	for (size_t i = 0u; i < raw_n && ord_n < 16u; i++) {
+		if (!used[i]) ordered[ord_n++] = raw[i];
+	}
+
+	size_t pos = 0u;
+	clamp_snprintf_pos(&pos, cap, snprintf(
+		out, cap,
+		"{\"ok\":true,\"source\":\"agentic-patches\",\"count\":%zu,\"personas\":[",
+		ord_n
+	));
+	for (size_t i = 0u; i < ord_n && pos + 1024u < cap; i++) {
+		const csg_w70_persona_t *p = &ordered[i];
+		char eid[96], ename[144], ebm[144], edbm[192], etl[48], eprov[64], edesc[384], eshort[192], esrc[144];
+		json_escape_into(p->id, eid, sizeof(eid));
+		json_escape_into(p->name, ename, sizeof(ename));
+		json_escape_into(p->base_model, ebm, sizeof(ebm));
+		json_escape_into(p->default_base_model, edbm, sizeof(edbm));
+		json_escape_into(p->default_thinking_level, etl, sizeof(etl));
+		json_escape_into(p->provider, eprov, sizeof(eprov));
+		json_escape_into(p->description, edesc, sizeof(edesc));
+		json_escape_into(p->short_desc, eshort, sizeof(eshort));
+		json_escape_into(p->source_file, esrc, sizeof(esrc));
+		const char *levels_json = p->levels_4
+			? "[\"low\",\"medium\",\"high\",\"max\"]"
+			: "[\"low\",\"high\",\"max\"]";
+		clamp_snprintf_pos(&pos, cap, snprintf(
+			out + pos, cap - pos,
+			"%s{\"id\":\"%s\",\"name\":\"%s\",\"base_model\":\"%s\","
+			"\"default_base_model\":\"%s\",\"default_thinking_level\":\"%s\","
+			"\"provider\":\"%s\",\"description\":\"%s\",\"short\":\"%s\","
+			"\"context_window\":%d,\"max_output\":%d,"
+			"\"tool_use\":%s,\"vision\":%s,\"reasoning\":%s,"
+			"\"coordinator_only\":%s,\"picker_hidden\":%s,\"thinking_off\":%s,"
+			"\"levels\":%s,\"system_chars\":%zu,\"source_file\":\"%s\"}",
+			i ? "," : "", eid, ename, ebm, edbm, etl, eprov, edesc, eshort,
+			p->context_window, p->max_output,
+			p->tool_use ? "true" : "false",
+			p->vision ? "true" : "false",
+			p->reasoning ? "true" : "false",
+			p->coordinator_only ? "true" : "false",
+			p->picker_hidden ? "true" : "false",
+			p->thinking_off ? "true" : "false",
+			levels_json, p->system_chars, esrc
+		));
+	}
+	w65_append_lit(out, &pos, cap, "]}");
+}
+
 static void handle_client_fd_locked(int cfd, const char *method, const char *raw_path, const char *query_str, const char *body, size_t body_len, bool is_mutating) {
 	csg_mcp_client_t *mcp_ptr = &g_main_mcp;
 	csg_orch_rpc_ctx_t *rpc_ptr = &g_main_rpc_ctx;
@@ -8635,12 +8920,16 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			         mcp.tool_count, mcp.calls_completed, bv_active_count());
 			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/remote/info") == 0) {
+			char active_cid[80] = "", eactive[112];
+			resolve_ag_active_conversation_id(active_cid, sizeof(active_cid));
+			json_escape_into(active_cid, eactive, sizeof(eactive));
 			snprintf(out_buf, sizeof(out_buf),
 			         "{\"ok\":true,\"authority\":\"ssh-remote+devbox\",\"label\":\"SSH: devbox\","
 			         "\"host\":\"devbox\",\"user\":\"dev\",\"os\":\"linux\",\"arch\":\"x86_64\","
 			         "\"home\":\"/home/dev\",\"transport\":\"ssh-tunnel\","
-			         "\"sidecar_scheme\":\"plugin://\",\"mcp_tools\":%u}",
-			         mcp.tool_count);
+			         "\"sidecar_scheme\":\"plugin://\",\"active_conversation_id\":\"%s\","
+			         "\"mcp_tools\":%u}",
+			         eactive, mcp.tool_count);
 			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/projects") == 0) {
 			const char *cached = NULL;
@@ -10360,6 +10649,9 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 					send_json(cfd, 200, "OK", out_buf);
 				}
 			}
+		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/personas") == 0) {
+			w70_render_personas_json(out_buf, sizeof(out_buf));
+			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/providers") == 0) {
 			w65_render_providers_json(out_buf, sizeof(out_buf));
 			send_json(cfd, 200, "OK", out_buf);

@@ -739,6 +739,20 @@ int main(void) {
 	assert(strstr(resp, "\"provider\":\"openai\"") != NULL);
 	assert(strstr(resp, "\"system_prompt_chars\":") != NULL);
 
+	/* Wave 70b regression: active_conversation_id in /api/pinned + /api/remote/info and GET /api/personas */
+	assert(http_get_local(port, "/api/pinned", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"active_conversation_id\":\"") != NULL);
+	assert(http_get_local(port, "/api/remote/info", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"active_conversation_id\":\"") != NULL);
+	assert(http_get_local(port, "/api/personas", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"ok\":true") != NULL);
+	assert(strstr(resp, "\"personas\":[") != NULL);
+	if (strstr(resp, "\"count\":0") == NULL) {
+		assert(strstr(resp, "\"id\":\"kali-neon\"") != NULL);
+		assert(strstr(resp, "\"id\":\"kali-helium\"") != NULL);
+		assert(strstr(resp, "\"id\":\"kali-epsilon\"") != NULL);
+	}
+
 	kill(child, SIGTERM);
 	int st = 0;
 	waitpid(child, &st, 0);

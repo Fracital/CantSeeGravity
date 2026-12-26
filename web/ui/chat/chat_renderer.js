@@ -4557,7 +4557,8 @@ if (typeof window !== "undefined") {
     createIdleStatusSummaryButton,
     updateTurnIdleStatus,
     syncTurnIdleStatusFromOverview,
-    getCollapsedSystemLabel
+    getCollapsedSystemLabel,
+    resolveSenderUuidLabel
   };
 
   if (!window.__csgChatIdleStatusListenersBound) {
