@@ -29,6 +29,7 @@ const MAIN_WASM_SOURCES = [
   "src/ide/csg_family_icons.c",
   "src/ide/csg_geometry.c",
   "src/ide/csg_ide.c",
+  "src/ide/csg_multimonitor.c",
   "src/ui/csg_theme.c",
   "src/ui/csg_settings.c",
   "src/render/csg_render.c",
@@ -40,6 +41,20 @@ const MAIN_WASM_SOURCES = [
   "src/net/csg_transport.c",
   "src/web/csg_vdom.c",
   "src/web/csg_app_ui.c",
+  "src/web/csg_ports_registry.c",
+  "src/web/csg_remote_surface.c",
+  "src/uikit/remote/csg_uikit_remote.c",
+  "src/uikit/ports/tabstrip-port/csg_uikit_tabstrip_port.c",
+  "src/uikit/ports/mods-port/csg_mods_port.c",
+  "src/uikit/ports/ctx-app/csg_uikit_ctx_app.c",
+  "src/uikit/ports/ctx-chat/csg_uikit_ctx_chat.c",
+  "src/uikit/ports/ctx-editor/csg_uikit_ctx_editor.c",
+  "src/uikit/ports/ctx-files/csg_uikit_ctx_files.c",
+  "src/uikit/ports/shortcut-runtime/csg_shortcut_runtime.c",
+  "src/uikit/ports/sidebar-port/csg_sidebar_port.c",
+  "src/uikit/ports/chat-runtime/csg_uikit_chat_runtime.c",
+  "src/uikit/ports/hmr/csg_uikit_hmr.c",
+  "src/qr/csg_qr_core.c",
   "src/web/csg_wasm_entry.c",
 ];
 
@@ -61,6 +76,14 @@ const MAIN_WASM_EXPORTS = [
   "-Wl,--export=csg_wasm_hmr_snapshot",
   "-Wl,--export=csg_wasm_hmr_rehydrate",
   "-Wl,--export=csg_wasm_hmr_remount_surface",
+  "-Wl,--export=csg_wasm_registered_port_count",
+  "-Wl,--export=csg_wasm_mount_port",
+  "-Wl,--export=csg_wasm_qr_encode",
+  "-Wl,--export=csg_wasm_qr_modules_ptr",
+  "-Wl,--export=csg_wasm_qr_version",
+  "-Wl,--export=csg_wasm_qr_mask",
+  "-Wl,--export=csg_wasm_qr_has_mark",
+  "-Wl,--export=csg_wasm_qr_hole_size",
 ];
 
 const HMR_SURFACE_WASM_EXPORTS = [

@@ -46,7 +46,7 @@
       (p) => p && p.name && !String(p.name).includes("/")
     );
     if (!visible.length) {
-      listEl.innerHTML = "";
+      if (listEl.children.length === 0) listEl.innerHTML = "";
       return;
     }
     listEl.innerHTML = visible
@@ -116,6 +116,14 @@
       const visible = dlg.style.display === "block";
       dlg.style.display = visible ? "none" : "block";
       if (!visible) {
+        const br = btn.getBoundingClientRect();
+        const dr = dlg.getBoundingClientRect();
+        const vw = window.innerWidth || 1280;
+        const vh = window.innerHeight || 800;
+        const left = Math.max(8, Math.min(Math.round(br.right + 8), Math.round(vw - dr.width - 8)));
+        const top = Math.max(8, Math.min(Math.round(br.top), Math.round(vh - dr.height - 8)));
+        dlg.style.left = `${left}px`;
+        dlg.style.top = `${top}px`;
         const inp = dlg.querySelector('[data-testid="project-folder-name-input"]');
         if (inp) inp.focus();
       }

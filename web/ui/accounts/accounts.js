@@ -880,8 +880,8 @@
     chev.setAttribute("aria-hidden", "true");
     chev.style.cssText = "flex-shrink:0;margin-left:auto;display:inline-flex;color:var(--muted-foreground,#87888F);";
     chev.innerHTML =
-      '<svg width="14" height="14" viewBox="0 0 16 16" fill="none">' +
-      '<path d="M4.5 6.25L8 9.75L11.5 6.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<polyline points="6 9 12 15 18 9"></polyline></svg>';
 
     btn.appendChild(av);
     btn.appendChild(labelWrap);

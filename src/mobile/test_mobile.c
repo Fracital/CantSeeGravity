@@ -192,12 +192,20 @@ static void test_mobile_lifecycle_nav_and_budget(void) {
     CHECK(csg_mobile_add_comment(&g_app, "src/mobile/csg_mobile.c", "Check safe-area inset", true) == 1u);
 
     char snap[4096];
-    size_t sn = csg_mobile_snapshot_json(&g_app, snap, sizeof(snap));
-    CHECK(sn > 0u);
+    size_t req = 0u;
+    size_t sn = csg_mobile_snapshot_json_ex(&g_app, snap, sizeof(snap), &req);
+    CHECK(sn > 0u && req == sn + 1u);
     CHECK(strstr(snap, "\"package\":\"com.google.android.apps.antigravity\"") != NULL);
     CHECK(strstr(snap, "\"channelBound\":true") != NULL);
     CHECK(strstr(snap, "\"conversations\":[{") != NULL);
     CHECK(strstr(snap, "\"pinned\":[{") != NULL);
+
+    /* Fail-closed truncation check: undersized buffer returns 0 + required length, never partial JSON */
+    char tiny[64];
+    size_t tiny_req = 0u;
+    CHECK(csg_mobile_snapshot_json_ex(&g_app, tiny, sizeof(tiny), &tiny_req) == 0u);
+    CHECK(tiny[0] == '\0');
+    CHECK(tiny_req == req);
     CHECK(strstr(snap, "\"projects\":[\"/home/dev/src/cantseegravity\"]") != NULL);
     CHECK(strstr(snap, "Port \\\"mobile\\\"\\n\\u003cscript\\u003e") != NULL);
     CHECK(strstr(snap, "<script>") == NULL);

@@ -63,5 +63,7 @@ bool csg_render_round_rect(
 );
 bool csg_render_circle(csg_render_list_t *r, float cx, float cy, float radius, uint32_t color);
 bool csg_render_text(csg_render_list_t *r, float x, float y, uint32_t color, const char *text);
+bool csg_render_clip_push(csg_render_list_t *r, float x, float y, float w, float h);
+bool csg_render_clip_pop(csg_render_list_t *r);
 
 #endif /* CSG_RENDER_H */

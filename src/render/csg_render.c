@@ -120,3 +120,19 @@ bool csg_render_text(csg_render_list_t *r, float x, float y, uint32_t color, con
     c.text = text;
     return push_cmd(r, &c);
 }
+
+bool csg_render_clip_push(csg_render_list_t *r, float x, float y, float w, float h) {
+    csg_render_cmd_t c = {0};
+    c.kind = CSG_CMD_CLIP_PUSH;
+    c.x = x;
+    c.y = y;
+    c.w = w;
+    c.h = h;
+    return push_cmd(r, &c);
+}
+
+bool csg_render_clip_pop(csg_render_list_t *r) {
+    csg_render_cmd_t c = {0};
+    c.kind = CSG_CMD_CLIP_POP;
+    return push_cmd(r, &c);
+}

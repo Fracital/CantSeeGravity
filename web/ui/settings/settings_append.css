@@ -111,10 +111,13 @@ html, body {
   padding: 0;
   width: 100%;
   height: 100%;
-  background: #070708;
   color: var(--foreground);
   font-family: "Google Sans Flex", "Google Sans", Inter, var(--font-sans, system-ui, sans-serif);
   -webkit-font-smoothing: antialiased;
+}
+
+body:not([data-csg-destination]) {
+  background: #070708;
 }
 
 .csg-settings-backdrop,
@@ -124,7 +127,7 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(0 0 0 / 0.55);
+  background: rgb(0 0 0 / 0.30);
   z-index: 2147482000;
 }
 
@@ -133,12 +136,12 @@ html, body {
   position: relative;
   width: min(1024px, 94vw);
   height: min(786px, 88dvh);
-  background: color-mix(in srgb, var(--card, #131317) 84%, transparent);
-  backdrop-filter: blur(20px) saturate(1.4);
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  background-color: color-mix(in srgb, var(--agy-theme-bg, var(--card, #0a0a0c)) 74%, transparent);
+  backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px));
+  -webkit-backdrop-filter: blur(min(var(--agy-panel-blur, 12px), 12px));
   color: var(--foreground);
-  border: 1px solid rgba(255, 255, 255, 0.086);
-  border-radius: 12px;
+  border: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.14));
+  border-radius: 16px;
   box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
   overflow: hidden;
   display: flex;
@@ -217,8 +220,8 @@ html, body {
 #csg-settings-sidebar {
   width: 224px;
   flex-shrink: 0;
-  background: var(--sidebar);
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  background-color: color-mix(in srgb, var(--agy-theme-sidebar, var(--agy-theme-bg, var(--sidebar, #0a0a0c))) 58%, transparent);
+  border-right: 1px solid var(--agy-theme-border, rgba(255, 255, 255, 0.08));
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -249,8 +252,8 @@ html, body {
 }
 
 .csg-settings-card {
-  background: transparent;
-  border: 1px solid var(--border);
+  background-color: color-mix(in srgb, var(--agy-theme-card, var(--card, #141418)) 58%, transparent);
+  border: 1px solid var(--agy-theme-border, var(--border, rgba(255, 255, 255, 0.08)));
   border-radius: 12px;
   overflow: hidden;
 }

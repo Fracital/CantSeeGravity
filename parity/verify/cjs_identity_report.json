@@ -28,7 +28,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 39,
+        "js_listener_count": 43,
         "matched": 28
       },
       "token_diff": {
@@ -1036,7 +1036,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 59,
+        "js_listener_count": 60,
         "matched": 31
       },
       "token_diff": {
@@ -1279,7 +1279,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 56,
+        "js_listener_count": 57,
         "matched": 14
       },
       "token_diff": {
@@ -2008,7 +2008,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 53,
+        "js_listener_count": 57,
         "matched": 14
       },
       "token_diff": {
@@ -2187,13 +2187,13 @@
             "c_rect": [
               689,
               915,
-              257.31,
+              239.31,
               28
             ],
             "js_rect": [
               690,
               916,
-              257.31,
+              239.31,
               28
             ],
             "delta": [
@@ -2210,13 +2210,13 @@
             "c_rect": [
               689,
               915,
-              257.31,
+              239.31,
               28
             ],
             "js_rect": [
               690,
               916,
-              257.31,
+              239.31,
               28
             ],
             "delta": [
@@ -3223,7 +3223,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 24,
+        "js_listener_count": 25,
         "matched": 26
       },
       "token_diff": {
@@ -8235,19 +8235,19 @@
       "c_file": "src/uikit/shell/csg_uikit_shell.c",
       "js_dir": "web/ui/shell",
       "js_entry": "web/ui/shell/index.html",
-      "c_node_count": 187,
-      "js_node_count": 187,
+      "c_node_count": 192,
+      "js_node_count": 192,
       "c_token_count": 41,
       "js_token_count": 466,
       "c_event_count": 11,
       "node_diff": {
         "c_only": [],
         "js_only": [],
-        "matched": 187
+        "matched": 192
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 178,
+        "js_listener_count": 183,
         "matched": 11
       },
       "token_diff": {
@@ -8256,7 +8256,7 @@
         "gt_mismatch": []
       },
       "geometry_diff": {
-        "matched_nodes": 136,
+        "matched_nodes": 140,
         "worst_delta": 0,
         "worst_node": {
           "dom_id": "root",
@@ -8470,7 +8470,7 @@
         "capture_deltas": [
           {
             "dom_id": "antigravity.agentSidePanelInputBox",
-            "c_loc": "src/uikit/shell/csg_uikit_shell.c:530",
+            "c_loc": "src/uikit/shell/csg_uikit_shell.c:550",
             "c_rect": [
               655.5,
               873,
@@ -8834,7 +8834,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 64,
+        "js_listener_count": 70,
         "matched": 30
       },
       "token_diff": {

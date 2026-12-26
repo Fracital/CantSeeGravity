@@ -217,8 +217,17 @@ uint32_t csg_mobile_add_comment(
     bool send_immediately
 );
 
-/* HTML/CSS UI binding bridge (writes UTF-8 JSON snapshot into caller buffer, zero malloc) */
+/* HTML/CSS UI binding bridge (writes UTF-8 JSON snapshot into caller buffer, zero malloc).
+ * Returns written byte count (> 0) on success, or 0 on truncation/error (never writes
+ * partial JSON). Use csg_mobile_snapshot_json_ex to query *out_required (including NUL).
+ */
 size_t csg_mobile_snapshot_json(const csg_mobile_app_t *app, char *out_buf, size_t out_cap);
+size_t csg_mobile_snapshot_json_ex(
+    const csg_mobile_app_t *app,
+    char *out_buf,
+    size_t out_cap,
+    size_t *out_required
+);
 bool csg_mobile_dispatch_ui_action(csg_mobile_app_t *app, const char *action, const char *arg);
 
 #endif /* CSG_MOBILE_H */

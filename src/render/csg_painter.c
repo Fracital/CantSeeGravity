@@ -11,8 +11,138 @@
 #include <glad/glad.h>
 #endif
 
-static void blend_pixel(csg_surface_t *dst, int x, int y, uint32_t rgba, uint8_t cov) {
-    if (x < 0 || y < 0 || (uint32_t)x >= dst->width || (uint32_t)y >= dst->height || cov == 0) {
+#define CSG_CLIP_STACK_MAX 16u
+
+typedef struct csg_clip_rect {
+    int x0;
+    int y0;
+    int x1;
+    int y1;
+} csg_clip_rect_t;
+
+/*
+ * Compact 5x7 ASCII bitmap font (printable ASCII 0x20..0x7E, 95 glyphs).
+ * Each glyph is 7 rows; bits 4..0 encode columns left-to-right.
+ * Zero heap allocations, pure ISO C11 static const table.
+ */
+static const uint8_t k_font5x7[95][7] = {
+    {0x00,0x00,0x00,0x00,0x00,0x00,0x00}, /* ' ' */
+    {0x04,0x04,0x04,0x04,0x04,0x00,0x04}, /* '!' */
+    {0x0A,0x0A,0x0A,0x00,0x00,0x00,0x00}, /* '"' */
+    {0x0A,0x0A,0x1F,0x0A,0x1F,0x0A,0x0A}, /* '#' */
+    {0x04,0x0F,0x14,0x0E,0x05,0x1E,0x04}, /* '$' */
+    {0x18,0x19,0x02,0x04,0x08,0x13,0x03}, /* '%' */
+    {0x0C,0x12,0x14,0x08,0x15,0x12,0x0D}, /* '&' */
+    {0x0C,0x04,0x08,0x00,0x00,0x00,0x00}, /* '\'' */
+    {0x02,0x04,0x08,0x08,0x08,0x04,0x02}, /* '(' */
+    {0x08,0x04,0x02,0x02,0x02,0x04,0x08}, /* ')' */
+    {0x00,0x04,0x15,0x0E,0x15,0x04,0x00}, /* '*' */
+    {0x00,0x04,0x04,0x1F,0x04,0x04,0x00}, /* '+' */
+    {0x00,0x00,0x00,0x00,0x0C,0x04,0x08}, /* ',' */
+    {0x00,0x00,0x00,0x1F,0x00,0x00,0x00}, /* '-' */
+    {0x00,0x00,0x00,0x00,0x00,0x0C,0x0C}, /* '.' */
+    {0x00,0x01,0x02,0x04,0x08,0x10,0x00}, /* '/' */
+    {0x0E,0x11,0x13,0x15,0x19,0x11,0x0E}, /* '0' */
+    {0x04,0x0C,0x04,0x04,0x04,0x04,0x0E}, /* '1' */
+    {0x0E,0x11,0x01,0x02,0x04,0x08,0x1F}, /* '2' */
+    {0x1F,0x02,0x04,0x02,0x01,0x11,0x0E}, /* '3' */
+    {0x02,0x06,0x0A,0x12,0x1F,0x02,0x02}, /* '4' */
+    {0x1F,0x10,0x1E,0x01,0x01,0x11,0x0E}, /* '5' */
+    {0x06,0x08,0x10,0x1E,0x11,0x11,0x0E}, /* '6' */
+    {0x1F,0x01,0x02,0x04,0x08,0x08,0x08}, /* '7' */
+    {0x0E,0x11,0x11,0x0E,0x11,0x11,0x0E}, /* '8' */
+    {0x0E,0x11,0x11,0x0F,0x01,0x02,0x0C}, /* '9' */
+    {0x00,0x0C,0x0C,0x00,0x0C,0x0C,0x00}, /* ':' */
+    {0x00,0x0C,0x0C,0x00,0x0C,0x04,0x08}, /* ';' */
+    {0x02,0x04,0x08,0x10,0x08,0x04,0x02}, /* '<' */
+    {0x00,0x00,0x1F,0x00,0x1F,0x00,0x00}, /* '=' */
+    {0x08,0x04,0x02,0x01,0x02,0x04,0x08}, /* '>' */
+    {0x0E,0x11,0x01,0x02,0x04,0x00,0x04}, /* '?' */
+    {0x0E,0x11,0x01,0x0D,0x15,0x15,0x0E}, /* '@' */
+    {0x0E,0x11,0x11,0x11,0x1F,0x11,0x11}, /* 'A' */
+    {0x1E,0x11,0x11,0x1E,0x11,0x11,0x1E}, /* 'B' */
+    {0x0E,0x11,0x10,0x10,0x10,0x11,0x0E}, /* 'C' */
+    {0x1C,0x12,0x11,0x11,0x11,0x12,0x1C}, /* 'D' */
+    {0x1F,0x10,0x10,0x1E,0x10,0x10,0x1F}, /* 'E' */
+    {0x1F,0x10,0x10,0x1E,0x10,0x10,0x10}, /* 'F' */
+    {0x0E,0x11,0x10,0x17,0x11,0x11,0x0F}, /* 'G' */
+    {0x11,0x11,0x11,0x1F,0x11,0x11,0x11}, /* 'H' */
+    {0x0E,0x04,0x04,0x04,0x04,0x04,0x0E}, /* 'I' */
+    {0x07,0x02,0x02,0x02,0x02,0x12,0x0C}, /* 'J' */
+    {0x11,0x12,0x14,0x18,0x14,0x12,0x11}, /* 'K' */
+    {0x10,0x10,0x10,0x10,0x10,0x10,0x1F}, /* 'L' */
+    {0x11,0x1B,0x15,0x15,0x11,0x11,0x11}, /* 'M' */
+    {0x11,0x11,0x19,0x15,0x13,0x11,0x11}, /* 'N' */
+    {0x0E,0x11,0x11,0x11,0x11,0x11,0x0E}, /* 'O' */
+    {0x1E,0x11,0x11,0x1E,0x10,0x10,0x10}, /* 'P' */
+    {0x0E,0x11,0x11,0x11,0x15,0x12,0x0D}, /* 'Q' */
+    {0x1E,0x11,0x11,0x1E,0x14,0x12,0x11}, /* 'R' */
+    {0x0F,0x10,0x10,0x0E,0x01,0x01,0x1E}, /* 'S' */
+    {0x1F,0x04,0x04,0x04,0x04,0x04,0x04}, /* 'T' */
+    {0x11,0x11,0x11,0x11,0x11,0x11,0x0E}, /* 'U' */
+    {0x11,0x11,0x11,0x11,0x11,0x0A,0x04}, /* 'V' */
+    {0x11,0x11,0x11,0x15,0x15,0x15,0x0A}, /* 'W' */
+    {0x11,0x11,0x0A,0x04,0x0A,0x11,0x11}, /* 'X' */
+    {0x11,0x11,0x11,0x0A,0x04,0x04,0x04}, /* 'Y' */
+    {0x1F,0x01,0x02,0x04,0x08,0x10,0x1F}, /* 'Z' */
+    {0x0E,0x08,0x08,0x08,0x08,0x08,0x0E}, /* '[' */
+    {0x00,0x10,0x08,0x04,0x02,0x01,0x00}, /* '\\' */
+    {0x0E,0x02,0x02,0x02,0x02,0x02,0x0E}, /* ']' */
+    {0x04,0x0A,0x11,0x00,0x00,0x00,0x00}, /* '^' */
+    {0x00,0x00,0x00,0x00,0x00,0x00,0x1F}, /* '_' */
+    {0x08,0x04,0x02,0x00,0x00,0x00,0x00}, /* '`' */
+    {0x00,0x00,0x0E,0x01,0x0F,0x11,0x0F}, /* 'a' */
+    {0x10,0x10,0x16,0x19,0x11,0x11,0x1E}, /* 'b' */
+    {0x00,0x00,0x0E,0x10,0x10,0x11,0x0E}, /* 'c' */
+    {0x01,0x01,0x0D,0x13,0x11,0x11,0x0F}, /* 'd' */
+    {0x00,0x00,0x0E,0x11,0x1F,0x10,0x0E}, /* 'e' */
+    {0x06,0x09,0x08,0x1C,0x08,0x08,0x08}, /* 'f' */
+    {0x00,0x0F,0x11,0x11,0x0F,0x01,0x0E}, /* 'g' */
+    {0x10,0x10,0x16,0x19,0x11,0x11,0x11}, /* 'h' */
+    {0x04,0x00,0x0C,0x04,0x04,0x04,0x0E}, /* 'i' */
+    {0x02,0x00,0x06,0x02,0x02,0x12,0x0C}, /* 'j' */
+    {0x10,0x10,0x12,0x14,0x18,0x14,0x12}, /* 'k' */
+    {0x0C,0x04,0x04,0x04,0x04,0x04,0x0E}, /* 'l' */
+    {0x00,0x00,0x1A,0x15,0x15,0x11,0x11}, /* 'm' */
+    {0x00,0x00,0x16,0x19,0x11,0x11,0x11}, /* 'n' */
+    {0x00,0x00,0x0E,0x11,0x11,0x11,0x0E}, /* 'o' */
+    {0x00,0x00,0x1E,0x11,0x1E,0x10,0x10}, /* 'p' */
+    {0x00,0x00,0x0D,0x13,0x0F,0x01,0x01}, /* 'q' */
+    {0x00,0x00,0x16,0x19,0x10,0x10,0x10}, /* 'r' */
+    {0x00,0x00,0x0E,0x10,0x0E,0x01,0x1E}, /* 's' */
+    {0x08,0x08,0x1C,0x08,0x08,0x09,0x06}, /* 't' */
+    {0x00,0x00,0x11,0x11,0x11,0x13,0x0D}, /* 'u' */
+    {0x00,0x00,0x11,0x11,0x11,0x0A,0x04}, /* 'v' */
+    {0x00,0x00,0x11,0x11,0x15,0x15,0x0A}, /* 'w' */
+    {0x00,0x00,0x11,0x0A,0x04,0x0A,0x11}, /* 'x' */
+    {0x00,0x00,0x11,0x11,0x0F,0x01,0x0E}, /* 'y' */
+    {0x00,0x00,0x1F,0x02,0x04,0x08,0x1F}, /* 'z' */
+    {0x02,0x04,0x04,0x08,0x04,0x04,0x02}, /* '{' */
+    {0x04,0x04,0x04,0x04,0x04,0x04,0x04}, /* '|' */
+    {0x08,0x04,0x04,0x02,0x04,0x04,0x08}, /* '}' */
+    {0x00,0x00,0x08,0x15,0x02,0x00,0x00}, /* '~' */
+};
+
+static csg_clip_rect_t clip_intersect(csg_clip_rect_t a, csg_clip_rect_t b) {
+    csg_clip_rect_t r;
+    r.x0 = (a.x0 > b.x0) ? a.x0 : b.x0;
+    r.y0 = (a.y0 > b.y0) ? a.y0 : b.y0;
+    r.x1 = (a.x1 < b.x1) ? a.x1 : b.x1;
+    r.y1 = (a.y1 < b.y1) ? a.y1 : b.y1;
+    if (r.x1 < r.x0) r.x1 = r.x0;
+    if (r.y1 < r.y0) r.y1 = r.y0;
+    return r;
+}
+
+static void blend_pixel(
+    csg_surface_t *dst,
+    const csg_clip_rect_t *clip,
+    int x,
+    int y,
+    uint32_t rgba,
+    uint8_t cov
+) {
+    if (x < clip->x0 || y < clip->y0 || x >= clip->x1 || y >= clip->y1 || cov == 0) {
         return;
     }
     uint8_t sr = (uint8_t)((rgba >> 24) & 0xFFu);
@@ -38,24 +168,34 @@ static void blend_pixel(csg_surface_t *dst, int x, int y, uint32_t rgba, uint8_t
     p[3] = 255u;
 }
 
-static void draw_rect(csg_surface_t *dst, float fx, float fy, float fw, float fh, uint32_t col) {
+static void draw_rect(
+    csg_surface_t *dst,
+    const csg_clip_rect_t *clip,
+    float fx,
+    float fy,
+    float fw,
+    float fh,
+    uint32_t col
+) {
+    if (fw <= 0.0f || fh <= 0.0f) return;
     int x0 = (int)floorf(fx);
     int y0 = (int)floorf(fy);
     int x1 = (int)ceilf(fx + fw);
     int y1 = (int)ceilf(fy + fh);
-    if (x0 < 0) x0 = 0;
-    if (y0 < 0) y0 = 0;
-    if (x1 > (int)dst->width) x1 = (int)dst->width;
-    if (y1 > (int)dst->height) y1 = (int)dst->height;
+    if (x0 < clip->x0) x0 = clip->x0;
+    if (y0 < clip->y0) y0 = clip->y0;
+    if (x1 > clip->x1) x1 = clip->x1;
+    if (y1 > clip->y1) y1 = clip->y1;
     for (int y = y0; y < y1; ++y) {
         for (int x = x0; x < x1; ++x) {
-            blend_pixel(dst, x, y, col, 255u);
+            blend_pixel(dst, clip, x, y, col, 255u);
         }
     }
 }
 
 static void draw_round_rect(
     csg_surface_t *dst,
+    const csg_clip_rect_t *clip,
     float fx,
     float fy,
     float fw,
@@ -63,17 +203,18 @@ static void draw_round_rect(
     float radius,
     uint32_t col
 ) {
-    float r = radius;
+    if (fw <= 0.0f || fh <= 0.0f) return;
+    float r = radius < 0.0f ? 0.0f : radius;
     if (r > fw * 0.5f) r = fw * 0.5f;
     if (r > fh * 0.5f) r = fh * 0.5f;
     int x0 = (int)floorf(fx);
     int y0 = (int)floorf(fy);
     int x1 = (int)ceilf(fx + fw);
     int y1 = (int)ceilf(fy + fh);
-    if (x0 < 0) x0 = 0;
-    if (y0 < 0) y0 = 0;
-    if (x1 > (int)dst->width) x1 = (int)dst->width;
-    if (y1 > (int)dst->height) y1 = (int)dst->height;
+    if (x0 < clip->x0) x0 = clip->x0;
+    if (y0 < clip->y0) y0 = clip->y0;
+    if (x1 > clip->x1) x1 = clip->x1;
+    if (y1 > clip->y1) y1 = clip->y1;
 
     float cx0 = fx + r;
     float cy0 = fy + r;
@@ -91,41 +232,87 @@ static void draw_round_rect(
             if (py < cy0) dy = cy0 - py;
             else if (py > cy1) dy = py - cy1;
             if (dx == 0.0f || dy == 0.0f) {
-                blend_pixel(dst, x, y, col, 255u);
+                blend_pixel(dst, clip, x, y, col, 255u);
             } else {
                 float d = sqrtf(dx * dx + dy * dy);
                 if (d <= r - 0.5f) {
-                    blend_pixel(dst, x, y, col, 255u);
+                    blend_pixel(dst, clip, x, y, col, 255u);
                 } else if (d < r + 0.5f) {
                     uint8_t cov = (uint8_t)((r + 0.5f - d) * 255.0f);
-                    blend_pixel(dst, x, y, col, cov);
+                    blend_pixel(dst, clip, x, y, col, cov);
                 }
             }
         }
     }
 }
 
-static void draw_circle(csg_surface_t *dst, float cx, float cy, float r, uint32_t col) {
+static void draw_circle(
+    csg_surface_t *dst,
+    const csg_clip_rect_t *clip,
+    float cx,
+    float cy,
+    float r,
+    uint32_t col
+) {
+    if (r <= 0.0f) return;
     int x0 = (int)floorf(cx - r - 1.0f);
     int y0 = (int)floorf(cy - r - 1.0f);
     int x1 = (int)ceilf(cx + r + 1.0f);
     int y1 = (int)ceilf(cy + r + 1.0f);
-    if (x0 < 0) x0 = 0;
-    if (y0 < 0) y0 = 0;
-    if (x1 > (int)dst->width) x1 = (int)dst->width;
-    if (y1 > (int)dst->height) y1 = (int)dst->height;
+    if (x0 < clip->x0) x0 = clip->x0;
+    if (y0 < clip->y0) y0 = clip->y0;
+    if (x1 > clip->x1) x1 = clip->x1;
+    if (y1 > clip->y1) y1 = clip->y1;
     for (int y = y0; y < y1; ++y) {
         float dy = ((float)y + 0.5f) - cy;
         for (int x = x0; x < x1; ++x) {
             float dx = ((float)x + 0.5f) - cx;
             float d = sqrtf(dx * dx + dy * dy);
             if (d <= r - 0.5f) {
-                blend_pixel(dst, x, y, col, 255u);
+                blend_pixel(dst, clip, x, y, col, 255u);
             } else if (d < r + 0.5f) {
                 uint8_t cov = (uint8_t)((r + 0.5f - d) * 255.0f);
-                blend_pixel(dst, x, y, col, cov);
+                blend_pixel(dst, clip, x, y, col, cov);
             }
         }
+    }
+}
+
+static void draw_text_5x7(
+    csg_surface_t *dst,
+    const csg_clip_rect_t *clip,
+    float fx,
+    float fy,
+    uint32_t col,
+    const char *text
+) {
+    if (!text) return;
+    int pen_x = (int)floorf(fx);
+    int base_y = (int)floorf(fy);
+    int start_x = pen_x;
+    for (const unsigned char *p = (const unsigned char *)text; *p != '\0'; ++p) {
+        unsigned char ch = *p;
+        if (ch == '\n') {
+            pen_x = start_x;
+            base_y += 9;
+            continue;
+        }
+        if (ch < 0x20u || ch > 0x7Eu) {
+            ch = '?';
+        }
+        const uint8_t *rows = k_font5x7[ch - 0x20u];
+        for (int row = 0; row < 7; ++row) {
+            uint8_t bits = rows[row];
+            if (bits == 0u) continue;
+            int py = base_y + row;
+            if (py < clip->y0 || py >= clip->y1) continue;
+            for (int col_i = 0; col_i < 5; ++col_i) {
+                if (bits & (uint8_t)(0x10u >> col_i)) {
+                    blend_pixel(dst, clip, pen_x + col_i, py, col, 255u);
+                }
+            }
+        }
+        pen_x += 6;
     }
 }
 
@@ -133,17 +320,45 @@ void csg_paint_software(csg_surface_t *dst, const csg_render_list_t *list) {
     if (!dst || !dst->rgba || !list) {
         return;
     }
+    csg_clip_rect_t clip_stack[CSG_CLIP_STACK_MAX];
+    uint32_t clip_top = 0u;
+    clip_stack[0].x0 = 0;
+    clip_stack[0].y0 = 0;
+    clip_stack[0].x1 = (int)dst->width;
+    clip_stack[0].y1 = (int)dst->height;
+
     for (uint32_t i = 0; i < list->count; ++i) {
         const csg_render_cmd_t *c = &list->cmds[i];
+        const csg_clip_rect_t *cur_clip = &clip_stack[clip_top];
         switch (c->kind) {
             case CSG_CMD_RECT:
-                draw_rect(dst, c->x, c->y, c->w, c->h, c->color);
+                draw_rect(dst, cur_clip, c->x, c->y, c->w, c->h, c->color);
                 break;
             case CSG_CMD_ROUND_RECT:
-                draw_round_rect(dst, c->x, c->y, c->w, c->h, c->radius, c->color);
+                draw_round_rect(dst, cur_clip, c->x, c->y, c->w, c->h, c->radius, c->color);
                 break;
             case CSG_CMD_CIRCLE:
-                draw_circle(dst, c->x, c->y, c->radius, c->color);
+                draw_circle(dst, cur_clip, c->x, c->y, c->radius, c->color);
+                break;
+            case CSG_CMD_TEXT:
+                draw_text_5x7(dst, cur_clip, c->x, c->y, c->color, c->text);
+                break;
+            case CSG_CMD_CLIP_PUSH: {
+                csg_clip_rect_t next;
+                next.x0 = (int)floorf(c->x);
+                next.y0 = (int)floorf(c->y);
+                next.x1 = (int)ceilf(c->x + (c->w > 0.0f ? c->w : 0.0f));
+                next.y1 = (int)ceilf(c->y + (c->h > 0.0f ? c->h : 0.0f));
+                if (clip_top + 1u < CSG_CLIP_STACK_MAX) {
+                    clip_stack[clip_top + 1u] = clip_intersect(*cur_clip, next);
+                    clip_top++;
+                }
+                break;
+            }
+            case CSG_CMD_CLIP_POP:
+                if (clip_top > 0u) {
+                    clip_top--;
+                }
                 break;
             default:
                 break;

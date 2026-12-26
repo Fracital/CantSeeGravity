@@ -79,44 +79,28 @@ jobs:
         run: |
           cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build-release
+          ./build-release/cantseegravity --version
+          ./build-release/cantseegravity --health
           ctest --test-dir build-release --output-on-failure
 
-      - name: Cross-compile C11 core via Zig 0.16.0
+      - name: Cross-compile C11 cantseegravity via Zig 0.16.0
         if: "!matrix.native_test"
         run: |
-          mkdir -p build-cross
-          zig cc -target "${{ matrix.zig_target }}" -std=c11 -O2 -Wall -Wextra -Werror -Wpedantic \
-            -Isrc -o "build-cross/cantseegravity${{ matrix.ext }}" \
-            src/orchestrator/csg_orch_daemon.c \
-            src/orchestrator/csg_orch_mcp.c \
-            src/ide/csg_arena.c \
-            src/ide/csg_ide.c \
-            src/ide/csg_geometry.c \
-            src/ide/csg_family_icons.c \
-            src/ide/csg_multimonitor.c \
-            src/ui/csg_theme.c \
-            src/ui/csg_settings.c \
-            src/net/csg_socket.c \
-            src/net/csg_transport.c \
-            src/sync/csg_sync.c \
-            -lm || true
           cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCSG_BUILD_TESTS=OFF \
             -DCMAKE_TOOLCHAIN_FILE=cmake/zig-toolchain.cmake \
-            -DZIG_TARGET="${{ matrix.zig_target }}" || true
-          if [ -d build-release ]; then cmake --build build-release || true; fi
+            -DZIG_TARGET="${{ matrix.zig_target }}"
+          cmake --build build-release --target cantseegravity
 
       - name: Package release archive (${{ matrix.target }})
         run: |
           mkdir -p "dist/stage/cantseegravity-${{ matrix.target }}" dist/artifacts
           BIN_NAME="cantseegravity${{ matrix.ext }}"
-          if [ -f "build-cross/${BIN_NAME}" ]; then
-            cp "build-cross/${BIN_NAME}" "dist/stage/cantseegravity-${{ matrix.target }}/${BIN_NAME}"
-          elif [ -f "build-release/csg_test_ide_core${{ matrix.ext }}" ]; then
-            cp "build-release/csg_test_ide_core${{ matrix.ext }}" "dist/stage/cantseegravity-${{ matrix.target }}/${BIN_NAME}"
-          else
-            echo "No binary produced for ${{ matrix.target }}" >&2
+          if [ ! -f "build-release/${BIN_NAME}" ]; then
+            echo "Missing build-release/${BIN_NAME} for ${{ matrix.target }}" >&2
             exit 1
           fi
+          cp "build-release/${BIN_NAME}" "dist/stage/cantseegravity-${{ matrix.target }}/${BIN_NAME}"
           cp docs/protocol/wire-protocol.md "dist/stage/cantseegravity-${{ matrix.target }}/"
           if [ "${{ matrix.archive }}" = "zip" ]; then
             (cd dist/stage && zip -rq "../artifacts/cantseegravity-${{ matrix.target }}.zip" "cantseegravity-${{ matrix.target }}")

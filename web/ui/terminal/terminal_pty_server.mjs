@@ -1,8 +1,9 @@
 /*
  * Real CSG1-framed PTY / shell bridge server for web/ui/terminal/ (zero npm, Node stdlib only).
  * Speaks RFC 6455 binary WebSocket carrying CSG1 packets (magic 0x43534731, 28-byte header, IEEE CRC-32)
- * with TR (0x5452) terminal payloads (CREATE, INPUT, OUTPUT, CWD, EXIT, CLOSE, CLEAR).
- * Executes real OS commands via child_process.spawn("/bin/sh", ["-c", cmd]) and streams stdout/stderr + exit code.
+ * with TR (0x5452) terminal payloads (CREATE, INPUT, OUTPUT, CWD, EXIT, CLOSE, SPLIT, CLEAR).
+ * Tracks persistent per-session CWD across commands, binds strictly to 127.0.0.1,
+ * enforces a 10s per-command timeout with SIGTERM/SIGKILL cleanup, and caps output at 256 KiB.
  */
 
 import http from "node:http";
@@ -26,10 +27,17 @@ const CSG_FLAG_ORDERED = 0x02;
 const CSG_CHAN_RELIABLE_ORDERED = 2;
 
 const TERM_WIRE_MAGIC = 0x5452;
+const TERM_OP_CREATE = 0x01;
+const TERM_OP_CLOSE = 0x03;
 const TERM_OP_INPUT = 0x04;
 const TERM_OP_OUTPUT = 0x05;
 const TERM_OP_CWD = 0x07;
 const TERM_OP_EXIT = 0x08;
+const TERM_OP_SPLIT = 0x0A;
+
+export const DEFAULT_COMMAND_TIMEOUT_MS = 10_000;
+export const MAX_OUTPUT_BYTES = 256 * 1024;
+const SIGKILL_GRACE_MS = 1000;
 
 const CRC32_TABLE = new Uint32Array(256);
 for (let i = 0; i < 256; i++) {
@@ -100,6 +108,7 @@ function decodeTermWire(bytes) {
 }
 
 function wsSendBinary(socket, u8) {
+  if (!socket || socket.destroyed || !socket.writable) return;
   const len = u8.byteLength;
   let hdr;
   if (len < 126) {
@@ -114,10 +123,128 @@ function wsSendBinary(socket, u8) {
   socket.write(Buffer.concat([hdr, Buffer.from(u8.buffer, u8.byteOffset, u8.byteLength)]));
 }
 
-export function startTerminalPtyServer({ port = 0, cwd = process.cwd(), staticRoot = __dirname } = {}) {
+function terminateProcessTree(child) {
+  if (!child || child.killed || child.exitCode !== null) return null;
+  try {
+    child.kill("SIGTERM");
+  } catch {}
+  const killTimer = setTimeout(() => {
+    if (child.exitCode === null) {
+      try {
+        child.kill("SIGKILL");
+      } catch {}
+    }
+  }, SIGKILL_GRACE_MS);
+  if (typeof killTimer.unref === "function") killTimer.unref();
+  return killTimer;
+}
+
+export function extractCwdMarker(output, marker, fallbackCwd) {
+  const token = `${marker}:`;
+  const idx = output.lastIndexOf(token);
+  if (idx < 0) return { text: output, cwd: fallbackCwd };
+  const after = output.slice(idx + token.length);
+  const nl = after.indexOf("\n");
+  const candidate = (nl >= 0 ? after.slice(0, nl) : after).trim();
+  const before = output.slice(0, idx).replace(/\r?\n$/, "");
+  const tail = nl >= 0 ? after.slice(nl + 1) : "";
+  const text = before + (before && tail ? "\n" : "") + tail;
+  let nextCwd = fallbackCwd;
+  if (candidate) {
+    try {
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) {
+        nextCwd = candidate;
+      }
+    } catch {}
+  }
+  return { text, cwd: nextCwd };
+}
+
+export function executeSessionCommand(cmd, sessionCwd, {
+  timeoutMs = DEFAULT_COMMAND_TIMEOUT_MS,
+  maxOutputBytes = MAX_OUTPUT_BYTES,
+  env = process.env,
+  onSpawn = null
+} = {}) {
+  return new Promise((resolve) => {
+    const marker = `__CSG_CWD_${crypto.randomBytes(6).toString("hex")}__`;
+    const wrapped = `{ ${cmd}\n}; __csg_ec=$?; printf '\\n%s:%s\\n' '${marker}' "$(pwd -P)"; exit $__csg_ec`;
+    const child = spawn("/bin/sh", ["-c", wrapped], { cwd: sessionCwd, env });
+    if (typeof onSpawn === "function") onSpawn(child);
+
+    let outBytes = 0;
+    let truncated = false;
+    let timedOut = false;
+    const chunks = [];
+    let killTimer = null;
+
+    const appendChunk = (buf) => {
+      if (!buf || !buf.length) return;
+      if (truncated) return;
+      if (outBytes + buf.length > maxOutputBytes) {
+        const allow = Math.max(0, maxOutputBytes - outBytes);
+        if (allow > 0) chunks.push(buf.subarray(0, allow));
+        outBytes = maxOutputBytes;
+        truncated = true;
+        return;
+      }
+      chunks.push(buf);
+      outBytes += buf.length;
+    };
+
+    child.stdout.on("data", appendChunk);
+    child.stderr.on("data", appendChunk);
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killTimer = terminateProcessTree(child);
+    }, timeoutMs);
+    if (typeof timer.unref === "function") timer.unref();
+
+    const finish = (code) => {
+      clearTimeout(timer);
+      if (killTimer) clearTimeout(killTimer);
+      const raw = Buffer.concat(chunks).toString("utf8");
+      const parsed = extractCwdMarker(raw, marker, sessionCwd);
+      let text = parsed.text;
+      if (truncated) {
+        text += `${text ? "\n" : ""}[csg-pty: output truncated at ${Math.round(maxOutputBytes / 1024)} KiB]`;
+      }
+      if (timedOut) {
+        text += `${text ? "\n" : ""}[csg-pty: command timed out after ${Math.round(timeoutMs / 1000)}s]`;
+      }
+      resolve({
+        output: text,
+        cwd: parsed.cwd,
+        code: timedOut ? 124 : (code ?? 0),
+        truncated,
+        timedOut
+      });
+    };
+
+    child.on("error", (err) => {
+      appendChunk(Buffer.from(String(err?.message || "spawn error") + "\n", "utf8"));
+      finish(127);
+    });
+    child.on("close", (code) => finish(code));
+  });
+}
+
+export function startTerminalPtyServer({
+  port = 0,
+  cwd = process.cwd(),
+  staticRoot = __dirname,
+  timeoutMs = DEFAULT_COMMAND_TIMEOUT_MS,
+  maxOutputBytes = MAX_OUTPUT_BYTES
+} = {}) {
+  const resolvedRoot = path.resolve(staticRoot);
   const server = http.createServer((req, res) => {
     const u = (req.url || "/").split("?")[0];
-    const fp = path.join(staticRoot, u === "/" || u === "/terminal-standalone" ? "index.html" : u);
+    const rel = u === "/" || u === "/terminal-standalone" ? "index.html" : u.replace(/^\/+/, "");
+    const fp = path.resolve(resolvedRoot, rel);
+    if (!fp.startsWith(resolvedRoot + path.sep) && fp !== resolvedRoot) {
+      res.writeHead(403); res.end("forbidden"); return;
+    }
     if (!fs.existsSync(fp) || fs.statSync(fp).isDirectory()) {
       res.writeHead(404); res.end("not found"); return;
     }
@@ -145,6 +272,8 @@ export function startTerminalPtyServer({ port = 0, cwd = process.cwd(), staticRo
     let seq = 1;
     const sessionId = 1001;
     const enc = new TextEncoder();
+    const termCwds = new Map([[0, cwd]]);
+    const activeChildren = new Map();
 
     const sendTerm = (op, termId, data) => {
       const body = encodeTermWire(op, termId, data);
@@ -158,6 +287,15 @@ export function startTerminalPtyServer({ port = 0, cwd = process.cwd(), staticRo
       wsSendBinary(socket, pkt);
     };
 
+    const cleanupAllChildren = () => {
+      for (const child of activeChildren.values()) {
+        terminateProcessTree(child);
+      }
+      activeChildren.clear();
+    };
+    socket.on("close", cleanupAllChildren);
+    socket.on("error", cleanupAllChildren);
+
     const handleFrame = (payload) => {
       const pkt = decodeCsgPacket(payload);
       if (!pkt) return;
@@ -165,24 +303,63 @@ export function startTerminalPtyServer({ port = 0, cwd = process.cwd(), staticRo
         const ackPayload = new Uint8Array(24);
         ackPayload.set(pkt.payload.subarray(0, 8), 0);
         wsSendBinary(socket, encodeCsgPacket({ type: CSG_PKT_HELLO_ACK, sessionId, seq: seq++, ack: pkt.seq, payload: ackPayload }));
-        sendTerm(TERM_OP_CWD, 0, enc.encode(cwd));
+        sendTerm(TERM_OP_CWD, 0, enc.encode(termCwds.get(0) || cwd));
       } else if (pkt.type === CSG_PKT_PING) {
         wsSendBinary(socket, encodeCsgPacket({ type: CSG_PKT_PONG, sessionId, seq: seq++, ack: pkt.seq, payload: pkt.payload }));
       } else if (pkt.type === CSG_PKT_DATA) {
         const msg = decodeTermWire(pkt.payload);
-        if (!msg || msg.op !== TERM_OP_INPUT) return;
+        if (!msg) return;
+        if (msg.op === TERM_OP_CREATE || msg.op === TERM_OP_SPLIT) {
+          const baseCwd = termCwds.get(msg.termId) || cwd;
+          termCwds.set(msg.termId, baseCwd);
+          sendTerm(TERM_OP_CWD, msg.termId, enc.encode(baseCwd));
+          return;
+        }
+        if (msg.op === TERM_OP_CLOSE) {
+          const running = activeChildren.get(msg.termId);
+          if (running) {
+            terminateProcessTree(running);
+            activeChildren.delete(msg.termId);
+          }
+          termCwds.delete(msg.termId);
+          return;
+        }
+        if (msg.op !== TERM_OP_INPUT) return;
+
+        /* Handle Ctrl+C (ETX 0x03) interrupt against active child */
+        if (msg.data.byteLength === 1 && msg.data[0] === 0x03) {
+          const running = activeChildren.get(msg.termId);
+          if (running) {
+            terminateProcessTree(running);
+            activeChildren.delete(msg.termId);
+          }
+          return;
+        }
+
         const cmd = Buffer.from(msg.data).toString("utf8").trim();
         if (!cmd) return;
-        const child = spawn("/bin/sh", ["-c", cmd], { cwd, env: process.env });
-        const emit = (chunk) => {
-          const text = chunk.toString("utf8");
-          if (text) sendTerm(TERM_OP_OUTPUT, msg.termId, enc.encode(text));
-        };
-        child.stdout.on("data", emit);
-        child.stderr.on("data", emit);
-        child.on("close", (code) => {
+        const curCwd = termCwds.get(msg.termId) || cwd;
+
+        executeSessionCommand(cmd, curCwd, {
+          timeoutMs,
+          maxOutputBytes,
+          onSpawn: (child) => { activeChildren.set(msg.termId, child); }
+        }).then((res) => {
+          activeChildren.delete(msg.termId);
+          if (res.cwd !== curCwd) {
+            termCwds.set(msg.termId, res.cwd);
+            sendTerm(TERM_OP_CWD, msg.termId, enc.encode(res.cwd));
+          }
+          if (res.output) {
+            /* Chunk output into <= 32 KiB TR frames so 16-bit payload lengths never overflow */
+            const bytes = enc.encode(res.output);
+            const CHUNK = 32768;
+            for (let off = 0; off < bytes.byteLength; off += CHUNK) {
+              sendTerm(TERM_OP_OUTPUT, msg.termId, bytes.subarray(off, Math.min(off + CHUNK, bytes.byteLength)));
+            }
+          }
           const exitBytes = new Uint8Array(4);
-          new DataView(exitBytes.buffer).setInt32(0, code ?? 0, false);
+          new DataView(exitBytes.buffer).setInt32(0, res.code, false);
           sendTerm(TERM_OP_EXIT, msg.termId, exitBytes);
         });
       }

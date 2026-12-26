@@ -912,6 +912,9 @@ typedef struct {
 	int8_t pinned;   /* -1=unset, 0=false, 1=true */
 	int8_t archived; /* -1=unset, 0=false, 1=true */
 	bool deleted;
+	int revert_turn_index;
+	int feedback_turn_index;
+	char feedback_rating[8];
 	char title[160];
 } csg_conv_override_t;
 
@@ -919,12 +922,60 @@ static csg_conv_override_t g_conv_overrides[128];
 static size_t g_conv_overrides_len = 0u;
 static bool g_conv_overrides_loaded = false;
 
-static const char *conv_overrides_path(void) {
+static bool ensure_owner_dir_0700(const char *dir) {
+	if (!dir || dir[0] != '/') return false;
+	struct stat st;
+	if (lstat(dir, &st) == 0) {
+		if (!S_ISDIR(st.st_mode)) return false;
+		if (st.st_uid != getuid()) return false;
+		chmod(dir, 0700);
+		return true;
+	}
+	if (mkdir(dir, 0700) != 0 && errno != EEXIST) return false;
+	if (lstat(dir, &st) != 0 || !S_ISDIR(st.st_mode) || st.st_uid != getuid()) return false;
+	chmod(dir, 0700);
+	return true;
+}
+
+static bool conv_overrides_path(char *out_path, size_t path_cap, char *out_dir, size_t dir_cap) {
+	if (!out_path || path_cap == 0u) return false;
+	out_path[0] = '\0';
+	if (out_dir && dir_cap > 0u) out_dir[0] = '\0';
+
 	const char *envp = getenv("CSG_CONV_OVERRIDES_PATH");
 	if (envp && envp[0] == '/' && strstr(envp, "..") == NULL && strlen(envp) < 220u) {
-		return envp;
+		snprintf(out_path, path_cap, "%s", envp);
+		const char *slash = strrchr(out_path, '/');
+		if (slash && slash > out_path && out_dir && dir_cap > 0u) {
+			size_t dlen = (size_t)(slash - out_path);
+			if (dlen >= dir_cap) dlen = dir_cap - 1u;
+			memcpy(out_dir, out_path, dlen);
+			out_dir[dlen] = '\0';
+		}
+		return true;
 	}
-	return "/tmp/csg_conv_overrides.json";
+
+	char state_dir[256] = "";
+	const char *xdg = getenv("XDG_STATE_HOME");
+	if (xdg && xdg[0] == '/' && strstr(xdg, "..") == NULL && strlen(xdg) < 180u) {
+		ensure_owner_dir_0700(xdg);
+		snprintf(state_dir, sizeof(state_dir), "%s/cantseegravity", xdg);
+	} else {
+		const char *home = getenv("HOME");
+		if (!home || home[0] != '/' || strstr(home, "..") != NULL || strlen(home) >= 160u) {
+			return false;
+		}
+		char d1[200], d2[220];
+		snprintf(d1, sizeof(d1), "%s/.local", home);
+		snprintf(d2, sizeof(d2), "%s/.local/state", home);
+		mkdir(d1, 0700);
+		mkdir(d2, 0700);
+		snprintf(state_dir, sizeof(state_dir), "%s/.local/state/cantseegravity", home);
+	}
+	if (!ensure_owner_dir_0700(state_dir)) return false;
+	if (out_dir && dir_cap > 0u) snprintf(out_dir, dir_cap, "%s", state_dir);
+	snprintf(out_path, path_cap, "%s/conv_overrides.json", state_dir);
+	return true;
 }
 
 static bool extract_json_bool(const char *json, const char *key, bool *out_val) {
@@ -971,6 +1022,9 @@ static csg_conv_override_t *upsert_conv_override(const char *id) {
 	ov->pinned = -1;
 	ov->archived = -1;
 	ov->deleted = false;
+	ov->revert_turn_index = -1;
+	ov->feedback_turn_index = -1;
+	ov->feedback_rating[0] = '\0';
 	ov->title[0] = '\0';
 	return ov;
 }
@@ -980,9 +1034,15 @@ static bool extract_json_int(const char *json, const char *key, int *out_val);
 static void load_conv_overrides(void) {
 	if (g_conv_overrides_loaded) return;
 	g_conv_overrides_loaded = true;
-	const char *path = conv_overrides_path();
+	char path[300];
+	if (!conv_overrides_path(path, sizeof(path), NULL, 0u)) return;
 	int fd = open(path, O_RDONLY | O_NOFOLLOW);
 	if (fd < 0) return;
+	struct stat st;
+	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_uid != getuid()) {
+		close(fd);
+		return;
+	}
 	static char buf[65536];
 	size_t tot = 0u;
 	while (tot + 1u < sizeof(buf)) {
@@ -993,15 +1053,41 @@ static void load_conv_overrides(void) {
 	buf[tot] = '\0';
 	close(fd);
 
+	/* Escape-aware JSON object scanner so braces/quotes inside titles never split objects */
 	const char *p = buf;
 	while (*p && g_conv_overrides_len < 128u) {
-		const char *obj = strchr(p, '{');
-		if (!obj) break;
-		const char *end = strchr(obj + 1, '}');
+		while (*p && *p != '{') p++;
+		if (*p != '{') break;
+		const char *obj = p;
+		int depth = 0;
+		bool in_str = false;
+		const char *end = NULL;
+		while (*p) {
+			char c = *p;
+			if (in_str) {
+				if (c == '\\' && p[1]) {
+					p += 2;
+					continue;
+				}
+				if (c == '"') in_str = false;
+			} else {
+				if (c == '"') in_str = true;
+				else if (c == '{') depth++;
+				else if (c == '}') {
+					depth--;
+					if (depth == 0) {
+						end = p;
+						p++;
+						break;
+					}
+				}
+			}
+			p++;
+		}
 		if (!end) break;
 		size_t olen = (size_t)((end - obj) + 1);
-		if (olen < 512u) {
-			char item[512];
+		if (olen < 1024u) {
+			char item[1024];
 			memcpy(item, obj, olen);
 			item[olen] = '\0';
 			char cid[80] = "";
@@ -1020,44 +1106,64 @@ static void load_conv_overrides(void) {
 					if (extract_json_bool(item, "deleted", &bdel)) {
 						ov->deleted = bdel;
 					}
+					iv = -1;
+					if (extract_json_int(item, "revert_turn_index", &iv) && iv >= 0) {
+						ov->revert_turn_index = iv;
+					}
+					iv = -1;
+					if (extract_json_int(item, "feedback_turn_index", &iv) && iv >= 0) {
+						ov->feedback_turn_index = iv;
+					}
+					extract_json_str(item, "feedback_rating", ov->feedback_rating, sizeof(ov->feedback_rating));
 					extract_json_str(item, "title", ov->title, sizeof(ov->title));
 				}
 			}
 		}
-		p = end + 1;
 	}
 }
 
 static bool save_conv_overrides(void) {
-	const char *path = conv_overrides_path();
-	char tmp[280];
+	char path[300], parent_dir[256];
+	if (!conv_overrides_path(path, sizeof(path), parent_dir, sizeof(parent_dir))) return false;
+
+	static char buf[65536];
+	size_t pos = 0u;
+	buf[pos++] = '[';
+	uint32_t count = 0u;
+	for (size_t i = 0u; i < g_conv_overrides_len; i++) {
+		const csg_conv_override_t *ov = &g_conv_overrides[i];
+		if (!ov->active) continue;
+		char ecid[112], etitle[320], erating[16];
+		json_escape_into(ov->id, ecid, sizeof(ecid));
+		json_escape_into(ov->title, etitle, sizeof(etitle));
+		json_escape_into(ov->feedback_rating, erating, sizeof(erating));
+		size_t rem = sizeof(buf) - pos;
+		int w = snprintf(
+			buf + pos, rem,
+			"%s{\"id\":\"%s\",\"pinned\":%d,\"archived\":%d,\"deleted\":%s,"
+			"\"revert_turn_index\":%d,\"feedback_turn_index\":%d,\"feedback_rating\":\"%s\",\"title\":\"%s\"}",
+			count ? "," : "", ecid, (int)ov->pinned, (int)ov->archived,
+			ov->deleted ? "true" : "false",
+			ov->revert_turn_index, ov->feedback_turn_index, erating, etitle
+		);
+		/* Explicit capacity error instead of silent truncation */
+		if (w <= 0 || (size_t)w + 3u >= rem) {
+			return false;
+		}
+		pos += (size_t)w;
+		count++;
+	}
+	if (pos + 3u > sizeof(buf)) return false;
+	buf[pos++] = ']';
+	buf[pos++] = '\n';
+	buf[pos] = '\0';
+
+	char tmp[340];
 	snprintf(tmp, sizeof(tmp), "%s.tmp.%ld", path, (long)getpid());
 	unlink(tmp);
 	int fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
 	if (fd < 0) return false;
-	static char buf[65536];
-	size_t pos = (size_t)snprintf(buf, sizeof(buf), "[");
-	uint32_t count = 0u;
-	for (size_t i = 0u; i < g_conv_overrides_len && pos + 384u < sizeof(buf); i++) {
-		const csg_conv_override_t *ov = &g_conv_overrides[i];
-		if (!ov->active) continue;
-		char ecid[112], etitle[224];
-		json_escape_into(ov->id, ecid, sizeof(ecid));
-		json_escape_into(ov->title, etitle, sizeof(etitle));
-		int w = snprintf(
-			buf + pos, sizeof(buf) - pos,
-			"%s{\"id\":\"%s\",\"pinned\":%d,\"archived\":%d,\"deleted\":%s,\"title\":\"%s\"}",
-			count ? "," : "", ecid, (int)ov->pinned, (int)ov->archived,
-			ov->deleted ? "true" : "false", etitle
-		);
-		if (w > 0 && (size_t)w < sizeof(buf) - pos) pos += (size_t)w;
-		count++;
-	}
-	if (pos + 2u < sizeof(buf)) {
-		buf[pos++] = ']';
-		buf[pos++] = '\n';
-		buf[pos] = '\0';
-	}
+
 	size_t off = 0u;
 	while (off < pos) {
 		ssize_t w = write(fd, buf + off, pos - off);
@@ -1069,10 +1175,25 @@ static bool save_conv_overrides(void) {
 		}
 		off += (size_t)w;
 	}
-	close(fd);
+	if (fsync(fd) != 0) {
+		close(fd);
+		unlink(tmp);
+		return false;
+	}
+	if (close(fd) != 0) {
+		unlink(tmp);
+		return false;
+	}
 	if (rename(tmp, path) != 0) {
 		unlink(tmp);
 		return false;
+	}
+	if (parent_dir[0] != '\0') {
+		int dfd = open(parent_dir, O_RDONLY | O_DIRECTORY);
+		if (dfd >= 0) {
+			(void)fsync(dfd);
+			close(dfd);
+		}
 	}
 	return true;
 }
@@ -3459,6 +3580,72 @@ static void clamp_snprintf_pos(size_t *pos, size_t cap, int n) {
 	}
 }
 
+static size_t render_git_branches_json(const char *conv_id_in, char *out, size_t cap) {
+	char conv_id[80] = "";
+	if (conv_id_in && is_safe_conv_id(conv_id_in)) {
+		snprintf(conv_id, sizeof(conv_id), "%.79s", conv_id_in);
+	}
+	char repo_dir[256] = "";
+	resolve_conv_workspace_dir(conv_id, repo_dir, sizeof(repo_dir));
+
+	char cur_buf[128] = "";
+	const char *head_argv[] = {
+		"/usr/bin/git", "-C", repo_dir, "rev-parse", "--abbrev-ref", "HEAD", NULL
+	};
+	run_git_capture(head_argv, cur_buf, sizeof(cur_buf));
+	size_t clen = strlen(cur_buf);
+	while (clen > 0u && (cur_buf[clen - 1u] == '\n' || cur_buf[clen - 1u] == '\r' || cur_buf[clen - 1u] == ' ')) {
+		cur_buf[--clen] = '\0';
+	}
+
+	static char br_buf[8192];
+	br_buf[0] = '\0';
+	const char *br_argv[] = {
+		"/usr/bin/git", "-C", repo_dir, "branch", "--format=%(refname:short)", NULL
+	};
+	run_git_capture(br_argv, br_buf, sizeof(br_buf));
+
+	char ews[320], ecur[160];
+	json_escape_into(repo_dir, ews, sizeof(ews));
+	json_escape_into(cur_buf, ecur, sizeof(ecur));
+	size_t pos = 0u;
+	if (cap > 0u) out[0] = '\0';
+	clamp_snprintf_pos(&pos, cap, snprintf(
+		out + pos, cap - pos,
+		"{\"ok\":true,\"workspace\":\"%s\",\"current\":\"%s\",\"branches\":[",
+		ews, ecur
+	));
+
+	int count = 0;
+	const char *p = br_buf;
+	while (*p && count < 64 && pos + 200u < cap) {
+		const char *eol = strchr(p, '\n');
+		size_t llen = eol ? (size_t)(eol - p) : strlen(p);
+		while (llen > 0u && (p[llen - 1u] == '\r' || p[llen - 1u] == ' ' || p[llen - 1u] == '\t')) {
+			llen--;
+		}
+		if (llen > 0u && llen < 128u) {
+			char bname[128], ebname[192];
+			memcpy(bname, p, llen);
+			bname[llen] = '\0';
+			json_escape_into(bname, ebname, sizeof(ebname));
+			clamp_snprintf_pos(&pos, cap, snprintf(
+				out + pos, cap - pos,
+				"%s\"%s\"", count ? "," : "", ebname
+			));
+			count++;
+		}
+		if (!eol) break;
+		p = eol + 1;
+	}
+	if (pos + 2u < cap) {
+		out[pos++] = ']';
+		out[pos++] = '}';
+		out[pos] = '\0';
+	}
+	return pos;
+}
+
 static size_t render_diff_json(const char *conv_id_in, const char *file_filter, char *out, size_t cap) {
 	char conv_id[80] = "";
 	if (conv_id_in && is_safe_conv_id(conv_id_in)) {
@@ -3568,8 +3755,13 @@ static size_t render_diff_json(const char *conv_id_in, const char *file_filter, 
 	clamp_snprintf_pos(&pos, cap, snprintf(
 		out + pos, cap - pos,
 		"{\"ok\":true,\"conversation_id\":\"%s\",\"file_count\":%zu,"
-		"\"total_additions\":%d,\"total_deletions\":%d,\"files\":[",
-		ecid, fcount, total_add, total_del
+		"\"total_additions\":%d,\"total_deletions\":%d,"
+		"\"added\":%d,\"removed\":%d,"
+		"\"totals\":{\"files\":%zu,\"additions\":%d,\"deletions\":%d,\"added\":%d,\"removed\":%d},"
+		"\"files\":[",
+		ecid, fcount, total_add, total_del,
+		total_add, total_del,
+		fcount, total_add, total_del, total_add, total_del
 	));
 
 	bool want_hunks_all = (file_filter && file_filter[0] != '\0') || fcount <= 8u;
@@ -3960,6 +4152,13 @@ static struct {
 
 static struct {
 	uint64_t ts_ms;
+	size_t len;
+	char conv_id[80];
+	char buf[16384];
+} g_cache_branches;
+
+static struct {
+	uint64_t ts_ms;
 	int limit;
 	int64_t f_mtime;
 	int64_t f_size;
@@ -3974,7 +4173,22 @@ static void invalidate_read_caches(void) {
 	g_cache_models.ts_ms = 0u;
 	g_cache_overview.ts_ms = 0u;
 	g_cache_diff.ts_ms = 0u;
+	g_cache_branches.ts_ms = 0u;
 	g_cache_snapshot.ts_ms = 0u;
+}
+
+static size_t get_cached_branches_json(const char *conv_id, const char **out_ptr) {
+	const char *cid = (conv_id && conv_id[0]) ? conv_id : "";
+	uint64_t now = now_epoch_ms();
+	if (g_cache_branches.ts_ms == 0u || strcmp(g_cache_branches.conv_id, cid) != 0 ||
+	    now < g_cache_branches.ts_ms ||
+	    (now - g_cache_branches.ts_ms) >= CSG_CACHE_TTL_MS) {
+		g_cache_branches.len = render_git_branches_json(cid, g_cache_branches.buf, sizeof(g_cache_branches.buf));
+		snprintf(g_cache_branches.conv_id, sizeof(g_cache_branches.conv_id), "%.79s", cid);
+		g_cache_branches.ts_ms = now;
+	}
+	if (out_ptr) *out_ptr = g_cache_branches.buf;
+	return g_cache_branches.len;
 }
 
 static size_t get_cached_pinned_json(const char **out_ptr) {
@@ -4134,6 +4348,9 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		long seq;
 		int step_index;
 		char role[16];
+		char kind[24];
+		char title[96];
+		bool collapsible;
 		char text[16384];
 		char thinking[1024];
 		char tool_calls[512];
@@ -4231,7 +4448,9 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 				raw_line[copy_n] = '\0';
 				char ttype[32] = "";
 				extract_json_str(raw_line, "type", ttype, sizeof(ttype));
-				if (strcmp(ttype, "USER_INPUT") == 0 || strcmp(ttype, "PLANNER_RESPONSE") == 0) {
+				if (strcmp(ttype, "USER_INPUT") == 0 ||
+				    strcmp(ttype, "PLANNER_RESPONSE") == 0 ||
+				    strcmp(ttype, "SYSTEM_MESSAGE") == 0) {
 					snap_turn_t *ct = &turns[turn_count];
 					memset(ct, 0, sizeof(*ct));
 					ct->seq = abs_end;
@@ -4246,15 +4465,63 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 						extract_user_attachments_json(raw_content, ct->attachments, sizeof(ct->attachments));
 						strip_user_request_xml(raw_content, ct->text, sizeof(ct->text));
 						snprintf(ct->role, sizeof(ct->role), "user");
+						snprintf(ct->kind, sizeof(ct->kind), "user");
 						if (ct->text[0] != '\0' || strcmp(ct->attachments, "[]") != 0) {
 							turn_count++;
 							oldest_seq = start_off + (long)line_start;
+						}
+					} else if (strcmp(ttype, "SYSTEM_MESSAGE") == 0) {
+						raw_content[0] = '\0';
+						extract_json_str(raw_line, "content", raw_content, sizeof(raw_content));
+						/* Extract real scheduled/automation/status notifications (e.g. Edge Uptime, CI Watchdog) */
+						const char *cp = strstr(raw_content, "content=");
+						if (cp && strstr(raw_content, "sender=system") != NULL &&
+						    strstr(cp, "[swarm]") == NULL &&
+						    strstr(cp, "Task id \"") == NULL &&
+						    (strstr(cp, "[EDGE HTTP") != NULL ||
+						     strstr(cp, "[CI ") != NULL ||
+						     strstr(cp, "[SCHEDULE") != NULL ||
+						     strstr(cp, "cron") != NULL)) {
+							cp += 8;
+							const char *cend = strstr(cp, "</SYSTEM_MESSAGE>");
+							size_t clen = cend ? (size_t)(cend - cp) : strlen(cp);
+							while (clen > 0u && (cp[clen - 1u] == '\n' || cp[clen - 1u] == '\r' || cp[clen - 1u] == ' ')) {
+								clen--;
+							}
+							if (clen >= sizeof(ct->text)) clen = sizeof(ct->text) - 1u;
+							if (clen > 0u) {
+								memcpy(ct->text, cp, clen);
+								ct->text[clen] = '\0';
+								snprintf(ct->role, sizeof(ct->role), "status");
+								snprintf(ct->kind, sizeof(ct->kind), "status");
+								ct->collapsible = true;
+								if (strstr(ct->text, "[EDGE HTTP") != NULL) {
+									snprintf(ct->title, sizeof(ct->title), "Edge Uptime");
+								} else if (strstr(ct->text, "[CI ") != NULL) {
+									snprintf(ct->title, sizeof(ct->title), "CI Watchdog");
+								} else {
+									snprintf(ct->title, sizeof(ct->title), "Scheduled Task");
+								}
+								turn_count++;
+								oldest_seq = start_off + (long)line_start;
+							}
 						}
 					} else {
 						snprintf(ct->role, sizeof(ct->role), "assistant");
 						extract_json_str(raw_line, "content", ct->text, sizeof(ct->text));
 						extract_json_str(raw_line, "thinking", ct->thinking, sizeof(ct->thinking));
 						extract_tool_call_names_json(raw_line, ct->tool_calls, sizeof(ct->tool_calls));
+						if (ct->text[0] != '\0') {
+							snprintf(ct->kind, sizeof(ct->kind), "assistant");
+						} else if (strcmp(ct->tool_calls, "[]") != 0) {
+							snprintf(ct->kind, sizeof(ct->kind), "tool");
+							snprintf(ct->title, sizeof(ct->title), "Tool execution");
+							ct->collapsible = true;
+						} else if (ct->thinking[0] != '\0') {
+							snprintf(ct->kind, sizeof(ct->kind), "thinking");
+							snprintf(ct->title, sizeof(ct->title), "Thinking");
+							ct->collapsible = true;
+						}
 						if (ct->text[0] != '\0' || ct->thinking[0] != '\0' || strcmp(ct->tool_calls, "[]") != 0) {
 							turn_count++;
 							oldest_seq = start_off + (long)line_start;
@@ -4319,14 +4586,17 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		const snap_turn_t *ct = &turns[i];
 		json_escape_into(ct->text, etext, sizeof(etext));
 		json_escape_into(ct->thinking, ethink, sizeof(ethink));
-		char ecat[80];
+		char ecat[80], etitle[160];
 		json_escape_into(ct->created_at, ecat, sizeof(ecat));
+		json_escape_into(ct->title, etitle, sizeof(etitle));
 		clamp_snprintf_pos(&pos, cap, snprintf(
 			snap_out + pos, cap - pos,
 			"%s{\"seq\":%ld,\"step_index\":%d,\"conversation_id\":\"%s\","
-			"\"role\":\"%s\",\"text\":\"%s\",\"thinking\":\"%s\","
+			"\"role\":\"%s\",\"kind\":\"%s\",\"title\":\"%s\",\"collapsible\":%s,"
+			"\"text\":\"%s\",\"thinking\":\"%s\","
 			"\"tool_calls\":%s,\"attachments\":%s,\"created_at\":\"%s\",\"status\":\"%s\"}",
 			emitted ? "," : "", ct->seq, ct->step_index, ecid, ct->role,
+			ct->kind[0] ? ct->kind : ct->role, etitle, ct->collapsible ? "true" : "false",
 			etext, ethink, ct->tool_calls, ct->attachments, ecat, live_status
 		));
 		emitted++;
@@ -4360,13 +4630,37 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"goals\":[]"));
 	}
 
-	/* diff (cached) */
+	/* diff + top-level files_changed (cached) */
 	const char *diff_buf = NULL;
 	size_t dlen = get_cached_diff_json(conv_id, &diff_buf);
 	if (dlen > 2u && pos + dlen + 32u < cap) {
 		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"diff\":%.*s", (int)dlen, diff_buf));
 	} else {
-		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"diff\":{\"files\":[],\"totals\":{\"files\":0,\"additions\":0,\"deletions\":0}}"));
+		clamp_snprintf_pos(&pos, cap, snprintf(snap_out + pos, cap - pos, ",\"diff\":{\"files\":[],\"added\":0,\"removed\":0,\"totals\":{\"files\":0,\"additions\":0,\"deletions\":0,\"added\":0,\"removed\":0}}"));
+	}
+	int fc_count = 0, fc_added = 0, fc_removed = 0;
+	const char *fc_arr = NULL;
+	if (diff_buf) {
+		extract_json_int(diff_buf, "file_count", &fc_count);
+		extract_json_int(diff_buf, "total_additions", &fc_added);
+		extract_json_int(diff_buf, "total_deletions", &fc_removed);
+		const char *fpat = strstr(diff_buf, "\"files\":[");
+		if (fpat && extract_json_value_slice(fpat, "files", &slice, &slen)) {
+			fc_arr = slice;
+		}
+	}
+	if (fc_arr && pos + slen + 96u < cap) {
+		clamp_snprintf_pos(&pos, cap, snprintf(
+			snap_out + pos, cap - pos,
+			",\"files_changed\":{\"count\":%d,\"added\":%d,\"removed\":%d,\"files\":%.*s}",
+			fc_count, fc_added, fc_removed, (int)slen, fc_arr
+		));
+	} else {
+		clamp_snprintf_pos(&pos, cap, snprintf(
+			snap_out + pos, cap - pos,
+			",\"files_changed\":{\"count\":%d,\"added\":%d,\"removed\":%d,\"files\":[]}",
+			fc_count, fc_added, fc_removed
+		));
 	}
 
 	/* pinned (cached) */
@@ -4714,14 +5008,17 @@ int main(int argc, char **argv) {
 				} else {
 					ov->pinned = pinned_val ? 1 : 0;
 					ov->deleted = false;
-					save_conv_overrides();
-					invalidate_read_caches();
-					char ecid[112];
-					json_escape_into(cid, ecid, sizeof(ecid));
-					snprintf(out_buf, sizeof(out_buf),
-					         "{\"ok\":true,\"id\":\"%s\",\"pinned\":%s}",
-					         ecid, pinned_val ? "true" : "false");
-					send_json(cfd, 200, "OK", out_buf);
+					if (!save_conv_overrides()) {
+						send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_persist_failed\"}");
+					} else {
+						invalidate_read_caches();
+						char ecid[112];
+						json_escape_into(cid, ecid, sizeof(ecid));
+						snprintf(out_buf, sizeof(out_buf),
+						         "{\"ok\":true,\"id\":\"%s\",\"pinned\":%s}",
+						         ecid, pinned_val ? "true" : "false");
+						send_json(cfd, 200, "OK", out_buf);
+					}
 				}
 			}
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/conversations/archive") == 0) {
@@ -4738,14 +5035,17 @@ int main(int argc, char **argv) {
 				} else {
 					ov->archived = arch_val ? 1 : 0;
 					if (arch_val) ov->pinned = 0;
-					save_conv_overrides();
-					invalidate_read_caches();
-					char ecid[112];
-					json_escape_into(cid, ecid, sizeof(ecid));
-					snprintf(out_buf, sizeof(out_buf),
-					         "{\"ok\":true,\"id\":\"%s\",\"archived\":%s}",
-					         ecid, arch_val ? "true" : "false");
-					send_json(cfd, 200, "OK", out_buf);
+					if (!save_conv_overrides()) {
+						send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_persist_failed\"}");
+					} else {
+						invalidate_read_caches();
+						char ecid[112];
+						json_escape_into(cid, ecid, sizeof(ecid));
+						snprintf(out_buf, sizeof(out_buf),
+						         "{\"ok\":true,\"id\":\"%s\",\"archived\":%s}",
+						         ecid, arch_val ? "true" : "false");
+						send_json(cfd, 200, "OK", out_buf);
+					}
 				}
 			}
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/conversations/rename") == 0) {
@@ -4760,15 +5060,18 @@ int main(int argc, char **argv) {
 					send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_table_full\"}");
 				} else {
 					snprintf(ov->title, sizeof(ov->title), "%.159s", title);
-					save_conv_overrides();
-					invalidate_read_caches();
-					char ecid[112], etitle[224];
-					json_escape_into(cid, ecid, sizeof(ecid));
-					json_escape_into(title, etitle, sizeof(etitle));
-					snprintf(out_buf, sizeof(out_buf),
-					         "{\"ok\":true,\"id\":\"%s\",\"title\":\"%s\"}",
-					         ecid, etitle);
-					send_json(cfd, 200, "OK", out_buf);
+					if (!save_conv_overrides()) {
+						send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_persist_failed\"}");
+					} else {
+						invalidate_read_caches();
+						char ecid[112], etitle[224];
+						json_escape_into(cid, ecid, sizeof(ecid));
+						json_escape_into(title, etitle, sizeof(etitle));
+						snprintf(out_buf, sizeof(out_buf),
+						         "{\"ok\":true,\"id\":\"%s\",\"title\":\"%s\"}",
+						         ecid, etitle);
+						send_json(cfd, 200, "OK", out_buf);
+					}
 				}
 			}
 		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/conversations/delete") == 0) {
@@ -4783,16 +5086,80 @@ int main(int argc, char **argv) {
 				} else {
 					ov->deleted = true;
 					ov->pinned = 0;
-					save_conv_overrides();
-					invalidate_read_caches();
-					char ecid[112];
-					json_escape_into(cid, ecid, sizeof(ecid));
-					snprintf(out_buf, sizeof(out_buf),
-					         "{\"ok\":true,\"id\":\"%s\",\"deleted\":true}",
-					         ecid);
-					send_json(cfd, 200, "OK", out_buf);
+					if (!save_conv_overrides()) {
+						send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_persist_failed\"}");
+					} else {
+						invalidate_read_caches();
+						char ecid[112];
+						json_escape_into(cid, ecid, sizeof(ecid));
+						snprintf(out_buf, sizeof(out_buf),
+						         "{\"ok\":true,\"id\":\"%s\",\"deleted\":true}",
+						         ecid);
+						send_json(cfd, 200, "OK", out_buf);
+					}
 				}
 			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/conversations/revert") == 0) {
+			char cid[80] = "";
+			int turn_idx = -1;
+			extract_json_str(body, "id", cid, sizeof(cid));
+			extract_json_int(body, "turn_index", &turn_idx);
+			if (!is_safe_conv_id(cid) || turn_idx < 0) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_revert_params\"}");
+			} else {
+				csg_conv_override_t *ov = upsert_conv_override(cid);
+				if (!ov) {
+					send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_table_full\"}");
+				} else {
+					ov->revert_turn_index = turn_idx;
+					if (!save_conv_overrides()) {
+						send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_persist_failed\"}");
+					} else {
+						invalidate_read_caches();
+						char ecid[112];
+						json_escape_into(cid, ecid, sizeof(ecid));
+						snprintf(out_buf, sizeof(out_buf),
+						         "{\"ok\":true,\"id\":\"%s\",\"turn_index\":%d}",
+						         ecid, turn_idx);
+						send_json(cfd, 200, "OK", out_buf);
+					}
+				}
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/conversations/feedback") == 0) {
+			char cid[80] = "", rating[16] = "";
+			int turn_idx = -1;
+			extract_json_str(body, "id", cid, sizeof(cid));
+			extract_json_int(body, "turn_index", &turn_idx);
+			extract_json_str(body, "rating", rating, sizeof(rating));
+			bool valid_rating = (strcmp(rating, "up") == 0 || strcmp(rating, "down") == 0);
+			if (!is_safe_conv_id(cid) || turn_idx < 0 || !valid_rating) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_feedback_params\"}");
+			} else {
+				csg_conv_override_t *ov = upsert_conv_override(cid);
+				if (!ov) {
+					send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_table_full\"}");
+				} else {
+					ov->feedback_turn_index = turn_idx;
+					snprintf(ov->feedback_rating, sizeof(ov->feedback_rating), "%.7s", rating);
+					if (!save_conv_overrides()) {
+						send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_persist_failed\"}");
+					} else {
+						char ecid[112];
+						json_escape_into(cid, ecid, sizeof(ecid));
+						snprintf(out_buf, sizeof(out_buf),
+						         "{\"ok\":true,\"id\":\"%s\",\"turn_index\":%d,\"rating\":\"%s\"}",
+						         ecid, turn_idx, rating);
+						send_json(cfd, 200, "OK", out_buf);
+					}
+				}
+			}
+		} else if (strcmp(method, "GET") == 0 &&
+		           (strcmp(raw_path, "/api/git/branches") == 0 || strcmp(raw_path, "/api/branches") == 0)) {
+			char cid[80] = "";
+			extract_query_param(query_str, "id", cid, sizeof(cid));
+			const char *cached = NULL;
+			get_cached_branches_json(cid, &cached);
+			send_json(cfd, 200, "OK", cached);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/conversations") == 0) {
 			char lim_s[16] = "";
 			extract_query_param(query_str, "limit", lim_s, sizeof(lim_s));
@@ -5908,23 +6275,40 @@ int main(int argc, char **argv) {
 					}
 				}
 			}
-		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/attachments/upload") == 0) {
+		} else if (strcmp(method, "POST") == 0 &&
+		           (strcmp(raw_path, "/api/attachments/upload") == 0 ||
+		            strcmp(raw_path, "/api/upload") == 0 ||
+		            strcmp(raw_path, "/api/attachments") == 0)) {
 			char conv_id[80] = "", fname_in[128] = "", mime_in[96] = "";
 			extract_json_str(body, "conversation_id", conv_id, sizeof(conv_id));
-			extract_json_str(body, "filename", fname_in, sizeof(fname_in));
-			extract_json_str(body, "mime", mime_in, sizeof(mime_in));
+			if (!extract_json_str(body, "filename", fname_in, sizeof(fname_in))) {
+				extract_json_str(body, "name", fname_in, sizeof(fname_in));
+			}
+			if (!extract_json_str(body, "mime", mime_in, sizeof(mime_in))) {
+				extract_json_str(body, "type", mime_in, sizeof(mime_in));
+			}
 			if (conv_id[0] == '\0' || !is_safe_conv_id(conv_id)) {
 				snprintf(conv_id, sizeof(conv_id), "active");
 			}
 			char clean_name[96];
 			sanitize_basename(fname_in, clean_name, sizeof(clean_name));
 			const char *b64_key = strstr(body, "\"data_base64\"");
+			if (!b64_key) b64_key = strstr(body, "\"content_base64\"");
+			if (!b64_key) b64_key = strstr(body, "\"data\"");
 			const char *b64_start = NULL;
 			if (b64_key) {
-				const char *col = strchr(b64_key + 13, ':');
+				const char *col = strchr(b64_key, ':');
 				if (col) {
 					const char *q1 = strchr(col + 1, '"');
-					if (q1) b64_start = q1 + 1;
+					if (q1) {
+						b64_start = q1 + 1;
+						if (strncmp(b64_start, "data:", 5) == 0) {
+							const char *comma = strstr(b64_start, ";base64,");
+							if (comma && comma - b64_start < 128) {
+								b64_start = comma + 8;
+							}
+						}
+					}
 				}
 			}
 			if (!b64_start) {

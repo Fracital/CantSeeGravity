@@ -24,6 +24,7 @@ import {
   CONVERSATION_CONTEXT_MENU,
   TITLEBAR_MORE_MENU,
   bindContextMenus,
+  clampContextMenuToViewport,
   executeMenuAction,
   renderContextMenu
 } from "./context_menus.js";
@@ -145,9 +146,16 @@ export function closeActiveMenu() {
 
 function positionMenu(panel, triggerEl, side, align) {
   const tr = triggerEl.getBoundingClientRect();
+  const vw = window.visualViewport?.width || window.innerWidth;
+  const vh = window.visualViewport?.height || window.innerHeight;
+  const maxW = Math.max(120, vw - 16);
+  const maxH = Math.max(80, vh - 16);
+  panel.style.maxWidth = `${maxW}px`;
+  panel.style.maxHeight = `${maxH}px`;
+  if (panel.scrollHeight > maxH) {
+    panel.style.overflowY = "auto";
+  }
   const pr = panel.getBoundingClientRect();
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
   let left = tr.left;
   let top = tr.bottom + 4;
 
@@ -279,9 +287,11 @@ export function openMenuForTrigger(menuId, triggerEl, side, align) {
       onClose: closeActiveMenu
     });
     document.body.appendChild(panel);
+    clampContextMenuToViewport(panel);
   } else {
     panel = renderMenu(def, { open: true, autofocus: true });
     document.body.appendChild(panel);
+    clampContextMenuToViewport(panel);
     positionMenu(panel, triggerEl, side || def.anchorSide, align || def.anchorAlign);
   }
 

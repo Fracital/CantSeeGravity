@@ -51,8 +51,9 @@ static void test_arena_and_budget(void) {
 static void test_ide_idle_zero_work_and_snow(void) {
     csg_ide_t ide;
     CHECK(csg_ide_init(&ide, CSG_MODE_SINGLE, 1829.0f, 983.0f));
-    CHECK(strcmp(ide.profile_name, "Darcy Reed") == 0);
-    CHECK(strcmp(ide.profile_tier, "Ultra") == 0);
+    CHECK(strcmp(ide.profile_name, "Guest") == 0);
+    CHECK(strcmp(ide.profile_tier, "Sign in") == 0);
+    CHECK(strcmp(ide.active_workspace, "No Project") == 0);
     CHECK(!ide.signed_in);
     CHECK(csg_budget_within_idle_limit(&ide.budget));
 
@@ -114,8 +115,38 @@ static void test_mobile_platform_and_sync(void) {
     ev.kind = CSG_INPUT_SAFE_AREA;
     ev.safe_area.top = 47.0f;
     ev.safe_area.bottom = 34.0f;
+    ev.safe_area.left = 12.0f;
+    ev.safe_area.right = 12.0f;
     CHECK(csg_ide_on_input(&ide, &ev));
     CHECK(ide.snow.composer_rect.y < 844.0f - 34.0f - 112.0f);
+    CHECK(ide.dom_nodes[0].x == 12.0f && ide.dom_nodes[0].y == 47.0f);
+    CHECK(ide.dom_nodes[1].y == 47.0f);
+    CHECK(ide.dom_nodes[2].x == 12.0f && ide.dom_nodes[2].y == 47.0f);
+
+    /* Software painter 5x7 text + scissor clip regression (zero heap allocs). */
+    static uint8_t fb[64u * 32u * 4u];
+    memset(fb, 0, sizeof(fb));
+    csg_surface_t surf = { fb, 64u, 32u, 64u * 4u };
+    csg_render_list_t rl;
+    csg_render_init(&rl);
+    csg_render_begin_frame(&rl);
+    CHECK(csg_render_clip_push(&rl, 4.0f, 4.0f, 20.0f, 12.0f));
+    CHECK(csg_render_text(&rl, 6.0f, 6.0f, 0xFF8844FFu, "HI WORLD"));
+    CHECK(csg_render_clip_pop(&rl));
+    csg_paint_software(&surf, &rl);
+    uint32_t inside_lit = 0u;
+    uint32_t outside_lit = 0u;
+    for (uint32_t y = 0; y < 32u; ++y) {
+        for (uint32_t x = 0; x < 64u; ++x) {
+            const uint8_t *px = fb + (size_t)y * surf.stride_bytes + (size_t)x * 4u;
+            if (px[0] == 0xFFu && px[1] == 0x88u && px[2] == 0x44u) {
+                if (x >= 4u && x < 24u && y >= 4u && y < 16u) inside_lit++;
+                else outside_lit++;
+            }
+        }
+    }
+    CHECK(inside_lit > 10u);
+    CHECK(outside_lit == 0u);
 
     ev.kind = CSG_INPUT_LIFECYCLE;
     ev.lifecycle = CSG_LIFE_BACKGROUND;

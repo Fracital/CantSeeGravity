@@ -600,6 +600,13 @@ async function launchBrowser() {
   await cdp.connect();
   await cdp.send("Page.enable");
   await cdp.send("Runtime.enable");
+  await cdp.send("Network.enable");
+  await cdp.send("Network.setBlockedURLs", {
+    urls: [
+      "*://cantseegravity.env.int.eli.gift/*",
+      "*://cantseegravity.int.eli.gift/*",
+    ],
+  });
   await cdp.send("Emulation.setDeviceMetricsOverride", {
     width: VIEWPORT.width,
     height: VIEWPORT.height,

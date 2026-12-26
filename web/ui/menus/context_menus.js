@@ -918,16 +918,28 @@ function buildVerbatimMenuPopup(def, opts = {}) {
         wrap.style.transform = "none";
         subPopup.removeAttribute("data-closed");
         subPopup.setAttribute("data-open", "");
+        wrap.style.zIndex = String(def.zIndex || MENU_Z_INDEX);
         const subRect = subPopup.getBoundingClientRect();
         const subW = subRect.width || subDef.panelRect?.w || 160;
         const subH = subRect.height || subDef.panelRect?.h || 90;
+        const maxSubW = Math.max(120, vw - 16);
+        const maxSubH = Math.max(80, vh - 16);
+        if (subW > maxSubW) {
+          subPopup.style.maxWidth = `${maxSubW}px`;
+        }
+        if (subH > maxSubH) {
+          subPopup.style.maxHeight = `${maxSubH}px`;
+          subPopup.style.overflowY = "auto";
+        }
+        const effW = Math.min(subW, maxSubW);
+        const effH = Math.min(subH, maxSubH);
         let sx = Math.round(parentRect.right + 2);
         let side = "right";
-        if (sx + subW > vw - 8) {
-          sx = Math.max(8, Math.round(parentRect.left - subW - 2));
+        if (sx + effW > vw - 8) {
+          sx = Math.max(8, Math.round(parentRect.left - effW - 2));
           side = "left";
         }
-        const sy = Math.max(8, Math.min(vh - subH - 8, Math.round(rowRect.top - 4)));
+        const sy = Math.max(8, Math.min(vh - effH - 8, Math.round(rowRect.top - 4)));
         wrap.setAttribute("data-side", side);
         subPopup.setAttribute("data-side", side);
         wrap.style.left = `${sx}px`;
@@ -1008,7 +1020,33 @@ export function renderContextMenu(def, opts = {}) {
 
   const popup = buildVerbatimMenuPopup(def, opts);
   positioner.appendChild(popup);
+  positioner.dataset.rawX = String(rawX);
+  positioner.dataset.rawY = String(rawY);
   return positioner;
+}
+
+export function clampContextMenuToViewport(positioner) {
+  if (!positioner || typeof window === "undefined") return;
+  const popup = positioner.firstElementChild;
+  if (!popup) return;
+  const vw = window.visualViewport?.width || window.innerWidth || 1829;
+  const vh = window.visualViewport?.height || window.innerHeight || 983;
+  const maxW = Math.max(120, vw - 16);
+  const maxH = Math.max(80, vh - 16);
+  popup.style.maxWidth = `${maxW}px`;
+  popup.style.maxHeight = `${maxH}px`;
+  if (popup.scrollHeight > maxH) {
+    popup.style.overflowY = "auto";
+  }
+  const rect = popup.getBoundingClientRect();
+  const rawX = Number(positioner.dataset.rawX);
+  const rawY = Number(positioner.dataset.rawY);
+  const baseX = Number.isFinite(rawX) ? rawX : rect.left;
+  const baseY = Number.isFinite(rawY) ? rawY : rect.top;
+  const left = Math.max(8, Math.min(vw - rect.width - 8, Math.round(baseX)));
+  const top = Math.max(8, Math.min(vh - rect.height - 8, Math.round(baseY)));
+  positioner.style.left = `${left}px`;
+  positioner.style.top = `${top}px`;
 }
 
 function resolveContextMenuForElement(el) {
@@ -1089,6 +1127,7 @@ export function bindContextMenus(rootEl = document.body) {
     close();
     const pos = renderContextMenu(def, { x, y, onClose: close, context });
     document.body.appendChild(pos);
+    clampContextMenuToViewport(pos);
     activeEl = pos;
     return pos;
   };

@@ -164,7 +164,7 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
   background: rgba(255, 255, 255, 0.03) !important;
   border: 1px solid rgba(255, 255, 255, 0.07) !important;
   box-shadow: none !important;
-  color: var(--agy-theme-link, var(--primary, #e23a3a));
+  color: var(--agy-theme-link, #ea7873);
 }
 
 #new-conversation-button:hover,
@@ -238,12 +238,23 @@ body[data-sidebar-collapsed="true"] [data-testid="sidebar-sash"] {
 }
 
 #plugins-button {
-  color: var(--agy-theme-link, var(--foreground));
+  color: var(--agy-theme-link, #ea7873);
 }
 
 html.agy-custom-theme-active #sidebar-pane {
   background-color: var(--agy-theme-sidebar, #0b1d15);
   border-right: 0 !important;
+  color: #fbf3e4;
+}
+
+html.agy-custom-theme-active [data-testid="pinned-section-header"],
+html.agy-custom-theme-active [data-testid="conversation-row-sidebar"] {
+  color: #fbf3e4;
+}
+
+html.agy-custom-theme-active [data-testid="sidebar-add-project-button"] svg,
+html.agy-custom-theme-active [data-testid="customize-sidebar-button"] svg {
+  color: #cbc9bb;
 }
 
 /* Verbatim live.css:2252-2258 frosted glass on sidebar pane and popovers in glass mode */
@@ -268,7 +279,7 @@ html.agy-custom-theme-active #sidebar-footer {
 
 html.agy-custom-theme-active a#new-conversation-button,
 html.agy-custom-theme-active a#plugins-button {
-  color: var(--agy-theme-link, #d8716c) !important;
+  color: var(--agy-theme-link, #ea7873) !important;
 }
 
 .group\/section-header button[aria-expanded="false"] svg {

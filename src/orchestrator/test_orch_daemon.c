@@ -265,11 +265,29 @@ int main(void) {
 	                      "{\"id\":\"wave40-test-conv\"}", resp, sizeof(resp)) == 200);
 	assert(strstr(resp, "\"deleted\":true") != NULL);
 
+	/* 11. Wave 41 live git branches + revert + feedback endpoints */
+	assert(http_get_local(port, "/api/git/branches?id=c83b9aa3-e36d-495d-989c-24b829f94229", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"ok\":true") != NULL);
+	assert(strstr(resp, "\"current\":\"") != NULL);
+	assert(strstr(resp, "\"branches\":[") != NULL);
+
+	assert(http_req_local(port, "POST", "/api/conversations/revert", NULL, post_hdrs,
+	                      "{\"id\":\"wave40-test-conv\",\"turn_index\":3}", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"turn_index\":3") != NULL);
+	assert(http_req_local(port, "POST", "/api/conversations/revert", NULL, post_hdrs,
+	                      "{\"id\":\"../bad\",\"turn_index\":3}", resp, sizeof(resp)) == 400);
+
+	assert(http_req_local(port, "POST", "/api/conversations/feedback", NULL, post_hdrs,
+	                      "{\"id\":\"wave40-test-conv\",\"turn_index\":2,\"rating\":\"up\"}", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"ok\":true") != NULL);
+	assert(http_req_local(port, "POST", "/api/conversations/feedback", NULL, post_hdrs,
+	                      "{\"id\":\"wave40-test-conv\",\"turn_index\":2,\"rating\":\"sideways\"}", resp, sizeof(resp)) == 400);
+
 	kill(child, SIGTERM);
 	int st = 0;
 	waitpid(child, &st, 0);
 	unlink(ov_test_path);
 
-	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok\n");
+	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok wave41_git_revert_feedback=ok\n");
 	return 0;
 }

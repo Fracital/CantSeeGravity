@@ -337,6 +337,9 @@ export const OVERLAY_REGISTRY = Object.freeze([
   }),
 ]);
 
+const AGY_CLOSE_ICON_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg>';
+
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -447,8 +450,23 @@ export class OverlayController {
   _positionPopover(containerEl, triggerEl) {
     const r = triggerEl.getBoundingClientRect();
     const sideOffset = 6;
-    containerEl.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 300))}px`;
-    containerEl.style.top = `${Math.min(r.bottom + sideOffset, window.innerHeight - 220)}px`;
+    const panelW = containerEl.offsetWidth || 224;
+    const panelH = containerEl.offsetHeight || 200;
+    const vw = typeof window !== "undefined" ? window.innerWidth : 1829;
+    const vh = typeof window !== "undefined" ? window.innerHeight : 983;
+    const left = Math.max(8, Math.min(r.left, vw - panelW - 8));
+    let top = r.bottom + sideOffset;
+    let side = "bottom";
+    if (top + panelH > vh - 8 && r.top - sideOffset - panelH >= 8) {
+      top = r.top - panelH - sideOffset;
+      side = "top";
+    } else {
+      top = Math.max(8, Math.min(top, vh - panelH - 8));
+    }
+    containerEl.style.left = `${left}px`;
+    containerEl.style.top = `${top}px`;
+    const popup = containerEl.querySelector("[data-popover-popup]");
+    if (popup) popup.setAttribute("data-side", side);
   }
 
   _onKeyDown(ev) {
@@ -505,22 +523,37 @@ export class OverlayController {
     }
   }
 
-  /* --- Toast Stack (limit: 5, main.js@10133800) --- */
-  pushToast({ title, description, actionLabel, timeoutMs = 5000 }) {
-    const viewport = document.getElementById("toast-notification-stack");
-    if (!viewport) return;
+  /* --- Toast Stack (max 4 visible, click-to-dismiss, 3500ms default, duration: 0 sticky) --- */
+  pushToast({ title = "", description = "", message = "", actionLabel, duration, timeoutMs } = {}) {
+    const viewport = typeof document !== "undefined" ? document.getElementById("toast-notification-stack") : null;
+    const effectiveMs =
+      duration !== undefined ? Number(duration) : timeoutMs !== undefined ? Number(timeoutMs) : 3500;
     const id = `toast-${++this.toastSeq}`;
-    this.toasts.unshift({ id, title, description, actionLabel, timeoutMs });
-    if (this.toasts.length > 5) this.toasts.pop();
-    this._renderToasts(viewport);
-    if (timeoutMs > 0) {
-      setTimeout(() => this.dismissToast(id), timeoutMs);
+    const entry = {
+      id,
+      title: String(title),
+      description: String(description || message || ""),
+      actionLabel,
+      timeoutMs: Number.isFinite(effectiveMs) ? effectiveMs : 3500,
+      timer: 0,
+    };
+    this.toasts.unshift(entry);
+    while (this.toasts.length > 4) {
+      const dropped = this.toasts.pop();
+      if (dropped && dropped.timer) clearTimeout(dropped.timer);
+    }
+    if (viewport) this._renderToasts(viewport);
+    if (entry.timeoutMs > 0) {
+      entry.timer = setTimeout(() => this.dismissToast(id), entry.timeoutMs);
     }
     return id;
   }
 
   dismissToast(id) {
-    const viewport = document.getElementById("toast-notification-stack");
+    const viewport = typeof document !== "undefined" ? document.getElementById("toast-notification-stack") : null;
+    for (const t of this.toasts) {
+      if (t.id === id && t.timer) clearTimeout(t.timer);
+    }
     this.toasts = this.toasts.filter((t) => t.id !== id);
     if (viewport) this._renderToasts(viewport);
   }
@@ -532,7 +565,9 @@ export class OverlayController {
       root.className = "toast-root agy-toast surface-glass";
       root.style.setProperty("--toast-index", String(idx));
       root.style.setProperty("--toast-offset-y", `${idx * 78}px`);
+      root.setAttribute("data-toast-id", t.id);
       if (this.toastExpanded) root.setAttribute("data-expanded", "");
+      root.addEventListener("click", () => this.dismissToast(t.id));
 
       const content = document.createElement("div");
       content.className = "toast-content";
@@ -546,8 +581,11 @@ export class OverlayController {
       closeBtn.className = "agy-dialog-close";
       closeBtn.setAttribute("aria-label", "Dismiss notification");
       closeBtn.setAttribute("data-toast-dismiss", t.id);
-      closeBtn.textContent = "×";
-      closeBtn.addEventListener("click", () => this.dismissToast(t.id));
+      closeBtn.innerHTML = AGY_CLOSE_ICON_SVG;
+      closeBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        this.dismissToast(t.id);
+      });
       header.append(titleEl, closeBtn);
       content.append(header);
 
@@ -573,6 +611,7 @@ export class OverlayController {
       if (!target) return;
       clearTimeout(this.tooltipTimer);
       this.tooltipTimer = setTimeout(() => {
+        if (!target.isConnected) return;
         const text = target.getAttribute("data-tooltip-text");
         if (!text) return;
         const r = target.getBoundingClientRect();
@@ -580,8 +619,12 @@ export class OverlayController {
         tip.classList.remove("agy-overlay-hidden");
         const tw = tip.offsetWidth || 120;
         const th = tip.offsetHeight || 28;
-        tip.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - tw / 2, window.innerWidth - tw - 8))}px`;
-        tip.style.top = `${Math.max(8, r.top - th - 6)}px`;
+        const vw = typeof window !== "undefined" ? window.innerWidth : 1829;
+        const vh = typeof window !== "undefined" ? window.innerHeight : 983;
+        const left = Math.max(8, Math.min(r.left + r.width / 2 - tw / 2, vw - tw - 8));
+        const top = r.top - th - 6 >= 8 ? r.top - th - 6 : Math.min(r.bottom + 6, vh - th - 8);
+        tip.style.left = `${left}px`;
+        tip.style.top = `${top}px`;
       }, 300);
     }, true);
 
@@ -711,6 +754,10 @@ export function installGlobalDialogBridge(controller) {
         return Promise.resolve(false);
       }
       return new Promise((resolve) => {
+        const prevFocus =
+          typeof HTMLElement !== "undefined" && document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
         const existing = document.querySelector('[data-role="csg-confirm-modal-host"]');
         if (existing) existing.remove();
         const host = document.createElement("div");
@@ -735,7 +782,7 @@ export function installGlobalDialogBridge(controller) {
         closeBtn.type = "button";
         closeBtn.className = "agy-dialog-close";
         closeBtn.setAttribute("aria-label", "Close");
-        closeBtn.textContent = "x";
+        closeBtn.innerHTML = AGY_CLOSE_ICON_SVG;
         hdr.append(h2, closeBtn);
         const body = document.createElement("div");
         body.className = "agy-dialog-body";
@@ -759,6 +806,9 @@ export function installGlobalDialogBridge(controller) {
         const finish = (val) => {
           document.removeEventListener("keydown", onKey, true);
           host.remove();
+          if (prevFocus && prevFocus.isConnected) {
+            prevFocus.focus({ preventScroll: true });
+          }
           resolve(val);
         };
         const onKey = (ev) => {
@@ -766,6 +816,20 @@ export function installGlobalDialogBridge(controller) {
             ev.preventDefault();
             ev.stopPropagation();
             finish(false);
+            return;
+          }
+          if (ev.key === "Tab") {
+            const focusables = [closeBtn, cancelBtn, okBtn].filter((el) => !el.disabled);
+            if (focusables.length === 0) return;
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (ev.shiftKey && (document.activeElement === first || !dlg.contains(document.activeElement))) {
+              ev.preventDefault();
+              last.focus({ preventScroll: true });
+            } else if (!ev.shiftKey && (document.activeElement === last || !dlg.contains(document.activeElement))) {
+              ev.preventDefault();
+              first.focus({ preventScroll: true });
+            }
           }
         };
         backdrop.addEventListener("click", () => finish(false));

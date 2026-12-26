@@ -350,8 +350,8 @@ static void test_usage_schema_sync(void) {
 		"]}";
 	csg_account_store_t parsed_live;
 	csg_accounts_init(&parsed_live);
-	size_t n_live = csg_usage_parse_json(live_payload, &parsed_live, now);
-	CHECK(n_live == 2u);
+	int n_live = csg_usage_parse_json(live_payload, &parsed_live, now);
+	CHECK(n_live == 2);
 	const csg_account_t *lp = csg_accounts_select_for_ide(&parsed_live);
 	CHECK(lp != NULL && strcmp(lp->plan_tier, "Ultra") == 0);
 	const csg_model_quota_t *lq_cl = csg_account_find_quota((csg_account_t *)lp, "claude-sonnet");
@@ -364,13 +364,22 @@ static void test_usage_schema_sync(void) {
 		"\"models\":[{\"modelId\":\"gemini-helium\",\"displayName\":\"Gemini Helium\",\"remainingPct\":82.5,\"used\":7,\"limit\":40}]}}";
 	csg_account_store_t parsed_leg;
 	csg_accounts_init(&parsed_leg);
-	size_t n_leg = csg_usage_parse_json(legacy_payload, &parsed_leg, now);
-	CHECK(n_leg == 1u);
+	int n_leg = csg_usage_parse_json(legacy_payload, &parsed_leg, now);
+	CHECK(n_leg == 1);
 	const csg_account_t *lgp = csg_accounts_select_for_ide(&parsed_leg);
 	CHECK(lgp != NULL && strcmp(lgp->plan_tier, "Google AI Ultra") == 0);
 	const csg_model_quota_t *lgq = csg_account_find_quota((csg_account_t *)lgp, "gemini-helium");
 	CHECK(lgq != NULL && lgq->remaining_pct > 82.0 && lgq->remaining_pct < 83.0);
 	CHECK(lgq->used_requests == 7u && lgq->limit_requests == 40u);
+
+	/* 4. Valid empty quotas[] returns 0; malformed/out-of-range returns < 0 without mutating store */
+	csg_account_store_t parsed_empty;
+	csg_accounts_init(&parsed_empty);
+	CHECK(csg_usage_parse_json("{\"ok\":true,\"plan\":\"Pro\",\"quotas\":[]}", &parsed_empty, now) == 0);
+	CHECK(csg_usage_parse_json("{\"ok\":true,\"plan\":\"Evil\",\"quotas\":[{\"id\":\"m1\",\"remaining_pct\":12abc}]}", &parsed_live, now) < 0);
+	CHECK(csg_usage_parse_json("{\"ok\":true,\"plan\":\"Evil\",\"quotas\":[{\"id\":\"m1\",\"remaining_pct\":150}]}", &parsed_live, now) < 0);
+	CHECK(csg_usage_parse_json("not-json", &parsed_live, now) < 0);
+	CHECK(strcmp(csg_accounts_select_for_ide(&parsed_live)->plan_tier, "Ultra") == 0);
 }
 
 int main(void) {

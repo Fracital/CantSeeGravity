@@ -18,6 +18,15 @@ import {
 } from "./settings_data.js";
 import { applyThemeToDocument } from "./theme_presets.js";
 
+function escHtml(v) {
+  return String(v == null ? "" : v)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function svgIcon(name, size = 16, cls = "shrink-0") {
   const path = SETTINGS_ICONS[name] || SETTINGS_ICONS.general;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="${cls}">${path}</svg>`;
@@ -278,10 +287,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
         state.holywispEnvs = list;
         state.holywispEnvStatus = list.length ? `${list.length} environment(s) loaded` : "No active holyWisp environments";
       } else {
-        state.holywispEnvStatus = res.status === 401 ? "Sign in / trust device to manage holyWisp environments" : `Unavailable: ${res.error}`;
+        state.holywispEnvStatus = res.status === 401
+          ? "Connect to a trusted device to manage holyWisp environments."
+          : "No active holyWisp environments available right now.";
       }
-    } catch (err) {
-      state.holywispEnvStatus = `Error: ${err && err.message ? err.message : "request failed"}`;
+    } catch {
+      state.holywispEnvStatus = "Unable to reach holyWisp environments right now.";
     }
     if (state.open && state.activeTab === "environments") render();
   }
@@ -290,9 +301,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const envs = Array.isArray(state.holywispEnvs) ? state.holywispEnvs : [];
     const envRows = envs.length
       ? envs.map((e) => {
-          const name = String(e.name || e.id || e.slug || "env");
-          const st = String(e.status || e.state || "ready");
-          const url = String(e.url || "");
+          const name = escHtml(e.name || e.id || e.slug || "env");
+          const st = escHtml(e.status || e.state || "ready");
+          const url = escHtml(e.url || "");
           return `
             <div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
               <div class="min-w-0 flex-1 flex flex-col gap-0.5">
@@ -307,7 +318,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
             </div>`;
         }).join("")
       : `<div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
-           <div class="text-xs text-muted-foreground">${state.holywispEnvStatus || "Click Refresh to query /api/mcp/holywisp/ (hw_env_list)."}</div>
+           <div class="text-xs text-muted-foreground">${escHtml(state.holywispEnvStatus || "Click Refresh to query /api/mcp/holywisp/ (hw_env_list).")}</div>
          </div>`;
 
     return `
@@ -320,7 +331,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       <h3 style="font-size:14px;font-weight:500;margin:0 0 8px 0;">holyWisp Environments (MCP /api/mcp/holywisp/)</h3>
       <div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border" style="margin-bottom:20px;">
         <div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
-          <input type="text" placeholder="New environment name..." value="${state.holywispNewEnvName}" data-hw-env-input="1"
+          <input type="text" placeholder="New environment name..." value="${escHtml(state.holywispNewEnvName)}" data-hw-env-input="1"
             class="csg-select-pill" style="flex:1;min-width:0;cursor:text;" />
           <button type="button" class="csg-select-pill" style="background:var(--primary);color:var(--primary-foreground);border-color:var(--primary);" data-hw-env-action="hw_env_create">Create Environment</button>
         </div>
@@ -418,7 +429,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
     const pool = u.rotationPool;
     const stats = state.usageLiveStats;
     const circumference = 81.68140899333463;
-    const rowsHtml = (primary ? primary.models : [])
+    const renderQuotaRows = (list) => list
       .map((m) => {
         const pct = Math.max(0, Math.min(100, Number(m.remainingPct) || 0));
         const offset = (circumference * (1 - pct / 100)).toFixed(2);
@@ -426,8 +437,8 @@ export function mountSettingsModal(rootEl, opts = {}) {
         const barCol = quotaColor(pct);
         const emailText = primary ? primary.email : "tickletickets@outlook.com";
         const descText = pct >= 100
-          ? `Your quota is full, next refresh in ${m.resetIn}. ${emailText}: ${Math.round(pct)}%`
-          : `${Math.round(pct)}% remaining, next refresh in ${m.resetIn}. ${emailText}`;
+          ? `Your quota is full, resets in ${m.resetIn}. ${emailText}: ${Math.round(pct)}%`
+          : `${Math.round(pct)}% remaining, resets in ${m.resetIn}. ${emailText}`;
         return `
           <div class="py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
             <div class="min-w-0 flex-1 flex flex-col gap-0.5">
@@ -457,6 +468,25 @@ export function mountSettingsModal(rootEl, opts = {}) {
           </div>`;
       })
       .join("");
+
+    const allModels = primary && Array.isArray(primary.models) ? primary.models : [];
+    const geminiModels = allModels.filter((m) => /gemini|orchestrator/i.test(`${m.modelId} ${m.displayName}`));
+    const partnerModels = allModels.filter((m) => !/gemini|orchestrator/i.test(`${m.modelId} ${m.displayName}`));
+    const quotaSectionsHtml = (geminiModels.length > 0 && partnerModels.length > 0)
+      ? `
+        <div class="space-y-2">
+          <div class="flex flex-col gap-1"><div class="flex items-center justify-between"><div class="flex items-center gap-1.5"><h3 class="m-0 font-medium">Gemini Models</h3></div></div></div>
+          <div><div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">${renderQuotaRows(geminiModels)}</div></div>
+        </div>
+        <div class="space-y-2">
+          <div class="flex flex-col gap-1"><div class="flex items-center justify-between"><div class="flex items-center gap-1.5"><h3 class="m-0 font-medium">Claude and GPT models</h3></div></div></div>
+          <div><div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">${renderQuotaRows(partnerModels)}</div></div>
+        </div>`
+      : `
+        <div class="space-y-2">
+          <div class="flex flex-col gap-1"><div class="flex items-center justify-between"><div class="flex items-center gap-1.5"><h3 class="m-0 font-medium">Model Quota</h3></div></div></div>
+          <div><div class="csg-settings-card agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">${renderQuotaRows(allModels)}</div></div>
+        </div>`;
 
     const poolHtml = pool.accounts
       .map(
@@ -555,16 +585,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
         <div class="w-full">
           <div class="flex flex-col gap-4" data-role="models-quota-section">
-            <div class="space-y-2">
-              <div class="flex flex-col gap-1">
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center gap-1.5"><h3 class="m-0 font-medium">Model Quota</h3></div>
-                </div>
-              </div>
-              <div>
-                <div class="agy-card bg-transparent rounded-xl border border-border overflow-hidden divide-y divide-border">${rowsHtml}</div>
-              </div>
-            </div>
+            ${quotaSectionsHtml}
           </div>
         </div>
 
@@ -789,7 +810,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
     const shortcutSearch =
       pane.slug === "keyboard_shortcuts"
-        ? `<input type="text" aria-label="Search shortcuts" placeholder="Search shortcuts..." value="${state.shortcutQuery}"
+        ? `<input type="text" aria-label="Search shortcuts" placeholder="Search shortcuts..." value="${escHtml(state.shortcutQuery)}"
             data-shortcut-search="true" class="csg-select-pill" style="width:100%;height:30px;margin-bottom:18px;box-sizing:border-box;" />`
         : "";
 
@@ -873,13 +894,13 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
     const primary = state.usage.primary;
     return `
-      <aside id="csg-settings-sidebar" class="csg-settings-sidebar-col" data-role="settings-sidebar">
+      <aside id="csg-settings-sidebar" class="csg-settings-sidebar-col settings-sidebar" data-role="settings-sidebar">
         <div class="csg-settings-sidebar-scroll">
-          <div class="sticky top-0 bg-sidebar px-2 pt-3 pb-1" style="background:var(--sidebar);z-index:6;">
+          <div class="sticky top-0 px-2 pt-3 pb-1" style="background:color-mix(in srgb, var(--agy-theme-sidebar, var(--sidebar, #0a0a0c)) 68%, transparent);z-index:6;">
             <div class="agy-field relative flex items-center h-8 rounded-lg bg-sidebar-muted border border-border" style="height:30px;background:var(--sidebar-muted);border-color:var(--border);">
               ${svgIcon("search", 16, "absolute left-2 text-muted-foreground pointer-events-none")}
               <input type="text" id="csg-settings-search" data-csg-action="settings.search" role="combobox" aria-label="Search settings" data-role="settings-search-input"
-                placeholder="Search settings" value="${state.searchQuery}"
+                placeholder="Search settings" value="${escHtml(state.searchQuery)}"
                 class="w-full h-full !pl-7 pr-7 bg-transparent outline-none no-focus-ring text-sm text-foreground placeholder:text-placeholder"
                 style="padding-left:28px;font-size:13px;color:var(--foreground);" />
             </div>
@@ -1151,9 +1172,12 @@ export function mountSettingsModal(rootEl, opts = {}) {
 
     rootEl.querySelectorAll("[data-slider-key]").forEach((inp) => {
       inp.addEventListener("input", () => {
-        state[inp.dataset.sliderKey] = Number(inp.value);
+        const val = Number(inp.value);
+        state[inp.dataset.sliderKey] = val;
+        inp.style.background = `linear-gradient(to right, var(--primary) ${val}%, var(--sidebar-secondary) ${val}%)`;
+        const lbl = inp.nextElementSibling;
+        if (lbl) lbl.textContent = `${val}%`;
         emit(Number(inp.dataset.eventId), inp.value);
-        render();
       });
     });
 
@@ -1340,7 +1364,9 @@ export function mountSettingsModal(rootEl, opts = {}) {
     window.addEventListener("csg:open-settings", onOpenSettings);
   }
 
-  applyTheme(state.theme);
+  if (typeof document === "undefined" || document.documentElement.dataset.agyTheme !== state.theme) {
+    applyTheme(state.theme);
+  }
   applyLayoutPrefsToDocument();
   render();
   fetchLiveProjects();

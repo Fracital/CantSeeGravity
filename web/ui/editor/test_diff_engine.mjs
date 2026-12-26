@@ -99,5 +99,9 @@ assert.ok(rendererSrc.includes('function loadLiveFile('), 'missing loadLiveFile'
 assert.ok(rendererSrc.includes("'/api/diff'"), 'missing /api/diff endpoint');
 assert.ok(rendererSrc.includes("'/api/file?'"), 'missing /api/file endpoint');
 assert.ok(rendererSrc.includes('data-find-bar="true"'), 'missing Find bar');
+assert.ok(rendererSrc.includes("'file://' + uriPath + '#L' + lineNum"), 'missing line permalink copy');
+assert.ok(rendererSrc.includes('data-bc-path='), 'missing breadcrumb sibling filter');
+const cssSrc = fs.readFileSync(new URL('./editor_append.css', import.meta.url), 'utf8');
+assert.ok(cssSrc.includes('@media (max-width: 768px)'), 'missing mobile responsive diff media query');
 
-console.log('test_diff_engine.mjs PASS: myers=ok ignoreWhitespace=ok >4000lines=ok collapse+10=ok intraline=ok turnDiffPayload=ok tokenizer=ok anchors=30/30 route=/files liveApi=ok findBar=ok');
+console.log('test_diff_engine.mjs PASS: myers=ok ignoreWhitespace=ok >4000lines=ok collapse+10=ok intraline=ok turnDiffPayload=ok tokenizer=ok anchors=30/30 route=/files liveApi=ok findBar=ok permalink=ok breadcrumb=ok mobileCss=ok');

@@ -67,6 +67,7 @@
       .filter(Boolean);
     try {
       window.localStorage.setItem(ORDER_KEY, JSON.stringify(ordered));
+      window.localStorage.setItem("agy.tabStrip.manualOrder.v1", "1");
     } catch {}
     return ordered;
   }

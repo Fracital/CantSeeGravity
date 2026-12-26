@@ -1,6 +1,9 @@
 #include "csg_usage_ui.h"
 
 #include <ctype.h>
+#include <errno.h>
+#include <limits.h>
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -234,41 +237,62 @@ static bool extract_json_string_in_range(
     return false;
 }
 
-static bool extract_json_number_in_range(
+/* Returns: 1 = found valid number, 0 = key not present, -1 = key present but malformed */
+static int extract_json_number_strict(
     const char *start,
     const char *end,
     const char *key,
     double *out
 ) {
     if (!start || !end || !key || !out) {
-        return false;
+        return -1;
     }
     size_t klen = strlen(key);
-    for (const char *p = start; p + klen + 2 < end; p++) {
-        if (*p == '"' && strncmp(p + 1, key, klen) == 0 && p[1 + klen] == '"') {
-            const char *q = skip_ws(p + 2 + klen);
-            if (q >= end || *q != ':') {
-                continue;
+    bool in_str = false;
+    int depth = 0;
+    for (const char *p = start; p < end; p++) {
+        if (*p == '"' && (p == start || p[-1] != '\\')) {
+            if (!in_str && depth <= 1 && p + klen + 2 < end &&
+                strncmp(p + 1, key, klen) == 0 && p[1 + klen] == '"') {
+                const char *q = skip_ws(p + 2 + klen);
+                if (q < end && *q == ':') {
+                    q = skip_ws(q + 1);
+                    if (q >= end) {
+                        return -1;
+                    }
+                    const char *num_start = q;
+                    while (q < end && *q != ',' && *q != '}' && *q != ']' &&
+                           *q != ' ' && *q != '\t' && *q != '\r' && *q != '\n') {
+                        q++;
+                    }
+                    size_t n = (size_t)(q - num_start);
+                    if (n == 0 || n >= 48) {
+                        return -1;
+                    }
+                    /* Reject leading non-JSON-number characters (e.g. NaN, Infinity, +1, 0x) */
+                    if (!(isdigit((unsigned char)num_start[0]) || num_start[0] == '-')) {
+                        return -1;
+                    }
+                    char numbuf[48];
+                    memcpy(numbuf, num_start, n);
+                    numbuf[n] = '\0';
+                    errno = 0;
+                    char *endp = NULL;
+                    double v = strtod(numbuf, &endp);
+                    if (endp != numbuf + n || errno == ERANGE || !isfinite(v)) {
+                        return -1;
+                    }
+                    *out = v;
+                    return 1;
+                }
             }
-            q = skip_ws(q + 1);
-            if (q >= end) {
-                return false;
-            }
-            char numbuf[48];
-            size_t n = 0;
-            while (q < end && n + 1 < sizeof(numbuf) &&
-                   (isdigit((unsigned char)*q) || *q == '.' || *q == '-' || *q == '+' || *q == 'e' || *q == 'E')) {
-                numbuf[n++] = *q++;
-            }
-            if (n == 0) {
-                return false;
-            }
-            numbuf[n] = '\0';
-            *out = strtod(numbuf, NULL);
-            return true;
+            in_str = !in_str;
+        } else if (!in_str) {
+            if (*p == '{' || *p == '[') depth++;
+            else if (*p == '}' || *p == ']') depth--;
         }
     }
-    return false;
+    return 0;
 }
 
 static const char *find_array_for_key(const char *json, const char *key) {
@@ -290,49 +314,62 @@ static const char *find_array_for_key(const char *json, const char *key) {
     return NULL;
 }
 
-size_t csg_usage_parse_json(
+int csg_usage_parse_json(
     const char *json,
     csg_account_store_t *store,
     int64_t now_sec
 ) {
     if (!json || !store) {
-        return 0;
+        return -1;
+    }
+    const char *p0 = skip_ws(json);
+    if (*p0 != '{') {
+        return -1;
+    }
+    const char *jend = json + strlen(json);
+    const char *tail = jend;
+    while (tail > p0 && (tail[-1] == ' ' || tail[-1] == '\t' || tail[-1] == '\r' || tail[-1] == '\n')) {
+        tail--;
+    }
+    if (tail <= p0 || tail[-1] != '}') {
+        return -1;
     }
 
-    csg_account_t *primary = NULL;
+    /* Stage all mutations into a temporary account struct; commit only on full validation. */
+    csg_account_t *existing_primary = NULL;
     for (size_t i = 0; i < store->count; i++) {
         if (store->accounts[i].role == CSG_ROLE_PRIMARY) {
-            primary = &store->accounts[i];
+            existing_primary = &store->accounts[i];
             break;
         }
     }
-    if (!primary) {
-        char acct_email[CSG_ACCT_EMAIL_LEN] = "";
-        const char *jend = json + strlen(json);
-        if (!extract_json_string_in_range(json, jend, "account", acct_email, sizeof(acct_email))) {
-            extract_json_string_in_range(json, jend, "email", acct_email, sizeof(acct_email));
+
+    csg_account_t staged;
+    char new_acct_email[CSG_ACCT_EMAIL_LEN] = "";
+    if (existing_primary) {
+        staged = *existing_primary;
+    } else {
+        memset(&staged, 0, sizeof(staged));
+        if (!extract_json_string_in_range(json, jend, "account", new_acct_email, sizeof(new_acct_email))) {
+            extract_json_string_in_range(json, jend, "email", new_acct_email, sizeof(new_acct_email));
         }
-        int idx = -1;
-        if (!csg_accounts_add(store, "acct-usage-primary",
-                              acct_email[0] ? acct_email : "user@local",
-                              acct_email[0] ? acct_email : "Primary",
-                              "primary", "google", CSG_ROLE_PRIMARY, &idx) || idx < 0) {
-            return 0;
-        }
-        primary = &store->accounts[idx];
+        staged.role = CSG_ROLE_PRIMARY;
     }
 
-    const char *jend = json + strlen(json);
-    char plan_buf[sizeof(primary->plan_tier)] = "";
+    char plan_buf[sizeof(staged.plan_tier)] = "";
     if (extract_json_string_in_range(json, jend, "plan", plan_buf, sizeof(plan_buf)) ||
         extract_json_string_in_range(json, jend, "planTier", plan_buf, sizeof(plan_buf))) {
         if (plan_buf[0]) {
-            snprintf(primary->plan_tier, sizeof(primary->plan_tier), "%s", plan_buf);
+            snprintf(staged.plan_tier, sizeof(staged.plan_tier), "%s", plan_buf);
         }
     }
 
     double top_reset_in = 0.0;
-    bool has_top_reset = extract_json_number_in_range(json, jend, "reset_in_seconds", &top_reset_in);
+    int top_reset_rc = extract_json_number_strict(json, jend, "reset_in_seconds", &top_reset_in);
+    if (top_reset_rc < 0 || (top_reset_rc > 0 && (top_reset_in < 0.0 || top_reset_in > 315360000.0))) {
+        return -1;
+    }
+    bool has_top_reset = (top_reset_rc > 0);
 
     /* Prefer live /api/usage quotas[], fall back to legacy models[]. */
     const char *arr = find_array_for_key(json, "quotas");
@@ -340,23 +377,32 @@ size_t csg_usage_parse_json(
         arr = find_array_for_key(json, "models");
     }
     if (!arr || *arr != '[') {
-        return 0;
+        return -1;
     }
 
-    size_t parsed = 0;
+    int parsed = 0;
+    bool closed_array = false;
     const char *p = arr + 1;
-    while (*p && *p != ']') {
+    while (*p) {
         p = skip_ws(p);
+        if (*p == ']') {
+            closed_array = true;
+            break;
+        }
         if (*p == ',') {
+            if (parsed == 0) {
+                return -1;
+            }
             p++;
             continue;
         }
         if (*p != '{') {
-            break;
+            return -1;
         }
         const char *obj_start = p;
         int depth = 0;
         bool in_str = false;
+        bool closed_obj = false;
         while (*p) {
             if (*p == '"' && (p == obj_start || p[-1] != '\\')) {
                 in_str = !in_str;
@@ -367,11 +413,15 @@ size_t csg_usage_parse_json(
                     depth--;
                     if (depth == 0) {
                         p++;
+                        closed_obj = true;
                         break;
                     }
                 }
             }
             p++;
+        }
+        if (!closed_obj || in_str) {
+            return -1;
         }
         const char *obj_end = p;
 
@@ -384,32 +434,54 @@ size_t csg_usage_parse_json(
             extract_json_string_in_range(obj_start, obj_end, "displayName", label, sizeof(label));
         }
         if (!mid[0]) {
-            continue;
+            return -1;
         }
 
         double rem_pct = 100.0;
-        if (!extract_json_number_in_range(obj_start, obj_end, "remaining_pct", &rem_pct)) {
-            if (!extract_json_number_in_range(obj_start, obj_end, "remainingPct", &rem_pct)) {
-                double used_pct = 0.0;
-                if (extract_json_number_in_range(obj_start, obj_end, "used_pct", &used_pct)) {
-                    rem_pct = 100.0 - used_pct;
-                }
+        int rc_rem = extract_json_number_strict(obj_start, obj_end, "remaining_pct", &rem_pct);
+        if (rc_rem < 0) return -1;
+        if (rc_rem == 0) {
+            rc_rem = extract_json_number_strict(obj_start, obj_end, "remainingPct", &rem_pct);
+            if (rc_rem < 0) return -1;
+        }
+        if (rc_rem == 0) {
+            double used_pct = 0.0;
+            int rc_used = extract_json_number_strict(obj_start, obj_end, "used_pct", &used_pct);
+            if (rc_used < 0) return -1;
+            if (rc_used > 0) {
+                if (used_pct < 0.0 || used_pct > 100.0) return -1;
+                rem_pct = 100.0 - used_pct;
             }
         }
-        if (rem_pct < 0.0) rem_pct = 0.0;
-        if (rem_pct > 100.0) rem_pct = 100.0;
+        if (rem_pct < 0.0 || rem_pct > 100.0) {
+            return -1;
+        }
 
         double reset_in = has_top_reset ? top_reset_in : 0.0;
-        extract_json_number_in_range(obj_start, obj_end, "reset_in_seconds", &reset_in);
+        int rc_rst = extract_json_number_strict(obj_start, obj_end, "reset_in_seconds", &reset_in);
+        if (rc_rst < 0) return -1;
+        if (reset_in < 0.0 || reset_in > 315360000.0) {
+            return -1;
+        }
 
-        csg_model_quota_t *q = csg_account_find_quota(primary, mid);
-        if (!q && primary->quota_count < CSG_MAX_MODEL_QUOTAS) {
-            q = &primary->quotas[primary->quota_count++];
+        double used_req = 0.0, lim_req = 0.0;
+        int rc_ureq = extract_json_number_strict(obj_start, obj_end, "used", &used_req);
+        if (rc_ureq < 0 || (rc_ureq > 0 && (used_req < 0.0 || used_req > (double)UINT32_MAX))) {
+            return -1;
+        }
+        int rc_lreq = extract_json_number_strict(obj_start, obj_end, "limit", &lim_req);
+        if (rc_lreq < 0 || (rc_lreq > 0 && (lim_req < 0.0 || lim_req > (double)UINT32_MAX))) {
+            return -1;
+        }
+
+        csg_model_quota_t *q = csg_account_find_quota(&staged, mid);
+        if (!q) {
+            if (staged.quota_count >= CSG_MAX_MODEL_QUOTAS) {
+                return -1;
+            }
+            q = &staged.quotas[staged.quota_count++];
             memset(q, 0, sizeof(*q));
             snprintf(q->model_id, sizeof(q->model_id), "%s", mid);
-        }
-        if (!q) {
-            continue;
         }
         if (label[0]) {
             snprintf(q->display_name, sizeof(q->display_name), "%s", label);
@@ -418,14 +490,35 @@ size_t csg_usage_parse_json(
         if (reset_in > 0.0) {
             q->reset_epoch_sec = now_sec + (int64_t)reset_in;
         }
-        double used_req = 0.0, lim_req = 0.0;
-        if (extract_json_number_in_range(obj_start, obj_end, "used", &used_req) && used_req >= 0.0) {
+        if (rc_ureq > 0) {
             q->used_requests = (uint32_t)used_req;
         }
-        if (extract_json_number_in_range(obj_start, obj_end, "limit", &lim_req) && lim_req >= 0.0) {
+        if (rc_lreq > 0) {
             q->limit_requests = (uint32_t)lim_req;
         }
         parsed++;
+    }
+    if (!closed_array) {
+        return -1;
+    }
+
+    /* Full validation succeeded: commit staged state atomically into store. */
+    if (!existing_primary) {
+        int idx = -1;
+        if (!csg_accounts_add(store, "acct-usage-primary",
+                              new_acct_email[0] ? new_acct_email : "user@local",
+                              new_acct_email[0] ? new_acct_email : "Primary",
+                              "primary", "google", CSG_ROLE_PRIMARY, &idx) || idx < 0) {
+            return -1;
+        }
+        existing_primary = &store->accounts[idx];
+        if (staged.plan_tier[0]) {
+            snprintf(existing_primary->plan_tier, sizeof(existing_primary->plan_tier), "%s", staged.plan_tier);
+        }
+        existing_primary->quota_count = staged.quota_count;
+        memcpy(existing_primary->quotas, staged.quotas, sizeof(staged.quotas));
+    } else {
+        *existing_primary = staged;
     }
     return parsed;
 }

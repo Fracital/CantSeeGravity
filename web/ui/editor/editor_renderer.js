@@ -25,7 +25,7 @@
     close: 'M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z',
     folder: 'M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H362q14.46,0 27.81,5.62T413-758.92L471.92-700H787.69Q818-700 839-679t21,51.31v375.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-627.69q0-5.39-3.46-8.85T787.69-640H447.38l-76.54-76.54q-1.92-1.92-4.04-2.69T362.38-720H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,5.39 3.46,8.85t8.85,3.46ZM160-240q0,0 0-3.46t0-8.85V-707.69q0-5.39 0-8.85t0-3.46t0,0.77t0,2.69V-640q0,0 0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z',
     draft: 'M252.31-100Q222-100 201-121t-21-51.31V-787.69Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM540-620V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-620H540ZM240-800v180V-800v180v447.69q0,4.62 0,8.46t0,3.85t0-3.85t0-8.46V-787.69q0-4.62 0-8.46t0-3.85Z',
-    content_copy: 'M362.31-260Q332-260 311-281t-21-51.31V-787.69Q290-818 311-839t51.31-21H697.69Q728-860 749-839t21,51.31v455.38Q770-302 749-281t-51.31,21H362.31Zm0-60H697.69q4.62,0 8.46-3.85t3.85-8.46V-787.69q0-4.62-3.85-8.46T697.69-800H362.31q-4.62,0-8.46,3.85T350-787.69v455.38q0,4.62 3.85,8.46t8.46,3.85Zm-140,200Q192-120 171-141t-21-51.31V-677.69q0-12.77 8.62-21.38T180-707.69t21.38,8.62T210-677.69v485.38q0,4.62 3.85,8.46t8.46,3.85H587.69q12.77,0 21.38,8.62T617.69-150t-8.62,21.38T587.69-120H222.31ZM350-320q0,0 0-3.85t0-8.46V-787.69q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v455.38q0,4.62 3.85,8.46t0,3.85Z',
+    content_copy: 'M362.31-260Q332-260 311-281t-21-51.31V-787.69Q290-818 311-839t51.31-21H697.69Q728-860 749-839t21,51.31v455.38Q770-302 749-281t-51.31,21H362.31Zm0-60H697.69q4.62,0 8.46-3.85t3.85-8.46V-787.69q0-4.62-3.85-8.46T697.69-800H362.31q-4.62,0-8.46,3.85T350-787.69v455.38q0,4.62 3.85,8.46t8.46,3.85Zm-140,200Q192-120 171-141t-21-51.31V-677.69q0-12.77 8.62-21.38T180-707.69t21.38,8.62T210-677.69v485.38q0,4.62 3.85,8.46t8.46,3.85H587.69q12.77,0 21.38,8.62T617.69-150t-8.62,21.38T587.69-120H222.31ZM350-320q0,0 0-3.85t0-8.46V-787.69q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v455.38q0,4.62 0,8.46t0,3.85Z',
     check: 'M382-339.38L727.54-684.92q8.92-8.92 20.88-9.12t21.27,9.12T779-663.54t-9.31,21.38l-362.38,363Q396.46-268.31 382-268.31t-25.31-10.85l-167-167q-8.92-8.92-8.81-21.19t9.42-21.58t21.38-9.31t21.38,9.31L382-339.38Z',
     notes: 'M140-254.62v-60H580v60H140ZM140-450v-60H820v60H140Zm0-195.38v-60H820v60H140Z'
   };
@@ -93,17 +93,19 @@
   }
 
   /* Gutter cell verbatim from main.js @5620265 (Wdc) */
-  function renderGutterHtml(lineNumberWidth, lineNumber, side, gutterId, emitStripTestId) {
+  function renderGutterHtml(lineNumberWidth, lineNumber, side, gutterId, emitStripTestId, fileUri) {
     var strip = side
       ? '<span' + (emitStripTestId ? ' id="diff-gutter-strip" data-testid="diff-gutter-strip"' : ' data-gutter-strip="true"') +
         ' aria-hidden="true" class="csg-gutter-strip csg-gutter-strip--' + side + '"></span>'
       : '';
     var num = lineNumber != null ? '<span class="text-right">' + lineNumber + '</span>' : '';
     var idAttr = gutterId ? ' id="' + gutterId + '"' : '';
-    var actionAttr = side ? ' data-action="editor.diff.comment_line"' : '';
-    return '<span' + idAttr + actionAttr + ' data-gutter-diff="true"' +
+    var actionAttr = lineNumber != null ? ' data-action="editor.diff.comment_line"' : '';
+    var lineAttr = lineNumber != null ? ' data-line-num="' + lineNumber + '"' : '';
+    var uriAttr = fileUri ? ' data-file-uri="' + escHtml(fileUri) + '"' : '';
+    return '<span' + idAttr + actionAttr + lineAttr + uriAttr + ' data-gutter-diff="true"' +
       (side ? ' data-gutter-side="' + side + '"' : '') +
-      ' class="csg-gutter text-editorLineNumber-foreground" style="width:' + lineNumberWidth + '">' +
+      ' class="csg-gutter text-editorLineNumber-foreground" style="width:' + lineNumberWidth + ';cursor:' + (lineNumber != null ? 'pointer' : 'default') + '" title="' + (lineNumber != null ? 'Copy line permalink' : '') + '">' +
       num + strip + '</span>';
   }
 
@@ -249,6 +251,9 @@
 
   /* Render a standalone read-only code viewer with line numbers, breadcrumb, language chip & copy */
   function renderCodeViewerHtml(file, opts) {
+    if (!file) {
+      return '<div class="flex items-center justify-center p-6 text-sm text-muted-foreground select-none">No file selected</div>';
+    }
     var wordWrap = opts && opts.wordWrap !== undefined ? !!opts.wordWrap : false;
     var lines = String(file.modifiedContent || '').split('\n');
     var lw = Math.max(2, String(lines.length).length) + 'ch';
@@ -258,7 +263,7 @@
     var rowsHtml = '';
     for (var i = 0; i < lines.length; i++) {
       rowsHtml += '<div class="code-line">' +
-        renderGutterHtml(lw, i + 1, null, null) +
+        renderGutterHtml(lw, i + 1, null, null, false, file.uri) +
         '<div class="csg-line-cell">' + renderTokensHtml(lines[i], lang) + '</div></div>';
     }
 
@@ -459,7 +464,7 @@
       artifactUpdated: false,
       loadingChanges: false,
       treePaused: false,
-      theme: 'dark',
+      theme: (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList.contains('theme-light')) ? 'light' : 'dark',
       treeFilter: '',
       expandedDirs: { 'src': true, 'src/web': true, 'src/uikit/editor': true, 'web/ui/editor': true },
       collapsedFiles: {},
@@ -540,13 +545,14 @@
         }
       });
 
-      /* 3. Breadcrumb */
+      /* 3. Breadcrumb (clicking directory segments filters/opens sibling files in tree) */
       var activePath = state.activeTab === 'review' ? 'cantseegravity / TurnDiff / Review' : 'cantseegravity / ' + state.activeTab.replace(/\//g, ' / ');
       var segs = activePath.split(' / ');
       var bcHtml = '<nav aria-label="Breadcrumb" style="display:flex;align-items:center;gap:4px">' +
         segs.map(function (seg, idx) {
           var isLeaf = idx === segs.length - 1;
-          return '<button class="csg-breadcrumb-seg' + (isLeaf ? ' is-leaf' : '') + '" data-action="editor.breadcrumb.navigate">' + escHtml(seg) + '</button>' +
+          var segPrefix = idx === 0 ? '' : (state.activeTab === 'review' ? '' : segs.slice(1, idx + 1).join('/'));
+          return '<button class="csg-breadcrumb-seg' + (isLeaf ? ' is-leaf' : '') + '" data-action="editor.breadcrumb.navigate" data-bc-path="' + escHtml(segPrefix) + '" data-bc-idx="' + idx + '">' + escHtml(seg) + '</button>' +
             (isLeaf ? '' : '<span style="display:inline-flex;color:var(--muted-foreground)">' + svgGlyph('chevron_right', 14) + '</span>');
         }).join('') + '</nav>';
 
@@ -558,8 +564,8 @@
               '<span data-find-count="true" style="font-size:11px;color:var(--muted-foreground);font-family:var(--editor-font-family)">' + (state.findQuery ? (state.findMatchCount > 0 ? ((state.findMatchIndex + 1) + '/' + state.findMatchCount) : '0/0') : '') + '</span>' +
             '</div>' +
             '<div style="display:flex;align-items:center;gap:4px">' +
-              '<button class="csg-ed-toolbtn" data-action="editor.find.prev" aria-label="Previous match" title="Previous match">&#9650;</button>' +
-              '<button class="csg-ed-toolbtn" data-action="editor.find.next" aria-label="Next match" title="Next match">&#9660;</button>' +
+              '<button class="csg-ed-toolbtn" data-action="editor.find.prev" aria-label="Previous match" title="Previous match">' + svgGlyph('keyboard_arrow_up', 12) + '</button>' +
+              '<button class="csg-ed-toolbtn" data-action="editor.find.next" aria-label="Next match" title="Next match">' + svgGlyph('keyboard_arrow_down', 12) + '</button>' +
               '<button class="csg-ed-toolbtn" data-action="editor.find.close" aria-label="Close find" title="Close find">' + svgGlyph('close', 12) + '</button>' +
             '</div>' +
           '</div>'
@@ -568,16 +574,19 @@
       if (state.activeTab === 'review' || state.activeTab === 'files') {
         var expandAction = state.expandAll ? 'editor.diff.collapse_all' : 'editor.diff.expand_all';
         var modeLabel = state.diffViewMode === 'working-tree' ? 'All Changes' : 'Turn Diff';
+        var sourceLabel = state.diffViewMode === 'working-tree' ? '(Working Tree)' : '(Turn Diff)';
+        var modeOptLabel = state.diffViewMode === 'working-tree' ? 'Turn Diff' : 'Working Tree';
+        var modeOptDetail = state.diffViewMode === 'working-tree' ? 'Current turn edits' : 'Uncommitted edits';
         contentHtml = '<div id="csg-diff-toolbar" class="csg-diff-toolbar">' +
           '<div id="csg-diff-summary" style="display:flex;align-items:center;gap:8px;font-size:12px">' +
             '<span>' + diffs.length + ' files changed</span>' +
             '<span class="csg-stat-add">+' + totalAdd + '</span>' +
             '<span class="csg-stat-del">-' + totalDel + '</span>' +
-            '<span id="diff-source-label" data-testid="diff-source-label" class="text-sm text-muted-foreground shrink-0">(Working Tree)</span>' +
+            '<span id="diff-source-label" data-testid="diff-source-label" class="text-sm text-muted-foreground shrink-0">' + sourceLabel + '</span>' +
           '</div>' +
-          '<div id="csg-diff-controls" style="display:flex;align-items:center;gap:6px">' +
+          '<div id="csg-diff-controls" style="position:relative;display:flex;align-items:center;gap:6px">' +
             '<button id="diff-view-mode-trigger" data-testid="diff-view-mode-trigger" class="csg-ed-toolbtn" data-action="editor.diff.select_mode">' + modeLabel + ' ' + svgGlyph('keyboard_arrow_down', 12) + '</button>' +
-            '<div id="diff-view-mode-option" data-testid="diff-view-mode-option" data-mode="working-tree" data-action="editor.diff.select_mode" style="' + (state.diffModeMenuOpen ? '' : 'display:none') + '">Working Tree <span id="diff-view-mode-detail" data-testid="diff-view-mode-detail" class="text-muted-foreground truncate">Uncommitted edits</span></div>' +
+            '<div id="diff-view-mode-option" data-testid="diff-view-mode-option" class="csg-diff-mode-opt" data-mode="' + (state.diffViewMode === 'working-tree' ? 'turn-diff' : 'working-tree') + '" data-mode-pick="true" data-action="editor.diff.select_mode" style="' + (state.diffModeMenuOpen ? '' : 'display:none') + '">' + modeOptLabel + ' <span id="diff-view-mode-detail" data-testid="diff-view-mode-detail" class="text-muted-foreground truncate">' + modeOptDetail + '</span></div>' +
             '<div id="code-block-preview-toggle" data-testid="code-block-preview-toggle" style="display:none">' +
               '<button id="code-block-preview-button" data-testid="code-block-preview-button" data-action="editor.code.preview_toggle">Preview</button>' +
               '<button id="code-block-raw-button" data-testid="code-block-raw-button" data-action="editor.code.preview_toggle">Raw</button>' +
@@ -590,19 +599,21 @@
           '</div>' +
         '</div>' +
         findBarHtml +
-        '<div id="review-changes-loading" data-testid="review-changes-loading" style="' + (state.loadingChanges ? '' : 'display:none') + '">Loading changes...</div>' +
+        '<div id="review-changes-loading" data-testid="review-changes-loading" class="flex items-center justify-center h-full w-full bg-background text-sm text-muted-foreground" style="' + (state.loadingChanges ? '' : 'display:none') + '">Loading changes...</div>' +
         '<button id="review-plugin-source-caution" data-testid="review-plugin-source-caution" data-action="editor.review.plugin_source_caution" style="display:none">Review plugin source</button>' +
         '<div id="csg-diff-scroll" style="flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px">' +
-          diffs.map(function (fd, idx) {
-            return renderDiffCardHtml(fd, {
-              fileIndex: idx,
-              renderSideBySide: state.renderSideBySide,
-              wordWrap: state.wordWrap,
-              expandAll: state.expandAll,
-              collapsed: !!state.collapsedFiles[idx],
-              expansionState: state.expansionStates[idx] || {}
-            });
-          }).join('') +
+          (diffs.length === 0
+            ? '<div class="flex items-center justify-center p-6 text-sm text-muted-foreground select-none">No changes to review</div>'
+            : diffs.map(function (fd, idx) {
+                return renderDiffCardHtml(fd, {
+                  fileIndex: idx,
+                  renderSideBySide: state.renderSideBySide,
+                  wordWrap: state.wordWrap,
+                  expandAll: state.expandAll,
+                  collapsed: !!state.collapsedFiles[idx],
+                  expansionState: state.expansionStates[idx] || {}
+                });
+              }).join('')) +
           '<div id="artifact-view" data-testid="artifact-view" style="display:none">' +
             '<div id="artifact-editor-header" data-testid="artifact-editor-header"></div>' +
             '<div id="artifact-card" data-testid="artifact-card">' +
@@ -640,9 +651,9 @@
                 '<input id="file-tree-filter-input" data-testid="file-tree-filter-input" class="csg-file-tree-filter" data-action="editor.tree.filter" type="text" placeholder="Filter files..." value="' + escHtml(state.treeFilter) + '" />' +
                 '<button id="file-tree-filter-clear" data-testid="file-tree-filter-clear" data-action="editor.tree.clear_filter" style="' + (state.treeFilter.length > 0 ? '' : 'display:none') + '">Clear</button>' +
               '</div>' +
-              '<div id="file-tree-filter-error" data-testid="file-tree-filter-error" style="' + (filterErr ? '' : 'display:none') + '">' + escHtml(filterErr) + '</div>' +
-              '<div id="file-tree-filter-empty" data-testid="file-tree-filter-empty" role="status" style="' + (!filterErr && matchedCount === 0 ? '' : 'display:none') + '">No matching files</div>' +
-              '<div id="file-tree-paused-notice" data-testid="file-tree-paused-notice" style="' + (state.treePaused ? '' : 'display:none') + '">Workspace watcher paused</div>' +
+              '<div id="file-tree-filter-error" data-testid="file-tree-filter-error" role="status" class="px-2 pt-2 pb-0.5 text-xs text-muted-foreground" style="' + (filterErr ? '' : 'display:none') + '">' + escHtml(filterErr) + '</div>' +
+              '<div id="file-tree-filter-empty" data-testid="file-tree-filter-empty" role="status" class="px-2 pt-2 pb-0.5 text-sm text-muted-foreground" style="' + (!filterErr && matchedCount === 0 ? '' : 'display:none') + '">No matching files</div>' +
+              '<div id="file-tree-paused-notice" data-testid="file-tree-paused-notice" class="p-2 shrink-0 text-xs text-muted-foreground" style="' + (state.treePaused ? '' : 'display:none') + '">Workspace watcher paused</div>' +
               '<div style="flex:1 1 auto;overflow-y:auto;padding:6px">' + treeHtml + '</div>' +
             '</aside>' +
             '<div id="csg-editor-diff-body" class="csg-editor-pane">' +
@@ -653,12 +664,12 @@
         '</div>';
 
       /* Bind filter input */
-      var filterEl = container.querySelector('.csg-file-tree-filter');
+      var filterEl = container.querySelector('#file-tree-filter-input');
       if (filterEl) {
         filterEl.addEventListener('input', function (ev) {
           state.treeFilter = ev.target.value;
           render();
-          var nextFilter = container.querySelector('.csg-file-tree-filter');
+          var nextFilter = container.querySelector('#file-tree-filter-input');
           if (nextFilter) {
             nextFilter.focus();
             nextFilter.setSelectionRange(state.treeFilter.length, state.treeFilter.length);
@@ -734,11 +745,12 @@
         render();
         var fi = container.querySelector('[data-find-input="true"]');
         if (fi) { fi.focus(); fi.select(); }
-      } else if (ev.key === 'Escape' && state.findVisible) {
+      } else if (ev.key === 'Escape' && (state.findVisible || state.diffModeMenuOpen)) {
         ev.preventDefault();
         state.findVisible = false;
         state.findQuery = '';
         state.findMatchCount = 0;
+        state.diffModeMenuOpen = false;
         render();
       }
     }
@@ -827,7 +839,13 @@
       } else if (act === 'editor.tree.clear_filter') {
         state.treeFilter = '';
       } else if (act === 'editor.diff.select_mode') {
-        state.diffModeMenuOpen = !state.diffModeMenuOpen;
+        if (btn.getAttribute('data-mode-pick') === 'true') {
+          var nextMode = btn.getAttribute('data-mode');
+          if (nextMode) state.diffViewMode = nextMode;
+          state.diffModeMenuOpen = false;
+        } else {
+          state.diffModeMenuOpen = !state.diffModeMenuOpen;
+        }
       } else if (act === 'editor.code.preview_toggle') {
         state.codePreviewMode = state.codePreviewMode === 'raw' ? 'preview' : 'raw';
       } else if (act === 'editor.artifact.review_toggle') {
@@ -835,7 +853,39 @@
       } else if (act === 'editor.artifact.review_submit') {
         state.artifactReviewOpen = false;
         state.artifactUpdated = true;
-      } else if (act === 'editor.review.plugin_source_caution' || act === 'editor.breadcrumb.navigate' || act === 'editor.diff.comment_line') {
+      } else if (act === 'editor.breadcrumb.navigate') {
+        var bcPath = btn.getAttribute('data-bc-path') || '';
+        var bcIdx = Number(btn.getAttribute('data-bc-idx') || 0);
+        if (bcIdx === 0) {
+          state.treeFilter = '';
+          state.activeTab = 'review';
+        } else if (bcPath) {
+          var exactFile = diffs.find(function (f) { return f.uri === bcPath; });
+          if (exactFile) {
+            if (state.openTabs.indexOf(bcPath) === -1) state.openTabs.push(bcPath);
+            state.activeTab = bcPath;
+          } else {
+            state.treeFilter = bcPath;
+            state.expandedDirs[bcPath] = true;
+          }
+        }
+      } else if (act === 'editor.diff.comment_line') {
+        var lineNum = btn.getAttribute('data-line-num') || (btn.textContent || '').trim();
+        var cardEl = btn.closest('[data-file-uri]');
+        var uriPath = btn.getAttribute('data-file-uri') || (cardEl ? cardEl.getAttribute('data-file-uri') : '') || (state.activeTab !== 'review' ? state.activeTab : '');
+        if (uriPath && lineNum) {
+          var permalink = 'file://' + uriPath + '#L' + lineNum;
+          if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(permalink).catch(function () {});
+          }
+          if (root.csgToast && typeof root.csgToast === 'function') {
+            root.csgToast('Copied ' + permalink);
+          } else if (root.csgToast && typeof root.csgToast.show === 'function') {
+            root.csgToast.show('Copied ' + permalink);
+          }
+        }
+        return;
+      } else if (act === 'editor.review.plugin_source_caution') {
         return;
       }
       render();

@@ -13,7 +13,7 @@
  * Zero fabricated diffs, plain ASCII only, zero npm packages.
  */
 
-const SVG_CLOSE = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"></path></svg>';
+const SVG_CLOSE = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg>';
 const SVG_FILE = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 opacity-70"><path d="M252.31-100Q222-100 201-121t-21-51.31V-787.69Q180-818 201-839t51.31-21H570L780-650v477.69Q780-142 759-121t-51.31,21H252.31ZM540-620V-800H252.31q-4.62,0-8.46,3.85T240-787.69v615.38q0,4.62 3.85,8.46t8.46,3.85H707.69q4.62,0 8.46-3.85t3.85-8.46V-620H540Z"></path></svg>';
 
 function escapeHtml(s) {
@@ -160,7 +160,7 @@ export function renderReviewChangesHtml({ loading = false, error = "", diff = nu
     "</div>" +
     '<div class="flex flex-1 min-h-0 w-full overflow-hidden">' +
     `<div data-review-main-scroll="true" tabindex="-1" class="h-full overflow-y-auto outline-none flex-1 min-w-0 bg-background p-3">${mainCards}</div>` +
-    '<aside class="w-72 shrink-0 border-l border-border flex flex-col gap-3 overflow-y-auto h-full bg-background py-2">' +
+    '<aside class="w-72 max-w-[40%] shrink-0 border-l border-border flex flex-col gap-3 overflow-y-auto h-full bg-background py-2">' +
     '<div data-testid="review-changes-section-agentEdits" class="w-full flex flex-col gap-2">' +
     '<div class="flex w-full items-center justify-between gap-1.5 select-none pl-4 pr-3">' +
     '<div class="flex items-center gap-1.5 min-w-0">' +
@@ -272,6 +272,7 @@ export function openReviewDiffView(options = {}) {
     if (state.activeFile) qs.set("file", state.activeFile);
     fetch(`${remoteBase}/api/diff?${qs.toString()}`, { credentials: "include" })
       .then((r) => {
+        if (r.status === 404) return { file_count: 0, total_additions: 0, total_deletions: 0, files: [] };
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
       })

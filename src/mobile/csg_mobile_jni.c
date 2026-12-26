@@ -108,12 +108,26 @@ Java_com_cantseegravity_mobile_MobileBridge_nativeDispatchAction(
 JNIEXPORT jstring JNICALL
 Java_com_cantseegravity_mobile_MobileBridge_nativeSnapshotJson(JNIEnv *env, jclass clazz) {
     (void)clazz;
-    char buf[8192];
     if (!g_mobile_initialized) {
         return (*env)->NewStringUTF(env, "{}");
     }
-    (void)csg_mobile_snapshot_json(&g_mobile_app, buf, sizeof(buf));
-    return (*env)->NewStringUTF(env, buf);
+    char stack_buf[8192];
+    size_t required = 0u;
+    size_t written = csg_mobile_snapshot_json_ex(&g_mobile_app, stack_buf, sizeof(stack_buf), &required);
+    if (written > 0u) {
+        return (*env)->NewStringUTF(env, stack_buf);
+    }
+    if (required == 0u || required > (1024u * 1024u)) {
+        return (*env)->NewStringUTF(env, "{\"error\":\"snapshot_too_large\"}");
+    }
+    char *dyn_buf = (char *)malloc(required);
+    if (!dyn_buf) {
+        return (*env)->NewStringUTF(env, "{\"error\":\"oom\"}");
+    }
+    written = csg_mobile_snapshot_json_ex(&g_mobile_app, dyn_buf, required, NULL);
+    jstring out = (*env)->NewStringUTF(env, written > 0u ? dyn_buf : "{\"error\":\"snapshot_failed\"}");
+    free(dyn_buf);
+    return out;
 }
 
 static jbyteArray build_channel_binding_jni(JNIEnv *env, jbyteArray j_input) {

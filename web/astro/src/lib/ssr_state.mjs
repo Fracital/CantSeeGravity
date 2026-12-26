@@ -313,15 +313,47 @@ function isLilXanTab(p) {
   return String(p.title || "").trim().toLowerCase() === "lil xan";
 }
 
-function sortPinnedWithLilXanFirst(pinned) {
+function parseTimestampMs(raw) {
+  if (!raw) return 0;
+  if (typeof raw === "number") {
+    if (!Number.isFinite(raw) || raw <= 0) return 0;
+    return raw < 1e12 ? raw * 1000 : raw;
+  }
+  const num = Number(raw);
+  if (Number.isFinite(num) && num > 1e8) {
+    return num < 1e12 ? num * 1000 : num;
+  }
+  const parsed = Date.parse(String(raw));
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function pinnedRecencyMs(p) {
+  if (!p) return 0;
+  return (
+    parseTimestampMs(p.updated_at) ||
+    parseTimestampMs(p.last_modified_time) ||
+    parseTimestampMs(p.last_user_view_time) ||
+    parseTimestampMs(p.updatedAt) ||
+    parseTimestampMs(p.lastModifiedTime) ||
+    parseTimestampMs(p.lastUserViewTime) ||
+    parseTimestampMs(p.created_at) ||
+    parseTimestampMs(p.createdTime) ||
+    0
+  );
+}
+
+export function sortPinnedWithLilXanFirst(pinned) {
   if (!Array.isArray(pinned) || pinned.length <= 1) return Array.isArray(pinned) ? pinned : [];
   const head = [];
   const rest = [];
-  for (const p of pinned) {
+  for (let i = 0; i < pinned.length; i++) {
+    const p = pinned[i];
     if (isLilXanTab(p)) head.push(p);
-    else rest.push(p);
+    else rest.push({ p, ts: pinnedRecencyMs(p), idx: i });
   }
-  return head.length ? [...head, ...rest] : pinned;
+  rest.sort((a, b) => (b.ts - a.ts) || (a.idx - b.idx));
+  const sortedRest = rest.map((r) => r.p);
+  return head.length ? [...head, ...sortedRest] : sortedRest;
 }
 
 export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0.1:3000", opts = {}) {
@@ -485,21 +517,212 @@ export function renderConversationsHtml(conversations, activeConvId = "") {
     .join("");
 }
 
+function sanitizeSsrHref(rawUrl) {
+  const u = String(rawUrl || "").trim();
+  if (!u) return "";
+  if (/^(https?:|file:|sidecar:|conversation:)\/\//i.test(u) || u.startsWith("/")) {
+    return escapeHtml(u);
+  }
+  return "";
+}
+
+function renderSsrInlineMarkdown(raw) {
+  let out = escapeHtml(String(raw || ""));
+  const codeSlots = [];
+  /* Protect backtick inline code spans first so bold/italic/links never corrupt code */
+  out = out.replace(/(`+)([^`]+?)\1/g, (_, _ticks, inner) => {
+    const idx = codeSlots.length;
+    codeSlots.push(`<code class="csg-inline-code">${inner.trim()}</code>`);
+    return `\x00CODE${idx}\x00`;
+  });
+  /* Stickers [sticker:N] */
+  out = out.replace(/\[sticker:(\d{1,2})\]/g, (_, numStr) => {
+    const n = Number(numStr);
+    if (!Number.isInteger(n) || n < 0 || n > 99) return "";
+    const fileName = `file_${4486135 + n}.gif`;
+    return (
+      `<span class="csg-sticker-card" data-sticker-index="${n}">` +
+      `<img class="csg-sticker-img" src="/api/stickers/${fileName}" alt="Sticker ${n}" loading="lazy" />` +
+      `</span>`
+    );
+  });
+  /* Markdown links [label](url) */
+  out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, rawHref) => {
+    const decodedHref = rawHref.replace(/&amp;/g, "&");
+    const safeHref = sanitizeSsrHref(decodedHref);
+    if (!safeHref) return label;
+    if (/^sidecar:\/\//i.test(decodedHref)) {
+      return `<a class="csg-sidecar-link" href="${safeHref}" data-sidecar-url="${safeHref}">${label}</a>`;
+    }
+    if (/^file:\/\//i.test(decodedHref)) {
+      return `<a class="csg-file-link" href="${safeHref}" data-file-url="${safeHref}">${label}</a>`;
+    }
+    if (/^conversation:\/\//i.test(decodedHref)) {
+      return `<a class="csg-conv-link" href="${safeHref}" data-conv-url="${safeHref}">${label}</a>`;
+    }
+    return `<a class="csg-md-link" href="${safeHref}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+  });
+  /* Bold + italic, bold, italic, strikethrough */
+  out = out.replace(/\*\*\*([^*]+?)\*\*\*/g, "<strong><em>$1</em></strong>");
+  out = out.replace(/\*\*([^*]+?)\*\*/g, "<strong>$1</strong>");
+  out = out.replace(/~~([^~]+?)~~/g, "<del>$1</del>");
+  out = out.replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\*)/g, "$1<em>$2</em>");
+  /* Restore inline code spans */
+  out = out.replace(/\x00CODE(\d+)\x00/g, (_, idx) => codeSlots[Number(idx)] || "");
+  return out;
+}
+
+export function renderSsrMarkdown(rawText) {
+  let src = String(rawText || "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/<!--\s*GOAL_COMPLETE\s*-->/gi, "")
+    .trim();
+  if (!src) return "";
+
+  const lines = src.split("\n");
+  const blocks = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    /* Blank line */
+    if (!line.trim()) {
+      i++;
+      continue;
+    }
+
+    /* Fenced code block */
+    const fenceM = line.match(/^\s*```([a-zA-Z0-9_+-]*)\s*$/);
+    if (fenceM) {
+      const lang = escapeHtml(fenceM[1] || "text");
+      const codeLines = [];
+      i++;
+      while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) {
+        codeLines.push(lines[i]);
+        i++;
+      }
+      if (i < lines.length) i++;
+      blocks.push(
+        `<div class="csg-codeblock">` +
+        `<div class="csg-codeblock-header"><span class="csg-codeblock-lang">${lang}</span></div>` +
+        `<pre class="csg-codeblock-pre"><code>${escapeHtml(codeLines.join("\n"))}</code></pre>` +
+        `</div>`
+      );
+      continue;
+    }
+
+    /* Heading */
+    const headM = line.match(/^\s*(#{1,6})\s+(.+?)\s*#*$/);
+    if (headM) {
+      const lvl = headM[1].length;
+      blocks.push(`<h${lvl} class="csg-md-h${lvl}">${renderSsrInlineMarkdown(headM[2])}</h${lvl}>`);
+      i++;
+      continue;
+    }
+
+    /* Horizontal rule */
+    if (/^\s*(?:---+|\*\*\*+|___+)\s*$/.test(line)) {
+      blocks.push('<hr class="csg-md-hr" />');
+      i++;
+      continue;
+    }
+
+    /* Table */
+    if (
+      line.includes("|") &&
+      i + 1 < lines.length &&
+      /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(lines[i + 1])
+    ) {
+      const splitRow = (r) =>
+        r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+      const headers = splitRow(line);
+      i += 2;
+      const bodyRows = [];
+      while (i < lines.length && lines[i].includes("|") && lines[i].trim()) {
+        bodyRows.push(splitRow(lines[i]));
+        i++;
+      }
+      const thead = `<thead><tr>${headers.map((h) => `<th>${renderSsrInlineMarkdown(h)}</th>`).join("")}</tr></thead>`;
+      const tbody = `<tbody>${bodyRows.map((r) => `<tr>${r.map((c) => `<td>${renderSsrInlineMarkdown(c)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+      blocks.push(`<div class="csg-md-table-wrap"><table class="csg-md-table">${thead}${tbody}</table></div>`);
+      continue;
+    }
+
+    /* Blockquote */
+    if (/^\s*>\s?/.test(line)) {
+      const qLines = [];
+      while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+        qLines.push(lines[i].replace(/^\s*>\s?/, ""));
+        i++;
+      }
+      blocks.push(`<blockquote class="csg-md-quote">${renderSsrInlineMarkdown(qLines.join("\n")).replace(/\n/g, "<br />")}</blockquote>`);
+      continue;
+    }
+
+    /* Unordered list */
+    if (/^\s*[-*+]\s+/.test(line)) {
+      const items = [];
+      while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+        items.push(`<li>${renderSsrInlineMarkdown(lines[i].replace(/^\s*[-*+]\s+/, ""))}</li>`);
+        i++;
+      }
+      blocks.push(`<ul class="csg-md-ul">${items.join("")}</ul>`);
+      continue;
+    }
+
+    /* Ordered list */
+    if (/^\s*\d+\.\s+/.test(line)) {
+      const items = [];
+      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+        items.push(`<li>${renderSsrInlineMarkdown(lines[i].replace(/^\s*\d+\.\s+/, ""))}</li>`);
+        i++;
+      }
+      blocks.push(`<ol class="csg-md-ol">${items.join("")}</ol>`);
+      continue;
+    }
+
+    /* Paragraph */
+    const pLines = [];
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !/^\s*```/.test(lines[i]) &&
+      !/^\s*#{1,6}\s+/.test(lines[i]) &&
+      !/^\s*(?:---+|\*\*\*+|___+)\s*$/.test(lines[i]) &&
+      !/^\s*>\s?/.test(lines[i]) &&
+      !/^\s*[-*+]\s+/.test(lines[i]) &&
+      !/^\s*\d+\.\s+/.test(lines[i])
+    ) {
+      pLines.push(lines[i]);
+      i++;
+    }
+    blocks.push(`<p>${renderSsrInlineMarkdown(pLines.join("\n")).replace(/\n/g, "<br />")}</p>`);
+  }
+
+  return blocks.join("");
+}
+
 export function renderActiveChatHtml(activeChat) {
   if (!activeChat || !Array.isArray(activeChat.turns) || activeChat.turns.length === 0) return "";
   const items = activeChat.turns
     .map((t) => {
-      const text = escapeHtml(t.text || "");
-      if (!text) return "";
+      const raw = String(t.text || "").replace(/<!--\s*GOAL_COMPLETE\s*-->/gi, "").trim();
+      if (!raw) return "";
       if (t.role === "user") {
+        const userHtml = renderSsrInlineMarkdown(raw).replace(/\n/g, "<br />");
         return (
           `<div class="flex flex-col items-end gap-1.5 w-full py-2" data-testid="user-message" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
-          `<div class="rounded-xl px-3 py-2 bg-card border border-border text-sm text-foreground max-w-[85%] whitespace-pre-wrap" data-testid="user-message-bubble">${text}</div>` +
+          `<div class="rounded-xl px-3 py-2 bg-card border border-border text-sm text-foreground max-w-[85%] whitespace-pre-wrap" data-testid="user-message-bubble">${userHtml}</div>` +
           `</div>`
         );
       }
+      const mdHtml = renderSsrMarkdown(raw);
+      if (!mdHtml) return "";
       return (
-        `<div class="flex flex-col gap-1 px-2 py-1 w-full text-left text-sm text-foreground whitespace-pre-wrap" data-testid="agent-response" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">${text}</div>`
+        `<div class="flex flex-col gap-1 px-2 py-1 w-full text-left text-sm text-foreground" data-testid="agent-response" data-step-index="${Number(t.step_index) || 0}" data-ssr="1">` +
+        `<div class="prose markdown csg-msg-body">${mdHtml}</div>` +
+        `</div>`
       );
     })
     .filter(Boolean)
@@ -556,11 +779,19 @@ export function injectSsrIntoShellHtml(state) {
       modelsList.find((m) => m && /orchestrator|neon/i.test(String(m.label || m.name || m.id || ""))) ||
       modelsList[0] ||
       null;
-    const modelPrimary = escapeHtml(
-      String(activeModel?.group || activeModel?.family || (activeModel?.name ? "Orchestrator" : "") || "Orchestrator")
-    );
+    const rawModelLabel = String(
+      activeModel?.label || activeModel?.display_name || activeModel?.name || "Orchestrator"
+    )
+      .replace(/^(?:antigravity|gemini|claude|openai|minimax|deepseek|grok)\s+/i, "")
+      .trim();
+    const isOrchestrator = !rawModelLabel || /orchestrator/i.test(rawModelLabel);
+    const modelPrimary = escapeHtml(isOrchestrator ? "Orchestrator" : rawModelLabel);
     const modelSub = escapeHtml(
-      String(activeModel?.label || activeModel?.display_name || activeModel?.name || "Gemini Neon Medium")
+      isOrchestrator
+        ? String(activeModel?.sublabel || activeModel?.subtitle || "Gemini Neon Medium")
+            .replace(/^(?:antigravity)\s+/i, "")
+            .trim()
+        : ""
     );
     html = html.replace(
       /(<span data-testid="model-selector-trigger-label"[^>]*>)[^<]*(<\/span>\s*<span class="opacity-70">)[^<]*(<\/span>)/,
@@ -602,7 +833,7 @@ export function injectSsrIntoShellHtml(state) {
       .replace(/Darcy Reed Ultra Footer/g, "Account Footer")
       .replace(/>Darcy Reed</g, ">Sign in<")
       .replace(/>&middot; Ultra</g, ">Guest<")
-      .replace(/<img[^>]*darcy-avatar[^>]*>/gi, '<span class="agy-sidebar-profile-avatar h-full w-full flex items-center justify-center text-[11px] font-medium text-muted-foreground">?</span>')
+      .replace(/<img[^>]*darcy-avatar[^>]*>/gi, '<span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;line-height:1;font-size:12px;font-weight:500;">?</span>')
       .replace(/SSH: devbox/g, "Connect Remote")
       .replace(/\s*data-active-account="acct-primary"/g, "")
       .replace(/(<span id="csg-workspace-label"[^>]*>)cantseegravity(<\/span>)/g, "$1No Project$2");

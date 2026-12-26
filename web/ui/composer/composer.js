@@ -867,17 +867,19 @@ const AGY_BTN_SECONDARY_XS =
 
 /* Verbatim T_b + R_b slash/mention popover presets from parity/reverse/bundles/main.js:4853500-4858300 */
 const AGY_TYPEAHEAD_MENU_CLASS =
-  "absolute left-0 w-full bottom-full mb-2 bg-card border border-border rounded-xl shadow-lg z-30 overflow-hidden";
-const AGY_TYPEAHEAD_SCROLL_CLASS = "max-h-[200px] overflow-y-auto w-full py-1";
-const AGY_TYPEAHEAD_ROW_BASE = "flex w-full px-2 py-1 items-center gap-2 cursor-pointer text-foreground";
+  "bg-card border border-border rounded-xl shadow-lg overflow-hidden";
+const AGY_TYPEAHEAD_SCROLL_CLASS = "max-h-[240px] overflow-y-auto w-full py-1";
+const AGY_TYPEAHEAD_ROW_BASE = "flex w-full px-2.5 py-1.5 items-center gap-2 cursor-pointer text-foreground rounded-md";
+/* Verbatim Material Symbols paths (no <> brackets for slash commands; uses code_blocks/sparkle/file/folder/chat) */
 const AGY_TYPEAHEAD_ICON_PATHS = Object.freeze({
-  slash: "M320-240 80-480l240-240 57 57-184 184 183 183-56 56Zm320 0-57-57 184-184-183-183 56-56 240 240-240 240Z",
+  slash: "M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-480H160v480Zm120-80h80v-160h-80v160Zm160 0h240v-80H440v80Zm0-160h240v-80H440v80Zm-160 0h80v-80h-80v80Z",
   file: "M240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z",
-  project: "M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640v400q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H447l-80-80H160v480Z",
+  project: "M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H362q14.46,0 27.81,5.62T413-758.92L471.92-700H787.69Q818-700 839-679t21,51.31v375.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-627.69q0-5.39-3.46-8.85T787.69-640H447.38l-76.54-76.54q-1.92-1.92-4.04-2.69T362.38-720H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,5.39 3.46,8.85t8.85,3.46Z",
   conversation: "M240-400h480v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM880-80 720-240H160q-33 0-56.5-23.5T80-320v-480q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v720Z",
   skill: "M480-80 120-280v-400l360-200 360 200v400L480-80Zm0-92 260-144v-288L480-748 220-604v288l260 144Z",
   agent: "M480-480q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47ZM160-160v-112q0-34 17.5-62.5T224-378q62-31 126-46.5T480-440q66 0 130 15.5T736-378q29 15 46.5 43.5T800-272v112H160Z",
-  mcp: "M480-120q-150 0-255-105T120-480q0-150 105-255t255-105q150 0 255 105t105 255q0 150-105 255T480-120Zm0-80q116 0 198-82t82-198q0-116-82-198t-198-82q-116 0-198 82t-82 198q0 116 82 198t198 82Z"
+  mcp: "M480-120q-150 0-255-105T120-480q0-150 105-255t255-105q150 0 255 105t105 255q0 150-105 255T480-120Zm0-80q116 0 198-82t82-198q0-116-82-198t-198-82q-116 0-198 82t-82 198q0 116 82 198t198 82Z",
+  error: "M480-280q17 0 28.5-11.5T520-320q0-17-11.5-28.5T480-360q-17 0-28.5 11.5T440-320q0 17 11.5 28.5T480-280Zm-40-160h80v-240h-80v240Zm40 360q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Z"
 });
 
 function createTypeaheadIconSvg(kind) {
@@ -958,11 +960,13 @@ export class CsgComposerPalette {
     if (!this.hostEl || this._mounted) return this;
     this._mounted = true;
 
-    const cs = getComputedStyle(this.hostEl);
-    if (cs.position === "static") this.hostEl.style.position = "relative";
+    const outerComposer = this.hostEl.closest(".surface-composer") || this.hostEl;
+    const cs = getComputedStyle(outerComposer);
+    if (cs.position === "static") outerComposer.style.position = "relative";
 
+    /* Verbatim Antigravity error card mounted OUTSIDE #agent-input-box so snow overlay is never disturbed */
     this.errorEl = document.createElement("div");
-    this.errorEl.className = "flex items-center justify-between gap-2 p-2.5 pl-3 rounded-2xl border border-border bg-card shadow-md mb-2 text-sm text-foreground";
+    this.errorEl.className = "rounded-lg border border-error/20 bg-error/10 p-3 text-sm text-error flex items-center justify-between gap-2 mb-2";
     this.errorEl.setAttribute("role", "alert");
     this.errorEl.hidden = true;
 
@@ -973,16 +977,26 @@ export class CsgComposerPalette {
     this.queuedEl.setAttribute("aria-label", COMPOSER_ERROR_STRINGS.queuedMessagesRegion);
     this.queuedEl.hidden = true;
 
-    /* Verbatim T_b slash & @ mention popover container (parity/reverse/bundles/main.js:4857677) */
+    /* Verbatim T_b slash & @ mention popover anchored strictly ABOVE outer composer (above snow ridge) */
     this.popoverEl = document.createElement("div");
     this.popoverEl.className = AGY_TYPEAHEAD_MENU_CLASS;
     this.popoverEl.setAttribute("role", "listbox");
     this.popoverEl.setAttribute("data-mention-menu", "");
+    this.popoverEl.style.position = "absolute";
+    this.popoverEl.style.bottom = "calc(100% + 8px)";
+    this.popoverEl.style.left = "0";
+    this.popoverEl.style.right = "0";
+    this.popoverEl.style.zIndex = "60";
+    this.popoverEl.style.borderRadius = "12px";
+    this.popoverEl.style.border = "1px solid rgba(255, 255, 255, 0.10)";
+    this.popoverEl.style.background = "color-mix(in srgb, var(--agy-theme-bg, var(--card, #131317)) 86%, transparent)";
+    this.popoverEl.style.backdropFilter = "blur(20px) saturate(1.4)";
+    this.popoverEl.style.webkitBackdropFilter = "blur(20px) saturate(1.4)";
     this.popoverEl.hidden = true;
 
-    this.hostEl.parentElement?.insertBefore(this.errorEl, this.hostEl);
-    this.hostEl.parentElement?.insertBefore(this.queuedEl, this.hostEl);
-    this.hostEl.appendChild(this.popoverEl);
+    outerComposer.parentElement?.insertBefore(this.errorEl, outerComposer);
+    outerComposer.parentElement?.insertBefore(this.queuedEl, outerComposer);
+    outerComposer.appendChild(this.popoverEl);
 
     this.inputEl.addEventListener("input", () => {
       this.historyIndex = -1;
@@ -1087,20 +1101,36 @@ export class CsgComposerPalette {
     window.dispatchEvent(new CustomEvent("csg:composer:attachments-changed", { detail: { attachments: this.attachments.slice() } }));
     try {
       const buf = await file.arrayBuffer();
-      let bin = "";
       const bytes = new Uint8Array(buf);
-      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      const res = await fetch(`${this.apiBase}/api/attachments/upload`, {
+      const chunks = [];
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        chunks.push(String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize)));
+      }
+      const payloadJson = JSON.stringify({
+        conversation_id: conversationId,
+        filename: entry.name,
+        mime: entry.mime,
+        data_base64: btoa(chunks.join(""))
+      });
+      const headers = {
+        "Content-Type": "application/json",
+        "X-CSG-CSRF": "1"
+      };
+      let res = await fetch(`${this.apiBase}/api/attachments/upload`, {
         method: "POST",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          conversation_id: conversationId,
-          filename: entry.name,
-          mime: entry.mime,
-          data_base64: btoa(bin)
-        })
+        headers,
+        body: payloadJson
       });
+      if (res.status === 404) {
+        res = await fetch(`${this.apiBase}/api/upload`, {
+          method: "POST",
+          credentials: "include",
+          headers,
+          body: payloadJson
+        });
+      }
       if (!res.ok) {
         entry.status = "error";
         entry.error = `HTTP ${res.status}`;
@@ -1276,6 +1306,10 @@ export class CsgComposerPalette {
 
   _onKeyDown(ev) {
     if (!this.mode || !this.popoverEl || this.popoverEl.hidden) {
+      if (ev.key === "Backspace" && this._removeChipBeforeCaret()) {
+        ev.preventDefault();
+        return;
+      }
       if (ev.key === "ArrowUp" && this.history.length > 0) {
         const cur = this._getText();
         if (cur.length === 0 || this.historyIndex >= 0) {
@@ -1322,17 +1356,97 @@ export class CsgComposerPalette {
     }
   }
 
+  _removeChipBeforeCaret() {
+    if (!this.inputEl || this.inputEl.tagName === "INPUT" || this.inputEl.tagName === "TEXTAREA") return false;
+    const sel = typeof window !== "undefined" ? window.getSelection?.() : null;
+    if (!sel || !sel.isCollapsed || sel.rangeCount === 0) return false;
+    const range = sel.getRangeAt(0);
+    const node = range.startContainer;
+    const offset = range.startOffset;
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (offset === 0 && node.previousSibling?.nodeType === 1 && node.previousSibling.dataset?.csgChip) {
+        node.previousSibling.remove();
+        this.inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+        return true;
+      }
+      if (offset === 1 && node.textContent === " " && node.previousSibling?.nodeType === 1 && node.previousSibling.dataset?.csgChip) {
+        node.previousSibling.remove();
+        node.remove();
+        this.inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+        return true;
+      }
+    } else if (node === this.inputEl && offset > 0) {
+      const prev = this.inputEl.childNodes[offset - 1];
+      if (prev?.nodeType === 1 && prev.dataset?.csgChip) {
+        prev.remove();
+        this.inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _embedInlineChip(kind, displayLabel, rawToken) {
+    if (!this.inputEl || this.inputEl.tagName === "INPUT" || this.inputEl.tagName === "TEXTAREA") return false;
+    const chip = document.createElement("span");
+    chip.setAttribute("contenteditable", "false");
+    chip.dataset.csgChip = kind;
+    chip.dataset.chipToken = rawToken;
+    chip.className = "inline-flex items-center gap-1 rounded-md bg-secondary px-1.5 py-0.5 text-sm font-medium text-foreground align-baseline mx-0.5 select-none";
+    chip.textContent = displayLabel;
+
+    /* Replace trailing /query or @query in the last text node */
+    const re = kind === "slash" ? /(?:^|\s)\/[a-zA-Z0-9_-]*$/ : /(?:^|\s)@[^\s@]*$/;
+    let targetTextNode = null;
+    for (let i = this.inputEl.childNodes.length - 1; i >= 0; i--) {
+      const n = this.inputEl.childNodes[i];
+      if (n.nodeType === Node.TEXT_NODE && re.test(n.textContent || "")) {
+        targetTextNode = n;
+        break;
+      }
+    }
+    if (targetTextNode) {
+      targetTextNode.textContent = (targetTextNode.textContent || "").replace(re, (m) => (m.startsWith(" ") ? " " : ""));
+      if (!targetTextNode.textContent) targetTextNode.remove();
+    } else {
+      this.inputEl.textContent = (this.inputEl.textContent || "").replace(re, (m) => (m.startsWith(" ") ? " " : ""));
+    }
+    const trailingSpace = document.createTextNode(" ");
+    this.inputEl.append(chip, trailingSpace);
+    this.inputEl.focus();
+    try {
+      const sel = window.getSelection();
+      if (sel) {
+        const r = document.createRange();
+        r.setStart(trailingSpace, 1);
+        r.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(r);
+      }
+    } catch {}
+    this.inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  }
+
   selectItem(index) {
     const item = this.items[index];
     if (!item) return;
-    const text = this._getText();
     if (this.mode === "slash") {
-      const next = text.replace(/(?:^|\s)\/[a-zA-Z0-9_-]*$/, (m) => (m.startsWith(" ") ? ` ${item.name} ` : `${item.name} `));
-      this._setText(next);
+      const cmdToken = item.name.startsWith("/") ? item.name : `/${item.name}`;
+      if (!this._embedInlineChip("slash", cmdToken, cmdToken)) {
+        const text = this._getText();
+        const next = text.replace(/(?:^|\s)\/[a-zA-Z0-9_-]*$/, (m) => (m.startsWith(" ") ? ` ${cmdToken} ` : `${cmdToken} `));
+        this._setText(next);
+      }
+      window.dispatchEvent(new CustomEvent("csg:composer:slash-inserted", { detail: item }));
     } else if (this.mode === "mention") {
       const tok = item.token || this._formatMentionToken(item);
-      const next = text.replace(/(?:^|\s)@[^\s@]*$/, (m) => (m.startsWith(" ") ? ` ${tok} ` : `${tok} `));
-      this._setText(next);
+      const disp = `@${item.label}`;
+      if (!this._embedInlineChip("mention", disp, tok)) {
+        const text = this._getText();
+        const next = text.replace(/(?:^|\s)@[^\s@]*$/, (m) => (m.startsWith(" ") ? ` ${tok} ` : `${tok} `));
+        this._setText(next);
+      }
       window.dispatchEvent(new CustomEvent("csg:composer:mention-inserted", { detail: item }));
     }
     this.close();
@@ -1350,7 +1464,7 @@ export class CsgComposerPalette {
 
     if (this.items.length === 0) {
       const empty = document.createElement("div");
-      empty.className = "flex gap-1 text-sm py-1 px-2 text-muted-foreground";
+      empty.className = "flex gap-1 text-sm py-1.5 px-2.5 text-muted-foreground";
       const emptyText = document.createElement("span");
       emptyText.textContent = this.mode === "slash" ? "No matching commands" : "No matching mentions";
       empty.appendChild(emptyText);
@@ -1373,8 +1487,11 @@ export class CsgComposerPalette {
         row.appendChild(iconWrap);
 
         const label = document.createElement("span");
-        label.className = "text-sm shrink-0";
-        label.textContent = this.mode === "slash" ? item.name : item.label;
+        label.className = "text-sm font-medium text-foreground shrink-0";
+        /* Verbatim Antigravity slash menu: bold command name WITHOUT leading "/" */
+        label.textContent = this.mode === "slash"
+          ? String(item.name || "").replace(/^\/+/, "")
+          : item.label;
         row.appendChild(label);
 
         if (item.description) {
@@ -1384,10 +1501,11 @@ export class CsgComposerPalette {
           row.appendChild(desc);
         }
 
-        const trailing = item.sourceLabel || item.kind;
+        /* Subtle right-aligned sourceLabel only (e.g. "Vida Global Rules"); no uppercase COMMAND badge for built-ins */
+        const trailing = item.sourceLabel || (this.mode === "mention" ? item.kind : "");
         if (trailing) {
           const trail = document.createElement("span");
-          trail.className = "ml-auto opacity-40 tracking-wider shrink-0 max-w-[30%] truncate select-none text-[10px] uppercase";
+          trail.className = "ml-auto opacity-45 shrink-0 max-w-[30%] truncate select-none text-xs";
           trail.textContent = trailing;
           row.appendChild(trail);
         }
@@ -1662,18 +1780,24 @@ export class CsgComposerPalette {
       this.errorEl.hidden = true;
       return;
     }
+    const left = document.createElement("div");
+    left.className = "flex items-start gap-2 min-w-0 flex-1";
+    const errIcon = document.createElement("span");
+    errIcon.className = "shrink-0 mt-0.5 text-error";
+    errIcon.appendChild(createTypeaheadIconSvg("error"));
     const body = document.createElement("div");
     body.className = "min-w-0 flex-1 flex flex-col gap-0.5";
     const title = document.createElement("div");
-    title.className = "font-medium text-foreground";
+    title.className = "font-medium text-error";
     title.textContent = this.errorState.title;
     body.appendChild(title);
     if (this.errorState.message) {
       const msg = document.createElement("div");
-      msg.className = "text-xs text-muted-foreground";
+      msg.className = "text-xs text-error/80";
       msg.textContent = this.errorState.message;
       body.appendChild(msg);
     }
+    left.append(errIcon, body);
     const acts = document.createElement("div");
     acts.className = "flex items-center gap-1 shrink-0";
     if (this.errorState.showRetry) {
@@ -1705,7 +1829,7 @@ export class CsgComposerPalette {
     dismiss.addEventListener("click", () => this.dismissError());
     acts.appendChild(dismiss);
 
-    this.errorEl.append(body, acts);
+    this.errorEl.append(left, acts);
     this.errorEl.hidden = false;
   }
 }
@@ -2054,6 +2178,10 @@ export class CsgPermissionModeController {
               parsed.model = window.__csgSelectedModel;
               changed = true;
             }
+            if (!("thinkingEffort" in parsed) && window.__csgThinkingEffort) {
+              parsed.thinkingEffort = window.__csgThinkingEffort;
+              changed = true;
+            }
             if (changed) {
               const nextInit = { ...init, body: JSON.stringify(parsed) };
               return origFetch(input, nextInit);
@@ -2096,22 +2224,104 @@ export class CsgPermissionModeController {
 const SWITCHER_PROJECT_KEY = "csg_active_project";
 const SWITCHER_BRANCH_KEY = "csg_active_branch";
 const SWITCHER_MODEL_KEY = "csg.selected.model";
+const SWITCHER_EFFORT_KEY = "csg.thinking.effort";
+const SWITCHER_MODEL_LOCK_KEY = "csg.model.lock";
+const DEFAULT_THINKING_EFFORTS = Object.freeze(["Low", "Medium", "High"]);
 
 const SWITCHER_FALLBACK_MODELS = Object.freeze([
-  { family: "Orchestrator", variant: "Gemini Neon Medium", id: "orchestrator-gemini-neon-medium" },
-  { family: "Orchestrator", variant: "Gemini Neon High", id: "orchestrator-gemini-neon-high" },
-  { family: "Gemini", variant: "Carbon Flash", id: "gemini-carbon-flash" },
-  { family: "Claude", variant: "Sonnet 5.5", id: "claude-sonnet-5.5" },
-  { family: "OpenAI", variant: "GPT-5.2 Codex", id: "openai-gpt-5.2-codex" }
+  { family: "Orchestrator", label: "Orchestrator Gemini Neon Medium", id: "orchestrator-gemini-neon-medium", thinkingEfforts: ["Low", "Medium", "High"] },
+  { family: "Orchestrator", label: "Orchestrator Gemini Neon High", id: "orchestrator-gemini-neon-high", thinkingEfforts: ["Low", "Medium", "High"] },
+  { family: "Gemini", label: "Gemini Carbon Flash", id: "gemini-carbon-flash", thinkingEfforts: ["Low", "Medium", "High"] },
+  { family: "Claude", label: "Claude Sonnet 5.5", id: "claude-sonnet-5.5", thinkingEfforts: ["Low", "Medium", "High"] },
+  { family: "OpenAI", label: "GPT-5.2 Codex", id: "openai-gpt-5.2-codex", thinkingEfforts: ["Low", "Medium", "High"] }
 ]);
 
+let csgGeminiGradientSeq = 0;
+
+function createFourColorGeminiSparkleSvg(size = 14) {
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const uid = ++csgGeminiGradientSeq;
+  const ids = {
+    base: `csg-gem-base-${uid}`,
+    r: `csg-gem-r-${uid}`,
+    y: `csg-gem-y-${uid}`,
+    g: `csg-gem-g-${uid}`,
+    b: `csg-gem-b-${uid}`
+  };
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "shrink-0 select-none agy-model-logo agy-gemini-logo");
+  svg.dataset.agyModelLogo = "gemini";
+
+  const defs = document.createElementNS(SVG_NS, "defs");
+  const mkStop = (offset, color, opacity) => {
+    const st = document.createElementNS(SVG_NS, "stop");
+    st.setAttribute("offset", offset);
+    st.setAttribute("stop-color", color);
+    if (opacity !== undefined) st.setAttribute("stop-opacity", String(opacity));
+    return st;
+  };
+
+  const lin = document.createElementNS(SVG_NS, "linearGradient");
+  lin.setAttribute("id", ids.base);
+  lin.setAttribute("x1", "0%");
+  lin.setAttribute("y1", "0%");
+  lin.setAttribute("x2", "100%");
+  lin.setAttribute("y2", "100%");
+  lin.append(
+    mkStop("0%", "#EA4335"),
+    mkStop("35%", "#FBBC04"),
+    mkStop("68%", "#34A853"),
+    mkStop("100%", "#4285F4")
+  );
+  defs.appendChild(lin);
+
+  const radials = [
+    { gradId: ids.r, cx: "50%", cy: "6%", color: "#EA4335" },
+    { gradId: ids.y, cx: "6%", cy: "50%", color: "#FBBC04" },
+    { gradId: ids.g, cx: "50%", cy: "94%", color: "#34A853" },
+    { gradId: ids.b, cx: "94%", cy: "50%", color: "#4285F4" }
+  ];
+  for (const r of radials) {
+    const rg = document.createElementNS(SVG_NS, "radialGradient");
+    rg.setAttribute("id", r.gradId);
+    rg.setAttribute("cx", r.cx);
+    rg.setAttribute("cy", r.cy);
+    rg.setAttribute("r", "46%");
+    rg.append(
+      mkStop("0%", r.color),
+      mkStop("45%", r.color, 0.85),
+      mkStop("100%", r.color, 0)
+    );
+    defs.appendChild(rg);
+  }
+  svg.appendChild(defs);
+
+  const sparkleD = "M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z";
+  for (const gradId of [ids.base, ids.r, ids.y, ids.g, ids.b]) {
+    const p = document.createElementNS(SVG_NS, "path");
+    p.setAttribute("d", sparkleD);
+    p.setAttribute("fill", `url(#${gradId})`);
+    svg.appendChild(p);
+  }
+  return svg;
+}
+
+/* Verbatim Antigravity Material Symbols paths from parity/dom/live_rip/{composer,usage}.html */
 const SWITCHER_ICONS = Object.freeze({
-  folder: "M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640v400q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H447l-80-80H160v480Z",
+  folder: "M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H362q14.46,0 27.81,5.62T413-758.92L471.92-700H787.69Q818-700 839-679t21,51.31v375.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-627.69q0-5.39-3.46-8.85T787.69-640H447.38l-76.54-76.54q-1.92-1.92-4.04-2.69T362.38-720H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,5.39 3.46,8.85t8.85,3.46ZM160-240q0,0 0-3.46t0-8.85V-707.69q0-5.39 0-8.85t0-3.46t0,0.77t0,2.69V-640q0,0 0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z",
   noProject: "M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q54 0 104-17.5t92-50.5L228-676q-33 42-50.5 92T160-480q0 134 93 227t227 93Zm252-124q33-42 50.5-92T800-480q0-134-93-227t-227-93q-54 0-104 17.5T284-732l448 448Z",
-  branch: "M240-160q-33 0-56.5-23.5T160-240v-480q0-33 23.5-56.5T240-800q33 0 56.5 23.5T320-720v200h240q33 0 56.5-23.5T640-600v-120q-24-12-38-34.5T588-804q0-39 27.5-66.5T682-898q39 0 66.5 27.5T776-804q0 27-14 49.5T724-720v120q0 66-47 113t-113 47H320v200q0 33-23.5 56.5T240-160Z",
-  attach: "M720-330q0 104-73 177T470-80q-104 0-177-73t-73-177v-370q0-75 52.5-127.5T400-880q75 0 127.5 52.5T580-700v350q0 46-32 78t-78 32q-46 0-78-32t-32-78v-370h80v370q0 13 8.5 21.5T470-320q13 0 21.5-8.5T500-350v-350q-1-42-29.5-71T400-800q-42 0-71 29t-29 71v370q-1 71 49 120.5T470-160q70 0 119-49.5T640-330v-390h80v390Z",
+  branch: "M85.39-150.77q-12.77,0-21.38-8.62t-8.62-21.38T64-202.15t21.38-8.62H874.61q12.77,0 21.38,8.62t8.62,21.38T896-159.39t-21.38,8.62H85.39Zm86.92-100q-30.31,0-51.31-21t-21-51.31V-738.46q0-30.31 21-51.31t51.31-21H787.69q30.31,0 51.31,21t21,51.31v415.38q0,30.31-21,51.31t-51.31,21H172.31Zm0-60H787.69q4.62,0 8.46-3.85t3.85-8.46V-738.46q0-4.62-3.85-8.46t-8.46-3.85H172.31q-4.62,0-8.46,3.85T160-738.46v415.38q0,4.62 3.85,8.46t8.46,3.85Zm-12.31,0q0,0 0-3.85t0-8.46V-738.46q0-4.62 0-8.46t0-3.85t0,3.85t0,8.46v415.38q0,4.62 0,8.46t0,3.85Z",
+  attach: "M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z",
   terminal: "M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H160v400Zm140-40-56-56 103-104-104-104 57-56 160 160-160 160Zm180 0v-80h240v80H480Z",
-  usage: "M160-160v-440h160v440H160Zm240 0v-640h160v640H400Zm240 0v-280h160v280H640Z"
+  usage: "M100-140v-60H860v60H100Zm40-115.38V-500H240v244.61H140Zm193.08,0V-700h100v444.61h-100Zm193.46,0V-580h100v324.61h-100Zm193.46,0V-820H820v564.61H720Z",
+  lock: "M240-80q-33 0-56.5-23.5T160-160v-400q0-33 23.5-56.5T240-640h40v-80q0-83 58.5-141.5T480-920q83 0 141.5 58.5T680-720v80h40q33 0 56.5 23.5T800-560v400q0 33-23.5 56.5T720-80H240Zm0-80h480v-400H240v400Zm240-120q33 0 56.5-23.5T560-360q0-33-23.5-56.5T480-440q-33 0-56.5 23.5T400-360q0 33 23.5 56.5T480-280ZM360-640h240v-80q0-50-35-85t-85-35q-50 0-85 35t-35 85v80ZM240-160v-400 400Z",
+  lockOpen: "M240-640h360v-80q0-50-35-85t-85-35q-50 0-85 35t-35 85h-80q0-83 58.5-141.5T480-920q83 0 141.5 58.5T680-720v80h40q33 0 56.5 23.5T800-560v400q0 33-23.5 56.5T720-80H240q-33 0-56.5-23.5T160-160v-400q0-33 23.5-56.5T240-640Zm0 480h480v-400H240v400Zm240-120q33 0 56.5-23.5T560-360q0-33-23.5-56.5T480-440q-33 0-56.5 23.5T400-360q0 33 23.5 56.5T480-280ZM240-160v-400 400Z",
+  chevronRight: "M517.85-480L354.92-642.92q-8.31-8.31-8.5-20.88t8.5-21.27T376-693.77t21.08,8.69L576.85-505.31q5.62,5.62 7.92,11.85T587.08-480t-2.31,13.46t-7.92,11.85L397.08-274.92q-8.31,8.31-20.88,8.5t-21.27-8.5T346.23-296t8.69-21.08L517.85-480Z"
 });
 
 function createSwitcherIconSvg(pathD, size = 14) {
@@ -2128,36 +2338,163 @@ function createSwitcherIconSvg(pathD, size = 14) {
   return svg;
 }
 
+function createMiniMaxLogoSvg(size = 14) {
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const uid = ++csgGeminiGradientSeq;
+  const gradId = `csg-mm-g-${uid}`;
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "shrink-0 select-none");
+  svg.dataset.agyModelLogo = "minimax";
+  const defs = document.createElementNS(SVG_NS, "defs");
+  const lg = document.createElementNS(SVG_NS, "linearGradient");
+  lg.setAttribute("id", gradId);
+  lg.setAttribute("x1", "0");
+  lg.setAttribute("y1", "0");
+  lg.setAttribute("x2", "1");
+  lg.setAttribute("y2", "1");
+  for (const [off, col] of [["0%", "#ff6b6b"], ["50%", "#e23b7c"], ["100%", "#7c3aed"]]) {
+    const st = document.createElementNS(SVG_NS, "stop");
+    st.setAttribute("offset", off);
+    st.setAttribute("stop-color", col);
+    lg.appendChild(st);
+  }
+  defs.appendChild(lg);
+  svg.appendChild(defs);
+  const bg = document.createElementNS(SVG_NS, "rect");
+  bg.setAttribute("x", "0.5");
+  bg.setAttribute("y", "0.5");
+  bg.setAttribute("width", "23");
+  bg.setAttribute("height", "23");
+  bg.setAttribute("rx", "5");
+  bg.setAttribute("fill", "#000000");
+  svg.appendChild(bg);
+  for (const [x, y, h] of [[3.5, 9, 6], [7.1, 6, 12], [10.7, 8, 8], [14.3, 4.5, 15], [17.9, 8.5, 7]]) {
+    const r = document.createElementNS(SVG_NS, "rect");
+    r.setAttribute("x", String(x));
+    r.setAttribute("y", String(y));
+    r.setAttribute("width", "2.4");
+    r.setAttribute("height", String(h));
+    r.setAttribute("rx", "1.2");
+    r.setAttribute("fill", `url(#${gradId})`);
+    svg.appendChild(r);
+  }
+  return svg;
+}
+
+/* Verbatim provider logos from /home/dev/.local/share/antigravity-patch/live.js @1191856-1215767 */
+const VERBATIM_PROVIDER_PATHS = Object.freeze({
+  claude: {
+    fill: "#d97757",
+    cls: "shrink-0 select-none agy-claude-logo",
+    logo: "claude",
+    d: "M4.71 15.96l4.72-2.65.08-.23-.08-.13h-.23l-.79-.05-2.69-.07-2.34-.1-2.26-.12-.57-.12-.53-.71.05-.35.48-.32.69.06 1.52.1 2.28.16 1.65.1 2.45.25h.39l.05-.16-.13-.1-.1-.09L7.2 9.48 4.65 7.79l-1.33-.97-.72-.49-.36-.46-.16-1 .65-.72.88.06.22.06.89.68 1.9 1.47 2.48 1.83.36.3.15-.1-.02-.08-.16-.27-1.35-2.44-1.44-2.48-.64-1.03-.17-.62c-.06-.25-.1-.47-.1-.73l.75-1.01.41-.13.99.13.42.36.62 1.41 1 2.22 1.55 3.02.45.9.24.83.09.25h.16v-.15l.13-1.7.24-2.1.23-2.69.08-.76.37-.9.74-.49.58.28.48.68-.07.44-.28 1.85-.56 2.9-.36 1.94h.21l.24-.24.98-1.3 1.65-2.06.73-.82.85-.9.54-.43h1.03l.76 1.13-.34 1.16-1.06 1.35-.88 1.14-1.26 1.7-.79 1.36.07.11.19-.02 2.85-.61 1.54-.28 1.84-.31.83.39.09.4-.33.81-1.97.48-2.31.46-3.44.81-.04.03.05.06 1.55.15.66.03h1.62l3.02.22.79.52.47.64-.08.48-1.21.62-1.64-.39-3.82-.91-1.31-.33h-.18v.11l1.09 1.07 2 1.81 2.51 2.33.13.58-.32.45-.34-.05-2.2-1.66-.85-.74-1.93-1.62h-.13v.17l.44.65 2.35 3.53.12 1.08-.17.35-.61.21-.67-.12-1.37-1.93-1.42-2.17-1.14-1.95-.14.08-.68 7.26-.32.37-.73.28-.61-.46-.32-.75.32-1.48.39-1.93.32-1.53.28-1.9.17-.63-.01-.04-.14.02-1.44 1.98-2.19 2.96-1.73 1.85-.41.17-.72-.37.07-.66.4-.59 2.4-3.05 1.44-1.89.94-1.09-.01-.16h-.06L6.3 18.23l-1.14.15-.49-.46.06-.75.23-.24 1.92-1.32z"
+  },
+  openai: {
+    fill: "#10a37f",
+    cls: "shrink-0 select-none agy-openai-logo",
+    logo: "chatgpt",
+    d: "M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073zM13.26 22.43a4.476 4.476 0 0 1-2.876-1.04l.141-.081 4.779-2.758a.795.795 0 0 0 .392-.681v-6.737l2.02 1.168a.071.071 0 0 1 .038.052v5.583a4.504 4.504 0 0 1-4.494 4.494zM3.6 18.304a4.47 4.47 0 0 1-.535-3.014l.142.085 4.783 2.759a.771.771 0 0 0 .78 0l5.843-3.369v2.332a.08.08 0 0 1-.033.062L9.74 19.95a4.5 4.5 0 0 1-6.14-1.646zM2.34 7.896a4.485 4.485 0 0 1 2.366-1.973V11.6a.766.766 0 0 0 .388.676l5.815 3.355-2.02 1.168a.076.076 0 0 1-.071 0l-4.83-2.786A4.504 4.504 0 0 1 2.34 7.872zm16.597 3.855l-5.833-3.387L15.119 7.2a.076.076 0 0 1 .071 0l4.83 2.791a4.494 4.494 0 0 1-.676 8.105v-5.678a.79.79 0 0 0-.407-.667zm2.01-3.023l-.141-.085-4.774-2.782a.776.776 0 0 0-.785 0L9.409 9.23V6.897a.066.066 0 0 1 .028-.061l4.83-2.787a4.5 4.5 0 0 1 6.68 4.66zm-12.64 4.135l-2.02-1.164a.08.08 0 0 1-.038-.057V6.075a4.5 4.5 0 0 1 7.375-3.453l-.142.08L8.704 5.46a.795.795 0 0 0-.393.681zm1.097-2.365l2.602-1.5 2.607 1.5v2.999l-2.597 1.5-2.607-1.5z"
+  },
+  deepseek: {
+    fill: "#4d6bfe",
+    cls: "shrink-0 select-none agy-deepseek-logo",
+    logo: "deepseek",
+    d: "M21.4 10.6c-.9-.2-1.8.1-2.5.7-.4.3-.8.3-1.1 0-1.2-1.1-2.9-1.9-5.1-2.2-.8-.1-1.3-.7-1.1-1.5.2-.6.7-1 1.3-1 .5 0 .9-.4.9-.9s-.4-.9-.9-.9c-1.5 0-2.8 1-3.1 2.5-.1.6-.7 1.1-1.3 1.1-3.1.2-5.7 2.2-6.6 5.2-.5 1.8-.3 3.7.7 5.2.9 1.4 2.4 2.4 4.2 2.7 1.2.2 2.5.3 3.8.3 4.3 0 8.1-2 10.2-5.5.4-.7.8-1.5 1-2.3.3-.9.7-1.5 1.3-2 .4-.3.4-1-.1-1.2-.5-.2-1-.2-1.6-.2zM9.2 14.3c-.7 0-1.2-.5-1.2-1.2s.5-1.2 1.2-1.2 1.2.5 1.2 1.2-.5 1.2-1.2 1.2zm6.8 2.4c-1.2 1.5-3.1 2.3-5.2 2.3-1.1 0-2.2-.1-3.2-.4-.4-.1-.6-.5-.5-.9.1-.4.5-.6.9-.5.9.2 1.8.3 2.8.3 1.7 0 3.2-.6 4.1-1.7.3-.3.7-.4 1-.1.3.3.4.7.1 1z"
+  },
+  grok: {
+    fill: "#a1a1aa",
+    cls: "shrink-0 select-none agy-grok-logo",
+    logo: "grok",
+    fillRule: "evenodd",
+    d: "M9.27 15.29l7.978-5.897c.391-.29.95-.177 1.137.272.98 2.369.542 5.215-1.41 7.169-1.951 1.954-4.667 2.382-7.149 1.406l-2.711 1.257c3.889 2.661 8.611 2.003 11.562-.953 2.341-2.344 3.066-5.539 2.388-8.42l.006.007c-.983-4.232.242-5.924 2.75-9.383.06-.082.12-.164.179-.248l-3.301 3.305v-.01L9.267 15.292M7.623 16.723c-2.792-2.67-2.31-6.801.071-9.184 1.761-1.763 4.647-2.483 7.166-1.425l2.705-1.25a7.808 7.808 0 00-1.829-1A8.975 8.975 0 005.984 5.83c-2.533 2.536-3.33 6.436-1.962 9.764 1.022 2.487-.653 4.246-2.34 6.022-.599.63-1.199 1.259-1.682 1.925l7.62-6.815"
+  }
+});
+
+function createVerbatimProviderSvg(spec, size = 14) {
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", spec.fill);
+  if (spec.fillRule) svg.setAttribute("fill-rule", spec.fillRule);
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", spec.cls);
+  svg.dataset.agyModelLogo = spec.logo;
+  const p = document.createElementNS(SVG_NS, "path");
+  p.setAttribute("d", spec.d);
+  svg.appendChild(p);
+  return svg;
+}
+
 function createModelFamilyBadgeSvg(family, label) {
   const key = `${family || ""} ${label || ""}`.toLowerCase();
-  const wrap = document.createElement("span");
-  wrap.className = "inline-flex items-center justify-center shrink-0";
-  if (key.includes("claude") || key.includes("anthropic")) {
-    wrap.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2" stroke="#D97757" stroke-width="1.6" stroke-linecap="round"/></svg>';
-  } else if (key.includes("openai") || key.includes("chatgpt") || key.includes("gpt-") || key.includes("codex") || key.includes("o3") || key.includes("o4")) {
-    wrap.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.5" stroke="#10A37F" stroke-width="1.5"/><path d="M5.5 6.5L8 4.8l2.5 1.7v3L8 11.2 5.5 9.5v-3Z" stroke="#10A37F" stroke-width="1.2" stroke-linejoin="round"/></svg>';
-  } else if (key.includes("kali") || key.includes("minimax")) {
-    wrap.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.8l5.2 3v6.4L8 14.2l-5.2-3V4.8L8 1.8Z" stroke="#e23a3a" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="2" fill="#e23a3a"/></svg>';
-  } else {
-    wrap.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="#5489D6"/></svg>';
+  if (key.includes("claude") || key.includes("anthropic")) return createVerbatimProviderSvg(VERBATIM_PROVIDER_PATHS.claude, 14);
+  if (key.includes("openai") || key.includes("chatgpt") || key.includes("gpt-") || key.includes("codex") || /\bo[134]\b/.test(key)) {
+    return createVerbatimProviderSvg(VERBATIM_PROVIDER_PATHS.openai, 14);
   }
-  return wrap.firstElementChild;
+  if (key.includes("kali") || key.includes("minimax")) return createMiniMaxLogoSvg(14);
+  if (key.includes("deepseek")) return createVerbatimProviderSvg(VERBATIM_PROVIDER_PATHS.deepseek, 14);
+  if (key.includes("grok") || key.includes("xai")) return createVerbatimProviderSvg(VERBATIM_PROVIDER_PATHS.grok, 14);
+  return createFourColorGeminiSparkleSvg(14);
+}
+
+const RAW_PROVIDER_PREFIX_RE = /^(?:antigravity\s+(?=orchestrator)|google\s+(?=gemini)|gemini\s+(?=gemini)|claude\s+(?=claude)|anthropic\s+(?=claude)|openai\s+(?=gpt|o[1-9])|minimax\s+(?=kali|minimax)|deepseek\s+(?=deepseek)|grok\s+(?=grok))/i;
+const DUP_LEADING_WORD_RE = /^([a-z0-9]+)\s+\1\b/i;
+
+function cleanModelDisplayLabel(raw) {
+  let s = String(raw || "").trim();
+  if (!s) return "";
+  s = s.replace(RAW_PROVIDER_PREFIX_RE, "").trim();
+  s = s.replace(DUP_LEADING_WORD_RE, "$1").trim();
+  return s;
 }
 
 function normalizeModelRecord(m) {
   if (!m) return null;
   if (typeof m === "string") {
-    const parts = m.trim().split(/\s+/);
-    return { family: parts[0] || "Model", variant: parts.slice(1).join(" ") || m.trim(), id: m.trim(), full: m.trim() };
+    const clean = cleanModelDisplayLabel(m);
+    if (!clean) return null;
+    const isOrch = /^orchestrator\b/i.test(clean);
+    return {
+      family: isOrch ? "Orchestrator" : (clean.split(/\s+/)[0] || "Model"),
+      variant: isOrch ? clean.replace(/^orchestrator\s*/i, "").trim() : clean,
+      primary: isOrch ? "Orchestrator" : clean,
+      sub: isOrch ? clean.replace(/^orchestrator\s*/i, "").trim() : "",
+      id: m.trim(),
+      label: clean,
+      full: clean,
+      thinkingEfforts: DEFAULT_THINKING_EFFORTS.slice()
+    };
   }
-  const rawLabel = String(m.label || m.name || m.id || "").trim();
-  if (!rawLabel) return null;
-  const family = String(m.family || m.provider || (rawLabel.startsWith("Orchestrator") ? "Orchestrator" : rawLabel.split(/\s+/)[0] || "Model")).trim();
-  const variant = String(
-    m.variant || (rawLabel.startsWith(family + " ") ? rawLabel.slice(family.length + 1) : rawLabel)
-  ).trim();
-  const full = family && variant && family !== variant ? `${family} ${variant}` : (variant || family);
-  return { family, variant, id: String(m.id || full), full };
+  const rawBase = String(m.label || m.name || m.variant || m.id || "").trim();
+  if (!rawBase) return null;
+  const clean = cleanModelDisplayLabel(rawBase);
+  const family = String(m.family || m.provider || (clean.startsWith("Orchestrator") ? "Orchestrator" : clean.split(/\s+/)[0] || "Model")).trim();
+  const isOrchExact = /^orchestrator$/i.test(clean);
+  const isOrch = /^orchestrator\s+/i.test(clean);
+  const primary = (isOrch || isOrchExact) ? "Orchestrator" : clean;
+  const sub = isOrch
+    ? clean.replace(/^orchestrator\s+/i, "").trim()
+    : (isOrchExact ? "Gemini Neon Medium" : "");
+  const rawEfforts = Array.isArray(m.thinkingEfforts)
+    ? m.thinkingEfforts.map((e) => (typeof e === "string" ? e : String(e?.label || e?.id || ""))).filter(Boolean)
+    : [];
+  const supportsEffort = rawEfforts.length > 0 || /orchestrator|neon|claude|gpt|codex|deepseek|o[134]/i.test(clean);
+  return {
+    family,
+    variant: sub || clean,
+    primary,
+    sub,
+    id: String(m.id || clean),
+    label: clean,
+    full: clean,
+    thinkingEfforts: rawEfforts.length > 0 ? rawEfforts : (supportsEffort ? DEFAULT_THINKING_EFFORTS.slice() : [])
+  };
 }
 
 export class CsgChatBarSwitchersController {
@@ -2172,6 +2509,9 @@ export class CsgChatBarSwitchersController {
     this.activeProject = "";
     this.activeBranch = "main";
     this.activeModel = "";
+    this.activeEffort = "Medium";
+    this.modelLocked = false;
+    this.effortFlyout = null;
     this.fileInput = null;
     this.folderInput = null;
     this.speechRec = null;
@@ -2360,7 +2700,15 @@ export class CsgChatBarSwitchersController {
     }
   }
 
+  closeEffortFlyout() {
+    if (this.effortFlyout) {
+      this.effortFlyout.remove();
+      this.effortFlyout = null;
+    }
+  }
+
   closePopover() {
+    this.closeEffortFlyout();
     if (this.activePopover) {
       this.activePopover.remove();
       this.activePopover = null;
@@ -2467,12 +2815,12 @@ export class CsgChatBarSwitchersController {
       const primary = labelByAttr || labelById || btn.querySelectorAll("span")[0];
       const spans = btn.querySelectorAll("span");
       if (primary) {
-        primary.textContent = norm.family;
+        primary.textContent = norm.primary || norm.label;
       }
       if (spans.length > 1 && spans[1] !== primary) {
-        spans[1].textContent = norm.variant;
-      } else if (primary && norm.variant && norm.variant !== norm.family) {
-        primary.textContent = norm.full;
+        spans[1].textContent = norm.sub || "";
+      } else if (primary) {
+        primary.textContent = norm.label;
       }
     });
     if (persist) {
@@ -2498,6 +2846,9 @@ export class CsgChatBarSwitchersController {
     menu.dataset.composerSwitcherMenu = kind;
     menu.style.position = "fixed";
     menu.style.zIndex = "9999";
+    menu.style.background = "color-mix(in srgb, var(--agy-theme-bg, var(--card, #131317)) 84%, transparent)";
+    menu.style.backdropFilter = "blur(20px) saturate(1.4)";
+    menu.style.webkitBackdropFilter = "blur(20px) saturate(1.4)";
     return menu;
   }
 
@@ -2730,12 +3081,108 @@ export class CsgChatBarSwitchersController {
     this.activeKind = "add-context";
   }
 
-  openModelPicker(triggerEl) {
-    const menu = this._createOverlayShell("model", "Select model");
+  stripModelTriggerChevron(btn) {
+    if (!btn) return;
+    const svgs = Array.from(btn.querySelectorAll("svg"));
+    if (svgs.length > 1) {
+      const last = svgs[svgs.length - 1];
+      if (!last.dataset.agyModelLogo) last.remove();
+    }
+  }
+
+  setThinkingEffort(effort, { persist = true, notify = true } = {}) {
+    const val = String(effort || "").trim() || "Medium";
+    this.activeEffort = val;
+    if (typeof window !== "undefined") {
+      window.__csgThinkingEffort = val;
+    }
+    const triggers = document.querySelectorAll(`${this._sel("model-selector-trigger")}, button[aria-label^="Select model"]`);
+    triggers.forEach((btn) => {
+      btn.dataset.thinkingEffort = val;
+    });
+    if (persist) {
+      try {
+        if (window.localStorage) window.localStorage.setItem(SWITCHER_EFFORT_KEY, val);
+      } catch {}
+    }
+    if (notify && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("csg:thinking-effort-changed", { detail: { effort: val, model: this.activeModel } }));
+    }
+  }
+
+  setModelLocked(locked, { persist = true, notify = true } = {}) {
+    this.modelLocked = Boolean(locked);
+    if (typeof window !== "undefined") {
+      window.__csgModelLocked = this.modelLocked;
+    }
+    const triggers = document.querySelectorAll(`${this._sel("model-selector-trigger")}, button[aria-label^="Select model"]`);
+    triggers.forEach((btn) => {
+      btn.dataset.modelLocked = this.modelLocked ? "true" : "false";
+    });
+    if (persist) {
+      try {
+        if (window.localStorage) window.localStorage.setItem(SWITCHER_MODEL_LOCK_KEY, this.modelLocked ? "1" : "0");
+      } catch {}
+    }
+    if (notify && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("csg:model-lock-changed", { detail: { locked: this.modelLocked, model: this.activeModel } }));
+    }
+  }
+
+  openEffortFlyout(model, rowEl, triggerEl) {
+    this.closeEffortFlyout();
+    const efforts = Array.isArray(model?.thinkingEfforts) && model.thinkingEfforts.length
+      ? model.thinkingEfforts
+      : [];
+    if (!efforts.length || !rowEl) return;
+
+    const flyout = document.createElement("div");
+    flyout.className = AGY_PERMISSION_MENU_CLASS;
+    flyout.setAttribute("role", "menu");
+    flyout.setAttribute("aria-label", `Thinking effort for ${model.label}`);
+    flyout.dataset.agyEffortFlyout = "1";
+    flyout.style.position = "fixed";
+    flyout.style.zIndex = "10000";
+    flyout.style.minWidth = "150px";
+    flyout.style.background = "color-mix(in srgb, var(--agy-theme-bg, var(--card, #131317)) 88%, transparent)";
+    flyout.style.backdropFilter = "blur(20px) saturate(1.4)";
+    flyout.style.webkitBackdropFilter = "blur(20px) saturate(1.4)";
+
     const hdr = document.createElement("div");
     hdr.className = "text-xs px-2 pb-1 text-muted-foreground font-medium select-none";
-    hdr.textContent = "Models";
-    menu.appendChild(hdr);
+    hdr.textContent = "Thinking Effort";
+    flyout.appendChild(hdr);
+
+    for (const eff of efforts) {
+      const checked = this.activeEffort.toLowerCase() === String(eff).toLowerCase();
+      flyout.appendChild(this._buildMenuItem({
+        label: eff,
+        checked,
+        dataAttrs: { effortOption: eff },
+        onSelect: () => {
+          this.setModel(model, { persist: true, notify: true });
+          this.setThinkingEffort(eff, { persist: true, notify: true });
+          this.closePopover();
+          if (triggerEl) triggerEl.focus();
+        }
+      }));
+    }
+
+    document.body.appendChild(flyout);
+    const rr = rowEl.getBoundingClientRect();
+    const fr = flyout.getBoundingClientRect();
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 720;
+    let leftPos = rr.right + 4;
+    if (leftPos + fr.width > vw - 8) leftPos = Math.max(8, rr.left - fr.width - 4);
+    const topPos = Math.max(8, Math.min(rr.top, vh - fr.height - 8));
+    flyout.style.left = `${Math.round(leftPos)}px`;
+    flyout.style.top = `${Math.round(topPos)}px`;
+    this.effortFlyout = flyout;
+  }
+
+  openModelPicker(triggerEl) {
+    const menu = this._createOverlayShell("model", "Select model");
 
     const listWrap = document.createElement("div");
     listWrap.className = "flex flex-col gap-px max-h-[260px] overflow-y-auto";
@@ -2745,18 +3192,43 @@ export class CsgChatBarSwitchersController {
       listWrap.textContent = "";
       const activeLower = (this.activeModel || "").toLowerCase();
       for (const m of models) {
-        const checked = activeLower ? m.full.toLowerCase() === activeLower : false;
-        listWrap.appendChild(this._buildMenuItem({
-          label: m.full,
-          iconSvg: createModelFamilyBadgeSvg(m.family, m.full),
+        const displayLabel = m.label || m.full;
+        const checked = activeLower ? displayLabel.toLowerCase() === activeLower : false;
+        const hasEfforts = Array.isArray(m.thinkingEfforts) && m.thinkingEfforts.length > 0;
+        const row = this._buildMenuItem({
+          label: displayLabel,
+          iconSvg: createModelFamilyBadgeSvg(m.family, displayLabel),
           checked,
-          dataAttrs: { modelOption: m.full },
+          dataAttrs: { modelOption: displayLabel },
           onSelect: () => {
             this.setModel(m, { persist: true, notify: true });
             this.closePopover();
             triggerEl.focus();
           }
-        }));
+        });
+        if (hasEfforts) {
+          const effBtn = document.createElement("span");
+          effBtn.className = "ml-1 inline-flex items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground shrink-0";
+          effBtn.dataset.effortTrigger = displayLabel;
+          if (checked && this.activeEffort) {
+            const effTxt = document.createElement("span");
+            effTxt.textContent = this.activeEffort;
+            effBtn.appendChild(effTxt);
+          }
+          effBtn.appendChild(createSwitcherIconSvg(SWITCHER_ICONS.chevronRight, 12));
+          effBtn.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            this.openEffortFlyout(m, row, triggerEl);
+          });
+          row.appendChild(effBtn);
+          row.addEventListener("mouseenter", () => {
+            this.openEffortFlyout(m, row, triggerEl);
+          });
+        } else {
+          row.addEventListener("mouseenter", () => this.closeEffortFlyout());
+        }
+        listWrap.appendChild(row);
       }
     };
 
@@ -2766,6 +3238,17 @@ export class CsgChatBarSwitchersController {
     sep.className = "h-px bg-border my-1 -mx-1";
     sep.setAttribute("role", "separator");
     menu.appendChild(sep);
+
+    menu.appendChild(this._buildMenuItem({
+      label: this.modelLocked ? "Model Locked" : "Lock Model",
+      iconSvg: createSwitcherIconSvg(this.modelLocked ? SWITCHER_ICONS.lock : SWITCHER_ICONS.lockOpen, 14),
+      checked: this.modelLocked,
+      dataAttrs: { modelAction: "toggle-lock" },
+      onSelect: () => {
+        this.setModelLocked(!this.modelLocked, { persist: true, notify: true });
+        this.openModelPicker(triggerEl);
+      }
+    }));
 
     menu.appendChild(this._buildMenuItem({
       label: "View Usage",
@@ -2993,6 +3476,7 @@ export class CsgChatBarSwitchersController {
   _handleDocOutsideClick(ev) {
     if (!this.activePopover) return;
     if (this.activePopover.contains(ev.target)) return;
+    if (this.effortFlyout && this.effortFlyout.contains(ev.target)) return;
     if (this.activeTrigger && this.activeTrigger.contains(ev.target)) return;
     this.closePopover();
   }
@@ -3018,12 +3502,25 @@ export class CsgChatBarSwitchersController {
         try { parsed = JSON.parse(savedModelRaw); } catch {}
         this.setModel(parsed, { persist: false, notify: false });
       }
+      const savedEffort = window.localStorage?.getItem(SWITCHER_EFFORT_KEY);
+      if (savedEffort) this.setThinkingEffort(savedEffort, { persist: false, notify: false });
+      else window.__csgThinkingEffort = this.activeEffort;
+      const savedLock = window.localStorage?.getItem(SWITCHER_MODEL_LOCK_KEY);
+      if (savedLock === "1") this.setModelLocked(true, { persist: false, notify: false });
+      document.querySelectorAll(`${this._sel("model-selector-trigger")}, button[aria-label^="Select model"]`).forEach((btn) => {
+        this.stripModelTriggerChevron(btn);
+      });
     } catch {}
 
     if (!this._bound) {
       document.addEventListener("click", this._onCaptureClick, true);
       document.addEventListener("click", this._onDocOutsideClick);
       document.addEventListener("keydown", this._onDocKeydown);
+      window.addEventListener("csg:open-conversation", () => {
+        if (this.modelLocked && this.activeModel) {
+          this.setModel(this.activeModel, { persist: false, notify: false });
+        }
+      });
       window.addEventListener("csg:project-selected", (ev) => {
         const name = ev?.detail?.name;
         if (typeof name === "string" && name !== (this.activeProject || "No Project")) {

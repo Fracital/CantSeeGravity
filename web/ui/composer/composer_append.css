@@ -223,11 +223,11 @@ body {
   --composer-outer-bg: #12241c;
 }
 
-/* Filled red circular send button with white arrow; zero invented glow (live.css:2319-2346, computed_styles[879]) */
+/* Filled red circular send button with white arrow; empty muted bg matches live Christmas ref color(srgb 0.461 0.202 0.182) */
 #csg-composer-send-btn {
-  background-color: color-mix(in srgb, var(--accent, #e23a3a) 45%, var(--card, transparent));
+  background-color: color-mix(in srgb, var(--accent, #e23a3a) 42%, var(--agy-theme-bg, #0c1f17));
   color: #ffffff;
-  opacity: 0.72;
+  opacity: 1;
   border: 0;
   box-shadow: none !important;
   filter: none;

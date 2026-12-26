@@ -1383,8 +1383,10 @@ if (typeof document !== "undefined") {
       let activeProjId = "";
       let cachedProjects = [];
       let cachedConversations = [];
-      let shellSortMode = loadStoredJson(SIDEBAR_PREFS_STORAGE_KEY, {}).sortMode || "last_updated";
-      let shellFilterMode = loadStoredJson(SIDEBAR_PREFS_STORAGE_KEY, {}).filterMode || "all";
+      const savedPrefs = loadStoredJson(SIDEBAR_PREFS_STORAGE_KEY, {});
+      let shellSortMode = savedPrefs.sortMode || "last_updated";
+      let shellFilterMode = savedPrefs.filterMode || "all";
+      let shellShowProjectFolders = savedPrefs.showProjectFolders !== false;
       let shellManualOrder = loadStoredJson(SIDEBAR_ORDER_STORAGE_KEY, []);
       const archivedIds = new Set(loadStoredJson(SIDEBAR_ARCHIVED_STORAGE_KEY, []));
       const pinnedOverrides = loadStoredJson(SIDEBAR_PINNED_STORAGE_KEY, {});
@@ -1396,7 +1398,18 @@ if (typeof document !== "undefined") {
       } catch (_) {}
 
       const persistShellPrefs = () => {
-        saveStoredJson(SIDEBAR_PREFS_STORAGE_KEY, { sortMode: shellSortMode, filterMode: shellFilterMode });
+        saveStoredJson(SIDEBAR_PREFS_STORAGE_KEY, {
+          sortMode: shellSortMode,
+          filterMode: shellFilterMode,
+          showProjectFolders: shellShowProjectFolders,
+        });
+      };
+
+      const applyShowProjectFolders = () => {
+        const projHdr = document.getElementById("projects-section-header");
+        const projHdrRow = projHdr ? projHdr.closest('[data-testid="section-header"]') || projHdr.closest(".group\\/section-header") : null;
+        if (projHdrRow) projHdrRow.style.display = shellShowProjectFolders ? "" : "none";
+        if (shellProjList) shellProjList.style.display = shellShowProjectFolders ? "" : "none";
       };
 
       const syncPinnedToTabstrip = (row, isPinned) => {
@@ -1491,6 +1504,119 @@ if (typeof document !== "undefined") {
           customBtn.setAttribute("data-testid", "customize-sidebar-button");
           customBtn.className = AGY_ICON_BTN_SM;
         }
+        /* Ensure a visible Customize Sidebar trigger exists in Projects header actions and opens the popover */
+        let visibleCustomBtn = projHdrRow ? projHdrRow.querySelector('[data-testid="customize-sidebar-button"]') : null;
+        if (!visibleCustomBtn && projHdrRow) {
+          const actionsHost = projHdrRow.querySelector(".flex.items-center.justify-end");
+          if (actionsHost) {
+            visibleCustomBtn = document.createElement("button");
+            visibleCustomBtn.type = "button";
+            visibleCustomBtn.className = AGY_ICON_BTN_SM;
+            visibleCustomBtn.setAttribute("data-testid", "customize-sidebar-button");
+            visibleCustomBtn.setAttribute("aria-label", "Customize Sidebar");
+            visibleCustomBtn.setAttribute("aria-haspopup", "menu");
+            visibleCustomBtn.setAttribute("aria-expanded", "false");
+            visibleCustomBtn.innerHTML = svgHtml("tune", 16);
+            actionsHost.appendChild(visibleCustomBtn);
+            if (customBtn && customBtn !== visibleCustomBtn) {
+              customBtn.removeAttribute("data-testid");
+            }
+          }
+        }
+        const openCustomizePopover = (anchorEl) => {
+          let pop = document.querySelector('[data-testid="customize-sidebar-menu"]');
+          if (pop) {
+            pop.remove();
+            if (anchorEl) anchorEl.setAttribute("aria-expanded", "false");
+            return;
+          }
+          pop = document.createElement("div");
+          pop.setAttribute("data-testid", "customize-sidebar-menu");
+          pop.setAttribute("role", "menu");
+          pop.className = "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none p-1.5 flex flex-col gap-0.5";
+          const r = anchorEl ? anchorEl.getBoundingClientRect() : { right: 240, bottom: 180 };
+          pop.style.cssText = `position:fixed;top:${Math.round(r.bottom + 4)}px;left:${Math.max(8, Math.round(r.right - 220))}px;width:220px;z-index:8500;`;
+          const sortOpts = [
+            ["last_updated", "Last Updated", "folder-sort-option-last_updated"],
+            ["last_user_prompt", "Last Prompt", "folder-sort-option-last_user_prompt"],
+            ["custom", "Manual Order", "folder-sort-option-custom"],
+          ];
+          const filterOpts = [
+            ["all", "All"],
+            ["pinned", "Pinned"],
+            ["unread", "Unread"],
+            ["24h", "24h"],
+            ["7d", "7d"],
+            ["30d", "30d"],
+          ];
+          const itemCls = "agy-overlay-item flex items-center justify-between w-full rounded-md px-2 py-1.5 text-sm text-left cursor-pointer border-0 bg-transparent text-foreground hover:bg-sidebar-secondary";
+          pop.innerHTML = `
+            <div class="px-2 py-1 text-xs font-medium text-muted-foreground select-none">Sort by</div>
+            ${sortOpts.map(([val, lbl, tid]) => `<button type="button" role="menuitemradio" aria-checked="${shellSortMode === val}" data-testid="${tid}" data-shell-sort="${val}" class="${itemCls}"><span>${lbl}</span><span class="text-xs text-muted-foreground">${shellSortMode === val ? "on" : ""}</span></button>`).join("")}
+            <div role="separator" class="h-px bg-border my-1 -mx-1"></div>
+            <div class="px-2 py-1 text-xs font-medium text-muted-foreground select-none">Filter</div>
+            ${filterOpts.map(([val, lbl]) => `<button type="button" role="menuitemradio" aria-checked="${shellFilterMode === val}" data-shell-filter="${val}" class="${itemCls}"><span>${lbl}</span><span class="text-xs text-muted-foreground">${shellFilterMode === val ? "on" : ""}</span></button>`).join("")}
+            <div role="separator" class="h-px bg-border my-1 -mx-1"></div>
+            <button type="button" role="menuitemcheckbox" aria-checked="${shellShowProjectFolders}" data-shell-toggle-projects="1" class="${itemCls}"><span>Show Project Folders</span><span class="text-xs text-muted-foreground">${shellShowProjectFolders ? "On" : "Off"}</span></button>
+          `;
+          document.body.appendChild(pop);
+          const popRect = pop.getBoundingClientRect();
+          const vw = window.innerWidth || 1280;
+          const vh = window.innerHeight || 800;
+          const clampedLeft = Math.max(8, Math.min(Math.round(r.right - popRect.width), Math.round(vw - popRect.width - 8)));
+          const clampedTop = Math.max(8, Math.min(Math.round(r.bottom + 4), Math.round(vh - popRect.height - 8)));
+          pop.style.left = `${clampedLeft}px`;
+          pop.style.top = `${clampedTop}px`;
+          if (anchorEl) anchorEl.setAttribute("aria-expanded", "true");
+          pop.querySelectorAll("[data-shell-sort]").forEach((b) => {
+            b.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              window.csgSidebarController?.setSortMode?.(b.dataset.shellSort);
+              pop.remove();
+              if (anchorEl) anchorEl.setAttribute("aria-expanded", "false");
+            });
+          });
+          pop.querySelectorAll("[data-shell-filter]").forEach((b) => {
+            b.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              window.csgSidebarController?.setFilterMode?.(b.dataset.shellFilter);
+              pop.remove();
+              if (anchorEl) anchorEl.setAttribute("aria-expanded", "false");
+            });
+          });
+          const toggleProjBtn = pop.querySelector("[data-shell-toggle-projects]");
+          if (toggleProjBtn) {
+            toggleProjBtn.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              window.csgSidebarController?.setShowProjectFolders?.(!shellShowProjectFolders);
+              pop.remove();
+              if (anchorEl) anchorEl.setAttribute("aria-expanded", "false");
+            });
+          }
+          const dismiss = (ev) => {
+            if (ev.type === "keydown" && ev.key !== "Escape") return;
+            if (ev.type === "click" && (pop.contains(ev.target) || (anchorEl && anchorEl.contains(ev.target)))) return;
+            pop.remove();
+            if (anchorEl) anchorEl.setAttribute("aria-expanded", "false");
+            window.removeEventListener("click", dismiss, true);
+            window.removeEventListener("keydown", dismiss, true);
+          };
+          setTimeout(() => {
+            window.addEventListener("click", dismiss, true);
+            window.addEventListener("keydown", dismiss, true);
+          }, 0);
+        };
+        const activeCustomBtn = visibleCustomBtn || customBtn;
+        if (activeCustomBtn && activeCustomBtn.dataset.csgCustomBound !== "1") {
+          activeCustomBtn.dataset.csgCustomBound = "1";
+          activeCustomBtn.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            notifyCore(SIDEBAR_EVENTS.customizeMenu, "toggle");
+            openCustomizePopover(activeCustomBtn);
+          });
+        }
+        applyShowProjectFolders();
         if (!scrollHost.querySelector('[data-testid="pinned-section-header"]')) {
           const sr = scrollHost.querySelector(".sr-only");
           if (sr) {
@@ -1760,7 +1886,9 @@ if (typeof document !== "undefined") {
               ? norm.filter((r) => r.hasUnread)
               : norm.filter((r) => !r.project && !r.pinned);
         const visible = sortAndFilterRows(base, shellSortMode, shellFilterMode, shellManualOrder);
-        shellConvList.innerHTML = visible.map(renderConversationRowHtml).join("");
+        shellConvList.innerHTML = visible.length
+          ? visible.map(renderConversationRowHtml).join("")
+          : `<div class="px-2 py-2 text-xs text-muted-foreground select-none" data-empty-section="conversations">No conversations</div>`;
         bindConversationRowActions(shellConvList);
         if (cachedProjects.length > 0 && expandedProjects.size > 0) {
           renderProjectsIntoShell(cachedProjects);
@@ -1838,12 +1966,18 @@ if (typeof document !== "undefined") {
           persistShellPrefs();
           renderIntoShell(cachedConversations);
         },
+        setShowProjectFolders(show) {
+          shellShowProjectFolders = Boolean(show);
+          persistShellPrefs();
+          applyShowProjectFolders();
+        },
         archiveConversation: archiveShellConversation,
         togglePinConversation: togglePinShellConversation,
         getState() {
           return {
             sortMode: shellSortMode,
             filterMode: shellFilterMode,
+            showProjectFolders: shellShowProjectFolders,
             manualOrder: shellManualOrder.slice(),
             archivedIds: Array.from(archivedIds),
             pinnedOverrides: { ...pinnedOverrides },

@@ -158,7 +158,39 @@ static void test_transport_csprng_and_mixed_channels(void) {
     }
     assert(got_reord == 2);
 
-    printf("[PASS] transport_csprng_and_mixed_channels (ordered=%d/%d, mixed_other=%d, initial_reorder=2/2)\n",
+    /* 4. Verify mixed-version interop: a legacy peer sending CSG_FLAG_ORDERED with
+     * the 2-byte per-channel ordered seq prefix (but omitting CSG_FLAG_ORDERED_SEQ)
+     * is decoded cleanly in strict order. */
+    {
+        uint8_t leg_payload[2 + 12];
+        csg_put_u16(leg_payload, 3u); /* next ordered seq after ord-first(1) & ord-second(2) */
+        memcpy(leg_payload + 2, "legacy-peer!", 12);
+        csg_header_t lhdr;
+        memset(&lhdr, 0, sizeof(lhdr));
+        lhdr.magic = CSG_PROTO_MAGIC;
+        lhdr.version = CSG_PROTO_VERSION;
+        lhdr.type = CSG_PKT_DATA;
+        lhdr.flags = (uint8_t)(CSG_FLAG_RELIABLE | CSG_FLAG_ORDERED); /* no CSG_FLAG_ORDERED_SEQ */
+        lhdr.channel = CSG_CHAN_RELIABLE_ORDERED;
+        lhdr.session_id = s3.session_id;
+        lhdr.seq = 99u; /* intentionally different transport seq */
+        lhdr.window = CSG_WINDOW_MAX;
+        lhdr.payload_len = (uint16_t)sizeof(leg_payload);
+        uint8_t lwire[CSG_MAX_PACKET_SIZE];
+        size_t lwn = csg_proto_encode(lwire, sizeof(lwire), &lhdr, leg_payload);
+        assert(lwn > 0u);
+        assert(sock_c3.send_dgram(&sock_c3, &pipe3.addr_b, lwire, lwn) > 0);
+        csg_transport_poll(&s3, now + 10);
+        uint8_t lout[64];
+        csg_channel_t lch;
+        int ln = csg_transport_recv(&s3, lout, sizeof(lout) - 1, &lch);
+        assert(ln == 12);
+        lout[ln] = '\0';
+        assert(lch == CSG_CHAN_RELIABLE_ORDERED);
+        assert(strcmp((const char *)lout, "legacy-peer!") == 0);
+    }
+
+    printf("[PASS] transport_csprng_and_mixed_channels (ordered=%d/%d, mixed_other=%d, initial_reorder=2/2, legacy_interop=ok)\n",
            got_ordered, k_ordered, got_other);
 }
 

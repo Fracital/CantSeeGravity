@@ -99,8 +99,8 @@ body[data-agy-theme="christmas"] {
   --agy-theme-accent: #e23a3a;
   --agy-m3-accent: #8ab4f8;
   --csg-selection-blue: #2F71E3;
-  --agy-theme-link: #d8716c;
-  --link: #d8716c;
+  --agy-theme-link: #ea7873;
+  --link: #ea7873;
 }
 
 html {
@@ -369,14 +369,14 @@ body[data-csg-destination="NewRun"] #home-scroll {
 
 #new-conversation-button,
 #plugins-button {
-  color: var(--agy-theme-link, #d8716c) !important;
+  color: var(--agy-theme-link, #ea7873) !important;
   text-shadow: none !important;
 }
 
 #agy-browser-tabstrip .agy-tab[data-active="1"] {
   text-shadow: none !important;
-  background: color-mix(in srgb, var(--agy-tabstrip-accent, #d8716c) 14%, var(--agy-tabstrip-active-bg, #131317)) !important;
-  border-color: color-mix(in srgb, var(--agy-tabstrip-accent, #d8716c) 45%, var(--agy-tabstrip-border)) !important;
+  background: color-mix(in srgb, var(--agy-tabstrip-accent, #ea7873) 14%, var(--agy-tabstrip-active-bg, #131317)) !important;
+  border-color: color-mix(in srgb, var(--agy-tabstrip-accent, #ea7873) 45%, var(--agy-tabstrip-border)) !important;
 }
 
 /* Icon/text alignment on buttons above the chatbar (#1584 C) */
@@ -413,17 +413,28 @@ body[data-csg-destination="NewRun"] #home-scroll {
   max-width: none;
 }
 
-/* Real Antigravity christmas theme: <a> links (#new-conversation-button, #plugins-button) inherit coral-salmon #d8716c (sampled rgb(216,113,108)), <button> (#automations-button) stays warm cream #fbf3e4, section headers muted grey #87888f, nav font 14px */
+/* Real Antigravity christmas theme: <a> links (#new-conversation-button, #plugins-button) inherit coral-salmon #ea7873 (rgb(234,120,115)), <button> (#automations-button) stays warm cream #fbf3e4, section headers muted grey #87888f, nav font 14px */
 html.agy-custom-theme-active #sidebar-navigation-items a,
 html.agy-custom-theme-active #new-conversation-button,
 html.agy-custom-theme-active #plugins-button {
-  color: #d8716c !important;
+  color: #ea7873 !important;
   font-size: 14px !important;
 }
 
-html.agy-custom-theme-active #automations-button {
+html.agy-custom-theme-active #automations-button,
+html.agy-custom-theme-active [data-testid="pinned-section-header"],
+html.agy-custom-theme-active #csg-conversations-list [data-testid="conversation-row-sidebar"],
+html.agy-custom-theme-active #csg-conversations-list .agy-sidebar-row,
+html.agy-custom-theme-active #csg-projects-list .agy-sidebar-row {
   color: #fbf3e4 !important;
+}
+
+html.agy-custom-theme-active #automations-button {
   font-size: 14px !important;
+}
+
+html.agy-custom-theme-active [data-testid="sidebar-add-project-button"] > svg {
+  color: #cbc9bb !important;
 }
 
 html.agy-custom-theme-active #projects-section-header,
@@ -746,13 +757,22 @@ body[data-agy-theme] #agent-input-box,
   opacity: 1;
 }
 
-/* Bright Christmas red send button (#1740 item 4) */
+/* Bright Christmas red send button (#1740 item 4) and muted empty state (#2376 item 3) */
 .surface-composer-card #csg-shell-send.csg-send-btn,
 body[data-agy-theme] #csg-shell-send.csg-send-btn,
 #csg-shell-send {
   background: var(--primary, #e23a3a) !important;
   background-color: var(--primary, #e23a3a) !important;
   color: #ffffff !important;
+}
+
+.surface-composer-card #csg-shell-send[data-empty="1"],
+body[data-agy-theme] #csg-shell-send[data-empty="1"],
+button[data-testid="send-button"][data-empty="1"],
+#csg-shell-send[data-empty="1"],
+.csg-send-btn[data-empty="1"] {
+  background: rgba(118, 52, 46, 0.92) !important;
+  background-color: rgba(118, 52, 46, 0.92) !important;
 }
 
 .csg-send-btn:hover {
@@ -1189,4 +1209,19 @@ button[aria-label^="Agent permissions"] > span {
     max-width: 100% !important;
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
+}
+
+/* Wave 42b (#2440 item 1): Float scroll-to-bottom button centered ABOVE composer, strictly hidden at bottom */
+.agy-scroll-bottom {
+  position: absolute !important;
+  left: 50% !important;
+  bottom: calc(100% + 12px) !important;
+  z-index: 25 !important;
+}
+
+.agy-scroll-bottom.opacity-0,
+.agy-scroll-bottom[data-at-bottom="1"] {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
 }

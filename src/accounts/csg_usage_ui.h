@@ -23,8 +23,10 @@ size_t csg_usage_render_json(
 
 /* Parse a usage JSON payload (accepts both live /api/usage quotas[] and
  * legacy primary.models[] schemas) into the store's primary account.
- * Zero heap allocation. Returns number of quota entries parsed. */
-size_t csg_usage_parse_json(
+ * Zero heap allocation. Atomic commit: mutates store only after full validation.
+ * Returns >= 0 (number of quota entries parsed; 0 for valid empty array),
+ * or < 0 on malformed/out-of-range input. */
+int csg_usage_parse_json(
     const char *json,
     csg_account_store_t *store,
     int64_t now_sec

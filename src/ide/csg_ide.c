@@ -5,21 +5,34 @@
 
 static void compute_composer_rect(const csg_ide_t *ide, csg_snow_rect_t *out) {
     const csg_layout_metrics_t *m = csg_layout_metrics_default();
-    float left = ide->sidebar_open ? m->sidebar_w : 0.0f;
-    float right = ide->overview_open ? m->overview_w : 0.0f;
+    float sa_left = ide->safe_area.left;
+    float sa_right = ide->safe_area.right;
+    float sa_top = ide->safe_area.top;
+    float sa_bottom = ide->safe_area.bottom;
+    float usable_w = ide->viewport_w - sa_left - sa_right;
+    if (usable_w < 260.0f) usable_w = 260.0f;
+
+    float left = sa_left + (ide->sidebar_open ? m->sidebar_w : 0.0f);
+    float right = sa_right + (ide->overview_open ? m->overview_w : 0.0f);
     float center_w = ide->viewport_w - left - right;
-    if (center_w < 320.0f) {
-        center_w = 320.0f;
+    if (center_w < 260.0f) {
+        /* Narrow/mobile viewport: keep composer within safe-area bounds. */
+        left = sa_left;
+        center_w = usable_w;
     }
     float comp_w = center_w - 48.0f;
     if (comp_w > m->composer_max_w) {
         comp_w = m->composer_max_w;
     }
     if (comp_w < 260.0f) {
-        comp_w = 260.0f;
+        comp_w = usable_w < 260.0f ? usable_w : 260.0f;
+    }
+    float comp_y = ide->viewport_h - sa_bottom - m->composer_min_h - m->composer_bottom_margin;
+    if (comp_y < sa_top + m->top_tabbar_h) {
+        comp_y = sa_top + m->top_tabbar_h;
     }
     out->x = left + (center_w - comp_w) * 0.5f;
-    out->y = ide->viewport_h - ide->safe_area.bottom - m->composer_min_h - m->composer_bottom_margin;
+    out->y = comp_y;
     out->w = comp_w;
     out->h = m->composer_min_h;
 }
@@ -27,6 +40,13 @@ static void compute_composer_rect(const csg_ide_t *ide, csg_snow_rect_t *out) {
 static void rebuild_lazy_dom(csg_ide_t *ide) {
     const csg_layout_metrics_t *m = csg_layout_metrics_default();
     ide->dom_count = 0;
+
+    float sa_top = ide->safe_area.top;
+    float sa_left = ide->safe_area.left;
+    float sa_right = ide->safe_area.right;
+    float sa_bottom = ide->safe_area.bottom;
+    float safe_h = ide->viewport_h - sa_top - sa_bottom;
+    if (safe_h < 0.0f) safe_h = 0.0f;
 
     csg_snow_rect_t comp;
     compute_composer_rect(ide, &comp);
@@ -39,12 +59,12 @@ static void rebuild_lazy_dom(csg_ide_t *ide) {
     root->dirty = 1;
     root->tag = "div";
     root->label = "root";
-    root->x = 0.0f;
-    root->y = 0.0f;
-    root->w = ide->viewport_w;
-    root->h = ide->viewport_h;
+    root->x = sa_left;
+    root->y = sa_top;
+    root->w = ide->viewport_w - sa_left - sa_right;
+    root->h = safe_h;
 
-    /* Top bar starts right of sidebar (idx=761: x=257, y=0, w=1572, h=40) */
+    /* Top bar starts right of sidebar (idx=761: x=257, y=0, w=1572, h=40 at 0 safe-area) */
     csg_dom_node_t *tabs = &ide->dom_nodes[ide->dom_count++];
     tabs->id = 1;
     tabs->parent_id = 0;
@@ -52,12 +72,13 @@ static void rebuild_lazy_dom(csg_ide_t *ide) {
     tabs->dirty = 1;
     tabs->tag = "header";
     tabs->label = "tab-strip";
-    tabs->x = ide->sidebar_open ? (m->sidebar_w + 1.0f) : 0.0f;
-    tabs->y = 0.0f;
-    tabs->w = ide->viewport_w - tabs->x;
+    tabs->x = sa_left + (ide->sidebar_open ? (m->sidebar_w + 1.0f) : 0.0f);
+    tabs->y = sa_top;
+    tabs->w = ide->viewport_w - sa_right - tabs->x;
+    if (tabs->w < 0.0f) tabs->w = 0.0f;
     tabs->h = m->top_tabbar_h;
 
-    /* Left sidebar is full height y=0..viewport_h (idx=8..10: 0,0,256x983) */
+    /* Left sidebar is full safe height (idx=8..10: 0,0,256x983 at 0 safe-area) */
     csg_dom_node_t *sb = &ide->dom_nodes[ide->dom_count++];
     sb->id = 2;
     sb->parent_id = 0;
@@ -65,10 +86,10 @@ static void rebuild_lazy_dom(csg_ide_t *ide) {
     sb->dirty = 1;
     sb->tag = "aside";
     sb->label = "sidebar";
-    sb->x = 0.0f;
-    sb->y = 0.0f;
+    sb->x = sa_left;
+    sb->y = sa_top;
     sb->w = ide->sidebar_open ? m->sidebar_w : 0.0f;
-    sb->h = ide->viewport_h;
+    sb->h = safe_h;
 
     /* Right Overview panel (lazy visibility) */
     csg_dom_node_t *ov = &ide->dom_nodes[ide->dom_count++];
@@ -78,10 +99,10 @@ static void rebuild_lazy_dom(csg_ide_t *ide) {
     ov->dirty = 1;
     ov->tag = "aside";
     ov->label = "overview";
-    ov->x = ide->viewport_w - m->overview_w;
-    ov->y = m->header_h;
+    ov->x = ide->viewport_w - sa_right - m->overview_w;
+    ov->y = sa_top + m->header_h;
     ov->w = ide->overview_open ? m->overview_w : 0.0f;
-    ov->h = ide->viewport_h - m->header_h;
+    ov->h = safe_h > m->header_h ? (safe_h - m->header_h) : 0.0f;
 
     /* Chat composer bar */
     csg_dom_node_t *cb = &ide->dom_nodes[ide->dom_count++];
@@ -104,11 +125,11 @@ static bool init_common(csg_ide_t *ide, csg_run_mode_t mode, float viewport_w, f
     ide->sidebar_open = true;
     ide->overview_open = true;
     ide->window_focused = true;
-    ide->signed_in = false; /* Zero sign-in required: defaults to puter.com guest */
+    ide->signed_in = false; /* Zero sign-in required: clean anonymous guest state */
 
-    snprintf(ide->profile_name, sizeof(ide->profile_name), "%s", "Darcy Reed");
-    snprintf(ide->profile_tier, sizeof(ide->profile_tier), "%s", "Ultra");
-    snprintf(ide->active_workspace, sizeof(ide->active_workspace), "%s", "cantseegravity");
+    snprintf(ide->profile_name, sizeof(ide->profile_name), "%s", "Guest");
+    snprintf(ide->profile_tier, sizeof(ide->profile_tier), "%s", "Sign in");
+    snprintf(ide->active_workspace, sizeof(ide->active_workspace), "%s", "No Project");
     snprintf(ide->active_model, sizeof(ide->active_model), "%s", "Orchestrator Gemini Neon Medium");
     snprintf(ide->execution_mode, sizeof(ide->execution_mode), "%s", "Turbo");
 
@@ -308,8 +329,9 @@ bool csg_ide_tick(csg_ide_t *ide, float dt_sec) {
             continue;
         }
         if (strcmp(n->label, "sidebar") == 0) {
+            const char *footer_label = ide->signed_in ? ide->profile_name : "Sign in";
             csg_render_rect(&ide->render, n->x, n->y, n->w, n->h, t->bg_sidebar);
-            csg_render_text(&ide->render, n->x + 16.0f, ide->viewport_h - 28.0f, t->text_primary, ide->profile_name);
+            csg_render_text(&ide->render, n->x + 16.0f, n->y + n->h - 28.0f, t->text_primary, footer_label);
         } else if (strcmp(n->label, "overview") == 0) {
             csg_render_round_rect(&ide->render, n->x, n->y, n->w - 16.0f, n->h - 24.0f, 12.0f, t->bg_card);
         } else if (strcmp(n->label, "composer") == 0) {

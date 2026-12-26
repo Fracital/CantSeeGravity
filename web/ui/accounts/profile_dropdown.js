@@ -129,28 +129,33 @@
       "#agy-account-menu .agy-menu-submenu{" +
       "position:absolute;top:-6px;left:calc(100% + 6px);min-width:216px;max-width:calc(100vw - 24px);" +
       "overflow-y:auto;padding:6px;border-radius:12px;" +
-      "background:var(--card,var(--agy-theme-card,var(--agy-theme-surface,#131317)));" +
+      "background:color-mix(in srgb,var(--agy-theme-card,var(--card,#0e1d17)) 74%,transparent);" +
+      "backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);" +
       "color:var(--agy-theme-fg,var(--foreground,#f3f4f6));" +
-      "border:1px solid var(--border,rgba(255,255,255,0.06));" +
-      "box-shadow:0 12px 32px rgba(0,0,0,0.36);display:none;flex-direction:column;gap:2px;z-index:2147483010;" +
+      "border:1px solid rgba(255,255,255,0.08);" +
+      "box-shadow:inset 0 1px 0 rgba(255,255,255,0.08),0 16px 40px rgba(0,0,0,0.42),0 2px 10px rgba(0,0,0,0.24);" +
+      "display:none;flex-direction:column;gap:2px;z-index:2147483010;" +
       "}" +
       "#agy-account-menu .agy-menu-submenu:empty{display:none !important;}" +
       "#agy-account-menu .agy-menu-submenu::before{content:'';position:absolute;top:-12px;bottom:-12px;width:18px;left:-14px;}" +
+      "#agy-account-menu .agy-menu-submenu[data-side='left']{left:auto;right:calc(100% + 6px);}" +
+      "#agy-account-menu .agy-menu-submenu[data-side='left']::before{left:auto;right:-14px;}" +
       "#agy-account-menu .agy-menu-item-wrap:hover>.agy-menu-submenu,#agy-account-menu .agy-menu-item-wrap:focus-within>.agy-menu-submenu,#agy-account-menu .agy-menu-item-wrap[data-open='1']>.agy-menu-submenu{display:flex;}" +
       "#agy-account-menu .agy-menu-submenu.agy-menu-usage-submenu{min-width:340px;width:max-content;max-width:min(560px,calc(100vw - 24px));max-height:min(72vh,520px);padding:8px;}" +
       "#agy-account-menu .agy-menu-usage-loading,[data-agy-usage-popover='1'] .agy-menu-usage-loading{padding:8px 10px;font-size:12px;color:var(--agy-theme-fg-muted,#87888F);}" +
       ".agy-usage-card{display:flex;flex-direction:column;gap:10px;padding:4px 6px;min-width:268px;box-sizing:border-box;}" +
-      ".agy-usage-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid var(--border,rgba(255,255,255,0.06));}" +
+      ".agy-usage-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.08);}" +
       ".agy-usage-title{font-size:12px;font-weight:600;color:var(--agy-theme-fg,var(--foreground,#f3f4f6));}" +
       ".agy-usage-plan{font-size:11px;font-weight:500;color:var(--agy-plan-ultra,#c58af9);}" +
       ".agy-usage-row{display:flex;flex-direction:column;gap:4px;}" +
       ".agy-usage-row-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;}" +
       ".agy-usage-model{font-weight:500;color:var(--agy-theme-fg,var(--foreground,#f3f4f6));}" +
-      ".agy-usage-pct{font-size:11px;font-variant-numeric:tabular-nums;color:var(--agy-theme-fg-muted,var(--muted-foreground,#87888F));}" +
-      ".agy-usage-bar{width:100%;height:6px;border-radius:999px;background:var(--agy-m3-track,rgba(128,128,140,0.24));overflow:hidden;}" +
+      ".agy-usage-pct{font-size:11px;font-variant-numeric:tabular-nums;color:var(--agy-theme-fg-muted,var(--muted-foreground,#9aa0a6));}" +
+      ".agy-usage-bar{width:100%;height:6px;border-radius:999px;background:var(--agy-m3-track,rgba(255,255,255,0.10));overflow:hidden;}" +
       ".agy-usage-bar-fill{height:100%;border-radius:999px;background:var(--agy-theme-accent,var(--agy-m3-accent,#8ab4f8));transition:width 180ms ease;}" +
-      ".agy-usage-reset{font-size:11px;color:var(--agy-theme-fg-muted,var(--muted-foreground,#87888F));}" +
-      "[data-agy-usage-popover='1']{position:fixed;z-index:2147482010;width:320px;max-width:calc(100vw - 16px);max-height:calc(100vh - 24px);overflow-y:auto;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--card,var(--agy-theme-card,#131317)) 84%,transparent);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);color:var(--agy-theme-fg,var(--foreground,#f3f4f6));border:1px solid var(--border,rgba(255,255,255,0.08));box-shadow:0 12px 32px rgba(0,0,0,0.34),0 2px 8px rgba(0,0,0,0.18);font-family:'Google Sans','Roboto',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;box-sizing:border-box;}" +
+      ".agy-usage-reset{font-size:11px;color:var(--agy-theme-fg-muted,var(--muted-foreground,#9aa0a6));}" +
+      ".agy-usage-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);font-size:11px;color:var(--agy-theme-fg-muted,var(--muted-foreground,#9aa0a6));}" +
+      "[data-agy-usage-popover='1']{position:fixed;z-index:2147482010;width:320px;max-width:calc(100vw - 16px);max-height:calc(100vh - 24px);overflow-y:auto;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--agy-theme-card,var(--card,#0e1d17)) 74%,transparent);backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);color:var(--agy-theme-fg,var(--foreground,#f3f4f6));border:1px solid rgba(255,255,255,0.08);box-shadow:inset 0 1px 0 rgba(255,255,255,0.08),0 16px 40px rgba(0,0,0,0.42),0 2px 10px rgba(0,0,0,0.24);font-family:'Google Sans','Roboto',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;box-sizing:border-box;}" +
       "[data-agy-usage-popover='1'][hidden]{display:none !important;}";
     document.head.appendChild(style);
   }
@@ -212,6 +217,13 @@
     header.appendChild(plan);
     card.appendChild(header);
 
+    if (data.quotas.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "agy-menu-usage-loading";
+      empty.textContent = "No usage data yet";
+      card.appendChild(empty);
+    }
+
     for (const q of data.quotas) {
       const pct = Math.max(0, Math.min(100, Math.round(Number(q.remaining_pct != null ? q.remaining_pct : 100))));
       const row = document.createElement("div");
@@ -245,6 +257,18 @@
       card.appendChild(row);
     }
 
+    if (data.reset_in_seconds != null) {
+      const footer = document.createElement("div");
+      footer.className = "agy-usage-footer";
+      const acct = document.createElement("span");
+      acct.textContent = String(data.account || "");
+      const rst = document.createElement("span");
+      rst.textContent = formatResetTimer(data.reset_in_seconds);
+      footer.appendChild(acct);
+      footer.appendChild(rst);
+      card.appendChild(footer);
+    }
+
     hostEl.appendChild(card);
   }
 
@@ -254,14 +278,29 @@
       renderUsageCard(hostEl, cachedUsageData);
     }
     fetchLiveUsage(force).then((data) => {
-      if (data && hostEl.isConnected) renderUsageCard(hostEl, data);
+      if (!hostEl.isConnected) return;
+      if (data) {
+        renderUsageCard(hostEl, data);
+      } else if (!cachedUsageData) {
+        renderUsageCard(hostEl, null);
+      }
     });
   }
+
+  /* Verbatim View Usage toggle clock/gauge SVG from /home/dev/.local/share/antigravity-patch/live.js:33775 */
+  const LIVE_USAGE_TOGGLE_SVG =
+    '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M8 2a6 6 0 1 1-4.24 1.76"/>' +
+    '<path d="M8 5v3.5l2.2 1.3"/>' +
+    '</svg>';
 
   function bindTitlebarUsageClock() {
     const clockBtn = document.getElementById("titlebar-history-button");
     if (!clockBtn || clockBtn.dataset.csgUsagePopoverBound === "1") return;
     clockBtn.dataset.csgUsagePopoverBound = "1";
+    clockBtn.setAttribute("aria-label", "Toggle Usage");
+    clockBtn.title = "Toggle Usage";
+    clockBtn.innerHTML = LIVE_USAGE_TOGGLE_SVG;
     ensureStyles();
 
     let pop = document.querySelector('[data-agy-usage-popover="1"]');
@@ -297,12 +336,22 @@
         ovRect.height > 0
       );
       if (ovVisible) {
-        const rightPx = Math.max(8, Math.round(vw - ovRect.right));
-        const topPx = Math.max(8, Math.round(ovRect.bottom + 8));
-        pop.style.top = topPx + "px";
-        pop.style.right = rightPx + "px";
-        pop.style.left = "auto";
-        pop.style.maxHeight = Math.max(140, Math.round(vh - topPx - 12)) + "px";
+        const belowTop = Math.max(8, Math.round(ovRect.bottom + 8));
+        const belowAvail = vh - belowTop - 12;
+        if (belowAvail >= 180) {
+          const rightPx = Math.max(8, Math.round(vw - ovRect.right));
+          pop.style.top = belowTop + "px";
+          pop.style.right = rightPx + "px";
+          pop.style.left = "auto";
+          pop.style.maxHeight = Math.round(belowAvail) + "px";
+        } else {
+          const sideTop = Math.max(8, Math.round(ovRect.top));
+          const sideRight = Math.min(vw - 328, Math.max(8, Math.round(vw - ovRect.left + 8)));
+          pop.style.top = sideTop + "px";
+          pop.style.right = Math.max(8, sideRight) + "px";
+          pop.style.left = "auto";
+          pop.style.maxHeight = Math.max(160, Math.round(vh - sideTop - 12)) + "px";
+        }
         return;
       }
       const mainHome = document.querySelector("main#agy-home");
@@ -666,13 +715,22 @@
     }
 
     function positionMenu() {
+      const vw = document.documentElement.clientWidth || window.innerWidth;
+      const vh = document.documentElement.clientHeight || window.innerHeight;
       const rect = trigger.getBoundingClientRect();
-      const left = Math.max(8, Math.round(rect.left));
-      const bottom = Math.max(52, Math.round(window.innerHeight - rect.top + 6));
+      const menuW = Math.max(248, Math.round(menu.getBoundingClientRect().width || 248));
+      const left = Math.max(8, Math.min(Math.round(rect.left), Math.max(8, vw - menuW - 8)));
+      const bottom = Math.max(52, Math.min(Math.round(vh - rect.top + 6), Math.max(52, vh - 120)));
       menu.style.position = "fixed";
       menu.style.left = left + "px";
       menu.style.bottom = bottom + "px";
       menu.style.top = "auto";
+      menu.style.maxHeight = Math.max(160, vh - bottom - 12) + "px";
+      const subSide = (left + menuW + 346 > vw && left >= 220) ? "left" : "right";
+      const subs = menu.querySelectorAll(".agy-menu-submenu");
+      for (const s of subs) {
+        s.setAttribute("data-side", subSide);
+      }
     }
 
     function openMenu() {

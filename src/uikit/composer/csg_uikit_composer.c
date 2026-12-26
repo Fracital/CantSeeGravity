@@ -350,7 +350,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-model-wrap",
 		.classes    = "flex items-center gap-0 min-w-0",
 		.text       = "",
-		.x = 689.0f, .y = 915.0f, .w = 257.31f, .h = 28.0f,
+		.x = 689.0f, .y = 915.0f, .w = 239.31f, .h = 28.0f,
 		.event_id   = 0u,
 		.event_mask = 0u
 	},
@@ -361,7 +361,7 @@ static const csg_uikit_node_t k_composer_nodes[] = {
 		.dom_id     = "csg-composer-model-btn",
 		.classes    = "flex cursor-pointer items-center h-7 pointer-coarse:h-9 gap-1 rounded-full pl-2 pr-1 text-sm text-secondary-foreground select-none outline-none hover:bg-secondary transition-colors min-w-0 max-w-full",
 		.text       = "",
-		.x = 689.0f, .y = 915.0f, .w = 257.31f, .h = 28.0f,
+		.x = 689.0f, .y = 915.0f, .w = 239.31f, .h = 28.0f,
 		.event_id   = CSG_COMPOSER_EV_MODEL_TOGGLE,
 		.event_mask = EV_BIT(CSG_EV_CLICK)
 	},

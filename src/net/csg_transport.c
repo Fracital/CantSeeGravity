@@ -601,23 +601,17 @@ static void handle_packet(csg_transport_t *t, const csg_addr_t *from, const uint
 		if (is_dup) return;
 
 		if (hdr.channel == CSG_CHAN_RELIABLE_ORDERED && (hdr.flags & CSG_FLAG_ORDERED)) {
-			uint16_t ord_seq = hdr.seq;
-			const uint8_t *ord_payload = payload;
-			uint16_t ord_len = hdr.payload_len;
-			if (hdr.flags & CSG_FLAG_ORDERED_SEQ) {
-				if (hdr.payload_len < 2u || !payload) return;
-				ord_seq = csg_get_u16(payload);
-				ord_payload = payload + 2u;
-				ord_len = (uint16_t)(hdr.payload_len - 2u);
-				/* Explicit per-channel ordered seq starts at 1; never skip
-				 * missing packet 1 when packet 2 arrives first. */
-				if (!t->has_ordered_seq) {
-					t->has_ordered_seq = true;
-					t->next_ordered_seq = 1u;
-				}
-			} else if (!t->has_ordered_seq) {
+			/* All ordered packets carry the 2-byte per-channel sequence prefix
+			 * (CSG_FLAG_ORDERED_SEQ is set by current senders; legacy senders that
+			 * already include the 2-byte prefix without setting CSG_FLAG_ORDERED_SEQ
+			 * are decoded identically so mixed-version peers interoperate cleanly). */
+			if (hdr.payload_len < 2u || !payload) return;
+			uint16_t ord_seq = csg_get_u16(payload);
+			const uint8_t *ord_payload = payload + 2u;
+			uint16_t ord_len = (uint16_t)(hdr.payload_len - 2u);
+			if (!t->has_ordered_seq) {
 				t->has_ordered_seq = true;
-				t->next_ordered_seq = hdr.seq;
+				t->next_ordered_seq = 1u;
 			}
 			if (ord_seq == t->next_ordered_seq) {
 				deliver_data_unit(t, hdr.flags, hdr.channel, ord_payload, ord_len, now_ms);

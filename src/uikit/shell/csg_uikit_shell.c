@@ -427,7 +427,27 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		660.50f, 878.00f, 758.00f, 40.00f, 0, 0
 	},
 	{
+		85u, CSG_SHELL_NODE_ROOT, "radialgradient", "csg-gem-r",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
 		86u, CSG_SHELL_NODE_ROOT, "lineargradient", "csg-gem-sparkle",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		87u, CSG_SHELL_NODE_ROOT, "radialgradient", "csg-gem-y",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		88u, CSG_SHELL_NODE_ROOT, "radialgradient", "csg-gem-g",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		89u, CSG_SHELL_NODE_ROOT, "radialgradient", "csg-gem-b",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
@@ -719,7 +739,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		147u, 143u, "button", "model-selector-trigger",
 		"", "",
-		696.50f, 922.00f, 245.88f, 28.00f, 0, 0
+		696.50f, 922.00f, 227.88f, 28.00f, 0, 0
 	},
 	{
 		148u, 147u, "span", "model-selector-trigger-label",
@@ -943,6 +963,11 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	},
 	{
 		192u, CSG_SHELL_NODE_HOME_SURFACE, "div", "user-input-step",
+		"", "",
+		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
+	},
+	{
+		193u, CSG_SHELL_NODE_HOME_SURFACE, "div", "cascade-system-message-toolbar",
 		"", "",
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	}

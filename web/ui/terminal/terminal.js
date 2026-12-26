@@ -932,9 +932,13 @@ els.splitContainer?.addEventListener("mouseup", (ev) => {
     return;
   }
   const rect = els.panel.getBoundingClientRect();
-  els.selPopup.style.left = `${Math.max(8, Math.min(ev.clientX - rect.left, rect.width - 250))}px`;
-  els.selPopup.style.top = `${Math.max(40, ev.clientY - rect.top - 36)}px`;
   els.selPopup.classList.remove("csg-term-hidden");
+  const popW = els.selPopup.offsetWidth || 220;
+  const popH = els.selPopup.offsetHeight || 30;
+  const maxLeft = Math.max(8, rect.width - popW - 8);
+  const maxTop = Math.max(40, rect.height - popH - 8);
+  els.selPopup.style.left = `${Math.max(8, Math.min(ev.clientX - rect.left, maxLeft))}px`;
+  els.selPopup.style.top = `${Math.max(40, Math.min(ev.clientY - rect.top - popH - 6, maxTop))}px`;
 });
 
 els.btnSelQuote?.addEventListener("click", () => {

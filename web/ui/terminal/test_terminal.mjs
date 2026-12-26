@@ -202,4 +202,28 @@ assert.deepEqual(dispatched.map((e) => e.type), [
   "csg:terminal-open-artifact-result"
 ]);
 
-console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok");
+/* 7. Verify Wave 41 persistent CWD, 10s timeout, and 256 KiB output cap in terminal_pty_server.mjs */
+const ptyMod = await import(path.join(__dirname, "terminal_pty_server.mjs"));
+assert.equal(ptyMod.DEFAULT_COMMAND_TIMEOUT_MS, 10_000);
+assert.equal(ptyMod.MAX_OUTPUT_BYTES, 256 * 1024);
+const repoRoot = path.resolve(__dirname, "..", "..", "..");
+const r1 = await ptyMod.executeSessionCommand("cd src && pwd", repoRoot);
+assert.equal(r1.code, 0);
+assert.equal(r1.cwd, path.join(repoRoot, "src"));
+const r2 = await ptyMod.executeSessionCommand("pwd", r1.cwd);
+assert.equal(r2.code, 0);
+assert.equal(r2.output.trim(), path.join(repoRoot, "src"));
+const rCap = await ptyMod.executeSessionCommand("head -c 300000 /dev/zero | tr '\\0' 'A'", repoRoot, { maxOutputBytes: 4096 });
+assert.equal(rCap.truncated, true);
+assert.ok(rCap.output.includes("output truncated"));
+const rTimeout = await ptyMod.executeSessionCommand("sleep 5", repoRoot, { timeoutMs: 150 });
+assert.equal(rTimeout.timedOut, true);
+assert.equal(rTimeout.code, 124);
+
+/* 8. Verify Wave 42b zero fabricated subagent flash on empty state */
+const emptyOvHtml = ovMod.renderOverviewPanelHtml({ open: true, subagents: [] });
+assert.ok(!emptyOvHtml.includes("Active session"), "Must not fabricate Active session subagent");
+assert.ok(emptyOvHtml.includes("No active subagents"));
+assert.ok(emptyOvHtml.includes('data-overview-subagents-count>0<'));
+
+console.log("PASS test_terminal.mjs html_markers=20 css_sha256=3/3 csg1_wire_crc32=ok bridges=ok shell_env_wsl=ok standalone=ok overview_review=ok wave32g=ok wave39b=ok wave41=ok wave42b=ok");

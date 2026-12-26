@@ -43,7 +43,7 @@ const QR_MODAL_HTML = `<div id="qr-sync-modal" class="agy-overlay-hidden" data-m
   <div id="qr-sync-frame" class="agy-dialog agy-qr-modal surface-glass" role="dialog" aria-modal="true" aria-labelledby="qr-sync-title" tabindex="-1">
     <div id="qr-sync-header" class="agy-dialog-header">
       <h2 id="qr-sync-title" class="agy-dialog-title">Link Device with Sync Chain</h2>
-      <button id="qr-sync-close" type="button" class="agy-dialog-close" aria-label="Close">Close</button>
+      <button id="qr-sync-close" type="button" class="agy-dialog-close" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z"></path></svg></button>
     </div>
     <button id="qr-tab-present" type="button" class="agy-btn agy-btn--secondary" role="tab" aria-selected="true" data-autofocus="true">Show QR &amp; Words</button>
     <button id="qr-tab-scan" type="button" class="agy-btn agy-btn--secondary" role="tab" aria-selected="false">Scan / Paste Code</button>
