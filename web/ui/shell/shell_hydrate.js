@@ -4673,6 +4673,15 @@ function setupShellDropdownsAndProjects() {
 
     if (!thread) return;
     const rawFocus = String(opts.focus || opts.statusMessage || "").trim();
+    /* When subagents are running and focus is blank or generic "Working", show verbatim "X subagents running" */
+    if (subCount > 0 && (!rawFocus || /^working$/i.test(rawFocus))) {
+      stopStatusTick();
+      activeStatusStartedAt = 0;
+      activeStatusStepKey = "";
+      activeStatusLabelText = `${subCount} subagent${subCount === 1 ? "" : "s"} running`;
+      renderSubagentsRunningButton(thread, subCount);
+      return;
+    }
     const labelText = rawFocus || "Working";
     const incomingStartMs = Number(opts.stepStartedAtMs || opts.startedAtMs || 0);
     const stepKey = `${labelText}|${incomingStartMs}`;
@@ -5386,26 +5395,7 @@ function setupShellDropdownsAndProjects() {
       tab.setAttribute("data-active", match ? "1" : "0");
       tab.setAttribute("aria-selected", match ? "true" : "false");
     }
-    if (!matched) {
-      const title = resolvedTitle || targetCid.slice(0, 8);
-      const tabEl = document.createElement("div");
-      tabEl.id = `pinned-tab-${targetCid}`;
-      tabEl.className = "agy-tab";
-      tabEl.setAttribute("role", "tab");
-      tabEl.setAttribute("tabindex", "0");
-      tabEl.setAttribute("data-conversation-id", targetCid);
-      tabEl.setAttribute("data-pinned", "0");
-      tabEl.setAttribute("data-active", "1");
-      tabEl.setAttribute("aria-selected", "true");
-      tabEl.title = title;
-      tabEl.innerHTML =
-        `<span class="agy-tab-title">${escapeChatHtml(title)}</span>` +
-        `<button type="button" class="agy-tab-close" aria-label="Close tab"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.75 2.75l6.5 6.5M9.25 2.75l-6.5 6.5" /></svg></button>`;
-      strip.appendChild(tabEl);
-      if (typeof bindTabInteractions === "function") {
-        bindTabInteractions(tabEl, strip, targetCid, title);
-      }
-    }
+    /* #agy-browser-tabstrip holds pinned conversations only; never inject unpinned data-pinned="0" tabs */
   };
 
   const openDevboxConversation = (cid, optTitle = "", optProject = "", opts = {}) => {
@@ -7811,7 +7801,7 @@ function setupShellDropdownsAndProjects() {
               .map((line, i) => {
                 const ln = i + 1;
                 const hi = startL > 0 && ln >= startL && ln <= Math.max(startL, endL);
-                const codeHtml = hlFn ? hlFn(line, ext) : esc(line);
+                const codeHtml = hlFn ? hlFn(ext, line) : esc(line);
                 return (
                   `<div data-aux-line="${ln}" class="flex leading-5 ${hi ? "bg-primary/20 rounded-sm" : ""}">` +
                   `<span class="select-none text-right pr-3 text-muted-foreground/60 tabular-nums shrink-0" style="min-width:36px;">${ln}</span>` +

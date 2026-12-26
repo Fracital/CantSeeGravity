@@ -141,8 +141,7 @@ function createSafeStepIconEl(rawIcon) {
 }
 
 function appendSafeStepRowContent(targetEl, pres, label) {
-  const iconEl = createSafeStepIconEl(pres && pres.icon);
-  if (iconEl) targetEl.appendChild(iconEl);
+  /* Real Antigravity tool rows do not render invented left-side Material icons */
   const rawPath = pres && pres.filePath ? String(pres.filePath).trim() : "";
   const fileBase = pres && pres.fileBase ? String(pres.fileBase) : "";
   const safeHref = rawPath
@@ -310,9 +309,6 @@ export function getLiveStepsFromSnapshot(snapshot) {
   if (Array.isArray(snapshot.in_flight_steps)) {
     for (const s of snapshot.in_flight_steps) pushStep(s);
   }
-  if (Array.isArray(snapshot.steps)) {
-    for (const s of snapshot.steps) pushStep(s);
-  }
 
   /* Scan all turns since the last user message (up to 24 tail turns) */
   const turns = Array.isArray(snapshot.turns) ? snapshot.turns : [];
@@ -347,18 +343,19 @@ export function getLiveStepsFromSnapshot(snapshot) {
     }
   }
 
-  if (Array.isArray(snapshot.subagents)) {
-    for (const sa of snapshot.subagents) {
-      if (!sa || typeof sa !== "object") continue;
-      const st = String(sa.status || sa.state || "").toLowerCase();
-      if (st === "running" || st === "working" || st === "active") {
-        const name = String(sa.name || sa.role || sa.agent || sa.id || "Subagent").trim();
-        pushStep({
-          label: `${name}${sa.focus ? ` - ${sa.focus}` : ""}`,
-          detail: String(sa.brief || sa.summary || "").trim().slice(0, 240),
-          status: st
-        });
-      }
+  const subList = Array.isArray(snapshot.subagents)
+    ? snapshot.subagents
+    : (Array.isArray(snapshot.subagents?.items) ? snapshot.subagents.items : []);
+  for (const sa of subList) {
+    if (!sa || typeof sa !== "object") continue;
+    const st = String(sa.status || sa.state || "").toLowerCase();
+    if (st === "running" || st === "working" || st === "active") {
+      const name = String(sa.name || sa.role || sa.agent || sa.id || "Subagent").trim();
+      pushStep({
+        label: `${name}${sa.focus ? ` - ${sa.focus}` : ""}`,
+        detail: String(sa.brief || sa.summary || "").trim().slice(0, 240),
+        status: st
+      });
     }
   }
 

@@ -807,35 +807,96 @@ body[data-aux-open="true"] #aux-side-panel-wrap {
   border-left: 0 !important;
 }
 
+/* Fix right-pane border: single crisp 1px edge below the 40px top toolbar row */
 body[data-aux-open="true"] #csg-slot-aux {
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
   margin: 0 8px 8px 0;
   overflow: hidden;
 }
 
+#side-panel-strip {
+  border-bottom: 0 !important;
+  border-left: 0 !important;
+  box-shadow: none !important;
+}
+
+#aux-side-panel {
+  border-left: 0 !important;
+  border: 0 !important;
+}
+
 #side-panel-tab-strip-scroller .csg-aux-tab-pill {
+  position: relative;
+  padding-right: 26px !important;
   border-radius: 9999px !important;
 }
 
+/* Inline overlay close X: 0px width jump on hover for both aux tabs and browser tabs */
 #side-panel-tab-strip-scroller .csg-aux-tab-close {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
   opacity: 0;
-  width: 0;
-  min-width: 0;
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
   padding: 0;
   margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
   pointer-events: none;
-  transition: width 140ms ease, opacity 140ms ease, margin 140ms ease;
+  transition: opacity 140ms ease;
 }
 
 #side-panel-tab-strip-scroller .csg-aux-tab-pill:hover .csg-aux-tab-close,
 #side-panel-tab-strip-scroller .csg-aux-tab-pill:focus-within .csg-aux-tab-close {
   opacity: 0.85;
-  width: 18px;
-  margin-left: 2px;
-  margin-right: 4px;
   pointer-events: auto;
+}
+
+#agy-browser-tabstrip .agy-tab .agy-tab-close {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  margin: 0 !important;
+  padding: 0 !important;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+#agy-browser-tabstrip .agy-tab:hover .agy-tab-age,
+#agy-browser-tabstrip .agy-tab:hover .agy-tab-status,
+#agy-browser-tabstrip .agy-tab:focus-within .agy-tab-age,
+#agy-browser-tabstrip .agy-tab:focus-within .agy-tab-status,
+#agy-browser-tabstrip .agy-tab[data-active="1"] .agy-tab-age,
+#agy-browser-tabstrip .agy-tab[data-active="1"] .agy-tab-status {
+  opacity: 0;
+}
+
+#agy-browser-tabstrip .agy-tab[data-active="1"] .agy-tab-close,
+#agy-browser-tabstrip .agy-tab:hover .agy-tab-close,
+#agy-browser-tabstrip .agy-tab:focus-within .agy-tab-close {
+  opacity: 0.85;
+  pointer-events: auto;
+}
+
+/* Auto-hide floating Overview on narrow viewports so it never overlaps steps-checklist/changed-files */
+@media (max-width: 1400px) {
+  #csg-floating-overview-host {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    visibility: hidden !important;
+  }
 }
 
 #csg-floating-overview-host {

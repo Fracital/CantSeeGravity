@@ -663,11 +663,18 @@ export function renderOverviewPanelHtml({
   const sec = { ...defaultSectionPrefs(), ...(visibleSections || {}) };
   const allSubs = Array.isArray(subagents) ? subagents : [];
   const subTotal = Math.max(typeof subagentsTotal === "number" ? subagentsTotal : 0, allSubs.length);
-  const visibleSubs = showAllSubagents ? allSubs : allSubs.slice(0, 6);
+  const activeRealSubs = allSubs.filter((a) => {
+    if (!a) return false;
+    const isActive = a.state === "working" || a.state === "running" || a.state === "waiting" || a.status === "running" || a.status === "waiting" || a.running === true;
+    const nm = String(a.title || a.name || "").toLowerCase();
+    return isActive && !nm.includes("(self)");
+  });
+  const previewSubs = activeRealSubs.length > 0 ? activeRealSubs.slice(0, 6) : allSubs.filter((a) => !String(a?.title || a?.name || "").toLowerCase().includes("(self)")).slice(0, 3);
+  const visibleSubs = showAllSubagents ? allSubs : (previewSubs.length > 0 ? previewSubs : allSubs.slice(0, 2));
   const subagentRows = visibleSubs.length
     ? visibleSubs.map(renderSubagentRowHtml).join("")
     : '<div class="px-2 py-1 text-xs text-muted-foreground">No active subagents</div>';
-  const seeAllBtn = (allSubs.length > 6 || subTotal > visibleSubs.length)
+  const seeAllBtn = (allSubs.length > visibleSubs.length || subTotal > visibleSubs.length)
     ? `<button type="button" data-overview-see-all="true" aria-expanded="${showAllSubagents ? "true" : "false"}" class="inline-flex min-h-7 items-center py-1 text-sm text-muted-foreground hover:text-secondary-foreground cursor-pointer select-none text-left transition-colors pl-2 pr-2">${showAllSubagents ? "Show less" : "See all"}</button>`
     : "";
 

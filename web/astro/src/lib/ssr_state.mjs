@@ -374,9 +374,18 @@ function isPopulatedSsrState(st) {
   );
 }
 
+function hasPopulatedTurns(st) {
+  return Boolean(st && st.authenticated === true && Array.isArray(st.active_chat?.turns) && st.active_chat.turns.length > 0);
+}
+
 function recordAuthSsrCache(cacheKey, sanitizedState, nowMs = Date.now()) {
   if (!isPopulatedSsrState(sanitizedState)) return;
   const key = cacheKey || "__default__";
+  const prev = ssrAuthSnapshotCache.get(key);
+  if (prev && hasPopulatedTurns(prev.state) && !hasPopulatedTurns(sanitizedState)) {
+    /* Never clobber a populated chat snapshot with a timeout-degraded empty-turns state */
+    return;
+  }
   if (ssrAuthSnapshotCache.has(key)) ssrAuthSnapshotCache.delete(key);
   ssrAuthSnapshotCache.set(key, { ts: nowMs, state: sanitizedState });
   while (ssrAuthSnapshotCache.size > SSR_AUTH_CACHE_MAX_ENTRIES) {
@@ -443,31 +452,50 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
   const cacheKey = explicitNew ? "__new__" : (knownConvId || "__default__");
 
   const snapUrl = `${baseUrl}/api/thread/snapshot?id=${encodeURIComponent(knownConvId)}&limit=60`;
-  const snap = await fetchJsonFast(snapUrl, 1500, fwdHeaders);
+  const snap = await fetchJsonFast(snapUrl, 4500, fwdHeaders);
   if (snap && snap.ok !== false && (Array.isArray(snap.pinned) || Array.isArray(snap.conversations) || Array.isArray(snap.turns))) {
     const pinned = sortPinnedWithLilXanFirst(Array.isArray(snap.pinned) ? snap.pinned : []);
     const projects = Array.isArray(snap.projects) ? snap.projects : [];
     const conversations = Array.isArray(snap.conversations) ? snap.conversations : [];
     const models = Array.isArray(snap.models) ? snap.models : [];
+    const snapCid = snap.conversation_id && /^[0-9a-f-]{8,64}$/i.test(String(snap.conversation_id)) ? String(snap.conversation_id) : "";
+    const snapIsTopLevel = Boolean(
+      snapCid &&
+      (pinned.some((p) => (p?.conversation_id || p?.id) === snapCid) ||
+       conversations.some((c) => (c?.conversation_id || c?.id) === snapCid))
+    );
     const resolvedConvId = explicitNew
       ? ""
       : knownConvId ||
-        (snap.conversation_id && /^[0-9a-f-]{8,64}$/i.test(String(snap.conversation_id)) ? String(snap.conversation_id) : "") ||
         (pinned[0]?.conversation_id || pinned[0]?.id || "") ||
+        (snapIsTopLevel ? snapCid : "") ||
         (conversations[0]?.conversation_id || conversations[0]?.id || "");
     let activeChat = explicitNew
-      ? { turns: [], status: "idle", last_seq: 0, subagents_running: 0, focus: "" }
+      ? { turns: [], steps: [], status: "idle", last_seq: 0, subagents_running: 0, focus: "" }
       : {
           turns: Array.isArray(snap.turns) ? snap.turns : [],
+          steps: Array.isArray(snap.steps) ? snap.steps : [],
           status: String(snap.status || (snap.is_running ? "running" : "idle")),
           last_seq: Number(snap.last_seq || 0),
           subagents_running: Number(snap.subagents_running ?? snap.subagents?.running ?? 0),
           focus: String(snap.focus || snap.status_message || ""),
         };
-    if (!knownConvId && resolvedConvId && activeChat.turns.length === 0) {
-      const fetched = await fetchActiveTurns(baseUrl, resolvedConvId, 60, 1500, fwdHeaders);
-      if (fetched && Array.isArray(fetched.turns) && fetched.turns.length > 0) {
-        activeChat = { ...activeChat, ...fetched };
+    if (!explicitNew && resolvedConvId && (resolvedConvId !== snapCid || activeChat.turns.length === 0)) {
+      const targetSnap = await fetchJsonFast(`${baseUrl}/api/thread/snapshot?id=${encodeURIComponent(resolvedConvId)}&limit=60`, 4500, fwdHeaders);
+      if (targetSnap && targetSnap.ok !== false && Array.isArray(targetSnap.turns) && targetSnap.turns.length > 0) {
+        activeChat = {
+          turns: targetSnap.turns,
+          steps: Array.isArray(targetSnap.steps) ? targetSnap.steps : [],
+          status: String(targetSnap.status || (targetSnap.is_running ? "running" : "idle")),
+          last_seq: Number(targetSnap.last_seq || 0),
+          subagents_running: Number(targetSnap.subagents_running ?? targetSnap.subagents?.running ?? 0),
+          focus: String(targetSnap.focus || targetSnap.status_message || ""),
+        };
+      } else {
+        const fetched = await fetchActiveTurns(baseUrl, resolvedConvId, 60, 4500, fwdHeaders);
+        if (fetched && Array.isArray(fetched.turns) && fetched.turns.length > 0) {
+          activeChat = { ...activeChat, ...fetched };
+        }
       }
     }
     const elapsedMs = Number((performance.now() - t0).toFixed(2));
@@ -483,11 +511,18 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
       models,
       active_chat: activeChat,
     });
+    if (hasPopulatedTurns(fresh) || explicitNew) {
+      recordAuthSsrCache(resolvedConvId || cacheKey, fresh);
+      return fresh;
+    }
+    const cached = readAuthSsrCache(resolvedConvId || cacheKey) || readAuthSsrCache(cacheKey);
+    if (cached && hasPopulatedTurns(cached)) {
+      return { ...cached, stale_cache: true, fetched_ms: elapsedMs };
+    }
     if (isPopulatedSsrState(fresh)) {
       recordAuthSsrCache(resolvedConvId || cacheKey, fresh);
       return fresh;
     }
-    const cached = readAuthSsrCache(cacheKey);
     if (cached) {
       return { ...cached, stale_cache: true, fetched_ms: elapsedMs };
     }
@@ -495,11 +530,11 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
   }
 
   const [pinnedRes, projRes, convRes, modelsRes, parallelActiveRes] = await Promise.all([
-    fetchJsonFast(`${baseUrl}/api/pinned`, 1200, fwdHeaders),
-    fetchJsonFast(`${baseUrl}/api/projects`, 1200, fwdHeaders),
-    fetchJsonFast(`${baseUrl}/api/conversations`, 1200, fwdHeaders),
-    fetchJsonFast(`${baseUrl}/api/models`, 1200, fwdHeaders),
-    knownConvId ? fetchActiveTurns(baseUrl, knownConvId, 60, 1500, fwdHeaders) : Promise.resolve(null),
+    fetchJsonFast(`${baseUrl}/api/pinned`, 4500, fwdHeaders),
+    fetchJsonFast(`${baseUrl}/api/projects`, 4500, fwdHeaders),
+    fetchJsonFast(`${baseUrl}/api/conversations`, 4500, fwdHeaders),
+    fetchJsonFast(`${baseUrl}/api/models`, 4500, fwdHeaders),
+    knownConvId ? fetchActiveTurns(baseUrl, knownConvId, 60, 4500, fwdHeaders) : Promise.resolve(null),
   ]);
   const pinned = sortPinnedWithLilXanFirst(Array.isArray(pinnedRes?.pinned) ? pinnedRes.pinned : []);
   const projects = Array.isArray(projRes?.projects) ? projRes.projects : [];
@@ -515,7 +550,7 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
     ? null
     : knownConvId
       ? parallelActiveRes
-      : (resolvedConvId ? await fetchActiveTurns(baseUrl, resolvedConvId, 60, 1500, fwdHeaders) : null);
+      : (resolvedConvId ? await fetchActiveTurns(baseUrl, resolvedConvId, 60, 4500, fwdHeaders) : null);
   const elapsedMs = Number((performance.now() - t0).toFixed(2));
   const fallbackFresh = sanitizeSsrValue({
     ssr: true,
@@ -527,13 +562,20 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
     projects,
     conversations,
     models,
-    active_chat: activeRes || { turns: [], status: "idle", last_seq: 0 },
+    active_chat: activeRes || { turns: [], steps: [], status: "idle", last_seq: 0 },
   });
+  if (hasPopulatedTurns(fallbackFresh) || explicitNew) {
+    recordAuthSsrCache(resolvedConvId || cacheKey, fallbackFresh);
+    return fallbackFresh;
+  }
+  const cached = readAuthSsrCache(resolvedConvId || cacheKey) || readAuthSsrCache(cacheKey);
+  if (cached && hasPopulatedTurns(cached)) {
+    return { ...cached, stale_cache: true, fetched_ms: elapsedMs };
+  }
   if (isPopulatedSsrState(fallbackFresh)) {
     recordAuthSsrCache(resolvedConvId || cacheKey, fallbackFresh);
     return fallbackFresh;
   }
-  const cached = readAuthSsrCache(cacheKey);
   if (cached) {
     return { ...cached, stale_cache: true, fetched_ms: elapsedMs };
   }
@@ -1326,7 +1368,6 @@ export function injectSsrIntoShellHtml(state) {
       '<link rel="stylesheet" href="/ui/chat/chat_append.css?v=61" data-csg-chat-css="1" />\n' +
       '<link rel="stylesheet" href="/ui/sidebar/sidebar_append.css?v=61" data-csg-sidebar-css="1" />\n' +
       '<link rel="stylesheet" href="/ui/composer/composer_append.css?v=61" data-csg-composer-css="1" />\n' +
-      '<style data-csg-empty-conv-style="1">[data-empty-section="conversations"],[data-project-children]:not(:has(button)),#csg-conversations-list>.text-xs.text-muted-foreground{font-size:13px!important;line-height:18px!important;}</style>\n' +
       '</head>'
     );
   }

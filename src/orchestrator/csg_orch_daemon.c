@@ -3583,7 +3583,7 @@ static void stream_conversation_sse(
 			sqlite3_stmt *stmt = NULL;
 			if (sqlite3_prepare_v2(
 				db,
-				"SELECT conversation_id FROM conversation_summaries ORDER BY last_modified_time DESC LIMIT 1;",
+				"SELECT conversation_id FROM conversation_summaries WHERE (parent_conversation_id IS NULL OR parent_conversation_id = '') ORDER BY CASE WHEN conversation_id = 'cc2d7e88-3b3b-467b-84ff-d5587c44944c' THEN 0 ELSE 1 END, last_modified_time DESC LIMIT 1;",
 				-1, &stmt, NULL) == SQLITE_OK && stmt) {
 				if (sqlite3_step(stmt) == SQLITE_ROW) {
 					const char *cid = (const char *)sqlite3_column_text(stmt, 0);
@@ -7341,7 +7341,7 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 			sqlite3_stmt *stmt = NULL;
 			if (sqlite3_prepare_v2(
 				db,
-				"SELECT conversation_id FROM conversation_summaries ORDER BY last_modified_time DESC LIMIT 1;",
+				"SELECT conversation_id FROM conversation_summaries WHERE (parent_conversation_id IS NULL OR parent_conversation_id = '') ORDER BY CASE WHEN conversation_id = 'cc2d7e88-3b3b-467b-84ff-d5587c44944c' THEN 0 ELSE 1 END, last_modified_time DESC LIMIT 1;",
 				-1, &stmt, NULL) == SQLITE_OK && stmt) {
 				if (sqlite3_step(stmt) == SQLITE_ROW) {
 					const char *cid = (const char *)sqlite3_column_text(stmt, 0);

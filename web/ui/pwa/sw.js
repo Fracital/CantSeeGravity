@@ -13,7 +13,7 @@
  *   zero stale UI.
  */
 
-const CSG_CACHE_NAME = "csg-pwa-v6";
+const CSG_CACHE_NAME = "csg-pwa-v7";
 
 const CSG_PRECACHE_URLS = [
   "/cantseegravity.wasm",

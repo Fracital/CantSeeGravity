@@ -3407,7 +3407,7 @@ export function buildConversationViewShell(conversationId = "") {
   const viewport = document.createElement("div");
   viewport.setAttribute("tabindex", "-1");
   viewport.setAttribute("data-test" + "id", "autoscroll-viewport");
-  viewport.className = "h-full overflow-y-auto overscroll-y-none min-h-0 w-full isolate outline-none scrollbar-hide pl-4 md-table-bleed";
+  viewport.className = "h-full overflow-y-auto overscroll-y-none min-h-0 w-full isolate outline-none scrollbar-hide pl-4";
 
   const centerCol = document.createElement("div");
   centerCol.className = "mx-auto w-full";
