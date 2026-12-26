@@ -849,6 +849,7 @@ export function injectSsrIntoShellHtml(state) {
       .replace(/tickletickets@outlook\.com/g, "")
       .replace(/Welcome back, Darcy\./g, "Welcome back.")
       .replace(/Account menu: Darcy Reed, Ultra/g, "Sign in")
+      .replace(/aria-label="Darcy Reed[^"]*"/g, 'aria-label="Sign in"')
       .replace(/title="Darcy Reed[^"]*"/g, 'title="Sign in"')
       .replace(/alt="Darcy Reed"/g, 'alt="Guest"')
       .replace(/Darcy Reed Ultra Footer/g, "Account Footer")
