@@ -510,15 +510,23 @@ body[data-csg-destination="NewRun"] #home-scroll {
   line-height: 18px;
 }
 
-#new-conversation-button,
 #plugins-button {
   color: var(--agy-theme-link, #ea7873);
   text-shadow: none;
 }
 
+#new-conversation-button,
+#new-conversation-button:hover,
+#new-conversation-button:focus-visible {
+  background-color: var(--onyx-raised, #15151A);
+  color: var(--foreground, #ffffff);
+  text-shadow: none;
+  text-decoration: none;
+}
+
 #new-conversation-button:hover svg,
 #new-conversation-button:focus-visible svg {
-  color: var(--agy-theme-fg, var(--foreground, #fbf3e4));
+  color: var(--foreground, #ffffff);
 }
 
 #agy-browser-tabstrip .agy-tab[data-active="1"] {
@@ -571,12 +579,18 @@ body[data-csg-destination="NewRun"] #home-scroll {
   max-width: none;
 }
 
-/* Real Antigravity christmas theme: <a> links (#new-conversation-button, #plugins-button) inherit coral-salmon #ea7873 (rgb(234,120,115)), <button> (#automations-button) stays warm cream #fbf3e4, section headers muted grey #87888f, nav font 14px */
-html.agy-custom-theme-active #sidebar-navigation-items a,
-html.agy-custom-theme-active #new-conversation-button,
+/* Real Antigravity christmas theme: #plugins-button inherits coral-salmon #ea7873, #new-conversation-button uses onyx-raised #15151A + foreground */
 html.agy-custom-theme-active #plugins-button {
-  color: #ea7873 !important;
-  font-size: 14px !important;
+  color: #ea7873;
+  font-size: 14px;
+}
+
+html.agy-custom-theme-active #new-conversation-button,
+html.agy-custom-theme-active #new-conversation-button:hover,
+html.agy-custom-theme-active #new-conversation-button:focus-visible {
+  background-color: var(--onyx-raised, #15151A);
+  color: var(--foreground, #ffffff);
+  font-size: 14px;
 }
 
 html.agy-custom-theme-active #automations-button,

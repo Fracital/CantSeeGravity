@@ -5164,28 +5164,39 @@ export function applyLatestTurnPositioning(threadEl, opts = {}) {
     : DEFAULT_RESERVED_OFFSET_PX;
   const tidAttr = "data-test" + "id";
 
-  /* Clear stale [data-turn-content="latest"] markers and reserved min-height on previous turns */
-  const oldLatest = typeof threadEl.querySelectorAll === "function"
-    ? Array.from(threadEl.querySelectorAll('[data-turn-content="latest"]'))
-    : [];
-  for (const el of oldLatest) {
-    el.removeAttribute("data-turn-content");
-    const parent = el.parentElement;
-    if (parent && parent !== threadEl && parent.style && parent.style.minHeight) {
-      parent.style.minHeight = "";
-    }
-  }
+  const isUserEl = (el) => Boolean(
+    el && (
+      (typeof el.getAttribute === "function" && el.getAttribute(tidAttr) === "user-message") ||
+      (el.classList && el.classList.contains("csg-msg-user"))
+    )
+  );
+  const isStatusEl = (el) => Boolean(
+    el && typeof el.getAttribute === "function" && el.getAttribute("data-csg-status-row") === "1"
+  );
+  const isTurnWrap = (el) => Boolean(
+    el && typeof el.getAttribute === "function" && el.getAttribute("data-csg-latest-turn-wrap") === "1"
+  );
+  const getWrapLead = (wrapEl) => {
+    const inner = wrapEl.querySelector ? (wrapEl.querySelector("[data-turn-content]") || wrapEl.firstElementChild) : wrapEl.firstElementChild;
+    return inner ? inner.firstElementChild : null;
+  };
 
   const kids = Array.from(threadEl.children).filter((ch) => ch && ch.tagName !== "H1");
   if (kids.length === 0) return null;
 
-  /* Locate the start of the latest turn (most recent user-message or status trigger boundary) */
+  /* Locate the start of the latest turn (handles direct nodes AND already-wrapped latest-turn containers) */
   let startIdx = -1;
   for (let i = kids.length - 1; i >= 0; i--) {
     const ch = kids[i];
-    const isUser = typeof ch.getAttribute === "function" && ch.getAttribute(tidAttr) === "user-message";
-    const isStatusTrigger = typeof ch.getAttribute === "function" && ch.getAttribute("data-csg-status-row") === "1";
-    if (isUser || isStatusTrigger) {
+    if (isTurnWrap(ch)) {
+      const lead = getWrapLead(ch);
+      if (isUserEl(lead) || isStatusEl(lead)) {
+        startIdx = i;
+        break;
+      }
+      continue;
+    }
+    if (isUserEl(ch) || isStatusEl(ch)) {
       startIdx = i;
       break;
     }
@@ -5193,27 +5204,26 @@ export function applyLatestTurnPositioning(threadEl, opts = {}) {
   if (startIdx < 0) startIdx = kids.length - 1;
 
   const anchorNode = kids[startIdx];
+  const leadNode = isTurnWrap(anchorNode) ? getWrapLead(anchorNode) : anchorNode;
   const isExplicitUser = Boolean(
-    anchorNode &&
-    typeof anchorNode.getAttribute === "function" &&
-    anchorNode.getAttribute(tidAttr) === "user-message" &&
-    !isNonExplicitTriggerTurn(anchorNode)
+    leadNode && isUserEl(leadNode) && !isNonExplicitTriggerTurn(leadNode)
   );
   const shouldReserve = Boolean(opts.forceReserve) || (isExplicitUser && opts.isIdle !== true);
 
   let wrapper = null;
   let content = null;
-  if (anchorNode.parentElement === threadEl &&
-      anchorNode.getAttribute &&
-      anchorNode.getAttribute("data-csg-latest-turn-wrap") === "1") {
+  if (isTurnWrap(anchorNode)) {
     wrapper = anchorNode;
-    content = wrapper.querySelector("[data-turn-content]") || wrapper.firstElementChild;
-    if (content) {
-      for (let i = startIdx + 1; i < kids.length; i++) {
-        content.appendChild(kids[i]);
-      }
-      content.setAttribute("data-turn-content", "latest");
+    content = (wrapper.querySelector && wrapper.querySelector("[data-turn-content]")) || wrapper.firstElementChild;
+    if (!content) {
+      content = document.createElement("div");
+      content.className = "flex flex-col gap-0.5 w-full scroll-mt-4";
+      wrapper.appendChild(content);
     }
+    for (let i = startIdx + 1; i < kids.length; i++) {
+      content.appendChild(kids[i]);
+    }
+    content.setAttribute("data-turn-content", "latest");
   } else {
     wrapper = document.createElement("div");
     wrapper.className = "flex items-start w-full";
@@ -5228,8 +5238,22 @@ export function applyLatestTurnPositioning(threadEl, opts = {}) {
     wrapper.appendChild(content);
   }
 
-  if (wrapper && wrapper.style) {
-    wrapper.style.minHeight = shouldReserve ? formatTurnReservedMinHeight(reservedOffsetPx) : "";
+  /* Clear stale [data-turn-content="latest"] markers and reserved min-height on PREVIOUS turns only */
+  const oldLatest = typeof threadEl.querySelectorAll === "function"
+    ? Array.from(threadEl.querySelectorAll('[data-turn-content="latest"]'))
+    : [];
+  for (const el of oldLatest) {
+    if (el === content) continue;
+    el.removeAttribute("data-turn-content");
+    const parent = el.parentElement;
+    if (parent && parent !== threadEl && parent !== wrapper && parent.style && parent.style.minHeight) {
+      parent.style.minHeight = "";
+    }
+  }
+
+  const targetMinHeight = shouldReserve ? formatTurnReservedMinHeight(reservedOffsetPx) : "";
+  if (wrapper && wrapper.style && wrapper.style.minHeight !== targetMinHeight) {
+    wrapper.style.minHeight = targetMinHeight;
   }
   return { wrapper, content, reserved: shouldReserve };
 }
