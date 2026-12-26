@@ -339,70 +339,9 @@ export function clear(cid = getActiveConversationId()) {
   renderQueuedCard(cid);
 }
 
-/*
- * Verbatim top-center circular arrow_upward scroll button (main.js @4114433).
- * Shown only when scrolled down (scrollTop > 180) with earlier content above the fold;
- * hidden at top or in short chats. Clicking scrolls up to the previous turn cleanly.
- */
-export function mountTopScrollButton(viewportEl = null, hostEl = null) {
-  if (typeof document === "undefined") return null;
-  const vp = viewportEl || document.getElementById("csg-slot-chat");
-  if (!vp) return null;
-  const host = hostEl || vp.parentElement || document.getElementById("agy-home");
-  if (!host) return null;
-
-  let btn = host.querySelector("[data-csg-scroll-top-btn=\"1\"]");
-  if (!btn) {
-    btn = document.createElement("button");
-    btn.type = "button";
-    btn.setAttribute("data-csg-scroll-top-btn", "1");
-    btn.setAttribute("aria-label", "Scroll to previous turn");
-    btn.title = "Scroll up";
-    btn.className = "agy-scroll-top bg-muted text-foreground border border-border hover:bg-secondary z-20 flex items-center justify-center cursor-pointer outline-none";
-    btn.style.cssText =
-      "position:absolute;left:50%;top:16px;transform:translateX(-50%);width:32px;height:32px;" +
-      "border-radius:9999px;padding:0;opacity:0;pointer-events:none;" +
-      "transition:opacity 200ms ease,transform 200ms ease,background-color 150ms ease;";
-    btn.innerHTML = ICON_ARROW_UPWARD_SVG;
-    btn.addEventListener("click", () => {
-      const turnSel = "[" + TID_ATTR + "=\"user-message\"], [" + TID_ATTR + "=\"agent-response\"]";
-      const turns = Array.from(vp.querySelectorAll(turnSel));
-      const curTop = vp.scrollTop;
-      let targetTop = 0;
-      for (let i = turns.length - 1; i >= 0; i--) {
-        const tTop = turns[i].offsetTop;
-        if (tTop < curTop - 24) {
-          targetTop = Math.max(0, tTop - 16);
-          break;
-        }
-      }
-      if (typeof vp.scrollTo === "function") {
-        vp.scrollTo({ top: targetTop, behavior: "smooth" });
-      } else {
-        vp.scrollTop = targetTop;
-      }
-    });
-    host.appendChild(btn);
-  }
-
-  const updateVisibility = () => {
-    /* Hidden by default to match real Antigravity: never stamp a floating (up) button over chat text. */
-    const show = false;
-    btn.style.opacity = "0";
-    btn.style.pointerEvents = "none";
-    btn.style.boxShadow = "none";
-    btn.setAttribute("data-visible", show ? "true" : "false");
-  };
-
-  if (!btn._csgScrollBound) {
-    btn._csgScrollBound = true;
-    vp.addEventListener("scroll", updateVisibility, { passive: true });
-    if (typeof ResizeObserver === "function") {
-      new ResizeObserver(updateVisibility).observe(vp);
-    }
-  }
-  updateVisibility();
-  return { btn, updateVisibility };
+/* Real Antigravity has no floating .agy-scroll-top button; keep exported no-op for caller compatibility. */
+export function mountTopScrollButton() {
+  return null;
 }
 
 function bootQueuedAndTopScroll() {

@@ -7099,6 +7099,9 @@ function setupShellDropdownsAndProjects() {
   bootstrapSsrSessionOnce();
   const syncSignedInGreetingAndFooter = () => {
     bootstrapSsrSessionOnce();
+    if (!window.__CSG_SSR_STATE__ || window.__CSG_SSR_STATE__.authenticated !== true) {
+      return;
+    }
     const titleEl = document.getElementById("home-greeting-title") || document.querySelector("#home-greeting h1");
     if (titleEl && titleEl.textContent !== "Welcome back, Darcy. Where should we pick up?") {
       titleEl.textContent = "Welcome back, Darcy. Where should we pick up?";

@@ -1209,9 +1209,9 @@ export class CsgComposerPalette {
     this.popoverEl.style.zIndex = "2147482000";
     this.popoverEl.style.borderRadius = "12px";
     this.popoverEl.style.border = "1px solid rgba(255, 255, 255, 0.10)";
-    this.popoverEl.style.background = "color-mix(in srgb, var(--agy-theme-bg, var(--card, #131317)) 86%, transparent)";
-    this.popoverEl.style.backdropFilter = "blur(20px) saturate(1.4)";
-    this.popoverEl.style.webkitBackdropFilter = "blur(20px) saturate(1.4)";
+    this.popoverEl.style.background = "var(--popover, var(--agy-theme-card, var(--card, #131317)))";
+    this.popoverEl.style.backdropFilter = "none";
+    this.popoverEl.style.webkitBackdropFilter = "none";
     this.popoverEl.hidden = true;
 
     outerComposer.parentElement?.insertBefore(this.errorEl, outerComposer);
