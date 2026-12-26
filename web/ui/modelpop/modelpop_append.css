@@ -74,8 +74,8 @@
   gap: 8px;
   min-height: 24px;
   padding: 2px 8px 4px 8px;
-  border: 0 !important;
-  border-bottom: 0 !important;
+  border: 0;
+  border-bottom: 0;
   font-size: 12px;
   font-weight: 450;
   line-height: 16px;
@@ -98,9 +98,9 @@
   background: transparent;
   color: var(--secondary-foreground, #bcbdc6);
   font-family: inherit;
-  font-size: 12px !important;
+  font-size: 13px;
   font-weight: 450;
-  line-height: 16px !important;
+  line-height: 18px;
   text-align: left;
   cursor: pointer;
   box-sizing: border-box;
@@ -112,8 +112,8 @@
 .agy-effort-flyout.csg-modelpop-live .csg-model-row-label,
 .csg-modelpop-live .csg-model-row-effort,
 .agy-effort-flyout.csg-modelpop-live .csg-model-row-effort {
-  font-size: 12px !important;
-  line-height: 16px !important;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .csg-modelpop-live .agy-overlay-item:hover,
@@ -183,8 +183,8 @@
 .csg-usage-flyout.csg-modelpop-live {
   min-width: 256px;
   max-width: min(320px, calc(100vw - 24px));
-  max-height: min(360px, calc(100vh - 120px)) !important;
-  overflow-y: auto !important;
+  max-height: min(360px, calc(100vh - 120px));
+  overflow-y: auto;
   overscroll-behavior: contain;
 }
 
