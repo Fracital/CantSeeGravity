@@ -1261,6 +1261,7 @@ body[data-agy-theme] .csg-live-chat-thread [data-testid="user-message-bubble"],
 
 #csg-slot-chat[data-testid="autoscroll-viewport"],
 #csg-slot-chat [data-testid="autoscroll-viewport"] {
+  container-type: size;
   scrollbar-gutter: auto;
   padding-left: 16px;
   padding-right: 16px;
@@ -1606,8 +1607,12 @@ svg.csg-wf-chevron.rotate-90,
   margin-right: auto;
   padding-left: 0;
   padding-right: 0;
-  padding-bottom: 24px;
+  padding-bottom: 48px;
   box-sizing: border-box;
+}
+
+.csg-live-chat-thread[data-csg-running="1"] {
+  padding-bottom: 48px;
 }
 
 .csg-live-chat-thread [data-testid="agent-response"] {

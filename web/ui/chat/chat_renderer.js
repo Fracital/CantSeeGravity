@@ -1279,6 +1279,9 @@ export function attachConversationScrollController(viewportEl, threadEl, opts = 
     if (!curVpTid) {
       viewportEl.setAttribute(tidAttr, "autoscroll-viewport");
     }
+    if (viewportEl.style) {
+      viewportEl.style.containerType = "size";
+    }
     const convEl = viewportEl.parentElement;
     if (convEl && convEl !== viewportEl && typeof convEl.setAttribute === "function") {
       const curConvTid = typeof convEl.getAttribute === "function" ? convEl.getAttribute(tidAttr) : "";
@@ -3464,6 +3467,7 @@ export function buildConversationViewShell(conversationId = "") {
   viewport.setAttribute("tabindex", "-1");
   viewport.setAttribute("data-test" + "id", "autoscroll-viewport");
   viewport.className = "h-full overflow-y-auto overscroll-y-none min-h-0 w-full isolate outline-none scrollbar-hide pl-4";
+  viewport.style.containerType = "size";
 
   const centerCol = document.createElement("div");
   centerCol.className = "mx-auto w-full";
@@ -4449,6 +4453,7 @@ export function mergeConsecutiveWorkedRows(threadEl) {
 
   /* Wave 73 + Wave 75: run integrity sweep + broken-img sweep + changed-files-card mount */
   sweepChatThreadIntegrity(threadEl);
+  applyLatestTurnPositioning(threadEl);
   if (typeof threadEl.querySelectorAll === "function") {
     const imgs = threadEl.querySelectorAll("img:not(.csg-sticker-img)");
     for (const img of imgs) {
@@ -5107,6 +5112,168 @@ export function updateTurnIdleStatus(threadEl, info = {}) {
   return rowEl;
 }
 
+/*
+ * Verbatim upstream turn-positioning and smooth scroll-on-send (main.js JJd/ixd/jxd/kxd @8926880-8929200, @9431420)
+ */
+export const DEFAULT_RESERVED_OFFSET_PX = 50;
+const LATEST_TURN_ANIMS = new WeakMap();
+
+export function formatTurnReservedMinHeight(reservedOffsetPx = DEFAULT_RESERVED_OFFSET_PX) {
+  const px = Number.isFinite(Number(reservedOffsetPx)) ? Number(reservedOffsetPx) : DEFAULT_RESERVED_OFFSET_PX;
+  return `calc(75cqh - ${px}px)`;
+}
+
+export function isNonExplicitTriggerTurn(turnOrEl) {
+  if (!turnOrEl) return false;
+  if (typeof turnOrEl === "object" && typeof turnOrEl.getAttribute === "function") {
+    if (turnOrEl.getAttribute("data-csg-status-row") === "1") return true;
+    const statusKind = String(turnOrEl.getAttribute("data-csg-status-kind") || "").toLowerCase();
+    if (statusKind === "ci_firehose" || statusKind === "system" || statusKind === "scheduled" || statusKind === "automation" || statusKind === "agent_message") {
+      return true;
+    }
+    const statusTitle = String(turnOrEl.getAttribute("data-csg-status-title") || "");
+    if (/\b(?:CI\s+Firehose|holyWisp\s+Audit|Cross-project\s+message|Message\s+from\s+|CI\s+Watchdog)\b/i.test(statusTitle)) {
+      return true;
+    }
+    const textSample = String(turnOrEl.textContent || "").slice(0, 600);
+    if (SSR_CI_FIREHOSE_RE.test(textSample) || SSR_SYSTEM_MSG_RE.test(textSample) || /\[Cross-project message\]|^Cross-project message\b/im.test(textSample)) {
+      return true;
+    }
+    return false;
+  }
+  const src = String(turnOrEl.source ?? turnOrEl.metadata?.source ?? "").toUpperCase();
+  if (src && src !== "UNSPECIFIED" && src !== "USER_EXPLICIT" && src !== "CORTEX_STEP_SOURCE_UNSPECIFIED" && src !== "CORTEX_STEP_SOURCE_USER_EXPLICIT") {
+    return true;
+  }
+  const kind = String(turnOrEl.kind || "").toLowerCase();
+  if (kind === "ci_firehose" || kind === "system" || kind === "scheduled" || kind === "automation" || kind === "agent_message") {
+    return true;
+  }
+  const txt = String(turnOrEl.content ?? turnOrEl.text ?? turnOrEl.title ?? "");
+  return Boolean(
+    SSR_CI_FIREHOSE_RE.test(txt) ||
+    SSR_SYSTEM_MSG_RE.test(txt) ||
+    /\[Cross-project message\]|^Cross-project message\b/im.test(txt)
+  );
+}
+
+export function applyLatestTurnPositioning(threadEl, opts = {}) {
+  if (!threadEl || !threadEl.children || typeof document === "undefined") return null;
+  const reservedOffsetPx = Number.isFinite(Number(opts.reservedOffsetPx))
+    ? Number(opts.reservedOffsetPx)
+    : DEFAULT_RESERVED_OFFSET_PX;
+  const tidAttr = "data-test" + "id";
+
+  /* Clear stale [data-turn-content="latest"] markers and reserved min-height on previous turns */
+  const oldLatest = typeof threadEl.querySelectorAll === "function"
+    ? Array.from(threadEl.querySelectorAll('[data-turn-content="latest"]'))
+    : [];
+  for (const el of oldLatest) {
+    el.removeAttribute("data-turn-content");
+    const parent = el.parentElement;
+    if (parent && parent !== threadEl && parent.style && parent.style.minHeight) {
+      parent.style.minHeight = "";
+    }
+  }
+
+  const kids = Array.from(threadEl.children).filter((ch) => ch && ch.tagName !== "H1");
+  if (kids.length === 0) return null;
+
+  /* Locate the start of the latest turn (most recent user-message or status trigger boundary) */
+  let startIdx = -1;
+  for (let i = kids.length - 1; i >= 0; i--) {
+    const ch = kids[i];
+    const isUser = typeof ch.getAttribute === "function" && ch.getAttribute(tidAttr) === "user-message";
+    const isStatusTrigger = typeof ch.getAttribute === "function" && ch.getAttribute("data-csg-status-row") === "1";
+    if (isUser || isStatusTrigger) {
+      startIdx = i;
+      break;
+    }
+  }
+  if (startIdx < 0) startIdx = kids.length - 1;
+
+  const anchorNode = kids[startIdx];
+  const isExplicitUser = Boolean(
+    anchorNode &&
+    typeof anchorNode.getAttribute === "function" &&
+    anchorNode.getAttribute(tidAttr) === "user-message" &&
+    !isNonExplicitTriggerTurn(anchorNode)
+  );
+  const shouldReserve = Boolean(opts.forceReserve) || (isExplicitUser && opts.isIdle !== true);
+
+  let wrapper = null;
+  let content = null;
+  if (anchorNode.parentElement === threadEl &&
+      anchorNode.getAttribute &&
+      anchorNode.getAttribute("data-csg-latest-turn-wrap") === "1") {
+    wrapper = anchorNode;
+    content = wrapper.querySelector("[data-turn-content]") || wrapper.firstElementChild;
+    if (content) {
+      for (let i = startIdx + 1; i < kids.length; i++) {
+        content.appendChild(kids[i]);
+      }
+      content.setAttribute("data-turn-content", "latest");
+    }
+  } else {
+    wrapper = document.createElement("div");
+    wrapper.className = "flex items-start w-full";
+    wrapper.setAttribute("data-csg-latest-turn-wrap", "1");
+    content = document.createElement("div");
+    content.className = "flex flex-col gap-0.5 w-full scroll-mt-4";
+    content.setAttribute("data-turn-content", "latest");
+    threadEl.insertBefore(wrapper, anchorNode);
+    for (let i = startIdx; i < kids.length; i++) {
+      content.appendChild(kids[i]);
+    }
+    wrapper.appendChild(content);
+  }
+
+  if (wrapper && wrapper.style) {
+    wrapper.style.minHeight = shouldReserve ? formatTurnReservedMinHeight(reservedOffsetPx) : "";
+  }
+  return { wrapper, content, reserved: shouldReserve };
+}
+
+export function animateLatestTurnSend(threadEl, viewportEl, reservedOffsetPx = DEFAULT_RESERVED_OFFSET_PX) {
+  if (!threadEl || !viewportEl || reservedOffsetPx === undefined) return null;
+  if (typeof window !== "undefined" && typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return null;
+  }
+  const latestContent = typeof threadEl.querySelector === "function"
+    ? threadEl.querySelector('[data-turn-content="latest"]')
+    : null;
+  const wrapper = latestContent && latestContent.parentElement;
+  if (!latestContent || !wrapper || !wrapper.style || !wrapper.style.minHeight) return null;
+  if (typeof wrapper.animate !== "function" || (typeof wrapper.closest === "function" && wrapper.closest(".no-animations"))) {
+    return null;
+  }
+  const prevAnim = LATEST_TURN_ANIMS.get(viewportEl);
+  if (prevAnim && typeof prevAnim.cancel === "function") {
+    try { prevAnim.cancel(); } catch (_) {}
+  }
+  const avail = Math.max(0, (viewportEl.clientHeight || 0) - reservedOffsetPx);
+  const target75 = Math.max(0, Math.round((viewportEl.clientHeight || 0) * 0.75) - reservedOffsetPx);
+  const topOffset = wrapper.getBoundingClientRect().top - viewportEl.getBoundingClientRect().top;
+  const startHeight = Math.max(latestContent.offsetHeight || 0, Math.min(target75, avail - topOffset));
+  if (target75 - startHeight <= 2) return null;
+  const anim = wrapper.animate(
+    [{ minHeight: `${startHeight}px` }, { minHeight: formatTurnReservedMinHeight(reservedOffsetPx) }],
+    { duration: 400, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+  );
+  LATEST_TURN_ANIMS.set(viewportEl, anim);
+  const cleanup = () => {
+    if (LATEST_TURN_ANIMS.get(viewportEl) === anim) LATEST_TURN_ANIMS.delete(viewportEl);
+  };
+  if (anim.finished && typeof anim.finished.then === "function") {
+    anim.finished.then(cleanup, cleanup);
+  }
+  if (typeof anim.addEventListener === "function") {
+    anim.addEventListener("cancel", cleanup, { once: true });
+  }
+  return anim;
+}
+
 export function renderMarkdown(mdText) {
   if (typeof document === "undefined") {
     return renderInlineMarkdown(mdText);
@@ -5138,6 +5305,11 @@ if (typeof window !== "undefined") {
     formatStepRowPresentation,
     groupToolCallsForSummary,
     buildCompactionDivider,
+    DEFAULT_RESERVED_OFFSET_PX,
+    formatTurnReservedMinHeight,
+    isNonExplicitTriggerTurn,
+    applyLatestTurnPositioning,
+    animateLatestTurnSend,
     createInlineErrorBanner,
     dispatchChatMessage,
     formatRelativeTime,

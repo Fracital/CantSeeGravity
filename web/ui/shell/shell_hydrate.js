@@ -3388,6 +3388,15 @@ function setupShellDropdownsAndProjects() {
     bubble.innerHTML = renderMarkdownFallback(text);
     thread.appendChild(bubble);
     const chatSlot = document.getElementById("csg-slot-chat");
+    const renderer = window.CSGChatRenderer;
+    if (role === "user" && renderer && typeof renderer.applyLatestTurnPositioning === "function") {
+      try {
+        renderer.applyLatestTurnPositioning(thread);
+        if (typeof renderer.animateLatestTurnSend === "function" && chatSlot) {
+          renderer.animateLatestTurnSend(thread, chatSlot);
+        }
+      } catch (_) {}
+    }
     if (chatSlot) chatSlot.scrollTop = chatSlot.scrollHeight;
     return bubble;
   };
