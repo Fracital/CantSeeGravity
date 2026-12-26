@@ -193,11 +193,25 @@ export function closeReviewDiffView() {
   }
 }
 
+function resolveDiffApiBase(overrideBase) {
+  if (typeof overrideBase === "string" && overrideBase.length > 0) {
+    return overrideBase.replace(/\/+$/, "");
+  }
+  const winBase = typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string"
+    ? window.__CSG_API_BASE__.trim()
+    : "";
+  if (winBase) return winBase.replace(/\/+$/, "");
+  const host = typeof location !== "undefined" && typeof location.hostname === "string"
+    ? location.hostname
+    : "";
+  return host === "cantseegravity.int.eli.gift" ? "https://cantseegravity.env.int.eli.gift" : "";
+}
+
 export function openReviewDiffView(options = {}) {
   if (typeof document === "undefined") return null;
   closeReviewDiffView();
 
-  const remoteBase = options.remoteBase || "https://cantseegravity.env.int.eli.gift";
+  const remoteBase = resolveDiffApiBase(options.remoteBase);
   const conversationId = options.conversationId || options.conversation_id || "";
   const state = {
     loading: !(options.diff && Array.isArray(options.diff.files)),
@@ -352,7 +366,7 @@ if (typeof window !== "undefined") {
         conversationId: detail.conversation_id || detail.conversationId || "",
         file: detail.file || "",
         diff: detail.diff || null,
-        remoteBase: detail.remoteBase || "https://cantseegravity.env.int.eli.gift"
+        remoteBase: resolveDiffApiBase(detail.remoteBase)
       });
     });
   }

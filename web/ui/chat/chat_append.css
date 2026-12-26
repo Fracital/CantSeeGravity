@@ -1021,11 +1021,7 @@ img[data-agy-sticker="1"] {
   letter-spacing: 0.04em;
 }
 
-/* Wave 23/23b: verbatim main.js:9949 InlinePill (c$b/f$b/d$b), tool-group collapsible, icon actions, attachments & lightbox */
-.inline-pill {
-  margin-left: 0;
-  text-align: left;
-}
+/* .inline-pill uses upstream main.js:7066-7067 Tailwind classes directly */
 
 .csg-tool-group-collapsible {
   margin: 2px 0;
@@ -1313,7 +1309,6 @@ body[data-agy-theme] .csg-live-chat-thread [data-testid="user-message-bubble"],
 [data-testid="agent-response"] [data-step-list="true"] {
   display: flex;
   flex-direction: column;
-  gap: 2px;
 }
 
 [data-testid="worked-for-collapsible"] {
@@ -1611,12 +1606,8 @@ svg.csg-wf-chevron.rotate-90,
   margin-right: auto;
   padding-left: 0;
   padding-right: 0;
-  padding-bottom: 48px;
+  padding-bottom: 24px;
   box-sizing: border-box;
-}
-
-.csg-live-chat-thread[data-csg-running="1"] {
-  padding-bottom: clamp(200px, 30vh, 320px);
 }
 
 .csg-live-chat-thread [data-testid="agent-response"] {

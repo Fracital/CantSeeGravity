@@ -584,15 +584,14 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close svg {
   pointer-events: none;
 }
 
-/* Captured 13_header_more_menu dropdown: (1577,38,180x37) with glass recipe */
+/* Header more menu dropdown (matches titlebar_more_menu.html p-1 glass surface) */
 .csg-header-more-menu {
   position: fixed;
   top: 38px;
   right: 72px;
-  width: 180px;
-  height: 37px;
-  min-height: 37px;
-  padding: 5px;
+  min-width: 180px;
+  height: auto;
+  padding: 4px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--glass, #131317) 84%, transparent);
   backdrop-filter: blur(12px) saturate(135%);
@@ -625,17 +624,17 @@ html #agy-browser-tabstrip.agy-tabstrip--top .agy-tab-close svg {
 }
 
 #header-more-menu-popup {
-  position: absolute;
-  top: -1px;
-  left: -1px;
-  width: 180px;
-  height: 37px;
-  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 172px;
 }
 
 #header-more-menu-group {
-  width: 170px;
-  height: 27px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
 }
 
 .csg-header-more-menuitem {

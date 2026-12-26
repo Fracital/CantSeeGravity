@@ -9,12 +9,14 @@ import { MENU_ICONS } from "./menu_icons.js";
 const CLS_OVERLAY_BASE =
   "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border " +
   "shadow-md outline-none no-focus-ring min-w-[160px] scrollbar-none flex flex-col " +
-  "animate-slideIn p-1 gap-px";
+  "animate-slideIn origin-[var(--transform-origin)] overflow-y-auto " +
+  "max-h-[min(var(--available-height,calc(100dvh-16px)),calc(100dvh-16px))] p-1 gap-px";
 
 const CLS_MENU_ITEM =
   "agy-overlay-item group w-full pr-2 pl-2 text-left text-compact cursor-pointer " +
   "outline-none no-focus-ring transition-colors select-none flex items-center " +
-  "rounded-md py-1 gap-1.5 text-secondary-foreground";
+  "rounded-md py-1 gap-1.5 text-secondary-foreground " +
+  "[&:has(>svg:first-child)]:pl-1.5 [&:has(>[data-icon]:first-child)]:pl-1.5 [&:has(>.material-symbols-outlined:first-child)]:pl-1.5";
 
 export const MENU_Z_INDEX = 2147482000;
 

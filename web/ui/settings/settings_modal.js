@@ -509,7 +509,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
         <div class="csg-settings-row py-2 px-3 w-full bg-transparent flex justify-between gap-4 items-center">
           <div>
             <div class="text-sm font-medium text-foreground">SSH: devbox</div>
-            <div class="text-xs text-muted-foreground">Primary holyWisp devbox environment (cantseegravity.env.int.eli.gift).</div>
+            <div class="text-xs text-muted-foreground">Primary holyWisp devbox environment.</div>
           </div>
           <button type="button" class="csg-select-pill" data-btn-event="${SETTINGS_EVENT_IDS.ENV_CONNECT_DEVBOX}">Connect</button>
         </div>

@@ -1131,7 +1131,7 @@ export const SETTINGS_PANES = Object.freeze([
           {
             id: "env_devbox",
             label: "SSH: devbox",
-            description: "Primary holyWisp devbox environment (cantseegravity.env.int.eli.gift).",
+            description: "Primary holyWisp devbox environment.",
             kind: "button",
             buttonLabel: "Connect",
             rect: { x: 1226, y: 240, w: 100, h: 28 },

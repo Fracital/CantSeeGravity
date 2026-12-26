@@ -96,8 +96,8 @@ function positionMenu(panel, triggerEl, side, align) {
     else if (align === "center") left = tr.left + (tr.width - pr.width) / 2;
   }
 
-  left = Math.max(8, Math.min(vw - pr.width - 8, left));
-  top = Math.max(8, Math.min(vh - pr.height - 8, top));
+  left = Math.max(5, Math.min(vw - pr.width - 5, left));
+  top = Math.max(5, Math.min(vh - pr.height - 5, top));
   panel.style.position = "fixed";
   panel.style.left = `${Math.round(left)}px`;
   panel.style.top = `${Math.round(top)}px`;

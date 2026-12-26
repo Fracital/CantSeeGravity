@@ -515,15 +515,30 @@ export function bumpArtifactEpoch() {
   return activeArtifactEpoch;
 }
 
+function resolveOverviewApiBase(overrideBase) {
+  if (typeof overrideBase === "string" && overrideBase.length > 0) {
+    return overrideBase.replace(/\/+$/, "");
+  }
+  const winBase = typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string"
+    ? window.__CSG_API_BASE__.trim()
+    : "";
+  if (winBase) return winBase.replace(/\/+$/, "");
+  const host = typeof location !== "undefined" && typeof location.hostname === "string"
+    ? location.hostname
+    : "";
+  return host === "cantseegravity.int.eli.gift" ? "https://cantseegravity.env.int.eli.gift" : "";
+}
+
 export function openArtifactInAuxPanel({
   path = "",
   uri = "",
   title = "",
-  remoteBase = "https://cantseegravity.env.int.eli.gift",
+  remoteBase = "",
   conversationId = "",
   fetchFn = null,
   getActiveConversationId = null
 } = {}) {
+  remoteBase = resolveOverviewApiBase(remoteBase);
   const targetPath = String(path || uri || "").trim();
   if (!isSafeArtifactPath(targetPath)) return false;
   if (typeof document === "undefined") return false;
@@ -804,7 +819,7 @@ let activeOverviewHandle = null;
 
 export function mountOverviewPanel(containerEl, options = {}) {
   if (!containerEl) return null;
-  const remoteBase = options.remoteBase || "https://cantseegravity.env.int.eli.gift";
+  const remoteBase = resolveOverviewApiBase(options.remoteBase);
   const collapsePrefs = readCollapsePrefs();
   const state = {
     open: typeof options.open === "boolean" ? options.open : readOverviewOpenPref(true),
@@ -894,11 +909,10 @@ export function mountOverviewPanel(containerEl, options = {}) {
     }
     const run = (async () => {
       if (!fetchImpl) return cachedOverviewUsageData;
-      const base = String(remoteBase || "https://cantseegravity.env.int.eli.gift").replace(/\/+$/, "");
+      const base = resolveOverviewApiBase(remoteBase);
       const urls = Array.from(new Set([
         "/api/usage",
-        `${base}/api/usage`,
-        "https://cantseegravity.env.int.eli.gift/api/usage"
+        ...(base ? [`${base}/api/usage`] : [])
       ]));
       for (const u of urls) {
         let timer = null;
@@ -1326,14 +1340,37 @@ export function mountOverviewPanel(containerEl, options = {}) {
         return fetchImpl(fallbackUrl, fetchOpts).then((r2) => (r2 && r2.ok ? r2.json().catch(() => null) : null));
       });
 
+    const overviewSig = () => {
+      try {
+        return JSON.stringify([
+          state.review,
+          state.subagents,
+          state.subagentsTotal,
+          state.backgroundTasks,
+          state.backgroundTasksTotal,
+          state.goals,
+          state.goalsTotal,
+          state.artifacts,
+          state.artifactsTotal,
+          state.plugins
+        ]);
+      } catch {
+        return "";
+      }
+    };
+
     return loadOverviewJson()
       .then((data) => {
         if (isStale() || !data) return;
+        const prevSig = overviewSig();
         applyOverviewPayload(state, data);
         if (typeof data.overview_open === "boolean" && !userToggledInSession && data.overview_open !== state.open) {
           setOpen(data.overview_open, { fromSync: true });
         }
-        paint();
+        const nextSig = overviewSig();
+        if (!prevSig || nextSig !== prevSig) {
+          paint();
+        }
         if (reqCid && (!Array.isArray(state.artifacts) || state.artifacts.length === 0)) {
           return fetchImpl(`${remoteBase}/api/thread/snapshot?id=${encodeURIComponent(reqCid)}&limit=1`, fetchOpts)
             .then((sr) => (sr && sr.ok ? sr.json().catch(() => null) : null))

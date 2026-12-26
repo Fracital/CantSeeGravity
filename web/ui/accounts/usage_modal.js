@@ -609,7 +609,12 @@
     if (!force && cachedUsageData && now - cachedUsageAt < 15000) {
       return cachedUsageData;
     }
-    const urls = ["/api/usage", "https://cantseegravity.env.int.eli.gift/api/usage"];
+    const apiBase = (typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__)
+      ? window.__CSG_API_BASE__.replace(/\/+$/, "")
+      : ((typeof window !== "undefined" && window.location && window.location.hostname === "cantseegravity.int.eli.gift")
+        ? "https://cantseegravity.env.int.eli.gift"
+        : "");
+    const urls = apiBase ? Array.from(new Set(["/api/usage", apiBase + "/api/usage"])) : ["/api/usage"];
     for (const u of urls) {
       try {
         const res = await fetch(u, { credentials: "include", cache: "no-store" });

@@ -471,10 +471,11 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
     const conversations = Array.isArray(snap.conversations) ? snap.conversations : [];
     const models = Array.isArray(snap.models) ? snap.models : [];
     const snapCid = snap.conversation_id && /^[0-9a-f-]{8,64}$/i.test(String(snap.conversation_id)) ? String(snap.conversation_id) : "";
+    const snapCidLower = snapCid.toLowerCase();
     const snapIsTopLevel = Boolean(
-      snapCid &&
-      (pinned.some((p) => (p?.conversation_id || p?.id) === snapCid) ||
-       conversations.some((c) => (c?.conversation_id || c?.id) === snapCid))
+      snapCidLower &&
+      (pinned.some((p) => String(p?.conversation_id || p?.id || "").trim().toLowerCase() === snapCidLower) ||
+       conversations.some((c) => String(c?.conversation_id || c?.id || "").trim().toLowerCase() === snapCidLower))
     );
     const resolvedConvId = explicitNew
       ? ""
@@ -498,8 +499,8 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
           files_changed: snap.files_changed && typeof snap.files_changed === "object" ? snap.files_changed : null,
           changed_files: Array.isArray(snap.changed_files) ? snap.changed_files : null,
         };
-    if (!explicitNew && resolvedConvId && (resolvedConvId !== snapCid || activeChat.turns.length === 0)) {
-      if (resolvedConvId !== snapCid) {
+    if (!explicitNew && resolvedConvId && (resolvedConvId.toLowerCase() !== snapCidLower || activeChat.turns.length === 0)) {
+      if (resolvedConvId.toLowerCase() !== snapCidLower) {
         const targetSnap = await fetchJsonFast(`${baseUrl}/api/thread/snapshot?id=${encodeURIComponent(resolvedConvId)}&limit=60`, 4500, fwdHeaders);
         if (targetSnap && targetSnap.ok !== false && Array.isArray(targetSnap.turns) && targetSnap.turns.length > 0) {
           activeChat = {
@@ -536,6 +537,7 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
       projects,
       conversations,
       models,
+      ...(snap.account && typeof snap.account === "object" ? { account: snap.account } : {}),
       active_chat: activeChat,
     });
     if (hasPopulatedTurns(fresh) || explicitNew) {
@@ -624,7 +626,7 @@ export function renderPinnedTabsHtml(pinned, activeConvId = "") {
       const rawTs = p.last_user_view_time || p.updated_at || p.last_modified_time;
       const tsMs = parseTimestampMs(rawTs);
       const age = escapeHtml(formatRelativeAge(rawTs));
-      const isActive = activeConvId && rawId === activeConvId ? "1" : "0";
+      const isActive = activeConvId && rawId.toLowerCase() === String(activeConvId).trim().toLowerCase() ? "1" : "0";
       const isRunning = Boolean(p.is_running === true || p.status === "running" || /running/i.test(String(p.status || "")));
       const statusHtml = isRunning
         ? workingSvg
@@ -684,7 +686,7 @@ export function renderConversationsHtml(conversations, activeConvId = "") {
       const id = escapeHtml(c.id || "");
       const title = escapeHtml(c.title || c.id || "Conversation");
       const age = escapeHtml(formatRelativeAge(c.updated_at || c.last_modified_time || c.last_user_view_time));
-      const isSelected = Boolean(activeConvId && c.id === activeConvId);
+      const isSelected = Boolean(activeConvId && String(c.id || "").trim().toLowerCase() === String(activeConvId).trim().toLowerCase());
       const activeCls = isSelected ? " bg-sidebar-muted" : "";
       return (
         `<div data-testid="conversation-row-sidebar" data-cascade-id="${id}" data-conv-id="${id}" data-selected="${isSelected ? "true" : "false"}" data-ssr="1" ` +
@@ -743,6 +745,16 @@ const SSR_SIDECAR_SWARM_HTML =
   `<span class="flex w-3.5 h-3.5"><img src="${SSR_SWARM_BOARD_ICON_URI}" alt="" class="w-full h-full rounded-sm object-contain" /></span>`;
 const SSR_DIFFERENCE_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 opacity-70"><path d="M500-520h80v-80h80v-80h-80v-80h-80v80h-80v80h80v80Zm-80 160h240v-80H420v80ZM320-200q-33 0-56.5-23.5T240-280v-560q0-33 23.5-56.5T320-920h280l240 240v400q0 33-23.5 56.5T760-200H320Zm0-80h440v-360L560-840H320v560ZM160-40q-33 0-56.5-23.5T80-120v-560h80v560h440v80H160Zm160-240v-560 560Z"></path></svg>';
+const SSR_GITHUB_LINK_SVG =
+  '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class="shrink-0"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>';
+const SSR_EXTERNAL_LINK_SVG =
+  '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 opacity-75"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
+
+function renderSsrExternalLinkHtml(safeHref, labelHtml, decodedHref) {
+  const isGitHub = /^https?:\/\/(?:www\.)?github\.com(?:\/|$)/i.test(String(decodedHref || ""));
+  const ghIcon = isGitHub ? SSR_GITHUB_LINK_SVG : "";
+  return `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300 no-underline align-baseline">${ghIcon}<span>${labelHtml}</span>${SSR_EXTERNAL_LINK_SVG}</a>`;
+}
 
 function renderSsrStickerHtml(index) {
   const n = Number(index);
@@ -833,7 +845,7 @@ function renderSsrInlineMarkdown(raw) {
         `</button>`
       );
     }
-    return stashHtml(`<a class="csg-md-link" href="${safeHref}" target="_blank" rel="noopener noreferrer">${formattedLabel}</a>`);
+    return stashHtml(renderSsrExternalLinkHtml(safeHref, formattedLabel, decodedHref));
   });
   /* Run bold/italic/strikethrough on remaining plain text only */
   out = applySsrInlineEmphasis(out);
@@ -1326,13 +1338,13 @@ function renderSsrCollapsibleRow(label, bodyHtml, stepIndex, extraAttrs = "", tu
 }
 
 const SSR_STEP_CHECK_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="csg-step-icon csg-step-icon-done shrink-0"><path d="m424-296 282-282-56-56-226 226-114-114-56 56 170 170Zm56 216q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z"/></svg>';
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-green-500"><path d="m424-296 282-282-56-56-226 226-114-114-56 56 170 170Zm56 216q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z"/></svg>';
 const SSR_STEP_PROGRESS_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class="csg-step-icon csg-step-icon-progress shrink-0"><circle cx="5.5" cy="5.5" r="1.45"/><circle cx="10.5" cy="5.5" r="1.45" opacity="0.55"/><circle cx="5.5" cy="10.5" r="1.45" opacity="0.55"/><circle cx="10.5" cy="10.5" r="1.45"/></svg>';
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" class="shrink-0 text-foreground"><circle cx="5.5" cy="5.5" r="1.45"/><circle cx="10.5" cy="5.5" r="1.45" opacity="0.55"/><circle cx="5.5" cy="10.5" r="1.45" opacity="0.55"/><circle cx="10.5" cy="10.5" r="1.45"/></svg>';
 const SSR_STEP_PENDING_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true" class="csg-step-icon csg-step-icon-pending shrink-0"><circle cx="12" cy="12" r="8.5"/></svg>';
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true" class="shrink-0 text-muted-foreground"><circle cx="12" cy="12" r="8.5"/></svg>';
 const SSR_STEP_CANCEL_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="csg-step-icon csg-step-icon-cancel shrink-0"><path d="m336-280 144-144 144 144 56-56-144-144 144-144-56-56-144 144-144-144-56 56 144 144-144 144 56 56ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z"/></svg>';
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground"><path d="m336-280 144-144 144 144 56-56-144-144 144-144-56-56-144 144-144-144-56 56 144 144-144 144 56 56ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z"/></svg>';
 
 function renderSsrStepsChecklistHtml(steps) {
   if (!Array.isArray(steps) || steps.length === 0) return "";
@@ -1364,13 +1376,13 @@ function renderSsrStepsChecklistHtml(steps) {
           ? SSR_STEP_CANCEL_SVG
           : SSR_STEP_PENDING_SVG;
     rows.push(
-      `<div class="csg-steps-checklist-row is-${status}" data-step-status="${status}">` +
-      `<span class="csg-steps-checklist-icon inline-flex shrink-0 items-center justify-center">${iconSvg}</span>` +
-      `<span class="csg-steps-checklist-title min-w-0">${escapeHtml(title)}</span></div>`
+      `<li data-testid="step-plan-item" class="flex items-start gap-2 text-sm text-secondary-foreground" data-step-status="${status}">` +
+      `<span class="inline-flex shrink-0 items-center justify-center mt-0.5">${iconSvg}</span>` +
+      `<span class="min-w-0">${escapeHtml(title)}</span></li>`
     );
   }
   if (!rows.length) return "";
-  return `<div data-testid="steps-checklist-card" class="csg-steps-checklist-card">${rows.join("")}</div>`;
+  return `<ol data-testid="step-plan" class="flex flex-col gap-1.5 list-none m-0 p-2 rounded-xl border bg-muted">${rows.join("")}</ol>`;
 }
 
 function extractSsrDiffPayload(obj) {
@@ -1650,6 +1662,36 @@ export function injectSsrIntoShellHtml(state) {
   }
 
   if (safeState.authenticated) {
+    /* Inject signed-in account footer strictly for authenticated SSR so byte-1 never flashes "? Sign in Guest" */
+    const acctObj = safeState.account && typeof safeState.account === "object" ? safeState.account : {};
+    const acctNameRaw = String(acctObj.name || acctObj.display_name || "Darcy Reed").trim();
+    const acctTierRaw = String(acctObj.tier || acctObj.plan || "Ultra").trim();
+    const acctAvatarRaw = String(acctObj.avatar_url || acctObj.avatar || "").trim();
+    const acctName = escapeHtml(acctNameRaw);
+    const acctTier = escapeHtml(acctTierRaw);
+    const acctAvatar = sanitizeSsrHref(acctAvatarRaw) || "/assets/images/darcy-avatar.8e9769ba.png";
+    html = html
+      .replace(
+        /(<button[^>]*id="sidebar-account-footer-button"[^>]*aria-label=")[^"]*(")/,
+        `$1Account menu: ${acctName}, ${acctTier}$2`
+      )
+      .replace(
+        /(<button[^>]*id="sidebar-account-footer-button"[^>]*title=")[^"]*(")/,
+        `$1${acctName} - ${acctTier}$2`
+      )
+      .replace(
+        /(<span[^>]*id="sidebar-account-avatar"[^>]*>)\?(?=<\/span>)/,
+        `$1<img class="agy-sidebar-profile-avatar h-full w-full object-cover" src="${acctAvatar}" alt="${acctName}" draggable="false" referrerpolicy="no-referrer" width="24" height="24" />`
+      )
+      .replace(
+        /(<span[^>]*id="sidebar-account-name"[^>]*>)Sign in(<\/span>)/,
+        `$1${acctName}$2`
+      )
+      .replace(
+        /(<span[^>]*id="sidebar-account-tier"[^>]*>)Guest(<\/span>)/,
+        `$1${acctTier}$2`
+      );
+
     const tabsHtml = renderPinnedTabsHtml(safeState.pinned, activeId);
     if (tabsHtml) {
       html = html.replace(

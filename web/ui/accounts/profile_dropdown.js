@@ -163,8 +163,10 @@
     }
     const apiBase = (typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string" && window.__CSG_API_BASE__)
       ? window.__CSG_API_BASE__.replace(/\/+$/, "")
-      : "https://cantseegravity.env.int.eli.gift";
-    const urls = Array.from(new Set(["/api/usage", apiBase + "/api/usage", "https://cantseegravity.env.int.eli.gift/api/usage"]));
+      : ((typeof window !== "undefined" && window.location && window.location.hostname === "cantseegravity.int.eli.gift")
+        ? "https://cantseegravity.env.int.eli.gift"
+        : "");
+    const urls = apiBase ? Array.from(new Set(["/api/usage", apiBase + "/api/usage"])) : ["/api/usage"];
     const run = (async () => {
       for (const u of urls) {
         let timer = null;

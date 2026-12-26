@@ -8,7 +8,7 @@
  *      sticky auto-scroll @25px and scroll-to-bottom anchor @100px)
  *   2. TurnDiff (per-turn file diffs with +N / -M counters and unified hunks)
  *   3. ConversationFiles (touched workspace files and artifacts list)
- * Plus Empty state (captured home-greeting-mark + Welcome back, Darcy).
+ * Plus Empty state (captured home-greeting-mark + user greeting).
  */
 
 import {
@@ -706,14 +706,16 @@ function renderInlineMarkdown(text, opts = null) {
     return (
       `(<a href="${href}" class="csg-file-link inline-pill select-none inline-flex items-baseline align-baseline gap-1 rounded-md px-1 py-0.5 text-link font-medium no-underline hover:bg-secondary transition-[background-color]" ` +
       `style="text-decoration: none; color: var(--agy-theme-link, #d8716c);"` +
-      ` data-quotable-inline="true" data-file-uri="${href}" title="${cleanPath}${lineMatch ? "#" + hashFrag : ""}">` +
+      ` data-quotable-inline="true" data-file-uri="${href}" data-file-url="${href}" title="${cleanPath}${lineMatch ? "#" + hashFrag : ""}">` +
       `<span class="inline-flex self-center shrink-0 items-center justify-center">${badgeSvg}</span>` +
       `<bdi class="context-scope-mention break-all leading-tight text-left">${displayBase}</bdi>` +
       `${lineBadge}` +
       `</a>)`
     );
   });
-  out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, label, url) => renderExternalLinkHtml(url, label));
+  out = out.replace(/(!?)\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, bang, label, url) => (
+    bang ? `<img src="${url}" alt="${label}" class="max-w-full rounded-lg border border-border my-1" loading="lazy" decoding="async">` : renderExternalLinkHtml(url, label)
+  ));
   /* Wave 34d+34e: entity-safe, O(n) bare URL auto-linking outside inline code and interactive elements */
   const segments = out.split(/(<[^>]+>)/g);
   let interactiveDepth = 0;
@@ -2321,7 +2323,14 @@ export class ChatSurfaceController {
     wrap.innerHTML = GREETING_MARK_SVG;
     const h1 = document.createElement("h1");
     h1.className = "home-greeting-title csg-empty-title";
-    h1.textContent = getChatMessage("2438941963566848969", { FIRST_NAME: "Darcy" });
+    const firstName = String(
+      (this.data && (this.data.user_first_name || this.data.firstName)) ||
+      (typeof window !== "undefined" && window.__CSG_USER__ && (window.__CSG_USER__.firstName || (window.__CSG_USER__.name || "").split(/\s+/)[0])) ||
+      ""
+    ).trim();
+    h1.textContent = firstName
+      ? getChatMessage("2438941963566848969", { FIRST_NAME: firstName })
+      : "Welcome back";
     wrap.appendChild(h1);
     return wrap;
   }
