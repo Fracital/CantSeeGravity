@@ -1422,15 +1422,28 @@ static bool save_conv_overrides(void) {
 	return true;
 }
 
-static size_t render_conversations_json(char *out, size_t cap, int req_limit) {
+static size_t render_conversations_json_filtered(char *out, size_t cap, int req_limit, const char *project_filter) {
 	if (req_limit <= 0) req_limit = 60;
 	if (req_limit > 180) req_limit = 180;
+	bool has_proj = (project_filter && project_filter[0] != '\0');
 	int64_t now_sec = (int64_t)time(NULL);
 	const char *db_path = "/home/dev/.gemini/antigravity/conversation_summaries.db";
 	sqlite3 *db = NULL;
 	if (sqlite3_open_v2(db_path, &db, SQLITE_OPEN_READONLY, NULL) == SQLITE_OK && db) {
 		sqlite3_busy_timeout(db, 100);
-		const char *sql =
+		const char *sql = has_proj ?
+			"SELECT conversation_id, title, workspace_uris, status, step_count, last_modified_time, project_id, "
+			"CAST(strftime('%s', substr(last_modified_time, 1, 19)) AS INTEGER), "
+			"COALESCE(not_fully_idle, 0), COALESCE(killed, 0), "
+			"(SELECT COUNT(*) FROM conversation_summaries c "
+			" WHERE c.parent_conversation_id = conversation_summaries.conversation_id "
+			"   AND COALESCE(c.killed, 0) = 0 "
+			"   AND (c.status LIKE '%RUNNING%' OR COALESCE(c.not_fully_idle, 0) = 1)) "
+			"FROM conversation_summaries "
+			"WHERE (parent_conversation_id IS NULL OR parent_conversation_id = '') "
+			"  AND LOWER(workspace_uris) LIKE LOWER(?) "
+			"ORDER BY last_modified_time DESC LIMIT 120"
+		:
 			"SELECT conversation_id, title, workspace_uris, status, step_count, last_modified_time, project_id, "
 			"CAST(strftime('%s', substr(last_modified_time, 1, 19)) AS INTEGER), "
 			"COALESCE(not_fully_idle, 0), COALESCE(killed, 0), "
@@ -1455,6 +1468,11 @@ static size_t render_conversations_json(char *out, size_t cap, int req_limit) {
 			"ORDER BY last_modified_time DESC LIMIT 12";
 		sqlite3_stmt *stmt = NULL;
 		if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL) == SQLITE_OK && stmt) {
+			char like_pat[128] = "";
+			if (has_proj) {
+				snprintf(like_pat, sizeof(like_pat), "%%/%.96s%%", project_filter);
+				sqlite3_bind_text(stmt, 1, like_pat, -1, SQLITE_TRANSIENT);
+			}
 			typedef struct {
 				char id[80];
 				char title[160];
@@ -1540,7 +1558,7 @@ static size_t render_conversations_json(char *out, size_t cap, int req_limit) {
 
 			/* Ensure non-project conversations (e.g. outside-of-project) are never starved */
 			sqlite3_stmt *np_stmt = NULL;
-			if (sqlite3_prepare_v2(db, sql_nonproj, -1, &np_stmt, NULL) == SQLITE_OK && np_stmt) {
+			if (!has_proj && sqlite3_prepare_v2(db, sql_nonproj, -1, &np_stmt, NULL) == SQLITE_OK && np_stmt) {
 				while (sqlite3_step(np_stmt) == SQLITE_ROW && n < 200u) {
 					const char *cid = (const char *)sqlite3_column_text(np_stmt, 0);
 					const char *db_title = (const char *)sqlite3_column_text(np_stmt, 1);
@@ -1686,6 +1704,10 @@ static size_t render_conversations_json(char *out, size_t cap, int req_limit) {
 		clamp_snprintf_pos(&pos, cap, snprintf(out + pos, cap - pos, "],\"count\":%u}", count));
 	}
 	return pos;
+}
+
+static size_t render_conversations_json(char *out, size_t cap, int req_limit) {
+	return render_conversations_json_filtered(out, cap, req_limit, NULL);
 }
 
 static size_t render_ssh_hosts_json(char *out, size_t cap) {
@@ -9760,11 +9782,19 @@ static void handle_client_fd_locked(int cfd, const char *method, const char *raw
 			send_json(cfd, 200, "OK", cached);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/conversations") == 0) {
 			char lim_s[16] = "";
+			char proj_s[96] = "";
 			extract_query_param(query_str, "limit", lim_s, sizeof(lim_s));
+			extract_query_param(query_str, "project", proj_s, sizeof(proj_s));
 			int lim = lim_s[0] ? atoi(lim_s) : 60;
-			const char *cached = NULL;
-			get_cached_conversations_json(lim, &cached);
-			send_json(cfd, 200, "OK", cached);
+			if (proj_s[0] != '\0') {
+				static char proj_buf[262144];
+				render_conversations_json_filtered(proj_buf, sizeof(proj_buf), lim, proj_s);
+				send_json(cfd, 200, "OK", proj_buf);
+			} else {
+				const char *cached = NULL;
+				get_cached_conversations_json(lim, &cached);
+				send_json(cfd, 200, "OK", cached);
+			}
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/conversations/stream") == 0) {
 			char cid[80] = "", lim_s[16] = "", bef_s[32] = "", since_s[32] = "";
 			extract_query_param(query_str, "id", cid, sizeof(cid));

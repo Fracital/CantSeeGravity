@@ -112,6 +112,12 @@ export const SIDEBAR_ICONS = {
       "M172.31-180Q142-180 121-201t-21-51.31V-707.69Q100-738 121-759t51.31-21H391.92l80,80H787.69Q818-700 839-679t21,51.31v375.38Q860-222 839-201t-51.31,21H172.31Zm0-60H787.69q5.39,0 8.85-3.46t3.46-8.85V-627.69q0-5.39-3.46-8.85T787.69-640H447.38l-80-80H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,5.39 3.46,8.85t8.85,3.46ZM160-240q0,0 0-3.46t0-8.85V-707.69q0-5.39 0-8.85t0-3.46v80q0,0 0,3.46t0,8.85v375.38q0,5.39 0,8.85t0,3.46Z",
     ],
   },
+  folderOpen: {
+    viewBox: "0 -960 960 960",
+    paths: [
+      "M170-180q-29.15,0-49.58-20.42T100-250V-707.69q0-29.15 21.58-50.73T172.31-780H391.92l80,80H787.69q26.85,0 46.31,17.35T856.54-640H447.38l-80-80H172.31q-5.39,0-8.85,3.46T160-707.69v455.38q0,4.23 2.12,6.92t5.58,4.62L261-552.31H927.31L830.46-229.69q-6.85,22.54-25.65,36.11T763.08-180H170Zm60.54-60H770.77l75.46-252.31H306L230.54-240Zm0,0L306-492.31L230.54-240ZM160-640v-67.69q0-5.39 0-8.85t0-3.46v80Z",
+    ],
+  },
   createFolder: {
     viewBox: "0 0 24 24",
     paths: [
@@ -1426,6 +1432,21 @@ if (typeof document !== "undefined") {
       let draggedShellRowId = "";
       const expandedProjects = new Set();
       const expandedProjectShowAll = new Set();
+      const projectConversationsCache = new Map();
+      const fetchProjectConversations = (projName) => {
+        const key = String(projName || "").trim().toLowerCase();
+        if (!key) return;
+        const apiBase = (typeof window !== "undefined" && typeof window.__CSG_API_BASE__ === "string") ? window.__CSG_API_BASE__ : "";
+        fetch(`${apiBase}/api/conversations?project=${encodeURIComponent(projName)}&limit=60`, { credentials: "include" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            const list = Array.isArray(data?.conversations) ? data.conversations : Array.isArray(data) ? data : [];
+            const normalized = list.map(normalizeConversation).filter((c) => c && !archivedIds.has(c.id));
+            projectConversationsCache.set(key, normalized);
+            renderProjectsIntoShell(cachedProjects);
+          })
+          .catch(() => {});
+      };
       try {
         activeConvId = new URLSearchParams(window.location.search).get("c") || "";
       } catch (_) {}
@@ -1924,25 +1945,24 @@ if (typeof document !== "undefined") {
             let childrenHtml = "";
             if (isExpanded) {
               const pnameLower = proj.name.toLowerCase();
-              const projConvs = cachedConversations.filter(
+              const cachedProjConvs = projectConversationsCache.get(pnameLower) || null;
+              const fallbackConvs = cachedConversations.filter(
                 (r) => r.project && r.project.toLowerCase() === pnameLower
               );
-              const unpinned = projConvs.filter((r) => !r.pinned);
-              const pinnedCount = projConvs.length - unpinned.length;
-              if (unpinned.length > 0) {
+              const projConvs = (Array.isArray(cachedProjConvs) && cachedProjConvs.length > 0)
+                ? cachedProjConvs
+                : fallbackConvs;
+              if (projConvs.length > 0) {
                 const showAll = expandedProjectShowAll.has(proj.id);
-                const visible = showAll ? unpinned : unpinned.slice(0, 5);
-                const extra = unpinned.length - visible.length;
+                const visible = showAll ? projConvs : projConvs.slice(0, 6);
+                const extra = projConvs.length - visible.length;
                 const moreBtn =
                   extra > 0
-                    ? `<button type="button" data-project-show-more="${escapeHtml(proj.id)}" class="w-full text-left px-2 py-1 text-xs text-muted-foreground hover:text-foreground cursor-pointer border-0 bg-transparent">Show ${extra} more</button>`
+                    ? `<button type="button" data-project-show-more="${escapeHtml(proj.id)}" class="w-full h-8 flex items-center text-left px-2 text-sm leading-5 font-[350] text-muted-foreground hover:text-foreground cursor-pointer border-0 bg-transparent rounded-lg">Show ${extra} More</button>`
                     : "";
-                childrenHtml = `<div class="pl-5 flex flex-col gap-px" data-project-children="${escapeHtml(proj.id)}">${visible.map(renderConversationRowHtml).join("")}${moreBtn}</div>`;
-              } else if (pinnedCount > 0) {
-                const label = `${pinnedCount} pinned conversation${pinnedCount === 1 ? "" : "s"}`;
-                childrenHtml = `<div class="pl-7 py-1 text-xs text-muted-foreground select-none" data-project-children="${escapeHtml(proj.id)}">${escapeHtml(label)}</div>`;
+                childrenHtml = `<div class="pl-[22px] mt-0.5 flex flex-col gap-0.5" data-project-children="${escapeHtml(proj.id)}">${visible.map(renderConversationRowHtml).join("")}${moreBtn}</div>`;
               } else {
-                childrenHtml = `<div class="pl-7 py-1 text-xs text-muted-foreground select-none" data-project-children="${escapeHtml(proj.id)}">No conversations</div>`;
+                childrenHtml = `<div class="pl-[30px] h-8 flex items-center text-sm leading-5 font-[350] text-muted-foreground select-none" data-project-children="${escapeHtml(proj.id)}">No conversations</div>`;
               }
             }
             return `
@@ -1950,7 +1970,7 @@ if (typeof document !== "undefined") {
                 <div class="${AGY_SIDEBAR_ROW}" data-selected="${isSel ? "true" : "false"}" data-expanded="${isExpanded ? "true" : "false"}" style="${selStyle}">
                   <a href="${escapeHtml(proj.href)}" class="${AGY_ROW_OVERLAY_LINK}" aria-label="${escapeHtml(proj.name)}" aria-expanded="${isExpanded ? "true" : "false"}" draggable="false"></a>
                   <div class="relative flex gap-2 grow min-w-0 items-center pointer-events-none">
-                    <span class="shrink-0 flex items-center text-muted-foreground opacity-72">${svgHtml("folder", 14)}</span>
+                    <span class="shrink-0 flex items-center text-muted-foreground opacity-72">${svgHtml(isExpanded ? "folderOpen" : "folder", 14)}</span>
                     <span class="truncate text-sm leading-5 font-[350] text-secondary-foreground group-hover:text-foreground flex-1 min-w-0" style="font-size:14px;line-height:20px;font-weight:350;">${escapeHtml(proj.name)}</span>
                   </div>
                   <div class="relative flex items-center shrink-0 ml-2 pointer-events-none">
@@ -1971,11 +1991,13 @@ if (typeof document !== "undefined") {
             ev.preventDefault();
             const wrap = a.closest("[data-project-id]");
             const pid = wrap.dataset.projectId;
-            if (expandedProjects.has(pid)) expandedProjects.delete(pid);
-            else expandedProjects.add(pid);
+            const willExpand = !expandedProjects.has(pid);
+            if (willExpand) expandedProjects.add(pid);
+            else expandedProjects.delete(pid);
             activeProjId = pid;
             const proj = norm.find((x) => x.id === pid) || null;
             renderProjectsIntoShell(norm);
+            if (willExpand && proj && proj.name) fetchProjectConversations(proj.name);
             notifyCore(SIDEBAR_EVENTS.selectProject, pid);
             window.dispatchEvent(new CustomEvent("csg:open-project", { detail: { projectId: pid, project: proj } }));
           });
