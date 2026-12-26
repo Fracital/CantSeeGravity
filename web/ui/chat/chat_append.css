@@ -1164,6 +1164,15 @@ strong .csg-inline-code,
   pointer-events: auto;
 }
 
+/* Wave 39b: touch/mobile visibility for user-message-actions (desktop hover unchanged) */
+@media (hover: none) {
+  [data-testid="user-input-step"] [data-testid="user-message-actions"],
+  .user-message-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
 /* Wave 33e: verbatim warm coral/rose link and file-reference colors */
 [data-markdown-root] a,
 .csg-live-chat-thread a,

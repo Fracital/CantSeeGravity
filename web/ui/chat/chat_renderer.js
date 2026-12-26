@@ -2760,6 +2760,16 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       revertBtn.addEventListener("click", (ev) => {
         if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
         if (typeof opts.onRevert === "function") opts.onRevert(turn);
+        if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+          window.dispatchEvent(new CustomEvent("csg:turn-revert", {
+            detail: {
+              conversationId: opts.conversationId || "",
+              turnIndex: turn.step_index,
+              rating: null,
+              turn
+            }
+          }));
+        }
       });
       uActions.appendChild(revertBtn);
       bubbleRow.appendChild(uActions);
@@ -2954,6 +2964,16 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       upBtn.style.color = "var(--primary, #e23a3a)";
       downBtn.style.color = "";
       if (typeof opts.onFeedback === "function") opts.onFeedback(turn, "up");
+      if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("csg:turn-feedback", {
+          detail: {
+            conversationId: opts.conversationId || "",
+            turnIndex: turn.step_index,
+            rating: "up",
+            turn
+          }
+        }));
+      }
     });
     bar.appendChild(upBtn);
 
@@ -2967,6 +2987,16 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       downBtn.style.color = "var(--primary, #e23a3a)";
       upBtn.style.color = "";
       if (typeof opts.onFeedback === "function") opts.onFeedback(turn, "down");
+      if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("csg:turn-feedback", {
+          detail: {
+            conversationId: opts.conversationId || "",
+            turnIndex: turn.step_index,
+            rating: "down",
+            turn
+          }
+        }));
+      }
     });
     bar.appendChild(downBtn);
 
@@ -3353,10 +3383,20 @@ export async function mountChangedFilesCard(containerEl, conversationId, opts = 
   return { card, diff };
 }
 
+export function renderMarkdown(mdText) {
+  if (typeof document === "undefined") {
+    return renderInlineMarkdown(mdText);
+  }
+  const tmp = document.createElement("div");
+  tmp.appendChild(renderMarkdownToNodes(mdText));
+  return tmp.innerHTML;
+}
+
 if (typeof window !== "undefined") {
   window.CSGChatHighlightCode = highlightCode;
   window.CSGChatRenderer = {
     renderMarkdownToNodes,
+    renderMarkdown,
     renderInlineMarkdown,
     renderStickerHtml,
     highlightCode,

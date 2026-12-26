@@ -406,6 +406,7 @@ export function createChatStore(options = {}) {
     get,
     has,
     put,
+    set: put,
     appendTurns,
     remove,
     clear,
