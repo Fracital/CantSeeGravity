@@ -686,6 +686,97 @@ export function installGlobalDialogBridge(controller) {
     });
   }
   controller.restorePersistedState();
+  if (typeof window !== "undefined") {
+    window.csgToast = (opts) => {
+      const payload = typeof opts === "string" ? { title: opts } : opts || {};
+      if (typeof document !== "undefined" && !document.getElementById("toast-notification-stack") && document.body) {
+        const vp = document.createElement("div");
+        vp.id = "toast-notification-stack";
+        vp.className = "toast-viewport";
+        vp.setAttribute("role", "region");
+        vp.setAttribute("aria-live", "polite");
+        vp.setAttribute("aria-label", "Notifications");
+        document.body.appendChild(vp);
+      }
+      return controller.pushToast(payload);
+    };
+    window.csgConfirm = (opts = {}) => {
+      const cfg = typeof opts === "string" ? { message: opts } : opts || {};
+      const title = cfg.title || "Confirm";
+      const message = cfg.message || "";
+      const confirmLabel = cfg.confirmLabel || "Confirm";
+      const cancelLabel = cfg.cancelLabel || "Cancel";
+      const destructive = Boolean(cfg.destructive);
+      if (typeof document === "undefined" || !document.body) {
+        return Promise.resolve(false);
+      }
+      return new Promise((resolve) => {
+        const existing = document.getElementById("csg-confirm-modal-host");
+        if (existing) existing.remove();
+        const host = document.createElement("div");
+        host.id = "csg-confirm-modal-host";
+        host.setAttribute("data-modal-shell", "");
+        const backdrop = document.createElement("div");
+        backdrop.className = "agy-modal-backdrop animate-backdropFadeIn";
+        const pos = document.createElement("div");
+        pos.className = "agy-modal-positioner animate-modalFadeIn";
+        const dlg = document.createElement("div");
+        dlg.className = "agy-dialog agy-dialog--md animate-modalScaleIn";
+        dlg.setAttribute("role", "alertdialog");
+        dlg.setAttribute("aria-modal", "true");
+        dlg.setAttribute("aria-label", title);
+        dlg.tabIndex = -1;
+        const hdr = document.createElement("div");
+        hdr.className = "agy-dialog-header";
+        const h2 = document.createElement("h2");
+        h2.className = "agy-dialog-title";
+        h2.textContent = title;
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "agy-dialog-close";
+        closeBtn.setAttribute("aria-label", "Close");
+        closeBtn.textContent = "x";
+        hdr.append(h2, closeBtn);
+        const body = document.createElement("div");
+        body.className = "agy-dialog-body";
+        body.textContent = message;
+        const footer = document.createElement("div");
+        footer.className = "agy-dialog-footer";
+        const cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.className = "agy-btn agy-btn--secondary";
+        cancelBtn.textContent = cancelLabel;
+        const okBtn = document.createElement("button");
+        okBtn.type = "button";
+        okBtn.className = destructive ? "agy-btn agy-btn--destructive" : "agy-btn agy-btn--primary";
+        okBtn.textContent = confirmLabel;
+        footer.append(cancelBtn, okBtn);
+        dlg.append(hdr, body, footer);
+        pos.append(dlg);
+        host.append(backdrop, pos);
+        document.body.appendChild(host);
+
+        const finish = (val) => {
+          document.removeEventListener("keydown", onKey, true);
+          host.remove();
+          resolve(val);
+        };
+        const onKey = (ev) => {
+          if (ev.key === "Escape") {
+            ev.preventDefault();
+            ev.stopPropagation();
+            finish(false);
+          }
+        };
+        backdrop.addEventListener("click", () => finish(false));
+        closeBtn.addEventListener("click", () => finish(false));
+        cancelBtn.addEventListener("click", () => finish(false));
+        okBtn.addEventListener("click", () => finish(true));
+        document.addEventListener("keydown", onKey, true);
+        cancelBtn.focus({ preventScroll: true });
+      });
+    };
+  }
   return controller;
 }
 

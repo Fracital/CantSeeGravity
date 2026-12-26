@@ -1522,6 +1522,22 @@ function setupShellDropdownsAndProjects() {
       { family: "OpenAI", variant: "GPT-5.2 Codex" },
     ];
     let currentModel = "Orchestrator Gemini Neon Medium";
+    try {
+      const savedModel = window.localStorage.getItem("csg_active_model");
+      if (savedModel && savedModel.trim()) {
+        currentModel = savedModel.trim();
+        const parts = currentModel.split(" ");
+        const spans = modelBtn.querySelectorAll("span");
+        if (spans[0] && parts.length > 1) {
+          spans[0].textContent = parts[0];
+          if (spans[1]) spans[1].textContent = parts.slice(1).join(" ");
+        } else if (spans[0]) {
+          spans[0].textContent = currentModel;
+          if (spans[1]) spans[1].textContent = "";
+        }
+        modelBtn.setAttribute("aria-label", `Select model, current: ${currentModel}`);
+      }
+    } catch (_) {}
     const syncModelsFromList = (list) => {
       if (!Array.isArray(list) || !list.length) return;
       const mapped = list.map((m) => {
@@ -1584,6 +1600,9 @@ function setupShellDropdownsAndProjects() {
               if (spans[0]) spans[0].textContent = m.family;
               if (spans[1]) spans[1].textContent = m.variant;
               modelBtn.setAttribute("aria-label", `Select model, current: ${full}`);
+              try {
+                window.localStorage.setItem("csg_active_model", full);
+              } catch (_) {}
               window.dispatchEvent(new CustomEvent("csg:model-selected", { detail: m }));
             },
           };
@@ -1609,6 +1628,15 @@ function setupShellDropdownsAndProjects() {
       { label: "Manual Review", desc: "Ask before running commands or writing files" },
     ];
     let currentMode = "Turbo";
+    try {
+      const savedMode = window.localStorage.getItem("csg_active_mode");
+      if (savedMode && modes.some((m) => m.label === savedMode)) {
+        currentMode = savedMode;
+        const span = modeBtn.querySelector("span");
+        if (span) span.textContent = currentMode;
+        modeBtn.setAttribute("aria-label", `Agent permissions preset selector, current: ${currentMode}`);
+      }
+    } catch (_) {}
     modeBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
       openPopover(
@@ -1623,6 +1651,9 @@ function setupShellDropdownsAndProjects() {
             const span = modeBtn.querySelector("span");
             if (span) span.textContent = m.label;
             modeBtn.setAttribute("aria-label", `Agent permissions preset selector, current: ${m.label}`);
+            try {
+              window.localStorage.setItem("csg_active_mode", m.label);
+            } catch (_) {}
             window.dispatchEvent(new CustomEvent("csg:mode-selected", { detail: m }));
           },
         })),
@@ -2902,8 +2933,10 @@ function setupShellDropdownsAndProjects() {
   let activeSubagentsRunning = 0;
   let activeCoordRunning = false;
   let lastOverviewReconcileAt = 0;
+  let statusEpoch = 0;
 
   const resetActiveStatusState = () => {
+    statusEpoch++;
     stopStatusTick();
     if (activeStatusEl) {
       activeStatusEl.remove();
@@ -3150,18 +3183,22 @@ function setupShellDropdownsAndProjects() {
       subagentsRunning: subRunning !== null ? subRunning : activeSubagentsRunning,
     };
     if (isRun) {
+      statusEpoch++;
       activeIdleMisses = 0;
       updateChatStatusPill(payload.status || "running", opts);
     } else if (isExplicitDone && (st === "idle" || payload.is_running === false)) {
+      statusEpoch++;
       activeIdleMisses = 0;
       updateChatStatusPill("idle", opts);
     } else if (activeCoordRunning && activeStatusEl) {
       activeIdleMisses++;
       if (activeIdleMisses >= 2) {
+        statusEpoch++;
         activeIdleMisses = 0;
         updateChatStatusPill("idle", opts);
       }
     } else {
+      statusEpoch++;
       updateChatStatusPill("idle", opts);
     }
   };
@@ -3178,10 +3215,11 @@ function setupShellDropdownsAndProjects() {
     const now = Date.now();
     if (now - lastOverviewReconcileAt >= 3000) {
       lastOverviewReconcileAt = now;
+      const reqEpoch = statusEpoch;
       fetch(`${ENV_API_BASE}/api/overview?id=${encodeURIComponent(cid)}`, { credentials: "include" })
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
-          if (!data || gen !== activeOpenGen || cid !== activeConversationId) return;
+          if (!data || reqEpoch !== statusEpoch || gen !== activeOpenGen || cid !== activeConversationId) return;
           const ovSub = Math.max(0, Number(data?.subagents?.running ?? data?.runningSubagents ?? 0) || 0);
           activeSubagentsRunning = ovSub;
           if (!activeCoordRunning) {
@@ -3784,9 +3822,9 @@ function setupShellDropdownsAndProjects() {
     if (!sendBtn || !promptEl) return;
     const hasText = String(promptEl.value ?? promptEl.textContent ?? "").trim().length > 0 || pendingAttachments.length > 0;
     sendBtn.setAttribute("data-empty", hasText ? "0" : "1");
-    sendBtn.style.setProperty("background", "var(--primary, #e23a3a)", "important");
-    sendBtn.style.setProperty("background-color", "var(--primary, #e23a3a)", "important");
-    sendBtn.style.setProperty("color", "#ffffff", "important");
+    sendBtn.style.removeProperty("background");
+    sendBtn.style.removeProperty("background-color");
+    sendBtn.style.removeProperty("color");
     /* Auto-grow multiline prompt smoothly (#1735) */
     promptEl.style.height = "auto";
     promptEl.style.height = `${Math.min(200, Math.max(40, promptEl.scrollHeight || 40))}px`;
@@ -3890,12 +3928,19 @@ function setupShellDropdownsAndProjects() {
 
   const connectSshHost = (hostId, label) => {
     remoteState.selectedHost = hostId;
+    const displayLabel = label || (hostId === "local" ? "This Computer" : `SSH: ${hostId}`);
     const remoteLabelEl = document.getElementById("csg-remote-label");
-    if (remoteLabelEl) remoteLabelEl.textContent = label || hostId;
+    if (remoteLabelEl) remoteLabelEl.textContent = displayLabel;
+    const sshFooterBtn = document.getElementById("csg-ssh-footer-btn");
+    if (sshFooterBtn) {
+      const sshFooterLbl = sshFooterBtn.querySelector('[data-ssh-label="1"]');
+      if (sshFooterLbl) sshFooterLbl.textContent = hostId === "local" ? "Local" : displayLabel;
+      sshFooterBtn.setAttribute("aria-label", `Remote host switcher: ${hostId === "local" ? "Local" : displayLabel}`);
+    }
     try {
       window.localStorage.setItem("csg_active_remote", hostId);
     } catch (_) {}
-    window.dispatchEvent(new CustomEvent("csg:remote-host-switch", { detail: { host: hostId, label } }));
+    window.dispatchEvent(new CustomEvent("csg:remote-host-switch", { detail: { host: hostId, label: displayLabel } }));
     if (hostId !== "local" && window.csgRemoteHub && typeof window.csgRemoteHub.connectHost === "function") {
       Promise.resolve(window.csgRemoteHub.connectHost(hostId)).catch(() => null);
     }
@@ -4782,6 +4827,12 @@ function setupShellDropdownsAndProjects() {
       window.dispatchEvent(new CustomEvent("csg:models-updated", { detail: { models: ssrState.models } }));
     }
     if (Array.isArray(ssrState.projects) || Array.isArray(ssrState.conversations)) {
+      if (Array.isArray(ssrState.projects) && ssrState.projects.length) {
+        window.csgSyncedProjects = ssrState.projects;
+      }
+      if (Array.isArray(ssrState.conversations) && ssrState.conversations.length) {
+        rememberConvMeta(ssrState.conversations);
+      }
       window.dispatchEvent(
         new CustomEvent("csg:sidebar-set-data", {
           detail: { projects: ssrState.projects || [], conversations: ssrState.conversations || [] },
@@ -4848,27 +4899,109 @@ function setupShellDropdownsAndProjects() {
     }
   });
 
-  /* Auto-retry initial /api/projects & /api/conversations hydration once after 1500ms if boot fetch fails (#2076 item 1) */
+  /* Instant one-shot /api/thread/snapshot hydration (#2247 item 2), never wiping SSR lists */
+  const hydrateFromThreadSnapshot = (targetCid) => {
+    const cid = String(targetCid || activeConversationId || ssrState?.activeConversationId || "").trim();
+    const qs = cid ? `?id=${encodeURIComponent(cid)}&limit=120` : "?limit=120";
+    return fetch(`${ENV_API_BASE}/api/thread/snapshot${qs}`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((snap) => {
+        if (!snap || typeof snap !== "object" || snap.ok === false) return null;
+        if (Array.isArray(snap.pinned) && snap.pinned.length) {
+          syncSignedInGreetingAndFooter();
+          renderPinnedTabs(snap.pinned);
+        }
+        const snapProjects = Array.isArray(snap.projects) ? snap.projects : [];
+        const snapConvs = Array.isArray(snap.conversations) ? snap.conversations : [];
+        if (snapProjects.length) {
+          window.csgSyncedProjects = snapProjects;
+        }
+        if (snapConvs.length) {
+          rememberConvMeta(snapConvs);
+        }
+        if (snapProjects.length || snapConvs.length) {
+          syncSignedInGreetingAndFooter();
+          window.dispatchEvent(
+            new CustomEvent("csg:sidebar-set-data", {
+              detail: { projects: snapProjects, conversations: snapConvs },
+            })
+          );
+        }
+        if (Array.isArray(snap.models) && snap.models.length) {
+          window.csgSyncedModels = snap.models;
+          window.dispatchEvent(new CustomEvent("csg:models-updated", { detail: { models: snap.models } }));
+        }
+        if (snap.diff && typeof snap.diff === "object") {
+          window.__csgLatestSnapshotDiff = snap.diff;
+        }
+        if (cid && cid === activeConversationId) {
+          const snapTurns = Array.isArray(snap.turns) ? snap.turns : [];
+          const snapLastSeq = Number(snap.last_seq || 0);
+          if (snapTurns.length && (snapLastSeq > activeLastSeq || activeLastSeq === 0)) {
+            const thread = ensureChatThreadContainer();
+            if (thread) {
+              const frag = document.createDocumentFragment();
+              let idx = 0;
+              for (const t of snapTurns) appendStructuredTurn(frag, t, idx++, true);
+              thread.replaceChildren(frag);
+              if (window.CSGChatRenderer && typeof window.CSGChatRenderer.mergeConsecutiveWorkedRows === "function") {
+                window.CSGChatRenderer.mergeConsecutiveWorkedRows(thread);
+              }
+              renderChatTimeline(thread);
+              if (snapLastSeq > activeLastSeq) activeLastSeq = snapLastSeq;
+              const oSeq = Number(snap.oldest_seq || 0);
+              if (oSeq > 0 && (activeOldestSeq === 0 || oSeq < activeOldestSeq)) activeOldestSeq = oSeq;
+              cacheSetConv(cid, {
+                turns: snapTurns.slice(-60),
+                oldestSeq: activeOldestSeq,
+                lastSeq: activeLastSeq,
+                hasMore: Boolean(snap.has_more),
+              });
+            }
+          }
+          if (snap.status || typeof snap.is_running === "boolean" || snap.subagents) {
+            const subRunning = Number(snap.subagents_running ?? snap.subagents?.running ?? 0);
+            applyStatusWithHysteresis(
+              {
+                status: snap.status || (snap.is_running ? "running" : "idle"),
+                is_running: Boolean(snap.is_running),
+                focus: snap.focus || snap.status_message || "",
+                subagents_running: subRunning,
+                turn_started_at_ms: Number(snap.turn_started_at_ms || 0),
+              },
+              !snap.is_running
+            );
+          }
+        }
+        return snap;
+      })
+      .catch(() => null);
+  };
+
+  /* Auto-retry / background one-shot snapshot hydration, falling back to individual endpoints only on error */
   let bootHydrationRetried = false;
   window.setTimeout(() => {
     if (bootHydrationRetried) return;
+    bootHydrationRetried = true;
     const convList = document.getElementById("csg-conversations-list");
     const hasConvs = Boolean(convList && convList.querySelector('[data-testid="conversation-row-sidebar"], .agy-sidebar-row'));
-    if (hasConvs) return;
-    bootHydrationRetried = true;
-    Promise.all([
-      fetch(`${ENV_API_BASE}/api/projects`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      fetch(`${ENV_API_BASE}/api/conversations?limit=40`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-    ]).then(([projRes, convRes]) => {
-      const projects = projRes?.projects || (Array.isArray(projRes) ? projRes : []);
-      const conversations = convRes?.conversations || (Array.isArray(convRes) ? convRes : []);
-      if (projects.length || conversations.length) {
-        syncSignedInGreetingAndFooter();
-        rememberConvMeta(conversations);
-        window.dispatchEvent(new CustomEvent("csg:sidebar-set-data", { detail: { projects, conversations } }));
-      }
-    }).catch(() => {});
-  }, 1500);
+    hydrateFromThreadSnapshot(activeConversationId || ssrState?.activeConversationId || "").then((snap) => {
+      if (snap || hasConvs) return;
+      Promise.all([
+        fetch(`${ENV_API_BASE}/api/projects`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch(`${ENV_API_BASE}/api/conversations?limit=40`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]).then(([projRes, convRes]) => {
+        const projects = projRes?.projects || (Array.isArray(projRes) ? projRes : []);
+        const conversations = convRes?.conversations || (Array.isArray(convRes) ? convRes : []);
+        if (projects.length || conversations.length) {
+          if (projects.length) window.csgSyncedProjects = projects;
+          syncSignedInGreetingAndFooter();
+          rememberConvMeta(conversations);
+          window.dispatchEvent(new CustomEvent("csg:sidebar-set-data", { detail: { projects, conversations } }));
+        }
+      }).catch(() => {});
+    });
+  }, ssrState?.authenticated ? 600 : 120);
 
   /* Verbatim Antigravity 2.43.1 Multi-Tab Right Side Panel + Chat Link Wiring + Shortcuts (#2032, #2076, #2123) */
   const auxScroller = document.getElementById("side-panel-tab-strip-scroller");
@@ -5538,18 +5671,156 @@ function setupShellDropdownsAndProjects() {
         (document.getElementById("csg-workspace-picker") || document.querySelector('[data-testid="project-selector-trigger"]'))?.click();
         return true;
       case "openEnvironmentSelector":
-        (document.getElementById("csg-sidebar-ssh-footer") || document.querySelector('[data-testid="environment-selector-trigger"]'))?.click();
+        (document.getElementById("csg-ssh-footer-btn") || document.querySelector('[data-testid="environment-selector-trigger"]'))?.click();
         return true;
       case "navigateBack":
-        window.history.back();
+        goNavBack();
         return true;
       case "navigateForward":
-        window.history.forward();
+        goNavForward();
         return true;
       default:
         return false;
     }
   };
+
+  /* Wave 38d (#2257): Wire nav back/forward history stack, Open Editor, New conversation in section, and lazy QR Sync modal */
+  const navHistoryStack = [activeConversationId ? { type: "conv", id: String(activeConversationId) } : { type: "home" }];
+  let navHistoryIdx = 0;
+  let navHistoryApplying = false;
+
+  const syncNavHistoryButtons = () => {
+    const backBtn = document.getElementById("nav-back-button");
+    const fwdBtn = document.getElementById("nav-forward-button");
+    if (backBtn) backBtn.disabled = navHistoryIdx <= 0;
+    if (fwdBtn) fwdBtn.disabled = navHistoryIdx >= navHistoryStack.length - 1;
+  };
+
+  const pushNavHistory = (entry) => {
+    if (navHistoryApplying) return;
+    const cur = navHistoryStack[navHistoryIdx];
+    if (cur && cur.type === entry.type && (cur.id || "") === (entry.id || "")) {
+      syncNavHistoryButtons();
+      return;
+    }
+    if (navHistoryIdx < navHistoryStack.length - 1) {
+      navHistoryStack.splice(navHistoryIdx + 1);
+    }
+    navHistoryStack.push(entry);
+    if (navHistoryStack.length > 50) navHistoryStack.shift();
+    navHistoryIdx = navHistoryStack.length - 1;
+    syncNavHistoryButtons();
+  };
+
+  const applyNavHistoryEntry = (entry) => {
+    if (!entry) return;
+    navHistoryApplying = true;
+    try {
+      if (entry.type === "conv" && entry.id && typeof openDevboxConversation === "function") {
+        openDevboxConversation(entry.id, entry.title || "");
+      } else {
+        window.dispatchEvent(new CustomEvent("csg:new-conversation"));
+      }
+    } finally {
+      navHistoryApplying = false;
+      syncNavHistoryButtons();
+    }
+  };
+
+  const goNavBack = () => {
+    if (navHistoryIdx > 0) {
+      navHistoryIdx -= 1;
+      applyNavHistoryEntry(navHistoryStack[navHistoryIdx]);
+      return true;
+    }
+    window.history.back();
+    return true;
+  };
+
+  const goNavForward = () => {
+    if (navHistoryIdx < navHistoryStack.length - 1) {
+      navHistoryIdx += 1;
+      applyNavHistoryEntry(navHistoryStack[navHistoryIdx]);
+      return true;
+    }
+    window.history.forward();
+    return true;
+  };
+
+  window.addEventListener("csg:open-conversation", (ev) => {
+    const cid = String(ev?.detail?.id || ev?.detail?.conversation_id || "").trim();
+    if (cid) pushNavHistory({ type: "conv", id: cid, title: String(ev?.detail?.title || "") });
+  });
+  window.addEventListener("csg:new-conversation", () => {
+    pushNavHistory({ type: "home" });
+  });
+
+  const navBackBtn = document.getElementById("nav-back-button");
+  if (navBackBtn && navBackBtn.dataset.csgNavBound !== "1") {
+    navBackBtn.dataset.csgNavBound = "1";
+    navBackBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      goNavBack();
+    });
+  }
+  const navFwdBtn = document.getElementById("nav-forward-button");
+  if (navFwdBtn && navFwdBtn.dataset.csgNavBound !== "1") {
+    navFwdBtn.dataset.csgNavBound = "1";
+    navFwdBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      goNavForward();
+    });
+  }
+  syncNavHistoryButtons();
+
+  const openEditorBtn = document.getElementById("titlebar-open-editor");
+  if (openEditorBtn && openEditorBtn.dataset.csgEditorBound !== "1") {
+    openEditorBtn.dataset.csgEditorBound = "1";
+    openEditorBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      openAuxTabByKind("Files", "Files");
+    });
+  }
+
+  for (const newSecBtn of document.querySelectorAll('button[aria-label="New conversation in section"]')) {
+    if (newSecBtn.dataset.csgNewSecBound === "1") continue;
+    newSecBtn.dataset.csgNewSecBound = "1";
+    newSecBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      window.dispatchEvent(new CustomEvent("csg:new-conversation"));
+    });
+  }
+
+  if (typeof window.csgOpenQrSync !== "function") {
+    let qrSyncLoadPromise = null;
+    window.csgOpenQrSync = (opts = {}) => {
+      if (window.csgQrSyncModal && typeof window.csgQrSyncModal.open === "function") {
+        window.csgQrSyncModal.open();
+        return Promise.resolve(window.csgQrSyncModal);
+      }
+      if (!qrSyncLoadPromise) {
+        qrSyncLoadPromise = import("/ui/dialogs/qr_sync_modal.js")
+          .then((mod) => {
+            const ctrl = typeof mod.wireQrSyncModal === "function"
+              ? mod.wireQrSyncModal({ apiBase: ENV_API_BASE, ...opts })
+              : null;
+            return ctrl;
+          })
+          .catch((err) => {
+            qrSyncLoadPromise = null;
+            throw err;
+          });
+      }
+      return qrSyncLoadPromise.then((ctrl) => {
+        if (ctrl && typeof ctrl.open === "function") ctrl.open();
+        return ctrl;
+      }).catch(() => null);
+    };
+  }
+  window.addEventListener("csg:open-qr-sync", () => {
+    if (typeof window.csgOpenQrSync === "function") window.csgOpenQrSync();
+  });
 
   window.addEventListener("csg:shortcut", (ev) => {
     const d = ev?.detail || {};
@@ -5709,23 +5980,83 @@ function setupShellDropdownsAndProjects() {
   const mountSshFooterRow = () => {
     const footer = document.getElementById("sidebar-footer");
     const acctBtn = document.getElementById("sidebar-account-footer-button");
-    if (!footer || !acctBtn || document.getElementById("csg-sidebar-ssh-footer")) return;
-    const row = document.createElement("button");
-    row.id = "csg-sidebar-ssh-footer";
-    row.type = "button";
-    row.setAttribute("data-testid", "sidebar-ssh-host-button");
-    row.setAttribute("aria-label", "SSH: devbox");
-    row.className = "flex items-center justify-start w-full rounded-lg text-foreground hover:bg-sidebar-muted transition-colors cursor-pointer bg-transparent border-0";
-    row.style.cssText = "min-height: 36px; height: 36px; padding: 6px 10px; gap: 8px; border: 0; border-radius: 8px;";
-    row.innerHTML =
-      `<span class="shrink-0 inline-flex items-center justify-center w-6 h-6 text-foreground/85" aria-hidden="true">${TRUST_ICONS.computer}</span>` +
-      `<span class="min-w-0 flex-1 truncate text-left text-[13px] font-medium leading-[1.25] text-foreground">SSH: devbox</span>` +
-      `<span class="agy-sidebar-profile-chevron shrink-0 ml-auto inline-flex items-center justify-center text-muted-foreground" style="width: 12px; height: 12px; margin-left: 4px; opacity: 0.85;" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M4.5 6.25L8 9.75L11.5 6.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>`;
+    if (!footer || !acctBtn) return;
+    let row = document.getElementById("csg-ssh-footer-btn");
+    if (!row) {
+      row = document.createElement("button");
+      row.id = "csg-ssh-footer-btn";
+      row.type = "button";
+      row.setAttribute("data-testid", "sidebar-ssh-host-button");
+      row.setAttribute("aria-label", "Remote host switcher: SSH: devbox");
+      row.setAttribute("aria-haspopup", "menu");
+      row.setAttribute("aria-expanded", "false");
+      row.className = "agy-button agy-button-custom inline-flex items-center transition-colors select-none outline-none cursor-pointer group/sidebar-button rounded-lg w-full justify-start min-w-0 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted";
+      row.style.cssText = "min-height: 36px; height: 36px; padding: 6px 10px; gap: 8px; border: 0; border-radius: 8px;";
+      row.innerHTML =
+        `<span class="shrink-0 inline-flex items-center justify-center w-6 h-6 text-foreground/85" aria-hidden="true">${TRUST_ICONS.computer}</span>` +
+        `<span data-ssh-label="1" class="min-w-0 flex-1 truncate text-left text-[13px] font-medium leading-[1.25] text-foreground">SSH: devbox</span>` +
+        `<span class="agy-sidebar-profile-chevron shrink-0 ml-auto inline-flex items-center justify-center text-muted-foreground" style="width: 12px; height: 12px; margin-left: 4px; opacity: 0.85;" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M4.5 6.25L8 9.75L11.5 6.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>`;
+      footer.insertBefore(row, acctBtn);
+    }
+    if (row.dataset.csgSshBound === "1") return;
+    row.dataset.csgSshBound = "1";
     row.addEventListener("click", (ev) => {
       ev.preventDefault();
-      renderRemoteTrustDialog();
+      ev.stopPropagation();
+      fetchLiveSshHostsAndEnvs();
+      const current = remoteState.selectedHost || "devbox";
+      const seen = new Set();
+      const hostItems = [];
+      for (const h of remoteState.sshHosts) {
+        const hid = String(h.id || h.host || "devbox");
+        if (seen.has(hid)) continue;
+        seen.add(hid);
+        const hLabel = h.label || `SSH: ${hid}`;
+        hostItems.push({
+          label: hLabel,
+          desc: h.authority || `ssh-remote+${hid}`,
+          iconHtml: TRUST_ICONS.computer,
+          active: hid === current,
+          onSelect: () => connectSshHost(hid, hLabel),
+        });
+      }
+      if (!seen.has("devbox")) {
+        hostItems.unshift({
+          label: "SSH: devbox",
+          desc: "ssh-remote+devbox",
+          iconHtml: TRUST_ICONS.computer,
+          active: current === "devbox",
+          onSelect: () => connectSshHost("devbox", "SSH: devbox"),
+        });
+      }
+      openPopover(
+        row,
+        "ssh-footer-switcher",
+        [
+          ...hostItems,
+          {
+            label: "Local",
+            desc: "This Computer",
+            icon: "csg-icon-76",
+            active: current === "local",
+            onSelect: () => connectSshHost("local", "This Computer"),
+          },
+          {
+            label: "Connect to Host...",
+            desc: "Open SSH remote host dialog",
+            icon: "csg-icon-00",
+            onSelect: () => renderRemoteTrustDialog(),
+          },
+          {
+            label: "Manage Remotes",
+            desc: `${remoteState.cloudEnvs.length} cloud envs and device trust`,
+            icon: "csg-icon-02",
+            onSelect: () => renderRemoteTrustDialog(),
+          },
+        ],
+        { above: true }
+      );
     });
-    footer.insertBefore(row, acctBtn);
   };
   mountSshFooterRow();
 
@@ -5914,28 +6245,51 @@ function setupShellDropdownsAndProjects() {
   } catch (_) {}
 
   if (workspaceBtn) {
+    window.addEventListener("csg:project-selected", (ev) => {
+      const selName = String(ev?.detail?.name ?? "").trim();
+      const disp = selName || "No Project";
+      if (workspaceLabel) workspaceLabel.textContent = disp;
+      workspaceBtn.setAttribute("aria-label", `Select project, current: ${disp}`);
+    });
     workspaceBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
       const current = workspaceLabel?.textContent?.trim() || "cantseegravity";
       const baseProjects = ["cantseegravity", "holyWisp", "vibeos"];
-      const allProjects = Array.from(new Set([...baseProjects, ...projects.map((p) => p.name), current]));
-      openPopover(
-        workspaceBtn,
-        "workspace-picker",
-        allProjects.map((name) => ({
+      const synced = Array.isArray(window.csgSyncedProjects) ? window.csgSyncedProjects : (Array.isArray(ssrState?.projects) ? ssrState.projects : []);
+      const syncedNames = synced.map((p) => (typeof p === "string" ? p : String(p?.name || p?.id || ""))).filter(Boolean);
+      const domNames = Array.from(document.querySelectorAll('#csg-projects-list [data-project-name]')).map((el) => el.getAttribute("data-project-name") || "").filter(Boolean);
+      const realProjects = Array.from(new Set([...syncedNames, ...domNames, ...baseProjects, ...(current && current !== "No Project" ? [current] : [])]));
+      const items = [
+        {
+          label: "No Project",
+          icon: "csg-icon-76",
+          active: current === "No Project" || !current,
+          onSelect: () => {
+            if (workspaceLabel) workspaceLabel.textContent = "No Project";
+            workspaceBtn.setAttribute("aria-label", "Select project, current: No Project");
+            try {
+              window.localStorage.setItem("csg_active_project", "No Project");
+            } catch (_) {}
+            window.dispatchEvent(new CustomEvent("csg:project-switch", { detail: { project: "" } }));
+            window.dispatchEvent(new CustomEvent("csg:project-selected", { detail: { name: "", label: "No Project" } }));
+          },
+        },
+        ...realProjects.map((name) => ({
           label: name,
           icon: "csg-icon-76",
           active: name === current,
           onSelect: () => {
             if (workspaceLabel) workspaceLabel.textContent = name;
+            workspaceBtn.setAttribute("aria-label", `Select project, current: ${name}`);
             try {
               window.localStorage.setItem("csg_active_project", name);
             } catch (_) {}
             window.dispatchEvent(new CustomEvent("csg:project-switch", { detail: { project: name } }));
+            window.dispatchEvent(new CustomEvent("csg:project-selected", { detail: { name } }));
           },
         })),
-        { above: true }
-      );
+      ];
+      openPopover(workspaceBtn, "workspace-picker", items, { above: true });
     });
   }
 

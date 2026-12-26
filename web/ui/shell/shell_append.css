@@ -576,11 +576,11 @@ body[data-aux-open="true"][data-aux-maximized="true"] #aux-side-panel-wrap {
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 766px;
+  max-width: 768px;
   min-height: 80px;
   padding: 4px;
   background: var(--card);
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
   border-radius: 20px;
   box-shadow: rgba(0, 0, 0, 0.275) 0px 1px 2px 0px inset, rgba(0, 0, 0, 0.36) 0px 18px 40px -12px, rgba(0, 0, 0, 0.25) 0px 2px 8px -2px;
   backdrop-filter: blur(12px) saturate(1.25);
@@ -596,13 +596,13 @@ body[data-aux-open="true"][data-aux-maximized="true"] #aux-side-panel-wrap {
   z-index: -1 !important;
 }
 
-/* Soften shell borders to prevent harsh #303f36 outlines (#1565, #1566) */
+/* Soften shell borders to prevent harsh #303f36 outlines (#1565, #1566, #2237) */
 html.agy-custom-theme-active #agent-input-box,
 body[data-agy-theme] #agent-input-box,
 #agent-input-box,
 #side-panel-strip,
 [data-testid="holiday-frost-dismiss-button"] {
-  border-color: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.06) !important;
 }
 
 /* Snow dismiss X hidden at rest, revealed only on snow-ridge / dismiss hover or focus (#1763) */
@@ -722,11 +722,16 @@ body[data-agy-theme] #agent-input-box,
   padding: 6px;
   border-radius: 9999px;
   border: 0;
-  background: var(--primary, #e23a3a);
+  background: var(--primary);
   color: #FFFFFF;
   cursor: pointer;
   box-shadow: none !important;
-  transition: opacity 150ms ease !important;
+  transition: opacity 150ms ease, background-color 150ms ease !important;
+}
+
+#csg-shell-send[data-empty="1"],
+.csg-send-btn[data-empty="1"] {
+  background: color-mix(in srgb, var(--primary) 45%, transparent);
 }
 
 /* Hide New Conversation shortcut pill at rest, reveal only on hover (#1806) */
@@ -1014,7 +1019,7 @@ textarea:focus-visible,
 }
 
 #sidebar-account-footer-button:focus:not(:focus-visible),
-#csg-sidebar-ssh-footer:focus:not(:focus-visible) {
+#csg-ssh-footer-btn:focus:not(:focus-visible) {
   outline: none !important;
   box-shadow: none !important;
 }

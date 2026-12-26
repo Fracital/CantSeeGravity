@@ -613,7 +613,7 @@
         "",
         null,
         () => {
-          openSettingsTab("multi-monitor");
+          openSettingsTab("multimonitor");
         }
       ));
 
@@ -657,13 +657,7 @@
       }));
 
       const syncBtn = makeSimpleRow("Sync", () => {
-        if (typeof window.csgOpenQrSync === "function") {
-          window.csgOpenQrSync();
-        } else if (window.csgQrSyncModal && typeof window.csgQrSyncModal.open === "function") {
-          window.csgQrSyncModal.open();
-        } else {
-          window.dispatchEvent(new CustomEvent("csg:open-qr-sync", { detail: { source: "account-menu" } }));
-        }
+        openQrSyncSafe("account-menu");
       }, "account-menu-sync-button");
       syncBtn.setAttribute("data-testid", "account-menu-sync-button");
       list2.appendChild(syncBtn);
@@ -748,9 +742,38 @@
     return api;
   }
 
+  function openQrSyncSafe(source) {
+    if (typeof window.csgOpenQrSync === "function" && !window.csgOpenQrSync._csgLazyShim) {
+      window.csgOpenQrSync();
+      return;
+    }
+    if (window.csgQrSyncModal && typeof window.csgQrSyncModal.open === "function") {
+      window.csgQrSyncModal.open();
+      return;
+    }
+    window.dispatchEvent(new CustomEvent("csg:open-qr-sync", { detail: { source: source || "account-menu" } }));
+    try {
+      import("/ui/dialogs/qr_sync_modal.js")
+        .then((mod) => {
+          if (mod && typeof mod.openQrSyncModal === "function") {
+            return mod.openQrSyncModal();
+          }
+          if (window.csgQrSyncModal && typeof window.csgQrSyncModal.open === "function") {
+            return window.csgQrSyncModal.open();
+          }
+        })
+        .catch(() => {});
+    } catch (_e) {}
+  }
+
   window.csgMountProfileDropdown = mountProfileDropdown;
   window.csgFetchUsage = fetchLiveUsage;
   window.csgRenderUsageCard = renderUsageCard;
+  if (typeof window.csgOpenQrSync !== "function") {
+    const lazyOpenQr = () => openQrSyncSafe("shim");
+    lazyOpenQr._csgLazyShim = true;
+    window.csgOpenQrSync = lazyOpenQr;
+  }
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {

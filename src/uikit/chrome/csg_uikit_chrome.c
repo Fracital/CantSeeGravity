@@ -64,7 +64,7 @@ static const csg_uikit_node_t k_chrome_nodes[] = {
 	  "titlebar-more-actions", "agy-button agy-button-icon-lg", "",
 	  1616.0f, 6.0f, 28.0f, 28.0f, CSG_CHROME_EV_MORE_ACTIONS, CSG_CHROME_EVMASK_CLICK },
 	{ CSG_CHROME_NODE_BTN_HOTBOX, CSG_CHROME_NODE_PANE_TOOLBAR, "button",
-	  "titlebar-hotbox", "agy-button agy-button-icon-lg", "",
+	  "titlebar-extension-shortcut", "agy-button agy-button-icon-lg", "",
 	  1648.0f, 6.0f, 28.0f, 28.0f, 0, 0 },
 	{ CSG_CHROME_NODE_CUSTOM_CONTROLS_DIVIDER, CSG_CHROME_NODE_PANE_TOOLBAR, "span",
 	  "titlebar-custom-controls-divider", "", "", 1680.0f, 12.0f, 1.0f, 16.0f, 0, 0 },

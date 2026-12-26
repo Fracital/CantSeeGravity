@@ -149,7 +149,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		CSG_SHELL_NODE_COMPOSER_BOX, CSG_SHELL_NODE_COMPOSER_DOCK, "div", "agent-input-box",
 		"csg-composer-frame flex flex-col", "",
-		655.50f, 873.00f, 766.00f, 86.00f, 0, 0
+		655.50f, 873.00f, 768.00f, 86.00f, 0, 0
 	},
 	{
 		CSG_SHELL_NODE_AUX_PANEL, CSG_SHELL_NODE_SIDEBAR_SPLIT, "aside", "aux-side-panel",
@@ -414,17 +414,17 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		82u, CSG_SHELL_NODE_ROOT, "div", "holiday-frost-overlay",
 		"", "",
-		656.50f, 874.00f, 764.00f, 84.00f, 0, 0
+		656.50f, 874.00f, 766.00f, 84.00f, 0, 0
 	},
 	{
 		83u, CSG_SHELL_NODE_ROOT, "canvas", "csg-frost-canvas",
 		"", "",
-		656.50f, 874.00f, 764.00f, 84.00f, 0, 0
+		656.50f, 874.00f, 766.00f, 84.00f, 0, 0
 	},
 	{
 		84u, CSG_SHELL_NODE_ROOT, "input", "csg-shell-prompt",
 		"", "",
-		660.50f, 878.00f, 756.00f, 40.00f, 0, 0
+		660.50f, 878.00f, 758.00f, 40.00f, 0, 0
 	},
 	{
 		86u, CSG_SHELL_NODE_ROOT, "lineargradient", "csg-gem-sparkle",
@@ -434,12 +434,12 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		90u, CSG_SHELL_NODE_ROOT, "button", "csg-shell-mic",
 		"", "",
-		1350.50f, 922.00f, 28.00f, 28.00f, 0, 0
+		1352.50f, 922.00f, 28.00f, 28.00f, 0, 0
 	},
 	{
 		91u, CSG_SHELL_NODE_ROOT, "button", "csg-shell-send",
 		"", "",
-		1380.50f, 922.00f, 28.00f, 28.00f, 0, 0
+		1382.50f, 922.00f, 28.00f, 28.00f, 0, 0
 	},
 	{
 		92u, CSG_SHELL_NODE_ROOT, "div", "aux-side-panel-wrap",
@@ -699,7 +699,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		143u, CSG_SHELL_NODE_COMPOSER_DOCK, "div", "input-box-bottom-toolbar",
 		"", "",
-		660.50f, 918.00f, 756.00f, 36.00f, 0, 0
+		660.50f, 918.00f, 758.00f, 36.00f, 0, 0
 	},
 	{
 		144u, CSG_SHELL_NODE_COMPOSER_DOCK, "button", "branch-pill-trigger",
@@ -729,12 +729,12 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 	{
 		149u, 143u, "button", "permissions-selector-trigger",
 		"", "Turbo",
-		1269.61f, 922.00f, 78.89f, 28.00f, 0, 0
+		1271.61f, 922.00f, 78.89f, 28.00f, 0, 0
 	},
 	{
 		150u, 143u, "button", "send-button",
 		"", "",
-		1380.50f, 922.00f, 28.00f, 28.00f, 0, 0
+		1382.50f, 922.00f, 28.00f, 28.00f, 0, 0
 	},
 	{
 		151u, 118u, "div", "newTab__empty",
@@ -757,7 +757,7 @@ static const csg_uikit_node_t k_shell_nodes[] = {
 		0.00f, 0.00f, 0.00f, 0.00f, 0, 0
 	},
 	{
-		155u, CSG_SHELL_NODE_SIDEBAR_FOOTER, "button", "csg-sidebar-ssh-footer",
+		155u, CSG_SHELL_NODE_SIDEBAR_FOOTER, "button", "csg-ssh-footer-btn",
 		"", "SSH: devbox",
 		8.00f, 902.00f, 240.00f, 36.00f, 0, 0
 	},

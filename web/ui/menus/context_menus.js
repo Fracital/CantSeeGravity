@@ -537,6 +537,10 @@ export const CONTEXT_MENU_REGISTRY = Object.freeze([
     role: "menu",
     testid: POPUP_TESTID,
     cls: CLS_CTX_PANEL + " w-80",
+    itemCls: CLS_DROPDOWN_ITEM,
+    submenuTriggerCls: CLS_DROPDOWN_SUBMENU_TRIGGER,
+    sepCls: "h-px bg-border my-1 -mx-1",
+    dropdownStyle: true,
     panelRect: Object.freeze({ x: 0, y: 0, w: 320, h: 108 }),
     zIndex: MENU_Z_INDEX,
     items: Object.freeze([

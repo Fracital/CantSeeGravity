@@ -174,18 +174,53 @@ export async function injectAntigravityMods(cdp, opts = {}) {
     }
   }
 
-  /* 4. Re-assert root theme/wallpaper/tabbar attributes after mods initialize */
+  /* 4. Activate Christmas theme CSS via window.__agyThemePresets.buildThemeCss() and re-assert root attributes */
   await cdp.evalJson(`
     const html = document.documentElement;
     for (const cls of ["dark", "agy-bg-active", "agy-bg-glass", "agy-custom-theme-active"]) {
       html.classList.add(cls);
     }
+    html.setAttribute("data-agy-theme", "christmas");
     html.setAttribute("data-agy-wallpaper", "threads");
     html.setAttribute("data-agy-browser-tabs", "top");
     html.setAttribute("data-agy-tabbar-enabled", "1");
     html.setAttribute("data-agy-tabbar-pos", "top");
+
+    let christmasApplied = false;
+    try {
+      const api = window.__agyThemePresets;
+      if (api && typeof api.resolveThemeTokens === "function" && typeof api.buildThemeCss === "function") {
+        const tokens = api.resolveThemeTokens("christmas");
+        const themeCss = api.buildThemeCss(tokens, { glass: true });
+        if (themeCss) {
+          let st = document.getElementById("csg-agy-christmas-theme-css");
+          if (!st) {
+            st = document.createElement("style");
+            st.id = "csg-agy-christmas-theme-css";
+            document.head.appendChild(st);
+          }
+          st.textContent = themeCss;
+          christmasApplied = true;
+        }
+      }
+    } catch { /* fallback below */ }
+
+    if (!christmasApplied) {
+      let st = document.getElementById("csg-agy-christmas-theme-css");
+      if (!st) {
+        st = document.createElement("style");
+        st.id = "csg-agy-christmas-theme-css";
+        document.head.appendChild(st);
+      }
+      st.textContent = ":root, html.agy-custom-theme-active { --background: #0c1f17; --foreground: #fbf3e4; --primary: #e23a3a; --accent: #e23a3a; --agy-theme-fg: #fbf3e4; --agy-theme-bg: #0c1f17; --agy-theme-accent: #e23a3a; }";
+      christmasApplied = true;
+    }
+
+    const fg = getComputedStyle(html).getPropertyValue("--foreground").trim();
     return {
       htmlClass: html.className,
+      christmasApplied,
+      foreground: fg,
       hasTabstrip: Boolean(document.getElementById("agy-browser-tabstrip")),
       hasBgHost: Boolean(document.getElementById("agy-fx-bg-host")),
       hasProfileBar: Boolean(document.getElementById("agy-sidebar-profile-bar")),

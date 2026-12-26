@@ -1804,8 +1804,18 @@
       var pref = target.slice("palette:".length);
       var mode = FASTPICK_MODES.find(function (m) { return m.prefixes.indexOf(pref) !== -1; }) || FASTPICK_MODES[1];
       this.openPalette(mode.id);
+      if (typeof CustomEvent === "function" && typeof global.dispatchEvent === "function") {
+        global.dispatchEvent(new CustomEvent("csg:open-command-palette", {
+          detail: { actionId: actionId, prefix: pref, mode: mode.id }
+        }));
+      }
     } else if (target === "overlay:shortcuts") {
       this.toggleShortcutsOverlay();
+      if (typeof CustomEvent === "function" && typeof global.dispatchEvent === "function") {
+        global.dispatchEvent(new CustomEvent("csg:open-shortcuts-overlay", {
+          detail: { actionId: actionId, open: this.overlayOpen }
+        }));
+      }
     } else if (target.indexOf("route:") === 0) {
       var route = target.slice("route:".length);
       if (global.csgRouter && typeof global.csgRouter.navigate === "function") {

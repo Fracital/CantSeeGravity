@@ -395,12 +395,26 @@ function styleValuesEqual(prop, refRaw, liveRaw, pxTol = 0.5) {
   return false;
 }
 
+export const EPHEMERAL_REACT_ID_RE = /^(:r[0-9a-z]+:|base-ui-:r[0-9a-z]+:)$/i;
+
+export function isEphemeralReactId(id) {
+  return typeof id === "string" && EPHEMERAL_REACT_ID_RE.test(id.trim());
+}
+
+function stableId(el) {
+  if (!el || !el.id) return "";
+  return isEphemeralReactId(el.id) ? "" : el.id;
+}
+
 /**
- * Strip nth-of-type / dynamic hash classes to form a structural fallback key.
+ * Strip nth-of-type / dynamic hash classes and ephemeral React IDs to form a
+ * structural fallback key.
  */
 function structuralKey(el) {
   const normPath = el.selector
     .replace(/\[data-testid="[^"]+"\]/g, "")
+    .replace(/#(?:base-ui-)?:r[0-9a-z]+:/gi, "")
+    .replace(/#(?:base-ui-)?\\:r[0-9a-z]+\\:/gi, "")
     .replace(/\s+/g, " ")
     .trim();
   return `${el.tag}|${normPath}`;
@@ -457,7 +471,10 @@ function matchElements(refEls, liveEls) {
   }
 
   runTier("data-testid", (el) => (el.dataTestId ? `testid:${el.dataTestId}` : ""));
-  runTier("id", (el) => (el.id ? `id:${el.id}` : ""));
+  runTier("id", (el) => {
+    const sid = stableId(el);
+    return sid ? `id:${sid}` : "";
+  });
   runTier("role+ariaLabel", (el) =>
     el.role && el.ariaLabel ? `role:${el.role}|aria:${el.ariaLabel}` : ""
   );
@@ -481,10 +498,13 @@ function matchElements(refEls, liveEls) {
 function elementDescriptor(el) {
   if (!el) return "";
   if (el.dataTestId) return `[data-testid="${el.dataTestId}"]`;
-  if (el.id) return `#${el.id}`;
+  const sid = stableId(el);
+  if (sid) return `#${sid}`;
   if (el.role && el.ariaLabel) return `${el.tag}[role="${el.role}"][aria-label="${el.ariaLabel}"]`;
   if (el.ariaLabel) return `${el.tag}[aria-label="${el.ariaLabel}"]`;
-  return el.selector;
+  return el.selector
+    .replace(/#(?:base-ui-)?:r[0-9a-z]+:/gi, "")
+    .replace(/#(?:base-ui-)?\\:r[0-9a-z]+\\:/gi, "");
 }
 
 /**
@@ -881,15 +901,22 @@ export function diffAllStates(opts = {}) {
 
   const overallScore =
     scoredStates > 0 ? Math.round((scoreSum / scoredStates) * 10) / 10 : null;
+  const totalStates = stateReports.length;
+  const evaluatedCount = scoredStates;
+  const coverageRatio =
+    totalStates > 0 ? Math.round((evaluatedCount / totalStates) * 1000) / 1000 : 0;
 
   const report = {
     generatedAt: new Date().toISOString(),
     snapshotsDir,
-    stateCount: stateReports.length,
+    stateCount: totalStates,
+    totalStates,
     scoredStates,
+    evaluatedCount,
+    coverageRatio,
     incompleteCount: incompleteStates.length,
     incompleteStates,
-    allIncomplete: stateReports.length > 0 && scoredStates === 0 && incompleteStates.length > 0,
+    allIncomplete: evaluatedCount === 0,
     overallScore,
     totalDiscrepancies,
     countsBySeverity: totalBySeverity,
@@ -916,7 +943,7 @@ export function formatSummaryMarkdown(report) {
   lines.push("# Parity Engine Diff Summary");
   lines.push("");
   lines.push(`- Generated: ${report.generatedAt}`);
-  lines.push(`- States evaluated: ${report.scoredStates}/${report.stateCount}`);
+  lines.push(`- States evaluated: ${report.evaluatedCount ?? report.scoredStates}/${report.totalStates ?? report.stateCount} (coverageRatio: ${report.coverageRatio ?? 0})`);
   lines.push(`- Incomplete captures: ${report.incompleteCount || 0}`);
   lines.push(`- Overall score: ${report.overallScore !== null ? `${report.overallScore}%` : "N/A"}`);
   lines.push(`- Total discrepancies: ${report.totalDiscrepancies}`);
@@ -1083,16 +1110,16 @@ async function main() {
   });
 
   console.log(
-    `[diff_engine] states=${report.scoredStates}/${report.stateCount} incomplete=${report.incompleteCount} score=${report.overallScore ?? "N/A"}% discrepancies=${report.totalDiscrepancies} ` +
+    `[diff_engine] states=${report.evaluatedCount}/${report.totalStates} coverage=${report.coverageRatio} incomplete=${report.incompleteCount} score=${report.overallScore ?? "N/A"}% discrepancies=${report.totalDiscrepancies} ` +
     `P0_MISSING=${report.countsBySeverity.P0_MISSING} P0_INVENTED=${report.countsBySeverity.P0_INVENTED} ` +
     `P1_GEOMETRY=${report.countsBySeverity.P1_GEOMETRY} P1_COLOR=${report.countsBySeverity.P1_COLOR} P1_TYPOGRAPHY=${report.countsBySeverity.P1_TYPOGRAPHY} ` +
     `P2_SPACING=${report.countsBySeverity.P2_SPACING} P2_BORDER=${report.countsBySeverity.P2_BORDER} P2_INTERACTION=${report.countsBySeverity.P2_INTERACTION}`
   );
   console.log(`[diff_engine] wrote ${args.reportPath} and ${args.summaryPath}`);
 
-  if (report.allIncomplete) {
+  if (report.allIncomplete || report.evaluatedCount === 0) {
     console.error(
-      `[diff_engine] FAIL-CLOSED: all ${report.incompleteCount}/${report.stateCount} captured states are INCOMPLETE_CAPTURE (ref or live < ${MIN_CAPTURE_ELEMENTS} elements or captureComplete=false).`
+      `[diff_engine] FAIL-CLOSED: evaluatedCount=0/${report.totalStates} (coverageRatio=${report.coverageRatio}, incomplete=${report.incompleteCount}; ref/live missing or < ${MIN_CAPTURE_ELEMENTS} elements or captureComplete=false).`
     );
     process.exit(2);
   }

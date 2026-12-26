@@ -9,6 +9,7 @@ const ipcs = [];
 const bridgeActions = [];
 const fired = [];
 const csgShortcutEvents = [];
+const csgPaletteEvents = [];
 
 class FakeCustomEvent {
   constructor(type, init = {}) {
@@ -28,6 +29,7 @@ const sandbox = {
   CustomEvent: FakeCustomEvent,
   dispatchEvent(ev) {
     if (ev && ev.type === "csg:shortcut") csgShortcutEvents.push(ev.detail);
+    if (ev && ev.type === "csg:open-command-palette") csgPaletteEvents.push(ev.detail);
   },
   navigator: { platform: "Linux x86_64", userAgent: "Linux" },
   location: { hash: "" },
@@ -236,6 +238,16 @@ for (const br of browserReserved) {
   }
 }
 
+/* Wave 38e: Verify Ctrl+Shift+P and Ctrl+K both emit csg:open-command-palette */
+const palBefore = csgPaletteEvents.length;
+const resCmdPal = fireKey({ ctrl: true, shift: true, key: "P" });
+const resConvoPal = fireKey({ ctrl: true, key: "k" });
+const palEmitted = csgPaletteEvents.slice(palBefore);
+if (!resCmdPal.prevented || !resConvoPal.prevented || palEmitted.length < 2 ||
+    palEmitted[0].mode !== "Commands" || palEmitted[1].mode !== "Conversations") {
+  throw new Error(`Wave 38e palette dispatch failed: ${JSON.stringify({ resCmdPal, resConvoPal, palEmitted })}`);
+}
+
 console.log(
-  `PASS test_shortcuts_dispatch total=${fired.length} wave34d_combos=${wave34dChecks.length} browser_reserved_clean=${browserReserved.length} anchors=14 ctrl_shift_o_unbound=ok zoom_seq=0->0.5->1->0.5->0 sort_filter_delete=ok routes=${routesHit} ipc=${ipcHit} palette=${paletteHit} overlay=${overlayHit} actions=${actionHit} unique_routes=${[...new Set(routed)].join(",")}`
+  `PASS test_shortcuts_dispatch total=${fired.length} wave34d_combos=${wave34dChecks.length} wave38e_palette_events=${palEmitted.length} browser_reserved_clean=${browserReserved.length} anchors=14 ctrl_shift_o_unbound=ok zoom_seq=0->0.5->1->0.5->0 sort_filter_delete=ok routes=${routesHit} ipc=${ipcHit} palette=${paletteHit} overlay=${overlayHit} actions=${actionHit} unique_routes=${[...new Set(routed)].join(",")}`
 );

@@ -5,8 +5,8 @@
   },
   "summary": {
     "total_pairs": 43,
-    "identical": 43,
-    "differing": 0,
+    "identical": 42,
+    "differing": 1,
     "missing": 0
   },
   "pairs": [
@@ -2008,7 +2008,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 43,
+        "js_listener_count": 53,
         "matched": 14
       },
       "token_diff": {
@@ -3212,18 +3212,23 @@
       "js_dir": "web/ui/dialogs",
       "js_entry": "web/ui/dialogs/index.html",
       "c_node_count": 75,
-      "js_node_count": 75,
+      "js_node_count": 76,
       "c_token_count": 25,
       "js_token_count": 44,
       "c_event_count": 26,
       "node_diff": {
         "c_only": [],
-        "js_only": [],
+        "js_only": [
+          {
+            "dom_id": "csg-confirm-modal-host",
+            "js_loc": "web/ui/dialogs/dialogs_registry.js:717"
+          }
+        ],
         "matched": 75
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 18,
+        "js_listener_count": 24,
         "matched": 26
       },
       "token_diff": {
@@ -3445,7 +3450,7 @@
         ],
         "capture_deltas": []
       },
-      "verdict": "identical",
+      "verdict": "differing",
       "errors": []
     },
     {
@@ -8247,7 +8252,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 166,
+        "js_listener_count": 174,
         "matched": 11
       },
       "token_diff": {

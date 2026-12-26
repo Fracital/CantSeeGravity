@@ -219,6 +219,11 @@ ${tabsHtml}
 
                     <!-- 5. Sidebar Footer: continuous frosted glass over #sidebar-pane (no internal divider, #1535 B.2) -->
                     <div id="sidebar-footer" class="flex flex-col gap-px pt-2 px-2">
+                      <button id="csg-ssh-footer-btn" type="button" data-testid="sidebar-ssh-host-button" aria-label="Remote host switcher: SSH: devbox" aria-haspopup="menu" aria-expanded="false" class="agy-button agy-button-custom inline-flex items-center transition-colors select-none outline-none cursor-pointer group/sidebar-button rounded-lg w-full justify-start min-w-0 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted" style="min-height: 36px; height: 36px; padding: 6px 10px; gap: 8px; border: 0; border-radius: 8px;">
+                        <span class="shrink-0 inline-flex items-center justify-center w-6 h-6 text-foreground/85" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-480H160v480Zm120-80 160-160-160-160-56 56 104 104-104 104 56 56Zm200 0h200v-80H480v80Z"/></svg></span>
+                        <span data-ssh-label="1" class="min-w-0 flex-1 truncate text-left text-[13px] font-medium leading-[1.25] text-foreground">SSH: devbox</span>
+                        <span class="agy-sidebar-profile-chevron shrink-0 ml-auto inline-flex items-center justify-center text-muted-foreground" style="width: 12px; height: 12px; margin-left: 4px; opacity: 0.85;" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M4.5 6.25L8 9.75L11.5 6.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+                      </button>
                       ${sidebarFooterHtml}
                     </div>
                   </aside>

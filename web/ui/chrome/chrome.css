@@ -335,7 +335,7 @@ body[data-sidebar-collapsed="true"] .chrome-titlebar-left {
 [data-testid="titlebar-service-announcement-slot"] {
   flex: 1 1 0%;
   min-width: 0;
-  padding: 2px 8px;
+  padding: 2px 0;
   display: flex;
   align-items: center;
   justify-content: center;

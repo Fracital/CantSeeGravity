@@ -3655,6 +3655,143 @@ static size_t render_goals_json(char *out, size_t cap) {
 	return pos;
 }
 
+#define CSG_CACHE_TTL_MS 3000ULL
+
+static struct {
+	uint64_t ts_ms;
+	size_t len;
+	char buf[32768];
+} g_cache_pinned;
+
+static struct {
+	uint64_t ts_ms;
+	size_t len;
+	int limit;
+	char buf[131072];
+} g_cache_conversations;
+
+static struct {
+	uint64_t ts_ms;
+	size_t len;
+	char buf[32768];
+} g_cache_projects;
+
+static struct {
+	uint64_t ts_ms;
+	size_t len;
+	char buf[32768];
+} g_cache_models;
+
+static struct {
+	uint64_t ts_ms;
+	size_t len;
+	char conv_id[80];
+	char buf[32768];
+} g_cache_overview;
+
+static struct {
+	uint64_t ts_ms;
+	size_t len;
+	char conv_id[80];
+	char buf[65536];
+} g_cache_diff;
+
+static struct {
+	uint64_t ts_ms;
+	int limit;
+	int64_t f_mtime;
+	int64_t f_size;
+	size_t len;
+	char conv_id[80];
+} g_cache_snapshot;
+
+static void invalidate_read_caches(void) {
+	g_cache_pinned.ts_ms = 0u;
+	g_cache_conversations.ts_ms = 0u;
+	g_cache_projects.ts_ms = 0u;
+	g_cache_models.ts_ms = 0u;
+	g_cache_overview.ts_ms = 0u;
+	g_cache_diff.ts_ms = 0u;
+	g_cache_snapshot.ts_ms = 0u;
+}
+
+static size_t get_cached_pinned_json(const char **out_ptr) {
+	uint64_t now = now_epoch_ms();
+	if (g_cache_pinned.ts_ms == 0u || now < g_cache_pinned.ts_ms ||
+	    (now - g_cache_pinned.ts_ms) >= CSG_CACHE_TTL_MS) {
+		g_cache_pinned.len = render_pinned_json(g_cache_pinned.buf, sizeof(g_cache_pinned.buf));
+		g_cache_pinned.ts_ms = now;
+	}
+	if (out_ptr) *out_ptr = g_cache_pinned.buf;
+	return g_cache_pinned.len;
+}
+
+static size_t get_cached_conversations_json(int req_limit, const char **out_ptr) {
+	if (req_limit <= 0) req_limit = 60;
+	if (req_limit > 180) req_limit = 180;
+	uint64_t now = now_epoch_ms();
+	if (g_cache_conversations.ts_ms == 0u || g_cache_conversations.limit != req_limit ||
+	    now < g_cache_conversations.ts_ms ||
+	    (now - g_cache_conversations.ts_ms) >= CSG_CACHE_TTL_MS) {
+		g_cache_conversations.len = render_conversations_json(
+			g_cache_conversations.buf, sizeof(g_cache_conversations.buf), req_limit);
+		g_cache_conversations.limit = req_limit;
+		g_cache_conversations.ts_ms = now;
+	}
+	if (out_ptr) *out_ptr = g_cache_conversations.buf;
+	return g_cache_conversations.len;
+}
+
+static size_t get_cached_projects_json(const char **out_ptr) {
+	uint64_t now = now_epoch_ms();
+	if (g_cache_projects.ts_ms == 0u || now < g_cache_projects.ts_ms ||
+	    (now - g_cache_projects.ts_ms) >= CSG_CACHE_TTL_MS) {
+		g_cache_projects.len = render_projects_json(g_cache_projects.buf, sizeof(g_cache_projects.buf));
+		g_cache_projects.ts_ms = now;
+	}
+	if (out_ptr) *out_ptr = g_cache_projects.buf;
+	return g_cache_projects.len;
+}
+
+static size_t get_cached_models_json(const char **out_ptr) {
+	uint64_t now = now_epoch_ms();
+	if (g_cache_models.ts_ms == 0u || now < g_cache_models.ts_ms ||
+	    (now - g_cache_models.ts_ms) >= CSG_CACHE_TTL_MS) {
+		g_cache_models.len = render_models_json(g_cache_models.buf, sizeof(g_cache_models.buf));
+		g_cache_models.ts_ms = now;
+	}
+	if (out_ptr) *out_ptr = g_cache_models.buf;
+	return g_cache_models.len;
+}
+
+static size_t get_cached_overview_json(const char *conv_id, const char **out_ptr) {
+	const char *cid = (conv_id && conv_id[0]) ? conv_id : "";
+	uint64_t now = now_epoch_ms();
+	if (g_cache_overview.ts_ms == 0u || strcmp(g_cache_overview.conv_id, cid) != 0 ||
+	    now < g_cache_overview.ts_ms ||
+	    (now - g_cache_overview.ts_ms) >= CSG_CACHE_TTL_MS) {
+		g_cache_overview.len = render_overview_json(cid, g_cache_overview.buf, sizeof(g_cache_overview.buf));
+		snprintf(g_cache_overview.conv_id, sizeof(g_cache_overview.conv_id), "%.79s", cid);
+		g_cache_overview.ts_ms = now;
+	}
+	if (out_ptr) *out_ptr = g_cache_overview.buf;
+	return g_cache_overview.len;
+}
+
+static size_t get_cached_diff_json(const char *conv_id, const char **out_ptr) {
+	const char *cid = (conv_id && conv_id[0]) ? conv_id : "";
+	uint64_t now = now_epoch_ms();
+	if (g_cache_diff.ts_ms == 0u || strcmp(g_cache_diff.conv_id, cid) != 0 ||
+	    now < g_cache_diff.ts_ms ||
+	    (now - g_cache_diff.ts_ms) >= CSG_CACHE_TTL_MS) {
+		g_cache_diff.len = render_diff_json(cid, "", g_cache_diff.buf, sizeof(g_cache_diff.buf));
+		snprintf(g_cache_diff.conv_id, sizeof(g_cache_diff.conv_id), "%.79s", cid);
+		g_cache_diff.ts_ms = now;
+	}
+	if (out_ptr) *out_ptr = g_cache_diff.buf;
+	return g_cache_diff.len;
+}
+
 static bool extract_json_value_slice(
 	const char *json,
 	const char *key,
@@ -3731,14 +3868,6 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 	if (limit <= 0) limit = 120;
 	if (limit > 120) limit = 120;
 
-	conv_live_info_t live_info;
-	lookup_conv_live_info(conv_id, &live_info);
-	const char *live_status = live_info.is_running ? "running" : "idle";
-	char ecid[112], efocus[256], esmsg[256];
-	json_escape_into(conv_id, ecid, sizeof(ecid));
-	json_escape_into(live_info.focus, efocus, sizeof(efocus));
-	json_escape_into(live_info.status_message, esmsg, sizeof(esmsg));
-
 	typedef struct {
 		long seq;
 		int step_index;
@@ -3758,15 +3887,43 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 	static char etext[32768];
 	static char ethink[2048];
 
+	char tpath[384];
+	snprintf(tpath, sizeof(tpath),
+	         "/home/dev/.gemini/antigravity/brain/%s/.system_generated/logs/transcript.jsonl",
+	         conv_id);
+	struct stat tst;
+	int64_t cur_mtime = 0, cur_size = 0;
+	if (stat(tpath, &tst) == 0) {
+		cur_mtime = (int64_t)tst.st_mtime;
+		cur_size = (int64_t)tst.st_size;
+	}
+	uint64_t snap_now = now_epoch_ms();
+	if (g_cache_snapshot.ts_ms != 0u &&
+	    snap_now >= g_cache_snapshot.ts_ms &&
+	    (snap_now - g_cache_snapshot.ts_ms) < CSG_CACHE_TTL_MS &&
+	    g_cache_snapshot.limit == limit &&
+	    g_cache_snapshot.f_mtime == cur_mtime &&
+	    g_cache_snapshot.f_size == cur_size &&
+	    strcmp(g_cache_snapshot.conv_id, conv_id) == 0 &&
+	    g_cache_snapshot.len > 2u) {
+		send_http(cfd, 200, "OK", "application/json; charset=utf-8",
+		          (const uint8_t *)snap_out, g_cache_snapshot.len);
+		return;
+	}
+
+	conv_live_info_t live_info;
+	lookup_conv_live_info(conv_id, &live_info);
+	const char *live_status = live_info.is_running ? "running" : "idle";
+	char ecid[112], efocus[256], esmsg[256];
+	json_escape_into(conv_id, ecid, sizeof(ecid));
+	json_escape_into(live_info.focus, efocus, sizeof(efocus));
+	json_escape_into(live_info.status_message, esmsg, sizeof(esmsg));
+
 	int turn_count = 0;
 	bool has_more = false;
 	long oldest_seq = 0;
 	long last_seq = 0;
 
-	char tpath[384];
-	snprintf(tpath, sizeof(tpath),
-	         "/home/dev/.gemini/antigravity/brain/%s/.system_generated/logs/transcript.jsonl",
-	         conv_id);
 	FILE *f = fopen(tpath, "rb");
 	if (f) {
 		long fsize = -1;
@@ -3912,16 +4069,17 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 	}
 	pos += (size_t)snprintf(snap_out + pos, cap - pos, "]");
 
-	/* subagents + background_tasks from render_overview_json */
-	render_overview_json(conv_id, sub_buf, sizeof(sub_buf));
+	/* subagents + background_tasks from cached overview */
+	const char *ov_buf = NULL;
+	get_cached_overview_json(conv_id, &ov_buf);
 	const char *slice = NULL;
 	size_t slen = 0u;
-	if (extract_json_value_slice(sub_buf, "subagents", &slice, &slen) && pos + slen + 32u < cap) {
+	if (extract_json_value_slice(ov_buf, "subagents", &slice, &slen) && pos + slen + 32u < cap) {
 		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"subagents\":%.*s", (int)slen, slice);
 	} else {
 		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"subagents\":{\"items\":[],\"total\":0,\"running\":0}");
 	}
-	if (extract_json_value_slice(sub_buf, "backgroundTasks", &slice, &slen) && pos + slen + 32u < cap) {
+	if (extract_json_value_slice(ov_buf, "backgroundTasks", &slice, &slen) && pos + slen + 32u < cap) {
 		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"background_tasks\":%.*s", (int)slen, slice);
 	} else {
 		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"background_tasks\":{\"items\":[],\"total\":0,\"running\":0}");
@@ -3935,48 +4093,60 @@ static void handle_thread_snapshot(int cfd, const char *conv_id_in, int req_limi
 		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"goals\":[]");
 	}
 
-	/* diff */
-	size_t dlen = render_diff_json(conv_id, "", sub_buf, sizeof(sub_buf));
+	/* diff (cached) */
+	const char *diff_buf = NULL;
+	size_t dlen = get_cached_diff_json(conv_id, &diff_buf);
 	if (dlen > 2u && pos + dlen + 32u < cap) {
-		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"diff\":%.*s", (int)dlen, sub_buf);
+		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"diff\":%.*s", (int)dlen, diff_buf);
 	} else {
 		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"diff\":{\"files\":[],\"totals\":{\"files\":0,\"additions\":0,\"deletions\":0}}");
 	}
 
-	/* pinned */
-	render_pinned_json(sub_buf, sizeof(sub_buf));
-	if (extract_json_value_slice(sub_buf, "pinned", &slice, &slen) && pos + slen + 32u < cap) {
+	/* pinned (cached) */
+	const char *pinned_buf = NULL;
+	get_cached_pinned_json(&pinned_buf);
+	if (extract_json_value_slice(pinned_buf, "pinned", &slice, &slen) && pos + slen + 32u < cap) {
 		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"pinned\":%.*s", (int)slen, slice);
 	} else {
 		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"pinned\":[]");
 	}
 
-	/* projects */
-	render_projects_json(sub_buf, sizeof(sub_buf));
-	if (extract_json_value_slice(sub_buf, "projects", &slice, &slen) && pos + slen + 32u < cap) {
+	/* projects (cached) */
+	const char *proj_buf = NULL;
+	get_cached_projects_json(&proj_buf);
+	if (extract_json_value_slice(proj_buf, "projects", &slice, &slen) && pos + slen + 32u < cap) {
 		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"projects\":%.*s", (int)slen, slice);
 	} else {
 		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"projects\":[]");
 	}
 
-	/* conversations */
-	render_conversations_json(sub_buf, sizeof(sub_buf), 60);
-	if (extract_json_value_slice(sub_buf, "conversations", &slice, &slen) && pos + slen + 32u < cap) {
+	/* conversations (cached) */
+	const char *conv_buf = NULL;
+	get_cached_conversations_json(60, &conv_buf);
+	if (extract_json_value_slice(conv_buf, "conversations", &slice, &slen) && pos + slen + 32u < cap) {
 		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"conversations\":%.*s", (int)slen, slice);
 	} else {
 		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"conversations\":[]");
 	}
 
-	/* models */
-	render_models_json(sub_buf, sizeof(sub_buf));
-	if (extract_json_value_slice(sub_buf, "models", &slice, &slen) && pos + slen + 32u < cap) {
+	/* models (cached) */
+	const char *mod_buf = NULL;
+	get_cached_models_json(&mod_buf);
+	if (extract_json_value_slice(mod_buf, "models", &slice, &slen) && pos + slen + 32u < cap) {
 		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"models\":%.*s", (int)slen, slice);
 	} else {
 		pos += (size_t)snprintf(snap_out + pos, cap - pos, ",\"models\":[]");
 	}
 
-	snprintf(snap_out + pos, cap - pos, "}");
-	send_json(cfd, 200, "OK", snap_out);
+	pos += (size_t)snprintf(snap_out + pos, cap - pos, "}");
+	g_cache_snapshot.ts_ms = now_epoch_ms();
+	g_cache_snapshot.limit = limit;
+	g_cache_snapshot.f_mtime = cur_mtime;
+	g_cache_snapshot.f_size = cur_size;
+	g_cache_snapshot.len = pos;
+	snprintf(g_cache_snapshot.conv_id, sizeof(g_cache_snapshot.conv_id), "%.79s", conv_id);
+	send_http(cfd, 200, "OK", "application/json; charset=utf-8",
+	          (const uint8_t *)snap_out, pos);
 }
 
 static size_t render_schedules_json(char *out, size_t cap) {
@@ -4225,6 +4395,9 @@ int main(int argc, char **argv) {
 
 		uint64_t now_ms = now_epoch_ms();
 		bv_reap_expired(now_ms);
+		if (is_mutating) {
+			invalidate_read_caches();
+		}
 
 		if (strcmp(method, "GET") == 0 &&
 		    (strcmp(raw_path, "/") == 0 || strcmp(raw_path, "/health") == 0)) {
@@ -4247,14 +4420,16 @@ int main(int argc, char **argv) {
 			         mcp.tool_count);
 			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/projects") == 0) {
-			render_projects_json(out_buf, sizeof(out_buf));
-			send_json(cfd, 200, "OK", out_buf);
+			const char *cached = NULL;
+			get_cached_projects_json(&cached);
+			send_json(cfd, 200, "OK", cached);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/conversations") == 0) {
 			char lim_s[16] = "";
 			extract_query_param(query_str, "limit", lim_s, sizeof(lim_s));
 			int lim = lim_s[0] ? atoi(lim_s) : 60;
-			render_conversations_json(out_buf, sizeof(out_buf), lim);
-			send_json(cfd, 200, "OK", out_buf);
+			const char *cached = NULL;
+			get_cached_conversations_json(lim, &cached);
+			send_json(cfd, 200, "OK", cached);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/conversations/stream") == 0) {
 			char cid[80] = "", lim_s[16] = "", bef_s[32] = "", since_s[32] = "";
 			extract_query_param(query_str, "id", cid, sizeof(cid));
@@ -4370,14 +4545,16 @@ int main(int argc, char **argv) {
 			render_ssh_hosts_json(out_buf, sizeof(out_buf));
 			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/pinned") == 0) {
-			render_pinned_json(out_buf, sizeof(out_buf));
-			send_json(cfd, 200, "OK", out_buf);
+			const char *cached = NULL;
+			get_cached_pinned_json(&cached);
+			send_json(cfd, 200, "OK", cached);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/preferences") == 0) {
 			render_preferences_json(out_buf, sizeof(out_buf));
 			send_json(cfd, 200, "OK", out_buf);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/models") == 0) {
-			render_models_json(out_buf, sizeof(out_buf));
-			send_json(cfd, 200, "OK", out_buf);
+			const char *cached = NULL;
+			get_cached_models_json(&cached);
+			send_json(cfd, 200, "OK", cached);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/skills") == 0) {
 			render_skills_json(out_buf, sizeof(out_buf));
 			send_json(cfd, 200, "OK", out_buf);
@@ -5015,8 +5192,9 @@ int main(int argc, char **argv) {
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/overview") == 0) {
 			char cid[80] = "";
 			extract_query_param(query_str, "id", cid, sizeof(cid));
-			render_overview_json(cid, out_buf, sizeof(out_buf));
-			send_json(cfd, 200, "OK", out_buf);
+			const char *cached = NULL;
+			get_cached_overview_json(cid, &cached);
+			send_json(cfd, 200, "OK", cached);
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/files") == 0) {
 			char cid[80] = "", q_raw[256] = "", q_dec[256] = "", lim_s[16] = "";
 			extract_query_param(query_str, "id", cid, sizeof(cid));
@@ -5046,8 +5224,14 @@ int main(int argc, char **argv) {
 					continue;
 				}
 			}
-			render_diff_json(cid, f_dec, out_buf, sizeof(out_buf));
-			send_json(cfd, 200, "OK", out_buf);
+			if (f_dec[0] == '\0') {
+				const char *cached = NULL;
+				get_cached_diff_json(cid, &cached);
+				send_json(cfd, 200, "OK", cached);
+			} else {
+				render_diff_json(cid, f_dec, out_buf, sizeof(out_buf));
+				send_json(cfd, 200, "OK", out_buf);
+			}
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/subagents") == 0) {
 			render_subagents_json(out_buf, sizeof(out_buf));
 			send_json(cfd, 200, "OK", out_buf);

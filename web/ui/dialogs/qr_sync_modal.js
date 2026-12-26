@@ -641,3 +641,27 @@ export function wireQrSyncModal(opts = {}) {
   }
   return ctrl;
 }
+
+export async function openQrSyncModal(opts = {}) {
+  const existing = typeof window !== "undefined" ? window.csgQrSyncModal : null;
+  const ctrl = existing && typeof existing.open === "function" ? existing : wireQrSyncModal(opts);
+  const opener = opts && opts.openerEl ? opts.openerEl : null;
+  await ctrl.open(opener);
+  if (opts && opts.mode === "scan") {
+    await ctrl.startScanner();
+  }
+  return ctrl;
+}
+
+if (typeof window !== "undefined") {
+  if (typeof window.csgOpenQrSync !== "function") {
+    window.csgOpenQrSync = (opts = {}) => openQrSyncModal(opts);
+  }
+  if (!window.__csgQrSyncEventBound) {
+    window.__csgQrSyncEventBound = true;
+    window.addEventListener("csg:open-qr-sync", (ev) => {
+      const detail = ev && ev.detail && typeof ev.detail === "object" ? ev.detail : {};
+      openQrSyncModal(detail);
+    });
+  }
+}

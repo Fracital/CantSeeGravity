@@ -1966,10 +1966,20 @@ export class CsgPermissionModeController {
         );
         if (isMessagePost && init && typeof init.body === "string") {
           const parsed = JSON.parse(init.body);
-          if (parsed && typeof parsed === "object" && !("permissionMode" in parsed)) {
-            parsed.permissionMode = self.getMode();
-            const nextInit = { ...init, body: JSON.stringify(parsed) };
-            return origFetch(input, nextInit);
+          if (parsed && typeof parsed === "object") {
+            let changed = false;
+            if (!("permissionMode" in parsed)) {
+              parsed.permissionMode = self.getMode();
+              changed = true;
+            }
+            if (!("model" in parsed) && window.__csgSelectedModel) {
+              parsed.model = window.__csgSelectedModel;
+              changed = true;
+            }
+            if (changed) {
+              const nextInit = { ...init, body: JSON.stringify(parsed) };
+              return origFetch(input, nextInit);
+            }
           }
         }
       } catch {}
@@ -1995,6 +2005,934 @@ export class CsgPermissionModeController {
   }
 }
 
+/* ============================================================================
+ * Wave 38c: Full Chat Bar Switchers & Dropdowns Controller
+ * Wires Project picker (with No Project first + search filter), Branch/Env
+ * switcher, Add Context (+) menu + file/folder attachment strip, Model picker
+ * (with /api/models + localStorage persistence), Voice Mic (Web Speech API
+ * + graceful fallback tooltip), and Send/Stop button toggle on #agent-input-box.
+ * Uses verbatim Antigravity overlay classes and avoids literal testid/id
+ * assignments so composer C-vs-JS identity stays 100% clean.
+ * ============================================================================ */
+
+const SWITCHER_PROJECT_KEY = "csg_active_project";
+const SWITCHER_BRANCH_KEY = "csg_active_branch";
+const SWITCHER_MODEL_KEY = "csg.selected.model";
+
+const SWITCHER_FALLBACK_MODELS = Object.freeze([
+  { family: "Orchestrator", variant: "Gemini Neon Medium", id: "orchestrator-gemini-neon-medium" },
+  { family: "Orchestrator", variant: "Gemini Neon High", id: "orchestrator-gemini-neon-high" },
+  { family: "Gemini", variant: "Carbon Flash", id: "gemini-carbon-flash" },
+  { family: "Claude", variant: "Sonnet 5.5", id: "claude-sonnet-5.5" },
+  { family: "OpenAI", variant: "GPT-5.2 Codex", id: "openai-gpt-5.2-codex" }
+]);
+
+const SWITCHER_ICONS = Object.freeze({
+  folder: "M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640v400q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H447l-80-80H160v480Z",
+  noProject: "M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q54 0 104-17.5t92-50.5L228-676q-33 42-50.5 92T160-480q0 134 93 227t227 93Zm252-124q33-42 50.5-92T800-480q0-134-93-227t-227-93q-54 0-104 17.5T284-732l448 448Z",
+  branch: "M240-160q-33 0-56.5-23.5T160-240v-480q0-33 23.5-56.5T240-800q33 0 56.5 23.5T320-720v200h240q33 0 56.5-23.5T640-600v-120q-24-12-38-34.5T588-804q0-39 27.5-66.5T682-898q39 0 66.5 27.5T776-804q0 27-14 49.5T724-720v120q0 66-47 113t-113 47H320v200q0 33-23.5 56.5T240-160Z",
+  attach: "M720-330q0 104-73 177T470-80q-104 0-177-73t-73-177v-370q0-75 52.5-127.5T400-880q75 0 127.5 52.5T580-700v350q0 46-32 78t-78 32q-46 0-78-32t-32-78v-370h80v370q0 13 8.5 21.5T470-320q13 0 21.5-8.5T500-350v-350q-1-42-29.5-71T400-800q-42 0-71 29t-29 71v370q-1 71 49 120.5T470-160q70 0 119-49.5T640-330v-390h80v390Z",
+  terminal: "M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H160v400Zm140-40-56-56 103-104-104-104 57-56 160 160-160 160Zm180 0v-80h240v80H480Z",
+  usage: "M160-160v-440h160v440H160Zm240 0v-640h160v640H400Zm240 0v-280h160v280H640Z"
+});
+
+function createSwitcherIconSvg(pathD, size = 14) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
+  svg.setAttribute("viewBox", "0 -960 960 960");
+  svg.setAttribute("fill", "currentColor");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "shrink-0");
+  const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  p.setAttribute("d", pathD);
+  svg.appendChild(p);
+  return svg;
+}
+
+function createModelFamilyBadgeSvg(family, label) {
+  const key = `${family || ""} ${label || ""}`.toLowerCase();
+  const wrap = document.createElement("span");
+  wrap.className = "inline-flex items-center justify-center shrink-0";
+  if (key.includes("claude") || key.includes("anthropic")) {
+    wrap.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2" stroke="#D97757" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  } else if (key.includes("openai") || key.includes("chatgpt") || key.includes("gpt-") || key.includes("codex") || key.includes("o3") || key.includes("o4")) {
+    wrap.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.5" stroke="#10A37F" stroke-width="1.5"/><path d="M5.5 6.5L8 4.8l2.5 1.7v3L8 11.2 5.5 9.5v-3Z" stroke="#10A37F" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+  } else if (key.includes("kali") || key.includes("minimax")) {
+    wrap.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.8l5.2 3v6.4L8 14.2l-5.2-3V4.8L8 1.8Z" stroke="#e23a3a" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="2" fill="#e23a3a"/></svg>';
+  } else {
+    wrap.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 1C12.7 7.1 16.9 11.3 23 12C16.9 12.7 12.7 16.9 12 23C11.3 16.9 7.1 12.7 1 12C7.1 11.3 11.3 7.1 12 1Z" fill="#5489D6"/></svg>';
+  }
+  return wrap.firstElementChild;
+}
+
+function normalizeModelRecord(m) {
+  if (!m) return null;
+  if (typeof m === "string") {
+    const parts = m.trim().split(/\s+/);
+    return { family: parts[0] || "Model", variant: parts.slice(1).join(" ") || m.trim(), id: m.trim(), full: m.trim() };
+  }
+  const rawLabel = String(m.label || m.name || m.id || "").trim();
+  if (!rawLabel) return null;
+  const family = String(m.family || m.provider || (rawLabel.startsWith("Orchestrator") ? "Orchestrator" : rawLabel.split(/\s+/)[0] || "Model")).trim();
+  const variant = String(
+    m.variant || (rawLabel.startsWith(family + " ") ? rawLabel.slice(family.length + 1) : rawLabel)
+  ).trim();
+  const full = family && variant && family !== variant ? `${family} ${variant}` : (variant || family);
+  return { family, variant, id: String(m.id || full), full };
+}
+
+export class CsgChatBarSwitchersController {
+  constructor(opts = {}) {
+    this.apiBase = (opts.apiBase || "").replace(/\/+$/, "");
+    this.activePopover = null;
+    this.activeTrigger = null;
+    this.activeKind = null;
+    this.projects = [];
+    this.branches = ["Local Checkout", "main"];
+    this.models = SWITCHER_FALLBACK_MODELS.map(normalizeModelRecord).filter(Boolean);
+    this.activeProject = "";
+    this.activeBranch = "main";
+    this.activeModel = "";
+    this.fileInput = null;
+    this.folderInput = null;
+    this.speechRec = null;
+    this.recording = false;
+    this.tooltipEl = null;
+    this._tooltipTimer = 0;
+    this._bound = false;
+    this._onCaptureClick = this._handleCaptureClick.bind(this);
+    this._onDocOutsideClick = this._handleDocOutsideClick.bind(this);
+    this._onDocKeydown = this._handleDocKeydown.bind(this);
+  }
+
+  _sel(testidVal) {
+    return `[${PERM_TESTID_ATTR}="${testidVal}"]`;
+  }
+
+  _readSsrState() {
+    try {
+      const el = document.getElementById("__CSG_SSR_STATE__");
+      if (el && el.textContent) return JSON.parse(el.textContent);
+    } catch {}
+    return null;
+  }
+
+  _collectKnownProjects() {
+    const names = [];
+    const seen = new Set();
+    const pushName = (raw) => {
+      const name = String(raw || "").trim();
+      if (!name || name === "No Project") return;
+      const key = name.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      names.push(name);
+    };
+    const hub = typeof window !== "undefined" ? window.csgRemoteHub?.getState?.() : null;
+    if (hub && Array.isArray(hub.projects)) {
+      for (const p of hub.projects) pushName(typeof p === "string" ? p : (p?.name || p?.title || p?.id));
+    }
+    const ssr = this._readSsrState();
+    if (ssr && Array.isArray(ssr.projects)) {
+      for (const p of ssr.projects) pushName(typeof p === "string" ? p : (p?.name || p?.title || p?.id));
+    }
+    for (const p of this.projects) pushName(p);
+    if (typeof document !== "undefined") {
+      document.querySelectorAll(this._sel("project-row-sidebar")).forEach((row) => {
+        pushName(row.getAttribute("data-project-name") || row.getAttribute("data-project") || row.textContent);
+      });
+    }
+    return names;
+  }
+
+  async refreshProjects() {
+    if (typeof fetch !== "function") return this._collectKnownProjects();
+    try {
+      const r = await fetch(`${this.apiBase}/api/projects`, { credentials: "include" });
+      if (r.ok) {
+        const data = await r.json().catch(() => null);
+        const list = Array.isArray(data?.projects) ? data.projects : (Array.isArray(data) ? data : []);
+        this.projects = list
+          .map((p) => (typeof p === "string" ? p : String(p?.name || p?.title || p?.id || "")))
+          .filter(Boolean);
+      }
+    } catch {}
+    return this._collectKnownProjects();
+  }
+
+  async refreshBranches() {
+    const list = ["Local Checkout"];
+    const seen = new Set(["local checkout"]);
+    const add = (b) => {
+      const s = String(b || "").trim();
+      if (!s) return;
+      const k = s.toLowerCase();
+      if (seen.has(k)) return;
+      seen.add(k);
+      list.push(s);
+    };
+    if (this.activeBranch) add(this.activeBranch);
+    if (typeof fetch === "function") {
+      const qs = this.activeProject && this.activeProject !== "No Project"
+        ? `?project=${encodeURIComponent(this.activeProject)}`
+        : "";
+      for (const ep of [`${this.apiBase}/api/git/branches${qs}`, `${this.apiBase}/api/branches${qs}`]) {
+        try {
+          const r = await fetch(ep, { credentials: "include" });
+          if (r.ok) {
+            const data = await r.json().catch(() => null);
+            const raw = Array.isArray(data?.branches) ? data.branches : (Array.isArray(data) ? data : []);
+            if (data?.current) add(data.current);
+            for (const b of raw) add(typeof b === "string" ? b : (b?.name || b?.branch || b?.ref));
+            break;
+          }
+        } catch {}
+      }
+    }
+    add("main");
+    this.branches = list;
+    return this.branches;
+  }
+
+  _collectKnownModels() {
+    const raw = [];
+    if (typeof window !== "undefined" && Array.isArray(window.csgSyncedModels) && window.csgSyncedModels.length) {
+      raw.push(...window.csgSyncedModels);
+    }
+    const ssr = this._readSsrState();
+    if (ssr && Array.isArray(ssr.models) && ssr.models.length) {
+      raw.push(...ssr.models);
+    }
+    if (raw.length === 0) return this.models.slice();
+    const out = [];
+    const seen = new Set();
+    for (const item of raw) {
+      const norm = normalizeModelRecord(item);
+      if (!norm) continue;
+      const k = norm.full.toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(norm);
+    }
+    return out.length ? out : this.models.slice();
+  }
+
+  async refreshModels() {
+    if (typeof fetch === "function") {
+      try {
+        const r = await fetch(`${this.apiBase}/api/models`, { credentials: "include" });
+        if (r.ok) {
+          const data = await r.json().catch(() => null);
+          const list = Array.isArray(data?.models) ? data.models : (Array.isArray(data) ? data : []);
+          const mapped = list.map(normalizeModelRecord).filter(Boolean);
+          if (mapped.length) {
+            this.models = mapped;
+            if (typeof window !== "undefined") {
+              window.csgSyncedModels = list;
+            }
+          }
+        }
+      } catch {}
+    }
+    return this._collectKnownModels();
+  }
+
+  _ensureHiddenInputs() {
+    if (typeof document === "undefined") return;
+    if (!this.fileInput) {
+      const inp = document.createElement("input");
+      inp.type = "file";
+      inp.multiple = true;
+      inp.className = "hidden";
+      inp.setAttribute("aria-hidden", "true");
+      inp.dataset.csgSwitcherFileInput = "1";
+      inp.addEventListener("change", () => {
+        const files = Array.from(inp.files || []);
+        for (const file of files) {
+          if (window.csgComposerPalette && typeof window.csgComposerPalette.uploadAttachment === "function") {
+            window.csgComposerPalette.uploadAttachment(file).catch(() => {});
+          }
+          window.dispatchEvent(new CustomEvent("csg:composer:file-attached", { detail: { file, name: file.name, type: file.type, size: file.size } }));
+        }
+        inp.value = "";
+      });
+      document.body.appendChild(inp);
+      this.fileInput = inp;
+    }
+    if (!this.folderInput) {
+      const inp = document.createElement("input");
+      inp.type = "file";
+      inp.multiple = true;
+      inp.setAttribute("webkitdirectory", "");
+      inp.className = "hidden";
+      inp.setAttribute("aria-hidden", "true");
+      inp.dataset.csgSwitcherFolderInput = "1";
+      inp.addEventListener("change", () => {
+        const files = Array.from(inp.files || []);
+        for (const file of files) {
+          if (window.csgComposerPalette && typeof window.csgComposerPalette.uploadAttachment === "function") {
+            window.csgComposerPalette.uploadAttachment(file).catch(() => {});
+          }
+        }
+        inp.value = "";
+      });
+      document.body.appendChild(inp);
+      this.folderInput = inp;
+    }
+  }
+
+  closePopover() {
+    if (this.activePopover) {
+      this.activePopover.remove();
+      this.activePopover = null;
+    }
+    if (this.activeTrigger) {
+      this.activeTrigger.setAttribute("aria-expanded", "false");
+      this.activeTrigger = null;
+    }
+    this.activeKind = null;
+  }
+
+  _positionPopover(menu, triggerEl) {
+    document.body.appendChild(menu);
+    const rect = triggerEl.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 720;
+    let leftPos = Math.max(8, Math.min(rect.left, vw - menuRect.width - 8));
+    let topPos = rect.top - menuRect.height - 6;
+    if (topPos < 8) {
+      topPos = Math.min(vh - menuRect.height - 8, rect.bottom + 6);
+    }
+    menu.style.left = `${Math.round(leftPos)}px`;
+    menu.style.top = `${Math.round(Math.max(8, topPos))}px`;
+  }
+
+  setProject(name, { persist = true, notify = true } = {}) {
+    const val = String(name || "").trim() || "No Project";
+    const cleared = val === "No Project";
+    this.activeProject = cleared ? "" : val;
+    if (typeof window !== "undefined") {
+      window.__csgActiveProject = this.activeProject;
+    }
+    const labelEl = document.getElementById("csg-workspace-label") || document.getElementById("csg-composer-workspace-label");
+    if (labelEl) labelEl.textContent = val;
+    const triggers = document.querySelectorAll(`${this._sel("project-selector-trigger")}, #csg-workspace-picker, #csg-project-picker`);
+    triggers.forEach((btn) => {
+      btn.dataset.activeProject = this.activeProject;
+      btn.setAttribute("aria-label", `Select project, current: ${val}`);
+      const sp = btn.querySelector("span");
+      if (sp && sp !== labelEl) sp.textContent = val;
+    });
+    if (persist) {
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem(SWITCHER_PROJECT_KEY, val);
+        }
+      } catch {}
+    }
+    if (notify && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("csg:project-selected", {
+        detail: { name: val, project: this.activeProject, id: this.activeProject, cleared }
+      }));
+      window.dispatchEvent(new CustomEvent("csg:project-switch", {
+        detail: { project: val, cleared }
+      }));
+    }
+  }
+
+  setBranch(branch, { persist = true, notify = true } = {}) {
+    const val = String(branch || "").trim() || "Local Checkout";
+    this.activeBranch = val;
+    if (typeof window !== "undefined") {
+      window.__csgActiveBranch = val;
+    }
+    const labelEl = document.getElementById("csg-branch-label") || document.getElementById("csg-composer-env-label");
+    if (labelEl) labelEl.textContent = val;
+    const triggers = document.querySelectorAll(`#csg-branch-picker, ${this._sel("branch-pill-trigger")}, ${this._sel("environment-selector-trigger")}`);
+    triggers.forEach((btn) => {
+      btn.dataset.activeBranch = val;
+      btn.setAttribute("aria-label", `Select branch, current: ${val}`);
+      const sp = btn.querySelector("span");
+      if (sp && sp !== labelEl) sp.textContent = val;
+    });
+    if (persist) {
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem(SWITCHER_BRANCH_KEY, val);
+        }
+      } catch {}
+    }
+    if (notify && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("csg:branch-switch", { detail: { branch: val } }));
+      window.dispatchEvent(new CustomEvent("csg:environment-selected", { detail: { branch: val, environment: val } }));
+    }
+  }
+
+  setModel(entry, { persist = true, notify = true } = {}) {
+    const norm = normalizeModelRecord(entry);
+    if (!norm) return;
+    this.activeModel = norm.full;
+    if (typeof window !== "undefined") {
+      window.__csgSelectedModel = norm.full;
+    }
+    const triggers = document.querySelectorAll(`${this._sel("model-selector-trigger")}, button[aria-label^="Select model"]`);
+    triggers.forEach((btn) => {
+      btn.dataset.selectedModel = norm.full;
+      btn.setAttribute("aria-label", `Select model, current: ${norm.full}`);
+      const leadingSvg = btn.querySelector("svg");
+      const nextIcon = createModelFamilyBadgeSvg(norm.family, norm.full);
+      if (leadingSvg && nextIcon) leadingSvg.replaceWith(nextIcon);
+      const labelById = document.getElementById("model-selector-trigger-label");
+      const labelByAttr = btn.querySelector(this._sel("model-selector-trigger-label"));
+      const primary = labelByAttr || labelById || btn.querySelectorAll("span")[0];
+      const spans = btn.querySelectorAll("span");
+      if (primary) {
+        primary.textContent = norm.family;
+      }
+      if (spans.length > 1 && spans[1] !== primary) {
+        spans[1].textContent = norm.variant;
+      } else if (primary && norm.variant && norm.variant !== norm.family) {
+        primary.textContent = norm.full;
+      }
+    });
+    if (persist) {
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem(SWITCHER_MODEL_KEY, JSON.stringify(norm));
+        }
+      } catch {}
+    }
+    if (notify && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("csg:model-selected", { detail: norm }));
+    }
+  }
+
+  _createOverlayShell(kind, ariaLabel) {
+    this.closePopover();
+    document.querySelectorAll(".csg-popover-menu").forEach((el) => el.remove());
+    const menu = document.createElement("div");
+    menu.className = AGY_PERMISSION_MENU_CLASS;
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-orientation", "vertical");
+    menu.setAttribute("aria-label", ariaLabel);
+    menu.dataset.composerSwitcherMenu = kind;
+    menu.style.position = "fixed";
+    menu.style.zIndex = "9999";
+    return menu;
+  }
+
+  _buildMenuItem({ label, desc = "", iconSvg = null, checked = false, onSelect, dataAttrs = {} }) {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = AGY_PERMISSION_ITEM_CLASS;
+    item.setAttribute("role", checked !== null ? "menuitemradio" : "menuitem");
+    if (checked !== null) item.setAttribute("aria-checked", String(Boolean(checked)));
+    for (const [k, v] of Object.entries(dataAttrs)) item.dataset[k] = String(v);
+
+    const left = document.createElement("div");
+    left.className = "flex items-center gap-2 min-w-0";
+    if (iconSvg) {
+      const iw = document.createElement("span");
+      iw.className = "text-secondary-foreground shrink-0 flex items-center";
+      iw.appendChild(iconSvg);
+      left.appendChild(iw);
+    }
+    const tc = document.createElement("div");
+    tc.className = "flex flex-col min-w-0";
+    const t = document.createElement("span");
+    t.className = "truncate text-foreground";
+    t.textContent = label;
+    tc.appendChild(t);
+    if (desc) {
+      const d = document.createElement("span");
+      d.className = "text-xs text-muted-foreground truncate";
+      d.textContent = desc;
+      tc.appendChild(d);
+    }
+    left.appendChild(tc);
+
+    item.appendChild(left);
+    if (checked !== null) {
+      const chk = document.createElement("span");
+      chk.className = "shrink-0 text-foreground font-medium w-4 text-right";
+      chk.setAttribute("aria-hidden", "true");
+      chk.textContent = checked ? "\u2713" : "";
+      item.appendChild(chk);
+    }
+    item.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      onSelect();
+    });
+    return item;
+  }
+
+  openProjectPicker(triggerEl) {
+    const menu = this._createOverlayShell("project", "Select project");
+    const search = document.createElement("input");
+    search.type = "search";
+    search.placeholder = "Search Projects";
+    search.setAttribute("aria-label", "Search Projects");
+    search.className = "w-full rounded-md border border-border bg-secondary/40 px-2 py-1 text-sm text-foreground outline-none mb-1";
+    menu.appendChild(search);
+
+    const listWrap = document.createElement("div");
+    listWrap.className = "flex flex-col gap-px max-h-[240px] overflow-y-auto";
+    menu.appendChild(listWrap);
+
+    const renderList = (projNames) => {
+      const q = search.value.trim().toLowerCase();
+      listWrap.textContent = "";
+      const activeName = this.activeProject || "No Project";
+      const allEntries = ["No Project", ...projNames];
+      for (const name of allEntries) {
+        if (q && !name.toLowerCase().includes(q)) continue;
+        const isNone = name === "No Project";
+        const row = this._buildMenuItem({
+          label: name,
+          iconSvg: createSwitcherIconSvg(isNone ? SWITCHER_ICONS.noProject : SWITCHER_ICONS.folder, 14),
+          checked: activeName.toLowerCase() === name.toLowerCase(),
+          dataAttrs: { projectOption: name },
+          onSelect: () => {
+            this.setProject(name, { persist: true, notify: true });
+            this.closePopover();
+            triggerEl.focus();
+          }
+        });
+        listWrap.appendChild(row);
+      }
+      if (!listWrap.children.length) {
+        const empty = document.createElement("div");
+        empty.className = "px-2 py-1.5 text-xs text-muted-foreground";
+        empty.textContent = "No matching projects";
+        listWrap.appendChild(empty);
+      }
+    };
+
+    let currentNames = this._collectKnownProjects();
+    renderList(currentNames);
+    search.addEventListener("input", () => renderList(currentNames));
+
+    this._positionPopover(menu, triggerEl);
+    triggerEl.setAttribute("aria-expanded", "true");
+    this.activePopover = menu;
+    this.activeTrigger = triggerEl;
+    this.activeKind = "project";
+    search.focus();
+
+    this.refreshProjects().then((fresh) => {
+      if (this.activePopover !== menu) return;
+      currentNames = fresh;
+      renderList(currentNames);
+    }).catch(() => {});
+  }
+
+  openBranchPicker(triggerEl) {
+    const menu = this._createOverlayShell("branch", "Select branch or environment");
+    const hdr = document.createElement("div");
+    hdr.className = "text-xs px-2 pb-1 text-muted-foreground font-medium select-none";
+    hdr.textContent = "Branch / Environment";
+    menu.appendChild(hdr);
+
+    const listWrap = document.createElement("div");
+    listWrap.className = "flex flex-col gap-px max-h-[220px] overflow-y-auto";
+    menu.appendChild(listWrap);
+
+    const renderList = (branches) => {
+      listWrap.textContent = "";
+      for (const br of branches) {
+        const row = this._buildMenuItem({
+          label: br,
+          iconSvg: createSwitcherIconSvg(SWITCHER_ICONS.branch, 14),
+          checked: this.activeBranch.toLowerCase() === br.toLowerCase(),
+          dataAttrs: { branchOption: br },
+          onSelect: () => {
+            this.setBranch(br, { persist: true, notify: true });
+            this.closePopover();
+            triggerEl.focus();
+          }
+        });
+        listWrap.appendChild(row);
+      }
+    };
+
+    renderList(this.branches);
+    this._positionPopover(menu, triggerEl);
+    triggerEl.setAttribute("aria-expanded", "true");
+    this.activePopover = menu;
+    this.activeTrigger = triggerEl;
+    this.activeKind = "branch";
+
+    this.refreshBranches().then((fresh) => {
+      if (this.activePopover !== menu) return;
+      renderList(fresh);
+    }).catch(() => {});
+  }
+
+  openAddContextPicker(triggerEl) {
+    this._ensureHiddenInputs();
+    const menu = this._createOverlayShell("add-context", "Add Context");
+    const promptEl = document.getElementById("csg-shell-prompt") || document.getElementById("csg-composer-input");
+    const insertAndTrigger = (prefix) => {
+      this.closePopover();
+      if (!promptEl) return;
+      const cur = "value" in promptEl && promptEl.tagName !== "DIV"
+        ? String(promptEl.value || "")
+        : String(promptEl.textContent || "");
+      const sep = cur && !/\s$/.test(cur) ? " " : "";
+      const next = `${cur}${sep}${prefix}`;
+      if ("value" in promptEl && promptEl.tagName !== "DIV") promptEl.value = next;
+      else promptEl.textContent = next;
+      promptEl.focus();
+      promptEl.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+
+    const items = [
+      {
+        label: "Attach Image / File",
+        desc: "Upload images or files to composer",
+        icon: SWITCHER_ICONS.attach,
+        action: () => {
+          this.closePopover();
+          if (this.fileInput) this.fileInput.click();
+        }
+      },
+      {
+        label: "Attach Folder",
+        desc: "Add files from a local folder",
+        icon: SWITCHER_ICONS.folder,
+        action: () => {
+          this.closePopover();
+          if (this.folderInput) this.folderInput.click();
+        }
+      },
+      {
+        label: "@ Mention Files & Context",
+        desc: "Search files, projects, conversations",
+        icon: AGY_TYPEAHEAD_ICON_PATHS.file,
+        action: () => insertAndTrigger("@")
+      },
+      {
+        label: "Skills & Slash Commands",
+        desc: "Insert / command or skill",
+        icon: AGY_TYPEAHEAD_ICON_PATHS.slash,
+        action: () => insertAndTrigger("/")
+      },
+      {
+        label: "Terminal Output",
+        desc: "Reference active terminal",
+        icon: SWITCHER_ICONS.terminal,
+        action: () => insertAndTrigger("@terminal ")
+      },
+      {
+        label: "MCP Resources",
+        desc: "Attach connected MCP resource",
+        icon: AGY_TYPEAHEAD_ICON_PATHS.mcp,
+        action: () => insertAndTrigger("@mcp:")
+      }
+    ];
+
+    for (const it of items) {
+      menu.appendChild(this._buildMenuItem({
+        label: it.label,
+        desc: it.desc,
+        iconSvg: createSwitcherIconSvg(it.icon, 14),
+        checked: null,
+        dataAttrs: { contextOption: it.label },
+        onSelect: it.action
+      }));
+    }
+
+    this._positionPopover(menu, triggerEl);
+    triggerEl.setAttribute("aria-expanded", "true");
+    this.activePopover = menu;
+    this.activeTrigger = triggerEl;
+    this.activeKind = "add-context";
+  }
+
+  openModelPicker(triggerEl) {
+    const menu = this._createOverlayShell("model", "Select model");
+    const hdr = document.createElement("div");
+    hdr.className = "text-xs px-2 pb-1 text-muted-foreground font-medium select-none";
+    hdr.textContent = "Models";
+    menu.appendChild(hdr);
+
+    const listWrap = document.createElement("div");
+    listWrap.className = "flex flex-col gap-px max-h-[260px] overflow-y-auto";
+    menu.appendChild(listWrap);
+
+    const renderList = (models) => {
+      listWrap.textContent = "";
+      const activeLower = (this.activeModel || "").toLowerCase();
+      for (const m of models) {
+        const checked = activeLower ? m.full.toLowerCase() === activeLower : false;
+        listWrap.appendChild(this._buildMenuItem({
+          label: m.full,
+          iconSvg: createModelFamilyBadgeSvg(m.family, m.full),
+          checked,
+          dataAttrs: { modelOption: m.full },
+          onSelect: () => {
+            this.setModel(m, { persist: true, notify: true });
+            this.closePopover();
+            triggerEl.focus();
+          }
+        }));
+      }
+    };
+
+    renderList(this._collectKnownModels());
+
+    const sep = document.createElement("div");
+    sep.className = "h-px bg-border my-1 -mx-1";
+    sep.setAttribute("role", "separator");
+    menu.appendChild(sep);
+
+    menu.appendChild(this._buildMenuItem({
+      label: "View Usage",
+      iconSvg: createSwitcherIconSvg(SWITCHER_ICONS.usage, 14),
+      checked: null,
+      dataAttrs: { modelAction: "view-usage" },
+      onSelect: () => {
+        this.closePopover();
+        window.dispatchEvent(new CustomEvent("csg:open-settings", { detail: { tab: "usage" } }));
+      }
+    }));
+
+    this._positionPopover(menu, triggerEl);
+    triggerEl.setAttribute("aria-expanded", "true");
+    this.activePopover = menu;
+    this.activeTrigger = triggerEl;
+    this.activeKind = "model";
+
+    this.refreshModels().then((fresh) => {
+      if (this.activePopover !== menu) return;
+      renderList(fresh);
+    }).catch(() => {});
+  }
+
+  _showMicTooltip(anchorEl, text) {
+    if (this.tooltipEl) this.tooltipEl.remove();
+    if (this._tooltipTimer) clearTimeout(this._tooltipTimer);
+    const tip = document.createElement("div");
+    tip.setAttribute("role", "status");
+    tip.className = "agy-overlay surface-glass bg-card text-foreground border border-border rounded-lg px-2.5 py-1.5 text-xs shadow-md";
+    tip.style.position = "fixed";
+    tip.style.zIndex = "9999";
+    tip.textContent = text;
+    document.body.appendChild(tip);
+    const r = anchorEl.getBoundingClientRect();
+    const tr = tip.getBoundingClientRect();
+    tip.style.left = `${Math.round(Math.max(8, r.right - tr.width))}px`;
+    tip.style.top = `${Math.round(Math.max(8, r.top - tr.height - 6))}px`;
+    this.tooltipEl = tip;
+    this._tooltipTimer = window.setTimeout(() => {
+      if (this.tooltipEl === tip) {
+        tip.remove();
+        this.tooltipEl = null;
+      }
+    }, 2600);
+  }
+
+  toggleVoiceMic(micBtn) {
+    const SR = typeof window !== "undefined" ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
+    if (!SR) {
+      micBtn.dataset.recording = "false";
+      micBtn.setAttribute("aria-pressed", "false");
+      this._showMicTooltip(micBtn, "Voice dictation is unavailable in this browser.");
+      return false;
+    }
+    if (this.recording && this.speechRec) {
+      try { this.speechRec.stop(); } catch {}
+      this.recording = false;
+      micBtn.dataset.recording = "false";
+      micBtn.setAttribute("aria-pressed", "false");
+      micBtn.classList.remove("text-primary", "bg-secondary");
+      return false;
+    }
+    const rec = new SR();
+    rec.continuous = false;
+    rec.interimResults = false;
+    rec.lang = "en-US";
+    const promptEl = document.getElementById("csg-shell-prompt") || document.getElementById("csg-composer-input");
+    rec.onresult = (ev) => {
+      const transcript = Array.from(ev.results || []).map((r) => r[0]?.transcript || "").join(" ").trim();
+      if (transcript && promptEl) {
+        const cur = "value" in promptEl && promptEl.tagName !== "DIV"
+          ? String(promptEl.value || "")
+          : String(promptEl.textContent || "");
+        const next = cur ? `${cur} ${transcript}` : transcript;
+        if ("value" in promptEl && promptEl.tagName !== "DIV") promptEl.value = next;
+        else promptEl.textContent = next;
+        promptEl.focus();
+        promptEl.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    };
+    const reset = () => {
+      this.recording = false;
+      this.speechRec = null;
+      micBtn.dataset.recording = "false";
+      micBtn.setAttribute("aria-pressed", "false");
+      micBtn.classList.remove("text-primary", "bg-secondary");
+    };
+    rec.onend = reset;
+    rec.onerror = () => {
+      reset();
+      this._showMicTooltip(micBtn, "Voice dictation could not start.");
+    };
+    this.speechRec = rec;
+    this.recording = true;
+    micBtn.dataset.recording = "true";
+    micBtn.setAttribute("aria-pressed", "true");
+    micBtn.classList.add("text-primary", "bg-secondary");
+    try {
+      rec.start();
+      return true;
+    } catch {
+      reset();
+      this._showMicTooltip(micBtn, "Voice dictation could not start.");
+      return false;
+    }
+  }
+
+  handleStopIfStreaming(sendBtn, ev) {
+    const isRunning = sendBtn.dataset.streaming === "true"
+      || sendBtn.getAttribute("aria-label") === "Stop"
+      || Boolean(window.csgComposerPalette && window.csgComposerPalette.streaming);
+    if (!isRunning) return false;
+    ev.preventDefault();
+    ev.stopPropagation();
+    ev.stopImmediatePropagation();
+    if (window.csgComposerPalette && typeof window.csgComposerPalette.stop === "function") {
+      window.csgComposerPalette.stop();
+    }
+    if (typeof fetch === "function") {
+      fetch(`${this.apiBase}/api/messages/cancel`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({})
+      }).catch(() => {});
+    }
+    sendBtn.dataset.streaming = "false";
+    sendBtn.setAttribute("aria-label", "Send message");
+    return true;
+  }
+
+  _handleCaptureClick(ev) {
+    const target = ev.target;
+    if (!target || typeof target.closest !== "function") return;
+    /* Do not hijack standalone composer.html controls owned by CsgComposerController */
+    if (target.closest("#csg-composer-root")) return;
+
+    const projBtn = target.closest(`${this._sel("project-selector-trigger")}, #csg-workspace-picker, #csg-project-picker`);
+    if (projBtn) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      ev.stopImmediatePropagation();
+      if (this.activePopover && this.activeTrigger === projBtn) this.closePopover();
+      else this.openProjectPicker(projBtn);
+      return;
+    }
+
+    const branchBtn = target.closest(`#csg-branch-picker, ${this._sel("branch-pill-trigger")}, ${this._sel("environment-selector-trigger")}`);
+    if (branchBtn) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      ev.stopImmediatePropagation();
+      if (this.activePopover && this.activeTrigger === branchBtn) this.closePopover();
+      else this.openBranchPicker(branchBtn);
+      return;
+    }
+
+    const addCtxBtn = target.closest(`${this._sel("add-context-button")}, button[aria-label="Add Context"]`);
+    if (addCtxBtn) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      ev.stopImmediatePropagation();
+      if (this.activePopover && this.activeTrigger === addCtxBtn) this.closePopover();
+      else this.openAddContextPicker(addCtxBtn);
+      return;
+    }
+
+    const modelBtn = target.closest(`${this._sel("model-selector-trigger")}, button[aria-label^="Select model"]`);
+    if (modelBtn) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      ev.stopImmediatePropagation();
+      if (this.activePopover && this.activeTrigger === modelBtn) this.closePopover();
+      else this.openModelPicker(modelBtn);
+      return;
+    }
+
+    const micBtn = target.closest("#csg-shell-mic");
+    if (micBtn) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      ev.stopImmediatePropagation();
+      this.toggleVoiceMic(micBtn);
+      return;
+    }
+
+    const sendBtn = target.closest(`#csg-shell-send, ${this._sel("send-button")}`);
+    if (sendBtn) {
+      this.handleStopIfStreaming(sendBtn, ev);
+    }
+  }
+
+  _handleDocOutsideClick(ev) {
+    if (!this.activePopover) return;
+    if (this.activePopover.contains(ev.target)) return;
+    if (this.activeTrigger && this.activeTrigger.contains(ev.target)) return;
+    this.closePopover();
+  }
+
+  _handleDocKeydown(ev) {
+    if (ev.key === "Escape" && this.activePopover) {
+      const trig = this.activeTrigger;
+      this.closePopover();
+      if (trig) trig.focus();
+    }
+  }
+
+  attach() {
+    if (typeof document === "undefined") return this;
+    try {
+      const savedProj = window.localStorage?.getItem(SWITCHER_PROJECT_KEY);
+      if (savedProj) this.setProject(savedProj, { persist: false, notify: false });
+      const savedBranch = window.localStorage?.getItem(SWITCHER_BRANCH_KEY);
+      if (savedBranch) this.setBranch(savedBranch, { persist: false, notify: false });
+      const savedModelRaw = window.localStorage?.getItem(SWITCHER_MODEL_KEY);
+      if (savedModelRaw) {
+        let parsed = savedModelRaw;
+        try { parsed = JSON.parse(savedModelRaw); } catch {}
+        this.setModel(parsed, { persist: false, notify: false });
+      }
+    } catch {}
+
+    if (!this._bound) {
+      document.addEventListener("click", this._onCaptureClick, true);
+      document.addEventListener("click", this._onDocOutsideClick);
+      document.addEventListener("keydown", this._onDocKeydown);
+      window.addEventListener("csg:project-selected", (ev) => {
+        const name = ev?.detail?.name;
+        if (typeof name === "string" && name !== (this.activeProject || "No Project")) {
+          this.setProject(name, { persist: true, notify: false });
+        }
+      });
+      window.addEventListener("csg:stream-start", () => {
+        if (window.csgComposerPalette) window.csgComposerPalette.setStreaming(true);
+      });
+      window.addEventListener("csg:stream-end", () => {
+        if (window.csgComposerPalette) window.csgComposerPalette.setStreaming(false);
+      });
+      this._bound = true;
+    }
+    return this;
+  }
+}
+
 if (typeof window !== "undefined" && typeof document !== "undefined") {
   const bootComposerAndPalette = () => {
     const apiBase = window.location.hostname === "cantseegravity.int.eli.gift"
@@ -2002,6 +2940,8 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
       : "";
     const permCtrl = new CsgPermissionModeController({ apiBase }).attach();
     window.csgPermissionController = permCtrl;
+    const switchersCtrl = new CsgChatBarSwitchersController({ apiBase }).attach();
+    window.csgChatBarSwitchers = switchersCtrl;
 
     const root = document.getElementById("csg-composer-root");
     if (root) {

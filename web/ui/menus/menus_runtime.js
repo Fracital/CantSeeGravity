@@ -32,7 +32,7 @@ const TRIGGER_MAP = Object.freeze([
   { selector: "[aria-label='Antigravity menu']", menuId: "app_logo_menu", side: "bottom", align: "start", verbatimCtx: true },
   { selector: "[aria-label='More actions']", menuId: "titlebar_more_menu", side: "bottom", align: "end", verbatimCtx: true },
   { selector: "[aria-label^='Select project']", menuId: "workspace_picker", side: "top", align: "start" },
-  { selector: "[aria-label='Select branch'], [aria-label='Select Environment']", menuId: "jj_worktree_menu", side: "top", align: "start" },
+  { selector: "[aria-label='Select branch'], [aria-label='Select Environment']", menuId: "jj_worktree_menu", side: "top", align: "start", verbatimCtx: true },
   { selector: "[aria-label='Add Context']", menuId: "composer_plus_menu", side: "top", align: "start" },
   { selector: "[aria-label^='Select model']", menuId: "model_picker", side: "top", align: "start" },
   { selector: "[aria-label^='Agent permissions']", menuId: "execution_mode_menu", side: "top", align: "end" },
@@ -260,17 +260,20 @@ export function openMenuForTrigger(menuId, triggerEl, side, align) {
   let panel = null;
   if (
     menuId === "app_logo_menu" ||
+    menuId === "jj_worktree_menu" ||
     menuId === "conversation_context_menu" ||
     menuId === "titlebar_more_menu" ||
     def === CONVERSATION_CONTEXT_MENU ||
     def === TITLEBAR_MORE_MENU
   ) {
-    const tr = triggerEl ? triggerEl.getBoundingClientRect() : { left: 22, right: 202, bottom: 205 };
+    const tr = triggerEl ? triggerEl.getBoundingClientRect() : { left: 22, right: 202, top: 837, bottom: 205 };
     const menuW = def.panelRect?.w || 180;
+    const menuH = def.panelRect?.h || 180;
     const x = align === "end" ? tr.right - menuW : tr.left;
+    const y = side === "top" ? tr.top - menuH - 4 : tr.bottom + 4;
     panel = renderContextMenu(def, {
       x,
-      y: tr.bottom + 4,
+      y,
       side: side || "bottom",
       align: align || "start",
       onClose: closeActiveMenu

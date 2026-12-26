@@ -362,6 +362,18 @@
           window.AntigravityShortcuts.openPalette(prefix);
           result.delivered = true;
         }
+        if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+          var modeName = prefix === ">" || prefix === "commands:" ? "Commands"
+            : prefix === "conversations:" ? "Conversations"
+            : prefix === "files:" ? "Files"
+            : prefix === "projects:" ? "Projects"
+            : prefix === "search:" ? "Code Search"
+            : prefix === "settings:" ? "Settings" : "Commands";
+          window.dispatchEvent(new CustomEvent("csg:open-command-palette", {
+            detail: { actionId: row.actionId, prefix: prefix, mode: modeName }
+          }));
+          result.delivered = true;
+        }
       } else if (target.indexOf("overlay:") === 0) {
         result.kind = "overlay";
         var overlayName = target.slice("overlay:".length);

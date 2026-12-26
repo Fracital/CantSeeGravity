@@ -2,7 +2,7 @@
 
 Viewport: 1829x983
 Pairs checked: 43
-Verdicts: identical=43, differing=0, missing=0
+Verdicts: identical=42, differing=1, missing=0
 
 ## Summary Table
 
@@ -22,7 +22,7 @@ Verdicts: identical=43, differing=0, missing=0
 | ctx-chat | @ctx-chat | 25 | 25 | 0 / 0 | 0 / 97 | 0 / 0 / 0 | 0 | identical |
 | ctx-editor | @ctx-editor | 11 | 11 | 0 / 0 | 0 / 77 | 0 / 0 / 0 | 0 | identical |
 | ctx-files | @ctx-files | 13 | 13 | 0 / 0 | 0 / 100 | 0 / 0 / 0 | 0 | identical |
-| dialogs | @ui-dialogs | 75 | 75 | 0 / 0 | 0 / 26 | 0 / 0 / 0 | 0 | identical |
+| dialogs | @ui-dialogs | 75 | 76 | 0 / 1 | 0 / 26 | 0 / 0 / 0 | 0 | differing |
 | editor | @ui-editor | 64 | 64 | 0 / 0 | 0 / 24 | 0 / 0 / 0 | 0.04 | identical |
 | footer | @ui-footer | 48 | 48 | 0 / 0 | 0 / 21 | 0 / 0 / 0 | 0.01 | identical |
 | grid | @ui-grid | 37 | 37 | 0 / 0 | 0 / 10 | 0 / 0 / 0 | 0 | identical |
@@ -53,4 +53,8 @@ Verdicts: identical=43, differing=0, missing=0
 | terminal | @ui-terminal | 57 | 57 | 0 / 0 | 0 / 16 | 0 / 0 / 0 | 0 | identical |
 
 ## Per-Pair Mismatch Details
+
+### dialogs (@ui-dialogs) - differing
+- JS-only nodes (1): csg-confirm-modal-host (web/ui/dialogs/dialogs_registry.js:717)
+- Worst geometry delta (75/75 nodes matched in live DOM): agy-overlay-root (src/uikit/dialogs/csg_uikit_dialogs.c:257) C=[0,0,1829,983] JS=[0,0,1829,983] max_delta=0px
 

@@ -686,6 +686,9 @@
         if (window.agyAccountBridge && typeof window.agyAccountBridge.getUsage === "function") {
           await window.agyAccountBridge.getUsage({ force: true });
         }
+        if (typeof window.csgFetchUsage === "function") {
+          try { await window.csgFetchUsage(true); } catch (_e) {}
+        }
         showStatus("Refreshed account and quota state.");
         renderAll();
       });
@@ -758,6 +761,12 @@
       signOutBtn.addEventListener("click", () => {
         const primary = getPrimaryAccount();
         if (primary) {
+          if (window.agyAccountBridge && typeof window.agyAccountBridge.signOut === "function") {
+            try { window.agyAccountBridge.signOut(primary.id); } catch (_e) {}
+          }
+          window.dispatchEvent(new CustomEvent("csg:account:signout", {
+            detail: { accountId: primary.id, email: primary.email }
+          }));
           showStatus("Sign out requested for primary account " + primary.email);
         }
       });

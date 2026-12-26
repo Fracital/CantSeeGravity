@@ -304,6 +304,26 @@ async function fetchActiveTurns(baseUrl, convId, limit = 120, timeoutMs = 1500, 
   }
 }
 
+const LIL_XAN_ID = "cc2d7e88-3b3b-467b-84ff-d5587c44944c";
+
+function isLilXanTab(p) {
+  if (!p) return false;
+  const rawId = String(p.conversation_id || p.id || "").trim().toLowerCase();
+  if (rawId === LIL_XAN_ID) return true;
+  return String(p.title || "").trim().toLowerCase() === "lil xan";
+}
+
+function sortPinnedWithLilXanFirst(pinned) {
+  if (!Array.isArray(pinned) || pinned.length <= 1) return Array.isArray(pinned) ? pinned : [];
+  const head = [];
+  const rest = [];
+  for (const p of pinned) {
+    if (isLilXanTab(p)) head.push(p);
+    else rest.push(p);
+  }
+  return head.length ? [...head, ...rest] : pinned;
+}
+
 export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0.1:3000", opts = {}) {
   if (!opts.authenticated) {
     return anonymousSsrState();
@@ -317,6 +337,45 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
     (activeConvId && /^[0-9a-f-]{8,64}$/i.test(activeConvId) ? activeConvId : "") ||
     lastConvCookie;
 
+  const snapUrl = `${baseUrl}/api/thread/snapshot?id=${encodeURIComponent(knownConvId)}&limit=60`;
+  const snap = await fetchJsonFast(snapUrl, 1500, fwdHeaders);
+  if (snap && snap.ok !== false && (Array.isArray(snap.pinned) || Array.isArray(snap.conversations) || Array.isArray(snap.turns))) {
+    const pinned = sortPinnedWithLilXanFirst(Array.isArray(snap.pinned) ? snap.pinned : []);
+    const projects = Array.isArray(snap.projects) ? snap.projects : [];
+    const conversations = Array.isArray(snap.conversations) ? snap.conversations : [];
+    const models = Array.isArray(snap.models) ? snap.models : [];
+    const resolvedConvId =
+      knownConvId ||
+      (snap.conversation_id && /^[0-9a-f-]{8,64}$/i.test(String(snap.conversation_id)) ? String(snap.conversation_id) : "") ||
+      (pinned[0]?.conversation_id || pinned[0]?.id || "");
+    let activeChat = {
+      turns: Array.isArray(snap.turns) ? snap.turns : [],
+      status: String(snap.status || (snap.is_running ? "running" : "idle")),
+      last_seq: Number(snap.last_seq || 0),
+      subagents_running: Number(snap.subagents_running ?? snap.subagents?.running ?? 0),
+      focus: String(snap.focus || snap.status_message || ""),
+    };
+    if (!knownConvId && resolvedConvId && activeChat.turns.length === 0) {
+      const fetched = await fetchActiveTurns(baseUrl, resolvedConvId, 60, 1500, fwdHeaders);
+      if (fetched && Array.isArray(fetched.turns) && fetched.turns.length > 0) {
+        activeChat = { ...activeChat, ...fetched };
+      }
+    }
+    const elapsedMs = Number((performance.now() - t0).toFixed(2));
+    return sanitizeSsrValue({
+      ssr: true,
+      authenticated: true,
+      fetched_ms: elapsedMs,
+      active_conversation_id: resolvedConvId,
+      activeConversationId: resolvedConvId,
+      pinned,
+      projects,
+      conversations,
+      models,
+      active_chat: activeChat,
+    });
+  }
+
   const [pinnedRes, projRes, convRes, modelsRes, parallelActiveRes] = await Promise.all([
     fetchJsonFast(`${baseUrl}/api/pinned`, 1200, fwdHeaders),
     fetchJsonFast(`${baseUrl}/api/projects`, 1200, fwdHeaders),
@@ -324,7 +383,7 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
     fetchJsonFast(`${baseUrl}/api/models`, 1200, fwdHeaders),
     knownConvId ? fetchActiveTurns(baseUrl, knownConvId, 120, 1500, fwdHeaders) : Promise.resolve(null),
   ]);
-  const pinned = Array.isArray(pinnedRes?.pinned) ? pinnedRes.pinned : [];
+  const pinned = sortPinnedWithLilXanFirst(Array.isArray(pinnedRes?.pinned) ? pinnedRes.pinned : []);
   const projects = Array.isArray(projRes?.projects) ? projRes.projects : [];
   const conversations = Array.isArray(convRes?.conversations) ? convRes.conversations : [];
   const models = Array.isArray(modelsRes?.models) ? modelsRes.models : [];
@@ -350,11 +409,12 @@ export async function fetchSsrState(activeConvId = "", baseUrl = "http://127.0.0
 
 export function renderPinnedTabsHtml(pinned, activeConvId = "") {
   if (!Array.isArray(pinned) || pinned.length === 0) return "";
+  const ordered = sortPinnedWithLilXanFirst(pinned);
   const closeSvg =
     '<svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.75 2.75l6.5 6.5M9.25 2.75l-6.5 6.5" /></svg>';
   const workingSvg =
     '<span class="agy-tab-status agy-tab-status--working" aria-label="Working"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5" opacity="0.25" /><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5" /></svg></span>';
-  return pinned
+  return ordered
     .map((p) => {
       const rawId = String(p.conversation_id || p.id || "").trim();
       const id = escapeHtml(rawId);
@@ -399,7 +459,14 @@ export function renderProjectsHtml(projects) {
 
 export function renderConversationsHtml(conversations, activeConvId = "") {
   if (!Array.isArray(conversations) || conversations.length === 0) return "";
-  return conversations
+  const nonProject = conversations.filter((c) => {
+    if (!c || c.pinned === true) return false;
+    const proj = String(c.project || "").trim();
+    const ws = String(c.workspace || "").trim();
+    return !proj && !ws;
+  });
+  if (nonProject.length === 0) return "";
+  return nonProject
     .map((c) => {
       const id = escapeHtml(c.id || "");
       const title = escapeHtml(c.title || c.id || "Conversation");
