@@ -812,3 +812,15 @@ body[data-aux-open="true"] .chrome-aux-panel {
     display: none;
   }
 }
+
+@media (max-width: 768px) {
+  .agy-shell,
+  .chrome-titlebar-wrap {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .agy-button-icon-lg {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

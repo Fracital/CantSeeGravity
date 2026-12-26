@@ -182,18 +182,32 @@ static void test_mobile_lifecycle_nav_and_budget(void) {
     size_t rn = csg_mesh_encode_frame(&rh, NULL, resp_wire, sizeof(resp_wire));
     CHECK(csg_mobile_on_webrtc_message(&g_app, resp_wire, rn));
 
-    /* Conversations, cards, comments, and JSON UI snapshot */
-    CHECK(csg_mobile_upsert_conversation(&g_app, "conv-42", "Port mobile", "/home/dev/src/cantseegravity", "gemini-2.5-pro", 1700000001000ull, false));
+    /* Conversations, cards, comments, safe area, back-nav, and escaped JSON snapshot */
+    CHECK(csg_mobile_set_safe_area(&g_app, 44.0f, 0.0f, 34.0f, 0.0f));
+    CHECK(g_app.safe_area.top == 44.0f && g_app.safe_area.bottom == 34.0f);
+    CHECK(csg_mobile_upsert_conversation(&g_app, "conv-42", "Port \"mobile\"\n<script>", "/home/dev/src/cantseegravity", "gemini-2.5-pro", 1700000001000ull, false));
     uint32_t cid = csg_mobile_add_card(&g_app, "conv-42", "APPROVAL", "Run make test", "Execute C11 unit tests");
     CHECK(cid == 1u);
     CHECK(csg_mobile_dispatch_ui_action(&g_app, "card.approve", "1"));
     CHECK(csg_mobile_add_comment(&g_app, "src/mobile/csg_mobile.c", "Check safe-area inset", true) == 1u);
 
-    char snap[1024];
+    char snap[4096];
     size_t sn = csg_mobile_snapshot_json(&g_app, snap, sizeof(snap));
     CHECK(sn > 0u);
     CHECK(strstr(snap, "\"package\":\"com.google.android.apps.antigravity\"") != NULL);
     CHECK(strstr(snap, "\"channelBound\":true") != NULL);
+    CHECK(strstr(snap, "\"conversations\":[{") != NULL);
+    CHECK(strstr(snap, "\"pinned\":[{") != NULL);
+    CHECK(strstr(snap, "\"projects\":[\"/home/dev/src/cantseegravity\"]") != NULL);
+    CHECK(strstr(snap, "Port \\\"mobile\\\"\\n\\u003cscript\\u003e") != NULL);
+    CHECK(strstr(snap, "<script>") == NULL);
+
+    /* Back-navigation pops down to Home then returns false at root */
+    while (g_app.nav_depth > 1u) {
+        CHECK(csg_mobile_handle_back(&g_app));
+    }
+    CHECK(csg_mobile_current_dest(&g_app) == CSG_DEST_HOME);
+    CHECK(!csg_mobile_handle_back(&g_app));
 
     /* Background lifecycle: 1000 idle ticks must emit 0 frames and 0 allocs */
     csg_input_event_t bg = {0};

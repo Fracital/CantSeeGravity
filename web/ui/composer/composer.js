@@ -58,6 +58,12 @@ function createWasiStubs() {
   };
 }
 
+function revokeBlobUrl(url) {
+  if (typeof url === "string" && url.startsWith("blob:") && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+    try { URL.revokeObjectURL(url); } catch {}
+  }
+}
+
 export class CsgComposerController {
   constructor(rootEl, opts = {}) {
     this.rootEl = rootEl || document.getElementById("csg-composer-root");
@@ -677,6 +683,23 @@ export class CsgComposerController {
     return this.addAttachment(isImg ? "image" : "file", file.name || "pasted-image.png", previewUrl);
   }
 
+  removeAttachment(id) {
+    const target = this.attachments.find((x) => x.id === id);
+    if (target) revokeBlobUrl(target.previewUrl);
+    this.attachments = this.attachments.filter((x) => x.id !== id);
+    this._renderAttachments();
+    this._syncInputState();
+  }
+
+  clearAttachments() {
+    for (const att of this.attachments) {
+      revokeBlobUrl(att.previewUrl);
+    }
+    this.attachments = [];
+    this._renderAttachments();
+    this._syncInputState();
+  }
+
   _renderAttachments() {
     if (!this.attachmentsEl) return;
     this.attachmentsEl.textContent = "";
@@ -704,9 +727,7 @@ export class CsgComposerController {
       rm.setAttribute("aria-label", `Remove ${att.name}`);
       rm.textContent = "\u00d7";
       rm.addEventListener("click", () => {
-        this.attachments = this.attachments.filter((x) => x.id !== att.id);
-        this._renderAttachments();
-        this._syncInputState();
+        this.removeAttachment(att.id);
       });
       chip.append(label, rm);
       this.attachmentsEl.appendChild(chip);
@@ -789,9 +810,7 @@ export class CsgComposerController {
       permissionMode
     };
     if (this.inputEl) this.inputEl.textContent = "";
-    this.attachments = [];
-    this._renderAttachments();
-    this._syncInputState();
+    this.clearAttachments();
     if (this.onSubmit) this.onSubmit(payload);
   }
 }
@@ -1047,21 +1066,24 @@ export class CsgComposerPalette {
     window.dispatchEvent(new CustomEvent("csg:composer:stop"));
   }
 
-  async uploadAttachment(file, conversationId = "") {
-    if (!file) return null;
-    const isImg = Boolean(file.type && file.type.startsWith("image/"));
-    const previewUrl = isImg && typeof URL !== "undefined" && typeof URL.createObjectURL === "function"
-      ? URL.createObjectURL(file)
-      : "";
-    const entry = {
-      id: `att-${Date.now()}-${this.attachments.length}`,
-      name: file.name || "attachment",
-      mime: file.type || "application/octet-stream",
-      previewUrl,
-      url: "",
-      path: ""
-    };
-    this.attachments.push(entry);
+  removeAttachment(id) {
+    const target = this.attachments.find((x) => x.id === id);
+    if (target) revokeBlobUrl(target.previewUrl);
+    this.attachments = this.attachments.filter((x) => x.id !== id);
+    window.dispatchEvent(new CustomEvent("csg:composer:attachments-changed", { detail: { attachments: this.attachments.slice() } }));
+  }
+
+  clearAttachments() {
+    for (const att of this.attachments) {
+      revokeBlobUrl(att.previewUrl);
+    }
+    this.attachments = [];
+    window.dispatchEvent(new CustomEvent("csg:composer:attachments-changed", { detail: { attachments: [] } }));
+  }
+
+  async _performAttachmentUpload(entry, file, conversationId = "") {
+    entry.status = "uploading";
+    entry.error = "";
     window.dispatchEvent(new CustomEvent("csg:composer:attachments-changed", { detail: { attachments: this.attachments.slice() } }));
     try {
       const buf = await file.arrayBuffer();
@@ -1079,13 +1101,68 @@ export class CsgComposerPalette {
           data_base64: btoa(bin)
         })
       });
-      if (res.ok) {
-        const data = await res.json().catch(() => ({}));
-        if (data.url) entry.url = data.url;
-        if (data.path) entry.path = data.path;
+      if (!res.ok) {
+        entry.status = "error";
+        entry.error = `HTTP ${res.status}`;
+        this._onRetry = () => { this.retryAttachmentUpload(entry.id).catch(() => {}); };
+        this.showError({
+          title: `Failed to upload ${entry.name}`,
+          message: entry.error,
+          showRetry: true,
+          showReconnect: res.status >= 500
+        });
+        window.dispatchEvent(new CustomEvent("csg:composer:attachments-changed", { detail: { attachments: this.attachments.slice() } }));
+        return entry;
       }
-    } catch {}
-    return entry;
+      const data = await res.json().catch(() => ({}));
+      if (data.url) entry.url = data.url;
+      if (data.path) entry.path = data.path;
+      entry.status = "uploaded";
+      entry.error = "";
+      this.dismissError();
+      window.dispatchEvent(new CustomEvent("csg:composer:attachments-changed", { detail: { attachments: this.attachments.slice() } }));
+      return entry;
+    } catch (err) {
+      entry.status = "error";
+      entry.error = err?.message || "Upload failed";
+      this._onRetry = () => { this.retryAttachmentUpload(entry.id).catch(() => {}); };
+      this.showError({
+        title: `Failed to upload ${entry.name}`,
+        message: entry.error,
+        showRetry: true,
+        showReconnect: true
+      });
+      window.dispatchEvent(new CustomEvent("csg:composer:attachments-changed", { detail: { attachments: this.attachments.slice() } }));
+      return entry;
+    }
+  }
+
+  async retryAttachmentUpload(id) {
+    const entry = this.attachments.find((x) => x.id === id);
+    if (!entry || !entry._file) return null;
+    return this._performAttachmentUpload(entry, entry._file, entry._conversationId || "");
+  }
+
+  async uploadAttachment(file, conversationId = "") {
+    if (!file) return null;
+    const isImg = Boolean(file.type && file.type.startsWith("image/"));
+    const previewUrl = isImg && typeof URL !== "undefined" && typeof URL.createObjectURL === "function"
+      ? URL.createObjectURL(file)
+      : "";
+    const entry = {
+      id: `att-${Date.now()}-${this.attachments.length}`,
+      name: file.name || "attachment",
+      mime: file.type || "application/octet-stream",
+      previewUrl,
+      url: "",
+      path: "",
+      status: "uploading",
+      error: "",
+      _file: file,
+      _conversationId: conversationId
+    };
+    this.attachments.push(entry);
+    return this._performAttachmentUpload(entry, file, conversationId);
   }
 
   _getText() {
@@ -1392,6 +1469,7 @@ export class CsgComposerPalette {
         return { ok: false, status: res.status };
       }
       this.dismissError();
+      this.clearAttachments();
       const payload = await res.json().catch(() => ({ ok: true }));
       if (this._onSend) this._onSend({ text: trimmed, targets, payload });
       return { ok: true, payload };
@@ -2872,6 +2950,37 @@ export class CsgChatBarSwitchersController {
       ev.stopPropagation();
       ev.stopImmediatePropagation();
       this.toggleVoiceMic(micBtn);
+      return;
+    }
+
+    const hatCloseBtn = target.closest(this._sel("holiday-hat-close-button"));
+    if (hatCloseBtn) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      ev.stopImmediatePropagation();
+      const card = hatCloseBtn.closest(`${this._sel("holiday-hat-card")}, #csg-composer-seasonal-hat`) || hatCloseBtn.parentElement;
+      if (card) {
+        card.hidden = true;
+        card.dataset.dismissed = "true";
+      }
+      try {
+        if (window.localStorage) window.localStorage.setItem("csg.holiday.hat.dismissed", "1");
+      } catch {}
+      window.dispatchEvent(new CustomEvent("csg:holiday-hat-dismissed"));
+      return;
+    }
+
+    const hatCelebrateBtn = target.closest(this._sel("holiday-hat-celebrate-button"));
+    if (hatCelebrateBtn) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      ev.stopImmediatePropagation();
+      const card = hatCelebrateBtn.closest(`${this._sel("holiday-hat-card")}, #csg-composer-seasonal-hat`) || hatCelebrateBtn.parentElement;
+      if (card) card.dataset.celebrated = "true";
+      if (window.__csgComposer?.wasm && typeof window.__csgComposer.wasm.csg_composer_snow_puff === "function") {
+        try { window.__csgComposer.wasm.csg_composer_snow_puff(28, 0.25); } catch {}
+      }
+      window.dispatchEvent(new CustomEvent("csg:holiday-hat-celebrate"));
       return;
     }
 

@@ -1111,3 +1111,66 @@ html, body {
 .agy-toast.is-visible {
   opacity: 1;
 }
+
+/* Responsive mobile layout (<= 768px): collapse fixed 256px sidebar & 4-col rows to single column */
+@media (max-width: 768px) {
+  .agy-shell {
+    flex-direction: column;
+    width: 100%;
+    height: auto;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  .agy-sidebar {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .agy-main-frame {
+    padding: 12px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .agy-sidecars-view,
+  .agy-content-wrap {
+    width: 100%;
+    max-width: 100%;
+    padding-left: 12px;
+    padding-right: 12px;
+    box-sizing: border-box;
+  }
+
+  .agy-header-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .agy-group-header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .agy-group-header > :nth-child(n + 2) {
+    display: none;
+  }
+
+  .agy-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 10px 12px;
+    height: auto;
+  }
+
+  .agy-row-actions,
+  .agy-header-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}

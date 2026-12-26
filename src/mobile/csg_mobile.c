@@ -141,6 +141,23 @@ csg_mobile_dest_t csg_mobile_current_dest(const csg_mobile_app_t *app) {
     return app->nav_stack[app->nav_depth - 1u].dest;
 }
 
+bool csg_mobile_set_safe_area(csg_mobile_app_t *app, float top, float right, float bottom, float left) {
+    if (!app) return false;
+    csg_input_event_t ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.kind = CSG_INPUT_SAFE_AREA;
+    ev.safe_area.top = top;
+    ev.safe_area.right = right;
+    ev.safe_area.bottom = bottom;
+    ev.safe_area.left = left;
+    return csg_mobile_on_input(app, &ev);
+}
+
+bool csg_mobile_handle_back(csg_mobile_app_t *app) {
+    if (!app || app->nav_depth <= 1u) return false;
+    return csg_mobile_pop_dest(app);
+}
+
 bool csg_mobile_on_input(csg_mobile_app_t *app, const csg_input_event_t *ev) {
     if (!app || !ev) return false;
     if (ev->kind == CSG_INPUT_SAFE_AREA) {
@@ -373,6 +390,48 @@ uint32_t csg_mobile_add_comment(
     return cm->id;
 }
 
+static size_t json_append_raw(char *buf, size_t cap, size_t pos, const char *s) {
+    if (!buf || cap == 0u || pos >= cap - 1u || !s) return pos;
+    while (*s && pos < cap - 1u) {
+        buf[pos++] = *s++;
+    }
+    buf[pos] = '\0';
+    return pos;
+}
+
+static size_t json_append_escaped(char *buf, size_t cap, size_t pos, const char *s) {
+    if (!buf || cap == 0u || pos >= cap - 1u) return pos;
+    if (!s) return pos;
+    for (const unsigned char *p = (const unsigned char *)s; *p && pos < cap - 1u; ++p) {
+        unsigned char c = *p;
+        if (c == '"' || c == '\\') {
+            if (pos + 2u >= cap) break;
+            buf[pos++] = '\\';
+            buf[pos++] = (char)c;
+        } else if (c == '\n') {
+            if (pos + 2u >= cap) break;
+            buf[pos++] = '\\';
+            buf[pos++] = 'n';
+        } else if (c == '\r') {
+            if (pos + 2u >= cap) break;
+            buf[pos++] = '\\';
+            buf[pos++] = 'r';
+        } else if (c == '\t') {
+            if (pos + 2u >= cap) break;
+            buf[pos++] = '\\';
+            buf[pos++] = 't';
+        } else if (c < 0x20u || c == '<' || c == '>') {
+            if (pos + 6u >= cap) break;
+            int w = snprintf(buf + pos, cap - pos, "\\u%04x", (unsigned int)c);
+            if (w > 0) pos += (size_t)w;
+        } else {
+            buf[pos++] = (char)c;
+        }
+    }
+    buf[pos] = '\0';
+    return pos;
+}
+
 size_t csg_mobile_snapshot_json(const csg_mobile_app_t *app, char *out_buf, size_t out_cap) {
     if (!app || !out_buf || out_cap == 0u) return 0u;
     csg_mobile_dest_t cur = csg_mobile_current_dest(app);
@@ -381,20 +440,32 @@ size_t csg_mobile_snapshot_json(const csg_mobile_app_t *app, char *out_buf, size
     for (uint32_t i = 0u; i < app->card_count; ++i) {
         if (app->cards[i].status == CSG_CARD_PENDING) pending_cards++;
     }
+
+    size_t pos = 0u;
     int n = snprintf(
         out_buf,
         out_cap,
         "{\"package\":\"%s\",\"versionCode\":%u,\"versionName\":\"%s\","
-        "\"dest\":\"%s\",\"target\":\"%s\",\"navDepth\":%u,"
-        "\"meshState\":\"%s\",\"channelBound\":%s,"
-        "\"conversations\":%u,\"pendingCards\":%u,\"comments\":%u,"
-        "\"safeArea\":{\"top\":%.1f,\"right\":%.1f,\"bottom\":%.1f,\"left\":%.1f},"
-        "\"arenaUsed\":%zu,\"arenaCap\":%zu}",
+        "\"dest\":\"%s\",\"target\":\"",
         CSG_MOBILE_PACKAGE_NAME,
         CSG_MOBILE_VERSION_CODE,
         CSG_MOBILE_VERSION_NAME,
-        csg_mobile_dest_name(cur),
-        target,
+        csg_mobile_dest_name(cur)
+    );
+    if (n < 0 || (size_t)n >= out_cap) {
+        out_buf[0] = '\0';
+        return 0u;
+    }
+    pos = (size_t)n;
+    pos = json_append_escaped(out_buf, out_cap, pos, target);
+
+    n = snprintf(
+        out_buf + pos,
+        out_cap - pos,
+        "\",\"navDepth\":%u,\"meshState\":\"%s\",\"channelBound\":%s,"
+        "\"conversationCount\":%u,\"pendingCards\":%u,\"comments\":%u,"
+        "\"safeArea\":{\"top\":%.1f,\"right\":%.1f,\"bottom\":%.1f,\"left\":%.1f},"
+        "\"arenaUsed\":%zu,\"arenaCap\":%zu,\"conversations\":[",
         app->nav_depth,
         mesh_state_name(app->mesh_state),
         app->channel_bound ? "true" : "false",
@@ -408,11 +479,61 @@ size_t csg_mobile_snapshot_json(const csg_mobile_app_t *app, char *out_buf, size
         app->ide.arena.offset,
         app->ide.arena.capacity
     );
-    if (n < 0) {
-        out_buf[0] = '\0';
-        return 0u;
+    if (n < 0 || (size_t)n >= out_cap - pos) {
+        out_buf[out_cap - 1u] = '\0';
+        return out_cap - 1u;
     }
-    return ((size_t)n >= out_cap) ? (out_cap - 1u) : (size_t)n;
+    pos += (size_t)n;
+
+    for (uint32_t i = 0u; i < app->conversation_count; ++i) {
+        const csg_mobile_conversation_t *c = &app->conversations[i];
+        if (i > 0u) pos = json_append_raw(out_buf, out_cap, pos, ",");
+        pos = json_append_raw(out_buf, out_cap, pos, "{\"id\":\"");
+        pos = json_append_escaped(out_buf, out_cap, pos, c->id);
+        pos = json_append_raw(out_buf, out_cap, pos, "\",\"title\":\"");
+        pos = json_append_escaped(out_buf, out_cap, pos, c->title);
+        pos = json_append_raw(out_buf, out_cap, pos, "\",\"workspace\":\"");
+        pos = json_append_escaped(out_buf, out_cap, pos, c->workspace);
+        pos = json_append_raw(out_buf, out_cap, pos, "\",\"model\":\"");
+        pos = json_append_escaped(out_buf, out_cap, pos, c->model);
+        pos = json_append_raw(out_buf, out_cap, pos, "\",\"asleep\":");
+        pos = json_append_raw(out_buf, out_cap, pos, c->cloud_asleep ? "true}" : "false}");
+    }
+
+    pos = json_append_raw(out_buf, out_cap, pos, "],\"pinned\":[");
+    uint32_t pinned_emitted = 0u;
+    for (uint32_t i = 0u; i < app->conversation_count; ++i) {
+        const csg_mobile_conversation_t *c = &app->conversations[i];
+        if (!c->active) continue;
+        if (pinned_emitted++ > 0u) pos = json_append_raw(out_buf, out_cap, pos, ",");
+        pos = json_append_raw(out_buf, out_cap, pos, "{\"id\":\"");
+        pos = json_append_escaped(out_buf, out_cap, pos, c->id);
+        pos = json_append_raw(out_buf, out_cap, pos, "\",\"title\":\"");
+        pos = json_append_escaped(out_buf, out_cap, pos, c->title);
+        pos = json_append_raw(out_buf, out_cap, pos, "\"}");
+    }
+
+    pos = json_append_raw(out_buf, out_cap, pos, "],\"projects\":[");
+    uint32_t proj_emitted = 0u;
+    for (uint32_t i = 0u; i < app->conversation_count; ++i) {
+        const char *ws = app->conversations[i].workspace;
+        if (!ws[0]) continue;
+        bool dup = false;
+        for (uint32_t j = 0u; j < i; ++j) {
+            if (strcmp(app->conversations[j].workspace, ws) == 0) {
+                dup = true;
+                break;
+            }
+        }
+        if (dup) continue;
+        if (proj_emitted++ > 0u) pos = json_append_raw(out_buf, out_cap, pos, ",");
+        pos = json_append_raw(out_buf, out_cap, pos, "\"");
+        pos = json_append_escaped(out_buf, out_cap, pos, ws);
+        pos = json_append_raw(out_buf, out_cap, pos, "\"");
+    }
+
+    pos = json_append_raw(out_buf, out_cap, pos, "]}");
+    return pos;
 }
 
 bool csg_mobile_dispatch_ui_action(csg_mobile_app_t *app, const char *action, const char *arg) {

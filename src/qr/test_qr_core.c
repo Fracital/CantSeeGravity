@@ -63,7 +63,34 @@ int main(int argc, char **argv) {
 		assert(dec_len == strlen(short_msg) && memcmp(dec_buf, short_msg, dec_len) == 0);
 	}
 
-	printf("PASS test_qr_core ver=%u size=%ux%u mask=%u ecc=H plain_svg=%zuB mark_hole=%ux%u mark_svg=%zuB rs_roundtrip=ok allocs=0\n",
+	/* 4. Regression: V7..V13 center brand hole must NEVER overwrite central 5x5 alignment pattern */
+	{
+		static const size_t k_v7_to_v13_lens[7] = { 64u, 80u, 96u, 112u, 130u, 150u, 170u };
+		uint8_t buf[200];
+		for (size_t i = 0u; i < sizeof(buf); i++) buf[i] = (uint8_t)('a' + (i % 26u));
+		for (size_t k = 0u; k < 7u; k++) {
+			static csg_qr_matrix_t q_plain;
+			static csg_qr_matrix_t q_hole;
+			assert(csg_qr_core_encode(buf, k_v7_to_v13_lens[k], CSG_QR_ECC_H, false, &q_plain));
+			assert(csg_qr_core_encode(buf, k_v7_to_v13_lens[k], CSG_QR_ECC_H, true, &q_hole));
+			assert(q_hole.version == (uint8_t)(7u + k));
+			assert(q_hole.has_center_hole);
+			uint8_t mid = (uint8_t)(q_hole.size / 2u);
+			for (int dy = -2; dy <= 2; dy++) {
+				for (int dx = -2; dx <= 2; dx++) {
+					uint8_t px = (uint8_t)((int)mid + dx);
+					uint8_t py = (uint8_t)((int)mid + dy);
+					bool want_dark = (dx == -2 || dx == 2 || dy == -2 || dy == 2 || (dx == 0 && dy == 0));
+					assert(csg_qr_core_get(&q_plain, px, py) == want_dark);
+					assert(csg_qr_core_get(&q_hole, px, py) == want_dark);
+				}
+			}
+			assert(csg_qr_core_decode(&q_hole, dec_buf, sizeof(dec_buf), &dec_len));
+			assert(dec_len == k_v7_to_v13_lens[k] && memcmp(dec_buf, buf, dec_len) == 0);
+		}
+	}
+
+	printf("PASS test_qr_core ver=%u size=%ux%u mask=%u ecc=H plain_svg=%zuB mark_hole=%ux%u mark_svg=%zuB rs_roundtrip=ok v7_v13_align=ok allocs=0\n",
 	       (unsigned)qr_mark.version, (unsigned)qr_mark.size, (unsigned)qr_mark.size,
 	       (unsigned)qr_mark.mask, svg_plain_len,
 	       (unsigned)qr_mark.hole_size, (unsigned)qr_mark.hole_size, svg_mark_len);

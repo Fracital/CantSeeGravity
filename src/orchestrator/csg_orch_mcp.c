@@ -21,6 +21,80 @@ static void mcp_copy_str(char *dst, size_t cap, const char *src) {
 	dst[n] = '\0';
 }
 
+static size_t mcp_json_escape_str(const char *src, char *dst, size_t cap) {
+	if (!dst || cap == 0u) return 0u;
+	if (!src) { dst[0] = '\0'; return 0u; }
+	size_t w = 0u;
+	for (const unsigned char *p = (const unsigned char *)src; *p && w + 7u < cap; p++) {
+		unsigned char c = *p;
+		if (c == '"' || c == '\\') {
+			dst[w++] = '\\';
+			dst[w++] = (char)c;
+		} else if (c == '\b') {
+			dst[w++] = '\\';
+			dst[w++] = 'b';
+		} else if (c == '\f') {
+			dst[w++] = '\\';
+			dst[w++] = 'f';
+		} else if (c == '\n') {
+			dst[w++] = '\\';
+			dst[w++] = 'n';
+		} else if (c == '\r') {
+			dst[w++] = '\\';
+			dst[w++] = 'r';
+		} else if (c == '\t') {
+			dst[w++] = '\\';
+			dst[w++] = 't';
+		} else if (c < 0x20u) {
+			w += (size_t)snprintf(dst + w, cap - w, "\\u%04x", (unsigned)c);
+		} else {
+			dst[w++] = (char)c;
+		}
+	}
+	dst[w] = '\0';
+	return w;
+}
+
+static bool mcp_sanitize_json_object(const char *src, char *dst, size_t cap) {
+	if (!dst || cap < 3u) return false;
+	if (!src || src[0] == '\0') {
+		dst[0] = '{';
+		dst[1] = '}';
+		dst[2] = '\0';
+		return true;
+	}
+	/* Reject raw newlines/control chars that could inject extra JSON-RPC stdio frames */
+	const char *p = src;
+	while (*p == ' ' || *p == '\t') p++;
+	if (*p != '{') return false;
+	size_t w = 0u;
+	bool in_str = false;
+	for (; *p && w + 1u < cap; p++) {
+		unsigned char c = (unsigned char)*p;
+		if (c == '\r' || c == '\n') {
+			if (in_str) return false;
+			dst[w++] = ' ';
+			continue;
+		}
+		if (c < 0x20u && c != '\t') return false;
+		if (in_str) {
+			if (c == '\\' && p[1]) {
+				if (w + 2u >= cap) return false;
+				dst[w++] = *p++;
+				dst[w++] = *p;
+				continue;
+			}
+			if (c == '"') in_str = false;
+		} else if (c == '"') {
+			in_str = true;
+		}
+		dst[w++] = (char)c;
+	}
+	if (*p != '\0' || in_str) return false;
+	dst[w] = '\0';
+	return true;
+}
+
 static bool write_all(int fd, const char *buf, size_t len) {
 	size_t off = 0u;
 	while (off < len) {
@@ -251,15 +325,21 @@ bool csg_mcp_client_call_tool(
 	size_t raw_json_cap
 ) {
 	if (!m || !m->connected || !tool_name || tool_name[0] == '\0') return false;
-	const char *args = (arguments_json && arguments_json[0] != '\0') ? arguments_json : "{}";
+	char etool[256];
+	mcp_json_escape_str(tool_name, etool, sizeof(etool));
+	char safe_args[768];
+	if (!mcp_sanitize_json_object(arguments_json, safe_args, sizeof(safe_args))) {
+		m->calls_failed++;
+		return false;
+	}
 
-	char req[1024];
+	char req[1280];
 	uint32_t id = m->next_id++;
 	int len = snprintf(
 		req, sizeof(req),
 		"{\"jsonrpc\":\"2.0\",\"id\":%u,\"method\":\"tools/call\","
 		"\"params\":{\"name\":\"%s\",\"arguments\":%s}}\n",
-		id, tool_name, args
+		id, etool, safe_args
 	);
 	if (len <= 0 || (size_t)len >= sizeof(req)) {
 		m->calls_failed++;

@@ -86,8 +86,15 @@ bool csg_boot_load_snapshot_sync(
         path = resolved;
     }
 
-    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
     if (fd < 0) {
+        memcpy(out_json, k_empty_snapshot, sizeof(k_empty_snapshot));
+        if (out_len) *out_len = sizeof(k_empty_snapshot) - 1u;
+        return false;
+    }
+    struct stat st;
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+        close(fd);
         memcpy(out_json, k_empty_snapshot, sizeof(k_empty_snapshot));
         if (out_len) *out_len = sizeof(k_empty_snapshot) - 1u;
         return false;
@@ -347,11 +354,18 @@ bool csg_boot_save_snapshot_atomic(
     }
     if (!mkdir_p_parent(path)) return false;
 
+    /* Reject symlink destination before atomic rename to eliminate symlink TOCTOU. */
+    struct stat dst_st;
+    if (lstat(path, &dst_st) == 0 && S_ISLNK(dst_st.st_mode)) {
+        return false;
+    }
+
     char tmp_path[CSG_BOOT_PATH_MAX];
     int tn = snprintf(tmp_path, sizeof(tmp_path), "%s.tmp.%ld", path, (long)getpid());
     if (tn <= 0 || (size_t)tn >= sizeof(tmp_path)) return false;
 
-    int fd = open(tmp_path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+    (void)unlink(tmp_path);
+    int fd = open(tmp_path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
     if (fd < 0) return false;
     if (fchmod(fd, 0600) != 0) {
         close(fd);
@@ -379,7 +393,6 @@ bool csg_boot_save_snapshot_atomic(
         unlink(tmp_path);
         return false;
     }
-    (void)chmod(path, 0600);
     return true;
 }
 

@@ -39,7 +39,8 @@ typedef enum {
 	CSG_FLAG_ORDERED         = 0x02,
 	CSG_FLAG_FRAGMENT        = 0x04,
 	CSG_FLAG_RETRANSMIT      = 0x08,
-	CSG_FLAG_SESSION_MIGRATE = 0x10
+	CSG_FLAG_SESSION_MIGRATE = 0x10,
+	CSG_FLAG_ORDERED_SEQ     = 0x20  /* 2-byte per-channel ordered seq prefix present */
 } csg_pkt_flags_t;
 
 typedef enum {

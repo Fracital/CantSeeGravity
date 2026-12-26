@@ -320,11 +320,65 @@ static void test_real_account_store_and_oauth_dispatch(void) {
 	CHECK(strcmp(gd->tab_label, "Google Drive") == 0);
 }
 
+static void test_usage_schema_sync(void) {
+	csg_account_store_t store;
+	csg_accounts_init(&store);
+	int idx = -1;
+	CHECK(csg_accounts_add(&store, "acct-u1", "tickletickets@outlook.com", "Darcy Reed",
+	                       "primary", "google", CSG_ROLE_PRIMARY, &idx));
+	const int64_t now = 1798237520;
+	csg_account_seed_default_models(&store.accounts[idx], now + 16480);
+
+	/* 1. Render emits both live /api/usage quotas[] and legacy primary.models[] */
+	char jbuf[8192];
+	size_t jlen = csg_usage_render_json(&store, now, jbuf, sizeof(jbuf));
+	CHECK(jlen > 200u);
+	CHECK(strstr(jbuf, "\"ok\":true") != NULL);
+	CHECK(strstr(jbuf, "\"quotas\":[") != NULL);
+	CHECK(strstr(jbuf, "\"remaining_pct\":") != NULL);
+	CHECK(strstr(jbuf, "\"reset_in_seconds\":") != NULL);
+	CHECK(strstr(jbuf, "\"primary\":{") != NULL);
+	CHECK(strstr(jbuf, "\"models\":[") != NULL);
+	CHECK(strstr(jbuf, "\"rotationPool\":{") != NULL);
+
+	/* 2. Parse live /api/usage quotas[] payload (zero heap alloc) */
+	const char *live_payload =
+		"{\"ok\":true,\"account\":\"tickletickets@outlook.com\",\"plan\":\"Ultra\","
+		"\"reset_in_seconds\":16480,\"quotas\":["
+		"{\"id\":\"gemini-neon\",\"label\":\"Gemini Neon\",\"remaining_pct\":100,\"used_pct\":0,\"reset_in_seconds\":16480},"
+		"{\"id\":\"claude-sonnet\",\"label\":\"Claude Sonnet\",\"remaining_pct\":94,\"used_pct\":6,\"reset_in_seconds\":16480}"
+		"]}";
+	csg_account_store_t parsed_live;
+	csg_accounts_init(&parsed_live);
+	size_t n_live = csg_usage_parse_json(live_payload, &parsed_live, now);
+	CHECK(n_live == 2u);
+	const csg_account_t *lp = csg_accounts_select_for_ide(&parsed_live);
+	CHECK(lp != NULL && strcmp(lp->plan_tier, "Ultra") == 0);
+	const csg_model_quota_t *lq_cl = csg_account_find_quota((csg_account_t *)lp, "claude-sonnet");
+	CHECK(lq_cl != NULL && lq_cl->remaining_pct > 93.5 && lq_cl->remaining_pct < 94.5);
+	CHECK(lq_cl->reset_epoch_sec == now + 16480);
+
+	/* 3. Parse legacy primary.models[] payload */
+	const char *legacy_payload =
+		"{\"primary\":{\"email\":\"tickletickets@outlook.com\",\"planTier\":\"Google AI Ultra\","
+		"\"models\":[{\"modelId\":\"gemini-helium\",\"displayName\":\"Gemini Helium\",\"remainingPct\":82.5,\"used\":7,\"limit\":40}]}}";
+	csg_account_store_t parsed_leg;
+	csg_accounts_init(&parsed_leg);
+	size_t n_leg = csg_usage_parse_json(legacy_payload, &parsed_leg, now);
+	CHECK(n_leg == 1u);
+	const csg_account_t *lgp = csg_accounts_select_for_ide(&parsed_leg);
+	CHECK(lgp != NULL && strcmp(lgp->plan_tier, "Google AI Ultra") == 0);
+	const csg_model_quota_t *lgq = csg_account_find_quota((csg_account_t *)lgp, "gemini-helium");
+	CHECK(lgq != NULL && lgq->remaining_pct > 82.0 && lgq->remaining_pct < 83.0);
+	CHECK(lgq->used_requests == 7u && lgq->limit_requests == 40u);
+}
+
 int main(void) {
 	test_surface_geometry_and_tokens();
 	test_vdom_mount_zero_alloc();
 	test_real_account_store_and_oauth_dispatch();
-	printf("PASS test_uikit_accounts nodes=%zu tokens=%zu events=%zu providers=8 rpcs=%u cookie_stages=%u\n",
+	test_usage_schema_sync();
+	printf("PASS test_uikit_accounts nodes=%zu tokens=%zu events=%zu providers=8 rpcs=%u cookie_stages=%u usage_schema=quotas+models\n",
 	       csg_uikit_accounts_surface()->node_count,
 	       csg_uikit_accounts_surface()->token_count,
 	       csg_uikit_accounts_surface()->event_count,

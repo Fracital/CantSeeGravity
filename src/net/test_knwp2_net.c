@@ -108,7 +108,57 @@ static void test_transport_csprng_and_mixed_channels(void) {
     assert(got_ordered == k_ordered);
     assert(got_other > 0);
 
-    printf("[PASS] transport_csprng_and_mixed_channels (ordered=%d/%d, mixed_other=%d)\n",
+    /* 3. Verify initial ordered packet reordering: drop packet 1 (seq 1) so packet 2
+     * arrives first, then retransmit packet 1 and confirm strict 1-before-2 delivery. */
+    csg_mem_pipe_t pipe3;
+    csg_mem_endpoint_t ep_c3, ep_s3;
+    csg_socket_t sock_c3, sock_s3;
+    csg_transport_t c3, s3;
+    csg_transport_pair_single_process(&c3, &s3, &sock_c3, &sock_s3, &ep_c3, &ep_s3, &pipe3);
+    now = 9000;
+    csg_set_mock_clock_ms(now);
+    assert(csg_transport_connect(&c3, &pipe3.addr_b) == CSG_OK);
+    for (int i = 0; i < 4; i++) {
+        csg_transport_poll(&s3, now);
+        csg_transport_poll(&c3, now);
+    }
+    assert(c3.state == CSG_STATE_CONNECTED && s3.state == CSG_STATE_CONNECTED);
+
+    /* Drop the very first ordered packet (drop_every_n=1 for pkt 1 only), let pkt 2 arrive first. */
+    pipe3.a_to_b.drop_every_n = 1;
+    assert(csg_transport_send(&c3, CSG_CHAN_RELIABLE_ORDERED, (const uint8_t *)"ord-first", 9) == CSG_OK);
+    pipe3.a_to_b.drop_every_n = 0;
+    assert(csg_transport_send(&c3, CSG_CHAN_RELIABLE_ORDERED, (const uint8_t *)"ord-second", 10) == CSG_OK);
+
+    /* Poll server immediately: pkt 2 arrives first and MUST be buffered, not delivered ahead of pkt 1. */
+    csg_transport_poll(&s3, now);
+    {
+        uint8_t early[64];
+        csg_channel_t ch;
+        assert(csg_transport_recv(&s3, early, sizeof(early), &ch) == 0);
+    }
+
+    /* Advance past RTO so pkt 1 retransmits, then confirm strict order: ord-first, ord-second. */
+    int got_reord = 0;
+    const char *want_reord[2] = { "ord-first", "ord-second" };
+    for (int step = 0; step < 20 && got_reord < 2; step++) {
+        now += 50;
+        csg_set_mock_clock_ms(now);
+        csg_transport_poll(&c3, now);
+        csg_transport_poll(&s3, now);
+        uint8_t out[64];
+        csg_channel_t ch;
+        int n;
+        while ((n = csg_transport_recv(&s3, out, sizeof(out) - 1, &ch)) > 0) {
+            out[n] = '\0';
+            assert(ch == CSG_CHAN_RELIABLE_ORDERED);
+            assert(strcmp((const char *)out, want_reord[got_reord]) == 0);
+            got_reord++;
+        }
+    }
+    assert(got_reord == 2);
+
+    printf("[PASS] transport_csprng_and_mixed_channels (ordered=%d/%d, mixed_other=%d, initial_reorder=2/2)\n",
            got_ordered, k_ordered, got_other);
 }
 

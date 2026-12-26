@@ -206,7 +206,7 @@ const state = {
   automations: JSON.parse(JSON.stringify(DEFAULT_AUTOMATIONS)),
   goals: [],
   schedules: [],
-  apiBase: (typeof window !== "undefined" && window.CSG_ORCH_API_BASE) || "https://cantseegravity.env.int.eli.gift",
+  apiBase: (typeof window !== "undefined" && typeof window.CSG_ORCH_API_BASE === "string") ? window.CSG_ORCH_API_BASE : "",
   viewMode: new URLSearchParams(window.location.search).get("empty") === "1" ? "empty" : "list",
   selectedId: null,
   searchQuery: "",
@@ -384,15 +384,55 @@ async function cancelLiveGoal(id) {
   return true;
 }
 
-async function createLiveSchedule(cron, prompt, isDaemon = true) {
+async function postLiveAutomation(payload) {
   try {
-    await fetch(apiUrl("/api/schedules"), {
+    const res = await fetch(apiUrl("/api/automations"), {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cron, prompt, is_daemon: isDaemon })
+      body: JSON.stringify(payload)
     });
-  } catch (_) {}
+    return res.ok;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function cancelLiveSchedule(id) {
+  try {
+    const res = await fetch(apiUrl("/api/schedules/cancel"), {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, schedule_id: id })
+    });
+    return res.ok;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function createLiveSchedule(cron, prompt, isDaemon = true, extra = {}) {
+  const payload = {
+    action: "create",
+    cron,
+    prompt,
+    is_daemon: isDaemon,
+    ...extra
+  };
+  const ok = await postLiveAutomation(payload);
+  if (ok) return true;
+  try {
+    const res = await fetch(apiUrl("/api/schedules"), {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    return res.ok;
+  } catch (_) {
+    return false;
+  }
 }
 
 function renderGoalsSection() {
@@ -998,6 +1038,12 @@ document.addEventListener("click", (ev) => {
     if (item) {
       item.enabled = !item.enabled;
       if (item.enabled && item.status === "STOPPED") item.status = "RUNNING";
+      postLiveAutomation({
+        action: item.enabled ? "resume" : "pause",
+        id: item.id,
+        enabled: item.enabled,
+        status: item.enabled ? "active" : "paused"
+      });
       showToast(item.enabled ? `Resumed "${item.name}"` : `Paused "${item.name}"`);
       render();
     }
@@ -1008,6 +1054,11 @@ document.addEventListener("click", (ev) => {
     const item = state.automations.find(a => a.id === id);
     if (item) {
       item.runs.unshift({ key: `run-${Date.now()}`, timestamp: "Just now", outcome: "starting", summary: "Starting...", conversationId: `conv-${Date.now()}` });
+      postLiveAutomation({
+        action: "run_now",
+        id: item.id,
+        prompt: item.prompt || ""
+      });
       showToast(`Started "${item.name}"`);
       render();
     }
@@ -1019,6 +1070,7 @@ document.addEventListener("click", (ev) => {
     if (item) {
       item.status = "RUNNING";
       item.uptimeLabel = "Up 0m";
+      postLiveAutomation({ action: "restart", id: item.id });
       showToast(`Restarted "${item.name}"`);
       render();
     }
@@ -1032,6 +1084,7 @@ document.addEventListener("click", (ev) => {
       item.lastError = "";
       item.retryCount = 0;
       item.runs.unshift({ key: `retry-${Date.now()}`, timestamp: "Just now", outcome: "running", summary: "Retrying run...", conversationId: `conv-${Date.now()}` });
+      postLiveAutomation({ action: "run_now", id: item.id, retry: true, prompt: item.prompt || "" });
       showToast(`Retrying "${item.name}"`);
       render();
     }
@@ -1041,6 +1094,8 @@ document.addEventListener("click", (ev) => {
     state.automations = state.automations.filter(a => a.id !== id);
     state.viewMode = "list";
     state.selectedId = null;
+    cancelLiveSchedule(id);
+    postLiveAutomation({ action: "delete", id });
     showToast("Deleted automation");
     render();
     return;
@@ -1183,9 +1238,19 @@ document.addEventListener("click", (ev) => {
       runs: []
     };
     state.automations.unshift(newItem);
-    if (newItem.triggerType === "cron" && newItem.schedule) {
-      createLiveSchedule(scheduleToCron(newItem.schedule), newItem.prompt, true);
-    }
+    createLiveSchedule(
+      newItem.triggerType === "cron" && newItem.schedule ? scheduleToCron(newItem.schedule) : "",
+      newItem.prompt,
+      true,
+      {
+        id: newItem.id,
+        name: newItem.name,
+        title: newItem.name,
+        kind: newItem.kind,
+        trigger_type: newItem.triggerType,
+        enabled: true
+      }
+    );
     state.createDraft.name = "";
     state.createDraft.prompt = "";
     state.selectedId = newItem.id;
@@ -1296,6 +1361,8 @@ window.CSGAutomations = {
   updateGoal: updateLiveGoal,
   cancelGoal: cancelLiveGoal,
   createSchedule: createLiveSchedule,
+  cancelSchedule: cancelLiveSchedule,
+  postAutomation: postLiveAutomation,
   setAutomations: (list) => {
     state.automations = Array.isArray(list) ? list : [];
     state.viewMode = state.automations.length ? "list" : "empty";

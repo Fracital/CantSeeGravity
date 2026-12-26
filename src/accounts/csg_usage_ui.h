@@ -12,12 +12,22 @@
  * and parity/css/custom_properties.json dark-mode palette tokens.
  */
 
-/* Render structured usage/quota JSON for the web UI and remote clients. */
+/* Render structured usage/quota JSON for the web UI and remote clients
+ * (emits both live /api/usage quotas[] and legacy primary.models[] fields). */
 size_t csg_usage_render_json(
     const csg_account_store_t *store,
     int64_t now_sec,
     char *out_buf,
     size_t out_cap
+);
+
+/* Parse a usage JSON payload (accepts both live /api/usage quotas[] and
+ * legacy primary.models[] schemas) into the store's primary account.
+ * Zero heap allocation. Returns number of quota entries parsed. */
+size_t csg_usage_parse_json(
+    const char *json,
+    csg_account_store_t *store,
+    int64_t now_sec
 );
 
 /* Render a 1:1 Antigravity View Usage HTML fragment using the exact CSS tokens. */

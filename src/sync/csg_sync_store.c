@@ -269,7 +269,8 @@ csg_store_err_t csg_sync_store_ensure_schema(csg_sync_store_t *st) {
             "  version BIGINT NOT NULL,"
             "  op SMALLINT NOT NULL,"
             "  ciphertext TEXT NOT NULL,"
-            "  updated_ms BIGINT NOT NULL"
+            "  updated_ms BIGINT NOT NULL,"
+            "  UNIQUE (sync_chain_id, entity_id, version)"
             ");"
             "CREATE INDEX IF NOT EXISTS idx_csg_sync_records_chain_seq ON csg_sync_records(sync_chain_id, seq);"
             "CREATE INDEX IF NOT EXISTS idx_csg_sync_records_chain_entity_ver ON csg_sync_records(sync_chain_id, entity_id, version DESC);"
@@ -407,9 +408,28 @@ csg_store_err_t csg_sync_store_append_record(
     }
 #ifdef CSG_HAVE_LIBPQ
     if (st->pg) {
-        PGresult *bg = PQexec(st->pg, "BEGIN;");
+        PGresult *bg = PQexec(st->pg, "BEGIN ISOLATION LEVEL SERIALIZABLE;");
+        if (PQresultStatus(bg) != PGRES_COMMAND_OK) {
+            PQclear(bg);
+            return CSG_STORE_ERR_BACKEND;
+        }
         PQclear(bg);
+
+        /* Serialize concurrent writers for the same (sync_chain_id, entity_id) pair
+         * via transaction-scoped advisory lock so MAX(version) + INSERT is atomic. */
         const char *qparams[2] = {sync_chain_id, entity_id};
+        PGresult *lk = PQexecParams(
+            st->pg,
+            "SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2));",
+            2, NULL, qparams, NULL, NULL, 0
+        );
+        if (PQresultStatus(lk) != PGRES_TUPLES_OK) {
+            PQclear(lk);
+            PQclear(PQexec(st->pg, "ROLLBACK;"));
+            return CSG_STORE_ERR_BACKEND;
+        }
+        PQclear(lk);
+
         PGresult *qr = PQexecParams(
             st->pg,
             "SELECT COALESCE(MAX(version), 0) FROM csg_sync_records WHERE sync_chain_id=$1 AND entity_id=$2;",
@@ -435,17 +455,40 @@ csg_store_err_t csg_sync_store_append_record(
         PGresult *ir = PQexecParams(
             st->pg,
             "INSERT INTO csg_sync_records(sync_chain_id, entity_id, version, op, ciphertext, updated_ms) "
-            "VALUES($1, $2, $3, $4, $5, $6) RETURNING seq;",
+            "VALUES($1, $2, $3, $4, $5, $6) ON CONFLICT (sync_chain_id, entity_id, version) DO NOTHING RETURNING seq;",
             6, NULL, iparams, NULL, NULL, 0
         );
-        if (PQresultStatus(ir) != PGRES_TUPLES_OK || PQntuples(ir) == 0) {
+        if (PQresultStatus(ir) != PGRES_TUPLES_OK) {
+            const char *sqlstate = PQresultErrorField(ir, PG_DIAG_SQLSTATE);
+            int is_conflict = sqlstate && (strcmp(sqlstate, "23505") == 0 || strcmp(sqlstate, "40001") == 0);
             PQclear(ir);
             PQclear(PQexec(st->pg, "ROLLBACK;"));
+            if (is_conflict) {
+                if (out_conflict_version) *out_conflict_version = cur_ver + 1u;
+                return CSG_STORE_ERR_CONFLICT;
+            }
             return CSG_STORE_ERR_BACKEND;
+        }
+        if (PQntuples(ir) == 0) {
+            PQclear(ir);
+            PQclear(PQexec(st->pg, "ROLLBACK;"));
+            if (out_conflict_version) *out_conflict_version = cur_ver + 1u;
+            return CSG_STORE_ERR_CONFLICT;
         }
         uint64_t seq = strtoull(PQgetvalue(ir, 0, 0), NULL, 10);
         PQclear(ir);
-        PQclear(PQexec(st->pg, "COMMIT;"));
+        PGresult *cm = PQexec(st->pg, "COMMIT;");
+        ExecStatusType cms = PQresultStatus(cm);
+        const char *cm_state = PQresultErrorField(cm, PG_DIAG_SQLSTATE);
+        int cm_conflict = cm_state && strcmp(cm_state, "40001") == 0;
+        PQclear(cm);
+        if (cms != PGRES_COMMAND_OK) {
+            if (cm_conflict) {
+                if (out_conflict_version) *out_conflict_version = cur_ver + 1u;
+                return CSG_STORE_ERR_CONFLICT;
+            }
+            return CSG_STORE_ERR_BACKEND;
+        }
         if (out_seq) *out_seq = seq;
         if (out_new_version) *out_new_version = cur_ver + 1u;
         return CSG_STORE_OK;

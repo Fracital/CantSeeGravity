@@ -92,7 +92,8 @@ static bool memstore_get(void *ctx, const char *key, csg_sync_record_t *out_rec)
         return false;
     }
     for (uint32_t i = 0; i < CSG_SYNC_MEMSTORE_CAP; ++i) {
-        if (ms->slots[i].occupied && strcmp(ms->slots[i].rec.key, key) == 0) {
+        if (ms->slots[i].occupied && !ms->slots[i].tombstone &&
+            strcmp(ms->slots[i].rec.key, key) == 0) {
             *out_rec = ms->slots[i].rec;
             return true;
         }
@@ -106,22 +107,32 @@ static bool memstore_put(void *ctx, const csg_sync_record_t *rec) {
         return false;
     }
     int free_idx = -1;
+    int tomb_idx = -1;
     for (uint32_t i = 0; i < CSG_SYNC_MEMSTORE_CAP; ++i) {
         if (ms->slots[i].occupied) {
             if (strcmp(ms->slots[i].rec.key, rec->key) == 0) {
+                if (ms->slots[i].tombstone) {
+                    ms->slots[i].tombstone = 0u;
+                    ms->count++;
+                }
                 ms->slots[i].rec = *rec;
                 return true;
+            }
+            if (ms->slots[i].tombstone && tomb_idx < 0) {
+                tomb_idx = (int)i;
             }
         } else if (free_idx < 0) {
             free_idx = (int)i;
         }
     }
-    if (free_idx < 0) {
+    int dst = (free_idx >= 0) ? free_idx : tomb_idx;
+    if (dst < 0) {
         return false;
     }
-    ms->slots[free_idx].occupied = 1u;
-    ms->slots[free_idx].server_version = 0u;
-    ms->slots[free_idx].rec = *rec;
+    ms->slots[dst].occupied = 1u;
+    ms->slots[dst].tombstone = 0u;
+    ms->slots[dst].server_version = 0u;
+    ms->slots[dst].rec = *rec;
     ms->count++;
     return true;
 }
@@ -133,11 +144,18 @@ static bool memstore_del(void *ctx, const char *key) {
     }
     for (uint32_t i = 0; i < CSG_SYNC_MEMSTORE_CAP; ++i) {
         if (ms->slots[i].occupied && strcmp(ms->slots[i].rec.key, key) == 0) {
-            memset(&ms->slots[i], 0, sizeof(ms->slots[i]));
-            if (ms->count > 0u) {
-                ms->count--;
+            if (!ms->slots[i].tombstone) {
+                /* Retain server_version as a tombstone so pending delete flush
+                 * sends the true current version instead of version=0. */
+                ms->slots[i].tombstone = 1u;
+                ms->slots[i].rec.op = (uint8_t)CSG_SYNC_OP_DELETE;
+                ms->slots[i].rec.value_len = 0u;
+                if (ms->count > 0u) {
+                    ms->count--;
+                }
+                return true;
             }
-            return true;
+            return false;
         }
     }
     return false;
@@ -577,6 +595,12 @@ int csg_sync_bind_flush(
         copy_cstr(wire[i].entity_id, sizeof(wire[i].entity_id), drained[i].key);
         uint64_t ver = 0u;
         (void)csg_sync_memstore_get_version(&b->local_store, drained[i].key, &ver);
+        /* Account for earlier mutations to the same key within this batch. */
+        for (uint32_t j = 0; j < i; ++j) {
+            if (strcmp(drained[j].key, drained[i].key) == 0) {
+                ver++;
+            }
+        }
         wire[i].version = ver;
         wire[i].updated_ms = (int64_t)drained[i].hlc_ms;
         wire[i].op = (drained[i].op == (uint8_t)CSG_SYNC_OP_DELETE)

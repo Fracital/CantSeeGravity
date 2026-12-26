@@ -29,10 +29,16 @@ public final class MobileCoreController: NSObject, ObservableObject, WKScriptMes
     }
 
     public func setSafeArea(top: Float, right: Float, bottom: Float, left: Float) {
-        var ev = csg_input_event_t()
-        ev.kind = CSG_INPUT_SAFE_AREA
-        ev.safe_area = csg_safe_area_t(top: top, right: right, bottom: bottom, left: left)
-        _ = csg_mobile_on_input(&app, &ev)
+        _ = csg_mobile_set_safe_area(&app, top, right, bottom, left)
+        pushSnapshot()
+    }
+
+    public func handleBack() -> Bool {
+        let handled = csg_mobile_handle_back(&app)
+        if handled {
+            pushSnapshot()
+        }
+        return handled
     }
 
     public func userContentController(
@@ -52,13 +58,36 @@ public final class MobileCoreController: NSObject, ObservableObject, WKScriptMes
         pushSnapshot()
     }
 
+    private static func jsStringLiteral(_ raw: String) -> String {
+        var out = "\""
+        out.reserveCapacity(raw.count + 16)
+        for scalar in raw.unicodeScalars {
+            switch scalar.value {
+            case 0x22: out += "\\\""
+            case 0x5C: out += "\\\\"
+            case 0x0A: out += "\\n"
+            case 0x0D: out += "\\r"
+            case 0x09: out += "\\t"
+            case 0x2028: out += "\\u2028"
+            case 0x2029: out += "\\u2029"
+            case 0x3C: out += "\\u003c"
+            case 0x3E: out += "\\u003e"
+            default: out.unicodeScalars.append(scalar)
+            }
+        }
+        out += "\""
+        return out
+    }
+
     private func pushSnapshot() {
-        var buf = [CChar](repeating: 0, count: 1024)
+        var buf = [CChar](repeating: 0, count: 8192)
         let n = csg_mobile_snapshot_json(&app, &buf, buf.count)
         guard n > 0 else { return }
         let json = String(cString: buf)
+        let escaped = Self.jsStringLiteral(json)
+        let script = "window.__csgApplySnapshot && window.__csgApplySnapshot(JSON.parse(\(escaped)));"
         DispatchQueue.main.async { [weak self] in
-            self?.webView?.evaluateJavaScript("window.__csgApplySnapshot && window.__csgApplySnapshot(\(json));")
+            self?.webView?.evaluateJavaScript(script)
         }
     }
 }

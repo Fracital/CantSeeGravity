@@ -18,7 +18,8 @@
 #include <unistd.h>
 #endif
 
-/* Fallback PRNG used only in WASM or if OS CSPRNG is unavailable. */
+#if defined(CSG_WASM) || defined(__EMSCRIPTEN__)
+/* Fallback PRNG used only in WASM builds without OS CSPRNG. */
 static uint64_t xorshift64(uint64_t *s) {
 	uint64_t x = *s ? *s : 0x9E3779B97F4A7C15ULL;
 	x ^= x << 13;
@@ -27,9 +28,11 @@ static uint64_t xorshift64(uint64_t *s) {
 	*s = x;
 	return x;
 }
+#endif
 
+#if !defined(CSG_WASM) && !defined(__EMSCRIPTEN__)
 static bool os_csprng_fill(uint8_t *dst, size_t n) {
-#if defined(__linux__) && !defined(CSG_WASM) && !defined(__EMSCRIPTEN__)
+#if defined(__linux__)
 	size_t off = 0;
 	while (off < n) {
 		ssize_t r = getrandom(dst + off, n - off, 0);
@@ -58,7 +61,7 @@ static bool os_csprng_fill(uint8_t *dst, size_t n) {
 		if (off == n) return true;
 	}
 	return false;
-#elif (defined(__APPLE__) || defined(__unix__)) && !defined(CSG_WASM) && !defined(__EMSCRIPTEN__)
+#elif defined(__APPLE__) || defined(__unix__)
 	int fd = open("/dev/urandom", O_RDONLY);
 	if (fd < 0) return false;
 	size_t off = 0;
@@ -75,19 +78,27 @@ static bool os_csprng_fill(uint8_t *dst, size_t n) {
 	return false;
 #endif
 }
+#endif
 
-static void fill_random(csg_transport_t *t, uint8_t *dst, size_t n) {
-	if (os_csprng_fill(dst, n)) return;
+/* Fail-closed on native builds: never fall back to predictable xorshift64. */
+static bool fill_random(csg_transport_t *t, uint8_t *dst, size_t n) {
+#if defined(CSG_WASM) || defined(__EMSCRIPTEN__)
 	for (size_t i = 0; i < n; i++) {
 		dst[i] = (uint8_t)(xorshift64(&t->rng_state) & 0xFFu);
 	}
+	return true;
+#else
+	(void)t;
+	return os_csprng_fill(dst, n);
+#endif
 }
 
-static uint32_t next_random_u32(csg_transport_t *t) {
+static bool next_random_u32(csg_transport_t *t, uint32_t *out) {
 	uint8_t buf[4];
-	fill_random(t, buf, sizeof(buf));
-	return ((uint32_t)buf[0] << 24) | ((uint32_t)buf[1] << 16) |
+	if (!fill_random(t, buf, sizeof(buf))) return false;
+	*out = ((uint32_t)buf[0] << 24) | ((uint32_t)buf[1] << 16) |
 	       ((uint32_t)buf[2] << 8) | (uint32_t)buf[3];
+	return true;
 }
 
 static uint16_t compute_local_window(const csg_transport_t *t) {
@@ -328,15 +339,18 @@ void csg_transport_init(csg_transport_t *t, csg_socket_t *sock, csg_role_t role,
 	t->rto_ms      = 200u;
 	t->next_send_seq         = 1u;
 	t->next_ordered_send_seq = 1u;
+	t->next_ordered_seq      = 1u;
 	t->next_msg_id           = 1u;
 }
 
 csg_err_t csg_transport_connect(csg_transport_t *t, const csg_addr_t *server_addr) {
 	if (!t || !server_addr || t->role != CSG_ROLE_CLIENT) return CSG_ERR_INVALID;
+	if (!fill_random(t, t->client_nonce, CSG_NONCE_LEN)) {
+		return CSG_ERR_IO;
+	}
 	t->peer_addr = *server_addr;
 	t->session_id = 0;
 	t->state = CSG_STATE_CONNECTING;
-	fill_random(t, t->client_nonce, CSG_NONCE_LEN);
 	uint64_t now = csg_now_ms();
 	t->handshake_sent_ms = now;
 	t->last_rx_ms = now;
@@ -376,7 +390,9 @@ static csg_err_t send_one_data_packet(csg_transport_t *t, csg_channel_t channel,
 	bool reliable = (channel != CSG_CHAN_UNRELIABLE);
 	uint8_t flags = extra_flags;
 	if (reliable) flags |= CSG_FLAG_RELIABLE;
-	if (channel == CSG_CHAN_RELIABLE_ORDERED) flags |= CSG_FLAG_ORDERED;
+	if (channel == CSG_CHAN_RELIABLE_ORDERED) {
+		flags |= (uint8_t)(CSG_FLAG_ORDERED | CSG_FLAG_ORDERED_SEQ);
+	}
 
 	if (reliable) {
 		if (t->in_flight >= effective_window(t)) return CSG_ERR_WOULD_BLOCK;
@@ -495,9 +511,12 @@ static void handle_packet(csg_transport_t *t, const csg_addr_t *from, const uint
 		if (hdr.payload_len != CSG_NONCE_LEN) return;
 		t->peer_addr = *from;
 		if (t->session_id == 0) {
-			uint32_t sid = next_random_u32(t);
+			uint32_t sid = 0u;
+			if (!next_random_u32(t, &sid) ||
+			    !fill_random(t, t->resume_token, CSG_RESUME_TOKEN_LEN)) {
+				return;
+			}
 			t->session_id = sid ? sid : 1u;
-			fill_random(t, t->resume_token, CSG_RESUME_TOKEN_LEN);
 		}
 		memcpy(t->client_nonce, payload, CSG_NONCE_LEN);
 		t->state = CSG_STATE_CONNECTED;
@@ -523,9 +542,11 @@ static void handle_packet(csg_transport_t *t, const csg_addr_t *from, const uint
 		if (hdr.payload_len != CSG_RESUME_TOKEN_LEN + 2u) return;
 		if (hdr.session_id != t->session_id || t->session_id == 0) return;
 		if (!csg_ct_eq(payload, t->resume_token, CSG_RESUME_TOKEN_LEN)) return;
-		/* Migrate peer address and rotate resume token */
+		/* Migrate peer address and rotate resume token (fail-closed if CSPRNG fails). */
+		uint8_t next_token[CSG_RESUME_TOKEN_LEN];
+		if (!fill_random(t, next_token, CSG_RESUME_TOKEN_LEN)) return;
 		t->peer_addr = *from;
-		fill_random(t, t->resume_token, CSG_RESUME_TOKEN_LEN);
+		memcpy(t->resume_token, next_token, CSG_RESUME_TOKEN_LEN);
 		t->state = CSG_STATE_CONNECTED;
 		t->stats.sessions_resumed++;
 
@@ -580,13 +601,23 @@ static void handle_packet(csg_transport_t *t, const csg_addr_t *from, const uint
 		if (is_dup) return;
 
 		if (hdr.channel == CSG_CHAN_RELIABLE_ORDERED && (hdr.flags & CSG_FLAG_ORDERED)) {
-			if (hdr.payload_len < 2u || !payload) return;
-			uint16_t ord_seq = csg_get_u16(payload);
-			const uint8_t *ord_payload = payload + 2u;
-			uint16_t ord_len = (uint16_t)(hdr.payload_len - 2u);
-			if (!t->has_ordered_seq) {
+			uint16_t ord_seq = hdr.seq;
+			const uint8_t *ord_payload = payload;
+			uint16_t ord_len = hdr.payload_len;
+			if (hdr.flags & CSG_FLAG_ORDERED_SEQ) {
+				if (hdr.payload_len < 2u || !payload) return;
+				ord_seq = csg_get_u16(payload);
+				ord_payload = payload + 2u;
+				ord_len = (uint16_t)(hdr.payload_len - 2u);
+				/* Explicit per-channel ordered seq starts at 1; never skip
+				 * missing packet 1 when packet 2 arrives first. */
+				if (!t->has_ordered_seq) {
+					t->has_ordered_seq = true;
+					t->next_ordered_seq = 1u;
+				}
+			} else if (!t->has_ordered_seq) {
 				t->has_ordered_seq = true;
-				t->next_ordered_seq = ord_seq;
+				t->next_ordered_seq = hdr.seq;
 			}
 			if (ord_seq == t->next_ordered_seq) {
 				deliver_data_unit(t, hdr.flags, hdr.channel, ord_payload, ord_len, now_ms);

@@ -1838,6 +1838,131 @@ function setupShellDropdownsAndProjects() {
     });
   }
 
+  /* Wave 40 (#2345 item 2 & 4): Wire csg:conversation-action, csg:turn-revert, csg:turn-feedback */
+  window.addEventListener("csg:conversation-action", (ev) => {
+    const d = ev?.detail || {};
+    const act = String(d.action || "").trim().toLowerCase();
+    const cid = String(d.id || d.conversation_id || activeConversationId || "").trim();
+    if (!act) return;
+    const notify = (msg) => {
+      if (typeof window.csgToast === "function") {
+        try { window.csgToast({ message: msg }); } catch (_) {}
+      }
+    };
+    const activeTabTitle =
+      document.querySelector(`.agy-tab[data-conversation-id="${CSS.escape(cid)}"] .agy-tab-title`)?.textContent?.trim() ||
+      document.querySelector('.agy-tab[data-active="1"] .agy-tab-title')?.textContent?.trim() ||
+      cid;
+    if (act === "copy_id") {
+      if (cid) navigator.clipboard?.writeText?.(cid).catch(() => {});
+      notify("Copied conversation ID");
+      return;
+    }
+    if (act === "copy_name") {
+      if (activeTabTitle) navigator.clipboard?.writeText?.(activeTabTitle).catch(() => {});
+      notify("Copied conversation title");
+      return;
+    }
+    if (!cid) return;
+    if (act === "rename") {
+      const nextTitle = typeof window.prompt === "function" ? window.prompt("Rename conversation:", activeTabTitle) : null;
+      const trimmed = String(nextTitle || "").trim();
+      if (!trimmed || trimmed === activeTabTitle) return;
+      fetch(`${ENV_API_BASE}/api/conversations/rename`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: cid, title: trimmed }),
+      }).catch(() => null);
+      const tabTitleEl = document.querySelector(`.agy-tab[data-conversation-id="${CSS.escape(cid)}"] .agy-tab-title`);
+      if (tabTitleEl) tabTitleEl.textContent = trimmed;
+      notify("Conversation renamed");
+      return;
+    }
+    if (act === "pin" || act === "unpin") {
+      const pinned = act === "pin";
+      if (pinned) locallyUnpinnedTabIds.delete(cid);
+      else locallyUnpinnedTabIds.add(cid);
+      fetch(`${ENV_API_BASE}/api/conversations/pin`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: cid, pinned }),
+      }).catch(() => null);
+      if (!pinned) {
+        document.querySelector(`.agy-tab[data-conversation-id="${CSS.escape(cid)}"]`)?.remove();
+      }
+      notify(pinned ? "Conversation pinned" : "Conversation unpinned");
+      return;
+    }
+    if (act === "archive") {
+      locallyUnpinnedTabIds.add(cid);
+      fetch(`${ENV_API_BASE}/api/conversations/archive`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: cid, archived: true }),
+      }).catch(() => null);
+      document.querySelector(`.agy-tab[data-conversation-id="${CSS.escape(cid)}"]`)?.remove();
+      if (cid === activeConversationId) document.getElementById("new-conversation-button")?.click();
+      notify("Conversation archived");
+      return;
+    }
+    if (act === "delete") {
+      const confirmPromise = typeof window.csgConfirm === "function"
+        ? Promise.resolve(window.csgConfirm({ title: "Delete conversation?", message: "This permanently removes the conversation." }))
+        : Promise.resolve(typeof window.confirm === "function" ? window.confirm("Delete this conversation?") : true);
+      confirmPromise.then((ok) => {
+        if (!ok) return;
+        locallyUnpinnedTabIds.add(cid);
+        fetch(`${ENV_API_BASE}/api/conversations/delete`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: cid }),
+        }).catch(() => null);
+        document.querySelector(`.agy-tab[data-conversation-id="${CSS.escape(cid)}"]`)?.remove();
+        if (cid === activeConversationId) document.getElementById("new-conversation-button")?.click();
+        notify("Conversation deleted");
+      }).catch(() => {});
+    }
+  });
+
+  window.addEventListener("csg:turn-revert", (ev) => {
+    const d = ev?.detail || {};
+    const cid = String(d.conversationId || d.id || activeConversationId || "").trim();
+    const turnIndex = Number.isFinite(Number(d.turnIndex)) ? Number(d.turnIndex) : -1;
+    if (cid) {
+      fetch(`${ENV_API_BASE}/api/conversations/revert`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: cid, turn_index: turnIndex }),
+      }).catch(() => null);
+    }
+    if (typeof window.csgToast === "function") {
+      try { window.csgToast({ message: "Turn revert requested" }); } catch (_) {}
+    }
+  });
+
+  window.addEventListener("csg:turn-feedback", (ev) => {
+    const d = ev?.detail || {};
+    const cid = String(d.conversationId || d.id || activeConversationId || "").trim();
+    const turnIndex = Number.isFinite(Number(d.turnIndex)) ? Number(d.turnIndex) : -1;
+    const rating = String(d.rating || "up").trim();
+    if (cid) {
+      fetch(`${ENV_API_BASE}/api/conversations/feedback`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: cid, turn_index: turnIndex, rating }),
+      }).catch(() => null);
+    }
+    if (typeof window.csgToast === "function") {
+      try { window.csgToast({ message: rating === "down" ? "Feedback noted" : "Thanks for the feedback" }); } catch (_) {}
+    }
+  });
+
   const editTitleBtn = document.getElementById("titlebar-edit-button");
   if (editTitleBtn) {
     editTitleBtn.addEventListener("click", (ev) => {
@@ -1986,8 +2111,8 @@ function setupShellDropdownsAndProjects() {
   window.csgOpenRemoteHub = openRemoteHub;
   window.addEventListener("csg:open-remote-hub", openRemoteHub);
 
-  /* 1:1 Search / Conversations palette (scope switcher + borderless input + filter + scrollable list, #2163 item 2) */
-  const openSearchConversationsPalette = () => {
+  /* 1:1 Search / Conversations palette (scope switcher + borderless input + filter + scrollable list, #2163 item 2, #2345 item 3) */
+  const openSearchConversationsPalette = (initialScope = "Conversations") => {
     const existing = document.getElementById("csg-search-dialog");
     if (existing) {
       existing.remove();
@@ -2002,7 +2127,8 @@ function setupShellDropdownsAndProjects() {
     const card = document.createElement("div");
     card.className = "w-full max-w-[620px] rounded-2xl border border-border bg-card/95 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col";
 
-    let scope = "Conversations";
+    const normScope = String(initialScope || "Conversations");
+    let scope = (normScope === "Commands" || normScope === "Projects" || normScope === "Conversations") ? normScope : "Conversations";
     let pinnedOnly = false;
     let allItems = [];
     let allProjects = [];
@@ -2024,7 +2150,7 @@ function setupShellDropdownsAndProjects() {
     const input = document.createElement("input");
     input.type = "text";
     input.setAttribute("aria-label", "Search for conversations");
-    input.placeholder = "Search for conversations...";
+    input.placeholder = scope === "Commands" ? "Type a command..." : scope === "Projects" ? "Search for projects..." : "Search for conversations...";
     input.className = "flex-1 min-w-0 h-full bg-transparent border-0 outline-none no-focus-ring text-sm text-foreground placeholder:text-placeholder";
 
     const filterBtn = document.createElement("button");
@@ -4492,6 +4618,12 @@ function setupShellDropdownsAndProjects() {
   };
 
   /* Single delegated tabstrip handler for click, close, Enter/Space, and Alt+1..9 (#1951 item 1) */
+  window.addEventListener("csg:open-command-palette", (ev) => {
+    openSearchConversationsPalette(ev?.detail?.mode || "Commands");
+  });
+
+  const locallyUnpinnedTabIds = new Set();
+
   const setupDelegatedTabstrip = () => {
     const strip = document.querySelector("#agy-browser-tabstrip .agy-tabstrip-tabs") || document.getElementById("agy-tabstrip-tabs");
     if (!strip || strip.dataset.csgDelegatedTabs === "1") return;
@@ -4502,12 +4634,22 @@ function setupShellDropdownsAndProjects() {
       if (!tabEl || !strip.contains(tabEl)) return;
       if (ev.target.closest(".agy-tab-close")) {
         ev.stopPropagation();
+        const cid = String(tabEl.getAttribute("data-conversation-id") || "").trim();
         const wasActive = tabEl.getAttribute("data-active") === "1";
         const nextTab = tabEl.nextElementSibling?.classList.contains("agy-tab")
           ? tabEl.nextElementSibling
           : tabEl.previousElementSibling?.classList.contains("agy-tab")
             ? tabEl.previousElementSibling
             : null;
+        if (cid) {
+          locallyUnpinnedTabIds.add(cid);
+          fetch(`${ENV_API_BASE}/api/conversations/pin`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: cid, pinned: false }),
+          }).catch(() => null);
+        }
         tabEl.remove();
         if (wasActive) {
           if (nextTab) activateTabElement(nextTab, strip);
@@ -4584,6 +4726,7 @@ function setupShellDropdownsAndProjects() {
     const rawPinned = tabs.filter((t) => {
       if (!t || t.pinned === false) return false;
       const cid = String(t.conversation_id || t.id || "").trim();
+      if (!cid || locallyUnpinnedTabIds.has(cid)) return false;
       const title = String(t.title || t.name || cid || "").trim();
       return Boolean(cid && title);
     });

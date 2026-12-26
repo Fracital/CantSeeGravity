@@ -76,14 +76,15 @@ Java_com_cantseegravity_mobile_MobileBridge_nativeSetSafeArea(
     (void)env;
     (void)clazz;
     if (!g_mobile_initialized) return;
-    csg_input_event_t ev;
-    memset(&ev, 0, sizeof(ev));
-    ev.kind = CSG_INPUT_SAFE_AREA;
-    ev.safe_area.top = top;
-    ev.safe_area.right = right;
-    ev.safe_area.bottom = bottom;
-    ev.safe_area.left = left;
-    (void)csg_mobile_on_input(&g_mobile_app, &ev);
+    (void)csg_mobile_set_safe_area(&g_mobile_app, top, right, bottom, left);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_cantseegravity_mobile_MobileBridge_nativeHandleBack(JNIEnv *env, jclass clazz) {
+    (void)env;
+    (void)clazz;
+    if (!g_mobile_initialized) return JNI_FALSE;
+    return csg_mobile_handle_back(&g_mobile_app) ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jboolean JNICALL
@@ -107,7 +108,7 @@ Java_com_cantseegravity_mobile_MobileBridge_nativeDispatchAction(
 JNIEXPORT jstring JNICALL
 Java_com_cantseegravity_mobile_MobileBridge_nativeSnapshotJson(JNIEnv *env, jclass clazz) {
     (void)clazz;
-    char buf[1024];
+    char buf[8192];
     if (!g_mobile_initialized) {
         return (*env)->NewStringUTF(env, "{}");
     }

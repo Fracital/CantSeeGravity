@@ -906,6 +906,177 @@ static void extract_project_from_workspace(
 	}
 }
 
+typedef struct {
+	bool active;
+	char id[80];
+	int8_t pinned;   /* -1=unset, 0=false, 1=true */
+	int8_t archived; /* -1=unset, 0=false, 1=true */
+	bool deleted;
+	char title[160];
+} csg_conv_override_t;
+
+static csg_conv_override_t g_conv_overrides[128];
+static size_t g_conv_overrides_len = 0u;
+static bool g_conv_overrides_loaded = false;
+
+static const char *conv_overrides_path(void) {
+	const char *envp = getenv("CSG_CONV_OVERRIDES_PATH");
+	if (envp && envp[0] == '/' && strstr(envp, "..") == NULL && strlen(envp) < 220u) {
+		return envp;
+	}
+	return "/tmp/csg_conv_overrides.json";
+}
+
+static bool extract_json_bool(const char *json, const char *key, bool *out_val) {
+	if (!json || !key || !out_val) return false;
+	char needle[64];
+	int nlen = snprintf(needle, sizeof(needle), "\"%s\"", key);
+	if (nlen <= 0) return false;
+	const char *p = strstr(json, needle);
+	if (!p) return false;
+	p += nlen;
+	while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+	if (*p != ':') return false;
+	p++;
+	while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+	if (strncmp(p, "true", 4) == 0) {
+		*out_val = true;
+		return true;
+	}
+	if (strncmp(p, "false", 5) == 0) {
+		*out_val = false;
+		return true;
+	}
+	return false;
+}
+
+static csg_conv_override_t *find_conv_override(const char *id) {
+	if (!id || id[0] == '\0') return NULL;
+	for (size_t i = 0u; i < g_conv_overrides_len; i++) {
+		if (g_conv_overrides[i].active && strcmp(g_conv_overrides[i].id, id) == 0) {
+			return &g_conv_overrides[i];
+		}
+	}
+	return NULL;
+}
+
+static csg_conv_override_t *upsert_conv_override(const char *id) {
+	csg_conv_override_t *ex = find_conv_override(id);
+	if (ex) return ex;
+	if (g_conv_overrides_len >= 128u) return NULL;
+	csg_conv_override_t *ov = &g_conv_overrides[g_conv_overrides_len++];
+	memset(ov, 0, sizeof(*ov));
+	ov->active = true;
+	snprintf(ov->id, sizeof(ov->id), "%.79s", id);
+	ov->pinned = -1;
+	ov->archived = -1;
+	ov->deleted = false;
+	ov->title[0] = '\0';
+	return ov;
+}
+
+static bool extract_json_int(const char *json, const char *key, int *out_val);
+
+static void load_conv_overrides(void) {
+	if (g_conv_overrides_loaded) return;
+	g_conv_overrides_loaded = true;
+	const char *path = conv_overrides_path();
+	int fd = open(path, O_RDONLY | O_NOFOLLOW);
+	if (fd < 0) return;
+	static char buf[65536];
+	size_t tot = 0u;
+	while (tot + 1u < sizeof(buf)) {
+		ssize_t r = read(fd, buf + tot, sizeof(buf) - 1u - tot);
+		if (r <= 0) break;
+		tot += (size_t)r;
+	}
+	buf[tot] = '\0';
+	close(fd);
+
+	const char *p = buf;
+	while (*p && g_conv_overrides_len < 128u) {
+		const char *obj = strchr(p, '{');
+		if (!obj) break;
+		const char *end = strchr(obj + 1, '}');
+		if (!end) break;
+		size_t olen = (size_t)((end - obj) + 1);
+		if (olen < 512u) {
+			char item[512];
+			memcpy(item, obj, olen);
+			item[olen] = '\0';
+			char cid[80] = "";
+			if (extract_json_str(item, "id", cid, sizeof(cid)) && cid[0] != '\0') {
+				csg_conv_override_t *ov = upsert_conv_override(cid);
+				if (ov) {
+					int iv = -1;
+					if (extract_json_int(item, "pinned", &iv) && (iv == 0 || iv == 1)) {
+						ov->pinned = (int8_t)iv;
+					}
+					iv = -1;
+					if (extract_json_int(item, "archived", &iv) && (iv == 0 || iv == 1)) {
+						ov->archived = (int8_t)iv;
+					}
+					bool bdel = false;
+					if (extract_json_bool(item, "deleted", &bdel)) {
+						ov->deleted = bdel;
+					}
+					extract_json_str(item, "title", ov->title, sizeof(ov->title));
+				}
+			}
+		}
+		p = end + 1;
+	}
+}
+
+static bool save_conv_overrides(void) {
+	const char *path = conv_overrides_path();
+	char tmp[280];
+	snprintf(tmp, sizeof(tmp), "%s.tmp.%ld", path, (long)getpid());
+	unlink(tmp);
+	int fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+	if (fd < 0) return false;
+	static char buf[65536];
+	size_t pos = (size_t)snprintf(buf, sizeof(buf), "[");
+	uint32_t count = 0u;
+	for (size_t i = 0u; i < g_conv_overrides_len && pos + 384u < sizeof(buf); i++) {
+		const csg_conv_override_t *ov = &g_conv_overrides[i];
+		if (!ov->active) continue;
+		char ecid[112], etitle[224];
+		json_escape_into(ov->id, ecid, sizeof(ecid));
+		json_escape_into(ov->title, etitle, sizeof(etitle));
+		int w = snprintf(
+			buf + pos, sizeof(buf) - pos,
+			"%s{\"id\":\"%s\",\"pinned\":%d,\"archived\":%d,\"deleted\":%s,\"title\":\"%s\"}",
+			count ? "," : "", ecid, (int)ov->pinned, (int)ov->archived,
+			ov->deleted ? "true" : "false", etitle
+		);
+		if (w > 0 && (size_t)w < sizeof(buf) - pos) pos += (size_t)w;
+		count++;
+	}
+	if (pos + 2u < sizeof(buf)) {
+		buf[pos++] = ']';
+		buf[pos++] = '\n';
+		buf[pos] = '\0';
+	}
+	size_t off = 0u;
+	while (off < pos) {
+		ssize_t w = write(fd, buf + off, pos - off);
+		if (w < 0) {
+			if (errno == EINTR) continue;
+			close(fd);
+			unlink(tmp);
+			return false;
+		}
+		off += (size_t)w;
+	}
+	close(fd);
+	if (rename(tmp, path) != 0) {
+		unlink(tmp);
+		return false;
+	}
+	return true;
+}
+
 static size_t render_conversations_json(char *out, size_t cap, int req_limit) {
 	if (req_limit <= 0) req_limit = 60;
 	if (req_limit > 180) req_limit = 180;
@@ -978,8 +1149,14 @@ static size_t render_conversations_json(char *out, size_t cap, int req_limit) {
 				int64_t view_sec = 0;
 				parse_annotation_pbtxt(cid, &is_pinned, ann_title, sizeof(ann_title), &view_sec);
 
+				const csg_conv_override_t *ov = find_conv_override(cid);
+				if (ov && (ov->deleted || ov->archived == 1)) continue;
+				if (ov && ov->pinned != -1) is_pinned = (ov->pinned == 1);
+
 				char resolved_title[160] = "";
-				if (ann_title[0] != '\0' && !is_uuid_like(ann_title)) {
+				if (ov && ov->title[0] != '\0') {
+					snprintf(resolved_title, sizeof(resolved_title), "%.159s", ov->title);
+				} else if (ann_title[0] != '\0' && !is_uuid_like(ann_title)) {
 					snprintf(resolved_title, sizeof(resolved_title), "%.159s", ann_title);
 				} else if (db_title && db_title[0] != '\0' && !is_uuid_like(db_title)) {
 					snprintf(resolved_title, sizeof(resolved_title), "%.159s", db_title);
@@ -1047,8 +1224,14 @@ static size_t render_conversations_json(char *out, size_t cap, int req_limit) {
 					int64_t view_sec = 0;
 					parse_annotation_pbtxt(cid, &is_pinned, ann_title, sizeof(ann_title), &view_sec);
 
+					const csg_conv_override_t *ov = find_conv_override(cid);
+					if (ov && (ov->deleted || ov->archived == 1)) continue;
+					if (ov && ov->pinned != -1) is_pinned = (ov->pinned == 1);
+
 					char resolved_title[160] = "";
-					if (ann_title[0] != '\0' && !is_uuid_like(ann_title)) {
+					if (ov && ov->title[0] != '\0') {
+						snprintf(resolved_title, sizeof(resolved_title), "%.159s", ov->title);
+					} else if (ann_title[0] != '\0' && !is_uuid_like(ann_title)) {
 						snprintf(resolved_title, sizeof(resolved_title), "%.159s", ann_title);
 					} else if (db_title && db_title[0] != '\0' && !is_uuid_like(db_title)) {
 						snprintf(resolved_title, sizeof(resolved_title), "%.159s", db_title);
@@ -1232,14 +1415,37 @@ static size_t render_pinned_json(char *out, size_t cap) {
 			char title[160] = "";
 			int64_t view_sec = 0;
 			if (parse_annotation_pbtxt(cid, &pinned, title, sizeof(title), &view_sec) && pinned) {
+				const csg_conv_override_t *ov = find_conv_override(cid);
+				if (ov && (ov->deleted || ov->archived == 1 || ov->pinned == 0)) continue;
 				memset(&rows[n], 0, sizeof(rows[n]));
 				snprintf(rows[n].id, sizeof(rows[n].id), "%s", cid);
-				snprintf(rows[n].title, sizeof(rows[n].title), "%s", title);
+				if (ov && ov->title[0] != '\0') {
+					snprintf(rows[n].title, sizeof(rows[n].title), "%.159s", ov->title);
+				} else {
+					snprintf(rows[n].title, sizeof(rows[n].title), "%s", title);
+				}
 				rows[n].view_sec = view_sec;
 				n++;
 			}
 		}
 		closedir(d);
+	}
+
+	/* Include any conversations newly pinned via POST /api/conversations/pin */
+	for (size_t oi = 0u; oi < g_conv_overrides_len && n < 64u; oi++) {
+		const csg_conv_override_t *ov = &g_conv_overrides[oi];
+		if (!ov->active || ov->deleted || ov->archived == 1 || ov->pinned != 1) continue;
+		bool exists = false;
+		for (size_t k = 0u; k < n; k++) {
+			if (strcmp(rows[k].id, ov->id) == 0) { exists = true; break; }
+		}
+		if (exists) continue;
+		memset(&rows[n], 0, sizeof(rows[n]));
+		snprintf(rows[n].id, sizeof(rows[n].id), "%.79s", ov->id);
+		if (ov->title[0] != '\0') {
+			snprintf(rows[n].title, sizeof(rows[n].title), "%.159s", ov->title);
+		}
+		n++;
 	}
 
 	/* Join with conversation_summaries.db for project_id, workspace_uris, last_modified_time, status */
@@ -1980,65 +2186,100 @@ static int run_upstream_ai_completion(
 	size_t out_cap
 ) {
 	if (!provider || !api_key || !api_key[0] || !prompt || !prompt[0]) return -1;
-	int pipefd[2];
-	if (pipe(pipefd) != 0) return -1;
+	int out_pipe[2];
+	int in_pipe[2];
+	if (pipe(out_pipe) != 0) return -1;
+	if (pipe(in_pipe) != 0) {
+		close(out_pipe[0]);
+		close(out_pipe[1]);
+		return -1;
+	}
+
+	char eprompt[768];
+	json_escape_into(prompt, eprompt, sizeof(eprompt));
+	char ekey[320];
+	json_escape_into(api_key, ekey, sizeof(ekey));
+	char url[320], hdr_auth[384], payload[1280], epayload[2048], cfg[3072];
+	if (strcmp(provider, "gemini") == 0) {
+		const char *gmod = (model && strncmp(model, "gemini", 6) == 0) ? model : "gemini-2.5-flash";
+		snprintf(url, sizeof(url),
+		         "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent",
+		         gmod);
+		snprintf(hdr_auth, sizeof(hdr_auth), "x-goog-api-key: %s", ekey);
+		snprintf(payload, sizeof(payload),
+		         "{\"contents\":[{\"parts\":[{\"text\":\"%s\"}]}]}", eprompt);
+	} else {
+		const char *omod = (model && strncmp(model, "gpt", 3) == 0) ? model : "gpt-4o-mini";
+		snprintf(url, sizeof(url), "https://api.openai.com/v1/chat/completions");
+		snprintf(hdr_auth, sizeof(hdr_auth), "Authorization: Bearer %s", ekey);
+		snprintf(payload, sizeof(payload),
+		         "{\"model\":\"%s\",\"messages\":[{\"role\":\"user\",\"content\":\"%s\"}]}",
+		         omod, eprompt);
+	}
+	json_escape_into(payload, epayload, sizeof(epayload));
+	int cfg_len = snprintf(
+		cfg, sizeof(cfg),
+		"header = \"Content-Type: application/json\"\n"
+		"header = \"%s\"\n"
+		"data-raw = \"%s\"\n",
+		hdr_auth, epayload
+	);
+
 	pid_t pid = fork();
 	if (pid < 0) {
-		close(pipefd[0]);
-		close(pipefd[1]);
+		close(out_pipe[0]); close(out_pipe[1]);
+		close(in_pipe[0]); close(in_pipe[1]);
 		return -1;
 	}
 	if (pid == 0) {
-		close(pipefd[0]);
-		dup2(pipefd[1], STDOUT_FILENO);
+		close(out_pipe[0]);
+		close(in_pipe[1]);
+		dup2(in_pipe[0], STDIN_FILENO);
+		dup2(out_pipe[1], STDOUT_FILENO);
 		int devnull = open("/dev/null", O_WRONLY);
 		if (devnull >= 0) {
 			dup2(devnull, STDERR_FILENO);
 			close(devnull);
 		}
-		close(pipefd[1]);
+		close(in_pipe[0]);
+		close(out_pipe[1]);
 
-		char eprompt[768];
-		json_escape_into(prompt, eprompt, sizeof(eprompt));
-		char url[320], hdr_auth[320], payload[1280];
-		if (strcmp(provider, "gemini") == 0) {
-			const char *gmod = (model && strncmp(model, "gemini", 6) == 0) ? model : "gemini-2.5-flash";
-			snprintf(url, sizeof(url),
-			         "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent",
-			         gmod);
-			snprintf(hdr_auth, sizeof(hdr_auth), "x-goog-api-key: %s", api_key);
-			snprintf(payload, sizeof(payload),
-			         "{\"contents\":[{\"parts\":[{\"text\":\"%s\"}]}]}", eprompt);
-		} else {
-			const char *omod = (model && strncmp(model, "gpt", 3) == 0) ? model : "gpt-4o-mini";
-			snprintf(url, sizeof(url), "https://api.openai.com/v1/chat/completions");
-			snprintf(hdr_auth, sizeof(hdr_auth), "Authorization: Bearer %s", api_key);
-			snprintf(payload, sizeof(payload),
-			         "{\"model\":\"%s\",\"messages\":[{\"role\":\"user\",\"content\":\"%s\"}]}",
-			         omod, eprompt);
-		}
+		/* Pass auth header and body via curl -K - stdin so ps aux never sees API keys */
 		const char *argv_list[] = {
 			"/usr/bin/curl", "-sS", "--max-time", "20",
-			"-H", "Content-Type: application/json",
-			"-H", hdr_auth,
-			"-d", payload,
+			"-K", "-",
 			url,
 			NULL
 		};
 		execv("/usr/bin/curl", (char *const *)argv_list);
 		_exit(127);
 	}
-	close(pipefd[1]);
+	close(out_pipe[1]);
+	close(in_pipe[0]);
+	if (cfg_len > 0) {
+		size_t clen = (size_t)cfg_len < sizeof(cfg) ? (size_t)cfg_len : sizeof(cfg) - 1u;
+		size_t off = 0u;
+		while (off < clen) {
+			ssize_t w = write(in_pipe[1], cfg + off, clen - off);
+			if (w < 0) {
+				if (errno == EINTR) continue;
+				break;
+			}
+			off += (size_t)w;
+		}
+	}
+	close(in_pipe[1]);
+
 	size_t total = 0u;
 	if (out_buf && out_cap > 1u) {
 		while (total + 1u < out_cap) {
-			ssize_t r = read(pipefd[0], out_buf + total, out_cap - 1u - total);
+			ssize_t r = read(out_pipe[0], out_buf + total, out_cap - 1u - total);
 			if (r <= 0) break;
 			total += (size_t)r;
 		}
 		out_buf[total] = '\0';
 	}
-	close(pipefd[0]);
+	close(out_pipe[0]);
 	int status = 0;
 	waitpid(pid, &status, 0);
 	return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
@@ -4299,6 +4540,8 @@ int main(int argc, char **argv) {
 	        mcp.tool_count);
 	fflush(stderr);
 
+	load_conv_overrides();
+
 	static char req_buf[12 * 1024 * 1024];
 	static uint8_t att_bin[8 * 1024 * 1024];
 	static char out_buf[131072];
@@ -4457,6 +4700,99 @@ int main(int argc, char **argv) {
 			const char *cached = NULL;
 			get_cached_projects_json(&cached);
 			send_json(cfd, 200, "OK", cached);
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/conversations/pin") == 0) {
+			char cid[80] = "";
+			bool pinned_val = true;
+			extract_json_str(body, "id", cid, sizeof(cid));
+			extract_json_bool(body, "pinned", &pinned_val);
+			if (!is_safe_conv_id(cid)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_conversation_id\"}");
+			} else {
+				csg_conv_override_t *ov = upsert_conv_override(cid);
+				if (!ov) {
+					send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_table_full\"}");
+				} else {
+					ov->pinned = pinned_val ? 1 : 0;
+					ov->deleted = false;
+					save_conv_overrides();
+					invalidate_read_caches();
+					char ecid[112];
+					json_escape_into(cid, ecid, sizeof(ecid));
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":true,\"id\":\"%s\",\"pinned\":%s}",
+					         ecid, pinned_val ? "true" : "false");
+					send_json(cfd, 200, "OK", out_buf);
+				}
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/conversations/archive") == 0) {
+			char cid[80] = "";
+			bool arch_val = true;
+			extract_json_str(body, "id", cid, sizeof(cid));
+			extract_json_bool(body, "archived", &arch_val);
+			if (!is_safe_conv_id(cid)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_conversation_id\"}");
+			} else {
+				csg_conv_override_t *ov = upsert_conv_override(cid);
+				if (!ov) {
+					send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_table_full\"}");
+				} else {
+					ov->archived = arch_val ? 1 : 0;
+					if (arch_val) ov->pinned = 0;
+					save_conv_overrides();
+					invalidate_read_caches();
+					char ecid[112];
+					json_escape_into(cid, ecid, sizeof(ecid));
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":true,\"id\":\"%s\",\"archived\":%s}",
+					         ecid, arch_val ? "true" : "false");
+					send_json(cfd, 200, "OK", out_buf);
+				}
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/conversations/rename") == 0) {
+			char cid[80] = "", title[160] = "";
+			extract_json_str(body, "id", cid, sizeof(cid));
+			extract_json_str(body, "title", title, sizeof(title));
+			if (!is_safe_conv_id(cid) || title[0] == '\0') {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_rename_params\"}");
+			} else {
+				csg_conv_override_t *ov = upsert_conv_override(cid);
+				if (!ov) {
+					send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_table_full\"}");
+				} else {
+					snprintf(ov->title, sizeof(ov->title), "%.159s", title);
+					save_conv_overrides();
+					invalidate_read_caches();
+					char ecid[112], etitle[224];
+					json_escape_into(cid, ecid, sizeof(ecid));
+					json_escape_into(title, etitle, sizeof(etitle));
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":true,\"id\":\"%s\",\"title\":\"%s\"}",
+					         ecid, etitle);
+					send_json(cfd, 200, "OK", out_buf);
+				}
+			}
+		} else if (strcmp(method, "POST") == 0 && strcmp(raw_path, "/api/conversations/delete") == 0) {
+			char cid[80] = "";
+			extract_json_str(body, "id", cid, sizeof(cid));
+			if (!is_safe_conv_id(cid)) {
+				send_json(cfd, 400, "Bad Request", "{\"ok\":false,\"error\":\"invalid_conversation_id\"}");
+			} else {
+				csg_conv_override_t *ov = upsert_conv_override(cid);
+				if (!ov) {
+					send_json(cfd, 507, "Insufficient Storage", "{\"ok\":false,\"error\":\"override_table_full\"}");
+				} else {
+					ov->deleted = true;
+					ov->pinned = 0;
+					save_conv_overrides();
+					invalidate_read_caches();
+					char ecid[112];
+					json_escape_into(cid, ecid, sizeof(ecid));
+					snprintf(out_buf, sizeof(out_buf),
+					         "{\"ok\":true,\"id\":\"%s\",\"deleted\":true}",
+					         ecid);
+					send_json(cfd, 200, "OK", out_buf);
+				}
+			}
 		} else if (strcmp(method, "GET") == 0 && strcmp(raw_path, "/api/conversations") == 0) {
 			char lim_s[16] = "";
 			extract_query_param(query_str, "limit", lim_s, sizeof(lim_s));

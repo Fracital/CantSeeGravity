@@ -15,6 +15,7 @@ public final class MobileBridge {
     public static native void nativeDestroy();
     public static native void nativeSetLifecycle(int state);
     public static native void nativeSetSafeArea(float top, float right, float bottom, float left);
+    public static native boolean nativeHandleBack();
     public static native boolean nativeDispatchAction(String action, String arg);
     public static native String nativeSnapshotJson();
     public static native byte[] nativeBuildChannelBinding(byte[] input);

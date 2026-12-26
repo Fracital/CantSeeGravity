@@ -92,6 +92,10 @@ static uint16_t pick_free_port(void) {
 }
 
 int main(void) {
+	const char *ov_test_path = "/tmp/csg_test_conv_overrides.json";
+	unlink(ov_test_path);
+	setenv("CSG_CONV_OVERRIDES_PATH", ov_test_path, 1);
+
 	uint16_t port = pick_free_port();
 	char port_str[16];
 	snprintf(port_str, sizeof(port_str), "%u", (unsigned)port);
@@ -230,10 +234,42 @@ int main(void) {
 		"{}", resp, sizeof(resp));
 	assert(c_ok_post == 200);
 
+	/* 10. Wave 40 persistent conversation mutations: pin, rename, archive, delete */
+	const char *post_hdrs = "Origin: https://cantseegravity.int.eli.gift\r\nContent-Type: application/json\r\n";
+	assert(http_req_local(port, "POST", "/api/conversations/pin", NULL, post_hdrs,
+	                      "{\"id\":\"wave40-test-conv\",\"pinned\":true}", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"pinned\":true") != NULL);
+	assert(http_req_local(port, "POST", "/api/conversations/rename", NULL, post_hdrs,
+	                      "{\"id\":\"wave40-test-conv\",\"title\":\"Wave 40 Renamed\"}", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"title\":\"Wave 40 Renamed\"") != NULL);
+	assert(http_get_local(port, "/api/pinned", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "wave40-test-conv") != NULL);
+	assert(strstr(resp, "Wave 40 Renamed") != NULL);
+
+	/* Verify 0600 permissions on overrides file */
+	struct stat ov_st;
+	assert(stat(ov_test_path, &ov_st) == 0);
+	assert((ov_st.st_mode & 0777) == 0600);
+
+	/* Unpin -> removed from /api/pinned */
+	assert(http_req_local(port, "POST", "/api/conversations/pin", NULL, post_hdrs,
+	                      "{\"id\":\"wave40-test-conv\",\"pinned\":false}", resp, sizeof(resp)) == 200);
+	assert(http_get_local(port, "/api/pinned", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "wave40-test-conv") == NULL);
+
+	/* Archive + Delete */
+	assert(http_req_local(port, "POST", "/api/conversations/archive", NULL, post_hdrs,
+	                      "{\"id\":\"wave40-test-conv\",\"archived\":true}", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"archived\":true") != NULL);
+	assert(http_req_local(port, "POST", "/api/conversations/delete", NULL, post_hdrs,
+	                      "{\"id\":\"wave40-test-conv\"}", resp, sizeof(resp)) == 200);
+	assert(strstr(resp, "\"deleted\":true") != NULL);
+
 	kill(child, SIGTERM);
 	int st = 0;
 	waitpid(child, &st, 0);
+	unlink(ov_test_path);
 
-	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok\n");
+	printf("PASS test_orch_daemon files=200 file=200 traversal=403 sensitive=403 missing=404 token=401 snapshot=200 sse_subagents=ok sec_hardening=ok conv_mutations=ok\n");
 	return 0;
 }

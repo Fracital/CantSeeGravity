@@ -114,7 +114,8 @@ typedef struct csg_sync_transport_ops {
 /* Zero-allocation bounded local KV store implementing csg_sync_store_ops_t. */
 typedef struct csg_sync_memstore_slot {
     uint8_t occupied;
-    uint8_t _pad[7];
+    uint8_t tombstone;
+    uint8_t _pad[6];
     uint64_t server_version;
     csg_sync_record_t rec;
 } csg_sync_memstore_slot_t;

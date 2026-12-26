@@ -510,12 +510,16 @@ bool csg_qr_core_encode(
 
 	/* 5. Optional centered brand mark hole (ECC H + Version >= 4) */
 	if (center_brand_hole) {
-		/* Keep hole conservative (~15% of module width, odd size) so ECC H (30%) recovers cleanly */
+		/* Keep hole conservative (~15% of module width, odd size) so ECC H (30%) recovers cleanly.
+		 * Never overwrite function patterns (including V7..V13 central 5x5 alignment patterns). */
 		uint8_t hole = (version >= 7u) ? 7u : 5u;
 		uint8_t start = (uint8_t)((sz - hole) / 2u);
 		for (uint8_t y = start; y < start + hole; y++) {
 			for (uint8_t x = start; x < start + hole; x++) {
-				out->modules[(size_t)y * sz + x] = 0u;
+				size_t idx = (size_t)y * sz + x;
+				if (!is_func[idx]) {
+					out->modules[idx] = 0u;
+				}
 			}
 		}
 		out->has_center_hole = true;

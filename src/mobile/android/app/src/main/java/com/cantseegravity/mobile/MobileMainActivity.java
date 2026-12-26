@@ -42,6 +42,21 @@ public final class MobileMainActivity extends Activity {
     }
 
     @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (MobileBridge.nativeHandleBack()) {
+            if (webView != null) {
+                webView.evaluateJavascript(
+                    "window.__csgApplySnapshot && window.__csgApplySnapshot(JSON.parse(window.CsgMobileBridge.snapshotJson()));",
+                    null
+                );
+            }
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         MobileBridge.nativeSetLifecycle(MobileBridge.LIFE_FOREGROUND);

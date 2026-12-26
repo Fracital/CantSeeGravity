@@ -166,7 +166,9 @@ bool csg_mobile_pop_dest(csg_mobile_app_t *app);
 csg_mobile_dest_t csg_mobile_current_dest(const csg_mobile_app_t *app);
 const char *csg_mobile_dest_name(csg_mobile_dest_t dest);
 
-/* Input, safe area, lifecycle, and zero-alloc event-driven tick */
+/* Input, safe area, lifecycle, back-navigation, and zero-alloc event-driven tick */
+bool csg_mobile_set_safe_area(csg_mobile_app_t *app, float top, float right, float bottom, float left);
+bool csg_mobile_handle_back(csg_mobile_app_t *app);
 bool csg_mobile_on_input(csg_mobile_app_t *app, const csg_input_event_t *ev);
 bool csg_mobile_tick(csg_mobile_app_t *app, float dt_sec);
 

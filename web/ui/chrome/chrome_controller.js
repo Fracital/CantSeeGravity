@@ -42,7 +42,7 @@ export const WINDOW_CONTROL_GLYPHS = Object.freeze({
   close: '<path d="M2 2l9 9M11 2l-9 9"/>',
 });
 
-/* Shared event IDs coordinated with @ui-shell (1007..1010) and chrome surface (1701..1724) */
+/* Shared event IDs coordinated with @ui-shell (1007..1010) and src/uikit/chrome/csg_uikit_chrome.h (1701..1718) */
 export const CHROME_EVENTS = Object.freeze({
   SHELL_MORE_ACTIONS: 1007,
   SHELL_TOGGLE_SIDEBAR: 1008,
@@ -60,19 +60,19 @@ export const CHROME_EVENTS = Object.freeze({
   CONTEXT_MENU_OPEN: 1710,
   CONTEXT_MENU_CLOSE: 1711,
   COPY_TITLEBAR_LINK: 1712,
-  MEDIA_ZOOM_IN: 1713,
-  MEDIA_ZOOM_OUT: 1714,
-  MEDIA_ZOOM_RESET: 1715,
-  MODAL_ZOOM_IN: 1716,
-  MODAL_ZOOM_OUT: 1717,
-  MODAL_ZOOM_RESET: 1718,
-  TOOLBAR_ZOOM_CHANGE: 1719,
-  MM_TOGGLE_ENABLED: 1720,
-  MM_SWAP_MONITORS: 1721,
-  MM_RESNAP: 1722,
-  MM_REBALANCE: 1723,
-  SSH_SWITCH_LOCAL: 1724,
+  MM_TOGGLE_ENABLED: 1713,
+  MM_SWAP_MONITORS: 1714,
+  MM_RESNAP: 1715,
+  MM_REBALANCE: 1716,
+  SSH_SWITCH_LOCAL: 1717,
   PWA_INSTALL: 1718,
+  MEDIA_ZOOM_IN: 1719,
+  MEDIA_ZOOM_OUT: 1720,
+  MEDIA_ZOOM_RESET: 1721,
+  MODAL_ZOOM_IN: 1722,
+  MODAL_ZOOM_OUT: 1723,
+  MODAL_ZOOM_RESET: 1724,
+  TOOLBAR_ZOOM_CHANGE: 1725,
 });
 
 function notifyCore(eventId, detail = "") {
