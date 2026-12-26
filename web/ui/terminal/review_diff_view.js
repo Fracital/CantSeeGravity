@@ -205,6 +205,22 @@ export function openReviewDiffView(options = {}) {
     diff: options.diff || null,
     activeFile: options.file || ""
   };
+  let isClosed = false;
+  let fetchEpoch = 0;
+  let activeAbort = null;
+  const abortInFlight = () => {
+    fetchEpoch++;
+    if (activeAbort) {
+      try { activeAbort.abort(); } catch {}
+      activeAbort = null;
+    }
+  };
+  const closeThisModal = () => {
+    isClosed = true;
+    abortInFlight();
+    closeReviewDiffView();
+  };
+  const isStale = (epoch) => isClosed || epoch !== fetchEpoch || activeModalEl !== overlay;
 
   const overlay = document.createElement("div");
   overlay.setAttribute("data-review-diff-overlay", "true");
@@ -213,8 +229,7 @@ export function openReviewDiffView(options = {}) {
   overlay.className = "fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4";
 
   const frame = document.createElement("div");
-  frame.className = "csg-review-diff-frame flex flex-col overflow-hidden rounded-xl border border-border bg-background shadow-2xl";
-  frame.style.cssText = "max-width: 1152px; height: 85vh; width: calc(100vw - 48px);";
+  frame.className = "csg-review-diff-frame flex flex-col overflow-hidden rounded-xl border border-border bg-background shadow-2xl w-[calc(100vw-48px)] max-w-[1152px] h-[85vh]";
   overlay.appendChild(frame);
   document.body.appendChild(overlay);
   activeModalEl = overlay;
@@ -233,7 +248,7 @@ export function openReviewDiffView(options = {}) {
   const paint = () => {
     frame.innerHTML = renderReviewChangesHtml(state);
     const closeBtn = frame.querySelector('[data-review-close="true"]');
-    if (closeBtn) closeBtn.addEventListener("click", closeReviewDiffView);
+    if (closeBtn) closeBtn.addEventListener("click", closeThisModal);
     for (const row of frame.querySelectorAll('[data-diff-jump]')) {
       row.addEventListener("click", () => {
         const targetFile = row.getAttribute("data-diff-jump") || "";
@@ -243,12 +258,18 @@ export function openReviewDiffView(options = {}) {
         if (found && normalizeHunkLines(found).length > 0) {
           scrollToFile(targetFile);
         } else if (targetFile && typeof fetch === "function") {
+          abortInFlight();
+          const epoch = fetchEpoch;
+          const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+          activeAbort = ctrl;
           const qs = new URLSearchParams();
           if (conversationId) qs.set("id", conversationId);
           qs.set("file", targetFile);
-          fetch(`${remoteBase}/api/diff?${qs.toString()}`, { credentials: "include" })
+          fetch(`${remoteBase}/api/diff?${qs.toString()}`, ctrl ? { credentials: "include", signal: ctrl.signal } : { credentials: "include" })
             .then((r) => (r.ok ? r.json() : null))
             .then((data) => {
+              if (isStale(epoch)) return;
+              if (activeAbort === ctrl) activeAbort = null;
               const updated = Array.isArray(data?.files) ? data.files.find((f) => f.path === targetFile) || data.files[0] : null;
               if (updated && found) {
                 found.hunks = updated.hunks ?? updated.diff ?? updated.patch ?? found.hunks;
@@ -256,34 +277,41 @@ export function openReviewDiffView(options = {}) {
               paint();
               scrollToFile(targetFile);
             })
-            .catch(() => scrollToFile(targetFile));
+            .catch(() => {
+              if (!isStale(epoch)) scrollToFile(targetFile);
+            });
         }
       });
     }
   };
 
   overlay.addEventListener("click", (ev) => {
-    if (ev.target === overlay) closeReviewDiffView();
+    if (ev.target === overlay) closeThisModal();
   });
 
   activeKeyHandler = (ev) => {
-    if (ev.key === "Escape") closeReviewDiffView();
+    if (ev.key === "Escape") closeThisModal();
   };
   document.addEventListener("keydown", activeKeyHandler);
 
   paint();
 
   if (typeof fetch === "function") {
+    const epoch = fetchEpoch;
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    activeAbort = ctrl;
     const qs = new URLSearchParams();
     if (conversationId) qs.set("id", conversationId);
     if (state.activeFile) qs.set("file", state.activeFile);
-    fetch(`${remoteBase}/api/diff?${qs.toString()}`, { credentials: "include" })
+    fetch(`${remoteBase}/api/diff?${qs.toString()}`, ctrl ? { credentials: "include", signal: ctrl.signal } : { credentials: "include" })
       .then((r) => {
         if (r.status === 404) return { file_count: 0, total_additions: 0, total_deletions: 0, files: [] };
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
       })
       .then((data) => {
+        if (isStale(epoch)) return;
+        if (activeAbort === ctrl) activeAbort = null;
         state.loading = false;
         state.diff = data || { file_count: 0, total_additions: 0, total_deletions: 0, files: [] };
         if (!state.activeFile && Array.isArray(state.diff.files) && state.diff.files.length > 0) {
@@ -293,6 +321,8 @@ export function openReviewDiffView(options = {}) {
         if (options.file) scrollToFile(options.file);
       })
       .catch((err) => {
+        if (isStale(epoch)) return;
+        if (activeAbort === ctrl) activeAbort = null;
         state.loading = false;
         state.error = err?.message || "Unable to load diff";
         paint();
@@ -303,7 +333,7 @@ export function openReviewDiffView(options = {}) {
     paint();
   }
 
-  return { close: closeReviewDiffView, el: overlay };
+  return { close: closeThisModal, el: overlay };
 }
 
 if (typeof window !== "undefined") {

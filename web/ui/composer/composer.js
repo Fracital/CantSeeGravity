@@ -1188,12 +1188,14 @@ export class CsgComposerPalette {
     /* Verbatim Antigravity error card mounted OUTSIDE #agent-input-box so snow overlay is never disturbed */
     this.errorEl = document.createElement("div");
     this.errorEl.className = "rounded-lg border border-error/20 bg-error/10 p-3 text-sm text-error flex items-center justify-between gap-2 mb-2";
+    this.errorEl.setAttribute("data-testid", "chat-composer-error");
     this.errorEl.setAttribute("role", "alert");
     this.errorEl.hidden = true;
 
     /* Verbatim w3 + Gfe card container from parity/reverse/bundles/main.js:20431,20948-20950 */
     this.queuedEl = document.createElement("div");
     this.queuedEl.className = "flex flex-col p-2.5 pl-3 rounded-2xl border border-border bg-card shadow-md overflow-hidden gap-0.5 mb-2";
+    this.queuedEl.setAttribute("data-testid", "queued-messages-card");
     this.queuedEl.setAttribute("role", "region");
     this.queuedEl.setAttribute("aria-label", COMPOSER_ERROR_STRINGS.queuedMessagesRegion);
     this.queuedEl.hidden = true;
@@ -2287,7 +2289,7 @@ const PERM_TESTID_VALUE = "permissions-selector-trigger";
 const AGY_PERMISSION_MENU_CLASS =
   "agy-overlay surface-glass bg-card text-foreground rounded-[10px] border border-border shadow-md outline-none no-focus-ring min-w-[240px] scrollbar-none flex flex-col overflow-y-auto p-1 gap-px";
 const AGY_PERMISSION_ITEM_CLASS =
-  "agy-overlay-item flex items-center justify-between gap-2 w-full rounded-[7px] px-2 py-1.5 text-left text-sm cursor-pointer transition-colors hover:bg-secondary";
+  "agy-overlay-item flex items-center justify-between gap-2 w-full rounded-md px-2 py-1.5 text-left text-sm cursor-pointer transition-colors hover:bg-secondary";
 
 export function normalizePermissionMode(raw) {
   const s = String(raw || "").trim().toLowerCase();

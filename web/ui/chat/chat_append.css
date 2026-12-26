@@ -883,7 +883,7 @@ strong .csg-inline-code,
 .markdown-alert-title {
   display: flex;
   align-items: center;
-  margin: 0 0 8px 0 !important;
+  margin: 0 0 8px 0;
   font-size: 14px;
   font-weight: 500;
   line-height: 1;
@@ -1815,15 +1815,9 @@ svg.csg-wf-chevron.rotate-90,
   }
 }
 
-/* Wave 42b: verbatim compaction divider & error alert fallback tokens */
+/* Wave 42b: verbatim compaction divider fallback */
 .csg-compaction-divider svg.rotate-90 {
   transform: rotate(90deg);
-}
-
-.csg-inline-error-banner {
-  border-color: color-mix(in srgb, var(--error, #de5555) 20%, transparent);
-  background: color-mix(in srgb, var(--error, #de5555) 10%, transparent);
-  color: var(--error, #de5555);
 }
 
 /* running-items-card uses upstream Tailwind classes directly in live_status_expand.js (kI/Wyd/LGe/Q3) */

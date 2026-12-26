@@ -1329,11 +1329,13 @@
       primaryRows +
       providerRows +
       "</div>" +
+      '<div class="flex flex-col shrink-0">' +
       '<div id="csg-model-selector-sep" class="csg-model-sep h-px bg-border my-1 -mx-1" role="separator" aria-orientation="horizontal"></div>' +
       '<button type="button" role="menuitem" id="csg-model-selector-view-usage" class="' + AGY_OVERLAY_ITEM_CLASS + '" data-testid="model-selector-view-usage" data-submenu-type="usage" aria-haspopup="menu" data-action="modelpop.usage.open">' +
       '<span class="csg-model-row-main flex items-center gap-1.5 min-w-0 flex-1 truncate">' + renderGlyphSvg("speed", 16) + '<span class="csg-model-row-label text-sm flex-1">View Usage</span></span>' +
       '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-70">' + renderGlyphSvg("chevronRight", 14) + "</span>" +
       "</button>" +
+      "</div>" +
       "</div>"
     );
   }
@@ -1888,7 +1890,9 @@
       const checked = snap.execMode === m.id;
       const meta = execDomMap[m.id] || { domId: "csg-exec-" + m.id, action: "modelpop.exec." + m.id };
       rows +=
-        '<button type="button" role="menuitem" id="' + meta.domId + '" class="csg-exec-mode-row" ' +
+        '<button type="button" role="menuitemradio" aria-checked="' + (checked ? "true" : "false") + '" ' +
+        (checked ? 'data-checked="" ' : 'data-unchecked="" ') +
+        'id="' + meta.domId + '" class="csg-exec-mode-row" ' +
         'data-exec-mode="' + escapeHtml(m.id) + '" data-action="' + meta.action + '" data-selected="' + (checked ? "true" : "false") + '">' +
         "<div>" +
         '<div class="csg-exec-mode-title"><span>' + escapeHtml(m.label) + "</span>" +

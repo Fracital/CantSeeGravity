@@ -662,6 +662,9 @@ function renderInlineMarkdown(text, opts = null) {
     );
   });
   /* Wave 26 + Wave 60 + Wave 73: verbatim file:// inline chip (allows spaces and optional <...> around path) */
+  out = out.replace(/\[([^\]]+)\]\(\[redacted-path\]\)/gi, (_, label) => (
+    `<span class="csg-file-link-redacted inline-flex items-baseline align-baseline gap-1 rounded-md px-1 py-0.5 text-muted-foreground font-medium">${label}</span>`
+  ));
   out = out.replace(/\[([^\]]+)\]\((?:&lt;)?(file:\/\/[^)\r\n]+?)(?:&gt;)?\)/g, (_, label, href) => {
     const rawWithoutScheme = href.replace(/^file:\/\//, "");
     const hashIdx = rawWithoutScheme.indexOf("#");
@@ -679,7 +682,7 @@ function renderInlineMarkdown(text, opts = null) {
     return (
       `<a href="${href}" class="csg-file-link inline-pill select-none inline-flex items-baseline align-baseline gap-1 rounded-md px-1 py-0.5 text-link font-medium no-underline hover:bg-secondary transition-[background-color]" ` +
       `style="text-decoration: none; color: var(--agy-theme-link, #d8716c);"` +
-      `${extraAttr} data-quotable-inline="true" data-file-uri="${href}" title="${cleanPath}${lineMatch ? "#" + hashFrag : ""}">` +
+      `${extraAttr} data-quotable-inline="true" data-file-uri="${href}" data-file-url="${href}" title="${cleanPath}${lineMatch ? "#" + hashFrag : ""}">` +
       `<span class="inline-flex self-center shrink-0 items-center justify-center">${badgeSvg}</span>` +
       `<bdi class="context-scope-mention break-all leading-tight text-left">${displayBase}</bdi>` +
       `${lineBadge}` +
@@ -3679,11 +3682,10 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
   }
 
   if (turn.role === "user") {
-    /* Verbatim parity/dom/live_rip/chat_thread.html user-message / user-input-step / user-message-bubble */
+    /* Verbatim bxd user-message / user-input-step / user-message-bubble (main.js @8915719, @8922499) */
     const msgWrap = document.createElement("div");
     msgWrap.setAttribute("data-test" + "id", "user-message");
-    msgWrap.className = "mb-1";
-    msgWrap.style.width = "100%";
+    msgWrap.className = "w-full";
     msgWrap.dataset.stepIndex = String(turn.step_index);
 
     const sr = document.createElement("h5");
@@ -3702,15 +3704,18 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       if (strip) outer.appendChild(strip);
     }
     if (trimmedText) {
-      /* Wave 51 (#2792): verbatim user bubble with right-aligned hover actions BELOW the bubble */
+      const alignRow = document.createElement("div");
+      alignRow.className = "flex items-center justify-end gap-1.5 w-full @container/user-message";
+      const bubbleCol = document.createElement("div");
+      bubbleCol.className = "flex flex-col items-end gap-1 min-w-0 max-w-[80%]";
       const frame = document.createElement("div");
-      frame.className = "agy-user-bubble-frame relative p-px rounded-xl bg-card-border min-w-0 max-w-[80%]";
+      frame.className = "agy-user-bubble-frame relative p-px rounded-xl bg-card-border min-w-0 max-w-full";
       const bubble = document.createElement("div");
       bubble.setAttribute("data-test" + "id", "user-message-bubble");
       bubble.className = "agy-user-bubble relative flex flex-col gap-2 p-1.5 rounded-[calc(theme(borderRadius.xl)-1px)] bg-card overflow-hidden";
       const contentWrap = document.createElement("div");
       contentWrap.setAttribute("data-test" + "id", "user-message-content");
-      contentWrap.className = "relative min-w-0 p-0.5 overflow-hidden";
+      contentWrap.className = "relative min-w-0 p-0.5 overflow-hidden max-h-[9em]";
       const textDiv = document.createElement("div");
       textDiv.setAttribute("dir", "auto");
       textDiv.setAttribute("data-quotable", "true");
@@ -3721,18 +3726,17 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
       contentWrap.appendChild(textDiv);
       bubble.appendChild(contentWrap);
       frame.appendChild(bubble);
-      outer.appendChild(frame);
 
       const uActions = document.createElement("div");
       uActions.setAttribute("data-test" + "id", "user-message-actions");
       uActions.setAttribute("data-no-scroll-jump", "true");
-      uActions.className = "flex flex-row items-center justify-end gap-2 mt-1 w-full select-none shrink-0 opacity-0 pointer-events-none group-hover/user-input-step:opacity-100 group-hover/user-input-step:pointer-events-auto group-focus-within/user-input-step:opacity-100 group-focus-within/user-input-step:pointer-events-auto transition-opacity";
+      uActions.className = "flex flex-row items-center justify-end gap-0.5 px-1 select-none shrink-0 opacity-0 pointer-events-none can-hover:absolute can-hover:end-full can-hover:top-1/2 can-hover:-translate-y-1/2 can-hover:ps-0 can-hover:pe-1.5 group-hover/user-input-step:opacity-100 group-hover/user-input-step:pointer-events-auto group-focus-within/user-input-step:opacity-100 group-focus-within/user-input-step:pointer-events-auto transition-opacity";
 
       if (turn.created_at) {
         const epochMs = parseEpochMs(turn.created_at);
         const ts = document.createElement("span");
         ts.setAttribute("data-screenshot-volatile", "true");
-        ts.className = "text-xs text-muted-foreground select-none px-1 whitespace-nowrap";
+        ts.className = "text-sm me-1 self-center text-muted-foreground select-none whitespace-nowrap";
         if (!Number.isNaN(epochMs)) {
           ts.setAttribute("data-csg-ts", String(epochMs));
           ts.title = new Date(epochMs).toISOString();
@@ -3788,7 +3792,10 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
         }
       });
       uActions.appendChild(revertBtn);
-      outer.appendChild(uActions);
+      frame.appendChild(uActions);
+      bubbleCol.appendChild(frame);
+      alignRow.appendChild(bubbleCol);
+      outer.appendChild(alignRow);
     }
     msgWrap.appendChild(outer);
     return msgWrap;
@@ -4097,9 +4104,11 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
     const tsRaw = turn.created_at || turn.timestamp || rawTurn?.created_at || rawTurn?.createdAt || rawTurn?.timestamp || rawTurn?.updated_at || rawTurn?.updatedAt || rawTurn?.time || "";
     if (tsRaw) {
       const epochMs = parseEpochMs(tsRaw);
+      const tsWrap = document.createElement("div");
+      tsWrap.className = "flex items-center select-none text-xs";
       const ts = document.createElement("span");
       ts.setAttribute("data-screenshot-volatile", "true");
-      ts.className = "text-xs leading-4 text-muted-foreground px-1 select-none";
+      ts.className = "text-xs text-muted-foreground cursor-default px-1 whitespace-nowrap";
       if (!Number.isNaN(epochMs)) {
         ts.setAttribute("data-csg-ts", String(epochMs));
         ts.title = new Date(epochMs).toISOString();
@@ -4107,7 +4116,8 @@ export function renderStreamTurnToElement(rawTurn, opts = {}) {
         ts.title = String(tsRaw);
       }
       ts.textContent = formatRelativeTime(tsRaw);
-      bar.appendChild(ts);
+      tsWrap.appendChild(ts);
+      bar.appendChild(tsWrap);
     }
 
     tb.appendChild(bar);
@@ -4762,9 +4772,10 @@ export async function fetchConversationDiff(conversationId, opts = {}) {
   if (!fetchImpl) return null;
   const qs = `id=${encodeURIComponent(conversationId)}`;
   const base = opts.endpointBase || "";
+  const apiBase = resolveApiBase();
   const urls = base
     ? [`${base}/api/diff?${qs}`]
-    : [`/api/diff?${qs}`, `https://cantseegravity.env.int.eli.gift/api/diff?${qs}`];
+    : (apiBase && apiBase !== "" ? [`/api/diff?${qs}`, `${apiBase}/api/diff?${qs}`] : [`/api/diff?${qs}`]);
 
   for (const url of urls) {
     try {
@@ -4977,9 +4988,12 @@ export async function syncTurnIdleStatusFromOverview(conversationId, opts = {}) 
   if (!fetchImpl) return null;
   const enc = encodeURIComponent(conversationId);
   const base = opts.endpointBase || "";
+  const apiBase = resolveApiBase();
   const urls = base
     ? [`${base}/api/conversations/${enc}/overview`]
-    : [`/api/conversations/${enc}/overview`, `https://cantseegravity.env.int.eli.gift/api/conversations/${enc}/overview`];
+    : (apiBase && apiBase !== ""
+      ? [`/api/conversations/${enc}/overview`, `${apiBase}/api/conversations/${enc}/overview`]
+      : [`/api/conversations/${enc}/overview`]);
   for (const url of urls) {
     try {
       const resp = await fetchImpl(url, {
@@ -5240,8 +5254,9 @@ if (typeof window !== "undefined") {
       const handleAttachmentImgError = (img) => {
         if (!img || img.tagName !== "IMG") return;
         const fbSrc = String(img.getAttribute("data-att-fb-src") || "").trim();
+        const apiBase = resolveApiBase();
         const isSafeFb = fbSrc.startsWith("/api/attachments?path=") ||
-          fbSrc.startsWith("https://cantseegravity.env.int.eli.gift/api/attachments?path=");
+          Boolean(apiBase && fbSrc.startsWith(`${apiBase}/api/attachments?path=`));
         if (isSafeFb && img.dataset.csgFb !== "1") {
           img.dataset.csgFb = "1";
           if (img.src !== fbSrc) {

@@ -89,7 +89,7 @@ jobs:
           cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCSG_BUILD_TESTS=OFF \
             -DCMAKE_TOOLCHAIN_FILE=cmake/zig-toolchain.cmake \
-            -DZIG_TARGET="${{ matrix.zig_target }}"
+            -DCSG_ZIG_TARGET="${{ matrix.zig_target }}"
           cmake --build build-release --target cantseegravity
 
       - name: Package release archive (${{ matrix.target }})

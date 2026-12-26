@@ -946,6 +946,7 @@ export function mountOverviewPanel(containerEl, options = {}) {
   const renderUsageInsideOverview = (forceRefresh = false) => {
     const usageHost = containerEl.querySelector?.('[data-agy-usage-host="right-sidebar"]');
     if (!usageHost) return;
+    if (!state.usageOpen && !forceRefresh) return;
     readSharedUsageCache();
     if (cachedOverviewUsageData && !forceRefresh) {
       paintUsageHost(cachedOverviewUsageData);

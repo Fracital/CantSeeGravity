@@ -150,16 +150,16 @@ const AGY_SIDEBAR_ROW =
 const AGY_ROW_OVERLAY_LINK =
   "agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer justify-center disabled:opacity-50 absolute inset-0 no-underline focus-visible:![--tw-ring-inset:inset] rounded-lg";
 const AGY_ROW_ACTIONS =
-  "agy-row-actions flex items-center justify-end gap-0.5 z-10 absolute top-0 bottom-0 -right-1 pl-6 [&>*]:pointer-events-auto transition-opacity duration-150 can-hover:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 has-[:focus-visible]:opacity-100";
+  "agy-row-actions flex items-center justify-end gap-0.5 z-10 absolute top-0 bottom-0 -right-1 pl-6 [&>*]:pointer-events-auto can-hover:opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 has-[:focus-visible]:opacity-100";
 const AGY_ROW_STATUS =
-  "agy-row-status items-center gap-1.5 flex transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0 group-has-[:focus-visible]:opacity-0 has-[:focus-visible]:opacity-0";
+  "agy-row-status items-center gap-1.5 flex group-hover:opacity-0 group-has-[:focus-visible]:opacity-0 has-[:focus-visible]:opacity-0";
 
 const AGY_STATUS_TASK_RUNNING_SVG =
   '<svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 opacity-70" data-testid="status-task-running"><path d="M3.7 5.2L6.7 8L3.7 10.8"></path><path data-agent-state-caret="" d="M8.3 10.8H12.3" style="animation: 2.8s ease-in-out 0s infinite normal none running agentStateCaret;"></path></svg>';
 const AGY_STATUS_LOADING_SPINNER_HTML =
   '<span aria-hidden="true" class="grid place-content-center shrink-0 opacity-70" data-testid="status-loading-spinner" style="width:16px;height:16px;grid-template-columns:repeat(2,4px);gap:2px;"><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out 0s infinite normal none running agentStateDot;"></span><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out -1.05s infinite normal none running agentStateDot;"></span><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out -0.35s infinite normal none running agentStateDot;"></span><span data-agent-state-dot="" class="rounded-full bg-current" style="width:4px;height:4px;animation:1.4s ease-in-out -0.7s infinite normal none running agentStateDot;"></span></span>';
 const AGY_STATUS_UNREAD_DOT_HTML =
-  '<div data-testid="status-unread-dot" data-tone="primary" class="relative flex items-center justify-center" style="width:16px;height:16px;"><div class="absolute h-3.5 w-3.5 bg-primary rounded-full opacity-10" style="position:absolute;display:block;width:14px;height:14px;opacity:0.1;pointer-events:none;background-color:var(--primary,#e23a3a);border-radius:9999px;"></div><div class="h-1.5 w-1.5 bg-primary rounded-full" style="display:block;width:6px;height:6px;background-color:var(--primary,#e23a3a);border-radius:9999px;"></div></div>';
+  '<div data-testid="status-unread-dot" data-tone="primary" class="relative flex items-center justify-center" style="width:16px;height:16px;"><div class="absolute h-3.5 w-3.5 bg-primary rounded-full opacity-10" style="position:absolute;display:block;width:14px;height:14px;opacity:0.1;pointer-events:none;background-color:var(--primary);border-radius:9999px;"></div><div class="h-1.5 w-1.5 bg-primary rounded-full" style="display:block;width:6px;height:6px;background-color:var(--primary);border-radius:9999px;"></div></div>';
 
 function svgHtml(iconKey, size = 16) {
   const icon = SIDEBAR_ICONS[iconKey];
@@ -499,7 +499,7 @@ export function mountSidebar(container, initialData = {}) {
                       <span data-testid="section-hover-reveal" data-section-active="false" class="flex items-center gap-1 transition-opacity duration-100 opacity-0 group-hover/section-header:opacity-100 group-focus-within/section-header:opacity-100">
                         <button type="button" class="${AGY_ICON_BTN_SM}" data-testid="sidebar-add-project-button" data-action="open-project-modal" aria-label="Create New Project" title="Create New Project">${svgHtml("createFolder", 16)}</button>
                       </span>
-                      <button type="button" class="${AGY_ICON_BTN_SM}" data-testid="customize-sidebar-button" data-action="toggle-customize" aria-label="Customize Sidebar" title="Customize Sidebar" aria-expanded="${state.customizeOpen ? "true" : "false"}">${svgHtml("tune", 14)}</button>
+                      <button type="button" class="${AGY_ICON_BTN_SM}" data-testid="customize-sidebar-button" data-action="toggle-customize" aria-label="Customize Sidebar" title="Customize Sidebar" aria-expanded="${state.customizeOpen ? "true" : "false"}">${svgHtml("tune", 16)}</button>
                     </div>
                   </div>
                 </div>

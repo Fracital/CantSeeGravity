@@ -347,7 +347,7 @@ function renderGraphTab({ members }) {
     const angle = (2 * Math.PI * idx) / Math.max(1, active.length) - Math.PI / 2;
     const x = Math.round(cx + rx * Math.cos(angle));
     const y = Math.round(cy + ry * Math.sin(angle));
-    const fill = m.state === "working" ? "#22c55e" : "#2F71E3";
+    const fill = m.state === "working" ? "var(--success, #22c55e)" : "var(--primary, #2F71E3)";
     const tooltip = `${m.name} (${m.state}${m.model ? ", " + m.model : ""})`;
     const clickable = Boolean(m.conversationId);
     edges.push(`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.2" />`);
@@ -367,7 +367,7 @@ function renderGraphTab({ members }) {
     `<div id="${panelId}" class="flex flex-col gap-2 p-3 overflow-y-auto flex-1 min-h-0 items-center" role="tabpanel" aria-labelledby="${labelId}" data-swarm-tab-panel="graph">` +
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 260" class="w-full max-w-[360px] h-auto text-foreground">' +
     edges.join("") +
-    `<circle cx="${cx}" cy="${cy}" r="11" fill="#e23a3a" />` +
+    `<circle cx="${cx}" cy="${cy}" r="11" fill="var(--error, #e23a3a)" />` +
     `<text x="${cx}" y="${cy + 22}" text-anchor="middle" fill="currentColor" font-size="10" font-weight="600">coordinator</text>` +
     nodes.join("") +
     "</svg>" +

@@ -101,6 +101,15 @@ static void test_real_antigravity_import(void) {
     csg_import_paths_t paths;
     assert(csg_import_locate_default(&paths, "/home/dev"));
 
+    FILE *probe_db = fopen(paths.summaries_db, "rb");
+    FILE *probe_pb = fopen(paths.state_pbtxt, "rb");
+    if (!probe_db && !probe_pb) {
+        printf("[SKIP] real Antigravity profile not present at %s (portable CI runner)\n", paths.summaries_db);
+        return;
+    }
+    if (probe_db) fclose(probe_db);
+    if (probe_pb) fclose(probe_pb);
+
     csg_account_store_t store;
     csg_accounts_init(&store);
 

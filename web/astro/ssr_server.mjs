@@ -175,6 +175,27 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "GET" && /^\/api\/stickers\/file_\d{5,9}\.(gif|png|webp)$/.test(url.pathname)) {
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 6000);
+      try {
+        const up = await fetch(`${ORCH_URL}${url.pathname}`, { method: "GET", signal: ac.signal });
+        const buf = Buffer.from(await up.arrayBuffer());
+        res.writeHead(up.status, {
+          "Content-Type": up.headers.get("content-type") || "image/gif",
+          "Content-Length": String(buf.length),
+          "Cache-Control": up.status === 200 ? "public, max-age=86400, immutable" : "no-store",
+        });
+        res.end(buf);
+      } catch (_err) {
+        res.writeHead(502, { ...NO_STORE_HEADERS, "Content-Type": "text/plain; charset=utf-8" });
+        res.end("sticker upstream unavailable");
+      } finally {
+        clearTimeout(timer);
+      }
+      return;
+    }
+
     const isWriteApiProxy =
       (req.method === "GET" || req.method === "PUT" || req.method === "POST") &&
       (url.pathname === "/api/providers" ||
