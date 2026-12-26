@@ -1457,37 +1457,41 @@ if (typeof document !== "undefined") {
         if (shellProjList) shellProjList.style.display = shellShowProjectFolders ? "" : "none";
       };
 
-      const syncPinnedToTabstrip = (row, isPinned) => {
+      const syncPinnedToTabstrip = (row, isPinned, skipEvent = false) => {
         if (!row) return;
         pinnedOverrides[row.id] = Boolean(isPinned);
         saveStoredJson(SIDEBAR_PINNED_STORAGE_KEY, pinnedOverrides);
-        window.dispatchEvent(
-          new CustomEvent("csg:conversation-pin-toggled", {
-            detail: { conversationId: row.id, pinned: Boolean(isPinned), title: row.title, row },
-          })
-        );
+        if (!skipEvent) {
+          window.dispatchEvent(
+            new CustomEvent("csg:conversation-pin-toggled", {
+              detail: { conversationId: row.id, pinned: Boolean(isPinned), title: row.title, row },
+            })
+          );
+        }
         if (window.csgShell && typeof window.csgShell.syncPinnedTab === "function") {
           window.csgShell.syncPinnedTab(row.id, Boolean(isPinned), row);
         }
       };
 
-      const archiveShellConversation = (rid) => {
+      const archiveShellConversation = (rid, opts = {}) => {
         if (!rid) return;
         archivedIds.add(rid);
         saveStoredJson(SIDEBAR_ARCHIVED_STORAGE_KEY, Array.from(archivedIds));
         notifyCore(SIDEBAR_EVENTS.archiveRow, rid);
-        window.dispatchEvent(
-          new CustomEvent("csg:conversation-archived", { detail: { conversationId: rid } })
-        );
+        if (!opts.skipRemote) {
+          window.dispatchEvent(
+            new CustomEvent("csg:conversation-archived", { detail: { conversationId: rid } })
+          );
+        }
         cachedConversations = cachedConversations.filter((x) => x.id !== rid);
         renderIntoShell(cachedConversations);
       };
 
-      const togglePinShellConversation = (rid) => {
+      const togglePinShellConversation = (rid, opts = {}) => {
         const row = cachedConversations.find((x) => x.id === rid);
         if (!row) return;
-        row.pinned = !row.pinned;
-        syncPinnedToTabstrip(row, row.pinned);
+        row.pinned = typeof opts.nextPinned === "boolean" ? opts.nextPinned : !row.pinned;
+        syncPinnedToTabstrip(row, row.pinned, Boolean(opts.skipRemote));
         notifyCore(SIDEBAR_EVENTS.pinnedActions, rid);
         renderIntoShell(cachedConversations);
       };
@@ -1957,6 +1961,7 @@ if (typeof document !== "undefined") {
         rootEl.querySelectorAll('[data-testid="conversation-row-sidebar"]').forEach((rowEl) => {
           rowEl.addEventListener("contextmenu", (ev) => {
             ev.preventDefault();
+            ev.stopPropagation();
             const rid = rowEl.dataset.rowId;
             const row = cachedConversations.find((x) => x.id === rid) || null;
             notifyCore(SIDEBAR_EVENTS.rowMoreOptions, rid);
@@ -2099,6 +2104,7 @@ if (typeof document !== "undefined") {
         shellProjList.querySelectorAll('[data-project-row="true"] > .agy-sidebar-row').forEach((rowEl) => {
           rowEl.addEventListener("contextmenu", (ev) => {
             ev.preventDefault();
+            ev.stopPropagation();
             const wrap = rowEl.closest("[data-project-id]");
             const pid = wrap ? wrap.dataset.projectId : "";
             const proj = norm.find((x) => x.id === pid) || null;
@@ -2129,16 +2135,20 @@ if (typeof document !== "undefined") {
         }
       };
 
-      window.addEventListener("csg:context-menu-action", (ev) => {
+      const handleSidebarContextMenuAction = (ev) => {
         const d = ev.detail || {};
         const cid = d.conversationId || (d.context && d.context.conversationId) || "";
         if (!cid) return;
-        if (d.action === "conversation_archive" || d.action === "archive") {
-          archiveShellConversation(cid);
-        } else if (d.action === "conversation_pin" || d.action === "pin") {
-          togglePinShellConversation(cid);
+        const act = String(d.action || "");
+        const alreadyPosted = ev.type === "csg:menu-action" || Boolean(d.posted || (d.context && d.context.posted));
+        if (act === "conv:archive" || act === "conversation_archive" || act === "archive" || act === "tab:archive") {
+          archiveShellConversation(cid, { skipRemote: alreadyPosted });
+        } else if (act === "conv:toggle_pin" || act === "conversation_pin" || act === "pin" || act === "tab:toggle_pin") {
+          togglePinShellConversation(cid, { skipRemote: alreadyPosted });
         }
-      });
+      };
+      window.addEventListener("csg:menu-action", handleSidebarContextMenuAction);
+      window.addEventListener("csg:context-menu-action", handleSidebarContextMenuAction);
 
       window.addEventListener("csg:open-conversation", (ev) => {
         const d = ev.detail || {};

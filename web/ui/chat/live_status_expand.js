@@ -92,6 +92,90 @@ function isGenericNoiseStep(tc) {
   return /^(?:thinking|thought|tool execution)$/i.test(n.trim());
 }
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+const SAFE_STEP_ICON_PATHS = Object.freeze({
+  terminal: "M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H160v400Zm140-40-56-56 103-104-104-104 57-56 160 160-160 160Zm180 0v-80h240v80H480Z",
+  file: "M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z",
+  edit: "M200-200h57l391-391-57-57-391 391v57Zm-80 80v-170l528-527q12-11 26.5-17t30.5-6q16 0 31 6t26 18l55 56q12 11 17.5 26t5.5 30q0 16-5.5 30.5T817-647L290-120H120Z",
+  search: "M784-120 532-372q-30 24-69 38t-83 14q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l252 252-56 56ZM380-400q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z",
+  board: "M240-400h320v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Z",
+  tool: "M756-120 537-339l84-84 219 219-84 84Zm-552 0-84-84 276-276-68-68-28 28-51-51v82l-28 28-121-121 28-28h82l-50-50 142-142q20-20 43-29t47-9q24 0 47 9t43 29l-92 92 50 50-28 28 68 68 90-90q-4-11-6.5-23t-2.5-24q0-59 40.5-99.5T701-841q15 0 28.5 3t27.5 9l-99 99 72 72 99-99q7 14 9.5 27.5T841-701q0 59-40.5 99.5T701-561q-12 0-24-2t-23-7L204-120Z"
+});
+
+const SAFE_STEP_ICON_SVG_TO_KEY = new Map(
+  Object.entries(SAFE_STEP_ICON_PATHS).map(([key, d]) => [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 opacity-75"><path d="${d}"/></svg>`,
+    key
+  ])
+);
+
+function resolveAllowedStepIconKey(rawIcon) {
+  if (typeof rawIcon !== "string" || !rawIcon) return "";
+  if (Object.prototype.hasOwnProperty.call(SAFE_STEP_ICON_PATHS, rawIcon)) {
+    return rawIcon;
+  }
+  return SAFE_STEP_ICON_SVG_TO_KEY.get(rawIcon) || "";
+}
+
+function createSafeStepIconEl(rawIcon) {
+  const key = resolveAllowedStepIconKey(rawIcon);
+  if (!key || typeof document === "undefined" || typeof document.createElementNS !== "function") {
+    return null;
+  }
+  const wrap = document.createElement("span");
+  wrap.className = "inline-flex shrink-0 items-center opacity-75";
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("xmlns", SVG_NS);
+  svg.setAttribute("width", "14");
+  svg.setAttribute("height", "14");
+  svg.setAttribute("viewBox", "0 -960 960 960");
+  svg.setAttribute("fill", "currentColor");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "h-3.5 w-3.5 shrink-0 opacity-75");
+  const path = document.createElementNS(SVG_NS, "path");
+  path.setAttribute("d", SAFE_STEP_ICON_PATHS[key]);
+  svg.appendChild(path);
+  wrap.appendChild(svg);
+  return wrap;
+}
+
+function appendSafeStepRowContent(targetEl, pres, label) {
+  const iconEl = createSafeStepIconEl(pres && pres.icon);
+  if (iconEl) targetEl.appendChild(iconEl);
+  const rawPath = pres && pres.filePath ? String(pres.filePath).trim() : "";
+  const fileBase = pres && pres.fileBase ? String(pres.fileBase) : "";
+  const safeHref = rawPath
+    ? (/^file:\/\//i.test(rawPath)
+        ? rawPath
+        : (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawPath) ? "" : `file://${rawPath}`))
+    : "";
+  if (safeHref && fileBase && label.endsWith(fileBase)) {
+    const verb = label.slice(0, label.length - fileBase.length).trim();
+    const verbSpan = document.createElement("span");
+    verbSpan.className = "shrink-0";
+    verbSpan.textContent = verb;
+    const link = document.createElement("a");
+    link.setAttribute("href", safeHref);
+    link.setAttribute("data-file-uri", safeHref);
+    link.className = "csg-file-link inline-pill inline-flex items-center gap-1 rounded px-1 text-link no-underline hover:bg-secondary truncate min-w-0";
+    link.style.textDecoration = "none";
+    link.style.color = "var(--agy-theme-link,#d8716c)";
+    link.setAttribute("title", rawPath);
+    const bdi = document.createElement("bdi");
+    bdi.className = "context-scope-mention truncate";
+    bdi.textContent = fileBase;
+    link.appendChild(bdi);
+    targetEl.appendChild(verbSpan);
+    targetEl.appendChild(link);
+    return;
+  }
+  const labelSpan = document.createElement("span");
+  labelSpan.className = "truncate min-w-0";
+  labelSpan.textContent = label;
+  targetEl.appendChild(labelSpan);
+}
+
 function presentLiveStep(step) {
   if (!step || isGenericNoiseStep(step)) return null;
   if (typeof step === "string") {
@@ -102,7 +186,7 @@ function presentLiveStep(step) {
     }
     const pres = formatStepRowPresentation({ name: raw });
     return {
-      icon: pres.icon || "",
+      icon: resolveAllowedStepIconKey(pres.icon),
       label: resolveSenderUuidLabel(pres.label || raw),
       filePath: pres.filePath || "",
       fileBase: pres.fileBase || ""
@@ -116,11 +200,16 @@ function presentLiveStep(step) {
   if (step.label && String(step.label).trim() && !step.name && !step.tool) {
     const l = String(step.label).trim();
     if (/^tool execution$/i.test(l)) return null;
-    return { icon: step.icon || "", label: resolveSenderUuidLabel(l), filePath: step.filePath || "", fileBase: step.fileBase || "" };
+    return {
+      icon: resolveAllowedStepIconKey(step.icon),
+      label: resolveSenderUuidLabel(l),
+      filePath: step.filePath || "",
+      fileBase: step.fileBase || ""
+    };
   }
   const pres = formatStepRowPresentation(step);
   return {
-    icon: pres.icon || "",
+    icon: resolveAllowedStepIconKey(pres.icon),
     label: resolveSenderUuidLabel(pres.label || ""),
     filePath: pres.filePath || "",
     fileBase: pres.fileBase || ""
@@ -315,16 +404,6 @@ export function renderLiveStepsInto(panelEl, steps) {
         : (presentLiveStep(s) || { icon: "", label: String(s || ""), filePath: "", fileBase: "" });
       const label = resolveSenderUuidLabel(pres.label || "");
       const detail = typeof s === "object" && s ? String(s.detail || "").trim() : "";
-      const iconHtml = pres.icon ? `<span class="inline-flex shrink-0 items-center opacity-75">${pres.icon}</span>` : "";
-      let labelHtml = `<span class="truncate min-w-0">${escapeHtml(label)}</span>`;
-      if (pres.filePath && pres.fileBase && label.endsWith(pres.fileBase)) {
-        const verb = label.slice(0, label.length - pres.fileBase.length).trim();
-        const fileHref = pres.filePath.startsWith("file://") ? pres.filePath : `file://${pres.filePath}`;
-        labelHtml =
-          `<span class="shrink-0">${escapeHtml(verb)}</span>` +
-          `<a href="${escapeHtml(fileHref)}" data-file-uri="${escapeHtml(fileHref)}" class="csg-file-link inline-pill inline-flex items-center gap-1 rounded px-1 text-link no-underline hover:bg-secondary truncate min-w-0" style="text-decoration:none;color:var(--agy-theme-link,#d8716c);" title="${escapeHtml(pres.filePath)}">` +
-          `<bdi class="context-scope-mention truncate">${escapeHtml(pres.fileBase)}</bdi></a>`;
-      }
       const itemWrap = document.createElement("div");
       itemWrap.className = "csg-worked-for-tool-row flex flex-col";
 
@@ -333,7 +412,7 @@ export function renderLiveStepsInto(panelEl, steps) {
         btn.type = "button";
         btn.setAttribute("aria-expanded", "false");
         btn.className = "csg-worked-for-tool-head flex items-center gap-1.5 py-0.5 px-1 text-[13px] leading-5 text-muted-foreground hover:text-foreground min-w-0 w-full text-left bg-transparent border-0 cursor-pointer";
-        btn.innerHTML = `${iconHtml}${labelHtml}`;
+        appendSafeStepRowContent(btn, pres, label);
         const drawer = document.createElement("div");
         drawer.className = "csg-collapsible-body";
         drawer.setAttribute("data-open", "false");
@@ -356,14 +435,14 @@ export function renderLiveStepsInto(panelEl, steps) {
       } else {
         const line = document.createElement("div");
         line.className = "csg-worked-for-tool-head flex items-center gap-1.5 py-0.5 px-1 text-[13px] leading-5 text-muted-foreground min-w-0 w-full text-left";
-        line.innerHTML = `${iconHtml}${labelHtml}`;
+        appendSafeStepRowContent(line, pres, label);
         itemWrap.appendChild(line);
       }
       rowsHost.appendChild(itemWrap);
     }
   }
 
-  inner.innerHTML = "";
+  while (inner.firstChild) inner.removeChild(inner.firstChild);
   inner.appendChild(rowsHost);
 }
 

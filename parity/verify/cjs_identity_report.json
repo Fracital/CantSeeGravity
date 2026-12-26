@@ -8238,7 +8238,7 @@
       "c_node_count": 192,
       "js_node_count": 192,
       "c_token_count": 41,
-      "js_token_count": 487,
+      "js_token_count": 489,
       "c_event_count": 11,
       "node_diff": {
         "c_only": [],
@@ -8834,7 +8834,7 @@
       },
       "event_diff": {
         "c_unmatched": [],
-        "js_listener_count": 81,
+        "js_listener_count": 82,
         "matched": 30
       },
       "token_diff": {

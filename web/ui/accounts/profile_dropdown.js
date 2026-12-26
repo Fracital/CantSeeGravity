@@ -226,7 +226,30 @@
     }
   }
 
-  function buildFallbackRingCell(val) {
+  function formatFallbackReset(resetVal) {
+    if (resetVal == null || resetVal === "") return "";
+    let sec = 0;
+    if (typeof resetVal === "number" && Number.isFinite(resetVal)) {
+      if (resetVal > 1e12) sec = Math.max(0, Math.floor((resetVal - Date.now()) / 1000));
+      else if (resetVal > 1e9) sec = Math.max(0, Math.floor(resetVal - Date.now() / 1000));
+      else sec = Math.max(0, Math.floor(resetVal));
+    } else if (typeof resetVal === "string") {
+      const trimmed = resetVal.trim();
+      if (!trimmed) return "";
+      const parsed = Date.parse(trimmed);
+      if (Number.isFinite(parsed)) sec = Math.max(0, Math.floor((parsed - Date.now()) / 1000));
+      else return trimmed;
+    }
+    if (sec <= 0) return "";
+    const d = Math.floor(sec / 86400);
+    const h = Math.floor((sec % 86400) / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    if (d > 0) return d + "d " + h + "h";
+    if (h > 0) return h + "h " + m + "m";
+    return Math.max(1, m) + "m";
+  }
+
+  function buildFallbackRingCell(val, titlePrefix, fallbackReset) {
     const cell = document.createElement("span");
     cell.className = "agy-usage-cell tabular-nums";
     let pct = null;
@@ -239,11 +262,17 @@
         pct = Math.max(0, Math.min(100, Math.round(raw)));
       }
     }
+    const rawReset =
+      val && typeof val === "object"
+        ? (val.resetTime || val.reset_time || val.reset_in_seconds || val.resetInSeconds || val.reset || fallbackReset)
+        : fallbackReset;
+    const resetShort = formatFallbackReset(rawReset);
+    if (resetShort) cell.setAttribute("data-reset", resetShort);
     if (pct !== null) {
       const r = 13;
       const c = 2 * Math.PI * r;
       const offset = c * (1 - pct / 100);
-      const cls = pct < 10 ? "agy-usage-ring-red" : (pct < 25 ? "agy-usage-ring-yellow" : "agy-usage-ring-green");
+      const cls = pct < 15 ? "agy-usage-ring-red" : (pct < 35 ? "agy-usage-ring-yellow" : "agy-usage-ring-green");
       const ring = document.createElement("span");
       ring.className = "agy-usage-ring";
       ring.innerHTML =
@@ -253,15 +282,17 @@
         c.toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '" transform="rotate(-90 16 16)"/></svg>';
       cell.appendChild(ring);
       const lbl = document.createElement("span");
-      lbl.className = pct <= 20 ? "agy-usage-pct agy-usage-pct-warn" : "agy-usage-pct agy-usage-pct-muted";
+      lbl.className = pct < 35 ? "agy-usage-pct agy-usage-pct-warn" : "agy-usage-pct agy-usage-pct-muted";
       lbl.textContent = pct + "%";
       cell.appendChild(lbl);
+      cell.title = (titlePrefix ? titlePrefix + ": " : "") + pct + "% left" + (resetShort ? ", resets in " + resetShort : "");
     } else {
       const dash = document.createElement("span");
       dash.className = "agy-usage-pct agy-usage-pct-muted";
       dash.style.opacity = "0.55";
       dash.textContent = "--";
       cell.appendChild(dash);
+      cell.title = (titlePrefix ? titlePrefix + ": " : "") + "quota unknown" + (resetShort ? ", resets in " + resetShort : "");
     }
     return cell;
   }
@@ -308,10 +339,10 @@
         name.textContent = String(a.brand || "Gemini");
         left.appendChild(name);
         row.appendChild(left);
-        row.appendChild(buildFallbackRingCell(a.g_5h != null ? a.g_5h : a.g5h));
-        row.appendChild(buildFallbackRingCell(a.g_wk != null ? a.g_wk : a.gWk));
-        row.appendChild(buildFallbackRingCell(a.c_5h != null ? a.c_5h : a.c5h));
-        row.appendChild(buildFallbackRingCell(a.c_wk != null ? a.c_wk : a.cWk));
+        row.appendChild(buildFallbackRingCell(a.g_5h != null ? a.g_5h : a.g5h, "Gemini 5h", a.g_5h_reset || a.g5hReset));
+        row.appendChild(buildFallbackRingCell(a.g_wk != null ? a.g_wk : a.gWk, "Gemini Weekly", a.g_wk_reset || a.gWkReset));
+        row.appendChild(buildFallbackRingCell(a.c_5h != null ? a.c_5h : a.c5h, "Claude 5h", a.c_5h_reset || a.c5hReset));
+        row.appendChild(buildFallbackRingCell(a.c_wk != null ? a.c_wk : a.cWk, "Claude Weekly", a.c_wk_reset || a.cWkReset));
         matrix.appendChild(row);
       }
     }

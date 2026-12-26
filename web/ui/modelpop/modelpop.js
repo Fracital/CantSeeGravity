@@ -1385,6 +1385,47 @@
     return out;
   }
 
+  function humanizeModelLabel(modelId, displayName) {
+    const raw = String(displayName || modelId || "").trim();
+    if (!raw) return "";
+    /* If already nicely formatted with spaces and uppercase (not a raw hyphen slug), keep it */
+    if (/\s/.test(raw) && !/^[a-z0-9._:-]+$/.test(raw)) return raw;
+    const stripped = raw.replace(/^persona:[^:]+:/i, "").replace(/^raw@[^:]+:/i, "").replace(/^models\//i, "");
+    const known = {
+      "gpt-5.4-mini": "GPT-5.4 Mini",
+      "gpt-5.4": "GPT-5.4",
+      "gpt-5.2-codex": "GPT-5.2 Codex",
+      "gpt-5.3-codex": "GPT-5.3 Codex",
+      "gpt-5-codex": "GPT-5 Codex",
+      "codex-mini-latest": "Codex Mini Latest",
+      "o3": "o3",
+      "o3-mini": "o3-mini",
+      "o4-mini": "o4-mini",
+      "gemini-3-flash": "Gemini 3 Flash",
+      "gemini-3-pro": "Gemini 3 Pro",
+      "gemini-2.5-pro": "Gemini 2.5 Pro",
+      "gemini-2.5-flash": "Gemini 2.5 Flash",
+      "gemini-2.5-flash-lite": "Gemini 2.5 Flash Lite"
+    };
+    const low = stripped.toLowerCase();
+    if (known[low]) return known[low];
+    return stripped
+      .split(/[-_]+/)
+      .filter(Boolean)
+      .map(function (tok) {
+        const tl = tok.toLowerCase();
+        if (tl === "gpt") return "GPT";
+        if (tl === "ai") return "AI";
+        if (tl === "cli") return "CLI";
+        if (tl === "glm") return "GLM";
+        if (/^o\d+$/i.test(tok)) return tl;
+        if (/^\d/.test(tok)) return tok;
+        return tok.charAt(0).toUpperCase() + tok.slice(1);
+      })
+      .join(" ")
+      .replace(/\bGPT (\d)/g, "GPT-$1");
+  }
+
   function renderLiveProviderSubmenuHtml(snap, key) {
     const spec = LIVE_AG_PROVIDER_SUBMENUS.find(function (p) { return p.key === key; });
     if (!spec) return renderFamilySubmenuHtml(snap, key);
@@ -1393,6 +1434,7 @@
     for (let i = 0; i < list.length; i++) {
       const cm = list[i];
       const selected = snap.selectedModelId === cm.modelName;
+      const label = humanizeModelLabel(cm.modelName, cm.displayName);
       rows +=
         '<button type="button" role="menuitemradio" class="' + AGY_OVERLAY_ITEM_CLASS + '" ' +
         'data-testid="model-selector-custom-item" data-model-id="' + escapeHtml(cm.modelName) + '" ' +
@@ -1400,7 +1442,7 @@
         (selected ? 'data-checked="" aria-checked="true" data-selected="true"' : 'data-unchecked="" aria-checked="false" data-selected="false"') + '>' +
         '<span class="csg-model-row-main csg-family-row flex items-center gap-1.5 min-w-0 flex-1 truncate">' +
         renderFamilyIconHtml(cm.familyId || spec.iconKey) +
-        '<span class="csg-model-row-label min-w-0 truncate text-sm text-left" data-testid="model-selector-row-label">' + escapeHtml(cm.displayName) + "</span>" +
+        '<span class="csg-model-row-label min-w-0 truncate text-sm text-left" data-testid="model-selector-row-label">' + escapeHtml(label) + "</span>" +
         "</span>" +
         '<span class="csg-model-row-right flex shrink-0 pl-1 opacity-70">' +
         (selected ? '<span class="csg-model-row-check" data-checked="" aria-label="Selected">' + renderGlyphSvg("check", 14) + "</span>" : "") +
@@ -1408,10 +1450,8 @@
     }
     return (
       '<div role="menu" data-agy-provider-flyout="' + escapeHtml(spec.key) + '" data-side="right" data-align="start" data-open="" aria-orientation="vertical" ' +
+      'aria-label="' + escapeHtml(spec.label) + ' models" ' +
       'class="' + AGY_OVERLAY_PANEL_CLASS + ' agy-effort-flyout csg-family-flyout min-w-52 max-w-72">' +
-      '<div class="csg-model-picker-header ' + AGY_HEADER_CLASS + '">' +
-      '<span class="csg-family-row">' + renderFamilyIconHtml(spec.iconKey) + "<span>" + escapeHtml(spec.label) + "</span></span>" +
-      "</div>" +
       rows +
       "</div>"
     );
@@ -1419,9 +1459,22 @@
 
   function formatResetLabel(raw) {
     if (!raw) return "";
+    if (typeof raw === "number" && Number.isFinite(raw) && raw > 0) {
+      const ms = raw > 1e12 ? raw : raw * 1000;
+      const diffMs = Math.max(0, ms - Date.now());
+      const mins = Math.round(diffMs / 60000);
+      if (mins < 60) return "Resets in " + mins + "m";
+      const hrs = Math.floor(mins / 60);
+      const remM = mins % 60;
+      if (hrs < 24) return "Resets in " + hrs + "h " + remM + "m";
+      const days = Math.floor(hrs / 24);
+      return "Resets in " + days + "d " + (hrs % 24) + "h";
+    }
     if (typeof raw === "string") {
-      if (/^\d+[hm]/.test(raw.trim())) return "Resets in " + raw.trim();
-      const dt = Date.parse(raw);
+      const s = raw.trim();
+      if (!s) return "";
+      if (/^\d+[dhm]/i.test(s)) return "Resets in " + s;
+      const dt = Date.parse(s);
       if (Number.isFinite(dt)) {
         const diffMs = Math.max(0, dt - Date.now());
         const mins = Math.round(diffMs / 60000);
@@ -1432,9 +1485,36 @@
         const days = Math.floor(hrs / 24);
         return "Resets in " + days + "d " + (hrs % 24) + "h";
       }
-      return raw.trim();
+      return s;
     }
     return "";
+  }
+
+  function normalizeQuotaPct(src) {
+    if (src == null) return null;
+    if (typeof src === "object") {
+      if (typeof src.remainingFraction === "number" && Number.isFinite(src.remainingFraction)) {
+        const f = src.remainingFraction;
+        if (f <= 0) return 0;
+        if (f < 0.01) return 1;
+        return Math.max(0, Math.min(100, Math.round(f * 100)));
+      }
+      const p = src.remaining_pct != null ? src.remaining_pct
+        : (src.remainingPercent != null ? src.remainingPercent
+          : (src.pct != null ? src.pct : src.remaining));
+      if (typeof p === "number" && Number.isFinite(p)) {
+        if (p <= 0) return 0;
+        if (p > 0 && p <= 1) return p < 0.01 ? 1 : Math.round(p * 100);
+        return Math.max(0, Math.min(100, Math.round(p)));
+      }
+      return null;
+    }
+    if (typeof src === "number" && Number.isFinite(src)) {
+      if (src <= 0) return 0;
+      if (src > 0 && src <= 1) return src < 0.01 ? 1 : Math.round(src * 100);
+      return Math.max(0, Math.min(100, Math.round(src)));
+    }
+    return null;
   }
 
   function extractUsageRows(data) {
@@ -1454,12 +1534,9 @@
         const q = quotas[i];
         if (!q || typeof q !== "object") continue;
         const label = String(q.label || q.displayName || q.name || q.model || q.id || "Model");
-        const group = String(q.account || q.provider || (quotas.length > 0 ? "Model Quotas" : ""));
-        const rawPct = q.remainingFraction != null ? q.remainingFraction * 100
-          : (q.remaining_pct != null ? q.remaining_pct : (q.pct != null ? q.pct : q.remaining));
-        const pct = typeof rawPct === "number" && Number.isFinite(rawPct)
-          ? Math.max(0, Math.min(100, Math.round(rawPct > 0 && rawPct <= 1 ? rawPct * 100 : rawPct)))
-          : 100;
+        const group = String(q.account || q.provider || "Model Quotas");
+        const pct = normalizeQuotaPct(q);
+        if (pct === null) continue;
         const reset = formatResetLabel(q.resetTime || q.reset_at || q.resetsIn || q.reset_in || "");
         pushRow(group, label, pct, reset, classifyFamily(label, label, q.provider || ""));
       }
@@ -1472,21 +1549,18 @@
           (agyList.length > 1 ? ("Antigravity Account " + (i + 1)) : "Antigravity")
         ).trim();
         const pairs = [
-          { label: (a.brand || "Gemini") + " (5h)", val: a.g_5h != null ? a.g_5h : a.g5h, fam: "gemini" },
-          { label: (a.brand || "Gemini") + " (Weekly)", val: a.g_wk != null ? a.g_wk : a.gWk, fam: "gemini" },
-          { label: "Claude (5h)", val: a.c_5h != null ? a.c_5h : a.c5h, fam: "claude" },
-          { label: "Claude (Weekly)", val: a.c_wk != null ? a.c_wk : a.cWk, fam: "claude" }
+          { label: (a.brand || "Gemini") + " (5h)", val: a.g_5h != null ? a.g_5h : a.g5h, siblingReset: a.g_5h_reset || a.g5hReset, fam: "gemini" },
+          { label: (a.brand || "Gemini") + " (Weekly)", val: a.g_wk != null ? a.g_wk : a.gWk, siblingReset: a.g_wk_reset || a.gWkReset, fam: "gemini" },
+          { label: "Claude (5h)", val: a.c_5h != null ? a.c_5h : a.c5h, siblingReset: a.c_5h_reset || a.c5hReset, fam: "claude" },
+          { label: "Claude (Weekly)", val: a.c_wk != null ? a.c_wk : a.cWk, siblingReset: a.c_wk_reset || a.cWkReset, fam: "claude" }
         ];
         for (let k = 0; k < pairs.length; k++) {
           const item = pairs[k];
           if (item.val == null) continue;
+          const pct = normalizeQuotaPct(item.val);
+          if (pct === null) continue;
           const vObj = typeof item.val === "object" ? item.val : null;
-          const rawPct = vObj
-            ? (vObj.remainingFraction != null ? vObj.remainingFraction * 100 : (vObj.remaining_pct != null ? vObj.remaining_pct : vObj.pct))
-            : item.val;
-          if (typeof rawPct !== "number" || !Number.isFinite(rawPct)) continue;
-          const pct = Math.max(0, Math.min(100, Math.round(rawPct > 0 && rawPct <= 1 ? rawPct * 100 : rawPct)));
-          const reset = formatResetLabel(vObj && (vObj.resetTime || vObj.reset_at || vObj.resetsIn));
+          const reset = formatResetLabel((vObj && (vObj.resetTime || vObj.reset_at || vObj.resetsIn)) || item.siblingReset || "");
           pushRow(acctName, item.label, pct, reset, item.fam);
         }
       }
@@ -1494,25 +1568,35 @@
       for (let i = 0; i < provList.length; i++) {
         const p = provList[i];
         if (!p || typeof p !== "object") continue;
-        const label = String(p.label || p.brand || p.name || p.id || "Provider");
-        const src = p.h5 != null ? p.h5 : (p.wk != null ? p.wk : p.remaining_pct);
-        const vObj = src && typeof src === "object" ? src : null;
-        const rawPct = vObj
-          ? (vObj.remainingFraction != null ? vObj.remainingFraction * 100 : (vObj.remaining_pct != null ? vObj.remaining_pct : vObj.pct))
-          : src;
-        if (typeof rawPct !== "number" || !Number.isFinite(rawPct)) continue;
-        const pct = Math.max(0, Math.min(100, Math.round(rawPct > 0 && rawPct <= 1 ? rawPct * 100 : rawPct)));
-        const reset = formatResetLabel((vObj && (vObj.resetTime || vObj.reset_at)) || p.resetTime || p.reset_at);
-        pushRow("Providers", label, pct, reset, classifyFamily(label, label, p.id || ""));
+        const baseLabel = String(p.label || p.brand || p.name || p.id || "Provider");
+        const fam = classifyFamily(baseLabel, baseLabel, p.id || "");
+        const fiveH = p.five_hour != null ? p.five_hour : p.h5;
+        const weekly = p.weekly != null ? p.weekly : p.wk;
+        if (fiveH != null || weekly != null) {
+          if (fiveH != null) {
+            const pct5 = normalizeQuotaPct(fiveH);
+            if (pct5 !== null) {
+              const v5 = typeof fiveH === "object" ? fiveH : null;
+              const r5 = formatResetLabel((v5 && (v5.resetTime || v5.reset_at || v5.resetsIn)) || p.five_hour_reset || p.h5_reset || p.resetTime || p.reset_at || "");
+              pushRow("Providers", weekly != null ? (baseLabel + " (5h)") : baseLabel, pct5, r5, fam);
+            }
+          }
+          if (weekly != null) {
+            const pctW = normalizeQuotaPct(weekly);
+            if (pctW !== null) {
+              const vW = typeof weekly === "object" ? weekly : null;
+              const rW = formatResetLabel((vW && (vW.resetTime || vW.reset_at || vW.resetsIn)) || p.weekly_reset || p.wk_reset || p.resetTime || p.reset_at || "");
+              pushRow("Providers", fiveH != null ? (baseLabel + " (Weekly)") : baseLabel, pctW, rW, fam);
+            }
+          }
+        } else if (p.remaining_pct != null || p.remainingFraction != null) {
+          const pct = normalizeQuotaPct(p);
+          if (pct !== null) {
+            const r = formatResetLabel(p.resetTime || p.reset_at || "");
+            pushRow("Providers", baseLabel, pct, r, fam);
+          }
+        }
       }
-    }
-    if (out.length === 0) {
-      return [
-        { group: "Antigravity", label: "Gemini Neon", pct: 100, reset: "5h rolling window", familyId: "gemini" },
-        { group: "Antigravity", label: "Claude Sonnet 5.5", pct: 100, reset: "5h rolling window", familyId: "claude" },
-        { group: "Antigravity", label: "Gemini Helium", pct: 100, reset: "5h rolling window", familyId: "gemini" },
-        { group: "Providers", label: "MiniMax", pct: 100, reset: "Active pool", familyId: "minimax" }
-      ];
     }
     return out;
   }
@@ -1520,28 +1604,33 @@
   function renderUsageFlyoutHtml(usageData, opts) {
     const rows = extractUsageRows(usageData);
     let body = "";
-    let lastGroup = null;
-    for (let i = 0; i < rows.length; i++) {
-      const r = rows[i];
-      if (r.group && r.group !== lastGroup) {
-        if (lastGroup !== null) {
-          body += '<div class="csg-model-sep h-px bg-border my-1" role="separator" aria-orientation="horizontal"></div>';
+    if (rows.length === 0) {
+      const msg = opts && opts.refreshing ? "Fetching live quota..." : "Quota unknown";
+      body = '<div class="csg-usage-empty">' + escapeHtml(msg) + "</div>";
+    } else {
+      let lastGroup = null;
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        if (r.group && r.group !== lastGroup) {
+          if (lastGroup !== null) {
+            body += '<div class="csg-model-sep h-px bg-border my-1" role="separator" aria-orientation="horizontal"></div>';
+          }
+          body += '<div class="csg-usage-group-head">' + escapeHtml(r.group) + "</div>";
+          lastGroup = r.group;
         }
-        body += '<div class="csg-usage-group-head">' + escapeHtml(r.group) + "</div>";
-        lastGroup = r.group;
+        const barCls = r.pct < 15 ? "csg-usage-bar-red" : (r.pct < 35 ? "csg-usage-bar-amber" : "csg-usage-bar-green");
+        body +=
+          '<div class="csg-usage-row">' +
+          '<div class="csg-usage-row-top flex items-center justify-between gap-3">' +
+          '<span class="csg-family-row flex items-center gap-1.5 min-w-0 flex-1">' + renderFamilyIconHtml(r.familyId) + '<span class="csg-usage-label truncate">' + escapeHtml(r.label) + "</span></span>" +
+          ' <span class="csg-usage-pct shrink-0">' + r.pct + "%</span>" +
+          "</div>" +
+          '<div class="csg-usage-track"><div class="csg-usage-fill ' + barCls + '" data-pct="' + r.pct + '"></div></div>' +
+          (r.reset ? '<div class="csg-usage-reset">' + escapeHtml(r.reset) + "</div>" : "") +
+          "</div>";
       }
-      const barCls = r.pct < 15 ? "csg-usage-bar-red" : (r.pct < 35 ? "csg-usage-bar-amber" : "csg-usage-bar-green");
-      body +=
-        '<div class="csg-usage-row">' +
-        '<div class="csg-usage-row-top flex items-center justify-between gap-3">' +
-        '<span class="csg-family-row flex items-center gap-1.5 min-w-0 flex-1">' + renderFamilyIconHtml(r.familyId) + '<span class="csg-usage-label truncate">' + escapeHtml(r.label) + "</span></span>" +
-        ' <span class="csg-usage-pct shrink-0">' + r.pct + "%</span>" +
-        "</div>" +
-        '<div class="csg-usage-track"><div class="csg-usage-fill ' + barCls + '" data-pct="' + r.pct + '"></div></div>' +
-        (r.reset ? '<div class="csg-usage-reset">' + escapeHtml(r.reset) + "</div>" : "") +
-        "</div>";
     }
-    const statusText = opts && opts.refreshing ? "Refreshing..." : (usageData ? "Live quota" : "Pool status");
+    const statusText = opts && opts.refreshing ? "Refreshing..." : (rows.length > 0 ? "Live quota" : "Quota unknown");
     return (
       '<div role="menu" data-agy-usage-flyout="1" data-side="right" data-align="start" data-open="" aria-label="Model Usage" ' +
       'class="' + AGY_OVERLAY_PANEL_CLASS + ' agy-effort-flyout csg-usage-flyout min-w-64 max-w-80 max-h-[min(360px,calc(100vh-120px))] overflow-y-auto">' +
@@ -1694,7 +1783,7 @@
       '<div class="csg-model-picker-header ' + AGY_HEADER_CLASS + '"><span>Orchestrator Model</span></div>' +
       rows +
       '<div class="csg-model-sep h-px bg-border my-1 -mx-1" role="separator" aria-orientation="horizontal"></div>' +
-      '<div class="csg-model-picker-header ' + AGY_HEADER_CLASS + '"><span>Thinking Effort</span></div>' +
+      '<div class="csg-model-picker-header ' + AGY_HEADER_CLASS + '"><span>Reasoning Effort</span></div>' +
       effortBtns +
       "</div>"
     );
@@ -1724,11 +1813,8 @@
     }
     return (
       '<div role="menu" data-agy-provider-flyout="' + escapeHtml(grp.key) + '" data-side="right" data-align="start" data-open="" aria-orientation="vertical" ' +
+      'aria-label="' + escapeHtml(grp.label) + ' models" ' +
       'class="' + AGY_OVERLAY_PANEL_CLASS + ' agy-effort-flyout csg-family-flyout min-w-52 max-w-72">' +
-      '<div class="csg-model-picker-header ' + AGY_HEADER_CLASS + '">' +
-      '<span class="csg-family-row">' + renderFamilyIconHtml(grp.familyId) + "<span>" + escapeHtml(grp.label) + "</span></span>" +
-      '<span class="csg-model-group-count opacity-60 text-xs">' + grp.models.length + "</span>" +
-      "</div>" +
       rows +
       "</div>"
     );
@@ -1773,9 +1859,15 @@
         "</button>";
     }
     const headerTitle = isLive ? "Reasoning Effort" : "Thinking Effort";
+    const liveAttrs = isLive
+      ? ' ' + 'data-' + 'testid="agy-model-selector-effort-flyout" data-agy-effort-flyout="1" aria-label="Reasoning effort"'
+      : ' id="csg-effort-submenu" data-testid="model-selector-effort-group"';
+    const headerAttrs = isLive
+      ? ' class="csg-model-picker-header ' + AGY_HEADER_CLASS + ' font-medium" data-action="modelpop.effort.info"'
+      : ' id="csg-effort-header" class="csg-model-picker-header ' + AGY_HEADER_CLASS + '" data-testid="model-selector-effort-header" data-action="modelpop.effort.info"';
     return (
-      '<div role="menu" id="csg-effort-submenu" data-side="right" data-align="start" data-open="" aria-orientation="vertical" class="' + AGY_OVERLAY_PANEL_CLASS + ' csg-effort-submenu min-w-40 max-w-60" data-testid="model-selector-effort-group">' +
-      '<div id="csg-effort-header" class="csg-model-picker-header ' + AGY_HEADER_CLASS + '" data-testid="model-selector-effort-header" data-action="modelpop.effort.info">' +
+      '<div role="menu"' + liveAttrs + ' data-side="right" data-align="start" data-open="" aria-orientation="vertical" class="' + AGY_OVERLAY_PANEL_CLASS + ' csg-effort-submenu agy-effort-flyout min-w-40 max-w-60">' +
+      '<div' + headerAttrs + '>' +
       "<span>" + headerTitle + "</span>" +
       '<span data-testid="model-selector-effort-info" title="Controls how much thinking the model uses before answering.">' + renderGlyphSvg("info", 13) + "</span>" +
       "</div>" +
@@ -2038,12 +2130,12 @@
     flyEl.style.maxHeight = isUsage ? "min(360px, calc(100vh - 120px))" : "calc(100vh - 96px)";
     flyEl.style.overflowY = "auto";
     const flyRect = flyEl.getBoundingClientRect();
-    const flyW = Math.min(vw - 24, Math.max(flyEl.offsetWidth || 0, flyRect.width || (isUsage ? 272 : 220)));
+    const flyW = Math.min(vw - 24, Math.max(flyEl.offsetWidth || 0, flyRect.width || (isUsage ? 272 : 160)));
     const flyH = Math.min(maxH, Math.max(flyEl.offsetHeight || 0, flyRect.height || 180));
-    let left = popRect.right - 2;
+    let left = popRect.right + 2;
     let side = "right";
     if (left + flyW > vw - 12) {
-      const leftCandidate = popRect.left - flyW - 4;
+      const leftCandidate = popRect.left - flyW - 2;
       if (leftCandidate >= 12) {
         left = leftCandidate;
         side = "left";
@@ -2500,6 +2592,9 @@
     getSharedStore: getSharedStore,
     fetchLiveProviders: fetchLiveProviders,
     fetchLiveUsage: fetchLiveUsage,
+    humanizeModelLabel: humanizeModelLabel,
+    normalizeQuotaPct: normalizeQuotaPct,
+    formatResetLabel: formatResetLabel,
     extractUsageRows: extractUsageRows,
     openViewUsage: openViewUsage,
     positionPanelAboveTrigger: positionPanelAboveTrigger,

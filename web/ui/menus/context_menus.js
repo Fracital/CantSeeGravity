@@ -62,7 +62,7 @@ export const CONVERSATION_CONTEXT_MENU = Object.freeze({
   panelRect: Object.freeze({ x: 22, y: 209, w: 160, h: 305 }),
   zIndex: MENU_Z_INDEX,
   items: Object.freeze([
-    { id: "conv_rename", testid: "conversation-rename-menu-item", kind: "action", label: "Rename", shortcut: "F2", iconId: "pencil", action: "conv:rename", eventId: 1390 },
+    { id: "conv_rename", testid: "conversation-rename-menu-item", kind: "action", label: "Rename", iconId: "pencil", action: "conv:rename", eventId: 1390 },
     { id: "conv_pin", testid: "conversation-pin-menu-item", kind: "action", label: "Unpin", iconId: "unpin", action: "conv:toggle_pin", eventId: 1391 },
     { id: "conv_mark_read", testid: "conversation-mark-read-menu-item", kind: "action", label: "Mark Unread", iconId: "mark_unread", action: "conv:mark_unread", eventId: 1392 },
     { id: "conv_sep_1", kind: "separator" },
@@ -73,7 +73,7 @@ export const CONVERSATION_CONTEXT_MENU = Object.freeze({
     { id: "conv_sep_2", kind: "separator" },
     { id: "conv_stop", testid: "conversation-stop-menu-item", kind: "action", label: "Stop", iconId: "stop_circle", action: "conv:stop", eventId: 1399 },
     { id: "conv_archive", testid: "conversation-archive-menu-item", kind: "action", label: "Archive", iconId: "archive", action: "conv:archive", eventId: 1397 },
-    { id: "conv_delete", testid: "conversation-delete-menu-item", kind: "action", label: "Delete", shortcut: "Del", iconId: "trash", destructive: true, action: "conv:delete", eventId: 1398 }
+    { id: "conv_delete", testid: "conversation-delete-menu-item", kind: "action", label: "Delete", iconId: "trash", destructive: true, action: "conv:delete", eventId: 1398 }
   ])
 });
 
@@ -107,8 +107,8 @@ export const TABSTRIP_CONTEXT_MENU = Object.freeze({
   panelRect: Object.freeze({ x: 0, y: 36, w: 276, h: 288 }),
   zIndex: MENU_Z_INDEX,
   items: Object.freeze([
-    { id: "tab_rename", testid: "conversation-rename-menu-item", kind: "action", label: "Rename", shortcut: "F2", iconId: "pencil", action: "tab:rename", eventId: 1550 },
-    { id: "tab_unpin", testid: "conversation-pin-menu-item", kind: "action", label: "Unpin", shortcut: "Ctrl+W", iconId: "unpin", action: "tab:toggle_pin", eventId: 1551 },
+    { id: "tab_rename", testid: "conversation-rename-menu-item", kind: "action", label: "Rename", iconId: "pencil", action: "tab:rename", eventId: 1550 },
+    { id: "tab_unpin", testid: "conversation-pin-menu-item", kind: "action", label: "Unpin", iconId: "unpin", action: "tab:toggle_pin", eventId: 1551 },
     { id: "tab_archive", testid: "conversation-archive-menu-item", kind: "action", label: "Archive", iconId: "archive", action: "tab:archive", eventId: 1552 },
     { id: "tab_open_split_pane", kind: "action", label: "Open in Split Pane", iconId: "split_pane", action: "tab:open_split_pane", eventId: 1553 },
     { id: "tab_sep_1", kind: "separator" },
@@ -118,7 +118,7 @@ export const TABSTRIP_CONTEXT_MENU = Object.freeze({
     { id: "tab_sep_2", kind: "separator" },
     { id: "tab_folder_groups", kind: "action", label: "Folder Groups", iconId: "folder", hasSubmenu: true, submenuId: "tabstrip_folder_groups_submenu", action: "tab:folder_groups", eventId: 1557 },
     { id: "tab_sep_3", kind: "separator" },
-    { id: "tab_delete", testid: "conversation-delete-menu-item", kind: "action", label: "Delete", shortcut: "Del", iconId: "trash", destructive: true, action: "tab:delete", eventId: 1558 }
+    { id: "tab_delete", testid: "conversation-delete-menu-item", kind: "action", label: "Delete", iconId: "trash", destructive: true, action: "tab:delete", eventId: 1558 }
   ])
 });
 
@@ -912,6 +912,9 @@ function buildVerbatimMenuPopup(def, opts = {}) {
       else if (contextDetail.unread === false) resolvedLabel = "Mark Unread";
     }
     if (def.id === "tabstrip_context_menu") {
+      if ((item.id === "tab_open_all_split" || item.id === "tab_open_all_monitors") && pinnedCount < 2) {
+        continue;
+      }
       if (item.id === "tab_open_all_split") {
         resolvedLabel = `Open All Pinned in Split View (${pinnedCount})`;
       } else if (item.id === "tab_open_all_monitors") {
@@ -1318,11 +1321,7 @@ export function bindContextMenus(rootEl = document.body) {
       try { window.CSGProfileDropdown.close(); } catch {}
     }
     const pos = renderContextMenu(def, { x, y, onClose: close, context });
-    if (document.body.firstChild) {
-      document.body.insertBefore(pos, document.body.firstChild);
-    } else {
-      document.body.appendChild(pos);
-    }
+    document.body.appendChild(pos);
     clampContextMenuToViewport(pos);
     activeEl = pos;
     const popup = pos.firstElementChild;

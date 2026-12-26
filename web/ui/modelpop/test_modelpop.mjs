@@ -177,7 +177,7 @@ assert.ok(!pickerHtml.includes("MiniMax M2.5"), "Individual MiniMax models must 
 const minimaxFlyout = api.renderFamilySubmenuHtml(snap, "minimax");
 assert.ok(minimaxFlyout.includes("MiniMax M2.5") && minimaxFlyout.includes("MiniMax M4"), "MiniMax flyout must list all enabled MiniMax models");
 const orchFlyout = api.renderOrchestratorSubmenuHtml(snap);
-assert.ok(orchFlyout.includes("Orchestrator Model") && orchFlyout.includes("Thinking Effort"), "Orchestrator flyout must list base models and Thinking Effort");
+assert.ok(orchFlyout.includes("Orchestrator Model") && orchFlyout.includes("Reasoning Effort"), "Orchestrator flyout must list base models and Reasoning Effort");
 
 assert.equal(store.getState().modelLocked, false);
 assert.equal(store.toggleModelLock(), true);
@@ -254,25 +254,28 @@ const usageHtml = api.renderUsageFlyoutHtml({
 assert.ok(usageHtml.includes("Gemini Neon") && usageHtml.includes("84%") && usageHtml.includes("Resets in 3h 12m"));
 assert.ok(usageHtml.includes("Claude Sonnet 5.5") && usageHtml.includes("22%") && usageHtml.includes("csg-usage-bar-amber"));
 const fallbackUsageHtml = api.renderUsageFlyoutHtml(null);
-assert.ok(fallbackUsageHtml.includes("Gemini Neon") && !fallbackUsageHtml.includes("Loading usage"),
-  "Usage flyout fallback must never be empty or stuck on Loading usage");
+assert.ok(fallbackUsageHtml.includes("Quota unknown") && !fallbackUsageHtml.includes("100%") && !fallbackUsageHtml.includes("Loading usage"),
+  "Usage flyout fallback must show Quota unknown (never fake 100% green bars or Loading usage)");
 
-/* 11. Verify Wave 68 grouped multi-account usage headers, label/pct flex gap, and height clamp */
+/* 11. Verify Wave 68 + 71 grouped multi-account usage headers, sibling resets, remainingFraction <= 0.01, five_hour/weekly, humanize */
 const multiAcctUsage = api.renderUsageFlyoutHtml({
   antigravity: [
-    { label: "Primary Account", brand: "Gemini", g_5h: 1.0, g_wk: 0.73, c_5h: 0.9 },
+    { label: "Primary Account", brand: "Gemini", g_5h: 0.005, g_5h_reset: "2d 4h", g_wk: 0.73, c_5h: 0.9, c_5h_reset: "3h 10m" },
     { label: "Secondary Account", brand: "Gemini", g_5h: 0.55, c_5h: 0.4 }
   ],
   providers: [
-    { id: "minimax", label: "MiniMax", h5: 0.88 }
+    { id: "minimax", label: "MiniMax", five_hour: 0.88, weekly: 0.62 }
   ]
 });
 assert.ok(multiAcctUsage.includes("Primary Account") && multiAcctUsage.includes("Secondary Account") && multiAcctUsage.includes("Providers"),
   "Usage flyout must group repeated Gemini/Claude rows under clear account/provider headers");
+assert.ok(multiAcctUsage.includes("1%") && multiAcctUsage.includes("csg-usage-bar-red"), "remainingFraction 0.005 must render 1% red, not 50% green");
+assert.ok(multiAcctUsage.includes("Resets in 2d 4h") && multiAcctUsage.includes("Resets in 3h 10m"), "Sibling g_5h_reset/c_5h_reset must render with d/h/m support");
+assert.ok(multiAcctUsage.includes("88%") && multiAcctUsage.includes("62%"), "Provider five_hour and weekly fields must render");
 assert.ok(multiAcctUsage.includes("justify-between gap-3"), "Usage row header must separate label and percentage cleanly");
 assert.ok(multiAcctUsage.includes("max-h-[min(360px,calc(100vh-120px))]"), "Usage flyout must clamp height and scroll");
 
-/* 12. Verify Wave 70: ONLY ONE divider (above View Usage), [New (i)] pill, REAL Kali webp icon, bundled personas */
+/* 12. Verify Wave 70 + 71: ONLY ONE divider, [New (i)] pill, REAL Kali webp icon, zero header in provider flyouts, effort flyout attrs, humanized labels */
 const sepCount = (liveHtml.match(/role="separator"/g) || []).length;
 assert.equal(sepCount, 1, "Live picker must have ONLY ONE divider (right above View Usage)");
 assert.ok(liveHtml.includes('data-agy-new-badge="1"') && liveHtml.includes('<span>New</span><span class="inline-flex h-3 w-3'),
@@ -288,8 +291,17 @@ for (const legacy of ["kali-beta", "kali-epsilon", "kali-gamma"]) {
   assert.ok(row && row.pickerHidden === true, `Legacy ${legacy} must have pickerHidden=true`);
 }
 const mmSub = api.renderLiveProviderSubmenuHtml(hydratedSnap, "minimax");
+assert.ok(!mmSub.includes("csg-model-picker-header"), "Provider flyout must have ZERO header row");
 assert.ok(mmSub.indexOf("MiniMax M4") < mmSub.indexOf("MiniMax M2.5"), "MiniMax submenu must be newest-first (M4 -> M2.5)");
+assert.equal(api.humanizeModelLabel("gpt-5.4-mini"), "GPT-5.4 Mini");
+assert.equal(api.humanizeModelLabel("o3"), "o3");
+assert.equal(api.humanizeModelLabel("codex-mini-latest"), "Codex Mini Latest");
+assert.equal(api.humanizeModelLabel("gemini-3-flash"), "Gemini 3 Flash");
+assert.equal(api.humanizeModelLabel("gemini-2.5-pro"), "Gemini 2.5 Pro");
 assert.deepEqual(api.getThinkingLevelsForModel("persona:kali-epsilon@minimax:MiniMax-M3.1-Flash"), ["Low", "High", "Max"]);
-assert.ok(api.renderEffortSubmenuHtml(hydratedSnap, { live: true, modelId: "gemini-neon" }).includes("Reasoning Effort"));
+const liveEffortHtml = api.renderEffortSubmenuHtml(hydratedSnap, { live: true, modelId: "gemini-neon" });
+assert.ok(liveEffortHtml.includes("Reasoning Effort") && liveEffortHtml.includes('data-agy-effort-flyout="1"') &&
+  liveEffortHtml.includes('aria-label="Reasoning effort"') && liveEffortHtml.includes('agy-model-selector-effort-flyout'),
+  "Live effort flyout must match real AG attributes");
 
-console.log("[PASS] test_modelpop.mjs (11 providers, 16 families, 3 bundled personas, REAL Kali icon, 1 divider, [New (i)] pill, grouped View Usage flyout, all 26 checklist anchors verified)");
+console.log("[PASS] test_modelpop.mjs (11 providers, 16 families, 3 bundled personas, REAL Kali icon, 1 divider, [New (i)] pill, Wave 71 flyouts & quota fixes, all 26 checklist anchors verified)");

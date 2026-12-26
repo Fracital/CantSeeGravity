@@ -1883,9 +1883,10 @@ function setupShellDropdownsAndProjects() {
     document.body.appendChild(pop);
     const tr = trigger.getBoundingClientRect();
     const pr = pop.getBoundingClientRect();
+    const anchorTop = opts.anchorTopEl ? opts.anchorTopEl.getBoundingClientRect().top : tr.top;
     const placeAbove = opts.above || tr.bottom + pr.height + 8 > window.innerHeight;
     const left = Math.max(8, Math.min(window.innerWidth - pr.width - 8, opts.alignRight ? tr.right - pr.width : tr.left));
-    const top = placeAbove ? Math.max(40, tr.top - pr.height - 6) : Math.min(window.innerHeight - pr.height - 8, tr.bottom + 6);
+    const top = placeAbove ? Math.max(40, Math.min(tr.top, anchorTop) - pr.height - 8) : Math.min(window.innerHeight - pr.height - 8, tr.bottom + 6);
     pop.style.left = `${Math.round(left)}px`;
     pop.style.top = `${Math.round(top)}px`;
     trigger.setAttribute("aria-expanded", "true");
@@ -2429,7 +2430,7 @@ function setupShellDropdownsAndProjects() {
             window.dispatchEvent(new CustomEvent("csg:mode-selected", { detail: m }));
           },
         })),
-        { above: true, alignRight: true }
+        { above: true, alignRight: true, anchorTopEl: document.getElementById("agent-input-box") }
       );
     });
   }
@@ -2924,13 +2925,14 @@ function setupShellDropdownsAndProjects() {
     }
     const openerRef = document.activeElement;
     const overlay = document.createElement("div");
-    overlay.id = "csg-search-dialog";
-    overlay.setAttribute("role", "dialog");
-    overlay.setAttribute("aria-modal", "true");
-    overlay.className = "fixed inset-0 z-[99994] flex items-start justify-center pt-[10vh] px-4 bg-black/50 backdrop-blur-sm";
+    overlay.setAttribute("data-csg-search-backdrop", "1");
+    overlay.className = "fixed inset-0 z-[99994] flex items-start justify-center pt-[10vh] px-4 bg-black/40 backdrop-blur-sm";
 
     const card = document.createElement("div");
-    card.className = "w-full max-w-[620px] rounded-2xl border border-border bg-card/95 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col";
+    card.id = "csg-search-dialog";
+    card.setAttribute("role", "dialog");
+    card.setAttribute("aria-modal", "true");
+    card.className = "w-full max-w-[640px] rounded-2xl border border-border bg-card/95 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col";
 
     const normScope = String(initialScope || "Conversations");
     let scope = (normScope === "Commands" || normScope === "Projects" || normScope === "Conversations") ? normScope : "Conversations";

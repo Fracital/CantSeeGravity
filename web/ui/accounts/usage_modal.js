@@ -185,13 +185,21 @@
     if (resetVal == null || resetVal === "") return "";
     let sec = 0;
     if (typeof resetVal === "number" && Number.isFinite(resetVal)) {
-      sec = resetVal > 1e9 ? Math.max(0, Math.floor((resetVal - Date.now()) / 1000)) : Math.max(0, Math.floor(resetVal));
+      if (resetVal > 1e12) {
+        sec = Math.max(0, Math.floor((resetVal - Date.now()) / 1000));
+      } else if (resetVal > 1e9) {
+        sec = Math.max(0, Math.floor(resetVal - Date.now() / 1000));
+      } else {
+        sec = Math.max(0, Math.floor(resetVal));
+      }
     } else if (typeof resetVal === "string") {
-      const parsed = Date.parse(resetVal);
+      const trimmed = resetVal.trim();
+      if (!trimmed) return "";
+      const parsed = Date.parse(trimmed);
       if (Number.isFinite(parsed)) {
         sec = Math.max(0, Math.floor((parsed - Date.now()) / 1000));
       } else {
-        return resetVal;
+        return trimmed;
       }
     }
     if (sec <= 0) return "";
@@ -236,9 +244,9 @@
     const strokeClass =
       pct === null
         ? "agy-usage-ring-muted"
-        : pct < 10
+        : pct < 15
           ? "agy-usage-ring-red"
-          : pct < 25
+          : pct < 35
             ? "agy-usage-ring-yellow"
             : "agy-usage-ring-green";
     return (
@@ -250,22 +258,23 @@
     );
   }
 
-  function buildQuotaCell(win, titlePrefix) {
+  function buildQuotaCell(win, titlePrefix, fallbackReset) {
     const cell = document.createElement("span");
     cell.className = "agy-usage-cell tabular-nums";
     const pct = extractPct(win);
-    const resetShort = formatResetShort(
+    const rawReset =
       win && typeof win === "object"
-        ? (win.resetTime || win.reset_time || win.reset_in_seconds || win.resetInSeconds)
-        : null
-    );
+        ? (win.resetTime || win.reset_time || win.reset_in_seconds || win.resetInSeconds || win.reset || fallbackReset)
+        : fallbackReset;
+    const resetShort = formatResetShort(rawReset);
+    if (resetShort) cell.setAttribute("data-reset", resetShort);
     if (pct !== null) {
       const ringWrap = document.createElement("span");
       ringWrap.className = "agy-usage-ring";
       ringWrap.innerHTML = buildCircularRingSvg(pct);
       cell.appendChild(ringWrap);
       const pctEl = document.createElement("span");
-      pctEl.className = pct <= 20 ? "agy-usage-pct agy-usage-pct-warn" : "agy-usage-pct agy-usage-pct-muted";
+      pctEl.className = pct < 35 ? "agy-usage-pct agy-usage-pct-warn" : "agy-usage-pct agy-usage-pct-muted";
       pctEl.textContent = pct + "%";
       cell.appendChild(pctEl);
       cell.title = (titlePrefix ? titlePrefix + ": " : "") + pct + "% left" + (resetShort ? ", resets in " + resetShort : "");
@@ -402,7 +411,11 @@
         g5h,
         gWk,
         c5h,
-        cWk
+        cWk,
+        g5hReset: p.g_5h_reset || p.g5hReset || "",
+        gWkReset: p.g_wk_reset || p.gWkReset || "",
+        c5hReset: p.c_5h_reset || p.c5hReset || "",
+        cWkReset: p.c_wk_reset || p.cWkReset || ""
       });
     }
 
@@ -525,12 +538,12 @@
       matrix.appendChild(buildUsageSectionHead("Antigravity", cols, colsClass));
       for (const r of norm.agyRows) {
         const cells = [
-          buildQuotaCell(r.g5h, "Gemini 5h"),
-          buildQuotaCell(r.gWk, "Gemini Weekly"),
-          buildQuotaCell(r.c5h, "Claude 5h")
+          buildQuotaCell(r.g5h, "Gemini 5h", r.g5hReset),
+          buildQuotaCell(r.gWk, "Gemini Weekly", r.gWkReset),
+          buildQuotaCell(r.c5h, "Claude 5h", r.c5hReset)
         ];
         if (norm.use4Cols) {
-          cells.push(buildQuotaCell(r.cWk, "Claude Weekly"));
+          cells.push(buildQuotaCell(r.cWk, "Claude Weekly", r.cWkReset));
         }
         matrix.appendChild(
           buildUsageAcctRow({

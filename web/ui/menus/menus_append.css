@@ -63,6 +63,20 @@ body {
   border-radius: 10px;
 }
 
+/* Verbatim Antigravity .agy-ctx-menu metrics (parity/css/stylesheets/live.css:6188-6265) */
+.csg-ctx-menu,
+.agy-ctx-menu {
+  min-width: 176px;
+  padding: 4px;
+  border: 1px solid var(--border, var(--agy-theme-border, rgba(255, 255, 255, 0.08)));
+  border-radius: 8px;
+  background: var(--popover, var(--card, var(--agy-theme-card, #131317)));
+  color: var(--popover-foreground, var(--foreground, var(--agy-theme-fg, #ffffff)));
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2), 0 1px 3px rgba(0, 0, 0, 0.12);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
 .agy-overlay [role="separator"],
 #agy-account-menu .agy-m3-divider {
   background-color: var(--border, rgba(255, 255, 255, 0.06));

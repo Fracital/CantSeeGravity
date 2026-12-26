@@ -135,13 +135,19 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    if (
+    const isWriteApiProxy =
       (req.method === "GET" || req.method === "PUT" || req.method === "POST") &&
       (url.pathname === "/api/providers" ||
         url.pathname.startsWith("/api/providers/") ||
         url.pathname === "/api/prompts" ||
-        url.pathname.startsWith("/api/prompts/"))
-    ) {
+        url.pathname.startsWith("/api/prompts/"));
+    const isReadApiProxy =
+      req.method === "GET" &&
+      (url.pathname === "/api/usage" ||
+        url.pathname === "/api/mentions" ||
+        url.pathname === "/api/slash-commands" ||
+        url.pathname === "/api/personas");
+    if (isWriteApiProxy || isReadApiProxy) {
       const authenticated = await verifyRequestAuth(req, AUTH_VERIFY_URL);
       if (!authenticated) {
         const errBody = JSON.stringify({ ok: false, error: "unauthorized" });

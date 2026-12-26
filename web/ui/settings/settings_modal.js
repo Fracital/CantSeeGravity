@@ -1938,7 +1938,7 @@ export function mountSettingsModal(rootEl, opts = {}) {
       rootEl.innerHTML = `
         <div id="csg-settings-backdrop" role="presentation" class="csg-settings-backdrop">
           <div id="csg-settings-dialog" role="dialog" aria-modal="true" aria-label="Settings" data-modal-shell=""
-            class="agy-dialog settings-modal-container csg-settings-dialog-frame animate-modalScaleIn">
+            class="agy-dialog agy-dialog--settings-ref settings-modal-container csg-settings-dialog-frame animate-modalScaleIn">
             <button type="button" id="csg-settings-close" data-csg-action="settings.close" aria-label="Close" data-action="close"
               class="agy-button agy-button-icon-lg csg-settings-close-btn absolute z-30 top-4 right-4">
               ${svgIcon("close", 20)}

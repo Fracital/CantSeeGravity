@@ -640,6 +640,18 @@ body {
   box-shadow: none !important;
 }
 
+/* Wave 71: first-paint permissions-selector-trigger metrics (h=28px, 12px/16px) */
+[data-testid="permissions-selector-trigger"] {
+  height: 28px;
+  min-height: 28px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 350;
+  border-radius: 9999px;
+  border-color: transparent !important;
+  outline: none !important;
+}
+
 /* Keep composer snow and frost canvases stable without opacity/transition flicker */
 #csg-snow-canvas,
 #csg-frost-canvas {

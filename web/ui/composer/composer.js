@@ -1804,17 +1804,24 @@ export class CsgComposerPalette {
           ? `${AGY_TYPEAHEAD_ROW_BASE} bg-secondary`
           : AGY_TYPEAHEAD_ROW_BASE;
 
-        const iconWrap = document.createElement("span");
-        iconWrap.className = "text-secondary-foreground flex items-center shrink-0";
-        iconWrap.appendChild(createTypeaheadIconSvg(this.mode === "slash" ? (item.icon || "slash") : (item.kind || "file")));
-        row.appendChild(iconWrap);
+        const cleanSlashName = this.mode === "slash"
+          ? String(item.name || "").replace(/^\/+/, "")
+          : "";
+        const isBluntSlash = this.mode === "slash" && cleanSlashName.toLowerCase() === "blunt-rotation";
+        if (isBluntSlash) {
+          row.dataset.agyBluntSlash = "1";
+          row.setAttribute("aria-selected", String(isSelected));
+        } else {
+          const iconWrap = document.createElement("span");
+          iconWrap.className = "text-secondary-foreground flex items-center shrink-0";
+          iconWrap.appendChild(createTypeaheadIconSvg(this.mode === "slash" ? (item.icon || "slash") : (item.kind || "file")));
+          row.appendChild(iconWrap);
+        }
 
         const label = document.createElement("span");
         label.className = "text-sm font-medium text-foreground shrink-0";
         /* Verbatim Antigravity slash menu: bold command name WITHOUT leading "/" */
-        label.textContent = this.mode === "slash"
-          ? String(item.name || "").replace(/^\/+/, "")
-          : item.label;
+        label.textContent = this.mode === "slash" ? cleanSlashName : item.label;
         row.appendChild(label);
 
         if (item.description) {
@@ -1887,6 +1894,9 @@ export class CsgComposerPalette {
         row.className = selected
           ? `${AGY_TYPEAHEAD_ROW_BASE} bg-secondary`
           : AGY_TYPEAHEAD_ROW_BASE;
+        if (row.dataset.agyBluntSlash === "1") {
+          row.setAttribute("aria-selected", String(selected));
+        }
       }
     });
   }
@@ -2440,11 +2450,14 @@ export class CsgPermissionModeController {
 
     document.body.appendChild(menu);
     const rect = triggerEl.getBoundingClientRect();
+    const boxEl = triggerEl.closest("#agent-input-box") || document.getElementById("agent-input-box");
+    const boxRect = boxEl ? boxEl.getBoundingClientRect() : null;
+    const anchorTop = boxRect && boxRect.height > 0 ? Math.min(rect.top, boxRect.top) : rect.top;
     const menuRect = menu.getBoundingClientRect();
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 720;
     let leftPos = Math.max(8, Math.min(rect.right - menuRect.width, vw - menuRect.width - 8));
-    let topPos = rect.top - menuRect.height - 6;
+    let topPos = anchorTop - menuRect.height - 6;
     if (topPos < 8) {
       topPos = Math.min(vh - menuRect.height - 8, rect.bottom + 6);
     }
@@ -3101,11 +3114,14 @@ export class CsgChatBarSwitchersController {
   _positionPopover(menu, triggerEl) {
     document.body.appendChild(menu);
     const rect = triggerEl.getBoundingClientRect();
+    const boxEl = triggerEl.closest("#agent-input-box");
+    const boxRect = boxEl ? boxEl.getBoundingClientRect() : null;
+    const anchorTop = boxRect && boxRect.height > 0 ? Math.min(rect.top, boxRect.top) : rect.top;
     const menuRect = menu.getBoundingClientRect();
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 720;
     let leftPos = Math.max(8, Math.min(rect.left, vw - menuRect.width - 8));
-    let topPos = rect.top - menuRect.height - 6;
+    let topPos = anchorTop - menuRect.height - 6;
     if (topPos < 8) {
       topPos = Math.min(vh - menuRect.height - 8, rect.bottom + 6);
     }
@@ -3918,6 +3934,7 @@ export class CsgChatBarSwitchersController {
       `#agent-input-box, #agent-input-box [${t}="input-box-bottom-toolbar"], #agent-input-box [${t}="permissions-selector-trigger"], [${t}="holiday-snow-overlay"], [${t}="holiday-frost-overlay"], [${t}="holiday-snow-ridge-hit"] { font-weight: 350; }`,
       `#agent-input-box [${t}="model-selector-trigger"] { height: 28px; min-height: 28px; font-size: 13px; line-height: 18px; font-weight: 400; padding: 0 12px 0 8px !important; border-color: transparent !important; outline: none !important; }`,
       `#agent-input-box [${t}="model-selector-trigger"]:focus, #agent-input-box [${t}="model-selector-trigger"]:focus-visible, #agent-input-box [${t}="model-selector-trigger"]:hover { border-color: transparent !important; outline: none !important; box-shadow: none !important; }`,
+      `#agent-input-box [${t}="permissions-selector-trigger"] { height: 28px; min-height: 28px; font-size: 12px; line-height: 16px; font-weight: 350; border-radius: 9999px; border-color: transparent !important; outline: none !important; }`,
       `#agent-input-box [${t}="add-context-button"] { background-color: var(--primary, #e23a3a) !important; color: #ffffff !important; border-radius: 9999px; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; padding: 6px; font-size: 14px; line-height: 20px; font-weight: 350; }`,
       `#agent-input-box [${t}="add-context-button"]:hover { background-color: var(--primary, #e23a3a) !important; color: #ffffff !important; opacity: 0.92; }`,
       `#agent-input-box [${t}="send-button"] { font-size: 14px; line-height: 20px; font-weight: 350; }`,

@@ -153,11 +153,15 @@
 
 .agy-effort-flyout.csg-modelpop-live {
   position: fixed;
-  min-width: 176px;
+  min-width: 160px;
   max-width: min(280px, calc(100vw - 24px));
   overflow-y: auto;
   scrollbar-width: none;
   z-index: 2147482010;
+}
+
+.agy-effort-flyout.csg-modelpop-live .csg-model-picker-header {
+  font-weight: 500;
 }
 
 .agy-effort-flyout.csg-modelpop-live[data-side="right"]::before {
@@ -271,5 +275,11 @@
 .csg-modelpop-live .csg-usage-reset {
   font-size: 11px;
   line-height: 14px;
+  color: var(--muted-foreground, #87888f);
+}
+
+.csg-modelpop-live .csg-usage-empty {
+  padding: 8px 4px;
+  font-size: 12px;
   color: var(--muted-foreground, #87888f);
 }
