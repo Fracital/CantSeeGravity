@@ -350,6 +350,24 @@
     );
   }
 
+  function escapeHtml(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function sanitizeAvatarUrl(raw) {
+    const s = String(raw == null ? "" : raw).trim();
+    if (!s) return DEFAULT_AVATAR_SRC;
+    if (s === DEFAULT_AVATAR_SRC) return DEFAULT_AVATAR_SRC;
+    if (/^https?:\/\/[^\s"'<>]+$/i.test(s)) return s;
+    if (/^\/(?!\/)[^\s"'<>]*$/.test(s)) return s;
+    return DEFAULT_AVATAR_SRC;
+  }
+
   function renderProfileFooter() {
     const primary = getPrimaryAccount();
     const avatarEl = $("agy-profile-avatar");
@@ -373,7 +391,8 @@
       emailEl.textContent = "Hidden";
       primaryEmailEl.textContent = "Hidden (HIDE_ACCOUNT_INFO)";
     } else {
-      avatarEl.innerHTML = '<img src="' + (primary.avatarUrl || DEFAULT_AVATAR_SRC) + '" alt="" draggable="false" referrerpolicy="no-referrer" width="28" height="28" style="width:100%;height:100%;object-fit:cover;display:block;" />';
+      const safeAvatar = escapeHtml(sanitizeAvatarUrl(primary.avatarUrl || DEFAULT_AVATAR_SRC));
+      avatarEl.innerHTML = '<img src="' + safeAvatar + '" alt="" draggable="false" referrerpolicy="no-referrer" width="28" height="28" style="width:100%;height:100%;object-fit:cover;display:block;" />';
       nameEl.textContent = primary.displayName;
       emailEl.textContent = primary.email;
       primaryEmailEl.textContent = primary.email;
@@ -826,7 +845,7 @@
     const primary = getPrimaryAccount();
     const name = (opts && opts.displayName) || (primary ? primary.displayName : "Darcy Reed");
     const tier = (opts && opts.tier) || (primary ? shortTierName(primary.planTier) : "Ultra");
-    const avatarUrl = (opts && opts.avatarUrl) || (primary && primary.avatarUrl) || DEFAULT_AVATAR_SRC;
+    const avatarUrl = sanitizeAvatarUrl((opts && opts.avatarUrl) || (primary && primary.avatarUrl) || DEFAULT_AVATAR_SRC);
 
     containerEl.textContent = "";
     const btn = document.createElement("button");

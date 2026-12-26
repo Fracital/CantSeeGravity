@@ -2349,13 +2349,19 @@ function setupShellDropdownsAndProjects() {
   window.csgOpenRemoteHub = openRemoteHub;
   window.addEventListener("csg:open-remote-hub", openRemoteHub);
 
-  /* 1:1 Search / Conversations palette (scope switcher + borderless input + filter + scrollable list, #2163 item 2, #2345 item 3) */
+  /* 1:1 Search / Conversations palette (scope switcher + borderless input + filter + scrollable list, #2163 item 2, #2345 item 3, #3081) */
   const openSearchConversationsPalette = (initialScope = "Conversations") => {
     const existing = document.getElementById("csg-search-dialog");
     if (existing) {
-      existing.remove();
+      const existingInput = existing.querySelector('input[type="text"]');
+      if (existingInput) {
+        existingInput.value = "";
+        existingInput.dispatchEvent(new Event("input", { bubbles: true }));
+        existingInput.focus();
+      }
       return;
     }
+    const openerRef = document.activeElement;
     const overlay = document.createElement("div");
     overlay.id = "csg-search-dialog";
     overlay.setAttribute("role", "dialog");
@@ -2370,8 +2376,14 @@ function setupShellDropdownsAndProjects() {
     let pinnedOnly = false;
     let allItems = [];
     let allProjects = [];
+    let highlightedIdx = 0;
 
-    const close = () => overlay.remove();
+    const close = () => {
+      overlay.remove();
+      if (openerRef && typeof openerRef.focus === "function" && document.contains(openerRef)) {
+        try { openerRef.focus({ preventScroll: true }); } catch (_) { openerRef.focus(); }
+      }
+    };
     overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
 
     const topBar = document.createElement("div");
@@ -2398,6 +2410,7 @@ function setupShellDropdownsAndProjects() {
     filterBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M400-240v-80h160v80H400ZM240-440v-80h480v80H240ZM120-640v-80h720v80H120Z"/></svg>';
 
     const listEl = document.createElement("div");
+    listEl.setAttribute("role", "listbox");
     listEl.className = "max-h-[460px] overflow-y-auto py-1.5 px-1.5 flex flex-col gap-0.5";
 
     const CHAT_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" class="shrink-0 text-muted-foreground"><path d="M240-400h320v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Z"/></svg>';
@@ -2414,24 +2427,54 @@ function setupShellDropdownsAndProjects() {
       { label: "Automations", shortcut: "", run: () => document.getElementById("automations-button")?.click() },
     ];
 
+    const getListRows = () => Array.from(listEl.querySelectorAll('button[role="option"]'));
+    const applyHighlight = (nextIdx, scrollInto = true) => {
+      const rows = getListRows();
+      if (!rows.length) {
+        highlightedIdx = -1;
+        return;
+      }
+      const clamped = Math.max(0, Math.min(rows.length - 1, nextIdx));
+      highlightedIdx = clamped;
+      for (let i = 0; i < rows.length; i++) {
+        const active = i === clamped;
+        rows[i].setAttribute("data-highlighted", active ? "true" : "false");
+        rows[i].setAttribute("aria-selected", active ? "true" : "false");
+        rows[i].classList.toggle("bg-secondary", active);
+      }
+      if (scrollInto && typeof rows[clamped].scrollIntoView === "function") {
+        rows[clamped].scrollIntoView({ block: "nearest" });
+      }
+    };
+
+    const bindRowHover = (row, idx) => {
+      row.setAttribute("role", "option");
+      row.setAttribute("data-highlighted", "false");
+      row.setAttribute("aria-selected", "false");
+      row.addEventListener("mouseenter", () => applyHighlight(idx, false));
+    };
+
     const renderList = () => {
       const q = String(input.value || "").trim().toLowerCase();
       listEl.innerHTML = "";
+      highlightedIdx = 0;
       if (scope === "Commands") {
         const hits = COMMANDS.filter((c) => !q || c.label.toLowerCase().includes(q));
-        for (const cmd of hits) {
+        hits.forEach((cmd, idx) => {
           const row = document.createElement("button");
           row.type = "button";
           row.className = "flex items-center justify-between gap-2 w-full px-3 py-2 rounded-lg text-sm text-foreground hover:bg-secondary cursor-pointer border-0 bg-transparent text-left";
           row.innerHTML = `<span class="truncate">${escapeChatHtml(cmd.label)}</span>` + (cmd.shortcut ? `<span class="text-xs text-muted-foreground tabular-nums">${escapeChatHtml(cmd.shortcut)}</span>` : "");
           row.addEventListener("click", () => { close(); cmd.run(); });
+          bindRowHover(row, idx);
           listEl.appendChild(row);
-        }
+        });
+        applyHighlight(0, false);
         return;
       }
       if (scope === "Projects") {
         const hits = allProjects.filter((p) => !q || String(p.name || p).toLowerCase().includes(q));
-        for (const p of hits) {
+        hits.forEach((p, idx) => {
           const name = String(p.name || p);
           const row = document.createElement("button");
           row.type = "button";
@@ -2443,8 +2486,10 @@ function setupShellDropdownsAndProjects() {
             if (wsLabel) wsLabel.textContent = name;
             window.dispatchEvent(new CustomEvent("csg:project-selected", { detail: { name } }));
           });
+          bindRowHover(row, idx);
           listEl.appendChild(row);
-        }
+        });
+        applyHighlight(0, false);
         return;
       }
       const hits = allItems.filter((c) => {
@@ -2458,6 +2503,7 @@ function setupShellDropdownsAndProjects() {
         listEl.innerHTML = `<div class="px-3 py-6 text-center text-xs text-muted-foreground">No matching conversations</div>`;
         return;
       }
+      let rowIdx = 0;
       for (const c of hits) {
         const cid = String(c.id || c.conversation_id || "");
         if (!cid) continue;
@@ -2481,8 +2527,10 @@ function setupShellDropdownsAndProjects() {
           close();
           if (typeof openDevboxConversation === "function") openDevboxConversation(cid, title, proj);
         });
+        bindRowHover(row, rowIdx++);
         listEl.appendChild(row);
       }
+      applyHighlight(0, false);
     };
 
     scopeBtn.addEventListener("click", () => {
@@ -2500,7 +2548,40 @@ function setupShellDropdownsAndProjects() {
       renderList();
     });
     input.addEventListener("input", renderList);
-    overlay.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); close(); } });
+    overlay.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+        return;
+      }
+      const rows = getListRows();
+      if (!rows.length) return;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        e.stopPropagation();
+        applyHighlight((highlightedIdx + 1 + rows.length) % rows.length, true);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        e.stopPropagation();
+        applyHighlight((highlightedIdx - 1 + rows.length) % rows.length, true);
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        e.stopPropagation();
+        applyHighlight(0, true);
+      } else if (e.key === "End") {
+        e.preventDefault();
+        e.stopPropagation();
+        applyHighlight(rows.length - 1, true);
+      } else if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) {
+        const targetRow = rows[highlightedIdx] || rows[0];
+        if (targetRow) {
+          e.preventDefault();
+          e.stopPropagation();
+          targetRow.click();
+        }
+      }
+    });
 
     topBar.appendChild(scopeBtn);
     topBar.appendChild(input);
@@ -5171,7 +5252,7 @@ function setupShellDropdownsAndProjects() {
 
   /* Single delegated tabstrip handler for click, close, Enter/Space, and Alt+1..9 (#1951 item 1) */
   window.addEventListener("csg:open-command-palette", (ev) => {
-    openSearchConversationsPalette(ev?.detail?.mode || "Commands");
+    openSearchConversationsPalette(ev?.detail?.mode || "Conversations");
   });
 
   const locallyUnpinnedTabIds = new Set();

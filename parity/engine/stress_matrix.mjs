@@ -334,11 +334,19 @@ async function main() {
     await evalJs(`document.activeElement?.blur?.()`);
     const sb0 = await evalJs(`Math.round((document.getElementById("sidebar-pane") || document.getElementById("agy-sidebar"))?.getBoundingClientRect()?.width || 0)`);
     await pressKey("b", "KeyB", 66, 2);
-    await sleep(250);
-    const sb1 = await evalJs(`Math.round((document.getElementById("sidebar-pane") || document.getElementById("agy-sidebar"))?.getBoundingClientRect()?.width || 0)`);
+    let sb1 = sb0;
+    for (let i = 0; i < 12; i++) {
+      await sleep(60);
+      sb1 = await evalJs(`Math.round((document.getElementById("sidebar-pane") || document.getElementById("agy-sidebar"))?.getBoundingClientRect()?.width || 0)`);
+      if (sb1 === 0) break;
+    }
     await pressKey("b", "KeyB", 66, 2);
-    await sleep(250);
-    const sb2 = await evalJs(`Math.round((document.getElementById("sidebar-pane") || document.getElementById("agy-sidebar"))?.getBoundingClientRect()?.width || 0)`);
+    let sb2 = sb1;
+    for (let i = 0; i < 12; i++) {
+      await sleep(60);
+      sb2 = await evalJs(`Math.round((document.getElementById("sidebar-pane") || document.getElementById("agy-sidebar"))?.getBoundingClientRect()?.width || 0)`);
+      if (sb2 > 200) break;
+    }
     record("@ui-sidebar", "stress", "Ctrl+B collapses & restores sidebar", sb0 > 200 && sb1 === 0 && sb2 > 200, `sb0=${sb0} sb1=${sb1} sb2=${sb2}`);
 
     // B8: Aux panel tabs (Overview/Review/Files/Terminal) + Plugins

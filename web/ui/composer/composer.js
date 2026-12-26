@@ -58,6 +58,32 @@ function createWasiStubs() {
   };
 }
 
+export function serializeComposerPrompt(el) {
+  if (!el) return "";
+  if (typeof el.value === "string") return el.value;
+  const walk = (node) => {
+    if (!node) return "";
+    if (node.nodeType === 3) return node.textContent || "";
+    if (node.nodeType !== 1) return "";
+    const ds = node.dataset;
+    if (ds && (ds.slashChip === "true" || ds.mentionChip === "true" || ds.csgChip) && ds.chipToken) {
+      return ds.chipToken;
+    }
+    if (node.tagName === "BR") return "\n";
+    let out = "";
+    const kids = node.childNodes || [];
+    for (let i = 0; i < kids.length; i++) {
+      const k = kids[i];
+      if (i > 0 && k.nodeType === 1 && (k.tagName === "DIV" || k.tagName === "P") && !out.endsWith("\n")) {
+        out += "\n";
+      }
+      out += walk(k);
+    }
+    return out;
+  };
+  return walk(el);
+}
+
 function revokeBlobUrl(url) {
   if (typeof url === "string" && url.startsWith("blob:") && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
     try { URL.revokeObjectURL(url); } catch {}
@@ -830,7 +856,7 @@ export class CsgComposerController {
   }
 
   submit() {
-    const text = (this.inputEl?.textContent || "").trim();
+    const text = serializeComposerPrompt(this.inputEl).trim();
     if (!text && this.attachments.length === 0) return;
     if (this.streaming && window.csgComposerPalette && window.csgComposerPalette.getQueueBehavior() === "queue") {
       window.csgComposerPalette.enqueueMessage(text);
@@ -1255,8 +1281,11 @@ export class CsgComposerPalette {
   }
 
   _getText() {
-    if (!this.inputEl) return "";
-    return typeof this.inputEl.value === "string" ? this.inputEl.value : (this.inputEl.textContent || "");
+    return serializeComposerPrompt(this.inputEl);
+  }
+
+  getSerializedText() {
+    return serializeComposerPrompt(this.inputEl);
   }
 
   _setText(text) {
@@ -1487,6 +1516,7 @@ export class CsgComposerPalette {
     chip.dataset.csgChip = kind;
     chip.dataset.chipToken = rawToken;
     if (kind === "slash") chip.dataset.slashChip = "true";
+    if (kind === "mention") chip.dataset.mentionChip = "true";
     chip.className = "inline-flex items-center gap-1 rounded-md bg-secondary px-1.5 py-0.5 text-sm font-medium text-foreground align-baseline mx-0.5 select-none";
     const iconSvg = createTypeaheadIconSvg(kind === "slash" ? "slash" : "file");
     iconSvg.setAttribute("width", "13");
